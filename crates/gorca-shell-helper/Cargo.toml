@@ -1,6 +1,6 @@
 [package]
 name = "gorca-shell-helper"
-description = "Client of the GNOME Shell helper org.gorca.ShellHelper v2: pointer sink, capability probe, availability watch (ADR-0025)."
+description = "Client of the GNOME Shell helper org.gorca.ShellHelper v4: pointer sink, capability probe, availability watch (ADR-0025), application activation (M14 P-13) and clipboard (ADR-0034)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
