@@ -26,6 +26,18 @@ use gorca_model::UttId;
 
 use crate::{SpeechErr, SpeechEvent};
 
+/// voicego's `503 ERR ENGINE_DEAD` (the one additive v2 error code): the dispatcher refused the
+/// SPEAK because the engine is dead and will not recover without a server restart.
+const CODE_ENGINE_DEAD: u16 = 503;
+
+fn error_for(code: u16, origin: &str) -> SpeechErr {
+    if code == CODE_ENGINE_DEAD {
+        SpeechErr::EngineDead
+    } else {
+        SpeechErr::Other(Arc::from(format!("{origin} {code}")))
+    }
+}
+
 /// Live message ids kept at most (a hostile or buggy server must not grow memory).
 const MAX_LIVE: usize = 64;
 /// Events parked while waiting for their `225`.
@@ -110,10 +122,7 @@ impl MsgTracker {
                 match self.expects.front().copied() {
                     Some(Expect::Speak(u)) => {
                         self.expects.pop_front();
-                        out.push(SpeechEvent::Error(
-                            u,
-                            SpeechErr::Other(Arc::from(format!("reply {code}"))),
-                        ));
+                        out.push(SpeechEvent::Error(u, error_for(code, "reply")));
                     }
                     Some(Expect::Simple) => {
                         self.expects.pop_front();
@@ -123,10 +132,7 @@ impl MsgTracker {
                         if let Some(id) = self.order.pop_front()
                             && let Some(u) = self.ids.remove(&id)
                         {
-                            out.push(SpeechEvent::Error(
-                                u,
-                                SpeechErr::Other(Arc::from(format!("unsolicited {code}"))),
-                            ));
+                            out.push(SpeechEvent::Error(u, error_for(code, "unsolicited")));
                         }
                     }
                 }
@@ -142,10 +148,7 @@ impl MsgTracker {
     fn fail_id(&mut self, id: u64, out: &mut Vec<SpeechEvent>, code: u16) {
         if let Some(u) = self.ids.remove(&id) {
             self.order.retain(|m| *m != id);
-            out.push(SpeechEvent::Error(
-                u,
-                SpeechErr::Other(Arc::from(format!("async {code}"))),
-            ));
+            out.push(SpeechEvent::Error(u, error_for(code, "async")));
         }
         self.early.retain(|(m, _)| *m != id);
     }
@@ -475,6 +478,53 @@ mod tests {
         t.on_reply(502, Some(999), &mut out);
         assert!(out.is_empty());
         assert_eq!(t.outstanding(), 1, "the pending SPEAK is untouched");
+    }
+
+    /// voicego's dead engine reply is `503 ERR ENGINE_DEAD`: as an id-carrying async failure
+    /// (`503-<id>`), as the reply to a SPEAK, and as an unsolicited line after `225`. All three
+    /// classify as [`SpeechErr::EngineDead`], not a generic server error.
+    #[test]
+    fn engine_dead_503_is_classified_as_engine_dead() {
+        fn feed(t: &mut MsgTracker, raw: &[u8], out: &mut Vec<SpeechEvent>) {
+            match classify(raw) {
+                Block::Reply { code, msg_id } => t.on_reply(code, msg_id, out),
+                Block::Event { ev, msg } => t.on_event(ev, msg, out),
+                Block::Garbage => {}
+            }
+        }
+        let mut t = MsgTracker::new();
+        let mut out = Vec::new();
+        // Async voicego main shape: 225-<id> then 503-<id> / 503 ERR ENGINE_DEAD.
+        t.expect(Expect::Speak(u(1)));
+        feed(&mut t, b"230 OK RECEIVING DATA\r\n", &mut out);
+        feed(&mut t, b"225-77\r\n225 OK MESSAGE QUEUED\r\n", &mut out);
+        feed(&mut t, b"503-77\r\n503 ERR ENGINE_DEAD\r\n", &mut out);
+        assert_eq!(
+            out.last(),
+            Some(&SpeechEvent::Error(u(1), SpeechErr::EngineDead)),
+            "{out:?}"
+        );
+        assert_eq!(t.live(), 0);
+        // Synchronous refusal as the reply to SPEAK.
+        out.clear();
+        t.expect(Expect::Speak(u(2)));
+        feed(&mut t, b"503 ERR ENGINE_DEAD\r\n", &mut out);
+        assert_eq!(out, [SpeechEvent::Error(u(2), SpeechErr::EngineDead)]);
+        // Bare unsolicited 503 after 225: terminal failure of the oldest unfinished message.
+        out.clear();
+        speak(&mut t, 3, 88, &mut out);
+        out.clear();
+        feed(&mut t, b"503 ERR ENGINE_DEAD\r\n", &mut out);
+        assert_eq!(out, [SpeechEvent::Error(u(3), SpeechErr::EngineDead)]);
+        // 502 stays a generic error, not an engine-dead signal.
+        out.clear();
+        speak(&mut t, 4, 99, &mut out);
+        out.clear();
+        feed(&mut t, b"502-99\r\n502 ERR INTERNAL\r\n", &mut out);
+        assert!(matches!(
+            &out[0],
+            SpeechEvent::Error(id, SpeechErr::Other(msg)) if *id == u(4) && &**msg == "async 502"
+        ));
     }
 
     #[test]
