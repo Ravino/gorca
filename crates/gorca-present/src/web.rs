@@ -34,6 +34,10 @@ fn word(kind: FieldKind, id: M, group: Group) -> Field {
     Field::new(kind, Content::word(id), origin(group))
 }
 
+fn secret_hint(entry: &SemEntry) -> bool {
+    crate::compose::is_secret_entry(entry)
+}
+
 /// NVDA's label for an ARIA role that differs from the coarse native word (`controlTypes/role.py`).
 pub(crate) const fn aria_word(role: SemRole) -> Option<M> {
     Some(match role {
@@ -305,6 +309,18 @@ pub(crate) fn web_focus(entry: &SemEntry, node: NodeKey, ctx: ComposeCtx) -> Pre
     }
 
     web_state_fields(entry, true, &mut fields);
+    if ctx.has_actions
+        && ctx.flags.actions_hint_word()
+        && let Some(f) = (!secret_hint(entry)).then(|| {
+            Field::new(
+                FieldKind::ACTIONS,
+                Content::word(M::VactionsHint),
+                origin(Group::Flags),
+            )
+        })
+    {
+        fields.push(f);
+    }
 
     if let Some(c) = current_word(sem.current) {
         fields.push(word(FieldKind::STATE, c, Group::Current));

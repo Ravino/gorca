@@ -134,6 +134,8 @@ mod tests {
         skip_selected: false,
         hedge_inferred: false,
         lang: gorca_i18n::Lang::En,
+
+        has_actions: false,
     };
 
     fn entry(role: SemRole, name: Option<&str>, desc: Option<&str>) -> SemEntry {
