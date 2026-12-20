@@ -106,6 +106,9 @@ fn run_inner(
     socket: &Arc<Mutex<Option<UnixStream>>>,
     ready: &Ready,
 ) {
+    if let Some(p) = &cfg.probe {
+        p.check_test_panic();
+    }
     let deadline = Instant::now() + cfg.connect_deadline;
     let result = (|| -> Result<(), Fatal> {
         let stream = connect(&cfg.address).map_err(|e| Fatal::Setup(DrainError::Connect(e)))?;
@@ -367,8 +370,18 @@ impl<'a> Conn<'a> {
     }
 
     fn run_loop(&mut self, ready: &Ready) -> Result<(), Fatal> {
+        // In the running phase a short read timeout lets the loop answer liveness probes even
+        // when the accessibility bus is quiet (M11, ADR-0013 section 2.3).
+        const PROBE_SLICE: Duration = Duration::from_millis(100);
         loop {
-            if self.phase != Phase::Running {
+            if let Some(p) = &self.cfg.probe {
+                p.try_answer();
+            }
+            if self.phase == Phase::Running {
+                self.stream
+                    .set_read_timeout(Some(PROBE_SLICE))
+                    .map_err(|e| Fatal::Setup(DrainError::Connect(e.to_string())))?;
+            } else {
                 self.stream
                     .set_read_timeout(Some(self.remaining()?))
                     .map_err(|e| Fatal::Setup(DrainError::Connect(e.to_string())))?;
@@ -384,6 +397,15 @@ impl<'a> Conn<'a> {
                 {
                     return Err(Fatal::Setup(DrainError::Deadline));
                 }
+                Err(e)
+                    if self.phase == Phase::Running
+                        && matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) =>
+                {
+                    if let Some(p) = &self.cfg.probe {
+                        p.try_answer();
+                    }
+                    continue;
+                }
                 Err(e) => return Err(Fatal::Closed(e.to_string())),
             };
             let c = &self.shared.counters;
@@ -396,6 +418,9 @@ impl<'a> Conn<'a> {
             }
             let r = self.process(ready);
             self.flush();
+            if let Some(p) = &self.cfg.probe {
+                p.try_answer();
+            }
             r?;
         }
     }
