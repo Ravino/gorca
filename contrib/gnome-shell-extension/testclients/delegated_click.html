@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>WAIT</title>
+<!-- Synthetic. A click owner the accessibility tree cannot see: the handler lives in a registry that
+     ONE listener on the document node dispatches to (the way Teact, React 16 and jQuery delegate), so
+     the "Target" element has no click action. Used by test_resolver.py (kind firefox-doc): the
+     connector resolver + the real helper must click it. The title says what happened. -->
+<body style="margin:0;font:20px sans-serif">
+<div style="position:absolute;left:40px;top:40px">sender</div>
+<span id="t" aria-label="Target" style="position:absolute;left:300px;top:200px;width:160px;height:60px;cursor:pointer">Target</span>
+<script>
+document.title = 'L' + (sessionStorage.n = (+sessionStorage.n || 0) + 1);
+const registry = new Map();
+document.addEventListener('click', (e) => {
+  for (let el = e.target; el; el = el.parentElement) {
+    const h = registry.get(el);
+    if (h) { h(e); return; }
+  }
+});
+registry.set(document.getElementById('t'), () => { document.title = 'CLICKED'; });
+</script>
+</body>
