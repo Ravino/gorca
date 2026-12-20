@@ -36,6 +36,10 @@ struct Rig {
 }
 
 fn rig(cfg: IngressConfig) -> Rig {
+    rig_settings(cfg, gorca_config::Settings::default())
+}
+
+fn rig_settings(cfg: IngressConfig, settings: gorca_config::Settings) -> Rig {
     let ch = app_channel(app(), cfg);
     let (writer, read) = mirror();
     let (tx, inbox) = reader_channels();
@@ -44,7 +48,8 @@ fn rig(cfg: IngressConfig) -> Rig {
         background: tx.background,
     };
     Rig {
-        actor: AppActor::new(app(), writer, ch.ingress, ch.control, links),
+        actor: AppActor::new(app(), writer, ch.ingress, ch.control, links)
+            .with_settings(Arc::new(arc_swap::ArcSwap::from_pointee(settings))),
         port: ch.port,
         read,
         inbox,
@@ -220,6 +225,165 @@ fn shell_info() -> gorca_model::AppInfo {
         root: None,
         sem_tables: None,
     }
+}
+
+fn app_info(name: &str, toolkit: &str, exe: Option<&str>) -> gorca_model::AppInfo {
+    gorca_model::AppInfo {
+        toolkit: Arc::from(toolkit),
+        app_name: Arc::from(name),
+        pid: None,
+        connector_kind: gorca_model::ConnectorKind::Atspi,
+        verified_shell: false,
+        dump_complete: false,
+        exe: exe.map(Arc::from),
+        text_unit: gorca_model::TextUnit::Scalar,
+        text_insert_slack: 0,
+        edit_quirks: gorca_model::EditQuirks::default(),
+        page_events_settle_ms: 0,
+        web_engine: gorca_model::WebEngine::None,
+        root: None,
+        sem_tables: None,
+    }
+}
+
+fn snap_recorded(n: u64, name: &str) -> Arc<NodeSnapshot> {
+    use gorca_model::sem::{Avail, Group, GroupMask, SemRole, Semantics, SrcRecord};
+    let mut known = GroupMask::EMPTY;
+    for g in [Group::Role, Group::Name] {
+        known.set(g, true);
+    }
+    let rec = SrcRecord {
+        sem: Semantics {
+            role: SemRole::StaticText,
+            avail: Avail::Enabled,
+            ..Semantics::default()
+        },
+        name: Some(Arc::from(name)),
+        known,
+        ..SrcRecord::default()
+    };
+    Arc::new(
+        (*snap(n))
+            .clone()
+            .with_name(Some(Arc::from(name)))
+            .with_sem(gorca_model::NodeSem {
+                rec: Some(Arc::new(rec)),
+                entry: None,
+            }),
+    )
+}
+
+fn drain_fusion(r: &mut Rig) {
+    for _ in 0..1000 {
+        r.actor.pump(Instant::now());
+        if r.actor.fuse_work_left() == 0 {
+            return;
+        }
+    }
+    panic!("fusion did not drain");
+}
+
+#[test]
+fn x5_sensitive_app_identity_marks_snapshots_and_fused_entries_secret() {
+    // Shipped default: KeePassXC matches by name, executable or the stripped Flatpak id.
+    for (name, toolkit, exe) in [
+        ("KeePassXC", "gtk", Some("keepassxc")),
+        ("Bitwarden", "gtk", Some("flatpak:com.bitwarden.desktop")),
+        ("Seahorse", "gtk", Some("seahorse")),
+    ] {
+        let mut r = rig(IngressConfig::default());
+        r.port
+            .lifecycle(AppLifecycle::Appeared(app_info(name, toolkit, exe)))
+            .unwrap();
+        r.port
+            .push_snapshot(SnapshotBatch {
+                nodes: vec![snap_recorded(1, "vault-canary")],
+                ..Default::default()
+            })
+            .unwrap();
+        drain_fusion(&mut r);
+        let s = r.read.get(key(1)).hit().expect("node");
+        assert!(s.is_sensitive(), "{name}/{toolkit}/{exe:?}");
+        let e = s.sem().entry.as_ref().expect("fused entry");
+        assert!(
+            e.sem.flags.contains(gorca_model::sem::SemFlags::SECRET),
+            "{name}: entry flags {:?}",
+            e.sem.flags
+        );
+
+        // The actor marks fill replies and control pushes too, even without a fused entry.
+        r.port
+            .push_snapshot(SnapshotBatch {
+                nodes: vec![snap(2)],
+                ..Default::default()
+            })
+            .unwrap();
+        drain_fusion(&mut r);
+        assert!(
+            r.read.get(key(2)).hit().expect("node").is_sensitive(),
+            "{name}: snapshot without a record is marked"
+        );
+    }
+
+    // An ordinary application is not marked.
+    let mut r = rig(IngressConfig::default());
+    r.port
+        .lifecycle(AppLifecycle::Appeared(app_info(
+            "Files",
+            "gtk",
+            Some("nautilus"),
+        )))
+        .unwrap();
+    r.port
+        .push_snapshot(SnapshotBatch {
+            nodes: vec![snap_recorded(1, "plain")],
+            ..Default::default()
+        })
+        .unwrap();
+    drain_fusion(&mut r);
+    assert!(!r.read.get(key(1)).hit().expect("node").is_sensitive());
+}
+
+#[test]
+fn x5_sensitive_app_list_is_configuration_data() {
+    // A custom list adds an app and the empty list disables X-5 matching completely.
+    let mut custom = gorca_config::Settings::default();
+    custom.security.sensitive_apps = vec!["Vault*".to_owned(), "org.example.Vault".to_owned()];
+    let mut r = rig_settings(IngressConfig::default(), custom);
+    r.port
+        .lifecycle(AppLifecycle::Appeared(app_info(
+            "Other",
+            "gtk",
+            Some("flatpak:org.example.Vault"),
+        )))
+        .unwrap();
+    r.port
+        .push_snapshot(SnapshotBatch {
+            nodes: vec![snap_recorded(1, "vault-canary")],
+            ..Default::default()
+        })
+        .unwrap();
+    drain_fusion(&mut r);
+    assert!(r.read.get(key(1)).hit().expect("node").is_sensitive());
+    // Once matched, an app stays sensitive for its lifetime.
+    let mut off = gorca_config::Settings::default();
+    off.security.sensitive_apps.clear();
+    let mut r = rig_settings(IngressConfig::default(), off);
+    r.port
+        .lifecycle(AppLifecycle::Appeared(app_info(
+            "KeePassXC",
+            "gtk",
+            Some("keepassxc"),
+        )))
+        .unwrap();
+    r.port
+        .push_snapshot(SnapshotBatch {
+            nodes: vec![snap_recorded(1, "vault-canary")],
+            ..Default::default()
+        })
+        .unwrap();
+    drain_fusion(&mut r);
+    assert!(!r.read.get(key(1)).hit().expect("node").is_sensitive());
 }
 
 fn selected(n: u64) -> NodeEvent {
@@ -779,6 +943,47 @@ fn text_events_of_a_focused_but_unprotected_app_are_counted_not_silently_lost() 
     assert!(trx.try_recv().is_ok());
 }
 
+#[test]
+fn caret_events_coalesced_before_a_pump_keep_only_the_newest_and_are_counted() {
+    let ch = app_channel(app(), IngressConfig::default());
+    let (writer, _read) = mirror();
+    let (tx, _inbox) = reader_channels();
+    let links = ReaderLinks {
+        focus: tx.focus,
+        background: tx.background,
+    };
+    let (ttx, mut trx) = tokio::sync::mpsc::channel(8);
+    let focused = Arc::new(gorca_rt::FocusedApp::new());
+    let mut actor = AppActor::new(app(), writer, ch.ingress, ch.control, links)
+        .with_text(TextLink {
+            tx: ttx,
+            dropped: Arc::default(),
+        })
+        .with_focused(Arc::clone(&focused));
+    let port = ch.port;
+    let caret = |offset| NodeEvent::CaretMoved {
+        node: key(1),
+        offset,
+        origin: gorca_model::CaretOrigin::Unknown,
+    };
+    port.push(NodeEvent::FocusChanged { node: key(1) });
+    actor.pump(Instant::now());
+    focused.publish(app());
+    // Two caret events of the focused node land in one ingress batch (the app actor was
+    // descheduled between them): the ingress keeps the newest (ADR-0001 R-2) and reports the
+    // coalescing so a lost character echo can be told from a lost key (C1hs triage).
+    port.push(caret(1));
+    port.push(caret(2));
+    let route = actor.pump(Instant::now());
+    assert_eq!(route.events, 1);
+    assert_eq!(route.coalesced, 1);
+    match trx.try_recv() {
+        Ok(TextMsg::Caret { offset, .. }) => assert_eq!(offset, 2),
+        other => panic!("expected the newest caret, got {other:?}"),
+    }
+    assert!(trx.try_recv().is_err(), "the older caret was dropped");
+}
+
 /// A fake extension host: the hook answers by the text of an announcement.
 #[derive(Debug)]
 struct FakeExt;
@@ -885,7 +1090,9 @@ fn on_event_verdicts_decide_what_the_reader_hears() {
                     | BackgroundMsg::LevelRead { .. }
                     | BackgroundMsg::Notice { .. }
                     | BackgroundMsg::Battery { .. }
-                    | BackgroundMsg::ResyncNeeded(_) => None,
+                    | BackgroundMsg::Clipboard(_)
+                    | BackgroundMsg::ResyncNeeded(_)
+                    | BackgroundMsg::ChooserEffects(_) => None,
                 }
             } else {
                 None

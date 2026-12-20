@@ -71,7 +71,7 @@ const FAMILIES: &[Family] = &[
 /// (quicknav) when it passed (`cargo xtask cutover browse` / `quicknav`, 4 of 4 families); the
 /// rest are the pages recorded after it: the M8b widgets and forms of both engines and the
 /// error-message page.
-const GATE_BROWSE_RECORDS: usize = 17847;
+const GATE_BROWSE_RECORDS: usize = 17853;
 const GATE_QUICKNAV_RECORDS: usize = 3496;
 
 fn root() -> PathBuf {
@@ -100,6 +100,7 @@ fn navigable(c: Cat) -> bool {
         | Cat::LINE_HOST.0
         | Cat::FOCUSABLE.0
         | Cat::CLICKABLE.0
+        | Cat::ACTION_UNKNOWN.0
         | Cat::ANNOTATION.0;
     c.0 & !machinery != 0
 }
@@ -123,7 +124,7 @@ impl Out {
     }
 }
 
-fn lines(doc: &WebDoc, o: VerbalizeOpts, corpus: &str, out: &mut Out) {
+fn lines(doc: &WebDoc, o: &VerbalizeOpts, corpus: &str, out: &mut Out) {
     let mut prev: Option<u32> = None;
     for k in 0..doc.line_count() {
         let Some(a) = doc.line_start(k) else {
@@ -134,14 +135,17 @@ fn lines(doc: &WebDoc, o: VerbalizeOpts, corpus: &str, out: &mut Out) {
             corpus,
             u64::from(s),
             "line",
-            &present::segments(&present::describe(doc, s, e), o),
+            &present::segments(&present::without_position(&present::describe(doc, s, e)), o),
         );
         if let Some(p) = prev {
             out.add(
                 corpus,
                 u64::from(s),
                 "line-from",
-                &present::segments(&present::describe_from(doc, s, e, Some(p)), o),
+                &present::segments(
+                    &present::without_position(&present::describe_from(doc, s, e, Some(p))),
+                    o,
+                ),
             );
         }
         // Say-all speaks a paragraph at a time: a range of up to four lines.
@@ -154,7 +158,10 @@ fn lines(doc: &WebDoc, o: VerbalizeOpts, corpus: &str, out: &mut Out) {
                 corpus,
                 u64::from(s),
                 "block",
-                &present::segments(&present::describe(doc, s, end), o),
+                &present::segments(
+                    &present::without_position(&present::describe(doc, s, end)),
+                    o,
+                ),
             );
         }
         prev = Some(s);
@@ -162,7 +169,7 @@ fn lines(doc: &WebDoc, o: VerbalizeOpts, corpus: &str, out: &mut Out) {
 }
 
 /// The range of every node that has text, as the element and table-cell commands speak it.
-fn ranges(doc: &WebDoc, o: VerbalizeOpts, corpus: &str, out: &mut Out) {
+fn ranges(doc: &WebDoc, o: &VerbalizeOpts, corpus: &str, out: &mut Out) {
     for (i, id) in doc.preorder().enumerate() {
         let Some(v) = doc.node(id) else { continue };
         if v.flags.contains(NodeFlags::HIDDEN) {
@@ -179,7 +186,10 @@ fn ranges(doc: &WebDoc, o: VerbalizeOpts, corpus: &str, out: &mut Out) {
             corpus,
             node,
             "range",
-            &present::segments(&present::describe_from(doc, a, b, None), o),
+            &present::segments(
+                &present::without_position(&present::describe_from(doc, a, b, None)),
+                o,
+            ),
         );
         if a > 0
             && let Some(from) = doc.line_start(doc.line_of(a.saturating_sub(1)))
@@ -188,13 +198,16 @@ fn ranges(doc: &WebDoc, o: VerbalizeOpts, corpus: &str, out: &mut Out) {
                 corpus,
                 node,
                 "range-from",
-                &present::segments(&present::describe_from(doc, a, b, Some(from)), o),
+                &present::segments(
+                    &present::without_position(&present::describe_from(doc, a, b, Some(from))),
+                    o,
+                ),
             );
         }
     }
 }
 
-fn nodes(doc: &WebDoc, o: VerbalizeOpts, corpus: &str, out: &mut Out) {
+fn nodes(doc: &WebDoc, o: &VerbalizeOpts, corpus: &str, out: &mut Out) {
     for (i, id) in doc.preorder().enumerate() {
         let Some(v) = doc.node(id) else { continue };
         if !navigable(v.cats) || v.flags.contains(NodeFlags::HIDDEN) {
@@ -205,7 +218,10 @@ fn nodes(doc: &WebDoc, o: VerbalizeOpts, corpus: &str, out: &mut Out) {
             corpus,
             node,
             "node",
-            &present::segments(&present::describe_node(doc, id), o),
+            &present::segments(
+                &present::without_position(&present::describe_node(doc, id)),
+                o,
+            ),
         );
         // Arriving from the line before the node.
         if let Some(a) = super::cursor::content_start(doc, id)
@@ -216,7 +232,10 @@ fn nodes(doc: &WebDoc, o: VerbalizeOpts, corpus: &str, out: &mut Out) {
                 corpus,
                 node,
                 "node-from",
-                &present::segments(&present::describe_node_from(doc, id, Some(from)), o),
+                &present::segments(
+                    &present::without_position(&present::describe_node_from(doc, id, Some(from))),
+                    o,
+                ),
             );
         }
     }
@@ -226,7 +245,7 @@ fn nodes(doc: &WebDoc, o: VerbalizeOpts, corpus: &str, out: &mut Out) {
 fn emit(surface: &str, ru: bool, seed: u64) -> (String, usize) {
     let _lang = gorca_i18n::scoped(ui_lang(ru));
     let o = VerbalizeOpts {
-        lang: ui_lang(ru),
+        lang: ui_lang(ru).into(),
         ..VerbalizeOpts::default()
     };
     let mut out = Out { lines: Vec::new() };
@@ -237,10 +256,10 @@ fn emit(surface: &str, ru: bool, seed: u64) -> (String, usize) {
                 .unwrap_or_else(|| panic!("{corpus}: the recorded page builds no document"));
             assert!(doc.text_len() > 0, "{corpus}: the page has no text");
             if surface == "browse" {
-                lines(&doc, o, &corpus, &mut out);
-                ranges(&doc, o, &corpus, &mut out);
+                lines(&doc, &o, &corpus, &mut out);
+                ranges(&doc, &o, &corpus, &mut out);
             } else {
-                nodes(&doc, o, &corpus, &mut out);
+                nodes(&doc, &o, &corpus, &mut out);
             }
         }
     }

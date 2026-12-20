@@ -30,6 +30,41 @@ pub enum PassScope {
     UntilToggle,
 }
 
+/// Identity of an open chooser (ADR-0034 §2.1). Late messages and lane aborts carry it and are
+/// dropped once the mode changed.
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
+pub struct ChooserId(pub u64);
+
+/// Identity of an open prompt (ADR-0034 §2.1).
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
+pub struct PromptId(pub u64);
+
+/// What a prompt asks for (ADR-0034 §2.5); the closed Phase 3 set.
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
+pub enum PromptKind {
+    Find,
+}
+
+/// Identity of an open modal mode for `Abort`.
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
+pub enum ModeId {
+    Chooser(ChooserId),
+    Prompt(PromptId),
+}
+
+/// Why a chooser or prompt is being aborted (ADR-0034 §2.1, MD-7).
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
+pub enum AbortReason {
+    /// No Reader answer within one second; the input lane already committed the safe grab set.
+    Stall,
+    /// Five minutes without a key; a prompt is cancelled, never submitted.
+    Idle,
+    /// The chooser source or the prompt provider disappeared.
+    SourceGone,
+    /// The review/document surface the mode acted on is gone.
+    SurfaceGone,
+}
+
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum Mode {
     /// Follow system focus; keys pass through.
@@ -50,6 +85,16 @@ pub enum Mode {
     },
     /// Learn mode: keys are described, not executed.
     InputHelp {
+        resume: BaseMode,
+    },
+    /// In-reader list (ADR-0034 §2.1). Never nests; `resume` is always a base mode.
+    Chooser {
+        id: ChooserId,
+        resume: BaseMode,
+    },
+    /// Single-line text prompt (ADR-0034 §2.1). Never nests; `resume` is always a base mode.
+    Prompt {
+        id: PromptId,
         resume: BaseMode,
     },
 }
@@ -97,6 +142,18 @@ pub struct GatedGrabs {
     pub exact: Vec<Chord>,
 }
 
+/// The non-gorca chords of the `hatch` commands for one mode (ADR-0032 UP-2): the pinned grab
+/// set keeps exactly the gorca modifiers and these chords, even if a hatch command is rebound to
+/// a chord without the gorca modifier.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct HatchGrabs {
+    pub mode: ModeKind,
+    /// Plain chords (expanded over the lock states on the wire).
+    pub plain: Vec<Chord>,
+    /// Keypad chords, exact.
+    pub exact: Vec<Chord>,
+}
+
 /// Key material the grab sets are built from. K-1: grab sets are minimal.
 #[derive(Clone, Debug, Default)]
 pub struct ModeKeys {
@@ -125,9 +182,30 @@ pub struct ModeKeys {
     pub pass_through_exit: Vec<Chord>,
     /// The chord(s) bound to `browse.escape`: grabbed only in auto focus mode (modes.md 2).
     pub web_escape: Vec<Chord>,
+    /// What add-on pass-through key sets are compiled against (ADR-0032): rebuilt with the keymap.
+    pub pass: std::sync::Arc<crate::commands::PassIndex>,
+    /// The chords of `hatch` commands per mode (ADR-0032 UP-2): the pinned grab set.
+    pub hatch: Vec<HatchGrabs>,
 }
 
 impl ModeKeys {
+    /// ADR-0032 UP-2: the grab set of a pinned scope in mode context `ctx`: exactly the gorca
+    /// modifiers and the chords of `hatch` commands. Gorca-modifier chords need no grab of their
+    /// own (Mutter swallows every key while a grabbed modifier is held), and no other command is
+    /// grabbed; everything else reaches the application.
+    pub fn pinned_grab_set(&self, ctx: InputContext) -> GrabSet {
+        let mut set = GrabSet {
+            ctx,
+            ..GrabSet::default()
+        };
+        set.modifiers.extend(self.modifiers.iter().copied());
+        if let Some(h) = self.hatch.iter().find(|h| h.mode == ctx.mode) {
+            set.chords.extend(h.plain.iter().copied());
+            set.exact.extend(h.exact.iter().copied());
+        }
+        set
+    }
+
     /// Add the chords of every open gate to `set` (modes that grab command chords only).
     fn add_open_gates(&self, set: &mut GrabSet) {
         for g in &self.gated {
@@ -140,24 +218,37 @@ impl ModeKeys {
 }
 
 impl Mode {
-    /// The base mode, or `None` while pass-through or learn mode is active.
+    /// The base mode, or `None` while a modal mode (pass-through, learn mode, chooser, prompt) is
+    /// active.
     pub fn base(self) -> Option<BaseMode> {
         match self {
             Mode::Focus => Some(BaseMode::Focus),
             Mode::Browse { doc, sticky } => Some(BaseMode::Browse { doc, sticky }),
             Mode::Review { origin, cursor } => Some(BaseMode::Review { origin, cursor }),
-            Mode::PassThrough { .. } | Mode::InputHelp { .. } => None,
+            Mode::PassThrough { .. }
+            | Mode::InputHelp { .. }
+            | Mode::Chooser { .. }
+            | Mode::Prompt { .. } => None,
         }
     }
 
-    /// The base mode in effect, looking through pass-through and learn mode.
+    /// The base mode in effect, looking through every modal mode.
     pub fn resume_base(self) -> BaseMode {
         match self {
-            Mode::PassThrough { resume, .. } | Mode::InputHelp { resume } => resume,
+            Mode::PassThrough { resume, .. }
+            | Mode::InputHelp { resume }
+            | Mode::Chooser { resume, .. }
+            | Mode::Prompt { resume, .. } => resume,
             Mode::Focus => BaseMode::Focus,
             Mode::Browse { doc, sticky } => BaseMode::Browse { doc, sticky },
             Mode::Review { origin, cursor } => BaseMode::Review { origin, cursor },
         }
+    }
+
+    /// MD-6: while a chooser or prompt is open, focus changes and follow-cursor effects are
+    /// tracked by the Reader but applied only once the mode closes.
+    pub fn defers_follow_cursor(self) -> bool {
+        matches!(self, Mode::Chooser { .. } | Mode::Prompt { .. })
     }
 
     /// The fieldless mirror the keymap is keyed by.
@@ -169,11 +260,19 @@ impl Mode {
             Mode::PassThrough { resume, .. } => InputContext {
                 mode: ModeKind::PassThrough,
                 resume: resume.kind(),
+                id: 0,
             },
             Mode::InputHelp { resume } => InputContext {
                 mode: ModeKind::InputHelp,
                 resume: resume.kind(),
+                id: 0,
             },
+            Mode::Chooser { id, resume } => {
+                InputContext::modal(ModeKind::Chooser, resume.kind(), id.0)
+            }
+            Mode::Prompt { id, resume } => {
+                InputContext::modal(ModeKind::Prompt, resume.kind(), id.0)
+            }
         }
     }
 
@@ -203,7 +302,9 @@ impl Mode {
                 set.chords.extend(keys.pass_through_exit.iter().copied());
             }
             // Learn mode: everything, with the modifiers kept so the double tap still works.
-            Mode::InputHelp { .. } => {
+            // Chooser and Prompt commit the same way (ADR-0034 §2.2): the lane looks their own
+            // table, the bypass list and printable entry keys up from the compiled keymap.
+            Mode::InputHelp { .. } | Mode::Chooser { .. } | Mode::Prompt { .. } => {
                 set.grab_all = true;
                 set.modifiers.extend(keys.modifiers.iter().copied());
             }
@@ -236,6 +337,34 @@ pub enum ModeMsg {
     /// Focus entered an editable control inside a document (auto focus mode, unless sticky).
     FocusEnteredEditable,
     FocusLeftDocument,
+    /// Open a chooser (ADR-0034 §2.1). From Focus, Browse or Review the current base mode is
+    /// kept; from InputHelp learn ends first and learn's resume is kept; from PassThrough nothing
+    /// opens. MD-5: from Chooser or Prompt the open mode is replaced, with the same resume.
+    OpenChooser {
+        id: ChooserId,
+    },
+    /// Open a prompt; same resume rules as `OpenChooser`. `kind` is for the prompt engine.
+    OpenPrompt {
+        id: PromptId,
+        kind: PromptKind,
+    },
+    /// Escape or `chooser.close` in Chooser: close, nothing applied.
+    ChooserClose,
+    /// Enter (default action) or Shift+Enter (secondary) or `chooser.activate*`: close and run
+    /// the action under the new epoch. Validity is checked by the Reader before sending.
+    ChooserActivate {
+        secondary: bool,
+    },
+    /// Return or KP_Enter in Prompt: close and hand the non-empty query to the provider.
+    PromptSubmit,
+    /// Escape or `prompt.cancel` in Prompt: close, the draft is discarded.
+    PromptCancel,
+    /// Abort a modal mode (lane stall/idle, source gone, surface gone). Dropped unless `id`
+    /// matches the open mode (late messages).
+    Abort {
+        id: ModeId,
+        reason: AbortReason,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -265,20 +394,28 @@ impl Mode {
                 Mode::Focus | Mode::Browse { .. } | Mode::Review { .. } => {
                     Mode::Browse { doc, sticky: false }
                 }
-                Mode::PassThrough { .. } | Mode::InputHelp { .. } => self,
+                Mode::PassThrough { .. }
+                | Mode::InputHelp { .. }
+                | Mode::Chooser { .. }
+                | Mode::Prompt { .. } => self,
             },
             ModeMsg::ExitBrowse => match self {
                 Mode::Browse { .. } => Mode::Focus,
                 Mode::Focus
                 | Mode::Review { .. }
                 | Mode::PassThrough { .. }
-                | Mode::InputHelp { .. } => self,
+                | Mode::InputHelp { .. }
+                | Mode::Chooser { .. }
+                | Mode::Prompt { .. } => self,
             },
             ModeMsg::EnterReview { origin, cursor } => match self {
                 Mode::Focus | Mode::Browse { .. } | Mode::Review { .. } => {
                     Mode::Review { origin, cursor }
                 }
-                Mode::PassThrough { .. } | Mode::InputHelp { .. } => self,
+                Mode::PassThrough { .. }
+                | Mode::InputHelp { .. }
+                | Mode::Chooser { .. }
+                | Mode::Prompt { .. } => self,
             },
             ModeMsg::ExitReview => match self {
                 Mode::Review { origin, .. } => match origin.from {
@@ -288,7 +425,9 @@ impl Mode {
                 Mode::Focus
                 | Mode::Browse { .. }
                 | Mode::PassThrough { .. }
-                | Mode::InputHelp { .. } => self,
+                | Mode::InputHelp { .. }
+                | Mode::Chooser { .. }
+                | Mode::Prompt { .. } => self,
             },
             ModeMsg::StartPassThrough(scope) => match self {
                 Mode::Focus | Mode::Browse { .. } | Mode::Review { .. } => Mode::PassThrough {
@@ -297,14 +436,16 @@ impl Mode {
                 },
                 // Replaces a running pass-through; the base to return to is kept (MD-2).
                 Mode::PassThrough { resume, .. } => Mode::PassThrough { scope, resume },
-                Mode::InputHelp { .. } => self,
+                Mode::InputHelp { .. } | Mode::Chooser { .. } | Mode::Prompt { .. } => self,
             },
             ModeMsg::EndPassThrough => match self {
                 Mode::PassThrough { resume, .. } => resume.into_mode(),
                 Mode::Focus
                 | Mode::Browse { .. }
                 | Mode::Review { .. }
-                | Mode::InputHelp { .. } => self,
+                | Mode::InputHelp { .. }
+                | Mode::Chooser { .. }
+                | Mode::Prompt { .. } => self,
             },
             ModeMsg::ToggleInputHelp => match self {
                 Mode::InputHelp { resume } => resume.into_mode(),
@@ -314,6 +455,8 @@ impl Mode {
                 | Mode::PassThrough { .. } => Mode::InputHelp {
                     resume: self.resume_base(),
                 },
+                // A chooser or prompt owns the keyboard; learn mode does not open over it.
+                Mode::Chooser { .. } | Mode::Prompt { .. } => self,
             },
             // Escape, the idle timeout and a stalled Reader (LM-3): leave learn mode, never enter.
             ModeMsg::InputHelpExit => match self {
@@ -321,14 +464,20 @@ impl Mode {
                 Mode::Focus
                 | Mode::Browse { .. }
                 | Mode::Review { .. }
-                | Mode::PassThrough { .. } => self,
+                | Mode::PassThrough { .. }
+                | Mode::Chooser { .. }
+                | Mode::Prompt { .. } => self,
             },
+            // MD-6: focus changes are tracked while a chooser or prompt is open; the mode does
+            // not change and the resume base is applied once the mode closes.
             ModeMsg::FocusEnteredDocument { doc } => match self {
                 Mode::Focus => Mode::Browse { doc, sticky: false },
                 Mode::Browse { .. }
                 | Mode::Review { .. }
                 | Mode::PassThrough { .. }
-                | Mode::InputHelp { .. } => self,
+                | Mode::InputHelp { .. }
+                | Mode::Chooser { .. }
+                | Mode::Prompt { .. } => self,
             },
             ModeMsg::FocusEnteredEditable => match self {
                 Mode::Browse { sticky: false, .. } => Mode::Focus,
@@ -336,14 +485,109 @@ impl Mode {
                 | Mode::Focus
                 | Mode::Review { .. }
                 | Mode::PassThrough { .. }
-                | Mode::InputHelp { .. } => self,
+                | Mode::InputHelp { .. }
+                | Mode::Chooser { .. }
+                | Mode::Prompt { .. } => self,
             },
             ModeMsg::FocusLeftDocument => match self {
                 Mode::Browse { .. } => Mode::Focus,
                 Mode::Focus
                 | Mode::Review { .. }
                 | Mode::PassThrough { .. }
-                | Mode::InputHelp { .. } => self,
+                | Mode::InputHelp { .. }
+                | Mode::Chooser { .. }
+                | Mode::Prompt { .. } => self,
+            },
+            ModeMsg::OpenChooser { id } => match self {
+                Mode::Focus | Mode::Browse { .. } | Mode::Review { .. } => Mode::Chooser {
+                    id,
+                    resume: self.resume_base(),
+                },
+                // Learn ends first; its own resume is kept (ADR-0034 §2.1).
+                Mode::InputHelp { resume } => Mode::Chooser { id, resume },
+                // MD-5: replace, same resume; no intermediate base mode.
+                Mode::Chooser { resume, .. } | Mode::Prompt { resume, .. } => {
+                    Mode::Chooser { id, resume }
+                }
+                Mode::PassThrough { .. } => self,
+            },
+            ModeMsg::OpenPrompt { id, kind: _ } => match self {
+                Mode::Focus | Mode::Browse { .. } | Mode::Review { .. } => Mode::Prompt {
+                    id,
+                    resume: self.resume_base(),
+                },
+                Mode::InputHelp { resume } => Mode::Prompt { id, resume },
+                Mode::Chooser { resume, .. } | Mode::Prompt { resume, .. } => {
+                    Mode::Prompt { id, resume }
+                }
+                Mode::PassThrough { .. } => self,
+            },
+            ModeMsg::ChooserClose => match self {
+                Mode::Chooser { resume, .. } => resume.into_mode(),
+                Mode::Focus
+                | Mode::Browse { .. }
+                | Mode::Review { .. }
+                | Mode::PassThrough { .. }
+                | Mode::InputHelp { .. }
+                | Mode::Prompt { .. } => self,
+            },
+            ModeMsg::PromptCancel => match self {
+                Mode::Prompt { resume, .. } => resume.into_mode(),
+                Mode::Focus
+                | Mode::Browse { .. }
+                | Mode::Review { .. }
+                | Mode::PassThrough { .. }
+                | Mode::InputHelp { .. }
+                | Mode::Chooser { .. } => self,
+            },
+            ModeMsg::ChooserActivate { secondary: _ } => match self {
+                Mode::Chooser { resume, .. } => resume.into_mode(),
+                Mode::Focus
+                | Mode::Browse { .. }
+                | Mode::Review { .. }
+                | Mode::PassThrough { .. }
+                | Mode::InputHelp { .. }
+                | Mode::Prompt { .. } => self,
+            },
+            ModeMsg::PromptSubmit => match self {
+                Mode::Prompt { resume, .. } => resume.into_mode(),
+                Mode::Focus
+                | Mode::Browse { .. }
+                | Mode::Review { .. }
+                | Mode::PassThrough { .. }
+                | Mode::InputHelp { .. }
+                | Mode::Chooser { .. } => self,
+            },
+            ModeMsg::Abort { id, reason } => match self {
+                // The surface the mode acted on is gone: Focus is the only safe resume.
+                Mode::Chooser {
+                    id: current,
+                    resume: _,
+                } if ModeId::Chooser(current) == id && reason == AbortReason::SurfaceGone => {
+                    Mode::Focus
+                }
+                Mode::Prompt {
+                    id: current,
+                    resume: _,
+                } if ModeId::Prompt(current) == id && reason == AbortReason::SurfaceGone => {
+                    Mode::Focus
+                }
+                Mode::Chooser {
+                    id: current,
+                    resume,
+                } if ModeId::Chooser(current) == id => resume.into_mode(),
+                Mode::Prompt {
+                    id: current,
+                    resume,
+                } if ModeId::Prompt(current) == id => resume.into_mode(),
+                // A wrong mode kind or a stale id after a replacement is dropped.
+                Mode::Focus
+                | Mode::Browse { .. }
+                | Mode::Review { .. }
+                | Mode::PassThrough { .. }
+                | Mode::InputHelp { .. }
+                | Mode::Chooser { .. }
+                | Mode::Prompt { .. } => self,
             },
         }
     }
@@ -554,7 +798,7 @@ mod tests {
         let k = keys();
         let rc = ReviewCursor::at(node(), crate::review::ReviewKind::Screen);
         let origin = ReviewOrigin {
-            node: node(),
+            node: node().into(),
             from: ReviewFrom::Focus,
         };
         let (r, _) = Mode::Focus.step(ModeMsg::EnterReview { origin, cursor: rc }, &k);
@@ -576,7 +820,7 @@ mod tests {
         let k = keys();
         let rc = ReviewCursor::at(node(), crate::review::ReviewKind::Object);
         let origin = ReviewOrigin {
-            node: node(),
+            node: node().into(),
             from: ReviewFrom::Browse {
                 doc: DocId(1),
                 sticky: true,
@@ -593,5 +837,476 @@ mod tests {
         let (same, e) = r.step(ModeMsg::EnterReview { origin, cursor: rc }, &k);
         assert_eq!(same, r);
         assert!(e.is_empty());
+    }
+
+    const CHOOSER: ChooserId = ChooserId(11);
+    const PROMPT: PromptId = PromptId(22);
+
+    fn chooser(resume: BaseMode) -> Mode {
+        Mode::Chooser {
+            id: CHOOSER,
+            resume,
+        }
+    }
+
+    fn prompt(resume: BaseMode) -> Mode {
+        Mode::Prompt { id: PROMPT, resume }
+    }
+
+    fn review_mode() -> Mode {
+        let rc = ReviewCursor::at(node(), crate::review::ReviewKind::Screen);
+        Mode::Review {
+            origin: ReviewOrigin {
+                node: node().into(),
+                from: ReviewFrom::Focus,
+            },
+            cursor: rc,
+        }
+    }
+
+    fn review_base() -> BaseMode {
+        match review_mode() {
+            Mode::Review { origin, cursor } => BaseMode::Review { origin, cursor },
+            Mode::Focus
+            | Mode::Browse { .. }
+            | Mode::PassThrough { .. }
+            | Mode::InputHelp { .. }
+            | Mode::Chooser { .. }
+            | Mode::Prompt { .. } => unreachable!(),
+        }
+    }
+
+    fn every_mode() -> Vec<Mode> {
+        vec![
+            Mode::Focus,
+            browse(),
+            review_mode(),
+            Mode::PassThrough {
+                scope: PassScope::OneKey,
+                resume: BaseMode::Focus,
+            },
+            Mode::InputHelp {
+                resume: BaseMode::Focus,
+            },
+            chooser(BaseMode::Browse {
+                doc: DocId(1),
+                sticky: false,
+            }),
+            prompt(review_base()),
+        ]
+    }
+
+    fn every_msg() -> Vec<ModeMsg> {
+        let rc = ReviewCursor::at(node(), crate::review::ReviewKind::Screen);
+        let origin = ReviewOrigin {
+            node: node().into(),
+            from: ReviewFrom::Focus,
+        };
+        let mut out = vec![
+            ModeMsg::EnterBrowse { doc: DocId(2) },
+            ModeMsg::ExitBrowse,
+            ModeMsg::EnterReview { origin, cursor: rc },
+            ModeMsg::ExitReview,
+            ModeMsg::StartPassThrough(PassScope::UntilToggle),
+            ModeMsg::EndPassThrough,
+            ModeMsg::ToggleInputHelp,
+            ModeMsg::InputHelpExit,
+            ModeMsg::FocusEnteredDocument { doc: DocId(3) },
+            ModeMsg::FocusEnteredEditable,
+            ModeMsg::FocusLeftDocument,
+            ModeMsg::OpenChooser { id: ChooserId(99) },
+            ModeMsg::OpenPrompt {
+                id: PromptId(99),
+                kind: PromptKind::Find,
+            },
+            ModeMsg::ChooserClose,
+            ModeMsg::ChooserActivate { secondary: false },
+            ModeMsg::ChooserActivate { secondary: true },
+            ModeMsg::PromptSubmit,
+            ModeMsg::PromptCancel,
+        ];
+        for reason in [
+            AbortReason::Stall,
+            AbortReason::Idle,
+            AbortReason::SourceGone,
+            AbortReason::SurfaceGone,
+        ] {
+            out.push(ModeMsg::Abort {
+                id: ModeId::Chooser(CHOOSER),
+                reason,
+            });
+            out.push(ModeMsg::Abort {
+                id: ModeId::Prompt(PROMPT),
+                reason,
+            });
+        }
+        // A stale abort for an id no mode holds.
+        out.push(ModeMsg::Abort {
+            id: ModeId::Chooser(ChooserId(1234)),
+            reason: AbortReason::Stall,
+        });
+        out.push(ModeMsg::Abort {
+            id: ModeId::Prompt(PromptId(1234)),
+            reason: AbortReason::Idle,
+        });
+        out
+    }
+
+    /// MD-1: every real transition from every mode advances the epoch and emits the new mode's
+    /// grab set; a no-op transition emits nothing. Also checks the grab-set/context pairing for
+    /// every result, including the two new modal modes.
+    #[test]
+    fn every_transition_from_every_mode_is_epoch_and_grab_set_or_a_noop() {
+        let k = keys();
+        let modes = every_mode();
+        let msgs = every_msg();
+        for start in modes {
+            for msg in &msgs {
+                let (next, fx) = start.step(*msg, &k);
+                if next == start {
+                    assert!(fx.is_empty(), "{start:?} + {msg:?} is a no-op with effects");
+                    continue;
+                }
+                assert_eq!(fx.len(), 2, "{start:?} + {msg:?}: MD-1 two effects");
+                assert_eq!(fx[0], ModeEffect::AdvanceEpoch, "{start:?} + {msg:?}");
+                assert_eq!(
+                    fx[1],
+                    ModeEffect::SetGrabSet(next.grab_set(&k)),
+                    "{start:?} + {msg:?}"
+                );
+                // Every published context describes the new mode and its base.
+                let ctx = next.context();
+                assert_eq!(ctx.mode, next.grab_set(&k).ctx.mode);
+                assert_eq!(ctx.resume, next.resume_base().kind());
+                assert_eq!(ctx.id, next.grab_set(&k).ctx.id);
+            }
+        }
+    }
+
+    #[test]
+    fn chooser_and_prompt_grab_everything_with_their_id_in_the_context() {
+        let k = keys();
+        let c = chooser(BaseMode::Browse {
+            doc: DocId(1),
+            sticky: false,
+        });
+        let set = c.grab_set(&k);
+        assert!(set.grab_all);
+        assert!(set.modifiers.contains(&KP_INSERT), "modifiers stay grabbed");
+        assert_eq!(
+            set.ctx,
+            InputContext::modal(ModeKind::Chooser, ModeKind::Browse, CHOOSER.0)
+        );
+        assert_eq!(c.base(), None);
+        assert_eq!(
+            c.resume_base(),
+            BaseMode::Browse {
+                doc: DocId(1),
+                sticky: false
+            }
+        );
+        assert!(c.defers_follow_cursor());
+        let p = prompt(review_base());
+        let set = p.grab_set(&k);
+        assert!(set.grab_all);
+        assert!(set.modifiers.contains(&KP_INSERT));
+        assert_eq!(
+            set.ctx,
+            InputContext::modal(ModeKind::Prompt, ModeKind::Review, PROMPT.0)
+        );
+        assert_eq!(p.base(), None);
+        assert!(p.defers_follow_cursor());
+        assert!(!Mode::Focus.defers_follow_cursor());
+    }
+
+    #[test]
+    fn opening_stores_the_base_mode_and_learn_mode_hands_over_its_resume() {
+        let k = keys();
+        let (m, fx) = browse().step(ModeMsg::OpenChooser { id: CHOOSER }, &k);
+        assert_eq!(
+            m,
+            chooser(BaseMode::Browse {
+                doc: DocId(1),
+                sticky: false
+            })
+        );
+        assert_eq!(fx.len(), 2);
+        let (r, _) = review_mode().step(
+            ModeMsg::OpenPrompt {
+                id: PROMPT,
+                kind: PromptKind::Find,
+            },
+            &k,
+        );
+        assert_eq!(r, prompt(review_base()));
+        // From learn mode: learn ends first; its own resume is kept.
+        let help = Mode::InputHelp {
+            resume: BaseMode::Browse {
+                doc: DocId(1),
+                sticky: true,
+            },
+        };
+        let (m, _) = help.step(ModeMsg::OpenChooser { id: CHOOSER }, &k);
+        assert_eq!(
+            m,
+            chooser(BaseMode::Browse {
+                doc: DocId(1),
+                sticky: true
+            })
+        );
+        // From pass-through nothing opens (the keys are the application's).
+        let pass = Mode::PassThrough {
+            scope: PassScope::OneKey,
+            resume: BaseMode::Focus,
+        };
+        assert_eq!(
+            pass.step(ModeMsg::OpenChooser { id: CHOOSER }, &k).1.len(),
+            0
+        );
+        assert_eq!(
+            pass.step(
+                ModeMsg::OpenPrompt {
+                    id: PROMPT,
+                    kind: PromptKind::Find
+                },
+                &k
+            )
+            .1
+            .len(),
+            0
+        );
+    }
+
+    #[test]
+    fn chooser_and_prompt_replace_each_other_without_nesting_md5() {
+        let k = keys();
+        let base = BaseMode::Browse {
+            doc: DocId(1),
+            sticky: true,
+        };
+        let c = chooser(base);
+        let (p, fx) = c.step(
+            ModeMsg::OpenPrompt {
+                id: PromptId(5),
+                kind: PromptKind::Find,
+            },
+            &k,
+        );
+        assert_eq!(
+            p,
+            Mode::Prompt {
+                id: PromptId(5),
+                resume: base
+            },
+            "MD-5: replaced directly with the same resume"
+        );
+        assert_eq!(fx.len(), 2);
+        let (c2, _) = p.step(ModeMsg::OpenChooser { id: ChooserId(6) }, &k);
+        assert_eq!(
+            c2,
+            Mode::Chooser {
+                id: ChooserId(6),
+                resume: base
+            }
+        );
+        // A second OpenChooser replaces the id with the same resume.
+        let (c3, _) = c2.step(ModeMsg::OpenChooser { id: ChooserId(7) }, &k);
+        assert_eq!(
+            c3,
+            Mode::Chooser {
+                id: ChooserId(7),
+                resume: base
+            }
+        );
+        // The old id no longer aborts the new chooser.
+        let (same, fx) = c3.step(
+            ModeMsg::Abort {
+                id: ModeId::Chooser(ChooserId(6)),
+                reason: AbortReason::SourceGone,
+            },
+            &k,
+        );
+        assert_eq!(same, c3);
+        assert!(fx.is_empty());
+        // Its own id does.
+        let (back, fx) = c3.step(
+            ModeMsg::Abort {
+                id: ModeId::Chooser(ChooserId(7)),
+                reason: AbortReason::SourceGone,
+            },
+            &k,
+        );
+        assert_eq!(
+            back,
+            Mode::Browse {
+                doc: DocId(1),
+                sticky: true
+            }
+        );
+        assert_eq!(fx.len(), 2);
+    }
+
+    #[test]
+    fn every_abort_reason_closes_with_its_resume_and_a_wrong_kind_or_id_is_dropped() {
+        let k = keys();
+        let base = BaseMode::Browse {
+            doc: DocId(1),
+            sticky: false,
+        };
+        let c = chooser(base);
+        let p = prompt(review_base());
+        for reason in [
+            AbortReason::Stall,
+            AbortReason::Idle,
+            AbortReason::SourceGone,
+            AbortReason::SurfaceGone,
+        ] {
+            let (m, fx) = c.step(
+                ModeMsg::Abort {
+                    id: ModeId::Chooser(CHOOSER),
+                    reason,
+                },
+                &k,
+            );
+            let want = if reason == AbortReason::SurfaceGone {
+                Mode::Focus
+            } else {
+                base.into_mode()
+            };
+            assert_eq!(m, want, "{reason:?}");
+            assert_eq!(fx.len(), 2, "{reason:?}: MD-1");
+            let (m, _) = p.step(
+                ModeMsg::Abort {
+                    id: ModeId::Prompt(PROMPT),
+                    reason,
+                },
+                &k,
+            );
+            let want = if reason == AbortReason::SurfaceGone {
+                Mode::Focus
+            } else {
+                review_mode()
+            };
+            assert_eq!(m, want, "{reason:?}");
+        }
+        // Wrong kind with a matching number, and wrong id.
+        let wrong_kind = ModeMsg::Abort {
+            id: ModeId::Prompt(PromptId(CHOOSER.0)),
+            reason: AbortReason::Stall,
+        };
+        assert_eq!(c.step(wrong_kind, &k).1.len(), 0);
+        let wrong_id = ModeMsg::Abort {
+            id: ModeId::Chooser(ChooserId(1)),
+            reason: AbortReason::Idle,
+        };
+        assert_eq!(c.step(wrong_id, &k).1.len(), 0);
+        // Abort outside a modal mode is a no-op.
+        assert_eq!(
+            Mode::Focus
+                .step(
+                    ModeMsg::Abort {
+                        id: ModeId::Chooser(CHOOSER),
+                        reason: AbortReason::Stall
+                    },
+                    &k
+                )
+                .1
+                .len(),
+            0
+        );
+        // A stale abort never closes a prompt after a chooser already opened.
+        let (p2, _) = c.step(
+            ModeMsg::OpenPrompt {
+                id: PROMPT,
+                kind: PromptKind::Find,
+            },
+            &k,
+        );
+        assert_eq!(p2, prompt(base));
+        assert_eq!(
+            p2.step(
+                ModeMsg::Abort {
+                    id: ModeId::Chooser(CHOOSER),
+                    reason: AbortReason::Stall
+                },
+                &k
+            )
+            .1
+            .len(),
+            0
+        );
+    }
+
+    #[test]
+    fn exit_messages_only_close_their_own_mode_and_return_to_the_base() {
+        let k = keys();
+        let base = BaseMode::Browse {
+            doc: DocId(1),
+            sticky: true,
+        };
+        let c = chooser(base);
+        let p = prompt(review_base());
+        assert_eq!(c.step(ModeMsg::ChooserClose, &k).0, base.into_mode());
+        assert_eq!(
+            c.step(ModeMsg::ChooserActivate { secondary: false }, &k).0,
+            base.into_mode()
+        );
+        assert_eq!(
+            c.step(ModeMsg::ChooserActivate { secondary: true }, &k).0,
+            base.into_mode()
+        );
+        assert_eq!(p.step(ModeMsg::PromptCancel, &k).0, review_mode());
+        assert_eq!(p.step(ModeMsg::PromptSubmit, &k).0, review_mode());
+        // Mismatched exits change nothing.
+        for msg in [
+            ModeMsg::PromptCancel,
+            ModeMsg::PromptSubmit,
+            ModeMsg::ExitReview,
+            ModeMsg::ExitBrowse,
+            ModeMsg::EndPassThrough,
+            ModeMsg::InputHelpExit,
+            ModeMsg::ToggleInputHelp,
+            ModeMsg::StartPassThrough(PassScope::OneKey),
+        ] {
+            assert_eq!(c.step(msg, &k).0, c, "chooser + {msg:?}");
+        }
+        for msg in [
+            ModeMsg::ChooserClose,
+            ModeMsg::ChooserActivate { secondary: false },
+            ModeMsg::ChooserActivate { secondary: true },
+            ModeMsg::ExitReview,
+            ModeMsg::ExitBrowse,
+            ModeMsg::EndPassThrough,
+            ModeMsg::InputHelpExit,
+            ModeMsg::ToggleInputHelp,
+            ModeMsg::StartPassThrough(PassScope::OneKey),
+        ] {
+            assert_eq!(p.step(msg, &k).0, p, "prompt + {msg:?}");
+        }
+    }
+
+    /// MD-6: focus changes while a chooser or prompt is open do not switch the mode (follow
+    /// effects are deferred); the resume base stays as it was and is reached on close.
+    #[test]
+    fn focus_changes_are_deferred_while_a_chooser_or_prompt_is_open() {
+        let k = keys();
+        let base = BaseMode::Browse {
+            doc: DocId(1),
+            sticky: false,
+        };
+        for m in [chooser(base), prompt(base)] {
+            for msg in [
+                ModeMsg::FocusEnteredDocument { doc: DocId(9) },
+                ModeMsg::FocusEnteredEditable,
+                ModeMsg::FocusLeftDocument,
+            ] {
+                let (after, fx) = m.step(msg, &k);
+                assert_eq!(after, m, "{m:?} + {msg:?}: deferred");
+                assert!(fx.is_empty(), "{m:?} + {msg:?}: no grab churn");
+            }
+        }
+        // Closing restores the base captured at open, never the deferred focus.
+        let (closed, _) = chooser(base).step(ModeMsg::ChooserClose, &k);
+        assert_eq!(closed, browse());
     }
 }

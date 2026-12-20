@@ -21,6 +21,9 @@ pub enum PointerOp {
     ReleaseAll,
     /// Read the pointer position.
     Position,
+    /// Hit-test the window under the pointer and map it back to the review cursor
+    /// (`mouse.review_to_pointer`, ADR-0025 MO-6). Read-only: nothing is injected.
+    Hit,
 }
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
@@ -36,6 +39,10 @@ pub enum AtAct {
     Move,
     /// Move and click in one compositor turn.
     Click(Button),
+    /// Move and double click in one compositor turn (ADR-0028 G-1).
+    DoubleClick(Button),
+    /// Move without a button (ADR-0028 `hover`).
+    Hover,
 }
 
 /// Which accessibility action an item click tries before the pointer (ADR-0025 2.6, Orca's order).
@@ -61,6 +68,27 @@ pub struct PointerAtReq {
     /// Item clicks: try this action in the node's own application first; only when it has none, use the
     /// pointer (`mouse.item_click = action_first`). `None`: the pointer only.
     pub item: Option<ItemAction>,
+    /// The browse Enter fallback (a click nobody aimed): when the node has no location it is scrolled
+    /// into view once and located again; the location must be stable across two reads and strict (the
+    /// active window, the application's hit test, an error refuses); the pointer is put back where
+    /// it was; success is silent (the page's reaction is the feedback).
+    pub fallback: bool,
+    /// The fallback is dropped (`PointerError::Stale`) when it would act after this instant: the
+    /// Enter that asked is no longer current.
+    pub not_after: Option<std::time::Instant>,
+}
+
+/// The surface hit under the pointer (`mouse.review_to_pointer`). `point` is in the surface's
+/// AT-SPI coordinate space (stage coordinates for the Shell surface, `stage` true).
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub struct PointerHit {
+    /// The surface root the hit belongs to.
+    pub surface: NodeKey,
+    /// The native node the application's hit test answered.
+    pub hit: NodeKey,
+    pub point: (f64, f64),
+    /// The point is in stage coordinates (Shell UI, no app window).
+    pub stage: bool,
 }
 
 /// A successful pointer call.
@@ -71,6 +99,8 @@ pub enum PointerDone {
     Acted,
     Released(u32),
     Pos(PointerPos),
+    /// The hit-test answer of `PointerOp::Hit`.
+    Hit(Option<PointerHit>),
 }
 
 /// The answer to a [`PointerReq`], sent to the Reader as `ControlMsg::PointerReply`.

@@ -22,10 +22,10 @@ use super::pointer_gate::{GateOut, PointerMsg};
 use super::pointer_req::{
     AtAct, ItemAction, PointerAtReq, PointerDone, PointerOp, PointerReply, PointerReq, PtrReqId,
 };
-use crate::focus::FocusState;
-use crate::mode::Mode;
 use crate::reader::{Reader, ReaderEffect, ReaderEffects};
-use gorca_model::NodeKey;
+use crate::review::docwalk::activate_target;
+use crate::review::pointer::{ItemPlan, PointerRow, item_plan};
+use gorca_model::{DocAction, NodeKey};
 use gorca_output_api::IfCovered;
 
 /// Replies still awaited; bounded so a lost reply cannot grow the table.
@@ -84,8 +84,14 @@ pub(crate) enum Pending {
     Route,
     /// An item click (action first, then the pointer) with this button.
     Item(Button),
+    /// `mouse.review_to_pointer`: the window under the pointer hit-tested back to the cursor.
+    Hit,
     /// A best-effort release (emulation switched off): nobody waits for it.
     Quiet,
+    /// The browse Enter fallback: silent on success, a short reason on a refusal.
+    Fallback,
+    /// A virtual-action plan step (ADR-0028): the run id whose `Stepping` waits for this reply.
+    Vact(u64),
 }
 
 impl Reader {
@@ -118,7 +124,7 @@ impl Reader {
         for b in [Button::Left, Button::Right] {
             // A press or release whose reply never came: give up (the next toggle sends ReleaseAll).
             if self.cmd.holds.of(b).is_some_and(|h| h.fail_stale(now)) {
-                self.say(t(M::MouseNotResponding), fx);
+                self.say_error(t(M::MouseNotResponding), fx);
             }
             let req = self.next_ptr_id();
             let cmd = self
@@ -151,7 +157,7 @@ impl Reader {
     fn apply_gate(&mut self, out: GateOut, fx: &mut ReaderEffects) {
         if let Some(open) = out.changed {
             debug_assert_eq!(open, self.cmd.pointer.is_open());
-            self.keys.open_gates = self.cmd.pointer.open_bits();
+            self.refresh_open_gates();
             fx.push(ReaderEffect::SetGrabSet(self.current_grabs()));
         }
         if let Some(at) = out.wake {
@@ -195,7 +201,7 @@ impl Reader {
         // is not available only when the action path has nothing to do and the pointer is needed.
         let item_click = matches!(c, MouseCmd::LeftClickItem | MouseCmd::RightClickItem);
         if !item_click && let Some(text) = self.mouse_unavailable_text() {
-            self.say(&text, fx);
+            self.say_error(&text, fx);
             return;
         }
         match c {
@@ -217,7 +223,9 @@ impl Reader {
             MouseCmd::RouteToReview => self.mouse_route(fx),
             MouseCmd::LeftClickItem => self.mouse_item_click(Button::Left, fx),
             MouseCmd::RightClickItem => self.mouse_item_click(Button::Right, fx),
-            MouseCmd::ReviewToPointer => self.say(t(M::MouseNoLocation), fx),
+            MouseCmd::ReviewToPointer => {
+                self.send_pointer(PointerOp::Hit, Pending::Hit, fx);
+            }
         }
     }
 
@@ -251,54 +259,137 @@ impl Reader {
             HoldCmd::ReleaseAll => {
                 self.send_with_id(req, PointerOp::ReleaseAll, Pending::Hold(b), fx);
             }
-            HoldCmd::Busy => self.say(t(M::MouseBusy), fx),
+            HoldCmd::Busy => self.say_error(t(M::MouseBusy), fx),
         }
     }
 
     /// Orca: click the review item. `mouse.item_click = action_first` (default) asks the application's own click
     /// (left) or context-menu (right) action first and uses the pointer only when it has none; `pointer` always
-    /// uses the pointer. Spoken after the outcome (ADR-0025 EX-4).
-    fn mouse_item_click(&mut self, b: Button, fx: &mut ReaderEffects) {
+    /// uses the pointer. Spoken after the outcome (ADR-0025 EX-4). Doc nodes use `DocAction::Click` for a
+    /// left click (and the joined native node's `ContextMenu` action for a right click; ADR-0035 2.9).
+    pub(crate) fn mouse_item_click(&mut self, b: Button, fx: &mut ReaderEffects) {
         use gorca_config::{IfCoveredPolicy, ItemClick};
-        let Some((node, offset)) = self.review_target() else {
-            self.say(t(M::MouseNoLocation), fx);
-            return;
-        };
+        let row = self.review_pointer_row();
         let (policy, covered) = {
             let m = &self.cmd.effective.mouse;
             (m.item_click, m.if_covered)
         };
-        let item = match (policy, b) {
-            (ItemClick::Pointer, _) | (ItemClick::ActionFirst, Button::Middle) => None,
-            (ItemClick::ActionFirst, Button::Right) => Some(ItemAction::ContextMenu),
-            (ItemClick::ActionFirst, Button::Left) => Some(ItemAction::Click),
+        let action_first = policy == ItemClick::ActionFirst && b != Button::Middle;
+        let right = matches!(b, Button::Right);
+        let if_covered = match covered {
+            IfCoveredPolicy::Refuse => IfCovered::Refuse,
+            IfCoveredPolicy::Click => IfCovered::Proceed,
         };
-        if item.is_none()
-            && let Some(text) = self.mouse_unavailable_text()
-        {
-            self.say(&text, fx);
+        for step in item_plan(&row, right, action_first) {
+            match step {
+                ItemPlan::Refuse(_) => {
+                    self.say_error(t(M::MouseNoLocation), fx);
+                    return;
+                }
+                ItemPlan::DocClick => {
+                    let PointerRow::Doc { doc, node, .. } = &row else {
+                        continue;
+                    };
+                    let target = self
+                        .web
+                        .as_ref()
+                        .and_then(|b| b.docs.get(*doc))
+                        .and_then(|h| h.read.with(|d| activate_target(d, *node)));
+                    if let Some(target) = target {
+                        fx.push(ReaderEffect::Web(crate::browse::commands::WebEffect::Act {
+                            doc: *doc,
+                            node: target,
+                            act: DocAction::Click,
+                        }));
+                        self.say(item_text(b), fx);
+                        return;
+                    }
+                }
+                ItemPlan::NativeAction { node } => {
+                    let offset = match &row {
+                        PointerRow::Native { offset, .. } => *offset,
+                        PointerRow::Doc { .. } | PointerRow::Refused(_) => None,
+                    };
+                    let item = Some(if right {
+                        ItemAction::ContextMenu
+                    } else {
+                        ItemAction::Click
+                    });
+                    let id = self.next_ptr_id();
+                    self.cmd.ptr_pending.insert(id, Pending::Item(b));
+                    fx.push(ReaderEffect::PointerAt(PointerAtReq {
+                        id,
+                        node,
+                        offset,
+                        act: AtAct::Click(b),
+                        if_covered,
+                        item,
+                        fallback: false,
+                        not_after: None,
+                    }));
+                    return;
+                }
+                ItemPlan::Pointer { node, offset } => {
+                    if let Some(text) = self.mouse_unavailable_text() {
+                        self.say_error(&text, fx);
+                        return;
+                    }
+                    let id = self.next_ptr_id();
+                    self.cmd.ptr_pending.insert(id, Pending::Item(b));
+                    fx.push(ReaderEffect::PointerAt(PointerAtReq {
+                        id,
+                        node,
+                        offset,
+                        act: AtAct::Click(b),
+                        if_covered,
+                        item: None,
+                        fallback: false,
+                        not_after: None,
+                    }));
+                    return;
+                }
+            }
+        }
+        self.say_error(t(M::MouseNoLocation), fx);
+    }
+
+    /// Browse Enter on an operable node the engine gave no action (NVDA `_activateNVDAObject`: when
+    /// `doAction()` is not implemented and the object has a location, click it with the mouse).
+    /// Scrolls the node into view when it is out of view, aims at its centre, lets the application's
+    /// hit test and the sink's guards veto an overlay, and says why when nothing is clicked.
+    pub(crate) fn pointer_click_node(
+        &mut self,
+        node: NodeKey,
+        enter_at: Instant,
+        fx: &mut ReaderEffects,
+    ) {
+        if let Some(text) = self.mouse_unavailable_text() {
+            self.say_error(&text, fx);
             return;
         }
         let id = self.next_ptr_id();
-        self.cmd.ptr_pending.insert(id, Pending::Item(b));
+        self.cmd.ptr_pending.insert(id, Pending::Fallback);
         fx.push(ReaderEffect::PointerAt(PointerAtReq {
             id,
             node,
-            // The action path ignores the character; the pointer path aims at it.
-            offset,
-            act: AtAct::Click(b),
-            if_covered: match covered {
-                IfCoveredPolicy::Refuse => IfCovered::Refuse,
-                IfCoveredPolicy::Click => IfCovered::Proceed,
-            },
-            item,
+            // The first character: a flattened sender name is a block as wide as the message and
+            // the handler sits on the name only.
+            offset: Some(0),
+            act: AtAct::Click(Button::Left),
+            // Never a click through an overlay: a node something covers is reported, not clicked.
+            if_covered: IfCovered::Refuse,
+            item: None,
+            fallback: true,
+            // The whole chain (refusal, locate, scroll, locate, click) is bounded; a click that
+            // would come later than this after the Enter belongs to nobody.
+            not_after: Some(enter_at + crate::browse::FALLBACK_WINDOW),
         }));
     }
 
     /// NVDA: move the mouse to the navigator (the review position, else the focused object).
     fn mouse_route(&mut self, fx: &mut ReaderEffects) {
-        let Some((node, offset)) = self.review_target() else {
-            self.say(t(M::MouseNoLocation), fx);
+        let Some((node, offset)) = self.review_pointer_row().locate() else {
+            self.say_error(t(M::MouseNoLocation), fx);
             return;
         };
         let id = self.next_ptr_id();
@@ -311,41 +402,19 @@ impl Reader {
             // Moving onto something that is covered is harmless; the reply says so.
             if_covered: IfCovered::Proceed,
             item: None,
+            fallback: false,
+            not_after: None,
         }));
     }
 
-    /// The node (and character offset) the review position stands for: in review mode the cursor's
-    /// zone (a text line gives the character, an object its centre), in browse mode the browse cursor's
-    /// node, else the focused object.
+    /// The node (and character offset) the review position stands for: a native node/zone, a
+    /// doc node through its joined native key, or the focused object. A desktop or secret row has
+    /// no target.
     pub(crate) fn review_target(&self) -> Option<(NodeKey, Option<u32>)> {
-        use crate::review::cursor::ReviewPos;
-        use crate::review::model::ZoneKind;
-        if let Mode::Review { cursor, .. } = self.mode {
-            return match cursor.pos {
-                ReviewPos::Object { .. } | ReviewPos::Screen(None) => Some((cursor.nav, None)),
-                ReviewPos::Screen(Some(p)) => {
-                    let m = self.review.cur.as_ref().filter(|m| m.id == p.model)?;
-                    let (_, z) = crate::review::flat::zone_at(m, p.line, p.zone)?;
-                    let off = match &z.kind {
-                        ZoneKind::Text { src } => Some(src.start.saturating_add(p.offset)),
-                        ZoneKind::Object | ZoneKind::Name => None,
-                    };
-                    Some((z.node, off))
-                }
-            };
-        }
-        if matches!(self.mode, Mode::Browse { .. }) {
-            // The virtual cursor, never the focus: in a browser the focus is the document or a
-            // stale control. No answer is a refusal, not a click on the document centre.
-            return self.web_cursor_key().map(|k| (k, None));
-        }
-        match self.focus {
-            FocusState::Focused { node, .. } => Some((node, None)),
-            FocusState::NoFocus | FocusState::Settling { .. } | FocusState::Orphaned { .. } => None,
-        }
+        self.review_pointer_row().locate()
     }
 
-    fn next_ptr_id(&mut self) -> PtrReqId {
+    pub(crate) fn next_ptr_id(&mut self) -> PtrReqId {
         self.cmd.ptr_next += 1;
         PtrReqId(self.cmd.ptr_next)
     }
@@ -384,11 +453,49 @@ impl Reader {
                 Ok(PointerDone::Acted) => self.say(item_text(b), fx),
                 Ok(PointerDone::Outcome(o)) => match o.kind {
                     OutcomeKind::Done => self.say(item_text(b), fx),
-                    OutcomeKind::Expired => self.say(t(M::MouseNotResponding), fx),
-                    OutcomeKind::RefusedOccluded => self.say(t(M::MouseCoveredShell), fx),
-                    OutcomeKind::RefusedOutside => self.say(t(M::MouseNoLocation), fx),
+                    OutcomeKind::Expired => self.say_error(t(M::MouseNotResponding), fx),
+                    OutcomeKind::RefusedOccluded => self.say_error(t(M::MouseCoveredShell), fx),
+                    OutcomeKind::RefusedOutside => self.say_error(t(M::MouseNoLocation), fx),
                 },
-                Ok(PointerDone::Released(_) | PointerDone::Pos(_)) => {}
+                Ok(PointerDone::Released(_) | PointerDone::Pos(_) | PointerDone::Hit(_)) => {}
+                Err(e) => self.say_pointer_error(&e, fx),
+            },
+            Pending::Hit => match r.result {
+                Ok(PointerDone::Hit(Some(hit))) => self.apply_pointer_hit(hit, now, fx),
+                // Nothing hit, or the 250 ms hit-test deadline passed: the position stays and
+                // "no location" is said (ADR-0035 2.9).
+                Ok(
+                    PointerDone::Hit(None)
+                    | PointerDone::Outcome(_)
+                    | PointerDone::Released(_)
+                    | PointerDone::Pos(_)
+                    | PointerDone::Acted,
+                )
+                | Err(
+                    PointerError::Timeout
+                    | PointerError::NoLocation
+                    | PointerError::Stale
+                    | PointerError::NotVisible,
+                ) => self.say_error(t(M::MouseNoLocation), fx),
+                Err(e) => self.say_pointer_error(&e, fx),
+            },
+            Pending::Vact(run) => self.vact_pointer_result(run, r.result, now, fx),
+            Pending::Fallback => match r.result {
+                // The page's reaction is the feedback (NVDA says nothing either).
+                Ok(PointerDone::Outcome(o)) => match o.kind {
+                    OutcomeKind::Done => {}
+                    OutcomeKind::Expired => self.say_error(t(M::MouseNotResponding), fx),
+                    OutcomeKind::RefusedOccluded => self.say_error(t(M::MouseCoveredShell), fx),
+                    OutcomeKind::RefusedOutside => self.say_error(t(M::MouseNoLocation), fx),
+                },
+                // Stale: the window moved on or the Enter is old; nothing was clicked, nothing to say.
+                Ok(
+                    PointerDone::Acted
+                    | PointerDone::Released(_)
+                    | PointerDone::Pos(_)
+                    | PointerDone::Hit(_),
+                )
+                | Err(PointerError::Stale) => {}
                 Err(e) => self.say_pointer_error(&e, fx),
             },
             Pending::Route => match r.result {
@@ -401,7 +508,12 @@ impl Reader {
                         self.say_queued(t(M::MouseCoveredShell), fx);
                     }
                 }
-                Ok(PointerDone::Released(_) | PointerDone::Pos(_) | PointerDone::Acted) => {}
+                Ok(
+                    PointerDone::Released(_)
+                    | PointerDone::Pos(_)
+                    | PointerDone::Acted
+                    | PointerDone::Hit(_),
+                ) => {}
                 Err(e) => self.say_pointer_error(&e, fx),
             },
             Pending::Position { screen } => match r.result {
@@ -423,7 +535,12 @@ impl Reader {
                     };
                     self.say(&text, fx);
                 }
-                Ok(PointerDone::Outcome(_) | PointerDone::Released(_) | PointerDone::Acted) => {}
+                Ok(
+                    PointerDone::Outcome(_)
+                    | PointerDone::Released(_)
+                    | PointerDone::Acted
+                    | PointerDone::Hit(_),
+                ) => {}
                 Err(e) => self.say_pointer_error(&e, fx),
             },
         }
@@ -435,12 +552,17 @@ impl Reader {
             Ok(PointerDone::Outcome(o)) => match o.kind {
                 OutcomeKind::Done => {}
                 // The Shell ran the call after its deadline: nothing was injected.
-                OutcomeKind::Expired => self.say(t(M::MouseNotResponding), fx),
+                OutcomeKind::Expired => self.say_error(t(M::MouseNotResponding), fx),
                 OutcomeKind::RefusedOccluded | OutcomeKind::RefusedOutside => {
-                    self.say(t(M::MouseCoveredShell), fx);
+                    self.say_error(t(M::MouseCoveredShell), fx);
                 }
             },
-            Ok(PointerDone::Released(_) | PointerDone::Pos(_) | PointerDone::Acted) => {}
+            Ok(
+                PointerDone::Released(_)
+                | PointerDone::Pos(_)
+                | PointerDone::Acted
+                | PointerDone::Hit(_),
+            ) => {}
             Err(e) => self.say_pointer_error(e, fx),
         }
     }
@@ -450,7 +572,10 @@ impl Reader {
             Ok(done) => {
                 let held = match done {
                     PointerDone::Outcome(o) => o.holds(b),
-                    PointerDone::Released(_) | PointerDone::Pos(_) | PointerDone::Acted => false,
+                    PointerDone::Released(_)
+                    | PointerDone::Pos(_)
+                    | PointerDone::Acted
+                    | PointerDone::Hit(_) => false,
                 };
                 let ev = self
                     .cmd
@@ -474,7 +599,7 @@ impl Reader {
                         if let Some(h) = self.cmd.holds.of(b)
                             && h.needs_release()
                         {
-                            self.say(t(M::MouseNotResponding), fx);
+                            self.say_error(t(M::MouseNotResponding), fx);
                         }
                     }
                 }
@@ -491,7 +616,10 @@ impl Reader {
         let text = match e {
             PointerError::Locked => t(M::MouseLockedSession).to_owned(),
             PointerError::Busy | PointerError::RateLimited => t(M::MouseBusy).to_owned(),
-            PointerError::NoWindow | PointerError::NoLocation => t(M::MouseNoLocation).to_owned(),
+            PointerError::NoWindow | PointerError::NoLocation | PointerError::Stale => {
+                t(M::MouseNoLocation).to_owned()
+            }
+            PointerError::Covered => t(M::MouseCoveredShell).to_owned(),
             PointerError::NotVisible => t(M::MouseWindowHidden).to_owned(),
             PointerError::Unavailable(a) => match a {
                 PointerAvail::Unresponsive | PointerAvail::Ready { .. } => {
@@ -510,7 +638,7 @@ impl Reader {
             | PointerError::BadArgs(_)
             | PointerError::Failed(_) => t(M::MouseNotResponding).to_owned(),
         };
-        self.say(&text, fx);
+        self.say_error(&text, fx);
     }
 }
 

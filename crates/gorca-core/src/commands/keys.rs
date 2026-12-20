@@ -16,11 +16,21 @@ impl Reader {
         // E-4: adopt the epoch carried by the key press so the utterance answering it is never
         // cancelled by that same key press.
         self.epoch.observe(intent.epoch);
+        // Any key press cancels a pending find (ADR-0034 §2.5); a find command starts a new one
+        // below. A release never cancels: the release of the key that submitted the query (Enter)
+        // arrives right after the press started the job, and would drop every cold result.
+        if intent.event.pressed && intent.kind != gorca_input_api::PressKind::Release {
+            self.find_cancel_pending();
+        }
         if let Some(l) = &self.cmd.links {
             // The input lane watches this counter while learn mode holds the keyboard (LM-3).
             l.reader_ack.fetch_add(1, Ordering::AcqRel);
         }
         self.observe_locks(&intent, fx);
+        // ADR-0028: an open actions menu owns the keyboard; a running plan aborts on any key.
+        if self.vact_on_key(&intent, now, fx) {
+            return;
+        }
         // Diagnostics for keyboard reports (`RUST_LOG=gorca_keys=debug`). Only the gorca
         // modifiers (Insert, KP_Insert, Caps_Lock) are named; every other key, printable or not,
         // is never logged, so a log cannot leak typed text, a PIN or the timing of capitals.
@@ -56,6 +66,7 @@ impl Reader {
             KeyClass::Described(cmd) => self.describe(&intent, cmd, fx),
             KeyClass::Ambiguous { committed } => {
                 self.ambiguous_keys += 1;
+                self.note_pass_lost(&intent.event);
                 self.pass_key_seen(&intent, fx);
                 // A chord that matches a command but whose fate Mutter's rules leave unknown is
                 // never executed (it might also have reached the application). Tell the user to
@@ -74,6 +85,9 @@ impl Reader {
             }
             KeyClass::PassToApp => {
                 self.pass_key_seen(&intent, fx);
+                if intent.event.pressed && self.native_copy_key(&intent) {
+                    self.note_native_copy();
+                }
                 if self.review_left_by_key(&intent, fx) {
                     // With `interrupt = "never"` the press did not advance the epoch, so leaving
                     // review did (to purge the queued review speech): this key's echo takes it.
@@ -94,13 +108,33 @@ impl Reader {
                     && (!key_echo_is_action(&text) || self.cmd.effective.echo.command_keys)
                 {
                     let id = self.utt_id();
-                    let said = key_echo_spoken(&text, &self.text.verbalizer, self.char_opts());
+                    let said = key_echo_spoken(&text, &self.text.verbalizer, &self.char_opts());
                     let mut u = key_echo(&said, id, intent.epoch);
                     self.mark_capital(&mut u);
+                    let cue = self.capital_cue(&u);
                     fx.push(ReaderEffect::Speak(SpeechIntent { utterance: u }));
+                    if let Some(c) = cue {
+                        fx.push(ReaderEffect::Cue(c));
+                    }
                 }
             }
+            KeyClass::Reserved(r) => self.reserved_key(r, fx),
+            KeyClass::Entry(key) => self.on_entry(key, fx),
             KeyClass::Swallowed | KeyClass::Injected => {}
+        }
+    }
+
+    /// Escape, Return, KP_Enter and Shift+Return in Chooser and Prompt (ADR-0034 §2.2). The lane
+    /// already sorted them out; the reserved key maps to the matching mode message.
+    fn reserved_key(&mut self, key: gorca_input_api::ReservedKey, fx: &mut ReaderEffects) {
+        use gorca_input_api::ReservedKey as R;
+        match (&self.mode, key) {
+            (Mode::Chooser { .. }, R::Cancel) => self.chooser_cancel(fx),
+            (Mode::Chooser { .. }, R::Accept) => self.chooser_activate(false, fx),
+            (Mode::Chooser { .. }, R::AcceptSecondary) => self.chooser_activate(true, fx),
+            (Mode::Prompt { .. }, R::Cancel) => self.cancel_prompt(fx),
+            (Mode::Prompt { .. }, R::Accept | R::AcceptSecondary) => self.submit_prompt(fx),
+            _ => {}
         }
     }
 
@@ -217,6 +251,8 @@ fn trace_web_key(r: &Reader, intent: &KeyIntent) {
         KeyClass::ModifierPassThrough => ("modifier_passed_to_page", None),
         KeyClass::PassToApp => ("passed_to_page_not_grabbed", None),
         KeyClass::Swallowed => ("swallowed", None),
+        KeyClass::Reserved(_) => ("reserved_modal_key", None),
+        KeyClass::Entry(_) => ("entry_text", None),
         KeyClass::Injected => ("injected", None),
     };
     tracing::debug!(

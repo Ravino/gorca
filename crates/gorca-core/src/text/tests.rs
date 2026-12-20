@@ -2918,7 +2918,7 @@ fn a_description_is_symbol_processed_once_and_still_follows_the_pause() {
     ];
     let mut u = crate::present::message("", gorca_model::UttId(902), gorca_model::Epoch(1));
     u.segments.clear();
-    u.segments.extend(segments(&items, g.r.verbalize_opts()));
+    u.segments.extend(segments(&items, &g.r.verbalize_opts()));
     let said = g.r.symbolize(u);
     let d = said
         .segments
@@ -2942,7 +2942,7 @@ fn enter_review(g: &mut Rig) {
     g.r.on_mode(
         ModeMsg::EnterReview {
             origin: ReviewOrigin {
-                node: node(),
+                node: node().into(),
                 from: ReviewFrom::Focus,
             },
             cursor: ReviewCursor::at(node(), ReviewKind::Screen),
@@ -3628,4 +3628,206 @@ fn the_text_layer_follows_fields_and_editable_containers_only() {
     assert!(super::trackable(&editor).is_some_and(|k| k.editable));
     let gone = snap(Role::TextEntry, StateSet::DEFUNCT);
     assert!(super::trackable(&gone).is_none());
+}
+
+// ---- M13 (ADR-0017): dictionary runtime, per-segment language, DR-1 and the Base toggle ----
+
+fn dict_layer(rules: &[gorca_speech::dict::Rule]) -> Arc<gorca_speech::dict::CompiledLayer> {
+    Arc::new(
+        gorca_speech::dict::compile_rules(rules, gorca_speech::dict::Limits::default())
+            .expect("test rules compile"),
+    )
+}
+
+fn dict_rule(
+    kind: gorca_speech::dict::RuleKind,
+    pattern: &str,
+    replace: &str,
+    lang: Option<&str>,
+) -> gorca_speech::dict::Rule {
+    gorca_speech::dict::Rule {
+        id: 1,
+        kind,
+        pattern: pattern.to_owned(),
+        replace: replace.to_owned(),
+        case: false,
+        lang: lang.map(str::to_owned),
+    }
+}
+
+fn text_utterance(
+    parts: &[(&str, gorca_model::SegmentKind, Option<&str>)],
+) -> gorca_model::Utterance {
+    use gorca_model::{Epoch, Segment, UttId};
+    let mut u = crate::present::message("", UttId(900), Epoch(1));
+    u.segments.clear();
+    for (text, kind, lang) in parts {
+        u.segments
+            .push(Segment::new(Arc::from(*text), *kind).with_lang(*lang));
+    }
+    u
+}
+
+fn said_texts(r: &Reader, u: gorca_model::Utterance) -> Vec<String> {
+    r.symbolize(u)
+        .segments
+        .iter()
+        .map(|s| s.text.to_string())
+        .collect()
+}
+
+fn with_text_snapshot(g: &mut Rig) {
+    let snapshot = gorca_speech::TextSnapshot::new(
+        Arc::new(gorca_speech::SymbolTables::default()),
+        Arc::new(gorca_speech::dict::DictSet::default()),
+    );
+    g.r.set_text_snapshot(Arc::new(snapshot));
+}
+
+#[test]
+fn dictionary_layers_apply_through_symbolize_and_follow_the_base_toggle() {
+    use gorca_model::SegmentKind;
+    let mut g = rig();
+    with_text_snapshot(&mut g);
+    g.r.set_text_temp_layer(Some(dict_layer(&[dict_rule(
+        gorca_speech::dict::RuleKind::Word,
+        "zorba",
+        "zorka",
+        None,
+    )])));
+    g.r.rebuild_text_runtime();
+    let u = text_utterance(&[("zorba", SegmentKind::Text, None)]);
+    assert_eq!(said_texts(&g.r, u.clone()), ["zorka"]);
+    assert_eq!(
+        said_texts(
+            &g.r,
+            text_utterance(&[("HelloWorld", SegmentKind::Text, None)])
+        ),
+        ["Hello World"],
+        "the shipped D6 layer applies too"
+    );
+
+    // speech.dictionaries = false turns D1-D5 off but keeps D6 and the symbol tables.
+    let mut s = (*g.r.cmd.effective).clone();
+    s.speech.dictionaries = false;
+    g.r.cmd.effective = Arc::new(s);
+    g.r.rebuild_text_runtime();
+    assert_eq!(said_texts(&g.r, u.clone()), ["zorba"]);
+    assert_eq!(
+        said_texts(
+            &g.r,
+            text_utterance(&[("HelloWorld", SegmentKind::Text, None)])
+        ),
+        ["Hello World"]
+    );
+    // The toggle command edits the Base setting and rebuilds the runtime.
+    let fx = g.msg(ReaderMsg::Key(KeyIntent {
+        event: KeyEvent {
+            keycode: 0,
+            keysym: 0,
+            unichar: 0,
+            modifiers: Modifiers::empty(),
+            pressed: true,
+        },
+        kind: PressKind::Press,
+        class: KeyClass::Command(crate::commands::CoreCmd::SpeechDictionariesToggle.id()),
+        repeat: 1,
+        chord: None,
+        epoch: g.epoch.advance(),
+        at: g.now(),
+    }));
+    assert!(
+        spoken(&fx).iter().any(|s| s.contains("dictionaries")),
+        "{fx:?}"
+    );
+    assert!(g.r.cmd.effective.speech.dictionaries);
+    assert_eq!(said_texts(&g.r, u), ["zorka"]);
+}
+
+#[test]
+fn dictionary_rules_follow_the_segment_language_and_utterance_fallback() {
+    use gorca_model::SegmentKind;
+    let mut g = rig();
+    with_text_snapshot(&mut g);
+    // Keep script auto-switching off so the segment language tag is the only language signal.
+    let mut s = (*g.r.cmd.effective).clone();
+    s.speech.auto_switch = false;
+    g.r.cmd.effective = Arc::new(s);
+    let layer = dict_layer(&[dict_rule(
+        gorca_speech::dict::RuleKind::Word,
+        "zorba",
+        "ru-name",
+        Some("ru"),
+    )]);
+    assert_eq!(
+        gorca_speech::dict::apply_layer(&layer, "ru", "zorba"),
+        "ru-name"
+    );
+    g.r.set_text_temp_layer(Some(layer));
+    g.r.rebuild_text_runtime();
+    let u = text_utterance(&[
+        ("zorba", SegmentKind::Text, Some("ru")),
+        ("zorba", SegmentKind::Text, Some("en")),
+        ("zorba", SegmentKind::Text, None),
+    ]);
+    assert_eq!(u.segments[0].lang().as_deref(), Some("ru"));
+    let said = said_texts(&g.r, u);
+    assert_eq!(said, ["ru-name", "zorba", "zorba"]);
+    let mut u = text_utterance(&[("zorba", SegmentKind::Value, None)]);
+    u.lang = Some(Arc::from("ru"));
+    assert_eq!(said_texts(&g.r, u), ["ru-name"], "utterance lang fallback");
+}
+
+#[test]
+fn dr1_said_capital_and_non_text_segments_are_never_processed() {
+    use gorca_model::SegmentKind;
+    let mut g = rig();
+    with_text_snapshot(&mut g);
+    g.r.set_text_temp_layer(Some(dict_layer(&[dict_rule(
+        gorca_speech::dict::RuleKind::Word,
+        "zorba",
+        "zorka",
+        None,
+    )])));
+    g.r.rebuild_text_runtime();
+    let u = text_utterance(&[
+        ("zorba", SegmentKind::Text, None),
+        ("zorba", SegmentKind::Said, None),
+        ("A", SegmentKind::Capital, None),
+        ("zorba", SegmentKind::Role, None),
+        ("zorba", SegmentKind::Description, None),
+    ]);
+    let said = said_texts(&g.r, u);
+    assert_eq!(said, ["zorka", "zorba", "A", "zorba", "zorka"]);
+    // Typed echo builds a Said segment via message(): untouched even inside a dictionary app.
+    let echo = crate::present::message("zorba", gorca_model::UttId(901), gorca_model::Epoch(1));
+    assert_eq!(said_texts(&g.r, echo), ["zorba"]);
+}
+
+#[test]
+fn direct_boundary_cues_follow_sounds_enabled_and_safe_mode() {
+    let mut g = rig();
+    std::sync::Arc::make_mut(&mut g.r.cmd.effective)
+        .sounds
+        .enabled = false;
+    g.entry("hello", 0);
+    let _ = g.key(LEFT, 0, NONE);
+    g.advance(150);
+    let fx = g.tick(0);
+    assert!(
+        cues(&fx).is_empty(),
+        "sounds.enabled = false silences the boundary"
+    );
+    assert!(
+        fx.iter().all(|e| !matches!(e, ReaderEffect::Cue(_))),
+        "no direct cue escapes the central gate"
+    );
+
+    let mut g = rig();
+    g.r.startup_notices = vec![crate::commands::StartupNotice::SafeMode];
+    g.entry("hello", 0);
+    let _ = g.key(LEFT, 0, NONE);
+    g.advance(150);
+    let fx = g.tick(0);
+    assert!(cues(&fx).is_empty(), "safe mode silences the boundary cue");
 }
