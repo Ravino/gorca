@@ -9,13 +9,19 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
+use gorca_core::chooser::ext::ExtPageReply;
 use gorca_core::{
     AppExt, ContextMask, ExtCmdSpec, ExtCommands, ExtNode, ExtSink, ExtSource, ExtVerdict,
-    MirrorDirectory, PolicyMoment, PolicyVerdict, PolicyView, PresentContext,
+    MirrorDirectory, NoticeFacts, PolicyMoment, PolicyVerdict, PolicyView, PresentContext,
 };
 use gorca_ext_api as api;
 use gorca_model::{AppId, AppInfo, NodeEvent, Segment};
+use gorca_rt::ProbeLane;
 
+use crate::chooser::{
+    HostChooserPort, MAX_CHOOSER_CATEGORIES, MAX_CHOOSER_NAME_CHARS, MAX_CHOOSER_SOURCES_PER_EXT,
+    api_effects_to_core, api_page_to_core, ext_title,
+};
 use crate::convert::{
     MAX_NODE_TEXT_CHARS, MAX_SEGMENT_CHARS, event_to_ext, node_to_ext, segments_from_ext,
 };
@@ -36,8 +42,9 @@ const COMMAND_QUEUE: usize = 256;
 /// Worker threads: a command that runs to its limit, or a rebuild, never queues everyone else
 /// behind a single thread.
 const WORKERS: usize = 2;
-/// How often the worker looks for settings to write.
-const KV_POLL: Duration = Duration::from_secs(1);
+/// How long a worker waits for a job before answering a liveness probe and checking settings
+/// (well under the 250 ms probe timeout).
+const WORKER_POLL: Duration = Duration::from_millis(100);
 
 /// What loading one extension came to. A failure here never reaches the core.
 #[derive(Debug)]
@@ -59,6 +66,10 @@ pub struct ExtHostBuilder {
     skip: Vec<String>,
     /// Catalog namespaces this host registered (unregistered when the host stops).
     catalogs: Vec<String>,
+    /// Liveness probe answered by the host's worker loop (ADR-0013 section 2.3).
+    probe: Option<ProbeLane>,
+    /// `GORCA_TEST_PLUGIN_TRAP=1`: arm three injected faults per (extension, app) slot (M11 H3).
+    test_trap: bool,
 }
 
 impl ExtHostBuilder {
@@ -83,6 +94,21 @@ impl ExtHostBuilder {
     #[must_use]
     pub fn settings_file(mut self, path: PathBuf) -> Self {
         self.kv = Arc::new(SettingsKv::with_file(path));
+        self
+    }
+
+    /// Answer liveness probes from the host's worker loop.
+    #[must_use]
+    pub fn probe(mut self, lane: ProbeLane) -> Self {
+        self.probe = Some(lane);
+        self
+    }
+
+    /// `GORCA_TEST_PLUGIN_TRAP=1`: trap the first three hook calls of each attached slot before
+    /// the guest runs, exercising the real fault policy (reset, rebuild, disable after three).
+    #[must_use]
+    pub fn test_trap(mut self, on: bool) -> Self {
+        self.test_trap = on;
         self
     }
 
@@ -212,18 +238,19 @@ impl ExtHostBuilder {
                     Arc::clone(&self.kv),
                     Arc::clone(&sink),
                     Arc::clone(&stopping),
+                    self.probe.clone(),
                 )
             })
             .collect();
         let manifests = self.exts.iter().map(|e| e.manifest.clone()).collect();
-        ExtHost {
+        let mut host = ExtHost {
             exts: self.exts,
             manifests,
             nodes: self.nodes,
             sink,
             kv: self.kv,
             stats,
-            apps: RwLock::new(HashMap::new()),
+            apps: Arc::new(RwLock::new(HashMap::new())),
             tx,
             workers: Mutex::new(workers),
             stopping,
@@ -231,7 +258,11 @@ impl ExtHostBuilder {
             reports: self.reports,
             bind_errors: self.bind_errors,
             catalogs: self.catalogs,
-        }
+            chooser_regs: Vec::new(),
+            test_trap: self.test_trap,
+        };
+        host.chooser_regs = host.collect_chooser_sources();
+        host
     }
 }
 
@@ -240,6 +271,7 @@ fn spawn_worker(
     kv: Arc<SettingsKv>,
     sink: Arc<OnceLock<Arc<dyn ExtSink>>>,
     stopping: Arc<std::sync::atomic::AtomicBool>,
+    probe: Option<ProbeLane>,
 ) -> JoinHandle<()> {
     // A dedicated OS thread: commands may run for their 20 ms limit and must never occupy a
     // tokio worker or the Reader.
@@ -247,11 +279,17 @@ fn spawn_worker(
     std::thread::Builder::new()
         .name("gorca-ext-worker".to_owned())
         .spawn(move || {
+            if let Some(p) = &probe {
+                p.check_test_panic();
+            }
             while !stopping.load(std::sync::atomic::Ordering::Relaxed) {
+                if let Some(p) = &probe {
+                    p.try_answer();
+                }
                 let next = rx
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
-                    .recv_timeout(KV_POLL);
+                    .recv_timeout(WORKER_POLL);
                 match next {
                     Ok(Job::Rebuild { slot, old }) => slot.rebuild(old),
                     Ok(Job::Command { slot, local }) => {
@@ -268,8 +306,30 @@ fn spawn_worker(
                             }
                         }
                     }
+                    Ok(Job::ChooserPage { slot, req, reply }) => {
+                        let r = slot.call(HookKind::Chooser, true, |i| i.list_page(&req));
+                        let page = match r {
+                            Some(reply) => api_page_to_core(reply),
+                            None => ExtPageReply::Unavailable("source unavailable".to_owned()),
+                        };
+                        reply(page);
+                    }
+                    Ok(Job::ChooserAct { slot, req }) => {
+                        let r = slot.call(HookKind::Chooser, true, |i| i.list_act(&req));
+                        if let Some(effects) = r {
+                            let effects = api_effects_to_core(effects);
+                            if !effects.is_empty()
+                                && let Some(s) = sink.get()
+                            {
+                                s.chooser_effect(effects);
+                            }
+                        }
+                    }
                     Ok(Job::Stop) | Err(RecvTimeoutError::Disconnected) => break,
                     Err(RecvTimeoutError::Timeout) => {}
+                }
+                if let Some(p) = &probe {
+                    p.try_answer();
                 }
                 if kv.take_dirty()
                     && let Err(e) = kv.flush()
@@ -293,7 +353,7 @@ pub struct ExtHost {
     sink: Arc<OnceLock<Arc<dyn ExtSink>>>,
     kv: Arc<SettingsKv>,
     stats: Arc<ExtStats>,
-    apps: RwLock<HashMap<AppId, Arc<AppExts>>>,
+    apps: Arc<RwLock<HashMap<AppId, Arc<AppExts>>>>,
     tx: SyncSender<Job>,
     workers: Mutex<Vec<JoinHandle<()>>>,
     stopping: Arc<std::sync::atomic::AtomicBool>,
@@ -302,6 +362,11 @@ pub struct ExtHost {
     bind_errors: Vec<String>,
     /// Catalog namespaces this host registered (unregistered when it stops).
     catalogs: Vec<String>,
+    /// Chooser sources enumerated once while the host is built (on the blocking extension load
+    /// thread), not on the Reader lane or on every Reader restart (SF-7).
+    chooser_regs: Vec<gorca_core::ChooserSourceReg>,
+    /// M11 H3 fault-injection knob (see [`ExtHostBuilder::test_trap`]).
+    test_trap: bool,
 }
 
 impl std::fmt::Debug for ExtHost {
@@ -324,11 +389,18 @@ impl ExtHost {
             bind_errors: Vec::new(),
             skip: Vec::new(),
             catalogs: Vec::new(),
+            probe: None,
+            test_trap: false,
         }
     }
 
     pub fn stats(&self) -> ExtStatsSnapshot {
         self.stats.snapshot()
+    }
+
+    /// Shared counters handle (faults, resets, disabled, ...) for counters.toml and diagnostics.
+    pub fn stats_handle(&self) -> Arc<ExtStats> {
+        Arc::clone(&self.stats)
     }
 
     /// Epoch ticks made by the backstop clock so far; it only runs while a WASM call is in
@@ -468,6 +540,11 @@ impl ExtSource for ExtHost {
                 Arc::clone(&self.sink),
                 Arc::clone(&self.kv),
             ));
+            if self.test_trap {
+                // Three injected faults are enough for the slot to disable (three resets in 60 s)
+                // while leaving the host and the reader in-process.
+                shared.arm_test_trap(3);
+            }
             let label: Arc<str> = Arc::from(&*info.app_name);
             match Slot::new(
                 ext,
@@ -518,6 +595,92 @@ impl ExtSource for ExtHost {
 
     fn set_sink(&self, sink: Arc<dyn ExtSink>) {
         let _ = self.sink.set(sink);
+    }
+
+    fn chooser_sources(&self) -> Vec<gorca_core::ChooserSourceReg> {
+        self.chooser_regs.clone()
+    }
+}
+
+impl ExtHost {
+    /// Enumerate every chooser source once, at host build time. The source factories stay
+    /// cheap: page requests go to the extension's live app slot through the bounded worker
+    /// queue (SF-7). The transient instance reads only the source descriptors (`list_sources`);
+    /// no extension code runs on the Reader lane.
+    fn collect_chooser_sources(&self) -> Vec<gorca_core::ChooserSourceReg> {
+        let mut out = Vec::new();
+        for ext in &self.exts {
+            if !ext.manifest.hooks.contains(HookSet::CHOOSER) || ext.is_disabled() {
+                continue;
+            }
+            let shared = Arc::new(InstShared::new(
+                Arc::from(ext.manifest.name.as_str()),
+                AppId {
+                    connector: gorca_model::ConnectorId(0),
+                    serial: 0,
+                },
+                ext.manifest.capabilities,
+                Arc::clone(&self.nodes),
+                Arc::clone(&self.sink),
+                Arc::clone(&self.kv),
+            ));
+            let mut inst = match ext.create(&shared) {
+                Ok(i) => i,
+                Err(e) => {
+                    tracing::warn!(ext = %ext.manifest.name, "chooser sources unavailable: {e}");
+                    continue;
+                }
+            };
+            let sources = match inst.list_sources() {
+                Ok(s) => s,
+                Err(e) => {
+                    tracing::warn!(ext = %ext.manifest.name, "chooser sources failed: {e}");
+                    continue;
+                }
+            };
+            let ext_name: Arc<str> = Arc::from(ext.manifest.name.as_str());
+            for src in sources.into_iter().take(MAX_CHOOSER_SOURCES_PER_EXT) {
+                let source_name = crate::chooser::clean_chars(&src.name, MAX_CHOOSER_NAME_CHARS);
+                if source_name.is_empty() {
+                    tracing::warn!(ext = %ext.manifest.name, "chooser source with an empty name skipped");
+                    continue;
+                }
+                let fallback = gorca_core::chooser::ChooserTitle::text(
+                    Arc::<str>::from(source_name.as_str()),
+                    None,
+                );
+                let title = ext_title(&ext_name, &src.title, fallback);
+                let categories: Vec<gorca_core::chooser::Category> = src
+                    .categories
+                    .into_iter()
+                    .take(MAX_CHOOSER_CATEGORIES)
+                    .map(|c| {
+                        let ct = ext_title(&ext_name, &c.title, title.clone());
+                        gorca_core::chooser::Category::new(gorca_core::chooser::CatId(c.id), ct)
+                    })
+                    .collect();
+                let port = Arc::new(HostChooserPort::new(
+                    Arc::clone(&ext_name),
+                    Arc::clone(&self.apps),
+                    self.tx.clone(),
+                ));
+                let make_ext = Arc::clone(&ext_name);
+                let make_source: Arc<str> = Arc::from(source_name.as_str());
+                let make_port =
+                    Arc::clone(&port) as Arc<dyn gorca_core::chooser::ext::ExtChooserPort>;
+                let reg = gorca_core::ChooserSourceReg::new(source_name, move || {
+                    Box::new(crate::chooser::ExtChooserSource::new(
+                        Arc::clone(&make_ext),
+                        Arc::clone(&make_source),
+                        title.clone(),
+                        categories.clone(),
+                        Arc::clone(&make_port),
+                    ))
+                });
+                out.push(reg);
+            }
+        }
+        out
     }
 }
 
@@ -700,6 +863,30 @@ impl AppExt for AppExts {
         None
     }
 
+    fn notice(&self, n: &NoticeFacts<'_>) {
+        let notice = api::Notice {
+            role: n.role.code(),
+            app_name: n.app_name.map(str::to_owned),
+            texts: n.texts.iter().map(ToString::to_string).collect(),
+        };
+        for slot in &self.slots {
+            if !slot.manifest().hooks.contains(HookSet::CHOOSER) {
+                continue;
+            }
+            // Inline on the Reader: never block. A notice that finds the slot busy or
+            // unavailable is skipped and counted (`notices_skipped`); notices are best effort
+            // and must never wait on an extension's command or rebuild.
+            match slot.call_outcome(HookKind::Notice, false, |i| i.notice(&notice)) {
+                Outcome::Done(()) => {}
+                Outcome::Busy | Outcome::Unavailable => {
+                    self.stats
+                        .notices_skipped
+                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
+            }
+        }
+    }
+
     fn terminal(
         &self,
         cfg: &api::terminal::TermConfig,
@@ -848,6 +1035,105 @@ mod busy_tests {
         ] {
             assert_eq!(repeats_when_busy(event_kind(&e)), repeats, "{e:?}");
         }
+    }
+}
+
+#[cfg(test)]
+mod chooser_title_tests {
+    use super::{ExtHost, Manifest};
+    use crate::chooser::{
+        MAX_CHOOSER_CATEGORIES, MAX_CHOOSER_SOURCES_PER_EXT, MAX_EXT_PAGE_LABEL_CHARS,
+    };
+    use gorca_core::{ExtSource, MirrorDirectory};
+    use gorca_ext_api as api;
+    use gorca_i18n::Lang;
+    use std::sync::Arc;
+
+    struct Hostile;
+
+    impl api::Hooks for Hostile {
+        fn list_sources(&mut self) -> Vec<api::ListSourceInfo> {
+            let mut sources = Vec::new();
+            let mut raw_cats = Vec::new();
+            raw_cats.push(api::ListCategory {
+                id: 0,
+                title: gorca_i18n::ext::encode("other-ext", "secret", &[]),
+            });
+            raw_cats.push(api::ListCategory {
+                id: 1,
+                title: format!("\u{7}  {}", "c".repeat(MAX_EXT_PAGE_LABEL_CHARS + 100)),
+            });
+            for i in 2..(MAX_CHOOSER_CATEGORIES + 10) {
+                raw_cats.push(api::ListCategory {
+                    id: u32::try_from(i).unwrap_or(u32::MAX),
+                    title: format!("cat {i}"),
+                });
+            }
+            sources.push(api::ListSourceInfo {
+                name: " first\n".to_owned(),
+                title: gorca_i18n::ext::encode("other-ext", "secret", &[]),
+                categories: raw_cats,
+            });
+            sources.push(api::ListSourceInfo {
+                name: "own".to_owned(),
+                title: gorca_i18n::ext::encode("ext-hostile", "title", &[]),
+                categories: vec![api::ListCategory {
+                    id: 0,
+                    title: format!("{}x", "z".repeat(1000)),
+                }],
+            });
+            for i in 2..(MAX_CHOOSER_SOURCES_PER_EXT + 8) {
+                sources.push(api::ListSourceInfo {
+                    name: format!("s{i}"),
+                    title: format!("title {i}"),
+                    categories: vec![api::ListCategory {
+                        id: 0,
+                        title: "all".to_owned(),
+                    }],
+                });
+            }
+            sources
+        }
+    }
+
+    #[test]
+    fn source_and_category_counts_and_titles_are_bounded() {
+        gorca_i18n::ext::register("ext-hostile", Lang::En, "title = Hostile title\n");
+        let mut b = ExtHost::builder(Arc::new(MirrorDirectory::new()));
+        let manifest =
+            Manifest::parse("name = \"ext-hostile\"\nbackend = \"native\"\nhooks = [\"chooser\"]")
+                .expect("manifest");
+        b.add_native(manifest, Arc::new(|| Box::new(Hostile)))
+            .expect("add native");
+        let host = b.build();
+        let regs = host.chooser_sources();
+        assert_eq!(regs.len(), MAX_CHOOSER_SOURCES_PER_EXT);
+        assert_eq!(&*regs[0].name, "first", "source name sanitized");
+        let first = (regs[0].make)();
+        assert_eq!(first.title().rendered(Lang::En).as_ref(), "first");
+        let cats = first.categories();
+        assert_eq!(cats.len(), MAX_CHOOSER_CATEGORIES);
+        assert_eq!(
+            cats[0].title.rendered(Lang::En).as_ref(),
+            "first",
+            "a foreign reference falls back to the source title"
+        );
+        let cat1 = cats[1].title.rendered(Lang::En);
+        assert_eq!(
+            cat1.chars().count(),
+            gorca_core::chooser::MAX_CHOOSER_TITLE_CHARS
+        );
+        assert!(cat1.starts_with('c'));
+        assert!(!cat1.chars().any(char::is_control));
+
+        let own = (regs[1].make)();
+        assert_eq!(own.title().rendered(Lang::En).as_ref(), "Hostile title");
+        assert_eq!(own.title().rendered(Lang::Ru).as_ref(), "Hostile title");
+        let own_cat = own.categories()[0].title.rendered(Lang::En);
+        assert_eq!(
+            own_cat.chars().count(),
+            gorca_core::chooser::MAX_CHOOSER_TITLE_CHARS
+        );
     }
 }
 

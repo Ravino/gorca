@@ -11,7 +11,7 @@ mod common;
 use std::time::{Duration, Instant};
 
 use common::{BACKENDS, Backend, app, host, info, settle};
-use gorca_core::ExtSource;
+use gorca_core::{ExtSource, TermStep};
 use gorca_ext_api::terminal::{RawKey, TermAction, TermConfig, TermInput, Unit, Urgency};
 
 fn key(c: char) -> TermInput {
@@ -38,10 +38,18 @@ fn said(c: char) -> [TermAction; 2] {
     ]
 }
 
-fn step(s: &mut Box<dyn gorca_core::TermSession>, now: u64, i: TermInput) -> Vec<TermAction> {
+fn step_out(
+    s: &mut Box<dyn gorca_core::TermSession>,
+    now: u64,
+    i: TermInput,
+) -> (TermStep, Vec<TermAction>) {
     let mut out = Vec::new();
-    s.step(now, i, &mut out);
-    out
+    let outcome = s.step(now, i, &mut out);
+    (outcome, out)
+}
+
+fn step(s: &mut Box<dyn gorca_core::TermSession>, now: u64, i: TermInput) -> Vec<TermAction> {
+    step_out(s, now, i).1
 }
 
 fn snapshot_text(s: &dyn gorca_core::TermSession) -> String {
@@ -139,5 +147,92 @@ fn a_blur_of_a_session_that_never_ran_costs_nothing() {
         assert_eq!(step(&mut s, 0, TermInput::Blur), []);
         assert_eq!(h.stats().hook_calls, 0, "{b:?}: nothing was called");
         assert!(s.snapshot().is_none());
+    }
+}
+
+/// A command or a rebuild holds the slot's lock for a moment. The instance keeps its state, so
+/// the input is kept and the Reader retries with a timer; it must not be dropped (a dropped
+/// edit leaves the terminal silent until the next key).
+#[test]
+fn a_busy_slot_defers_an_input_and_delivers_it_before_the_retry_tick() {
+    for b in BACKENDS {
+        let (h, mut s) = session(b);
+        assert_eq!(step(&mut s, 0, TermInput::Focus), [TermAction::FetchScreen]);
+        let slot = h.slots_of(app(1)).into_iter().next().expect("slot");
+        let busy = slot.hold_for_test();
+        let (outcome, got) = step_out(&mut s, 10, key('a'));
+        assert_eq!(outcome, TermStep::Deferred, "{b:?}: {got:?}");
+        assert!(got.is_empty(), "{b:?}: nothing ran while the slot was busy");
+        assert!(s.alive(), "{b:?}: a busy slot is not a fault");
+        drop(busy);
+        assert_eq!(
+            snapshot_text(&*s),
+            "steps=1 focuses=1 configs=1",
+            "{b:?}: the instance did not run the key while the slot was busy"
+        );
+        // The Reader's retry is a tick: the kept key is delivered first, in order.
+        let (outcome, got) = step_out(&mut s, 20, TermInput::Tick);
+        assert_eq!(outcome, TermStep::Done, "{b:?}");
+        assert_eq!(got, said('a'), "{b:?}");
+        assert_eq!(
+            snapshot_text(&*s),
+            "steps=3 focuses=1 configs=1",
+            "{b:?}: the key, then the tick"
+        );
+        assert_eq!(step(&mut s, 30, key('c')), said('c'), "{b:?}: steady after");
+    }
+}
+
+/// A busy slot at the focus is deferred too: the policy is alive and keeps the focus for the
+/// retry, so the Reader must not treat it as a faulted policy or read the screen twice.
+#[test]
+fn a_busy_slot_at_focus_defers_it_and_runs_it_on_the_retry() {
+    for b in BACKENDS {
+        let (h, mut s) = session(b);
+        let slot = h.slots_of(app(1)).into_iter().next().expect("slot");
+        let busy = slot.hold_for_test();
+        let (outcome, got) = step_out(&mut s, 0, TermInput::Focus);
+        assert_eq!(outcome, TermStep::Deferred, "{b:?}");
+        assert!(got.is_empty(), "{b:?}: {got:?}");
+        assert!(s.alive(), "{b:?}: a busy slot is not a fault");
+        drop(busy);
+        let (outcome, got) = step_out(&mut s, 5, TermInput::Tick);
+        assert_eq!(outcome, TermStep::Done, "{b:?}");
+        assert_eq!(got, [TermAction::FetchScreen], "{b:?}: the focus ran first");
+        assert_eq!(
+            snapshot_text(&*s),
+            "steps=2 focuses=1 configs=1",
+            "{b:?}: focus, then the tick"
+        );
+    }
+}
+
+/// A blurred session drops queued edits and keeps only the wipe; the next key still runs.
+#[test]
+fn a_blur_while_busy_clears_the_queue_and_wipes_when_it_can() {
+    for b in BACKENDS {
+        let (h, mut s) = session(b);
+        step(&mut s, 0, TermInput::Focus);
+        let slot = h.slots_of(app(1)).into_iter().next().expect("slot");
+        let busy = slot.hold_for_test();
+        assert_eq!(
+            step_out(
+                &mut s,
+                5,
+                TermInput::Edit(gorca_ext_api::terminal::TermEdit::Replaced)
+            )
+            .0,
+            TermStep::Deferred,
+            "{b:?}"
+        );
+        let (outcome, _) = step_out(&mut s, 6, TermInput::Blur);
+        assert_eq!(outcome, TermStep::Deferred, "{b:?}");
+        drop(busy);
+        let (outcome, got) = step_out(&mut s, 7, TermInput::Tick);
+        assert_eq!(outcome, TermStep::Done, "{b:?}");
+        assert!(
+            got.is_empty(),
+            "{b:?}: the edit was cleared, the blur says nothing"
+        );
     }
 }
