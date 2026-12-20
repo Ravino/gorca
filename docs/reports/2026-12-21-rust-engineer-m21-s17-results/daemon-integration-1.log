@@ -1,0 +1,680 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.26
+   Compiling serde_core v1.0.229
+   Compiling serde v1.0.229
+   Compiling foldhash v0.2.0
+   Compiling libc v0.2.190
+   Compiling equivalent v1.0.2
+   Compiling bitflags v2.13.2
+   Compiling thiserror v2.0.21
+   Compiling pin-project-lite v0.2.17
+   Compiling futures-core v0.3.34
+   Compiling gorca-i18n v0.0.0 (<repo>/crates/gorca-i18n)
+   Compiling winnow v1.0.4
+   Compiling cfg-if v1.0.5
+   Compiling toml_datetime v1.1.2+spec-1.1.0
+   Compiling once_cell v1.21.4
+   Compiling hashbrown v0.17.1
+   Compiling crossbeam-utils v0.8.23
+   Compiling bytes v1.12.1
+   Compiling libm v0.2.16
+   Compiling tracing-core v0.1.36
+   Compiling futures-sink v0.3.34
+   Compiling rustix v1.1.6
+   Compiling linux-raw-sys v0.12.1
+   Compiling log v0.4.34
+   Compiling autocfg v1.5.1
+   Compiling parking v2.2.1
+   Compiling endi v1.1.1
+   Compiling version_check v0.9.5
+   Compiling wasmtime-internal-core v49.0.3
+   Compiling rustversion v1.0.23
+   Compiling fastrand v2.5.0
+   Compiling cranelift-srcgen v0.136.3
+   Compiling futures-io v0.3.34
+   Compiling typenum v1.20.1
+   Compiling concurrent-queue v2.5.0
+   Compiling generic-array v0.14.7
+   Compiling cranelift-assembler-x64-meta v0.136.3
+   Compiling event-listener v5.4.2
+   Compiling heck v0.5.0
+   Compiling slab v0.4.12
+   Compiling shlex v2.0.1
+   Compiling syn v3.0.8
+   Compiling syn v2.0.119
+   Compiling toml_parser v1.1.5+spec-1.1.0
+   Compiling find-msvc-tools v0.1.14
+   Compiling event-listener-strategy v0.5.4
+   Compiling errno v0.3.14
+   Compiling socket2 v0.6.5
+   Compiling mio v1.2.4
+   Compiling signal-hook-registry v1.4.8
+   Compiling jobserver v0.1.36
+   Compiling futures-lite v2.6.1
+   Compiling cc v1.8.0
+   Compiling leb128fmt v0.1.0
+   Compiling getrandom v0.4.3
+   Compiling cranelift-isle v0.136.3
+   Compiling cranelift-bitset v0.136.3
+   Compiling memchr v2.8.3
+   Compiling toml_writer v1.1.3+spec-1.1.0
+   Compiling zmij v1.0.23
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling async-io v2.6.0
+   Compiling crossbeam-queue v0.3.14
+   Compiling cranelift-codegen-shared v0.136.3
+   Compiling serde_json v1.0.154
+   Compiling target-lexicon v0.13.5
+   Compiling indexmap v2.14.2
+   Compiling digest v0.10.7
+   Compiling anyhow v1.0.104
+   Compiling hashbrown v0.16.1
+   Compiling itoa v1.0.18
+   Compiling async-task v4.7.1
+   Compiling allocator-api2 v0.2.21
+   Compiling fnv v1.0.7
+   Compiling cpufeatures v0.2.17
+   Compiling semver v1.0.28
+   Compiling toml_edit v0.25.17+spec-1.1.0
+   Compiling sha2 v0.10.9
+   Compiling bumpalo v3.20.3
+   Compiling wasmparser v0.258.3
+   Compiling cranelift-assembler-x64 v0.136.3
+   Compiling arc-swap v1.9.2
+   Compiling async-channel v2.5.0
+   Compiling crc32fast v1.5.2
+   Compiling arbitrary v1.5.0
+   Compiling rustc-hash v2.1.3
+   Compiling atomic-waker v1.1.2
+   Compiling piper v0.2.5
+   Compiling proc-macro-crate v3.5.0
+   Compiling gimli v0.33.0
+   Compiling async-lock v3.4.2
+   Compiling cranelift-control v0.136.3
+   Compiling crossbeam-epoch v0.9.21
+   Compiling regex-syntax v0.8.11
+   Compiling blocking v1.7.0
+   Compiling async-executor v1.14.0
+   Compiling uuid v1.28.0
+   Compiling async-broadcast v0.7.2
+   Compiling ordered-stream v0.2.0
+   Compiling termcolor v1.4.1
+   Compiling crossbeam-deque v0.8.8
+   Compiling wasmtime-internal-component-util v49.0.3
+   Compiling pkg-config v0.3.34
+   Compiling id-arena v2.3.0
+   Compiling hex v0.4.3
+   Compiling polling v3.11.0
+   Compiling object v0.40.0
+   Compiling wasm-encoder v0.258.3
+   Compiling rayon-core v1.13.0
+   Compiling either v1.19.0
+   Compiling tinyvec v1.13.3
+   Compiling tracing-attributes v0.1.31
+   Compiling enumflags2_derive v0.7.12
+   Compiling pulley-macros v49.0.3
+   Compiling async-signal v0.2.14
+   Compiling pulley-interpreter v49.0.3
+   Compiling zstd-sys v2.2.0+zstd.1.6.0
+   Compiling regex-automata v0.4.18
+   Compiling async-process v2.5.0
+   Compiling wasmtime-internal-versioned-export-macros v49.0.3
+   Compiling wasmtime-internal-unwinder v49.0.3
+   Compiling unicode-normalization v0.1.26
+   Compiling encoding_rs v0.8.42
+   Compiling num-traits v0.2.19
+   Compiling serde_derive v1.0.229
+   Compiling thiserror-impl v2.0.21
+   Compiling tokio-macros v2.7.2
+   Compiling async-trait v0.1.92
+   Compiling serde_repr v0.1.21
+   Compiling async-recursion v1.2.0
+   Compiling tracing v0.1.44
+   Compiling unicode-segmentation v1.13.3
+   Compiling gorca-cpu v0.0.0 (<repo>/crates/gorca-cpu)
+   Compiling wasmtime-internal-component-macro v49.0.3
+   Compiling saa v5.6.2
+   Compiling tokio v1.53.2
+   Compiling wasmtime-internal-cranelift v49.0.3
+   Compiling sdd v4.8.11
+   Compiling cranelift-codegen-meta v0.136.3
+   Compiling wasmtime v49.0.3
+   Compiling itertools v0.14.0
+   Compiling core_detect v1.0.0
+   Compiling filetime v0.2.30
+   Compiling scopeguard v1.2.0
+   Compiling zstd-safe v7.4.2
+   Compiling multiversion_no_op v1.0.0
+   Compiling simdutf8 v0.1.5
+   Compiling cobs v0.3.0
+   Compiling rayon v1.12.0
+   Compiling scc v3.8.8
+   Compiling gorca-ext-api v0.0.0 (<repo>/crates/gorca-ext-api)
+   Compiling regex v1.13.1
+   Compiling gorca-config v0.0.0 (<repo>/crates/gorca-config)
+   Compiling memfd v0.6.6
+   Compiling aho-corasick v1.1.5
+   Compiling static_assertions v1.1.0
+   Compiling iana-time-zone v0.1.65
+   Compiling inotify-sys v0.1.8
+   Compiling chrono v0.4.45
+   Compiling wasm-metadata v0.258.3
+   Compiling smallvec v1.16.3
+   Compiling zvariant_utils v4.2.0
+   Compiling zcheapstr v1.1.0
+   Compiling enumflags2 v0.7.12
+   Compiling gorca-model v0.0.0 (<repo>/crates/gorca-model)
+   Compiling postcard v1.1.3
+   Compiling regalloc2 v0.15.2
+   Compiling cranelift-entity v0.136.3
+   Compiling zvariant_derive v5.15.0
+   Compiling gorca-fuse v0.0.0 (<repo>/crates/gorca-fuse)
+   Compiling cranelift-bforest v0.136.3
+   Compiling zvariant v5.15.0
+   Compiling wit-parser v0.258.3
+   Compiling gorca-graph v0.0.0 (<repo>/crates/gorca-graph)
+   Compiling cranelift-codegen v0.136.3
+   Compiling gorca-text v0.0.0 (<repo>/crates/gorca-text)
+   Compiling gorca-present-ir v0.0.0 (<repo>/crates/gorca-present-ir)
+   Compiling wasmtime-internal-jit-icache-coherence v49.0.3
+   Compiling gorca-doc v0.0.0 (<repo>/crates/gorca-doc)
+   Compiling gorca-sem-atspi v0.0.0 (<repo>/crates/gorca-sem-atspi)
+   Compiling tokio-util v0.7.20
+   Compiling gorca-present v0.0.0 (<repo>/crates/gorca-present)
+   Compiling gorca-rt v0.0.0 (<repo>/crates/gorca-rt)
+   Compiling futures-macro v0.3.34
+   Compiling xattr v1.7.0
+   Compiling zbus_names v4.3.4
+   Compiling gorca-ingress v0.0.0 (<repo>/crates/gorca-ingress)
+   Compiling gorca-output-api v0.0.0 (<repo>/crates/gorca-output-api)
+   Compiling gorca-doc-source-api v0.0.0 (<repo>/crates/gorca-doc-source-api)
+   Compiling gorca-input-api v0.0.0 (<repo>/crates/gorca-input-api)
+   Compiling zbus_xml v5.2.1
+   Compiling gorca-fact-api v0.0.0 (<repo>/crates/gorca-fact-api)
+   Compiling gorca-speech v0.0.0 (<repo>/crates/gorca-speech)
+   Compiling zbus_macros v5.19.0
+   Compiling futures-task v0.3.34
+   Compiling lazy_static v1.5.1
+   Compiling gorca-connector-api v0.0.0 (<repo>/crates/gorca-connector-api)
+   Compiling gorca-mirror v0.0.0 (<repo>/crates/gorca-mirror)
+   Compiling zbus-lockstep v0.5.2
+   Compiling gorca-diag v0.0.0 (<repo>/crates/gorca-diag)
+   Compiling futures-util v0.3.34
+   Compiling sharded-slab v0.1.7
+   Compiling tar v0.4.47
+   Compiling wit-component v0.258.3
+   Compiling zbus-lockstep-macros v0.5.2
+   Compiling zstd v0.13.6
+   Compiling atspi-common v0.14.0
+   Compiling matchers v0.2.0
+   Compiling thread_local v1.1.10
+   Compiling gorca-daemon v0.0.0 (<repo>/crates/gorca-daemon)
+   Compiling nu-ansi-term v0.50.3
+   Compiling tracing-subscriber v0.3.23
+   Compiling gorca-input-xkb v0.0.0 (<repo>/crates/gorca-input-xkb)
+   Compiling gorca-speech-ssip v0.0.0 (<repo>/crates/gorca-speech-ssip)
+   Compiling gorca-speech-voicego v0.0.0 (<repo>/crates/gorca-speech-voicego)
+   Compiling ext-vte v0.0.0 (<repo>/extensions/ext-vte)
+   Compiling wasmprinter v0.258.3
+   Compiling inotify v0.11.5
+   Compiling zbus v5.19.0
+   Compiling ext-gnome-shell v0.0.0 (<repo>/extensions/ext-gnome-shell)
+   Compiling gorca-plugin-sched v0.0.0 (<repo>/crates/gorca-plugin-sched)
+   Compiling gorca-testkit v0.0.0 (<repo>/crates/gorca-testkit)
+   Compiling tempfile v3.27.0
+   Compiling wasmtime-internal-wit-bindgen v49.0.3
+   Compiling wasmtime-environ v49.0.3
+   Compiling gorca-core v0.0.0 (<repo>/crates/gorca-core)
+   Compiling gorca-dbus v0.0.0 (<repo>/crates/gorca-dbus)
+   Compiling atspi v0.30.0
+   Compiling gorca-connector-atspi v0.0.0 (<repo>/crates/gorca-connector-atspi)
+   Compiling gorca-input-mutter v0.0.0 (<repo>/crates/gorca-input-mutter)
+   Compiling gorca-doc-source-atspi v0.0.0 (<repo>/crates/gorca-doc-source-atspi)
+   Compiling gorca-shell-helper v0.0.0 (<repo>/crates/gorca-shell-helper)
+   Compiling cranelift-native v0.136.3
+   Compiling cranelift-frontend v0.136.3
+   Compiling gorca-ext-host v0.0.0 (<repo>/crates/gorca-ext-host)
+   Compiling gorca-plugin-host v0.0.0 (<repo>/crates/gorca-plugin-host)
+    Finished `test` profile [unoptimized] target(s) in 1m 03s
+     Running unittests src/lib.rs (/tmp/r8-engineer-target/debug/deps/gorca_daemon-514ea840f68a4fb3)
+
+running 208 tests
+test capital_tests::the_capital_change_is_two_wire_units_per_pitch_step_and_stays_in_range ... ok
+test cli::tests::defaults_are_auto_speech_and_no_impersonation ... ok
+test cli::tests::config_subcommands ... ok
+test cli::tests::diag_and_safe_mode_subcommands ... ok
+test cli::tests::errors_are_specific ... ok
+test cli::tests::config_paths_and_platform_facts_come_from_flags_then_the_environment ... ok
+test cli::tests::cpu_disable_flag_is_scanned_and_drives_the_plugin_engine ... ok
+test cli::tests::dict_commands_parse_their_flags_and_reject_stray_ones ... ok
+test cli::tests::flags_and_paths ... ok
+test cli::tests::environment_fills_only_what_flags_left_open ... ok
+test cli::tests::input_commands_parse_reset_variants ... ok
+test cli::tests::input_subcommand_lists_and_resets_with_an_optional_config_path ... ok
+test cli::tests::peer_uids_are_explicit_and_repeatable ... ok
+test cli::tests::sound_theme_candidates_are_the_flag_then_the_environment_then_the_data_dirs ... ok
+test cli::tests::plugin_subcommands ... ok
+test clipboard::tests::private_shell_sink_roundtrip_latency_owner_watch_and_canary ... ignored, private headless GNOME Shell clipboard rig: tests/clipboard/run_private.sh
+test cli::tests::state_dir_safe_mode_and_test_knobs ... ok
+test cli::tests::speech_modes_parse_with_equals_and_space ... ok
+test cli::tests::the_presentation_log_needs_the_bench_flag_and_a_plain_absolute_path ... ok
+test cli::tests::the_fill_policy_is_the_prefetch_unless_the_flag_asks_for_r0 ... ok
+test clipboard::tests::helper_errors_map_one_to_one_and_never_carry_helper_strings ... ok
+test config_task::tests::a_symlink_in_the_way_of_a_new_profile_is_never_followed ... ok
+test clipboard::tests::wiring_is_off_in_shadow_mode_and_installs_before_any_core_clone ... ok
+test clipboard::tests::sink_round_trips_unicode_and_empty_and_rejects_oversized_reads ... ok
+test config_task::tests::a_timed_out_dictionary_compile_keeps_the_loader_and_is_not_restarted ... ok
+test config_task::tests::a_missing_file_means_defaults_and_a_late_file_is_picked_up ... ok
+test config_task::tests::an_empty_language_is_filled_from_the_environment ... ok
+test config_task::tests::a_dictionary_edit_reaches_the_snapshot_within_the_100ms_budget ... ok
+test config_task::tests::a_symlink_at_the_old_temp_name_is_not_followed ... ok
+test config_task::tests::backup_keeps_the_oldest_original_private ... ok
+test config_task::tests::await_write_bounds_a_committing_job_and_reports_unknown ... ok
+test config_task::tests::a_persistent_dictionary_read_error_backs_off_instead_of_reloading_every_tick ... ok
+test config_task::tests::a_user_symbol_file_edit_reaches_the_snapshot ... ok
+test clipboard::tests::sink_maps_wire_errors_and_retries_a_rate_limit_once ... ok
+test config_task::tests::caps_lock_is_dropped_from_the_published_keys ... ok
+test config_task::tests::extension_directory_reads_manifests_and_packages_and_skips_links ... ok
+test config_task::tests::an_unreadable_profiles_directory_keeps_the_loaded_profiles_and_is_retried ... ok
+test config_task::tests::extension_state_from_the_production_source_gates_dictionary_and_symbol_layers ... ok
+test config_task::tests::extension_states_come_from_the_extension_host_reports ... ok
+test config_task::tests::fifos_and_links_in_the_profiles_directory_are_skipped_without_blocking ... ok
+test config_task::tests::an_existing_empty_profile_file_can_be_saved ... ok
+test config_task::tests::build_never_fails_and_reports_problems_with_line_numbers ... ok
+test config_task::tests::browse_virtual_copy_chords_reach_the_gated_grab_set ... ok
+test config_task::tests::a_content_edit_publishes_content_edit_and_a_later_external_edit_is_file_changed ... ok
+test config_task::tests::package_manifest_states_follow_the_trust_record_and_digest ... ok
+test config_task::tests::config_check_reports_problems_and_defaults_round_trip ... ok
+test config_task::tests::a_late_dictionaries_directory_is_watched_and_a_broken_file_keeps_the_last_good_layer ... ok
+test config_task::tests::no_path_means_defaults_without_io ... ok
+test config_task::tests::dictionary_read_errors_are_retried_and_recover_in_reload ... ok
+test clipboard::tests::owner_watch_notifies_cancel_safely_and_recovers_after_a_helper_restart ... ok
+test config_task::tests::input_profile_save_keeps_bak_v1_and_migrates_to_the_current_schema ... ok
+test config_task::tests::first_save_keeps_bak_v1_and_writes_the_current_schema ... ok
+test config_task::tests::save_outcome_unknown_stays_typed_on_the_save_and_input_profile_paths ... ok
+test clipboard::tests::owner_watch_overlapping_renewals_keep_delivering_signals ... ok
+test config_task::tests::save_writes_through_a_symlinked_settings_file_and_keeps_its_mode ... ok
+test config_task::tests::the_voice_setup_prefers_the_setting_then_the_locale_then_english ... ok
+test control::auth::tests::cache_is_bounded_and_invalidates_by_name ... ok
+test control::auth::tests::fdinfo_pid_of_a_pidfd_is_this_process ... ok
+test control::limits::tests::a_bucket_exhausts_then_refills ... ok
+test control::limits::tests::caller_map_is_bounded ... ok
+test control::limits::tests::classes_have_separate_buckets_and_the_all_bucket_always_counts ... ok
+test control::limits::tests::the_lookup_bucket_is_global ... ok
+test control::tests::changed_kinds_render_in_canonical_order ... ok
+test control::tests::control_is_off_in_shadow_mode_and_without_a_session_address ... ok
+test control::tests::ctx_and_caps_helpers_enforce_wire_limits ... ok
+test config_task::tests::the_backend_comes_from_the_file ... ok
+test control::tests::cue_ids_are_unique_and_named_in_the_catalog ... ok
+test control::tests::effective_layer_reads_and_dirty_flags ... ok
+test control::tests::notifier_unions_and_clears ... ok
+test control::tests::profiles_commands_cues_voices_extensions_and_content_lists ... ok
+test control::tests::schema_lists_core_and_ext_keys_with_bounds_options_and_localized_labels ... ok
+test control::tests::trigger_wire_encoding_round_trips_every_kind_and_rejects_bad_shapes ... ok
+test control::tests::value_wire_round_trips_and_rejects_wrong_variants ... ok
+test control::tests::dictionaries_preview_applies_the_layers_of_the_requested_app ... ok
+test control::viewer::tests::gate_drops_private_ids_and_fans_out_speak_stop_cue ... ok
+test config_task::tests::extension_manifests_contribute_schema_defaults_and_rows ... ok
+test control::viewer::tests::long_text_is_truncated_on_a_scalar_boundary ... ok
+test control::viewer::tests::speak_lines_are_json_and_short ... ok
+test control::viewer::tests::stop_and_cue_lines_carry_no_text ... ok
+test config_task::tests::save_global_moves_the_touched_key_and_prewarm_answers ... ok
+test control::wire::tests::pipe_bytes_are_read_up_to_the_limit ... ok
+test counters::tests::snapshot_is_bounded_and_carries_the_counters ... ok
+test counters::tests::writer_writes_an_atomic_file_and_stops_on_cancel ... ok
+test crash::tests::long_payloads_are_truncated_to_the_bound ... ok
+test crash::tests::no_state_dir_means_no_file_and_no_failure ... ok
+test crash::tests::writes_a_private_bounded_report_and_rotates_to_ten ... ok
+test ctl_cli::tests::bad_usage_is_reported ... ok
+test ctl_cli::tests::dictionary_symbol_profile_and_command_subcommands_parse ... ok
+test ctl_cli::tests::global_flags_and_core_commands_parse ... ok
+test config_task::tests::safe_mode_loads_the_global_file_ignores_profiles_and_saves_global_settings ... ok
+test diag::tests::rotate_keeps_the_newest_five_bundles ... ok
+test dict_cli::tests::add_list_remove_and_profile_import ... ok
+test dict_cli::tests::check_reports_errors_and_clean_files ... ok
+test control::wire::tests::a_never_ready_pipe_times_out_and_closes_its_fd ... ok
+test dict_cli::tests::concurrent_change_is_refused_and_force_recomputes ... ok
+test dict_cli::tests::fifo_targets_and_symlinked_locks_are_refused_without_blocking ... ok
+test dict_cli::tests::list_missing_default_is_empty_and_missing_explicit_file_fails ... ok
+test dict_cli::tests::import_is_all_or_nothing_with_per_line_diagnostics ... ok
+test dict_cli::tests::orca_import_accepts_gvariant_and_tsv_and_export_round_trips ... ok
+test dict_cli::tests::nvda_import_maps_types_wildcards_and_rejects_bad_regexes ... ok
+test dict_cli::tests::preview_traces_layers_and_applies_symbols_and_punctuation ... ok
+test dict_cli::tests::silence_guard_and_hostile_targets_leave_files_untouched ... ok
+test dict_cli::tests::symbols_import_refuses_unknown_and_syntax_errors_all_or_nothing ... ok
+test dict_cli::tests::symlink_targets_are_refused_and_links_untouched ... ok
+test dict_cli::tests::ten_thousand_rule_import_is_refused_whole_under_the_rule_cap ... ok
+test dict_cli::tests::voice_target_resolves_the_exact_voice_field ... ok
+test dict_load::m13_tests::extension_reads_are_bounded_deduplicated_and_reject_whole ... ok
+test dict_load::m13_tests::symlinks_and_fifos_are_never_read_or_blocked ... ok
+test clipboard::tests::sink_cuts_hung_calls_at_the_core_deadline_and_reports_unavailable_without_helper ... ok
+test control::viewer::tests::at_most_four_viewers_and_slow_overflow_closes_only_that_viewer ... ok
+test dict_load::tests::loads_default_voice_profile_symbols_and_extension_files ... ok
+test config_task::tests::reverting_to_our_own_saved_text_is_reloaded ... ok
+test graph_export::tests::cli_export_key_is_deterministic_domain_separated_and_state_dir_bound ... ok
+test graph_export::tests::concurrent_key_creation_publishes_one_complete_key ... ok
+test graph_export::tests::fixture_export_is_redacted_and_deterministic_with_streaming_jsonl ... ok
+test graph_export::tests::key_file_is_mode_600_reused_and_not_logged ... ok
+test graph_export::tests::key_loader_refuses_fifo_symlink_directory_oversized_and_tightens_mode ... ok
+test graph_export::tests::parse_scope_and_args_accept_the_adr_forms ... ok
+test graph_export::tests::x11_prompt_redacts_fixture_stable_paths_with_daemon_persistent_key ... ok
+test graph_export::tests::x11_prompt_state_carries_across_fixture_nodes_in_jsonl ... ok
+test graph_export::tests::x5_meta_redacts_every_fixture_record ... ok
+test input::tests::a_prompt_idle_alert_comes_from_the_lane_after_five_minutes ... ok
+test input::tests::idle_and_prompt_alerts_carry_their_id_and_reason ... ok
+test input::tests::lane_deadlines_fire_at_the_cutoff_not_on_a_one_second_grid ... ok
+test input::tests::modal_alerts_commit_the_safe_focus_grab_and_deliver_the_abort ... ok
+test dict_load::m13_tests::transient_read_errors_keep_last_good_layers_and_recover ... ok
+test input_file::tests::a_schema_one_edit_writes_bak_v1_and_migrates_to_the_current_schema ... ok
+test input_file::tests::a_schema_two_edit_writes_bak_v2 ... ok
+test dict_load::tests::silence_guard_rejects_a_layer ... ok
+test dict_load::tests::a_syntax_error_keeps_the_last_good_layer_and_reports_one_diagnostic ... ok
+test input_file::tests::locked_edit_checks_the_hash_and_touches_only_input_profiles ... ok
+test input_file::tests::non_ascii_comments_survive_and_invalid_utf8_is_refused ... ok
+test input_file::tests::lock_and_backup_refuse_symlinks_and_fifos ... ok
+test input_file::tests::cli_list_and_reset_round_trip ... ok
+test liveness::tests::two_consecutive_missed_rounds_abort_and_a_clean_round_resets ... ok
+test notify::tests::parse_accepts_paths_and_abstract_names_only ... ok
+test liveness::tests::a_gated_lane_answers_a_round_and_a_closed_gate_skips_it ... ok
+test notify::tests::watchdog_honors_usec_pid_and_factor_four ... ok
+test notify::tests::without_a_socket_nothing_is_sent_and_nothing_fails ... ok
+test platform::tests::a_build_in_flight_is_not_started_twice ... ok
+test platform::tests::complete_overrides_never_start_a_process ... ok
+test platform::tests::gsettings_values_parse ... ok
+test platform::tests::input_sources_parse ... ok
+test platform::tests::layout_overrides_build_the_union_table ... ok
+test plugins::tests::a_fault_of_a_warm_call_strikes_the_slot_like_a_real_fault ... ok
+test plugins::tests::a_key_down_arms_workers_under_sps_and_calls_the_idle_hook_point ... ok
+test diag::tests::cli_writes_a_bundle_to_an_explicit_out_path ... ok
+test dict_cli::tests::profile_edits_take_the_shared_settings_lock ... ok
+test plugins::tests::audit_a_guest_message_id_never_reaches_a_log ... ok
+test plugins::tests::capped_masks_leave_a_p_core_for_the_writer_and_never_use_low_power_cores ... ok
+test plugins::tests::equal_predictions_get_equal_grants_whatever_the_rotation ... ok
+test plugins::tests::key_class_ignores_releases_and_modifiers_and_sorts_the_rest ... ok
+test plugins::tests::no_plugin_derived_text_reaches_a_log ... ok
+test plugins::tests::placement_policy_parses_and_defaults_to_auto ... ok
+test plugins::tests::progressive_filling_serves_cheap_plugins_first_and_is_fair ... ok
+test plugins::tests::replies_nobody_waited_for_are_admitted_in_a_later_turn ... ok
+test plugins::tests::a_refinement_plugin_is_dispatched_in_the_turn_and_never_waited_for ... ok
+test plugins::tests::strict_and_wide_shapes ... ok
+test plugins::tests::replies_teach_the_scheduler_their_start_and_exec_times ... ok
+test plugins::tests::the_compiled_in_pin_list_has_no_malformed_line ... ok
+test plugins::tests::the_message_is_the_same_in_and_out_of_the_wait_set ... ok
+test plugins::tests::the_reserve_for_admitting_replies_rises_at_once_and_decays_slowly ... ok
+test plugins::tests::vaction_decl_and_match_indices_stay_aligned_after_dropping_rows ... ok
+test power::tests::upower_state_codes_map ... ok
+test shell_policy::tests::the_native_notification_source_lists_and_dismisses_banners_but_never_a_secret ... ok
+test shell_policy::tests::the_roles_the_rules_look_at_are_the_registry_codes_of_the_model ... ok
+test shell_policy::tests::the_shell_window_claim_is_silenced_and_a_unit_slider_speaks_percent ... ok
+test state::tests::old_failures_are_pruned_and_forced_flag_is_one_shot ... ok
+test state::tests::safe_mode_marker_survives_a_clean_stop_and_restart ... ok
+test state::tests::session_round_trips_and_corrupt_files_are_fresh ... ok
+test state::tests::state_layout_priority_matrix ... ok
+test state::tests::two_failures_in_the_window_enter_safe_mode_and_prune_old_ones ... ok
+test state_launch::tests::clean_page_accepts_short_identifiers_only ... ok
+test control::viewer::tests::idle_between_utterances_keeps_the_viewer_stream_open ... ok
+test tests::notices_are_plain_sentences ... ok
+test terminal_policy::tests::a_session_reads_the_screen_on_focus_and_claims_a_typed_key ... ok
+test tests::runtime_is_multi_threaded ... ok
+test tests::speech_plan_follows_the_flag ... ok
+test tests::the_default_theme_has_a_short_wav_for_every_cue ... ok
+test tests::the_sound_theme_is_the_first_directory_with_any_cue_and_lists_what_it_has ... ok
+test topology::tests::a_missing_rtkit_does_not_stop_the_arm ... ok
+test config_task::tests::profiles_load_reload_on_change_and_report_their_problems ... ok
+test config_task::tests::input_profile_save_writes_the_row_returns_the_map_and_a_hand_edit_reloads ... ok
+test topology::tests::arm_a_has_no_lane_runtimes ... ok
+test topology::tests::arm_flags_match_the_table ... ok
+test topology::tests::arm_names_round_trip_and_default_is_single ... ok
+test topology::tests::a_refused_lane_is_not_pinned ... ok
+test topology::tests::json_strings_are_escaped ... ok
+test topology::tests::lane_runtimes_run_placed_tasks_on_their_own_threads ... ok
+test topology::tests::lanes_rt_does_not_restrict_the_workers ... ok
+test topology::tests::plan_keeps_workers_off_the_hot_cpus ... ok
+test topology::tests::priorities_stay_below_the_irq_threads_and_rtkit_default ... ok
+test topology::tests::runaway_child ... ok
+test topology::tests::small_machines_never_resolve_to_lanes ... ok
+test wire_sources::tests::atspi_is_the_primary_at_slot_zero ... ok
+test liveness::tests::an_unanswered_lane_misses_after_the_probe_timeout ... ok
+test config_task::tests::saving_profiles_creates_a_new_file_exclusively_and_never_overwrites_a_changed_one ... ok
+test plugins::tests::a_plugin_in_backoff_gets_jobs_again_when_the_backoff_is_over ... ok
+test config_task::tests::settings_save_waits_for_the_shared_lock ... ok
+test topology::tests::auto_resolves_to_lanes_rt_only_after_a_real_grant ... ok
+test tests::run_survives_missing_services_and_stops_on_cancel ... ok
+test topology::tests::a_second_runaway_is_demoted_not_killed ... ok
+test plugins::tests::ten_plugins_one_slower_none_starves ... ok
+test input::tests::pump_releases_a_stalled_chooser_at_the_one_second_cutoff ... ok
+test config_task::tests::startup_hot_reload_explicit_reload_and_save ... ok
+test config_task::tests::a_timed_out_input_write_does_not_land_after_failed ... ok
+test notify::tests::sends_the_expected_lines_to_a_filesystem_socket ... ok
+test clipboard::tests::owner_watch_renews_after_helper_disable_and_re_enable ... ok
+
+test result: ok. 207 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 5.21s
+
+     Running tests/control_server.rs (/tmp/r8-engineer-target/debug/deps/control_server-59d4ef380283c3f7)
+
+running 17 tests
+test settings_launch_falls_back_to_plain_spawn_and_forwards_page ... ok
+test settings_launch_prefers_shell_helper_and_forwards_page ... ok
+test introspection_matches_the_published_xml ... ok
+test ping_and_system_credentials_work_over_a_private_bus ... ok
+test rate_limit_exhaustion_returns_busy ... ok
+test a_second_server_reports_name_taken_and_the_first_keeps_serving ... ok
+test credentials_are_checked_fail_closed_and_cached_per_unique_name ... ok
+test profile_dictionary_writes_refuse_with_save_pending_when_the_profile_is_dirty ... ok
+test a_seventeenth_call_in_flight_is_busy_and_permits_are_released ... ok
+test safe_mode_allows_reads_and_l5_edits_but_refuses_content_mutations ... ok
+test ctl_cli_smoke_over_a_private_bus ... ok
+test python_client_smoke_over_a_private_bus ... ok
+test size_and_type_caps_return_invalid ... ok
+test set_safe_mode_writes_the_marker_and_restart_ends_the_runtime ... ok
+test a_held_reader_times_out_and_drops_the_reply_sender ... ok
+test writes_forward_to_the_reader_with_bounded_replies ... ok
+test changed_signal_coalesces_kinds_and_properties_changed_tracks_dirty_and_language ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.22s
+
+     Running tests/cpu_dispatch.rs (/tmp/r8-engineer-target/debug/deps/cpu_dispatch-6f7c68e218d74ac1)
+
+running 3 tests
+test init_runs_first_and_resolves_the_table ... ok
+test flag_wins_over_env_and_all_is_portable ... ok
+test flag_and_env_both_reach_init ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/desktop.rs (/tmp/r8-engineer-target/debug/deps/desktop-9315f4dc811fd62b)
+
+running 6 tests
+2026-12-20T00:55:07.008137Z  INFO gorca_daemon: terminal policy: ext-vte native build
+2026-12-20T00:55:07.008176Z  INFO gorca_daemon: shell policy: ext-gnome-shell native build
+2026-12-20T00:55:07.008315Z  INFO gorca_daemon: no complete cue sound theme found: no cues through voicego
+2026-12-20T00:55:07.008594Z  INFO gorca_daemon::wire: keyboard monitoring disabled (--no-keyboard)
+2026-12-20T00:55:07.008646Z  WARN gorca_daemon::wire: no runtime directory: browse mode stays off
+2026-12-20T00:55:07.009943Z  INFO gorca_connector_atspi::connector: connecting to the accessibility bus
+2026-12-20T00:55:07.011606Z  INFO gorca_daemon::control: control1: serving name="org.gorca.Control1" path="/org/gorca/Control1"
+2026-12-20T00:55:07.011963Z  INFO gorca_daemon: gorca started workers=16 speech=Voicego topology="auto" safe_mode=false
+2026-12-20T00:55:07.016145Z  INFO gorca_daemon: terminal policy: ext-vte native build
+2026-12-20T00:55:07.016158Z  INFO gorca_daemon: terminal policy: ext-vte native build
+2026-12-20T00:55:07.016171Z  INFO gorca_daemon: shell policy: ext-gnome-shell native build
+2026-12-20T00:55:07.016179Z  INFO gorca_daemon: shell policy: ext-gnome-shell native build
+2026-12-20T00:55:07.016246Z  INFO gorca_daemon: no complete cue sound theme found: no cues through voicego
+2026-12-20T00:55:07.016246Z  INFO gorca_daemon: no complete cue sound theme found: no cues through voicego
+2026-12-20T00:55:07.016394Z  INFO gorca_daemon::wire: keyboard monitoring disabled (--no-keyboard)
+2026-12-20T00:55:07.016397Z  INFO gorca_daemon::wire: keyboard monitoring disabled (--no-keyboard)
+2026-12-20T00:55:07.016416Z  WARN gorca_daemon::wire: no runtime directory: browse mode stays off
+2026-12-20T00:55:07.016417Z  WARN gorca_daemon::wire: no runtime directory: browse mode stays off
+2026-12-20T00:55:07.016418Z  INFO gorca_daemon: terminal policy: ext-vte native build
+2026-12-20T00:55:07.016440Z  INFO gorca_daemon: shell policy: ext-gnome-shell native build
+2026-12-20T00:55:07.016485Z  INFO gorca_daemon: no complete cue sound theme found: no cues through voicego
+2026-12-20T00:55:07.016587Z  INFO gorca_daemon::wire: keyboard monitoring disabled (--no-keyboard)
+2026-12-20T00:55:07.016607Z  WARN gorca_daemon::wire: no runtime directory: browse mode stays off
+2026-12-20T00:55:07.018378Z  INFO gorca_daemon: terminal policy: ext-vte native build
+2026-12-20T00:55:07.018457Z  INFO gorca_daemon: shell policy: ext-gnome-shell native build
+2026-12-20T00:55:07.018575Z  INFO gorca_daemon: no complete cue sound theme found: no cues through voicego
+2026-12-20T00:55:07.018938Z  INFO gorca_daemon::wire: keyboard monitoring disabled (--no-keyboard)
+2026-12-20T00:55:07.019000Z  WARN gorca_daemon::wire: no runtime directory: browse mode stays off
+2026-12-20T00:55:07.021720Z  INFO gorca_connector_atspi::connector: atspi connector running
+2026-12-20T00:55:07.035051Z  INFO gorca_connector_atspi::connector: connecting to the accessibility bus
+2026-12-20T00:55:07.035154Z  INFO gorca_connector_atspi::connector: connecting to the accessibility bus
+2026-12-20T00:55:07.035153Z  INFO gorca_connector_atspi::connector: connecting to the accessibility bus
+2026-12-20T00:55:07.036184Z  INFO gorca_daemon::control: control1: serving name="org.gorca.Control1" path="/org/gorca/Control1"
+2026-12-20T00:55:07.036372Z  INFO gorca_connector_atspi::connector: connecting to the accessibility bus
+2026-12-20T00:55:07.036441Z  INFO gorca_daemon: terminal policy: ext-vte native build
+2026-12-20T00:55:07.036466Z  INFO gorca_daemon: shell policy: ext-gnome-shell native build
+2026-12-20T00:55:07.036516Z  INFO gorca_daemon: gorca started workers=16 speech=Voicego topology="auto" safe_mode=false
+2026-12-20T00:55:07.036533Z  INFO gorca_daemon: no complete cue sound theme found: no cues through voicego
+2026-12-20T00:55:07.036691Z  INFO gorca_daemon::wire: keyboard monitoring disabled (--no-keyboard)
+2026-12-20T00:55:07.036707Z  INFO gorca_daemon::control: control1: serving name="org.gorca.Control1" path="/org/gorca/Control1"
+2026-12-20T00:55:07.036724Z  WARN gorca_daemon::wire: no runtime directory: browse mode stays off
+2026-12-20T00:55:07.037030Z  INFO gorca_daemon::control: control1: serving name="org.gorca.Control1" path="/org/gorca/Control1"
+2026-12-20T00:55:07.037090Z  INFO gorca_daemon: gorca started workers=16 speech=Voicego topology="auto" safe_mode=false
+2026-12-20T00:55:07.037287Z  INFO gorca_daemon: gorca started workers=16 speech=Voicego topology="auto" safe_mode=false
+2026-12-20T00:55:07.037329Z  INFO gorca_daemon::control: control1: serving name="org.gorca.Control1" path="/org/gorca/Control1"
+2026-12-20T00:55:07.037615Z  INFO gorca_daemon: gorca started workers=16 speech=Voicego topology="auto" safe_mode=false
+2026-12-20T00:55:07.038093Z  INFO gorca_connector_atspi::connector: connecting to the accessibility bus
+2026-12-20T00:55:07.039801Z  INFO gorca_daemon::control: control1: serving name="org.gorca.Control1" path="/org/gorca/Control1"
+2026-12-20T00:55:07.040203Z  INFO gorca_daemon: gorca started workers=16 speech=Voicego topology="auto" safe_mode=false
+2026-12-20T00:55:07.047248Z  INFO gorca_connector_atspi::connector: atspi connector running
+2026-12-20T00:55:07.047719Z  INFO gorca_connector_atspi::connector: atspi connector running
+2026-12-20T00:55:07.048887Z  INFO gorca_connector_atspi::connector: atspi connector running
+2026-12-20T00:55:07.049288Z  INFO gorca_connector_atspi::connector: atspi connector running
+2026-12-20T00:55:07.052871Z  INFO gorca_connector_atspi::connector: atspi connector running
+2026-12-20T00:55:07.406571Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-20T00:55:07.416133Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-20T00:55:07.416438Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-20T00:55:07.417737Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-20T00:55:07.417976Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-20T00:55:07.424337Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-20T00:55:07.726093Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-20T00:55:07.732876Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-20T00:55:07.764589Z  INFO gorca_core::runtime: reader text counters text=TextCounters { fetches: 0, fetch_failed: 0, fetch_timeout: 0, window_hits: 0, window_dirty: 0, caret_correlated: 0, caret_held_correlated: 0, caret_absorbed: 0, caret_late: 0, caret_edge: 0, boundary_cues: 0, boundary_said: 0, clipboard_spoken: 0, caret_uncorrelated: 0, typed_echoed: 0, keys_seen: 0, keys_typed: 0, inserted_spoken: 0, insert_held_claimed: 0, inserts_coalesced: 0, delete_held_claimed: 0, erased_spoken: 0, text_flood_coalesced: 0, selection_spoken: 0, sel_fetch_failed: 0, say_all_chunks: 0, say_all_starved: 0, say_all_watchdog: 0, events_dropped: 0, retargets: 0 }
+2026-12-20T00:55:07.764658Z  INFO gorca_core::runtime: reader terminal counters terminal=TermCounters { fetches: 0, fetch_failed: 0, settled_local: 0, resync_mismatch: 0, output_spoken: 0, output_lines_spoken: 0, output_lines_skipped: 0, repaints: 0, typed_echoed: 0, typed_explained: 0, history_read: 0, secret_prompts: 0 } reads=TermReads { started: 0, answered: 0, failed: 0, events_lost: 0, review_syncs: 0, retracked_on_key: 0, protection_reads: 0 }
+2026-12-20T00:55:07.764729Z  INFO gorca_connector_atspi::connector: atspi connector stopping
+2026-12-20T00:55:07.765496Z  INFO gorca_daemon: core stats=CoreStatsSnapshot { apps_announced: 1, focus_requests: 2, fetch_ok: 3, fetch_timeout: 0, fetch_failed: 0, fetch_refused: 0, stale_dropped: 1, utterances: 2, cues: 0, reader_restarts: 0, coalesced: 1 }
+2026-12-20T00:55:07.765524Z  INFO gorca_daemon: speech lane stats=SpeechStats { spoken: 2, replaced: 0, stale_dropped: 0, replace_slow: 0, superseded: 0, inbox_dropped: 0, muted_dropped: 0, submit_failed: 0, cues_sent: 0, cues_stale: 0, cues_unplayable: 0, cues_dropped: 0 }
+2026-12-20T00:55:07.877233Z  INFO gorca_core::runtime: reader text counters text=TextCounters { fetches: 0, fetch_failed: 0, fetch_timeout: 0, window_hits: 0, window_dirty: 0, caret_correlated: 0, caret_held_correlated: 0, caret_absorbed: 0, caret_late: 0, caret_edge: 0, boundary_cues: 0, boundary_said: 0, clipboard_spoken: 0, caret_uncorrelated: 0, typed_echoed: 0, keys_seen: 0, keys_typed: 0, inserted_spoken: 0, insert_held_claimed: 0, inserts_coalesced: 0, delete_held_claimed: 0, erased_spoken: 0, text_flood_coalesced: 0, selection_spoken: 0, sel_fetch_failed: 0, say_all_chunks: 0, say_all_starved: 0, say_all_watchdog: 0, events_dropped: 0, retargets: 0 }
+2026-12-20T00:55:07.877297Z  INFO gorca_core::runtime: reader terminal counters terminal=TermCounters { fetches: 0, fetch_failed: 0, settled_local: 0, resync_mismatch: 0, output_spoken: 0, output_lines_spoken: 0, output_lines_skipped: 0, repaints: 0, typed_echoed: 0, typed_explained: 0, history_read: 0, secret_prompts: 0 } reads=TermReads { started: 0, answered: 0, failed: 0, events_lost: 0, review_syncs: 0, retracked_on_key: 0, protection_reads: 0 }
+2026-12-20T00:55:07.877440Z  INFO gorca_connector_atspi::connector: atspi connector stopping
+2026-12-20T00:55:07.878474Z  INFO gorca_daemon: core stats=CoreStatsSnapshot { apps_announced: 1, focus_requests: 2, fetch_ok: 3, fetch_timeout: 0, fetch_failed: 0, fetch_refused: 0, stale_dropped: 1, utterances: 3, cues: 0, reader_restarts: 0, coalesced: 1 }
+2026-12-20T00:55:07.878499Z  INFO gorca_daemon: speech lane stats=SpeechStats { spoken: 3, replaced: 0, stale_dropped: 0, replace_slow: 0, superseded: 0, inbox_dropped: 0, muted_dropped: 0, submit_failed: 0, cues_sent: 0, cues_stale: 0, cues_unplayable: 0, cues_dropped: 0 }
+2026-12-20T00:55:08.293412Z  INFO gorca_daemon: gorca stopped
+2026-12-20T00:55:08.389233Z  INFO gorca_daemon: gorca stopped
+2026-12-20T00:55:08.413989Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-20T00:55:08.422813Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-20T00:55:08.423143Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-20T00:55:08.586764Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-20T00:55:08.602430Z  INFO gorca_core::runtime: reader text counters text=TextCounters { fetches: 0, fetch_failed: 0, fetch_timeout: 0, window_hits: 0, window_dirty: 0, caret_correlated: 0, caret_held_correlated: 0, caret_absorbed: 0, caret_late: 0, caret_edge: 0, boundary_cues: 0, boundary_said: 0, clipboard_spoken: 0, caret_uncorrelated: 0, typed_echoed: 0, keys_seen: 0, keys_typed: 0, inserted_spoken: 0, insert_held_claimed: 0, inserts_coalesced: 0, delete_held_claimed: 0, erased_spoken: 0, text_flood_coalesced: 0, selection_spoken: 0, sel_fetch_failed: 0, say_all_chunks: 0, say_all_starved: 0, say_all_watchdog: 0, events_dropped: 0, retargets: 0 }
+2026-12-20T00:55:08.602497Z  INFO gorca_core::runtime: reader terminal counters terminal=TermCounters { fetches: 0, fetch_failed: 0, settled_local: 0, resync_mismatch: 0, output_spoken: 0, output_lines_spoken: 0, output_lines_skipped: 0, repaints: 0, typed_echoed: 0, typed_explained: 0, history_read: 0, secret_prompts: 0 } reads=TermReads { started: 0, answered: 0, failed: 0, events_lost: 0, review_syncs: 0, retracked_on_key: 0, protection_reads: 0 }
+2026-12-20T00:55:08.602669Z  INFO gorca_connector_atspi::connector: atspi connector stopping
+2026-12-20T00:55:08.604003Z  INFO gorca_daemon: core stats=CoreStatsSnapshot { apps_announced: 1, focus_requests: 1, fetch_ok: 1, fetch_timeout: 0, fetch_failed: 0, fetch_refused: 0, stale_dropped: 0, utterances: 2, cues: 0, reader_restarts: 0, coalesced: 0 }
+2026-12-20T00:55:08.604089Z  INFO gorca_daemon: speech lane stats=SpeechStats { spoken: 2, replaced: 0, stale_dropped: 0, replace_slow: 0, superseded: 0, inbox_dropped: 0, muted_dropped: 0, submit_failed: 0, cues_sent: 0, cues_stale: 0, cues_unplayable: 0, cues_dropped: 0 }
+2026-12-20T00:55:08.942902Z  INFO gorca_core::runtime: reader text counters text=TextCounters { fetches: 0, fetch_failed: 0, fetch_timeout: 0, window_hits: 0, window_dirty: 0, caret_correlated: 0, caret_held_correlated: 0, caret_absorbed: 0, caret_late: 0, caret_edge: 0, boundary_cues: 0, boundary_said: 0, clipboard_spoken: 0, caret_uncorrelated: 0, typed_echoed: 0, keys_seen: 0, keys_typed: 0, inserted_spoken: 0, insert_held_claimed: 0, inserts_coalesced: 0, delete_held_claimed: 0, erased_spoken: 0, text_flood_coalesced: 0, selection_spoken: 0, sel_fetch_failed: 0, say_all_chunks: 0, say_all_starved: 0, say_all_watchdog: 0, events_dropped: 0, retargets: 0 }
+2026-12-20T00:55:08.942974Z  INFO gorca_core::runtime: reader terminal counters terminal=TermCounters { fetches: 0, fetch_failed: 0, settled_local: 0, resync_mismatch: 0, output_spoken: 0, output_lines_spoken: 0, output_lines_skipped: 0, repaints: 0, typed_echoed: 0, typed_explained: 0, history_read: 0, secret_prompts: 0 } reads=TermReads { started: 0, answered: 0, failed: 0, events_lost: 0, review_syncs: 0, retracked_on_key: 0, protection_reads: 0 }
+2026-12-20T00:55:08.943039Z  INFO gorca_connector_atspi::connector: atspi connector stopping
+2026-12-20T00:55:08.944076Z  INFO gorca_daemon: core stats=CoreStatsSnapshot { apps_announced: 1, focus_requests: 2, fetch_ok: 3, fetch_timeout: 0, fetch_failed: 0, fetch_refused: 0, stale_dropped: 1, utterances: 3, cues: 0, reader_restarts: 0, coalesced: 1 }
+2026-12-20T00:55:08.944105Z  INFO gorca_daemon: speech lane stats=SpeechStats { spoken: 3, replaced: 0, stale_dropped: 0, replace_slow: 0, superseded: 0, inbox_dropped: 0, muted_dropped: 0, submit_failed: 0, cues_sent: 0, cues_stale: 0, cues_unplayable: 0, cues_dropped: 0 }
+2026-12-20T00:55:08.970995Z  INFO gorca_core::runtime: reader text counters text=TextCounters { fetches: 0, fetch_failed: 0, fetch_timeout: 0, window_hits: 0, window_dirty: 0, caret_correlated: 0, caret_held_correlated: 0, caret_absorbed: 0, caret_late: 0, caret_edge: 0, boundary_cues: 0, boundary_said: 0, clipboard_spoken: 0, caret_uncorrelated: 0, typed_echoed: 0, keys_seen: 0, keys_typed: 0, inserted_spoken: 0, insert_held_claimed: 0, inserts_coalesced: 0, delete_held_claimed: 0, erased_spoken: 0, text_flood_coalesced: 0, selection_spoken: 0, sel_fetch_failed: 0, say_all_chunks: 0, say_all_starved: 0, say_all_watchdog: 0, events_dropped: 0, retargets: 0 }
+2026-12-20T00:55:08.971058Z  INFO gorca_core::runtime: reader terminal counters terminal=TermCounters { fetches: 0, fetch_failed: 0, settled_local: 0, resync_mismatch: 0, output_spoken: 0, output_lines_spoken: 0, output_lines_skipped: 0, repaints: 0, typed_echoed: 0, typed_explained: 0, history_read: 0, secret_prompts: 0 } reads=TermReads { started: 0, answered: 0, failed: 0, events_lost: 0, review_syncs: 0, retracked_on_key: 0, protection_reads: 0 }
+2026-12-20T00:55:08.971286Z  INFO gorca_connector_atspi::connector: atspi connector stopping
+2026-12-20T00:55:08.972075Z  INFO gorca_daemon: core stats=CoreStatsSnapshot { apps_announced: 1, focus_requests: 2, fetch_ok: 3, fetch_timeout: 0, fetch_failed: 0, fetch_refused: 0, stale_dropped: 1, utterances: 3, cues: 0, reader_restarts: 0, coalesced: 1 }
+2026-12-20T00:55:08.972104Z  INFO gorca_daemon: speech lane stats=SpeechStats { spoken: 3, replaced: 0, stale_dropped: 0, replace_slow: 0, superseded: 0, inbox_dropped: 0, muted_dropped: 0, submit_failed: 0, cues_sent: 0, cues_stale: 0, cues_unplayable: 0, cues_dropped: 0 }
+2026-12-20T00:55:09.115006Z  INFO gorca_connector_atspi::connector: atspi connector stopping
+2026-12-20T00:55:09.114999Z  INFO gorca_core::runtime: reader text counters text=TextCounters { fetches: 0, fetch_failed: 0, fetch_timeout: 0, window_hits: 0, window_dirty: 0, caret_correlated: 0, caret_held_correlated: 0, caret_absorbed: 0, caret_late: 0, caret_edge: 0, boundary_cues: 0, boundary_said: 0, clipboard_spoken: 0, caret_uncorrelated: 0, typed_echoed: 0, keys_seen: 0, keys_typed: 0, inserted_spoken: 0, insert_held_claimed: 0, inserts_coalesced: 0, delete_held_claimed: 0, erased_spoken: 0, text_flood_coalesced: 0, selection_spoken: 0, sel_fetch_failed: 0, say_all_chunks: 0, say_all_starved: 0, say_all_watchdog: 0, events_dropped: 0, retargets: 0 }
+2026-12-20T00:55:09.115116Z  INFO gorca_core::runtime: reader terminal counters terminal=TermCounters { fetches: 0, fetch_failed: 0, settled_local: 0, resync_mismatch: 0, output_spoken: 0, output_lines_spoken: 0, output_lines_skipped: 0, repaints: 0, typed_echoed: 0, typed_explained: 0, history_read: 0, secret_prompts: 0 } reads=TermReads { started: 0, answered: 0, failed: 0, events_lost: 0, review_syncs: 0, retracked_on_key: 0, protection_reads: 0 }
+2026-12-20T00:55:09.116820Z  INFO gorca_daemon: core stats=CoreStatsSnapshot { apps_announced: 1, focus_requests: 3, fetch_ok: 5, fetch_timeout: 0, fetch_failed: 0, fetch_refused: 0, stale_dropped: 2, utterances: 4, cues: 0, reader_restarts: 0, coalesced: 2 }
+2026-12-20T00:55:09.116897Z  INFO gorca_daemon: speech lane stats=SpeechStats { spoken: 4, replaced: 0, stale_dropped: 0, replace_slow: 0, superseded: 0, inbox_dropped: 0, muted_dropped: 0, submit_failed: 0, cues_sent: 0, cues_stale: 0, cues_unplayable: 0, cues_dropped: 0 }
+2026-12-20T00:55:09.142437Z  INFO gorca_daemon: gorca stopped
+2026-12-20T00:55:09.467015Z  INFO gorca_daemon: gorca stopped
+2026-12-20T00:55:09.492326Z  INFO gorca_daemon: gorca stopped
+test a_dialog_opening_speaks_its_title_its_text_and_the_focused_button_in_that_order ... ok
+test a_plain_window_speaks_its_title_with_the_focus_and_a_window_without_focus_speaks_alone ... ok
+2026-12-20T00:55:09.644719Z  INFO gorca_daemon: gorca stopped
+test the_shells_osd_level_is_announced_once_when_it_stops_changing ... ok
+test an_announcement_is_spoken_after_the_focus_speech_and_never_cuts_it_off ... ok
+test a_notification_banner_in_the_shell_is_read_and_waits_for_the_speech_in_progress ... ok
+test a_new_focus_is_not_held_back_by_a_queued_announcement ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.19s
+
+     Running tests/e2e.rs (/tmp/r8-engineer-target/debug/deps/e2e-c87e75a73b3f0fd7)
+
+running 9 tests
+test key_presses_are_echoed_through_the_orca_keyboard_monitor_name ... ok
+test voicego_down_falls_back_to_ssip_and_returns_when_it_is_back ... ok
+test speech_ssip_mode_never_touches_voicego ... ok
+test the_lanes_topology_speaks_and_stops_cleanly ... ok
+test a_fake_app_moving_focus_reaches_voicego_as_the_right_utterances ... ok
+test a_hung_app_leaves_the_reader_responsive ... ok
+test a_focus_storm_ends_with_only_the_last_focus_audible ... ok
+test every_selection_move_in_a_shell_style_switcher_is_spoken ... ok
+test alt_tab_in_the_switcher_speaks_windows_and_never_echoes_tab ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.88s
+
+     Running tests/live_document.rs (/tmp/r8-engineer-target/debug/deps/live_document-4a59bb206d58e692)
+
+running 1 test
+test live_firefox_document_through_the_real_source_and_plugin ... ignored, needs a live session
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/plugin_call_cost.rs (/tmp/r8-engineer-target/debug/deps/plugin_call_cost-8fc176e15202892a)
+
+running 1 test
+built gorca.telegram-web
+pins: <repo>/plugins/pins.txt
+test one_call_in_isolation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 46.77s
+
+     Running tests/plugin_cli.rs (/tmp/r8-engineer-target/debug/deps/plugin_cli-88dc9aa32e0ce06d)
+
+running 8 tests
+test install_refuses_an_extra_entry_and_a_symlink ... ok
+test digest_and_info_and_list ... ok
+test the_review_cannot_be_spoofed_with_terminal_escapes_or_bidi ... ok
+test g12_act_needs_its_own_consent ... ok
+test g13_an_unknown_gorca_import_is_incompatible ... ok
+test g12_retrust_shows_the_diff ... ok
+test g12_install_trust_disable_enable_untrust_remove ... ok
+test g12_concurrent_trusts_leave_a_valid_file ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.67s
+
+     Running tests/plugin_i18n.rs (/tmp/r8-engineer-target/debug/deps/plugin_i18n-f98141e28ec17e33)
+
+running 1 test
+built gorca.telegram-web
+pins: <repo>/plugins/pins.txt
+built gorca.telegram-web
+pins: <repo>/plugins/pins.txt
+built gorca.telegram-web
+pins: <repo>/plugins/pins.txt
+test the_row_name_follows_the_process_language_from_the_plugins_catalog ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.33s
+
+     Running tests/plugin_latency.rs (/tmp/r8-engineer-target/debug/deps/plugin_latency-b22d696f4720ba70)
+
+running 1 test
+built gorca.telegram-web
+pins: <repo>/plugins/pins.txt
+test writer_delay_with_ten_plugins_against_none ... FAILED
+
+failures:
+
+---- writer_delay_with_ten_plugins_against_none stdout ----
+
+thread 'writer_delay_with_ten_plugins_against_none' (898259) panicked at crates/gorca-daemon/tests/util/mod.rs:167:33:
+inspect: Manifest("vgroup.span.until.stop names no [[selector]] id 20")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    writer_delay_with_ten_plugins_against_none
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+error: test failed, to rerun pass `-p gorca-daemon --test plugin_latency`

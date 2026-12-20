@@ -1,0 +1,72 @@
+{
+  "scenario": "gui-render",
+  "counts": {
+    "PASS": 9,
+    "FAIL": 3,
+    "BLOCKED": 0,
+    "INFO": 0
+  },
+  "checks": [
+    {
+      "name": "[en] real GUI connects to real daemon",
+      "status": "PASS",
+      "detail": "General — gorca Settings"
+    },
+    {
+      "name": "[en] sidebar/page list matches schema sections (BUG-1: KeyDef.section)",
+      "status": "FAIL",
+      "detail": "actual=['General', 'Speech', 'Keyboard and Commands', 'Profiles', 'Dictionaries', 'Symbols', 'Sounds and Cues', 'Extensions', 'Diagnostics', 'Speech Viewer', 'Advanced'] expected=['General', 'Speech', 'Echo and Editing', 'Verbosity and Reports', 'Keyboard and Commands', 'Profiles', 'Dictionaries', 'Symbols', 'Sounds and Cues', 'Extensions', 'Text', 'Browse mode', 'Terminal', 'Virtual actions', 'Mouse', 'Diagnostics', 'Speech Viewer', 'Advanced'] missing=['Echo and Editing', 'Verbosity and Reports', 'Text', 'Browse mode', 'Terminal', 'Virtual actions', 'Mouse'] unexpected=[]"
+    },
+    {
+      "name": "[en] sidebar list named/described",
+      "status": "PASS",
+      "detail": "list='Settings pages' desc='Choose a settings page. Use Alt with a number or arrow keys ' bad=[] items=['General', 'Speech', 'Keyboard and Commands', 'Profiles', 'Dictionaries', 'Symbols', 'Sounds and Cues', 'Extensions', 'Diagnostics', 'Speech Viewer', 'Advanced']"
+    },
+    {
+      "name": "[en] search entry accessible name/description",
+      "status": "PASS",
+      "detail": "name='Search settings' desc='Filter pages and settings; press Enter to jump to the first match.'"
+    },
+    {
+      "name": "[en] edit target selector named/described",
+      "status": "PASS",
+      "detail": "role=combo box name='Global (all applications)'"
+    },
+    {
+      "name": "[en] menu button named/described",
+      "status": "PASS",
+      "detail": "'Menu' desc='Application menu'"
+    },
+    {
+      "name": "[en] Save/Revert buttons present",
+      "status": "PASS",
+      "detail": "save=True revert=True"
+    },
+    {
+      "name": "[en] status button present and focusable",
+      "status": "PASS",
+      "detail": "name='Status: ready'"
+    },
+    {
+      "name": "[en] every GetSchema label and help is exposed in AT-SPI (BUG-1)",
+      "status": "FAIL",
+      "detail": "keys=80 missing_labels=60 missing_helps=63 first_missing=['browse.addon_input', 'browse.description_pause', 'browse.mode_default', 'browse.say_all_on_load', 'echo.command_keys', 'echo.inserted_text', 'echo.typed_characters', 'echo.typed_words']"
+    },
+    {
+      "name": "[en] rendered claimed/extension/advanced controls have schema help",
+      "status": "PASS",
+      "detail": "ok=['speech.backend', 'speech.output_module', 'ext.ext-test.level', 'keyboard.double_tap_guard_ms'] bad=[]"
+    },
+    {
+      "name": "[en] Extensions page lists ext-test from real server",
+      "status": "PASS",
+      "detail": "switch='ext-test, enabled' desc='Enable or disable this extension; takes effect after restart.'"
+    },
+    {
+      "name": "[en] interactive nodes on every visited page named and described",
+      "status": "FAIL",
+      "detail": "errors=3 first=[\"[Extensions] undescribed combo box 'a'\", \"[Extensions] undescribed toggle button 'a'\", \"[Extensions] undescribed check box 'secret'\"]"
+    }
+  ],
+  "summary": {}
+}

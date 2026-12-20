@@ -1,0 +1,1581 @@
+{
+  "keys": [
+    {
+      "path": "browse.addon_input",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Add-on input policy",
+      "help": "Honour the item-focus and pass-through key policy that add-ons declare for their pages.",
+      "section": "browse",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "browse.description_pause",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Pause before description",
+      "help": "Say the description of a web control after a short pause.",
+      "section": "browse",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "browse.enabled",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Browse mode",
+      "help": "Build a browse-mode view of web pages; false follows the focus instead, as for a code editor.",
+      "section": "browse",
+      "flags": 18,
+      "since": 1
+    },
+    {
+      "path": "browse.hedge_inferred",
+      "ty": "bool",
+      "default": false,
+      "bounds": {},
+      "label": "Hedge inferred names",
+      "help": "Say a control name guessed from the page layout with a hedge (probably ...).",
+      "section": "browse",
+      "flags": 152,
+      "since": 1
+    },
+    {
+      "path": "browse.mode_default",
+      "ty": "enum",
+      "default": "browse",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "browse",
+            "Browse"
+          ],
+          [
+            "focus",
+            "Focus"
+          ]
+        ]
+      },
+      "label": "Default web mode",
+      "help": "The mode a web page starts in when it first gets focus, browse or focus.",
+      "section": "browse",
+      "flags": 20,
+      "since": 1
+    },
+    {
+      "path": "browse.say_all_on_load",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Read page on load",
+      "help": "Read a web page automatically when it finishes loading.",
+      "section": "browse",
+      "flags": 20,
+      "since": 1
+    },
+    {
+      "path": "browse.selection_model",
+      "ty": "enum",
+      "default": "virtual",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "virtual",
+            "Virtual"
+          ],
+          [
+            "native",
+            "Native"
+          ]
+        ]
+      },
+      "label": "Selection model",
+      "help": "How web selection works: virtual selection inside gorca, or the page's native selection.",
+      "section": "browse",
+      "flags": 20,
+      "since": 5
+    },
+    {
+      "path": "echo.command_keys",
+      "ty": "bool",
+      "default": false,
+      "bounds": {},
+      "label": "Speak command keys",
+      "help": "Speak command keys such as Ctrl+S.",
+      "section": "echo",
+      "flags": 40,
+      "since": 1
+    },
+    {
+      "path": "echo.inserted_text",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Speak inserted text",
+      "help": "Speak text inserted by paste or autocomplete.",
+      "section": "echo",
+      "flags": 40,
+      "since": 1
+    },
+    {
+      "path": "echo.typed_characters",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Speak typed characters",
+      "help": "Speak each typed character.",
+      "section": "echo",
+      "flags": 40,
+      "since": 1
+    },
+    {
+      "path": "echo.typed_words",
+      "ty": "bool",
+      "default": false,
+      "bounds": {},
+      "label": "Speak typed words",
+      "help": "Speak each typed word.",
+      "section": "echo",
+      "flags": 40,
+      "since": 1
+    },
+    {
+      "path": "editing.announce_clipboard",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Announce clipboard commands",
+      "help": "Say \"copied\", \"cut\", \"pasted\", \"undo\" or \"redo\" after Ctrl+C, X, V, Z or Y in an editable field, when the text shows that it happened (copy only with a selection).",
+      "section": "editing",
+      "flags": 40,
+      "since": 1
+    },
+    {
+      "path": "editing.boundary",
+      "ty": "strlist",
+      "default": [
+        "cue"
+      ],
+      "bounds": {
+        "max_len": 32
+      },
+      "label": "Boundary feedback",
+      "help": "What an arrow, Home or End key does when the caret cannot move: any of \"cue\" (a boundary sound; silent until sounds exist) and \"say\" (a short word: start, end, top, bottom), for example [\"cue\", \"say\"]; [] or \"off\" is nothing; \"repeat\" reads the unit under the caret again.",
+      "section": "editing",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "editing.word",
+      "ty": "enum",
+      "default": "auto",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "auto",
+            "Automatic"
+          ],
+          [
+            "fine",
+            "Fine"
+          ],
+          [
+            "medium",
+            "Medium (tokens and identifiers)"
+          ],
+          [
+            "coarse",
+            "Coarse"
+          ]
+        ]
+      },
+      "label": "Word movement",
+      "help": "How coarse a word is: fine (letters and digits, each punctuation mark apart), medium (option tokens like --color=auto, identifiers and file names stay whole; slashes and other punctuation separate), coarse (everything between blanks); auto lets the application decide (terminals use medium).",
+      "section": "editing",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "ext.ext-test.level",
+      "ty": "int",
+      "default": 2,
+      "bounds": {
+        "step": 1,
+        "min": 0,
+        "max": 10
+      },
+      "label": "Test level",
+      "help": "Level for the test extension.",
+      "section": "ext.ext-test",
+      "flags": 24,
+      "since": 5
+    },
+    {
+      "path": "ext.ext-test.mode",
+      "ty": "enum",
+      "default": "a",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "a",
+            "a"
+          ],
+          [
+            "b",
+            "b"
+          ]
+        ]
+      },
+      "label": "Test mode",
+      "help": "",
+      "section": "ext.ext-test",
+      "flags": 24,
+      "since": 5
+    },
+    {
+      "path": "ext.ext-test.secret",
+      "ty": "bool",
+      "default": false,
+      "bounds": {},
+      "label": "secret",
+      "help": "",
+      "section": "ext.ext-test",
+      "flags": 56,
+      "since": 5
+    },
+    {
+      "path": "extensions.disabled",
+      "ty": "strlist",
+      "default": [],
+      "bounds": {
+        "max_len": 1024
+      },
+      "label": "Disabled extensions",
+      "help": "Extension ids that are not loaded; takes effect after restart.",
+      "section": "extensions",
+      "flags": 65,
+      "since": 4
+    },
+    {
+      "path": "keyboard.caps_lock_layout_guard",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Caps Lock layout guard",
+      "help": "Drop Caps_Lock as a modifier when it switches keyboard layouts.",
+      "section": "keyboard",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "keyboard.double_tap_guard_ms",
+      "ty": "int",
+      "default": 15,
+      "bounds": {
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "label": "Double-tap guard",
+      "help": "Ignore a repeat of the same key within this many milliseconds.",
+      "section": "keyboard",
+      "flags": 129,
+      "since": 1
+    },
+    {
+      "path": "keyboard.interrupt",
+      "ty": "enum",
+      "default": "non-modifier",
+      "bounds": {
+        "options": [
+          [
+            "non-modifier",
+            "Non-modifier"
+          ],
+          [
+            "never",
+            "Never"
+          ]
+        ],
+        "max_len": 1024
+      },
+      "label": "Speech interrupt key",
+      "help": "Which key presses cancel speech.",
+      "section": "keyboard",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "keyboard.layout",
+      "ty": "enum",
+      "default": "desktop",
+      "bounds": {
+        "options": [
+          [
+            "desktop",
+            "Desktop"
+          ],
+          [
+            "laptop",
+            "Laptop"
+          ]
+        ],
+        "max_len": 1024
+      },
+      "label": "Keyboard layout",
+      "help": "Keyboard layout of the preset (keypad review keys on the desktop layout).",
+      "section": "keyboard",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "keyboard.modifiers",
+      "ty": "strlist",
+      "default": [
+        "Insert",
+        "KP_Insert",
+        "Caps_Lock"
+      ],
+      "bounds": {
+        "max_len": 64
+      },
+      "label": "Modifier keys",
+      "help": "Key names that act as the gorca modifier.",
+      "section": "keyboard",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "keyboard.multi_press_ms",
+      "ty": "int",
+      "default": 500,
+      "bounds": {
+        "step": 1,
+        "min": 100,
+        "max": 2000
+      },
+      "label": "Multi-press timeout",
+      "help": "Window in milliseconds for double and triple key presses.",
+      "section": "keyboard",
+      "flags": 129,
+      "since": 1
+    },
+    {
+      "path": "keyboard.pause_speech_on_shift",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Shift pauses speech",
+      "help": "Shift pauses and resumes speech.",
+      "section": "keyboard",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "keyboard.preset",
+      "ty": "enum",
+      "default": "nvda",
+      "bounds": {
+        "options": [
+          [
+            "nvda",
+            "NVDA"
+          ],
+          [
+            "orca",
+            "Orca"
+          ]
+        ],
+        "max_len": 1024
+      },
+      "label": "Keyboard preset",
+      "help": "Key bindings preset.",
+      "section": "keyboard",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "keyboard.stop_speech_on_control",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Control stops speech",
+      "help": "Control stops speech.",
+      "section": "keyboard",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "keymap.replace_preset",
+      "ty": "bool",
+      "default": false,
+      "bounds": {},
+      "label": "Replace preset keymap",
+      "help": "Use only the [keymap.*] tables instead of layering them over the preset.",
+      "section": "keymap",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "mouse.announce_move",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Announce mouse move",
+      "help": "Say \"Mouse moved\" after the mouse is routed to the review position.",
+      "section": "mouse",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "mouse.enabled",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Mouse keys",
+      "help": "Mouse emulation with the keypad keys (click, lock, route). When false the keypad types its characters.",
+      "section": "mouse",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "mouse.if_covered",
+      "ty": "enum",
+      "default": "refuse",
+      "bounds": {
+        "options": [
+          [
+            "refuse",
+            "Refuse"
+          ],
+          [
+            "click",
+            "Click"
+          ]
+        ],
+        "max_len": 1024
+      },
+      "label": "Click when covered",
+      "help": "What an item click does when another window, a banner or a dialog covers the item: \"refuse\" says what covers it, \"click\" clicks whatever is there.",
+      "section": "mouse",
+      "flags": 2,
+      "since": 1
+    },
+    {
+      "path": "mouse.item_click",
+      "ty": "enum",
+      "default": "action_first",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "action_first",
+            "Application action first"
+          ],
+          [
+            "pointer",
+            "Pointer"
+          ]
+        ]
+      },
+      "label": "Item click policy",
+      "help": "What the item-click commands try first: \"action_first\" uses the application's own click (or context-menu) action and falls back to the pointer when it has none, \"pointer\" always uses the pointer.",
+      "section": "mouse",
+      "flags": 18,
+      "since": 1
+    },
+    {
+      "path": "plugins.enabled",
+      "ty": "bool",
+      "default": false,
+      "bounds": {},
+      "label": "Plugin runtime",
+      "help": "Load WASM plugin packages from the first-party directory and from $XDG_DATA_HOME/gorca/plugins, so they can add facts (names, roles) to what gorca presents. Off by default; takes effect when gorca starts.",
+      "section": "plugins",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "plugins.idle_lease",
+      "ty": "enum",
+      "default": "auto",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "auto",
+            "Automatic"
+          ],
+          [
+            "off",
+            "Off"
+          ]
+        ]
+      },
+      "label": "Plugin idle lease",
+      "help": "Whether gorca asks the kernel to keep the CPUs out of deep idle states (a /dev/cpu_dma_latency lease of 20 microseconds) while plugins are active: \"auto\" holds it from a key that wakes plugin workers until 2 seconds after the last one, and does nothing (one log line) unless the device is writable by you, see packaging/udev/README.md; \"off\" never opens the device. It costs some power and heat only while held. Takes effect when gorca starts.",
+      "section": "plugins",
+      "flags": 129,
+      "since": 1
+    },
+    {
+      "path": "plugins.placement",
+      "ty": "enum",
+      "default": "auto",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "auto",
+            "Automatic"
+          ],
+          [
+            "off",
+            "Off"
+          ]
+        ]
+      },
+      "label": "Plugin CPU placement",
+      "help": "Where the threads of the interactive plugin path run on a CPU with performance and efficiency cores: \"auto\" keeps the writer's wait and the plugins it waits for on the performance cores (as a soft mask, the kernel still balances them; never the low-power cores) and refinement and third-party plugins on the efficiency cores, and does nothing on a CPU without that split or when scheduler is \"labels\"; \"off\" leaves every thread to the kernel. Takes effect when gorca starts.",
+      "section": "plugins",
+      "flags": 129,
+      "since": 1
+    },
+    {
+      "path": "plugins.scheduler",
+      "ty": "enum",
+      "default": "labels",
+      "bounds": {
+        "options": [
+          [
+            "labels",
+            "Wake every plugin (labels)"
+          ],
+          [
+            "sps",
+            "Learned scheduling (sps)"
+          ]
+        ],
+        "max_len": 1024
+      },
+      "label": "Plugin scheduler",
+      "help": "How gorca waits for plugins when focus moves: \"labels\" wakes every plugin worker on a key and waits for each one that is not marked refinement; \"sps\" learns from the plugins' replies which workers to wake and how long to wait for each, and spends far less CPU. Takes effect when gorca starts.",
+      "section": "plugins",
+      "flags": 129,
+      "since": 1
+    },
+    {
+      "path": "profiles.rows",
+      "ty": "map",
+      "default": {},
+      "bounds": {},
+      "label": "Profile rows",
+      "help": "Switch profile rows from the product or add-ons on or off, by row id.",
+      "section": "profiles",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "report.actions_hint",
+      "ty": "enum",
+      "default": "word",
+      "bounds": {
+        "options": [
+          [
+            "word",
+            "Word"
+          ],
+          [
+            "cue",
+            "Cue"
+          ],
+          [
+            "off",
+            "Off"
+          ]
+        ],
+        "max_len": 1024
+      },
+      "label": "Actions hint",
+      "help": "How a node with offered virtual actions announces them: word, cue or off.",
+      "section": "report",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "report.addon_keys",
+      "ty": "enum",
+      "default": "cue",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "cue",
+            "Cue"
+          ],
+          [
+            "word",
+            "Word"
+          ],
+          [
+            "off",
+            "Off"
+          ]
+        ]
+      },
+      "label": "Add-on key change",
+      "help": "How a change between page keys and reader keys is announced: cue, word or off.",
+      "section": "report",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "report.chooser_status",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Chooser status",
+      "help": "Announce the match count and status of a chooser list.",
+      "section": "report",
+      "flags": 24,
+      "since": 5
+    },
+    {
+      "path": "report.chooser_timeout",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Chooser timeout announcement",
+      "help": "Announce when a chooser or prompt closes after five minutes without a key.",
+      "section": "report",
+      "flags": 24,
+      "since": 5
+    },
+    {
+      "path": "report.clickable",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Report clickable",
+      "help": "Say clickable on entering a web element that has a click handler and no role to announce.",
+      "section": "report",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "report.destructive_warning",
+      "ty": "enum",
+      "default": "full",
+      "bounds": {
+        "options": [
+          [
+            "full",
+            "Full"
+          ],
+          [
+            "brief",
+            "Brief"
+          ],
+          [
+            "cue",
+            "Cue"
+          ]
+        ],
+        "max_len": 1024
+      },
+      "label": "Destructive warning",
+      "help": "How a destructive virtual action warns before its second press: full, brief or cue.",
+      "section": "report",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "report.diagnostics",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Diagnostics announcement",
+      "help": "Announce where a saved diagnostics bundle was written.",
+      "section": "report",
+      "flags": 24,
+      "since": 2
+    },
+    {
+      "path": "report.find_count",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Find match count",
+      "help": "Say \"match N of M\" when find moves to a match and the total is known.",
+      "section": "report",
+      "flags": 24,
+      "since": 5
+    },
+    {
+      "path": "report.find_wrap",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Find wrap",
+      "help": "Say \"wrapped\" when a find match is found after the search wrapped to the start.",
+      "section": "report",
+      "flags": 24,
+      "since": 5
+    },
+    {
+      "path": "report.indentation",
+      "ty": "enum",
+      "default": "off",
+      "bounds": {
+        "options": [
+          [
+            "off",
+            "Off"
+          ],
+          [
+            "speech",
+            "Speech"
+          ],
+          [
+            "tones",
+            "Tones"
+          ],
+          [
+            "both",
+            "Both"
+          ]
+        ],
+        "max_len": 1024
+      },
+      "label": "Indentation reporting",
+      "help": "How indentation is reported on line navigation: off, speech, tones or both.",
+      "section": "report",
+      "flags": 24,
+      "since": 3
+    },
+    {
+      "path": "report.input_profile",
+      "ty": "enum",
+      "default": "cue",
+      "bounds": {
+        "options": [
+          [
+            "cue",
+            "Cue"
+          ],
+          [
+            "word",
+            "Word"
+          ],
+          [
+            "off",
+            "Off"
+          ]
+        ],
+        "max_len": 1024
+      },
+      "label": "Pinned profile announcement",
+      "help": "How entering a pinned site or application is announced: cue, word or off.",
+      "section": "report",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "report.list_item_count",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "List item count",
+      "help": "Say how many items a list has when browse mode enters it. A list of unknown size is just list.",
+      "section": "report",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "report.position",
+      "ty": "enum",
+      "default": "focus",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "off",
+            "Off"
+          ],
+          [
+            "focus",
+            "Focus"
+          ],
+          [
+            "always",
+            "Always"
+          ]
+        ]
+      },
+      "label": "Position reporting",
+      "help": "Say the position of an item in its list, like 3 of 30: off, on focus, or always (also in browse mode).",
+      "section": "report",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "report.progress",
+      "ty": "enum",
+      "default": "off",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "off",
+            "Off"
+          ],
+          [
+            "speech",
+            "Speech"
+          ],
+          [
+            "tone",
+            "Tone"
+          ],
+          [
+            "both",
+            "Both"
+          ]
+        ]
+      },
+      "label": "Progress reporting",
+      "help": "How progress bars are reported: off, speech, tone or both.",
+      "section": "report",
+      "flags": 24,
+      "since": 3
+    },
+    {
+      "path": "report.restart",
+      "ty": "enum",
+      "default": "once",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "off",
+            "Off"
+          ],
+          [
+            "once",
+            "Once"
+          ],
+          [
+            "always",
+            "Always"
+          ]
+        ]
+      },
+      "label": "Restart announcement",
+      "help": "How a restart of the daemon is announced: off, once after an unclean exit, or always.",
+      "section": "report",
+      "flags": 24,
+      "since": 2
+    },
+    {
+      "path": "report.review_follows",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Review follows announcement",
+      "help": "Announce when caret follows review or focus follows review is toggled.",
+      "section": "report",
+      "flags": 24,
+      "since": 5
+    },
+    {
+      "path": "report.review_marks",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Review mark announcement",
+      "help": "Announce when the copy start mark is set or the review cursor moves to it.",
+      "section": "report",
+      "flags": 24,
+      "since": 5
+    },
+    {
+      "path": "report.safe_mode",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Safe mode announcement",
+      "help": "Announce when gorca enters and leaves safe mode.",
+      "section": "report",
+      "flags": 24,
+      "since": 2
+    },
+    {
+      "path": "report.virtual_buttons",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Virtual buttons",
+      "help": "Offer virtual buttons of first-party actions as a navigation stop.",
+      "section": "report",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "review.caret_follows",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Caret follows review",
+      "help": "Moving the caret keeps the review cursor on the caret position.",
+      "section": "review",
+      "flags": 24,
+      "since": 5
+    },
+    {
+      "path": "review.focus_follows",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Focus follows review",
+      "help": "Moving into focus mode moves the review cursor to the focused object.",
+      "section": "review",
+      "flags": 24,
+      "since": 5
+    },
+    {
+      "path": "review.mouse_follows",
+      "ty": "bool",
+      "default": false,
+      "bounds": {},
+      "label": "Mouse follows review",
+      "help": "Move the pointer with the review cursor (reserved for a later phase).",
+      "section": "review",
+      "flags": 24,
+      "since": 5
+    },
+    {
+      "path": "review.simple",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Simple review",
+      "help": "Walk the raw accessible tree in object review, including layout nodes.",
+      "section": "review",
+      "flags": 24,
+      "since": 5
+    },
+    {
+      "path": "sounds.enabled",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Sound cues",
+      "help": "Play audio cues for mode changes, errors, lock keys, capitals, indentation and progress; --no-cues still forces them off.",
+      "section": "sounds",
+      "flags": 1,
+      "since": 3
+    },
+    {
+      "path": "sounds.error",
+      "ty": "enum",
+      "default": "speech",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "speech",
+            "Speech"
+          ],
+          [
+            "both",
+            "Both"
+          ],
+          [
+            "cue",
+            "Cue"
+          ],
+          [
+            "off",
+            "Off"
+          ]
+        ]
+      },
+      "label": "Error sound",
+      "help": "How error notices are announced: speech, both, cue or off.",
+      "section": "sounds",
+      "flags": 24,
+      "since": 3
+    },
+    {
+      "path": "sounds.lock_keys",
+      "ty": "enum",
+      "default": "speech",
+      "bounds": {
+        "options": [
+          [
+            "speech",
+            "Speech"
+          ],
+          [
+            "both",
+            "Both"
+          ],
+          [
+            "cue",
+            "Cue"
+          ],
+          [
+            "off",
+            "Off"
+          ]
+        ],
+        "max_len": 1024
+      },
+      "label": "Lock key sound",
+      "help": "How Caps Lock, Num Lock and Scroll Lock changes are announced: speech, both, cue or off.",
+      "section": "sounds",
+      "flags": 24,
+      "since": 3
+    },
+    {
+      "path": "sounds.mode",
+      "ty": "enum",
+      "default": "speech",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "speech",
+            "Speech"
+          ],
+          [
+            "both",
+            "Both"
+          ],
+          [
+            "cue",
+            "Cue"
+          ],
+          [
+            "off",
+            "Off"
+          ]
+        ]
+      },
+      "label": "Mode switch sound",
+      "help": "How a browse or focus mode switch is announced: speech, both, cue or off.",
+      "section": "sounds",
+      "flags": 24,
+      "since": 3
+    },
+    {
+      "path": "speech.auto_switch",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Automatic language switch",
+      "help": "Switch speech language and voice with the content language and script of each segment (M12).",
+      "section": "speech",
+      "flags": 8,
+      "since": 1
+    },
+    {
+      "path": "speech.backend",
+      "ty": "enum",
+      "default": "auto",
+      "bounds": {
+        "options": [
+          [
+            "auto",
+            "Automatic"
+          ],
+          [
+            "voicego",
+            "voicego"
+          ],
+          [
+            "ssip",
+            "Speech Dispatcher (SSIP)"
+          ]
+        ],
+        "max_len": 1024
+      },
+      "label": "Speech backend",
+      "help": "Speech server: voicego with speech-dispatcher fallback (auto), voicego only, or speech-dispatcher only (ssip); the --speech flag wins; needs a restart.",
+      "section": "speech",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "speech.caps",
+      "ty": "strlist",
+      "default": [
+        "pitch"
+      ],
+      "bounds": {
+        "max_len": 32
+      },
+      "label": "Capital indicators",
+      "help": "How a capital letter spoken alone is announced: any of \"pitch\", \"word\" (\"cap\" before the letter) and \"sound\" (earcon; not working yet, planned with the audio cue sink), for example [\"pitch\", \"word\"]; [] is none.",
+      "section": "speech",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "speech.caps_pitch_change",
+      "ty": "int",
+      "default": 30,
+      "bounds": {
+        "step": 1,
+        "max": 100,
+        "min": 0
+      },
+      "label": "Capital pitch change",
+      "help": "How far the pitch of a capital moves from the voice, in steps of the 0 to 100 pitch setting like NVDA (needs \"pitch\" in caps).",
+      "section": "speech",
+      "flags": 152,
+      "since": 1
+    },
+    {
+      "path": "speech.dictionaries",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Pronunciation dictionaries",
+      "help": "Apply pronunciation dictionaries to speech: the session layer, active profiles, the voice file, the user default and matching extensions; false keeps the shipped dictionaries and the symbol tables (user and matching extension symbols included).",
+      "section": "speech",
+      "flags": 1,
+      "since": 3
+    },
+    {
+      "path": "speech.language",
+      "ty": "str",
+      "default": "",
+      "bounds": {
+        "max_len": 35
+      },
+      "label": "Speech language",
+      "help": "Speech language code such as \"ru\"; empty is derived from LC_ALL/LC_MESSAGES/LANG, else \"en\".",
+      "section": "speech",
+      "flags": 8,
+      "since": 1
+    },
+    {
+      "path": "speech.output_module",
+      "ty": "str",
+      "default": "",
+      "bounds": {
+        "max_len": 64
+      },
+      "label": "Output module",
+      "help": "Speech-dispatcher output module such as \"espeak-ng\" or \"rhvoice\"; empty is the server default.",
+      "section": "speech",
+      "flags": 8,
+      "since": 1
+    },
+    {
+      "path": "speech.pitch",
+      "ty": "int",
+      "default": 50,
+      "bounds": {
+        "min": 0,
+        "step": 1,
+        "max": 100
+      },
+      "label": "Speech pitch",
+      "help": "Speech pitch; 50 is the server default.",
+      "section": "speech",
+      "flags": 8,
+      "since": 1
+    },
+    {
+      "path": "speech.punctuation",
+      "ty": "enum",
+      "default": "some",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "none",
+            "None"
+          ],
+          [
+            "some",
+            "Some"
+          ],
+          [
+            "most",
+            "Most"
+          ],
+          [
+            "all",
+            "All"
+          ]
+        ]
+      },
+      "label": "Punctuation level",
+      "help": "How much punctuation is spoken.",
+      "section": "speech",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "speech.rate",
+      "ty": "int",
+      "default": 50,
+      "bounds": {
+        "min": 0,
+        "step": 1,
+        "max": 100
+      },
+      "label": "Speech rate",
+      "help": "Speech rate; 50 is the server default.",
+      "section": "speech",
+      "flags": 8,
+      "since": 1
+    },
+    {
+      "path": "speech.rate_step",
+      "ty": "int",
+      "default": 5,
+      "bounds": {
+        "max": 25,
+        "step": 1,
+        "min": 1
+      },
+      "label": "Speech step",
+      "help": "How much one rate, pitch or volume command changes the level.",
+      "section": "speech",
+      "flags": 8,
+      "since": 1
+    },
+    {
+      "path": "speech.voice",
+      "ty": "str",
+      "default": "",
+      "bounds": {
+        "max_len": 128
+      },
+      "label": "Voice",
+      "help": "Synthesis voice name; empty is the server default (SSIP SYNTHESIS_VOICE).",
+      "section": "speech",
+      "flags": 8,
+      "since": 1
+    },
+    {
+      "path": "speech.voices",
+      "ty": "strlist",
+      "default": [],
+      "bounds": {
+        "max_len": 128
+      },
+      "label": "Voices per language",
+      "help": "Per-language synthesis voices for automatic language switching, as \"lang=voice\" entries; languages without one use voice.",
+      "section": "speech",
+      "flags": 8,
+      "since": 1
+    },
+    {
+      "path": "speech.volume",
+      "ty": "int",
+      "default": 100,
+      "bounds": {
+        "min": 0,
+        "step": 1,
+        "max": 100
+      },
+      "label": "Speech volume",
+      "help": "Speech volume; 100 is the server volume.",
+      "section": "speech",
+      "flags": 8,
+      "since": 1
+    },
+    {
+      "path": "terminal.burst_lines",
+      "ty": "int",
+      "default": 40,
+      "bounds": {
+        "min": 4,
+        "max": 400,
+        "step": 1
+      },
+      "label": "Terminal burst lines",
+      "help": "Output longer than this many lines is summarised instead of read.",
+      "section": "terminal",
+      "flags": 18,
+      "since": 1
+    },
+    {
+      "path": "terminal.prompt_markers",
+      "ty": "strlist",
+      "default": [
+        "$ ",
+        "# ",
+        "% ",
+        "> ",
+        "❯ ",
+        "» ",
+        "➜ "
+      ],
+      "bounds": {
+        "max_len": 64
+      },
+      "label": "Prompt markers",
+      "help": "Line endings that mark a shell prompt.",
+      "section": "terminal",
+      "flags": 18,
+      "since": 1
+    },
+    {
+      "path": "terminal.prompt_regex",
+      "ty": "str",
+      "default": "",
+      "bounds": {
+        "max_len": 4096
+      },
+      "label": "Prompt pattern",
+      "help": "Regular expression that matches a prompt; empty uses prompt_markers only.",
+      "section": "terminal",
+      "flags": 146,
+      "since": 1
+    },
+    {
+      "path": "terminal.secret_regex",
+      "ty": "str",
+      "default": "",
+      "bounds": {
+        "max_len": 4096
+      },
+      "label": "Secret prompt pattern",
+      "help": "Regular expression for lines never to speak, such as password prompts; empty is none.",
+      "section": "terminal",
+      "flags": 162,
+      "since": 1
+    },
+    {
+      "path": "terminal.settle_ms",
+      "ty": "int",
+      "default": 30,
+      "bounds": {
+        "min": 10,
+        "max": 200,
+        "step": 1
+      },
+      "label": "Terminal settle time",
+      "help": "Wait this many milliseconds for terminal output to settle before speaking.",
+      "section": "terminal",
+      "flags": 18,
+      "since": 1
+    },
+    {
+      "path": "text.caret_edge_ms",
+      "ty": "int",
+      "default": 100,
+      "bounds": {
+        "step": 1,
+        "min": 20,
+        "max": 1000
+      },
+      "label": "Caret edge time",
+      "help": "Caret events within this many milliseconds of an edit count as part of it.",
+      "section": "text",
+      "flags": 152,
+      "since": 1
+    },
+    {
+      "path": "text.caret_late_ms",
+      "ty": "int",
+      "default": 400,
+      "bounds": {
+        "step": 1,
+        "min": 100,
+        "max": 2000
+      },
+      "label": "Caret late time",
+      "help": "Caret events later than this many milliseconds after a key are not announced as a move.",
+      "section": "text",
+      "flags": 152,
+      "since": 1
+    },
+    {
+      "path": "text.say_all_moves_caret",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Say-all moves caret",
+      "help": "Say all moves the caret as it reads.",
+      "section": "text",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "text.tab_width",
+      "ty": "int",
+      "default": 8,
+      "bounds": {
+        "max": 32,
+        "min": 1,
+        "step": 1
+      },
+      "label": "Tab width",
+      "help": "Columns one tab occupies in indentation measurement (1 to 32).",
+      "section": "text",
+      "flags": 24,
+      "since": 3
+    },
+    {
+      "path": "vactions.enabled",
+      "ty": "bool",
+      "default": false,
+      "bounds": {},
+      "label": "Virtual actions",
+      "help": "Present virtual actions offered by add-ons: the actions hint, the actions menu and the Enter action. Off by default; needs plugins for the actions to exist.",
+      "section": "vactions",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "vactions.pointer",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Virtual action pointer",
+      "help": "Allow virtual actions to click, hover or use the pointer; first-party plans only and still needs the helper pointer capability. Off makes pointer and hover steps unavailable.",
+      "section": "vactions",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "verbosity.confirmations",
+      "ty": "enum",
+      "default": "full",
+      "bounds": {
+        "options": [
+          [
+            "full",
+            "Full"
+          ],
+          [
+            "brief",
+            "Brief"
+          ]
+        ],
+        "max_len": 1024
+      },
+      "label": "Confirmations",
+      "help": "Full or brief confirmations of settings changes.",
+      "section": "verbosity",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "verbosity.level",
+      "ty": "enum",
+      "default": "normal",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "brief",
+            "Brief"
+          ],
+          [
+            "normal",
+            "Normal"
+          ],
+          [
+            "verbose",
+            "Verbose"
+          ]
+        ]
+      },
+      "label": "Verbosity level",
+      "help": "How much detail is spoken.",
+      "section": "verbosity",
+      "flags": 24,
+      "since": 1
+    }
+  ],
+  "sections": [
+    [
+      "keyboard",
+      "Keyboard"
+    ],
+    [
+      "keymap",
+      "Keymap"
+    ],
+    [
+      "speech",
+      "Speech"
+    ],
+    [
+      "echo",
+      "Echo"
+    ],
+    [
+      "editing",
+      "Editing"
+    ],
+    [
+      "text",
+      "Text"
+    ],
+    [
+      "browse",
+      "Browse mode"
+    ],
+    [
+      "report",
+      "Reports"
+    ],
+    [
+      "review",
+      "Review"
+    ],
+    [
+      "terminal",
+      "Terminal"
+    ],
+    [
+      "plugins",
+      "Plugins"
+    ],
+    [
+      "vactions",
+      "Virtual actions"
+    ],
+    [
+      "mouse",
+      "Mouse"
+    ],
+    [
+      "verbosity",
+      "Verbosity"
+    ],
+    [
+      "profiles",
+      "Profiles"
+    ],
+    [
+      "sounds",
+      "Sounds and cues"
+    ],
+    [
+      "extensions",
+      "Extensions"
+    ],
+    [
+      "ext.ext-test",
+      "Extension ext-test"
+    ]
+  ]
+}

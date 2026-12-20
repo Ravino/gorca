@@ -1,0 +1,32 @@
+{
+  "scenario": "file-dialog-probe",
+  "counts": {
+    "PASS": 1,
+    "FAIL": 0,
+    "BLOCKED": 1,
+    "INFO": 2
+  },
+  "checks": [
+    {
+      "name": "xdg-desktop-portal absent in private session",
+      "status": "INFO",
+      "detail": "Could not get owner of name 'org.freedesktop.portal.Desktop': no such name"
+    },
+    {
+      "name": "Gtk.FileDialog opens in the private headless GTK4 session",
+      "status": "PASS",
+      "detail": "rc=0 result='TIMEOUT_NO_RESPONSE' toplevels=\"TOPLEVELS [('FileChooserDialog', 'File dialog probe', True), ('ApplicationWindow', 'FileDialog probe', True)]\" stderr_tail='r:: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.gtk.vfs.MTPVolumeMonitor was not provided by any .service files (g-dbus-error-quark, 2)\\n'"
+    },
+    {
+      "name": "Gtk.FileDialog probe output",
+      "status": "INFO",
+      "detail": "TOPLEVELS [('FileChooserDialog', 'File dialog probe', True), ('ApplicationWindow', 'FileDialog probe', True)]\nTIMEOUT_NO_RESPONSE\nMESA: warning: Support for this platform is experimental with Xe KMD, bug reports may be ignored.\ninvoking IsSupported() failed for remote volume monitor with dbus name org.gtk.vfs.UDisks2VolumeMonitor:: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name or"
+    },
+    {
+      "name": "gorca-settings Dictionaries/Symbols Import with real Gtk.FileDialog",
+      "status": "BLOCKED",
+      "detail": "Dictionaries.List/Symbols.List empty in S-1/S-2 binary (S-4 pending); Import starts from a selected writable dictionary/symbol, so the GUI Import button is disabled and the dialog path is unreachable end-to-end"
+    }
+  ],
+  "summary": {}
+}

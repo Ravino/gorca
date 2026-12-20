@@ -1,0 +1,84 @@
+    Checking pin-project-lite v0.2.17
+   Compiling gorca-i18n v0.0.0 (<repo>/crates/gorca-i18n)
+    Checking bitflags v2.13.2
+    Checking once_cell v1.21.4
+    Checking thiserror v2.0.21
+    Checking smallvec v1.16.3
+    Checking libc v0.2.190
+    Checking futures-core v0.3.34
+    Checking bytes v1.12.1
+    Checking tracing-core v0.1.36
+    Checking winnow v1.0.4
+    Checking futures-sink v0.3.34
+    Checking serde_core v1.0.229
+    Checking crossbeam-utils v0.8.23
+    Checking hashbrown v0.17.1
+    Checking gorca-model v0.0.0 (<repo>/crates/gorca-model)
+    Checking tracing v0.1.44
+    Checking equivalent v1.0.2
+    Checking crossbeam-queue v0.3.14
+    Checking toml_writer v1.1.3+spec-1.1.0
+    Checking toml_datetime v1.1.2+spec-1.1.0
+    Checking indexmap v2.14.2
+    Checking memchr v2.8.3
+    Checking unicode-ident v1.0.26
+    Checking proc-macro2 v1.0.107
+    Checking errno v0.3.14
+    Checking mio v1.2.4
+    Checking socket2 v0.6.5
+    Checking toml_parser v1.1.5+spec-1.1.0
+    Checking signal-hook-registry v1.4.8
+    Checking zmij v1.0.23
+    Checking quote v1.0.47
+    Checking gorca-cpu v0.0.0 (<repo>/crates/gorca-cpu)
+    Checking serde v1.0.229
+    Checking unicode-segmentation v1.13.3
+    Checking parking v2.2.1
+    Checking tokio v1.53.2
+    Checking itoa v1.0.18
+    Checking syn v3.0.8
+    Checking gorca-fact-api v0.0.0 (<repo>/crates/gorca-fact-api)
+    Checking serde_json v1.0.154
+    Checking event-listener v5.4.2
+    Checking gorca-text v0.0.0 (<repo>/crates/gorca-text)
+    Checking endi v1.1.1
+    Checking toml_edit v0.25.17+spec-1.1.0
+    Checking zcheapstr v1.1.0
+    Checking enumflags2 v0.7.12
+    Checking event-listener-strategy v0.5.4
+    Checking linux-raw-sys v0.12.1
+    Checking fastrand v2.5.0
+    Checking regex-syntax v0.8.11
+    Checking futures-io v0.3.34
+    Checking async-broadcast v0.7.2
+    Checking futures-lite v2.6.1
+    Checking uuid v1.28.0
+    Checking ordered-stream v0.2.0
+    Checking gorca-fuse v0.0.0 (<repo>/crates/gorca-fuse)
+    Checking tinyvec v1.13.3
+    Checking hex v0.4.3
+    Checking aho-corasick v1.1.5
+    Checking gorca-ext-api v0.0.0 (<repo>/crates/gorca-ext-api)
+    Checking regex-automata v0.4.18
+    Checking rustix v1.1.6
+    Checking arc-swap v1.9.2
+    Checking zvariant_utils v4.2.0
+    Checking gorca-config v0.0.0 (<repo>/crates/gorca-config)
+    Checking unicode-normalization v0.1.26
+    Checking zvariant v5.15.0
+    Checking regex v1.13.1
+    Checking tokio-util v0.7.20
+    Checking zbus_names v4.3.4
+    Checking gorca-rt v0.0.0 (<repo>/crates/gorca-rt)
+    Checking zbus v5.19.0
+    Checking gorca-output-api v0.0.0 (<repo>/crates/gorca-output-api)
+    Checking gorca-ingress v0.0.0 (<repo>/crates/gorca-ingress)
+    Checking gorca-doc-source-api v0.0.0 (<repo>/crates/gorca-doc-source-api)
+    Checking gorca-speech-ssip v0.0.0 (<repo>/crates/gorca-speech-ssip)
+    Checking gorca-speech-voicego v0.0.0 (<repo>/crates/gorca-speech-voicego)
+    Checking gorca-speech v0.0.0 (<repo>/crates/gorca-speech)
+    Checking gorca-connector-api v0.0.0 (<repo>/crates/gorca-connector-api)
+    Checking gorca-testkit v0.0.0 (<repo>/crates/gorca-testkit)
+    Checking gorca-dbus v0.0.0 (<repo>/crates/gorca-dbus)
+    Checking gorca-shell-helper v0.0.0 (<repo>/crates/gorca-shell-helper)
+    Finished `dev` profile [unoptimized] target(s) in 8.32s

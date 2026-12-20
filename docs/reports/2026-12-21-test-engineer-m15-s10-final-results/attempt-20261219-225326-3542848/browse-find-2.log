@@ -1,0 +1,20 @@
+### command: cargo test -p gorca-core --lib --offline browse::tests::find_ -- --test-threads=1 --nocapture
+### snapshot: /tmp/gorca-te-s10-src.gM9YYN
+### private_session=1
+### harness_dir=/tmp/gorca-h.MeTPwn
+### started: 2026-12-19T23:00:42+03:00
+### load: 6.26 6.37 6.03 10/2597 3565562
+
+    Finished `test` profile [unoptimized] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-te-s10-target.Gn33h9/debug/deps/gorca_core-82319b18b2039a8d)
+
+running 2 tests
+test browse::tests::find_history_reruns_the_query_from_the_current_position ... ok
+test browse::tests::find_on_a_document_never_matches_or_speaks_a_secret_field_canary ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 1539 filtered out; finished in 0.02s
+
+
+### exit: 0
+### finished: 2026-12-19T23:00:43+03:00
+### load: 6.26 6.37 6.03 10/2597 3565580

@@ -1,0 +1,4 @@
+gui-keyboard             PASS= 15 FAIL=  0 BLOCKED=  0 INFO=  0
+gui-render               PASS= 12 FAIL=  0 BLOCKED=  0 INFO=  0
+gui-ru                   PASS= 12 FAIL=  0 BLOCKED=  0 INFO=  0
+TOTAL PASS=39 FAIL=0 BLOCKED=0 INFO=0

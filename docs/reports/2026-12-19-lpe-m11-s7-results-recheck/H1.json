@@ -1,0 +1,11 @@
+{
+  "gate": "H1",
+  "status": "PASS",
+  "detail": "2 restarts, worst restart speech 0.265s (ceiling 2 s)",
+  "data": {
+    "timings_s": [
+      0.26497148600174114,
+      0.26361082901712507
+    ]
+  }
+}

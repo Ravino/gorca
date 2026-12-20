@@ -1,0 +1,22 @@
+### command: cargo test -p gorca-core --lib --offline browse::tests::elements_list_ -- --test-threads=1 --nocapture
+### snapshot: /tmp/gorca-te-s10-src.gM9YYN
+### private_session=1
+### harness_dir=/tmp/gorca-h.MeTPwn
+### started: 2026-12-19T23:00:32+03:00
+### load: 5.67 6.26 6.00 14/2643 3563882
+
+    Finished `test` profile [unoptimized] target(s) in 0.13s
+     Running unittests src/lib.rs (/tmp/gorca-te-s10-target.Gn33h9/debug/deps/gorca_core-82319b18b2039a8d)
+
+running 4 tests
+test browse::tests::elements_list_activate_secondary_on_a_field_focuses_it_in_focus_mode ... ok
+test browse::tests::elements_list_activate_secondary_on_a_link_clicks_the_doc_node ... ok
+test browse::tests::elements_list_on_a_page_with_no_elements_says_no_elements_without_opening ... ok
+test browse::tests::elements_list_opens_with_title_first_item_and_moves_the_cursor_on_accept ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 1537 filtered out; finished in 0.02s
+
+
+### exit: 0
+### finished: 2026-12-19T23:00:32+03:00
+### load: 5.67 6.26 6.00 11/2642 3563936

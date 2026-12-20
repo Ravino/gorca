@@ -1,0 +1,89 @@
+== private session ==
+GORCA_HARNESS_DIR=/tmp/gorca-h.GIYjZo
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.GIYjZo/run/bus
+DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/gorca-h.GIYjZo/run/system-bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.GIYjZo/run/at-spi/bus,guid=c3877f83e7dfaac5cbb2ed5f6b273bd7
+GORCA_A11Y_BUS_ADDRESS=unix:path=/tmp/gorca-h.GIYjZo/run/at-spi/bus,guid=c3877f83e7dfaac5cbb2ed5f6b273bd7
+XDG_RUNTIME_DIR=/tmp/gorca-h.GIYjZo/run
+HOME=/tmp/gorca-h.GIYjZo/home
+TMPDIR=/tmp/gorca-h.GIYjZo/tmp
+WAYLAND_DISPLAY=gorca-wl-2967942-17083
+GORCA_SHELL_PID=2968042
+GORCA_SHELL_LOG=/tmp/gorca-h.GIYjZo/log/shell.log
+== private shell world ==
+load=4.86 4.61 4.06 5/2741 2968720
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.GIYjZo/run/bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.GIYjZo/run/at-spi/bus,guid=c3877f83e7dfaac5cbb2ed5f6b273bd7
+XDG_RUNTIME_DIR=/tmp/gorca-h.GIYjZo/run
+WAYLAND_DISPLAY=gorca-wl-2967942-17083
+GORCA_SHELL_PID=2968042
+GORCA_SHELL_LOG=/tmp/gorca-h.GIYjZo/log/shell.log
+GORCA_HARNESS_DIR=/tmp/gorca-h.GIYjZo
+GORCA_M7_CBUS=unix:path=/tmp/gorca-h.GIYjZo/run/bus
+gtk4     R4-01 object.current                     PASS ['Name entry, edit, alpha bravo', 'Name entry, edit, alpha bravo', 'Parity gtk 4'] 
+gtk4     R4-02 object.next                        PASS ['Notes text, edit'] 
+gtk4     R4-03 object.prev                        PASS ['Name entry, edit, alpha bravo'] 
+gtk4     R4-04 object.parent                      PASS ['Parity gtk 4, window'] 
+gtk4     R4-05 object.first_child                 PASS ['Name entry, edit, alpha bravo'] 
+gtk4     R4-06 object.next_in_flow                PASS ['Notes text, edit'] 
+gtk4     R4-07 object.prev_in_flow                PASS ['Name entry, edit, alpha bravo'] 
+gtk4     R4-16 setup kind -> object                     PASS ['object review, Name entry, edit, alpha bravo']
+gtk4     R4-36 seek Name entry                   PASS ['Name entry, edit, alpha bravo']
+gtk4     R4-36 text: cur_line                     PASS ['alpha bravo'] 
+gtk4     R4-36 text: next_line                    PASS ['Bottom'] 
+gtk4     R4-36 text: prev_line                    PASS ['Top'] 
+gtk4     R4-36 text: cur_word                     PASS ['alpha'] 
+gtk4     R4-36 text: next_char                    PASS ['l'] 
+gtk4     R4-36 text: where                        PASS ['line 1, column 2'] 
+gtk4     R4-36 seek Notes text                   PASS ['Notes text, edit']
+gtk4     R4-36 text(notes): cur_line              PASS ['alpha bravo'] 
+gtk4     R4-36 text(notes): next_line             PASS ['charlie delta'] 
+gtk4     R4-36 text(notes): prev_line             PASS ['alpha bravo'] 
+gtk4     R4-36 text(notes): top                   PASS ['alpha bravo'] 
+gtk4     R4-36 text(notes): bottom                PASS ['echo foxtrot'] 
+gtk4     R4-26 text: say_all                      PASS ['echo foxtrot'] 
+gtk4     R4-11 seek Activate me                  PASS ['Activate me, button']
+gtk4     R4-11 review.activate on button          PASS [] 
+gtk4     R4-19 screen: mode_next from object      PASS ['screen review, Activate me button'] 
+gtk4     R4-19 screen: cur_line                   PASS ['Activate me button'] 
+gtk4     R4-19 screen: next_line                  PASS ['status clicked'] 
+gtk4     R4-19 screen: prev_line                  PASS ['Activate me button'] 
+gtk4     R4-20 screen: top                        PASS ['Parity gtk 4 Activated Close button'] 
+gtk4     R4-20 screen: bottom                     PASS ['last visible line'] 
+gtk4     R4-21 screen: cur_word                   PASS ['last'] 
+gtk4     R4-21 screen: next_word                  PASS ['visible'] 
+gtk4     R4-21 screen: prev_word                  PASS ['last'] 
+gtk4     R4-22 screen: cur_char                   PASS ['l'] 
+gtk4     R4-22 screen: next_char                  PASS ['a'] 
+gtk4     R4-22 screen: prev_char                  PASS ['l'] 
+gtk4     R4-23 screen: start_of_line              PASS ['l'] 
+gtk4     R4-23 screen: end_of_line                PASS ['e'] 
+gtk4     R4-24 screen: next_page                  PASS ['Parity gtk 4 Activated Close button'] 
+gtk4     R4-24 screen: prev_page                  PASS ['last visible line'] 
+gtk4     R4-25 screen: above                      PASS ['Option check check box'] 
+gtk4     R4-25 screen: below                      PASS ['last visible line'] 
+gtk4     R4-29 review.where                       PASS ['line 9, column 1'] 
+gtk4     R4-29 review.where x2                    PASS ['line 9, column 1'] 
+gtk4     R4-30 info.caret_where                   PASS ['object at 27 percent of the window'] 
+gtk4     R4-30 info.caret_where x2                PASS ['object at 27 percent of the window'] 
+gtk4     R4-31 caret_follows_toggle               PASS ['caret follows review off, new profile for python3. for python3'] 
+gtk4     R4-31 focus_follows_toggle               PASS ['review follows focus off'] 
+gtk4     R4-26 say_all                            PASS ['last visible line'] 
+gtk4     R4-26 say_all abort on key               PASS ['last visible line'] stop_key=ESC after first chunk; speech after stop+150ms=0
+gtk4     R4-27 read_window                        PASS ['Parity gtk 4 Activated Close button', 'Parity heading', 'first visible line', 'Name entry edit alpha bravo', 'alpha bravo', 'Activate me button', 'status clicked', 'Option check check box', 'last visible line'] 
+gtk4     R4-28 start_of_selection                 PASS ['no selection'] 
+gtk4     R4-28 end_of_selection                   PASS ['no selection'] 
+gtk4     R4-16 mode_next cycle                    PASS ['object review, Name entry, edit, alpha bravo'] 
+gtk4     R4-17 mode_prev cycle                    PASS ['screen review, Name entry edit alpha bravo'] 
+gtk4     R4-38 copy_mark                          PASS ['copy start mark set'] 
+gtk4     R4-38 to_mark                            PASS ['moved to start mark, Name entry edit alpha bravo'] 
+gtk4     R4-38 copy (no helper)                   PASS ['clipboard not available'] 
+gtk4     R4-12 parent[0] ['Parity gtk 4 Activated, window']
+gtk4     R4-12 parent[1] ['desktop']
+gtk4     R4-12 desktop root: object.current after PASS ['desktop'] 
+gtk4     R4-16 desktop: mode_next (screen unavail PASS ['object review'] 
+gtk4     R4-13 desktop: first_child               PASS ['python 3, application'] 
+gtk4     R4-13 desktop: next                      PASS ['No next'] 
+gtk4     R4-13 desktop: prev                      PASS ['No previous'] 
+gtk4     R4-08 to_focus                           PASS ['Name entry, edit, alpha bravo'] 
+R4 gtk4: 64 steps, 0 failed

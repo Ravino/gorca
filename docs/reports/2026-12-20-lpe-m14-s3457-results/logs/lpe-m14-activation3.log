@@ -1,0 +1,16 @@
+[PASS] activation :: S-7: Commands.List exposes settings.open -- ('settings.open', 'gorca+ctrl+comma', 'open the settings window', True, False)
+[INFO] activation :: ShellHelper owner absent in private session -- Could not get owner of name 'org.gorca.ShellHelper': no such name
+[PASS] activation :: real daemon --impersonate-orca owns org.gnome.Orca.KeyboardMonitor -- :1.29
+[PASS] activation :: shipped desktop entry is plain Exec=gorca-settings, DBusActivatable=false -- Exec/DBusActivatable present
+MESA: warning: Support for this platform is experimental with Xe KMD, bug reports may be ignored.
+
+(gorca-settings:2210796): Gtk-WARNING **: 16:18:22.136: Tried to remove non-child 0x5fb9a00
+
+(gorca-settings:2210796): Gtk-WARNING **: 16:18:22.137: Tried to remove non-child 0x5e4dac0
+
+(gorca-settings:2210796): Gtk-WARNING **: 16:18:22.138: Tried to remove non-child 0x5d512c0
+[PASS] activation :: shipped desktop entry launches gorca-settings via PATH and connects -- frame='General — gorca Settings' launched='2210796'
+[PASS] activation :: second gorca-settings --page=diagnostics forwards to running instance -- rc=0 title='Diagnostics — gorca Settings' err=''
+[BLOCKED] activation :: settings.open chord activation via ShellHelper -- ShellHelper absent; plain spawn fallback path exists in live S-7 work
+[PASS] activation :: gorca config check accepts settings.open chord -- rc=0 out='/tmp/lpe-m14-activation3/logs/activation/activation-config.toml: no problems\n'
+SUMMARY activation {"PASS": 6, "FAIL": 0, "BLOCKED": 1, "INFO": 1}

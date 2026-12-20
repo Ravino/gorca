@@ -1,0 +1,381 @@
+{
+ "target": "vte",
+ "steps": [
+  {
+   "target": "vte",
+   "row": "R4-19",
+   "step": "vte: cur_line",
+   "spoken": [
+    "no focus",
+    "Parity Term, Terminal, terminal",
+    "blank"
+   ],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2,
+    10,
+    130
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "vte",
+   "row": "R4-19",
+   "step": "vte: next_line",
+   "spoken": [
+    "blank"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    3
+   ],
+   "first_ms": 3
+  },
+  {
+   "target": "vte",
+   "row": "R4-19",
+   "step": "vte: prev_line",
+   "spoken": [
+    "blank"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    1
+   ],
+   "first_ms": 1
+  },
+  {
+   "target": "vte",
+   "row": "R4-20",
+   "step": "vte: top",
+   "spoken": [
+    "alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "vte",
+   "row": "R4-20",
+   "step": "vte: bottom",
+   "spoken": [
+    "blank"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "vte",
+   "row": "R4-21",
+   "step": "vte: cur_word",
+   "spoken": [
+    "blank"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "vte",
+   "row": "R4-21",
+   "step": "vte: next_word",
+   "spoken": [
+    "Bottom"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    1
+   ],
+   "first_ms": 1
+  },
+  {
+   "target": "vte",
+   "row": "R4-22",
+   "step": "vte: cur_char",
+   "spoken": [
+    "blank"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "vte",
+   "row": "R4-22",
+   "step": "vte: next_char",
+   "spoken": [
+    "Bottom"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    45
+   ],
+   "first_ms": 45
+  },
+  {
+   "target": "vte",
+   "row": "R4-29",
+   "step": "vte: where",
+   "spoken": [
+    "line 30, column 1"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    85
+   ],
+   "first_ms": 85
+  },
+  {
+   "target": "vte",
+   "row": "R4-30",
+   "step": "vte: caret_where",
+   "spoken": [
+    "no location"
+   ],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "vte",
+   "row": "R4-26",
+   "step": "vte: say_all",
+   "spoken": [],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [],
+   "first_ms": null
+  },
+  {
+   "target": "vte",
+   "row": "R4-26",
+   "step": "vte: say_all abort",
+   "spoken": [
+    "caret left bracket"
+   ],
+   "ok": false,
+   "status": "FAIL",
+   "first_ms": null,
+   "after_stop": [],
+   "detail": "stop_key=ESC after first chunk; speech after stop+150ms=0"
+  },
+  {
+   "target": "vte",
+   "row": "R4-27",
+   "step": "vte: read_window",
+   "spoken": [
+    "alpha bravo",
+    "charlie delta",
+    "echo foxtrot",
+    "caret left bracket"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    44,
+    165,
+    286,
+    408
+   ],
+   "first_ms": 44
+  },
+  {
+   "target": "vte",
+   "row": "R4-16",
+   "step": "vte: mode_next",
+   "spoken": [
+    "object review, Terminal, terminal"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "vte",
+   "row": "R4-17",
+   "step": "vte: mode_prev",
+   "spoken": [
+    "screen review, alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "vte",
+   "row": "R4-01",
+   "step": "vte: object.current",
+   "spoken": [
+    "Terminal, terminal"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "vte",
+   "row": "R4-02",
+   "step": "vte: object.next",
+   "spoken": [
+    "scroll bar"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    47
+   ],
+   "first_ms": 47
+  },
+  {
+   "target": "vte",
+   "row": "R4-04",
+   "step": "vte: object.parent",
+   "spoken": [
+    "Terminal, tab, unavailable, selected"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "vte",
+   "row": "R4-38",
+   "step": "vte: copy_mark",
+   "spoken": [
+    "no location"
+   ],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [
+    "copy start mark set"
+   ],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "vte",
+   "row": "R4-12",
+   "step": "vte: desktop object.current",
+   "spoken": [],
+   "ok": false,
+   "status": "FAIL",
+   "detail": "desktop root not reached (16 parents)"
+  }
+ ],
+ "load": "3.63 4.15 4.75 4/2800 2828989",
+ "governor": "powersave",
+ "reader": "/tmp/gorca-s17-target/release/gorca",
+ "date": "2026-12-19T23:29:45Z"
+}

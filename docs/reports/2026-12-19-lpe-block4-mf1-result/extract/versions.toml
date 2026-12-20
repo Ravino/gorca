@@ -1,0 +1,14 @@
+# Versions and host facts (probes bounded to 500 ms each)
+schema = 1
+gorca_version = "0.0.0"
+gorca_rev = "bc797760"
+build_profile = "debug"
+rustc = "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+gnome_shell = "GNOME Shell 48.7"
+mutter = "48.7-0+deb13u1"
+atspi = "2.56.2-1+deb13u2"
+speech_backend = "ssip"
+speech_server = "speech-dispatcher 0.12.0"
+kernel = "Linux 7.3.4+deb13-amd64"
+session_type = "unknown"
+desktop = "unknown"

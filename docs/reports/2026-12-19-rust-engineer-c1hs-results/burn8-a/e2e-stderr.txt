@@ -1,0 +1,15 @@
+== reader <repo>/target/release/gorca built from 8259c9d4, tree at 8259c9d4
+== e2e c1hs-burn8-a: reader=daemon:<repo>/target/release/gorca backend=voicego repeats=10 load=3.37 3.24 2.02 9/3223 3218338
+-- round 1/10 C1hs (load 3.37 3.24 2.02 9/3223 3218338)
+-- round 2/10 C1hs (load 5.12 3.65 2.18 31/3068 3219090)
+-- round 3/10 C1hs (load 8.48 4.51 2.49 14/3352 3220284)
+-- round 4/10 C1hs (load 14.54 6.12 3.06 15/3154 3224154)
+-- round 5/10 C1hs (load 19.80 7.89 3.71 31/3429 3226012)
+-- round 6/10 C1hs (load 21.37 9.00 4.17 20/3231 3226927)
+-- round 7/10 C1hs (load 20.03 9.73 4.54 18/3420 3228174)
+-- round 8/10 C1hs (load 18.95 10.15 4.79 22/3125 3230571)
+-- round 9/10 C1hs (load 18.77 10.68 5.08 42/3418 3232946)
+-- round 10/10 C1hs (load 21.07 11.72 5.54 10/2916 3235143)
+== wrote /tmp/c1hs-burn8-a/out/20261218T211407Z.{json,txt}
+== 2 gate(s) FAILED
+run-isolated: kept /tmp/gorca-h.23zkMs

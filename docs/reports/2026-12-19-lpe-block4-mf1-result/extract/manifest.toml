@@ -1,0 +1,41 @@
+# gorca diagnostics bundle manifest (ADR-0013)
+format = 1
+gorca_rev = "bc797760"
+created_utc = "2026-12-19T07:49:29Z"
+created_by = "cli"
+
+[options]
+journal = true
+presentation = false
+
+[[files]]
+path = "config/gorca.toml"
+size = 102
+
+[[files]]
+path = "config/keymap.toml"
+size = 7858
+
+[[files]]
+path = "versions.toml"
+size = 419
+
+[[files]]
+path = "state/session.toml"
+size = 75
+
+[[files]]
+path = "state/counters.toml"
+size = 35
+
+[[files]]
+path = "crash/report-20261219T101112Z-42.toml"
+size = 60
+
+[[files]]
+path = "extensions.toml"
+size = 344
+
+[[files]]
+path = "journal/gorca.log"
+size = 214

@@ -1,0 +1,42 @@
+### command: cargo test -p gorca-core --lib --offline browse::tests::s10_ -- --test-threads=1 --nocapture
+### snapshot: /tmp/gorca-te-s10-src.gM9YYN
+### private_session=1
+### harness_dir=/tmp/gorca-h.MeTPwn
+### started: 2026-12-19T23:00:28+03:00
+### load: 5.90 6.32 6.01 3/2599 3563386
+
+    Finished `test` profile [unoptimized] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-te-s10-target.Gn33h9/debug/deps/gorca_core-82319b18b2039a8d)
+
+running 12 tests
+test browse::tests::s10_ch4_clipboard_read_is_sensitive_and_never_reaches_history_viewer_or_logs ... S10|CH4_CLIPBOARD_READ|PASS|0 canary in history, viewer, repeat-last, speech.copy_last, tracing and ClipText Debug
+ok
+test browse::tests::s10_ch4_copy_projection_and_clipboard_write_drop_secret_and_x11_lines ... S10|CH4_COPY|PASS|0 canary/token/X-11 line in copy projection, clipboard Set text, speech, history or logs; copied_chars=61
+ok
+test browse::tests::s10_ch4_elements_list_chooser_and_filter_never_leak_the_canary ... S10|CH4_ELEMENTS|PASS|0 canary in elements labels, category speech, filter speech, history and logs
+ok
+test browse::tests::s10_ch4_find_flow_never_leaks_canary_through_speech_index_history_or_logs ... S10|CH4_FIND_FLOW|PASS|0 canary in speech, index, speech history, find history and logs; captured_events=52
+ok
+test browse::tests::s10_ch4_find_terminal_x11_lines_and_secret_hold_are_unsearchable ... S10|CH4_FIND_X11_TERMINAL|PASS|0 canary in terminal review index; X-11 lines and secret hold unsearchable
+ok
+test browse::tests::s10_ch4_x5_sensitive_app_denylist_redacts_speech_and_mirror ... S10|CH4_X5|PASS|key=security.sensitive_apps parsed; sensitive-app snapshot+entry SECRET; speech utterance marked secret; ordinary control visible
+ok
+test browse::tests::s10_ch4_x6_modal_prompt_subtree_is_secret_at_core_pipeline ... S10|CH4_X6|PASS|modal subtree nodes 1..=4 SECRET in mirror; outside/non-modal 5,6,8 visible; password 7 secret; focus utterance marked secret; non-modal sibling speaks normally
+ok
+test browse::tests::s10_ch5_info_clipboard_10k_and_4mib_first_speech_latency_and_privacy ... S10|CH5|PASS|core_first_speech trials=40 10k_p50_us=119 10k_p99_us=158 4mib_p50_us=57206 4mib_p99_us=58971 over_4mib=TooLarge->clipboard_read_failed no_history_viewer_last_spoken logs=0
+ok
+test browse::tests::s10_find_prompt_key_release_must_not_cancel_pending_find ... S10|FIND_RELEASE_REGRESSION|PASS|key release leaves the pending find in place
+ok
+test browse::tests::s10_private_session_isolation_holds_when_required ... S10|PRIVATE_SESSION|PASS|harness=/tmp/gorca-h.MeTPwn bus=unix:path=/tmp/gorca-h.MeTPwn/run/bus
+ok
+test browse::tests::s10_sm3_model_b_shift_end_then_ctrl_c_at_5ms_equals_projection_200_of_200 ... S10|SM3|PASS|trials=200 equal=200/200 spacing_ms=5 model=virtual selected_chars_min=7 selected_chars_max=18
+ok
+test browse::tests::s10_sm5_model_b_ctrl_c_to_copied_speech_gorca_side_p99_le_15ms ... S10|SM5|PASS|trials=200 gorca_side_p50_us=35 gorca_side_p99_us=40 key_p50_us=28 key_p99_us=30 done_p50_us=6 done_p99_us=7 ceiling_ms=15
+ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 1529 filtered out; finished in 2.80s
+
+
+### exit: 0
+### finished: 2026-12-19T23:00:31+03:00
+### load: 5.67 6.26 6.00 3/2605 3563436

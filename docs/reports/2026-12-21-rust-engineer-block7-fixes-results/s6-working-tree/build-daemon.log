@@ -1,0 +1,48 @@
+### command: cargo test -p gorca-daemon --lib --no-run --offline
+### snapshot: <repo>
+### private_session=1
+### harness_dir=/tmp/gorca-h.Jnnwah
+### started: 2026-12-19T19:28:50+03:00
+### load: 4.72 5.05 4.36 2/2550 2765543
+
+   Compiling gorca-model v0.0.0 (<repo>/crates/gorca-model)
+   Compiling zbus v5.19.0
+   Compiling inotify v0.11.5
+   Compiling ext-vte v0.0.0 (<repo>/extensions/ext-vte)
+   Compiling ext-gnome-shell v0.0.0 (<repo>/extensions/ext-gnome-shell)
+   Compiling tempfile v3.27.0
+   Compiling gorca-rt v0.0.0 (<repo>/crates/gorca-rt)
+   Compiling gorca-fuse v0.0.0 (<repo>/crates/gorca-fuse)
+   Compiling gorca-text v0.0.0 (<repo>/crates/gorca-text)
+   Compiling gorca-present-ir v0.0.0 (<repo>/crates/gorca-present-ir)
+   Compiling gorca-sem-atspi v0.0.0 (<repo>/crates/gorca-sem-atspi)
+   Compiling gorca-fact-api v0.0.0 (<repo>/crates/gorca-fact-api)
+   Compiling gorca-doc v0.0.0 (<repo>/crates/gorca-doc)
+   Compiling gorca-present v0.0.0 (<repo>/crates/gorca-present)
+   Compiling gorca-ingress v0.0.0 (<repo>/crates/gorca-ingress)
+   Compiling gorca-output-api v0.0.0 (<repo>/crates/gorca-output-api)
+   Compiling gorca-input-api v0.0.0 (<repo>/crates/gorca-input-api)
+   Compiling gorca-connector-api v0.0.0 (<repo>/crates/gorca-connector-api)
+   Compiling gorca-mirror v0.0.0 (<repo>/crates/gorca-mirror)
+   Compiling gorca-speech v0.0.0 (<repo>/crates/gorca-speech)
+   Compiling gorca-plugin-host v0.0.0 (<repo>/crates/gorca-plugin-host)
+   Compiling gorca-doc-source-api v0.0.0 (<repo>/crates/gorca-doc-source-api)
+   Compiling gorca-input-xkb v0.0.0 (<repo>/crates/gorca-input-xkb)
+   Compiling gorca-testkit v0.0.0 (<repo>/crates/gorca-testkit)
+   Compiling gorca-speech-ssip v0.0.0 (<repo>/crates/gorca-speech-ssip)
+   Compiling gorca-speech-voicego v0.0.0 (<repo>/crates/gorca-speech-voicego)
+   Compiling gorca-core v0.0.0 (<repo>/crates/gorca-core)
+   Compiling gorca-dbus v0.0.0 (<repo>/crates/gorca-dbus)
+   Compiling atspi v0.30.0
+   Compiling gorca-shell-helper v0.0.0 (<repo>/crates/gorca-shell-helper)
+   Compiling gorca-doc-source-atspi v0.0.0 (<repo>/crates/gorca-doc-source-atspi)
+   Compiling gorca-input-mutter v0.0.0 (<repo>/crates/gorca-input-mutter)
+   Compiling gorca-connector-atspi v0.0.0 (<repo>/crates/gorca-connector-atspi)
+   Compiling gorca-ext-host v0.0.0 (<repo>/crates/gorca-ext-host)
+   Compiling gorca-daemon v0.0.0 (<repo>/crates/gorca-daemon)
+    Finished `test` profile [unoptimized] target(s) in 24.48s
+  Executable unittests src/lib.rs (/tmp/gorca-target-block7/debug/deps/gorca_daemon-b1bb94e2c029dbe7)
+
+### exit: 0
+### finished: 2026-12-19T19:29:14+03:00
+### load: 4.79 5.06 4.38 3/2559 2766267

@@ -1,0 +1,275 @@
+   Compiling syn v3.0.8
+   Compiling syn v2.0.119
+   Compiling serde v1.0.229
+   Compiling serde_json v1.0.154
+   Compiling thiserror-impl v2.0.21
+   Compiling tokio-macros v2.7.2
+   Compiling serde_derive v1.0.229
+   Compiling tokio v1.53.2
+   Compiling tracing-attributes v0.1.31
+   Compiling thiserror v2.0.21
+   Compiling gorca-i18n v0.0.0 (<repo>/crates/gorca-i18n)
+   Compiling gorca-model v0.0.0 (<repo>/crates/gorca-model)
+   Compiling tracing v0.1.44
+   Compiling gorca-cpu v0.0.0 (<repo>/crates/gorca-cpu)
+   Compiling gorca-graph v0.0.0 (<repo>/crates/gorca-graph)
+   Compiling gorca-fuse v0.0.0 (<repo>/crates/gorca-fuse)
+   Compiling gorca-text v0.0.0 (<repo>/crates/gorca-text)
+   Compiling gorca-doc v0.0.0 (<repo>/crates/gorca-doc)
+   Compiling tokio-util v0.7.20
+   Compiling gorca-rt v0.0.0 (<repo>/crates/gorca-rt)
+   Compiling gorca-ingress v0.0.0 (<repo>/crates/gorca-ingress)
+   Compiling gorca-output-api v0.0.0 (<repo>/crates/gorca-output-api)
+   Compiling gorca-fact-api v0.0.0 (<repo>/crates/gorca-fact-api)
+   Compiling gorca-doc-source-api v0.0.0 (<repo>/crates/gorca-doc-source-api)
+   Compiling gorca-connector-api v0.0.0 (<repo>/crates/gorca-connector-api)
+   Compiling gorca-mirror v0.0.0 (<repo>/crates/gorca-mirror)
+   Compiling gorca-testkit v0.0.0 (<repo>/crates/gorca-testkit)
+    Finished `test` profile [unoptimized] target(s) in 10.87s
+     Running unittests src/lib.rs (/tmp/r8-engineer-target/debug/deps/gorca_doc-3f80b6395fba1bd5)
+
+running 39 tests
+test web::cats::tests::heading_cats_carry_level ... ok
+test web::cats::tests::hidden_has_no_cats ... ok
+test web::flat::tests::punctuation_is_its_own_word ... ok
+test web::cats::tests::ranked_are_single_bits_and_unique ... ok
+test web::flat::tests::leading_spaces_and_empty ... ok
+test web::cats::tests::landmark_roles_are_regions_only_with_the_region_flag_and_tables_follow_the_layout_flag ... ok
+test web::flat::tests::words_include_trailing_space ... ok
+test web::graph::tests::canaries_in_password_document_node_and_x5_never_reach_outputs ... ok
+test web::graph::tests::x11_prompt_redacts_document_stable_paths_including_a_descendant ... ok
+test web::label::tests::a_check_box_prefers_the_text_on_its_right ... ok
+test web::graph::tests::x11_prompt_state_carries_across_document_siblings_into_jsonl ... ok
+test web::label::tests::a_widget_on_the_line_ends_the_left_text ... ok
+test web::label::tests::a_combo_box_does_not_take_a_label_from_its_right ... ok
+test web::label::tests::headings_and_list_items_are_never_labels ... ok
+test web::label::tests::label_text_is_cleaned_and_capped ... ok
+test web::ops::tests::align_duplicates_are_used_once ... ok
+test web::label::tests::a_control_without_a_rectangle_gets_nothing ... ok
+test web::label::tests::the_role_gate_is_orcas ... ok
+test web::label::tests::only_a_text_entry_takes_a_label_from_below ... ok
+test web::label::tests::the_text_on_the_line_above_labels_a_control_that_starts_its_line ... ok
+test web::graph::tests::stable_path_is_o_depth_and_survives_reload ... ok
+test web::ops::tests::align_exact_and_shuffled ... ok
+test web::label::tests::a_label_on_the_same_line_is_found_on_the_left ... ok
+test web::space::tests::out_of_range_clamps_and_empty_doc_is_empty ... ok
+test web::ops::tests::lis_marks_a_longest_run ... ok
+test web::publish::tests::unpublished_changes_are_invisible ... ok
+test web::publish::tests::both_copies_converge_after_replay ... ok
+test web::space::tests::lines_follow_block_breaks_and_include_the_terminator ... ok
+test web::space::tests::soft_lines_split_long_hard_lines_at_word_boundaries ... ok
+test web::table::tests::headers_come_from_the_header_row_and_the_row_header_cell ... ok
+test web::table::tests::moves_cross_row_groups_and_stop_at_the_edges ... ok
+test web::table::tests::outside_a_table_there_is_no_cell ... ok
+test web::publish::tests::stuck_reader_triggers_clone_fallback_not_a_stall ... ok
+test web::graph::tests::document_snapshot_is_deterministic_bounded_and_structural ... ok
+test web::space::tests::step_matches_chars_space_on_the_same_text ... ok
+test web::space::tests::long_hard_lines_are_wrapped_from_checkpoints ... ok
+test web::graph::tests::stable_path_recall_on_mutating_spa_reload_fixture_at_least_95_percent ... ok
+test web::synth::tests::page_builds_and_validates ... ok
+test web::graph::tests::stable_path_wide_siblings_cost_is_linear_not_quadratic ... ok
+
+test result: ok. 39 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/list_rank.rs (/tmp/r8-engineer-target/debug/deps/list_rank-a55ff337cad21669)
+
+running 7 tests
+test a_hidden_list_stops_owning_and_its_items_fall_to_the_outer_list ... ok
+test a_defunct_subtree_keeps_its_items_and_hands_them_back_on_reattach ... ok
+test items_behind_wrappers_belong_to_the_nearest_list_and_nested_lists_are_separate ... ok
+test the_document_root_is_never_reported_and_an_unowned_item_has_no_rank ... ok
+test a_role_patch_on_a_node_with_many_item_children_is_one_weight_change ... ok
+test the_148_op_vector_suite_agrees_after_every_op ... ok
+test random_ops_agree_with_the_oracle_after_every_step ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.84s
+
+     Running tests/review_probe_detached.rs (/tmp/r8-engineer-target/debug/deps/review_probe_detached-3b8bfe97f08ec480)
+
+running 1 test
+test probe_patches_inside_a_detached_subtree_keep_the_weights ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/web_model.rs (/tmp/r8-engineer-target/debug/deps/web_model-53d18f7cccdea179)
+
+running 5 tests
+test rejected_ops_do_not_mutate ... ok
+test id_stays_with_content_across_detach_and_reattach ... ok
+test deep_chain_does_not_overflow_the_stack ... ok
+test random_ops_match_naive_model ... ok
+test longer_sequences_match_naive_model ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 35.87s
+
+     Running unittests src/lib.rs (/tmp/r8-engineer-target/debug/deps/gorca_mirror-b06c97de264b11de)
+
+running 81 tests
+test driver::tests::a_freed_slot_starts_the_queue ... ok
+test driver::tests::a_policy_that_answers_every_refusal_with_the_same_request_cannot_loop ... ok
+test driver::tests::a_deduplicated_request_gets_the_carriers_reply ... ok
+test driver::tests::a_queued_request_that_expires_is_answered_with_its_aliases ... ok
+test driver::tests::a_policy_over_its_state_budget_is_counted ... ok
+test driver::tests::a_reply_after_a_removal_never_revives ... ok
+test driver::tests::a_request_gets_an_id_a_sequence_and_a_deadline ... ok
+test driver::tests::a_repeated_announcement_does_not_revive_a_refuted_dump_claim ... ok
+test driver::tests::a_reply_is_applied_with_its_sequence_and_reported_to_the_policy ... ok
+test driver::tests::deduplicated_requests_share_failures_too ... ok
+test driver::tests::gone_tombstones_the_target_and_timeout_is_a_health_penalty ... ok
+test driver::tests::an_implausible_dump_clears_the_eligibility_for_good ... ok
+test driver::tests::hung_apps_get_nothing_and_slow_apps_only_interactive ... ok
+test driver::tests::external_replies_are_applied_without_telling_the_policy ... ok
+test driver::tests::background_is_limited_and_a_full_queue_refuses_the_newest ... ok
+test driver::tests::cache_dump_needs_verified_eligibility_and_is_rate_limited ... ok
+test driver::tests::cancel_removes_a_queued_request ... ok
+test driver::tests::an_interactive_request_is_not_deduplicated_onto_a_prefetch_flight ... ok
+test driver::tests::gone_forgets_everything_in_flight ... ok
+test driver::tests::identical_requests_in_flight_are_deduplicated ... ok
+test driver::tests::issue_points_are_strictly_increasing ... ok
+test driver::tests::the_global_rate_is_shared ... ok
+test driver::tests::queued_prefetch_expires ... ok
+test driver::tests::interactive_keeps_reserved_slots_against_prefetch ... ok
+test driver::tests::refusals_are_reported_to_the_policy ... ok
+test fill::null::tests::r0_never_asks_for_anything ... ok
+test fill::scripted::tests::it_dumps_on_readiness_and_refetches_what_was_focused_on_every_tick ... ok
+test driver::tests::ops_and_replies_are_clamped_to_the_hard_bounds ... ok
+test driver::tests::the_fill_rate_is_bounded_and_interactive_is_exempt ... ok
+test driver::tests::the_null_policy_issues_nothing ... ok
+test driver::tests::unresolved_is_a_miss_never_gone ... ok
+test store::tests::a_defunct_reply_becomes_a_tombstone ... ok
+test driver::tests::a_node_removed_while_its_slice_waits_is_not_revived ... ok
+test graph::tests::mirror_stable_path_survives_restart_and_secret_steps_hash_nothing ... ok
+test driver::tests::a_big_reply_is_applied_slice_by_slice_and_the_policy_hears_at_the_end ... ok
+test graph::tests::graph_meta_is_attached_and_never_logged ... ok
+test graph::tests::x11_prompt_state_carries_across_mirror_siblings_into_jsonl ... ok
+test store::tests::a_fused_entry_replaces_the_record_of_the_snapshot_it_was_made_from ... ok
+test store::tests::a_partial_reply_keeps_parent_children_and_description ... ok
+test store::tests::a_partial_reply_keeps_fresh_fields_only_the_old_snapshot_had ... ok
+test graph::tests::mirror_graph_snapshot_is_bounded_deterministic_and_redacted ... ok
+test store::tests::a_push_and_a_dump_before_the_tombstone_never_revive ... ok
+test store::tests::an_entry_never_sticks_to_a_replaced_or_missing_snapshot ... ok
+test store::tests::an_older_reply_does_not_replace_newer_content ... ok
+test graph::tests::x11_prompt_redacts_mirror_stable_paths_including_a_descendant ... ok
+test store::tests::any_live_checked_reports_hits_and_truncation ... ok
+test store::tests::clear_provisional_secret_all_releases_only_provisional_marks ... ok
+test store::tests::eviction_prefers_nodes_nobody_reads ... ok
+test store::tests::foreign_keys_are_dropped_and_counted ... ok
+test store::tests::lr1_a_reply_issued_before_the_tombstone_never_revives ... ok
+test store::tests::force_secret_all_marks_live_nodes_and_keeps_the_accounting_exact ... ok
+test store::tests::a_protected_app_is_never_asked_to_shed ... ok
+test store::tests::lr2_a_node_invalidated_during_its_fetch_stays_stale ... ok
+test store::tests::lr2_holds_for_a_key_that_was_not_in_the_store ... ok
+test store::tests::lr2_an_invalidation_of_a_tombstoned_key_survives_revival ... ok
+test store::tests::lr3_a_reply_issued_after_the_tombstone_is_proof_of_life ... ok
+test store::tests::attach_keeps_the_budget_balanced_when_the_entry_keeps_the_text ... ok
+test store::tests::partial_nodes_do_not_satisfy_a_full_need ... ok
+test store::tests::miss_hit_gone ... ok
+test store::tests::policy_evict_hints_go_first ... ok
+test store::tests::dropping_a_writer_returns_its_share_of_the_budget ... ok
+test store::tests::semantic_text_is_charged_by_its_real_heap ... ok
+test store::tests::sequence_numbers_are_unique_per_request ... ok
+test store::tests::revivals_respect_the_node_cap ... ok
+test store::tests::retiring_releases_everything ... ok
+test store::tests::revision_bumps_per_batch ... ok
+test store::tests::repeated_shed_requests_do_not_accumulate ... ok
+test store::tests::the_byte_cap_evicts ... ok
+test store::tests::the_stale_epoch_is_o1_and_clears_with_a_newer_request ... ok
+test store::tests::the_node_cap_evicts_oldest_but_never_the_focus_or_its_ancestry ... ok
+test store::tests::the_global_cap_is_exact_and_the_largest_unprotected_holder_sheds ... ok
+test store::tests::a_hostile_app_with_long_semantic_text_hits_the_budget ... ok
+test driver::tests::a_siblings_request_is_clamped_and_its_reply_is_cut_to_the_window ... ok
+test store::tests::memory_of_unknown_invalidations_is_bounded_and_conservative ... ok
+test store::tests::readers_see_whole_nodes_while_the_writer_runs ... ok
+test store::tests::sweep_work_is_bounded_per_call ... ok
+test store::tests::tombstones_expire_after_the_ttl_and_are_bounded ... ok
+test store::tests::a_fresh_node_ages_on_read_after_the_ttl_and_a_stale_one_does_not ... ok
+test graph::tests::mirror_stable_path_wide_siblings_is_linear_and_revalidates_on_change ... ok
+test store::tests::counters_stay_exact_under_random_operations ... ok
+test store::tests::remembering_invalidations_of_unknown_keys_is_bounded ... ok
+
+test result: ok. 81 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.09s
+
+     Running tests/apply_cost.rs (/tmp/r8-engineer-target/debug/deps/apply_cost-76b0a68af2dd2d10)
+
+running 2 tests
+test slice_cost_distribution_while_growing ... ok
+test apply_cost_per_node_at_the_caps ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests/prefetch_audit.rs (/tmp/r8-engineer-target/debug/deps/prefetch_audit-5db804fb33efe584)
+
+running 5 tests
+test ma9_prefetch_stops_prefetch_and_background_when_the_app_is_slow_or_hung ... ok
+test ma6_policy_step_is_bounded_prefetch_unoptimised ... ok
+test ma1_policy_memory_accounting_prefetch ... ok
+test policy_state_stays_far_below_the_cap ... ok
+test ma6_the_policy_step_at_the_caps_is_bounded ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running tests/prefetch_behaviour.rs (/tmp/r8-engineer-target/debug/deps/prefetch_behaviour-027adcb1f51209b2)
+
+running 30 tests
+test a_dirty_parent_whose_focus_is_gone_is_re_read_once_and_its_run_dropped ... ok
+test a_dirty_run_is_refetched_after_the_debounce_once ... ok
+test a_children_changed_while_a_window_is_in_flight_is_not_forgotten ... ok
+test a_backward_walk_gets_a_look_ahead_behind_the_focus ... ok
+test a_failure_backs_non_interactive_work_off ... ok
+test a_node_that_left_its_parent_gets_no_run_and_no_retry_loop ... ok
+test a_first_focus_asks_for_its_ancestry_and_one_window_then_a_walk_along_it_is_free ... ok
+test a_refused_listing_is_not_asked_twice ... ok
+test a_long_list_is_read_by_index_a_short_one_is_listed ... ok
+test a_renamed_focus_is_refetched_at_a_bounded_rate_a_state_change_is_the_readers ... ok
+test a_flooding_app_gets_no_prefetch ... ok
+test a_window_activation_refreshes_the_focus_run_once_when_it_is_old ... ok
+test a_stale_name_ahead_of_the_focus_is_re_read_but_one_far_away_is_left ... ok
+test a_run_is_not_refetched_by_age_only_the_next_few_siblings_are_re_read ... ok
+test backward_travel_rereads_the_row_behind ... ok
+test a_run_that_reaches_a_list_end_never_grows_past_it ... ok
+test an_ineligible_app_is_never_dumped_and_a_refuted_flag_stops_it ... ok
+test an_idle_app_with_nothing_pending_sets_no_timer ... ok
+test the_shell_dump_is_off_by_default_and_a_verified_app_is_prefetched_lazily ... ok
+test where_am_i_on_an_unmirrored_chain_asks_for_the_ancestry_interactively ... ok
+test nothing_is_asked_of_a_slow_or_hung_app_beyond_what_health_allows ... ok
+test near_the_open_edge_the_run_grows_once_in_that_direction ... ok
+test with_the_flag_a_verified_app_is_dumped_once_after_a_quiet_focus ... ok
+test a_backward_walk_looks_ahead_behind_the_focus_at_every_step ... ok
+test a_small_configured_range_does_not_confuse_the_request_bookkeeping ... ok
+test memory_accounting_includes_the_timestamps ... ok
+test the_drivers_clamp_leaves_every_policy_op_unchanged ... ok
+test a_long_backward_walk_is_served_from_the_mirror ... ok
+test a_long_forward_walk_is_served_from_the_mirror_in_few_requests_and_bounded_state ... ok
+test the_policy_state_is_bounded_however_many_parents_the_focus_visits ... ok
+
+test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/real_audit.rs (/tmp/r8-engineer-target/debug/deps/real_audit-bad216ffacb92e35)
+
+running 11 tests
+test ma2_app_churn_rss_returns_within_4_mib ... ignored, RSS gate: run alone (--test-threads=1)
+test ma6_one_apply_slice_stays_within_250_us ... ignored, timing: release, --test-threads=1, quiet host
+test ma3_foreign_refs_are_rejected ... ok
+test ma5_a_node_invalidated_during_its_fetch_never_becomes_fresh ... ok
+test ma4_a_late_reply_never_revives_and_proof_of_life_does ... ok
+test ma9_the_driver_stops_prefetch_and_background_when_the_app_is_slow_or_hung ... ok
+test ma6_policy_step_is_bounded_r0 ... ok
+test ma1_policy_memory_accounting_r0 ... ok
+test ma6_apply_slices_are_cheap_even_unoptimised ... ok
+test ma2_app_churn_releases_everything ... ok
+test ma1_mirror_counters_are_exact_after_every_operation ... ok
+
+test result: ok. 9 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 3.53s
+
+   Doc-tests gorca_doc
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gorca_mirror
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

@@ -1,0 +1,51 @@
+== private session ==
+GORCA_HARNESS_DIR=/tmp/gorca-h.ZyyJw2
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.ZyyJw2/run/bus
+DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/gorca-h.ZyyJw2/run/system-bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.ZyyJw2/run/at-spi/bus,guid=b2338815c922bb79dd0c7a3e6b270e90
+GORCA_A11Y_BUS_ADDRESS=unix:path=/tmp/gorca-h.ZyyJw2/run/at-spi/bus,guid=b2338815c922bb79dd0c7a3e6b270e90
+XDG_RUNTIME_DIR=/tmp/gorca-h.ZyyJw2/run
+HOME=/tmp/gorca-h.ZyyJw2/home
+TMPDIR=/tmp/gorca-h.ZyyJw2/tmp
+WAYLAND_DISPLAY=gorca-wl-2315470-31763
+GORCA_SHELL_PID=2315579
+GORCA_SHELL_LOG=/tmp/gorca-h.ZyyJw2/log/shell.log
+== private shell world ==
+load=2.73 3.78 5.95 8/2794 2316259
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.ZyyJw2/run/bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.ZyyJw2/run/at-spi/bus,guid=b2338815c922bb79dd0c7a3e6b270e90
+XDG_RUNTIME_DIR=/tmp/gorca-h.ZyyJw2/run
+WAYLAND_DISPLAY=gorca-wl-2315470-31763
+GORCA_SHELL_PID=2315579
+GORCA_SHELL_LOG=/tmp/gorca-h.ZyyJw2/log/shell.log
+GORCA_HARNESS_DIR=/tmp/gorca-h.ZyyJw2
+GORCA_M7_CBUS=unix:path=/tmp/gorca-h.ZyyJw2/run/bus
+WINDOWS "[{\"t\":\"Parity gtk4\",\"app\":\"pw.parity.gtk4\",\"f\":false}]" focus= ""
+EVAL1 (True, '"[{\\"t\\":\\"Parity gtk4\\",\\"x\\":380,\\"y\\":206,\\"w\\":520,\\"h\\":420}]"')
+EVAL2 (True, '"[[\\"Parity gtk4\\",380,206,520,420]]"')
+CLICK_WINDOW_RET False focus= ""
+AFTER_CLICK_WINDOW focus= ""
+RIG_CALL1 ()
+RIG_CALL2 ()
+RIG_CALL3 ()
+RIG_CALL4 ()
+AFTER_RIG_CALL focus= "Parity gtk4"
+NEW_SESSION ('/org/gnome/Mutter/RemoteDesktop/Session/u2',)
+NEW_START ()
+AFTER_NEW_SESSION focus= "Parity gtk4"
+KEY object.current (gkey KP5) spoken= ['Name entry, edit', 'Name entry, edit', 'Parity gtk 4'] first_ms= 20
+KEY screen cur_line (plain KP8) spoken= ['Name entry edit'] first_ms= 21
+KEY say_all (plain KP_ADD) spoken= [] first_ms= None
+KEY read_window (gkey B) spoken= [] first_ms= None
+KEY plain KP_ADD again spoken= [] first_ms= None
+ATSPI_APPS ['gnome-shell', 'ibus-extension-gtk3', 'python3']
+ATSPI_NODE {'name': 'Name entry', 'role': 'text', 'ifaces': ['Accessible', 'Action', 'Component', 'EditableText', 'Text'], 'text': '', 'actions': ['activate']}
+ATSPI_NODE {'name': 'Notes text', 'role': 'text', 'ifaces': ['Accessible', 'Action', 'Component', 'EditableText', 'Text'], 'text': 'alpha bravo\ncharlie delta\necho foxtrot\n', 'actions': ['clipboard.copy', 'clipboard.paste', 'selection.delete', 'misc.insert-emoji', 'clipboard.cut', 'menu.popup', 'selection.select-all']}
+ATSPI_NODE {'name': 'Activate me', 'role': 'button', 'ifaces': ['Accessible', 'Action', 'Component'], 'text_err': '', 'actions': ['click']}
+DO_ACTION True
+ATSPI_NODE {'name': 'Activate me', 'role': 'label', 'ifaces': ['Accessible', 'Action', 'Component', 'Text'], 'text': 'Activate me', 'actions': ['clipboard.copy', 'selection.delete', 'clipboard.paste', 'link.open', 'clipboard.cut', 'link.copy', 'menu.popup', 'selection.select-all']}
+DO_ACTION True
+APPLOG MESA: warning: Support for this platform is experimental with Xe KMD, bug reports may be ignored.
+CLICK 301141.628545
+
+RC=0

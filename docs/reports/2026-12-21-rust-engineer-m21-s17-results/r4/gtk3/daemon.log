@@ -1,0 +1,456 @@
+2026-12-20T00:34:23.868133Z DEBUG gorca::cpu: cpu: kernel utf8-scalar-count runs avx2
+2026-12-20T00:34:23.868197Z DEBUG gorca::cpu: cpu: kernel common-prefix-chars runs avx2
+2026-12-20T00:34:23.868203Z DEBUG gorca::cpu: cpu: kernel utf8-extend-chars runs avx2
+2026-12-20T00:34:24.132464Z  WARN gorca_ext_host::host: extension not loaded: cannot load component: built for gorca:ext@0.4.0, this host speaks gorca:ext@0.5.0: rebuild it with `cargo xtask build-ext` path=/usr/local/lib/gorca/extensions/ext-gnome-shell/ext.toml
+2026-12-20T00:34:25.271893Z  WARN gorca_ext_host::host: extension not loaded: cannot load component: built for gorca:ext@0.4.0, this host speaks gorca:ext@0.5.0: rebuild it with `cargo xtask build-ext` path=/usr/local/lib/gorca/extensions/ext-vte/ext.toml
+2026-12-20T00:34:25.272425Z  INFO gorca_daemon::wire: extensions loaded extensions=[]
+2026-12-20T00:34:25.272489Z  INFO gorca_daemon: terminal policy: ext-vte native build
+2026-12-20T00:34:25.272497Z  INFO gorca_daemon: shell policy: ext-gnome-shell native build
+2026-12-20T00:34:25.277892Z  INFO gorca_connector_atspi::connector: connecting to the accessibility bus
+2026-12-20T00:34:25.280027Z  INFO gorca_daemon::control: control1: serving name="org.gorca.Control1" path="/org/gorca/Control1"
+2026-12-20T00:34:25.280437Z  INFO gorca_daemon: gorca started workers=16 speech=Ssip topology="single" safe_mode=false
+2026-12-20T00:34:25.280590Z DEBUG gorca_core::runtime: core running
+2026-12-20T00:34:25.282253Z  INFO gorca_input_mutter::source: keyboard monitor active
+2026-12-20T00:34:25.283313Z DEBUG gorca_daemon::clipboard: clipboard owner watch unavailable; retrying reason="unavailable"
+2026-12-20T00:34:25.288165Z DEBUG gorca_connector_atspi::connector: event listeners registered registered=11
+2026-12-20T00:34:25.290459Z DEBUG gorca_connector_atspi::connector: the shell process changed process=Some((335834, 30624415))
+2026-12-20T00:34:25.290814Z  INFO gorca_connector_atspi::connector: atspi connector running
+2026-12-20T00:34:25.292348Z DEBUG gorca_connector_atspi::events::router: application announced sender=":1.3" app=AppId { connector: ConnectorId(1), serial: 2 } replayed=0
+2026-12-20T00:34:25.292432Z DEBUG gorca_connector_atspi::events::router: application announced sender=":1.2" app=AppId { connector: ConnectorId(1), serial: 1 } replayed=0
+2026-12-20T00:34:25.293698Z DEBUG gorca_connector_atspi::fetch: application identified app=AppId { connector: ConnectorId(1), serial: 2 } class=Gtk3 toolkit=gtk pid=Some(336230) placeholder=false
+2026-12-20T00:34:25.294121Z DEBUG gorca_core::app_actor: provisional X-5 released app=AppId { connector: ConnectorId(1), serial: 2 } cleared=0
+2026-12-20T00:34:25.294123Z DEBUG gorca_connector_atspi::fetch: application identified app=AppId { connector: ConnectorId(1), serial: 1 } class=Other toolkit=clutter pid=Some(335834) placeholder=false
+2026-12-20T00:34:25.294262Z DEBUG gorca_core::app_actor: provisional X-5 released app=AppId { connector: ConnectorId(1), serial: 1 } cleared=0
+2026-12-20T00:34:25.486034Z DEBUG gorca_daemon::clipboard: clipboard owner watch unavailable; retrying reason="unavailable"
+2026-12-20T00:34:25.888662Z DEBUG gorca_daemon::clipboard: clipboard owner watch unavailable; retrying reason="unavailable"
+2026-12-20T00:34:26.525396Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(5169206694736959701) })
+2026-12-20T00:34:26.527750Z DEBUG gorca_connector_atspi::events::router: application announced sender=":1.8" app=AppId { connector: ConnectorId(1), serial: 3 } replayed=24
+2026-12-20T00:34:26.529390Z DEBUG gorca_connector_atspi::fetch: application identified app=AppId { connector: ConnectorId(1), serial: 3 } class=Gtk3 toolkit=gtk pid=Some(337516) placeholder=false
+2026-12-20T00:34:26.529578Z DEBUG gorca_core::app_actor: provisional X-5 released app=AppId { connector: ConnectorId(1), serial: 3 } cleared=0
+2026-12-20T00:34:26.690971Z DEBUG gorca_daemon::clipboard: clipboard owner watch unavailable; retrying reason="unavailable"
+2026-12-20T00:34:28.083383Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4886346261762908592) })
+2026-12-20T00:34:28.083518Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4886348460786165014) })
+2026-12-20T00:34:28.083540Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4886349560297793225) })
+2026-12-20T00:34:28.083559Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4886353958344306069) })
+2026-12-20T00:34:28.083576Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4886350659809421436) })
+2026-12-20T00:34:28.083593Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4886351759321049647) })
+2026-12-20T00:34:28.083610Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4886356157367562491) })
+2026-12-20T00:34:28.083626Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4886352858832677858) })
+2026-12-20T00:34:28.083880Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4885390786158182458) })
+2026-12-20T00:34:28.084039Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4886355057855934280) })
+2026-12-20T00:34:28.084111Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4886347361274536803) })
+2026-12-20T00:34:28.084177Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4885389686646554247) })
+2026-12-20T00:34:28.084239Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4885387487623297825) })
+2026-12-20T00:34:28.084302Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4885386388111669614) })
+2026-12-20T00:34:28.084365Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4885386388111669614) })
+2026-12-20T00:34:28.084426Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4885381990065156770) })
+2026-12-20T00:34:28.084486Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4885385288600041403) })
+2026-12-20T00:34:28.084547Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4885383089576784981) })
+2026-12-20T00:34:28.084608Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4885384189088413192) })
+2026-12-20T00:34:28.084668Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4884399026669725361) })
+2026-12-20T00:34:28.084728Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4885388587134926036) })
+2026-12-20T00:34:28.084789Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4884397927158097150) })
+2026-12-20T00:34:28.084895Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4885391885669810669) })
+2026-12-20T00:34:28.084965Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4884396827646468939) })
+2026-12-20T00:34:28.085028Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4884395728134840728) })
+2026-12-20T00:34:28.085091Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4884402325204609994) })
+2026-12-20T00:34:28.085153Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4884400126181353572) })
+2026-12-20T00:34:28.085316Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4884401225692981783) })
+2026-12-20T00:34:28.085392Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4883548004669679272) })
+2026-12-20T00:34:28.085455Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4884389131065071462) })
+2026-12-20T00:34:28.085517Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4884390230576699673) })
+2026-12-20T00:34:28.085587Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4884403424716238205) })
+2026-12-20T00:34:28.085654Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4883549104181307483) })
+2026-12-20T00:34:28.085910Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4883553502227820327) })
+2026-12-20T00:34:28.086138Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4883554601739448538) })
+2026-12-20T00:34:28.086206Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4883554601739448538) })
+2026-12-20T00:34:28.086219Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4883539208576653584) })
+2026-12-20T00:34:28.086230Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4883540308088281795) })
+2026-12-20T00:34:28.086241Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4882555145669593964) })
+2026-12-20T00:34:28.086251Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4882558444204478597) })
+2026-12-20T00:34:28.086497Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4882556245181222175) })
+2026-12-20T00:34:28.086602Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4882551847134709331) })
+2026-12-20T00:34:28.086617Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4882557344692850386) })
+2026-12-20T00:34:28.086628Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4882550747623081120) })
+2026-12-20T00:34:28.086646Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4882554046157965753) })
+2026-12-20T00:34:28.086895Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4882552946646337542) })
+2026-12-20T00:34:28.086915Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4883555701251076749) })
+2026-12-20T00:34:28.086930Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4881564485692765078) })
+2026-12-20T00:34:28.086945Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4881565585204393289) })
+2026-12-20T00:34:28.087189Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4881565585204393289) })
+2026-12-20T00:34:28.087206Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4881562286669508656) })
+2026-12-20T00:34:28.087222Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4881568883739277922) })
+2026-12-20T00:34:28.087233Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4881569983250906133) })
+2026-12-20T00:34:28.087462Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4881566684716021500) })
+2026-12-20T00:34:28.087482Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4881563386181136867) })
+2026-12-20T00:34:28.087498Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4881567784227649711) })
+2026-12-20T00:34:28.087513Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4882563941762619652) })
+2026-12-20T00:34:28.087521Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4881573281785790766) })
+2026-12-20T00:34:28.087706Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4882565041274247863) })
+2026-12-20T00:34:28.087724Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4881574381297418977) })
+2026-12-20T00:34:28.293981Z DEBUG gorca_daemon::clipboard: clipboard owner watch unavailable; retrying reason="unavailable"
+2026-12-20T00:34:28.599536Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4848372063847440318) })
+2026-12-20T00:34:28.599661Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4848369864824183896) })
+2026-12-20T00:34:28.599680Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4848373163359068529) })
+2026-12-20T00:34:28.599854Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4848368765312555685) })
+2026-12-20T00:34:28.599882Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4848367665800927474) })
+2026-12-20T00:34:28.599909Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4848370964335812107) })
+2026-12-20T00:34:28.600101Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4848375362382324951) })
+2026-12-20T00:34:28.600129Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4849333037010307507) })
+2026-12-20T00:34:28.600145Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4849335236033563929) })
+2026-12-20T00:34:28.600161Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4849331937498679296) })
+2026-12-20T00:34:28.600375Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4849334136521935718) })
+2026-12-20T00:34:28.600397Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4849336335545192140) })
+2026-12-20T00:34:28.600413Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4849337435056820351) })
+2026-12-20T00:34:28.600429Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4849341833103333195) })
+2026-12-20T00:34:28.600667Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4846533680405449976) })
+2026-12-20T00:34:28.600688Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4849340733591704984) })
+2026-12-20T00:34:28.600704Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4846536978940334609) })
+2026-12-20T00:34:28.600719Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4846535879428706398) })
+2026-12-20T00:34:28.600735Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4846534779917078187) })
+2026-12-20T00:34:28.601035Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4846534779917078187) })
+2026-12-20T00:34:28.601060Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4849338534568448562) })
+2026-12-20T00:34:28.601076Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4846538078451962820) })
+2026-12-20T00:34:28.601092Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4846540277475219242) })
+2026-12-20T00:34:28.601107Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4846539177963591031) })
+2026-12-20T00:34:28.601124Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4846541376986847453) })
+2026-12-20T00:34:28.601510Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4846525983824052499) })
+2026-12-20T00:34:28.601542Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4846524884312424288) })
+2026-12-20T00:34:28.601558Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4847524340382278862) })
+2026-12-20T00:34:28.601574Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4847522141359022440) })
+2026-12-20T00:34:28.601590Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4847523240870650651) })
+2026-12-20T00:34:28.601606Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4847527638917163495) })
+2026-12-20T00:34:28.602057Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4847528738428791706) })
+2026-12-20T00:34:28.602081Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4847529837940419917) })
+2026-12-20T00:34:28.602097Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4847525439893907073) })
+2026-12-20T00:34:28.602112Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4847526539405535284) })
+2026-12-20T00:34:28.602129Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4847515544289253174) })
+2026-12-20T00:34:28.602145Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4847516643800881385) })
+2026-12-20T00:34:28.602161Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4852308315475678798) })
+2026-12-20T00:34:28.602176Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4852306116452422376) })
+2026-12-20T00:34:28.602192Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4852309414987307009) })
+2026-12-20T00:34:28.826509Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4887338021251365689) })
+2026-12-20T00:34:28.826715Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4887336921739737478) })
+2026-12-20T00:34:28.826785Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4887342419297878533) })
+2026-12-20T00:34:28.826848Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4887340220274622111) })
+2026-12-20T00:34:28.826911Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4887341319786250322) })
+2026-12-20T00:34:28.826979Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4887334722716481056) })
+2026-12-20T00:34:28.827045Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4887339120762993900) })
+2026-12-20T00:34:28.827111Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4888338576832848474) })
+2026-12-20T00:34:28.827194Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4888338576832848474) })
+2026-12-20T00:34:28.827257Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4888324283181681731) })
+2026-12-20T00:34:28.827318Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4888323183670053520) })
+2026-12-20T00:34:28.827378Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4887335822228109267) })
+2026-12-20T00:34:29.902309Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4841755202870191095) })
+2026-12-20T00:34:29.902424Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4841756302381819306) })
+2026-12-20T00:34:30.164035Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4310408512102098793) })
+2026-12-20T00:34:30.164152Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4310407412590470582) })
+2026-12-20T00:34:30.164170Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4310406313078842371) })
+2026-12-20T00:34:30.164186Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4310405213567214160) })
+2026-12-20T00:34:30.164202Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4310412910148611637) })
+2026-12-20T00:34:30.164218Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4310411810636983426) })
+2026-12-20T00:34:30.164233Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4309422250171782751) })
+2026-12-20T00:34:30.164248Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4309421150660154540) })
+2026-12-20T00:34:30.164264Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4309423349683410962) })
+2026-12-20T00:34:30.164279Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4309424449195039173) })
+2026-12-20T00:34:30.164295Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4309426648218295595) })
+2026-12-20T00:34:30.164310Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4309425548706667384) })
+2026-12-20T00:34:30.164325Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4323799464219431412) })
+2026-12-20T00:34:30.164341Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4323800563731059623) })
+2026-12-20T00:34:30.164359Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4323802762754316045) })
+2026-12-20T00:34:30.164383Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4323801663242687834) })
+2026-12-20T00:34:30.164399Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4323795066172918568) })
+2026-12-20T00:34:30.164414Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4323796165684546779) })
+2026-12-20T00:34:30.164430Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4310410711125355215) })
+2026-12-20T00:34:30.164446Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4310409611613727004) })
+2026-12-20T00:34:30.164461Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4310417308195124481) })
+2026-12-20T00:34:30.164476Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4310416208683496270) })
+2026-12-20T00:34:30.164491Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4889173106158471398) })
+2026-12-20T00:34:30.164507Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4889185200786381719) })
+2026-12-20T00:34:30.164522Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4888330880251450997) })
+2026-12-20T00:34:30.164537Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4888329780739822786) })
+2026-12-20T00:34:30.164553Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4888326482204938153) })
+2026-12-20T00:34:30.164569Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4889174205670099609) })
+2026-12-20T00:34:30.164584Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4888327581716566364) })
+2026-12-20T00:34:30.164599Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4888328681228194575) })
+2026-12-20T00:34:30.164615Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4889184101274753508) })
+2026-12-20T00:34:30.164630Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4888325382693309942) })
+2026-12-20T00:34:30.164646Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4309416752613641696) })
+2026-12-20T00:34:30.164661Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4309417852125269907) })
+2026-12-20T00:34:30.164676Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4889186300298009930) })
+2026-12-20T00:34:30.164691Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4889180802739868875) })
+2026-12-20T00:34:30.164823Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4889187399809638141) })
+2026-12-20T00:34:30.164884Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4312256791148743034) })
+2026-12-20T00:34:30.164903Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4312242497497576291) })
+2026-12-20T00:34:30.164919Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4312241397985948080) })
+2026-12-20T00:34:30.164935Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4311259534102144882) })
+2026-12-20T00:34:30.164951Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4311260633613773093) })
+2026-12-20T00:34:30.164968Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4311257335078888460) })
+2026-12-20T00:34:30.164984Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4311258434590516671) })
+2026-12-20T00:34:30.164999Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4311255136055632038) })
+2026-12-20T00:34:30.165016Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4311256235567260249) })
+2026-12-20T00:34:30.165032Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4311252937032375616) })
+2026-12-20T00:34:30.165048Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4311254036544003827) })
+2026-12-20T00:34:31.497216Z DEBUG gorca_daemon::clipboard: clipboard owner watch unavailable; retrying reason="unavailable"
+2026-12-20T00:34:33.606187Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4322808804242602526) })
+2026-12-20T00:34:33.606915Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4322809903754230737) })
+2026-12-20T00:34:33.607440Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4848374262870696740) })
+2026-12-20T00:34:33.607660Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4322806605219346104) })
+2026-12-20T00:34:34.409095Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:34:34.412435Z DEBUG gorca_core::present::flow: focus lane msg=WindowActivated { window: NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(4889186300298009930) } }
+2026-12-20T00:34:34.412613Z DEBUG gorca_core::present::flow: focus lane msg=FocusChanged { node: NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(4889187399809638141) } }
+2026-12-20T00:34:34.412631Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-20T00:34:34.412646Z DEBUG gorca_core::browse: what="web_mode" changed=false ev=FocusAway from=Inactive to=Inactive effects=[] subject=
+2026-12-20T00:34:34.413185Z DEBUG gorca_core::present::flow: focus lane msg=FocusChanged { node: NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(4889187399809638141) } }
+2026-12-20T00:34:34.413198Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-20T00:34:34.413211Z DEBUG gorca_core::browse: what="web_mode" changed=false ev=FocusAway from=Inactive to=Inactive effects=[] subject=
+2026-12-20T00:34:34.413225Z DEBUG gorca_core::present::flow: repeated focus event node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(4889187399809638141) } state=Idle unearned=true presented=None
+2026-12-20T00:34:34.415103Z DEBUG gorca_core::present::flow: focus presented node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(4889187399809638141) } states=["enabled", "focusable", "focused", "sensitive", "showing", "visible"] source=MissReply from_cache=false
+2026-12-20T00:34:34.415354Z DEBUG gorca_text: fetch op=Window { node: NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(4889187399809638141) }, around: None, radius: 2048 }
+2026-12-20T00:34:34.416927Z DEBUG gorca_text: window reply base=0 chars=11 len=11 caret=Some(11)
+2026-12-20T00:34:34.532843Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:34:35.775303Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:34:35.821435Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(5169213291806728967) } parent_children=Count(8) kids=8 truncated=false complete=true
+2026-12-20T00:34:35.899326Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:34:36.500640Z DEBUG gorca_daemon::clipboard: clipboard owner watch unavailable; retrying reason="unavailable"
+2026-12-20T00:34:37.142049Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:34:37.266738Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:34:38.509281Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:34:38.633878Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:34:39.876085Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:34:39.920806Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(4889186300298009930) } parent_children=Count(2) kids=2 truncated=false complete=true
+2026-12-20T00:34:39.926181Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(5169214391318357178) } parent_children=Count(2) kids=2 truncated=false complete=true
+2026-12-20T00:34:39.929101Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(5169212192295100756) } parent_children=Count(2) kids=2 truncated=false complete=true
+2026-12-20T00:34:40.000463Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:34:41.243079Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:34:41.366687Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:34:41.502775Z DEBUG gorca_daemon::clipboard: clipboard owner watch unavailable; retrying reason="unavailable"
+2026-12-20T00:34:42.609105Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:34:42.733120Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:34:43.611009Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3657475626487209264) })
+2026-12-20T00:34:43.611156Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3657475626487209264) })
+2026-12-20T00:34:43.611177Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3664249717627292660) })
+2026-12-20T00:34:43.611196Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3657476725998837475) })
+2026-12-20T00:34:43.611213Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3657478925022093897) })
+2026-12-20T00:34:43.611231Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3657477825510465686) })
+2026-12-20T00:34:43.611249Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3657480024533722108) })
+2026-12-20T00:34:43.611442Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3657482223556978530) })
+2026-12-20T00:34:43.611484Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3657482223556978530) })
+2026-12-20T00:34:43.611504Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3657481124045350319) })
+2026-12-20T00:34:43.611626Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3658464087440781728) })
+2026-12-20T00:34:43.611649Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3658471784022179205) })
+2026-12-20T00:34:43.611667Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3657485522091863163) })
+2026-12-20T00:34:43.611823Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3657485522091863163) })
+2026-12-20T00:34:43.611844Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3657484422580234952) })
+2026-12-20T00:34:43.611862Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3658466286464038150) })
+2026-12-20T00:34:43.611880Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3658467385975666361) })
+2026-12-20T00:34:43.612132Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3658465186952409939) })
+2026-12-20T00:34:43.612173Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3657483323068606741) })
+2026-12-20T00:34:43.612193Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3658470684510550994) })
+2026-12-20T00:34:43.612211Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3658469584998922783) })
+2026-12-20T00:34:43.612244Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3658468485487294572) })
+2026-12-20T00:34:43.612271Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3658475082557063838) })
+2026-12-20T00:34:43.612291Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3659459145464123458) })
+2026-12-20T00:34:43.612498Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3659460244975751669) })
+2026-12-20T00:34:43.612520Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3658476182068692049) })
+2026-12-20T00:34:43.612538Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3664239822022638761) })
+2026-12-20T00:34:43.612556Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3664238722511010550) })
+2026-12-20T00:34:43.612574Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3664250817138920871) })
+2026-12-20T00:34:43.612693Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3664250817138920871) })
+2026-12-20T00:34:43.612714Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3664237622999382339) })
+2026-12-20T00:34:43.612732Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3664236523487754128) })
+2026-12-20T00:34:43.612749Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3664243120557523394) })
+2026-12-20T00:34:43.618115Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3659469041068777357) })
+2026-12-20T00:34:43.618227Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3659467941557149146) })
+2026-12-20T00:34:43.618543Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3660310167464169547) })
+2026-12-20T00:34:43.618585Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3660312366487425969) })
+2026-12-20T00:34:43.618605Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3660309067952541336) })
+2026-12-20T00:34:43.618623Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3660311266975797758) })
+2026-12-20T00:34:43.618641Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3660313465999054180) })
+2026-12-20T00:34:43.618659Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3660314565510682391) })
+2026-12-20T00:34:43.618676Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3669027095650923330) })
+2026-12-20T00:34:43.618978Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3669027095650923330) })
+2026-12-20T00:34:43.619019Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3669028195162551541) })
+2026-12-20T00:34:43.619047Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3660301371371143859) })
+2026-12-20T00:34:43.619065Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3660315665022310602) })
+2026-12-20T00:34:43.619083Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3669024896627666908) })
+2026-12-20T00:34:43.619100Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3660300271859515648) })
+2026-12-20T00:34:43.619118Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3669025996139295119) })
+2026-12-20T00:34:43.619135Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3660316764533938813) })
+2026-12-20T00:34:43.619332Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3669020498581154064) })
+2026-12-20T00:34:43.619373Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3669021598092782275) })
+2026-12-20T00:34:43.619392Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3669022697604410486) })
+2026-12-20T00:34:43.619410Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3669033692720692596) })
+2026-12-20T00:34:43.619429Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3669034792232320807) })
+2026-12-20T00:34:43.619449Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3669875918627712997) })
+2026-12-20T00:34:43.619467Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3669023797116038697) })
+2026-12-20T00:34:43.619665Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3659455846929238825) })
+2026-12-20T00:34:43.619706Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3659452548394354192) })
+2026-12-20T00:34:43.619725Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3659453647905982403) })
+2026-12-20T00:34:43.619743Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3659458045952495247) })
+2026-12-20T00:34:43.619761Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3659454747417610614) })
+2026-12-20T00:34:43.619779Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3659456946440867036) })
+2026-12-20T00:34:43.624211Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3669884714720738685) })
+2026-12-20T00:34:43.624281Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3669868222046315520) })
+2026-12-20T00:34:43.624301Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3669883615209110474) })
+2026-12-20T00:34:43.624418Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3669883615209110474) })
+2026-12-20T00:34:43.624441Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3006525160337605718) })
+2026-12-20T00:34:43.624459Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3006526259849233929) })
+2026-12-20T00:34:43.624477Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3006524060825977507) })
+2026-12-20T00:34:43.624494Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3006530657895746773) })
+2026-12-20T00:34:43.624925Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3006530657895746773) })
+2026-12-20T00:34:43.624966Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3006522961314349296) })
+2026-12-20T00:34:43.624986Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3005535599872405043) })
+2026-12-20T00:34:43.625004Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3005536699384033254) })
+2026-12-20T00:34:43.625022Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3006527359360862140) })
+2026-12-20T00:34:43.625039Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3006528458872490351) })
+2026-12-20T00:34:43.625057Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3006533956430631406) })
+2026-12-20T00:34:43.625463Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3006533956430631406) })
+2026-12-20T00:34:43.625506Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3006535055942259617) })
+2026-12-20T00:34:43.625526Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3005534500360776832) })
+2026-12-20T00:34:43.625544Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3006529558384118562) })
+2026-12-20T00:34:43.625562Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3005537798895661465) })
+2026-12-20T00:34:43.625580Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3005538898407289676) })
+2026-12-20T00:34:43.625597Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3005539997918917887) })
+2026-12-20T00:34:43.625615Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3005542196942174309) })
+2026-12-20T00:34:43.625888Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3005543296453802520) })
+2026-12-20T00:34:43.625937Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3005544395965430731) })
+2026-12-20T00:34:43.625958Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3005541097430546098) })
+2026-12-20T00:34:43.625976Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3669871520581200153) })
+2026-12-20T00:34:43.625994Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3669870421069571942) })
+2026-12-20T00:34:43.626011Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3669869321557943731) })
+2026-12-20T00:34:43.626030Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3669873719604456575) })
+2026-12-20T00:34:43.626047Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3669872620092828364) })
+2026-12-20T00:34:43.626065Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(3669874819116084786) })
+2026-12-20T00:34:43.976221Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:34:44.099807Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:34:45.043142Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:34:45.167518Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:34:46.109256Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:34:46.232528Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:34:46.505904Z DEBUG gorca_daemon::clipboard: clipboard owner watch unavailable; retrying reason="unavailable"
+2026-12-20T00:34:47.174240Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:34:47.221631Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(5169211092783472545) } parent_children=Count(2) kids=2 truncated=false complete=true
+2026-12-20T00:34:47.229279Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(5169213291806728967) } parent_children=Count(8) kids=8 truncated=false complete=true
+2026-12-20T00:34:47.297275Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:34:51.508678Z DEBUG gorca_daemon::clipboard: clipboard owner watch unavailable; retrying reason="unavailable"
+2026-12-20T00:34:54.658970Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:34:54.866801Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:34:56.109520Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:34:56.232950Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:34:56.511571Z DEBUG gorca_daemon::clipboard: clipboard owner watch unavailable; retrying reason="unavailable"
+2026-12-20T00:34:57.175190Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:34:57.299309Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:35:01.514048Z DEBUG gorca_daemon::clipboard: clipboard owner watch unavailable; retrying reason="unavailable"
+2026-12-20T00:35:06.110357Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:35:06.234306Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:35:06.519642Z DEBUG gorca_daemon::clipboard: clipboard owner watch unavailable; retrying reason="unavailable"
+2026-12-20T00:35:07.176639Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:35:07.301603Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:35:08.242814Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:35:08.285239Z DEBUG gorca_text: edit event node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(5169206694736959701) } delta=Delete { offset: 0, len: 11, text: Some(LazyText { bytes: 11, field: 0 }) }
+2026-12-20T00:35:08.285561Z DEBUG gorca_text: edit event node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(5169206694736959701) } delta=Insert { offset: 0, len: 14, text: Some(LazyText { bytes: 14, field: 0 }) }
+2026-12-20T00:35:08.285608Z DEBUG gorca_text: edit event node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(4889179703228240664) } delta=Replaced { text: Some(LazyText { bytes: 21, field: 0 }) }
+2026-12-20T00:35:08.366242Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:35:09.610606Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:35:09.654964Z DEBUG gorca_core::review::build: review build round misses=1 ok=1 nodes=0
+2026-12-20T00:35:09.659685Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(4889186300298009930) } parent_children=Count(2) kids=2 truncated=false complete=true
+2026-12-20T00:35:09.659884Z DEBUG gorca_core::review::build: review build round misses=1 ok=1 nodes=1
+2026-12-20T00:35:09.666223Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(5169214391318357178) } parent_children=Count(2) kids=2 truncated=false complete=true
+2026-12-20T00:35:09.668694Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(5169213291806728967) } parent_children=Count(8) kids=8 truncated=false complete=true
+2026-12-20T00:35:09.669096Z DEBUG gorca_core::review::build: review build round misses=2 ok=2 nodes=3
+2026-12-20T00:35:09.674036Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(5169212192295100756) } parent_children=Count(2) kids=2 truncated=false complete=true
+2026-12-20T00:35:09.674157Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(5169211092783472545) } parent_children=Count(2) kids=2 truncated=false complete=true
+2026-12-20T00:35:09.674331Z DEBUG gorca_core::review::build: review build round misses=2 ok=2 nodes=13
+2026-12-20T00:35:09.684890Z DEBUG gorca_core::review::build: review model built lines=11 zones=12 completeness=Complete still_missing=[]
+2026-12-20T00:35:09.733949Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:35:11.522095Z DEBUG gorca_daemon::clipboard: clipboard owner watch unavailable; retrying reason="unavailable"
+2026-12-20T00:35:16.525422Z DEBUG gorca_daemon::clipboard: clipboard owner watch unavailable; retrying reason="unavailable"
+2026-12-20T00:35:21.530318Z DEBUG gorca_daemon::clipboard: clipboard owner watch unavailable; retrying reason="unavailable"
+2026-12-20T00:35:24.274055Z  INFO gorca_daemon::input: input lane statistics keys=134 ambiguous=0 band_forks=0
+2026-12-20T00:35:26.533428Z DEBUG gorca_daemon::clipboard: clipboard owner watch unavailable; retrying reason="unavailable"
+2026-12-20T00:35:27.996856Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:35:28.120540Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:35:29.363099Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:35:29.487137Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:35:30.729110Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:35:30.935805Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:35:31.536800Z DEBUG gorca_daemon::clipboard: clipboard owner watch unavailable; retrying reason="unavailable"
+2026-12-20T00:35:32.178577Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:35:32.384646Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:35:33.627153Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:35:33.832819Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:35:35.075196Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:35:35.280394Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:35:36.522855Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:35:36.541644Z DEBUG gorca_daemon::clipboard: clipboard owner watch unavailable; retrying reason="unavailable"
+2026-12-20T00:35:36.646918Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:35:37.890073Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:35:38.014070Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:35:39.256630Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:35:39.381401Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:35:40.623597Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:35:40.747989Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:35:41.544043Z DEBUG gorca_daemon::clipboard: clipboard owner watch unavailable; retrying reason="unavailable"
+2026-12-20T00:35:44.841125Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:35:44.967147Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:35:46.548428Z DEBUG gorca_daemon::clipboard: clipboard owner watch unavailable; retrying reason="unavailable"
+2026-12-20T00:35:47.261926Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:35:47.471842Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:35:48.714775Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:35:48.921395Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:35:50.163549Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:35:50.286902Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:35:51.529469Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:35:51.550369Z DEBUG gorca_daemon::clipboard: clipboard owner watch unavailable; retrying reason="unavailable"
+2026-12-20T00:35:51.652963Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:35:52.895484Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:35:53.018497Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:35:54.260790Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:35:54.466301Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:35:55.708612Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:35:55.832321Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:35:56.552651Z DEBUG gorca_daemon::clipboard: clipboard owner watch unavailable; retrying reason="unavailable"
+2026-12-20T00:35:57.074220Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:35:57.198023Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:35:58.440902Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:35:58.564595Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:35:59.807353Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:35:59.932266Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:36:01.175389Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:36:01.298320Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:36:01.555127Z DEBUG gorca_daemon::clipboard: clipboard owner watch unavailable; retrying reason="unavailable"
+2026-12-20T00:36:02.541246Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:36:02.665057Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:36:03.907061Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:36:04.030853Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:36:05.273211Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:36:05.396755Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:36:06.558572Z DEBUG gorca_daemon::clipboard: clipboard owner watch unavailable; retrying reason="unavailable"
+2026-12-20T00:36:06.640052Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:36:06.763746Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:36:08.014247Z DEBUG gorca_connector_atspi::connector: application left the bus name=:1.8 app=AppId { connector: ConnectorId(1), serial: 3 }
+2026-12-20T00:36:08.180099Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(5169205595225331490) })
+2026-12-20T00:36:08.180809Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4889181902251497086) })
+2026-12-20T00:36:08.180849Z DEBUG gorca_core::present::flow: focus lane msg=NodeRemoved(NodeKey { app: AppId { connector: ConnectorId(1), serial: 1 }, local: LocalId(4889183001763125297) })
+2026-12-20T00:36:08.206189Z  INFO gorca_daemon: SIGTERM received, shutting down
+2026-12-20T00:36:08.207137Z DEBUG gorca_core::runtime: core shutting down
+2026-12-20T00:36:08.207053Z  INFO gorca_core::runtime: reader text counters text=TextCounters { fetches: 1, fetch_failed: 0, fetch_timeout: 0, window_hits: 0, window_dirty: 5, caret_correlated: 0, caret_held_correlated: 0, caret_absorbed: 0, caret_late: 0, caret_edge: 0, boundary_cues: 0, boundary_said: 0, clipboard_spoken: 0, caret_uncorrelated: 0, typed_echoed: 0, keys_seen: 0, keys_typed: 0, inserted_spoken: 0, insert_held_claimed: 0, inserts_coalesced: 0, delete_held_claimed: 0, erased_spoken: 0, text_flood_coalesced: 0, selection_spoken: 0, sel_fetch_failed: 0, say_all_chunks: 0, say_all_starved: 0, say_all_watchdog: 0, events_dropped: 0, retargets: 0 }
+2026-12-20T00:36:08.207194Z  INFO gorca_core::runtime: reader terminal counters terminal=TermCounters { fetches: 0, fetch_failed: 0, settled_local: 0, resync_mismatch: 0, output_spoken: 0, output_lines_spoken: 0, output_lines_skipped: 0, repaints: 0, typed_echoed: 0, typed_explained: 0, history_read: 0, secret_prompts: 0 } reads=TermReads { started: 0, answered: 0, failed: 0, events_lost: 0, review_syncs: 0, retracked_on_key: 0, protection_reads: 0 }
+2026-12-20T00:36:08.207259Z DEBUG gorca_daemon: task finished task="keyboard-source"
+2026-12-20T00:36:08.207356Z DEBUG gorca_daemon: task finished task="speech-lane"
+2026-12-20T00:36:08.207488Z DEBUG gorca_daemon: task finished task="speech-notices"
+2026-12-20T00:36:08.207507Z DEBUG gorca_daemon: task finished task="speech-failover"
+2026-12-20T00:36:08.207499Z  INFO gorca_connector_atspi::connector: atspi connector stopping
+2026-12-20T00:36:08.207520Z DEBUG gorca_daemon: task finished task="text-progress"
+2026-12-20T00:36:08.207535Z DEBUG gorca_daemon: task finished task="counters"
+2026-12-20T00:36:08.207547Z DEBUG gorca_daemon: task finished task="key-notices"
+2026-12-20T00:36:08.207563Z DEBUG gorca_daemon: task finished task="daemon-requests"
+2026-12-20T00:36:08.207581Z DEBUG gorca_daemon: task finished task="key-pump"
+2026-12-20T00:36:08.207594Z DEBUG gorca_daemon: task finished task="liveness"
+2026-12-20T00:36:08.207687Z DEBUG gorca_daemon: task finished task="config"
+2026-12-20T00:36:08.211671Z  INFO gorca_daemon: core stats=CoreStatsSnapshot { apps_announced: 3, focus_requests: 2, fetch_ok: 1, fetch_timeout: 0, fetch_failed: 0, fetch_refused: 0, stale_dropped: 0, utterances: 80, cues: 0, reader_restarts: 0, coalesced: 1 }
+2026-12-20T00:36:08.211774Z  INFO gorca_daemon: speech lane stats=SpeechStats { spoken: 80, replaced: 0, stale_dropped: 0, replace_slow: 0, superseded: 0, inbox_dropped: 0, muted_dropped: 0, submit_failed: 0, cues_sent: 0, cues_stale: 0, cues_unplayable: 0, cues_dropped: 0 }
+2026-12-20T00:36:08.708688Z DEBUG gorca_daemon: task finished task="atspi-connector" exit=Completed
+2026-12-20T00:36:08.708753Z DEBUG gorca_daemon: task finished task="control1" exit=Completed
+2026-12-20T00:36:08.744221Z  INFO gorca_daemon: gorca stopped

@@ -1,0 +1,12 @@
+[PASS] gui-ru :: [ru] real GUI connects to real daemon -- Общие — Настройки gorca
+[FAIL] gui-ru :: [ru] sidebar/page list matches schema sections (BUG-1: KeyDef.section) -- actual=['Общие', 'Речь', 'Клавиатура и команды', 'Профили', 'Словари', 'Символы', 'Звуки и сигналы', 'Расширения', 'Диагностика', 'Просмотр речи', 'Дополнительно'] expected=['Общие', 'Речь', 'Эхо и редактирование', 'Подробность и оповещения', 'Клавиатура и команды', 'Профили', 'Словари', 'Символы', 'Звуки и сигналы', 'Расширения', 'Текст', 'Режим просмотра', 'Терминал', 'Виртуальные действия', 'Мышь', 'Диагностика', 'Просмотр речи', 'Дополнительно'] missing=['Эхо и редактирование', 'Подробность и оповещения', 'Текст', 'Режим просмотра', 'Терминал', 'Виртуальные действия', 'Мышь'] unexpected=[]
+[PASS] gui-ru :: [ru] sidebar list named/described -- list='Страницы настроек' desc='Выберите страницу настроек. Используйте Alt с цифрой или стр' bad=[] items=['Общие', 'Речь', 'Клавиатура и команды', 'Профили', 'Словари', 'Символы', 'Звуки и сигналы', 'Расширения', 'Диагностика', 'Просмотр речи', 'Дополнительно']
+[PASS] gui-ru :: [ru] search entry accessible name/description -- name='Поиск по настройкам' desc='Фильтровать разделы и настройки; нажмите Enter, чтобы перейти к первом'
+[PASS] gui-ru :: [ru] edit target selector named/described -- role=combo box name='Общие (все приложения)'
+[PASS] gui-ru :: [ru] menu button named/described -- 'Меню' desc='Меню приложения'
+[PASS] gui-ru :: [ru] Save/Revert buttons present -- save=True revert=True
+[PASS] gui-ru :: [ru] status button present and focusable -- name='Состояние: готово'
+[FAIL] gui-ru :: [ru] every GetSchema label and help is exposed in AT-SPI (BUG-1) -- keys=80 missing_labels=59 missing_helps=63 first_missing=['browse.addon_input', 'browse.description_pause', 'browse.mode_default', 'browse.say_all_on_load', 'echo.command_keys', 'echo.inserted_text', 'echo.typed_characters', 'echo.typed_words']
+[PASS] gui-ru :: [ru] rendered claimed/extension/advanced controls have schema help -- ok=['speech.backend', 'speech.output_module', 'ext.ext-test.level', 'keyboard.double_tap_guard_ms'] bad=[]
+[PASS] gui-ru :: [ru] Extensions page lists ext-test from real server -- switch='ext-test, включено' desc='Включить или отключить расширение; после перезапуска.'
+[FAIL] gui-ru :: [ru] interactive nodes on every visited page named and described -- errors=3 first=["[Расширения] undescribed combo box 'a'", "[Расширения] undescribed toggle button 'a'", "[Расширения] undescribed check box 'secret'"]

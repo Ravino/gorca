@@ -1,0 +1,23 @@
+[H7]   cargo test -p gorca-diag -> rc=0
+[H7]   PASS cli_default_diag_ok rc=0 err=
+[H7]   PASS cli_rejects_presentation_flag rc=2 out='' err='gorca: unknown argument `diag: unknown diag option: --with-presentation-log`\n\ngorca - a screen reader for Linux\n\nUSAGE: '
+[H7]   PASS cli_bundle_positive_entries entries=['manifest.toml', 'config/gorca.toml', 'config/keymap.toml', 'versions.toml', 'state/session.toml', 'state/counters.toml', 'crash/report-20261219T101112Z-42.toml', 'extensions.toml', 'journal/gorca.log']
+[H7]   PASS cli_bundle_no_presentation entries=['manifest.toml', 'config/gorca.toml', 'config/keymap.toml', 'versions.toml', 'state/session.toml', 'state/counters.toml', 'crash/report-20261219T101112Z-42.toml', 'extensions.toml', 'journal/gorca.log'] manifest=True
+[H7]   PASS cli_bundle_private_modes bundle=0o600 dir=0o700 modes={'manifest.toml': 384, 'config/gorca.toml': 384, 'config/keymap.toml': 384, 'versions.toml': 384, 'state/session.toml': 384, 'state/counters.toml': 384, 'crash/report-20261219T101112Z-42.toml': 384, 'extensions.toml': 384, 'journal/gorca.log': 384}
+[H7]   PASS cli_bundle_no_secret_or_presentation_leaks hits=[] forbidden=[]
+[H7]   PASS cli_bundle_redacts_and_keeps_journal journal='2026-12-19 gorca: password=<secret>\n2026-12-19 gorca: Authorization: <secret>\n2026-12-19 gorca: {"password": <secret>, "token": <secret>}\n2026-12-19 gorca: healthy line kept\n'
+[H7]   PASS cli_bundle_redacts_home cfg='# near ~/notes\nschema = 2\n[speech]\nrate = 50\n[keymap.global]\n"gorca+t" = "info.window_title"\n'
+[H7]   PASS cli_bundle_invokes_journalctl journalctl args='--user -u gorca.service -o cat -n 2000 --no-pager'
+[H7]   daemon grabbed=True
+[H7]   PASS daemon_fakeapp_focus_spoken grabbed=True speaks=['name, edit, hello world']
+[H7]   say-all spoke=True first=['Line 0000 text', 'Line 0001 text']
+[H7]   PASS daemon_say_all_spoken speaks_after=['Line 0000 text', 'Line 0001 text']
+[H7]   PASS daemon_diag_bundle_written diag_dir=[PosixPath('/dev/shm/gorca-h.tCtJ4b/tmp/m11-h7-daemon-6an2hr3_/state/gorca/diag/gorca-diagnostics-20261219T001833Z.tar.zst')]
+[H7]   PASS daemon_bundle_positive_entries entries=['manifest.toml', 'config/gorca.toml', 'config/keymap.toml', 'versions.toml', 'state/session.toml', 'state/counters.toml', 'crash/report-20261219T120000Z-99.toml', 'extensions.toml', 'journal/gorca.log']
+[H7]   PASS daemon_bundle_no_presentation entries=['manifest.toml', 'config/gorca.toml', 'config/keymap.toml', 'versions.toml', 'state/session.toml', 'state/counters.toml', 'crash/report-20261219T120000Z-99.toml', 'extensions.toml', 'journal/gorca.log'] manifest=True
+[H7]   PASS daemon_bundle_private_modes bundle=0o600 dir=0o700 modes={'manifest.toml': 384, 'config/gorca.toml': 384, 'config/keymap.toml': 384, 'versions.toml': 384, 'state/session.toml': 384, 'state/counters.toml': 384, 'crash/report-20261219T120000Z-99.toml': 384, 'extensions.toml': 384, 'journal/gorca.log': 384}
+[H7]   PASS daemon_bundle_no_secret_or_presentation_leaks hits=[] forbidden=[]
+[H7]   PASS daemon_bundle_redacts_and_keeps_journal journal='2026-12-19 gorca: password=<secret>\n2026-12-19 gorca: Authorization: <secret>\n2026-12-19 gorca: {"password": <secret>, "token": <secret>}\n2026-12-19 gorca: healthy line kept\n'
+[H7]   PASS daemon_bundle_redacts_home cfg='# near ~/notes\nschema = 2\n[speech]\nrate = 50\n'
+[H7]   PASS daemon_bundle_invokes_journalctl journalctl args='--user -u gorca.service -o cat -n 2000 --no-pager'
+[H7]   PASS cargo_diag_tests rc=0

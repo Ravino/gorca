@@ -1,0 +1,89 @@
+=== diag ===
+test probes::tests::probe_captures_stdout ... ok
+test probes::tests::probe_truncates_output_to_cap ... ok
+test probes::tests::collect_versions_fills_build_and_env_fields ... ok
+test probes::tests::probe_kills_child_on_timeout ... ok
+
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/bundle.rs (/dev/shm/gorca-m11-review-target/debug/deps/bundle-3ddc6380e44294b9)
+
+running 6 tests
+test cli_help_and_bad_option ... ok
+test crate_has_no_network_code ... ok
+test bundle_handles_missing_state_and_config_dirs ... ok
+test bundle_without_opt_in_omits_presentation_and_journal ... ok
+test explicit_redactor_home_covers_a_private_session_home ... ok
+test bundle_is_allowlisted_redacted_and_round_trips ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests gorca_diag
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+=== config ===
+test result: ok. 146 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
+
+     Running tests/migration.rs (/dev/shm/gorca-m11-review-target/debug/deps/migration-c6c0cc959680c52a)
+
+running 6 tests
+test v2_round_trips_without_upgrading ... ok
+test future_schema_honours_known_keys_and_refuses_save ... ok
+test report_keys_round_trip_through_overlay ... ok
+test v1_save_upgrades_to_v2_keeping_comments_and_unknown_keys ... ok
+test v1_migrates_in_memory_and_keeps_comments_unknown_and_obsolete_keys ... ok
+test corrupt_oversize_and_bad_schema_files_degrade_to_defaults ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+   Doc-tests gorca_config
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+=== rt ===
+test topology::tests::p_cluster_is_the_biggest_l3_group ... ok
+test wait::tests::futex_wait_times_out_near_the_deadline ... ok
+test watchdog::probe_tests::the_stall_knob_holds_probe_answers_back ... ok
+test watchdog::probe_tests::a_second_probe_while_one_is_outstanding_is_busy ... ok
+test watchdog::tests::idle_lane_is_healthy_however_long_it_waits ... ok
+test watchdog::tests::stall_thresholds ... ok
+test topology::tests::pmu_lists_with_lp_e_without_l3 ... ok
+test pmqos::tests::continuous_holding_is_cut_and_retaken ... ok
+test pmqos::tests::open_and_drop_join_the_thread ... ok
+test watchdog::probe_tests::probe_round_trips_and_times_out ... ok
+test wait::tests::one_bitset_wake_wakes_exactly_the_matching_waiters ... ok
+test pmqos::tests::takes_on_touch_writes_the_target_and_releases_after_the_hold ... ok
+
+test result: ok. 50 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
+
+=== xtask ===
+test legacyrule::tests::a_ported_module_cannot_read_the_legacy_role_states_or_interfaces ... ok
+test legacyrule::tests::bans_apply_only_inside_their_scope ... ok
+test legacyrule::tests::civil_dates_come_out_right ... ok
+test legacyrule::tests::every_use_fails_and_there_is_no_allowlist ... ok
+test legacyrule::tests::extensions_get_no_snapshot_and_no_legacy_data ... ok
+test legacyrule::tests::needles_match_on_identifier_boundaries_and_skip_comments_and_tests ... ok
+test legacyrule::tests::ported_modules_exist ... ok
+test legacyrule::tests::raw_document_text_is_banned_in_the_speech_paths_of_browse ... ok
+test legacyrule::tests::the_meta_field_is_not_the_builder_method ... ok
+test secretrule::tests::a_hand_written_comparison_is_flagged_and_test_code_is_not ... ok
+test hostfeature::tests::the_workspace_obeys_the_rule ... ok
+test strings::tests::braces_in_literals_do_not_confuse_the_item_tracker ... ok
+test strings::tests::literals_are_found_outside_comments_and_chars ... ok
+test strings::tests::only_test_gated_items_are_skipped ... ok
+test strings::tests::prose_has_spaces_capitals_or_non_ascii_letters ... ok
+test cutover::tests::the_checked_in_baseline_covers_every_cut_over_surface ... ok
+test entryrule::tests::the_workspace_obeys_the_rule ... ok
+test cutover::tests::a_baseline_report_must_be_tracked_and_made_on_an_ancestor_of_head ... ok
+test secretrule::tests::the_workspace_obeys_the_rule ... ok
+test envrule::tests::the_workspace_obeys_the_rule ... ok
+test deps::tests::the_real_workspace_satisfies_the_adr_rules ... ok
+test legacyrule::tests::the_workspace_obeys_the_rule ... ok
+
+test result: ok. 69 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+

@@ -1,0 +1,9 @@
+    Finished `release` profile [optimized] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-s17f-target/release/deps/gorca_core-95f737b2b44051e4)
+
+running 1 test
+test review::document::tests::r2_document_first_line_is_fast_and_does_not_hold_a_snapshot ... R2 document first line: p50 135.099µs p99 199.725µs
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1646 filtered out; finished in 0.06s
+

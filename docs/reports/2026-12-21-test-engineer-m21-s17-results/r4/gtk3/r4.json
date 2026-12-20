@@ -1,0 +1,1105 @@
+{
+ "target": "gtk3",
+ "steps": [
+  {
+   "target": "gtk3",
+   "row": "R4-01",
+   "step": "object.current",
+   "spoken": [
+    "Parity gtk 3, Name entry, edit, alpha bravo",
+    "Name entry, edit, alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    8,
+    44
+   ],
+   "first_ms": 8
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-02",
+   "step": "object.next",
+   "spoken": [
+    "Notes text, edit"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    45
+   ],
+   "first_ms": 45
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-03",
+   "step": "object.prev",
+   "spoken": [
+    "Name entry, edit, alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    44
+   ],
+   "first_ms": 44
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-04",
+   "step": "object.parent",
+   "spoken": [
+    "Parity gtk 3, window"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-05",
+   "step": "object.first_child",
+   "spoken": [
+    "panel"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    48
+   ],
+   "first_ms": 48
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-06",
+   "step": "object.next_in_flow",
+   "spoken": [
+    "Close, button"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-07",
+   "step": "object.prev_in_flow",
+   "spoken": [
+    "Parity gtk 3, window"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-16",
+   "step": "setup: mode_next -> object review (#1)",
+   "spoken": [
+    "object review, Parity gtk 3, window"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "first_ms": null,
+   "detail": "review kind set to object before the row"
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-36",
+   "step": "seek: Name entry (+2 next_in_flow)",
+   "spoken": [
+    "Name entry, edit, alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "first_ms": null,
+   "detail": "navigated via object.next_in_flow"
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-36",
+   "step": "text: cur_line",
+   "spoken": [
+    "alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    3
+   ],
+   "first_ms": 3
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-36",
+   "step": "text: next_line",
+   "spoken": [
+    "Bottom"
+   ],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-36",
+   "step": "text: prev_line",
+   "spoken": [
+    "Top"
+   ],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    1
+   ],
+   "first_ms": 1
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-36",
+   "step": "text: cur_word",
+   "spoken": [
+    "alpha"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    1
+   ],
+   "first_ms": 1
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-36",
+   "step": "text: next_char",
+   "spoken": [
+    "l"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-36",
+   "step": "text: where",
+   "spoken": [
+    "line 1, column 2"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    84
+   ],
+   "first_ms": 84
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-36",
+   "step": "seek: Notes text (+1 next_in_flow)",
+   "spoken": [
+    "Notes text, edit"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "first_ms": null,
+   "detail": "navigated via object.next_in_flow"
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-36",
+   "step": "text(notes): cur_line",
+   "spoken": [
+    "alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    4
+   ],
+   "first_ms": 4
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-36",
+   "step": "text(notes): next_line",
+   "spoken": [
+    "charlie delta"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    3
+   ],
+   "first_ms": 3
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-36",
+   "step": "text(notes): prev_line",
+   "spoken": [
+    "alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-36",
+   "step": "text(notes): top",
+   "spoken": [
+    "alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    45
+   ],
+   "first_ms": 45
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-36",
+   "step": "text(notes): bottom",
+   "spoken": [
+    "echo foxtrot"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    45
+   ],
+   "first_ms": 45
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-26",
+   "step": "text: say_all",
+   "spoken": [
+    "echo foxtrot"
+   ],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-11",
+   "step": "seek: Activate me (+1 next_in_flow)",
+   "spoken": [
+    "Activate me, button"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "first_ms": null,
+   "detail": "navigated via object.next_in_flow"
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-11",
+   "step": "review.activate on button",
+   "spoken": [],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "\"[{\\\"t\\\":\\\"Parity gtk3 Activated\\\",\\\"app\\\":\\\"parity_gtk3.py\\\",\\\"f\\\":true}]\"",
+   "at_ms": [],
+   "first_ms": null
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-19",
+   "step": "screen: mode_next from object",
+   "spoken": [
+    "screen review, Activate me button"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    57
+   ],
+   "first_ms": 57
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-19",
+   "step": "screen: cur_line",
+   "spoken": [
+    "Activate me button"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-19",
+   "step": "screen: next_line",
+   "spoken": [
+    "status clicked"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-19",
+   "step": "screen: prev_line",
+   "spoken": [
+    "Activate me button"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-20",
+   "step": "screen: top",
+   "spoken": [
+    "Parity gtk 3 Activated Close button"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    44
+   ],
+   "first_ms": 44
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-20",
+   "step": "screen: bottom",
+   "spoken": [
+    "last visible line"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-21",
+   "step": "screen: cur_word",
+   "spoken": [
+    "last"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    3
+   ],
+   "first_ms": 3
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-21",
+   "step": "screen: next_word",
+   "spoken": [
+    "visible"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-21",
+   "step": "screen: prev_word",
+   "spoken": [
+    "last"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-22",
+   "step": "screen: cur_char",
+   "spoken": [
+    "l"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-22",
+   "step": "screen: next_char",
+   "spoken": [
+    "a"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-22",
+   "step": "screen: prev_char",
+   "spoken": [
+    "l"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-23",
+   "step": "screen: start_of_line",
+   "spoken": [
+    "l"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    44
+   ],
+   "first_ms": 44
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-23",
+   "step": "screen: end_of_line",
+   "spoken": [
+    "e"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-24",
+   "step": "screen: next_page",
+   "spoken": [
+    "Parity gtk 3 Activated Close button"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    44
+   ],
+   "first_ms": 44
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-24",
+   "step": "screen: prev_page",
+   "spoken": [
+    "last visible line"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-25",
+   "step": "screen: above",
+   "spoken": [
+    "Option check check box"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    85
+   ],
+   "first_ms": 85
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-25",
+   "step": "screen: below",
+   "spoken": [
+    "last visible line"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    86
+   ],
+   "first_ms": 86
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-29",
+   "step": "review.where",
+   "spoken": [
+    "line 11, column 1"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    84
+   ],
+   "first_ms": 84
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-29",
+   "step": "review.where x2",
+   "spoken": [
+    "line 11, column 1"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    84
+   ],
+   "first_ms": 84
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-30",
+   "step": "info.caret_where",
+   "spoken": [
+    "object at 27 percent of the window"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-30",
+   "step": "info.caret_where x2",
+   "spoken": [
+    "object at 27 percent of the window"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    44
+   ],
+   "first_ms": 44
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-31",
+   "step": "caret_follows_toggle",
+   "spoken": [
+    "caret follows review off, new profile for parity_gtk3.py. for parity_gtk3.py"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    44
+   ],
+   "first_ms": 44
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-31",
+   "step": "focus_follows_toggle",
+   "spoken": [
+    "review follows focus off"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-26",
+   "step": "say_all",
+   "spoken": [
+    "last visible line"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-26",
+   "step": "say_all abort on key",
+   "spoken": [
+    "last visible line"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "first_ms": 2,
+   "after_stop": [],
+   "detail": "stop_key=ESC after first chunk; speech after stop+150ms=0"
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-27",
+   "step": "read_window",
+   "spoken": [
+    "Parity gtk 3 Activated Close button",
+    "Parity heading",
+    "first visible line",
+    "Name entry edit alpha bravo",
+    "alpha bravo",
+    "charlie delta",
+    "echo foxtrot",
+    "Activate me button",
+    "status clicked",
+    "Option check check box",
+    "last visible line"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43,
+    164,
+    285,
+    406,
+    527,
+    648,
+    769,
+    890,
+    1011,
+    1132,
+    1252
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-28",
+   "step": "start_of_selection",
+   "spoken": [
+    "no selection"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    85
+   ],
+   "first_ms": 85
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-28",
+   "step": "end_of_selection",
+   "spoken": [
+    "no selection"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    84
+   ],
+   "first_ms": 84
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-16",
+   "step": "mode_next cycle",
+   "spoken": [
+    "object review, Name entry, edit, alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-17",
+   "step": "mode_prev cycle",
+   "spoken": [
+    "screen review, Name entry edit alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-38",
+   "step": "copy_mark",
+   "spoken": [
+    "copy start mark set"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-38",
+   "step": "to_mark",
+   "spoken": [
+    "moved to start mark, Name entry edit alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    84
+   ],
+   "first_ms": 84
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-38",
+   "step": "copy (no helper)",
+   "spoken": [
+    "clipboard not available"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    44
+   ],
+   "first_ms": 44
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-12",
+   "step": "desktop root: object.current after parent chain",
+   "spoken": [],
+   "ok": false,
+   "status": "FAIL",
+   "detail": "desktop root not reached after 16 object.parent; last=['No containing object']"
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-19",
+   "step": "desktop: mode_next (screen unavailable)",
+   "spoken": [],
+   "ok": false,
+   "status": "FAIL",
+   "detail": "desktop root not reached after 16 object.parent; last=['No containing object']"
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-13",
+   "step": "desktop: first_child",
+   "spoken": [],
+   "ok": false,
+   "status": "FAIL",
+   "detail": "desktop root not reached after 16 object.parent; last=['No containing object']"
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-13",
+   "step": "desktop: next",
+   "spoken": [],
+   "ok": false,
+   "status": "FAIL",
+   "detail": "desktop root not reached after 16 object.parent; last=['No containing object']"
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-13",
+   "step": "desktop: prev",
+   "spoken": [],
+   "ok": false,
+   "status": "FAIL",
+   "detail": "desktop root not reached after 16 object.parent; last=['No containing object']"
+  },
+  {
+   "target": "gtk3",
+   "row": "R4-08",
+   "step": "to_focus",
+   "spoken": [
+    "Name entry, edit, alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  }
+ ],
+ "load": "4.85 4.73 5.04 2/2830 2723708",
+ "governor": "powersave",
+ "reader": "/tmp/gorca-s17-target/release/gorca",
+ "date": "2026-12-19T23:25:33Z"
+}

@@ -1,0 +1,28 @@
+Traceback (most recent call last):
+  File "<repo>/tests/settings/e2e_control1_gui.py", line 1481, in main
+    fn(report, binary)
+    ~~^^^^^^^^^^^^^^^^
+  File "<repo>/tests/settings/e2e_control1_gui.py", line 1199, in scenario_protocol
+    d.GLib.Variant("(sa(a{sv}))", ("New app", trigger_variants(["newapp"]))))
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3/dist-packages/gi/overrides/GLib.py", line 189, in __new__
+    v = creator._create(format_string, value)
+  File "/usr/lib/python3/dist-packages/gi/overrides/GLib.py", line 150, in _create
+    builder.add_value(self._create(dup, i))
+                      ~~~~~~~~~~~~^^^^^^^^
+  File "/usr/lib/python3/dist-packages/gi/overrides/GLib.py", line 145, in _create
+    builder.add_value(self._create(element_type, i))
+                      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3/dist-packages/gi/overrides/GLib.py", line 150, in _create
+    builder.add_value(self._create(dup, i))
+                      ~~~~~~~~~~~~^^^^^^^^
+  File "/usr/lib/python3/dist-packages/gi/overrides/GLib.py", line 145, in _create
+    builder.add_value(self._create(element_type, i))
+                      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3/dist-packages/gi/overrides/GLib.py", line 150, in _create
+    builder.add_value(self._create(dup, i))
+                      ~~~~~~~~~~~~^^^^^^^^
+  File "/usr/lib/python3/dist-packages/gi/overrides/GLib.py", line 118, in _create
+    return self._LEAF_CONSTRUCTORS[format](value)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^
+TypeError: argument value: Expected GLib.Variant, but got str
