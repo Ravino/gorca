@@ -405,6 +405,7 @@ async fn read_node_raw(
     path: &str,
     dl: Deadline,
     quirks: crate::extras::WebQuirks,
+    actions: bool,
     error_budget: &std::sync::atomic::AtomicUsize,
 ) -> Option<ReadTuple> {
     let lane = app.next_lane();
@@ -438,6 +439,49 @@ async fn read_node_raw(
     if let Some(d) = desc {
         attrs.push(("description".to_owned(), d.to_string()));
     }
+    // The optional reads of the full fetch, for the roles that take part: the default action of
+    // a node that can own a click handler (unknown when the call did not finish, which is not
+    // "no action") and whether an editing host lies above an editable, focusable block.
+    // A paragraph or a heading is read here too (a probe re-reads the ones ahead of the cursor):
+    // its answer replaces the build's `lazy`, so "none" is written down, not left unknown.
+    let lazy = roles::is_lazy_action(role);
+    if actions && (roles::wants_action(role) || lazy) {
+        let none = || {
+            lazy.then(|| {
+                (
+                    "default-action".to_owned(),
+                    web_attrs::ACTION_NONE.to_owned(),
+                )
+            })
+        };
+        match app
+            .call(app.next_lane(), dl, path, ACTION, "GetName", &(0i32,))
+            .await
+        {
+            Ok(m) => match wire::parse_string(m.body().data().bytes()) {
+                Ok("") => attrs.extend(none()),
+                Ok(a) => attrs.push(("default-action".to_owned(), a.to_owned())),
+                Err(_) => attrs.push((
+                    "default-action".to_owned(),
+                    web_attrs::ACTION_UNREAD.to_owned(),
+                )),
+            },
+            Err(e) if crate::fetch::is_unknown(&e) => attrs.push((
+                "default-action".to_owned(),
+                web_attrs::ACTION_UNREAD.to_owned(),
+            )),
+            Err(_) => attrs.extend(none()),
+        }
+    }
+    let editable_focusable =
+        (1u64 << roles::state_bit::EDITABLE) | (1u64 << roles::state_bit::FOCUSABLE);
+    if actions
+        && roles::is_host_candidate(role)
+        && state & editable_focusable == editable_focusable
+        && crate::fetch::parent_is_editable(app, app.next_lane(), path, dl).await
+    {
+        attrs.push(("editable-inside".to_owned(), "true".to_owned()));
+    }
     let invalid = state & (1u64 << roles::state_bit::INVALID_ENTRY) != 0;
     let mut target = None;
     if invalid
@@ -452,6 +496,54 @@ async fn read_node_raw(
     }
     Some((role, state, name, attrs, target))
 }
+
+/// [`read_node_raw`] of many objects with a window of in-flight reads. A free function of owned
+/// arguments, so a refresh can run it on a task of its own.
+async fn read_many(
+    app: Arc<AppConn>,
+    targets: Vec<(SrcNodeId, String)>,
+    timeout: Duration,
+    quirks: crate::extras::WebQuirks,
+    actions: bool,
+) -> Vec<(SrcNodeId, Option<ReadTuple>)> {
+    let targets = Arc::new(targets);
+    let cursor = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let error_budget = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let workers = (app.lanes() * 4).min(targets.len()).max(1);
+    let mut tasks = Vec::with_capacity(workers);
+    for _ in 0..workers {
+        let app = Arc::clone(&app);
+        let targets = Arc::clone(&targets);
+        let cursor = Arc::clone(&cursor);
+        let error_budget = Arc::clone(&error_budget);
+        tasks.push(tokio::spawn(async move {
+            let mut out = Vec::new();
+            loop {
+                let k = cursor.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some((id, path)) = targets.get(k) else {
+                    break;
+                };
+                let dl = Deadline(Instant::now() + timeout);
+                out.push((
+                    *id,
+                    read_node_raw(&app, path, dl, quirks, actions, &error_budget).await,
+                ));
+            }
+            out
+        }));
+    }
+    let mut all = Vec::with_capacity(targets.len());
+    for t in tasks {
+        if let Ok(v) = t.await {
+            all.extend(v);
+        }
+    }
+    all
+}
+
+/// What a retry task read: the node, its re-read (`None`: the call failed) and its text when the
+/// text tier is on.
+type RetryRead = (SrcNodeId, Option<ReadTuple>, Option<Arc<str>>);
 
 /// The URL of the document: `Document.GetAttributes` carries `DocURL` (Gecko) or `URI` (Blink).
 /// One call under a one-second deadline (the first block waits for it, so the scope can open
@@ -482,6 +574,7 @@ async fn fetch_doc_url(app: &AppConn, root: &str) -> Option<Arc<str>> {
 }
 
 /// Mutable per-document state of the running source.
+#[allow(clippy::struct_excessive_bools)]
 struct Live {
     /// The rectangle request in flight (label inference); a newer one aborts it.
     extents_task: Option<tokio::task::JoinHandle<()>>,
@@ -503,6 +596,8 @@ struct Live {
     wake: wake::WakePlan,
     /// The burst was too big to refresh piecemeal: the loop starts a background resync (B-1).
     resync_wanted: bool,
+    /// The URL must be read again (a navigation); taken by the main loop.
+    url_refetch: bool,
     /// Frontier leaves whose `GetTree` was heavy (B-3), handed to the next fetch.
     heavy: std::collections::HashSet<String>,
     /// A background refetch runs: incremental updates keep being applied (review F-1) and the
@@ -511,6 +606,33 @@ struct Live {
     flight_active: bool,
     touched: std::collections::HashSet<PathKey>,
     touched_overflow: bool,
+    /// Attempts made so far to finish the optional reads of a node whose first read did not
+    /// finish. A node that used them all is "none" until a real event on it (or a new document)
+    /// clears the entry: a hung or hostile page cannot keep the source reading forever.
+    unread: HashMap<PathKey, u8>,
+    /// The retry of unfinished reads in flight. It reads on a task of its own and the loop applies
+    /// the result, so a hung node never holds up a refresh, a request or an event.
+    retry_task: Option<tokio::task::JoinHandle<Vec<RetryRead>>>,
+}
+
+/// Attempts after the first read before an unread node is left alone.
+const MAX_UNREAD_RETRIES: u8 = 3;
+/// First backoff before a retry; it doubles with every attempt.
+const UNREAD_BACKOFF: Duration = Duration::from_millis(500);
+/// Owners one probe re-reads at most.
+const PROBE_OWNERS: usize = 16;
+/// Retries one refresh takes (a page full of hung nodes is read a few at a time).
+const MAX_RETRY_BATCH: usize = 16;
+
+/// Schedule the next attempt for `key`, or stop when the attempts are used up.
+fn schedule_unread(live: &mut Live, key: PathKey, now: Instant) {
+    let tries = live.unread.entry(key).or_insert(0);
+    if *tries >= MAX_UNREAD_RETRIES {
+        return;
+    }
+    *tries += 1;
+    let due = now + UNREAD_BACKOFF * (1u32 << (*tries - 1));
+    live.dirty.note_retry(key, due);
 }
 
 /// Most nodes remembered as touched during one refetch; beyond it the refetch runs again.
@@ -540,6 +662,10 @@ struct Pusher {
     /// The document's URL (`Document.GetAttributes`, `DocURL` or `URI`): reported to the doc actor
     /// right after every `Reset`, where plugins scoped to a site match it (ADR-0026 K2).
     url: Option<Arc<str>>,
+    /// The navigation id of the last `Reset`. The URL belongs to one navigation: a `Reset` of
+    /// another one drops it, and it is read again (ADR-0031 SC-2: a scope reopens only when the
+    /// new document's URL is known).
+    nav: Option<u64>,
 }
 
 impl Pusher {
@@ -549,11 +675,23 @@ impl Pusher {
             None => deltas,
         };
         for d in deltas {
-            let reset = matches!(d, DocDelta::Reset { .. });
+            let reset_nav = match &d {
+                DocDelta::Reset { nav_id, .. } => {
+                    if self.nav.is_some_and(|n| n != *nav_id) {
+                        self.url = None;
+                    }
+                    self.nav = Some(*nav_id);
+                    Some(*nav_id)
+                }
+                _ => None,
+            };
             sink.push(d);
-            if reset && let Some(url) = &self.url {
+            if let Some(nav_id) = reset_nav
+                && let Some(url) = &self.url
+            {
                 sink.push(DocDelta::Hint(DocHint::RouteChanged {
                     url: Arc::clone(url),
+                    nav_id,
                 }));
             }
         }
@@ -562,12 +700,22 @@ impl Pusher {
     }
 }
 
+fn upserts_batch(nodes: Vec<SrcNode>) -> Vec<DocDelta> {
+    vec![DocDelta::Upsert(nodes)]
+}
+
 /// Remember the transport keys of a fetched document for event routing.
 fn register_locals(live: &mut Live, doc: &FetchedDoc) {
     for (n, k) in doc.block.nodes.iter().zip(&doc.keys) {
         if let Some(l) = n.local {
             live.locals.insert(l, *k);
         }
+    }
+    // A node whose optional reads did not finish is unknown, not "no action": it is re-read like
+    // any node whose read failed (the dirty set drives the next refresh).
+    let now = Instant::now();
+    for k in &doc.unread {
+        schedule_unread(live, *k, now);
     }
 }
 
@@ -625,6 +773,9 @@ fn note(live: &mut Live, e: &AtspiEvent) {
         live.root_errors = ROOT_ERROR_LIMIT;
     }
     live.dirty.note(e);
+    // A real event on the node ends the retry budget of an unfinished read: the page is alive.
+    live.unread.remove(&e.path);
+    live.dirty.cancel_retry(e.path);
     // The text an invalid field shows lives in another node (`aria-errormessage`): when that
     // node's text or name changes, the fields are re-read too.
     if matches!(
@@ -708,7 +859,22 @@ fn net_effect(deltas: Vec<DocDelta>) -> Vec<DocDelta> {
 /// Root list failures before the source gives up the document.
 const ROOT_ERROR_LIMIT: u32 = 3;
 
+/// The URL read job: the navigation id it was started for and its handle.
+type UrlJob = (u64, tokio::task::JoinHandle<Option<Arc<str>>>);
+
 impl AtspiDocSource {
+    /// Start reading the document URL for the current navigation id.
+    fn start_url_job(&self) -> Option<UrlJob> {
+        self.config.report_url.then(|| {
+            let (app, root) = (Arc::clone(&self.app), self.root_path.clone());
+            let nav = self.config.nav_id;
+            (
+                nav,
+                tokio::spawn(async move { fetch_doc_url(&app, &root).await }),
+            )
+        })
+    }
+
     async fn run(mut self, mut ctx: DocSourceCtx) -> Result<(), SourceError> {
         let mut live = Live {
             extents_task: None,
@@ -728,23 +894,24 @@ impl AtspiDocSource {
                 }),
                 batch: 0,
                 url: None,
+                nav: None,
             },
             locals: HashMap::new(),
             activity: Activity::Awake,
             wake: wake::WakePlan::default(),
             resync_wanted: false,
+            url_refetch: false,
             heavy: std::collections::HashSet::new(),
             flight_active: false,
             touched: std::collections::HashSet::new(),
             touched_overflow: false,
+            unread: HashMap::new(),
+            retry_task: None,
         };
         let mut flight: Option<Flight> = None;
-        // The URL is read beside the build; its answer is reported as a hint when it comes.
-        let mut url_job: Option<tokio::task::JoinHandle<Option<Arc<str>>>> =
-            self.config.report_url.then(|| {
-                let (app, root) = (Arc::clone(&self.app), self.root_path.clone());
-                tokio::spawn(async move { fetch_doc_url(&app, &root).await })
-            });
+        // The URL is read beside the build; its answer is reported as a hint when it comes,
+        // carrying the navigation id it was read for.
+        let mut url_job: Option<UrlJob> = self.start_url_job();
 
         // Build. A failed block fetch is the one hard error: nothing to mirror.
         let t_attach = Instant::now();
@@ -825,6 +992,10 @@ impl AtspiDocSource {
                 .await
                 .map_err(|e| map_fetch(&e))?;
                 self.config.nav_id += 1;
+                if let Some((_, h)) = url_job.take() {
+                    h.abort();
+                }
+                url_job = self.start_url_job();
                 self.finish_build(&mut live, &ctx, &[&doc], t_attach, true);
             }
         }
@@ -844,17 +1015,26 @@ impl AtspiDocSource {
                 () = ctx.shutdown.cancelled() => return Ok(()),
                 url = async {
                     match url_job.as_mut() {
-                        Some(h) => h.await,
+                        Some((nav, h)) => Some((*nav, h.await)),
                         None => std::future::pending().await,
                     }
                 }, if url_job.is_some() => {
                     url_job = None;
-                    if let Ok(Some(u)) = url {
-                        live.out.url = Some(Arc::clone(&u));
-                        live.out.emit(
-                            &ctx.sink,
-                            vec![DocDelta::Hint(DocHint::RouteChanged { url: u })],
-                        );
+                    if let Some((nav, Ok(Some(u)))) = url {
+                        if nav == self.config.nav_id {
+                            live.out.url = Some(Arc::clone(&u));
+                            live.out.emit(
+                                &ctx.sink,
+                                vec![DocDelta::Hint(DocHint::RouteChanged {
+                                    url: u,
+                                    nav_id: nav,
+                                })],
+                            );
+                        } else {
+                            // The answer belongs to an older navigation: read it again for
+                            // the current one.
+                            url_job = self.start_url_job();
+                        }
                     }
                 }
                 req = ctx.requests.recv() => {
@@ -869,6 +1049,12 @@ impl AtspiDocSource {
                 }, if flight.is_some() => {
                     if let Some(f) = flight.take() {
                         self.finish_flight(&mut live, &ctx, &mut flight, f, res).await;
+                    }
+                    if std::mem::take(&mut live.url_refetch) {
+                        if let Some((_, h)) = url_job.take() {
+                            h.abort();
+                        }
+                        url_job = self.start_url_job();
                     }
                     if live.root_errors >= ROOT_ERROR_LIMIT {
                         return Err(SourceError::Detached);
@@ -905,6 +1091,17 @@ impl AtspiDocSource {
                             }
                         }
                         None => events_open = false,
+                    }
+                }
+                reads = async {
+                    match live.retry_task.as_mut() {
+                        Some(t) => t.await,
+                        None => std::future::pending().await,
+                    }
+                }, if live.retry_task.is_some() => {
+                    live.retry_task = None;
+                    if let Ok(reads) = reads {
+                        self.apply_retries(&mut live, &ctx, reads);
                     }
                 }
                 () = sleep, if live.activity == Activity::Awake => {
@@ -956,6 +1153,11 @@ impl AtspiDocSource {
             get_tree_ms = ms(timings.get_tree),
             roles_ms = ms(timings.roles),
             states_ms = ms(timings.states),
+            state_calls = timings.state_calls,
+            optional_ms = ms(timings.optional),
+            action_calls = timings.action_calls,
+            host_state_calls = timings.host_state_calls,
+            unread = timings.unread,
             text_ms = ms(timings.text),
             assemble_ms = ms(timings.assemble),
             heaviest_get_tree_ms = ms(timings.heaviest_get_tree),
@@ -1060,41 +1262,14 @@ impl AtspiDocSource {
         &self,
         targets: Vec<(SrcNodeId, String)>,
     ) -> Vec<(SrcNodeId, Option<ReadTuple>)> {
-        let targets = Arc::new(targets);
-        let cursor = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let error_budget = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let quirks = self.config.fetch.quirks;
-        let workers = (self.app.lanes() * 4).min(targets.len()).max(1);
-        let mut tasks = Vec::with_capacity(workers);
-        for _ in 0..workers {
-            let app = Arc::clone(&self.app);
-            let targets = Arc::clone(&targets);
-            let cursor = Arc::clone(&cursor);
-            let error_budget = Arc::clone(&error_budget);
-            let timeout = self.config.call_timeout;
-            tasks.push(tokio::spawn(async move {
-                let mut out = Vec::new();
-                loop {
-                    let k = cursor.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    let Some((id, path)) = targets.get(k) else {
-                        break;
-                    };
-                    let dl = Deadline(Instant::now() + timeout);
-                    out.push((
-                        *id,
-                        read_node_raw(&app, path, dl, quirks, &error_budget).await,
-                    ));
-                }
-                out
-            }));
-        }
-        let mut all = Vec::with_capacity(targets.len());
-        for t in tasks {
-            if let Ok(v) = t.await {
-                all.extend(v);
-            }
-        }
-        all
+        read_many(
+            Arc::clone(&self.app),
+            targets,
+            self.config.call_timeout,
+            self.config.fetch.quirks,
+            self.config.fetch.optional_reads,
+        )
+        .await
     }
 
     async fn read_text(&self, path: &str) -> Option<Arc<str>> {
@@ -1222,6 +1397,9 @@ impl AtspiDocSource {
             note(live, &e);
         }
         let taken = live.dirty.take();
+        // Unfinished optional reads come back a few at a time, at their backoff times; they are
+        // not events and never count toward the resync threshold below.
+        let retries = live.dirty.take_retry(Instant::now(), MAX_RETRY_BATCH);
         if live.flight_active {
             for path in taken.map.keys() {
                 if live.touched.len() >= MAX_TOUCHED {
@@ -1306,6 +1484,19 @@ impl AtspiDocSource {
                     .and_then(|p| live.paths.path_of(p))
                     .map(|p| gorca_dbus::drain::local_id(&p));
                 let (node, info) = self.node_from_read(id, read, None, false, local);
+                // An unfinished action read stays unknown: try again, a bounded number of times
+                // with backoff, never as an event (no resync, no quiet period).
+                if let Some(k) = live.ident.path_of(id) {
+                    if node
+                        .rec
+                        .as_ref()
+                        .is_some_and(|r| r.notes.contains(gorca_model::sem::Notes::ACTION_UNREAD))
+                    {
+                        schedule_unread(live, k, Instant::now());
+                    } else {
+                        live.unread.remove(&k);
+                    }
+                }
                 let parent = live.ident.parent_of(id).unwrap_or(id);
                 by_parent.entry(parent).or_default().push((id, node, info));
             }
@@ -1425,6 +1616,106 @@ impl AtspiDocSource {
         rec.pushed_at = Instant::now();
         self.metrics.push(rec);
         live.batch += 1;
+        // The real updates are out: only now do the unfinished reads get their turn.
+        self.start_retries(live, retries);
+    }
+
+    /// Start the retry of unfinished reads on a task of its own (one at a time; what cannot start
+    /// now waits for its next turn). The loop applies the answer in [`Self::apply_retries`].
+    fn start_retries(&self, live: &mut Live, keys: Vec<PathKey>) {
+        if keys.is_empty() {
+            return;
+        }
+        if live.retry_task.is_some() {
+            let later = Instant::now() + UNREAD_BACKOFF;
+            for k in keys {
+                live.dirty.note_retry(k, later);
+            }
+            return;
+        }
+        let targets: Vec<(SrcNodeId, String)> = keys
+            .iter()
+            .filter_map(|k| {
+                let id = live.ident.id_of(*k)?;
+                Some((id, live.paths.path_of(*k)?))
+            })
+            .collect();
+        if targets.is_empty() {
+            return;
+        }
+        let app = Arc::clone(&self.app);
+        let (timeout, quirks, actions) = (
+            self.config.call_timeout,
+            self.config.fetch.quirks,
+            self.config.fetch.optional_reads,
+        );
+        let want_text = self.config.fetch.text == TextPolicy::All;
+        live.retry_task = Some(tokio::spawn(async move {
+            let paths: HashMap<SrcNodeId, String> = targets.iter().cloned().collect();
+            let reads = read_many(Arc::clone(&app), targets, timeout, quirks, actions).await;
+            let mut out = Vec::with_capacity(reads.len());
+            for (id, read) in reads {
+                let mut text = None;
+                if want_text
+                    && read.is_some()
+                    && let Some(p) = paths.get(&id)
+                    && let Ok(m) = app
+                        .call(
+                            app.next_lane(),
+                            Deadline(Instant::now() + timeout),
+                            p,
+                            TEXT,
+                            "GetText",
+                            &(0i32, -1i32),
+                        )
+                        .await
+                {
+                    text = wire::parse_string(m.body().data().bytes())
+                        .ok()
+                        .map(Arc::<str>::from);
+                }
+                out.push((id, read, text));
+            }
+            out
+        }));
+    }
+
+    /// Apply what the retry task read: nodes that answered now are pushed; one that is still
+    /// unread uses up another attempt.
+    fn apply_retries(&self, live: &mut Live, ctx: &DocSourceCtx, reads: Vec<RetryRead>) {
+        let want_text = self.config.fetch.text == TextPolicy::All;
+        let mut upserts: Vec<SrcNode> = Vec::new();
+        for (id, read, text) in reads {
+            let Some(read) = read else { continue };
+            let Some(key) = live.ident.path_of(id) else {
+                continue;
+            };
+            let local = live
+                .paths
+                .path_of(key)
+                .map(|p| gorca_dbus::drain::local_id(&p));
+            let (mut node, info) = self.node_from_read(id, read, None, false, local);
+            if node
+                .rec
+                .as_ref()
+                .is_some_and(|r| r.notes.contains(gorca_model::sem::Notes::ACTION_UNREAD))
+            {
+                schedule_unread(live, key, Instant::now());
+            } else {
+                live.unread.remove(&key);
+            }
+            live.ident.set_info(id, info);
+            // An Upsert must not clear the text: with the text tier on, a node whose text did not
+            // come is left as it is.
+            if want_text {
+                let Some(t) = text else { continue };
+                node.text = Some(t);
+            }
+            upserts.push(node);
+        }
+        if !upserts.is_empty() {
+            live.out.emit(&ctx.sink, upserts_batch(upserts));
+        }
     }
 
     async fn refresh_children(
@@ -1510,6 +1801,9 @@ impl AtspiDocSource {
         } else {
             live.ident.load(doc);
             self.config.nav_id += 1;
+            // A new document root is a navigation: the URL is read again before it is reported.
+            live.out.url = None;
+            live.url_refetch = true;
             deltas.extend(
                 doc.block
                     .clone()
@@ -1677,6 +1971,14 @@ impl AtspiDocSource {
                 let r = self
                     .text(live, node, range.start, range.end, deadline)
                     .await;
+                let _ = reply.send(r);
+            }
+            DocRequest::ProbeActions {
+                nodes,
+                deadline,
+                reply,
+            } => {
+                let r = self.probe_actions(live, ctx, nodes, deadline).await;
                 let _ = reply.send(r);
             }
             DocRequest::Action {
@@ -1905,6 +2207,157 @@ impl AtspiDocSource {
             .map_err(|e| SourceError::Protocol(e.to_string()))
     }
 
+    /// Read the default action of `nodes` now: the paragraphs and headings the clickable quick
+    /// navigation is about to look at (one `GetName` each, pipelined). A node that owns a click
+    /// handler is re-read and pushed as a batch (few of them); the rest are named in the reply,
+    /// so the mirror need not be rewritten for thousands of "none". The reply comes after the
+    /// push, so the document actor can publish it before it tells the Reader.
+    async fn probe_actions(
+        &self,
+        live: &mut Live,
+        ctx: &DocSourceCtx,
+        nodes: Vec<SrcNodeId>,
+        deadline: Deadline,
+    ) -> Result<Vec<SrcNodeId>, SourceError> {
+        let targets: Arc<Vec<(SrcNodeId, String)>> = Arc::new(
+            nodes
+                .iter()
+                .filter_map(|id| {
+                    live.ident
+                        .path_of(*id)
+                        .and_then(|p| live.paths.path_of(p))
+                        .map(|p| (*id, p))
+                })
+                .collect(),
+        );
+        let cursor = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let call_timeout = self.config.call_timeout;
+        let mut tasks = Vec::new();
+        for _ in 0..(self.app.lanes() * 8).min(targets.len()).max(1) {
+            let (app, targets, cursor) = (
+                Arc::clone(&self.app),
+                Arc::clone(&targets),
+                Arc::clone(&cursor),
+            );
+            tasks.push(tokio::spawn(async move {
+                let mut out: Vec<(SrcNodeId, bool)> = Vec::new();
+                loop {
+                    let k = cursor.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some((id, path)) = targets.get(k) else {
+                        break;
+                    };
+                    let now = Instant::now();
+                    if deadline.expired(now) {
+                        break;
+                    }
+                    let dl = Deadline((now + call_timeout).min(deadline.0));
+                    let owner = match app
+                        .call(app.next_lane(), dl, path, ACTION, "GetName", &(0i32,))
+                        .await
+                    {
+                        Ok(m) => wire::parse_string(m.body().data().bytes()) == Ok("click"),
+                        // No answer or "no action": it is not known to own a handler. The scan
+                        // goes on; an owner the page shows later is found when it is re-read.
+                        Err(_) => false,
+                    };
+                    out.push((*id, owner));
+                }
+                out
+            }));
+        }
+        // Owners in the order asked (nearest first), at most [`PROBE_OWNERS`]: the press needs the
+        // first one in its direction; the others stay unknown and are found by the next press.
+        let mut owner_ids: HashSet<SrcNodeId> = HashSet::new();
+        let mut none: Vec<SrcNodeId> = Vec::new();
+        for t in tasks {
+            for (id, owner) in t.await.unwrap_or_default() {
+                if owner {
+                    owner_ids.insert(id);
+                } else {
+                    none.push(id);
+                }
+            }
+        }
+        let owners: Vec<(SrcNodeId, String)> = targets
+            .iter()
+            .filter(|(id, _)| owner_ids.contains(id))
+            .take(PROBE_OWNERS)
+            .cloned()
+            .collect();
+        if !owners.is_empty() {
+            // Everything below is bound by what is left of the deadline, text included: the
+            // request loop is waiting, and so are the document's refreshes and Enter.
+            let left = deadline.0.saturating_duration_since(Instant::now());
+            let reads =
+                tokio::time::timeout(left.max(Duration::from_millis(1)), self.read_nodes(owners))
+                    .await
+                    .map_err(|_| SourceError::Timeout)?;
+            let mut upserts: Vec<SrcNode> = Vec::new();
+            let mut staged: Vec<(SrcNode, Option<String>)> = Vec::new();
+            for (id, read) in reads {
+                let Some(read) = read else { continue };
+                let path = live.ident.path_of(id).and_then(|p| live.paths.path_of(p));
+                let local = path.as_ref().map(|p| gorca_dbus::drain::local_id(p));
+                let (node, info) = self.node_from_read(id, read, None, false, local);
+                live.ident.set_info(id, info);
+                staged.push((node, path));
+            }
+            // With the text tier on an Upsert must not clear the text: read it again, pipelined,
+            // each call bound by the remaining deadline. An owner whose text did not come in time
+            // is not pushed (it stays unknown and the next press asks again).
+            if self.config.fetch.text == TextPolicy::All {
+                let dl = Deadline((Instant::now() + self.config.call_timeout).min(deadline.0));
+                let mut jobs = Vec::new();
+                for (_, path) in &staged {
+                    let (app, path) = (Arc::clone(&self.app), path.clone());
+                    jobs.push(tokio::spawn(async move {
+                        let path = path?;
+                        let m = app
+                            .call(app.next_lane(), dl, &path, TEXT, "GetText", &(0i32, -1i32))
+                            .await
+                            .ok()?;
+                        wire::parse_string(m.body().data().bytes())
+                            .ok()
+                            .map(Arc::<str>::from)
+                    }));
+                }
+                for ((mut node, _), job) in staged.into_iter().zip(jobs) {
+                    if let Ok(Some(t)) = job.await {
+                        node.text = Some(t);
+                        upserts.push(node);
+                    }
+                }
+            } else {
+                upserts.extend(staged.into_iter().map(|(n, _)| n));
+            }
+            if !upserts.is_empty() {
+                live.out.emit(&ctx.sink, vec![DocDelta::Upsert(upserts)]);
+            }
+        }
+        Ok(none)
+    }
+
+    /// Whether the engine names a default action for the object. A read that did not finish
+    /// says yes: a slow answer must never turn a working Enter into a silent one. An object
+    /// that no longer exists is `Gone`, so the caller may re-resolve it.
+    async fn has_usable_action(
+        &self,
+        lane: usize,
+        path: &str,
+        deadline: Deadline,
+    ) -> Result<bool, SourceError> {
+        match self
+            .app
+            .call(lane, deadline, path, ACTION, "GetName", &(0i32,))
+            .await
+        {
+            Ok(m) => Ok(wire::parse_string(m.body().data().bytes())
+                .map_or(true, |n| !matches!(n, "" | "doDefault" | "none"))),
+            Err(e) if matches!(map_target_err(&e), SourceError::Gone) => Err(SourceError::Gone),
+            Err(e) => Ok(crate::fetch::is_unknown(&e)),
+        }
+    }
+
     async fn action(
         &self,
         live: &Live,
@@ -1933,6 +2386,13 @@ impl AtspiDocSource {
             }
             DocAction::ReleaseField => return self.release_field(live, &path, deadline).await,
             DocAction::Click | DocAction::ClickAnnounced { .. } => {
+                // Enter acts on the innermost object at the cursor, which is often plain text
+                // under a click owner (a descendant says `clickAncestor`, and the engine
+                // dispatches the click on THAT element). An object the engine gives no action
+                // is not clicked: Gecko would refuse anyway, Blink would click it for nothing.
+                if !self.has_usable_action(lane, &path, deadline).await? {
+                    return Err(SourceError::Refused);
+                }
                 self.app
                     .call(lane, deadline, &path, ACTION, "DoAction", &(0i32,))
                     .await
@@ -2557,5 +3017,44 @@ mod selection_tests {
         img.end_on_object = true;
         assert_eq!(gecko_range(&img), 0..6);
         assert_eq!(gecko_range(&sp(6..24, false, false, false)), 6..24);
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod audit_12bc {
+    use super::*;
+
+    /// ADR-0031 SC-2 (reviewer probe): a scope reopens "only when the new URL is known". After
+    /// a navigation reset (a new `nav_id`, `apply_resync`'s "changed document root" branch) the
+    /// pusher repeats the URL it cached for the *previous* document right after the `Reset`, in
+    /// the same batch as the new page's rows, and the URL is never re-read. The fuse stage then
+    /// opens a third-party scope for the old origin over the new page.
+    #[test]
+    fn a_navigation_reset_does_not_repeat_the_old_url() {
+        let (sink, mut rx) = gorca_doc_source_api::delta_channel(64);
+        let mut p = Pusher {
+            runs: None,
+            batch: 0,
+            url: Some(Arc::from("http://127.0.0.1:8080/old")),
+            nav: Some(1),
+        };
+        p.emit(
+            &sink,
+            vec![DocDelta::Reset {
+                root: SrcNodeId(7),
+                nav_id: 2,
+            }],
+        );
+        let mut urls = Vec::new();
+        while let Ok(d) = rx.deltas.try_recv() {
+            if let DocDelta::Hint(DocHint::RouteChanged { url, .. }) = d {
+                urls.push(url.to_string());
+            }
+        }
+        assert!(
+            urls.is_empty(),
+            "the old document's URL was reported for the new one: {urls:?}"
+        );
     }
 }
