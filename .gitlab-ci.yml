@@ -1,0 +1,231 @@
+# gorca GitLab CI: check -> build -> package -> release.
+#
+# Runner requirements (tag `linux`):
+#   - x86_64 Linux, Debian 13-like toolchain, no live desktop session (tests start their own
+#     private dbus-daemon/p2p sockets; tools/release/ci-env.sh unsets desktop/bus variables).
+#   - Rust 1.99+ (stable) with rustfmt, clippy, rust-src (reproducible plugin package
+#     digests), the wasm32-wasip2 target and the x86_64-unknown-linux-musl target, either from
+#     the runner's rustup ($HOME/.cargo/bin) or a pre-provisioned project `.toolchain/`.
+#   - clang + lld (`.cargo/config.toml` links with clang + `-fuse-ld=lld`), musl-tools (musl
+#     C compiler for wasmtime helpers/zstd-sys) and upx-ucl (portable static-musl binary is
+#     packed with UPX), git, tar/gzip/coreutils, and dbus-daemon (Debian: dbus) for the
+#     Control1/real-bus tests. gorca-diag compiles vendored static zstd, so pkg-config and
+#     libzstd-dev are no longer needed. Optional dbus-broker + systemd-socket-activate enable
+#     the dbus-broker fixture; without them those tests skip.
+#   - Debian packages: build-essential clang lld musl-tools upx-ucl git dbus tar gzip
+#     coreutils ca-certificates. Python 3 and the GTK/libadwaita/PyGObject/dbus packages are
+#     runtime dependencies of the settings app on the target, not build dependencies.
+#   - The runner may use a shell or docker executor; the job workspace needs room for the
+#     cargo target cache (several GB). Adjust CARGO_BUILD_JOBS / RUST_TEST_THREADS below to
+#     the runner's cores/RAM (the defaults are conservative for a 4-core, 8 GB runner).
+#
+# No credentials, registry tokens, remotes or secrets are stored in this file. Nothing is
+# pushed or uploaded automatically; the release job is manual and only exists on tag pipelines.
+# The first public push and history cleanup remain manual (docs/release/pre-publish.md and
+# tools/release/public-export.sh).
+stages:
+  - check
+  - build
+  - package
+  - release
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+      when: never
+    - if: '$CI_COMMIT_BRANCH'
+    - if: '$CI_COMMIT_TAG'
+
+default:
+  tags:
+    - linux
+  interruptible: true
+  timeout: 2h
+  retry:
+    max: 1
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+  before_script:
+    - . tools/release/ci-env.sh
+
+variables:
+  # Cargo cache lives inside the project dir so GitLab's cache can save it. With a
+  # project-local `.toolchain/` on a shell runner, env.sh selects that toolchain instead and
+  # the `.toolchain/cargo` cache paths below keep its registry; both layouts work.
+  CARGO_HOME: "$CI_PROJECT_DIR/.ci-cache/cargo"
+  CARGO_TARGET_DIR: "$CI_PROJECT_DIR/.ci-cache/target"
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_RELEASE_DEBUG: "0"
+  CARGO_BUILD_JOBS: "4"
+  RUST_TEST_THREADS: "4"
+  # Full history for version stamping, git-describe and the pre-publish audit.
+  GIT_DEPTH: "0"
+  # Keep Cargo quiet in logs and deterministic in behaviour.
+  CARGO_TERM_COLOR: always
+
+.default-rules: &default-rules
+  - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  - if: '$CI_COMMIT_TAG'
+  - if: '$CI_COMMIT_BRANCH'
+
+.cargo-cache: &cargo-cache
+  cache:
+    key:
+      prefix: cargo-v1
+      files:
+        - Cargo.lock
+        - rust-toolchain.toml
+    paths:
+      - .ci-cache/cargo/registry/
+      - .ci-cache/cargo/git/
+      - .ci-cache/target/
+      - .toolchain/cargo/registry/
+      - .toolchain/cargo/git/
+    policy: pull-push
+
+# ---------------------------------------------------------------------------------------------
+# Stage: check
+fmt:
+  stage: check
+  rules: *default-rules
+  script:
+    - cargo fmt --all --check
+
+clippy:
+  stage: check
+  rules: *default-rules
+  <<: *cargo-cache
+  script:
+    - cargo clippy --workspace --all-targets --locked -- -D warnings
+
+gates:
+  stage: check
+  rules: *default-rules
+  <<: *cargo-cache
+  script:
+    # ADR-0001 dependency rules plus env/entry/strings/legacy/hostfeature/secret rules.
+    - cargo run --quiet --locked -p xtask -- deps
+    - cargo run --quiet --locked -p xtask -- strings
+    - cargo run --quiet --locked -p xtask -- legacy
+
+test:
+  stage: check
+  rules: *default-rules
+  <<: *cargo-cache
+  script:
+    # Workspace tests only; tests that need a full private desktop/speech session are
+    # #[ignore]d and are not run by the pipeline (see tools/private-session.md).
+    - cargo test --workspace --locked
+    # Several plugin tests run tools/build-plugins.sh; the compiled-in pins must not drift.
+    - git diff --exit-code -- plugins/pins.txt
+
+hygiene:audit:
+  stage: check
+  rules:
+    - if: '$CI_COMMIT_TAG'
+    - if: '$CI_COMMIT_BRANCH'
+      when: manual
+    - when: never
+  needs: []
+  script:
+    # On tags this gates the release; on branches it is an optional manual job. It scans the
+    # tip tree and full history, never rewrites history and never pushes anything.
+    - tools/release/pre-publish-audit.sh --quiet --no-gates
+
+# ---------------------------------------------------------------------------------------------
+# Stage: build
+build:
+  stage: build
+  needs:
+    - fmt
+    - clippy
+    - gates
+    - test
+  <<: *cargo-cache
+  script:
+    # Builds first-party plugins first (so plugins/pins.txt and the plugins/pins.txt compiled
+    # into the daemon agree), then the WASM extensions, then the portable static-musl daemon
+    # packed with UPX (CARGO_PROFILE_RELEASE_DEBUG=0) plus gorca.portable.env. Verifies package
+    # digests against pins and refuses a changed pins.txt or a private/local-only plugin
+    # directory.
+    - rm -rf build-out
+    - tools/release/build-bundle.sh --build-only build-out
+  artifacts:
+    paths:
+      - build-out/
+    expire_in: 7 days
+
+# ---------------------------------------------------------------------------------------------
+# Stage: package
+package:
+  stage: package
+  needs:
+    - job: build
+      artifacts: true
+  <<: *cargo-cache
+  script:
+    - rm -rf dist
+    - mkdir -p dist
+    - |
+      if [ -n "${CI_COMMIT_TAG:-}" ]; then
+        set -- --version "${CI_COMMIT_TAG#v}"
+      fi
+      tools/release/build-bundle.sh --no-build \
+        --bin build-out/gorca \
+        --ext-src build-out/extensions \
+        --plugins-src build-out/plugins/dist \
+        --pins build-out/plugins/pins.txt \
+        --out dist \
+        "$@"
+    # Static audit of the staged bundle, checksums, install.sh --dry-run, tarball and
+    # extracted-tarball verification are run by build-bundle.sh itself.
+    - cp dist/bundle.env dist/release.env
+    - printf 'PACKAGE_JOB_ID=%s\n' "$CI_JOB_ID" >> dist/release.env
+  artifacts:
+    paths:
+      - dist/
+    reports:
+      dotenv: dist/release.env
+    expire_in: 30 days
+
+# ---------------------------------------------------------------------------------------------
+# Stage: release (manual; tag pipelines only)
+release:
+  stage: release
+  interruptible: false
+  needs:
+    - job: package
+      artifacts: true
+  rules:
+    - if: '$CI_COMMIT_TAG'
+      when: manual
+    - when: never
+  script:
+    - test -n "${GORCA_BUNDLE:-}" || { echo "missing GORCA_BUNDLE from package dotenv"; exit 1; }
+    - test -n "${GORCA_BUNDLE_SHA256:-}" || { echo "missing GORCA_BUNDLE_SHA256"; exit 1; }
+    - test -n "${PACKAGE_JOB_ID:-}" || { echo "missing PACKAGE_JOB_ID"; exit 1; }
+    - (cd dist && sha256sum -c "${GORCA_BUNDLE}.sha256")
+    # Manual final hygiene gate on the tag commit before the GitLab Release is created.
+    - tools/release/pre-publish-audit.sh --quiet --no-gates
+  release:
+    tag_name: '$CI_COMMIT_TAG'
+    name: 'gorca $CI_COMMIT_TAG'
+    description: |
+      gorca $CI_COMMIT_TAG — Linux x86_64 release bundle.
+
+      Source commit: $CI_COMMIT_SHA
+      SHA-256: $GORCA_BUNDLE_SHA256
+
+      Contents: gorca daemon, WASM extensions (ext-gnome-shell, ext-vte), first-party plugin
+      packages pinned by plugins/pins.txt, settings app, cue sounds, user units, Shell helper
+      extension, udev rule, docs and licences, install.sh, MANIFEST.txt and SHA256SUMS.
+    assets:
+      links:
+        - name: 'gorca $CI_COMMIT_TAG linux-x86_64.tar.gz'
+          url: '$CI_PROJECT_URL/-/jobs/$PACKAGE_JOB_ID/artifacts/file/dist/$GORCA_BUNDLE'
+          link_type: package
+        - name: 'SHA-256 checksum'
+          url: '$CI_PROJECT_URL/-/jobs/$PACKAGE_JOB_ID/artifacts/file/dist/$GORCA_BUNDLE.sha256'
+          link_type: other
