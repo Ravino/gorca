@@ -5,7 +5,7 @@
 //! Everything here is a pure function of the snapshot (INV-P1): the same `generation` and the same key
 //! or facts give the same answer, whichever actor asks.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use crate::patch::{KeyId, SettingsPatch, Value, get_value, is_default, set_value};
@@ -29,10 +29,45 @@ pub enum LayerRef {
     User(ProfileId),
 }
 
-/// Presentation flags compiled once per effective snapshot (M22d consumes; no `report.*` keys
-/// exist yet, so the value is 0).
+/// Presentation flags compiled once per effective snapshot (ADR-0028 §2.2.1; consumed by
+/// `compose` through `ComposeCtx.flags`).
+///
+/// Bits: `0..=1` actions hint (`0` word, `1` cue, `2` off), bit `2` virtual buttons off,
+/// `3..=4` destructive warning (`0` full, `1` brief, `2` cue), bits `5..=10` the "off" state of
+/// `report.chooser_status`, `chooser_timeout`, `find_wrap`, `find_count`, `review_follows` and
+/// `review_marks`. Zero is the default bundle.
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq)]
 pub struct ReportFlags(pub u64);
+
+impl ReportFlags {
+    /// The flag bits of one effective settings value.
+    #[must_use]
+    pub fn of(s: &Settings) -> Self {
+        let mut bits = 0u64;
+        bits |= match s.report.actions_hint {
+            crate::settings::ActionsHint::Word => 0,
+            crate::settings::ActionsHint::Cue => 1,
+            crate::settings::ActionsHint::Off => 2,
+        };
+        bits |= u64::from(!s.report.virtual_buttons) << 2;
+        bits |= match s.report.destructive_warning {
+            crate::settings::DestructiveWarning::Full => 0,
+            crate::settings::DestructiveWarning::Brief => 1,
+            crate::settings::DestructiveWarning::Cue => 2,
+        } << 3;
+        for (off, bit) in [
+            (!s.report.chooser_status, 5),
+            (!s.report.chooser_timeout, 6),
+            (!s.report.find_wrap, 7),
+            (!s.report.find_count, 8),
+            (!s.report.review_follows, 9),
+            (!s.report.review_marks, 10),
+        ] {
+            bits |= u64::from(off) << bit;
+        }
+        Self(bits)
+    }
+}
 
 /// An extension key's value and the layer it came from.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -123,15 +158,18 @@ impl DocScoped {
         self.eff.settings.browse.say_all_on_load
     }
 
+    /// `browse.mode_default`: the mode a document starts in when it first gets focus.
+    pub fn mode_default(&self) -> crate::settings::ModeDefault {
+        self.eff.settings.browse.mode_default
+    }
+
     pub fn effective(&self) -> &Effective {
         &self.eff
     }
 }
 
-fn ext_id_of(path: &str) -> &str {
-    path.strip_prefix("ext.")
-        .and_then(|r| r.split_once('.'))
-        .map_or("", |(id, _)| id)
+fn ext_id_of<'a>(schema: &'a super::file::ExtSchema, path: &str) -> &'a str {
+    schema.ext_id_of_path(path).unwrap_or("")
 }
 
 /// Fold one layer on top of the settings so far.
@@ -141,8 +179,12 @@ fn layer(
     ext: &BTreeMap<String, Value>,
     lref: &LayerRef,
     clamp: bool,
+    removed: Option<&BTreeSet<KeyRef>>,
 ) {
     for (k, v) in patch.iter() {
+        if removed.is_some_and(|r| r.contains(&KeyRef::Core(k))) {
+            continue;
+        }
         // PC-1: rows and profiles can never push the volume below the floor.
         if clamp
             && k.def().section == "speech"
@@ -156,6 +198,9 @@ fn layer(
         }
     }
     for (p, v) in ext {
+        if removed.is_some_and(|r| r.contains(&KeyRef::Ext(p.clone()))) {
+            continue;
+        }
         cx.ext.insert(
             p.clone(),
             ExtEntry {
@@ -206,6 +251,9 @@ impl ProfileSnapshot {
     /// [`Self::is_enabled`] with the effective `profiles.rows` map computed once by the caller
     /// (F-9: a fold asks for every matching row).
     pub(crate) fn is_enabled_in(&self, p: &Profile, rows: &BTreeMap<String, bool>) -> bool {
+        if self.deltas.deleted.contains(&p.id) {
+            return false;
+        }
         match &p.source {
             ProfileSource::User => self
                 .deltas
@@ -227,10 +275,13 @@ impl ProfileSnapshot {
         let mut rows: Vec<ProfileId> = Vec::new();
         let mut user: Vec<ProfileId> = Vec::new();
         for m in &matched {
-            let is_user = self
-                .set
-                .get(m.id)
-                .is_some_and(|p| p.source == ProfileSource::User);
+            let Some(p) = self.set.get(m.id) else {
+                continue;
+            };
+            if self.deltas.deleted.contains(&p.id) {
+                continue;
+            }
+            let is_user = p.source == ProfileSource::User;
             if is_user {
                 user.push(m.id);
             } else {
@@ -338,7 +389,7 @@ impl ProfileSnapshot {
                     path.clone(),
                     ExtEntry {
                         value: v.clone(),
-                        origin: LayerRef::ExtDefault(Arc::from(ext_id_of(path))),
+                        origin: LayerRef::ExtDefault(Arc::from(ext_id_of(&base.ext_schema, path))),
                     },
                 );
             }
@@ -362,10 +413,13 @@ impl ProfileSnapshot {
             if !allowed || !self.is_enabled_in(p, &rows_map) {
                 continue;
             }
-            layer(&mut cx, &p.values, &p.ext, &lref, true);
+            layer(&mut cx, &p.values, &p.ext, &lref, true, None);
         }
         // L5 user base: the file, skipping entries equal to the default (UB-1), then its delta.
         for (k, v) in base.user.file.iter() {
+            if self.deltas.base.removed.contains(&KeyRef::Core(k)) {
+                continue;
+            }
             if !k.def().privacy && is_default(&base.defaults, k, v) {
                 if cx.origin[k.index()] != LayerRef::Default {
                     cx.ub1.push(KeyRef::Core(k));
@@ -378,7 +432,13 @@ impl ProfileSnapshot {
         }
         if mode != ProfileMode::Disabled {
             for (path, v) in &base.user.ext {
-                if !base.ext_schema.holds(path) {
+                if !base.ext_schema.holds(path)
+                    || self
+                        .deltas
+                        .base
+                        .removed
+                        .contains(&KeyRef::Ext(path.clone()))
+                {
                     continue;
                 }
                 if base.ext_defaults.get(path) == Some(v) {
@@ -406,6 +466,7 @@ impl ProfileSnapshot {
             &BTreeMap::new(),
             &LayerRef::UserBase,
             false,
+            None,
         );
         if mode != ProfileMode::Disabled {
             layer(
@@ -414,6 +475,7 @@ impl ProfileSnapshot {
                 &d.ext,
                 &LayerRef::UserBase,
                 false,
+                None,
             );
         }
         // L6 user profiles (only while profiles are active).
@@ -426,9 +488,11 @@ impl ProfileSnapshot {
                     continue;
                 }
                 let lref = LayerRef::User(*pid);
-                layer(&mut cx, &p.values, &p.ext, &lref, true);
                 if let Some(pd) = self.deltas.profiles.get(&p.id) {
-                    layer(&mut cx, &pd.core, &pd.ext, &lref, true);
+                    layer(&mut cx, &p.values, &p.ext, &lref, true, Some(&pd.removed));
+                    layer(&mut cx, &pd.core, &pd.ext, &lref, true, None);
+                } else {
+                    layer(&mut cx, &p.values, &p.ext, &lref, true, None);
                 }
             }
         }
@@ -439,12 +503,41 @@ impl ProfileSnapshot {
         } else {
             cx.ext.retain(|path, _| base.ext_schema.holds(path));
         }
+        // The verbosity preset bundle (ADR-0028 §2.2.1): an explicit `report.*` key beats the
+        // preset, so only report keys still at their origin Default follow `verbosity.level`.
+        let brief = cx.settings.verbosity.level == crate::settings::Verbosity::Brief;
+        for (i, def) in SETTINGS.iter().enumerate() {
+            if cx.origin.get(i) != Some(&LayerRef::Default) {
+                continue;
+            }
+            match (def.section, def.key) {
+                ("report", "actions_hint") => {
+                    cx.settings.report.actions_hint = if brief {
+                        crate::settings::ActionsHint::Cue
+                    } else {
+                        crate::settings::ActionsHint::Word
+                    };
+                }
+                ("report", "destructive_warning") => {
+                    cx.settings.report.destructive_warning = if brief {
+                        crate::settings::DestructiveWarning::Brief
+                    } else {
+                        crate::settings::DestructiveWarning::Full
+                    };
+                }
+                ("report", "virtual_buttons") => {
+                    cx.settings.report.virtual_buttons = true;
+                }
+                _ => {}
+            }
+        }
+        let report = ReportFlags::of(&cx.settings);
         Effective {
             generation: self.generation,
             settings: cx.settings,
             ext: cx.ext,
             origin: cx.origin.into_boxed_slice(),
-            report: ReportFlags::default(),
+            report,
             ub1_skipped: cx.ub1.into_boxed_slice(),
         }
     }
