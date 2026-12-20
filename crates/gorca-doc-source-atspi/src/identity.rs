@@ -1302,6 +1302,7 @@ mod tests {
             roots: vec![0],
             timings: FetchTimings::default(),
             incomplete: false,
+            unread: Vec::new(),
         }
     }
 
@@ -1320,6 +1321,7 @@ mod tests {
             roots: (0..items.len()).collect(),
             timings: FetchTimings::default(),
             incomplete: false,
+            unread: Vec::new(),
         }
     }
 
@@ -1434,6 +1436,7 @@ mod tests {
             roots: vec![0],
             timings: FetchTimings::default(),
             incomplete: false,
+            unread: Vec::new(),
         }
     }
 
@@ -1503,6 +1506,7 @@ mod tests {
             roots: vec![0],
             timings: FetchTimings::default(),
             incomplete: false,
+            unread: Vec::new(),
         }
     }
 
@@ -1628,6 +1632,7 @@ mod tests {
             roots: vec![0],
             timings: FetchTimings::default(),
             incomplete: false,
+            unread: Vec::new(),
         }
     }
 
