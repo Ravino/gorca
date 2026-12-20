@@ -50,6 +50,7 @@ impl DocSource for FakeDocSource {
                             DocRequest::Subtree { reply, .. } => { let _ = reply.send(Ok(Vec::new())); }
                             DocRequest::Text { reply, .. } => { let _ = reply.send(Ok(String::new())); }
                             DocRequest::Action { reply, .. } => { let _ = reply.send(Ok(())); }
+                            DocRequest::ProbeActions { reply, .. } => { let _ = reply.send(Ok(Vec::new())); }
                             DocRequest::Validate { nodes, reply, .. } => {
                                 let _ = reply.send(Ok(vec![true; nodes.len()]));
                             }
@@ -131,6 +132,7 @@ impl FakeFactSource {
             identity: StableIdentity {
                 peer: PeerProof::Extension(name.clone()),
                 name,
+                tier: gorca_model::sem::TrustTier::T3Untrusted,
             },
             id: SourceId {
                 slot: 1,

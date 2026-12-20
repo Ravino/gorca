@@ -294,6 +294,9 @@ pub struct SimSut {
     pres: Vec<Presentation>,
     truth: Vec<TruthLine>,
     focus: Option<(usize, String)>,
+    /// Spoken non-node messages, as `(ns, text)`: the "application not responding" announcement
+    /// when a focused app becomes Hung (B-1 L4).
+    spoken: Vec<(u64, String)>,
     cur_utt: Option<(u64, u64)>,
     saved_mirrors: HashMap<String, Mirror>,
     bus_n: u32,
@@ -339,6 +342,7 @@ impl SimSut {
             pres: Vec::new(),
             truth: Vec::new(),
             focus: None,
+            spoken: Vec::new(),
             cur_utt: None,
             saved_mirrors: HashMap::new(),
             bus_n: 10,
@@ -746,13 +750,25 @@ impl SimSut {
             return;
         };
         let idx = req.idx;
-        let app = &mut self.apps[idx];
-        if app.retired {
-            return;
+        let focused = self.focus.as_ref().is_some_and(|(i, _)| *i == idx);
+        let mut became_hung = false;
+        {
+            let app = &mut self.apps[idx];
+            if app.retired {
+                return;
+            }
+            app.timeouts += 1;
+            if app.timeouts >= 3 && !app.hung {
+                app.hung = true;
+                became_hung = true;
+            }
         }
-        app.timeouts += 1;
-        if app.timeouts >= 3 && !app.hung {
-            app.hung = true;
+        if became_hung {
+            if focused {
+                // The Reader announces only when the app that became Hung owns the focus.
+                self.spoken
+                    .push((self.t_ns(), "application not responding".to_owned()));
+            }
             let at = self.now + 1_000_000;
             self.push(at, Msg::ProbeTick(idx));
         }
@@ -1118,6 +1134,10 @@ impl Sut for SimSut {
     fn set_latency(&mut self, event_us: u64, reply_us: u64) {
         self.cfg.event_us = event_us;
         self.cfg.reply_us = reply_us;
+    }
+
+    fn spoken_messages(&self) -> Vec<(u64, String)> {
+        self.spoken.clone()
     }
 }
 

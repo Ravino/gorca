@@ -561,6 +561,22 @@ impl World {
                 let inner = self.pad_chain(win, depth.saturating_sub(3));
                 let budget = idle.saturating_sub(self.live_count());
                 self.fill(inner, budget, 3);
+                // B-1 L4: three far-apart leaves for the hung-app probe (focus moves that each
+                // miss the mirror while the app stalls, spaced across the tree so a prefetch
+                // window of the previous one cannot already hold the next).
+                let leaves: Vec<NodeId> = self
+                    .nodes
+                    .iter()
+                    .filter(|n| n.children.is_empty())
+                    .map(|n| n.id)
+                    .collect();
+                let probe = if leaves.len() >= 3 {
+                    let mid = leaves[leaves.len() / 2];
+                    vec![leaves[0], mid, leaves[leaves.len() - 1]]
+                } else {
+                    leaves
+                };
+                self.lm("probe", probe);
             }
             Shape::Storm => {
                 let t = self.add_node(
@@ -1811,6 +1827,33 @@ mod tests {
         assert!(!w.landmarks["derived"].is_empty());
         let d = max_depth(&w);
         assert!((12..=30).contains(&d), "depth {d}");
+    }
+
+    #[test]
+    fn generic_model_has_three_spread_probe_leaves() {
+        let w = World::new(
+            ModelSpec {
+                name: "hung".into(),
+                app_name: "hung-app".into(),
+                shape: Shape::Generic,
+                nodes_idle: 300,
+                nodes_peak: 300,
+                depth_min: 8,
+                depth_max: 12,
+                seed: 505,
+                ..ModelSpec::default()
+            },
+            "hung",
+        );
+        let probe = &w.landmarks["probe"];
+        assert_eq!(probe.len(), 3);
+        assert_ne!(probe[0], probe[1]);
+        assert_ne!(probe[1], probe[2]);
+        for id in probe {
+            let n = w.node(*id).expect("probe node exists");
+            assert!(n.children.is_empty(), "{id} is not a leaf");
+            assert!(w.by_path.contains_key(&n.path), "{id} is not alive");
+        }
     }
 
     #[test]
