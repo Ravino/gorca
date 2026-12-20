@@ -12,7 +12,7 @@ PartOf=gorca.service
 # notify: READY=1 is sent after the socket is bound, so gorca.service (After=) finds it.
 Type=notify
 NotifyAccess=main
-ExecStart=%h/.local/bin/gorca --identity-helper
+ExecStart=/usr/local/bin/gorca --identity-helper
 Restart=on-failure
 RestartSec=1
 TimeoutStopSec=2

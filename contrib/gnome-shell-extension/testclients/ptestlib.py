@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-# Test library for org.gorca.ShellHelper v2 (run with /usr/bin/python3 as the rig's allow-listed caller binary, see run-as.sh).
+# Test library for org.gorca.ShellHelper v4 (run with /usr/bin/python3 as the rig's allow-listed caller binary, see run-as.sh).
 # Environment: BUS (private session bus address), WL (wayland display), RT (runtime dir), W (rig workdir).
 import json, os, subprocess, sys, time
 import gi
@@ -61,6 +61,42 @@ def move(win, origin, x, y, o=None, c=None): return call('PointerMove', '(tsdda{
 def click_at(win, origin, x, y, button=1, o=None, c=None): return call('PointerClickAt', '(tsddua{sv})', (win, origin, x, y, button, o if o is not None else opts()), '(a{sv})', c=c)
 def button(b, action, o=None, c=None): return call('PointerButton', '(usa{sv})', (b, action, o if o is not None else opts()), '(a{sv})', c=c)
 def release(c=None): return call('PointerRelease', rsig='(u)', c=c)
+def set_clipboard(text, c=None, timeout=10000): return call('SetClipboardText', '(s)', (text,), c=c, timeout=timeout)
+def get_clipboard(c=None, timeout=10000): return call('GetClipboardText', rsig='(s)', c=c, timeout=timeout)
+
+
+def testprobe(method, sig=None, args=None, timeout=3000):
+    """Test-only org.gorca.TestProbe (test-probe@gorca, enabled by GORCA_RIG_TEST_PROBE=1)."""
+    params = GLib.Variant(sig, args) if sig else None
+    r = conn.call_sync('org.gorca.TestProbe', '/org/gorca/TestProbe', 'org.gorca.TestProbe', method,
+                       params, None, 0, timeout, None)
+    return r.unpack()[0] if r.n_children() == 1 else r.unpack()
+
+
+def subscribe_owner_changed(c=None):
+    """Subscribe to ClipboardOwnerChanged; returns (connection, id, events). The caller must
+    iterate the default GLib main context (see wait_events) to dispatch the callback."""
+    c = c or new_conn()
+    events = []
+
+    def cb(_conn, sender, path, iface, name, params):
+        events.append((sender, path, iface, name, params))
+
+    sid = c.signal_subscribe('org.gorca.ShellHelper', 'org.gorca.ShellHelper', 'ClipboardOwnerChanged',
+                             '/org/gorca/ShellHelper', None, Gio.DBusSignalFlags.NONE, cb)
+    return c, sid, events
+
+
+def wait_events(events, n=1, timeout=3.0):
+    t0 = time.time()
+    ctx = GLib.MainContext.default()
+    while time.time() - t0 < timeout:
+        while ctx.pending():
+            ctx.iteration(False)
+        if len(events) >= n:
+            return True
+        time.sleep(0.02)
+    return len(events) >= n
 
 
 def find_windows(**kw):
