@@ -145,6 +145,11 @@ pub trait Sut {
             "where-am-i is not supported by this SUT".into(),
         ))
     }
+    /// Spoken messages that are not node presentations (B-1 L4: "application not responding"),
+    /// as `(CLOCK_MONOTONIC ns when speech started, text)`, in order. The default knows none.
+    fn spoken_messages(&self) -> Vec<(u64, String)> {
+        Vec::new()
+    }
     /// Apps started from now on are *not* told that an AT registered its event listeners (on a
     /// desktop the registry daemon tells every app, and GTK4 apps emit no object events until
     /// then, P9-1). The default does nothing: the simulation models the gate itself.
