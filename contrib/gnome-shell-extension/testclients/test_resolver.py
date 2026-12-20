@@ -12,6 +12,7 @@ LOC = os.path.join(W, 'locate-cli')
 A11Y = subprocess.run(['gdbus', 'call', '--session', '-d', 'org.a11y.Bus', '-o', '/org/a11y/bus', '-m', 'org.a11y.Bus.GetAddress'], capture_output=True, text=True, env=dict(os.environ, DBUS_SESSION_BUS_ADDRESS=os.environ['BUS'])).stdout.split("'")[1]
 EP = os.path.expanduser('~/.cache/electron-probe')
 PAGE = 'file://' + os.path.join(HERE, 'page_menu.html')
+PAGE_DOC = 'file://' + os.path.join(HERE, 'delegated_click.html')
 R = Results()
 
 
@@ -52,6 +53,9 @@ def launch(kind):
         return Client(['/usr/bin/python3', os.path.join(HERE, 'gtk3_clicker.py'), 'MAP', 'target'], env_extra=env, name='map-gtk3x'), 'MAP'
     if kind == 'firefox':
         return Client(['/usr/bin/firefox-esr', '--no-remote', '--profile', os.path.join(W, 'ffprof'), '--new-window', PAGE], env_extra=env, name='map-ff'), None
+    if kind == 'firefox-doc':
+        # a click owner the tree cannot see (a document-level delegated listener): no action on the target
+        return Client(['/usr/bin/firefox-esr', '--no-remote', '--profile', os.path.join(W, 'ffprof'), '--new-window', PAGE_DOC], env_extra=env, name='map-ffd'), None
     if kind == 'chromium':
         return Client(['/usr/bin/chromium', '--ozone-platform=wayland', '--force-renderer-accessibility', '--user-data-dir=' + os.path.join(W, 'crprof'), '--no-first-run', '--no-default-browser-check', PAGE], env_extra=env, name='map-cr'), None
     return Client([EP + '/dist2/chromelectron', '--no-sandbox', '--disable-gpu', '--ozone-platform=wayland', '--force-renderer-accessibility', EP + '/app', PAGE], env_extra=env, name='map-el'), None
