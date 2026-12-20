@@ -377,6 +377,241 @@ fn capability_is_denied_by_default() {
 }
 
 #[test]
+fn lp_c_position_is_kept_and_extent_is_built_only_with_the_grant() {
+    let env = env();
+
+    // A plugin's `setpos` value survives the host so the core can refuse it visibly.
+    let mut x = PluginExec::new(
+        env.loaded.clone(),
+        Perms::CONTRIBUTE_FACTS,
+        TrustTier::FirstParty,
+        16,
+    );
+    let r = run(&mut x, 30);
+    assert!(
+        matches!(
+            &r,
+            PluginReply::Done { effects, .. }
+                if effects.iter().any(|e| matches!(
+                    e,
+                    Effect::Assert {
+                        value: Value::Position { index: 2, count: 5 },
+                        ..
+                    }
+                ))
+        ),
+        "{r:?}"
+    );
+
+    // `structure.set-extent` without the grant is dropped and counted.
+    let mut y = PluginExec::new(
+        env.loaded.clone(),
+        Perms::empty(),
+        TrustTier::FirstParty,
+        16,
+    );
+    let r = run(&mut y, 31);
+    assert!(
+        matches!(&r, PluginReply::Done { effects, .. } if effects.is_empty()),
+        "{r:?}"
+    );
+    assert_eq!(y.counters().unwrap().denied, 1);
+
+    // With the grant it is built as an `open-ended` extent effect on the target node.
+    let mut z = PluginExec::new(
+        env.loaded.clone(),
+        Perms::STRUCTURE,
+        TrustTier::FirstParty,
+        16,
+    );
+    let r = run(&mut z, 31);
+    assert!(
+        matches!(
+            &r,
+            PluginReply::Done { effects, .. }
+                if effects.iter().any(|e| matches!(
+                    e,
+                    Effect::Extent {
+                        node: 3,
+                        open_ended: true
+                    }
+                ))
+        ),
+        "{r:?}"
+    );
+}
+
+#[test]
+fn vaction_offer_is_decoded_and_needs_the_grant() {
+    let env = env();
+    // Without `offer-actions` the call is dropped and counted.
+    let mut denied = PluginExec::new(
+        env.loaded.clone(),
+        Perms::NAVIGATE,
+        TrustTier::FirstParty,
+        16,
+    );
+    let r = run(&mut denied, 35);
+    assert!(
+        matches!(&r, PluginReply::Done { effects, .. } if effects.is_empty()),
+        "{r:?}"
+    );
+    assert_eq!(denied.counters().unwrap().denied, 1);
+
+    // With `offer-actions` and the cursor step's `navigate` grant it becomes an offer effect.
+    let mut x = PluginExec::new(
+        env.loaded.clone(),
+        Perms::OFFER_ACTIONS | Perms::NAVIGATE,
+        TrustTier::FirstParty,
+        16,
+    );
+    let r = run(&mut x, 35);
+    assert!(
+        matches!(
+            &r,
+            PluginReply::Done { effects, .. }
+                if effects.iter().any(|e| matches!(
+                    e,
+                    Effect::VActionOffer {
+                        node: 3,
+                        action,
+                    } if action.id == 7
+                        && action.label_id == "act"
+                        && action.kind == 2
+                        && action.primary
+                        && action.show_button
+                        && action.steps == vec![gorca_plugin_host::host::VStep::Cursor(
+                            gorca_plugin_host::host::VTarget::Host
+                        )]
+                ))
+        ),
+        "{r:?}"
+    );
+
+    // A third-party offer degrades primary and the virtual button to attached-only; pointer
+    // steps stay refused for third parties.
+    let mut t = PluginExec::new(
+        env.loaded.clone(),
+        Perms::OFFER_ACTIONS | Perms::NAVIGATE | Perms::POINTER,
+        TrustTier::TrustedThirdParty,
+        16,
+    );
+    let r = run(&mut t, 35);
+    assert!(
+        matches!(
+            &r,
+            PluginReply::Done { effects, .. }
+                if effects.iter().any(|e| matches!(
+                    e,
+                    Effect::VActionOffer { action, .. }
+                        if !action.primary && !action.show_button
+                ))
+        ),
+        "{r:?}"
+    );
+}
+
+#[test]
+fn vaction_offer_enforces_unknown_kind_grants_and_chords() {
+    let env = env();
+    // MF-4: an unknown kind >= 64 cannot be primary (malformed).
+    let mut x = PluginExec::new(
+        env.loaded.clone(),
+        Perms::OFFER_ACTIONS | Perms::NAVIGATE,
+        TrustTier::FirstParty,
+        16,
+    );
+    let r = run(&mut x, 36);
+    assert_eq!(fault_kind(&r), Some(FaultKind::Malformed), "{r:?}");
+    // Accepted when not primary, and its raw code reaches the core (where 64+ is destructive).
+    let mut x = PluginExec::new(
+        env.loaded.clone(),
+        Perms::OFFER_ACTIONS | Perms::NAVIGATE,
+        TrustTier::FirstParty,
+        16,
+    );
+    let r = run(&mut x, 37);
+    assert!(
+        matches!(
+            &r,
+            PluginReply::Done { effects, .. }
+                if effects.iter().any(|e| matches!(
+                    e,
+                    Effect::VActionOffer { action, .. } if action.kind == 69 && !action.primary
+                ))
+        ),
+        "{r:?}"
+    );
+    // SF-5: a keys step chord must be declared in [permissions.keys] chords.
+    let mut x = PluginExec::new(
+        env.loaded.clone(),
+        Perms::OFFER_ACTIONS | Perms::KEYS,
+        TrustTier::FirstParty,
+        16,
+    );
+    let r = run(&mut x, 38);
+    assert_eq!(fault_kind(&r), Some(FaultKind::Malformed), "{r:?}");
+    let mut x = PluginExec::new(
+        env.loaded.clone(),
+        Perms::OFFER_ACTIONS | Perms::KEYS,
+        TrustTier::FirstParty,
+        16,
+    )
+    .with_key_chords(vec![(0x63, 2)]);
+    let r = run(&mut x, 38);
+    assert!(
+        matches!(
+            &r,
+            PluginReply::Done { effects, .. }
+                if effects.iter().any(|e| matches!(e, Effect::VActionOffer { action, .. }
+                    if matches!(&action.steps[..], [gorca_plugin_host::host::VStep::Keys(cs)]
+                        if cs.len() == 1 && cs[0].keysym == 0x63 && cs[0].mods == 2)))
+        ),
+        "{r:?}"
+    );
+    // T3 await-node first is malformed; first-party may await first.
+    let mut t = PluginExec::new(
+        env.loaded.clone(),
+        Perms::OFFER_ACTIONS,
+        TrustTier::TrustedThirdParty,
+        16,
+    );
+    let r = run(&mut t, 39);
+    assert_eq!(fault_kind(&r), Some(FaultKind::Malformed), "{r:?}");
+    let mut x = PluginExec::new(
+        env.loaded.clone(),
+        Perms::OFFER_ACTIONS,
+        TrustTier::FirstParty,
+        16,
+    );
+    let r = run(&mut x, 39);
+    assert!(
+        matches!(&r, PluginReply::Done { effects, .. } if !effects.is_empty()),
+        "{r:?}"
+    );
+    // MF-1: a focus step needs its own `act` grant.
+    let mut x = PluginExec::new(
+        env.loaded.clone(),
+        Perms::OFFER_ACTIONS,
+        TrustTier::FirstParty,
+        16,
+    );
+    let r = run(&mut x, 40);
+    assert_eq!(fault_kind(&r), Some(FaultKind::Malformed), "{r:?}");
+    let mut x = PluginExec::new(
+        env.loaded.clone(),
+        Perms::OFFER_ACTIONS | Perms::ACT,
+        TrustTier::FirstParty,
+        16,
+    );
+    let r = run(&mut x, 40);
+    assert!(
+        matches!(&r, PluginReply::Done { effects, .. } if !effects.is_empty()),
+        "{r:?}"
+    );
+}
+
+#[test]
 fn forged_handle_is_rejected_and_counted() {
     let env = env();
     let mut x = PluginExec::new(

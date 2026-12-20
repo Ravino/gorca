@@ -8,10 +8,10 @@
 //! handles. 9 log 1 MiB (over the hostcall cap). 10 log 1 KiB (over the log cap, under hostcall).
 //! 11 speak (needs `speak`). 20 loop `text(64K)`. 21 loop `children(256)`. 22 forge 15 handles.
 //! 23 forge 200 anchors. 24 assert the number of children.
-wit_bindgen::generate!({ path: "../../../../wit/gorca-ext-0.10", world: "app-module" });
+wit_bindgen::generate!({ path: "../../../../wit/gorca-ext-0.11", world: "app-module" });
 
-use exports::gorca::ext::{commands, reactor, rules};
-use gorca::ext::{diag, facts, model, output, types};
+use exports::gorca::ext::{commands, reactor, rules, warmup};
+use gorca::ext::{diag, facts, input, model, output, structure, types, vactions, vtypes};
 use std::cell::Cell;
 
 thread_local! { static COUNTER: Cell<u32> = const { Cell::new(0) }; }
@@ -106,6 +106,116 @@ impl rules::Guest for G {
                 let c = model::children(n, 8);
                 assert_num(n, 24, c.len() as u32);
             }
+            // ADR-0030 LP-c: a plugin position is kept by the host and refused by the core.
+            30 => facts::assert(
+                facts::FactTarget::Node(n),
+                13,
+                &types::PropValue::Position(types::SetPos { index: 2, count: 5 }),
+                facts::Layer::Patch,
+                900,
+                None,
+            ),
+            // ADR-0030 RL-2: the list is open-ended.
+            31 => structure::set_extent(facts::FactTarget::Node(n), structure::Extent::OpenEnded),
+            // 0.11 vactions / structure containers / input: linked, dropped and counted.
+            32 => structure::ungroup(facts::FactTarget::Node(n), 1),
+            33 => vactions::withdraw(facts::FactTarget::Node(n), 1),
+            34 => input::items(facts::FactTarget::Node(n), input::ItemFocus::Browse),
+            // ADR-0028: a first-party virtual action offered on the node, with a cursor step.
+            35 => vactions::offer(
+                facts::FactTarget::Node(n),
+                &vtypes::Vaction {
+                    id: 7,
+                    label: types::MsgRef {
+                        id: "act".to_string(),
+                        args: Vec::new(),
+                    },
+                    kind: 2,
+                    primary: true,
+                    show: vtypes::ShowAs::Button,
+                    steps: vec![vtypes::Step::Cursor(vtypes::StepTarget::Host)],
+                },
+            ),
+            // MF-4: an unknown kind 69 is in the destructive range; primary is refused.
+            36 => vactions::offer(
+                facts::FactTarget::Node(n),
+                &vtypes::Vaction {
+                    id: 8,
+                    label: types::MsgRef {
+                        id: "act".to_string(),
+                        args: Vec::new(),
+                    },
+                    kind: 69,
+                    primary: true,
+                    show: vtypes::ShowAs::Attached,
+                    steps: vec![vtypes::Step::Cursor(vtypes::StepTarget::Host)],
+                },
+            ),
+            37 => vactions::offer(
+                facts::FactTarget::Node(n),
+                &vtypes::Vaction {
+                    id: 9,
+                    label: types::MsgRef {
+                        id: "act".to_string(),
+                        args: Vec::new(),
+                    },
+                    kind: 69,
+                    primary: false,
+                    show: vtypes::ShowAs::Attached,
+                    steps: vec![vtypes::Step::Cursor(vtypes::StepTarget::Host)],
+                },
+            ),
+            // SF-5: a keys step with a chord the manifest did not declare.
+            38 => vactions::offer(
+                facts::FactTarget::Node(n),
+                &vtypes::Vaction {
+                    id: 10,
+                    label: types::MsgRef {
+                        id: "act".to_string(),
+                        args: Vec::new(),
+                    },
+                    kind: 2,
+                    primary: false,
+                    show: vtypes::ShowAs::Attached,
+                    steps: vec![vtypes::Step::Keys(vec![vtypes::KeyChord {
+                        keysym: 0x63,
+                        mods: 2,
+                    }])],
+                },
+            ),
+            // T3 await-node before any invoke/focus/hover is refused.
+            39 => vactions::offer(
+                facts::FactTarget::Node(n),
+                &vtypes::Vaction {
+                    id: 11,
+                    label: types::MsgRef {
+                        id: "act".to_string(),
+                        args: Vec::new(),
+                    },
+                    kind: 2,
+                    primary: false,
+                    show: vtypes::ShowAs::Attached,
+                    steps: vec![vtypes::Step::AwaitNode(vtypes::AwaitStep {
+                        selector: 3,
+                        within_ms: 100,
+                    })],
+                },
+            ),
+            // MF-1: a focus step without the `act` grant.
+            40 => vactions::offer(
+                facts::FactTarget::Node(n),
+                &vtypes::Vaction {
+                    id: 12,
+                    label: types::MsgRef {
+                        id: "act".to_string(),
+                        args: Vec::new(),
+                    },
+                    kind: 2,
+                    primary: false,
+                    show: vtypes::ShowAs::Attached,
+                    steps: vec![vtypes::Step::Focus(vtypes::StepTarget::Host)],
+                },
+            ),
             _ => {}
         }
     }
@@ -121,6 +231,10 @@ impl reactor::Guest for G {
     fn deliver(_id: u32, _r: reactor::Reply) {}
     fn tick(_token: u32) {}
     fn settings_changed(_keys: Vec<String>) {}
+}
+
+impl warmup::Guest for G {
+    fn warm(_kind: u8) {}
 }
 
 export!(G);
