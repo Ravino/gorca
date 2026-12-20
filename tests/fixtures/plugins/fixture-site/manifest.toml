@@ -1,0 +1,24 @@
+manifest-version = 2
+
+[plugin]
+id = "example.fixture-site"
+name = "Fixture Site"
+version = "0.1.0"
+author = "Example Author"
+world = "site"
+class = "interactive"
+min-gorca = "0.12.0"
+
+[permissions]
+grants = ["read-names", "contribute-facts"]
+
+[permissions.reasons]
+read-names = "reason-read-names"
+contribute-facts = "reason-facts"
+
+[match]
+urls = ["http://127.0.0.1/*"]
+
+[[watch]]
+id = 1
+class = "ticket-row"
