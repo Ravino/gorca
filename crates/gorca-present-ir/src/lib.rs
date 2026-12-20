@@ -169,6 +169,9 @@ impl FieldKind {
     /// Plain text from a producer outside `compose` (a window title, a mode word, a line behind a
     /// web focus); the producer is in `Origin::via`. Appended to the v1 registry in slice 4.
     pub const TEXT: FieldKind = FieldKind(14);
+    /// The "has actions" hint of a node with offered virtual actions (ADR-0028 §2.2): appended to
+    /// the v1 registry in VA-1.
+    pub const ACTIONS: FieldKind = FieldKind(15);
     /// First host-allocated add-on code.
     pub const EXT_BASE: u16 = 0x8000;
 
@@ -193,6 +196,7 @@ impl FieldKind {
             12 => "role-description",
             13 => "inferred-label",
             14 => "text",
+            15 => "actions",
             _ => return None,
         })
     }
@@ -710,7 +714,7 @@ impl std::ops::Deref for Redacted {
 
 /// Registry rows (name, code) of the core `FieldKind` codes.
 pub fn field_kind_rows() -> Vec<(&'static str, u32)> {
-    (1..=14u16)
+    (1..=15u16)
         .filter_map(|c| FieldKind(c).name().map(|n| (n, u32::from(c))))
         .collect()
 }
@@ -748,9 +752,10 @@ mod tests {
             ("role-description", 12),
             ("inferred-label", 13),
             ("text", 14),
+            ("actions", 15),
         ];
         assert_eq!(field_kind_rows(), want);
-        assert_eq!(FieldKind(15).name(), None);
+        assert_eq!(FieldKind(16).name(), None);
         assert!(FieldKind(0x8000).is_extension());
         assert!(!FieldKind::INFERRED_LABEL.is_extension());
     }
