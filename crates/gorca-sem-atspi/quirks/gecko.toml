@@ -27,6 +27,9 @@ group = "setpos"
 # phone field): a text box, not a panel. The engines export it with no role of its own, so the
 # role stays generic; an author role (role="group", ...) is a different SemRole and not touched.
 # Moved here from the Reader's `editable_section` overlay (M22b1 slice 4).
+# Since 2026-10-27 the normaliser (`record::is_editable_host`) makes the same decision for a web
+# node and also covers the named `<section>` host (the region landmark); this row stays as the
+# data-side statement of the rule for records the normaliser did not see.
 [[rule]]
 id = 4
 name = "web.contenteditable-host"
