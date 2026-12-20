@@ -1,7 +1,14 @@
 # ADR-0019: Extension platform (add-on worlds, contract, versioning, lifecycle)
 
-Status: **Proposed** (draft, 2026-10-17). Owner: architect. Full analysis, NVDA capability matrix and
+Status: **Proposed, narrowed** (2026-12-19; draft 2026-10-17). Owner: architect. Full analysis, NVDA capability matrix and
 store groundwork: `docs/reports/addon-platform-architecture.md`.
+**Narrowing note (2026-12-19):** the add-on platform is delivered in part by ADR-0026 (WASM plugin
+model, Accepted) and ADR-0031 (local user-trusted third-party plugins, Accepted): plugin runtime,
+trust tiers, capabilities, budgets and site-scoped trust are implemented there (M18a, slices 12a–12c).
+What remains of this ADR is the ecosystem layer: the plugin store and distribution, signing and
+reproducible builds (ADR-0020), SDK and lifecycle for third-party authors, and ABI stability. ABI
+stability is deferred: gorca makes no backward-compatibility promise before 1.0 (owner decision
+2026-12-19). Do not treat the parts superseded by ADR-0026 as open work here.
 Amends: ADR-0001 §10 (extension model), ADR-0008 §6.1 and amendment 3 (web hooks become the `site`
 world). Covers the scope reserved for ADR-0015 ("extension API stability") in `docs/plan/phase-3.md`.
 Milestone: M18 (M18a platform core, M18b SDK). Follow-up: ADR-0020 (packaging, signing, store; Phase 4).
