@@ -225,17 +225,15 @@ pub const GATES: &[Gate] = &[
         "hung model: L1 p99 of the other apps",
     ),
     g(
-        // Not a gate: nothing in the harness produces this value (the walk's `hung` app is not
-        // the focused app when it stalls, and the announcement is a message, not a node
-        // presentation, so the run directory has no timestamp for it). A permanently empty
-        // bold row made every b1 run unrankable. The behaviour is covered functionally by the
-        // M-4 test in crates/gorca-daemon/tests/e2e.rs and the Reader/commands unit tests.
+        // Produced by the walk's hung-app focus probes (`probe[0..2]` in the hung loop):
+        // the speech mock timestamps the "application not responding" message, joined with the
+        // `hung-start` mark (`l4_announce_ms` in counters.json).
         "B1-L4.announce",
         "walk",
         "ms",
-        Cmp::Rank,
-        f64::NAN,
-        "hung model: 'not responding' spoken (informational, no producer; target 500 ms)",
+        Cmp::MedianAtMost,
+        500.0,
+        "hung model: 'not responding' spoken (M-4)",
     ),
     g(
         "B1-STEP.max_us",
@@ -296,6 +294,11 @@ mod tests {
     fn spec_numbers() {
         assert_eq!(gate("B1-L1h.p99").map(|g| g.threshold), Some(2.0));
         assert_eq!(gate("B1-S1.p99").map(|g| g.threshold), Some(5.0));
+        assert_eq!(gate("B1-L4.announce").map(|g| g.threshold), Some(500.0));
+        assert_eq!(
+            gate("B1-L4.announce").map(|g| g.cmp),
+            Some(Cmp::MedianAtMost)
+        );
         assert_eq!(gate("B1-STEP.max_us").map(|g| g.threshold), Some(250.0));
         assert_eq!(gate("B1-RSS.big").map(|g| g.threshold), Some(128.0));
         assert!(gate("B1-M6.audible").is_some_and(|g| g.threshold < 0.01));
