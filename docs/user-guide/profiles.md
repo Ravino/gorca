@@ -46,10 +46,16 @@ The same chords are bound in all four presets.
 | gorca+Ctrl+Shift+P | `profiles.toggle_enabled` | Switches the profile in effect for this application off or on. |
 | gorca+Ctrl+Alt+P | `profiles.edit_target_cycle` | Chooses where edits go: the application's profile or the global settings. |
 | gorca+Shift+P | `profiles.announce` | Says the active profile and where edits go. Press twice for the full stack. |
+| gorca+Ctrl+Shift+Space | `browse.save_mode_default` | Saves the current page mode (browse or focus) as `browse.mode_default` for the current edit target and applies it to the current page at once. |
 
-`profiles.suspend` is a command without a key. `browse.save_mode_default` has no key either:
-gorca does not yet apply `browse.mode_default` when a document first gets focus, so its planned
-chord is withheld.
+`profiles.suspend` is a command without a key.
+
+A site profile matches the focused page by application, host and optional path glob, for example
+`site = { app = { name = ["firefox"] }, host = "web.telegram.org", path = "/k/*" }`. Only the host
+and path are kept; the query and fragment of the address are dropped. Extensions can contribute a
+schema for their own `ext.<id>.*` settings and data-only vendor rows (`[[profile]]` in `ext.toml`
+or a package `manifest.toml`); rows are confined to the extension's manifest application list and
+cannot set voice or privacy keys.
 
 ## Web applications and Electron
 
