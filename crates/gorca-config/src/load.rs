@@ -7,8 +7,9 @@
 use toml_edit::{Document, DocumentMut, Item};
 
 use crate::diag::{Diag, DiagMsg, did_you_mean, fnv1a};
+use crate::input_profile::{InputMode, InputProfiles, ProfileKey, parse_origin};
 use crate::keymap::{ContextName, LayerEntry, ResolvedKeymap, merge_layer};
-use crate::patch::{KeyId, SettingsPatch, Value, enum_name, set_value};
+use crate::patch::{KeyId, SettingsPatch, Value, enum_name, parse_lang_voice, set_value};
 use crate::presets::Presets;
 use crate::settings::{BoundaryMode, Caps, SCHEMA, SETTINGS, SettingType, Settings, sections};
 
@@ -25,6 +26,8 @@ pub struct Loaded {
     /// profile stack (ADR-0016 UB-1 needs to tell "set" from "default").
     pub patch: SettingsPatch,
     pub keymap: ResolvedKeymap,
+    /// User input profiles from `[[input.profile]]` (ADR-0032 UP-1/UP-6).
+    pub input_profiles: InputProfiles,
     pub diags: Vec<Diag>,
     /// FNV-1a of the file text (of the empty string when the file is missing).
     pub hash: u64,
@@ -45,6 +48,7 @@ pub fn load(text: Option<&str>, presets: &Presets) -> Loaded {
         settings: Settings::default(),
         patch: SettingsPatch::new(),
         keymap: ResolvedKeymap::default(),
+        input_profiles: InputProfiles::new(),
         diags: Vec::new(),
         hash,
         schema: SCHEMA,
@@ -100,12 +104,66 @@ fn span_of(item: &Item) -> Option<(u32, u32)> {
     item.span().map(|r| (clamp_u32(r.start), clamp_u32(r.end)))
 }
 
+fn span_of_table(t: &toml_edit::Table) -> Option<(u32, u32)> {
+    t.span().map(|r| (clamp_u32(r.start), clamp_u32(r.end)))
+}
+
 /// One schema migration step: from version `n` to `n + 1`.
 pub type Migration = fn(&mut DocumentMut, &mut Vec<Diag>);
 
-/// The chain of migrations; entry `i` migrates schema `i + 1` to `i + 2`. Empty while
-/// `SCHEMA == 1`; every future step gets a golden-file test (SV-4).
-pub(crate) const MIGRATIONS: &[Migration] = &[];
+/// The chain of migrations; entry `i` migrates schema `i + 1` to `i + 2`. Every step is pure
+/// on the document and keeps comments and unknown keys (SV-4, ADR-0013 section 2.8).
+pub(crate) const MIGRATIONS: &[Migration] = &[
+    migrate_1_to_2,
+    migrate_2_to_3,
+    migrate_3_to_4,
+    migrate_4_to_5,
+    migrate_5_to_6,
+];
+
+/// Schema 1 to 2 (ADR-0013 section 2.8): stamps the new schema; no key was renamed. New keys
+/// (`report.restart`, `report.safe_mode`, `report.diagnostics`) keep their defaults.
+fn migrate_1_to_2(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
+    doc["schema"] = toml_edit::value(2i64);
+}
+
+/// Schema 2 to 3 (ADR-0017 section 2.12): stamps the new schema; no key was renamed. New keys
+/// (`speech.dictionaries`, `report.indentation`, `report.progress`, `text.tab_width`,
+/// `sounds.*`) keep their defaults.
+fn migrate_2_to_3(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
+    doc["schema"] = toml_edit::value(3i64);
+}
+
+/// Schema 3 to 4 (ADR-0011): stamps the new schema; no key was renamed. The new Base key
+/// `extensions.disabled` keeps its empty default (every installed extension enabled).
+fn migrate_3_to_4(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
+    doc["schema"] = toml_edit::value(4i64);
+}
+
+/// Schema 4 to 5 (ADR-0034, ADR-0035 §2.7; CF-8): stamps the new schema; no key was renamed.
+/// The new `report.*` keys default to true, the `[review]` follow keys to their
+/// `ReviewSettings::default()` values and `browse.selection_model` to `virtual`.
+fn migrate_4_to_5(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
+    doc["schema"] = toml_edit::value(5i64);
+}
+
+/// Schema 5 to 6 (ADR-0002 X-5): stamps the new schema; no key was renamed. The new Base key
+/// `security.sensitive_apps` keeps the shipped denylist default.
+fn migrate_5_to_6(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
+    doc["schema"] = toml_edit::value(6i64);
+}
+
+/// Run the chain on a saved document: returns the schema it was upgraded from, if it declared
+/// an older one. Callers have already refused a newer schema (SV-3).
+pub(crate) fn migrate_for_save(doc: &mut DocumentMut, diags: &mut Vec<Diag>) -> Option<u32> {
+    let declared = doc.get("schema").and_then(Item::as_integer)?;
+    let declared = u32::try_from(declared).ok().filter(|n| *n >= 1)?;
+    if declared >= SCHEMA {
+        return None;
+    }
+    migrate_with(doc, declared, MIGRATIONS, diags);
+    Some(declared)
+}
 
 /// Run `chain` from `from` up to `SCHEMA` on `doc`.
 pub(crate) fn migrate_with(
@@ -174,8 +232,11 @@ fn read_document(doc: &Document<&str>, out: &mut Loaded, diags: &mut Vec<Diag>) 
 
     for (key, item) in root {
         match key {
-            "schema" => {}
+            // `[ext.<id>]` is validated against the installed extension schemas once the config
+            // task has loaded them (ADR-0016 PK-1); it is not an unknown section here.
+            "schema" | "ext" => {}
             "keymap" => user_entries = read_keymap_section(item, out, diags, quiet),
+            "input" => read_input_section(item, out, diags, quiet),
             s if sections().any(|x| x == s) => {
                 read_section(s, item, out, diags, quiet);
             }
@@ -185,7 +246,10 @@ fn read_document(doc: &Document<&str>, out: &mut Loaded, diags: &mut Vec<Diag>) 
                         other,
                         span_of(item),
                         DiagMsg::UnknownKey {
-                            suggestion: did_you_mean(other, sections().chain(["schema", "keymap"])),
+                            suggestion: did_you_mean(
+                                other,
+                                sections().chain(["schema", "keymap", "ext", "input"]),
+                            ),
                         },
                     ));
                 }
@@ -193,6 +257,133 @@ fn read_document(doc: &Document<&str>, out: &mut Loaded, diags: &mut Vec<Diag>) 
         }
     }
     user_entries
+}
+
+fn read_input_section(item: &Item, out: &mut Loaded, diags: &mut Vec<Diag>, quiet: bool) {
+    let Some(table) = item.as_table_like() else {
+        diags.push(Diag::error(
+            "input",
+            span_of(item),
+            DiagMsg::WrongType {
+                expected: "a table",
+            },
+        ));
+        return;
+    };
+    for (key, value) in table.iter() {
+        if key != "profile" {
+            if !quiet {
+                diags.push(Diag::warning(
+                    format!("input.{key}"),
+                    span_of(value),
+                    DiagMsg::UnknownKey {
+                        suggestion: did_you_mean(key, ["profile"]),
+                    },
+                ));
+            }
+            continue;
+        }
+        let Some(tables) = value.as_array_of_tables() else {
+            diags.push(Diag::error(
+                "input.profile",
+                span_of(value),
+                DiagMsg::WrongType {
+                    expected: "an array of tables",
+                },
+            ));
+            continue;
+        };
+        for (i, entry) in tables.iter().enumerate() {
+            read_input_profile(entry, i, out, diags, quiet);
+        }
+    }
+}
+
+fn read_input_profile(
+    table: &toml_edit::Table,
+    i: usize,
+    out: &mut Loaded,
+    diags: &mut Vec<Diag>,
+    quiet: bool,
+) {
+    let path = format!("input.profile[{}]", i + 1);
+    let index = i + 1;
+    let invalid = |why: &'static str, span: Option<(u32, u32)>, diags: &mut Vec<Diag>| {
+        diags.push(Diag::error(
+            path.clone(),
+            span,
+            DiagMsg::InputProfileInvalid { index, why },
+        ));
+    };
+    for (key, value) in table {
+        if !matches!(key, "site" | "app" | "mode") && !quiet {
+            diags.push(Diag::warning(
+                format!("{path}.{key}"),
+                span_of(value),
+                DiagMsg::UnknownKey {
+                    suggestion: did_you_mean(key, ["site", "app", "mode"]),
+                },
+            ));
+        }
+    }
+    let field = |key: &str| table.get(key);
+    let (site, app, mode) = (field("site"), field("app"), field("mode"));
+    let key = match (site, app) {
+        (Some(site), None) => {
+            let Some(text) = site.as_str() else {
+                invalid("site must be a string", span_of(site), diags);
+                return;
+            };
+            let Some(origin) = parse_origin(text) else {
+                invalid("site is not an http or https origin", span_of(site), diags);
+                return;
+            };
+            ProfileKey::Site(origin)
+        }
+        (None, Some(app)) => {
+            let Some(text) = app.as_str() else {
+                invalid("app must be a string", span_of(app), diags);
+                return;
+            };
+            let Some(key) = ProfileKey::app(text) else {
+                invalid("app is not a valid identity", span_of(app), diags);
+                return;
+            };
+            key
+        }
+        (Some(_), Some(_)) | (None, None) => {
+            invalid(
+                "expected exactly one of site or app",
+                span_of_table(table),
+                diags,
+            );
+            return;
+        }
+    };
+    let mode = match mode {
+        None => {
+            invalid("missing mode", span_of_table(table), diags);
+            return;
+        }
+        Some(value) => {
+            let Some(text) = value.as_str() else {
+                invalid("mode must be a string", span_of(value), diags);
+                return;
+            };
+            let Some(mode) = InputMode::parse(text) else {
+                invalid("unknown mode", span_of(value), diags);
+                return;
+            };
+            mode
+        }
+    };
+    if out.input_profiles.insert(key, mode).is_some() && !quiet {
+        diags.push(Diag::warning(
+            path,
+            span_of_table(table),
+            DiagMsg::InputProfileDuplicate { index },
+        ));
+    }
 }
 
 fn read_section(section: &str, item: &Item, out: &mut Loaded, diags: &mut Vec<Diag>, quiet: bool) {
@@ -254,6 +445,7 @@ pub(crate) fn parse_value(
         ("keyboard", "modifiers", _) => read_modifiers(v, path, diags).map(Value::StrList),
         ("speech", "caps", _) => read_caps(v, path, diags)
             .map(|c| Value::StrList(c.names().into_iter().map(str::to_owned).collect())),
+        ("speech", "voices", _) => read_lang_voices(v, path, diags).map(Value::StrList),
         ("editing", "boundary", _) => read_boundary(v, path, diags)
             .map(|m| Value::StrList(m.names().into_iter().map(str::to_owned).collect())),
         (_, _, SettingType::Bool) => {
@@ -379,6 +571,51 @@ fn read_str_list(v: &Item, path: &str, diags: &mut Vec<Diag>) -> Option<Vec<Stri
     Some(out)
 }
 
+/// `speech.voices`: a list of `"lang=voice"` entries. An invalid entry reports a problem and
+/// keeps the default list, so a typo never silently drops the mapping.
+fn read_lang_voices(v: &Item, path: &str, diags: &mut Vec<Diag>) -> Option<Vec<String>> {
+    let Some(arr) = v.as_array() else {
+        diags.push(Diag::error(
+            path,
+            span_of(v),
+            DiagMsg::WrongType {
+                expected: "a list of \"lang=voice\" strings",
+            },
+        ));
+        return None;
+    };
+    let mut out = Vec::with_capacity(arr.len());
+    let mut bad = false;
+    for e in arr {
+        let span = e.span().map(|r| (clamp_u32(r.start), clamp_u32(r.end)));
+        let entry = e.as_str().and_then(parse_lang_voice);
+        match entry {
+            Some((lang, voice)) if out.len() < 32 => {
+                out.push(format!("{lang}={voice}"));
+            }
+            Some(_) => {
+                bad = true;
+                diags.push(Diag::error(
+                    path,
+                    span,
+                    DiagMsg::Other("more than 32 speech voices".to_owned()),
+                ));
+            }
+            None => {
+                bad = true;
+                diags.push(Diag::error(
+                    path,
+                    span,
+                    DiagMsg::WrongType {
+                        expected: "an \"lang=voice\" entry",
+                    },
+                ));
+            }
+        }
+    }
+    (!bad).then_some(out)
+}
+
 /// `speech.caps`: a list of `pitch`, `sound` and `word` (any case). A single string still reads
 /// (those three and the old `say` and `off`). Anything invalid (a wrong type, an unknown name)
 /// reports a problem and keeps the default, so a typo never silences the indication; `[]` and
@@ -422,7 +659,7 @@ fn read_caps(v: &Item, path: &str, diags: &mut Vec<Diag>) -> Option<Caps> {
             path,
             span_of(v),
             DiagMsg::Other(
-                "\"sound\" does not play yet on any speech backend (planned with the audio cue sink); the other options work"
+                "\"sound\" plays as an audio cue only on a speech server with overlapping cues (voicego); speech-dispatcher drops it; the other options work"
                     .to_owned(),
             ),
         ));
@@ -850,11 +1087,11 @@ mod tests {
     }
 
     #[test]
-    fn sound_is_accepted_with_a_warning_that_it_does_not_play_yet() {
+    fn sound_is_accepted_with_a_warning_about_backend_support() {
         let l = load_text("[speech]\ncaps = [\"pitch\", \"sound\"]\n");
         assert_eq!(l.diags.len(), 1);
         assert_eq!(l.diags[0].severity, crate::Severity::Warning);
-        assert!(l.diags[0].to_string().contains("does not play yet"));
+        assert!(l.diags[0].to_string().contains("overlapping cues"));
         assert!(l.settings.speech.caps.sound && l.settings.speech.caps.pitch);
     }
 
@@ -879,16 +1116,82 @@ mod tests {
     }
 
     #[test]
+    fn report_clickable_defaults_on_and_a_bad_value_is_a_diagnostic() {
+        // ADR-0028 2.2.1: the first `report.*` key, on by default (NVDA "Report if clickable").
+        assert!(Settings::default().report.clickable);
+        let l = load_text("[report]\nclickable = \"yes\"\n");
+        assert_eq!(l.diags.len(), 1, "{:?}", l.diags);
+        assert!(
+            l.settings.report.clickable,
+            "the default survives a bad value"
+        );
+        let l = load_text("[report]\nclickable = false\n");
+        assert!(l.diags.is_empty(), "{:?}", l.diags);
+        assert!(!l.settings.report.clickable);
+        let l = load_text("[report]\nclickabel = false\n");
+        assert_eq!(
+            l.diags.len(),
+            1,
+            "an unknown key under [report] is reported"
+        );
+    }
+
+    #[test]
+    fn schema_three_keys_parse_and_reject_bad_values() {
+        let l = load_text(
+            "[speech]\ndictionaries=false\n[sounds]\nenabled=false\nmode=\"both\"\nerror=\"cue\"\nlock_keys=\"off\"\n[report]\nindentation=\"tones\"\nprogress=\"both\"\n[text]\ntab_width=4\n",
+        );
+        assert!(l.diags.is_empty(), "{:?}", l.diags);
+        assert!(!l.settings.speech.dictionaries);
+        assert!(!l.settings.sounds.enabled);
+        assert_eq!(l.settings.sounds.mode, crate::SoundMode::Both);
+        assert_eq!(l.settings.sounds.error, crate::SoundMode::Cue);
+        assert_eq!(l.settings.sounds.lock_keys, crate::SoundMode::Off);
+        assert_eq!(
+            l.settings.report.indentation,
+            crate::IndentationReport::Tones
+        );
+        assert_eq!(l.settings.report.progress, crate::ProgressReport::Both);
+        assert_eq!(l.settings.text.tab_width, 4);
+        let d = Settings::default();
+        assert!(d.speech.dictionaries);
+        assert!(d.sounds.enabled);
+        assert_eq!(d.sounds.mode, crate::SoundMode::Speech);
+        assert_eq!(d.sounds.error, crate::SoundMode::Speech);
+        assert_eq!(d.sounds.lock_keys, crate::SoundMode::Speech);
+        assert_eq!(d.report.indentation, crate::IndentationReport::Off);
+        assert_eq!(d.report.progress, crate::ProgressReport::Off);
+        assert_eq!(d.text.tab_width, 8);
+
+        for bad in [
+            "[speech]\ndictionaries=\"yes\"\n",
+            "[sounds]\nenabled=1\n",
+            "[sounds]\nmode=\"loud\"\n",
+            "[sounds]\nerror=\"tone\"\n",
+            "[sounds]\nlock_keys=\"none\"\n",
+            "[report]\nindentation=\"tone\"\n",
+            "[report]\nprogress=\"tones\"\n",
+            "[text]\ntab_width=0\n",
+            "[text]\ntab_width=33\n",
+            "[text]\ntab_width=-1\n",
+            "[text]\ntab_width=\"8\"\n",
+        ] {
+            let l = load_text(bad);
+            assert_eq!(l.diags.len(), 1, "{bad}: {:?}", l.diags);
+        }
+    }
+
+    #[test]
     fn every_setting_row_is_read() {
         // Setting every key to a non-default value must change `Settings`, so a row without a
         // matching arm in `apply_key` is caught.
         let text = "\
 [keyboard]\npreset=\"orca\"\nlayout=\"laptop\"\nmodifiers=[\"Insert\"]\ncaps_lock_layout_guard=false\n\
 multi_press_ms=300\ndouble_tap_guard_ms=20\ninterrupt=\"never\"\nstop_speech_on_control=false\npause_speech_on_shift=false\n\
-[keymap]\nreplace_preset=true\n[speech]\nrate=10\npitch=11\nvolume=12\nrate_step=7\nvoice=\"x\"\nlanguage=\"ru\"\noutput_module=\"rhvoice\"\nbackend=\"ssip\"\npunctuation=\"all\"\ncaps=[\"word\"]\ncaps_pitch_change=10\n\
+[keymap]\nreplace_preset=true\n[speech]\nrate=10\npitch=11\nvolume=12\nrate_step=7\nvoice=\"x\"\nlanguage=\"ru\"\noutput_module=\"rhvoice\"\nbackend=\"ssip\"\npunctuation=\"all\"\ncaps=[\"word\"]\ncaps_pitch_change=10\nauto_switch=false\nvoices=[\"en=en-us\"]\ndictionaries=false\n\
 [echo]\ntyped_characters=false\ntyped_words=true\ncommand_keys=true\ninserted_text=false\n\
-[editing]\nannounce_clipboard=false\nboundary=[\"cue\",\"say\"]\nword=\"coarse\"\n[text]\nsay_all_moves_caret=false\ncaret_edge_ms=50\ncaret_late_ms=300\n[browse]\nsay_all_on_load=false\ndescription_pause=false\nhedge_inferred=true\n\
-[terminal]\nsettle_ms=40\nburst_lines=20\nprompt_markers=[\"> \"]\nprompt_regex=\"^x\"\nsecret_regex=\"y$\"\n[mouse]\nenabled=false\nitem_click=\"pointer\"\nif_covered=\"click\"\nannounce_move=false\n[plugins]\nscheduler=\"sps\"\nplacement=\"off\"\nidle_lease=\"off\"\n[verbosity]\nlevel=\"brief\"\nconfirmations=\"brief\"\n";
+[editing]\nannounce_clipboard=false\nboundary=[\"cue\",\"say\"]\nword=\"coarse\"\n[text]\nsay_all_moves_caret=false\ncaret_edge_ms=50\ncaret_late_ms=300\ntab_width=4\n[browse]\nsay_all_on_load=false\ndescription_pause=false\nhedge_inferred=true\naddon_input=false\nselection_model=\"native\"\n[report]\nclickable=false\naddon_keys=\"word\"\nposition=\"always\"\nlist_item_count=false\nindentation=\"both\"\nprogress=\"tone\"\nactions_hint=\"cue\"\nvirtual_buttons=false\ndestructive_warning=\"brief\"\nsynthetic_structure=true\nchooser_status=false\nchooser_timeout=false\nfind_wrap=false\nfind_count=false\nreview_follows=false\nreview_marks=false\n[review]\nfocus_follows=false\ncaret_follows=false\nsimple=false\nmouse_follows=true\n\
+[terminal]\nsettle_ms=40\nburst_lines=20\nprompt_markers=[\"> \"]\nprompt_regex=\"^x\"\nsecret_regex=\"y$\"\n[mouse]\nenabled=false\nitem_click=\"pointer\"\nif_covered=\"click\"\nannounce_move=false\n[plugins]\nscheduler=\"sps\"\nplacement=\"off\"\nidle_lease=\"off\"\nsynthetic=true\n[vactions]\nenabled=true\npointer=false\n[sounds]\nenabled=false\nmode=\"cue\"\nerror=\"both\"\nlock_keys=\"off\"\n[verbosity]\nlevel=\"brief\"\nconfirmations=\"brief\"\n[security]\nsensitive_apps=[\"custom*\"]\n";
         let l = load_text(text);
         assert!(l.diags.is_empty(), "{:?}", l.diags);
         let d = Settings::default();
@@ -901,6 +1204,12 @@ multi_press_ms=300\ndouble_tap_guard_ms=20\ninterrupt=\"never\"\nstop_speech_on_
         assert_eq!(l.settings.keyboard.modifiers, ["Insert"]);
         assert_ne!(l.settings.text, d.text);
         assert_ne!(l.settings.browse, d.browse);
+        assert!(!l.settings.report.clickable && d.report.clickable);
+        assert_eq!(l.settings.report.position, crate::PositionReport::Always);
+        assert!(!l.settings.report.list_item_count && d.report.list_item_count);
+        assert!(!l.settings.browse.addon_input && d.browse.addon_input);
+        assert_eq!(l.settings.report.addon_keys, crate::AddonKeysReport::Word);
+        assert_eq!(d.report.addon_keys, crate::AddonKeysReport::Cue);
         assert_eq!(l.settings.terminal.settle_ms, 40);
         assert_eq!(l.settings.terminal.burst_lines, 20);
         assert_eq!(l.settings.terminal.prompt_markers, ["> "]);
@@ -909,6 +1218,11 @@ multi_press_ms=300\ndouble_tap_guard_ms=20\ninterrupt=\"never\"\nstop_speech_on_
         assert_eq!(l.settings.speech.language, "ru");
         assert_eq!(l.settings.speech.output_module, "rhvoice");
         assert_eq!(l.settings.speech.backend, Backend::Ssip);
+        assert!(!l.settings.speech.auto_switch);
+        assert_eq!(
+            l.settings.speech.voices,
+            [("en".to_owned(), "en-us".to_owned())]
+        );
         assert_eq!(
             l.settings.editing.boundary,
             BoundaryMode {
@@ -926,7 +1240,81 @@ multi_press_ms=300\ndouble_tap_guard_ms=20\ninterrupt=\"never\"\nstop_speech_on_
         assert_eq!(l.settings.plugins.scheduler, crate::PluginScheduler::Sps);
         assert_eq!(l.settings.plugins.placement, crate::PluginPlacement::Off);
         assert_eq!(l.settings.plugins.idle_lease, crate::PluginIdleLease::Off);
-        assert_eq!(SETTINGS.len(), 52);
+        assert!(l.settings.plugins.synthetic && !d.plugins.synthetic);
+        assert!(l.settings.report.synthetic_structure && !d.report.synthetic_structure);
+        assert!(l.settings.vactions.enabled && !d.vactions.enabled);
+        assert!(!l.settings.vactions.pointer && d.vactions.pointer);
+        assert!(!l.settings.speech.dictionaries);
+        assert_eq!(l.settings.text.tab_width, 4);
+        assert_eq!(
+            l.settings.report.indentation,
+            crate::IndentationReport::Both
+        );
+        assert_eq!(l.settings.report.progress, crate::ProgressReport::Tone);
+        assert_eq!(l.settings.report.actions_hint, crate::ActionsHint::Cue);
+        assert!(!l.settings.report.virtual_buttons);
+        assert_eq!(
+            l.settings.report.destructive_warning,
+            crate::DestructiveWarning::Brief
+        );
+        assert!(!l.settings.report.chooser_status && d.report.chooser_status);
+        assert!(!l.settings.report.chooser_timeout && d.report.chooser_timeout);
+        assert!(!l.settings.report.find_wrap && d.report.find_wrap);
+        assert!(!l.settings.report.find_count && d.report.find_count);
+        assert!(!l.settings.report.review_follows && d.report.review_follows);
+        assert!(!l.settings.report.review_marks && d.report.review_marks);
+        assert_eq!(
+            l.settings.browse.selection_model,
+            crate::SelectionModel::Native
+        );
+        assert_eq!(d.browse.selection_model, crate::SelectionModel::Virtual);
+        assert!(!l.settings.review.focus_follows && d.review.focus_follows);
+        assert!(!l.settings.review.caret_follows && d.review.caret_follows);
+        assert!(!l.settings.review.simple && d.review.simple);
+        assert!(l.settings.review.mouse_follows && !d.review.mouse_follows);
+        assert!(!l.settings.sounds.enabled);
+        assert_eq!(l.settings.sounds.mode, crate::SoundMode::Cue);
+        assert_eq!(l.settings.sounds.error, crate::SoundMode::Both);
+        assert_eq!(l.settings.sounds.lock_keys, crate::SoundMode::Off);
+        assert_eq!(l.settings.security.sensitive_apps, ["custom*"]);
+        assert_eq!(SETTINGS.len(), 91);
+        let l = load_text("[extensions]\ndisabled = [\"demo\"]\n");
+        assert_eq!(l.settings.extensions.disabled, ["demo"]);
+    }
+
+    #[test]
+    fn speech_voices_reads_lang_voice_pairs_and_rejects_bad_entries() {
+        let l = load_text(
+            "[speech]\nvoices = [\"EN_us = English (America)\", \"ru=ru\"]\nauto_switch = false\n",
+        );
+        assert!(l.diags.is_empty(), "{:?}", l.diags);
+        assert_eq!(
+            l.settings.speech.voices,
+            [
+                ("en-us".to_owned(), "English (America)".to_owned()),
+                ("ru".to_owned(), "ru".to_owned())
+            ]
+        );
+        assert!(!l.settings.speech.auto_switch);
+        assert!(
+            !Settings::default().speech.auto_switch,
+            "language switching is opt-in so the configured voice stays the default"
+        );
+        let l = load_text("[speech]\nauto_switch = true\n");
+        assert!(l.diags.is_empty(), "{:?}", l.diags);
+        assert!(l.settings.speech.auto_switch);
+        for bad in [
+            "[speech]\nvoices = \"en=en-us\"\n",
+            "[speech]\nvoices = [\"noequals\"]\n",
+            "[speech]\nvoices = [\"en=\"]\n",
+            "[speech]\nvoices = [\"=en\"]\n",
+            "[speech]\nvoices = [\"en us=en\"]\n",
+            "[speech]\nvoices = [\"en=ba\td\"]\n",
+        ] {
+            let l = load_text(bad);
+            assert!(!l.diags.is_empty(), "{bad}");
+            assert!(l.settings.speech.voices.is_empty(), "{bad}");
+        }
     }
 
     #[test]
@@ -972,5 +1360,175 @@ mod boundary_tests {
         assert_eq!(b("[editing]\nboundary = [\"cue\", \"loud\"]\n").1, 1);
         assert_eq!(both.name(), "cue+say");
         assert_eq!(BoundaryMode::OFF.name(), "off");
+    }
+}
+
+#[cfg(test)]
+mod input_profile_tests {
+    use super::*;
+    use crate::Presets;
+    use crate::input_profile::{InputMode, InputProfiles, ProfileKey};
+
+    fn parse(text: &str) -> Loaded {
+        load(Some(text), &Presets::builtin())
+    }
+
+    #[test]
+    fn input_profiles_parse_validate_and_normalise() {
+        let text = r#"
+schema = 2
+
+[[input.profile]]
+site = "HTTPS://Bücher.example:443"
+mode = "pin-focus"
+
+[[input.profile]]
+app = "firefox-esr"
+mode = "addon-keys-off"
+
+[[input.profile]]
+app = "name:Game"
+mode = "pin-focus"
+"#;
+        let l = parse(text);
+        assert!(l.diags.is_empty(), "{:?}", l.diags);
+        assert_eq!(l.input_profiles.len(), 3);
+        let entries = l.input_profiles.entries();
+        assert_eq!(
+            entries[0].0,
+            ProfileKey::site("https://xn--bcher-kva.example").unwrap()
+        );
+        assert_eq!(entries[0].1, InputMode::PinFocus);
+        assert_eq!(
+            entries[1],
+            (
+                ProfileKey::app("firefox-esr").unwrap(),
+                InputMode::AddonKeysOff
+            )
+        );
+        assert_eq!(
+            entries[2],
+            (ProfileKey::app("name:Game").unwrap(), InputMode::PinFocus)
+        );
+        assert!(!entries[2].0.verified());
+        assert!(entries[0].0.verified());
+    }
+
+    #[test]
+    fn duplicates_keep_the_last_and_diagnose_without_the_host() {
+        let text = r#"
+[[input.profile]]
+site = "https://secret.example"
+mode = "pin-focus"
+
+[[input.profile]]
+site = "https://SECRET.example:443"
+mode = "addon-keys-off"
+"#;
+        let l = parse(text);
+        assert_eq!(l.input_profiles.len(), 1);
+        let e = l.input_profiles.entries();
+        assert_eq!(e[0].1, InputMode::AddonKeysOff);
+        assert_eq!(l.diags.len(), 1);
+        assert!(matches!(
+            l.diags[0].msg,
+            DiagMsg::InputProfileDuplicate { index: 2 }
+        ));
+        let printed = format!("{:?} {}", l.diags[0].path, l.diags[0].msg);
+        assert!(!printed.contains("secret.example"), "{printed}");
+    }
+
+    #[test]
+    fn invalid_entries_are_skipped_and_diagnosed_without_values() {
+        let text = r#"
+[[input.profile]]
+site = "https://bad-secret.example/path"
+mode = "pin-focus"
+
+[[input.profile]]
+site = "https://a.example"
+app = "secret-app"
+mode = "pin-focus"
+
+[[input.profile]]
+mode = "pin-focus"
+
+[[input.profile]]
+app = "secret-app-2"
+mode = "nope"
+
+[[input.profile]]
+app = "secret-app-3"
+
+[[input.profile]]
+app = 7
+mode = "pin-focus"
+
+[[input.profile]]
+site = "https://*.secret.example"
+mode = "pin-focus"
+
+[[input.profile]]
+app = "good-app"
+mode = "pin-focus"
+extra = 1
+"#;
+        let l = parse(text);
+        assert_eq!(l.input_profiles.len(), 1);
+        assert_eq!(
+            l.input_profiles.entries()[0].0,
+            ProfileKey::app("good-app").unwrap()
+        );
+        let errors: Vec<_> = l
+            .diags
+            .iter()
+            .filter(|d| matches!(d.msg, DiagMsg::InputProfileInvalid { .. }))
+            .collect();
+        assert_eq!(errors.len(), 7, "{:?}", l.diags);
+        assert!(
+            l.diags
+                .iter()
+                .any(|d| matches!(&d.msg, DiagMsg::InputProfileInvalid { index: 1, .. }))
+        );
+        let all = format!("{:?}", l.diags);
+        for secret in [
+            "bad-secret.example",
+            "secret-app",
+            "secret-app-2",
+            "secret-app-3",
+            "good-app",
+        ] {
+            assert!(!all.contains(secret), "{secret} leaked into diagnostics");
+        }
+        assert!(
+            l.diags
+                .iter()
+                .any(|d| matches!(d.path.as_str(), "input.profile[8].extra"))
+        );
+    }
+
+    #[test]
+    fn hostile_app_keys_are_literals_and_match_exactly() {
+        let hostile = "name:../../\u{202e}x \"q\" \\ b";
+        let text = format!(
+            "[[input.profile]]\napp = {}\nmode = \"pin-focus\"\n",
+            toml_edit::Value::from(hostile)
+        );
+        let l = parse(&text);
+        assert!(l.diags.is_empty(), "{:?}", l.diags);
+        let key = l.input_profiles.entries()[0].0.clone();
+        assert_eq!(key.as_text(), hostile);
+        let mut partial = InputProfiles::new();
+        partial.insert(ProfileKey::app("good").unwrap(), InputMode::PinFocus);
+        assert!(partial.get(&key).is_none());
+    }
+
+    #[test]
+    fn wrong_input_shape_is_a_diagnostic_and_no_entry() {
+        for text in ["input = 3\n", "[input]\nprofile = 3\n", "input = \"x\"\n"] {
+            let l = parse(text);
+            assert!(l.input_profiles.is_empty());
+            assert!(!l.diags.is_empty(), "{text}");
+        }
     }
 }
