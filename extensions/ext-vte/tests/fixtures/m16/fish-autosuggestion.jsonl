@@ -1,0 +1,51 @@
+{"ev": "found", "shell": "fish", "bus_name": ":1.34", "path": "/org/a11y/atspi/accessible/57", "t": 1813.08}
+{"ev": "snapshot", "name": "idle", "text": "user.tester.name@debian /t/m/fish-autosug> \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 43, "count": 73, "chars": 73, "rtt_ms": 2.34, "t": 3317.42}
+{"ev": "key", "name": "home", "evdev": [102], "keysym": 65360, "unichar": 0, "t": 4319.44}
+{"ev": "snapshot", "name": "focused", "text": "user.tester.name@debian /t/m/fish-autosug> \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 43, "count": 73, "chars": 73, "rtt_ms": 0.92, "t": 5072.24}
+{"ev": "marker", "name": "start", "t": 5072.3}
+{"ev": "marker", "name": "type e", "t": 5072.31}
+{"ev": "key", "name": "e", "evdev": [18], "keysym": null, "unichar": 101, "t": 5072.32}
+{"ev": "text-changed", "kind": "insert", "off": 43, "len": 1, "text": "e", "text_chars": 1, "t": 5083.28}
+{"ev": "caret", "off": 44, "t": 5083.39}
+{"ev": "text-changed", "kind": "insert", "off": 44, "len": 4, "text": "cho ", "text_chars": 4, "t": 5098.39}
+{"ev": "snapshot", "name": "e", "text": "user.tester.name@debian /t/m/fish-autosug> echo \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 44, "count": 78, "chars": 78, "rtt_ms": 2.65, "t": 5426.28}
+{"ev": "marker", "name": "type c", "t": 5426.33}
+{"ev": "key", "name": "c", "evdev": [46], "keysym": null, "unichar": 99, "t": 5426.35}
+{"ev": "caret", "off": 45, "t": 5430.92}
+{"ev": "snapshot", "name": "ec", "text": "user.tester.name@debian /t/m/fish-autosug> echo \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 45, "count": 78, "chars": 78, "rtt_ms": 0.95, "t": 5778.55}
+{"ev": "marker", "name": "type ho", "t": 5778.62}
+{"ev": "key", "name": "h", "evdev": [35], "keysym": null, "unichar": 104, "t": 5778.64}
+{"ev": "caret", "off": 46, "t": 5785.28}
+{"ev": "key", "name": "o", "evdev": [24], "keysym": null, "unichar": 111, "t": 6029.14}
+{"ev": "caret", "off": 47, "t": 6036.01}
+{"ev": "snapshot", "name": "echo", "text": "user.tester.name@debian /t/m/fish-autosug> echo \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 47, "count": 78, "chars": 78, "rtt_ms": 1.37, "t": 6382.65}
+{"ev": "marker", "name": "space hi", "t": 6382.71}
+{"ev": "key", "name": " ", "evdev": [57], "keysym": null, "unichar": 32, "t": 6382.72}
+{"ev": "caret", "off": 48, "t": 6387.25}
+{"ev": "key", "name": "h", "evdev": [35], "keysym": null, "unichar": 104, "t": 6733.14}
+{"ev": "text-changed", "kind": "insert", "off": 48, "len": 1, "text": "h", "text_chars": 1, "t": 6737.72}
+{"ev": "caret", "off": 49, "t": 6737.8}
+{"ev": "text-changed", "kind": "insert", "off": 49, "len": 4, "text": "ome/", "text_chars": 4, "t": 6756.79}
+{"ev": "key", "name": "i", "evdev": [23], "keysym": null, "unichar": 105, "t": 6983.61}
+{"ev": "text-changed", "kind": "delete", "off": 49, "len": 4, "text": "ome/", "text_chars": 4, "t": 6990.79}
+{"ev": "text-changed", "kind": "insert", "off": 49, "len": 1, "text": "i", "text_chars": 1, "t": 6990.95}
+{"ev": "caret", "off": 50, "t": 6991.04}
+{"ev": "snapshot", "name": "echo_hi", "text": "user.tester.name@debian /t/m/fish-autosug> echo hi\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 50, "count": 80, "chars": 80, "rtt_ms": 0.84, "t": 7334.68}
+{"ev": "marker", "name": "enter", "t": 7334.82}
+{"ev": "key", "name": "enter", "evdev": [28], "keysym": 65293, "unichar": 0, "t": 7334.84}
+{"ev": "caret", "off": 52, "t": 7342.13}
+{"ev": "text-changed", "kind": "insert", "off": 51, "len": 2, "text": "hi", "text_chars": 2, "t": 7342.22}
+{"ev": "caret", "off": 54, "t": 7342.28}
+{"ev": "text-changed", "kind": "insert", "off": 54, "len": 43, "text": "user.tester.name@debian /t/m/fish-autosug> ", "text_chars": 43, "t": 7358.45}
+{"ev": "caret", "off": 97, "t": 7358.55}
+{"ev": "snapshot", "name": "entered", "text": "user.tester.name@debian /t/m/fish-autosug> echo hi\nhi\nuser.tester.name@debian /t/m/fish-autosug> \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 97, "count": 125, "chars": 125, "rtt_ms": 0.87, "t": 8237.11}
+{"ev": "marker", "name": "up", "t": 8237.19}
+{"ev": "key", "name": "up", "evdev": [103], "keysym": 65362, "unichar": 0, "t": 8237.2}
+{"ev": "text-changed", "kind": "insert", "off": 97, "len": 7, "text": "echo hi", "text_chars": 7, "t": 8241.95}
+{"ev": "caret", "off": 104, "t": 8242.07}
+{"ev": "snapshot", "name": "up", "text": "user.tester.name@debian /t/m/fish-autosug> echo hi\nhi\nuser.tester.name@debian /t/m/fish-autosug> echo hi\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 104, "count": 132, "chars": 132, "rtt_ms": 1.23, "t": 8739.71}
+{"ev": "marker", "name": "down", "t": 8739.78}
+{"ev": "key", "name": "down", "evdev": [108], "keysym": 65364, "unichar": 0, "t": 8739.79}
+{"ev": "text-changed", "kind": "delete", "off": 97, "len": 7, "text": "echo hi", "text_chars": 7, "t": 8764.0}
+{"ev": "caret", "off": 97, "t": 8764.15}
+{"ev": "snapshot", "name": "down", "text": "user.tester.name@debian /t/m/fish-autosug> echo hi\nhi\nuser.tester.name@debian /t/m/fish-autosug> \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 97, "count": 125, "chars": 125, "rtt_ms": 1.08, "t": 9242.91}

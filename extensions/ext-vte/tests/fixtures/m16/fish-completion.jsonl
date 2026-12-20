@@ -1,0 +1,75 @@
+{"ev": "found", "shell": "fish", "bus_name": ":1.37", "path": "/org/a11y/atspi/accessible/57", "t": 1815.06}
+{"ev": "snapshot", "name": "idle", "text": "user.tester.name@debian /t/m/fish-complet> \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 43, "count": 73, "chars": 73, "rtt_ms": 0.62, "t": 3316.33}
+{"ev": "key", "name": "home", "evdev": [102], "keysym": 65360, "unichar": 0, "t": 4317.09}
+{"ev": "snapshot", "name": "focused", "text": "user.tester.name@debian /t/m/fish-complet> \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 43, "count": 73, "chars": 73, "rtt_ms": 1.21, "t": 5069.4}
+{"ev": "marker", "name": "start", "t": 5069.5}
+{"ev": "marker", "name": "type", "t": 5069.51}
+{"ev": "key", "name": "l", "evdev": [38], "keysym": null, "unichar": 108, "t": 5069.53}
+{"ev": "text-changed", "kind": "insert", "off": 43, "len": 1, "text": "l", "text_chars": 1, "t": 5077.17}
+{"ev": "caret", "off": 44, "t": 5077.53}
+{"ev": "key", "name": "s", "evdev": [31], "keysym": null, "unichar": 115, "t": 5140.99}
+{"ev": "text-changed", "kind": "insert", "off": 44, "len": 1, "text": "s", "text_chars": 1, "t": 5146.45}
+{"ev": "caret", "off": 45, "t": 5146.7}
+{"ev": "key", "name": " ", "evdev": [57], "keysym": null, "unichar": 32, "t": 5211.29}
+{"ev": "text-changed", "kind": "insert", "off": 45, "len": 1, "text": " ", "text_chars": 1, "t": 5216.09}
+{"ev": "caret", "off": 46, "t": 5216.2}
+{"ev": "key", "name": "/", "evdev": [53], "keysym": null, "unichar": 47, "t": 5282.37}
+{"ev": "text-changed", "kind": "insert", "off": 46, "len": 1, "text": "/", "text_chars": 1, "t": 5289.24}
+{"ev": "caret", "off": 47, "t": 5289.37}
+{"ev": "key", "name": "u", "evdev": [22], "keysym": null, "unichar": 117, "t": 5352.76}
+{"ev": "text-changed", "kind": "insert", "off": 47, "len": 1, "text": "u", "text_chars": 1, "t": 5357.51}
+{"ev": "caret", "off": 48, "t": 5357.61}
+{"ev": "key", "name": "s", "evdev": [31], "keysym": null, "unichar": 115, "t": 5424.51}
+{"ev": "text-changed", "kind": "insert", "off": 48, "len": 1, "text": "s", "text_chars": 1, "t": 5429.31}
+{"ev": "caret", "off": 49, "t": 5429.42}
+{"ev": "key", "name": "r", "evdev": [19], "keysym": null, "unichar": 114, "t": 5494.76}
+{"ev": "text-changed", "kind": "insert", "off": 49, "len": 1, "text": "r", "text_chars": 1, "t": 5501.88}
+{"ev": "caret", "off": 50, "t": 5502.0}
+{"ev": "key", "name": "/", "evdev": [53], "keysym": null, "unichar": 47, "t": 5566.21}
+{"ev": "text-changed", "kind": "insert", "off": 50, "len": 1, "text": "/", "text_chars": 1, "t": 5573.38}
+{"ev": "caret", "off": 51, "t": 5573.54}
+{"ev": "key", "name": "b", "evdev": [48], "keysym": null, "unichar": 98, "t": 5637.34}
+{"ev": "text-changed", "kind": "insert", "off": 51, "len": 1, "text": "b", "text_chars": 1, "t": 5644.26}
+{"ev": "caret", "off": 52, "t": 5644.35}
+{"ev": "key", "name": "i", "evdev": [23], "keysym": null, "unichar": 105, "t": 5709.5}
+{"ev": "text-changed", "kind": "insert", "off": 52, "len": 1, "text": "i", "text_chars": 1, "t": 5714.12}
+{"ev": "caret", "off": 53, "t": 5714.21}
+{"ev": "key", "name": "n", "evdev": [49], "keysym": null, "unichar": 110, "t": 5780.01}
+{"ev": "text-changed", "kind": "insert", "off": 53, "len": 1, "text": "n", "text_chars": 1, "t": 5784.73}
+{"ev": "caret", "off": 54, "t": 5784.82}
+{"ev": "key", "name": "/", "evdev": [53], "keysym": null, "unichar": 47, "t": 5850.63}
+{"ev": "text-changed", "kind": "insert", "off": 54, "len": 1, "text": "/", "text_chars": 1, "t": 5855.25}
+{"ev": "caret", "off": 55, "t": 5855.33}
+{"ev": "key", "name": "b", "evdev": [48], "keysym": null, "unichar": 98, "t": 5922.1}
+{"ev": "text-changed", "kind": "insert", "off": 55, "len": 1, "text": "b", "text_chars": 1, "t": 5929.0}
+{"ev": "caret", "off": 56, "t": 5929.11}
+{"ev": "snapshot", "name": "typed", "text": "user.tester.name@debian /t/m/fish-complet> ls /usr/bin/b\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 56, "count": 86, "chars": 86, "rtt_ms": 1.26, "t": 6296.42}
+{"ev": "marker", "name": "tab pager", "t": 6296.48}
+{"ev": "key", "name": "tab", "evdev": [15], "keysym": 65289, "unichar": 0, "t": 6296.5}
+{"ev": "text-changed", "kind": "delete", "off": 57, "len": 11, "text": "\n\n\n\n\n\n\n\n\n\n\n", "text_chars": 11, "t": 6336.71}
+{"ev": "text-changed", "kind": "insert", "off": 57, "len": 1163, "text": "…usr/bin/b2sum        …usr/bin/bits           …usr/bin/btmon               …usr/bin/bwrap       \n…usr/bin/base32       …usr/bin/bluemoon       …usr/bin/btrfs               …usr/bin/bzcat       \n…usr/bin/base64       …usr/bin/bluetooth      …usr/bin/btrfsck             …usr/bin/bzcmp       \n…usr/bin/basename     …usr/bin/bluetoothctl   …usr/bin/btrfstune           …usr/bin/bzdiff      \n…usr/bin/basenc       …usr/bin/boltctl        …usr/bin/btrfs-convert       …usr/bin/bzegrep     \n…usr/bin/bash         …usr/bin/bootctl        …usr/bin/btrfs-find-root     …usr/bin/bzexe       \n…usr/bin/bashbug      …usr/bin/bozonvpnctl    …usr/bin/btrfs-image         …usr/bin/bzfgrep     \n…usr/bin/bc           …usr/bin/bozonvpn-ui    …usr/bin/btrfs-map-logical   …usr/bin/bzgrep      \n…usr/bin/bdftopcf     …usr/bin/brightnessctl  …usr/bin/btrfs-select-super  …usr/bin/bzip2       \n…usr/bin/bdftruncate  …usr/bin/btattach       …usr/bin/build-config-file   …usr/bin/bzip2recover\n…usr/bin/bison        …usr/bin/btfdiff        …usr/bin/bunzip2             …usr/bin/bzless      \n…usr/bin/bison.yacc   …usr/bin/btmgmt         …usr/bin/busctl              …usr/bin/bzmore      ", "text_chars": 1163, "t": 6337.1}
+{"ev": "snapshot", "name": "tab1", "text": "user.tester.name@debian /t/m/fish-complet> ls /usr/bin/b\n…usr/bin/b2sum        …usr/bin/bits           …usr/bin/btmon               …usr/bin/bwrap       \n…usr/bin/base32       …usr/bin/bluemoon       …usr/bin/btrfs               …usr/bin/bzcat       \n…usr/bin/base64       …usr/bin/bluetooth      …usr/bin/btrfsck             …usr/bin/bzcmp       \n…usr/bin/basename     …usr/bin/bluetoothctl   …usr/bin/btrfstune           …usr/bin/bzdiff      \n…usr/bin/basenc       …usr/bin/boltctl        …usr/bin/btrfs-convert       …usr/bin/bzegrep     \n…usr/bin/bash         …usr/bin/bootctl        …usr/bin/btrfs-find-root     …usr/bin/bzexe       \n…usr/bin/bashbug      …usr/bin/bozonvpnctl    …usr/bin/btrfs-image         …usr/bin/bzfgrep     \n…usr/bin/bc           …usr/bin/bozonvpn-ui    …usr/bin/btrfs-map-logical   …usr/bin/bzgrep      \n…usr/bin/bdftopcf     …usr/bin/brightnessctl  …usr/bin/btrfs-select-super  …usr/bin/bzip2       \n…usr/bin/bdftruncate  …usr/bin/btattach       …usr/bin/build-config-file   …usr/bin/bzip2recover\n…usr/bin/bison        …usr/bin/btfdiff        …usr/bin/bunzip2             …usr/bin/bzless      \n…usr/bin/bison.yacc   …usr/bin/btmgmt         …usr/bin/busctl              …usr/bin/bzmore      \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 56, "count": 1334, "chars": 1238, "rtt_ms": 1.79, "t": 7098.46}
+{"ev": "marker", "name": "tab select", "t": 7098.54}
+{"ev": "key", "name": "tab", "evdev": [15], "keysym": 65289, "unichar": 0, "t": 7098.55}
+{"ev": "text-changed", "kind": "insert", "off": 56, "len": 5, "text": "2sum ", "text_chars": 5, "t": 7105.34}
+{"ev": "caret", "off": 61, "t": 7105.46}
+{"ev": "snapshot", "name": "tab2", "text": "user.tester.name@debian /t/m/fish-complet> ls /usr/bin/b2sum \n…usr/bin/b2sum        …usr/bin/bits           …usr/bin/btmon               …usr/bin/bwrap       \n…usr/bin/base32       …usr/bin/bluemoon       …usr/bin/btrfs               …usr/bin/bzcat       \n…usr/bin/base64       …usr/bin/bluetooth      …usr/bin/btrfsck             …usr/bin/bzcmp       \n…usr/bin/basename     …usr/bin/bluetoothctl   …usr/bin/btrfstune           …usr/bin/bzdiff      \n…usr/bin/basenc       …usr/bin/boltctl        …usr/bin/btrfs-convert       …usr/bin/bzegrep     \n…usr/bin/bash         …usr/bin/bootctl        …usr/bin/btrfs-find-root     …usr/bin/bzexe       \n…usr/bin/bashbug      …usr/bin/bozonvpnctl    …usr/bin/btrfs-image         …usr/bin/bzfgrep     \n…usr/bin/bc           …usr/bin/bozonvpn-ui    …usr/bin/btrfs-map-logical   …usr/bin/bzgrep      \n…usr/bin/bdftopcf     …usr/bin/brightnessctl  …usr/bin/btrfs-select-super  …usr/bin/bzip2       \n…usr/bin/bdftruncate  …usr/bin/btattach       …usr/bin/build-config-file   …usr/bin/bzip2recover\n…usr/bin/bison        …usr/bin/btfdiff        …usr/bin/bunzip2             …usr/bin/bzless      \n…usr/bin/bison.yacc   …usr/bin/btmgmt         …usr/bin/busctl              …usr/bin/bzmore      \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 61, "count": 1339, "chars": 1243, "rtt_ms": 0.83, "t": 7899.64}
+{"ev": "marker", "name": "down", "t": 7899.73}
+{"ev": "key", "name": "down", "evdev": [108], "keysym": 65364, "unichar": 0, "t": 7899.75}
+{"ev": "text-changed", "kind": "delete", "off": 56, "len": 4, "text": "2sum", "text_chars": 4, "t": 7936.64}
+{"ev": "text-changed", "kind": "insert", "off": 56, "len": 5, "text": "ase32", "text_chars": 5, "t": 7936.77}
+{"ev": "caret", "off": 62, "t": 7936.85}
+{"ev": "snapshot", "name": "down", "text": "user.tester.name@debian /t/m/fish-complet> ls /usr/bin/base32 \n…usr/bin/b2sum        …usr/bin/bits           …usr/bin/btmon               …usr/bin/bwrap       \n…usr/bin/base32       …usr/bin/bluemoon       …usr/bin/btrfs               …usr/bin/bzcat       \n…usr/bin/base64       …usr/bin/bluetooth      …usr/bin/btrfsck             …usr/bin/bzcmp       \n…usr/bin/basename     …usr/bin/bluetoothctl   …usr/bin/btrfstune           …usr/bin/bzdiff      \n…usr/bin/basenc       …usr/bin/boltctl        …usr/bin/btrfs-convert       …usr/bin/bzegrep     \n…usr/bin/bash         …usr/bin/bootctl        …usr/bin/btrfs-find-root     …usr/bin/bzexe       \n…usr/bin/bashbug      …usr/bin/bozonvpnctl    …usr/bin/btrfs-image         …usr/bin/bzfgrep     \n…usr/bin/bc           …usr/bin/bozonvpn-ui    …usr/bin/btrfs-map-logical   …usr/bin/bzgrep      \n…usr/bin/bdftopcf     …usr/bin/brightnessctl  …usr/bin/btrfs-select-super  …usr/bin/bzip2       \n…usr/bin/bdftruncate  …usr/bin/btattach       …usr/bin/build-config-file   …usr/bin/bzip2recover\n…usr/bin/bison        …usr/bin/btfdiff        …usr/bin/bunzip2             …usr/bin/bzless      \n…usr/bin/bison.yacc   …usr/bin/btmgmt         …usr/bin/busctl              …usr/bin/bzmore      \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 62, "count": 1340, "chars": 1244, "rtt_ms": 1.28, "t": 8401.71}
+{"ev": "marker", "name": "esc", "t": 8401.79}
+{"ev": "key", "name": "esc", "evdev": [1], "keysym": 65307, "unichar": 0, "t": 8401.8}
+{"ev": "text-changed", "kind": "delete", "off": 56, "len": 1170, "text": "ase32 \n…usr/bin/b2sum        …usr/bin/bits           …usr/bin/btmon               …usr/bin/bwrap       \n…usr/bin/base32       …usr/bin/bluemoon       …usr/bin/btrfs               …usr/bin/bzcat       \n…usr/bin/base64       …usr/bin/bluetooth      …usr/bin/btrfsck             …usr/bin/bzcmp       \n…usr/bin/basename     …usr/bin/bluetoothctl   …usr/bin/btrfstune           …usr/bin/bzdiff      \n…usr/bin/basenc       …usr/bin/boltctl        …usr/bin/btrfs-convert       …usr/bin/bzegrep     \n…usr/bin/bash         …usr/bin/bootctl        …usr/bin/btrfs-find-root     …usr/bin/bzexe       \n…usr/bin/bashbug      …usr/bin/bozonvpnctl    …usr/bin/btrfs-image         …usr/bin/bzfgrep     \n…usr/bin/bc           …usr/bin/bozonvpn-ui    …usr/bin/btrfs-map-logical   …usr/bin/bzgrep      \n…usr/bin/bdftopcf     …usr/bin/brightnessctl  …usr/bin/btrfs-select-super  …usr/bin/bzip2       \n…usr/bin/bdftruncate  …usr/bin/btattach       …usr/bin/build-config-file   …usr/bin/bzip2recover\n…usr/bin/bison        …usr/bin/btfdiff        …usr/bin/bunzip2             …usr/bin/bzless      \n…usr/bin/bison.yacc   …usr/bin/btmgmt         …usr/bin/busctl              …usr/bin/bzmore      ", "text_chars": 1170, "t": 8438.28}
+{"ev": "text-changed", "kind": "insert", "off": 56, "len": 12, "text": "\n\n\n\n\n\n\n\n\n\n\n\n", "text_chars": 12, "t": 8438.44}
+{"ev": "caret", "off": 56, "t": 8438.53}
+{"ev": "snapshot", "name": "esc", "text": "user.tester.name@debian /t/m/fish-complet> ls /usr/bin/b\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 56, "count": 86, "chars": 86, "rtt_ms": 1.85, "t": 8903.94}
+{"ev": "marker", "name": "enter", "t": 8904.0}
+{"ev": "key", "name": "enter", "evdev": [28], "keysym": 65293, "unichar": 0, "t": 8904.01}
+{"ev": "caret", "off": 57, "t": 8913.08}
+{"ev": "text-changed", "kind": "delete", "off": 57, "len": 1, "text": "\n", "text_chars": 1, "t": 8930.87}
+{"ev": "text-changed", "kind": "insert", "off": 57, "len": 105, "text": "ls: cannot access '/usr/bin/b': No such file or directory\nuser.tester.name@debian /t/m/fish-complet [2]> ", "text_chars": 105, "t": 8930.97}
+{"ev": "caret", "off": 162, "t": 8931.03}
+{"ev": "snapshot", "name": "entered", "text": "user.tester.name@debian /t/m/fish-complet> ls /usr/bin/b\nls: cannot access '/usr/bin/b': No such file or directory\nuser.tester.name@debian /t/m/fish-complet [2]> \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 162, "count": 190, "chars": 190, "rtt_ms": 0.89, "t": 9705.18}

@@ -1,0 +1,47 @@
+{"ev": "found", "shell": "fish", "bus_name": ":1.40", "path": "/org/a11y/atspi/accessible/57", "t": 1815.51}
+{"ev": "snapshot", "name": "idle", "text": "user.tester.name@debian /t/m/fish-prompt->                                                       [R]\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 43, "count": 130, "chars": 130, "rtt_ms": 1.15, "t": 3317.17}
+{"ev": "key", "name": "home", "evdev": [102], "keysym": 65360, "unichar": 0, "t": 4320.45}
+{"ev": "snapshot", "name": "focused", "text": "user.tester.name@debian /t/m/fish-prompt->                                                       [R]\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 43, "count": 130, "chars": 130, "rtt_ms": 1.59, "t": 5074.97}
+{"ev": "marker", "name": "start", "t": 5075.08}
+{"ev": "marker", "name": "type", "t": 5075.09}
+{"ev": "key", "name": "e", "evdev": [18], "keysym": null, "unichar": 101, "t": 5075.11}
+{"ev": "text-changed", "kind": "delete", "off": 43, "len": 1, "text": " ", "text_chars": 1, "t": 5081.9}
+{"ev": "text-changed", "kind": "insert", "off": 43, "len": 1, "text": "e", "text_chars": 1, "t": 5082.02}
+{"ev": "caret", "off": 44, "t": 5082.09}
+{"ev": "key", "name": "c", "evdev": [46], "keysym": null, "unichar": 99, "t": 5156.43}
+{"ev": "text-changed", "kind": "delete", "off": 44, "len": 1, "text": " ", "text_chars": 1, "t": 5161.12}
+{"ev": "text-changed", "kind": "insert", "off": 44, "len": 1, "text": "c", "text_chars": 1, "t": 5161.22}
+{"ev": "caret", "off": 45, "t": 5161.29}
+{"ev": "key", "name": "h", "evdev": [35], "keysym": null, "unichar": 104, "t": 5238.0}
+{"ev": "text-changed", "kind": "delete", "off": 45, "len": 1, "text": " ", "text_chars": 1, "t": 5244.77}
+{"ev": "text-changed", "kind": "insert", "off": 45, "len": 1, "text": "h", "text_chars": 1, "t": 5244.86}
+{"ev": "caret", "off": 46, "t": 5244.93}
+{"ev": "key", "name": "o", "evdev": [24], "keysym": null, "unichar": 111, "t": 5318.25}
+{"ev": "text-changed", "kind": "delete", "off": 46, "len": 1, "text": " ", "text_chars": 1, "t": 5322.97}
+{"ev": "text-changed", "kind": "insert", "off": 46, "len": 1, "text": "o", "text_chars": 1, "t": 5323.06}
+{"ev": "caret", "off": 47, "t": 5323.13}
+{"ev": "key", "name": " ", "evdev": [57], "keysym": null, "unichar": 32, "t": 5398.54}
+{"ev": "caret", "off": 48, "t": 5403.2}
+{"ev": "key", "name": "h", "evdev": [35], "keysym": null, "unichar": 104, "t": 5480.45}
+{"ev": "text-changed", "kind": "delete", "off": 48, "len": 1, "text": " ", "text_chars": 1, "t": 5487.37}
+{"ev": "text-changed", "kind": "insert", "off": 48, "len": 1, "text": "h", "text_chars": 1, "t": 5487.47}
+{"ev": "caret", "off": 49, "t": 5487.53}
+{"ev": "key", "name": "i", "evdev": [23], "keysym": null, "unichar": 105, "t": 5561.24}
+{"ev": "text-changed", "kind": "delete", "off": 49, "len": 1, "text": " ", "text_chars": 1, "t": 5568.05}
+{"ev": "text-changed", "kind": "insert", "off": 49, "len": 1, "text": "i", "text_chars": 1, "t": 5568.13}
+{"ev": "caret", "off": 50, "t": 5568.2}
+{"ev": "snapshot", "name": "typed", "text": "user.tester.name@debian /t/m/fish-prompt-> echo hi                                               [R]\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 50, "count": 130, "chars": 130, "rtt_ms": 1.25, "t": 5943.5}
+{"ev": "marker", "name": "enter", "t": 5943.56}
+{"ev": "key", "name": "enter", "evdev": [28], "keysym": 65293, "unichar": 0, "t": 5943.57}
+{"ev": "caret", "off": 102, "t": 5952.58}
+{"ev": "text-changed", "kind": "insert", "off": 101, "len": 2, "text": "hi", "text_chars": 2, "t": 5952.69}
+{"ev": "caret", "off": 104, "t": 5952.76}
+{"ev": "text-changed", "kind": "insert", "off": 104, "len": 100, "text": "user.tester.name@debian /t/m/fish-prompt->                                                       [R]", "text_chars": 100, "t": 5966.87}
+{"ev": "caret", "off": 147, "t": 5966.95}
+{"ev": "snapshot", "name": "entered", "text": "user.tester.name@debian /t/m/fish-prompt-> echo hi                                               [R]\nhi\nuser.tester.name@debian /t/m/fish-prompt->                                                       [R]\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 147, "count": 232, "chars": 232, "rtt_ms": 2.26, "t": 6747.32}
+{"ev": "marker", "name": "up", "t": 6747.45}
+{"ev": "key", "name": "up", "evdev": [103], "keysym": 65362, "unichar": 0, "t": 6747.49}
+{"ev": "text-changed", "kind": "delete", "off": 147, "len": 7, "text": "       ", "text_chars": 7, "t": 6754.66}
+{"ev": "text-changed", "kind": "insert", "off": 147, "len": 7, "text": "echo hi", "text_chars": 7, "t": 6754.78}
+{"ev": "caret", "off": 154, "t": 6754.85}
+{"ev": "snapshot", "name": "up", "text": "user.tester.name@debian /t/m/fish-prompt-> echo hi                                               [R]\nhi\nuser.tester.name@debian /t/m/fish-prompt-> echo hi                                               [R]\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 154, "count": 232, "chars": 232, "rtt_ms": 0.75, "t": 7248.63}
