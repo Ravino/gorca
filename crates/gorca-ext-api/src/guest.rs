@@ -6,8 +6,10 @@ use std::cell::RefCell;
 use std::marker::PhantomData;
 
 use crate::api::{
-    Budget, CommandResult, Event, EventVerdict, GroupValue, Hooks, NavUnit, Node, PolicyMoment,
-    PolicyVerdict, PolicyView, PresentCtx, PresentReason, Prio, QueryError, Segment, SegmentKind,
+    Budget, CommandResult, Event, EventVerdict, GroupValue, Hooks, ListActRequest, ListCategory,
+    ListEffect, ListItem, ListItemAction, ListPageReply, ListPageRequest, ListSourceInfo, NavUnit,
+    Node, Notice, PolicyMoment, PolicyVerdict, PolicyView, PresentCtx, PresentReason, Prio,
+    QueryError, Segment, SegmentKind,
 };
 
 #[allow(clippy::all, clippy::pedantic, missing_docs, unused_unsafe)]
@@ -20,6 +22,7 @@ pub mod wit {
     });
 }
 
+use wit::exports::gorca::ext::chooser as wc;
 use wit::exports::gorca::ext::hooks as wh;
 use wit::gorca::ext::types as wt;
 
@@ -227,6 +230,112 @@ impl<T: Hooks + Default + 'static> wh::Guest for Adapter<T> {
 
     fn command(id: u32) -> wt::CommandResult {
         command_to_wit(with::<T, _>(|e| e.command(id)))
+    }
+}
+
+// ---- the `chooser` export ------------------------------------------------------------------
+
+fn list_action_to_wit(a: ListItemAction) -> wc::ChooserAction {
+    match a {
+        ListItemAction::Move => wc::ChooserAction::Move,
+        ListItemAction::Activate => wc::ChooserAction::Activate,
+        ListItemAction::CopyText => wc::ChooserAction::CopyText,
+        ListItemAction::RunCommand => wc::ChooserAction::RunCommand,
+        ListItemAction::ActivateSecondary => wc::ChooserAction::ActivateSecondary,
+        ListItemAction::ExtEffect(id) => wc::ChooserAction::ExtEffect(id),
+        ListItemAction::None => wc::ChooserAction::None,
+    }
+}
+
+fn list_item_to_wit(i: ListItem) -> wc::ChooserItem {
+    wc::ChooserItem {
+        label: i.label,
+        detail: i.detail,
+        lang: i.lang,
+        key: i.key,
+        level: i.level,
+        state: wc::ChooserItemState {
+            visited: i.state.visited,
+            checked: i.state.checked,
+            expanded: i.state.expanded,
+            selected: i.state.selected,
+            current: i.state.current,
+            secret_stripped: i.state.secret_stripped,
+        },
+        actions: i.actions.into_iter().map(list_action_to_wit).collect(),
+    }
+}
+
+fn list_page_reply_to_wit(r: ListPageReply) -> wc::ChooserPageReply {
+    match r {
+        ListPageReply::Page(p) => wc::ChooserPageReply::Page(wc::ChooserPageData {
+            items: p.items.into_iter().map(list_item_to_wit).collect(),
+            total: p.total,
+            more: p.more,
+        }),
+        ListPageReply::Unavailable(reason) => wc::ChooserPageReply::Unavailable(reason),
+    }
+}
+
+fn list_effect_to_wit(e: ListEffect) -> wc::ChooserEffect {
+    match e {
+        ListEffect::MoveTo { app, window } => wc::ChooserEffect::MoveTo((app, window)),
+        ListEffect::CopyText(text) => wc::ChooserEffect::CopyText(text),
+        ListEffect::Speak(text) => wc::ChooserEffect::Speak(text),
+    }
+}
+
+impl<T: Hooks + Default + 'static> wc::Guest for Adapter<T> {
+    fn sources() -> Vec<wc::ChooserSource> {
+        with::<T, _>(|e| e.list_sources())
+            .into_iter()
+            .map(|s: ListSourceInfo| wc::ChooserSource {
+                name: s.name,
+                title: s.title,
+                categories: s
+                    .categories
+                    .into_iter()
+                    .map(|c: ListCategory| wc::ChooserCategory {
+                        id: c.id,
+                        title: c.title,
+                    })
+                    .collect(),
+            })
+            .collect()
+    }
+
+    fn page(req: wc::ChooserPageRequest) -> wc::ChooserPageReply {
+        let req = ListPageRequest {
+            source: req.source,
+            category: req.category,
+            start: req.start,
+            end: req.end,
+            filter: req.filter,
+            generation: req.generation,
+            deadline_ms: req.deadline_ms,
+        };
+        list_page_reply_to_wit(with::<T, _>(|e| e.list_page(&req)))
+    }
+
+    fn act(req: wc::ChooserActRequest) -> Vec<wc::ChooserEffect> {
+        let req = ListActRequest {
+            source: req.source,
+            key: req.key,
+            secondary: req.secondary,
+        };
+        with::<T, _>(|e| e.list_act(&req))
+            .into_iter()
+            .map(list_effect_to_wit)
+            .collect()
+    }
+
+    fn notice(n: wc::ChooserNotice) {
+        let n = Notice {
+            role: n.role,
+            app_name: n.app_name,
+            texts: n.texts,
+        };
+        with::<T, _>(|e| e.notice(&n));
     }
 }
 
