@@ -1,0 +1,6 @@
+schema = 99
+
+[speech]
+rate = 70
+[future]
+x = 1

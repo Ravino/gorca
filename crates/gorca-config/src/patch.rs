@@ -8,9 +8,11 @@
 use std::collections::BTreeMap;
 
 use crate::settings::{
-    Backend, BoundaryMode, Caps, Confirmations, IfCoveredPolicy, InterruptPolicy, ItemClick,
-    Layout, ModeDefault, PluginIdleLease, PluginPlacement, PluginScheduler, Preset, Punct,
-    SETTINGS, SettingDef, SettingType, Settings, Verbosity, WordLevel,
+    ActionsHint, AddonKeysReport, Backend, BoundaryMode, Caps, Confirmations, DestructiveWarning,
+    IfCoveredPolicy, IndentationReport, InputProfileReport, InterruptPolicy, ItemClick, Layout,
+    ModeDefault, PluginIdleLease, PluginPlacement, PluginScheduler, PositionReport, Preset,
+    ProgressReport, Punct, RestartReport, SETTINGS, SelectionModel, SettingDef, SettingType,
+    Settings, SoundMode, Verbosity, WordLevel,
 };
 
 /// Index of a row of [`SETTINGS`]: the dense key id every resolver uses.
@@ -135,6 +137,20 @@ pub(crate) fn enum_name(key: KeyId, text: &str) -> Option<&'static str> {
         ("plugins", "idle_lease") => PluginIdleLease::parse(text).map(PluginIdleLease::name),
         ("mouse", "if_covered") => IfCoveredPolicy::parse(text).map(IfCoveredPolicy::name),
         ("browse", "mode_default") => ModeDefault::parse(text).map(ModeDefault::name),
+        ("browse", "selection_model") => SelectionModel::parse(text).map(SelectionModel::name),
+        ("report", "position") => PositionReport::parse(text).map(PositionReport::name),
+        ("report", "addon_keys") => AddonKeysReport::parse(text).map(AddonKeysReport::name),
+        ("report", "input_profile") => {
+            InputProfileReport::parse(text).map(InputProfileReport::name)
+        }
+        ("report", "restart") => RestartReport::parse(text).map(RestartReport::name),
+        ("report", "indentation") => IndentationReport::parse(text).map(IndentationReport::name),
+        ("report", "progress") => ProgressReport::parse(text).map(ProgressReport::name),
+        ("report", "actions_hint") => ActionsHint::parse(text).map(ActionsHint::name),
+        ("report", "destructive_warning") => {
+            DestructiveWarning::parse(text).map(DestructiveWarning::name)
+        }
+        ("sounds", "mode" | "error" | "lock_keys") => SoundMode::parse(text).map(SoundMode::name),
         ("verbosity", "level") => Verbosity::parse(text).map(Verbosity::name),
         ("verbosity", "confirmations") => Confirmations::parse(text).map(Confirmations::name),
         _ => None,
@@ -170,10 +186,22 @@ pub fn get_value(s: &Settings, key: KeyId) -> Value {
         ("speech", "punctuation") => Value::Str(s.speech.punctuation.name().to_owned()),
         ("speech", "caps") => names(s.speech.caps.names()),
         ("speech", "caps_pitch_change") => Value::Int(i64::from(s.speech.caps_pitch_change)),
+        ("speech", "auto_switch") => Value::Bool(s.speech.auto_switch),
+        ("speech", "voices") => Value::StrList(
+            s.speech
+                .voices
+                .iter()
+                .map(|(lang, voice)| format!("{lang}={voice}"))
+                .collect(),
+        ),
+        ("speech", "dictionaries") => Value::Bool(s.speech.dictionaries),
         ("plugins", "enabled") => Value::Bool(s.plugins.enabled),
         ("plugins", "scheduler") => Value::Str(s.plugins.scheduler.name().to_owned()),
         ("plugins", "placement") => Value::Str(s.plugins.placement.name().to_owned()),
         ("plugins", "idle_lease") => Value::Str(s.plugins.idle_lease.name().to_owned()),
+        ("plugins", "synthetic") => Value::Bool(s.plugins.synthetic),
+        ("vactions", "enabled") => Value::Bool(s.vactions.enabled),
+        ("vactions", "pointer") => Value::Bool(s.vactions.pointer),
         ("mouse", "enabled") => Value::Bool(s.mouse.enabled),
         ("mouse", "item_click") => Value::Str(s.mouse.item_click.name().to_owned()),
         ("mouse", "if_covered") => Value::Str(s.mouse.if_covered.name().to_owned()),
@@ -188,11 +216,40 @@ pub fn get_value(s: &Settings, key: KeyId) -> Value {
         ("text", "say_all_moves_caret") => Value::Bool(s.text.say_all_moves_caret),
         ("text", "caret_edge_ms") => Value::Int(i64::from(s.text.caret_edge_ms)),
         ("text", "caret_late_ms") => Value::Int(i64::from(s.text.caret_late_ms)),
+        ("text", "tab_width") => Value::Int(i64::from(s.text.tab_width)),
         ("browse", "say_all_on_load") => Value::Bool(s.browse.say_all_on_load),
         ("browse", "description_pause") => Value::Bool(s.browse.description_pause),
         ("browse", "hedge_inferred") => Value::Bool(s.browse.hedge_inferred),
+        ("report", "clickable") => Value::Bool(s.report.clickable),
+        ("report", "position") => Value::Str(s.report.position.name().to_owned()),
+        ("report", "list_item_count") => Value::Bool(s.report.list_item_count),
+        ("report", "addon_keys") => Value::Str(s.report.addon_keys.name().to_owned()),
+        ("report", "input_profile") => Value::Str(s.report.input_profile.name().to_owned()),
+        ("report", "restart") => Value::Str(s.report.restart.name().to_owned()),
+        ("report", "safe_mode") => Value::Bool(s.report.safe_mode),
+        ("report", "diagnostics") => Value::Bool(s.report.diagnostics),
+        ("report", "indentation") => Value::Str(s.report.indentation.name().to_owned()),
+        ("report", "progress") => Value::Str(s.report.progress.name().to_owned()),
+        ("report", "actions_hint") => Value::Str(s.report.actions_hint.name().to_owned()),
+        ("report", "virtual_buttons") => Value::Bool(s.report.virtual_buttons),
+        ("report", "synthetic_structure") => Value::Bool(s.report.synthetic_structure),
+        ("report", "destructive_warning") => {
+            Value::Str(s.report.destructive_warning.name().to_owned())
+        }
+        ("browse", "addon_input") => Value::Bool(s.browse.addon_input),
         ("browse", "enabled") => Value::Bool(s.browse.enabled),
         ("browse", "mode_default") => Value::Str(s.browse.mode_default.name().to_owned()),
+        ("browse", "selection_model") => Value::Str(s.browse.selection_model.name().to_owned()),
+        ("report", "chooser_status") => Value::Bool(s.report.chooser_status),
+        ("report", "chooser_timeout") => Value::Bool(s.report.chooser_timeout),
+        ("report", "find_wrap") => Value::Bool(s.report.find_wrap),
+        ("report", "find_count") => Value::Bool(s.report.find_count),
+        ("report", "review_follows") => Value::Bool(s.report.review_follows),
+        ("report", "review_marks") => Value::Bool(s.report.review_marks),
+        ("review", "focus_follows") => Value::Bool(s.review.focus_follows),
+        ("review", "caret_follows") => Value::Bool(s.review.caret_follows),
+        ("review", "simple") => Value::Bool(s.review.simple),
+        ("review", "mouse_follows") => Value::Bool(s.review.mouse_follows),
         ("terminal", "settle_ms") => Value::Int(i64::from(s.terminal.settle_ms)),
         ("terminal", "burst_lines") => Value::Int(i64::from(s.terminal.burst_lines)),
         ("terminal", "prompt_markers") => Value::StrList(s.terminal.prompt_markers.clone()),
@@ -201,6 +258,12 @@ pub fn get_value(s: &Settings, key: KeyId) -> Value {
         ("verbosity", "level") => Value::Str(s.verbosity.level.name().to_owned()),
         ("verbosity", "confirmations") => Value::Str(s.verbosity.confirmations.name().to_owned()),
         ("profiles", "rows") => Value::Map(s.profiles.rows.clone()),
+        ("sounds", "enabled") => Value::Bool(s.sounds.enabled),
+        ("sounds", "mode") => Value::Str(s.sounds.mode.name().to_owned()),
+        ("sounds", "error") => Value::Str(s.sounds.error.name().to_owned()),
+        ("sounds", "lock_keys") => Value::Str(s.sounds.lock_keys.name().to_owned()),
+        ("extensions", "disabled") => Value::StrList(s.extensions.disabled.clone()),
+        ("security", "sensitive_apps") => Value::StrList(s.security.sensitive_apps.clone()),
         // A schema row without an arm is caught by `every_row_round_trips`.
         _ => Value::Bool(false),
     }
@@ -263,6 +326,9 @@ pub fn set_value(s: &mut Settings, key: KeyId, v: &Value) -> bool {
         ("speech", "punctuation") => put!(s.speech.punctuation, text(v).and_then(Punct::parse)),
         ("speech", "caps") => put!(s.speech.caps, list(v).and_then(caps_of)),
         ("speech", "caps_pitch_change") => put!(s.speech.caps_pitch_change, int_u8(v)),
+        ("speech", "auto_switch") => put!(s.speech.auto_switch, boolean(v)),
+        ("speech", "voices") => put!(s.speech.voices, list(v).and_then(voices_of)),
+        ("speech", "dictionaries") => put!(s.speech.dictionaries, boolean(v)),
         ("plugins", "enabled") => put!(s.plugins.enabled, boolean(v)),
         ("plugins", "scheduler") => {
             put!(
@@ -282,6 +348,9 @@ pub fn set_value(s: &mut Settings, key: KeyId, v: &Value) -> bool {
                 text(v).and_then(PluginIdleLease::parse)
             )
         }
+        ("plugins", "synthetic") => put!(s.plugins.synthetic, boolean(v)),
+        ("vactions", "enabled") => put!(s.vactions.enabled, boolean(v)),
+        ("vactions", "pointer") => put!(s.vactions.pointer, boolean(v)),
         ("mouse", "enabled") => put!(s.mouse.enabled, boolean(v)),
         ("mouse", "item_click") => put!(s.mouse.item_click, text(v).and_then(ItemClick::parse)),
         ("mouse", "if_covered") => {
@@ -298,13 +367,65 @@ pub fn set_value(s: &mut Settings, key: KeyId, v: &Value) -> bool {
         ("text", "say_all_moves_caret") => put!(s.text.say_all_moves_caret, boolean(v)),
         ("text", "caret_edge_ms") => put!(s.text.caret_edge_ms, int_u32(v)),
         ("text", "caret_late_ms") => put!(s.text.caret_late_ms, int_u32(v)),
+        ("text", "tab_width") => put!(s.text.tab_width, int_u8(v)),
         ("browse", "say_all_on_load") => put!(s.browse.say_all_on_load, boolean(v)),
         ("browse", "description_pause") => put!(s.browse.description_pause, boolean(v)),
         ("browse", "hedge_inferred") => put!(s.browse.hedge_inferred, boolean(v)),
+        ("report", "clickable") => put!(s.report.clickable, boolean(v)),
+        ("report", "position") => put!(s.report.position, text(v).and_then(PositionReport::parse)),
+        ("report", "list_item_count") => put!(s.report.list_item_count, boolean(v)),
+        ("report", "addon_keys") => {
+            put!(
+                s.report.addon_keys,
+                text(v).and_then(AddonKeysReport::parse)
+            )
+        }
+        ("report", "input_profile") => {
+            put!(
+                s.report.input_profile,
+                text(v).and_then(InputProfileReport::parse)
+            )
+        }
+        ("report", "restart") => put!(s.report.restart, text(v).and_then(RestartReport::parse)),
+        ("report", "safe_mode") => put!(s.report.safe_mode, boolean(v)),
+        ("report", "diagnostics") => put!(s.report.diagnostics, boolean(v)),
+        ("report", "indentation") => {
+            put!(
+                s.report.indentation,
+                text(v).and_then(IndentationReport::parse)
+            )
+        }
+        ("report", "progress") => {
+            put!(s.report.progress, text(v).and_then(ProgressReport::parse))
+        }
+        ("report", "actions_hint") => {
+            put!(s.report.actions_hint, text(v).and_then(ActionsHint::parse))
+        }
+        ("report", "virtual_buttons") => put!(s.report.virtual_buttons, boolean(v)),
+        ("report", "synthetic_structure") => put!(s.report.synthetic_structure, boolean(v)),
+        ("report", "destructive_warning") => put!(
+            s.report.destructive_warning,
+            text(v).and_then(DestructiveWarning::parse)
+        ),
+        ("browse", "addon_input") => put!(s.browse.addon_input, boolean(v)),
         ("browse", "enabled") => put!(s.browse.enabled, boolean(v)),
         ("browse", "mode_default") => {
             put!(s.browse.mode_default, text(v).and_then(ModeDefault::parse))
         }
+        ("browse", "selection_model") => put!(
+            s.browse.selection_model,
+            text(v).and_then(SelectionModel::parse)
+        ),
+        ("report", "chooser_status") => put!(s.report.chooser_status, boolean(v)),
+        ("report", "chooser_timeout") => put!(s.report.chooser_timeout, boolean(v)),
+        ("report", "find_wrap") => put!(s.report.find_wrap, boolean(v)),
+        ("report", "find_count") => put!(s.report.find_count, boolean(v)),
+        ("report", "review_follows") => put!(s.report.review_follows, boolean(v)),
+        ("report", "review_marks") => put!(s.report.review_marks, boolean(v)),
+        ("review", "focus_follows") => put!(s.review.focus_follows, boolean(v)),
+        ("review", "caret_follows") => put!(s.review.caret_follows, boolean(v)),
+        ("review", "simple") => put!(s.review.simple, boolean(v)),
+        ("review", "mouse_follows") => put!(s.review.mouse_follows, boolean(v)),
         ("terminal", "settle_ms") => put!(s.terminal.settle_ms, int_u32(v)),
         ("terminal", "burst_lines") => put!(s.terminal.burst_lines, int_u32(v)),
         ("terminal", "prompt_markers") => {
@@ -326,8 +447,43 @@ pub fn set_value(s: &mut Settings, key: KeyId, v: &Value) -> bool {
             }
             Value::Bool(_) | Value::Int(_) | Value::Str(_) | Value::StrList(_) => false,
         },
+        ("sounds", "enabled") => put!(s.sounds.enabled, boolean(v)),
+        ("sounds", "mode") => put!(s.sounds.mode, text(v).and_then(SoundMode::parse)),
+        ("sounds", "error") => put!(s.sounds.error, text(v).and_then(SoundMode::parse)),
+        ("sounds", "lock_keys") => put!(s.sounds.lock_keys, text(v).and_then(SoundMode::parse)),
+        ("extensions", "disabled") => {
+            put!(s.extensions.disabled, list(v).map(<[String]>::to_vec))
+        }
+        ("security", "sensitive_apps") => {
+            put!(s.security.sensitive_apps, list(v).map(<[String]>::to_vec))
+        }
         _ => false,
     }
+}
+
+/// Parse one `speech.voices` entry `"lang=voice"`: the language tag is normalized to lower case
+/// with `-` (the same shape `LangTags` accepts) and the voice is trimmed non-empty without
+/// control characters.
+pub(crate) fn parse_lang_voice(entry: &str) -> Option<(String, String)> {
+    let (lang, voice) = entry.split_once('=')?;
+    let lang = lang.trim();
+    let voice = voice.trim();
+    let ok_lang = !lang.is_empty()
+        && lang.len() <= 35
+        && lang.split(['-', '_']).all(|sub| {
+            (1..=8).contains(&sub.len()) && sub.bytes().all(|b| b.is_ascii_alphanumeric())
+        });
+    if !ok_lang || voice.is_empty() || voice.chars().any(char::is_control) {
+        return None;
+    }
+    Some((
+        lang.replace('_', "-").to_ascii_lowercase(),
+        voice.to_owned(),
+    ))
+}
+
+fn voices_of(entries: &[String]) -> Option<Vec<(String, String)>> {
+    entries.iter().map(|e| parse_lang_voice(e)).collect()
 }
 
 fn caps_of(names: &[String]) -> Option<Caps> {
@@ -450,6 +606,42 @@ impl From<&crate::Overlay> for SettingsPatch {
         if let Some(v) = o.punctuation {
             put("speech.punctuation", Value::Str(v.name().to_owned()));
         }
+        if let Some(v) = o.position {
+            put("report.position", Value::Str(v.name().to_owned()));
+        }
+        if let Some(v) = o.list_item_count {
+            put("report.list_item_count", Value::Bool(v));
+        }
+        if let Some(v) = o.dictionaries {
+            put("speech.dictionaries", Value::Bool(v));
+        }
+        if let Some(v) = o.indentation {
+            put("report.indentation", Value::Str(v.name().to_owned()));
+        }
+        if let Some(v) = o.progress {
+            put("report.progress", Value::Str(v.name().to_owned()));
+        }
+        if let Some(v) = o.chooser_status {
+            put("report.chooser_status", Value::Bool(v));
+        }
+        if let Some(v) = o.chooser_timeout {
+            put("report.chooser_timeout", Value::Bool(v));
+        }
+        if let Some(v) = o.find_wrap {
+            put("report.find_wrap", Value::Bool(v));
+        }
+        if let Some(v) = o.find_count {
+            put("report.find_count", Value::Bool(v));
+        }
+        if let Some(v) = o.review_follows {
+            put("report.review_follows", Value::Bool(v));
+        }
+        if let Some(v) = o.review_marks {
+            put("report.review_marks", Value::Bool(v));
+        }
+        if let Some(v) = o.synthetic_structure {
+            put("report.synthetic_structure", Value::Bool(v));
+        }
         p
     }
 }
@@ -481,6 +673,13 @@ mod tests {
                     ("plugins", "placement" | "idle_lease") => &["off", "auto"],
                     ("mouse", "if_covered") => &["click", "refuse"],
                     ("browse", "mode_default") => &["focus", "browse"],
+                    ("browse", "selection_model") => &["native", "virtual"],
+                    ("report", "position" | "restart") => &["off", "always"],
+                    ("report", "addon_keys" | "input_profile") => &["word", "off"],
+                    ("report", "indentation" | "progress") => &["speech", "off"],
+                    ("report", "actions_hint") => &["word", "cue", "off"],
+                    ("report", "destructive_warning") => &["full", "brief", "cue"],
+                    ("sounds", "mode" | "error" | "lock_keys") => &["cue", "speech"],
                     ("verbosity", "level") => &["brief", "normal"],
                     ("verbosity", "confirmations") => &["brief", "full"],
                     _ => &[],
@@ -496,6 +695,7 @@ mod tests {
             (SettingType::StrList, _) => match (d.section, d.key) {
                 ("keyboard", "modifiers") => Value::StrList(vec!["Insert".to_owned()]),
                 ("speech", "caps") => Value::StrList(vec!["word".to_owned()]),
+                ("speech", "voices") => Value::StrList(vec!["en=en-us".to_owned()]),
                 ("editing", "boundary") => Value::StrList(vec!["say".to_owned()]),
                 _ => Value::StrList(vec!["q".to_owned()]),
             },
@@ -615,10 +815,22 @@ mod tests {
             command_keys: Some(true),
             verbosity: Some(Verbosity::Brief),
             punctuation: Some(Punct::All),
+            position: Some(PositionReport::Always),
+            list_item_count: Some(false),
+            restart: None,
+            safe_mode: None,
+            diagnostics: None,
+            dictionaries: None,
+            indentation: None,
+            progress: None,
+            actions_hint: None,
+            virtual_buttons: None,
+            destructive_warning: None,
+            ..Overlay::default()
         };
         let base = Settings::default();
         assert_eq!(SettingsPatch::from(&o).apply(&base), o.apply(&base));
-        assert_eq!(SettingsPatch::from(&o).len(), 8);
+        assert_eq!(SettingsPatch::from(&o).len(), 10);
         assert!(SettingsPatch::from(&Overlay::default()).is_empty());
         // drop_changed agrees with the overlay's.
         let mut new = base.clone();
@@ -646,6 +858,28 @@ mod tests {
         assert!(sc("editing.announce_clipboard").privacy);
         assert!(sc("editing.word").vendor && !sc("editing.word").privacy);
         assert_eq!(sc("browse.say_all_on_load").scope, Doc);
+        assert_eq!(sc("browse.selection_model").scope, Doc);
+        assert!(sc("browse.selection_model").vendor && !sc("browse.selection_model").privacy);
+        for p in [
+            "report.chooser_status",
+            "report.chooser_timeout",
+            "report.find_wrap",
+            "report.find_count",
+            "report.review_follows",
+            "report.review_marks",
+        ] {
+            assert_eq!(sc(p).scope, Focus, "{p}");
+            assert!(sc(p).vendor && !sc(p).privacy, "{p}");
+        }
+        for p in [
+            "review.focus_follows",
+            "review.caret_follows",
+            "review.simple",
+            "review.mouse_follows",
+        ] {
+            assert_eq!(sc(p).scope, Focus, "{p}");
+            assert!(sc(p).vendor && !sc(p).privacy, "{p}");
+        }
         assert_eq!(sc("terminal.settle_ms").scope, App);
         assert!(sc("terminal.secret_regex").privacy && !sc("terminal.secret_regex").vendor);
         for k in KeyId::all() {

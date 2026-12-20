@@ -1,0 +1,249 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Schema v1..v5 -> v6 migration, save upgrade reporting and corrupt-file recovery (ADR-0013
+//! section 2.8, ADR-0002 X-5, ADR-0034/ADR-0035 CF-8, fixture matrix H4).
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::disallowed_methods
+)]
+
+use gorca_config::{Overlay, Presets, RestartReport, SCHEMA, SaveError, load, save};
+
+const V1: &str = include_str!("fixtures/v1-full.toml");
+const V2: &str = include_str!("fixtures/v2.toml");
+const V3: &str = include_str!("fixtures/v3.toml");
+const V4: &str = include_str!("fixtures/v4.toml");
+const V5: &str = include_str!("fixtures/v5.toml");
+const V6: &str = include_str!("fixtures/v6.toml");
+const FUTURE: &str = include_str!("fixtures/future.toml");
+const SCHEMA_ZERO: &str = include_str!("fixtures/schema-zero.toml");
+const BROKEN: &str = include_str!("fixtures/broken.toml");
+
+#[test]
+fn v1_migrates_in_memory_and_keeps_comments_unknown_and_obsolete_keys() {
+    assert_eq!(SCHEMA, 6);
+    let l = load(Some(V1), &Presets::builtin());
+    assert!(l.file_ok);
+    assert_eq!(l.schema, 6);
+    assert_eq!(l.settings.speech.rate, 61);
+    assert_eq!(l.settings.speech.pitch, 42);
+    assert!(!l.settings.report.clickable);
+    assert_eq!(l.settings.report.restart, RestartReport::Once);
+    assert!(
+        l.diags
+            .iter()
+            .any(|d| d.to_string().contains("future_unknown_key"))
+    );
+}
+
+#[test]
+fn v1_save_upgrades_to_v6_keeping_comments_and_unknown_keys() {
+    let out = save(V1, &Overlay::default()).expect("save");
+    assert_eq!(out.upgraded_from, Some(1));
+    assert!(
+        out.text.starts_with("# A settings file from schema 1"),
+        "{}",
+        out.text
+    );
+    assert!(out.text.contains("schema = 6"));
+    assert!(out.text.contains("rate = 61 # trailing comment"));
+    assert!(out.text.contains("future_unknown_key = \"kept\""));
+    assert!(out.text.contains("[old_section]\nkept = 1"));
+    let l = load(Some(&out.text), &Presets::builtin());
+    assert_eq!(l.schema, 6);
+    assert_eq!(l.settings.speech.rate, 61);
+}
+
+#[test]
+fn v2_migrates_to_v6_and_keeps_comments() {
+    let l = load(Some(V2), &Presets::builtin());
+    assert!(l.diags.is_empty(), "{:?}", l.diags);
+    assert_eq!(l.schema, 6);
+    assert_eq!(l.settings.report.restart, RestartReport::Always);
+    assert!(!l.settings.report.safe_mode);
+    assert!(!l.settings.report.diagnostics);
+    let out = save(V2, &Overlay::default()).expect("save");
+    assert_eq!(out.upgraded_from, Some(2));
+    assert!(
+        out.text
+            .contains("# a schema 2 file: the migration only stamps the schema")
+    );
+    assert!(out.text.contains("schema = 6"));
+    let l = load(Some(&out.text), &Presets::builtin());
+    assert_eq!(l.settings.report.restart, RestartReport::Always);
+    assert!(l.diags.is_empty(), "{:?}", l.diags);
+}
+
+#[test]
+fn v3_migrates_to_v6_and_keeps_comments_unknowns_and_empty_extensions() {
+    let l = load(Some(V3), &Presets::builtin());
+    assert_eq!(l.schema, 6);
+    assert_eq!(l.settings.speech.rate, 55);
+    assert_eq!(l.settings.sounds.mode, gorca_config::SoundMode::Both);
+    assert!(l.settings.extensions.disabled.is_empty());
+    assert!(
+        l.diags
+            .iter()
+            .any(|d| d.to_string().contains("unknown_section"))
+    );
+    let out = save(V3, &Overlay::default()).expect("save");
+    assert_eq!(out.upgraded_from, Some(3));
+    assert!(out.text.contains("# keep the rate comment"));
+    assert!(out.text.contains("rate = 55 # trailing"));
+    assert!(out.text.contains("schema = 6"));
+    assert!(out.text.contains("[unknown_section]\nkept = \"yes\""));
+    let l = load(Some(&out.text), &Presets::builtin());
+    assert_eq!(l.settings.speech.rate, 55);
+    assert!(
+        l.diags
+            .iter()
+            .any(|d| d.to_string().contains("unknown_section"))
+    );
+}
+
+#[test]
+fn v4_migrates_to_v6_with_the_new_defaults_and_keeps_extensions_disabled() {
+    let l = load(Some(V4), &Presets::builtin());
+    assert_eq!(l.schema, 6);
+    assert_eq!(l.settings.speech.rate, 55);
+    assert_eq!(l.settings.extensions.disabled, ["demo"]);
+    // New schema-5 keys keep their defaults on migration.
+    assert!(l.settings.report.chooser_status);
+    assert!(l.settings.report.chooser_timeout);
+    assert!(l.settings.report.find_wrap);
+    assert!(l.settings.report.find_count);
+    assert!(l.settings.report.review_follows);
+    assert!(l.settings.report.review_marks);
+    assert!(l.settings.review.focus_follows);
+    assert!(l.settings.review.caret_follows);
+    assert!(l.settings.review.simple);
+    assert!(!l.settings.review.mouse_follows);
+    assert_eq!(
+        l.settings.browse.selection_model,
+        gorca_config::SelectionModel::Virtual
+    );
+    let out = save(V4, &Overlay::default()).expect("save");
+    assert_eq!(out.upgraded_from, Some(4));
+    assert!(out.text.contains("schema = 6"));
+    assert!(out.text.contains("# keep the rate comment"));
+    assert!(out.text.contains("disabled = [\"demo\"]"));
+    let l = load(Some(&out.text), &Presets::builtin());
+    assert_eq!(l.settings.extensions.disabled, ["demo"]);
+    assert!(
+        l.diags
+            .iter()
+            .any(|d| d.to_string().contains("unknown_section"))
+    );
+}
+
+#[test]
+fn v5_migrates_to_v6_keeping_the_new_keys_and_default_denylist() {
+    let l = load(Some(V5), &Presets::builtin());
+    assert_eq!(l.schema, 6);
+    assert_eq!(l.settings.speech.rate, 55);
+    assert_eq!(l.settings.extensions.disabled, ["demo"]);
+    assert!(!l.settings.report.chooser_status);
+    assert!(!l.settings.report.chooser_timeout);
+    assert!(!l.settings.report.find_wrap);
+    assert!(!l.settings.report.find_count);
+    assert!(!l.settings.report.review_follows);
+    assert!(!l.settings.report.review_marks);
+    assert!(l.settings.review.focus_follows);
+    assert!(!l.settings.review.caret_follows);
+    assert!(!l.settings.review.simple);
+    assert!(l.settings.review.mouse_follows);
+    assert_eq!(
+        l.settings.browse.selection_model,
+        gorca_config::SelectionModel::Native
+    );
+    assert_eq!(
+        l.settings.security.sensitive_apps,
+        gorca_config::Settings::default().security.sensitive_apps
+    );
+    let out = save(V5, &Overlay::default()).expect("save");
+    assert_eq!(out.upgraded_from, Some(5));
+    assert!(out.text.contains("# keep the rate comment"));
+    assert!(out.text.contains("chooser_status = false"));
+    assert!(out.text.contains("selection_model = \"native\""));
+    assert!(out.text.contains("schema = 6"));
+    let l = load(Some(&out.text), &Presets::builtin());
+    assert_eq!(l.settings, load(Some(V5), &Presets::builtin()).settings);
+    assert!(
+        l.diags
+            .iter()
+            .any(|d| d.to_string().contains("unknown_section"))
+    );
+}
+
+#[test]
+fn v6_round_trips_the_denylist_without_upgrading() {
+    let l = load(Some(V6), &Presets::builtin());
+    assert_eq!(l.schema, 6);
+    assert_eq!(
+        l.settings.security.sensitive_apps,
+        ["custom-vault*", "my-pinentry"]
+    );
+    assert_eq!(l.settings.speech.rate, 55);
+    assert!(l.file_ok && l.diags.is_empty(), "{:?}", l.diags);
+    let out = save(V6, &Overlay::default()).expect("save");
+    assert_eq!(out.upgraded_from, None);
+    assert!(out.text.contains("# user-edited denylist"));
+    assert!(
+        out.text
+            .contains("sensitive_apps = [\"custom-vault*\", \"my-pinentry\"]")
+    );
+    let l = load(Some(&out.text), &Presets::builtin());
+    assert_eq!(
+        l.settings.security.sensitive_apps,
+        ["custom-vault*", "my-pinentry"]
+    );
+}
+
+#[test]
+fn future_schema_honours_known_keys_and_refuses_save() {
+    let l = load(Some(FUTURE), &Presets::builtin());
+    assert!(l.newer_schema);
+    assert_eq!(l.settings.speech.rate, 70);
+    assert_eq!(l.diags.len(), 1, "{:?}", l.diags);
+    assert_eq!(
+        save(FUTURE, &Overlay::default()),
+        Err(SaveError::NewerSchema(99))
+    );
+}
+
+#[test]
+fn corrupt_oversize_and_bad_schema_files_degrade_to_defaults() {
+    let l = load(Some(BROKEN), &Presets::builtin());
+    assert!(!l.file_ok);
+    assert_eq!(l.settings, gorca_config::Settings::default());
+    let l = load(Some(SCHEMA_ZERO), &Presets::builtin());
+    assert!(!l.diags.is_empty());
+    assert_eq!(l.settings.speech.rate, 70);
+    let big = "x".repeat(gorca_config::MAX_FILE_BYTES + 1);
+    let l = load(Some(&big), &Presets::builtin());
+    assert!(!l.file_ok);
+    for junk in [
+        "\u{0}\u{1}\u{2}",
+        "[speech]\r\nrate = 60\r\n",
+        "schema = -1\n",
+    ] {
+        let l = load(Some(junk), &Presets::builtin());
+        assert!(l.settings.speech.rate <= 100);
+    }
+}
+
+#[test]
+fn report_keys_round_trip_through_overlay() {
+    let o = Overlay {
+        restart: Some(RestartReport::Off),
+        safe_mode: Some(false),
+        diagnostics: Some(false),
+        ..Overlay::default()
+    };
+    let out = save("schema = 2\n", &o).expect("save").text;
+    let l = load(Some(&out), &Presets::builtin());
+    assert_eq!(l.settings.report.restart, RestartReport::Off);
+    assert!(!l.settings.report.safe_mode);
+    assert!(!l.settings.report.diagnostics);
+}

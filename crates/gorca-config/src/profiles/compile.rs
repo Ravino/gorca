@@ -15,7 +15,7 @@ use crate::diag::{Diag, DiagMsg};
 
 use super::file::{ExtSchema, MAX_PROFILE_FILES, Profile, ProfileSource, parse_user_profile};
 use super::trigger::{
-    AppFacts, ContextSet, FocusContext, FocusFacts, N_CONTEXT, Specificity, Trigger,
+    AppFacts, ContextSet, FocusContext, FocusFacts, N_CONTEXT, Specificity, Trigger, TriggerKind,
 };
 
 /// Index of a profile in its [`ProfileSet`]. Ids are assigned in `(layer, file id)` order, so a
@@ -180,6 +180,14 @@ impl ProfileSet {
 
     pub fn is_empty(&self) -> bool {
         self.profiles.is_empty()
+    }
+
+    /// Does any loaded profile or row have a `Site` trigger? The document source reads the URL
+    /// only when this is true (ADR-0016 TR-1).
+    pub fn has_site_profiles(&self) -> bool {
+        self.profiles
+            .iter()
+            .any(|p| p.triggers.iter().any(|t| t.kind() == TriggerKind::Site))
     }
 
     pub fn get(&self, id: ProfileId) -> Option<&Arc<Profile>> {

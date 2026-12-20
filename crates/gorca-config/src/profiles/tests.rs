@@ -69,6 +69,8 @@ fn snapshot_with(
             hash: l.hash,
         },
         ext_schema: ext,
+        ext_matchers: BTreeMap::new(),
+        ext_states: BTreeMap::new(),
         reserved_ids: std::collections::BTreeSet::new(),
     };
     ProfileSnapshot::new(Arc::new(set), Arc::new(base))
@@ -124,6 +126,54 @@ fn product_row(id: &str, app: &str, key: &str) -> Vec<Arc<Profile>> {
 }
 
 // ---- layers, origins, modes --------------------------------------------------------------------
+
+#[test]
+fn m15a_report_review_and_selection_model_layer_through_profiles() {
+    use crate::SelectionModel;
+    let global = "[report]\nchooser_status = false\nchooser_timeout = false\nfind_wrap = false\nfind_count = false\nreview_follows = false\nreview_marks = false\n[review]\nfocus_follows = false\ncaret_follows = false\nsimple = false\nmouse_follows = true\n[browse]\nselection_model = \"native\"\n";
+    let firefox = "[profile]\nname = \"Firefox\"\ntrigger = [{ app = { name = [\"firefox\"] } }]\n[report]\nchooser_status = true\nchooser_timeout = true\nfind_wrap = true\nfind_count = true\nreview_follows = true\nreview_marks = true\n[review]\nfocus_follows = true\ncaret_follows = true\nsimple = true\nmouse_follows = false\n[browse]\nselection_model = \"virtual\"\n";
+    let s = snapshot(vec![user("firefox", firefox)], Vec::new(), Some(global));
+    let other = s.resolve_for(&app("other"));
+    assert!(!other.settings.report.chooser_status);
+    assert!(!other.settings.report.chooser_timeout);
+    assert!(!other.settings.report.find_wrap);
+    assert!(!other.settings.report.find_count);
+    assert!(!other.settings.report.review_follows);
+    assert!(!other.settings.report.review_marks);
+    assert!(!other.settings.review.focus_follows);
+    assert!(!other.settings.review.caret_follows);
+    assert!(!other.settings.review.simple);
+    assert!(other.settings.review.mouse_follows);
+    assert_eq!(
+        other.settings.browse.selection_model,
+        SelectionModel::Native
+    );
+    let ff = s.resolve_for(&app("firefox"));
+    assert!(ff.settings.report.chooser_status);
+    assert!(ff.settings.report.chooser_timeout);
+    assert!(ff.settings.report.find_wrap);
+    assert!(ff.settings.report.find_count);
+    assert!(ff.settings.report.review_follows);
+    assert!(ff.settings.report.review_marks);
+    assert!(ff.settings.review.focus_follows);
+    assert!(ff.settings.review.caret_follows);
+    assert!(ff.settings.review.simple);
+    assert!(!ff.settings.review.mouse_follows);
+    assert_eq!(ff.settings.browse.selection_model, SelectionModel::Virtual);
+    // The selection model is document-scoped; the other keys are presentation.
+    let doc = s.resolve_doc(
+        &AppFacts {
+            name: "firefox",
+            exe: None,
+            desktop_id: None,
+        },
+        &DocFacts::default(),
+    );
+    assert_eq!(
+        doc.get(k("browse.selection_model")),
+        Some(Value::Str("virtual".to_owned()))
+    );
+}
 
 #[test]
 fn layer_order_and_origins() {
@@ -809,12 +859,27 @@ fn oracle(s: &ProfileSnapshot, facts: &FocusFacts<'_>) -> BTreeMap<String, Value
         }
     }
     let mut out = BTreeMap::new();
+    let mut explicit = BTreeMap::new();
     for key in KeyId::all() {
-        let v = layers
-            .iter()
-            .find_map(|l| l.get(&key).cloned())
-            .unwrap_or_else(|| get_value(defaults, key));
+        let found = layers.iter().find_map(|l| l.get(&key).cloned());
+        explicit.insert(key.def().path(), found.is_some());
+        let v = found.unwrap_or_else(|| get_value(defaults, key));
         out.insert(key.def().path(), v);
+    }
+    // ADR-0028 2.2.1: the verbosity preset bundle applies to report keys left at Default.
+    if out.get("verbosity.level") == Some(&Value::Str("brief".to_owned())) {
+        if !explicit["report.actions_hint"] {
+            out.insert(
+                "report.actions_hint".to_owned(),
+                Value::Str("cue".to_owned()),
+            );
+        }
+        if !explicit["report.destructive_warning"] {
+            out.insert(
+                "report.destructive_warning".to_owned(),
+                Value::Str("brief".to_owned()),
+            );
+        }
     }
     out
 }
