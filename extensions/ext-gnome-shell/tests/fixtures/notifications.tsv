@@ -1,0 +1,8 @@
+# Recorded GNOME Shell 48 notification banners (text labels in AT-SPI tree order:
+# app | relative time | title | body). Transcribed from the M4b Shell probe
+# docs/reports/m4b-shell-probe.md (N1/N2 runs) and ordinary desktop banners.
+probe-app | Just now | Probe title | Probe body text of the first notification
+Terminal | Just now | Build finished | All 12 tests passed
+Firefox | 2 minutes ago | Download complete | report.pdf saved to Downloads
+Chat | 1 minute ago | New message | Bob: hello
+Software | 5 minutes ago | Updates ready | 3 updates are ready to install
