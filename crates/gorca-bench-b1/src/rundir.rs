@@ -16,7 +16,8 @@
 //! `signals_received` (drain), `signals_monitored` (monitor under gorca's rules); `storm_app`,
 //! `l3_window_s`, `l3_calls_to_storm`, `l3_lost`; `ancestry_demands`, `ancestry_no_ipc`;
 //! `idle_window_s`, `idle_apps` (list); `rss_before_kib`, `rss_peak_kib`, `rss_series_kib` =
-//! `[[t_s, kib], ...]`; `cpu_ns`; `l4_announce_ms`; `startup` = `{model: {calls, bytes}}`;
+//! `[[t_s, kib], ...]`; `cpu_ns`; `l4_announce_ms` (hung loop: ms from `hung-start` to the
+//! speech mock's "application not responding" message); `startup` = `{model: {calls, bytes}}`;
 //! `scripted` / `actual` = `{counter: n}` (a run with `actual < scripted` for any key is invalid).
 //!
 //! `samples.json` keys: `L1h_ms`, `L1c_ms`, `S1_ms`, `L4_ms` (arrays), `FF_ms` = `{model: [..]}`.
