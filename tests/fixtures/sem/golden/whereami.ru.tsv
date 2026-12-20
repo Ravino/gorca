@@ -13644,7 +13644,7 @@ firefox/m8-iframes	46	r2	whereami	M8 Iframes документ | Missing frame д
 firefox/m8-iframes	46	r3	whereami	панель, без названия
 firefox/m8-iframes	47	brief	whereami	панель | File not found ориентир
 firefox/m8-iframes	47	r1	whereami	панель | File not found ориентир
-firefox/m8-iframes	47	r2	whereami	M8 Iframes документ | Missing frame документ | панель | File not found ориентир | Firefox can’t find the file at <repo>/.claude/worktrees/agent-a2c0f8aaf369d5a83/tests/web/m8/pages/frames/does-not-exist.html. It either doesn’t exist or the path is incorrect. If you typed the address manually, check for capitalization mistakes or typos in the file name or path. If you followed a saved bookmark or link, the file may have been moved, renamed, or deleted since it was saved. Try locating it using your file manager or a recent search.
+firefox/m8-iframes	47	r2	whereami	M8 Iframes документ | Missing frame документ | панель | File not found ориентир | Firefox can’t find the file at /tmp/gorca/tests/web/m8/pages/frames/does-not-exist.html. It either doesn’t exist or the path is incorrect. If you typed the address manually, check for capitalization mistakes or typos in the file name or path. If you followed a saved bookmark or link, the file may have been moved, renamed, or deleted since it was saved. Try locating it using your file manager or a recent search.
 firefox/m8-iframes	47	r3	whereami	F i l e пробел n o t пробел f o u n d
 firefox/m8-iframes	48	brief	whereami	панель
 firefox/m8-iframes	48	r1	whereami	панель
