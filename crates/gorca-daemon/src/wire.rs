@@ -7,15 +7,18 @@
 
 use std::sync::Arc;
 
+use arc_swap::ArcSwap;
+
 use gorca_connector_api::AppRegistrar;
 use gorca_connector_atspi::{AtspiOptions, AtspiState};
 use gorca_core::{ConfigRequest, ControlMsg, ReaderSenders};
 use gorca_input_api::{GrabSet, KeySource, KeySourceCtx, LaneLinks, key_channel};
 use gorca_input_mutter::MutterKeySource;
-use gorca_rt::{CancellationToken, Clock, EpochCell, FocusedApp, TaskSet, mpsc, watch};
+use gorca_rt::{CancellationToken, Clock, EpochCell, FocusedApp, ProbeLane, TaskSet, mpsc, watch};
 use gorca_speech::{FailoverClient, FailoverConfig, LaneConfig, SpeechHandle, SpeechLane};
 
-use crate::config_task::{ConfigSource, ConfigTask};
+use crate::config_task::{ConfigSource, ConfigTask, ExtStateSource};
+use crate::control::{ChangedNotifier, ControlReadView};
 use crate::input::{forward_notices, pump_keys};
 use crate::{Options, announce_notices, speech_plan, supervise_connector};
 use gorca_core::Core;
@@ -25,6 +28,7 @@ pub(crate) fn wire_speech(
     tasks: &mut TaskSet,
     opts: &Options,
     epoch: &Arc<EpochCell>,
+    probe: Option<ProbeLane>,
 ) -> SpeechHandle {
     let (backends, mode) = speech_plan(opts);
     let (client, notices) = FailoverClient::spawn(
@@ -39,7 +43,10 @@ pub(crate) fn wire_speech(
         tasks,
         Arc::clone(epoch),
         Box::new(client),
-        LaneConfig::default(),
+        LaneConfig {
+            probe,
+            ..LaneConfig::default()
+        },
     );
     tasks.spawn(
         "speech-notices",
@@ -72,6 +79,7 @@ pub(crate) fn wire_text(
 /// Settings (ADR-0005 7): load `gorca.toml`, publish the keymap and lane settings, tell the
 /// Reader, watch the file and serve `settings.reload` / `settings.save`. Runs without a path
 /// too (built-in defaults), so the Reader always gets its startup configuration.
+#[allow(clippy::too_many_arguments)] // one linear wiring signature
 pub(crate) fn wire_config(
     tasks: &mut TaskSet,
     opts: &Options,
@@ -80,18 +88,36 @@ pub(crate) fn wire_config(
     control: mpsc::Sender<ControlMsg>,
     requests: mpsc::Receiver<ConfigRequest>,
     speech: SpeechHandle,
+    ext_states: ExtStateSource,
+    read_view: Arc<ArcSwap<ControlReadView>>,
+    changed: ChangedNotifier,
+    content: mpsc::Receiver<crate::content::ContentEdit>,
 ) {
     let task = ConfigTask {
         source: ConfigSource {
             path: opts.config_path.clone(),
+            ext_dir: if opts.safe_mode {
+                None
+            } else {
+                opts.ext_dir.clone()
+            },
+            ext_states: {
+                let mut s = ext_states;
+                s.trust_file.clone_from(&opts.plugins.trust_file);
+                s
+            },
             overrides: opts.platform.clone(),
             no_probe: opts.no_probe,
+            safe_mode: opts.safe_mode,
         },
         links,
         control,
         requests,
         speech: Some(speech),
         env_language: opts.env_language.clone(),
+        read_view,
+        changed,
+        content: Some(content),
     };
     tasks.spawn("config", task.run(shutdown.clone()));
 }
@@ -163,6 +189,7 @@ pub(crate) fn wire_input(
     grabs: watch::Receiver<GrabSet>,
     grab_control: Arc<watch::Sender<GrabSet>>,
     prewake: Arc<crate::plugins::Prewake>,
+    probe: Option<ProbeLane>,
 ) {
     if opts.no_keyboard {
         tracing::info!("keyboard monitoring disabled (--no-keyboard)");
@@ -201,6 +228,7 @@ pub(crate) fn wire_input(
                 speech,
                 grab_control,
                 prewake,
+                probe,
                 shutdown.child_token(),
             ),
         );
@@ -223,6 +251,7 @@ pub(crate) fn wire_atspi(
     focused: Arc<FocusedApp>,
     registry: AppRegistrar,
     state: AtspiState,
+    probe: Option<ProbeLane>,
     shutdown: &CancellationToken,
 ) {
     // Graceful: the connector restores `org.a11y.Status` (ID-5) after it sees the shutdown. A
@@ -237,6 +266,7 @@ pub(crate) fn wire_atspi(
                 register_events: !opts.shadow,
                 focused: Some(focused),
                 shadow: opts.shadow,
+                probe,
             },
             state,
             registry,
@@ -325,24 +355,56 @@ const TERMINAL_EXT: &str = "ext-vte";
 pub(crate) async fn wire_ext(
     core: gorca_core::Core,
     opts: &Options,
-) -> (gorca_core::Core, bool, bool) {
+    probe: Option<ProbeLane>,
+) -> (
+    gorca_core::Core,
+    bool,
+    bool,
+    Option<Arc<gorca_ext_host::ExtStats>>,
+    ExtStateSource,
+) {
     let Some(dir) = opts.ext_dir.clone().filter(|d| !d.as_os_str().is_empty()) else {
-        return (core, false, false);
+        return (core, false, false, None, ExtStateSource::default());
     };
+    // `extensions.disabled` (schema 4, Apply::Restart): skipped at start only; a change needs a
+    // restart. A missing or malformed file loads as defaults (nothing disabled).
+    let disabled: Vec<String> = match &opts.config_path {
+        Some(p) => match tokio::fs::read_to_string(p).await {
+            Ok(text) => {
+                gorca_config::load(Some(&text), &gorca_config::Presets::builtin())
+                    .settings
+                    .extensions
+                    .disabled
+            }
+            Err(_) => Vec::new(),
+        },
+        None => Vec::new(),
+    };
+    let states_dir = dir.clone();
     let nodes = core.mirrors();
     let settings = opts.ext_settings.clone();
     let native_shell = opts.shell_policy == crate::cli::ShellPolicyMode::Native;
     let native_terminal = opts.terminal_policy == crate::cli::ShellPolicyMode::Native;
+    let test_trap = opts.test_plugin_trap;
     let built = tokio::task::spawn_blocking(move || {
         let mut b = gorca_ext_host::ExtHost::builder(nodes);
         if let Some(s) = settings {
             b = b.settings_file(s);
+        }
+        if test_trap {
+            b = b.test_trap(true);
         }
         if native_shell {
             b = b.skip(SHELL_EXT);
         }
         if native_terminal {
             b = b.skip(TERMINAL_EXT);
+        }
+        for id in &disabled {
+            b = b.skip(id);
+        }
+        if let Some(p) = probe {
+            b = b.probe(p);
         }
         b.load_dir(&dir);
         let host = b.build();
@@ -358,15 +420,28 @@ pub(crate) async fn wire_ext(
     .await;
     match built {
         Ok(host) => {
+            let stats = host.stats_handle();
+            let states = ExtStateSource::from_host(&states_dir, &host);
             let names: Vec<_> = host.extension_names().map(str::to_owned).collect();
             tracing::info!(extensions = ?names, "extensions loaded");
             let shell = names.iter().any(|n| n == SHELL_EXT);
             let terminal = names.iter().any(|n| n == TERMINAL_EXT);
-            (core.with_ext(Arc::new(host)), shell, terminal)
+            (
+                core.with_ext(Arc::new(host)),
+                shell,
+                terminal,
+                Some(stats),
+                states,
+            )
         }
         Err(e) => {
             tracing::error!("extension loading failed, running without extensions: {e}");
-            (core, false, false)
+            let states = ExtStateSource {
+                ext_toml: std::collections::BTreeMap::new(),
+                host_faulted: true,
+                trust_file: None,
+            };
+            (core, false, false, None, states)
         }
     }
 }

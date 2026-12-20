@@ -27,36 +27,65 @@
 //! Allowed dependencies: everything in the workspace, since this crate is the wiring point.
 
 mod cli;
+mod clipboard;
 mod config_task;
+mod content;
+pub mod control;
+mod counters;
+mod crash;
+mod ctl_cli;
+mod diag;
+mod dict_cli;
+mod dict_files;
+mod dict_load;
+pub mod graph_export;
 mod input;
+mod input_file;
+mod liveness;
+mod notify;
 mod platform;
 pub mod plugins;
 mod power;
 mod probe;
 mod rtkit;
 mod shell_policy;
+mod state;
+mod state_launch;
 mod terminal_policy;
 mod topology;
 mod wire;
 mod wire_sources;
 
+pub use crash::{CrashKind, install_panic_hook, report_main_panic};
+pub use diag::{DIAG_USAGE, run_diag_cli};
+pub use input_file::run_input_cmd;
+pub use liveness::LaneId;
 pub use probe::{DaemonProbe, ProbeRead};
 pub use shell_policy::ShellPolicy as NativeShellPolicy;
+pub use state::{SafeModeCmd, SafeModeOutcome, StateLayout, run_safe_mode_cmd};
 pub use terminal_policy::NativeTerminal as NativeTerminalPolicy;
 pub use topology::{Arm, LaneRuntimes, build_runtime_for, bulk_pool, finish as finish_topology};
 
+use std::collections::BTreeMap;
 use std::io::IsTerminal;
-use std::sync::Arc;
+use std::path::PathBuf;
+use std::process::Stdio;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
+use arc_swap::ArcSwap;
 use gorca_connector_api::{Connector, ConnectorCtx};
 use gorca_connector_atspi::{AtspiConnector, AtspiOptions, AtspiState};
-use gorca_core::{Core, CoreConfig, SpeechCtl, SpeechOut};
+use gorca_core::{
+    ControlMsg, Core, CoreConfig, CoreError, DaemonRequest, DiagNotice, SpeechCtl, SpeechOut,
+    StartupNotice,
+};
 use gorca_model::{ConnectorId, Prio, Segment, SegmentKind, UttId, Utterance};
 use gorca_output_api::SpeechClient;
 use gorca_output_api::VoiceParams;
-use gorca_rt::{CancellationToken, Clock, EpochCell, TaskSet, mpsc};
+use gorca_rt::{CancellationToken, Clock, EpochCell, TaskExit, TaskSet, mpsc};
 use gorca_speech::{
     BackendConnectError, FailoverMode, FailoverNotice, FnBackend, SpeechBackend, SpeechControl,
     SpeechHandle,
@@ -68,10 +97,15 @@ use tokio::signal::unix::{Signal, SignalKind, signal};
 use tracing_subscriber::EnvFilter;
 
 pub use cli::{
-    CliError, ConfigCmd, FillChoice, Options, Parsed, ShellPolicyMode, SpeechMode, USAGE,
-    cpu_disable_arg, default_ext_dirs, parse,
+    CliError, ConfigCmd, DictAdd, DictCheck, DictCmd, DictExport, DictFormat, DictImport, DictList,
+    DictPreview, DictRemove, FillChoice, InputAction, InputCmd, Options, Parsed, ShellPolicyMode,
+    SpeechMode, USAGE, cpu_disable_arg, default_ext_dirs, parse,
 };
-pub use config_task::{Built, ConfigSource, ConfigTask, build as build_settings, run_config_cmd};
+pub use config_task::{
+    Built, ConfigSource, ConfigTask, ExtStateSource, build as build_settings, run_config_cmd,
+};
+pub use ctl_cli::CtlCmd;
+pub use dict_cli::{DictOutput, run_dict_cmd};
 pub use platform::{PlatformOverrides, probe as probe_platform};
 
 /// Time given to tasks to finish after shutdown is requested.
@@ -120,18 +154,25 @@ impl Signals {
     }
 
     /// Wait for SIGINT or SIGTERM and then cancel `shutdown`. SIGUSR1 is logged and ignored.
-    /// Also returns when `shutdown` is cancelled by someone else.
-    pub async fn serve(mut self, shutdown: CancellationToken) {
+    /// `on_signal` runs once before the token is cancelled (writes `session.toml` `stopping`
+    /// and sends `STOPPING=1`). Also returns when `shutdown` is cancelled by someone else.
+    pub async fn serve(
+        mut self,
+        shutdown: CancellationToken,
+        on_signal: Arc<dyn Fn() + Send + Sync>,
+    ) {
         loop {
             tokio::select! {
                 biased;
                 () = shutdown.cancelled() => return,
                 _ = self.int.recv() => {
                     tracing::info!("SIGINT received, shutting down");
+                    on_signal();
                     shutdown.cancel();
                 }
                 _ = self.term.recv() => {
                     tracing::info!("SIGTERM received, shutting down");
+                    on_signal();
                     shutdown.cancel();
                 }
                 _ = self.usr1.recv() => {
@@ -150,6 +191,10 @@ struct LaneOut(SpeechHandle);
 impl SpeechOut for LaneOut {
     fn submit(&self, utterance: Utterance) {
         self.0.submit(utterance);
+    }
+
+    fn submit_preview(&self, utterance: Utterance, voice: Option<Arc<str>>) {
+        self.0.submit_preview(utterance, voice);
     }
 
     fn submit_say_all(&self, utterance: Utterance, first: bool) {
@@ -204,15 +249,48 @@ fn voicego_backend(opts: &Options) -> Arc<dyn SpeechBackend> {
     };
     let mut vopts = VoicegoOptions::with_path(path);
     vopts.allowed_peer_uids.clone_from(&opts.speech_peer_uids);
+    if !opts.no_cues {
+        if let Some((dir, cues)) = resolve_sound_theme(&opts.sound_theme_dirs) {
+            tracing::info!(dir = %dir.display(), cues = cues.len(), "cue sound theme offered to voicego");
+            vopts.sound_theme = Some(dir);
+            vopts.theme_cues = cues;
+        } else {
+            tracing::info!("no complete cue sound theme found: no cues through voicego");
+        }
+    }
+    // The first connection is the normal startup path and stays probe-free. Every later
+    // connection is a reconnect after a failure or a background probe while speech-dispatcher
+    // is active: check the engine with voicego's silent health probe, because a server whose
+    // engine is dead accepts the handshake and then refuses speech with 503. Without this a
+    // probe would immediately "restore" a still-dead voicego and lose the next utterance.
+    let first = Arc::new(AtomicBool::new(true));
     Arc::new(FnBackend::new("voicego", move |deadline| {
         let vopts = vopts.clone();
+        let checked = !first.swap(false, Ordering::AcqRel);
         async move {
-            VoicegoClient::connect(&vopts, deadline)
-                .await
-                .map(|c| Box::new(c) as Box<dyn SpeechClient>)
+            let res = if checked {
+                VoicegoClient::connect_checked(&vopts, deadline).await
+            } else {
+                VoicegoClient::connect(&vopts, deadline).await
+            };
+            res.map(|c| Box::new(c) as Box<dyn SpeechClient>)
                 .map_err(|e| BackendConnectError::new("voicego", e.to_string()))
         }
     }))
+}
+
+/// The first candidate directory that is absolute and holds a WAV file for at least one cue,
+/// with the cues it has. A theme that lacks a newer cue plays the cues it has; only the missing
+/// ones are silent.
+fn resolve_sound_theme(
+    dirs: &[std::path::PathBuf],
+) -> Option<(std::path::PathBuf, Vec<gorca_output_api::CueId>)> {
+    dirs.iter().filter(|d| d.is_absolute()).find_map(|d| {
+        let cues: Vec<_> = gorca_output_api::CueId::kinds()
+            .filter(|c| d.join(format!("{}.wav", c.name())).is_file())
+            .collect();
+        (!cues.is_empty()).then(|| (d.clone(), cues))
+    })
 }
 
 fn ssip_backend(opts: &Options) -> Arc<dyn SpeechBackend> {
@@ -221,6 +299,12 @@ fn ssip_backend(opts: &Options) -> Arc<dyn SpeechBackend> {
     };
     let mut sopts = SsipOptions::with_path(path);
     sopts.allowed_peer_uids.clone_from(&opts.speech_peer_uids);
+    // Cues are the stock `sound-icons` of speech-dispatcher, and only when they are installed:
+    // a module that cannot load the file would speak the icon's name.
+    sopts.cue_icons = !opts.no_cues
+        && gorca_speech_ssip::icons_installed(std::path::Path::new(
+            gorca_speech_ssip::SSIP_ICON_DIR,
+        ));
     Arc::new(FnBackend::new("speech-dispatcher", move |deadline| {
         let sopts = sopts.clone();
         async move {
@@ -317,14 +401,253 @@ async fn supervise_connector(
     }
 }
 
+/// What the daemon returns for `main` to map to an exit code (ADR-0013 section 2.1).
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub enum RunExit {
+    /// Clean stop after SIGTERM/SIGINT: exit 0.
+    Clean,
+    /// Intentional clean restart (leaving safe mode): exit 75.
+    Restart,
+    /// Internal crash: exit 70.
+    Crash,
+}
+
+/// Extension host health for counters and crash stats. Test-only fault injection is still
+/// reported through the real slot counters; `degraded` is sticky once any fault or disable occurs.
+fn ext_counters_extra(stats: Option<&Arc<gorca_ext_host::ExtStats>>) -> String {
+    let Some(stats) = stats else {
+        return String::new();
+    };
+    let s = stats.snapshot();
+    format!(
+        "extension_attached = {}\nextension_hook_calls = {}\nextension_faults = {}\nextension_resets = {}\nextension_disabled = {}\nextension_rebuilds = {}\nextension_busy_skips = {}\nextension_degraded = {}\n",
+        s.attached,
+        s.hook_calls,
+        s.faults,
+        s.resets,
+        s.disabled,
+        s.rebuilds,
+        s.busy_skips,
+        s.faults > 0 || s.disabled > 0 || s.busy_skips > 0,
+    )
+}
+
+/// The daemon-side configuration a diagnostics bundle needs.
+#[derive(Clone, Debug)]
+pub(crate) struct DiagWiring {
+    pub(crate) state_dir: PathBuf,
+    pub(crate) config_dir: PathBuf,
+    pub(crate) home: Option<PathBuf>,
+    pub(crate) version_env: BTreeMap<String, String>,
+}
+
+/// The state record shared by the signal handler, the run loop and `session.safe_mode_off`.
+type SessionCell = Arc<Mutex<state::Session>>;
+type SignalSession = Arc<Mutex<Option<SessionCell>>>;
+
+fn session_phase(cell: &SessionCell, phase: state::Phase) {
+    let mut s = cell.lock().unwrap_or_else(PoisonError::into_inner);
+    s.set_phase(phase);
+}
+
+fn session_finish_clean(cell: &SessionCell) {
+    let mut s = cell.lock().unwrap_or_else(PoisonError::into_inner);
+    s.finish_clean();
+}
+
+/// Safe-mode CLI using the live boot id and clock. Leaving safe mode requests a unit restart
+/// only when the persisted flag was actually set; `gorca safe-mode off` in normal mode clears
+/// nothing and does not restart a healthy gorca.
+pub fn safe_mode_cmd(cmd: SafeModeCmd, layout: &StateLayout) -> SafeModeOutcome {
+    let was_safe = matches!(cmd, SafeModeCmd::Off)
+        && layout.state_dir.as_ref().is_some_and(|dir| {
+            state::SessionRecord::load(&dir.join("session.toml"))
+                .is_some_and(|record| record.safe_mode)
+        });
+    let mut out = state::safe_mode_cmd(cmd, layout);
+    if matches!(cmd, SafeModeCmd::Off) && out.restart && !was_safe {
+        out.restart = false;
+    }
+    out
+}
+
+/// Clear the user unit's start-limit counter before an intentional exit 75. The counter counts
+/// exit-75 forced restarts too (ADR-0013 section 3), so leaving safe mode on the third start
+/// without this ends in `start-limit-hit` and starts `gorca-fallback.service`. A private-session
+/// run has no unit; the failure is logged and bounded to 2 s so it cannot block the leave path.
+pub(crate) async fn reset_start_limit() {
+    let mut cmd = tokio::process::Command::new("systemctl");
+    cmd.args(["--user", "reset-failed", "gorca.service"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    match tokio::time::timeout(Duration::from_secs(2), cmd.status()).await {
+        Ok(Ok(status)) if status.success() => {
+            tracing::info!("start limit cleared for gorca.service");
+        }
+        Ok(Ok(status)) => {
+            tracing::warn!(
+                ?status,
+                "systemctl --user reset-failed gorca.service failed"
+            );
+        }
+        Ok(Err(e)) => {
+            tracing::warn!(error = %e, "cannot run systemctl --user reset-failed gorca.service");
+        }
+        Err(_) => {
+            tracing::warn!("systemctl --user reset-failed gorca.service timed out");
+        }
+    }
+}
+
+async fn send_control(control: &mpsc::Sender<ControlMsg>, msg: ControlMsg) {
+    let send = control.send(msg);
+    if tokio::time::timeout(Duration::from_millis(250), send)
+        .await
+        .is_err()
+    {
+        tracing::warn!("the reader did not take a control message in time");
+    }
+}
+
+#[allow(clippy::too_many_arguments)] // one owner task for the two daemon requests
+async fn serve_daemon_requests(
+    mut rx: mpsc::Receiver<DaemonRequest>,
+    control: mpsc::Sender<ControlMsg>,
+    counters: counters::SnapshotFn,
+    diag: Option<DiagWiring>,
+    session: Option<SessionCell>,
+    session_address: Option<String>,
+    settings_bin: Option<std::path::PathBuf>,
+    safe_mode: bool,
+    shutdown: CancellationToken,
+    restart: Arc<AtomicBool>,
+    notifier: notify::Notifier,
+) {
+    while let Some(req) = rx.recv().await {
+        match req {
+            DaemonRequest::SaveDiagnostics => {
+                let side = tokio::spawn({
+                    let counters = Arc::clone(&counters);
+                    let diag = diag.clone();
+                    async move {
+                        let Some(diag) = diag else {
+                            return Err("no state or configuration directory is known".to_owned());
+                        };
+                        let counters_toml = counters();
+                        diag::save_bundle(
+                            diag.state_dir,
+                            diag.config_dir,
+                            diag.home,
+                            diag.version_env,
+                            counters_toml,
+                            true,
+                        )
+                        .await
+                    }
+                });
+                let notice = match side.await {
+                    Ok(Ok(path)) => {
+                        tracing::info!(path = %path.display(), "diagnostics bundle written");
+                        DiagNotice::Saved(Arc::from(path.to_string_lossy().into_owned()))
+                    }
+                    Ok(Err(e)) => {
+                        tracing::warn!(error = %e, "diagnostics bundle failed");
+                        DiagNotice::Failed
+                    }
+                    Err(e) => {
+                        tracing::warn!(error = %e, "diagnostics task failed");
+                        DiagNotice::Failed
+                    }
+                };
+                send_control(&control, ControlMsg::Diagnostics(notice)).await;
+            }
+            DaemonRequest::OpenSettings => {
+                let address = session_address.clone();
+                let settings_bin = settings_bin.clone();
+                tokio::spawn(async move {
+                    let deadline = state_launch::launch_deadline();
+                    match state_launch::launch_settings(
+                        address.as_deref(),
+                        None,
+                        settings_bin.as_deref(),
+                        deadline,
+                    )
+                    .await
+                    {
+                        Ok(outcome) => tracing::info!(?outcome, "settings window opened"),
+                        Err(e) => tracing::warn!(error = %e, "settings window could not be opened"),
+                    }
+                });
+            }
+            DaemonRequest::LeaveSafeMode => {
+                if !safe_mode {
+                    tracing::info!("session.safe_mode_off ignored: not running in safe mode");
+                    continue;
+                }
+                if let Some(cell) = &session {
+                    let mut s = cell.lock().unwrap_or_else(PoisonError::into_inner);
+                    s.clear_safe_mode();
+                    s.set_phase(state::Phase::Stopping);
+                }
+                restart.store(true, Ordering::Release);
+                notifier.stopping();
+                // Clear the start limit before exiting 75: the counter counts forced restarts
+                // too, and a leave on the third start must not hit `start-limit-hit`.
+                reset_start_limit().await;
+                // Let the "leaving safe mode, restarting" announcement reach the speech server.
+                tokio::select! {
+                    () = shutdown.cancelled() => {}
+                    () = tokio::time::sleep(Duration::from_millis(500)) => {}
+                }
+                shutdown.cancel();
+                return;
+            }
+        }
+    }
+}
+
+/// Names whose normal completion while running is unexpected (the daemon's core lanes).
+fn is_core_task(name: &str) -> bool {
+    matches!(
+        name,
+        "signals"
+            | "liveness"
+            | "counters"
+            | "daemon-requests"
+            | "config"
+            | "speech-lane"
+            | "speech-failover"
+            | "atspi-connector"
+            | "keyboard-source"
+            | "key-pump"
+            | "key-notices"
+            | "speech-notices"
+    )
+}
+
 /// Run the daemon with signal handling until a signal or `shutdown`.
-pub async fn run(opts: Options, shutdown: CancellationToken) -> Result<()> {
+pub async fn run(opts: Options, shutdown: CancellationToken) -> Result<RunExit> {
     // Handlers are installed before the "started" line, so a supervisor (or a test) that
     // signals right after seeing it cannot hit the default action.
     let signals = Signals::install()?;
+    let notifier = opts.notify.notifier();
+    let slot: SignalSession = Arc::new(Mutex::new(None));
     let mut tasks = TaskSet::new(shutdown.clone());
-    tasks.spawn("signals", signals.serve(shutdown.clone()));
-    let result = run_with(opts, shutdown.clone()).await;
+    let on_signal: Arc<dyn Fn() + Send + Sync> = {
+        let slot = Arc::clone(&slot);
+        let notifier = notifier.clone();
+        Arc::new(move || {
+            if let Some(cell) = slot.lock().unwrap_or_else(PoisonError::into_inner).as_ref() {
+                // `stopping` before cancellation: a later SIGKILL during shutdown is clean.
+                session_phase(cell, state::Phase::Stopping);
+            }
+            notifier.stopping();
+        })
+    };
+    tasks.spawn("signals", signals.serve(shutdown.clone(), on_signal));
+    let result = run_inner(opts, shutdown.clone(), None, None, Some(slot)).await;
     shutdown.cancel();
     tasks.shutdown(SHUTDOWN_GRACE).await;
     result
@@ -332,7 +655,10 @@ pub async fn run(opts: Options, shutdown: CancellationToken) -> Result<()> {
 
 /// The daemon without signal handlers (tests run several in one process).
 pub async fn run_with(opts: Options, shutdown: CancellationToken) -> Result<()> {
-    run_inner(opts, shutdown, None, None).await
+    match run_inner(opts, shutdown, None, None, None).await? {
+        RunExit::Clean | RunExit::Restart => Ok(()),
+        RunExit::Crash => Err(anyhow::anyhow!("the daemon crashed")),
+    }
 }
 
 /// How a test chooses the fill policy of every application (the product always runs R0).
@@ -345,7 +671,10 @@ pub async fn run_with_probe(
     shutdown: CancellationToken,
     on_ready: impl FnOnce(DaemonProbe) + Send + 'static,
 ) -> Result<()> {
-    run_inner(opts, shutdown, None, Some(Box::new(on_ready))).await
+    match run_inner(opts, shutdown, None, Some(Box::new(on_ready)), None).await? {
+        RunExit::Clean | RunExit::Restart => Ok(()),
+        RunExit::Crash => Err(anyhow::anyhow!("the daemon crashed")),
+    }
 }
 
 /// [`run_with_probe`] with the fill policy of the apps chosen by the caller. Only tests of the
@@ -356,16 +685,22 @@ pub async fn run_with_policy(
     policy: PolicyFactory,
     on_ready: impl FnOnce(DaemonProbe) + Send + 'static,
 ) -> Result<()> {
-    run_inner(opts, shutdown, Some(policy), Some(Box::new(on_ready))).await
+    match run_inner(opts, shutdown, Some(policy), Some(Box::new(on_ready)), None).await? {
+        RunExit::Clean | RunExit::Restart => Ok(()),
+        RunExit::Crash => Err(anyhow::anyhow!("the daemon crashed")),
+    }
 }
 
 /// The plugin runtime (ADR-0026, M18a): only when `[plugins] enabled` is set in the settings
 /// file. Packages load on a blocking thread; a failure leaves the daemon running without
 /// plugins.
 async fn wire_plugins(core: Core, opts: &Options, prewake: Arc<plugins::Prewake>) -> Core {
-    let settings = match &opts.config_path {
+    let (settings, synthetic_structure) = match &opts.config_path {
         Some(p) => config_task::startup_plugins(p).await,
-        None => gorca_config::PluginsSettings::default(),
+        None => (
+            gorca_config::PluginsSettings::default(),
+            gorca_config::ReportSettings::default().synthetic_structure,
+        ),
     };
     if !settings.enabled {
         return core;
@@ -404,6 +739,12 @@ async fn wire_plugins(core: Core, opts: &Options, prewake: Arc<plugins::Prewake>
     {
         Ok(rt) => {
             tracing::info!(plugins = ?rt.ids(), "plugin runtime ready");
+            // ADR-0029 section 2.7: containers need both `[plugins] synthetic` (the build
+            // opt-in) and `report.synthetic_structure` (the user's view, QS-2 default off).
+            // The report switch is live (`report.synthetic_structure_toggle`, SF-8).
+            rt.set_structure_optin(settings.synthetic);
+            rt.set_synthetic(synthetic_structure);
+            rt.start_watch();
             core.with_plugins(rt)
         }
         Err(e) => {
@@ -413,12 +754,48 @@ async fn wire_plugins(core: Core, opts: &Options, prewake: Arc<plugins::Prewake>
     }
 }
 
+#[allow(clippy::too_many_lines)] // one linear wiring sequence (CF-2)
 async fn run_inner(
     mut opts: Options,
     shutdown: CancellationToken,
     policy: Option<PolicyFactory>,
     on_ready: Option<Box<dyn FnOnce(DaemonProbe) + Send>>,
-) -> Result<()> {
+    signal_slot: Option<SignalSession>,
+) -> Result<RunExit> {
+    // Supervisor state first: the safe-mode decision and the unclean-exit record gate the rest.
+    let boot = state::boot_id();
+    let (session, startup) =
+        state::Session::start(&opts.layout, opts.safe_mode, state::now_unix_ms(), &boot);
+    let session_cell: SessionCell = Arc::new(Mutex::new(session));
+    if let Some(slot) = &signal_slot {
+        *slot.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::clone(&session_cell));
+    }
+    let safe_mode = startup.safe_mode;
+    let state_dir = opts.layout.state_dir.clone();
+    if let Some(dir) = &state_dir
+        && let Err(e) = graph_export::install_keys(dir)
+    {
+        tracing::warn!(error = %e, "graph resolution key unavailable; using a per-run key");
+    }
+    let notifier = opts.notify.notifier();
+    let mut startup_notices = vec![StartupNotice::Restart {
+        unclean: startup.unclean,
+        report_written: startup.report_written,
+    }];
+    if safe_mode {
+        tracing::warn!(
+            reason = startup
+                .reason
+                .map_or("unknown", state::SafeModeReason::name),
+            "safe mode: extensions, add-ons, plugins and user settings are off"
+        );
+        startup_notices.push(StartupNotice::SafeMode);
+        // ADR-0011 section 2.9: the global file stays readable and editable in safe mode so a
+        // bad setting can be repaired; the profiles, dictionaries, symbols, extensions and
+        // plugins stay off (ConfigSource.safe_mode).
+        opts.safe_mode = true;
+        notifier.status("safe mode");
+    }
     // `[speech] backend` applies when neither `--speech` nor the environment chose one.
     if opts.speech == SpeechMode::Auto
         && let Some(path) = opts.config_path.clone()
@@ -432,12 +809,19 @@ async fn run_inner(
     }
     // `info.battery`: UPower over the system bus, read-only, under a 250 ms deadline.
     gorca_core::install_power_source(std::sync::Arc::new(power::UPower));
-    let mut tasks = TaskSet::new(shutdown.clone());
-    let mut core = Core::new(CoreConfig {
+    let mut tasks = TaskSet::new(shutdown.child_token());
+    let mut liveness = liveness::Liveness::new(state_dir.clone(), notifier.clone());
+    let reader_probe = liveness.lane(liveness::LaneId::Reader);
+    let core = Core::new(CoreConfig {
         shutdown_grace: SHUTDOWN_GRACE,
         lazy_attrs: opts.lazy_attrs,
         ..CoreConfig::default()
-    });
+    })
+    .with_startup_notices(startup_notices)
+    .with_reader_probe(reader_probe);
+    // Clipboard (ADR-0021, ADR-0034 section 2.6): install the Shell helper sink before anything
+    // clones the core's shared state. Without a helper every copy and read answers Unavailable.
+    let mut core = clipboard::wire_clipboard(core, &opts).await;
     // A caller-supplied factory (tests of the shared fill code) wins over the flag.
     let policy = policy.or_else(|| match opts.fill_policy {
         cli::FillChoice::R0 => None,
@@ -461,7 +845,17 @@ async fn run_inner(
     // They are built-in namespaces: the files next to a WASM component never replace them.
     ext_gnome_shell::register_catalogs();
     ext_vte::register_catalogs();
-    let (mut core, shell_in_host, terminal_in_host) = wire::wire_ext(core, &opts).await;
+    let ext_probe = (!safe_mode
+        && opts
+            .ext_dir
+            .as_ref()
+            .is_some_and(|d| !d.as_os_str().is_empty()))
+    .then(|| liveness.lane(liveness::LaneId::Ext));
+    let (mut core, shell_in_host, terminal_in_host, ext_stats, ext_states) = if safe_mode {
+        (core, false, false, None, ExtStateSource::default())
+    } else {
+        wire::wire_ext(core, &opts, ext_probe).await
+    };
     // The terminal policy (ADR-0008 amendment 1): the `ext-vte` WASM component when the extension
     // host loaded it, else the native build of the same source behind the core's `TermProvider`.
     // They are exclusive, so the gates exercise the one the log line names.
@@ -483,7 +877,24 @@ async fn run_inner(
     let registry = core.connector_registrar(ConnectorId(1));
     let epoch = core.epoch();
     let focused = core.focused_app();
+    let atspi_state = AtspiState::default();
+    let drain_probe = {
+        let state = atspi_state.clone();
+        liveness.lane_gated(
+            liveness::LaneId::Drain,
+            Arc::new(move || state.drain_ready()),
+        )
+    };
 
+    // Control1 reads these cells without waking the Reader (ADR-0011): capture them before the
+    // speech wiring consumes `core`, and share the read view / notifier with the config task.
+    let profile_cell = core.profile_cell();
+    let settings_cell = core.settings_cell();
+    let control_read_view = Arc::new(ArcSwap::from_pointee(control::ControlReadView::default()));
+    let control_changed = Arc::new(control::ChangedNotifier::new());
+    // Control1 content edits (keymap, dictionaries, symbols) are serialized by the config task.
+    let (content_tx, content_rx) = mpsc::channel(16);
+    let viewer_gate = core.viewer_gate();
     // B-5: in the lane arms the key input and the speech lane get their own thread and runtime;
     // in arm (a) the handles are `None` and `placed_on` leaves the tasks where they are.
     let mut lanes = LaneRuntimes::start(opts.topology)?;
@@ -494,10 +905,20 @@ async fn run_inner(
         tracing::info!("shadow mode: read-only, no speech, no keyboard, no event registration");
         core
     } else {
-        let speech = tasks.placed_on(lanes.speech(), |t| wire::wire_speech(t, &opts, &epoch));
+        let speech_probe = liveness.lane(liveness::LaneId::Speech);
+        let speech = tasks.placed_on(lanes.speech(), |t| {
+            wire::wire_speech(t, &opts, &epoch, Some(speech_probe))
+        });
         let speech_for_keys = speech.clone();
         lane_handle = Some(speech.clone());
         let mut core = core.with_speech(Arc::new(LaneOut(speech)));
+        // Cues are speech-server messages (ADR-0033): the sink hands them to the same lane, so
+        // they follow the active backend, failover and the epoch rule. Off: the silent sink.
+        if !opts.no_cues {
+            core = core.with_cues(Arc::new(gorca_speech::SpeechCueSink::new(
+                speech_for_keys.clone(),
+            )));
+        }
         let senders = core.reader_senders();
         wire::wire_text(&mut tasks, &speech_for_keys, senders.text_io.clone());
         let links = core.lane_links();
@@ -511,8 +932,15 @@ async fn run_inner(
                 senders.control.clone(),
                 requests,
                 speech_for_keys.clone(),
+                ext_states,
+                Arc::clone(&control_read_view),
+                (*control_changed).clone(),
+                content_rx,
             );
         }
+        let keyboard_wired =
+            !opts.no_keyboard && opts.impersonate_orca && opts.session_address.is_some();
+        let input_probe = keyboard_wired.then(|| liveness.lane(liveness::LaneId::Input));
         let (grabs, grab_control) = (core.grab_requests(), core.grab_sender());
         tasks.placed_on(lanes.input(), |t| {
             wire::wire_input(
@@ -526,37 +954,278 @@ async fn run_inner(
                 grabs,
                 grab_control,
                 Arc::clone(&prewake),
+                input_probe,
             );
         });
         core
     };
     let core = wire::wire_pointer(core, &opts, &mut tasks, &shutdown).await;
-    let atspi_state = AtspiState::default();
     let core = wire_sources::wire_sources(core);
     let core = wire::wire_present_log(core, &opts, &atspi_state);
-    let core = wire_plugins(core, &opts, Arc::clone(&prewake)).await;
-    let core = wire::wire_web(core, &opts, &atspi_state);
+    let core = if safe_mode {
+        core
+    } else {
+        wire_plugins(core, &opts, Arc::clone(&prewake)).await
+    };
+    let mut core = wire::wire_web(core, &opts, &atspi_state);
     if let Some(f) = on_ready {
         f(DaemonProbe::new(core.mirrors(), atspi_state.clone()));
     }
-    wire::wire_atspi(&mut tasks, &opts, focused, registry, atspi_state, &shutdown);
+    wire::wire_atspi(
+        &mut tasks,
+        &opts,
+        focused,
+        registry,
+        atspi_state,
+        Some(drain_probe),
+        &shutdown,
+    );
 
+    // Liveness, counters and the daemon-request handler (diagnostics, leaving safe mode).
+    let core_stats = core.stats();
+    let speech_handle = lane_handle.clone();
+    let verdicts = liveness.verdicts();
+    let stats_text: liveness::StatsFn = {
+        let cs = Arc::clone(&core_stats);
+        let sh = speech_handle.clone();
+        let v = verdicts.clone();
+        let ext = ext_stats.clone();
+        Arc::new(move || {
+            let speech = sh.as_ref().map(SpeechHandle::stats);
+            format!(
+                "core={:?} speech={:?} lanes={} ext={}",
+                cs.snapshot(),
+                speech.unwrap_or_default(),
+                v.text(),
+                ext_counters_extra(ext.as_ref()).replace('\n', " ")
+            )
+        })
+    };
+    liveness = liveness.with_stats(stats_text);
+    let counters_snapshot: counters::SnapshotFn = {
+        let cs = Arc::clone(&core_stats);
+        let sh = speech_handle.clone();
+        let v = verdicts.clone();
+        let ext = ext_stats.clone();
+        Arc::new(move || {
+            let speech = sh.as_ref().map(SpeechHandle::stats).unwrap_or_default();
+            let extra = ext_counters_extra(ext.as_ref());
+            counters::render(
+                state::now_unix_ms(),
+                &cs.snapshot(),
+                &speech,
+                &v.text(),
+                &extra,
+            )
+        })
+    };
+    let restart_requested = Arc::new(AtomicBool::new(false));
+    let diag_wiring = match (&opts.layout.state_dir, &opts.layout.config_dir) {
+        (Some(s), Some(c)) => Some(DiagWiring {
+            state_dir: s.clone(),
+            config_dir: c.clone(),
+            home: opts.home.clone(),
+            version_env: opts.version_env.clone(),
+        }),
+        _ => None,
+    };
+    // Control1 (ADR-0011): a dedicated session-bus connection; off in shadow mode and without a
+    // session bus, and non-fatal when another process owns the name.
+    control::wire_control(
+        &mut tasks,
+        &opts,
+        control::ControlSurface {
+            profile_cell,
+            settings: settings_cell,
+            read_view: control_read_view,
+            changed: control_changed,
+            control: core.reader_senders().control.clone(),
+            speech: speech_handle.clone(),
+            counters: Arc::clone(&counters_snapshot),
+            diag: diag_wiring.clone(),
+            layout: opts.layout.clone(),
+            safe_mode,
+            restart_requested: Arc::clone(&restart_requested),
+            shutdown: shutdown.clone(),
+            content: Some(content_tx),
+            plugin_env: match (
+                opts.plugins.user_dir.as_ref(),
+                opts.plugins.trust_file.as_ref(),
+                opts.plugins.first_party_dir.as_ref(),
+            ) {
+                (Some(user), Some(trust), Some(first)) => Some(gorca_plugin_host::admin::Env {
+                    user_dir: user.clone(),
+                    trust_file: trust.clone(),
+                    first_party_dir: first.clone(),
+                    today: gorca_plugin_host::admin::today(),
+                }),
+                _ => None,
+            },
+            viewer_gate,
+        },
+    )
+    .await;
+    if let Some(rx) = core.take_daemon_requests() {
+        let control = core.reader_senders().control.clone();
+        let snapshot = Arc::clone(&counters_snapshot);
+        let session = Some(Arc::clone(&session_cell));
+        let restart = Arc::clone(&restart_requested);
+        let notify = notifier.clone();
+        let token = shutdown.clone();
+        tasks.spawn(
+            "daemon-requests",
+            serve_daemon_requests(
+                rx,
+                control,
+                snapshot,
+                diag_wiring,
+                session,
+                opts.session_address.clone(),
+                opts.settings_bin.clone(),
+                safe_mode,
+                token,
+                restart,
+                notify,
+            ),
+        );
+    }
+    let counters_path = state_dir.as_ref().map(|d| d.join("counters.toml"));
+    let counter_token = shutdown.child_token();
+    tasks.spawn(
+        "counters",
+        counters::run_writer(counters_path, counters_snapshot, counter_token),
+    );
+    // M2 test knob: GORCA_TEST_NO_LIVENESS=1 drops the probe handles and spawns neither the round
+    // task nor the backstop thread, giving the same-tree no-probe baseline for the p99 A/B.
+    let liveness_stop = if opts.test_no_liveness {
+        None
+    } else {
+        Some(liveness.spawn(&mut tasks, &shutdown))
+    };
+
+    notifier.ready();
     tracing::info!(
         workers = std::thread::available_parallelism().map_or(1, usize::from),
         speech = ?opts.speech,
         topology = opts.topology.name(),
+        safe_mode,
         "gorca started"
     );
-    let core_stats = core.stats();
-    let result = core.run(shutdown.clone()).await;
+
+    // Task supervisor: the core future and the daemon's TaskSet are watched together.
+    let mut fatal: Option<(&'static str, CrashKind, bool)> = None;
+    let core_result = {
+        let mut core_fut = Box::pin(core.run(shutdown.clone()));
+        loop {
+            tokio::select! {
+                biased;
+                r = &mut core_fut => break Some(r),
+                r = tasks.join_next(), if !tasks.is_empty() => {
+                    if let Some(rep) = r {
+                        match rep.exit {
+                            TaskExit::Panicked => {
+                                fatal = Some((rep.name, CrashKind::TaskPanic, true));
+                                break None;
+                            }
+                            TaskExit::Completed
+                                if !shutdown.is_cancelled() && is_core_task(rep.name) =>
+                            {
+                                fatal = Some((rep.name, CrashKind::TaskPanic, false));
+                                break None;
+                            }
+                            TaskExit::Completed | TaskExit::Cancelled => {
+                                tracing::debug!(task = rep.name, "task finished");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    };
     tracing::info!(stats = ?core_stats.snapshot(), "core");
     if let Some(h) = &lane_handle {
         tracing::info!(stats = ?h.stats(), "speech lane");
+    }
+
+    let exit = if let Some((name, kind, panicked)) = fatal {
+        let vtext = verdicts.text();
+        let stats = {
+            let s = speech_handle.as_ref().map(SpeechHandle::stats);
+            format!(
+                "core={:?} speech={:?}",
+                core_stats.snapshot(),
+                s.unwrap_or_default()
+            )
+        };
+        let message = if panicked {
+            None
+        } else {
+            Some("core task exited unexpectedly")
+        };
+        let ctx = crash::ReportContext {
+            lane: Some(name),
+            message,
+            stats: Some(&stats),
+            verdicts: Some(&vtext),
+        };
+        if let Some(path) = crash::write_report(state_dir.as_deref(), kind, &ctx) {
+            tracing::error!(task = name, path = %path.display(), "core task failed; crash report written");
+        }
+        shutdown.cancel();
+        RunExit::Crash
+    } else {
+        match core_result.unwrap_or(Err(CoreError::Lane("core future disappeared".to_owned()))) {
+            Ok(()) => {
+                if restart_requested.load(Ordering::Acquire) {
+                    RunExit::Restart
+                } else {
+                    RunExit::Clean
+                }
+            }
+            Err(e) => {
+                let vtext = verdicts.text();
+                let stats = format!("core={:?}", core_stats.snapshot());
+                let (kind, lane, message) = match &e {
+                    CoreError::ReaderLaneDied => (
+                        CrashKind::ReaderLane,
+                        None,
+                        Some("the reader lane died after repeated panics"),
+                    ),
+                    CoreError::TaskPanicked(name) => (CrashKind::TaskPanic, Some(*name), None),
+                    CoreError::Lane(_) => (
+                        CrashKind::StartupFatal,
+                        None,
+                        Some("core lane could not start"),
+                    ),
+                };
+                let ctx = crash::ReportContext {
+                    lane,
+                    message,
+                    stats: Some(&stats),
+                    verdicts: Some(&vtext),
+                };
+                if let Some(path) = crash::write_report(state_dir.as_deref(), kind, &ctx) {
+                    tracing::error!(error = %e, path = %path.display(), "core failed; crash report written");
+                }
+                shutdown.cancel();
+                RunExit::Crash
+            }
+        }
+    };
+
+    if exit != RunExit::Crash {
+        session_phase(&session_cell, state::Phase::Stopping);
     }
     shutdown.cancel();
     let reports = tasks.shutdown(SHUTDOWN_GRACE).await;
     for r in &reports {
         tracing::debug!(task = r.name, exit = ?r.exit, "task finished");
+    }
+    if let Some(stop) = liveness_stop {
+        let _ = tokio::task::spawn_blocking(move || stop.stop()).await;
+    }
+    if exit != RunExit::Crash {
+        session_finish_clean(&session_cell);
     }
     // The lane threads outlive their tasks; end them now (joining blocks, so off the workers).
     let _ = tokio::time::timeout(
@@ -565,7 +1234,7 @@ async fn run_inner(
     )
     .await;
     tracing::info!("gorca stopped");
-    result.map_err(anyhow::Error::from)
+    Ok(exit)
 }
 
 #[cfg(test)]
@@ -591,6 +1260,77 @@ mod tests {
             }),
             "voicego unavailable, using speech-dispatcher"
         );
+    }
+
+    /// The shipped default theme (`packaging/sounds/default`) holds a short WAV for every cue: a
+    /// theme that lacks one plays silence for it (the add-on keys cue is the only signal that the
+    /// arrows went to the page), so a new `CueId` must come with its file.
+    #[test]
+    fn the_default_theme_has_a_short_wav_for_every_cue() {
+        let dir =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packaging/sounds/default");
+        let (found, cues) = resolve_sound_theme(&[dir.canonicalize().unwrap()]).expect("theme");
+        let all: Vec<_> = gorca_output_api::CueId::kinds().collect();
+        assert_eq!(cues, all, "{found:?}");
+        let names: Vec<_> = gorca_output_api::CueId::theme_names().collect();
+        let mut unique = names.clone();
+        unique.sort_unstable();
+        unique.dedup();
+        assert_eq!(unique.len(), names.len(), "theme names must be unique");
+        for c in gorca_output_api::CueId::kinds() {
+            let bytes = std::fs::read(found.join(format!("{}.wav", c.name()))).unwrap();
+            assert_eq!(&bytes[..4], b"RIFF", "{c:?}");
+            assert_eq!(&bytes[8..12], b"WAVE", "{c:?}");
+            // 44-byte header, 16-bit mono 44.1 kHz: under 300 ms is under 26 460 bytes of data.
+            let data = &bytes[44..];
+            assert!(
+                !data.is_empty() && data.len() < 26_460 && data.len() % 2 == 0,
+                "{c:?}: {} data bytes",
+                data.len()
+            );
+            let mut peak = 0u32;
+            let mut sum_sq = 0u128;
+            let samples = data.len() / 2;
+            for pair in data.as_chunks::<2>().0 {
+                let v = i32::from(i16::from_le_bytes(*pair));
+                let a = v.unsigned_abs();
+                peak = peak.max(a);
+                sum_sq += u128::from(a) * u128::from(a);
+            }
+            let rms = (sum_sq / u128::try_from(samples).unwrap_or(1)).isqrt();
+            assert!(peak > 500 && peak < 32_000, "{c:?}: peak {peak}");
+            assert!(rms > 100 && rms <= u128::from(peak), "{c:?}: rms {rms}");
+        }
+    }
+
+    #[test]
+    fn the_sound_theme_is_the_first_directory_with_any_cue_and_lists_what_it_has() {
+        use gorca_output_api::CueId;
+        let root = std::env::temp_dir().join(format!("gd-theme-{}", std::process::id()));
+        let (partial, full) = (root.join("partial"), root.join("full"));
+        std::fs::create_dir_all(&partial).unwrap();
+        std::fs::create_dir_all(&full).unwrap();
+        std::fs::write(partial.join("boundary.wav"), b"x").unwrap();
+        for c in CueId::kinds() {
+            std::fs::write(full.join(format!("{}.wav", c.name())), b"x").unwrap();
+        }
+        let dirs = [
+            std::path::PathBuf::from("relative"),
+            root.join("missing"),
+            partial.clone(),
+            full.clone(),
+        ];
+        // An old theme with one cue is used as it is: its cue plays, the others stay silent.
+        assert_eq!(
+            resolve_sound_theme(&dirs),
+            Some((partial, vec![CueId::Boundary]))
+        );
+        assert_eq!(
+            resolve_sound_theme(&dirs[3..]),
+            Some((full, CueId::kinds().collect()))
+        );
+        assert_eq!(resolve_sound_theme(&dirs[..2]), None);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
@@ -640,4 +1380,23 @@ mod capital_tests {
         assert_eq!(capital_pitch_delta(50), 100);
         assert_eq!(capital_pitch_delta(100), 100);
     }
+}
+
+/// Run a parsed `gorca ctl` command: `(exit_code, stdout, stderr)`.
+pub fn run_ctl(cmd: CtlCmd, session_address: Option<&str>) -> (i32, String, String) {
+    ctl_cli::run(cmd, session_address)
+}
+
+/// Parse `gorca ctl` arguments after the `ctl` keyword.
+pub fn parse_ctl(args: Vec<String>) -> Result<CtlCmd, CliError> {
+    ctl_cli::parse(args)
+}
+
+/// `gorca settings [page]`: `(exit_code, stdout, stderr)`.
+pub fn run_settings(
+    page: Option<&str>,
+    session_address: Option<&str>,
+    settings_bin: Option<&std::path::Path>,
+) -> (i32, String, String) {
+    ctl_cli::run_settings(page, session_address, settings_bin)
 }
