@@ -127,4 +127,20 @@ impl HookInstance for NativeInstance {
             e.terminal().map(|t| t.counters()).unwrap_or_default()
         })
     }
+
+    fn notice(&mut self, n: &api::Notice) -> Result<(), Fault> {
+        self.run(HookKind::Notice, |e| e.notice(n))
+    }
+
+    fn list_sources(&mut self) -> Result<Vec<api::ListSourceInfo>, Fault> {
+        self.run(HookKind::Notice, |e| e.list_sources())
+    }
+
+    fn list_page(&mut self, req: &api::ListPageRequest) -> Result<api::ListPageReply, Fault> {
+        self.run(HookKind::Chooser, |e| e.list_page(req))
+    }
+
+    fn list_act(&mut self, req: &api::ListActRequest) -> Result<Vec<api::ListEffect>, Fault> {
+        self.run(HookKind::Chooser, |e| e.list_act(req))
+    }
 }

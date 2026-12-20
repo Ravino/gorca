@@ -59,8 +59,11 @@ fn host(wasm: Option<&[u8]>) -> (ExtHost, Arc<dyn AppExt>) {
             let m =
                 Manifest::parse(&MANIFEST.replace("backend = \"wasm\"", "backend = \"native\""))
                     .unwrap();
-            b.add_native(m, Arc::new(|| Box::new(ext_gnome_shell::ShellExtension)))
-                .unwrap();
+            b.add_native(
+                m,
+                Arc::new(|| Box::new(ext_gnome_shell::ShellExtension::default())),
+            )
+            .unwrap();
         }
     }
     let h = b.build();
