@@ -7,7 +7,8 @@ the CPUs stay out of C2/C3 and a parked plugin worker wakes in tens of microseco
 hundreds. The request is released 2 seconds after the last key; the kernel also drops it if gorca
 dies. Without the rule gorca logs one `pm-qos-unavailable` line and does nothing.
 
-Install (as root, by the owner):
+`tools/install-dev.sh --system` installs this rule to `/etc/udev/rules.d/` and reloads udev
+(use `--no-udev` to skip it, `--udev-dir DIR` for a scratch directory). Manual install as root:
 
     sudo install -m 0644 packaging/udev/70-gorca-cpu-dma-latency.rules /etc/udev/rules.d/
     sudo udevadm control --reload
