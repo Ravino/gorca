@@ -1,7 +1,9 @@
 # Phase 3 plan: from a daily driver for the developer to a releasable product for blind users
 
-Status: **Proposed** (2026-10-16). Owner: architect. Decisions taken from this plan are recorded by the
-orchestrator in `docs/decisions.md`; the user questions in §9 block the milestones named there.
+Status: **Active** (was Proposed 2026-10-16; made Active 2026-12-19). Owner: architect. Decisions taken
+from this plan are recorded by the orchestrator in `docs/decisions.md`; the user questions in §9 block the
+milestones named there. The working version ladder (0.1 alpha to 1.0 GA) and the progress ledger are in
+§1.1; it supersedes the wave order in §5 where they differ.
 
 Inputs: `CLAUDE.md`; `docs/plan/phase-2.md`; `docs/decisions.md` (through 2026-10-16); ADR-0001 (§5.5
 identity, §6.5 failure isolation, §8 speech, §10 extensions, §16.3 open questions, §17.2 sign-offs);
@@ -67,6 +69,111 @@ Explicitly deferred out of Phase 2 and therefore candidates here:
 | Flat review, object navigation and mouse routing everywhere at NVDA parity (user request 2026-10-17), with seams for later graph/vector navigation | review line sources, ShellHelper virtual pointer, parity matrix R4 | **M21** (`docs/plan/phase-3-features.md` §9, §10) |
 | Text editors: gedit and GNOME Text Editor (baseline app scope, user request 2026-10-16) | e2e scenarios for editing, word/line/paragraph navigation, selection, find/replace, tabs; user checklist | M11 (wave 1); **baseline done 2026-10-17** (gaps: Text Editor find bar, tab names; see the report) |
 | LibreOffice and other apps | CLAUDE.md "later" | Phase 4 (§10) |
+
+### 1.1 Progress ledger and version ladder (2026-12-19)
+
+The roadmap report `docs/reports/2026-12-18-architect-anamnesis-roadmap.md` was accepted as the working
+version ladder: 0.1 alpha (Phase 2 close-out + M11 + packaging slice), 0.2, 0.3, 0.4, 0.5, 0.6 (may slip),
+0.9 release candidate, 1.0 GA. Every version maps to existing milestones; the wave order in §5 is
+historical where it disagrees. Owner decisions of 2026-12-18/19 are in `docs/decisions.md`.
+References to `bench/`, `refs/` and `research/` elsewhere in this plan are historical: the offload
+was dropped on 2026-12-19 and those directories are no longer kept in the repository tree.
+
+Milestone status after the 2026-12-19/22 work (Block 4, Block 6/7 fixes, Block 8 and R3..R8 review
+fixes, M11, M13 arms A–C, M14 S-0..S-7, M15a S-1..S-6, M15 S-7..S-10, M21 S-11..S-17, parity
+harness move to `tests/parity`, M23-0 fact runtime, X-5/X-6 secrets, M16 corpus, M17 install slice,
+ADR-0029 implementation; commits `a17ab7b4`, `dc8b628d`, `b075f934`, `07312045`, `5f8ceb23`,
+`d013332b`, `9247eec6`, `962d411a`, `c510dc9f`, `464852a3`, `06584128`, `42404f17`, `d9f348e8`,
+`8a3303cd`, `73109d73`, `4cbd3c96`):
+
+| Milestone | Status | Evidence / notes |
+|---|---|---|
+| M1 commands/keymap/settings | Done | `gorca-core/src/commands`, ADR-0005; acceptance m1 PASS |
+| M2 mirror / B-1 | Done | `gorca-mirror`; B-1 judged, hybrid arm adopted |
+| M3 text/caret/echo | Done | ADR-0007; unified editing report 2026-10-17 |
+| M4a/M4b review + Shell | Done | ADR-0006; `ext-gnome-shell`; acceptance m4 PASS |
+| M5 extension host | Done | ADR-0008; `gorca-ext-host`; `gorca:ext` 0.5.0 adds the `chooser` export (0.4.0 superseded by the pre-1.0 clean bump, ADR-0026) |
+| M6 GNOME Terminal | Done, follow-ups open | `ext-vte`; acceptance m6 PASS; 8 h soak deferred (2026-12-19) |
+| M7/M8 Firefox browse + parity | Done | B-6/B-7 web mirror; m7/m8 PASS |
+| M9 Chromium | Done | m9 m7 PASS; M8-FL/FLS fixed on `main` (`eb6edfbf`) and verified 2026-12-19 |
+| C0 Phase 2 close-out | Closed 2026-12-19 without the 8 h soak | 10/12 acceptance steps passed 2026-10-18; Chromium flat review, b1 harness L4/fidelity, release clippy and C1hs diagnostics landed in the close-out round; 8 h/72 h soaks deferred |
+| F0 quick wins | Done | lock keys, capital pitch, speech history, battery, sleep (`docs/reports/f0-quick-wins.md`) |
+| M12a catalogue | Done | `gorca-i18n`, 664 messages en+ru, `xtask strings` |
+| M14a profiles | Mostly done (P1–P8) | `gorca-config::profiles`; P7–P8 added site triggers, extension schemas and `browse.mode_default`; open: exe/desktop_id and window-title inputs, `settings.explain_current`, PC-4 |
+| M22 semantic model | Closed on `main` | ADR-0022; epoch closed 2026-10-25, legacy removed, `xtask legacy` rule 12 |
+| M18a plugin model | Partial (M18a-0..5; 12a–12c) | Plugin host, SPS, placement, idle lease, telegram-web, third-party site plugins install/trust; WIT 0.11 live at `wit/gorca-ext-0.11/`; app scopes 12d–12h and warm hook open; plugins experimental/off by default; SPS not default |
+| ADR-0025 mouse | Done | mouse guide; QM-1 open |
+| ADR-0027 CPU dispatch | Partial | CD-0, CD-1, CD-2 first 3 kernels, daemon/plugin wiring; CD-P, cache key CD-W, CD-B1 open |
+| ADR-0030 list positions | Done (LP-a..LP-c) | `gorca-doc` setrank, `gorca-present::position`; LP-c adds WIT `extent`, plugin `setpos` refusal, verdict memo, RL-3/RL-4; browse-mode `always` deferred |
+| ADR-0031 third-party plugins | Partial (12a–12c) | site plugins + `gorca plugin` CLI; app scopes 12d–12h open (12h deferred); QL-10..14 open |
+| ADR-0032 input policy | Partial (IP-1..IP-3, WIT 0.11 live) | manifest v3, `NodePolicy`, `PassIndex`, active pass; IP-3 persistent `[[input.profile]]` + `gorca input` CLI (unit/storage; G-P3..G-P5 e2e, G-P8 open); WIT 0.11 live at `wit/gorca-ext-0.11/`; hover, keys, R-1 open |
+| ADR-0033 audio cues | Done on speech-dispatcher | `SpeechCmd::Cue`/`CueSink`; S-1..S-3 fixed and measured (cue queue delay 1801.6 ms median → 2.9 ms); voicego `SOUND_THEME` proposal unimplemented |
+| M10 braille | Not started (stub) | `gorca-braille-brlapi/src/lib.rs`; ADR-0009 not written |
+| M11 hardening | Done (ADR-0013 Proposed) | S-1..S-8: `gorca-diag` redacted bundle, schema v2 migration, state layout/safe mode, sd_notify watchdog/crash reports, systemd units + `gorca-fallback`, harness; final release harness 11 PASS/0 FAIL/0 SKIP (H3 real plugin trap, H6 `reset-failed`); M2 load-sensitive residual documented; review must-fixes fixed |
+| M12 localisation proper | Mostly done | M12a catalogue + per-segment voice switching by `lang`/script (`gorca-speech/src/lang.rs`); settings diagnostics remain with M14 |
+| M13 speech completeness | Done except S-8 (ADR-0017 Proposed) | arms A/B/C landed: S-1..S-7 dictionary engine, symbol tables, pipeline/Reader/CLI, `gorca dict`, 69 cue ids/WAVs plus `actions`/`confirm`; Block 4/6 review must-fixes and should-fixes landed (D2 order, S2 scoping, U+FFFC object-only text for every `How`, read cap); S-8 benches/e2e and the SSIP cue CU-2 exception/owner decision remain |
+| M14 settings app | Done except S-8 (ADR-0011 Proposed) | S-0 activation spike + ShellHelper v3 `ActivateApp`; S-6 `gorca-settings` GTK4/libadwaita Python app (19 pages); S-1..S-5/S-7 landed: config schema 4 (`extensions.disabled`), `org.gorca.Control1` server (8 interfaces, peer credentials, limits, safe mode), Reader control path and silent reloads, content edits (keymap/dict/symbols), speech viewer and voices, `gorca ctl`, `gorca settings`/`settings.open`; e2e protocol 181 PASS, GUI render/ru/keyboard/safe-mode/activation pass; Q1 Python/PyGObject, Q2 `gorca+ctrl+comma` provisional; open: real ShellHelper/activation allow-list on the live session, file-dialog GUI selection BLOCKED headless, `Dirty` omits created profiles, BUG-5..8 fixed; S-8 (review/acceptance) pending |
+| M15a chooser/prompt | Done (S-1..S-6; ADR-0034 Proposed) | S-1 mode/lane/keymap contract, S-2 chooser/prompt engine with command/history sources, S-3 schema 5 (`report.*`, `review.*`, `browse.selection_model`, `[keymap.chooser]`/`[keymap.prompt]`), S-4 extension chooser sources + notification history (`ext-gnome-shell`), S-5 ShellHelper v4 clipboard, S-6 acceptance (35/35 rows on final tree; closed with the M15 S-10 final acceptance, see below); WIT `gorca:ext@0.5.0` `chooser` export; remaining minor: notification `MoveTo` app-name mismatch no-op, extension own-copy detector, prompt-specific abort wording, `Commands.Bind` unknown-command validation, some review nits |
+| M15 browse completeness | Done (S-7..S-10; ADR-0034 Proposed) | S-7 folded find index/find flow (NFC + case fold, `ё`→`е`, wrap once, F3, X-11 line filter, history), S-8 elements list (lazy filter, W4), S-9 virtual selection with `CopyProjection`, one clipboard sink queue and `info.clipboard` (sensitive, bounded; ShellHelper v4 `clipboard` cap wired), S-10 final acceptance on `962d411a`: M8-EL 7/7 in Firefox and Chromium (`EL.find.go` 1.4 ms), M8-RD 26/26 each, W4 p99 43.2 µs, W5 warm p99 1.016 ms next / 1.011 ms prev (100k), W6 private-Shell sink p99 24.8 ms, CH4 full canary sweep PASS incl. X-5 and X-6, CH5 10k read p99 2.6 ms / 4 MiB 64.7 ms, SM-3 200/200, SM-7 PASS, 0 SKIP rows. Remaining gaps: X-10 private windows not detected; `RD.sa.stop` Firefox P0 flake (1/5 under load, kept); full e2e-m8 corpus and baseline xfails not rerun; live allow-list `clipboard` cap and a combined real-Shell + browser run owner-side; SM-6 uses a Shell AT-SPI node walk (not pixels); S-6 CH1 sync 10k p99 2.653 ms above the 2 ms target under the 5 ms ceiling. Reports: `docs/reports/2026-12-21-test-engineer-m15-s10-final.md`, `-rust-engineer-m15-s7.md`, `-s9a.md`, `-web-engineer-m15-s8.md`, `-lpe-m15-s9b.md` |
+| M21 review everywhere | In progress (S-11..S-17 landed, S-17 acceptance fixes in `8a3303cd`, final S-17 acceptance on clean `8a3303cd` and R9 fixes in `73109d73`; S-18 acceptance pending; ADR-0035 Proposed) | S-11 core types and model interface (`ReviewNode`, `ReviewKind::Document`, `ZoneTarget`, `ReviewLines`, `ReviewModel`, lazy `DocRead`, three-kind mode cycle); S-12 lazy document review and document object nav across `WebJoin`; S-13 `Text` line source over a 64-line `AtOffset` window; S-14 M4b completion, desktop root, copy marks; S-15 pointer integration per kind/source (no new helper method/cap); S-16 GV-1..GV-5 `gorca-graph` crate, `StablePath`, `NodeFeatures`, CSR `GraphSnapshot`, `ReviewMsg::JumpTo`, `gorca debug graph-export`; S-17 parity matrix + acceptance fixes, parity harness now in `tests/parity`. Final S-17 acceptance on clean `8a3303cd` (private sessions, powersave): R1 p99 2.143 µs, R2 Document p99 199.725 µs / Text 373 ns, R3 `mouse.left_click` 6.03 ms wall (`review.activate` 295.01 ms wall including the harness chord), G1 10k median 2.404 / p99 3.115 ms and 100k median 22.465 / p99 23.511 ms (synthetic bench), G2 recall 96.7% (385/398), G3 two CLI exports byte-equal 2601 B with X-5 desktop all redacted, G4 p99 0.0007/0.0033 ms, CH4 clean, helper world 17/17, GTK3 64/64, GTK4 64/64, Firefox 44/44, Chromium 44/44, Shell 20/22 (`hide overview` harness step, `caret_where`), VTE 18/21 (`cur_line`, `caret_where`, `copy_mark`); Qt5 blocked (Debian Qt5 package ships no AT-SPI bridge; V-Q1 unmeasured), Electron absent; workspace lib dev 4030 passed; the release-only `chooser_prompt` test failure is fixed (143 commands plus the debug-only one). R9 review (`8a3303cd`) fixes in `73109d73`: R9-M1 cached plaintext fail-closed on `Miss`/`Gone`, R9-M2 exact `i32::MAX` wire offsets, R9-S1 10 s identity retry budget, R9-S4 pointer surface merge; R9-S3 `r4_run.py` writes `say_all_on_load = false` for Chromium only (Firefox 44/44 and helper 17/17 rerun without it). R10 review (`980d3d15`): R10-M1 Gecko phantom-expanded `Text` line widths count characters of the wire string, R10-S2 wire offsets clamp to `WIRE_MAX = i32::MAX - 2` (`SetCaret`, `target_rect`, `GetAttributeRun`, core `MAX_LINE_OFFSET`), R10-S3 forward/leading zero-width blanks and say-all over interior GTK4 blanks, R10-S4 `pointer_surfaces` merge regression test. R10-S5 recheck on clean `980d3d15` (`docs/reports/2026-12-21-test-engineer-r10-recheck.md`, results in `...-r10-recheck-results/`): GTK4 64/64, Firefox 44/44, Chromium 44/44 (Chromium-only `say_all_on_load = false`), helper 17/17 (`mouse.left_click` 4.62 ms, secret clean), release R10 regressions 14/14 core + 2/2 connector, live Gecko astral probe PASS (terminator-free `LINE` range width 4); first-speech p50 43 ms / p95 85 ms (`powersave`). Open: S-18 acceptance; live GTK4 interior blank replies unprobed (R10-S3); R10-S4 runtime test not rerun in the recheck (unit-covered); desktop pointer surface caps (64 surfaces / 256 scanned children per app root); `graph_export` existing-output mode-600 tightening minor open; Shell 20/22, VTE 18/21, Qt5 blocked, Electron absent; live graph-export source still a fixture seam; owner confirmation of persistent vs per-run StablePath key; cross-node X-11 stream semantics pending architect confirmation; terminal copy/lookback fail-open (R8-S2/S4) pending owner/ADR; AT-SPI connector never sets `pid_is_proxy`; terminal row/column mapping uses the visible-line grid; R4-4, R4-7, R5-9 (`DocCtl::SensitiveChanged` `try_send` drop), R5-10 (Text `search_surface` local indices) and R8-S6 carried items open. Reports: `docs/reports/2026-12-21-rust-engineer-m21-s11.md`, `-s13.md`, `-s14.md`, `-s16.md`, `-s17-fixes.md`, `-r9-fixes.md`, `-r10-fixes.md`, `-release-chooser-test.md`, `2026-12-21-web-engineer-m21-s12.md`, `2026-12-21-lpe-m21-s15.md`, `-s17-helper-fixes.md`, `2026-12-21-test-engineer-m21-s17.md`, `-s17-final.md`, `-r10-recheck.md`, `-parity-harness-move.md`, `2026-12-21-reviewer-r5.md`..`-r10.md` |
+| M16 terminal completeness | Partial (corpus + fixes) | zsh/fish/bash/wide-char corpus: 15/15 scenarios, 94/94 VTE checks; 6 product gaps fixed in `ext-vte`, 8 gap tests un-ignored; system packages zsh 5.9, fish 4.0.2, zsh-autosuggestions 0.7.1; V4 daemon e2e and TUI items open; 8 h soak deferred (owner) |
+| M17 distribution | Partial (0.1 install done) | 0.1 plain-binary install (`tools/install-dev.sh --system`, `/usr/local/bin/gorca`), settings app + scalable icon, helper extension, units incl. `gorca-fallback.service`, toggle, safe mode, `--dry-run`/`--verify`, PyGObject runtime probe, uninstall; no Debian package, no GNOME switch takeover, no tutorial, no Orca import |
+| M18 SDK preview | Partial, timing deferred (owner) | Extension WIT `gorca:ext@0.5.0` (chooser export); plugin WIT 0.11 live at `wit/gorca-ext-0.11/`; ADR-0028 vactions and ADR-0029 synthetic nodes implementation slices; no SDK docs/samples |
+| M19 Newton | Not started, timing deferred (owner) | only the AT-SPI connector exists; may move to 1.x |
+| M20 RC / closed alpha | Not started | no release process, no version tag; 0.1 is the first closed alpha |
+| ADR-0028 virtual actions | Partial (implementation landed; Block 6 fixes) | WIT 0.11 `vactions` live; manifest v3 rows, model side table, actions menu, executor, report fields, telegram-web actions; grants/consent, secret-target and confirmation-expiry fixes; open: pointer geometry (`aim=at/outside` fails closed; Telegram `reply` `aim=outside` dropped), keys injection, virtual buttons (mechanism in ADR-0029), L3 origin/popup follow, connector L1 merging, `aria-actions`, `actions.perform` |
+| ADR-0029 synthetic nodes | Implementation landed, gaps open (ADR-0029 Proposed) | WebDoc-first: `gorca-model::synth` containers/buttons with bounds, manifest `[[vgroup]]` v3 and WIT 0.11 `structure::Host` offer/withdraw, bridge resolution (T2/T3 taint, contiguity, nesting, secret/opaque, per-owner cross-parent 64 bound, ancestry depth), translator pass, `[plugins] synthetic` and `report.synthetic_structure` (default OFF, live toggle + dissolve), `report.synthetic_structure_toggle`, Telegram manifest SN-TG1; gaps: `explain` attribution, rebuilt guest-WASM group fixture, SN-TG1 live fixture, SM metrics, L3 |
+| ADR-0002 X-5/X-6 secrets | Implemented (schema 6) | X-5 `[security] sensitive_apps` denylist (base privacy key, editable in safe mode; matched on app name, toolkit and verified executable) marks snapshots, fetch replies, fused and document records secret; X-6 modal prompt subtree (incl. verified-Shell `Dialog`/nested-`Window` shapes) marked secret at fetch and fusion; R4..R8 reviews closed residual leaks (placeholder `Appeared` provisional release, pre-`Appeared` modal snapshots, deep ancestry scans, cross-node X-11 graph paths); CH4 X-5/X-6 canary gates PASS in S-10 final and S-17 overlay. X-10 private/incognito windows still open (no source signal). Reports: `docs/reports/2026-12-21-rust-engineer-x5-sensitive-apps.md`, `-test-engineer-m15-s10-final.md`, `-r4-fixes.md`..`-r7-fixes.md`, `-wasm-engineer-r8-graph-fixes.md` |
+| ADR-0024 fact runtime (M23-0) | Implementation landed, unwired to core (ADR-0024 Proposed) | `gorca-fact-api` runtime: per-writer `FactPort` coalescing/token bucket/caps, scope router, `SourceRuntime` with epoch join, admission slices ≤ 50 µs, priority pump, parked anchors, TTL wheel, grant policy, redacted metrics, `ScriptedSource` fixture and plugin-host grant bridge; unit/integration/fault tests and M-14..M-16 `m23_bench`. R2/R3 fixes: wide quarantine per stable identity, fail-closed `process_fact`, O(1) bounded tombstones trimmed on revive. Open: wire into core/daemon, combined M-14/M-15 with the core loop, quiet-host slice p99, M-16 100k equivalence, sustained-flood quiet-window behaviour. Reports: `docs/reports/2026-12-21-wasm-engineer-m23-0-fact-runtime.md`, `-r2-fixes.md`, `-r3-tombstone.md` |
+| ADR-0034 / ADR-0035 | Proposed (design complete; M15a + M15 + M21 S-11..S-17 implemented) | ADR-0034 r1.1 (chooser WIT export shipped; M15 S-7..S-10 landed and M15 closure stands; owner QS-1..QS-3/QF-5 pending); ADR-0035 r1 (S-11..S-17 landed, S-17 fixes and graph privacy in `d9f348e8`/`8a3303cd`; S-18 acceptance and owner StablePath key split pending; cross-node X-11 semantics pending architect confirmation); Block 7 plan `docs/reports/2026-12-20-architect-m15-m21-plan.md` |
+
+Known gaps after the 2026-12-21/22 work: M15 closure stands (S-6 CH1 sync 10k p99 2.653 ms is
+above the 2 ms target under the 5 ms ceiling on a loaded host; W6 passed at the private-Shell sink
+boundary p99 24.8 ms, not as a full browser virtual-copy e2e; `RD.sa.stop` Firefox flake 1/5
+under load kept as P0; full e2e-m8 corpus and baseline xfails not rerun). M21 S-17 final
+acceptance on clean `8a3303cd` (`docs/reports/2026-12-21-test-engineer-m21-s17-final.md`,
+results in `...-s17-final-results/`): GTK3 64/64, GTK4 64/64, Firefox 44/44, Chromium 44/44,
+helper 17/17; VTE 18/21 keeps pre-existing gaps (`cur_line` at the prompt, `caret_where`,
+`copy_mark` at the empty prompt), Shell 20/22 keeps `hide overview` (harness step) and
+`caret_where`, Qt5 is blocked because the Debian Qt5 package ships no AT-SPI bridge (V-Q1
+unmeasured) and Electron is absent. G1 10k median 2.404 / p99 3.115 ms and 100k median
+22.465 / p99 23.511 ms (synthetic bench, `powersave`; real adapter/cpu-pool run unmeasured);
+G2 recall 96.7%; G3 CLI exports byte-equal 2601 B; G4 p99 0.0007/0.0033 ms; CH4 clean. R9-M1/M2
+and S1/S4 are fixed in `73109d73`; R9-S3 `r4_run.py` sets `say_all_on_load = false` for
+Chromium only. R10 fixes in `980d3d15` (reports `2026-12-21-reviewer-r10.md`,
+`2026-12-21-rust-engineer-r10-fixes.md`): R10-M1 Gecko phantom-expanded `Text` line widths in
+characters of the wire string, R10-S2 wire offsets clamped to `WIRE_MAX = i32::MAX - 2`, R10-S3
+forward/leading zero-width blanks and say-all across interior GTK4 blanks, R10-S4
+`pointer_surfaces` merge regression test. The release-only `chooser_prompt` test failure is
+fixed (143 commands plus the debug-only one; `2026-12-21-rust-engineer-release-chooser-test.md`);
+the dev workspace lib run passes 4030/4030. R10-S5 recheck on clean `980d3d15`
+(`docs/reports/2026-12-21-test-engineer-r10-recheck.md`, results in `...-r10-recheck-results/`)
+passed all targeted checks: GTK4 64/64, Firefox 44/44, Chromium 44/44 (Chromium-only
+`say_all_on_load = false`), helper 17/17 (`mouse.left_click` 4.62 ms, secret clean), release R10
+regressions 14/14 core + 2/2 connector, live Gecko astral probe PASS (terminator-free `LINE`
+range width 4); first-speech p50 43 ms / p95 85 ms (`powersave`). Remaining items: live GTK4
+interior blank replies unprobed (R10-S3); R10-S4 runtime test not rerun in the recheck
+(unit-covered); desktop pointer surface caps (64 surfaces / 256 scanned children per app root);
+`graph_export` existing-output mode-600 tightening minor open; Shell 20/22, VTE 18/21, Qt5
+blocked, Electron absent. S-18 acceptance is still pending (the final S-17
+report replaces the pre-fix baseline at `42404f17`). G3 CLI export is deterministic via a key
+derived from the persistent state-dir key, while the daemon keeps a random per-run key; the
+live graph export source is missing (`gorca debug graph-export` uses a fixture seam). The owner
+must confirm the persistent resolution key / per-run export key split in ADR-0035 §6,
+ADR-0021 QS-1..QS-3/QF-5 and the live helper allow-list (`clipboard`, `activate`); architect
+confirmation is pending for cross-node X-11 pre-order stream semantics (R8-S3); terminal copy
+and terminal-screen lookback remain fail-open (R8-S2/S4) pending owner/ADR acceptance; ADR-0017
+CU-2 (SSIP cue distinct-icon rule) awaits an owner exception; Telegram `reply` `aim=outside` is
+dropped; an installed `ext-vte` 0.4.0 component must be rebuilt for 0.5.0 (`cargo xtask
+build-ext`, see `docs/user-guide/install.md`); M23-0 is not wired into core/daemon; GPU
+execution for perception (ADR-0002) remains deferred. The daemon suite needs `ulimit -r 0` on
+this host (R8-S5); committed S-17 test graph keys (R8-S4) remain in the results directory as
+evidence: they are random 128-bit test keys, not user or release keys (see the hygiene note in
+`docs/reports/README.md`); the final S-17 run did not commit its key.
+
+Missing ADRs that Phase 3 references: 0009 (braille), 0012 (distribution), 0014 (connector),
+0020 (packaging/signing/store). ADR-0011 (M14), ADR-0013 (M11) and ADR-0017 (M13) are written and
+Proposed (2026-12-19).
 
 ## 2. Rules that apply to every milestone
 
@@ -168,8 +275,10 @@ upgrades it on the next explicit save, with a backup. Extension settings survive
   restarted after an error; report saved".
 - **Diagnostics bundle**: `gorca diag` (CLI) and a command: config (secrets none by construction), keymap,
   versions of GNOME/Mutter/at-spi/Firefox/Chromium/speech server, last N crash reports, journal of the gorca
-  unit, counters snapshot, extension list with fault counts. Redaction rules in one module with tests
-  (PR-8); the presentation log is excluded unless the user opts in for that bundle.
+  unit, counters snapshot (including extension fault/reset/disabled/degraded counts), extension list.
+  Redaction rules in one module with tests (PR-8); the CLI and the daemon command never include the
+  presentation log (say-all text, window titles); only a library caller may opt in through the bundle
+  API, with secret-tainted samples always redacted to `<secret>`.
 - **Safe mode**: on the second restart in 60 s gorca starts with extensions disabled and default
   verbosity, and says so; `--safe-mode` and a keyboard command to leave it.
 - **Config migration**: `gorca-config` gets `schema_version`, a migration chain of pure functions,
@@ -693,6 +802,17 @@ ADR numbers are the next free ones on 2026-10-16; the orchestrator renumbers if 
 | Q5 | Languages and voice switching | (a) English + Russian, automatic voice switching by `lang` and by script, on; (b) same, switching off by default; (c) more languages | **(a)**. Catalogs for other languages are accepted later from translators; nothing in the design is two-language specific. |
 | Q6 | Speech for the release | (a) voicego track in Phase 3; release default = voicego only after it passes the Track V gates, otherwise speech-dispatcher; (b) voicego required for the release; (c) voicego after Phase 3 | **(a)**. `--speech=auto` already prefers voicego when healthy; the package depends on one of the two. |
 
+Owner answers recorded 2026-12-19 (`docs/decisions.md`):
+
+- **Q1:** the alpha cohort starts at 0.1; 0.1 is distributed as a plain binary in `/usr/local/bin/gorca`
+  (no apt repository yet). Q3–Q6 remain open unless noted below.
+- **Q2 (licence):** formalization deferred; not blocking.
+- **Audio cues (0.2):** use the speech-dispatcher compatibility backend with fixes S-1..S-3 now; voicego
+  cues later over the protocol-compatible `SOUND_THEME` extension.
+- **M18/M19 timing:** deferred; both remain non-blocking and may move to 1.x.
+- **Soaks:** the 8 h terminal and 72 h run soaks are deferred; 0.1 is not blocked on them.
+- **Backward compatibility:** not a goal; gorca may break or drop old formats and interfaces freely.
+
 ## 10. Phase 4+ horizon
 
 - **More applications**: LibreOffice (Writer, Calc), Thunderbird (`ext-thunderbird`, ADR-0008 W2), Electron
@@ -706,3 +826,6 @@ ADR numbers are the next free ones on 2026-10-16; the orchestrator renumbers if 
   more UI languages, braille input (contracted typing), dropping Orca impersonation as upstream fixes land.
 - **Beyond GNOME**: only if the core-as-API holds (no core change needed for another compositor's input
   and identity seams); no KDE-specific design until then.
+- **Immersive representation (deferred research)**: the math vision for graph/vector representations
+  is recorded in `docs/reports/2026-12-19-math-researcher-immersive-representation-vision.md`; an
+  external dissertation is kept as later reference only. Not scheduled for Phase 3.
