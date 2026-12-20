@@ -27,7 +27,7 @@ if mode == 'flood':
 else:
     R = Results()
     c = new_conn()
-    R.check('victim authorized before the flood', ping() == 2 and call('Ping', rsig='(u)', c=c) == 2)
+    R.check('victim authorized before the flood', ping() == 4 and call('Ping', rsig='(u)', c=c) == 4)
     base = []
     for _ in range(100):
         t0 = time.perf_counter(); call('Ping', rsig='(u)', c=c); base.append((time.perf_counter() - t0) * 1e3)

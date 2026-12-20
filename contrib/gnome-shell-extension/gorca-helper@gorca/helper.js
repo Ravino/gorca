@@ -7,12 +7,16 @@ import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Mtk from 'gi://Mtk';
 import Shell from 'gi://Shell';
+import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-const VERSION = 2;
+const VERSION = 4;
 const BUS_NAME = 'org.gorca.ShellHelper';
 const OBJECT_PATH = '/org/gorca/ShellHelper';
 const MAX_PIXELS = 2048 * 2048;     // logical area cap per request
+const MAX_CLIPBOARD_BYTES = 4 * 1024 * 1024; // ADR-0034 2.6: UTF-8 call-size bound
+const CLIPBOARD_READ_TIMEOUT_MS = 1000;      // St.Clipboard.get_text callback bound
+const SELECTION_CLIPBOARD = 1;               // Meta.SelectionType.CLIPBOARD
 const RATE_PER_SEC = 100;           // token bucket, burst = 2x
 const PTR_RATE_PER_SEC = 20;        // H-1: pointer methods, burst 2x (a count=2 click costs 2)
 const DENIED_RATE_PER_SEC = 10;     // H-1a: per-sender bucket for a caller that is not (yet) allow-listed, burst 2x
@@ -22,7 +26,14 @@ const DENIED_TTL_US = 5e6;          // negative authorization cache lifetime (re
 const HOLD_BACKSTOP_MS = 125000;    // H-3: gorca releases at 120 s, the helper at 125 s
 const DOUBLE_CLICK_GAP_MS = 30;
 const MAX_COORD = 65535;
-const KNOWN_CAPS = ['capture', 'pointer'];
+const MAX_DESKTOP_ID = 128;
+const MAX_PAGE = 64;
+const MAX_PAGE_WAITERS = 16;        // bounded pending page deliveries after a fresh launch
+const PAGE_WAIT_TIMEOUT_MS = 5000;
+const PAGE_POLL_MS = 100;
+const DESKTOP_ID_RE = /^[A-Za-z0-9_.-]+\.desktop$/;
+const PAGE_RE = /^[A-Za-z0-9_.-]{1,64}$/;
+const KNOWN_CAPS = ['capture', 'pointer', 'activate', 'clipboard'];
 const SYSTEM_CONFIG_PATH = '/etc/gorca/shell-helper.json';
 const CONFIG_PATH = GLib.build_filenamev([GLib.get_user_config_dir(), 'gorca', 'shell-helper.json']);
 
@@ -82,6 +93,11 @@ const IFACE = `
       <arg type="(uuusd)" direction="out" name="info"/>
       <arg type="ay" direction="out" name="pixels"/>
     </method>
+    <method name="ActivateApp">
+      <arg type="s" direction="in" name="desktop_id"/>
+      <arg type="s" direction="in" name="page"/>
+      <arg type="a{sv}" direction="out" name="result"/>
+    </method>
     <method name="CaptureWindowArea">
       <arg type="t" direction="in" name="window_id"/>
       <arg type="i" direction="in" name="x"/>
@@ -93,6 +109,13 @@ const IFACE = `
       <arg type="ay" direction="out" name="pixels"/>
       <arg type="a{sv}" direction="out" name="meta"/>
     </method>
+    <method name="SetClipboardText">
+      <arg type="s" direction="in" name="text"/>
+    </method>
+    <method name="GetClipboardText">
+      <arg type="s" direction="out" name="text"/>
+    </method>
+    <signal name="ClipboardOwnerChanged"/>
   </interface>
 </node>`;
 
@@ -106,7 +129,7 @@ const v = {
 };
 
 class DeniedError extends Error {}
-// Error.Failed with a short machine prefix: locked: rate: bad-args: no-window: busy:
+// Error.Failed with a short machine prefix: locked: rate: bad-args: no-window: no-app: busy: disabled:
 class HelperError extends Error {
     constructor(prefix, msg) {
         super(`${prefix}: ${msg}`);
@@ -130,6 +153,7 @@ export class ShellHelperService {
         this._configStamp = null;
         this._denied = 0;
         this._senders = new Map();
+        this._pendingAuth = new Map();     // sender -> {promise, cancelled}; coalesces first lookups
         this._configGen = 0;
         this._senderBuckets = new Map();   // sender -> {tokens, time}; ONLY non-allowed senders, bounded
         this._lookupTokens = LOOKUP_RATE_PER_SEC * 2;   // global: costly lookups of non-allowed senders
@@ -146,12 +170,18 @@ export class ShellHelperService {
         this._holder = null;               // unique bus name that holds buttons (H-3)
         this._capWatch = 0;                // 1 s source while buttons are held: re-checks the holder's pointer cap
         this._timers = new Set();          // H-7 double-click timers {id, sender, resolve}
+        this._pageWaiters = new Set();     // bounded timers for --page delivery after a fresh launch
         this._auditLast = 0;
         this._auditSuppressed = 0;
         this._layoutMode = 1;              // 1 logical, 2 physical (org.gnome.Mutter.DisplayConfig)
         this._mouseSettings = null;
         this._waylandSettings = undefined;
         this._trace = Gio.File.new_for_path(`${extDir}/.trace`).query_exists(null);
+        this._clipReads = new Set();       // pending St.Clipboard.get_text requests {done, timer, reject}
+        this._clipAuditLast = 0;
+        this._clipAuditSuppressed = 0;
+        this._selection = null;            // Meta.Selection watching the clipboard owner
+        this._selectionId = 0;
     }
 
     start() {
@@ -172,6 +202,7 @@ export class ShellHelperService {
         });
         this._monitorsId = Main.layoutManager.connect('monitors-changed', () => this._fetchLayoutMode());
         this._fetchLayoutMode();
+        this._watchClipboardOwner();
         this._ownerId = Gio.bus_own_name_on_connection(
             Gio.DBus.session, BUS_NAME, Gio.BusNameOwnerFlags.NONE,
             () => console.log(`gorca-helper: v${VERSION} owns ${BUS_NAME}`),
@@ -197,7 +228,17 @@ export class ShellHelperService {
             Main.layoutManager.disconnect(this._monitorsId);
             this._monitorsId = 0;
         }
+        if (this._selectionId) {
+            try {
+                this._selection?.disconnect(this._selectionId);
+            } catch (e) {
+                console.warn(`gorca-helper: clipboard owner disconnect failed: ${e.message}`);
+            }
+            this._selectionId = 0;
+            this._selection = null;
+        }
         this._releaseEverything('disabled');
+        this._cancelPageWaiters();
         this._stopCapWatch();
         if (this._device) {
             // H-6: destroy explicitly (Mutter releases anything still pressed when the device goes away)
@@ -210,6 +251,9 @@ export class ShellHelperService {
         }
         for (const k of [...this._senders.keys()])
             this._dropSender(k);
+        for (const entry of this._pendingAuth.values())
+            entry.cancelled = true;
+        this._pendingAuth.clear();
         this._senderBuckets.clear();
         this._dbus?.unexport();
         this._dbus = null;
@@ -239,7 +283,7 @@ export class ShellHelperService {
                 // A rule needs BOTH the executable and the full cgroup path.
                 const allowed = (Array.isArray(cfg.allowed) ? cfg.allowed : [])
                     .filter(r => typeof r.exe === 'string' && typeof r.cgroup === 'string')
-                    .map(r => ({...r, caps: this._parseCaps(r)}));
+                    .map(r => ({...r, caps: this._parseCaps(r), apps: this._parseApps(r)}));
                 this._config = {allowed};
                 this._configStamp = stamp;
                 this._configGen++;
@@ -268,6 +312,14 @@ export class ShellHelperService {
         return caps;
     }
 
+    // Optional `apps`: desktop file ids this rule may activate (ActivateApp requires both the
+    // `activate` cap and an exact id in this list).
+    _parseApps(rule) {
+        if (!Array.isArray(rule.apps))
+            return [];
+        return rule.apps.filter(a => typeof a === 'string');
+    }
+
     _pidfdPid(fd) {
         // /proc/self/fdinfo/<pidfd> has "Pid:\t<pid>"; -1 once the process is gone.
         const [, b] = GLib.file_get_contents(`/proc/self/fdinfo/${fd}`);
@@ -288,6 +340,11 @@ export class ShellHelperService {
             this._releaseHolds(`holder ${name} vanished`);
         this._cancelTimers(t => t.sender === name);
         this._senderBuckets.delete(name);
+        const pending = this._pendingAuth.get(name);
+        if (pending) {
+            pending.cancelled = true;
+            this._pendingAuth.delete(name);
+        }
         this._dropSender(name);
     }
 
@@ -297,6 +354,89 @@ export class ShellHelperService {
         if (e) {
             try { GLib.close(e.fd); } catch (_e) { /* already closed */ }
             this._senders.delete(name);
+        }
+    }
+
+    // Obtain (or reuse) the cached identity of `sender`. Concurrent first calls for the same
+    // sender share one broker lookup and one pidfd; the descriptor is owned by the cache entry
+    // and is closed on every failure path (SF-9).
+    async _identityFor(sender, gen) {
+        const cached = this._senders.get(sender);
+        if (cached)
+            return cached;
+        const waiting = this._pendingAuth.get(sender);
+        if (waiting) {
+            const id = await waiting.promise;
+            const current = this._senders.get(sender);
+            if (!current || current !== id)
+                throw new DeniedError('caller already exited');
+            return current;
+        }
+        const entry = {promise: null, cancelled: false};
+        entry.promise = (async () => {
+            const [reply, fds] = await new Promise((resolve, reject) => {
+                Gio.DBus.session.call_with_unix_fd_list(
+                    'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+                    'GetConnectionCredentials', new GLib.Variant('(s)', [sender]),
+                    new GLib.VariantType('(a{sv})'), Gio.DBusCallFlags.NONE, 500, null, null,
+                    (c, res) => {
+                        try {
+                            resolve(c.call_with_unix_fd_list_finish(res));
+                        } catch (e) {
+                            reject(e);
+                        }
+                    });
+            });
+            if (entry.cancelled)
+                throw new DeniedError('caller vanished during authorization');
+            if (gen !== this._gen)
+                throw new HelperError('disabled', 'helper was disabled during authorization');
+            const creds = reply.get_child_value(0);
+            const lookup = k => creds.lookup_value(k, null);
+            const handle = lookup('ProcessFD');
+            if (!handle || !fds)
+                throw new DeniedError('broker gave no pidfd (ProcessFD); refusing to fall back to pid');
+            let fd = -1;
+            try {
+                fd = fds.get(handle.get_handle());
+                const pid = this._pidfdPid(fd);
+                if (pid <= 0)
+                    throw new DeniedError('caller already exited');
+                const start = this._startTime(pid);
+                const label = lookup('LinuxSecurityLabel');
+                const id = {
+                    fd, pid, start,
+                    label: label ? new TextDecoder().decode(label.get_data_as_bytes().toArray()) : '',
+                };
+                if (entry.cancelled || gen !== this._gen) {
+                    GLib.close(id.fd);
+                    fd = -1;
+                    if (entry.cancelled)
+                        throw new DeniedError('caller vanished during authorization');
+                    throw new HelperError('disabled', 'helper was disabled during authorization');
+                }
+                const existing = this._senders.get(sender);
+                if (existing) {
+                    GLib.close(id.fd);
+                    fd = -1;
+                    return existing;
+                }
+                fd = -1; // the cache entry owns the descriptor now
+                this._evictDenied();
+                this._senders.set(sender, id);
+                return id;
+            } finally {
+                if (fd >= 0) {
+                    try { GLib.close(fd); } catch (_e) { /* already closed */ }
+                }
+            }
+        })();
+        this._pendingAuth.set(sender, entry);
+        try {
+            return await entry.promise;
+        } finally {
+            if (this._pendingAuth.get(sender) === entry)
+                this._pendingAuth.delete(sender);
         }
     }
 
@@ -320,42 +460,8 @@ export class ShellHelperService {
         }
         if (lookup)
             this._lookupBucket();
-        if (!id) {
-            const [reply, fds] = await new Promise((resolve, reject) => {
-                Gio.DBus.session.call_with_unix_fd_list(
-                    'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
-                    'GetConnectionCredentials', new GLib.Variant('(s)', [sender]),
-                    new GLib.VariantType('(a{sv})'), Gio.DBusCallFlags.NONE, 500, null, null,
-                    (c, res) => {
-                        try {
-                            resolve(c.call_with_unix_fd_list_finish(res));
-                        } catch (e) {
-                            reject(e);
-                        }
-                    });
-            });
-            if (gen !== this._gen)
-                throw new HelperError('disabled', 'helper was disabled during authorization');
-            const creds = reply.get_child_value(0);
-            const lookup = k => creds.lookup_value(k, null);
-            const handle = lookup('ProcessFD');
-            if (!handle || !fds)
-                throw new DeniedError('broker gave no pidfd (ProcessFD); refusing to fall back to pid');
-            const fd = fds.get(handle.get_handle());
-            const pid = this._pidfdPid(fd);
-            if (pid <= 0) {
-                GLib.close(fd);
-                throw new DeniedError('caller already exited');
-            }
-            const label = lookup('LinuxSecurityLabel');
-            id = {
-                fd, pid,
-                start: this._startTime(pid),
-                label: label ? new TextDecoder().decode(label.get_data_as_bytes().toArray()) : '',
-            };
-            this._evictDenied();
-            this._senders.set(sender, id);
-        }
+        if (!id)
+            id = await this._identityFor(sender, gen);
         const {pid} = id;
         let exe, cgroup;
         try {
@@ -393,7 +499,7 @@ export class ShellHelperService {
                     }
                     throw new DeniedError(`caller ${exe} lacks cap ${cap}`);
                 }
-                return {sender, pid, exe, caps: rule.caps};
+                return {sender, pid, exe, caps: rule.caps, apps: rule.apps};
             }
         }
         this._deny(sender, id, `caller ${exe} in ${cgroup} is not allow-listed`,
@@ -529,6 +635,136 @@ export class ShellHelperService {
         await this._guard(invocation, null, ctx => new GLib.Variant('(as)', [[...ctx.caps].sort()]));
     }
 
+    // ---- clipboard (cap "clipboard", ADR-0034 2.6) --------------------------------
+    // UTF-8 text only, 4 MiB call-size limit, general rate bucket, no clipboard text in the journal.
+
+    async SetClipboardTextAsync(params, invocation) {
+        const [text] = params;
+        await this._guard(invocation, 'clipboard', ctx => {
+            if (typeof text !== 'string')
+                throw new HelperError('bad-args', 'text must be a string');
+            const bytes = this._utf8Bytes(text);
+            if (bytes > MAX_CLIPBOARD_BYTES)
+                throw new HelperError('too-large', `text is ${bytes} bytes; limit is ${MAX_CLIPBOARD_BYTES}`);
+            const cb = St.Clipboard.get_default();
+            if (!cb)
+                throw new HelperError('busy', 'clipboard is unavailable');
+            try {
+                cb.set_text(St.ClipboardType.CLIPBOARD, text);
+            } catch (e) {
+                throw new Error(`clipboard write failed: ${e.message}`);
+            }
+            this._auditClipboard(ctx, 'set', bytes);
+            return new GLib.Variant('()', []);
+        });
+    }
+
+    async GetClipboardTextAsync(_params, invocation) {
+        await this._guard(invocation, 'clipboard', ctx => this._readClipboard(ctx));
+    }
+
+    _utf8Bytes(text) {
+        return new TextEncoder().encode(text).length;
+    }
+
+    // Bounded St.Clipboard.get_text: one pending request per call, cancelled on lock/disable.
+    _readClipboard(ctx) {
+        return new Promise((resolve, reject) => {
+            const gen = this._gen;
+            let cb;
+            try {
+                cb = St.Clipboard.get_default();
+            } catch (e) {
+                reject(new Error(`clipboard unavailable: ${e.message}`));
+                return;
+            }
+            if (!cb) {
+                reject(new HelperError('busy', 'clipboard is unavailable'));
+                return;
+            }
+            const rec = {gen, done: false, timer: 0, reject};
+            const clear = () => {
+                if (rec.timer) {
+                    GLib.source_remove(rec.timer);
+                    rec.timer = 0;
+                }
+                this._clipReads.delete(rec);
+            };
+            rec.timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, CLIPBOARD_READ_TIMEOUT_MS, () => {
+                if (rec.done)
+                    return GLib.SOURCE_REMOVE;
+                rec.done = true;
+                rec.timer = 0;
+                this._clipReads.delete(rec);
+                rec.reject(new HelperError('busy', 'clipboard read timed out'));
+                return GLib.SOURCE_REMOVE;
+            });
+            this._clipReads.add(rec);
+            const finish = text => {
+                if (rec.done)
+                    return;
+                rec.done = true;
+                clear();
+                if (gen !== this._gen || this._stopped) {
+                    rec.reject(new HelperError('disabled', 'helper was disabled during the read'));
+                    return;
+                }
+                if (Main.sessionMode.isLocked) {
+                    rec.reject(new HelperError('locked', 'session is locked'));
+                    return;
+                }
+                if (text !== null && text !== undefined && typeof text !== 'string') {
+                    rec.reject(new Error('clipboard returned a non-string value'));
+                    return;
+                }
+                const s = text ?? '';
+                const bytes = this._utf8Bytes(s);
+                if (bytes > MAX_CLIPBOARD_BYTES) {
+                    rec.reject(new HelperError('too-large', `text is ${bytes} bytes; limit is ${MAX_CLIPBOARD_BYTES}`));
+                    return;
+                }
+                this._auditClipboard(ctx, 'get', bytes);
+                resolve(new GLib.Variant('(s)', [s]));
+            };
+            try {
+                cb.get_text(St.ClipboardType.CLIPBOARD, (_clipboard, text) => finish(text));
+            } catch (e) {
+                if (!rec.done) {
+                    rec.done = true;
+                    clear();
+                    rec.reject(new Error(`clipboard read failed: ${e.message}`));
+                }
+            }
+        });
+    }
+
+    _cancelClipboardReads(prefix, msg) {
+        for (const rec of [...this._clipReads]) {
+            if (rec.done)
+                continue;
+            rec.done = true;
+            if (rec.timer) {
+                GLib.source_remove(rec.timer);
+                rec.timer = 0;
+            }
+            this._clipReads.delete(rec);
+            rec.reject(new HelperError(prefix, msg));
+        }
+    }
+
+    // Audit line (rate limited 1/s, suppressed counter): never the clipboard text.
+    _auditClipboard(ctx, op, bytes) {
+        const now = GLib.get_monotonic_time();
+        if (now - this._clipAuditLast < 1e6) {
+            this._clipAuditSuppressed++;
+            return;
+        }
+        const sup = this._clipAuditSuppressed ? ` (+${this._clipAuditSuppressed} suppressed)` : '';
+        this._clipAuditLast = now;
+        this._clipAuditSuppressed = 0;
+        console.log(`gorca-helper: clipboard ${op} bytes=${bytes} caller=${ctx.exe}${sup}`);
+    }
+
     async GetWindowsAsync(_params, invocation) {
         await this._guard(invocation, null, () => new GLib.Variant('(aa{sv})', [this._windows()]));
     }
@@ -561,6 +797,156 @@ export class ShellHelperService {
             };
             return new GLib.Variant('((uuusd)aya{sv})', [info, data, meta]);
         });
+    }
+
+    // ---- application activation (cap "activate") ---------------------------------
+    // Launches through Shell.AppSystem (the token-bearing path) or raises an existing window with
+    // Main.activateWindow; a page is forwarded as a second GApplication invocation (`--page=`) once
+    // the primary has a window. No Shell.Eval, no blocking: the handler only schedules work.
+
+    async ActivateAppAsync(params, invocation) {
+        const [desktopId, page] = params;
+        await this._guard(invocation, 'activate', ctx => {
+            if (typeof desktopId !== 'string' || desktopId.length > MAX_DESKTOP_ID ||
+                !DESKTOP_ID_RE.test(desktopId))
+                throw new HelperError('bad-args', 'desktop_id must be an XDG desktop file id (name.desktop)');
+            if (typeof page !== 'string' ||
+                (page !== '' && (page.length > MAX_PAGE || !PAGE_RE.test(page))))
+                throw new HelperError('bad-args', 'page must be empty or 1-64 chars of [A-Za-z0-9_.-]');
+            if (!ctx.apps.includes(desktopId))
+                throw new DeniedError(`app ${desktopId} is not allowed for this caller`);
+            let app = null;
+            try {
+                app = Shell.AppSystem.get_default().lookup_app(desktopId);
+            } catch (_e) {
+                app = null;
+            }
+            if (!app)
+                throw new HelperError('no-app', `no such application ${desktopId}`);
+            // Resolve the forwarding argv before changing anything when a page was requested.
+            let forwardArgv = null;
+            if (page !== '') {
+                forwardArgv = this._desktopArgv(desktopId);
+                forwardArgv.push(`--page=${page}`);
+            }
+            let wins = [];
+            try {
+                wins = app.get_windows() ?? [];
+            } catch (_e) {
+                wins = [];
+            }
+            if (wins.length > 0) {
+                const win = wins[0];
+                Main.activateWindow(win, global.get_current_time());
+                let pageState = 'none';
+                if (forwardArgv) {
+                    if (this._pageWaiters.size >= MAX_PAGE_WAITERS)
+                        throw new HelperError('busy', 'too many pending page deliveries');
+                    pageState = this._spawnPageForward(forwardArgv) ? 'sent' : 'failed';
+                }
+                return new GLib.Variant('(a{sv})', [{
+                    'action': v.s('raised'),
+                    'window': v.t(win.get_id()),
+                    'page': v.s(pageState),
+                }]);
+            }
+            if (forwardArgv && this._pageWaiters.size >= MAX_PAGE_WAITERS)
+                throw new HelperError('busy', 'too many pending page deliveries');
+            app.activate();
+            if (forwardArgv)
+                this._startPageWaiter(app, forwardArgv);
+            return new GLib.Variant('(a{sv})', [{
+                'action': v.s('launched'),
+                'window': v.t(0),
+                'page': v.s(forwardArgv ? 'scheduled' : 'none'),
+            }]);
+        });
+    }
+
+    // The desktop entry's Exec argv without desktop field codes. The settings page is delivered
+    // by a second GApplication invocation (`--page=<page>`), which forwards to the primary.
+    _desktopArgv(desktopId) {
+        const info = Gio.DesktopAppInfo.new(desktopId);
+        if (!info)
+            throw new HelperError('no-app', `desktop entry ${desktopId} has no runnable Exec`);
+        const exec = info.get_string('Exec');
+        if (!exec)
+            throw new HelperError('no-app', `desktop entry ${desktopId} has no Exec`);
+        let parsed;
+        try {
+            parsed = GLib.shell_parse_argv(exec);
+        } catch (e) {
+            throw new HelperError('no-app', `desktop entry ${desktopId} Exec cannot be parsed: ${e.message}`);
+        }
+        const argv = parsed[0] && Array.isArray(parsed[1]) ? [...parsed[1]] : [];
+        if (!argv.length)
+            throw new HelperError('no-app', `desktop entry ${desktopId} has an empty Exec`);
+        if (argv.some(a => a.includes('%')))
+            throw new HelperError('bad-args', `desktop entry ${desktopId} Exec uses field codes; page cannot be forwarded`);
+        return argv;
+    }
+
+    _spawnPageForward(argv) {
+        if (this._stopped)
+            return false;
+        try {
+            const proc = Gio.Subprocess.new(argv,
+                Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
+            proc.wait_async(null, (p, res) => {
+                try {
+                    p.wait_finish(res);
+                } catch (e) {
+                    console.warn(`gorca-helper: page forward wait failed: ${e.message}`);
+                }
+            });
+            return true;
+        } catch (e) {
+            console.warn(`gorca-helper: page forward spawn failed (${argv[0]}): ${e.message}`);
+            return false;
+        }
+    }
+
+    // After a fresh launch, wait (bounded) for the first window before forwarding the page, so
+    // the forward invocation cannot race the primary's D-Bus name registration.
+    _startPageWaiter(app, argv) {
+        const rec = {app, argv, until: GLib.get_monotonic_time() + PAGE_WAIT_TIMEOUT_MS * 1000, id: 0};
+        const tick = () => {
+            if (this._stopped || !this._pageWaiters.has(rec)) {
+                this._pageWaiters.delete(rec);
+                rec.id = 0;
+                return GLib.SOURCE_REMOVE;
+            }
+            let wins = [];
+            try {
+                wins = app.get_windows() ?? [];
+            } catch (_e) {
+                wins = [];
+            }
+            if (wins.length > 0) {
+                this._pageWaiters.delete(rec);
+                rec.id = 0;
+                if (!this._spawnPageForward(argv))
+                    console.warn(`gorca-helper: page was not forwarded for ${argv[0]}`);
+                return GLib.SOURCE_REMOVE;
+            }
+            if (GLib.get_monotonic_time() > rec.until) {
+                this._pageWaiters.delete(rec);
+                rec.id = 0;
+                console.warn(`gorca-helper: page delivery timed out for ${argv[0]}`);
+                return GLib.SOURCE_REMOVE;
+            }
+            return GLib.SOURCE_CONTINUE;
+        };
+        rec.id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PAGE_POLL_MS, tick);
+        this._pageWaiters.add(rec);
+    }
+
+    _cancelPageWaiters() {
+        for (const rec of this._pageWaiters) {
+            if (rec.id)
+                GLib.source_remove(rec.id);
+        }
+        this._pageWaiters.clear();
     }
 
     // ---- pointer methods (cap "pointer") ----------------------------------------
@@ -956,6 +1342,37 @@ export class ShellHelperService {
     _releaseEverything(why) {
         this._releaseHolds(why);
         this._cancelTimers(() => true);
+        if (why === 'session locked')
+            this._cancelClipboardReads('locked', 'session is locked');
+        else
+            this._cancelClipboardReads('disabled', 'helper is shutting down');
+    }
+
+    // Meta.Selection emits `owner-changed` for CLIPBOARD (type 1) when St.Clipboard is set and when
+    // another client takes the selection. Emits the content-free signal; no text leaves the helper here.
+    _watchClipboardOwner() {
+        let sel = null;
+        try {
+            sel = global.display.get_selection?.() ?? null;
+            if (!sel || typeof sel.connect !== 'function') {
+                console.warn('gorca-helper: clipboard owner watch unavailable; ClipboardOwnerChanged will not fire');
+                return;
+            }
+            this._selection = sel;
+            this._selectionId = sel.connect('owner-changed', (_sel, type) => {
+                if (type !== SELECTION_CLIPBOARD || this._stopped || Main.sessionMode.isLocked)
+                    return;
+                try {
+                    this._dbus?.emit_signal('ClipboardOwnerChanged', new GLib.Variant('()', []));
+                } catch (e) {
+                    console.warn(`gorca-helper: clipboard owner signal failed: ${e.message}`);
+                }
+            });
+        } catch (e) {
+            this._selection = null;
+            this._selectionId = 0;
+            console.warn(`gorca-helper: clipboard owner watch unavailable (${e.message})`);
+        }
     }
 
     // press + release of one logical button (a click of a button the caller holds just releases it).
