@@ -8,11 +8,16 @@ gorca (Gorca Orchestrates Real-time Concurrent Accessibility) is a screen reader
 meant to be a fast, stable replacement for Orca: it runs on an async event loop with explicit state
 machines and is designed to stay responsive when the desktop or an application misbehaves.
 
-**Status: pre-release, closed alpha 0.1 in progress.** Phase 2 closed on 2026-12-19, and the version
-ladder (0.1 alpha to 1.0) is the working plan (see [Status](#status)). It is developed and tested on a
-single Debian 13 machine. Expect rough edges, no packages, and settings and interfaces that can still
-change; backward compatibility with older formats and interfaces is not a goal. Braille is not
-implemented yet.
+**Status: 0.1.0 early alpha release.** Phase 2 closed on 2026-12-19, and the version ladder (0.1
+alpha to 1.0) is the working plan (see [Status](#status)). The first public release, [`v0.1.0`],
+ships a portable static Linux x86_64 release bundle with the daemon, extensions, the first-party
+plugin, cue sounds, the settings app, the Shell helper and the installer on
+[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.1.0). It is developed and tested
+on a single Debian 13 machine. Expect rough edges, no apt package yet, and settings and interfaces
+that can still change; backward compatibility with older formats and interfaces is not a goal.
+Braille is not implemented yet.
+
+[`v0.1.0`]: https://github.com/Ravino/gorca/releases/tag/v0.1.0
 
 ## About the name
 
@@ -358,8 +363,11 @@ target/release/gorca --help
   unit, `contrib/systemd/gorca-fallback.service`, starts Orca without `--replace` only after a
   crash loop (start limit hit). The units are not enabled at login; `gorca-toggle` toggles
   `gorca.service` with Super+Alt+G.
-- **Install (0.1 alpha):** `make release` then `tools/install-dev.sh --system` (preview with
-  `--dry-run`, check with `--verify`) installs the plain binary to `/usr/local/bin/gorca`, the
+- **Install (0.1.0):** download `gorca-0.1.0-linux-x86_64.tar.gz` and its `.sha256` from
+  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.1.0), verify the checksum,
+  extract the tarball and run `./install.sh --system` (preview with `--dry-run`, check with
+  `--verify`) from the extracted directory; or build from source with `make release` and run
+  `tools/install-dev.sh --system`. The installer puts the binary at `/usr/local/bin/gorca`, the
   toggle and fallback scripts, the WASM extensions under `/usr/local/lib/gorca/extensions`, the
   `gorca-settings` app with its desktop entry and icon under `/usr/local`, the cue sounds under
   `/usr/share/gorca/sounds/default`, the three user units in `~/.config/systemd/user`, the GNOME
