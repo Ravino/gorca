@@ -52,6 +52,9 @@ impl Notes {
     /// A page string (name, description, placeholder, shortcuts, value text, index texts) was cut
     /// to `PAGE_STRING_CAP` bytes.
     pub const TRUNCATED: Notes = Notes(1 << 9);
+    /// The default action of a node that can own a click handler was not read (a timeout or the
+    /// fetch deadline): `CLICKABLE` is unknown, not absent.
+    pub const ACTION_UNREAD: Notes = Notes(1 << 10);
 
     /// True when every bit of `other` is set.
     pub const fn contains(self, other: Notes) -> bool {
