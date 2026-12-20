@@ -175,7 +175,20 @@ pub async fn warm_domains(
         conn.call(lane, dl(800), doc, "org.a11y.atspi.Table", "GetNRows", &()),
     )
     .await;
-    rep.probes += 5;
+    // The Actions domain too: the default action names (`click`, `clickAncestor`) come from it.
+    let _ = timed(
+        &mut rep.blocked,
+        conn.call(
+            lane,
+            dl(800),
+            doc,
+            "org.a11y.atspi.Action",
+            "GetName",
+            &(0i32,),
+        ),
+    )
+    .await;
+    rep.probes += 6;
 
     let end = t0 + budget;
     let mut last: Option<(usize, usize)> = None;

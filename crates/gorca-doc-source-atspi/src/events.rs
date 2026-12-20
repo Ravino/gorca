@@ -155,6 +155,9 @@ pub struct DirtySet {
     last: Option<Instant>,
     events: u32,
     removes: u32,
+    /// Nodes whose optional reads did not finish, with the time the next attempt is due. Not
+    /// events: they never count toward the resync threshold and never wait for a quiet period.
+    retry: HashMap<PathKey, Instant>,
 }
 
 #[derive(Debug)]
@@ -196,6 +199,35 @@ impl DirtySet {
         self.map.is_empty()
     }
 
+    /// Ask for another read of `path` at `due` (backoff). Not an event: see [`DirtySet::retry`].
+    pub fn note_retry(&mut self, path: PathKey, due: Instant) {
+        self.retry.insert(path, due);
+    }
+
+    /// A real event on the node (or a rebuild) supersedes a scheduled retry.
+    pub fn cancel_retry(&mut self, path: PathKey) {
+        self.retry.remove(&path);
+    }
+
+    /// At most `max` retries that are due at `now`, removed from the set.
+    pub fn take_retry(&mut self, now: Instant, max: usize) -> Vec<PathKey> {
+        let due: Vec<PathKey> = self
+            .retry
+            .iter()
+            .filter(|(_, at)| **at <= now)
+            .map(|(k, _)| *k)
+            .take(max)
+            .collect();
+        for k in &due {
+            self.retry.remove(k);
+        }
+        due
+    }
+
+    pub fn retry_len(&self) -> usize {
+        self.retry.len()
+    }
+
     pub fn len(&self) -> usize {
         self.map.len()
     }
@@ -207,13 +239,22 @@ impl DirtySet {
     /// Settle rule (ADR-0003 9.3): wait for `quiet` of silence, but never longer than `max_wait`
     /// since the first event of the burst (`storm_max_wait` for a move in progress).
     pub fn deadline(&self, p: &SettlePolicy) -> Option<Instant> {
-        let (first, last) = (self.first?, self.last?);
-        let max = if self.removes >= p.storm_removes {
-            p.storm_max_wait
-        } else {
-            p.max_wait
+        let retry = self.retry.values().min().copied();
+        let events = match (self.first, self.last) {
+            (Some(first), Some(last)) => {
+                let max = if self.removes >= p.storm_removes {
+                    p.storm_max_wait
+                } else {
+                    p.max_wait
+                };
+                Some((last + p.quiet).min(first + max))
+            }
+            _ => None,
         };
-        Some((last + p.quiet).min(first + max))
+        match (events, retry) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        }
     }
 
     pub fn take(&mut self) -> Taken {
