@@ -1,0 +1,491 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.26
+   Compiling libc v0.2.190
+   Compiling thiserror v2.0.21
+   Compiling bitflags v2.13.2
+   Compiling gorca-i18n v0.0.0 (<repo>/crates/gorca-i18n)
+   Compiling smallvec v1.16.3
+   Compiling find-msvc-tools v0.1.14
+   Compiling shlex v2.0.1
+   Compiling pkg-config v0.3.34
+   Compiling equivalent v1.0.2
+   Compiling hashbrown v0.17.1
+   Compiling winnow v1.0.4
+   Compiling toml_datetime v1.1.2+spec-1.1.0
+   Compiling toml_writer v1.1.3+spec-1.1.0
+   Compiling pin-project-lite v0.2.17
+   Compiling rustix v1.1.6
+   Compiling once_cell v1.21.4
+   Compiling rustversion v1.0.23
+   Compiling filetime v0.2.30
+   Compiling linux-raw-sys v0.12.1
+   Compiling indexmap v2.14.2
+   Compiling zstd-safe v7.4.2
+   Compiling syn v3.0.8
+   Compiling syn v2.0.119
+   Compiling tracing-core v0.1.36
+   Compiling futures-sink v0.3.34
+   Compiling bytes v1.12.1
+   Compiling jobserver v0.1.36
+   Compiling toml_parser v1.1.5+spec-1.1.0
+   Compiling errno v0.3.14
+   Compiling signal-hook-registry v1.4.8
+   Compiling mio v1.2.4
+   Compiling cc v1.8.0
+   Compiling futures-core v0.3.34
+   Compiling cfg-if v1.0.5
+   Compiling toml_edit v0.25.17+spec-1.1.0
+   Compiling gorca-diag v0.0.0 (<repo>/crates/gorca-diag)
+   Compiling arc-swap v1.9.2
+   Compiling xattr v1.7.0
+   Compiling tar v0.4.47
+   Compiling zstd-sys v2.2.0+zstd.1.6.0
+   Compiling thiserror-impl v2.0.21
+   Compiling tokio-macros v2.7.2
+   Compiling zstd v0.13.6
+   Compiling tokio v1.53.2
+   Compiling gorca-config v0.0.0 (<repo>/crates/gorca-config)
+   Compiling tracing-attributes v0.1.31
+   Compiling gorca-model v0.0.0 (<repo>/crates/gorca-model)
+   Compiling tracing v0.1.44
+   Compiling gorca-present-ir v0.0.0 (<repo>/crates/gorca-present-ir)
+   Compiling gorca-present v0.0.0 (<repo>/crates/gorca-present)
+   Compiling tokio-util v0.7.20
+   Compiling gorca-rt v0.0.0 (<repo>/crates/gorca-rt)
+   Compiling gorca-output-api v0.0.0 (<repo>/crates/gorca-output-api)
+    Finished `test` profile [unoptimized] target(s) in 5.82s
+     Running unittests src/lib.rs (/tmp/reviewer-block4-target/debug/deps/gorca_config-819159852a7dac2d)
+
+running 173 tests
+test diag::tests::line_and_column_are_one_based ... ok
+test glob::tests::agrees_with_eq_ignore_ascii_case_on_literals ... ok
+test glob::tests::escapes ... ok
+test glob::tests::escape_literal_matches_only_itself ... ok
+test diag::tests::edit_distance_basics ... ok
+test glob::tests::length_cap ... ok
+test glob::tests::ascii_case_folds_and_non_ascii_is_exact ... ok
+test diag::tests::suggestions_stay_within_distance_two ... ok
+test glob::tests::literal_helpers ... ok
+test diag::tests::hash_ignores_order_but_not_content ... ok
+test glob::tests::star_question_and_literals ... ok
+test input_profile::tests::app_identity_falls_back_to_name_only_without_exe ... ok
+test input_profile::tests::app_keys_are_literal_and_bounded ... ok
+test input_profile::tests::keys_report_verified_and_unverified ... ok
+test input_profile::tests::non_origins_and_hostile_values_are_refused ... ok
+test input_profile::tests::idn_hosts_are_punycoded_per_label ... ok
+test input_profile::tests::origins_are_normalised_and_default_ports_elided ... ok
+test glob::tests::star_storms_do_not_blow_up ... ok
+test input_profile::tests::entries_are_sorted_and_duplicates_keep_the_last ... ok
+test keymap::tests::kc5_violations_are_dropped_with_a_diagnostic ... ok
+test keymap::tests::later_layer_wins_silently_and_none_unbinds ... ok
+test keymap::tests::bad_chords_are_rejected_with_a_reason ... ok
+test input_profile::tests::urls_reduce_to_origin_host_and_path ... ok
+test keymap::tests::duplicates_in_one_layer_warn_and_the_later_wins ... ok
+test keymap::tests::spellings_normalise_to_one_chord ... ok
+test keymap::tests::kc5_plain_chords_in_global_and_focus ... ok
+test keymap::tests::chords_of_lists_bindings_of_a_command ... ok
+test load::tests::migration_chain_runs_each_step_in_order ... ok
+test load::input_profile_tests::invalid_entries_are_skipped_and_diagnosed_without_values ... ok
+test load::input_profile_tests::duplicates_keep_the_last_and_diagnose_without_the_host ... ok
+test load::tests::app_contexts_are_ignored_until_extensions_exist ... ok
+test load::input_profile_tests::input_profiles_parse_validate_and_normalise ... ok
+test load::input_profile_tests::hostile_app_keys_are_literals_and_match_exactly ... ok
+test load::tests::editing_defaults_and_bad_values ... ok
+test glob::tests::agrees_with_a_reference_matcher ... ok
+test load::tests::every_setting_row_is_read ... ok
+test load::tests::minimal_hand_written_files_are_valid ... ok
+test load::tests::replace_preset_starts_from_an_empty_keymap ... ok
+test load::tests::one_bad_key_does_not_invalidate_the_others ... ok
+test load::tests::caps_pitch_change_is_a_percent ... ok
+test load::tests::diagnostics_are_deterministic ... ok
+test load::tests::missing_file_is_all_defaults_without_a_problem ... ok
+test patch::tests::drop_changed_is_per_key ... ok
+test load::input_profile_tests::wrong_input_shape_is_a_diagnostic_and_no_entry ... ok
+test load::tests::syntax_errors_give_defaults_and_a_span ... ok
+test patch::tests::scope_table_matches_the_adr ... ok
+test patch::tests::map_values_parse_and_print ... ok
+test load::tests::sound_is_accepted_with_a_warning_that_it_does_not_play_yet ... ok
+test patch::tests::every_row_round_trips ... ok
+test load::tests::unknown_enum_values_fall_back_with_a_diagnostic ... ok
+test load::tests::unknown_keys_and_sections_get_did_you_mean ... ok
+test patch::tests::unfit_values_are_refused ... ok
+test patch::tests::ub1_default_equality_per_type ... ok
+test patch::tests::the_overlay_facade_equals_the_old_behaviour ... ok
+test load::tests::user_keymap_layers_over_the_preset ... ok
+test presets::tests::the_orca_preset_binds_where_am_i_to_the_keypad_enter ... ok
+test presets::tests::nvda_desktop_is_the_default ... ok
+test patch::tests::the_default_text_of_every_row_is_the_default_value ... ok
+test profiles::build::tests::product_rows_are_valid ... ok
+test profiles::build::tests::an_edit_made_while_a_save_runs_is_not_marked_saved ... ok
+test load::tests::report_clickable_defaults_on_and_a_bad_value_is_a_diagnostic ... ok
+test profiles::build::tests::the_initial_snapshot_carries_the_product_rows ... ok
+test profiles::compile::tests::app_context_window_and_site_candidates ... ok
+test load::tests::schema_rules ... ok
+test profiles::compile::tests::layers_order_third_party_then_first_party_then_user ... ok
+test profiles::build::tests::an_existing_empty_profile_file_is_replaced_not_created ... ok
+test profiles::build::tests::build_layers_reports_unknown_rows_entries_and_parse_problems ... ok
+test profiles::compile::tests::manual_profiles_are_never_triggered ... ok
+test profiles::compile::tests::pc0_last_good_parse_is_kept_and_vanished_files_drop ... ok
+test profiles::compile::tests::pm1_specificity_then_prefix_then_id ... ok
+test profiles::build::tests::the_effective_cache_never_serves_a_value_of_an_older_generation ... ok
+test profiles::compile::tests::with_profile_and_without ... ok
+test profiles::build::tests::parity_every_application_gets_the_chr0_decision ... ok
+test profiles::ext_manifest::tests::package_manifest_contributions_read_plugin_id_and_match_apps ... ok
+test profiles::ext_manifest::tests::rows_cannot_set_privacy_or_unprofileable_extension_keys_or_voice_keys ... ok
+test profiles::ext_manifest::tests::global_ext_values_validate_against_installed_schema ... ok
+test profiles::build::tests::the_user_can_switch_the_row_off_or_override_it_per_app ... ok
+test profiles::ext_manifest::tests::duplicate_extension_ids_conflict_and_the_first_wins ... ok
+test profiles::file::tests::a_row_with_a_broken_trigger_is_dropped_whole ... ok
+test profiles::file::tests::a_profile_with_several_triggers_is_held_to_the_strictest ... ok
+test profiles::ext_manifest::tests::settings_schema_defaults_and_rows_parse ... ok
+test profiles::file::tests::a_user_profile_parses_with_header_triggers_and_values ... ok
+test profiles::file::tests::base_keys_never_enter_a_profile ... ok
+test profiles::file::tests::ext_schema_holds ... ok
+test presets::tests::every_preset_is_clean ... ok
+test profiles::build::tests::parity_holds_in_safe_mode_and_under_suspend ... ok
+test profiles::file::tests::manual_and_trigger_less_profiles ... ok
+test profiles::file::tests::newer_schema_warns_and_still_reads ... ok
+test profiles::file::tests::extension_keys_inactive_and_active ... ok
+test profiles::file::tests::ns3_extension_keys_are_rejected_under_mode_contexts ... ok
+test profiles::file::tests::pc1_volume_floor ... ok
+test profiles::file::tests::pf1_rows_cannot_set_privacy_or_voice_keys ... ok
+test profiles::build::tests::parity_holds_after_a_load_with_user_files_that_do_not_touch_the_key ... ok
+test profiles::file::tests::product_rows_parse_with_dotted_values ... ok
+test profiles::file::tests::rows_may_set_only_their_own_extension_keys ... ok
+test profiles::naming::tests::display_names_lose_controls_and_marks ... ok
+test profiles::naming::tests::ids_are_stable_and_distinct_for_distinct_names ... ok
+test profiles::naming::tests::loader_ids ... ok
+test profiles::naming::tests::hostile_names_become_safe_ids ... ok
+test profiles::file::tests::ns1_matrix_is_exhaustive ... ok
+test profiles::snapshot::tests::edit_target_cycle ... ok
+test profiles::snapshot::tests::interner_is_stable_and_shared ... ok
+test profiles::snapshot::tests::lru_evicts_the_least_recently_used ... ok
+test profiles::file::tests::pc0_unparsable_and_oversized_files_yield_no_profile ... ok
+test profiles::snapshot::tests::lru_of_one_still_works ... ok
+test profiles::file::tests::pf6_limits ... ok
+test profiles::file::tests::pf4_confinement ... ok
+test profiles::file::tests::pk1_unknown_keys_sections_and_bad_values_are_rejected_not_fatal ... ok
+test profiles::snapshot::tests::the_cell_publishes_whole_snapshots ... ok
+test profiles::tests::diagnostics_of_the_fixtures_are_clean ... ok
+test profiles::tests::f1_a_row_cannot_take_over_after_save_to_global ... ok
+test profiles::tests::enabled_toggles_are_saved_as_file_fields_and_row_entries ... ok
+test load::boundary_tests::boundary_reads_strings_and_lists ... ok
+test profiles::tests::f4_a_new_profile_avoids_names_of_unparsable_files ... ok
+test profiles::tests::f7_rows_entries_naming_no_row_are_reported ... ok
+test profiles::tests::f2_an_unsaved_global_edit_is_not_already_global ... ok
+test profiles::compile::tests::limits_and_duplicates ... ok
+test profiles::tests::layer_sets_per_mode ... ok
+test profiles::tests::keys_are_interned_and_shared ... ok
+test profiles::tests::p8_a_change_in_one_app_leaves_the_others_alone ... ok
+test load::tests::oversized_and_binary_inputs_never_panic ... ok
+test profiles::tests::pe1_refusals_and_the_volume_floor ... ok
+test profiles::tests::pins_replace_automatic_selection ... ok
+test profiles::tests::reload_drops_edits_of_keys_that_changed_on_disk ... ok
+test profiles::tests::sg2_empty_touched_set_writes_nothing ... ok
+test profiles::tests::f5_a_mixed_trigger_app_profile_refuses_instead_of_creating_a_twin ... ok
+test load::tests::speech_voices_reads_lang_voice_pairs_and_rejects_bad_entries ... ok
+test profiles::tests::plan_save_writes_each_dirty_delta_to_its_own_file ... ok
+test profiles::tests::pe1_targets_are_exhaustive ... ok
+test load::tests::caps_reads_a_list_of_independent_options ... ok
+test profiles::tests::sg4_a_changed_global_file_refuses_both_writes ... ok
+test profiles::compile::tests::compile_200_profiles_with_4_triggers_is_fast ... ok
+test profiles::tests::sg4_equal_values_leave_the_profile_and_nothing_is_reversed ... ok
+test profiles::tests::stale_keys_resolve_to_the_base_layers ... ok
+test profiles::trigger::tests::app_trigger_matches_names_case_insensitively ... ok
+test profiles::tests::sg_apply_everywhere_removes_only_touched_keys_from_other_profiles ... ok
+test profiles::trigger::tests::exe_and_desktop_id_need_their_facts_and_all_lists_must_match ... ok
+test profiles::tests::sg3_uninstalled_extension_keys_are_kept_and_named ... ok
+test profiles::tests::sg5_a_failed_second_write_leaves_both_files_consistent ... ok
+test profiles::trigger::tests::site_address_keeps_host_and_path_only ... ok
+test profiles::trigger::tests::site_address_matches_a_site_trigger_with_host_and_path ... ok
+test profiles::trigger::tests::matcher_limits ... ok
+test profiles::trigger::tests::specificity_orders_kinds_then_prefix ... ok
+test profiles::trigger::tests::malformed_triggers_are_diagnosed ... ok
+test profiles::trigger::tests::window_site_and_context_triggers ... ok
+test profiles::tests::layer_order_and_origins ... ok
+test save::input_profile_write_tests::schema_and_shape_guards ... ok
+test profiles::tests::toggle_enabled_for_profiles_and_rows ... ok
+test profiles::tests::unsaved_edits_reach_app_and_doc_keys ... ok
+test profiles::tests::the_volume_floor_clamps_even_hand_built_profiles ... ok
+test save::tests::a_non_table_section_is_replaced_rather_than_panicking ... ok
+test save::tests::extension_keys_save_and_remove_under_their_own_extension_table ... ok
+test save::input_profile_write_tests::hostile_names_are_escaped_and_round_trip_literally ... ok
+test save::input_profile_write_tests::comments_in_and_between_entries_survive_edits ... ok
+test profiles::tests::sg_only_touched_keys_are_copied ... ok
+test settings::tests::defaults_match_the_adr ... ok
+test save::tests::a_missing_file_becomes_a_minimal_valid_one ... ok
+test settings::tests::defaults_table_lists_every_section_once ... ok
+test settings::tests::every_section_is_classified_explicitly_and_unknown_ones_are_denied ... ok
+test save::tests::newer_files_and_broken_files_are_refused ... ok
+test save::input_profile_write_tests::duplicates_collapse_to_one_entry_on_set_and_all_go_on_remove_and_clear ... ok
+test save::tests::comments_and_order_survive_and_values_are_written ... ok
+test profiles::tests::ub1_default_dump_does_not_cancel_rows ... ok
+test settings::tests::overlay_applies_and_drops_changed_keys ... ok
+test settings::tests::restart_report_cycles_and_parses ... ok
+test settings::tests::verbosity_cycles ... ok
+test settings::tests::language_comes_from_the_setting_then_the_locale_then_english ... ok
+test save::input_profile_write_tests::set_adds_updates_and_removes_only_the_input_profile_array ... ok
+test settings::tests::every_setting_has_a_description_and_appears_in_the_commented_defaults ... ok
+test profiles::tests::global_deltas_are_saved_and_reload_hr4_applies_to_l5 ... ok
+test profiles::tests::pe6_hostile_names_make_safe_ids_and_literal_triggers ... ok
+test profiles::tests::app_and_doc_keys_equal_the_focus_fold_for_the_same_facts ... ok
+test profiles::tests::the_fold_equals_the_specification_oracle ... ok
+
+test result: ok. 173 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.99s
+
+     Running tests/migration.rs (/tmp/reviewer-block4-target/debug/deps/migration-e7adbd9e2c39d5d8)
+
+running 6 tests
+test v2_round_trips_without_upgrading ... ok
+test v1_save_upgrades_to_v2_keeping_comments_and_unknown_keys ... ok
+test report_keys_round_trip_through_overlay ... ok
+test future_schema_honours_known_keys_and_refuses_save ... ok
+test v1_migrates_in_memory_and_keeps_comments_unknown_and_obsolete_keys ... ok
+test corrupt_oversize_and_bad_schema_files_degrade_to_defaults ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src/lib.rs (/tmp/reviewer-block4-target/debug/deps/gorca_diag-624ffe3b0a1ad662)
+
+running 27 tests
+test bundle::tests::cap_tail_keeps_utf8_boundary_and_limit ... ok
+test bundle::tests::crash_report_names_are_strictly_filtered ... ok
+test bundle::tests::ext_settings_summary_omits_values_but_keeps_names_and_lengths ... ok
+test bundle::tests::keymap_replace_preset_drops_builtin_bindings ... ok
+test bundle::tests::presentation_format_marks_secret_and_escapes_newlines ... ok
+test manifest::tests::manifest_lists_options_and_files ... ok
+test manifest::tests::toml_string_escapes_quotes_and_controls ... ok
+test manifest::tests::utc_formatting_matches_known_instants ... ok
+test manifest::tests::versions_render_unknown_for_empty ... ok
+test bundle::tests::keymap_default_is_nvda_desktop ... ok
+test redact::tests::trailing_slash_on_home_is_normalised ... ok
+test bundle::tests::keymap_resolves_preset_and_user_override ... ok
+test tests::cli_parser_accepts_flags_and_rejects_unknown ... ok
+test redact::tests::credential_fields_are_replaced_conservatively ... ok
+test redact::tests::system_discovery_finds_a_hostname_or_none_without_panicking ... ok
+test redact::tests::secret_sample_is_always_secret_marker ... ok
+test tests::default_bundle_name_uses_compact_utc_stamp ... ok
+test redact::tests::home_user_and_host_become_placeholders ... ok
+test tests::ring_keeps_newest_capacity_and_snapshot_order ... ok
+test redact::tests::credential_shapes_with_slashes_and_quoted_json_keys_are_redacted ... ok
+test redact::tests::ordinary_text_is_not_touched ... ok
+test bundle::tests::journal_format_redacts_caps_lines_and_marks_timeout ... ok
+test probes::tests::probe_missing_program_is_not_ok ... ok
+test probes::tests::probe_captures_stdout ... ok
+test probes::tests::probe_truncates_output_to_cap ... ok
+test probes::tests::probe_kills_child_on_timeout ... ok
+test probes::tests::collect_versions_fills_build_and_env_fields ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/bundle.rs (/tmp/reviewer-block4-target/debug/deps/bundle-3ddc6380e44294b9)
+
+running 7 tests
+test cli_help_and_bad_option ... ok
+test crate_has_no_network_code ... ok
+test bundle_file_directory_and_entries_are_private ... ok
+test bundle_handles_missing_state_and_config_dirs ... ok
+test explicit_redactor_home_covers_a_private_session_home ... ok
+test bundle_without_opt_in_omits_presentation_and_journal ... ok
+test bundle_is_allowlisted_redacted_and_round_trips ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (/tmp/reviewer-block4-target/debug/deps/gorca_output_api-a3aa08c2f89970e3)
+
+running 31 tests
+test cue::tests::cue_bits_are_distinct_single_bits ... ok
+test cue::tests::the_null_sink_counts_and_is_silent ... ok
+test cue::tests::support_maps_to_caps_and_round_trips ... ok
+test cue::tests::cue_names_are_distinct ... ok
+test peer::tests::only_our_own_uid_passes ... ok
+test peer::tests::the_allow_list_admits_listed_foreign_uids_only ... ok
+test peer::tests::we_can_learn_our_own_uid ... ok
+test pointer::tests::button_wire_and_bits ... ok
+test pointer::tests::gate_is_open_only_for_ready_and_unresponsive ... ok
+test pointer::tests::only_ready_can_call ... ok
+test queue::tests::a_replace_cancels_queued_cues_and_fits_without_evicting_speech ... ok
+test queue::tests::a_replace_makes_earlier_plain_stops_redundant ... ok
+test queue::tests::a_speak_is_refused_only_when_nothing_may_be_dropped ... ok
+test queue::tests::a_speak_never_removes_a_queued_stop_or_the_stop_half_of_a_replace ... ok
+test queue::tests::a_stop_all_cancels_queued_cues ... ok
+test queue::tests::a_stop_cancels_queued_cues ... ok
+test queue::tests::a_stop_evicts_queued_speaks_and_reports_them ... ok
+test queue::tests::a_stop_gets_through_a_queue_of_controls_and_stops ... ok
+test queue::tests::below_capacity_nothing_is_touched ... ok
+test speech::pitch_tests::the_capital_icon_has_the_sound_icon_name ... ok
+test speech::pitch_tests::a_raise_fits_below_the_top_and_flips_when_it_does_not ... ok
+test track::tests::a_cancelled_utterance_is_reported_stopped_and_never_resent ... ok
+test track::tests::classify_replies_and_events ... ok
+test track::tests::errors_attach_to_the_right_message ... ok
+test track::tests::async_502_with_id_fails_the_utterance_with_that_id ... ok
+test track::tests::events_before_the_225_are_replayed_in_order ... ok
+test track::tests::fail_all_stops_everything_unfinished ... ok
+test track::tests::happy_path_maps_msg_ids_to_utterances ... ok
+test track::tests::replaced_utterance_cancel_is_swallowed ... ok
+test track::tests::replies_are_matched_in_command_order ... ok
+test track::tests::tables_stay_bounded ... ok
+
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/cue_admission.rs (/tmp/reviewer-block4-target/debug/deps/cue_admission-ba2b0238ad64e25d)
+
+running 2 tests
+test probe_cue_into_full_queue_of_speaks ... ok
+test a_stop_all_cancels_a_waiting_cue ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/reviewer-block4-target/debug/deps/gorca_present-323137614a929097)
+
+running 96 tests
+test browse::tests::an_authored_name_replaces_the_content_of_a_link_or_button ... ok
+test browse::tests::a_tainted_plugin_name_never_replaces_visible_text ... ok
+test browse::tests::links_headings_and_controls_are_announced_a_plain_menu_item_only_when_authored ... ok
+test change::tests::a_new_name_and_a_new_value_are_said_and_equal_entries_say_nothing ... ok
+test change::tests::the_reason_carries_the_changed_groups ... ok
+test compose::tests::a_button_is_name_then_role ... ok
+test compose::tests::a_password_value_is_marked_secret_and_survives_redaction_as_empty ... ok
+test compose::tests::a_checked_check_box_says_checked_and_an_unchecked_one_says_not_checked ... ok
+test compose::tests::a_secret_mark_makes_an_entry_secret_whatever_its_fused_role ... ok
+test compose::tests::a_switch_says_switch_and_on_or_off ... ok
+test compose::tests::an_empty_name_adds_no_field_and_a_value_text_follows_the_states ... ok
+test compose::tests::an_unknown_reason_has_no_row ... ok
+test compose::tests::audit_a_marked_text_box_value_is_secret_and_redacted ... ok
+test compose::tests::composition_is_a_function_of_entry_and_reason ... ok
+test compose::tests::help_text_is_spoken_for_fields_only ... ok
+test compose::tests::mixed_replaces_checked_and_not_checked ... ok
+test compose::tests::name_text_and_entry_share_one_allocation ... ok
+test compose::tests::other_reasons_have_no_row_yet ... ok
+test compose::tests::where_am_i_keeps_selected_and_unavailable_and_is_never_empty ... ok
+test deviations::tests::a_list_is_keyed_by_id_and_surface ... ok
+test deviations::tests::a_row_needs_a_reason_and_a_date ... ok
+test deviations::tests::expiry_compares_iso_dates ... ok
+test deviations::tests::no_row_of_the_checked_in_list_is_expired ... ok
+test deviations::tests::the_checked_in_list_parses_and_is_empty_after_the_cutover ... ok
+test change::tests::selection_is_not_news_in_a_switcher ... ok
+test desktop::tests::a_plain_window_is_its_title_and_a_dialog_adds_its_role ... ok
+test browse::tests::a_marker_names_what_has_no_text_and_an_edit_is_blank ... ok
+test desktop::tests::a_notice_is_role_name_description_and_text_without_repeats ... ok
+test browse::tests::an_invalid_field_says_what_is_wrong_with_it ... ok
+test browse::tests::a_control_says_its_states_after_the_role ... ok
+test change::tests::a_check_box_flip_says_the_state_it_is_in_now ... ok
+test change::tests::a_toggle_button_says_pressed_or_not_pressed_and_a_switch_on_or_off ... ok
+test change::tests::expand_collapse_and_other_flags ... ok
+test browse::tests::marker_names_follow_the_label_rule ... ok
+test browse::tests::containers_say_what_they_are_and_how_big ... ok
+test browse::tests::the_role_phrase_carries_level_visited_and_graphic ... ok
+test compose::tests::an_inferred_name_is_its_own_field_kind_and_hedges_on_request ... ok
+test diff::tests::a_blank_name_is_not_spoken_but_a_word_is ... ok
+test diff::tests::an_unworded_role_is_object_and_nothing_else_is ... ok
+test diff::tests::duplicates_count_as_a_multiset ... ok
+test diff::tests::a_stand_in_role_word_is_not_a_role_the_legacy_mapping_knew ... ok
+test diff::tests::a_value_text_is_allowed_only_where_the_entry_has_one ... ok
+test diff::tests::a_panel_word_is_dropped_only_for_a_role_without_a_word ... ok
+test diff::tests::a_class_changes_only_where_the_model_knows_the_role ... ok
+test diff::tests::a_range_value_the_fused_side_lacks_is_never_hidden ... ok
+test diff::tests::a_static_native_node_is_not_unavailable_but_a_control_is ... ok
+test edit::tests::an_unknown_reason_is_not_edited ... ok
+test edit::tests::drop_msg_removes_only_that_word ... ok
+test edit::tests::replace_all_then_the_rest_in_the_fixed_order ... ok
+test diff::tests::a_field_contents_value_is_allowed_only_for_a_field_role ... ok
+test edit::tests::drop_kind_and_prepend_keep_the_producer_in_origin ... ok
+test diff::tests::static_structure_is_not_unavailable_on_the_review_surface ... ok
+test edit::tests::set_value_replaces_or_appends ... ok
+test edit::tests::tokens_map_to_kinds ... ok
+test position::tests::a_declared_item_without_any_count_is_item_only ... ok
+test edit::tests::silence_wins_over_every_other_edit ... ok
+test position::tests::a_declared_position_with_no_size_never_borrows_the_window_count ... ok
+test position::tests::a_patched_structure_drops_the_declared_position_but_keeps_a_consistent_size ... ok
+test position::tests::a_pending_list_says_nothing_about_the_item ... ok
+test position::tests::an_open_ended_list_says_no_computed_position_and_no_total ... ok
+test position::tests::a_size_smaller_than_the_position_is_dropped_and_position_zero_is_not_declared ... ok
+test position::tests::a_declared_position_wins_while_the_structure_is_unpatched ... ok
+test position::tests::inconsistent_declared_values_are_ignored_entirely ... ok
+test position::tests::list_extent_follows_the_rules ... ok
+test diff::tests::pressed_without_toggle_and_role_from_model_combine ... ok
+test position::tests::nothing_declared_is_computed_and_complete ... ok
+test position::tests::rl1_ends_of_the_list_catch_a_change_halfway ... ok
+test position::tests::rl1_neighbours_must_agree ... ok
+test position::tests::the_field_is_a_position_field_with_catalog_words ... ok
+test render::tests::a_field_language_resolves_through_the_host_language_table ... ok
+test render::tests::a_message_with_numeric_arguments_is_formatted_by_the_catalog ... ok
+test render::tests::a_reference_in_literal_text_is_never_spoken_raw ... ok
+test render::tests::opaque_content_renders_nothing ... ok
+test render::tests::the_description_pause_option_changes_only_the_kind ... ok
+test render::tests::an_add_on_message_resolves_through_its_catalog_and_a_missing_one_renders_nothing ... ok
+test render::tests::words_and_text_render_in_field_order ... ok
+test roles::tests::a_button_with_a_pressed_state_is_a_toggle_button ... ok
+test roles::tests::a_native_label_says_label ... ok
+test zone::tests::a_nameless_object_has_a_role_word_and_a_label_has_none ... ok
+test zone::tests::a_control_says_name_role_and_state ... ok
+test zone::tests::a_range_says_its_value_after_the_role ... ok
+test zone::tests::a_password_value_is_secret_and_the_ir_is_marked ... ok
+test zone::tests::only_positive_states_are_said ... ok
+test zone::tests::a_plain_text_role_says_no_role_word_and_help_text_is_not_part_of_a_zone ... ok
+test zone::tests::states_come_in_the_legacy_order ... ok
+test zone::tests::web_and_native_content_are_spoken_alike ... ok
+test roles::tests::the_unmapped_list_is_exactly_the_roles_without_a_word ... ok
+test diff::tests::collapsed_white_space_in_a_name_is_allowed_and_a_changed_word_is_not ... ok
+test diff::tests::a_content_derived_name_is_allowed_when_the_entry_says_derived ... ok
+test diff::tests::a_toggle_buttons_checked_is_the_models_pressed_on_the_native_surfaces_only ... ok
+test diff::tests::browse_rows_are_gated_by_the_facts_of_the_range ... ok
+test diff::tests::equal_order_only_and_different ... ok
+test diff::tests::the_role_and_contents_rows_are_gated_per_role ... ok
+test diff::tests::the_narrow_web_rows_are_gated_per_cause ... ok
+test zone::tests::the_russian_catalog_is_used ... ok
+test diff::tests::the_change_rows_are_gated_by_what_the_model_says ... ok
+
+test result: ok. 96 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/determinism.rs (/tmp/reviewer-block4-target/debug/deps/determinism-72b422900b05d261)
+
+running 20 tests
+test desktop_rows_cost ... ignored, timing; run with --release --ignored --nocapture
+test p2_6_the_extension_catalogs_are_an_explicit_snapshot_of_render ... ok
+test p2_7_unsupported_reasons_are_a_stable_typed_error ... ok
+test every_used_classifier_is_reported ... ok
+test marker_stripped_name_rejects_a_dropped_word ... ok
+test p3_4_each_classifier_fires_on_its_positive_case ... ok
+test p3_6_rows_are_scoped_to_their_surfaces ... ok
+test p3_5_a_near_miss_of_every_predicate_is_unclassified ... ok
+test p2_5_the_ui_language_is_an_explicit_input_of_compose_and_render ... ok
+test p2_2_thread_interleaving_cannot_change_the_output ... ok
+test p2_9_window_and_notice_rows_are_deterministic_and_bounded ... ok
+test p3_7_unexplainable_residue_is_always_reported ... ok
+test p2_8_unknown_content_renders_nothing_and_is_otherwise_inert ... ok
+test p2_4_sem_rev_and_report_flags_do_not_change_the_words ... ok
+test p2_1_compose_and_render_are_a_pure_function_of_entry_reason_and_settings ... ok
+test p2_3_provenance_taint_and_known_masks_are_not_inputs ... ok
+test p3_2_equal_and_order_only_match_an_independent_oracle ... ok
+test p3_3_allowed_needs_a_row_for_that_id_on_that_surface ... ok
+test p3_1_diff_depends_on_multisets_context_and_rows_only ... ok
+test p3_9_adding_a_row_never_turns_allowed_into_different ... ok
+
+test result: ok. 19 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 3.11s
+
+   Doc-tests gorca_config
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gorca_diag
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gorca_output_api
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gorca_present
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

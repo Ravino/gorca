@@ -1,0 +1,15 @@
+[PASS] gui-render :: [en] real GUI connects to real daemon -- General — gorca Settings
+[PASS] gui-render :: [en] sidebar/page list matches schema sections (BUG-1: KeyDef.section) -- actual=['General', 'Speech', 'Echo and Editing', 'Verbosity and Reports', 'Keyboard and Commands', 'Profiles', 'Dictionaries', 'Symbols', 'Sounds and Cues', 'Extensions', 'Text', 'Browse mode', 'Review', 'Terminal', 'Virtual actions', 'Mouse', 'Diagnostics', 'Speech Viewer', 'Advanced'] expected=['General', 'Speech', 'Echo and Editing', 'Verbosity and Reports', 'Keyboard and Commands', 'Profiles', 'Dictionaries', 'Symbols', 'Sounds and Cues', 'Extensions', 'Text', 'Browse mode', 'Review', 'Terminal', 'Virtual actions', 'Mouse', 'Diagnostics', 'Speech Viewer', 'Advanced'] missing=[] unexpected=[]
+[PASS] gui-render :: [en] sidebar list named/described -- list='Settings pages' desc='Choose a settings page. Use Alt with a number or arrow keys ' bad=[] items=['General', 'Speech', 'Echo and Editing', 'Verbosity and Reports', 'Keyboard and Commands', 'Profiles', 'Dictionaries', 'Symbols', 'Sounds and Cues', 'Extensions', 'Text', 'Browse mode', 'Review', 'Terminal', 'Virtual actions', 'Mouse', 'Diagnostics', 'Speech Viewer', 'Advanced']
+[PASS] gui-render :: [en] search entry accessible name/description -- name='Search settings' desc='Filter pages and settings; press Enter to jump to the first match.'
+[PASS] gui-render :: [en] edit target selector named/described -- role=combo box name='Global (all applications)'
+[PASS] gui-render :: [en] menu button named/described -- 'Menu' desc='Application menu'
+[PASS] gui-render :: [en] Save/Revert buttons present -- save=True revert=True
+[PASS] gui-render :: [en] status button present and focusable -- name='Status: ready'
+[PASS] gui-render :: [en] every GetSchema label and help is exposed in AT-SPI (BUG-1) -- keys=91 missing_labels=0 missing_helps=0 first_missing=[]
+[PASS] gui-render :: [en] rendered claimed/extension/advanced controls have schema help -- ok=['speech.backend', 'speech.output_module', 'ext.ext-test.level', 'keyboard.double_tap_guard_ms'] bad=[]
+[PASS] gui-render :: [en] Extensions page lists ext-test from real server -- switch='ext-test, enabled' desc='Enable or disable this extension; takes effect after restart.'
+[PASS] gui-render :: [en] BUG-3: Cues Play buttons have unique cue-specific names -- count=71 unique=71 sample=['Play cue Line boundary', 'Play cue Busy', 'Play cue Page keys enabled']
+[PASS] gui-render :: [en] BUG-4: extension keys without help carry fallback descriptions -- empty_help=['ext.ext-test.mode', 'ext.ext-test.secret'] missing=[]
+[PASS] gui-render :: [en] S-4 Dictionaries/Symbols pages render real rules and Import -- dict_nodes=226 sym_nodes=203 import_buttons=['Import', 'Import']
+[PASS] gui-render :: [en] interactive nodes on every visited page named and described -- errors=0 first=[]

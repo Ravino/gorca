@@ -1,0 +1,336 @@
+    Checking gorca-i18n v0.0.0 (<repo>/crates/gorca-i18n)
+    Checking gorca-cpu v0.0.0 (<repo>/crates/gorca-cpu)
+    Checking gorca-model v0.0.0 (<repo>/crates/gorca-model)
+    Checking gorca-config v0.0.0 (<repo>/crates/gorca-config)
+    Checking gorca-ext-api v0.0.0 (<repo>/crates/gorca-ext-api)
+    Checking gorca-rt v0.0.0 (<repo>/crates/gorca-rt)
+    Checking gorca-text v0.0.0 (<repo>/crates/gorca-text)
+    Checking gorca-fuse v0.0.0 (<repo>/crates/gorca-fuse)
+    Checking gorca-present-ir v0.0.0 (<repo>/crates/gorca-present-ir)
+    Checking gorca-present v0.0.0 (<repo>/crates/gorca-present)
+    Checking gorca-doc v0.0.0 (<repo>/crates/gorca-doc)
+    Checking gorca-output-api v0.0.0 (<repo>/crates/gorca-output-api)
+    Checking gorca-ingress v0.0.0 (<repo>/crates/gorca-ingress)
+    Checking gorca-input-api v0.0.0 (<repo>/crates/gorca-input-api)
+    Checking gorca-speech v0.0.0 (<repo>/crates/gorca-speech)
+    Checking gorca-connector-api v0.0.0 (<repo>/crates/gorca-connector-api)
+    Checking gorca-mirror v0.0.0 (<repo>/crates/gorca-mirror)
+    Checking gorca-doc-source-api v0.0.0 (<repo>/crates/gorca-doc-source-api)
+    Checking gorca-core v0.0.0 (<repo>/crates/gorca-core)
+error: this block may be rewritten with the `?` operator
+   --> crates/gorca-core/src/chooser/engine.rs:354:9
+    |
+354 | /         if self.current_item().is_none() {
+355 | |             return None;
+356 | |         }
+    | |_________^ help: replace it with: `self.current_item()?;`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#question_mark
+    = note: `-D clippy::question-mark` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::question_mark)]`
+
+error: this argument is passed by value, but not consumed in the function body
+   --> crates/gorca-core/src/chooser/engine.rs:789:40
+    |
+789 |     fn apply_ready(&mut self, pending: PendingPage, page: Page) -> Vec<ChooserEvent> {
+    |                                        ^^^^^^^^^^^
+    |
+help: or consider marking this type as `Copy`
+   --> crates/gorca-core/src/chooser/engine.rs:90:1
+    |
+ 90 | struct PendingPage {
+    | ^^^^^^^^^^^^^^^^^^
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#needless_pass_by_value
+    = note: `-D clippy::needless-pass-by-value` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::needless_pass_by_value)]`
+help: consider taking a reference instead
+    |
+789 |     fn apply_ready(&mut self, pending: &PendingPage, page: Page) -> Vec<ChooserEvent> {
+    |                                        +
+
+error: this `if` has identical blocks
+   --> crates/gorca-core/src/chooser/engine.rs:829:48
+    |
+829 |           if pending.filtered || pending.refined {
+    |  ________________________________________________^
+830 | |             self.cursor = start;
+831 | |         } else if self.cursor < start || self.cursor >= start.saturating_add(len) {
+    | |_________^
+    |
+note: same as this
+   --> crates/gorca-core/src/chooser/engine.rs:831:83
+    |
+831 |           } else if self.cursor < start || self.cursor >= start.saturating_add(len) {
+    |  ___________________________________________________________________________________^
+832 | |             self.cursor = start;
+833 | |         }
+    | |_________^
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#if_same_then_else
+    = note: `-D clippy::if-same-then-else` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::if_same_then_else)]`
+
+error: missing `#[must_use]` attribute on a method returning `Self`
+   --> crates/gorca-core/src/chooser/engine.rs:896:5
+    |
+896 | /     pub fn with_actions(mut self, actions: ActionList) -> Self {
+897 | |         self.actions = actions;
+898 | |         self
+899 | |     }
+    | |_____^
+    |
+    = help: consider adding the `#[must_use]` attribute to the method or directly to the `Self` type
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#return_self_not_must_use
+    = note: `-D clippy::return-self-not-must-use` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::return_self_not_must_use)]`
+
+error: more than 3 bools in a struct
+  --> crates/gorca-core/src/chooser/ext.rs:43:1
+   |
+43 | / pub struct ExtItemState {
+44 | |     pub visited: bool,
+45 | |     pub checked: bool,
+46 | |     pub expanded: bool,
+...  |
+49 | |     pub secret_stripped: bool,
+50 | | }
+   | |_^
+   |
+   = help: consider using a state machine or refactoring bools into two-variant enums
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#struct_excessive_bools
+   = note: `-D clippy::struct-excessive-bools` implied by `-D warnings`
+   = help: to override `-D warnings` add `#[allow(clippy::struct_excessive_bools)]`
+
+error: more than 3 bools in a struct
+  --> crates/gorca-core/src/chooser/present.rs:24:1
+   |
+24 | / pub struct ListReport {
+25 | |     pub position: bool,
+26 | |     pub descriptions: bool,
+27 | |     pub heading_levels: bool,
+28 | |     pub links_visited: bool,
+29 | |     pub list_item_count: bool,
+30 | | }
+   | |_^
+   |
+   = help: consider using a state machine or refactoring bools into two-variant enums
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#struct_excessive_bools
+
+error: casting `usize` to `i64` may wrap around the value on targets with 64-bit wide pointers
+   --> crates/gorca-core/src/chooser/present.rs:122:37
+    |
+122 |                 vec![Arg::num("at", at as i64), Arg::num("of", of as i64)],
+    |                                     ^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#cast_possible_wrap
+    = note: `-D clippy::cast-possible-wrap` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::cast_possible_wrap)]`
+
+error: casting `usize` to `i64` may wrap around the value on targets with 64-bit wide pointers
+   --> crates/gorca-core/src/chooser/present.rs:122:64
+    |
+122 |                 vec![Arg::num("at", at as i64), Arg::num("of", of as i64)],
+    |                                                                ^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#cast_possible_wrap
+
+error: casting `usize` to `i64` may wrap around the value on targets with 64-bit wide pointers
+   --> crates/gorca-core/src/chooser/present.rs:124:71
+    |
+124 |             _ => Content::msg(M::PositionNoTotal, vec![Arg::num("at", at as i64)]),
+    |                                                                       ^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#cast_possible_wrap
+
+error: this argument is passed by value, but not consumed in the function body
+   --> crates/gorca-core/src/chooser/reader.rs:345:15
+    |
+345 |         item: super::ChooserItem,
+    |               ^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#needless_pass_by_value
+help: consider taking a reference instead
+    |
+345 |         item: &super::ChooserItem,
+    |               +
+
+error: wildcard match will also match any future added variants
+   --> crates/gorca-core/src/chooser/reader.rs:572:13
+    |
+572 |             _ => None,
+    |             ^ help: try: `Mode::Focus | Mode::Browse { .. } | Mode::Review { .. } | Mode::PassThrough { .. } | Mode::InputHelp { .. } | Mode::Prompt { .. }`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#wildcard_enum_match_arm
+note: the lint level is defined here
+   --> crates/gorca-core/src/lib.rs:28:9
+    |
+ 28 | #![deny(clippy::wildcard_enum_match_arm)]
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: wildcard match will also match any future added variants
+   --> crates/gorca-core/src/chooser/reader.rs:582:13
+    |
+582 |             _ => None,
+    |             ^ help: try: `Mode::Focus | Mode::Browse { .. } | Mode::Review { .. } | Mode::PassThrough { .. } | Mode::InputHelp { .. } | Mode::Chooser { .. }`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#wildcard_enum_match_arm
+
+error: missing `#[must_use]` attribute on a method returning `Self`
+  --> crates/gorca-core/src/chooser/sources/mod.rs:38:5
+   |
+38 | /     pub fn with_search(mut self, search: impl Into<Arc<str>>) -> Self {
+39 | |         self.search = Some(search.into());
+40 | |         self
+41 | |     }
+   | |_____^
+   |
+   = help: consider adding the `#[must_use]` attribute to the method or directly to the `Self` type
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#return_self_not_must_use
+
+error: more than 3 bools in a struct
+  --> crates/gorca-core/src/chooser/types.rs:85:1
+   |
+85 | / pub struct ItemState {
+86 | |     pub visited: bool,
+87 | |     pub checked: bool,
+88 | |     pub expanded: bool,
+...  |
+92 | |     pub secret_stripped: bool,
+93 | | }
+   | |_^
+   |
+   = help: consider using a state machine or refactoring bools into two-variant enums
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#struct_excessive_bools
+
+error: missing `#[must_use]` attribute on a method returning `Self`
+   --> crates/gorca-core/src/chooser/types.rs:127:5
+    |
+127 | /     pub fn with_detail(mut self, detail: impl Into<Arc<str>>) -> Self {
+128 | |         self.detail = Some(detail.into());
+129 | |         self
+130 | |     }
+    | |_____^
+    |
+    = help: consider adding the `#[must_use]` attribute to the method or directly to the `Self` type
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#return_self_not_must_use
+
+error: missing `#[must_use]` attribute on a method returning `Self`
+   --> crates/gorca-core/src/chooser/types.rs:132:5
+    |
+132 | /     pub fn with_lang(mut self, lang: impl Into<Arc<str>>) -> Self {
+133 | |         self.lang = Some(lang.into());
+134 | |         self
+135 | |     }
+    | |_____^
+    |
+    = help: consider adding the `#[must_use]` attribute to the method or directly to the `Self` type
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#return_self_not_must_use
+
+error: missing `#[must_use]` attribute on a method returning `Self`
+   --> crates/gorca-core/src/chooser/types.rs:137:5
+    |
+137 | /     pub fn with_level(mut self, level: u8) -> Self {
+138 | |         self.level = Some(level);
+139 | |         self
+140 | |     }
+    | |_____^
+    |
+    = help: consider adding the `#[must_use]` attribute to the method or directly to the `Self` type
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#return_self_not_must_use
+
+error: missing `#[must_use]` attribute on a method returning `Self`
+   --> crates/gorca-core/src/chooser/types.rs:142:5
+    |
+142 | /     pub fn with_state(mut self, state: ItemState) -> Self {
+143 | |         self.state = state;
+144 | |         self
+145 | |     }
+    | |_____^
+    |
+    = help: consider adding the `#[must_use]` attribute to the method or directly to the `Self` type
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#return_self_not_must_use
+
+error: replacing text with itself
+   --> crates/gorca-core/src/prompt.rs:205:17
+    |
+205 |         let _ = self.replace(at, at, &c.to_string());
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#no_effect_replace
+    = note: `-D clippy::no-effect-replace` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::no_effect_replace)]`
+
+error: assigning the result of `Clone::clone()` may be inefficient
+   --> crates/gorca-core/src/prompt.rs:329:17
+    |
+329 |                 self.buf = line.clone();
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^ help: use `clone_from()`: `self.buf.clone_from(&line)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#assigning_clones
+    = note: `-D clippy::assigning-clones` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::assigning_clones)]`
+
+error: assigning the result of `Clone::clone()` may be inefficient
+   --> crates/gorca-core/src/prompt.rs:344:17
+    |
+344 |                 self.buf = line.clone();
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^ help: use `clone_from()`: `self.buf.clone_from(&line)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#assigning_clones
+
+error: large size difference between variants
+   --> crates/gorca-core/src/review/commands.rs:159:1
+    |
+159 | /  enum Step {
+160 | |      Done,
+    | |      ---- the second-largest variant carries no data at all
+161 | |/     Suspend {
+162 | ||         what: What,
+163 | ||         effect: ReaderEffect,
+164 | ||         wait: Duration,
+165 | ||     },
+    | ||_____- the largest variant contains at least 216 bytes
+166 | |  }
+    | |__^ the entire enum is at least 216 bytes
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#large_enum_variant
+    = note: `-D clippy::large-enum-variant` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::large_enum_variant)]`
+help: consider boxing the large fields or introducing indirection in some other way to reduce the total size of the enum
+    |
+163 -         effect: ReaderEffect,
+163 +         effect: Box<ReaderEffect>,
+    |
+
+error: these match arms have identical bodies
+    --> crates/gorca-core/src/runtime.rs:1295:13
+     |
+1295 |               ReaderMsg::ChooserPage(_) => {}
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+1296 | /             ReaderMsg::Key(_)
+1297 | |             | ReaderMsg::Focus(_)
+1298 | |             | ReaderMsg::Background(_)
+1299 | |             | ReaderMsg::Mode(_)
+...    |
+1303 | |             | ReaderMsg::Doc(_)
+1304 | |             | ReaderMsg::Timer => {}
+     | |____________________________________^
+     |
+     = help: if this is unintentional make the arms return different values
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#match_same_arms
+     = note: `-D clippy::match-same-arms` implied by `-D warnings`
+     = help: to override `-D warnings` add `#[allow(clippy::match_same_arms)]`
+help: otherwise merge the patterns into a single arm
+     |
+1295 ~             ReaderMsg::ChooserPage(_) | ReaderMsg::Key(_)
+1296 +             | ReaderMsg::Focus(_)
+1297 +             | ReaderMsg::Background(_)
+1298 +             | ReaderMsg::Mode(_)
+1299 +             | ReaderMsg::Control(_)
+1300 +             | ReaderMsg::Review(_)
+1301 +             | ReaderMsg::Text(_)
+1302 +             | ReaderMsg::Doc(_)
+1303 ~             | ReaderMsg::Timer => {}
+1304 ~             }
+     |
+
+error: could not compile `gorca-core` (lib) due to 23 previous errors

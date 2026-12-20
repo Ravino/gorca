@@ -1,0 +1,42 @@
+{
+  "scenario": "gui-unavailable-retry",
+  "counts": {
+    "PASS": 6,
+    "FAIL": 0,
+    "BLOCKED": 0,
+    "INFO": 0
+  },
+  "checks": [
+    {
+      "name": "gorca-settings --check exits 3 without daemon",
+      "status": "PASS",
+      "detail": "rc=3 err=\"gorca-settings: gorca is not running: Could not get owner of name 'org.gorca.Control1': no such name\""
+    },
+    {
+      "name": "unavailable window shows Retry and real error text",
+      "status": "PASS",
+      "detail": "retry='Retry' desc='Try to connect to gorca again.' texts=3"
+    },
+    {
+      "name": "unavailable window keyboard focus lands on Retry",
+      "status": "PASS",
+      "detail": "button 'Retry'"
+    },
+    {
+      "name": "Retry connects to a daemon started afterwards",
+      "status": "PASS",
+      "detail": "title='General — gorca Settings'"
+    },
+    {
+      "name": "retried GUI shows General page rows (not stale unavailable view)",
+      "status": "PASS",
+      "detail": "backend='Automatic'"
+    },
+    {
+      "name": "MF-12: retried client follows real Changed (external backend edit)",
+      "status": "PASS",
+      "detail": "backend_now='Speech Dispatcher (SSIP)' signals=[('Changed', ['settings', 'profiles', 'dictionaries', 'symbols', 'commands', 'extensions'])]"
+    }
+  ],
+  "summary": {}
+}

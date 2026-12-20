@@ -1,0 +1,29 @@
+[
+  [
+    "default",
+    "default",
+    "/tmp/gorca-h.WfgT9E/cfg/gorca/dictionaries/default.toml",
+    1,
+    true,
+    true,
+    []
+  ],
+  [
+    "temporary",
+    "temporary",
+    "",
+    0,
+    true,
+    true,
+    []
+  ],
+  [
+    "profile:firefox-test",
+    "profile",
+    "/tmp/gorca-h.WfgT9E/cfg/gorca/profiles/firefox-test",
+    1,
+    true,
+    true,
+    []
+  ]
+]

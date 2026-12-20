@@ -1,0 +1,20 @@
+[
+  [
+    "ext-test",
+    "ext-test",
+    "",
+    "extension",
+    true,
+    false,
+    []
+  ],
+  [
+    "gorca.telegram-web",
+    "Telegram Web",
+    "0.1.0",
+    "plugin",
+    true,
+    false,
+    []
+  ]
+]

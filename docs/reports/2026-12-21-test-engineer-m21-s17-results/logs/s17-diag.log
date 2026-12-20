@@ -1,0 +1,18 @@
+   Compiling gorca-core v0.0.0 (/tmp/gorca-s17-src/crates/gorca-core)
+    Finished `release` profile [optimized + debuginfo] target(s) in 3m 11s
+     Running unittests src/lib.rs (/tmp/gorca-s17-target/release/deps/gorca_core-6da07616ee50c35f)
+
+running 1 test
+test review::tests::s17_diag_screen_say_all_fresh ... D1 InfoReadWindow said=[] build=Some(BuildId(1)) state=false
+D1 line 0: text="Name edit" zones=[(4, false)]
+D1 line 1: text="Apply button Cancel button" zones=[(5, false), (6, false)]
+D1 line 2: text="Ready" zones=[(8, false)]
+D2 after Built said=[] chunks=[("Name edit", true, UttId(2)), ("Apply button Cancel button", false, UttId(3)), ("Ready", false, UttId(4))] state=true
+D3 cur_line said=["Name edit"] kind=Screen
+D4 say_all_start said=[] chunks=[("Name edit", true, UttId(3)), ("Apply button Cancel button", false, UttId(4)), ("Ready", false, UttId(5))] state=true kind=Screen
+D5 run sayall said=[] chunks=[("Name edit", true, UttId(6)), ("Apply button Cancel button", false, UttId(7)), ("Ready", false, UttId(8))] state=true
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1631 filtered out; finished in 0.00s
+
+RC=0

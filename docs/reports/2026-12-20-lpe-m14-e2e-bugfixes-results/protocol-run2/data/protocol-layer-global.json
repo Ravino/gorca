@@ -1,0 +1,28 @@
+{
+  "speech.volume": 90,
+  "browse.say_all_on_load": true,
+  "speech.rate": 70,
+  "keyboard.preset": "orca",
+  "speech.caps": [
+    "pitch",
+    "word"
+  ],
+  "speech.language": "en",
+  "speech.voice": "alice",
+  "speech.pitch": 44,
+  "browse.enabled": false,
+  "echo.typed_characters": true,
+  "echo.typed_words": true,
+  "speech.punctuation": "most",
+  "keyboard.modifiers": [
+    "Insert",
+    "KP_Insert"
+  ],
+  "speech.voices": [
+    "ru=milena",
+    "en=alice"
+  ],
+  "keyboard.layout": "laptop",
+  "speech.dictionaries": true,
+  "extensions.disabled": []
+}

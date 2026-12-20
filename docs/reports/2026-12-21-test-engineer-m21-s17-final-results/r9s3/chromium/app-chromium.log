@@ -1,0 +1,10 @@
+MESA: warning: Support for this platform is experimental with Xe KMD, bug reports may be ignored.
+pci id for fd 4: 8086:774c, driver (null)
+pci id for fd 7: 8086:774c, driver (null)
+pci id for fd 8: 8086:774c, driver (null)
+pci id for fd 7: 8086:774c, driver (null)
+pci id for fd 8: 8086:774c, driver (null)
+MESA: warning: Support for this platform is experimental with Xe KMD, bug reports may be ignored.
+MESA: warning: Support for this platform is experimental with Xe KMD, bug reports may be ignored.
+[1850116:1850116:1220/043515.872549:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files
+[1850116:1850116:1220/043632.026330:ERROR:content/common/zygote/zygote_communication_linux.cc:313] Failed to send GetTerminationStatus message to zygote

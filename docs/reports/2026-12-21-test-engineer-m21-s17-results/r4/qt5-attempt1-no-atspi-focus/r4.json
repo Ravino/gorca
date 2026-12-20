@@ -1,0 +1,393 @@
+{
+ "target": "qt5",
+ "steps": [
+  {
+   "target": "qt5",
+   "row": "R4-01",
+   "step": "object.current",
+   "spoken": [
+    "no focus"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    44
+   ],
+   "first_ms": 44
+  },
+  {
+   "target": "qt5",
+   "row": "R4-02",
+   "step": "object.next",
+   "spoken": [
+    "no focus"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    44
+   ],
+   "first_ms": 44
+  },
+  {
+   "target": "qt5",
+   "row": "R4-03",
+   "step": "object.prev",
+   "spoken": [
+    "no focus"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "qt5",
+   "row": "R4-04",
+   "step": "object.parent",
+   "spoken": [
+    "no focus"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    44
+   ],
+   "first_ms": 44
+  },
+  {
+   "target": "qt5",
+   "row": "R4-05",
+   "step": "object.first_child",
+   "spoken": [
+    "no focus"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "qt5",
+   "row": "R4-06",
+   "step": "object.next_in_flow",
+   "spoken": [
+    "no focus"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "qt5",
+   "row": "R4-07",
+   "step": "object.prev_in_flow",
+   "spoken": [
+    "no focus"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    44
+   ],
+   "first_ms": 44
+  },
+  {
+   "target": "qt5",
+   "row": "R4-36",
+   "step": "seek: Name entry",
+   "spoken": [
+    "no focus"
+   ],
+   "ok": false,
+   "status": "FAIL",
+   "detail": "object not reached via object.current/next_in_flow/next"
+  },
+  {
+   "target": "qt5",
+   "row": "R4-19",
+   "step": "screen: mode_next",
+   "spoken": [
+    "no focus"
+   ],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "qt5",
+   "row": "R4-19",
+   "step": "screen: cur_line",
+   "spoken": [
+    "no focus"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    1
+   ],
+   "first_ms": 1
+  },
+  {
+   "target": "qt5",
+   "row": "R4-19",
+   "step": "screen: next_line",
+   "spoken": [
+    "no focus"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    1
+   ],
+   "first_ms": 1
+  },
+  {
+   "target": "qt5",
+   "row": "R4-19",
+   "step": "screen: prev_line",
+   "spoken": [
+    "no focus"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "qt5",
+   "row": "R4-20",
+   "step": "screen: top",
+   "spoken": [
+    "no focus"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    44
+   ],
+   "first_ms": 44
+  },
+  {
+   "target": "qt5",
+   "row": "R4-20",
+   "step": "screen: bottom",
+   "spoken": [
+    "no focus"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "qt5",
+   "row": "R4-21",
+   "step": "screen: next_word",
+   "spoken": [
+    "no focus"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "qt5",
+   "row": "R4-22",
+   "step": "screen: next_char",
+   "spoken": [
+    "no focus"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "qt5",
+   "row": "R4-29",
+   "step": "review.where",
+   "spoken": [
+    "review is not active"
+   ],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    85
+   ],
+   "first_ms": 85
+  },
+  {
+   "target": "qt5",
+   "row": "R4-30",
+   "step": "info.caret_where",
+   "spoken": [
+    "no location"
+   ],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [
+    "no location"
+   ],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "qt5",
+   "row": "R4-26",
+   "step": "say_all",
+   "spoken": [
+    "no focus"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "qt5",
+   "row": "R4-27",
+   "step": "read_window",
+   "spoken": [
+    "no focus"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "qt5",
+   "row": "R4-38",
+   "step": "copy_mark",
+   "spoken": [
+    "review is not active"
+   ],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [
+    "copy start mark set"
+   ],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "qt5",
+   "row": "R4-12",
+   "step": "desktop: object.current",
+   "spoken": [],
+   "ok": false,
+   "status": "FAIL",
+   "detail": "desktop root not reached (16 parents)"
+  }
+ ],
+ "load": "4.08 4.58 4.96 4/2808 2768129",
+ "governor": "powersave",
+ "reader": "/tmp/gorca-s17-target/release/gorca",
+ "date": "2026-12-19T23:27:18Z"
+}

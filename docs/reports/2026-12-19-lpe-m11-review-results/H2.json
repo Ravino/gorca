@@ -1,0 +1,20 @@
+{
+  "gate": "H2",
+  "status": "PASS",
+  "detail": "3 crashes -> fallback owned name in 0.243s, silent 10s, clean stop",
+  "data": {
+    "checks": {
+      "three_starts_then_limit": true,
+      "fallback_owns_monitor_name": true,
+      "owner_within_5s": true,
+      "announced_once": true,
+      "spoken_once": true,
+      "no_replace": true,
+      "no_restart_for_10s": true,
+      "no_name_fight_for_10s": true,
+      "fallback_stopped_released_name": true,
+      "clean_sigterm_no_restart_no_fallback": true
+    },
+    "owner_wall_s": 0.24324603998684324
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "scenario": "gui-ru",
+  "counts": {
+    "PASS": 12,
+    "FAIL": 0,
+    "BLOCKED": 0,
+    "INFO": 0
+  },
+  "checks": [
+    {
+      "name": "[ru] real GUI connects to real daemon",
+      "status": "PASS",
+      "detail": "Общие — Настройки gorca"
+    },
+    {
+      "name": "[ru] sidebar/page list matches schema sections (BUG-1: KeyDef.section)",
+      "status": "PASS",
+      "detail": "actual=['Общие', 'Речь', 'Эхо и редактирование', 'Подробность и оповещения', 'Клавиатура и команды', 'Профили', 'Словари', 'Символы', 'Звуки и сигналы', 'Расширения', 'Текст', 'Режим просмотра', 'Просмотр', 'Терминал', 'Виртуальные действия', 'Мышь', 'Диагностика', 'Просмотр речи', 'Дополнительно'] expected=['Общие', 'Речь', 'Эхо и редактирование', 'Подробность и оповещения', 'Клавиатура и команды', 'Профили', 'Словари', 'Символы', 'Звуки и сигналы', 'Расширения', 'Текст', 'Режим просмотра', 'Просмотр', 'Терминал', 'Виртуальные действия', 'Мышь', 'Диагностика', 'Просмотр речи', 'Дополнительно'] missing=[] unexpected=[]"
+    },
+    {
+      "name": "[ru] sidebar list named/described",
+      "status": "PASS",
+      "detail": "list='Страницы настроек' desc='Выберите страницу настроек. Используйте Alt с цифрой или стр' bad=[] items=['Общие', 'Речь', 'Эхо и редактирование', 'Подробность и оповещения', 'Клавиатура и команды', 'Профили', 'Словари', 'Символы', 'Звуки и сигналы', 'Расширения', 'Текст', 'Режим просмотра', 'Просмотр', 'Терминал', 'Виртуальные действия', 'Мышь', 'Диагностика', 'Просмотр речи', 'Дополнительно']"
+    },
+    {
+      "name": "[ru] search entry accessible name/description",
+      "status": "PASS",
+      "detail": "name='Поиск по настройкам' desc='Фильтровать разделы и настройки; нажмите Enter, чтобы перейти к первом'"
+    },
+    {
+      "name": "[ru] edit target selector named/described",
+      "status": "PASS",
+      "detail": "role=combo box name='Общие (все приложения)'"
+    },
+    {
+      "name": "[ru] menu button named/described",
+      "status": "PASS",
+      "detail": "'Меню' desc='Меню приложения'"
+    },
+    {
+      "name": "[ru] Save/Revert buttons present",
+      "status": "PASS",
+      "detail": "save=True revert=True"
+    },
+    {
+      "name": "[ru] status button present and focusable",
+      "status": "PASS",
+      "detail": "name='Состояние: готово'"
+    },
+    {
+      "name": "[ru] every GetSchema label and help is exposed in AT-SPI (BUG-1)",
+      "status": "PASS",
+      "detail": "keys=91 missing_labels=0 missing_helps=0 first_missing=[]"
+    },
+    {
+      "name": "[ru] rendered claimed/extension/advanced controls have schema help",
+      "status": "PASS",
+      "detail": "ok=['speech.backend', 'speech.output_module', 'ext.ext-test.level', 'keyboard.double_tap_guard_ms'] bad=[]"
+    },
+    {
+      "name": "[ru] Extensions page lists ext-test from real server",
+      "status": "PASS",
+      "detail": "switch='ext-test, включено' desc='Включить или отключить расширение; после перезапуска.'"
+    },
+    {
+      "name": "[ru] interactive nodes on every visited page named and described",
+      "status": "PASS",
+      "detail": "errors=0 first=[]"
+    }
+  ],
+  "summary": {}
+}

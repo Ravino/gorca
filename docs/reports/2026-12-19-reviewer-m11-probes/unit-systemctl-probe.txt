@@ -1,0 +1,10 @@
+unit=gorca-m11revprobe-6b1545e0.service rc=0
+STDOUT: XDG_RUNTIME_DIR=/run/user/1000 DBUS=set PATH=/home/user/.local/bin:/home/user/.local/bin:/usr/share/safe-rm/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/games:/usr/games
+reset_rc=0
+active_rc=0
+STDERR: Running as unit: gorca-m11revprobe-6b1545e0.service
+Finished with result: success
+Main processes terminated with: code=exited, status=0/SUCCESS
+Service runtime: 77ms
+CPU time consumed: 33ms
+Memory peak: 3.1M (swap: 0B)

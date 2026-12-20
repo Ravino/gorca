@@ -1,0 +1,31 @@
+280955283369810 said "Cookie consent, dialog"
+280958330132756 said "M 8 News article — Mozilla Firefox, M 8 News article, document"
+280958384335111 said "browse mode, link, Skip to main content"
+280958619981706 said "Skip to main content, link"
+280959390247167 said "Skip to main content"
+280961199433383 said "find"
+bus 4 /org/a11y/atspi/accessible/2 TextChanged:insert/system
+bus 4 /org/a11y/atspi/accessible/49 TextChanged:delete/system
+bus 4 /org/a11y/atspi/accessible/50 TextChanged:delete/system
+bus 4 /org/a11y/atspi/accessible/50 TextChanged:insert/system
+bus 4 /org/a11y/atspi/accessible/50 TextChanged:insert/system
+bus 4 /org/a11y/atspi/accessible/49 TextChanged:insert/system
+bus 4 /org/a11y/atspi/accessible/54 TextChanged:insert
+bus 4 /org/a11y/atspi/accessible/51 TextChanged:delete/system
+bus 4 /org/a11y/atspi/accessible/49 TextChanged:delete/system
+bus 4 /org/a11y/atspi/accessible/49 TextChanged:insert/system
+bus 2 /org/a11y/atspi/accessible/64 LoadComplete:
+bus 2 /org/a11y/atspi/accessible/70 LoadComplete:
+bus 4 /org/a11y/atspi/accessible/50 TextChanged:insert/system
+bus 2 /org/a11y/atspi/accessible/74 LoadComplete:
+bus 2 /org/a11y/atspi/accessible/77 LoadComplete:
+bus 2 /org/a11y/atspi/accessible/82 LoadComplete:
+bus 2 /org/a11y/atspi/accessible/83 LoadComplete:
+bus 2 /org/a11y/atspi/accessible/84 LoadComplete:
+bus 1 /org/a11y/atspi/accessible/64 Focus:
+bus 1 /org/a11y/atspi/accessible/64 StateChanged:focused
+bus 3 /org/a11y/atspi/accessible/90 TextCaretMoved:
+bus 1 /org/a11y/atspi/accessible/85 Focus:
+bus 1 /org/a11y/atspi/accessible/85 StateChanged:focused
+bus 1 /org/a11y/atspi/accessible/64 Focus:
+bus 1 /org/a11y/atspi/accessible/64 StateChanged:focused

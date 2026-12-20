@@ -1,0 +1,72 @@
+libmutter-Message: 22:48:37.699: Running GNOME Shell (using mutter 48.7) as a Wayland display server
+libmutter-Message: 22:48:37.699: Enabling experimental feature 'scale-monitor-framebuffer'
+libmutter-Message: 22:48:37.699: Enabling experimental feature 'xwayland-native-scaling'
+libmutter-Message: 22:48:37.827: Added device '/dev/dri/renderD129' (nvidia-drm) using no mode setting.
+MESA: warning: Support for this platform is experimental with Xe KMD, bug reports may be ignored.
+libmutter-Message: 22:48:37.845: Added device '/dev/dri/renderD130' (xe) using no mode setting.
+pci id for fd 37: 8086:774c, driver (null)
+pci id for fd 38: 8086:774c, driver (null)
+pci id for fd 39: 8086:774c, driver (null)
+pci id for fd 38: 8086:774c, driver (null)
+pci id for fd 39: 8086:774c, driver (null)
+libmutter-Message: 22:48:37.892: Added device '/dev/dri/renderD128' (gna) using no mode setting.
+libmutter-Message: 22:48:37.895: Created gbm renderer for '/dev/dri/renderD129'
+libmutter-Message: 22:48:37.899: Created gbm renderer for '/dev/dri/renderD130'
+libmutter-Message: 22:48:37.899: Failed to initialize accelerated iGPU/dGPU framebuffer sharing: Not hardware accelerated
+libmutter-Message: 22:48:37.899: Created gbm renderer for '/dev/dri/renderD128'
+libmutter-Message: 22:48:37.899: Boot VGA GPU /dev/dri/renderD130 selected as primary
+** Message: 22:48:37.905: Obtained a high priority EGL context
+libmutter-Message: 22:48:37.915: Added virtual monitor Meta-0
+libmutter-Message: 22:48:37.919: Using Wayland display name 'gorca-rig-3529593-25487'
+
+(gnome-shell:3529596): libmutter-WARNING **: 22:48:37.952: There is no colord server available
+
+(gnome-shell:3529596): GNOME Shell-WARNING **: 22:48:38.270: Failed to inhibit suspend: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.login1 was not provided by any .service files
+
+(gnome-shell:3529596): GNOME Shell-CRITICAL **: 22:48:38.282: Could not get a proxy for user 1000: Gio.DBusError: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.login1 was not provided by any .service files
+
+Stack trace:
+  asyncCallback@resource:///org/gnome/gjs/modules/core/overrides/Gio.js:114:23
+  @resource:///org/gnome/shell/ui/init.js:21:20
+  
+
+(gnome-shell:3529596): GNOME Shell-CRITICAL **: 22:48:38.282: Gio.DBusError: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.gnome.Shell.CalendarServer was not provided by any .service files
+
+Stack trace:
+  asyncCallback@resource:///org/gnome/gjs/modules/core/overrides/Gio.js:114:23
+  @resource:///org/gnome/shell/ui/init.js:21:20
+  
+
+(gnome-shell:3529596): GNOME Shell-CRITICAL **: 22:48:38.282: Gio.DBusError: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.gnome.Shell.CalendarServer was not provided by any .service files
+
+Stack trace:
+  asyncCallback@resource:///org/gnome/gjs/modules/core/overrides/Gio.js:114:23
+  @resource:///org/gnome/shell/ui/init.js:21:20
+  
+
+(gnome-shell:3529596): GNOME Shell-WARNING **: 22:48:38.283: Failed to start state machine: this._loginUser is null
+invoking IsSupported() failed for remote volume monitor with dbus name org.gtk.vfs.UDisks2VolumeMonitor:: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.gtk.vfs.UDisks2VolumeMonitor was not provided by any .service files (g-dbus-error-quark, 2)
+invoking IsSupported() failed for remote volume monitor with dbus name org.gtk.vfs.AfcVolumeMonitor:: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.gtk.vfs.AfcVolumeMonitor was not provided by any .service files (g-dbus-error-quark, 2)
+invoking IsSupported() failed for remote volume monitor with dbus name org.gtk.vfs.GoaVolumeMonitor:: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.gtk.vfs.GoaVolumeMonitor was not provided by any .service files (g-dbus-error-quark, 2)
+invoking IsSupported() failed for remote volume monitor with dbus name org.gtk.vfs.GPhoto2VolumeMonitor:: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.gtk.vfs.GPhoto2VolumeMonitor was not provided by any .service files (g-dbus-error-quark, 2)
+invoking IsSupported() failed for remote volume monitor with dbus name org.gtk.vfs.MTPVolumeMonitor:: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.gtk.vfs.MTPVolumeMonitor was not provided by any .service files (g-dbus-error-quark, 2)
+GNOME Shell-Message: 22:48:38.294: Failed to register AuthenticationAgent
+portal is not running: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.portal.IBus was not provided by any .service files
+GNOME Shell-Message: 22:48:38.305: mouse-probe: ready
+GNOME Shell-Message: 22:48:38.376: No permission to control network connections: Gio.DBusError: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.PolicyKit1 was not provided by any .service files
+** Message: 22:48:38.387: Failed to start camera monitor
+GNOME Shell-Message: 22:48:38.409: Failed to get PolKit permission: Gio.DBusError: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.PolicyKit1 was not provided by any .service files
+GNOME Shell-Message: 22:48:38.414: gorca-helper: v4 owns org.gorca.ShellHelper
+GNOME Shell-Message: 22:48:38.414: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.GeoClue2 was not provided by any .service files
+
+(gnome-shell:3529596): accountsservice-WARNING **: 22:48:38.418: ActUserManager: user (null) has no username (uid: -1)
+GNOME Shell-Message: 22:48:38.774: GNOME Shell started at Sat Dec 19 2026 22:48:38 GMT+0300 (Moscow Standard Time)
+GNOME Shell-Message: 22:48:38.774: Registering session with GDM
+GNOME Shell-Message: 22:48:38.785: Error registering session with GDM: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.gnome.DisplayManager was not provided by any .service files
+GNOME Shell-Message: 22:48:41.922: gorca-helper: clipboard set bytes=18 caller=/tmp/gorca-s10-shell-3529513/rs-a
+GNOME Shell-Message: 22:48:42.944: gorca-helper: clipboard get bytes=4194304 caller=/tmp/gorca-s10-shell-3529513/rs-a (+176 suppressed)
+GNOME Shell-Message: 22:48:43.950: gorca-helper: clipboard set bytes=4194304 caller=/tmp/gorca-s10-shell-3529513/rs-a (+18 suppressed)
+GNOME Shell-Message: 22:48:45.053: gorca-helper: clipboard get bytes=25 caller=/tmp/gorca-s10-shell-3529513/rs-a (+246 suppressed)
+GNOME Shell-Message: 22:48:46.055: gorca-helper: clipboard get bytes=43 caller=/tmp/gorca-s10-shell-3529513/rs-a (+109 suppressed)
+GNOME Shell-Message: 22:48:47.070: gorca-helper: clipboard set bytes=65 caller=/tmp/gorca-s10-shell-3529513/rs-a (+76 suppressed)
+GNOME Shell-Message: 22:48:48.090: gorca-helper: clipboard set bytes=65 caller=/tmp/gorca-s10-shell-3529513/rs-a (+55 suppressed)
