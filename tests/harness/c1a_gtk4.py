@@ -27,6 +27,6 @@ def activate(app):
     win.present()
 
 
-app = Gtk.Application(application_id="pw.nekrasov.c1a")
+app = Gtk.Application(application_id="org.gorca.test.c1a")
 app.connect("activate", activate)
 app.run(None)
