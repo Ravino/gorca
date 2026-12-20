@@ -1,0 +1,7 @@
+# a schema 2 file: the migration only stamps the schema
+schema = 2
+
+[report]
+restart = "always"
+safe_mode = false
+diagnostics = false

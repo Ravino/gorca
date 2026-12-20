@@ -13,7 +13,10 @@ use std::sync::Arc;
 use crate::diag::fnv1a;
 use crate::glob::{Glob, escape_literal};
 use crate::patch::{KeyId, Value, set_value};
-use crate::save::{SaveError, remove_keys, render_profile, set_keys, set_profile_enabled};
+use crate::save::{
+    SaveError, SaveResult, remove_keys, render_profile, set_keys, set_profile_enabled,
+    set_profile_name,
+};
 use crate::settings::{KeyScope, Settings};
 
 use super::compile::ProfileId;
@@ -157,12 +160,13 @@ impl ProfileSnapshot {
 
     /// Does the profile currently hold `key` in its file values or its unsaved delta?
     fn profile_holds(&self, p: &Profile, key: &KeyRef) -> bool {
-        p.holds(key)
-            || self
-                .deltas
-                .profiles
-                .get(&p.id)
-                .is_some_and(|d| d.holds(key))
+        let Some(d) = self.deltas.profiles.get(&p.id) else {
+            return p.holds(key);
+        };
+        if d.is_removed(key) {
+            return false;
+        }
+        p.holds(key) || d.holds(key)
     }
 
     fn id_free(&self, id: &str) -> bool {
@@ -537,6 +541,12 @@ pub struct WriteStep {
     pub create: bool,
     pub expect_hash: u64,
     pub text: String,
+    /// The schema the original file declared when it was older than the current one: the writer
+    /// backs it up as `<file>.bak-v<N>` before replacing it (ADR-0013 section 2.8).
+    pub upgraded_from: Option<u32>,
+    /// Delete `file` (hash-checked, `O_NOFOLLOW`, inside the profiles directory) instead of
+    /// writing `text`. Only profile files can be deleted.
+    pub delete: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
@@ -561,13 +571,20 @@ pub enum SaveRefusal {
 enum Effect {
     /// `settings.save` of the global delta: exactly the values that were written (R-1), so an
     /// edit made while the write ran is never marked saved.
-    SaveBase { values: Vec<(KeyRef, Value)> },
+    SaveBase {
+        values: Vec<(KeyRef, Value)>,
+        removed: Vec<KeyRef>,
+    },
     /// `settings.save` of one profile's delta (and creation of its file), likewise.
     SaveProfile {
         id: String,
         values: Vec<(KeyRef, Value)>,
         enabled: Option<bool>,
+        removed: Vec<KeyRef>,
+        renamed: Option<String>,
     },
+    /// A pending profile deletion was written to disk.
+    DeleteProfile { id: String },
     /// Save-to-global: copied keys into the global file.
     GlobalCopy { values: Vec<(KeyRef, Value)> },
     /// Save-to-global: keys removed from a profile file; `flush` when the file was rendered
@@ -637,6 +654,7 @@ impl ProfileSnapshot {
     }
 
     /// PE-5: write every dirty delta to its own file. Refuses when a file changed on disk.
+    #[allow(clippy::too_many_lines)] // one linear plan over every file
     pub fn plan_save(&self, disk: &DiskView) -> Result<SavePlan, SaveRefusal> {
         let mut plan = SavePlan {
             steps: Vec::new(),
@@ -645,7 +663,7 @@ impl ProfileSnapshot {
             report: SaveGlobalReport::default(),
         };
         let b = &self.deltas.base;
-        if !b.core.is_empty() || !b.ext.is_empty() {
+        if !b.is_empty() {
             self.guard_global(disk)?;
             let vals: Vec<(KeyRef, Value)> = b
                 .core
@@ -657,26 +675,79 @@ impl ProfileSnapshot {
                         .map(|(p, v)| (KeyRef::Ext(p.clone()), v.clone())),
                 )
                 .collect();
-            let text =
+            let removed: Vec<KeyRef> = b.removed.iter().cloned().collect();
+            let saved =
                 set_keys(disk.global.as_deref().unwrap_or(""), &vals).map_err(SaveRefusal::Text)?;
+            let SaveResult {
+                text: set_text,
+                upgraded_from,
+            } = saved;
+            let text = if removed.is_empty() {
+                set_text
+            } else {
+                remove_keys(&set_text, &removed)
+                    .map_err(SaveRefusal::Text)?
+                    .text
+            };
             plan.steps.push(WriteStep {
                 file: FileId::Global,
                 create: false,
                 expect_hash: self.base.user.hash,
                 text,
+                upgraded_from,
+                delete: false,
             });
-            plan.effects.push(Effect::SaveBase { values: vals });
+            plan.effects.push(Effect::SaveBase {
+                values: vals,
+                removed,
+            });
         }
-        for (id, delta) in &self.deltas.profiles {
-            let created = self.deltas.created.get(id);
-            if delta.is_empty() && created.is_none() {
+        // Pending profile deletions of files that exist (an unsaved created profile was already
+        // dropped from the set). The file is deleted only when its hash still matches.
+        for id in &self.deltas.deleted {
+            if self.deltas.created.contains_key(id) {
                 continue;
             }
             let Some(pid) = self.set.id_of(id) else {
-                return Err(SaveRefusal::UnknownProfile(id.clone()));
+                continue;
             };
             let Some(p) = self.set.get(pid) else {
-                return Err(SaveRefusal::UnknownProfile(id.clone()));
+                continue;
+            };
+            if self.profile_disk(p, disk)?.is_some() {
+                plan.steps.push(WriteStep {
+                    file: FileId::Profile(id.clone()),
+                    create: false,
+                    expect_hash: p.hash,
+                    text: String::new(),
+                    upgraded_from: None,
+                    delete: true,
+                });
+                plan.effects.push(Effect::DeleteProfile { id: id.clone() });
+            }
+        }
+        // Every profile with pending work: key/enabled deltas, unsaved creations and pure
+        // renames (`Profiles.Create` writes `created` only; a rename may have no delta).
+        let mut profile_ids: BTreeSet<&str> = BTreeSet::new();
+        profile_ids.extend(self.deltas.profiles.keys().map(String::as_str));
+        profile_ids.extend(self.deltas.created.keys().map(String::as_str));
+        profile_ids.extend(self.deltas.renamed.keys().map(String::as_str));
+        for id in profile_ids {
+            if self.deltas.deleted.contains(id) {
+                continue;
+            }
+            let empty = LayerDelta::default();
+            let delta = self.deltas.profiles.get(id).unwrap_or(&empty);
+            let created = self.deltas.created.get(id);
+            let renamed = self.deltas.renamed.get(id);
+            if delta.is_empty() && created.is_none() && renamed.is_none() {
+                continue;
+            }
+            let Some(pid) = self.set.id_of(id) else {
+                return Err(SaveRefusal::UnknownProfile(id.to_owned()));
+            };
+            let Some(p) = self.set.get(pid) else {
+                return Err(SaveRefusal::UnknownProfile(id.to_owned()));
             };
             let on_disk = self.profile_disk(p, disk)?;
             let vals: Vec<(KeyRef, Value)> = delta
@@ -690,21 +761,47 @@ impl ProfileSnapshot {
                         .map(|(q, v)| (KeyRef::Ext(q.clone()), v.clone())),
                 )
                 .collect();
-            let text = if let Some(t) = on_disk {
-                let mut t = set_keys(t, &vals).map_err(SaveRefusal::Text)?;
-                if let Some(en) = delta.enabled {
-                    t = set_profile_enabled(&t, en).map_err(SaveRefusal::Text)?;
+            let removed: Vec<KeyRef> = delta.removed.iter().cloned().collect();
+            let (text, upgraded_from) = if let Some(t) = on_disk {
+                let saved = set_keys(t, &vals).map_err(SaveRefusal::Text)?;
+                let upgraded_from = saved.upgraded_from;
+                let mut text = saved.text;
+                if !removed.is_empty() {
+                    text = remove_keys(&text, &removed)
+                        .map_err(SaveRefusal::Text)?
+                        .text;
                 }
-                t
+                if let Some(name) = renamed {
+                    text = set_profile_name(&text, name)
+                        .map_err(SaveRefusal::Text)?
+                        .text;
+                }
+                if let Some(en) = delta.enabled {
+                    text = set_profile_enabled(&text, en)
+                        .map_err(SaveRefusal::Text)?
+                        .text;
+                }
+                (text, upgraded_from)
             } else {
                 let mut q = (**p).clone();
                 if let Some(en) = delta.enabled {
                     q.enabled = en;
                 }
-                render_profile(&q, &vals)
+                if let Some(name) = renamed {
+                    q.name.clone_from(name);
+                }
+                let text = render_profile(&q, &vals);
+                let text = if removed.is_empty() {
+                    text
+                } else {
+                    remove_keys(&text, &removed)
+                        .map_err(SaveRefusal::Text)?
+                        .text
+                };
+                (text, None)
             };
             plan.steps.push(WriteStep {
-                file: FileId::Profile(id.clone()),
+                file: FileId::Profile(id.to_owned()),
                 create: on_disk.is_none(),
                 expect_hash: if on_disk.is_some() {
                     p.hash
@@ -712,11 +809,15 @@ impl ProfileSnapshot {
                     hash_of(None)
                 },
                 text,
+                upgraded_from,
+                delete: false,
             });
             plan.effects.push(Effect::SaveProfile {
-                id: id.clone(),
+                id: id.to_owned(),
                 values: vals,
                 enabled: delta.enabled,
+                removed,
+                renamed: renamed.cloned(),
             });
         }
         if plan.steps.is_empty() {
@@ -814,12 +915,14 @@ impl ProfileSnapshot {
             let t = self
                 .profile_disk(q, disk)?
                 .ok_or_else(|| SaveRefusal::MissingOnDisk(q.id.clone()))?;
-            let text = remove_keys(t, &held).map_err(SaveRefusal::Text)?;
+            let saved = remove_keys(t, &held).map_err(SaveRefusal::Text)?;
             plan.steps.push(WriteStep {
                 file: FileId::Profile(q.id.clone()),
                 create: false,
                 expect_hash: q.hash,
-                text,
+                text: saved.text,
+                upgraded_from: saved.upgraded_from,
+                delete: false,
             });
             plan.effects.push(Effect::ProfileRemove {
                 id: q.id.clone(),
@@ -897,21 +1000,28 @@ impl ProfileSnapshot {
         // The global file must still be as loaded, or "already global" may be stale too.
         self.guard_global(disk)?;
         if !to_copy.is_empty() {
-            let text = set_keys(disk.global.as_deref().unwrap_or(""), &to_copy)
+            let saved = set_keys(disk.global.as_deref().unwrap_or(""), &to_copy)
                 .map_err(SaveRefusal::Text)?;
+            let SaveResult {
+                text,
+                upgraded_from,
+            } = saved;
             steps.push(WriteStep {
                 file: FileId::Global,
                 create: false,
                 expect_hash: self.base.user.hash,
                 text,
+                upgraded_from,
+                delete: false,
             });
             effects.push(Effect::GlobalCopy { values: to_copy });
         }
         // Then the target profile.
         let on_disk = self.profile_disk(&p, disk)?;
         let flush = on_disk.is_none();
-        let text = if let Some(t) = on_disk {
-            remove_keys(t, &to_remove).map_err(SaveRefusal::Text)?
+        let (text, upgraded_from) = if let Some(t) = on_disk {
+            let saved = remove_keys(t, &to_remove).map_err(SaveRefusal::Text)?;
+            (saved.text, saved.upgraded_from)
         } else {
             // A profile with no file yet: render it with its remaining delta, minus the keys
             // that moved to global.
@@ -943,13 +1053,15 @@ impl ProfileSnapshot {
                     }
                 }
             }
-            render_profile(&q, &vals)
+            (render_profile(&q, &vals), None)
         };
         steps.push(WriteStep {
             file: FileId::Profile(profile_id.to_owned()),
             create: flush,
             expect_hash: if flush { hash_of(None) } else { p.hash },
             text,
+            upgraded_from,
+            delete: false,
         });
         effects.push(Effect::ProfileRemove {
             id: profile_id.to_owned(),
@@ -979,12 +1091,14 @@ impl ProfileSnapshot {
                 let t = self
                     .profile_disk(q, disk)?
                     .ok_or_else(|| SaveRefusal::MissingOnDisk(q.id.clone()))?;
-                let text = remove_keys(t, &held).map_err(SaveRefusal::Text)?;
+                let saved = remove_keys(t, &held).map_err(SaveRefusal::Text)?;
                 steps.push(WriteStep {
                     file: FileId::Profile(q.id.clone()),
                     create: false,
                     expect_hash: q.hash,
-                    text,
+                    text: saved.text,
+                    upgraded_from: saved.upgraded_from,
+                    delete: false,
                 });
                 effects.push(Effect::ProfileRemove {
                     id: q.id.clone(),
@@ -1012,7 +1126,7 @@ impl ProfileSnapshot {
         for (step, effect) in plan.steps.iter().zip(plan.effects.iter()).take(done) {
             let hash = fnv1a(step.text.as_bytes());
             match effect {
-                Effect::SaveBase { values } => {
+                Effect::SaveBase { values, removed } => {
                     for (k, v) in values {
                         match k {
                             KeyRef::Core(id) => {
@@ -1027,12 +1141,25 @@ impl ProfileSnapshot {
                             d.base.remove(k);
                         }
                     }
+                    for k in removed {
+                        match k {
+                            KeyRef::Core(id) => {
+                                base.user.file.remove(*id);
+                            }
+                            KeyRef::Ext(path) => {
+                                base.user.ext.remove(path);
+                            }
+                        }
+                        d.base.removed.remove(k);
+                    }
                     base.user.hash = hash;
                 }
                 Effect::SaveProfile {
                     id,
                     values,
                     enabled,
+                    removed,
+                    renamed,
                 } => {
                     if let Some(p) = set.id_of(id).and_then(|i| set.get(i)) {
                         let mut q = (**p).clone();
@@ -1051,12 +1178,32 @@ impl ProfileSnapshot {
                                 pd.remove(k);
                             }
                         }
+                        for k in removed {
+                            match k {
+                                KeyRef::Core(kid) => {
+                                    q.values.remove(*kid);
+                                }
+                                KeyRef::Ext(path) => {
+                                    q.ext.remove(path);
+                                }
+                            }
+                            if let Some(pd) = d.profiles.get_mut(id) {
+                                pd.removed.remove(k);
+                            }
+                        }
                         if let Some(en) = enabled {
                             q.enabled = *en;
                             if let Some(pd) = d.profiles.get_mut(id)
                                 && pd.enabled == Some(*en)
                             {
                                 pd.enabled = None;
+                            }
+                        }
+                        if let Some(name) = renamed {
+                            q.name.clone_from(name);
+                            if d.renamed.get(id) == Some(name) {
+                                d.renamed.remove(id);
+                                d.renamed_from.remove(id);
                             }
                         }
                         if d.profiles.get(id).is_some_and(LayerDelta::is_empty) {
@@ -1066,6 +1213,15 @@ impl ProfileSnapshot {
                         d.created.remove(id);
                         set = Arc::new(set.with_profile(Arc::new(q)).0);
                     }
+                }
+                Effect::DeleteProfile { id } => {
+                    let (next, _) = set.without(id);
+                    set = Arc::new(next);
+                    d.profiles.remove(id);
+                    d.created.remove(id);
+                    d.touched.remove(id);
+                    d.deleted.remove(id);
+                    d.renamed.remove(id);
                 }
                 Effect::GlobalCopy { values } => {
                     for (k, v) in values {
