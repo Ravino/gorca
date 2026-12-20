@@ -306,6 +306,14 @@ impl UrlPattern {
         })
     }
 
+    /// True when the host is one exact name (no `*.` wildcard). A third-party site scope may
+    /// name exact hosts only (ADR-0031 MV-1): a wildcard needs a public-suffix list to be safe
+    /// (`*.co.uk`, `*.github.io`), which is deferred to the store.
+    #[must_use]
+    pub fn is_exact_host(&self) -> bool {
+        matches!(self.host, HostPat::Exact(_))
+    }
+
     /// True when `url` (as a browser serialises it) satisfies the pattern.
     pub fn matches(&self, url: &str) -> bool {
         let Some(u) = split(url) else { return false };
@@ -358,6 +366,54 @@ impl UrlPattern {
     }
 }
 
+/// The origin of `url` as `scheme://host:port` (scheme lower-cased, host lower-cased and IDN
+/// punycoded, default port filled in), the security boundary of a site scope (ADR-0031 SC-1).
+/// `None` for a URL that is not `http(s)://host[:port]/...`, one with userinfo, or one whose host
+/// does not normalise: such a document has no origin and no third party may match it.
+#[must_use]
+pub fn origin_of(url: &str) -> Option<String> {
+    let u = split(url)?;
+    if u.authority.contains('@') {
+        return None;
+    }
+    let port = default_port(&u.scheme)?;
+    let (h, p) = host_port(u.authority)?;
+    let host = normalise_host(h)?;
+    let port = match p {
+        None => port,
+        Some(x) => x.parse::<u16>().ok()?,
+    };
+    Some(format!("{}://{}:{}", u.scheme, host, port))
+}
+
+/// The normalised host of `url` (see [`origin_of`]), the key of the host index.
+#[must_use]
+pub fn host_of(url: &str) -> Option<String> {
+    let u = split(url)?;
+    if u.authority.contains('@') || default_port(&u.scheme).is_none() {
+        return None;
+    }
+    let (h, _) = host_port(u.authority)?;
+    normalise_host(h)
+}
+
+impl UrlPattern {
+    /// True for an `http` pattern (shown as unencrypted in a review, ADR-0031 QL-9).
+    #[must_use]
+    pub fn is_plain_http(&self) -> bool {
+        self.scheme == "http"
+    }
+
+    /// The exact host of the pattern, `None` for a `*.` wildcard.
+    #[must_use]
+    pub fn exact_host(&self) -> Option<&str> {
+        match &self.host {
+            HostPat::Exact(h) => Some(h.as_str()),
+            HostPat::Suffix(_) => None,
+        }
+    }
+}
+
 impl fmt::Display for UrlPattern {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let host = match &self.host {
@@ -381,6 +437,38 @@ mod tests {
 
     fn p(s: &str) -> UrlPattern {
         UrlPattern::parse(s).expect("pattern")
+    }
+
+    #[test]
+    fn origins_are_normalised_and_userinfo_has_none() {
+        assert_eq!(
+            origin_of("HTTPS://Example.ORG/a?b#c").as_deref(),
+            Some("https://example.org:443")
+        );
+        assert_eq!(
+            origin_of("http://127.0.0.1:8080/").as_deref(),
+            Some("http://127.0.0.1:8080")
+        );
+        assert_eq!(origin_of("https://u@example.org/"), None);
+        assert_eq!(origin_of("file:///etc/passwd"), None);
+        assert_eq!(origin_of("data:text/html,hi"), None);
+        assert_ne!(
+            origin_of("https://example.org/"),
+            origin_of("https://example.org:8443/")
+        );
+        assert_ne!(
+            origin_of("http://example.org/"),
+            origin_of("https://example.org/")
+        );
+        assert_eq!(
+            host_of("https://Example.org:81/x").as_deref(),
+            Some("example.org")
+        );
+        assert_eq!(
+            p("https://a.example.org/*").exact_host(),
+            Some("a.example.org")
+        );
+        assert_eq!(p("https://*.example.org/*").exact_host(), None);
     }
 
     #[test]

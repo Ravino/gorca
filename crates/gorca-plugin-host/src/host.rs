@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Host side of the WIT 0.10 `app-module` imports.
+//! Host side of the WIT 0.11 `app-module` imports.
 //!
 //! Every import: checks the permission first (denied = `none`/dropped and counted, not a
 //! fault), verifies guest handles with the per-instance MAC, checks lengths before using a
@@ -35,28 +35,33 @@ pub(crate) mod bindings {
         inline: "
             package gorca:plugin-host;
             world rules-host {
-                import gorca:ext/model@0.10.0;
-                import gorca:ext/facts@0.10.0;
-                import gorca:ext/output@0.10.0;
-                import gorca:ext/actions@0.10.0;
-                import gorca:ext/settings@0.10.0;
-                import gorca:ext/timers@0.10.0;
-                import gorca:ext/requests@0.10.0;
-                import gorca:ext/diag@0.10.0;
-                export gorca:ext/rules@0.10.0;
-                export gorca:ext/commands@0.10.0;
-                export gorca:ext/reactor@0.10.0;
+                import gorca:ext/model@0.11.0;
+                import gorca:ext/facts@0.11.0;
+                import gorca:ext/output@0.11.0;
+                import gorca:ext/actions@0.11.0;
+                import gorca:ext/settings@0.11.0;
+                import gorca:ext/timers@0.11.0;
+                import gorca:ext/requests@0.11.0;
+                import gorca:ext/diag@0.11.0;
+                import gorca:ext/vactions@0.11.0;
+                import gorca:ext/structure@0.11.0;
+                import gorca:ext/input@0.11.0;
+                export gorca:ext/rules@0.11.0;
+                export gorca:ext/commands@0.11.0;
+                export gorca:ext/reactor@0.11.0;
+                export gorca:ext/warmup@0.11.0;
             }
         ",
         world: "rules-host",
-        path: "../../wit/gorca-ext-0.10",
+        path: "../../wit/gorca-ext-0.11",
         // A host function that runs out of budget traps the guest.
         imports: { default: trappable },
     });
 }
 
 use bindings::gorca::ext::{
-    actions, diag, facts, model, output, requests, settings, timers, types,
+    actions, diag, facts, input, model, output, requests, settings, structure, timers, types,
+    vactions, vtypes,
 };
 
 /// Longest catalog key of a message fact, most arguments, longest argument name.
@@ -87,6 +92,14 @@ pub enum Value {
         id: String,
         /// Named arguments.
         args: Vec<(String, String)>,
+    },
+    /// A list/set position (`prop-value::position`, ADR-0030). Kept so the core can refuse it
+    /// visibly as `NotAdmitted(setpos)` instead of dropping it silently.
+    Position {
+        /// 1-based position.
+        index: u32,
+        /// Declared total.
+        count: u32,
     },
     /// A structured value not yet decoded.
     Other,
@@ -149,6 +162,155 @@ pub enum Effect {
     Act(&'static str),
     /// `diag.log`.
     Log(u8, String),
+    /// `structure.set-extent` (ADR-0030 RL-2): the list is open-ended (`true`) or the claim is
+    /// withdrawn (`false`).
+    Extent {
+        /// Target node index.
+        node: u32,
+        /// True for `open-ended`, false for `unknown`.
+        open_ended: bool,
+    },
+    /// `vactions.offer` (ADR-0028): a virtual action offered on a host node.
+    VActionOffer {
+        /// Host node index.
+        node: u32,
+        /// The action, with its unresolved catalog label.
+        action: VActionData,
+    },
+    /// `vactions.withdraw` (ADR-0028): remove an owner-local action id from a host node.
+    VActionWithdraw {
+        /// Host node index.
+        node: u32,
+        /// Owner-local action id.
+        id: u16,
+    },
+    /// `structure.group` (ADR-0029): declare a virtual container over a run of `parent`'s
+    /// children.
+    Group {
+        /// Parent node index.
+        parent: u32,
+        /// The container declaration with its host-side member indices.
+        group: GroupData,
+    },
+    /// `structure.ungroup` (ADR-0029): withdraw the container `id` on `parent`.
+    Ungroup {
+        /// Parent node index.
+        parent: u32,
+        /// Owner-local container id.
+        id: u16,
+    },
+}
+
+/// One end of a declared span, decoded from WIT `member-spec`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MemberData {
+    /// A child of the parent (host-side index).
+    Node(u32),
+    FirstChild,
+    FirstMatch(u16),
+    LastMatch(u16),
+}
+
+/// The run of siblings a container groups, decoded from WIT `span`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SpanData {
+    Range(MemberData, MemberData),
+    Until(MemberData, u16),
+    Set(u16),
+}
+
+/// One `structure.group` declaration as the host decoded it (label unresolved).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GroupData {
+    pub id: u16,
+    pub role: u8,
+    pub name_id: String,
+    pub name_args: Vec<(String, String)>,
+    pub span: SpanData,
+}
+
+/// The node a virtual-action step acts on, as the host sees it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VTarget {
+    /// The host node itself.
+    Host,
+    /// A node handle verified through the instance MAC.
+    Sub(u32),
+    /// A manifest selector id.
+    SubMatch(u16),
+    /// The node the last `await-node` step found.
+    Awaited,
+}
+
+/// Where a pointer step aims inside its target.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VAim {
+    Centre,
+    At { x: u16, y: u16 },
+    Outside(VTarget),
+}
+
+/// Logical pointer button.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum VButton {
+    Left,
+    Middle,
+    Right,
+}
+
+/// A `pointer` step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VPointer {
+    pub target: VTarget,
+    pub button: VButton,
+    pub clicks: u8,
+    pub aim: VAim,
+}
+
+/// A `hover` step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VHover {
+    pub target: VTarget,
+    pub aim: VAim,
+}
+
+/// One key chord.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct VChord {
+    pub keysym: u32,
+    pub mods: u8,
+}
+
+/// An `await-node` step.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct VAwait {
+    pub selector: u16,
+    pub within_ms: u16,
+}
+
+/// One step of the closed effect set.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum VStep {
+    Invoke(VTarget, u16),
+    Focus(VTarget),
+    ScrollIntoView(VTarget),
+    Pointer(VPointer),
+    Hover(VHover),
+    Keys(Vec<VChord>),
+    Await(VAwait),
+    Cursor(VTarget),
+}
+
+/// One offered virtual action (the host's decoded copy of WIT `vaction`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VActionData {
+    pub id: u16,
+    pub label_id: String,
+    pub label_args: Vec<(String, String)>,
+    pub kind: u8,
+    pub primary: bool,
+    pub show_button: bool,
+    pub steps: Vec<VStep>,
 }
 
 /// Per-instance counters (diagnostics, `explain`).
@@ -164,6 +326,9 @@ pub struct Counters {
     pub oversize: u64,
     /// Reads refused because the node is in a system scope and the tier is third-party.
     pub scope_denied: u64,
+    /// 0.11 calls linked but not implemented by this slice (structure containers, input policy,
+    /// actions.perform): dropped and counted, never a fault.
+    pub unsupported: u64,
 }
 
 /// Why the host stopped a call from inside an import.
@@ -195,6 +360,8 @@ pub struct HostState {
     pub malformed: bool,
     /// Trust tier of the package (system-scope enforcement).
     pub tier: TrustTier,
+    /// Declared `[permissions.keys] chords` as `(keysym, mods bits)` (ADR-0032 KS-1).
+    pub key_chords: Vec<(u32, u8)>,
     /// Set when an import stopped the call.
     pub kill: Option<Kill>,
     /// Fuel the imports charged since the last return to the guest (applied by the call hook).
@@ -242,6 +409,7 @@ impl HostState {
         minter: HandleMinter,
         view: Arc<dyn ModelView>,
         limiter: PluginLimiter,
+        key_chords: Vec<(u32, u8)>,
     ) -> Self {
         Self {
             grants,
@@ -252,6 +420,7 @@ impl HostState {
             counters: Counters::default(),
             malformed: false,
             tier,
+            key_chords,
             kill: None,
             pending_fuel: 0,
             reads: Vec::new(),
@@ -647,9 +816,14 @@ fn value_of(v: &types::PropValue) -> (Value, usize) {
             m.id.len() + m.args.iter().map(|(k, v)| k.len() + v.len()).sum::<usize>(),
         ),
         types::PropValue::Truth(b) => (Value::Truth(*b), 0),
-        types::PropValue::Position(_) | types::PropValue::Grid(_) | types::PropValue::Area(_) => {
-            (Value::Other, 0)
-        }
+        types::PropValue::Position(p) => (
+            Value::Position {
+                index: p.index,
+                count: p.count,
+            },
+            0,
+        ),
+        types::PropValue::Grid(_) | types::PropValue::Area(_) => (Value::Other, 0),
     }
 }
 
@@ -788,16 +962,17 @@ impl output::Host for HostState {
 impl actions::Host for HostState {
     // AC-3: acting needs a user. `derive` never acts; the R lane (later slice) enables these
     // while a command of the plugin is in flight. Here they are permission-checked and dropped.
-    fn activate(&mut self, n: u64, _a: u16) -> Result<()> {
+    fn perform(&mut self, n: u64, steps: Vec<vtypes::Step>) -> Result<()> {
         self.charge(cost::BASE)?;
         let _ = self.node(n);
-        let _ = self.allowed(Perms::ACT);
-        Ok(())
-    }
-    fn focus(&mut self, n: u64) -> Result<()> {
-        self.charge(cost::BASE)?;
-        let _ = self.node(n);
-        let _ = self.allowed(Perms::ACT);
+        if steps.is_empty() || steps.len() > MAX_OTHER_EFFECTS_PER_CALL {
+            self.malformed = true;
+            return Ok(());
+        }
+        if self.allowed(Perms::ACT) {
+            // VA-1 is not wired in this slice: linked and counted, nothing happens.
+            self.counters.unsupported += 1;
+        }
         Ok(())
     }
     fn move_cursor(&mut self, n: u64) -> Result<()> {
@@ -811,14 +986,434 @@ impl actions::Host for HostState {
         let _ = self.allowed(Perms::NAVIGATE);
         Ok(())
     }
-    fn pointer_click(&mut self, n: u64, _b: u8) -> Result<()> {
-        self.charge(cost::BASE)?;
-        let _ = self.node(n);
-        let _ = self.allowed(Perms::POINTER);
-        Ok(())
-    }
     fn pass_key(&mut self) -> Result<()> {
         self.charge(cost::BASE)?;
+        Ok(())
+    }
+}
+
+impl vtypes::Host for HostState {}
+
+/// True for a registry code of SN-7 (WIT `synth-role`).
+fn valid_synth_role(code: u8) -> bool {
+    matches!(code, 1..=4 | 16..=22)
+}
+
+impl structure::Host for HostState {
+    /// ADR-0029: declare a virtual container over a run of the parent's observed children. The
+    /// host decodes and buffers the effect; the core resolves the span on every change of the
+    /// parent's children, applies the tier and bounds and writes the mirror.
+    fn group(&mut self, parent: facts::FactTarget, g: structure::Vgroup) -> Result<()> {
+        self.charge(cost::BASE)?;
+        if !self.allowed(Perms::STRUCTURE) {
+            return Ok(());
+        }
+        let parent = match parent {
+            facts::FactTarget::Node(h) => match self.node(h) {
+                Some(i) => i,
+                None => return Ok(()),
+            },
+            facts::FactTarget::Anchor(_) | facts::FactTarget::Selector(_) => {
+                self.counters.unsupported += 1;
+                return Ok(());
+            }
+        };
+        if g.id == 0 || !valid_synth_role(g.role) {
+            self.malformed = true;
+            return Ok(());
+        }
+        if g.name.id.is_empty() || g.name.id.len() > MSG_ID_MAX || g.name.args.len() > MSG_ARGS_MAX
+        {
+            self.malformed = true;
+            return Ok(());
+        }
+        let mut name_args = Vec::with_capacity(g.name.args.len());
+        for (k, v) in g.name.args {
+            if k.is_empty()
+                || k.len() > MSG_ARG_NAME_MAX
+                || v.len() > 1024
+                || !self.cap(Cap::Text, v.len())
+            {
+                self.malformed = true;
+                return Ok(());
+            }
+            name_args.push((k, v));
+        }
+        let Some(span) = self.span(g.span) else {
+            self.malformed = true;
+            return Ok(());
+        };
+        // At most 16 offers per call (WIT comment).
+        if self
+            .effects
+            .iter()
+            .filter(|e| matches!(e, Effect::Group { .. } | Effect::Ungroup { .. }))
+            .count()
+            >= 16
+        {
+            self.malformed = true;
+            return Ok(());
+        }
+        self.push_other(
+            Effect::Group {
+                parent,
+                group: GroupData {
+                    id: g.id,
+                    role: g.role,
+                    name_id: g.name.id,
+                    name_args,
+                    span,
+                },
+            },
+            0,
+        );
+        Ok(())
+    }
+
+    /// ADR-0029: withdraw the container `id` on `parent`.
+    fn ungroup(&mut self, parent: facts::FactTarget, id: u16) -> Result<()> {
+        self.charge(cost::BASE)?;
+        if !self.allowed(Perms::STRUCTURE) {
+            return Ok(());
+        }
+        let parent = match parent {
+            facts::FactTarget::Node(h) => match self.node(h) {
+                Some(i) => i,
+                None => return Ok(()),
+            },
+            facts::FactTarget::Anchor(_) | facts::FactTarget::Selector(_) => {
+                self.counters.unsupported += 1;
+                return Ok(());
+            }
+        };
+        if id == 0 {
+            self.malformed = true;
+            return Ok(());
+        }
+        self.push_other(Effect::Ungroup { parent, id }, 0);
+        Ok(())
+    }
+
+    /// ADR-0030 RL-2: the one thing a plugin may say about a list's extent. A list node only;
+    /// the core admits it by tier (T2 built, T3-trusted built and tainted, T3 advisory) and
+    /// enforces the per-scope bound.
+    fn set_extent(&mut self, target: facts::FactTarget, e: structure::Extent) -> Result<()> {
+        self.charge(cost::BASE)?;
+        if !self.allowed(Perms::STRUCTURE) {
+            return Ok(());
+        }
+        let node = match target {
+            facts::FactTarget::Node(h) => match self.node(h) {
+                Some(i) => i,
+                None => return Ok(()),
+            },
+            facts::FactTarget::Anchor(_) | facts::FactTarget::Selector(_) => {
+                self.counters.unsupported += 1;
+                return Ok(());
+            }
+        };
+        let open_ended = match e {
+            structure::Extent::OpenEnded => true,
+            structure::Extent::Unknown => false,
+        };
+        self.push_other(Effect::Extent { node, open_ended }, 0);
+        Ok(())
+    }
+}
+
+impl HostState {
+    /// Decode one WIT `member-spec`, verifying node handles. `None` for a malformed selector id
+    /// or an unknown handle (forged handles are counted by [`HostState::node`]).
+    fn member(&mut self, m: structure::MemberSpec) -> Option<MemberData> {
+        match m {
+            structure::MemberSpec::Node(h) => self.node(h).map(MemberData::Node),
+            structure::MemberSpec::FirstChild => Some(MemberData::FirstChild),
+            structure::MemberSpec::FirstMatch(id) if id != 0 => Some(MemberData::FirstMatch(id)),
+            structure::MemberSpec::LastMatch(id) if id != 0 => Some(MemberData::LastMatch(id)),
+            structure::MemberSpec::FirstMatch(_) | structure::MemberSpec::LastMatch(_) => None,
+        }
+    }
+
+    /// Decode a WIT `span`; `None` when a selector id is zero or a handle is invalid.
+    fn span(&mut self, s: structure::Span) -> Option<SpanData> {
+        match s {
+            structure::Span::Range((a, b)) => {
+                Some(SpanData::Range(self.member(a)?, self.member(b)?))
+            }
+            structure::Span::Until((a, id)) if id != 0 => {
+                Some(SpanData::Until(self.member(a)?, id))
+            }
+            structure::Span::Set(id) if id != 0 => Some(SpanData::Set(id)),
+            structure::Span::Until(..) | structure::Span::Set(_) => None,
+        }
+    }
+
+    /// Decode a WIT step target, verifying node handles and refusing system-scope nodes for
+    /// third parties at once (ADR-0028 VS-5/VS-6).
+    fn vtarget(&mut self, t: vtypes::StepTarget) -> Option<VTarget> {
+        match t {
+            vtypes::StepTarget::Host => Some(VTarget::Host),
+            vtypes::StepTarget::Sub(h) => self.node(h).map(VTarget::Sub),
+            vtypes::StepTarget::SubMatch(id) => (id != 0).then_some(VTarget::SubMatch(id)),
+            vtypes::StepTarget::Awaited => Some(VTarget::Awaited),
+        }
+    }
+
+    fn vaim(&mut self, a: vtypes::Aim) -> Option<VAim> {
+        match a {
+            vtypes::Aim::Centre => Some(VAim::Centre),
+            vtypes::Aim::At((x, y)) => (x <= 1000 && y <= 1000).then_some(VAim::At { x, y }),
+            // The outside target is a plain step target.
+            vtypes::Aim::Outside(t) => self.vtarget(t).map(VAim::Outside),
+        }
+    }
+
+    /// Convert one WIT step; `None` when a target handle did not verify or a value is outside
+    /// the closed set (the offer is then dropped and counted as malformed).
+    fn vstep(&mut self, s: vtypes::Step) -> Option<VStep> {
+        match s {
+            vtypes::Step::Invoke((t, class)) => {
+                let t = self.vtarget(t)?;
+                if class > 8 && class != u16::MAX {
+                    self.malformed = true;
+                    return None;
+                }
+                Some(VStep::Invoke(t, class))
+            }
+            vtypes::Step::Focus(t) => self.vtarget(t).map(VStep::Focus),
+            vtypes::Step::ScrollIntoView(t) => self.vtarget(t).map(VStep::ScrollIntoView),
+            vtypes::Step::Cursor(t) => self.vtarget(t).map(VStep::Cursor),
+            vtypes::Step::Pointer(p) => {
+                let target = self.vtarget(p.target)?;
+                let aim = self.vaim(p.aim)?;
+                let button = match p.button {
+                    vtypes::Button::Left => VButton::Left,
+                    vtypes::Button::Middle => VButton::Middle,
+                    vtypes::Button::Right => VButton::Right,
+                };
+                if p.clicks != 1 && p.clicks != 2 {
+                    self.malformed = true;
+                    return None;
+                }
+                // T3 never injects pointer clicks (ADR-0028 VA-5, ADR-0032 §4.5).
+                if self.tier != TrustTier::FirstParty {
+                    self.malformed = true;
+                    return None;
+                }
+                Some(VStep::Pointer(VPointer {
+                    target,
+                    button,
+                    clicks: p.clicks,
+                    aim,
+                }))
+            }
+            vtypes::Step::Hover(p) => {
+                let target = self.vtarget(p.target)?;
+                let aim = self.vaim(p.aim)?;
+                Some(VStep::Hover(VHover { target, aim }))
+            }
+            vtypes::Step::Keys(chords) => {
+                let mut out = Vec::with_capacity(chords.len());
+                for c in chords {
+                    // KS-4: modifiers bits 0..=2 only. VS-7: a printable keysym needs Ctrl or
+                    // Alt (no text entry).
+                    if c.mods & !0b111 != 0 {
+                        self.malformed = true;
+                        return None;
+                    }
+                    let printable =
+                        (0x20..=0x7e).contains(&c.keysym) || (0xa0..=0x2fff).contains(&c.keysym);
+                    if printable && c.mods & 0b110 == 0 {
+                        self.malformed = true;
+                        return None;
+                    }
+                    out.push(VChord {
+                        keysym: c.keysym,
+                        mods: c.mods,
+                    });
+                }
+                if out.is_empty() || out.len() > crate::package::MAX_VACTION_STEPS {
+                    self.malformed = true;
+                    return None;
+                }
+                Some(VStep::Keys(out))
+            }
+            vtypes::Step::AwaitNode(a) => {
+                if !(50..=1500).contains(&a.within_ms) || a.selector == 0 {
+                    self.malformed = true;
+                    return None;
+                }
+                Some(VStep::Await(VAwait {
+                    selector: a.selector,
+                    within_ms: a.within_ms,
+                }))
+            }
+        }
+    }
+}
+
+impl vactions::Host for HostState {
+    fn offer(&mut self, host: facts::FactTarget, a: vtypes::Vaction) -> Result<()> {
+        self.charge(cost::BASE)?;
+        if !self.allowed(Perms::OFFER_ACTIONS) {
+            return Ok(());
+        }
+        let node = match host {
+            facts::FactTarget::Node(h) => match self.node(h) {
+                Some(i) => i,
+                None => return Ok(()),
+            },
+            facts::FactTarget::Anchor(_) | facts::FactTarget::Selector(_) => {
+                self.counters.unsupported += 1;
+                return Ok(());
+            }
+        };
+        if a.id == 0 {
+            self.malformed = true;
+            return Ok(());
+        }
+        // PA-5: the step list is length-checked before copy against the 64-effects-per-call
+        // limit; a longer list is a malformed effect, never truncated.
+        if a.steps.is_empty() || a.steps.len() > MAX_OTHER_EFFECTS_PER_CALL {
+            self.malformed = true;
+            return Ok(());
+        }
+        if a.label.id.is_empty()
+            || a.label.id.len() > MSG_ID_MAX
+            || a.label.args.len() > MSG_ARGS_MAX
+        {
+            self.malformed = true;
+            return Ok(());
+        }
+        let mut label_args = Vec::with_capacity(a.label.args.len());
+        for (k, v) in a.label.args {
+            if k.is_empty()
+                || k.len() > MSG_ARG_NAME_MAX
+                || v.len() > 1024
+                || !self.cap(Cap::Text, v.len())
+            {
+                self.malformed = true;
+                return Ok(());
+            }
+            label_args.push((k, v));
+        }
+        let mut steps = Vec::with_capacity(a.steps.len());
+        let third_owner = self.tier != TrustTier::FirstParty;
+        let mut after_action = false;
+        for s in a.steps {
+            let Some(step) = self.vstep(s) else {
+                return Ok(());
+            };
+            // ADR-0028 §2.4: each step needs its own grant; third-party await-node only after
+            // invoke/focus/hover (ADR-0032 §4.5).
+            let need = match &step {
+                VStep::Invoke(..) | VStep::Focus(_) => Some(Perms::ACT),
+                VStep::ScrollIntoView(_) | VStep::Cursor(_) => Some(Perms::NAVIGATE),
+                VStep::Pointer(_) => Some(Perms::POINTER),
+                VStep::Hover(_) => Some(Perms::HOVER),
+                VStep::Keys(_) => Some(Perms::KEYS),
+                VStep::Await(_) => None,
+            };
+            if let Some(p) = need
+                && !self.grants.contains(p)
+            {
+                self.malformed = true;
+                return Ok(());
+            }
+            if let VStep::Keys(chords) = &step {
+                for c in chords {
+                    if !self
+                        .key_chords
+                        .iter()
+                        .any(|&(keysym, mods)| keysym == c.keysym && mods == c.mods)
+                    {
+                        self.malformed = true;
+                        return Ok(());
+                    }
+                }
+            }
+            if matches!(step, VStep::Await(_)) && third_owner && !after_action {
+                self.malformed = true;
+                return Ok(());
+            }
+            if matches!(step, VStep::Invoke(..) | VStep::Focus(_) | VStep::Hover(_)) {
+                after_action = true;
+            }
+            steps.push(step);
+        }
+        // Budget one effect per step against the per-call cap (PA-5).
+        self.other = self.other.saturating_add(steps.len());
+        if self.other > MAX_OTHER_EFFECTS_PER_CALL {
+            self.malformed = true;
+            return Ok(());
+        }
+        let third = self.tier != TrustTier::FirstParty;
+        let destructive = a.kind >= 64;
+        if destructive && a.primary {
+            self.malformed = true;
+            return Ok(());
+        }
+        // T3: never primary, never a virtual button (degrade to attached).
+        let primary = a.primary && !third;
+        let show_button = matches!(a.show, vtypes::ShowAs::Button) && !third;
+        self.effects.push(Effect::VActionOffer {
+            node,
+            action: VActionData {
+                id: a.id,
+                label_id: a.label.id,
+                label_args,
+                kind: a.kind,
+                primary,
+                show_button,
+                steps,
+            },
+        });
+        Ok(())
+    }
+
+    fn withdraw(&mut self, host: facts::FactTarget, id: u16) -> Result<()> {
+        self.charge(cost::BASE)?;
+        if !self.allowed(Perms::OFFER_ACTIONS) {
+            return Ok(());
+        }
+        let node = match host {
+            facts::FactTarget::Node(h) => match self.node(h) {
+                Some(i) => i,
+                None => return Ok(()),
+            },
+            facts::FactTarget::Anchor(_) | facts::FactTarget::Selector(_) => {
+                self.counters.unsupported += 1;
+                return Ok(());
+            }
+        };
+        if id == 0 {
+            self.malformed = true;
+            return Ok(());
+        }
+        self.push_other(Effect::VActionWithdraw { node, id }, 0);
+        Ok(())
+    }
+}
+
+impl input::Host for HostState {
+    /// ADR-0032 runtime input declarations are wired by WIT-11; until then dropped and counted.
+    fn items(&mut self, container: facts::FactTarget, _rule: input::ItemFocus) -> Result<()> {
+        self.charge(cost::BASE)?;
+        let _ = self.target(&container);
+        if self.allowed(Perms::INPUT_POLICY) {
+            self.counters.unsupported += 1;
+        }
+        Ok(())
+    }
+
+    /// ADR-0032 runtime pass-key declarations are wired by WIT-11; until then dropped and
+    /// counted.
+    fn pass_keys(&mut self, container: facts::FactTarget, _set: u8) -> Result<()> {
+        self.charge(cost::BASE)?;
+        let _ = self.target(&container);
+        if self.allowed(Perms::INPUT_POLICY) {
+            self.counters.unsupported += 1;
+        }
         Ok(())
     }
 }
