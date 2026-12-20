@@ -18,3 +18,4 @@ Probe scripts: `tools/platform-probes/`.
 | `vte-terminal-accessibility.md` | GNOME Terminal/VTE Text events and large-output behaviour |
 | `ssip-speech-dispatcher.md` | SSIP protocol, priorities, cancel, measured latency |
 | `espeak-ng-library.md` | Direct libespeak-ng use and latency, SSIP comparison |
+| `supervision.md` | systemd unit contract, sd_notify, exit codes, state layout, safe mode, fallback/toggle, diagnostics bundle |
