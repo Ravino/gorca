@@ -326,7 +326,7 @@ impl Default for TermConfig {
         Self {
             settle_ms: 30,
             max_wait_ms: 200,
-            prompt_markers: ["$ ", "# ", "% ", "> ", "\u{276f} ", "\u{bb} "]
+            prompt_markers: ["$ ", "# ", "% ", "> ", "\u{276f} ", "\u{bb} ", "\u{279c} "]
                 .iter()
                 .map(|s| (*s).to_owned())
                 .collect(),
