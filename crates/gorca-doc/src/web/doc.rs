@@ -23,6 +23,8 @@ use super::cats::{
 };
 use super::error::DocError;
 
+mod setrank;
+
 pub(crate) const NIL: u32 = u32::MAX;
 
 #[derive(Clone, Debug)]
@@ -47,6 +49,9 @@ pub(crate) struct Slot {
     name: Option<Arc<str>>,
     text: Option<Arc<str>>,
     data: Option<Arc<NodeData>>,
+    /// Verdict generation of a list node (ADR-0030, LRU cache invalidation): bumped when the
+    /// list itself or one of its members changes in a way the position verdict depends on.
+    set_epoch: u64,
     own_scal: u32,
     own_nl: u32,
 }
@@ -61,8 +66,24 @@ struct TNode {
     size: u32,
     scal: u32,
     nl: u32,
+    /// Signed set weight (ADR-0030 section 2.7): `+1` for a visible list item, `-c(L)` for a list
+    /// that owns `c(L)` items, `0` otherwise.
+    w: i32,
+    /// Sum of `w` over the subtree.
+    wsum: i32,
+    /// Maximum non-empty prefix sum of `w` over the subtree's in-order sequence.
+    wmax: i32,
     mask: u64,
     own: u64,
+}
+
+/// What a node is for the set weights. The document root is a sentinel list that owns every item
+/// with no list ancestor; it is never reported.
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+enum SetKind {
+    Item,
+    List,
+    Other,
 }
 
 /// Borrowed view of one node.
@@ -88,6 +109,17 @@ impl<'a> NodeView<'a> {
     pub fn sem_ref(&self) -> Option<&'a gorca_model::SemEntry> {
         self.data.and_then(|m| m.sem.as_deref())
     }
+
+    /// The virtual actions offered for the node (ADR-0028), borrowed.
+    pub fn vacts(&self) -> Option<&'a gorca_model::VActs> {
+        self.data.and_then(|m| m.vacts.as_deref())
+    }
+
+    /// The synthetic-node identity and attribution (ADR-0029), borrowed; `None` for an ordinary
+    /// node.
+    pub fn synth(&self) -> Option<&'a gorca_model::SynthInfo> {
+        self.data.and_then(|m| m.synth.as_deref())
+    }
 }
 
 impl NodeView<'_> {
@@ -108,6 +140,61 @@ pub struct WebDoc {
     troot: u32,
     detached: BTreeSet<u32>,
     revision: u64,
+    /// Nodes (live slots) whose data carries an input policy (ADR-0032): the Reader's decisions
+    /// test this one integer before they walk anywhere.
+    policy_nodes: u32,
+    /// Nodes (live slots) whose data carries a list extent claim (ADR-0030 RL-2/RL-3): the
+    /// translator skips its extent pass when the stage and the mirror both have none.
+    extent_nodes: u32,
+    /// Nodes (live slots) whose data carries virtual actions (ADR-0028): the translator skips
+    /// its virtual-action pass while the stage and the mirror both have none.
+    vacts_nodes: u32,
+    /// Nodes (live slots) that are synthetic (ADR-0029): the translator's structure pass runs
+    /// while the stage has declarations or the mirror still carries a synthetic node.
+    synth_nodes: u32,
+    /// Per-parent same-role sibling indices for the graph adapter (`StablePath`), keyed by the
+    /// document revision. Clones start empty so a published copy never shares a stale map.
+    pub(crate) graph_siblings: crate::web::graph::SiblingCache,
+}
+
+fn has_policy(d: Option<&Arc<NodeData>>) -> bool {
+    d.is_some_and(|d| d.policy.is_some())
+}
+
+fn has_extent(d: Option<&Arc<NodeData>>) -> bool {
+    d.is_some_and(|d| d.extent.is_some())
+}
+
+fn has_vacts(d: Option<&Arc<NodeData>>) -> bool {
+    d.is_some_and(|d| d.vacts.as_ref().is_some_and(|v| !v.is_empty()))
+}
+
+fn has_synth(d: Option<&Arc<NodeData>>) -> bool {
+    d.is_some_and(|d| d.synth.is_some())
+}
+
+/// The parts of a node's data the position verdict depends on (not its name or description).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct VerdictSemKey {
+    role: gorca_model::sem::SemRole,
+    pos: Option<gorca_model::sem::SetPos>,
+    synthetic: bool,
+    prov_role: Option<gorca_model::sem::ProvCode>,
+    prov_setpos: Option<gorca_model::sem::ProvCode>,
+}
+
+fn verdict_sem_key(d: Option<&NodeData>) -> Option<VerdictSemKey> {
+    let sem = d?.sem.as_deref()?;
+    Some(VerdictSemKey {
+        role: sem.sem.role,
+        pos: sem.sem.pos,
+        synthetic: sem
+            .sem
+            .flags
+            .contains(gorca_model::sem::SemFlags::SYNTHETIC),
+        prov_role: sem.prov.get(gorca_model::sem::Group::Role),
+        prov_setpos: sem.prov.get(gorca_model::sem::Group::SetPos),
+    })
 }
 
 fn splitmix(mut x: u64) -> u64 {
@@ -165,6 +252,11 @@ impl WebDoc {
             troot: NIL,
             detached: BTreeSet::new(),
             revision: 0,
+            policy_nodes: 0,
+            extent_nodes: 0,
+            vacts_nodes: 0,
+            synth_nodes: 0,
+            graph_siblings: crate::web::graph::SiblingCache::default(),
         }
     }
 
@@ -205,6 +297,45 @@ impl WebDoc {
             Ok(s)
         } else {
             Err(DocError::NotAttached(id))
+        }
+    }
+
+    /// Nodes that carry an input policy (ADR-0032). Zero for nearly every document: the Reader
+    /// then skips the ancestor walk of its focus decision.
+    pub fn policy_nodes(&self) -> u32 {
+        self.policy_nodes
+    }
+
+    /// Nodes that carry a list extent claim (ADR-0030). Zero for nearly every document.
+    pub fn extent_nodes(&self) -> u32 {
+        self.extent_nodes
+    }
+
+    /// Nodes that carry virtual actions (ADR-0028). Zero for nearly every document.
+    pub fn vacts_nodes(&self) -> u32 {
+        self.vacts_nodes
+    }
+
+    /// Nodes that are synthetic (ADR-0029). Zero for a document with none.
+    pub fn synth_nodes(&self) -> u32 {
+        self.synth_nodes
+    }
+
+    /// The verdict generation of the list `id` (ADR-0030). A cached list verdict stays valid
+    /// while this value is unchanged, so edits elsewhere in the document do not invalidate it.
+    pub fn list_epoch(&self, id: DocNodeId) -> Option<u64> {
+        let s = self.resolve_attached(id).ok()?;
+        (s != self.root).then(|| self.slots[s as usize].set_epoch)
+    }
+
+    /// Bump the verdict generation of `owner` when it is a list node.
+    fn bump_epoch(&mut self, owner: u32) {
+        if owner != NIL
+            && owner != self.root
+            && self.set_kind(owner) == SetKind::List
+            && let Some(sl) = self.slots.get_mut(owner as usize)
+        {
+            sl.set_epoch = sl.set_epoch.wrapping_add(1);
         }
     }
 
@@ -279,9 +410,22 @@ impl WebDoc {
             name: spec.name.clone(),
             text: spec.text.clone(),
             data: spec.data.clone(),
+            set_epoch: 0,
             own_scal,
             own_nl,
         };
+        if has_policy(spec.data.as_ref()) {
+            self.policy_nodes += 1;
+        }
+        if has_extent(spec.data.as_ref()) {
+            self.extent_nodes += 1;
+        }
+        if has_vacts(spec.data.as_ref()) {
+            self.vacts_nodes += 1;
+        }
+        if has_synth(spec.data.as_ref()) {
+            self.synth_nodes += 1;
+        }
         let slot = if let Some(s) = self.free.pop() {
             let gen_ = self.slots[s as usize].gen_;
             self.slots[s as usize] = fresh(gen_);
@@ -300,6 +444,9 @@ impl WebDoc {
                 size: 1,
                 scal: 0,
                 nl: 0,
+                w: 0,
+                wsum: 0,
+                wmax: 0,
                 mask: 0,
                 own: 0,
             });
@@ -316,6 +463,9 @@ impl WebDoc {
             size: 1,
             scal: own_scal,
             nl: own_nl,
+            w: 0,
+            wsum: 0,
+            wmax: 0,
             mask: cats.0,
             own: cats.0,
         };
@@ -332,6 +482,18 @@ impl WebDoc {
     }
 
     fn free_slot(&mut self, s: u32) {
+        if has_policy(self.slots[s as usize].data.as_ref()) {
+            self.policy_nodes = self.policy_nodes.saturating_sub(1);
+        }
+        if has_extent(self.slots[s as usize].data.as_ref()) {
+            self.extent_nodes = self.extent_nodes.saturating_sub(1);
+        }
+        if has_vacts(self.slots[s as usize].data.as_ref()) {
+            self.vacts_nodes = self.vacts_nodes.saturating_sub(1);
+        }
+        if has_synth(self.slots[s as usize].data.as_ref()) {
+            self.synth_nodes = self.synth_nodes.saturating_sub(1);
+        }
         let sl = &mut self.slots[s as usize];
         sl.live = false;
         sl.detached_root = false;
@@ -591,11 +753,25 @@ impl WebDoc {
             }
         }
         self.cnt[xi] = c;
+        let w = self.tn[xi].w;
+        let (mut wsum, mut wmax) = (0i32, i32::MIN);
+        if l != NIL {
+            wsum = self.tn[l as usize].wsum;
+            wmax = self.tn[l as usize].wmax;
+        }
+        wsum += w;
+        wmax = wmax.max(wsum);
+        if r != NIL {
+            wmax = wmax.max(wsum + self.tn[r as usize].wmax);
+            wsum += self.tn[r as usize].wsum;
+        }
         let n = &mut self.tn[xi];
         n.size = size;
         n.scal = scal;
         n.nl = nl;
         n.mask = mask;
+        n.wsum = wsum;
+        n.wmax = wmax;
     }
 
     fn pull_path(&mut self, mut x: u32) {
@@ -871,6 +1047,7 @@ impl WebDoc {
         };
         let nodes = self.create_nodes(spec)?;
         let top = nodes[0];
+        let exported = self.init_weights(&nodes, p == NIL);
         if p != NIL {
             self.link_child(p, top, before);
         }
@@ -880,6 +1057,15 @@ impl WebDoc {
         self.troot = self.merge_root(m, b);
         if p == NIL {
             self.root = top;
+        } else if exported != 0 {
+            let o = self.owner_above(top);
+            self.bump(o, exported);
+            self.bump_epoch(o);
+        } else {
+            // The inserted subtree may be an item or a list itself; the nearest list above it
+            // changed if anything was exported, and a new list starts at epoch 0.
+            let o = self.owner_above(top);
+            self.bump_epoch(o);
         }
         Ok(nodes)
     }
@@ -899,20 +1085,43 @@ impl WebDoc {
         let end = self.rank_of(self.last_desc(r)) + 1;
         let (a, rest) = self.split_root(self.troot, start);
         let (mid, c) = self.split_root(rest, end - start);
+        // The list above `r` loses the items the subtree exports to it (ADR-0030 section 2.7).
+        let exported = if mid == NIL {
+            0
+        } else {
+            self.tn[mid as usize].wsum
+        };
+        let owner = if exported == 0 {
+            NIL
+        } else {
+            self.owner_above(r)
+        };
         self.troot = self.merge_root(a, c);
         self.unlink_child(r);
         self.slots[r as usize].dtroot = mid;
+        self.bump(owner, -exported);
+        self.bump_epoch(owner);
     }
 
     /// Re-attach a subtree cut by `detach_core` under `p` before `before`.
     pub(crate) fn attach_core(&mut self, r: u32, p: u32, before: u32) {
         let mid = self.slots[r as usize].dtroot;
         self.slots[r as usize].dtroot = NIL;
+        let exported = if mid == NIL {
+            0
+        } else {
+            self.tn[mid as usize].wsum
+        };
         let pos = self.insert_pos(p, before);
         self.link_child(p, r, before);
         let (a, b) = self.split_root(self.troot, pos);
         let m = self.merge_root(a, mid);
         self.troot = self.merge_root(m, b);
+        if exported != 0 {
+            let owner = self.owner_above(r);
+            self.bump(owner, exported);
+            self.bump_epoch(owner);
+        }
     }
 
     pub(crate) fn mark_detached(&mut self, r: u32) {
@@ -966,6 +1175,47 @@ impl WebDoc {
     }
 
     pub(crate) fn patch_slot(&mut self, s: u32, patch: &super::cats::PropsPatch) {
+        let old_kind = self.set_kind(s);
+        let old_data_sem = verdict_sem_key(self.slots[s as usize].data.as_deref());
+        let old_extent = self.slots[s as usize]
+            .data
+            .as_deref()
+            .and_then(|d| d.extent.as_deref())
+            .cloned();
+        if let Some(m) = &patch.data {
+            match (
+                has_policy(self.slots[s as usize].data.as_ref()),
+                has_policy(m.as_ref()),
+            ) {
+                (false, true) => self.policy_nodes += 1,
+                (true, false) => self.policy_nodes = self.policy_nodes.saturating_sub(1),
+                (false, false) | (true, true) => {}
+            }
+            match (
+                has_extent(self.slots[s as usize].data.as_ref()),
+                has_extent(m.as_ref()),
+            ) {
+                (false, true) => self.extent_nodes += 1,
+                (true, false) => self.extent_nodes = self.extent_nodes.saturating_sub(1),
+                (false, false) | (true, true) => {}
+            }
+            match (
+                has_vacts(self.slots[s as usize].data.as_ref()),
+                has_vacts(m.as_ref()),
+            ) {
+                (false, true) => self.vacts_nodes += 1,
+                (true, false) => self.vacts_nodes = self.vacts_nodes.saturating_sub(1),
+                (false, false) | (true, true) => {}
+            }
+            match (
+                has_synth(self.slots[s as usize].data.as_ref()),
+                has_synth(m.as_ref()),
+            ) {
+                (false, true) => self.synth_nodes += 1,
+                (true, false) => self.synth_nodes = self.synth_nodes.saturating_sub(1),
+                (false, false) | (true, true) => {}
+            }
+        }
         let sl = &mut self.slots[s as usize];
         if let Some(r) = patch.role {
             sl.role = r;
@@ -992,6 +1242,34 @@ impl WebDoc {
         sl.own_nl = nl;
         self.tn[s as usize].own = cats.0;
         self.pull_path(s);
+        let new_kind = self.set_kind(s);
+        if old_kind == new_kind {
+            let new_sem = verdict_sem_key(self.slots[s as usize].data.as_deref());
+            let new_extent = self.slots[s as usize]
+                .data
+                .as_deref()
+                .and_then(|d| d.extent.as_deref())
+                .cloned();
+            let relevant =
+                old_data_sem != new_sem || old_extent != new_extent || patch.role.is_some();
+            if relevant {
+                match new_kind {
+                    SetKind::Item => {
+                        let o = self.owner_above(s);
+                        self.bump_epoch(o);
+                    }
+                    SetKind::List => self.bump_epoch(s),
+                    SetKind::Other => {}
+                }
+            }
+        } else {
+            self.reweigh(s, old_kind, new_kind);
+            let o = self.owner_above(s);
+            self.bump_epoch(o);
+            if old_kind == SetKind::List || new_kind == SetKind::List {
+                self.bump_epoch(s);
+            }
+        }
     }
 
     // ---------------------------------------------------------------- navigation queries
@@ -1466,6 +1744,9 @@ impl WebDoc {
             if n.own != sl.cats.0 {
                 return Err(format!("own mask differs from cats at {t}"));
             }
+            if n.w == i32::MIN {
+                return Err(format!("weight overflow at {t}"));
+            }
             let (es, en) = contribution(sl.text.as_deref(), sl.flags);
             if es != sl.own_scal || en != sl.own_nl {
                 return Err(format!("stale own text counts at {t}"));
@@ -1490,6 +1771,7 @@ impl WebDoc {
         if main && self.tn[troot as usize].size as usize != pre.len() {
             return Err("main treap size mismatch".into());
         }
+        self.validate_weights(&pre, troot, main)?;
         Ok(pre.len())
     }
 }
