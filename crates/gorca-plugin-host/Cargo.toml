@@ -24,6 +24,12 @@ wasmtime = { workspace = true, features = [
     "call-hook",
     "parallel-compilation",
 ] }
+gorca-i18n = { workspace = true }
+gorca-config = { workspace = true }
+gorca-input-api = { workspace = true }
+gorca-model = { workspace = true }
+gorca-fact-api = { workspace = true }
+rustix = { version = "1.1.6", features = ["fs", "event"] }
 
 [dev-dependencies]
 tempfile = "3"
