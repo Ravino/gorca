@@ -130,7 +130,9 @@ impl Label {
 pub enum Tier {
     /// First party (T2).
     First,
-    /// A third party the user trusts.
+    /// A third party the user trusts (ADR-0026 L-3). **The daemon does not use it**: a
+    /// user-trusted package is a third party like any other (ADR-0031 LT-1), so it runs as
+    /// [`Tier::Third`]. The variant stays because the recorded reference log (SPS-6) covers it.
     Trusted,
     /// Any other third party (T3).
     Third,
