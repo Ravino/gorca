@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>M8 List positions</title></head>
+<body>
+<!--
+  ADR-0030: positions in lists. Every item has a name that is unique on the page and contains no
+  word the position words use ("of", "item" as a separate word in a name is avoided).
+  Order: a plain list, a listbox whose options sit behind wrapper divs, a list the author declares
+  a window of ("1003 of 30000"), a list with positions and no size, a nested list, a React-shaped
+  list (divs between the list and its items).
+-->
+<h1>List positions start</h1>
+
+<ul aria-label="Plain list">
+  <li tabindex="-1">Alpha row</li>
+  <li tabindex="-1">Beta row</li>
+  <li tabindex="-1">Gamma row</li>
+</ul>
+
+<div role="listbox" aria-label="Wrapped box">
+  <div class="wrap"><div role="option" tabindex="-1">Option one</div></div>
+  <div class="wrap">
+    <div role="option" tabindex="-1">Option two</div>
+    <div role="option" tabindex="-1">Option three</div>
+  </div>
+</div>
+
+<ul aria-label="Window list">
+  <li aria-posinset="1003" aria-setsize="30000" tabindex="-1">Window row 1003</li>
+  <li aria-posinset="1004" aria-setsize="30000" tabindex="-1">Window row 1004</li>
+</ul>
+
+<ul aria-label="Open list">
+  <li aria-posinset="41" tabindex="-1">Open row 41</li>
+  <li aria-posinset="42" tabindex="-1">Open row 42</li>
+</ul>
+
+<ul aria-label="Outer list">
+  <li tabindex="-1">Outer one
+    <ul aria-label="Inner list">
+      <li tabindex="-1">Inner one</li>
+      <li tabindex="-1">Inner two</li>
+    </ul>
+  </li>
+  <li tabindex="-1">Outer two</li>
+</ul>
+
+<div role="list" aria-label="Chat list">
+  <div><div role="listitem" tabindex="-1">Chat Ann</div></div>
+  <div><div><div role="listitem" tabindex="-1">Chat Bob</div></div></div>
+  <div role="listitem" tabindex="-1">Chat Cy</div>
+  <div role="separator"></div>
+  <div><div role="listitem" tabindex="-1">Chat Di</div></div>
+</div>
+
+<p>End of the page.</p>
+</body>
+</html>
