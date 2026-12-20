@@ -94,7 +94,7 @@ pub const WIT_SOURCE: &str = include_str!("../wit/gorca-ext.wit");
 /// Pre-1.0 versions carry no ABI promise (ADR-0019 V-1): a component built against an older
 /// package does not instantiate against a newer host and is rebuilt. 0.3.0 added `term-config.word-level`,
 /// `term-config.boundary` and `term-action.cue`. 0.4.0 moved the node and policy records to semantic role codes and `flags` bits, renamed `policy-facts` to `policy-view` and added the `host.read-group` accessor.
-pub const WIT_PACKAGE: &str = "gorca:ext@0.4.0";
+pub const WIT_PACKAGE: &str = "gorca:ext@0.5.0";
 
 /// CPU limit for `on-event` and `present` (milliseconds).
 pub const LIMIT_HOOK_MS: u32 = 2;
@@ -121,7 +121,7 @@ mod tests {
         assert_eq!(format!("{}:{}", name.namespace, name.name), "gorca:ext");
         assert_eq!(
             name.version.as_ref().map(ToString::to_string).as_deref(),
-            Some("0.4.0")
+            Some("0.5.0")
         );
         assert!(WIT_SOURCE.contains(WIT_PACKAGE));
         let world = resolve
@@ -137,7 +137,14 @@ mod tests {
         let imports: Vec<_> = world.imports.values().filter_map(iface_names).collect();
         let exports: Vec<_> = world.exports.values().filter_map(iface_names).collect();
         assert!(imports.contains(&"host".to_owned()), "{imports:?}");
-        assert_eq!(exports, vec!["hooks".to_owned(), "terminal".to_owned()]);
+        assert_eq!(
+            exports,
+            vec![
+                "hooks".to_owned(),
+                "terminal".to_owned(),
+                "chooser".to_owned()
+            ]
+        );
     }
 
     #[test]
