@@ -31,7 +31,8 @@ mod port;
 mod registry;
 
 pub use backend::{
-    ActionReq, BackendError, BackendOp, BackendReply, BackendRequest, MatchRule, TextAttrRun,
+    ActionReq, BackendError, BackendOp, BackendReply, BackendRequest, LOCATE_COVERED, LOCATE_STALE,
+    MatchRule, TextAttrRun,
 };
 pub use call::{REPLY_GRACE, request};
 pub use connector::{Connector, ConnectorCtx, ConnectorError};
