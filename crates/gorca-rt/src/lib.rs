@@ -26,6 +26,7 @@ pub mod sched;
 pub mod stage;
 pub mod supervisor;
 pub mod topology;
+pub mod trace;
 pub mod wait;
 pub mod watchdog;
 
@@ -43,4 +44,8 @@ pub use supervisor::{
 };
 pub use tokio::sync::{Notify, mpsc, oneshot, watch};
 pub use tokio_util::sync::CancellationToken;
-pub use watchdog::{Heartbeat, LaneVerdict};
+pub use trace::{EVENTS, EventKind, EventRing, RING_CAPACITY};
+pub use watchdog::{
+    Heartbeat, LaneVerdict, ProbeCall, ProbeHandle, ProbeLane, ProbeMiss, set_test_panic,
+    set_test_stall,
+};

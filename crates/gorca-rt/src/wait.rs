@@ -24,6 +24,7 @@ pub fn futex_wait_abs(addr: &AtomicU32, expected: u32, deadline_ns: u64) -> bool
 
 /// As [`futex_wait_abs`], but only a [`futex_wake_bitset`] whose mask shares a bit with `mask`
 /// wakes the waiter. Many threads can park on one word and be woken selectively by one call.
+#[cfg_attr(target_env = "musl", allow(deprecated))] // libc::time_t is deprecated on musl (still i64 here)
 pub fn futex_wait_bitset_abs(addr: &AtomicU32, expected: u32, deadline_ns: u64, mask: u32) -> bool {
     let ts = libc::timespec {
         tv_sec: libc::time_t::try_from(deadline_ns / 1_000_000_000).unwrap_or(libc::time_t::MAX),
