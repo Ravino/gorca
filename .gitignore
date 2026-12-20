@@ -5,6 +5,9 @@ target/
 *.prof
 *.trace
 refs/
+# Offload dropped 2026-12-19: bench/, refs/ and research/ are no longer kept in the repo tree
+bench/
+research/
 __pycache__/
 *.pyc
 
@@ -22,3 +25,13 @@ tests/web/m8/pages/generated/
 
 # built first-party plugins (tools/build-plugins.sh)
 plugins/dist/
+
+# Local runtime/logs and release build outputs (tools/install-dev.sh, tools/release/).
+gorca.err
+/dist/
+/build-out/
+.ci-cache/
+# Local-only editor/CLI launcher and secret files (mirror .git/info/exclude so a fresh
+# checkout never stages them with `git add .`).
+.envrc
+/.config/deepseek/
