@@ -1,0 +1,812 @@
+{
+ "target": "chromium",
+ "steps": [
+  {
+   "target": "chromium",
+   "row": "R4-32",
+   "step": "document: cur_line",
+   "spoken": [
+    "main landmark heading level 1 Parity Heading"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    4
+   ],
+   "first_ms": 4
+  },
+  {
+   "target": "chromium",
+   "row": "R4-32",
+   "step": "document: next_line",
+   "spoken": [
+    "First paragraph alpha bravo charlie."
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "chromium",
+   "row": "R4-32",
+   "step": "document: prev_line",
+   "spoken": [
+    "main landmark heading level 1 Parity Heading"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "chromium",
+   "row": "R4-32",
+   "step": "document: cur_word",
+   "spoken": [
+    "main"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    1
+   ],
+   "first_ms": 1
+  },
+  {
+   "target": "chromium",
+   "row": "R4-32",
+   "step": "document: next_word",
+   "spoken": [
+    "landmark"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    1
+   ],
+   "first_ms": 1
+  },
+  {
+   "target": "chromium",
+   "row": "R4-32",
+   "step": "document: prev_word",
+   "spoken": [
+    "main"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "chromium",
+   "row": "R4-32",
+   "step": "document: cur_char",
+   "spoken": [
+    "m"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "chromium",
+   "row": "R4-32",
+   "step": "document: next_char",
+   "spoken": [
+    "a"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "chromium",
+   "row": "R4-32",
+   "step": "document: top",
+   "spoken": [
+    "blank"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    44
+   ],
+   "first_ms": 44
+  },
+  {
+   "target": "chromium",
+   "row": "R4-32",
+   "step": "document: bottom",
+   "spoken": [
+    "Last paragraph delta echo foxtrot."
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    44
+   ],
+   "first_ms": 44
+  },
+  {
+   "target": "chromium",
+   "row": "R4-32",
+   "step": "document: next_page",
+   "spoken": [
+    "blank"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "chromium",
+   "row": "R4-32",
+   "step": "document: prev_page",
+   "spoken": [
+    "Last paragraph delta echo foxtrot."
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "chromium",
+   "row": "R4-29",
+   "step": "document: where",
+   "spoken": [
+    "line 19, column 1"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    85
+   ],
+   "first_ms": 85
+  },
+  {
+   "target": "chromium",
+   "row": "R4-29",
+   "step": "document: where x2",
+   "spoken": [
+    "line 19, column 1"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    85
+   ],
+   "first_ms": 85
+  },
+  {
+   "target": "chromium",
+   "row": "R4-30",
+   "step": "document: caret_where",
+   "spoken": [
+    "no location"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "chromium",
+   "row": "R4-16",
+   "step": "mode_next from document",
+   "spoken": [
+    "screen review, Last paragraph delta echo foxtrot."
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "chromium",
+   "row": "R4-16",
+   "step": "mode_next next",
+   "spoken": [
+    "object review, Last paragraph delta echo foxtrot."
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "chromium",
+   "row": "R4-16",
+   "step": "mode_next again",
+   "spoken": [
+    "document review, Last paragraph delta echo foxtrot."
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "chromium",
+   "row": "R4-17",
+   "step": "mode_prev",
+   "spoken": [
+    "object review, Last paragraph delta echo foxtrot."
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "chromium",
+   "row": "R4-34",
+   "step": "doc object: current",
+   "spoken": [
+    "Last paragraph delta echo foxtrot."
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "chromium",
+   "row": "R4-34",
+   "step": "doc object: next",
+   "spoken": [
+    "No next"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "chromium",
+   "row": "R4-34",
+   "step": "doc object: parent",
+   "spoken": [
+    "main landmark, heading level 1, Parity Heading, First paragraph alpha bravo charlie., Name, edit, alpha bravo, Notes, edit, alpha bravo\ncharlie delta\necho foxtrot, Password, password edit, Subscribe, check box, not checked, button, collapsed, Details, link, Alpha, link, Beta, Fruit, Name, Count, Apple, 3, heading level 2, Summary, Last paragraph delta echo foxtrot."
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "chromium",
+   "row": "R4-34",
+   "step": "doc object: first_child",
+   "spoken": [
+    "main landmark, heading level 1, Parity Heading"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    44
+   ],
+   "first_ms": 44
+  },
+  {
+   "target": "chromium",
+   "row": "R4-33",
+   "step": "document: secret canary not spoken",
+   "spoken": [
+    "main landmark heading level 1 Parity Heading"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "chromium",
+   "row": "R4-35",
+   "step": "find over document: alpha",
+   "spoken": [
+    "find",
+    "a",
+    "l",
+    "p",
+    "h",
+    "a",
+    "First paragraph alpha bravo charlie., match 1 of 4"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    85,
+    501,
+    583,
+    666,
+    748,
+    831,
+    915
+   ],
+   "first_ms": 85
+  },
+  {
+   "target": "chromium",
+   "row": "R4-35",
+   "step": "find next (F3)",
+   "spoken": [
+    "Name edit alpha bravo, match 2 of 4"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    44
+   ],
+   "first_ms": 44
+  },
+  {
+   "target": "chromium",
+   "row": "R4-35",
+   "step": "find prev (Shift+F3)",
+   "spoken": [
+    "First paragraph alpha bravo charlie., match 1 of 4"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    85
+   ],
+   "first_ms": 85
+  },
+  {
+   "target": "chromium",
+   "row": "R4-26",
+   "step": "document: say_all",
+   "spoken": [
+    "First paragraph alpha bravo charlie.",
+    "Name edit alpha bravo",
+    "Notes",
+    "edit alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    3,
+    123,
+    244,
+    365
+   ],
+   "first_ms": 3
+  },
+  {
+   "target": "chromium",
+   "row": "R4-26",
+   "step": "document: say_all abort",
+   "spoken": [
+    "First paragraph alpha bravo charlie."
+   ],
+   "ok": true,
+   "status": "PASS",
+   "first_ms": 3,
+   "after_stop": [],
+   "detail": "stop_key=ESC after first chunk; speech after stop+150ms=0"
+  },
+  {
+   "target": "chromium",
+   "row": "R4-27",
+   "step": "document: read_window",
+   "spoken": [
+    "main landmark heading level 1 Parity Heading",
+    "First paragraph alpha bravo charlie.",
+    "Name edit alpha bravo",
+    "Notes",
+    "edit alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43,
+    164,
+    285,
+    405,
+    526
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "chromium",
+   "row": "R4-31",
+   "step": "caret_follows_toggle",
+   "spoken": [
+    "caret follows review off, new profile for Chromium. for Chromium"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    44
+   ],
+   "first_ms": 44
+  },
+  {
+   "target": "chromium",
+   "row": "R4-31",
+   "step": "focus_follows_toggle",
+   "spoken": [
+    "review follows focus off"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "chromium",
+   "row": "R4-38",
+   "step": "copy_mark",
+   "spoken": [
+    "copy start mark set"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "chromium",
+   "row": "R4-38",
+   "step": "to_mark",
+   "spoken": [
+    "moved to start mark, main landmark heading level 1 Parity Heading"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    85
+   ],
+   "first_ms": 85
+  },
+  {
+   "target": "chromium",
+   "row": "R4-36",
+   "step": "tab to Name field",
+   "spoken": [
+    "focus mode, Name, edit",
+    "alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "first_ms": null,
+   "detail": "focus entered text field"
+  },
+  {
+   "target": "chromium",
+   "row": "R4-36",
+   "step": "text field: object.current",
+   "spoken": [
+    "Name, edit, alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "chromium",
+   "row": "R4-36",
+   "step": "text field: cur_line",
+   "spoken": [
+    "Name edit alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "chromium",
+   "row": "R4-36",
+   "step": "text field: next_word",
+   "spoken": [
+    "alpha"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "chromium",
+   "row": "R4-36",
+   "step": "tab to Notes field",
+   "spoken": [
+    "Notes, edit",
+    "alpha bravo\ncharlie delta\necho foxtrot"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "first_ms": null,
+   "detail": "focus entered textarea"
+  },
+  {
+   "target": "chromium",
+   "row": "R4-36",
+   "step": "textarea: object.current",
+   "spoken": [
+    "Notes, edit"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "chromium",
+   "row": "R4-36",
+   "step": "textarea: cur_line",
+   "spoken": [
+    "edit alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "chromium",
+   "row": "R4-36",
+   "step": "textarea: next_line",
+   "spoken": [
+    "charlie delta"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "chromium",
+   "row": "R4-36",
+   "step": "textarea: where",
+   "spoken": [
+    "line 8, column 1"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    84
+   ],
+   "first_ms": 84
+  },
+  {
+   "target": "chromium",
+   "row": "R4-12",
+   "step": "desktop: object.current",
+   "spoken": [
+    "desktop"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  }
+ ],
+ "load": "1.53 3.35 4.53 4/2851 1879516",
+ "governor": "powersave",
+ "reader": "/tmp/gorca-s17f-target/release/gorca",
+ "date": "2026-12-20T01:36:32Z"
+}

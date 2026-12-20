@@ -1,0 +1,108 @@
+== private session ==
+GORCA_HARNESS_DIR=/tmp/gorca-h.XQc3u0
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.XQc3u0/run/bus
+DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/gorca-h.XQc3u0/run/system-bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.XQc3u0/run/at-spi/bus,guid=1fcb95996ce062a7ae9946d66b273e7a
+GORCA_A11Y_BUS_ADDRESS=unix:path=/tmp/gorca-h.XQc3u0/run/at-spi/bus,guid=1fcb95996ce062a7ae9946d66b273e7a
+XDG_RUNTIME_DIR=/tmp/gorca-h.XQc3u0/run
+HOME=/tmp/gorca-h.XQc3u0/home
+TMPDIR=/tmp/gorca-h.XQc3u0/tmp
+WAYLAND_DISPLAY=gorca-wl-3239412-3564
+GORCA_SHELL_PID=3239509
+GORCA_SHELL_LOG=/tmp/gorca-h.XQc3u0/log/shell.log
+== private shell world ==
+load=1.59 2.03 2.88 5/2820 3240164
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.XQc3u0/run/bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.XQc3u0/run/at-spi/bus,guid=1fcb95996ce062a7ae9946d66b273e7a
+XDG_RUNTIME_DIR=/tmp/gorca-h.XQc3u0/run
+WAYLAND_DISPLAY=gorca-wl-3239412-3564
+GORCA_SHELL_PID=3239509
+GORCA_SHELL_LOG=/tmp/gorca-h.XQc3u0/log/shell.log
+GORCA_HARNESS_DIR=/tmp/gorca-h.XQc3u0
+GORCA_M7_CBUS=unix:path=/tmp/gorca-h.XQc3u0/run/bus
+GORCA cur_line ['no focus', 'Astral Probe — Mozilla Firefox, panel', 'Astral Probe, document', 'browse mode']
+GORCA top ['blank']
+GORCA next_line 1 ['heading level 1 Astral Probe']
+GORCA next_line 2 ['start alpha']
+GORCA next_line 3 ['a😀b']
+GORCA next_line 4 ['tail omega']
+ATSPI_APPS ['gnome-shell', 'ibus-extension-gtk3', 'Firefox'] NODES 121
+SHAPE_NODE 4 section '' len= 0 ifaces= ['Hypertext', 'Text'] text= ''
+SHAPE_NODE 4 section '' len= 0 ifaces= ['Hypertext', 'Text'] text= ''
+SHAPE_NODE 4 section '' len= 4 ifaces= ['Hypertext', 'Text'] text= '￼￼￼￼'
+SHAPE_NODE 5 document web 'Astral Probe' len= 4 ifaces= ['Hypertext', 'Text'] text= '￼￼￼￼'
+TARGET_NODE 6 paragraph '' len= 11 text= 'start alpha'
+TARGET_NODE 6 paragraph '' len= 4 text= 'a😀\ufeffb'
+TARGET_NODE 6 paragraph '' len= 10 text= 'tail omega'
+SHAPE_NODE 5 document web 'New Tab' len= 1 ifaces= ['Hypertext', 'Text'] text= '￼'
+SHAPE_NODE 6 section '' len= 1 ifaces= ['Hypertext', 'Text'] text= '￼'
+SHAPE_NODE 7 section '' len= 4 ifaces= ['Hypertext', 'Text'] text= '￼￼￼￼'
+SHAPE_NODE 10 section '' len= 14 ifaces= ['Hypertext', 'Text'] text= 'Search the web'
+SHAPE_NODE 9 section '' len= 1 ifaces= ['Hypertext', 'Text'] text= '￼'
+SHAPE_NODE 11 section '' len= 2 ifaces= ['Hypertext', 'Text'] text= '￼￼'
+SHAPE_NODE 13 section '' len= 9 ifaces= ['Hypertext', 'Text'] text= 'Wikipedia'
+SHAPE_NODE 11 section '' len= 2 ifaces= ['Hypertext', 'Text'] text= '￼￼'
+SHAPE_NODE 13 section '' len= 7 ifaces= ['Hypertext', 'Text'] text= 'YouTube'
+SHAPE_NODE 11 section '' len= 2 ifaces= ['Hypertext', 'Text'] text= '￼￼'
+SHAPE_NODE 13 section '' len= 6 ifaces= ['Hypertext', 'Text'] text= 'Reddit'
+SHAPE_NODE 11 section '' len= 2 ifaces= ['Hypertext', 'Text'] text= '￼￼'
+SHAPE_NODE 13 section '' len= 19 ifaces= ['Hypertext', 'Text'] text= 'Add-ons for Firefox'
+SHAPE_NODE 11 section '' len= 1 ifaces= ['Hypertext', 'Text'] text= '￼'
+SHAPE_NODE 13 section '' len= 12 ifaces= ['Hypertext', 'Text'] text= 'Add Shortcut'
+SHAPE_NODE 9 section '' len= 1 ifaces= ['Hypertext', 'Text'] text= '￼'
+SHAPE_NODE 10 section '' len= 1 ifaces= ['Hypertext', 'Text'] text= '￼'
+SHAPE_NODE 11 section '' len= 1 ifaces= ['Hypertext', 'Text'] text= '￼'
+SHAPE_NODE 12 section '' len= 0 ifaces= ['Hypertext', 'Text'] text= ''
+SHAPE_NODE 9 section '' len= 1 ifaces= ['Hypertext', 'Text'] text= '￼'
+SHAPE_NODE 10 section '' len= 1 ifaces= ['Hypertext', 'Text'] text= '￼'
+SHAPE_NODE 11 section '' len= 1 ifaces= ['Hypertext', 'Text'] text= '￼'
+SHAPE_NODE 12 section '' len= 0 ifaces= ['Hypertext', 'Text'] text= ''
+SHAPE_NODE 9 section '' len= 1 ifaces= ['Hypertext', 'Text'] text= '￼'
+SHAPE_NODE 11 section '' len= 1 ifaces= ['Hypertext', 'Text'] text= '￼'
+RAW_NODE paragraph '' path= /org/a11y/atspi/accessible/88
+RAW_NODE paragraph '' path= /org/a11y/atspi/accessible/89
+RAW_NODE paragraph '' path= /org/a11y/atspi/accessible/90
+RAW_NODE paragraph '' path= /org/a11y/atspi/accessible/88
+RAW_GSO paragraph off= 0 -> ('start alpha', 0, 11)
+RAW_GSO paragraph off= 1 -> ('start alpha', 0, 11)
+RAW_GSO paragraph off= 2 -> ('start alpha', 0, 11)
+RAW_GSO paragraph off= 3 -> ('start alpha', 0, 11)
+RAW_GSO paragraph off= 4 -> ('start alpha', 0, 11)
+RAW_GSO paragraph off= 5 -> ('start alpha', 0, 11)
+RAW_GSO paragraph off= 6 -> ('start alpha', 0, 11)
+RAW_GSO paragraph off= 7 -> ('start alpha', 0, 11)
+RAW_GSO paragraph off= 8 -> ('start alpha', 0, 11)
+RAW_GSO paragraph off= 9 -> ('start alpha', 0, 11)
+RAW_GSO paragraph off= 10 -> ('start alpha', 0, 11)
+RAW_GSO paragraph off= 11 -> ('start alpha', 0, 11)
+RAW_GSO paragraph off= 12 -> ('', 0, 0)
+RAW_GSO paragraph off= 13 -> ('', 0, 0)
+RAW_NODE paragraph '' path= /org/a11y/atspi/accessible/89
+RAW_GSO paragraph off= 0 -> ('a😀\ufeffb', 0, 4)
+RAW_GSO paragraph off= 1 -> ('a😀\ufeffb', 0, 4)
+RAW_GSO paragraph off= 2 -> ('a😀\ufeffb', 0, 4)
+RAW_GSO paragraph off= 3 -> ('a😀\ufeffb', 0, 4)
+RAW_GSO paragraph off= 4 -> ('a😀\ufeffb', 0, 4)
+RAW_GSO paragraph off= 5 -> ('', 0, 0)
+RAW_GSO paragraph off= 6 -> ('', 0, 0)
+RAW_NODE paragraph '' path= /org/a11y/atspi/accessible/90
+RAW_GSO paragraph off= 0 -> ('tail omega', 0, 10)
+RAW_GSO paragraph off= 1 -> ('tail omega', 0, 10)
+RAW_GSO paragraph off= 2 -> ('tail omega', 0, 10)
+RAW_GSO paragraph off= 3 -> ('tail omega', 0, 10)
+RAW_GSO paragraph off= 4 -> ('tail omega', 0, 10)
+RAW_GSO paragraph off= 5 -> ('tail omega', 0, 10)
+RAW_GSO paragraph off= 6 -> ('tail omega', 0, 10)
+RAW_GSO paragraph off= 7 -> ('tail omega', 0, 10)
+RAW_GSO paragraph off= 8 -> ('tail omega', 0, 10)
+RAW_GSO paragraph off= 9 -> ('tail omega', 0, 10)
+RAW_GSO paragraph off= 10 -> ('tail omega', 0, 10)
+RAW_GSO paragraph off= 11 -> ('', 0, 0)
+RAW_GSO paragraph off= 12 -> ('', 0, 0)
+GORCA say_all ['heading level 1 Astral Probe', 'start alpha', 'a😀b', 'tail omega']
+GECKO_ASTRAL: 5 checks, 0 failed
+CHECK PASS launch Firefox Astral Probe window mapped and focused
+CHECK PASS document next_line reaches tail omega after emoji line lines traversed=4
+CHECK PASS document next_line has no error/stall error_words=('not responding', 'review unavailable', 'layout unavailable', 'cannot move', 'cannot activate', 'no editable', 'no location', 'start mark is gone', 'no selection')
+CHECK PASS say_all covers start alpha .. tail omega without error chunks=4
+CHECK PASS spoken text has no U+FEFF 'heading level 1 astral probe start alpha a😀b tail omega'

@@ -1,0 +1,87 @@
+{
+  "gate": "H7",
+  "status": "PASS",
+  "detail": "CLI + daemon bundles private, redacted, never include presentation; journal captured",
+  "data": {
+    "cargo_rc": 0,
+    "cargo_test_ok": true,
+    "diag_rc": 0,
+    "presentation_flag_rc": 2,
+    "cli_scan": {
+      "hits": [],
+      "forbidden_entries": [],
+      "positive": true,
+      "crash_entries": [
+        "crash/report-20261219T101112Z-42.toml"
+      ],
+      "manifest_presentation_false": true,
+      "manifest_created_by": true,
+      "manifest_journal_true": true,
+      "no_presentation_entry": true,
+      "bundle_mode": 384,
+      "dir_mode": 448,
+      "entries_all_0600": true
+    },
+    "cli_entries": [
+      "manifest.toml",
+      "config/gorca.toml",
+      "config/keymap.toml",
+      "versions.toml",
+      "state/session.toml",
+      "state/counters.toml",
+      "crash/report-20261219T101112Z-42.toml",
+      "extensions.toml",
+      "journal/gorca.log"
+    ],
+    "cli_journal": "2026-12-19 gorca: password=<secret>\n2026-12-19 gorca: Authorization: <secret>\n2026-12-19 gorca: {\"password\": <secret>, \"token\": <secret>}\n2026-12-19 gorca: healthy line kept\n",
+    "daemon_scan": {
+      "hits": [],
+      "forbidden_entries": [],
+      "positive": true,
+      "crash_entries": [
+        "crash/report-20261219T120000Z-99.toml"
+      ],
+      "manifest_presentation_false": true,
+      "manifest_created_by": true,
+      "manifest_journal_true": true,
+      "no_presentation_entry": true,
+      "bundle_mode": 384,
+      "dir_mode": 448,
+      "entries_all_0600": true
+    },
+    "daemon_entries": [
+      "manifest.toml",
+      "config/gorca.toml",
+      "config/keymap.toml",
+      "versions.toml",
+      "state/session.toml",
+      "state/counters.toml",
+      "crash/report-20261219T120000Z-99.toml",
+      "extensions.toml",
+      "journal/gorca.log"
+    ],
+    "daemon_journal": "2026-12-19 gorca: password=<secret>\n2026-12-19 gorca: Authorization: <secret>\n2026-12-19 gorca: {\"password\": <secret>, \"token\": <secret>}\n2026-12-19 gorca: healthy line kept\n",
+    "checks": {
+      "cli_default_diag_ok": true,
+      "cli_rejects_presentation_flag": true,
+      "cli_bundle_positive_entries": true,
+      "cli_bundle_no_presentation": true,
+      "cli_bundle_private_modes": true,
+      "cli_bundle_no_secret_or_presentation_leaks": true,
+      "cli_bundle_redacts_and_keeps_journal": true,
+      "cli_bundle_redacts_home": true,
+      "cli_bundle_invokes_journalctl": true,
+      "daemon_fakeapp_focus_spoken": true,
+      "daemon_say_all_spoken": true,
+      "daemon_diag_bundle_written": true,
+      "daemon_bundle_positive_entries": true,
+      "daemon_bundle_no_presentation": true,
+      "daemon_bundle_private_modes": true,
+      "daemon_bundle_no_secret_or_presentation_leaks": true,
+      "daemon_bundle_redacts_and_keeps_journal": true,
+      "daemon_bundle_redacts_home": true,
+      "daemon_bundle_invokes_journalctl": true,
+      "cargo_diag_tests": true
+    }
+  }
+}

@@ -1,0 +1,51 @@
+diff --git a/tests/parity/r4_run.py b/tests/parity/r4_run.py
+index 0ab66518..37d97864 100755
+--- a/tests/parity/r4_run.py
++++ b/tests/parity/r4_run.py
+@@ -47,10 +47,11 @@ ERROR_WORDS = ("not responding", "review unavailable", "layout unavailable", "ca
+ 
+ 
+ class Rig(W.Rig):
+-    def __init__(self, out, gorca, pointer=False, rows=None):
++    def __init__(self, out, gorca, pointer=False, rows=None, target=""):
+         super().__init__(out, gorca)
+         self.pointer = pointer
+         self.rows = set(rows or [])
++        self.target = target
+         self.results = []
+ 
+     def start_daemon(self):
+@@ -59,12 +60,17 @@ class Rig(W.Rig):
+         cfg = os.path.join(self.out, "gorca.toml")
+         if not os.path.exists(cfg):
+             with open(cfg, "w") as f:
+-                # Auto-read on load (default true) advances the browse cursor through the page
+-                # while the harness waits for the browser window to settle, so a browser's
+-                # first Document command would start at whatever line the reading reached.
+-                # The R4 rows test deterministic review navigation, so disable auto-read.
+-                f.write('schema = 6\n[keyboard]\npreset = "nvda"\nlayout = "desktop"\n'
+-                        '[browse]\nsay_all_on_load = false\n')
++                # Chromium focuses the document root on load, so the default
++                # `browse.say_all_on_load = true` auto-read advances the browse cursor to the
++                # last line while the harness waits for the window to settle; the first R4
++                # Document `cur_line` would then start there (product behavior per ADR-0035
++                # §2.3, not a cursor bug). Firefox does not auto-read in the same timing, so
++                # only Chromium gets the deterministic-config override; other targets keep
++                # the shipped default.
++                cfg_text = 'schema = 6\n[keyboard]\npreset = "nvda"\nlayout = "desktop"\n'
++                if self.target == "chromium":
++                    cfg_text += '[browse]\nsay_all_on_load = false\n'
++                f.write(cfg_text)
+         args = [self.gorca, "--speech=ssip", "--ssip-socket=" + self.ssip.path,
+                 "--impersonate-orca", "--no-probe",
+                 "--config=" + cfg]
+@@ -939,7 +945,8 @@ def main():
+             "AT_SPI_BUS_ADDRESS", ""):
+         sys.exit("r4_run: refusing to run outside a private session")
+     rows = [r for r in args.rows.split(",") if r]
+-    rig = Rig(out, os.path.abspath(args.gorca), pointer=args.pointer, rows=rows)
++    rig = Rig(out, os.path.abspath(args.gorca), pointer=args.pointer, rows=rows,
++              target=args.target)
+     os.environ.setdefault("P1_LOG", os.environ.get("P3_LOG", "warn,gorca_core::present=info"))
+     rig.start_daemon()
+     time.sleep(2.5)

@@ -1,0 +1,733 @@
+{
+ "steps": [
+  {
+   "step": "launch GTK4 fixture + focus",
+   "ok": true,
+   "status": "PASS",
+   "detail": "",
+   "spoken": []
+  },
+  {
+   "step": "clipboard readback after review.copy",
+   "ok": true,
+   "status": "PASS",
+   "detail": "err= len=39 text='Name entry edit alpha bravo\\nalpha bravo'",
+   "spoken": [
+    "copied"
+   ]
+  },
+  {
+   "step": "clipboard_content",
+   "value": "Name entry edit alpha bravo\nalpha bravo",
+   "ok": true
+  },
+  {
+   "step": "to_mark after move",
+   "ok": true,
+   "status": "PASS",
+   "detail": "",
+   "spoken": [
+    "moved to start mark, Name entry edit alpha bravo"
+   ]
+  },
+  {
+   "step": "text-object clipboard readback",
+   "ok": true,
+   "status": "PASS",
+   "detail": "len=7 text='alpha b' err=",
+   "spoken": [
+    "copied"
+   ]
+  },
+  {
+   "step": "route_to_review from object navigator",
+   "ok": true,
+   "status": "PASS",
+   "detail": "silent success allowed",
+   "spoken": [
+    "Mouse moved"
+   ]
+  },
+  {
+   "step": "pointer moved onto the button (say_position)",
+   "ok": true,
+   "status": "PASS",
+   "detail": "",
+   "spoken": [
+    "window, 266, 234"
+   ]
+  },
+  {
+   "step": "left_click delivered to GTK button (R3 wall ms)",
+   "ok": true,
+   "status": "PASS",
+   "detail": "key_to_button_delta_ms=6.03",
+   "spoken": [
+    "Left click",
+    "Activate me, button"
+   ]
+  },
+  {
+   "step": "R3_left_click_wall_ms",
+   "value": 6.03,
+   "ok": true
+  },
+  {
+   "step": "review.activate AT-SPI action delivered (R3 wall ms)",
+   "ok": true,
+   "status": "PASS",
+   "detail": "key_to_button_delta_ms=295.01",
+   "spoken": []
+  },
+  {
+   "step": "R3_activate_wall_ms",
+   "value": 295.01,
+   "ok": true
+  },
+  {
+   "step": "review_to_pointer hit test",
+   "ok": true,
+   "status": "PASS",
+   "detail": "",
+   "spoken": [
+    "Activate me, label"
+   ]
+  },
+  {
+   "step": "lock toggle on/off",
+   "ok": true,
+   "status": "PASS",
+   "detail": "",
+   "spoken": [
+    "Left button locked",
+    "Left button unlocked"
+   ]
+  },
+  {
+   "step": "launch CH4 secret fixture + focus",
+   "ok": true,
+   "status": "PASS",
+   "detail": "",
+   "spoken": []
+  },
+  {
+   "step": "CH4 secret review/marks/clipboard canary absent",
+   "ok": true,
+   "status": "PASS",
+   "detail": "clipboard_len=40 clip_err= speech_hit=False clipboard_hit=False",
+   "spoken": [
+    "Parity Secret Close button\nVisible alpha"
+   ]
+  },
+  {
+   "step": "CH4_secret_clipboard",
+   "value": "Parity Secret Close button\nVisible alpha",
+   "ok": true
+  },
+  {
+   "step": "CH4 helper world canary scan",
+   "ok": true,
+   "status": "PASS",
+   "detail": "hits=[]",
+   "spoken": []
+  }
+ ],
+ "r4": [
+  {
+   "target": "helper",
+   "row": "R4-38",
+   "step": "enter review (object.current)",
+   "spoken": [
+    "Name entry, edit, alpha bravo",
+    "Name entry, edit, alpha bravo",
+    "Parity Helper"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    8,
+    44,
+    127
+   ],
+   "first_ms": 8
+  },
+  {
+   "target": "helper",
+   "row": "R4-38",
+   "step": "setup: mode_next -> screen review (#2)",
+   "spoken": [
+    "screen review, Name entry edit alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "first_ms": null,
+   "detail": "review kind set to screen before the row"
+  },
+  {
+   "target": "helper",
+   "row": "R4-38",
+   "step": "screen: cur_line",
+   "spoken": [
+    "Name entry edit alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    1
+   ],
+   "first_ms": 1
+  },
+  {
+   "target": "helper",
+   "row": "R4-38",
+   "step": "copy_mark",
+   "spoken": [
+    "copy start mark set"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "helper",
+   "row": "R4-38",
+   "step": "next_line",
+   "spoken": [
+    "alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "helper",
+   "row": "R4-38",
+   "step": "end_of_line",
+   "spoken": [
+    "o"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "helper",
+   "row": "R4-38",
+   "step": "copy through helper",
+   "spoken": [
+    "copied"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    47
+   ],
+   "first_ms": 47
+  },
+  {
+   "target": "helper",
+   "row": "R4-38",
+   "step": "to_mark",
+   "spoken": [
+    "moved to start mark, Name entry edit alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    84
+   ],
+   "first_ms": 84
+  },
+  {
+   "target": "helper",
+   "row": "R4-38",
+   "step": "setup: mode_next -> object review (#1)",
+   "spoken": [
+    "object review, Name entry, edit, alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "first_ms": null,
+   "detail": "review kind set to object before the row"
+  },
+  {
+   "target": "helper",
+   "row": "R4-38",
+   "step": "seek: Name entry",
+   "spoken": [
+    "Name entry, edit, alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "first_ms": null,
+   "detail": "object.current already on target"
+  },
+  {
+   "target": "helper",
+   "row": "R4-38",
+   "step": "text: cur_line",
+   "spoken": [
+    "alpha bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    3
+   ],
+   "first_ms": 3
+  },
+  {
+   "target": "helper",
+   "row": "R4-38",
+   "step": "text: copy_mark",
+   "spoken": [
+    "copy start mark set"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    44
+   ],
+   "first_ms": 44
+  },
+  {
+   "target": "helper",
+   "row": "R4-38",
+   "step": "text: next_word",
+   "spoken": [
+    "bravo"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "helper",
+   "row": "R4-38",
+   "step": "text: copy",
+   "spoken": [
+    "copied"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    47
+   ],
+   "first_ms": 47
+  },
+  {
+   "target": "helper",
+   "row": "R4-39",
+   "step": "seek: Activate me (+2 next_in_flow)",
+   "spoken": [
+    "Activate me, button"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "first_ms": null,
+   "detail": "navigated via object.next_in_flow"
+  },
+  {
+   "target": "helper",
+   "row": "R4-39",
+   "step": "mouse.route_to_review",
+   "spoken": [
+    "Mouse moved"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    55
+   ],
+   "first_ms": 55
+  },
+  {
+   "target": "helper",
+   "row": "R4-39",
+   "step": "mouse.say_position",
+   "spoken": [
+    "window, 266, 234"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    86
+   ],
+   "first_ms": 86
+  },
+  {
+   "target": "helper",
+   "row": "R4-39",
+   "step": "mouse.left_click at routed pointer",
+   "spoken": [
+    "Left click",
+    "Activate me, button"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2,
+    7
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "helper",
+   "row": "R4-39",
+   "step": "re-enter review",
+   "spoken": [
+    "Activate me, button"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "helper",
+   "row": "R4-39",
+   "step": "setup: mode_next -> object review (#2)",
+   "spoken": [
+    "object review, Activate me, button"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "first_ms": null,
+   "detail": "review kind set to object before the row"
+  },
+  {
+   "target": "helper",
+   "row": "R4-39",
+   "step": "seek: Activate me",
+   "spoken": [
+    "Activate me, button"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "first_ms": null,
+   "detail": "object.current already on target"
+  },
+  {
+   "target": "helper",
+   "row": "R4-39",
+   "step": "review.activate on button",
+   "spoken": [],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [],
+   "first_ms": null
+  },
+  {
+   "target": "helper",
+   "row": "R4-39",
+   "step": "mouse.review_to_pointer",
+   "spoken": [
+    "Activate me, label"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    52
+   ],
+   "first_ms": 52
+  },
+  {
+   "target": "helper",
+   "row": "R4-40",
+   "step": "left_lock_toggle on",
+   "spoken": [
+    "Left button locked"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    47
+   ],
+   "first_ms": 47
+  },
+  {
+   "target": "helper",
+   "row": "R4-40",
+   "step": "left_lock_toggle off",
+   "spoken": [
+    "Left button unlocked"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    46
+   ],
+   "first_ms": 46
+  },
+  {
+   "target": "helper",
+   "row": "R4-33",
+   "step": "secret: cur_line",
+   "spoken": [
+    "Password field password edit"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "helper",
+   "row": "R4-33",
+   "step": "secret: next_line",
+   "spoken": [
+    "visible line"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "helper",
+   "row": "R4-33",
+   "step": "secret: top",
+   "spoken": [
+    "Parity Secret Close button"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "helper",
+   "row": "R4-33",
+   "step": "secret: bottom",
+   "spoken": [
+    "Visible omega"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "helper",
+   "row": "R4-33",
+   "step": "secret: top before mark",
+   "spoken": [
+    "Parity Secret Close button"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    44
+   ],
+   "first_ms": 44
+  },
+  {
+   "target": "helper",
+   "row": "R4-33",
+   "step": "secret: copy_mark",
+   "spoken": [
+    "copy start mark set"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "helper",
+   "row": "R4-33",
+   "step": "secret: next_line",
+   "spoken": [
+    "Visible alpha"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "helper",
+   "row": "R4-33",
+   "step": "secret: end_of_line",
+   "spoken": [
+    "a"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    44
+   ],
+   "first_ms": 44
+  },
+  {
+   "target": "helper",
+   "row": "R4-33",
+   "step": "secret: copy",
+   "spoken": [
+    "copied"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    48
+   ],
+   "first_ms": 48
+  },
+  {
+   "target": "helper",
+   "row": "R4-33",
+   "step": "secret: say_all",
+   "spoken": [],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [],
+   "first_ms": null
+  }
+ ],
+ "load": "5.66 6.50 5.31 3/2818 1122522",
+ "governor": "powersave",
+ "reader": "/tmp/gorca-s17f-helper/rs-a",
+ "date": "2026-12-20T01:04:58Z"
+}

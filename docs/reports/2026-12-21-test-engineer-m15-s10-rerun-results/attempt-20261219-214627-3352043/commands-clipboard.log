@@ -1,0 +1,26 @@
+### command: cargo test -p gorca-core --lib --offline commands::tests::clipboard:: -- --test-threads=1 --nocapture
+### snapshot: /tmp/gorca-te-s10-src.NMOxix
+### private_session=1
+### harness_dir=/tmp/gorca-h.wSg11D
+### started: 2026-12-19T21:53:53+03:00
+### load: 3.59 5.40 5.83 2/2572 3375268
+
+    Finished `test` profile [unoptimized] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-te-s10-target.94yX0V/debug/deps/gorca_core-82319b18b2039a8d)
+
+running 8 tests
+test commands::tests::clipboard::a_failed_or_silent_write_reports_per_editing_announce_clipboard ... ok
+test commands::tests::clipboard::a_hung_write_fails_at_the_deadline_and_frees_the_queue ... ok
+test commands::tests::clipboard::extension_copy_effects_go_through_the_queue_and_not_speech ... ok
+test commands::tests::clipboard::info_clipboard_handles_empty_failed_and_timed_out_reads ... ok
+test commands::tests::clipboard::info_clipboard_reads_through_the_queue_and_the_text_is_never_kept_or_shown ... ok
+test commands::tests::clipboard::info_clipboard_speaks_a_long_clipboard_as_a_summary_and_twice_in_full ... ok
+test commands::tests::clipboard::one_read_and_one_write_share_the_queue_and_the_newer_request_wins ... ok
+test commands::tests::clipboard::speech_copy_last_refuses_a_sensitive_utterance_and_copies_a_plain_one ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 1497 filtered out; finished in 0.01s
+
+
+### exit: 0
+### finished: 2026-12-19T21:53:53+03:00
+### load: 3.59 5.40 5.83 3/2572 3375293

@@ -1,0 +1,7 @@
+MESA: warning: Support for this platform is experimental with Xe KMD, bug reports may be ignored.
+
+(gorca-settings:2132604): Gtk-WARNING **: 16:03:43.895: Tried to remove non-child 0x1f601640
+
+(gorca-settings:2132604): Gtk-WARNING **: 16:03:43.897: Tried to remove non-child 0x20090dc0
+
+(gorca-settings:2132604): Gtk-WARNING **: 16:03:43.898: Tried to remove non-child 0x1f472fb0

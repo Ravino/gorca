@@ -1,0 +1,107 @@
+   Compiling gorca-i18n v0.0.0 (<repo>/crates/gorca-i18n)
+    Checking gorca-cpu v0.0.0 (<repo>/crates/gorca-cpu)
+   Compiling gorca-diag v0.0.0 (<repo>/crates/gorca-diag)
+    Checking gorca-plugin-sched v0.0.0 (<repo>/crates/gorca-plugin-sched)
+   Compiling gorca-daemon v0.0.0 (<repo>/crates/gorca-daemon)
+    Checking gorca-bench-mirror v0.0.0 (<repo>/crates/gorca-bench-mirror)
+    Checking xtask v0.0.0 (<repo>/xtask)
+    Checking gorca-model v0.0.0 (<repo>/crates/gorca-model)
+    Checking gorca-ext-api v0.0.0 (<repo>/crates/gorca-ext-api)
+    Checking gorca-config v0.0.0 (<repo>/crates/gorca-config)
+    Checking ext-vte v0.0.0 (<repo>/extensions/ext-vte)
+    Checking ext-gnome-shell v0.0.0 (<repo>/extensions/ext-gnome-shell)
+    Checking ext-test v0.0.0 (<repo>/extensions/ext-test)
+    Checking gorca-rt v0.0.0 (<repo>/crates/gorca-rt)
+    Checking gorca-fuse v0.0.0 (<repo>/crates/gorca-fuse)
+    Checking gorca-graph v0.0.0 (<repo>/crates/gorca-graph)
+    Checking gorca-text v0.0.0 (<repo>/crates/gorca-text)
+    Checking gorca-present-ir v0.0.0 (<repo>/crates/gorca-present-ir)
+    Checking gorca-sem-atspi v0.0.0 (<repo>/crates/gorca-sem-atspi)
+    Checking gorca-present v0.0.0 (<repo>/crates/gorca-present)
+error: this let-binding has unit value
+  --> crates/gorca-graph/src/export.rs:49:13
+   |
+49 | /             let _ = writeln!(
+50 | |                 out,
+51 | |                 "{{\"kind\":\"edge\",\"from\":{i},\"to\":{},\"edge\":\"{}\"}}",
+52 | |                 snapshot.edge_targets[e],
+53 | |                 snapshot.edge_kinds[e].name()
+54 | |             )?;
+   | |_______________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#let_unit_value
+   = note: `-D clippy::let-unit-value` implied by `-D warnings`
+   = help: to override `-D warnings` add `#[allow(clippy::let_unit_value)]`
+help: omit the `let` binding
+   |
+49 -             let _ = writeln!(
+49 +             writeln!(
+   |
+
+error: matching over `()` is more explicit
+  --> crates/gorca-graph/src/export.rs:49:17
+   |
+49 |             let _ = writeln!(
+   |                 ^ help: use `()` instead of `_`: `()`
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#ignored_unit_patterns
+   = note: `-D clippy::ignored-unit-patterns` implied by `-D warnings`
+   = help: to override `-D warnings` add `#[allow(clippy::ignored_unit_patterns)]`
+
+error: borrow as raw pointer
+  --> crates/gorca-graph/src/keys.rs:39:18
+   |
+39 |         let a = (&b as *const [u8; 16] as usize as u128).rotate_left(37);
+   |                  ^^^^^^^^^^^^^^^^^^^^^ help: try: `&raw const b`
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#borrow_as_ptr
+   = note: `-D clippy::borrow-as-ptr` implied by `-D warnings`
+   = help: to override `-D warnings` add `#[allow(clippy::borrow_as_ptr)]`
+
+error: adding items after statements is confusing, since items exist from the start of the scope
+   --> crates/gorca-graph/src/privacy.rs:126:5
+    |
+126 | /     const KEYS: &[&str] = &[
+127 | |         "password", "passwd", "secret", "token", "api_key", "api-key", "apikey", "auth", "bearer",
+128 | |     ];
+    | |______^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#items_after_statements
+    = note: `-D clippy::items-after-statements` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::items_after_statements)]`
+
+error: this `let...else` may be rewritten with the `?` operator
+  --> crates/gorca-graph/src/stable.rs:96:13
+   |
+96 | /             let Some(parent) = provider.parent(cur) else {
+97 | |                 return None;
+98 | |             };
+   | |______________^ help: replace it with: `let parent = provider.parent(cur)?;`
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#question_mark
+   = note: `-D clippy::question-mark` implied by `-D warnings`
+   = help: to override `-D warnings` add `#[allow(clippy::question_mark)]`
+
+error: this `impl` can be derived
+   --> crates/gorca-graph/src/types.rs:366:1
+    |
+366 | / impl Default for NodeInfo<'_> {
+367 | |     fn default() -> Self {
+368 | |         Self {
+369 | |             role: 0,
+...   |
+381 | | }
+    | |_^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#derivable_impls
+    = note: `-D clippy::derivable-impls` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::derivable_impls)]`
+help: replace the manual implementation with a derive attribute
+    |
+348 + #[derive(Default)]
+349 | pub struct NodeInfo<'a> {
+    |
+
+error: could not compile `gorca-graph` (lib) due to 6 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `gorca-graph` (lib test) due to 6 previous errors

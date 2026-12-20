@@ -1,0 +1,22 @@
+{
+  "gate": "H4",
+  "status": "PASS",
+  "detail": "config tests green + first-save .bak-v1 covered",
+  "data": {
+    "cargo_rc": 0,
+    "backup_cargo_rc": 0,
+    "matrix": {
+      "absent": "started, clean stop",
+      "v1-full.toml": "started, clean stop",
+      "v2.toml": "started, clean stop",
+      "future.toml": "started, clean stop",
+      "schema-zero.toml": "started, clean stop",
+      "broken.toml": "started, clean stop",
+      "binary.toml": "started, clean stop",
+      "crlf.toml": "started, clean stop",
+      "oversize.toml": "started, clean stop",
+      "huge-key.toml": "started, clean stop"
+    },
+    "backup_coverage": "first-save .bak-v1 + schema=2 in gorca-daemon config_task test (run above)"
+  }
+}

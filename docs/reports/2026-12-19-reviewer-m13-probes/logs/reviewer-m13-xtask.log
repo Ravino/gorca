@@ -1,0 +1,14 @@
+== deps
+entry rule: ok (only gorca-fuse uses `entry_unmasked`)
+xtask strings: ok (560 literals, 164 allowed)
+legacy rule: ok (no use of a legacy API; no allowlist)
+host feature rule: ok (only gorca-present may enable `gorca-present-ir/host`)
+secret rule: ok (secrecy is asked through NodeSnapshot::is_sensitive / is_secret_entry only)
+rc=0
+== strings
+xtask strings: ok (560 literals, 164 allowed)
+rc=0
+== legacy
+legacy rule: ok (no use of a legacy API; no allowlist)
+host feature rule: ok (only gorca-present may enable `gorca-present-ir/host`)
+rc=0

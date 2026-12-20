@@ -1,0 +1,60 @@
+   Compiling thiserror v2.0.21
+   Compiling enumflags2 v0.7.12
+   Compiling rustix v1.1.6
+   Compiling concurrent-queue v2.5.0
+   Compiling regex-syntax v0.8.11
+   Compiling uuid v1.28.0
+   Compiling gorca-i18n v0.0.0 (/tmp/gorca-r10rc-src/crates/gorca-i18n)
+   Compiling zvariant v5.15.0
+   Compiling async-channel v2.5.0
+   Compiling async-executor v1.14.0
+   Compiling blocking v1.7.0
+   Compiling gorca-model v0.0.0 (/tmp/gorca-r10rc-src/crates/gorca-model)
+   Compiling gorca-ext-api v0.0.0 (/tmp/gorca-r10rc-src/crates/gorca-ext-api)
+   Compiling gorca-config v0.0.0 (/tmp/gorca-r10rc-src/crates/gorca-config)
+   Compiling regex-automata v0.4.18
+   Compiling gorca-rt v0.0.0 (/tmp/gorca-r10rc-src/crates/gorca-rt)
+   Compiling zbus_names v4.3.4
+   Compiling gorca-ingress v0.0.0 (/tmp/gorca-r10rc-src/crates/gorca-ingress)
+   Compiling zbus_xml v5.2.1
+   Compiling gorca-output-api v0.0.0 (/tmp/gorca-r10rc-src/crates/gorca-output-api)
+   Compiling polling v3.11.0
+   Compiling async-io v2.6.0
+   Compiling zbus-lockstep v0.5.2
+   Compiling zbus_macros v5.19.0
+   Compiling gorca-text v0.0.0 (/tmp/gorca-r10rc-src/crates/gorca-text)
+   Compiling async-signal v0.2.14
+   Compiling async-process v2.5.0
+   Compiling gorca-fuse v0.0.0 (/tmp/gorca-r10rc-src/crates/gorca-fuse)
+   Compiling gorca-graph v0.0.0 (/tmp/gorca-r10rc-src/crates/gorca-graph)
+   Compiling zbus-lockstep-macros v0.5.2
+   Compiling gorca-connector-api v0.0.0 (/tmp/gorca-r10rc-src/crates/gorca-connector-api)
+   Compiling regex v1.13.1
+   Compiling gorca-present-ir v0.0.0 (/tmp/gorca-r10rc-src/crates/gorca-present-ir)
+   Compiling atspi-common v0.14.0
+   Compiling gorca-speech v0.0.0 (/tmp/gorca-r10rc-src/crates/gorca-speech)
+   Compiling gorca-doc-source-api v0.0.0 (/tmp/gorca-r10rc-src/crates/gorca-doc-source-api)
+   Compiling gorca-present v0.0.0 (/tmp/gorca-r10rc-src/crates/gorca-present)
+   Compiling zbus v5.19.0
+   Compiling gorca-mirror v0.0.0 (/tmp/gorca-r10rc-src/crates/gorca-mirror)
+   Compiling gorca-doc v0.0.0 (/tmp/gorca-r10rc-src/crates/gorca-doc)
+   Compiling matchers v0.2.0
+   Compiling gorca-input-api v0.0.0 (/tmp/gorca-r10rc-src/crates/gorca-input-api)
+   Compiling gorca-fact-api v0.0.0 (/tmp/gorca-r10rc-src/crates/gorca-fact-api)
+   Compiling gorca-core v0.0.0 (/tmp/gorca-r10rc-src/crates/gorca-core)
+   Compiling gorca-testkit v0.0.0 (/tmp/gorca-r10rc-src/crates/gorca-testkit)
+   Compiling tracing-subscriber v0.3.23
+   Compiling tempfile v3.27.0
+   Compiling gorca-sem-atspi v0.0.0 (/tmp/gorca-r10rc-src/crates/gorca-sem-atspi)
+   Compiling gorca-dbus v0.0.0 (/tmp/gorca-r10rc-src/crates/gorca-dbus)
+   Compiling atspi v0.30.0
+   Compiling gorca-connector-atspi v0.0.0 (/tmp/gorca-r10rc-src/crates/gorca-connector-atspi)
+    Finished `release` profile [optimized] target(s) in 2m 06s
+     Running unittests src/lib.rs (/tmp/gorca-r10rc-target/release/deps/gorca_connector_atspi-f2d5a7c91a98cb79)
+
+running 2 tests
+test text::tests::wire_numbers_are_clamped_not_wrapped ... ok
+test fetch::review_tests::set_caret_clamps_pathological_offsets_to_the_text_length ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 227 filtered out; finished in 1.57s
+

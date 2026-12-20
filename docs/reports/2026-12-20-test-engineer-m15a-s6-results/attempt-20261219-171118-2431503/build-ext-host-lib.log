@@ -1,0 +1,14 @@
+### command: cargo test -p gorca-ext-host --lib --no-run --offline
+### snapshot: /tmp/gorca-te-s6-src.irlJ4d
+### private_session=1
+### harness_dir=/tmp/gorca-h.YdXftT
+### started: 2026-12-19T17:12:31+03:00
+### load: 5.15 6.85 6.77 2/2591 2438188
+
+   Compiling gorca-ext-host v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-ext-host)
+    Finished `test` profile [unoptimized] target(s) in 1.74s
+  Executable unittests src/lib.rs (/tmp/gorca-te-s6-target.RYAkVs/debug/deps/gorca_ext_host-55f89b54afb0f8f7)
+
+### exit: 0
+### finished: 2026-12-19T17:12:32+03:00
+### load: 5.15 6.85 6.77 3/2596 2438246

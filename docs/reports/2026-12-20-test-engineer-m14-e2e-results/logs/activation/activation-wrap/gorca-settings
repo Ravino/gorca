@@ -1,0 +1,3 @@
+#!/bin/sh
+printf "%s %s\n" "$$" "$*" >> <repo>/docs/reports/2026-12-20-test-engineer-m14-e2e-results/logs/activation/activation-wrap/launched.txt
+exec "<repo>/apps/gorca-settings/gorca-settings" "$@"

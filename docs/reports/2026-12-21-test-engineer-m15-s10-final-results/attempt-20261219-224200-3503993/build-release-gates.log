@@ -1,0 +1,66 @@
+### command: cargo test --release -p gorca-core --lib --offline --no-run
+### snapshot: /tmp/gorca-te-s10-src.z8Tlye
+### private_session=1
+### harness_dir=/tmp/gorca-h.9kqiAh
+### started: 2026-12-19T22:49:34+03:00
+### load: 7.59 6.72 5.40 6/2597 3533480
+
+   Compiling serde_core v1.0.229
+   Compiling syn v2.0.119
+   Compiling serde v1.0.229
+   Compiling smallvec v1.16.3
+   Compiling tokio v1.53.2
+   Compiling hashbrown v0.17.1
+   Compiling gorca-model v0.0.0 (/tmp/gorca-te-s10-src.z8Tlye/crates/gorca-model)
+   Compiling indexmap v2.14.2
+   Compiling toml_edit v0.25.17+spec-1.1.0
+   Compiling proc-macro-crate v3.5.0
+   Compiling zvariant_utils v4.2.0
+   Compiling crossbeam-utils v0.8.23
+   Compiling zcheapstr v1.1.0
+   Compiling crossbeam-queue v0.3.14
+   Compiling zvariant_derive v5.15.0
+   Compiling rustix v1.1.6
+   Compiling fastrand v2.5.0
+   Compiling futures-lite v2.6.1
+   Compiling tracing-attributes v0.1.31
+   Compiling enumflags2_derive v0.7.12
+   Compiling tokio-util v0.7.20
+   Compiling tracing v0.1.44
+   Compiling gorca-rt v0.0.0 (/tmp/gorca-te-s10-src.z8Tlye/crates/gorca-rt)
+   Compiling enumflags2 v0.7.12
+   Compiling zvariant v5.15.0
+   Compiling gorca-ingress v0.0.0 (/tmp/gorca-te-s10-src.z8Tlye/crates/gorca-ingress)
+   Compiling gorca-output-api v0.0.0 (/tmp/gorca-te-s10-src.z8Tlye/crates/gorca-output-api)
+   Compiling gorca-cpu v0.0.0 (/tmp/gorca-te-s10-src.z8Tlye/crates/gorca-cpu)
+   Compiling gorca-fuse v0.0.0 (/tmp/gorca-te-s10-src.z8Tlye/crates/gorca-fuse)
+   Compiling zbus_names v4.3.4
+   Compiling regex-automata v0.4.18
+   Compiling zbus_macros v5.19.0
+   Compiling uuid v1.28.0
+   Compiling gorca-text v0.0.0 (/tmp/gorca-te-s10-src.z8Tlye/crates/gorca-text)
+   Compiling gorca-doc-source-api v0.0.0 (/tmp/gorca-te-s10-src.z8Tlye/crates/gorca-doc-source-api)
+   Compiling serde_json v1.0.154
+   Compiling regex v1.13.1
+   Compiling gorca-connector-api v0.0.0 (/tmp/gorca-te-s10-src.z8Tlye/crates/gorca-connector-api)
+   Compiling zbus v5.19.0
+   Compiling gorca-fact-api v0.0.0 (/tmp/gorca-te-s10-src.z8Tlye/crates/gorca-fact-api)
+   Compiling gorca-present-ir v0.0.0 (/tmp/gorca-te-s10-src.z8Tlye/crates/gorca-present-ir)
+   Compiling gorca-sem-atspi v0.0.0 (/tmp/gorca-te-s10-src.z8Tlye/crates/gorca-sem-atspi)
+   Compiling gorca-present v0.0.0 (/tmp/gorca-te-s10-src.z8Tlye/crates/gorca-present)
+   Compiling gorca-speech v0.0.0 (/tmp/gorca-te-s10-src.z8Tlye/crates/gorca-speech)
+   Compiling gorca-testkit v0.0.0 (/tmp/gorca-te-s10-src.z8Tlye/crates/gorca-testkit)
+   Compiling ext-vte v0.0.0 (/tmp/gorca-te-s10-src.z8Tlye/extensions/ext-vte)
+   Compiling gorca-mirror v0.0.0 (/tmp/gorca-te-s10-src.z8Tlye/crates/gorca-mirror)
+   Compiling gorca-doc v0.0.0 (/tmp/gorca-te-s10-src.z8Tlye/crates/gorca-doc)
+   Compiling gorca-input-api v0.0.0 (/tmp/gorca-te-s10-src.z8Tlye/crates/gorca-input-api)
+   Compiling gorca-config v0.0.0 (/tmp/gorca-te-s10-src.z8Tlye/crates/gorca-config)
+   Compiling gorca-dbus v0.0.0 (/tmp/gorca-te-s10-src.z8Tlye/crates/gorca-dbus)
+   Compiling gorca-doc-source-atspi v0.0.0 (/tmp/gorca-te-s10-src.z8Tlye/crates/gorca-doc-source-atspi)
+   Compiling gorca-core v0.0.0 (/tmp/gorca-te-s10-src.z8Tlye/crates/gorca-core)
+    Finished `release` profile [optimized] target(s) in 3m 20s
+  Executable unittests src/lib.rs (/tmp/gorca-te-s10-target.BjDKRv/release/deps/gorca_core-b1e12d78c9293c39)
+
+### exit: 0
+### finished: 2026-12-19T22:52:55+03:00
+### load: 5.77 7.21 5.92 2/2560 3540672

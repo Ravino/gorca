@@ -1,0 +1,9 @@
+[PASS] activation :: S-7: Commands.List exposes settings.open (gorca+ctrl+comma) -- ('settings.open', 'gorca+ctrl+comma', 'open the settings window', True, False)
+[INFO] activation :: ShellHelper owner absent in private session -- Could not get owner of name 'org.gorca.ShellHelper': no such name
+[PASS] activation :: real daemon --impersonate-orca owns org.gnome.Orca.KeyboardMonitor -- :1.24
+[PASS] activation :: shipped desktop entry is plain Exec=gorca-settings, DBusActivatable=false -- Exec/DBusActivatable present
+[PASS] activation :: shipped desktop entry launches gorca-settings via PATH and connects -- frame='General — gorca Settings' launched='2274997'
+[PASS] activation :: second gorca-settings --page=diagnostics forwards to running instance -- rc=0 title='Diagnostics — gorca Settings' err=''
+[PASS] activation :: S-7 gorca settings <page> plain-spawn fallback launches/forwards to the GUI -- rc=0 title='Speech — gorca Settings' err=''
+[INFO] activation :: ShellHelper availability in this private display session -- helper=False settings.open=True; helper activation verified with a fake ShellHelper in the protocol scenario, plain-spawn fallback verified above
+[PASS] activation :: gorca config check accepts settings.open chord -- rc=0 out='/tmp/te-activation1/logs/activation/activation-config.toml: no problems'

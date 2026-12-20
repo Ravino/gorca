@@ -1,0 +1,167 @@
+diff --git a/crates/gorca-core/src/doc_actor/translate.rs b/crates/gorca-core/src/doc_actor/translate.rs
+index 14232a5c..d04d4b4e 100644
+--- a/crates/gorca-core/src/doc_actor/translate.rs
++++ b/crates/gorca-core/src/doc_actor/translate.rs
+@@ -2103,4 +2103,162 @@ mod tests {
+         assert_eq!(d.next(h2, Cat::HEADING_1), Some(h8));
+         assert_eq!(d.first_of(Cat::HEADING_1), Some(h8));
+     }
++
++    // ---- review probes (2026-10-27 browse name-only / fused names) ----------------------------
++
++    fn review_build(t: &mut Translator, w: &mut gorca_doc::web::DocWriter, batch: Vec<DocDelta>) {
++        t.apply(w, batch).unwrap();
++        w.publish();
++    }
++
++    /// RV-2: text that arrives later on a node deeper than the 4-ancestor marker walk under a
++    /// named, empty dialog leaves the dialog's U+FFFC anchor behind.
++    #[test]
++    fn review_probe_deep_content_removes_the_name_only_anchor() {
++        let (mut w, r) = channel(1);
++        let mut t = Translator::new();
++        let mut leaf = n(8, Role::StaticText);
++        leaf.local = None;
++        review_build(
++            &mut t,
++            &mut w,
++            vec![
++                DocDelta::Reset { root: SrcNodeId(1), nav_id: 1 },
++                DocDelta::Upsert(vec![
++                    n(1, Role::DocumentWeb),
++                    with_display(named(n(2, Role::Dialog), "Settings"), "block"),
++                    with_display(n(3, Role::Panel), "block"),
++                    with_display(n(4, Role::Panel), "block"),
++                    with_display(n(5, Role::Panel), "block"),
++                    with_display(n(6, Role::Panel), "block"),
++                    with_display(n(7, Role::Panel), "block"),
++                    leaf,
++                ]),
++                list(1, &[2]),
++                list(2, &[3]),
++                list(3, &[4]),
++                list(4, &[5]),
++                list(5, &[6]),
++                list(6, &[7]),
++                list(7, &[8]),
++                DocDelta::Settled { batch: 1 },
++            ],
++        );
++        r.with(|d| assert!(d.text_in(0, d.text_len()).contains('\u{FFFC}')));
++        // The body text renders later, five wrappers deep.
++        review_build(
++            &mut t,
++            &mut w,
++            vec![
++                DocDelta::Upsert(vec![txt(8, "Dark theme")]),
++                DocDelta::Settled { batch: 2 },
++            ],
++        );
++        r.with(|d| {
++            let text = d.text_in(0, d.text_len());
++            assert!(text.contains("Dark theme"), "{text:?}");
++            assert!(!text.contains('\u{FFFC}'), "stale anchor: {text:?}");
++        });
++    }
++
++    /// RV-3: a name that goes away leaves its anchor (disclosed by the implementer).
++    #[test]
++    fn review_probe_cleared_name_removes_the_anchor() {
++        let (mut w, r) = channel(1);
++        let mut t = Translator::new();
++        review_build(
++            &mut t,
++            &mut w,
++            vec![
++                DocDelta::Reset { root: SrcNodeId(1), nav_id: 1 },
++                DocDelta::Upsert(vec![
++                    n(1, Role::DocumentWeb),
++                    with_display(named(n(2, Role::ListItem), "Alice"), "block"),
++                ]),
++                list(1, &[2]),
++                DocDelta::Settled { batch: 1 },
++            ],
++        );
++        review_build(
++            &mut t,
++            &mut w,
++            vec![
++                DocDelta::Upsert(vec![with_display(n(2, Role::ListItem), "block")]),
++                DocDelta::Settled { batch: 2 },
++            ],
++        );
++        r.with(|d| {
++            let text = d.text_in(0, d.text_len());
++            assert!(!text.contains('\u{FFFC}'), "stale anchor: {text:?}");
++        });
++    }
++
++    /// RV-1: the options of a collapsed Firefox `<select>` (combo box > menu > menu item, named,
++    /// no text) get anchors and become browse lines; NVDA never renders combo box children
++    /// (gecko_ia2.cpp renderChildren = false for ROLE_SYSTEM_COMBOBOX).
++    #[test]
++    fn review_probe_collapsed_select_options_get_no_anchor() {
++        let (mut w, r) = channel(1);
++        let mut t = Translator::new();
++        let mut cb = with_display(named(n(2, Role::ComboBox), "Country"), "inline-block");
++        cb.text = None;
++        review_build(
++            &mut t,
++            &mut w,
++            vec![
++                DocDelta::Reset { root: SrcNodeId(1), nav_id: 1 },
++                DocDelta::Upsert(vec![
++                    n(1, Role::DocumentWeb),
++                    cb,
++                    n(3, Role::Menu),
++                    named(n(4, Role::MenuItem), "Germany"),
++                    named(n(5, Role::MenuItem), "France"),
++                ]),
++                list(1, &[2]),
++                list(2, &[3]),
++                list(3, &[4, 5]),
++                DocDelta::Settled { batch: 1 },
++            ],
++        );
++        r.with(|d| {
++            let opts: Vec<_> = d
++                .preorder()
++                .filter_map(|id| d.node(id))
++                .filter(|v| v.role == SemRole::MenuItem)
++                .map(|v| v.text.map(str::to_owned))
++                .collect();
++            assert!(opts.iter().all(Option::is_none), "option anchors: {opts:?}");
++        });
++    }
++
++    /// RV-7 (timing, not a gate): a chat of N aria-label-only messages, built in one batch.
++    #[test]
++    #[ignore = "review timing probe"]
++    fn review_probe_many_name_only_items_build_cost() {
++        for (label, nm) in [("named", true), ("unnamed", false)] {
++            for count in [2_000u64, 10_000, 40_000] {
++                let (mut w, _r) = channel(1);
++                let mut t = Translator::new();
++                let mut nodes = vec![n(1, Role::DocumentWeb), with_display(n(2, Role::List), "block")];
++                let kids: Vec<u64> = (0..count).map(|i| 10 + i).collect();
++                for &k in &kids {
++                    let li = with_display(n(k, Role::ListItem), "block");
++                    nodes.push(if nm { named(li, "Alice, 10:42, hello there") } else { li });
++                }
++                let t0 = std::time::Instant::now();
++                review_build(
++                    &mut t,
++                    &mut w,
++                    vec![
++                        DocDelta::Reset { root: SrcNodeId(1), nav_id: 1 },
++                        DocDelta::Upsert(nodes),
++                        list(1, &[2]),
++                        list(2, &kids),
++                        DocDelta::Settled { batch: 1 },
++                    ],
++                );
++                eprintln!("REVIEW build {label} {count}: {:?}", t0.elapsed());
++            }
++        }
++    }
+ }

@@ -1,0 +1,131 @@
+diff --git a/crates/gorca-core/src/browse/tests.rs b/crates/gorca-core/src/browse/tests.rs
+index aee4c12d..db6e5c95 100644
+--- a/crates/gorca-core/src/browse/tests.rs
++++ b/crates/gorca-core/src/browse/tests.rs
+@@ -4548,3 +4548,126 @@ fn a_plugin_list_around_a_focused_link_keeps_browse_mode_and_enter_activates_the
+     );
+     assert_enter_clicks_the_link(&mut r, "after a rebuild");
+ }
++
++// ---- review probes (web-refresh-keys): the browse-grab hold vs a real move into a field ------
++
++/// IR-3: a focus known to be a field (here a password box the mirror has not joined yet) must
++/// release the browse grabs at once; the hold is for "unknown or known non-field" foci only.
++#[test]
++fn probe_review_hold_never_covers_a_focus_known_to_be_a_password_field() {
++    let mut r = rig();
++    r.focus(1006);
++    assert!(matches!(r.reader.mode(), Mode::Browse { .. }));
++    r.mirror.apply(
++        SnapshotBatch {
++            nodes: vec![snap(
++                3050,
++                Role::PasswordEntry,
++                "Password",
++                StateSet::EDITABLE | StateSet::FOCUSABLE,
++            )],
++            ..Default::default()
++        },
++        ApplyOrigin::Push,
++    );
++    r.focus(3050);
++    assert!(matches!(
++        r.mode(),
++        WebMode::Loading {
++            editable: true,
++            known: true,
++            ..
++        }
++    ));
++    assert_eq!(
++        r.reader.mode(),
++        Mode::Focus,
++        "browse grabs kept on a known password field: typed letters become browse commands"
++    );
++}
++
++/// The same for a plain edit field the user Tabs or clicks into while the page re-renders.
++#[test]
++fn probe_review_hold_never_covers_a_focus_known_to_be_an_edit_field() {
++    let mut r = rig();
++    r.focus(1006);
++    r.mirror.apply(
++        SnapshotBatch {
++            nodes: vec![snap(
++                3051,
++                Role::TextEntry,
++                "Message",
++                StateSet::EDITABLE | StateSet::FOCUSABLE,
++            )],
++            ..Default::default()
++        },
++        ApplyOrigin::Push,
++    );
++    r.focus(3051);
++    assert_eq!(r.reader.mode(), Mode::Focus, "browse grabs kept on a known edit field");
++}
++
++/// A cold focus (no snapshot) whose snapshot then says "field" at the next timer tick: the hold
++/// must end on that reading, not run out its 400 ms.
++#[test]
++fn probe_review_cold_focus_that_turns_out_a_field_ends_the_hold_at_once() {
++    let mut r = rig();
++    r.focus(1006);
++    r.focus(3052);
++    assert!(matches!(r.mode(), WebMode::Loading { known: false, .. }));
++    assert!(matches!(r.reader.mode(), Mode::Browse { .. }), "held (by design)");
++    r.mirror.apply(
++        SnapshotBatch {
++            nodes: vec![snap(
++                3052,
++                Role::TextEntry,
++                "Message",
++                StateSet::EDITABLE | StateSet::FOCUSABLE,
++            )],
++            ..Default::default()
++        },
++        ApplyOrigin::Push,
++    );
++    // Any wake before the hold ends (another subsystem's timer, 100 ms in).
++    r.now += Duration::from_millis(100);
++    r.reader.handle(ReaderMsg::Timer, r.now);
++    assert!(matches!(r.mode(), WebMode::Loading { editable: true, .. }), "{:?}", r.mode());
++    assert_eq!(r.reader.mode(), Mode::Focus, "known field, hold still on");
++}
++
++
++/// Fix (2): a known non-field focus in the document browses at once with the cursor on the
++/// document top. Enter pressed then (before the mirror catches up with the focused button, e.g.
++/// a dialog's OK) used to reach the page and press the focused button; now it is grabbed and
++/// must still act on something, or say why not.
++#[test]
++fn probe_review_enter_on_a_fresh_unmirrored_button_is_not_eaten_silently() {
++    let mut r = rig();
++    r.focus(1006);
++    r.mirror.apply(
++        SnapshotBatch {
++            nodes: vec![snap(3054, Role::Button, "OK", StateSet::FOCUSABLE)],
++            ..Default::default()
++        },
++        ApplyOrigin::Push,
++    );
++    r.focus(3054);
++    r.reader.handle(
++        ReaderMsg::Doc(DocNotice::InDocument {
++            focus: nk(3054),
++            doc: DocId(1),
++        }),
++        r.now,
++    );
++    let grabbed = matches!(r.reader.mode(), Mode::Browse { .. });
++    let fx = r.key(CoreCmd::BrowseActivate);
++    let acted = effects_web(&fx)
++        .iter()
++        .any(|a| matches!(a, WebEffect::Act { .. }));
++    assert!(
++        !grabbed || acted || !spoken(&fx).is_empty(),
++        "Enter grabbed and dropped silently: mode {:?}, said {:?}",
++        r.mode(),
++        spoken(&fx)
++    );
++}

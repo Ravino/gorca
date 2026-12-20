@@ -1,0 +1,8 @@
+T1 allowed:
+allowed, version 4
+T3 denied (wrong exe):
+denied - AccessDenied: caller /tmp/gorca-access-v4/py-c in /user.slice/user-1000.slice/user@1000.service/app.slice/app-org.gnome.Terminal.slice/vte-spawn-cdfc9696-0e42-457d-9b7f-145e35fedb36.scope/init.scope is not allow-listed
+T2 denied (right exe, wrong cgroup):
+denied - AccessDenied: caller /tmp/gorca-access-v4/py-a in /user.slice/user-1000.slice/user@1000.service/app.slice/app-org.gnome.Terminal.slice/vte-spawn-cdfc9696-0e42-457d-9b7f-145e35fedb36.scope/init.scope is not allow-listed
+T4 allowed again (rule fixed):
+allowed, version 4

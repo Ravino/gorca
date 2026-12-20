@@ -1,0 +1,29 @@
+### command: cargo test -p gorca-ext-host --test chooser_port --offline -- --test-threads=1 --nocapture
+### snapshot: /tmp/gorca-te-s6-src.YHf90o
+### private_session=1
+### harness_dir=/tmp/gorca-h.fRURrT
+### started: 2026-12-19T17:36:29+03:00
+### load: 7.05 5.89 5.30 4/2580 2532199
+
+   Compiling ext-vte v0.0.0 (/tmp/gorca-te-s6-src.YHf90o/extensions/ext-vte)
+   Compiling ext-gnome-shell v0.0.0 (/tmp/gorca-te-s6-src.YHf90o/extensions/ext-gnome-shell)
+   Compiling gorca-ext-host v0.0.0 (/tmp/gorca-te-s6-src.YHf90o/crates/gorca-ext-host)
+    Finished `test` profile [unoptimized] target(s) in 1.39s
+     Running tests/chooser_port.rs (/tmp/gorca-te-s6-target.NvQkUG/debug/deps/chooser_port-c01b8d50f03697a7)
+
+running 8 tests
+test exact_page_limits_pass_and_over_limit_pages_are_malformed ... ok
+test page_request_contract_and_sanitized_reply_with_actions ... ok
+test reader_applies_a_valid_ext_page_and_uses_the_adapter_actions ... ok
+test reader_broken_and_malformed_hosts_speak_unavailable_and_stay_open ... ok
+test reader_slow_host_times_out_without_blocking_and_keeps_chooser_open ... ok
+test slow_host_times_out_and_late_reply_is_dropped ... ok
+test stale_generation_reply_and_stale_timeout_are_dropped ... ok
+test unavailable_reply_maps_to_page_error_unavailable ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+
+### exit: 0
+### finished: 2026-12-19T17:36:31+03:00
+### load: 6.80 5.86 5.29 5/2584 2532430

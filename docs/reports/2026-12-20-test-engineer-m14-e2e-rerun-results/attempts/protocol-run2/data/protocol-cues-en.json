@@ -1,0 +1,428 @@
+[
+  [
+    "boundary",
+    "boundary",
+    "Line boundary",
+    false
+  ],
+  [
+    "busy",
+    "busy",
+    "Busy",
+    false
+  ],
+  [
+    "addon-keys-on",
+    "addon-keys-on",
+    "Page keys enabled",
+    false
+  ],
+  [
+    "addon-keys-off",
+    "addon-keys-off",
+    "Reader keys enabled",
+    false
+  ],
+  [
+    "input-pinned",
+    "input-pinned",
+    "Pinned input profile",
+    false
+  ],
+  [
+    "mode-browse",
+    "mode-browse",
+    "Browse mode",
+    false
+  ],
+  [
+    "mode-focus",
+    "mode-focus",
+    "Focus mode",
+    false
+  ],
+  [
+    "error",
+    "error",
+    "Error",
+    false
+  ],
+  [
+    "actions",
+    "actions",
+    "Available actions",
+    false
+  ],
+  [
+    "confirm",
+    "confirm",
+    "Confirm destructive action",
+    false
+  ],
+  [
+    "lock-on",
+    "lock-on",
+    "Lock key on",
+    false
+  ],
+  [
+    "lock-off",
+    "lock-off",
+    "Lock key off",
+    false
+  ],
+  [
+    "capital",
+    "capital",
+    "Capital letter",
+    false
+  ],
+  [
+    "indent-00",
+    "indent-00",
+    "Indentation level 0",
+    false
+  ],
+  [
+    "indent-01",
+    "indent-01",
+    "Indentation level 1",
+    false
+  ],
+  [
+    "indent-02",
+    "indent-02",
+    "Indentation level 2",
+    false
+  ],
+  [
+    "indent-03",
+    "indent-03",
+    "Indentation level 3",
+    false
+  ],
+  [
+    "indent-04",
+    "indent-04",
+    "Indentation level 4",
+    false
+  ],
+  [
+    "indent-05",
+    "indent-05",
+    "Indentation level 5",
+    false
+  ],
+  [
+    "indent-06",
+    "indent-06",
+    "Indentation level 6",
+    false
+  ],
+  [
+    "indent-07",
+    "indent-07",
+    "Indentation level 7",
+    false
+  ],
+  [
+    "indent-08",
+    "indent-08",
+    "Indentation level 8",
+    false
+  ],
+  [
+    "indent-09",
+    "indent-09",
+    "Indentation level 9",
+    false
+  ],
+  [
+    "indent-10",
+    "indent-10",
+    "Indentation level 10",
+    false
+  ],
+  [
+    "indent-11",
+    "indent-11",
+    "Indentation level 11",
+    false
+  ],
+  [
+    "indent-12",
+    "indent-12",
+    "Indentation level 12",
+    false
+  ],
+  [
+    "indent-13",
+    "indent-13",
+    "Indentation level 13",
+    false
+  ],
+  [
+    "indent-14",
+    "indent-14",
+    "Indentation level 14",
+    false
+  ],
+  [
+    "indent-15",
+    "indent-15",
+    "Indentation level 15",
+    false
+  ],
+  [
+    "indent-16",
+    "indent-16",
+    "Indentation level 16",
+    false
+  ],
+  [
+    "indent-17",
+    "indent-17",
+    "Indentation level 17",
+    false
+  ],
+  [
+    "indent-18",
+    "indent-18",
+    "Indentation level 18",
+    false
+  ],
+  [
+    "indent-19",
+    "indent-19",
+    "Indentation level 19",
+    false
+  ],
+  [
+    "indent-20",
+    "indent-20",
+    "Indentation level 20",
+    false
+  ],
+  [
+    "indent-21",
+    "indent-21",
+    "Indentation level 21",
+    false
+  ],
+  [
+    "indent-22",
+    "indent-22",
+    "Indentation level 22",
+    false
+  ],
+  [
+    "indent-23",
+    "indent-23",
+    "Indentation level 23",
+    false
+  ],
+  [
+    "indent-24",
+    "indent-24",
+    "Indentation level 24",
+    false
+  ],
+  [
+    "indent-25",
+    "indent-25",
+    "Indentation level 25",
+    false
+  ],
+  [
+    "indent-26",
+    "indent-26",
+    "Indentation level 26",
+    false
+  ],
+  [
+    "indent-27",
+    "indent-27",
+    "Indentation level 27",
+    false
+  ],
+  [
+    "indent-28",
+    "indent-28",
+    "Indentation level 28",
+    false
+  ],
+  [
+    "indent-29",
+    "indent-29",
+    "Indentation level 29",
+    false
+  ],
+  [
+    "indent-30",
+    "indent-30",
+    "Indentation level 30",
+    false
+  ],
+  [
+    "indent-31",
+    "indent-31",
+    "Indentation level 31",
+    false
+  ],
+  [
+    "indent-32",
+    "indent-32",
+    "Indentation level 32",
+    false
+  ],
+  [
+    "indent-33",
+    "indent-33",
+    "Indentation level 33",
+    false
+  ],
+  [
+    "indent-34",
+    "indent-34",
+    "Indentation level 34",
+    false
+  ],
+  [
+    "indent-35",
+    "indent-35",
+    "Indentation level 35",
+    false
+  ],
+  [
+    "indent-36",
+    "indent-36",
+    "Indentation level 36",
+    false
+  ],
+  [
+    "indent-37",
+    "indent-37",
+    "Indentation level 37",
+    false
+  ],
+  [
+    "indent-38",
+    "indent-38",
+    "Indentation level 38",
+    false
+  ],
+  [
+    "indent-39",
+    "indent-39",
+    "Indentation level 39",
+    false
+  ],
+  [
+    "indent-40",
+    "indent-40",
+    "Indentation level 40",
+    false
+  ],
+  [
+    "indent-41",
+    "indent-41",
+    "Indentation level 41",
+    false
+  ],
+  [
+    "indent-42",
+    "indent-42",
+    "Indentation level 42",
+    false
+  ],
+  [
+    "indent-43",
+    "indent-43",
+    "Indentation level 43",
+    false
+  ],
+  [
+    "indent-44",
+    "indent-44",
+    "Indentation level 44",
+    false
+  ],
+  [
+    "indent-45",
+    "indent-45",
+    "Indentation level 45",
+    false
+  ],
+  [
+    "indent-46",
+    "indent-46",
+    "Indentation level 46",
+    false
+  ],
+  [
+    "indent-47",
+    "indent-47",
+    "Indentation level 47",
+    false
+  ],
+  [
+    "progress-0",
+    "progress-0",
+    "Progress 0%",
+    false
+  ],
+  [
+    "progress-1",
+    "progress-1",
+    "Progress 10%",
+    false
+  ],
+  [
+    "progress-2",
+    "progress-2",
+    "Progress 20%",
+    false
+  ],
+  [
+    "progress-3",
+    "progress-3",
+    "Progress 30%",
+    false
+  ],
+  [
+    "progress-4",
+    "progress-4",
+    "Progress 40%",
+    false
+  ],
+  [
+    "progress-5",
+    "progress-5",
+    "Progress 50%",
+    false
+  ],
+  [
+    "progress-6",
+    "progress-6",
+    "Progress 60%",
+    false
+  ],
+  [
+    "progress-7",
+    "progress-7",
+    "Progress 70%",
+    false
+  ],
+  [
+    "progress-8",
+    "progress-8",
+    "Progress 80%",
+    false
+  ],
+  [
+    "progress-9",
+    "progress-9",
+    "Progress 90%",
+    false
+  ]
+]

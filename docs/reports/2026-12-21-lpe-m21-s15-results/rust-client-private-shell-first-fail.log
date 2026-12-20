@@ -1,0 +1,12 @@
+PASS Rust client reaches Ready against the real helper  [avail Ready { version: 4 }]
+PASS click L lands at the pointer (180,220) as button 1  [Ok(PointerOutcome { kind: Done, x: 330.0, y: 370.0, window_at: 0, occluded: false, clamped: false, held: 0 }) [['press', '1', '180.0', '220.0'], ['release', '1', '180.0', '220.0']]]
+PASS click M lands at the pointer (180,220) as button 2  [Ok(PointerOutcome { kind: Done, x: 330.0, y: 370.0, window_at: 0, occluded: false, clamped: false, held: 0 }) [['press', '2', '180.0', '220.0'], ['release', '2', '180.0', '220.0']]]
+PASS click R lands at the pointer (180,220) as button 3  [Ok(PointerOutcome { kind: Done, x: 330.0, y: 370.0, window_at: 0, occluded: false, clamped: false, held: 0 }) [['press', '3', '180.0', '220.0'], ['release', '3', '180.0', '220.0']]]
+PASS position read through the Rust client  [Ok(PointerPos { x: 350.0, y: 410.0, window: 3437330771, wx: 200.0, wy: 260.0, monitor: 0 })]
+FAIL pointer window and row read through the Rust client  [win x: 350, y: 410, id: 3437330771, pid: 1394102, title: "RC", wayland: true, frame: (150, 150, 500, 400), buffer: (136, 138, 528, 429), scale: 1, xscale: 1]
+PASS press L reports the button held  [Ok(PointerOutcome { kind: Done, x: 310.0, y: 350.0, window_at: 0, occluded: false, clamped: false, held: 1 })]
+PASS drag: press at (160,200), release at (300,330)  [Ok(PointerOutcome { kind: Done, x: 450.0, y: 480.0, window_at: 0, occluded: false, clamped: false, held: 0 }) [['press', '1', '160.0', '200.0'], ['release', '1', '300.0', '330.0']]]
+PASS shutdown of the client releases a held button  [bye true [['press', '1', '170.0', '210.0'], ['release', '1', '170.0', '210.0']]]
+PASS another holder is refused while a button is held  [Err(Busy)]
+PASS double click delivers two presses  [[['press', '1', '190.0', '230.0'], ['release', '1', '190.0', '230.0'], ['press', '1', '190.0', '230.0'], ['release', '1', '190.0', '230.0']]]
+SUMMARY 10/11 passed

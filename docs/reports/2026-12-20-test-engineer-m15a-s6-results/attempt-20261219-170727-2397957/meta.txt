@@ -1,0 +1,27 @@
+attempt=attempt-20261219-170727-2397957
+date_start=2026-12-19T17:07:28+03:00
+repo=<repo>
+git_commit=dc8b628d3252b6a5985cde4ca75af544ec0bab76
+git_branch=main
+git_worktree_dirty_lines=74
+snapshot=git archive HEAD + crates/gorca-core/src/chooser/s6.rs + crates/gorca-ext-host/tests/chooser_port.rs + #[cfg(test)] mod s6;
+runner=tools/private-session.sh --no-display --quiet (S6_REQUIRE_PRIVATE=1)
+cargo_profile=test (debug assertions on, opt-level 0, debuginfo off)
+cargo_target_dir=/tmp/gorca-te-s6-target.4C0UpX (dedicated /tmp temporary, removed after run)
+cargo_build_jobs=6
+rustc=rustc 1.99.1 (58cf8f9c3 2026-10-13)
+cargo=cargo 1.99.1 (5f94df478 2026-08-27)
+host_kernel=7.3.4+deb13-amd64
+host_nproc=16
+host_mem=Mem:              30          18           5           3           9          12
+host_governors=powersave,
+loadavg_start=6.37 9.28 7.18 2/2575 2398020
+uptime_start= 17:07:28 up 3 days,  2:37,  1 user,  load average: 6.37, 9.28, 7.18
+pressure_memory_start=some avg10=0.00 avg60=2.48 avg300=3.46 total=549210302
+date_end=2026-12-19T17:10:41+03:00
+loadavg_end=5.35 7.93 7.09 2/2712 2429872
+uptime_end= 17:10:41 up 3 days,  2:40,  1 user,  load average: 5.35, 7.93, 7.09
+pressure_memory_end=some avg10=2.86 avg60=0.94 avg300=1.98 total=550112393
+build_rc=0
+test_rc=1
+result_dir=<repo>/docs/reports/2026-12-20-test-engineer-m15a-s6-results/attempt-20261219-170727-2397957

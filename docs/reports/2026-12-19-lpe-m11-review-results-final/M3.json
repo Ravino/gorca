@@ -1,0 +1,31 @@
+{
+  "gate": "M3",
+  "status": "PASS",
+  "detail": "diag CLI default bundle 0.083s, 3059 bytes, journal redacted, 0600/0700, no presentation",
+  "data": {
+    "elapsed_s": 0.083,
+    "bytes": 3059,
+    "entries": [
+      "manifest.toml",
+      "config/gorca.toml",
+      "config/keymap.toml",
+      "versions.toml",
+      "state/session.toml",
+      "state/counters.toml",
+      "crash/report-20261219T000000Z-1.toml",
+      "extensions.toml",
+      "journal/gorca.log"
+    ],
+    "checks": {
+      "elapsed_within_2s": true,
+      "size_within_5mib": true,
+      "zstd_valid": true,
+      "journal_entry_present": true,
+      "journal_redacted": true,
+      "no_presentation_entry": true,
+      "manifest_presentation_false": true,
+      "modes_private": true,
+      "cli_rejects_presentation_flag": true
+    }
+  }
+}
