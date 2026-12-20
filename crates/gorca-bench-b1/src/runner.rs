@@ -143,11 +143,18 @@ pub fn gate_rows(
         ids.sort();
         ids.dedup();
         for id in ids {
-            let vals: Vec<f64> = valid
+            let mut vals: Vec<f64> = valid
                 .iter()
                 .filter_map(|r| r.metrics.get(id))
                 .copied()
                 .collect();
+            // The hung-app announcement is a failure metric: a hung walk with no announcement
+            // must fail the gate, not vanish from the median while the other repeats pass.
+            let missing_valid = valid.len().saturating_sub(vals.len());
+            let l4_missing = id == "B1-L4.announce" && missing_valid > 0;
+            if l4_missing {
+                vals.extend(std::iter::repeat_n(f64::INFINITY, missing_valid));
+            }
             let base = id.split('@').next().unwrap_or(id);
             let g = limits::gate(id).or_else(|| limits::gate(base));
             let (unit, cmp, th) =
@@ -159,7 +166,12 @@ pub fn gate_rows(
                 Cmp::EveryRunAtMost => row.at_most_in_every_run(th),
                 Cmp::Rank => row,
             };
-            if vals.len() < runs.len() {
+            if l4_missing {
+                row = row.note(format!(
+                    "{missing_valid} of {} valid runs produced no announcement (counted as failing)",
+                    valid.len()
+                ));
+            } else if vals.len() < runs.len() {
                 row = row.note(format!("{} of {} runs produced it", vals.len(), runs.len()));
             }
             // Cold path unchanged: median <= 1.2 x R0's median.
@@ -323,6 +335,39 @@ mod tests {
             rows.iter()
                 .any(|r| r.id == "B1-S1.p99" && matches!(r.verdict, Verdict::Fail))
         );
+    }
+
+    #[test]
+    fn a_missing_l4_announcement_in_one_repeat_fails_instead_of_hiding_in_the_median() {
+        let mut c = Collected::new();
+        c.insert(
+            ("a".into(), "walk".into()),
+            vec![
+                m(&[("B1-L4.announce", 300.0), ("B1-L1h.p99", 1.0)]),
+                m(&[("B1-L4.announce", 320.0), ("B1-L1h.p99", 1.0)]),
+                m(&[("B1-L1h.p99", 1.0)]),
+            ],
+        );
+        let rows = gate_rows(&c, &BTreeMap::new(), "r0");
+        let l4 = rows.iter().find(|r| r.id == "B1-L4.announce").unwrap();
+        assert!(
+            matches!(l4.verdict, Verdict::Fail),
+            "one missing announcement fails the gate: {l4:?}"
+        );
+        assert!(l4.note.contains("counted as failing"), "{}", l4.note);
+        // All three announced inside the gate: the median passes.
+        let mut ok = Collected::new();
+        ok.insert(
+            ("a".into(), "walk".into()),
+            vec![
+                m(&[("B1-L4.announce", 300.0)]),
+                m(&[("B1-L4.announce", 320.0)]),
+                m(&[("B1-L4.announce", 310.0)]),
+            ],
+        );
+        let rows = gate_rows(&ok, &BTreeMap::new(), "r0");
+        let l4 = rows.iter().find(|r| r.id == "B1-L4.announce").unwrap();
+        assert!(matches!(l4.verdict, Verdict::Pass), "{l4:?}");
     }
 
     #[test]
