@@ -1,0 +1,230 @@
+{
+  "gate": "M2",
+  "status": "PASS",
+  "detail": "M2 overhead debug (load 3.24->3.32) dK2=-0.126ms dL1h=-0.048ms <=0.1ms; 0 lost; 0 false aborts across K2/L1h/storm (149847 ev)",
+  "data": {
+    "rounds": 3,
+    "samples_per_arm": 60,
+    "storm_secs": 3,
+    "binary": "/dev/shm/gorca-lpe-target/debug/gorca",
+    "binary_profile": "debug",
+    "host_start": {
+      "cpus": 16,
+      "governor": "powersave",
+      "load": {
+        "1m": 3.24,
+        "5m": 3.4,
+        "15m": 3.98
+      }
+    },
+    "host_end": {
+      "cpus": 16,
+      "governor": "powersave",
+      "load": {
+        "1m": 3.32,
+        "5m": 3.45,
+        "15m": 3.97
+      }
+    },
+    "base": [
+      {
+        "tag": "base-r0",
+        "no_liveness": true,
+        "load_before": {
+          "1m": 3.24,
+          "5m": 3.4,
+          "15m": 3.98
+        },
+        "grabbed": true,
+        "warmup_spoke": true,
+        "k2_lost": 0,
+        "l1_lost": 0,
+        "storm_alive_mid": true,
+        "storm": null,
+        "storm_emitted": 149984,
+        "post_storm_spoke": true,
+        "alive_end": true,
+        "crash_reports": [],
+        "false_abort": false,
+        "lanes": {},
+        "load_after": {
+          "1m": 4.42,
+          "5m": 3.64,
+          "15m": 4.05
+        },
+        "k2_p99_ms": 3.153,
+        "l1_p99_ms": 2.914,
+        "k2_n": 60,
+        "l1_n": 60
+      },
+      {
+        "tag": "base-r1",
+        "no_liveness": true,
+        "load_before": {
+          "1m": 3.76,
+          "5m": 3.53,
+          "15m": 4.01
+        },
+        "grabbed": true,
+        "warmup_spoke": true,
+        "k2_lost": 0,
+        "l1_lost": 0,
+        "storm_alive_mid": true,
+        "storm": null,
+        "storm_emitted": 149847,
+        "post_storm_spoke": true,
+        "alive_end": true,
+        "crash_reports": [],
+        "false_abort": false,
+        "lanes": {},
+        "load_after": {
+          "1m": 3.7,
+          "5m": 3.52,
+          "15m": 4.0
+        },
+        "k2_p99_ms": 2.707,
+        "l1_p99_ms": 2.813,
+        "k2_n": 60,
+        "l1_n": 60
+      },
+      {
+        "tag": "base-r2",
+        "no_liveness": true,
+        "load_before": {
+          "1m": 3.7,
+          "5m": 3.52,
+          "15m": 4.0
+        },
+        "grabbed": true,
+        "warmup_spoke": true,
+        "k2_lost": 0,
+        "l1_lost": 0,
+        "storm_alive_mid": true,
+        "storm": null,
+        "storm_emitted": 149922,
+        "post_storm_spoke": true,
+        "alive_end": true,
+        "crash_reports": [],
+        "false_abort": false,
+        "lanes": {},
+        "load_after": {
+          "1m": 3.56,
+          "5m": 3.5,
+          "15m": 3.99
+        },
+        "k2_p99_ms": 3.099,
+        "l1_p99_ms": 3.35,
+        "k2_n": 60,
+        "l1_n": 60
+      }
+    ],
+    "probe": [
+      {
+        "tag": "probe-r0",
+        "no_liveness": false,
+        "load_before": {
+          "1m": 4.42,
+          "5m": 3.64,
+          "15m": 4.05
+        },
+        "grabbed": true,
+        "warmup_spoke": true,
+        "k2_lost": 0,
+        "l1_lost": 0,
+        "storm_alive_mid": true,
+        "storm": null,
+        "storm_emitted": 149932,
+        "post_storm_spoke": true,
+        "alive_end": true,
+        "crash_reports": [],
+        "false_abort": false,
+        "lanes": {},
+        "load_after": {
+          "1m": 4.07,
+          "5m": 3.58,
+          "15m": 4.03
+        },
+        "k2_p99_ms": 2.973,
+        "l1_p99_ms": 3.129,
+        "k2_n": 60,
+        "l1_n": 60
+      },
+      {
+        "tag": "probe-r1",
+        "no_liveness": false,
+        "load_before": {
+          "1m": 4.07,
+          "5m": 3.58,
+          "15m": 4.03
+        },
+        "grabbed": true,
+        "warmup_spoke": true,
+        "k2_lost": 0,
+        "l1_lost": 0,
+        "storm_alive_mid": true,
+        "storm": null,
+        "storm_emitted": 149938,
+        "post_storm_spoke": true,
+        "alive_end": true,
+        "crash_reports": [],
+        "false_abort": false,
+        "lanes": {},
+        "load_after": {
+          "1m": 3.76,
+          "5m": 3.53,
+          "15m": 4.01
+        },
+        "k2_p99_ms": 3.012,
+        "l1_p99_ms": 2.866,
+        "k2_n": 60,
+        "l1_n": 60
+      },
+      {
+        "tag": "probe-r2",
+        "no_liveness": false,
+        "load_before": {
+          "1m": 3.56,
+          "5m": 3.5,
+          "15m": 3.99
+        },
+        "grabbed": true,
+        "warmup_spoke": true,
+        "k2_lost": 0,
+        "l1_lost": 0,
+        "storm_alive_mid": true,
+        "storm": null,
+        "storm_emitted": 149995,
+        "post_storm_spoke": true,
+        "alive_end": true,
+        "crash_reports": [],
+        "false_abort": false,
+        "lanes": {},
+        "load_after": {
+          "1m": 3.52,
+          "5m": 3.49,
+          "15m": 3.99
+        },
+        "k2_p99_ms": 1.914,
+        "l1_p99_ms": 2.499,
+        "k2_n": 60,
+        "l1_n": 60
+      }
+    ],
+    "k2_base_p99_ms": 3.099,
+    "k2_probe_p99_ms": 2.973,
+    "delta_k2_ms": -0.12600000000000033,
+    "l1_base_p99_ms": 2.914,
+    "l1_probe_p99_ms": 2.866,
+    "delta_l1_ms": -0.04800000000000004,
+    "lost": 0,
+    "false_aborts": 0,
+    "checks": {
+      "delta_k2_le_0_1ms": true,
+      "delta_l1_le_0_1ms": true,
+      "zero_lost": true,
+      "zero_false_aborts": true,
+      "post_storm_responsive": true,
+      "storm_exercised": true
+    }
+  }
+}

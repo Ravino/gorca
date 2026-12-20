@@ -1,0 +1,3 @@
+[H7]   cargo test -p gorca-diag -> rc=0
+[H7]   bundle entries=9 leaks=[] forbidden=[]
+[H7]   note: daemon command bundle with live presentation ring pending S-6; unit tests cover secret taint

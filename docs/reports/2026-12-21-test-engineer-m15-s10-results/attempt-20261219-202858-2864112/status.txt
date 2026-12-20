@@ -1,0 +1,4 @@
+browser_firefox_rc=1
+browser_chromium_rc=1
+private_session_rc=0
+canary_log_files_with_hits=0

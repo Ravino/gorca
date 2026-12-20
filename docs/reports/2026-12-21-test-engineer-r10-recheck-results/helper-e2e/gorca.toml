@@ -1,0 +1,4 @@
+schema = 6
+[keyboard]
+preset = "nvda"
+layout = "desktop"

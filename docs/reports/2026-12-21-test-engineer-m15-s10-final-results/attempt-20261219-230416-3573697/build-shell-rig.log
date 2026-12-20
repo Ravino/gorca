@@ -1,0 +1,7 @@
+### command: cargo test -p gorca-shell-helper --test s10_shell_rig --no-run --offline --message-format=json
+### started: 2026-12-19T23:08:02+03:00
+### load: 13.60 8.37 6.85 4/2713 3591225
+### exit: 0
+### finished: 2026-12-19T23:08:19+03:00
+### load: 13.88 8.71 6.99 13/2653 3595152
+shell_rig_bin=/tmp/gorca-te-s10-target.q491N2/debug/deps/s10_shell_rig-d0cbff4082600bef

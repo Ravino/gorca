@@ -1,0 +1,61 @@
+   Compiling rustix v1.1.6
+   Compiling linux-raw-sys v0.12.1
+   Compiling xattr v1.7.0
+   Compiling tar v0.4.47
+   Compiling gorca-diag v0.0.0 (<repo>/crates/gorca-diag)
+    Finished `test` profile [unoptimized] target(s) in 2.09s
+     Running unittests src/lib.rs (/tmp/reviewer-m13-target/debug/deps/gorca_diag-624ffe3b0a1ad662)
+
+running 29 tests
+test bundle::tests::cap_tail_keeps_utf8_boundary_and_limit ... ok
+test bundle::tests::crash_report_names_are_strictly_filtered ... ok
+test bundle::tests::ext_settings_summary_omits_values_but_keeps_names_and_lengths ... ok
+test bundle::tests::presentation_format_marks_secret_and_escapes_newlines ... ok
+test manifest::tests::utc_formatting_matches_known_instants ... ok
+test manifest::tests::versions_render_unknown_for_empty ... ok
+test bundle::tests::keymap_replace_preset_drops_builtin_bindings ... ok
+test bundle::tests::keymap_default_is_nvda_desktop ... ok
+test manifest::tests::toml_string_escapes_quotes_and_controls ... ok
+test manifest::tests::manifest_lists_options_and_files ... ok
+test redact::tests::credential_fields_are_replaced_conservatively ... ok
+test probes::tests::probe_missing_program_is_not_ok ... ok
+test bundle::tests::keymap_resolves_preset_and_user_override ... ok
+test redact::tests::home_user_and_host_become_placeholders ... ok
+test redact::tests::ordinary_text_is_not_touched ... ok
+test redact::tests::non_ascii_lines_redact_without_panicking ... ok
+test redact::tests::every_char_boundary_of_mixed_text_is_safe ... ok
+test redact::tests::system_discovery_finds_a_hostname_or_none_without_panicking ... ok
+test redact::tests::credential_shapes_with_slashes_and_quoted_json_keys_are_redacted ... ok
+test redact::tests::trailing_slash_on_home_is_normalised ... ok
+test tests::cli_parser_accepts_flags_and_rejects_unknown ... ok
+test redact::tests::secret_sample_is_always_secret_marker ... ok
+test tests::ring_keeps_newest_capacity_and_snapshot_order ... ok
+test tests::default_bundle_name_uses_compact_utc_stamp ... ok
+test bundle::tests::journal_format_redacts_caps_lines_and_marks_timeout ... ok
+test probes::tests::probe_truncates_output_to_cap ... ok
+test probes::tests::probe_captures_stdout ... ok
+test probes::tests::collect_versions_fills_build_and_env_fields ... ok
+test probes::tests::probe_kills_child_on_timeout ... ok
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/bundle.rs (/tmp/reviewer-m13-target/debug/deps/bundle-3ddc6380e44294b9)
+
+running 8 tests
+test cli_help_and_bad_option ... ok
+test crate_has_no_network_code ... ok
+test bundle_handles_missing_state_and_config_dirs ... ok
+test explicit_redactor_home_covers_a_private_session_home ... ok
+test bundle_file_directory_and_entries_are_private ... ok
+test non_ascii_config_and_crash_are_redacted_without_panicking ... ok
+test bundle_is_allowlisted_redacted_and_round_trips ... ok
+test bundle_without_opt_in_omits_presentation_and_journal ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests gorca_diag
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

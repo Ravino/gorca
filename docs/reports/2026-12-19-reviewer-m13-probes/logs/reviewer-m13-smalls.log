@@ -1,0 +1,732 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.26
+   Compiling thiserror v2.0.21
+   Compiling gorca-i18n v0.0.0 (<repo>/crates/gorca-i18n)
+   Compiling pin-project-lite v0.2.17
+   Compiling smallvec v1.16.3
+   Compiling libc v0.2.190
+   Compiling once_cell v1.21.4
+   Compiling bitflags v2.13.2
+   Compiling bytes v1.12.1
+   Compiling futures-core v0.3.34
+   Compiling tracing-core v0.1.36
+   Compiling futures-sink v0.3.34
+   Compiling hashbrown v0.17.1
+   Compiling winnow v1.0.4
+   Compiling equivalent v1.0.2
+   Compiling toml_writer v1.1.3+spec-1.1.0
+   Compiling toml_datetime v1.1.2+spec-1.1.0
+   Compiling crossbeam-utils v0.8.23
+   Compiling serde_core v1.0.229
+   Compiling zmij v1.0.23
+   Compiling memchr v2.8.3
+   Compiling serde_json v1.0.154
+   Compiling serde v1.0.229
+   Compiling indexmap v2.14.2
+   Compiling itoa v1.0.18
+   Compiling syn v3.0.8
+   Compiling syn v2.0.119
+   Compiling crossbeam-queue v0.3.14
+   Compiling unicode-segmentation v1.13.3
+   Compiling regex-syntax v0.8.11
+   Compiling rustversion v1.0.23
+   Compiling tinyvec v1.13.3
+   Compiling errno v0.3.14
+   Compiling mio v1.2.4
+   Compiling socket2 v0.6.5
+   Compiling toml_parser v1.1.5+spec-1.1.0
+   Compiling signal-hook-registry v1.4.8
+   Compiling aho-corasick v1.1.5
+   Compiling unicode-normalization v0.1.26
+   Compiling toml_edit v0.25.17+spec-1.1.0
+   Compiling arc-swap v1.9.2
+   Compiling regex-automata v0.4.18
+   Compiling thiserror-impl v2.0.21
+   Compiling tokio-macros v2.7.2
+   Compiling serde_derive v1.0.229
+   Compiling regex v1.13.1
+   Compiling tokio v1.53.2
+   Compiling gorca-config v0.0.0 (<repo>/crates/gorca-config)
+   Compiling tracing-attributes v0.1.31
+   Compiling gorca-model v0.0.0 (<repo>/crates/gorca-model)
+   Compiling gorca-ext-api v0.0.0 (<repo>/crates/gorca-ext-api)
+   Compiling tracing v0.1.44
+   Compiling gorca-cpu v0.0.0 (<repo>/crates/gorca-cpu)
+   Compiling gorca-fuse v0.0.0 (<repo>/crates/gorca-fuse)
+   Compiling gorca-fact-api v0.0.0 (<repo>/crates/gorca-fact-api)
+   Compiling gorca-text v0.0.0 (<repo>/crates/gorca-text)
+   Compiling tokio-util v0.7.20
+   Compiling gorca-rt v0.0.0 (<repo>/crates/gorca-rt)
+   Compiling gorca-output-api v0.0.0 (<repo>/crates/gorca-output-api)
+   Compiling gorca-ingress v0.0.0 (<repo>/crates/gorca-ingress)
+   Compiling gorca-doc-source-api v0.0.0 (<repo>/crates/gorca-doc-source-api)
+   Compiling gorca-speech-voicego v0.0.0 (<repo>/crates/gorca-speech-voicego)
+   Compiling gorca-speech-ssip v0.0.0 (<repo>/crates/gorca-speech-ssip)
+   Compiling gorca-speech v0.0.0 (<repo>/crates/gorca-speech)
+   Compiling gorca-connector-api v0.0.0 (<repo>/crates/gorca-connector-api)
+   Compiling gorca-testkit v0.0.0 (<repo>/crates/gorca-testkit)
+    Finished `test` profile [unoptimized] target(s) in 10.88s
+     Running unittests src/lib.rs (/tmp/reviewer-m13-target/debug/deps/gorca_config-819159852a7dac2d)
+
+running 176 tests
+test diag::tests::hash_ignores_order_but_not_content ... ok
+test diag::tests::edit_distance_basics ... ok
+test diag::tests::line_and_column_are_one_based ... ok
+test diag::tests::suggestions_stay_within_distance_two ... ok
+test glob::tests::ascii_case_folds_and_non_ascii_is_exact ... ok
+test glob::tests::escape_literal_matches_only_itself ... ok
+test glob::tests::agrees_with_eq_ignore_ascii_case_on_literals ... ok
+test glob::tests::escapes ... ok
+test glob::tests::length_cap ... ok
+test glob::tests::star_question_and_literals ... ok
+test glob::tests::literal_helpers ... ok
+test input_profile::tests::app_identity_falls_back_to_name_only_without_exe ... ok
+test input_profile::tests::app_keys_are_literal_and_bounded ... ok
+test input_profile::tests::entries_are_sorted_and_duplicates_keep_the_last ... ok
+test input_profile::tests::idn_hosts_are_punycoded_per_label ... ok
+test input_profile::tests::non_origins_and_hostile_values_are_refused ... ok
+test glob::tests::star_storms_do_not_blow_up ... ok
+test input_profile::tests::keys_report_verified_and_unverified ... ok
+test input_profile::tests::origins_are_normalised_and_default_ports_elided ... ok
+test keymap::tests::spellings_normalise_to_one_chord ... ok
+test input_profile::tests::urls_reduce_to_origin_host_and_path ... ok
+test keymap::tests::kc5_plain_chords_in_global_and_focus ... ok
+test keymap::tests::kc5_violations_are_dropped_with_a_diagnostic ... ok
+test keymap::tests::chords_of_lists_bindings_of_a_command ... ok
+test keymap::tests::later_layer_wins_silently_and_none_unbinds ... ok
+test keymap::tests::duplicates_in_one_layer_warn_and_the_later_wins ... ok
+test keymap::tests::bad_chords_are_rejected_with_a_reason ... ok
+test load::input_profile_tests::input_profiles_parse_validate_and_normalise ... ok
+test load::input_profile_tests::invalid_entries_are_skipped_and_diagnosed_without_values ... ok
+test load::input_profile_tests::hostile_app_keys_are_literals_and_match_exactly ... ok
+test glob::tests::agrees_with_a_reference_matcher ... ok
+test load::input_profile_tests::duplicates_keep_the_last_and_diagnose_without_the_host ... ok
+test load::tests::migration_chain_runs_each_step_in_order ... ok
+test load::tests::app_contexts_are_ignored_until_extensions_exist ... ok
+test load::tests::replace_preset_starts_from_an_empty_keymap ... ok
+test load::tests::every_setting_row_is_read ... ok
+test load::tests::missing_file_is_all_defaults_without_a_problem ... ok
+test load::tests::diagnostics_are_deterministic ... ok
+test load::tests::minimal_hand_written_files_are_valid ... ok
+test load::tests::caps_pitch_change_is_a_percent ... ok
+test load::tests::one_bad_key_does_not_invalidate_the_others ... ok
+test load::tests::editing_defaults_and_bad_values ... ok
+test patch::tests::drop_changed_is_per_key ... ok
+test load::input_profile_tests::wrong_input_shape_is_a_diagnostic_and_no_entry ... ok
+test patch::tests::map_values_parse_and_print ... ok
+test patch::tests::scope_table_matches_the_adr ... ok
+test load::tests::sound_is_accepted_with_a_warning_about_backend_support ... ok
+test patch::tests::every_row_round_trips ... ok
+test load::tests::syntax_errors_give_defaults_and_a_span ... ok
+test load::tests::unknown_enum_values_fall_back_with_a_diagnostic ... ok
+test load::tests::unknown_keys_and_sections_get_did_you_mean ... ok
+test load::tests::user_keymap_layers_over_the_preset ... ok
+test patch::tests::the_overlay_facade_equals_the_old_behaviour ... ok
+test patch::tests::ub1_default_equality_per_type ... ok
+test patch::tests::unfit_values_are_refused ... ok
+test load::tests::schema_rules ... ok
+test profiles::build::tests::an_edit_made_while_a_save_runs_is_not_marked_saved ... ok
+test load::tests::report_clickable_defaults_on_and_a_bad_value_is_a_diagnostic ... ok
+test presets::tests::the_orca_preset_binds_where_am_i_to_the_keypad_enter ... ok
+test presets::tests::nvda_desktop_is_the_default ... ok
+test profiles::build::tests::product_rows_are_valid ... ok
+test profiles::build::tests::the_initial_snapshot_carries_the_product_rows ... ok
+test profiles::build::tests::an_existing_empty_profile_file_is_replaced_not_created ... ok
+test patch::tests::the_default_text_of_every_row_is_the_default_value ... ok
+test profiles::compile::tests::app_context_window_and_site_candidates ... ok
+test profiles::compile::tests::layers_order_third_party_then_first_party_then_user ... ok
+test profiles::build::tests::parity_every_application_gets_the_chr0_decision ... ok
+test profiles::compile::tests::manual_profiles_are_never_triggered ... ok
+test profiles::compile::tests::pc0_last_good_parse_is_kept_and_vanished_files_drop ... ok
+test profiles::compile::tests::pm1_specificity_then_prefix_then_id ... ok
+test profiles::compile::tests::with_profile_and_without ... ok
+test presets::tests::every_preset_is_clean ... ok
+test profiles::ext_manifest::tests::dictionary_and_symbol_contributions_are_validated_and_carried_to_matchers ... ok
+test profiles::ext_manifest::tests::duplicate_extension_ids_conflict_and_the_first_wins ... ok
+test profiles::build::tests::parity_holds_after_a_load_with_user_files_that_do_not_touch_the_key ... ok
+test profiles::ext_manifest::tests::global_ext_values_validate_against_installed_schema ... ok
+test profiles::ext_manifest::tests::package_manifest_contributions_read_plugin_id_and_match_apps ... ok
+test profiles::build::tests::the_user_can_switch_the_row_off_or_override_it_per_app ... ok
+test profiles::file::tests::a_profile_with_several_triggers_is_held_to_the_strictest ... ok
+test profiles::ext_manifest::tests::rows_cannot_set_privacy_or_unprofileable_extension_keys_or_voice_keys ... ok
+test profiles::ext_manifest::tests::settings_schema_defaults_and_rows_parse ... ok
+test load::tests::speech_voices_reads_lang_voice_pairs_and_rejects_bad_entries ... ok
+test profiles::file::tests::ext_schema_holds ... ok
+test profiles::file::tests::a_row_with_a_broken_trigger_is_dropped_whole ... ok
+test profiles::build::tests::build_layers_reports_unknown_rows_entries_and_parse_problems ... ok
+test profiles::file::tests::base_keys_never_enter_a_profile ... ok
+test profiles::file::tests::a_user_profile_parses_with_header_triggers_and_values ... ok
+test profiles::file::tests::manual_and_trigger_less_profiles ... ok
+test profiles::build::tests::parity_holds_in_safe_mode_and_under_suspend ... ok
+test profiles::file::tests::pc1_volume_floor ... ok
+test load::boundary_tests::boundary_reads_strings_and_lists ... ok
+test profiles::file::tests::ns3_extension_keys_are_rejected_under_mode_contexts ... ok
+test profiles::file::tests::pf1_rows_cannot_set_privacy_or_voice_keys ... ok
+test profiles::file::tests::extension_keys_inactive_and_active ... ok
+test profiles::file::tests::newer_schema_warns_and_still_reads ... ok
+test profiles::file::tests::ns1_matrix_is_exhaustive ... ok
+test profiles::file::tests::pc0_unparsable_and_oversized_files_yield_no_profile ... ok
+test profiles::file::tests::pf4_confinement ... ok
+test profiles::naming::tests::display_names_lose_controls_and_marks ... ok
+test profiles::file::tests::product_rows_parse_with_dotted_values ... ok
+test profiles::naming::tests::ids_are_stable_and_distinct_for_distinct_names ... ok
+test profiles::file::tests::profile_dictionary_arrays_are_not_unknown_keys_and_settings_still_load ... ok
+test profiles::naming::tests::hostile_names_become_safe_ids ... ok
+test profiles::file::tests::rows_may_set_only_their_own_extension_keys ... ok
+test profiles::build::tests::the_effective_cache_never_serves_a_value_of_an_older_generation ... ok
+test profiles::file::tests::pk1_unknown_keys_sections_and_bad_values_are_rejected_not_fatal ... ok
+test profiles::naming::tests::loader_ids ... ok
+test profiles::snapshot::tests::edit_target_cycle ... ok
+test profiles::compile::tests::limits_and_duplicates ... ok
+test profiles::snapshot::tests::interner_is_stable_and_shared ... ok
+test profiles::snapshot::tests::lru_evicts_the_least_recently_used ... ok
+test profiles::snapshot::tests::the_cell_publishes_whole_snapshots ... ok
+test profiles::snapshot::tests::lru_of_one_still_works ... ok
+test profiles::tests::diagnostics_of_the_fixtures_are_clean ... ok
+test profiles::file::tests::pf6_limits ... ok
+test profiles::tests::f4_a_new_profile_avoids_names_of_unparsable_files ... ok
+test profiles::tests::enabled_toggles_are_saved_as_file_fields_and_row_entries ... ok
+test profiles::tests::f2_an_unsaved_global_edit_is_not_already_global ... ok
+test profiles::tests::f1_a_row_cannot_take_over_after_save_to_global ... ok
+test profiles::tests::f7_rows_entries_naming_no_row_are_reported ... ok
+test profiles::tests::keys_are_interned_and_shared ... ok
+test profiles::tests::p8_a_change_in_one_app_leaves_the_others_alone ... ok
+test profiles::tests::pe1_refusals_and_the_volume_floor ... ok
+test load::tests::oversized_and_binary_inputs_never_panic ... ok
+test profiles::tests::pins_replace_automatic_selection ... ok
+test load::tests::caps_reads_a_list_of_independent_options ... ok
+test profiles::tests::f5_a_mixed_trigger_app_profile_refuses_instead_of_creating_a_twin ... ok
+test profiles::tests::pe1_targets_are_exhaustive ... ok
+test profiles::tests::global_deltas_are_saved_and_reload_hr4_applies_to_l5 ... ok
+test profiles::tests::sg2_empty_touched_set_writes_nothing ... ok
+test profiles::tests::reload_drops_edits_of_keys_that_changed_on_disk ... ok
+test profiles::tests::plan_save_writes_each_dirty_delta_to_its_own_file ... ok
+test profiles::tests::sg4_a_changed_global_file_refuses_both_writes ... ok
+test profiles::compile::tests::compile_200_profiles_with_4_triggers_is_fast ... ok
+test profiles::tests::sg3_uninstalled_extension_keys_are_kept_and_named ... ok
+test profiles::tests::layer_sets_per_mode ... ok
+test profiles::tests::sg5_a_failed_second_write_leaves_both_files_consistent ... ok
+test load::tests::schema_three_keys_parse_and_reject_bad_values ... ok
+test profiles::tests::the_volume_floor_clamps_even_hand_built_profiles ... ok
+test profiles::trigger::tests::app_trigger_matches_names_case_insensitively ... ok
+test profiles::tests::sg_apply_everywhere_removes_only_touched_keys_from_other_profiles ... ok
+test profiles::trigger::tests::site_address_keeps_host_and_path_only ... ok
+test profiles::trigger::tests::matcher_limits ... ok
+test profiles::tests::toggle_enabled_for_profiles_and_rows ... ok
+test profiles::trigger::tests::malformed_triggers_are_diagnosed ... ok
+test profiles::trigger::tests::specificity_orders_kinds_then_prefix ... ok
+test profiles::trigger::tests::site_address_matches_a_site_trigger_with_host_and_path ... ok
+test profiles::trigger::tests::exe_and_desktop_id_need_their_facts_and_all_lists_must_match ... ok
+test profiles::trigger::tests::window_site_and_context_triggers ... ok
+test profiles::tests::stale_keys_resolve_to_the_base_layers ... ok
+test save::input_profile_write_tests::schema_and_shape_guards ... ok
+test profiles::tests::sg_only_touched_keys_are_copied ... ok
+test profiles::tests::layer_order_and_origins ... ok
+test profiles::tests::unsaved_edits_reach_app_and_doc_keys ... ok
+test save::tests::a_non_table_section_is_replaced_rather_than_panicking ... ok
+test save::tests::extension_keys_save_and_remove_under_their_own_extension_table ... ok
+test settings::tests::defaults_match_the_adr ... ok
+test save::tests::newer_files_and_broken_files_are_refused ... ok
+test settings::tests::every_section_is_classified_explicitly_and_unknown_ones_are_denied ... ok
+test settings::tests::defaults_table_lists_every_section_once ... ok
+test settings::tests::language_comes_from_the_setting_then_the_locale_then_english ... ok
+test settings::tests::overlay_applies_and_drops_changed_keys ... ok
+test settings::tests::restart_report_cycles_and_parses ... ok
+test settings::tests::verbosity_cycles ... ok
+test save::tests::a_missing_file_becomes_a_minimal_valid_one ... ok
+test save::input_profile_write_tests::comments_in_and_between_entries_survive_edits ... ok
+test save::input_profile_write_tests::hostile_names_are_escaped_and_round_trip_literally ... ok
+test save::tests::comments_and_order_survive_and_values_are_written ... ok
+test save::input_profile_write_tests::set_adds_updates_and_removes_only_the_input_profile_array ... ok
+test settings::tests::every_setting_has_a_description_and_appears_in_the_commented_defaults ... ok
+test profiles::tests::ub1_default_dump_does_not_cancel_rows ... ok
+test profiles::tests::sg4_equal_values_leave_the_profile_and_nothing_is_reversed ... ok
+test save::input_profile_write_tests::duplicates_collapse_to_one_entry_on_set_and_all_go_on_remove_and_clear ... ok
+test profiles::tests::pe6_hostile_names_make_safe_ids_and_literal_triggers ... ok
+test profiles::tests::app_and_doc_keys_equal_the_focus_fold_for_the_same_facts ... ok
+test profiles::tests::the_fold_equals_the_specification_oracle ... ok
+
+test result: ok. 176 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.99s
+
+     Running tests/migration.rs (/tmp/reviewer-m13-target/debug/deps/migration-e7adbd9e2c39d5d8)
+
+running 7 tests
+test future_schema_honours_known_keys_and_refuses_save ... ok
+test report_keys_round_trip_through_overlay ... ok
+test v1_save_upgrades_to_v3_keeping_comments_and_unknown_keys ... ok
+test v1_migrates_in_memory_and_keeps_comments_unknown_and_obsolete_keys ... ok
+test v2_migrates_to_v3_and_keeps_comments ... ok
+test v3_round_trips_without_upgrading_and_keeps_unknowns ... ok
+test corrupt_oversize_and_bad_schema_files_degrade_to_defaults ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src/lib.rs (/tmp/reviewer-m13-target/debug/deps/gorca_output_api-3ccd743d869c58c1)
+
+running 31 tests
+test cue::tests::cue_names_are_distinct_and_cover_every_kind ... ok
+test cue::tests::support_maps_to_caps_and_round_trips ... ok
+test cue::tests::only_the_capital_cue_requires_overlap ... ok
+test peer::tests::only_our_own_uid_passes ... ok
+test peer::tests::the_allow_list_admits_listed_foreign_uids_only ... ok
+test cue::tests::the_null_sink_counts_and_is_silent ... ok
+test peer::tests::we_can_learn_our_own_uid ... ok
+test pointer::tests::button_wire_and_bits ... ok
+test pointer::tests::only_ready_can_call ... ok
+test queue::tests::a_replace_cancels_queued_cues_and_fits_without_evicting_speech ... ok
+test queue::tests::a_replace_makes_earlier_plain_stops_redundant ... ok
+test queue::tests::a_speak_is_refused_only_when_nothing_may_be_dropped ... ok
+test pointer::tests::gate_is_open_only_for_ready_and_unresponsive ... ok
+test queue::tests::a_speak_never_removes_a_queued_stop_or_the_stop_half_of_a_replace ... ok
+test queue::tests::a_stop_all_cancels_queued_cues ... ok
+test queue::tests::a_stop_cancels_queued_cues ... ok
+test queue::tests::below_capacity_nothing_is_touched ... ok
+test queue::tests::a_stop_evicts_queued_speaks_and_reports_them ... ok
+test queue::tests::a_stop_gets_through_a_queue_of_controls_and_stops ... ok
+test speech::pitch_tests::a_raise_fits_below_the_top_and_flips_when_it_does_not ... ok
+test track::tests::a_cancelled_utterance_is_reported_stopped_and_never_resent ... ok
+test track::tests::async_502_with_id_fails_the_utterance_with_that_id ... ok
+test track::tests::errors_attach_to_the_right_message ... ok
+test track::tests::classify_replies_and_events ... ok
+test speech::pitch_tests::the_capital_icon_has_the_sound_icon_name ... ok
+test track::tests::happy_path_maps_msg_ids_to_utterances ... ok
+test track::tests::fail_all_stops_everything_unfinished ... ok
+test track::tests::events_before_the_225_are_replayed_in_order ... ok
+test track::tests::replies_are_matched_in_command_order ... ok
+test track::tests::replaced_utterance_cancel_is_swallowed ... ok
+test track::tests::tables_stay_bounded ... ok
+
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/cue_admission.rs (/tmp/reviewer-m13-target/debug/deps/cue_admission-b3dd64c43024570b)
+
+running 2 tests
+test a_stop_all_cancels_a_waiting_cue ... ok
+test probe_cue_into_full_queue_of_speaks ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/reviewer-m13-target/debug/deps/gorca_speech-56d99e5f5ac44630)
+
+running 137 tests
+test failover::tests::no_backends_at_all_is_down ... ok
+test cue::tests::muted_speech_plays_no_cue ... ok
+test cue::tests::a_cue_waiting_when_speech_is_muted_does_not_play ... ok
+test cue::tests::the_same_cue_asked_twice_while_waiting_is_one_cue_with_the_newer_epoch ... ok
+test cue::tests::a_server_without_cues_gets_none_and_the_sink_is_silent ... ok
+test failover::tests::forwarded_events_reach_the_consumer ... ok
+test failover::tests::submit_before_a_backend_is_up_is_disconnected_and_never_blocks ... ok
+test cue::tests::a_cue_overtaken_by_a_newer_epoch_is_dropped_like_stale_speech ... ok
+test failover::tests::a_client_that_goes_down_is_reconnected_on_the_same_backend ... ok
+test failover::tests::a_stop_is_never_lost_when_the_facade_queue_is_full ... ok
+test failover::tests::the_supervisor_ends_when_its_owner_cancels ... ok
+test lane::tests::a_full_fifo_drops_the_displaced_notice_counted ... ok
+test cue::tests::a_repeated_cue_inside_the_gap_is_limited ... ok
+test lane::tests::a_late_notice_follows_a_newer_interrupt_instead_of_being_dropped ... ok
+test lane::tests::a_cue_never_delays_the_speech_of_the_same_step ... ok
+test failover::tests::the_primary_is_used_when_it_is_up ... ok
+test lane::tests::a_capital_gets_the_effects_set_before_it_and_the_cue_only_where_it_can_play ... ok
+test cue::tests::a_down_server_plays_nothing_and_the_caps_follow_it ... ok
+test lane::tests::a_cue_of_the_new_epoch_survives_the_replace_of_the_old_utterance ... ok
+test lane::tests::a_notice_goes_ahead_of_queued_speech_and_survives_a_newer_epoch ... ok
+test lane::tests::a_key_press_silences_running_speech_without_a_new_utterance ... ok
+test lane::tests::a_pending_notice_is_not_overwritten_by_a_key_echo ... ok
+test lane::tests::a_replaced_or_stale_chunk_is_reported_stopped ... ok
+test lane::tests::a_notice_and_a_key_echo_are_both_accounted_for_end_to_end ... ok
+test lane::tests::a_newer_focus_replaces_the_running_one_in_a_single_command ... ok
+test cue::tests::a_supported_cue_reaches_the_server_and_the_caps_say_how ... ok
+test lane::tests::a_focus_storm_speaks_only_the_last_focus ... ok
+test lane::tests::a_mixed_language_utterance_is_spoken_in_parts_under_one_id ... ok
+test lane::tests::a_mixed_utterance_replaced_midway_drops_its_remaining_parts ... ok
+test lane::tests::first_utterance_is_a_plain_speak_with_verbalized_text ... ok
+test lane::tests::a_slow_replace_is_counted ... ok
+test lane::tests::a_notification_never_replaces_a_pending_focus_utterance ... ok
+test lane::tests::a_stale_utterance_is_never_sent ... ok
+test lane::tests::a_multi_part_say_all_chunk_reports_started_and_ended_once ... ok
+test lane::tests::pause_and_resume_reach_the_client ... ok
+test lane::tests::same_class_notices_and_ordinary_messages_stay_latest_wins ... ok
+test lane::tests::ordinary_same_epoch_speech_keeps_newest_wins_in_the_slot ... ok
+test lane::tests::an_utterance_made_stale_after_submit_is_counted_not_lost_silently ... ok
+test lane::tests::mute_drops_new_utterances_but_not_the_one_already_submitted ... ok
+test lane::tests::the_inbox_is_bounded ... ok
+test lane::tests::an_epoch_advance_before_a_part_ends_does_not_send_the_next_part ... ok
+test lane::tests::nothing_is_sent_while_disconnected_and_the_latest_is_spoken_on_reconnect ... ok
+test lane::tests::the_voice_setup_goes_to_the_client_before_the_next_utterance ... ok
+test lang::tests::a_language_without_a_voice_falls_back_to_the_default_voice ... ok
+test lang::tests::a_per_language_voice_for_the_default_language_is_used ... ok
+test lang::tests::a_single_letter_of_another_script_does_not_flap_the_voice ... ok
+test lang::tests::a_voice_equal_to_the_default_needs_no_override ... ok
+test lang::tests::an_explicit_segment_language_wins_over_the_script ... ok
+test lane::tests::voice_params_reach_the_client_before_the_utterance_that_follows ... ok
+test lang::tests::an_utterance_language_is_the_starting_language ... ok
+test lang::tests::auto_switch_off_keeps_one_default_voice ... ok
+test lang::tests::code_and_urls_switch_to_the_english_voice_in_russian_text ... ok
+test lang::tests::explicit_tags_merge_neighbours_with_the_same_resolution ... ok
+test lang::tests::english_default_switches_to_russian_for_a_cyrillic_run ... ok
+test lang::tests::mixed_scripts_split_and_a_configured_voice_is_used ... ok
+test lang::tests::hostile_alternation_is_capped_at_max_parts ... ok
+test lang::tests::neutral_text_stays_in_the_default_language ... ok
+test lang::tests::tags_are_normalized_and_malformed_ones_fall_back ... ok
+test lang::tests::text_is_preserved_and_descriptions_keep_their_sentence_break ... ok
+test lane::tests::say_all_chunks_queue_behind_the_first_instead_of_replacing_it ... ok
+test lane::tests::queued_utterances_follow_when_the_current_one_ends ... ok
+test lane::tests::without_atomic_replace_it_is_stop_then_speak ... ok
+test pipeline::tests::dictionary_runs_before_symbols ... ok
+test lane::tests::the_capital_cue_is_dropped_on_instream_and_played_on_overlap ... ok
+test lane::tests::only_say_all_chunks_report_progress ... ok
+test pipeline::tests::chain_is_bounded_to_sixteen_layers ... ok
+test pipeline::tests::apply_to_text_matches_unit_and_uses_the_segment_language ... ok
+test pipeline::tests::dr1_char_and_spell_skip_dictionaries ... ok
+test pipeline::tests::normalisation_nfc_and_phantoms_run_before_dictionaries ... ok
+test queue::m4b_review_probe::probe_p5_fresh_notification_inside_grace_waits ... ok
+test queue::tests::a_fresh_notification_inside_the_grace_waits_and_is_not_cut_by_the_focus ... ok
+test queue::tests::a_fresh_notification_on_an_idle_lane_after_the_grace_starts_at_once ... ok
+test queue::tests::a_notification_is_never_dropped_because_live_news_filled_the_queue ... ok
+test queue::tests::a_queued_notification_waits_out_the_grace_after_an_epoch_advance ... ok
+test queue::tests::expired_live_news_is_dropped_unspoken ... ok
+test queue::tests::old_intents_are_dropped_after_reconnect ... ok
+test queue::tests::queued_utterances_play_in_priority_then_arrival_order ... ok
+test queue::tests::replace_slow_is_counted ... ok
+test queue::tests::stale_queue_entries_are_never_spoken ... ok
+test queue::tests::the_fifo_is_bounded_and_drops_the_least_important ... ok
+test state::tests::a_notification_never_interrupts_even_with_a_newer_epoch ... ok
+test state::tests::backoff_doubles_from_50ms_to_2s ... ok
+test state::tests::ended_returns_to_idle_and_pops ... ok
+test state::tests::epoch_advance_spares_survivors ... ok
+test state::tests::epoch_advance_stops_stale_speech_without_a_message ... ok
+test state::tests::events_for_other_utterances_are_ignored ... ok
+test state::tests::idle_valid_intent_speaks_and_stale_intent_is_discarded ... ok
+test state::tests::interrupt_cuts_through_a_pause ... ok
+test state::tests::interrupt_lowers_to_stop_plus_speak_without_atomic_replace ... ok
+test state::tests::interrupt_replaces_atomically_when_supported ... ok
+test state::tests::newer_epoch_interrupts_even_at_low_priority ... ok
+test state::tests::pause_and_resume_round_trip ... ok
+test state::tests::replacing_resolves_on_started_ended_or_deadline ... ok
+test state::tests::same_epoch_lower_priority_is_queued ... ok
+test state::tests::started_marks_the_current_utterance ... ok
+test state::tests::transport_loss_backs_off_and_recovers ... ok
+test symbols::tests::bad_tag_layers_are_reported_and_skipped ... ok
+test symbols::tests::complex_rules_can_be_overridden_and_nvda_rows_are_diagnosed ... ok
+test symbols::tests::embedded_tables_parse_without_a_bad_line ... ok
+test symbols::tests::extension_and_user_layers_override_shipped_within_a_tag ... ok
+test symbols::tests::fallback_chain_orders_least_to_most_specific ... ok
+test symbols::tests::language_codes_select_a_table ... ok
+test pipeline::tests::per_script_symbol_tables_and_spacing ... ok
+test pipeline::tests::chain_output_is_capped_at_sixty_four_kib ... ok
+test symbols::tests::russian_names_come_from_the_russian_table ... ok
+test symbols::tests::shipped_tables_build_without_diagnostics ... ok
+test symbols::tests::unknown_tags_merge_english_with_their_own_files ... ok
+test symbols::tests::user_ru_ru_layer_sits_on_top_of_ru ... ok
+test verbalize::tests::a_capital_gets_the_configured_pitch_and_cue_and_nothing_else_does ... ok
+test verbalize::tests::a_description_is_set_off_by_its_kind_and_content_is_never_mistaken_for_it ... ok
+test verbalize::tests::a_russian_sentence_by_level ... ok
+test verbalize::tests::a_russian_sentence_char_by_char_names_every_symbol ... ok
+test verbalize::tests::a_say_all_paragraph_in_russian ... ok
+test verbalize::tests::blank_lines_and_words_say_blank ... ok
+test verbalize::tests::capitals_follow_the_caps_setting ... ok
+test verbalize::tests::digits_and_letters_around_a_symbol ... ok
+test verbalize::tests::levels_follow_the_nvda_table ... ok
+test verbalize::tests::repeated_symbols_are_counted ... ok
+test verbalize::tests::segments_are_joined_and_empty_ones_skipped ... ok
+test verbalize::tests::single_characters_are_named_whatever_the_level ... ok
+test symbols::tests::level_changes_are_confirmed_in_the_language ... ok
+test verbalize::tests::spelling_names_every_character ... ok
+test verbalize::tests::the_phantom_of_an_astral_scalar_is_never_spoken ... ok
+test verbalize::tests::terminal_command_line_by_level ... ok
+test verbalize::tests::words_and_lines_apply_the_punctuation_level ... ok
+test pipeline::tests::runtime_d6_and_default_tables_without_layers ... ok
+test pipeline::tests::shipped_d6_always_applies_with_a_runtime_even_when_dictionaries_are_off ... ok
+test lane::tests::a_stop_or_replace_drops_queued_cues_of_the_stopped_utterance ... ok
+test pipeline::tests::voice_layer_selects_by_resolved_run_voice_and_recorded_language ... ok
+test symbols::tests::random_layers_match_the_overlay_oracle ... ok
+test failover::tests::cue_support_follows_the_active_backend_and_a_queued_cue_is_not_replayed ... ok
+test pipeline::tests::d1_to_d6_order_and_chaining ... ok
+test failover::tests::the_client_left_behind_gets_stopall_and_close ... ok
+test failover::tests::the_primary_coming_back_takes_over_and_in_flight_speech_is_stopped ... ok
+test lane::tests::say_all_chunks_all_reach_the_server_after_it_was_down_at_the_start ... ok
+test failover::tests::only_mode_never_falls_back ... ok
+test failover::tests::an_unavailable_primary_falls_back_after_three_failures_and_announces_once ... ok
+
+test result: ok. 137 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s
+
+     Running tests/dict.rs (/tmp/reviewer-m13-target/debug/deps/dict-fbf30c7380a2c0a0)
+
+running 27 tests
+test bad_rules_are_skipped_with_per_rule_diagnostics_and_lines ... ok
+test control_characters_newlines_and_limits_are_rejected ... ok
+test diag_kind_errors_vs_warnings ... ok
+test duplicate_ids_get_a_new_id_with_a_warning ... ok
+test candidate_budget_bounds_duplicate_rules ... ok
+test case_folding_and_expansions_map_back_to_source_scalars ... ok
+test limits_reject_long_rules_via_parse_and_compile ... ok
+test missing_schema_defaults_to_one ... ok
+test file_and_rule_counts_are_bounded ... ok
+test language_filter_uses_bcp47_prefixes ... ok
+test output_cap_truncates_at_a_scalar_boundary_and_counts ... ok
+test no_intra_layer_chaining_but_layers_chain ... ok
+test profile_dictionaries_ignore_profile_settings_and_schema ... ok
+test parses_schema_one_and_default_language ... ok
+test leftmost_longest_kind_rank_and_rule_index_tie_breaks ... ok
+test regex_expansion_is_bounded_to_one_kib ... ok
+test regex_rules_reject_invalid_syntax_and_empty_matches ... ok
+test literal_kinds_and_word_boundaries ... ok
+test regex_does_not_cross_a_newline ... ok
+test no_match_borrows_and_matching_copies ... ok
+test schema_newer_or_bad_toml_skips_the_file ... ok
+test wildcard_pattern_is_translated ... ok
+test regex_captures_named_groups_and_dollar_escapes ... ok
+test silence_guard_rejects_a_deleting_layer ... ok
+test inputs_over_16kib_process_the_prefix_and_copy_the_rest ... ok
+test shipped_dictionaries_compile_guard_and_split_words ... ok
+test arbitrary_utf8_never_panics_and_stays_bounded ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.72s
+
+     Running tests/m12_lang_private.rs (/tmp/reviewer-m13-target/debug/deps/m12_lang_private-1e6e373178c5c797)
+
+running 1 test
+test per_language_parts_go_through_voicego_and_ssip ... ignored, runs speech sockets inside tools/private-session.sh
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/stack.rs (/tmp/reviewer-m13-target/debug/deps/stack-c685276000c77a90)
+
+running 7 tests
+test focus_is_spoken_through_voicego ... ok
+test a_hung_speech_server_does_not_stall_the_producer ... ok
+test a_focus_storm_over_the_wire_speaks_the_last_focus ... ok
+test voicego_dying_mid_session_switches_without_losing_the_next_utterance ... ok
+test voicego_down_falls_back_to_ssip_and_back ... ok
+test failback_cancels_and_quits_the_ssip_client_before_dropping_it ... ok
+test cancel_and_speak_is_fast_and_in_order ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+     Running unittests src/lib.rs (/tmp/reviewer-m13-target/debug/deps/gorca_speech_ssip-2300763465175639)
+
+running 45 tests
+test lower::tests::a_capital_at_the_top_of_the_pitch_range_goes_below_the_base ... ok
+test lower::tests::a_capital_is_spoken_with_a_raised_pitch_and_the_base_restored_after_the_body ... ok
+test lower::tests::a_cue_is_a_sound_icon_ahead_of_the_text ... ok
+test lower::tests::a_replacing_capital_restores_the_base_pitch_as_its_last_line ... ok
+test lower::tests::a_speak_can_override_language_and_voice_for_that_message ... ok
+test lower::tests::a_standalone_cue_is_a_notification_with_a_short_stock_icon ... ok
+test lower::tests::body_is_dot_stuffed_and_cannot_end_the_message_early ... ok
+test lower::tests::caps_match_the_adr ... ok
+test lower::tests::configure_sets_module_then_language_then_voice_and_skips_empty ... ok
+test lower::tests::control_commands ... ok
+test lower::tests::every_discrete_cue_has_its_own_icon_file_name ... ok
+test lower::tests::every_mapped_icon_is_measured_short_and_the_palettes_are_distinct ... ok
+test lower::tests::handshake_enables_notifications ... ok
+test lower::tests::named_voice_and_marks_are_selected_before_speak ... ok
+test lower::tests::only_modules_that_play_the_file_get_cues ... ok
+test lower::tests::priorities_map_to_ssip_names ... ok
+test lower::tests::replace_is_stop_plus_speak_pipelined ... ok
+test lower::tests::speak_sets_priority_then_speaks_and_sends_the_body ... ok
+test lower::tests::tone_quantisation_is_monotonic_and_in_range ... ok
+test lower::tests::icons_are_installed_only_when_every_file_is_there ... ok
+test tests::addresses ... ok
+test tests::a_per_language_speak_restores_the_configured_language_and_voice_after_the_body ... ok
+test tests::a_standalone_cue_is_a_sound_icon_between_utterances_and_tracking_survives ... ok
+test tests::connecting_to_a_forbidden_socket_trips_the_wire - should panic ... ok
+test tests::a_capital_is_raised_for_its_own_message_and_the_pitch_restored ... ok
+test tests::a_module_that_speaks_the_icon_name_gets_no_cues_and_the_module_is_reread ... ok
+test tests::a_capital_cue_is_a_sound_icon_and_does_not_disturb_the_event_tracking ... ok
+test tests::dropping_a_client_cancels_and_quits ... ok
+test tests::server_death_goes_down ... ok
+test tests::the_path_comes_from_values_in_priority_order ... ok
+test tests::replace_is_stop_then_speak_and_the_old_cancel_is_swallowed ... ok
+test tests::the_peer_uid_allow_list_admits_a_listed_foreign_server ... ok
+test tests::the_writer_queue_is_bounded_and_submit_never_blocks ... ok
+test tests::a_server_of_another_user_is_refused ... ok
+test tests::configure_sends_the_language_module_and_voice_to_the_server ... ok
+test tests::close_sends_cancel_then_quit_and_ends_the_connection ... ok
+test tests::speak_waits_for_230_and_maps_events_to_the_utterance ... ok
+test tests::an_empty_base_voice_is_restored_after_a_named_voice ... ok
+test tests::an_endless_continuation_block_fails_the_connection ... ok
+test tests::two_speaks_back_to_back_never_interleave_a_body_with_a_command ... ok
+test tests::connect_errors_are_bounded ... ok
+test tests::a_stop_gets_through_a_full_queue ... ok
+test tests::a_replace_drops_a_waiting_cue_before_the_wire ... ok
+test tests::a_stop_drops_a_waiting_cue_before_the_wire ... ok
+test tests::a_stop_all_drops_a_waiting_cue_before_the_wire ... ok
+
+test result: ok. 45 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.74s
+
+     Running tests/private_sd.rs (/tmp/reviewer-m13-target/debug/deps/private_sd-9df960e4e0da1abd)
+
+running 1 test
+test a_real_speech_dispatcher_plays_only_checked_short_icons_on_allowed_modules ... ignored, spawns a private speech-dispatcher; run inside tools/private-session.sh
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/reviewer-m13-target/debug/deps/gorca_speech_voicego-68c83f29f96e9517)
+
+running 29 tests
+test tests::a_server_that_stubs_the_setting_with_299_is_not_support ... ok
+test tests::a_server_of_another_user_is_refused ... ok
+test tests::a_voicego_that_takes_the_theme_but_not_the_mode_queues_cues_in_the_stream ... ok
+test tests::a_theme_lists_parameterized_cues_exactly ... ok
+test tests::a_theme_missing_one_cue_plays_the_others ... ok
+test tests::a_legacy_voicego_refuses_the_theme_and_gets_no_cue_support ... ok
+test tests::configure_sends_the_language_module_and_voice_to_the_server ... ok
+test tests::default_path_is_derived_from_the_runtime_dir_value ... ok
+test tests::connect_to_a_missing_socket_fails_fast ... ok
+test tests::connecting_to_a_forbidden_socket_trips_the_wire - should panic ... ok
+test tests::replace_is_one_write_with_stop_speak_and_data ... ok
+test tests::plain_stop_reports_stopped ... ok
+test tests::replace_cancels_and_speaks_in_a_single_write ... ok
+test tests::the_default_theme_covers_every_parameterized_cue ... ok
+test tests::server_death_goes_down_and_stops_unfinished_speech ... ok
+test tests::the_theme_dir_is_offered_only_when_it_fits_on_a_line ... ok
+test tests::the_peer_uid_allow_list_admits_a_listed_foreign_server ... ok
+test tests::the_capital_cue_plays_only_when_the_server_overlaps ... ok
+test tests::a_per_language_speak_sets_and_restores_language_and_voice ... ok
+test tests::an_empty_base_voice_is_restored_after_a_named_voice ... ok
+test tests::events_that_overtake_the_225_are_still_matched ... ok
+test tests::speak_reaches_the_server_and_events_come_back ... ok
+test tests::a_capital_at_top_pitch_goes_below_and_the_base_is_restored ... ok
+test tests::a_voicego_with_the_theme_overlaps_and_a_cue_is_one_sound_icon_line ... ok
+test tests::a_lost_speech_is_reported_stopped_not_resent ... ok
+test tests::a_silent_server_hits_the_connect_deadline ... ok
+test tests::a_stop_gets_through_a_full_queue ... ok
+test tests::an_explicit_stop_is_never_undone_by_a_resend ... ok
+test tests::a_server_that_stops_reading_degrades_and_the_queue_supersedes ... ok
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.73s
+
+     Running tests/real_voicegod.rs (/tmp/reviewer-m13-target/debug/deps/real_voicegod-63c9525fb86653dd)
+
+running 1 test
+test replace_latency_and_lost_speech ... ignored, needs a private voicegod: set GORCA_VOICEGOD_SOCKET
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/reviewer-m13-target/debug/deps/gorca_text-1201035c32b0dc98)
+
+running 63 tests
+test caret::tests::a_start_landing_toolkit_speaks_the_word_at_the_caret ... ok
+test caret::tests::a_landing_behind_the_trailing_punctuation_speaks_the_word_not_the_mark ... ok
+test caret::tests::key_to_unit_table ... ok
+test caret::tests::uncorrelated_moves ... ok
+test caret::tests::present_blank_at_end ... ok
+test caret::tests::word_at_the_caret_wins_when_the_caret_is_at_a_word_start_or_moved_back ... ok
+test caret::tests::present_word_agrees_with_the_extension_sdk_vectors ... ok
+test caret::tests::word_ending_at_the_caret_wins_after_a_forward_move ... ok
+test chunk::tests::empty_and_end ... ok
+test chunk::tests::long_sentence_is_split_on_words ... ok
+test coalesce::tests::apart_edits_flush_the_pending_one ... ok
+test chunk::tests::sentences_are_chunks ... ok
+test chunk::tests::unbreakable_text_still_progresses ... ok
+test coalesce::tests::delete_key_run_extends_forward ... ok
+test coalesce::tests::replace_kind_and_lengths ... ok
+test coalesce::tests::typing_run_is_one_insert ... ok
+test coalesce::tests::backspace_run_is_one_delete ... ok
+test coalesce::tests::typing_then_erasing_cancels ... ok
+test echo::tests::a_scripted_substring_of_refused_keys_is_not_their_echo ... ok
+test echo::tests::expectations_expire_after_the_ttl ... ok
+test echo::tests::a_stalled_page_delivers_a_long_coalesced_insert_that_still_matches ... ok
+test echo::tests::forget_consumes_without_comparing ... ok
+test echo::tests::keys_whose_insert_never_came_do_not_block_the_next_insert ... ok
+test echo::tests::mismatch_consumes_nothing ... ok
+test echo::tests::partial_inserts_consume_in_order ... ok
+test echo::tests::typed_chars_are_deduped_against_one_coalesced_insert ... ok
+test echo::tests::untyped_inserts_are_spoken_and_truncated ... ok
+test echo::tests::word_before_reads_the_window ... ok
+test seg::level_tests::color_auto_has_five_fine_stops_and_one_medium_one ... ok
+test echo::tests::the_newest_expectation_has_an_age ... ok
+test echo::tests::the_default_ttl_is_one_second_and_a_quirk_ttl_is_longer ... ok
+test indent::tests::leading_whitespace_other_than_space_and_tab_does_not_count ... ok
+test seg::level_tests::fine_is_the_default_word_rule ... ok
+test echo::tests::typed_word_buffer_emits_on_separator ... ok
+test seg::level_tests::the_levels_agree_with_the_extension_sdk_vectors ... ok
+test echo::tests::ring_overwrites_the_oldest ... ok
+test seg::tests::decomposed_letters_stay_in_the_word ... ok
+test indent::tests::leading_spaces_and_tabs_count_in_columns ... ok
+test seg::level_tests::every_level_tiles_and_never_splits_a_cluster ... ok
+test seg::tests::a_phantom_belongs_to_the_scalar_before_it ... ok
+test indent::tests::blank_lines_are_flagged_and_whitespace_does_not_overflow ... ok
+test seg::tests::graphemes ... ok
+test seg::tests::cyrillic_words ... ok
+test seg::tests::abbreviation_guard ... ok
+test seg::tests::soft_lines_tile_and_respect_max ... ok
+test seg::tests::words_include_trailing_space ... ok
+test sel::tests::hostile_totals_saturate ... ok
+test sel::tests::extend_shrink_and_move ... ok
+test sel::tests::identical_empty_and_collapse ... ok
+test sel::tests::unsorted_overlapping_input_is_normalized ... ok
+test seg::tests::emoji_sequence_is_one_word ... ok
+test seg::tests::leading_spaces_and_empty ... ok
+test seg::tests::a_phantom_does_not_split_a_word_or_a_soft_line ... ok
+test seg::tests::punctuation_is_its_own_word ... ok
+test seg::tests::sentences ... ok
+test seg::tests::sentences_cyrillic_and_newline ... ok
+test seg::tests::soft_line_without_space_cuts_at_max_but_not_before_a_mark ... ok
+test space::tests::out_of_range_offsets_clamp ... ok
+test space::tests::step_walks_lines_and_reports_edges ... ok
+test units::tests::utf8_offsets ... ok
+test space::tests::units_over_two_paragraphs ... ok
+test units::tests::utf16_bom_phantom_after_astral ... ok
+test units::tests::sparse_index_matches_the_linear_helpers ... ok
+
+test result: ok. 63 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/props.rs (/tmp/reviewer-m13-target/debug/deps/props-334034d65fecf4ee)
+
+running 9 tests
+test echo_dedupe_consumes_exactly_what_was_typed ... ok
+test coalescer_folds_a_walking_edit_stream_into_one_splice ... ok
+test compose_is_a_correct_net_splice ... ok
+test soft_lines_tile_and_respect_the_limit ... ok
+test selection_diff_matches_a_bitset_model ... ok
+test offset_conversion_roundtrips ... ok
+test char_range_equals_unicode_graphemes ... ok
+test stepping_next_then_prev_walks_the_same_units ... ok
+test word_and_sentence_ranges_are_consistent_partitions ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.80s
+
+     Running tests/qe4.rs (/tmp/reviewer-m13-target/debug/deps/qe4-e109b03f171718f5)
+
+running 1 test
+test q_e4_what_each_way_of_following_gecko_offsets_costs ... ignored, measurement: cargo test --release -p gorca-text --test qe4 -- --ignored --nocapture
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gorca_config
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gorca_output_api
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gorca_speech
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gorca_speech_ssip
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gorca_speech_voicego
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gorca_text
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

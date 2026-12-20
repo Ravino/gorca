@@ -1,0 +1,6 @@
+schema = 1
+kind = "panic"
+message = "panic at ~/work password=<secret>/def token=<secret> Authorization: <secret>/PAYLOAD"
+json_note = '{"password": "JSONPASS-7", "token": "JSONTOKEN-8"}'
+slash_line = "password=<secret>/two?three four=5"
+quoted = "password = <secret>

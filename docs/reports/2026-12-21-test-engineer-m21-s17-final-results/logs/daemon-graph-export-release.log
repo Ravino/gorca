@@ -1,0 +1,52 @@
+   Compiling gorca-model v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-model)
+   Compiling zbus v5.19.0
+   Compiling inotify v0.11.5
+   Compiling ext-vte v0.0.0 (/tmp/gorca-s17f-src/extensions/ext-vte)
+   Compiling tempfile v3.27.0
+   Compiling gorca-rt v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-rt)
+   Compiling gorca-fuse v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-fuse)
+   Compiling gorca-graph v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-graph)
+   Compiling gorca-text v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-text)
+   Compiling gorca-present-ir v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-present-ir)
+   Compiling gorca-ingress v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-ingress)
+   Compiling gorca-output-api v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-output-api)
+   Compiling gorca-input-api v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-input-api)
+   Compiling gorca-mirror v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-mirror)
+   Compiling gorca-doc-source-api v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-doc-source-api)
+   Compiling gorca-connector-api v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-connector-api)
+   Compiling gorca-speech v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-speech)
+   Compiling gorca-fact-api v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-fact-api)
+   Compiling gorca-doc v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-doc)
+   Compiling gorca-present v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-present)
+   Compiling gorca-sem-atspi v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-sem-atspi)
+   Compiling gorca-core v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-core)
+   Compiling gorca-testkit v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-testkit)
+   Compiling gorca-plugin-host v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-plugin-host)
+   Compiling gorca-input-xkb v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-input-xkb)
+   Compiling gorca-speech-ssip v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-speech-ssip)
+   Compiling gorca-dbus v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-dbus)
+   Compiling atspi v0.30.0
+   Compiling gorca-connector-atspi v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-connector-atspi)
+   Compiling gorca-doc-source-atspi v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-doc-source-atspi)
+   Compiling gorca-shell-helper v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-shell-helper)
+   Compiling gorca-input-mutter v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-input-mutter)
+   Compiling gorca-speech-voicego v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-speech-voicego)
+   Compiling gorca-ext-host v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-ext-host)
+   Compiling gorca-daemon v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-daemon)
+    Finished `release` profile [optimized] target(s) in 3m 04s
+     Running unittests src/lib.rs (/tmp/gorca-s17f-target/release/deps/gorca_daemon-61cfe707cd87d60d)
+
+running 9 tests
+test graph_export::tests::cli_export_key_is_deterministic_domain_separated_and_state_dir_bound ... ok
+test graph_export::tests::concurrent_key_creation_publishes_one_complete_key ... ok
+test graph_export::tests::fixture_export_is_redacted_and_deterministic_with_streaming_jsonl ... ok
+test graph_export::tests::key_file_is_mode_600_reused_and_not_logged ... ok
+test graph_export::tests::key_loader_refuses_fifo_symlink_directory_oversized_and_tightens_mode ... ok
+test graph_export::tests::parse_scope_and_args_accept_the_adr_forms ... ok
+test graph_export::tests::x11_prompt_redacts_fixture_stable_paths_with_daemon_persistent_key ... ok
+test graph_export::tests::x11_prompt_state_carries_across_fixture_nodes_in_jsonl ... ok
+test graph_export::tests::x5_meta_redacts_every_fixture_record ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 199 filtered out; finished in 0.17s
+
+RC_DAEMON_GRAPH=0

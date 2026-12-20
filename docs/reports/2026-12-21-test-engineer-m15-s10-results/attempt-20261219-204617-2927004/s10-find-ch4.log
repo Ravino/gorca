@@ -1,0 +1,24 @@
+### command: cargo test -p gorca-core --lib --offline browse::tests::s10_ -- --test-threads=1 --nocapture
+### snapshot: /tmp/gorca-te-s10-src.cz56xV
+### private_session=1
+### harness_dir=/tmp/gorca-h.Q9GTtA
+### started: 2026-12-19T20:52:02+03:00
+### load: 10.82 9.37 7.30 9/2610 3016053
+
+    Finished `test` profile [unoptimized] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-te-s10-target.26mDGE/debug/deps/gorca_core-82319b18b2039a8d)
+
+running 3 tests
+test browse::tests::s10_ch4_find_flow_never_leaks_canary_through_speech_index_history_or_logs ... S10|CH4_FIND_FLOW|PASS|0 canary in speech, index, speech history, find history and logs; captured_events=52
+ok
+test browse::tests::s10_ch4_find_terminal_x11_lines_and_secret_hold_are_unsearchable ... S10|CH4_FIND_X11_TERMINAL|PASS|0 canary in terminal review index; X-11 lines and secret hold unsearchable
+ok
+test browse::tests::s10_private_session_isolation_holds_when_required ... S10|PRIVATE_SESSION|PASS|harness=/tmp/gorca-h.Q9GTtA bus=unix:path=/tmp/gorca-h.Q9GTtA/run/bus
+ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 1446 filtered out; finished in 0.18s
+
+
+### exit: 0
+### finished: 2026-12-19T20:52:02+03:00
+### load: 10.82 9.37 7.30 6/2609 3016500

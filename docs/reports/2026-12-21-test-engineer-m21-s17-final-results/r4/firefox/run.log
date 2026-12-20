@@ -1,0 +1,69 @@
+== private session ==
+GORCA_HARNESS_DIR=/tmp/gorca-h.Ha3Itf
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.Ha3Itf/run/bus
+DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/gorca-h.Ha3Itf/run/system-bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.Ha3Itf/run/at-spi/bus,guid=f01c4545d51366fd435aacd76b272aa0
+GORCA_A11Y_BUS_ADDRESS=unix:path=/tmp/gorca-h.Ha3Itf/run/at-spi/bus,guid=f01c4545d51366fd435aacd76b272aa0
+XDG_RUNTIME_DIR=/tmp/gorca-h.Ha3Itf/run
+HOME=/tmp/gorca-h.Ha3Itf/home
+TMPDIR=/tmp/gorca-h.Ha3Itf/tmp
+WAYLAND_DISPLAY=gorca-wl-1217954-26521
+GORCA_SHELL_PID=1218060
+GORCA_SHELL_LOG=/tmp/gorca-h.Ha3Itf/log/shell.log
+== private shell world ==
+load=2.93 4.82 4.90 3/2820 1218728
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.Ha3Itf/run/bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.Ha3Itf/run/at-spi/bus,guid=f01c4545d51366fd435aacd76b272aa0
+XDG_RUNTIME_DIR=/tmp/gorca-h.Ha3Itf/run
+WAYLAND_DISPLAY=gorca-wl-1217954-26521
+GORCA_SHELL_PID=1218060
+GORCA_SHELL_LOG=/tmp/gorca-h.Ha3Itf/log/shell.log
+GORCA_HARNESS_DIR=/tmp/gorca-h.Ha3Itf
+GORCA_M7_CBUS=unix:path=/tmp/gorca-h.Ha3Itf/run/bus
+firefox  R4-32 document: cur_line                 PASS ['no focus', 'Parity Page — Mozilla Firefox, panel', 'Parity Page, document', 'browse mode, main landmark, heading level 1, Parity Heading'] 
+firefox  R4-32 document: next_line                PASS ['First paragraph alpha bravo charlie.'] 
+firefox  R4-32 document: prev_line                PASS ['main landmark heading level 1 Parity Heading'] 
+firefox  R4-32 document: cur_word                 PASS ['main'] 
+firefox  R4-32 document: next_word                PASS ['landmark'] 
+firefox  R4-32 document: prev_word                PASS ['main'] 
+firefox  R4-32 document: cur_char                 PASS ['m'] 
+firefox  R4-32 document: next_char                PASS ['a'] 
+firefox  R4-32 document: top                      PASS ['blank'] 
+firefox  R4-32 document: bottom                   PASS ['Last paragraph delta echo foxtrot.'] 
+firefox  R4-32 document: next_page                PASS ['blank'] 
+firefox  R4-32 document: prev_page                PASS ['Last paragraph delta echo foxtrot.'] 
+firefox  R4-29 document: where                    PASS ['line 19, column 1'] 
+firefox  R4-29 document: where x2                 PASS ['line 19, column 1'] 
+firefox  R4-30 document: caret_where              PASS ['no location'] 
+firefox  R4-16 mode_next from document            PASS ['screen review, Last paragraph delta echo foxtrot.'] 
+firefox  R4-16 mode_next next                     PASS ['object review, Last paragraph delta echo foxtrot.'] 
+firefox  R4-16 mode_next again                    PASS ['document review, Last paragraph delta echo foxtrot.'] 
+firefox  R4-17 mode_prev                          PASS ['object review, Last paragraph delta echo foxtrot.'] 
+firefox  R4-34 doc object: current                PASS ['Last paragraph delta echo foxtrot.'] 
+firefox  R4-34 doc object: next                   PASS ['No next'] 
+firefox  R4-34 doc object: parent                 PASS ['main landmark, heading level 1, Parity Heading, First paragraph alpha bravo charlie., Name, edit, alpha bravo, Notes, edit, alpha bravo\ncharlie delta\necho foxtrot, Password, password edit, check box, not checked, Subscribe, button, collapsed, Details, link, Alpha, link, Beta, Fruit, Name, Count, Apple, 3, heading level 2, Summary, Last paragraph delta echo foxtrot.'] 
+firefox  R4-34 doc object: first_child            PASS ['main landmark, heading level 1, Parity Heading'] 
+firefox  R4-33 document: secret canary not spoken PASS ['main landmark heading level 1 Parity Heading'] 
+firefox  R4-35 find over document: alpha          PASS ['find', 'a', 'l', 'p', 'h', 'a', 'First paragraph alpha bravo charlie., match 1 of 4'] 
+firefox  R4-35 find next (F3)                     PASS ['Name edit alpha bravo, match 2 of 4'] 
+firefox  R4-35 find prev (Shift+F3)               PASS ['First paragraph alpha bravo charlie., match 1 of 4'] 
+firefox  R4-26 document: say_all                  PASS ['First paragraph alpha bravo charlie.', 'Name edit alpha bravo', 'Notes', 'edit alpha bravo'] 
+firefox  R4-26 document: say_all abort            PASS ['First paragraph alpha bravo charlie.'] stop_key=ESC after first chunk; speech after stop+150ms=0
+firefox  R4-27 document: read_window              PASS ['main landmark heading level 1 Parity Heading', 'First paragraph alpha bravo charlie.', 'Name edit alpha bravo', 'Notes', 'edit alpha bravo'] 
+firefox  R4-31 caret_follows_toggle               PASS ['caret follows review off, new profile for Firefox. for Firefox'] 
+firefox  R4-31 focus_follows_toggle               PASS ['review follows focus off'] 
+firefox  R4-38 copy_mark                          PASS ['copy start mark set'] 
+firefox  R4-38 to_mark                            PASS ['moved to start mark, main landmark heading level 1 Parity Heading'] 
+firefox  R4-36 text field: object.current         PASS ['Name, edit'] 
+firefox  R4-36 text field: cur_line               PASS ['Name edit alpha bravo'] 
+firefox  R4-36 text field: next_word              PASS ['alpha'] 
+firefox  R4-36 textarea: object.current           PASS ['Notes, edit'] 
+firefox  R4-36 textarea: cur_line                 PASS ['edit alpha bravo'] 
+firefox  R4-36 textarea: next_line                PASS ['charlie delta'] 
+firefox  R4-36 textarea: where                    PASS ['line 8, column 1'] 
+firefox  R4-12 parent[0] ['main landmark, heading level 1, Parity Heading, First paragraph alpha bravo charlie., Name, edit, alpha bravo, Notes, edit, alpha bravo\ncharlie delta\necho foxtrot, Password, password edit, check box, not checked, Subscribe, button, collapsed, Details, link, Alpha, link, Beta, Fruit, Name, Count, Apple, 3, heading level 2, Summary, Last paragraph delta echo foxtrot.']
+firefox  R4-12 parent[1] ['Parity Page, document']
+firefox  R4-12 parent[2] ['Parity Page — Mozilla Firefox, window']
+firefox  R4-12 parent[3] ['desktop']
+firefox  R4-12 desktop: object.current            PASS ['desktop'] 
+R4 firefox: 44 steps, 0 failed

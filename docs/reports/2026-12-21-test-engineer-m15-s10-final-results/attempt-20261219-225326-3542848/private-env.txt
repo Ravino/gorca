@@ -1,0 +1,7 @@
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.MeTPwn/run/at-spi/bus,guid=ec6303fe8700e4a39d5d19db6b26e240
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.MeTPwn/run/bus
+DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/gorca-h.MeTPwn/run/system-bus
+GORCA_HARNESS_DIR=/tmp/gorca-h.MeTPwn
+GORCA_PRIVATE_SESSION=1
+TMPDIR=/tmp/gorca-h.MeTPwn/tmp
+XDG_RUNTIME_DIR=/tmp/gorca-h.MeTPwn/run

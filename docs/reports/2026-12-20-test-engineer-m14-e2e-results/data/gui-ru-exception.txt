@@ -1,0 +1,13 @@
+Traceback (most recent call last):
+  File "<repo>/tests/settings/e2e_control1_gui.py", line 2664, in main
+    fn(report, binary)
+    ~~^^^^^^^^^^^^^^^^
+  File "<repo>/tests/settings/e2e_control1_gui.py", line 1936, in scenario_gui_ru
+    _scenario_gui_render_lang(report, binary, "ru", "gui-ru")
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/tests/settings/e2e_control1_gui.py", line 1796, in _scenario_gui_render_lang
+    frame = gui.wait_frame(H, connected=True, timeout=18.0)
+  File "<repo>/tests/settings/e2e_control1_gui.py", line 1492, in wait_frame
+    raise RuntimeError(f"gorca-settings did not connect; err={self.err_text()[-500:]}")
+RuntimeError: gorca-settings did not connect; err=MESA: warning: Support for this platform is experimental with Xe KMD, bug reports may be ignored.
+

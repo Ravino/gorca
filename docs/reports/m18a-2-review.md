@@ -194,7 +194,7 @@ plugins-off users. S-1, S-2 and C-1 must land before anyone sets `[plugins] enab
 - `cargo clippy -p gorca-plugin-host --all-targets -D warnings`: clean.
 - `plugins/telegram-web`: `cargo test` 7 passed. Wasm clippy is clean, host clippy fails. The
   built `plugin.wasm` sha256 matches `pins.txt`.
-- Probe: `/tmp/-www-a11y/3849ba02-d3b2-4b42-8c27-d952cfa36771/scratchpad/px6probe/probe.c`
+- Probe: `/tmp/<scratch>/px6probe/probe.c`
   (`./probe 24000`, `./probe 2000`), load1 2.5–3.0, default idle states
   (POLL/C1/C2/C3 exit latency 0/1/127/1048 us, none disabled).
 - gorca-core and gorca-daemon were not built (out of the allowed scope). C-1 and S-2 are from code

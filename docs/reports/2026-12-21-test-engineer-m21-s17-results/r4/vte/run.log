@@ -1,0 +1,59 @@
+== private session ==
+GORCA_HARNESS_DIR=/tmp/gorca-h.KUQiiz
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.KUQiiz/run/bus
+DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/gorca-h.KUQiiz/run/system-bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.KUQiiz/run/at-spi/bus,guid=79f69f08a90fb928a13ae8786b271329
+GORCA_A11Y_BUS_ADDRESS=unix:path=/tmp/gorca-h.KUQiiz/run/at-spi/bus,guid=79f69f08a90fb928a13ae8786b271329
+XDG_RUNTIME_DIR=/tmp/gorca-h.KUQiiz/run
+HOME=/tmp/gorca-h.KUQiiz/home
+TMPDIR=/tmp/gorca-h.KUQiiz/tmp
+WAYLAND_DISPLAY=gorca-wl-2803769-13934
+GORCA_SHELL_PID=2803880
+GORCA_SHELL_LOG=/tmp/gorca-h.KUQiiz/log/shell.log
+== private shell world ==
+load=3.04 4.20 4.80 4/2759 2804543
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.KUQiiz/run/bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.KUQiiz/run/at-spi/bus,guid=79f69f08a90fb928a13ae8786b271329
+XDG_RUNTIME_DIR=/tmp/gorca-h.KUQiiz/run
+WAYLAND_DISPLAY=gorca-wl-2803769-13934
+GORCA_SHELL_PID=2803880
+GORCA_SHELL_LOG=/tmp/gorca-h.KUQiiz/log/shell.log
+GORCA_HARNESS_DIR=/tmp/gorca-h.KUQiiz
+GORCA_M7_CBUS=unix:path=/tmp/gorca-h.KUQiiz/run/bus
+vte      R4-19 vte: cur_line                      FAIL ['no focus', 'Parity Term, Terminal, terminal', 'blank'] missing=[] bad=[] err=[] detail=
+vte      R4-19 vte: next_line                     PASS ['blank'] 
+vte      R4-19 vte: prev_line                     PASS ['blank'] 
+vte      R4-20 vte: top                           PASS ['alpha bravo'] 
+vte      R4-20 vte: bottom                        PASS ['blank'] 
+vte      R4-21 vte: cur_word                      PASS ['blank'] 
+vte      R4-21 vte: next_word                     PASS ['Bottom'] 
+vte      R4-22 vte: cur_char                      PASS ['blank'] 
+vte      R4-22 vte: next_char                     PASS ['Bottom'] 
+vte      R4-29 vte: where                         PASS ['line 30, column 1'] 
+vte      R4-30 vte: caret_where                   FAIL ['no location'] missing=[] bad=[] err=[] detail=
+vte      R4-26 vte: say_all                       FAIL [] missing=[] bad=[] err=[] detail=
+vte      R4-26 vte: say_all abort                 FAIL ['caret left bracket'] stop_key=ESC after first chunk; speech after stop+150ms=0
+vte      R4-27 vte: read_window                   PASS ['alpha bravo', 'charlie delta', 'echo foxtrot', 'caret left bracket'] 
+vte      R4-16 vte: mode_next                     PASS ['object review, Terminal, terminal'] 
+vte      R4-17 vte: mode_prev                     PASS ['screen review, alpha bravo'] 
+vte      R4-01 vte: object.current                PASS ['Terminal, terminal'] 
+vte      R4-02 vte: object.next                   PASS ['scroll bar'] 
+vte      R4-04 vte: object.parent                 PASS ['Terminal, tab, unavailable, selected'] 
+vte      R4-38 vte: copy_mark                     FAIL ['no location'] missing=['copy start mark set'] bad=[] err=[] detail=
+vte      R4-12 parent[0] ['tab list']
+vte      R4-12 parent[1] ['Parity Term, window']
+vte      R4-12 parent[2] ['No containing object']
+vte      R4-12 parent[3] ['No containing object']
+vte      R4-12 parent[4] ['No containing object']
+vte      R4-12 parent[5] ['No containing object']
+vte      R4-12 parent[6] ['No containing object']
+vte      R4-12 parent[7] ['No containing object']
+vte      R4-12 parent[8] ['No containing object']
+vte      R4-12 parent[9] ['No containing object']
+vte      R4-12 parent[10] ['No containing object']
+vte      R4-12 parent[11] ['No containing object']
+vte      R4-12 parent[12] ['No containing object']
+vte      R4-12 parent[13] ['No containing object']
+vte      R4-12 parent[14] ['No containing object']
+vte      R4-12 parent[15] ['No containing object']
+R4 vte: 21 steps, 6 failed

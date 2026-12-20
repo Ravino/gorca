@@ -1,0 +1,32 @@
+### command: cargo test -p gorca-core --lib --offline chooser::sources::elements:: -- --test-threads=1 --nocapture
+### snapshot: /tmp/gorca-te-s10-src.z8Tlye
+### private_session=1
+### harness_dir=/tmp/gorca-h.9kqiAh
+### started: 2026-12-19T22:49:21+03:00
+### load: 8.72 6.88 5.43 7/2578 3532986
+
+    Finished `test` profile [unoptimized] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-te-s10-target.BjDKRv/debug/deps/gorca_core-82319b18b2039a8d)
+
+running 14 tests
+test chooser::sources::elements::tests::a_cold_filter_builds_keys_on_a_worker_and_replies ... ok
+test chooser::sources::elements::tests::a_deeply_nested_secret_label_and_detail_never_contain_the_canary ... ok
+test chooser::sources::elements::tests::a_vanished_item_reports_unavailable_for_the_secondary_action_too ... ok
+test chooser::sources::elements::tests::an_invalid_item_keeps_the_chooser_open ... ok
+test chooser::sources::elements::tests::categories_counts_labels_actions_and_secret_exclusion ... ok
+test chooser::sources::elements::tests::empty_document_has_no_categories_and_says_nothing_to_open ... ok
+test chooser::sources::elements::tests::filters_fold_case_and_yo_and_search_detail ... ok
+test chooser::sources::elements::tests::items_use_only_existing_list_field_kinds ... ok
+test chooser::sources::elements::tests::revision_change_refreshes_counts_and_cached_keys ... ok
+test chooser::sources::elements::tests::ten_thousand_node_page_counts_pages_and_labels ... ok
+test chooser::sources::elements::tests::ten_thousand_nodes_secret_field_and_invalid_item ... ok
+test chooser::sources::elements::tests::x5_sensitive_app_deep_labels_keep_exposed_names_but_never_the_canary ... ok
+test chooser::sources::elements::w4_latency::w4_elements_list_open_on_10k_nodes_to_first_item ... ignored, release-mode gate run: cargo test --release -p gorca-core --lib chooser::sources::elements::w4_latency -- --ignored --nocapture
+test chooser::sources::elements::w4_latency::w4_filtered_page_on_10k_nodes_stays_off_the_reader ... ignored, release-mode gate run: cargo test --release -p gorca-core --lib chooser::sources::elements::w4_latency -- --ignored --nocapture
+
+test result: ok. 12 passed; 0 failed; 2 ignored; 0 measured; 1527 filtered out; finished in 0.21s
+
+
+### exit: 0
+### finished: 2026-12-19T22:49:22+03:00
+### load: 8.72 6.88 5.43 5/2579 3533016

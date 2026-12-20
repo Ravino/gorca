@@ -1,0 +1,102 @@
+== jump
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.10s
+     Running unittests src/lib.rs (/tmp/gorca-s17-target/release/deps/gorca_core-6da07616ee50c35f)
+
+running 3 tests
+test review::jump::tests::desktop_jump_moves_to_the_synthetic_root_and_rejects_wrong_kind ... ok
+test review::jump::tests::surface_jump_is_validated_and_stale_is_dropped_silently ... ok
+test review::jump::tests::document_jump_validates_and_moves_browse_cursor ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 1627 filtered out; finished in 0.00s
+
+RC=0
+== r2 document
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-s17-target/release/deps/gorca_core-6da07616ee50c35f)
+
+running 1 test
+R2 document first line: p50 134.565µs p99 226.091µs
+test review::document::tests::r2_document_first_line_is_fast_and_does_not_hold_a_snapshot ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1629 filtered out; finished in 0.06s
+
+RC=0
+== r2 text
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-s17-target/release/deps/gorca_core-6da07616ee50c35f)
+
+running 1 test
+R2 text first line: p50 287ns p99 723ns
+test review::text::tests::r2_text_first_line_is_fast_and_the_window_stays_bounded ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1629 filtered out; finished in 0.01s
+
+RC=0
+== r1
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-s17-target/release/deps/gorca_core-6da07616ee50c35f)
+
+running 1 test
+test review::tests::r1_a_step_on_a_big_valid_model_is_fast_and_pure ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1629 filtered out; finished in 0.01s
+
+RC=0
+== graph
+   Compiling syn v3.0.8
+   Compiling serde_core v1.0.229
+   Compiling memchr v2.8.3
+   Compiling bitflags v2.13.2
+   Compiling thiserror-impl v2.0.21
+   Compiling serde_json v1.0.154
+   Compiling thiserror v2.0.21
+   Compiling gorca-i18n v0.0.0 (/tmp/gorca-s17-src/crates/gorca-i18n)
+   Compiling gorca-model v0.0.0 (/tmp/gorca-s17-src/crates/gorca-model)
+   Compiling gorca-graph v0.0.0 (/tmp/gorca-s17-src/crates/gorca-graph)
+    Finished `release` profile [optimized + debuginfo] target(s) in 9.84s
+     Running unittests src/lib.rs (/tmp/gorca-s17-target/release/deps/gorca_graph-75341e4b7cd3d0e0)
+
+running 20 tests
+test hash::tests::key_hex_round_trips ... ok
+test hash::tests::keyed_hashes_are_stable_and_key_dependent ... ok
+test hash::tests::sip24_matches_the_reference_vectors ... ok
+test keys::tests::process_keys_round_trip ... ok
+test keys::tests::random_keys_differ_and_hex_round_trips ... ok
+test keys::tests::debug_hides_key_material ... ok
+test privacy::tests::prompt_covers_the_following_three_lines ... ok
+test privacy::tests::redaction_covers_secret_terminal_password_and_x11 ... ok
+test tests::app_id_and_toolkit_codes ... ok
+test tests::canary_redaction_for_terminal_x5_and_x11_and_jsonl_determinism ... ok
+test privacy::tests::x11_detects_prompts_pem_tokens_assignments_and_entropy ... ok
+test tests::empty_provider_and_redacted_terminal_structure_remain ... ok
+test tests::geometry_edges_pick_nearest_below_and_right ... ok
+test tests::feature_record_is_at_most_64_bytes_and_flags_pack ... ok
+test tests::snapshot_has_deterministic_csr_child_flow_and_relation_edges ... ok
+test tests::stable_path_caps_at_twelve_steps_and_keeps_the_root_most_prefix ... ok
+test tests::truncation_is_deterministic_at_a_preorder_boundary ... ok
+test tests::secret_subtrees_hash_nothing_and_keep_structure ... ok
+test tests::stable_paths_are_equal_across_restart_with_persistent_key_only ... ok
+test tests::default_limit_bounds_a_large_snapshot_at_fifty_thousand_nodes ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+RC=0
+== xtask deps
+dependency rules: ok (48 workspace crates, 330 packages)
+environment rule: ok (only gorca-daemon/src/main.rs reads the environment)
+entry rule: ok (only gorca-fuse uses `entry_unmasked`)
+xtask strings: ok (1187 literals, 243 allowed)
+rule 12: cut-over: surface `focus` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover focus` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `change` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover change` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `browse` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover browse` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `quicknav` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover quicknav` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `review` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover review` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `window` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover window` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `notification` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover notification` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `whereami` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover whereami` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `docflags` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover docflags` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `explain` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover explain` before the cut-over commit and add the report to xtask/fixtures/cutover/
+10 legacy rule violation(s)
+host feature rule: ok (only gorca-present may enable `gorca-present-ir/host`)
+secret rule: ok (secrecy is asked through NodeSnapshot::is_sensitive / is_secret_entry only)
+RC=1

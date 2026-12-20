@@ -1,0 +1,461 @@
+{
+ "target": "shell",
+ "steps": [
+  {
+   "target": "shell",
+   "row": "R4-00",
+   "step": "shell: hide overview",
+   "spoken": [],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [],
+   "first_ms": null
+  },
+  {
+   "target": "shell",
+   "row": "R4-00",
+   "step": "shell: open quick settings",
+   "spoken": [
+    "Take Screenshot, button"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    116
+   ],
+   "first_ms": 116
+  },
+  {
+   "target": "shell",
+   "row": "R4-01",
+   "step": "shell: object.current",
+   "spoken": [
+    "Settings, button"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    44
+   ],
+   "first_ms": 44
+  },
+  {
+   "target": "shell",
+   "row": "R4-02",
+   "step": "shell: object.next",
+   "spoken": [
+    "Power Off Menu, button"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    52
+   ],
+   "first_ms": 52
+  },
+  {
+   "target": "shell",
+   "row": "R4-03",
+   "step": "shell: object.prev",
+   "spoken": [
+    "Settings, button"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    44
+   ],
+   "first_ms": 44
+  },
+  {
+   "target": "shell",
+   "row": "R4-04",
+   "step": "shell: object.parent",
+   "spoken": [
+    "Take Screenshot Settings Lock Screen Power Off Menu, button, unavailable"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    45
+   ],
+   "first_ms": 45
+  },
+  {
+   "target": "shell",
+   "row": "R4-05",
+   "step": "shell: object.first_child",
+   "spoken": [
+    "Take Screenshot, button"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    57
+   ],
+   "first_ms": 57
+  },
+  {
+   "target": "shell",
+   "row": "R4-19",
+   "step": "shell: flat cur line",
+   "spoken": [
+    "panel",
+    "layout unavailable"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    123,
+    244
+   ],
+   "first_ms": 123
+  },
+  {
+   "target": "shell",
+   "row": "R4-19",
+   "step": "shell: flat next line",
+   "spoken": [
+    "panel"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "shell",
+   "row": "R4-20",
+   "step": "shell: top",
+   "spoken": [
+    "edit"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "shell",
+   "row": "R4-20",
+   "step": "shell: bottom",
+   "spoken": [
+    "panel"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "shell",
+   "row": "R4-21",
+   "step": "shell: cur word",
+   "spoken": [
+    "panel"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "shell",
+   "row": "R4-22",
+   "step": "shell: cur char",
+   "spoken": [
+    "p"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "shell",
+   "row": "R4-29",
+   "step": "shell: where",
+   "spoken": [
+    "line 30, column 1"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    84
+   ],
+   "first_ms": 84
+  },
+  {
+   "target": "shell",
+   "row": "R4-30",
+   "step": "shell: caret_where",
+   "spoken": [
+    "no location"
+   ],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "shell",
+   "row": "R4-26",
+   "step": "shell: say_all",
+   "spoken": [
+    "panel"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "shell",
+   "row": "R4-27",
+   "step": "shell: read_window",
+   "spoken": [
+    "edit",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "Show Apps toggle button",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "Feedback group panel",
+    "panel",
+    "panel",
+    "panel"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43,
+    164,
+    285,
+    406,
+    526,
+    647,
+    768,
+    890,
+    1011,
+    1131,
+    1253,
+    1373,
+    1494,
+    1615,
+    1736,
+    1857,
+    1978,
+    2099,
+    2220,
+    2341,
+    2461,
+    2582,
+    2703,
+    2824,
+    2945,
+    3065,
+    3186,
+    3307,
+    3428,
+    3549
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "shell",
+   "row": "R4-16",
+   "step": "shell: mode_next",
+   "spoken": [
+    "object review, panel"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "shell",
+   "row": "R4-17",
+   "step": "shell: mode_prev",
+   "spoken": [
+    "screen review, panel"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "shell",
+   "row": "R4-38",
+   "step": "shell: copy_mark",
+   "spoken": [
+    "copy start mark set"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "shell",
+   "row": "R4-12",
+   "step": "shell: desktop object.current",
+   "spoken": [
+    "desktop"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    45
+   ],
+   "first_ms": 45
+  },
+  {
+   "target": "shell",
+   "row": "R4-13",
+   "step": "shell: desktop first_child",
+   "spoken": [
+    "gnome-shell, application"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    42
+   ],
+   "first_ms": 42
+  }
+ ],
+ "load": "4.12 4.18 4.62 4/2827 1305274",
+ "governor": "powersave",
+ "reader": "/tmp/gorca-s17f-target/release/gorca",
+ "date": "2026-12-20T01:12:24Z"
+}

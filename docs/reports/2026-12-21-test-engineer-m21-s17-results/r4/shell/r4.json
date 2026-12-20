@@ -1,0 +1,464 @@
+{
+ "target": "shell",
+ "steps": [
+  {
+   "target": "shell",
+   "row": "R4-00",
+   "step": "shell: hide overview",
+   "spoken": [],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [],
+   "first_ms": null
+  },
+  {
+   "target": "shell",
+   "row": "R4-00",
+   "step": "shell: open quick settings",
+   "spoken": [
+    "Take Screenshot, button"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    115
+   ],
+   "first_ms": 115
+  },
+  {
+   "target": "shell",
+   "row": "R4-01",
+   "step": "shell: object.current",
+   "spoken": [
+    "Settings, button"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "shell",
+   "row": "R4-02",
+   "step": "shell: object.next",
+   "spoken": [
+    "Power Off Menu, button"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    46
+   ],
+   "first_ms": 46
+  },
+  {
+   "target": "shell",
+   "row": "R4-03",
+   "step": "shell: object.prev",
+   "spoken": [
+    "Settings, button"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "shell",
+   "row": "R4-04",
+   "step": "shell: object.parent",
+   "spoken": [
+    "Take Screenshot Settings Lock Screen Power Off Menu, button, unavailable"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "shell",
+   "row": "R4-05",
+   "step": "shell: object.first_child",
+   "spoken": [
+    "Take Screenshot, button"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    54
+   ],
+   "first_ms": 54
+  },
+  {
+   "target": "shell",
+   "row": "R4-19",
+   "step": "shell: flat cur line",
+   "spoken": [
+    "Take Screenshot Settings Lock Screen Power Off Menu button unavailable",
+    "layout unavailable"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    136,
+    257
+   ],
+   "first_ms": 136
+  },
+  {
+   "target": "shell",
+   "row": "R4-19",
+   "step": "shell: flat next line",
+   "spoken": [
+    "Dark Style toggle button"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "shell",
+   "row": "R4-20",
+   "step": "shell: top",
+   "spoken": [
+    "edit"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "shell",
+   "row": "R4-20",
+   "step": "shell: bottom",
+   "spoken": [
+    "panel"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "shell",
+   "row": "R4-21",
+   "step": "shell: cur word",
+   "spoken": [
+    "panel"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "shell",
+   "row": "R4-22",
+   "step": "shell: cur char",
+   "spoken": [
+    "p"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "shell",
+   "row": "R4-29",
+   "step": "shell: where",
+   "spoken": [
+    "line 45, column 1"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    85
+   ],
+   "first_ms": 85
+  },
+  {
+   "target": "shell",
+   "row": "R4-30",
+   "step": "shell: caret_where",
+   "spoken": [
+    "no location"
+   ],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "shell",
+   "row": "R4-26",
+   "step": "shell: say_all",
+   "spoken": [
+    "panel"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    2
+   ],
+   "first_ms": 2
+  },
+  {
+   "target": "shell",
+   "row": "R4-27",
+   "step": "shell: read_window",
+   "spoken": [
+    "edit",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "image",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "Dec 20 2:27 AM menu",
+    "edit unavailable Dec 20\u2002\u20072:27 AM",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "System menu",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "panel",
+    "Feedback group panel",
+    "panel",
+    "panel",
+    "Take Screenshot Settings Lock Screen Power Off Menu button unavailable",
+    "Dark Style toggle button",
+    "panel",
+    "panel"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    44,
+    165,
+    286,
+    406,
+    527,
+    648,
+    769,
+    889,
+    1010,
+    1131,
+    1251,
+    1372,
+    1493,
+    1613,
+    1734,
+    1855,
+    1976,
+    2097,
+    2217,
+    2338,
+    2459,
+    2579,
+    2700,
+    2821,
+    2942,
+    3062,
+    3183,
+    3304,
+    3425,
+    3546,
+    3667,
+    3788,
+    3909,
+    4030,
+    4151,
+    4271,
+    4392,
+    4513,
+    4634,
+    4755,
+    4876,
+    4997,
+    5117,
+    5239,
+    5359
+   ],
+   "first_ms": 44
+  },
+  {
+   "target": "shell",
+   "row": "R4-16",
+   "step": "shell: mode_next",
+   "spoken": [
+    "object review, panel"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "shell",
+   "row": "R4-17",
+   "step": "shell: mode_prev",
+   "spoken": [
+    "screen review, panel"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "shell",
+   "row": "R4-38",
+   "step": "shell: copy_mark",
+   "spoken": [
+    "copy start mark set"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    43
+   ],
+   "first_ms": 43
+  },
+  {
+   "target": "shell",
+   "row": "R4-12",
+   "step": "shell: desktop object.current",
+   "spoken": [],
+   "ok": false,
+   "status": "FAIL",
+   "detail": "desktop root not reached (16 parents)"
+  }
+ ],
+ "load": "3.13 4.24 4.82 5/2848 2801072",
+ "governor": "powersave",
+ "reader": "/tmp/gorca-s17-target/release/gorca",
+ "date": "2026-12-19T23:28:38Z"
+}

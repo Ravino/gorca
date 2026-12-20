@@ -1,0 +1,10 @@
+    Finished `release` profile [optimized] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-s17f-target/release/deps/gorca_core-95f737b2b44051e4)
+
+running 3 tests
+test review::jump::tests::desktop_jump_moves_to_the_synthetic_root_and_rejects_wrong_kind ... ok
+test review::jump::tests::document_jump_validates_and_moves_browse_cursor ... ok
+test review::jump::tests::surface_jump_is_validated_and_stale_is_dropped_silently ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 1644 filtered out; finished in 0.00s
+

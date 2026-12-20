@@ -1,0 +1,174 @@
+2026-12-20T00:04:04.724899Z DEBUG gorca::cpu: cpu: kernel utf8-scalar-count runs avx2
+2026-12-20T00:04:04.724976Z DEBUG gorca::cpu: cpu: kernel common-prefix-chars runs avx2
+2026-12-20T00:04:04.724993Z DEBUG gorca::cpu: cpu: kernel utf8-extend-chars runs avx2
+2026-12-20T00:04:04.762330Z  WARN gorca_ext_host::host: extension not loaded: cannot load component: built for gorca:ext@0.4.0, this host speaks gorca:ext@0.5.0: rebuild it with `cargo xtask build-ext` path=/usr/local/lib/gorca/extensions/ext-gnome-shell/ext.toml
+2026-12-20T00:04:04.892606Z  WARN gorca_ext_host::host: extension not loaded: cannot load component: built for gorca:ext@0.4.0, this host speaks gorca:ext@0.5.0: rebuild it with `cargo xtask build-ext` path=/usr/local/lib/gorca/extensions/ext-vte/ext.toml
+2026-12-20T00:04:04.892866Z  INFO gorca_daemon::wire: extensions loaded extensions=[]
+2026-12-20T00:04:04.892899Z  INFO gorca_daemon: terminal policy: ext-vte native build
+2026-12-20T00:04:04.892904Z  INFO gorca_daemon: shell policy: ext-gnome-shell native build
+2026-12-20T00:04:04.895225Z  INFO gorca_connector_atspi::connector: connecting to the accessibility bus
+2026-12-20T00:04:04.895777Z  INFO gorca_daemon::control: control1: serving name="org.gorca.Control1" path="/org/gorca/Control1"
+2026-12-20T00:04:04.896059Z  INFO gorca_daemon: gorca started workers=16 speech=Ssip topology="single" safe_mode=false
+2026-12-20T00:04:04.896126Z DEBUG gorca_core::runtime: core running
+2026-12-20T00:04:04.899284Z DEBUG gorca_connector_atspi::connector: event listeners registered registered=11
+2026-12-20T00:04:04.900079Z  INFO gorca_connector_atspi::connector: atspi connector running
+2026-12-20T00:04:04.900357Z DEBUG gorca_connector_atspi::connector: the shell process changed process=Some((3698508, 30442438))
+2026-12-20T00:04:04.900749Z DEBUG gorca_connector_atspi::events::router: application announced sender=":1.2" app=AppId { connector: ConnectorId(1), serial: 2 } replayed=0
+2026-12-20T00:04:04.900751Z DEBUG gorca_connector_atspi::events::router: application announced sender=":1.3" app=AppId { connector: ConnectorId(1), serial: 1 } replayed=0
+2026-12-20T00:04:04.903474Z  INFO gorca_input_mutter::source: keyboard monitor active
+2026-12-20T00:04:04.903790Z DEBUG gorca_connector_atspi::fetch: application identified app=AppId { connector: ConnectorId(1), serial: 2 } class=Other toolkit=clutter pid=Some(3698508) placeholder=false
+2026-12-20T00:04:04.903895Z DEBUG gorca_core::app_actor: provisional X-5 released app=AppId { connector: ConnectorId(1), serial: 2 } cleared=0
+2026-12-20T00:04:05.485185Z DEBUG gorca_connector_atspi::fetch: application identified app=AppId { connector: ConnectorId(1), serial: 1 } class=Gtk3 toolkit=gtk pid=Some(3698848) placeholder=false
+2026-12-20T00:04:05.485279Z DEBUG gorca_core::app_actor: provisional X-5 released app=AppId { connector: ConnectorId(1), serial: 1 } cleared=0
+2026-12-20T00:04:07.401557Z DEBUG gorca_connector_atspi::events::router: application announced sender=":1.7" app=AppId { connector: ConnectorId(1), serial: 3 } replayed=2
+2026-12-20T00:04:07.401891Z DEBUG gorca_connector_atspi::fetch::caller: app info unavailable bus=:1.7 toolkit=Some(Zbus(MethodError(OwnedErrorName("org.freedesktop.DBus.Error.UnknownMethod"), Some("Object does not exist at path “/org/a11y/atspi/accessible/root”"), Msg { type: Error, serial: 4, sender: UniqueName(":1.7"), reply-serial: 108, body: Str, fds: [] }))) name=Some(Zbus(MethodError(OwnedErrorName("org.freedesktop.DBus.Error.UnknownMethod"), Some("Object does not exist at path “/org/a11y/atspi/accessible/root”"), Msg { type: Error, serial: 5, sender: UniqueName(":1.7"), reply-serial: 109, body: Str, fds: [] })))
+2026-12-20T00:04:07.402257Z DEBUG gorca_connector_atspi::fetch: application identified app=AppId { connector: ConnectorId(1), serial: 3 } class=Other toolkit= pid=Some(3701987) placeholder=true
+2026-12-20T00:04:07.603369Z DEBUG gorca_connector_atspi::fetch::caller: app info unavailable bus=:1.7 toolkit=Some(Zbus(MethodError(OwnedErrorName("org.freedesktop.DBus.Error.UnknownMethod"), Some("Object does not exist at path “/org/a11y/atspi/accessible/root”"), Msg { type: Error, serial: 7, sender: UniqueName(":1.7"), reply-serial: 229, body: Str, fds: [] }))) name=Some(Zbus(MethodError(OwnedErrorName("org.freedesktop.DBus.Error.UnknownMethod"), Some("Object does not exist at path “/org/a11y/atspi/accessible/root”"), Msg { type: Error, serial: 8, sender: UniqueName(":1.7"), reply-serial: 230, body: Str, fds: [] })))
+2026-12-20T00:04:08.005346Z DEBUG gorca_connector_atspi::fetch::caller: app info unavailable bus=:1.7 toolkit=Some(Zbus(MethodError(OwnedErrorName("org.freedesktop.DBus.Error.UnknownMethod"), Some("Object does not exist at path “/org/a11y/atspi/accessible/root”"), Msg { type: Error, serial: 9, sender: UniqueName(":1.7"), reply-serial: 231, body: Str, fds: [] }))) name=Some(Zbus(MethodError(OwnedErrorName("org.freedesktop.DBus.Error.UnknownMethod"), Some("Object does not exist at path “/org/a11y/atspi/accessible/root”"), Msg { type: Error, serial: 10, sender: UniqueName(":1.7"), reply-serial: 232, body: Str, fds: [] })))
+2026-12-20T00:04:08.808175Z DEBUG gorca_connector_atspi::fetch: application identified app=AppId { connector: ConnectorId(1), serial: 3 } class=Gtk3 toolkit=GTK pid=Some(3701987) placeholder=false
+2026-12-20T00:04:08.808270Z DEBUG gorca_core::app_actor: provisional X-5 released app=AppId { connector: ConnectorId(1), serial: 3 } cleared=0
+2026-12-20T00:04:15.262179Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:04:15.266614Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-20T00:04:15.266647Z DEBUG gorca_core::browse: what="web_mode" changed=false ev=FocusAway from=Inactive to=Inactive effects=[] subject=
+2026-12-20T00:04:15.269930Z DEBUG gorca_text: fetch op=Window { node: NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(7630710534750332245) }, around: None, radius: 2048 }
+2026-12-20T00:04:15.272198Z DEBUG gorca_text: window reply base=0 chars=11 len=11 caret=Some(11)
+2026-12-20T00:04:15.387412Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:04:16.630664Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:04:16.757204Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:04:17.699856Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:04:17.744405Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(481990080235019979) } parent_children=Count(2) kids=2 truncated=false complete=true
+2026-12-20T00:04:17.744492Z DEBUG gorca_core::review::build: review build round misses=1 ok=1 nodes=1
+2026-12-20T00:04:17.746832Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(12606558310910083214) } parent_children=Count(1) kids=1 truncated=false complete=true
+2026-12-20T00:04:17.747772Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(2493822241171858301) } parent_children=Count(8) kids=8 truncated=false complete=true
+2026-12-20T00:04:17.747816Z DEBUG gorca_core::review::build: review build round misses=2 ok=2 nodes=3
+2026-12-20T00:04:17.749489Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(5792233463870847553) } parent_children=Count(1) kids=1 truncated=false complete=true
+2026-12-20T00:04:17.749579Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(5175146616402321846) } parent_children=Count(1) kids=1 truncated=false complete=true
+2026-12-20T00:04:17.749588Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(15657826662216575304) } parent_children=Count(2) kids=2 truncated=false complete=true
+2026-12-20T00:04:17.749623Z DEBUG gorca_core::review::build: review build round misses=3 ok=3 nodes=12
+2026-12-20T00:04:17.750679Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(5403418700171873276) } parent_children=Count(3) kids=3 truncated=false complete=true
+2026-12-20T00:04:17.750705Z DEBUG gorca_core::review::build: review build round misses=1 ok=1 nodes=16
+2026-12-20T00:04:17.751582Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(5124563499742929463) } parent_children=Count(1) kids=1 truncated=false complete=true
+2026-12-20T00:04:17.751607Z DEBUG gorca_core::review::build: review build round misses=1 ok=1 nodes=19
+2026-12-20T00:04:17.752927Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(15839355972657185385) } parent_children=Count(1) kids=1 truncated=false complete=true
+2026-12-20T00:04:17.752955Z DEBUG gorca_core::review::build: review build round misses=1 ok=1 nodes=20
+2026-12-20T00:04:17.756893Z DEBUG gorca_core::review::build: review model built lines=9 zones=10 completeness=Complete still_missing=[]
+2026-12-20T00:04:17.823520Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:04:20.049923Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:04:20.173187Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:04:24.066306Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:04:24.191539Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:04:25.375588Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:04:25.583791Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:04:26.825834Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:04:26.949878Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:04:27.892089Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:04:28.015673Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:04:29.257690Z DEBUG gorca_core::review::commands: review object text nav=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(7630710534750332245) } secret=false failed=false wants=true caps_known=false role=TextBox capable=true
+2026-12-20T00:04:29.258651Z DEBUG gorca_core::review::commands: review text fetched node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(7630710534750332245) } offset=0 ok=true err=None
+2026-12-20T00:04:29.258682Z DEBUG gorca_core::review::commands: review object text nav=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(7630710534750332245) } secret=false failed=false wants=true caps_known=false role=TextBox capable=true
+2026-12-20T00:04:30.540847Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:04:30.665256Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:04:31.907929Z DEBUG gorca_core::review::commands: review object text nav=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(7630710534750332245) } secret=false failed=false wants=true caps_known=false role=TextBox capable=true
+2026-12-20T00:04:33.191415Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:04:33.316390Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:04:34.499399Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:04:34.623638Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:04:35.565690Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:04:35.689050Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:04:36.630941Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:04:36.754159Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:04:37.696609Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:04:37.820564Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:04:39.062607Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:04:39.270621Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:04:40.516984Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-20T00:04:40.517032Z DEBUG gorca_core::browse: what="web_mode" changed=false ev=FocusAway from=Inactive to=Inactive effects=[] subject=
+2026-12-20T00:04:41.796738Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:04:41.920658Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:04:43.162797Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:04:43.205723Z DEBUG gorca_core::review::build: review build round misses=1 ok=1 nodes=0
+2026-12-20T00:04:43.209306Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(481990080235019979) } parent_children=Count(2) kids=2 truncated=false complete=true
+2026-12-20T00:04:43.209418Z DEBUG gorca_core::review::build: review build round misses=1 ok=1 nodes=1
+2026-12-20T00:04:43.212160Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(12606558310910083214) } parent_children=Count(1) kids=1 truncated=false complete=true
+2026-12-20T00:04:43.213572Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(2493822241171858301) } parent_children=Count(8) kids=8 truncated=false complete=true
+2026-12-20T00:04:43.213619Z DEBUG gorca_core::review::build: review build round misses=2 ok=2 nodes=3
+2026-12-20T00:04:43.215417Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(5792233463870847553) } parent_children=Count(1) kids=1 truncated=false complete=true
+2026-12-20T00:04:43.215568Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(5175146616402321846) } parent_children=Count(1) kids=1 truncated=false complete=true
+2026-12-20T00:04:43.215598Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(15657826662216575304) } parent_children=Count(2) kids=2 truncated=false complete=true
+2026-12-20T00:04:43.215772Z DEBUG gorca_core::review::build: review build round misses=3 ok=3 nodes=12
+2026-12-20T00:04:43.217359Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(5403418700171873276) } parent_children=Count(3) kids=3 truncated=false complete=true
+2026-12-20T00:04:43.217579Z DEBUG gorca_core::review::build: review build round misses=1 ok=1 nodes=16
+2026-12-20T00:04:43.218362Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(5124563499742929463) } parent_children=Count(1) kids=1 truncated=false complete=true
+2026-12-20T00:04:43.218434Z DEBUG gorca_core::review::build: review build round misses=1 ok=1 nodes=19
+2026-12-20T00:04:43.219094Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(15839355972657185385) } parent_children=Count(1) kids=1 truncated=false complete=true
+2026-12-20T00:04:43.219126Z DEBUG gorca_core::review::build: review build round misses=1 ok=1 nodes=20
+2026-12-20T00:04:43.219905Z DEBUG gorca_core::review::build: review model built lines=9 zones=10 completeness=Complete still_missing=[]
+2026-12-20T00:04:43.287104Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:04:44.228883Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:04:44.352994Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:04:45.295003Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:04:45.418344Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:04:46.661598Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:04:46.703700Z DEBUG gorca_core::review::commands: review act stage=Activate row=Native { node: NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(5792233463870847553) }, offset: None }
+2026-12-20T00:04:46.704715Z DEBUG gorca_core::review::commands: review action done stage=Activate ok=true err=None
+2026-12-20T00:04:46.787761Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:04:48.030382Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:04:48.089931Z DEBUG gorca_core::runtime: review_to_pointer: pointer window x=646.0 y=440.0 window=1269477608 wx=266.0 wy=234.0 win_pid=3701987 frame=(380, 206, 520, 420) buffer=(366, 194, 548, 449) wayland=true focused=true scale=1.0 x_scale=1.0
+2026-12-20T00:04:48.094272Z DEBUG gorca_core::runtime: review_to_pointer: candidate surface=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(481990080235019979) } ax=266.0 ay=234.0 title_eq=true active=true hint_pid=3701987 hint_size=(520, 420) hint_origin=(0, 0) win_pid=3701987 frame=(380, 206, 520, 420) buffer=(366, 194, 548, 449)
+2026-12-20T00:04:48.154654Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:04:52.162024Z DEBUG gorca_connector_atspi::connector: application left the bus name=:1.7 app=AppId { connector: ConnectorId(1), serial: 3 }
+2026-12-20T00:04:53.301742Z DEBUG gorca_connector_atspi::events::router: application announced sender=":1.8" app=AppId { connector: ConnectorId(1), serial: 4 } replayed=2
+2026-12-20T00:04:53.302604Z DEBUG gorca_connector_atspi::fetch::caller: app info unavailable bus=:1.8 toolkit=Some(Zbus(MethodError(OwnedErrorName("org.freedesktop.DBus.Error.UnknownMethod"), Some("Object does not exist at path “/org/a11y/atspi/accessible/root”"), Msg { type: Error, serial: 4, sender: UniqueName(":1.8"), reply-serial: 1182, body: Str, fds: [] }))) name=Some(Zbus(MethodError(OwnedErrorName("org.freedesktop.DBus.Error.UnknownMethod"), Some("Object does not exist at path “/org/a11y/atspi/accessible/root”"), Msg { type: Error, serial: 5, sender: UniqueName(":1.8"), reply-serial: 1183, body: Str, fds: [] })))
+2026-12-20T00:04:53.302862Z DEBUG gorca_connector_atspi::fetch: application identified app=AppId { connector: ConnectorId(1), serial: 4 } class=Other toolkit= pid=Some(3729326) placeholder=true
+2026-12-20T00:04:53.375277Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-20T00:04:53.375328Z DEBUG gorca_core::browse: what="web_mode" changed=false ev=FocusAway from=Inactive to=Inactive effects=[] subject=
+2026-12-20T00:04:53.378627Z DEBUG gorca_text: fetch op=Window { node: NodeKey { app: AppId { connector: ConnectorId(1), serial: 4 }, local: LocalId(13660525246171290812) }, around: None, radius: 2048 }
+2026-12-20T00:04:53.379404Z DEBUG gorca_text: window reply base=0 chars=22 len=22 caret=Some(22)
+2026-12-20T00:04:53.504667Z DEBUG gorca_connector_atspi::fetch: application identified app=AppId { connector: ConnectorId(1), serial: 4 } class=Gtk3 toolkit=GTK pid=Some(3729326) placeholder=false
+2026-12-20T00:04:53.504780Z DEBUG gorca_core::app_actor: provisional X-5 released app=AppId { connector: ConnectorId(1), serial: 4 } cleared=7
+2026-12-20T00:04:57.337900Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:04:57.382715Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 4 }, local: LocalId(13330575435055414825) } parent_children=Count(2) kids=2 truncated=false complete=true
+2026-12-20T00:04:57.382926Z DEBUG gorca_core::review::build: review build round misses=1 ok=1 nodes=1
+2026-12-20T00:04:57.398206Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 4 }, local: LocalId(11024838359984161180) } parent_children=Count(1) kids=1 truncated=false complete=true
+2026-12-20T00:04:57.400910Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 4 }, local: LocalId(15297954575411952396) } parent_children=Count(5) kids=5 truncated=false complete=true
+2026-12-20T00:04:57.401076Z DEBUG gorca_core::review::build: review build round misses=2 ok=2 nodes=3
+2026-12-20T00:04:57.408546Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 4 }, local: LocalId(15571419495221547460) } parent_children=Count(1) kids=1 truncated=false complete=true
+2026-12-20T00:04:57.408591Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 4 }, local: LocalId(18249303149278668532) } parent_children=Count(1) kids=1 truncated=false complete=true
+2026-12-20T00:04:57.408626Z DEBUG gorca_core::review::build: review build round misses=2 ok=2 nodes=9
+2026-12-20T00:04:57.413296Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 4 }, local: LocalId(16357191887141405250) } parent_children=Count(3) kids=3 truncated=false complete=true
+2026-12-20T00:04:57.413511Z DEBUG gorca_core::review::build: review build round misses=1 ok=1 nodes=11
+2026-12-20T00:04:57.417661Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 4 }, local: LocalId(762336190439200877) } parent_children=Count(1) kids=1 truncated=false complete=true
+2026-12-20T00:04:57.417868Z DEBUG gorca_core::review::build: review build round misses=1 ok=1 nodes=14
+2026-12-20T00:04:57.425287Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 4 }, local: LocalId(8042959445018483631) } parent_children=Count(1) kids=1 truncated=false complete=true
+2026-12-20T00:04:57.425448Z DEBUG gorca_core::review::build: review build round misses=1 ok=1 nodes=15
+2026-12-20T00:04:57.438905Z DEBUG gorca_core::review::build: review model built lines=6 zones=7 completeness=Complete still_missing=[]
+2026-12-20T00:04:57.464906Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:05:03.894887Z  INFO gorca_daemon::input: input lane statistics keys=138 ambiguous=0 band_forks=0
+2026-12-20T00:05:05.124381Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:05:05.248245Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:05:09.145873Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=true state=0x0 kind=Press class=Swallowed
+2026-12-20T00:05:09.269056Z DEBUG gorca_keys: modifier key keycode=118 keysym=0xff63 pressed=false state=0x0 kind=Release class=Swallowed
+2026-12-20T00:05:10.598584Z DEBUG gorca_core::review::commands: line say_all zone secret k=NodeKey { app: AppId { connector: ConnectorId(1), serial: 4 }, local: LocalId(13660525246171290812) } line=2 view="hit"
+2026-12-20T00:05:11.895830Z DEBUG gorca_connector_atspi::connector: application left the bus name=:1.8 app=AppId { connector: ConnectorId(1), serial: 4 }
+2026-12-20T00:05:12.085383Z  INFO gorca_daemon: SIGTERM received, shutting down
+2026-12-20T00:05:12.085558Z DEBUG gorca_core::runtime: core shutting down
+2026-12-20T00:05:12.085581Z DEBUG gorca_daemon: task finished task="key-pump"
+2026-12-20T00:05:12.085590Z DEBUG gorca_daemon: task finished task="keyboard-source"
+2026-12-20T00:05:12.085594Z DEBUG gorca_daemon: task finished task="text-progress"
+2026-12-20T00:05:12.085617Z DEBUG gorca_daemon: task finished task="speech-failover"
+2026-12-20T00:05:12.085653Z DEBUG gorca_daemon: task finished task="key-notices"
+2026-12-20T00:05:12.085667Z  INFO gorca_connector_atspi::connector: atspi connector stopping
+2026-12-20T00:05:12.085675Z DEBUG gorca_daemon: task finished task="speech-lane"
+2026-12-20T00:05:12.085572Z  INFO gorca_core::runtime: reader text counters text=TextCounters { fetches: 2, fetch_failed: 0, fetch_timeout: 0, window_hits: 0, window_dirty: 2, caret_correlated: 0, caret_held_correlated: 0, caret_absorbed: 0, caret_late: 0, caret_edge: 0, boundary_cues: 0, boundary_said: 0, clipboard_spoken: 0, caret_uncorrelated: 0, typed_echoed: 0, keys_seen: 0, keys_typed: 0, inserted_spoken: 0, insert_held_claimed: 0, inserts_coalesced: 0, delete_held_claimed: 0, erased_spoken: 0, text_flood_coalesced: 0, selection_spoken: 0, sel_fetch_failed: 0, say_all_chunks: 0, say_all_starved: 0, say_all_watchdog: 0, events_dropped: 0, retargets: 0 }
+2026-12-20T00:05:12.085699Z DEBUG gorca_daemon: task finished task="speech-notices"
+2026-12-20T00:05:12.085733Z  INFO gorca_core::runtime: reader terminal counters terminal=TermCounters { fetches: 0, fetch_failed: 0, settled_local: 0, resync_mismatch: 0, output_spoken: 0, output_lines_spoken: 0, output_lines_skipped: 0, repaints: 0, typed_echoed: 0, typed_explained: 0, history_read: 0, secret_prompts: 0 } reads=TermReads { started: 0, answered: 0, failed: 0, events_lost: 0, review_syncs: 0, retracked_on_key: 0, protection_reads: 0 }
+2026-12-20T00:05:12.085745Z DEBUG gorca_daemon: task finished task="pointer"
+2026-12-20T00:05:12.087041Z  INFO gorca_daemon: core stats=CoreStatsSnapshot { apps_announced: 4, focus_requests: 3, fetch_ok: 4, fetch_timeout: 0, fetch_failed: 0, fetch_refused: 0, stale_dropped: 1, utterances: 44, cues: 0, reader_restarts: 0, coalesced: 0 }
+2026-12-20T00:05:12.087067Z  INFO gorca_daemon: speech lane stats=SpeechStats { spoken: 43, replaced: 1, stale_dropped: 1, replace_slow: 0, superseded: 0, inbox_dropped: 0, muted_dropped: 0, submit_failed: 0, cues_sent: 0, cues_stale: 0, cues_unplayable: 0, cues_dropped: 0 }
+2026-12-20T00:05:12.586421Z DEBUG gorca_daemon: task finished task="daemon-requests" exit=Completed
+2026-12-20T00:05:12.586465Z DEBUG gorca_daemon: task finished task="counters" exit=Completed
+2026-12-20T00:05:12.586477Z DEBUG gorca_daemon: task finished task="liveness" exit=Completed
+2026-12-20T00:05:12.586494Z DEBUG gorca_daemon: task finished task="atspi-connector" exit=Completed
+2026-12-20T00:05:12.586497Z DEBUG gorca_daemon: task finished task="config" exit=Completed
+2026-12-20T00:05:12.586499Z DEBUG gorca_daemon: task finished task="control1" exit=Completed
+2026-12-20T00:05:12.610284Z  INFO gorca_daemon: gorca stopped
