@@ -2,11 +2,12 @@
 //! In-process fake `SpeechClient` and `SpeechBackend` for the lane and failover tests.
 
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
+
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use gorca_output_api::{
-    ClientHealth, SpeechCaps, SpeechClient, SpeechCmd, SpeechEvent, SubmitError,
+    ClientHealth, CueSupport, SpeechCaps, SpeechClient, SpeechCmd, SpeechEvent, SubmitError,
 };
 use gorca_rt::{BoxFuture, Deadline, mpsc};
 
@@ -38,6 +39,10 @@ pub struct FakeCtl {
     pub events: mpsc::Sender<SpeechEvent>,
     /// `SpeechClient::close` was called.
     pub closed: Arc<AtomicBool>,
+    /// What `SpeechClient::cue_support` answers (`CueSupport::to_u8`).
+    pub cue: Arc<AtomicU8>,
+    /// Forced `submit` error: 0 none, 1 `Full`, 2 `Disconnected`.
+    pub submit_error: Arc<AtomicU8>,
 }
 
 impl FakeCtl {
@@ -51,6 +56,34 @@ impl FakeCtl {
 
     pub fn set_health(&self, h: ClientHealth) {
         self.health.store(h2u(h), Ordering::Release);
+    }
+
+    pub fn set_cue_support(&self, c: CueSupport) {
+        self.cue.store(c.to_u8(), Ordering::Release);
+    }
+
+    /// Force the next `submit` calls to fail with `err` (`None` restores normal submission).
+    pub fn set_submit_error(&self, err: Option<SubmitError>) {
+        let v = match err {
+            None => 0,
+            Some(SubmitError::Full) => 1,
+            Some(SubmitError::Disconnected) => 2,
+        };
+        self.submit_error.store(v, Ordering::Release);
+    }
+
+    /// The cues the client was asked to play.
+    pub fn cues(&self) -> Vec<gorca_output_api::CueId> {
+        self.cmds()
+            .into_iter()
+            .filter_map(|c| {
+                if let SpeechCmd::Cue(id) = c {
+                    Some(id)
+                } else {
+                    None
+                }
+            })
+            .collect()
     }
 
     pub fn send(&self, ev: SpeechEvent) {
@@ -69,6 +102,13 @@ pub fn fake_client(atomic_replace: bool, health: ClientHealth) -> (FakeClient, F
     fake_client_with(atomic_replace, health, false)
 }
 
+/// Like [`fake_client`], with a server that plays cues the way `cue` says.
+pub fn fake_client_with_cues(health: ClientHealth, cue: CueSupport) -> (FakeClient, FakeCtl) {
+    let (c, ctl) = fake_client_with(true, health, false);
+    ctl.set_cue_support(cue);
+    (c, ctl)
+}
+
 /// Like [`fake_client`], with a server that plays sound icons (`SpeechCaps::sound_icons`).
 pub fn fake_client_with_sound_icons(health: ClientHealth) -> (FakeClient, FakeCtl) {
     fake_client_with(true, health, true)
@@ -85,6 +125,8 @@ fn fake_client_with(
         health: Arc::new(AtomicU8::new(h2u(health))),
         events: tx,
         closed: Arc::new(AtomicBool::new(false)),
+        cue: Arc::new(AtomicU8::new(CueSupport::None.to_u8())),
+        submit_error: Arc::new(AtomicU8::new(0)),
     };
     (
         FakeClient {
@@ -113,6 +155,11 @@ impl SpeechClient for FakeClient {
         if u2h(self.ctl.health.load(Ordering::Acquire)) == ClientHealth::Down {
             return Err(SubmitError::Disconnected);
         }
+        match self.ctl.submit_error.load(Ordering::Acquire) {
+            1 => return Err(SubmitError::Full),
+            2 => return Err(SubmitError::Disconnected),
+            _ => {}
+        }
         self.ctl.cmds.lock().unwrap().push(cmd);
         Ok(())
     }
@@ -123,6 +170,10 @@ impl SpeechClient for FakeClient {
 
     fn health(&self) -> ClientHealth {
         u2h(self.ctl.health.load(Ordering::Acquire))
+    }
+
+    fn cue_support(&self) -> CueSupport {
+        CueSupport::from_u8(self.ctl.cue.load(Ordering::Acquire))
     }
 
     fn close(&self) {
@@ -138,6 +189,8 @@ pub struct FakeBackend {
     pub connects: Arc<AtomicUsize>,
     pub clients: Arc<Mutex<Vec<FakeCtl>>>,
     pub atomic_replace: bool,
+    /// What its clients answer to `cue_support`.
+    pub cue: CueSupport,
 }
 
 impl FakeBackend {
@@ -148,6 +201,19 @@ impl FakeBackend {
             connects: Arc::new(AtomicUsize::new(0)),
             clients: Arc::new(Mutex::new(Vec::new())),
             atomic_replace: true,
+            cue: CueSupport::None,
+        })
+    }
+
+    /// A backend whose clients play cues as `cue` says.
+    pub fn with_cues(name: &'static str, available: bool, cue: CueSupport) -> Arc<Self> {
+        Arc::new(Self {
+            name,
+            available: Arc::new(AtomicBool::new(available)),
+            connects: Arc::new(AtomicUsize::new(0)),
+            clients: Arc::new(Mutex::new(Vec::new())),
+            atomic_replace: true,
+            cue,
         })
     }
 
@@ -179,11 +245,13 @@ impl SpeechBackend for FakeBackend {
         let name = self.name;
         let clients = Arc::clone(&self.clients);
         let atomic = self.atomic_replace;
+        let cue = self.cue;
         Box::pin(async move {
             if !ok {
                 return Err(BackendConnectError::new(name, "refused"));
             }
             let (c, ctl) = fake_client(atomic, ClientHealth::Ready);
+            ctl.set_cue_support(cue);
             clients.lock().unwrap().push(ctl);
             Ok(Box::new(c) as Box<dyn SpeechClient>)
         })

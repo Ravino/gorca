@@ -6,6 +6,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use gorca_model::{Epoch, Prio, Segment, SegmentKind, UttId, Utterance};
@@ -48,6 +49,26 @@ fn voicego_backend(path: PathBuf) -> Arc<dyn SpeechBackend> {
             VoicegoClient::connect(&opts, deadline)
                 .await
                 .map(|c| Box::new(c) as Box<dyn gorca_output_api::SpeechClient>)
+                .map_err(|e| BackendConnectError::new("voicego", e.to_string()))
+        }
+    }))
+}
+
+/// The daemon's production voicego backend: the first connect is probe-free (normal startup),
+/// every reconnect and background probe validates the engine with `connect_checked`.
+fn probe_checked_voicego_backend(path: PathBuf) -> Arc<dyn SpeechBackend> {
+    let first = Arc::new(AtomicBool::new(true));
+    Arc::new(FnBackend::new("voicego", move |deadline| {
+        let path = path.clone();
+        let checked = !first.swap(false, Ordering::AcqRel);
+        async move {
+            let opts = VoicegoOptions::with_path(path);
+            let res = if checked {
+                VoicegoClient::connect_checked(&opts, deadline).await
+            } else {
+                VoicegoClient::connect(&opts, deadline).await
+            };
+            res.map(|c| Box::new(c) as Box<dyn gorca_output_api::SpeechClient>)
                 .map_err(|e| BackendConnectError::new("voicego", e.to_string()))
         }
     }))
@@ -262,6 +283,73 @@ async fn voicego_dying_mid_session_switches_without_losing_the_next_utterance() 
     r.focus(2, "after");
     assert!(ssip.wait_spoken(1, WAIT).await);
     assert_eq!(ssip.spoken(), ["after"]);
+}
+
+/// A voicego whose engine is dead still accepts the handshake and answers every SPEAK with
+/// `503 ERR ENGINE_DEAD`. The client reports EngineDead and goes Down, failover falls back to
+/// speech-dispatcher (one notice), a health-checked probe does not falsely restore the dead
+/// server, and speech returns to voicego once its engine works again. No utterance after the
+/// first failed one is lost.
+#[tokio::test]
+async fn a_dead_voicego_engine_falls_back_to_ssip_and_returns_when_healthy() {
+    let d = tmp("deadengine");
+    let voicego = MockSpeechServer::start_voicego(&d).await.unwrap();
+    voicego.set_speak_time(Duration::from_millis(5));
+    let d2 = tmp("deadengine-ssip");
+    let ssip = MockSpeechServer::start_ssip(&d2).await.unwrap();
+    let mut r = rig(vec![
+        probe_checked_voicego_backend(voicego.socket_path().to_owned()),
+        ssip_backend(ssip.socket_path().to_owned()),
+    ]);
+    // Healthy at first: speech goes to voicego.
+    r.focus(1, "before");
+    assert!(voicego.wait_spoken(1, WAIT).await);
+    assert_eq!(voicego.spoken(), ["before"]);
+
+    // The engine dies: the next utterance gets 503, the client goes Down and failover moves on.
+    voicego.set_speak_fail(503);
+    r.focus(2, "trigger");
+    let n = tokio::time::timeout(WAIT, r.notices.recv()).await.unwrap();
+    assert_eq!(
+        n,
+        Some(FailoverNotice::Fallback {
+            from: "voicego",
+            to: "ssip"
+        })
+    );
+    r.focus(3, "via ssip");
+    assert!(ssip.wait_spoken(1, WAIT).await);
+    assert_eq!(ssip.spoken(), ["via ssip"]);
+
+    // Voicego stays dead: the probes fail the engine check, so there is no false Restored and
+    // no repeat Fallback notice while ssip keeps speaking.
+    tokio::time::sleep(Duration::from_millis(250)).await;
+    assert!(r.notices.try_recv().is_err(), "no notice while still dead");
+    r.focus(4, "still ssip");
+    assert!(ssip.wait_spoken(2, WAIT).await);
+    assert_eq!(ssip.spoken(), ["via ssip", "still ssip"]);
+    assert_eq!(
+        voicego.spoken(),
+        ["before"],
+        "dead engine never started speech"
+    );
+
+    // The engine recovers: a checked probe succeeds (its silent "a" is consumed) and speech
+    // moves back to voicego with one Restored notice.
+    voicego.set_speak_fail(0);
+    let n = tokio::time::timeout(WAIT, r.notices.recv()).await.unwrap();
+    assert_eq!(n, Some(FailoverNotice::Restored { backend: "voicego" }));
+    r.focus(5, "back on voicego");
+    let end = Instant::now() + WAIT;
+    loop {
+        if voicego.spoken().iter().any(|s| s == "back on voicego") {
+            break;
+        }
+        assert!(Instant::now() < end, "voicego spoke {:?}", voicego.spoken());
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(voicego.spoken(), ["before", "a", "back on voicego"]);
+    assert_eq!(ssip.spoken(), ["via ssip", "still ssip"]);
 }
 
 #[tokio::test]

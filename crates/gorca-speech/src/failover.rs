@@ -23,7 +23,7 @@
 use std::collections::VecDeque;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::Poll;
 use std::time::{Duration, Instant};
@@ -31,7 +31,8 @@ use std::time::{Duration, Instant};
 use gorca_model::UttId;
 use gorca_output_api::queue::{admit, started_utt};
 use gorca_output_api::{
-    ClientHealth, SpeechCaps, SpeechClient, SpeechCmd, SpeechErr, SpeechEvent, SubmitError,
+    ClientHealth, CueSupport, SpeechCaps, SpeechClient, SpeechCmd, SpeechErr, SpeechEvent,
+    SubmitError, VoiceInventory,
 };
 use gorca_rt::{BoxFuture, CancellationToken, Deadline, Notify, TaskSet, mpsc, with_deadline};
 
@@ -96,6 +97,21 @@ pub enum FailoverNotice {
     Unavailable,
 }
 
+/// Counters for diagnostics and tests.
+#[derive(Copy, Clone, Debug, Default, Eq, PartialEq)]
+pub struct FailoverStats {
+    /// Fallback notices emitted (primary lost, another backend took over).
+    pub fallbacks: u64,
+    /// Restored notices emitted (a better backend came back).
+    pub restores: u64,
+    /// Unavailable notices emitted (no backend reachable).
+    pub unavailable: u64,
+    /// Backend connect attempts that failed.
+    pub connect_failed: u64,
+    /// Commands the active backend refused (`Full`/`Disconnected`) while being flushed.
+    pub submit_failed: u64,
+}
+
 #[derive(Debug)]
 struct Queued {
     cmd: SpeechCmd,
@@ -107,8 +123,18 @@ struct Shared {
     wake: Notify,
     health: AtomicU8,
     active: Mutex<Option<&'static str>>,
+    /// The active client's `cue_support` (`CueSupport::to_u8`), refreshed at every switch and
+    /// health poll. Only meaningful while the client is up.
+    cue: AtomicU8,
     /// Terminal events of commands evicted from `queue`, delivered by the supervisor.
     pending: Mutex<VecDeque<SpeechEvent>>,
+    /// Voice inventory queries forwarded to the active client.
+    voices: Mutex<VecDeque<(String, mpsc::Sender<VoiceInventory>)>>,
+    fallbacks: AtomicU64,
+    restores: AtomicU64,
+    unavailable: AtomicU64,
+    connect_failed: AtomicU64,
+    submit_failed: AtomicU64,
 }
 
 impl std::fmt::Debug for Shared {
@@ -165,7 +191,14 @@ impl FailoverClient {
             wake: Notify::new(),
             health: AtomicU8::new(h2u(ClientHealth::Connecting)),
             active: Mutex::new(None),
+            cue: AtomicU8::new(CueSupport::None.to_u8()),
             pending: Mutex::new(VecDeque::new()),
+            voices: Mutex::new(VecDeque::new()),
+            fallbacks: AtomicU64::new(0),
+            restores: AtomicU64::new(0),
+            unavailable: AtomicU64::new(0),
+            connect_failed: AtomicU64::new(0),
+            submit_failed: AtomicU64::new(0),
         });
         let (etx, erx) = mpsc::channel(EVENT_QUEUE);
         let (ntx, nrx) = mpsc::channel(NOTICE_QUEUE);
@@ -190,17 +223,13 @@ impl FailoverClient {
                     index_marks: false,
                     audio_progress: false,
                     ssml: false,
-                    // TODO(ADR-0017/M13, cue sink): `speech.caps = ["sound"]` does not play on any
-                    // real backend yet, for two independent reasons:
-                    // 1. this facade has fixed caps, so the lane drops the cue even while
-                    //    speech-dispatcher is active (forward the active backend's flag, or let
-                    //    the cue sink own sounds);
-                    // 2. on SSIP the SOUND_ICON and the SPEAK after it are both `text` priority,
-                    //    and speech-dispatcher's `stop_priority_except_first(SPD_TEXT)` cancels
-                    //    the icon when the SPEAK is queued (refs/speech-dispatcher
-                    //    src/server/speaking.c, resolve_priorities). voicego aliases
-                    //    SOUND_ICON to a SPEAK of the icon name.
-                    // The config loader warns when "sound" is selected.
+                    // TODO(ADR-0017/M13, cue sink): `speech.caps = ["sound"]` is the older
+                    // `Verbalized::cue` capital-icon path and stays off on every real backend:
+                    // this facade has fixed caps, SSIP keeps `sound_icons = false` (its old
+                    // icon at the utterance priority is dropped or spoken), and voicego aliases
+                    // SOUND_ICON to speaking the icon name. Standalone cues use
+                    // `SpeechCmd::Cue` and `cue_support()` instead. The config loader warns when
+                    // "sound" is selected.
                     sound_icons: false,
                 },
                 shared,
@@ -213,6 +242,16 @@ impl FailoverClient {
     /// Name of the backend in use, if any.
     pub fn active_backend(&self) -> Option<&'static str> {
         *lock(&self.shared.active)
+    }
+
+    pub fn stats(&self) -> FailoverStats {
+        FailoverStats {
+            fallbacks: self.shared.fallbacks.load(Ordering::Relaxed),
+            restores: self.shared.restores.load(Ordering::Relaxed),
+            unavailable: self.shared.unavailable.load(Ordering::Relaxed),
+            connect_failed: self.shared.connect_failed.load(Ordering::Relaxed),
+            submit_failed: self.shared.submit_failed.load(Ordering::Relaxed),
+        }
     }
 }
 
@@ -247,6 +286,31 @@ impl SpeechClient for FailoverClient {
 
     fn health(&self) -> ClientHealth {
         u2h(self.shared.health.load(Ordering::Acquire))
+    }
+
+    /// Forward a voice inventory query to the active backend (off the speech path). A missing
+    /// or disconnected backend answers with `false`.
+    fn request_voices(&self, lang: &str, reply: mpsc::Sender<VoiceInventory>) -> bool {
+        if matches!(
+            u2h(self.shared.health.load(Ordering::Acquire)),
+            ClientHealth::Connecting | ClientHealth::Down
+        ) {
+            return false;
+        }
+        lock(&self.shared.voices).push_back((lang.to_owned(), reply));
+        self.shared.wake.notify_one();
+        true
+    }
+
+    /// The active backend's support: a cue follows a switch from voicego to speech-dispatcher
+    /// (in the stream) and back, and is off while no backend is up.
+    fn cue_support(&self) -> CueSupport {
+        match u2h(self.shared.health.load(Ordering::Acquire)) {
+            ClientHealth::Ready | ClientHealth::Degraded => {
+                CueSupport::from_u8(self.shared.cue.load(Ordering::Acquire))
+            }
+            ClientHealth::Connecting | ClientHealth::Down => CueSupport::None,
+        }
     }
 }
 
@@ -314,6 +378,17 @@ impl Supervisor {
     }
 
     fn notice(&self, n: FailoverNotice) {
+        match n {
+            FailoverNotice::Fallback { .. } => {
+                self.shared.fallbacks.fetch_add(1, Ordering::Relaxed);
+            }
+            FailoverNotice::Restored { .. } => {
+                self.shared.restores.fetch_add(1, Ordering::Relaxed);
+            }
+            FailoverNotice::Unavailable => {
+                self.shared.unavailable.fetch_add(1, Ordering::Relaxed);
+            }
+        }
         if self.notices.try_send(n).is_err() {
             tracing::debug!(?n, "failover notice dropped (channel full or closed)");
         }
@@ -425,6 +500,7 @@ impl Supervisor {
             Ok(client) => self.activated(idx, client),
             Err(e) => {
                 tracing::debug!(backend = self.name(idx), error = %e, "speech backend unavailable");
+                self.shared.connect_failed.fetch_add(1, Ordering::Relaxed);
                 self.shared.set_health(ClientHealth::Down);
                 *lock(&self.shared.active) = None;
                 let failures = failures + 1;
@@ -464,6 +540,9 @@ impl Supervisor {
 
     fn activated(&mut self, idx: usize, client: Box<dyn SpeechClient>) -> Phase {
         *lock(&self.shared.active) = Some(self.name(idx));
+        self.shared
+            .cue
+            .store(client.cue_support().to_u8(), Ordering::Release);
         self.shared.set_health(client.health());
         self.unavailable_announced = false;
         if idx == self.first_index() {
@@ -499,7 +578,19 @@ impl Supervisor {
         let mut poll = tokio::time::interval(self.cfg.health_poll);
         poll.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
-            // Drain the queue first so a burst of wakeups is one pass.
+            // Forward voice inventory queries to the active backend, then drain the queue.
+            let queries: Vec<_> = {
+                let mut v = lock(&self.shared.voices);
+                v.drain(..).collect()
+            };
+            for (lang, reply) in queries {
+                let fallback = reply.clone();
+                if !client.request_voices(&lang, reply) {
+                    // The backend cannot list voices; answer an incomplete inventory so the
+                    // lane's cache does not stay in flight.
+                    let _ = fallback.try_send(VoiceInventory::default());
+                }
+            }
             self.deliver_pending().await;
             if !self.flush(&mut *client).await {
                 self.stop_inflight().await;
@@ -551,6 +642,7 @@ impl Supervisor {
                 }
                 _ = poll.tick() => {
                     let h = client.health();
+                    self.shared.cue.store(client.cue_support().to_u8(), Ordering::Release);
                     self.shared.set_health(h);
                     if h == ClientHealth::Down {
                         self.stop_inflight().await;
@@ -586,6 +678,11 @@ impl Supervisor {
                 }
                 continue;
             }
+            // A cue queued before a switch must not reach a server that cannot play it (voicego
+            // without the sound theme would speak the icon name).
+            if matches!(q.cmd, SpeechCmd::Cue(_)) && client.cue_support() == CueSupport::None {
+                continue;
+            }
             let utt = cmd_utt(&q.cmd);
             match client.submit(q.cmd) {
                 Ok(()) => {
@@ -597,11 +694,13 @@ impl Supervisor {
                     }
                 }
                 Err(SubmitError::Full) => {
+                    self.shared.submit_failed.fetch_add(1, Ordering::Relaxed);
                     if let Some(id) = utt {
                         self.emit(SpeechEvent::Error(id, SpeechErr::Overload)).await;
                     }
                 }
                 Err(SubmitError::Disconnected) => {
+                    self.shared.submit_failed.fetch_add(1, Ordering::Relaxed);
                     if let Some(id) = utt {
                         self.emit(SpeechEvent::Stopped(id)).await;
                     }
@@ -682,6 +781,46 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn cue_support_follows_the_active_backend_and_a_queued_cue_is_not_replayed() {
+        use gorca_output_api::CueId;
+        // voicego without the sound theme first, speech-dispatcher (in-stream cues) behind it.
+        let a = FakeBackend::with_cues("voicego", true, CueSupport::None);
+        let b = FakeBackend::with_cues("ssip", true, CueSupport::InStream);
+        let (c, _n, _t) = start(vec![dynb(&a), dynb(&b)], cfg());
+        ready(&c).await;
+        assert_eq!(c.cue_support(), CueSupport::None);
+        // A server that cannot play it never sees the cue.
+        c.submit(SpeechCmd::Cue(CueId::Busy)).unwrap();
+        c.submit(speak(1)).unwrap();
+        let ca = a.last().unwrap();
+        assert!(eventually(WAIT, || ca.cmds().len() == 1).await);
+        assert!(ca.cues().is_empty(), "{:?}", ca.cmds());
+
+        // The primary dies for good: speech-dispatcher takes over and its support shows.
+        a.set_available(false);
+        ca.set_health(ClientHealth::Down);
+        assert!(
+            eventually(WAIT, || c.active_backend() == Some("ssip")
+                && c.cue_support() == CueSupport::InStream)
+            .await,
+            "active {:?}, support {:?}",
+            c.active_backend(),
+            c.cue_support()
+        );
+        c.submit(SpeechCmd::Cue(CueId::Boundary)).unwrap();
+        let cb = b.last().unwrap();
+        assert!(eventually(WAIT, || cb.cues() == [CueId::Boundary]).await);
+
+        // The primary comes back: support goes back to what it offers.
+        a.set_available(true);
+        assert!(
+            eventually(WAIT, || c.active_backend() == Some("voicego")
+                && c.cue_support() == CueSupport::None)
+            .await
+        );
+    }
+
+    #[tokio::test]
     async fn submit_before_a_backend_is_up_is_disconnected_and_never_blocks() {
         let a = FakeBackend::new("voicego", false);
         let (c, _n, _t) = start(vec![dynb(&a)], cfg());
@@ -696,6 +835,8 @@ mod tests {
         ready(&c).await;
         assert_eq!(c.active_backend(), Some("ssip"));
         assert!(a.connects() >= 3);
+        assert_eq!(c.stats().fallbacks, 1);
+        assert!(c.stats().connect_failed >= 3);
         assert_eq!(
             n.recv().await,
             Some(FailoverNotice::Fallback {
@@ -731,6 +872,7 @@ mod tests {
             Some(FailoverNotice::Restored { backend: "voicego" })
         );
         assert_eq!(c.active_backend(), Some("voicego"));
+        assert_eq!(c.stats().restores, 1);
         // Utterance 7 was in flight on the fallback: the lane is told it is over.
         let ev = tokio::time::timeout(WAIT, c.events().recv()).await.unwrap();
         assert_eq!(ev, Some(SpeechEvent::Stopped(UttId(7))));
