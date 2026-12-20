@@ -526,6 +526,28 @@ fn history_recall_reads_the_command_without_the_prompt() {
 }
 
 #[test]
+fn right_prompt_text_is_not_part_of_the_recalled_command() {
+    let mut r = Rig::new();
+    // zsh/fish draw a right prompt padded to the right edge; the caret sits at the prompt end.
+    let prompt = "u@h % ";
+    let right = "[12:34]";
+    let pad = 40;
+    let base_line = format!("{prompt}{}{right}", " ".repeat(pad));
+    let mut screen = format!("out\n{base_line}");
+    r.focus(&screen, 4 + 6);
+    assert!(claimed(&r.key(TermKey::LineUp)));
+    let cmd = "echo hi";
+    let line = format!(
+        "{prompt}{cmd}{}{right}",
+        " ".repeat(pad + prompt.chars().count() - cmd.chars().count())
+    );
+    screen = format!("out\n{line}");
+    let a = r.repaint(&screen, 4 + 6 + cmd.chars().count() as u32);
+    assert_eq!(says(&a), vec![("echo hi".to_owned(), Urgency::Key)]);
+    assert_eq!(r.s.counters().history_read, 1);
+}
+
+#[test]
 fn a_stale_history_request_leaves_no_deadline_behind() {
     let mut r = Rig::new();
     r.focus("out\nme@box:~$ ", 14);
@@ -1568,7 +1590,11 @@ fn history_recall_is_spoken_once_in_every_redraw_shape() {
                     }
                     let t = recall_says(hist_len, shape, from, to);
                     let want = if to.is_empty() { "blank" } else { to };
-                    if t != vec![want.to_owned()] {
+                    // Screen rows are hard lines (VTE joins soft-wrapped cells of one logical
+                    // line without a newline); the Tty model splits a long command across rows,
+                    // so a spoken recall carries a newline at each row break.
+                    let heard: Vec<String> = t.iter().map(|s| s.replace('\n', "")).collect();
+                    if heard != vec![want.to_owned()] {
                         fails.push(format!("h{hist_len} s{shape} {from:?} -> {to:?}: {t:?}"));
                     }
                 }
@@ -1734,4 +1760,145 @@ fn the_terminal_boundary_can_say_start_and_end_with_or_without_the_cue() {
         assert_eq!(texts(&a), vec!["end".to_owned()]);
         assert_eq!(cues(&a), usize::from(cue));
     }
+}
+
+// ---- M16 corpus fixes -------------------------------------------------------------------------
+
+#[test]
+fn a_suggestion_drawn_after_the_caret_is_not_spoken() {
+    let mut r = Rig::new();
+    r.focus("$ ", 2);
+    r.key(TermKey::Typed('e'));
+    r.screen = "$ e".to_owned();
+    r.caret = 3;
+    r.now += 10;
+    let mut a = r.feed(TermInput::Edit(TermEdit::Insert {
+        offset: 2,
+        len: 1,
+        text: Some("e".to_owned()),
+    }));
+    a.extend(r.feed(TermInput::Caret(3)));
+    a.extend(r.wait(31));
+    assert!(texts(&a).is_empty(), "echo: {a:?}");
+    // The shell draws the suggestion after the caret without moving it (fish).
+    r.screen = "$ echo ".to_owned();
+    r.now += 10;
+    let mut a = r.feed(TermInput::Edit(TermEdit::Insert {
+        offset: 3,
+        len: 4,
+        text: Some("cho ".to_owned()),
+    }));
+    a.extend(r.wait(31));
+    assert!(texts(&a).is_empty(), "suggestion: {a:?}");
+}
+
+#[test]
+fn multiline_recall_keeps_rows_apart_and_trims_fish_indent() {
+    for (prompt, recalled, want) in [
+        ("u@h % ", "echo \"foo\nbar\"", "echo \"foo\nbar\""),
+        // A fish-shaped prompt (`>`) draws continuation rows indented to the prompt width.
+        ("> ", "echo \"foo\n  bar\"", "echo \"foo\nbar\""),
+        // Another shell's hard-newline command may genuinely start with prompt-width spaces;
+        // without fish evidence they are kept.
+        (
+            "u@h % ",
+            "echo \"foo\n      bar\"",
+            "echo \"foo\n      bar\"",
+        ),
+    ] {
+        let mut r = Rig::new();
+        r.focus(prompt, prompt.chars().count() as u32);
+        r.key(TermKey::LineUp);
+        let screen = format!("{prompt}{recalled}");
+        let a = r.repaint(&screen, screen.chars().count() as u32);
+        assert_eq!(texts(&a), vec![want.to_owned()], "{prompt:?}");
+    }
+}
+
+#[test]
+fn a_completion_menu_selection_speaks_the_candidate() {
+    let menu = "b2sum*     base32*\nbase64*    base36*";
+    let typed = "u@h % ls /usr/bin/b";
+    let first = "u@h % ls /usr/bin/b2sum";
+    let mut r = Rig::new();
+    r.focus(typed, typed.chars().count() as u32);
+    // The complete key opens the menu; only then does Down select a candidate.
+    assert!(claimed(&r.key(TermKey::Tab)));
+    let a = r.repaint(&format!("{first}\n{menu}"), first.chars().count() as u32);
+    assert!(!texts(&a).is_empty(), "menu: {a:?}");
+    r.key(TermKey::LineDown);
+    let next = "u@h % ls /usr/bin/base32";
+    let screen = format!("{next}\n{menu}");
+    let a = r.repaint(&screen, next.chars().count() as u32);
+    assert_eq!(texts(&a), vec!["/usr/bin/base32".to_owned()]);
+}
+
+#[test]
+fn history_recall_is_not_a_menu_when_unrelated_rows_are_below_the_prompt() {
+    for below in ["[0] 0:bash*", "build: 42%\nbackground: done"] {
+        let mut r = Rig::new();
+        let base = format!("u@h % echo two\ntwo\nu@h % \n{below}");
+        let caret = "u@h % echo two\ntwo\nu@h % ".chars().count() as u32;
+        r.focus(&base, caret);
+        assert!(claimed(&r.key(TermKey::LineUp)));
+        let screen = format!("u@h % echo two\ntwo\nu@h % echo two\n{below}");
+        let a = r.repaint(&screen, caret + 8);
+        assert_eq!(texts(&a), vec!["echo two".to_owned()], "{below:?}");
+    }
+}
+
+#[test]
+fn literal_hex_text_is_not_a_combining_placeholder() {
+    for (line, col, want) in [
+        ("u@h % echo <00b0>", 11u32, "<"),
+        ("u@h % echo <0020>", 11u32, "<"),
+    ] {
+        let mut r = Rig::new();
+        r.focus(line, col + 1);
+        r.key(TermKey::CharLeft);
+        let a = r.feed(TermInput::Caret(col));
+        assert_eq!(texts(&a), vec![want.to_owned()], "{line:?}");
+    }
+}
+
+#[test]
+fn an_adjacent_right_prompt_is_trimmed_with_the_prompt_line() {
+    for (line, col, want) in [
+        ("u@h % [R]", 6, "u@h %"),
+        ("u@h % echo hi[R]", 13, "u@h % echo hi"),
+    ] {
+        let caret = 4 + col;
+        let mut r = Rig::new();
+        let a = r.focus(&format!("out\n{line}"), caret);
+        assert_eq!(texts(&a), vec![want.to_owned()], "{line:?}");
+    }
+}
+
+#[test]
+fn a_right_prompt_is_not_spoken_with_the_prompt_line() {
+    let mut r = Rig::new();
+    let line = format!("u@h % {}{}", " ".repeat(20), "[12:34]");
+    let a = r.focus(&format!("out\n{line}"), 4 + 6);
+    assert_eq!(texts(&a), vec!["u@h %".to_owned()]);
+}
+
+#[test]
+fn a_combining_placeholder_is_silent_and_left_reads_the_base() {
+    let mut r = Rig::new();
+    r.focus("u@h % echo e", 12);
+    r.key(TermKey::Typed('\u{301}'));
+    r.screen = "u@h % echo e<0301>".to_owned();
+    r.caret = 18;
+    r.now += 10;
+    let mut a = r.feed(TermInput::Edit(TermEdit::Insert {
+        offset: 12,
+        len: 6,
+        text: Some("<0301>".to_owned()),
+    }));
+    a.extend(r.feed(TermInput::Caret(18)));
+    a.extend(r.wait(31));
+    assert!(texts(&a).is_empty(), "placeholder echo: {a:?}");
+    r.key(TermKey::CharLeft);
+    let a = r.feed(TermInput::Caret(12));
+    assert_eq!(texts(&a), vec!["e".to_owned()]);
 }

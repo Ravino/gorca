@@ -158,6 +158,9 @@ mod tests {
         assert_eq!(p.end("me@box:~$"), Some(9));
         assert_eq!(p.end("root@host:/#"), Some(12));
         assert_eq!(p.end("\u{276f} cargo build"), Some(2));
+        // oh-my-zsh's stock arrow prompt, bare (trailing blank trimmed) and with a command.
+        assert_eq!(p.end("zsh-ohmy-pro \u{279c} echo hi"), Some(15));
+        assert_eq!(p.end("zsh-ohmy-pro \u{279c}"), Some(14));
         // A marker inside the command does not move the prompt end.
         assert_eq!(p.end("u@h:~$ echo $ x"), Some(7));
     }
