@@ -13,6 +13,7 @@ pub mod sym {
     pub const BACKSPACE: u32 = 0xff08;
     pub const TAB: u32 = 0xff09;
     pub const RETURN: u32 = 0xff0d;
+    pub const KP_ENTER: u32 = 0xff8d;
     pub const ESCAPE: u32 = 0xff1b;
     pub const INSERT: u32 = 0xff63;
     pub const KP_INSERT: u32 = 0xff9e;

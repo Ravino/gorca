@@ -64,6 +64,32 @@ pub enum PressKind {
     Release,
 }
 
+/// A printable key delivered to `Mode::Chooser` (filter text) or `Mode::Prompt` (prompt text),
+/// the only raw input those modes accept (ADR-0034 §2.2, MD-8).
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub struct EntryKey {
+    pub keycode: u16,
+    pub keysym: u32,
+    /// Modifiers at the press (locks and Shift included; never Ctrl/Alt/Super/Gorca).
+    pub modifiers: Modifiers,
+    /// The Unicode scalar the key typed; never a control character.
+    pub unichar: char,
+    /// Autorepeat: moves the caret or inserts again, as the text layer allows.
+    pub repeat: bool,
+}
+
+/// Fixed key reserved in `Mode::Chooser` and `Mode::Prompt` (ADR-0034 §2.2): never rebindable,
+/// resolved before the mode's keymap table and the bypass list.
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
+pub enum ReservedKey {
+    /// Escape: close the chooser or cancel the prompt.
+    Cancel,
+    /// Return or KP_Enter: activate the item (chooser) or submit the prompt.
+    Accept,
+    /// Shift+Return: activate the secondary action of the chooser item.
+    AcceptSecondary,
+}
+
 /// ADR-0001 section 7.3 and ADR-0005 4.1. `Ambiguous` carries the verdict of the **committed**
 /// grab set, because that is what Mutter most likely applied; the key is counted (M-16), never
 /// re-executed and never re-injected.
@@ -83,6 +109,10 @@ pub enum KeyClass {
     ModifierPassThrough,
     /// Mutter's verdict is unknown (grab set in flight, or inside the double-tap guard band).
     Ambiguous { committed: Option<CmdId> },
+    /// Chooser/Prompt: a reserved fixed key (Escape, Return, Shift+Return).
+    Reserved(ReservedKey),
+    /// Chooser/Prompt: printable text for the filter or the prompt buffer.
+    Entry(EntryKey),
     /// Matches the injection expectation table: self-feedback, ignored.
     Injected,
 }
