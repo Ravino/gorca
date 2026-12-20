@@ -72,6 +72,7 @@ mod bindings {
     });
 }
 
+use bindings::exports::gorca::ext::chooser as wc;
 use bindings::exports::gorca::ext::hooks as wk;
 use bindings::exports::gorca::ext::terminal as wtm;
 use bindings::gorca::ext::{host as wh, types as wt};
@@ -112,7 +113,7 @@ fn ticks(kind: HookKind) -> u64 {
     let t = TICK.as_micros().max(1);
     let factor = if matches!(
         kind,
-        HookKind::Present | HookKind::Policy | HookKind::Terminal
+        HookKind::Present | HookKind::Policy | HookKind::Terminal | HookKind::Notice
     ) {
         BACKSTOP_FACTOR_PRESENT
     } else {
@@ -568,10 +569,28 @@ impl WasmInstance {
         kind: HookKind,
         f: impl FnOnce(&wk::Guest, &mut Store<StoreData>) -> wasmtime::Result<R>,
     ) -> Result<R, Fault> {
+        if self.store.data().shared.take_test_trap() {
+            return Err(Fault::Trap("GORCA_TEST_PLUGIN_TRAP".to_owned()));
+        }
         let _running = self.engine.enter();
         Self::arm(&mut self.store, kind)?;
         let hooks = self.bindings.gorca_ext_hooks();
         f(hooks, &mut self.store).map_err(|e| classify(&self.store, &e))
+    }
+
+    /// A call into the `chooser` export.
+    fn call_chooser<R>(
+        &mut self,
+        kind: HookKind,
+        f: impl FnOnce(&wc::Guest, &mut Store<StoreData>) -> wasmtime::Result<R>,
+    ) -> Result<R, Fault> {
+        if self.store.data().shared.take_test_trap() {
+            return Err(Fault::Trap("GORCA_TEST_PLUGIN_TRAP".to_owned()));
+        }
+        let _running = self.engine.enter();
+        Self::arm(&mut self.store, kind)?;
+        let chooser = self.bindings.gorca_ext_chooser();
+        f(chooser, &mut self.store).map_err(|e| classify(&self.store, &e))
     }
 
     /// A call into the `terminal` export.
@@ -579,10 +598,52 @@ impl WasmInstance {
         &mut self,
         f: impl FnOnce(&wtm::Guest, &mut Store<StoreData>) -> wasmtime::Result<R>,
     ) -> Result<R, Fault> {
+        if self.store.data().shared.take_test_trap() {
+            return Err(Fault::Trap("GORCA_TEST_PLUGIN_TRAP".to_owned()));
+        }
         let _running = self.engine.enter();
         Self::arm(&mut self.store, HookKind::Terminal)?;
         let term = self.bindings.gorca_ext_terminal();
         f(term, &mut self.store).map_err(|e| classify(&self.store, &e))
+    }
+}
+
+fn chooser_item_from_wit(i: wc::ChooserItem) -> api::ListItem {
+    api::ListItem {
+        label: i.label,
+        detail: i.detail,
+        lang: i.lang,
+        key: i.key,
+        level: i.level,
+        state: api::ListItemState {
+            visited: i.state.visited,
+            checked: i.state.checked,
+            expanded: i.state.expanded,
+            selected: i.state.selected,
+            current: i.state.current,
+            secret_stripped: i.state.secret_stripped,
+        },
+        actions: i
+            .actions
+            .into_iter()
+            .map(|a| match a {
+                wc::ChooserAction::Move => api::ListItemAction::Move,
+                wc::ChooserAction::Activate => api::ListItemAction::Activate,
+                wc::ChooserAction::CopyText => api::ListItemAction::CopyText,
+                wc::ChooserAction::RunCommand => api::ListItemAction::RunCommand,
+                wc::ChooserAction::ActivateSecondary => api::ListItemAction::ActivateSecondary,
+                wc::ChooserAction::ExtEffect(id) => api::ListItemAction::ExtEffect(id),
+                wc::ChooserAction::None => api::ListItemAction::None,
+            })
+            .collect(),
+    }
+}
+
+fn chooser_effect_from_wit(e: wc::ChooserEffect) -> api::ListEffect {
+    match e {
+        wc::ChooserEffect::MoveTo((app, window)) => api::ListEffect::MoveTo { app, window },
+        wc::ChooserEffect::CopyText(text) => api::ListEffect::CopyText(text),
+        wc::ChooserEffect::Speak(text) => api::ListEffect::Speak(text),
     }
 }
 
@@ -851,6 +912,66 @@ impl HookInstance for WasmInstance {
             secret_prompts: c.secret_prompts,
         })
     }
+
+    fn notice(&mut self, n: &api::Notice) -> Result<(), Fault> {
+        let notice = wc::ChooserNotice {
+            role: n.role,
+            app_name: n.app_name.clone(),
+            texts: n.texts.clone(),
+        };
+        self.call_chooser(HookKind::Notice, |c, s| c.call_notice(s, &notice))
+    }
+
+    fn list_sources(&mut self) -> Result<Vec<api::ListSourceInfo>, Fault> {
+        let r = self.call_chooser(HookKind::Notice, |c, s| c.call_sources(s))?;
+        Ok(r.into_iter()
+            .take(crate::chooser::MAX_CHOOSER_SOURCES_PER_EXT)
+            .map(|src| api::ListSourceInfo {
+                name: src.name,
+                title: src.title,
+                categories: src
+                    .categories
+                    .into_iter()
+                    .take(crate::chooser::MAX_CHOOSER_CATEGORIES)
+                    .map(|cat| api::ListCategory {
+                        id: cat.id,
+                        title: cat.title,
+                    })
+                    .collect(),
+            })
+            .collect())
+    }
+
+    fn list_page(&mut self, req: &api::ListPageRequest) -> Result<api::ListPageReply, Fault> {
+        let req = wc::ChooserPageRequest {
+            source: req.source.clone(),
+            category: req.category,
+            start: req.start,
+            end: req.end,
+            filter: req.filter.clone(),
+            generation: req.generation,
+            deadline_ms: req.deadline_ms,
+        };
+        let r = self.call_chooser(HookKind::Chooser, |c, s| c.call_page(s, &req))?;
+        Ok(match r {
+            wc::ChooserPageReply::Page(p) => api::ListPageReply::Page(api::ListPageData {
+                items: p.items.into_iter().map(chooser_item_from_wit).collect(),
+                total: p.total,
+                more: p.more,
+            }),
+            wc::ChooserPageReply::Unavailable(reason) => api::ListPageReply::Unavailable(reason),
+        })
+    }
+
+    fn list_act(&mut self, req: &api::ListActRequest) -> Result<Vec<api::ListEffect>, Fault> {
+        let req = wc::ChooserActRequest {
+            source: req.source.clone(),
+            key: req.key,
+            secondary: req.secondary,
+        };
+        let r = self.call_chooser(HookKind::Chooser, |c, s| c.call_act(s, &req))?;
+        Ok(r.into_iter().map(chooser_effect_from_wit).collect())
+    }
 }
 
 // The host world, over the shared host functions.
@@ -997,17 +1118,21 @@ mod version_tests {
 
     #[test]
     fn a_component_of_another_version_is_refused_with_both_versions_named() {
-        let ok = names(&["gorca:ext/hooks@0.4.0", "gorca:ext/terminal@0.4.0"]);
-        assert!(check_built_for(&ok, "gorca:ext@0.4.0").is_ok());
-        let old = names(&["gorca:ext/hooks@0.3.0", "gorca:ext/terminal@0.3.0"]);
-        let e = check_built_for(&old, "gorca:ext@0.4.0")
+        let ok = names(&[
+            "gorca:ext/hooks@0.5.0",
+            "gorca:ext/terminal@0.5.0",
+            "gorca:ext/chooser@0.5.0",
+        ]);
+        assert!(check_built_for(&ok, "gorca:ext@0.5.0").is_ok());
+        let old = names(&["gorca:ext/hooks@0.4.0", "gorca:ext/terminal@0.4.0"]);
+        let e = check_built_for(&old, "gorca:ext@0.5.0")
             .unwrap_err()
             .to_string();
         assert!(
-            e.contains("0.3.0") && e.contains("0.4.0") && e.contains("build-ext"),
+            e.contains("0.4.0") && e.contains("0.5.0") && e.contains("build-ext"),
             "{e}"
         );
         let none = names(&["something-else"]);
-        assert!(check_built_for(&none, "gorca:ext@0.4.0").is_err());
+        assert!(check_built_for(&none, "gorca:ext@0.5.0").is_err());
     }
 }
