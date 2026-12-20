@@ -64,6 +64,7 @@ fn names_for(unread: &str) -> Vec<String> {
         engine: 1,
         verified: true,
         doc: true,
+        generation: 0,
     };
     let runner = rt.open(&scope, Arc::new(|| {})).expect("scope");
     let mut b = PluginBridge::new(runner, rt.governor(), scope);
