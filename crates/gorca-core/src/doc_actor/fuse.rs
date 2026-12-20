@@ -24,7 +24,7 @@
 //! Everything the source sends is untrusted (SL-3): the node count is capped and every engine
 //! error is counted, never propagated.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -53,6 +53,57 @@ const ATSPI: PrimarySlot = PrimarySlot::P0;
 pub trait SemLookup {
     /// The published entry of a source node, `None` when it is unknown or not alive.
     fn sem(&self, src: SrcNodeId) -> Option<Arc<SemEntry>>;
+
+    /// The input policy an add-on declared for the node (ADR-0032), `None` for nearly every node.
+    fn policy(&self, _src: SrcNodeId) -> Option<Arc<gorca_model::NodePolicy>> {
+        None
+    }
+
+    /// Some node may carry a policy (the translator skips its policy pass otherwise).
+    fn has_policies(&self) -> bool {
+        false
+    }
+
+    /// The list extent claim an add-on made for the node (ADR-0030 RL-2), `None` for nearly every node.
+    fn extent(&self, _src: SrcNodeId) -> Option<Arc<gorca_model::NodeExtent>> {
+        None
+    }
+
+    /// Some node may carry a list extent claim (the translator skips its extent pass otherwise).
+    fn has_extents(&self) -> bool {
+        false
+    }
+
+    /// The offered virtual actions of the node (ADR-0028), `None` for nearly every node. `Sub`
+    /// targets are neutral keys (`SrcNodeId` values) the translator maps to its mirror ids.
+    fn vacts(&self, _src: SrcNodeId) -> Option<Arc<gorca_model::VActs>> {
+        None
+    }
+
+    /// Some node may carry virtual actions (the translator skips its vacts pass otherwise).
+    fn has_vacts(&self) -> bool {
+        false
+    }
+
+    /// Resolve the virtual containers declared on the parent `src` (ADR-0029). Members are
+    /// source ids in observed sibling order.
+    fn groups(&self, _src: SrcNodeId) -> Vec<gorca_model::SynthPlan> {
+        Vec::new()
+    }
+
+    /// The source parents that currently carry a container declaration.
+    fn structure_parents(&self) -> Vec<SrcNodeId> {
+        Vec::new()
+    }
+
+    /// Some container declaration may be built (the translator runs its structure pass).
+    fn has_structure(&self) -> bool {
+        false
+    }
+
+    /// Count container declarations the writer refused by a bound of SN-6 (the bridge's
+    /// `structure_limit` statistic, ADR-0029).
+    fn note_structure_limit(&self, _count: u64) {}
 }
 
 /// No fusion: every node has no entry.
@@ -89,11 +140,36 @@ pub struct FuseStage {
     free: Vec<u32>,
     root: Option<SrcNodeId>,
     batches: u64,
+    /// The navigation id of the document (`Reset { nav_id }`), for URL hints that belong to
+    /// the current navigation only.
+    nav: Option<u64>,
     stats: FuseStats,
+    /// X-5: every source record and synthetic node carries `SemFlags::SECRET`.
+    sensitive_app: bool,
+    /// X-6 structural detection: source nodes with the password role, modal dialogs, and the
+    /// modal dialogs proven to contain a password (whole subtree secret, sticky).
+    password_nodes: HashSet<NodeIdx>,
+    modal_dialogs: HashSet<NodeIdx>,
+    modal_roots: HashSet<NodeIdx>,
+    /// Dialogs and windows currently in the document; under a verified Shell scope any dialog
+    /// or nested window holding a password is a prompt root even without `modal`.
+    prompt_dialogs: HashSet<NodeIdx>,
+    prompt_windows: HashSet<NodeIdx>,
+    /// The document belongs to the verified Shell.
+    shell_prompt: bool,
     /// Sequence of the inferred-label facts (newest wins per node).
     label_seq: u64,
     /// The plugin port of this document (M18a), when plugins are enabled.
     plugins: Option<DocPlugins>,
+    /// Nodes whose input policy ended without the bridge noticing (the scope closed): the
+    /// translator must retire it with the next run.
+    policy_retired: Vec<SrcNodeId>,
+    /// Nodes whose list extent claim ended with the scope: the translator must retire it.
+    extent_retired: Vec<SrcNodeId>,
+    /// Nodes whose virtual actions ended with the scope: the translator must retire them.
+    vact_retired: Vec<SrcNodeId>,
+    /// Declared parents whose resolved structure ended with the scope.
+    structure_retired: Vec<SrcNodeId>,
 }
 
 /// The document's plugin scope: what opens it, and the open bridge with its engine sources.
@@ -103,6 +179,16 @@ struct DocPlugins {
     engine: u16,
     verified: bool,
     open: Option<(PluginBridge, PluginSources)>,
+    /// The document generation (ADR-0031 SC-2): a `Reset` starts a new one. The open scope is
+    /// bound to the generation it opened in; nothing of an older one reaches a newer scope
+    /// because the scope, its rows and its plugins are all dropped by the reset.
+    generation: u64,
+    /// The scope was closed because the document left its origin; it stays closed until the
+    /// next `Reset` (fail closed: no plugin set is chosen from a mid-document URL change).
+    sealed: bool,
+    /// Engine nodes that are nested documents or frames (not the document root): the frame
+    /// boundaries of SC-3.
+    boundaries: std::collections::HashSet<u32>,
     /// The rows of a document whose scope is waiting for its URL (the URL arrives after the first
     /// block, never before it): replayed into the bridge when the scope opens, so the plugins
     /// derive what is already there. Empty unless some plugin matches on URLs.
@@ -137,20 +223,23 @@ pub(crate) fn rec_is_secret(rec: &SrcRecord) -> bool {
     Row::is_secret_role(rec.sem.role) || rec.sem.flags.contains(gorca_model::sem::SemFlags::SECRET)
 }
 
-fn row_of(n: &SrcNode) -> Row {
+fn row_of(n: &SrcNode, force_secret: bool) -> Row {
     match &n.rec {
-        Some(rec) => Row {
-            role: rec.sem.role.code(),
-            states: crate::plugin_port::state_bits(rec.sem.flags, n.struct_flags()),
-            name: rec.name.clone(),
-            // What is typed into a secret field is not for a plugin to see or to count.
-            text: (!rec_is_secret(rec)).then(|| n.text.clone()).flatten(),
-            tag: (!rec.tag.is_empty()).then(|| Arc::from(rec.tag.as_str())),
-            class: rec.class.clone(),
-            aria_role: rec.aria_role.clone(),
-            dom_id: rec.dom_id.clone(),
-            secret: rec_is_secret(rec),
-        },
+        Some(rec) => {
+            let secret = force_secret || rec_is_secret(rec);
+            Row {
+                role: rec.sem.role.code(),
+                states: crate::plugin_port::state_bits(rec.sem.flags, n.struct_flags()),
+                name: rec.name.clone(),
+                // What is typed into a secret field is not for a plugin to see or to count.
+                text: (!secret).then(|| n.text.clone()).flatten(),
+                tag: (!rec.tag.is_empty()).then(|| Arc::from(rec.tag.as_str())),
+                class: rec.class.clone(),
+                aria_role: rec.aria_role.clone(),
+                dom_id: rec.dom_id.clone(),
+                secret,
+            }
+        }
         // A synthetic node (a text run): the text is its content.
         None => Row {
             role: SemRole::StaticText.code(),
@@ -159,7 +248,8 @@ fn row_of(n: &SrcNode) -> Row {
                 n.struct_flags(),
             ),
             name: n.text.clone(),
-            text: n.text.clone(),
+            text: (!force_secret).then(|| n.text.clone()).flatten(),
+            secret: force_secret,
             ..Row::default()
         },
     }
@@ -201,6 +291,23 @@ fn engine(setup: &FuseSetup) -> Ivm<QuirkSet, NoPatches> {
     ivm
 }
 
+/// Dialog class of an X-6 node.
+#[derive(Copy, Clone, Debug, Default, Eq, PartialEq)]
+enum X6Dialog {
+    #[default]
+    None,
+    Dialog,
+    Modal,
+}
+
+/// X-6 structural classification of one document node.
+#[derive(Copy, Clone, Debug, Default, Eq, PartialEq)]
+struct X6Role {
+    password: bool,
+    dialog: X6Dialog,
+    window: bool,
+}
+
 impl FuseStage {
     pub fn new(setup: FuseSetup) -> FuseStage {
         FuseStage {
@@ -211,10 +318,94 @@ impl FuseStage {
             free: Vec::new(),
             root: None,
             batches: 0,
+            nav: None,
             stats: FuseStats::default(),
+            sensitive_app: false,
+            password_nodes: HashSet::new(),
+            modal_dialogs: HashSet::new(),
+            modal_roots: HashSet::new(),
+            prompt_dialogs: HashSet::new(),
+            prompt_windows: HashSet::new(),
+            shell_prompt: false,
             label_seq: 0,
             plugins: None,
+            policy_retired: Vec::new(),
+            extent_retired: Vec::new(),
+            vact_retired: Vec::new(),
+            structure_retired: Vec::new(),
         }
+    }
+
+    /// Mark every node of the document secret (ADR-0002 X-5). Set before the first batch.
+    #[must_use]
+    pub fn with_sensitive_app(mut self, on: bool) -> FuseStage {
+        self.sensitive_app = on;
+        self
+    }
+
+    /// The document belongs to the verified Shell: recognise its real prompt shapes (polkit
+    /// dialogs and the nested lock window carry no `modal` state) as X-6 roots.
+    #[must_use]
+    pub fn with_shell_prompt(mut self, on: bool) -> FuseStage {
+        self.shell_prompt = on;
+        self
+    }
+
+    /// Live X-5 reload: the application has been added to the sensitive-app denylist while this
+    /// document is open. Mark every source record already in the engine SECRET and return their
+    /// ids so the translator can patch the mirror; later records are marked by `write`/`upsert`.
+    pub fn mark_sensitive_app(&mut self) -> Vec<SrcNodeId> {
+        if self.sensitive_app {
+            return Vec::new();
+        }
+        self.sensitive_app = true;
+        let seq = self.batches.saturating_mul(2).saturating_add(1);
+        let nodes: Vec<NodeIdx> = self.ids.values().copied().collect();
+        let mut inputs: Vec<Input> = Vec::with_capacity(nodes.len());
+        for n in nodes {
+            if let Some(e) = self.ivm.entry_or_provisional(n) {
+                if !e.sem.flags.contains(gorca_model::sem::SemFlags::SECRET) {
+                    inputs.push(Input::Obs {
+                        node: n,
+                        src: ATSPI,
+                        seq,
+                        write: Write::Val(Val::Flags(
+                            e.sem.flags | gorca_model::sem::SemFlags::SECRET,
+                        )),
+                    });
+                }
+            } else {
+                inputs.push(Input::Obs {
+                    node: n,
+                    src: ATSPI,
+                    seq,
+                    write: Write::Val(Val::Flags(gorca_model::sem::SemFlags::SECRET)),
+                });
+            }
+        }
+        if !inputs.is_empty() {
+            let rep = self.ivm.apply(inputs);
+            self.stats.errors += rep.errors.len() as u64;
+        }
+        // R4-3: plugins already opened over this document still hold pre-reload rows. Mask every
+        // open bridge row and URL-waiting row (dropping text, retracting derived facts and
+        // invalidating watches/tokens) before the next plugin turn; node rows written later use
+        // `self.sensitive_app` in `row_of` and are secret from the start.
+        if let Some(pl) = self.plugins.as_mut() {
+            if let Some((b, _)) = pl.open.as_mut() {
+                b.mask_all_secret();
+            }
+            for row in pl.waiting.values_mut() {
+                row.secret = true;
+                row.text = None;
+            }
+        }
+        self.apply_plugin_ops();
+        let mut changed = self.run();
+        changed.extend(self.ids.keys().copied());
+        changed.sort_unstable_by_key(|s| s.0);
+        changed.dedup();
+        changed
     }
 
     /// Enable plugins for this document: `app` is the core's application identity. The scope
@@ -234,6 +425,9 @@ impl FuseStage {
             engine,
             verified,
             open: None,
+            generation: 0,
+            sealed: false,
+            boundaries: std::collections::HashSet::new(),
             waiting: HashMap::new(),
         });
         self
@@ -245,7 +439,7 @@ impl FuseStage {
         let Some(pl) = self.plugins.as_mut() else {
             return;
         };
-        if pl.open.is_some() {
+        if pl.open.is_some() || pl.sealed {
             return;
         }
         let scope = ScopeSpec {
@@ -258,6 +452,7 @@ impl FuseStage {
             engine: pl.engine,
             verified: pl.verified,
             doc: true,
+            generation: pl.generation,
         };
         if pl.service.wants_url() && scope.url.is_none() {
             return;
@@ -266,15 +461,92 @@ impl FuseStage {
             return;
         };
         let metas = runner.plugins().to_vec();
+        let structure_on = pl.service.structure_enabled();
         let mut bridge = PluginBridge::new(runner, pl.service.governor(), scope);
+        bridge.set_structure_enabled(structure_on);
         // A scope that opens late (the URL came after the first block) learns what is there.
         let mut rows: Vec<(u32, Row)> = pl.waiting.drain().collect();
         rows.sort_by_key(|(k, _)| *k);
         for (k, row) in rows {
             bridge.upsert(k, row);
         }
+        if let Some(root) = self.root.and_then(|r| self.ids.get(&r)) {
+            bridge.set_root(root.0);
+        }
         let sources = PluginSources::register(&mut self.ivm, &metas);
         pl.open = Some((bridge, sources));
+    }
+
+    /// Close the open scope because the document left the origin it opened for: the plugins are
+    /// masked (every fact they gave is retracted), their actors stop, and no scope opens again
+    /// until the next `Reset`.
+    fn close_scope(&mut self) {
+        let Some(pl) = self.plugins.as_mut() else {
+            return;
+        };
+        pl.sealed = true;
+        pl.waiting.clear();
+        let Some((mut bridge, mut sources)) = pl.open.take() else {
+            return;
+        };
+        // Every input policy ends with its scope (IP-I6): name the nodes so the mirror drops it.
+        self.policy_retired.extend(
+            bridge
+                .policy_nodes()
+                .into_iter()
+                .filter_map(|n| self.src_of.get(n as usize).copied().flatten()),
+        );
+        let mut retired_extent = bridge.extent_nodes();
+        retired_extent.extend(bridge.take_extent_dirty());
+        self.extent_retired.extend(
+            retired_extent
+                .into_iter()
+                .filter_map(|n| self.src_of.get(n as usize).copied().flatten()),
+        );
+        let mut retired_vacts = bridge.vacts_nodes();
+        retired_vacts.extend(bridge.take_vact_dirty());
+        self.vact_retired.extend(
+            retired_vacts
+                .into_iter()
+                .filter_map(|n| self.src_of.get(n as usize).copied().flatten()),
+        );
+        let mut retired_groups = bridge.structure_parents();
+        retired_groups.extend(bridge.take_structure_dirty());
+        self.structure_retired.extend(
+            retired_groups
+                .into_iter()
+                .filter_map(|n| self.src_of.get(n as usize).copied().flatten()),
+        );
+        let ops: Vec<FactOp> = (0..bridge.metas().len())
+            .map(|plugin| FactOp::Mask { plugin })
+            .collect();
+        sources.apply(&mut self.ivm, ops);
+    }
+
+    /// Recompute the nodes behind a frame boundary (SC-3) and hand them to the bridge.
+    fn sync_opaque(&mut self) {
+        let Some(pl) = self.plugins.as_mut() else {
+            return;
+        };
+        let Some((bridge, _)) = pl.open.as_mut() else {
+            return;
+        };
+        if pl.boundaries.is_empty() && bridge.opaque_len() == 0 {
+            return;
+        }
+        let mut set = crate::plugin_port::FastSet::default();
+        let mut stack: Vec<NodeIdx> = pl
+            .boundaries
+            .iter()
+            .map(|b| NodeIdx(*b))
+            .filter(|b| self.ivm.contains(*b))
+            .collect();
+        while let Some(n) = stack.pop() {
+            if set.insert(n.0) {
+                stack.extend_from_slice(self.ivm.children(n));
+            }
+        }
+        bridge.set_opaque(set);
     }
 
     fn bridge(&mut self) -> Option<&mut PluginBridge> {
@@ -331,12 +603,21 @@ impl FuseStage {
         if let Some(p) = self.plugins.as_mut() {
             p.waiting.clear();
             p.open = None;
+            p.generation += 1;
+            p.sealed = false;
+            p.boundaries.clear();
         }
+        self.structure_retired.clear();
         self.ivm = engine(&self.setup);
         self.ids.clear();
         self.src_of.clear();
         self.free.clear();
         self.root = None;
+        self.password_nodes.clear();
+        self.modal_dialogs.clear();
+        self.modal_roots.clear();
+        self.prompt_dialogs.clear();
+        self.prompt_windows.clear();
     }
 
     fn alloc(&mut self, src: SrcNodeId) -> Option<NodeIdx> {
@@ -369,6 +650,11 @@ impl FuseStage {
 
     /// Forget the engine slot (the engine already dropped the node).
     fn release(&mut self, n: NodeIdx) {
+        self.password_nodes.remove(&n);
+        self.modal_dialogs.remove(&n);
+        self.modal_roots.remove(&n);
+        self.prompt_dialogs.remove(&n);
+        self.prompt_windows.remove(&n);
         if let Some(slot) = self.src_of.get_mut(n.0 as usize)
             && let Some(src) = slot.take()
         {
@@ -392,6 +678,7 @@ impl FuseStage {
         for x in all {
             if let Some(pl) = self.plugins.as_mut() {
                 pl.waiting.remove(&x.0);
+                pl.boundaries.remove(&x.0);
             }
             if let Some(b) = self.bridge() {
                 b.remove(x.0);
@@ -400,11 +687,182 @@ impl FuseStage {
         }
     }
 
+    /// Note a node's role and state for X-6 structural detection.
+    fn note_x6_role(&mut self, idx: NodeIdx, role: X6Role) {
+        if role.password {
+            self.password_nodes.insert(idx);
+        } else {
+            self.password_nodes.remove(&idx);
+        }
+        match role.dialog {
+            X6Dialog::Dialog => {
+                self.prompt_dialogs.insert(idx);
+                self.modal_dialogs.remove(&idx);
+                self.modal_roots.remove(&idx);
+            }
+            X6Dialog::Modal => {
+                self.prompt_dialogs.insert(idx);
+                self.modal_dialogs.insert(idx);
+            }
+            X6Dialog::None => {
+                self.prompt_dialogs.remove(&idx);
+                self.modal_dialogs.remove(&idx);
+                self.modal_roots.remove(&idx);
+            }
+        }
+        if role.window {
+            self.prompt_windows.insert(idx);
+        } else {
+            self.prompt_windows.remove(&idx);
+        }
+    }
+
+    /// X-6 role classification from the fused semantic record: a password node, any dialog, a
+    /// modal dialog and a window are read from the normalised role and flags, never a legacy
+    /// source role.
+    fn x6_role(role: SemRole, flags: gorca_model::sem::SemFlags) -> X6Role {
+        let password = rec_is_secret(&SrcRecord {
+            sem: gorca_model::sem::Semantics {
+                role,
+                flags,
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        let dialog = if matches!(role, SemRole::Dialog | SemRole::AlertDialog) {
+            if flags.contains(gorca_model::sem::SemFlags::MODAL) {
+                X6Dialog::Modal
+            } else {
+                X6Dialog::Dialog
+            }
+        } else {
+            X6Dialog::None
+        };
+        let window = role == SemRole::Window;
+        X6Role {
+            password,
+            dialog,
+            window,
+        }
+    }
+
+    /// Does `idx` (a Window) have another Window above it? The Shell's lock prompt is nested over
+    /// its main stage; the outermost window is never treated as a prompt root.
+    fn has_window_ancestor(&self, idx: NodeIdx) -> bool {
+        let max_hops =
+            usize::try_from(gorca_doc_source_api::limits::MAX_DEPTH).unwrap_or(usize::MAX);
+        let mut cur = self.ivm.parent(idx);
+        for _ in 0..max_hops {
+            let Some(p) = cur else { break };
+            if self.prompt_windows.contains(&p) {
+                return true;
+            }
+            cur = self.ivm.parent(p);
+        }
+        false
+    }
+
+    /// X-6: a modal dialog containing a password node excludes its whole subtree. Mark every
+    /// descendant secret in the registers (sticky); returns whether anything changed.
+    fn enforce_x6(&mut self, seq: u64) {
+        if self.password_nodes.is_empty() {
+            return;
+        }
+        let passwords: Vec<NodeIdx> = self.password_nodes.iter().copied().collect();
+        for p in passwords {
+            if !self.ivm.contains(p) {
+                self.password_nodes.remove(&p);
+                continue;
+            }
+            let mut cur = self.ivm.parent(p);
+            let mut hops = 0usize;
+            let max_hops =
+                usize::try_from(gorca_doc_source_api::limits::MAX_DEPTH).unwrap_or(usize::MAX);
+            while let Some(a) = cur {
+                hops += 1;
+                if hops > max_hops {
+                    break;
+                }
+                let root = self.modal_dialogs.contains(&a)
+                    || (self.shell_prompt
+                        && (self.prompt_dialogs.contains(&a)
+                            || (self.prompt_windows.contains(&a) && self.has_window_ancestor(a))));
+                if root {
+                    self.modal_roots.insert(a);
+                    break;
+                }
+                cur = self.ivm.parent(a);
+            }
+        }
+        let roots: Vec<NodeIdx> = self.modal_roots.iter().copied().collect();
+        let mut inputs: Vec<Input> = Vec::new();
+        let mut seen: HashSet<NodeIdx> = HashSet::new();
+        for root in roots {
+            if !self.ivm.contains(root) {
+                continue;
+            }
+            let mut stack = vec![root];
+            while let Some(n) = stack.pop() {
+                if !seen.insert(n) || !self.ivm.contains(n) {
+                    continue;
+                }
+                stack.extend_from_slice(self.ivm.children(n));
+                if let Some(e) = self.ivm.entry_or_provisional(n) {
+                    if !e.sem.flags.contains(gorca_model::sem::SemFlags::SECRET) {
+                        inputs.push(Input::Obs {
+                            node: n,
+                            src: ATSPI,
+                            seq,
+                            write: Write::Val(Val::Flags(
+                                e.sem.flags | gorca_model::sem::SemFlags::SECRET,
+                            )),
+                        });
+                    }
+                } else {
+                    inputs.push(Input::Obs {
+                        node: n,
+                        src: ATSPI,
+                        seq,
+                        write: Write::Val(Val::Flags(gorca_model::sem::SemFlags::SECRET)),
+                    });
+                }
+            }
+        }
+        if !inputs.is_empty() {
+            let rep = self.ivm.apply(inputs);
+            self.stats.errors += rep.errors.len() as u64;
+        }
+        // Rows sent to plugins when the nodes arrived may still hold text from before the
+        // password made the dialog secret: mask them before plugins run in this turn.
+        if let Some(pl) = self.plugins.as_mut() {
+            for n in seen {
+                match pl.open.as_mut() {
+                    Some((b, _)) => {
+                        b.mask_secret(n.0);
+                    }
+                    None => {
+                        if let Some(row) = pl.waiting.get_mut(&n.0) {
+                            row.secret = true;
+                            row.text = None;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// Write a record's known groups as the `atspi` primary's registers at `seq`. The record's
     /// HTML `id` goes to the engine too: a document-source record is the whole attribute list
     /// (no `id` there means the node has none), a focus-fetch record is not (it never carries
     /// the `id`, so it must not clear the one the document source reported).
     fn write(&mut self, node: NodeIdx, rec: &SrcRecord, seq: u64, whole_node: bool) {
+        let forced;
+        let rec = if self.sensitive_app && !rec_is_secret(rec) {
+            forced = gorca_model::with_secret_record(rec);
+            &forced
+        } else {
+            rec
+        };
         let writes = writes_of(rec);
         let mut inputs: Vec<Input> = Vec::with_capacity(writes.len() + 2);
         inputs.push(Input::Life {
@@ -432,18 +890,34 @@ impl FuseStage {
 
     fn upsert(&mut self, n: &SrcNode, seq: u64) {
         let Some(ix) = self.alloc(n.id) else { return };
+        let is_root = self.root == Some(n.id);
         if let Some(pl) = self.plugins.as_mut() {
+            // A nested document or frame is a boundary a third party does not see across.
+            let frame = n
+                .rec
+                .as_ref()
+                .is_some_and(|r| matches!(r.sem.role, SemRole::DocumentWeb | SemRole::Iframe));
+            if frame && !is_root {
+                pl.boundaries.insert(ix.0);
+            } else {
+                pl.boundaries.remove(&ix.0);
+            }
             match pl.open.as_mut() {
                 Some((b, _)) => {
-                    b.upsert(ix.0, row_of(n));
+                    b.upsert(ix.0, row_of(n, self.sensitive_app));
+                    if is_root {
+                        b.set_root(ix.0);
+                    }
                 }
-                None if pl.service.wants_url() => {
-                    pl.waiting.insert(ix.0, row_of(n));
+                None if pl.service.wants_url() && !pl.sealed => {
+                    pl.waiting.insert(ix.0, row_of(n, self.sensitive_app));
                 }
                 None => {}
             }
         }
         if let Some(rec) = &n.rec {
+            let role = Self::x6_role(rec.sem.role, rec.sem.flags);
+            self.note_x6_role(ix, role);
             self.write(ix, rec, seq, true);
             return;
         }
@@ -455,6 +929,12 @@ impl FuseStage {
             rec.name = Some(Arc::clone(t));
             rec.known.set(Group::Name, true);
         }
+        let role = Self::x6_role(rec.sem.role, rec.sem.flags);
+        if self.sensitive_app || role.password {
+            rec.sem.flags.insert(gorca_model::sem::SemFlags::SECRET);
+            rec.known.set(Group::Flags, true);
+        }
+        self.note_x6_role(ix, role);
         self.write(ix, &rec, seq, true);
     }
 
@@ -487,23 +967,48 @@ impl FuseStage {
         self.stats.applies += 1;
         let seq = 2 * self.batches;
         // A new document: everything of the batch belongs to it, like the translator's reset.
-        let reset_root = batch.iter().rev().find_map(|d| {
-            if let DocDelta::Reset { root, .. } = d {
-                Some(*root)
-            } else {
-                None
+        // A URL hint belongs to the navigation it was read for: one from another navigation
+        // is ignored (a stale URL read must not open a scope for the new page).
+        let mut reset_root = None;
+        let mut url: Option<Arc<str>> = None;
+        let mut nav = self.nav;
+        for d in batch {
+            match d {
+                DocDelta::Reset { root, nav_id } => {
+                    if nav.is_some_and(|n| n != *nav_id) {
+                        url = None;
+                    }
+                    nav = Some(*nav_id);
+                    reset_root = Some(*root);
+                }
+                DocDelta::Hint(DocHint::RouteChanged { url: u, nav_id }) => {
+                    if nav.is_some_and(|n| n != *nav_id) {
+                        continue;
+                    }
+                    url = Some(Arc::clone(u));
+                }
+                DocDelta::Upsert(_)
+                | DocDelta::Children { .. }
+                | DocDelta::Text { .. }
+                | DocDelta::Removed(_)
+                | DocDelta::Hint(DocHint::Scrolled | DocHint::Visited(_))
+                | DocDelta::Settled { .. } => {}
             }
-        });
+        }
+        self.nav = nav;
         if let Some(root) = reset_root {
             self.reset();
             self.root = Some(root);
         }
         if self.plugins.is_some() {
-            let mut url: Option<Arc<str>> = None;
-            for d in batch {
-                if let DocDelta::Hint(DocHint::RouteChanged { url: u }) = d {
-                    url = Some(Arc::clone(u));
-                }
+            // A document that now reports another origin than its open scope was opened for
+            // closes that scope before anything of it is shown to a plugin (SC-2).
+            if let Some(u) = url.as_ref()
+                && let Some(pl) = self.plugins.as_ref()
+                && let Some((b, _)) = pl.open.as_ref()
+                && !pl.service.scope_holds(b.scope(), u)
+            {
+                self.close_scope();
             }
             self.open_plugins(url.as_ref());
             if let Some(b) = self.bridge() {
@@ -554,6 +1059,8 @@ impl FuseStage {
                 }
             }
         }
+        self.sync_opaque();
+        self.enforce_x6(seq);
         self.plugin_background();
         self.run()
     }
@@ -588,7 +1095,10 @@ impl FuseStage {
             }
         }
         self.ivm.set_focus_chain(&chain);
+        let role = Self::x6_role(rec.sem.role, rec.sem.flags);
+        self.note_x6_role(n, role);
         self.write(n, rec, 2 * issued_at + 1, false);
+        self.enforce_x6(2 * issued_at + 1);
         if let Some((bridge, _)) = self.plugins.as_mut().and_then(|p| p.open.as_mut()) {
             // The start of this writer turn: the bounded wait is measured from here.
             bridge.begin_turn();
@@ -635,6 +1145,22 @@ impl FuseStage {
         self.ivm.pending() + usize::from(self.plugin_work())
     }
 
+    /// Follow a live `report.synthetic_structure` change (SF-8): the open scope's bridge is
+    /// updated before the next structure pass, so disabling dissolves the existing levels and
+    /// enabling builds the declared ones in the same document.
+    pub fn sync_structure_enabled(&mut self) {
+        let Some(pl) = self.plugins.as_mut() else {
+            return;
+        };
+        let on = pl.service.structure_enabled();
+        let Some((bridge, _)) = pl.open.as_mut() else {
+            return;
+        };
+        if bridge.structure_enabled() != on {
+            bridge.set_structure_enabled(on);
+        }
+    }
+
     /// Continue the fusion the last run left (one more budget); returns the entries that changed.
     pub fn step(&mut self) -> Vec<SrcNodeId> {
         // Late replies of the plugin actors are admitted here, in this writer's own turn
@@ -652,11 +1178,37 @@ impl FuseStage {
     fn run(&mut self) -> Vec<SrcNodeId> {
         let rep = self.ivm.run(Budget::until(Instant::now() + BATCH_BUDGET));
         self.stats.fusions += rep.fuse_calls as u64;
-        rep.published
+        let mut out: Vec<SrcNodeId> = rep
+            .published
             .iter()
             .filter(|p| p.entry.is_some())
             .filter_map(|p| self.src_of.get(p.node.0 as usize).copied().flatten())
-            .collect()
+            .collect();
+        // Nodes whose input policy changed or ended: the mirror re-reads it (ADR-0032).
+        out.append(&mut self.policy_retired);
+        // Nodes whose list extent claim changed or ended (ADR-0030 RL-2).
+        out.append(&mut self.extent_retired);
+        // Nodes whose virtual actions changed or ended (ADR-0028).
+        out.append(&mut self.vact_retired);
+        // Declared parents whose virtual containers may have changed or ended (ADR-0029).
+        out.append(&mut self.structure_retired);
+        let (policy_dirty, extent_dirty, vact_dirty, structure_dirty) = match self.bridge() {
+            Some(b) => (
+                b.take_policy_dirty(),
+                b.take_extent_dirty(),
+                b.take_vact_dirty(),
+                b.take_structure_dirty(),
+            ),
+            None => (Vec::new(), Vec::new(), Vec::new(), Vec::new()),
+        };
+        for dirty in [policy_dirty, extent_dirty, vact_dirty, structure_dirty] {
+            out.extend(
+                dirty
+                    .into_iter()
+                    .filter_map(|n| self.src_of.get(n as usize).copied().flatten()),
+            );
+        }
+        out
     }
 }
 
@@ -666,6 +1218,82 @@ impl SemLookup for FuseStage {
         // PV-1: a node waiting for its fusion still has an entry (provisional, replaced by the
         // first real fusion), so no reader needs a branch for "not fused yet".
         self.ivm.entry_or_provisional(*n)
+    }
+
+    fn policy(&self, src: SrcNodeId) -> Option<Arc<gorca_model::NodePolicy>> {
+        let n = self.ids.get(&src)?;
+        self.plugins.as_ref()?.open.as_ref()?.0.policy_of(n.0)
+    }
+
+    fn has_policies(&self) -> bool {
+        self.plugins
+            .as_ref()
+            .and_then(|p| p.open.as_ref())
+            .is_some_and(|(b, _)| b.has_policies())
+    }
+
+    fn extent(&self, src: SrcNodeId) -> Option<Arc<gorca_model::NodeExtent>> {
+        let n = self.ids.get(&src)?;
+        self.plugins.as_ref()?.open.as_ref()?.0.extent_of(n.0)
+    }
+
+    fn has_extents(&self) -> bool {
+        self.plugins
+            .as_ref()
+            .and_then(|p| p.open.as_ref())
+            .is_some_and(|(b, _)| b.has_extents())
+    }
+
+    fn vacts(&self, src: SrcNodeId) -> Option<Arc<gorca_model::VActs>> {
+        let n = self.ids.get(&src)?;
+        let (b, _) = self.plugins.as_ref()?.open.as_ref()?;
+        let tree = IvmTree(&self.ivm);
+        let src_of = &self.src_of;
+        let map = |idx: u32| src_of.get(idx as usize).copied().flatten().map(|s| s.0);
+        b.vacts_resolved(n.0, &tree, &map)
+    }
+
+    fn has_vacts(&self) -> bool {
+        self.plugins
+            .as_ref()
+            .and_then(|p| p.open.as_ref())
+            .is_some_and(|(b, _)| b.has_vacts())
+    }
+
+    fn groups(&self, src: SrcNodeId) -> Vec<gorca_model::SynthPlan> {
+        let Some(n) = self.ids.get(&src) else {
+            return Vec::new();
+        };
+        let Some((b, _)) = self.plugins.as_ref().and_then(|p| p.open.as_ref()) else {
+            return Vec::new();
+        };
+        let tree = IvmTree(&self.ivm);
+        let src_of = &self.src_of;
+        let map = |idx: u32| src_of.get(idx as usize).copied().flatten().map(|s| s.0);
+        b.groups_for(n.0, &tree, &map)
+    }
+
+    fn structure_parents(&self) -> Vec<SrcNodeId> {
+        let Some((b, _)) = self.plugins.as_ref().and_then(|p| p.open.as_ref()) else {
+            return Vec::new();
+        };
+        b.structure_parents()
+            .into_iter()
+            .filter_map(|n| self.src_of.get(n as usize).copied().flatten())
+            .collect()
+    }
+
+    fn has_structure(&self) -> bool {
+        self.plugins
+            .as_ref()
+            .and_then(|p| p.open.as_ref())
+            .is_some_and(|(b, _)| b.has_structure())
+    }
+
+    fn note_structure_limit(&self, count: u64) {
+        if let Some((b, _)) = self.plugins.as_ref().and_then(|p| p.open.as_ref()) {
+            b.note_structure_limit(count);
+        }
     }
 }
 
@@ -1250,7 +1878,9 @@ mod tests {
 
     // ---- plugins (M18a) -----------------------------------------------------------------
 
-    use crate::plugin_port::testing::{svc, svc_with};
+    use crate::doc_actor::translate::Translator;
+    use crate::plugin_port::PluginTier;
+    use crate::plugin_port::testing::{svc, svc_full, svc_with};
 
     fn with_class(mut n: SrcNode, class: &str) -> SrcNode {
         let mut r = n.rec.as_deref().cloned().unwrap_or_default();
@@ -1262,6 +1892,7 @@ mod tests {
     fn hint(url: &str) -> DocDelta {
         DocDelta::Hint(DocHint::RouteChanged {
             url: Arc::from(url),
+            nav_id: 1,
         })
     }
 
@@ -1307,6 +1938,56 @@ mod tests {
         assert_eq!(*jobs.lock().unwrap(), 2);
     }
 
+    /// A stage over a plugin with `[[input]]` rows: the policy is part of what the translator reads
+    /// for the node, follows the row, and ends with the scope (ADR-0032 IP-I6).
+    #[test]
+    fn input_policy_rows_reach_the_stage_follow_the_node_and_end_with_the_scope() {
+        use crate::plugin_port::testing::svc_inputs;
+        use crate::plugin_port::{InputDecl, InputOn};
+        use gorca_model::ItemFocus;
+        let rows = vec![
+            InputDecl {
+                on: InputOn::Watch(1),
+                items: ItemFocus::Browse,
+                pass: None,
+            },
+            InputDecl {
+                on: InputOn::Page,
+                items: ItemFocus::Core,
+                pass: None,
+            },
+        ];
+        let service = svc_inputs(PluginTier::TrustedThirdParty, rows);
+        let mut s = FuseStage::new(setup()).with_plugins(service, Arc::from("firefox"), 1, true);
+        let mut batch = vec![reset(1)];
+        batch.extend(chat_doc("Alice"));
+        let changed = s.apply(&batch);
+        let items = |s: &FuseStage, id: u64| s.policy(SrcNodeId(id)).map(|p| p.items);
+        assert_eq!(items(&s, 2), Some(ItemFocus::Browse), "the watched node");
+        assert_eq!(items(&s, 1), Some(ItemFocus::Core), "the page root");
+        assert_eq!(items(&s, 3), None, "an unrelated node");
+        assert!(s.has_policies());
+        assert!(
+            changed.contains(&SrcNodeId(1)) && changed.contains(&SrcNodeId(2)),
+            "the translator is told which nodes carry a new policy: {changed:?}"
+        );
+        // The node stops matching: the policy goes and the node is reported once.
+        let changed = s.apply(&[DocDelta::Upsert(vec![node(
+            2,
+            SemRole::Button,
+            Some("AL Alice 15:00"),
+        )])]);
+        assert_eq!(items(&s, 2), None);
+        assert!(changed.contains(&SrcNodeId(2)), "{changed:?}");
+        // The scope closes (the document left its origin): every policy ends, and the nodes that
+        // carried one are reported so the mirror drops it.
+        s.close_scope();
+        assert!(!s.has_policies());
+        assert_eq!(items(&s, 1), None);
+        let changed = s.step();
+        assert!(changed.contains(&SrcNodeId(1)), "{changed:?}");
+    }
+
     #[test]
     fn a_scope_that_needs_a_url_stays_closed_until_the_document_reports_one() {
         let (service, jobs) = svc(true);
@@ -1321,6 +2002,92 @@ mod tests {
         batch.extend(chat_doc("Alice"));
         s.apply(&batch);
         assert_eq!(name_of(&s, 2).as_deref(), Some("Alice!"));
+    }
+
+    /// ADR-0022: a name a plugin fact gave a button is the name every presentation path reads,
+    /// not the observed one: the mirror's name, the browse line and quick navigation. A button
+    /// with no name of its own and a button with a name and text are both covered.
+    #[test]
+    fn a_plugin_name_reaches_the_browse_line_and_quick_navigation() {
+        use crate::browse::present::{Item, describe, describe_node};
+        use gorca_doc::web::channel;
+
+        let text_node = |id: u64, t: &str| SrcNode {
+            text: Some(Arc::from(t)),
+            ..node(id, SemRole::StaticText, Some(t))
+        };
+        let (service, _jobs) = svc(false);
+        let mut s = FuseStage::new(setup()).with_plugins(service, Arc::from("firefox"), 1, true);
+        let batch = vec![
+            reset(1),
+            DocDelta::Upsert(
+                vec![
+                    node(1, SemRole::DocumentWeb, None),
+                    with_class(node(2, SemRole::Button, None), "watch"),
+                    text_node(3, "Alice"),
+                    with_class(node(4, SemRole::Button, Some("Observed label")), "watch"),
+                    text_node(5, "Bob"),
+                ]
+                .into_iter()
+                .map(|mut n| {
+                    n.states = StateSet::VISIBLE | StateSet::SHOWING;
+                    n
+                })
+                .collect(),
+            ),
+            kids(1, &[2, 4]),
+            kids(2, &[3]),
+            kids(4, &[5]),
+            DocDelta::Settled { batch: 1 },
+        ];
+        s.apply(&batch);
+        assert_eq!(name_of(&s, 2).as_deref(), Some("Alice!"));
+        assert_eq!(name_of(&s, 4).as_deref(), Some("Bob!"));
+        let (mut w, r) = channel(1);
+        let mut t = Translator::new();
+        t.apply_fused(&mut w, batch, &s, &[]).unwrap();
+        w.publish();
+        r.with(|d| {
+            // The mirror's own name field is the fused one.
+            let names: Vec<Option<String>> = d
+                .preorder()
+                .filter_map(|id| d.node(id))
+                .filter(|v| v.role == SemRole::Button)
+                .map(|v| v.name.map(str::to_owned))
+                .collect();
+            assert_eq!(
+                names,
+                vec![Some("Alice!".to_owned()), Some("Bob!".to_owned())]
+            );
+            // The source's own name stays on the node for the armed-click check.
+            let observed: Vec<Option<String>> = d
+                .preorder()
+                .filter_map(|id| d.node(id))
+                .filter(|v| v.role == SemRole::Button)
+                .map(|v| {
+                    v.data
+                        .and_then(|m| m.observed_name.as_deref().map(str::to_owned))
+                })
+                .collect();
+            assert_eq!(observed, vec![None, Some("Observed label".to_owned())]);
+            let said = |items: Vec<Item>| {
+                items
+                    .iter()
+                    .flat_map(|i| i.text().split_whitespace())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            };
+            let line = said(describe(d, 0, d.text_len()));
+            assert!(line.contains("Alice!") && line.contains("Bob!"), "{line}");
+            assert!(!line.contains("unlabeled"), "{line}");
+            assert!(!line.contains("Observed label"), "{line}");
+            for id in d.preorder() {
+                if d.node(id).is_some_and(|v| v.role == SemRole::Button) {
+                    let q = said(describe_node(d, id));
+                    assert!(q.contains('!') && q.contains("button"), "{q}");
+                }
+            }
+        });
     }
 
     #[test]
@@ -1370,6 +2137,289 @@ mod tests {
         assert!(s2.sem(SrcNodeId(2)).is_none());
     }
 
+    const HOME: &str = "http://127.0.0.1:8080/";
+
+    /// ADR-0031 G-8: a navigation from a matching origin to another one in the same document
+    /// actor, with the new page's first block published before its URL: no row of the new
+    /// generation reaches the plugin, however the URL turns out.
+    #[test]
+    fn a_navigation_to_another_origin_delivers_no_row_of_the_new_generation() {
+        let (service, jobs, probe) =
+            svc_full(true, true, PluginTier::TrustedThirdParty, Some(HOME));
+        let mut s = FuseStage::new(setup()).with_plugins(service, Arc::from("firefox"), 1, true);
+        // Generation A matches.
+        let mut a = vec![reset(1), hint("http://127.0.0.1:8080/a")];
+        a.extend(chat_doc("Alice"));
+        s.apply(&a);
+        assert_eq!(name_of(&s, 2).as_deref(), Some("Alice!"));
+        assert_eq!(*jobs.lock().unwrap(), 1);
+        let gen_a = probe.opened.lock().unwrap()[0].generation;
+        // Navigation to B: B's first block comes first, its URL after.
+        let mut b = vec![reset(1)];
+        b.extend(chat_doc("Mallory"));
+        s.apply(&b);
+        s.apply(&[hint("http://127.0.0.1:8081/")]);
+        s.apply(&[hint("http://127.0.0.1.evil.test:8080/")]);
+        assert_eq!(*jobs.lock().unwrap(), 1, "no job for generation B");
+        assert_eq!(probe.opened.lock().unwrap().len(), 1, "no scope for B");
+        for (gen_seen, _) in probe.rows.lock().unwrap().iter() {
+            assert_eq!(
+                *gen_seen, gen_a,
+                "only generation A rows were ever delivered"
+            );
+        }
+        assert_eq!(name_of(&s, 2).as_deref(), Some("AL Alice 15:00"));
+        // A later navigation back to a matching origin opens a scope bound to its own generation.
+        let mut c = vec![reset(1), hint("http://127.0.0.1:8080/c")];
+        c.extend(chat_doc("Carol"));
+        s.apply(&c);
+        assert_eq!(name_of(&s, 2).as_deref(), Some("Carol!"));
+        let opened = probe.opened.lock().unwrap().clone();
+        assert_eq!(opened.len(), 2);
+        assert!(opened[1].generation > gen_a);
+        for (gen_seen, _) in probe.rows.lock().unwrap().iter().skip(1) {
+            assert_eq!(*gen_seen, opened[1].generation);
+        }
+    }
+
+    /// SC-2 inside one document: a URL report of another origin closes the open scope at once,
+    /// retracts its facts and keeps it closed until the next navigation.
+    #[test]
+    fn an_origin_change_without_a_reset_closes_the_scope_and_retracts_the_facts() {
+        let (service, jobs, probe) =
+            svc_full(true, true, PluginTier::TrustedThirdParty, Some(HOME));
+        let mut s = FuseStage::new(setup()).with_plugins(service, Arc::from("firefox"), 1, true);
+        let mut a = vec![reset(1), hint("http://127.0.0.1:8080/a")];
+        a.extend(chat_doc("Alice"));
+        s.apply(&a);
+        assert_eq!(name_of(&s, 2).as_deref(), Some("Alice!"));
+        // Same origin, another path: the scope stays.
+        s.apply(&[hint("http://127.0.0.1:8080/other")]);
+        assert_eq!(name_of(&s, 2).as_deref(), Some("Alice!"));
+        // Another origin: closed, facts gone.
+        s.apply(&[hint("http://evil.test/")]);
+        assert_eq!(name_of(&s, 2).as_deref(), Some("AL Alice 15:00"));
+        let before = *jobs.lock().unwrap();
+        // New content, and a hint back to the first origin: nothing runs again in this document.
+        s.apply(&[
+            DocDelta::Upsert(vec![node(3, SemRole::StaticText, Some("Changed"))]),
+            hint("http://127.0.0.1:8080/a"),
+        ]);
+        assert_eq!(*jobs.lock().unwrap(), before);
+        assert_eq!(probe.opened.lock().unwrap().len(), 1);
+        assert_eq!(name_of(&s, 2).as_deref(), Some("AL Alice 15:00"));
+    }
+
+    fn frame_doc() -> Vec<DocDelta> {
+        // root 1 -> [2 watched row, 4 iframe -> 5 nested document -> 6 watched row -> 7 text]
+        vec![
+            DocDelta::Upsert(vec![
+                node(1, SemRole::DocumentWeb, None),
+                with_class(node(2, SemRole::Button, Some("outer")), "watch"),
+                node(3, SemRole::StaticText, Some("o")),
+                node(4, SemRole::Iframe, None),
+                node(5, SemRole::DocumentWeb, None),
+                with_class(node(6, SemRole::Button, Some("inner")), "watch"),
+                node(7, SemRole::StaticText, Some("i")),
+            ]),
+            kids(1, &[2, 4]),
+            kids(2, &[3]),
+            kids(4, &[5]),
+            kids(5, &[6]),
+            kids(6, &[7]),
+        ]
+    }
+
+    /// ADR-0031 G-9 (fail-closed variant of SC-3): nested documents are opaque to a third party:
+    /// absent from its snapshots, never watched, no fact on them; a first-party plugin still sees
+    /// them. A node that moves under a frame later loses its facts.
+    #[test]
+    fn a_third_party_never_sees_across_a_frame_boundary() {
+        for (tier, sees_inner) in [
+            (PluginTier::TrustedThirdParty, false),
+            (PluginTier::FirstParty, true),
+        ] {
+            let (service, _, probe) = svc_full(false, false, tier, None);
+            let mut s =
+                FuseStage::new(setup()).with_plugins(service, Arc::from("firefox"), 1, true);
+            let mut batch = vec![reset(1)];
+            batch.extend(frame_doc());
+            s.apply(&batch);
+            assert_eq!(name_of(&s, 2).as_deref(), Some("o!"), "outside the frame");
+            assert_eq!(
+                name_of(&s, 6).as_deref(),
+                Some(if sees_inner { "i!" } else { "inner" }),
+                "{tier:?}: inside the frame"
+            );
+            let widest = probe
+                .rows
+                .lock()
+                .unwrap()
+                .iter()
+                .map(|(_, r)| r.len())
+                .max()
+                .unwrap_or(0);
+            if sees_inner {
+                assert!(widest >= 3);
+            } else {
+                // The outer row, its text and the root: nothing of the four frame nodes.
+                assert!(
+                    widest <= 3,
+                    "snapshot of {widest} rows crossed the boundary"
+                );
+            }
+        }
+        // A watched row moved under an iframe after it was derived loses its facts.
+        let (service, _, _) = svc_full(false, false, PluginTier::TrustedThirdParty, None);
+        let mut s = FuseStage::new(setup()).with_plugins(service, Arc::from("firefox"), 1, true);
+        s.apply(&[
+            reset(1),
+            DocDelta::Upsert(vec![
+                node(1, SemRole::DocumentWeb, None),
+                with_class(node(6, SemRole::Button, Some("inner")), "watch"),
+                node(7, SemRole::StaticText, Some("i")),
+            ]),
+            kids(1, &[6]),
+            kids(6, &[7]),
+        ]);
+        assert_eq!(name_of(&s, 6).as_deref(), Some("i!"));
+        s.apply(&[
+            DocDelta::Upsert(vec![node(4, SemRole::Iframe, None)]),
+            kids(1, &[4]),
+            kids(4, &[6]),
+        ]);
+        assert_eq!(
+            name_of(&s, 6).as_deref(),
+            Some("inner"),
+            "retracted behind the frame"
+        );
+    }
+
+    #[derive(Debug)]
+    struct StructSvc {
+        enabled: Arc<std::sync::atomic::AtomicBool>,
+    }
+
+    struct StructRunner {
+        metas: Vec<crate::plugin_port::PluginMeta>,
+    }
+
+    impl crate::plugin_port::ScopeRunner for StructRunner {
+        fn plugins(&self) -> &[crate::plugin_port::PluginMeta] {
+            &self.metas
+        }
+        fn watches(&self, _row: &Row) -> Vec<(usize, u16)> {
+            Vec::new()
+        }
+        fn vgroup_decls(&self) -> Vec<Vec<crate::plugin_port::VGroupDecl>> {
+            use crate::plugin_port::{VGroupDecl, VGroupOn};
+            use gorca_model::VActOwner;
+            use gorca_model::synth::{SpanSpec, SynthRole, VGroup, VGroupSpec};
+            vec![vec![VGroupDecl {
+                on: VGroupOn::Selector(1),
+                spec: VGroupSpec {
+                    owner: VActOwner {
+                        id: Arc::from("p"),
+                        name: Arc::from("P"),
+                        first_party: true,
+                        tainted: false,
+                    },
+                    group: VGroup {
+                        id: 1,
+                        role: SynthRole::Region,
+                        name: Arc::from("Chat header"),
+                        span: SpanSpec::Set(1),
+                    },
+                },
+            }]]
+        }
+        fn vgroup_matches(&self, row: &Row) -> Vec<(usize, usize)> {
+            (row.class.as_deref() == Some("layout"))
+                .then_some(vec![(0, 0)])
+                .unwrap_or_default()
+        }
+        fn vgroup_selectors(&self) -> Vec<Vec<gorca_model::VSelector>> {
+            vec![vec![gorca_model::VSelector {
+                owner: Arc::from("p"),
+                id: 1,
+                tag: None,
+                class: Some(Arc::from("pane")),
+                aria_role: None,
+            }]]
+        }
+        fn interactive(
+            &mut self,
+            _t0_ns: u64,
+            _wait: bool,
+            _jobs: Vec<crate::plugin_port::Job>,
+        ) -> crate::plugin_port::Handoff {
+            crate::plugin_port::Handoff::default()
+        }
+        fn background(&mut self, _jobs: Vec<crate::plugin_port::Job>) {}
+        fn poll(&mut self, _out: &mut Vec<crate::plugin_port::Reply>) {}
+        fn outstanding(&self) -> bool {
+            false
+        }
+    }
+
+    impl crate::plugin_port::PluginService for StructSvc {
+        fn wants_url(&self) -> bool {
+            false
+        }
+        fn open(
+            &self,
+            _scope: &crate::plugin_port::ScopeSpec,
+            _wake: Arc<dyn Fn() + Send + Sync>,
+        ) -> Option<Box<dyn crate::plugin_port::ScopeRunner>> {
+            Some(Box::new(StructRunner {
+                metas: vec![crate::plugin_port::PluginMeta {
+                    name: Arc::from("p"),
+                    tier: PluginTier::FirstParty,
+                }],
+            }))
+        }
+        fn governor(&self) -> Arc<crate::plugin_port::Governor> {
+            Arc::new(crate::plugin_port::Governor::default())
+        }
+        fn scope_holds(&self, _open: &crate::plugin_port::ScopeSpec, _url: &str) -> bool {
+            true
+        }
+        fn structure_enabled(&self) -> bool {
+            self.enabled.load(std::sync::atomic::Ordering::Relaxed)
+        }
+        fn set_structure_enabled(&self, on: bool) {
+            self.enabled.store(on, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+
+    #[test]
+    fn a_live_structure_toggle_is_applied_to_the_open_bridge() {
+        let enabled = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let service: Arc<dyn crate::plugin_port::PluginService> = Arc::new(StructSvc {
+            enabled: Arc::clone(&enabled),
+        });
+        let mut s = FuseStage::new(setup()).with_plugins(service, Arc::from("firefox"), 1, true);
+        s.apply(&[
+            reset(1),
+            DocDelta::Upsert(vec![
+                with_class(node(1, SemRole::DocumentWeb, None), "layout"),
+                with_class(node(2, SemRole::Paragraph, None), "pane"),
+                with_class(node(3, SemRole::Paragraph, None), "pane"),
+            ]),
+            kids(1, &[2, 3]),
+        ]);
+        assert!(s.has_structure());
+        assert_eq!(s.groups(SrcNodeId(1)).len(), 1);
+        enabled.store(false, std::sync::atomic::Ordering::Relaxed);
+        s.sync_structure_enabled();
+        assert!(!s.has_structure(), "the bridge follows the live off switch");
+        assert!(s.groups(SrcNodeId(1)).is_empty());
+        enabled.store(true, std::sync::atomic::Ordering::Relaxed);
+        s.sync_structure_enabled();
+        assert!(s.has_structure());
+        assert_eq!(s.groups(SrcNodeId(1)).len(), 1);
+    }
+
     #[test]
     fn an_unverified_document_gets_no_url_scoped_plugin() {
         // The service refuses an unverified scope; the stage then runs exactly as without.
@@ -1386,5 +2436,323 @@ mod tests {
         let mut s = FuseStage::new(setup()).with_plugins(service, Arc::from("firefox"), 1, true);
         s.apply(&batch);
         assert_eq!(name_of(&s, 2).as_deref(), Some("Alice!"));
+    }
+
+    fn rec_flagged(
+        role: SemRole,
+        name: Option<&str>,
+        flags: gorca_model::sem::SemFlags,
+    ) -> Arc<SrcRecord> {
+        let mut r = SrcRecord::default();
+        r.sem.role = role;
+        r.sem.flags = flags;
+        r.name = name.map(Arc::from);
+        r.known = GroupMask::EMPTY;
+        r.known.set(Group::Role, true);
+        r.known.set(Group::Name, true);
+        r.known.set(Group::Flags, true);
+        Arc::new(r)
+    }
+
+    fn node_flagged(
+        id: u64,
+        role: SemRole,
+        name: Option<&str>,
+        flags: gorca_model::sem::SemFlags,
+    ) -> SrcNode {
+        SrcNode {
+            id: SrcNodeId(id),
+            role: Role::Unknown,
+            states: StateSet::default(),
+            name: name.map(Arc::from),
+            text: name.map(Arc::from),
+            attrs: AttrMap::default(),
+            local: None,
+            rec: Some(rec_flagged(role, name, flags)),
+            synth_role: SemRole::Unknown,
+        }
+    }
+
+    fn settle(s: &mut FuseStage) {
+        for _ in 0..100_000 {
+            if s.pending() == 0 {
+                return;
+            }
+            s.step();
+        }
+        panic!("fusion stage did not settle");
+    }
+
+    fn is_secret(s: &FuseStage, id: u64) -> bool {
+        s.sem(SrcNodeId(id))
+            .is_some_and(|e| e.sem.flags.contains(gorca_model::sem::SemFlags::SECRET))
+    }
+
+    fn entry_secret(s: &FuseStage, id: u64) -> bool {
+        s.sem(SrcNodeId(id))
+            .is_some_and(|e| e.sem.role == SemRole::PasswordBox || is_secret(s, id))
+    }
+
+    #[test]
+    fn x5_sensitive_app_marks_every_document_node_and_synthetic_run_secret() {
+        for depth in [70usize, 512] {
+            let mut s = FuseStage::new(setup()).with_sensitive_app(true);
+            let mut nodes = vec![node_flagged(
+                1,
+                SemRole::DocumentWeb,
+                Some("Vault"),
+                gorca_model::sem::SemFlags::empty(),
+            )];
+            let mut parent = 1u64;
+            for i in 0..depth {
+                let id = 2 + i as u64;
+                nodes.push(node_flagged(
+                    id,
+                    SemRole::Generic,
+                    None,
+                    gorca_model::sem::SemFlags::empty(),
+                ));
+                parent = id;
+            }
+            let canary = parent + 1;
+            nodes.push(node_flagged(
+                canary,
+                SemRole::StaticText,
+                Some("x5-canary"),
+                gorca_model::sem::SemFlags::empty(),
+            ));
+            let mut batch = vec![reset(1), DocDelta::Upsert(nodes)];
+            for i in 0..depth {
+                let id = 2 + i as u64;
+                batch.push(kids(id - 1, &[id]));
+            }
+            batch.push(kids(parent, &[canary]));
+            s.apply(&batch);
+            settle(&mut s);
+            for id in 1..=canary {
+                assert!(is_secret(&s, id), "depth {depth}: node {id} must be secret");
+            }
+            assert_eq!(name_of(&s, canary).as_deref(), Some("x5-canary"));
+
+            // A synthetic text run (no source record) is marked too.
+            let syn = canary + 1;
+            let mut syn_node = SrcNode::placeholder(SrcNodeId(syn));
+            syn_node.synth_role = SemRole::StaticText;
+            syn_node.text = Some(Arc::from("x5-synthetic"));
+            s.apply(&[DocDelta::Upsert(vec![syn_node]), kids(canary, &[syn])]);
+            settle(&mut s);
+            assert!(
+                is_secret(&s, syn),
+                "depth {depth}: synthetic run must be secret"
+            );
+        }
+    }
+
+    #[test]
+    fn x6_modal_dialog_with_a_password_marks_its_whole_subtree_secret() {
+        let mut s = FuseStage::new(setup());
+        s.apply(&[
+            reset(1),
+            DocDelta::Upsert(vec![
+                node(1, SemRole::DocumentWeb, None),
+                node_flagged(
+                    2,
+                    SemRole::Dialog,
+                    Some("Unlock"),
+                    gorca_model::sem::SemFlags::MODAL,
+                ),
+                node(3, SemRole::Heading, Some("Enter password")),
+                node_flagged(
+                    4,
+                    SemRole::PasswordBox,
+                    Some("Password"),
+                    gorca_model::sem::SemFlags::empty(),
+                ),
+                node(5, SemRole::StaticText, Some("modal-canary")),
+                node(6, SemRole::StaticText, Some("outside-visible")),
+                // A modal dialog without a password node is not excluded.
+                node_flagged(
+                    7,
+                    SemRole::Dialog,
+                    Some("Info"),
+                    gorca_model::sem::SemFlags::MODAL,
+                ),
+                node(8, SemRole::StaticText, Some("info-visible")),
+                // A password in a non-modal dialog marks only the password node itself.
+                node(9, SemRole::Dialog, Some("Palette")),
+                node_flagged(
+                    10,
+                    SemRole::PasswordBox,
+                    Some("Search"),
+                    gorca_model::sem::SemFlags::empty(),
+                ),
+                node(11, SemRole::StaticText, Some("palette-visible")),
+            ]),
+            kids(1, &[2, 6, 7, 9]),
+            kids(2, &[3, 4, 5]),
+            kids(7, &[8]),
+            kids(9, &[10, 11]),
+        ]);
+        settle(&mut s);
+        for id in 2..=5 {
+            assert!(
+                is_secret(&s, id),
+                "modal password dialog node {id} must be secret"
+            );
+        }
+        assert!(!is_secret(&s, 1), "document root stays visible");
+        assert!(
+            !is_secret(&s, 6),
+            "sibling outside the dialog stays visible"
+        );
+        assert!(
+            !is_secret(&s, 7),
+            "modal dialog without a password is not secret"
+        );
+        assert!(
+            !is_secret(&s, 8),
+            "subtree of a modal dialog without a password stays visible"
+        );
+        assert!(entry_secret(&s, 10), "the password node itself is secret");
+        assert!(
+            !is_secret(&s, 9),
+            "a non-modal dialog itself is not excluded"
+        );
+        assert!(
+            !is_secret(&s, 11),
+            "a non-modal dialog subtree is not excluded"
+        );
+    }
+    #[test]
+    fn x6_verified_shell_polkit_and_nested_lock_window_prompts_are_secret() {
+        let build = |s: &mut FuseStage| {
+            s.apply(&[
+                reset(1),
+                DocDelta::Upsert(vec![
+                    node(1, SemRole::DocumentWeb, None),
+                    node(2, SemRole::Window, Some("Main stage")),
+                    node(3, SemRole::Window, Some("Unlock")),
+                    node(
+                        4,
+                        SemRole::StaticText,
+                        Some("Click or press a key to unlock"),
+                    ),
+                    node_flagged(
+                        5,
+                        SemRole::PasswordBox,
+                        Some("Password"),
+                        gorca_model::sem::SemFlags::empty(),
+                    ),
+                    node(6, SemRole::StaticText, Some("lock-error-canary")),
+                    node(7, SemRole::StaticText, Some("top-bar-visible")),
+                    node(8, SemRole::Dialog, Some("Authentication Required")),
+                    node(9, SemRole::StaticText, Some("polkit-canary")),
+                    node_flagged(
+                        10,
+                        SemRole::PasswordBox,
+                        Some("Password"),
+                        gorca_model::sem::SemFlags::empty(),
+                    ),
+                    node(11, SemRole::Button, Some("Cancel")),
+                    node(12, SemRole::Dialog, Some("Volume")),
+                    node(13, SemRole::StaticText, Some("volume-dialog-visible")),
+                ]),
+                kids(1, &[2, 8, 12]),
+                kids(2, &[3, 7]),
+                kids(3, &[4, 5, 6]),
+                kids(8, &[9, 10, 11]),
+                kids(12, &[13]),
+            ]);
+        };
+        let mut shell = FuseStage::new(setup()).with_shell_prompt(true);
+        build(&mut shell);
+        settle(&mut shell);
+        for id in [3, 4, 5, 6, 8, 9, 10, 11] {
+            assert!(
+                is_secret(&shell, id),
+                "verified Shell prompt node {id} must be secret"
+            );
+        }
+        for id in [1, 2, 7, 12, 13] {
+            assert!(
+                !is_secret(&shell, id),
+                "node {id} outside the prompt subtrees stays visible"
+            );
+        }
+        // Without the verified Shell flag, the Shell shapes are ordinary windows/dialogs: only
+        // the password fields are secret.
+        let mut ordinary = FuseStage::new(setup());
+        build(&mut ordinary);
+        settle(&mut ordinary);
+        for id in [2, 3, 4, 6, 7, 8, 9, 11, 12, 13] {
+            assert!(
+                !is_secret(&ordinary, id),
+                "non-shell node {id} must stay visible"
+            );
+        }
+        assert!(entry_secret(&ordinary, 5));
+        assert!(entry_secret(&ordinary, 10));
+    }
+    #[test]
+    fn x5_live_reload_masks_open_plugin_rows_and_waiting_rows() {
+        let (service, jobs) = svc(false);
+        let mut s = FuseStage::new(setup()).with_plugins(service, Arc::from("firefox"), 1, true);
+        let mut batch = vec![reset(1)];
+        batch.extend(chat_doc("Alice"));
+        s.apply(&batch);
+        assert_eq!(name_of(&s, 2).as_deref(), Some("Alice!"));
+        assert_eq!(*jobs.lock().unwrap(), 1);
+        let idx = |st: &FuseStage, id: u64| st.ids[&SrcNodeId(id)].0;
+        {
+            let (b, _) = s.plugins.as_ref().unwrap().open.as_ref().unwrap();
+            let row = b.row(idx(&s, 2)).expect("plugin row");
+            assert!(!row.secret, "the watched row is visible before the reload");
+            assert!(!row.name.as_deref().unwrap_or("").is_empty());
+        }
+        let changed = s.mark_sensitive_app();
+        assert!(
+            changed.contains(&SrcNodeId(2)) && changed.contains(&SrcNodeId(3)),
+            "the translator is told the reloaded nodes: {changed:?}"
+        );
+        {
+            let (b, _) = s.plugins.as_ref().unwrap().open.as_ref().unwrap();
+            for id in [1, 2, 3] {
+                let row = b.row(idx(&s, id)).expect("plugin row");
+                assert!(row.secret, "node {id} plugin row must be secret");
+                assert!(row.text.is_none(), "node {id} plugin row text dropped");
+            }
+        }
+        assert!(
+            !name_of(&s, 2).as_deref().is_some_and(|n| n.ends_with('!')),
+            "the plugin-derived name is retracted by the masking"
+        );
+        assert!(
+            is_secret(&s, 2),
+            "the reloaded node is secret in the fused entry"
+        );
+        assert!(is_secret(&s, 3), "child text is secret in the fused entry");
+
+        // A URL-waiting scope (no URL yet) has rows waiting outside the bridge: mask them too.
+        let (service2, _) = svc(true);
+        let mut s2 = FuseStage::new(setup()).with_plugins(service2, Arc::from("firefox"), 1, true);
+        let mut batch2 = vec![reset(1)];
+        batch2.extend(chat_doc("Alice"));
+        s2.apply(&batch2);
+        assert!(s2.plugins.as_ref().unwrap().open.is_none());
+        let idx2 = s2.ids[&SrcNodeId(2)].0;
+        assert!(
+            s2.plugins.as_ref().unwrap().waiting.contains_key(&idx2),
+            "the waiting row is stored"
+        );
+        s2.mark_sensitive_app();
+        {
+            let pl = s2.plugins.as_ref().unwrap();
+            assert!(!pl.waiting.is_empty());
+            for (id, row) in &pl.waiting {
+                assert!(row.secret, "waiting row {id} must be secret");
+                assert!(row.text.is_none(), "waiting row {id} text dropped");
+            }
+        }
+        assert!(is_secret(&s2, 2));
     }
 }

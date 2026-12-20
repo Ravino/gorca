@@ -461,7 +461,8 @@ async fn actions_report_the_toolkit_refusal() {
     f.script.lock().unwrap().act_error = Some(BackendError::NotSupported);
     assert_eq!(
         act(&f.io, ActionReq::Focus { node: key(3) }).await,
-        Err(NavFetchError::Failed)
+        Err(NavFetchError::Unsupported),
+        "NotSupported is distinguishable so review.activate can walk ancestors"
     );
 }
 
@@ -472,10 +473,13 @@ async fn revalidation_compares_extents_and_text_and_updates_the_mirror() {
     let probe: Vec<ProbeItem> = m
         .zones
         .iter()
-        .map(|z| ProbeItem {
-            node: z.node,
-            rect: z.rect,
-            lines: None,
+        .filter_map(|z| {
+            let node = z.node.node()?;
+            Some(ProbeItem {
+                node,
+                rect: z.rect,
+                lines: None,
+            })
         })
         .collect();
     let clip = Rect {
@@ -546,10 +550,13 @@ async fn f5_an_unchanged_text_node_revalidates_as_the_same() {
     let probe: Vec<ProbeItem> = m
         .line_zones(line)
         .iter()
-        .map(|z| ProbeItem {
-            node: z.node,
-            rect: m.node_rect(z.node),
-            lines: m.texts.get(&z.node).cloned(),
+        .filter_map(|z| {
+            let node = z.node.node()?;
+            Some(ProbeItem {
+                node,
+                rect: m.node_rect(node),
+                lines: m.texts.get(&node).cloned(),
+            })
         })
         .collect();
     assert_eq!(

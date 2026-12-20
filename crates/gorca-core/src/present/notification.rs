@@ -182,6 +182,33 @@ impl Reader {
         self.decide_policy(app, &view) == PolicyVerdict::Notice
     }
 
+    /// Hand a read notice to the installed extension policy / host (M15a S-4: the GNOME Shell
+    /// extension keeps an in-memory notification history). Cheap and never blocking.
+    fn capture_notice(&self, info: &WindowInfo, snap: &gorca_model::NodeSnapshot) {
+        let role = crate::nodekind::role_of(snap);
+        let app_name = self.dir.app_name(info.window.app);
+        let facts = crate::ext::NoticeFacts {
+            role,
+            app_name: app_name.as_deref(),
+            texts: &info.texts,
+            window: info.window,
+        };
+        if let Some(ext) = self
+            .ext
+            .as_ref()
+            .and_then(|src| src.for_app(info.window.app))
+        {
+            ext.notice(&facts);
+        }
+        // The policy is per-application (the verified Shell): a notice of an ordinary app is
+        // spoken by the core but is not the Shell's notification history.
+        if self.dir.has_policy(info.window.app)
+            && let Some(policy) = &self.app_policy
+        {
+            policy.notice(&facts);
+        }
+    }
+
     /// Speak `u` for `app` within its owner's budget, else keep it as the newest waiting one.
     pub(crate) fn notice_speak(&mut self, app: AppId, u: Utterance, fx: &mut ReaderEffects) {
         let now = self.now;
@@ -307,9 +334,11 @@ impl Reader {
     pub(crate) fn on_level_read(&mut self, info: &WindowInfo, fx: &mut ReaderEffects) {
         use crate::builtin_ext::{PolicyMoment, PolicyVerdict, PolicyView};
         let Some(snap) = info.snap.as_ref() else {
+            self.progress.forget(info.window);
             return;
         };
         if !self.policy_active(snap.key().app) {
+            self.progress.forget(snap.key());
             return;
         }
         let node = crate::ext::ExtNode::new(snap, self.fused_entry(snap));
@@ -321,8 +350,25 @@ impl Reader {
         let mut view = PolicyView::of(PolicyMoment::Value, &node);
         view.name = label.or(view.name);
         let PolicyVerdict::Say(segs) = self.decide_policy(snap.key().app, &view) else {
+            self.progress.forget(snap.key());
             return;
         };
+        // Progress tracking (ADR-0017 CU-7): the value segment carries the percentage ("25
+        // percent"); when progress reporting is on it owns the announcement of a known percent.
+        if self.cmd.effective.report.progress != gorca_config::ProgressReport::Off {
+            let value = segs
+                .iter()
+                .rev()
+                .find(|s| s.kind == SegmentKind::Value)
+                .or_else(|| segs.last())
+                .map(|s| s.text.as_ref());
+            if crate::progress::parse_percent(value.unwrap_or_default()).is_some() {
+                if let Some(pct) = self.progress_observe(snap.key(), value) {
+                    self.emit_progress(pct, fx);
+                }
+                return;
+            }
+        }
         let text: String = segs.iter().map(|s| &*s.text).collect::<Vec<_>>().join(",");
         let h = hash_text(&text);
         let now = self.now;
@@ -350,6 +396,7 @@ impl Reader {
         let Some(segs) = self.notice_words(snap, &info.texts) else {
             return;
         };
+        self.capture_notice(info, snap);
         let id = self.utt_id();
         let mut u = super::window::follow_up(segs, id, self.epoch.current());
         // A banner is a message the user has not asked for and may miss: it outlives the next
@@ -530,6 +577,52 @@ mod tests {
         };
         assert!(s.utterance.survives_focus_change);
         assert_eq!(f.reader.notice.notices_spoken, 1);
+    }
+
+    #[derive(Debug, Default)]
+    struct NoticeRecorder {
+        seen: std::sync::Mutex<Vec<Option<String>>>,
+    }
+
+    impl crate::builtin_ext::AppPolicy for NoticeRecorder {
+        fn decide(
+            &self,
+            _f: &crate::builtin_ext::PolicyView<'_>,
+        ) -> crate::builtin_ext::PolicyVerdict {
+            crate::builtin_ext::PolicyVerdict::Default
+        }
+
+        fn notice(&self, n: &crate::ext::NoticeFacts<'_>) {
+            if let Ok(mut seen) = self.seen.lock() {
+                seen.push(n.app_name.map(str::to_owned));
+            }
+        }
+    }
+
+    #[test]
+    fn a_policy_records_notices_only_of_the_application_that_installed_it() {
+        let mut f = fixture(&[]);
+        let rec = Arc::new(NoticeRecorder::default());
+        f.reader = f.reader.with_app_policy(rec.clone());
+        let msg = BackgroundMsg::Notice {
+            info: info(Role::Alert, "Update", &["Update ready"]),
+        };
+        let t = Instant::now();
+        let _ = bg(&mut f, msg, t);
+        assert!(
+            rec.seen.lock().is_ok_and(|s| s.is_empty()),
+            "an ordinary app has no policy and no extension notice history"
+        );
+        f.reader.dir.set_policy(app(1), true);
+        let msg = BackgroundMsg::Notice {
+            info: info(Role::Alert, "Update", &["Update ready"]),
+        };
+        let _ = bg(&mut f, msg, t + Duration::from_millis(1));
+        assert_eq!(
+            rec.seen.lock().map_or(0, |s| s.len()),
+            1,
+            "the policy application's notice is handed over once"
+        );
     }
 
     #[test]
@@ -894,6 +987,121 @@ mod tests {
             t2 + Duration::from_millis(50),
         );
         assert!(said(&again).is_empty(), "the same level is not repeated");
+    }
+
+    /// A level read feeds the progress tracker (ADR-0017 CU-7): the value segment's leading
+    /// percent is reported per `report.progress`, rate-limited to one report per node per second;
+    /// an unknown value falls back to the policy's own speech.
+    #[test]
+    fn a_level_read_feeds_the_progress_tracker_when_reporting_is_on() {
+        use gorca_config::ProgressReport;
+        use gorca_output_api::{CueCaps, CueError, CueId, CueSink};
+        use std::sync::atomic::{AtomicU8, Ordering};
+
+        struct Audible;
+        impl CueSink for Audible {
+            fn caps(&self) -> CueCaps {
+                CueCaps {
+                    overlaps_speech: false,
+                    audible: true,
+                }
+            }
+            fn play(&self, _cue: CueId) -> Result<(), CueError> {
+                Ok(())
+            }
+        }
+        #[derive(Debug)]
+        struct Shared(Arc<AtomicU8>);
+        impl crate::builtin_ext::AppPolicy for Shared {
+            fn decide(
+                &self,
+                f: &crate::builtin_ext::PolicyView<'_>,
+            ) -> crate::builtin_ext::PolicyVerdict {
+                use crate::builtin_ext::{PolicyMoment, PolicyVerdict};
+                if f.moment != PolicyMoment::Value {
+                    return PolicyVerdict::Default;
+                }
+                let p = self.0.load(Ordering::Relaxed);
+                PolicyVerdict::Say(vec![
+                    gorca_model::Segment::new(Arc::from("Volume"), SegmentKind::Text),
+                    gorca_model::Segment::new(
+                        Arc::from(format!("{p} percent")),
+                        SegmentKind::Value,
+                    ),
+                ])
+            }
+        }
+        let cues_of = |fx: &ReaderEffects| -> Vec<CueId> {
+            fx.iter()
+                .filter_map(|e| {
+                    if let ReaderEffect::Cue(c) = e {
+                        Some(*c)
+                    } else {
+                        None
+                    }
+                })
+                .collect()
+        };
+        // Tone only.
+        let mut f = fixture(&[]);
+        let pct = Arc::new(AtomicU8::new(25));
+        f.reader.app_policy = Some(Arc::new(Shared(Arc::clone(&pct))));
+        f.reader.cues = crate::feedback::CueSlot(Some(Arc::new(Audible)));
+        f.reader.cmd.file.report.progress = ProgressReport::Both;
+        f.reader.cmd.republish();
+        f.reader.dir.set_policy(app(1), true);
+        let info = WindowInfo {
+            window: key(40),
+            snap: Some(snap(&node(40, Role::ProgressBar, "", &[]))),
+            texts: vec![Arc::from("Volume")],
+        };
+        let t = Instant::now();
+        let fx = bg(&mut f, BackgroundMsg::LevelRead { info: info.clone() }, t);
+        assert_eq!(said(&fx), ["25 percent"]);
+        assert_eq!(cues_of(&fx), [CueId::ProgressTick(2)]);
+        let fx = bg(
+            &mut f,
+            BackgroundMsg::LevelRead { info: info.clone() },
+            t + Duration::from_millis(50),
+        );
+        assert!(said(&fx).is_empty(), "the same level is not repeated");
+        assert!(cues_of(&fx).is_empty());
+        // A new value inside the one-second window is suppressed by the tracker.
+        pct.store(40, Ordering::Relaxed);
+        let fx = bg(
+            &mut f,
+            BackgroundMsg::LevelRead { info: info.clone() },
+            t + Duration::from_millis(100),
+        );
+        assert!(said(&fx).is_empty(), "{:?}", said(&fx));
+        assert!(cues_of(&fx).is_empty());
+        // After the window it reports: speech first, then the tone.
+        pct.store(60, Ordering::Relaxed);
+        let fx = bg(
+            &mut f,
+            BackgroundMsg::LevelRead { info: info.clone() },
+            t + Duration::from_millis(1100),
+        );
+        assert_eq!(said(&fx), ["60 percent"]);
+        assert_eq!(cues_of(&fx), [CueId::ProgressTick(6)]);
+        let s = fx
+            .iter()
+            .position(|e| matches!(e, ReaderEffect::Speak(_)))
+            .expect("speech");
+        let c = fx
+            .iter()
+            .position(|e| matches!(e, ReaderEffect::Cue(_)))
+            .expect("cue");
+        assert!(s < c, "the tone follows the speech");
+
+        // A policy saying a non-percent value keeps its own speech and no progress cue.
+        let mut f = level_fixture(true);
+        f.reader.cues = crate::feedback::CueSlot(Some(Arc::new(Audible)));
+        f.reader.cmd.file.report.progress = ProgressReport::Tone;
+        f.reader.cmd.republish();
+        let fx = bg(&mut f, BackgroundMsg::LevelRead { info }, t);
+        assert_eq!(said(&fx), ["Volume"]);
+        assert!(cues_of(&fx).is_empty());
     }
 
     #[test]

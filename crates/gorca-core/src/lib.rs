@@ -30,17 +30,23 @@
 mod app_actor;
 mod browse;
 mod builtin_ext;
+pub mod chooser;
+mod clipboard;
 mod commands;
 mod directory;
 mod doc_actor;
 mod doc_registry;
 mod ext;
+mod feedback;
+pub mod find;
 mod focus;
 mod health;
 mod mode;
 mod nodekind;
 pub mod plugin_port;
 mod present;
+mod progress;
+pub mod prompt;
 mod quick;
 mod reader;
 mod review;
@@ -50,6 +56,8 @@ mod speakable;
 mod statemodel;
 mod terminal;
 mod text;
+mod vact;
+pub mod viewer;
 
 pub use app_actor::fuse::{FuseStats, FuseStatsView, fuse_snapshots, writes_of};
 pub use app_actor::{
@@ -57,21 +65,29 @@ pub use app_actor::{
 };
 pub use browse::commands::WebEffect;
 pub use browse::{
-    BrowseCounters, BrowseSettings, FocusCause, ModeWord, Scope, WebEv, WebFx, WebMode,
+    BrowseCounters, BrowseSettings, FocusCause, ModeWord, Scope, SelectionModel, WebEv, WebFx,
+    WebMode,
 };
 pub use builtin_ext::AppProfile;
 pub use builtin_ext::{AppPolicy, PolicyMoment, PolicyVerdict, PolicyView};
+pub use clipboard::{
+    ClipError, ClipText, ClipboardEffect, ClipboardMsg, ClipboardOutcome, ClipboardSink,
+    MAX_CLIP_BYTES, NATIVE_COPY_WINDOW, READ_DEADLINE, READ_FULL_SCALARS, WRITE_DEADLINE,
+};
 pub use commands::{
     ATSPI_SOURCE, AtAct, Availability, CapitalLevels, CmdSpec, CommandTable, Compiled,
-    ConfigRequest, ContextMask, ControlMsg, CoreCmd, ExplainReport, GateOut, InputNotice,
-    ItemAction, LoadCause, LoadedSettings, LocalTime, Milestone, OPEN_AFTER, PASS_TIMEOUT,
-    PlatformFacts, PointerAtReq, PointerDone, PointerGate, PointerMsg, PointerOp, PointerReply,
-    PointerReq, PrewarmEntries, PrewarmRequest, ProfileFocus, ProfileSaveOutcome, ProfilesSaved,
-    PtrReqId, RuntimeGate, SaveKind, SaveProfiles, SaveResult, SegLine, SettingsMsg,
-    SourceDirectory, SourceEntry, SpeechCtl, SystemWallClock, VoiceLevels, WallClock, browse_grabs,
-    chord_grabs, command_id, compile, compile_with, escape_grabs, explain_utterance,
-    gated_chord_grabs, gorca_modifiers, grab_collisions, lane_settings, letter_grabs, prewarm,
-    set_explain_text, tab_grabs,
+    ConfigRequest, ContextMask, ControlMsg, ControlOp, ControlReply, ControlRequest,
+    ControlWireDiag, CoreCmd, DaemonRequest, DecisionLayer, DiagNotice, ExplainReport, GateOut,
+    InputNotice, InputProfileOutcome, InputProfileSaved, ItemAction, LoadCause, LoadedSettings,
+    LocalTime, Milestone, OPEN_AFTER, PASS_TIMEOUT, PassCompiled, PassDrop, PassGrabs, PassIndex,
+    PlatformFacts, PointerAtReq, PointerDone, PointerGate, PointerHit, PointerMsg, PointerOp,
+    PointerReply, PointerReq, PrecedenceDecision, PrecedenceFacts, PrewarmEntries, PrewarmRequest,
+    ProfileFocus, ProfileSaveOutcome, ProfilesSaved, PtrReqId, RuntimeGate, SaveInputProfile,
+    SaveKind, SaveProfiles, SaveResult, SegLine, SettingsMsg, SourceDirectory, SourceEntry,
+    SpeechCtl, StartupNotice, SystemWallClock, VoiceLevels, WallClock, browse_grabs, chord_grabs,
+    command_id, compile, compile_with, escape_grabs, explain_utterance, gated_chord_grabs,
+    gorca_modifiers, grab_collisions, hatch_grabs, lane_settings, letter_grabs, precedence,
+    prewarm, set_explain_text, tab_grabs,
 };
 pub use directory::{MirrorDirectory, Owner};
 pub use doc_actor::{
@@ -80,15 +96,19 @@ pub use doc_actor::{
 };
 pub use doc_registry::{BUILD_HOLD, HubCfg, HubMsg, HubTx, WarmState, hub_channel, run_hub};
 pub use ext::{
-    AppExt, EXT_CMD_BASE, ExtCmdError, ExtCmdSpec, ExtCommands, ExtGroup, ExtNode, ExtSink,
-    ExtSource, ExtVerdict, TermProvider, TermSession, segments_text,
+    AppExt, ChooserSourceReg, EXT_CMD_BASE, ExtCmdError, ExtCmdSpec, ExtCommands, ExtGroup,
+    ExtNode, ExtSink, ExtSource, ExtVerdict, NoticeFacts, TermProvider, TermSession, TermStep,
+    segments_text,
 };
 pub use focus::{FOCUS_FLAP_DELAY, FocusEffect, FocusMsg, FocusState, settle_delay};
 pub use health::{
     AppHealth, HUNG_PROBE_MAX, HUNG_PROBE_MIN, HealthEffect, HealthMsg, HealthStepCtx,
     SLOW_RECOVERY, SLOW_WINDOW,
 };
-pub use mode::{BaseMode, GatedGrabs, Mode, ModeEffect, ModeKeys, ModeMsg, PassScope, WebCursor};
+pub use mode::{
+    AbortReason, BaseMode, ChooserId, GatedGrabs, HatchGrabs, Mode, ModeEffect, ModeId, ModeKeys,
+    ModeMsg, PassScope, PromptId, PromptKind, WebCursor,
+};
 pub use present::log_states as snapshot_state_names;
 pub use present::value_text;
 pub use present::{
@@ -98,8 +118,9 @@ pub use present::{
 };
 pub use present::{
     FOCUS_FIELDS, FOCUS_FIELDS_LAZY, NoLabels, NodeLabel, PresentContext, PresentJob, PresentKind,
-    PresentLog, PresentRecord, PresentSource, Presented, PresenterRegistry, RAPID_FOCUS,
-    REFINE_WINDOW, STORM_HOLD, SpeechIntent, focus_fields_for, focus_need, key_echo_text,
+    PresentLog, PresentRecord, PresentSource, PresentationSink, Presented, PresenterRegistry,
+    RAPID_FOCUS, REFINE_WINDOW, STORM_HOLD, SpeechIntent, focus_fields_for, focus_need,
+    key_echo_text,
 };
 pub use quick::{
     BATTERY_DEADLINE, BatteryState, HISTORY_CAP, PowerInfo, PowerSource, install_power_source,
@@ -111,9 +132,11 @@ pub use reader::{
 #[doc(hidden)]
 pub use review::replay as review_replay;
 pub use review::{
-    BuildError, BuildRequest, Completeness, FlatPos, LineModel, ModelId, NavFetchError, NavOp,
-    ProbeItem, ReviewCounters, ReviewCursor, ReviewFrom, ReviewIo, ReviewKind, ReviewLimits,
-    ReviewMsg, ReviewOrigin, ReviewPos, ReviewState, RrVerdict,
+    BuildError, BuildRequest, Completeness, CycleDir, DocModel, FlatPos, JumpReason, JumpTarget,
+    KindAvail, LineModel, LineRef, LineSource, LineView, ModelId, NavFetchError, NavOp, ProbeItem,
+    ReviewCounters, ReviewCursor, ReviewFrom, ReviewIo, ReviewKind, ReviewLimits, ReviewLines,
+    ReviewModel, ReviewMsg, ReviewNode, ReviewOrigin, ReviewPos, ReviewState, RrVerdict, SearchRef,
+    TextModel, ZoneAnchor, ZoneKind, ZoneRef, ZoneTarget, cycle_kind,
 };
 pub use runtime::{
     Core, CoreConfig, CoreError, CoreStats, CoreStatsSnapshot, NullSpeech, SpeechOut,
@@ -134,7 +157,7 @@ pub fn describe_where_am_i(
     web: &[bool],
 ) -> Vec<String> {
     use gorca_config::Verbosity;
-    let words: Vec<_> = chain
+    let mut words: Vec<_> = chain
         .iter()
         .zip(web)
         .map(|(n, web)| {
@@ -146,6 +169,8 @@ pub fn describe_where_am_i(
                 skip_selected: false,
                 hedge_inferred: false,
                 lang,
+
+                has_actions: false,
             };
             present::node::words_of(
                 &entry,
@@ -158,6 +183,8 @@ pub fn describe_where_am_i(
             )
         })
         .collect();
+    // No mirror to count in: native items take the parent's child list (a web item says none).
+    commands::info::fill_shortcut_positions(chain, &mut words, web);
     let level = if brief {
         Verbosity::Brief
     } else {

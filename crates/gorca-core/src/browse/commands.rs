@@ -3,12 +3,13 @@
 //! sections 7 and 8). Everything on a key's path to speech reads one published `WebDoc` and
 //! sends nothing but fire-and-forget effects afterwards (BI-1, BI-2).
 
-use gorca_i18n::{MsgId as M, t};
+use gorca_i18n::{MsgId as M, msg, t};
 use smallvec::SmallVec;
 use std::ops::Range;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use gorca_config::ModeDefault;
 use gorca_doc::web::{Cat, WebDoc, WebSpace};
 use gorca_input_api::{GrabSet, InputContext, ModeKind};
 use gorca_model::sem::{Expand, SemFlags, SemRole};
@@ -33,6 +34,7 @@ use crate::mode::{Mode, ModeMsg, WebCursor};
 use crate::nodekind::role_of;
 use crate::present::entry_of;
 use crate::present::message;
+use crate::present::position;
 use crate::reader::{Reader, ReaderEffect, ReaderEffects};
 
 /// What the Reader asks of the web side, executed by the runtime (fire and forget).
@@ -47,6 +49,13 @@ pub enum WebEffect {
         doc: DocId,
         node: DocNodeId,
         act: DocAction,
+    },
+    /// Read the default action of these nodes (the paragraphs and headings ahead of the cursor);
+    /// the answer returns as `DocNotice::Probed { req }`, always.
+    ProbeActions {
+        doc: DocId,
+        nodes: Vec<DocNodeId>,
+        req: u32,
     },
     /// Infer the label of a nameless control from the text around it (C3b); the answer, if any,
     /// returns as `DocNotice::Label { req }`.
@@ -91,6 +100,20 @@ pub(super) const SCROLL_DEBOUNCE: Duration = Duration::from_millis(150);
 const LOADING_CUE_WINDOW: Duration = Duration::from_millis(1200);
 /// Focus in a document the mirror does not know yet waits this long (browse design 7.3).
 const LOADING_GRACE: Duration = Duration::from_secs(1);
+/// How long browse mode keeps its grabs while the web layer waits (`Loading`) for a focus the
+/// mirror does not hold yet, when it was browsing a moment before (see `Browse::hold_browse`).
+const HOLD_BROWSE: Duration = Duration::from_millis(400);
+/// How long an Enter waits for the cursor to join a focused node that is not mirrored yet.
+const DEFERRED_ENTER: Duration = Duration::from_millis(1500);
+/// Nodes one probe of the clickable quick navigation asks for.
+const PROBE_BATCH: usize = 256;
+/// How long one key press scans ahead (a page of paragraphs with no owner is read in steps of
+/// [`PROBE_BATCH`]; what was read is not asked again, so the next press goes on from there).
+const PROBE_SCAN: Duration = Duration::from_millis(600);
+/// A press that has been scanning this long plays the busy cue.
+const PROBE_BUSY: Duration = Duration::from_millis(250);
+/// How long the key waits for a probe before it goes on without the answer.
+const PROBE_WAIT: Duration = Duration::from_millis(250);
 /// How long a cold focus (no snapshot of the focused node yet) is read again from the directory.
 const COLD_FOCUS_POLL: Duration = Duration::from_secs(30);
 /// The shortest time between two focus resolutions restarted by key presses.
@@ -109,6 +132,8 @@ enum Outcome {
         items: Vec<Item>,
         /// The text between `from` and `off`, for selection speech.
         span: String,
+        /// The raw line for a line move (indentation reporting, ADR-0017 CU-6).
+        line: Option<String>,
     },
     Edge(Edge),
     Nothing,
@@ -511,6 +536,18 @@ const QUICKNAV: &[(CoreCmd, Dir, Cat, M)] = &[
         M::WebNoPrevParagraph,
     ),
     (
+        CoreCmd::QuicknavNextClickable,
+        Dir::Next,
+        Cat::CLICKABLE,
+        M::WebNoNextClickable,
+    ),
+    (
+        CoreCmd::QuicknavPrevClickable,
+        Dir::Prev,
+        Cat::CLICKABLE,
+        M::WebNoPrevClickable,
+    ),
+    (
         CoreCmd::QuicknavNextFrame,
         Dir::Next,
         Cat::FRAME,
@@ -557,14 +594,112 @@ fn is_group(v: &gorca_doc::web::NodeView<'_>) -> bool {
 }
 
 /// The model role of a document node, its pass-through facts and its toggle states.
-fn node_facts(d: &WebDoc, id: DocNodeId) -> (SemRole, PassFacts, Toggles) {
-    // The decisions (focus mode, activation) follow the role the source reported: a fact that
-    // describes a node differently (a plugin calling a focusable block a list) must not make it
-    // a widget or take its activation away.
-    let role = d.node(id).map_or(SemRole::Unknown, |v| match v.data {
+/// The role the source reported for a node. The decisions (focus mode, activation) follow it: a
+/// fact that describes a node differently (a plugin calling a focusable block a list) must not
+/// make it a widget or take its activation away.
+pub(super) fn native_role(d: &WebDoc, id: DocNodeId) -> SemRole {
+    d.node(id).map_or(SemRole::Unknown, |v| match v.data {
         Some(m) if m.basis.known => m.basis.native,
         _ => v.role,
-    });
+    })
+}
+
+/// Ancestors examined by [`in_application`] and [`activation_target`] (a hostile page can nest
+/// without bound).
+pub(super) const WALK_HOPS: usize = 512;
+
+/// Where a walk up the tree must stop: a document of its own. The page's root, a nested
+/// document (an iframe's), an author `role=document` and the frame that holds a document each
+/// start a new browse buffer in NVDA (`ia2Web.py`: a read-only `Document` makes its own tree
+/// interceptor, an application never does), and `_isNVDAObjectInApplication` ends at that
+/// buffer's root object. Nothing above such a node says anything about what is below it.
+pub(super) fn is_doc_boundary(d: &WebDoc, n: DocNodeId) -> bool {
+    is_document(d, n) || matches!(native_role(d, n), SemRole::Document | SemRole::Iframe)
+}
+
+/// Whether `id` is an application or lies inside one: NVDA's `_isNVDAObjectInApplication`
+/// (`browseMode.py`). The node itself or any ancestor with the application role counts (the walk
+/// is cached per node there, never nearest-only), and the walk ends at the first document
+/// boundary ([`is_doc_boundary`]): an application above a document does not make that document's
+/// content one, and a document is never "in" one. NVDA's `APPLICATION_ROLES` also lists `dialog`;
+/// gorca keeps dialogs out (they have their own lead and browse like the page around them; NVDA's
+/// outer buffer does not render a dialog's children either, so focus there browses in both).
+pub(super) fn in_application(d: &WebDoc, id: DocNodeId) -> bool {
+    let mut cur = Some(id);
+    for _ in 0..WALK_HOPS {
+        let Some(n) = cur else { return false };
+        if is_doc_boundary(d, n) {
+            return false;
+        }
+        if forms::is_application(native_role(d, n)) {
+            return true;
+        }
+        cur = d.parent(n);
+    }
+    false
+}
+
+/// The item-focus rule of the nearest container that declares one (ADR-0032 IF-3): the first node
+/// from `id` up whose policy says anything other than `Inherit`. The walk never crosses a nested
+/// document (a frame's document is its own scope) and is bounded like every ancestor walk here.
+pub(super) fn nearest_item_rule(d: &WebDoc, id: DocNodeId) -> gorca_model::ItemFocus {
+    let mut cur = Some(id);
+    for _ in 0..WALK_HOPS {
+        let Some(n) = cur else { break };
+        if let Some(p) = d
+            .node(n)
+            .and_then(|v| v.data)
+            .and_then(|m| m.policy.as_deref())
+            && p.items != gorca_model::ItemFocus::Inherit
+        {
+            return p.items;
+        }
+        if is_doc_boundary(d, n) {
+            break;
+        }
+        cur = d.parent(n);
+    }
+    gorca_model::ItemFocus::Inherit
+}
+
+/// Is `id` an editable field that owns a popup or hosts an active descendant (a combo box, a
+/// search box with suggestions)? The mirror holds no relation targets (`aria-controls`,
+/// `aria-owns` are unmapped), so the field's own facts stand for them.
+fn field_with_popup(d: &WebDoc, id: DocNodeId) -> bool {
+    entry_at(d, id).is_some_and(|e| {
+        e.sem.flags.contains(SemFlags::EDITABLE)
+            && (e.sem.flags.contains(SemFlags::ACTIVE_DESCENDANT_HOST)
+                || e.sem.expand != Expand::NotExpandable
+                || matches!(e.sem.role, SemRole::Combobox | SemRole::SearchBox))
+    })
+}
+
+/// `forms::passes_through(.., Reason::Focus)` with the input policy of the document applied
+/// (ADR-0032): the one decision every focus path uses. A document with no policy costs one
+/// integer test; `addon_input = false` ignores every add-on rule (IF-5).
+pub(super) fn focus_passes(
+    d: &WebDoc,
+    id: DocNodeId,
+    role: SemRole,
+    facts: PassFacts,
+    addon_input: bool,
+    prev: Option<DocNodeId>,
+) -> bool {
+    let base = forms::passes_through(role, facts, Reason::Focus);
+    if !base || !addon_input || d.policy_nodes() == 0 {
+        return base;
+    }
+    // IF-2 through the popup: the focus moved from an editable field that owns a popup (a combo
+    // box, anything hosting an active descendant) to an item: that item belongs to the field the
+    // user is typing in, and the field keeps its keys whatever an add-on says about items.
+    if prev.is_some_and(|p| p != id && field_with_popup(d, p)) {
+        return base;
+    }
+    forms::with_item_rule(base, role, facts, nearest_item_rule(d, id))
+}
+
+pub(super) fn node_facts(d: &WebDoc, id: DocNodeId) -> (SemRole, PassFacts, Toggles) {
+    let role = native_role(d, id);
     match entry_at(d, id) {
         Some(e) => (role, PassFacts::of(&e.sem, false), Toggles::of(&e.sem)),
         None => (role, PassFacts::default(), Toggles::default()),
@@ -630,6 +765,46 @@ fn up_to(d: &WebDoc, mut id: DocNodeId, c: Cat, hops: usize) -> Option<DocNodeId
         id = d.parent(id)?;
     }
     None
+}
+
+/// How far up a focusable (not a link or a field) is taken as the target of Enter.
+const FOCUSABLE_HOPS: usize = 8;
+
+/// What Enter activates at `cursor`, the way NVDA does it (`browseMode.py _activateNVDAObject`:
+/// `doAction()` on the object at the cursor). Gecko and Blink give every descendant of a click
+/// owner the action `clickAncestor` and dispatch the click on THAT element, so the event bubbles
+/// with the right `target` (`LocalAccessible.cpp DoAction`, `ActionAncestor`); a delegated
+/// handler needs it.
+///
+/// The walk goes up from the cursor and never leaves its document ([`is_doc_boundary`]):
+/// 1. the nearest link or form field, at any depth (a link card has deep markup), and a focusable
+///    within [`FOCUSABLE_HOPS`], always win;
+/// 2. otherwise the innermost node with an object of its own (a text run has none). The source
+///    asks the engine whether that object has a usable action and does nothing when it has not,
+///    which is also why a click owner is never the target on account of being the owner: a
+///    framework's root container owns a listener too, and plain text under it must not click the
+///    root. (A node with no usable action has no owner above it: the engines give every
+///    descendant of an owner an action.)
+pub(crate) fn activation_target(d: &WebDoc, cursor: DocNodeId) -> Option<DocNodeId> {
+    let mut innermost = None;
+    let mut cur = Some(cursor);
+    for hops in 0..WALK_HOPS {
+        let Some(n) = cur else { break };
+        if is_doc_boundary(d, n) {
+            break;
+        }
+        let Some(v) = d.node(n) else { break };
+        if v.cats.intersects(Cat::LINK | Cat::FORM_FIELD)
+            || (hops <= FOCUSABLE_HOPS && v.cats.intersects(Cat::FOCUSABLE))
+        {
+            return Some(n);
+        }
+        if innermost.is_none() && v.data.is_some_and(|m| m.local.is_some()) {
+            innermost = Some(n);
+        }
+        cur = d.parent(n);
+    }
+    innermost
 }
 
 /// The previous match before the cursor: the previous one in document order from the innermost
@@ -786,8 +961,27 @@ fn title_of(d: &WebDoc) -> Option<String> {
         .filter(|t| !t.is_empty())
 }
 
+/// The Reader's position lookup for `doc`: the session verdict memo and the document's origin.
+pub(super) fn pos_lookup<'a>(
+    memo: &'a position::VerdictMemo,
+    b: &'a BrowseState,
+    doc: DocId,
+) -> position::PositionLookup<'a> {
+    position::PositionLookup {
+        memo,
+        doc,
+        origin: b.doc_sites.get(&doc).map(|s| s.origin.as_ref()),
+    }
+}
+
 /// The speakable items of the soft line containing `off`.
-fn line_items(d: &WebDoc, max_line: u16, off: u32) -> Vec<Item> {
+pub(super) fn line_items(
+    d: &WebDoc,
+    max_line: u16,
+    off: u32,
+    pos: Option<&position::PositionLookup<'_>>,
+    avail: crate::vact::VactAvail,
+) -> Vec<Item> {
     let sp = WebSpace::new(d, max_line);
     let r = sp.unit_at(off, Unit::Line).ready().unwrap_or(off..off);
     let end = if r.end > r.start && crate::speakable::text_in(d, r.end - 1, r.end) == "\n" {
@@ -795,12 +989,24 @@ fn line_items(d: &WebDoc, max_line: u16, off: u32) -> Vec<Item> {
     } else {
         r.end
     };
-    present::describe(d, r.start, end)
+    present::describe_with(d, r.start, end, pos, avail)
 }
 
+#[cfg(test)]
 /// A single character, spoken by name.
 pub(super) fn single_char(d: &WebDoc, r: &Range<u32>, from: Option<u32>) -> Vec<Item> {
-    let items = present::describe_from(d, r.start, r.end, from);
+    single_char_with(d, r, from, None, crate::vact::VactAvail::all())
+}
+
+/// [`single_char`] with the Reader's position memo.
+fn single_char_with(
+    d: &WebDoc,
+    r: &Range<u32>,
+    from: Option<u32>,
+    pos: Option<&position::PositionLookup<'_>>,
+    avail: crate::vact::VactAvail,
+) -> Vec<Item> {
+    let items = present::describe_from_with(d, r.start, r.end, from, pos, avail);
     if let [Item::Text(t)] = items.as_slice() {
         let mut it = t.chars();
         if let (Some(c), None) = (it.next(), it.next()) {
@@ -834,8 +1040,44 @@ impl Reader {
     /// Attach browse mode: the directory of documents and the focus join.
     #[must_use]
     pub fn with_web(mut self, docs: Arc<DocDirectory>, join: Arc<WebJoin>) -> Self {
-        self.web = Some(BrowseState::new(docs, join));
+        let mut b = BrowseState::new(docs, join);
+        let seeded: SelectionModel = self.cmd.effective.browse.selection_model.into();
+        b.settings.selection_model = seeded;
+        b.model = seeded;
+        self.web = Some(b);
         self
+    }
+
+    /// Seed the selection model from the effective profile settings (`browse.selection_model`)
+    /// while the user has not toggled it in this browse run (ADR-0034 §2.6 QS-1/QS-2).
+    /// Returns whether the model changed.
+    pub(crate) fn sync_selection_model_from_settings(&mut self, fx: &mut ReaderEffects) -> bool {
+        let Some(b) = self.web.as_ref() else {
+            return false;
+        };
+        let toggled = b.model_toggled;
+        let current = b.model;
+        let want: SelectionModel = self.cmd.effective.browse.selection_model.into();
+        if let Some(b) = self.web.as_mut() {
+            b.settings.selection_model = want;
+        }
+        if toggled || current == want {
+            return false;
+        }
+        if let Some(b) = self.web.as_mut() {
+            b.model = want;
+            if want == SelectionModel::Virtual {
+                b.sel_due = None;
+            }
+        }
+        if want == SelectionModel::Virtual {
+            self.clipboard.clear_native_copy();
+            self.web_native_clear(fx);
+        } else {
+            self.web_mirror_selection(fx);
+        }
+        self.refresh_open_gates();
+        true
     }
 
     /// The browse state machine, for tests and the debug probe.
@@ -884,6 +1126,18 @@ impl Reader {
 
     /// The grab set for the current mode, with Escape in focus-auto mode (modes.md section 2).
     pub(crate) fn current_grabs(&self) -> GrabSet {
+        if self.vact.menu.is_some() {
+            let mut set = self.mode.grab_set(&self.keys);
+            set.grab_all = true;
+            return set;
+        }
+        // ADR-0032 UP-2/UP-4: a pinned scope grabs exactly the gorca modifiers and the `hatch`
+        // chords, in every mode; modal UI keeps its own set.
+        if self.input_pin_active()
+            && !matches!(self.mode, Mode::InputHelp { .. } | Mode::PassThrough { .. })
+        {
+            return self.keys.pinned_grab_set(self.mode.context());
+        }
         let mut set = self.mode.grab_set(&self.keys);
         if matches!(self.mode, Mode::Browse { .. })
             && self.web.as_ref().is_some_and(|w| !w.single_letter)
@@ -909,6 +1163,23 @@ impl Reader {
                     set.chords.remove(c);
                 }
             }
+        }
+        // ADR-0032 PK-6: the chords an add-on's active pass set releases to the page.
+        let pass = if matches!(self.mode, Mode::Browse { .. }) {
+            self.web_pass_now()
+        } else {
+            None
+        };
+        if let Some(a) = &pass {
+            for c in &a.grabs.plain {
+                set.chords.remove(c);
+            }
+            for c in &a.grabs.exact {
+                set.exact.remove(c);
+            }
+        }
+        if let Some(w) = self.web.as_ref() {
+            *w.pass.built.borrow_mut() = pass;
         }
         if matches!(self.mode, Mode::Focus)
             && self
@@ -943,6 +1214,27 @@ impl Reader {
         }
     }
 
+    /// Is `w` a change the user has not heard? The same word is never said twice in a row unless
+    /// the web layer was away (`Inactive`) for [`super::REANNOUNCE_AFTER`] in between.
+    /// Another document is a new page: its word is said.
+    fn web_should_announce(&mut self, w: ModeWord, doc: Option<DocId>) -> bool {
+        let now = self.now;
+        let Some(b) = self.web.as_mut() else {
+            return true;
+        };
+        let repeat = matches!(b.announced, Some((last, away, d)) if last == w
+            && (doc.is_none() || d.is_none() || d == doc)
+            && away.is_none_or(|t| now.saturating_duration_since(t) < super::REANNOUNCE_AFTER));
+        if repeat {
+            tracing::debug!(target: "gorca_core::browse", what = "mode_word_repeat_dropped");
+            // The user is back in the page: a later bounce is measured from its own start.
+            b.announced = Some((w, None, doc.or(b.announced.and_then(|a| a.2))));
+            return false;
+        }
+        b.announced = Some((w, None, doc));
+        true
+    }
+
     /// The focus speech of `key` is swallowed once (the document re-focused under the cursor).
     pub(crate) fn web_suppress_focus(&mut self, key: NodeKey) -> bool {
         self.web
@@ -955,6 +1247,7 @@ impl Reader {
     /// cursor there and reads the line. Anything else is not ours (BM-2). True when it moved.
     pub(crate) fn web_caret(&mut self, node: NodeKey, offset: u32, fx: &mut ReaderEffects) -> bool {
         let now = self.now;
+        let avail = self.vact_avail();
         let Some(b) = self.web.as_mut() else {
             return false;
         };
@@ -976,6 +1269,7 @@ impl Reader {
             return false;
         };
         let max_line = b.settings.max_line;
+        let pos = pos_lookup(&self.pos_memo, b, doc);
         let placed = h.read.with(|d| {
             let start = cursor::content_start(d, id)?;
             let end = d.subtree_text_range(id)?.1;
@@ -986,7 +1280,7 @@ impl Reader {
             Some((
                 cursor::cursor_at(d, off)?,
                 off,
-                line_items(d, max_line, off),
+                line_items(d, max_line, off, Some(&pos), avail),
             ))
         });
         let Some((cur, off, items)) = placed else {
@@ -998,12 +1292,16 @@ impl Reader {
         true
     }
 
-    /// The mode word waiting for an utterance, if still fresh (BM-5).
-    pub(crate) fn web_take_word(&mut self) -> Option<&'static str> {
+    /// The mode announcement (word and/or cue per `sounds.mode`) waiting for an utterance, if
+    /// still fresh (BM-5). Consumes the pending word.
+    pub(crate) fn web_take_announce(&mut self) -> Option<crate::feedback::ModeAnnounce> {
         let now = self.now;
-        let b = self.web.as_mut()?;
-        let (w, at) = b.pending_word.take()?;
-        (now.saturating_duration_since(at) <= WORD_TTL).then(|| w.words())
+        let taken = self.web.as_mut()?.pending_word.take()?;
+        let (w, at) = taken;
+        if now.saturating_duration_since(at) > WORD_TTL {
+            return None;
+        }
+        Some(self.mode_announce(w))
     }
 
     /// The line that follows the focus utterance of a document root, if still fresh.
@@ -1012,10 +1310,45 @@ impl Reader {
         let Some(b) = self.web.as_mut() else {
             return Vec::new();
         };
-        match b.pending_tail.take() {
+        let items = match b.pending_tail.take() {
             Some((items, at)) if now.saturating_duration_since(at) <= TAIL_TTL => items,
             Some(_) | None => Vec::new(),
+        };
+        match self.report_items(&items) {
+            std::borrow::Cow::Borrowed(_) => items,
+            std::borrow::Cow::Owned(v) => v,
         }
+    }
+
+    /// The items to speak with `report.clickable` applied.
+    pub(crate) fn report_items<'a>(&self, items: &'a [Item]) -> std::borrow::Cow<'a, [Item]> {
+        let r = &self.cmd.effective.report;
+        let always = r.position == gorca_config::PositionReport::Always;
+        let has_position = items.iter().any(|i| matches!(i, Item::Position(_)));
+        let has_actions = items.iter().any(|i| matches!(i, Item::Actions(_)));
+        let hint_word = r.actions_hint == gorca_config::ActionsHint::Word;
+        if r.clickable
+            && r.list_item_count
+            && (always || !has_position)
+            && (!has_actions || hint_word)
+        {
+            return std::borrow::Cow::Borrowed(items);
+        }
+        let mut v = if r.clickable {
+            items.to_vec()
+        } else {
+            present::without_clickable(items)
+        };
+        if !r.list_item_count {
+            v = present::without_list_count(&v);
+        }
+        if !always {
+            v = present::without_position(&v);
+        }
+        if !hint_word {
+            v = present::without_actions(&v);
+        }
+        std::borrow::Cow::Owned(v)
     }
 
     /// Keep `Mode` and the grab set in line with the web mode.
@@ -1034,6 +1367,14 @@ impl Reader {
             (Some(doc), Mode::Browse { doc: d, .. }) if d != doc => {
                 self.web_mode_msg(ModeMsg::EnterBrowse { doc }, fx, quiet);
             }
+            (None, Mode::Browse { doc: d, .. }) if self.web_holds_browse(d, new) => {
+                // A page that re-renders its list moves the focus onto a new node every few
+                // hundred ms. While the mirror catches up the grabs stay: letters are not sent
+                // to the page for the length of the wait (the keys do nothing for that moment;
+                // a field is resolved by its snapshot within it).
+                tracing::debug!(target: "gorca_core::browse", what = "browse_grabs_held");
+                fx.push(ReaderEffect::ArmTimer(self.now + HOLD_BROWSE));
+            }
             (None, Mode::Browse { .. }) => self.web_mode_msg(ModeMsg::ExitBrowse, fx, quiet),
             (
                 _,
@@ -1041,20 +1382,52 @@ impl Reader {
                 | Mode::Browse { .. }
                 | Mode::Review { .. }
                 | Mode::PassThrough { .. }
-                | Mode::InputHelp { .. },
+                | Mode::InputHelp { .. }
+                | Mode::Chooser { .. }
+                | Mode::Prompt { .. },
             ) => {}
         }
         // The grab set also follows Escape: Focus{Auto} is Mode::Focus with a different set.
         if self.mode == before && old.escape_grabbed() != new.escape_grabbed() {
+            self.refresh_open_gates();
+            fx.push(ReaderEffect::SetGrabSet(self.current_grabs()));
+        }
+        // A web-mode change that kept the key mode (for example Browse -> Loading in the hold
+        // window) still opens or closes the virtual-copy gate.
+        let bit = crate::commands::RuntimeGate::VirtualCopy.bit();
+        let was_open = self.keys.open_gates & bit != 0;
+        self.refresh_open_gates();
+        if (self.keys.open_gates & bit != 0) != was_open {
             fx.push(ReaderEffect::SetGrabSet(self.current_grabs()));
         }
     }
 
+    /// Browse keeps its grabs while the web layer is `Loading` (focus not a field as far as is
+    /// known) after browsing `doc`, until the hold runs out or the focus reads as a field.
+    fn web_holds_browse(&self, doc: DocId, new: WebMode) -> bool {
+        // Never for a focus that reads as a field (IR-3): its keys must reach it at once.
+        matches!(
+            new,
+            WebMode::Loading {
+                editable: false,
+                ..
+            }
+        ) && self
+            .web
+            .as_ref()
+            .and_then(|b| b.hold_browse)
+            .is_some_and(|(d, until)| d == doc && self.now < until)
+    }
+
     fn web_mode_msg(&mut self, m: ModeMsg, fx: &mut ReaderEffects, quiet: bool) {
+        let before = self.mode;
         if quiet {
             // An asynchronous transition must not cancel the utterance that is being spoken.
             let (next, effects) = self.mode.step(m, &self.keys);
             self.mode = next;
+            if next != before {
+                self.find_cancel_pending();
+            }
             if !effects.is_empty() {
                 fx.push(ReaderEffect::SetGrabSet(self.current_grabs()));
             }
@@ -1064,7 +1437,7 @@ impl Reader {
     }
 
     /// Run the state machine and interpret its effects. True when the mode changed.
-    fn web_apply(&mut self, ev: WebEv, fx: &mut ReaderEffects, quiet: bool) -> bool {
+    pub(crate) fn web_apply(&mut self, ev: WebEv, fx: &mut ReaderEffects, quiet: bool) -> bool {
         let Some(b) = self.web.as_mut() else {
             return false;
         };
@@ -1072,9 +1445,30 @@ impl Reader {
         let (next, effects) = step(old, ev);
         b.mode = next;
         let changed = next != old;
+        if matches!(next, WebMode::Inactive)
+            && !matches!(old, WebMode::Inactive)
+            && let Some((w, None, d)) = b.announced
+        {
+            b.announced = Some((w, Some(self.now), d));
+        }
+        match (old, next) {
+            (WebMode::Browse { doc, .. }, WebMode::Loading { .. }) => {
+                b.hold_browse = Some((doc, self.now + HOLD_BROWSE));
+            }
+            (WebMode::Loading { .. }, WebMode::Loading { .. }) => {}
+            (
+                _,
+                WebMode::Inactive
+                | WebMode::Loading { .. }
+                | WebMode::Browse { .. }
+                | WebMode::Focus { .. },
+            ) => b.hold_browse = None,
+        }
         if tracing::enabled!(target: "gorca_core::browse", tracing::Level::DEBUG) {
             let subject = match ev {
-                WebEv::FocusIn { doc, node, .. } => Some((doc, node)),
+                WebEv::FocusIn { doc, node, .. } | WebEv::Pin { doc, node, .. } => {
+                    Some((doc, node))
+                }
                 WebEv::Activate { node, .. } => old.doc().map(|d| (d, node)),
                 WebEv::Toggle { .. }
                 | WebEv::FocusPending { .. }
@@ -1083,6 +1477,8 @@ impl Reader {
                 | WebEv::NoDocument { .. }
                 | WebEv::Escape
                 | WebEv::FocusRemoved { .. }
+                | WebEv::Unpin { .. }
+                | WebEv::DefaultMode { .. }
                 | WebEv::DocGone { .. } => None,
             };
             let node = subject
@@ -1113,7 +1509,11 @@ impl Reader {
         }
         for e in effects {
             match e {
-                WebFx::Announce(w) => self.web_word(w),
+                WebFx::Announce(w) => {
+                    if self.web_should_announce(w, next.doc()) {
+                        self.web_word(w);
+                    }
+                }
                 WebFx::Ensure(focus) => fx.push(ReaderEffect::Web(WebEffect::Ensure { focus })),
                 WebFx::FocusNode(doc, node) => fx.push(ReaderEffect::Web(WebEffect::Act {
                     doc,
@@ -1121,6 +1521,12 @@ impl Reader {
                     act: DocAction::Focus,
                 })),
             }
+        }
+        // Whatever was announced belongs to the page the user is in now.
+        if let (Some(d), Some(b)) = (next.doc(), self.web.as_mut())
+            && let Some(a) = b.announced.as_mut()
+        {
+            a.2 = Some(d);
         }
         self.web_sync(old, fx, quiet);
         changed
@@ -1157,6 +1563,16 @@ impl Reader {
                 WebMode::Inactive | WebMode::Loading { .. } => {}
             }
         }
+    }
+
+    /// ADR-0028 `cursor` step: put the browse cursor on `node` and speak its line.
+    pub(crate) fn browse_cursor_to(&mut self, doc: DocId, node: DocNodeId, fx: &mut ReaderEffects) {
+        if !matches!(self.web.as_ref().map(|w| w.mode), Some(WebMode::Browse { doc: d, .. }) if d == doc)
+        {
+            return;
+        }
+        self.web_place(doc, node);
+        self.web_speak_line_here(fx);
     }
 
     /// Put the cursor on the first line of the page (the line an entry speaks).
@@ -1208,9 +1624,11 @@ impl Reader {
     /// The focus joined to a mirrored node, or left web content. Called before the focus is
     /// presented, so the mode word can ride on the focus utterance (BM-5).
     pub(crate) fn web_on_focus(&mut self, node: NodeKey, fx: &mut ReaderEffects) {
+        let addon_input = self.cmd.effective.browse.addon_input;
         let Some(b) = self.web.as_mut() else { return };
         b.entry_wait = None;
         b.grace_fallback = None;
+        b.deferred_enter = None;
         b.focus_key = Some(node);
         let prev_focus = b.focus_node;
         let hit = b.join.get(node);
@@ -1298,8 +1716,11 @@ impl Reader {
                 b.frame_focus = Some((node, due));
                 fx.push(ReaderEffect::ArmTimer(due));
             }
-            let passes = forms::passes_through(role, facts, Reason::Focus);
-            let application = forms::is_application(role);
+            let prev_focus_node = prev_focus.filter(|(pd, _)| *pd == doc).map(|(_, pid)| pid);
+            let passes = h
+                .read
+                .with(|d| focus_passes(d, id, role, facts, addon_input, prev_focus_node));
+            let application = h.read.with(|d| in_application(d, id));
             if tracing::enabled!(target: "gorca_core::browse", tracing::Level::DEBUG) {
                 tracing::debug!(
                     target: "gorca_core::browse",
@@ -1308,6 +1729,10 @@ impl Reader {
                     facts = ?facts,
                     passes,
                     application,
+                    // What an add-on said about the items around the node (ADR-0032): the rule's
+                    // name only, never a selector, chord or content.
+                    item_rule = ?h.read.with(|d| nearest_item_rule(d, id)),
+                    addon_input,
                     mode = ?b.mode,
                     subject = %h.read.with(|d| trace_node(d, id)),
                     chain = %h.read.with(|d| chain_trace(d, id)),
@@ -1330,6 +1755,8 @@ impl Reader {
                     && b.suppress_focus != Some(node)
                     && !matches!(b.mode, WebMode::Loading { .. })
             });
+            let doc_app = h.app;
+            let default = self.first_focus_default(doc, doc_app);
             self.web_activate(doc, fx);
             self.web_apply(
                 WebEv::FocusIn {
@@ -1337,6 +1764,8 @@ impl Reader {
                     node: id,
                     passes,
                     application,
+                    default,
+                    pinned: self.input_pin_for_web(doc, doc_app),
                 },
                 fx,
                 false,
@@ -1419,6 +1848,7 @@ impl Reader {
             ) {
                 fx.push(ReaderEffect::ArmTimer(now + LOADING_GRACE));
             }
+            self.web_loading_to_browse(now, fx);
         } else {
             if let Some(b) = self.web.as_mut() {
                 b.focus_node = None;
@@ -1528,6 +1958,7 @@ impl Reader {
     /// N2: the focus fetch failed and nothing is cached: speak a web node from the document
     /// mirror (its name and role are there). False when the node is not in a mirrored document.
     pub(crate) fn web_focus_fallback(&mut self, node: NodeKey, fx: &mut ReaderEffects) -> bool {
+        let avail = self.vact_avail();
         let Some(b) = self.web.as_ref() else {
             return false;
         };
@@ -1537,7 +1968,10 @@ impl Reader {
         let Some(h) = b.docs.get(doc) else {
             return false;
         };
-        let items = h.read.with(|d| present::describe_node(d, id));
+        let pos = pos_lookup(&self.pos_memo, b, doc);
+        let items = h
+            .read
+            .with(|d| present::describe_node_with(d, id, Some(&pos), avail));
         if items.is_empty() {
             return false;
         }
@@ -1785,10 +2219,12 @@ impl Reader {
     /// link): the cursor is at its first text, and that line follows the focus speech, as NVDA
     /// reads the line at the caret when focus lands on non-interactive content.
     fn web_container_tail(&mut self, doc: DocId, id: DocNodeId) {
+        let avail = self.vact_avail();
         let Some(b) = self.web.as_mut() else { return };
         let Some(h) = b.docs.get(doc) else { return };
         let max_line = b.settings.max_line;
         let now = self.now;
+        let pos = pos_lookup(&self.pos_memo, b, doc);
         let items = h.read.with(|d| {
             let v = d.node(id)?;
             let plain = matches!(
@@ -1831,7 +2267,7 @@ impl Reader {
             if off >= end {
                 return None;
             }
-            Some(line_items(d, max_line, off))
+            Some(line_items(d, max_line, off, Some(&pos), avail))
         });
         if let Some(items) = items.filter(|i| !i.is_empty()) {
             b.pending_tail = Some((items, now));
@@ -1841,11 +2277,13 @@ impl Reader {
     /// Focus landed on the document itself (a tab switch, a page load): put the cursor where it
     /// was, or at the first line, and have that line follow the focus speech (W3).
     fn web_root_entry(&mut self, doc: DocId, id: DocNodeId) {
+        let avail = self.vact_avail();
         let Some(b) = self.web.as_mut() else { return };
         let Some(h) = b.docs.get(doc) else { return };
         let saved = b.saved.remove(&doc);
         let max_line = b.settings.max_line;
         let now = self.now;
+        let pos = pos_lookup(&self.pos_memo, b, doc);
         let placed = h.read.with(|d| {
             if d.root() != Some(id) {
                 return None;
@@ -1861,7 +2299,7 @@ impl Reader {
             Some((
                 cursor::cursor_at(d, off)?,
                 off,
-                line_items(d, max_line, off),
+                line_items(d, max_line, off, Some(&pos), avail),
             ))
         });
         if let Some((cur, off, items)) = placed {
@@ -1884,6 +2322,11 @@ impl Reader {
     // ---- notices from the document side ---------------------------------------------------
 
     pub(crate) fn on_doc(&mut self, n: DocNotice, fx: &mut ReaderEffects) {
+        if let DocNotice::Changed { doc, .. } | DocNotice::Gone { doc } = &n {
+            self.find_invalidate_doc(*doc);
+        }
+        self.vact_on_doc(&n, fx);
+        self.review_on_doc(&n, fx);
         match n {
             DocNotice::WebApp { app } => {
                 if let Some(b) = self.web.as_mut() {
@@ -1891,6 +2334,45 @@ impl Reader {
                 }
             }
             DocNotice::FirstUseful { doc, app } => self.web_first_useful(doc, app, fx),
+            DocNotice::Site { doc, site } => {
+                let latched = self
+                    .web
+                    .as_ref()
+                    .is_some_and(|b| b.doc_defaults.contains_key(&doc));
+                if let Some(b) = self.web.as_mut() {
+                    match site {
+                        Some(s) => {
+                            b.doc_sites.insert(doc, s);
+                        }
+                        None => {
+                            b.doc_sites.remove(&doc);
+                        }
+                    }
+                }
+                // The URL may arrive after the document's first focus (SF-5): resolve and latch
+                // the deferred mode default now and apply the transition when it says focus.
+                if !latched
+                    && let Some(app) = self
+                        .web
+                        .as_ref()
+                        .and_then(|b| b.docs.get(doc))
+                        .map(|h| h.app)
+                {
+                    let default = self.doc_mode_default(doc, app);
+                    let latched_now = self
+                        .web
+                        .as_ref()
+                        .is_some_and(|b| b.doc_defaults.contains_key(&doc));
+                    if latched_now {
+                        let changed = self.web_apply(WebEv::DefaultMode { doc, default }, fx, true);
+                        // No focus utterance follows a late site notice, so say the mode word
+                        // (and/or its cue) now instead of leaving it pending (SF-7).
+                        if changed && self.web_has_announce() {
+                            self.web_speak(&[], fx);
+                        }
+                    }
+                }
+            }
             DocNotice::Loaded { node } => self.web_loaded(node, fx),
             DocNotice::Changed { doc, .. } => self.web_changed(doc, fx),
             DocNotice::InDocument { focus, doc } => {
@@ -1913,6 +2395,11 @@ impl Reader {
                     };
                 }
                 self.web_retry_loading(false, fx);
+                // Still waiting, the page is there and the focus is not a field: browse now
+                // (the grabs were off for the whole wait, and each key sent to the page moved the
+                // focus again and restarted it).
+                let now = self.now;
+                self.web_loading_to_browse(now, fx);
             }
             DocNotice::NoDocument { focus } => {
                 self.web_apply(WebEv::NoDocument { focus }, fx, true);
@@ -1922,6 +2409,27 @@ impl Reader {
                 self.web_selection_done(doc, req, outcome, fx);
             }
             DocNotice::Label { req, .. } => self.web_label_done(req, fx),
+            DocNotice::Policy { .. } => self.web_sync_pass_grabs(fx),
+            DocNotice::Probed { doc, req, none } => {
+                let pending = self
+                    .web
+                    .as_mut()
+                    .and_then(|b| b.click_probe.take_if(|p| p.req == req && p.doc == doc));
+                if let Some(b) = self.web.as_mut() {
+                    b.probed_none.extend(none.into_iter().map(|n| (doc, n)));
+                }
+                if let Some(p) = pending {
+                    let now = self.now;
+                    self.web_quicknav_round(
+                        p.dir,
+                        Cat::CLICKABLE,
+                        p.none,
+                        now,
+                        Some(p.started),
+                        fx,
+                    );
+                }
+            }
             DocNotice::FocusFailed { doc } => {
                 // The grabbed Tab asked for a focus the page refused: say so (R-6).
                 if self.web.as_ref().is_some_and(|b| b.mode.doc() == Some(doc)) {
@@ -1944,6 +2452,61 @@ impl Reader {
                         }),
                         fx,
                     );
+                }
+            }
+            DocNotice::ActionNoAction { doc, node } => {
+                // Enter reached an object the engine lists no action for. NVDA then clicks it with
+                // the mouse when it has a location. Only the refusal of the click that is still
+                // pending answers: a late refusal of an older Enter (another node, or the same
+                // one asked again) is dropped, so nothing is activated twice. The node must be
+                // operable by a role the user can trust (not a third party's claim, not an
+                // inference), and never a secret.
+                let now = self.now;
+                let Some(b) = self.web.as_mut() else { return };
+                if b.mode.doc() != Some(doc) {
+                    return;
+                }
+                let pending = b.click_pending.take();
+                let current = pending.filter(|(n, at)| {
+                    *n == node && now.saturating_duration_since(*at) <= super::FALLBACK_WINDOW
+                });
+                let Some((_, enter_at)) = current else {
+                    tracing::debug!(
+                        target: "gorca_core::browse",
+                        what = "enter",
+                        outcome = "stale_refusal_dropped",
+                    );
+                    return;
+                };
+                b.activated = None;
+                b.click_target = None;
+                // FU-1 (ADR-0030 follow-up): Chromium has no usable application hit test at an
+                // element's centre, so the fallback cannot prove what the pointer would hit and
+                // refuses outright instead of asking for a click that "Covered" would refuse.
+                let engine = b
+                    .docs
+                    .get(doc)
+                    .map_or(gorca_model::WebEngine::None, |h| h.engine);
+                let target = b.docs.get(doc).and_then(|h| {
+                    h.read.with(|d| {
+                        let v = d.node(node)?;
+                        let local = d.local_of(node)?;
+                        let trusted = entry_at(d, node).is_none_or(|e| {
+                            use gorca_model::sem::{Group, ProvCode, SemFlags, TrustTier};
+                            e.taint.tier(Group::Role) != TrustTier::T3Untrusted
+                                && e.prov.get(Group::Role) != Some(ProvCode::Inferred)
+                                && !e.sem.flags.contains(SemFlags::SECRET)
+                        });
+                        (v.role.is_interactive() && trusted)
+                            .then_some(NodeKey { app: h.app, local })
+                    })
+                });
+                match target {
+                    Some(_) if engine == gorca_model::WebEngine::Blink => {
+                        self.say(t(M::WebCantActivate), fx);
+                    }
+                    Some(key) => self.pointer_click_node(key, enter_at, fx),
+                    None => self.say(t(M::WebCantActivate), fx),
                 }
             }
             DocNotice::ActionDisplaced { doc, now } => {
@@ -1987,6 +2550,8 @@ impl Reader {
                     b.displaced = None;
                     b.grace_fallback = None;
                     b.saved.remove(&doc);
+                    b.doc_sites.remove(&doc);
+                    b.doc_defaults.remove(&doc);
                     if b.active == Some(doc) {
                         b.active = None;
                     }
@@ -2017,18 +2582,25 @@ impl Reader {
             WebMode::Loading { focus, .. } => {
                 // Focus was waiting for this document: resolve it through the join.
                 let focus_node = b.join.get(focus).filter(|(d, _)| *d == doc).map(|(_, id)| {
-                    let (role, facts, _) = h.read.with(|d| node_facts(d, id));
-                    (id, forms::passes_through(role, facts, Reason::Focus))
+                    let addon = self.cmd.effective.browse.addon_input;
+                    let passes = h.read.with(|d| {
+                        let (role, facts, _) = node_facts(d, id);
+                        focus_passes(d, id, role, facts, addon, None)
+                    });
+                    (id, passes)
                 });
                 // A document the focus was not in before (the first visit of a tab): the page
                 // title leads when the focus sits inside it rather than on its root.
                 let switched = b.active != Some(doc);
+                let default = self.doc_mode_default(doc, app);
                 self.web_activate(doc, fx);
                 self.web_apply(
                     WebEv::FirstUseful {
                         doc,
                         focus: focus_node,
                         top: root,
+                        default,
+                        pinned: self.input_pin_for_web(doc, app),
                     },
                     fx,
                     true,
@@ -2046,13 +2618,20 @@ impl Reader {
                 // The focus utterance went out before the page was known, without its title:
                 // say the mode word, the title and the focus again in one piece, worded as the
                 // focus presenter words it (it replaces the first, short utterance).
+                let avail = self.vact_avail();
                 let titled = match focus_node {
-                    Some((n, _)) if switched && n != root => self.web.as_ref().and_then(|b| {
-                        b.docs
-                            .get(doc)?
-                            .read
-                            .with(|d| Some((title_of(d)?, present::describe_node(d, n))))
-                    }),
+                    Some((n, _)) if switched && n != root => {
+                        let memo = &self.pos_memo;
+                        self.web.as_ref().and_then(|b| {
+                            let pos = pos_lookup(memo, b, doc);
+                            b.docs.get(doc)?.read.with(|d| {
+                                Some((
+                                    title_of(d)?,
+                                    present::describe_node_with(d, n, Some(&pos), avail),
+                                ))
+                            })
+                        })
+                    }
                     Some(_) | None => None,
                 };
                 let spoke = match titled {
@@ -2069,6 +2648,7 @@ impl Reader {
             WebMode::Inactive => {
                 // A page load in the application the user is in: adopt the new document.
                 if self.focus_in_app(app) {
+                    let default = self.first_focus_default(doc, app);
                     self.web_activate(doc, fx);
                     self.web_apply(
                         WebEv::FocusIn {
@@ -2076,6 +2656,8 @@ impl Reader {
                             node: root,
                             passes: false,
                             application: false,
+                            default,
+                            pinned: self.input_pin_for_web(doc, app),
                         },
                         fx,
                         true,
@@ -2103,6 +2685,7 @@ impl Reader {
         fx: &mut ReaderEffects,
     ) -> bool {
         let reads = self.cmd.effective.browse.say_all_on_load;
+        let avail = self.vact_avail();
         let Some(b) = self.web.as_ref() else {
             return false;
         };
@@ -2111,6 +2694,7 @@ impl Reader {
         };
         let mode_browse = matches!(b.mode, WebMode::Browse { .. });
         let max_line = b.settings.max_line;
+        let pos = pos_lookup(&self.pos_memo, b, doc);
         let items = if with_page && mode_browse {
             h.read.with(|d| {
                 let mut items = Vec::new();
@@ -2118,14 +2702,20 @@ impl Reader {
                     items.push(Item::Text(t));
                 }
                 if !reads && let Mv::Landed { speak, .. } = cursor::first_line(d, max_line) {
-                    items.extend(present::describe(d, speak.start, speak.end));
+                    items.extend(present::describe_with(
+                        d,
+                        speak.start,
+                        speak.end,
+                        Some(&pos),
+                        avail,
+                    ));
                 }
                 items
             })
         } else {
             Vec::new()
         };
-        let spoke = !items.is_empty() || self.web_has_word();
+        let spoke = !items.is_empty() || self.web_has_announce();
         self.web_speak(&items, fx);
         spoke
     }
@@ -2147,7 +2737,9 @@ impl Reader {
             self.web_speak(&all, fx);
             return;
         };
-        let word = self.web_take_word();
+        let ann = self.web_take_announce();
+        let word = ann.and_then(|a| a.word);
+        let cue = ann.and_then(|a| a.cue);
         let id = self.utt_id();
         let mut u = self
             .build_focus(
@@ -2160,21 +2752,33 @@ impl Reader {
             .utterance;
         u.prio = Prio::Interrupt;
         u.may_refine = true;
-        let front = word
-            .into_iter()
-            .map(Arc::<str>::from)
-            .chain([Arc::from(title)]);
-        for (at, text) in front.enumerate() {
+        let mut front: Vec<Arc<str>> = word.into_iter().map(Arc::<str>::from).collect();
+        front.push(Arc::from(title));
+        for (at, text) in front.into_iter().enumerate() {
             u.segments.insert(at, Segment::new(text, SegmentKind::Text));
         }
+        let cap = self.capital_cue(&u);
+        let actions_cue = (self.cmd.effective.report.actions_hint
+            == gorca_config::ActionsHint::Cue
+            && self.node_has_vacts(p.node))
+        .then_some(gorca_output_api::CueId::Actions);
         fx.push(ReaderEffect::Speak(SpeechIntent { utterance: u }));
+        if let Some(c) =
+            crate::feedback::coalesce_cue(cue.into_iter().chain(cap).chain(actions_cue))
+        {
+            fx.push(ReaderEffect::Cue(c));
+        }
     }
 
-    /// Is a mode word waiting for the next utterance?
-    fn web_has_word(&self) -> bool {
-        self.web.as_ref().is_some_and(|b| {
+    /// Is a mode announcement (word and/or cue) waiting for the next utterance?
+    fn web_has_announce(&self) -> bool {
+        let fresh = self.web.as_ref().and_then(|b| {
             b.pending_word
-                .is_some_and(|(_, at)| self.now.saturating_duration_since(at) <= WORD_TTL)
+                .filter(|(_, at)| self.now.saturating_duration_since(*at) <= WORD_TTL)
+        });
+        fresh.is_some_and(|(w, _)| {
+            let a = self.mode_announce(w);
+            a.word.is_some() || a.cue.is_some()
         })
     }
 
@@ -2226,20 +2830,31 @@ impl Reader {
             return;
         };
         let Some(h) = b.docs.get(jd) else { return };
-        let (role, facts, _) = h.read.with(|d| node_facts(d, id));
-        let passes = forms::passes_through(role, facts, Reason::Focus);
-        let application = forms::is_application(role);
+        let addon = self.cmd.effective.browse.addon_input;
+        let passes = h.read.with(|d| {
+            let (role, facts, _) = node_facts(d, id);
+            focus_passes(d, id, role, facts, addon, None)
+        });
+        let application = h.read.with(|d| in_application(d, id));
         if let Some(b) = self.web.as_mut() {
             b.grace_fallback = None;
             b.focus_node = Some((jd, id));
         }
-        tracing::info!(target: "gorca_phase", phase = "web_rejoin_after_grace", passes);
+        // The focus utterance of this very node already went out (the directory snapshot spoke
+        // it when the focus arrived): the join only places the cursor, it does not say it again.
+        let spoken = self
+            .presented
+            .as_ref()
+            .is_some_and(|p| p.node == g.focus && p.epoch == self.epoch.current());
+        tracing::info!(target: "gorca_phase", phase = "web_rejoin_after_grace", passes, spoken);
         self.web_apply(
             WebEv::FocusIn {
                 doc: jd,
                 node: id,
                 passes,
                 application,
+                default: ModeDefault::Browse,
+                pinned: self.input_pin_for_web(jd, h.app),
             },
             fx,
             false,
@@ -2247,8 +2862,18 @@ impl Reader {
         if matches!(self.web_mode(), WebMode::Browse { .. }) {
             self.web_place(jd, id);
         }
-        self.web_speak_line_here(fx);
+        if !spoken {
+            self.web_speak_line_here(fx);
+        }
         self.web_sync_tab_grabs(fx);
+        if self
+            .web
+            .as_mut()
+            .and_then(|b| b.deferred_enter.take())
+            .is_some_and(|until| self.now < until)
+        {
+            self.web_activate_cmd(fx);
+        }
     }
 
     fn web_changed_inner(&mut self, doc: DocId, fx: &mut ReaderEffects) {
@@ -2295,8 +2920,11 @@ impl Reader {
                     let spoken = b.announced_change.take().is_some_and(|a| {
                         self.now.saturating_duration_since(a.at) <= super::ANNOUNCE_WINDOW
                             && h.read.with(|dd| {
-                                dd.node(a.node)
-                                    .is_some_and(|v| v.name == Some(&*a.name) && v.role == a.role)
+                                dd.node(a.node).is_some_and(|v| {
+                                    v.data.and_then(|m| m.observed_name.as_deref())
+                                        == Some(&*a.name)
+                                        && v.role == a.role
+                                })
                             })
                     });
                     if !spoken {
@@ -2399,6 +3027,7 @@ impl Reader {
     /// nothing else happened since and the wait is not stale.
     fn web_late_entry(&mut self, doc: DocId, fx: &mut ReaderEffects) {
         let now = self.now;
+        let avail = self.vact_avail();
         let Some(b) = self.web.as_mut() else { return };
         let Some((d, at)) = b.entry_wait else { return };
         if d != doc {
@@ -2416,9 +3045,15 @@ impl Reader {
         }
         let Some(h) = b.docs.get(doc) else { return };
         let max_line = b.settings.max_line;
+        let pos = pos_lookup(&self.pos_memo, b, doc);
         let placed = h.read.with(|dd| match cursor::first_line(dd, max_line) {
-            Mv::Landed { off, speak, .. } => cursor::cursor_at(dd, off)
-                .map(|c| (c, off, present::describe(dd, speak.start, speak.end))),
+            Mv::Landed { off, speak, .. } => cursor::cursor_at(dd, off).map(|c| {
+                (
+                    c,
+                    off,
+                    present::describe_with(dd, speak.start, speak.end, Some(&pos), avail),
+                )
+            }),
             Mv::Edge(_) => None,
         });
         let Some((cur, off, items)) = placed else {
@@ -2452,16 +3087,23 @@ impl Reader {
             return;
         };
         let Some(h) = b.docs.get(doc) else { return };
-        let (role, facts, _) = h.read.with(|d| node_facts(d, id));
-        let passes = forms::passes_through(role, facts, Reason::Focus);
+        let addon = self.cmd.effective.browse.addon_input;
+        let passes = h.read.with(|d| {
+            let (role, facts, _) = node_facts(d, id);
+            focus_passes(d, id, role, facts, addon, None)
+        });
         let switched = b.active != Some(doc);
+        let doc_app = h.app;
+        let default = self.first_focus_default(doc, doc_app);
         self.web_activate(doc, fx);
         self.web_apply(
             WebEv::FocusIn {
                 doc,
                 node: id,
                 passes,
-                application: forms::is_application(role),
+                application: h.read.with(|d| in_application(d, id)),
+                default,
+                pinned: self.input_pin_for_web(doc, doc_app),
             },
             fx,
             true,
@@ -2536,13 +3178,17 @@ impl Reader {
             return;
         };
         let root = b.docs.get(doc).and_then(|h| h.read.with(WebDoc::root));
+        let app = b.docs.get(doc).map(|h| h.app);
         if let Some(root) = root {
+            let default = app.map_or(ModeDefault::Browse, |app| self.doc_mode_default(doc, app));
             self.web_activate(doc, fx);
             self.web_apply(
                 WebEv::FirstUseful {
                     doc,
                     focus: None,
                     top: root,
+                    default,
+                    pinned: app.is_some_and(|app| self.input_pin_for_web(doc, app)),
                 },
                 fx,
                 true,
@@ -2603,6 +3249,7 @@ impl Reader {
                     fx,
                     true,
                 );
+                self.web_loading_to_browse(now, fx);
             }
             Lookup::Miss | Lookup::Gone => {
                 if now.saturating_duration_since(since) < COLD_FOCUS_POLL {
@@ -2613,8 +3260,55 @@ impl Reader {
     }
 
     pub(crate) fn web_timer(&mut self, now: Instant, fx: &mut ReaderEffects) {
+        // A probe the source never answered: the key goes on with what the mirror knows.
+        let expired = self
+            .web
+            .as_mut()
+            .and_then(|b| b.click_probe.take_if(|p| now >= p.until));
+        if let Some(p) = expired {
+            self.web_quicknav_round(p.dir, Cat::CLICKABLE, p.none, now, None, fx);
+        } else if let Some(until) = self
+            .web
+            .as_ref()
+            .and_then(|b| b.click_probe.map(|p| p.until))
+        {
+            fx.push(ReaderEffect::ArmTimer(until));
+        }
         self.web_frame_focus_timer(now, fx);
         self.web_recheck_cold_focus(now, fx);
+        // A deferred Enter whose focus never joined: say so instead of staying silent.
+        if let Some(until) = self.web.as_ref().and_then(|b| b.deferred_enter) {
+            if now >= until {
+                if let Some(b) = self.web.as_mut() {
+                    b.deferred_enter = None;
+                }
+                self.say(t(M::WebCantActivate), fx);
+            } else {
+                fx.push(ReaderEffect::ArmTimer(until));
+            }
+        }
+        // An early wake keeps the hold deadline armed.
+        if let Some(until) = self.web.as_ref().and_then(|b| {
+            matches!(b.mode, WebMode::Loading { .. })
+                .then_some(b.hold_browse)
+                .flatten()
+                .map(|(_, u)| u)
+        }) && now < until
+        {
+            fx.push(ReaderEffect::ArmTimer(until));
+        }
+        // The hold of the browse grabs ran out with the focus still unresolved: leave browse mode.
+        if self.web.as_ref().is_some_and(|b| {
+            matches!(b.mode, WebMode::Loading { .. })
+                && b.hold_browse.is_some_and(|(_, until)| now >= until)
+        }) && matches!(self.mode, Mode::Browse { .. })
+        {
+            if let Some(b) = self.web.as_mut() {
+                b.hold_browse = None;
+            }
+            let cur = self.web_mode();
+            self.web_sync(cur, fx, true);
+        }
         self.web_auto_read_timer(fx);
         let Some(b) = self.web.as_mut() else { return };
         let mut sync_tabs = false;
@@ -2729,10 +3423,99 @@ impl Reader {
 
     // ---- speech ---------------------------------------------------------------------------
 
-    /// Speak items now, interrupting, with the pending mode word in front.
+    /// Move the browse cursor to a find match, speaking its line with the match focused and the
+    /// wrapped / match-count fields governed by `report.find_wrap` and `report.find_count`
+    /// (ADR-0034 §2.5, §2.8).
+    pub(crate) fn browse_find_apply(
+        &mut self,
+        doc: DocId,
+        offset: u32,
+        wrapped: bool,
+        ordinal: u32,
+        total: Option<u32>,
+        fx: &mut ReaderEffects,
+    ) {
+        let got = {
+            let Some(b) = self.web.as_ref() else {
+                return;
+            };
+            let WebMode::Browse { doc: d, .. } = b.mode else {
+                return;
+            };
+            if d != doc {
+                return;
+            }
+            let Some(h) = b.docs.get(doc) else {
+                return;
+            };
+            let max_line = b.settings.max_line;
+            let pos = pos_lookup(&self.pos_memo, b, doc);
+            let avail = self.vact_avail();
+            h.read.with(|d| {
+                let cur = cursor::cursor_at(d, offset)?;
+                Some((cur, line_items(d, max_line, offset, Some(&pos), avail)))
+            })
+        };
+        let Some((cur, mut items)) = got else {
+            return;
+        };
+        if wrapped && self.cmd.effective.report.find_wrap {
+            items.insert(0, Item::Text(t(M::FindWrapped).to_owned()));
+        }
+        if self.cmd.effective.report.find_count
+            && let Some(total) = total
+            && ordinal > 0
+            && total > 0
+        {
+            items.push(Item::Text(msg!(FindMatchCount, n = ordinal, total = total)));
+        }
+        let now = self.now;
+        if let Some(b) = self.web.as_mut() {
+            b.grace_fallback = None;
+            b.announced_change = None;
+            b.displaced = None;
+            b.armed_click = None;
+            b.entry_wait = None;
+        }
+        self.web_set_cursor(doc, cur, offset, now);
+        self.web_speak(&items, fx);
+        self.web_sync_pass_grabs(fx);
+        self.note_cursor_sig();
+        fx.push(ReaderEffect::ArmTimer(now + SCROLL_DEBOUNCE));
+    }
+
+    /// Speak items now, interrupting, with the pending mode word in front and its cue after.
     pub(super) fn web_speak(&mut self, items: &[Item], fx: &mut ReaderEffects) {
-        let word = self.web_take_word();
-        if items.is_empty() && word.is_none() {
+        self.web_speak_indented(items, None, fx);
+    }
+
+    /// Speak items with an optional indentation report (phrase in front, tone after).
+    fn web_speak_indented(
+        &mut self,
+        items: &[Item],
+        notice: Option<&crate::feedback::IndentNotice>,
+        fx: &mut ReaderEffects,
+    ) {
+        let ann = self.web_take_announce();
+        let word = ann.and_then(|a| a.word);
+        let cue = ann.and_then(|a| a.cue);
+        let phrase = notice.and_then(|n| n.phrase.clone());
+        let notice_cue = notice.and_then(|n| n.cue);
+        // MF-9: `report.actions_hint = "cue"` plays the actions earcon once per line that
+        // carries the hint field, and no words; `off` is silent; `word` keeps the field.
+        let actions_cue = (self.cmd.effective.report.actions_hint
+            == gorca_config::ActionsHint::Cue
+            && items.iter().any(|i| matches!(i, Item::Actions(_))))
+        .then_some(gorca_output_api::CueId::Actions);
+        let shown = self.report_items(items);
+        let has_speech = !shown.is_empty() || word.is_some() || phrase.is_some();
+        if !has_speech {
+            // Cue-only mode word and/or indentation tone: one cue per step (AC1).
+            if let Some(c) =
+                crate::feedback::coalesce_cue(cue.into_iter().chain(notice_cue).chain(actions_cue))
+            {
+                fx.push(ReaderEffect::Cue(c));
+            }
             return;
         }
         let id = self.utt_id();
@@ -2744,12 +3527,25 @@ impl Reader {
             u.segments
                 .push(Segment::new(Arc::from(w), SegmentKind::Text));
         }
+        if let Some(p) = phrase {
+            u.segments
+                .push(Segment::new(Arc::from(p), SegmentKind::Said));
+        }
         u.segments
-            .extend(present::segments(items, self.verbalize_opts()));
+            .extend(present::segments(&shown, &self.verbalize_opts()));
         if !self.cmd.effective.browse.description_pause {
             present::strip_pause(&mut u);
         }
+        let cap = self.capital_cue(&u);
         fx.push(ReaderEffect::Speak(SpeechIntent { utterance: u }));
+        if let Some(c) = crate::feedback::coalesce_cue(
+            cue.into_iter()
+                .chain(cap)
+                .chain(notice_cue)
+                .chain(actions_cue),
+        ) {
+            fx.push(ReaderEffect::Cue(c));
+        }
     }
 
     // ---- commands -------------------------------------------------------------------------
@@ -2780,13 +3576,21 @@ impl Reader {
         now: Instant,
         fx: &mut ReaderEffects,
     ) {
+        // ADR-0032 UP-4: gorca+Space in a pinned scope suspends or resumes the pin; it never
+        // toggles the web mode there.
+        if c == CoreCmd::BrowseToggle && self.input_pin_suspend_toggle(fx) {
+            return;
+        }
         if let Some(b) = self.web.as_mut() {
-            b.grace_fallback = None;
+            // Enter keeps the fallback: it waits for the cursor to join the focused node.
             if c != CoreCmd::BrowseActivate {
+                b.grace_fallback = None;
                 b.announced_change = None;
             }
         }
         self.browse_command_inner(c, rep, now, fx);
+        // The cursor may have left the container of an active pass set: the keys come back now.
+        self.web_sync_pass_grabs(fx);
         // Any command but Enter is the user moving or reading: a displacement mark is spent.
         if c != CoreCmd::BrowseActivate
             && let Some(b) = self.web.as_mut()
@@ -2821,6 +3625,12 @@ impl Reader {
             self.web_tab(Dir::Prev, fx);
         } else if c == CoreCmd::BrowseNativeSelectionToggle {
             self.web_native_selection_toggle(fx);
+        } else if c == CoreCmd::BrowseCopy {
+            self.web_copy_cmd(false, fx);
+        } else if c == CoreCmd::BrowseCopyAsText {
+            self.web_copy_cmd(true, fx);
+        } else if c == CoreCmd::BrowseElementsList {
+            self.elements_list(fx);
         } else if c == CoreCmd::BrowseSingleLetterToggle {
             self.web_single_letter_toggle(fx);
         } else if matches!(
@@ -2922,6 +3732,7 @@ impl Reader {
 
     /// Speak the mode word and the line at the cursor.
     fn web_speak_line_here(&mut self, fx: &mut ReaderEffects) {
+        let avail = self.vact_avail();
         let Some(b) = self.web.as_ref() else { return };
         let WebMode::Browse { doc, cur, .. } = b.mode else {
             self.web_speak(&[], fx);
@@ -2930,9 +3741,10 @@ impl Reader {
         let Some(h) = b.docs.get(doc) else { return };
         let max_line = b.settings.max_line;
         let last = b.last_off;
+        let pos = pos_lookup(&self.pos_memo, b, doc);
         let items = h.read.with(|d| {
             let off = cursor::offset_of(d, cur).unwrap_or(last);
-            line_items(d, max_line, off)
+            line_items(d, max_line, off, Some(&pos), avail)
         });
         self.web_speak(&items, fx);
     }
@@ -2941,6 +3753,25 @@ impl Reader {
         let Some((doc, cur, _)) = self.browse_ctx(fx) else {
             return;
         };
+        // The cursor is at the top of the page only because the focused node is not mirrored
+        // yet: Enter is meant for that node. Wait for the mirror (bounded), then activate.
+        if let Some(b) = self.web.as_mut()
+            && b.grace_fallback
+                .is_some_and(|g| g.doc == doc && g.root == cur.node)
+        {
+            let until = self.now + DEFERRED_ENTER;
+            b.deferred_enter = Some(until);
+            fx.push(ReaderEffect::ArmTimer(until));
+            tracing::debug!(
+                target: "gorca_core::browse",
+                what = "enter",
+                outcome = "deferred_until_the_focus_is_mirrored",
+            );
+            return;
+        }
+        if self.vact_enter_primary(doc, cur.node, fx) {
+            return;
+        }
         if let Some(b) = self.web.as_ref() {
             tracing::debug!(
                 target: "gorca_phase",
@@ -2963,7 +3794,7 @@ impl Reader {
                     && a == s
                 {
                     b.announced_change = None;
-                    armed_name = Some(s.name.clone());
+                    armed_name = Some(s.observed.clone());
                 } else {
                     b.armed_click = sig.filter(|s| armed.as_ref().is_none_or(|a| a.role == s.role));
                     tracing::debug!(
@@ -2986,8 +3817,10 @@ impl Reader {
             let matches = self.now.saturating_duration_since(a.at) <= super::ANNOUNCE_WINDOW
                 && b.docs.get(doc).is_some_and(|h| {
                     h.read.with(|dd| {
-                        dd.node(a.node)
-                            .is_some_and(|v| v.name == Some(&*a.name) && v.role == a.role)
+                        dd.node(a.node).is_some_and(|v| {
+                            v.data.and_then(|m| m.observed_name.as_deref()) == Some(&*a.name)
+                                && v.role == a.role
+                        })
                     })
                 });
             if !matches {
@@ -2998,12 +3831,9 @@ impl Reader {
         let Some(b) = self.web.as_ref() else { return };
         let Some(h) = b.docs.get(doc) else { return };
         let target = h.read.with(|d| {
-            let n = up_to(
-                d,
-                cur.node,
-                Cat::LINK | Cat::FORM_FIELD | Cat::CLICKABLE | Cat::FOCUSABLE,
-                8,
-            )?;
+            // The document is focusable, but a click on it is a click on nothing: Enter on a
+            // cursor that is not inside a control does nothing (it is logged, `enter` trace).
+            let n = activation_target(d, cur.node)?;
             let (role, facts, toggles) = node_facts(d, n);
             let toggle_button =
                 entry_at(d, n).is_some_and(|e| e.sem.press != gorca_model::sem::Press::NotToggle);
@@ -3064,6 +3894,7 @@ impl Reader {
                 // The click focuses a check box: its focus speech would announce the state it
                 // had before the click. The new state is what the user wants to hear.
                 b.click_target = checkable.then_some((node, self.now));
+                b.click_pending = Some((node, self.now));
             }
             fx.push(ReaderEffect::Web(WebEffect::Act {
                 doc,
@@ -3080,24 +3911,22 @@ impl Reader {
     fn click_sig(&self, doc: DocId, cursor: DocNodeId) -> Option<super::ArmedClick> {
         let h = self.web.as_ref()?.docs.get(doc)?;
         h.read.with(|d| {
-            let target = up_to(
-                d,
-                cursor,
-                Cat::LINK | Cat::FORM_FIELD | Cat::CLICKABLE | Cat::FOCUSABLE,
-                8,
-            )?;
+            let target = activation_target(d, cursor)?;
             let (role, _, toggles) = node_facts(d, target);
             Some(super::ArmedClick {
                 cursor,
                 target,
                 role,
                 name: d.node(target).and_then(|v| v.name).map(Arc::from),
+                observed: d
+                    .node(target)
+                    .and_then(|v| v.data.and_then(|m| m.observed_name.clone())),
                 toggles,
             })
         })
     }
 
-    pub(super) fn web_set_cursor(&mut self, doc: DocId, cur: WebCursor, off: u32, now: Instant) {
+    pub(crate) fn web_set_cursor(&mut self, doc: DocId, cur: WebCursor, off: u32, now: Instant) {
         let Some(b) = self.web.as_mut() else { return };
         if let WebMode::Browse { cur: c, .. } = &mut b.mode {
             *c = cur;
@@ -3140,6 +3969,8 @@ impl Reader {
         let last = b.last_off;
         let page = b.settings.lines_per_page;
         let sel_now = b.sel;
+        let avail = self.vact_avail();
+        let pos = pos_lookup(&self.pos_memo, b, doc);
         let outcome = h.read.with(|d| {
             let at = cursor::offset_of(d, cur).unwrap_or_else(|| last.min(d.text_len()));
             // A selection that ended on the last character of a line (End, Ctrl+A) has its
@@ -3175,16 +4006,27 @@ impl Reader {
                     let Some(cur) = cursor::cursor_at(d, off) else {
                         return Outcome::Nothing;
                     };
+                    let line = matches!(kind, Kind::Line)
+                        .then(|| crate::speakable::text_in(d, speak.start, speak.end));
                     let items = match kind {
                         Kind::Char if blank => vec![Item::Text(t(M::WebBlank).to_owned())],
-                        Kind::Char => single_char(d, &speak, Some(off0)),
-                        Kind::Word => trim_items(present::describe_from(
+                        Kind::Char => single_char_with(d, &speak, Some(off0), Some(&pos), avail),
+                        Kind::Word => trim_items(present::describe_from_with(
                             d,
                             speak.start,
                             speak.end,
                             Some(off0),
+                            Some(&pos),
+                            avail,
                         )),
-                        Kind::Line => present::describe_from(d, speak.start, speak.end, Some(off0)),
+                        Kind::Line => present::describe_from_with(
+                            d,
+                            speak.start,
+                            speak.end,
+                            Some(off0),
+                            Some(&pos),
+                            avail,
+                        ),
                     };
                     let active = if select && matches!(mv_kind, Move::LineEnd) {
                         off.saturating_add(1)
@@ -3204,6 +4046,7 @@ impl Reader {
                         from: off0,
                         items,
                         span,
+                        line,
                     }
                 }
             }
@@ -3216,6 +4059,7 @@ impl Reader {
                 from,
                 items,
                 span,
+                line,
             } => {
                 let anchor = self
                     .web
@@ -3247,7 +4091,10 @@ impl Reader {
                     );
                     self.web_sel_changed(now, fx);
                 } else {
-                    self.web_speak(&items, fx);
+                    let notice = line
+                        .as_deref()
+                        .and_then(|l| self.indent_for_focus(crate::feedback::IndentSource::Web, l));
+                    self.web_speak_indented(&items, notice.as_ref(), fx);
                 }
                 fx.push(ReaderEffect::ArmTimer(now + SCROLL_DEBOUNCE));
             }
@@ -3524,14 +4371,16 @@ impl Reader {
     /// Offer Tab to the key grab only in the directions that have a target; one grab-set update
     /// when that changes (the cursor settled, 150 ms after the last move).
     fn web_sync_tab_grabs(&mut self, fx: &mut ReaderEffects) {
-        if !matches!(self.mode, Mode::Browse { .. }) {
-            return;
+        if matches!(self.mode, Mode::Browse { .. }) {
+            let now_avail = self.web_tab_targets();
+            if let Some(b) = self.web.as_ref()
+                && b.tab_grab.get() != now_avail
+            {
+                fx.push(ReaderEffect::SetGrabSet(self.current_grabs()));
+            }
         }
-        let now_avail = self.web_tab_targets();
-        let Some(b) = self.web.as_ref() else { return };
-        if b.tab_grab.get() != now_avail {
-            fx.push(ReaderEffect::SetGrabSet(self.current_grabs()));
-        }
+        // The add-on's pass keys follow the same events (ADR-0032 PK-6).
+        self.web_sync_pass_grabs(fx);
     }
 
     /// Tab / Shift+Tab in browse mode (D-2, NVDA `_tabOverride`): focus the next (previous)
@@ -3572,10 +4421,11 @@ impl Reader {
         }
     }
 
-    /// gorca+Shift+F10: switch between "page selection" (the page's own selection follows the
-    /// virtual one, the browser's Ctrl+C copies it) and "virtual selection" (the page is left
-    /// alone). Switching to the page selection first asks the document whether it can select at
-    /// all, and says "page selection" only when it can (ADR-0021 S-4).
+    /// gorca+Shift+F10: switch between the native selection (the page's own selection follows
+    /// the virtual one, the browser's Ctrl+C copies it) and the virtual selection (the page is
+    /// left alone, gorca copies the projection). Switching to native first asks the document
+    /// whether it can select at all, and says "native selection" only when it can (ADR-0021 S-4,
+    /// ADR-0034 §2.6).
     fn web_native_selection_toggle(&mut self, fx: &mut ReaderEffects) {
         let Some(b) = self.web.as_ref() else { return };
         let WebMode::Browse { doc, .. } = b.mode else {
@@ -3585,9 +4435,15 @@ impl Reader {
         if b.model == SelectionModel::Native {
             if let Some(b) = self.web.as_mut() {
                 b.model = SelectionModel::Virtual;
+                b.model_toggled = true;
                 b.sel_due = None;
             }
+            self.clipboard.clear_native_copy();
             self.web_native_clear(fx);
+            self.refresh_open_gates();
+            if matches!(self.mode, Mode::Browse { .. }) {
+                fx.push(ReaderEffect::SetGrabSet(self.current_grabs()));
+            }
             self.say(t(M::WebNativeSelectionOff), fx);
             return;
         }
@@ -3606,6 +4462,54 @@ impl Reader {
             act: DocAction::ClearSelection,
             req,
         }));
+    }
+
+    /// `browse.copy` (gated Ctrl+C) and `browse.copy_as_text` (virtual copy in either model):
+    /// project the selected range and put it on the one clipboard queue (ADR-0034 §2.6).
+    fn web_copy_cmd(&mut self, force_virtual: bool, fx: &mut ReaderEffects) {
+        if !force_virtual && !self.virtual_copy_gate_open() {
+            // Ctrl+C while the gate is closed belongs to the browser (native selection, or the
+            // page was left): a stale grab set must not copy gorca's range behind its back.
+            return;
+        }
+        let Some(b) = self.web.as_ref() else {
+            self.say(t(M::WebBrowseUnavailable), fx);
+            return;
+        };
+        let WebMode::Browse { doc, .. } = b.mode else {
+            self.say(t(M::WebBrowseUnavailable), fx);
+            return;
+        };
+        let Some(h) = b.docs.get(doc) else {
+            self.say(t(M::WebBrowseUnavailable), fx);
+            return;
+        };
+        let Some((a, e)) = b.sel else {
+            self.say(t(M::TextNoSelection), fx);
+            return;
+        };
+        let (lo, hi) = (a.min(e), a.max(e));
+        if lo >= hi {
+            self.say(t(M::TextNoSelection), fx);
+            return;
+        }
+        let proj = h.read.with(|d| super::copy::project(d, lo, hi));
+        if proj.too_large {
+            self.say_error(t(M::ClipboardCopyFailed), fx);
+            return;
+        }
+        if proj.text.is_empty() {
+            if proj.empty_kind() == Some(true) {
+                self.say_error(t(M::ClipboardNothingToCopy), fx);
+            } else {
+                self.say(t(M::TextNoSelection), fx);
+            }
+            return;
+        }
+        match crate::clipboard::ClipText::new(proj.text) {
+            Ok(text) => self.clipboard_write(text, fx),
+            Err(_) => self.say_error(t(M::ClipboardCopyFailed), fx),
+        }
     }
 
     /// A notice about the page selection, spoken once per selection burst.
@@ -3629,11 +4533,14 @@ impl Reader {
         if b.mode.doc() != Some(doc) {
             return;
         }
+        let mut became_native = false;
         match b.sync {
             NativeSync::Probing { req: r } if r == req => {
                 b.sync = NativeSync::Idle;
                 if matches!(outcome, SelOutcome::Done | SelOutcome::Approximate) {
                     b.model = SelectionModel::Native;
+                    b.model_toggled = true;
+                    became_native = true;
                     let has_sel = b.sel.is_some();
                     if has_sel {
                         self.web_mirror_selection(fx);
@@ -3657,6 +4564,12 @@ impl Reader {
                 }
             }
             NativeSync::Idle | NativeSync::Pending { .. } | NativeSync::Probing { .. } => {}
+        }
+        if became_native {
+            self.refresh_open_gates();
+            if matches!(self.mode, Mode::Browse { .. }) {
+                fx.push(ReaderEffect::SetGrabSet(self.current_grabs()));
+            }
         }
     }
 
@@ -3688,6 +4601,8 @@ impl Reader {
         let Some(h) = b.docs.get(doc) else { return };
         let max_line = b.settings.max_line;
         let last = b.last_off;
+        let avail = self.vact_avail();
+        let pos = pos_lookup(&self.pos_memo, b, doc);
         let out = h.read.with(|d| {
             let from = cursor::offset_of(d, cur).unwrap_or_else(|| last.min(d.text_len()));
             let Some(c) = up_to(d, cur.node, Cat::CONTAINER, 64) else {
@@ -3702,7 +4617,14 @@ impl Reader {
                         Some(cu) => Out::To(
                             cu,
                             off,
-                            present::describe_from(d, speak.start, speak.end, Some(from)),
+                            present::describe_from_with(
+                                d,
+                                speak.start,
+                                speak.end,
+                                Some(from),
+                                Some(&pos),
+                                avail,
+                            ),
                         ),
                         None => Out::NoContainer,
                     },
@@ -3713,7 +4635,11 @@ impl Reader {
                     return Out::NoContainer;
                 };
                 match cursor::cursor_at(d, off) {
-                    Some(cu) => Out::To(cu, off, present::describe_node_from(d, c, Some(from))),
+                    Some(cu) => Out::To(
+                        cu,
+                        off,
+                        present::describe_node_from_with(d, c, Some(from), Some(&pos), avail),
+                    ),
                     None => Out::NoContainer,
                 }
             }
@@ -3738,6 +4664,8 @@ impl Reader {
         let Some(h) = b.docs.get(doc) else { return };
         let max_line = b.settings.max_line;
         let last = b.last_off;
+        let avail = self.vact_avail();
+        let pos = pos_lookup(&self.pos_memo, b, doc);
         let found = h.read.with(|d| {
             let from = cursor::offset_of(d, cur).unwrap_or_else(|| last.min(d.text_len()));
             let link_line = |r: &std::ops::Range<u32>| -> bool {
@@ -3759,7 +4687,14 @@ impl Reader {
                             return Some((
                                 cu,
                                 off,
-                                present::describe_from(d, speak.start, speak.end, Some(from)),
+                                present::describe_from_with(
+                                    d,
+                                    speak.start,
+                                    speak.end,
+                                    Some(from),
+                                    Some(&pos),
+                                    avail,
+                                ),
                             ));
                         }
                         at = off;
@@ -3779,12 +4714,121 @@ impl Reader {
     }
 
     fn web_quicknav(&mut self, dir: Dir, cat: Cat, none: M, now: Instant, fx: &mut ReaderEffects) {
+        // A newer key supersedes a probe still in flight.
+        if let Some(b) = self.web.as_mut() {
+            b.click_probe = None;
+            b.probe_busy = false;
+        }
+        self.web_quicknav_round(dir, cat, none, now, Some(now), fx);
+    }
+
+    /// The nodes ahead of `from` whose click handler is not known yet (paragraphs and headings:
+    /// the build leaves their action unread), nearest first, up to the next known owner.
+    fn lazy_candidates(
+        d: &WebDoc,
+        doc: DocId,
+        from: DocNodeId,
+        dir: Dir,
+        none: &std::collections::HashSet<(DocId, DocNodeId)>,
+    ) -> Vec<DocNodeId> {
+        let known = match dir {
+            Dir::Next => d.next(from, Cat::CLICKABLE),
+            Dir::Prev => prev_match(d, from, Cat::CLICKABLE, None),
+        };
+        let mut out = Vec::new();
+        let mut at = from;
+        while out.len() < PROBE_BATCH {
+            let c = match dir {
+                Dir::Next => d.next(at, Cat::ACTION_UNKNOWN),
+                Dir::Prev => d.prev(at, Cat::ACTION_UNKNOWN),
+            };
+            let Some(c) = c else { break };
+            if let Some(k) = known {
+                let beyond = matches!(
+                    (dir, d.cmp_order(c, k)),
+                    (
+                        Dir::Next,
+                        Some(std::cmp::Ordering::Greater | std::cmp::Ordering::Equal)
+                    ) | (
+                        Dir::Prev,
+                        Some(std::cmp::Ordering::Less | std::cmp::Ordering::Equal)
+                    )
+                );
+                if beyond {
+                    break;
+                }
+            }
+            if !none.contains(&(doc, c)) {
+                out.push(c);
+            }
+            at = c;
+        }
+        out
+    }
+
+    fn web_quicknav_round(
+        &mut self,
+        dir: Dir,
+        cat: Cat,
+        none: M,
+        now: Instant,
+        probing_since: Option<Instant>,
+        fx: &mut ReaderEffects,
+    ) {
         let Some((doc, cur, _)) = self.browse_ctx(fx) else {
             return;
         };
+        // NVDA's clickable navigation matches the click action of any node. The action of
+        // paragraphs and headings is not read in the build (they are the bulk of a text page):
+        // the ones between the cursor and the next known owner are read now, with a deadline.
+        if cat == Cat::CLICKABLE
+            && let Some(started) =
+                probing_since.filter(|s| now.saturating_duration_since(*s) < PROBE_SCAN)
+        {
+            let ahead = self
+                .web
+                .as_ref()
+                .and_then(|b| {
+                    b.docs.get(doc).map(|h| {
+                        h.read
+                            .with(|d| Self::lazy_candidates(d, doc, cur.node, dir, &b.probed_none))
+                    })
+                })
+                .unwrap_or_default();
+            if !ahead.is_empty()
+                && let Some(b) = self.web.as_mut()
+            {
+                b.probe_req += 1;
+                let req = b.probe_req;
+                // A press that takes long gets a short "still working" cue, never words and never
+                // a partial result.
+                if !b.probe_busy && now.saturating_duration_since(started) >= PROBE_BUSY {
+                    b.probe_busy = true;
+                    fx.push(ReaderEffect::Cue(gorca_output_api::CueId::Busy));
+                }
+                let until = now + PROBE_WAIT;
+                b.click_probe = Some(super::ClickProbe {
+                    req,
+                    doc,
+                    dir,
+                    none,
+                    started,
+                    until,
+                });
+                fx.push(ReaderEffect::Web(WebEffect::ProbeActions {
+                    doc,
+                    nodes: ahead,
+                    req,
+                }));
+                fx.push(ReaderEffect::ArmTimer(until));
+                return;
+            }
+        }
         let Some(b) = self.web.as_ref() else { return };
         let Some(h) = b.docs.get(doc) else { return };
         let last = b.last_off;
+        let avail = self.vact_avail();
+        let pos = pos_lookup(&self.pos_memo, b, doc);
         let found = h.read.with(|d| {
             let from = Some(cursor::offset_of(d, cur).unwrap_or_else(|| last.min(d.text_len())));
             // A modal dialog confines the keys while the cursor is inside it (ADR-0003 11).
@@ -3798,14 +4842,18 @@ impl Reader {
             }?;
             let off = cursor::content_start(d, target)?;
             let cur = cursor::cursor_at(d, off)?;
-            Some((cur, off, present::describe_node_from(d, target, from)))
+            Some((
+                cur,
+                off,
+                present::describe_node_from_with(d, target, from, Some(&pos), avail),
+            ))
         });
         if let Some((cur, off, items)) = found {
             self.web_set_cursor(doc, cur, off, now);
             self.web_speak(&items, fx);
             fx.push(ReaderEffect::ArmTimer(now + SCROLL_DEBOUNCE));
         } else {
-            self.say(t(none), fx);
+            self.say_error(t(none), fx);
         }
     }
 }
