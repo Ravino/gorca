@@ -63,12 +63,17 @@ pub struct ParsedAttrs<'a> {
     pub explicit_name: Option<&'a str>,
     /// Blink's `pressed` is exported next to the state; Gecko too.
     pub pressed: Option<&'a str>,
+    /// The engine's default action name, read from the `Action` interface by the document
+    /// source (`click`, `clickAncestor`, `press`, `jump`). Synthetic, like `error-text`.
+    pub default_action: Option<&'a str>,
+    /// `true`: an ancestor is an editing host (set by the document source). Synthetic.
+    pub editable_inside: Option<&'a str>,
 }
 
 /// Every attribute name [`ParsedAttrs::parse`] reads. A connector keeps only these from a
 /// `GetAttributes` reply (the app's attribute map is untrusted and can be large); a test checks
 /// that the list and the parser agree.
-pub const WANTED_ATTRS: [&str; 40] = [
+pub const WANTED_ATTRS: [&str; 42] = [
     "xml-roles",
     "tag",
     "toolkit",
@@ -109,6 +114,8 @@ pub const WANTED_ATTRS: [&str; 40] = [
     "name-from",
     "explicit-name",
     "pressed",
+    "default-action",
+    "editable-inside",
 ];
 
 /// True when the normaliser reads the attribute `name` ([`WANTED_ATTRS`]).
@@ -162,6 +169,8 @@ impl<'a> ParsedAttrs<'a> {
                 "name-from" => &mut a.name_from,
                 "explicit-name" => &mut a.explicit_name,
                 "pressed" => &mut a.pressed,
+                "default-action" => &mut a.default_action,
+                "editable-inside" => &mut a.editable_inside,
                 _ => continue,
             };
             if slot.is_none() {
@@ -998,5 +1007,37 @@ mod tests {
         names.dedup();
         assert_eq!(names, before, "sorted, no duplicates");
         assert!(names.iter().all(|n| n.starts_with("aria-")));
+    }
+}
+
+/// Whether the engine's default action name says the node owns a click handler. Only `click`
+/// does: `clickAncestor` is a descendant of an owner (the owner is the one to announce and to
+/// activate), `press` is a button and `jump` a link (their roles already say so).
+pub fn owns_click(default_action: Option<&str>) -> bool {
+    default_action == Some("click")
+}
+
+/// The value the document source gives `default-action` for a node whose action is read on
+/// demand.
+pub fn action_lazy(default_action: Option<&str>) -> bool {
+    default_action == Some("lazy")
+}
+
+/// The value the document source gives `default-action` when the read did not finish.
+pub fn action_unread(default_action: Option<&str>) -> bool {
+    default_action == Some("unread")
+}
+
+#[cfg(test)]
+mod click_tests {
+    use super::*;
+
+    #[test]
+    fn only_the_click_action_name_marks_a_click_owner() {
+        assert!(owns_click(Some("click")));
+        for n in ["clickAncestor", "press", "jump", "activate", "", "Click"] {
+            assert!(!owns_click(Some(n)), "{n}");
+        }
+        assert!(!owns_click(None));
     }
 }
