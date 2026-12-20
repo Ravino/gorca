@@ -17,9 +17,17 @@
 //! of the window after the switcher), `refs/gnome-shell/js/ui/barLevel.js` and `slider.js`
 //! (levels run 0..1), `refs/gnome-shell/js/ui/osdWindow.js` (the OSD is a level bar).
 
+use std::sync::Arc;
+
 use gorca_ext_api::i18n;
-use gorca_ext_api::{Hooks, PolicyMoment, PolicyVerdict, PolicyView, export_extension};
+use gorca_ext_api::{
+    Hooks, ListActRequest, ListEffect, ListPageReply, ListPageRequest, ListSourceInfo, Notice,
+    PolicyMoment, PolicyVerdict, PolicyView, export_extension,
+};
 pub use gorca_ext_api::{Range, Segment, SegmentKind};
+
+pub mod notifications;
+pub use notifications::{Banner, NotificationHistory, Record, SOURCE_NAME, SharedHistory};
 
 /// The extension name: the namespace of its message catalog.
 pub const NAME: &str = "ext-gnome-shell";
@@ -246,9 +254,26 @@ pub fn decide(f: &Facts<'_>) -> Verdict {
     }
 }
 
-/// The same policy through the extension API: the component the host loads.
+/// The same policy through the extension API: the component the host loads. The extension value
+/// also owns the in-memory notification history (newest first, no persistence).
 #[derive(Debug, Default)]
-pub struct ShellExtension;
+pub struct ShellExtension {
+    history: SharedHistory,
+}
+
+impl ShellExtension {
+    /// A fresh extension value with an empty history.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The in-memory notification history (tests and the native adapter).
+    #[must_use]
+    pub fn history(&self) -> SharedHistory {
+        Arc::clone(&self.history)
+    }
+}
 
 impl Hooks for ShellExtension {
     fn policy(&mut self, f: &PolicyView) -> PolicyVerdict {
@@ -272,6 +297,24 @@ impl Hooks for ShellExtension {
             Verdict::Say(s) => PolicyVerdict::Say(s),
             Verdict::Notice => PolicyVerdict::Notice,
         }
+    }
+
+    fn notice(&mut self, n: &Notice) {
+        let _ = self
+            .history
+            .record_notice(n.role, n.app_name.as_deref(), &n.texts);
+    }
+
+    fn list_sources(&mut self) -> Vec<ListSourceInfo> {
+        self.history.sources()
+    }
+
+    fn list_page(&mut self, req: &ListPageRequest) -> ListPageReply {
+        self.history.page(req)
+    }
+
+    fn list_act(&mut self, req: &ListActRequest) -> Vec<ListEffect> {
+        self.history.act(req)
     }
 }
 
@@ -439,7 +482,7 @@ mod tests {
     #[test]
     fn the_policy_hook_speaks_the_same_verdicts_as_the_table() {
         use gorca_ext_api::role as Role;
-        let mut e = ShellExtension;
+        let mut e = ShellExtension::default();
         assert_eq!(
             e.policy(&pf(PolicyMoment::Focus, Role::WINDOW, Some("Main"), None)),
             PolicyVerdict::Silence
