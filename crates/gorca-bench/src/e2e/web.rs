@@ -106,6 +106,29 @@ pub(super) fn gate_open(host: &HostEnv, id: &str, out: &mut RunOut) -> Result<bo
 }
 
 // ---------------------------------------------------------------------------------------------
+/// The Unicode scalar a key press produces, as Mutter's KeyboardMonitor `KeyEvent` carries it
+/// (`unichar`). Printable ASCII and Unicode keysyms map directly; Ctrl/Alt chords never type
+/// text; Shift on a lowercase letter keysym yields the uppercase scalar.
+fn press_unichar(sym: u32, state: u32) -> u32 {
+    const SHIFT: u32 = 0x01;
+    const CTRL: u32 = 0x04;
+    const ALT: u32 = 0x08;
+    if state & (CTRL | ALT) != 0 {
+        return 0;
+    }
+    if (0x0100_0000..0x0110_0000).contains(&sym) {
+        return sym & 0x00ff_ffff;
+    }
+    if !(0x20..=0x7e).contains(&sym) {
+        return 0;
+    }
+    if state & SHIFT != 0 && (u32::from(b'a')..=u32::from(b'z')).contains(&sym) {
+        sym - 0x20
+    } else {
+        sym
+    }
+}
+
 // The private Firefox
 
 const USER_JS: &str = r#"
@@ -826,11 +849,12 @@ impl Web {
         if matches!(k.sym, 0xff1b | 0xff0d | 0xff09 | 0x20) {
             self.unsettled = true;
         }
+        let uni = press_unichar(k.sym, state);
         let m = self.rig.mutter.as_mut().context("no mutter")?;
         self.ty.t_ms += 12;
-        let down = m.key_ex(k.code, k.sym, state, false, self.ty.t_ms)?;
+        let down = m.key_text(k.code, k.sym, uni, state, false, self.ty.t_ms)?;
         self.ty.t_ms += 3;
-        m.key_ex(k.code, k.sym, state, true, self.ty.t_ms)?;
+        m.key_text(k.code, k.sym, uni, state, true, self.ty.t_ms)?;
         Ok((down.t_emit_ns, down.consumed))
     }
 
