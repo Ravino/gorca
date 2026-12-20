@@ -19,6 +19,7 @@ pub mod desktop;
 pub mod deviations;
 pub mod diff;
 pub mod edit;
+pub mod position;
 /// The IR records live in `gorca-present-ir` (no runtime), re-exported here.
 pub use gorca_present_ir as ir;
 pub mod render;
@@ -40,5 +41,9 @@ pub use ir::{
     Arg, ArgVal, Content, ExtKindError, ExtKinds, ExtNs, ExtRef, Field, FieldFlags, FieldKind,
     FlatSpan, IrFlags, LangId, LangTags, Origin, PRES_IR_VERSION, PresIr, Reason, Redacted, RowId,
 };
-pub use render::{RenderOpts, Token, TokenText, render, render_kinds};
+pub use position::{
+    ListExtent, PosAnswer, PosWords, ROW_POSITION, SetFacts, SetIndex, declared_consistent,
+    entry_count, list_extent, resolve_position, span_consistent,
+};
+pub use render::{RenderOpts, Token, TokenText, render, render_fields, render_kinds};
 pub use zone::{plain_text_role, review_role_word, role_word_of};
