@@ -178,6 +178,14 @@ bitflags! {
         /// box, and the text must stay unspoken, unlogged and unmirrored. Every sink asks the one
         /// helper (`gorca_present::is_secret_entry`, `gorca_model::is_secret_node`).
         const SECRET = 1 << 21;
+        /// The node owns a click handler: the engine's default action name is `click` (Gecko and
+        /// Blink alike; a link says `jump`, a button `press`, and a descendant of a click owner
+        /// `clickAncestor`, which is not this). A fact of the action name, not of the states.
+        const CLICKABLE = 1 << 22;
+        /// Whether the node owns a click handler is not known yet and is read on demand (the
+        /// quick navigation to the next clickable asks for the paragraphs and headings ahead):
+        /// the document source leaves their action unread on purpose, which is not "none".
+        const ACTION_UNKNOWN = 1 << 23;
     }
 }
 
@@ -211,7 +219,7 @@ pub struct GridPos {
 }
 
 /// Live-region properties. An absent `Live` (the `Option` in `Semantics`) means `off`.
-#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
 pub struct Live {
     pub politeness: Politeness,
     pub atomic: bool,

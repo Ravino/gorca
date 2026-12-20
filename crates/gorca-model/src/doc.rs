@@ -139,7 +139,12 @@ pub enum TextEdit {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum DocHint {
-    RouteChanged { url: Arc<str> },
+    /// The document's URL for the navigation `nav_id` (responses from an older navigation
+    /// must be ignored).
+    RouteChanged {
+        url: Arc<str>,
+        nav_id: u64,
+    },
     Scrolled,
     Visited(SrcNodeId),
 }
