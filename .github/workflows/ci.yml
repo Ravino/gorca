@@ -1,0 +1,195 @@
+# gorca GitHub Actions CI and tagged release builds.
+#
+# No repository secrets are used. The release job uses the automatic GITHUB_TOKEN with
+# `contents: write` only on `v*` tag pushes to attach the built tarball and checksum to a
+# GitHub Release. Nothing is pushed to any branch or tag by this workflow.
+#
+# Runner requirements (ubuntu-latest, x86_64 Linux, no desktop session):
+#   - Rust 1.99.1 (pinned here to the MSRV toolchain used for the accepted gates; a moving
+#     rustup stable enables new clippy lints) with rustfmt, clippy, the wasm32-wasip2 target
+#     and the x86_64-unknown-linux-musl target.
+#   - clang + lld (`.cargo/config.toml` links with clang and -fuse-ld=lld), musl-tools and
+#     upx-ucl (portable static-musl + UPX release binary), dbus-daemon (Debian/Ubuntu package
+#     `dbus`) for the private test buses, git, tar, gzip, coreutils. gorca-diag compiles
+#     vendored static zstd, so pkg-config/libzstd-dev are not needed. `tools/release/ci-env.sh`
+#     verifies these before any job runs and unsets desktop/bus variables so no test can reach
+#     a live session.
+#   - The workspace tests start their own private dbus-daemon/socket fixtures; no live
+#     desktop, GNOME Shell, speech-dispatcher, PipeWire or a11y bus is needed.
+#   - `GIT_DEPTH: "0"` / `fetch-depth: 0`: full history is needed for version stamping and
+#     the release audit.
+#
+# The full-history pre-publish audit should be run locally before pushing a release candidate
+# (docs/release/process.md). The tree audit here runs with `--no-history` on purpose: the
+# public history predates this workflow and is never rewritten.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+
+env:
+  RUSTUP_TOOLCHAIN: "1.99.1"
+  CARGO_HOME: ${{ github.workspace }}/.ci-cache/cargo
+  CARGO_TARGET_DIR: ${{ github.workspace }}/.ci-cache/target
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_RELEASE_DEBUG: "0"
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: Check (fmt, clippy, rules, tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install system packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            build-essential clang lld musl-tools upx-ucl \
+            git dbus tar gzip coreutils ca-certificates
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal
+          rustup component add --toolchain 1.99.1 rustfmt clippy
+          rustup target add --toolchain 1.99.1 wasm32-wasip2 x86_64-unknown-linux-musl
+          rustup default 1.99.1
+
+      - name: Cache cargo registry and target
+        uses: actions/cache@v4
+        with:
+          path: |
+            .ci-cache/cargo/registry
+            .ci-cache/cargo/git
+            .ci-cache/target
+          key: ${{ runner.os }}-cargo-check-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-check-
+
+      - name: Environment check
+        run: . tools/release/ci-env.sh
+
+      - name: Format
+        run: |
+          . tools/release/ci-env.sh
+          cargo fmt --all --check
+
+      - name: Clippy
+        run: |
+          . tools/release/ci-env.sh
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Dependency and invariant rules
+        run: |
+          . tools/release/ci-env.sh
+          cargo run --quiet --locked -p xtask -- deps
+          cargo run --quiet --locked -p xtask -- strings
+          cargo run --quiet --locked -p xtask -- legacy
+
+      - name: Workspace tests
+        run: |
+          . tools/release/ci-env.sh
+          cargo test --workspace --locked
+          git diff --exit-code -- plugins/pins.txt
+
+      - name: Tree hygiene audit
+        run: tools/release/pre-publish-audit.sh --quiet --no-history --no-gates
+
+  release:
+    name: Tagged release bundle
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install system packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            build-essential clang lld musl-tools upx-ucl \
+            git dbus tar gzip coreutils ca-certificates
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal
+          rustup component add --toolchain 1.99.1 rustfmt clippy
+          rustup target add --toolchain 1.99.1 wasm32-wasip2 x86_64-unknown-linux-musl
+          rustup default 1.99.1
+
+      - name: Cache cargo registry and target
+        uses: actions/cache@v4
+        with:
+          path: |
+            .ci-cache/cargo/registry
+            .ci-cache/cargo/git
+            .ci-cache/target
+          key: ${{ runner.os }}-cargo-release-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-release-
+            ${{ runner.os }}-cargo-check-
+
+      - name: Build and package release bundle
+        run: |
+          . tools/release/ci-env.sh
+          rm -rf build-out dist
+          # Defaults to the portable static-musl gorca binary packed with UPX; build-out
+          # carries gorca + gorca.portable.env, extensions and pinned plugin packages.
+          tools/release/build-bundle.sh --build-only build-out
+          tools/release/build-bundle.sh --no-build \
+            --bin build-out/gorca \
+            --ext-src build-out/extensions \
+            --plugins-src build-out/plugins/dist \
+            --pins build-out/plugins/pins.txt \
+            --out dist \
+            --version "${GITHUB_REF_NAME#v}"
+
+      - name: Upload bundle artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: gorca-${{ github.ref_name }}-linux-x86_64
+          path: |
+            dist/*.tar.gz
+            dist/*.tar.gz.sha256
+            dist/bundle.env
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          case "${GITHUB_REF_NAME}" in
+            *-alpha*|*-beta*|*-rc*) prerelease="--prerelease" ;;
+          esac
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" \
+              dist/*.tar.gz dist/*.tar.gz.sha256 --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" \
+              dist/*.tar.gz dist/*.tar.gz.sha256 \
+              --title "gorca ${GITHUB_REF_NAME}" \
+              --generate-notes \
+              --verify-tag \
+              ${prerelease}
+          fi
