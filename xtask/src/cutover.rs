@@ -22,8 +22,10 @@
 //!    an older report (a failing report is evidence and stays).
 //!
 //! `cargo xtask cutover --check` (also run by `cargo xtask legacy`) is the CI hook: every surface
-//! is cut over (the legacy presentation APIs are banned outright, rule 12), so a passing, tracked
-//! report made on an ancestor of `HEAD` must exist for each of them.
+//! is cut over (the legacy presentation APIs are banned outright, rule 12), so a passing report
+//! made on an ancestor of `HEAD` must exist for each of them. The reports live in the checked-in
+//! baseline `xtask/fixtures/cutover/` (with `bench/results/cutover/` accepted when present), so
+//! the hook is self-contained in the repository.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -144,6 +146,9 @@ pub const SURFACES: &[Surface] = &[
 ];
 
 const REPORT_DIR: &str = "bench/results/cutover";
+/// The checked-in copy of the passing report per cut-over surface. `bench/` is optional working
+/// output; the CI hook must stay self-contained in the repository.
+const BASELINE_DIR: &str = "xtask/fixtures/cutover";
 const DEVIATIONS: &str = "crates/gorca-present/deviations.toml";
 const CORPORA: &str = "tests/fixtures/sem/cutover-corpora.toml";
 const FIXTURES: &str = "tests/fixtures/sem";
@@ -1291,9 +1296,10 @@ pub fn judge_reports(
             .any(|r| r.surface == s.name && r.pass && tracked(&r.file) && ancestor(&r.rev));
         if !ok {
             out.push(format!(
-                "cut-over: surface `{}` is cut over, but {REPORT_DIR}/ has no committed PASS report \
-                 made on an ancestor of HEAD; run `cargo xtask cutover {}` before the cut-over \
-                 commit and commit the report",
+                "cut-over: surface `{}` is cut over, but neither {REPORT_DIR}/ nor \
+                 {BASELINE_DIR}/ has a PASS report made on an ancestor of HEAD; run \
+                 `cargo xtask cutover {}` before the cut-over commit and add the report to \
+                 {BASELINE_DIR}/",
                 s.name, s.name
             ));
         }
@@ -1303,15 +1309,18 @@ pub fn judge_reports(
 
 /// Rule 12's extension: violations as one line each (empty when the hook is satisfied).
 pub fn check_reports(root: &Path) -> Vec<String> {
-    let dir = root.join(REPORT_DIR);
     let mut reports = Vec::new();
-    if let Ok(rd) = std::fs::read_dir(&dir) {
+    for dir_rel in [REPORT_DIR, BASELINE_DIR] {
+        let dir = root.join(dir_rel);
+        let Ok(rd) = std::fs::read_dir(&dir) else {
+            continue;
+        };
         for e in rd.flatten() {
             let p = e.path();
             if p.extension().is_some_and(|x| x == "md")
                 && let Ok(text) = std::fs::read_to_string(&p)
                 && let Some(m) = parse_report(
-                    &format!("{REPORT_DIR}/{}", e.file_name().to_string_lossy()),
+                    &format!("{dir_rel}/{}", e.file_name().to_string_lossy()),
                     &text,
                 )
             {
@@ -1320,15 +1329,25 @@ pub fn check_reports(root: &Path) -> Vec<String> {
         }
     }
     reports.sort_by(|a, b| a.file.cmp(&b.file));
-    let tracked = |f: &str| git(root, &["ls-files", "--error-unmatch", f]).is_some();
-    let ancestor = |rev: &str| {
-        Command::new("git")
-            .current_dir(root)
-            .args(["merge-base", "--is-ancestor", rev, "HEAD"])
-            .status()
-            .is_ok_and(|s| s.success())
-    };
+    // Both directories are checked-in collections: a clean checkout has only tracked files, so a
+    // hand-edited or stale report on disk must not satisfy the gate until it is committed.
+    let tracked = |f: &str| tracked_in_git(root, f);
+    let ancestor = |rev: &str| ancestor_of_head(root, rev);
     judge_reports(&reports, &tracked, &ancestor)
+}
+
+/// Does git track `file` (relative to `root`) in the index?
+fn tracked_in_git(root: &Path, file: &str) -> bool {
+    git(root, &["ls-files", "--error-unmatch", file]).is_some()
+}
+
+/// Is `rev` an ancestor of HEAD in the repository at `root` (a missing/unrelated rev is not)?
+fn ancestor_of_head(root: &Path, rev: &str) -> bool {
+    Command::new("git")
+        .current_dir(root)
+        .args(["merge-base", "--is-ancestor", rev, "HEAD"])
+        .status()
+        .is_ok_and(|s| s.success())
 }
 
 fn check() -> bool {
@@ -1481,7 +1500,10 @@ mod tests {
     fn every_checked_in_row_is_usable_by_the_gate() {
         let src = std::fs::read_to_string(repo_root().join(DEVIATIONS)).expect("deviations.toml");
         let rows = parse_rows(&src).expect("parses");
-        assert!(!rows.is_empty());
+        assert!(
+            rows.is_empty(),
+            "every surface is cut over: obsolete rows belong in history, not deviations.toml"
+        );
         for r in &rows {
             assert!(
                 !r.epoch.is_empty(),
@@ -1490,6 +1512,105 @@ mod tests {
                 r.surface
             );
         }
+    }
+
+    #[test]
+    fn the_checked_in_baseline_covers_every_cut_over_surface() {
+        let root = repo_root();
+        let dir = root.join(BASELINE_DIR);
+        let mut reports = Vec::new();
+        for e in std::fs::read_dir(&dir)
+            .expect("baseline directory")
+            .flatten()
+        {
+            let p = e.path();
+            if p.extension().is_some_and(|x| x == "md")
+                && let Ok(text) = std::fs::read_to_string(&p)
+                && let Some(m) = parse_report(
+                    &format!("{BASELINE_DIR}/{}", e.file_name().to_string_lossy()),
+                    &text,
+                )
+            {
+                reports.push(m);
+            }
+        }
+        assert!(reports.iter().all(|r| r.pass), "baseline reports are PASS");
+        let missing: Vec<&ReportMeta> = reports
+            .iter()
+            .filter(|r| !tracked_in_git(&root, &r.file))
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "baseline reports must be tracked in git: {missing:?}"
+        );
+        // The gate itself scans both directories: with the fixtures tracked and on ancestors of
+        // HEAD the real predicate accepts them.
+        let problems = check_reports(&root);
+        assert!(problems.is_empty(), "{problems:?}");
+    }
+
+    fn git_test(dir: &Path, args: &[&str]) -> String {
+        let out = Command::new("git")
+            .current_dir(dir)
+            .args(args)
+            .output()
+            .expect("run git");
+        assert!(
+            out.status.success(),
+            "git {args:?} failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).trim().to_owned()
+    }
+
+    fn baseline_report(surface: &str, rev: &str) -> String {
+        format!("# Cut-over gate: {surface}\n\nresult: PASS\nsurface: {surface}\nrev: {rev}\n")
+    }
+
+    #[test]
+    fn a_baseline_report_must_be_tracked_and_made_on_an_ancestor_of_head() {
+        let dir = std::env::temp_dir().join(format!(
+            "gorca-cutover-git-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos())
+        ));
+        std::fs::create_dir_all(dir.join(BASELINE_DIR)).expect("mkdir baseline");
+        git_test(&dir, &["init", "-q"]);
+        git_test(&dir, &["config", "user.email", "test@example.invalid"]);
+        git_test(&dir, &["config", "user.name", "test"]);
+        git_test(&dir, &["config", "commit.gpgsign", "false"]);
+        // A first commit whose hash the reports carry; the report commit is its descendant.
+        git_test(&dir, &["commit", "-q", "--allow-empty", "-m", "base"]);
+        let ancestor = git_test(&dir, &["rev-parse", "HEAD"]);
+        for s in SURFACES {
+            let p = dir.join(BASELINE_DIR).join(format!("{}.md", s.name));
+            std::fs::write(&p, baseline_report(s.name, &ancestor)).expect("write report");
+        }
+        git_test(&dir, &["add", BASELINE_DIR]);
+        git_test(&dir, &["commit", "-q", "-m", "baseline fixtures"]);
+        assert_eq!(check_reports(&dir), Vec::<String>::new());
+
+        // The report file is still on disk but no longer tracked: the gate must reject it.
+        git_test(
+            &dir,
+            &["rm", "-q", "--cached", &format!("{BASELINE_DIR}/focus.md")],
+        );
+        let problems = check_reports(&dir);
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].contains("`focus`"), "{problems:?}");
+
+        // A report made on a commit that is not an ancestor of HEAD (an unrelated root) fails
+        // even when it is tracked: a forged or orphaned history cannot satisfy rule 12.
+        let orphan = git_test(&dir, &["commit-tree", "HEAD^{tree}", "-m", "orphan"]);
+        let p = dir.join(BASELINE_DIR).join("focus.md");
+        std::fs::write(&p, baseline_report("focus", &orphan)).expect("write forged report");
+        git_test(&dir, &["add", "-f", &format!("{BASELINE_DIR}/focus.md")]);
+        let problems = check_reports(&dir);
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].contains("`focus`"), "{problems:?}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
