@@ -317,6 +317,10 @@ Newton connector ---/      ^                           \--> speech-dispatcher (S
 
 - Debian 13 (other distributions are untested), GNOME Shell 48 on Wayland, the AT-SPI2 stack
   (`org.a11y.Bus`).
+- `xkeyboard-config` data under `/usr/share/X11/xkb` for layout-aware quick navigation (Russian
+  and other layouts; present on GNOME desktops). The portable release binary links libxkbcommon
+  statically, so no `libxkbcommon0` shared library is required; without the data gorca logs one
+  warning and uses US-only quick-navigation grabs.
 - A speech server: speech-dispatcher with a working output module, or voicego.
 - Settings window (optional): Python 3 with PyGObject, GTK 4 and libadwaita typelibs and
   python3-dbus (`python3-gi`, `gir1.2-gtk-4.0`, `gir1.2-adw-1`, `python3-dbus` on Debian 13);

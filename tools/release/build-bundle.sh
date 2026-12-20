@@ -11,7 +11,8 @@
 #
 # The tarball contains one directory gorca-<version>-linux-x86_64/ with:
 #   install.sh                       wrapper for tools/install-dev.sh --system
-#   bin/gorca                        portable static-musl x86_64 release daemon (UPX-packed by default)
+#   bin/gorca                        portable static-musl x86_64 release daemon (UPX-packed by default,
+#                                    static libxkbcommon 1.7.0; reads /usr/share/X11/xkb at run time)
 #   lib/gorca/extensions/<ext>/      shipped WASM extensions (ext-gnome-shell, ext-vte)
 #   plugins/dist/<id>/               first-party plugin packages (manifest, plugin.wasm, i18n)
 #   plugins/pins.txt                 the compiled-in v2 pin digests the binary was built with
@@ -53,10 +54,12 @@
 #   -h, --help
 #
 # The default build is static musl (x86_64-unknown-linux-musl) packed with UPX; it needs the
-# Rust musl target, a musl C compiler (musl-tools) and upx (upx-ucl), see build-portable.sh.
+# Rust musl target, a musl C compiler (musl-tools), meson + ninja + bison + curl-or-wget
+# (static libxkbcommon from pinned source) and upx (upx-ucl), see build-portable.sh.
 # The gnu build's system libzstd is no longer needed: gorca-diag compiles vendored static zstd.
 #
-# Environment: GORCA_VERSION, CARGO_TARGET_DIR, CARGO_BUILD_JOBS, SOURCE_DATE_EPOCH.
+# Environment: GORCA_VERSION, CARGO_TARGET_DIR, CARGO_BUILD_JOBS, SOURCE_DATE_EPOCH,
+#              GORCA_XKBCOMMON_TARBALL, GORCA_XKBCOMMON_CACHE_DIR.
 set -euo pipefail
 
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -713,6 +716,15 @@ done
 for f in gorca.service gorca-identity.service gorca-fallback.service; do
     install -m 0644 -- "$root/contrib/systemd/$f" "$bundle/contrib/systemd/$f"
 done
+# The portable release binary is UPX-packed; UPX unpacks into writable+executable memory at
+# start-up, so a unit starting it must not deny W^X (MemoryDenyWriteExecute=yes kills it with
+# SIGSEGV before main). Catch a regressed unit template before the tarball is built.
+for f in gorca.service gorca-identity.service; do
+    if grep -Eq '^[[:space:]]*MemoryDenyWriteExecute[[:space:]]*=[[:space:]]*(yes|true|1|on)[[:space:]]*$' \
+        "$bundle/contrib/systemd/$f"; then
+        die "bundled unit $f sets MemoryDenyWriteExecute, which crashes the UPX-packed binary"
+    fi
+done
 for f in metadata.json extension.js helper.js; do
     install -m 0644 -- "$root/contrib/gnome-shell-extension/gorca-helper@gorca/$f" \
         "$bundle/contrib/gnome-shell-extension/gorca-helper@gorca/$f"
@@ -738,7 +750,7 @@ for f in org.gorca.Control1.xml org.gorca.Settings.desktop org.gorca.Settings.sv
 done
 
 for f in README.md README.ru.md CHANGELOG.md CONTRIBUTING.md THIRD-PARTY.md \
-         LICENSE LICENSE-APACHE LICENSE-EXCEPTION LICENSE-MIT; do
+         LICENSE LICENSE-APACHE LICENSE-EXCEPTION LICENSE-MIT LICENSE-libxkbcommon; do
     install -m 0644 -- "$root/$f" "$bundle/$f"
 done
 for f in "$root"/docs/user-guide/*.md "$root"/docs/platform/*.md; do

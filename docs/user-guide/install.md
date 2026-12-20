@@ -17,6 +17,11 @@ Supervision details, exit codes and the state layout are in
 
 - GNOME Shell 48 on Wayland, systemd ≥ 254 (Debian 13 has 257; needed for `RestartMode=direct`
   and the `StateDirectory=`/`ConfigurationDirectory=`/`CacheDirectory=` unit options).
+- Layout-aware quick navigation: the portable release binary links libxkbcommon 1.7.0 statically
+  (no `libxkbcommon0` shared library is needed) and reads the system XKB data under
+  `/usr/share/X11/xkb` at run time; install `xkeyboard-config` (present on GNOME desktops) for
+  Russian and other layouts. Without that data gorca logs one warning and falls back to US-only
+  quick-navigation grabs.
 - A speech server: speech-dispatcher over SSIP (speech-dispatcher 0.12 on Debian 13 is the
   compatibility backend) or voicego. The Super+Alt+G toggle speaks feedback directly with
   `espeak-ng` first (`spd-say` is its fallback); the crash-handover script announces through
@@ -112,7 +117,7 @@ Default destinations:
 | `/usr/share/gorca/sounds/default/` | 0644 | default cue sound theme (71 `.wav` files; `--sound-dir` overrides) |
 | `/etc/udev/rules.d/70-gorca-cpu-dma-latency.rules` | 0644 | optional idle-state lease rule for plugins (`--no-udev` skips; reload udev) |
 | `~/.config/systemd/user/gorca.service` | 0644 | main unit (`Type=notify`, watchdog, sandbox, start limit) |
-| `~/.config/systemd/user/gorca-identity.service` | 0644 | application identity helper (outside the sandbox) |
+| `~/.config/systemd/user/gorca-identity.service` | 0644 | application identity helper (outside the sandbox; no `MemoryDenyWriteExecute` because the release binary is UPX-packed) |
 | `~/.config/systemd/user/gorca-fallback.service` | 0644 | started only by `OnFailure=` after a crash loop |
 | `~/.local/share/gnome-shell/extensions/gorca-helper@gorca/` | 0755/0644 | GNOME Shell helper extension (production copy, no `.dev` marker; `--no-extension` skips) |
 | GNOME custom keybinding | — | `Super+Alt+G` → `/usr/local/bin/gorca-toggle` |

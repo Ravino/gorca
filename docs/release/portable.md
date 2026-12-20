@@ -1,13 +1,17 @@
 # Portable Linux x86_64 release binary
 
-Status: implemented 2026-12-20 and shipped in the `v0.1.0` GitHub release bundle. Companion
-documents: [`gitlab-ci.md`](gitlab-ci.md), [`process.md`](process.md),
-[`pre-publish.md`](pre-publish.md).
+Status: implemented 2026-12-20 and shipped in the `v0.1.0` GitHub release bundle; static
+libxkbcommon 1.7.0 added 2026-12-21 for the next patch release (v0.1.0's static-musl binary
+could not dlopen the distribution's glibc `libxkbcommon.so.0`, so Russian/other layouts fell
+back to US-only quick-navigation grabs). Companion documents: [`gitlab-ci.md`](gitlab-ci.md),
+[`process.md`](process.md), [`pre-publish.md`](pre-publish.md).
 
 Release bundles ship a **portable static-musl `gorca` binary, UPX-packed by default**. It has no
-dynamic loader, no glibc dependency, no `libzstd.so`, and no other shared-library requirement,
-so the same file runs on Debian, Ubuntu, Arch, Fedora and musl-based systems without matching the
-build machine's glibc.
+dynamic loader, no glibc dependency, no `libzstd.so`, no `libxkbcommon.so`, and no other
+shared-library requirement, so the same file runs on Debian, Ubuntu, Arch, Fedora and musl-based
+systems without matching the build machine's glibc. Layout-aware quick navigation still reads the
+system XKB data under `/usr/share/X11/xkb` (`xkeyboard-config`, present on GNOME desktops) at run
+time; a machine without that data falls back to the US-only table with one warning.
 
 ## Portability target (measured)
 
@@ -16,11 +20,18 @@ build machine's glibc.
 | Architecture / ABI | x86_64, SysV Linux ELF, static-pie (`ET_DYN` with self-relocation, no `PT_INTERP`) |
 | Rust target | `x86_64-unknown-linux-musl` (Rust 1.99.1) |
 | libc | musl, statically linked; **0 `GLIBC_*` symbol versions** |
-| Shared libraries | none: `ldd bin/gorca` reports `statically linked`; `NEEDED` is empty |
+| Shared libraries | none: `ldd bin/gorca` reports `statically linked`; `NEEDED` is empty; libxkbcommon 1.7.0 is linked statically from upstream source with musl-gcc |
+| Runtime data | `/usr/share/X11/xkb` (`xkeyboard-config`) for non-US layouts |
 | CPU baseline | x86-64-v1 (SSE2); faster paths are dispatched at runtime by `gorca-cpu` |
 | Kernel baseline | Linux 3.2+ x86_64 (Rust's Linux baseline; static-pie needs only ET_DYN support). In practice any distro able to run GNOME 48 / AT-SPI / Wayland works; verified on Debian 13, kernel 7.3.4+deb13-amd64 |
-| Unpacked size | 46,040,736 B (version `883f1e83`, CI build-only artifact; sha256 `9ff1604c...e76de4b`) |
+| Unpacked size | 46,040,736 B (v0.1.0-era build `883f1e83`, CI build-only artifact; sha256 `9ff1604c...e76de4b`) |
 | UPX `--best --lzma` size | 10,698,576 B (23.24% of unpacked; UPX 4.2.4; sha256 `98ff3db3...25c8904`) |
+
+Measured 2026-12-21 with the static libxkbcommon 1.7.0 change set on top of `488b70c9`:
+**46,402,808 B** unpacked -> **10,820,292 B** UPX `--best --lzma` (23.32%; +362,072 B unpacked,
++121,716 B packed versus the v0.1.0 build). Packed sha256
+`6745a9f4dd86eb21893fa2a19673c96beba77d7ecd24c706b4c3a691243a7b6a`; unpacked sha256
+`834bc0a480892083298517fc23a98a6aeca71943f9559a0803713c6be58c8bb6`.
 
 Compare the native glibc build: `GLIBC_2.39` symbols (`pidfd_spawnp`, `pidfd_getpid`) are required
 by the Debian 13 toolchain, which excludes Debian 11 and Ubuntu 20.04 (glibc 2.31). An old-glibc
@@ -38,6 +49,14 @@ static-musl build removes that baseline entirely, so that fallback was not used.
   false`, without the `pkg-config` feature). `gorca-diag` still compresses diagnostic bundles with
   zstd, but the daemon no longer links `libzstd.so`. This also removes `pkg-config`/`libzstd-dev`
   from the build requirements for native builds.
+- `crates/gorca-input-xkb`: the default native build still loads the system library with
+  `dlopen("libxkbcommon.so.0")`. The `static-xkbcommon` feature (enabled only by
+  `build-portable.sh` through `--features gorca-daemon/static-xkbcommon`) declares the eight
+  libxkbcommon entry points directly and links `libxkbcommon.a` built by upstream meson with
+  `musl-gcc`, configured with `xkb-config-root=/usr/share/X11/xkb`,
+  `xkb-config-extra-path=/etc/xkb`, `x-locale-root=/usr/share/X11/locale`. A static-pie ELF has
+  no dynamic loader, so the musl binary cannot dlopen the distro's glibc library; the linked copy
+  also removes any runtime `libxkbcommon0` package requirement.
 
 ## Building
 
@@ -45,11 +64,21 @@ Prerequisites (Debian/Ubuntu):
 
 ```sh
 rustup target add x86_64-unknown-linux-musl
-sudo apt-get install --no-install-recommends musl-tools upx-ucl
+sudo apt-get install --no-install-recommends musl-tools upx-ucl \
+    meson ninja-build bison curl
 ```
 
 Other distros: any musl C compiler named `x86_64-linux-musl-gcc` or `musl-gcc` (wasmtime's C
-helpers and zstd-sys need it), and UPX 4.x if packing.
+helpers, zstd-sys and libxkbcommon need it), meson + ninja + bison (and curl or wget) to build
+static libxkbcommon, and UPX 4.x if packing.
+
+`build-portable.sh` downloads the upstream libxkbcommon 1.7.0 source tarball from a pinned
+GitHub URL, verifies its pinned SHA-256, and caches it under
+`<target-dir>/portable-xkbcommon/` (override the directory with `GORCA_XKBCOMMON_CACHE_DIR`, or
+supply an offline copy with `--xkbcommon-tarball FILE` / `GORCA_XKBCOMMON_TARBALL=FILE`). The
+built `libxkbcommon.a` is cached there too; every build is configured for the standard XKB data
+paths and linked into the musl binary. The script also rejects a built binary that still contains
+a `libxkbcommon.so` reference.
 
 ```sh
 # Direct portable binary (defaults: target/portable/gorca + gorca.portable.env)
@@ -69,6 +98,8 @@ tools/release/build-bundle.sh --target-dir /tmp/gorca-release-target --out /tmp/
   `FILE.portable.env` with `format`, `target`, `libc`, `static`, `upx`, `upx_args`,
   `unpacked_size`, `unpacked_sha256`, `binary_size`, `binary_sha256`, `binary_version`.
 - `--target-dir DIR`, `--jobs N` — `CARGO_TARGET_DIR` and `CARGO_BUILD_JOBS`.
+- `--xkbcommon-tarball FILE` — use this libxkbcommon 1.7.0 source tarball (same pinned SHA-256)
+  instead of downloading it; `GORCA_XKBCOMMON_TARBALL` is the environment equivalent.
 - `--no-upx` — leave the static musl binary unpacked.
 - `--keep-unpacked` — also write `FILE.unpacked`.
 
@@ -114,6 +145,15 @@ Trade-offs and limits:
 - UPX-packed executables can trigger heuristic antivirus warnings and some hardened kernels
   disallow executable anonymous mappings/UPX markers; if that matters, build with `--no-upx` and
   ship the 46 MB static musl binary (same portability).
+- **systemd `MemoryDenyWriteExecute=yes` is incompatible with the packed binary.** UPX unpacks
+  into writable+executable memory at start-up; under that property the packed `gorca --version`
+  and `gorca --identity-helper` die with SIGSEGV before `main`, while the unpacked (`--no-upx` or
+  `upx -d`) binary succeeds (measured 2026-12-21 in a transient user unit: packed
+  `code=dumped, status=11/SEGV`, unpacked `status=0/SUCCESS`). `gorca.service` already omitted
+  W^X for RT scheduling/wasmtime JIT; `gorca-identity.service` now omits it too (v0.1.0 had
+  `MemoryDenyWriteExecute=yes`, which caused an identity-helper crash loop on every start). If
+  you ship an unpacked binary you may re-enable W^X on both units; the released units keep it
+  off for both forms.
 - UPX output is tied to the UPX version (4.2.4 here); `MANIFEST.txt` and `gorca.portable.env`
   record the version and both packed/unpacked hashes.
 - The binary is run from the filesystem normally; no installer or runtime change is needed (the
@@ -129,17 +169,26 @@ ldd bin/gorca                  # statically linked / not a dynamic executable
 readelf -l bin/gorca           # no INTERP segment; static-pie is ET_DYN
 objdump -T bin/gorca           # no dynamic symbols / no GLIBC_* imports
 upx -t bin/gorca               # packed: OK (UPX 4.2.4)
+strings bin/gorca | grep -F 'libxkbcommon.so'  # no output: statically linked, no runtime dlopen
 bin/gorca --version            # gorca <commit>
 bin/gorca plugin pins          # compiled-in first-party pin list (also used by installers)
 tools/private-session.sh --no-display --quiet -- bin/gorca ...  # daemon + plugins smoke
+
+# Static xkbcommon + Russian layout:
+GORCA_XKBCOMMON_LIB_DIR=<target-dir>/portable-xkbcommon \
+  cargo test --locked --target x86_64-unknown-linux-musl -p gorca-input-xkb \
+  --features static-xkbcommon            # 7/7 tests incl. Cyrillic_er on physical H
 ```
 
 ## CI
 
 Both GitHub Actions (`.github/workflows/ci.yml`) and GitLab CI (`.gitlab-ci.yml`) install
-`musl-tools` and `upx-ucl` and add the `x86_64-unknown-linux-musl` target alongside
-`wasm32-wasip2`. The build job runs `tools/release/build-bundle.sh --build-only build-out`, which
-now produces the portable UPX-packed `gorca` and its `gorca.portable.env` sidecar; the package
-job runs `build-bundle.sh --no-build --bin build-out/gorca ...` unchanged and picks the sidecar
-up. `tools/release/ci-env.sh` checks the musl target, musl compiler and UPX before jobs start.
-No `pkg-config` or `libzstd-dev` package is required.
+`musl-tools`, `upx-ucl`, `meson`, `ninja-build`, `bison` and `curl`, and add the
+`x86_64-unknown-linux-musl` target alongside `wasm32-wasip2`. The build job runs
+`tools/release/build-bundle.sh --build-only build-out`, which now produces the portable
+UPX-packed `gorca` (with statically linked libxkbcommon) and its `gorca.portable.env` sidecar;
+the package job runs `build-bundle.sh --no-build --bin build-out/gorca ...` unchanged and picks
+the sidecar up. `tools/release/ci-env.sh` checks the musl target, musl compiler, meson/ninja/bison,
+curl-or-wget and UPX before jobs start. No `pkg-config` or `libzstd-dev` package is required. The
+libxkbcommon tarball is cached under the target directory (`portable-xkbcommon/`), so a job with a
+warm target cache does not download it again.

@@ -1439,6 +1439,7 @@ def _h8_host(log: Logger, out: Path) -> tuple[str, str, dict]:
 
     # static unit content checks
     gorca_unit = (REPO / "contrib" / "systemd" / "gorca.service").read_text()
+    identity_unit = (REPO / "contrib" / "systemd" / "gorca-identity.service").read_text()
     fb_unit = (REPO / "contrib" / "systemd" / "gorca-fallback.service").read_text()
     required = [
         "Type=notify", "NotifyAccess=main", "Restart=on-failure", "RestartMode=direct",
@@ -1450,14 +1451,45 @@ def _h8_host(log: Logger, out: Path) -> tuple[str, str, dict]:
         "ExecStart=/usr/local/bin/gorca --speech=auto --impersonate-orca",
     ]
     missing = [x for x in required if x not in gorca_unit]
+    id_required = [
+        "Type=notify", "NotifyAccess=main", "Restart=on-failure",
+        "ExecStart=/usr/local/bin/gorca --identity-helper",
+        "NoNewPrivileges=yes", "RestrictSUIDSGID=yes", "RestrictNamespaces=yes",
+        "LockPersonality=yes", "RestrictRealtime=yes", "RestrictAddressFamilies=AF_UNIX",
+        "SystemCallArchitectures=native", "SystemCallFilter=@system-service",
+        "SystemCallFilter=~@privileged @resources", "UMask=0077",
+    ]
+    missing += [f"gorca-identity.service: {x}" for x in id_required if x not in identity_unit]
     fb_required = ["ExecStart=/usr/local/bin/gorca-fallback", "Restart=no", "After=gorca.service",
                    "PartOf=graphical-session.target"]
     missing += [x for x in fb_required if x not in fb_unit]
+
+    def denies_wx(unit_text: str) -> bool:
+        for line in unit_text.splitlines():
+            line = line.strip()
+            if not line or line.startswith(("#", ";")) or "=" not in line:
+                continue
+            key, value = (part.strip() for part in line.split("=", 1))
+            if key == "MemoryDenyWriteExecute" and value.lower() in ("yes", "true", "1", "on"):
+                return True
+        return False
+
+    # The portable release binary is UPX-packed: UPX unpacks into writable+executable memory at
+    # start-up, so a unit that starts the same gorca binary must not deny W^X (2026-12-21: the
+    # identity helper died with SIGSEGV under MemoryDenyWriteExecute=yes).
+    wx_units = [name for name, text in (("gorca.service", gorca_unit),
+                                         ("gorca-identity.service", identity_unit))
+                if denies_wx(text)]
+    if wx_units:
+        failed = True
+        details.append(f"MemoryDenyWriteExecute set on UPX binary unit(s): {wx_units}")
+        missing += [f"{name}: MemoryDenyWriteExecute" for name in wx_units]
     if missing:
         failed = True
         details.append(f"unit content missing: {missing}")
     log(f"  unit content checks: {'ok' if not missing else missing}")
     data["unit_content_missing"] = missing
+    data["unit_wx_denied"] = wx_units
 
     # systemd-analyze verify on copies with an existing ExecStart binary
     vd = Path(tempfile.mkdtemp(prefix="m11-h8-"))

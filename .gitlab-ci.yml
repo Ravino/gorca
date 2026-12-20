@@ -7,14 +7,16 @@
 #     digests), the wasm32-wasip2 target and the x86_64-unknown-linux-musl target, either from
 #     the runner's rustup ($HOME/.cargo/bin) or a pre-provisioned project `.toolchain/`.
 #   - clang + lld (`.cargo/config.toml` links with clang + `-fuse-ld=lld`), musl-tools (musl
-#     C compiler for wasmtime helpers/zstd-sys) and upx-ucl (portable static-musl binary is
-#     packed with UPX), git, tar/gzip/coreutils, and dbus-daemon (Debian: dbus) for the
-#     Control1/real-bus tests. gorca-diag compiles vendored static zstd, so pkg-config and
-#     libzstd-dev are no longer needed. Optional dbus-broker + systemd-socket-activate enable
-#     the dbus-broker fixture; without them those tests skip.
-#   - Debian packages: build-essential clang lld musl-tools upx-ucl git dbus tar gzip
-#     coreutils ca-certificates. Python 3 and the GTK/libadwaita/PyGObject/dbus packages are
-#     runtime dependencies of the settings app on the target, not build dependencies.
+#     C compiler for wasmtime helpers/zstd-sys/libxkbcommon), meson + ninja + bison and curl
+#     or wget (static libxkbcommon 1.7.0 from pinned source), and upx-ucl (the portable
+#     static-musl binary is packed with UPX), git, tar/gzip/coreutils, and dbus-daemon
+#     (Debian: dbus) for the Control1/real-bus tests. gorca-diag compiles vendored static
+#     zstd, so pkg-config and libzstd-dev are no longer needed. Optional dbus-broker +
+#     systemd-socket-activate enable the dbus-broker fixture; without them those tests skip.
+#   - Debian packages: build-essential clang lld musl-tools upx-ucl meson ninja-build bison
+#     curl git dbus tar gzip coreutils ca-certificates. Python 3 and the
+#     GTK/libadwaita/PyGObject/dbus packages are runtime dependencies of the settings app on
+#     the target, not build dependencies.
 #   - The runner may use a shell or docker executor; the job workspace needs room for the
 #     cargo target cache (several GB). Adjust CARGO_BUILD_JOBS / RUST_TEST_THREADS below to
 #     the runner's cores/RAM (the defaults are conservative for a 4-core, 8 GB runner).

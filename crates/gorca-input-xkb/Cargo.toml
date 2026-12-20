@@ -1,11 +1,16 @@
 [package]
 name = "gorca-input-xkb"
-description = "Keymap-derived keysym table (K-8b): what the keys of the configured layouts type, read through libxkbcommon loaded at run time."
+description = "Keymap-derived keysym table (K-8b): what the keys of the configured layouts type, read through libxkbcommon (dlopen by default, statically linked with feature static-xkbcommon)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
+
+[features]
+# Link a static libxkbcommon.a (GORCA_XKBCOMMON_LIB_DIR, built by tools/release/build-portable.sh)
+# instead of dlopening the system shared library: static-musl release binaries have no dynamic loader.
+static-xkbcommon = []
 
 [dependencies]
 gorca-input-api = { workspace = true }

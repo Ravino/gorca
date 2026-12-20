@@ -49,7 +49,8 @@ release: plugins ext
 
 # Portable static musl release daemon, UPX-packed by default (tools/release/build-portable.sh):
 # writes target/portable/gorca and target/portable/gorca.portable.env. Needs the Rust
-# x86_64-unknown-linux-musl target, musl-tools and upx-ucl (see docs/release/portable.md).
+# x86_64-unknown-linux-musl target, musl-tools, meson, ninja-build, bison, curl-or-wget and
+# upx-ucl; libxkbcommon 1.7.0 is built statically from pinned source (see docs/release/portable.md).
 portable: plugins
 	$(ENV) tools/release/build-portable.sh
 

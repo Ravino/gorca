@@ -43,10 +43,20 @@ Hardening is unchanged from ADR-0001 §17.2: `NoNewPrivileges=yes`, `ProtectSyst
 `RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK`,
 `SystemCallArchitectures=native`. Deliberately not set: `PrivateDevices` (evdev/libei fallback,
 audio), `PrivateNetwork`/`PrivateUsers` (D-Bus sockets under `XDG_RUNTIME_DIR`),
-`RestrictRealtime`/`MemoryDenyWriteExecute` (RT scheduling, wasmtime JIT).
+`RestrictRealtime`/`MemoryDenyWriteExecute` (RT scheduling, wasmtime JIT, and UPX unpacking:
+the portable release binary decompresses into writable+executable memory at start-up, so a
+W^X-denying unit kills it with SIGSEGV before `main`; verified 2026-12-21 on the UPX-packed
+v0.1.0 binary under a transient `MemoryDenyWriteExecute=yes` unit: packed `status=11/SEGV`,
+unpacked `status=0/SUCCESS`).
 `ProtectSystem=strict` + `PrivateTmp` in a user unit creates a user namespace, so `/proc/<pid>/exe`
 of processes outside it is refused; that is why `gorca-identity.service` runs outside the
-sandbox. `StateDirectory`/`ConfigurationDirectory`/`CacheDirectory` are exempt from
+sandbox. `gorca-identity.service` keeps the namespace-free hardening (`NoNewPrivileges`,
+`RestrictSUIDSGID`, `RestrictNamespaces`, `LockPersonality`, `RestrictRealtime`,
+`RestrictAddressFamilies=AF_UNIX`, `SystemCallArchitectures=native`, `SystemCallFilter`,
+`UMask=0077`) but deliberately omits `MemoryDenyWriteExecute`: it runs the same UPX-packed
+binary (`gorca --identity-helper`), which died with SIGSEGV under that property in v0.1.0. The
+helper has no JIT; the trade-off is no W^X for a tiny process that only reads `/proc` and serves
+one Unix socket. `StateDirectory`/`ConfigurationDirectory`/`CacheDirectory` are exempt from
 `ProtectSystem=strict`.
 
 The unit is **not enabled at login**; it is toggled with Super+Alt+G (`gorca-toggle`).

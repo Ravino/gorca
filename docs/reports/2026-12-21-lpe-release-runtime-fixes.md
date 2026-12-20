@@ -1,0 +1,190 @@
+# Release runtime fixes: UPX + systemd W^X and static libxkbcommon (2026-12-21)
+
+Status: fixed in the working tree on top of `488b70c9`; no commit, no live service/process
+change, no install of the new binary. The verified portable binary from this change set is in
+`/tmp/lpe-xkbbuild/out/gorca` (unpacked copy beside it), built against the tree before concurrent
+`gorca-core` work modified the workspace.
+
+## 1. `gorca-identity.service` SEGV on every start
+
+### Root cause (reproduced)
+
+`contrib/systemd/gorca-identity.service` had `MemoryDenyWriteExecute=yes`. The release binary is
+UPX-packed, and UPX decompresses into writable+executable memory before `main`. systemd's W^X
+sandbox denies that mapping, so the process dies with SIGSEGV.
+
+Measured with the v0.1.0 release binary (`gorca d1f679eb`, 10,701,952 B) in transient user units
+(`systemd-run --user --wait --pipe --collect --unit=... -p MemoryDenyWriteExecute=yes -- ...`):
+
+| Command under `MemoryDenyWriteExecute=yes` | Result |
+|---|---|
+| UPX-packed `gorca --version` | `Finished with result: core-dump`, `code=dumped, status=11/SEGV`, 40 ms |
+| Unpacked (`upx -d`) `gorca --version` | `Finished with result: success`, `status=0/SUCCESS`, 7 ms |
+| UPX-packed `gorca --identity-helper` | `Finished with result: core-dump`, `code=dumped, status=11/SEGV`, 60 ms |
+
+The same comparison on the new binary built for this change gave packed `status=11/SEGV` (43 ms)
+and unpacked `status=0/SUCCESS`. `gorca.service` already omitted `MemoryDenyWriteExecute` for RT
+scheduling and wasmtime JIT; the identity unit was the only unit that still set it.
+
+### Fix
+
+- `contrib/systemd/gorca-identity.service`: removed `MemoryDenyWriteExecute=yes`; documented why
+  (UPX unpacking needs W^X; the helper has no JIT). Kept all namespace-free hardening:
+  `NoNewPrivileges`, `RestrictSUIDSGID`, `RestrictNamespaces`, `LockPersonality`,
+  `RestrictRealtime`, `RestrictAddressFamilies=AF_UNIX`, `SystemCallArchitectures=native`,
+  `SystemCallFilter=@system-service` + `~@privileged @resources`, `UMask=0077`.
+- `contrib/systemd/gorca.service`: comment now also names UPX unpacking as a reason W^X is not set.
+- `tools/install-dev.sh --verify`: new check rejects `MemoryDenyWriteExecute=yes` in the installed
+  `gorca-identity.service` (and prints `no MemoryDenyWriteExecute (UPX-compatible)` when absent).
+- `tools/release/build-bundle.sh`: before tarring, refuses a bundle whose `gorca.service` or
+  `gorca-identity.service` sets `MemoryDenyWriteExecute=yes`.
+- `tests/harness/m11_gates.py` H8: checks the identity unit's required hardening lines and rejects
+  `MemoryDenyWriteExecute=yes` (or `true`/`1`/`on`) on both `gorca.service` and
+  `gorca-identity.service`.
+- Docs: `docs/platform/supervision.md` (trade-off and verification), `docs/user-guide/install.md`,
+  `docs/release/portable.md`.
+
+### Verification
+
+- `systemd-analyze --user verify contrib/systemd/{gorca,gorca-identity,gorca-fallback}.service`
+  -> rc 0; no unit sets `MemoryDenyWriteExecute`.
+- New binary `--identity-helper` started directly with `GORCA_IDENTITY_SOCK` in a temp dir:
+  socket appeared mode `0600`, parent dir `0700`, log
+  `gorca identity helper listening on ...`, request `ID 1 999999 0` answered `NO 1`.
+- New binary in a unique transient user unit with `Type=notify`, `NotifyAccess=main` and all the
+  identity unit's remaining hardening properties (no W^X): `systemd-run` rc 0, state
+  `Result=success ActiveState=active SubState=running`, socket ready (`0600` in `0700`), protocol
+  reply `NO 2`; `systemctl --user stop` only that unit -> inactive.
+- Private-session daemon smoke with plugins enabled (`[plugins] enabled = true`), run under
+  `/usr/bin/unshare -Ur` with the helper socket in the private runtime dir:
+  `INFO gorca_daemon: application identities come from the identity helper`,
+  `INFO gorca_daemon::plugins: plugin loaded id=gorca.telegram-web tier=FirstParty`,
+  `plugin runtime ready plugins=["gorca.telegram-web"]`, and **no** missing-socket warning.
+  The v0.1.0 binary in the same setup without a helper socket logs the expected warning
+  (`gorca runs in a private user namespace and the identity helper socket is missing ...`).
+- `tests/harness/run-m11.sh SELF`: `SELF PASS: 22/22 self checks passed` (rc 0).
+- `tests/harness/run-m11.sh H8`: `H8 PASS: units verify clean; StateDirectory probe ok` (rc 0).
+- Scratch-prefix install + verify of the new binary/units (no live paths, `--no-udev
+  --no-extension --no-keybinding --no-systemctl --no-sudo`): `verify: ok (24 checks)`, including
+  `gorca-identity.service: no MemoryDenyWriteExecute (UPX-compatible)`. Adding
+  `MemoryDenyWriteExecute=yes` to the scratch unit made `--verify` fail that check (1 of 24).
+
+## 2. `gorca_input_xkb` warning on the static-musl release binary
+
+### Root cause (reproduced)
+
+The release v0.1.0 binary is static-pie musl with no dynamic loader, while
+`crates/gorca-input-xkb/src/lib.rs` loaded libxkbcommon with
+`dlopen("libxkbcommon.so.0")`. musl's static binary cannot load the distribution's glibc-linked
+`libxkbcommon.so.0`, so `Lib::open()` returned `None`:
+
+```
+# v0.1.0 binary in tools/private-session.sh --no-display --quiet -- \
+#   gorca --no-probe ... --ext-dir=  with GORCA_LAYOUTS=us,ru GORCA_LOG=info
+WARN gorca_input_xkb: libxkbcommon is not available: quick-navigation grabs are US-only
+```
+
+A repository-wide search found `crates/gorca-input-xkb` was the only Rust code doing runtime
+`dlopen`/`dlsym` (`Cargo.lock` has no libloading/dlopen2/xkbcommon crate); other libraries in the
+portable binary (vendored static zstd, wasmtime C helpers) are already statically linked.
+
+### Chosen strategy: (b) static musl libxkbcommon 1.7.0
+
+Option (b) was feasible and keeps the no-glibc static-musl binary. Upstream libxkbcommon 1.7.0
+(from the pinned GitHub tarball, SHA-256
+`20d5e40dabd927f7a7f4342bebb1e8c7a59241283c978b800ae3bf60394eabc4`) builds with meson + musl-gcc
+in ~1 s; the release static archive is 611,218 B with no `dlopen` symbols. It is configured for the
+same runtime data paths as the distro library:
+
+- `xkb-config-root=/usr/share/X11/xkb`
+- `xkb-config-extra-path=/etc/xkb`
+- `x-locale-root=/usr/share/X11/locale`
+
+`gorca` still reads the system `xkeyboard-config` data under `/usr/share/X11/xkb` at run time
+(present on GNOME desktops); the portable binary itself no longer links `libxkbcommon.so`, so the
+runtime `libxkbcommon0` package is not required. A machine without `xkeyboard-config` data still
+falls back to the US-only table with the existing warning.
+
+Changes:
+
+- `crates/gorca-input-xkb`: new `static-xkbcommon` feature; `build.rs` links
+  `libxkbcommon.a` from `GORCA_XKBCOMMON_LIB_DIR` with `cargo:rustc-link-lib=static=xkbcommon`;
+  `lib.rs` declares the eight libxkbcommon entry points directly and constructs `Lib` from them
+  under the feature. The native glibc build keeps its `dlopen` path unchanged.
+- `crates/gorca-daemon/Cargo.toml`: feature `static-xkbcommon = ["gorca-input-xkb/static-xkbcommon"]`.
+- `tools/release/build-portable.sh`: downloads/verifies/caches the pinned libxkbcommon source
+  tarball under `<target-dir>/portable-xkbcommon/` (override dir with
+  `GORCA_XKBCOMMON_CACHE_DIR`; offline tarball via `--xkbcommon-tarball FILE` or
+  `GORCA_XKBCOMMON_TARBALL=FILE`), builds `libxkbcommon.a` with meson/ninja/musl-gcc for the
+  Debian/GNOME XKB paths, and builds the daemon with `--features static-xkbcommon` and
+  `GORCA_XKBCOMMON_LIB_DIR`. It rejects a built binary that still contains a
+  `libxkbcommon.so` string. The sidecar format is unchanged.
+- CI/build docs and tooling: `.github/workflows/ci.yml` and `.gitlab-ci.yml` package lists and
+  comments, `tools/release/ci-env.sh` checks, `Makefile`, `build-bundle.sh` comments, and
+  `docs/release/{portable,gitlab-ci,process,pre-publish}.md` now require
+  `meson`, `ninja-build`, `bison` and `curl` (or `wget`).
+- Runtime dependency docs/checks: `README.md`, `README.ru.md`, `docs/user-guide/install.md` list
+  `xkeyboard-config` data; `tools/install-dev.sh --verify` checks `/usr/share/X11/xkb/symbols/{us,ru}`.
+- Licensing: `LICENSE-libxkbcommon` added from the upstream source; `THIRD-PARTY.md` credits
+  libxkbcommon 1.7.0; `build-bundle.sh` copies the license file into release bundles.
+
+### Verification
+
+- Musl static-xkbcommon crate tests (built and run against the build-portable cache library):
+  `cargo test --locked --target x86_64-unknown-linux-musl -p gorca-input-xkb --features
+  static-xkbcommon` -> **7 passed, 0 failed**, including
+  `russian_h_key_types_cyrillic_er_and_keeps_h` (physical H types `h` and `Cyrillic_er`),
+  `letter_keys_register_their_case_pairs_for_caps_lock`, `shift_digit_row_follows_the_layout` and
+  `dvorak_moves_letters`.
+- Clippy: `cargo clippy --locked -p gorca-input-xkb --all-targets -- -D warnings` (native dlopen
+  path) and `cargo clippy --locked --target x86_64-unknown-linux-musl -p gorca-input-xkb
+  --features static-xkbcommon --all-targets -- -D warnings` both pass. (A `clippy::unnecessary_wraps`
+  warning in the static path was fixed with a scoped allow; `cargo fmt --all --check` currently
+  fails on the untracked concurrent `crates/gorca-core/src/fact_runtime.rs`, not on these files;
+  `rustfmt --check` on both touched Rust files passes.)
+- New portable binary in `tools/private-session.sh --no-display --quiet -- gorca --no-probe ...
+  --ext-dir=` with `GORCA_LAYOUTS=us,ru GORCA_LOG=info`: **zero**
+  `libxkbcommon is not available` warnings (v0.1.0 log had one); daemon starts and stops cleanly.
+- To prove the statically linked XKB compiler is actually running against the system data, the
+  same smoke with `GORCA_LAYOUTS=us,ru,zz_no_such_layout` logs libxkbcommon's own diagnostics
+  (`Couldn't find file "symbols/zz_no_such_layout"`, include path `/usr/share/X11/xkb`) and
+  `WARN gorca_input_xkb: xkb refused the layout layout=zz_no_such_layout`.
+- Binary checks on `/tmp/lpe-xkbbuild/out/gorca` (built 2026-12-21 02:48):
+  - `file`: `ELF 64-bit ... statically linked` (packed) / `static-pie linked` (unpacked);
+    `ldd`: `not a dynamic executable`; `readelf`: no `INTERP`, no `NEEDED`.
+  - `strings`: `libxkbcommon.so` absent from both packed and unpacked binaries; `nm`/`readelf -s`
+    show linked `xkb_context_new`, `xkb_keymap_new_from_names`, `xkb_keysym_to_upper`, etc.
+  - Size: **46,402,808 B** unpacked -> **10,820,292 B** UPX `--best --lzma` (23.32%; +362,072 B
+    unpacked / +121,716 B packed versus the v0.1.0 build); `upx -t` OK; `--version` prints
+    `gorca 488b70c9`; packed sha256
+    `6745a9f4dd86eb21893fa2a19673c96beba77d7ecd24c706b4c3a691243a7b6a`, unpacked
+    `834bc0a480892083298517fc23a98a6aeca71943f9559a0803713c6be58c8bb6`.
+  - `gorca plugin pins` matches `plugins/pins.txt` (gorca.telegram-web digest unchanged
+    `9b7f1ba06aa40639a5333336bc87c1d8b2ba444f1dc8495ab47326a10bb37872`).
+  - Packed binary under `MemoryDenyWriteExecute=yes` still `status=11/SEGV`; unpacked succeeds
+    (expected: W^X must stay off in the units while UPX is enabled).
+- The pinned GitHub codeload URL was fetched independently and SHA-256 matched the constant in
+  `build-portable.sh`.
+
+## 3. Remaining / owner actions
+
+- The live installation and running v0.1.0 gorca/owner processes were **not touched**. Install
+  the next patch release through the normal installer; the new unit files only take effect after
+  `systemctl --user daemon-reload` and a gorca restart (Super+Alt+G twice or
+  `systemctl --user restart gorca.service`). The running service still has the old binary marked
+  `(deleted)` until restarted.
+- `xkeyboard-config` data is a runtime prerequisite for non-US quick navigation; documented in
+  README and install guide and checked by `--verify`. On a GNOME desktop it is already present.
+- CI runners and local portable builders need `meson`, `ninja-build`, `bison` and `curl` (or
+  `wget`) in addition to the previous musl/UPX tools. The first portable build downloads and
+  caches the pinned libxkbcommon tarball; offline builds can pass `--xkbcommon-tarball` or
+  `GORCA_XKBCOMMON_TARBALL`.
+- The final re-run of `build-portable.sh` happened while another agent's untracked
+  `crates/gorca-core/src/fact_runtime.rs` was mid-edit and failed compiling `gorca-core`
+  (`E0277`/`E0433`/`E0599`); it did not overwrite the verified `/tmp/lpe-xkbbuild/out/gorca`
+  binary. The only change after that binary's successful build was the lint-only
+  `#[allow(clippy::unnecessary_wraps)]` in `crates/gorca-input-xkb/src/lib.rs`; a clean rebuild
+  is still recommended once the concurrent core work compiles.
+- No commit was made. `/tmp/lpe-xkbbuild` holds task scratch (source tarball, static library,
+  logs, verified binary and unpacked copy); `/tmp/gorca-release-v0.1.0.MqH66p` (release
+  evidence) was left untouched.

@@ -25,7 +25,7 @@ file; the release job is manual and only exists on tag pipelines.
 `.toolchain/` when present, otherwise the runner's rustup/cargo, points Cargo at the CI cache
 and fails early with an actionable message when a required capability is missing (Rust < 1.99,
 missing rustfmt/clippy/rust-src/wasm32-wasip2 + x86_64-unknown-linux-musl, clang/lld,
-musl-tools, upx-ucl, dbus-daemon, coreutils).
+musl-tools, meson/ninja/bison + curl-or-wget, upx-ucl, dbus-daemon, coreutils).
 In CI it also unsets `DBUS_SESSION_BUS_ADDRESS`, `AT_SPI_BUS_ADDRESS`, `WAYLAND_DISPLAY`,
 `DISPLAY`, `XDG_RUNTIME_DIR` and `GSETTINGS_BACKEND` so no job can reach a live session.
 
@@ -42,14 +42,17 @@ capabilities works; a Debian 13 host or image matches the development environmen
   `rustup toolchain install stable --component rustfmt,clippy,rust-src && rustup target add wasm32-wasip2 x86_64-unknown-linux-musl`
   (or provision a project-local `.toolchain/` the same way the development machine does).
   The pipeline does not install toolchains or packages and does not need network access once
-  the Cargo registry cache is warm (`CARGO_NET_OFFLINE=true` can be added to job variables).
+  the Cargo registry cache and the pinned libxkbcommon source tarball cache under
+  `.ci-cache/target/portable-xkbcommon/` are warm (`CARGO_NET_OFFLINE=true` can be added to job
+  variables; `GORCA_XKBCOMMON_TARBALL=FILE` supplies the tarball offline).
 - **Linker:** `clang` and `ld.lld`. `.cargo/config.toml` sets `linker = "clang"` and
   `-C link-arg=-fuse-ld=lld` for `x86_64-unknown-linux-gnu`; the portable musl build uses
   rustc's self-contained musl objects.
 - **Portable build tools:** a musl C compiler (`x86_64-linux-musl-gcc` or `musl-gcc` from
-  `musl-tools`, used by wasmtime's C helpers and zstd-sys) and `upx` (`upx-ucl`, UPX 4.2.4).
-  `gorca-diag` compiles vendored static zstd, so `pkg-config` and `libzstd-dev` are no longer
-  build requirements.
+  `musl-tools`, used by wasmtime's C helpers, zstd-sys and libxkbcommon), `meson`, `ninja-build`,
+  `bison` and `curl` (or `wget`) to build static libxkbcommon 1.7.0 from the pinned upstream
+  tarball, and `upx` (`upx-ucl`, UPX 4.2.4). `gorca-diag` compiles vendored static zstd, so
+  `pkg-config` and `libzstd-dev` are no longer build requirements.
 - **Tests:** `dbus-daemon` (Debian package `dbus`). The workspace tests start their own private
   daemon/socket fixtures and never touch a live bus. `dbus-broker` and
   `systemd-socket-activate` are optional; the real-bus fixture skips those cases when absent.
@@ -68,7 +71,7 @@ Suggested Debian package line (root, on the runner only):
 
 ```sh
 apt-get install --no-install-recommends build-essential clang lld musl-tools upx-ucl \
-  git dbus tar gzip coreutils ca-certificates
+  meson ninja-build bison curl git dbus tar gzip coreutils ca-certificates
 ```
 
 The pipeline never touches the owner's live desktop or a11y buses and has no access to the
@@ -100,13 +103,15 @@ missing tools or artifacts instead of guessing. It supports:
   `plugins/pins.txt`; `--pins` defaults to `pins.txt` beside `--plugins-src`).
 
 Release build flags: the default build calls `tools/release/build-portable.sh`, which builds
-`cargo build --release --locked --target x86_64-unknown-linux-musl -p gorca-daemon`
-(`CARGO_PROFILE_RELEASE_DEBUG=0`, `CARGO_INCREMENTAL=0`) and packs it with `upx --best --lzma`
-(use `--no-upx` or `--no-portable` to change that); WASM extensions via
-`cargo run --quiet --locked -p xtask -- build-ext --dest DIR`; first-party plugins via
-`tools/build-plugins.sh <tracked plugin dirs>` before the daemon (so the pins compiled into
-the daemon match the generated packages). Build machine: Debian 13 x86_64; the shipped binary
-is static musl with no glibc/shared-library dependencies (see [`portable.md`](portable.md)).
+static musl `libxkbcommon.a` 1.7.0 from the pinned source tarball, then
+`cargo build --release --locked --target x86_64-unknown-linux-musl -p gorca-daemon
+--features static-xkbcommon` (`GORCA_XKBCOMMON_LIB_DIR`, `CARGO_PROFILE_RELEASE_DEBUG=0`,
+`CARGO_INCREMENTAL=0`), and packs it with `upx --best --lzma` (use `--no-upx` or `--no-portable`
+to change that); WASM extensions via `cargo run --quiet --locked -p xtask -- build-ext --dest
+DIR`; first-party plugins via `tools/build-plugins.sh <tracked plugin dirs>` before the daemon
+(so the pins compiled into the daemon match the generated packages). Build machine: Debian 13
+x86_64; the shipped binary is static musl with no glibc/shared-library dependencies, including
+statically linked libxkbcommon (see [`portable.md`](portable.md)).
 
 ### Version
 
@@ -147,7 +152,8 @@ tracked pins.
   extensions and `--plugin-src <bundle>/plugins/dist` (auto-detected when the installer
   exposes a plugin source flag; otherwise `plugins/dist` is the installer's default);
 - `bin/gorca` — portable static-musl release daemon, UPX-packed by default (`--no-portable` /
-  `--no-upx` produce the native/unpacked variants); no glibc, no shared libraries;
+  `--no-upx` produce the native/unpacked variants); no glibc, no shared libraries, statically
+  linked libxkbcommon 1.7.0 (reads `/usr/share/X11/xkb` at run time);
 - `lib/gorca/extensions/ext-gnome-shell/`, `ext-vte/` — WASM components, `ext.toml`,
   `i18n/{en,ru}.msg`;
 - `plugins/dist/<id>/` — first-party plugin packages (`manifest.toml`, `plugin.wasm`,
@@ -162,7 +168,7 @@ tracked pins.
 - `packaging/udev/70-gorca-cpu-dma-latency.rules` + README,
   `packaging/sounds/default/*.wav` (71 cue files) + README;
 - `README.md`, `README.ru.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `THIRD-PARTY.md`,
-  `LICENSE`, `LICENSE-APACHE`, `LICENSE-EXCEPTION`, `LICENSE-MIT`,
+  `LICENSE`, `LICENSE-APACHE`, `LICENSE-EXCEPTION`, `LICENSE-MIT`, `LICENSE-libxkbcommon`,
   `docs/user-guide/*.md`, `docs/platform/*.md`, `docs/config-reference.md`;
 - `MANIFEST.txt` — format, version, target, release profile, commit/commit date, dirty flag,
   built UTC time, rustc/cargo versions, binary version/size/sha256, portability fields

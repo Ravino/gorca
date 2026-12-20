@@ -32,6 +32,13 @@ chrono, inotify. All dependency licences (MIT, Apache-2.0, BSD, ISC, Zlib, Unico
 combinations of these, some with the LLVM exception) are compatible with GPL-3.0-or-later; none is
 GPL-2.0-only, AGPL or proprietary.
 
+The portable static-musl release binary links **libxkbcommon 1.7.0**
+(<https://github.com/xkbcommon/libxkbcommon>) statically, built from the pinned upstream source
+tarball by `tools/release/build-portable.sh`; its MIT/X11-style copyright and licence notices ship
+in [`LICENSE-libxkbcommon`](LICENSE-libxkbcommon). The native glibc build loads the system
+`libxkbcommon.so.0` at run time and does not bundle the code. Both read the system's
+`xkeyboard-config` data under `/usr/share/X11/xkb`; that data is not part of the binary.
+
 The licence notices for the dependencies that go into a binary are generated at release time with
 [cargo-about](https://github.com/EmbarkStudios/cargo-about), using `about.toml` and `about.hbs`:
 

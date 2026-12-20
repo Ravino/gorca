@@ -1016,6 +1016,15 @@ verify_exec() { # PATH DESC
     check_ok "$desc: $p (mode 0755)"
 }
 
+verify_xkb_data() {
+    local dir=/usr/share/X11/xkb
+    if [ -r "$dir/symbols/us" ] && [ -r "$dir/symbols/ru" ]; then
+        check_ok "XKB layout data: $dir (xkeyboard-config; needed for non-US quick-navigation grabs)"
+    else
+        check_fail "XKB layout data missing under $dir; install xkeyboard-config for layout-aware quick navigation"
+    fi
+}
+
 verify_group() { # DIR MODE DESC REL...
     local dir=$1 mode=$2 desc=$3
     shift 3
@@ -1055,6 +1064,11 @@ verify_units() {
     verify_unit "$unit_dst" "$expected_gorca" "gorca.service"
     verify_unit "$id_dst" "$expected_identity" "gorca-identity.service"
     verify_unit "$fallback_unit_dst" "$expected_fallback" "gorca-fallback.service"
+    if [ -f "$id_dst" ] && grep -Eq '^[[:space:]]*MemoryDenyWriteExecute[[:space:]]*=[[:space:]]*(yes|true|1|on)[[:space:]]*$' "$id_dst"; then
+        check_fail "gorca-identity.service enables MemoryDenyWriteExecute, which crashes a UPX-packed gorca: $id_dst"
+    elif [ -f "$id_dst" ]; then
+        check_ok "gorca-identity.service: no MemoryDenyWriteExecute (UPX-compatible)"
+    fi
     if [ ! -f "$unit_dst" ] || [ ! -f "$id_dst" ] || [ ! -f "$fallback_unit_dst" ]; then
         check_fail "systemd-analyze --user verify: unit files missing"
         return
@@ -1188,6 +1202,7 @@ run_verify() {
         fi
     fi
 
+    verify_xkb_data
     python_deps_check
     if [ "$PY_DEPS_STATUS" = ok ]; then
         check_ok "settings Python runtime (Gtk 4.0, libadwaita 1, PyGObject, python3-dbus)"

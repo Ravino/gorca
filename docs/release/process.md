@@ -137,8 +137,8 @@ stable (`v0.1.0`) release. It does not block a prerelease alpha explicitly label
 - Triggered on pull requests, pushes to `main`, and `v*` tags. Top-level permission is
   `contents: read`; only the release job adds `contents: write` to attach assets, using the
   automatic `GITHUB_TOKEN`. No repository secrets are configured or required.
-- `check` job (`ubuntu-latest`): installs `build-essential clang lld musl-tools upx-ucl git
-  dbus tar gzip coreutils ca-certificates`, Rust `1.99.1` (pinned to the MSRV toolchain used
+- `check` job (`ubuntu-latest`): installs `build-essential clang lld musl-tools upx-ucl meson
+  ninja-build bison curl git dbus tar gzip coreutils ca-certificates`, Rust `1.99.1` (pinned to the MSRV toolchain used
   for the accepted gates) with `rustfmt`, `clippy`, `rust-src`, and the `wasm32-wasip2` +
   `x86_64-unknown-linux-musl` targets, then sources `tools/release/ci-env.sh`
   and runs `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D
@@ -162,10 +162,12 @@ stable (`v0.1.0`) release. It does not block a prerelease alpha explicitly label
   Release with asset links). No credentials, registry tokens or remotes are stored.
 - Runner label `linux`, bash shell or Docker executor, x86_64 Debian 13-like: Rust 1.99+ with
   `rustfmt`, `clippy`, `wasm32-wasip2` and `x86_64-unknown-linux-musl`; `clang`, `lld`;
-  `musl-tools`, `upx-ucl`; `dbus-daemon`; `git`, `tar`, `gzip`, `coreutils`. Tests run only
+  `musl-tools`, `upx-ucl`, `meson`, `ninja-build`, `bison`, `curl`; `dbus-daemon`; `git`,
+  `tar`, `gzip`, `coreutils`. Tests run only
   private buses; no desktop session is needed. Install line and cache layout are in
-  [`gitlab-ci.md`](gitlab-ci.md). `gorca-diag` uses vendored static zstd, so
-  `pkg-config`/`libzstd-dev` are not required.
+  [`gitlab-ci.md`](gitlab-ci.md). `gorca-diag` uses vendored static zstd and the portable
+  binary links static libxkbcommon from pinned upstream source, so `pkg-config`/`libzstd-dev`
+  and a runtime `libxkbcommon0` are not required.
 
 ## 5. Publishing checklist (owner actions)
 

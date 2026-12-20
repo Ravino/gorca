@@ -4,7 +4,8 @@
 #
 # It does not install packages and does not fetch a toolchain (the runner must provide Rust
 # 1.99+ with the wasm32-wasip2 and x86_64-unknown-linux-musl targets, clang + lld, a musl C
-# compiler (musl-tools), upx (upx-ucl) for the portable release build, and dbus-daemon for the
+# compiler (musl-tools), meson + ninja + bison (static libxkbcommon for the portable release
+# build), curl or wget, upx (upx-ucl) for the portable release build, and dbus-daemon for the
 # workspace tests; Debian package list in docs/release/gitlab-ci.md). gorca-diag compiles
 # vendored static zstd, so pkg-config/libzstd-dev are no longer build requirements.
 #
@@ -57,6 +58,12 @@ need_cmd clang "clang (Debian: clang); .cargo/config.toml uses clang + lld"
 need_cmd ld.lld "lld (Debian: lld); .cargo/config.toml links with -fuse-ld=lld"
 need_cmd dbus-daemon "dbus-daemon (Debian: dbus); workspace tests start private test buses"
 need_cmd upx "UPX 4.x (Debian/Ubuntu: upx-ucl) for the portable UPX-packed release binary"
+need_cmd meson "meson (Debian/Ubuntu: meson) builds static libxkbcommon for the portable release binary"
+need_cmd ninja "ninja (Debian/Ubuntu: ninja-build) builds static libxkbcommon"
+need_cmd bison "bison (Debian/Ubuntu: bison) builds static libxkbcommon's parser"
+if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
+    die "curl or wget is required to download the pinned libxkbcommon source tarball"
+fi
 if command -v x86_64-linux-musl-gcc >/dev/null 2>&1; then
     musl_cc=$(command -v x86_64-linux-musl-gcc)
 elif command -v musl-gcc >/dev/null 2>&1; then

@@ -9,10 +9,11 @@
 #     rustup stable enables new clippy lints) with rustfmt, clippy, rust-src (reproducible
 #     plugin package digests), the wasm32-wasip2 target and the x86_64-unknown-linux-musl
 #     target.
-#   - clang + lld (`.cargo/config.toml` links with clang and -fuse-ld=lld), musl-tools and
-#     upx-ucl (portable static-musl + UPX release binary), dbus-daemon (Debian/Ubuntu package
-#     `dbus`) for the private test buses, git, tar, gzip, coreutils. gorca-diag compiles
-#     vendored static zstd, so pkg-config/libzstd-dev are not needed. `tools/release/ci-env.sh`
+#   - clang + lld (`.cargo/config.toml` links with clang and -fuse-ld=lld), musl-tools,
+#     meson, ninja-build, bison and curl (static libxkbcommon 1.7.0 from pinned source for the
+#     portable release binary) and upx-ucl (UPX), dbus-daemon (Debian/Ubuntu package `dbus`)
+#     for the private test buses, git, tar, gzip, coreutils. gorca-diag compiles vendored
+#     static zstd, so pkg-config/libzstd-dev are not needed. `tools/release/ci-env.sh`
 #     verifies these before any job runs and unsets desktop/bus variables so no test can reach
 #     a live session.
 #   - The workspace tests start their own private dbus-daemon/socket fixtures; no live
@@ -64,6 +65,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
             build-essential clang lld musl-tools upx-ucl \
+            meson ninja-build bison curl \
             git dbus tar gzip coreutils ca-certificates
 
       - name: Install Rust toolchain
@@ -131,6 +133,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
             build-essential clang lld musl-tools upx-ucl \
+            meson ninja-build bison curl \
             git dbus tar gzip coreutils ca-certificates
 
       - name: Install Rust toolchain

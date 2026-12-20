@@ -44,7 +44,7 @@ CacheDirectory=gorca
 
 # Hardening. Deliberately NOT set: PrivateDevices (evdev/libei fallback, audio),
 # PrivateNetwork/PrivateUsers (D-Bus sockets under XDG_RUNTIME_DIR), RestrictRealtime
-# and MemoryDenyWriteExecute (RT scheduling, wasmtime JIT).
+# and MemoryDenyWriteExecute (RT scheduling, wasmtime JIT, UPX unpacking in the release binary).
 # In a *user* unit ProtectSystem/ProtectKernel*/ProtectControlGroups/PrivateTmp put the service in
 # a user namespace of its own, and the kernel then refuses /proc/<pid>/exe and /proc/<pid>/ns/* of
 # every process outside it. Application identity (ADR-0026 section 2.7) therefore comes from

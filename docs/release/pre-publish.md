@@ -127,7 +127,8 @@ old public-push report by hand if they should not name private details.
 - If you enable CI on a private mirror before exporting history, `hygiene:audit` will fail
   on the private tree as intended; run the first public pipeline on the filtered repository.
 - Create the `linux` runner (bash shell, Rust 1.99 + wasm32-wasip2 + x86_64-unknown-linux-musl
-  + rustfmt/clippy, clang/lld, musl-tools, upx-ucl, dbus-daemon, git/tar/gzip/coreutils), then
+  + rustfmt/clippy, clang/lld, musl-tools, upx-ucl, meson/ninja-build/bison/curl, dbus-daemon,
+  git/tar/gzip/coreutils), then
   tag a release
   candidate (`v0.1.0-alpha`) only after the cleanup checkpoint below.
 

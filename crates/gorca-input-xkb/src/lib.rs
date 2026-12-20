@@ -6,10 +6,14 @@
 //! every physical key types, at level 0 (no Shift) and level 1 (Shift), in each configured layout,
 //! and returns the union as plain data ([`KeysymTable`]); the keymap compiler grabs all of them.
 //!
-//! libxkbcommon is loaded at run time (`dlopen("libxkbcommon.so.0")`): a machine without it gets
-//! the US-only table, never a build or start-up failure. This is the only `unsafe` in the crate;
-//! every block says why it is sound. Nothing here runs on a lane: the daemon calls it from its
-//! config task.
+//! By default libxkbcommon is loaded at run time (`dlopen("libxkbcommon.so.0")`): a machine
+//! without it gets the US-only table, never a build or start-up failure. The portable static-musl
+//! release binary enables the `static-xkbcommon` feature instead: it links a musl
+//! `libxkbcommon.a` built by `tools/release/build-portable.sh` and calls its functions directly
+//! (a static ELF has no dynamic loader, so it cannot dlopen the distribution's glibc
+//! `libxkbcommon.so.0`). Both paths read the XKB data under `/usr/share/X11/xkb`
+//! (`xkeyboard-config`) at run time. This is the only `unsafe` in the crate; every block says
+//! why it is sound. Nothing here runs on a lane: the daemon calls it from its config task.
 
 #![allow(unsafe_code)]
 
@@ -53,6 +57,29 @@ type NumLevels = unsafe extern "C" fn(*mut c_void, c_uint, c_uint) -> c_uint;
 type GetSyms = unsafe extern "C" fn(*mut c_void, c_uint, c_uint, c_uint, *mut *const u32) -> c_int;
 type ToUpper = unsafe extern "C" fn(u32) -> u32;
 
+// The libxkbcommon entry points linked with the `static-xkbcommon` feature (xkbcommon.h).
+#[cfg(feature = "static-xkbcommon")]
+unsafe extern "C" {
+    fn xkb_context_new(flags: c_uint) -> *mut c_void;
+    fn xkb_context_unref(context: *mut c_void);
+    fn xkb_keymap_new_from_names(
+        context: *mut c_void,
+        names: *const RuleNames,
+        flags: c_uint,
+    ) -> *mut c_void;
+    fn xkb_keymap_unref(keymap: *mut c_void);
+    fn xkb_keymap_num_layouts(keymap: *mut c_void) -> c_uint;
+    fn xkb_keymap_num_levels_for_key(keymap: *mut c_void, key: c_uint, layout: c_uint) -> c_uint;
+    fn xkb_keymap_key_get_syms_by_level(
+        keymap: *mut c_void,
+        key: c_uint,
+        layout: c_uint,
+        level: c_uint,
+        syms_out: *mut *const u32,
+    ) -> c_int;
+    fn xkb_keysym_to_upper(keysym: u32) -> u32;
+}
+
 /// `struct xkb_rule_names`.
 #[repr(C)]
 struct RuleNames {
@@ -65,6 +92,7 @@ struct RuleNames {
 
 /// The entry points of libxkbcommon this crate calls.
 struct Lib {
+    #[cfg(not(feature = "static-xkbcommon"))]
     handle: *mut c_void,
     ctx_new: CtxNew,
     ctx_unref: Unref,
@@ -83,6 +111,7 @@ impl std::fmt::Debug for Lib {
     }
 }
 
+#[cfg(not(feature = "static-xkbcommon"))]
 /// `dlsym` of a NUL-terminated name, as a function pointer type `T`.
 ///
 /// # Safety
@@ -100,6 +129,23 @@ unsafe fn sym<T: Copy>(handle: *mut c_void, name: &'static [u8]) -> Option<T> {
 }
 
 impl Lib {
+    #[cfg(feature = "static-xkbcommon")]
+    #[allow(clippy::unnecessary_wraps)] // shared with the dlopen path, which can fail
+    fn open() -> Option<Self> {
+        // SAFETY: the linked symbols have the documented xkbcommon.h C signatures.
+        Some(Self {
+            ctx_new: xkb_context_new,
+            ctx_unref: xkb_context_unref,
+            keymap_new: xkb_keymap_new_from_names,
+            keymap_unref: xkb_keymap_unref,
+            num_layouts: xkb_keymap_num_layouts,
+            num_levels: xkb_keymap_num_levels_for_key,
+            get_syms: xkb_keymap_key_get_syms_by_level,
+            to_upper: Some(xkb_keysym_to_upper),
+        })
+    }
+
+    #[cfg(not(feature = "static-xkbcommon"))]
     fn open() -> Option<Self> {
         for name in [c"libxkbcommon.so.0", c"libxkbcommon.so"] {
             // SAFETY: `name` is a valid C string; dlopen has no other preconditions.
@@ -134,6 +180,7 @@ impl Lib {
     }
 }
 
+#[cfg(not(feature = "static-xkbcommon"))]
 impl Drop for Lib {
     fn drop(&mut self) {
         // SAFETY: `handle` came from dlopen and every pointer taken from it is gone with `self`.
