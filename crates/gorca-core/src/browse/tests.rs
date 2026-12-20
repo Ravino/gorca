@@ -6,11 +6,13 @@ use std::time::{Duration, Instant};
 
 use gorca_doc::web::{DocWriter, channel};
 use gorca_doc_source_api::web_attrs;
-use gorca_input_api::{Chord, KeyClass, KeyEvent, KeyIntent, Modifiers, PressKind};
+use gorca_input_api::{
+    Chord, EntryKey, KeyClass, KeyEvent, KeyIntent, Modifiers, PressKind, ReservedKey,
+};
 use gorca_mirror::{ApplyOrigin, MirrorWriter, mirror};
 use gorca_model::{
     AppId, ConnectorId, DocDelta, DocId, DocNodeId, Epoch, Freshness, LocalId, NodeKey,
-    NodeSnapshot, Role, SnapshotBatch, SrcNode, SrcNodeId, StateSet,
+    NodeSnapshot, Role, SnapshotBatch, SrcNode, SrcNodeId, StateSet, WebEngine,
 };
 use gorca_rt::{EpochCell, mpsc};
 
@@ -77,6 +79,8 @@ fn focus_in(doc: u32, n: u32, passes: bool) -> WebEv {
         node: nid(n),
         passes,
         application: false,
+        default: gorca_config::ModeDefault::Browse,
+        pinned: false,
     }
 }
 
@@ -183,6 +187,8 @@ fn role_application_is_left_only_by_the_toggle() {
             node: nid(2),
             passes: false,
             application: true,
+            default: gorca_config::ModeDefault::Browse,
+            pinned: false,
         },
     );
     assert!(matches!(
@@ -273,6 +279,8 @@ fn loading_waits_for_the_document_and_resolves_to_browse_or_focus() {
             doc: DocId(2),
             focus: None,
             top: nid(0),
+            default: gorca_config::ModeDefault::Browse,
+            pinned: false,
         },
     );
     assert_eq!(b, browse(2, 0));
@@ -284,6 +292,8 @@ fn loading_waits_for_the_document_and_resolves_to_browse_or_focus() {
             doc: DocId(2),
             focus: Some((nid(3), true)),
             top: nid(0),
+            default: gorca_config::ModeDefault::Browse,
+            pinned: false,
         },
     );
     assert_eq!(f, focus(2, 3, FocusCause::Auto));
@@ -293,6 +303,96 @@ fn loading_waits_for_the_document_and_resolves_to_browse_or_focus() {
         WebMode::Inactive
     );
     assert_eq!(step(m, WebEv::NoDocument { focus: nk(1) }).0, m);
+}
+
+#[test]
+fn mode_default_focus_starts_a_loading_document_in_manual_focus_mode() {
+    let now = Instant::now();
+    let (m, _) = step(
+        WebMode::Inactive,
+        WebEv::FocusPending {
+            focus: nk(9),
+            editable: false,
+            known: true,
+            now,
+        },
+    );
+    // No focused node in the document: the root becomes the focus target, sticky (Manual).
+    let (f, fx) = step(
+        m,
+        WebEv::FirstUseful {
+            doc: DocId(2),
+            focus: None,
+            top: nid(4),
+            default: gorca_config::ModeDefault::Focus,
+            pinned: false,
+        },
+    );
+    assert_eq!(f, focus(2, 4, FocusCause::Manual));
+    assert_eq!(fx.as_slice(), [WebFx::Announce(ModeWord::Focus)]);
+    // With a focused node that node is kept, whatever the editable flag says.
+    let (f, fx) = step(
+        m,
+        WebEv::FirstUseful {
+            doc: DocId(2),
+            focus: Some((nid(3), false)),
+            top: nid(4),
+            default: gorca_config::ModeDefault::Focus,
+            pinned: false,
+        },
+    );
+    assert_eq!(f, focus(2, 3, FocusCause::Manual));
+    assert_eq!(fx.as_slice(), [WebFx::Announce(ModeWord::Focus)]);
+    // Escape leaves manual focus mode only through the user toggle, not through the default.
+    let (m, fx) = step(f, WebEv::Escape);
+    assert_eq!(m, f);
+    assert!(fx.is_empty());
+}
+
+#[test]
+fn mode_default_focus_applies_when_focus_enters_a_fresh_document() {
+    // A fresh document (from Inactive) starts in sticky focus mode when its default says so.
+    let (f, fx) = step(
+        WebMode::Inactive,
+        WebEv::FocusIn {
+            doc: DocId(1),
+            node: nid(5),
+            passes: false,
+            application: false,
+            default: gorca_config::ModeDefault::Focus,
+            pinned: false,
+        },
+    );
+    assert_eq!(f, focus(1, 5, FocusCause::Manual));
+    assert_eq!(fx.as_slice(), [WebFx::Announce(ModeWord::Focus)]);
+    // A document already being browsed keeps the session mode: a return to it is not a first
+    // focus, even if a stale value is passed.
+    let (b, fx) = step(
+        browse(1, 5),
+        WebEv::FocusIn {
+            doc: DocId(1),
+            node: nid(6),
+            passes: false,
+            application: false,
+            default: gorca_config::ModeDefault::Focus,
+            pinned: false,
+        },
+    );
+    assert_eq!(b, browse(1, 6));
+    assert!(fx.is_empty());
+    // Role application keeps its own cause.
+    let (a, _) = step(
+        WebMode::Inactive,
+        WebEv::FocusIn {
+            doc: DocId(1),
+            node: nid(5),
+            passes: false,
+            application: true,
+            default: gorca_config::ModeDefault::Focus,
+            pinned: false,
+        },
+    );
+    assert_eq!(a, focus(1, 5, FocusCause::Application));
 }
 
 #[test]
@@ -317,6 +417,8 @@ fn an_editable_loading_focus_is_already_focus_mode_and_says_so_once() {
             doc: DocId(1),
             focus: Some((nid(3), true)),
             top: nid(0),
+            default: gorca_config::ModeDefault::Browse,
+            pinned: false,
         },
     );
     assert_eq!(f, focus(1, 3, FocusCause::Auto));
@@ -431,6 +533,47 @@ fn page() -> Vec<DocDelta> {
     ]
 }
 
+/// body "Find page"(1) ->
+///   h1(2) "Top heading"
+///   p(4) "First alpha line"
+///   p(8) "Second alpha line"
+///   p(12) "Third beta line"
+///   h2(16) "Final heading"
+fn find_page() -> Vec<DocDelta> {
+    let mut body = block(src(1, Role::DocumentWeb, Some(1001)));
+    body.name = Some(Arc::from("Find page"));
+    let mut h1 = block(src(2, Role::Heading, Some(1002)));
+    h1.attrs.push((web_attrs::LEVEL, Arc::from("1")));
+    let mut h2 = block(src(16, Role::Heading, Some(1016)));
+    h2.attrs.push((web_attrs::LEVEL, Arc::from("2")));
+    vec![
+        DocDelta::Reset {
+            root: SrcNodeId(1),
+            nav_id: 1,
+        },
+        DocDelta::Upsert(vec![
+            body,
+            h1,
+            run(3, "Top heading"),
+            block(src(4, Role::Paragraph, Some(1004))),
+            run(5, "First alpha line"),
+            block(src(8, Role::Paragraph, Some(1008))),
+            run(9, "Second alpha line"),
+            block(src(12, Role::Paragraph, Some(1012))),
+            run(13, "Third beta line"),
+            h2,
+            run(17, "Final heading"),
+        ]),
+        kids(1, &[2, 4, 8, 12, 16]),
+        kids(2, &[3]),
+        kids(4, &[5]),
+        kids(8, &[9]),
+        kids(12, &[13]),
+        kids(16, &[17]),
+        DocDelta::Settled { batch: 1 },
+    ]
+}
+
 struct Rig {
     reader: Reader,
     docs: Arc<DocDirectory>,
@@ -460,6 +603,22 @@ fn escape_chord() -> Chord {
 }
 
 fn rig() -> Rig {
+    rig_with(page())
+}
+
+fn rig_with(page: Vec<DocDelta>) -> Rig {
+    rig_with_engine(page, WebEngine::None)
+}
+
+fn rig_with_engine(page: Vec<DocDelta>, eng: WebEngine) -> Rig {
+    rig_build(page, eng, None)
+}
+
+fn rig_build(
+    page: Vec<DocDelta>,
+    eng: WebEngine,
+    listener: Option<Arc<dyn crate::find::FindListener>>,
+) -> Rig {
     let epoch = Arc::new(EpochCell::new());
     let dir = Arc::new(MirrorDirectory::new());
     let (mut mw, handle) = mirror();
@@ -486,7 +645,7 @@ fn rig() -> Rig {
     let join = Arc::new(WebJoin::new());
     let (mut writer, read) = channel(7);
     let mut tr = Translator::new();
-    let out = tr.apply(&mut writer, page()).unwrap();
+    let out = tr.apply(&mut writer, page).unwrap();
     writer.publish();
     for (l, id) in out.join_add {
         join.set(
@@ -503,6 +662,7 @@ fn rig() -> Rig {
         doc: DocId(1),
         app: app(),
         root: nk(1001),
+        engine: eng,
         read,
         ctl: ctl_tx,
         events: ev_tx,
@@ -516,6 +676,9 @@ fn rig() -> Rig {
     };
     let mut reader =
         Reader::new(Arc::clone(&epoch), dir, keys).with_web(Arc::clone(&docs), Arc::clone(&join));
+    if let Some(listener) = listener {
+        reader = reader.with_find_listener(listener);
+    }
     // The M7a scenarios read line by line; page auto-read has its own tests below.
     Arc::make_mut(&mut reader.cmd.effective)
         .browse
@@ -600,6 +763,91 @@ impl Rig {
 
     fn mode(&self) -> WebMode {
         self.reader.web_mode()
+    }
+
+    fn entry(&mut self, c: char) -> ReaderEffects {
+        self.now += Duration::from_millis(50);
+        let ev = KeyEvent {
+            keycode: 0,
+            keysym: c as u32,
+            unichar: c as u32,
+            modifiers: Modifiers::empty(),
+            pressed: true,
+        };
+        self.reader.handle(
+            ReaderMsg::Key(KeyIntent {
+                event: ev,
+                class: KeyClass::Entry(EntryKey {
+                    keycode: 0,
+                    keysym: c as u32,
+                    modifiers: Modifiers::empty(),
+                    unichar: c,
+                    repeat: false,
+                }),
+                kind: PressKind::Press,
+                repeat: 1,
+                chord: None,
+                at: self.now,
+                epoch: Epoch(self.epoch.current().0 + 1),
+            }),
+            self.now,
+        )
+    }
+
+    fn reserved(&mut self, key: ReservedKey) -> ReaderEffects {
+        self.now += Duration::from_millis(50);
+        let ev = KeyEvent {
+            keycode: 0,
+            keysym: 0,
+            unichar: 0,
+            modifiers: Modifiers::empty(),
+            pressed: true,
+        };
+        self.reader.handle(
+            ReaderMsg::Key(KeyIntent {
+                event: ev,
+                class: KeyClass::Reserved(key),
+                kind: PressKind::Press,
+                repeat: 1,
+                chord: None,
+                at: self.now,
+                epoch: Epoch(self.epoch.current().0 + 1),
+            }),
+            self.now,
+        )
+    }
+
+    /// Type a query into an open prompt and accept it; returns the effects of the accept.
+    fn find_query(&mut self, query: &str) -> ReaderEffects {
+        let _ = self.key(CoreCmd::BrowseFind);
+        for c in query.chars() {
+            let _ = self.entry(c);
+        }
+        self.reserved(ReservedKey::Accept)
+    }
+
+    /// The release of a key (the lane delivers Release for every press).
+    fn release_key(&mut self) -> ReaderEffects {
+        self.now += Duration::from_millis(50);
+        let ev = KeyEvent {
+            keycode: 36,
+            keysym: 0xff0d,
+            unichar: 0,
+            modifiers: Modifiers::empty(),
+            pressed: false,
+        };
+        self.reader.handle(
+            ReaderMsg::Key(KeyIntent {
+                event: ev,
+                class: KeyClass::Swallowed,
+                kind: PressKind::Release,
+                repeat: 1,
+                chord: None,
+                at: self.now,
+                epoch: Epoch(self.epoch.current().0 + 1),
+            }),
+            self.now,
+        )
     }
 }
 
@@ -690,7 +938,7 @@ fn arrow_keys_read_lines_characters_and_words_without_ipc() {
     let fx = r.key(CoreCmd::BrowseCursorPrevLine);
     assert_eq!(spoken(&fx), ["top"]);
     let fx = r.key(CoreCmd::BrowseCursorBottom);
-    assert_eq!(spoken(&fx), ["edit blank"]);
+    assert_eq!(spoken(&fx), ["Name edit blank"]);
     let fx = r.key(CoreCmd::BrowseCursorNextLine);
     assert_eq!(spoken(&fx), ["bottom"]);
     let fx = r.key(CoreCmd::BrowseCursorTop);
@@ -839,6 +1087,11 @@ fn focus_in_the_browser_chrome_leaves_browse_mode_and_asks_for_the_document() {
     // A node of the web application that no document knows: chrome or a new node.
     let fx = r.focus(2000);
     assert!(matches!(r.mode(), WebMode::Loading { .. }));
+    // The grabs are held for a moment (a page that re-renders moves the focus onto unmirrored
+    // nodes all the time); when the wait is not over by then, browse keys are not grabbed.
+    assert!(matches!(r.reader.mode(), Mode::Browse { .. }), "held");
+    r.now += Duration::from_millis(500);
+    r.reader.handle(ReaderMsg::Timer, r.now);
     assert_eq!(
         r.reader.mode(),
         Mode::Focus,
@@ -991,6 +1244,7 @@ fn coming_back_to_a_document_reads_its_title_and_the_line_where_the_cursor_was()
         r.now,
     );
     assert_eq!(r.mode(), WebMode::Inactive);
+    r.now += Duration::from_secs(3); // a tab switch takes a moment: this is not a re-render bounce
     let fx = r.focus(1001);
     assert!(matches!(r.mode(), WebMode::Browse { .. }));
     assert_eq!(
@@ -1168,6 +1422,7 @@ fn navigate_to_a_page_that_builds_progressively(
         doc: DocId(2),
         app: app(),
         root: nk(5001),
+        engine: gorca_model::WebEngine::None,
         read: read2,
         ctl: ctl_tx,
         events: ev_tx,
@@ -1638,7 +1893,7 @@ fn a_menu_opened_within_the_scroll_debounce_is_spoken() {
 
 /// N1: the same for the browse `Loading` grace.
 #[test]
-fn an_early_timer_keeps_the_loading_grace_armed() {
+fn a_known_non_field_focus_in_the_document_is_browsed_without_waiting_out_the_grace() {
     let mut r = rig();
     // In the mirror (so its snapshot is known and not a field) but not in the document join.
     r.mirror.apply(
@@ -1650,16 +1905,113 @@ fn an_early_timer_keeps_the_loading_grace_armed() {
     );
     r.focus(3001);
     assert!(matches!(r.mode(), WebMode::Loading { known: true, .. }));
+    let early = r.now + Duration::from_millis(100);
+    // The document says the focus is in it, the focus is known not to be a field and the mirror
+    // does not hold it: browse mode starts at once, not after the grace.
     r.reader.handle(
         ReaderMsg::Doc(DocNotice::InDocument {
             focus: nk(3001),
             doc: DocId(1),
         }),
+        early,
+    );
+    assert!(
+        matches!(r.mode(), WebMode::Browse { .. }),
+        "a known non-field focus in the document is browsed without waiting out the grace, got {:?}",
+        r.mode()
+    );
+    assert!(matches!(r.reader.mode(), Mode::Browse { .. }));
+}
+
+/// `browse.mode_default = "focus"`: a document that becomes browsable enters sticky focus
+/// mode and keeps the focused node (ADR-0016 DL-1, PE-7).
+#[test]
+fn mode_default_focus_applies_when_the_document_becomes_browsable() {
+    let mut r = rig();
+    Arc::make_mut(&mut r.reader.cmd.effective)
+        .browse
+        .mode_default = gorca_config::ModeDefault::Focus;
+    r.mirror.apply(
+        SnapshotBatch {
+            nodes: vec![snap(3001, Role::Link, "late", StateSet::FOCUSABLE)],
+            ..Default::default()
+        },
+        ApplyOrigin::Push,
+    );
+    r.focus(3001);
+    assert!(matches!(r.mode(), WebMode::Loading { known: true, .. }));
+    let early = r.now + Duration::from_millis(100);
+    r.reader.handle(
+        ReaderMsg::Doc(DocNotice::InDocument {
+            focus: nk(3001),
+            doc: DocId(1),
+        }),
+        early,
+    );
+    assert!(
+        matches!(
+            r.mode(),
+            WebMode::Focus {
+                cause: FocusCause::Manual,
+                ..
+            }
+        ),
+        "mode_default focus is sticky focus mode, got {:?}",
+        r.mode()
+    );
+}
+
+/// `browse.mode_default = "focus"` also applies when the focus first enters a built document.
+#[test]
+fn mode_default_focus_applies_when_focus_enters_a_document() {
+    let mut r = rig();
+    Arc::make_mut(&mut r.reader.cmd.effective)
+        .browse
+        .mode_default = gorca_config::ModeDefault::Focus;
+    r.focus(1006);
+    assert!(
+        matches!(
+            r.mode(),
+            WebMode::Focus {
+                cause: FocusCause::Manual,
+                ..
+            }
+        ),
+        "mode_default focus is sticky focus mode, got {:?}",
+        r.mode()
+    );
+}
+
+/// A page load adopted while its application has the focus starts in the default mode too.
+#[test]
+fn mode_default_focus_applies_when_a_page_is_adopted_from_inactive() {
+    let mut r = rig();
+    Arc::make_mut(&mut r.reader.cmd.effective)
+        .browse
+        .mode_default = gorca_config::ModeDefault::Focus;
+    r.focus(2000);
+    r.reader.handle(
+        ReaderMsg::Doc(DocNotice::NoDocument { focus: nk(2000) }),
         r.now,
     );
-    let early = r.now + Duration::from_millis(100);
-    let fx = r.reader.handle(ReaderMsg::Timer, early);
-    assert!(!arms(&fx).is_empty(), "the grace deadline was dropped");
+    r.reader.handle(
+        ReaderMsg::Doc(DocNotice::FirstUseful {
+            doc: DocId(1),
+            app: app(),
+        }),
+        r.now,
+    );
+    assert!(
+        matches!(
+            r.mode(),
+            WebMode::Focus {
+                cause: FocusCause::Manual,
+                ..
+            }
+        ),
+        "adopted document starts in mode_default focus, got {:?}",
+        r.mode()
+    );
 }
 
 // ---- re-review N2: a focus whose fetch fails is never silent -------------------------------
@@ -2062,6 +2414,11 @@ fn tab_rig() -> Rig {
     r.reader.keys.quick_nav = vec![tab_chord(), shift_tab_chord()];
     r.reader.keys.tab_next = vec![tab_chord()];
     r.reader.keys.tab_prev = vec![shift_tab_chord()];
+    // The S0 selection-mirroring tests keep the native model explicit; the default and the
+    // virtual copy are covered by their own S-9a tests.
+    if let Some(b) = r.reader.web.as_mut() {
+        b.model = SelectionModel::Native;
+    }
     r
 }
 
@@ -2072,7 +2429,10 @@ fn acts(fx: &ReaderEffects) -> Vec<(DocAction, DocNodeId)> {
             WebEffect::Act { node, act, .. } | WebEffect::Select { node, act, .. } => {
                 Some((act.clone(), *node))
             }
-            WebEffect::Ensure { .. } | WebEffect::Activity { .. } | WebEffect::Label { .. } => None,
+            WebEffect::Ensure { .. }
+            | WebEffect::Activity { .. }
+            | WebEffect::ProbeActions { .. }
+            | WebEffect::Label { .. } => None,
         })
         .collect()
 }
@@ -2226,7 +2586,7 @@ fn the_page_selection_follows_the_virtual_one_so_the_browsers_ctrl_c_copies_it()
     let fx = r
         .reader
         .handle(selection_done(req, SelOutcome::Done), r.now);
-    assert_eq!(spoken(&fx), ["page selection"]);
+    assert_eq!(spoken(&fx), ["native selection"]);
 }
 
 fn control_down(r: &mut Rig) -> ReaderEffects {
@@ -2294,6 +2654,7 @@ fn last_select_req(fx: &ReaderEffects) -> Option<u32> {
         WebEffect::Select { req, .. } => Some(req),
         WebEffect::Ensure { .. }
         | WebEffect::Activity { .. }
+        | WebEffect::ProbeActions { .. }
         | WebEffect::Label { .. }
         | WebEffect::Act { .. } => None,
     })
@@ -2318,7 +2679,7 @@ fn a_document_that_cannot_select_keeps_the_virtual_selection_and_says_so() {
     let fx = r
         .reader
         .handle(selection_done(req, SelOutcome::NotSupported), r.now);
-    assert_eq!(spoken(&fx), ["page selection not available here"]);
+    assert_eq!(spoken(&fx), ["native selection not available here"]);
     // Still virtual: a selection writes nothing to the page.
     r.key(CoreCmd::BrowseCursorTop);
     r.key(CoreCmd::BrowseSelectNextChar);
@@ -2343,7 +2704,7 @@ fn a_mirror_that_fails_is_known_and_a_stale_answer_is_ignored() {
     let fx = r
         .reader
         .handle(selection_done(req, SelOutcome::Failed), r.now);
-    assert_eq!(spoken(&fx), ["page selection not set"]);
+    assert_eq!(spoken(&fx), ["native selection not set"]);
 }
 
 #[test]
@@ -3028,6 +3389,7 @@ fn add_second_doc_unjoined(r: &mut Rig, title: &str) -> Vec<(LocalId, DocNodeId)
         doc: DocId(2),
         app: app(),
         root: nk(3001),
+        engine: gorca_model::WebEngine::None,
         read,
         ctl: ctl_tx,
         events: ev_tx,
@@ -3608,8 +3970,9 @@ fn a_repair_that_mirrors_the_focus_after_the_grace_joins_it() {
         .read
         .with(|d| node == id || d.parent(node) == Some(id));
     assert!(inside, "the cursor is in the focused link");
+    // The focus utterance of this node went out when the focus arrived: the join does not repeat it.
     assert!(
-        spoken(&fx).iter().any(|s| s.contains("late")),
+        !spoken(&fx).iter().any(|s| s.contains("late")),
         "{:?}",
         spoken(&fx)
     );
@@ -4428,7 +4791,12 @@ fn chat_list_page() -> Vec<DocDelta> {
     ]
 }
 
-fn install_chat_list(r: &mut Rig, facts: &PluginFacts, changed: &[SrcNodeId], page: Vec<DocDelta>) {
+fn install_chat_list(
+    r: &mut Rig,
+    facts: &dyn crate::doc_actor::fuse::SemLookup,
+    changed: &[SrcNodeId],
+    page: Vec<DocDelta>,
+) {
     let out =
         r.tr.apply_fused(&mut r.writer, page, facts, changed)
             .unwrap();
@@ -4536,4 +4904,1290 @@ fn a_plugin_list_around_a_focused_link_keeps_browse_mode_and_enter_activates_the
         r.mode()
     );
     assert_enter_clicks_the_link(&mut r, "after a rebuild");
+}
+
+/// A plugin that claims Link on a bare sender-name span: quick navigation finds it and says
+/// the name once, the way a real link is said (the span's name comes from its content).
+#[test]
+fn a_plugin_link_over_a_name_span_holds_the_name_once() {
+    use gorca_model::sem::SemRole;
+    let mut r = rig();
+    r.mirror.apply(
+        SnapshotBatch {
+            nodes: vec![snap(3007, Role::Paragraph, "", StateSet::empty())],
+            ..Default::default()
+        },
+        ApplyOrigin::Push,
+    );
+    let facts = PluginFacts(std::cell::RefCell::new(std::collections::HashMap::new()));
+    let mut body = block(src(1, Role::DocumentWeb, Some(1001)));
+    body.name = Some(Arc::from("Chat"));
+    let page = vec![
+        DocDelta::Reset {
+            root: SrcNodeId(1),
+            nav_id: 2,
+        },
+        DocDelta::Upsert(vec![
+            body,
+            block(src(2, Role::Paragraph, None)),
+            src(3, Role::Paragraph, Some(3007)),
+            run(4, "Ross"),
+        ]),
+        kids(1, &[2]),
+        kids(2, &[3]),
+        kids(3, &[4]),
+        DocDelta::Settled { batch: 2 },
+    ];
+    install_chat_list(&mut r, &facts, &[], page);
+    // The plugin's fact arrives after the page (the live order).
+    facts
+        .0
+        .borrow_mut()
+        .insert(SrcNodeId(3), plugin_entry(SemRole::Link, false));
+    install_chat_list(&mut r, &facts, &[SrcNodeId(3)], Vec::new());
+    // The name exists once: as the content under the link. The link node itself carries no
+    // name of its own, so the buffer cannot say it twice (once as a name, once as content).
+    r.docs.get(DocId(1)).expect("document").read.with(|d| {
+        let mut links = 0;
+        let mut ross = 0;
+        for id in d.preorder() {
+            let v = d.node(id).expect("node");
+            if v.role == gorca_model::sem::SemRole::Link {
+                links += 1;
+                assert!(v.name.is_none_or(str::is_empty), "{:?}", v.name);
+            }
+            if v.text == Some("Ross") {
+                ross += 1;
+            }
+        }
+        assert_eq!((links, ross), (1, 1));
+    });
+}
+
+// ---- review probes (web-refresh-keys): the browse-grab hold vs a real move into a field ------
+
+/// IR-3: a focus known to be a field (here a password box the mirror has not joined yet) must
+/// release the browse grabs at once; the hold is for "unknown or known non-field" foci only.
+#[test]
+fn probe_review_hold_never_covers_a_focus_known_to_be_a_password_field() {
+    let mut r = rig();
+    r.focus(1006);
+    assert!(matches!(r.reader.mode(), Mode::Browse { .. }));
+    r.mirror.apply(
+        SnapshotBatch {
+            nodes: vec![snap(
+                3050,
+                Role::PasswordEntry,
+                "Password",
+                StateSet::EDITABLE | StateSet::FOCUSABLE,
+            )],
+            ..Default::default()
+        },
+        ApplyOrigin::Push,
+    );
+    r.focus(3050);
+    assert!(matches!(
+        r.mode(),
+        WebMode::Loading {
+            editable: true,
+            known: true,
+            ..
+        }
+    ));
+    assert_eq!(
+        r.reader.mode(),
+        Mode::Focus,
+        "browse grabs kept on a known password field: typed letters become browse commands"
+    );
+}
+
+/// The same for a plain edit field the user Tabs or clicks into while the page re-renders.
+#[test]
+fn probe_review_hold_never_covers_a_focus_known_to_be_an_edit_field() {
+    let mut r = rig();
+    r.focus(1006);
+    r.mirror.apply(
+        SnapshotBatch {
+            nodes: vec![snap(
+                3051,
+                Role::TextEntry,
+                "Message",
+                StateSet::EDITABLE | StateSet::FOCUSABLE,
+            )],
+            ..Default::default()
+        },
+        ApplyOrigin::Push,
+    );
+    r.focus(3051);
+    assert_eq!(
+        r.reader.mode(),
+        Mode::Focus,
+        "browse grabs kept on a known edit field"
+    );
+}
+
+/// A cold focus (no snapshot) whose snapshot then says "field" at the next timer tick: the hold
+/// must end on that reading, not run out its 400 ms.
+#[test]
+fn probe_review_cold_focus_that_turns_out_a_field_ends_the_hold_at_once() {
+    let mut r = rig();
+    r.focus(1006);
+    r.focus(3052);
+    assert!(matches!(r.mode(), WebMode::Loading { known: false, .. }));
+    assert!(
+        matches!(r.reader.mode(), Mode::Browse { .. }),
+        "held (by design)"
+    );
+    r.mirror.apply(
+        SnapshotBatch {
+            nodes: vec![snap(
+                3052,
+                Role::TextEntry,
+                "Message",
+                StateSet::EDITABLE | StateSet::FOCUSABLE,
+            )],
+            ..Default::default()
+        },
+        ApplyOrigin::Push,
+    );
+    // Any wake before the hold ends (another subsystem's timer, 100 ms in).
+    r.now += Duration::from_millis(100);
+    r.reader.handle(ReaderMsg::Timer, r.now);
+    assert!(
+        matches!(r.mode(), WebMode::Loading { editable: true, .. }),
+        "{:?}",
+        r.mode()
+    );
+    assert_eq!(r.reader.mode(), Mode::Focus, "known field, hold still on");
+}
+
+/// A known non-field focus in the document browses at once with the cursor on the document top.
+/// Enter pressed then, before the mirror holds the focused button (a dialog's OK), is meant for
+/// that button: it waits for the cursor to join the focus and then clicks it.
+#[test]
+fn enter_before_the_focused_node_is_mirrored_waits_for_it_and_then_clicks() {
+    let mut r = grace_rig();
+    let fx = r.key(CoreCmd::BrowseActivate);
+    assert!(!click_of(&fx), "nothing to click yet");
+    assert!(
+        r.reader
+            .web
+            .as_ref()
+            .is_some_and(|b| b.deferred_enter.is_some())
+    );
+    // The mirror catches up with the focused node: the cursor joins it and the Enter acts.
+    let fx = mirror_the_late_link(&mut r, 2);
+    assert!(
+        click_of(&fx),
+        "the deferred Enter clicks the focused link: {:?}",
+        spoken(&fx)
+    );
+    assert!(
+        r.reader
+            .web
+            .as_ref()
+            .is_some_and(|b| b.deferred_enter.is_none())
+    );
+}
+
+#[test]
+fn a_deferred_enter_whose_focus_never_arrives_says_so() {
+    let mut r = grace_rig();
+    r.key(CoreCmd::BrowseActivate);
+    r.now += Duration::from_millis(1600);
+    let fx = r.reader.handle(ReaderMsg::Timer, r.now);
+    assert!(!click_of(&fx));
+    assert!(!spoken(&fx).is_empty(), "silence after Enter");
+    assert!(
+        r.reader
+            .web
+            .as_ref()
+            .is_some_and(|b| b.deferred_enter.is_none())
+    );
+}
+
+/// The hold of the browse grabs survives a timer that was armed for something else.
+#[test]
+fn an_early_wake_keeps_the_hold_deadline_armed_and_the_hold_ends_on_time() {
+    let mut r = rig();
+    r.focus(1006);
+    r.focus(3053);
+    assert!(matches!(r.mode(), WebMode::Loading { known: false, .. }));
+    assert!(matches!(r.reader.mode(), Mode::Browse { .. }), "held");
+    let early = r.now + Duration::from_millis(100);
+    let fx = r.reader.handle(ReaderMsg::Timer, early);
+    assert!(!arms(&fx).is_empty(), "the hold deadline was dropped");
+    assert!(matches!(r.reader.mode(), Mode::Browse { .. }), "still held");
+    let late = r.now + Duration::from_millis(450);
+    r.reader.handle(ReaderMsg::Timer, late);
+    assert_eq!(r.reader.mode(), Mode::Focus, "the hold ran out");
+}
+
+mod input_profile_tests;
+mod policy_tests;
+mod vaction_tests;
+mod web_gap_tests;
+
+// ---- Enter on an operable node the engine lists no action for (pointer fallback) -------------
+
+fn pointer_effects(fx: &ReaderEffects) -> Vec<crate::PointerAtReq> {
+    fx.iter()
+        .filter_map(|e| {
+            if let ReaderEffect::PointerAt(r) = e {
+                Some(*r)
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+/// The source's "no usable action" answer for the click on source node `src`.
+fn no_action_for(r: &mut Rig, src: u64) -> ReaderEffects {
+    let node = r.tr.id_of(SrcNodeId(src)).unwrap();
+    r.reader.handle(
+        ReaderMsg::Doc(DocNotice::ActionNoAction {
+            doc: DocId(1),
+            node,
+        }),
+        r.now,
+    )
+}
+
+#[test]
+fn enter_on_a_link_with_no_action_clicks_it_with_the_pointer_and_says_why_when_it_cannot() {
+    let mut r = rig();
+    r.focus(1006);
+    r.key(CoreCmd::BrowseActivate);
+    // The pointer helper is not there: one short reason, not the generic "can't activate", and no
+    // pointer request.
+    let fx = no_action_for(&mut r, 6);
+    let said = spoken(&fx);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert_ne!(said[0], "can't activate that", "{said:?}");
+    assert!(pointer_effects(&fx).is_empty());
+
+    // The helper is ready: Enter, the source says "no action", the node is clicked with the
+    // pointer: scrolled into view when out of view, never through an overlay.
+    r.reader.handle(
+        ReaderMsg::Control(crate::ControlMsg::Pointer(crate::PointerMsg::Avail(
+            gorca_output_api::PointerAvail::Ready { version: 2 },
+        ))),
+        r.now,
+    );
+    r.key(CoreCmd::BrowseActivate);
+    let fx = no_action_for(&mut r, 6);
+    let reqs = pointer_effects(&fx);
+    assert_eq!(reqs.len(), 1, "{:?}", spoken(&fx));
+    assert_eq!(reqs[0].node, nk(1006));
+    assert!(reqs[0].fallback);
+    assert!(reqs[0].not_after.is_some());
+    assert!(reqs[0].item.is_none());
+    assert_eq!(reqs[0].if_covered, gorca_output_api::IfCovered::Refuse);
+    assert!(matches!(
+        reqs[0].act,
+        crate::AtAct::Click(gorca_output_api::Button::Left)
+    ));
+    assert!(matches!(r.mode(), WebMode::Browse { .. }));
+}
+
+#[test]
+fn chromium_refuses_the_enter_pointer_fallback() {
+    // FU-1: Chromium has no usable application hit test, so Enter on an operable node with no
+    // action does not ask for a pointer click; it says why right away.
+    let mut r = rig_with_engine(page(), WebEngine::Blink);
+    probe_pointer_ready(&mut r);
+    r.focus(1006);
+    r.key(CoreCmd::BrowseActivate);
+    let fx = no_action_for(&mut r, 6);
+    assert!(
+        pointer_effects(&fx).is_empty(),
+        "no pointer request on Chromium"
+    );
+    assert_eq!(spoken(&fx), ["can't activate that"]);
+}
+
+#[test]
+fn enter_on_text_that_is_not_operable_keeps_the_plain_refusal() {
+    let mut r = rig();
+    r.reader.handle(
+        ReaderMsg::Control(crate::ControlMsg::Pointer(crate::PointerMsg::Avail(
+            gorca_output_api::PointerAvail::Ready { version: 2 },
+        ))),
+        r.now,
+    );
+    // A heading is not operable: no pointer, the usual message.
+    r.focus(1002);
+    r.key(CoreCmd::BrowseActivate);
+    let fx = no_action_for(&mut r, 2);
+    assert!(pointer_effects(&fx).is_empty());
+    assert_eq!(spoken(&fx), ["can't activate that"]);
+}
+
+// ---- review probes (enter-pointer-fallback): stale activation target, T3-tainted roles ------
+
+fn probe_pointer_ready(r: &mut Rig) {
+    r.reader.handle(
+        ReaderMsg::Control(crate::ControlMsg::Pointer(crate::PointerMsg::Avail(
+            gorca_output_api::PointerAvail::Ready { version: 2 },
+        ))),
+        r.now,
+    );
+}
+
+/// EP-1: `ActionNoAction` carries only the document. A refusal that answers an EARLIER Enter
+/// (a slow `Action.GetName` on a busy page) must not pointer-click the target of a LATER Enter,
+/// which gets its own `DoAction` (double activation) or its own refusal (double click).
+#[test]
+fn review_probe_a_late_refusal_never_clicks_the_target_of_a_later_enter() {
+    let mut r = rig();
+    probe_pointer_ready(&mut r);
+    // A button in the last-line paragraph: "Read the docs now." / "Details" / "Send".
+    let mut button = src(15, Role::Button, Some(1015));
+    button.states |= StateSet::FOCUSABLE;
+    r.tr.apply(
+        &mut r.writer,
+        vec![
+            DocDelta::Upsert(vec![button, run(16, "Send")]),
+            kids(11, &[15]),
+            kids(15, &[16]),
+            DocDelta::Settled { batch: 2 },
+        ],
+    )
+    .unwrap();
+    r.writer.publish();
+    r.reader.handle(
+        ReaderMsg::Doc(DocNotice::Changed {
+            doc: DocId(1),
+            rev: 2,
+        }),
+        r.now,
+    );
+    r.focus(1006);
+    // Enter on the link: its source answer (no action) is still in flight.
+    let fx = r.key(CoreCmd::BrowseActivate);
+    assert!(
+        click_of(&fx),
+        "Enter clicks the link: {:?}",
+        effects_web(&fx)
+    );
+    // The user moves to the button and presses Enter again.
+    r.key(CoreCmd::BrowseCursorNextLine);
+    let fx = r.key(CoreCmd::BrowseCursorNextLine);
+    assert!(
+        spoken(&fx).join(" ").contains("Send"),
+        "cursor on the button: {:?}",
+        spoken(&fx)
+    );
+    let fx = r.key(CoreCmd::BrowseActivate);
+    assert!(
+        click_of(&fx),
+        "Enter clicks the button: {:?}",
+        effects_web(&fx)
+    );
+    // Now the LINK's refusal arrives.
+    let fx = no_action_for(&mut r, 6);
+    let reqs = pointer_effects(&fx);
+    assert!(
+        reqs.iter().all(|q| q.node != nk(1015)),
+        "the link's refusal pointer-clicked the button the user activated afterwards: {reqs:?}"
+    );
+}
+
+fn probe_tainted_page() -> Vec<DocDelta> {
+    let mut body = block(src(1, Role::DocumentWeb, Some(1001)));
+    body.name = Some(Arc::from("Chats"));
+    let mut link = src(5, Role::Link, Some(3005));
+    link.states |= StateSet::FOCUSABLE;
+    link.name = Some(Arc::from("Ross"));
+    vec![
+        DocDelta::Reset {
+            root: SrcNodeId(1),
+            nav_id: 3,
+        },
+        DocDelta::Upsert(vec![
+            body,
+            block(src(2, Role::Paragraph, None)),
+            link,
+            run(6, "Ross"),
+            block(src(7, Role::Paragraph, Some(3007))),
+            run(8, "Delete account"),
+        ]),
+        kids(1, &[2, 7]),
+        kids(2, &[5]),
+        kids(5, &[6]),
+        kids(7, &[8]),
+        DocDelta::Settled { batch: 3 },
+    ]
+}
+
+fn probe_role_entry(tier: gorca_model::sem::TrustTier) -> Arc<gorca_model::sem::SemEntry> {
+    use gorca_model::sem::{Group, ProvCode, SemEntry, SemRole, SlotBits2};
+    let mut e = SemEntry::default();
+    e.sem.role = SemRole::Link;
+    e.known = e.known.with(Group::Role);
+    e.prov.set(Group::Role, ProvCode::Patch);
+    let mut taint = SlotBits2::default();
+    taint.set(Group::Role, tier.code());
+    e.taint = taint;
+    Arc::new(e)
+}
+
+fn probe_enter_on_plugin_link(tier: gorca_model::sem::TrustTier) -> Vec<crate::PointerAtReq> {
+    let mut r = rig();
+    probe_pointer_ready(&mut r);
+    r.mirror.apply(
+        SnapshotBatch {
+            nodes: vec![snap(3005, Role::Link, "Ross", StateSet::FOCUSABLE)],
+            ..Default::default()
+        },
+        ApplyOrigin::Push,
+    );
+    let facts = PluginFacts(std::cell::RefCell::new(std::collections::HashMap::new()));
+    facts
+        .0
+        .borrow_mut()
+        .insert(SrcNodeId(7), probe_role_entry(tier));
+    install_chat_list(&mut r, &facts, &[SrcNodeId(7)], probe_tainted_page());
+    r.focus(3005);
+    let fx = r.key(CoreCmd::BrowseCursorNextLine);
+    assert!(
+        spoken(&fx).join(" ").contains("Delete account"),
+        "cursor on the plugin link: {:?}",
+        spoken(&fx)
+    );
+    let fx = r.key(CoreCmd::BrowseActivate);
+    assert!(click_of(&fx), "Enter clicks it: {:?}", effects_web(&fx));
+    pointer_effects(&no_action_for(&mut r, 7))
+}
+
+/// EP-2: a role only a third-party (T3) plugin asserts (tainted, ADR-0024 FS-12) turns a static
+/// paragraph into a "link"; Enter must not turn that into a synthetic pointer click (ADR-0031
+/// §2.5 / ADR-0028 VA-5: third parties never cause pointer clicks or Enter). A first-party
+/// role (T0) may.
+#[test]
+fn review_probe_a_t3_tainted_role_never_earns_a_pointer_click() {
+    use gorca_model::sem::TrustTier;
+    let first_party = probe_enter_on_plugin_link(TrustTier::T0Core);
+    assert_eq!(
+        first_party.len(),
+        1,
+        "control: a first-party link is clicked"
+    );
+    let third_party = probe_enter_on_plugin_link(TrustTier::T3Untrusted);
+    assert!(
+        third_party.is_empty(),
+        "a T3-tainted role earned a pointer click: {third_party:?}"
+    );
+}
+
+#[test]
+fn the_refusal_of_the_click_that_is_still_pending_clicks_once_and_a_repeat_is_dropped() {
+    let mut r = rig();
+    probe_pointer_ready(&mut r);
+    r.focus(1006);
+    r.key(CoreCmd::BrowseActivate);
+    let fx = no_action_for(&mut r, 6);
+    assert_eq!(pointer_effects(&fx).len(), 1);
+    // A duplicate of the same answer: the pending click is spent.
+    let fx = no_action_for(&mut r, 6);
+    assert!(pointer_effects(&fx).is_empty(), "{:?}", spoken(&fx));
+}
+
+#[test]
+fn an_old_refusal_is_dropped_whatever_node_it_names() {
+    let mut r = rig();
+    probe_pointer_ready(&mut r);
+    r.focus(1006);
+    r.key(CoreCmd::BrowseActivate);
+    // The answer comes after the fallback window: the Enter that asked is long gone.
+    r.now += Duration::from_millis(1500);
+    let fx = no_action_for(&mut r, 6);
+    assert!(pointer_effects(&fx).is_empty());
+    assert!(spoken(&fx).is_empty(), "{:?}", spoken(&fx));
+}
+
+/// Telegram Web A's chat list, Tab by Tab (owner trace): each Tab lands on a row the mirror has not
+/// seen, so the web layer goes `Browse -> Loading -> Browse` and the cursor is placed at the top
+/// until the mirror catches up. That is not a mode change: "browse mode" was spoken in front of
+/// every row, many times in a row.
+#[test]
+fn a_tab_onto_an_unmirrored_row_does_not_say_browse_mode_again() {
+    let mut r = rig();
+    let fx = r.focus(1006);
+    assert!(matches!(r.mode(), WebMode::Browse { .. }));
+    assert!(
+        spoken(&fx).iter().any(|s| s.contains("browse mode")),
+        "entering the page says the mode once: {:?}",
+        spoken(&fx)
+    );
+    for k in 0..4u64 {
+        let key = 2100 + k;
+        let mut said = spoken(&r.focus(key));
+        assert!(matches!(r.mode(), WebMode::Loading { .. }));
+        r.reader.handle(
+            ReaderMsg::Doc(DocNotice::InDocument {
+                focus: nk(key),
+                doc: DocId(1),
+            }),
+            r.now,
+        );
+        r.mirror.apply(
+            SnapshotBatch {
+                nodes: vec![snap(key, Role::Link, "Chat", StateSet::FOCUSABLE)],
+                ..Default::default()
+            },
+            ApplyOrigin::Push,
+        );
+        r.now += Duration::from_millis(1100);
+        said.extend(spoken(&r.reader.handle(ReaderMsg::Timer, r.now)));
+        assert!(
+            matches!(r.mode(), WebMode::Browse { .. }),
+            "round {k}: a focused link is browsed, got {:?}",
+            r.mode()
+        );
+        assert!(
+            !said.iter().any(|s| s.contains("browse mode")),
+            "round {k}: the mode did not change, no word: {said:?}"
+        );
+        assert!(
+            r.reader
+                .web
+                .as_ref()
+                .is_some_and(|b| b.pending_word.is_none()),
+            "round {k}: no word is queued for the next utterance"
+        );
+    }
+}
+
+/// Leaving the page for good and coming back is a mode change again.
+#[test]
+fn the_mode_word_is_said_again_after_the_page_was_left_for_a_while() {
+    let mut r = rig();
+    r.focus(1006);
+    r.focus(2000);
+    r.reader.handle(
+        ReaderMsg::Doc(DocNotice::NoDocument { focus: nk(2000) }),
+        r.now,
+    );
+    assert_eq!(r.mode(), WebMode::Inactive);
+    r.now += Duration::from_secs(3);
+    let fx = r.focus(1006);
+    assert!(
+        spoken(&fx).iter().any(|s| s.contains("browse mode")),
+        "browse mode is announced when the user comes back: {:?}",
+        spoken(&fx)
+    );
+}
+
+// ---- find flow (M15 S-7, ADR-0034 §2.5) ---------------------------------------------------
+
+#[test]
+fn browse_find_prompt_finds_next_prev_and_wraps_once() {
+    let mut r = rig_with(find_page());
+    let _ = r.focus(1001);
+    let fx = r.find_query("alpha");
+    let said = spoken(&fx).join(" | ");
+    assert!(said.contains("First alpha line"), "{said}");
+    assert!(said.contains("match 1 of 2"), "{said}");
+    assert!(matches!(r.reader.mode(), Mode::Browse { .. }));
+
+    let fx = r.key(CoreCmd::BrowseFindNext);
+    let said = spoken(&fx).join(" | ");
+    assert!(said.contains("Second alpha line"), "{said}");
+    assert!(said.contains("match 2 of 2"), "{said}");
+    assert!(!said.contains("wrapped"), "{said}");
+
+    let fx = r.key(CoreCmd::BrowseFindNext);
+    let said = spoken(&fx).join(" | ");
+    assert!(said.contains("wrapped"), "{said}");
+    assert!(said.contains("First alpha line"), "{said}");
+    assert!(said.contains("match 1 of 2"), "{said}");
+
+    let fx = r.key(CoreCmd::BrowseFindPrev);
+    let said = spoken(&fx).join(" | ");
+    assert!(said.contains("wrapped"), "{said}");
+    assert!(said.contains("Second alpha line"), "{said}");
+    assert!(said.contains("match 2 of 2"), "{said}");
+}
+
+#[test]
+fn browse_find_speech_follows_the_wrap_and_count_report_flags() {
+    let mut r = rig_with(find_page());
+    let _ = r.focus(1001);
+    {
+        let report = &mut Arc::make_mut(&mut r.reader.cmd.effective).report;
+        report.find_wrap = false;
+        report.find_count = false;
+    }
+    let fx = r.find_query("beta");
+    let said = spoken(&fx).join(" | ");
+    assert!(said.contains("Third beta line"), "{said}");
+    assert!(!said.contains("match"), "{said}");
+    // Forward from the last line wraps to the heading at the top: no word, no count.
+    let fx = r.find_query("Top heading");
+    let said = spoken(&fx).join(" | ");
+    assert!(said.contains("Top heading"), "{said}");
+    assert!(!said.contains("wrapped"), "{said}");
+    assert!(!said.contains("match"), "{said}");
+}
+
+#[test]
+fn browse_find_reports_zero_matches_and_missing_history_query() {
+    let mut r = rig_with(find_page());
+    let _ = r.focus(1001);
+    let fx = r.key(CoreCmd::BrowseFindNext);
+    assert_eq!(spoken(&fx), ["no previous search"]);
+    let fx = r.find_query("not-there");
+    assert_eq!(spoken(&fx), ["no matches"]);
+    assert!(matches!(r.reader.mode(), Mode::Browse { .. }));
+}
+
+#[test]
+fn a_find_result_moves_the_browse_cursor_for_quick_navigation() {
+    let mut r = rig_with(find_page());
+    let _ = r.focus(1001);
+    let fx = r.find_query("beta");
+    assert!(spoken(&fx).join(" ").contains("Third beta line"));
+    let fx = r.key(CoreCmd::QuicknavNextHeading);
+    let said = spoken(&fx).join(" | ");
+    assert!(said.contains("Final heading"), "{said}");
+    assert!(!said.contains("Top heading"), "{said}");
+}
+
+#[test]
+fn find_history_reruns_the_query_from_the_current_position() {
+    let mut r = rig_with(find_page());
+    let _ = r.focus(1001);
+    let _ = r.find_query("alpha");
+    let fx = r.key(CoreCmd::FindHistoryList);
+    let said = spoken(&fx).join(" | ");
+    assert!(said.contains("alpha"), "{said}");
+    assert!(matches!(r.reader.mode(), Mode::Chooser { .. }));
+    let fx = r.reserved(ReservedKey::Accept);
+    let said = spoken(&fx).join(" | ");
+    assert!(said.contains("Second alpha line"), "{said}");
+    assert!(said.contains("match 2 of 2"), "{said}");
+    assert!(matches!(r.reader.mode(), Mode::Browse { .. }));
+}
+
+#[test]
+fn a_pending_find_is_cancelled_by_a_key_and_its_stale_result_is_dropped() {
+    use std::sync::{Condvar, Mutex};
+    let slot: Arc<(Mutex<Option<crate::find::FindDone>>, Condvar)> =
+        Arc::new((Mutex::new(None), Condvar::new()));
+    let sink = Arc::clone(&slot);
+    let listener = Arc::new(move |done: crate::find::FindDone| {
+        let (m, c) = &*sink;
+        *m.lock().unwrap() = Some(done);
+        c.notify_one();
+    });
+    let mut r = rig_build(find_page(), WebEngine::None, Some(listener));
+    let _ = r.focus(1001);
+    let _ = r.key(CoreCmd::BrowseFind);
+    for c in "alpha".chars() {
+        let _ = r.entry(c);
+    }
+    let _ = r.reserved(ReservedKey::Accept);
+    assert!(
+        r.reader.find.pending.is_some(),
+        "a cold find with a listener runs on the worker"
+    );
+    let done = {
+        let (m, c) = &*slot;
+        let guard = m.lock().unwrap();
+        let (mut guard, _) = c
+            .wait_timeout_while(guard, Duration::from_secs(3), |d| d.is_none())
+            .unwrap();
+        guard.take().expect("find worker did not finish")
+    };
+    let gen_before = r
+        .reader
+        .find
+        .generation
+        .load(std::sync::atomic::Ordering::Relaxed);
+    assert_eq!(done.generation, gen_before);
+    // A key press moves the cursor: the pending find is cancelled and the generation bumped.
+    let _ = r.key(CoreCmd::BrowseCursorNextLine);
+    assert!(r.reader.find.pending.is_none());
+    assert_ne!(
+        r.reader
+            .find
+            .generation
+            .load(std::sync::atomic::Ordering::Relaxed),
+        gen_before
+    );
+    let stale_before = r.reader.find.counters.stale_dropped;
+    let fx = r.reader.handle(ReaderMsg::Find(done), r.now);
+    assert!(spoken(&fx).is_empty(), "a stale result speaks nothing");
+    assert_eq!(r.reader.find.counters.stale_dropped, stale_before + 1);
+    assert!(r.reader.find.docs.is_empty(), "stale result is not cached");
+    assert!(r.reader.find.counters.cancelled >= 1);
+}
+
+#[test]
+fn a_document_revision_change_drops_the_cached_index_and_pending_find() {
+    use std::sync::Mutex;
+    let mut r = rig_with(find_page());
+    let _ = r.focus(1001);
+    let _ = r.find_query("alpha");
+    assert_eq!(
+        r.reader.find.docs.len(),
+        1,
+        "the cold search cached the doc index"
+    );
+    r.reader.find_invalidate_doc(DocId(1));
+    assert!(r.reader.find.docs.is_empty());
+
+    let results = Arc::new(Mutex::new(Vec::new()));
+    let sink = Arc::clone(&results);
+    let listener = Arc::new(move |done: crate::find::FindDone| {
+        sink.lock().unwrap().push(done);
+    });
+    let mut r = rig_build(find_page(), WebEngine::None, Some(listener));
+    let _ = r.focus(1001);
+    let _ = r.key(CoreCmd::BrowseFind);
+    for c in "alpha".chars() {
+        let _ = r.entry(c);
+    }
+    let _ = r.reserved(ReservedKey::Accept);
+    assert!(r.reader.find.pending.is_some());
+    r.reader.find_invalidate_doc(DocId(1));
+    assert!(r.reader.find.pending.is_none());
+}
+
+#[test]
+fn f3_after_a_cancelled_find_starts_from_the_new_cursor_position() {
+    use std::sync::{Condvar, Mutex};
+    let slot: Arc<(Mutex<Option<crate::find::FindDone>>, Condvar)> =
+        Arc::new((Mutex::new(None), Condvar::new()));
+    let sink = Arc::clone(&slot);
+    let listener = Arc::new(move |done: crate::find::FindDone| {
+        let (m, c) = &*sink;
+        *m.lock().unwrap() = Some(done);
+        c.notify_one();
+    });
+    let mut r = rig_build(find_page(), WebEngine::None, Some(listener));
+    let _ = r.focus(1001);
+    let _ = r.find_query("First alpha line");
+    let old_gen = r
+        .reader
+        .find
+        .pending
+        .as_ref()
+        .expect("cold find pending")
+        .find
+        .generation;
+    // Move down three lines, to "Third beta line": the pending find is cancelled.
+    for _ in 0..3 {
+        let _ = r.key(CoreCmd::BrowseCursorNextLine);
+    }
+    assert!(r.reader.find.pending.is_none());
+    let fx = r.key(CoreCmd::BrowseFindNext);
+    let _ = fx;
+    let want = r
+        .reader
+        .find
+        .pending
+        .as_ref()
+        .expect("F3 starts a new find from the new position")
+        .find
+        .generation;
+    assert_ne!(want, old_gen);
+    let done = {
+        let (m, c) = &*slot;
+        let mut guard = m.lock().unwrap();
+        let deadline = Instant::now() + Duration::from_secs(3);
+        loop {
+            if let Some(d) = guard.take()
+                && d.generation == want
+            {
+                break d;
+            }
+            let left = deadline.saturating_duration_since(Instant::now());
+            assert!(!left.is_zero(), "find worker did not answer");
+            let (g, _) = c.wait_timeout(guard, left).unwrap();
+            guard = g;
+        }
+    };
+    let fx = r.reader.handle(ReaderMsg::Find(done), r.now);
+    let said = spoken(&fx).join(" | ");
+    // The match is above the new cursor position: forward wraps once to it.
+    assert!(said.contains("wrapped"), "{said}");
+    assert!(said.contains("First alpha line"), "{said}");
+    assert!(said.contains("match 1 of 1"), "{said}");
+}
+
+#[test]
+fn a_cold_document_find_survives_the_release_of_its_submitting_key() {
+    use std::sync::{Condvar, Mutex};
+    let slot: Arc<(Mutex<Option<crate::find::FindDone>>, Condvar)> =
+        Arc::new((Mutex::new(None), Condvar::new()));
+    let sink = Arc::clone(&slot);
+    let listener = Arc::new(move |done: crate::find::FindDone| {
+        let (m, c) = &*sink;
+        *m.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(done);
+        c.notify_one();
+    });
+    let mut r = rig_build(find_page(), WebEngine::None, Some(listener));
+    let _ = r.focus(1001);
+    let _ = r.key(CoreCmd::BrowseFind);
+    for c in "alpha".chars() {
+        let _ = r.entry(c);
+    }
+    let _ = r.reserved(ReservedKey::Accept);
+    let generation = r
+        .reader
+        .find
+        .pending
+        .as_ref()
+        .expect("cold document find pending")
+        .find
+        .generation;
+    // The Enter release follows the press in production; it must not cancel the job.
+    let _ = r.release_key();
+    assert_eq!(
+        r.reader.find.pending.as_ref().map(|p| p.find.generation),
+        Some(generation),
+        "a key release must not cancel the find it started"
+    );
+    let done = {
+        let (m, c) = &*slot;
+        let mut guard = m.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let deadline = Instant::now() + Duration::from_secs(3);
+        loop {
+            if let Some(d) = guard.take()
+                && d.generation == generation
+            {
+                break d;
+            }
+            let left = deadline.saturating_duration_since(Instant::now());
+            assert!(!left.is_zero(), "find worker did not answer");
+            let (g, _) = c
+                .wait_timeout(guard, left)
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            guard = g;
+        }
+    };
+    let fx = r.reader.handle(ReaderMsg::Find(done), r.now);
+    let said = spoken(&fx).join(" | ");
+    assert!(said.contains("First alpha line"), "{said}");
+    assert!(said.contains("match 1 of 2"), "{said}");
+}
+
+fn secret_page() -> Vec<DocDelta> {
+    use gorca_model::sem::{Group, GroupMask, SemFlags, SemRole};
+    let mut body = block(src(1, Role::DocumentWeb, Some(1001)));
+    body.name = Some(Arc::from("Secret page"));
+    let para = block(src(2, Role::Paragraph, Some(1002)));
+    let mut before = run(4, "visible before");
+    before.local = Some(LocalId(1004));
+    let mut rec = gorca_model::sem::SrcRecord::default();
+    rec.sem.role = SemRole::TextBox;
+    rec.sem.flags |= SemFlags::SECRET | SemFlags::FOCUSABLE;
+    rec.name = Some(Arc::from("Password"));
+    rec.known = GroupMask::EMPTY.with(Group::Role).with(Group::Flags);
+    let mut field = src(3, Role::TextEntry, Some(1003));
+    field.rec = Some(Arc::new(rec));
+    field.synth_role = SemRole::TextBox;
+    field.name = Some(Arc::from("Password"));
+    field.states |= StateSet::FOCUSABLE | StateSet::EDITABLE;
+    let secret_child = run(6, "canary secret");
+    let mut after = run(5, " visible after");
+    after.local = Some(LocalId(1005));
+    vec![
+        DocDelta::Reset {
+            root: SrcNodeId(1),
+            nav_id: 1,
+        },
+        DocDelta::Upsert(vec![body, para, before, field, after, secret_child]),
+        kids(1, &[2]),
+        kids(2, &[4, 3, 5]),
+        kids(3, &[6]),
+        DocDelta::Settled { batch: 1 },
+    ]
+}
+
+#[test]
+fn find_on_a_document_never_matches_or_speaks_a_secret_field_canary() {
+    let mut r = rig_with(secret_page());
+    let _ = r.focus(1001);
+    let _ = r.find_query("visible");
+    // The document fusion marks the password field secret (even with the record's role only).
+    let secret_nodes = r.docs.get(DocId(1)).expect("doc").read.with(|d| {
+        let mut n = 0usize;
+        for id in d.preorder() {
+            if crate::speakable::secret(d, id) {
+                n += 1;
+            }
+        }
+        n
+    });
+    assert!(
+        secret_nodes >= 1,
+        "the password field must be secret in the doc"
+    );
+    let fx = r.find_query("canary");
+    let said = spoken(&fx).join(" | ");
+    assert_eq!(said, "no matches", "{said}");
+    let fx = r.find_query("secret");
+    let said = spoken(&fx).join(" | ");
+    assert_eq!(said, "no matches", "{said}");
+}
+
+// ---- elements list (M15 S-8, ADR-0034 section 2.4) ------------------------------------------
+
+/// body "Just text page"(1) -> p(2) "Just text"(3): no headings, links, landmarks, fields,
+/// buttons or tables.
+fn only_text_page() -> Vec<DocDelta> {
+    let mut body = block(src(1, Role::DocumentWeb, Some(1001)));
+    body.name = Some(Arc::from("Just text page"));
+    let para = block(src(2, Role::Paragraph, Some(2001)));
+    vec![
+        DocDelta::Reset {
+            root: SrcNodeId(1),
+            nav_id: 1,
+        },
+        DocDelta::Upsert(vec![body, para, run(3, "Just text")]),
+        kids(1, &[2]),
+        kids(2, &[3]),
+        DocDelta::Settled { batch: 1 },
+    ]
+}
+
+#[test]
+fn elements_list_opens_with_title_first_item_and_moves_the_cursor_on_accept() {
+    let mut r = rig();
+    let _ = r.focus(1006);
+    assert!(matches!(r.mode(), WebMode::Browse { .. }));
+    let fx = r.key(CoreCmd::BrowseElementsList);
+    assert!(matches!(r.reader.mode(), Mode::Chooser { .. }));
+    let said = spoken(&fx);
+    assert_eq!(said.len(), 1, "{said:?}");
+    let first = &said[0];
+    assert!(first.contains("elements list"), "{first}");
+    assert!(first.contains("Welcome"), "{first}");
+    assert!(first.contains("level 1"), "{first}");
+    assert!(first.contains("1 of 2"), "{first}");
+    assert!(first.contains("headings, 2 items"), "{first}");
+
+    let fx = r.reserved(ReservedKey::Accept);
+    assert!(matches!(r.reader.mode(), Mode::Browse { .. }));
+    let said = spoken(&fx).join(" | ");
+    assert!(said.contains("Welcome"), "{said}");
+    assert!(said.contains("heading level 1"), "{said}");
+}
+
+#[test]
+fn elements_list_activate_secondary_on_a_link_clicks_the_doc_node() {
+    let mut r = rig();
+    let _ = r.focus(1006);
+    let _ = r.key(CoreCmd::BrowseElementsList);
+    let fx = r.key(CoreCmd::ChooserCategoryNext);
+    let said = spoken(&fx).join(" | ");
+    assert!(said.contains("the docs"), "{said}");
+    assert!(said.contains("link"), "{said}");
+    assert!(said.contains("1 of 1"), "{said}");
+
+    let fx = r.reserved(ReservedKey::AcceptSecondary);
+    assert!(matches!(r.reader.mode(), Mode::Browse { .. }));
+    let link = r.join.get(nk(1006)).expect("link joined").1;
+    assert!(
+        effects_web(&fx).iter().any(|e| matches!(
+            e,
+            WebEffect::Act { doc: DocId(1), node, act: DocAction::Click } if *node == link
+        )),
+        "{:?}",
+        effects_web(&fx)
+    );
+}
+
+#[test]
+fn elements_list_activate_secondary_on_a_field_focuses_it_in_focus_mode() {
+    let mut r = rig();
+    let _ = r.focus(1006);
+    let _ = r.key(CoreCmd::BrowseElementsList);
+    let _ = r.key(CoreCmd::ChooserCategoryNext);
+    let fx = r.key(CoreCmd::ChooserCategoryNext);
+    let said = spoken(&fx).join(" | ");
+    assert!(said.contains("Name"), "{said}");
+    assert!(said.contains("edit"), "{said}");
+    assert!(said.contains("1 of 1"), "{said}");
+
+    let fx = r.reserved(ReservedKey::AcceptSecondary);
+    let edit = r.join.get(nk(1014)).expect("edit joined").1;
+    let WebMode::Focus {
+        doc: DocId(1),
+        node,
+        cause: FocusCause::Auto,
+        ..
+    } = r.mode()
+    else {
+        panic!("{:?}", r.mode());
+    };
+    assert_eq!(node, edit);
+    assert!(
+        effects_web(&fx).iter().any(|e| matches!(
+            e,
+            WebEffect::Act { doc: DocId(1), node, act: DocAction::Focus } if *node == edit
+        )),
+        "{:?}",
+        effects_web(&fx)
+    );
+}
+
+#[test]
+fn elements_list_on_a_page_with_no_elements_says_no_elements_without_opening() {
+    let mut r = rig_with(only_text_page());
+    r.mirror.apply(
+        SnapshotBatch {
+            nodes: vec![snap(
+                2001,
+                Role::Paragraph,
+                "Just text",
+                StateSet::FOCUSABLE,
+            )],
+            ..Default::default()
+        },
+        ApplyOrigin::Push,
+    );
+    let fx = r.focus(2001);
+    assert!(
+        matches!(r.mode(), WebMode::Browse { .. }),
+        "{:?} {:?}",
+        r.mode(),
+        spoken(&fx)
+    );
+    let fx = r.key(CoreCmd::BrowseElementsList);
+    assert_eq!(spoken(&fx), ["no elements"]);
+    assert!(matches!(r.reader.mode(), Mode::Browse { .. }));
+    assert!(effects_web(&fx).is_empty());
+}
+
+// ---- S-9a: virtual selection, Ctrl+C gate and clipboard copy --------------------------------
+
+fn ctrl_c_chord() -> Chord {
+    Chord {
+        keysym: 0x63,
+        modifiers: Modifiers::CONTROL,
+    }
+}
+
+fn clipboard_sets(fx: &ReaderEffects) -> Vec<(u64, String)> {
+    fx.iter()
+        .filter_map(|e| {
+            if let ReaderEffect::Clipboard(crate::ClipboardEffect::Set { req, text, .. }) = e {
+                Some((*req, text.as_str().to_owned()))
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+fn clip_written(req: u64) -> ReaderMsg {
+    ReaderMsg::Background(crate::BackgroundMsg::Clipboard(crate::ClipboardMsg::Done {
+        req,
+        result: Ok(crate::ClipboardOutcome::Written),
+    }))
+}
+
+fn owner_changed() -> ReaderMsg {
+    ReaderMsg::Background(crate::BackgroundMsg::Clipboard(
+        crate::ClipboardMsg::OwnerChanged,
+    ))
+}
+
+impl Rig {
+    /// An unswallowed Ctrl+C reaching the page (pass-to-app key).
+    fn ctrl_c(&mut self) -> ReaderEffects {
+        self.pass_control(54, 0x63)
+    }
+
+    /// An unswallowed Ctrl+<key> reaching the page with an explicit keycode and keysym.
+    fn pass_control(&mut self, keycode: u16, keysym: u32) -> ReaderEffects {
+        self.now += Duration::from_millis(50);
+        let ev = KeyEvent {
+            keycode,
+            keysym,
+            unichar: 0,
+            modifiers: Modifiers::CONTROL,
+            pressed: true,
+        };
+        self.reader.handle(
+            ReaderMsg::Key(KeyIntent {
+                event: ev,
+                class: KeyClass::PassToApp,
+                kind: PressKind::Press,
+                repeat: 1,
+                chord: None,
+                at: self.now,
+                epoch: Epoch(self.epoch.current().0 + 1),
+            }),
+            self.now,
+        )
+    }
+}
+
+#[test]
+fn the_selection_model_defaults_to_virtual_and_a_user_toggle_wins_over_settings() {
+    let mut r = rig();
+    let b = r.reader.web.as_ref().expect("browse state");
+    assert_eq!(b.model, SelectionModel::Virtual);
+    assert_eq!(b.settings.selection_model, SelectionModel::Virtual);
+    r.focus(1006);
+    Arc::make_mut(&mut r.reader.cmd.effective)
+        .browse
+        .selection_model = gorca_config::SelectionModel::Native;
+    let mut fx = ReaderEffects::new();
+    assert!(r.reader.sync_selection_model_from_settings(&mut fx));
+    assert_eq!(
+        r.reader.web.as_ref().expect("browse state").model,
+        SelectionModel::Native
+    );
+    // The user toggles back: a later settings update no longer seeds the run (QS-1).
+    let fx = r.key(CoreCmd::BrowseNativeSelectionToggle);
+    assert_eq!(spoken(&fx), ["virtual selection"]);
+    assert_eq!(
+        r.reader.web.as_ref().expect("browse state").model,
+        SelectionModel::Virtual
+    );
+    let mut fx = ReaderEffects::new();
+    assert!(!r.reader.sync_selection_model_from_settings(&mut fx));
+    assert_eq!(
+        r.reader.web.as_ref().expect("browse state").model,
+        SelectionModel::Virtual
+    );
+}
+
+#[test]
+fn ctrl_c_is_grabbed_only_in_virtual_copy_and_native_owner_change_announces_copied() {
+    let mut r = rig();
+    r.reader.keys.gated = vec![gorca_core_gated()];
+    let _ = r.focus(1006);
+    assert!(r.reader.virtual_copy_gate_open());
+    assert_ne!(
+        r.reader.keys.open_gates & crate::RuntimeGate::VirtualCopy.bit(),
+        0
+    );
+    let grabs = r.reader.current_grabs();
+    assert!(
+        grabs.contains(0x63, Modifiers::CONTROL),
+        "Ctrl+C grabbed in virtual browse: {:?}",
+        grabs.chords
+    );
+    // Switch to native: the probe succeeds and Ctrl+C leaves the grab set.
+    let fx = r.key(CoreCmd::BrowseNativeSelectionToggle);
+    let req = last_select_req(&fx).expect("probe");
+    let fx = r
+        .reader
+        .handle(selection_done(req, SelOutcome::Done), r.now);
+    assert_eq!(spoken(&fx), ["native selection"]);
+    assert!(!r.reader.virtual_copy_gate_open());
+    assert_eq!(
+        r.reader.keys.open_gates & crate::RuntimeGate::VirtualCopy.bit(),
+        0
+    );
+    let grabs = last_grabs(&fx).expect("grab set after switching model");
+    assert!(
+        !grabs.contains(0x63, Modifiers::CONTROL),
+        "Ctrl+C reaches the browser in native mode"
+    );
+    // An unswallowed Ctrl+C followed by an owner change within 500 ms says "copied".
+    let fx = r.ctrl_c();
+    assert!(spoken(&fx).is_empty());
+    let fx = r.reader.handle(owner_changed(), r.now);
+    assert_eq!(spoken(&fx), ["copied"]);
+    // After the 500 ms window the owner change is not ours.
+    let _ = r.ctrl_c();
+    r.now += Duration::from_millis(501);
+    let fx = r.reader.handle(owner_changed(), r.now);
+    assert!(spoken(&fx).is_empty());
+    // Back to virtual: gorca settles the clipboard from its queue, not the owner signal.
+    let fx = r.key(CoreCmd::BrowseNativeSelectionToggle);
+    assert_eq!(spoken(&fx), ["virtual selection"]);
+    let grabs = last_grabs(&fx).expect("grab set after switching model");
+    assert!(grabs.contains(0x63, Modifiers::CONTROL));
+    let _ = r.ctrl_c();
+    let fx = r.reader.handle(owner_changed(), r.now);
+    assert!(spoken(&fx).is_empty());
+}
+
+fn gorca_core_gated() -> crate::GatedGrabs {
+    crate::GatedGrabs {
+        gate: crate::RuntimeGate::VirtualCopy,
+        chords: vec![ctrl_c_chord()],
+        exact: Vec::new(),
+    }
+}
+
+#[test]
+fn native_copy_is_recognized_by_physical_key_and_layout_independent_keysym() {
+    let mut r = rig();
+    r.reader.keys.gated = vec![gorca_core_gated()];
+    let _ = r.focus(1006);
+    // Switch to native selection.
+    let fx = r.key(CoreCmd::BrowseNativeSelectionToggle);
+    let req = last_select_req(&fx).expect("probe");
+    let _ = r
+        .reader
+        .handle(selection_done(req, SelOutcome::Done), r.now);
+    // Greek layout: Ctrl produces χ (0x3c7) on the physical C key. The keycode still identifies
+    // the copy shortcut, so the owner-change announcement works.
+    let _ = r.pass_control(54, 0x3c7);
+    let fx = r.reader.handle(owner_changed(), r.now);
+    assert_eq!(spoken(&fx), ["copied"]);
+    // A non-C physical key whose layout assigns another keysym is not a copy.
+    let _ = r.pass_control(38, 0x3c7);
+    let fx = r.reader.handle(owner_changed(), r.now);
+    assert!(spoken(&fx).is_empty(), "only the copy chord is recognized");
+    // The Latin keysym on a layout-reassigned keycode is still recognized.
+    let _ = r.pass_control(38, 0x63);
+    let fx = r.reader.handle(owner_changed(), r.now);
+    assert_eq!(spoken(&fx), ["copied"]);
+}
+
+#[test]
+fn browse_copy_projects_the_selection_and_native_mode_needs_copy_as_text() {
+    let mut r = rig();
+    let _ = r.focus(1006);
+    let _ = r.key(CoreCmd::BrowseSelectAll);
+    let fx = r.key(CoreCmd::BrowseCopy);
+    let (req, text) = clipboard_sets(&fx)[0].clone();
+    assert!(text.contains("Welcome"), "{text:?}");
+    assert!(text.contains("Read the docs now."), "{text:?}");
+    assert!(text.contains("Details"), "{text:?}");
+    assert!(text.contains("Last line"), "{text:?}");
+    assert!(!text.starts_with('\n'));
+    let fx = r.reader.handle(clip_written(req), r.now);
+    assert_eq!(spoken(&fx), ["copied"]);
+    // An empty selection says so and calls no sink.
+    let mut r2 = rig();
+    let _ = r2.focus(1006);
+    let fx = r2.key(CoreCmd::BrowseCopy);
+    assert!(clipboard_sets(&fx).is_empty());
+    assert_eq!(spoken(&fx), ["no selection"]);
+    // In native mode `browse.copy` is silent (Ctrl+C belongs to the browser), while
+    // `browse.copy_as_text` still copies the projection.
+    let mut r3 = rig();
+    let _ = r3.focus(1006);
+    let fx = r3.key(CoreCmd::BrowseNativeSelectionToggle);
+    let req = last_select_req(&fx).expect("probe");
+    let _ = r3
+        .reader
+        .handle(selection_done(req, SelOutcome::Done), r3.now);
+    let _ = r3.key(CoreCmd::BrowseSelectAll);
+    assert_eq!(
+        r3.reader.web.as_ref().expect("browse state").model,
+        SelectionModel::Native
+    );
+    let fx = r3.key(CoreCmd::BrowseCopy);
+    assert!(clipboard_sets(&fx).is_empty());
+    assert!(
+        spoken(&fx).is_empty(),
+        "not even a refusal: the browser owns Ctrl+C"
+    );
+    let fx = r3.key(CoreCmd::BrowseCopyAsText);
+    let (_, text) = clipboard_sets(&fx)[0].clone();
+    assert!(text.contains("Welcome"), "{text:?}");
 }

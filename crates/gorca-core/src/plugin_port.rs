@@ -33,6 +33,14 @@ use gorca_fuse::{AnchorId, FactIn, Grant, Input};
 use gorca_fuse::{Ivm, NodeIdx, PatchSource, Payload, Quirks, SourceInfo, SourceState, Val, Write};
 use gorca_model::fact::{Basis, SourceId};
 use gorca_model::sem::{Group, GroupClass, GroupCode, SemRole, SourceClass, TrustTier};
+use gorca_model::synth::{
+    MAX_VGROUP_MEMBERS, MAX_VGROUPS_PER_OWNER, MemberSpec, SpanSpec, SynthKey, SynthPlan,
+    VGroupSpec,
+};
+use gorca_model::{ExtentOwner, NodeExtent, NodePolicy, VAction, VActs, VSelector};
+
+pub mod input;
+pub use input::{InputDecl, InputOn};
 
 /// The shared interactive deadline measured from the start of the writer turn (ADR-0026 r4).
 pub const INTERACTIVE_WINDOW_NS: u64 = 300_000;
@@ -54,6 +62,8 @@ const BG_BATCH_MAX: u32 = 32;
 const BG_JOB_TARGET_US: f64 = 250.0;
 /// Dirty nodes held per plugin; beyond it the oldest are dropped (counted).
 pub const MAX_PENDING: usize = 4096;
+/// Live list-extent claims per plugin per scope (ADR-0030 section 2.8, ADR-0029 SN-6).
+const MAX_EXTENT_CLAIMS: usize = 64;
 /// Depth and size of the subtree snapshot taken for a target (the import bounds).
 pub const SNAPSHOT_DEPTH: usize = 8;
 /// Nodes of a target's subtree in a snapshot.
@@ -89,6 +99,11 @@ pub struct ScopeSpec {
     pub verified: bool,
     /// A document scope (one web document, K2 plugins); else an application scope (K1).
     pub doc: bool,
+    /// The document generation this scope is bound to (ADR-0031 SC-2): a navigation starts a new
+    /// generation, the scope of the old one is closed before the new one's first row is shown to
+    /// any plugin, and a job, read or fact of another generation is refused. 0 for an
+    /// application scope.
+    pub generation: u64,
 }
 
 /// The S0 projection of one node a plugin may read.
@@ -269,6 +284,14 @@ pub enum FactValue {
     Text(Arc<str>),
     /// Boolean.
     Truth(bool),
+    /// A list/set position (`prop-value::position`). Refused as `NotAdmitted(setpos)` by the
+    /// core (LP-1, ADR-0030 section 2.8); kept distinct so the refusal is visible.
+    Position {
+        /// 1-based position.
+        index: u32,
+        /// Declared total.
+        count: u32,
+    },
 }
 
 /// One fact effect of a call.
@@ -284,6 +307,92 @@ pub struct FactEffect {
     pub patch: bool,
 }
 
+/// One `structure.set-extent` effect of a call (ADR-0030 RL-2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ExtentEffect {
+    /// Target node index.
+    pub node: u32,
+    /// True for `open-ended`, false for `unknown` (withdraw this plugin's claim).
+    pub open_ended: bool,
+}
+
+/// Where a manifest `[[vaction]]` row applies (native matcher, ADR-0028 G-7).
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum VActionOn {
+    /// Every node the plugin's `[[watch]]` selector with this id matches.
+    Watch(u16),
+    /// Every node the plugin's `[[selector]]` with this id matches.
+    Selector(u16),
+}
+
+/// One manifest virtual-action row in the core's terms (ADR-0028 §2.7).
+#[derive(Clone, Debug)]
+pub struct VActionDecl {
+    /// Where the row applies.
+    pub on: VActionOn,
+    /// The action template (owner, id, label, kind, plan). Its `basis` is set at admission.
+    pub action: VAction,
+}
+
+/// One `vactions` effect of a call: offer or withdraw, already resolved to the core model.
+#[derive(Clone, Debug)]
+#[allow(clippy::large_enum_variant)]
+pub enum VActionEffect {
+    /// `vactions.offer` on host node `node`.
+    Offer {
+        /// Host node index.
+        node: u32,
+        /// The action (owner set; label resolved; basis filled at admission).
+        action: VAction,
+    },
+    /// `vactions.withdraw` of owner-local action `id` on host node `node`.
+    Withdraw {
+        /// Host node index.
+        node: u32,
+        /// Owner-local action id.
+        id: u16,
+    },
+}
+
+/// Where a manifest `[[vgroup]]` row's declared parent is matched (ADR-0029).
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum VGroupOn {
+    /// Every node a `[[watch]]` selector with this id matches.
+    Watch(u16),
+    /// Every node a `[[selector]]` with this id matches.
+    Selector(u16),
+}
+
+/// One manifest virtual-container row in the core's terms (ADR-0029 §2.6).
+#[derive(Clone, Debug)]
+pub struct VGroupDecl {
+    /// Where the declared parent is matched.
+    pub on: VGroupOn,
+    /// Owner, role, resolved name and span.
+    pub spec: VGroupSpec,
+}
+
+/// One `structure.group`/`ungroup` effect of a call (ADR-0029).
+#[derive(Clone, Debug)]
+#[allow(clippy::large_enum_variant)]
+pub enum GroupEffect {
+    /// `structure.group` on `parent`.
+    Group {
+        /// Parent node index.
+        parent: u32,
+        /// The declaration with its resolved owner and name; member node indices are engine
+        /// indices.
+        spec: VGroupSpec,
+    },
+    /// `structure.ungroup` of owner-local `id` on `parent`.
+    Ungroup {
+        /// Parent node index.
+        parent: u32,
+        /// Owner-local container id.
+        id: u16,
+    },
+}
+
 /// How a job ended.
 #[derive(Clone, Debug)]
 pub enum ReplyBody {
@@ -291,6 +400,14 @@ pub enum ReplyBody {
     Done {
         /// Fact effects.
         effects: Vec<FactEffect>,
+        /// List extent claims (`structure.set-extent`), admitted under the same token.
+        extents: Vec<ExtentEffect>,
+        /// Virtual-action offers and withdrawals (`vactions.*`, ADR-0028), admitted under the
+        /// same token.
+        vacts: Vec<VActionEffect>,
+        /// Virtual-container declarations and withdrawals (`structure.*`, ADR-0029), admitted
+        /// under the same token.
+        groups: Vec<GroupEffect>,
         /// Read set R.
         reads: Vec<u32>,
         /// More than the cap was read: the scope-wide stamp applies.
@@ -341,6 +458,46 @@ pub trait ScopeRunner: Send {
     fn plugins(&self) -> &[PluginMeta];
     /// `[[watch]]` matches of a row: `(plugin, watch id)`. Native, cheap, no guest code.
     fn watches(&self, row: &Row) -> Vec<(usize, u16)>;
+    /// The manifest `[[vaction]]` rows of each plugin (ADR-0028 §2.7), indexed like
+    /// [`ScopeRunner::plugins`]. A plugin without the `offer-actions` grant has none.
+    fn vaction_decls(&self) -> Vec<Vec<VActionDecl>> {
+        Vec::new()
+    }
+    /// Every `(plugin, decl index)` whose manifest `[[vaction]]` row applies to `row` (native
+    /// matcher: `on = { watch = N }` or `{ selector = N }`).
+    fn vaction_matches(&self, _row: &Row) -> Vec<(usize, usize)> {
+        Vec::new()
+    }
+    /// The manifest `[[selector]]` definitions of each plugin, carried with the actions that use
+    /// them (for `sub-match` resolution and `await-node`).
+    fn vaction_selectors(&self) -> Vec<Vec<VSelector>> {
+        Vec::new()
+    }
+    /// The manifest `[[vgroup]]` rows of each plugin (ADR-0029), indexed like
+    /// [`ScopeRunner::plugins`]. A plugin without the `structure` grant has none.
+    fn vgroup_decls(&self) -> Vec<Vec<VGroupDecl>> {
+        Vec::new()
+    }
+    /// Every `(plugin, decl index)` whose manifest `[[vgroup]]` row applies to `row`.
+    fn vgroup_matches(&self, _row: &Row) -> Vec<(usize, usize)> {
+        Vec::new()
+    }
+    /// The manifest `[[selector]]` definitions available to a plugin holding the `structure`
+    /// grant (used to resolve `span` member specs).
+    fn vgroup_selectors(&self) -> Vec<Vec<VSelector>> {
+        Vec::new()
+    }
+    /// The `[[input]]` rows of each plugin (ADR-0032), indexed like [`ScopeRunner::plugins`]. A
+    /// plugin without the `input-policy` grant has none. Read once when the bridge is built.
+    fn inputs(&self) -> Vec<Vec<InputDecl>> {
+        Vec::new()
+    }
+    /// Every `(plugin, watch id)` whose `[[watch]]` selector matches `row`, not only the first
+    /// per plugin (`derive` is told one selector, an `[[input]]` row can name any). Default: the
+    /// matches of [`ScopeRunner::watches`].
+    fn input_watches(&self, row: &Row) -> Vec<(usize, u16)> {
+        self.watches(row)
+    }
     /// Send the jobs and wait until all replied or the deadline `t0_ns + D` when `wait`.
     /// Replies are fetched with [`ScopeRunner::poll`]. The only blocking call (bounded).
     fn interactive(&mut self, t0_ns: u64, wait: bool, jobs: Vec<Job>) -> Handoff;
@@ -375,6 +532,25 @@ pub trait PluginService: Send + Sync + std::fmt::Debug {
     ) -> Option<Box<dyn ScopeRunner>>;
     /// The keypress-path governor shared by every writer.
     fn governor(&self) -> Arc<Governor>;
+    /// True while the plugin set chosen for the open `scope` is still right for a document that
+    /// now reports `url`: its origin did not change (ADR-0031 SC-1/SC-2). A scope that does not
+    /// hold is closed at once and its facts retracted.
+    fn scope_holds(&self, open: &ScopeSpec, url: &str) -> bool;
+    /// ADR-0032 UP-3: does any loaded add-on declare a pass-key set for `scope`, active or not?
+    /// The toggle writes `addon-keys-off` instead of `pin-focus` when one does.
+    fn declares_pass(&self, _scope: &ScopeSpec) -> bool {
+        false
+    }
+    /// `[plugins] synthetic` (ADR-0029 §2.7): build virtual containers in document scopes.
+    /// The daemon reads the setting at startup; a service without the setting may enable it.
+    fn structure_enabled(&self) -> bool {
+        true
+    }
+
+    /// Apply a live `report.synthetic_structure` change (`report.synthetic_structure_toggle`,
+    /// SF-8). A service that does not support live toggling leaves the default no-op (the
+    /// setting then takes effect at the next scope open or restart).
+    fn set_structure_enabled(&self, _on: bool) {}
 }
 
 /// The application identity a plugin scope is matched on, and whether it is verified.
@@ -516,6 +692,8 @@ pub struct BridgeStats {
     pub no_wait: u64,
     /// Facts dropped because their node is a secret one (AC-1, SS-3).
     pub secret_dropped: u64,
+    /// Facts of a third party dropped because their node is behind a frame boundary (SC-3).
+    pub opaque_dropped: u64,
     /// Role facts refused because they would turn an interactive node (link, button, field...)
     /// into a role that is not operable (ADR-0022 section 8.7: activation and focus mode rest on
     /// the node's native capabilities).
@@ -530,11 +708,68 @@ pub struct BridgeStats {
     pub handoff_drain_ns: u64,
     /// Of which taking the replies from the runner (`poll`), ns.
     pub handoff_poll_ns: u64,
+    /// Plugin `setpos` facts refused as `NotAdmitted` (LP-1, ADR-0030 section 2.8).
+    pub setpos_not_admitted: u64,
+    /// Extent claims admitted (built: T2, or T3-trusted tainted).
+    pub extents: u64,
+    /// Extent claims of an untrusted third party: advisory only, counted, not applied.
+    pub extent_advisory: u64,
+    /// Extent claims refused by the per-plugin bound (64 live claims).
+    pub extent_limit: u64,
+    /// Extent claims explicitly withdrawn by an `unknown` (`open_ended = false`) effect.
+    pub extent_withdrawn: u64,
+    /// Virtual-action offers admitted (ADR-0028).
+    pub vactions: u64,
+    /// Virtual-action offers refused by the per-node bound (8 actions).
+    pub vact_limit: u64,
+    /// Virtual-action offers refused by a tier, target or selector check.
+    pub vact_refused: u64,
+    /// Virtual-container declarations admitted for construction (ADR-0029).
+    pub structure_groups: u64,
+    /// Container declarations of an untrusted third party: advisory only, counted, not built.
+    pub structure_advisory: u64,
+    /// Container declarations refused by a bound of SN-6.
+    pub structure_limit: u64,
+    /// Container declarations refused by a parent, role, name or selector check.
+    pub structure_refused: u64,
 }
 
 struct LiveToken {
     reads: Vec<u32>,
     facts: Vec<(u32, Group, bool)>,
+    /// `(node, open_ended)` extent effects this token owns (retracted when it drops).
+    extents: Vec<(u32, bool)>,
+    /// Host nodes on which this token made a guest virtual-action claim.
+    vact_hosts: Vec<u32>,
+    /// Parent nodes on which this token made a guest virtual-container claim.
+    group_parents: Vec<u32>,
+}
+
+/// A guest plugin's live virtual-container claim on one declared parent.
+#[derive(Clone, Debug)]
+struct GroupClaim {
+    /// The target token that made the claim.
+    target: u32,
+    /// The declarations (member node indices are engine indices).
+    groups: Vec<VGroupSpec>,
+}
+
+/// A guest plugin's live virtual-action claim on one host node.
+#[derive(Clone, Debug)]
+struct VActClaim {
+    /// The target token that made the claim.
+    target: u32,
+    /// The actions offered on the host.
+    actions: Vec<VAction>,
+}
+
+/// One live open-ended extent claim: its published owner and the target token that made it.
+/// A stale token of the same plugin may only retire claims it still owns.
+#[derive(Clone, Debug)]
+struct ExtentClaim {
+    owner: ExtentOwner,
+    /// The target of the token that made the claim.
+    target: u32,
 }
 
 /// The writer's side of the plugin port for one scope.
@@ -563,6 +798,10 @@ pub struct PluginBridge {
     rev: FastMap<u32, FastSet<(usize, u32)>>,
     overflowed: FastSet<(usize, u32)>,
     masked: Vec<bool>,
+    /// Which plugins are third parties (their view stops at frame boundaries).
+    third_party: Vec<bool>,
+    /// Nodes behind a frame boundary (SC-3): a boundary node and everything below it.
+    opaque: FastSet<u32>,
     ops: Vec<FactOp>,
     last_wait_ns: u64,
     stats: BridgeStats,
@@ -573,6 +812,49 @@ pub struct PluginBridge {
     bg_cap: Vec<usize>,
     /// Smoothed microseconds per node of a plugin's calls (0: unknown).
     node_cost_us: Vec<f64>,
+    /// `[[input]]` rows per plugin (ADR-0032).
+    inputs: Vec<Vec<InputDecl>>,
+    /// The document root, where `on = "page"` rows apply.
+    root: Option<u32>,
+    /// `(plugin, watch id)` matches of the nodes some `[[input]]` row may apply to.
+    in_watched: FastMap<u32, Vec<(usize, u16)>>,
+    /// The resolved input policy of each node that has one.
+    policies: FastMap<u32, Arc<NodePolicy>>,
+    /// Nodes whose resolved policy changed since the last [`PluginBridge::take_policy_dirty`].
+    policy_dirty: Vec<u32>,
+    /// Live open-ended claims of each plugin on each node (RL-2).
+    extent_claims: FastMap<u32, BTreeMap<usize, ExtentClaim>>,
+    /// The resolved extent claim of each node that has one (the translator publishes it).
+    extents: FastMap<u32, Arc<NodeExtent>>,
+    /// Nodes whose resolved extent changed since the last [`PluginBridge::take_extent_dirty`].
+    extent_dirty: Vec<u32>,
+    /// Manifest `[[vaction]]` rows per plugin (ADR-0028 §2.7).
+    vact_decls: Vec<Vec<VActionDecl>>,
+    /// Manifest `[[selector]]` definitions per plugin.
+    vact_selectors: Vec<Vec<VSelector>>,
+    /// Nodes matched by manifest `[[vaction]]` rows: `(plugin, decl index)`.
+    vact_matches: FastMap<u32, Vec<(usize, usize)>>,
+    /// Guest offers of each plugin on each host node.
+    guest_vacts: FastMap<u32, BTreeMap<usize, VActClaim>>,
+    /// The resolved virtual actions of each node that has any (the translator publishes them).
+    vacts: FastMap<u32, Arc<VActs>>,
+    /// Nodes whose resolved virtual actions changed since the last [`PluginBridge::take_vact_dirty`].
+    vact_dirty: Vec<u32>,
+    /// Manifest `[[vgroup]]` rows per plugin (ADR-0029).
+    vgroup_decls: Vec<Vec<VGroupDecl>>,
+    /// Manifest selector definitions usable by each plugin's `[[vgroup]]` spans.
+    vgroup_selectors: Vec<Vec<VSelector>>,
+    /// Nodes matched by manifest `[[vgroup]]` rows: `(plugin, decl index)`.
+    vgroup_matches: FastMap<u32, Vec<(usize, usize)>>,
+    /// Guest declarations of each plugin on each parent node.
+    guest_groups: FastMap<u32, BTreeMap<usize, GroupClaim>>,
+    /// Declared parents whose resolved structure may have changed.
+    structure_dirty: Vec<u32>,
+    /// `[plugins] synthetic` (ADR-0029 §2.7): false keeps declarations but builds nothing.
+    structure_enabled: bool,
+    /// Container declarations the writer refused by an SN-6 bound (merged into
+    /// [`BridgeStats::structure_limit`] on read).
+    writer_structure_limit: AtomicU64,
 }
 
 impl std::fmt::Debug for PluginBridge {
@@ -589,11 +871,38 @@ fn ix(n: u32) -> usize {
     n as usize
 }
 
+/// A declaration with the facts precedence needs.
+fn cand<'a>(
+    metas: &'a [PluginMeta],
+    (p, d): (usize, &'a InputDecl),
+) -> Option<input::Candidate<'a>> {
+    let meta = metas.get(p)?;
+    Some(input::Candidate {
+        owner: &meta.name,
+        first_party: meta.tier == PluginTier::FirstParty,
+        decl: d,
+    })
+}
+
 impl PluginBridge {
     /// A bridge over `runner`.
     pub fn new(runner: Box<dyn ScopeRunner>, gov: Arc<Governor>, scope: ScopeSpec) -> Self {
         let metas = runner.plugins().to_vec();
         let n = metas.len();
+        let mut inputs = runner.inputs();
+        inputs.resize(n, Vec::new());
+        let mut vact_decls = runner.vaction_decls();
+        vact_decls.resize(n, Vec::new());
+        let mut vact_selectors = runner.vaction_selectors();
+        vact_selectors.resize(n, Vec::new());
+        let mut vgroup_decls = runner.vgroup_decls();
+        vgroup_decls.resize(n, Vec::new());
+        let mut vgroup_selectors = runner.vgroup_selectors();
+        vgroup_selectors.resize(n, Vec::new());
+        let third_party: Vec<bool> = metas
+            .iter()
+            .map(|m| m.tier != PluginTier::FirstParty)
+            .collect();
         Self {
             runner,
             gov,
@@ -611,6 +920,8 @@ impl PluginBridge {
             rev: FastMap::default(),
             overflowed: FastSet::default(),
             masked: vec![false; n],
+            third_party,
+            opaque: FastSet::default(),
             ops: Vec::new(),
             last_wait_ns: 0,
             stats: BridgeStats::default(),
@@ -618,7 +929,973 @@ impl PluginBridge {
             drained: 0,
             bg_cap: vec![BG_BATCH_START; n],
             node_cost_us: vec![0.0; n],
+            inputs,
+            root: None,
+            in_watched: FastMap::default(),
+            policies: FastMap::default(),
+            policy_dirty: Vec::new(),
+            extent_claims: FastMap::default(),
+            extents: FastMap::default(),
+            extent_dirty: Vec::new(),
+            vact_decls,
+            vact_selectors,
+            vact_matches: FastMap::default(),
+            guest_vacts: FastMap::default(),
+            vacts: FastMap::default(),
+            vact_dirty: Vec::new(),
+            vgroup_decls,
+            vgroup_selectors,
+            vgroup_matches: FastMap::default(),
+            guest_groups: FastMap::default(),
+            structure_dirty: Vec::new(),
+            structure_enabled: true,
+            writer_structure_limit: AtomicU64::new(0),
         }
+    }
+
+    /// Enable or disable container building (`[plugins] synthetic`, ADR-0029 §2.7). Declarations
+    /// stay admitted; with the switch off nothing resolves and no container is built.
+    pub fn set_structure_enabled(&mut self, on: bool) {
+        self.structure_enabled = on;
+    }
+
+    /// Whether container building is enabled.
+    pub fn structure_enabled(&self) -> bool {
+        self.structure_enabled
+    }
+
+    /// Some container declaration may be built in this scope.
+    pub fn has_structure(&self) -> bool {
+        self.structure_enabled
+            && (self.vgroup_decls.iter().any(|v| !v.is_empty()) || !self.guest_groups.is_empty())
+    }
+
+    /// Parents that carry a container declaration now (manifest matches or guest claims), for
+    /// the scope-closing retirement list.
+    pub fn structure_parents(&self) -> Vec<u32> {
+        if !self.structure_enabled {
+            return Vec::new();
+        }
+        let mut out: Vec<u32> = self
+            .vgroup_matches
+            .iter()
+            .filter(|(_, m)| {
+                m.iter()
+                    .any(|(p, _)| !self.masked.get(*p).copied().unwrap_or(true))
+            })
+            .map(|(n, _)| *n)
+            .collect();
+        for (n, m) in &self.guest_groups {
+            if m.keys()
+                .any(|p| !self.masked.get(*p).copied().unwrap_or(true))
+            {
+                out.push(*n);
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
+    /// Declared parents whose structure may have changed since the last call.
+    pub fn take_structure_dirty(&mut self) -> Vec<u32> {
+        if !self.structure_enabled {
+            self.structure_dirty.clear();
+            return Vec::new();
+        }
+        std::mem::take(&mut self.structure_dirty)
+    }
+
+    fn note_structure_dirty(&mut self, node: u32) {
+        if self.structure_enabled && !self.structure_dirty.contains(&node) {
+            self.structure_dirty.push(node);
+        }
+    }
+
+    /// Mark every declared parent of `plugin` dirty (mask/unmask/refresh).
+    fn refresh_structure_of_plugin(&mut self, plugin: usize) {
+        let mut nodes: Vec<u32> = self
+            .vgroup_matches
+            .iter()
+            .filter(|(_, m)| m.iter().any(|(p, _)| *p == plugin))
+            .map(|(n, _)| *n)
+            .collect();
+        nodes.extend(
+            self.guest_groups
+                .iter()
+                .filter(|(_, m)| m.contains_key(&plugin))
+                .map(|(n, _)| *n),
+        );
+        for n in nodes {
+            self.note_structure_dirty(n);
+        }
+    }
+
+    /// The node `on = "page"` rows apply to (the document root).
+    pub fn set_root(&mut self, root: u32) {
+        if self.root == Some(root) {
+            return;
+        }
+        let old = self.root.replace(root);
+        if let Some(o) = old {
+            self.refresh_policy(o);
+        }
+        self.refresh_policy(root);
+    }
+
+    /// The resolved input policy of `node`, if any plugin declared one for it (ADR-0032).
+    pub fn policy_of(&self, node: u32) -> Option<Arc<NodePolicy>> {
+        self.policies.get(&node).cloned()
+    }
+
+    /// The nodes that carry a policy now (the scope is closing).
+    pub fn policy_nodes(&self) -> Vec<u32> {
+        self.policies.keys().copied().collect()
+    }
+
+    /// True while some node carries a policy.
+    pub fn has_policies(&self) -> bool {
+        !self.policies.is_empty()
+    }
+
+    /// Nodes whose policy changed (set, changed or retired) since the last call.
+    pub fn take_policy_dirty(&mut self) -> Vec<u32> {
+        std::mem::take(&mut self.policy_dirty)
+    }
+
+    /// The resolved list extent claim of `node`, if any (RL-2). The translator publishes it in
+    /// the mirror node's data beside the input policy.
+    pub fn extent_of(&self, node: u32) -> Option<Arc<NodeExtent>> {
+        self.extents.get(&node).cloned()
+    }
+
+    /// The nodes that carry a list extent claim now (the scope is closing).
+    pub fn extent_nodes(&self) -> Vec<u32> {
+        self.extents.keys().copied().collect()
+    }
+
+    /// True while some node carries a list extent claim.
+    pub fn has_extents(&self) -> bool {
+        !self.extents.is_empty()
+    }
+
+    /// Nodes whose extent changed (set, changed or retired) since the last call.
+    pub fn take_extent_dirty(&mut self) -> Vec<u32> {
+        std::mem::take(&mut self.extent_dirty)
+    }
+
+    /// The resolved virtual actions of `node` as stored (engine node keys in `Sub` targets).
+    pub fn vacts_of(&self, node: u32) -> Option<Arc<VActs>> {
+        self.vacts.get(&node).cloned()
+    }
+
+    /// The nodes that carry virtual actions now (the scope is closing).
+    pub fn vacts_nodes(&self) -> Vec<u32> {
+        self.vacts.keys().copied().collect()
+    }
+
+    /// True while some node carries virtual actions.
+    pub fn has_vacts(&self) -> bool {
+        !self.vacts.is_empty()
+    }
+
+    /// Nodes whose virtual actions changed (set, changed or retired) since the last call.
+    pub fn take_vact_dirty(&mut self) -> Vec<u32> {
+        std::mem::take(&mut self.vact_dirty)
+    }
+
+    /// Recompute every node whose virtual actions may involve `plugin` (mask/unmask).
+    fn refresh_vacts_of_plugin(&mut self, plugin: usize) {
+        let mut nodes: Vec<u32> = self
+            .vact_matches
+            .iter()
+            .filter(|(_, m)| m.iter().any(|(p, _)| *p == plugin))
+            .map(|(n, _)| *n)
+            .collect();
+        for (n, m) in &self.guest_vacts {
+            if m.contains_key(&plugin) {
+                nodes.push(*n);
+            }
+        }
+        nodes.extend(self.vacts.keys().copied());
+        nodes.sort_unstable();
+        nodes.dedup();
+        for n in nodes {
+            self.refresh_vacts(n);
+        }
+    }
+
+    /// Recompute the published virtual actions of `node` (manifest rows + guest offers) and note
+    /// a change.
+    fn refresh_vacts(&mut self, node: u32) {
+        let mut actions: Vec<VAction> = Vec::new();
+        let mut owners: Vec<usize> = Vec::new();
+        let row_ok = self
+            .rows
+            .get(ix(node))
+            .and_then(Option::as_ref)
+            .is_some_and(|r| !r.secret);
+        if row_ok {
+            let matches = self.vact_matches.get(&node).cloned().unwrap_or_default();
+            for (p, di) in matches {
+                if self.masked.get(p).copied().unwrap_or(true) {
+                    continue;
+                }
+                let third = self.third_party.get(p).copied().unwrap_or(true);
+                if third && self.opaque.contains(&node) {
+                    continue;
+                }
+                let Some(decl) = self.vact_decls.get(p).and_then(|v| v.get(di)).cloned() else {
+                    continue;
+                };
+                if let Some(mut a) = self.admit_action(p, decl.action, node, self.t) {
+                    a.basis = self.t;
+                    actions.push(a);
+                    if !owners.contains(&p) {
+                        owners.push(p);
+                    }
+                }
+            }
+            let claims = self.guest_vacts.get(&node).cloned().unwrap_or_default();
+            for (p, claim) in claims {
+                if self.masked.get(p).copied().unwrap_or(true) {
+                    continue;
+                }
+                let third = self.third_party.get(p).copied().unwrap_or(true);
+                if third && self.opaque.contains(&node) {
+                    continue;
+                }
+                for mut a in claim.actions {
+                    if let Some(ok) = self.admit_action(p, a.clone(), node, a.basis) {
+                        a = ok;
+                        actions.push(a);
+                        if !owners.contains(&p) {
+                            owners.push(p);
+                        }
+                    }
+                }
+            }
+        }
+        // At most one primary per host node, never destructive; at most 8 actions per node.
+        let mut primary_seen = false;
+        actions.retain(|a| {
+            if a.primary {
+                if primary_seen || a.kind.is_destructive() || !a.first_party() {
+                    return false;
+                }
+                primary_seen = true;
+            }
+            true
+        });
+        if actions.len() > 8 {
+            self.stats.vact_limit += (actions.len() - 8) as u64;
+            actions.truncate(8);
+        }
+        let mut selectors: Vec<VSelector> = Vec::new();
+        for p in &owners {
+            if let Some(sel) = self.vact_selectors.get(*p) {
+                for s in sel {
+                    if !selectors.iter().any(|x| x.id == s.id && x == s) {
+                        selectors.push(s.clone());
+                    }
+                }
+            }
+        }
+        let new = (!actions.is_empty()).then(|| Arc::new(VActs { actions, selectors }));
+        let old = self.vacts.get(&node).cloned();
+        if old == new {
+            return;
+        }
+        match new {
+            Some(n) => {
+                self.vacts.insert(node, n);
+            }
+            None => {
+                self.vacts.remove(&node);
+            }
+        }
+        if !self.vact_dirty.contains(&node) {
+            self.vact_dirty.push(node);
+        }
+    }
+
+    /// Validate one action against the owner's tier and basic limits (`None`: refused).
+    fn admit_action(
+        &mut self,
+        plugin: usize,
+        mut action: VAction,
+        host: u32,
+        basis: u64,
+    ) -> Option<VAction> {
+        let third = self.third_party.get(plugin).copied().unwrap_or(true);
+        if action.steps.is_empty() || action.steps.len() > gorca_model::vact::MAX_VACT_STEPS {
+            self.stats.vact_refused += 1;
+            return None;
+        }
+        if action.label.is_empty() || action.id == 0 {
+            self.stats.vact_refused += 1;
+            return None;
+        }
+        if action.kind.is_destructive() && action.primary {
+            self.stats.vact_refused += 1;
+            return None;
+        }
+        // T3 never primary, never a virtual button (ADR-0028 VA-5).
+        if third {
+            action.primary = false;
+            action.show = gorca_model::ShowAs::Attached;
+        }
+        // Pointer clicks are first-party only; keys need the key injector (checked at run).
+        // Aims other than centre and non-click `invoke` classes are unsupported: fail closed
+        // (SF-1, SF-8). Third-party await-node only follows invoke, focus or hover (ADR-0032
+        // §4.5). Selectors are owner-scoped (SF-4).
+        let mut after_action = false;
+        for step in &action.steps {
+            if let gorca_model::VActStep::Pointer(_) = step
+                && third
+            {
+                self.stats.vact_refused += 1;
+                return None;
+            }
+            match step {
+                gorca_model::VActStep::Pointer(p) if p.aim != gorca_model::VActAim::Centre => {
+                    self.stats.vact_refused += 1;
+                    return None;
+                }
+                gorca_model::VActStep::Hover(h) if h.aim != gorca_model::VActAim::Centre => {
+                    self.stats.vact_refused += 1;
+                    return None;
+                }
+                gorca_model::VActStep::Invoke(_, class)
+                    if *class != gorca_model::ActionClass::Click =>
+                {
+                    self.stats.vact_refused += 1;
+                    return None;
+                }
+                gorca_model::VActStep::Await(_) if third && !after_action => {
+                    self.stats.vact_refused += 1;
+                    return None;
+                }
+                gorca_model::VActStep::Invoke(..)
+                | gorca_model::VActStep::Focus(_)
+                | gorca_model::VActStep::Hover(_) => after_action = true,
+                gorca_model::VActStep::ScrollIntoView(_)
+                | gorca_model::VActStep::Pointer(_)
+                | gorca_model::VActStep::Keys(_)
+                | gorca_model::VActStep::Await(_)
+                | gorca_model::VActStep::Cursor(_) => {}
+            }
+            if let gorca_model::VActStep::Await(a) = step {
+                let ok = self.vact_selectors.get(plugin).is_some_and(|v| {
+                    v.iter()
+                        .any(|s| s.id == a.selector && s.owner == action.owner.id)
+                });
+                if !ok {
+                    self.stats.vact_refused += 1;
+                    return None;
+                }
+            }
+            let targets: [Option<gorca_model::VActTarget>; 2] = match step {
+                gorca_model::VActStep::Invoke(t, _)
+                | gorca_model::VActStep::Focus(t)
+                | gorca_model::VActStep::ScrollIntoView(t)
+                | gorca_model::VActStep::Cursor(t) => [Some(*t), None],
+                gorca_model::VActStep::Pointer(p) => [
+                    Some(p.target),
+                    match p.aim {
+                        gorca_model::VActAim::Outside(t) => Some(t),
+                        gorca_model::VActAim::Centre | gorca_model::VActAim::At { .. } => None,
+                    },
+                ],
+                gorca_model::VActStep::Hover(h) => [
+                    Some(h.target),
+                    match h.aim {
+                        gorca_model::VActAim::Outside(t) => Some(t),
+                        gorca_model::VActAim::Centre | gorca_model::VActAim::At { .. } => None,
+                    },
+                ],
+                gorca_model::VActStep::Keys(_) | gorca_model::VActStep::Await(_) => [None, None],
+            };
+            for t in targets.into_iter().flatten() {
+                if let gorca_model::VActTarget::SubMatch(id) = t {
+                    let ok = self.vact_selectors.get(plugin).is_some_and(|v| {
+                        v.iter().any(|s| s.id == id && s.owner == action.owner.id)
+                    });
+                    if !ok {
+                        self.stats.vact_refused += 1;
+                        return None;
+                    }
+                }
+                if let gorca_model::VActTarget::Sub(n) = t {
+                    let Ok(n) = u32::try_from(n) else {
+                        self.stats.vact_refused += 1;
+                        return None;
+                    };
+                    let row = self.rows.get(ix(n)).and_then(Option::as_ref);
+                    let Some(row) = row else {
+                        self.stats.vact_refused += 1;
+                        return None;
+                    };
+                    if row.secret || (third && self.opaque.contains(&n)) {
+                        self.stats.vact_refused += 1;
+                        return None;
+                    }
+                }
+            }
+        }
+        let _ = host;
+        action.basis = basis;
+        Some(action)
+    }
+
+    /// Resolved actions for the translator: `SubMatch` targets are found in the host's observed
+    /// subtree (depth <= 8), `Sub` targets are validated to be in it, and every `Sub` node key
+    /// is mapped to the translator's neutral key (`map`: engine index -> source key).
+    pub fn vacts_resolved(
+        &self,
+        node: u32,
+        tree: &dyn Tree,
+        map: &dyn Fn(u32) -> Option<u64>,
+    ) -> Option<Arc<VActs>> {
+        let acts = self.vacts.get(&node)?;
+        let host_row = self.rows.get(ix(node)).and_then(Option::as_ref)?;
+        if host_row.secret {
+            return None;
+        }
+        // The host's observed subtree, depth <= 8 (ADR-0028 §2.1, VS-5).
+        let mut sub: Vec<(u32, u8)> = Vec::new();
+        let mut q: VecDeque<(u32, u8)> = VecDeque::new();
+        let mut seen = FastSet::default();
+        seen.insert(node);
+        q.push_back((node, 0));
+        while let Some((n, d)) = q.pop_front() {
+            if d >= 8 || sub.len() >= SNAPSHOT_NODES {
+                continue;
+            }
+            for c in tree.children(n) {
+                if seen.insert(c) && self.rows.get(ix(c)).and_then(Option::as_ref).is_some() {
+                    sub.push((c, d + 1));
+                    q.push_back((c, d + 1));
+                }
+            }
+        }
+        let in_sub = |n: u32| sub.iter().any(|(x, _)| *x == n);
+        let third = |a: &VAction| !a.first_party();
+        let resolve_target = |t: gorca_model::VActTarget,
+                              a: &VAction,
+                              selectors: &[VSelector]|
+         -> Option<gorca_model::VActTarget> {
+            match t {
+                gorca_model::VActTarget::Host => Some(gorca_model::VActTarget::Host),
+                gorca_model::VActTarget::Awaited => Some(gorca_model::VActTarget::Awaited),
+                gorca_model::VActTarget::Sub(n) => {
+                    let n = u32::try_from(n).ok()?;
+                    if !in_sub(n) {
+                        return None;
+                    }
+                    let row = self.rows.get(ix(n)).and_then(Option::as_ref)?;
+                    if row.secret || (third(a) && self.opaque.contains(&n)) {
+                        return None;
+                    }
+                    Some(gorca_model::VActTarget::Sub(map(n)?))
+                }
+                gorca_model::VActTarget::SubMatch(id) => {
+                    let sel = selectors
+                        .iter()
+                        .find(|s| s.id == id && s.owner == a.owner.id)?;
+                    for (n, _) in &sub {
+                        let Some(row) = self.rows.get(ix(*n)).and_then(Option::as_ref) else {
+                            continue;
+                        };
+                        if row.secret || (third(a) && self.opaque.contains(n)) {
+                            continue;
+                        }
+                        if sel.matches(
+                            row.tag.as_deref(),
+                            row.class.as_deref(),
+                            row.aria_role.as_deref(),
+                        ) {
+                            return Some(gorca_model::VActTarget::Sub(map(*n)?));
+                        }
+                    }
+                    None
+                }
+            }
+        };
+        let mut actions = Vec::with_capacity(acts.actions.len());
+        for a in &acts.actions {
+            let mut b = a.clone();
+            let mut ok = true;
+            for step in &mut b.steps {
+                let r = match step {
+                    gorca_model::VActStep::Invoke(t, _)
+                    | gorca_model::VActStep::Focus(t)
+                    | gorca_model::VActStep::ScrollIntoView(t)
+                    | gorca_model::VActStep::Cursor(t) => {
+                        resolve_target(*t, a, &acts.selectors).map(|x| *t = x)
+                    }
+                    gorca_model::VActStep::Pointer(p) => {
+                        resolve_target(p.target, a, &acts.selectors)
+                            .map(|x| p.target = x)
+                            .and_then(|()| {
+                                matches!(p.aim, gorca_model::VActAim::Centre).then_some(())
+                            })
+                    }
+                    gorca_model::VActStep::Hover(h) => resolve_target(h.target, a, &acts.selectors)
+                        .map(|x| h.target = x)
+                        .and_then(|()| matches!(h.aim, gorca_model::VActAim::Centre).then_some(())),
+                    gorca_model::VActStep::Keys(_) | gorca_model::VActStep::Await(_) => Some(()),
+                };
+                if r.is_none() {
+                    ok = false;
+                    break;
+                }
+            }
+            if ok {
+                actions.push(b);
+            }
+        }
+        if actions.is_empty() {
+            return None;
+        }
+        Some(Arc::new(VActs {
+            actions,
+            selectors: acts.selectors.clone(),
+        }))
+    }
+
+    /// Resolve the virtual containers declared on `parent` against its current observed
+    /// children (ADR-0029 §2.1, SN-1..SN-7). The result is the set the writer builds: runs are
+    /// resolved natively from the observed tree, checked for contiguity, secrets, frame
+    /// boundaries, partial overlap and nesting depth; T3 (untrusted) declarations were counted
+    /// as advisory at admission and are never built. `map` maps engine indices to neutral
+    /// source keys.
+    pub fn groups_for(
+        &self,
+        parent: u32,
+        tree: &dyn Tree,
+        map: &dyn Fn(u32) -> Option<u64>,
+    ) -> Vec<SynthPlan> {
+        struct Cand {
+            plugin: usize,
+            guest: bool,
+            seq: usize,
+            spec: VGroupSpec,
+            tier: PluginTier,
+        }
+        if !self.structure_enabled {
+            return Vec::new();
+        }
+        let Some(parent_row) = self.rows.get(ix(parent)).and_then(Option::as_ref) else {
+            return Vec::new();
+        };
+        if parent_row.secret {
+            return Vec::new();
+        }
+        let children = tree.children(parent);
+        if children.len() < 2 {
+            return Vec::new();
+        }
+        let anchor = parent_row
+            .dom_id
+            .as_deref()
+            .map(SynthKey::anchor_hash)
+            .or_else(|| map(parent))
+            .unwrap_or(u64::from(parent) + 1);
+        let selector_matches = |plugin: usize, sel: u16, child: u32| -> bool {
+            let Some(row) = self.rows.get(ix(child)).and_then(Option::as_ref) else {
+                return false;
+            };
+            let Some(s) = self
+                .vgroup_selectors
+                .get(plugin)
+                .and_then(|v| v.iter().find(|s| s.id == sel))
+            else {
+                return false;
+            };
+            s.matches(
+                row.tag.as_deref(),
+                row.class.as_deref(),
+                row.aria_role.as_deref(),
+            )
+        };
+        let mut cands: Vec<Cand> = Vec::new();
+        if let Some(ms) = self.vgroup_matches.get(&parent) {
+            for &(p, di) in ms {
+                if self.masked.get(p).copied().unwrap_or(true) {
+                    continue;
+                }
+                if self.third_party.get(p).copied().unwrap_or(true) && self.opaque.contains(&parent)
+                {
+                    continue;
+                }
+                let Some(decl) = self.vgroup_decls.get(p).and_then(|v| v.get(di)) else {
+                    continue;
+                };
+                let tier = self.metas.get(p).map_or(PluginTier::Untrusted, |m| m.tier);
+                if tier == PluginTier::Untrusted {
+                    continue;
+                }
+                cands.push(Cand {
+                    plugin: p,
+                    guest: false,
+                    seq: di,
+                    spec: decl.spec.clone(),
+                    tier,
+                });
+            }
+        }
+        if let Some(claims) = self.guest_groups.get(&parent) {
+            for (&p, claim) in claims {
+                if self.masked.get(p).copied().unwrap_or(true) {
+                    continue;
+                }
+                if self.third_party.get(p).copied().unwrap_or(true) && self.opaque.contains(&parent)
+                {
+                    continue;
+                }
+                let tier = self.metas.get(p).map_or(PluginTier::Untrusted, |m| m.tier);
+                if tier == PluginTier::Untrusted {
+                    continue;
+                }
+                for (i, spec) in claim.groups.iter().enumerate() {
+                    cands.push(Cand {
+                        plugin: p,
+                        guest: true,
+                        seq: i,
+                        spec: spec.clone(),
+                        tier,
+                    });
+                }
+            }
+        }
+        if cands.is_empty() {
+            return Vec::new();
+        }
+        // Deterministic order: plugin order, manifest before guest, local id, request order.
+        cands.sort_by_key(|c| (c.plugin, c.guest, c.spec.group.id, c.seq));
+        let member_pos = |plugin: usize, m: MemberSpec| -> Option<usize> {
+            match m {
+                MemberSpec::Node(idx) => children.iter().position(|c| u64::from(*c) == idx),
+                MemberSpec::FirstChild => (!children.is_empty()).then_some(0),
+                MemberSpec::FirstMatch(sel) => children
+                    .iter()
+                    .position(|c| selector_matches(plugin, sel, *c)),
+                MemberSpec::LastMatch(sel) => children
+                    .iter()
+                    .rposition(|c| selector_matches(plugin, sel, *c)),
+            }
+        };
+        let mut accepted: Vec<(usize, usize, SynthKey, SynthPlan)> = Vec::new();
+        for c in cands {
+            let g = &c.spec.group;
+            if g.id == 0 {
+                continue;
+            }
+            if g.role.requires_name() && g.name.trim().is_empty() {
+                continue;
+            }
+            let plugin = c.plugin;
+            let span = match g.span {
+                SpanSpec::Range(a, b) => {
+                    let (Some(ia), Some(ib)) = (member_pos(plugin, a), member_pos(plugin, b))
+                    else {
+                        continue;
+                    };
+                    if ia > ib || ib - ia + 1 > MAX_VGROUP_MEMBERS {
+                        continue;
+                    }
+                    children[ia..=ib].to_vec()
+                }
+                SpanSpec::Until(a, stop) => {
+                    let Some(ia) = member_pos(plugin, a) else {
+                        continue;
+                    };
+                    let stop_pos = children
+                        .iter()
+                        .enumerate()
+                        .skip(ia + 1)
+                        .find(|(_, ch)| selector_matches(plugin, stop, **ch))
+                        .map(|(i, _)| i);
+                    let Some(ib) = stop_pos else {
+                        continue;
+                    };
+                    if ib <= ia + 1 || ib - ia > MAX_VGROUP_MEMBERS {
+                        continue;
+                    }
+                    children[ia..ib].to_vec()
+                }
+                SpanSpec::Set(sel) => {
+                    let pos: Vec<usize> = children
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, ch)| selector_matches(plugin, sel, **ch))
+                        .map(|(i, _)| i)
+                        .collect();
+                    if pos.len() < 2 || pos.len() > MAX_VGROUP_MEMBERS {
+                        continue;
+                    }
+                    if pos[pos.len() - 1] - pos[0] + 1 != pos.len() {
+                        // SN-1: a non-contiguous `set` is refused (`NotContiguous`).
+                        continue;
+                    }
+                    pos.iter().map(|i| children[*i]).collect()
+                }
+            };
+            let lo = children.iter().position(|x| *x == span[0]).unwrap_or(0);
+            let hi = children
+                .iter()
+                .rposition(|x| *x == span[span.len() - 1])
+                .unwrap_or(lo);
+            // SN-4 / SC-3: no secret and no forbidden frame boundary in any member's subtree.
+            let third = self.third_party.get(plugin).copied().unwrap_or(true);
+            let mut seen = FastSet::default();
+            let mut stack = span.clone();
+            let mut refused = false;
+            while let Some(n) = stack.pop() {
+                if !seen.insert(n) {
+                    continue;
+                }
+                if let Some(row) = self.rows.get(ix(n)).and_then(Option::as_ref)
+                    && row.secret
+                {
+                    refused = true;
+                    break;
+                }
+                if third && self.opaque.contains(&n) {
+                    refused = true;
+                    break;
+                }
+                stack.extend(tree.children(n));
+            }
+            if refused {
+                continue;
+            }
+            let key = SynthKey::new(&c.spec.owner.id, anchor, g.id);
+            if accepted.iter().any(|(_, _, k, _)| *k == key) {
+                continue;
+            }
+            let mut overlap = false;
+            let mut containing = 0u8;
+            for (a, b, _, _) in &accepted {
+                if hi < *a || lo > *b {
+                    continue;
+                }
+                if *a == lo && *b == hi {
+                    overlap = true; // exact duplicate span, refused as Overlap
+                    break;
+                }
+                if *a <= lo && hi <= *b {
+                    containing += 1;
+                } else if !(lo <= *a && *b <= hi) {
+                    overlap = true; // partial overlap: the later declaration is refused
+                    break;
+                }
+            }
+            if overlap {
+                continue;
+            }
+            if containing + 1 > gorca_model::MAX_SYNTH_DEPTH {
+                continue;
+            }
+            // Adding this container must not push a container it wraps past the depth bound.
+            let mut depth_ok = true;
+            for (a, b, _, _) in &accepted {
+                if lo <= *a && *b <= hi && !(lo == *a && hi == *b) {
+                    let d = 1
+                        + accepted
+                            .iter()
+                            .filter(|(x, y, _, _)| *x <= *a && *b <= *y)
+                            .count()
+                        + 1;
+                    if d > usize::from(gorca_model::MAX_SYNTH_DEPTH) {
+                        depth_ok = false;
+                        break;
+                    }
+                }
+            }
+            if !depth_ok {
+                continue;
+            }
+            // The per-owner bound is per scope, across every parent: the writer enforces and
+            // counts it over all resolved plans (ADR-0029 SN-6, SF-5).
+            let mut src_members = Vec::with_capacity(span.len());
+            let mut ok = true;
+            for n in &span {
+                if let Some(s) = map(*n) {
+                    src_members.push(gorca_model::SrcNodeId(s));
+                } else {
+                    ok = false;
+                    break;
+                }
+            }
+            if !ok {
+                continue;
+            }
+            let tainted = c.tier != PluginTier::FirstParty;
+            let plan = SynthPlan {
+                key,
+                role: g.role,
+                name: Arc::clone(&g.name),
+                plugin: Arc::clone(&c.spec.owner.id),
+                owner: Arc::clone(&c.spec.owner.name),
+                tainted,
+                members: src_members,
+            };
+            accepted.push((lo, hi, key, plan));
+        }
+        accepted.into_iter().map(|(_, _, _, p)| p).collect()
+    }
+
+    /// The resolved open-ended claim of `node` from the live plugin claims: first-party before a
+    /// T3-trusted one, then plugin id order.
+    fn extent_claim_for(&self, node: u32) -> Option<ExtentOwner> {
+        let claims = self.extent_claims.get(&node)?;
+        claims
+            .values()
+            .map(|c| &c.owner)
+            .min_by(|a, b| (a.tainted, &a.owner).cmp(&(b.tainted, &b.owner)))
+            .cloned()
+    }
+
+    /// Recompute the published extent of `node` and note a change.
+    fn refresh_extent(&mut self, node: u32) {
+        let new = self.extent_claim_for(node).map(|owner| {
+            Arc::new(NodeExtent {
+                open_ended: Some(owner),
+                suspect: false,
+            })
+        });
+        let old = self.extents.get(&node).cloned();
+        if old == new {
+            return;
+        }
+        match new {
+            Some(n) => {
+                self.extents.insert(node, n);
+            }
+            None => {
+                self.extents.remove(&node);
+            }
+        }
+        self.extent_dirty.push(node);
+    }
+
+    /// Drop every plugin claim on `node` (the node left, became secret or opaque).
+    fn purge_extent(&mut self, node: u32) {
+        let had_claim = self.extent_claims.remove(&node).is_some();
+        let had = self.extents.remove(&node).is_some();
+        if !had_claim && !had {
+            return;
+        }
+        if !self.extent_dirty.contains(&node) {
+            self.extent_dirty.push(node);
+        }
+        if had {
+            tracing::debug!(target: "gorca_core::plugin_port", node, "extent claim retired");
+        }
+    }
+
+    /// The policy `node` has now: the rows of the plugins that are not masked, whose selector
+    /// matched it (or the page rows at the root), resolved by [`input::resolve`].
+    fn policy_for(&self, node: u32) -> Option<Arc<NodePolicy>> {
+        if self.inputs.iter().all(Vec::is_empty) {
+            return None;
+        }
+        let live = |p: usize| !self.masked.get(p).copied().unwrap_or(true);
+        let by_watch = self
+            .in_watched
+            .get(&node)
+            .into_iter()
+            .flatten()
+            .filter(|(p, _)| live(*p))
+            .flat_map(|(p, w)| {
+                self.inputs[*p]
+                    .iter()
+                    .filter(move |d| d.on == InputOn::Watch(*w))
+                    .map(move |d| (*p, d))
+            });
+        let page = (self.root == Some(node))
+            .then(|| {
+                self.inputs.iter().enumerate().flat_map(|(p, rows)| {
+                    rows.iter()
+                        .filter(|d| d.on == InputOn::Page)
+                        .map(move |d| (p, d))
+                })
+            })
+            .into_iter()
+            .flatten()
+            .filter(|(p, _)| live(*p));
+        input::resolve(by_watch.chain(page).filter_map(|x| cand(&self.metas, x))).map(Arc::new)
+    }
+
+    /// The `[[watch]]` matches an `[[input]]` row may use for `node`: none for a secret node
+    /// (AC-1) and, for a third party, none behind a frame boundary (SC-3).
+    fn input_matches(&self, node: u32) -> Vec<(usize, u16)> {
+        let Some(Some(row)) = self.rows.get(ix(node)) else {
+            return Vec::new();
+        };
+        if row.secret {
+            return Vec::new();
+        }
+        let mut m = self.runner.input_watches(row);
+        if self.opaque.contains(&node) {
+            m.retain(|(p, _)| !self.third_party.get(*p).copied().unwrap_or(true));
+        }
+        m
+    }
+
+    /// Recompute the policy of `node` and note the change.
+    fn refresh_policy(&mut self, node: u32) {
+        if self.inputs.iter().any(|r| !r.is_empty()) {
+            let m = self.input_matches(node);
+            if m.is_empty() {
+                self.in_watched.remove(&node);
+            } else {
+                self.in_watched.insert(node, m);
+            }
+        }
+        let new = self.policy_for(node);
+        let changed = match (self.policies.get(&node), &new) {
+            (None, None) => false,
+            (Some(a), Some(b)) => **a != **b,
+            (None, Some(_)) | (Some(_), None) => true,
+        };
+        if !changed {
+            return;
+        }
+        match new {
+            Some(p) => {
+                self.policies.insert(node, p);
+            }
+            None => {
+                self.policies.remove(&node);
+            }
+        }
+        self.policy_dirty.push(node);
+    }
+
+    /// Recompute the policy of every node plugin `p` has a say in (its mask changed).
+    fn refresh_policies_of(&mut self, p: usize) {
+        let mut nodes: Vec<u32> = self
+            .in_watched
+            .iter()
+            .filter(|(_, w)| w.iter().any(|(q, _)| *q == p))
+            .map(|(n, _)| *n)
+            .collect();
+        if let Some(r) = self.root {
+            nodes.push(r);
+        }
+        nodes.sort_unstable();
+        nodes.dedup();
+        for n in nodes {
+            self.refresh_policy(n);
+        }
+    }
+
+    /// The scope this bridge serves.
+    pub fn scope(&self) -> &ScopeSpec {
+        &self.scope
     }
 
     /// The plugins of this scope.
@@ -628,7 +1905,19 @@ impl PluginBridge {
 
     /// Counters.
     pub fn stats(&self) -> BridgeStats {
-        self.stats
+        let mut stats = self.stats;
+        stats.structure_limit = stats
+            .structure_limit
+            .saturating_add(self.writer_structure_limit.load(Ordering::Relaxed));
+        stats
+    }
+
+    /// Count container declarations the writer refused by an SN-6 bound (per-owner or total
+    /// node caps). Safe to call through a shared reference: the writer resolves plans while
+    /// holding `&self`.
+    pub fn note_structure_limit(&self, count: u64) {
+        self.writer_structure_limit
+            .fetch_add(count, Ordering::Relaxed);
     }
 
     /// Live tokens (tests).
@@ -661,6 +1950,53 @@ impl PluginBridge {
         }
     }
 
+    /// The stored S0 row of `node`, if any (tests and diagnostics).
+    pub fn row(&self, node: u32) -> Option<&Row> {
+        self.rows.get(ix(node)).and_then(Option::as_ref)
+    }
+
+    /// Mark every stored row secret: an X-5 live denylist reload marked the whole open document
+    /// after rows were already sent. Each row goes through [`Self::mask_secret`], so the text is
+    /// dropped, derived facts are retracted and watches/tokens are invalidated. Returns how many
+    /// rows changed.
+    pub fn mask_all_secret(&mut self) -> usize {
+        let nodes: Vec<u32> = self
+            .rows
+            .iter()
+            .enumerate()
+            .filter_map(|(i, row)| {
+                let row = row.as_ref()?;
+                if row.secret && row.text.is_none() {
+                    return None;
+                }
+                u32::try_from(i).ok()
+            })
+            .collect();
+        let mut changed = 0usize;
+        for n in nodes {
+            if self.mask_secret(n) {
+                changed += 1;
+            }
+        }
+        changed
+    }
+
+    /// Mark the stored row of `node` secret because the core marked the node after its row was
+    /// first sent (X-5/X-6): the text is dropped, derived facts and watches are invalidated, and
+    /// the node becomes absent from every plugin read. Returns true when the row changed.
+    pub fn mask_secret(&mut self, node: u32) -> bool {
+        let Some(Some(row)) = self.rows.get_mut(ix(node)) else {
+            return false;
+        };
+        let mut masked = row.clone();
+        masked.secret = true;
+        masked.text = None;
+        if *row == masked {
+            return false;
+        }
+        self.upsert(node, masked)
+    }
+
     /// The S0 projection of `node` is `row` (a new node or a changed one). Returns true when it
     /// changed. Stamps the node, invalidates the live tokens that read it (PF-4: their targets
     /// are re-derived) and matches the `[[watch]]` selectors.
@@ -672,11 +2008,26 @@ impl PluginBridge {
         // A secret node (a password) is never watched and never derived (AC-1, SS-3): a re-derive
         // on every keystroke would tell a plugin the length and rhythm of what is typed.
         let secret = row.secret;
-        let matches = if secret {
+        let mut matches = if secret {
             Vec::new()
         } else {
             self.runner.watches(&row)
         };
+        let mut vmatches = if secret {
+            Vec::new()
+        } else {
+            self.runner.vaction_matches(&row)
+        };
+        let mut gmatches = if secret {
+            Vec::new()
+        } else {
+            self.runner.vgroup_matches(&row)
+        };
+        if self.opaque.contains(&node) {
+            matches.retain(|(p, _)| !self.third_party.get(*p).copied().unwrap_or(true));
+            vmatches.retain(|(p, _)| !self.third_party.get(*p).copied().unwrap_or(true));
+            gmatches.retain(|(p, _)| !self.third_party.get(*p).copied().unwrap_or(true));
+        }
         self.rows[ix(node)] = Some(row);
         self.touch(node);
         if secret {
@@ -696,12 +2047,152 @@ impl PluginBridge {
                 );
             }
         }
+        if vmatches.is_empty() {
+            self.vact_matches.remove(&node);
+        } else {
+            self.vact_matches.insert(node, vmatches);
+        }
+        if gmatches.is_empty() {
+            self.vgroup_matches.remove(&node);
+        } else {
+            self.vgroup_matches.insert(node, gmatches);
+        }
+        // A row change on a declared parent (its class, id, children) can change any resolved
+        // container; the writer re-resolves on the next pass.
+        if self.vgroup_matches.contains_key(&node) || self.guest_groups.contains_key(&node) {
+            self.note_structure_dirty(node);
+        }
+        self.refresh_vacts(node);
+        self.refresh_policy(node);
         true
+    }
+
+    /// Replace the set of nodes behind a frame boundary (ADR-0031 SC-3). A third party no longer
+    /// sees them: its watches on them end, its pending and live work on them is dropped and its
+    /// facts retracted, and every token that read them is invalidated; a node that left the set
+    /// is watched again. First-party plugins are not affected.
+    pub fn set_opaque(&mut self, now: FastSet<u32>) {
+        if now == self.opaque {
+            return;
+        }
+        let entered: Vec<u32> = now.difference(&self.opaque).copied().collect();
+        let left: Vec<u32> = self.opaque.difference(&now).copied().collect();
+        self.opaque = now;
+        for n in entered {
+            self.touch(n);
+            let tp: Vec<usize> = (0..self.third_party.len())
+                .filter(|p| self.third_party[*p])
+                .collect();
+            if let Some(w) = self.watched.get_mut(&n) {
+                w.retain(|(p, _)| !tp.contains(p));
+                if w.is_empty() {
+                    self.watched.remove(&n);
+                }
+            }
+            // A third party's input rows and extent claims end with its watches here (SC-3).
+            self.refresh_policy(n);
+            if let Some(m) = self.extent_claims.get_mut(&n) {
+                m.retain(|p, _| !tp.contains(p));
+                if m.is_empty() {
+                    self.extent_claims.remove(&n);
+                }
+            }
+            self.refresh_extent(n);
+            if let Some(m) = self.vact_matches.get_mut(&n) {
+                m.retain(|(p, _)| !tp.contains(p));
+                if m.is_empty() {
+                    self.vact_matches.remove(&n);
+                }
+            }
+            if let Some(m) = self.guest_vacts.get_mut(&n) {
+                m.retain(|p, _| !tp.contains(p));
+                if m.is_empty() {
+                    self.guest_vacts.remove(&n);
+                }
+            }
+            self.refresh_vacts(n);
+            if let Some(m) = self.vgroup_matches.get_mut(&n) {
+                m.retain(|(p, _)| !tp.contains(p));
+                if m.is_empty() {
+                    self.vgroup_matches.remove(&n);
+                }
+            }
+            if let Some(m) = self.guest_groups.get_mut(&n) {
+                m.retain(|p, _| !tp.contains(p));
+                if m.is_empty() {
+                    self.guest_groups.remove(&n);
+                }
+            }
+            self.note_structure_dirty(n);
+            for &p in &tp {
+                if let Some(pend) = self.pending.get_mut(p) {
+                    pend.remove(&n);
+                }
+                self.inflight.remove(&(p, n));
+                if let Some(tok) = self.drop_token((p, n)) {
+                    for (node, group, patch) in tok.facts {
+                        self.ops.push(FactOp::Retract {
+                            node,
+                            plugin: p,
+                            group,
+                            patch,
+                        });
+                    }
+                }
+            }
+        }
+        for n in left {
+            self.touch(n);
+            let Some(Some(row)) = self.rows.get(ix(n)).cloned() else {
+                continue;
+            };
+            if row.secret {
+                continue;
+            }
+            let matches = self.runner.watches(&row);
+            if matches.is_empty() {
+                continue;
+            }
+            self.watched.insert(n, matches.clone());
+            let vm = self.runner.vaction_matches(&row);
+            if vm.is_empty() {
+                self.vact_matches.remove(&n);
+            } else {
+                self.vact_matches.insert(n, vm);
+            }
+            let gm = self.runner.vgroup_matches(&row);
+            if gm.is_empty() {
+                self.vgroup_matches.remove(&n);
+            } else {
+                self.vgroup_matches.insert(n, gm);
+            }
+            if self.guest_groups.contains_key(&n) || self.vgroup_matches.contains_key(&n) {
+                self.note_structure_dirty(n);
+            }
+            self.refresh_vacts(n);
+            self.refresh_policy(n);
+            for (p, w) in matches {
+                self.mark_dirty(p, n, w, cause::ATTACH);
+            }
+        }
+    }
+
+    /// The nodes behind a frame boundary (tests).
+    pub fn opaque_len(&self) -> usize {
+        self.opaque.len()
     }
 
     /// Drop every pending derivation and live fact whose target is `node` (it became secret).
     fn forget_target(&mut self, node: u32) {
         self.watched.remove(&node);
+        self.vact_matches.remove(&node);
+        self.guest_vacts.remove(&node);
+        self.refresh_vacts(node);
+        self.refresh_policy(node);
+        self.purge_extent(node);
+        self.vgroup_matches.remove(&node);
+        self.guest_groups.remove(&node);
+        self.note_structure_dirty(node);
         for p in &mut self.pending {
             p.remove(&node);
         }
@@ -732,6 +2223,9 @@ impl PluginBridge {
         self.grow(node);
         self.stamp[ix(node)] = self.t;
         self.scope_stamp = self.t;
+        if self.vgroup_matches.contains_key(&node) || self.guest_groups.contains_key(&node) {
+            self.note_structure_dirty(node);
+        }
         let mut hit: Vec<(usize, u32)> = self
             .rev
             .get(&node)
@@ -753,6 +2247,14 @@ impl PluginBridge {
             self.generation[ix(node)] = self.generation[ix(node)].wrapping_add(1).max(1);
         }
         self.watched.remove(&node);
+        if self.root == Some(node) {
+            self.root = None;
+        }
+        self.refresh_policy(node);
+        self.purge_extent(node);
+        self.vgroup_matches.remove(&node);
+        self.guest_groups.remove(&node);
+        self.note_structure_dirty(node);
         for p in &mut self.pending {
             p.remove(&node);
         }
@@ -790,6 +2292,57 @@ impl PluginBridge {
             }
         }
         self.overflowed.remove(&key);
+        for (node, _) in &tok.extents {
+            // A newer token of the same plugin may have re-claimed this node: only the claim
+            // this exact token made is retired.
+            let removed = self.extent_claims.get_mut(node).is_some_and(|m| {
+                let owned = m.get(&key.0).is_some_and(|c| c.target == key.1);
+                if owned {
+                    m.remove(&key.0);
+                }
+                owned
+            });
+            if removed {
+                if self.extent_claims.get(node).is_some_and(BTreeMap::is_empty) {
+                    self.extent_claims.remove(node);
+                }
+                self.refresh_extent(*node);
+            }
+        }
+        for host in tok.vact_hosts.clone() {
+            let removed = self.guest_vacts.get_mut(&host).is_some_and(|m| {
+                let owned = m.get(&key.0).is_some_and(|c| c.target == key.1);
+                if owned {
+                    m.remove(&key.0);
+                }
+                owned
+            });
+            if removed {
+                if self.guest_vacts.get(&host).is_some_and(BTreeMap::is_empty) {
+                    self.guest_vacts.remove(&host);
+                }
+                self.refresh_vacts(host);
+            }
+        }
+        for parent in tok.group_parents.clone() {
+            let removed = self.guest_groups.get_mut(&parent).is_some_and(|m| {
+                let owned = m.get(&key.0).is_some_and(|c| c.target == key.1);
+                if owned {
+                    m.remove(&key.0);
+                }
+                owned
+            });
+            if removed {
+                if self
+                    .guest_groups
+                    .get(&parent)
+                    .is_some_and(BTreeMap::is_empty)
+                {
+                    self.guest_groups.remove(&parent);
+                }
+                self.note_structure_dirty(parent);
+            }
+        }
         Some(tok)
     }
 
@@ -819,7 +2372,7 @@ impl PluginBridge {
 
     // ---- snapshots ----------------------------------------------------------------------
 
-    fn snapshot(&self, targets: &[u32], tree: &dyn Tree) -> Arc<FrozenRows> {
+    fn snapshot(&self, targets: &[u32], tree: &dyn Tree, hide_opaque: bool) -> Arc<FrozenRows> {
         let mut rows =
             RowMap::with_capacity_and_hasher(32, std::hash::BuildHasherDefault::default());
         // One tree query per node: the parent and the children are read once, here.
@@ -830,7 +2383,7 @@ impl PluginBridge {
             let Some(Some(row)) = self.rows.get(ix(n)) else {
                 return false;
             };
-            if row.secret {
+            if row.secret || (hide_opaque && self.opaque.contains(&n)) {
                 return false;
             }
             rows.insert(
@@ -893,7 +2446,20 @@ impl PluginBridge {
         if targets.is_empty() {
             return Vec::new();
         }
-        let rows = self.snapshot(&targets, tree);
+        // Behind a frame boundary a third party sees nothing: its snapshot is built apart, only
+        // when there is a boundary and a third party in the batch.
+        let tp_job = |p: usize| self.third_party.get(p).copied().unwrap_or(true);
+        let split = !self.opaque.is_empty()
+            && per_plugin
+                .iter()
+                .enumerate()
+                .any(|(p, v)| !v.is_empty() && tp_job(p));
+        let rows = self.snapshot(&targets, tree, false);
+        let rows_tp = if split {
+            self.snapshot(&targets, tree, true)
+        } else {
+            Arc::clone(&rows)
+        };
         let t = self.t;
         per_plugin
             .into_iter()
@@ -907,7 +2473,11 @@ impl PluginBridge {
                     plugin,
                     t,
                     nodes,
-                    rows: Arc::clone(&rows),
+                    rows: if self.third_party.get(plugin).copied().unwrap_or(true) {
+                        Arc::clone(&rows_tp)
+                    } else {
+                        Arc::clone(&rows)
+                    },
                 }
             })
             .collect()
@@ -1081,6 +2651,10 @@ impl PluginBridge {
                 if let Some(p) = self.pending.get_mut(r.plugin) {
                     p.clear();
                 }
+                // Its input policy leaves with it (IP-I6); its actions too (VA-7).
+                self.refresh_policies_of(r.plugin);
+                self.refresh_vacts_of_plugin(r.plugin);
+                self.refresh_structure_of_plugin(r.plugin);
                 self.ops.push(FactOp::Mask { plugin: r.plugin });
             }
             ReplyBody::Unmasked => {
@@ -1088,6 +2662,9 @@ impl PluginBridge {
                     *m = false;
                 }
                 self.ops.push(FactOp::Unmask { plugin: r.plugin });
+                self.refresh_policies_of(r.plugin);
+                self.refresh_vacts_of_plugin(r.plugin);
+                self.refresh_structure_of_plugin(r.plugin);
                 // Everything watched is derived again, in the background.
                 let nodes: Vec<(u32, u16)> = self
                     .watched
@@ -1129,12 +2706,17 @@ impl PluginBridge {
             }
             ReplyBody::Done {
                 effects,
+                extents,
+                vacts,
+                groups,
                 reads,
                 overflow,
                 exec_us,
             } => {
                 self.learn_cost(r.plugin, exec_us, r.targets.len());
-                self.admit_done(r.plugin, r.t, &r.targets, &effects, reads, overflow);
+                self.admit_done(
+                    r.plugin, r.t, &r.targets, &effects, &extents, &vacts, &groups, reads, overflow,
+                );
             }
         }
     }
@@ -1160,12 +2742,16 @@ impl PluginBridge {
         *cap = n;
     }
 
+    #[allow(clippy::too_many_arguments)] // the ReplyBody::Done fields, kept flat at the call site
     fn admit_done(
         &mut self,
         plugin: usize,
         t: u64,
         targets: &[u32],
         effects: &[FactEffect],
+        extents: &[ExtentEffect],
+        vacts: &[VActionEffect],
+        groups: &[GroupEffect],
         mut reads: Vec<u32>,
         overflow: bool,
     ) {
@@ -1231,10 +2817,22 @@ impl PluginBridge {
                     self.stats.secret_dropped += 1;
                     continue;
                 }
+                if self.opaque.contains(&e.node)
+                    && self.third_party.get(plugin).copied().unwrap_or(true)
+                {
+                    self.stats.opaque_dropped += 1;
+                    continue;
+                }
                 let Some(GroupClass::Semantic(group)) = Some(GroupCode(e.group).classify()) else {
                     self.stats.unsupported += 1;
                     continue;
                 };
+                // LP-1 / ADR-0030 section 2.8: a plugin never asserts positions. Refused
+                // visibly (NotAdmitted(setpos), counted) instead of falling into `unsupported`.
+                if group == Group::SetPos {
+                    self.stats.setpos_not_admitted += 1;
+                    continue;
+                }
                 let Some(v) = &e.value else {
                     continue;
                 };
@@ -1292,7 +2890,9 @@ impl PluginBridge {
                 .iter()
                 .filter(|e| e.value.is_none() && owned_by(e.node, *tgt, &reads, targets))
             {
-                if let Some(GroupClass::Semantic(group)) = Some(GroupCode(e.group).classify()) {
+                if let Some(GroupClass::Semantic(group)) = Some(GroupCode(e.group).classify())
+                    && group != Group::SetPos
+                {
                     for patch in [true, false] {
                         self.ops.push(FactOp::Retract {
                             node: e.node,
@@ -1330,8 +2930,353 @@ impl PluginBridge {
                 LiveToken {
                     reads: reads.clone(),
                     facts: new_facts,
+                    extents: Vec::new(),
+                    vact_hosts: Vec::new(),
+                    group_parents: Vec::new(),
                 },
             );
+        }
+        // List extent claims (ADR-0030 RL-2). Applied once per reply, after the target loop
+        // dropped the previous tokens (and with them their old claims), and recorded on the
+        // owning token so invalidation or a mask retracts them like facts. The same ownership
+        // filter as facts applies: a reply claims a list it targeted or read.
+        let third = self.third_party.get(plugin).copied().unwrap_or(true);
+        for ex in extents {
+            let Some(owner_target) = targets
+                .iter()
+                .copied()
+                .find(|tgt| owned_by(ex.node, *tgt, &reads, targets))
+            else {
+                continue;
+            };
+            match self.rows.get(ix(ex.node)).and_then(Option::as_ref) {
+                Some(row) if !row.secret => {}
+                Some(_) => {
+                    self.stats.secret_dropped += 1;
+                    continue;
+                }
+                None => {
+                    self.stats.unsupported += 1;
+                    continue;
+                }
+            }
+            if self.opaque.contains(&ex.node) && third {
+                self.stats.opaque_dropped += 1;
+                continue;
+            }
+            let extent_owner = match tier {
+                PluginTier::FirstParty => ExtentOwner {
+                    owner: Arc::clone(&name),
+                    tainted: false,
+                },
+                PluginTier::TrustedThirdParty => ExtentOwner {
+                    owner: Arc::clone(&name),
+                    tainted: true,
+                },
+                // T3: advisory only, never built (ADR-0029 trust table; ADR-0030 RL-2).
+                PluginTier::Untrusted => {
+                    self.stats.extent_advisory += 1;
+                    continue;
+                }
+            };
+            let claim = ExtentClaim {
+                owner: extent_owner,
+                target: owner_target,
+            };
+            let applied = if ex.open_ended {
+                let claims = self.extent_claims.get(&ex.node);
+                let already = claims.is_some_and(|m| m.contains_key(&plugin));
+                if already {
+                    self.extent_claims
+                        .entry(ex.node)
+                        .or_default()
+                        .insert(plugin, claim);
+                    true
+                } else {
+                    let count: usize = self
+                        .extent_claims
+                        .values()
+                        .map(|m| usize::from(m.contains_key(&plugin)))
+                        .sum();
+                    if count >= MAX_EXTENT_CLAIMS {
+                        self.stats.extent_limit += 1;
+                        false
+                    } else {
+                        self.extent_claims
+                            .entry(ex.node)
+                            .or_default()
+                            .insert(plugin, claim);
+                        true
+                    }
+                }
+            } else if let Some(m) = self.extent_claims.get_mut(&ex.node) {
+                let had = m.remove(&plugin).is_some();
+                if m.is_empty() {
+                    self.extent_claims.remove(&ex.node);
+                }
+                if had {
+                    self.stats.extent_withdrawn += 1;
+                    self.refresh_extent(ex.node);
+                }
+                false
+            } else {
+                false
+            };
+            if ex.open_ended && applied {
+                self.stats.extents += 1;
+                self.refresh_extent(ex.node);
+                if let Some(tok) = self.live.get_mut(&(plugin, owner_target)) {
+                    tok.extents.push((ex.node, true));
+                }
+            }
+        }
+        // Virtual actions (ADR-0028): offers and withdrawals of this call are facts of the
+        // plugin's source, admitted under the same token and dropped with it. The target token
+        // loop above dropped the previous claims of the targets; a reply that offers replaces
+        // the claim, a withdraw with no offer removes the ids named.
+        let mut offers: BTreeMap<u32, Vec<(u32, VAction)>> = BTreeMap::new();
+        let mut withdraws: BTreeMap<u32, Vec<u16>> = BTreeMap::new();
+        for eff in vacts {
+            let (node, offer, id) = match eff {
+                VActionEffect::Offer { node, action } => (*node, Some(action.clone()), None),
+                VActionEffect::Withdraw { node, id } => (*node, None, Some(*id)),
+            };
+            let Some(owner_target) = targets
+                .iter()
+                .copied()
+                .find(|tgt| owned_by(node, *tgt, &reads, targets))
+            else {
+                continue;
+            };
+            let row = self.rows.get(ix(node)).and_then(Option::as_ref);
+            match row {
+                Some(r) if !r.secret => {}
+                Some(_) => {
+                    self.stats.secret_dropped += 1;
+                    continue;
+                }
+                None => {
+                    self.stats.unsupported += 1;
+                    continue;
+                }
+            }
+            if third && self.opaque.contains(&node) {
+                self.stats.opaque_dropped += 1;
+                continue;
+            }
+            if let Some(mut action) = offer {
+                let Some(ok) = self.admit_action(plugin, action.clone(), node, t) else {
+                    continue;
+                };
+                action = ok;
+                offers.entry(node).or_default().push((owner_target, action));
+            } else if let Some(id) = id {
+                withdraws.entry(node).or_default().push(id);
+            }
+        }
+        let mut hosts: Vec<u32> = offers.keys().chain(withdraws.keys()).copied().collect();
+        hosts.sort_unstable();
+        hosts.dedup();
+        for host in hosts {
+            let mut changed = false;
+            if let Some(list) = offers.get(&host) {
+                let mut actions: Vec<VAction> = Vec::new();
+                let mut owner_target = list.first().map_or(host, |(tgt, _)| *tgt);
+                for (tgt, action) in list {
+                    owner_target = *tgt;
+                    if actions.iter().any(|a| a.id == action.id) {
+                        continue;
+                    }
+                    actions.push(action.clone());
+                }
+                if let Some(w) = withdraws.get(&host) {
+                    actions.retain(|a| !w.contains(&a.id));
+                }
+                if actions.len() > 8 {
+                    self.stats.vact_limit += (actions.len() - 8) as u64;
+                    actions.truncate(8);
+                }
+                self.stats.vactions += actions.len() as u64;
+                if actions.is_empty() {
+                    if let Some(m) = self.guest_vacts.get_mut(&host) {
+                        m.remove(&plugin);
+                    }
+                } else {
+                    self.guest_vacts.entry(host).or_default().insert(
+                        plugin,
+                        VActClaim {
+                            target: owner_target,
+                            actions,
+                        },
+                    );
+                    if let Some(tok) = self.live.get_mut(&(plugin, owner_target))
+                        && !tok.vact_hosts.contains(&host)
+                    {
+                        tok.vact_hosts.push(host);
+                    }
+                }
+                changed = true;
+            } else if let Some(w) = withdraws.get(&host) {
+                let mut empty = false;
+                if let Some(m) = self.guest_vacts.get_mut(&host)
+                    && let Some(claim) = m.get_mut(&plugin)
+                {
+                    claim.actions.retain(|a| !w.contains(&a.id));
+                    if claim.actions.is_empty() {
+                        m.remove(&plugin);
+                        empty = true;
+                    }
+                }
+                if empty && self.guest_vacts.get(&host).is_some_and(BTreeMap::is_empty) {
+                    self.guest_vacts.remove(&host);
+                }
+                changed = true;
+            }
+            if changed {
+                self.refresh_vacts(host);
+            }
+        }
+        // Virtual containers (ADR-0029): guest declarations and withdrawals of this call are
+        // admitted under the same token and dropped with it. T3 (untrusted) declarations are
+        // advisory only and never built; a T3-trusted one is built tainted.
+        // Per-owner admission across every parent: manifest declarations that actually matched
+        // a row in this scope (not the raw declaration count) plus guest groups on other
+        // parents. The writer enforces the exact resolved bound (ADR-0029 SN-6, SF-5).
+        let manifest_matched: usize = self
+            .vgroup_matches
+            .values()
+            .flat_map(|m| m.iter())
+            .filter(|(p, _)| *p == plugin)
+            .count();
+        let mut group_offers: BTreeMap<u32, Vec<(u32, VGroupSpec)>> = BTreeMap::new();
+        let mut group_withdraws: BTreeMap<u32, Vec<u16>> = BTreeMap::new();
+        for eff in groups {
+            let (parent, offer, id) = match eff {
+                GroupEffect::Group { parent, spec } => (*parent, Some(spec.clone()), None),
+                GroupEffect::Ungroup { parent, id } => (*parent, None, Some(*id)),
+            };
+            let Some(owner_target) = targets
+                .iter()
+                .copied()
+                .find(|tgt| owned_by(parent, *tgt, &reads, targets))
+            else {
+                continue;
+            };
+            match self.rows.get(ix(parent)).and_then(Option::as_ref) {
+                Some(r) if !r.secret => {}
+                Some(_) => {
+                    self.stats.secret_dropped += 1;
+                    continue;
+                }
+                None => {
+                    self.stats.unsupported += 1;
+                    continue;
+                }
+            }
+            if third && self.opaque.contains(&parent) {
+                self.stats.opaque_dropped += 1;
+                continue;
+            }
+            if let Some(mut spec) = offer {
+                if tier == PluginTier::Untrusted {
+                    self.stats.structure_advisory += 1;
+                    continue;
+                }
+                if spec.group.id == 0
+                    || (spec.group.role.requires_name() && spec.group.name.trim().is_empty())
+                    || spec.owner.id.is_empty()
+                {
+                    self.stats.structure_refused += 1;
+                    continue;
+                }
+                if tier != PluginTier::FirstParty {
+                    spec.owner.tainted = true;
+                }
+                group_offers
+                    .entry(parent)
+                    .or_default()
+                    .push((owner_target, spec));
+            } else if let Some(id) = id {
+                group_withdraws.entry(parent).or_default().push(id);
+            }
+        }
+        let mut group_parents: Vec<u32> = group_offers
+            .keys()
+            .chain(group_withdraws.keys())
+            .copied()
+            .collect();
+        group_parents.sort_unstable();
+        group_parents.dedup();
+        for parent in group_parents {
+            let old = self
+                .guest_groups
+                .get(&parent)
+                .and_then(|m| m.get(&plugin))
+                .cloned();
+            let mut kept: Vec<VGroupSpec> =
+                old.as_ref().map_or_else(Vec::new, |c| c.groups.clone());
+            let mut claim_target: Option<u32> = old.as_ref().map(|c| c.target);
+            let mut changed = false;
+            if let Some(list) = group_offers.get(&parent) {
+                let old_len = kept.len();
+                let guest_total: usize = self
+                    .guest_groups
+                    .values()
+                    .filter_map(|m| m.get(&plugin))
+                    .map(|c| c.groups.len())
+                    .sum::<usize>()
+                    .saturating_sub(old_len);
+                for (tgt, spec) in list {
+                    claim_target = Some(*tgt);
+                    if let Some(slot) = kept.iter_mut().find(|g| g.group.id == spec.group.id) {
+                        *slot = spec.clone();
+                        changed = true;
+                        continue;
+                    }
+                    if manifest_matched + guest_total + kept.len() >= MAX_VGROUPS_PER_OWNER {
+                        self.stats.structure_limit += 1;
+                        continue;
+                    }
+                    kept.push(spec.clone());
+                    self.stats.structure_groups += 1;
+                    changed = true;
+                }
+            }
+            if let Some(ids) = group_withdraws.get(&parent) {
+                let before = kept.len();
+                kept.retain(|g| !ids.contains(&g.group.id));
+                if kept.len() != before {
+                    changed = true;
+                }
+            }
+            if changed {
+                if kept.is_empty() {
+                    if let Some(m) = self.guest_groups.get_mut(&parent) {
+                        m.remove(&plugin);
+                    }
+                    if self
+                        .guest_groups
+                        .get(&parent)
+                        .is_some_and(BTreeMap::is_empty)
+                    {
+                        self.guest_groups.remove(&parent);
+                    }
+                } else if let Some(tgt) = claim_target {
+                    self.guest_groups.entry(parent).or_default().insert(
+                        plugin,
+                        GroupClaim {
+                            target: tgt,
+                            groups: kept,
+                        },
+                    );
+                    if let Some(tok) = self.live.get_mut(&(plugin, tgt))
+                        && !tok.group_parents.contains(&parent)
+                    {
+                        tok.group_parents.push(parent);
+                    }
+                }
+                self.note_structure_dirty(parent);
+            }
         }
     }
 }

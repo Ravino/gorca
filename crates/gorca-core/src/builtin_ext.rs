@@ -68,6 +68,12 @@ pub enum PolicyVerdict {
 /// the Reader calls it inline.
 pub trait AppPolicy: Send + Sync + std::fmt::Debug {
     fn decide(&self, view: &PolicyView<'_>) -> PolicyVerdict;
+    /// A notice the Reader read from a policy application (M15a S-4). In memory only.
+    fn notice(&self, _n: &crate::ext::NoticeFacts<'_>) {}
+    /// Named chooser sources the policy's extension registers at startup (ADR-0034 §2.9).
+    fn chooser_sources(&self) -> Vec<crate::ext::ChooserSourceReg> {
+        Vec::new()
+    }
 }
 
 /// Per-application behaviour switches chosen from [`AppInfo`] when the app appears.

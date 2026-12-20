@@ -11,18 +11,18 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gorca_config::profiles::{
-    AppCandidates, AppFacts, ContextSet, Edit, EditPlan, EditRefusal, EditTargetKind,
+    AppCandidates, AppFacts, ContextSet, DocFacts, Edit, EditPlan, EditRefusal, EditTargetKind,
     EffectiveCache, FocusContext, KeyRef, Pin, ProfileCell, ProfileKey, ProfileMode,
     ProfileSnapshot, ProfileSource, SaveRefusal, TargetWhy, initial_snapshot,
 };
-use gorca_config::{KeyId, Overlay, Punct, Settings, Value, Verbosity};
+use gorca_config::{KeyId, ModeDefault, Overlay, Punct, Settings, Value, Verbosity};
 use gorca_i18n::{MsgId as M, msg, t};
 
 use super::state::{
-    ConfigRequest, PrewarmEntries, PrewarmRequest, ProfileFocus, ProfileSaveOutcome, ProfilesSaved,
-    SaveKind, SaveProfiles,
+    ConfigRequest, ControlReply, ControlWireDiag, PrewarmEntries, PrewarmRequest, ProfileFocus,
+    ProfileSaveOutcome, ProfilesSaved, SaveKind, SaveProfiles,
 };
-use crate::browse::WebMode;
+use crate::browse::{ModeWord, WebMode};
 use crate::mode::Mode;
 use crate::reader::{Reader, ReaderEffect, ReaderEffects};
 
@@ -170,6 +170,7 @@ pub(crate) struct Inputs {
     app: Option<Arc<str>>,
     contexts: ContextSet,
     host: Option<Arc<str>>,
+    path: Option<Arc<str>>,
 }
 
 impl Inputs {
@@ -178,6 +179,7 @@ impl Inputs {
             app: self.app.clone(),
             contexts: self.contexts,
             host: self.host.clone(),
+            path: self.path.clone(),
         }
     }
 
@@ -198,11 +200,44 @@ pub struct ProfileCounters {
 
 /// What a pending save will say when it is done.
 #[derive(Clone, Debug, Default)]
-struct SaveNote {
+pub(crate) struct SaveNote {
     /// Names of the profiles that had unsaved changes.
-    profiles: Vec<String>,
+    pub(crate) profiles: Vec<String>,
     /// The global settings had unsaved changes.
-    global: bool,
+    pub(crate) global: bool,
+}
+
+/// What a Control1 `Save` has to write, from the snapshot's deltas.
+pub(crate) fn save_note(snap: &ProfileSnapshot) -> SaveNote {
+    let d = &snap.deltas;
+    let mut note = SaveNote {
+        global: !d.base.is_empty(),
+        profiles: Vec::new(),
+    };
+    for (id, delta) in &d.profiles {
+        if !delta.is_empty() || d.created.contains_key(id) {
+            note.profiles.push(profile_name(snap, id));
+        }
+    }
+    for id in &d.deleted {
+        let n = profile_name(snap, id);
+        if !note.profiles.contains(&n) {
+            note.profiles.push(n);
+        }
+    }
+    for id in d.created.keys() {
+        let n = profile_name(snap, id);
+        if !note.profiles.contains(&n) {
+            note.profiles.push(n);
+        }
+    }
+    for id in d.renamed.keys() {
+        let n = profile_name(snap, id);
+        if !note.profiles.contains(&n) {
+            note.profiles.push(n);
+        }
+    }
+    note
 }
 
 #[derive(Debug)]
@@ -226,10 +261,15 @@ pub(crate) struct ProfileRuntime {
     cands: Option<Cands>,
     own_mode: bool,
     host: Option<Arc<str>>,
+    path: Option<Arc<str>>,
     counters: ProfileCounters,
     /// A save is in flight; edits are refused until it lands (the snapshot is completed with
     /// what was written).
     saving: Option<(SaveNote, Instant, u64)>,
+    /// A save started from Control1: its reply is answered without speech (CTL-4).
+    control_save: Option<(u64, gorca_rt::mpsc::Sender<ControlReply>)>,
+    /// A `Reload` started from Control1: completes on the next explicit load.
+    reload_reply: Option<gorca_rt::mpsc::Sender<ControlReply>>,
     save_seq: u64,
     last_target_note: Option<(String, Instant)>,
     /// Keys the last save-to-global moved, for the second press (apply everywhere).
@@ -260,8 +300,11 @@ impl ProfileRuntime {
             cands: None,
             own_mode: false,
             host: None,
+            path: None,
             counters: ProfileCounters::default(),
             saving: None,
+            control_save: None,
+            reload_reply: None,
             save_seq: 0,
             last_target_note: None,
             last_global: None,
@@ -326,6 +369,60 @@ impl ProfileRuntime {
         s
     }
 
+    /// The profile mode of the published snapshot (D2/D5 gating in safe mode).
+    pub(crate) fn snapshot_mode(&self) -> ProfileMode {
+        self.snap.mode
+    }
+
+    /// The active user profiles in precedence order (most specific first), skipping disabled
+    /// profiles and every profile while the snapshot is suspended or disabled (ADR-0017 DL-2,
+    /// PI-2). `key.user` is fold order (least specific first); dictionary layers apply in
+    /// precedence order because a higher layer's match consumes the span (DL-3).
+    pub(crate) fn active_user_profiles(&mut self) -> Vec<String> {
+        if self.snap.mode != ProfileMode::Active {
+            return Vec::new();
+        }
+        let _ = self.settings();
+        let Some(key) = self.key else {
+            return Vec::new();
+        };
+        let ids = self.snap.interner().set(key.user);
+        ids.iter()
+            .rev()
+            .filter_map(|id| self.snap.set.get(*id))
+            .filter(|p| p.source == ProfileSource::User && self.snap.is_enabled(p))
+            .map(|p| p.id.clone())
+            .collect()
+    }
+
+    /// The active installed extensions whose manifest matchers match `app`, ordered by
+    /// extension id (ADR-0017 D5/S2, DF-4). Empty in safe mode, with no focused application, or
+    /// for a disabled/faulted/unloaded extension.
+    pub(crate) fn extensions_for_app(&self, app: Option<&str>) -> Vec<String> {
+        if self.snap.mode == ProfileMode::Disabled {
+            return Vec::new();
+        }
+        let Some(app) = app else {
+            return Vec::new();
+        };
+        self.snap
+            .base
+            .ext_matchers
+            .iter()
+            .filter(|(id, _)| {
+                self.snap
+                    .base
+                    .ext_states
+                    .get(id.as_str())
+                    .is_none_or(|s| s.is_active())
+            })
+            .filter(|(_, globs)| globs.iter().any(|g| g.matches(app)))
+            .map(|(id, _)| id.clone())
+            .collect()
+    }
+
+    /// The application identity and the host of the focused document: the key per-site state
+    /// (the add-on keys toggle) is stored under.
     fn app_key(&self) -> Option<gorca_config::profiles::AppKey> {
         self.eval
             .app
@@ -345,15 +442,60 @@ impl ProfileRuntime {
     }
 
     /// Is a save in flight? A save nobody answered within [`SAVE_TIMEOUT`] is forgotten.
-    fn busy(&mut self, now: Instant) -> bool {
+    pub(crate) fn busy(&mut self, now: Instant) -> bool {
         match &self.saving {
             Some((_, at, _)) if now.saturating_duration_since(*at) < SAVE_TIMEOUT => true,
             Some(_) => {
                 self.saving = None;
+                self.control_save = None;
                 false
             }
             None => false,
         }
+    }
+
+    /// Replace the snapshot from a Control1 edit, resetting the fold caches.
+    pub(crate) fn control_install(&mut self, snap: ProfileSnapshot) {
+        let changed =
+            snap.generation != self.snap.generation || !Arc::ptr_eq(&snap.set, &self.snap.set);
+        self.set_snapshot(snap);
+        if changed {
+            self.cache = EffectiveCache::new(CACHE_ENTRIES);
+            self.memo = None;
+            self.cands = None;
+        }
+    }
+
+    /// The snapshot a Control1 request is planned against.
+    pub(crate) fn control_snapshot(&self) -> &ProfileSnapshot {
+        &self.snap
+    }
+
+    /// The published snapshot (for a `SaveProfiles` request).
+    pub(crate) fn published(&self) -> Arc<ProfileSnapshot> {
+        self.cell.load()
+    }
+
+    /// Start a save requested by Control1; its reply is sent by [`profiles_saved`].
+    pub(crate) fn control_begin_save(
+        &mut self,
+        note: SaveNote,
+        now: Instant,
+        reply: gorca_rt::mpsc::Sender<ControlReply>,
+    ) -> u64 {
+        let id = self.begin_save(note, now);
+        self.control_save = Some((id, reply));
+        id
+    }
+
+    /// Remember the Control1 `Reload` reply for the next explicit load.
+    pub(crate) fn control_begin_reload(&mut self, reply: gorca_rt::mpsc::Sender<ControlReply>) {
+        self.reload_reply = Some(reply);
+    }
+
+    /// Take the pending Control1 `Reload` reply, if any.
+    pub(crate) fn control_take_reload(&mut self) -> Option<gorca_rt::mpsc::Sender<ControlReply>> {
+        self.reload_reply.take()
     }
 }
 
@@ -380,6 +522,7 @@ pub fn prewarm(req: &PrewarmRequest) -> PrewarmEntries {
             app: base.app.clone(),
             contexts,
             host: base.host.clone(),
+            path: base.path.clone(),
         };
         let key = snap.focus_key_for(&focus.facts());
         if seen.contains(&key) {
@@ -407,6 +550,26 @@ pub(crate) enum Change {
     CommandKeys(bool),
     Verbosity(Verbosity),
     Punctuation(Punct),
+    ReportPosition(gorca_config::PositionReport),
+    ListItemCount(bool),
+    ReportRestart(gorca_config::RestartReport),
+    ReportSafeMode(bool),
+    ReportDiagnostics(bool),
+    Dictionaries(bool),
+    ReportIndentation(gorca_config::IndentationReport),
+    ReportProgress(gorca_config::ProgressReport),
+    ActionsHint(gorca_config::ActionsHint),
+    VirtualButtons(bool),
+    SyntheticStructure(bool),
+    ReportChooserStatus(bool),
+    ReportChooserTimeout(bool),
+    FindWrap(bool),
+    FindCount(bool),
+    ReviewFollows(bool),
+    ReviewMarks(bool),
+    ReviewFocusFollows(bool),
+    ReviewCaretFollows(bool),
+    ModeDefault(ModeDefault),
 }
 
 impl Change {
@@ -420,17 +583,57 @@ impl Change {
             Change::CommandKeys(_) => ("echo", "command_keys"),
             Change::Verbosity(_) => ("verbosity", "level"),
             Change::Punctuation(_) => ("speech", "punctuation"),
+            Change::ReportPosition(_) => ("report", "position"),
+            Change::ListItemCount(_) => ("report", "list_item_count"),
+            Change::ReportRestart(_) => ("report", "restart"),
+            Change::ReportSafeMode(_) => ("report", "safe_mode"),
+            Change::ReportDiagnostics(_) => ("report", "diagnostics"),
+            Change::Dictionaries(_) => ("speech", "dictionaries"),
+            Change::ReportIndentation(_) => ("report", "indentation"),
+            Change::ReportProgress(_) => ("report", "progress"),
+            Change::ActionsHint(_) => ("report", "actions_hint"),
+            Change::VirtualButtons(_) => ("report", "virtual_buttons"),
+            Change::SyntheticStructure(_) => ("report", "synthetic_structure"),
+            Change::ReportChooserStatus(_) => ("report", "chooser_status"),
+            Change::ReportChooserTimeout(_) => ("report", "chooser_timeout"),
+            Change::FindWrap(_) => ("report", "find_wrap"),
+            Change::FindCount(_) => ("report", "find_count"),
+            Change::ReviewFollows(_) => ("report", "review_follows"),
+            Change::ReviewMarks(_) => ("report", "review_marks"),
+            Change::ReviewFocusFollows(_) => ("review", "focus_follows"),
+            Change::ReviewCaretFollows(_) => ("review", "caret_follows"),
+            Change::ModeDefault(_) => ("browse", "mode_default"),
         }
     }
 
     fn value(&self) -> Value {
         match self {
             Change::Rate(v) | Change::Pitch(v) | Change::Volume(v) => Value::Int(i64::from(*v)),
-            Change::TypedChars(b) | Change::TypedWords(b) | Change::CommandKeys(b) => {
-                Value::Bool(*b)
-            }
+            Change::TypedChars(b)
+            | Change::TypedWords(b)
+            | Change::CommandKeys(b)
+            | Change::ListItemCount(b)
+            | Change::ReportSafeMode(b)
+            | Change::ReportDiagnostics(b)
+            | Change::Dictionaries(b)
+            | Change::VirtualButtons(b)
+            | Change::SyntheticStructure(b)
+            | Change::ReportChooserStatus(b)
+            | Change::ReportChooserTimeout(b)
+            | Change::FindWrap(b)
+            | Change::FindCount(b)
+            | Change::ReviewFollows(b)
+            | Change::ReviewMarks(b)
+            | Change::ReviewFocusFollows(b)
+            | Change::ReviewCaretFollows(b) => Value::Bool(*b),
+            Change::ReportPosition(p) => Value::Str(p.name().to_owned()),
+            Change::ReportRestart(r) => Value::Str(r.name().to_owned()),
+            Change::ReportIndentation(r) => Value::Str(r.name().to_owned()),
+            Change::ReportProgress(r) => Value::Str(r.name().to_owned()),
+            Change::ActionsHint(r) => Value::Str(r.name().to_owned()),
             Change::Verbosity(v) => Value::Str(v.name().to_owned()),
             Change::Punctuation(p) => Value::Str(p.name().to_owned()),
+            Change::ModeDefault(m) => Value::Str(m.name().to_owned()),
         }
     }
 
@@ -445,6 +648,27 @@ impl Change {
             Change::CommandKeys(b) => o.command_keys = Some(*b),
             Change::Verbosity(v) => o.verbosity = Some(*v),
             Change::Punctuation(p) => o.punctuation = Some(*p),
+            Change::ReportPosition(p) => o.position = Some(*p),
+            Change::ListItemCount(b) => o.list_item_count = Some(*b),
+            Change::ReportRestart(r) => o.restart = Some(*r),
+            Change::ReportSafeMode(b) => o.safe_mode = Some(*b),
+            Change::ReportDiagnostics(b) => o.diagnostics = Some(*b),
+            Change::Dictionaries(b) => o.dictionaries = Some(*b),
+            Change::ReportIndentation(r) => o.indentation = Some(*r),
+            Change::ReportProgress(r) => o.progress = Some(*r),
+            Change::ActionsHint(r) => o.actions_hint = Some(*r),
+            Change::VirtualButtons(b) => o.virtual_buttons = Some(*b),
+            Change::SyntheticStructure(b) => o.synthetic_structure = Some(*b),
+            Change::ReportChooserStatus(b) => o.chooser_status = Some(*b),
+            Change::ReportChooserTimeout(b) => o.chooser_timeout = Some(*b),
+            Change::FindWrap(b) => o.find_wrap = Some(*b),
+            Change::FindCount(b) => o.find_count = Some(*b),
+            Change::ReviewFollows(b) => o.review_follows = Some(*b),
+            Change::ReviewMarks(b) => o.review_marks = Some(*b),
+            Change::ReviewFocusFollows(b) => o.review_focus_follows = Some(*b),
+            Change::ReviewCaretFollows(b) => o.review_caret_follows = Some(*b),
+            // Not an overlay setting: `browse.save_mode_default` needs the profile stack.
+            Change::ModeDefault(_) => {}
         }
     }
 }
@@ -469,16 +693,111 @@ impl Reader {
     }
 
     /// The host of the focused document, from the document's address (ADR-0016 TR-1, slice P7
-    /// feeds it). Evaluated with the next message.
+    /// feeds it). Evaluated with the next message. The public entry point kept for callers
+    /// that only know the host; the path stays unknown.
     pub fn set_document_host(&mut self, host: Option<Arc<str>>) {
+        self.set_document_site(host, None);
+    }
+
+    /// The site facts of the focused document (host and path only, PC-5). Evaluated with the
+    /// next message.
+    #[allow(clippy::needless_pass_by_value)] // the values are kept as `Arc<str>`
+    pub fn set_document_site(&mut self, host: Option<Arc<str>>, path: Option<Arc<str>>) {
+        let site = host
+            .clone()
+            .map(|host| gorca_config::profiles::SiteAddress::from_host_path(host, path));
         if let Some(rt) = self.cmd.profiles.as_mut() {
-            rt.host = host;
+            rt.host.clone_from(&host);
+            rt.path = site.as_ref().and_then(|s| s.path.clone());
+        }
+        // Remember it against the focused document so the site follows the document, not the
+        // last manual call (tests and other direct callers use `set_document_host`).
+        let doc = self.web.as_ref().and_then(|b| b.mode.doc());
+        if let Some(doc) = doc
+            && let Some(b) = self.web.as_mut()
+        {
+            match site {
+                Some(s) => {
+                    b.doc_sites.insert(doc, s);
+                }
+                None => {
+                    b.doc_sites.remove(&doc);
+                }
+            }
         }
     }
 
-    /// Safe mode (M11): only L0, L1, product rows and L5 apply.
+    /// Safe mode (M11): only L0, L1, product rows and L5 apply. User input profiles are off
+    /// (ADR-0032, safe mode).
     pub fn set_profiles_safe_mode(&mut self, fx: &mut ReaderEffects) {
+        self.cmd.input_profiles_off = true;
         self.profile_event(ProfileEvent::SafeMode, fx);
+    }
+
+    /// `browse.mode_default` for a document, latched at its first focus (ADR-0016 DL-1): a
+    /// snapshot loaded later does not change an open document's starting mode. The site facts
+    /// used are the host and path reported for that document (PC-5).
+    pub(crate) fn doc_mode_default(
+        &mut self,
+        doc: gorca_model::DocId,
+        app: gorca_model::AppId,
+    ) -> ModeDefault {
+        if let Some(m) = self
+            .web
+            .as_ref()
+            .and_then(|b| b.doc_defaults.get(&doc).copied())
+        {
+            return m;
+        }
+        let app_name = self.dir.app_name(app);
+        let site = self
+            .web
+            .as_ref()
+            .and_then(|b| b.doc_sites.get(&doc))
+            .cloned();
+        let mut site_profiles = false;
+        let m = if let Some(cell) = self.cmd.profile_cell.as_ref() {
+            let snap = cell.load();
+            site_profiles = snap.set.has_site_profiles();
+            let appf = AppFacts {
+                name: app_name.as_deref().unwrap_or(""),
+                exe: None,
+                desktop_id: None,
+            };
+            let docf = DocFacts {
+                site: site
+                    .as_ref()
+                    .map(gorca_config::profiles::SiteAddress::facts),
+            };
+            snap.resolve_doc(&appf, &docf).mode_default()
+        } else {
+            self.cmd.effective.browse.mode_default
+        };
+        // While the URL of a document is still unknown and a site profile could match, do not
+        // latch: the site facts arrive as a later notice and may change the default. DL-1 still
+        // holds once the latch is taken (the site-known value or no site profiles at all).
+        let defer = site.is_none() && site_profiles;
+        if !defer && let Some(b) = self.web.as_mut() {
+            b.doc_defaults.insert(doc, m);
+        }
+        m
+    }
+
+    /// `browse.mode_default` for a document's first focus: the latched value when it already
+    /// has one (a later focus return keeps the existing session behaviour).
+    pub(crate) fn first_focus_default(
+        &mut self,
+        doc: gorca_model::DocId,
+        app: gorca_model::AppId,
+    ) -> ModeDefault {
+        if self
+            .web
+            .as_ref()
+            .is_some_and(|b| b.doc_defaults.contains_key(&doc))
+        {
+            return ModeDefault::Browse;
+        }
+        self.doc_mode_default(doc, app)
     }
 
     /// The snapshot a Reader that has no profile directory still resolves through.
@@ -509,11 +828,23 @@ impl Reader {
                     let reverted = rt.snap.revert();
                     rt.snap = reverted;
                 }
-                C::Startup | C::FileChanged | C::Saved => {}
+                C::Startup | C::FileChanged | C::Saved | C::ContentEdit => {}
             }
+            // A watcher reload triggered by a self-write (a dictionary/keymap content edit)
+            // must not drop a Control1 save that is still awaiting its `ProfilesSaved`: the
+            // pending reply is correlated with the save id and answered when the config task
+            // reports the plan. A stale manual save is still dropped (R-1).
+            let keep_control_save = matches!(cause, C::FileChanged | C::Saved | C::ContentEdit)
+                && matches!(
+                    (&rt.saving, &rt.control_save),
+                    (Some((_, _, sid)), Some((cid, _))) if sid == cid
+                );
             let next = rt.snap.reload(set, base);
             rt.set_snapshot(next);
-            rt.saving = None;
+            if !keep_control_save {
+                rt.saving = None;
+                rt.control_save = None;
+            }
             rt.cache = EffectiveCache::new(CACHE_ENTRIES);
             rt.memo = None;
             rt.cands = None;
@@ -523,14 +854,18 @@ impl Reader {
         let cell = self.profile_cell();
         let snap = ProfileSnapshot::new(set, base);
         let mut rt = ProfileRuntime::new(cell, snap);
-        rt.live = self.profile_live_inputs(rt.host.clone());
+        let site = self.focused_doc_site();
+        rt.host = site.as_ref().map(|s| Arc::clone(&s.host));
+        rt.path = site.as_ref().and_then(|s| s.path.clone());
+        rt.live = self.profile_live_inputs(rt.host.clone(), rt.path.clone());
         rt.eval = rt.live.clone();
         rt.own_mode = matches!(self.mode, Mode::InputHelp { .. });
         self.cmd.profiles = Some(rt);
+        self.cmd.text_runtime_dirty = true;
     }
 
     /// The inputs of the focus right now.
-    fn profile_live_inputs(&self, host: Option<Arc<str>>) -> Inputs {
+    fn profile_live_inputs(&self, host: Option<Arc<str>>, path: Option<Arc<str>>) -> Inputs {
         let app = self.current_node().and_then(|n| self.dir.app_name(n.app));
         let contexts = match self.web.as_ref().map(|b| b.mode) {
             Some(WebMode::Browse { .. }) => ContextSet::EMPTY
@@ -545,17 +880,33 @@ impl Reader {
             app,
             contexts,
             host,
+            path,
         }
+    }
+
+    /// The site facts of the document the web layer is in now (host and path only, PC-5).
+    fn focused_doc_site(&self) -> Option<gorca_config::profiles::SiteAddress> {
+        let b = self.web.as_ref()?;
+        let doc = b.mode.doc()?;
+        b.doc_sites.get(&doc).cloned()
     }
 
     /// After every message: did the focus, the document or the mode change what the triggers
     /// see? One hash lookup and one comparison when nothing changed.
     pub(crate) fn profiles_after(&mut self, fx: &mut ReaderEffects) {
+        if self.cmd.profiles.is_none() {
+            return;
+        }
+        let site = self.focused_doc_site();
+        if let Some(rt) = self.cmd.profiles.as_mut() {
+            rt.host = site.as_ref().map(|s| Arc::clone(&s.host));
+            rt.path = site.as_ref().and_then(|s| s.path.clone());
+        }
         let Some(rt) = self.cmd.profiles.as_ref() else {
             return;
         };
         let own = matches!(self.mode, Mode::InputHelp { .. });
-        let live = self.profile_live_inputs(rt.host.clone());
+        let live = self.profile_live_inputs(rt.host.clone(), rt.path.clone());
         let own_changed = own != rt.own_mode;
         let inputs_changed = live != rt.live;
         if !own_changed && !inputs_changed {
@@ -594,6 +945,7 @@ impl Reader {
             let next = rt.snap.with_mode(want);
             rt.set_snapshot(next);
         }
+        self.cmd.text_runtime_dirty = true;
         match st.eval {
             Eval::Adopt => rt.eval = rt.live.clone(),
             Eval::No | Eval::Refold => {}
@@ -609,7 +961,7 @@ impl Reader {
     }
 
     /// The inputs or the layers changed: resolve, publish the settings and order the voice.
-    fn profile_switched(&mut self, fx: &mut ReaderEffects) {
+    pub(crate) fn profile_switched(&mut self, fx: &mut ReaderEffects) {
         let before = Arc::clone(&self.cmd.effective);
         self.cmd.republish();
         if let Some(rt) = self.cmd.profiles.as_mut() {
@@ -674,6 +1026,10 @@ impl Reader {
     /// the refusal was spoken.
     pub(crate) fn apply_change(&mut self, c: &Change, fx: &mut ReaderEffects) -> Option<String> {
         let Some(rt) = self.cmd.profiles.as_mut() else {
+            if matches!(c, Change::ModeDefault(_)) {
+                self.say_error(t(M::CommandNotAvailable), fx);
+                return None;
+            }
             c.overlay(&mut self.cmd.overlay);
             return Some(String::new());
         };
@@ -749,22 +1105,7 @@ impl Reader {
             self.say(t(M::ProfileSaveBusy), fx);
             return;
         }
-        let d = &rt.snap.deltas;
-        let mut note = SaveNote {
-            global: !d.base.is_empty(),
-            profiles: Vec::new(),
-        };
-        for (id, delta) in &d.profiles {
-            if !delta.is_empty() || d.created.contains_key(id) {
-                note.profiles.push(profile_name(&rt.snap, id));
-            }
-        }
-        for id in d.created.keys() {
-            let n = profile_name(&rt.snap, id);
-            if !note.profiles.contains(&n) {
-                note.profiles.push(n);
-            }
-        }
+        let note = save_note(&rt.snap);
         if !note.global && note.profiles.is_empty() {
             self.say(t(M::ProfileNothingToSave), fx);
             return;
@@ -784,7 +1125,7 @@ impl Reader {
     /// file. Pressed twice, they also leave every other profile.
     pub(crate) fn profiles_save_global(&mut self, rep: u8, fx: &mut ReaderEffects) {
         let Some(rt) = self.cmd.profiles.as_mut() else {
-            self.say(t(M::CommandNotAvailable), fx);
+            self.say_error(t(M::CommandNotAvailable), fx);
             return;
         };
         if rt.busy(self.now) {
@@ -843,7 +1184,9 @@ impl Reader {
             return;
         }
         let done_count = match &r.outcome {
-            ProfileSaveOutcome::Written { done, .. } | ProfileSaveOutcome::Failed { done } => *done,
+            ProfileSaveOutcome::Written { done, .. }
+            | ProfileSaveOutcome::Failed { done }
+            | ProfileSaveOutcome::OutcomeUnknown { done } => *done,
             ProfileSaveOutcome::Refused(_) | ProfileSaveOutcome::NewerSchema => 0,
         };
         let mut moved: Vec<KeyRef> = Vec::new();
@@ -855,6 +1198,22 @@ impl Reader {
             moved.extend(plan.report.copied.iter().cloned());
             moved.extend(plan.report.already_global.iter().cloned());
         }
+        let control = rt
+            .control_save
+            .take()
+            .filter(|(cid, _)| *cid == id)
+            .map(|(_, tx)| tx);
+        if let Some(reply) = control {
+            // CTL-4: no spoken confirmation for a Control1 save; complete the state silently.
+            self.cmd.republish();
+            self.cmd.text_runtime_dirty = true;
+            let mut voice = ReaderEffects::new();
+            self.send_levels(&mut voice);
+            fx.extend(voice);
+            let _ = reply.try_send(ControlReply::Diags(control_save_diags(r)));
+            return;
+        }
+        let mut error = false;
         let text = match &r.outcome {
             ProfileSaveOutcome::Written { done, total } if done >= total => {
                 saved_text(rt, &r.kind, &note, r.plan.as_deref(), &moved)
@@ -866,11 +1225,16 @@ impl Reader {
                         msg!(ProfileSavedPartial, name = name.as_str())
                     }
                     SaveKind::All | SaveKind::Global { .. } | SaveKind::Everywhere { .. } => {
+                        error = true;
                         t(M::SettingsSaveFailed).to_owned()
                     }
                 }
             }
             ProfileSaveOutcome::NewerSchema => t(M::SettingsNotSavedNewer).to_owned(),
+            ProfileSaveOutcome::OutcomeUnknown { .. } => {
+                error = true;
+                t(M::SettingsSaveUnknown).to_owned()
+            }
             ProfileSaveOutcome::Refused(why) => match why {
                 SaveRefusal::NothingChanged(name) => {
                     msg!(ProfileNothingChanged, name = name.as_str())
@@ -885,7 +1249,10 @@ impl Reader {
                 SaveRefusal::NothingToSave => t(M::ProfileNothingToSave).to_owned(),
                 SaveRefusal::UnknownProfile(_)
                 | SaveRefusal::MissingOnDisk(_)
-                | SaveRefusal::Text(_) => t(M::SettingsSaveFailed).to_owned(),
+                | SaveRefusal::Text(_) => {
+                    error = true;
+                    t(M::SettingsSaveFailed).to_owned()
+                }
             },
         };
         if matches!(&r.outcome, ProfileSaveOutcome::Written { done, total } if done >= total)
@@ -895,10 +1262,15 @@ impl Reader {
             rt.last_global = Some((profile_id.clone(), moved, Instant::now()));
         }
         self.cmd.republish();
+        self.cmd.text_runtime_dirty = true;
         let mut voice = ReaderEffects::new();
         self.send_levels(&mut voice);
         fx.extend(voice);
-        self.say(&text, fx);
+        if error {
+            self.say_error(&text, fx);
+        } else {
+            self.say(&text, fx);
+        }
     }
 
     // ---- commands ------------------------------------------------------------------------------
@@ -917,7 +1289,7 @@ impl Reader {
             return;
         };
         let Some(rt) = self.cmd.profiles.as_mut() else {
-            self.say(t(M::CommandNotAvailable), fx);
+            self.say_error(t(M::CommandNotAvailable), fx);
             return;
         };
         let key = gorca_config::profiles::AppKey::of(&app);
@@ -969,7 +1341,7 @@ impl Reader {
             return;
         };
         let Some(rt) = self.cmd.profiles.as_mut() else {
-            self.say(t(M::CommandNotAvailable), fx);
+            self.say_error(t(M::CommandNotAvailable), fx);
             return;
         };
         if rt.busy(self.now) {
@@ -981,7 +1353,7 @@ impl Reader {
             return;
         };
         let Some(next) = rt.snap.toggle_enabled(&id) else {
-            self.say(t(M::SettingsSaveFailed), fx);
+            self.say_error(t(M::SettingsSaveFailed), fx);
             return;
         };
         let name = profile_name(&next, &id);
@@ -1003,7 +1375,7 @@ impl Reader {
     /// `profiles.edit_target_cycle`: this application, this site (in a document), global.
     pub(crate) fn profiles_edit_target_cycle(&mut self, fx: &mut ReaderEffects) {
         let Some(rt) = self.cmd.profiles.as_mut() else {
-            self.say(t(M::CommandNotAvailable), fx);
+            self.say_error(t(M::CommandNotAvailable), fx);
             return;
         };
         let Some(key) = rt.app_key() else {
@@ -1021,7 +1393,7 @@ impl Reader {
     /// `profiles.announce`: the profile in effect and where edits go; twice: the whole stack.
     pub(crate) fn profiles_announce(&mut self, rep: u8, fx: &mut ReaderEffects) {
         let Some(rt) = self.cmd.profiles.as_mut() else {
-            self.say(t(M::CommandNotAvailable), fx);
+            self.say_error(t(M::CommandNotAvailable), fx);
             return;
         };
         let Some(app) = rt.eval.app.clone() else {
@@ -1037,11 +1409,16 @@ impl Reader {
             .map(|id| profile_name(&rt.snap, &id));
         let text = if rep >= 2 {
             let stack = rt.stack_names();
-            if stack.is_empty() {
+            let mut text = if stack.is_empty() {
                 msg!(ProfileStackNone, name = &*app)
             } else {
                 msg!(ProfileStack, list = stack.join(", ").as_str())
+            };
+            if let Some(line) = self.input_profile_explain() {
+                text.push_str(". ");
+                text.push_str(&line);
             }
+            text
         } else {
             match profile {
                 Some(p) => msg!(
@@ -1055,10 +1432,45 @@ impl Reader {
         self.say(&text, fx);
     }
 
+    /// `browse.save_mode_default`: write the current page mode as `browse.mode_default` through
+    /// the current edit target (PE-7) and latch it for the focused document at once (DL-1).
+    pub(crate) fn browse_save_mode_default(&mut self, fx: &mut ReaderEffects) {
+        if self.cmd.profiles.is_none() {
+            self.say_error(t(M::CommandNotAvailable), fx);
+            return;
+        }
+        let Some(b) = self.web.as_ref() else {
+            self.say(t(M::ProfileNoDocument), fx);
+            return;
+        };
+        let (doc, mode, word) = match b.mode {
+            WebMode::Browse { doc, .. } => (doc, ModeDefault::Browse, ModeWord::Browse),
+            WebMode::Focus { doc, .. } => (doc, ModeDefault::Focus, ModeWord::Focus),
+            WebMode::Inactive | WebMode::Loading { .. } => {
+                self.say(t(M::ProfileNoDocument), fx);
+                return;
+            }
+        };
+        let Some(note) = self.apply_change(&Change::ModeDefault(mode), fx) else {
+            return;
+        };
+        self.cmd.republish();
+        if let Some(b) = self.web.as_mut() {
+            b.doc_defaults.insert(doc, mode);
+        }
+        let text = msg!(ProfileModeSaved, mode = word.words());
+        if note.is_empty() {
+            self.say(&text, fx);
+        } else {
+            let both = msg!(ConfirmNoted, text = text.as_str(), note = note.as_str());
+            self.say(&both, fx);
+        }
+    }
+
     /// `profiles.suspend`.
     pub(crate) fn profiles_suspend(&mut self, fx: &mut ReaderEffects) {
         if self.cmd.profiles.is_none() {
-            self.say(t(M::CommandNotAvailable), fx);
+            self.say_error(t(M::CommandNotAvailable), fx);
             return;
         }
         self.profile_event(ProfileEvent::UserSuspend, fx);
@@ -1066,6 +1478,47 @@ impl Reader {
 }
 
 // ---- helpers ----------------------------------------------------------------------------------
+
+/// Render a config control diagnostic as the wire type.
+pub(crate) fn to_wire_diag(d: gorca_config::control::ControlDiag) -> ControlWireDiag {
+    let severity = d.severity_name().to_owned();
+    ControlWireDiag {
+        code: d.code,
+        severity,
+        path: d.path,
+        message: d.message,
+    }
+}
+
+fn save_err(code: &str, path: impl Into<String>) -> ControlWireDiag {
+    let lang = gorca_i18n::language();
+    to_wire_diag(gorca_config::control::error_diag(lang, code, path))
+}
+
+/// Control1 `Save` diagnostics: empty on success, the stable code on refusal or partial write.
+fn control_save_diags(r: &ProfilesSaved) -> Vec<ControlWireDiag> {
+    use gorca_config::profiles::{FileId, SaveRefusal};
+    match &r.outcome {
+        ProfileSaveOutcome::Written { done, total } if done >= total => Vec::new(),
+        ProfileSaveOutcome::Written { .. }
+        | ProfileSaveOutcome::Failed { .. }
+        | ProfileSaveOutcome::OutcomeUnknown { .. } => vec![save_err("io", "")],
+        ProfileSaveOutcome::NewerSchema => vec![save_err("newer-schema", "global")],
+        ProfileSaveOutcome::Refused(why) => match why {
+            SaveRefusal::NothingChanged(_) | SaveRefusal::NothingToSave => Vec::new(),
+            SaveRefusal::ChangedOnDisk(FileId::Global) => {
+                vec![save_err("disk-changed", "global")]
+            }
+            SaveRefusal::ChangedOnDisk(FileId::Profile(id)) => {
+                vec![save_err("disk-changed", format!("profile:{id}"))]
+            }
+            SaveRefusal::UnknownProfile(id) | SaveRefusal::MissingOnDisk(id) => {
+                vec![save_err("not-found", format!("profile:{id}"))]
+            }
+            SaveRefusal::Text(_) => vec![save_err("parse", "")],
+        },
+    }
+}
 
 fn profile_name(snap: &ProfileSnapshot, id: &str) -> String {
     snap.set

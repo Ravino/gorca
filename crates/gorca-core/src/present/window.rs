@@ -661,6 +661,8 @@ struct Held {
     focus: NodeKey,
     focus_name: Option<Arc<str>>,
     release_at: Instant,
+    /// The single coalesced cue of the held step, emitted with the released utterance.
+    cue: Option<gorca_output_api::CueId>,
 }
 
 impl WindowCtx {
@@ -1010,6 +1012,7 @@ impl Reader {
                 focus: snap.key(),
                 focus_name: snap.name().clone(),
                 release_at: self.now,
+                cue: None,
             });
             return true;
         }
@@ -1054,10 +1057,19 @@ impl Reader {
         }
     }
 
-    /// Park the focus utterance `u` until the window read answers or [`WINDOW_HOLD`] is over.
-    pub(crate) fn window_hold(&mut self, u: Utterance, fx: &mut ReaderEffects) {
+    /// Park the focus utterance `u` with its single coalesced cue until the window read answers
+    /// or [`WINDOW_HOLD`] is over.
+    pub(crate) fn window_hold(
+        &mut self,
+        u: Utterance,
+        cue: Option<gorca_output_api::CueId>,
+        fx: &mut ReaderEffects,
+    ) {
         let Some(h) = self.win.held.as_mut() else {
             fx.push(ReaderEffect::Speak(SpeechIntent { utterance: u }));
+            if let Some(c) = cue {
+                fx.push(ReaderEffect::Cue(c));
+            }
             return;
         };
         let due = self
@@ -1068,6 +1080,7 @@ impl Reader {
             .map_or(self.now, |(_, since)| *since + WINDOW_HOLD);
         h.utt = u;
         h.release_at = due;
+        h.cue = cue;
         fx.push(ReaderEffect::ArmTimer(due));
     }
 
@@ -1084,6 +1097,9 @@ impl Reader {
         let epoch = u.epoch;
         self.apply_lead(h.window, h.focus, h.focus_name.as_deref(), epoch, &mut u);
         fx.push(ReaderEffect::Speak(SpeechIntent { utterance: u }));
+        if let Some(c) = h.cue {
+            fx.push(ReaderEffect::Cue(c));
+        }
     }
 
     /// The application answered a window read.
@@ -2075,10 +2091,64 @@ pub(crate) mod tests {
         assert_eq!(f.epoch.current(), e0);
         assert!(spoken <= 20, "{spoken} window notices in one second");
     }
+    #[test]
+    fn a_held_focus_keeps_its_single_coalesced_cue_until_release() {
+        use gorca_output_api::{CueCaps, CueError, CueId, CueSink};
+        struct Audible;
+        impl CueSink for Audible {
+            fn caps(&self) -> CueCaps {
+                CueCaps {
+                    overlaps_speech: false,
+                    audible: true,
+                }
+            }
+            fn play(&self, _cue: CueId) -> Result<(), CueError> {
+                Ok(())
+            }
+        }
+        let mut f = fixture(&[
+            node(1, Role::Dialog, "Delete file", &[2, 3]),
+            node(3, Role::Button, "DELETE", &[]),
+        ]);
+        f.reader.cues = crate::feedback::CueSlot(Some(Arc::new(Audible)));
+        f.reader.cmd.file.sounds.mode = gorca_config::SoundMode::Both;
+        f.reader.cmd.republish();
+        f.reader.web = Some(crate::browse::BrowseState::new(
+            Arc::new(crate::DocDirectory::new()),
+            Arc::new(crate::WebJoin::new()),
+        ));
+        let t = Instant::now();
+        // A mode word waiting for the next focus utterance supplies the cue the held step must
+        // keep with its speech (AC1 single cue; SF-12).
+        if let Some(w) = f.reader.web.as_mut() {
+            w.pending_word = Some((crate::browse::ModeWord::Browse, t));
+        }
+        activate(&mut f, 1, t);
+        let fx = focus(&mut f, 3, t + Duration::from_millis(4));
+        assert!(said(&fx).is_empty(), "the focus utterance is held");
+        assert!(
+            fx.iter().all(|e| !matches!(e, ReaderEffect::Cue(_))),
+            "its cue is held with it, not emitted early"
+        );
+        let fx = f
+            .reader
+            .handle(ReaderMsg::Timer, t + WINDOW_HOLD + Duration::from_millis(1));
+        let cues: Vec<CueId> = fx
+            .iter()
+            .filter_map(|e| match e {
+                ReaderEffect::Cue(c) => Some(*c),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            said(&fx).iter().any(|s| s.contains("DELETE")),
+            "{:?}",
+            said(&fx)
+        );
+        assert_eq!(
+            cues,
+            [CueId::ModeBrowse],
+            "one cue rides with the released utterance"
+        );
+    }
 }
-
-#[cfg(test)]
-mod m4b_rereview_probes_tests;
-
-#[cfg(test)]
-mod m4b_review_probes_tests;

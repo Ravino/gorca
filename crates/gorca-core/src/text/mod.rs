@@ -29,7 +29,8 @@ use gorca_model::{
 };
 use gorca_rt::BudgetClass;
 use gorca_speech::{
-    Caps as VCaps, How, LaneProgress, Lang, Punct as VPunct, VerbalizeOpts, Verbalizer,
+    Caps as VCaps, How, LaneProgress, Punct as VPunct, SpeechLang, VerbalizeOpts, Verbalizer,
+    apply_to_text,
 };
 use gorca_text::caret::Say;
 
@@ -525,8 +526,27 @@ impl Reader {
             match o {
                 Out::Cue(c) => fx.push(ReaderEffect::Cue(c)),
                 Out::Say(s) => {
-                    let u = self.text_utterance(&s);
+                    let line = match s.pieces.as_slice() {
+                        [p] if p.how == Some(How::Line) && p.spell == Spell::No => {
+                            Some(p.text.as_str())
+                        }
+                        _ => None,
+                    };
+                    let notice = line.and_then(|l| {
+                        self.indent_for_focus(crate::feedback::IndentSource::Text, l)
+                    });
+                    let mut u = self.text_utterance(&s);
+                    if let Some(n) = &notice {
+                        n.prepend(&mut u);
+                    }
+                    let cap = self.capital_cue(&u);
+                    let notice_cue = notice.as_ref().and_then(|n| n.cue);
                     fx.push(ReaderEffect::Speak(SpeechIntent { utterance: u }));
+                    if let Some(c) =
+                        crate::feedback::coalesce_cue(cap.into_iter().chain(notice_cue))
+                    {
+                        fx.push(ReaderEffect::Cue(c));
+                    }
                 }
                 Out::Fetch {
                     req,
@@ -552,28 +572,46 @@ impl Reader {
         VerbalizeOpts {
             punct: punct(s.punctuation),
             caps: caps(s.caps),
-            lang: Lang::from_code(&s.language),
+            lang: SpeechLang::from_code(&s.language),
+            text: self.cmd.text_runtime.clone(),
         }
     }
 
     /// The utterance as it goes to the speech lane: the text the applications gave (names,
-    /// values, descriptions, notifications, OSD) has its symbols named by the current
-    /// punctuation level and language, like text read from a document. The server speaks with
+    /// values, descriptions, notifications, OSD) has its dictionaries applied and its symbols
+    /// named by the current punctuation level and language, like text read from a document.
+    /// Each segment's own `lang` (then the utterance's language, then the settings language)
+    /// selects the run language and its symbol table (ADR-0017 PI-2). The server speaks with
     /// punctuation off, so this is the only place a symbol gets its name. Segments that are
-    /// already verbalised or are the reader's own words (`Said`) and roles and states pass.
+    /// already verbalised or are the reader's own words (`Said`) and roles and states pass;
+    /// without a snapshot the old alphanumeric shortcut stays (no dictionary can change it).
     pub fn symbolize(&self, mut u: Utterance) -> Utterance {
         let o = self.verbalize_opts();
+        let runtime = o.text.as_deref();
+        let utt_lang = u.lang.clone();
         for seg in &mut u.segments {
             if !matches!(
                 seg.kind,
                 gorca_model::SegmentKind::Text
                     | gorca_model::SegmentKind::Value
                     | gorca_model::SegmentKind::Description
-            ) || seg.text.chars().all(|c| c.is_alphanumeric() || c == ' ')
-            {
+            ) {
                 continue;
             }
-            let said = self.text.verbalizer.unit(&seg.text, How::Text, &o);
+            if runtime.is_none() && seg.text.chars().all(|c| c.is_alphanumeric() || c == ' ') {
+                continue;
+            }
+            let base = seg
+                .lang()
+                .or_else(|| utt_lang.clone())
+                .unwrap_or_else(|| Arc::clone(&o.lang.tag));
+            let said = if let Some(rt) = runtime {
+                apply_to_text(rt, &seg.text, &base, How::Text, o.punct)
+            } else {
+                let mut so = o.clone();
+                so.lang = SpeechLang::from_tag(&base);
+                self.text.verbalizer.unit(&seg.text, How::Text, &so)
+            };
             if *said != *seg.text {
                 seg.text = Arc::from(said);
             }
@@ -592,19 +630,19 @@ impl Reader {
 
     /// Verbalise one piece of text speech (VB-4: on the Reader, never on the speech lane).
     pub(crate) fn speak_pieces(&self, pieces: &[caret::Piece]) -> String {
-        self.speak_pieces_with(pieces, self.verbalize_opts())
+        self.speak_pieces_with(pieces, &self.verbalize_opts())
     }
 
-    fn speak_pieces_with(&self, pieces: &[caret::Piece], o: VerbalizeOpts) -> String {
+    fn speak_pieces_with(&self, pieces: &[caret::Piece], o: &VerbalizeOpts) -> String {
         let mut text = String::new();
         for p in pieces {
             if !text.is_empty() {
                 text.push(' ');
             }
             let part = match (p.how, p.spell) {
-                (Some(_), Spell::Letters) => self.text.verbalizer.spell(&p.text, false, &o),
-                (Some(_), Spell::Phonetic) => self.text.verbalizer.spell(&p.text, true, &o),
-                (Some(how), Spell::No) => self.text.verbalizer.unit(&p.text, how, &o),
+                (Some(_), Spell::Letters) => self.text.verbalizer.spell(&p.text, false, o),
+                (Some(_), Spell::Phonetic) => self.text.verbalizer.spell(&p.text, true, o),
+                (Some(how), Spell::No) => self.text.verbalizer.unit(&p.text, how, o),
                 (None, Spell::No | Spell::Letters | Spell::Phonetic) => p.text.clone(),
             };
             text.push_str(&part);
@@ -618,7 +656,7 @@ impl Reader {
         let single_char =
             matches!(s.pieces.as_slice(), [p] if p.how == Some(How::Char) && p.spell == Spell::No);
         let text = if single_char {
-            self.speak_pieces_with(&s.pieces, self.char_opts())
+            self.speak_pieces_with(&s.pieces, &self.char_opts())
         } else {
             self.speak_pieces(&s.pieces)
         };
@@ -1112,7 +1150,7 @@ impl Reader {
             return;
         }
         if self.text.caret.is_off() || !self.text_active() {
-            self.say(t(M::TextNotInField), fx);
+            self.say_error(t(M::TextNotInField), fx);
             return;
         }
         self.text_step(In::Say { say, spell, epoch }, fx);
@@ -1126,7 +1164,7 @@ impl Reader {
         if self.text_active() {
             return true;
         }
-        self.say(t(M::TextNotAvailableMode), fx);
+        self.say_error(t(M::TextNotAvailableMode), fx);
         false
     }
 
@@ -1136,7 +1174,7 @@ impl Reader {
             return;
         }
         let Some(t) = self.text.caret.tracked() else {
-            self.say(t(M::TextNotInField), fx);
+            self.say_error(t(M::TextNotInField), fx);
             return;
         };
         let at = t.caret.unwrap_or(0);
@@ -1196,7 +1234,7 @@ impl Reader {
             return;
         }
         let Some(t) = self.text.caret.tracked() else {
-            self.say(t(M::TextNotInField), fx);
+            self.say_error(t(M::TextNotInField), fx);
             return;
         };
         let secret = t.kind.secret;
@@ -1240,7 +1278,7 @@ impl Reader {
             return;
         }
         let Some(t) = self.text.caret.tracked() else {
-            self.say(t(M::TextNotInField), fx);
+            self.say_error(t(M::TextNotInField), fx);
             return;
         };
         let from = t.caret.unwrap_or(0);

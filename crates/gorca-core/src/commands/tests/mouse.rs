@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Pointer gate and mouse command answers through the Reader (ADR-0025 MO-3).
 
+#![allow(clippy::wildcard_enum_match_arm)] // tests look for a few effect kinds only
+
 use super::*;
 use crate::mode::GatedGrabs;
 use gorca_input_api::GrabSet;
@@ -479,12 +481,27 @@ fn say_position_reads_the_window_position_once_and_the_screen_position_twice() {
 }
 
 #[test]
-fn review_to_pointer_says_no_location_until_it_exists() {
+fn review_to_pointer_requests_a_hit_test_and_says_no_location_when_nothing_is_hit() {
     let mut f = ready_fixture();
-    assert_eq!(
-        spoken(&f.run(CoreCmd::MouseReviewToPointer, 1)),
-        ["No location"]
+    let reqs = pointer_reqs(&f.run(CoreCmd::MouseReviewToPointer, 1));
+    assert_eq!(reqs.len(), 1);
+    assert_eq!(reqs[0].op, PointerOp::Hit);
+    let fx = reply(
+        &mut f,
+        reqs[0].id,
+        Ok(PointerDone::Hit(None)),
+        Duration::from_millis(5),
     );
+    assert_eq!(spoken(&fx), ["No location"]);
+    // A hit-test timeout is "no location" too and leaves the cursor unchanged (ADR-0035 2.9).
+    let id = pointer_reqs(&f.run(CoreCmd::MouseReviewToPointer, 1))[0].id;
+    let fx = reply(
+        &mut f,
+        id,
+        Err(PointerError::Timeout),
+        Duration::from_millis(255),
+    );
+    assert_eq!(spoken(&fx), ["No location"]);
 }
 
 fn at_reqs(fx: &ReaderEffects) -> Vec<crate::commands::PointerAtReq> {
@@ -739,4 +756,306 @@ fn announce_move_off_keeps_route_to_review_quiet() {
         Duration::from_millis(3),
     );
     assert!(spoken(&fx).is_empty());
+}
+
+// ---- S-15: pointer rows per review kind and source ---------------------------------------------
+
+use crate::review::cursor::{ReviewNode, ReviewPos};
+use crate::review::flat::pos_at;
+use crate::review::model::{
+    Completeness, Line, LineModel, LineSource, Zone, ZoneKind, ZoneTarget, flat_line_starts,
+    next_model_id,
+};
+use crate::review::{ReviewCursor, ReviewFrom, ReviewKind, ReviewOrigin};
+use gorca_model::Rect;
+use std::collections::HashMap;
+use std::sync::Arc;
+
+fn set_review(f: &mut Fx, cursor: ReviewCursor) {
+    f.reader.mode = Mode::Review {
+        origin: ReviewOrigin {
+            node: cursor.nav,
+            from: ReviewFrom::Focus,
+        },
+        cursor,
+    };
+}
+
+fn text_model(
+    source: LineSource,
+    surface: u64,
+    node: u64,
+    texts: &[(&str, Option<Rect>)],
+) -> Arc<LineModel> {
+    let mut lines = Vec::new();
+    let mut zones = Vec::new();
+    let mut by_node: HashMap<ZoneTarget, smallvec::SmallVec<[u32; 2]>> = HashMap::new();
+    let mut start = 0u32;
+    for (i, (text, rect)) in texts.iter().enumerate() {
+        let top = i32::try_from(i).unwrap_or(0) * 16;
+        let n = u32::try_from(text.chars().count()).unwrap_or(0);
+        let g = u32::try_from(zones.len()).unwrap_or(0);
+        zones.push(Zone {
+            node: ZoneTarget::Node(key(node)),
+            kind: ZoneKind::Text {
+                src: start..start + n,
+            },
+            text: Arc::from(*text),
+            rect: *rect,
+            name: None,
+            label_like: false,
+        });
+        by_node
+            .entry(ZoneTarget::Node(key(node)))
+            .or_default()
+            .push(g);
+        lines.push(Line {
+            zones: g..g + 1,
+            top,
+            bottom: top + 16,
+            text: Arc::from(*text),
+        });
+        start = start + n + 1;
+    }
+    let lines = lines.into_boxed_slice();
+    Arc::new(LineModel {
+        id: next_model_id(),
+        app: app(),
+        surface: key(surface),
+        source,
+        flat_starts: flat_line_starts(&lines),
+        lines,
+        zones: zones.into_boxed_slice(),
+        by_node,
+        checks: Box::new([]),
+        texts: HashMap::new(),
+        built_rev: 0,
+        built_at: Instant::now(),
+        completeness: Completeness::Complete,
+        clip: Rect {
+            x: 0,
+            y: 0,
+            w: 1,
+            h: 1,
+        },
+        mirror_backed: false,
+        focus_line: None,
+    })
+}
+
+#[allow(clippy::unnecessary_wraps)] // keeps the text_model row tuples compact
+fn rect(x: i32, y: i32, w: u32, h: u32) -> Option<Rect> {
+    Some(Rect { x, y, w, h })
+}
+
+#[test]
+fn route_to_review_uses_the_object_text_offset_and_refuses_secret_and_desktop_rows() {
+    let mut f = ready_fixture();
+    f.focus(1);
+    // Object review over a text object: the character offset is aimed at.
+    f.reader.review.text = Some(crate::review::text::TextModel::new(
+        key(1),
+        app(),
+        key(1),
+        crate::review::ModelId(1),
+    ));
+    set_review(
+        &mut f,
+        ReviewCursor {
+            nav: ReviewNode::Node(key(1)),
+            pos: ReviewPos::Object {
+                offset: 3,
+                text_line: Some(0),
+            },
+        },
+    );
+    let fx = f.run(CoreCmd::MouseRouteToReview, 1);
+    let reqs = at_reqs(&fx);
+    assert_eq!((reqs[0].node, reqs[0].offset), (key(1), Some(3)));
+
+    // Desktop root: "no location", never a stage injection.
+    set_review(
+        &mut f,
+        ReviewCursor::at(ReviewNode::Desktop, ReviewKind::Object),
+    );
+    let fx = f.run(CoreCmd::MouseRouteToReview, 1);
+    assert_eq!(spoken(&fx), ["No location"]);
+    assert!(at_reqs(&fx).is_empty());
+
+    // Secret/X-5/X-6 node: never targeted by route or item click.
+    f.writer.apply(
+        SnapshotBatch {
+            nodes: vec![Arc::new(
+                (*snap(9, Role::PasswordEntry, "pw", Some(2)))
+                    .clone()
+                    .force_secret(),
+            )],
+            ..Default::default()
+        },
+        gorca_mirror::ApplyOrigin::Push,
+    );
+    set_review(
+        &mut f,
+        ReviewCursor {
+            nav: ReviewNode::Node(key(9)),
+            pos: ReviewPos::Object {
+                offset: 0,
+                text_line: None,
+            },
+        },
+    );
+    let fx = f.run(CoreCmd::MouseRouteToReview, 1);
+    assert_eq!(spoken(&fx), ["No location"]);
+    assert!(at_reqs(&fx).is_empty());
+    let fx = f.run(CoreCmd::MouseLeftClickItem, 1);
+    assert_eq!(spoken(&fx), ["No location"]);
+    assert!(at_reqs(&fx).is_empty());
+}
+
+#[test]
+fn screen_and_terminal_rows_aim_at_the_zone_character_or_cell_offset() {
+    let mut f = ready_fixture();
+    f.writer.apply(
+        SnapshotBatch {
+            nodes: vec![snap(1, Role::Terminal, "term", Some(2))],
+            ..Default::default()
+        },
+        gorca_mirror::ApplyOrigin::Push,
+    );
+    let m = text_model(
+        LineSource::Geometry,
+        key(1).local.0,
+        1,
+        &[("Hello", rect(10, 10, 50, 20))],
+    );
+    let pos = pos_at(&m, 0, 0, 2).unwrap();
+    f.reader.review.cur = Some(Arc::clone(&m));
+    set_review(
+        &mut f,
+        ReviewCursor {
+            nav: ReviewNode::Node(key(1)),
+            pos: ReviewPos::Screen(Some(pos)),
+        },
+    );
+    let fx = f.run(CoreCmd::MouseRouteToReview, 1);
+    let reqs = at_reqs(&fx);
+    assert_eq!((reqs[0].node, reqs[0].offset), (key(1), Some(2)));
+    // Item click (action-first) keeps the character for the pointer fallback.
+    let fx = f.run(CoreCmd::MouseLeftClickItem, 1);
+    let reqs = at_reqs(&fx);
+    assert_eq!(reqs[0].item, Some(ItemAction::Click));
+    assert_eq!(reqs[0].offset, Some(2));
+
+    // Terminal: row/column becomes the scalar text offset of the screen snapshot.
+    let term = text_model(
+        LineSource::Terminal,
+        key(1).local.0,
+        1,
+        &[("abcde", None), ("fghij", None)],
+    );
+    let pos = pos_at(&term, 1, 0, 2).unwrap();
+    f.reader.review.cur = Some(Arc::clone(&term));
+    set_review(
+        &mut f,
+        ReviewCursor {
+            nav: ReviewNode::Node(key(1)),
+            pos: ReviewPos::Screen(Some(pos)),
+        },
+    );
+    let fx = f.run(CoreCmd::MouseRouteToReview, 1);
+    let reqs = at_reqs(&fx);
+    // second row starts at scalar 6; column 2 of the row is offset 8
+    assert_eq!((reqs[0].node, reqs[0].offset), (key(1), Some(8)));
+}
+
+#[test]
+fn review_activate_and_move_focus_use_the_zone_under_a_screen_position() {
+    use crate::commands::CoreCmd;
+    let mut f = ready_fixture();
+    f.focus(1);
+    let m = text_model(
+        LineSource::Geometry,
+        key(1).local.0,
+        1,
+        &[("Hello", rect(10, 10, 50, 20))],
+    );
+    let pos = pos_at(&m, 0, 0, 0).unwrap();
+    f.reader.review.cur = Some(m);
+    set_review(
+        &mut f,
+        ReviewCursor {
+            nav: ReviewNode::Node(key(1)),
+            pos: ReviewPos::Screen(Some(pos)),
+        },
+    );
+    let fx = f.run(CoreCmd::ReviewActivate, 1);
+    let acts: Vec<_> = fx
+        .iter()
+        .filter_map(|e| match e {
+            ReaderEffect::ReviewAct { act, .. } => Some(act.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        acts,
+        [gorca_connector_api::ActionReq::DoDefault { node: key(1) }]
+    );
+}
+
+#[test]
+fn move_focus_falls_back_to_the_item_click_when_atspi_refuses() {
+    use crate::review::ReviewMsg;
+    let mut f = ready_fixture();
+    f.focus(1);
+    set_review(
+        &mut f,
+        ReviewCursor {
+            nav: ReviewNode::Node(key(1)),
+            pos: ReviewPos::Object {
+                offset: 0,
+                text_line: None,
+            },
+        },
+    );
+    let mut fx = ReaderEffects::new();
+    f.reader
+        .review_command(CoreCmd::ReviewMoveFocus, 1, f.now, &mut fx);
+    let first = fx.iter().find_map(|e| match e {
+        ReaderEffect::ReviewAct { req, act } => Some((*req, act.clone())),
+        _ => None,
+    });
+    let Some((mut req, mut act)) = first else {
+        panic!("move_focus must try AT-SPI Focus first");
+    };
+    assert_eq!(act, gorca_connector_api::ActionReq::Focus { node: key(1) });
+    let mut fell_back = false;
+    for _ in 0..4 {
+        let fx = f.reader.handle(
+            ReaderMsg::Review(ReviewMsg::ActionDone {
+                req,
+                result: Err(crate::review::NavFetchError::Timeout),
+            }),
+            f.now,
+        );
+        let ptr = at_reqs(&fx);
+        if !ptr.is_empty() {
+            assert_eq!(ptr[0].node, key(1));
+            assert_eq!(ptr[0].item, Some(ItemAction::Click));
+            assert!(spoken(&fx).is_empty(), "spoken after the outcome");
+            fell_back = true;
+            break;
+        }
+        let next = fx.iter().find_map(|e| match e {
+            ReaderEffect::ReviewAct { req, act } => Some((*req, act.clone())),
+            _ => None,
+        });
+        let Some((r, a)) = next else {
+            break;
+        };
+        assert_ne!(a, gorca_connector_api::ActionReq::Focus { node: key(1) });
+        req = r;
+        act = a;
+    }
+    assert!(fell_back, "the pointer fallback was not dispatched");
+    let _ = act;
 }

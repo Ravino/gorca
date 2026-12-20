@@ -24,6 +24,7 @@ fn ctx() -> ComposeCtx {
         skip_selected: false,
         hedge_inferred: false,
         lang: gorca_i18n::language(),
+        has_actions: false,
     }
 }
 
@@ -33,6 +34,7 @@ fn opts() -> RenderOpts<'static> {
         description_pause: false,
         lang: gorca_i18n::language(),
         ext: EMPTY.get_or_init(gorca_i18n::ext::ExtCatalogs::empty),
+        lang_tags: None,
     }
 }
 
@@ -75,6 +77,7 @@ pub fn zone_tokens(
         tokens.push(Token {
             kind: SegmentKind::Role,
             text: TokenText::Static(role_word(snap, web)),
+            lang: None,
         });
     }
     tokens
