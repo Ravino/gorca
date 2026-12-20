@@ -1,0 +1,153 @@
+diff --git a/crates/gorca-core/src/browse/tests.rs b/crates/gorca-core/src/browse/tests.rs
+index b8a605b4..76b56efb 100644
+--- a/crates/gorca-core/src/browse/tests.rs
++++ b/crates/gorca-core/src/browse/tests.rs
+@@ -4787,3 +4787,148 @@ fn enter_on_text_that_is_not_operable_keeps_the_plain_refusal() {
+     assert!(pointer_effects(&fx).is_empty());
+     assert_eq!(spoken(&fx), ["can't activate that"]);
+ }
++
++// ---- review probes (enter-pointer-fallback): stale activation target, T3-tainted roles ------
++
++fn probe_pointer_ready(r: &mut Rig) {
++    r.reader.handle(
++        ReaderMsg::Control(crate::ControlMsg::Pointer(crate::PointerMsg::Avail(
++            gorca_output_api::PointerAvail::Ready { version: 2 },
++        ))),
++        r.now,
++    );
++}
++
++/// EP-1: `ActionNoAction` carries only the document. A refusal that answers an EARLIER Enter
++/// (a slow `Action.GetName` on a busy page) must not pointer-click the target of a LATER Enter,
++/// which gets its own `DoAction` (double activation) or its own refusal (double click).
++#[test]
++fn review_probe_a_late_refusal_never_clicks_the_target_of_a_later_enter() {
++    let mut r = rig();
++    probe_pointer_ready(&mut r);
++    // A button in the last-line paragraph: "Read the docs now." / "Details" / "Send".
++    let mut button = src(15, Role::Button, Some(1015));
++    button.states |= StateSet::FOCUSABLE;
++    r.tr.apply(
++        &mut r.writer,
++        vec![
++            DocDelta::Upsert(vec![button, run(16, "Send")]),
++            kids(11, &[15]),
++            kids(15, &[16]),
++            DocDelta::Settled { batch: 2 },
++        ],
++    )
++    .unwrap();
++    r.writer.publish();
++    r.reader.handle(
++        ReaderMsg::Doc(DocNotice::Changed {
++            doc: DocId(1),
++            rev: 2,
++        }),
++        r.now,
++    );
++    r.focus(1006);
++    // Enter on the link: its source answer (no action) is still in flight.
++    let fx = r.key(CoreCmd::BrowseActivate);
++    assert!(click_of(&fx), "Enter clicks the link: {:?}", effects_web(&fx));
++    // The user moves to the button and presses Enter again.
++    r.key(CoreCmd::BrowseCursorNextLine);
++    let fx = r.key(CoreCmd::BrowseCursorNextLine);
++    assert!(
++        spoken(&fx).join(" ").contains("Send"),
++        "cursor on the button: {:?}",
++        spoken(&fx)
++    );
++    let fx = r.key(CoreCmd::BrowseActivate);
++    assert!(click_of(&fx), "Enter clicks the button: {:?}", effects_web(&fx));
++    // Now the LINK's refusal arrives.
++    let fx = no_action(&mut r);
++    let reqs = pointer_effects(&fx);
++    assert!(
++        reqs.iter().all(|q| q.node != nk(1015)),
++        "the link's refusal pointer-clicked the button the user activated afterwards: {reqs:?}"
++    );
++}
++
++fn probe_tainted_page() -> Vec<DocDelta> {
++    let mut body = block(src(1, Role::DocumentWeb, Some(1001)));
++    body.name = Some(Arc::from("Chats"));
++    let mut link = src(5, Role::Link, Some(3005));
++    link.states |= StateSet::FOCUSABLE;
++    link.name = Some(Arc::from("Ross"));
++    vec![
++        DocDelta::Reset {
++            root: SrcNodeId(1),
++            nav_id: 3,
++        },
++        DocDelta::Upsert(vec![
++            body,
++            block(src(2, Role::Paragraph, None)),
++            link,
++            run(6, "Ross"),
++            block(src(7, Role::Paragraph, Some(3007))),
++            run(8, "Delete account"),
++        ]),
++        kids(1, &[2, 7]),
++        kids(2, &[5]),
++        kids(5, &[6]),
++        kids(7, &[8]),
++        DocDelta::Settled { batch: 3 },
++    ]
++}
++
++fn probe_role_entry(tier: gorca_model::sem::TrustTier) -> Arc<gorca_model::sem::SemEntry> {
++    use gorca_model::sem::{Group, ProvCode, SemEntry, SemRole, SlotBits2};
++    let mut e = SemEntry::default();
++    e.sem.role = SemRole::Link;
++    e.known = e.known.with(Group::Role);
++    e.prov.set(Group::Role, ProvCode::Patch);
++    let mut taint = SlotBits2::default();
++    taint.set(Group::Role, tier.code());
++    e.taint = taint;
++    Arc::new(e)
++}
++
++fn probe_enter_on_plugin_link(tier: gorca_model::sem::TrustTier) -> Vec<crate::PointerAtReq> {
++    let mut r = rig();
++    probe_pointer_ready(&mut r);
++    r.mirror.apply(
++        SnapshotBatch {
++            nodes: vec![snap(3005, Role::Link, "Ross", StateSet::FOCUSABLE)],
++            ..Default::default()
++        },
++        ApplyOrigin::Push,
++    );
++    let facts = PluginFacts(std::cell::RefCell::new(std::collections::HashMap::new()));
++    facts
++        .0
++        .borrow_mut()
++        .insert(SrcNodeId(7), probe_role_entry(tier));
++    install_chat_list(&mut r, &facts, &[SrcNodeId(7)], probe_tainted_page());
++    r.focus(3005);
++    let fx = r.key(CoreCmd::BrowseCursorNextLine);
++    assert!(
++        spoken(&fx).join(" ").contains("Delete account"),
++        "cursor on the plugin link: {:?}",
++        spoken(&fx)
++    );
++    let fx = r.key(CoreCmd::BrowseActivate);
++    assert!(click_of(&fx), "Enter clicks it: {:?}", effects_web(&fx));
++    pointer_effects(&no_action(&mut r))
++}
++
++/// EP-2: a role only a third-party (T3) plugin asserts (tainted, ADR-0024 FS-12) turns a static
++/// paragraph into a "link"; Enter must not turn that into a synthetic pointer click (ADR-0031
++/// §2.5 / ADR-0028 VA-5: third parties never cause pointer clicks or Enter). A first-party
++/// role (T0) may.
++#[test]
++fn review_probe_a_t3_tainted_role_never_earns_a_pointer_click() {
++    use gorca_model::sem::TrustTier;
++    let first_party = probe_enter_on_plugin_link(TrustTier::T0Core);
++    assert_eq!(first_party.len(), 1, "control: a first-party link is clicked");
++    let third_party = probe_enter_on_plugin_link(TrustTier::T3Untrusted);
++    assert!(
++        third_party.is_empty(),
++        "a T3-tainted role earned a pointer click: {third_party:?}"
++    );
++}

@@ -1,0 +1,2334 @@
+[
+  {
+    "role": "frame",
+    "name": "Extensions — gorca Settings",
+    "desc": "",
+    "states": [
+      "active",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 0
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 1
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 2
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 3
+  },
+  {
+    "role": "grouping",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 4
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 5
+  },
+  {
+    "role": "scroll pane",
+    "name": "",
+    "desc": "",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 6
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 7
+  },
+  {
+    "role": "list",
+    "name": "Settings pages",
+    "desc": "Choose a settings page. Use Alt with a number or arrow keys and Enter.",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 8
+  },
+  {
+    "role": "list item",
+    "name": "General",
+    "desc": "Open page General",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 9
+  },
+  {
+    "role": "label",
+    "name": "General",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 10
+  },
+  {
+    "role": "list item",
+    "name": "Speech",
+    "desc": "Open page Speech",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 9
+  },
+  {
+    "role": "label",
+    "name": "Speech",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 10
+  },
+  {
+    "role": "list item",
+    "name": "Echo and Editing",
+    "desc": "Open page Echo and Editing",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 9
+  },
+  {
+    "role": "label",
+    "name": "Echo and Editing",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 10
+  },
+  {
+    "role": "list item",
+    "name": "Verbosity and Reports",
+    "desc": "Open page Verbosity and Reports",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 9
+  },
+  {
+    "role": "label",
+    "name": "Verbosity and Reports",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 10
+  },
+  {
+    "role": "list item",
+    "name": "Keyboard and Commands",
+    "desc": "Open page Keyboard and Commands",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 9
+  },
+  {
+    "role": "label",
+    "name": "Keyboard and Commands",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 10
+  },
+  {
+    "role": "list item",
+    "name": "Profiles",
+    "desc": "Open page Profiles",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 9
+  },
+  {
+    "role": "label",
+    "name": "Profiles",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 10
+  },
+  {
+    "role": "list item",
+    "name": "Dictionaries",
+    "desc": "Open page Dictionaries",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 9
+  },
+  {
+    "role": "label",
+    "name": "Dictionaries",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 10
+  },
+  {
+    "role": "list item",
+    "name": "Symbols",
+    "desc": "Open page Symbols",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 9
+  },
+  {
+    "role": "label",
+    "name": "Symbols",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 10
+  },
+  {
+    "role": "list item",
+    "name": "Sounds and Cues",
+    "desc": "Open page Sounds and Cues",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 9
+  },
+  {
+    "role": "label",
+    "name": "Sounds and Cues",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 10
+  },
+  {
+    "role": "list item",
+    "name": "Extensions",
+    "desc": "Open page Extensions",
+    "states": [
+      "focusable",
+      "selected",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 9
+  },
+  {
+    "role": "label",
+    "name": "Extensions",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 10
+  },
+  {
+    "role": "list item",
+    "name": "Text",
+    "desc": "Open page Text",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 9
+  },
+  {
+    "role": "label",
+    "name": "Text",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 10
+  },
+  {
+    "role": "list item",
+    "name": "Browse mode",
+    "desc": "Open page Browse mode",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 9
+  },
+  {
+    "role": "label",
+    "name": "Browse mode",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 10
+  },
+  {
+    "role": "list item",
+    "name": "Review",
+    "desc": "Open page Review",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 9
+  },
+  {
+    "role": "label",
+    "name": "Review",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 10
+  },
+  {
+    "role": "list item",
+    "name": "Terminal",
+    "desc": "Open page Terminal",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 9
+  },
+  {
+    "role": "label",
+    "name": "Terminal",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 10
+  },
+  {
+    "role": "list item",
+    "name": "Virtual actions",
+    "desc": "Open page Virtual actions",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 9
+  },
+  {
+    "role": "label",
+    "name": "Virtual actions",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 10
+  },
+  {
+    "role": "list item",
+    "name": "Mouse",
+    "desc": "Open page Mouse",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 9
+  },
+  {
+    "role": "label",
+    "name": "Mouse",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 10
+  },
+  {
+    "role": "list item",
+    "name": "Diagnostics",
+    "desc": "Open page Diagnostics",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 9
+  },
+  {
+    "role": "label",
+    "name": "Diagnostics",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 10
+  },
+  {
+    "role": "list item",
+    "name": "Speech Viewer",
+    "desc": "Open page Speech Viewer",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 9
+  },
+  {
+    "role": "label",
+    "name": "Speech Viewer",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 10
+  },
+  {
+    "role": "list item",
+    "name": "Advanced",
+    "desc": "Open page Advanced",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 9
+  },
+  {
+    "role": "label",
+    "name": "Advanced",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 10
+  },
+  {
+    "role": "scroll bar",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 7
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 8
+  },
+  {
+    "role": "separator",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 6
+  },
+  {
+    "role": "grouping",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 6
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 7
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 7
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 7
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 7
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 7
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 7
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 7
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 7
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 7
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 7
+  },
+  {
+    "role": "grouping",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 8
+  },
+  {
+    "role": "scroll pane",
+    "name": "",
+    "desc": "",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 9
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 10
+  },
+  {
+    "role": "grouping",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 11
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 12
+  },
+  {
+    "role": "grouping",
+    "name": "Loaded extensions and plugins",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 13
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 14
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 15
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 16
+  },
+  {
+    "role": "label",
+    "name": "Loaded extensions and plugins",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 17
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 15
+  },
+  {
+    "role": "list",
+    "name": "Loaded extensions and plugins",
+    "desc": "",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 16
+  },
+  {
+    "role": "list item",
+    "name": "Telegram Web",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 17
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 18
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 19
+  },
+  {
+    "role": "label",
+    "name": "Telegram Web",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 20
+  },
+  {
+    "role": "label",
+    "name": "Version 0.1.0 · Plugin · Managed by gorca plugin",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 20
+  },
+  {
+    "role": "grouping",
+    "name": "Extensions",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 13
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 14
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 15
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 16
+  },
+  {
+    "role": "label",
+    "name": "Extensions",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 17
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 15
+  },
+  {
+    "role": "list",
+    "name": "Extensions",
+    "desc": "",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 16
+  },
+  {
+    "role": "list item",
+    "name": "Disabled extensions",
+    "desc": "Extension ids that are not loaded; takes effect after restart.",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 17
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 18
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 19
+  },
+  {
+    "role": "list item",
+    "name": "Disabled extensions",
+    "desc": "",
+    "states": [
+      "focusable",
+      "focused",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 20
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 21
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 22
+  },
+  {
+    "role": "label",
+    "name": "Disabled extensions",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 23
+  },
+  {
+    "role": "label",
+    "name": "Extension ids that are not loaded; takes effect after restart.",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 23
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 22
+  },
+  {
+    "role": "grouping",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 19
+  },
+  {
+    "role": "grouping",
+    "name": "Plugins",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 13
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 14
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 15
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 16
+  },
+  {
+    "role": "label",
+    "name": "Plugins",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 17
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 15
+  },
+  {
+    "role": "list",
+    "name": "Plugins",
+    "desc": "",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 16
+  },
+  {
+    "role": "list item",
+    "name": "Plugin runtime",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 17
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 18
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 19
+  },
+  {
+    "role": "label",
+    "name": "Plugin runtime",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 20
+  },
+  {
+    "role": "label",
+    "name": "Load WASM plugin packages from the first-party directory and from $XDG_DATA_HOME/gorca/plugins, so they can add facts (names, roles) to what gorca presents. Off by default; takes effect when gorca starts.",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 20
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 19
+  },
+  {
+    "role": "check box",
+    "name": "Plugin runtime",
+    "desc": "Load WASM plugin packages from the first-party directory and from $XDG_DATA_HOME/gorca/plugins, so they can add facts (n",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 20
+  },
+  {
+    "role": "list item",
+    "name": "Plugin idle lease",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 17
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 18
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 19
+  },
+  {
+    "role": "label",
+    "name": "Plugin idle lease",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 20
+  },
+  {
+    "role": "label",
+    "name": "Whether gorca asks the kernel to keep the CPUs out of deep idle states (a /dev/cpu_dma_latency lease of 20 microseconds) while plugins are active: \"auto\" holds it from a key that wakes plugin workers until 2 seconds after the last one, and does nothing (one log line) unless the device is writable by you, see packaging/udev/README.md; \"off\" never opens the device. It costs some power and heat only while held. Takes effect when gorca starts.",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 20
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 19
+  },
+  {
+    "role": "combo box",
+    "name": "Automatic",
+    "desc": "Whether gorca asks the kernel to keep the CPUs out of deep idle states (a /dev/cpu_dma_latency lease of 20 microseconds)",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 20
+  },
+  {
+    "role": "toggle button",
+    "name": "Automatic",
+    "desc": "Whether gorca asks the kernel to keep the CPUs out of deep idle states (a /dev/cpu_dma_latency lease of 20 microseconds)",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 21
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 22
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 23
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 24
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 24
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 25
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 26
+  },
+  {
+    "role": "label",
+    "name": "Automatic",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 27
+  },
+  {
+    "role": "list item",
+    "name": "Plugin CPU placement",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 17
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 18
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 19
+  },
+  {
+    "role": "label",
+    "name": "Plugin CPU placement",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 20
+  },
+  {
+    "role": "label",
+    "name": "Where the threads of the interactive plugin path run on a CPU with performance and efficiency cores: \"auto\" keeps the writer's wait and the plugins it waits for on the performance cores (as a soft mask, the kernel still balances them; never the low-power cores) and refinement and third-party plugins on the efficiency cores, and does nothing on a CPU without that split or when scheduler is \"labels\"; \"off\" leaves every thread to the kernel. Takes effect when gorca starts.",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 20
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 19
+  },
+  {
+    "role": "combo box",
+    "name": "Automatic",
+    "desc": "Where the threads of the interactive plugin path run on a CPU with performance and efficiency cores: \"auto\" keeps the wr",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 20
+  },
+  {
+    "role": "toggle button",
+    "name": "Automatic",
+    "desc": "Where the threads of the interactive plugin path run on a CPU with performance and efficiency cores: \"auto\" keeps the wr",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 21
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 22
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 23
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 24
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 24
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 25
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 26
+  },
+  {
+    "role": "label",
+    "name": "Automatic",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 27
+  },
+  {
+    "role": "list item",
+    "name": "Plugin scheduler",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 17
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 18
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 19
+  },
+  {
+    "role": "label",
+    "name": "Plugin scheduler",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 20
+  },
+  {
+    "role": "label",
+    "name": "How gorca waits for plugins when focus moves: \"labels\" wakes every plugin worker on a key and waits for each one that is not marked refinement; \"sps\" learns from the plugins' replies which workers to wake and how long to wait for each, and spends far less CPU. Takes effect when gorca starts.",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 20
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 19
+  },
+  {
+    "role": "combo box",
+    "name": "Wake every plugin (labels)",
+    "desc": "How gorca waits for plugins when focus moves: \"labels\" wakes every plugin worker on a key and waits for each one that is",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 20
+  },
+  {
+    "role": "toggle button",
+    "name": "Wake every plugin (labels)",
+    "desc": "How gorca waits for plugins when focus moves: \"labels\" wakes every plugin worker on a key and waits for each one that is",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 21
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 22
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 23
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 24
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 24
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 25
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 26
+  },
+  {
+    "role": "label",
+    "name": "Wake every plugin (labels)",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 27
+  },
+  {
+    "role": "scroll bar",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 10
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 11
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 7
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 7
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 7
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 7
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 7
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 7
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 7
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 7
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 7
+  },
+  {
+    "role": "grouping",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 5
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 6
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 7
+  },
+  {
+    "role": "grouping",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 8
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 9
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 10
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 11
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 12
+  },
+  {
+    "role": "combo box",
+    "name": "Global (all applications)",
+    "desc": "Choose whether changes apply globally or to one profile.",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 13
+  },
+  {
+    "role": "toggle button",
+    "name": "Global (all applications)",
+    "desc": "Choose whether changes apply globally or to one profile.",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 14
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 15
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 16
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 17
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 17
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 18
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 19
+  },
+  {
+    "role": "label",
+    "name": "Global (all applications)",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 20
+  },
+  {
+    "role": "entry",
+    "name": "Search settings",
+    "desc": "Filter pages and settings; press Enter to jump to the first match.",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 13
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 11
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 12
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 13
+  },
+  {
+    "role": "label",
+    "name": "Extensions",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 14
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 11
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 12
+  },
+  {
+    "role": "button",
+    "name": "Menu",
+    "desc": "Application menu",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 13
+  },
+  {
+    "role": "toggle button",
+    "name": "Menu",
+    "desc": "Application menu",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 14
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 15
+  },
+  {
+    "role": "button",
+    "name": "Revert",
+    "desc": "Discard unsaved changes without touching the files.",
+    "states": [
+      "focusable",
+      "showing",
+      "visible"
+    ],
+    "depth": 13
+  },
+  {
+    "role": "label",
+    "name": "Revert",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 14
+  },
+  {
+    "role": "button",
+    "name": "Save",
+    "desc": "Write unsaved changes to the configuration files.",
+    "states": [
+      "focusable",
+      "showing",
+      "visible"
+    ],
+    "depth": 13
+  },
+  {
+    "role": "label",
+    "name": "Save",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 14
+  },
+  {
+    "role": "grouping",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 13
+  },
+  {
+    "role": "button",
+    "name": "Close",
+    "desc": "Close the window",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 14
+  },
+  {
+    "role": "grouping",
+    "name": "Safe mode is on. Only global settings can be changed; leave safe mode in Diagnostics.",
+    "desc": "Safe mode is on. Only global settings can be changed; leave safe mode in Diagnostics.",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 8
+  },
+  {
+    "role": "grouping",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 9
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 10
+  },
+  {
+    "role": "label",
+    "name": "Safe mode is on. Only global settings can be changed; leave safe mode in Diagnostics.",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 11
+  },
+  {
+    "role": "grouping",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 5
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 6
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 7
+  },
+  {
+    "role": "panel",
+    "name": "",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 8
+  },
+  {
+    "role": "button",
+    "name": "Status: ready",
+    "desc": "Shows the result of the last operation and any diagnostics.",
+    "states": [
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 9
+  },
+  {
+    "role": "label",
+    "name": "Status: ready",
+    "desc": "",
+    "states": [
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "depth": 10
+  }
+]

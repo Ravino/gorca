@@ -1,0 +1,30 @@
+dependency rules: ok (47 workspace crates, 327 packages)
+environment rule: ok (only gorca-daemon/src/main.rs reads the environment)
+entry rule: ok (only gorca-fuse uses `entry_unmasked`)
+xtask strings: ok (422 literals, 162 allowed)
+rule 12: cut-over: surface `focus` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover focus` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `change` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover change` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `browse` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover browse` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `quicknav` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover quicknav` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `review` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover review` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `window` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover window` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `notification` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover notification` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `whereami` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover whereami` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `docflags` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover docflags` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `explain` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover explain` before the cut-over commit and add the report to xtask/fixtures/cutover/
+10 legacy rule violation(s)
+host feature rule: ok (only gorca-present may enable `gorca-present-ir/host`)
+secret rule: ok (secrecy is asked through NodeSnapshot::is_sensitive / is_secret_entry only)
+xtask strings: ok (422 literals, 162 allowed)
+rule 12: cut-over: surface `focus` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover focus` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `change` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover change` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `browse` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover browse` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `quicknav` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover quicknav` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `review` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover review` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `window` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover window` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `notification` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover notification` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `whereami` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover whereami` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `docflags` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover docflags` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `explain` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover explain` before the cut-over commit and add the report to xtask/fixtures/cutover/
+10 legacy rule violation(s)
+host feature rule: ok (only gorca-present may enable `gorca-present-ir/host`)

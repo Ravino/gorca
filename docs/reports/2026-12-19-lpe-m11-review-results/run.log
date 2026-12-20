@@ -1,0 +1,102 @@
+[H8]   unit content checks: ok
+[H8]   systemd-analyze --user verify -> rc=0 
+[H8]   sdnotify_probe.py state-dir -> rc=0 state-dir probe: ok unit=gorca-m11probe-c6bba9a8.service dir=/home/user/.local/state/gorca-m11probe-c6bba9a8 mode=0o700
+[H8]   cargo test -p gorca-daemon --lib state:: -> rc=0
+RESULT H8 PASS: units verify clean; StateDirectory probe ok
+[SELF]   PASS restart_after_exit70 starts=2 gap=0.200s
+[SELF]   PASS sigkill_prevents_restart_runs_fallback starts=1 state=fallback
+[SELF]   PASS start_limit_3_then_fallback starts=3
+[SELF]   PASS exit75_restarts_without_fallback starts=2 fb=False
+[SELF]   PASS exit75_at_start_limit_without_reset_falls_back starts=3 (systemd 257 verified behavior)
+[SELF]   PASS exit75_at_start_limit_with_reset_failed_restarts starts=4 syslog='1797638324.997754887 --user reset-failed gorca.service'
+[SELF]   PASS clean_sigterm_no_restart_no_fallback starts=1 rc=0
+[SELF]   PASS stopping_notify_sent 
+[SELF]   PASS notify_ready_and_watchdog_captured lines=5 starts=1
+[SELF]   PASS watchdog_fires_without_watchdog_pings exits=[(-6, 6), (-6, 6), (-6, 6)]
+[SELF]   PASS start_timeout_without_ready 
+[SELF]   PASS fallback_script_announces_once_and_execs_stub owned=True owner_ok=True spd=['spd-say -w -- gorca stopped after repeated crashes; starting Orca'] notify=1 spoke=True alive=True
+[SELF]   PASS fallback_stub_never_uses_replace 
+[SELF]   PASS fallback_stub_clean_sigterm rc=0
+[SELF]   PASS fallback_missing_reader_speaks_and_exits1 rc=1
+RESULT SELF PASS: 15/15 self checks passed
+[H1]   segv #0: restart speech 0.265s rc=-11 sig=11
+[H1]   panic #100: restart speech 0.260s rc=70 sig=None
+RESULT H1 PASS: 2 restarts, worst restart speech 0.265s (ceiling 2 s)
+[H2] binary: /dev/shm/gorca-lpe-target/debug/gorca
+[H2]   owner wall=0.243s starts=3 spd=1
+[H2]   checks: {'three_starts_then_limit': True, 'fallback_owns_monitor_name': True, 'owner_within_5s': True, 'announced_once': True, 'spoken_once': True, 'no_replace': True, 'no_restart_for_10s': True, 'no_name_fight_for_10s': True, 'fallback_stopped_released_name': True, 'clean_sigterm_no_restart_no_fallback': True}
+RESULT H2 PASS: 3 crashes -> fallback owned name in 0.243s, silent 10s, clean stop
+[H3]   reader: {'exited': True, 'signal': 6, 'abort': True, 'report_stall': True, 'report_lanes': ['reader'], 'detect_s': 0.587, 'speech_after_abort_s': 0.259, 'ok': True}
+[H3]   input: {'exited': True, 'signal': 6, 'abort': True, 'report_stall': True, 'report_lanes': ['input'], 'detect_s': 0.587, 'speech_after_abort_s': 0.26, 'ok': True}
+[H3]   speech: {'exited': True, 'signal': 6, 'abort': True, 'report_stall': True, 'report_lanes': ['speech'], 'detect_s': 0.609, 'speech_after_abort_s': 0.259, 'ok': True}
+[H3]   drain: {'exited': True, 'signal': 6, 'abort': True, 'report_stall': True, 'report_lanes': ['drain'], 'detect_s': 0.85, 'speech_after_abort_s': 0.264, 'ok': True}
+[H3]   ext: {'exited': True, 'signal': 6, 'abort': True, 'report_stall': True, 'report_lanes': ['ext'], 'detect_s': 0.606, 'speech_after_abort_s': 1.74, 'ok': True}
+RESULT H3 SKIP: plugin trap unimplemented (GORCA_TEST_PLUGIN_TRAP unused): H3 not passed; 5 probed lanes green (informational)
+[H4]   cargo test -p gorca-config --test migration -> rc=0
+[H4]   cargo test -p gorca-daemon --lib first_save_keeps_bak_v1... -> rc=0
+[H4] binary: /dev/shm/gorca-lpe-target/debug/gorca
+[H4]   fixture absent: started, clean stop
+[H4]   fixture v1-full.toml: started, clean stop
+[H4]   fixture v2.toml: started, clean stop
+[H4]   fixture future.toml: started, clean stop
+[H4]   fixture schema-zero.toml: started, clean stop
+[H4]   fixture broken.toml: started, clean stop
+[H4]   fixture binary.toml: started, clean stop
+[H4]   fixture crlf.toml: started, clean stop
+[H4]   fixture oversize.toml: started, clean stop
+[H4]   fixture huge-key.toml: started, clean stop
+[H4]   note: first-save .bak-v1/schema=2 covered by gorca-daemon config_task test
+RESULT H4 PASS: config tests green + first-save .bak-v1 covered
+[H6]   PASS safe_mode_record record={'schema': 1, 'boot_id': '43c141f1-db33-45d7-a409-77afb5cec2fe', 'phase': 'running', 'start_unix_ms': 1797638365643, 'safe_mode': True, 'failures': [1797638364349, 1797638364996]}
+[H6]   PASS safe_mode_announced_once safe_mode_speaks=1 speaks=['gorca restarted', 'gorca started in safe mode: extensions and add-ons are off. Press gorca control shift D or run gorca safe-mode off to leave']
+[H6]   PASS clean_stop_keeps_safe_mode record={'schema': 1, 'boot_id': '43c141f1-db33-45d7-a409-77afb5cec2fe', 'phase': 'stopped', 'start_unix_ms': 1797638365643, 'safe_mode': True, 'failures': [1797638364349, 1797638364996]}
+[H6]   PASS sticky_safe_mode_clean_restart record={'schema': 1, 'boot_id': '43c141f1-db33-45d7-a409-77afb5cec2fe', 'phase': 'running', 'start_unix_ms': 1797638366227, 'safe_mode': True, 'failures': [1797638364349, 1797638364996]} speaks=['gorca started in safe mode: extensions and add-ons are off. Press gorca control shift D or run gorca safe-mode off to leave']
+[H6]   PASS cli_safe_mode_off_clears_flag rc=0 out='safe mode: off\nrestarting gorca.service' record={'schema': 1, 'boot_id': '43c141f1-db33-45d7-a409-77afb5cec2fe', 'phase': 'stopped', 'start_unix_ms': 1797638366227, 'safe_mode': False, 'failures': []}
+[H6]   PASS cli_leave_resets_start_limit rc=0 out='safe mode: off\nrestarting gorca.service' systemctl=['--user is-active --quiet gorca.service', '--user reset-failed gorca.service', '--user restart gorca.service']
+[H6]   PASS cli_leave_reset_failure_not_masked rc=1 out='safe mode: off\ngorca: systemctl --user reset-failed gorca.service failed' systemctl=['--user is-active --quiet gorca.service', '--user reset-failed gorca.service']
+[H6]   PASS cli_leave_restart_failure_not_masked rc=1 out='safe mode: off\ngorca: systemctl --user restart gorca.service failed' systemctl=['--user is-active --quiet gorca.service', '--user reset-failed gorca.service', '--user restart gorca.service']
+[H6]   PASS cli_off_outside_safe_mode_is_noop rc=0 out='safe mode: off' systemctl=[] before=False after=False
+[H6]   PASS normal_start_after_leaving_safe_mode record={'schema': 1, 'boot_id': '43c141f1-db33-45d7-a409-77afb5cec2fe', 'phase': 'running', 'start_unix_ms': 1797638366788, 'safe_mode': False, 'failures': []}
+[H6]   PASS forced_flag_one_run_safe_mode speaks=['gorca started in safe mode: extensions and add-ons are off. Press gorca control shift D or run gorca safe-mode off to leave'] rec={'schema': 1, 'boot_id': '43c141f1-db33-45d7-a409-77afb5cec2fe', 'phase': 'running', 'start_unix_ms': 1797638367286, 'safe_mode': False, 'failures': []} after={'schema': 1, 'boot_id': '43c141f1-db33-45d7-a409-77afb5cec2fe', 'phase': 'stopped', 'start_unix_ms': 1797638367286, 'safe_mode': False, 'failures': []}
+[H6]   PASS forced_env_one_run_safe_mode speaks=['gorca started in safe mode: extensions and add-ons are off. Press gorca control shift D or run gorca safe-mode off to leave'] rec={'schema': 1, 'boot_id': '43c141f1-db33-45d7-a409-77afb5cec2fe', 'phase': 'running', 'start_unix_ms': 1797638367787, 'safe_mode': False, 'failures': []} after={'schema': 1, 'boot_id': '43c141f1-db33-45d7-a409-77afb5cec2fe', 'phase': 'stopped', 'start_unix_ms': 1797638367787, 'safe_mode': False, 'failures': []}
+[H6]   PASS in_daemon_leave_resets_start_limit {'name': 'leave', 'expect_leave': True, 'grabbed': True, 'rc': 75, 'systemctl': ['--user reset-failed gorca.service'], 'rec': {'schema': 1, 'boot_id': '43c141f1-db33-45d7-a409-77afb5cec2fe', 'phase': 'stopped', 'start_unix_ms': 1797638368388, 'safe_mode': False, 'failures': []}, 'speaks': ['gorca started in safe mode: extensions and add-ons are off. Press gorca control shift D or run gorca safe-mode off to leave', 'leaving safe mode, restarting']}
+[H6]   PASS in_daemon_off_outside_safe_mode_is_noop {'name': 'normal-chord', 'expect_leave': False, 'grabbed': True, 'rc': None, 'systemctl': [], 'rec': {'schema': 1, 'boot_id': '43c141f1-db33-45d7-a409-77afb5cec2fe', 'phase': 'running', 'start_unix_ms': 1797638369237, 'safe_mode': False, 'failures': []}, 'speaks': []}
+RESULT H6 PASS: safe-mode cycle, sticky flag, CLI and in-daemon leave (reset-failed + exit 75), forced one-run modes green
+[H7]   cargo test -p gorca-diag -> rc=0
+[H7]   PASS cli_default_diag_ok rc=0 err=
+[H7]   PASS cli_rejects_presentation_flag rc=2 out='' err='gorca: unknown argument `diag: unknown diag option: --with-presentation-log`\n\ngorca - a screen reader for Linux\n\nUSAGE: '
+[H7]   PASS cli_bundle_positive_entries entries=['manifest.toml', 'config/gorca.toml', 'config/keymap.toml', 'versions.toml', 'state/session.toml', 'state/counters.toml', 'crash/report-20261219T101112Z-42.toml', 'extensions.toml', 'journal/gorca.log']
+[H7]   PASS cli_bundle_no_presentation entries=['manifest.toml', 'config/gorca.toml', 'config/keymap.toml', 'versions.toml', 'state/session.toml', 'state/counters.toml', 'crash/report-20261219T101112Z-42.toml', 'extensions.toml', 'journal/gorca.log'] manifest=True
+[H7]   PASS cli_bundle_private_modes bundle=0o600 dir=0o700 modes={'manifest.toml': 384, 'config/gorca.toml': 384, 'config/keymap.toml': 384, 'versions.toml': 384, 'state/session.toml': 384, 'state/counters.toml': 384, 'crash/report-20261219T101112Z-42.toml': 384, 'extensions.toml': 384, 'journal/gorca.log': 384}
+[H7]   PASS cli_bundle_no_secret_or_presentation_leaks hits=[] forbidden=[]
+[H7]   PASS cli_bundle_redacts_and_keeps_journal journal='2026-12-19 gorca: password=<secret>\n2026-12-19 gorca: Authorization: <secret>\n2026-12-19 gorca: {"password": <secret>, "token": <secret>}\n2026-12-19 gorca: healthy line kept\n'
+[H7]   PASS cli_bundle_redacts_home cfg='# near ~/notes\nschema = 2\n[speech]\nrate = 50\n[keymap.global]\n"gorca+t" = "info.window_title"\n'
+[H7]   PASS cli_bundle_invokes_journalctl journalctl args='--user -u gorca.service -o cat -n 2000 --no-pager'
+[H7]   daemon grabbed=True
+[H7]   PASS daemon_fakeapp_focus_spoken grabbed=True speaks=['name, edit, hello world']
+[H7]   say-all spoke=True first=['Line 0000 text', 'Line 0001 text']
+[H7]   PASS daemon_say_all_spoken speaks_after=['Line 0000 text', 'Line 0001 text']
+[H7]   PASS daemon_diag_bundle_written diag_dir=[PosixPath('/dev/shm/gorca-h.9YKYPa/tmp/m11-h7-daemon-tx3wra2q/state/gorca/diag/gorca-diagnostics-20261218T235931Z.tar.zst')]
+[H7]   PASS daemon_bundle_positive_entries entries=['manifest.toml', 'config/gorca.toml', 'config/keymap.toml', 'versions.toml', 'state/session.toml', 'state/counters.toml', 'crash/report-20261219T120000Z-99.toml', 'extensions.toml', 'journal/gorca.log']
+[H7]   PASS daemon_bundle_no_presentation entries=['manifest.toml', 'config/gorca.toml', 'config/keymap.toml', 'versions.toml', 'state/session.toml', 'state/counters.toml', 'crash/report-20261219T120000Z-99.toml', 'extensions.toml', 'journal/gorca.log'] manifest=True
+[H7]   PASS daemon_bundle_private_modes bundle=0o600 dir=0o700 modes={'manifest.toml': 384, 'config/gorca.toml': 384, 'config/keymap.toml': 384, 'versions.toml': 384, 'state/session.toml': 384, 'state/counters.toml': 384, 'crash/report-20261219T120000Z-99.toml': 384, 'extensions.toml': 384, 'journal/gorca.log': 384}
+[H7]   PASS daemon_bundle_no_secret_or_presentation_leaks hits=[] forbidden=[]
+[H7]   PASS daemon_bundle_redacts_and_keeps_journal journal='2026-12-19 gorca: password=<secret>\n2026-12-19 gorca: Authorization: <secret>\n2026-12-19 gorca: {"password": <secret>, "token": <secret>}\n2026-12-19 gorca: healthy line kept\n'
+[H7]   PASS daemon_bundle_redacts_home cfg='# near ~/notes\nschema = 2\n[speech]\nrate = 50\n'
+[H7]   PASS daemon_bundle_invokes_journalctl journalctl args='--user -u gorca.service -o cat -n 2000 --no-pager'
+[H7]   PASS cargo_diag_tests rc=0
+RESULT H7 PASS: CLI + daemon bundles private, redacted, never include presentation; journal captured
+[H9]   reports=10 modes_ok=True sizes_ok=True
+RESULT H9 PASS: 12 crashes -> newest 10 reports kept, 0600, <=64 KiB
+[M1]   binary=/dev/shm/gorca-lpe-target/debug/gorca repeats=5
+RESULT M1 PASS: 5 cold starts: READY p99 21ms (max 22), first SPEAK p99 49ms (max 49)
+[M2]   round 0 base: K2 p99=2.4714790051802993 lost=0 L1h p99=2.370842994423583 lost=0 storm_emitted=149933 false_abort=False post=True
+[M2]   round 0 probe: K2 p99=2.0120799890719354 lost=0 L1h p99=2.5602889945730567 lost=0 storm_emitted=150023 false_abort=False post=True
+[M2]   round 1 probe: K2 p99=3.032486012671143 lost=0 L1h p99=2.325409004697576 lost=0 storm_emitted=150004 false_abort=False post=True
+[M2]   round 1 base: K2 p99=1.77660197368823 lost=0 L1h p99=2.589790994534269 lost=0 storm_emitted=149980 false_abort=False post=True
+[M2]   summary: dk2=0.39800000000000013 dl1=-0.038000000000000256 lost=0 false_aborts=0 checks={'delta_k2_le_0_1ms': False, 'delta_l1_le_0_1ms': True, 'zero_lost': True, 'zero_false_aborts': True, 'post_storm_responsive': True, 'storm_exercised': True}
+RESULT M2 SKIP: probe overhead not resolved below 0.1 ms on this shared debug harness (dK2=0.398ms dL1h=-0.038ms); 0 lost / 0 false aborts in K2, L1h and L3-50k storm (149933 ev)
+[M3]   elapsed=0.096s bytes=3060 checks={'elapsed_within_2s': True, 'size_within_5mib': True, 'zstd_valid': True, 'journal_entry_present': True, 'journal_redacted': True, 'no_presentation_entry': True, 'manifest_presentation_false': True, 'modes_private': True, 'cli_rejects_presentation_flag': True}
+RESULT M3 PASS: diag CLI default bundle 0.096s, 3060 bytes, journal redacted, 0600/0700, no presentation
+SUMMARY 9 passed, 0 failed, 2 skipped (results in /dev/shm/gorca-m11-lpe-review-all)
+results: /dev/shm/gorca-m11-lpe-review-all

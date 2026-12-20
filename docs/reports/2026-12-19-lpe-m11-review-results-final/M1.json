@@ -1,0 +1,24 @@
+{
+  "gate": "M1",
+  "status": "PASS",
+  "detail": "5 cold starts: READY p99 21ms (max 22), first SPEAK p99 43ms (max 44)",
+  "data": {
+    "repeats": 5,
+    "ready_ms": [
+      21.0,
+      21.5,
+      20.9,
+      21.0,
+      21.2
+    ],
+    "speak_ms": [
+      43.1,
+      43.2,
+      43.0,
+      43.3,
+      43.9
+    ],
+    "ready_p99_ms": 21.2,
+    "speak_p99_ms": 43.3
+  }
+}

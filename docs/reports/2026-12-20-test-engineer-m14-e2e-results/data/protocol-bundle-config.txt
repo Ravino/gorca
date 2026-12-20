@@ -1,0 +1,34 @@
+# e2e-home: ~
+# password = <secret>
+# e2e fixture (private session only)
+schema = 4
+
+[keyboard]
+preset = "orca"
+layout = "laptop"
+modifiers = ["Insert", "KP_Insert"]
+
+[speech]
+rate = 70
+pitch = 44
+volume = 90
+language = "en"
+voice = "alice"
+voices = ["ru=milena", "en=alice"]
+punctuation = "most"
+caps = ["pitch", "word"]
+dictionaries = true
+
+[browse]
+enabled = false
+say_all_on_load = true
+
+[echo]
+typed_characters = true
+typed_words = true
+
+[keymap.browse]
+z = "report.position_cycle"
+
+[extensions]
+disabled = []

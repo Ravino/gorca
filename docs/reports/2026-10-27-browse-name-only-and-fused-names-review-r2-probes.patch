@@ -1,0 +1,68 @@
+diff --git a/crates/gorca-core/src/browse/present.rs b/crates/gorca-core/src/browse/present.rs
+index 6ccae15f..5fd3636e 100644
+--- a/crates/gorca-core/src/browse/present.rs
++++ b/crates/gorca-core/src/browse/present.rs
+@@ -1086,6 +1086,63 @@ mod tests {
+         assert_eq!(line_of(&d, 1), "Find search landmark");
+     }
+ 
++    /// R2 review probe: unrelated nearby text that merely contains the field name as a
++    /// substring ("research" holds "search", "New messages" holds "message") is not a label.
++    #[test]
++    fn review_r2_probe_substring_text_is_not_a_visible_label() {
++        let attrs = [(web_attrs::TAG, "input")];
++        let field = |name: &str| {
++            SubtreeSpec::leaf(
++                aria_node(
++                    Role::TextEntry,
++                    StateSet::ENABLED | StateSet::EDITABLE,
++                    &attrs,
++                    None,
++                )
++                .name(name)
++                .text("\u{FFFC}"),
++            )
++        };
++        let d = doc_of(vec![
++            SubtreeSpec::with_children(
++                leaf(Role::Paragraph).flags(blk()),
++                vec![txt("Read the research notes first.")],
++            ),
++            SubtreeSpec::with_children(leaf(Role::Paragraph).flags(blk()), vec![field("Search")]),
++            SubtreeSpec::with_children(
++                leaf(Role::Paragraph).flags(blk()),
++                vec![txt("3 new messages")],
++            ),
++            SubtreeSpec::with_children(leaf(Role::Paragraph).flags(blk()), vec![field("Message")]),
++        ]);
++        assert_eq!(line_of(&d, 2), "Search edit blank");
++        assert_eq!(line_of(&d, 4), "Message edit blank");
++    }
++
++    /// R2 review: why a recorded field loses its name.
++    #[test]
++    #[ignore = "review debug"]
++    fn review_r2_debug_recorded_labels() {
++        use crate::doc_actor::agree_tests::recorded_doc;
++        use gorca_doc_source_atspi::WebQuirks;
++        use gorca_model::WebEngine;
++        for (dir, app, page, want) in [
++            ("chromium", "Chromium", "forms", "Phone"),
++            ("electron", "Signal", "signal-compose", "Send a message"),
++        ] {
++            let d = recorded_doc(WebEngine::Blink, app, WebQuirks::BLINK, page, dir, 0).unwrap();
++            for id in d.preorder() {
++                let Some(v) = d.node(id) else { continue };
++                if v.name == Some(want) {
++                    let (s, e) = d.subtree_text_range(id).unwrap();
++                    let before = crate::speakable::text_in(&d, s.saturating_sub(LABEL_WINDOW), s);
++                    let after = crate::speakable::text_in(&d, e, (e + LABEL_WINDOW / 2).min(d.text_len()));
++                    eprintln!("REVIEW {page} {want}: {:?}\n before={before:?}\n after={after:?}", label_match(&d, id, want));
++                }
++            }
++        }
++    }
++
+     /// A field says its name on the line only when its label is not visible next to it: a label
+     /// split over several runs is the same text.
+     #[test]

@@ -1,0 +1,15 @@
+== S-10 private Shell: load 6.73 5.73 4.84 3/2586 3327053 governor powersave ==
+
+running 1 test
+test s10_private_shell_clipboard_gates ... S10|W6_SINK|PASS|chars=10000 trials=40 p50_us=2250 p99_us=19744 max_us=19744 ceiling_ms=50 (sink boundary; S-9b measured)
+S10|CH5_HELPER|PASS|10k_get trials=40 p50_us=1550 p99_us=3255 max_us=3255 | 4mib_get trials=20 p50_us=59445 p99_us=86660 max_us=86660 | over_4mib=clean_TooLarge clipboard_intact
+S10|SM3_SINK|PASS|trials=200 equal=200/200 exact_roundtrip
+S10|SM6_COPIES|PASS|copies=100 helper=real_shell_v4
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.44s
+
+S10|SM6_SHELL_WATCH|PASS|polls=17 baseline_nodes=1383 max_nodes=1383 added_showing=39 indicator_or_prompt=0 errors=0
+SM6_ADDED_SHOWING: ['panel||', 'panel||', 'panel||', 'panel||', 'panel||', 'panel||', 'button|Terminal|', 'panel||', 'panel||', 'panel||', 'panel||', 'label|Terminal|', 'label||', 'text||', 'text||', 'panel||', 'panel||', 'panel||', 'button|Files|', 'panel||']
+S10|CH4_HELPER_JOURNAL|CANARY_IN_SHELL_LOG=0 PAYLOAD_IN_SHELL_LOG=0 CANARY_IN_TEST_OUTPUT=0
+private-shell rc=0 (workdir /tmp/gorca-s10-shell-test2, output /tmp/gorca-te-s10-out/private-shell-test2)

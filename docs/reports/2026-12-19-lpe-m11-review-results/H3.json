@@ -1,0 +1,77 @@
+{
+  "gate": "H3",
+  "status": "SKIP",
+  "detail": "plugin trap unimplemented (GORCA_TEST_PLUGIN_TRAP unused): H3 not passed; 5 probed lanes green (informational)",
+  "data": {
+    "lanes": {
+      "reader": {
+        "exited": true,
+        "signal": 6,
+        "abort": true,
+        "report_stall": true,
+        "report_lanes": [
+          "reader"
+        ],
+        "detect_s": 0.587,
+        "speech_after_abort_s": 0.259,
+        "ok": true
+      },
+      "input": {
+        "exited": true,
+        "signal": 6,
+        "abort": true,
+        "report_stall": true,
+        "report_lanes": [
+          "input"
+        ],
+        "detect_s": 0.587,
+        "speech_after_abort_s": 0.26,
+        "ok": true
+      },
+      "speech": {
+        "exited": true,
+        "signal": 6,
+        "abort": true,
+        "report_stall": true,
+        "report_lanes": [
+          "speech"
+        ],
+        "detect_s": 0.609,
+        "speech_after_abort_s": 0.259,
+        "ok": true
+      },
+      "drain": {
+        "exited": true,
+        "signal": 6,
+        "abort": true,
+        "report_stall": true,
+        "report_lanes": [
+          "drain"
+        ],
+        "detect_s": 0.85,
+        "speech_after_abort_s": 0.264,
+        "ok": true
+      },
+      "ext": {
+        "exited": true,
+        "signal": 6,
+        "abort": true,
+        "report_stall": true,
+        "report_lanes": [
+          "ext"
+        ],
+        "detect_s": 0.606,
+        "speech_after_abort_s": 1.74,
+        "ok": true
+      }
+    },
+    "pending": "plugin trap is NOT exercised: cli.rs parses GORCA_TEST_PLUGIN_TRAP but no code consumes it (reviewer MF-5). H3 is reported SKIP, not PASS, until the trap scenario exists; the five probed lanes below are informational.",
+    "informational_passed_lanes": [
+      "reader",
+      "input",
+      "speech",
+      "drain",
+      "ext"
+    ]
+  }
+}

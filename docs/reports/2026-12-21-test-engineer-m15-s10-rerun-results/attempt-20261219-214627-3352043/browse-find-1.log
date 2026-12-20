@@ -1,0 +1,21 @@
+### command: cargo test -p gorca-core --lib --offline browse::tests::browse_find -- --test-threads=1 --nocapture
+### snapshot: /tmp/gorca-te-s10-src.NMOxix
+### private_session=1
+### harness_dir=/tmp/gorca-h.wSg11D
+### started: 2026-12-19T21:54:03+03:00
+### load: 3.34 5.29 5.79 2/2602 3375590
+
+    Finished `test` profile [unoptimized] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-te-s10-target.94yX0V/debug/deps/gorca_core-82319b18b2039a8d)
+
+running 3 tests
+test browse::tests::browse_find_prompt_finds_next_prev_and_wraps_once ... ok
+test browse::tests::browse_find_reports_zero_matches_and_missing_history_query ... ok
+test browse::tests::browse_find_speech_follows_the_wrap_and_count_report_flags ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 1502 filtered out; finished in 0.02s
+
+
+### exit: 0
+### finished: 2026-12-19T21:54:03+03:00
+### load: 3.34 5.29 5.79 3/2596 3375609

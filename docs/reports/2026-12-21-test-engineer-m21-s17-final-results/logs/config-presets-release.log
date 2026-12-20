@@ -1,0 +1,25 @@
+   Compiling gorca-config v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-config)
+    Finished `release` profile [optimized] target(s) in 26.98s
+     Running unittests src/lib.rs (/tmp/gorca-s17f-target/release/deps/gorca_config-9b489b608c63a64b)
+
+running 4 tests
+test presets::tests::every_preset_is_clean ... ok
+test presets::tests::nvda_desktop_binds_review_above_and_below_to_the_keypad ... ok
+test presets::tests::nvda_desktop_is_the_default ... ok
+test presets::tests::the_orca_preset_binds_where_am_i_to_the_keypad_enter ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 178 filtered out; finished in 0.00s
+
+     Running tests/control_plans.rs (/tmp/gorca-s17f-target/release/deps/control_plans-6493fdd41570ec08)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s
+
+     Running tests/migration.rs (/tmp/gorca-s17f-target/release/deps/migration-07d880369fcf5ab1)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+RC_CONFIG=0

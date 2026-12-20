@@ -1,0 +1,7 @@
+[INFO] file-dialog-probe :: xdg-desktop-portal absent in private session -- Could not get owner of name 'org.freedesktop.portal.Desktop': no such name
+[PASS] file-dialog-probe :: Gtk.FileDialog opens in the private headless GTK4 session -- rc=0 result='TIMEOUT_NO_RESPONSE' toplevels="TOPLEVELS [('FileChooserDialog', 'File dialog probe', True), ('ApplicationWindow', 'FileDialog probe', True)]" stderr_tail='r:: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.gtk.vfs.MTPVolumeMonitor was not provided by any .service files (g-dbus-error-quark, 2)\n'
+[INFO] file-dialog-probe :: Gtk.FileDialog probe output -- TOPLEVELS [('FileChooserDialog', 'File dialog probe', True), ('ApplicationWindow', 'FileDialog probe', True)]
+TIMEOUT_NO_RESPONSE
+MESA: warning: Support for this platform is experimental with Xe KMD, bug reports may be ignored.
+invoking IsSupported() failed for remote volume monitor with dbus name org.gtk.vfs.UDisks2VolumeMonitor:: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name or
+[BLOCKED] file-dialog-probe :: gorca-settings Dictionaries/Symbols Import with real Gtk.FileDialog (file selection) -- S-4 Dictionaries.List/Symbols.List populate and the GUI Import button is enabled (gui-render checks it), but selecting a file in the headless GTK FileChooserDialog fallback (no xdg portal) needs interactive input not automated by this probe

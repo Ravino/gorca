@@ -1,0 +1,11 @@
+    Finished `test` profile [unoptimized] target(s) in 0.12s
+     Running tests/b1_ic.rs (/tmp/r8-engineer-target/debug/deps/b1_ic-fc633ef5a9e9e11f)
+
+running 3 tests
+test the_invalidation_suite_passes_against_the_real_daemon ...     Finished `dev` profile [unoptimized] target(s) in 0.09s
+ok
+test the_invalidation_suite_passes_with_the_candidate_policy ... ok
+test the_policy_hears_of_a_new_app_before_it_does_anything ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 458.53s
+

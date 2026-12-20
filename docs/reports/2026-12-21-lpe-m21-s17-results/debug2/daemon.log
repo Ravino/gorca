@@ -1,0 +1,79 @@
+2026-12-19T23:47:18.409784Z  WARN gorca_ext_host::host: extension not loaded: cannot load component: built for gorca:ext@0.4.0, this host speaks gorca:ext@0.5.0: rebuild it with `cargo xtask build-ext` path=/usr/local/lib/gorca/extensions/ext-gnome-shell/ext.toml
+2026-12-19T23:47:18.528875Z  WARN gorca_ext_host::host: extension not loaded: cannot load component: built for gorca:ext@0.4.0, this host speaks gorca:ext@0.5.0: rebuild it with `cargo xtask build-ext` path=/usr/local/lib/gorca/extensions/ext-vte/ext.toml
+2026-12-19T23:47:18.529129Z  INFO gorca_daemon::wire: extensions loaded extensions=[]
+2026-12-19T23:47:18.529173Z  INFO gorca_daemon: terminal policy: ext-vte native build
+2026-12-19T23:47:18.529177Z  INFO gorca_daemon: shell policy: ext-gnome-shell native build
+2026-12-19T23:47:18.531447Z  INFO gorca_connector_atspi::connector: connecting to the accessibility bus
+2026-12-19T23:47:18.531803Z  INFO gorca_daemon::control: control1: serving name="org.gorca.Control1" path="/org/gorca/Control1"
+2026-12-19T23:47:18.532025Z  INFO gorca_daemon: gorca started workers=16 speech=Ssip topology="single" safe_mode=false
+2026-12-19T23:47:18.532076Z DEBUG gorca_core::runtime: core running
+2026-12-19T23:47:18.535359Z DEBUG gorca_connector_atspi::connector: event listeners registered registered=11
+2026-12-19T23:47:18.536259Z DEBUG gorca_connector_atspi::connector: the shell process changed process=Some((3272506, 30341803))
+2026-12-19T23:47:18.536358Z  INFO gorca_connector_atspi::connector: atspi connector running
+2026-12-19T23:47:18.536922Z DEBUG gorca_connector_atspi::events::router: application announced sender=":1.2" app=AppId { connector: ConnectorId(1), serial: 2 } replayed=0
+2026-12-19T23:47:18.536946Z DEBUG gorca_connector_atspi::events::router: application announced sender=":1.3" app=AppId { connector: ConnectorId(1), serial: 1 } replayed=0
+2026-12-19T23:47:18.540788Z DEBUG gorca_connector_atspi::fetch: application identified app=AppId { connector: ConnectorId(1), serial: 2 } class=Other
+2026-12-19T23:47:18.541041Z DEBUG gorca_core::app_actor: provisional X-5 released app=AppId { connector: ConnectorId(1), serial: 2 } cleared=0
+2026-12-19T23:47:19.206100Z DEBUG gorca_connector_atspi::fetch: application identified app=AppId { connector: ConnectorId(1), serial: 1 } class=Gtk3
+2026-12-19T23:47:19.206222Z DEBUG gorca_core::app_actor: provisional X-5 released app=AppId { connector: ConnectorId(1), serial: 1 } cleared=0
+2026-12-19T23:47:21.050864Z DEBUG gorca_connector_atspi::events::router: application announced sender=":1.7" app=AppId { connector: ConnectorId(1), serial: 3 } replayed=2
+2026-12-19T23:47:21.051289Z DEBUG gorca_connector_atspi::fetch: application identified app=AppId { connector: ConnectorId(1), serial: 3 } class=Other
+2026-12-19T23:47:31.383097Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(16599673481382509472) } parent_children=Count(2) kids=2 truncated=false complete=true
+2026-12-19T23:47:31.383176Z DEBUG gorca_core::review::build: review build round misses=1 ok=1 nodes=1
+2026-12-19T23:47:31.385533Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(16664233490924746728) } parent_children=Count(1) kids=1 truncated=false complete=true
+2026-12-19T23:47:31.386499Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(1535855221546221897) } parent_children=Count(8) kids=8 truncated=false complete=true
+2026-12-19T23:47:31.386548Z DEBUG gorca_core::review::build: review build round misses=2 ok=2 nodes=3
+2026-12-19T23:47:31.388697Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(15470676152626733273) } parent_children=Count(1) kids=1 truncated=false complete=true
+2026-12-19T23:47:31.388980Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(18075767552972394028) } parent_children=Count(1) kids=1 truncated=false complete=true
+2026-12-19T23:47:31.389016Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(16349981556485511190) } parent_children=Count(2) kids=2 truncated=false complete=true
+2026-12-19T23:47:31.389084Z DEBUG gorca_core::review::build: review build round misses=3 ok=3 nodes=12
+2026-12-19T23:47:31.390511Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(13947976000160216989) } parent_children=Count(3) kids=3 truncated=false complete=true
+2026-12-19T23:47:31.390554Z DEBUG gorca_core::review::build: review build round misses=1 ok=1 nodes=16
+2026-12-19T23:47:31.391729Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(5282205862890792050) } parent_children=Count(1) kids=1 truncated=false complete=true
+2026-12-19T23:47:31.391752Z DEBUG gorca_core::review::build: review build round misses=1 ok=1 nodes=19
+2026-12-19T23:47:31.392561Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(4025677063746073012) } parent_children=Count(1) kids=1 truncated=false complete=true
+2026-12-19T23:47:31.392591Z DEBUG gorca_core::review::build: review build round misses=1 ok=1 nodes=20
+2026-12-19T23:47:31.395756Z DEBUG gorca_core::review::build: review model built lines=9 zones=10 completeness=Complete still_missing=[]
+2026-12-19T23:48:02.047879Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 3 }, local: LocalId(1535855221546221897) } parent_children=Count(8) kids=8 truncated=false complete=true
+2026-12-19T23:48:10.560320Z DEBUG gorca_connector_atspi::connector: application left the bus name=:1.7 app=AppId { connector: ConnectorId(1), serial: 3 }
+2026-12-19T23:48:11.700562Z DEBUG gorca_connector_atspi::events::router: application announced sender=":1.8" app=AppId { connector: ConnectorId(1), serial: 4 } replayed=2
+2026-12-19T23:48:11.701073Z DEBUG gorca_connector_atspi::fetch: application identified app=AppId { connector: ConnectorId(1), serial: 4 } class=Other
+2026-12-19T23:48:15.786652Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 4 }, local: LocalId(4465095722197026850) } parent_children=Count(2) kids=2 truncated=false complete=true
+2026-12-19T23:48:15.786826Z DEBUG gorca_core::review::build: review build round misses=1 ok=1 nodes=1
+2026-12-19T23:48:15.791773Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 4 }, local: LocalId(4606874161330244806) } parent_children=Count(1) kids=1 truncated=false complete=true
+2026-12-19T23:48:15.791936Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 4 }, local: LocalId(9149682756401205143) } parent_children=Count(5) kids=5 truncated=false complete=true
+2026-12-19T23:48:15.791976Z DEBUG gorca_core::review::build: review build round misses=2 ok=2 nodes=3
+2026-12-19T23:48:15.793330Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 4 }, local: LocalId(8149448432647450594) } parent_children=Count(1) kids=1 truncated=false complete=true
+2026-12-19T23:48:15.794014Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 4 }, local: LocalId(13306967769659601904) } parent_children=Count(1) kids=1 truncated=false complete=true
+2026-12-19T23:48:15.794262Z DEBUG gorca_core::review::build: review build round misses=2 ok=2 nodes=9
+2026-12-19T23:48:15.797459Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 4 }, local: LocalId(3859714264551168166) } parent_children=Count(3) kids=3 truncated=false complete=true
+2026-12-19T23:48:15.797521Z DEBUG gorca_core::review::build: review build round misses=1 ok=1 nodes=11
+2026-12-19T23:48:15.798586Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 4 }, local: LocalId(2972481524597957815) } parent_children=Count(1) kids=1 truncated=false complete=true
+2026-12-19T23:48:15.798628Z DEBUG gorca_core::review::build: review build round misses=1 ok=1 nodes=14
+2026-12-19T23:48:15.799431Z DEBUG gorca_core::review::build: review expand node=NodeKey { app: AppId { connector: ConnectorId(1), serial: 4 }, local: LocalId(17382363069153234509) } parent_children=Count(1) kids=1 truncated=false complete=true
+2026-12-19T23:48:15.799459Z DEBUG gorca_core::review::build: review build round misses=1 ok=1 nodes=15
+2026-12-19T23:48:15.801653Z DEBUG gorca_core::review::build: review model built lines=6 zones=7 completeness=Complete still_missing=[]
+2026-12-19T23:48:17.530464Z  INFO gorca_daemon::input: input lane statistics keys=126 ambiguous=0 band_forks=0
+2026-12-19T23:48:30.317782Z DEBUG gorca_connector_atspi::connector: application left the bus name=:1.8 app=AppId { connector: ConnectorId(1), serial: 4 }
+2026-12-19T23:48:30.503913Z  INFO gorca_daemon: SIGTERM received, shutting down
+2026-12-19T23:48:30.504125Z  INFO gorca_core::runtime: reader text counters text=TextCounters { fetches: 5, fetch_failed: 0, fetch_timeout: 0, window_hits: 0, window_dirty: 3, caret_correlated: 0, caret_held_correlated: 0, caret_absorbed: 0, caret_late: 0, caret_edge: 0, boundary_cues: 0, boundary_said: 0, clipboard_spoken: 0, caret_uncorrelated: 1, typed_echoed: 0, keys_seen: 0, keys_typed: 0, inserted_spoken: 0, insert_held_claimed: 0, inserts_coalesced: 0, delete_held_claimed: 0, erased_spoken: 0, text_flood_coalesced: 0, selection_spoken: 0, sel_fetch_failed: 0, say_all_chunks: 0, say_all_starved: 0, say_all_watchdog: 0, events_dropped: 0, retargets: 0 }
+2026-12-19T23:48:30.504171Z  INFO gorca_core::runtime: reader terminal counters terminal=TermCounters { fetches: 0, fetch_failed: 0, settled_local: 0, resync_mismatch: 0, output_spoken: 0, output_lines_spoken: 0, output_lines_skipped: 0, repaints: 0, typed_echoed: 0, typed_explained: 0, history_read: 0, secret_prompts: 0 } reads=TermReads { started: 0, answered: 0, failed: 0, events_lost: 0, review_syncs: 0, retracked_on_key: 0, protection_reads: 0 }
+2026-12-19T23:48:30.504211Z DEBUG gorca_core::runtime: core shutting down
+2026-12-19T23:48:30.504290Z DEBUG gorca_daemon: task finished task="speech-failover"
+2026-12-19T23:48:30.504317Z DEBUG gorca_daemon: task finished task="speech-lane"
+2026-12-19T23:48:30.504335Z DEBUG gorca_daemon: task finished task="speech-notices"
+2026-12-19T23:48:30.504357Z DEBUG gorca_daemon: task finished task="text-progress"
+2026-12-19T23:48:30.504360Z  INFO gorca_connector_atspi::connector: atspi connector stopping
+2026-12-19T23:48:30.504398Z DEBUG gorca_daemon: task finished task="keyboard-source"
+2026-12-19T23:48:30.504420Z DEBUG gorca_daemon: task finished task="daemon-requests"
+2026-12-19T23:48:30.504437Z DEBUG gorca_daemon: task finished task="liveness"
+2026-12-19T23:48:30.504451Z DEBUG gorca_daemon: task finished task="counters"
+2026-12-19T23:48:30.504465Z DEBUG gorca_daemon: task finished task="key-pump"
+2026-12-19T23:48:30.504479Z DEBUG gorca_daemon: task finished task="key-notices"
+2026-12-19T23:48:30.504492Z DEBUG gorca_daemon: task finished task="pointer"
+2026-12-19T23:48:30.505511Z  INFO gorca_daemon: core stats=CoreStatsSnapshot { apps_announced: 4, focus_requests: 3, fetch_ok: 4, fetch_timeout: 0, fetch_failed: 0, fetch_refused: 0, stale_dropped: 1, utterances: 46, cues: 0, reader_restarts: 0, coalesced: 0 }
+2026-12-19T23:48:30.505533Z  INFO gorca_daemon: speech lane stats=SpeechStats { spoken: 46, replaced: 2, stale_dropped: 0, replace_slow: 0, superseded: 0, inbox_dropped: 0, muted_dropped: 0, submit_failed: 0, cues_sent: 0, cues_stale: 0, cues_unplayable: 0, cues_dropped: 0 }
+2026-12-19T23:48:31.004525Z DEBUG gorca_daemon: task finished task="config" exit=Completed
+2026-12-19T23:48:31.004588Z DEBUG gorca_daemon: task finished task="atspi-connector" exit=Completed
+2026-12-19T23:48:31.004609Z DEBUG gorca_daemon: task finished task="control1" exit=Completed
+2026-12-19T23:48:31.026405Z  INFO gorca_daemon: gorca stopped

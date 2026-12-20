@@ -1,0 +1,191 @@
+   Compiling syn v3.0.8
+   Compiling syn v2.0.119
+   Compiling serde v1.0.229
+   Compiling serde_json v1.0.154
+   Compiling thiserror-impl v2.0.21
+   Compiling tokio-macros v2.7.2
+   Compiling serde_derive v1.0.229
+   Compiling tokio v1.53.2
+   Compiling tracing-attributes v0.1.31
+   Compiling thiserror v2.0.21
+   Compiling gorca-i18n v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-i18n)
+   Compiling tracing v0.1.44
+   Compiling gorca-model v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-model)
+   Compiling gorca-cpu v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-cpu)
+   Compiling gorca-fuse v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-fuse)
+   Compiling gorca-graph v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-graph)
+   Compiling gorca-text v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-text)
+   Compiling tokio-util v0.7.20
+   Compiling gorca-rt v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-rt)
+   Compiling gorca-doc v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-doc)
+   Compiling gorca-ingress v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-ingress)
+   Compiling gorca-output-api v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-output-api)
+   Compiling gorca-fact-api v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-fact-api)
+   Compiling gorca-connector-api v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-connector-api)
+   Compiling gorca-doc-source-api v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-doc-source-api)
+   Compiling gorca-testkit v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-testkit)
+   Compiling gorca-mirror v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-mirror)
+    Finished `release` profile [optimized] target(s) in 26.67s
+     Running unittests src/lib.rs (/tmp/gorca-s17f-target/release/deps/gorca_doc-76bd7234ed960d6f)
+
+running 39 tests
+test web::cats::tests::heading_cats_carry_level ... ok
+test web::cats::tests::hidden_has_no_cats ... ok
+test web::cats::tests::landmark_roles_are_regions_only_with_the_region_flag_and_tables_follow_the_layout_flag ... ok
+test web::cats::tests::ranked_are_single_bits_and_unique ... ok
+test web::flat::tests::leading_spaces_and_empty ... ok
+test web::flat::tests::punctuation_is_its_own_word ... ok
+test web::flat::tests::words_include_trailing_space ... ok
+test web::graph::tests::canaries_in_password_document_node_and_x5_never_reach_outputs ... ok
+test web::graph::tests::document_snapshot_is_deterministic_bounded_and_structural ... ok
+test web::graph::tests::stable_path_is_o_depth_and_survives_reload ... ok
+test web::graph::tests::stable_path_recall_on_mutating_spa_reload_fixture_at_least_95_percent ... ok
+test web::graph::tests::stable_path_wide_siblings_cost_is_linear_not_quadratic ... ok
+test web::graph::tests::x11_prompt_redacts_document_stable_paths_including_a_descendant ... ok
+test web::graph::tests::x11_prompt_state_carries_across_document_siblings_into_jsonl ... ok
+test web::label::tests::a_check_box_prefers_the_text_on_its_right ... ok
+test web::label::tests::a_combo_box_does_not_take_a_label_from_its_right ... ok
+test web::label::tests::a_control_without_a_rectangle_gets_nothing ... ok
+test web::label::tests::a_label_on_the_same_line_is_found_on_the_left ... ok
+test web::label::tests::a_widget_on_the_line_ends_the_left_text ... ok
+test web::label::tests::headings_and_list_items_are_never_labels ... ok
+test web::label::tests::label_text_is_cleaned_and_capped ... ok
+test web::label::tests::only_a_text_entry_takes_a_label_from_below ... ok
+test web::label::tests::the_role_gate_is_orcas ... ok
+test web::label::tests::the_text_on_the_line_above_labels_a_control_that_starts_its_line ... ok
+test web::ops::tests::align_duplicates_are_used_once ... ok
+test web::ops::tests::align_exact_and_shuffled ... ok
+test web::ops::tests::lis_marks_a_longest_run ... ok
+test web::publish::tests::both_copies_converge_after_replay ... ok
+test web::publish::tests::stuck_reader_triggers_clone_fallback_not_a_stall ... ok
+test web::publish::tests::unpublished_changes_are_invisible ... ok
+test web::space::tests::lines_follow_block_breaks_and_include_the_terminator ... ok
+test web::space::tests::long_hard_lines_are_wrapped_from_checkpoints ... ok
+test web::space::tests::out_of_range_clamps_and_empty_doc_is_empty ... ok
+test web::space::tests::soft_lines_split_long_hard_lines_at_word_boundaries ... ok
+test web::space::tests::step_matches_chars_space_on_the_same_text ... ok
+test web::synth::tests::page_builds_and_validates ... ok
+test web::table::tests::headers_come_from_the_header_row_and_the_row_header_cell ... ok
+test web::table::tests::moves_cross_row_groups_and_stop_at_the_edges ... ok
+test web::table::tests::outside_a_table_there_is_no_cell ... ok
+
+test result: ok. 39 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src/lib.rs (/tmp/gorca-s17f-target/release/deps/gorca_graph-90d67243cdf9da3a)
+
+running 24 tests
+test hash::tests::key_hex_round_trips ... ok
+test hash::tests::keyed_hashes_are_stable_and_key_dependent ... ok
+test hash::tests::paired_hash_equals_two_single_hashes ... ok
+test hash::tests::sip24_matches_the_reference_vectors ... ok
+test keys::tests::debug_hides_key_material ... ok
+test keys::tests::process_keys_round_trip ... ok
+test keys::tests::random_keys_differ_and_hex_round_trips ... ok
+test privacy::tests::prompt_covers_the_following_three_lines ... ok
+test privacy::tests::redaction_covers_secret_terminal_password_and_x11 ... ok
+test privacy::tests::x11_detects_prompts_pem_tokens_assignments_and_entropy ... ok
+test tests::absent_name_has_zero_name_hash_but_path_step_still_hashes_empty ... ok
+test tests::app_id_and_toolkit_codes ... ok
+test tests::canary_redaction_for_terminal_x5_and_x11_and_jsonl_determinism ... ok
+test tests::default_limit_bounds_a_large_snapshot_at_fifty_thousand_nodes ... ok
+test tests::empty_provider_and_redacted_terminal_structure_remain ... ok
+test tests::feature_record_is_at_most_64_bytes_and_flags_pack ... ok
+test tests::geometry_edges_pick_nearest_below_and_right ... ok
+test tests::secret_subtrees_hash_nothing_and_keep_structure ... ok
+test tests::snapshot_has_deterministic_csr_child_flow_and_relation_edges ... ok
+test tests::stable_path_caps_at_twelve_steps_and_keeps_the_root_most_prefix ... ok
+test tests::stable_paths_are_equal_across_restart_with_persistent_key_only ... ok
+test tests::truncation_is_deterministic_at_a_preorder_boundary ... ok
+test tests::x11_prompt_state_carries_across_sibling_nodes_and_redacts_continuations ... ok
+test tests::x11_stream_redacts_stable_path_steps_and_subtrees ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running unittests src/lib.rs (/tmp/gorca-s17f-target/release/deps/gorca_mirror-433550c99e447883)
+
+running 81 tests
+test driver::tests::a_big_reply_is_applied_slice_by_slice_and_the_policy_hears_at_the_end ... ok
+test driver::tests::a_deduplicated_request_gets_the_carriers_reply ... ok
+test driver::tests::a_freed_slot_starts_the_queue ... ok
+test driver::tests::a_node_removed_while_its_slice_waits_is_not_revived ... ok
+test driver::tests::a_policy_over_its_state_budget_is_counted ... ok
+test driver::tests::a_policy_that_answers_every_refusal_with_the_same_request_cannot_loop ... ok
+test driver::tests::a_queued_request_that_expires_is_answered_with_its_aliases ... ok
+test driver::tests::a_repeated_announcement_does_not_revive_a_refuted_dump_claim ... ok
+test driver::tests::a_reply_after_a_removal_never_revives ... ok
+test driver::tests::a_reply_is_applied_with_its_sequence_and_reported_to_the_policy ... ok
+test driver::tests::a_request_gets_an_id_a_sequence_and_a_deadline ... ok
+test driver::tests::a_siblings_request_is_clamped_and_its_reply_is_cut_to_the_window ... ok
+test driver::tests::an_implausible_dump_clears_the_eligibility_for_good ... ok
+test driver::tests::an_interactive_request_is_not_deduplicated_onto_a_prefetch_flight ... ok
+test driver::tests::background_is_limited_and_a_full_queue_refuses_the_newest ... ok
+test driver::tests::cache_dump_needs_verified_eligibility_and_is_rate_limited ... ok
+test driver::tests::cancel_removes_a_queued_request ... ok
+test driver::tests::deduplicated_requests_share_failures_too ... ok
+test driver::tests::external_replies_are_applied_without_telling_the_policy ... ok
+test driver::tests::gone_forgets_everything_in_flight ... ok
+test driver::tests::gone_tombstones_the_target_and_timeout_is_a_health_penalty ... ok
+test driver::tests::hung_apps_get_nothing_and_slow_apps_only_interactive ... ok
+test driver::tests::identical_requests_in_flight_are_deduplicated ... ok
+test driver::tests::interactive_keeps_reserved_slots_against_prefetch ... ok
+test driver::tests::issue_points_are_strictly_increasing ... ok
+test driver::tests::ops_and_replies_are_clamped_to_the_hard_bounds ... ok
+test driver::tests::queued_prefetch_expires ... ok
+test driver::tests::refusals_are_reported_to_the_policy ... ok
+test driver::tests::the_fill_rate_is_bounded_and_interactive_is_exempt ... ok
+test driver::tests::the_global_rate_is_shared ... ok
+test driver::tests::the_null_policy_issues_nothing ... ok
+test driver::tests::unresolved_is_a_miss_never_gone ... ok
+test fill::null::tests::r0_never_asks_for_anything ... ok
+test fill::scripted::tests::it_dumps_on_readiness_and_refetches_what_was_focused_on_every_tick ... ok
+test graph::tests::graph_meta_is_attached_and_never_logged ... ok
+test graph::tests::mirror_graph_snapshot_is_bounded_deterministic_and_redacted ... ok
+test graph::tests::mirror_stable_path_survives_restart_and_secret_steps_hash_nothing ... ok
+test graph::tests::mirror_stable_path_wide_siblings_is_linear_and_revalidates_on_change ... ok
+test graph::tests::x11_prompt_redacts_mirror_stable_paths_including_a_descendant ... ok
+test graph::tests::x11_prompt_state_carries_across_mirror_siblings_into_jsonl ... ok
+test store::tests::a_defunct_reply_becomes_a_tombstone ... ok
+test store::tests::a_fresh_node_ages_on_read_after_the_ttl_and_a_stale_one_does_not ... ok
+test store::tests::a_fused_entry_replaces_the_record_of_the_snapshot_it_was_made_from ... ok
+test store::tests::a_hostile_app_with_long_semantic_text_hits_the_budget ... ok
+test store::tests::a_partial_reply_keeps_fresh_fields_only_the_old_snapshot_had ... ok
+test store::tests::a_partial_reply_keeps_parent_children_and_description ... ok
+test store::tests::a_protected_app_is_never_asked_to_shed ... ok
+test store::tests::a_push_and_a_dump_before_the_tombstone_never_revive ... ok
+test store::tests::an_entry_never_sticks_to_a_replaced_or_missing_snapshot ... ok
+test store::tests::an_older_reply_does_not_replace_newer_content ... ok
+test store::tests::any_live_checked_reports_hits_and_truncation ... ok
+test store::tests::attach_keeps_the_budget_balanced_when_the_entry_keeps_the_text ... ok
+test store::tests::clear_provisional_secret_all_releases_only_provisional_marks ... ok
+test store::tests::counters_stay_exact_under_random_operations ... ok
+test store::tests::dropping_a_writer_returns_its_share_of_the_budget ... ok
+test store::tests::eviction_prefers_nodes_nobody_reads ... ok
+test store::tests::force_secret_all_marks_live_nodes_and_keeps_the_accounting_exact ... ok
+test store::tests::foreign_keys_are_dropped_and_counted ... ok
+test store::tests::lr1_a_reply_issued_before_the_tombstone_never_revives ... ok
+test store::tests::lr2_a_node_invalidated_during_its_fetch_stays_stale ... ok
+test store::tests::lr2_an_invalidation_of_a_tombstoned_key_survives_revival ... ok
+test store::tests::lr2_holds_for_a_key_that_was_not_in_the_store ... ok
+test store::tests::lr3_a_reply_issued_after_the_tombstone_is_proof_of_life ... ok
+test store::tests::memory_of_unknown_invalidations_is_bounded_and_conservative ... ok
+test store::tests::miss_hit_gone ... ok
+test store::tests::partial_nodes_do_not_satisfy_a_full_need ... ok
+test store::tests::policy_evict_hints_go_first ... ok
+test store::tests::readers_see_whole_nodes_while_the_writer_runs ... ok
+test store::tests::remembering_invalidations_of_unknown_keys_is_bounded ... ok
+test store::tests::repeated_shed_requests_do_not_accumulate ... ok
+test store::tests::retiring_releases_everything ... ok
+test store::tests::revision_bumps_per_batch ... ok
+test store::tests::revivals_respect_the_node_cap ... ok
+test store::tests::semantic_text_is_charged_by_its_real_heap ... ok
+test store::tests::sequence_numbers_are_unique_per_request ... ok
+test store::tests::sweep_work_is_bounded_per_call ... ok
+test store::tests::the_byte_cap_evicts ... ok
+test store::tests::the_global_cap_is_exact_and_the_largest_unprotected_holder_sheds ... ok
+test store::tests::the_node_cap_evicts_oldest_but_never_the_focus_or_its_ancestry ... ok
+test store::tests::the_stale_epoch_is_o1_and_clears_with_a_newer_request ... ok
+test store::tests::tombstones_expire_after_the_ttl_and_are_bounded ... ok
+
+test result: ok. 81 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+RC_GRAPHS=0

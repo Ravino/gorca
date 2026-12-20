@@ -1,0 +1,1 @@
+[M3]   elapsed=0.096s bytes=3060 checks={'elapsed_within_2s': True, 'size_within_5mib': True, 'zstd_valid': True, 'journal_entry_present': True, 'journal_redacted': True, 'no_presentation_entry': True, 'manifest_presentation_false': True, 'modes_private': True, 'cli_rejects_presentation_flag': True}

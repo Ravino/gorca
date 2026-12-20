@@ -1,0 +1,3 @@
+#!/bin/sh
+: > /tmp/te-run3/logs/protocol/settings-launch/spawn-args.txt
+for a in "$@"; do printf '%s\n' "$a" >> /tmp/te-run3/logs/protocol/settings-launch/spawn-args.txt; done

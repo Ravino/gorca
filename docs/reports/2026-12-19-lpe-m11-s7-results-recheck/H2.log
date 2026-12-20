@@ -1,0 +1,3 @@
+[H2] binary: /dev/shm/gorca-lpe-target/debug/gorca
+[H2]   owner wall=0.245s starts=3 spd=1
+[H2]   checks: {'three_starts_then_limit': True, 'fallback_owns_monitor_name': True, 'owner_within_5s': True, 'announced_once': True, 'spoken_once': True, 'no_replace': True, 'no_restart_for_10s': True, 'no_name_fight_for_10s': True, 'fallback_stopped_released_name': True, 'clean_sigterm_no_restart_no_fallback': True}

@@ -1,0 +1,19 @@
+### command: cargo test -p gorca-core --lib --offline browse::tests::the_selection_model_defaults -- --test-threads=1 --nocapture
+### snapshot: /tmp/gorca-te-s10-src.gM9YYN
+### private_session=1
+### harness_dir=/tmp/gorca-h.MeTPwn
+### started: 2026-12-19T23:00:33+03:00
+### load: 5.67 6.26 6.00 10/2640 3564032
+
+    Finished `test` profile [unoptimized] target(s) in 0.10s
+     Running unittests src/lib.rs (/tmp/gorca-te-s10-target.Gn33h9/debug/deps/gorca_core-82319b18b2039a8d)
+
+running 1 test
+test browse::tests::the_selection_model_defaults_to_virtual_and_a_user_toggle_wins_over_settings ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1540 filtered out; finished in 0.01s
+
+
+### exit: 0
+### finished: 2026-12-19T23:00:33+03:00
+### load: 5.67 6.26 6.00 13/2646 3564089

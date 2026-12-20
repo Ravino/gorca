@@ -1,0 +1,5 @@
+[M2]   round 0 base: K2 p99=2.4714790051802993 lost=0 L1h p99=2.370842994423583 lost=0 storm_emitted=149933 false_abort=False post=True
+[M2]   round 0 probe: K2 p99=2.0120799890719354 lost=0 L1h p99=2.5602889945730567 lost=0 storm_emitted=150023 false_abort=False post=True
+[M2]   round 1 probe: K2 p99=3.032486012671143 lost=0 L1h p99=2.325409004697576 lost=0 storm_emitted=150004 false_abort=False post=True
+[M2]   round 1 base: K2 p99=1.77660197368823 lost=0 L1h p99=2.589790994534269 lost=0 storm_emitted=149980 false_abort=False post=True
+[M2]   summary: dk2=0.39800000000000013 dl1=-0.038000000000000256 lost=0 false_aborts=0 checks={'delta_k2_le_0_1ms': False, 'delta_l1_le_0_1ms': True, 'zero_lost': True, 'zero_false_aborts': True, 'post_storm_responsive': True, 'storm_exercised': True}

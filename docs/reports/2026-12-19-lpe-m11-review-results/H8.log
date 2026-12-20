@@ -1,0 +1,4 @@
+[H8]   unit content checks: ok
+[H8]   systemd-analyze --user verify -> rc=0 
+[H8]   sdnotify_probe.py state-dir -> rc=0 state-dir probe: ok unit=gorca-m11probe-c6bba9a8.service dir=/home/user/.local/state/gorca-m11probe-c6bba9a8 mode=0o700
+[H8]   cargo test -p gorca-daemon --lib state:: -> rc=0
