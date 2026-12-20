@@ -31,6 +31,6 @@ def activate(app):
     check.grab_focus()
 
 
-app = Gtk.Application(application_id="pw.nekrasov.p1wired")
+app = Gtk.Application(application_id="org.gorca.test.p1wired")
 app.connect("activate", activate)
 app.run(None)
