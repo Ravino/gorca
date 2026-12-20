@@ -1,15 +1,41 @@
 # First-party plugin P-3 (ADR-0026 section 2.8): Telegram Web A and K.
 # Everything Telegram-specific lives here; the core has no special case for it.
 
+manifest-version = 3
+
 [plugin]
 id = "gorca.telegram-web"
+name = "Telegram Web"
 version = "0.1.0"
+author = "The gorca authors"
 world = "site"
 class = "interactive"
+min-gorca = "0.12.0"
 
 [permissions]
 # Names of the chat rows' parts, their CSS classes, and the facts the plugin derives.
-grants = ["read-names", "read-attributes", "contribute-facts"]
+grants = ["read-names", "read-attributes", "contribute-facts", "structure", "offer-actions", "act", "pointer"]
+
+# Each grant's reason is a key of this package's own i18n/en.msg (ADR-0031 MV-3).
+[permissions.reasons]
+read-names = "reason-read-names"
+read-attributes = "reason-read-attributes"
+contribute-facts = "reason-contribute-facts"
+structure = "reason-structure"
+offer-actions = "reason-offer-actions"
+act = "reason-act"
+pointer = "reason-pointer"
+
+# Virtual containers (ADR-0029 SN-TG1): the chat header is a flat run of siblings in
+# `div.messages-layout` (avatar, title, status, buttons) before the message pane.
+[permissions.structure]
+roles = ["region"]
+
+# Virtual actions (ADR-0028, VA-TG1): the message menu and reply are mouse-only gestures on
+# `div.Message`; declared as data, performed by the core from the actions menu or Enter.
+[permissions.offer-actions]
+kinds = ["open-menu", "reply"]
+effects = ["pointer", "await-node", "focus"]
 
 [match]
 # The verified identity of the browser (executable name of a system install).
@@ -26,6 +52,17 @@ class = "ListItem-button"
 id = 2
 tag = "a"
 class = "chatlist-chat"
+
+# A: the chat list is a virtual list; its rows keep their source roles (owner decision 2026-10-26,
+# follow-up 8), only its extent is declared open-ended.
+[[watch]]
+id = 15
+class = "chat-list"
+
+# K: the chat list is `ul.chatlist[role=presentation]`, a virtual list.
+[[watch]]
+id = 16
+class = "chatlist"
 
 # A: a message is `div.Message`, with no role of its own: an item of the message list.
 [[watch]]
@@ -64,3 +101,72 @@ class = "local-action-message"
 [[watch]]
 id = 10
 class = "Composer"
+
+# A: the sender name of a message (`span.sender-title`, a click handler delegated to the document by
+# Teact: nothing in the accessible tree says it is clickable): a link that opens the profile.
+[[watch]]
+id = 12
+class = "sender-title"
+
+# A: an entity link of the message text (`a.text-entity-link`). A URL has an href and is a link
+# already; an @mention is an anchor without one, which Gecko exposes as static text: a link too.
+[[watch]]
+id = 13
+class = "text-entity-link"
+
+# A: the title of a message as Gecko exposes it. The inner spans (`span.sender-title`, the name
+# container) have no accessible object there, so the title block is a LEAF whose own text is the
+# sender name and the watch above never matches; this one makes that leaf the link (only when it
+# has no children: Chromium keeps the span, the watch above handles it).
+[[watch]]
+id = 14
+class = "message-title"
+
+# A: the context menu container of a message (Telegram's portal): patched to role `menu` with
+# the name "Message menu" so the generic menu-entry rules recognise it after the right click.
+[[watch]]
+id = 17
+class = "MessageContextMenu"
+
+# VA-TG1 (ADR-0028 section 2.7): the message bubble inside div.Message and the portal menu items.
+[[selector]]
+id = 10
+class = "message-content-wrapper"
+
+[[selector]]
+id = 11
+class = "MenuItem"
+
+# SN-TG1: end of the header run — the message pane (`div.Transition`).
+[[selector]]
+id = 20
+class = "Transition"
+
+# SN-TG1: the chat header as a region named "Chat header" / «Заголовок чата».
+[[vgroup]]
+parent = { watch = 5 }
+id = 1
+role = "region"
+name = "vgroup.chat_header"
+span = { until = { first = "first-child", stop = 20 } }
+
+[[vaction]]
+on = { watch = 3 }
+id = 1
+label = "vact-menu"
+kind = "open-menu"
+primary = true
+steps = [
+  { pointer = { target = { sub-match = 10 }, button = "right", clicks = 1, aim = "centre" } },
+  { await-node = { selector = 11, within_ms = 800 } },
+  { focus = "awaited" },
+]
+
+[[vaction]]
+on = { watch = 3 }
+id = 2
+label = "vact-reply"
+kind = "reply"
+steps = [
+  { pointer = { target = "host", button = "left", clicks = 2, aim = { outside = { sub-match = 10 } } } },
+]
