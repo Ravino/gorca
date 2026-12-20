@@ -9,7 +9,11 @@
 // (`gorca_ext_api::codes::ROLES`), `flags` are the `flags` group bits of the fused entry, and the
 // rest of a node's facts are read through `host.read-group` (an accessor, so the records stay
 // frozen). `policy-facts` is `policy-view`. The text of a secret field is never carried.
-package gorca:ext@0.4.0;
+//
+// 0.5.0 (M15a S-4): extensions may offer chooser list sources (ADR-0034 section 2.9) and receive
+// notice captures (a Shell banner) through the new `chooser` export. Pre-1.0 packages carry no ABI
+// promise (ADR-0019 V-1): components are rebuilt with the host.
+package gorca:ext@0.5.0;
 
 interface types {
   /// (app id, local id) of a core NodeKey.
@@ -295,8 +299,100 @@ interface terminal {
   step: func(now: u64, input: term-input) -> list<term-action>;
 }
 
+/// Chooser list sources (ADR-0034 section 2.9, M15a S-4). An extension that declares the
+/// `chooser` hook exports its named sources, answers page requests within the interactive
+/// deadline and receives notice captures (for example a Shell banner). Actions return data
+/// effects the core executes; extension code never runs on the Reader.
+interface chooser {
+  use types.{node-key, role-code};
+
+  variant chooser-action { move, activate, copy-text, run-command, activate-secondary, ext-effect(u16), none }
+
+  record chooser-item-state {
+    visited: bool,
+    checked: bool,
+    expanded: bool,
+    selected: bool,
+    current: bool,
+    secret-stripped: bool,
+  }
+
+  record chooser-item {
+    label: string,
+    detail: option<string>,
+    lang: option<string>,
+    key: u64,
+    level: option<u8>,
+    state: chooser-item-state,
+    actions: list<chooser-action>,
+  }
+
+  record chooser-page-data {
+    items: list<chooser-item>,
+    total: option<u32>,
+    more: bool,
+  }
+
+  variant chooser-page-reply {
+    page(chooser-page-data),
+    unavailable(string),
+  }
+
+  record chooser-page-request {
+    source: string,
+    category: u32,
+    start: u32,
+    end: u32,
+    /// Already folded by the core (NFC, case-folded, `ё` to `е`).
+    filter: string,
+    generation: u32,
+    deadline-ms: u32,
+  }
+
+  record chooser-category {
+    id: u32,
+    title: string,
+  }
+
+  record chooser-source {
+    name: string,
+    title: string,
+    categories: list<chooser-category>,
+  }
+
+  record chooser-notice {
+    role: role-code,
+    app-name: option<string>,
+    texts: list<string>,
+  }
+
+  record chooser-act-request {
+    source: string,
+    key: u64,
+    secondary: bool,
+  }
+
+  variant chooser-effect {
+    /// Move to the application/window named by the notification when it is still alive.
+    move-to(tuple<string, option<node-key>>),
+    copy-text(string),
+    speak(string),
+  }
+
+  /// The extension's list sources. Limit: 2 ms CPU. Called once when the host loads it.
+  sources: func() -> list<chooser-source>;
+  /// One page (at most 64 items). Limit: 250 ms CPU; the host enforces the interactive deadline.
+  page: func(req: chooser-page-request) -> chooser-page-reply;
+  /// Apply an action after the chooser closed (dismiss a record, ...); data effects only.
+  act: func(req: chooser-act-request) -> list<chooser-effect>;
+  /// A notice read the core completed (Shell banner text). Limit: 2 ms CPU, runs inline on the
+  /// Reader; must never block. Limit what is kept in memory; never write to disk.
+  notice: func(n: chooser-notice);
+}
+
 world extension {
   import host;
   export hooks;
   export terminal;
+  export chooser;
 }
