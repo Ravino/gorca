@@ -63,7 +63,7 @@ chromium/aria-props	70	node-from	Said:Day | Role:ползунок
 chromium/aria-props	73	node	Role:таблица из 4 столбцов и 1 строки | Said:A | Said:B | Said:C | Said:D
 chromium/aria-props	73	node-from	Said:A | Said:B | Said:C | Said:D
 chromium/aria-props	83	node	Said:in modal | Role:поле ввода | State:пусто
-chromium/aria-props	83	node-from	Said:in modal | Role:вне таблицы | Role:поле ввода | State:пусто
+chromium/aria-props	83	node-from	Role:вне таблицы | Said:in modal | Role:поле ввода | State:пусто
 chromium/aria-props	84	node	Said:Modal | Role:диалог
 chromium/aria-props	84	node-from	Said:Modal | Role:диалог
 chromium/aria-props	85	node	Said:ML | Role:поле ввода | State:пусто
@@ -176,9 +176,9 @@ chromium/composite	99	node	Role:кнопка | Said:Yes
 chromium/composite	99	node-from	Role:кнопка | Said:Yes
 chromium/composite	101	node	Role:диалог | Said:Native dialog text
 chromium/composite	101	node-from	Said:Native dialog text
-chromium/composite	105	node	Role:статья | Role:заголовок уровня 3 | Said:First story | Said:Body
+chromium/composite	105	node	Role:статья | Role:список | Role:заголовок уровня 3 | Said:First story | Said:Body
 chromium/composite	105	node-from	Role:статья | Said:First story | Said:Body
-chromium/composite	106	node	Role:заголовок уровня 3 | Said:First story
+chromium/composite	106	node	Role:список | Role:заголовок уровня 3 | Said:First story
 chromium/composite	106	node-from	Role:заголовок уровня 3 | Said:First story
 chromium/composite	110	node	Role:статья | Role:заголовок уровня 3 | Said:Second story | Said:Body
 chromium/composite	110	node-from	Role:статья | Said:Second story | Said:Body
@@ -256,8 +256,8 @@ chromium/exotic-date	1	node	Role:ориентир: основное содерж
 chromium/exotic-date	1	node-from	Said:Exotic input date
 chromium/exotic-date	2	node	Role:ориентир: основное содержимое | Role:заголовок уровня 1 | Said:Exotic input date
 chromium/exotic-date	2	node-from	Role:заголовок уровня 1 | Said:Exotic input date
-chromium/exotic-date	6	node	Role:счётчик | Said:косая черта | Role:счётчик | Said:косая черта | Role:счётчик | Said:Show date picker Date of birth | Role:кнопка | State:подменю
-chromium/exotic-date	6	node-from	Role:счётчик | Said:косая черта | Role:счётчик | Said:косая черта | Role:счётчик | Said:Show date picker Date of birth | Role:кнопка | State:подменю
+chromium/exotic-date	6	node	Said:Month Date of birth | Role:счётчик | Said:косая черта | Said:Day Date of birth | Role:счётчик | Said:косая черта | Said:Year Date of birth | Role:счётчик | Said:Show date picker Date of birth | Role:кнопка | State:подменю
+chromium/exotic-date	6	node-from	Said:Month Date of birth | Role:счётчик | Said:косая черта | Said:Day Date of birth | Role:счётчик | Said:косая черта | Said:Year Date of birth | Role:счётчик | Said:Show date picker Date of birth | Role:кнопка | State:подменю
 chromium/exotic-date	9	node	Said:Month Date of birth | Role:счётчик
 chromium/exotic-date	9	node-from	Said:Month Date of birth | Role:счётчик
 chromium/exotic-date	11	node	Said:Day Date of birth | Role:счётчик
@@ -266,8 +266,8 @@ chromium/exotic-date	13	node	Said:Year Date of birth | Role:счётчик
 chromium/exotic-date	13	node-from	Said:Year Date of birth | Role:счётчик
 chromium/exotic-date	14	node	Said:Show date picker Date of birth | Role:кнопка | State:подменю
 chromium/exotic-date	14	node-from	Said:Show date picker Date of birth | Role:кнопка | State:подменю
-chromium/exotic-date	17	node	Role:счётчик | Said:косая черта | Role:счётчик | Said:косая черта | Role:счётчик | Said:Show date picker Appointment date | Role:кнопка | State:подменю
-chromium/exotic-date	17	node-from	Role:счётчик | Said:косая черта | Role:счётчик | Said:косая черта | Role:счётчик | Said:Show date picker Appointment date | Role:кнопка | State:подменю
+chromium/exotic-date	17	node	Said:Month Appointment date | Role:счётчик | Said:косая черта | Said:Day Appointment date | Role:счётчик | Said:косая черта | Said:Year Appointment date | Role:счётчик | Said:Show date picker Appointment date | Role:кнопка | State:подменю
+chromium/exotic-date	17	node-from	Said:Month Appointment date | Role:счётчик | Said:косая черта | Said:Day Appointment date | Role:счётчик | Said:косая черта | Said:Year Appointment date | Role:счётчик | Said:Show date picker Appointment date | Role:кнопка | State:подменю
 chromium/exotic-date	20	node	Said:Month Appointment date | Role:счётчик
 chromium/exotic-date	20	node-from	Said:Month Appointment date | Role:счётчик
 chromium/exotic-date	22	node	Said:Day Appointment date | Role:счётчик
@@ -280,8 +280,8 @@ chromium/exotic-datetime	1	node	Role:ориентир: основное соде
 chromium/exotic-datetime	1	node-from	Said:Exotic input datetime-local
 chromium/exotic-datetime	2	node	Role:ориентир: основное содержимое | Role:заголовок уровня 1 | Said:Exotic input datetime-local
 chromium/exotic-datetime	2	node-from	Role:заголовок уровня 1 | Said:Exotic input datetime-local
-chromium/exotic-datetime	6	node	Role:счётчик | Said:косая черта | Role:счётчик | Said:косая черта | Role:счётчик | Said:, | Role:счётчик | Said:: | Role:счётчик | Role:счётчик | Said:Show local date and time picker Departure | Role:кнопка | State:подменю
-chromium/exotic-datetime	6	node-from	Role:счётчик | Said:косая черта | Role:счётчик | Said:косая черта | Role:счётчик | Said:, | Role:счётчик | Said:: | Role:счётчик | Role:счётчик | Said:Show local date and time picker Departure | Role:кнопка | State:подменю
+chromium/exotic-datetime	6	node	Said:Month Departure | Role:счётчик | Said:косая черта | Said:Day Departure | Role:счётчик | Said:косая черта | Said:Year Departure | Role:счётчик | Said:, | Said:Hours Departure | Role:счётчик | Said:: | Said:Minutes Departure | Role:счётчик | Said:AM косая черта PM Departure | Role:счётчик | Said:Show local date and time picker Departure | Role:кнопка | State:подменю
+chromium/exotic-datetime	6	node-from	Said:Month Departure | Role:счётчик | Said:косая черта | Said:Day Departure | Role:счётчик | Said:косая черта | Said:Year Departure | Role:счётчик | Said:, | Said:Hours Departure | Role:счётчик | Said:: | Said:Minutes Departure | Role:счётчик | Said:AM косая черта PM Departure | Role:счётчик | Said:Show local date and time picker Departure | Role:кнопка | State:подменю
 chromium/exotic-datetime	9	node	Said:Month Departure | Role:счётчик
 chromium/exotic-datetime	9	node-from	Said:Month Departure | Role:счётчик
 chromium/exotic-datetime	11	node	Said:Day Departure | Role:счётчик
@@ -306,16 +306,16 @@ chromium/exotic-month	1	node	Role:ориентир: основное содер�
 chromium/exotic-month	1	node-from	Said:Exotic input month and week
 chromium/exotic-month	2	node	Role:ориентир: основное содержимое | Role:заголовок уровня 1 | Said:Exotic input month and week
 chromium/exotic-month	2	node-from	Role:заголовок уровня 1 | Said:Exotic input month and week
-chromium/exotic-month	6	node	Role:счётчик | Role:счётчик | Said:Show month picker Billing month | Role:кнопка | State:подменю
-chromium/exotic-month	6	node-from	Role:счётчик | Role:счётчик | Said:Show month picker Billing month | Role:кнопка | State:подменю
+chromium/exotic-month	6	node	Said:Month Billing month | Role:счётчик | Said:Year Billing month | Role:счётчик | Said:Show month picker Billing month | Role:кнопка | State:подменю
+chromium/exotic-month	6	node-from	Said:Month Billing month | Role:счётчик | Said:Year Billing month | Role:счётчик | Said:Show month picker Billing month | Role:кнопка | State:подменю
 chromium/exotic-month	9	node	Said:Month Billing month | Role:счётчик
 chromium/exotic-month	9	node-from	Said:Month Billing month | Role:счётчик
 chromium/exotic-month	11	node	Said:Year Billing month | Role:счётчик
 chromium/exotic-month	11	node-from	Said:Year Billing month | Role:счётчик
 chromium/exotic-month	12	node	Said:Show month picker Billing month | Role:кнопка | State:подменю
 chromium/exotic-month	12	node-from	Said:Show month picker Billing month | Role:кнопка | State:подменю
-chromium/exotic-month	15	node	Said:Week | Role:счётчик | Said:, | Role:счётчик | Said:Show week picker Report week | Role:кнопка | State:подменю
-chromium/exotic-month	15	node-from	Said:Week | Role:счётчик | Said:, | Role:счётчик | Said:Show week picker Report week | Role:кнопка | State:подменю
+chromium/exotic-month	15	node	Said:Week | Said:Week Report week | Role:счётчик | Said:, | Said:Year Report week | Role:счётчик | Said:Show week picker Report week | Role:кнопка | State:подменю
+chromium/exotic-month	15	node-from	Said:Week | Said:Week Report week | Role:счётчик | Said:, | Said:Year Report week | Role:счётчик | Said:Show week picker Report week | Role:кнопка | State:подменю
 chromium/exotic-month	19	node	Said:Week Report week | Role:счётчик
 chromium/exotic-month	19	node-from	Said:Week Report week | Role:счётчик
 chromium/exotic-month	21	node	Said:Year Report week | Role:счётчик
@@ -326,8 +326,8 @@ chromium/exotic-time	1	node	Role:ориентир: основное содерж
 chromium/exotic-time	1	node-from	Said:Exotic input time
 chromium/exotic-time	2	node	Role:ориентир: основное содержимое | Role:заголовок уровня 1 | Said:Exotic input time
 chromium/exotic-time	2	node-from	Role:заголовок уровня 1 | Said:Exotic input time
-chromium/exotic-time	6	node	Role:счётчик | Said:: | Role:счётчик | Role:счётчик | Said:Show time picker Alarm | Role:кнопка | State:подменю
-chromium/exotic-time	6	node-from	Role:счётчик | Said:: | Role:счётчик | Role:счётчик | Said:Show time picker Alarm | Role:кнопка | State:подменю
+chromium/exotic-time	6	node	Said:Hours Alarm | Role:счётчик | Said:: | Said:Minutes Alarm | Role:счётчик | Said:AM косая черта PM Alarm | Role:счётчик | Said:Show time picker Alarm | Role:кнопка | State:подменю
+chromium/exotic-time	6	node-from	Said:Hours Alarm | Role:счётчик | Said:: | Said:Minutes Alarm | Role:счётчик | Said:AM косая черта PM Alarm | Role:счётчик | Said:Show time picker Alarm | Role:кнопка | State:подменю
 chromium/exotic-time	9	node	Said:Hours Alarm | Role:счётчик
 chromium/exotic-time	9	node-from	Said:Hours Alarm | Role:счётчик
 chromium/exotic-time	11	node	Said:Minutes Alarm | Role:счётчик
@@ -336,8 +336,8 @@ chromium/exotic-time	13	node	Said:AM косая черта PM Alarm | Role:сч�
 chromium/exotic-time	13	node-from	Said:AM косая черта PM Alarm | Role:счётчик
 chromium/exotic-time	14	node	Said:Show time picker Alarm | Role:кнопка | State:подменю
 chromium/exotic-time	14	node-from	Said:Show time picker Alarm | Role:кнопка | State:подменю
-chromium/exotic-time	17	node	Role:счётчик | Said:: | Role:счётчик | Said:: | Role:счётчик | Role:счётчик | Said:Show time picker Meeting | Role:кнопка | State:подменю
-chromium/exotic-time	17	node-from	Role:счётчик | Said:: | Role:счётчик | Said:: | Role:счётчик | Role:счётчик | Said:Show time picker Meeting | Role:кнопка | State:подменю
+chromium/exotic-time	17	node	Said:Hours Meeting | Role:счётчик | Said:: | Said:Minutes Meeting | Role:счётчик | Said:: | Said:Seconds Meeting | Role:счётчик | Said:AM косая черта PM Meeting | Role:счётчик | Said:Show time picker Meeting | Role:кнопка | State:подменю
+chromium/exotic-time	17	node-from	Said:Hours Meeting | Role:счётчик | Said:: | Said:Minutes Meeting | Role:счётчик | Said:: | Said:Seconds Meeting | Role:счётчик | Said:AM косая черта PM Meeting | Role:счётчик | Said:Show time picker Meeting | Role:кнопка | State:подменю
 chromium/exotic-time	20	node	Said:Hours Meeting | Role:счётчик
 chromium/exotic-time	20	node-from	Said:Hours Meeting | Role:счётчик
 chromium/exotic-time	22	node	Said:Minutes Meeting | Role:счётчик
@@ -352,8 +352,8 @@ chromium/forms	1	node	Role:ориентир: основное содержимо
 chromium/forms	1	node-from	Said:Forms and names
 chromium/forms	2	node	Role:ориентир: основное содержимое | Role:заголовок уровня 1 | Said:Forms and names
 chromium/forms	2	node-from	Role:заголовок уровня 1 | Said:Forms and names
-chromium/forms	4	node	Said:Contact | Role:форма | Said:First name | Role:поле ввода | Said:Ada | Role:поле ввода | State:пусто | Said:Email address | Role:поле ввода | State:пусто | Role:поле ввода | State:пусто | Role:поле ввода | State:пусто | Role:поле ввода | State:пусто | Said:Wrapped label | Role:поле ввода | State:пусто | Role:поле ввода | State:пусто | Role:поле ввода | State:обязательное | State:пусто | Role:поле ввода | State:обязательное | State:пусто | Role:поле ввода | State:недоступно | State:только чтение | Said:Locked | Role:поле ввода | State:недоступно | Said:Off | Role:поле ввода | State:недоступно | State:только чтение | State:пусто | Role:поле ввода | State:неверный ввод | State:пусто | Role:поле ввода | State:неверный ввод | State:пусто | Role:поле ввода | State:неверный ввод | State:пусто | Role:поле ввода | State:неверный ввод | State:пусто | Said:Must be a number | Role:поле ввода | State:пусто | Said:Use your legal name | Role:поле ввода | State:пусто | Role:поле ввода пароля | State:пусто | Role:поле ввода | State:пусто
-chromium/forms	4	node-from	Said:Contact | Role:форма | Said:First name | Role:поле ввода | Said:Ada | Role:поле ввода | State:пусто | Said:Email address | Role:поле ввода | State:пусто | Role:поле ввода | State:пусто | Role:поле ввода | State:пусто | Role:поле ввода | State:пусто | Said:Wrapped label | Role:поле ввода | State:пусто | Role:поле ввода | State:пусто | Role:поле ввода | State:обязательное | State:пусто | Role:поле ввода | State:обязательное | State:пусто | Role:поле ввода | State:недоступно | State:только чтение | Said:Locked | Role:поле ввода | State:недоступно | Said:Off | Role:поле ввода | State:недоступно | State:только чтение | State:пусто | Role:поле ввода | State:неверный ввод | State:пусто | Role:поле ввода | State:неверный ввод | State:пусто | Role:поле ввода | State:неверный ввод | State:пусто | Role:поле ввода | State:неверный ввод | State:пусто | Said:Must be a number | Role:поле ввода | State:пусто | Said:Use your legal name | Role:поле ввода | State:пусто | Role:поле ввода пароля | State:пусто | Role:поле ввода | State:пусто
+chromium/forms	4	node	Said:Contact | Role:форма | Said:First name | Role:поле ввода | Said:Ada | Said:Last name | Role:поле ввода | State:пусто | Said:Email address | Role:поле ввода | State:пусто | Said:Nickname | Role:поле ввода | State:пусто | Said:Search terms | Role:поле ввода | State:пусто | Said:Real name | Role:поле ввода | State:пусто | Said:Wrapped label | Role:поле ввода | State:пусто | Role:поле ввода | State:пусто | Said:Required field | Role:поле ввода | State:обязательное | State:пусто | Said:Aria required | Role:поле ввода | State:обязательное | State:пусто | Said:Read only | Role:поле ввода | State:недоступно | State:только чтение | Said:Locked | Said:Disabled field | Role:поле ввода | State:недоступно | Said:Off | Said:Aria readonly | Role:поле ввода | State:недоступно | State:только чтение | State:пусто | Said:Invalid true | Role:поле ввода | State:неверный ввод | State:пусто | Said:Invalid spelling | Role:поле ввода | State:неверный ввод | State:пусто | Said:Invalid grammar | Role:поле ввода | State:неверный ввод | State:пусто | Said:With error message | Role:поле ввода | State:неверный ввод | State:пусто | Said:Must be a number | Said:With description | Role:поле ввода | State:пусто | Said:Use your legal name | Said:aria-description | Role:поле ввода | State:пусто | Said:Password | Role:поле ввода пароля | State:пусто | Said:Search native | Role:поле ввода | State:пусто
+chromium/forms	4	node-from	Said:Contact | Role:форма | Said:First name | Role:поле ввода | Said:Ada | Said:Last name | Role:поле ввода | State:пусто | Said:Email address | Role:поле ввода | State:пусто | Said:Nickname | Role:поле ввода | State:пусто | Said:Search terms | Role:поле ввода | State:пусто | Said:Real name | Role:поле ввода | State:пусто | Said:Wrapped label | Role:поле ввода | State:пусто | Role:поле ввода | State:пусто | Said:Required field | Role:поле ввода | State:обязательное | State:пусто | Said:Aria required | Role:поле ввода | State:обязательное | State:пусто | Said:Read only | Role:поле ввода | State:недоступно | State:только чтение | Said:Locked | Said:Disabled field | Role:поле ввода | State:недоступно | Said:Off | Said:Aria readonly | Role:поле ввода | State:недоступно | State:только чтение | State:пусто | Said:Invalid true | Role:поле ввода | State:неверный ввод | State:пусто | Said:Invalid spelling | Role:поле ввода | State:неверный ввод | State:пусто | Said:Invalid grammar | Role:поле ввода | State:неверный ввод | State:пусто | Said:With error message | Role:поле ввода | State:неверный ввод | State:пусто | Said:Must be a number | Said:With description | Role:поле ввода | State:пусто | Said:Use your legal name | Said:aria-description | Role:поле ввода | State:пусто | Said:Password | Role:поле ввода пароля | State:пусто | Said:Search native | Role:поле ввода | State:пусто
 chromium/forms	7	node	Said:First name | Role:поле ввода | Said:Ada
 chromium/forms	7	node-from	Said:First name | Role:поле ввода | Said:Ada
 chromium/forms	9	node	Said:Last name | Role:поле ввода | State:пусто
@@ -421,7 +421,7 @@ chromium/forms	61	node-from	Role:список из 2 элементов | Said:R
 chromium/forms	63	node	Said:Green
 chromium/forms	63	node-from	Said:Green
 chromium/forms	65	node	Said:Datalist input | Role:комбинированный список
-chromium/forms	65	node-from	Said:Datalist input | Role:вне списка | Role:комбинированный список
+chromium/forms	65	node-from	Role:вне списка | Said:Datalist input | Role:комбинированный список
 chromium/forms	66	node	Role:список из 3 элементов | Said:Alpha
 chromium/forms	66	node-from	Said:Alpha
 chromium/forms	67	node	Role:список из 3 элементов | Said:Alpha
@@ -444,9 +444,9 @@ chromium/forms	81	node	Role:список из 2 элементов | Said:Checke
 chromium/forms	81	node-from	Said:Checked option
 chromium/forms	83	node	Said:Unchecked option
 chromium/forms	83	node-from	Said:Unchecked option
-chromium/forms	85	node	Role:список из 0 элементов | Said:Fruits | Role:группа | Said:Pear
+chromium/forms	85	node	Role:список из 2 элементов | Said:Fruits | Role:группа | Said:Pear
 chromium/forms	85	node-from	Said:Pear
-chromium/forms	87	node	Role:список из 0 элементов | Said:Fruits | Role:группа | Said:Pear
+chromium/forms	87	node	Role:список из 2 элементов | Said:Fruits | Role:группа | Said:Pear
 chromium/forms	87	node-from	Said:Pear
 chromium/forms	89	node	Said:Plum
 chromium/forms	89	node-from	Said:Plum
@@ -462,14 +462,14 @@ chromium/forms	104	node	Role:кнопка | Said:Submit
 chromium/forms	104	node-from	Role:кнопка | Said:Submit
 chromium/forms	106	node	Role:кнопка | Said:With described-by | Description:Use your legal name
 chromium/forms	106	node-from	Role:кнопка | Said:With described-by | Description:Use your legal name
-chromium/forms	108	node	Role:поле ввода | State:пусто
-chromium/forms	108	node-from	Role:поле ввода | State:пусто
+chromium/forms	108	node	Said:In unnamed form | Role:поле ввода | State:пусто
+chromium/forms	108	node-from	Said:In unnamed form | Role:поле ввода | State:пусто
 chromium/forms	109	node	Said:In unnamed form | Role:поле ввода | State:пусто
 chromium/forms	109	node-from	Said:In unnamed form | Role:поле ввода | State:пусто
-chromium/forms	110	node	Said:Site search | Role:ориентир: поиск | Role:поле ввода | State:пусто
-chromium/forms	110	node-from	Said:Site search | Role:ориентир: поиск | Role:поле ввода | State:пусто
-chromium/forms	111	node	Said:Query | Said:Site search | Role:ориентир: поиск | Role:поле ввода | State:пусто
-chromium/forms	111	node-from	Said:Query | Said:Site search | Role:ориентир: поиск | Role:поле ввода | State:пусто
+chromium/forms	110	node	Said:Site search | Role:ориентир: поиск | Said:Query | Role:поле ввода | State:пусто
+chromium/forms	110	node-from	Said:Site search | Role:ориентир: поиск | Said:Query | Role:поле ввода | State:пусто
+chromium/forms	111	node	Said:Site search | Role:ориентир: поиск | Said:Query | Role:поле ввода | State:пусто
+chromium/forms	111	node-from	Said:Site search | Role:ориентир: поиск | Said:Query | Role:поле ввода | State:пусто
 chromium/m8-chatlist	1	node	Role:ориентир: баннер | Role:кнопка | Said:Account menu | Role:кнопка | Said:Re-render same | Role:кнопка | Said:Re-render bump | Role:кнопка | Said:Re-render insert | Role:кнопка | Said:Re-render drop | Role:кнопка | Said:Re-render focused | Role:кнопка | Said:Retitle later | Role:кнопка-переключатель | State:не нажато | Said:Silence | Role:кнопка | Said:Delete
 chromium/m8-chatlist	1	node-from	Role:кнопка | Said:Account menu | Role:кнопка | Said:Re-render same | Role:кнопка | Said:Re-render bump | Role:кнопка | Said:Re-render insert | Role:кнопка | Said:Re-render drop | Role:кнопка | Said:Re-render focused | Role:кнопка | Said:Retitle later | Role:кнопка-переключатель | State:не нажато | Said:Silence | Role:кнопка | Said:Delete
 chromium/m8-chatlist	2	node	Role:ориентир: баннер | Role:кнопка | Said:Account menu
@@ -766,26 +766,26 @@ chromium/m8-live	28	node	Role:кнопка | Said:Run new region
 chromium/m8-live	28	node-from	Role:кнопка | Said:Run new region
 chromium/m8-live	30	node	Role:кнопка | Said:Run hidden
 chromium/m8-live	30	node-from	Role:кнопка | Said:Run hidden
-chromium/m8-live	32	node	
-chromium/m8-live	32	node-from	
+chromium/m8-live	32	node	Said:Polite region
+chromium/m8-live	32	node-from	Said:Polite region
 chromium/m8-live	33	node	
 chromium/m8-live	33	node-from	
 chromium/m8-live	35	node	Said:Status idle
 chromium/m8-live	35	node-from	Said:Status idle
-chromium/m8-live	37	node	
-chromium/m8-live	37	node-from	
+chromium/m8-live	37	node	Said:Event log
+chromium/m8-live	37	node-from	Said:Event log
 chromium/m8-live	38	node	Said:Ticker: | Said:0 | Said:points
 chromium/m8-live	38	node-from	Said:Ticker: | Said:0 | Said:points
-chromium/m8-live	43	node	
-chromium/m8-live	43	node-from	
-chromium/m8-live	44	node	
-chromium/m8-live	44	node-from	
-chromium/m8-live	45	node	
-chromium/m8-live	45	node-from	
+chromium/m8-live	43	node	Said:Flood region
+chromium/m8-live	43	node-from	Said:Flood region
+chromium/m8-live	44	node	Said:Flood assertive region
+chromium/m8-live	44	node-from	Said:Flood assertive region
+chromium/m8-live	45	node	Said:Busy region
+chromium/m8-live	45	node-from	Said:Busy region
 chromium/m8-live	48	node	Said:Removable text A
 chromium/m8-live	48	node-from	Said:Removable text A
-chromium/m8-live	51	node	
-chromium/m8-live	51	node-from	
+chromium/m8-live	51	node	Said:Same text region
+chromium/m8-live	51	node-from	Said:Same text region
 chromium/m8-live	53	node	Said:00:00
 chromium/m8-live	53	node-from	Said:00:00
 chromium/m8-quicknav	1	node	Role:заголовок уровня 1 | Said:Quick nav start
@@ -1174,8 +1174,8 @@ chromium/names	29	node	Role:кнопка | Said:Submit
 chromium/names	29	node-from	Role:кнопка | Said:Submit
 chromium/names	31	node	Role:ссылка | Said:Link
 chromium/names	31	node-from	Role:ссылка | Said:Link
-chromium/names	33	node	Role:ссылка
-chromium/names	33	node-from	Role:ссылка
+chromium/names	33	node	Role:ссылка | Said:Link title
+chromium/names	33	node-from	Role:ссылка | Said:Link title
 chromium/names	34	node	Said:Alt name | Role:изображение
 chromium/names	34	node-from	Said:Alt name | Role:изображение
 chromium/names	36	node	Said:Title name | Role:изображение
@@ -1268,14 +1268,14 @@ chromium/structure	38	node	Role:область | Said:Named section text
 chromium/structure	38	node-from	Said:Named section text
 chromium/structure	44	node	Said:Aria region | Role:область | Said:Region text
 chromium/structure	44	node-from	Said:Region text
-chromium/structure	47	node	Said:Signup | Role:форма | Role:поле ввода | State:пусто
-chromium/structure	47	node-from	Said:Signup | Role:форма | Role:поле ввода | State:пусто
-chromium/structure	48	node	Said:Email | Said:Signup | Role:форма | Role:поле ввода | State:пусто
-chromium/structure	48	node-from	Said:Email | Said:Signup | Role:форма | Role:поле ввода | State:пусто
+chromium/structure	47	node	Said:Signup | Role:форма | Said:Email | Role:поле ввода | State:пусто
+chromium/structure	47	node-from	Said:Signup | Role:форма | Said:Email | Role:поле ввода | State:пусто
+chromium/structure	48	node	Said:Signup | Role:форма | Said:Email | Role:поле ввода | State:пусто
+chromium/structure	48	node-from	Said:Signup | Role:форма | Said:Email | Role:поле ввода | State:пусто
 chromium/structure	49	node	Said:Find | Role:ориентир: поиск
 chromium/structure	49	node-from	Said:Find | Role:ориентир: поиск
 chromium/structure	50	node	Said:Aria complementary | Role:ориентир: дополнительное содержимое
-chromium/structure	50	node-from	
+chromium/structure	50	node-from	Said:Aria complementary | Role:ориентир: дополнительное содержимое
 chromium/structure	51	node	Role:ориентир: баннер | Said:Aria banner
 chromium/structure	51	node-from	Said:Aria banner
 chromium/structure	54	node	Role:ориентир: информация о странице | Said:Aria contentinfo
@@ -1288,8 +1288,8 @@ chromium/structure	91	node	Role:цитата | Said:Quoted text
 chromium/structure	91	node-from	Said:Quoted text
 chromium/structure	96	node	Role:разделитель
 chromium/structure	96	node-from	Role:разделитель
-chromium/structure	97	node	Role:разделитель
-chromium/structure	97	node-from	Role:разделитель
+chromium/structure	97	node	Said:Aria separator | Role:разделитель
+chromium/structure	97	node-from	Said:Aria separator | Role:разделитель
 chromium/structure	98	node	Role:разделитель
 chromium/structure	98	node-from	Role:разделитель
 chromium/structure	99	node	Role:список из 3 элементов | Said:маркер One
@@ -1314,9 +1314,9 @@ chromium/structure	114	node	Role:список из 1 элемента | Said:м�
 chromium/structure	114	node-from	Said:маркер Explicit
 chromium/structure	115	node	Role:список из 1 элемента | Said:маркер Explicit
 chromium/structure	115	node-from	Said:маркер Explicit
-chromium/structure	117	node	Role:список из 2 элементов | Said:Aria item 2 of 10
+chromium/structure	117	node	Role:список | Said:Aria item 2 of 10
 chromium/structure	117	node-from	Said:Aria item 2 of 10
-chromium/structure	118	node	Role:список из 2 элементов | Said:Aria item 2 of 10
+chromium/structure	118	node	Role:список | Said:Aria item 2 of 10
 chromium/structure	118	node-from	Said:Aria item 2 of 10
 chromium/structure	120	node	Said:Aria item 3 of unknown
 chromium/structure	120	node-from	Said:Aria item 3 of unknown
@@ -1342,8 +1342,8 @@ chromium/structure	148	node	Role:ссылка | Said:1
 chromium/structure	148	node-from	Role:ссылка | Said:1
 chromium/structure	152	node	Said:Contents | Role:область
 chromium/structure	152	node-from	Said:Contents | Role:область
-chromium/structure	153	node	Role:разделитель
-chromium/structure	153	node-from	Role:разделитель
+chromium/structure	153	node	Said:Page 12 | Role:разделитель
+chromium/structure	153	node-from	Said:Page 12 | Role:разделитель
 chromium/structure	157	node	Said:Graphics symbol | Role:изображение
 chromium/structure	157	node-from	Said:Graphics symbol | Role:изображение
 chromium/structure	184	node	Role:кнопка | Said:Fallback token list
@@ -1480,8 +1480,8 @@ chromium/widgets	119	node	Said:Day | Role:счётчик
 chromium/widgets	119	node-from	Said:Day | Role:счётчик
 chromium/widgets	120	node	Said:Quantity | Role:счётчик | Said:3
 chromium/widgets	120	node-from	Said:Quantity | Role:счётчик | Said:3
-chromium/widgets	122	node	Role:разделитель
-chromium/widgets	122	node-from	Role:разделитель
+chromium/widgets	122	node	Said:Splitter | Role:разделитель
+chromium/widgets	122	node-from	Said:Splitter | Role:разделитель
 chromium/widgets	125	node	Role:разделитель
 chromium/widgets	125	node-from	Role:разделитель
 electron/signal-chat	4	node	Role:ориентир: навигация | Role:кнопка | Said:Menu
@@ -1496,9 +1496,9 @@ electron/signal-chat	20	node	Role:кнопка | Said:Compose new message
 electron/signal-chat	20	node-from	Role:кнопка | Said:Compose new message
 electron/signal-chat	22	node	Said:Chat actions | Role:кнопка | State:свёрнуто | State:подменю
 electron/signal-chat	22	node-from	Said:Chat actions | Role:кнопка | State:свёрнуто | State:подменю
-electron/signal-chat	23	node	Role:ориентир: навигация | Role:поле ввода | State:пусто
-electron/signal-chat	23	node-from	Role:поле ввода | State:пусто
-electron/signal-chat	25	node	Said:Search | Role:ориентир: навигация | Role:поле ввода | State:пусто
+electron/signal-chat	23	node	Role:ориентир: навигация | Said:Search | Role:поле ввода | State:пусто
+electron/signal-chat	23	node-from	Said:Search | Role:поле ввода | State:пусто
+electron/signal-chat	25	node	Role:ориентир: навигация | Said:Search | Role:поле ввода | State:пусто
 electron/signal-chat	25	node-from	Said:Search | Role:поле ввода | State:пусто
 electron/signal-chat	26	node	Said:Conversations | Role:таблица из 0 столбцов и 1 строки | Role:кнопка | Said:Alex Morgan, 2 unread, See you at 6, 10:42 | Role:кнопка | Said:Note to Self, Buy milk, 9:15 | Role:кнопка | Said:Family, 5 unread, Dinner on Sunday , Yesterday | Role:кнопка | Said:Priya Shah, Sent a photo, Yesterday | Role:кнопка | Said:Work chat, 1 unread, Standup moved to 10, Mon | Role:кнопка | Said:Sam Rivera, Thanks , Mon | Role:кнопка | Said:Book club, Chapter 7 next week, Sun | Role:кнопка | Said:Dana Lee, Call me when free, Oct 20
 electron/signal-chat	26	node-from	Said:Alex Morgan | Said:See you at 6 | Role:кнопка | Said:Note to Self, Buy milk, 9:15 | Role:кнопка | Said:Family, 5 unread, Dinner on Sunday , Yesterday | Role:кнопка | Said:Priya Shah, Sent a photo, Yesterday | Role:кнопка | Said:Work chat, 1 unread, Standup moved to 10, Mon | Role:кнопка | Said:Sam Rivera, Thanks , Mon | Role:кнопка | Said:Book club, Chapter 7 next week, Sun | Role:кнопка | Said:Dana Lee, Call me when free, Oct 20
@@ -1530,19 +1530,19 @@ electron/signal-chat	92	node	Role:кнопка | Said:Voice call
 electron/signal-chat	92	node-from	Role:кнопка | Said:Voice call
 electron/signal-chat	94	node	Said:More actions | Role:кнопка | State:свёрнуто | State:подменю
 electron/signal-chat	94	node-from	Said:More actions | Role:кнопка | State:свёрнуто | State:подменю
-electron/signal-chat	95	node	Role:ориентир: основное содержимое | Role:список из 10 элементов | Said:Alex Morgan | Said:Are we still on for tonight? | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Me | Said:Yes, see you at 6. | Role:изображение | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Alex Morgan | Said:Great. I booked the corner table. | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Role:кнопка | Said:1 reaction: thumbs up, from Me | Said:Alex Morgan | Said:Attached image, menu точка jpg | Role:изображение | Said:Photo of the menu | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Me | Said:Looks good, I will have the pasta. | Role:изображение | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Alex Morgan | Role:ссылка | Said:Menu - Corner Table | Said:https: косая черта косая черта example точка org косая черта menu Menu - Corner Table | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:2 unread messages | Said:Me | Said:Running a few minutes
-electron/signal-chat	95	node-from	Said:Alex Morgan | Said:Are we still on for tonight? | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Me | Said:Yes, see you at 6. | Role:изображение | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Alex Morgan | Said:Great. I booked the corner table. | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Role:кнопка | Said:1 reaction: thumbs up, from Me | Said:Alex Morgan | Said:Attached image, menu точка jpg | Role:изображение | Said:Photo of the menu | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Me | Said:Looks good, I will have the pasta. | Role:изображение | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Alex Morgan | Role:ссылка | Said:Menu - Corner Table | Said:https: косая черта косая черта example точка org косая черта menu Menu - Corner Table | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:2 unread messages | Said:Me | Said:Running a few minutes
-electron/signal-chat	97	node	Role:ориентир: основное содержимое | Role:список из 10 элементов | Said:Alex Morgan
-electron/signal-chat	97	node-from	Said:Alex Morgan
-electron/signal-chat	98	node	Role:ориентир: основное содержимое | Role:список из 10 элементов | Said:Alex Morgan
-electron/signal-chat	98	node-from	Said:Alex Morgan
-electron/signal-chat	99	node	
-electron/signal-chat	99	node-from	
-electron/signal-chat	100	node	Role:разделитель
-electron/signal-chat	100	node-from	Role:разделитель
-electron/signal-chat	101	node	Role:ориентир: основное содержимое | Role:список из 10 элементов | Said:Alex Morgan | Said:Are we still on for tonight? | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message
+electron/signal-chat	95	node	Role:ориентир: основное содержимое | Role:список из 10 элементов | Said:Today | Role:разделитель | Said:Alex Morgan | Said:Are we still on for tonight? | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Me | Said:Yes, see you at 6. | Role:изображение | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Alex Morgan | Said:Great. I booked the corner table. | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Role:кнопка | Said:1 reaction: thumbs up, from Me | Said:Alex Morgan | Said:Attached image, menu точка jpg | Role:изображение | Said:Photo of the menu | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Me | Said:Looks good, I will have the pasta. | Role:изображение | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Alex Morgan | Role:ссылка | Said:Menu - Corner Table | Said:https: косая черта косая черта example точка org косая черта menu Menu - Corner Table | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:2 unread messages | Said:Me | Said:Running a few mi
+electron/signal-chat	95	node-from	Said:Today | Role:разделитель | Said:Alex Morgan | Said:Are we still on for tonight? | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Me | Said:Yes, see you at 6. | Role:изображение | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Alex Morgan | Said:Great. I booked the corner table. | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Role:кнопка | Said:1 reaction: thumbs up, from Me | Said:Alex Morgan | Said:Attached image, menu точка jpg | Role:изображение | Said:Photo of the menu | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Me | Said:Looks good, I will have the pasta. | Role:изображение | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Alex Morgan | Role:ссылка | Said:Menu - Corner Table | Said:https: косая черта косая черта example точка org косая черта menu Menu - Corner Table | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:2 unread messages | Said:Me | Said:Running a few mi
+electron/signal-chat	97	node	Role:ориентир: основное содержимое | Role:список из 10 элементов | Said:Today | Role:разделитель
+electron/signal-chat	97	node-from	Said:Today | Role:разделитель
+electron/signal-chat	98	node	Role:ориентир: основное содержимое | Role:список из 10 элементов | Said:Today | Role:разделитель
+electron/signal-chat	98	node-from	Said:Today | Role:разделитель
+electron/signal-chat	99	node	Role:ориентир: основное содержимое | Role:список из 10 элементов | Said:Today | Role:разделитель
+electron/signal-chat	99	node-from	Said:Today | Role:разделитель
+electron/signal-chat	100	node	Role:ориентир: основное содержимое | Role:список из 10 элементов | Said:Today | Role:разделитель
+electron/signal-chat	100	node-from	Said:Today | Role:разделитель
+electron/signal-chat	101	node	Said:Alex Morgan | Said:Are we still on for tonight? | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message
 electron/signal-chat	101	node-from	Said:Alex Morgan | Said:Are we still on for tonight? | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message
-electron/signal-chat	102	node	Role:статья | Role:ориентир: основное содержимое | Role:список из 10 элементов | Said:Alex Morgan | Said:Are we still on for tonight? | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message
+electron/signal-chat	102	node	Role:статья | Said:Alex Morgan | Said:Are we still on for tonight? | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message
 electron/signal-chat	102	node-from	Role:статья | Said:Alex Morgan | Said:Are we still on for tonight? | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message
 electron/signal-chat	110	node	Role:кнопка | Said:React to message
 electron/signal-chat	110	node-from	Role:кнопка | Said:react
@@ -1644,9 +1644,9 @@ electron/signal-compose	20	node	Role:кнопка | Said:Compose new message
 electron/signal-compose	20	node-from	Role:кнопка | Said:Compose new message
 electron/signal-compose	22	node	Said:Chat actions | Role:кнопка | State:свёрнуто | State:подменю
 electron/signal-compose	22	node-from	Said:Chat actions | Role:кнопка | State:свёрнуто | State:подменю
-electron/signal-compose	23	node	Role:ориентир: навигация | Role:поле ввода | State:пусто
-electron/signal-compose	23	node-from	Role:поле ввода | State:пусто
-electron/signal-compose	25	node	Said:Search | Role:ориентир: навигация | Role:поле ввода | State:пусто
+electron/signal-compose	23	node	Role:ориентир: навигация | Said:Search | Role:поле ввода | State:пусто
+electron/signal-compose	23	node-from	Said:Search | Role:поле ввода | State:пусто
+electron/signal-compose	25	node	Role:ориентир: навигация | Said:Search | Role:поле ввода | State:пусто
 electron/signal-compose	25	node-from	Said:Search | Role:поле ввода | State:пусто
 electron/signal-compose	26	node	Said:Conversations | Role:таблица из 0 столбцов и 1 строки | Role:кнопка | Said:Alex Morgan, 2 unread, See you at 6, 10:42 | Role:кнопка | Said:Note to Self, Buy milk, 9:15 | Role:кнопка | Said:Family, 5 unread, Dinner on Sunday , Yesterday | Role:кнопка | Said:Priya Shah, Sent a photo, Yesterday | Role:кнопка | Said:Work chat, 1 unread, Standup moved to 10, Mon | Role:кнопка | Said:Sam Rivera, Thanks , Mon | Role:кнопка | Said:Book club, Chapter 7 next week, Sun | Role:кнопка | Said:Dana Lee, Call me when free, Oct 20
 electron/signal-compose	26	node-from	Said:Alex Morgan | Said:See you at 6 | Role:кнопка | Said:Note to Self, Buy milk, 9:15 | Role:кнопка | Said:Family, 5 unread, Dinner on Sunday , Yesterday | Role:кнопка | Said:Priya Shah, Sent a photo, Yesterday | Role:кнопка | Said:Work chat, 1 unread, Standup moved to 10, Mon | Role:кнопка | Said:Sam Rivera, Thanks , Mon | Role:кнопка | Said:Book club, Chapter 7 next week, Sun | Role:кнопка | Said:Dana Lee, Call me when free, Oct 20
@@ -1678,19 +1678,19 @@ electron/signal-compose	92	node	Role:кнопка | Said:Voice call
 electron/signal-compose	92	node-from	Role:кнопка | Said:Voice call
 electron/signal-compose	94	node	Said:More actions | Role:кнопка | State:свёрнуто | State:подменю
 electron/signal-compose	94	node-from	Said:More actions | Role:кнопка | State:свёрнуто | State:подменю
-electron/signal-compose	95	node	Role:ориентир: основное содержимое | Role:список из 10 элементов | Said:Alex Morgan | Said:Are we still on for tonight? | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Me | Said:Yes, see you at 6. | Role:изображение | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Alex Morgan | Said:Great. I booked the corner table. | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Role:кнопка | Said:1 reaction: thumbs up, from Me | Said:Alex Morgan | Said:Attached image, menu точка jpg | Role:изображение | Said:Photo of the menu | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Me | Said:Looks good, I will have the pasta. | Role:изображение | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Alex Morgan | Role:ссылка | Said:Menu - Corner Table | Said:https: косая черта косая черта example точка org косая черта menu Menu - Corner Table | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:2 unread messages | Said:Me | Said:Running a few minutes
-electron/signal-compose	95	node-from	Said:Alex Morgan | Said:Are we still on for tonight? | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Me | Said:Yes, see you at 6. | Role:изображение | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Alex Morgan | Said:Great. I booked the corner table. | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Role:кнопка | Said:1 reaction: thumbs up, from Me | Said:Alex Morgan | Said:Attached image, menu точка jpg | Role:изображение | Said:Photo of the menu | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Me | Said:Looks good, I will have the pasta. | Role:изображение | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Alex Morgan | Role:ссылка | Said:Menu - Corner Table | Said:https: косая черта косая черта example точка org косая черта menu Menu - Corner Table | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:2 unread messages | Said:Me | Said:Running a few minutes
-electron/signal-compose	97	node	Role:ориентир: основное содержимое | Role:список из 10 элементов | Said:Alex Morgan
-electron/signal-compose	97	node-from	Said:Alex Morgan
-electron/signal-compose	98	node	Role:ориентир: основное содержимое | Role:список из 10 элементов | Said:Alex Morgan
-electron/signal-compose	98	node-from	Said:Alex Morgan
-electron/signal-compose	99	node	
-electron/signal-compose	99	node-from	
-electron/signal-compose	100	node	Role:разделитель
-electron/signal-compose	100	node-from	Role:разделитель
-electron/signal-compose	101	node	Role:ориентир: основное содержимое | Role:список из 10 элементов | Said:Alex Morgan | Said:Are we still on for tonight? | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message
+electron/signal-compose	95	node	Role:ориентир: основное содержимое | Role:список из 10 элементов | Said:Today | Role:разделитель | Said:Alex Morgan | Said:Are we still on for tonight? | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Me | Said:Yes, see you at 6. | Role:изображение | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Alex Morgan | Said:Great. I booked the corner table. | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Role:кнопка | Said:1 reaction: thumbs up, from Me | Said:Alex Morgan | Said:Attached image, menu точка jpg | Role:изображение | Said:Photo of the menu | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Me | Said:Looks good, I will have the pasta. | Role:изображение | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Alex Morgan | Role:ссылка | Said:Menu - Corner Table | Said:https: косая черта косая черта example точка org косая черта menu Menu - Corner Table | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:2 unread messages | Said:Me | Said:Running a few mi
+electron/signal-compose	95	node-from	Said:Today | Role:разделитель | Said:Alex Morgan | Said:Are we still on for tonight? | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Me | Said:Yes, see you at 6. | Role:изображение | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Alex Morgan | Said:Great. I booked the corner table. | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Role:кнопка | Said:1 reaction: thumbs up, from Me | Said:Alex Morgan | Said:Attached image, menu точка jpg | Role:изображение | Said:Photo of the menu | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Me | Said:Looks good, I will have the pasta. | Role:изображение | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:Alex Morgan | Role:ссылка | Said:Menu - Corner Table | Said:https: косая черта косая черта example точка org косая черта menu Menu - Corner Table | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message | Said:2 unread messages | Said:Me | Said:Running a few mi
+electron/signal-compose	97	node	Role:ориентир: основное содержимое | Role:список из 10 элементов | Said:Today | Role:разделитель
+electron/signal-compose	97	node-from	Said:Today | Role:разделитель
+electron/signal-compose	98	node	Role:ориентир: основное содержимое | Role:список из 10 элементов | Said:Today | Role:разделитель
+electron/signal-compose	98	node-from	Said:Today | Role:разделитель
+electron/signal-compose	99	node	Role:ориентир: основное содержимое | Role:список из 10 элементов | Said:Today | Role:разделитель
+electron/signal-compose	99	node-from	Said:Today | Role:разделитель
+electron/signal-compose	100	node	Role:ориентир: основное содержимое | Role:список из 10 элементов | Said:Today | Role:разделитель
+electron/signal-compose	100	node-from	Said:Today | Role:разделитель
+electron/signal-compose	101	node	Said:Alex Morgan | Said:Are we still on for tonight? | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message
 electron/signal-compose	101	node-from	Said:Alex Morgan | Said:Are we still on for tonight? | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message
-electron/signal-compose	102	node	Role:статья | Role:ориентир: основное содержимое | Role:список из 10 элементов | Said:Alex Morgan | Said:Are we still on for tonight? | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message
+electron/signal-compose	102	node	Role:статья | Said:Alex Morgan | Said:Are we still on for tonight? | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message
 electron/signal-compose	102	node-from	Role:статья | Said:Alex Morgan | Said:Are we still on for tonight? | Role:кнопка | Said:React to message | Role:кнопка | Said:Reply to message
 electron/signal-compose	110	node	Role:кнопка | Said:React to message
 electron/signal-compose	110	node-from	Role:кнопка | Said:react
@@ -1792,9 +1792,9 @@ electron/signal-conversations	20	node	Role:кнопка | Said:Compose new messa
 electron/signal-conversations	20	node-from	Role:кнопка | Said:Compose new message
 electron/signal-conversations	22	node	Said:Chat actions | Role:кнопка | State:свёрнуто | State:подменю
 electron/signal-conversations	22	node-from	Said:Chat actions | Role:кнопка | State:свёрнуто | State:подменю
-electron/signal-conversations	23	node	Role:ориентир: навигация | Role:поле ввода | State:пусто
-electron/signal-conversations	23	node-from	Role:поле ввода | State:пусто
-electron/signal-conversations	25	node	Said:Search | Role:ориентир: навигация | Role:поле ввода | State:пусто
+electron/signal-conversations	23	node	Role:ориентир: навигация | Said:Search | Role:поле ввода | State:пусто
+electron/signal-conversations	23	node-from	Said:Search | Role:поле ввода | State:пусто
+electron/signal-conversations	25	node	Role:ориентир: навигация | Said:Search | Role:поле ввода | State:пусто
 electron/signal-conversations	25	node-from	Said:Search | Role:поле ввода | State:пусто
 electron/signal-conversations	26	node	Said:Conversations | Role:таблица из 0 столбцов и 1 строки | Role:кнопка | Said:Alex Morgan, 2 unread, See you at 6, 10:42 | Role:кнопка | Said:Note to Self, Buy milk, 9:15 | Role:кнопка | Said:Family, 5 unread, Dinner on Sunday , Yesterday | Role:кнопка | Said:Priya Shah, Sent a photo, Yesterday | Role:кнопка | Said:Work chat, 1 unread, Standup moved to 10, Mon | Role:кнопка | Said:Sam Rivera, Thanks , Mon | Role:кнопка | Said:Book club, Chapter 7 next week, Sun | Role:кнопка | Said:Dana Lee, Call me when free, Oct 20
 electron/signal-conversations	26	node-from	Said:Alex Morgan | Said:See you at 6 | Role:кнопка | Said:Note to Self, Buy milk, 9:15 | Role:кнопка | Said:Family, 5 unread, Dinner on Sunday , Yesterday | Role:кнопка | Said:Priya Shah, Sent a photo, Yesterday | Role:кнопка | Said:Work chat, 1 unread, Standup moved to 10, Mon | Role:кнопка | Said:Sam Rivera, Thanks , Mon | Role:кнопка | Said:Book club, Chapter 7 next week, Sun | Role:кнопка | Said:Dana Lee, Call me when free, Oct 20
@@ -1830,9 +1830,9 @@ electron/signal-search	20	node	Role:кнопка | Said:Compose new message
 electron/signal-search	20	node-from	Role:кнопка | Said:Compose new message
 electron/signal-search	22	node	Said:Chat actions | Role:кнопка | State:свёрнуто | State:подменю
 electron/signal-search	22	node-from	Said:Chat actions | Role:кнопка | State:свёрнуто | State:подменю
-electron/signal-search	23	node	Role:ориентир: навигация | Role:поле ввода | Said:dinner
-electron/signal-search	23	node-from	Role:поле ввода | Said:dinner
-electron/signal-search	25	node	Said:Search | Role:ориентир: навигация | Role:поле ввода | Said:dinner
+electron/signal-search	23	node	Role:ориентир: навигация | Said:Search | Role:поле ввода | Said:dinner
+electron/signal-search	23	node-from	Said:Search | Role:поле ввода | Said:dinner
+electron/signal-search	25	node	Role:ориентир: навигация | Said:Search | Role:поле ввода | Said:dinner
 electron/signal-search	25	node-from	Said:Search | Role:поле ввода | Said:dinner
 electron/signal-search	27	node	Role:заголовок уровня 2 | Said:Contacts | Said:Familygroup | Said:Dana Leecontact | Role:заголовок уровня 2 | Said:Messages | Said:Alex Morgan | Said:Dinner on Sunday? | Said:Note to Self | Said:Dinner was great | Said:Family | Said:Who cooks dinner?
 electron/signal-search	27	node-from	Said:Contacts | Said:Familygroup | Said:Dana Leecontact | Role:заголовок уровня 2 | Said:Messages | Said:Alex Morgan | Said:Dinner on Sunday? | Said:Note to Self | Said:Dinner was great | Said:Family | Said:Who cooks dinner?
@@ -2040,9 +2040,9 @@ firefox/composite	103	node	Role:кнопка | Said:Yes
 firefox/composite	103	node-from	Role:кнопка | Said:Yes
 firefox/composite	105	node	Role:диалог | Said:Native dialog text
 firefox/composite	105	node-from	Said:Native dialog text
-firefox/composite	109	node	Role:статья | Role:заголовок уровня 3 | Said:First story | Said:Body
+firefox/composite	109	node	Role:статья | Role:список | Role:заголовок уровня 3 | Said:First story | Said:Body
 firefox/composite	109	node-from	Role:статья | Said:First story | Said:Body
-firefox/composite	110	node	Role:заголовок уровня 3 | Said:First story
+firefox/composite	110	node	Role:список | Role:заголовок уровня 3 | Said:First story
 firefox/composite	110	node-from	Role:заголовок уровня 3 | Said:First story
 firefox/composite	114	node	Role:статья | Role:заголовок уровня 3 | Said:Second story | Said:Body
 firefox/composite	114	node-from	Role:статья | Said:Second story | Said:Body
@@ -2120,16 +2120,16 @@ firefox/exotic-date	1	node	Role:ориентир: основное содерж�
 firefox/exotic-date	1	node-from	Said:Exotic input date
 firefox/exotic-date	2	node	Role:ориентир: основное содержимое | Role:заголовок уровня 1 | Said:Exotic input date
 firefox/exotic-date	2	node-from	Role:заголовок уровня 1 | Said:Exotic input date
-firefox/exotic-date	7	node	Said:Date of birth | Role:счётчик | Said:10 | Said:косая черта | Said:косая черта
-firefox/exotic-date	7	node-from	Said:Date of birth | Role:счётчик | Said:10 | Said:косая черта | Said:косая черта
+firefox/exotic-date	7	node	Said:Date of birth | Said:Month | Role:счётчик | Said:10 | Said:косая черта | Said:косая черта
+firefox/exotic-date	7	node-from	Said:Date of birth | Said:Month | Role:счётчик | Said:10 | Said:косая черта | Said:косая черта
 firefox/exotic-date	8	node	Said:Month | Role:счётчик | Said:10
 firefox/exotic-date	8	node-from	Said:Month | Role:счётчик | Said:10
 firefox/exotic-datetime	1	node	Role:ориентир: основное содержимое | Role:заголовок уровня 1 | Said:Exotic input datetime-local
 firefox/exotic-datetime	1	node-from	Said:Exotic input datetime-local
 firefox/exotic-datetime	2	node	Role:ориентир: основное содержимое | Role:заголовок уровня 1 | Said:Exotic input datetime-local
 firefox/exotic-datetime	2	node-from	Role:заголовок уровня 1 | Said:Exotic input datetime-local
-firefox/exotic-datetime	7	node	Said:Departure | Role:счётчик | Said:10 | Said:косая черта | Said:косая черта | Said:, | Said::
-firefox/exotic-datetime	7	node-from	Said:Departure | Role:счётчик | Said:10 | Said:косая черта | Said:косая черта | Said:, | Said::
+firefox/exotic-datetime	7	node	Said:Departure | Said:Month | Role:счётчик | Said:10 | Said:косая черта | Said:косая черта | Said:, | Said::
+firefox/exotic-datetime	7	node-from	Said:Departure | Said:Month | Role:счётчик | Said:10 | Said:косая черта | Said:косая черта | Said:, | Said::
 firefox/exotic-datetime	8	node	Said:Month | Role:счётчик | Said:10
 firefox/exotic-datetime	8	node-from	Said:Month | Role:счётчик | Said:10
 firefox/exotic-file	1	node	Role:ориентир: основное содержимое | Role:заголовок уровня 1 | Said:Exotic input file
@@ -2156,8 +2156,8 @@ firefox/forms	1	node	Role:ориентир: основное содержимо�
 firefox/forms	1	node-from	Said:Forms and names
 firefox/forms	2	node	Role:ориентир: основное содержимое | Role:заголовок уровня 1 | Said:Forms and names
 firefox/forms	2	node-from	Role:заголовок уровня 1 | Said:Forms and names
-firefox/forms	4	node	Said:Contact | Role:форма | Said:First name | Role:поле ввода | Said:Ada | Role:поле ввода | State:пусто | Said:Email address | Role:поле ввода | State:пусто | Role:поле ввода | State:пусто | Role:поле ввода | State:пусто | Role:поле ввода | State:пусто | Said:Wrapped label | Role:поле ввода | State:пусто | Role:поле ввода | State:пусто | Role:поле ввода | State:обязательное | State:неверный ввод | State:пусто | Role:поле ввода | State:обязательное | State:пусто | Role:поле ввода | State:только чтение | Said:Locked | Role:поле ввода | State:недоступно | Said:Off | Role:поле ввода | State:пусто | Role:поле ввода | State:неверный ввод | State:пусто | Role:поле ввода | State:неверный ввод | State:пусто | Role:поле ввода | State:неверный ввод | State:пусто | Role:поле ввода | State:неверный ввод | State:пусто | Said:Must be a number | Role:поле ввода | State:пусто | Said:Use your legal name | Role:поле ввода | State:пусто | Role:поле ввода пароля | State:пусто | Role:поле ввода | State:пусто
-firefox/forms	4	node-from	Said:Contact | Role:форма | Said:First name | Role:поле ввода | Said:Ada | Role:поле ввода | State:пусто | Said:Email address | Role:поле ввода | State:пусто | Role:поле ввода | State:пусто | Role:поле ввода | State:пусто | Role:поле ввода | State:пусто | Said:Wrapped label | Role:поле ввода | State:пусто | Role:поле ввода | State:пусто | Role:поле ввода | State:обязательное | State:неверный ввод | State:пусто | Role:поле ввода | State:обязательное | State:пусто | Role:поле ввода | State:только чтение | Said:Locked | Role:поле ввода | State:недоступно | Said:Off | Role:поле ввода | State:пусто | Role:поле ввода | State:неверный ввод | State:пусто | Role:поле ввода | State:неверный ввод | State:пусто | Role:поле ввода | State:неверный ввод | State:пусто | Role:поле ввода | State:неверный ввод | State:пусто | Said:Must be a number | Role:поле ввода | State:пусто | Said:Use your legal name | Role:поле ввода | State:пусто | Role:поле ввода пароля | State:пусто | Role:поле ввода | State:пусто
+firefox/forms	4	node	Said:Contact | Role:форма | Said:First name | Role:поле ввода | Said:Ada | Said:Last name | Role:поле ввода | State:пусто | Said:Email address | Role:поле ввода | State:пусто | Said:Nickname | Role:поле ввода | State:пусто | Said:Search terms | Role:поле ввода | State:пусто | Said:Real name | Role:поле ввода | State:пусто | Said:Wrapped label | Role:поле ввода | State:пусто | Role:поле ввода | State:пусто | Said:Required field | Role:поле ввода | State:обязательное | State:неверный ввод | State:пусто | Said:Aria required | Role:поле ввода | State:обязательное | State:пусто | Said:Read only | Role:поле ввода | State:только чтение | Said:Locked | Said:Disabled field | Role:поле ввода | State:недоступно | Said:Off | Said:Aria readonly | Role:поле ввода | State:пусто | Said:Invalid true | Role:поле ввода | State:неверный ввод | State:пусто | Said:Invalid spelling | Role:поле ввода | State:неверный ввод | State:пусто | Said:Invalid grammar | Role:поле ввода | State:неверный ввод | State:пусто | Said:With error message | Role:поле ввода | State:неверный ввод | State:пусто | Said:Must be a number | Said:With description | Role:поле ввода | State:пусто | Said:Use your legal name | Said:aria-description | Role:поле ввода | State:пусто | Said:Password | Role:поле ввода пароля | State:пусто | Said:Search native | Role:поле ввода | State:пусто
+firefox/forms	4	node-from	Said:Contact | Role:форма | Said:First name | Role:поле ввода | Said:Ada | Said:Last name | Role:поле ввода | State:пусто | Said:Email address | Role:поле ввода | State:пусто | Said:Nickname | Role:поле ввода | State:пусто | Said:Search terms | Role:поле ввода | State:пусто | Said:Real name | Role:поле ввода | State:пусто | Said:Wrapped label | Role:поле ввода | State:пусто | Role:поле ввода | State:пусто | Said:Required field | Role:поле ввода | State:обязательное | State:неверный ввод | State:пусто | Said:Aria required | Role:поле ввода | State:обязательное | State:пусто | Said:Read only | Role:поле ввода | State:только чтение | Said:Locked | Said:Disabled field | Role:поле ввода | State:недоступно | Said:Off | Said:Aria readonly | Role:поле ввода | State:пусто | Said:Invalid true | Role:поле ввода | State:неверный ввод | State:пусто | Said:Invalid spelling | Role:поле ввода | State:неверный ввод | State:пусто | Said:Invalid grammar | Role:поле ввода | State:неверный ввод | State:пусто | Said:With error message | Role:поле ввода | State:неверный ввод | State:пусто | Said:Must be a number | Said:With description | Role:поле ввода | State:пусто | Said:Use your legal name | Said:aria-description | Role:поле ввода | State:пусто | Said:Password | Role:поле ввода пароля | State:пусто | Said:Search native | Role:поле ввода | State:пусто
 firefox/forms	7	node	Said:First name | Role:поле ввода | Said:Ada
 firefox/forms	7	node-from	Said:First name | Role:поле ввода | Said:Ada
 firefox/forms	10	node	Said:Last name | Role:поле ввода | State:пусто
@@ -2225,7 +2225,7 @@ firefox/forms	88	node-from	Role:список из 2 элементов | Said:Re
 firefox/forms	90	node	Said:Green
 firefox/forms	90	node-from	Said:Green
 firefox/forms	93	node	Said:Datalist input | Role:комбинированный список
-firefox/forms	93	node-from	Said:Datalist input | Role:вне списка | Role:комбинированный список
+firefox/forms	93	node-from	Role:вне списка | Said:Datalist input | Role:комбинированный список
 firefox/forms	94	node	Role:список из 3 элементов | Said:маркер Alpha
 firefox/forms	94	node-from	Said:маркер Alpha
 firefox/forms	95	node	Role:список из 3 элементов | Said:маркер Alpha
@@ -2248,9 +2248,9 @@ firefox/forms	109	node	Role:список из 2 элементов | Said:мар
 firefox/forms	109	node-from	Said:маркер Checked option
 firefox/forms	111	node	Said:маркер Unchecked option
 firefox/forms	111	node-from	Said:маркер Unchecked option
-firefox/forms	113	node	Role:список из 0 элементов | Said:Fruits | Role:группа | Said:Pear
+firefox/forms	113	node	Role:список из 2 элементов | Said:Fruits | Role:группа | Said:Pear
 firefox/forms	113	node-from	Said:Pear
-firefox/forms	115	node	Role:список из 0 элементов | Said:Fruits | Role:группа | Said:Pear
+firefox/forms	115	node	Role:список из 2 элементов | Said:Fruits | Role:группа | Said:Pear
 firefox/forms	115	node-from	Said:Pear
 firefox/forms	117	node	Said:Plum
 firefox/forms	117	node-from	Said:Plum
@@ -2266,14 +2266,14 @@ firefox/forms	133	node	Role:кнопка | Said:Submit
 firefox/forms	133	node-from	Role:кнопка | Said:Submit
 firefox/forms	136	node	Role:кнопка | Said:With described-by | Description:Use your legal name
 firefox/forms	136	node-from	Role:кнопка | Said:With described-by | Description:Use your legal name
-firefox/forms	138	node	Role:поле ввода | State:пусто
-firefox/forms	138	node-from	Role:поле ввода | State:пусто
+firefox/forms	138	node	Said:In unnamed form | Role:поле ввода | State:пусто
+firefox/forms	138	node-from	Said:In unnamed form | Role:поле ввода | State:пусто
 firefox/forms	139	node	Said:In unnamed form | Role:поле ввода | State:пусто
 firefox/forms	139	node-from	Said:In unnamed form | Role:поле ввода | State:пусто
-firefox/forms	140	node	Said:Site search | Role:ориентир: поиск | Role:поле ввода | State:пусто
-firefox/forms	140	node-from	Said:Site search | Role:ориентир: поиск | Role:поле ввода | State:пусто
-firefox/forms	141	node	Said:Query | Said:Site search | Role:ориентир: поиск | Role:поле ввода | State:пусто
-firefox/forms	141	node-from	Said:Query | Said:Site search | Role:ориентир: поиск | Role:поле ввода | State:пусто
+firefox/forms	140	node	Said:Site search | Role:ориентир: поиск | Said:Query | Role:поле ввода | State:пусто
+firefox/forms	140	node-from	Said:Site search | Role:ориентир: поиск | Said:Query | Role:поле ввода | State:пусто
+firefox/forms	141	node	Said:Site search | Role:ориентир: поиск | Said:Query | Role:поле ввода | State:пусто
+firefox/forms	141	node-from	Said:Site search | Role:ориентир: поиск | Said:Query | Role:поле ввода | State:пусто
 firefox/m8-chatlist	1	node	Role:ориентир: баннер | Role:кнопка | Said:Account menu | Role:кнопка | Said:Re-render same | Role:кнопка | Said:Re-render bump | Role:кнопка | Said:Re-render insert | Role:кнопка | Said:Re-render drop | Role:кнопка | Said:Re-render focused | Role:кнопка | Said:Retitle later | Role:кнопка-переключатель | State:не нажато | Said:Silence | Role:кнопка | Said:Delete
 firefox/m8-chatlist	1	node-from	Role:кнопка | Said:Account menu | Role:кнопка | Said:Re-render same | Role:кнопка | Said:Re-render bump | Role:кнопка | Said:Re-render insert | Role:кнопка | Said:Re-render drop | Role:кнопка | Said:Re-render focused | Role:кнопка | Said:Retitle later | Role:кнопка-переключатель | State:не нажато | Said:Silence | Role:кнопка | Said:Delete
 firefox/m8-chatlist	2	node	Role:ориентир: баннер | Role:кнопка | Said:Account menu
@@ -2477,10 +2477,10 @@ firefox/m8-iframes	68	node	Role:фрейм | Said:about:srcdoc | Said:Untitled f
 firefox/m8-iframes	68	node-from	Role:фрейм | Said:about:srcdoc | Said:Untitled frame text.
 firefox/m8-iframes	73	node	Role:фрейм | Said:Empty frame
 firefox/m8-iframes	73	node-from	Role:фрейм | Said:Empty frame
-firefox/m8-iframes	76	node	Role:фрейм | Said:Missing frame | Role:заголовок уровня 1 | Said:File not found | Said:Firefox can’t find the file at | Said:косая черта www косая черта a11y косая черта точка claude косая черта worktrees косая черта agent-a2c0f8aaf369d5a83 косая черта tests косая черта web косая черта m8 косая черта pages косая черта frames косая черта does-not-exist точка html | Said:точка It either doesn’t exist or the path is incorrect. | Role:заголовок уровня 3 | Said:What can you do about it? | Said:If you typed the address manually, check for capitalization mistakes or typos in the file name or path. If you followed a saved bookmark or link, the file may have been moved, ren
-firefox/m8-iframes	76	node-from	Role:фрейм | Said:Missing frame | Said:File not found | Said:Firefox can’t find the file at | Said:косая черта www косая черта a11y косая черта точка claude косая черта worktrees косая черта agent-a2c0f8aaf369d5a83 косая черта tests косая черта web косая черта m8 косая черта pages косая черта frames косая черта does-not-exist точка html | Said:точка It either doesn’t exist or the path is incorrect. | Role:заголовок уровня 3 | Said:What can you do about it? | Said:If you typed the address manually, check for capitalization mistakes or typos in the file name or path. If you followed a saved bookmark or link, the file may have been moved, ren
-firefox/m8-iframes	78	node	Role:статья | Role:заголовок уровня 1 | Said:File not found | Said:Firefox can’t find the file at | Said:косая черта www косая черта a11y косая черта точка claude косая черта worktrees косая черта agent-a2c0f8aaf369d5a83 косая черта tests косая черта web косая черта m8 косая черта pages косая черта frames косая черта does-not-exist точка html | Said:точка It either doesn’t exist or the path is incorrect. | Role:заголовок уровня 3 | Said:What can you do about it? | Said:If you typed the address manually, check for capitalization mistakes or typos in the file name or path. If you followed a saved bookmark or link, the file may have been moved, ren | Description:Firefox can’t find the file at <repo>/.claude/worktrees/agent-a2c0f8aaf369d5a83/tests/web/m8/pages/frames/does-not-exist.html. It either doesn’t exist or the path is incorrect. If you typed the address manually, check for capitalization mistakes or typos in the file name or path. If you followed a saved bookmark or link, the file may have been moved, renamed, or deleted since it was saved. Try locating it using your file manager or a recent search.
-firefox/m8-iframes	78	node-from	Role:статья | Said:File not found | Said:Firefox can’t find the file at | Said:косая черта www косая черта a11y косая черта точка claude косая черта worktrees косая черта agent-a2c0f8aaf369d5a83 косая черта tests косая черта web косая черта m8 косая черта pages косая черта frames косая черта does-not-exist точка html | Said:точка It either doesn’t exist or the path is incorrect. | Role:заголовок уровня 3 | Said:What can you do about it? | Said:If you typed the address manually, check for capitalization mistakes or typos in the file name or path. If you followed a saved bookmark or link, the file may have been moved, ren | Description:Firefox can’t find the file at <repo>/.claude/worktrees/agent-a2c0f8aaf369d5a83/tests/web/m8/pages/frames/does-not-exist.html. It either doesn’t exist or the path is incorrect. If you typed the address manually, check for capitalization mistakes or typos in the file name or path. If you followed a saved bookmark or link, the file may have been moved, renamed, or deleted since it was saved. Try locating it using your file manager or a recent search.
+firefox/m8-iframes	76	node	Role:фрейм | Said:Missing frame | Role:заголовок уровня 1 | Said:File not found | Said:Firefox can’t find the file at | Said:косая черта tmp косая черта gorca косая черта tests косая черта web косая черта m8 косая черта pages косая черта frames косая черта does-not-exist точка html | Said:точка It either doesn’t exist or the path is incorrect. | Role:заголовок уровня 3 | Said:What can you do about it? | Said:If you typed the address manually, check for capitalization mistakes or typos in the file name or path. If you followed a saved bookmark or link, the file may have been moved, renamed, or deleted since it was saved. Try
+firefox/m8-iframes	76	node-from	Role:фрейм | Said:Missing frame | Said:File not found | Said:Firefox can’t find the file at | Said:косая черта tmp косая черта gorca косая черта tests косая черта web косая черта m8 косая черта pages косая черта frames косая черта does-not-exist точка html | Said:точка It either doesn’t exist or the path is incorrect. | Role:заголовок уровня 3 | Said:What can you do about it? | Said:If you typed the address manually, check for capitalization mistakes or typos in the file name or path. If you followed a saved bookmark or link, the file may have been moved, renamed, or deleted since it was saved. Try
+firefox/m8-iframes	78	node	Role:статья | Role:заголовок уровня 1 | Said:File not found | Said:Firefox can’t find the file at | Said:косая черта tmp косая черта gorca косая черта tests косая черта web косая черта m8 косая черта pages косая черта frames косая черта does-not-exist точка html | Said:точка It either doesn’t exist or the path is incorrect. | Role:заголовок уровня 3 | Said:What can you do about it? | Said:If you typed the address manually, check for capitalization mistakes or typos in the file name or path. If you followed a saved bookmark or link, the file may have been moved, renamed, or deleted since it was saved. Try | Description:Firefox can’t find the file at /tmp/gorca/tests/web/m8/pages/frames/does-not-exist.html. It either doesn’t exist or the path is incorrect. If you typed the address manually, check for capitalization mistakes or typos in the file name or path. If you followed a saved bookmark or link, the file may have been moved, renamed, or deleted since it was saved. Try locating it using your file manager or a recent search.
+firefox/m8-iframes	78	node-from	Role:статья | Said:File not found | Said:Firefox can’t find the file at | Said:косая черта tmp косая черта gorca косая черта tests косая черта web косая черта m8 косая черта pages косая черта frames косая черта does-not-exist точка html | Said:точка It either doesn’t exist or the path is incorrect. | Role:заголовок уровня 3 | Said:What can you do about it? | Said:If you typed the address manually, check for capitalization mistakes or typos in the file name or path. If you followed a saved bookmark or link, the file may have been moved, renamed, or deleted since it was saved. Try | Description:Firefox can’t find the file at /tmp/gorca/tests/web/m8/pages/frames/does-not-exist.html. It either doesn’t exist or the path is incorrect. If you typed the address manually, check for capitalization mistakes or typos in the file name or path. If you followed a saved bookmark or link, the file may have been moved, renamed, or deleted since it was saved. Try locating it using your file manager or a recent search.
 firefox/m8-iframes	80	node	Role:заголовок уровня 1 | Said:File not found
 firefox/m8-iframes	80	node-from	Role:заголовок уровня 1 | Said:File not found
 firefox/m8-iframes	87	node	Role:заголовок уровня 3 | Said:What can you do about it?
@@ -2588,26 +2588,26 @@ firefox/m8-live	40	node	Role:кнопка | Said:Run new region
 firefox/m8-live	40	node-from	Role:кнопка | Said:Run new region
 firefox/m8-live	43	node	Role:кнопка | Said:Run hidden
 firefox/m8-live	43	node-from	Role:кнопка | Said:Run hidden
-firefox/m8-live	45	node	
-firefox/m8-live	45	node-from	
+firefox/m8-live	45	node	Said:Polite region
+firefox/m8-live	45	node-from	Said:Polite region
 firefox/m8-live	46	node	
 firefox/m8-live	46	node-from	
 firefox/m8-live	48	node	Said:Status idle
 firefox/m8-live	48	node-from	Said:Status idle
-firefox/m8-live	50	node	
-firefox/m8-live	50	node-from	
+firefox/m8-live	50	node	Said:Event log
+firefox/m8-live	50	node-from	Said:Event log
 firefox/m8-live	51	node	Said:Ticker: 0 points
 firefox/m8-live	51	node-from	Said:Ticker: 0 points
-firefox/m8-live	53	node	
-firefox/m8-live	53	node-from	
-firefox/m8-live	54	node	
-firefox/m8-live	54	node-from	
-firefox/m8-live	55	node	
-firefox/m8-live	55	node-from	
+firefox/m8-live	53	node	Said:Flood region
+firefox/m8-live	53	node-from	Said:Flood region
+firefox/m8-live	54	node	Said:Flood assertive region
+firefox/m8-live	54	node-from	Said:Flood assertive region
+firefox/m8-live	55	node	Said:Busy region
+firefox/m8-live	55	node-from	Said:Busy region
 firefox/m8-live	58	node	Said:Removable text A
 firefox/m8-live	58	node-from	Said:Removable text A
-firefox/m8-live	60	node	
-firefox/m8-live	60	node-from	
+firefox/m8-live	60	node	Said:Same text region
+firefox/m8-live	60	node-from	Said:Same text region
 firefox/m8-live	62	node	Said:00:00
 firefox/m8-live	62	node-from	Said:00:00
 firefox/m8-quicknav	1	node	Role:заголовок уровня 1 | Said:Quick nav start
@@ -2992,8 +2992,8 @@ firefox/names	41	node	Role:кнопка | Said:Submit Query
 firefox/names	41	node-from	Role:кнопка | Said:Submit Query
 firefox/names	44	node	Role:ссылка | Said:Link | Said:content
 firefox/names	44	node-from	Role:ссылка | Said:Link | Said:content
-firefox/names	49	node	Role:ссылка
-firefox/names	49	node-from	Role:ссылка
+firefox/names	49	node	Role:ссылка | Said:Link title
+firefox/names	49	node-from	Role:ссылка | Said:Link title
 firefox/names	50	node	Said:Alt name | Role:изображение
 firefox/names	50	node-from	Said:Alt name | Role:изображение
 firefox/names	52	node	Said:Title name | Role:изображение
@@ -3088,14 +3088,14 @@ firefox/structure	38	node	Role:область | Said:Named section text
 firefox/structure	38	node-from	Said:Named section text
 firefox/structure	44	node	Said:Aria region | Role:область | Said:Region text
 firefox/structure	44	node-from	Said:Region text
-firefox/structure	47	node	Said:Signup | Role:форма | Role:поле ввода | State:пусто
-firefox/structure	47	node-from	Said:Signup | Role:форма | Role:поле ввода | State:пусто
-firefox/structure	48	node	Said:Email | Said:Signup | Role:форма | Role:поле ввода | State:пусто
-firefox/structure	48	node-from	Said:Email | Said:Signup | Role:форма | Role:поле ввода | State:пусто
+firefox/structure	47	node	Said:Signup | Role:форма | Said:Email | Role:поле ввода | State:пусто
+firefox/structure	47	node-from	Said:Signup | Role:форма | Said:Email | Role:поле ввода | State:пусто
+firefox/structure	48	node	Said:Signup | Role:форма | Said:Email | Role:поле ввода | State:пусто
+firefox/structure	48	node-from	Said:Signup | Role:форма | Said:Email | Role:поле ввода | State:пусто
 firefox/structure	49	node	Said:Find | Role:ориентир: поиск
 firefox/structure	49	node-from	Said:Find | Role:ориентир: поиск
 firefox/structure	50	node	Said:Aria complementary | Role:ориентир: дополнительное содержимое
-firefox/structure	50	node-from	
+firefox/structure	50	node-from	Said:Aria complementary | Role:ориентир: дополнительное содержимое
 firefox/structure	51	node	Role:ориентир: баннер | Said:Aria banner
 firefox/structure	51	node-from	Said:Aria banner
 firefox/structure	54	node	Role:ориентир: информация о странице | Said:Aria contentinfo
@@ -3108,8 +3108,8 @@ firefox/structure	99	node	Role:цитата | Said:Quoted text
 firefox/structure	99	node-from	Said:Quoted text
 firefox/structure	104	node	Role:разделитель
 firefox/structure	104	node-from	Role:разделитель
-firefox/structure	105	node	Role:разделитель
-firefox/structure	105	node-from	Role:разделитель
+firefox/structure	105	node	Said:Aria separator | Role:разделитель
+firefox/structure	105	node-from	Said:Aria separator | Role:разделитель
 firefox/structure	106	node	Role:разделитель
 firefox/structure	106	node-from	Role:разделитель
 firefox/structure	107	node	Role:список из 3 элементов | Said:маркер One
@@ -3134,9 +3134,9 @@ firefox/structure	122	node	Role:список из 1 элемента | Said:ма
 firefox/structure	122	node-from	Said:маркер Explicit
 firefox/structure	123	node	Role:список из 1 элемента | Said:маркер Explicit
 firefox/structure	123	node-from	Said:маркер Explicit
-firefox/structure	125	node	Role:список из 2 элементов | Said:Aria item 2 of 10
+firefox/structure	125	node	Role:список | Said:Aria item 2 of 10
 firefox/structure	125	node-from	Said:Aria item 2 of 10
-firefox/structure	126	node	Role:список из 2 элементов | Said:Aria item 2 of 10
+firefox/structure	126	node	Role:список | Said:Aria item 2 of 10
 firefox/structure	126	node-from	Said:Aria item 2 of 10
 firefox/structure	128	node	Said:Aria item 3 of unknown
 firefox/structure	128	node-from	Said:Aria item 3 of unknown
@@ -3162,8 +3162,8 @@ firefox/structure	163	node	Role:ссылка | Said:1
 firefox/structure	163	node-from	Role:ссылка | Said:1
 firefox/structure	167	node	Said:Contents | Role:область
 firefox/structure	167	node-from	Said:Contents | Role:область
-firefox/structure	168	node	Role:разделитель
-firefox/structure	168	node-from	Role:разделитель
+firefox/structure	168	node	Said:Page 12 | Role:разделитель
+firefox/structure	168	node-from	Said:Page 12 | Role:разделитель
 firefox/structure	172	node	Said:Graphics symbol | Role:изображение
 firefox/structure	172	node-from	Said:Graphics symbol | Role:изображение
 firefox/structure	207	node	Role:кнопка | Said:Fallback token list
@@ -3302,8 +3302,8 @@ firefox/widgets	154	node	Said:Day | Role:счётчик
 firefox/widgets	154	node-from	Said:Day | Role:счётчик
 firefox/widgets	155	node	Said:Quantity | Role:счётчик | Said:3
 firefox/widgets	155	node-from	Said:Quantity | Role:счётчик | Said:3
-firefox/widgets	157	node	Role:разделитель
-firefox/widgets	157	node-from	Role:разделитель
+firefox/widgets	157	node	Said:Splitter | Role:разделитель
+firefox/widgets	157	node-from	Said:Splitter | Role:разделитель
 firefox/widgets	160	node	Role:разделитель
 firefox/widgets	160	node-from	Role:разделитель
 telegram/a	4	node	Said:Search | Role:поле ввода | State:пусто
