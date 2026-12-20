@@ -25,13 +25,13 @@ Tag names are annotated Git tags:
 Alpha, beta and rc tags are published as GitHub prereleases. Only stable tags are marked as
 latest.
 
-The workspace version in `Cargo.toml` (`[workspace.package] version`) stays `0.0.0` for 0.x
-releases. The bundle version is resolved by `tools/release/build-bundle.sh` in this order:
-`--version`; `GORCA_VERSION`; an exact release tag at `HEAD`; the Cargo workspace version when it
-is not `0.0.0`; `git describe`; otherwise `0.0.0-dev+g<sha>`. CI tag jobs pass the tag without
-the leading `v` (`${GITHUB_REF_NAME#v}` on GitHub, `${CI_COMMIT_TAG#v}` on GitLab). Do not edit
-`Cargo.lock` package versions for a release; bump the workspace version only for a deliberate
-version change (for example at `0.1.0`), in a separate commit that updates all workspace crates.
+The workspace version in `Cargo.toml` (`[workspace.package] version`) tracks the release version
+and starts at `0.1.0`; bump it (and all workspace packages in `Cargo.lock`) in the final
+`chore(release): <version>` commit of a release series. The bundle version is resolved by
+`tools/release/build-bundle.sh` in this order: `--version`; `GORCA_VERSION`; an exact release tag
+at `HEAD`; the Cargo workspace version when it is not `0.0.0`; `git describe`; otherwise
+`0.0.0-dev+g<sha>`. CI tag jobs pass the tag without the leading `v`
+(`${GITHUB_REF_NAME#v}` on GitHub, `${CI_COMMIT_TAG#v}` on GitLab).
 
 Tags are annotated, authored as the public identity `Evgeniy Nekrasov <evgeniy@nekrasov.pw>`,
 with a message naming the block and the main user-visible changes. No AI attribution appears in
@@ -45,9 +45,11 @@ and private add-on build output. None of that is ever pushed.
 
 The public repository is `https://github.com/Ravino/gorca` (GitHub `main`). Its published
 history is kept as-is: **never force-push, never rewrite public `main`, and never reuse or move
-a published tag.** Each release adds one clean commit on top of public `main` (the "single
-release commit" model). This preserves existing public history, needs no force-push, works with
-a normal pull request, and keeps internal development history out of the public repository.
+a published tag.** A release is published as a clean series of atomic, logical commits on top of
+public `main`, grouped by component (workspace/build, crates, extensions, plugins, apps, tools and
+CI, tests, docs) and ending with a `chore(release): <version>` commit that sets the workspace
+version and release notes (`v0.1.0` was published this way). This preserves existing public history, needs no force-push, works with a normal pull
+request, and keeps internal development history out of the public repository.
 
 `tools/release/public-export.sh` builds a complete filtered history from a fresh clone of the
 local repository (drops agent tooling, rewrites identity, scrubs paths). Use it only when the
@@ -81,9 +83,12 @@ its history are only read.
      there and `cargo xtask legacy` (rule 12) would reject every cut-over report.
 4. Add or refresh release-facing files: `.github/workflows/ci.yml`, `docs/release/process.md`,
    CHANGELOG release section, and any licence/provenance updates.
-5. Commit once on top of public `main` with subject `release: gorca <version>` (for example
-   `release: gorca 0.1.0-alpha.1`), authored and committed as `Evgeniy Nekrasov
-   <evgeniy@nekrasov.pw>`. Create the annotated tag `v<version>` on that commit.
+5. Commit the candidate as a clean series of logical commits on top of public `main`, grouped by
+   component (workspace/build, each crate, extensions, plugins, tools/CI/release, tests, docs),
+   each authored and committed as `Evgeniy Nekrasov <evgeniy@nekrasov.pw>`. Finish with
+   `chore(release): <version>`, which sets the workspace version in `Cargo.toml`/`Cargo.lock`,
+   the `CHANGELOG.md` heading and the release/status docs. Create the annotated tag `v<version>`
+   on the final merged `main` commit.
 
 ### Pre-push verification of the candidate
 
@@ -171,12 +176,13 @@ stable (`v0.1.0`) release. It does not block a prerelease alpha explicitly label
 4. [ ] Owner approves the exact push commands and the candidate commit/tag.
 5. [ ] Push the candidate branch (no `--force`):
    `git push origin HEAD:refs/heads/release/v<version>` and open a pull request against `main`
-   (review the diff; it is one commit on top of public `main`). Do not push the tag yet if the
-   merge may rewrite the commit.
-6. [ ] Merge the pull request. If the merge strategy creates a new commit, move the local tag to
-   the merged `main` commit (`git tag -f -a v<version> -m "…" <merge-commit>`), then push the
-   tag: `git push origin refs/tags/v<version>`. If the owner fast-forwards `main` to the
-   candidate commit, push `main` without force and push the tag unchanged.
+   (review the diff; it is a clean series of logical commits on top of public `main` ending with
+   `chore(release): <version>`). Do not push the tag yet if the merge may rewrite the commits.
+6. [ ] Merge the pull request (prefer a rebase merge to keep linear history). Fetch `main` and
+   point the annotated tag at the merged release commit (`git tag -f -a v<version> -m "…"
+   <merged-main-commit>` if the merge created new commits), then push the tag:
+   `git push origin refs/tags/v<version>`. If the owner fast-forwards `main` to the candidate
+   commit, push `main` without force and push the tag unchanged.
 7. [ ] Watch the tag pipeline: `check` passes, the release job builds `dist/`, uploads artifacts
    and creates the GitHub Release (prerelease for alphas). On GitLab, start the manual
    `release` job.
