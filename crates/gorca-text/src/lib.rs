@@ -19,6 +19,8 @@ pub mod caret;
 pub mod chunk;
 pub mod coalesce;
 pub mod echo;
+pub mod fold;
+pub mod indent;
 pub mod seg;
 pub mod sel;
 pub mod space;
