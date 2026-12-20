@@ -138,10 +138,14 @@ function msgNode(m) {
   el.id = "message-" + m.id;
   el.dataset.messageId = m.id;
   el.innerHTML = '<div class="message-content-wrapper"><div class="message-content text" dir="auto">' +
-    (m.out ? "" : '<div class="message-title"><span class="message-title-name"></span></div>') +
+    (m.out ? "" : '<div class="message-title"><span class="message-title-name-container interactive"><span class="message-title-name"><span class="sender-title"></span></span></span></div>') +
     '<div class="text-content" dir="auto"></div><span class="MessageMeta"><span class="message-time"></span></span></div></div>';
-  if (!m.out) el.querySelector(".message-title-name").textContent = m.sender;
+  if (!m.out) el.querySelector(".sender-title").textContent = m.sender;
   el.querySelector(".text-content").textContent = m.text;
+  if (m.id % 2 === 0) { // an @mention: an anchor without href, as telegram-tt renders it
+    const a = document.createElement("a"); a.className = "text-entity-link"; a.dataset.entityType = "MessageEntityMention";
+    a.textContent = "@someone"; el.querySelector(".text-content").append(" ", a);
+  }
   el.querySelector(".message-time").textContent = m.time;
   return el;
 }

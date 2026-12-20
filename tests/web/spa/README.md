@@ -35,10 +35,10 @@ list buttons `#btn-prepend|#btn-reverse|#btn-remove-mid|#btn-update`, `ul#items 
 ```sh
 tests/web/spa/run_characterize.sh chrome  [--only react/keyed,vue/virtual] [--no-dumps]
 tests/web/spa/run_characterize.sh firefox            # headed inside a PRIVATE headless gnome-shell (Firefox has no ATK bridge when headless); never touches the user's focus
-tests/web/spa/run_characterize.sh chrome --static    # ONLY the large static pages (gen_large.py output in $STATIC_DIR, default /tmp/static)
+tests/web/spa/run_characterize.sh chrome --static    # ONLY the large static pages (gen_large.py output in $STATIC_DIR, default $TMPDIR/gorca-static)
 tests/web/spa/run_characterize.sh chrome --with-static   # all SPA scenarios + the static pages
 ```
-Each run creates a private session bus + a11y bus + registryd (`tests/web/probes/private_a11y_env.sh`), launches its own browser
+Each run creates one private headless session (`tests/web/probes/private_a11y_env.sh` -> `tools/private-session.sh`: session bus, a11y bus, registryd, private system bus, headless GNOME Shell on a unique Wayland socket), launches its own browser
 (Chromium: headless=new, `--force-renderer-accessibility`, CDP `Input.*`; Firefox: headed in the private gnome-shell, Marionette actions), registers for
 `object:`/`window:`/`document:` events, and for every step records raw signals (sender path, kind, detail1/2, child reference)
 with monotonic timestamps, DOM mutation counts (MutationObserver), a before/after tree snapshot and identity metrics
