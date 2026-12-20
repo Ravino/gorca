@@ -2,7 +2,9 @@
 
 Source of truth: `refs/voicego` v2.0.4 (commit 3a0f1f2), verified against the code
 and by running a built `voicegod` on a private socket with the null sink
-(2026-10-12). Cite code as `refs/voicego/<path>:<line>`.
+(2026-10-12). Cite code as `refs/voicego/<path>:<line>`. Notification opt-in and
+empty-value behavior were re-verified on the 2026-12-20 production build
+(`v0.0.0-20261219221648-34a0a50d8326`, see sections 3 and 8).
 
 Line numbers below refer to 3a0f1f2. Branch `fix/p0-stability` (not merged yet)
 changes the behaviour described in the marked places: STOP then SPEAK (section 6),
@@ -86,9 +88,15 @@ HISTORY GET CLIENT_ID                    -> 245-<id> / 245 OK CLIENT ID SENT
 X-CAPABILITIES                           -> 281-... / 281 OK CAPABILITIES
 ```
 
-`SET self NOTIFICATION all on` is accepted (`220`) but ignored. Events (700..703) are
-always delivered for every message. In speech-dispatcher they are opt-in, so do not
-rely on this.
+`SET self NOTIFICATION all on` is **required** to receive events. In the current
+voicego build (verified 2026-12-20 against v0.0.0-20261219221648-34a0a50d8326,
+`internal/types/notification.go`, `internal/server/session.go`), every session starts
+with notification mask 0, matching speech-dispatcher: `SET self NOTIFICATION
+all|begin|end|index_marks|pause|resume|cancel on|off` updates the mask, replies `220`,
+and the mask is snapshotted per message when SPEAK is admitted. Without it no `701`
+BEGIN, `702` END, `703` CANCELED or 700 index marks are sent, and a multi-part
+utterance or any client waiting for END stalls after the first SPEAK. Send the
+subscription in the connect handshake, before the first SPEAK (gorca does).
 
 ## 4. Verbs (what actually works)
 
@@ -124,21 +132,23 @@ SET parameters (value; reply):
 `203`/`204`/`263`/`218`; non-integer gives `428`/`429`/`437`/`430`),
 `PUNCTUATION none|some|most|all` (`205`), `SPELLING on|off` (`207`),
 `CAP_LET_RECOGN` (`206`, stored verbatim, unused), `SSML_MODE on|off` (`219`),
-`NOTIFICATION`, `DEBUG`, `PAUSE_CONTEXT`, `HISTORY` (ACK only, value discarded).
+`NOTIFICATION` (mask update, `220`), `DEBUG`, `PAUSE_CONTEXT`, `HISTORY` (ACK only,
+value discarded).
 Unknown param gives `410 ERR INVALID PARAM`.
 
 Numeric error codes for COULDNT_SET differ from speech-dispatcher
 (4xx instead of 3xx, `docs/WIRE_DIVERGENCES.md`). Branch on the class (2/4/5),
 not on the exact code.
 
-Default session state: priority `text`, engine/voice/language from `[defaults]`.
-Settings are snapshotted at the moment the SPEAK data is received
-(`session.go:1194-1200`). A SET sent after a SPEAK never affects that SPEAK, so
-ordering is safe.
+Default session state: priority `text`, engine/voice/language from `[defaults]`,
+no notification events subscribed. Settings are snapshotted at the moment the SPEAK
+data is received (`session.go:1194-1200`). A SET sent after a SPEAK never affects
+that SPEAK, so ordering is safe.
 
 ## 5. Asynchronous events
 
-Always delivered on the connection that issued the SPEAK, one block per event:
+Delivered on the connection that issued the SPEAK when subscribed with `SET self
+NOTIFICATION` (see section 3), one block per event:
 
 ```
 701-<msg_id>\r\n701-<client_id>\r\n701 BEGIN\r\n
@@ -238,4 +248,14 @@ Event semantics (verified in the code):
 - There are no per-SPEAK parameters. Every change is a `SET` round trip (about 0.1-0.2 ms
   each on the UNIX socket). Replies are in order, so a client may pipeline
   `SET ... SET ... SPEAK` without waiting.
+- **Empty values on `SET`:** arguments are split on whitespace (`strings.Fields`), so
+  `SET self SYNTHESIS_VOICE ` with a trailing space is a missing-parameter error and
+  does not restore the default voice. Send `SET self SYNTHESIS_VOICE ""`: `unquote`
+  (`internal/server/client.go`) strips the one surrounding pair and `cmdSet` stores an
+  empty `Voice`, which resolves to the engine's default at SPEAK time. gorca does this
+  when restoring an empty base voice.
+- **Per-language segments:** a segment in another language needs `SET self LANGUAGE`
+  and `SET self SYNTHESIS_VOICE` before its SPEAK, followed by restores on the same
+  connection. Events are gated by message id, so the restores do not affect the
+  previous message.
 - SSML is supported when `SSML_MODE on` (marks verified). Only `<mark>` was tested.
