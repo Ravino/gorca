@@ -2,9 +2,12 @@
 //! Command line. Hand-rolled: the surface is a handful of flags and the binary must not grow a
 //! parser dependency for them.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use crate::notify::NotifyConfig;
 use crate::platform::PlatformOverrides;
+use crate::state::{SafeModeCmd, StateLayout};
 
 /// Which speech backends may be used (`--speech`).
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq)]
@@ -49,6 +52,13 @@ pub struct Options {
     pub impersonate_orca: bool,
     pub voicego_socket: Option<PathBuf>,
     pub ssip_socket: Option<PathBuf>,
+    /// Audio cues are off (`--no-cues`). They go through the speech server, never to the audio
+    /// device (ADR-0033).
+    pub no_cues: bool,
+    /// Candidate directories of the sound theme, best first (`--sound-theme`, then
+    /// `GORCA_SOUND_THEME`, then the user's and the system's data directories). The first one
+    /// that holds every cue's file is offered to voicego.
+    pub sound_theme_dirs: Vec<PathBuf>,
     /// Address of the a11y bus; default is discovery through `org.a11y.Bus`.
     pub a11y_address: Option<String>,
     /// Address of the session bus (testing); default is `DBUS_SESSION_BUS_ADDRESS`.
@@ -108,10 +118,33 @@ pub struct Options {
     /// private-session tests. The directories default from the XDG variables in
     /// [`Options::with_env`]; nothing is read unless the setting turns plugins on.
     pub plugins: crate::plugins::PluginOptions,
+    /// `--state-dir=PATH`: explicit state directory (tests; wins over the environment).
+    pub state_dir: Option<PathBuf>,
+    /// `--safe-mode` / `GORCA_SAFE_MODE=1`: start in safe mode for this run.
+    pub safe_mode: bool,
+    /// Resolved state/configuration/cache directories (`with_env`); empty when isolated.
+    pub layout: StateLayout,
+    /// `$HOME` as resolved in `with_env` (used by the bundle redactor).
+    pub home: Option<PathBuf>,
+    /// Environment values `gorca-diag` needs for `versions.toml` (captured in `main`).
+    pub version_env: BTreeMap<String, String>,
+    /// `GORCA_TEST_STALL=<lane>[:ms]` (M11 test knob).
+    pub test_stall: Option<(String, Option<u64>)>,
+    /// `GORCA_TEST_PANIC=<lane>` (M11 test knob).
+    pub test_panic: Option<String>,
+    /// `GORCA_TEST_PLUGIN_TRAP=1` (M11 test knob).
+    pub test_plugin_trap: bool,
+    /// `GORCA_TEST_NO_LIVENESS=1` (M2 test knob: no-probe baseline arm).
+    pub test_no_liveness: bool,
+    /// `GORCA_SETTINGS_BIN` (tests): the settings launcher binary override resolved in `with_env`.
+    pub settings_bin: Option<PathBuf>,
+    /// `sd_notify` destination and watchdog settings resolved in `with_env`.
+    pub notify: NotifyConfig,
 }
 
 /// The plugin directories and test knobs from the environment, over `base`:
 /// `GORCA_PLUGINS_DIR` (user packages, default `$XDG_DATA_HOME/gorca/plugins`),
+/// `GORCA_PLUGINS_TRUST_FILE` (the trust record, default `$XDG_CONFIG_HOME/gorca/plugin-trust.toml`),
 /// `GORCA_PLUGINS_FIRST_PARTY_DIR` (default `/usr/lib/gorca/addons`), `GORCA_PLUGINS_CACHE_DIR`
 /// (default `$XDG_CACHE_HOME/gorca/plugins-cwasm`) and `GORCA_PLUGINS_URL_EXTRA`
 /// (`id=pattern,id=pattern`: extra URL patterns for a loaded plugin, `file://` allowed; the
@@ -131,6 +164,13 @@ fn plugin_options_from_env(
         o.user_dir = var("GORCA_PLUGINS_DIR")
             .map(PathBuf::from)
             .or_else(|| xdg("XDG_DATA_HOME", ".local/share").map(|d| d.join("gorca/plugins")));
+    }
+    if o.trust_file.is_none() {
+        o.trust_file = var("GORCA_PLUGINS_TRUST_FILE")
+            .map(PathBuf::from)
+            .or_else(|| {
+                xdg("XDG_CONFIG_HOME", ".config").map(|d| d.join("gorca/plugin-trust.toml"))
+            });
     }
     if o.first_party_dir.is_none() {
         o.first_party_dir = Some(
@@ -195,6 +235,25 @@ pub fn default_ext_dirs() -> Vec<PathBuf> {
     v
 }
 
+/// `gorca input ...`: the user input profiles (ADR-0032 UP-7).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct InputCmd {
+    /// Print every entry, or reset one key / all entries.
+    pub action: InputAction,
+    /// `--config PATH` after the subcommand; the default comes from the environment.
+    pub config_path: Option<PathBuf>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum InputAction {
+    /// `gorca input list`: every entry with its key, mode and verification.
+    List,
+    /// `gorca input reset <key>`: remove the entry of `key` (a site origin or app identity).
+    ResetKey(String),
+    /// `gorca input reset --all`: remove every entry.
+    ResetAll,
+}
+
 /// `gorca config ...`: tools around the settings file (ADR-0005 7.4, CV-3).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ConfigCmd {
@@ -207,12 +266,117 @@ pub enum ConfigCmd {
     PrintDefault,
 }
 
+/// `gorca dict add` arguments.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DictAdd {
+    pub file: PathBuf,
+    pub kind: gorca_speech::dict::RuleKind,
+    pub pattern: String,
+    pub replace: String,
+    pub case: bool,
+    pub lang: Option<String>,
+    pub force: bool,
+    pub config_path: Option<PathBuf>,
+}
+
+/// `gorca dict remove` arguments.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DictRemove {
+    pub file: PathBuf,
+    pub selector: String,
+    pub force: bool,
+    pub config_path: Option<PathBuf>,
+}
+
+/// `gorca dict list`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DictList {
+    pub file: Option<PathBuf>,
+    pub config_path: Option<PathBuf>,
+}
+
+/// `gorca dict check [PATH]`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DictCheck {
+    pub path: Option<PathBuf>,
+    pub config_path: Option<PathBuf>,
+}
+
+/// Which interchange format `import` and `export` use.
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub enum DictFormat {
+    Nvda,
+    Orca,
+}
+
+/// `gorca dict import`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DictImport {
+    pub format: DictFormat,
+    /// `default`, `voice:<id>`, `profile:<id>` or `symbols:<tag>` (`temporary` is rejected).
+    pub into: String,
+    pub file: PathBuf,
+    pub lang: Option<String>,
+    pub force: bool,
+    pub config_path: Option<PathBuf>,
+}
+
+/// `gorca dict export`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DictExport {
+    pub format: DictFormat,
+    pub from: String,
+    pub out: Option<PathBuf>,
+    pub config_path: Option<PathBuf>,
+}
+
+/// `gorca dict preview`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DictPreview {
+    pub text: String,
+    pub lang: Option<String>,
+    pub punct: Option<String>,
+    pub files: Vec<PathBuf>,
+    pub config_path: Option<PathBuf>,
+}
+
+/// `gorca dict ...` (ADR-0017 section 2.8); never contacts a running daemon.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum DictCmd {
+    List(DictList),
+    Check(DictCheck),
+    Add(DictAdd),
+    Remove(DictRemove),
+    Import(DictImport),
+    Export(DictExport),
+    Preview(DictPreview),
+}
+
 // `Options` is parsed once at startup; boxing it would only add an allocation and a deref.
 #[allow(clippy::large_enum_variant)]
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Debug, PartialEq)]
 pub enum Parsed {
     Run(Options),
     Config(ConfigCmd),
+    /// `gorca diag ...`: write a diagnostics bundle (ADR-0013 section 2.10).
+    Diag(gorca_diag::DiagCli),
+    /// `gorca safe-mode status|on|off`.
+    SafeMode(SafeModeCmd),
+    /// `gorca plugin ...`: local third-party packages (ADR-0031).
+    Plugin(gorca_plugin_host::admin::Cmd),
+    /// `gorca plugin pins`: the compiled-in first-party pin list (used by installers to verify
+    /// a packed binary without relying on the uncompressed ELF).
+    PluginPins,
+    /// `gorca input list|reset` (ADR-0032 UP-7).
+    Input(InputCmd),
+    /// `gorca dict list|check|add|remove|import|export|preview` (ADR-0017 section 2.8).
+    Dict(DictCmd),
+    /// `gorca ctl ...`: Control1 client (ADR-0011 §2.8).
+    Ctl(crate::ctl_cli::CtlCmd),
+    /// `gorca settings [page]`: launch or raise the settings window.
+    Settings(Option<String>),
+    /// `gorca debug graph-export ...`: read-only graph snapshot export (GV-3).
+    Debug(crate::graph_export::GraphExportCmd),
     Help,
 }
 
@@ -237,12 +401,46 @@ USAGE: gorca [OPTIONS]
        gorca config check [PATH]   report problems in a settings file (exit 1 if any)
        gorca config defaults       print the default settings
        gorca config print-default  print every setting with its default and a comment
+       gorca plugin list [--json]  local add-ons and their state
+       gorca plugin info ID|DIR    review an add-on (hosts, permissions, digest)
+       gorca plugin install DIR    copy an add-on into ~/.local/share/gorca/plugins (never trusts it)
+       gorca plugin trust ID [--digest HEX --yes] [--consent act]
+                                   show the review, ask you to type the id, record the digest
+       gorca plugin untrust|enable|disable|remove ID
+       gorca plugin check ID|DIR   validate the package and check it links against this gorca
+       gorca plugin digest DIR     print the package digest
+       gorca plugin pins           print the compiled-in first-party plugin pins
+       gorca diag [--out PATH] [--no-journal]
+                                   write a local, redacted diagnostics bundle
+       gorca input list            list the input profiles (key, mode, verified or not)
+       gorca input reset <key>     remove the input profile of a site origin or app identity
+       gorca input reset --all     remove every input profile
+       gorca dict list [--file PATH]
+       gorca dict check [PATH]     parse + silence-guard diagnostics (exit 1 on errors)
+       gorca dict add --file PATH --match KIND --pattern P --replace R [--case] [--lang TAG]
+       gorca dict remove --file PATH RULE_ID|PATTERN
+       gorca dict import --format nvda|orca --into TARGET FILE
+       gorca dict export --format nvda|orca --from TARGET [--out FILE]
+       gorca dict preview --text TEXT [--lang TAG] [--punct LEVEL] [--file PATH]...
+                                   TARGET: default | voice:<id> | profile:<id> | symbols:<tag>
+       gorca safe-mode status|on|off
+                                   show or set the safe-mode marker
+       gorca debug graph-export [--scope surface:<c>:<s>:<l>|doc:<id>|desktop]
+                                [--format jsonl] [--out PATH] [--fixture PATH]
+                                [--max-nodes N] [--state-dir DIR]
+                                   write a read-only graph snapshot as JSONL (GV-3); JSONL
+                                   hashes use a per-run key derived deterministically from the
+                                   state-dir key, so the same input and state dir are byte-equal
 
 OPTIONS:
     --speech=voicego|ssip|auto   speech backend (default: auto = voicego, then speech-dispatcher)
     --voicego-socket=PATH        voicego socket (default: $XDG_RUNTIME_DIR/voicego.sock)
     --ssip-socket=PATH           speech-dispatcher socket (default: from SPEECHD_ADDRESS or
                                  $XDG_RUNTIME_DIR/speech-dispatcher/speechd.sock)
+    --sound-theme=DIR            cue sound theme offered to voicego (default: the first of
+                                 $XDG_DATA_HOME/gorca/sounds/default,
+                                 /usr/share/gorca/sounds/default that is complete)
+    --no-cues                    no audio cues (they are played by the speech server only)
     --no-keyboard                do not start keyboard monitoring
     --no-pointer                 do not use the GNOME Shell helper (no mouse emulation)
     --impersonate-orca           own org.gnome.Orca.KeyboardMonitor (never replaces a running Orca)
@@ -284,6 +482,9 @@ OPTIONS:
                                  linked into the daemon (native)
     --ext-settings=PATH          the extensions' settings file (default:
                                  $XDG_STATE_HOME/gorca/ext-settings.toml)
+    --state-dir=PATH             state directory (default: $STATE_DIRECTORY or
+                                 $XDG_STATE_HOME/gorca)
+    --safe-mode                  start without extensions, add-ons or user settings
     -h, --help                   print this help
 ";
 
@@ -292,15 +493,18 @@ impl Options {
     /// loaded, i.e. a directory is named).
     fn default_ext_settings(&mut self, get: &impl Fn(&str) -> Option<String>) {
         if self.ext_dir.is_some() && self.ext_settings.is_none() {
-            let base = get("XDG_STATE_HOME")
-                .filter(|s| !s.is_empty())
-                .map(PathBuf::from)
-                .or_else(|| {
-                    get("HOME")
-                        .filter(|s| !s.is_empty())
-                        .map(|h| PathBuf::from(h).join(".local/state"))
-                });
-            self.ext_settings = base.map(|b| b.join("gorca/ext-settings.toml"));
+            let base = self.layout.state_dir.clone().or_else(|| {
+                let xdg = get("XDG_STATE_HOME")
+                    .filter(|s| !s.is_empty())
+                    .map(PathBuf::from)
+                    .or_else(|| {
+                        get("HOME")
+                            .filter(|s| !s.is_empty())
+                            .map(|h| PathBuf::from(h).join(".local/state"))
+                    });
+                xdg.map(|b| b.join("gorca"))
+            });
+            self.ext_settings = base.map(|b| b.join("ext-settings.toml"));
         }
     }
 
@@ -320,6 +524,27 @@ impl Options {
         self
     }
 
+    /// Append the default sound theme directories after the ones given: the environment variable,
+    /// the data directory of the user, then the one of the system.
+    fn default_sound_theme_dirs(&mut self, get: &impl Fn(&str) -> Option<String>) {
+        if let Some(d) = get("GORCA_SOUND_THEME").filter(|d| !d.is_empty()) {
+            self.sound_theme_dirs.push(PathBuf::from(d));
+        }
+        let data_home = get("XDG_DATA_HOME")
+            .filter(|d| !d.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| {
+                get("HOME")
+                    .filter(|d| !d.is_empty())
+                    .map(|h| PathBuf::from(h).join(".local/share"))
+            });
+        if let Some(d) = data_home {
+            self.sound_theme_dirs.push(d.join("gorca/sounds/default"));
+        }
+        self.sound_theme_dirs
+            .push(PathBuf::from("/usr/share/gorca/sounds/default"));
+    }
+
     /// Fill unset fields from the environment (the seam of the e2e latency harness and of
     /// service managers). Command-line flags win.
     ///
@@ -336,6 +561,7 @@ impl Options {
     /// - `GORCA_TOPOLOGY`, `GORCA_TOPOLOGY_REPORT`: same as `--topology`, `--topology-report`.
     /// - `GORCA_SHADOW=1`: shadow mode (PW-11).
     /// - `GORCA_LAZY_ATTRS=1`: the M-6b fallback (no `ATTRS` in the cold focus fetch).
+    /// - `GORCA_SOUND_THEME`, `XDG_DATA_HOME`: where the cue sound theme is looked for.
     #[must_use]
     pub fn with_env(self, get: impl Fn(&str) -> Option<String>) -> Self {
         let mut o = self;
@@ -391,6 +617,49 @@ impl Options {
         {
             o.terminal_policy = p;
         }
+        if o.state_dir.is_none() {
+            o.state_dir = get("GORCA_STATE_DIR")
+                .filter(|s| !s.is_empty())
+                .map(PathBuf::from);
+        }
+        if o.settings_bin.is_none() {
+            o.settings_bin = get("GORCA_SETTINGS_BIN")
+                .filter(|s| !s.is_empty())
+                .map(PathBuf::from);
+        }
+        o.layout = StateLayout::resolve(o.state_dir.as_deref(), &get);
+        o.home = get("HOME").filter(|s| !s.is_empty()).map(PathBuf::from);
+        if get("GORCA_SAFE_MODE").is_some_and(|v| v == "1") {
+            o.safe_mode = true;
+        }
+        if let Some(stall) = get("GORCA_TEST_STALL").filter(|s| !s.is_empty()) {
+            let (lane, ms) = match stall.split_once(':') {
+                Some((l, m)) => (l.to_owned(), m.parse::<u64>().ok()),
+                None => (stall.clone(), None),
+            };
+            o.test_stall = Some((lane, ms));
+        }
+        if let Some(panic) = get("GORCA_TEST_PANIC").filter(|s| !s.is_empty()) {
+            o.test_panic = Some(panic.clone());
+        }
+        if get("GORCA_TEST_PLUGIN_TRAP").is_some_and(|v| v == "1") {
+            o.test_plugin_trap = true;
+        }
+        if get("GORCA_TEST_NO_LIVENESS").is_some_and(|v| v == "1") {
+            o.test_no_liveness = true;
+        }
+        for k in [
+            "GORCA_SPEECH_BACKEND",
+            "XDG_SESSION_TYPE",
+            "XDG_CURRENT_DESKTOP",
+            "SPEECHD_ADDRESS",
+            "XDG_RUNTIME_DIR",
+        ] {
+            if let Some(v) = get(k).filter(|s| !s.is_empty()) {
+                o.version_env.insert(k.to_owned(), v);
+            }
+        }
+        o.notify = NotifyConfig::from_env(&get, std::process::id());
         o.default_ext_settings(&get);
         if get("GORCA_IMPERSONATE_ORCA").is_some_and(|v| v == "1") {
             o.impersonate_orca = true;
@@ -422,6 +691,7 @@ impl Options {
                 xdg.as_deref(),
             );
         }
+        o.default_sound_theme_dirs(&get);
         if o.a11y_address.is_none() {
             o.a11y_address = get("GORCA_A11Y_BUS_ADDRESS")
                 .or_else(|| get("AT_SPI_BUS_ADDRESS"))
@@ -439,16 +709,7 @@ impl Options {
             o.config_path = get("GORCA_CONFIG")
                 .filter(|s| !s.is_empty())
                 .map(PathBuf::from)
-                .or_else(|| {
-                    get("XDG_CONFIG_HOME")
-                        .filter(|s| !s.is_empty())
-                        .map(|d| PathBuf::from(d).join("gorca/gorca.toml"))
-                })
-                .or_else(|| {
-                    get("HOME")
-                        .filter(|s| !s.is_empty())
-                        .map(|d| PathBuf::from(d).join(".config/gorca/gorca.toml"))
-                });
+                .or_else(|| o.layout.config_dir.as_ref().map(|d| d.join("gorca.toml")));
         }
         if let Some(v) = get("GORCA_REPEAT_DELAY_MS").and_then(|v| v.parse().ok()) {
             o.platform.repeat_delay_ms = Some(v);
@@ -503,9 +764,455 @@ pub fn cpu_disable_arg(args: &[String]) -> Option<String> {
 }
 
 /// Parse `args` (without the program name).
+/// `gorca plugin <subcommand> ...`.
+fn parse_plugin(args: Vec<String>) -> Result<gorca_plugin_host::admin::Cmd, CliError> {
+    use gorca_plugin_host::admin::Cmd;
+    let mut it = args.into_iter();
+    let sub = it.next().ok_or(CliError::MissingValue("plugin"))?;
+    let mut positional: Vec<String> = Vec::new();
+    let (mut json, mut yes) = (false, false);
+    let mut digest: Option<String> = None;
+    let mut consent: Vec<String> = Vec::new();
+    while let Some(a) = it.next() {
+        let (flag, inline) = match a.split_once('=') {
+            Some((f, v)) if f.starts_with("--") => (f.to_owned(), Some(v.to_owned())),
+            _ => (a.clone(), None),
+        };
+        match flag.as_str() {
+            "--json" if inline.is_none() => json = true,
+            "--yes" if inline.is_none() => yes = true,
+            "--digest" => {
+                digest = Some(
+                    inline
+                        .or_else(|| it.next())
+                        .ok_or(CliError::MissingValue("--digest"))?,
+                );
+            }
+            "--consent" => {
+                consent.push(
+                    inline
+                        .or_else(|| it.next())
+                        .ok_or(CliError::MissingValue("--consent"))?,
+                );
+            }
+            f if f.starts_with("--") => return Err(CliError::Unknown(a)),
+            _ => positional.push(a),
+        }
+    }
+    let flags_ok = |allowed_json: bool, allowed_trust: bool| {
+        (allowed_json || !json)
+            && (allowed_trust || (!yes && digest.is_none() && consent.is_empty()))
+    };
+    let one = |name: &'static str, p: &[String]| -> Result<String, CliError> {
+        match p {
+            [x] => Ok(x.clone()),
+            [] => Err(CliError::MissingValue(name)),
+            [_, extra, ..] => Err(CliError::Unknown(extra.clone())),
+        }
+    };
+    let bad = || CliError::Unknown(format!("plugin {sub}: unexpected option"));
+    match sub.as_str() {
+        "list" if positional.is_empty() && flags_ok(true, false) => Ok(Cmd::List { json }),
+        "info" if flags_ok(false, false) => Ok(Cmd::Info(one("plugin info", &positional)?)),
+        "install" if flags_ok(false, false) => Ok(Cmd::Install(PathBuf::from(one(
+            "plugin install",
+            &positional,
+        )?))),
+        "trust" if flags_ok(false, true) => Ok(Cmd::Trust {
+            id: one("plugin trust", &positional)?,
+            digest,
+            yes,
+            consent,
+        }),
+        "untrust" if flags_ok(false, false) => {
+            Ok(Cmd::Untrust(one("plugin untrust", &positional)?))
+        }
+        "enable" if flags_ok(false, false) => Ok(Cmd::Enable(one("plugin enable", &positional)?)),
+        "disable" if flags_ok(false, false) => {
+            Ok(Cmd::Disable(one("plugin disable", &positional)?))
+        }
+        "remove" if flags_ok(false, false) => Ok(Cmd::Remove(one("plugin remove", &positional)?)),
+        "check" if flags_ok(false, false) => Ok(Cmd::Check(one("plugin check", &positional)?)),
+        "digest" if flags_ok(false, false) => Ok(Cmd::Digest(PathBuf::from(one(
+            "plugin digest",
+            &positional,
+        )?))),
+        "list" | "info" | "install" | "trust" | "untrust" | "enable" | "disable" | "remove"
+        | "check" | "digest" => Err(bad()),
+        other => Err(CliError::Unknown(format!("plugin {other}"))),
+    }
+}
+
+/// `gorca input list|reset ... [--config PATH]`.
+fn parse_input(args: Vec<String>) -> Result<InputCmd, CliError> {
+    let mut config_path = None;
+    let mut positional: Vec<String> = Vec::new();
+    let mut all = false;
+    let mut it = args.into_iter();
+    while let Some(a) = it.next() {
+        let (flag, inline) = match a.split_once('=') {
+            Some((f, v)) if f.starts_with("--") => (f.to_owned(), Some(v.to_owned())),
+            _ => (a.clone(), None),
+        };
+        match flag.as_str() {
+            "--config" => {
+                config_path = Some(PathBuf::from(
+                    inline
+                        .or_else(|| it.next())
+                        .ok_or(CliError::MissingValue("--config"))?,
+                ));
+            }
+            "--all" if inline.is_none() => all = true,
+            f if f.starts_with("--") => return Err(CliError::Unknown(a)),
+            _ => positional.push(a),
+        }
+    }
+    let action = match positional.first().map(String::as_str) {
+        Some("list") if positional.len() == 1 && !all => InputAction::List,
+        Some("reset") if all && positional.len() == 1 => InputAction::ResetAll,
+        Some("reset") if !all && positional.len() == 2 => {
+            InputAction::ResetKey(positional[1].clone())
+        }
+        Some("reset") => {
+            return Err(CliError::Unknown(
+                "input reset: expected <key> or --all".to_owned(),
+            ));
+        }
+        Some("list") => {
+            return Err(CliError::Unknown(
+                "input list: unexpected argument".to_owned(),
+            ));
+        }
+        Some(other) => return Err(CliError::Unknown(format!("input {other}"))),
+        None => return Err(CliError::MissingValue("input")),
+    };
+    Ok(InputCmd {
+        action,
+        config_path,
+    })
+}
+
+#[allow(clippy::too_many_lines)] // one arm per subcommand, flat on purpose
+fn parse_dict(args: Vec<String>) -> Result<DictCmd, CliError> {
+    let mut sub: Option<String> = None;
+    let mut positional: Vec<String> = Vec::new();
+    let mut files: Vec<PathBuf> = Vec::new();
+    let mut file: Option<PathBuf> = None;
+    let mut config_path: Option<PathBuf> = None;
+    let mut kind: Option<String> = None;
+    let mut pattern: Option<String> = None;
+    let mut replace: Option<String> = None;
+    let mut lang: Option<String> = None;
+    let mut format: Option<String> = None;
+    let mut into: Option<String> = None;
+    let mut from: Option<String> = None;
+    let mut out: Option<PathBuf> = None;
+    let mut text: Option<String> = None;
+    let mut punct: Option<String> = None;
+    let mut case = false;
+    let mut force = false;
+    let mut it = args.into_iter();
+    while let Some(a) = it.next() {
+        let (flag, inline) = match a.split_once('=') {
+            Some((f, v)) if f.starts_with("--") => (f.to_owned(), Some(v.to_owned())),
+            _ => (a.clone(), None),
+        };
+        if flag.starts_with("--") {
+            let mut value = |name: &'static str| -> Result<String, CliError> {
+                inline
+                    .clone()
+                    .or_else(|| it.next())
+                    .ok_or(CliError::MissingValue(name))
+            };
+            match flag.as_str() {
+                "--file" => {
+                    let p = PathBuf::from(value("--file")?);
+                    files.push(p.clone());
+                    file = Some(p);
+                }
+                "--config" => config_path = Some(PathBuf::from(value("--config")?)),
+                "--match" => kind = Some(value("--match")?),
+                "--pattern" => pattern = Some(value("--pattern")?),
+                "--replace" => replace = Some(value("--replace")?),
+                "--lang" => lang = Some(value("--lang")?),
+                "--format" => format = Some(value("--format")?),
+                "--into" => into = Some(value("--into")?),
+                "--from" => from = Some(value("--from")?),
+                "--out" => out = Some(PathBuf::from(value("--out")?)),
+                "--text" => text = Some(value("--text")?),
+                "--punct" => punct = Some(value("--punct")?),
+                "--case" if inline.is_none() => case = true,
+                "--force" if inline.is_none() => force = true,
+                f => return Err(CliError::Unknown(format!("dict {f}"))),
+            }
+        } else if sub.is_none() {
+            sub = Some(a);
+        } else {
+            positional.push(a);
+        }
+    }
+    let fmt = |f: Option<String>| -> Result<DictFormat, CliError> {
+        match f.as_deref() {
+            Some("nvda") => Ok(DictFormat::Nvda),
+            Some("orca") => Ok(DictFormat::Orca),
+            Some(other) => Err(CliError::BadValue {
+                flag: "--format",
+                value: other.to_owned(),
+                expected: "nvda or orca",
+            }),
+            None => Err(CliError::MissingValue("--format")),
+        }
+    };
+    let rule_kind = |k: Option<String>| -> Result<gorca_speech::dict::RuleKind, CliError> {
+        match k.as_deref() {
+            Some(s) => gorca_speech::dict::RuleKind::parse(s).ok_or_else(|| CliError::BadValue {
+                flag: "--match",
+                value: s.to_owned(),
+                expected: "anywhere, word, prefix, suffix or regex",
+            }),
+            None => Err(CliError::MissingValue("--match")),
+        }
+    };
+    match sub.as_deref() {
+        Some("list") => {
+            if !positional.is_empty()
+                || kind.is_some()
+                || pattern.is_some()
+                || replace.is_some()
+                || lang.is_some()
+                || format.is_some()
+                || into.is_some()
+                || from.is_some()
+                || out.is_some()
+                || text.is_some()
+                || punct.is_some()
+                || force
+                || case
+            {
+                return Err(CliError::Unknown(
+                    "dict list: unexpected argument".to_owned(),
+                ));
+            }
+            Ok(DictCmd::List(DictList { file, config_path }))
+        }
+        Some("check") => {
+            if positional.len() > 1
+                || file.is_some()
+                || kind.is_some()
+                || pattern.is_some()
+                || replace.is_some()
+                || lang.is_some()
+                || format.is_some()
+                || into.is_some()
+                || from.is_some()
+                || out.is_some()
+                || text.is_some()
+                || punct.is_some()
+                || force
+                || case
+            {
+                return Err(CliError::Unknown(
+                    "dict check: unexpected argument".to_owned(),
+                ));
+            }
+            Ok(DictCmd::Check(DictCheck {
+                path: positional.into_iter().next().map(PathBuf::from),
+                config_path,
+            }))
+        }
+        Some("add") => {
+            if !positional.is_empty()
+                || format.is_some()
+                || into.is_some()
+                || from.is_some()
+                || out.is_some()
+                || text.is_some()
+                || punct.is_some()
+            {
+                return Err(CliError::Unknown(
+                    "dict add: unexpected argument".to_owned(),
+                ));
+            }
+            let Some(file) = file else {
+                return Err(CliError::MissingValue("--file"));
+            };
+            let pattern = pattern.ok_or(CliError::MissingValue("--pattern"))?;
+            let replace = replace.ok_or(CliError::MissingValue("--replace"))?;
+            Ok(DictCmd::Add(DictAdd {
+                file,
+                kind: rule_kind(kind)?,
+                pattern,
+                replace,
+                case,
+                lang,
+                force,
+                config_path,
+            }))
+        }
+        Some("remove") => {
+            if positional.len() != 1
+                || kind.is_some()
+                || pattern.is_some()
+                || replace.is_some()
+                || lang.is_some()
+                || format.is_some()
+                || into.is_some()
+                || from.is_some()
+                || out.is_some()
+                || text.is_some()
+                || punct.is_some()
+                || case
+            {
+                return Err(CliError::Unknown(
+                    "dict remove: expected --file PATH RULE_ID|PATTERN".to_owned(),
+                ));
+            }
+            let Some(file) = file else {
+                return Err(CliError::MissingValue("--file"));
+            };
+            Ok(DictCmd::Remove(DictRemove {
+                file,
+                selector: positional[0].clone(),
+                force,
+                config_path,
+            }))
+        }
+        Some("import") => {
+            if positional.len() != 1
+                || file.is_some()
+                || kind.is_some()
+                || pattern.is_some()
+                || replace.is_some()
+                || from.is_some()
+                || out.is_some()
+                || text.is_some()
+                || punct.is_some()
+                || case
+            {
+                return Err(CliError::Unknown(
+                    "dict import: expected --format FORMAT --into TARGET FILE".to_owned(),
+                ));
+            }
+            let into = into.ok_or(CliError::MissingValue("--into"))?;
+            Ok(DictCmd::Import(DictImport {
+                format: fmt(format)?,
+                into,
+                file: PathBuf::from(&positional[0]),
+                lang,
+                force,
+                config_path,
+            }))
+        }
+        Some("export") => {
+            if !positional.is_empty()
+                || file.is_some()
+                || kind.is_some()
+                || pattern.is_some()
+                || replace.is_some()
+                || lang.is_some()
+                || into.is_some()
+                || text.is_some()
+                || punct.is_some()
+                || case
+                || force
+            {
+                return Err(CliError::Unknown(
+                    "dict export: unexpected argument".to_owned(),
+                ));
+            }
+            let from = from.ok_or(CliError::MissingValue("--from"))?;
+            Ok(DictCmd::Export(DictExport {
+                format: fmt(format)?,
+                from,
+                out,
+                config_path,
+            }))
+        }
+        Some("preview") => {
+            if !positional.is_empty()
+                || kind.is_some()
+                || pattern.is_some()
+                || replace.is_some()
+                || format.is_some()
+                || into.is_some()
+                || from.is_some()
+                || out.is_some()
+                || case
+                || force
+            {
+                return Err(CliError::Unknown(
+                    "dict preview: unexpected argument".to_owned(),
+                ));
+            }
+            let text = text.ok_or(CliError::MissingValue("--text"))?;
+            Ok(DictCmd::Preview(DictPreview {
+                text,
+                lang,
+                punct,
+                files,
+                config_path,
+            }))
+        }
+        Some(other) => Err(CliError::Unknown(format!("dict {other}"))),
+        None => Err(CliError::MissingValue("dict")),
+    }
+}
+
 pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Parsed, CliError> {
     let mut opts = Options::default();
     let mut it = args.into_iter().peekable();
+    if it.peek().is_some_and(|a| a == "debug") {
+        it.next();
+        return match it.next().as_deref() {
+            Some("graph-export") => crate::graph_export::parse_debug_args(it).map(Parsed::Debug),
+            Some(other) => Err(CliError::Unknown(format!("debug {other}"))),
+            None => Err(CliError::MissingValue("debug")),
+        };
+    }
+    if it.peek().is_some_and(|a| a == "diag") {
+        it.next();
+        return gorca_diag::parse_diag_args(it)
+            .map(Parsed::Diag)
+            .map_err(|e| CliError::Unknown(format!("diag: {e}")));
+    }
+    if it.peek().is_some_and(|a| a == "safe-mode") {
+        it.next();
+        return match (it.next().as_deref(), it.next()) {
+            (Some("status"), None) => Ok(Parsed::SafeMode(SafeModeCmd::Status)),
+            (Some("on"), None) => Ok(Parsed::SafeMode(SafeModeCmd::On)),
+            (Some("off"), None) => Ok(Parsed::SafeMode(SafeModeCmd::Off)),
+            (Some(other), _) => Err(CliError::Unknown(format!("safe-mode {other}"))),
+            (None, _) => Err(CliError::MissingValue("safe-mode")),
+        };
+    }
+    if it.peek().is_some_and(|a| a == "plugin") {
+        it.next();
+        let rest: Vec<String> = it.collect();
+        if rest.len() == 1 && rest[0] == "pins" {
+            return Ok(Parsed::PluginPins);
+        }
+        return parse_plugin(rest).map(Parsed::Plugin);
+    }
+    if it.peek().is_some_and(|a| a == "input") {
+        it.next();
+        return parse_input(it.collect()).map(Parsed::Input);
+    }
+    if it.peek().is_some_and(|a| a == "dict") {
+        it.next();
+        return parse_dict(it.collect()).map(Parsed::Dict);
+    }
+    if it.peek().is_some_and(|a| a == "ctl") {
+        it.next();
+        return crate::ctl_cli::parse(it.collect()).map(Parsed::Ctl);
+    }
+    if it.peek().is_some_and(|a| a == "settings") {
+        it.next();
+        let rest: Vec<String> = it.collect();
+        if rest.len() > 1 || rest.first().is_some_and(|a| a.starts_with('-')) {
+            return Err(CliError::Unknown(format!("settings {}", rest.join(" "))));
+        }
+        return Ok(Parsed::Settings(rest.into_iter().next()));
+    }
     if it.peek().is_some_and(|a| a == "config") {
         it.next();
         return match (it.next().as_deref(), it.next(), it.next()) {
@@ -529,10 +1236,12 @@ pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Parsed, CliError
             && matches!(
                 flag.as_str(),
                 "--no-keyboard"
+                    | "--no-cues"
                     | "--no-pointer"
                     | "--impersonate-orca"
                     | "--no-enable"
                     | "--no-probe"
+                    | "--safe-mode"
                     | "--help"
             )
         {
@@ -547,11 +1256,18 @@ pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Parsed, CliError
         match flag.as_str() {
             "-h" | "--help" => return Ok(Parsed::Help),
             "--no-keyboard" => opts.no_keyboard = true,
+            "--no-cues" => opts.no_cues = true,
+            "--sound-theme" => {
+                opts.sound_theme_dirs
+                    .insert(0, PathBuf::from(value("--sound-theme")?));
+            }
             "--no-pointer" => opts.no_pointer = true,
             "--impersonate-orca" => opts.impersonate_orca = true,
             "--no-enable" => opts.no_enable = true,
             "--no-probe" => opts.no_probe = true,
             "--config" => opts.config_path = Some(PathBuf::from(value("--config")?)),
+            "--state-dir" => opts.state_dir = Some(PathBuf::from(value("--state-dir")?)),
+            "--safe-mode" => opts.safe_mode = true,
             "--speech" => {
                 let v = value("--speech")?;
                 opts.speech = match v.as_str() {
@@ -662,7 +1378,19 @@ mod tests {
     fn opts(args: &[&str]) -> Options {
         match p(args).unwrap() {
             Parsed::Run(o) => o,
-            Parsed::Help | Parsed::Config(_) => panic!("unexpected help or config"),
+            Parsed::Help
+            | Parsed::Config(_)
+            | Parsed::Plugin(_)
+            | Parsed::PluginPins
+            | Parsed::Input(_)
+            | Parsed::Diag(_)
+            | Parsed::SafeMode(_)
+            | Parsed::Dict(_)
+            | Parsed::Ctl(_)
+            | Parsed::Settings(_)
+            | Parsed::Debug(_) => {
+                panic!("unexpected help, config, plugin, input, diag, safe-mode or dict")
+            }
         }
     }
 
@@ -778,6 +1506,32 @@ mod tests {
     }
 
     #[test]
+    fn sound_theme_candidates_are_the_flag_then_the_environment_then_the_data_dirs() {
+        let env = |k: &str| match k {
+            "GORCA_SOUND_THEME" => Some("/e/theme".to_owned()),
+            "XDG_DATA_HOME" => Some("/xdg".to_owned()),
+            _ => None,
+        };
+        let o = opts(&["--sound-theme=/f/theme"]).with_env(env);
+        assert!(!o.no_cues);
+        assert_eq!(
+            o.sound_theme_dirs,
+            [
+                PathBuf::from("/f/theme"),
+                PathBuf::from("/e/theme"),
+                PathBuf::from("/xdg/gorca/sounds/default"),
+                PathBuf::from("/usr/share/gorca/sounds/default"),
+            ]
+        );
+        let home = |k: &str| (k == "HOME").then(|| "/home/u".to_owned());
+        assert_eq!(
+            opts(&["--no-cues"]).with_env(home).sound_theme_dirs[0],
+            PathBuf::from("/home/u/.local/share/gorca/sounds/default")
+        );
+        assert!(opts(&["--no-cues"]).no_cues);
+    }
+
+    #[test]
     fn flags_and_paths() {
         let o = opts(&[
             "--no-keyboard",
@@ -880,6 +1634,49 @@ mod tests {
     }
 
     #[test]
+    fn plugin_subcommands() {
+        use gorca_plugin_host::admin::Cmd;
+        assert_eq!(
+            p(&["plugin", "list"]),
+            Ok(Parsed::Plugin(Cmd::List { json: false }))
+        );
+        assert_eq!(
+            p(&["plugin", "list", "--json"]),
+            Ok(Parsed::Plugin(Cmd::List { json: true }))
+        );
+        assert_eq!(
+            p(&["plugin", "trust", "example.a", "--digest", "ab", "--yes"]),
+            Ok(Parsed::Plugin(Cmd::Trust {
+                id: "example.a".into(),
+                digest: Some("ab".into()),
+                yes: true,
+                consent: vec![]
+            }))
+        );
+        assert_eq!(
+            p(&["plugin", "trust", "example.a", "--consent=act"]),
+            Ok(Parsed::Plugin(Cmd::Trust {
+                id: "example.a".into(),
+                digest: None,
+                yes: false,
+                consent: vec!["act".into()]
+            }))
+        );
+        assert_eq!(
+            p(&["plugin", "install", "/x"]),
+            Ok(Parsed::Plugin(Cmd::Install(PathBuf::from("/x"))))
+        );
+        assert_eq!(p(&["plugin", "pins"]), Ok(Parsed::PluginPins));
+        assert!(p(&["plugin", "pins", "extra"]).is_err());
+        assert!(p(&["plugin"]).is_err());
+        assert!(p(&["plugin", "frob"]).is_err());
+        assert!(p(&["plugin", "info"]).is_err());
+        assert!(p(&["plugin", "info", "a", "b"]).is_err());
+        assert!(p(&["plugin", "info", "a", "--yes"]).is_err());
+        assert!(p(&["plugin", "list", "extra"]).is_err());
+    }
+
+    #[test]
     fn config_subcommands() {
         assert_eq!(
             p(&["config", "check"]),
@@ -934,5 +1731,320 @@ mod tests {
             p(&["--no-keyboard=1"]),
             Err(CliError::Unknown("--no-keyboard=1".to_owned()))
         );
+    }
+
+    #[test]
+    fn state_dir_safe_mode_and_test_knobs() {
+        let o = opts(&["--state-dir", "/run/user/1000/gorca-test"]).with_env(|_| None);
+        assert_eq!(
+            o.state_dir.as_deref(),
+            Some(std::path::Path::new("/run/user/1000/gorca-test"))
+        );
+        assert_eq!(o.layout.state_dir, Some(o.state_dir.clone().unwrap()));
+        let env = |k: &str| match k {
+            "GORCA_SAFE_MODE" | "GORCA_TEST_PLUGIN_TRAP" => Some("1".to_owned()),
+            "GORCA_TEST_STALL" => Some("reader:250".to_owned()),
+            "GORCA_TEST_PANIC" => Some("speech".to_owned()),
+            "STATE_DIRECTORY" => Some("/srv/state".to_owned()),
+            _ => None,
+        };
+        let o = opts(&[]).with_env(env);
+        assert!(o.safe_mode);
+        assert_eq!(o.test_stall, Some(("reader".to_owned(), Some(250))));
+        assert_eq!(o.test_panic.as_deref(), Some("speech"));
+        assert!(o.test_plugin_trap);
+        assert_eq!(
+            o.layout.state_dir,
+            Some(std::path::PathBuf::from("/srv/state"))
+        );
+        let o = opts(&["--safe-mode"]).with_env(|_| None);
+        assert!(o.safe_mode);
+        assert!(p(&["--safe-mode=1"]).is_err(), "a switch takes no value");
+    }
+
+    #[test]
+    fn diag_and_safe_mode_subcommands() {
+        let Parsed::Diag(d) = p(&["diag", "--out", "/tmp/b.tar.zst", "--no-journal"]).unwrap()
+        else {
+            panic!("diag");
+        };
+        assert_eq!(
+            d.out.as_deref(),
+            Some(std::path::Path::new("/tmp/b.tar.zst"))
+        );
+        assert!(d.no_journal);
+        assert!(
+            p(&["diag", "--with-presentation-log"]).is_err(),
+            "the presentation log opt-in was removed from the CLI"
+        );
+        assert!(p(&["diag", "--bogus"]).is_err());
+        assert_eq!(
+            p(&["safe-mode", "status"]),
+            Ok(Parsed::SafeMode(SafeModeCmd::Status))
+        );
+        assert_eq!(
+            p(&["safe-mode", "on"]),
+            Ok(Parsed::SafeMode(SafeModeCmd::On))
+        );
+        assert_eq!(
+            p(&["safe-mode", "off"]),
+            Ok(Parsed::SafeMode(SafeModeCmd::Off))
+        );
+        assert!(p(&["safe-mode"]).is_err());
+        assert!(p(&["safe-mode", "maybe"]).is_err());
+        assert!(p(&["safe-mode", "off", "extra"]).is_err());
+    }
+
+    #[test]
+    fn input_subcommand_lists_and_resets_with_an_optional_config_path() {
+        assert_eq!(
+            p(&["input", "list"]),
+            Ok(Parsed::Input(InputCmd {
+                action: InputAction::List,
+                config_path: None,
+            }))
+        );
+        assert_eq!(
+            p(&["input", "list", "--config=/tmp/g.toml"]),
+            Ok(Parsed::Input(InputCmd {
+                action: InputAction::List,
+                config_path: Some(std::path::PathBuf::from("/tmp/g.toml")),
+            }))
+        );
+        assert_eq!(
+            p(&[
+                "input",
+                "--config",
+                "/tmp/g",
+                "reset",
+                "https://term.example.org"
+            ]),
+            Ok(Parsed::Input(InputCmd {
+                action: InputAction::ResetKey("https://term.example.org".to_owned()),
+                config_path: Some(std::path::PathBuf::from("/tmp/g")),
+            }))
+        );
+        assert_eq!(
+            p(&["input", "reset", "name:Game"]),
+            Ok(Parsed::Input(InputCmd {
+                action: InputAction::ResetKey("name:Game".to_owned()),
+                config_path: None,
+            }))
+        );
+        assert_eq!(
+            p(&["input", "reset", "--all"]),
+            Ok(Parsed::Input(InputCmd {
+                action: InputAction::ResetAll,
+                config_path: None,
+            }))
+        );
+    }
+
+    #[test]
+    fn dict_commands_parse_their_flags_and_reject_stray_ones() {
+        use std::path::PathBuf;
+        let kind = gorca_speech::dict::RuleKind::Word;
+        assert_eq!(
+            p(&["dict", "list"]),
+            Ok(Parsed::Dict(DictCmd::List(DictList {
+                file: None,
+                config_path: None,
+            })))
+        );
+        assert_eq!(
+            p(&[
+                "dict",
+                "list",
+                "--file",
+                "/tmp/d.toml",
+                "--config=/tmp/g.toml"
+            ]),
+            Ok(Parsed::Dict(DictCmd::List(DictList {
+                file: Some(PathBuf::from("/tmp/d.toml")),
+                config_path: Some(PathBuf::from("/tmp/g.toml")),
+            })))
+        );
+        assert_eq!(
+            p(&["dict", "check", "/tmp/d.toml"]),
+            Ok(Parsed::Dict(DictCmd::Check(DictCheck {
+                path: Some(PathBuf::from("/tmp/d.toml")),
+                config_path: None,
+            })))
+        );
+        assert_eq!(
+            p(&[
+                "dict",
+                "add",
+                "--file",
+                "/tmp/d.toml",
+                "--match=word",
+                "--pattern",
+                "a",
+                "--replace",
+                "b",
+                "--case",
+                "--lang",
+                "ru",
+                "--force"
+            ]),
+            Ok(Parsed::Dict(DictCmd::Add(DictAdd {
+                file: PathBuf::from("/tmp/d.toml"),
+                kind,
+                pattern: "a".to_owned(),
+                replace: "b".to_owned(),
+                case: true,
+                lang: Some("ru".to_owned()),
+                force: true,
+                config_path: None,
+            })))
+        );
+        assert_eq!(
+            p(&["dict", "remove", "--file", "/tmp/d.toml", "3"]),
+            Ok(Parsed::Dict(DictCmd::Remove(DictRemove {
+                file: PathBuf::from("/tmp/d.toml"),
+                selector: "3".to_owned(),
+                force: false,
+                config_path: None,
+            })))
+        );
+        assert_eq!(
+            p(&[
+                "dict",
+                "import",
+                "--format",
+                "nvda",
+                "--into",
+                "voice:milena",
+                "--lang",
+                "ru",
+                "--force",
+                "/tmp/in.tsv"
+            ]),
+            Ok(Parsed::Dict(DictCmd::Import(DictImport {
+                format: DictFormat::Nvda,
+                into: "voice:milena".to_owned(),
+                file: PathBuf::from("/tmp/in.tsv"),
+                lang: Some("ru".to_owned()),
+                force: true,
+                config_path: None,
+            })))
+        );
+        assert_eq!(
+            p(&[
+                "dict",
+                "export",
+                "--format=orca",
+                "--from",
+                "default",
+                "--out",
+                "/tmp/o.tsv"
+            ]),
+            Ok(Parsed::Dict(DictCmd::Export(DictExport {
+                format: DictFormat::Orca,
+                from: "default".to_owned(),
+                out: Some(PathBuf::from("/tmp/o.tsv")),
+                config_path: None,
+            })))
+        );
+        assert_eq!(
+            p(&[
+                "dict",
+                "preview",
+                "--text",
+                "hello",
+                "--lang",
+                "en",
+                "--punct",
+                "all",
+                "--file",
+                "/tmp/a.toml",
+                "--file=/tmp/b.dic"
+            ]),
+            Ok(Parsed::Dict(DictCmd::Preview(DictPreview {
+                text: "hello".to_owned(),
+                lang: Some("en".to_owned()),
+                punct: Some("all".to_owned()),
+                files: vec![PathBuf::from("/tmp/a.toml"), PathBuf::from("/tmp/b.dic"),],
+                config_path: None,
+            })))
+        );
+        for bad in [
+            vec!["dict"],
+            vec!["dict", "bogus"],
+            vec![
+                "dict",
+                "add",
+                "--file",
+                "/tmp/d.toml",
+                "--match",
+                "word",
+                "--pattern",
+                "a",
+            ],
+            vec![
+                "dict",
+                "add",
+                "--file",
+                "/tmp/d.toml",
+                "--match",
+                "bogus",
+                "--pattern",
+                "a",
+                "--replace",
+                "b",
+            ],
+            vec!["dict", "remove", "--file", "/tmp/d.toml"],
+            vec!["dict", "import", "--into", "default", "/tmp/in.tsv"],
+            vec![
+                "dict",
+                "import",
+                "--format",
+                "bogus",
+                "--into",
+                "default",
+                "/tmp/in.tsv",
+            ],
+            vec!["dict", "export", "--format", "nvda"],
+            vec![
+                "dict", "export", "--format", "nvda", "--from", "default", "--force",
+            ],
+            vec!["dict", "preview"],
+            vec!["dict", "list", "--force"],
+            vec!["dict", "check", "a", "b"],
+            vec![
+                "dict",
+                "add",
+                "--file",
+                "/tmp/d.toml",
+                "--match",
+                "word",
+                "--pattern",
+                "a",
+                "--replace",
+                "b",
+                "--out",
+                "/tmp/x",
+            ],
+        ] {
+            assert!(p(&bad).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn input_commands_parse_reset_variants() {
+        for bad in [
+            vec!["input"],
+            vec!["input", "reset"],
+            vec!["input", "reset", "--all", "https://a.example"],
+            vec!["input", "reset", "a", "b"],
+            vec!["input", "reset", "a", "--all"],
+            vec!["input", "list", "extra"],
+            vec!["input", "list", "--all"],
+            vec!["input", "bogus"],
+            vec!["input", "list", "--config"],
+            vec!["input", "list", "--bogus"],
+        ] {
+            assert!(p(&bad).is_err(), "{bad:?}");
+        }
     }
 }
