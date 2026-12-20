@@ -39,6 +39,7 @@ const ROOTS: &[&str] = &[
     "crates/gorca-model/src/role.rs",
     "extensions/ext-gnome-shell/src",
     "extensions/ext-vte/src",
+    "apps/gorca-settings/gorca_settings",
 ];
 
 /// Calls whose literal arguments are spoken.
@@ -261,6 +262,126 @@ fn scan_file(root: &Path, path: &Path, out: &mut Vec<Hit>) -> Result<()> {
     Ok(())
 }
 
+/// A Python string literal's content starting at the quote at `i`; returns (content, next index).
+fn py_string(text: &[char], mut i: usize) -> Option<(String, usize)> {
+    let q = *text.get(i)?;
+    if q != '"' && q != '\'' {
+        return None;
+    }
+    let triple = text.get(i + 1) == Some(&q) && text.get(i + 2) == Some(&q);
+    let mut out = String::new();
+    i += if triple { 3 } else { 1 };
+    while i < text.len() {
+        let c = text[i];
+        if triple {
+            if c == q && text.get(i + 1) == Some(&q) && text.get(i + 2) == Some(&q) {
+                return Some((out, i + 3));
+            }
+        } else if c == q {
+            return Some((out, i + 1));
+        } else if c == '\n' {
+            return None;
+        }
+        if c == '\\' && i + 1 < text.len() {
+            out.push(c);
+            out.push(text[i + 1]);
+            i += 2;
+            continue;
+        }
+        out.push(c);
+        i += 1;
+    }
+    None
+}
+
+/// Extract the string literals passed as the first argument of `_()` / `t()` in Python source
+/// (the settings app's catalog lookup). Comments and docstrings are skipped.
+fn py_catalog_literals(text: &str) -> Vec<(usize, String)> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = Vec::new();
+    let mut i = 0usize;
+    let mut line = 1usize;
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '\n' {
+            line += 1;
+            i += 1;
+            continue;
+        }
+        if c == '#' {
+            while i < chars.len() && chars[i] != '\n' {
+                i += 1;
+            }
+            continue;
+        }
+        if c == '"' || c == '\'' {
+            // Skip a non-call string (including docstrings) whole.
+            if let Some((lit, next)) = py_string(&chars, i) {
+                // Triple-quoted docstrings may span lines.
+                if chars.get(i + 1) == Some(&c) && chars.get(i + 2) == Some(&c) {
+                    line += lit.matches('\n').count();
+                }
+                i = next;
+            } else {
+                i += 1;
+            }
+            continue;
+        }
+        let ident_start = c.is_ascii_alphabetic() || c == '_';
+        if ident_start {
+            let start = i;
+            while i < chars.len() && (chars[i].is_ascii_alphanumeric() || chars[i] == '_') {
+                i += 1;
+            }
+            let ident: String = chars[start..i].iter().collect();
+            let prev = if start == 0 {
+                None
+            } else {
+                chars.get(start - 1)
+            };
+            let is_call = matches!(ident.as_str(), "_" | "t")
+                && !matches!(prev, Some('.' | '_' | '"' | '\''));
+            if is_call {
+                let mut j = i;
+                while j < chars.len() && chars[j].is_whitespace() {
+                    j += 1;
+                }
+                if chars.get(j) == Some(&'(') {
+                    j += 1;
+                    while j < chars.len() && chars[j].is_whitespace() {
+                        j += 1;
+                    }
+                    if let Some((lit, _)) = py_string(&chars, j) {
+                        out.push((line, lit));
+                    }
+                }
+            }
+            continue;
+        }
+        i += 1;
+    }
+    out
+}
+
+fn scan_py_file(root: &Path, path: &Path, out: &mut Vec<Hit>) -> Result<()> {
+    let text = std::fs::read_to_string(path).with_context(|| format!("read {}", path.display()))?;
+    let rel = path
+        .strip_prefix(root)
+        .unwrap_or(path)
+        .to_string_lossy()
+        .into_owned();
+    for (line, lit) in py_catalog_literals(&text) {
+        if is_prose(&lit) {
+            out.push(Hit {
+                path: rel.clone(),
+                line,
+                literal: lit,
+            });
+        }
+    }
+    Ok(())
+}
+
 fn collect(root: &Path, rel: &str, out: &mut Vec<Hit>) -> Result<()> {
     let p = root.join(rel);
     if p.is_file() {
@@ -287,6 +408,8 @@ fn collect(root: &Path, rel: &str, out: &mut Vec<Hit>) -> Result<()> {
                     continue;
                 }
                 scan_file(root, &e, out)?;
+            } else if e.extension().is_some_and(|x| x == "py") {
+                scan_py_file(root, &e, out)?;
             }
         }
     }
@@ -443,6 +566,36 @@ fn c(\n    a: u8,\n) { f(\"third one\"); }\n\
 #[cfg(test)]\nmod tests {\n    fn t() { \"in tests\"; }\n}\n\
 fn d() { f(\"fourth one\"); }\n";
         assert_eq!(scan_text(src), [1, 7, 12, 17]);
+    }
+
+    #[test]
+    fn python_catalog_calls_are_extracted_and_prose_is_flagged() {
+        let src = r#"# _("comment line")
+"""docstring text"""
+key = _("voice-option", name=v.name)
+other = t('status-error')
+plain = _("English literal")
+var = _("  spaced key  ")
+var2 = _(some_key)
+obj.t("method not catalog")
+"#;
+        let lits = py_catalog_literals(src);
+        let got: Vec<&str> = lits.iter().map(|(_, s)| s.as_str()).collect();
+        assert_eq!(
+            got,
+            [
+                "voice-option",
+                "status-error",
+                "English literal",
+                "  spaced key  "
+            ]
+        );
+        let prose: Vec<&str> = lits
+            .iter()
+            .filter(|(_, s)| is_prose(s))
+            .map(|(_, s)| s.as_str())
+            .collect();
+        assert_eq!(prose, ["English literal", "  spaced key  "]);
     }
 
     #[test]
