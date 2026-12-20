@@ -217,11 +217,17 @@ pub struct LayerDelta {
     pub ext: BTreeMap<String, Value>,
     /// Profiles only: `enabled` switched by `profiles.toggle_enabled`.
     pub enabled: Option<bool>,
+    /// Keys the layer's file sets that this session removed (Reset): applied as absent from the
+    /// layer, written by `Save` with `remove_keys` preserving comments.
+    pub removed: BTreeSet<KeyRef>,
 }
 
 impl LayerDelta {
     pub fn is_empty(&self) -> bool {
-        self.core.is_empty() && self.ext.is_empty() && self.enabled.is_none()
+        self.core.is_empty()
+            && self.ext.is_empty()
+            && self.enabled.is_none()
+            && self.removed.is_empty()
     }
 
     pub fn holds(&self, key: &KeyRef) -> bool {
@@ -239,13 +245,27 @@ impl LayerDelta {
     }
 
     pub fn set(&mut self, key: &KeyRef, v: Value) -> bool {
-        match key {
+        let ok = match key {
             KeyRef::Core(k) => self.core.set(*k, v),
             KeyRef::Ext(p) => {
                 self.ext.insert(p.clone(), v);
                 true
             }
+        };
+        if ok {
+            self.removed.remove(key);
         }
+        ok
+    }
+
+    /// Reset: drop the delta for `key` and record a pending removal from the layer's file.
+    pub fn mark_removed(&mut self, key: &KeyRef) {
+        self.remove(key);
+        self.removed.insert(key.clone());
+    }
+
+    pub fn is_removed(&self, key: &KeyRef) -> bool {
+        self.removed.contains(key)
     }
 
     pub fn remove(&mut self, key: &KeyRef) {
@@ -268,6 +288,15 @@ pub struct Deltas {
     pub profiles: BTreeMap<String, LayerDelta>,
     /// Auto-created profiles that have no file yet (written by the next save).
     pub created: BTreeMap<String, Arc<Profile>>,
+    /// Pending profile deletions (ADR-0011): the profile is out of the live snapshot already;
+    /// `Save` deletes the file when its hash still matches, `Revert` restores both.
+    pub deleted: BTreeSet<String>,
+    /// Pending profile renames of existing user profiles: id -> new display name, written by
+    /// `Save` with a hash check.
+    pub renamed: BTreeMap<String, String>,
+    /// The display names before a pending rename (id -> old name), so `Revert` and a failed save
+    /// restore the name shown in the live snapshot.
+    pub renamed_from: BTreeMap<String, String>,
     /// Keys changed by command in this session, per edit target profile (SG-1).
     pub touched: BTreeMap<String, BTreeSet<KeyRef>>,
 }
@@ -277,6 +306,9 @@ impl Deltas {
         self.base.is_empty()
             && self.profiles.values().all(LayerDelta::is_empty)
             && self.created.is_empty()
+            && self.deleted.is_empty()
+            && self.renamed.is_empty()
+            && self.renamed_from.is_empty()
     }
 }
 
@@ -311,6 +343,10 @@ pub struct BaseLayers {
     pub ext_defaults: BTreeMap<String, Value>,
     pub user: UserBase,
     pub ext_schema: ExtSchema,
+    /// Application matchers of each installed extension, by extension id (D5/S2).
+    pub ext_matchers: BTreeMap<String, Vec<crate::glob::Glob>>,
+    /// Enablement/load/fault state of each installed extension, by extension id (D5/S2).
+    pub ext_states: BTreeMap<String, super::ext_manifest::ExtState>,
     /// File stems in the profiles directory that are not in the set (files that never
     /// parsed): a new profile must not take one of these names (F-4).
     pub reserved_ids: BTreeSet<String>,
@@ -418,6 +454,21 @@ impl ProfileSnapshot {
         d.base
             .ext
             .retain(|p, _| self.base.user.ext.get(p) == base.user.ext.get(p));
+        d.base.removed.retain(|k| {
+            let file_sets = match k {
+                KeyRef::Core(k) => self.base.user.file.contains(*k),
+                KeyRef::Ext(p) => self.base.user.ext.contains_key(p),
+            };
+            let old_val = match k {
+                KeyRef::Core(k) => self.base.user.file.get(*k).cloned(),
+                KeyRef::Ext(p) => self.base.user.ext.get(p).cloned(),
+            };
+            let new_val = match k {
+                KeyRef::Core(k) => base.user.file.get(*k).cloned(),
+                KeyRef::Ext(p) => base.user.ext.get(p).cloned(),
+            };
+            file_sets && old_val == new_val
+        });
         // L6, per profile.
         let mut gone: Vec<String> = Vec::new();
         for (id, delta) in &mut d.profiles {
@@ -434,6 +485,21 @@ impl ProfileSnapshot {
                     if o.enabled != n.enabled {
                         delta.enabled = None;
                     }
+                    delta.removed.retain(|k| {
+                        let file_sets = match k {
+                            KeyRef::Core(k) => o.values.contains(*k),
+                            KeyRef::Ext(p) => o.ext.contains_key(p),
+                        };
+                        let old_val = match k {
+                            KeyRef::Core(k) => o.values.get(*k).cloned(),
+                            KeyRef::Ext(p) => o.ext.get(p).cloned(),
+                        };
+                        let new_val = match k {
+                            KeyRef::Core(k) => n.values.get(*k).cloned(),
+                            KeyRef::Ext(p) => n.ext.get(p).cloned(),
+                        };
+                        file_sets && old_val == new_val
+                    });
                     if let Some(t) = d.touched.get_mut(id) {
                         t.retain(|k| !changed(&o, &n, k, &base.defaults));
                     }
@@ -449,12 +515,48 @@ impl ProfileSnapshot {
         for id in gone {
             d.profiles.remove(&id);
             d.touched.remove(&id);
+            d.renamed.remove(&id);
         }
+        // Pending deletions survive only while the profile file is unchanged; a changed or
+        // vanished file wins over the session deletion (HR-4).
+        d.deleted
+            .retain(|id| match (self.set.id_of(id), set.id_of(id)) {
+                (Some(oi), Some(ni)) => {
+                    let (Some(o), Some(n)) = (self.set.get(oi), set.get(ni)) else {
+                        return false;
+                    };
+                    o.hash == n.hash
+                }
+                _ => false,
+            });
+        d.renamed
+            .retain(|id, _| match (self.set.id_of(id), set.id_of(id)) {
+                (Some(oi), Some(ni)) => {
+                    let (Some(o), Some(n)) = (self.set.get(oi), set.get(ni)) else {
+                        return false;
+                    };
+                    o.hash == n.hash
+                }
+                _ => false,
+            });
+        d.renamed_from.retain(|id, _| d.renamed.contains_key(id));
         // Re-add the unsaved created profiles to the new set.
         let mut set = set;
         for (id, p) in &d.created {
             if set.id_of(id).is_none() {
                 let (s2, _) = set.with_profile(p.clone());
+                set = Arc::new(s2);
+            }
+        }
+        // Re-apply pending renames: the set was rebuilt from the file names on disk.
+        for (id, name) in &d.renamed {
+            if let Some(pid) = set.id_of(id)
+                && let Some(p) = set.get(pid)
+                && p.name != *name
+            {
+                let mut q = (**p).clone();
+                q.name.clone_from(name);
+                let (s2, _) = set.with_profile(Arc::new(q));
                 set = Arc::new(s2);
             }
         }
@@ -466,13 +568,25 @@ impl ProfileSnapshot {
         s
     }
 
-    /// Revert: clear every unsaved edit and the profiles they created.
+    /// Revert: clear every unsaved edit and the profiles they created; pending renames return to
+    /// the names in their files.
     #[must_use]
     pub fn revert(&self) -> ProfileSnapshot {
         let mut set = self.set.clone();
         for id in self.deltas.created.keys() {
             let (s2, _) = set.without(id);
             set = Arc::new(s2);
+        }
+        for (id, old) in &self.deltas.renamed_from {
+            if let Some(pid) = set.id_of(id)
+                && let Some(p) = set.get(pid)
+                && p.name != *old
+            {
+                let mut q = (**p).clone();
+                q.name.clone_from(old);
+                let (s2, _) = set.with_profile(Arc::new(q));
+                set = Arc::new(s2);
+            }
         }
         let mut s = self.bumped();
         let changed = !Arc::ptr_eq(&set, &self.set);

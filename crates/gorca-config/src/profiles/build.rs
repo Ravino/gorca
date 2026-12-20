@@ -59,6 +59,35 @@ pub struct BuiltLayers {
     pub diags: Vec<(String, Diag)>,
 }
 
+/// Everything the extensions contribute to the layer stack (ADR-0016 L2, L3, L4 and PK-1):
+/// their schemas, defaults, rows and the `[ext]` values of the global file, plus diagnostics.
+#[derive(Clone, Debug, Default)]
+pub struct ExtLayers {
+    pub schema: ExtSchema,
+    /// L2 defaults (`ext.<id>.<key>` -> value).
+    pub defaults: BTreeMap<String, Value>,
+    /// Rows (`ProfileSource::FirstParty` / `ThirdParty`) parsed from extension manifests.
+    pub rows: Vec<Arc<Profile>>,
+    /// Values of the global file's `[ext.<id>]` tables (L5).
+    pub user_ext: BTreeMap<String, Value>,
+    /// Application matchers of each installed extension, by extension id.
+    pub matchers: BTreeMap<String, Vec<crate::glob::Glob>>,
+    /// Enablement/load/fault state of each installed extension, by extension id.
+    pub states: BTreeMap<String, super::ext_manifest::ExtState>,
+    /// `(manifest name or "", diagnostic)`.
+    pub diags: Vec<(String, Diag)>,
+}
+
+impl ExtLayers {
+    pub fn from_schema(schema: &ExtSchema) -> Self {
+        Self {
+            schema: schema.clone(),
+            defaults: schema.defaults(),
+            ..Self::default()
+        }
+    }
+}
+
 /// Fold the pieces of a load into the compiled set and the layers under it: `files` are the
 /// `(stem, text)` of the profiles directory, `global` is the sparse layer the global file sets
 /// (`Loaded::patch`) and `hash` the hash of its text (`Loaded::hash`).
@@ -69,8 +98,23 @@ pub fn build_layers(
     ext: &ExtSchema,
     loader: &mut ProfileLoader,
 ) -> BuiltLayers {
-    let (users, mut diags) = loader.reload(files, ext);
-    let (set, set_diags) = ProfileSet::build(product_rows(), users);
+    build_layers_with(global, hash, files, &ExtLayers::from_schema(ext), loader)
+}
+
+/// [`build_layers`] with the full extension contribution set (schemas, defaults, rows and the
+/// global file's `[ext]` values).
+pub fn build_layers_with(
+    global: &SettingsPatch,
+    hash: u64,
+    files: &[(String, String)],
+    ext: &ExtLayers,
+    loader: &mut ProfileLoader,
+) -> BuiltLayers {
+    let (users, mut diags) = loader.reload(files, &ext.schema);
+    let mut rows = product_rows();
+    rows.extend(ext.rows.iter().cloned());
+    let (set, set_diags) = ProfileSet::build(rows, users);
+    diags.extend(ext.diags.iter().cloned());
     diags.extend(set_diags.into_iter().map(|d| (String::new(), d)));
     let rows_enabled: BTreeMap<String, bool> = KeyId::of("profiles", "rows")
         .and_then(|k| global.get(k))
@@ -84,15 +128,27 @@ pub fn build_layers(
             .into_iter()
             .map(|d| (String::new(), d)),
     );
+    let mut ext_defaults = ext.defaults.clone();
+    if ext_defaults.is_empty() && !ext.schema.defaults().is_empty() {
+        ext_defaults = ext.schema.defaults();
+    }
+    let user_ext: BTreeMap<String, Value> = ext
+        .user_ext
+        .iter()
+        .filter(|(path, _)| ext.schema.holds(path))
+        .map(|(p, v)| (p.clone(), v.clone()))
+        .collect();
     let base = BaseLayers {
         defaults: Settings::default(),
-        ext_defaults: BTreeMap::new(),
+        ext_defaults,
         user: UserBase {
             file: global.clone(),
-            ext: BTreeMap::new(),
+            ext: user_ext,
             hash,
         },
-        ext_schema: ext.clone(),
+        ext_schema: ext.schema.clone(),
+        ext_matchers: ext.matchers.clone(),
+        ext_states: ext.states.clone(),
         reserved_ids: loader.unparsed_ids().clone(),
     };
     BuiltLayers {

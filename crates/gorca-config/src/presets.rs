@@ -94,4 +94,14 @@ mod tests {
             Some("info.where_am_i")
         );
     }
+
+    #[test]
+    fn nvda_desktop_binds_review_above_and_below_to_the_keypad() {
+        let l = load(None, &Presets::builtin());
+        let g = l.keymap.table(ContextName::Global).unwrap();
+        let above = crate::ChordSpec::parse("gorca+alt+kp_left").unwrap();
+        let below = crate::ChordSpec::parse("gorca+alt+kp_right").unwrap();
+        assert_eq!(g[&above].as_deref(), Some("review.above"));
+        assert_eq!(g[&below].as_deref(), Some("review.below"));
+    }
 }

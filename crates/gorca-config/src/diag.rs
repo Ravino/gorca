@@ -3,6 +3,8 @@
 
 use std::fmt;
 
+use gorca_i18n::{Arg, Lang, MsgId, catalog};
+
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
 pub enum Severity {
     /// The file is honoured, but something deserves attention (KC-7, obsolete keys).
@@ -58,6 +60,12 @@ pub enum DiagMsg {
     UnknownContext,
     #[error("chord `{chord}` is already used by the system shortcut `{shortcut}`")]
     SystemShortcut { chord: String, shortcut: String },
+    /// ADR-0034 §2.2: Escape, Return, KP_Enter and Shift+Return are fixed in chooser and prompt.
+    #[error("`{chord}` is reserved in the {context} context and cannot be bound")]
+    ReservedChord {
+        chord: String,
+        context: &'static str,
+    },
     /// ADR-0016 PK-1/NS-1/PF-1: a profile or row key that its trigger or origin may not set.
     #[error("key not allowed here: {why}")]
     ProfileKey { why: &'static str },
@@ -70,6 +78,13 @@ pub enum DiagMsg {
     /// A malformed trigger, row or profile table; the entry is skipped.
     #[error("invalid {what}: {why}")]
     ProfileInvalid { what: &'static str, why: String },
+    /// ADR-0032 UP-6/UP-9: a malformed `[[input.profile]]` row. The message names the entry
+    /// index only, never the host or application name.
+    #[error("input profile entry {index} is invalid ({why}), ignored")]
+    InputProfileInvalid { index: usize, why: &'static str },
+    /// ADR-0032 UP-6/UP-9: a duplicate key; the later entry wins. The index is the later one.
+    #[error("input profile entry {index} repeats an earlier key, the later entry wins")]
+    InputProfileDuplicate { index: usize },
     /// ADR-0016 PF-6/PC-3: a limit was exceeded and the excess dropped.
     #[error("too many {what}: the limit is {limit}")]
     ProfileLimit { what: &'static str, limit: usize },
@@ -81,6 +96,180 @@ pub enum DiagMsg {
     KeptLastGood(String),
     #[error("{0}")]
     Other(String),
+}
+
+impl DiagMsg {
+    /// Stable machine code (ADR-0011): the catalog template is `settings-diag-<code>` (with a
+    /// `-suggestion` sibling where a did-you-mean suffix can appear).
+    pub fn code(&self) -> &'static str {
+        match self {
+            DiagMsg::TooLarge { .. } => "too-large",
+            DiagMsg::Syntax(_) => "parse",
+            DiagMsg::WrongType { .. } => "wrong-type",
+            DiagMsg::OutOfRange { .. } => "range",
+            DiagMsg::UnknownEnum { .. } => "unknown-value",
+            DiagMsg::UnknownKey { .. } => "unknown-key",
+            DiagMsg::ObsoleteKey => "obsolete-key",
+            DiagMsg::NewerSchema { .. } => "newer-schema",
+            DiagMsg::BadSchema => "bad-schema",
+            DiagMsg::BadChord { .. } => "bad-chord",
+            DiagMsg::DuplicateChord { .. } => "chord-conflict",
+            DiagMsg::UnknownCommand { .. } => "unknown-command",
+            DiagMsg::WrongContext { .. } => "wrong-context",
+            DiagMsg::UnknownContext => "unknown-context",
+            DiagMsg::SystemShortcut { .. } => "shell-conflict",
+            DiagMsg::ReservedChord { .. } => "reserved-chord",
+            DiagMsg::ProfileKey { .. } => "forbidden-layer",
+            DiagMsg::InactiveExtension { .. } => "inactive-extension",
+            DiagMsg::VolumeFloor { .. } => "volume-floor",
+            DiagMsg::ProfileInvalid { .. } => "profile-invalid",
+            DiagMsg::InputProfileInvalid { .. } => "input-profile-invalid",
+            DiagMsg::InputProfileDuplicate { .. } => "input-profile-duplicate",
+            DiagMsg::ProfileLimit { .. } => "profile-limit",
+            DiagMsg::SameTrigger { .. } => "same-trigger",
+            DiagMsg::KeptLastGood(_) => "kept-last-good",
+            DiagMsg::Other(_) => "other",
+        }
+    }
+
+    /// Render this diagnostic in `lang` from the catalog. Falls back to the English `Display`
+    /// only if a template is missing.
+    pub fn localized(&self, lang: Lang) -> String {
+        let mut key = format!("settings-diag-{}", self.code());
+        let rendered = match self {
+            DiagMsg::TooLarge { limit } => fmt_key(lang, &key, &[("limit", Arg::from(*limit))]),
+            DiagMsg::Syntax(why) | DiagMsg::KeptLastGood(why) | DiagMsg::Other(why) => {
+                fmt_key(lang, &key, &[("why", Arg::from(why.as_str()))])
+            }
+            DiagMsg::WrongType { expected } => {
+                fmt_key(lang, &key, &[("expected", Arg::from(*expected))])
+            }
+            DiagMsg::OutOfRange {
+                value,
+                min,
+                max,
+                used,
+            } => fmt_key(
+                lang,
+                &key,
+                &[
+                    ("value", Arg::from(*value)),
+                    ("min", Arg::from(*min)),
+                    ("max", Arg::from(*max)),
+                    ("used", Arg::from(*used)),
+                ],
+            ),
+            DiagMsg::UnknownEnum { value, allowed } => fmt_key(
+                lang,
+                &key,
+                &[
+                    ("value", Arg::from(value.as_str())),
+                    ("allowed", Arg::from(*allowed)),
+                ],
+            ),
+            DiagMsg::UnknownKey { suggestion } => {
+                if let Some(s) = suggestion {
+                    key.push_str("-suggestion");
+                    fmt_key(lang, &key, &[("suggestion", Arg::from(s.as_str()))])
+                } else {
+                    fmt_key(lang, &key, &[])
+                }
+            }
+            DiagMsg::ObsoleteKey | DiagMsg::BadSchema | DiagMsg::UnknownContext => {
+                fmt_key(lang, &key, &[])
+            }
+            DiagMsg::NewerSchema { found, supported } => fmt_key(
+                lang,
+                &key,
+                &[
+                    ("found", Arg::from(*found)),
+                    ("supported", Arg::from(*supported)),
+                ],
+            ),
+            DiagMsg::BadChord { chord, reason } => fmt_key(
+                lang,
+                &key,
+                &[
+                    ("chord", Arg::from(chord.as_str())),
+                    ("reason", Arg::from(*reason)),
+                ],
+            ),
+            DiagMsg::DuplicateChord { chord } => {
+                fmt_key(lang, &key, &[("chord", Arg::from(chord.as_str()))])
+            }
+            DiagMsg::UnknownCommand {
+                command,
+                suggestion,
+            } => {
+                let mut args = vec![("command", Arg::from(command.as_str()))];
+                if let Some(s) = suggestion {
+                    key.push_str("-suggestion");
+                    args.push(("suggestion", Arg::from(s.as_str())));
+                }
+                fmt_key(lang, &key, &args)
+            }
+            DiagMsg::WrongContext { command, context } => fmt_key(
+                lang,
+                &key,
+                &[
+                    ("command", Arg::from(command.as_str())),
+                    ("context", Arg::from(*context)),
+                ],
+            ),
+            DiagMsg::SystemShortcut { chord, shortcut } => fmt_key(
+                lang,
+                &key,
+                &[
+                    ("chord", Arg::from(chord.as_str())),
+                    ("shortcut", Arg::from(shortcut.as_str())),
+                ],
+            ),
+            DiagMsg::ReservedChord { chord, context } => fmt_key(
+                lang,
+                &key,
+                &[
+                    ("chord", Arg::from(chord.as_str())),
+                    ("context", Arg::from(*context)),
+                ],
+            ),
+            DiagMsg::ProfileKey { why } => fmt_key(lang, &key, &[("why", Arg::from(*why))]),
+            DiagMsg::InactiveExtension { ext } => {
+                fmt_key(lang, &key, &[("ext", Arg::from(ext.as_str()))])
+            }
+            DiagMsg::VolumeFloor { value, floor } => fmt_key(
+                lang,
+                &key,
+                &[("value", Arg::from(*value)), ("floor", Arg::from(*floor))],
+            ),
+            DiagMsg::ProfileInvalid { what, why } => fmt_key(
+                lang,
+                &key,
+                &[("what", Arg::from(*what)), ("why", Arg::from(why.as_str()))],
+            ),
+            DiagMsg::InputProfileInvalid { index, why } => fmt_key(
+                lang,
+                &key,
+                &[("index", Arg::from(*index)), ("why", Arg::from(*why))],
+            ),
+            DiagMsg::InputProfileDuplicate { index } => {
+                fmt_key(lang, &key, &[("index", Arg::from(*index))])
+            }
+            DiagMsg::ProfileLimit { what, limit } => fmt_key(
+                lang,
+                &key,
+                &[("what", Arg::from(*what)), ("limit", Arg::from(*limit))],
+            ),
+            DiagMsg::SameTrigger { other } => {
+                fmt_key(lang, &key, &[("other", Arg::from(other.as_str()))])
+            }
+        };
+        rendered.unwrap_or_else(|| self.to_string())
+    }
+}
+
+fn fmt_key(lang: Lang, key: &str, args: &[(&str, Arg<'_>)]) -> Option<String> {
+    let id = MsgId::from_key(key)?;
+    Some(catalog(lang).format(id, args))
 }
 
 fn suggestion_suffix(s: Option<&str>) -> String {
@@ -120,6 +309,21 @@ impl Diag {
         }
     }
 
+    /// Stable machine code of the diagnostic message.
+    pub fn code(&self) -> &'static str {
+        self.msg.code()
+    }
+
+    /// The whole diagnostic (`path: message`) rendered in `lang`.
+    pub fn localized(&self, lang: Lang) -> String {
+        let msg = self.msg.localized(lang);
+        if self.path.is_empty() {
+            msg
+        } else {
+            format!("{}: {msg}", self.path)
+        }
+    }
+
     /// 1-based line and column of the span start in `text`.
     pub fn line_col(&self, text: &str) -> Option<(usize, usize)> {
         let at = self.span?.0 as usize;
@@ -132,11 +336,7 @@ impl Diag {
 
 impl fmt::Display for Diag {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.path.is_empty() {
-            write!(f, "{}", self.msg)
-        } else {
-            write!(f, "{}: {}", self.path, self.msg)
-        }
+        f.write_str(&self.localized(Lang::En))
     }
 }
 
