@@ -24,12 +24,14 @@ mod speech;
 pub mod track;
 
 pub use braille::{BrailleBackend, BrailleCaps, BrailleError, BrailleRegion};
-pub use cue::{CueCaps, CueError, CueId, CueSink, NullCueSink};
+pub use cue::{CueCaps, CueError, CueId, CueSink, CueSupport, NullCueSink};
 pub use pointer::{
     Button, ButtonAct, ChildSpace, ClickCount, ClickOpts, IfCovered, OutcomeKind, PointTarget,
-    PointerAvail, PointerError, PointerOutcome, PointerPos, PointerSink, ToplevelHint,
+    PointerAvail, PointerError, PointerOutcome, PointerPos, PointerSink, PointerWindow,
+    ToplevelHint, WindowInfo,
 };
 pub use speech::{
-    CAPITAL_PITCH_DELTA, ClientHealth, Cue, SpeechCaps, SpeechClient, SpeechCmd, SpeechErr,
-    SpeechEvent, SubmitError, Verbalized, VoiceParams, VoiceRef, VoiceSetup, raised_pitch,
+    CAPITAL_PITCH_DELTA, ClientHealth, Cue, LangVoice, SpeechCaps, SpeechClient, SpeechCmd,
+    SpeechErr, SpeechEvent, SubmitError, Verbalized, VoiceEntry, VoiceInventory, VoiceParams,
+    VoiceRef, VoiceSetup, raised_pitch,
 };

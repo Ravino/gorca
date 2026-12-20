@@ -3,6 +3,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gorca_model::UttId;
+
+use crate::{CueId, CueSupport};
 use gorca_rt::mpsc;
 
 /// Text after verbalisation (punctuation, symbols, pronunciation dictionary).
@@ -16,6 +18,22 @@ pub struct Verbalized {
     /// A short sound played before the text (`speech.caps` with `"sound"`). A backend without
     /// `SpeechCaps::sound_icons` ignores it.
     pub cue: Option<Cue>,
+}
+
+/// One synthesis voice reported by a backend's `LIST SYNTHESIS_VOICES`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VoiceEntry {
+    pub name: Arc<str>,
+    pub language: Arc<str>,
+    pub variant: Arc<str>,
+}
+
+/// The backend's answer to one voice-list query. `complete` is false when the list failed, timed
+/// out, or was cut by the parse caps (16k lines, 256 per language, 4096 total).
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct VoiceInventory {
+    pub entries: Vec<VoiceEntry>,
+    pub complete: bool,
 }
 
 /// A short sound the speech server plays before an utterance. The names are the sound-icon
@@ -89,6 +107,16 @@ pub struct VoiceParams {
     pub volume: i8,
 }
 
+/// A voice for one content language (`[speech] voices`), used for automatic language switching
+/// (M12). An entry whose language has no configured voice falls back to the default voice.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LangVoice {
+    /// BCP-47 or ISO 639 code, for example `en` or `ru`; normalized to lower case with `-`.
+    pub language: Arc<str>,
+    /// Synthesis voice name for that language.
+    pub voice: Arc<str>,
+}
+
 /// Which language, output module and synthesis voice the server speaks with (the user's
 /// `[speech]` language, output_module and voice). An empty string leaves that item at the
 /// server default. Sent at connect and when the settings change.
@@ -100,6 +128,11 @@ pub struct VoiceSetup {
     pub output_module: Arc<str>,
     /// Synthesis voice name.
     pub voice: Arc<str>,
+    /// Per-language voices for content in another language (M12). Languages without an entry
+    /// use `language` and `voice`.
+    pub voices: Vec<LangVoice>,
+    /// Switch language and voice by the content language and script of each segment (M12).
+    pub auto_switch: bool,
 }
 
 impl VoiceSetup {
@@ -149,6 +182,10 @@ pub enum SpeechCmd {
     SetParams(VoiceParams),
     /// Language, output module and voice.
     Configure(VoiceSetup),
+    /// A non-speech cue, played by the server's sound theme. Only sent to a client whose
+    /// [`SpeechClient::cue_support`] is not `None`. It belongs to no utterance: it is never
+    /// replayed after a reconnect and a full queue drops it before anything else.
+    Cue(CueId),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
@@ -189,8 +226,10 @@ pub struct SpeechCaps {
     /// Played-duration or first-PCM events (needed for `may_refine`, M-12).
     pub audio_progress: bool,
     pub ssml: bool,
-    /// `Verbalized::cue` is played (SSIP `SOUND_ICON`). voicego aliases `SOUND_ICON` to a plain
-    /// `SPEAK` of the icon name, so it says "no" here.
+    /// `Verbalized::cue` (the older capital icon, SSIP `SOUND_ICON`) is played. This is not the
+    /// standalone [`SpeechCmd::Cue`] path (that is [`SpeechClient::cue_support`]); real backends
+    /// keep it false: voicego aliases `SOUND_ICON` to a plain `SPEAK` of the icon name and SSIP
+    /// would send it at the utterance priority.
     pub sound_icons: bool,
 }
 
@@ -238,6 +277,18 @@ pub trait SpeechClient: Send + 'static {
     fn events(&mut self) -> &mut mpsc::Receiver<SpeechEvent>;
 
     fn health(&self) -> ClientHealth;
+
+    /// How this connection plays [`SpeechCmd::Cue`] (negotiated at connect). Default: not at all.
+    fn cue_support(&self) -> CueSupport {
+        CueSupport::None
+    }
+
+    /// Ask the backend for its synthesis voices (`LIST SYNTHESIS_VOICES`), off the speech path,
+    /// with a 500 ms deadline. Answers later on `reply`; returns false when no query was started
+    /// (the caller then keeps configured/current voices with `complete = false`).
+    fn request_voices(&self, _lang: &str, _reply: mpsc::Sender<VoiceInventory>) -> bool {
+        false
+    }
 
     /// Ask the client to say goodbye to its server (SSIP: `QUIT`) and stop. Never blocks; the
     /// owner drops the client shortly after (the failover facade waits a bounded flush).
