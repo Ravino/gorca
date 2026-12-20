@@ -85,6 +85,22 @@ pub mod web_attrs {
     /// `true` when the author gave the node its name (`aria-label`, `aria-labelledby`, `alt`,
     /// `title`, a `<label>`) instead of the engine computing it from content.
     pub const EXPLICIT_NAME: AttrKey = AttrKey(24);
+    /// The engine's default action name of the node (`click`, `clickAncestor`, `press`, `jump`),
+    /// read from the `Action` interface by the source for the roles that can own a click handler.
+    /// Synthetic: not an object attribute of any engine.
+    pub const DEFAULT_ACTION: AttrKey = AttrKey(25);
+    /// The value of [`DEFAULT_ACTION`] for a node whose action read did not finish (a timeout or
+    /// the fetch deadline): unknown, which is not "no action".
+    pub const ACTION_UNREAD: &str = "unread";
+    /// The value of [`DEFAULT_ACTION`] for a node whose action is deliberately not read during
+    /// the build (paragraphs and headings): read on demand, by a probe.
+    pub const ACTION_LAZY: &str = "lazy";
+    /// The value of [`DEFAULT_ACTION`] for a node a probe or a re-read found to have no action.
+    pub const ACTION_NONE: &str = "none";
+    /// `true` on a node inside an editing host (an ancestor is editable). A host is the root
+    /// editable; the engines give the focusable descendants of a host `editable` as well.
+    /// Synthetic.
+    pub const EDITABLE_INSIDE: AttrKey = AttrKey(26);
     /// First key a source may allocate dynamically.
     pub const FIRST_DYNAMIC: u16 = 256;
 
@@ -105,6 +121,8 @@ pub mod web_attrs {
             CURRENT => "current",
             HASPOPUP => "haspopup",
             EXPLICIT_NAME => "explicit-name",
+            DEFAULT_ACTION => "default-action",
+            EDITABLE_INSIDE => "editable-inside",
             ATOMIC => "container-atomic",
             RELEVANT => "container-relevant",
             BUSY => "container-busy",
@@ -136,6 +154,8 @@ pub mod web_attrs {
             "current" => CURRENT,
             "haspopup" => HASPOPUP,
             "explicit-name" => EXPLICIT_NAME,
+            "default-action" => DEFAULT_ACTION,
+            "editable-inside" => EDITABLE_INSIDE,
             "container-atomic" | "atomic" => ATOMIC,
             "container-relevant" | "relevant" => RELEVANT,
             "container-busy" | "busy" => BUSY,
