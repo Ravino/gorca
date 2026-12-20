@@ -226,7 +226,10 @@ pub(crate) fn build(
             &names,
             r.role,
             // The document source reads states of the stateful roles only (`StatePolicy::Stateful`).
-            roles::is_stateful(r.role).then_some(r.states),
+            (roles::is_stateful(r.role)
+                || (roles::is_host_candidate(r.role)
+                    && r.states & (1u64 << roles::state_bit::EDITABLE) != 0))
+                .then_some(r.states),
             raw_name.as_deref(),
             &attrs,
             &alias_rows[i],

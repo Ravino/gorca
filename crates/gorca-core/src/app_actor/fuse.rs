@@ -16,7 +16,7 @@
 //! The entry attached to a snapshot is read through [`gorca_fuse::Ivm::entry_view`], never the
 //! unmasked one (ADR-0024 review: a silenced source must not leak through the cache).
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
@@ -226,6 +226,8 @@ fn row_of(snap: &NodeSnapshot, rec: &SrcRecord) -> Row {
 }
 
 /// The engine and its bookkeeping for one application.
+// Independent one-shot flags (focus dirty, X-5 force secret, Shell prompt scope, prompt recheck).
+#[allow(clippy::struct_excessive_bools)]
 pub(super) struct FuseWriter {
     ivm: Ivm<QuirkSet, NoPatches>,
     tables: Option<SemTables>,
@@ -252,6 +254,24 @@ pub(super) struct FuseWriter {
     focus: Option<NodeKey>,
     focus_dirty: bool,
     plugins: Option<AppPlugins>,
+    /// X-5 sensitive application: every record written into the engine carries
+    /// `SemFlags::SECRET`, so its fused entry is secret even when a snapshot was not cloned.
+    force_secret: bool,
+    /// X-6 structural detection: password nodes, modal dialogs and the modal dialogs proven to
+    /// contain a password (their whole subtree is marked secret, sticky).
+    password_nodes: HashSet<NodeIdx>,
+    modal_dialogs: HashSet<NodeIdx>,
+    modal_roots: HashSet<NodeIdx>,
+    /// Every dialog/alert dialog and window currently in the engine: under a verified Shell a
+    /// dialog, or a nested window, containing a password is an X-6 prompt root even without the
+    /// AT-SPI `modal` state (the real Shell polkit/unlock shapes).
+    prompt_dialogs: HashSet<NodeIdx>,
+    prompt_windows: HashSet<NodeIdx>,
+    /// The application is the verified Shell (its `Appeared` identity said so).
+    shell_prompt: bool,
+    /// `shell_prompt` changed: re-run X-6 detection over the existing tree on the next step.
+    prompt_recheck: bool,
+    last_seq: u64,
     started: Instant,
     stats: Arc<FuseStats>,
 }
@@ -319,8 +339,39 @@ impl FuseWriter {
             focus: None,
             focus_dirty: false,
             plugins: None,
+            force_secret: false,
+            password_nodes: HashSet::new(),
+            modal_dialogs: HashSet::new(),
+            modal_roots: HashSet::new(),
+            prompt_dialogs: HashSet::new(),
+            prompt_windows: HashSet::new(),
+            shell_prompt: false,
+            prompt_recheck: false,
+            last_seq: 0,
             started: Instant::now(),
             stats: Arc::new(FuseStats::default()),
+        }
+    }
+
+    /// Mark every record of this application secret (X-5).
+    pub(super) fn set_force_secret(&mut self, on: bool) {
+        if self.force_secret != on {
+            self.force_secret = on;
+            // Snapshots already written without the mark must be rewritten when they next arrive;
+            // the engine's registers are sticky only if it saw SECRET, so a newly sensitive app
+            // starts from a clean engine.
+            if on {
+                self.reset();
+            }
+        }
+    }
+
+    /// The application announced itself as the verified Shell: broaden X-6 prompt recognition
+    /// to its real dialog/window shapes (no `modal` state) and re-check nodes already fused.
+    pub(super) fn set_shell_prompt(&mut self, on: bool) {
+        if self.shell_prompt != on {
+            self.shell_prompt = on;
+            self.prompt_recheck = true;
         }
     }
 
@@ -398,6 +449,11 @@ impl FuseWriter {
         self.awaiting_bytes = 0;
         self.free.clear();
         self.awaiting.clear();
+        self.password_nodes.clear();
+        self.modal_dialogs.clear();
+        self.modal_roots.clear();
+        self.prompt_dialogs.clear();
+        self.prompt_windows.clear();
         self.focus_dirty = self.focus.is_some();
     }
 
@@ -465,6 +521,11 @@ impl FuseWriter {
     }
 
     fn release(&mut self, idx: NodeIdx) {
+        self.password_nodes.remove(&idx);
+        self.modal_dialogs.remove(&idx);
+        self.modal_roots.remove(&idx);
+        self.prompt_dialogs.remove(&idx);
+        self.prompt_windows.remove(&idx);
         let i = idx.0 as usize;
         if let Some(slot) = self.nodes.get_mut(i)
             && let Some((key, _)) = slot.take()
@@ -552,6 +613,7 @@ impl FuseWriter {
                 .is_some_and(|(b, _)| b.has_work())
             || !self.pending_inval.is_empty()
             || self.inval_sweep.is_some()
+            || self.prompt_recheck
     }
 
     pub(super) fn work_left(&self) -> usize {
@@ -560,6 +622,7 @@ impl FuseWriter {
             + self.ivm.pending()
             + self.pending_inval.len()
             + self.inval_sweep.as_ref().map_or(0, |(_, n)| n.len())
+            + usize::from(self.prompt_recheck)
     }
 
     /// Bytes the writer holds: queued snapshots, waiting records, engine registers.
@@ -643,14 +706,53 @@ impl FuseWriter {
 
     /// Write one queued snapshot into the registers.
     fn apply_one(&mut self, q: &Queued, inputs: &mut Vec<Input>) {
-        let Some(rec) = q.snap.sem().rec.clone() else {
+        let Some(rec0) = q.snap.sem().rec.clone() else {
             return;
         };
+        let rec =
+            if self.force_secret && !rec0.sem.flags.contains(gorca_model::sem::SemFlags::SECRET) {
+                Arc::new(gorca_model::with_secret_record(&rec0))
+            } else {
+                Arc::clone(&rec0)
+            };
         let key = q.snap.key();
         let parent = q.snap.parent().and_then(|p| self.index.get(&p).copied());
         let Some(idx) = self.alloc(key, parent) else {
             return;
         };
+        self.last_seq = self.last_seq.max(q.seq);
+        let role = rec.sem.role;
+        let flags = rec.sem.flags;
+        let is_password =
+            role == gorca_model::sem::SemRole::PasswordBox || q.snap.native_password();
+        if is_password {
+            self.password_nodes.insert(idx);
+        } else {
+            self.password_nodes.remove(&idx);
+        }
+        let is_dialog = matches!(
+            role,
+            gorca_model::sem::SemRole::Dialog | gorca_model::sem::SemRole::AlertDialog
+        );
+        let is_modal = is_dialog && flags.contains(gorca_model::sem::SemFlags::MODAL);
+        if is_dialog {
+            self.prompt_dialogs.insert(idx);
+            if is_modal {
+                self.modal_dialogs.insert(idx);
+            } else {
+                self.modal_dialogs.remove(&idx);
+                self.modal_roots.remove(&idx);
+            }
+        } else {
+            self.prompt_dialogs.remove(&idx);
+            self.modal_dialogs.remove(&idx);
+            self.modal_roots.remove(&idx);
+        }
+        if role == gorca_model::sem::SemRole::Window {
+            self.prompt_windows.insert(idx);
+        } else {
+            self.prompt_windows.remove(&idx);
+        }
         match (q.snap.parent(), parent) {
             // The parent is known now but was not when the node was first added.
             (Some(_), Some(p)) => self.link(idx, p),
@@ -695,13 +797,108 @@ impl FuseWriter {
         {
             self.pop_awaiting();
         }
+        // The mirror matches its own snapshot's record by pointer: keep that record for the
+        // attach, even when the engine was fed a secret-marked copy (X-5).
         self.push_awaiting(Awaiting {
             bytes,
             key,
             idx,
-            rec,
+            rec: rec0,
         });
         bump(&self.stats.applied, 1);
+    }
+
+    /// Does `idx` (a Window) have another Window above it? The Shell's lock/unlock prompt is a
+    /// nested window over "Main stage"; the outermost Shell window is never a prompt root, so a
+    /// password anywhere in the Shell UI cannot exclude the whole Shell subtree.
+    fn has_window_ancestor(&self, idx: NodeIdx) -> bool {
+        let max_hops =
+            usize::try_from(gorca_doc_source_api::limits::MAX_DEPTH).unwrap_or(usize::MAX);
+        let mut cur = self.ivm.parent(idx);
+        for _ in 0..max_hops {
+            let Some(p) = cur else { break };
+            if self.prompt_windows.contains(&p) {
+                return true;
+            }
+            cur = self.ivm.parent(p);
+        }
+        false
+    }
+
+    /// X-6: mark the subtree of every prompt root containing a password node secret. A root is a
+    /// modal Dialog/AlertDialog in any application, or, in the verified Shell, any Dialog/
+    /// AlertDialog or nested Window (real GNOME Shell polkit and lock prompts carry no `modal`
+    /// state). Writes the flag into the registers; the fused entries refresh into the mirror.
+    fn enforce_x6(&mut self) {
+        if self.force_secret || self.password_nodes.is_empty() {
+            return;
+        }
+        let passwords: Vec<NodeIdx> = self.password_nodes.iter().copied().collect();
+        for p in passwords {
+            if !self.ivm.contains(p) {
+                self.password_nodes.remove(&p);
+                continue;
+            }
+            let mut cur = self.ivm.parent(p);
+            let mut hops = 0usize;
+            let max_hops =
+                usize::try_from(gorca_doc_source_api::limits::MAX_DEPTH).unwrap_or(usize::MAX);
+            while let Some(a) = cur {
+                hops += 1;
+                if hops > max_hops {
+                    break;
+                }
+                let root = self.modal_dialogs.contains(&a)
+                    || (self.shell_prompt
+                        && (self.prompt_dialogs.contains(&a)
+                            || (self.prompt_windows.contains(&a) && self.has_window_ancestor(a))));
+                if root {
+                    self.modal_roots.insert(a);
+                    break;
+                }
+                cur = self.ivm.parent(a);
+            }
+        }
+        let roots: Vec<NodeIdx> = self.modal_roots.iter().copied().collect();
+        let mut inputs: Vec<Input> = Vec::new();
+        let mut seen: HashSet<NodeIdx> = HashSet::new();
+        for root in roots {
+            if !self.ivm.contains(root) {
+                continue;
+            }
+            let mut stack = vec![root];
+            while let Some(n) = stack.pop() {
+                if !seen.insert(n) || !self.ivm.contains(n) {
+                    continue;
+                }
+                stack.extend_from_slice(self.ivm.children(n));
+                if let Some(e) = self.ivm.entry_or_provisional(n)
+                    && !e.sem.flags.contains(gorca_model::sem::SemFlags::SECRET)
+                {
+                    inputs.push(Input::Obs {
+                        node: n,
+                        src: PrimarySlot::P0,
+                        seq: self.last_seq,
+                        write: Write::Val(Val::Flags(
+                            e.sem.flags | gorca_model::sem::SemFlags::SECRET,
+                        )),
+                    });
+                }
+            }
+        }
+        if !inputs.is_empty() {
+            let rep = self.ivm.apply(inputs);
+            for e in rep.errors {
+                tracing::debug!(error = %e, "fuse X-6 input refused");
+            }
+        }
+        // A plugin row sent when the node was first added may still carry text from before the
+        // password made the dialog secret; mask it before the plugins run in this step.
+        for n in seen {
+            if let Some(b) = self.bridge() {
+                b.mask_secret(n.0);
+            }
+        }
     }
 
     fn refresh_focus_chain(&mut self) -> Vec<NodeIdx> {
@@ -756,6 +953,8 @@ impl FuseWriter {
         for e in rep.errors {
             tracing::debug!(error = %e, "fuse input refused");
         }
+        self.enforce_x6();
+        self.prompt_recheck = false;
         let mut chain: Vec<NodeIdx> = Vec::new();
         if self.focus_dirty {
             chain = self.refresh_focus_chain();

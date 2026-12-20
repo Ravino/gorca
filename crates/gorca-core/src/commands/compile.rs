@@ -115,10 +115,12 @@ fn table_kind(ctx: ContextName) -> TableKind {
         ContextName::Focus => TableKind::Focus,
         ContextName::Browse => TableKind::Browse,
         ContextName::Review => TableKind::Review,
+        ContextName::Chooser => TableKind::Chooser,
+        ContextName::Prompt => TableKind::Prompt,
     }
 }
 
-fn chord_key(spec: &ChordSpec, resolver: &dyn KeyResolver) -> Option<ChordKey> {
+pub(super) fn chord_key(spec: &ChordSpec, resolver: &dyn KeyResolver) -> Option<ChordKey> {
     let key = resolver.resolve(&spec.key)?;
     let mut mods = Modifiers::empty();
     if spec.gorca {
@@ -146,7 +148,7 @@ fn bound_of(cmd: CoreCmd) -> Bound {
         active: cmd.is_implemented(),
         repeatable: cmd.repeatable(),
         max_press: s.max_press,
-        bypass: s.input_help_bypass,
+        bypass: s.bypass,
         interrupts: s.interrupts,
     }
 }
@@ -157,7 +159,7 @@ fn ext_bound(id: CmdId, s: &ExtCmdSpec) -> Bound {
         active: true,
         repeatable: false,
         max_press: s.max_press,
-        bypass: false,
+        bypass: gorca_input_api::Bypass::empty(),
         interrupts: s.interrupts,
     }
 }
@@ -346,7 +348,7 @@ pub fn chord_grabs(
 }
 
 /// The runtime gate of a bound command, if it has one (ADR-0025 RG-1).
-fn gate_of(b: &Bound) -> Option<RuntimeGate> {
+pub(super) fn gate_of(b: &Bound) -> Option<RuntimeGate> {
     CoreCmd::from_id(b.cmd).and_then(|c| c.spec().gate)
 }
 
@@ -396,6 +398,26 @@ pub fn tab_grabs(km: &CompiledKeymap, table: &KeysymTable) -> (Vec<Chord>, Vec<C
     (of("browse.tab_next"), of("browse.tab_prev"))
 }
 
+/// ADR-0032 UP-2: the non-gorca chords of every `hatch` command, per mode, for the pinned grab
+/// set. A hatch command rebound to a chord without the gorca modifier stays grabbed there; the
+/// gorca-modifier chords are covered by the grabbed modifiers.
+pub fn hatch_grabs(km: &CompiledKeymap, table: &KeysymTable) -> Vec<crate::mode::HatchGrabs> {
+    use crate::mode::HatchGrabs;
+    [ModeKind::Focus, ModeKind::Browse, ModeKind::Review]
+        .into_iter()
+        .map(|mode| {
+            let g = grabs_where(km, mode, table, |b| {
+                CoreCmd::from_id(b.cmd).is_some_and(|c| c.spec().hatch)
+            });
+            HatchGrabs {
+                mode,
+                plain: g.plain,
+                exact: g.exact,
+            }
+        })
+        .collect()
+}
+
 /// The chords bound to `browse.escape`, for the auto-focus-mode grab set.
 pub fn escape_grabs(km: &CompiledKeymap, table: &KeysymTable) -> Vec<Chord> {
     let esc = CoreCmd::BrowseEscape.id();
@@ -425,96 +447,15 @@ fn grabs_where(
     let mut exact: Vec<Chord> = Vec::new();
     let mut dropped: Vec<Chord> = Vec::new();
     let active = km.active_chords(mode);
-    // The physical keys this mode binds (with their Shift level): a keysym of another layout
-    // that lands on one of them is safe to grab, the lane resolves it by keycode.
-    let bound: std::collections::HashSet<(u16, bool)> = active
-        .iter()
-        .filter(|(ck, _, b)| !ck.mods.contains(Modifiers::GORCA) && keep(b))
-        .filter_map(|(ck, _, _)| match ck.key {
-            KeyRef::Code(c) => Some((c, ck.mods.without_locks().contains(Modifiers::SHIFT))),
-            KeyRef::Sym(_) => None,
-        })
-        .collect();
+    let bound = bound_keys(&active, &keep);
     for (ck, _, bound_cmd) in active {
         if ck.mods.contains(Modifiers::GORCA) || !keep(&bound_cmd) {
             continue;
         }
-        let mods = ck.mods.without_locks();
-        let shift = mods.contains(Modifiers::SHIFT);
-        let (code, code_sym, sym_direct) = match ck.key {
-            KeyRef::Code(code) => (Some(code), keysym_of_code(code), None),
-            KeyRef::Sym(s) => (None, None, Some(s)),
-        };
-        if let Some(s) = sym_direct {
-            for keysym in std::iter::once(s).chain(table.case_partner(s)) {
-                plain.push(Chord {
-                    keysym,
-                    modifiers: mods,
-                });
-            }
-            continue;
-        }
-        let Some(nav) = code_sym else { continue };
-        let operator = (0xffaa..=0xffaf).contains(&nav) || nav == 0xff8d;
-        if operator {
-            // The keysym does not depend on Num Lock; K-6a still leaves the Num Lock-on states
-            // alone, so the keypad types normally while Num Lock is on.
-            for lock in [Modifiers::empty(), Modifiers::LOCK] {
-                exact.push(Chord {
-                    keysym: nav,
-                    modifiers: mods | lock,
-                });
-            }
-        } else if keypad_digit_keysym(nav).is_some() {
-            // Num Lock off only (K-6a, KM-2): with Num Lock on the keypad types digits into the
-            // application, so `(KP_7, Mod2)` and the like are never grabbed. Shift does not change
-            // the keysym (V-1): `Shift+KP7` is `(KP_Home, Shift)`.
-            for lock in [Modifiers::empty(), Modifiers::LOCK] {
-                exact.push(Chord {
-                    keysym: nav,
-                    modifiers: mods | lock,
-                });
-            }
-        } else {
-            // What the key types with or without Shift in every configured layout; a letter with
-            // Shift types the capital, the digit row its symbol. The lane still matches by keycode.
-            let Some(code) = code else { continue };
-            let baseline = KeysymTable::us_sym(code, shift).unwrap_or(nav);
-            let mut syms = table.syms(code, shift);
-            if !syms.contains(&baseline) {
-                syms.push(baseline);
-            }
-            // Caps Lock swaps the case of a letter key (`h` arrives as `H`, `Shift+H` as `h`) and
-            // Mutter matches the keysym exactly: grab both cases, so single-letter navigation
-            // works with Caps Lock on (the lane matches by keycode and ignores the lock bits).
-            let partners: Vec<u32> = syms.iter().filter_map(|s| table.case_partner(*s)).collect();
-            for p in partners {
-                if !syms.contains(&p) {
-                    syms.push(p);
-                }
-            }
-            for keysym in syms {
-                // Browse mode swallows the unbound keys it shares a keysym with: in browse mode
-                // no key is typed text (the fields switch to focus mode, which grabs none of
-                // these), and Shift+2 on the Russian layout (a double quote, also typed by
-                // Shift+apostrophe on the US layout) must stay a quick-navigation key.
-                if keysym != baseline
-                    && mode != ModeKind::Browse
-                    && let Some(other) = table.typed_elsewhere(code, shift, keysym)
-                    && !bound.contains(&(other, shift))
-                {
-                    dropped.push(Chord {
-                        keysym,
-                        modifiers: mods,
-                    });
-                    continue;
-                }
-                plain.push(Chord {
-                    keysym,
-                    modifiers: mods,
-                });
-            }
-        }
+        let e = entry_grabs(ck, mode, table, &bound);
+        plain.extend(e.plain);
+        exact.extend(e.exact);
+        dropped.extend(e.dropped);
     }
     plain.sort_by_key(|c| (c.keysym, c.modifiers.bits()));
     plain.dedup();
@@ -529,6 +470,116 @@ fn grabs_where(
     }
 }
 
+/// The physical keys this mode binds (with their Shift level): a keysym of another layout that
+/// lands on one of them is safe to grab, the lane resolves it by keycode.
+pub(super) fn bound_keys(
+    active: &[(ChordKey, u8, Bound)],
+    keep: &impl Fn(&Bound) -> bool,
+) -> std::collections::HashSet<(u16, bool)> {
+    active
+        .iter()
+        .filter(|(ck, _, b)| !ck.mods.contains(Modifiers::GORCA) && keep(b))
+        .filter_map(|(ck, _, _)| match ck.key {
+            KeyRef::Code(c) => Some((c, ck.mods.without_locks().contains(Modifiers::SHIFT))),
+            KeyRef::Sym(_) => None,
+        })
+        .collect()
+}
+
+/// The grabs of one binding.
+#[derive(Default)]
+pub(super) struct EntryGrabs {
+    pub(super) plain: Vec<Chord>,
+    pub(super) exact: Vec<Chord>,
+    pub(super) dropped: Vec<Chord>,
+}
+
+pub(super) fn entry_grabs(
+    ck: ChordKey,
+    mode: ModeKind,
+    table: &KeysymTable,
+    bound: &std::collections::HashSet<(u16, bool)>,
+) -> EntryGrabs {
+    let mut out = EntryGrabs::default();
+    let mods = ck.mods.without_locks();
+    let shift = mods.contains(Modifiers::SHIFT);
+    let (code, code_sym, sym_direct) = match ck.key {
+        KeyRef::Code(code) => (Some(code), keysym_of_code(code), None),
+        KeyRef::Sym(s) => (None, None, Some(s)),
+    };
+    if let Some(s) = sym_direct {
+        for keysym in std::iter::once(s).chain(table.case_partner(s)) {
+            out.plain.push(Chord {
+                keysym,
+                modifiers: mods,
+            });
+        }
+        return out;
+    }
+    let Some(nav) = code_sym else { return out };
+    let operator = (0xffaa..=0xffaf).contains(&nav) || nav == 0xff8d;
+    if operator {
+        // The keysym does not depend on Num Lock; K-6a still leaves the Num Lock-on states
+        // alone, so the keypad types normally while Num Lock is on.
+        for lock in [Modifiers::empty(), Modifiers::LOCK] {
+            out.exact.push(Chord {
+                keysym: nav,
+                modifiers: mods | lock,
+            });
+        }
+    } else if keypad_digit_keysym(nav).is_some() {
+        // Num Lock off only (K-6a, KM-2): with Num Lock on the keypad types digits into the
+        // application, so `(KP_7, Mod2)` and the like are never grabbed. Shift does not change
+        // the keysym (V-1): `Shift+KP7` is `(KP_Home, Shift)`.
+        for lock in [Modifiers::empty(), Modifiers::LOCK] {
+            out.exact.push(Chord {
+                keysym: nav,
+                modifiers: mods | lock,
+            });
+        }
+    } else {
+        // What the key types with or without Shift in every configured layout; a letter with
+        // Shift types the capital, the digit row its symbol. The lane still matches by keycode.
+        let Some(code) = code else { return out };
+        let baseline = KeysymTable::us_sym(code, shift).unwrap_or(nav);
+        let mut syms = table.syms(code, shift);
+        if !syms.contains(&baseline) {
+            syms.push(baseline);
+        }
+        // Caps Lock swaps the case of a letter key (`h` arrives as `H`, `Shift+H` as `h`) and
+        // Mutter matches the keysym exactly: grab both cases, so single-letter navigation
+        // works with Caps Lock on (the lane matches by keycode and ignores the lock bits).
+        let partners: Vec<u32> = syms.iter().filter_map(|s| table.case_partner(*s)).collect();
+        for p in partners {
+            if !syms.contains(&p) {
+                syms.push(p);
+            }
+        }
+        for keysym in syms {
+            // Browse mode swallows the unbound keys it shares a keysym with: in browse mode
+            // no key is typed text (the fields switch to focus mode, which grabs none of
+            // these), and Shift+2 on the Russian layout (a double quote, also typed by
+            // Shift+apostrophe on the US layout) must stay a quick-navigation key.
+            if keysym != baseline
+                && mode != ModeKind::Browse
+                && let Some(other) = table.typed_elsewhere(code, shift, keysym)
+                && !bound.contains(&(other, shift))
+            {
+                out.dropped.push(Chord {
+                    keysym,
+                    modifiers: mods,
+                });
+                continue;
+            }
+            out.plain.push(Chord {
+                keysym,
+                modifiers: mods,
+            });
+        }
+    }
+    out
+}
+
 /// The command a chord is bound to in a context, by name (tests and learn-mode helpers).
 pub fn command_id(name: &str) -> Option<CmdId> {
     CommandTable::get().by_name(name).map(CoreCmd::id)
@@ -540,7 +591,7 @@ mod tests {
     use gorca_config::{Presets, load};
     use gorca_input_api::{Chord, KeyRef, ModeKind, StaticResolver, static_keycode};
 
-    fn compiled(text: &str) -> Compiled {
+    pub(super) fn compiled(text: &str) -> Compiled {
         compile(
             &load(Some(text), &Presets::builtin()),
             &PlatformFacts::default(),
@@ -563,7 +614,7 @@ mod tests {
             })
             .unwrap();
         }
-        r.bind(ContextName::Focus, "gorca+shift+f9", "ext.t.hello")
+        r.bind(ContextName::Focus, "gorca+alt+f9", "ext.t.hello")
             .unwrap();
         // A default that collides with a chord the user binds elsewhere must lose.
         r.bind(ContextName::Focus, "gorca+f11", "ext.t.other")
@@ -587,16 +638,16 @@ mod tests {
         let hello = ext.by_name("ext.t.hello").unwrap().0;
         let b = c
             .keymap
-            .lookup(ModeKind::Focus, key(true, Modifiers::SHIFT, "f9"), 1)
+            .lookup(ModeKind::Focus, key(true, Modifiers::MOD1, "f9"), 1)
             .expect("the default chord is bound");
         assert_eq!(b.cmd, hello);
         assert!(b.active);
         assert!(c.diags.is_empty(), "{:?}", c.diags);
         // The user's tombstone for the same chord wins over the extension's default.
-        let c = compiled_ext("[keymap.focus]\n\"gorca+shift+f9\" = \"\"\n", &ext);
+        let c = compiled_ext("[keymap.focus]\n\"gorca+alt+f9\" = \"\"\n", &ext);
         assert!(
             c.keymap
-                .lookup(ModeKind::Focus, key(true, Modifiers::SHIFT, "f9"), 1)
+                .lookup(ModeKind::Focus, key(true, Modifiers::MOD1, "f9"), 1)
                 .is_none()
         );
     }
@@ -731,7 +782,9 @@ mod tests {
                     "Ctrl must not be a gorca modifier: {mods:x?}"
                 );
                 for mode in [ModeKind::Focus, ModeKind::Review, ModeKind::Browse] {
-                    let g = grabs_where(&c.keymap, mode, &table, |_| true);
+                    // Ctrl+C in Browse is the runtime-gated `browse.copy` (VirtualCopy); every
+                    // other chord is always-on and must never take an application shortcut.
+                    let g = grabs_where(&c.keymap, mode, &table, |b| gate_of(b).is_none());
                     for ch in g.plain.iter().chain(g.exact.iter()) {
                         let m = ch.modifiers.without_locks();
                         let ctrl_only = m.contains(Modifiers::CONTROL)
@@ -741,6 +794,28 @@ mod tests {
                             "{preset} {layout} {mode:?}: grabs {:#x} with {m:?}, an application \
                              shortcut",
                             ch.keysym
+                        );
+                    }
+                }
+                // The only gated application shortcut is Ctrl+C for virtual copy, in Browse.
+                for mode in [ModeKind::Focus, ModeKind::Review, ModeKind::Browse] {
+                    let (plain, exact) =
+                        gated_chord_grabs(&c.keymap, mode, &table, RuntimeGate::VirtualCopy);
+                    if mode == ModeKind::Browse {
+                        assert!(!plain.is_empty() || !exact.is_empty(), "{preset} {layout}");
+                        for ch in plain.iter().chain(exact.iter()) {
+                            let m = ch.modifiers.without_locks();
+                            assert!(m.contains(Modifiers::CONTROL), "{preset}: {ch:?}");
+                            assert!(
+                                protected.contains(&ch.keysym),
+                                "{preset}: unexpected gated keysym {:#x}",
+                                ch.keysym
+                            );
+                        }
+                    } else {
+                        assert!(
+                            plain.is_empty() && exact.is_empty(),
+                            "{preset} {layout} {mode:?}"
                         );
                     }
                 }
@@ -757,6 +832,10 @@ mod tests {
             CoreCmd::SpeechStop,
             CoreCmd::SpeechPauseToggle,
             CoreCmd::ProfilesSuspend,
+            // ADR-0034 §2.2: Return and Shift+Return are reserved fixed keys, not table chords;
+            // these two commands exist for the command list and for extra user bindings.
+            CoreCmd::ChooserActivate,
+            CoreCmd::ChooserActivateSecondary,
         ];
         let direct = [
             CoreCmd::SpeechRateUp,
@@ -844,6 +923,17 @@ mod tests {
                         "browse.tab_next",
                         "browse.tab_prev",
                         "browse.native_selection_toggle",
+                        // S-9a: Orca has no copy-last or clipboard-read chord (NVDA binds
+                        // gorca+ctrl+x and gorca+c).
+                        "speech.copy_last",
+                        "info.clipboard",
+                        // S-8: the elements list has no Orca chord (NVDA binds gorca+F7).
+                        "browse.elements_list",
+                        // Orca presets have no find chords (their find stays a command-list
+                        // item); NVDA binds gorca+Ctrl+F and F3.
+                        "browse.find",
+                        "browse.find_next",
+                        "browse.find_prev",
                         // Orca moves cell by cell and reads a row or a column; it has no
                         // first/last row or column and no say-all of a row.
                         "table.first_row",
@@ -866,6 +956,42 @@ mod tests {
                     "mouse.middle_click",
                     "mouse.left_click_item",
                     "mouse.right_click_item",
+                    // ADR-0030 section 2.5: the position and list-count quick toggles ship unbound.
+                    "report.position_cycle",
+                    "report.list_item_count_toggle",
+                    // M11: the report quick toggles ship unbound (ADR-0013 section 2.7).
+                    "report.restart_toggle",
+                    "report.safe_mode_toggle",
+                    "report.diagnostics_toggle",
+                    // M13 (ADR-0017 section 2.8): the dictionaries toggle and the indentation
+                    // and progress cycles ship unbound; they are command-list items.
+                    "speech.dictionaries_toggle",
+                    "report.indentation_cycle",
+                    "report.progress_cycle",
+                    // ADR-0028 §2.2.1: the virtual-action commands ship unbound by default.
+                    "vactions.primary",
+                    "report.virtual_buttons_toggle",
+                    "report.synthetic_structure_toggle",
+                    "report.actions_hint_cycle",
+                    // ADR-0034 §2.2: the list commands ship unbound in all four presets and are
+                    // listed in the command list.
+                    "input.command_list",
+                    "speech.history_list",
+                    "notifications.list",
+                    "find.history_list",
+                    // ADR-0034 §2.8 / ADR-0035 §2.7: the new report quick toggles ship unbound
+                    // like the existing ones.
+                    "report.chooser_status_toggle",
+                    "report.chooser_timeout_toggle",
+                    "report.find_wrap_toggle",
+                    "report.find_count_toggle",
+                    "report.review_follows_toggle",
+                    "report.review_marks_toggle",
+                    // S-9a: `browse.copy_as_text` ships unbound in every preset (command list).
+                    "browse.copy_as_text",
+                    // M21: surface stepping ships unbound in every preset (command list).
+                    "review.next_surface",
+                    "review.prev_surface",
                 ];
                 if by_design.contains(&cmd.name()) || mouse_unbound.contains(&cmd.name()) {
                     continue;
@@ -888,11 +1014,17 @@ mod tests {
             .unwrap();
         assert_eq!(b.cmd, CoreCmd::InfoWhereAmI.id());
         assert!(b.active);
-        let planned = c
+        let implemented = c
             .keymap
             .lookup(ModeKind::Focus, key(true, Modifiers::empty(), "b"), 1)
             .unwrap();
-        assert_eq!(planned.cmd, CoreCmd::InfoReadWindow.id());
+        assert_eq!(implemented.cmd, CoreCmd::InfoReadWindow.id());
+        assert!(implemented.active, "M21: read window is implemented");
+        let planned = c
+            .keymap
+            .lookup(ModeKind::Focus, key(false, Modifiers::SHIFT, "kp_down"), 1)
+            .unwrap();
+        assert_eq!(planned.cmd, CoreCmd::InfoFocusShortcut.id());
         assert!(!planned.active, "M4 command: bound but inert (KC-10)");
         // Only implemented chords are grabbed (K-1).
         assert!(
@@ -1017,9 +1149,8 @@ mod tests {
         );
         assert!(!exact.iter().any(|c| c.keysym == KP_7 || c.keysym == KP_8));
         assert!(has(&exact, KP_UP, Modifiers::empty()));
-        // M4b commands stay ungrabbed (K-1): KP_Add is review.say_all, not implemented yet.
-        assert!(!has(&plain, KP_ADD, Modifiers::empty()));
-        assert!(!exact.iter().any(|c| c.keysym == KP_ADD));
+        // M4b: KP_Add is review.say_all, grabbed with Num Lock off only.
+        assert!(has(&exact, KP_ADD, Modifiers::empty()));
         // gorca chords need no grab of their own.
         assert!(plain.is_empty(), "{plain:?}");
     }
@@ -1190,11 +1321,18 @@ mod tests {
     }
 
     #[test]
-    fn every_gated_command_is_a_mouse_command_and_presets_bind_them_conflict_free() {
+    fn every_gated_command_is_a_mouse_or_copy_command_and_presets_bind_them_conflict_free() {
         for c in CoreCmd::ALL {
-            if c.spec().gate.is_some() {
-                assert!(c.name().starts_with("mouse."), "{}", c.name());
-                assert!(c.is_implemented());
+            match c.spec().gate {
+                Some(RuntimeGate::Pointer) => {
+                    assert!(c.name().starts_with("mouse."), "{}", c.name());
+                    assert!(c.is_implemented());
+                }
+                Some(RuntimeGate::VirtualCopy) => {
+                    assert_eq!(c.name(), "browse.copy");
+                    assert!(c.is_implemented());
+                }
+                None => {}
             }
         }
         // Loading each preset reports no diagnostic (no duplicate or unknown chord, KC checks).
@@ -1252,7 +1390,7 @@ mod tests {
 
     /// A table as libxkbcommon would build it for `us` + `ru` (the letters of the home rows and
     /// the digit row that the tests need).
-    fn us_ru() -> KeysymTable {
+    pub(super) fn us_ru() -> KeysymTable {
         let mut t = KeysymTable::us();
         // Physical H, J, K: Cyrillic er, o, el and their capitals.
         for (code, lower, upper) in [(43, 0x6d2, 0x6f2), (44, 0x6cf, 0x6ef), (45, 0x6cc, 0x6ec)] {
@@ -1820,10 +1958,560 @@ mod tests {
             Mode::InputHelp {
                 resume: crate::mode::BaseMode::Focus,
             },
+            Mode::Chooser {
+                id: crate::mode::ChooserId(1),
+                resume: crate::mode::BaseMode::Focus,
+            },
+            Mode::Prompt {
+                id: crate::mode::PromptId(1),
+                resume: crate::mode::BaseMode::Focus,
+            },
         ] {
             let set = mode.grab_set(&keys);
             for m in &MODIFIER_KEYS {
                 assert!(set.modifiers.contains(&m.keysym), "{} in {mode:?}", m.name);
+            }
+        }
+    }
+
+    /// A lane over one shipped preset and one mode, with the mode's real grab set and the real
+    /// compiled keymap.
+    struct ModeLane {
+        lane: gorca_input_api::InputLane,
+        t0: std::time::Instant,
+        t: u64,
+    }
+
+    impl ModeLane {
+        fn new(text: &str, mode: ModeKind) -> Self {
+            use crate::mode::{BaseMode, ChooserId, Mode, ModeKeys, PromptId};
+            use gorca_input_api::{GrabView, InputLane, LaneLinks};
+            let c = compiled(text);
+            let table = KeysymTable::us();
+            let modifiers = c.keymap.modifiers.clone();
+            // Like config_task: the narrow command chords come from Focus, quick-navigation keys
+            // from Browse; modal modes grab everything and need only the modifiers.
+            let (commands, exact) = chord_grabs(&c.keymap, ModeKind::Focus, &table);
+            let mut keys = ModeKeys {
+                modifiers,
+                commands,
+                exact,
+                ..ModeKeys::default()
+            };
+            if mode == ModeKind::Browse {
+                let (quick_nav, _) = browse_grabs(&c.keymap, &table);
+                keys.quick_nav = quick_nav;
+            }
+            let mode = match mode {
+                ModeKind::Focus => Mode::Focus,
+                ModeKind::Browse => Mode::Browse {
+                    doc: gorca_model::DocId(1),
+                    sticky: false,
+                },
+                ModeKind::Review => Mode::Review {
+                    origin: crate::mode::ReviewOrigin {
+                        node: gorca_model::NodeKey {
+                            app: gorca_model::AppId {
+                                connector: gorca_model::ConnectorId(1),
+                                serial: 1,
+                            },
+                            local: gorca_model::LocalId(1),
+                        }
+                        .into(),
+                        from: crate::mode::ReviewFrom::Focus,
+                    },
+                    cursor: crate::review::ReviewCursor::at(
+                        gorca_model::NodeKey {
+                            app: gorca_model::AppId {
+                                connector: gorca_model::ConnectorId(1),
+                                serial: 1,
+                            },
+                            local: gorca_model::LocalId(1),
+                        },
+                        crate::review::ReviewKind::Screen,
+                    ),
+                },
+                ModeKind::PassThrough => Mode::PassThrough {
+                    scope: crate::mode::PassScope::OneKey,
+                    resume: BaseMode::Focus,
+                },
+                ModeKind::InputHelp => Mode::InputHelp {
+                    resume: BaseMode::Focus,
+                },
+                ModeKind::Chooser => Mode::Chooser {
+                    id: ChooserId(3),
+                    resume: BaseMode::Focus,
+                },
+                ModeKind::Prompt => Mode::Prompt {
+                    id: PromptId(4),
+                    resume: BaseMode::Focus,
+                },
+            };
+            let set = mode.grab_set(&keys);
+            let links = LaneLinks::new();
+            links.keymap.store(std::sync::Arc::new(c.keymap));
+            links.view.store(std::sync::Arc::new(GrabView {
+                committed_gen: 1,
+                committed: std::sync::Arc::new(set),
+                wanted_gen: None,
+                wanted: None,
+            }));
+            let t0 = std::time::Instant::now();
+            Self {
+                lane: InputLane::new(links, std::sync::Arc::new(gorca_rt::EpochCell::new()), t0),
+                t0,
+                t: 1000,
+            }
+        }
+
+        fn key(
+            &mut self,
+            name: &str,
+            unichar: u32,
+            mods: Modifiers,
+            pressed: bool,
+            dt: u64,
+        ) -> gorca_input_api::KeyClass {
+            self.t += dt;
+            let code = static_keycode(name).expect(name);
+            let keysym = gorca_input_api::static_keysym(name).expect(name);
+            let ev = gorca_input_api::KeyEvent {
+                keycode: code,
+                keysym,
+                unichar,
+                modifiers: mods,
+                pressed,
+            };
+            self.lane
+                .on_key(ev, self.t0 + std::time::Duration::from_millis(self.t))
+                .intent
+                .class
+        }
+
+        fn tap(&mut self, name: &str, mods: Modifiers) -> gorca_input_api::KeyClass {
+            let mut chars = name.chars();
+            let unichar = match (chars.next(), chars.next()) {
+                (Some(c), None) if c.is_ascii_alphabetic() => u32::from(c),
+                _ => 0,
+            };
+            let c = self.key(name, unichar, mods, true, 700);
+            self.key(name, unichar, mods, false, 40);
+            c
+        }
+
+        /// Press Insert, the key, release both. Returns the class of the key press.
+        fn gorca(&mut self, name: &str, mods: Modifiers) -> gorca_input_api::KeyClass {
+            self.key("insert", 0, Modifiers::empty(), true, 1200);
+            let c = self.key(name, 0, mods, true, 40);
+            self.key(name, 0, mods, false, 30);
+            self.key("insert", 0, Modifiers::empty(), false, 30);
+            c
+        }
+    }
+
+    /// ADR-0034 §2.2: reserved keys, bypass, the mode's own table, printable Entry and swallowed
+    /// keys, over all four presets × two layouts × every mode.
+    #[test]
+    fn modal_classification_over_presets_layouts_and_modes() {
+        use gorca_input_api::{EntryKey, KeyClass, ReservedKey};
+        let none = Modifiers::empty();
+        for preset in ["nvda", "orca"] {
+            for layout in ["desktop", "laptop"] {
+                let text = format!(
+                    "[keyboard]\npreset=\"{preset}\"\nlayout=\"{layout}\"\n\
+                     [keymap.global]\n\"gorca+f8\" = \"speech.stop\"\n"
+                );
+                // Chooser: reserved, table command, bypass, Entry, swallow (incl. global).
+                let mut c = ModeLane::new(&text, ModeKind::Chooser);
+                assert_eq!(
+                    c.tap("escape", none),
+                    KeyClass::Reserved(ReservedKey::Cancel)
+                );
+                assert_eq!(
+                    c.tap("return", none),
+                    KeyClass::Reserved(ReservedKey::Accept)
+                );
+                assert_eq!(
+                    c.tap("return", Modifiers::SHIFT),
+                    KeyClass::Reserved(ReservedKey::AcceptSecondary)
+                );
+                assert_eq!(
+                    c.tap("kp_enter", none),
+                    KeyClass::Reserved(ReservedKey::Accept)
+                );
+                for (key, cmd) in [
+                    ("down", CoreCmd::ChooserNext),
+                    ("up", CoreCmd::ChooserPrev),
+                    ("next", CoreCmd::ChooserPageDown),
+                    ("prior", CoreCmd::ChooserPageUp),
+                    ("home", CoreCmd::ChooserFirst),
+                    ("end", CoreCmd::ChooserLast),
+                    ("tab", CoreCmd::ChooserCategoryNext),
+                    ("right", CoreCmd::ChooserCategoryNext),
+                    ("backspace", CoreCmd::ChooserBackspace),
+                ] {
+                    assert_eq!(
+                        c.tap(key, none),
+                        KeyClass::Command(cmd.id()),
+                        "{preset}/{layout} chooser {key}"
+                    );
+                }
+                assert_eq!(
+                    c.tap("tab", Modifiers::SHIFT),
+                    KeyClass::Command(CoreCmd::ChooserCategoryPrev.id())
+                );
+                assert_eq!(
+                    c.tap("left", none),
+                    KeyClass::Command(CoreCmd::ChooserCategoryPrev.id())
+                );
+                assert_eq!(
+                    c.tap("backspace", Modifiers::CONTROL),
+                    KeyClass::Command(CoreCmd::ChooserDeleteWord.id())
+                );
+                assert_eq!(
+                    c.tap("u", Modifiers::CONTROL),
+                    KeyClass::Command(CoreCmd::ChooserClearFilter.id())
+                );
+                // speech.stop bypasses in both modal modes (LM-4).
+                assert_eq!(
+                    c.gorca("f8", none),
+                    KeyClass::Command(CoreCmd::SpeechStop.id()),
+                    "{preset}/{layout}: chooser speech.stop bypass"
+                );
+                // info.where_am_i is a chooser bypass on its preset chord; the Orca desktop preset
+                // binds it to KP_Enter, which is reserved in the chooser (reserved wins).
+                match (preset, layout) {
+                    ("orca", "desktop") => assert_eq!(
+                        c.tap("kp_enter", none),
+                        KeyClass::Reserved(ReservedKey::Accept),
+                        "reserved KP_Enter beats the global where_am_i binding"
+                    ),
+                    ("orca", "laptop") => assert_eq!(
+                        c.gorca("return", none),
+                        KeyClass::Command(CoreCmd::InfoWhereAmI.id()),
+                        "chooser bypass on the Orca laptop chord"
+                    ),
+                    _ => assert_eq!(
+                        c.gorca("tab", none),
+                        KeyClass::Command(CoreCmd::InfoWhereAmI.id()),
+                        "{preset}/{layout}: chooser bypass"
+                    ),
+                }
+                assert_eq!(
+                    c.gorca("t", none),
+                    KeyClass::Swallowed,
+                    "{preset}/{layout}: global non-bypass is swallowed"
+                );
+                assert_eq!(
+                    c.gorca("a", none),
+                    KeyClass::Swallowed,
+                    "chooser letters never run a global command"
+                );
+                assert_eq!(
+                    c.tap("x", none),
+                    KeyClass::Entry(EntryKey {
+                        keycode: static_keycode("x").unwrap(),
+                        keysym: gorca_input_api::static_keysym("x").unwrap(),
+                        modifiers: none,
+                        unichar: 'x',
+                        repeat: false,
+                    })
+                );
+                assert_eq!(
+                    c.tap("x", Modifiers::CONTROL),
+                    KeyClass::Swallowed,
+                    "Ctrl+letter is never Entry"
+                );
+                assert_eq!(c.tap("x", Modifiers::MOD1), KeyClass::Swallowed);
+                assert_eq!(c.tap("x", Modifiers::MOD4), KeyClass::Swallowed);
+
+                // Prompt: reserved, table, Entry, swallow; no chooser bypass.
+                let mut p = ModeLane::new(&text, ModeKind::Prompt);
+                assert_eq!(
+                    p.tap("escape", none),
+                    KeyClass::Reserved(ReservedKey::Cancel)
+                );
+                assert_eq!(
+                    p.tap("return", none),
+                    KeyClass::Reserved(ReservedKey::Accept)
+                );
+                assert_eq!(
+                    p.tap("kp_enter", none),
+                    KeyClass::Reserved(ReservedKey::Accept)
+                );
+                assert_eq!(
+                    p.tap("return", Modifiers::SHIFT),
+                    KeyClass::Reserved(ReservedKey::Accept)
+                );
+                assert_eq!(p.tap("return", Modifiers::CONTROL), KeyClass::Swallowed);
+                for (key, cmd) in [
+                    ("up", CoreCmd::PromptHistoryPrev),
+                    ("down", CoreCmd::PromptHistoryNext),
+                    ("left", CoreCmd::PromptCursorLeft),
+                    ("right", CoreCmd::PromptCursorRight),
+                    ("home", CoreCmd::PromptCursorHome),
+                    ("end", CoreCmd::PromptCursorEnd),
+                    ("backspace", CoreCmd::PromptBackspace),
+                    ("delete", CoreCmd::PromptDeleteChar),
+                ] {
+                    assert_eq!(
+                        p.tap(key, none),
+                        KeyClass::Command(cmd.id()),
+                        "{preset}/{layout} prompt {key}"
+                    );
+                }
+                assert_eq!(
+                    p.tap("backspace", Modifiers::CONTROL),
+                    KeyClass::Command(CoreCmd::PromptDeleteWord.id())
+                );
+                assert_eq!(
+                    p.tap("u", Modifiers::CONTROL),
+                    KeyClass::Command(CoreCmd::PromptClearLine.id())
+                );
+                assert_eq!(
+                    p.gorca("f8", none),
+                    KeyClass::Command(CoreCmd::SpeechStop.id()),
+                    "{preset}/{layout}: prompt speech.stop bypass"
+                );
+                // where_am_i is not a prompt bypass: its preset chord is swallowed (Orca desktop's
+                // KP_Enter stays the reserved submit key).
+                match (preset, layout) {
+                    ("orca", "desktop") => assert_eq!(
+                        p.tap("kp_enter", none),
+                        KeyClass::Reserved(ReservedKey::Accept)
+                    ),
+                    ("orca", "laptop") => assert_eq!(p.gorca("return", none), KeyClass::Swallowed),
+                    _ => assert_eq!(p.gorca("tab", none), KeyClass::Swallowed),
+                }
+                assert!(matches!(p.tap("x", none), KeyClass::Entry(_)));
+                assert_eq!(p.tap("x", Modifiers::CONTROL), KeyClass::Swallowed);
+
+                // Learn mode: describes, Escape leaves, bypass list is InputHelp's only.
+                let mut h = ModeLane::new(&text, ModeKind::InputHelp);
+                assert_eq!(
+                    h.tap("escape", none),
+                    KeyClass::Command(CoreCmd::InputLearnModeToggle.id())
+                );
+                let where_help = match (preset, layout) {
+                    ("orca", "desktop") => h.tap("kp_enter", none),
+                    ("orca", "laptop") => h.gorca("return", none),
+                    _ => h.gorca("tab", none),
+                };
+                assert_eq!(
+                    where_help,
+                    KeyClass::Described(Some(CoreCmd::InfoWhereAmI.id())),
+                    "{preset}/{layout}: learn mode describes where_am_i"
+                );
+                let t_cmd = if preset == "nvda" {
+                    CoreCmd::InfoWindowTitle
+                } else {
+                    CoreCmd::InfoTimeDate
+                };
+                assert_eq!(h.gorca("t", none), KeyClass::Described(Some(t_cmd.id())));
+                assert_eq!(h.tap("x", none), KeyClass::Described(None));
+
+                // Base modes keep their own contracts.
+                let mut f = ModeLane::new(&text, ModeKind::Focus);
+                assert_eq!(f.tap("escape", none), KeyClass::PassToApp);
+                assert_eq!(f.gorca("t", none), KeyClass::Command(t_cmd.id()));
+                let where_focus = match (preset, layout) {
+                    ("orca", "desktop") => f.tap("kp_enter", none),
+                    ("orca", "laptop") => f.gorca("return", none),
+                    _ => f.gorca("tab", none),
+                };
+                assert_eq!(
+                    where_focus,
+                    KeyClass::Command(CoreCmd::InfoWhereAmI.id()),
+                    "{preset}/{layout}: focus where_am_i"
+                );
+                let mut b = ModeLane::new(&text, ModeKind::Browse);
+                assert_eq!(
+                    b.tap("h", none),
+                    KeyClass::Command(CoreCmd::QuicknavNextHeading.id())
+                );
+                assert_eq!(b.tap("escape", none), KeyClass::PassToApp);
+                let mut rv = ModeLane::new(&text, ModeKind::Review);
+                assert_eq!(rv.gorca("t", none), KeyClass::Command(t_cmd.id()));
+                let mut pt = ModeLane::new(&text, ModeKind::PassThrough);
+                assert_eq!(pt.gorca("t", none), KeyClass::PassToApp);
+            }
+        }
+    }
+
+    #[test]
+    fn chooser_and_prompt_commands_are_bound_only_in_their_own_context() {
+        let c = compiled(
+            "[keymap.global]\n\"gorca+f8\" = \"chooser.next\"\n[keymap.focus]\n\"gorca+f8\" = \"prompt.backspace\"\n",
+        );
+        assert_eq!(c.diags.len(), 2, "{:?}", c.diags);
+        for d in &c.diags {
+            assert!(
+                matches!(d.msg, gorca_config::DiagMsg::WrongContext { .. }),
+                "{d}"
+            );
+        }
+        // The presets bind the tables in their contexts and the global table stays clean of them.
+        let l = load(None, &Presets::builtin());
+        assert!(l.keymap.contexts.contains_key(&ContextName::Chooser));
+        assert!(l.keymap.contexts.contains_key(&ContextName::Prompt));
+        for (ctx, spec, cmd) in l.keymap.bound() {
+            if cmd.starts_with("chooser.") {
+                assert_eq!(ctx, ContextName::Chooser, "{spec} = {cmd}");
+            }
+            if cmd.starts_with("prompt.") {
+                assert_eq!(ctx, ContextName::Prompt, "{spec} = {cmd}");
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod sm7_tests {
+    use super::tests::{compiled, us_ru};
+    use super::*;
+    use crate::browse::{Scope, SelectionModel, WebMode, virtual_copy_gate_open};
+    use crate::mode::{
+        BaseMode, ChooserId, Mode, PassScope, PromptId, ReviewCursor, ReviewFrom, ReviewOrigin,
+        WebCursor,
+    };
+    use gorca_model::{AppId, ConnectorId, DocId, DocNodeId, LocalId, NodeKey};
+
+    fn node() -> NodeKey {
+        NodeKey {
+            app: AppId {
+                connector: ConnectorId(1),
+                serial: 1,
+            },
+            local: LocalId(1),
+        }
+    }
+
+    fn browse_web() -> WebMode {
+        WebMode::Browse {
+            doc: DocId(1),
+            cur: WebCursor {
+                node: DocNodeId::from_parts(0, 0),
+                local: 0,
+            },
+            scope: Scope::Document,
+            sticky: false,
+        }
+    }
+
+    /// SM-7 (ADR-0021, ADR-0034 §2.6): `grab(Ctrl+C) ⇔ mode == Browse ∧ model == Virtual ∧
+    /// focus is a browse document`, checked over both presets and layouts, every mode, both
+    /// models, a browse and a non-browse web state and both focus answers.
+    #[test]
+    fn sm7_virtual_copy_gate_predicate_over_presets_layouts_modes_and_models() {
+        let n = node();
+        let modes = [
+            Mode::Focus,
+            Mode::Browse {
+                doc: DocId(1),
+                sticky: false,
+            },
+            Mode::Review {
+                origin: ReviewOrigin {
+                    node: n.into(),
+                    from: ReviewFrom::Focus,
+                },
+                cursor: ReviewCursor::at(n, crate::review::ReviewKind::Object),
+            },
+            Mode::PassThrough {
+                scope: PassScope::OneKey,
+                resume: BaseMode::Focus,
+            },
+            Mode::InputHelp {
+                resume: BaseMode::Focus,
+            },
+            Mode::Chooser {
+                id: ChooserId(1),
+                resume: BaseMode::Focus,
+            },
+            Mode::Prompt {
+                id: PromptId(1),
+                resume: BaseMode::Focus,
+            },
+        ];
+        let webs = [
+            WebMode::Inactive,
+            browse_web(),
+            WebMode::Loading {
+                doc: Some(DocId(1)),
+                since: std::time::Instant::now(),
+                focus: n,
+                editable: false,
+                known: true,
+            },
+            WebMode::Focus {
+                doc: DocId(1),
+                node: DocNodeId::from_parts(0, 0),
+                cause: crate::browse::FocusCause::Manual,
+                resume: WebCursor {
+                    node: DocNodeId::from_parts(0, 0),
+                    local: 0,
+                },
+                scope: Scope::Document,
+            },
+        ];
+        for preset in ["nvda", "orca"] {
+            for layout in ["desktop", "laptop"] {
+                let text = format!("[keyboard]\npreset=\"{preset}\"\nlayout=\"{layout}\"\n");
+                let c = compiled(&text);
+                let table = us_ru();
+                // Ctrl+C is compiled only behind VirtualCopy in Browse, never in Focus/Review
+                // and never in the always-on grab set.
+                let (plain, exact) = gated_chord_grabs(
+                    &c.keymap,
+                    ModeKind::Browse,
+                    &table,
+                    RuntimeGate::VirtualCopy,
+                );
+                assert!(
+                    !plain.is_empty() || !exact.is_empty(),
+                    "{preset}/{layout}: no gated Ctrl+C"
+                );
+                assert!(
+                    plain
+                        .iter()
+                        .chain(exact.iter())
+                        .all(|ch| ch.modifiers.without_locks().contains(Modifiers::CONTROL)),
+                    "{preset}/{layout}: gated chord is not Ctrl"
+                );
+                for mode in [ModeKind::Focus, ModeKind::Review] {
+                    let (plain, exact) =
+                        gated_chord_grabs(&c.keymap, mode, &table, RuntimeGate::VirtualCopy);
+                    assert!(
+                        plain.is_empty() && exact.is_empty(),
+                        "{preset}/{layout} {mode:?}: virtual-copy chord leaked"
+                    );
+                }
+                let (browse_plain, browse_exact) = browse_grabs(&c.keymap, &table);
+                assert!(
+                    browse_plain.iter().chain(browse_exact.iter()).all(|ch| !(ch
+                        .modifiers
+                        .without_locks()
+                        .contains(Modifiers::CONTROL)
+                        && ch.keysym == 0x63)),
+                    "{preset}/{layout}: Ctrl+C leaked into the always-on browse grabs"
+                );
+                for mode in modes {
+                    for web in webs {
+                        for model in [SelectionModel::Native, SelectionModel::Virtual] {
+                            for focus_is_doc in [false, true] {
+                                let want = matches!(mode, Mode::Browse { .. })
+                                    && matches!(web, WebMode::Browse { .. })
+                                    && model == SelectionModel::Virtual
+                                    && focus_is_doc;
+                                assert_eq!(
+                                    virtual_copy_gate_open(mode, web, model, focus_is_doc),
+                                    want,
+                                    "{preset}/{layout} {mode:?} {web:?} {model:?} focus={focus_is_doc}"
+                                );
+                            }
+                        }
+                    }
+                }
             }
         }
     }

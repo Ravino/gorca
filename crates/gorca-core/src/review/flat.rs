@@ -6,7 +6,7 @@ use gorca_i18n::{MsgId as M, t};
 use gorca_model::NodeKey;
 
 use super::cursor::{FlatPos, ZoneAnchor, hash_line};
-use super::model::{LineModel, LineSource, Zone, ZoneKind};
+use super::model::{LineModel, LineSource, Zone, ZoneKind, ZoneTarget};
 use super::segment::{TextUnits, Unit, slice};
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
@@ -24,6 +24,10 @@ pub enum FlatMove {
     Bottom,
     StartOfLine,
     EndOfLine,
+    PrevPage,
+    NextPage,
+    Above,
+    Below,
 }
 
 /// The result of a move: the new position, what to say, and whether it hit an end.
@@ -85,7 +89,12 @@ pub fn line_text(model: &LineModel, line: u32) -> String {
 
 /// First zone of the nav node (RC-1), position at its start.
 pub fn anchor_at_node(model: &LineModel, node: NodeKey) -> Option<FlatPos> {
-    let first = *model.by_node.get(&node)?.first()?;
+    anchor_at_target(model, &ZoneTarget::Node(node))
+}
+
+/// First zone of any target (a mirror node or a document node), position at its start.
+pub fn anchor_at_target(model: &LineModel, target: &ZoneTarget) -> Option<FlatPos> {
+    let first = *model.by_node.get(target)?.first()?;
     pos_of_global(model, first, 0)
 }
 
@@ -438,6 +447,109 @@ fn to_line(model: &LineModel, pos: &FlatPos, line: Option<u32>, edge: &'static s
     }
 }
 
+/// The scalar column of `pos` in its line's joined text (CL-4: zones joined by one space).
+pub(crate) fn column_of(model: &LineModel, pos: &FlatPos) -> u32 {
+    let zones = model.line_zones(pos.line as usize);
+    let mut col = 0u32;
+    for (i, z) in zones.iter().enumerate() {
+        if i == usize::from(pos.zone) {
+            return col.saturating_add(pos.offset);
+        }
+        let len = u32::try_from(z.text.chars().count()).unwrap_or(u32::MAX);
+        col = col.saturating_add(len).saturating_add(1);
+    }
+    col
+}
+
+/// The position at column `col` of `line`, clamped.
+pub(crate) fn position_at_column(model: &LineModel, line: u32, col: u32) -> Option<FlatPos> {
+    let zones = model.line_zones(line as usize);
+    if zones.is_empty() {
+        return None;
+    }
+    let mut acc = 0u32;
+    for (i, z) in zones.iter().enumerate() {
+        let len = u32::try_from(z.text.chars().count()).unwrap_or(u32::MAX);
+        let end = acc.saturating_add(len);
+        if col < end || i + 1 == zones.len() {
+            let offset = col.saturating_sub(acc).min(len.saturating_sub(1));
+            return pos_at(model, line, u16::try_from(i).ok()?, offset);
+        }
+        acc = end.saturating_add(1);
+    }
+    None
+}
+
+/// The zone on the previous/next line with the largest x overlap with the current zone
+/// (Geometry; ADR-0006 section 11), or the same column clamped for other sources.
+fn vertical_zone(model: &LineModel, pos: &FlatPos, down: bool) -> FlatOut {
+    let last = u32::try_from(model.lines.len().saturating_sub(1)).unwrap_or(0);
+    let target = if down {
+        if pos.line >= last {
+            return boundary(pos, t(M::ReviewBottom));
+        }
+        pos.line + 1
+    } else {
+        if pos.line == 0 {
+            return boundary(pos, t(M::ReviewTop));
+        }
+        pos.line - 1
+    };
+    if model.source == LineSource::Geometry {
+        let cur_rect = model
+            .line_zones(pos.line as usize)
+            .get(usize::from(pos.zone))
+            .and_then(|z| z.rect);
+        if let Some(c) = cur_rect {
+            let cl = i64::from(c.x);
+            let cr = cl + i64::from(c.w);
+            let cc = cl + i64::from(c.w) / 2;
+            let mut best: Option<(i64, i64, usize)> = None;
+            for (i, z) in model.line_zones(target as usize).iter().enumerate() {
+                let Some(r) = z.rect else { continue };
+                let l = i64::from(r.x);
+                let rr = l + i64::from(r.w);
+                let overlap = rr.min(cr) - l.max(cl);
+                if overlap <= 0 {
+                    continue;
+                }
+                let dist = (l + i64::from(r.w) / 2 - cc).abs();
+                if best.is_none_or(|(bo, bd, _)| overlap > bo || (overlap == bo && dist < bd)) {
+                    best = Some((overlap, dist, i));
+                }
+            }
+            if let Some((_, _, i)) = best {
+                let z = &model.line_zones(target as usize)[i];
+                let zidx = u16::try_from(i).unwrap_or(0);
+                if let Some(p) = pos_at(model, target, zidx, 0) {
+                    return FlatOut {
+                        pos: p,
+                        said: z.text.to_string(),
+                        boundary: false,
+                    };
+                }
+            }
+        }
+    }
+    let col = column_of(model, pos);
+    let p = position_at_column(model, target, col).or_else(|| pos_at(model, target, 0, 0));
+    match p {
+        Some(p) => FlatOut {
+            said: line_text(model, target),
+            pos: p,
+            boundary: false,
+        },
+        None => boundary(
+            pos,
+            if down {
+                t(M::ReviewBottom)
+            } else {
+                t(M::ReviewTop)
+            },
+        ),
+    }
+}
+
 /// Apply one move to `pos` (which belongs to `model`).
 pub fn flat_step(model: &LineModel, pos: &FlatPos, mv: FlatMove, units: &dyn TextUnits) -> FlatOut {
     let last = u32::try_from(model.lines.len().saturating_sub(1)).unwrap_or(0);
@@ -472,6 +584,26 @@ pub fn flat_step(model: &LineModel, pos: &FlatPos, mv: FlatMove, units: &dyn Tex
         FlatMove::PrevChar => unit_move(model, pos, units, Unit::Char, false),
         FlatMove::CurWord => current_unit(model, pos, units, Unit::Word),
         FlatMove::CurChar => current_unit(model, pos, units, Unit::Char),
+        FlatMove::PrevPage => {
+            if pos.line == 0 {
+                boundary(pos, t(M::ReviewTop))
+            } else {
+                let page = crate::browse::cursor::LINES_PER_PAGE;
+                let target = pos.line.saturating_sub(page);
+                to_line(model, pos, Some(target), t(M::ReviewTop))
+            }
+        }
+        FlatMove::NextPage => {
+            if pos.line >= last {
+                boundary(pos, t(M::ReviewBottom))
+            } else {
+                let page = crate::browse::cursor::LINES_PER_PAGE;
+                let target = pos.line.saturating_add(page).min(last);
+                to_line(model, pos, Some(target), t(M::ReviewBottom))
+            }
+        }
+        FlatMove::Above => vertical_zone(model, pos, false),
+        FlatMove::Below => vertical_zone(model, pos, true),
         FlatMove::StartOfLine => match pos_at(model, pos.line, 0, 0) {
             Some(p) => current_unit(model, &p, units, Unit::Char),
             None => boundary(pos, t(M::ReviewTop)),
@@ -619,7 +751,7 @@ mod tests {
             reanchor(
                 &m,
                 ZoneAnchor {
-                    node: key(99),
+                    node: ZoneTarget::Node(key(99)),
                     src_start: 0,
                     y_mid: 0,
                     line_hash: 0

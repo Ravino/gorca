@@ -10,16 +10,19 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gorca_config::Confirmations;
+use gorca_config::profiles::ProfileMode;
 use gorca_input_api::{CmdId, KeyIntent, PressKind, is_modifier_keysym, spoken_key_name};
 use gorca_mirror::fill::{DemandOutcome, DemandWhy};
 use gorca_model::{Epoch, Lookup, NodeKey, NodeSnapshot, Prio, PropMask};
+use gorca_output_api::{LangVoice, VoiceSetup};
 use gorca_rt::BudgetClass;
+use gorca_speech::{DictScope, LangPlan, TextRuntime, TextSnapshot, dict::CompiledLayer};
 
 use super::info;
 use super::profiles::Change;
 use super::state::{
-    ConfigRequest, ControlMsg, InputNotice, LoadCause, LoadedSettings, PendingInfo, PendingKind,
-    Ring, SaveResult, SettingsMsg, SpeechCtl,
+    ConfigRequest, ControlMsg, DaemonRequest, DiagNotice, InputNotice, LoadCause, LoadedSettings,
+    PendingInfo, PendingKind, Ring, SaveResult, SettingsMsg, SpeechCtl, StartupNotice,
 };
 use super::table::{CoreCmd, planned_cmds};
 use crate::SpeechIntent;
@@ -88,7 +91,13 @@ impl Reader {
 
     /// A confirmation that also says where the change went ("for Firefox"), when it is worth
     /// saying (PE-3).
-    fn confirm_noted(&mut self, full: &str, brief: &str, note: &str, fx: &mut ReaderEffects) {
+    pub(crate) fn confirm_noted(
+        &mut self,
+        full: &str,
+        brief: &str,
+        note: &str,
+        fx: &mut ReaderEffects,
+    ) {
         let text = if self.brief() { brief } else { full };
         if note.is_empty() {
             self.say(text, fx);
@@ -124,6 +133,9 @@ impl Reader {
             return;
         };
         let rep = intent.repeat.max(1);
+        // PK-7: a key of the active pass set that still reached a command (Mutter had not applied
+        // the new grab set yet) is counted; it runs as it would without the plugin.
+        self.note_pass_race(&intent.event);
         // Sleep mode: the focused application owns its keys and gorca stays silent, except for
         // the toggle (and quit, so a sleeping reader can still be ended).
         if self.sleeping_now() && !matches!(c, CoreCmd::InputSleepToggle | CoreCmd::GorcaQuit) {
@@ -134,6 +146,7 @@ impl Reader {
                 // The input lane advanced the epoch on the Control press: speech is already
                 // cancelled. A pending answer for the old epoch is abandoned.
                 self.cmd.pending = None;
+                self.review_text_say_all_abort();
             }
             CoreCmd::SpeechPauseToggle => {
                 self.cmd.paused = !self.cmd.paused;
@@ -175,7 +188,9 @@ impl Reader {
             CoreCmd::ProfilesEditTargetCycle => self.profiles_edit_target_cycle(fx),
             CoreCmd::ProfilesAnnounce => self.profiles_announce(rep, fx),
             CoreCmd::ProfilesSuspend => self.profiles_suspend(fx),
+            CoreCmd::BrowseSaveModeDefault => self.browse_save_mode_default(fx),
             CoreCmd::InputSleepToggle => self.sleep_toggle(fx),
+            CoreCmd::InputProfileToggle => self.profile_toggle(fx),
             CoreCmd::InfoBattery => {
                 fx.push(ReaderEffect::Desktop(
                     crate::present::DesktopEffect::Battery {
@@ -183,6 +198,8 @@ impl Reader {
                     },
                 ));
             }
+            CoreCmd::InfoClipboard => self.info_clipboard(rep, fx),
+            CoreCmd::SpeechCopyLast => self.speech_copy_last(fx),
             CoreCmd::SpeechRingNext => {
                 self.cmd.ring = self.cmd.ring.next();
                 self.say_ring(fx);
@@ -203,7 +220,11 @@ impl Reader {
             CoreCmd::SpeechPitchDown => self.step_ring(Ring::Pitch, -1, fx),
             CoreCmd::SpeechVolumeUp => self.step_ring(Ring::Volume, 1, fx),
             CoreCmd::SpeechVolumeDown => self.step_ring(Ring::Volume, -1, fx),
-            CoreCmd::InfoWhereAmI => self.ask_node(PendingKind::WhereAmI, rep, fx),
+            CoreCmd::InfoWhereAmI => {
+                if !self.chooser_where_am_i(fx) {
+                    self.ask_node(PendingKind::WhereAmI, rep, fx);
+                }
+            }
             CoreCmd::InfoWindowTitle => self.ask_node(PendingKind::WindowTitle, rep, fx),
             CoreCmd::DebugNodeInfo | CoreCmd::DebugAppInfo => {
                 self.ask_node(PendingKind::NodeInfo, rep, fx);
@@ -236,6 +257,167 @@ impl Reader {
                     self.toggled(M::CmdCommandKeysOn, M::CmdCommandKeysOff, v, &note, fx);
                 }
             }
+            CoreCmd::ReportPositionCycle => {
+                let v = self.cmd.effective.report.position.cycled();
+                let Some(note) = self.apply_change(&Change::ReportPosition(v), fx) else {
+                    return;
+                };
+                self.cmd.republish();
+                let (full, word) = match v {
+                    gorca_config::PositionReport::Off => (M::CmdPositionOff, M::StateOff),
+                    gorca_config::PositionReport::Focus => {
+                        (M::CmdPositionFocus, M::PositionWordFocus)
+                    }
+                    gorca_config::PositionReport::Always => {
+                        (M::CmdPositionAlways, M::PositionWordAlways)
+                    }
+                };
+                self.confirm_noted(t(full), t(word), &note, fx);
+            }
+            CoreCmd::ReportListItemCountToggle => {
+                let v = !self.cmd.effective.report.list_item_count;
+                if let Some(note) = self.apply_change(&Change::ListItemCount(v), fx) {
+                    self.toggled(M::CmdListCountOn, M::CmdListCountOff, v, &note, fx);
+                }
+            }
+            CoreCmd::ReportRestartToggle => {
+                let v = self.cmd.effective.report.restart.cycled();
+                let Some(note) = self.apply_change(&Change::ReportRestart(v), fx) else {
+                    return;
+                };
+                self.cmd.republish();
+                let (full, word) = match v {
+                    gorca_config::RestartReport::Off => {
+                        (M::ReportRestartOff, M::ReportRestartValueOff)
+                    }
+                    gorca_config::RestartReport::Once => {
+                        (M::ReportRestartOnce, M::ReportRestartValueOnce)
+                    }
+                    gorca_config::RestartReport::Always => {
+                        (M::ReportRestartAlways, M::ReportRestartValueAlways)
+                    }
+                };
+                self.confirm_noted(t(full), t(word), &note, fx);
+            }
+            CoreCmd::ReportSafeModeToggle => {
+                let v = !self.cmd.effective.report.safe_mode;
+                if let Some(note) = self.apply_change(&Change::ReportSafeMode(v), fx) {
+                    self.toggled(M::ReportSafeModeOn, M::ReportSafeModeOff, v, &note, fx);
+                }
+            }
+            CoreCmd::ReportDiagnosticsToggle => {
+                let v = !self.cmd.effective.report.diagnostics;
+                if let Some(note) = self.apply_change(&Change::ReportDiagnostics(v), fx) {
+                    self.toggled(
+                        M::ReportDiagnosticsOn,
+                        M::ReportDiagnosticsOff,
+                        v,
+                        &note,
+                        fx,
+                    );
+                }
+            }
+            CoreCmd::SpeechDictionariesToggle => {
+                let v = !self.cmd.effective.speech.dictionaries;
+                if let Some(note) = self.apply_change(&Change::Dictionaries(v), fx) {
+                    self.cmd.republish();
+                    self.cmd.text_runtime_dirty = true;
+                    self.rebuild_text_runtime();
+                    self.toggled(M::DictionariesOn, M::DictionariesOff, v, &note, fx);
+                }
+            }
+            CoreCmd::ReportIndentationCycle => {
+                let v = self.cmd.effective.report.indentation.cycled();
+                let Some(note) = self.apply_change(&Change::ReportIndentation(v), fx) else {
+                    return;
+                };
+                self.cmd.republish();
+                let full = match v {
+                    gorca_config::IndentationReport::Off => M::ReportIndentationOff,
+                    gorca_config::IndentationReport::Speech => M::ReportIndentationSpeech,
+                    gorca_config::IndentationReport::Tones => M::ReportIndentationTones,
+                    gorca_config::IndentationReport::Both => M::ReportIndentationBoth,
+                };
+                self.confirm_noted(t(full), t(full), &note, fx);
+            }
+            CoreCmd::ReportProgressCycle => {
+                let v = self.cmd.effective.report.progress.cycled();
+                let Some(note) = self.apply_change(&Change::ReportProgress(v), fx) else {
+                    return;
+                };
+                self.cmd.republish();
+                let full = match v {
+                    gorca_config::ProgressReport::Off => M::ReportProgressOff,
+                    gorca_config::ProgressReport::Speech => M::ReportProgressSpeech,
+                    gorca_config::ProgressReport::Tone => M::ReportProgressTone,
+                    gorca_config::ProgressReport::Both => M::ReportProgressBoth,
+                };
+                self.confirm_noted(t(full), t(full), &note, fx);
+            }
+            CoreCmd::ReportActionsHintCycle => {
+                let v = self.cmd.effective.report.actions_hint.cycled();
+                let Some(note) = self.apply_change(&Change::ActionsHint(v), fx) else {
+                    return;
+                };
+                self.cmd.republish();
+                let word = match v {
+                    gorca_config::ActionsHint::Word => M::CmdActionsHintWord,
+                    gorca_config::ActionsHint::Cue => M::CmdActionsHintCue,
+                    gorca_config::ActionsHint::Off => M::CmdActionsHintOff,
+                };
+                self.confirm_noted(t(word), t(word), &note, fx);
+            }
+            CoreCmd::ReportVirtualButtonsToggle => {
+                let v = !self.cmd.effective.report.virtual_buttons;
+                let Some(note) = self.apply_change(&Change::VirtualButtons(v), fx) else {
+                    return;
+                };
+                self.cmd.republish();
+                self.toggled(
+                    M::CmdVirtualButtonsOn,
+                    M::CmdVirtualButtonsOff,
+                    v,
+                    &note,
+                    fx,
+                );
+            }
+            CoreCmd::ReportSyntheticStructureToggle => {
+                let before = self.cmd.effective.report.synthetic_structure;
+                let v = !before;
+                let Some(note) = self.apply_change(&Change::SyntheticStructure(v), fx) else {
+                    return;
+                };
+                self.cmd.republish();
+                if self.cmd.effective.report.synthetic_structure != before {
+                    self.sync_synthetic_structure();
+                }
+                self.toggled(
+                    M::CmdSyntheticStructureOn,
+                    M::CmdSyntheticStructureOff,
+                    v,
+                    &note,
+                    fx,
+                );
+            }
+            CoreCmd::VactionsMenu => {
+                self.vactions_menu_open(fx);
+            }
+            CoreCmd::VactionsPrimary => {
+                self.vactions_primary(fx);
+            }
+            CoreCmd::SessionSaveDiagnostics => {
+                fx.push(ReaderEffect::Daemon(DaemonRequest::SaveDiagnostics));
+            }
+            CoreCmd::SessionSafeModeOff => {
+                // The chord is documented as "leave safe mode": outside safe mode it is a no-op
+                // (no false announcement, no restart, no clearing of the failure window).
+                if self.safe_mode_active() {
+                    if self.cmd.effective.report.safe_mode {
+                        self.announce(t(M::SafeModeLeave), fx);
+                    }
+                    fx.push(ReaderEffect::Daemon(DaemonRequest::LeaveSafeMode));
+                }
+            }
             CoreCmd::VerbosityCycle => {
                 let v = self.cmd.effective.verbosity.level.next();
                 let Some(note) = self.apply_change(&Change::Verbosity(v), fx) else {
@@ -250,12 +432,13 @@ impl Reader {
                 self.confirm_noted(&msg!(VerbosityConfirm, name = name), name, &note, fx);
             }
             CoreCmd::InputLearnModeToggle => {
-                let entering = !matches!(self.mode, Mode::InputHelp { .. });
-                self.on_mode(ModeMsg::ToggleInputHelp, fx);
-                if entering {
-                    self.confirm(t(M::LearnOn), t(M::LearnOnBrief), fx);
+                if matches!(self.mode, Mode::InputHelp { .. }) {
+                    // ADR-0034 2.1: pressing the learn command again inside learn mode opens
+                    // the command list, ending learn mode and keeping its resume.
+                    self.open_command_list(fx);
                 } else {
-                    self.confirm(t(M::LearnOff), t(M::LearnOffBrief), fx);
+                    self.on_mode(ModeMsg::ToggleInputHelp, fx);
+                    self.confirm(t(M::LearnOn), t(M::LearnOnBrief), fx);
                 }
             }
             CoreCmd::InputPassNextKey => {
@@ -305,6 +488,10 @@ impl Reader {
                     table.level_confirmation(rank, true),
                 );
                 self.confirm_noted(&full, &brief, &note, fx);
+            }
+            CoreCmd::SettingsOpen => {
+                fx.push(ReaderEffect::Daemon(DaemonRequest::OpenSettings));
+                self.announce(t(M::SettingsOpened), fx);
             }
             CoreCmd::SettingsReload => fx.push(ReaderEffect::Config(ConfigRequest::Reload)),
             CoreCmd::SettingsSave => {
@@ -359,6 +546,22 @@ impl Reader {
             | CoreCmd::ReviewToggle
             | CoreCmd::ReviewSimpleToggle
             | CoreCmd::ReviewFocusFollowsToggle
+            | CoreCmd::ReviewCaretFollowsToggle
+            | CoreCmd::ReviewPrevPage
+            | CoreCmd::ReviewNextPage
+            | CoreCmd::ReviewSayAll
+            | CoreCmd::ReviewStartOfSelection
+            | CoreCmd::ReviewEndOfSelection
+            | CoreCmd::ReviewCopyMark
+            | CoreCmd::ReviewToMark
+            | CoreCmd::ReviewCopy
+            | CoreCmd::ReviewAbove
+            | CoreCmd::ReviewBelow
+            | CoreCmd::ReviewWhere
+            | CoreCmd::ReviewNextSurface
+            | CoreCmd::ReviewPrevSurface
+            | CoreCmd::InfoReadWindow
+            | CoreCmd::InfoCaretWhere
             | CoreCmd::InfoStatusBar => self.review_command(c, rep, now, fx),
             CoreCmd::BrowseToggle
             | CoreCmd::BrowseActivate
@@ -449,6 +652,8 @@ impl Reader {
             | CoreCmd::QuicknavPrevError
             | CoreCmd::QuicknavNextParagraph
             | CoreCmd::QuicknavPrevParagraph
+            | CoreCmd::QuicknavNextClickable
+            | CoreCmd::QuicknavPrevClickable
             | CoreCmd::BrowseSelectNextChar
             | CoreCmd::BrowseSelectPrevChar
             | CoreCmd::BrowseSelectNextWord
@@ -469,6 +674,9 @@ impl Reader {
             | CoreCmd::BrowseTabNext
             | CoreCmd::BrowseTabPrev
             | CoreCmd::BrowseNativeSelectionToggle
+            | CoreCmd::BrowseCopy
+            | CoreCmd::BrowseCopyAsText
+            | CoreCmd::BrowseElementsList
             | CoreCmd::QuicknavPrevArticle => self.browse_command(c, rep, now, fx),
             CoreCmd::MouseLeftClick => {
                 self.mouse_command(super::mouse::MouseCmd::LeftClick, rep, fx);
@@ -500,10 +708,104 @@ impl Reader {
             CoreCmd::MouseSayPosition => {
                 self.mouse_command(super::mouse::MouseCmd::SayPosition, rep, fx);
             }
+            CoreCmd::ChooserActivate => self.chooser_activate(false, fx),
+            CoreCmd::ChooserActivateSecondary => self.chooser_activate(true, fx),
+            CoreCmd::ChooserNext => self.chooser_nav(crate::chooser::ChooserNav::Next, fx),
+            CoreCmd::ChooserPrev => self.chooser_nav(crate::chooser::ChooserNav::Prev, fx),
+            CoreCmd::ChooserPageDown => self.chooser_nav(crate::chooser::ChooserNav::PageDown, fx),
+            CoreCmd::ChooserPageUp => self.chooser_nav(crate::chooser::ChooserNav::PageUp, fx),
+            CoreCmd::ChooserFirst => self.chooser_nav(crate::chooser::ChooserNav::First, fx),
+            CoreCmd::ChooserLast => self.chooser_nav(crate::chooser::ChooserNav::Last, fx),
+            CoreCmd::ChooserCategoryNext => {
+                self.chooser_nav(crate::chooser::ChooserNav::CategoryNext, fx);
+            }
+            CoreCmd::ChooserCategoryPrev => {
+                self.chooser_nav(crate::chooser::ChooserNav::CategoryPrev, fx);
+            }
+            CoreCmd::ChooserBackspace => self.chooser_backspace(fx),
+            CoreCmd::ChooserDeleteWord => self.chooser_delete_word(fx),
+            CoreCmd::ChooserClearFilter => self.chooser_clear_filter(fx),
+            CoreCmd::PromptHistoryPrev => self.prompt_history_prev(fx),
+            CoreCmd::PromptHistoryNext => self.prompt_history_next(fx),
+            CoreCmd::PromptCursorLeft => self.prompt_cursor_left(fx),
+            CoreCmd::PromptCursorRight => self.prompt_cursor_right(fx),
+            CoreCmd::PromptCursorHome => self.prompt_cursor_home(fx),
+            CoreCmd::PromptCursorEnd => self.prompt_cursor_end(fx),
+            CoreCmd::PromptBackspace => self.prompt_backspace(fx),
+            CoreCmd::PromptDeleteChar => self.prompt_delete_char(fx),
+            CoreCmd::PromptDeleteWord => self.prompt_delete_word(fx),
+            CoreCmd::PromptClearLine => self.prompt_clear_line(fx),
+            CoreCmd::InputCommandList => self.open_command_list(fx),
+            CoreCmd::SpeechHistoryList => self.open_speech_history(fx),
+            CoreCmd::NotificationsList => self.open_notifications_list(fx),
+            CoreCmd::FindHistoryList => self.open_find_history(fx),
+            CoreCmd::BrowseFind => self.open_find_prompt(fx),
+            CoreCmd::BrowseFindNext => self.find_repeat(crate::find::FindDir::Forward, fx),
+            CoreCmd::BrowseFindPrev => self.find_repeat(crate::find::FindDir::Backward, fx),
+            CoreCmd::ReportChooserStatusToggle => {
+                let v = !self.cmd.effective.report.chooser_status;
+                if let Some(note) = self.apply_change(&Change::ReportChooserStatus(v), fx) {
+                    self.toggled(
+                        M::ReportChooserStatusOn,
+                        M::ReportChooserStatusOff,
+                        v,
+                        &note,
+                        fx,
+                    );
+                }
+            }
+            CoreCmd::ReportChooserTimeoutToggle => {
+                let v = !self.cmd.effective.report.chooser_timeout;
+                if let Some(note) = self.apply_change(&Change::ReportChooserTimeout(v), fx) {
+                    self.toggled(
+                        M::ReportChooserTimeoutOn,
+                        M::ReportChooserTimeoutOff,
+                        v,
+                        &note,
+                        fx,
+                    );
+                }
+            }
+            CoreCmd::ReportFindWrapToggle => {
+                let v = !self.cmd.effective.report.find_wrap;
+                if let Some(note) = self.apply_change(&Change::FindWrap(v), fx) {
+                    self.toggled(M::ReportFindWrapOn, M::ReportFindWrapOff, v, &note, fx);
+                }
+            }
+            CoreCmd::ReportFindCountToggle => {
+                let v = !self.cmd.effective.report.find_count;
+                if let Some(note) = self.apply_change(&Change::FindCount(v), fx) {
+                    self.toggled(M::ReportFindCountOn, M::ReportFindCountOff, v, &note, fx);
+                }
+            }
+            CoreCmd::ReportReviewFollowsToggle => {
+                let v = !self.cmd.effective.report.review_follows;
+                if let Some(note) = self.apply_change(&Change::ReviewFollows(v), fx) {
+                    self.toggled(
+                        M::ReportReviewFollowsOn,
+                        M::ReportReviewFollowsOff,
+                        v,
+                        &note,
+                        fx,
+                    );
+                }
+            }
+            CoreCmd::ReportReviewMarksToggle => {
+                let v = !self.cmd.effective.report.review_marks;
+                if let Some(note) = self.apply_change(&Change::ReviewMarks(v), fx) {
+                    self.toggled(
+                        M::ReportReviewMarksOn,
+                        M::ReportReviewMarksOff,
+                        v,
+                        &note,
+                        fx,
+                    );
+                }
+            }
             planned_cmds!() => {
                 // Declared but not implemented: the keymap never routes these (inert), so this
                 // is only reachable through a stale table. Say so instead of staying silent.
-                self.say(t(M::CommandNotAvailable), fx);
+                self.say_error(t(M::CommandNotAvailable), fx);
             }
         }
     }
@@ -631,7 +933,7 @@ impl Reader {
 
     fn ask_node(&mut self, kind: PendingKind, repeat: u8, fx: &mut ReaderEffects) {
         let Some(node) = self.current_node() else {
-            self.say(t(M::NoFocus), fx);
+            self.say_error(t(M::NoFocus), fx);
             return;
         };
         if kind == PendingKind::WhereAmI {
@@ -668,7 +970,7 @@ impl Reader {
                     kind: crate::reader::FetchKind::Info,
                 });
             }
-            Lookup::Gone => self.say(t(M::FocusGone), fx),
+            Lookup::Gone => self.say_error(t(M::FocusGone), fx),
         }
     }
 
@@ -748,6 +1050,7 @@ impl Reader {
         let chain = info::ancestry(&self.dir, snap);
         let words = self.chain_words(&chain);
         let level = self.cmd.effective.verbosity.level;
+        let mut error = false;
         let text = match kind {
             PendingKind::WhereAmI => info::where_am_i(&chain, &words, repeat, level),
             PendingKind::WindowTitle => {
@@ -765,12 +1068,19 @@ impl Reader {
                 match title {
                     Some(t) if repeat >= 2 => info::spell(&t),
                     Some(t) => t,
-                    None => t(M::WindowTitleUnavailable).to_owned(),
+                    None => {
+                        error = true;
+                        t(M::WindowTitleUnavailable).to_owned()
+                    }
                 }
             }
             PendingKind::NodeInfo => info::node_info(&chain, &words),
         };
-        self.say_app(&text, fx);
+        if error {
+            self.say_error(&text, fx);
+        } else {
+            self.say_app(&text, fx);
+        }
     }
 
     /// A reply for a pending command. `true` when it was consumed by one.
@@ -814,7 +1124,7 @@ impl Reader {
                     .map(|(_, t)| t.clone());
                 match last {
                     Some(t) => self.say_app(&t, fx),
-                    None => self.say(t(M::AppNotResponding), fx),
+                    None => self.say_error(t(M::AppNotResponding), fx),
                 }
             }
         }
@@ -834,17 +1144,29 @@ impl Reader {
             .map(|s| {
                 gorca_i18n::ext::resolve_for(&s.help, gorca_i18n::language(), &s.ext).into_owned()
             });
+        // ADR-0032 PK-9: a key an add-on has released to the page is described as that.
+        let passed = self.pass_releases(&intent.event);
         let help = match cmd.and_then(CoreCmd::from_id) {
+            _ if passed => t(M::InputHelpPassed).to_owned(),
             None if ext_help.is_some() => ext_help.unwrap_or_default(),
             Some(c) => {
                 let h = c.spec().help_text();
                 if let super::spec::Availability::Planned(_) = c.spec().available {
                     msg!(InputHelpPlanned, help = h)
-                } else if c.spec().gate.is_some() && !self.cmd.pointer.is_open() {
-                    // RG-7: a gated command is described normally, with a note while its gate is closed.
-                    format!("{h}, {}", t(M::MouseNotAvailableNow))
                 } else {
-                    h.to_owned()
+                    match c.spec().gate {
+                        // RG-7: a gated command is described normally, with a note while its
+                        // gate is closed. The virtual-copy gate is the ordinary state of Ctrl+C
+                        // (the browser owns it), so no note is needed there.
+                        Some(super::spec::RuntimeGate::Pointer) if !self.cmd.pointer.is_open() => {
+                            format!("{h}, {}", t(M::MouseNotAvailableNow))
+                        }
+                        Some(
+                            super::spec::RuntimeGate::VirtualCopy
+                            | super::spec::RuntimeGate::Pointer,
+                        )
+                        | None => h.to_owned(),
+                    }
                 }
             }
             None => t(M::InputHelpUnbound).to_owned(),
@@ -861,19 +1183,40 @@ impl Reader {
             ControlMsg::Settings(SettingsMsg::Loaded(l)) => self.on_loaded(&l, fx),
             ControlMsg::Settings(SettingsMsg::ProfilesSaved(r)) => self.profiles_saved(&r, fx),
             ControlMsg::Settings(SettingsMsg::Prewarm(p)) => self.profiles_prewarmed(&p),
+            ControlMsg::Settings(SettingsMsg::InputProfileSaved(r)) => {
+                self.input_profile_saved(&r, fx);
+            }
             ControlMsg::Settings(SettingsMsg::SaveResult(r)) => {
-                let text = match r {
-                    SaveResult::Saved => t(M::SettingsSaved),
-                    SaveResult::FileChanged => t(M::SettingsNotSavedChanged),
-                    SaveResult::NewerSchema => t(M::SettingsNotSavedNewer),
-                    SaveResult::Failed => t(M::SettingsSaveFailed),
+                let (text, error) = match r {
+                    SaveResult::Saved => (t(M::SettingsSaved), false),
+                    SaveResult::FileChanged => (t(M::SettingsNotSavedChanged), false),
+                    SaveResult::NewerSchema => (t(M::SettingsNotSavedNewer), false),
+                    SaveResult::Failed => (t(M::SettingsSaveFailed), true),
+                    SaveResult::OutcomeUnknown => (t(M::SettingsSaveUnknown), true),
                 };
-                self.say(text, fx);
+                if error {
+                    self.say_error(text, fx);
+                } else {
+                    self.say(text, fx);
+                }
+            }
+            ControlMsg::Settings(SettingsMsg::Text(snapshot)) => {
+                self.set_text_snapshot(snapshot);
             }
             ControlMsg::Input(n) => self.on_input_notice(n, fx),
             ControlMsg::Pointer(m) => self.on_pointer(m, now, fx),
             ControlMsg::PointerReply(r) => self.on_pointer_reply(r, now, fx),
             ControlMsg::PointerHint(h) => self.cmd.pointer_hint = Some(h),
+            ControlMsg::Diagnostics(n) => match n {
+                DiagNotice::Saved(path) => {
+                    if self.cmd.effective.report.diagnostics {
+                        self.announce(&msg!(DiagnosticsSaved, path = path.as_ref()), fx);
+                    }
+                }
+                DiagNotice::Failed => self.announce_error(t(M::DiagnosticsFailed), fx),
+            },
+            ControlMsg::ReaderRestart => self.announce(t(M::Restart), fx),
+            ControlMsg::Control(req) => self.on_control_request(*req, now, fx),
         }
     }
 
@@ -916,14 +1259,46 @@ impl Reader {
         }
     }
 
+    /// Apply a live `report.synthetic_structure` change to the plugin service and every open
+    /// document (SF-8): the bridge follows the service, and each document re-runs its structure
+    /// pass (dissolving or rebuilding containers) on the next flush.
+    fn sync_synthetic_structure(&self) {
+        let on = self.cmd.effective.report.synthetic_structure;
+        let Some(plugins) = &self.plugins else {
+            return;
+        };
+        plugins.set_structure_enabled(on);
+        if let Some(web) = &self.web {
+            for h in web.docs.all() {
+                let _ = h.ctl.try_send(crate::doc_actor::DocCtl::StructureChanged);
+            }
+        }
+    }
+
     /// A new configuration (startup, file change, explicit reload, own save).
     fn on_loaded(&mut self, l: &Arc<LoadedSettings>, fx: &mut ReaderEffects) {
+        // A Control1 `Reload`: its reply completes here and its load is silent (CTL-4).
+        let control_reload = if l.cause == LoadCause::Explicit {
+            self.cmd
+                .profiles
+                .as_mut()
+                .and_then(super::profiles::ProfileRuntime::control_take_reload)
+        } else {
+            None
+        };
+        let old_synthetic = self.cmd.effective.report.synthetic_structure;
         let old = std::mem::replace(&mut self.cmd.file, l.settings.clone());
+        self.cmd.input_profiles = l.input_profiles.clone();
+        // A suspension is session state of a pin that still exists (ADR-0032 UP-4): a hand
+        // edit that removed the entry or changed its mode ends it.
+        self.cmd.input_suspended.retain(|k| {
+            self.cmd.input_profiles.get(k) == Some(gorca_config::input_profile::InputMode::PinFocus)
+        });
         if let Some(layers) = &l.profiles {
             self.profiles_loaded(layers, l.cause, fx);
         }
         match l.cause {
-            LoadCause::Startup | LoadCause::Layouts => {}
+            LoadCause::Startup | LoadCause::Layouts | LoadCause::ContentEdit => {}
             LoadCause::FileChanged => self.cmd.overlay.drop_changed(&old, &l.settings),
             LoadCause::Explicit | LoadCause::Saved => {
                 self.cmd.overlay = gorca_config::Overlay::default();
@@ -938,16 +1313,31 @@ impl Reader {
             || self.keys.quick_nav != l.mode_keys.quick_nav
             || self.keys.web_escape != l.mode_keys.web_escape
             || self.keys.letters != l.mode_keys.letters
-            || self.keys.gated != l.mode_keys.gated;
+            || self.keys.gated != l.mode_keys.gated
+            || self.keys.hatch != l.mode_keys.hatch;
         self.cmd.republish();
+        if self.cmd.effective.report.synthetic_structure != old_synthetic {
+            self.sync_synthetic_structure();
+        }
+        // X-5: a live configuration load may add or remove an application pattern; every open
+        // document re-checks its owning application and marks itself secret at once on a match.
+        if let Some(web) = &self.web {
+            for h in web.docs.all() {
+                let _ = h.ctl.try_send(crate::doc_actor::DocCtl::SensitiveChanged);
+            }
+        }
+        self.cmd.text_runtime_dirty = true;
         // Messages and role words follow the speech language of the new settings.
         gorca_i18n::set_language(gorca_i18n::Lang::from_code(
             &self.cmd.effective.speech.language,
         ));
+        // `browse.selection_model` seeds each browse run until the user toggled the model in it
+        // (ADR-0034 §2.6 QS-1/QS-2).
+        let model_changed = self.sync_selection_model_from_settings(fx);
         // The grab set follows the keymap (HR-1): re-sent only when the keys changed, and
         // always once at startup, which is when the source learns what to grab.
         self.keys = l.mode_keys.clone();
-        self.keys.open_gates = self.cmd.pointer.open_bits();
+        self.refresh_open_gates();
         // `mouse.enabled` (a Base key) drives the pointer gate; only a change moves it.
         if self.cmd.pointer.enabled() != l.settings.mouse.enabled {
             self.on_pointer(
@@ -956,7 +1346,10 @@ impl Reader {
                 fx,
             );
         }
-        if keys_changed || l.cause == LoadCause::Startup {
+        if keys_changed
+            || l.cause == LoadCause::Startup
+            || (model_changed && matches!(self.mode, Mode::Browse { .. }))
+        {
             fx.push(ReaderEffect::SetGrabSet(self.current_grabs()));
         }
         self.send_levels(fx);
@@ -970,6 +1363,7 @@ impl Reader {
             t(M::SettingsReloaded).to_owned()
         };
         match l.cause {
+            LoadCause::Explicit if control_reload.is_some() => {}
             LoadCause::FileChanged | LoadCause::Explicit => {
                 self.announce(&reloaded, fx);
             }
@@ -979,11 +1373,144 @@ impl Reader {
                 }
             }
             LoadCause::Saved => self.announce(t(M::SettingsSaved), fx),
-            LoadCause::Layouts => {}
+            LoadCause::Layouts | LoadCause::ContentEdit => {}
         }
         if l.caps_lock_dropped && !self.cmd.told_caps {
             self.cmd.told_caps = true;
             self.announce(t(M::InputCapsDropped), fx);
+        }
+        if l.cause == LoadCause::Startup && !self.startup_notices_done {
+            self.flush_startup_notices(fx);
+        }
+        if let Some(reply) = control_reload {
+            super::control::reply_reload(&reply, l);
+        }
+    }
+
+    /// Swap in a new dictionary and symbol snapshot (ADR-0017 PI-3). The Reader does not
+    /// compile or read anything: the config task owns the files and sends a ready snapshot.
+    pub fn set_text_snapshot(&mut self, snapshot: Arc<TextSnapshot>) {
+        self.cmd.text_snapshot = Some(snapshot);
+        self.cmd.text_runtime_dirty = true;
+    }
+
+    /// The session's D1 temporary dictionary layer (engine and tests; the CLI rejects it).
+    pub fn set_text_temp_layer(&mut self, layer: Option<Arc<CompiledLayer>>) {
+        self.cmd.text_temp = layer;
+        self.cmd.text_runtime_dirty = true;
+    }
+
+    /// The cached text runtime (tests and diagnostics).
+    pub fn text_runtime(&self) -> Option<&Arc<TextRuntime>> {
+        self.cmd.text_runtime.as_ref()
+    }
+
+    /// Rebuild the runtime from the current snapshot, speech settings, active profiles, matching
+    /// extensions and the session layer (ADR-0017 PI-2). Safe mode bypasses every user/profile/
+    /// extension/temp layer and both symbol overlays (shipped D6 and symbol tables only, DL-4);
+    /// `speech.dictionaries = false` bypasses D1-D5 only, keeping D6 and all symbol tables.
+    pub(crate) fn rebuild_text_runtime(&mut self) {
+        self.cmd.text_runtime_dirty = false;
+        let Some(snapshot) = self.cmd.text_snapshot.clone() else {
+            self.cmd.text_runtime = None;
+            return;
+        };
+        let speech = &self.cmd.effective.speech;
+        let language = if speech.language.trim().is_empty() {
+            "en".to_owned()
+        } else {
+            speech.language.trim().to_owned()
+        };
+        let setup = VoiceSetup {
+            language: Arc::from(language),
+            output_module: Arc::from(speech.output_module.trim()),
+            voice: Arc::from(speech.voice.trim()),
+            voices: speech
+                .voices
+                .iter()
+                .map(|(lang, voice)| LangVoice {
+                    language: Arc::from(lang.as_str()),
+                    voice: Arc::from(voice.as_str()),
+                })
+                .collect(),
+            auto_switch: speech.auto_switch,
+        };
+        let plan = LangPlan::from_setup(&setup);
+        let safe = self.safe_mode_active()
+            || self
+                .cmd
+                .profiles
+                .as_ref()
+                .is_some_and(|rt| rt.snapshot_mode() == ProfileMode::Disabled);
+        let scope = if safe {
+            DictScope::off()
+        } else {
+            let app = self.current_node().and_then(|n| self.dir.app_name(n.app));
+            let (profiles, extensions) = match self.cmd.profiles.as_mut() {
+                Some(rt) => (
+                    if speech.dictionaries {
+                        rt.active_user_profiles()
+                    } else {
+                        Vec::new()
+                    },
+                    rt.extensions_for_app(app.as_deref()),
+                ),
+                None => (Vec::new(), Vec::new()),
+            };
+            let mut scope = DictScope::new();
+            scope.enabled = speech.dictionaries;
+            scope.profiles = profiles.into_iter().map(Arc::from).collect();
+            // Matching enabled extensions stay in scope for S2 symbol layers even when
+            // `speech.dictionaries = false` (D5 itself is gated by `enabled`).
+            scope.extensions = extensions.into_iter().map(Arc::from).collect();
+            scope.temp = if speech.dictionaries {
+                self.cmd.text_temp.clone()
+            } else {
+                None
+            };
+            scope
+        };
+        self.cmd.text_runtime = Some(Arc::new(TextRuntime::new(snapshot, Arc::new(scope), plan)));
+    }
+
+    /// True while this run began in safe mode (forced, persisted or crash-loop). The startup
+    /// notices are kept as the indicator; `startup_notices_done` prevents a second announcement.
+    pub(crate) fn safe_mode_active(&self) -> bool {
+        self.startup_notices
+            .iter()
+            .any(|n| matches!(n, StartupNotice::SafeMode))
+    }
+
+    /// Startup notices wait for the first settings snapshot so that `report.*` can silence them.
+    fn flush_startup_notices(&mut self, fx: &mut ReaderEffects) {
+        self.startup_notices_done = true;
+        let notices = self.startup_notices.clone();
+        for notice in notices {
+            match notice {
+                StartupNotice::Restart {
+                    unclean,
+                    report_written,
+                } => {
+                    let speak = match self.cmd.effective.report.restart {
+                        gorca_config::RestartReport::Off => false,
+                        gorca_config::RestartReport::Once => unclean,
+                        gorca_config::RestartReport::Always => true,
+                    };
+                    if speak {
+                        let text = if unclean && report_written {
+                            t(M::RestartAfterError).to_owned()
+                        } else {
+                            t(M::Restart).to_owned()
+                        };
+                        self.announce(&text, fx);
+                    }
+                }
+                StartupNotice::SafeMode => {
+                    if self.cmd.effective.report.safe_mode {
+                        self.announce(t(M::SafeModeEntry), fx);
+                    }
+                }
+            }
         }
     }
 

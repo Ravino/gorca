@@ -15,6 +15,10 @@ use gorca_rt::EpochCell;
 
 use super::*;
 
+mod chooser_prompt;
+mod clipboard;
+mod cues;
+mod input_profile;
 mod mouse;
 mod profiles;
 mod quick;
@@ -140,6 +144,7 @@ fn spoken(fx: &ReaderEffects) -> Vec<String> {
                     .join(" "),
             ),
             ReaderEffect::Cue(_)
+            | ReaderEffect::PreviewVoice { .. }
             | ReaderEffect::Fetch { .. }
             | ReaderEffect::Demand { .. }
             | ReaderEffect::FocusSettled { .. }
@@ -150,6 +155,7 @@ fn spoken(fx: &ReaderEffects) -> Vec<String> {
             | ReaderEffect::PointerAt(_)
             | ReaderEffect::SpeechCtl(_)
             | ReaderEffect::Config(_)
+            | ReaderEffect::Daemon(_)
             | ReaderEffect::ReviewNav { .. }
             | ReaderEffect::ReviewBuild(_)
             | ReaderEffect::ReviewRevalidate { .. }
@@ -157,6 +163,7 @@ fn spoken(fx: &ReaderEffects) -> Vec<String> {
             | ReaderEffect::ReviewAct { .. }
             | ReaderEffect::Web(_)
             | ReaderEffect::Desktop(_)
+            | ReaderEffect::Clipboard(_)
             | ReaderEffect::TextFetch { .. }
             | ReaderEffect::SayAllChunk { .. } => None,
         })
@@ -169,6 +176,7 @@ fn ctls(fx: &ReaderEffects) -> Vec<SpeechCtl> {
             ReaderEffect::SpeechCtl(c) => Some(*c),
             ReaderEffect::Speak(_)
             | ReaderEffect::Cue(_)
+            | ReaderEffect::PreviewVoice { .. }
             | ReaderEffect::Fetch { .. }
             | ReaderEffect::Demand { .. }
             | ReaderEffect::FocusSettled { .. }
@@ -178,6 +186,7 @@ fn ctls(fx: &ReaderEffects) -> Vec<SpeechCtl> {
             | ReaderEffect::Pointer(_)
             | ReaderEffect::PointerAt(_)
             | ReaderEffect::Config(_)
+            | ReaderEffect::Daemon(_)
             | ReaderEffect::ReviewNav { .. }
             | ReaderEffect::ReviewBuild(_)
             | ReaderEffect::ReviewRevalidate { .. }
@@ -185,6 +194,7 @@ fn ctls(fx: &ReaderEffects) -> Vec<SpeechCtl> {
             | ReaderEffect::ReviewAct { .. }
             | ReaderEffect::Web(_)
             | ReaderEffect::Desktop(_)
+            | ReaderEffect::Clipboard(_)
             | ReaderEffect::TextFetch { .. }
             | ReaderEffect::SayAllChunk { .. } => None,
         })
@@ -210,6 +220,7 @@ fn loaded(text: &str, cause: LoadCause) -> Arc<LoadedSettings> {
         caps_lock_dropped: dropped,
         clock_24h: true,
         profiles: None,
+        input_profiles: l.input_profiles,
     })
 }
 
@@ -227,10 +238,44 @@ fn every_implemented_command_does_something() {
         let fx = f.run(cmd, 1);
         let quiet_ok = matches!(
             cmd,
-            CoreCmd::SpeechStop | CoreCmd::SpeechPauseToggle | CoreCmd::SettingsReload
+            CoreCmd::SpeechStop
+                | CoreCmd::SpeechPauseToggle
+                | CoreCmd::SettingsReload
+                | CoreCmd::SessionSafeModeOff
+        );
+        // S-1 declares the chooser/prompt and history-list commands; S-2 gives them handlers.
+        let s2_pending = matches!(
+            cmd,
+            CoreCmd::ChooserNext
+                | CoreCmd::ChooserPrev
+                | CoreCmd::ChooserPageDown
+                | CoreCmd::ChooserPageUp
+                | CoreCmd::ChooserFirst
+                | CoreCmd::ChooserLast
+                | CoreCmd::ChooserCategoryNext
+                | CoreCmd::ChooserCategoryPrev
+                | CoreCmd::ChooserActivate
+                | CoreCmd::ChooserActivateSecondary
+                | CoreCmd::ChooserBackspace
+                | CoreCmd::ChooserDeleteWord
+                | CoreCmd::ChooserClearFilter
+                | CoreCmd::PromptHistoryPrev
+                | CoreCmd::PromptHistoryNext
+                | CoreCmd::PromptCursorLeft
+                | CoreCmd::PromptCursorRight
+                | CoreCmd::PromptCursorHome
+                | CoreCmd::PromptCursorEnd
+                | CoreCmd::PromptBackspace
+                | CoreCmd::PromptDeleteChar
+                | CoreCmd::PromptDeleteWord
+                | CoreCmd::PromptClearLine
+                | CoreCmd::InputCommandList
+                | CoreCmd::SpeechHistoryList
+                | CoreCmd::NotificationsList
+                | CoreCmd::FindHistoryList
         );
         assert!(
-            quiet_ok || !fx.is_empty(),
+            quiet_ok || s2_pending || !fx.is_empty(),
             "{} produced neither speech nor an effect",
             cmd.name()
         );
@@ -308,6 +353,83 @@ fn toggles_confirm_and_change_the_effective_settings_without_saving() {
         f.run(CoreCmd::EchoTypedWordsToggle, 1)
             .iter()
             .all(|e| !matches!(e, ReaderEffect::Config(_)))
+    );
+}
+
+#[test]
+fn the_position_toggle_cycles_off_focus_always_and_the_count_toggle_flips() {
+    use gorca_config::PositionReport;
+    let mut f = fixture();
+    assert_eq!(f.reader.settings().report.position, PositionReport::Focus);
+    assert_eq!(
+        spoken(&f.run(CoreCmd::ReportPositionCycle, 1)),
+        ["item positions always"]
+    );
+    assert_eq!(f.reader.settings().report.position, PositionReport::Always);
+    assert_eq!(
+        spoken(&f.run(CoreCmd::ReportPositionCycle, 1)),
+        ["item positions off"]
+    );
+    assert_eq!(f.reader.settings().report.position, PositionReport::Off);
+    assert_eq!(
+        spoken(&f.run(CoreCmd::ReportPositionCycle, 1)),
+        ["item positions on focus"]
+    );
+    assert!(f.reader.settings().report.list_item_count);
+    assert_eq!(
+        spoken(&f.run(CoreCmd::ReportListItemCountToggle, 1)),
+        ["list item counts off"]
+    );
+    assert!(!f.reader.settings().report.list_item_count);
+}
+
+#[test]
+fn the_new_report_toggles_flip_settings_and_confirm() {
+    let mut f = fixture();
+    let cases: [(CoreCmd, &str, &str); 6] = [
+        (
+            CoreCmd::ReportChooserStatusToggle,
+            "chooser status announcements off",
+            "chooser status announcements on",
+        ),
+        (
+            CoreCmd::ReportChooserTimeoutToggle,
+            "chooser timeout announcements off",
+            "chooser timeout announcements on",
+        ),
+        (
+            CoreCmd::ReportFindWrapToggle,
+            "find wrap announcements off",
+            "find wrap announcements on",
+        ),
+        (
+            CoreCmd::ReportFindCountToggle,
+            "find match count announcements off",
+            "find match count announcements on",
+        ),
+        (
+            CoreCmd::ReportReviewFollowsToggle,
+            "review follows announcements off",
+            "review follows announcements on",
+        ),
+        (
+            CoreCmd::ReportReviewMarksToggle,
+            "review mark announcements off",
+            "review mark announcements on",
+        ),
+    ];
+    for (cmd, off, on) in cases {
+        assert_eq!(spoken(&f.run(cmd, 1)), [off]);
+        assert_eq!(spoken(&f.run(cmd, 1)), [on]);
+    }
+    let r = &f.reader.settings().report;
+    assert!(
+        r.chooser_status
+            && r.chooser_timeout
+            && r.find_wrap
+            && r.find_count
+            && r.review_follows
+            && r.review_marks
     );
 }
 
@@ -491,6 +613,61 @@ fn where_am_i_never_speaks_the_contents_of_a_password_field() {
 }
 
 #[test]
+fn x5_sensitive_app_focus_speech_is_sensitive_for_history_and_repeat() {
+    const CANARY: &str = "x5-vault-canary";
+    let mut f = fixture();
+    let secret = Arc::new(
+        (*snap(3, Role::Button, CANARY, Some(2)))
+            .clone()
+            .force_secret(),
+    );
+    f.writer.apply(
+        SnapshotBatch {
+            nodes: vec![
+                snap(1, Role::Application, "KeePassXC", None),
+                snap(2, Role::Window, "Vault", Some(1)),
+                secret,
+            ],
+            ..Default::default()
+        },
+        gorca_mirror::ApplyOrigin::Push,
+    );
+    let mut fx = f.reader.handle(
+        ReaderMsg::Focus(crate::FocusLaneMsg::FocusChanged { node: key(3) }),
+        f.now,
+    );
+    let id = fx
+        .iter()
+        .find_map(|e| {
+            if let ReaderEffect::Speak(s) = e {
+                Some(s.utterance.id)
+            } else {
+                None
+            }
+        })
+        .expect("focus speech");
+    assert_eq!(
+        f.reader.text.sensitive_utt,
+        Some(id),
+        "the X-5 focus utterance is marked sensitive under the shared question"
+    );
+    f.reader.after_message(true, &mut fx);
+    assert!(
+        f.reader.cmd.quick.history.chooser_entries().is_empty(),
+        "a sensitive utterance stays out of the chooser history list"
+    );
+    let mut review = ReaderEffects::new();
+    let fx = f.run(CoreCmd::SpeechHistoryPrev, 1);
+    review.extend(fx);
+    let said = spoken(&review).join(" | ");
+    assert!(
+        !said.contains(CANARY),
+        "history review leaked the canary: {said:?}"
+    );
+    let _ = review;
+}
+
+#[test]
 fn where_am_i_uses_the_mirror_and_repeats_escalate() {
     let mut f = fixture();
     f.writer.apply(
@@ -643,19 +820,33 @@ fn learn_mode_toggles_the_grab_set_and_describes_keys() {
     );
     i.class = KeyClass::Described(Some(CoreCmd::ReviewSayAll.id()));
     let fx = f.reader.handle(ReaderMsg::Key(i), f.now);
-    assert_eq!(
-        spoken(&fx),
-        ["gorca T: read from the review cursor, not available yet"]
-    );
+    assert_eq!(spoken(&fx), ["gorca T: read from the review cursor"]);
     i.class = KeyClass::Described(None);
     assert_eq!(
         spoken(&f.reader.handle(ReaderMsg::Key(i), f.now)),
         ["gorca T: not bound"]
     );
-    // Leaving works from the command and from a lane alert (LM-3).
+    // ADR-0034 2.1: pressing the learn command again inside learn mode opens the command list,
+    // ending learn mode and keeping its resume.
     let fx = f.run(CoreCmd::InputLearnModeToggle, 1);
-    assert_eq!(spoken(&fx), ["learn mode off"]);
+    assert!(matches!(
+        f.reader.mode(),
+        Mode::Chooser {
+            resume: BaseMode::Focus,
+            ..
+        }
+    ));
+    assert!(
+        spoken(&fx).concat().contains("stop speech"),
+        "{:?}",
+        spoken(&fx)
+    );
+    let fx = f
+        .reader
+        .handle(ReaderMsg::Mode(crate::ModeMsg::ChooserClose), f.now);
+    assert!(spoken(&fx).is_empty());
     assert_eq!(f.reader.mode(), Mode::Focus);
+    // Leaving works from a lane alert (LM-3).
     f.run(CoreCmd::InputLearnModeToggle, 1);
     f.control(ControlMsg::Mode(crate::ModeMsg::InputHelpExit));
     assert_eq!(f.reader.mode(), Mode::Focus);
@@ -725,6 +916,10 @@ fn settings_reload_save_and_their_results() {
             "not saved: settings file is from a newer version",
         ),
         (SaveResult::Failed, "settings could not be saved"),
+        (
+            SaveResult::OutcomeUnknown,
+            "save outcome unknown: the settings file may have been saved",
+        ),
     ] {
         let fx = f.control(ControlMsg::Settings(SettingsMsg::SaveResult(r)));
         assert_eq!(spoken(&fx), [text]);
@@ -767,6 +962,123 @@ fn a_file_reload_keeps_unrelated_runtime_changes_and_an_explicit_one_reverts() {
         LoadCause::Saved,
     ))));
     assert_eq!(f.reader.settings().speech.rate, 35);
+}
+
+#[test]
+fn a_content_edit_reload_is_silent_and_an_external_change_still_announces() {
+    let mut f = fixture();
+    f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+        "[speech]\nrate = 40\n",
+        LoadCause::Startup,
+    ))));
+    // Our own Control1 content publish (keymap/dictionary/symbol edit): CTL-4 silence.
+    let fx = f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+        "[speech]\nrate = 30\n",
+        LoadCause::ContentEdit,
+    ))));
+    assert!(
+        spoken(&fx).is_empty(),
+        "a self-write content edit must not speak: {fx:?}"
+    );
+    assert_eq!(f.reader.settings().speech.rate, 30);
+    // A real external file edit still announces the reload.
+    let fx = f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+        "[speech]\nrate = 35\n",
+        LoadCause::FileChanged,
+    ))));
+    assert_eq!(spoken(&fx), ["settings reloaded"]);
+    assert_eq!(f.reader.settings().speech.rate, 35);
+}
+
+#[test]
+fn the_synthetic_structure_toggle_reaches_the_plugin_service_live() {
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
+
+    use crate::plugin_port::{Governor, PluginService, ScopeRunner, ScopeSpec};
+
+    #[derive(Debug)]
+    struct TogglePlugins {
+        enabled: AtomicBool,
+        calls: Mutex<Vec<bool>>,
+    }
+
+    impl TogglePlugins {
+        fn new() -> Self {
+            Self {
+                enabled: AtomicBool::new(false),
+                calls: Mutex::new(Vec::new()),
+            }
+        }
+        fn calls(&self) -> Vec<bool> {
+            self.calls.lock().map(|c| c.clone()).unwrap_or_default()
+        }
+    }
+
+    impl PluginService for TogglePlugins {
+        fn wants_url(&self) -> bool {
+            false
+        }
+        fn open(
+            &self,
+            _scope: &ScopeSpec,
+            _wake: Arc<dyn Fn() + Send + Sync>,
+        ) -> Option<Box<dyn ScopeRunner>> {
+            None
+        }
+        fn governor(&self) -> Arc<Governor> {
+            Arc::new(Governor::default())
+        }
+        fn scope_holds(&self, _open: &ScopeSpec, _url: &str) -> bool {
+            true
+        }
+        fn structure_enabled(&self) -> bool {
+            self.enabled.load(AtomicOrdering::Relaxed)
+        }
+        fn set_structure_enabled(&self, on: bool) {
+            self.enabled.store(on, AtomicOrdering::Relaxed);
+            if let Ok(mut calls) = self.calls.lock() {
+                calls.push(on);
+            }
+        }
+    }
+
+    let plugins = Arc::new(TogglePlugins::new());
+    let mut f = fixture();
+    f.reader.plugins = Some(plugins.clone());
+    f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+        "",
+        LoadCause::Startup,
+    ))));
+    assert!(!f.reader.settings().report.synthetic_structure);
+    // On: the setting changes and the live service is told at once (SF-8).
+    let fx = f.run(CoreCmd::ReportSyntheticStructureToggle, 1);
+    assert!(f.reader.settings().report.synthetic_structure);
+    assert!(plugins.structure_enabled());
+    assert_eq!(plugins.calls(), [true]);
+    assert!(
+        !spoken(&fx).is_empty(),
+        "the toggle announces the new state"
+    );
+    // Off: same live path.
+    let _ = f.run(CoreCmd::ReportSyntheticStructureToggle, 1);
+    assert!(!f.reader.settings().report.synthetic_structure);
+    assert!(!plugins.structure_enabled());
+    assert_eq!(plugins.calls(), [true, false]);
+    // A settings reload that changes the stored value also follows the live switch.
+    let _ = f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+        "[report]\nsynthetic_structure = true\n",
+        LoadCause::FileChanged,
+    ))));
+    assert!(f.reader.settings().report.synthetic_structure);
+    assert!(plugins.structure_enabled());
+    assert_eq!(plugins.calls(), [true, false, true]);
+    // A reload with the same value does not re-apply.
+    let _ = f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+        "[report]\nsynthetic_structure = true\n",
+        LoadCause::FileChanged,
+    ))));
+    assert_eq!(plugins.calls(), [true, false, true]);
 }
 
 #[test]
@@ -1219,4 +1531,187 @@ fn window_title_climbs_to_the_window_when_the_mirror_lacks_the_ancestry() {
     };
     let fx = f.reader.handle(ReaderMsg::Reply(reply), f.now);
     assert_eq!(spoken(&fx), ["Chat with Anna"]);
+}
+
+#[test]
+fn report_toggles_cycle_and_announce() {
+    let mut f = fixture();
+    f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+        "",
+        LoadCause::Startup,
+    ))));
+    let fx = f.run(CoreCmd::ReportDiagnosticsToggle, 1);
+    assert_eq!(spoken(&fx), ["diagnostics announcements off"]);
+    assert!(!f.reader.settings().report.diagnostics);
+    let fx = f.run(CoreCmd::ReportDiagnosticsToggle, 1);
+    assert_eq!(spoken(&fx), ["diagnostics announcements on"]);
+    assert!(f.reader.settings().report.diagnostics);
+    let fx = f.run(CoreCmd::ReportSafeModeToggle, 1);
+    assert_eq!(spoken(&fx), ["safe mode announcements off"]);
+    let fx = f.run(CoreCmd::ReportRestartToggle, 1);
+    assert_eq!(spoken(&fx), ["report every restart"]);
+    let fx = f.run(CoreCmd::ReportRestartToggle, 1);
+    assert_eq!(spoken(&fx), ["restart announcements off"]);
+    let fx = f.run(CoreCmd::ReportRestartToggle, 1);
+    assert_eq!(spoken(&fx), ["report restart once"]);
+}
+
+#[test]
+fn diagnostics_command_asks_the_daemon_and_announces_by_setting() {
+    let mut f = fixture();
+    f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+        "",
+        LoadCause::Startup,
+    ))));
+    let fx = f.run(CoreCmd::SessionSaveDiagnostics, 1);
+    assert!(
+        fx.iter()
+            .any(|e| matches!(e, ReaderEffect::Daemon(DaemonRequest::SaveDiagnostics))),
+        "{fx:?}"
+    );
+    let fx = f.control(ControlMsg::Diagnostics(DiagNotice::Saved(Arc::from(
+        "/state/diag/a.tar.zst",
+    ))));
+    assert_eq!(spoken(&fx), ["diagnostics saved to /state/diag/a.tar.zst"]);
+    f.run(CoreCmd::ReportDiagnosticsToggle, 1);
+    let fx = f.control(ControlMsg::Diagnostics(DiagNotice::Saved(Arc::from(
+        "/state/diag/b.tar.zst",
+    ))));
+    assert!(spoken(&fx).is_empty());
+    let fx = f.control(ControlMsg::Diagnostics(DiagNotice::Failed));
+    assert_eq!(spoken(&fx), ["diagnostics could not be saved"]);
+}
+
+#[test]
+fn a_reader_restart_is_announced() {
+    let mut f = fixture();
+    f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+        "",
+        LoadCause::Startup,
+    ))));
+    let fx = f.control(ControlMsg::ReaderRestart);
+    assert_eq!(spoken(&fx), ["gorca restarted"]);
+}
+
+#[test]
+fn safe_mode_off_is_a_noop_outside_safe_mode() {
+    let mut f = fixture();
+    f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+        "",
+        LoadCause::Startup,
+    ))));
+    let fx = f.run(CoreCmd::SessionSafeModeOff, 1);
+    assert!(spoken(&fx).is_empty(), "{:?}", spoken(&fx));
+    assert!(
+        !fx.iter()
+            .any(|e| matches!(e, ReaderEffect::Daemon(DaemonRequest::LeaveSafeMode))),
+        "{fx:?}"
+    );
+}
+
+#[test]
+fn safe_mode_off_announces_when_enabled_and_asks_the_daemon() {
+    let mut f = fixture_with_notices(vec![StartupNotice::SafeMode]);
+    f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+        "",
+        LoadCause::Startup,
+    ))));
+    let fx = f.run(CoreCmd::SessionSafeModeOff, 1);
+    assert_eq!(spoken(&fx), ["leaving safe mode, restarting"]);
+    assert!(
+        fx.iter()
+            .any(|e| matches!(e, ReaderEffect::Daemon(DaemonRequest::LeaveSafeMode))),
+        "{fx:?}"
+    );
+    f.run(CoreCmd::ReportSafeModeToggle, 1);
+    let fx = f.run(CoreCmd::SessionSafeModeOff, 1);
+    assert!(spoken(&fx).is_empty());
+    assert!(
+        fx.iter()
+            .any(|e| matches!(e, ReaderEffect::Daemon(DaemonRequest::LeaveSafeMode))),
+        "{fx:?}"
+    );
+}
+
+fn fixture_with_notices(notices: Vec<StartupNotice>) -> Fx {
+    let Fx {
+        reader,
+        writer,
+        epoch,
+        now,
+    } = fixture();
+    Fx {
+        reader: reader.with_startup_notices(notices),
+        writer,
+        epoch,
+        now,
+    }
+}
+
+#[test]
+fn startup_restart_notice_respects_report_restart() {
+    let mut f = fixture_with_notices(vec![StartupNotice::Restart {
+        unclean: true,
+        report_written: true,
+    }]);
+    let fx = f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+        "",
+        LoadCause::Startup,
+    ))));
+    assert_eq!(
+        spoken(&fx),
+        ["gorca restarted after an error; crash report saved"]
+    );
+
+    let mut f = fixture_with_notices(vec![StartupNotice::Restart {
+        unclean: false,
+        report_written: false,
+    }]);
+    let fx = f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+        "",
+        LoadCause::Startup,
+    ))));
+    assert!(spoken(&fx).is_empty(), "clean restart silent on `once`");
+
+    let mut f = fixture_with_notices(vec![StartupNotice::Restart {
+        unclean: false,
+        report_written: false,
+    }]);
+    let fx = f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+        "[report]\nrestart = \"always\"\n",
+        LoadCause::Startup,
+    ))));
+    assert_eq!(spoken(&fx), ["gorca restarted"]);
+
+    let mut f = fixture_with_notices(vec![StartupNotice::Restart {
+        unclean: true,
+        report_written: false,
+    }]);
+    let fx = f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+        "[report]\nrestart = \"off\"\n",
+        LoadCause::Startup,
+    ))));
+    assert!(spoken(&fx).is_empty());
+}
+
+#[test]
+fn startup_safe_mode_notice_respects_report_safe_mode() {
+    let mut f = fixture_with_notices(vec![StartupNotice::SafeMode]);
+    let fx = f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+        "",
+        LoadCause::Startup,
+    ))));
+    assert!(
+        spoken(&fx)
+            .iter()
+            .any(|t| t.starts_with("gorca started in safe mode")),
+        "{:?}",
+        spoken(&fx)
+    );
+    let mut f = fixture_with_notices(vec![StartupNotice::SafeMode]);
+    let fx = f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+        "[report]\nsafe_mode = false\n",
+        LoadCause::Startup,
+    ))));
+    assert!(spoken(&fx).is_empty());
 }
