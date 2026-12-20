@@ -1,0 +1,38 @@
+2026-12-19T19:46:02.832801Z  WARN gorca_ext_host::host: extension not loaded: cannot load component: built for gorca:ext@0.4.0, this host speaks gorca:ext@0.5.0: rebuild it with `cargo xtask build-ext` path=/usr/local/lib/gorca/extensions/ext-gnome-shell/ext.toml
+2026-12-19T19:46:03.062418Z  WARN gorca_ext_host::host: extension not loaded: cannot load component: built for gorca:ext@0.4.0, this host speaks gorca:ext@0.5.0: rebuild it with `cargo xtask build-ext` path=/usr/local/lib/gorca/extensions/ext-vte/ext.toml
+2026-12-19T19:46:08.660712Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T19:46:08.696183Z  INFO gorca_phase: phase="warm" wall_ms=35.152478 waited_ms=33.964756 blocked_ms=7.249403 slept_ms=26.488001 rounds=2 probes=26 sampled_nodes=81 tagged_nodes=81 ready=true
+2026-12-19T19:46:08.696808Z  INFO gorca_phase: phase="locate" wall_ms=0.5505599999999999
+2026-12-19T19:46:08.696953Z  INFO gorca_phase: phase="create" wall_ms=0.004556
+2026-12-19T19:46:08.708763Z  INFO gorca_phase: phase="fetch" total_ms=11.733933 warm_ms=0.0 frontier_ms=0.6755249999999999 get_tree_ms=4.141083 roles_ms=1.740986 states_ms=1.276122 state_calls=73 optional_ms=0.827955 action_calls=24 host_state_calls=15 unread=0 text_ms=2.1890490000000002 assemble_ms=0.119741 heaviest_get_tree_ms=2.214 calls=414 tree_bytes=33303 nodes=140
+2026-12-19T19:46:08.710606Z  INFO gorca_phase: phase="translate" wall_ms=1.49629 nodes=263
+2026-12-19T19:46:08.953504Z  INFO gorca_phase: phase="web_focus" hit=true id=Some(DocNodeId { slot: 1, gen_: 0 })
+2026-12-19T19:46:09.246500Z  INFO gorca_phase: phase="web_focus" hit=true id=Some(DocNodeId { slot: 0, gen_: 0 })
+2026-12-19T19:46:09.246547Z  INFO gorca_phase: phase="web_focus_root" keep_cursor=true prev_focus_in_doc=true
+2026-12-19T19:46:12.855916Z  INFO gorca_phase: phase="web_focus" hit=true id=Some(DocNodeId { slot: 44, gen_: 0 })
+2026-12-19T19:46:20.239456Z  WARN gorca_ext_host::host: extension not loaded: cannot load component: built for gorca:ext@0.4.0, this host speaks gorca:ext@0.5.0: rebuild it with `cargo xtask build-ext` path=/usr/local/lib/gorca/extensions/ext-gnome-shell/ext.toml
+2026-12-19T19:46:20.432200Z  WARN gorca_ext_host::host: extension not loaded: cannot load component: built for gorca:ext@0.4.0, this host speaks gorca:ext@0.5.0: rebuild it with `cargo xtask build-ext` path=/usr/local/lib/gorca/extensions/ext-vte/ext.toml
+2026-12-19T19:46:26.476805Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T19:46:26.486418Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T19:46:27.678187Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T19:46:27.712454Z  INFO gorca_phase: phase="warm" wall_ms=34.039111 waited_ms=32.329415 blocked_ms=6.508561 slept_ms=25.439173 rounds=2 probes=26 sampled_nodes=81 tagged_nodes=81 ready=true
+2026-12-19T19:46:27.713097Z  INFO gorca_phase: phase="locate" wall_ms=0.54437
+2026-12-19T19:46:27.713247Z  INFO gorca_phase: phase="create" wall_ms=0.0061140000000000005
+2026-12-19T19:46:27.713472Z  INFO gorca_phase: phase="locate" wall_ms=0.93278
+2026-12-19T19:46:27.724178Z  INFO gorca_phase: phase="fetch" total_ms=10.841825 warm_ms=0.0 frontier_ms=0.835392 get_tree_ms=3.599387 roles_ms=1.6921359999999999 states_ms=1.081421 state_calls=73 optional_ms=0.8462670000000001 action_calls=24 host_state_calls=15 unread=0 text_ms=2.052863 assemble_ms=0.097901 heaviest_get_tree_ms=1.8359999999999999 calls=414 tree_bytes=33303 nodes=140
+2026-12-19T19:46:27.725458Z  INFO gorca_phase: phase="fuse" wall_ms=1.03997 nodes=263 pending=0
+2026-12-19T19:46:27.726127Z  INFO gorca_phase: phase="translate" wall_ms=1.622728 nodes=263
+2026-12-19T19:46:31.717170Z  INFO gorca_phase: phase="web_focus" hit=true id=Some(DocNodeId { slot: 44, gen_: 0 })
+2026-12-19T19:46:38.727290Z  WARN gorca_ext_host::host: extension not loaded: cannot load component: built for gorca:ext@0.4.0, this host speaks gorca:ext@0.5.0: rebuild it with `cargo xtask build-ext` path=/usr/local/lib/gorca/extensions/ext-gnome-shell/ext.toml
+2026-12-19T19:46:38.854912Z  WARN gorca_ext_host::host: extension not loaded: cannot load component: built for gorca:ext@0.4.0, this host speaks gorca:ext@0.5.0: rebuild it with `cargo xtask build-ext` path=/usr/local/lib/gorca/extensions/ext-vte/ext.toml
+2026-12-19T19:46:43.749730Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T19:46:43.787804Z  INFO gorca_phase: phase="warm" wall_ms=37.771015 waited_ms=35.213176 blocked_ms=8.876614 slept_ms=25.937425 rounds=2 probes=26 sampled_nodes=81 tagged_nodes=81 ready=true
+2026-12-19T19:46:43.788774Z  INFO gorca_phase: phase="locate" wall_ms=0.895507
+2026-12-19T19:46:43.788953Z  INFO gorca_phase: phase="create" wall_ms=0.005702
+2026-12-19T19:46:43.801334Z  INFO gorca_phase: phase="fetch" total_ms=12.285091999999999 warm_ms=0.0 frontier_ms=1.084965 get_tree_ms=3.748415 roles_ms=1.663092 states_ms=1.105016 state_calls=73 optional_ms=0.9608639999999999 action_calls=24 host_state_calls=15 unread=0 text_ms=2.554089 assemble_ms=0.28436500000000003 heaviest_get_tree_ms=1.923 calls=414 tree_bytes=33303 nodes=140
+2026-12-19T19:46:43.803500Z  INFO gorca_phase: phase="fuse" wall_ms=1.489692 nodes=263 pending=0
+2026-12-19T19:46:43.804131Z  INFO gorca_phase: phase="translate" wall_ms=2.0542759999999998 nodes=263
+2026-12-19T19:46:44.039766Z  INFO gorca_phase: phase="web_focus" hit=true id=Some(DocNodeId { slot: 1, gen_: 0 })
+2026-12-19T19:46:44.332186Z  INFO gorca_phase: phase="web_focus" hit=true id=Some(DocNodeId { slot: 0, gen_: 0 })
+2026-12-19T19:46:44.332233Z  INFO gorca_phase: phase="web_focus_root" keep_cursor=true prev_focus_in_doc=true
+2026-12-19T19:46:47.949222Z  INFO gorca_phase: phase="web_focus" hit=true id=Some(DocNodeId { slot: 44, gen_: 0 })

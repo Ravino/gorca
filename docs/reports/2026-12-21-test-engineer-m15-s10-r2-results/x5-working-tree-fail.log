@@ -1,0 +1,20 @@
+   Compiling ext-vte v0.0.0 (/tmp/gorca-te-s10-x5-src/extensions/ext-vte)
+   Compiling gorca-core v0.0.0 (/tmp/gorca-te-s10-x5-src/crates/gorca-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 18.08s
+     Running unittests src/lib.rs (/tmp/gorca-te-s10-x5-target/debug/deps/gorca_core-be3f07a6be9d5a9e)
+
+running 1 test
+test browse::tests::s10_ch4_x5_sensitive_app_denylist_redacts_speech_and_mirror ... 
+thread 'browse::tests::s10_ch4_x5_sensitive_app_denylist_redacts_speech_and_mirror' (3462979) panicked at crates/gorca-core/src/browse/tests.rs:7141:9:
+X-5 focus utterance must be marked secret for speech history: [("x5-canary-9e7b3c, heading", false)]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    browse::tests::s10_ch4_x5_sensitive_app_denylist_redacts_speech_and_mirror
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1526 filtered out; finished in 0.07s
+
+error: test failed, to rerun pass `-p gorca-core --lib`

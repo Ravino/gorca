@@ -1,0 +1,5 @@
+shipped normal: "a b"
+user + scope.off(): "b"
+ext + scope.off(): "b"
+object-only How::Text: "blank"
+object-only How::Char: "object"

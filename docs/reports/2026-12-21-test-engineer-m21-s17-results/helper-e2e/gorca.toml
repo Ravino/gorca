@@ -1,0 +1,7 @@
+schema = 6
+[keyboard]
+preset = "nvda"
+layout = "desktop"
+[keymap.global]
+"gorca+alt+kp_left" = "review.above"
+"gorca+alt+kp_right" = "review.below"

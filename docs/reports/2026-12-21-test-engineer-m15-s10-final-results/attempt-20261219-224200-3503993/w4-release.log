@@ -1,0 +1,22 @@
+### command: cargo test --release -p gorca-core --lib --offline chooser::sources::elements::w4_latency -- --ignored --nocapture --test-threads=1
+### snapshot: /tmp/gorca-te-s10-src.z8Tlye
+### private_session=1
+### harness_dir=/tmp/gorca-h.9kqiAh
+### started: 2026-12-19T22:52:56+03:00
+### load: 5.77 7.21 5.92 2/2559 3540737
+
+    Finished `release` profile [optimized] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-te-s10-target.BjDKRv/release/deps/gorca_core-b1e12d78c9293c39)
+
+running 2 tests
+test chooser::sources::elements::w4_latency::w4_elements_list_open_on_10k_nodes_to_first_item ... W4 10k nodes elements open -> first item: p50 38.06µs p99 49.846µs (ceiling 50 ms, target 15 ms)
+ok
+test chooser::sources::elements::w4_latency::w4_filtered_page_on_10k_nodes_stays_off_the_reader ... W4 filtered 10k: cached count+page p50 21.343µs p99 39.664µs; new-query dispatch p50 133ns p99 434ns
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 1539 filtered out; finished in 0.08s
+
+
+### exit: 0
+### finished: 2026-12-19T22:52:56+03:00
+### load: 5.77 7.21 5.92 2/2572 3540770

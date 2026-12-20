@@ -1,0 +1,69 @@
+[
+  [
+    "ext-test/row",
+    "Test app row",
+    "first-party",
+    true,
+    false,
+    false,
+    false,
+    [
+      [
+        {
+          "kind": "app",
+          "app": {
+            "name": [
+              "testapp"
+            ]
+          }
+        }
+      ]
+    ]
+  ],
+  [
+    "gorca/vscode",
+    "Visual Studio Code",
+    "first-party",
+    true,
+    false,
+    false,
+    false,
+    [
+      [
+        {
+          "app": {
+            "name": [
+              "code",
+              "visual studio code",
+              "code - oss",
+              "vscodium",
+              "cursor"
+            ]
+          },
+          "kind": "app"
+        }
+      ]
+    ]
+  ],
+  [
+    "firefox-test",
+    "Firefox",
+    "user",
+    true,
+    false,
+    false,
+    false,
+    [
+      [
+        {
+          "app": {
+            "name": [
+              "firefox*"
+            ]
+          },
+          "kind": "app"
+        }
+      ]
+    ]
+  ]
+]

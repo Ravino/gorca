@@ -1,0 +1,5 @@
+set: ok
+get: hello from rust ✨
+watch: ready event 
+get-after-probe: via-probe-rust-watch
+done

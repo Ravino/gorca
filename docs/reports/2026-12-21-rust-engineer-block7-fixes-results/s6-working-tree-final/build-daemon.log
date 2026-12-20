@@ -1,0 +1,16 @@
+### command: cargo test -p gorca-daemon --lib --no-run --offline
+### snapshot: <repo>
+### private_session=1
+### harness_dir=/tmp/gorca-h.2EbmEf
+### started: 2026-12-19T19:37:18+03:00
+### load: 8.47 6.79 5.22 3/2518 2784563
+
+   Compiling ext-gnome-shell v0.0.0 (<repo>/extensions/ext-gnome-shell)
+   Compiling ext-vte v0.0.0 (<repo>/extensions/ext-vte)
+   Compiling gorca-daemon v0.0.0 (<repo>/crates/gorca-daemon)
+    Finished `test` profile [unoptimized] target(s) in 13.80s
+  Executable unittests src/lib.rs (/tmp/gorca-target-block7/debug/deps/gorca_daemon-b1bb94e2c029dbe7)
+
+### exit: 0
+### finished: 2026-12-19T19:37:31+03:00
+### load: 7.36 6.62 5.19 2/2541 2784752

@@ -1,0 +1,21 @@
+{
+  "gate": "H6",
+  "status": "PASS",
+  "detail": "safe-mode cycle, sticky flag, CLI and in-daemon leave (reset-failed + exit 75), forced one-run modes green",
+  "data": {
+    "checks": {
+      "safe_mode_record": true,
+      "safe_mode_announced_once": true,
+      "clean_stop_keeps_safe_mode": true,
+      "sticky_safe_mode_clean_restart": true,
+      "cli_safe_mode_off_clears_flag": true,
+      "cli_leave_resets_start_limit": true,
+      "cli_leave_reset_failure_not_masked": true,
+      "cli_leave_restart_failure_not_masked": true,
+      "normal_start_after_leaving_safe_mode": true,
+      "forced_flag_one_run_safe_mode": true,
+      "forced_env_one_run_safe_mode": true,
+      "in_daemon_leave_resets_start_limit": true
+    }
+  }
+}

@@ -1,0 +1,103 @@
+== private session ==
+GORCA_HARNESS_DIR=/tmp/gorca-h.rO56cP
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.rO56cP/run/bus
+DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/gorca-h.rO56cP/run/system-bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.rO56cP/run/at-spi/bus,guid=f99889f053e2212fba4daf066b271175
+GORCA_A11Y_BUS_ADDRESS=unix:path=/tmp/gorca-h.rO56cP/run/at-spi/bus,guid=f99889f053e2212fba4daf066b271175
+XDG_RUNTIME_DIR=/tmp/gorca-h.rO56cP/run
+HOME=/tmp/gorca-h.rO56cP/home
+TMPDIR=/tmp/gorca-h.rO56cP/tmp
+WAYLAND_DISPLAY=gorca-wl-2617609-1446
+GORCA_SHELL_PID=2617726
+GORCA_SHELL_LOG=/tmp/gorca-h.rO56cP/log/shell.log
+== private shell world ==
+load=4.85 4.25 5.02 10/2882 2618761
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.rO56cP/run/bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.rO56cP/run/at-spi/bus,guid=f99889f053e2212fba4daf066b271175
+XDG_RUNTIME_DIR=/tmp/gorca-h.rO56cP/run
+WAYLAND_DISPLAY=gorca-wl-2617609-1446
+GORCA_SHELL_PID=2617726
+GORCA_SHELL_LOG=/tmp/gorca-h.rO56cP/log/shell.log
+GORCA_HARNESS_DIR=/tmp/gorca-h.rO56cP
+GORCA_M7_CBUS=unix:path=/tmp/gorca-h.rO56cP/run/bus
+gtk4     R4-01 object.current                     PASS ['Name entry, edit', 'Name entry, edit', 'Parity gtk 4'] 
+gtk4     R4-02 object.next                        PASS ['Notes text, edit'] 
+gtk4     R4-03 object.prev                        PASS ['Name entry, edit'] 
+gtk4     R4-04 object.parent                      PASS ['Parity gtk 4, window'] 
+gtk4     R4-05 object.first_child                 PASS ['Name entry, edit'] 
+gtk4     R4-06 object.next_in_flow                PASS ['Notes text, edit'] 
+gtk4     R4-07 object.prev_in_flow                PASS ['Name entry, edit'] 
+gtk4     R4-16 setup kind -> object                     PASS ['object review, Name entry, edit']
+gtk4     R4-36 seek: Name entry                   FAIL [] missing=['Name entry'] bad=[] err=[] detail=
+gtk4     R4-36 text: cur_line                     FAIL ['Name entry edit'] missing=[] bad=[] err=[] detail=
+gtk4     R4-36 text: next_line                    FAIL ['Bottom'] missing=[] bad=[] err=[] detail=
+gtk4     R4-36 text: prev_line                    FAIL ['Top'] missing=[] bad=[] err=[] detail=
+gtk4     R4-36 text: cur_word                     FAIL ['Name'] missing=[] bad=[] err=[] detail=
+gtk4     R4-36 text: next_char                    PASS ['a'] 
+gtk4     R4-36 text: where                        FAIL ['no location'] missing=[] bad=[] err=['no location'] detail=
+gtk4     R4-36 seek Notes text                   PASS ['Notes text, edit']
+gtk4     R4-36 text(notes): cur_line              FAIL ['Notes text edit'] missing=[] bad=[] err=[] detail=
+gtk4     R4-36 text(notes): next_line             FAIL ['Bottom'] missing=[] bad=[] err=[] detail=
+gtk4     R4-36 text(notes): prev_line             FAIL ['Top'] missing=[] bad=[] err=[] detail=
+gtk4     R4-36 text(notes): top                   FAIL ['Notes text edit'] missing=[] bad=[] err=[] detail=
+gtk4     R4-36 text(notes): bottom                FAIL ['Notes text edit'] missing=[] bad=[] err=[] detail=
+gtk4     R4-26 text: say_all                      FAIL ['blank'] missing=[] bad=[] err=[] detail=
+gtk4     R4-11 seek Activate me                  PASS ['Activate me, button']
+gtk4     R4-11 review.activate on button          FAIL ['cannot activate'] missing=[] bad=[] err=['cannot activate'] detail="[{\"t\":\"Parity gtk4\",\"app\":\"pw.parity.gtk4\",\"f\":true}]"
+gtk4     R4-19 screen: mode_next from object      PASS ['screen review, Activate me button'] 
+gtk4     R4-19 screen: cur_line                   PASS ['Activate me button'] 
+gtk4     R4-19 screen: next_line                  PASS ['status idle'] 
+gtk4     R4-19 screen: prev_line                  PASS ['Activate me button'] 
+gtk4     R4-20 screen: top                        PASS ['Parity gtk 4 Close button'] 
+gtk4     R4-20 screen: bottom                     PASS ['last visible line'] 
+gtk4     R4-21 screen: cur_word                   PASS ['last'] 
+gtk4     R4-21 screen: next_word                  PASS ['visible'] 
+gtk4     R4-21 screen: prev_word                  PASS ['last'] 
+gtk4     R4-22 screen: cur_char                   PASS ['l'] 
+gtk4     R4-22 screen: next_char                  PASS ['a'] 
+gtk4     R4-22 screen: prev_char                  PASS ['l'] 
+gtk4     R4-23 screen: start_of_line              PASS ['l'] 
+gtk4     R4-23 screen: end_of_line                PASS ['e'] 
+gtk4     R4-24 screen: next_page                  PASS ['Parity gtk 4 Close button'] 
+gtk4     R4-24 screen: prev_page                  PASS ['last visible line'] 
+gtk4     R4-25 screen: above                      PASS ['Option check check box'] 
+gtk4     R4-25 screen: below                      PASS ['last visible line'] 
+gtk4     R4-29 review.where                       PASS ['line 9, column 1'] 
+gtk4     R4-29 review.where x2                    PASS ['line 9, column 1'] 
+gtk4     R4-30 info.caret_where                   PASS ['object at 27 percent of the window'] 
+gtk4     R4-30 info.caret_where x2                PASS ['object at 27 percent of the window'] 
+gtk4     R4-31 caret_follows_toggle               PASS ['caret follows review off, globally'] 
+gtk4     R4-31 focus_follows_toggle               PASS ['review follows focus off'] 
+gtk4     R4-26 say_all                            FAIL [] missing=[] bad=[] err=[] detail=
+gtk4     R4-26 say_all abort on key               FAIL [] stop_key=ESC after first chunk; speech after stop+150ms=0
+gtk4     R4-27 read_window                        FAIL [] missing=[] bad=[] err=[] detail=
+gtk4     R4-28 start_of_selection                 PASS ['no selection'] 
+gtk4     R4-28 end_of_selection                   PASS ['no selection'] 
+gtk4     R4-16 mode_next cycle                    PASS ['object review, Name entry, edit'] 
+gtk4     R4-17 mode_prev cycle                    PASS ['screen review, Name entry edit'] 
+gtk4     R4-38 copy_mark                          PASS ['copy start mark set'] 
+gtk4     R4-38 to_mark                            PASS ['moved to start mark, Name entry edit'] 
+gtk4     R4-38 copy (no helper)                   PASS ['nothing to copy'] 
+gtk4     R4-12 parent[0] ['Parity gtk 4, window']
+gtk4     R4-12 parent[1] ['No containing object']
+gtk4     R4-12 parent[2] ['No containing object']
+gtk4     R4-12 parent[3] ['No containing object']
+gtk4     R4-12 parent[4] ['No containing object']
+gtk4     R4-12 parent[5] ['No containing object']
+gtk4     R4-12 parent[6] ['No containing object']
+gtk4     R4-12 parent[7] ['No containing object']
+gtk4     R4-12 parent[8] ['No containing object']
+gtk4     R4-12 parent[9] ['No containing object']
+gtk4     R4-12 parent[10] ['No containing object']
+gtk4     R4-12 parent[11] ['No containing object']
+gtk4     R4-12 parent[12] ['No containing object']
+gtk4     R4-12 parent[13] ['No containing object']
+gtk4     R4-12 parent[14] ['No containing object']
+gtk4     R4-12 parent[15] ['No containing object']
+gtk4     R4-12 desktop root: object.current after FAIL desktop not reached
+gtk4     R4-19 desktop: mode_next (screen unavail FAIL desktop not reached
+gtk4     R4-13 desktop: first_child               FAIL desktop not reached
+gtk4     R4-13 desktop: next                      FAIL desktop not reached
+gtk4     R4-13 desktop: prev                      FAIL desktop not reached
+gtk4     R4-08 to_focus                           PASS ['Name entry, edit'] 
+R4 gtk4: 64 steps, 21 failed

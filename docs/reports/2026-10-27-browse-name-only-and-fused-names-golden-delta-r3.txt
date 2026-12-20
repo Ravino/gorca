@@ -1,0 +1,609 @@
+# Golden delta of the r3 label rule (105e01ce -> r3), browse.en then quicknav.en; ru mirrors
+## browse chromium/exotic-date replace
+  - range	Role:heading level 1 | Said:Exotic input date | Said:Date of birth | Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:Show date picker Date of birth | Role:button | State:submenu | Said:Appointment | Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:Show date picker Appointment date | Role:button | State:submenu
+  - block	Said:Exotic input date | Said:Date of birth | Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button
+  + range	Role:heading level 1 | Said:Exotic input date | Said:Date of birth | Said:Month Date of birth | Role:spin button | Said:slash | Said:Day Date of birth | Role:spin button | Said:slash | Said:Year Date of birth | Role:spin button | Said:Show date picker Date of birth | Role:button | State:submenu | Said:Appointment | Said:Month Appointment date | Role:spin button | Said:slash | Said:Day Appoin
+  + block	Said:Exotic input date | Said:Date of birth | Said:Month Date of birth | Role:spin button | Said:slash | Said:Day Date of birth | Role:spin button | Said:slash | Said:Year Date of birth | Role:spin button
+## browse chromium/exotic-date replace
+  - range	Role:heading level 1 | Said:Exotic input date | Said:Date of birth | Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:Show date picker Date of birth | Role:button | State:submenu | Said:Appointment | Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:Show date picker Appointment date | Role:button | State:submenu
+  - block	Role:main landmark | Role:heading level 1 | Said:Exotic input date | Said:Date of birth | Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:Show date picker Date of birth | Role:button | State:submenu | Said:Appointment
+  + range	Role:heading level 1 | Said:Exotic input date | Said:Date of birth | Said:Month Date of birth | Role:spin button | Said:slash | Said:Day Date of birth | Role:spin button | Said:slash | Said:Year Date of birth | Role:spin button | Said:Show date picker Date of birth | Role:button | State:submenu | Said:Appointment | Said:Month Appointment date | Role:spin button | Said:slash | Said:Day Appoin
+  + block	Role:main landmark | Role:heading level 1 | Said:Exotic input date | Said:Date of birth | Said:Month Date of birth | Role:spin button | Said:slash | Said:Day Date of birth | Role:spin button | Said:slash | Said:Year Date of birth | Role:spin button | Said:Show date picker Date of birth | Role:button | State:submenu | Said:Appointment
+## browse chromium/exotic-date replace
+  - range	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:Show date picker Date of birth | Role:button | State:submenu
+  - range-from	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:Show date picker Date of birth | Role:button | State:submenu
+  - range	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button
+  - range-from	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button
+  - range	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button
+  - range-from	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button
+  - range	Role:spin button
+  - range-from	Role:spin button
+  + range	Said:Month Date of birth | Role:spin button | Said:slash | Said:Day Date of birth | Role:spin button | Said:slash | Said:Year Date of birth | Role:spin button | Said:Show date picker Date of birth | Role:button | State:submenu
+  + range-from	Said:Month Date of birth | Role:spin button | Said:slash | Said:Day Date of birth | Role:spin button | Said:slash | Said:Year Date of birth | Role:spin button | Said:Show date picker Date of birth | Role:button | State:submenu
+  + range	Said:Month Date of birth | Role:spin button | Said:slash | Said:Day Date of birth | Role:spin button | Said:slash | Said:Year Date of birth | Role:spin button
+  + range-from	Said:Month Date of birth | Role:spin button | Said:slash | Said:Day Date of birth | Role:spin button | Said:slash | Said:Year Date of birth | Role:spin button
+  + range	Said:Month Date of birth | Role:spin button | Said:slash | Said:Day Date of birth | Role:spin button | Said:slash | Said:Year Date of birth | Role:spin button
+  + range-from	Said:Month Date of birth | Role:spin button | Said:slash | Said:Day Date of birth | Role:spin button | Said:slash | Said:Year Date of birth | Role:spin button
+  + range	Said:Month Date of birth | Role:spin button
+  + range-from	Said:Month Date of birth | Role:spin button
+## browse chromium/exotic-date replace
+  - range	Role:spin button
+  - range-from	Role:spin button
+  + range	Said:Day Date of birth | Role:spin button
+  + range-from	Said:Day Date of birth | Role:spin button
+## browse chromium/exotic-date replace
+  - range	Role:spin button
+  - range-from	Role:spin button
+  + range	Said:Year Date of birth | Role:spin button
+  + range-from	Said:Year Date of birth | Role:spin button
+## browse chromium/exotic-date replace
+  - range	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:Show date picker Appointment date | Role:button | State:submenu
+  - range-from	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:Show date picker Appointment date | Role:button | State:submenu
+  - range	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button
+  - range-from	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button
+  - range	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button
+  - range-from	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button
+  - block	Said:Date of birth | Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:Show date picker Date of birth | Role:button | State:submenu | Said:Appointment | Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button
+  + range	Said:Month Appointment date | Role:spin button | Said:slash | Said:Day Appointment date | Role:spin button | Said:slash | Said:Year Appointment date | Role:spin button | Said:Show date picker Appointment date | Role:button | State:submenu
+  + range-from	Said:Month Appointment date | Role:spin button | Said:slash | Said:Day Appointment date | Role:spin button | Said:slash | Said:Year Appointment date | Role:spin button | Said:Show date picker Appointment date | Role:button | State:submenu
+  + range	Said:Month Appointment date | Role:spin button | Said:slash | Said:Day Appointment date | Role:spin button | Said:slash | Said:Year Appointment date | Role:spin button
+  + range-from	Said:Month Appointment date | Role:spin button | Said:slash | Said:Day Appointment date | Role:spin button | Said:slash | Said:Year Appointment date | Role:spin button
+  + range	Said:Month Appointment date | Role:spin button | Said:slash | Said:Day Appointment date | Role:spin button | Said:slash | Said:Year Appointment date | Role:spin button
+  + range-from	Said:Month Appointment date | Role:spin button | Said:slash | Said:Day Appointment date | Role:spin button | Said:slash | Said:Year Appointment date | Role:spin button
+  + block	Said:Date of birth | Said:Month Date of birth | Role:spin button | Said:slash | Said:Day Date of birth | Role:spin button | Said:slash | Said:Year Date of birth | Role:spin button | Said:Show date picker Date of birth | Role:button | State:submenu | Said:Appointment | Said:Month Appointment date | Role:spin button | Said:slash | Said:Day Appointment date | Role:spin button | Said:slash | Sai
+## browse chromium/exotic-date replace
+  - range	Role:spin button
+  - range-from	Role:spin button
+  + range	Said:Month Appointment date | Role:spin button
+  + range-from	Said:Month Appointment date | Role:spin button
+## browse chromium/exotic-date replace
+  - range	Role:spin button
+  - range-from	Role:spin button
+  + range	Said:Day Appointment date | Role:spin button
+  + range-from	Said:Day Appointment date | Role:spin button
+## browse chromium/exotic-date replace
+  - range	Role:spin button
+  - range-from	Role:spin button
+  + range	Said:Year Appointment date | Role:spin button
+  + range-from	Said:Year Appointment date | Role:spin button
+## browse chromium/exotic-date replace
+  - block	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:Show date picker Date of birth | Role:button | State:submenu | Said:Appointment | Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:Show date picker Appointment date | Role:button | State:submenu
+  - line	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button
+  - line-from	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button
+  - block	Said:Show date picker Date of birth | Role:button | State:submenu | Said:Appointment | Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:Show date picker Appointment date | Role:button | State:submenu
+  + block	Said:Month Date of birth | Role:spin button | Said:slash | Said:Day Date of birth | Role:spin button | Said:slash | Said:Year Date of birth | Role:spin button | Said:Show date picker Date of birth | Role:button | State:submenu | Said:Appointment | Said:Month Appointment date | Role:spin button | Said:slash | Said:Day Appointment date | Role:spin button | Said:slash | Said:Year Appointment da
+  + line	Said:Month Date of birth | Role:spin button | Said:slash | Said:Day Date of birth | Role:spin button | Said:slash | Said:Year Date of birth | Role:spin button
+  + line-from	Said:Month Date of birth | Role:spin button | Said:slash | Said:Day Date of birth | Role:spin button | Said:slash | Said:Year Date of birth | Role:spin button
+  + block	Said:Show date picker Date of birth | Role:button | State:submenu | Said:Appointment | Said:Month Appointment date | Role:spin button | Said:slash | Said:Day Appointment date | Role:spin button | Said:slash | Said:Year Appointment date | Role:spin button | Said:Show date picker Appointment date | Role:button | State:submenu
+## browse chromium/exotic-date replace
+  - block	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:Show date picker Appointment date | Role:button | State:submenu
+  - line	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button
+  - line-from	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button
+  + block	Said:Month Appointment date | Role:spin button | Said:slash | Said:Day Appointment date | Role:spin button | Said:slash | Said:Year Appointment date | Role:spin button | Said:Show date picker Appointment date | Role:button | State:submenu
+  + line	Said:Month Appointment date | Role:spin button | Said:slash | Said:Day Appointment date | Role:spin button | Said:slash | Said:Year Appointment date | Role:spin button
+  + line-from	Said:Month Appointment date | Role:spin button | Said:slash | Said:Day Appointment date | Role:spin button | Said:slash | Said:Year Appointment date | Role:spin button
+## browse chromium/exotic-datetime replace
+  - range	Role:heading level 1 | Said:Exotic input datetime-local | Said:Departure | Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:, | Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show local date and time picker Departure | Role:button | State:submenu
+  - block	Said:Exotic input datetime-local | Said:Departure | Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:, | Role:spin button | Said:: | Role:spin button | Role:spin button
+  + range	Role:heading level 1 | Said:Exotic input datetime-local | Said:Departure | Said:Month Departure | Role:spin button | Said:slash | Said:Day Departure | Role:spin button | Said:slash | Said:Year Departure | Role:spin button | Said:, | Said:Hours Departure | Role:spin button | Said:: | Said:Minutes Departure | Role:spin button | Said:AM slash PM Departure | Role:spin button | Said:Show local da
+  + block	Said:Exotic input datetime-local | Said:Departure | Said:Month Departure | Role:spin button | Said:slash | Said:Day Departure | Role:spin button | Said:slash | Said:Year Departure | Role:spin button | Said:, | Said:Hours Departure | Role:spin button | Said:: | Said:Minutes Departure | Role:spin button | Said:AM slash PM Departure | Role:spin button
+## browse chromium/exotic-datetime replace
+  - range	Role:heading level 1 | Said:Exotic input datetime-local | Said:Departure | Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:, | Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show local date and time picker Departure | Role:button | State:submenu
+  - block	Role:main landmark | Role:heading level 1 | Said:Exotic input datetime-local | Said:Departure | Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:, | Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show local date and time picker Departure | Role:button | State:submenu
+  + range	Role:heading level 1 | Said:Exotic input datetime-local | Said:Departure | Said:Month Departure | Role:spin button | Said:slash | Said:Day Departure | Role:spin button | Said:slash | Said:Year Departure | Role:spin button | Said:, | Said:Hours Departure | Role:spin button | Said:: | Said:Minutes Departure | Role:spin button | Said:AM slash PM Departure | Role:spin button | Said:Show local da
+  + block	Role:main landmark | Role:heading level 1 | Said:Exotic input datetime-local | Said:Departure | Said:Month Departure | Role:spin button | Said:slash | Said:Day Departure | Role:spin button | Said:slash | Said:Year Departure | Role:spin button | Said:, | Said:Hours Departure | Role:spin button | Said:: | Said:Minutes Departure | Role:spin button | Said:AM slash PM Departure | Role:spin button
+## browse chromium/exotic-datetime replace
+  - range	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:, | Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show local date and time picker Departure | Role:button | State:submenu
+  - range-from	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:, | Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show local date and time picker Departure | Role:button | State:submenu
+  - range	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:, | Role:spin button | Said:: | Role:spin button | Role:spin button
+  - range-from	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:, | Role:spin button | Said:: | Role:spin button | Role:spin button
+  - range	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:, | Role:spin button | Said:: | Role:spin button | Role:spin button
+  - range-from	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:, | Role:spin button | Said:: | Role:spin button | Role:spin button
+  - range	Role:spin button
+  - range-from	Role:spin button
+  + range	Said:Month Departure | Role:spin button | Said:slash | Said:Day Departure | Role:spin button | Said:slash | Said:Year Departure | Role:spin button | Said:, | Said:Hours Departure | Role:spin button | Said:: | Said:Minutes Departure | Role:spin button | Said:AM slash PM Departure | Role:spin button | Said:Show local date and time picker Departure | Role:button | State:submenu
+  + range-from	Said:Month Departure | Role:spin button | Said:slash | Said:Day Departure | Role:spin button | Said:slash | Said:Year Departure | Role:spin button | Said:, | Said:Hours Departure | Role:spin button | Said:: | Said:Minutes Departure | Role:spin button | Said:AM slash PM Departure | Role:spin button | Said:Show local date and time picker Departure | Role:button | State:submenu
+  + range	Said:Month Departure | Role:spin button | Said:slash | Said:Day Departure | Role:spin button | Said:slash | Said:Year Departure | Role:spin button | Said:, | Said:Hours Departure | Role:spin button | Said:: | Said:Minutes Departure | Role:spin button | Said:AM slash PM Departure | Role:spin button
+  + range-from	Said:Month Departure | Role:spin button | Said:slash | Said:Day Departure | Role:spin button | Said:slash | Said:Year Departure | Role:spin button | Said:, | Said:Hours Departure | Role:spin button | Said:: | Said:Minutes Departure | Role:spin button | Said:AM slash PM Departure | Role:spin button
+  + range	Said:Month Departure | Role:spin button | Said:slash | Said:Day Departure | Role:spin button | Said:slash | Said:Year Departure | Role:spin button | Said:, | Said:Hours Departure | Role:spin button | Said:: | Said:Minutes Departure | Role:spin button | Said:AM slash PM Departure | Role:spin button
+  + range-from	Said:Month Departure | Role:spin button | Said:slash | Said:Day Departure | Role:spin button | Said:slash | Said:Year Departure | Role:spin button | Said:, | Said:Hours Departure | Role:spin button | Said:: | Said:Minutes Departure | Role:spin button | Said:AM slash PM Departure | Role:spin button
+  + range	Said:Month Departure | Role:spin button
+  + range-from	Said:Month Departure | Role:spin button
+## browse chromium/exotic-datetime replace
+  - range	Role:spin button
+  - range-from	Role:spin button
+  + range	Said:Day Departure | Role:spin button
+  + range-from	Said:Day Departure | Role:spin button
+## browse chromium/exotic-datetime replace
+  - range	Role:spin button
+  - range-from	Role:spin button
+  + range	Said:Year Departure | Role:spin button
+  + range-from	Said:Year Departure | Role:spin button
+## browse chromium/exotic-datetime replace
+  - range	Role:spin button
+  - range-from	Role:spin button
+  + range	Said:Hours Departure | Role:spin button
+  + range-from	Said:Hours Departure | Role:spin button
+## browse chromium/exotic-datetime replace
+  - range	Role:spin button
+  - range-from	Role:spin button
+  + range	Said:Minutes Departure | Role:spin button
+  + range-from	Said:Minutes Departure | Role:spin button
+## browse chromium/exotic-datetime replace
+  - range	Role:spin button
+  - range-from	Role:spin button
+  + range	Said:AM slash PM Departure | Role:spin button
+  + range-from	Said:AM slash PM Departure | Role:spin button
+## browse chromium/exotic-datetime replace
+  - block	Said:Departure | Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:, | Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show local date and time picker Departure | Role:button | State:submenu
+  + block	Said:Departure | Said:Month Departure | Role:spin button | Said:slash | Said:Day Departure | Role:spin button | Said:slash | Said:Year Departure | Role:spin button | Said:, | Said:Hours Departure | Role:spin button | Said:: | Said:Minutes Departure | Role:spin button | Said:AM slash PM Departure | Role:spin button | Said:Show local date and time picker Departure | Role:button | State:submenu
+## browse chromium/exotic-datetime replace
+  - block	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:, | Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show local date and time picker Departure | Role:button | State:submenu
+  - line	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:, | Role:spin button | Said:: | Role:spin button | Role:spin button
+  - line-from	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:, | Role:spin button | Said:: | Role:spin button | Role:spin button
+  + block	Said:Month Departure | Role:spin button | Said:slash | Said:Day Departure | Role:spin button | Said:slash | Said:Year Departure | Role:spin button | Said:, | Said:Hours Departure | Role:spin button | Said:: | Said:Minutes Departure | Role:spin button | Said:AM slash PM Departure | Role:spin button | Said:Show local date and time picker Departure | Role:button | State:submenu
+  + line	Said:Month Departure | Role:spin button | Said:slash | Said:Day Departure | Role:spin button | Said:slash | Said:Year Departure | Role:spin button | Said:, | Said:Hours Departure | Role:spin button | Said:: | Said:Minutes Departure | Role:spin button | Said:AM slash PM Departure | Role:spin button
+  + line-from	Said:Month Departure | Role:spin button | Said:slash | Said:Day Departure | Role:spin button | Said:slash | Said:Year Departure | Role:spin button | Said:, | Said:Hours Departure | Role:spin button | Said:: | Said:Minutes Departure | Role:spin button | Said:AM slash PM Departure | Role:spin button
+## browse chromium/exotic-month replace
+  - range	Role:heading level 1 | Said:Exotic input month and week | Said:Billing month | Role:spin button | Role:spin button | Said:Show month picker Billing month | Role:button | State:submenu | Said:Report week | Said:Week | Role:spin button | Said:, | Role:spin button | Said:Show week picker Report week | Role:button | State:submenu
+  - block	Said:Exotic input month and week | Said:Billing month | Role:spin button | Role:spin button
+  + range	Role:heading level 1 | Said:Exotic input month and week | Said:Billing month | Said:Month Billing month | Role:spin button | Said:Year Billing month | Role:spin button | Said:Show month picker Billing month | Role:button | State:submenu | Said:Report week | Said:Week | Said:Week Report week | Role:spin button | Said:, | Said:Year Report week | Role:spin button | Said:Show week picker Report 
+  + block	Said:Exotic input month and week | Said:Billing month | Said:Month Billing month | Role:spin button | Said:Year Billing month | Role:spin button
+## browse chromium/exotic-month replace
+  - range	Role:heading level 1 | Said:Exotic input month and week | Said:Billing month | Role:spin button | Role:spin button | Said:Show month picker Billing month | Role:button | State:submenu | Said:Report week | Said:Week | Role:spin button | Said:, | Role:spin button | Said:Show week picker Report week | Role:button | State:submenu
+  - block	Role:main landmark | Role:heading level 1 | Said:Exotic input month and week | Said:Billing month | Role:spin button | Role:spin button | Said:Show month picker Billing month | Role:button | State:submenu | Said:Report week
+  + range	Role:heading level 1 | Said:Exotic input month and week | Said:Billing month | Said:Month Billing month | Role:spin button | Said:Year Billing month | Role:spin button | Said:Show month picker Billing month | Role:button | State:submenu | Said:Report week | Said:Week | Said:Week Report week | Role:spin button | Said:, | Said:Year Report week | Role:spin button | Said:Show week picker Report 
+  + block	Role:main landmark | Role:heading level 1 | Said:Exotic input month and week | Said:Billing month | Said:Month Billing month | Role:spin button | Said:Year Billing month | Role:spin button | Said:Show month picker Billing month | Role:button | State:submenu | Said:Report week
+## browse chromium/exotic-month replace
+  - range	Role:spin button | Role:spin button | Said:Show month picker Billing month | Role:button | State:submenu
+  - range-from	Role:spin button | Role:spin button | Said:Show month picker Billing month | Role:button | State:submenu
+  - range	Role:spin button | Role:spin button
+  - range-from	Role:spin button | Role:spin button
+  - range	Role:spin button | Role:spin button
+  - range-from	Role:spin button | Role:spin button
+  - range	Role:spin button
+  - range-from	Role:spin button
+  + range	Said:Month Billing month | Role:spin button | Said:Year Billing month | Role:spin button | Said:Show month picker Billing month | Role:button | State:submenu
+  + range-from	Said:Month Billing month | Role:spin button | Said:Year Billing month | Role:spin button | Said:Show month picker Billing month | Role:button | State:submenu
+  + range	Said:Month Billing month | Role:spin button | Said:Year Billing month | Role:spin button
+  + range-from	Said:Month Billing month | Role:spin button | Said:Year Billing month | Role:spin button
+  + range	Said:Month Billing month | Role:spin button | Said:Year Billing month | Role:spin button
+  + range-from	Said:Month Billing month | Role:spin button | Said:Year Billing month | Role:spin button
+  + range	Said:Month Billing month | Role:spin button
+  + range-from	Said:Month Billing month | Role:spin button
+## browse chromium/exotic-month replace
+  - range	Role:spin button
+  - range-from	Role:spin button
+  + range	Said:Year Billing month | Role:spin button
+  + range-from	Said:Year Billing month | Role:spin button
+## browse chromium/exotic-month replace
+  - range	Said:Week | Role:spin button | Said:, | Role:spin button | Said:Show week picker Report week | Role:button | State:submenu
+  - range-from	Said:Week | Role:spin button | Said:, | Role:spin button | Said:Show week picker Report week | Role:button | State:submenu
+  - range	Said:Week | Role:spin button | Said:, | Role:spin button
+  - range-from	Said:Week | Role:spin button | Said:, | Role:spin button
+  - range	Said:Week | Role:spin button | Said:, | Role:spin button
+  - range-from	Said:Week | Role:spin button | Said:, | Role:spin button
+  + range	Said:Week | Said:Week Report week | Role:spin button | Said:, | Said:Year Report week | Role:spin button | Said:Show week picker Report week | Role:button | State:submenu
+  + range-from	Said:Week | Said:Week Report week | Role:spin button | Said:, | Said:Year Report week | Role:spin button | Said:Show week picker Report week | Role:button | State:submenu
+  + range	Said:Week | Said:Week Report week | Role:spin button | Said:, | Said:Year Report week | Role:spin button
+  + range-from	Said:Week | Said:Week Report week | Role:spin button | Said:, | Said:Year Report week | Role:spin button
+  + range	Said:Week | Said:Week Report week | Role:spin button | Said:, | Said:Year Report week | Role:spin button
+  + range-from	Said:Week | Said:Week Report week | Role:spin button | Said:, | Said:Year Report week | Role:spin button
+## browse chromium/exotic-month replace
+  - range	Role:spin button
+  - range-from	Role:spin button
+  + range	Said:Week Report week | Role:spin button
+  + range-from	Said:Week Report week | Role:spin button
+## browse chromium/exotic-month replace
+  - range	Role:spin button
+  - range-from	Role:spin button
+  + range	Said:Year Report week | Role:spin button
+  + range-from	Said:Year Report week | Role:spin button
+## browse chromium/exotic-month replace
+  - block	Said:Billing month | Role:spin button | Role:spin button | Said:Show month picker Billing month | Role:button | State:submenu | Said:Report week | Said:Week | Role:spin button | Said:, | Role:spin button
+  + block	Said:Billing month | Said:Month Billing month | Role:spin button | Said:Year Billing month | Role:spin button | Said:Show month picker Billing month | Role:button | State:submenu | Said:Report week | Said:Week | Said:Week Report week | Role:spin button | Said:, | Said:Year Report week | Role:spin button
+## browse chromium/exotic-month replace
+  - block	Role:spin button | Role:spin button | Said:Show month picker Billing month | Role:button | State:submenu | Said:Report week | Said:Week | Role:spin button | Said:, | Role:spin button | Said:Show week picker Report week | Role:button | State:submenu
+  - line	Role:spin button | Role:spin button
+  - line-from	Role:spin button | Role:spin button
+  - block	Said:Show month picker Billing month | Role:button | State:submenu | Said:Report week | Said:Week | Role:spin button | Said:, | Role:spin button | Said:Show week picker Report week | Role:button | State:submenu
+  + block	Said:Month Billing month | Role:spin button | Said:Year Billing month | Role:spin button | Said:Show month picker Billing month | Role:button | State:submenu | Said:Report week | Said:Week | Said:Week Report week | Role:spin button | Said:, | Said:Year Report week | Role:spin button | Said:Show week picker Report week | Role:button | State:submenu
+  + line	Said:Month Billing month | Role:spin button | Said:Year Billing month | Role:spin button
+  + line-from	Said:Month Billing month | Role:spin button | Said:Year Billing month | Role:spin button
+  + block	Said:Show month picker Billing month | Role:button | State:submenu | Said:Report week | Said:Week | Said:Week Report week | Role:spin button | Said:, | Said:Year Report week | Role:spin button | Said:Show week picker Report week | Role:button | State:submenu
+## browse chromium/exotic-month replace
+  - block	Said:Week | Role:spin button | Said:, | Role:spin button | Said:Show week picker Report week | Role:button | State:submenu
+  - line	Said:Week | Role:spin button | Said:, | Role:spin button
+  - line-from	Said:Week | Role:spin button | Said:, | Role:spin button
+  + block	Said:Week | Said:Week Report week | Role:spin button | Said:, | Said:Year Report week | Role:spin button | Said:Show week picker Report week | Role:button | State:submenu
+  + line	Said:Week | Said:Week Report week | Role:spin button | Said:, | Said:Year Report week | Role:spin button
+  + line-from	Said:Week | Said:Week Report week | Role:spin button | Said:, | Said:Year Report week | Role:spin button
+## browse chromium/exotic-time replace
+  - range	Role:heading level 1 | Said:Exotic input time | Said:Alarm | Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show time picker Alarm | Role:button | State:submenu | Said:Meeting | Role:spin button | Said:: | Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show time picker Meeting | Role:button | State:submenu
+  - block	Said:Exotic input time | Said:Alarm | Role:spin button | Said:: | Role:spin button | Role:spin button
+  + range	Role:heading level 1 | Said:Exotic input time | Said:Alarm | Said:Hours Alarm | Role:spin button | Said:: | Said:Minutes Alarm | Role:spin button | Said:AM slash PM Alarm | Role:spin button | Said:Show time picker Alarm | Role:button | State:submenu | Said:Meeting | Said:Hours Meeting | Role:spin button | Said:: | Said:Minutes Meeting | Role:spin button | Said:: | Said:Seconds Meeting | Role
+  + block	Said:Exotic input time | Said:Alarm | Said:Hours Alarm | Role:spin button | Said:: | Said:Minutes Alarm | Role:spin button | Said:AM slash PM Alarm | Role:spin button
+## browse chromium/exotic-time replace
+  - range	Role:heading level 1 | Said:Exotic input time | Said:Alarm | Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show time picker Alarm | Role:button | State:submenu | Said:Meeting | Role:spin button | Said:: | Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show time picker Meeting | Role:button | State:submenu
+  - block	Role:main landmark | Role:heading level 1 | Said:Exotic input time | Said:Alarm | Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show time picker Alarm | Role:button | State:submenu | Said:Meeting
+  + range	Role:heading level 1 | Said:Exotic input time | Said:Alarm | Said:Hours Alarm | Role:spin button | Said:: | Said:Minutes Alarm | Role:spin button | Said:AM slash PM Alarm | Role:spin button | Said:Show time picker Alarm | Role:button | State:submenu | Said:Meeting | Said:Hours Meeting | Role:spin button | Said:: | Said:Minutes Meeting | Role:spin button | Said:: | Said:Seconds Meeting | Role
+  + block	Role:main landmark | Role:heading level 1 | Said:Exotic input time | Said:Alarm | Said:Hours Alarm | Role:spin button | Said:: | Said:Minutes Alarm | Role:spin button | Said:AM slash PM Alarm | Role:spin button | Said:Show time picker Alarm | Role:button | State:submenu | Said:Meeting
+## browse chromium/exotic-time replace
+  - range	Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show time picker Alarm | Role:button | State:submenu
+  - range-from	Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show time picker Alarm | Role:button | State:submenu
+  - range	Role:spin button | Said:: | Role:spin button | Role:spin button
+  - range-from	Role:spin button | Said:: | Role:spin button | Role:spin button
+  - range	Role:spin button | Said:: | Role:spin button | Role:spin button
+  - range-from	Role:spin button | Said:: | Role:spin button | Role:spin button
+  - range	Role:spin button
+  - range-from	Role:spin button
+  + range	Said:Hours Alarm | Role:spin button | Said:: | Said:Minutes Alarm | Role:spin button | Said:AM slash PM Alarm | Role:spin button | Said:Show time picker Alarm | Role:button | State:submenu
+  + range-from	Said:Hours Alarm | Role:spin button | Said:: | Said:Minutes Alarm | Role:spin button | Said:AM slash PM Alarm | Role:spin button | Said:Show time picker Alarm | Role:button | State:submenu
+  + range	Said:Hours Alarm | Role:spin button | Said:: | Said:Minutes Alarm | Role:spin button | Said:AM slash PM Alarm | Role:spin button
+  + range-from	Said:Hours Alarm | Role:spin button | Said:: | Said:Minutes Alarm | Role:spin button | Said:AM slash PM Alarm | Role:spin button
+  + range	Said:Hours Alarm | Role:spin button | Said:: | Said:Minutes Alarm | Role:spin button | Said:AM slash PM Alarm | Role:spin button
+  + range-from	Said:Hours Alarm | Role:spin button | Said:: | Said:Minutes Alarm | Role:spin button | Said:AM slash PM Alarm | Role:spin button
+  + range	Said:Hours Alarm | Role:spin button
+  + range-from	Said:Hours Alarm | Role:spin button
+## browse chromium/exotic-time replace
+  - range	Role:spin button
+  - range-from	Role:spin button
+  + range	Said:Minutes Alarm | Role:spin button
+  + range-from	Said:Minutes Alarm | Role:spin button
+## browse chromium/exotic-time replace
+  - range	Role:spin button
+  - range-from	Role:spin button
+  + range	Said:AM slash PM Alarm | Role:spin button
+  + range-from	Said:AM slash PM Alarm | Role:spin button
+## browse chromium/exotic-time replace
+  - range	Role:spin button | Said:: | Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show time picker Meeting | Role:button | State:submenu
+  - range-from	Role:spin button | Said:: | Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show time picker Meeting | Role:button | State:submenu
+  - range	Role:spin button | Said:: | Role:spin button | Said:: | Role:spin button | Role:spin button
+  - range-from	Role:spin button | Said:: | Role:spin button | Said:: | Role:spin button | Role:spin button
+  - range	Role:spin button | Said:: | Role:spin button | Said:: | Role:spin button | Role:spin button
+  - range-from	Role:spin button | Said:: | Role:spin button | Said:: | Role:spin button | Role:spin button
+  - block	Said:Alarm | Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show time picker Alarm | Role:button | State:submenu | Said:Meeting | Role:spin button | Said:: | Role:spin button | Said:: | Role:spin button | Role:spin button
+  + range	Said:Hours Meeting | Role:spin button | Said:: | Said:Minutes Meeting | Role:spin button | Said:: | Said:Seconds Meeting | Role:spin button | Said:AM slash PM Meeting | Role:spin button | Said:Show time picker Meeting | Role:button | State:submenu
+  + range-from	Said:Hours Meeting | Role:spin button | Said:: | Said:Minutes Meeting | Role:spin button | Said:: | Said:Seconds Meeting | Role:spin button | Said:AM slash PM Meeting | Role:spin button | Said:Show time picker Meeting | Role:button | State:submenu
+  + range	Said:Hours Meeting | Role:spin button | Said:: | Said:Minutes Meeting | Role:spin button | Said:: | Said:Seconds Meeting | Role:spin button | Said:AM slash PM Meeting | Role:spin button
+  + range-from	Said:Hours Meeting | Role:spin button | Said:: | Said:Minutes Meeting | Role:spin button | Said:: | Said:Seconds Meeting | Role:spin button | Said:AM slash PM Meeting | Role:spin button
+  + range	Said:Hours Meeting | Role:spin button | Said:: | Said:Minutes Meeting | Role:spin button | Said:: | Said:Seconds Meeting | Role:spin button | Said:AM slash PM Meeting | Role:spin button
+  + range-from	Said:Hours Meeting | Role:spin button | Said:: | Said:Minutes Meeting | Role:spin button | Said:: | Said:Seconds Meeting | Role:spin button | Said:AM slash PM Meeting | Role:spin button
+  + block	Said:Alarm | Said:Hours Alarm | Role:spin button | Said:: | Said:Minutes Alarm | Role:spin button | Said:AM slash PM Alarm | Role:spin button | Said:Show time picker Alarm | Role:button | State:submenu | Said:Meeting | Said:Hours Meeting | Role:spin button | Said:: | Said:Minutes Meeting | Role:spin button | Said:: | Said:Seconds Meeting | Role:spin button | Said:AM slash PM Meeting | Role:s
+## browse chromium/exotic-time replace
+  - range	Role:spin button
+  - range-from	Role:spin button
+  + range	Said:Hours Meeting | Role:spin button
+  + range-from	Said:Hours Meeting | Role:spin button
+## browse chromium/exotic-time replace
+  - range	Role:spin button
+  - range-from	Role:spin button
+  + range	Said:Minutes Meeting | Role:spin button
+  + range-from	Said:Minutes Meeting | Role:spin button
+## browse chromium/exotic-time replace
+  - range	Role:spin button
+  - range-from	Role:spin button
+  + range	Said:Seconds Meeting | Role:spin button
+  + range-from	Said:Seconds Meeting | Role:spin button
+## browse chromium/exotic-time replace
+  - block	Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show time picker Alarm | Role:button | State:submenu | Said:Meeting | Role:spin button | Said:: | Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show time picker Meeting | Role:button | State:submenu
+  - line	Role:spin button | Said:: | Role:spin button | Role:spin button
+  - line-from	Role:spin button | Said:: | Role:spin button | Role:spin button
+  - range	Role:spin button
+  - range-from	Role:spin button
+  + block	Said:Hours Alarm | Role:spin button | Said:: | Said:Minutes Alarm | Role:spin button | Said:AM slash PM Alarm | Role:spin button | Said:Show time picker Alarm | Role:button | State:submenu | Said:Meeting | Said:Hours Meeting | Role:spin button | Said:: | Said:Minutes Meeting | Role:spin button | Said:: | Said:Seconds Meeting | Role:spin button | Said:AM slash PM Meeting | Role:spin button | 
+  + line	Said:Hours Alarm | Role:spin button | Said:: | Said:Minutes Alarm | Role:spin button | Said:AM slash PM Alarm | Role:spin button
+  + line-from	Said:Hours Alarm | Role:spin button | Said:: | Said:Minutes Alarm | Role:spin button | Said:AM slash PM Alarm | Role:spin button
+  + range	Said:AM slash PM Meeting | Role:spin button
+  + range-from	Said:AM slash PM Meeting | Role:spin button
+## browse chromium/exotic-time replace
+  - block	Said:Show time picker Alarm | Role:button | State:submenu | Said:Meeting | Role:spin button | Said:: | Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show time picker Meeting | Role:button | State:submenu
+  + block	Said:Show time picker Alarm | Role:button | State:submenu | Said:Meeting | Said:Hours Meeting | Role:spin button | Said:: | Said:Minutes Meeting | Role:spin button | Said:: | Said:Seconds Meeting | Role:spin button | Said:AM slash PM Meeting | Role:spin button | Said:Show time picker Meeting | Role:button | State:submenu
+## browse chromium/exotic-time replace
+  - block	Role:spin button | Said:: | Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show time picker Meeting | Role:button | State:submenu
+  - line	Role:spin button | Said:: | Role:spin button | Said:: | Role:spin button | Role:spin button
+  - line-from	Role:spin button | Said:: | Role:spin button | Said:: | Role:spin button | Role:spin button
+  + block	Said:Hours Meeting | Role:spin button | Said:: | Said:Minutes Meeting | Role:spin button | Said:: | Said:Seconds Meeting | Role:spin button | Said:AM slash PM Meeting | Role:spin button | Said:Show time picker Meeting | Role:button | State:submenu
+  + line	Said:Hours Meeting | Role:spin button | Said:: | Said:Minutes Meeting | Role:spin button | Said:: | Said:Seconds Meeting | Role:spin button | Said:AM slash PM Meeting | Role:spin button
+  + line-from	Said:Hours Meeting | Role:spin button | Said:: | Said:Minutes Meeting | Role:spin button | Said:: | Said:Seconds Meeting | Role:spin button | Said:AM slash PM Meeting | Role:spin button
+## browse chromium/forms replace
+  - range	Role:heading level 1 | Said:Forms and names | Said:First name | Role:edit | Said:Ada | Said:Last name | Role:edit | State:blank | Said:Email address | Role:edit | State:blank | Said:Nickname | Role:edit | State:blank | Said:Search terms | Role:edit | State:blank | Said:Real name | Role:edit | State:blank | Said:Wrapped label | Role:edit | State:blank | Role:edit | State:blank | Said:Required
+  + range	Role:heading level 1 | Said:Forms and names | Said:First name | Role:edit | Said:Ada | Said:Last name | Role:edit | State:blank | Said:Email address | Role:edit | State:blank | Said:Nickname | Role:edit | State:blank | Said:Search terms | Role:edit | State:blank | Said:Real name | Role:edit | State:blank | Said:Wrapped label | Role:edit | State:blank | Role:edit | State:blank | Said:Required
+## browse chromium/forms replace
+  - range	Role:heading level 1 | Said:Forms and names | Said:First name | Role:edit | Said:Ada | Said:Last name | Role:edit | State:blank | Said:Email address | Role:edit | State:blank | Said:Nickname | Role:edit | State:blank | Said:Search terms | Role:edit | State:blank | Said:Real name | Role:edit | State:blank | Said:Wrapped label | Role:edit | State:blank | Role:edit | State:blank | Said:Required
+  + range	Role:heading level 1 | Said:Forms and names | Said:First name | Role:edit | Said:Ada | Said:Last name | Role:edit | State:blank | Said:Email address | Role:edit | State:blank | Said:Nickname | Role:edit | State:blank | Said:Search terms | Role:edit | State:blank | Said:Real name | Role:edit | State:blank | Said:Wrapped label | Role:edit | State:blank | Role:edit | State:blank | Said:Required
+## browse chromium/forms replace
+  - range	Said:First name | Role:edit | Said:Ada | Said:Last name | Role:edit | State:blank | Said:Email address | Role:edit | State:blank | Said:Nickname | Role:edit | State:blank | Said:Search terms | Role:edit | State:blank | Said:Real name | Role:edit | State:blank | Said:Wrapped label | Role:edit | State:blank | Role:edit | State:blank | Said:Required field | Role:edit | State:required | State:bl
+  - range-from	Said:First name | Role:edit | Said:Ada | Said:Last name | Role:edit | State:blank | Said:Email address | Role:edit | State:blank | Said:Nickname | Role:edit | State:blank | Said:Search terms | Role:edit | State:blank | Said:Real name | Role:edit | State:blank | Said:Wrapped label | Role:edit | State:blank | Role:edit | State:blank | Said:Required field | Role:edit | State:required | Sta
+  + range	Said:First name | Role:edit | Said:Ada | Said:Last name | Role:edit | State:blank | Said:Email address | Role:edit | State:blank | Said:Nickname | Role:edit | State:blank | Said:Search terms | Role:edit | State:blank | Said:Real name | Role:edit | State:blank | Said:Wrapped label | Role:edit | State:blank | Role:edit | State:blank | Said:Required field | Role:edit | State:required | State:bl
+  + range-from	Said:First name | Role:edit | Said:Ada | Said:Last name | Role:edit | State:blank | Said:Email address | Role:edit | State:blank | Said:Nickname | Role:edit | State:blank | Said:Search terms | Role:edit | State:blank | Said:Real name | Role:edit | State:blank | Said:Wrapped label | Role:edit | State:blank | Role:edit | State:blank | Said:Required field | Role:edit | State:required | Sta
+## browse chromium/forms replace
+  - range	Role:edit | State:blank
+  - range-from	Role:edit | State:blank
+  + range	Said:Phone | Role:edit | State:blank
+  + range-from	Said:Phone | Role:edit | State:blank
+## browse chromium/forms replace
+  - range	Said:Disabled set | Role:edit | State:unavailable | State:blank
+  - range-from	Said:Disabled set | Role:edit | State:unavailable | State:blank
+  + range	Said:Disabled set | Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
+  + range-from	Said:Disabled set | Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
+## browse chromium/forms replace
+  - range	Role:edit | State:unavailable | State:blank
+  - range-from	Role:edit | State:unavailable | State:blank
+  + range	Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
+  + range-from	Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
+## browse chromium/forms replace
+  - block	Said:Searchbox aria | Role:edit | State:blank | Said:Textbox aria | Role:edit | State:blank | Said:Multiline aria | Role:edit | State:blank | Said:Notes | Role:edit | Said:Hello | Role:edit | State:blank | Said:Website | Role:edit | State:blank | Said:State | Role:combo box | State:collapsed | Said:Expanded combo | Role:combo box | State:expanded | Said:Fruit | Role:combo box | State:collaps
+  + block	Said:Searchbox aria | Role:edit | State:blank | Said:Textbox aria | Role:edit | State:blank | Said:Multiline aria | Role:edit | State:blank | Said:Notes | Role:edit | Said:Hello | Said:Phone | Role:edit | State:blank | Said:Website | Role:edit | State:blank | Said:State | Role:combo box | State:collapsed | Said:Expanded combo | Role:combo box | State:expanded | Said:Fruit | Role:combo box | 
+## browse chromium/forms replace
+  - block	Said:Textbox aria | Role:edit | State:blank | Said:Multiline aria | Role:edit | State:blank | Said:Notes | Role:edit | Said:Hello | Role:edit | State:blank | Said:Website | Role:edit | State:blank | Said:State | Role:combo box | State:collapsed | Said:Expanded combo | Role:combo box | State:expanded | Said:Fruit | Role:combo box | State:collapsed | Said:Apple | Said:Banana | Said:Cherry
+  + block	Said:Textbox aria | Role:edit | State:blank | Said:Multiline aria | Role:edit | State:blank | Said:Notes | Role:edit | Said:Hello | Said:Phone | Role:edit | State:blank | Said:Website | Role:edit | State:blank | Said:State | Role:combo box | State:collapsed | Said:Expanded combo | Role:combo box | State:expanded | Said:Fruit | Role:combo box | State:collapsed | Said:Apple | Said:Banana | Sai
+## browse chromium/forms replace
+  - block	Said:Multiline aria | Role:edit | State:blank | Said:Notes | Role:edit | Said:Hello | Role:edit | State:blank | Said:Website | Role:edit | State:blank | Said:State | Role:combo box | State:collapsed | Said:Expanded combo | Role:combo box | State:expanded | Said:Fruit | Role:combo box | State:collapsed | Said:Apple | Said:Banana | Said:Cherry | Said:Red
+  + block	Said:Multiline aria | Role:edit | State:blank | Said:Notes | Role:edit | Said:Hello | Said:Phone | Role:edit | State:blank | Said:Website | Role:edit | State:blank | Said:State | Role:combo box | State:collapsed | Said:Expanded combo | Role:combo box | State:expanded | Said:Fruit | Role:combo box | State:collapsed | Said:Apple | Said:Banana | Said:Cherry | Said:Red
+## browse chromium/forms replace
+  - block	Said:Notes | Role:edit | Said:Hello | Role:edit | State:blank | Said:Website | Role:edit | State:blank | Said:State | Role:combo box | State:collapsed | Said:Expanded combo | Role:combo box | State:expanded | Said:Fruit | Role:combo box | State:collapsed | Said:Apple | Said:Banana | Said:Cherry | Said:Red | Said:Green | Said:Datalist input | Role:combo box
+  - line	Said:Notes | Role:edit | Said:Hello | Role:edit | State:blank | Said:Website | Role:edit | State:blank | Said:State | Role:combo box | State:collapsed | Said:Expanded combo | Role:combo box | State:expanded | Said:Fruit | Role:combo box | State:collapsed | Said:Apple
+  - line-from	Said:Notes | Role:edit | Said:Hello | Role:edit | State:blank | Said:Website | Role:edit | State:blank | Said:State | Role:combo box | State:collapsed | Said:Expanded combo | Role:combo box | State:expanded | Said:Fruit | Role:combo box | State:collapsed | Said:Apple
+  + block	Said:Notes | Role:edit | Said:Hello | Said:Phone | Role:edit | State:blank | Said:Website | Role:edit | State:blank | Said:State | Role:combo box | State:collapsed | Said:Expanded combo | Role:combo box | State:expanded | Said:Fruit | Role:combo box | State:collapsed | Said:Apple | Said:Banana | Said:Cherry | Said:Red | Said:Green | Said:Datalist input | Role:combo box
+  + line	Said:Notes | Role:edit | Said:Hello | Said:Phone | Role:edit | State:blank | Said:Website | Role:edit | State:blank | Said:State | Role:combo box | State:collapsed | Said:Expanded combo | Role:combo box | State:expanded | Said:Fruit | Role:combo box | State:collapsed | Said:Apple
+  + line-from	Said:Notes | Role:edit | Said:Hello | Said:Phone | Role:edit | State:blank | Said:Website | Role:edit | State:blank | Said:State | Role:combo box | State:collapsed | Said:Expanded combo | Role:combo box | State:expanded | Said:Fruit | Role:combo box | State:collapsed | Said:Apple
+## browse chromium/forms replace
+  - block	Said:Street | Role:edit | State:blank | Said:Disabled set | Role:edit | State:unavailable | State:blank
+  + block	Said:Street | Role:edit | State:blank | Said:Disabled set | Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
+## browse chromium/forms replace
+  - block	Said:Disabled set | Role:edit | State:unavailable | State:blank | Role:button | Said:Inside
+  + block	Said:Disabled set | Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank | Role:button | Said:Inside
+## browse chromium/forms replace
+  - block	Said:Disabled set | Role:edit | State:unavailable | State:blank | Role:button | Said:Inside | Said:42 | Role:button | Said:Submit | Role:button | Said:With described-by
+  + block	Said:Disabled set | Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank | Role:button | Said:Inside | Said:42 | Role:button | Said:Submit | Role:button | Said:With described-by
+## browse chromium/forms replace
+  - block	Role:edit | State:unavailable | State:blank | Role:button | Said:Inside | Said:42 | Role:button | Said:Submit | Role:button | Said:With described-by | Said:In unnamed form | Role:edit | State:blank
+  - line	Role:edit | State:unavailable | State:blank
+  - line-from	Role:edit | State:unavailable | State:blank
+  + block	Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank | Role:button | Said:Inside | Said:42 | Role:button | Said:Submit | Role:button | Said:With described-by | Said:In unnamed form | Role:edit | State:blank
+  + line	Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
+  + line-from	Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
+## browse chromium/m8-shadow replace
+  - range	Role:edit | Said:inside
+  - range-from	Role:edit | Said:inside
+  - range	Role:edit | Said:inside
+  - range-from	Role:edit | Said:inside
+  + range	Said:Shadow field | Role:edit | Said:inside
+  + range-from	Said:Shadow field | Role:edit | Said:inside
+  + range	Said:Shadow field | Role:edit | Said:inside
+  + range-from	Said:Shadow field | Role:edit | Said:inside
+## browse chromium/m8b-forms replace
+  - range	Role:edit | State:unavailable | State:read only | Said:fixed too
+  - range-from	Role:edit | State:unavailable | State:read only | Said:fixed too
+  - range	Role:edit | State:unavailable | State:read only | Said:fixed too
+  - range-from	Role:edit | State:unavailable | State:read only | Said:fixed too
+  + range	Said:Native read only | Role:edit | State:unavailable | State:read only | Said:fixed too
+  + range-from	Said:Native read only | Role:edit | State:unavailable | State:read only | Said:fixed too
+  + range	Said:Native read only | Role:edit | State:unavailable | State:read only | Said:fixed too
+  + range-from	Said:Native read only | Role:edit | State:unavailable | State:read only | Said:fixed too
+## browse electron/signal-compose replace
+  - range	Role:edit | Said:On my way, see you in ten minutes
+  - range-from	Role:edit | Said:On my way, see you in ten minutes
+  + range	Said:Send a message | Role:edit | Said:On my way, see you in ten minutes
+  + range-from	Said:Send a message | Role:edit | Said:On my way, see you in ten minutes
+## browse electron/signal-compose replace
+  - block	Role:button | Said:React to message | Role:button | Said:Reply to message | Role:button | Said:Add attachment | Role:button | Said:Emoji | Role:button | Said:Stickers | Role:edit | Said:On my way, see you in ten minutes
+  + block	Role:button | Said:React to message | Role:button | Said:Reply to message | Role:button | Said:Add attachment | Role:button | Said:Emoji | Role:button | Said:Stickers | Said:Send a message | Role:edit | Said:On my way, see you in ten minutes
+## browse electron/signal-compose replace
+  - block	Role:button | Said:Add attachment | Role:button | Said:Emoji | Role:button | Said:Stickers | Role:edit | Said:On my way, see you in ten minutes | Role:button | Said:Send message
+  + block	Role:button | Said:Add attachment | Role:button | Said:Emoji | Role:button | Said:Stickers | Said:Send a message | Role:edit | Said:On my way, see you in ten minutes | Role:button | Said:Send message
+## browse electron/signal-compose replace
+  - block	Said:Composer tools | Role:tool bar | Role:button | Said:Add attachment | Role:button | Said:Emoji | Role:button | Said:Stickers | Role:edit | Said:On my way, see you in ten minutes | Role:button | Said:Send message
+  + block	Said:Composer tools | Role:tool bar | Role:button | Said:Add attachment | Role:button | Said:Emoji | Role:button | Said:Stickers | Said:Send a message | Role:edit | Said:On my way, see you in ten minutes | Role:button | Said:Send message
+## browse electron/signal-compose replace
+  - block	Role:edit | Said:On my way, see you in ten minutes | Role:button | Said:Send message
+  - line	Role:edit | Said:On my way, see you in ten minutes
+  - line-from	Role:edit | Said:On my way, see you in ten minutes
+  + block	Said:Send a message | Role:edit | Said:On my way, see you in ten minutes | Role:button | Said:Send message
+  + line	Said:Send a message | Role:edit | Said:On my way, see you in ten minutes
+  + line-from	Said:Send a message | Role:edit | Said:On my way, see you in ten minutes
+## browse firefox/exotic-month replace
+  - range	Role:edit | Said:2026-W43
+  - range-from	Role:edit | Said:2026-W43
+  - range	Role:edit | Said:2026-W43
+  - range-from	Role:edit | Said:2026-W43
+  + range	Said:Report week | Role:edit | Said:2026-W43
+  + range-from	Said:Report week | Role:edit | Said:2026-W43
+  + range	Said:Report week | Role:edit | Said:2026-W43
+  + range-from	Said:Report week | Role:edit | Said:2026-W43
+## browse firefox/forms replace
+  - range	Role:heading level 1 | Said:Forms and names | Said:First name | Role:edit | Said:Ada | Said:Last name | Role:edit | State:blank | Said:Email address | Role:edit | State:blank | Said:Nickname | Role:edit | State:blank | Said:Search terms | Role:edit | State:blank | Said:Real name | Role:edit | State:blank | Said:Wrapped label | Role:edit | State:blank | Role:edit | State:blank | Said:Required
+  + range	Role:heading level 1 | Said:Forms and names | Said:First name | Role:edit | Said:Ada | Said:Last name | Role:edit | State:blank | Said:Email address | Role:edit | State:blank | Said:Nickname | Role:edit | State:blank | Said:Search terms | Role:edit | State:blank | Said:Real name | Role:edit | State:blank | Said:Wrapped label | Role:edit | State:blank | Role:edit | State:blank | Said:Required
+## browse firefox/forms replace
+  - range	Role:heading level 1 | Said:Forms and names | Said:First name | Role:edit | Said:Ada | Said:Last name | Role:edit | State:blank | Said:Email address | Role:edit | State:blank | Said:Nickname | Role:edit | State:blank | Said:Search terms | Role:edit | State:blank | Said:Real name | Role:edit | State:blank | Said:Wrapped label | Role:edit | State:blank | Role:edit | State:blank | Said:Required
+  + range	Role:heading level 1 | Said:Forms and names | Said:First name | Role:edit | Said:Ada | Said:Last name | Role:edit | State:blank | Said:Email address | Role:edit | State:blank | Said:Nickname | Role:edit | State:blank | Said:Search terms | Role:edit | State:blank | Said:Real name | Role:edit | State:blank | Said:Wrapped label | Role:edit | State:blank | Role:edit | State:blank | Said:Required
+## browse firefox/forms replace
+  - range	Said:First name | Role:edit | Said:Ada | Said:Last name | Role:edit | State:blank | Said:Email address | Role:edit | State:blank | Said:Nickname | Role:edit | State:blank | Said:Search terms | Role:edit | State:blank | Said:Real name | Role:edit | State:blank | Said:Wrapped label | Role:edit | State:blank | Role:edit | State:blank | Said:Required field | Role:edit | State:required | State:in
+  - range-from	Said:First name | Role:edit | Said:Ada | Said:Last name | Role:edit | State:blank | Said:Email address | Role:edit | State:blank | Said:Nickname | Role:edit | State:blank | Said:Search terms | Role:edit | State:blank | Said:Real name | Role:edit | State:blank | Said:Wrapped label | Role:edit | State:blank | Role:edit | State:blank | Said:Required field | Role:edit | State:required | Sta
+  + range	Said:First name | Role:edit | Said:Ada | Said:Last name | Role:edit | State:blank | Said:Email address | Role:edit | State:blank | Said:Nickname | Role:edit | State:blank | Said:Search terms | Role:edit | State:blank | Said:Real name | Role:edit | State:blank | Said:Wrapped label | Role:edit | State:blank | Role:edit | State:blank | Said:Required field | Role:edit | State:required | State:in
+  + range-from	Said:First name | Role:edit | Said:Ada | Said:Last name | Role:edit | State:blank | Said:Email address | Role:edit | State:blank | Said:Nickname | Role:edit | State:blank | Said:Search terms | Role:edit | State:blank | Said:Real name | Role:edit | State:blank | Said:Wrapped label | Role:edit | State:blank | Role:edit | State:blank | Said:Required field | Role:edit | State:required | Sta
+## browse firefox/forms replace
+  - range	Said:Disabled set | Role:edit | State:unavailable | State:blank
+  - range-from	Said:Disabled set | Role:edit | State:unavailable | State:blank
+  + range	Said:Disabled set | Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
+  + range-from	Said:Disabled set | Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
+## browse firefox/forms replace
+  - range	Role:edit | State:unavailable | State:blank
+  - range-from	Role:edit | State:unavailable | State:blank
+  + range	Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
+  + range-from	Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
+## browse firefox/forms replace
+  - block	Said:Street | Role:edit | State:blank | Said:Disabled set | Role:edit | State:unavailable | State:blank
+  + block	Said:Street | Role:edit | State:blank | Said:Disabled set | Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
+## browse firefox/forms replace
+  - block	Said:Disabled set | Role:edit | State:unavailable | State:blank | Role:button | Said:Inside
+  + block	Said:Disabled set | Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank | Role:button | Said:Inside
+## browse firefox/forms replace
+  - block	Said:Disabled set | Role:edit | State:unavailable | State:blank | Role:button | Said:Inside | Said:42 | Role:button | Said:Submit | Role:button | Said:With described-by
+  + block	Said:Disabled set | Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank | Role:button | Said:Inside | Said:42 | Role:button | Said:Submit | Role:button | Said:With described-by
+## browse firefox/forms replace
+  - block	Role:edit | State:unavailable | State:blank | Role:button | Said:Inside | Said:42 | Role:button | Said:Submit | Role:button | Said:With described-by | Said:In unnamed form | Role:edit | State:blank
+  - line	Role:edit | State:unavailable | State:blank
+  - line-from	Role:edit | State:unavailable | State:blank
+  + block	Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank | Role:button | Said:Inside | Said:42 | Role:button | Said:Submit | Role:button | Said:With described-by | Said:In unnamed form | Role:edit | State:blank
+  + line	Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
+  + line-from	Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
+## browse firefox/m8b-forms replace
+  - range	Role:edit | State:read only | Said:fixed too
+  - range-from	Role:edit | State:read only | Said:fixed too
+  - range	Role:edit | State:read only | Said:fixed too
+  - range-from	Role:edit | State:read only | Said:fixed too
+  + range	Said:Native read only | Role:edit | State:read only | Said:fixed too
+  + range-from	Said:Native read only | Role:edit | State:read only | Said:fixed too
+  + range	Said:Native read only | Role:edit | State:read only | Said:fixed too
+  + range-from	Said:Native read only | Role:edit | State:read only | Said:fixed too
+GROUPS browse 75
+## quicknav chromium/exotic-date replace
+  - node	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:Show date picker Date of birth | Role:button | State:submenu
+  - node-from	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:Show date picker Date of birth | Role:button | State:submenu
+  - node	Role:spin button
+  - node-from	Role:spin button
+  - node	Role:spin button
+  - node-from	Role:spin button
+  - node	Role:spin button
+  - node-from	Role:spin button
+  + node	Said:Month Date of birth | Role:spin button | Said:slash | Said:Day Date of birth | Role:spin button | Said:slash | Said:Year Date of birth | Role:spin button | Said:Show date picker Date of birth | Role:button | State:submenu
+  + node-from	Said:Month Date of birth | Role:spin button | Said:slash | Said:Day Date of birth | Role:spin button | Said:slash | Said:Year Date of birth | Role:spin button | Said:Show date picker Date of birth | Role:button | State:submenu
+  + node	Said:Month Date of birth | Role:spin button
+  + node-from	Said:Month Date of birth | Role:spin button
+  + node	Said:Day Date of birth | Role:spin button
+  + node-from	Said:Day Date of birth | Role:spin button
+  + node	Said:Year Date of birth | Role:spin button
+  + node-from	Said:Year Date of birth | Role:spin button
+## quicknav chromium/exotic-date replace
+  - node	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:Show date picker Appointment date | Role:button | State:submenu
+  - node-from	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:Show date picker Appointment date | Role:button | State:submenu
+  - node	Role:spin button
+  - node-from	Role:spin button
+  - node	Role:spin button
+  - node-from	Role:spin button
+  - node	Role:spin button
+  - node-from	Role:spin button
+  + node	Said:Month Appointment date | Role:spin button | Said:slash | Said:Day Appointment date | Role:spin button | Said:slash | Said:Year Appointment date | Role:spin button | Said:Show date picker Appointment date | Role:button | State:submenu
+  + node-from	Said:Month Appointment date | Role:spin button | Said:slash | Said:Day Appointment date | Role:spin button | Said:slash | Said:Year Appointment date | Role:spin button | Said:Show date picker Appointment date | Role:button | State:submenu
+  + node	Said:Month Appointment date | Role:spin button
+  + node-from	Said:Month Appointment date | Role:spin button
+  + node	Said:Day Appointment date | Role:spin button
+  + node-from	Said:Day Appointment date | Role:spin button
+  + node	Said:Year Appointment date | Role:spin button
+  + node-from	Said:Year Appointment date | Role:spin button
+## quicknav chromium/exotic-datetime replace
+  - node	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:, | Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show local date and time picker Departure | Role:button | State:submenu
+  - node-from	Role:spin button | Said:slash | Role:spin button | Said:slash | Role:spin button | Said:, | Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show local date and time picker Departure | Role:button | State:submenu
+  - node	Role:spin button
+  - node-from	Role:spin button
+  - node	Role:spin button
+  - node-from	Role:spin button
+  - node	Role:spin button
+  - node-from	Role:spin button
+  - node	Role:spin button
+  - node-from	Role:spin button
+  - node	Role:spin button
+  - node-from	Role:spin button
+  - node	Role:spin button
+  - node-from	Role:spin button
+  + node	Said:Month Departure | Role:spin button | Said:slash | Said:Day Departure | Role:spin button | Said:slash | Said:Year Departure | Role:spin button | Said:, | Said:Hours Departure | Role:spin button | Said:: | Said:Minutes Departure | Role:spin button | Said:AM slash PM Departure | Role:spin button | Said:Show local date and time picker Departure | Role:button | State:submenu
+  + node-from	Said:Month Departure | Role:spin button | Said:slash | Said:Day Departure | Role:spin button | Said:slash | Said:Year Departure | Role:spin button | Said:, | Said:Hours Departure | Role:spin button | Said:: | Said:Minutes Departure | Role:spin button | Said:AM slash PM Departure | Role:spin button | Said:Show local date and time picker Departure | Role:button | State:submenu
+  + node	Said:Month Departure | Role:spin button
+  + node-from	Said:Month Departure | Role:spin button
+  + node	Said:Day Departure | Role:spin button
+  + node-from	Said:Day Departure | Role:spin button
+  + node	Said:Year Departure | Role:spin button
+  + node-from	Said:Year Departure | Role:spin button
+  + node	Said:Hours Departure | Role:spin button
+  + node-from	Said:Hours Departure | Role:spin button
+  + node	Said:Minutes Departure | Role:spin button
+  + node-from	Said:Minutes Departure | Role:spin button
+  + node	Said:AM slash PM Departure | Role:spin button
+  + node-from	Said:AM slash PM Departure | Role:spin button
+## quicknav chromium/exotic-month replace
+  - node	Role:spin button | Role:spin button | Said:Show month picker Billing month | Role:button | State:submenu
+  - node-from	Role:spin button | Role:spin button | Said:Show month picker Billing month | Role:button | State:submenu
+  - node	Role:spin button
+  - node-from	Role:spin button
+  - node	Role:spin button
+  - node-from	Role:spin button
+  + node	Said:Month Billing month | Role:spin button | Said:Year Billing month | Role:spin button | Said:Show month picker Billing month | Role:button | State:submenu
+  + node-from	Said:Month Billing month | Role:spin button | Said:Year Billing month | Role:spin button | Said:Show month picker Billing month | Role:button | State:submenu
+  + node	Said:Month Billing month | Role:spin button
+  + node-from	Said:Month Billing month | Role:spin button
+  + node	Said:Year Billing month | Role:spin button
+  + node-from	Said:Year Billing month | Role:spin button
+## quicknav chromium/exotic-month replace
+  - node	Said:Week | Role:spin button | Said:, | Role:spin button | Said:Show week picker Report week | Role:button | State:submenu
+  - node-from	Said:Week | Role:spin button | Said:, | Role:spin button | Said:Show week picker Report week | Role:button | State:submenu
+  - node	Role:spin button
+  - node-from	Role:spin button
+  - node	Role:spin button
+  - node-from	Role:spin button
+  + node	Said:Week | Said:Week Report week | Role:spin button | Said:, | Said:Year Report week | Role:spin button | Said:Show week picker Report week | Role:button | State:submenu
+  + node-from	Said:Week | Said:Week Report week | Role:spin button | Said:, | Said:Year Report week | Role:spin button | Said:Show week picker Report week | Role:button | State:submenu
+  + node	Said:Week Report week | Role:spin button
+  + node-from	Said:Week Report week | Role:spin button
+  + node	Said:Year Report week | Role:spin button
+  + node-from	Said:Year Report week | Role:spin button
+## quicknav chromium/exotic-time replace
+  - node	Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show time picker Alarm | Role:button | State:submenu
+  - node-from	Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show time picker Alarm | Role:button | State:submenu
+  - node	Role:spin button
+  - node-from	Role:spin button
+  - node	Role:spin button
+  - node-from	Role:spin button
+  - node	Role:spin button
+  - node-from	Role:spin button
+  + node	Said:Hours Alarm | Role:spin button | Said:: | Said:Minutes Alarm | Role:spin button | Said:AM slash PM Alarm | Role:spin button | Said:Show time picker Alarm | Role:button | State:submenu
+  + node-from	Said:Hours Alarm | Role:spin button | Said:: | Said:Minutes Alarm | Role:spin button | Said:AM slash PM Alarm | Role:spin button | Said:Show time picker Alarm | Role:button | State:submenu
+  + node	Said:Hours Alarm | Role:spin button
+  + node-from	Said:Hours Alarm | Role:spin button
+  + node	Said:Minutes Alarm | Role:spin button
+  + node-from	Said:Minutes Alarm | Role:spin button
+  + node	Said:AM slash PM Alarm | Role:spin button
+  + node-from	Said:AM slash PM Alarm | Role:spin button
+## quicknav chromium/exotic-time replace
+  - node	Role:spin button | Said:: | Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show time picker Meeting | Role:button | State:submenu
+  - node-from	Role:spin button | Said:: | Role:spin button | Said:: | Role:spin button | Role:spin button | Said:Show time picker Meeting | Role:button | State:submenu
+  - node	Role:spin button
+  - node-from	Role:spin button
+  - node	Role:spin button
+  - node-from	Role:spin button
+  - node	Role:spin button
+  - node-from	Role:spin button
+  - node	Role:spin button
+  - node-from	Role:spin button
+  + node	Said:Hours Meeting | Role:spin button | Said:: | Said:Minutes Meeting | Role:spin button | Said:: | Said:Seconds Meeting | Role:spin button | Said:AM slash PM Meeting | Role:spin button | Said:Show time picker Meeting | Role:button | State:submenu
+  + node-from	Said:Hours Meeting | Role:spin button | Said:: | Said:Minutes Meeting | Role:spin button | Said:: | Said:Seconds Meeting | Role:spin button | Said:AM slash PM Meeting | Role:spin button | Said:Show time picker Meeting | Role:button | State:submenu
+  + node	Said:Hours Meeting | Role:spin button
+  + node-from	Said:Hours Meeting | Role:spin button
+  + node	Said:Minutes Meeting | Role:spin button
+  + node-from	Said:Minutes Meeting | Role:spin button
+  + node	Said:Seconds Meeting | Role:spin button
+  + node-from	Said:Seconds Meeting | Role:spin button
+  + node	Said:AM slash PM Meeting | Role:spin button
+  + node-from	Said:AM slash PM Meeting | Role:spin button
+## quicknav chromium/forms replace
+  - node	Role:edit | State:blank
+  - node-from	Role:edit | State:blank
+  + node	Said:Phone | Role:edit | State:blank
+  + node-from	Said:Phone | Role:edit | State:blank
+## quicknav chromium/forms replace
+  - node	Role:edit | State:unavailable | State:blank
+  - node-from	Role:edit | State:unavailable | State:blank
+  + node	Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
+  + node-from	Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
+## quicknav electron/signal-compose replace
+  - node	Role:edit | Said:On my way, see you in ten minutes
+  - node-from	Role:edit | Said:On my way, see you in ten minutes
+  + node	Said:Send a message | Role:edit | Said:On my way, see you in ten minutes
+  + node-from	Said:Send a message | Role:edit | Said:On my way, see you in ten minutes
+## quicknav firefox/forms replace
+  - node	Role:edit | State:unavailable | State:blank
+  - node-from	Role:edit | State:unavailable | State:blank
+  + node	Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
+  + node-from	Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
+GROUPS quicknav 11

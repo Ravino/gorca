@@ -1,0 +1,806 @@
+Diff in <repo>/crates/gorca-core/src/chooser/engine.rs:17:
+ use super::source::ChooserSource;
+ use super::types::{
+     ActionList, CatId, Category, ChooserAction, ChooserItem, ChooserOut, ChooserPageListener,
+[31m-    ChooserPageMsg, ChooserTitle, FoldedFilter, PAGE_ITEMS, PREFETCH_MARGIN, Page,
+(B[m[31m-    PageError, PageRequest, PageResult,
+(B[m[32m+    ChooserPageMsg, ChooserTitle, FoldedFilter, PAGE_ITEMS, PREFETCH_MARGIN, Page, PageError,
+(B[m[32m+    PageRequest, PageResult,
+(B[m };
+ 
+ /// The filter threshold's source of truth, re-exported here for the engine and tests.
+Diff in <repo>/crates/gorca-core/src/chooser/engine.rs:254:
+ 
+     /// Where the chooser currently is, for the `info.where_am_i` bypass command.
+     pub fn summary(&self) -> ChooserSummary {
+[31m-        let category = self
+(B[m[31m-            .categories
+(B[m[31m-            .get(self.cat)
+(B[m[31m-            .map(|c| c.title.clone());
+(B[m[32m+        let category = self.categories.get(self.cat).map(|c| c.title.clone());
+(B[m         let (index, total) = self.position();
+         ChooserSummary {
+             title: self.title.clone(),
+Diff in <repo>/crates/gorca-core/src/chooser/engine.rs:323:
+             let start = page_start(target);
+             self.deferred_target = Some(target);
+             if !self.pages.contains_key(&start) && self.pending.is_none() {
+[31m-                events.extend(self.request_page(start, None, false, false, !self.folded.is_empty()));
+(B[m[32m+                events.extend(self.request_page(
+(B[m[32m+                    start,
+(B[m[32m+                    None,
+(B[m[32m+                    false,
+(B[m[32m+                    false,
+(B[m[32m+                    !self.folded.is_empty(),
+(B[m[32m+                ));
+(B[m             }
+             return events;
+         }
+Diff in <repo>/crates/gorca-core/src/chooser/engine.rs:441:
+             self.stale_dropped += 1;
+             return Vec::new();
+         };
+[31m-        if msg.generation != self.generation || msg.generation != current.generation || msg.req != current.req {
+(B[m[32m+        if msg.generation != self.generation
+(B[m[32m+            || msg.generation != current.generation
+(B[m[32m+            || msg.req != current.req
+(B[m[32m+        {
+(B[m             self.stale_dropped += 1;
+             // Keep the newer pending request, if any: a late answer of an older generation must
+             // not cancel it.
+Diff in <repo>/crates/gorca-core/src/chooser/engine.rs:556:
+         if self.folded.is_empty() {
+             self.total = self.source.count(self.cat, &self.folded);
+             self.phase = ChooserPhase::Opening;
+[31m-            let mut ev = self.request_page(
+(B[m[31m-                0,
+(B[m[31m-                Some(ChooserPhase::Loading),
+(B[m[31m-                false,
+(B[m[31m-                false,
+(B[m[31m-                false,
+(B[m[31m-            );
+(B[m[32m+            let mut ev = self.request_page(0, Some(ChooserPhase::Loading), false, false, false);
+(B[m             if ev.is_empty() && self.phase == ChooserPhase::Ready {
+                 ev = vec![ChooserEvent::Present {
+                     title: false,
+Diff in <repo>/crates/gorca-core/src/chooser/engine.rs:576:
+         let cold = unfiltered.is_none_or(|n| n > COLD_FILTER_ITEMS);
+         self.total = None;
+         self.phase = ChooserPhase::Opening;
+[31m-        let mut events = self.request_page(
+(B[m[31m-            0,
+(B[m[31m-            Some(ChooserPhase::Filtering),
+(B[m[31m-            false,
+(B[m[31m-            false,
+(B[m[31m-            true,
+(B[m[31m-        );
+(B[m[32m+        let mut events = self.request_page(0, Some(ChooserPhase::Filtering), false, false, true);
+(B[m         if self.pending.is_some() && cold {
+             // The synchronous call only started the background build. Filter the page at hand
+             // inline so the first match is spoken at once (CH1).
+Diff in <repo>/crates/gorca-core/src/chooser/engine.rs:689:
+                 && !self.pages.contains_key(&next_start)
+                 && self.pending.is_none()
+             {
+[31m-                let _ = self.request_page(
+(B[m[31m-                    next_start,
+(B[m[31m-                    None,
+(B[m[31m-                    false,
+(B[m[31m-                    false,
+(B[m[31m-                    !self.folded.is_empty(),
+(B[m[31m-                );
+(B[m[32m+                let _ = self.request_page(next_start, None, false, false, !self.folded.is_empty());
+(B[m             }
+         }
+         if offset < PREFETCH_MARGIN && start > 0 && self.pending.is_none() {
+Diff in <repo>/crates/gorca-core/src/chooser/engine.rs:702:
+             let prev = start.saturating_sub(PAGE_ITEMS);
+             if !self.pages.contains_key(&prev) {
+[31m-                let _ = self.request_page(
+(B[m[31m-                    prev,
+(B[m[31m-                    None,
+(B[m[31m-                    false,
+(B[m[31m-                    false,
+(B[m[31m-                    !self.folded.is_empty(),
+(B[m[31m-                );
+(B[m[32m+                let _ = self.request_page(prev, None, false, false, !self.folded.is_empty());
+(B[m             }
+         }
+     }
+Diff in <repo>/crates/gorca-core/src/chooser/engine.rs:1049:
+     }
+ 
+     fn open(n: usize) -> (Chooser, Vec<ChooserEvent>) {
+[31m-        Chooser::open(
+(B[m[31m-            ChooserId(7),
+(B[m[31m-            StaticSource::sorted(items(n)),
+(B[m[31m-            None,
+(B[m[31m-        )
+(B[m[32m+        Chooser::open(ChooserId(7), StaticSource::sorted(items(n)), None)
+(B[m     }
+ 
+     fn full_page(n: usize) -> Page {
+Diff in <repo>/crates/gorca-core/src/chooser/engine.rs:1201:
+             ChooserItem::new("alphabet", ItemKey::Opaque(2)),
+             ChooserItem::new("gamma", ItemKey::Opaque(3)),
+         ];
+[31m-        let (mut c, _) = Chooser::open(
+(B[m[31m-            ChooserId(1),
+(B[m[31m-            StaticSource::sorted(items),
+(B[m[31m-            None,
+(B[m[31m-        );
+(B[m[32m+        let (mut c, _) = Chooser::open(ChooserId(1), StaticSource::sorted(items), None);
+(B[m         let ev = c.push_filter_char('a');
+         let ev2 = c.push_filter_char('l');
+         let ev3 = c.push_filter_char('p');
+Diff in <repo>/crates/gorca-core/src/chooser/engine.rs:1212:
+         assert!(ev2.is_empty() || !ev.is_empty());
+         assert_eq!(c.filter_text(), "alp");
+[31m-        assert_eq!(c.current_item().map(|i| i.label.as_ref()), Some("alpha beta"));
+(B[m[32m+        assert_eq!(
+(B[m[32m+            c.current_item().map(|i| i.label.as_ref()),
+(B[m[32m+            Some("alpha beta")
+(B[m[32m+        );
+(B[m         assert_eq!(c.total(), Some(3));
+         assert_eq!(
+             ev3.last(),
+Diff in <repo>/crates/gorca-core/src/chooser/engine.rs:1375:
+             req,
+             result: Err(PageError::Timeout),
+         });
+[31m-        assert_eq!(events, vec![ChooserEvent::SourceUnavailable(PageError::Timeout)]);
+(B[m[32m+        assert_eq!(
+(B[m[32m+            events,
+(B[m[32m+            vec![ChooserEvent::SourceUnavailable(PageError::Timeout)]
+(B[m[32m+        );
+(B[m         assert_eq!(c.current_item().map(|i| i.label.as_ref()), Some("item 0"));
+     }
+ 
+Diff in <repo>/crates/gorca-core/src/chooser/engine.rs:1393:
+     #[test]
+     fn unused_helpers_are_linked() {
+         let _ = filter_fold("x");
+[31m-        let _ = (AtomicU32::new(0).load(Ordering::Relaxed), ItemState::default());
+(B[m[32m+        let _ = (
+(B[m[32m+            AtomicU32::new(0).load(Ordering::Relaxed),
+(B[m[32m+            ItemState::default(),
+(B[m[32m+        );
+(B[m         let _ = M::NoFocus;
+         let _ = PageResult::Pending;
+     }
+Diff in <repo>/crates/gorca-core/src/chooser/fold.rs:114:
+     fn folding_is_nfc_case_insensitive_and_reads_yo_as_e() {
+         assert_eq!(filter_fold("Ёлка"), "елка");
+         assert_eq!(filter_fold("Елка"), "елка");
+[31m-        assert_eq!(filter_fold("e\u{301}"), "é", "NFC composes decomposed input");
+(B[m[32m+        assert_eq!(
+(B[m[32m+            filter_fold("e\u{301}"),
+(B[m[32m+            "é",
+(B[m[32m+            "NFC composes decomposed input"
+(B[m[32m+        );
+(B[m         assert_eq!(filter_fold("É"), "é");
+         assert_eq!(filter_fold("Straße"), "strasse");
+         assert_eq!(filter_fold("İstanbul"), "istanbul");
+Diff in <repo>/crates/gorca-core/src/chooser/fold.rs:127:
+             .map(|s| filter_fold(s))
+             .collect();
+         let order = match_keys(&keys, "alpha", 0, None).unwrap_or_default();
+[31m-        assert_eq!(order, vec![1, 3, 0], "prefix matches first, stable within groups");
+(B[m[32m+        assert_eq!(
+(B[m[32m+            order,
+(B[m[32m+            vec![1, 3, 0],
+(B[m[32m+            "prefix matches first, stable within groups"
+(B[m[32m+        );
+(B[m     }
+ 
+     #[test]
+Diff in <repo>/crates/gorca-core/src/chooser/mod.rs:17:
+ pub use source::{ChooserRegistry, ChooserSource};
+ pub use types::{
+     ActionList, COLD_FILTER_ITEMS, CatId, Category, ChannelChooserListener, ChooserAction,
+[31m-    ChooserItem, ChooserListenerHandle, ChooserOut, ChooserPageListener, ChooserPageMsg, ChooserTitle, EXT_PAGE_DEADLINE, FILTER_CHECK_EVERY,
+(B[m[31m-    FoldedFilter, ItemKey, ItemState, MAX_EXT_PAGE_BYTES, MAX_EXT_PAGE_ITEMS, PAGE_ITEMS, Page,
+(B[m[31m-    PageError, PageRequest, PageResult, PREFETCH_MARGIN, TAG_COMMAND, TAG_FIND_HISTORY,
+(B[m[31m-    TAG_SPEECH_HISTORY, key_tag, tagged_key,
+(B[m[32m+    ChooserItem, ChooserListenerHandle, ChooserOut, ChooserPageListener, ChooserPageMsg,
+(B[m[32m+    ChooserTitle, EXT_PAGE_DEADLINE, FILTER_CHECK_EVERY, FoldedFilter, ItemKey, ItemState,
+(B[m[32m+    MAX_EXT_PAGE_BYTES, MAX_EXT_PAGE_ITEMS, PAGE_ITEMS, PREFETCH_MARGIN, Page, PageError,
+(B[m[32m+    PageRequest, PageResult, TAG_COMMAND, TAG_FIND_HISTORY, TAG_SPEECH_HISTORY, key_tag,
+(B[m[32m+    tagged_key,
+(B[m };
+ 
+Diff in <repo>/crates/gorca-core/src/chooser/present.rs:10:
+ use gorca_i18n::MsgId as M;
+ use gorca_model::{AppId, ConnectorId, Epoch, LocalId, NodeKey, Prio, Segment, UttId, Utterance};
+ use gorca_output_api::BrailleRegion;
+[32m+use gorca_present::ir::FieldFlags;
+(B[m use gorca_present::{
+[31m-    Arg, Content, Field, FieldKind, IrFlags, LangTags, Origin, PresIr, Reason, RenderOpts,
+(B[m[31m-    Token, render,
+(B[m[32m+    Arg, Content, Field, FieldKind, IrFlags, LangTags, Origin, PresIr, Reason, RenderOpts, Token,
+(B[m[32m+    render,
+(B[m };
+[31m-use gorca_present::ir::FieldFlags;
+(B[m use smallvec::SmallVec;
+ 
+ use super::types::{ChooserItem, ChooserTitle, ItemState};
+Diff in <repo>/crates/gorca-core/src/chooser/present.rs:123:
+             ),
+             _ => Content::msg(M::PositionNoTotal, vec![Arg::num("at", at as i64)]),
+         };
+[31m-        fields.push(Field::new(
+(B[m[31m-            FieldKind::POSITION,
+(B[m[31m-            content,
+(B[m[31m-            Origin::default(),
+(B[m[31m-        ));
+(B[m[32m+        fields.push(Field::new(FieldKind::POSITION, content, Origin::default()));
+(B[m     }
+     // The language interner is borrowed for the render opts after the fields are built; nothing
+     // else needs it here.
+Diff in <repo>/crates/gorca-core/src/chooser/present.rs:171:
+     description_pause: bool,
+ ) -> ListPresentation {
+     let mut tags = LangTags::new();
+[31m-    let name_lang = item
+(B[m[31m-        .lang
+(B[m[31m-        .as_deref()
+(B[m[31m-        .and_then(|tag| tags.intern(tag));
+(B[m[32m+    let name_lang = item.lang.as_deref().and_then(|tag| tags.intern(tag));
+(B[m     let mut fields: SmallVec<[Field; 6]> = SmallVec::new();
+     if let Some(title) = &text.title {
+         fields.push(text_field(FieldKind::TEXT, Arc::clone(title)));
+Diff in <repo>/crates/gorca-core/src/chooser/present.rs:183:
+     if let Some(status) = &text.status {
+         fields.push(text_field(FieldKind::TEXT, Arc::clone(status)));
+     }
+[31m-    let mut ir = PresIr::new(
+(B[m[31m-        Reason::ListEntry,
+(B[m[31m-        synthetic_key(item),
+(B[m[31m-        0,
+(B[m[31m-        fields,
+(B[m[31m-    );
+(B[m[32m+    let mut ir = PresIr::new(Reason::ListEntry, synthetic_key(item), 0, fields);
+(B[m     if item.state.secret_stripped {
+         ir.flags = IrFlags::SECRET;
+     }
+Diff in <repo>/crates/gorca-core/src/chooser/present.rs:213:
+         let segments: SmallVec<[Segment; 4]> = self
+             .tokens
+             .iter()
+[31m-            .map(|t| {
+(B[m[31m-                Segment::new(Arc::from(t.text.as_str()), t.kind).with_lang(t.lang.as_deref())
+(B[m[31m-            })
+(B[m[32m+            .map(|t| Segment::new(Arc::from(t.text.as_str()), t.kind).with_lang(t.lang.as_deref()))
+(B[m             .collect();
+         Utterance {
+             id,
+Diff in <repo>/crates/gorca-core/src/chooser/present.rs:272:
+ mod tests {
+     use std::sync::Mutex;
+ 
+[31m-    use gorca_output_api::{BrailleBackend, BrailleCaps, BrailleError};
+(B[m     use super::*;
+     use crate::chooser::types::{ItemKey, ItemState};
+[32m+    use gorca_output_api::{BrailleBackend, BrailleCaps, BrailleError};
+(B[m 
+     struct VirtualBraille {
+         shown: Mutex<Vec<(Vec<BrailleRegion>, Epoch)>>,
+Diff in <repo>/crates/gorca-core/src/chooser/reader.rs:9:
+ 
+ use gorca_config::PositionReport;
+ use gorca_i18n::{MsgId as M, msg, t};
+[31m-use gorca_input_api::{
+(B[m[31m-    CmdId, EntryKey, KeyClass, KeyEvent, KeyIntent, Modifiers, PressKind,
+(B[m[31m-};
+(B[m[32m+use gorca_input_api::{CmdId, EntryKey, KeyClass, KeyEvent, KeyIntent, Modifiers, PressKind};
+(B[m 
+ use super::present::{EntryText, ListReport, present_entry};
+ use super::sources::commands::CommandListSource;
+Diff in <repo>/crates/gorca-core/src/chooser/reader.rs:30:
+ impl Reader {
+     /// Where asynchronous chooser pages are delivered (the runtime's channel).
+     #[must_use]
+[31m-    pub fn with_chooser_listener(
+(B[m[31m-        mut self,
+(B[m[31m-        listener: Arc<dyn ChooserPageListener>,
+(B[m[31m-    ) -> Self {
+(B[m[32m+    pub fn with_chooser_listener(mut self, listener: Arc<dyn ChooserPageListener>) -> Self {
+(B[m         self.chooser_listener = Some(ChooserListenerHandle::new(listener));
+         self
+     }
+Diff in <repo>/crates/gorca-core/src/chooser/reader.rs:62:
+         let (engine, events) = Chooser::open(
+             id,
+             source,
+[31m-            self.chooser_listener.as_ref().map(ChooserListenerHandle::arc),
+(B[m[32m+            self.chooser_listener
+(B[m[32m+                .as_ref()
+(B[m[32m+                .map(ChooserListenerHandle::arc),
+(B[m         );
+         self.on_mode(ModeMsg::OpenChooser { id }, fx);
+         if !matches!(self.mode, Mode::Chooser { id: current, .. } if current == id) {
+Diff in <repo>/crates/gorca-core/src/chooser/reader.rs:192:
+ 
+     /// Validate and run the current item's action; an invalid item keeps the chooser open.
+     pub(crate) fn chooser_activate(&mut self, secondary: bool, fx: &mut ReaderEffects) {
+[31m-        let event = self
+(B[m[31m-            .chooser
+(B[m[31m-            .as_mut()
+(B[m[31m-            .and_then(|c| c.activate(secondary));
+(B[m[32m+        let event = self.chooser.as_mut().and_then(|c| c.activate(secondary));
+(B[m         if let Some(ev) = event {
+             self.after_chooser_events(vec![ev], fx);
+         }
+Diff in <repo>/crates/gorca-core/src/chooser/reader.rs:295:
+         let show_status = status && self.cmd.effective.report.chooser_status;
+         let title_text = if title {
+             let chosen = if multi_category {
+[31m-                category_title.clone().unwrap_or_else(|| source_title.clone())
+(B[m[32m+                category_title
+(B[m[32m+                    .clone()
+(B[m[32m+                    .unwrap_or_else(|| source_title.clone())
+(B[m             } else {
+                 source_title.clone()
+             };
+Diff in <repo>/crates/gorca-core/src/chooser/reader.rs:309:
+                     let cat = category_title
+                         .as_ref()
+                         .map_or_else(|| source_title.rendered(lang), |c| c.rendered(lang));
+[31m-                    Arc::<str>::from(msg!(
+(B[m[31m-                        ChooserStatusTotal,
+(B[m[31m-                        category = cat.as_ref(),
+(B[m[31m-                        n = n
+(B[m[31m-                    ))
+(B[m[32m+                    Arc::<str>::from(msg!(ChooserStatusTotal, category = cat.as_ref(), n = n))
+(B[m                 })
+             } else {
+                 total.map(|n| Arc::<str>::from(msg!(ChooserStatusMatches, n = n)))
+Diff in <repo>/crates/gorca-core/src/chooser/reader.rs:561:
+ 
+     /// Called by `on_mode_epoch` after the mode step: drop the closed engine and announce an
+     /// abort governed by the report flags (ADR-0034 §2.1, §2.2, §2.8).
+[31m-    pub(crate) fn modal_after_mode(
+(B[m[31m-        &mut self,
+(B[m[31m-        old: Mode,
+(B[m[31m-        msg: ModeMsg,
+(B[m[31m-        fx: &mut ReaderEffects,
+(B[m[31m-    ) {
+(B[m[32m+    pub(crate) fn modal_after_mode(&mut self, old: Mode, msg: ModeMsg, fx: &mut ReaderEffects) {
+(B[m         let old_chooser = match old {
+             Mode::Chooser { id, .. } => Some(id),
+             _ => None,
+Diff in <repo>/crates/gorca-core/src/chooser/source.rs:51:
+     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+         let mut names: Vec<&str> = self.factories.keys().map(String::as_str).collect();
+         names.sort_unstable();
+[31m-        f.debug_struct("ChooserRegistry").field("sources", &names).finish()
+(B[m[32m+        f.debug_struct("ChooserRegistry")
+(B[m[32m+            .field("sources", &names)
+(B[m[32m+            .finish()
+(B[m     }
+ }
+ 
+Diff in <repo>/crates/gorca-core/src/chooser/sources/commands.rs:10:
+ use gorca_config::ContextName;
+ use gorca_i18n::MsgId as M;
+ use gorca_input_api::{
+[31m-    ChordKey, CmdId, CompiledKeymap, KeyRef, ModeKind, Modifiers, keysym_of_code,
+(B[m[31m-    spoken_key_name,
+(B[m[32m+    ChordKey, CmdId, CompiledKeymap, KeyRef, ModeKind, Modifiers, keysym_of_code, spoken_key_name,
+(B[m };
+ 
+ use super::{ListEntry, ListSource};
+Diff in <repo>/crates/gorca-core/src/chooser/sources/commands.rs:103:
+             if !cmd.is_implemented() || !spec.contexts.allows(ctx) {
+                 continue;
+             }
+[31m-            let chord = chords.get(&cmd.id()).map(|(_, _, s)| Arc::<str>::from(s.as_str()));
+(B[m[32m+            let chord = chords
+(B[m[32m+                .get(&cmd.id())
+(B[m[32m+                .map(|(_, _, s)| Arc::<str>::from(s.as_str()));
+(B[m             let item = ChooserItem::new(
+                 Arc::<str>::from(spec.help_text()),
+                 tagged_key(TAG_COMMAND, u64::from(cmd.id().0)),
+Diff in <repo>/crates/gorca-core/src/chooser/sources/commands.rs:251:
+     fn commands_have_help_filterable_by_name_or_chord_and_run_actions() {
+         let mut src = source(BaseMode::Focus);
+         let out = crate::chooser::types::ChooserOut::new(crate::mode::ChooserId(1), 1, None);
+[31m-        let Some(PageResult::Ready(page)) = Some(src.page(
+(B[m[31m-            0,
+(B[m[31m-            0..64,
+(B[m[31m-            FoldedFilter::new("rate"),
+(B[m[31m-            1,
+(B[m[31m-            &out,
+(B[m[31m-        )) else {
+(B[m[32m+        let Some(PageResult::Ready(page)) =
+(B[m[32m+            Some(src.page(0, 0..64, FoldedFilter::new("rate"), 1, &out))
+(B[m[32m+        else {
+(B[m             panic!("page expected")
+         };
+         assert!(!page.items.is_empty());
+Diff in <repo>/crates/gorca-core/src/chooser/sources/commands.rs:282:
+             );
+         }
+         // The searchable stable name matches too.
+[31m-        let Some(PageResult::Ready(name_page)) = Some(src.page(
+(B[m[31m-            0,
+(B[m[31m-            0..256,
+(B[m[31m-            FoldedFilter::new("rate_up"),
+(B[m[31m-            1,
+(B[m[31m-            &out,
+(B[m[31m-        )) else {
+(B[m[32m+        let Some(PageResult::Ready(name_page)) =
+(B[m[32m+            Some(src.page(0, 0..256, FoldedFilter::new("rate_up"), 1, &out))
+(B[m[32m+        else {
+(B[m             panic!("page expected")
+         };
+         assert!(
+Diff in <repo>/crates/gorca-core/src/chooser/sources/history.rs:72:
+         self.inner.categories()
+     }
+ 
+[31m-    fn count(
+(B[m[31m-        &self,
+(B[m[31m-        cat: usize,
+(B[m[31m-        filter: &crate::chooser::types::FoldedFilter,
+(B[m[31m-    ) -> Option<usize> {
+(B[m[32m+    fn count(&self, cat: usize, filter: &crate::chooser::types::FoldedFilter) -> Option<usize> {
+(B[m         self.inner.count(cat, filter)
+     }
+ 
+Diff in <repo>/crates/gorca-core/src/chooser/sources/history.rs:157:
+         self.inner.categories()
+     }
+ 
+[31m-    fn count(
+(B[m[31m-        &self,
+(B[m[31m-        cat: usize,
+(B[m[31m-        filter: &crate::chooser::types::FoldedFilter,
+(B[m[31m-    ) -> Option<usize> {
+(B[m[32m+    fn count(&self, cat: usize, filter: &crate::chooser::types::FoldedFilter) -> Option<usize> {
+(B[m         self.inner.count(cat, filter)
+     }
+ 
+Diff in <repo>/crates/gorca-core/src/chooser/sources/history.rs:225:
+         };
+         let labels: Vec<&str> = page.items.iter().map(|i| i.label.as_ref()).collect();
+         assert_eq!(labels, ["one", "two"]);
+[31m-        assert_eq!(s.actions(&page.items[0]).as_slice(), [ChooserAction::Activate]);
+(B[m[32m+        assert_eq!(
+(B[m[32m+            s.actions(&page.items[0]).as_slice(),
+(B[m[32m+            [ChooserAction::Activate]
+(B[m[32m+        );
+(B[m         let _ = ItemKey::Opaque(0);
+     }
+ 
+Diff in <repo>/crates/gorca-core/src/chooser/sources/mod.rs:142:
+             .iter()
+             .map(|e| e.item.clone())
+             .collect();
+[31m-        PageResult::Ready(Page::new(
+(B[m[31m-            items,
+(B[m[31m-            Some(total),
+(B[m[31m-            end < total,
+(B[m[31m-        ))
+(B[m[32m+        PageResult::Ready(Page::new(items, Some(total), end < total))
+(B[m     }
+ 
+     fn actions(&self, item: &ChooserItem) -> ActionList {
+Diff in <repo>/crates/gorca-core/src/chooser/sources/mod.rs:153:
+[31m-        self.actions
+(B[m[31m-            .get(&item.key)
+(B[m[31m-            .cloned()
+(B[m[31m-            .unwrap_or_else(|| {
+(B[m[31m-                let mut a: ActionList = SmallVec::new();
+(B[m[31m-                a.push(ChooserAction::Activate);
+(B[m[31m-                a
+(B[m[31m-            })
+(B[m[32m+        self.actions.get(&item.key).cloned().unwrap_or_else(|| {
+(B[m[32m+            let mut a: ActionList = SmallVec::new();
+(B[m[32m+            a.push(ChooserAction::Activate);
+(B[m[32m+            a
+(B[m[32m+        })
+(B[m     }
+ }
+ 
+Diff in <repo>/crates/gorca-core/src/chooser/types.rs:157:
+     None,
+ }
+ 
+[31m-
+(B[m /// High-byte tags of `ItemKey::Opaque` for the built-in sources, so the Reader can apply a
+ /// validated action to the right subsystem without adding a field to the frozen item shape.
+ pub const KEY_TAG_SHIFT: u32 = 56;
+Diff in <repo>/crates/gorca-core/src/commands/tests/chooser_prompt.rs:178:
+     let Mode::Chooser { id, .. } = f.reader.mode() else {
+         panic!("chooser open");
+     };
+[31m-    let fx = f
+(B[m[31m-        .reader
+(B[m[31m-        .handle(ReaderMsg::Mode(ModeMsg::Abort { id: ModeId::Chooser(id), reason: AbortReason::Idle }), f.now);
+(B[m[32m+    let fx = f.reader.handle(
+(B[m[32m+        ReaderMsg::Mode(ModeMsg::Abort {
+(B[m[32m+            id: ModeId::Chooser(id),
+(B[m[32m+            reason: AbortReason::Idle,
+(B[m[32m+        }),
+(B[m[32m+        f.now,
+(B[m[32m+    );
+(B[m     assert_eq!(f.reader.mode(), Mode::Focus);
+     assert!(f.reader.chooser.is_none());
+     assert_eq!(spoken(&fx), ["closed after inactivity"]);
+Diff in <repo>/crates/gorca-core/src/commands/tests/chooser_prompt.rs:193:
+     let Mode::Chooser { id, .. } = f.reader.mode() else {
+         panic!("chooser open");
+     };
+[31m-    let fx = f
+(B[m[31m-        .reader
+(B[m[31m-        .handle(ReaderMsg::Mode(ModeMsg::Abort { id: ModeId::Chooser(id), reason: AbortReason::Idle }), f.now);
+(B[m[32m+    let fx = f.reader.handle(
+(B[m[32m+        ReaderMsg::Mode(ModeMsg::Abort {
+(B[m[32m+            id: ModeId::Chooser(id),
+(B[m[32m+            reason: AbortReason::Idle,
+(B[m[32m+        }),
+(B[m[32m+        f.now,
+(B[m[32m+    );
+(B[m     assert_eq!(f.reader.mode(), Mode::Focus);
+     assert!(spoken(&fx).is_empty(), "chooser_timeout off is silent");
+ 
+Diff in <repo>/crates/gorca-core/src/commands/tests/chooser_prompt.rs:204:
+     let Mode::Chooser { id, .. } = f.reader.mode() else {
+         panic!("chooser open");
+     };
+[31m-    let fx = f
+(B[m[31m-        .reader
+(B[m[31m-        .handle(ReaderMsg::Mode(ModeMsg::Abort { id: ModeId::Chooser(id), reason: AbortReason::SurfaceGone }), f.now);
+(B[m[31m-    assert_eq!(f.reader.mode(), Mode::Focus);
+(B[m[31m-    assert_eq!(
+(B[m[31m-        spoken(&fx),
+(B[m[31m-        ["closed: the list is no longer available"]
+(B[m[32m+    let fx = f.reader.handle(
+(B[m[32m+        ReaderMsg::Mode(ModeMsg::Abort {
+(B[m[32m+            id: ModeId::Chooser(id),
+(B[m[32m+            reason: AbortReason::SurfaceGone,
+(B[m[32m+        }),
+(B[m[32m+        f.now,
+(B[m     );
+[32m+    assert_eq!(f.reader.mode(), Mode::Focus);
+(B[m[32m+    assert_eq!(spoken(&fx), ["closed: the list is no longer available"]);
+(B[m }
+ 
+ #[test]
+Diff in <repo>/crates/gorca-core/src/commands/tests/chooser_prompt.rs:257:
+     // Down reaches the newest entry.
+     let _ = f.run(CoreCmd::SpeechHistoryList, 1);
+     let fx = f.run(CoreCmd::ChooserNext, 1);
+[31m-    assert!(spoken_text(&fx).contains("second words"), "{:?}", spoken(&fx));
+(B[m[32m+    assert!(
+(B[m[32m+        spoken_text(&fx).contains("second words"),
+(B[m[32m+        "{:?}",
+(B[m[32m+        spoken(&fx)
+(B[m[32m+    );
+(B[m     let fx = f.reader.handle(reserved_key(ReservedKey::Accept), f.now);
+     assert_eq!(spoken(&fx), ["second words"]);
+ }
+Diff in <repo>/crates/gorca-core/src/commands/tests/chooser_prompt.rs:301:
+     let slot = Arc::new(Mutex::new(None));
+     let inner = StaticSource::new(
+         ChooserTitle::Catalog(gorca_i18n::MsgId::ChooserTitleSpeechHistory),
+[31m-        vec![Category::new(CatId(0), ChooserTitle::Catalog(gorca_i18n::MsgId::ChooserCategoryHistory))],
+(B[m[32m+        vec![Category::new(
+(B[m[32m+            CatId(0),
+(B[m[32m+            ChooserTitle::Catalog(gorca_i18n::MsgId::ChooserCategoryHistory),
+(B[m[32m+        )],
+(B[m         vec![vec![ChooserItem::new("only item", ItemKey::Opaque(1))]],
+     );
+     let mut fx = ReaderEffects::new();
+Diff in <repo>/crates/gorca-core/src/commands/tests/chooser_prompt.rs:412:
+     }
+     let fx = f.run(CoreCmd::PromptHistoryPrev, 1);
+     assert_eq!(spoken(&fx), ["alpha"]);
+[31m-    assert_eq!(f.reader.prompt.as_ref().map(|p| p.buf.as_str()), Some("alpha"));
+(B[m[32m+    assert_eq!(
+(B[m[32m+        f.reader.prompt.as_ref().map(|p| p.buf.as_str()),
+(B[m[32m+        Some("alpha")
+(B[m[32m+    );
+(B[m     let fx = f.run(CoreCmd::PromptHistoryNext, 1);
+     assert_eq!(spoken(&fx), ["dr"]);
+     assert_eq!(f.reader.prompt.as_ref().map(|p| p.buf.as_str()), Some("dr"));
+Diff in <repo>/crates/gorca-core/src/commands/tests.rs:15:
+ 
+ use super::*;
+ 
+[32m+mod chooser_prompt;
+(B[m mod cues;
+ mod input_profile;
+ mod mouse;
+Diff in <repo>/crates/gorca-core/src/commands/tests.rs:21:
+ mod profiles;
+ mod quick;
+[31m-mod chooser_prompt;
+(B[m use crate::directory::MirrorDirectory;
+ use crate::mode::{BaseMode, Mode, ModeKeys};
+ use crate::reader::{QueryReply, Reader, ReaderEffect, ReaderEffects, ReaderMsg};
+Diff in <repo>/crates/gorca-core/src/commands/tests.rs:774:
+     // ADR-0034 2.1: pressing the learn command again inside learn mode opens the command list,
+     // ending learn mode and keeping its resume.
+     let fx = f.run(CoreCmd::InputLearnModeToggle, 1);
+[31m-    assert!(matches!(f.reader.mode(), Mode::Chooser { resume: BaseMode::Focus, .. }));
+(B[m[31m-    assert!(spoken(&fx).concat().contains("stop speech"), "{:?}", spoken(&fx));
+(B[m[31m-    let fx = f.reader.handle(
+(B[m[31m-        ReaderMsg::Mode(crate::ModeMsg::ChooserClose),
+(B[m[31m-        f.now,
+(B[m[32m+    assert!(matches!(
+(B[m[32m+        f.reader.mode(),
+(B[m[32m+        Mode::Chooser {
+(B[m[32m+            resume: BaseMode::Focus,
+(B[m[32m+            ..
+(B[m[32m+        }
+(B[m[32m+    ));
+(B[m[32m+    assert!(
+(B[m[32m+        spoken(&fx).concat().contains("stop speech"),
+(B[m[32m+        "{:?}",
+(B[m[32m+        spoken(&fx)
+(B[m     );
+[32m+    let fx = f
+(B[m[32m+        .reader
+(B[m[32m+        .handle(ReaderMsg::Mode(crate::ModeMsg::ChooserClose), f.now);
+(B[m     assert!(spoken(&fx).is_empty());
+     assert_eq!(f.reader.mode(), Mode::Focus);
+     // Leaving works from a lane alert (LM-3).
+Diff in <repo>/crates/gorca-core/src/lib.rs:29:
+ 
+ mod app_actor;
+ mod browse;
+[31m-pub mod chooser;
+(B[m mod builtin_ext;
+[32m+pub mod chooser;
+(B[m mod commands;
+ mod directory;
+ mod doc_actor;
+Diff in <repo>/crates/gorca-core/src/prompt.rs:358:
+         let query = self.buf.clone();
+         self.history.record(&query);
+         self.next_req = self.next_req.saturating_add(1);
+[31m-        self.phase = PromptPhase::Submitted {
+(B[m[31m-            req: self.next_req,
+(B[m[31m-        };
+(B[m[32m+        self.phase = PromptPhase::Submitted { req: self.next_req };
+(B[m         Some(query)
+     }
+ 
+Diff in <repo>/crates/gorca-core/src/prompt.rs:471:
+         assert!(matches!(p.phase, PromptPhase::Submitted { req: 1 }));
+         assert!(!p.editing());
+         assert!(p.insert_char('x').is_empty());
+[31m-        assert_eq!(p.history.entries.last().map(String::as_str), Some("find me"));
+(B[m[32m+        assert_eq!(
+(B[m[32m+            p.history.entries.last().map(String::as_str),
+(B[m[32m+            Some("find me")
+(B[m[32m+        );
+(B[m         // The same query twice is one entry.
+         p.history.record("find me");
+         assert_eq!(
+Diff in <repo>/crates/gorca-core/src/reader.rs:2455:
+                 ReaderMsg::Background(_) => "background",
+                 ReaderMsg::Mode(_) => "mode",
+                 ReaderMsg::Control(_) => "control",
+[31m-                ReaderMsg::ChooserPage(_) => "chooser", 
+(B[m[32m+                ReaderMsg::ChooserPage(_) => "chooser",
+(B[m                 ReaderMsg::Review(_) => "review",
+                 ReaderMsg::Text(_) => "text",
+                 ReaderMsg::Doc(_) => "doc",
+Diff in <repo>/crates/gorca-ext-host/src/chooser.rs:205:
+             let shared = Arc::clone(&shared);
+             let settled = Arc::clone(&settled);
+             let reply: ExtReplySink = Box::new(move |reply| {
+[31m-                let mut done = settled
+(B[m[31m-                    .lock()
+(B[m[31m-                    .unwrap_or_else(PoisonError::into_inner);
+(B[m[32m+                let mut done = settled.lock().unwrap_or_else(PoisonError::into_inner);
+(B[m                 if *done {
+[31m-                    shared
+(B[m[31m-                        .counters
+(B[m[31m-                        .late_dropped
+(B[m[31m-                        .fetch_add(1, Ordering::Relaxed);
+(B[m[32m+                    shared.counters.late_dropped.fetch_add(1, Ordering::Relaxed);
+(B[m                     return;
+                 }
+                 *done = true;
+Diff in <repo>/crates/gorca-ext-host/src/chooser.rs:308:
+     counters: &Arc<ExtChooserCounters>,
+ ) -> Result<(Page, Vec<(ItemKey, ActionList)>), PageError> {
+     if raw.items.len() > MAX_EXT_PAGE_ITEMS {
+[31m-        counters
+(B[m[31m-            .malformed_pages
+(B[m[31m-            .fetch_add(1, Ordering::Relaxed);
+(B[m[32m+        counters.malformed_pages.fetch_add(1, Ordering::Relaxed);
+(B[m         return Err(PageError::Malformed);
+     }
+     let mut bytes = 0usize;
+Diff in <repo>/crates/gorca-ext-host/src/chooser.rs:321:
+             .saturating_add(item.lang.as_deref().map_or(0, str::len));
+     }
+     if bytes > MAX_EXT_PAGE_BYTES {
+[31m-        counters
+(B[m[31m-            .malformed_pages
+(B[m[31m-            .fetch_add(1, Ordering::Relaxed);
+(B[m[32m+        counters.malformed_pages.fetch_add(1, Ordering::Relaxed);
+(B[m         return Err(PageError::Malformed);
+     }
+     let mut items = Vec::with_capacity(raw.items.len());
+Diff in <repo>/crates/gorca-ext-host/src/chooser.rs:389:
+     }
+ 
+     pub(crate) fn take(&self) -> Option<(ExtPageRequest, ExtReplySink)> {
+[31m-        let mut reqs = self
+(B[m[31m-            .requests
+(B[m[31m-            .lock()
+(B[m[31m-            .unwrap_or_else(PoisonError::into_inner);
+(B[m[32m+        let mut reqs = self.requests.lock().unwrap_or_else(PoisonError::into_inner);
+(B[m         if reqs.is_empty() {
+             None
+         } else {
+Diff in <repo>/crates/gorca-ext-host/src/chooser.rs:421:
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+[31m-    use gorca_core::chooser::types::{CatId, ChooserPageMsg};
+(B[m     use gorca_core::ChooserId;
+[32m+    use gorca_core::chooser::types::{CatId, ChooserPageMsg};
+(B[m     use gorca_i18n::MsgId as M;
+ 
+     #[derive(Default)]
+Diff in <repo>/crates/gorca-ext-host/src/chooser.rs:527:
+         assert_eq!(msgs.len(), 1);
+         assert_eq!(msgs[0].result, Err(PageError::Timeout));
+         // The actor finally answers: ignored, counted late.
+[31m-        reply(ExtPageReply::Page(ExtPage { items: vec![item("late", 1)], total: Some(1), more: false }));
+(B[m[32m+        reply(ExtPageReply::Page(ExtPage {
+(B[m[32m+            items: vec![item("late", 1)],
+(B[m[32m+            total: Some(1),
+(B[m[32m+            more: false,
+(B[m[32m+        }));
+(B[m         assert!(collector.take().is_empty());
+         let c = src.counters();
+         assert!(c.timeouts.load(Ordering::Relaxed) >= 1);
+Diff in <repo>/crates/gorca-ext-host/src/chooser.rs:545:
+             panic!("request expected")
+         };
+         let _ = src.page(0, 0..64, FoldedFilter::new("a"), 2, &out);
+[31m-        old_reply(ExtPageReply::Page(ExtPage { items: vec![item("old", 1)], total: Some(1), more: false }));
+(B[m[32m+        old_reply(ExtPageReply::Page(ExtPage {
+(B[m[32m+            items: vec![item("old", 1)],
+(B[m[32m+            total: Some(1),
+(B[m[32m+            more: false,
+(B[m[32m+        }));
+(B[m         assert!(collector.take().is_empty());
+         assert!(src.counters().stale_dropped.load(Ordering::Relaxed) >= 1);
+     }
+Diff in <repo>/crates/gorca-ext-host/src/chooser.rs:578:
+             panic!("request expected")
+         };
+         let many: Vec<_> = (0..65).map(|i| item(&format!("i{i}"), i)).collect();
+[31m-        reply(ExtPageReply::Page(ExtPage { items: many, total: None, more: false }));
+(B[m[32m+        reply(ExtPageReply::Page(ExtPage {
+(B[m[32m+            items: many,
+(B[m[32m+            total: None,
+(B[m[32m+            more: false,
+(B[m[32m+        }));
+(B[m         let msgs = collector.take();
+         assert_eq!(msgs[0].result, Err(PageError::Malformed));
+         assert_eq!(src.counters().malformed_pages.load(Ordering::Relaxed), 1);
+Diff in <repo>/crates/gorca-ext-host/src/lib.rs:47:
+ mod wasi_pure;
+ mod wasm;
+ 
+[32m+pub use chooser::{ExtChooserCounters, ExtChooserSource};
+(B[m pub use convert::{
+     MAX_ANSWER_CHARS, MAX_NODE_TEXT_CHARS, MAX_SEGMENT_CHARS, MAX_SEGMENTS, app_from_ext,
+     app_to_ext, event_to_ext, group_to_ext, key_from_ext, key_to_ext, node_to_ext,
+Diff in <repo>/crates/gorca-ext-host/src/lib.rs:53:
+     segments_from_ext,
+ };
+[31m-pub use chooser::{ExtChooserCounters, ExtChooserSource};
+(B[m pub use glob::glob_match;
+ pub use health::{InstanceGuard, InstanceHealth};
+ pub use host::{AppExts, ExtHost, ExtHostBuilder, LoadReport, MAX_EXTENSIONS};

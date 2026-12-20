@@ -1,0 +1,10 @@
+
+running 1 test
+test s10_private_shell_clipboard_gates ... S10|W6_SINK|PASS|chars=10000 trials=40 p50_us=1754 p99_us=26577 max_us=26577 ceiling_ms=50 (sink boundary; S-9b measured)
+S10|CH5_HELPER|PASS|10k_get trials=40 p50_us=2068 p99_us=3565 max_us=3565 | 4mib_get trials=20 p50_us=59602 p99_us=106238 max_us=106238 | over_4mib=clean_TooLarge clipboard_intact
+S10|SM3_SINK|PASS|trials=200 equal=200/200 exact_roundtrip
+S10|SM6_COPIES|PASS|copies=100 helper=real_shell_v4
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.86s
+

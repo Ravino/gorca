@@ -1,0 +1,19 @@
+=== xtask deps ===
+dependency rules: ok (47 workspace crates, 327 packages)
+environment rule: ok (only gorca-daemon/src/main.rs reads the environment)
+entry rule: ok (only gorca-fuse uses `entry_unmasked`)
+xtask strings: ok (408 literals, 153 allowed)
+legacy rule: ok (no use of a legacy API; no allowlist)
+host feature rule: ok (only gorca-present may enable `gorca-present-ir/host`)
+secret rule: ok (secrecy is asked through NodeSnapshot::is_sensitive / is_secret_entry only)
+rc=0
+=== xtask legacy ===
+legacy rule: ok (no use of a legacy API; no allowlist)
+host feature rule: ok (only gorca-present may enable `gorca-present-ir/host`)
+rc=0
+=== xtask strings ===
+xtask strings: ok (408 literals, 153 allowed)
+rc=0
+=== xtask cutover --check ===
+cutover check: ok (no cut-over surface lacks a passing gate report)
+rc=0

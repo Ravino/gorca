@@ -1,0 +1,8 @@
+manifest.toml
+config/gorca.toml
+config/keymap.toml
+versions.toml
+state/session.toml
+state/counters.toml
+extensions.toml
+journal/gorca.log

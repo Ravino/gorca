@@ -1,0 +1,132 @@
+diff --git a/crates/gorca-core/src/browse/tests/policy_tests.rs b/crates/gorca-core/src/browse/tests/policy_tests.rs
+index 48784d9f..ef4b15e5 100644
+--- a/crates/gorca-core/src/browse/tests/policy_tests.rs
++++ b/crates/gorca-core/src/browse/tests/policy_tests.rs
+@@ -998,3 +998,114 @@ fn a_page_that_re_roles_its_wrapper_as_a_list_gets_no_unmodified_keys() {
+     );
+     assert!(!g.plain.is_empty(), "the Alt chord passes");
+ }
++
++// ---- review probes (2026-10-27, ADR-0032 IP-1/IP-2 review) ---------------------------------
++
++/// R-2: the add-on's policy goes (plugin masked, disabled, reloaded, selector no longer matching)
++/// while the focus and the cursor stay where they are. The mirror change reaches the Reader, but
++/// no grab set restoring Up/Down is published until some gorca command or focus move happens:
++/// the arrows stay with the page although no add-on declares them any more.
++#[test]
++fn probe_r2_a_withdrawn_policy_gives_the_keys_back_on_the_mirror_change() {
++    let (mut r, f) = pass_rig();
++    r.focus(3003);
++    assert!(pass_of(&r).is_some());
++    set_policy(&mut r, &f, 2, None);
++    let fx = r.reader.handle(
++        ReaderMsg::Doc(DocNotice::Changed {
++            doc: DocId(1),
++            rev: 99,
++        }),
++        r.now,
++    );
++    let sets = grab_sets(&fx);
++    assert!(
++        sets.iter().any(holds_up_down) || pass_of(&r).is_none(),
++        "R-2: the policy is gone but the grab set still releases Up/Down: {sets:?}, built {:?}",
++        pass_of(&r).map(|a| a.container)
++    );
++}
++
++/// R-2b: same with `browse.addon_input` switched off by a settings reload while a set is active
++/// (the existing test needs a browse command to observe it).
++#[test]
++fn probe_r2b_addon_input_off_alone_does_not_give_the_keys_back() {
++    let (mut r, _f) = pass_rig();
++    r.focus(3003);
++    assert!(pass_of(&r).is_some());
++    Arc::make_mut(&mut r.reader.cmd.effective)
++        .browse
++        .addon_input = false;
++    // A mirror change is the next thing that happens (no key: the arrows go to the page).
++    let fx = r.reader.handle(
++        ReaderMsg::Doc(DocNotice::Changed {
++            doc: DocId(1),
++            rev: 100,
++        }),
++        r.now,
++    );
++    let sets = grab_sets(&fx);
++    assert!(
++        sets.iter().any(holds_up_down),
++        "R-2b: addon_input is off, Up/Down still released: {sets:?}"
++    );
++}
++
++/// R-3: an editable combo box with its popup list inside a container (or page) that keeps items
++/// in browse mode. Typing in the combo box is focus mode; the page moves the focus to an option of
++/// the popup (aria-activedescendant: Gecko fires focus on the active item) and the add-on rule
++/// turns focus mode off: the arrows and letters are the reader's while the user is in the combo.
++#[test]
++fn probe_r3_an_option_of_an_editable_combo_box_popup_keeps_focus_mode() {
++    let mut combo = src(20, Role::ComboBox, Some(3020));
++    combo.states |= StateSet::FOCUSABLE | StateSet::EDITABLE;
++    combo.name = Some(Arc::from("Search"));
++    let mut opt = src(22, Role::ListItem, Some(3022));
++    opt.states |= StateSet::FOCUSABLE | StateSet::SELECTABLE;
++    opt.name = Some(Arc::from("Suggestion one"));
++    let mut page = list_page();
++    let settled = page.pop().unwrap();
++    page.push(DocDelta::Upsert(vec![
++        block(combo),
++        block(src(21, Role::List, Some(3021))),
++        opt,
++    ]));
++    page.push(kids(1, &[2, 12, 20, 21]));
++    page.push(kids(21, &[22]));
++    page.push(settled);
++    let mut r = rig();
++    r.mirror.apply(
++        SnapshotBatch {
++            nodes: vec![
++                snap(3020, Role::ComboBox, "Search", StateSet::FOCUSABLE | StateSet::EDITABLE),
++                snap(3022, Role::ListItem, "Suggestion one", StateSet::FOCUSABLE),
++            ],
++            ..Default::default()
++        },
++        ApplyOrigin::Push,
++    );
++    let mut f = facts();
++    f.sems.insert(SrcNodeId(20), {
++        let mut e = (*plugin_entry(SemRole::Combobox, true)).clone();
++        e.sem.flags |= gorca_model::sem::SemFlags::EDITABLE;
++        Arc::new(e)
++    });
++    f.sems.insert(SrcNodeId(21), plugin_entry(SemRole::Listbox, false));
++    f.sems.insert(SrcNodeId(22), plugin_entry(SemRole::Option, true));
++    install_chat_list(&mut r, &f, &[], page);
++    // Without a rule: combo -> focus mode, option -> focus mode (today's behaviour).
++    r.focus(3020);
++    assert!(in_focus_mode(&r), "{:?}", r.mode());
++    r.focus(3022);
++    assert!(in_focus_mode(&r), "baseline: {:?}", r.mode());
++    // A page-wide `items = "browse"` row (a messenger plugin marking the whole app).
++    set_policy(&mut r, &f, 1, Some(policy(ItemFocus::Browse)));
++    r.focus(3020);
++    assert!(in_focus_mode(&r), "{:?}", r.mode());
++    r.focus(3022);
++    assert!(
++        in_focus_mode(&r),
++        "R-3: the active option of an editable combo box left focus mode: {:?}",
++        r.mode()
++    );
++}
+diff --git a/crates/gorca-speech-ssip/src/lower.rs b/crates/gorca-speech-ssip/src/lower.rs
+index 08a87c68..64b51cf4 100644
+--- a/crates/gorca-speech-ssip/src/lower.rs
++++ b/crates/gorca-speech-ssip/src/lower.rs
+@@ -41,6 +41,8 @@ pub fn ssip_icon(cue: CueId) -> &'static str {
+     match cue {
+         CueId::Boundary => "percussion-12.wav",
+         CueId::Busy => "cembalo-10.wav",
++        CueId::AddonKeysOn => "pisk-up.wav",
++        CueId::AddonKeysOff => "pisk-down.wav",
+     }
+ }
+ 

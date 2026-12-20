@@ -1,0 +1,64 @@
+   Compiling gorca-daemon v0.0.0 (<repo>/crates/gorca-daemon)
+    Finished `test` profile [unoptimized] target(s) in 13.50s
+     Running tests/plugin_local.rs (/tmp/r8-engineer-target/debug/deps/plugin_local-f7f1f3b71bd3ff59)
+
+running 8 tests
+test g13_a_component_that_does_not_link_is_incompatible_with_no_strike ... ok
+built gorca.telegram-web
+pins: <repo>/plugins/pins.txt
+test g5_a_trusted_package_is_active_and_its_fact_is_tainted_and_attributed ... ok
+test local_states_follow_the_trust_record_while_running ... ok
+test g4_an_untrusted_package_is_found_and_never_compiled ... ok
+test g7_the_origin_matrix ... ok
+test g10_identity_application_scopes_and_the_trust_file ... ok
+test g6_every_file_is_pinned_and_a_change_stops_the_package ... ok
+test g14_fresh_instance_per_call_and_the_per_scope_cap ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.22s
+
+     Running tests/plugin_local_logs.rs (/tmp/r8-engineer-target/debug/deps/plugin_local_logs-d024b51bf495e5d3)
+
+running 1 test
+test g11_no_marker_reaches_a_log ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.02s
+
+     Running tests/plugin_runtime.rs (/tmp/r8-engineer-target/debug/deps/plugin_runtime-209948bf7e7469ff)
+
+running 18 tests
+test live_tree_probe ... ignored, needs GORCA_LIVE_TREE
+built gorca.telegram-web
+pins: <repo>/plugins/pins.txt
+test a_manifest_v1_package_is_refused ... ok
+test a_tampered_first_party_package_is_refused_and_a_trusted_copy_is_tainted ... FAILED
+test an_untrusted_package_is_not_loaded ... ok
+test the_telegram_manifest_groups_the_chat_header_before_the_message_pane ... ok
+test a_gecko_flattened_message_title_is_the_sender_link ... ok
+test web_k_in_chromium_is_named_from_its_bare_text_leaves ... ok
+test an_unverified_identity_or_another_site_gets_no_plugin ... ok
+test the_rows_the_real_source_delivered_for_live_web_a_are_named_and_the_messages_are_list_items ... ok
+test the_live_web_a_row_with_a_hashed_badge_class_gets_its_unread_count ... ok
+test the_chat_list_gets_names_only_and_no_list_or_landmark_structure ... ok
+test the_real_plugin_names_a_web_a_chat_row_without_initials_and_says_unread ... ok
+test the_sender_name_and_an_at_mention_are_links_and_a_real_link_is_left_alone ... ok
+test a_first_party_pin_covers_every_file_of_the_package ... ok
+test the_open_chat_gets_a_message_list_headings_and_described_own_messages ... ok
+test a_change_of_the_badge_rederives_once_and_an_unrelated_row_does_not ... ok
+test a_long_busy_chat_list_derives_without_faults_and_without_duplicate_facts ... ok
+test web_k_name_is_not_doubled_and_web_a_messages_get_the_listitem_role ... ok
+
+failures:
+
+---- a_tampered_first_party_package_is_refused_and_a_trusted_copy_is_tainted stdout ----
+
+thread 'a_tampered_first_party_package_is_refused_and_a_trusted_copy_is_tainted' (908914) panicked at crates/gorca-daemon/tests/util/mod.rs:167:33:
+inspect: Manifest("vgroup.span.until.stop names no [[selector]] id 20")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_tampered_first_party_package_is_refused_and_a_trusted_copy_is_tainted
+
+test result: FAILED. 16 passed; 1 failed; 1 ignored; 0 measured; 0 filtered out; finished in 2.89s
+
+error: test failed, to rerun pass `-p gorca-daemon --test plugin_runtime`

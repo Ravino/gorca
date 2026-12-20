@@ -1,0 +1,139 @@
+   Compiling gorca-model v0.0.0 (/tmp/block4-src/crates/gorca-model)
+   Compiling tokio v1.53.2
+   Compiling crypto-common v0.1.7
+   Compiling gorca-ext-api v0.0.0 (/tmp/block4-src/crates/gorca-ext-api)
+   Compiling rustix v1.1.6
+   Compiling wasmtime v49.0.3
+   Compiling digest v0.10.7
+   Compiling sha2 v0.10.9
+   Compiling ext-test v0.0.0 (/tmp/block4-src/extensions/ext-test)
+   Compiling ext-vte v0.0.0 (/tmp/block4-src/extensions/ext-vte)
+   Compiling ext-gnome-shell v0.0.0 (/tmp/block4-src/extensions/ext-gnome-shell)
+   Compiling cranelift-codegen v0.136.3
+   Compiling wasmtime-environ v49.0.3
+   Compiling gorca-fuse v0.0.0 (/tmp/block4-src/crates/gorca-fuse)
+   Compiling gorca-present-ir v0.0.0 (/tmp/block4-src/crates/gorca-present-ir)
+   Compiling gorca-text v0.0.0 (/tmp/block4-src/crates/gorca-text)
+   Compiling gorca-doc v0.0.0 (/tmp/block4-src/crates/gorca-doc)
+   Compiling gorca-present v0.0.0 (/tmp/block4-src/crates/gorca-present)
+   Compiling gorca-fact-api v0.0.0 (/tmp/block4-src/crates/gorca-fact-api)
+   Compiling memfd v0.6.6
+   Compiling tokio-util v0.7.20
+   Compiling gorca-rt v0.0.0 (/tmp/block4-src/crates/gorca-rt)
+   Compiling gorca-ingress v0.0.0 (/tmp/block4-src/crates/gorca-ingress)
+   Compiling gorca-output-api v0.0.0 (/tmp/block4-src/crates/gorca-output-api)
+   Compiling gorca-doc-source-api v0.0.0 (/tmp/block4-src/crates/gorca-doc-source-api)
+   Compiling gorca-input-api v0.0.0 (/tmp/block4-src/crates/gorca-input-api)
+   Compiling gorca-speech v0.0.0 (/tmp/block4-src/crates/gorca-speech)
+   Compiling gorca-connector-api v0.0.0 (/tmp/block4-src/crates/gorca-connector-api)
+   Compiling gorca-mirror v0.0.0 (/tmp/block4-src/crates/gorca-mirror)
+   Compiling gorca-testkit v0.0.0 (/tmp/block4-src/crates/gorca-testkit)
+   Compiling gorca-core v0.0.0 (/tmp/block4-src/crates/gorca-core)
+   Compiling wasmtime-internal-unwinder v49.0.3
+   Compiling cranelift-native v0.136.3
+   Compiling cranelift-frontend v0.136.3
+   Compiling wasmtime-internal-cranelift v49.0.3
+   Compiling gorca-ext-host v0.0.0 (/tmp/block4-src/crates/gorca-ext-host)
+    Finished `test` profile [unoptimized] target(s) in 25.80s
+     Running unittests src/lib.rs (/tmp/reviewer-block4-target/debug/deps/gorca_ext_host-6f2029ebf507f7ec)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 31 filtered out; finished in 0.00s
+
+     Running tests/backstop.rs (/tmp/reviewer-block4-target/debug/deps/backstop-207b552453f8b27a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests/core_path.rs (/tmp/reviewer-block4-target/debug/deps/core_path-bde632d248cf296f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/ext.rs (/tmp/reviewer-block4-target/debug/deps/ext-c537a27f69d48511)
+
+running 1 test
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.26
+   Compiling serde_core v1.0.229
+   Compiling foldhash v0.1.5
+   Compiling hashbrown v0.17.1
+   Compiling wasmparser v0.239.0
+   Compiling equivalent v1.0.2
+   Compiling anyhow v1.0.104
+   Compiling semver v1.0.28
+   Compiling hashbrown v0.15.5
+   Compiling bitflags v2.13.2
+   Compiling zmij v1.0.23
+   Compiling serde_json v1.0.154
+   Compiling serde v1.0.229
+   Compiling itoa v1.0.18
+   Compiling prettyplease v0.2.37
+   Compiling memchr v2.8.3
+   Compiling wasm-encoder v0.239.0
+   Compiling log v0.4.34
+   Compiling leb128fmt v0.1.0
+   Compiling unicode-xid v0.2.6
+   Compiling id-arena v2.3.0
+   Compiling futures-core v0.3.34
+   Compiling futures-sink v0.3.34
+   Compiling pin-project-lite v0.2.17
+   Compiling syn v3.0.8
+   Compiling futures-channel v0.3.34
+   Compiling syn v2.0.119
+   Compiling wit-bindgen-rust v0.46.0
+   Compiling futures-io v0.3.34
+   Compiling heck v0.5.0
+   Compiling slab v0.4.12
+   Compiling futures-task v0.3.34
+   Compiling wit-bindgen-rust-macro v0.46.0
+   Compiling thiserror v2.0.21
+   Compiling gorca-i18n v0.0.0 (/tmp/block4-src/crates/gorca-i18n)
+   Compiling wit-bindgen v0.46.0
+   Compiling once_cell v1.21.4
+   Compiling indexmap v2.14.2
+   Compiling serde_derive v1.0.229
+   Compiling futures-macro v0.3.34
+   Compiling thiserror-impl v2.0.21
+   Compiling futures-util v0.3.34
+   Compiling futures-executor v0.3.34
+   Compiling futures v0.3.34
+   Compiling wit-parser v0.239.0
+   Compiling wasm-metadata v0.239.0
+   Compiling wit-bindgen-core v0.46.0
+   Compiling wit-component v0.239.0
+   Compiling gorca-ext-api v0.0.0 (/tmp/block4-src/crates/gorca-ext-api)
+   Compiling ext-test v0.0.0 (/tmp/block4-src/extensions/ext-test)
+    Finished `release` profile [optimized + debuginfo] target(s) in 13.01s
+test the_test_trap_knob_traps_three_wasm_calls_and_disables_in_process ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 13.31s
+
+     Running tests/fuzz.rs (/tmp/reviewer-block4-target/debug/deps/fuzz-f4f14a70e1770754)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests/hostile.rs (/tmp/reviewer-block4-target/debug/deps/hostile-732123cbf31a8023)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/shipped.rs (/tmp/reviewer-block4-target/debug/deps/shipped-74c2a14aa8aa3b66)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/term.rs (/tmp/reviewer-block4-target/debug/deps/term-bec4510767a6079f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+

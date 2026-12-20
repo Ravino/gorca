@@ -1,0 +1,75 @@
+== private session ==
+GORCA_HARNESS_DIR=/tmp/gorca-h.Ce10Jd
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.Ce10Jd/run/bus
+DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/gorca-h.Ce10Jd/run/system-bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.Ce10Jd/run/at-spi/bus,guid=4b239e4a08f245531e338c9b6b27283b
+GORCA_A11Y_BUS_ADDRESS=unix:path=/tmp/gorca-h.Ce10Jd/run/at-spi/bus,guid=4b239e4a08f245531e338c9b6b27283b
+XDG_RUNTIME_DIR=/tmp/gorca-h.Ce10Jd/run
+HOME=/tmp/gorca-h.Ce10Jd/home
+TMPDIR=/tmp/gorca-h.Ce10Jd/tmp
+WAYLAND_DISPLAY=gorca-wl-959975-17357
+GORCA_SHELL_PID=960072
+GORCA_SHELL_LOG=/tmp/gorca-h.Ce10Jd/log/shell.log
+== private shell world ==
+load=4.90 5.11 4.43 13/2826 960716
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.Ce10Jd/run/bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.Ce10Jd/run/at-spi/bus,guid=4b239e4a08f245531e338c9b6b27283b
+XDG_RUNTIME_DIR=/tmp/gorca-h.Ce10Jd/run
+WAYLAND_DISPLAY=gorca-wl-959975-17357
+GORCA_SHELL_PID=960072
+GORCA_SHELL_LOG=/tmp/gorca-h.Ce10Jd/log/shell.log
+GORCA_HARNESS_DIR=/tmp/gorca-h.Ce10Jd
+GORCA_M7_CBUS=unix:path=/tmp/gorca-h.Ce10Jd/run/bus
+FOCUS_BEFORE '""'
+CLICK_FIXED True focus= '"Parity gtk4"' windows= "[{\"t\":\"Parity gtk4\",\"app\":\"pw.parity.gtk4\",\"f\":true}]"
+KEY object.current (gkey KP5) spoken= ['Name entry, edit, alpha bravo', 'Name entry, edit, alpha bravo', 'Parity gtk4'] first_ms= 19
+KEY mode_next (gkey KP7) spoken= ['Name entry, edit, alpha bravo'] first_ms= 43
+KEY object.current after mode_next spoken= ['Name entry, edit, alpha bravo'] first_ms= 43
+KEY text cur_line (plain KP8) spoken= ['Name entry edit alpha bravo'] first_ms= 2
+KEY text next_line (plain KP9) spoken= ['Bottom'] first_ms= 2
+KEY object.next_in_flow (gkey KP3) spoken= ['Notes text, edit'] first_ms= 46
+KEY notes cur_line (plain KP8) spoken= ['Notes text edit'] first_ms= 3
+KEY mode_next Object->Screen spoken= ['Notes text, edit'] first_ms= 56
+KEY screen cur_line spoken= ['Notes text edit'] first_ms= 2
+KEY say_all plain KP_ADD spoken= ['plus'] first_ms= 3
+KEY read_window gkey B spoken= [] first_ms= None
+KEY object.next_in_flow x1 to Activate me spoken= ['Notes text, edit'] first_ms= 45
+KEY object.next_in_flow x2 to Activate me spoken= ['Activate me, button'] first_ms= 43
+KEY review.activate gkey KP_ENTER spoken= [] first_ms= None
+ATSPI_APPS ['gnome-shell', 'ibus-extension-gtk3', 'python3']
+ATSPI_COUNT 22
+NODE 3 text 'Name entry' path= /pw/parity/gtk4/a11y/8ec822b0_7007_495c_bca5_c86ff84fc4db ifaces= ['Accessible', 'Action', 'Component', 'EditableText', 'Text']
+NODE 3 text 'Notes text' path= /pw/parity/gtk4/a11y/6daf4ea7_b21e_470c_a40f_205d7dfc9d58 ifaces= ['Accessible', 'Action', 'Component', 'EditableText', 'Text']
+NODE 3 button 'Activate me' path= /pw/parity/gtk4/a11y/700c1a62_3741_4d72_befc_95fd2b7582d1 ifaces= ['Accessible', 'Action', 'Component']
+NODE 4 label 'Activate me' path= /pw/parity/gtk4/a11y/3ffde3af_98f7_4ef6_aec1_95fc2b4f95f9 ifaces= ['Accessible', 'Action', 'Component', 'Text']
+NODE 7 button 'Close' path= /pw/parity/gtk4/a11y/ad168b57_abe3_4fca_930f_b69fb0a84a55 ifaces= ['Accessible', 'Action', 'Component']
+TEXT_NODE {'name': 'Name entry', 'text': '', 'gso0_err': "AttributeError: module 'pyatspi' has no attribute 'TEXT_BOUNDARY_LINE'"}
+TEXT_NODE {'name': 'Notes text', 'text': 'alpha bravo\ncharlie delta\necho foxtrot\n', 'gso0_err': "AttributeError: module 'pyatspi' has no attribute 'TEXT_BOUNDARY_LINE'"}
+A11Y_NAMES [':1.7', ':1.3', ':1.8', ':1.9', ':1.5', ':1.1', ':1.6', ':1.2']
+RAW_GSO_ERR :1.7 /pw/parity/gtk4/a11y/6daf4ea7_b21e_470c_a40f_205d7dfc9d58 g-io-error-quark: Timeout was reached (24)
+RAW_GSO_OK :1.8 /pw/parity/gtk4/a11y/6daf4ea7_b21e_470c_a40f_205d7dfc9d58 ('alpha bravo', 0, 11)
+RAW_GSO_ERR :1.9 /pw/parity/gtk4/a11y/6daf4ea7_b21e_470c_a40f_205d7dfc9d58 g-io-error-quark: Timeout was reached (24)
+RAW_GSO_ERR :1.5 /pw/parity/gtk4/a11y/6daf4ea7_b21e_470c_a40f_205d7dfc9d58 g-io-error-quark: Timeout was reached (24)
+RAW_GSO_ERR :1.6 /pw/parity/gtk4/a11y/6daf4ea7_b21e_470c_a40f_205d7dfc9d58 g-io-error-quark: Timeout was reached (24)
+PATHS ['/pw/parity/gtk4/a11y/8ec822b0_7007_495c_bca5_c86ff84fc4db', '/pw/parity/gtk4/a11y/6daf4ea7_b21e_470c_a40f_205d7dfc9d58']
+APPLOG MESA: warning: Support for this platform is experimental with Xe KMD, bug reports may be ignored.
+CLICK 307719.119892
+
+Exception in thread Thread-2 (serve):
+Traceback (most recent call last):
+  File "/usr/lib/python3.13/threading.py", line 1043, in _bootstrap_inner
+    self.run()
+    ~~~~~~~~^^
+  File "/usr/lib/python3.13/threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/tests/shell/p1_wired.py", line 104, in serve
+    send(b"210 OK STOPPED\r\n")
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/tests/shell/p1_wired.py", line 73, in send
+    f.write(b)
+    ~~~~~~~^^^
+  File "/usr/lib/python3.13/socket.py", line 737, in write
+    return self._sock.send(b)
+           ~~~~~~~~~~~~~~~^^^
+BrokenPipeError: [Errno 32] Broken pipe
