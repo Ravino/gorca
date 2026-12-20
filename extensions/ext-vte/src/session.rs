@@ -152,6 +152,9 @@ pub struct Session {
     /// their redraws split across readings), and whether the newest one is still unanswered.
     vertical_keys: u8,
     vertical_open: bool,
+    /// A completion menu or pager was opened by a complete key and its rows are still below
+    /// the cursor line. Unrelated output or a status bar below the prompt is not a menu.
+    menu_below: bool,
     /// A caret event arrived that the last motion key explains and that has not been read yet
     /// (the screen was changing under it).
     caret_keyed: bool,
@@ -215,6 +218,7 @@ impl Session {
             expect_at: 0,
             vertical_keys: 0,
             vertical_open: false,
+            menu_below: false,
             caret_keyed: false,
             popped: VecDeque::new(),
             erased: VecDeque::new(),
@@ -261,6 +265,7 @@ impl Session {
         self.expect = Expect::None;
         self.vertical_keys = 0;
         self.vertical_open = false;
+        self.menu_below = false;
         self.secret = false;
         self.interrupt_at = None;
         self.quiet = false;
@@ -536,7 +541,7 @@ impl Session {
         }
         let (row, _) = screen.locate(self.caret);
         let cmd = self
-            .command_at(screen, row, "")
+            .command_at(screen, row, "", u32::MAX)
             .unwrap_or_else(|| screen.line(row).trim_end().to_owned());
         self.counters.history_read += 1;
         self.say_command(&cmd, out);
@@ -551,16 +556,27 @@ impl Session {
     }
 
     /// The command being edited on the logical line that ends on `row` of `screen`: the prompt
-    /// is dropped and wrapped rows are joined (VTE shows each row of a wrapped line on its own
-    /// line). `prefix` is the prompt text known from an earlier reading, which finds the first
-    /// row better than the prompt heuristic does.
-    fn command_at(&self, screen: &Screen, row: usize, prefix: &str) -> Option<String> {
+    /// is dropped and continuation rows are kept apart (VTE's `GetText` joins soft-wrapped cells
+    /// of one logical line without a newline; a screen row break is a real line break). Fish
+    /// draws a continuation row indented by the prompt width; that rendering indent is removed.
+    /// `prefix` is the prompt text known from an earlier reading, which finds the first row
+    /// better than the prompt heuristic does.
+    fn command_at(
+        &self,
+        screen: &Screen,
+        row: usize,
+        prefix: &str,
+        caret_col: u32,
+    ) -> Option<String> {
         // VTE trims trailing blanks: a prompt with nothing after it lacks its last space.
         let known = prefix.trim_end();
         let lowest = row.saturating_sub(WRAP_ROWS_MAX);
+        let cols = |i: usize| -> Vec<char> { screen.line(i).chars().collect() };
         for r in (lowest..=row).rev() {
             let line = screen.line(r);
-            let start = if !known.is_empty() && line.starts_with(known) {
+            let start = if !prefix.is_empty() && line.starts_with(prefix) {
+                prefix.chars().count()
+            } else if !known.is_empty() && line.starts_with(known) {
                 known.chars().count()
             } else if known.is_empty() {
                 match self.prompt.end(line) {
@@ -570,15 +586,43 @@ impl Session {
             } else {
                 continue;
             };
-            // Rows above the cursor row belong to the command only when each is a full row
-            // (a wrapped row has the terminal's width; output and older prompts do not).
-            let width = line.chars().count();
-            if (r..row).any(|i| screen.line(i).chars().count() != width) {
-                return None;
-            }
-            let mut cmd: String = line.chars().skip(start).collect();
+            // The command ends at the caret: what lies to its right on the cursor row is not
+            // the command (zsh/fish right prompts are drawn there, padded to the right edge).
+            let cut = |i: usize| -> usize {
+                let len = cols(i).len();
+                if i == row {
+                    len.min(usize::try_from(caret_col).unwrap_or(usize::MAX))
+                } else {
+                    len
+                }
+            };
+            let first = cols(r);
+            let mut cmd: String = first
+                .iter()
+                .skip(start)
+                .take(cut(r).saturating_sub(start))
+                .collect();
+            // Fish draws a continuation row indented to the prompt width (without a continuation
+            // prompt of its own). Restrict the indent strip to a fish-shaped prompt: another
+            // shell's hard-newline command may genuinely start with that many spaces.
+            let fish_prompt = start > 0
+                && first[..start]
+                    .iter()
+                    .collect::<String>()
+                    .trim_end()
+                    .ends_with('>');
             for i in r + 1..=row {
-                cmd.push_str(screen.line(i));
+                let cont = cols(i);
+                let indented =
+                    fish_prompt && cont.len() >= start && cont[..start].iter().all(|&c| c == ' ');
+                let skip = if indented { start } else { 0 };
+                let keep = if indented {
+                    cut(i).saturating_sub(start)
+                } else {
+                    cut(i)
+                };
+                cmd.push('\n');
+                cmd.extend(cont.iter().skip(skip).take(keep).copied());
             }
             // A prompt with nothing after it lost its trailing blank in the earlier reading.
             return Some(cmd.trim().to_owned());
@@ -587,7 +631,7 @@ impl Session {
         if known.is_empty() {
             None
         } else {
-            self.command_at(screen, row, "")
+            self.command_at(screen, row, "", caret_col)
         }
     }
 
@@ -596,6 +640,32 @@ impl Session {
         let line = screen.line(row);
         let pe = self.prompt.end(line).unwrap_or(0);
         line.chars().take(pe as usize).collect()
+    }
+
+    /// A prompt line without the right prompt (zsh `RPROMPT`, fish's right prompt), which the
+    /// shell draws padded to the right edge of the cursor row. When the caret is at the prompt
+    /// (or later, with only the padded or adjacent right prompt behind it), the line ends at
+    /// the caret.
+    fn trim_prompt_right(&self, line: &str, col: u32) -> String {
+        let Some(pe) = self.prompt.end(line) else {
+            return line.to_owned();
+        };
+        let chars: Vec<char> = line.chars().collect();
+        let c = usize::try_from(col).unwrap_or(usize::MAX).min(chars.len());
+        if c < pe as usize || c >= chars.len() {
+            return line.to_owned();
+        }
+        // Padded right prompt (the common case), or one drawn directly against the command
+        // text: a bracketed/braced marker from the caret to the end of the row.
+        let suffix = &chars[c..];
+        let adjacent = suffix.len() >= 2
+            && matches!(suffix[0], '[' | '(' | '{' | '<')
+            && matches!(suffix[suffix.len() - 1], ']' | ')' | '}' | '>')
+            && !suffix.iter().any(|c| c.is_whitespace());
+        if chars[c] == ' ' || adjacent {
+            return chars[..c].iter().collect();
+        }
+        line.to_owned()
     }
 
     /// Held characters whose key never came: text nobody typed, read as such.
@@ -684,6 +754,11 @@ impl Session {
         if !matches!(key, TermKey::LineUp | TermKey::LineDown) {
             self.vertical_keys = 0;
             self.vertical_open = false;
+            // A menu stays open only across the complete and vertical keys that use it; any
+            // other key (typing, Escape, Enter) closes the menu.
+            if !matches!(key, TermKey::Tab) {
+                self.menu_below = false;
+            }
         }
         match key {
             TermKey::Typed(c) => {
@@ -1098,6 +1173,35 @@ impl Session {
                     | Expect::Motion(_)
             );
         let unmatched = df.unmatched();
+        let below_now = rows_below(&new, cl);
+        let below_changed = unmatched.iter().any(|&i| i > cl);
+        if !below_now {
+            self.menu_below = false;
+        } else if exp == Expect::Complete && (below_changed || !rows_below(&self.base, cl)) {
+            // The complete key (Tab) opened candidate rows below the cursor line.
+            self.menu_below = true;
+        } else if self.menu_below
+            && below_changed
+            && !matches!(exp, Expect::Complete | Expect::Vertical)
+        {
+            // Output changed the rows below without a key that uses the menu: it closed or
+            // was never the menu the vertical keys were addressing.
+            self.menu_below = false;
+        }
+        let old_search = screen_has_search(&self.base);
+        let new_search = screen_has_search(&new);
+        if old_search && new_search {
+            // The query characters typed into an incremental search are echoed by its prompt;
+            // they are explained there, not by output that comes later.
+            self.consume_search_query(&new);
+        }
+        let search_only = old_search
+            && new_search
+            && !unmatched.is_empty()
+            && unmatched.iter().all(|&i| {
+                let l = new.line(i);
+                is_search_prompt(l) || is_search_candidate(l) || l.trim().is_empty()
+            });
         // The screen changed under a history key (a recall, or a pager scrolling): the change is
         // its answer, whatever it said, and the key has nothing left to read on its own.
         if !unmatched.is_empty() {
@@ -1119,13 +1223,14 @@ impl Session {
             self.last_row = cl;
             return;
         } else if !unmatched.is_empty()
+            && !search_only
             && exp == Expect::Vertical
             && let Some(cmd) = self.recalled(&new, cl, &df)
         {
             spoke = true;
             self.history_done();
             self.say_command(&cmd, out);
-        } else if !unmatched.is_empty() {
+        } else if !unmatched.is_empty() && !search_only {
             if Self::is_line_edit(&df, &unmatched, cl, editing) {
                 spoke = self.line_edit(&new, cl, &df, &unmatched, exp, out);
             } else if is_repaint(&df, &unmatched) {
@@ -1144,7 +1249,23 @@ impl Session {
                 }
                 let lines: Vec<String> = unmatched
                     .iter()
-                    .map(|&i| new.line(i).trim().to_owned())
+                    .filter_map(|&i| {
+                        let raw = new.line(i);
+                        // A redrawn search prompt or its candidate list is UI, not output.
+                        if is_search_prompt(raw) && old_search {
+                            return None;
+                        }
+                        if is_search_candidate(raw) && new_search {
+                            return None;
+                        }
+                        let text = if i == cl {
+                            self.trim_prompt_right(raw, col)
+                        } else {
+                            raw.to_owned()
+                        };
+                        let t = text.trim();
+                        (!t.is_empty()).then(|| t.to_owned())
+                    })
                     .collect();
                 spoke = self.emit_output(now, lines, out);
             }
@@ -1178,6 +1299,42 @@ impl Session {
         self.base_caret = self.caret;
     }
 
+    /// Consume the typed characters shown in a search prompt's query (zsh `bck-i-search: two_`,
+    /// fish `search: foo`), so they are not mistaken for text that appeared later.
+    fn consume_search_query(&mut self, s: &Screen) {
+        let mut query = String::new();
+        for i in 0..s.line_count() {
+            let t = s.line(i).trim_start();
+            let rest = t
+                .strip_prefix("bck-i-search:")
+                .or_else(|| t.strip_prefix("fwd-i-search:"))
+                .or_else(|| t.strip_prefix("search:"));
+            if let Some(r) = rest {
+                let r = r.trim();
+                let r = r.strip_suffix('_').unwrap_or(r).trim();
+                query.push_str(r);
+            }
+        }
+        if query.is_empty() {
+            return;
+        }
+        let q: Vec<char> = query.chars().collect();
+        let mut qi = 0usize;
+        let mut keep = VecDeque::new();
+        while let Some((c, at)) = self.pending.pop_front() {
+            if let Some(pos) = q
+                .get(qi..)
+                .and_then(|tail| tail.iter().position(|&x| x == c))
+            {
+                qi += pos + 1;
+                self.counters.typed_explained += 1;
+            } else {
+                keep.push_back((c, at));
+            }
+        }
+        self.pending = keep;
+    }
+
     /// A history key's redraw has been read: one fewer is outstanding. When another is still
     /// to come (two quick presses), its redraw is recognised too.
     fn history_done(&mut self) {
@@ -1193,13 +1350,14 @@ impl Session {
     /// command is not the one the last reading showed. Works for commands that wrap onto
     /// several rows and for screens that scrolled under them.
     fn recalled(&self, new: &Screen, cl: usize, df: &Diff) -> Option<String> {
-        if df.bulk {
+        if df.bulk || self.menu_below {
             return None;
         }
-        let (brow, _) = self.base.locate(self.base_caret);
+        let (brow, bcol) = self.base.locate(self.base_caret);
         let prefix = self.prompt_text(&self.base, brow);
-        let old = self.command_at(&self.base, brow, &prefix)?;
-        let cmd = self.command_at(new, cl, &prefix)?;
+        let old = self.command_at(&self.base, brow, &prefix, bcol)?;
+        let (_, col) = new.locate(self.caret);
+        let cmd = self.command_at(new, cl, &prefix, col)?;
         (cmd != old).then_some(cmd)
     }
 
@@ -1227,8 +1385,16 @@ impl Session {
         out: &mut Vec<TermAction>,
     ) -> bool {
         let first = unmatched.first().copied().unwrap_or(cl);
+        let (_, col) = new.locate(self.caret);
+        let (brow, bcol) = self.base.locate(self.base_caret);
         // The rows of the new screen that changed, and the old rows they replace.
-        let new_text = join_rows(new, first..=cl);
+        let mut new_text = String::new();
+        for i in first..=cl {
+            if i > first {
+                new_text.push('\n');
+            }
+            new_text.push_str(new.line(i).trim_end());
+        }
         let mut old_rows: Vec<usize> = (first..=cl)
             .filter_map(|i| df.old_of.get(i).copied().flatten())
             .collect();
@@ -1241,6 +1407,21 @@ impl Session {
         if old_text == new_text {
             return false;
         }
+        // A completion menu or pager opened by a complete key is still below the command line:
+        // Down/Up selected another candidate on that line. Read the candidate, not the whole
+        // command. (Unrelated output or a status row below the prompt is not a menu.)
+        if exp == Expect::Vertical && first == cl && self.menu_below {
+            let word = word_at(new.line(cl), col.saturating_sub(1));
+            self.vertical_open = false;
+            self.vertical_keys = self.vertical_keys.saturating_sub(1);
+            if self.vertical_keys == 0 {
+                self.expect = Expect::None;
+            }
+            if let Some(w) = word {
+                self.say(out, &w, Unit::Word, Urgency::Key);
+                return true;
+            }
+        }
         // History recall: the command now on the line, without the prompt.
         if exp == Expect::Vertical && first == cl {
             let line = new.line(cl);
@@ -1250,14 +1431,31 @@ impl Session {
             self.say_command(&cmd, out);
             return true;
         }
+        let head = old_text
+            .chars()
+            .zip(new_text.chars())
+            .take_while(|(a, b)| a == b)
+            .count();
         let (ins, del) = edit_between(&old_text, &new_text);
         let mut ins: Vec<char> = ins.chars().collect();
         // What the typed characters explain. VTE trims trailing blanks and joins wrapped rows
         // with a newline, so a blank or a newline in front of an echoed character is not text.
+        // A shell without combining-character support renders a typed combining mark as a
+        // literal `<XXXX>` placeholder; the key already said the mark, so its echo is silent.
         let mut k = 0usize;
         while k < ins.len() {
             let c = ins[k];
-            if let Some(pos) = self.popped.iter().position(|&(p, _)| p == c) {
+            if let Some((ph, n)) = placeholder_at(&ins[k..])
+                && let Some(pos) = self
+                    .pending
+                    .iter()
+                    .take(LATE_SCAN)
+                    .position(|&(p, _)| p == ph)
+            {
+                self.pending.drain(..=pos);
+                self.counters.typed_explained += 1;
+                k += n;
+            } else if let Some(pos) = self.popped.iter().position(|&(p, _)| p == c) {
                 // Typed and erased before its echo was read: neither the echo nor the erase is news.
                 self.popped.remove(pos);
                 k += 1;
@@ -1278,7 +1476,21 @@ impl Session {
                 break;
             }
         }
-        ins.drain(..k);
+        // A shell's autosuggestion ghost is drawn after the caret on the command line and is
+        // not input (fish): inserted text that begins at or after the caret on the cursor row
+        // is a suggestion, not an echo to speak.
+        let new_cursor_off = new_text
+            .rfind('\n')
+            .map_or(0, |i| new_text[..=i].chars().count());
+        let after_caret = !ins[k..].contains(&'\n')
+            && (head + k)
+                .checked_sub(new_cursor_off)
+                .is_some_and(|c| c >= col as usize);
+        if after_caret {
+            ins.clear();
+        } else {
+            ins.drain(..k);
+        }
         let caused = if matches!(exp, Expect::None | Expect::Enter) {
             Urgency::Output
         } else {
@@ -1322,6 +1534,17 @@ impl Session {
             return true;
         }
         // Blanks do not count: a trimmed trailing blank is not a deleted character.
+        let del_has_newline = del.contains('\n');
+        let old_cursor_off = old_rows.last().is_some_and(|&o| o == brow).then(|| {
+            old_text
+                .rfind('\n')
+                .map_or(0, |i| old_text[..=i].chars().count())
+        });
+        // Deleted text that lay after the old caret on the cursor row is a suggestion the shell
+        // withdrew, not text the user had.
+        let del_ghost = !del_has_newline
+            && old_cursor_off
+                .is_some_and(|off| head.checked_sub(off).is_some_and(|c| c >= bcol as usize));
         let mut del: Vec<char> = del.chars().filter(|c| *c != '\n').collect();
         // What BackSpace and Delete removed was said by their keys.
         self.erased
@@ -1332,7 +1555,8 @@ impl Session {
             }
         }
         let del: String = del.into_iter().collect();
-        if exp != Expect::Erase
+        if !del_ghost
+            && exp != Expect::Erase
             && del.chars().filter(|c| !c.is_whitespace()).count() >= 2
             && !self.secret
         {
@@ -1393,7 +1617,19 @@ impl Session {
                     .filter(|w| !w.is_empty())
             }
             Unit::Line | Unit::Text => word_at(line, col),
-            Unit::Char => line.chars().nth(col as usize).map(String::from),
+            Unit::Char => {
+                let chars: Vec<char> = line.chars().collect();
+                let at = col as usize;
+                if at < chars.len() && placeholder_at(&chars[at..]).is_some() {
+                    // A shell without combining-character support drew a combining mark as
+                    // `<XXXX>`; reading its base character crosses the same cluster.
+                    at.checked_sub(1)
+                        .and_then(|i| chars.get(i))
+                        .map(std::string::ToString::to_string)
+                } else {
+                    chars.get(at).map(std::string::ToString::to_string)
+                }
+            }
         };
         match (text, unit) {
             (Some(t), Unit::Char) => self.say(out, &t, Unit::Char, Urgency::Key),
@@ -1415,7 +1651,14 @@ impl Session {
     }
 
     fn say_line(&self, s: &Screen, row: usize, out: &mut Vec<TermAction>) {
-        let line = s.line(row).trim_end();
+        let (crow, col) = s.locate(self.caret);
+        let mut line = s.line(row);
+        let trailing;
+        if row == crow {
+            trailing = self.trim_prompt_right(line, col);
+            line = &trailing;
+        }
+        let line = line.trim_end();
         if line.trim().is_empty() {
             self.say(out, &crate::blank(), Unit::Text, Urgency::Queued);
         } else {
@@ -1536,16 +1779,364 @@ fn is_repaint(df: &Diff, unmatched: &[usize]) -> bool {
     runs >= 3
 }
 
-/// Rows `r` of `s` with trailing blanks trimmed, joined by newlines.
-fn join_rows(s: &Screen, r: std::ops::RangeInclusive<usize>) -> String {
-    let mut t = String::new();
-    for i in r.clone() {
-        if i > *r.start() {
-            t.push('\n');
-        }
-        t.push_str(s.line(i).trim_end());
+/// Is there any non-blank row below `row`? Used together with the session's `menu_below` flag:
+/// only rows opened by a complete key count as a menu, never a status bar or background output.
+fn rows_below(s: &Screen, row: usize) -> bool {
+    (row + 1..s.line_count()).any(|r| !s.line(r).trim().is_empty())
+}
+
+/// A typed combining character that the shell drew as a literal `<XXXX>` placeholder (zsh
+/// without `COMBINING_CHARS`). Returns the character and the placeholder's length in scalars.
+/// Only Unicode combining marks (Mn/Mc/Me) are placeholders; literal `<00b0>` or `<0020>` text
+/// keeps being read as written.
+fn placeholder_at(chars: &[char]) -> Option<(char, usize)> {
+    if chars.first() != Some(&'<') {
+        return None;
     }
-    t
+    let close = chars.iter().skip(1).take(9).position(|&c| c == '>')? + 1;
+    if close < 2 {
+        return None;
+    }
+    let hex: String = chars.get(1..close)?.iter().collect();
+    let cp = u32::from_str_radix(&hex, 16).ok()?;
+    let ch = char::from_u32(cp).filter(|&c| is_combining_mark(c))?;
+    Some((ch, close + 1))
+}
+
+/// Unicode general categories Mn, Mc and Me (combining marks). Generated from Unicode data;
+/// a palette of the ranges a terminal can echo as `<XXXX>`.
+fn is_combining_mark(c: char) -> bool {
+    matches!(
+        c as u32,
+        0x0300..=0x036F
+            | 0x0483..=0x0489
+            | 0x0591..=0x05BD
+            | 0x05BF
+            | 0x05C1..=0x05C2
+            | 0x05C4..=0x05C5
+            | 0x05C7
+            | 0x0610..=0x061A
+            | 0x064B..=0x065F
+            | 0x0670
+            | 0x06D6..=0x06DC
+            | 0x06DF..=0x06E4
+            | 0x06E7..=0x06E8
+            | 0x06EA..=0x06ED
+            | 0x0711
+            | 0x0730..=0x074A
+            | 0x07A6..=0x07B0
+            | 0x07EB..=0x07F3
+            | 0x07FD
+            | 0x0816..=0x0819
+            | 0x081B..=0x0823
+            | 0x0825..=0x0827
+            | 0x0829..=0x082D
+            | 0x0859..=0x085B
+            | 0x0898..=0x089F
+            | 0x08CA..=0x08E1
+            | 0x08E3..=0x0903
+            | 0x093A..=0x093C
+            | 0x093E..=0x094F
+            | 0x0951..=0x0957
+            | 0x0962..=0x0963
+            | 0x0981..=0x0983
+            | 0x09BC
+            | 0x09BE..=0x09C4
+            | 0x09C7..=0x09C8
+            | 0x09CB..=0x09CD
+            | 0x09D7
+            | 0x09E2..=0x09E3
+            | 0x09FE
+            | 0x0A01..=0x0A03
+            | 0x0A3C
+            | 0x0A3E..=0x0A42
+            | 0x0A47..=0x0A48
+            | 0x0A4B..=0x0A4D
+            | 0x0A51
+            | 0x0A70..=0x0A71
+            | 0x0A75
+            | 0x0A81..=0x0A83
+            | 0x0ABC
+            | 0x0ABE..=0x0AC5
+            | 0x0AC7..=0x0AC9
+            | 0x0ACB..=0x0ACD
+            | 0x0AE2..=0x0AE3
+            | 0x0AFA..=0x0AFF
+            | 0x0B01..=0x0B03
+            | 0x0B3C
+            | 0x0B3E..=0x0B44
+            | 0x0B47..=0x0B48
+            | 0x0B4B..=0x0B4D
+            | 0x0B55..=0x0B57
+            | 0x0B62..=0x0B63
+            | 0x0B82
+            | 0x0BBE..=0x0BC2
+            | 0x0BC6..=0x0BC8
+            | 0x0BCA..=0x0BCD
+            | 0x0BD7
+            | 0x0C00..=0x0C04
+            | 0x0C3C
+            | 0x0C3E..=0x0C44
+            | 0x0C46..=0x0C48
+            | 0x0C4A..=0x0C4D
+            | 0x0C55..=0x0C56
+            | 0x0C62..=0x0C63
+            | 0x0C81..=0x0C83
+            | 0x0CBC
+            | 0x0CBE..=0x0CC4
+            | 0x0CC6..=0x0CC8
+            | 0x0CCA..=0x0CCD
+            | 0x0CD5..=0x0CD6
+            | 0x0CE2..=0x0CE3
+            | 0x0CF3
+            | 0x0D00..=0x0D03
+            | 0x0D3B..=0x0D3C
+            | 0x0D3E..=0x0D44
+            | 0x0D46..=0x0D48
+            | 0x0D4A..=0x0D4D
+            | 0x0D57
+            | 0x0D62..=0x0D63
+            | 0x0D81..=0x0D83
+            | 0x0DCA
+            | 0x0DCF..=0x0DD4
+            | 0x0DD6
+            | 0x0DD8..=0x0DDF
+            | 0x0DF2..=0x0DF3
+            | 0x0E31
+            | 0x0E34..=0x0E3A
+            | 0x0E47..=0x0E4E
+            | 0x0EB1
+            | 0x0EB4..=0x0EBC
+            | 0x0EC8..=0x0ECE
+            | 0x0F18..=0x0F19
+            | 0x0F35
+            | 0x0F37
+            | 0x0F39
+            | 0x0F3E..=0x0F3F
+            | 0x0F71..=0x0F84
+            | 0x0F86..=0x0F87
+            | 0x0F8D..=0x0F97
+            | 0x0F99..=0x0FBC
+            | 0x0FC6
+            | 0x102B..=0x103E
+            | 0x1056..=0x1059
+            | 0x105E..=0x1060
+            | 0x1062..=0x1064
+            | 0x1067..=0x106D
+            | 0x1071..=0x1074
+            | 0x1082..=0x108D
+            | 0x108F
+            | 0x109A..=0x109D
+            | 0x135D..=0x135F
+            | 0x1712..=0x1715
+            | 0x1732..=0x1734
+            | 0x1752..=0x1753
+            | 0x1772..=0x1773
+            | 0x17B4..=0x17D3
+            | 0x17DD
+            | 0x180B..=0x180D
+            | 0x180F
+            | 0x1885..=0x1886
+            | 0x18A9
+            | 0x1920..=0x192B
+            | 0x1930..=0x193B
+            | 0x1A17..=0x1A1B
+            | 0x1A55..=0x1A5E
+            | 0x1A60..=0x1A7C
+            | 0x1A7F
+            | 0x1AB0..=0x1ACE
+            | 0x1B00..=0x1B04
+            | 0x1B34..=0x1B44
+            | 0x1B6B..=0x1B73
+            | 0x1B80..=0x1B82
+            | 0x1BA1..=0x1BAD
+            | 0x1BE6..=0x1BF3
+            | 0x1C24..=0x1C37
+            | 0x1CD0..=0x1CD2
+            | 0x1CD4..=0x1CE8
+            | 0x1CED
+            | 0x1CF4
+            | 0x1CF7..=0x1CF9
+            | 0x1DC0..=0x1DFF
+            | 0x20D0..=0x20F0
+            | 0x2CEF..=0x2CF1
+            | 0x2D7F
+            | 0x2DE0..=0x2DFF
+            | 0x302A..=0x302F
+            | 0x3099..=0x309A
+            | 0xA66F..=0xA672
+            | 0xA674..=0xA67D
+            | 0xA69E..=0xA69F
+            | 0xA6F0..=0xA6F1
+            | 0xA802
+            | 0xA806
+            | 0xA80B
+            | 0xA823..=0xA827
+            | 0xA82C
+            | 0xA880..=0xA881
+            | 0xA8B4..=0xA8C5
+            | 0xA8E0..=0xA8F1
+            | 0xA8FF
+            | 0xA926..=0xA92D
+            | 0xA947..=0xA953
+            | 0xA980..=0xA983
+            | 0xA9B3..=0xA9C0
+            | 0xA9E5
+            | 0xAA29..=0xAA36
+            | 0xAA43
+            | 0xAA4C..=0xAA4D
+            | 0xAA7B..=0xAA7D
+            | 0xAAB0
+            | 0xAAB2..=0xAAB4
+            | 0xAAB7..=0xAAB8
+            | 0xAABE..=0xAABF
+            | 0xAAC1
+            | 0xAAEB..=0xAAEF
+            | 0xAAF5..=0xAAF6
+            | 0xABE3..=0xABEA
+            | 0xABEC..=0xABED
+            | 0xFB1E
+            | 0xFE00..=0xFE0F
+            | 0xFE20..=0xFE2F
+            | 0x101FD
+            | 0x102E0
+            | 0x10376..=0x1037A
+            | 0x10A01..=0x10A03
+            | 0x10A05..=0x10A06
+            | 0x10A0C..=0x10A0F
+            | 0x10A38..=0x10A3A
+            | 0x10A3F
+            | 0x10AE5..=0x10AE6
+            | 0x10D24..=0x10D27
+            | 0x10EAB..=0x10EAC
+            | 0x10EFD..=0x10EFF
+            | 0x10F46..=0x10F50
+            | 0x10F82..=0x10F85
+            | 0x11000..=0x11002
+            | 0x11038..=0x11046
+            | 0x11070
+            | 0x11073..=0x11074
+            | 0x1107F..=0x11082
+            | 0x110B0..=0x110BA
+            | 0x110C2
+            | 0x11100..=0x11102
+            | 0x11127..=0x11134
+            | 0x11145..=0x11146
+            | 0x11173
+            | 0x11180..=0x11182
+            | 0x111B3..=0x111C0
+            | 0x111C9..=0x111CC
+            | 0x111CE..=0x111CF
+            | 0x1122C..=0x11237
+            | 0x1123E
+            | 0x11241
+            | 0x112DF..=0x112EA
+            | 0x11300..=0x11303
+            | 0x1133B..=0x1133C
+            | 0x1133E..=0x11344
+            | 0x11347..=0x11348
+            | 0x1134B..=0x1134D
+            | 0x11357
+            | 0x11362..=0x11363
+            | 0x11366..=0x1136C
+            | 0x11370..=0x11374
+            | 0x11435..=0x11446
+            | 0x1145E
+            | 0x114B0..=0x114C3
+            | 0x115AF..=0x115B5
+            | 0x115B8..=0x115C0
+            | 0x115DC..=0x115DD
+            | 0x11630..=0x11640
+            | 0x116AB..=0x116B7
+            | 0x1171D..=0x1172B
+            | 0x1182C..=0x1183A
+            | 0x11930..=0x11935
+            | 0x11937..=0x11938
+            | 0x1193B..=0x1193E
+            | 0x11940
+            | 0x11942..=0x11943
+            | 0x119D1..=0x119D7
+            | 0x119DA..=0x119E0
+            | 0x119E4
+            | 0x11A01..=0x11A0A
+            | 0x11A33..=0x11A39
+            | 0x11A3B..=0x11A3E
+            | 0x11A47
+            | 0x11A51..=0x11A5B
+            | 0x11A8A..=0x11A99
+            | 0x11C2F..=0x11C36
+            | 0x11C38..=0x11C3F
+            | 0x11C92..=0x11CA7
+            | 0x11CA9..=0x11CB6
+            | 0x11D31..=0x11D36
+            | 0x11D3A
+            | 0x11D3C..=0x11D3D
+            | 0x11D3F..=0x11D45
+            | 0x11D47
+            | 0x11D8A..=0x11D8E
+            | 0x11D90..=0x11D91
+            | 0x11D93..=0x11D97
+            | 0x11EF3..=0x11EF6
+            | 0x11F00..=0x11F01
+            | 0x11F03
+            | 0x11F34..=0x11F3A
+            | 0x11F3E..=0x11F42
+            | 0x13440
+            | 0x13447..=0x13455
+            | 0x16AF0..=0x16AF4
+            | 0x16B30..=0x16B36
+            | 0x16F4F
+            | 0x16F51..=0x16F87
+            | 0x16F8F..=0x16F92
+            | 0x16FE4
+            | 0x16FF0..=0x16FF1
+            | 0x1BC9D..=0x1BC9E
+            | 0x1CF00..=0x1CF2D
+            | 0x1CF30..=0x1CF46
+            | 0x1D165..=0x1D169
+            | 0x1D16D..=0x1D172
+            | 0x1D17B..=0x1D182
+            | 0x1D185..=0x1D18B
+            | 0x1D1AA..=0x1D1AD
+            | 0x1D242..=0x1D244
+            | 0x1DA00..=0x1DA36
+            | 0x1DA3B..=0x1DA6C
+            | 0x1DA75
+            | 0x1DA84
+            | 0x1DA9B..=0x1DA9F
+            | 0x1DAA1..=0x1DAAF
+            | 0x1E000..=0x1E006
+            | 0x1E008..=0x1E018
+            | 0x1E01B..=0x1E021
+            | 0x1E023..=0x1E024
+            | 0x1E026..=0x1E02A
+            | 0x1E08F
+            | 0x1E130..=0x1E136
+            | 0x1E2AE
+            | 0x1E2EC..=0x1E2EF
+            | 0x1E4EC..=0x1E4EF
+            | 0x1E8D0..=0x1E8D6
+            | 0x1E944..=0x1E94A
+            | 0xE0100..=0xE01EF
+    )
+}
+
+/// A shell's incremental-search prompt (`bck-i-search: ...`, fish `search: ...`).
+fn is_search_prompt(line: &str) -> bool {
+    let t = line.trim_start();
+    t.starts_with("bck-i-search:")
+        || t.starts_with("fwd-i-search:")
+        || t.starts_with("i-search:")
+        || t.starts_with("search: ")
+}
+
+/// A fish search candidate row (`► ...`).
+fn is_search_candidate(line: &str) -> bool {
+    line.trim_start().starts_with('►')
+}
+
+fn screen_has_search(s: &Screen) -> bool {
+    (0..s.line_count()).any(|i| is_search_prompt(s.line(i)))
 }
 
 /// What was inserted and what was deleted between `old` and `new`: the common head and tail go.
