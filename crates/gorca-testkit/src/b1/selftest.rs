@@ -146,6 +146,11 @@ mod walk_gates {
         assert_eq!(m.metrics["B1-LOST@walk"], 0.0);
         assert!(m.metrics["B1-HIT.revisit"] >= 0.95, "{:?}", m.metrics);
         assert_eq!(m.metrics["B1-L3.lost"], 0.0);
+        assert!(
+            m.metrics["B1-L4.announce"] <= 500.0,
+            "L4 announce: {:?}",
+            m.metrics.get("B1-L4.announce")
+        );
         assert!(m.info["focus_presentations"] > 1000.0);
     }
 
