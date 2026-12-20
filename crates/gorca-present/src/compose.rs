@@ -25,10 +25,38 @@ use crate::roles::{Class, native_role};
 /// Rule row of the native focus utterance.
 pub const ROW_NATIVE_FOCUS: RowId = RowId(1);
 
-/// Interim report-flag set (ADR-0016 adopts it unchanged). Slice 1 has no verbosity bits in use;
-/// the type exists so `compose` has its final signature.
+/// Report-flag set of one effective snapshot (ADR-0016; ADR-0028 §2.2.1 bits).
+///
+/// Bits: `0..=1` actions hint (`0` word, `1` cue, `2` off), bit `2` virtual buttons off,
+/// `3..=4` destructive warning (`0` full, `1` brief, `2` cue). Zero is the default bundle.
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
 pub struct ReportFlags(pub u32);
+
+impl ReportFlags {
+    /// True when the "has actions" hint is spoken as a word field.
+    #[must_use]
+    pub const fn actions_hint_word(self) -> bool {
+        self.0.trailing_zeros() >= 2
+    }
+
+    /// True when the hint is a cue (no word field; the core plays the earcon).
+    #[must_use]
+    pub const fn actions_hint_cue(self) -> bool {
+        self.0 & 0b11 == 1
+    }
+
+    /// True when virtual buttons are a navigation stop.
+    #[must_use]
+    pub const fn virtual_buttons(self) -> bool {
+        self.0 & (1 << 2) == 0
+    }
+
+    /// The destructive warning mode: `0` full, `1` brief, `2` cue.
+    #[must_use]
+    pub const fn destructive_warning(self) -> u8 {
+        ((self.0 >> 3) & 0b11) as u8
+    }
+}
 
 /// Everything `compose` needs besides the entry.
 #[derive(Copy, Clone, Debug)]
@@ -45,6 +73,9 @@ pub struct ComposeCtx {
     pub hedge_inferred: bool,
     /// The UI language the words that are baked into arguments (a negation) are taken in.
     pub lang: Lang,
+    /// The node has at least one available virtual action (ADR-0028 §2.2): compose the hint when
+    /// `report.actions_hint` is `word`.
+    pub has_actions: bool,
 }
 
 /// Why a composition did not happen.
@@ -65,6 +96,22 @@ fn origin(group: Group) -> Origin {
 
 fn word(kind: FieldKind, id: M, group: Group) -> Field {
     Field::new(kind, Content::word(id), origin(group))
+}
+
+/// The "has actions" field of a node with offered virtual actions (ADR-0028 §2.2): after states,
+/// before description; silenced by `report.actions_hint = off` or `cue`.
+fn actions_field(ctx: ComposeCtx, row: RowId) -> Option<Field> {
+    (ctx.has_actions && ctx.flags.actions_hint_word()).then(|| {
+        Field::new(
+            FieldKind::ACTIONS,
+            Content::word(M::VactionsHint),
+            Origin {
+                row,
+                group: Group::Flags.slot(),
+                via: 0,
+            },
+        )
+    })
 }
 
 /// What a mixed (tri-state) value says for a role class.
@@ -426,6 +473,10 @@ fn native_focus(entry: &SemEntry, node: NodeKey, ctx: ComposeCtx) -> PresIr {
         }
     }
 
+    if let Some(f) = actions_field(ctx, ROW_NATIVE_FOCUS) {
+        fields.push(f);
+    }
+
     let secret = is_secret_entry(entry);
     if let Some(v) = sem
         .text
@@ -501,6 +552,8 @@ mod tests {
         skip_selected: false,
         hedge_inferred: false,
         lang: gorca_i18n::Lang::En,
+
+        has_actions: false,
     };
 
     fn entry(role: SemRole, name: &str) -> SemEntry {
@@ -589,6 +642,7 @@ mod tests {
         );
         let hedged = ComposeCtx {
             hedge_inferred: true,
+            has_actions: false,
             ..CTX
         };
         let ir = compose(&e, key(), Reason::Focus, hedged).expect("focus");
@@ -604,6 +658,7 @@ mod tests {
         // The same through the web row, and an observed name is never hedged.
         let web = ComposeCtx {
             web: true,
+            has_actions: false,
             ..hedged
         };
         let ir = compose(&e, key(), Reason::Focus, web).expect("focus");
