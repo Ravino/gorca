@@ -1,0 +1,66 @@
+package gorca:ext@0.11.0;
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+// NEW in 0.11 (ADR-0029 §2.6, ADR-0030 §2.8). Supersedes wit/drafts/gorca-ext-0.11-synth/. A plugin
+// DECLARES a virtual container over a contiguous run of siblings; the host builds, re-anchors and
+// dissolves it. The DOM and the observed view never change (ADR-0026 PF-2). `set-extent` is wired
+// by ADR-0030 LP-c; the container functions (`group`, `ungroup`) are wired by slice SN-1
+// (ADR-0029) and built by the writer's structure pass.
+
+/// Writer lane, buffered like `facts`; admitted under the call's revision token and dropped with the
+/// plugin's source. Needs the `structure` grant.
+interface structure {
+  use types.{node-ref, selector-id, msg-ref};
+  use facts.{fact-target};
+
+  /// Registry code (append-only, `gorca-model` `SynthRole`). Unknown codes are refused.
+  ///   1 region (a name is required), 2 group, 3 toolbar, 4 list (members must already be list
+  ///   items in the published view, else the container is not built), 16 banner, 17 navigation,
+  ///   18 main, 19 complementary, 20 contentinfo, 21 search, 22 form.
+  type synth-role = u8;
+
+  /// One end of the run, among the children of the declared parent (observed view).
+  variant member-spec {
+    /// A child of the parent (a handle from this call's reads).
+    node(node-ref),
+    /// The first child of the parent.
+    first-child,
+    /// The first child that matches this manifest selector.
+    first-match(selector-id),
+    /// The last child that matches this manifest selector.
+    last-match(selector-id),
+  }
+
+  /// Which children form the run. Resolved by the host on every change of the parent's children;
+  /// fewer than 2 contiguous siblings dissolves the container.
+  variant span {
+    /// From `first` to `last`, both included.
+    range(tuple<member-spec, member-spec>),
+    /// From `first` up to, not including, the first later sibling that matches the selector.
+    until(tuple<member-spec, selector-id>),
+    /// Exactly the children that match the selector; they must be contiguous.
+    set(selector-id),
+  }
+
+  record vgroup {
+    /// Plugin-local id, unique per parent.
+    id: u16,
+    role: synth-role,
+    /// A message of the plugin's own catalog, resolved at render.
+    name: msg-ref,
+    span: span,
+  }
+
+  /// ADR-0030 RL-2: the plugin knows the app virtualises this list. Never a number.
+  enum extent {
+    open-ended,
+    /// Withdraws this plugin's claim.
+    unknown,
+  }
+
+  /// At most 64 containers per scope and plugin, at most 16 offers per call.
+  group: func(parent: fact-target, g: vgroup);
+  ungroup: func(parent: fact-target, id: u16);
+  /// At most 64 per scope and plugin (ADR-0030 §2.8).
+  set-extent: func(target: fact-target, e: extent);
+}

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// DRAFT (paper only, ADR-0026 r2). Not built, not linked. The shipped contract stays
-// crates/gorca-ext-api/wit/gorca-ext.wit (0.3.0) until M18a-1 freezes this package.
-// Replaces the unshipped 0.9.0 draft (ADR-0026 §8).
+// The 0.11 package (ADR-0032 §6): wit/gorca-ext-0.11/ replaced wit/gorca-ext-0.10/ (no compatibility
+// path, owner rule 2026-10-25). types.wit is unchanged from 0.10 apart from the version: the 0.11
+// growth is new interfaces (host.wit) and one new export (plugin.wit).
 //
 // Rules this package follows (ADR-0019 V-1..V-8, ADR-0024 §2.10, ADR-0026 §2.3):
 // - No connector type or connector vocabulary crosses the boundary: no AT-SPI path, bus name,
@@ -12,7 +12,7 @@
 // - Records are frozen per major. Anything that grows is read through accessor functions.
 // - Every string and list the guest passes is length-checked by the host before it is copied
 //   (ADR-0026 §2.5.3); the caps are stated next to each function.
-package gorca:ext@0.10.0;
+package gorca:ext@0.11.0;
 
 interface types {
   /// A node of the instance's scope. Opaque and unforgeable: minted by the host for this
