@@ -386,6 +386,20 @@ pub fn plan_loop(spec: &WalkSpec, seed: u64, idx: u32) -> Vec<Timed> {
             tag: Tag::None,
         });
         p.push_gap(0, Step::Mark("hung-start".into()));
+        // B-1 L4: three cold focus moves on the hung app, one Interactive deadline (120 ms)
+        // plus a small scheduling margin apart, so each fetch times out before the next focus.
+        // The third consecutive timeout makes the app Hung and the reader speaks "application
+        // not responding"; `write_run_dir_opts` reports that from the hung-start mark.
+        for (i, node) in ["probe[0]", "probe[1]", "probe[2]"].into_iter().enumerate() {
+            p.push_gap(
+                if i == 0 { 0 } else { HUNG_PROBE_GAP_MS },
+                Step::Focus {
+                    app: "hung".into(),
+                    node: node.into(),
+                },
+            );
+        }
+        p.push_gap(HUNG_PROBE_SETTLE_MS, Step::Mark("hung-probed".into()));
     }
     for i in 1..spec.header_tabs {
         p.focus("settings", format!("header[{i}]"));
@@ -720,6 +734,29 @@ fn add_calls(
 /// How long the reader gets to answer a where-am-I before the app's call counters are read again.
 const WHERE_AM_I_SETTLE_MS: u64 = 80;
 
+/// Gap between the L4 hung-app focus probes: the Interactive deadline is 120 ms, so the previous
+/// fetch has timed out while the next focus arrives; 3 x 140 ms plus scheduling is under the
+/// 500 ms announcement gate with margin. A shorter gap races the deadline; a longer one spends
+/// the gate's budget.
+pub const HUNG_PROBE_GAP_MS: u64 = 140;
+
+const _: () = assert!(
+    HUNG_PROBE_GAP_MS > 120,
+    "the Interactive deadline is 120 ms"
+);
+
+/// After the third probe the focus must stay on the hung app until its Interactive deadline
+/// (120 ms) fires and through the whole 500 ms `B1-L4.announce` gate budget from `hung-start`
+/// (3 probes at 0/140/280 ms + 260 ms), or an announcement in the gate budget is suppressed
+/// when the walk moves focus. `B1_QUICK=1` shortens the pacing gap to 20-40 ms, so the gap is
+/// explicit here.
+pub const HUNG_PROBE_SETTLE_MS: u64 = 260;
+
+const _: () = assert!(
+    2 * HUNG_PROBE_GAP_MS + HUNG_PROBE_SETTLE_MS >= 500,
+    "the walk must hold focus on the hung app through the 500 ms announcement gate"
+);
+
 struct Exec<'a, S: Sut + ?Sized> {
     sut: &'a mut S,
     run: WalkRun,
@@ -1000,6 +1037,26 @@ fn pres_line(p: &Presentation) -> Value {
     })
 }
 
+/// B1-L4.announce: ms from the `hung-start` mark to the first "application not responding"
+/// speech message, in any catalog language (the daemon speaks the localized message for its UI
+/// language). Both timestamps are `CLOCK_MONOTONIC` ns. `None` when the walk had no hung step
+/// or the reader never spoke the announcement.
+fn l4_announce_ms(run: &WalkRun, spoken: &[(u64, String)]) -> Option<f64> {
+    let start = run.mark("hung-start")?;
+    let announces: Vec<String> = [gorca_i18n::Lang::En, gorca_i18n::Lang::Ru]
+        .into_iter()
+        .map(|lang| gorca_i18n::t_in(lang, gorca_i18n::MsgId::AppNotResponding).to_lowercase())
+        .collect();
+    spoken
+        .iter()
+        .filter(|(t, _)| *t >= start)
+        .find(|(_, text)| {
+            let text = text.to_lowercase();
+            announces.iter().any(|a| text.contains(a))
+        })
+        .map(|(t, _)| t.saturating_sub(start) as f64 / 1e6)
+}
+
 /// Write `truth.jsonl`, `present.jsonl`, `counters.json` (and `samples.json`) for a walk run.
 ///
 /// The truth log's `app` is rewritten to the unique bus name of the instance that made the
@@ -1094,6 +1151,11 @@ pub fn write_run_dir_opts<S: Sut + ?Sized>(
         c.insert("l3_window_s".into(), json!(secs(a, b)));
         c.insert("l3_calls_to_storm".into(), json!(storm_calls));
         c.insert("l3_lost".into(), json!(lost));
+    }
+    // B1-L4.announce: the "application not responding" message is speech, not a node
+    // presentation, so its time comes from the SUT's speech log against the hung-start mark.
+    if let Some(ms) = l4_announce_ms(run, &sut.spoken_messages()) {
+        c.insert("l4_announce_ms".into(), json!(ms));
     }
     c.insert("spec_loops".into(), json!(spec.loops));
     std::fs::write(dir.join("counters.json"), Value::Object(c).to_string())?;
@@ -1388,6 +1450,68 @@ mod tests {
                 >= 4,
             "restarts"
         );
+    }
+
+    #[test]
+    fn the_hung_loop_probes_the_hung_app_and_measures_the_announcement() {
+        let s = spec();
+        let p = plan_loop(&s, 1, s.hung_loop);
+        let mark = p
+            .iter()
+            .position(|t| matches!(&t.step, Step::Mark(m) if m == "hung-start"))
+            .expect("hung-start mark");
+        let probes: Vec<(u64, String)> = p[mark + 1..]
+            .iter()
+            .take(3)
+            .map(|t| match &t.step {
+                Step::Focus { app, node } if app == "hung" => (t.gap_ms, node.clone()),
+                other => panic!("expected a hung focus probe, got {other:?}"),
+            })
+            .collect();
+        assert_eq!(
+            probes,
+            vec![
+                (0, "probe[0]".to_owned()),
+                (HUNG_PROBE_GAP_MS, "probe[1]".to_owned()),
+                (HUNG_PROBE_GAP_MS, "probe[2]".to_owned()),
+            ]
+        );
+        // The reference reader announces after the third timeout and the run directory carries
+        // the latency of the announcement (B1-L4.announce).
+        let mut sut = SimSut::with_fault(Fault::None);
+        let run = execute(&mut sut, &short(), 11);
+        let spoken = sut.spoken_messages();
+        assert_eq!(
+            spoken.first().map(|(_, t)| t.as_str()),
+            Some("application not responding")
+        );
+        let ms = l4_announce_ms(&run, &spoken).expect("l4_announce_ms produced");
+        assert!((1.0..=500.0).contains(&ms), "{ms} ms from hung-start");
+    }
+
+    #[test]
+    fn l4_announce_ignores_speech_before_the_mark() {
+        let mut run = WalkRun::default();
+        run.marks.0.insert("hung-start".into(), vec![10_000_000]);
+        let spoken = vec![
+            (9_000_000, "application not responding".to_owned()),
+            (10_500_000, "something else".to_owned()),
+            (11_000_000, "Application not responding".to_owned()),
+            (12_000_000, "application not responding".to_owned()),
+        ];
+        assert_eq!(l4_announce_ms(&run, &spoken), Some(1.0));
+        assert_eq!(l4_announce_ms(&WalkRun::default(), &spoken), None);
+    }
+
+    #[test]
+    fn l4_announce_matches_the_localized_russian_message() {
+        let mut run = WalkRun::default();
+        run.marks.0.insert("hung-start".into(), vec![10_000_000]);
+        let spoken = vec![
+            (10_500_000, "обычный вывод".to_owned()),
+            (11_250_000, "Приложение не отвечает".to_owned()),
+        ];
+        assert_eq!(l4_announce_ms(&run, &spoken), Some(1.25));
     }
 
     #[test]

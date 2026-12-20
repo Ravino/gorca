@@ -44,6 +44,8 @@ pub struct ScriptHandle {
     /// The rectangles the source answers an `Extents` request with (a node absent from the map
     /// has no box).
     pub rects: Arc<Mutex<HashMap<SrcNodeId, gorca_model::Rect>>>,
+    /// What the source answers an `Action` request with (`None`: success).
+    pub action_error: Arc<Mutex<Option<SourceError>>>,
 }
 
 /// A source driven by a [`ScriptHandle`].
@@ -53,6 +55,7 @@ pub struct ScriptedDocSource {
     seen: mpsc::Sender<Seen>,
     end: mpsc::Receiver<()>,
     rects: Arc<Mutex<HashMap<SrcNodeId, gorca_model::Rect>>>,
+    action_error: Arc<Mutex<Option<SourceError>>>,
     fuse: Option<gorca_doc_source_api::FuseSetup>,
 }
 
@@ -62,12 +65,14 @@ impl ScriptedDocSource {
         let (seen, seen_rx) = mpsc::channel(256);
         let (end_tx, end) = mpsc::channel(1);
         let rects = Arc::new(Mutex::new(HashMap::new()));
+        let action_error = Arc::new(Mutex::new(None));
         (
             Self {
                 batches,
                 seen,
                 end,
                 rects: Arc::clone(&rects),
+                action_error: Arc::clone(&action_error),
                 fuse: None,
             },
             ScriptHandle {
@@ -75,6 +80,7 @@ impl ScriptedDocSource {
                 seen: seen_rx,
                 end: end_tx,
                 rects,
+                action_error,
             },
         )
     }
@@ -117,6 +123,7 @@ impl DocSource for ScriptedDocSource {
                 seen,
                 mut end,
                 rects,
+                action_error,
                 ..
             } = *self;
             let DocSourceCtx {
@@ -138,7 +145,11 @@ impl DocSource for ScriptedDocSource {
                         let Some(req) = req else { return Err(SourceError::Detached) };
                         let s = match req {
                             DocRequest::Action { node, act, reply, .. } => {
-                                let _ = reply.send(Ok(()));
+                                let r = match action_error.lock().ok().and_then(|g| g.clone()) {
+                                    Some(e) => Err(e),
+                                    None => Ok(()),
+                                };
+                                let _ = reply.send(r);
                                 Seen::Action(node, act)
                             }
                             DocRequest::SetActivity(a) => Seen::Activity(a),
@@ -165,6 +176,10 @@ impl DocSource for ScriptedDocSource {
                             }
                             DocRequest::Revalidate { reply, .. } => {
                                 let _ = reply.send(Ok(smallvec::SmallVec::default()));
+                                Seen::Other
+                            }
+                            DocRequest::ProbeActions { reply, .. } => {
+                                let _ = reply.send(Ok(Vec::new()));
                                 Seen::Other
                             }
                             DocRequest::Extents { nodes, reply, .. } => {
@@ -216,6 +231,7 @@ struct Inner {
     created: Vec<(NodeKey, ScriptHandle)>,
     warm_hints: Vec<Option<NodeKey>>,
     locate_calls: usize,
+    report_url: bool,
 }
 
 /// A scripted [`DocSourceFactory`].
@@ -270,6 +286,11 @@ impl FakeDocFactory {
     pub fn locate_calls(&self) -> usize {
         self.with(|i| i.locate_calls)
     }
+
+    /// Whether the registry asked the sources for the document address.
+    pub fn report_url(&self) -> bool {
+        self.with(|i| i.report_url)
+    }
 }
 
 impl DocSourceFactory for FakeDocFactory {
@@ -279,6 +300,10 @@ impl DocSourceFactory for FakeDocFactory {
 
     fn needs_warm(&self, _info: &AppInfo) -> bool {
         self.with(|i| i.needs_warm)
+    }
+
+    fn set_report_url(&self, on: bool) {
+        self.with(|i| i.report_url = on);
     }
 
     fn warm(

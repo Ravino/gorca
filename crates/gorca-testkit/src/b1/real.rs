@@ -28,6 +28,7 @@ use super::keys::{self, FakeMutter};
 use super::proto::{AppStats, Cmd, CmdReply, ModelSpec, TruthLine};
 use super::sut::{Feature, Presentation, Probe, Source, Sut, SutError, SutResult};
 use super::world::state;
+use crate::speech_server::SpeechTap;
 
 /// The test-only debug accessor of the daemon under test (SPEC 5.7): reads of its mirror,
 /// addressed by the unique bus name and object path of the fake application.
@@ -58,6 +59,9 @@ pub struct RealConfig {
     /// the registry does on a real desktop. Off for the in-process conformance fixture, which
     /// does it itself and tests the deferred case.
     pub register_listeners: bool,
+    /// Mock speech server tap: the "application not responding" announcement is a message, not a
+    /// node presentation, so its SPEAK time comes from the speech server (B-1 L4).
+    pub speech: Option<SpeechTap>,
 }
 
 #[derive(Debug)]
@@ -353,6 +357,19 @@ impl Sut for RealSut {
         // The daemon's answer is one spoken sentence, not a node presentation, so there is no
         // per-node stimulus to log (it would count as a lost focus).
         Ok(Vec::new())
+    }
+
+    fn spoken_messages(&self) -> Vec<(u64, String)> {
+        self.cfg
+            .speech
+            .as_ref()
+            .map(|tap| {
+                tap.spoken_records()
+                    .into_iter()
+                    .map(|s| (s.at_ns, s.text))
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     fn defer_listener_registration(&mut self, on: bool) {
