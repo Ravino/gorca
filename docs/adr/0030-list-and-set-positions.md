@@ -1,7 +1,10 @@
 # ADR-0030: List and set positions: sources declare, the core counts
 
 Status: **Accepted** (r2, 2026-10-26; owner answers Q-1..Q-3 in §8, index and virtualised-list rule from
-`docs/reports/list-position-math.md` in §2.3, §2.4, §2.7). Owner: architect.
+`docs/reports/list-position-math.md` in §2.3, §2.4, §2.7). Owner: architect. Implementation status
+(2026-12-19): LP-a, LP-b and LP-c implemented (set rank, position resolver, WIT 0.11 `extent`,
+plugin `setpos` refusal, verdict memo, RL-3/RL-4; browse-mode `always` deferred; see
+`docs/reports/2026-12-19-wasm-engineer-lp-c.md`).
 Amends: ADR-0022 §2.4 (computed positions leave `Semantics` and become a context value), ADR-0022 PR-4 (the spoken
 rule is now this ADR's §2.5), ADR-0024 §2.6 admission (plugins may not assert `setpos`), ADR-0029 §2.6 (one
 structural fact, `extent`, in the same WIT 0.11 bump). Builds on: ADR-0003 (`WebDoc` order-statistics mirror),

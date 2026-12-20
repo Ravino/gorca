@@ -5,6 +5,20 @@ ACCEPT-WITH-CHANGES, all findings integrated, §8 maps them; r3 integrates the o
 `docs/reports/semantic-fusion-math.md` §10 and the owner's 2026-10-19 rule that extensibility beats
 per-entry memory). Owner: architect. Amends ADR-0022 r2
 §2.1 (entry layout, group slots) and §2.2 (layers, source slots); ADR-0022 r3 points here.
+**Implementation note (2026-12-21):** the contract types and the admission state machine exist in
+`gorca-fact-api`, and the S4 stratum is in the fused model (M22a). M23-0 landed on 2026-12-21:
+`gorca-fact-api` now carries the runtime (`FactPort`, scope router, registry and state runtime,
+timer-wheel TTL, bounded purge/revocation, redacted metrics, first-party `ScriptedSource` fixture,
+grant policy and the plugin-host grant bridge), with unit, integration, fault-injection and
+`gorca-fuse` equivalence tests plus the M-14..M-16 `m23_bench` example. Measurements and the
+remaining combined B-FUSE/K2 integration gate are in
+`docs/reports/2026-12-21-wasm-engineer-m23-0-fact-runtime.md`. Block 8 re-review fixes (wide
+quarantine per stable identity, fail-closed `process_fact`, O(1) bounded tombstone accounting and
+trim on revive) are in `docs/reports/2026-12-21-wasm-engineer-m23-0-r2-fixes.md` and
+`-r3-tombstone.md`. The runtime is not yet wired into the core/daemon (writer pumps on the
+interactive lane, `RuntimeEvent` epoch joins and `GrantPolicy` from settings/allow-list);
+isolated runtime measurements leave the combined M-14/M-15 runs with the core loop, the
+quiet-host slice p99 and the M-16 100k equivalence open.
 
 - Kickoff analysis, prior art, worked examples, owner questions: `docs/reports/m22a-kickoff.md`.
 - Implementation plan for the parts M22a builds: `docs/plan/m22a-spec.md`.
@@ -500,8 +514,8 @@ be written).
 | Strata S-1..R including S4, evidence side table, taint, hedge mask, binding generations, epoch snapshot input | **yes** (driven by the fake source writing registers directly) | rule rows for real evidence: M23/M24 |
 | Binding for `Node` and `Exact` anchors | **yes** | `DomId`/`Structural` M23, `Region`/`Content` M24 |
 | AT-SPI primary source via `gorca-sem-atspi` inside `gorca-doc-source-atspi` and `gorca-connector-atspi` | **yes** | — |
-| `FakeFactSource` + conformance kit (pure parts: admission, state machine, revocation equivalence) | **yes** | runtime parts M23-0 |
-| `FactPort`, router, source registry runtime, TTL wheel, flood/revocation benches (M-14..M-16) | — | **M23-0** (prelude of M23) |
+| `FakeFactSource` + conformance kit (pure parts: admission, state machine, revocation equivalence) | **yes** | runtime `ScriptedSource` in M23-0 |
+| `FactPort`, router, source registry runtime, TTL wheel, flood/revocation benches (M-14..M-16) | M23-0 **landed** in `gorca-fact-api` (`m23_bench`); K2/B-FUSE combined run remains | **M23** integration |
 | Synthetic nodes | key space + flag reserved | M24 |
 | AccessKit/Newton primary | — | M19 |
 | Browser add-on bus | — | M23 |

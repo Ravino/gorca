@@ -1,6 +1,16 @@
 # ADR-0026: WASM plugin model on the fused semantic model (M18a)
 
-Status: **Proposed** (r8 pointer to ADR-0028 virtual actions, 2026-10-26; r7.1 owner answers QW-1..QW-4 and the warm-hook model numbers folded into §2.4.8, 2026-10-25; r7 warm hook and startup preload §2.4.8, replaces the M18a-4 replay; DP-1 (b) approved by the owner, 2026-10-25; r6.1 SPS implemented behind `[plugins] scheduler`, default `labels`, 2026-10-25; r6, 2026-10-25, SPS scheduling §2.4.7, DP-1 pending owner; r5 implementation notes, 2026-10-25; r4, 2026-10-24; r3 2026-10-24; r2 2026-10-23; r1 2026-10-23). Owner: architect. Changelog: §8.
+Status: **Accepted, implemented in part** (Accepted 2026-12-19; r9 pointer to ADR-0032: the one WIT 0.11 bump, slice WIT-11, carries `warmup` with the vactions, structure and input interfaces, 2026-10-27; r8 pointer to ADR-0028 virtual actions, 2026-10-26; r7.1 owner answers QW-1..QW-4 and the warm-hook model numbers folded into §2.4.8, 2026-10-25; r7 warm hook and startup preload §2.4.8, replaces the M18a-4 replay; DP-1 (b) approved by the owner, 2026-10-25; r6.1 SPS implemented behind `[plugins] scheduler`, default `labels`, 2026-10-25; r6, 2026-10-25, SPS scheduling §2.4.7, DP-1 pending owner; r5 implementation notes, 2026-10-25; r4, 2026-10-24; r3 2026-10-24; r2 2026-10-23; r1 2026-10-23). Owner: architect. Changelog: §8.
+**Implementation note (2026-12-19):** the plugin runtime is implemented behind the experimental,
+default-off `[plugins] enabled = false` flag: plugin host (`gorca-plugin-host`), SPS
+(`gorca-plugin-sched`, default scheduler `"labels"` until its gate passes), hybrid-CPU placement and
+the DP-1 `/dev/cpu_dma_latency` idle lease (M18a-0..M18a-5), first-party `telegram-web`, and local
+third-party site-scoped plugins through ADR-0031 slices 12a–12c. Still open: application-scoped
+plugins (12d–12h in ADR-0031), the WIT 0.11 bump (slice WIT-11: warm hook, virtual actions,
+input policy, synthetic structure), the `warmup` hook and residency slice R-1 (C-5 A/B pending).
+QP-1..QP-5 were confirmed by the owner with defaults unchanged (§6); no QP default remains open.
+Open measurement items: WQ-1..WQ-5, QS-1 (the SPS parameter set is frozen only after PX-6 telemetry),
+the C-4 SPS-vs-LABELS A/B (default stays `labels`) and the C-5 warm-hook A/B.
 r4 applies the r3 review (`docs/reports/adr-0026-review.md`, section r3): deadline from the turn start, timer slack,
 wait mechanism, one wait per keypress path, tighter benign gates. r3 follows the owner decision of 2026-10-24 (canonical actor model: plugins are actors, **B' is the design
 target**, §2.4.6, §5) and records QP-1..QP-5 as confirmed (§6).
@@ -1028,7 +1038,8 @@ native extensions.
 ##### 2.4.8.8 One ABI: extensions and WASM plugins
 
 The decision of 2026-10-25 (`gorca:ext@0.4.0` frozen; extensions and WASM plugins converge into one ABI
-in M18a) applies. The converged world carries `warmup` as a **required export** of every world with an
+in M18a) is superseded for the extension world by the 2026-12-20 `gorca:ext@0.5.0` chooser export
+(ADR-0034 §2.9); the WIT 0.11 plugin ABI is unchanged and convergence is still M18a work. The converged world carries `warmup` as a **required export** of every world with an
 interactive export (`app-module`, `site`, and the successor of 0.4's `terminal` policy). The 0.4 world is
 not extended; its components (`ext-vte` and the others) are ported, `warmup` included, when the ABIs
 merge, and 0.4 is then deleted. Native in-process extensions implement the same host-side trait, so the
@@ -1827,6 +1838,12 @@ WASM engineer (M18a-0 unless noted):
 - I-P7 Slot state transitions are exactly §2.5.4; every cell is tested.
 
 ## 8. Changelog
+
+**r9 (2026-10-27)** — pointer to ADR-0032: the exact `gorca:ext@0.11.0` package is `wit/drafts/gorca-ext-0.11/`
+(§2.4.8 `warmup` text unchanged, now in `plugin.wit`); slice WIT-11 carries the WIT part of M18a-4w (required export,
+`warm(0)` on every new instance, deletion of the `warm_on_arm` replay) and slice R-1 the residency and warm policy of
+§2.4.8.3-§2.4.8.7. §2.7 gains the grants `input-policy` (every tier) and `keys`/`hover` (ADR-0032 §4.5, third parties
+pending QW-9/QW-10). KB-1..KB-4 are unchanged: pass sets release keys and bind nothing.
 
 **r8 (2026-10-26)** — pointer to ADR-0028 (virtual actions): plugins offer declarative actions through a new W-lane `vactions` import; the 0.10 `actions` interface is replaced in 0.11 by `perform` over the same closed step set (draft `wit/drafts/gorca-ext-0.11-vactions/`); new permissions `offer-actions` and `keys`. No other change.
 
