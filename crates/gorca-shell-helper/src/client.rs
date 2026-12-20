@@ -22,7 +22,7 @@ use futures_lite::StreamExt;
 use gorca_dbus::{DbusError, call_method};
 use gorca_output_api::{
     Button, ButtonAct, ClickCount, ClickOpts, OutcomeKind, PointTarget, PointerAvail, PointerError,
-    PointerOutcome, PointerPos, PointerSink, ToplevelHint,
+    PointerOutcome, PointerPos, PointerSink, PointerWindow, ToplevelHint, WindowInfo,
 };
 use gorca_rt::{BoxFuture, CancellationToken, Deadline, oneshot, watch};
 use tokio::sync::mpsc;
@@ -62,6 +62,9 @@ enum Op {
     Button(Button, ButtonAct),
     ReleaseAll,
     GetPointer,
+    /// `GetPointer` + `GetWindows` + `GetMonitors` in one call with one deadline (MO-6 inverse
+    /// mapping). Existing helper methods only; no new D-Bus method.
+    PointerWindow,
 }
 
 #[derive(Clone, Debug)]
@@ -69,6 +72,7 @@ enum Reply {
     Outcome(PointerOutcome),
     Released(u32),
     Pos(PointerPos),
+    Window(PointerWindow),
 }
 
 struct Cmd {
@@ -184,7 +188,7 @@ impl ShellHelperClient {
 fn outcome(r: Result<Reply, PointerError>) -> Result<PointerOutcome, PointerError> {
     match r? {
         Reply::Outcome(o) => Ok(o),
-        Reply::Released(_) | Reply::Pos(_) => {
+        Reply::Released(_) | Reply::Pos(_) | Reply::Window(_) => {
             Err(PointerError::Failed("unexpected reply kind".to_owned()))
         }
     }
@@ -244,7 +248,7 @@ impl PointerSink for ShellHelperClient {
         Box::pin(async move {
             match self.submit(Op::ReleaseAll, deadline).await? {
                 Reply::Released(n) => Ok(n),
-                Reply::Outcome(_) | Reply::Pos(_) => {
+                Reply::Outcome(_) | Reply::Pos(_) | Reply::Window(_) => {
                     Err(PointerError::Failed("unexpected reply kind".to_owned()))
                 }
             }
@@ -255,7 +259,21 @@ impl PointerSink for ShellHelperClient {
         Box::pin(async move {
             match self.submit(Op::GetPointer, deadline).await? {
                 Reply::Pos(p) => Ok(p),
-                Reply::Outcome(_) | Reply::Released(_) => {
+                Reply::Outcome(_) | Reply::Released(_) | Reply::Window(_) => {
+                    Err(PointerError::Failed("unexpected reply kind".to_owned()))
+                }
+            }
+        })
+    }
+
+    fn pointer_window(
+        &self,
+        deadline: Deadline,
+    ) -> BoxFuture<'_, Result<PointerWindow, PointerError>> {
+        Box::pin(async move {
+            match self.submit(Op::PointerWindow, deadline).await? {
+                Reply::Window(w) => Ok(w),
+                Reply::Outcome(_) | Reply::Released(_) | Reply::Pos(_) => {
                     Err(PointerError::Failed("unexpected reply kind".to_owned()))
                 }
             }
@@ -566,6 +584,8 @@ impl Actor {
                     PointerError::Timeout
                         | PointerError::NotResponding
                         | PointerError::NoLocation
+                        | PointerError::Covered
+                        | PointerError::Stale
                         | PointerError::NotVisible
                         | PointerError::Unavailable(_)
                 );
@@ -604,6 +624,34 @@ async fn late_done(
     }
 }
 
+/// One row-returning helper method (`GetWindows`, `GetMonitors`) over the shared connection.
+async fn fetch_rows(
+    conn: &zbus::Connection,
+    dest: &str,
+    deadline: Deadline,
+    method: &str,
+) -> Result<Vec<HashMap<String, OwnedValue>>, PointerError> {
+    let msg = call_method(
+        conn,
+        deadline,
+        dest,
+        HELPER_PATH,
+        HELPER_INTERFACE,
+        method,
+        &(),
+    )
+    .await
+    .map_err(|e| map_dbus_error(&e))?;
+    if !from(&msg, dest) {
+        return Err(PointerError::Failed(
+            "reply from an unexpected sender".to_owned(),
+        ));
+    }
+    msg.body()
+        .deserialize()
+        .map_err(|e| PointerError::Failed(format!("bad reply: {e}")))
+}
+
 /// `GetWindows` and `GetMonitors`, then the window matcher (WM-1..4). Any failure to find exactly one
 /// window is "no location": a click is never guessed.
 async fn resolve_window(
@@ -613,35 +661,10 @@ async fn resolve_window(
     hint: &ToplevelHint,
     p: (f64, f64),
 ) -> Result<WireTarget, PointerError> {
-    async fn rows(
-        conn: &zbus::Connection,
-        dest: &str,
-        deadline: Deadline,
-        method: &str,
-    ) -> Result<Vec<HashMap<String, OwnedValue>>, PointerError> {
-        let msg = call_method(
-            conn,
-            deadline,
-            dest,
-            HELPER_PATH,
-            HELPER_INTERFACE,
-            method,
-            &(),
-        )
-        .await
-        .map_err(|e| map_dbus_error(&e))?;
-        if !from(&msg, dest) {
-            return Err(PointerError::Failed(
-                "reply from an unexpected sender".to_owned(),
-            ));
-        }
-        msg.body()
-            .deserialize()
-            .map_err(|e| PointerError::Failed(format!("bad reply: {e}")))
-    }
-    let windows = crate::matcher::decode_windows(&rows(conn, dest, deadline, "GetWindows").await?);
+    let windows =
+        crate::matcher::decode_windows(&fetch_rows(conn, dest, deadline, "GetWindows").await?);
     let monitors =
-        crate::matcher::decode_monitors(&rows(conn, dest, deadline, "GetMonitors").await?);
+        crate::matcher::decode_monitors(&fetch_rows(conn, dest, deadline, "GetMonitors").await?);
     crate::matcher::resolve(hint, p, &windows, &monitors).map_err(|e| {
         tracing::debug!(error = %e, "pointer: window target not resolved");
         match e {
@@ -652,6 +675,68 @@ async fn resolve_window(
             | crate::matcher::MatchError::BadHint => PointerError::NoLocation,
         }
     })
+}
+
+/// Read the pointer position and the window row it is in: `GetPointer`, then `GetWindows` and
+/// `GetMonitors` for the returned window (existing helper v2 methods, one deadline).
+async fn pointer_window(
+    conn: &zbus::Connection,
+    dest: &str,
+    deadline: Deadline,
+) -> Result<Reply, PointerError> {
+    let msg = call_method(
+        conn,
+        deadline,
+        dest,
+        HELPER_PATH,
+        HELPER_INTERFACE,
+        "GetPointer",
+        &(),
+    )
+    .await
+    .map_err(|e| map_dbus_error(&e))?;
+    if !from(&msg, dest) {
+        return Err(PointerError::Failed(
+            "reply from an unexpected sender".to_owned(),
+        ));
+    }
+    let body: HashMap<String, OwnedValue> = msg
+        .body()
+        .deserialize()
+        .map_err(|e| PointerError::Failed(format!("bad reply: {e}")))?;
+    let pos = decode_pos(&body)?;
+    if pos.window == 0 {
+        return Ok(Reply::Window(PointerWindow { pos, window: None }));
+    }
+    let windows =
+        crate::matcher::decode_windows(&fetch_rows(conn, dest, deadline, "GetWindows").await?);
+    let monitors =
+        crate::matcher::decode_monitors(&fetch_rows(conn, dest, deadline, "GetMonitors").await?);
+    let row = windows
+        .into_iter()
+        .find(|w| w.id == pos.window)
+        .ok_or(PointerError::NoLocation)?;
+    let monitor = monitors.iter().find(|m| m.index == row.monitor);
+    let scale = monitor.map_or(1.0, |m| m.scale);
+    let x_scale = monitors.first().map_or(1.0, |m| m.x_scale);
+    let window = WindowInfo {
+        id: row.id,
+        pid: row.pid,
+        title: Arc::from(row.title),
+        wayland: row.wayland,
+        frame: (row.frame.x, row.frame.y, row.frame.w, row.frame.h),
+        buffer: (row.buffer.x, row.buffer.y, row.buffer.w, row.buffer.h),
+        monitor: row.monitor,
+        focused: row.focused,
+        minimized: row.minimized,
+        visible: row.visible,
+        scale,
+        x_scale,
+    };
+    Ok(Reply::Window(PointerWindow {
+        pos,
+        window: Some(window),
+    }))
 }
 
 /// The reply came from the verified unique name.
@@ -671,6 +756,8 @@ fn probe_failure(e: &DbusError) -> ProbeResult {
                 | PointerError::NoWindow
                 | PointerError::BadArgs(_)
                 | PointerError::NoLocation
+                | PointerError::Covered
+                | PointerError::Stale
                 | PointerError::NotVisible
                 | PointerError::Timeout
                 | PointerError::NotResponding
@@ -689,7 +776,7 @@ fn classify(res: &Result<Reply, PointerError>) -> AvailEvent {
         Err(PointerError::Timeout) => AvailEvent::CallMissed,
         Err(PointerError::Denied) => AvailEvent::CallDenied,
         // Locked, busy, rate limited and the like are answers from a live helper.
-        Ok(Reply::Outcome(_) | Reply::Released(_) | Reply::Pos(_))
+        Ok(Reply::Outcome(_) | Reply::Released(_) | Reply::Pos(_) | Reply::Window(_))
         | Err(
             PointerError::Locked
             | PointerError::Busy
@@ -697,6 +784,8 @@ fn classify(res: &Result<Reply, PointerError>) -> AvailEvent {
             | PointerError::NoWindow
             | PointerError::BadArgs(_)
             | PointerError::NoLocation
+            | PointerError::Covered
+            | PointerError::Stale
             | PointerError::NotVisible
             | PointerError::NotResponding
             | PointerError::Unavailable(_)
@@ -714,6 +803,9 @@ async fn send_op(
     op: Op,
     not_after: i64,
 ) -> Result<Reply, PointerError> {
+    if matches!(op, Op::PointerWindow) {
+        return pointer_window(&conn, &dest, deadline).await;
+    }
     // A window target is matched first (GetWindows + GetMonitors, same deadline), then it is an
     // ordinary move or click with a window-relative point.
     let op = match op {
@@ -725,10 +817,11 @@ async fn send_op(
         | Op::ClickAt(..)
         | Op::Button(..)
         | Op::ReleaseAll
-        | Op::GetPointer) => other,
+        | Op::GetPointer
+        | Op::PointerWindow) => other,
     };
     let msg = match op {
-        Op::MoveWin(..) | Op::ClickWin(..) => {
+        Op::MoveWin(..) | Op::ClickWin(..) | Op::PointerWindow => {
             return Err(PointerError::Failed("unresolved window target".to_owned()));
         }
         Op::Move(t, opts) => {
@@ -826,7 +919,7 @@ async fn send_op(
     }
     let body = msg.body();
     match op {
-        Op::MoveWin(..) | Op::ClickWin(..) => {
+        Op::MoveWin(..) | Op::ClickWin(..) | Op::PointerWindow => {
             Err(PointerError::Failed("unresolved window target".to_owned()))
         }
         Op::Move(..) | Op::ClickAt(..) | Op::Button(..) => {
