@@ -1,0 +1,4 @@
+schema = 2
+# русский комментарий 密码
+password = <secret>
+mode = "обычный"

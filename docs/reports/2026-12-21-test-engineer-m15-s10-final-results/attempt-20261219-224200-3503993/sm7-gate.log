@@ -1,0 +1,19 @@
+### command: cargo test -p gorca-core --lib --offline commands::compile::sm7_tests:: -- --test-threads=1 --nocapture
+### snapshot: /tmp/gorca-te-s10-src.z8Tlye
+### private_session=1
+### harness_dir=/tmp/gorca-h.9kqiAh
+### started: 2026-12-19T22:49:21+03:00
+### load: 8.72 6.88 5.43 5/2578 3532968
+
+    Finished `test` profile [unoptimized] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-te-s10-target.BjDKRv/debug/deps/gorca_core-82319b18b2039a8d)
+
+running 1 test
+test commands::compile::sm7_tests::sm7_virtual_copy_gate_predicate_over_presets_layouts_modes_and_models ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1540 filtered out; finished in 0.04s
+
+
+### exit: 0
+### finished: 2026-12-19T22:49:21+03:00
+### load: 8.72 6.88 5.43 6/2578 3532984

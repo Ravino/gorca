@@ -1,0 +1,392 @@
+load=4.43 6.00 5.46 3/2693 1713284
+   Compiling thiserror v2.0.21
+   Compiling enumflags2 v0.7.12
+   Compiling rustix v1.1.6
+   Compiling concurrent-queue v2.5.0
+   Compiling uuid v1.28.0
+   Compiling regex-syntax v0.8.11
+   Compiling gorca-i18n v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-i18n)
+   Compiling zvariant v5.15.0
+   Compiling async-channel v2.5.0
+   Compiling async-executor v1.14.0
+   Compiling blocking v1.7.0
+   Compiling gorca-model v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-model)
+   Compiling gorca-config v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-config)
+   Compiling gorca-ext-api v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-ext-api)
+   Compiling regex-automata v0.4.18
+   Compiling gorca-rt v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-rt)
+   Compiling zbus_names v4.3.4
+   Compiling gorca-ingress v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-ingress)
+   Compiling gorca-output-api v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-output-api)
+   Compiling polling v3.11.0
+   Compiling zbus_macros v5.19.0
+   Compiling zbus_xml v5.2.1
+   Compiling async-io v2.6.0
+   Compiling async-signal v0.2.14
+   Compiling zbus-lockstep v0.5.2
+   Compiling async-process v2.5.0
+   Compiling gorca-fuse v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-fuse)
+   Compiling zbus-lockstep-macros v0.5.2
+   Compiling gorca-connector-api v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-connector-api)
+   Compiling gorca-graph v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-graph)
+   Compiling gorca-text v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-text)
+   Compiling atspi-common v0.14.0
+   Compiling zbus v5.19.0
+   Compiling gorca-doc-source-api v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-doc-source-api)
+   Compiling regex v1.13.1
+   Compiling gorca-present-ir v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-present-ir)
+   Compiling gorca-doc v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-doc)
+   Compiling gorca-present v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-present)
+   Compiling gorca-speech v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-speech)
+   Compiling gorca-mirror v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-mirror)
+   Compiling matchers v0.2.0
+   Compiling gorca-fact-api v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-fact-api)
+   Compiling gorca-input-api v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-input-api)
+   Compiling gorca-sem-atspi v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-sem-atspi)
+   Compiling gorca-testkit v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-testkit)
+   Compiling gorca-core v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-core)
+   Compiling tracing-subscriber v0.3.23
+   Compiling tempfile v3.27.0
+   Compiling gorca-dbus v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-dbus)
+   Compiling atspi v0.30.0
+   Compiling gorca-connector-atspi v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-connector-atspi)
+   Compiling gorca-shell-helper v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-shell-helper)
+    Finished `release` profile [optimized] target(s) in 2m 08s
+     Running unittests src/lib.rs (/tmp/gorca-s17f-target/release/deps/gorca_connector_atspi-f2d5a7c91a98cb79)
+
+running 227 tests
+test connector::tests::missing_addresses_are_an_error_not_an_environment_lookup ... ok
+test connector::tests::run_fails_fast_when_the_bus_is_missing ... ok
+test decode::tests::a_numeric_value_becomes_the_value_text_and_a_text_value_does_not ... ok
+test decode::tests::a_toolkit_valuetext_wins_over_the_number ... ok
+test decode::tests::attrs_keep_known_keys_clip_values_and_drop_class ... ok
+test decode::tests::clip_respects_char_boundaries ... ok
+test decode::tests::hostile_state_arrays_do_not_panic ... ok
+test decode::tests::indeterminate_decodes_to_mixed_and_expandable_to_one_expansion_state ... ok
+test decode::tests::role_130_is_a_switch ... ok
+test decode::tests::roles_map_and_unknown_numbers_are_unknown ... ok
+test decode::tests::snapshot_clips_huge_names ... ok
+test decode::tests::snapshot_drops_empty_names_and_non_finite_values ... ok
+test decode::tests::state_numbers_match_the_atspi_abi ... ok
+test decode::tests::states_map_and_unavailable_follows_sensitive ... ok
+test desktop_golden_tests::every_family_has_a_window_and_no_page_is_empty_or_unparsable ... ok
+test desktop_golden_tests::the_goldens_hold_every_record_the_gates_compared ... ok
+test desktop_golden_tests::the_goldens_hold_the_roles_that_matter ... ok
+test desktop_golden_tests::the_notice_of_every_recorded_alert_and_dialog_is_golden ... ok
+test desktop_golden_tests::the_replay_is_repeatable_and_order_free_on_the_checked_in_corpus ... ok
+test desktop_golden_tests::the_window_lead_in_of_every_recorded_window_is_golden ... ok
+test doc_source::tests::caps_advertise_exact_joins_and_all_actions ... ok
+test enablement::tests::a_screen_reader_started_meanwhile_keeps_is_enabled ... ok
+test enablement::tests::already_enabled_is_a_noop ... ok
+test enablement::tests::screen_reader_enabled_is_never_changed ... ok
+test enablement::tests::startup_enables_only_is_enabled_and_shutdown_restores_it ... ok
+test events::paths::tests::a_cleared_bucket_of_a_gone_owner_is_dropped_and_survivors_shrink ... ok
+test events::paths::tests::absurd_paths_are_refused ... ok
+test events::paths::tests::an_owners_newest_path_survives_quota_clears ... ok
+test events::paths::tests::cap_preemption_keeps_every_owners_newest_path ... ok
+test events::paths::tests::exempt_newest_paths_never_push_the_total_past_the_cap ... ok
+test events::paths::tests::forgetting_the_last_app_of_an_owner_frees_everything ... ok
+test events::paths::tests::hint_events_record_paths_only_for_the_applications_that_may ... ok
+test events::paths::tests::insert_get_and_forget ... ok
+test events::paths::tests::many_bus_names_of_one_process_share_one_quota ... ok
+test events::paths::tests::one_owner_is_bounded_by_its_own_quota ... ok
+test events::paths::tests::the_global_cap_evicts_the_largest_owner_not_the_newcomer ... ok
+test events::paths::tests::unknown_credentials_get_a_small_private_bucket ... ok
+test events::router::tests::a_burst_of_other_events_never_displaces_the_focus ... ok
+test events::router::tests::a_failed_registration_backs_off_and_then_succeeds ... ok
+test events::router::tests::a_legitimate_app_launched_after_the_attacker_filled_the_cap_wins_and_stays ... ok
+test events::router::tests::a_recycled_shell_pid_does_not_inherit_protection ... ok
+test events::router::tests::a_refusal_at_the_cap_is_never_permanent ... ok
+test events::router::tests::a_shell_published_before_it_is_resolved_is_verified_when_the_process_becomes_known ... ok
+test events::router::tests::a_victim_that_becomes_focused_before_the_commit_is_spared ... ok
+test events::router::tests::an_app_dying_mid_registration_leaks_nothing ... ok
+test events::router::tests::an_evicted_application_comes_back_through_the_backoff_path ... ok
+test events::router::tests::an_unknown_start_time_never_matches_the_shell ... ok
+test events::router::tests::credentials_are_retried_before_a_name_is_filed_as_unknown ... ok
+test events::router::tests::focus_during_backoff_or_the_pending_cap_is_kept_for_the_next_attempt ... ok
+test events::router::tests::forget_cancels_the_app_and_drops_its_paths ... ok
+test events::router::tests::forget_marks_departed_and_departed_names_expire ... ok
+test events::router::tests::frozen_eviction_thaws_at_the_next_good_reconciliation ... ok
+test events::router::tests::hostile_parkers_cannot_drop_a_new_apps_focus ... ok
+test events::router::tests::ignored_and_well_known_names_are_not_applications ... ok
+test events::router::tests::newest_focus_survives_the_park_cap ... ok
+test events::router::tests::one_process_cannot_hold_unbounded_names ... ok
+test events::router::tests::only_the_protected_process_is_announced_as_the_verified_shell ... ok
+test events::router::tests::parked_strings_are_bounded ... ok
+test events::router::tests::placeholder_announcement_uses_fresh_process_evidence ... ok
+test events::router::tests::reconciliation_retires_names_the_bus_no_longer_has ... ok
+test events::router::tests::registration_and_departure_churn_leaks_nothing ... ok
+test events::router::tests::registrations_in_flight_and_parked_events_are_bounded ... ok
+test events::router::tests::resolve_park_race_does_not_lose_the_event ... ok
+test events::router::tests::shell_launched_apps_are_grouped_by_scope_not_by_process_group ... ok
+test events::router::tests::singleton_forks_never_evict_the_first_application ... ok
+test events::router::tests::take_all_returns_every_app_once ... ok
+test events::router::tests::the_application_cap_makes_the_largest_group_give_way ... ok
+test events::router::tests::the_first_event_registers_asynchronously_and_is_replayed_in_order ... ok
+test events::router::tests::the_focused_app_survives_a_newcomer_while_protection_is_unverified ... ok
+test events::router::tests::the_focused_application_is_never_evicted ... ok
+test events::router::tests::the_ignored_set_does_not_grow_with_churn ... ok
+test events::router::tests::the_name_cap_holds_under_concurrency ... ok
+test events::router::tests::the_per_process_name_cap_refuses_with_a_backoff_not_a_verdict ... ok
+test events::router::tests::the_shell_as_a_newcomer_is_admitted_at_the_cap ... ok
+test events::router::tests::the_shell_is_admitted_over_the_cap_while_eviction_is_frozen ... ok
+test events::router::tests::the_shell_is_never_evicted_or_refused ... ok
+test events::router::tests::unknown_credentials_share_one_small_quota ... ok
+test events::router::tests::when_revalidation_fails_eviction_freezes_and_reading_continues ... ok
+test events::router::tests::with_only_singletons_the_newcomer_is_refused_and_nobody_is_evicted ... ok
+test events::session::tests::connecting_to_a_missing_bus_fails_fast_with_an_error ... ok
+test events::session::tests::registered_events_are_a_small_explicit_set ... ok
+test events::subscription::tests::cache_signals_add_exactly_one_interface_rule ... ok
+test events::subscription::tests::the_default_adds_nothing_to_the_base_set ... ok
+test explain_gate_tests::explain_emit ... ok
+test explain_gate_tests::the_replay_is_repeatable_and_order_free ... ok
+test fetch::admission_tests::background_is_capped_whatever_is_free ... ok
+test fetch::admission_tests::interactive_keeps_two_slots_nobody_else_may_take ... ok
+test fetch::items::tests::a_dump_in_hash_order_becomes_a_tree ... ok
+test fetch::items::tests::an_incomplete_child_list_stays_a_count ... ok
+test fetch::items::tests::an_oversized_reply_is_rejected_whole ... ok
+test fetch::items::tests::big_endian_replies_decode ... ok
+test fetch::items::tests::counts_text_and_paths_are_bounded ... ok
+test fetch::items::tests::duplicate_paths_keep_the_first ... ok
+test fetch::items::tests::foreign_refs_are_dropped_and_counted ... ok
+test fetch::items::tests::hostile_bytes_never_panic ... ok
+test fetch::items::tests::self_parents_and_cycles_are_cut ... ok
+test fetch::items::tests::the_node_cap_truncates ... ok
+test fetch::locate::tests::a_hit_test_answer_that_is_the_direct_parent_needs_an_ordinary_container ... ok
+test fetch::locate::tests::a_partly_visible_rectangle_aims_at_its_visible_part ... ok
+test fetch::locate::tests::a_rectangle_inside_the_clips_keeps_its_centre ... ok
+test fetch::locate::tests::a_rectangle_outside_the_toplevel_has_no_location ... ok
+test fetch::locate::tests::a_row_scrolled_out_of_its_scroll_pane_has_no_location_though_inside_the_window ... ok
+test fetch::locate::tests::device_pixel_children_are_clipped_by_their_own_scrolling_ancestor_only ... ok
+test fetch::locate::tests::only_frames_windows_and_dialogs_are_toplevels ... ok
+test fetch::locate::tests::scrolling_ancestors_are_documents_panes_and_viewports ... ok
+test fetch::locate::tests::states_are_read_from_the_state_words_as_masks ... ok
+test fetch::locate::tests::the_hit_test_accepts_the_target_inside_it_and_an_ordinary_direct_parent_only ... ok
+test fetch::locate::tests::the_toplevel_origin_may_be_negative_like_an_xwayland_title_bar ... ok
+test fetch::review::tests::a_normal_walk_collects_lines_until_the_clip_bottom ... ok
+test fetch::review::tests::a_walk_never_loops_on_non_advancing_lines ... ok
+test fetch::review::tests::abort_marks_truncation_once ... ok
+test fetch::review::tests::actions_are_picked_in_orcas_order_ignoring_case ... ok
+test fetch::review::tests::bogus_rectangles_are_missing ... ok
+test fetch::review::tests::hostile_replies_stay_bounded ... ok
+test fetch::review::tests::huge_count_clamps_ranges_to_the_count ... ok
+test fetch::review::tests::lines_above_the_clip_are_skipped_without_counting ... ok
+test fetch::review::tests::max_lines_and_max_bytes_truncate ... ok
+test fetch::review::tests::status_bar_role_maps_to_its_atspi_numbers ... ok
+test fetch::review::tests::the_wire_rule_matches_roles_any_and_states_all ... ok
+test fetch::review_tests::a_bogus_rectangle_is_none_but_the_node_is_marked_answered ... ok
+test fetch::review_tests::a_hung_node_costs_only_its_own_bounds ... ok
+test fetch::review_tests::actions_report_success_or_not_supported ... ok
+test fetch::review_tests::an_editable_answers_one_line_at_its_own_extents ... ok
+test fetch::review_tests::bounds_are_window_relative_in_both_toolkit_flavours ... ok
+test fetch::review_tests::get_text_is_clamped_and_the_caret_is_read ... ok
+test fetch::review_tests::the_status_bar_is_found_by_role_and_showing ... ok
+test fetch::review_tests::visible_lines_follow_the_text_and_the_clip ... ok
+test fetch::settle_window_tests::only_an_app_that_started_after_the_reader_and_moments_ago_has_no_window ... ok
+test fetch::shadow::tests::the_allowlist_admits_reads_and_nothing_that_writes ... ok
+test fetch::strategy::source_tests::only_non_editable_labels_may_lend_text_and_passwords_lend_nothing ... ok
+test fetch::strategy::tests::a_huge_parent_costs_the_same_by_index_and_is_refused_when_listed ... ok
+test fetch::strategy::tests::a_wide_range_keeps_the_children_in_order_on_both_paths ... ok
+test fetch::strategy::tests::ancestry_reads_each_parent_from_the_fetch_of_its_child ... ok
+test fetch::strategy::tests::map_concurrent_preserves_order_and_the_bound ... ok
+test fetch::strategy::tests::siblings_by_index_matches_the_listing_and_a_huge_listing_is_refused_undecoded ... ok
+test fetch::strategy::tests::siblings_finds_the_index_in_the_child_list_and_windows_around_it ... ok
+test fetch::strategy::tests::siblings_of_a_node_that_is_not_a_child_of_the_parent_is_empty_not_an_error ... ok
+test fetch::strategy_ref_tests::a_dead_node_is_gone_and_an_unknown_key_is_unresolved ... ok
+test fetch::strategy_ref_tests::a_nameless_panel_is_not_named_by_its_content ... ok
+test fetch::strategy_ref_tests::a_password_field_never_leaks_into_a_name ... ok
+test fetch::strategy_ref_tests::a_slow_attributes_call_does_not_delay_the_fetch ... ok
+test fetch::strategy_ref_tests::an_editable_entry_lends_no_text_to_a_name ... ok
+test fetch::strategy_ref_tests::an_unnamed_node_is_named_by_its_label_children ... ok
+test fetch::strategy_ref_tests::an_unnamed_node_is_named_by_its_labelled_by_target ... ok
+test fetch::strategy_ref_tests::ancestry_climbs_to_the_root_and_truncates_at_the_depth ... ok
+test fetch::strategy_ref_tests::cache_dump_decodes_the_whole_app_and_records_paths ... ok
+test fetch::strategy_ref_tests::child_snapshots_returns_the_range_with_parent_links_and_records_paths ... ok
+test fetch::strategy_ref_tests::dialogs_alerts_and_drop_downs_keep_their_content_names ... ok
+test fetch::strategy_ref_tests::fetch_asks_for_attributes_only_when_wanted ... ok
+test fetch::strategy_ref_tests::fetch_reports_what_was_asked_in_have ... ok
+test fetch::strategy_ref_tests::hostile_refs_are_dropped_and_counted ... ok
+test fetch::strategy_ref_tests::strategy_sources_cannot_reach_the_raw_connection ... ok
+test fetch::strategy_ref_tests::subtree_is_breadth_first_and_bounded ... ok
+test fetch::strategy_ref_tests::text_children_name_a_node_and_an_empty_one_stays_empty ... ok
+test fetch::strategy_ref_tests::the_descendant_label_search_is_bounded ... ok
+test fetch::tests::a_late_verified_shell_gets_its_hint_paths ... ok
+test fetch::tests::dbus_errors_map_to_backend_errors ... ok
+test fetch::tests::labels_are_read_only_from_the_same_application ... ok
+test fetch::tests::password_fields_are_read_like_any_other_entry ... ok
+test fetch::tests::placeholder_identity_matches_the_core_rule ... ok
+test golden_tests::every_family_has_recorded_pages_and_every_page_compares_something ... ok
+test golden_tests::every_family_has_recorded_review_records_and_every_case_is_there ... ok
+test golden_tests::the_change_utterance_of_every_recorded_state_flip_is_golden ... ok
+test golden_tests::the_focus_utterance_of_every_recorded_node_is_golden ... ok
+test golden_tests::the_goldens_hold_every_record_the_gate_compared ... ok
+test golden_tests::the_real_expand_and_value_cases_are_golden ... ok
+test golden_tests::the_replay_is_repeatable_and_order_free_on_the_checked_in_corpus ... ok
+test golden_tests::the_review_words_classes_and_object_moves_of_every_recorded_node_are_golden ... ok
+test identity_svc::audit::audit_a_helper_that_binds_a_moment_late_is_still_answered ... ok
+test identity_svc::audit::audit_a_request_beyond_the_connection_cap_waits_instead_of_being_dropped ... ok
+test identity_svc::audit::audit_ask_honours_its_deadline_when_the_backlog_is_full ... ok
+test identity_svc::audit::audit_fuzzed_garbage_never_wedges_the_helper ... ok
+test identity_svc::tests::a_copy_in_a_user_directory_is_unverified_through_the_helper_too ... ok
+test identity_svc::tests::a_failed_lookup_is_not_cached ... ok
+test identity_svc::tests::a_server_in_the_wrong_unit_is_not_trusted_and_a_missing_one_is_unreachable ... ok
+test identity_svc::tests::a_startup_burst_of_200_applications_is_verified_within_a_bounded_time ... ok
+test identity_svc::tests::live_helper_identity_probe ... ignored, needs a live pid and a helper; run inside a transient unit
+test identity_svc::tests::live_helper_server ... ignored, runs the helper until killed; used by the transient-unit proof
+test identity_svc::tests::one_process_costs_one_lookup_and_forget_drops_it ... ok
+test identity_svc::tests::paths_and_units_come_from_the_environment ... ok
+test identity_svc::tests::pipelined_requests_on_one_connection_are_answered_by_tag ... ok
+test identity_svc::tests::requests_and_replies_round_trip_and_garbage_is_refused ... ok
+test identity_svc::tests::the_helper_answers_with_the_same_identity_as_a_local_check ... ok
+test identity_svc::tests::the_helper_serves_only_the_configured_unit ... ok
+test identity_svc::tests::the_socket_and_its_directory_are_private_and_a_stale_socket_is_replaced ... ok
+test info_golden_tests::the_goldens_hold_every_record_the_gate_compared ... ok
+test info_golden_tests::the_goldens_hold_native_and_web_ancestries ... ok
+test info_golden_tests::the_replay_is_repeatable_and_order_free_on_the_checked_in_corpus ... ok
+test info_golden_tests::the_where_am_i_answer_of_every_recorded_node_is_golden ... ok
+test proc::tests::a_copy_in_a_user_writable_directory_is_not_verified_whatever_it_is_called ... ok
+test proc::tests::a_hostile_command_name_cannot_shift_the_fields ... ok
+test proc::tests::a_process_in_another_mount_namespace_is_unverified_without_sandbox_evidence ... ok
+test proc::tests::a_system_binary_is_verified_by_its_file_name ... ok
+test proc::tests::a_system_binary_is_verified_when_gorca_runs_in_a_private_unit_namespace ... ok
+test proc::tests::a_wrong_start_time_is_a_different_process ... ok
+test proc::tests::flatpak_and_snap_identities_are_ids_not_binary_names ... ok
+test proc::tests::garbage_is_unknown_not_a_panic ... ok
+test proc::tests::grouping_prefers_the_scope_over_the_process_group ... ok
+test proc::tests::live_peer_identity_probe ... ignored, needs a live pid
+test proc::tests::our_own_process_is_known ... ok
+test proc::tests::parse_stat_keeps_comm_with_spaces_and_parentheses ... ok
+test proc::tests::pgrp_and_start_time_are_read ... ok
+test proc::tests::proc_evidence_reads_this_process_comm_and_exe_name ... ok
+test proc::tests::the_age_of_a_process_follows_uptime_and_start_ticks ... ok
+test proc::tests::the_executable_must_be_the_same_file_by_device_and_inode ... ok
+test proc::tests::the_systemd_unit_comes_from_the_cgroup_path ... ok
+test role_map::tests::common_roles_map ... ok
+test role_map::tests::dialog_and_alert_stay_distinct ... ok
+test role_map::tests::unmapped_roles_are_unknown_not_a_panic ... ok
+test sem_profile::tests::engine_and_toolkit_pick_the_bundle_names_are_the_fallback ... ok
+test sem_profile::tests::every_shipped_bundle_is_a_valid_set_of_tables ... ok
+test text::format::tests::gecko_plain_text ... ok
+test text::format::tests::gecko_styled_text ... ok
+test text::format::tests::gtk_names_and_sixteen_bit_colours ... ok
+test text::format::tests::nonsense_is_left_out ... ok
+test text::tests::a_clipped_screen_starts_on_a_row_and_the_caret_moves_with_it ... ok
+test text::tests::a_screen_that_fits_is_untouched ... ok
+test text::tests::granularity_wire_values_are_the_atspi_ones ... ok
+test text::tests::offsets_count_scalars_not_bytes_for_multibyte_rows ... ok
+test text::tests::wire_numbers_are_clamped_not_wrapped ... ok
+test toolkit::tests::blink_rows_belong_to_chromium_only ... ok
+test toolkit::tests::classification ... ok
+test toolkit::tests::every_blink_embedder_gets_the_blink_engine_and_its_quirks ... ok
+test toolkit::tests::every_linux_toolkit_lands_at_the_end_of_the_word_it_passes ... ok
+test toolkit::tests::only_blink_has_the_review_text_quirks ... ok
+test toolkit::tests::only_the_browser_engines_have_the_insert_offset_quirk ... ok
+test toolkit::tests::text_units_follow_tu2 ... ok
+
+test result: ok. 224 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 92.27s
+
+     Running tests/harness_focus.rs (/tmp/gorca-s17f-target/release/deps/harness_focus-ed4e58c4b9b27986)
+
+running 4 tests
+test a_hung_app_does_not_stop_the_reader ... ok
+test an_app_that_quits_is_retired_and_a_new_one_is_heard ... ok
+test losing_the_buses_does_not_make_the_connector_spin ... ok
+test tabbing_through_a_form_is_heard ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.69s
+
+     Running tests/path_table_rss.rs (/tmp/gorca-s17f-target/release/deps/path_table_rss-63a732c98324dcb2)
+
+running 1 test
+test rss_stays_near_the_byte_cap_under_owner_churn ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.07s
+
+     Running unittests src/lib.rs (/tmp/gorca-s17f-target/release/deps/gorca_shell_helper-6290bbcaf9f1ba3a)
+
+running 38 tests
+test activate::tests::dbus_errors_map_timeout_and_transport ... ok
+test activate::tests::outcome_decodes_raised_and_launched ... ok
+test activate::tests::outcome_rejects_unknown_strings_and_missing_fields ... ok
+test activate::tests::remote_errors_map_every_prefix ... ok
+test avail::tests::a_failed_first_probe_keeps_the_state_and_schedules_a_retry ... ok
+test avail::tests::a_late_answer_does_not_reset_the_miss_counter ... ok
+test avail::tests::a_late_answer_from_an_unresponsive_helper_triggers_a_probe ... ok
+test avail::tests::a_squatter_is_never_called ... ok
+test avail::tests::access_denied_on_a_call_reprobes_without_changing_state_first ... ok
+test avail::tests::an_answer_resets_the_miss_counter ... ok
+test avail::tests::denied_nocap_tooold_are_polled_and_others_are_not ... ok
+test avail::tests::helper_owner_gone_is_absent_from_any_state ... ok
+test avail::tests::probe_results_map_to_states ... ok
+test avail::tests::starts_absent_and_owner_equality_triggers_a_probe ... ok
+test avail::tests::three_misses_make_it_unresponsive_and_the_gate_stays_open ... ok
+test avail::tests::unresponsive_backs_off_2_4_8_16_30_and_recovers_on_a_good_probe ... ok
+test clipboard::tests::remote_errors_map_by_prefix_and_name ... ok
+test clipboard::tests::size_limit_is_inclusive_and_utf8_bytes_are_counted_by_the_caller ... ok
+test matcher::tests::a_target_on_another_workspace_is_not_visible_and_never_replaced_by_a_foreign_window ... ok
+test matcher::tests::a_verified_proxy_pid_matches_without_the_pid_only_on_exact_title_exact_size_and_one_candidate ... ok
+test matcher::tests::bad_hints_are_refused ... ok
+test matcher::tests::chromium_children_are_device_pixels_divided_by_the_monitor_scale ... ok
+test matcher::tests::decoding_skips_rows_with_missing_fields ... ok
+test matcher::tests::device_pixels_need_the_windows_monitor ... ok
+test matcher::tests::gtk3_buffer_origin_when_the_toplevel_includes_the_shadow ... ok
+test matcher::tests::gtk4_frame_plus_window_coordinates ... ok
+test matcher::tests::identical_windows_are_told_apart_by_focus_only_for_an_active_toplevel ... ok
+test matcher::tests::only_visible_windows_of_the_process_are_candidates_and_there_is_no_fallback ... ok
+test matcher::tests::sizes_match_within_two_pixels_and_not_beyond ... ok
+test matcher::tests::the_ratio_is_global_even_on_a_one_x_monitor ... ok
+test matcher::tests::ties_are_broken_by_title_then_focus_and_otherwise_refused ... ok
+test matcher::tests::xwayland_uses_the_global_ratio_and_the_toplevel_origin_with_the_title_bar ... ok
+test wire::tests::a_bad_reply_is_an_error_not_a_panic ... ok
+test wire::tests::not_after_is_now_plus_the_remaining_time_on_the_monotonic_clock ... ok
+test wire::tests::options_carry_only_what_differs_from_the_defaults ... ok
+test wire::tests::outcome_decodes_every_kind ... ok
+test wire::tests::pos_decodes ... ok
+test wire::tests::remote_errors_map_by_prefix ... ok
+
+test result: ok. 38 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/fake_helper.rs (/tmp/gorca-s17f-target/release/deps/fake_helper-ae0db98acf5cb4b7)
+
+running 25 tests
+test a_name_taken_after_the_check_never_receives_a_call ... ok
+test a_squatter_owning_the_helper_name_is_never_called ... ok
+test a_stalled_shell_times_out_drops_the_queue_and_injects_nothing_late ... ok
+test a_window_target_is_matched_and_clicked_in_window_coordinates ... ok
+test absent_then_ready_then_absent_again_with_the_owner ... ok
+test access_denied_on_a_call_reprobes_and_closes_the_gate ... ok
+test activation_maps_helper_errors_and_retries_rate_once ... ok
+test activation_never_calls_a_helper_without_a_shell_owner ... ok
+test activation_raised_and_launched_decode_and_forward_page ... ok
+test activation_rejects_squatter_and_times_out ... ok
+test an_unmatched_or_ambiguous_toplevel_is_no_location_and_nothing_is_clicked ... ok
+test buttons_release_and_position_round_trip ... ok
+test caller_deadlines_are_clamped_to_500_ms ... ok
+test click_at_a_stage_point_sends_the_wire_request_with_not_after ... ok
+test clipboard_calls_are_cut_at_the_deadline ... ok
+test clipboard_never_calls_a_helper_without_a_shell_owner ... ok
+test clipboard_owner_watch_receives_only_verified_helper_signals ... ok
+test clipboard_round_trips_boundary_and_maps_errors ... ok
+test device_pixel_children_are_divided_by_the_monitor_scale ... ok
+test helper_errors_map_to_pointer_errors ... ok
+test pointer_window_reads_the_pointer_and_the_window_row_in_one_call ... ok
+test shutdown_releases_a_held_button_on_the_shared_connection ... ok
+test the_queue_holds_one_in_flight_plus_four_and_refuses_the_rest ... ok
+test three_misses_make_it_unresponsive_keep_the_gate_and_recover_by_probe ... ok
+test too_old_no_cap_and_denied_are_distinguished ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.26s
+
+   Doc-tests gorca_connector_atspi
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gorca_shell_helper
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+RC=0

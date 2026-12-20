@@ -1,0 +1,21 @@
+### command: cargo test --release -p gorca-core --lib --offline find::latency_tests -- --ignored --nocapture --test-threads=1
+### snapshot: /tmp/gorca-te-s10-src.z8Tlye
+### private_session=1
+### harness_dir=/tmp/gorca-h.9kqiAh
+### started: 2026-12-19T22:52:55+03:00
+### load: 5.77 7.21 5.92 2/2560 3540674
+
+    Finished `release` profile [optimized] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-te-s10-target.BjDKRv/release/deps/gorca_core-b1e12d78c9293c39)
+
+running 1 test
+test find::latency_tests::gates_w5_find_next_on_100k_nodes_with_a_warm_index ... W5 100k nodes: folded 1194312 scalars (1194312 orig), cold build 138.258ms
+W5 warm find next: p50 907.35µs p99 1.029306ms; prev: p50 894.278µs p99 1.138526ms
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1540 filtered out; finished in 1.05s
+
+
+### exit: 0
+### finished: 2026-12-19T22:52:56+03:00
+### load: 5.77 7.21 5.92 3/2559 3540735

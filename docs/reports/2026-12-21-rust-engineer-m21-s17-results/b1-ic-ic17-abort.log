@@ -1,0 +1,9 @@
+    Finished `test` profile [unoptimized] target(s) in 0.18s
+     Running tests/b1_ic.rs (/tmp/r8-engineer-target/debug/deps/b1_ic-fc633ef5a9e9e11f)
+
+running 3 tests
+test the_invalidation_suite_passes_against_the_real_daemon ...     Finished `dev` profile [unoptimized] target(s) in 0.09s
+error: test failed, to rerun pass `-p gorca-daemon --test b1_ic`
+
+Caused by:
+  process didn't exit successfully: `/tmp/r8-engineer-target/debug/deps/b1_ic-fc633ef5a9e9e11f --test-threads=1 --nocapture` (signal: 6, SIGABRT: process abort signal)

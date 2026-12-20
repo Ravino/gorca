@@ -1,0 +1,567 @@
+{
+  "verbosity.level": [
+    "default",
+    "",
+    "normal",
+    false
+  ],
+  "speech.caps": [
+    "user-base",
+    "",
+    [
+      "pitch",
+      "word"
+    ],
+    false
+  ],
+  "terminal.prompt_markers": [
+    "default",
+    "",
+    [
+      "$ ",
+      "# ",
+      "% ",
+      "> ",
+      "❯ ",
+      "» ",
+      "➜ "
+    ],
+    false
+  ],
+  "report.diagnostics": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "review.caret_follows": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "terminal.prompt_regex": [
+    "default",
+    "",
+    "",
+    false
+  ],
+  "editing.announce_clipboard": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "speech.voice": [
+    "user-base",
+    "",
+    "alice",
+    false
+  ],
+  "report.review_marks": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "terminal.burst_lines": [
+    "default",
+    "",
+    40,
+    false
+  ],
+  "speech.backend": [
+    "default",
+    "",
+    "auto",
+    false
+  ],
+  "report.chooser_status": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "sounds.mode": [
+    "default",
+    "",
+    "speech",
+    false
+  ],
+  "speech.volume": [
+    "user-base",
+    "",
+    90,
+    false
+  ],
+  "report.virtual_buttons": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "plugins.enabled": [
+    "default",
+    "",
+    false,
+    false
+  ],
+  "speech.auto_switch": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "terminal.settle_ms": [
+    "default",
+    "",
+    30,
+    false
+  ],
+  "browse.addon_input": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "mouse.if_covered": [
+    "default",
+    "",
+    "refuse",
+    false
+  ],
+  "report.destructive_warning": [
+    "default",
+    "",
+    "full",
+    false
+  ],
+  "verbosity.confirmations": [
+    "default",
+    "",
+    "full",
+    false
+  ],
+  "browse.selection_model": [
+    "default",
+    "",
+    "virtual",
+    false
+  ],
+  "speech.voices": [
+    "user-base",
+    "",
+    [
+      "ru=milena",
+      "en=alice"
+    ],
+    false
+  ],
+  "report.restart": [
+    "default",
+    "",
+    "once",
+    false
+  ],
+  "review.mouse_follows": [
+    "default",
+    "",
+    false,
+    false
+  ],
+  "report.list_item_count": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "echo.typed_words": [
+    "user-base",
+    "",
+    true,
+    false
+  ],
+  "keyboard.stop_speech_on_control": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "report.review_follows": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "ext.ext-test.secret": [
+    "ext-default",
+    "ext-test",
+    false,
+    false
+  ],
+  "ext.ext-test.mode": [
+    "ext-default",
+    "ext-test",
+    "a",
+    false
+  ],
+  "keyboard.preset": [
+    "user-base",
+    "",
+    "orca",
+    false
+  ],
+  "speech.dictionaries": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "echo.command_keys": [
+    "default",
+    "",
+    false,
+    false
+  ],
+  "mouse.announce_move": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "report.progress": [
+    "default",
+    "",
+    "off",
+    false
+  ],
+  "extensions.disabled": [
+    "default",
+    "",
+    [],
+    false
+  ],
+  "echo.typed_characters": [
+    "user-base",
+    "",
+    true,
+    false
+  ],
+  "mouse.enabled": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "keyboard.interrupt": [
+    "default",
+    "",
+    "non-modifier",
+    false
+  ],
+  "report.find_wrap": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "browse.hedge_inferred": [
+    "default",
+    "",
+    false,
+    false
+  ],
+  "sounds.enabled": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "report.input_profile": [
+    "default",
+    "",
+    "cue",
+    false
+  ],
+  "speech.output_module": [
+    "default",
+    "",
+    "",
+    false
+  ],
+  "keyboard.layout": [
+    "user-base",
+    "",
+    "laptop",
+    false
+  ],
+  "browse.say_all_on_load": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "vactions.enabled": [
+    "default",
+    "",
+    false,
+    false
+  ],
+  "sounds.lock_keys": [
+    "default",
+    "",
+    "speech",
+    false
+  ],
+  "profiles.rows": [
+    "default",
+    "",
+    {},
+    false
+  ],
+  "sounds.error": [
+    "default",
+    "",
+    "speech",
+    false
+  ],
+  "text.tab_width": [
+    "default",
+    "",
+    8,
+    false
+  ],
+  "plugins.idle_lease": [
+    "default",
+    "",
+    "auto",
+    false
+  ],
+  "keyboard.double_tap_guard_ms": [
+    "default",
+    "",
+    15,
+    false
+  ],
+  "report.indentation": [
+    "default",
+    "",
+    "off",
+    false
+  ],
+  "review.simple": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "terminal.secret_regex": [
+    "default",
+    "",
+    "",
+    false
+  ],
+  "report.actions_hint": [
+    "default",
+    "",
+    "word",
+    false
+  ],
+  "keyboard.multi_press_ms": [
+    "default",
+    "",
+    500,
+    false
+  ],
+  "report.safe_mode": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "report.position": [
+    "default",
+    "",
+    "focus",
+    false
+  ],
+  "plugins.placement": [
+    "default",
+    "",
+    "auto",
+    false
+  ],
+  "vactions.pointer": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "text.caret_late_ms": [
+    "default",
+    "",
+    400,
+    false
+  ],
+  "speech.pitch": [
+    "user-base",
+    "",
+    44,
+    false
+  ],
+  "browse.enabled": [
+    "user-base",
+    "",
+    false,
+    false
+  ],
+  "report.clickable": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "report.chooser_timeout": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "report.find_count": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "report.addon_keys": [
+    "default",
+    "",
+    "cue",
+    false
+  ],
+  "keyboard.modifiers": [
+    "user-base",
+    "",
+    [
+      "Insert",
+      "KP_Insert"
+    ],
+    false
+  ],
+  "echo.inserted_text": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "browse.mode_default": [
+    "default",
+    "",
+    "browse",
+    false
+  ],
+  "mouse.item_click": [
+    "default",
+    "",
+    "action_first",
+    false
+  ],
+  "speech.punctuation": [
+    "user-base",
+    "",
+    "most",
+    false
+  ],
+  "ext.ext-test.level": [
+    "ext-default",
+    "ext-test",
+    2,
+    false
+  ],
+  "speech.caps_pitch_change": [
+    "default",
+    "",
+    30,
+    false
+  ],
+  "speech.rate": [
+    "user-base",
+    "",
+    70,
+    false
+  ],
+  "editing.boundary": [
+    "default",
+    "",
+    [
+      "cue"
+    ],
+    false
+  ],
+  "browse.description_pause": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "editing.word": [
+    "default",
+    "",
+    "auto",
+    false
+  ],
+  "text.say_all_moves_caret": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "keyboard.caps_lock_layout_guard": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "plugins.scheduler": [
+    "default",
+    "",
+    "labels",
+    false
+  ],
+  "speech.rate_step": [
+    "default",
+    "",
+    5,
+    false
+  ],
+  "keyboard.pause_speech_on_shift": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "review.focus_follows": [
+    "default",
+    "",
+    true,
+    false
+  ],
+  "keymap.replace_preset": [
+    "default",
+    "",
+    false,
+    false
+  ],
+  "speech.language": [
+    "default",
+    "",
+    "en",
+    false
+  ],
+  "text.caret_edge_ms": [
+    "default",
+    "",
+    100,
+    false
+  ]
+}

@@ -1,0 +1,3 @@
+    Finished `release` profile [optimized] target(s) in 0.08s
+     Running `/tmp/gorca-lpe-s17-target/release/xtask strings`
+xtask strings: ok (1218 literals, 243 allowed)

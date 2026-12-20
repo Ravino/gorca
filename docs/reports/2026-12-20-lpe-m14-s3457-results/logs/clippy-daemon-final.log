@@ -1,0 +1,74 @@
+   Compiling gorca-i18n v0.0.0 (<repo>/crates/gorca-i18n)
+    Checking gorca-model v0.0.0 (<repo>/crates/gorca-model)
+    Checking gorca-ext-api v0.0.0 (<repo>/crates/gorca-ext-api)
+    Checking gorca-config v0.0.0 (<repo>/crates/gorca-config)
+    Checking ext-vte v0.0.0 (<repo>/extensions/ext-vte)
+    Checking ext-gnome-shell v0.0.0 (<repo>/extensions/ext-gnome-shell)
+    Checking gorca-rt v0.0.0 (<repo>/crates/gorca-rt)
+    Checking gorca-fuse v0.0.0 (<repo>/crates/gorca-fuse)
+    Checking gorca-text v0.0.0 (<repo>/crates/gorca-text)
+    Checking gorca-present-ir v0.0.0 (<repo>/crates/gorca-present-ir)
+    Checking gorca-sem-atspi v0.0.0 (<repo>/crates/gorca-sem-atspi)
+    Checking gorca-fact-api v0.0.0 (<repo>/crates/gorca-fact-api)
+    Checking gorca-present v0.0.0 (<repo>/crates/gorca-present)
+    Checking gorca-doc v0.0.0 (<repo>/crates/gorca-doc)
+    Checking gorca-ingress v0.0.0 (<repo>/crates/gorca-ingress)
+    Checking gorca-output-api v0.0.0 (<repo>/crates/gorca-output-api)
+    Checking gorca-input-api v0.0.0 (<repo>/crates/gorca-input-api)
+    Checking gorca-speech v0.0.0 (<repo>/crates/gorca-speech)
+    Checking gorca-speech-ssip v0.0.0 (<repo>/crates/gorca-speech-ssip)
+    Checking gorca-speech-voicego v0.0.0 (<repo>/crates/gorca-speech-voicego)
+    Checking gorca-connector-api v0.0.0 (<repo>/crates/gorca-connector-api)
+    Checking gorca-dbus v0.0.0 (<repo>/crates/gorca-dbus)
+    Checking gorca-mirror v0.0.0 (<repo>/crates/gorca-mirror)
+    Checking gorca-plugin-host v0.0.0 (<repo>/crates/gorca-plugin-host)
+    Checking gorca-input-xkb v0.0.0 (<repo>/crates/gorca-input-xkb)
+    Checking gorca-doc-source-api v0.0.0 (<repo>/crates/gorca-doc-source-api)
+    Checking gorca-shell-helper v0.0.0 (<repo>/crates/gorca-shell-helper)
+    Checking gorca-input-mutter v0.0.0 (<repo>/crates/gorca-input-mutter)
+    Checking gorca-doc-source-atspi v0.0.0 (<repo>/crates/gorca-doc-source-atspi)
+    Checking gorca-connector-atspi v0.0.0 (<repo>/crates/gorca-connector-atspi)
+    Checking gorca-testkit v0.0.0 (<repo>/crates/gorca-testkit)
+    Checking gorca-core v0.0.0 (<repo>/crates/gorca-core)
+    Checking gorca-ext-host v0.0.0 (<repo>/crates/gorca-ext-host)
+warning: unused import: `ChooserPageListener`
+  --> crates/gorca-ext-host/src/chooser.rs:20:67
+   |
+20 |     ActionList, Category, ChooserAction, ChooserItem, ChooserOut, ChooserPageListener,
+   |                                                                   ^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `gorca-ext-host` (lib) generated 1 warning (run `cargo clippy --fix --lib -p gorca-ext-host -- --no-deps -D warnings` to apply 1 suggestion)
+    Checking gorca-daemon v0.0.0 (<repo>/crates/gorca-daemon)
+error: casts from `u8` to `u32` can be expressed infallibly using `From`
+   --> crates/gorca-daemon/src/input.rs:242:26
+    |
+242 |                 unichar: b'a' as u32,
+    |                          ^^^^^^^^^^^
+    |
+    = help: an `as` cast can become silently lossy if the types change in the future
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#cast_lossless
+    = note: `-D clippy::cast-lossless` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::cast_lossless)]`
+help: use `u32::from` instead
+    |
+242 -                 unichar: b'a' as u32,
+242 +                 unichar: u32::from(b'a'),
+    |
+
+error: casts from `u8` to `u32` can be expressed infallibly using `From`
+   --> crates/gorca-daemon/src/input.rs:354:26
+    |
+354 |                 unichar: b'a' as u32,
+    |                          ^^^^^^^^^^^
+    |
+    = help: an `as` cast can become silently lossy if the types change in the future
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#cast_lossless
+help: use `u32::from` instead
+    |
+354 -                 unichar: b'a' as u32,
+354 +                 unichar: u32::from(b'a'),
+    |
+
+error: could not compile `gorca-daemon` (lib test) due to 2 previous errors

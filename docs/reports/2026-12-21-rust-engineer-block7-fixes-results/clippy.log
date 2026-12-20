@@ -1,0 +1,9 @@
+    Checking gorca-core v0.0.0 (<repo>/crates/gorca-core)
+    Checking gorca-plugin-host v0.0.0 (<repo>/crates/gorca-plugin-host)
+    Checking gorca-rt v0.0.0 (<repo>/crates/gorca-rt)
+    Checking gorca-i18n v0.0.0 (<repo>/crates/gorca-i18n)
+    Checking gorca-plugin-sched v0.0.0 (<repo>/crates/gorca-plugin-sched)
+    Checking gorca-ext-host v0.0.0 (<repo>/crates/gorca-ext-host)
+    Checking gorca-connector-atspi v0.0.0 (<repo>/crates/gorca-connector-atspi)
+    Checking gorca-daemon v0.0.0 (<repo>/crates/gorca-daemon)
+    Finished `dev` profile [unoptimized] target(s) in 14.67s

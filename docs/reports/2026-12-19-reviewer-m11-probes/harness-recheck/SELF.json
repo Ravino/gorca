@@ -1,0 +1,84 @@
+{
+  "gate": "SELF",
+  "status": "PASS",
+  "detail": "15/15 self checks passed",
+  "data": {
+    "subresults": [
+      {
+        "name": "restart_after_exit70",
+        "ok": true,
+        "detail": "starts=2 gap=0.200s"
+      },
+      {
+        "name": "sigkill_prevents_restart_runs_fallback",
+        "ok": true,
+        "detail": "starts=1 state=fallback"
+      },
+      {
+        "name": "start_limit_3_then_fallback",
+        "ok": true,
+        "detail": "starts=3"
+      },
+      {
+        "name": "exit75_restarts_without_fallback",
+        "ok": true,
+        "detail": "starts=2 fb=False"
+      },
+      {
+        "name": "exit75_at_start_limit_without_reset_falls_back",
+        "ok": true,
+        "detail": "starts=3 (systemd 257 verified behavior)"
+      },
+      {
+        "name": "exit75_at_start_limit_with_reset_failed_restarts",
+        "ok": true,
+        "detail": "starts=4 syslog='1797637155.768026145 --user reset-failed gorca.service'"
+      },
+      {
+        "name": "clean_sigterm_no_restart_no_fallback",
+        "ok": true,
+        "detail": "starts=1 rc=0"
+      },
+      {
+        "name": "stopping_notify_sent",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "notify_ready_and_watchdog_captured",
+        "ok": true,
+        "detail": "lines=5 starts=1"
+      },
+      {
+        "name": "watchdog_fires_without_watchdog_pings",
+        "ok": true,
+        "detail": "exits=[(-6, 6), (-6, 6), (-6, 6)]"
+      },
+      {
+        "name": "start_timeout_without_ready",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "fallback_script_announces_once_and_execs_stub",
+        "ok": true,
+        "detail": "owned=True owner_ok=True spd=['spd-say -w -- gorca stopped after repeated crashes; starting Orca'] notify=1 spoke=True alive=True"
+      },
+      {
+        "name": "fallback_stub_never_uses_replace",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "fallback_stub_clean_sigterm",
+        "ok": true,
+        "detail": "rc=0"
+      },
+      {
+        "name": "fallback_missing_reader_speaks_and_exits1",
+        "ok": true,
+        "detail": "rc=1"
+      }
+    ]
+  }
+}

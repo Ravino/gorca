@@ -1,0 +1,10 @@
+./crates/gorca-core/src/chooser/reader.rs
+./crates/gorca-core/src/chooser/sources/mod.rs
+./crates/gorca-core/src/commands/mode.rs
+./crates/gorca-core/src/commands/tests/chooser_prompt.rs
+./crates/gorca-core/src/mode.rs
+./crates/gorca-daemon/src/input.rs
+./crates/gorca-i18n/catalog/ru/system.msg
+./crates/gorca-input-api/src/keymap.rs
+./crates/gorca-input-api/src/lane.rs
+./crates/gorca-input-mutter/src/source.rs

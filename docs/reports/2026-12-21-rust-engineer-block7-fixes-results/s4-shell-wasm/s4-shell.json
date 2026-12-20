@@ -1,0 +1,60 @@
+{
+ "checks": [
+  {
+   "name": "banner read",
+   "speech": [
+    "alert, probe-app, Just now, Build finished, All 12 tests passed"
+   ],
+   "ms": 121.0,
+   "ok": true
+  },
+  {
+   "name": "banner in chooser",
+   "speech": [
+    "notifications, Build finished. probe-app - All 12 tests passed, 1 of 1, history, 1 item"
+   ],
+   "ok": true
+  },
+  {
+   "name": "escape keeps the banner",
+   "speech": [
+    "notifications, Build finished. probe-app - All 12 tests passed, 1 of 1, history, 1 item"
+   ],
+   "ok": true
+  },
+  {
+   "name": "enter dismisses the banner",
+   "speech": [
+    "no matches"
+   ],
+   "enter_speech": [],
+   "ok": true
+  },
+  {
+   "name": "daemon alive",
+   "ok": true
+  }
+ ],
+ "ok": true,
+ "notify": [
+  1
+ ],
+ "ssip": [
+  [
+   12.2,
+   "alert, probe-app, Just now, Build finished, All 12 tests passed"
+  ],
+  [
+   12.27,
+   "notifications, Build finished. probe-app - All 12 tests passed, 1 of 1, history, 1 item"
+  ],
+  [
+   13.52,
+   "notifications, Build finished. probe-app - All 12 tests passed, 1 of 1, history, 1 item"
+  ],
+  [
+   15.27,
+   "no matches"
+  ]
+ ]
+}

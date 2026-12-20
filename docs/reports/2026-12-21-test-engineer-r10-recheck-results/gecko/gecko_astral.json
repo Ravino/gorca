@@ -1,0 +1,419 @@
+{
+ "page": "/tmp/gorca-h.XQc3u0/tmp/astral-5l69fr0m/astral_page.html",
+ "raw": [
+  {
+   "role": "paragraph",
+   "offset": 0,
+   "gso": [
+    "start alpha",
+    0,
+    11
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 1,
+   "gso": [
+    "start alpha",
+    0,
+    11
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 2,
+   "gso": [
+    "start alpha",
+    0,
+    11
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 3,
+   "gso": [
+    "start alpha",
+    0,
+    11
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 4,
+   "gso": [
+    "start alpha",
+    0,
+    11
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 5,
+   "gso": [
+    "start alpha",
+    0,
+    11
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 6,
+   "gso": [
+    "start alpha",
+    0,
+    11
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 7,
+   "gso": [
+    "start alpha",
+    0,
+    11
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 8,
+   "gso": [
+    "start alpha",
+    0,
+    11
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 9,
+   "gso": [
+    "start alpha",
+    0,
+    11
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 10,
+   "gso": [
+    "start alpha",
+    0,
+    11
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 11,
+   "gso": [
+    "start alpha",
+    0,
+    11
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 12,
+   "gso": [
+    "",
+    0,
+    0
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 13,
+   "gso": [
+    "",
+    0,
+    0
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 0,
+   "gso": [
+    "a😀﻿b",
+    0,
+    4
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 1,
+   "gso": [
+    "a😀﻿b",
+    0,
+    4
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 2,
+   "gso": [
+    "a😀﻿b",
+    0,
+    4
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 3,
+   "gso": [
+    "a😀﻿b",
+    0,
+    4
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 4,
+   "gso": [
+    "a😀﻿b",
+    0,
+    4
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 5,
+   "gso": [
+    "",
+    0,
+    0
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 6,
+   "gso": [
+    "",
+    0,
+    0
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 0,
+   "gso": [
+    "tail omega",
+    0,
+    10
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 1,
+   "gso": [
+    "tail omega",
+    0,
+    10
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 2,
+   "gso": [
+    "tail omega",
+    0,
+    10
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 3,
+   "gso": [
+    "tail omega",
+    0,
+    10
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 4,
+   "gso": [
+    "tail omega",
+    0,
+    10
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 5,
+   "gso": [
+    "tail omega",
+    0,
+    10
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 6,
+   "gso": [
+    "tail omega",
+    0,
+    10
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 7,
+   "gso": [
+    "tail omega",
+    0,
+    10
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 8,
+   "gso": [
+    "tail omega",
+    0,
+    10
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 9,
+   "gso": [
+    "tail omega",
+    0,
+    10
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 10,
+   "gso": [
+    "tail omega",
+    0,
+    10
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 11,
+   "gso": [
+    "",
+    0,
+    0
+   ]
+  },
+  {
+   "role": "paragraph",
+   "offset": 12,
+   "gso": [
+    "",
+    0,
+    0
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "step": "document: cur_line",
+   "spoken": [
+    "no focus",
+    "Astral Probe — Mozilla Firefox, panel",
+    "Astral Probe, document",
+    "browse mode"
+   ]
+  },
+  {
+   "step": "document: top",
+   "spoken": [
+    "blank"
+   ]
+  },
+  {
+   "step": "document: next_line 1",
+   "spoken": [
+    "heading level 1 Astral Probe"
+   ]
+  },
+  {
+   "step": "document: next_line 2",
+   "spoken": [
+    "start alpha"
+   ]
+  },
+  {
+   "step": "document: next_line 3",
+   "spoken": [
+    "a😀b"
+   ]
+  },
+  {
+   "step": "document: next_line 4",
+   "spoken": [
+    "tail omega"
+   ]
+  },
+  {
+   "step": "document: say_all",
+   "spoken": [
+    "heading level 1 Astral Probe",
+    "start alpha",
+    "a😀b",
+    "tail omega"
+   ]
+  }
+ ],
+ "probe_checks": [
+  {
+   "step": "launch Firefox Astral Probe",
+   "ok": true,
+   "detail": "window mapped and focused",
+   "spoken": []
+  },
+  {
+   "step": "document next_line reaches tail omega after emoji line",
+   "ok": true,
+   "detail": "lines traversed=4",
+   "spoken": [
+    "blank",
+    "heading level 1 astral probe",
+    "start alpha",
+    "a😀b",
+    "tail omega"
+   ]
+  },
+  {
+   "step": "document next_line has no error/stall",
+   "ok": true,
+   "detail": "error_words=('not responding', 'review unavailable', 'layout unavailable', 'cannot move', 'cannot activate', 'no editable', 'no location', 'start mark is gone', 'no selection')",
+   "spoken": [
+    "blank",
+    "heading level 1 astral probe",
+    "start alpha",
+    "a😀b",
+    "tail omega"
+   ]
+  },
+  {
+   "step": "say_all covers start alpha .. tail omega without error",
+   "ok": true,
+   "detail": "chunks=4",
+   "spoken": [
+    "heading level 1 Astral Probe",
+    "start alpha",
+    "a😀b",
+    "tail omega"
+   ]
+  },
+  {
+   "step": "spoken text has no U+FEFF",
+   "ok": true,
+   "detail": "'heading level 1 astral probe start alpha a😀b tail omega'",
+   "spoken": [
+    "heading level 1 Astral Probe",
+    "start alpha",
+    "a😀b",
+    "tail omega"
+   ]
+  }
+ ],
+ "load": "1.52 1.98 2.84 2/2850 3249151",
+ "governor": "powersave",
+ "reader": "/tmp/gorca-r10rc-target/release/gorca",
+ "date": "2026-12-20T02:33:54Z"
+}

@@ -1,0 +1,8 @@
+dependency rules: ok (48 workspace crates, 330 packages)
+environment rule: ok (only gorca-daemon/src/main.rs reads the environment)
+entry rule: ok (only gorca-fuse uses `entry_unmasked`)
+xtask strings: ok (1218 literals, 243 allowed)
+legacy rule: ok (no use of a legacy API; no allowlist)
+host feature rule: ok (only gorca-present may enable `gorca-present-ir/host`)
+secret rule: ok (secrecy is asked through NodeSnapshot::is_sensitive / is_secret_entry only)
+RC_DEPS=0

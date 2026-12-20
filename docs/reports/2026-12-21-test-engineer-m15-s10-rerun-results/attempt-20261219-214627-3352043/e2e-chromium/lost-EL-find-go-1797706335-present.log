@@ -1,0 +1,3 @@
+{"redaction_key":"55cef87f8bf01bca2b8b355e9c66f0fe"}
+{"t_ns":285703508668330,"utt_id":1,"epoch":1,"app_bus":":1.25","path":"/org/a11y/atspi/accessible/11","key":"1:1:43d9de093df81831","source":"miss_reply","role":"document_web","states":["enabled","focusable","focused","sensitive","showing","visible"],"name":"M8 News article","value":null,"may_refine":false,"refines":null}
+{"t_ns":285708821163049,"utt_id":12,"epoch":16,"app_bus":":1.25","path":"/org/a11y/atspi/accessible/232","key":"1:1:3bdbb9b448b2ddea","source":"stale","role":"searchbox","states":["enabled","focusable","sensitive"],"name":"Search","value":null,"may_refine":true,"refines":null}

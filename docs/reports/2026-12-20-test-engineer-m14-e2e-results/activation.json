@@ -1,0 +1,52 @@
+{
+  "scenario": "activation",
+  "counts": {
+    "PASS": 4,
+    "FAIL": 0,
+    "BLOCKED": 3,
+    "INFO": 1
+  },
+  "checks": [
+    {
+      "name": "S-7: Commands.List exposes settings.open",
+      "status": "BLOCKED",
+      "detail": "absent from this binary (274 commands); S-7 pending"
+    },
+    {
+      "name": "ShellHelper owner absent in private session",
+      "status": "INFO",
+      "detail": "Could not get owner of name 'org.gorca.ShellHelper': no such name"
+    },
+    {
+      "name": "real daemon --impersonate-orca owns org.gnome.Orca.KeyboardMonitor",
+      "status": "PASS",
+      "detail": ":1.24"
+    },
+    {
+      "name": "shipped desktop entry is plain Exec=gorca-settings, DBusActivatable=false",
+      "status": "PASS",
+      "detail": "Exec/DBusActivatable present"
+    },
+    {
+      "name": "shipped desktop entry launches gorca-settings via PATH and connects",
+      "status": "PASS",
+      "detail": "frame='General — gorca Settings' launched='2068988'"
+    },
+    {
+      "name": "second gorca-settings --page=diagnostics forwards to running instance",
+      "status": "PASS",
+      "detail": "rc=0 title='Diagnostics — gorca Settings' err=''"
+    },
+    {
+      "name": "settings.open chord activation end-to-end",
+      "status": "BLOCKED",
+      "detail": "neither org.gorca.ShellHelper nor settings.open exists in this private session/snapshot binary (S-7 pending)"
+    },
+    {
+      "name": "gorca config check accepts settings.open chord",
+      "status": "BLOCKED",
+      "detail": "snapshot binary rejects unknown command: rc=1 out='/docs/reports/2026-12-20-test-engineer-m14-e2e-results/logs/activation/activation-config.toml: keymap.global.\"gorca+ctrl+comma\": unknown command `settings.open`'"
+    }
+  ],
+  "summary": {}
+}

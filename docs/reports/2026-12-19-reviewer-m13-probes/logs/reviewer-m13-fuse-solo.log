@@ -1,0 +1,10 @@
+    Finished `test` profile [unoptimized] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/reviewer-m13-target/debug/deps/gorca_core-2a15abc62c1a82b4)
+
+running 1 test
+first run 124.228871ms
+fuse stage: 21001 nodes in 367.102612ms (17.48 us/node, debug build)
+test doc_actor::fuse::tests::a_big_first_block_fuses_in_bounded_time ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1295 filtered out; finished in 0.39s
+

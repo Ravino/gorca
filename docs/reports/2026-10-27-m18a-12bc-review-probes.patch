@@ -1,0 +1,187 @@
+diff --git a/crates/gorca-daemon/src/plugins.rs b/crates/gorca-daemon/src/plugins.rs
+index 713fd95f..f85255e3 100644
+--- a/crates/gorca-daemon/src/plugins.rs
++++ b/crates/gorca-daemon/src/plugins.rs
+@@ -3270,4 +3270,37 @@ mod tests {
+             "the refinement fact follows on the next drain"
+         );
+     }
++
++    /// ADR-0031 LG-2 (reviewer probe): a message id is a string the guest chooses; for a third
++    /// party it can carry page text or the URL. It must never reach a log.
++    #[test]
++    #[ignore = "audit 12bc: warn_unresolved_once logs the guest's message id"]
++    fn audit_a_guest_message_id_never_reaches_a_log() {
++        let cap = Capture::default();
++        let sub = tracing_subscriber::fmt()
++            .with_max_level(tracing::Level::TRACE)
++            .with_ansi(false)
++            .with_writer(cap.clone())
++            .finish();
++        tracing::subscriber::with_default(sub, || {
++            let _ = effects_of(
++                vec![Effect::Assert {
++                    target: Target::Node(1),
++                    group: 1,
++                    layer: 0,
++                    value: Value::Msg {
++                        id: "PAGETEXT-secret-https://intranet.example/x".into(),
++                        args: Vec::new(),
++                    },
++                }],
++                "example.audit-msg",
++            );
++        });
++        let log = String::from_utf8(lock(&cap.0).clone()).unwrap();
++        assert!(!log.is_empty(), "the capture works");
++        assert!(
++            !log.contains("PAGETEXT") && !log.contains("intranet.example"),
++            "guest text reached a log: {log}"
++        );
++    }
+ }
+diff --git a/crates/gorca-doc-source-atspi/src/source.rs b/crates/gorca-doc-source-atspi/src/source.rs
+index c8c7f0fc..8827e1d8 100644
+--- a/crates/gorca-doc-source-atspi/src/source.rs
++++ b/crates/gorca-doc-source-atspi/src/source.rs
+@@ -2559,3 +2559,42 @@ mod selection_tests {
+         assert_eq!(gecko_range(&sp(6..24, false, false, false)), 6..24);
+     }
+ }
++
++#[cfg(test)]
++#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
++mod audit_12bc {
++    use super::*;
++
++    /// ADR-0031 SC-2 (reviewer probe): a scope reopens "only when the new URL is known". After
++    /// a navigation reset (a new `nav_id`, `apply_resync`'s "changed document root" branch) the
++    /// pusher repeats the URL it cached for the *previous* document right after the `Reset`, in
++    /// the same batch as the new page's rows, and the URL is never re-read. The fuse stage then
++    /// opens a third-party scope for the old origin over the new page.
++    #[test]
++    #[ignore = "audit 12bc: a navigation Reset re-emits the previous document's URL"]
++    fn a_navigation_reset_does_not_repeat_the_old_url() {
++        let (sink, mut rx) = gorca_doc_source_api::delta_channel(64);
++        let mut p = Pusher {
++            runs: None,
++            batch: 0,
++            url: Some(Arc::from("http://127.0.0.1:8080/old")),
++        };
++        p.emit(
++            &sink,
++            vec![DocDelta::Reset {
++                root: SrcNodeId(7),
++                nav_id: 2,
++            }],
++        );
++        let mut urls = Vec::new();
++        while let Ok(d) = rx.deltas.try_recv() {
++            if let DocDelta::Hint(DocHint::RouteChanged { url }) = d {
++                urls.push(url.to_string());
++            }
++        }
++        assert!(
++            urls.is_empty(),
++            "the old document's URL was reported for the new one: {urls:?}"
++        );
++    }
++}
+diff --git a/crates/gorca-plugin-host/tests/audit_12bc.rs b/crates/gorca-plugin-host/tests/audit_12bc.rs
+new file mode 100644
+index 00000000..3bdc0409
+--- /dev/null
++++ b/crates/gorca-plugin-host/tests/audit_12bc.rs
+@@ -0,0 +1,92 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++//! Reviewer probes for ADR-0031 slices 12b/12c. Each test states the behaviour the ADR requires
++//! and fails on the reviewed head (`-- --include-ignored`).
++#![allow(
++    clippy::pedantic,
++    clippy::disallowed_methods,
++    clippy::unwrap_used,
++    clippy::expect_used,
++    clippy::panic
++)]
++
++use std::sync::Mutex;
++use std::sync::mpsc;
++use std::time::{Duration, Instant};
++
++use gorca_plugin_host::text::{Field, attribution_conflict};
++use gorca_plugin_host::watch::{Change, WatchSpec, Watcher};
++
++fn wait_for(rx: &mpsc::Receiver<Change>, want: &Change, secs: u64) -> bool {
++    let end = Instant::now() + Duration::from_secs(secs);
++    loop {
++        let left = end.saturating_duration_since(Instant::now());
++        match rx.recv_timeout(left) {
++            Ok(c) if c == *want => return true,
++            Ok(_) => {}
++            Err(_) => return false,
++        }
++    }
++}
++
++/// ADR-0031 §2.3.2 / fail closed on missed events: the configuration directory is moved away
++/// (a backup, a dotfile manager) and recreated, then `gorca plugin untrust` writes a new trust
++/// file. The watch followed the old inode (MOVE_SELF is ignored for the config target), so the
++/// daemon never re-reads the trust file and an untrusted plugin keeps running until restart.
++#[test]
++#[ignore = "audit 12bc: config dir MOVE_SELF/DELETE_SELF not handled, trust changes missed"]
++fn a_recreated_config_dir_still_reports_trust_changes() {
++    let tmp = tempfile::tempdir().expect("tmp");
++    let cfg = tmp.path().join("config/gorca");
++    let user = tmp.path().join("data/gorca/plugins");
++    std::fs::create_dir_all(&cfg).expect("mkdir");
++    std::fs::create_dir_all(&user).expect("mkdir");
++    std::fs::write(cfg.join("plugin-trust.toml"), "version = 1\n").expect("w");
++    let (tx, rx) = mpsc::channel::<Change>();
++    let tx = Mutex::new(tx);
++    let w = Watcher::start(
++        WatchSpec {
++            config_dir: cfg.clone(),
++            trust_file: "plugin-trust.toml".into(),
++            user_dir: user.clone(),
++        },
++        move |c| {
++            let _ = tx.lock().expect("lock").send(c.clone());
++        },
++        || {},
++    )
++    .expect("watcher");
++    // Move the directory away, recreate it, write a new trust file.
++    std::fs::rename(&cfg, tmp.path().join("config/gorca.bak")).expect("mv");
++    std::thread::park_timeout(Duration::from_millis(400));
++    std::fs::create_dir_all(&cfg).expect("mkdir");
++    std::fs::write(cfg.join("plugin-trust.toml"), "version = 1\n# untrusted\n").expect("w");
++    assert!(
++        wait_for(&rx, &Change::Trust, 3),
++        "the new trust file was never reported: the daemon keeps the old trust state"
++    );
++    drop(w);
++}
++
++/// MV-6 intent ("a third party cannot be attributed as the system"): whole-key equality with a
++/// short English list lets compound system phrases and `1`-for-`i` spellings through. These are
++/// spoken as the attribution of plugin output ("System Alert: ...").
++#[test]
++#[ignore = "audit 12bc: reserved-name check is whole-key equality on an English list"]
++fn system_like_names_are_refused() {
++    for n in [
++        "System Alert",
++        "Security Warning",
++        "Password Manager",
++        "GNOME Settings",
++        "Warn1ng",
++        "Not1fication",
++        "Orca",
++        "Oshibka",
++        "Parol",
++    ] {
++        assert!(
++            attribution_conflict(Field::Name, n).is_some(),
++            "name `{n}` is accepted"
++        );
++    }
++}

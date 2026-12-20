@@ -1,0 +1,74 @@
+dependency rules: ok (47 workspace crates, 329 packages)
+environment rule: ok (only gorca-daemon/src/main.rs reads the environment)
+entry rule: ok (only gorca-fuse uses `entry_unmasked`)
+xtask strings: PR-7 violation, literal user-facing text outside the catalog:
+  crates/gorca-speech/src/symbols.rs:824: "решётка"
+  crates/gorca-speech/src/symbols.rs:831: "#\tэкст\tall\tnever\n"
+  crates/gorca-speech/src/symbols.rs:832: "#\tюзер\tall\tnever\n"
+  crates/gorca-speech/src/symbols.rs:835: "юзер"
+  crates/gorca-speech/src/symbols.rs:836: "юзер"
+  crates/gorca-speech/src/symbols.rs:838: "вопросительный знак"
+  crates/gorca-speech/src/symbols.rs:862: "#\tшип-руру\tall\tnever\n"
+  crates/gorca-speech/src/symbols.rs:865: "#\tюзер-ру\tall\tnever\n"
+  crates/gorca-speech/src/symbols.rs:867: "юзер-ру"
+  crates/gorca-speech/src/symbols.rs:868: "шип-руру"
+  crates/gorca-speech/src/symbols.rs:870: "шип-руру"
+  crates/gorca-speech/src/symbols.rs:883: "not a tag!"
+  crates/gorca-speech/src/symbols.rs:889: "?\tвопрос-ру\tall\tnever\n"
+  crates/gorca-speech/src/symbols.rs:890: "?\tвопрос-руру\tall\tnever\n"
+  crates/gorca-speech/src/symbols.rs:892: "вопрос-ру"
+  crates/gorca-speech/src/symbols.rs:893: "вопрос-руру"
+  crates/gorca-speech/src/symbols.rs:914: "Hi period."
+  crates/gorca-speech/src/symbols.rs:914: "Hi."
+  crates/gorca-speech/src/symbols.rs:938: "bad tag!"
+  crates/gorca-speech/src/symbols.rs:1032: "case {case} {query} {k}"
+  crates/gorca-speech/src/symbols.rs:1034: "case {case} {query} {k}"
+move the text to crates/gorca-i18n/catalog/{en,ru}/*.msg and use msg!(Id); if it is not speech (a log line, a protocol name, an internal id), add `path | literal` to xtask/strings.allow
+rule 12: cut-over: surface `focus` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover focus` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `change` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover change` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `browse` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover browse` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `quicknav` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover quicknav` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `review` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover review` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `window` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover window` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `notification` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover notification` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `whereami` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover whereami` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `docflags` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover docflags` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `explain` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover explain` before the cut-over commit and add the report to xtask/fixtures/cutover/
+10 legacy rule violation(s)
+host feature rule: ok (only gorca-present may enable `gorca-present-ir/host`)
+secret rule: ok (secrecy is asked through NodeSnapshot::is_sensitive / is_secret_entry only)
+rule 12: cut-over: surface `focus` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover focus` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `change` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover change` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `browse` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover browse` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `quicknav` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover quicknav` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `review` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover review` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `window` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover window` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `notification` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover notification` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `whereami` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover whereami` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `docflags` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover docflags` before the cut-over commit and add the report to xtask/fixtures/cutover/
+rule 12: cut-over: surface `explain` is cut over, but neither bench/results/cutover/ nor xtask/fixtures/cutover/ has a PASS report made on an ancestor of HEAD; run `cargo xtask cutover explain` before the cut-over commit and add the report to xtask/fixtures/cutover/
+10 legacy rule violation(s)
+host feature rule: ok (only gorca-present may enable `gorca-present-ir/host`)
+xtask strings: PR-7 violation, literal user-facing text outside the catalog:
+  crates/gorca-speech/src/symbols.rs:824: "решётка"
+  crates/gorca-speech/src/symbols.rs:831: "#\tэкст\tall\tnever\n"
+  crates/gorca-speech/src/symbols.rs:832: "#\tюзер\tall\tnever\n"
+  crates/gorca-speech/src/symbols.rs:835: "юзер"
+  crates/gorca-speech/src/symbols.rs:836: "юзер"
+  crates/gorca-speech/src/symbols.rs:838: "вопросительный знак"
+  crates/gorca-speech/src/symbols.rs:862: "#\tшип-руру\tall\tnever\n"
+  crates/gorca-speech/src/symbols.rs:865: "#\tюзер-ру\tall\tnever\n"
+  crates/gorca-speech/src/symbols.rs:867: "юзер-ру"
+  crates/gorca-speech/src/symbols.rs:868: "шип-руру"
+  crates/gorca-speech/src/symbols.rs:870: "шип-руру"
+  crates/gorca-speech/src/symbols.rs:883: "not a tag!"
+  crates/gorca-speech/src/symbols.rs:889: "?\tвопрос-ру\tall\tnever\n"
+  crates/gorca-speech/src/symbols.rs:890: "?\tвопрос-руру\tall\tnever\n"
+  crates/gorca-speech/src/symbols.rs:892: "вопрос-ру"
+  crates/gorca-speech/src/symbols.rs:893: "вопрос-руру"
+  crates/gorca-speech/src/symbols.rs:914: "Hi period."
+  crates/gorca-speech/src/symbols.rs:914: "Hi."
+  crates/gorca-speech/src/symbols.rs:938: "bad tag!"
+  crates/gorca-speech/src/symbols.rs:1032: "case {case} {query} {k}"
+  crates/gorca-speech/src/symbols.rs:1034: "case {case} {query} {k}"
+move the text to crates/gorca-i18n/catalog/{en,ru}/*.msg and use msg!(Id); if it is not speech (a log line, a protocol name, an internal id), add `path | literal` to xtask/strings.allow

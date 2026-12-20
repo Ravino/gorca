@@ -1,0 +1,24 @@
+== private session ==
+GORCA_HARNESS_DIR=/tmp/gorca-h.Gqb3UT
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.Gqb3UT/run/bus
+DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/gorca-h.Gqb3UT/run/system-bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.Gqb3UT/run/at-spi/bus,guid=e83c2502274eb0bb2650eb416b270d3b
+GORCA_A11Y_BUS_ADDRESS=unix:path=/tmp/gorca-h.Gqb3UT/run/at-spi/bus,guid=e83c2502274eb0bb2650eb416b270d3b
+XDG_RUNTIME_DIR=/tmp/gorca-h.Gqb3UT/run
+HOME=/tmp/gorca-h.Gqb3UT/home
+TMPDIR=/tmp/gorca-h.Gqb3UT/tmp
+WAYLAND_DISPLAY=gorca-wl-2178044-11622
+GORCA_SHELL_PID=2178144
+GORCA_SHELL_LOG=/tmp/gorca-h.Gqb3UT/log/shell.log
+== private shell world ==
+load=3.41 6.41 7.52 4/2762 2178822
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.Gqb3UT/run/bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.Gqb3UT/run/at-spi/bus,guid=e83c2502274eb0bb2650eb416b270d3b
+XDG_RUNTIME_DIR=/tmp/gorca-h.Gqb3UT/run
+WAYLAND_DISPLAY=gorca-wl-2178044-11622
+GORCA_SHELL_PID=2178144
+GORCA_SHELL_LOG=/tmp/gorca-h.Gqb3UT/log/shell.log
+GORCA_HARNESS_DIR=/tmp/gorca-h.Gqb3UT
+GORCA_M7_CBUS=unix:path=/tmp/gorca-h.Gqb3UT/run/bus
+R4 gtk4: 1 steps, 1 failed
+RC=0

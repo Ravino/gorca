@@ -1,0 +1,124 @@
+### command: cargo test -p gorca-core --lib --no-run --offline
+### snapshot: /tmp/gorca-te-s6-src.hsNnDS
+### private_session=1
+### harness_dir=/tmp/gorca-h.Dy5vGN
+### started: 2026-12-19T18:12:30+03:00
+### load: 8.47 8.73 6.90 2/2565 2619580
+
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.26
+   Compiling quote v1.0.47
+   Compiling thiserror v2.0.21
+   Compiling gorca-i18n v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-i18n)
+   Compiling pin-project-lite v0.2.17
+   Compiling libc v0.2.190
+   Compiling bitflags v2.13.2
+   Compiling winnow v1.0.4
+   Compiling smallvec v1.16.3
+   Compiling hashbrown v0.17.1
+   Compiling serde_core v1.0.229
+   Compiling equivalent v1.0.2
+   Compiling toml_datetime v1.1.2+spec-1.1.0
+   Compiling once_cell v1.21.4
+   Compiling indexmap v2.14.2
+   Compiling syn v3.0.8
+   Compiling syn v2.0.119
+   Compiling toml_parser v1.1.5+spec-1.1.0
+   Compiling tracing-core v0.1.36
+   Compiling futures-core v0.3.34
+   Compiling serde v1.0.229
+   Compiling errno v0.3.14
+   Compiling signal-hook-registry v1.4.8
+   Compiling socket2 v0.6.5
+   Compiling mio v1.2.4
+   Compiling bytes v1.12.1
+   Compiling futures-sink v0.3.34
+   Compiling toml_edit v0.25.17+spec-1.1.0
+   Compiling crossbeam-utils v0.8.23
+   Compiling endi v1.1.1
+   Compiling toml_writer v1.1.3+spec-1.1.0
+   Compiling rustversion v1.0.23
+   Compiling proc-macro-crate v3.5.0
+   Compiling parking v2.2.1
+   Compiling crossbeam-queue v0.3.14
+   Compiling getrandom v0.4.3
+   Compiling event-listener v5.4.2
+   Compiling cfg-if v1.0.5
+   Compiling rustix v1.1.6
+   Compiling arc-swap v1.9.2
+   Compiling event-listener-strategy v0.5.4
+   Compiling autocfg v1.5.1
+   Compiling zmij v1.0.23
+   Compiling futures-io v0.3.34
+   Compiling regex-syntax v0.8.11
+   Compiling fastrand v2.5.0
+   Compiling memchr v2.8.3
+   Compiling linux-raw-sys v0.12.1
+   Compiling futures-lite v2.6.1
+   Compiling tracing-attributes v0.1.31
+   Compiling thiserror-impl v2.0.21
+   Compiling serde_derive v1.0.229
+   Compiling tokio-macros v2.7.2
+   Compiling enumflags2_derive v0.7.12
+   Compiling tokio v1.53.2
+   Compiling tracing v0.1.44
+   Compiling gorca-cpu v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-cpu)
+   Compiling async-trait v0.1.92
+   Compiling serde_repr v0.1.21
+   Compiling gorca-model v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-model)
+   Compiling async-recursion v1.2.0
+   Compiling regex-automata v0.4.18
+   Compiling num-traits v0.2.19
+   Compiling async-broadcast v0.7.2
+   Compiling uuid v1.28.0
+   Compiling gorca-fuse v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-fuse)
+   Compiling ordered-stream v0.2.0
+   Compiling zvariant_utils v4.2.0
+   Compiling enumflags2 v0.7.12
+   Compiling zcheapstr v1.1.0
+   Compiling hex v0.4.3
+   Compiling serde_json v1.0.154
+   Compiling saa v5.6.2
+   Compiling unicode-segmentation v1.13.3
+   Compiling zvariant_derive v5.15.0
+   Compiling sdd v4.8.11
+   Compiling gorca-text v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-text)
+   Compiling zvariant v5.15.0
+   Compiling tokio-util v0.7.20
+   Compiling regex v1.13.1
+   Compiling gorca-rt v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-rt)
+   Compiling tinyvec v1.13.3
+   Compiling itoa v1.0.18
+   Compiling unicode-normalization v0.1.26
+   Compiling gorca-ingress v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-ingress)
+   Compiling gorca-output-api v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-output-api)
+   Compiling gorca-doc-source-api v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-doc-source-api)
+   Compiling gorca-connector-api v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-connector-api)
+   Compiling zbus_names v4.3.4
+   Compiling scc v3.8.8
+   Compiling gorca-sem-atspi v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-sem-atspi)
+   Compiling gorca-fact-api v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-fact-api)
+   Compiling zbus_macros v5.19.0
+   Compiling gorca-present-ir v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-present-ir)
+   Compiling gorca-ext-api v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-ext-api)
+   Compiling aho-corasick v1.1.5
+   Compiling iana-time-zone v0.1.65
+   Compiling chrono v0.4.45
+   Compiling gorca-present v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-present)
+   Compiling ext-vte v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/extensions/ext-vte)
+   Compiling gorca-mirror v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-mirror)
+   Compiling gorca-speech v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-speech)
+   Compiling gorca-testkit v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-testkit)
+   Compiling gorca-input-api v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-input-api)
+   Compiling gorca-doc v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-doc)
+   Compiling gorca-config v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-config)
+   Compiling zbus v5.19.0
+   Compiling gorca-dbus v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-dbus)
+   Compiling gorca-doc-source-atspi v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-doc-source-atspi)
+   Compiling gorca-core v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-core)
+    Finished `test` profile [unoptimized] target(s) in 31.49s
+  Executable unittests src/lib.rs (/tmp/gorca-te-s6-target.6ZKZJJ/debug/deps/gorca_core-c0b50c3506ce9830)
+
+### exit: 0
+### finished: 2026-12-19T18:13:02+03:00
+### load: 6.28 8.18 6.79 2/2567 2621727

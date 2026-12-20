@@ -1,0 +1,4 @@
+    Finished `dev` profile [unoptimized] target(s) in 0.12s
+     Running `/tmp/gorca-s15-target/debug/xtask legacy`
+legacy rule: ok (no use of a legacy API; no allowlist)
+host feature rule: ok (only gorca-present may enable `gorca-present-ir/host`)

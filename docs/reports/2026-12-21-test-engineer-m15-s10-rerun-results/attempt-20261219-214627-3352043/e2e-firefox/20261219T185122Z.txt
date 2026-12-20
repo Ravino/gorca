@@ -1,0 +1,35 @@
+# e2e-m8 s10-firefox
+# utc=2026-12-19T18:51:22Z
+# host=debian
+# kernel=7.3.4+deb13-amd64
+# cpu_model=Intel(R) Core(TM) Ultra 9 285H
+# cpus=16
+# governor=powersave x16
+# loadavg_start=3.92 6.53 6.20 4/2686 3367154
+# git_rev=
+# git_dirty=false
+# bus_impl=dbus-daemon (private, tests/harness/run-isolated.sh)
+# python=Python 3.13.5
+# build=release
+# label=s10-firefox
+# reader=daemon:/tmp/gorca-te-s10-target.94yX0V/release/gorca
+# backend=voicego
+# repeats=3
+# samples_per_series=150
+# quick=true
+# loadavg_before=6.40 7.47 6.47 6/2674 3364247
+# loadavg_end=3.92 6.53 6.20 3/2686 3367151
+# gates=fail==0 in every repeat; key p99<=5ms, mode p99<=15ms, live p99<=100ms; median over repeats
+# reader_args=--impersonate-orca
+# ext_dir=none
+# extensions=none
+# note0=M8-EL EL.find.go P1 FAIL: heard "" 
+
+metric                     bus                median          min          max  n op    threshold  res   note
+M8-EL.fail                 daemon/voicego            1            1            1  3 <=            0  FAIL  steps that fail and are not marked expected-fail [steps]
+M8-EL.gap                  daemon/voicego            0            0            0  3                  info  core ok, NVDA extras missing [steps]
+M8-EL.p0_not_pass          daemon/voicego            0            0            0  3                  info   [steps]
+M8-EL.pass                 daemon/voicego            6            6            6  3                  info   [steps]
+M8-EL.steps                daemon/voicego            7            7            7  3                  info   [steps]
+M8-EL.xfail                daemon/voicego            0            0            0  3                  info  expected-fail steps that fail (gap table) [steps]
+M8-EL.xpass                daemon/voicego            0            0            0  3                  info  expected-fail steps that pass: remove their xf() mark [steps]
