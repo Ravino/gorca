@@ -3,7 +3,7 @@
 //! testclients/test_rust_client.py`): connects to the session bus at ADDRESS (argument 1), waits for
 //! the helper to be usable, then reads commands from stdin and prints one reply line per command.
 //!
-//! Commands: `avail`, `click L|R|M`, `dclick L|R|M`, `press L|R`, `release L|R`, `releaseall`, `pos`,
+//! Commands: `avail`, `click L|R|M`, `dclick L|R|M`, `press L|R`, `release L|R`, `releaseall`, `pos`, `win`,
 //! `clickwin|movewin PID|TITLE|OX|OY|W|H|toplevel/device|X|Y[|L/R/M]` (a point in a toplevel's AT-SPI space, matched
 //! to a window by the helper client), `quit` (graceful shutdown: the actor releases held buttons).
 #![allow(
@@ -75,6 +75,28 @@ async fn main() {
         let reply = match parts.as_slice() {
             ["avail"] => format!("avail {:?}", *rx.borrow()),
             ["pos"] => format!("{:?}", client.position(d()).await),
+            ["win"] => match client
+                .pointer_window(Deadline(Instant::now() + Duration::from_millis(300)))
+                .await
+            {
+                Ok(w) => match w.window {
+                    Some(win) => format!(
+                        "win x: {}, y: {}, id: {}, pid: {}, title: {:?}, wayland: {}, frame: {:?}, buffer: {:?}, scale: {}, xscale: {}",
+                        w.pos.x,
+                        w.pos.y,
+                        win.id,
+                        win.pid,
+                        &*win.title,
+                        win.wayland,
+                        win.frame,
+                        win.buffer,
+                        win.scale,
+                        win.x_scale
+                    ),
+                    None => format!("win x: {}, y: {}, window: none", w.pos.x, w.pos.y),
+                },
+                Err(e) => format!("Err {e:?}"),
+            },
             ["releaseall"] => format!("{:?}", client.release_all(d()).await),
             [op @ ("click" | "dclick" | "press" | "release"), b] => match button(b) {
                 Some(b) => {

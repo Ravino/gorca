@@ -16,7 +16,11 @@ use gorca_output_api::{
     PointerError, PointerSink,
 };
 use gorca_rt::{Deadline, monotonic_ns, watch};
-use gorca_shell_helper::ShellHelperClient;
+use gorca_shell_helper::{
+    ActivationAction, ActivationClient, ActivationError, ActivationOutcome, ClipboardClient,
+    ClipboardError, ClipboardOwnerChanged, MAX_CLIPBOARD_BYTES, PageDelivery, SETTINGS_DESKTOP_ID,
+    ShellHelperClient,
+};
 use zbus::zvariant::{OwnedValue, Value};
 
 // ---- private bus -------------------------------------------------------------------------
@@ -98,8 +102,22 @@ struct State {
     /// Injections that were actually performed (not expired).
     injected: u32,
     held: u32,
+    pointer_window: u64,
     windows: Vec<HashMap<String, OwnedValue>>,
     monitors: Vec<HashMap<String, OwnedValue>>,
+    /// `ActivateApp` answers `Error.Failed` with this text when set.
+    activate_fail: Option<String>,
+    /// The next `ActivateApp` answers `rate:` once, then succeeds.
+    activate_rate_once: bool,
+    activate_action: Option<String>,
+    activate_window: u64,
+    activate_page: Option<String>,
+    /// Clipboard text stored by `SetClipboardText`; `GetClipboardText` returns it (empty when none).
+    clipboard: Option<String>,
+    /// Clipboard calls answer `Error.Failed` with this text when set.
+    clipboard_fail: Option<String>,
+    /// The next clipboard call answers `rate:` once, then succeeds.
+    clipboard_rate_once: bool,
 }
 
 #[derive(zbus::DBusError, Debug)]
@@ -119,6 +137,7 @@ impl Fake {
         Self(Arc::new(Mutex::new(State {
             version,
             caps: caps.iter().map(|s| (*s).to_owned()).collect(),
+            pointer_window: 42,
             ..State::default()
         })))
     }
@@ -206,7 +225,10 @@ impl Fake {
         let mut m = HashMap::new();
         m.insert("x".to_owned(), ov(Value::from(10.0_f64)));
         m.insert("y".to_owned(), ov(Value::from(20.0_f64)));
-        m.insert("window".to_owned(), ov(Value::from(42_u64)));
+        m.insert(
+            "window".to_owned(),
+            ov(Value::from(self.with(|s| s.pointer_window))),
+        );
         m.insert("wx".to_owned(), ov(Value::from(1.0_f64)));
         m.insert("wy".to_owned(), ov(Value::from(2.0_f64)));
         m.insert("monitor".to_owned(), ov(Value::from(0_i32)));
@@ -270,6 +292,88 @@ impl Fake {
             n
         }))
     }
+
+    async fn activate_app(
+        &self,
+        desktop_id: String,
+        page: String,
+    ) -> Result<HashMap<String, OwnedValue>, HelperErr> {
+        self.gate(&format!("ActivateApp {desktop_id} {page}"))
+            .await?;
+        let (rate, fail, action, window, page_state) = self.with(|s| {
+            let rate = s.activate_rate_once;
+            s.activate_rate_once = false;
+            (
+                rate,
+                s.activate_fail.clone(),
+                s.activate_action.clone(),
+                s.activate_window,
+                s.activate_page.clone(),
+            )
+        });
+        if rate {
+            return Err(HelperErr::Failed("rate: slow down".to_owned()));
+        }
+        if let Some(f) = fail {
+            return Err(HelperErr::Failed(f));
+        }
+        let action = action.unwrap_or_else(|| "launched".to_owned());
+        let page_state = page_state.unwrap_or_else(|| {
+            if page.is_empty() {
+                "none".to_owned()
+            } else {
+                "scheduled".to_owned()
+            }
+        });
+        let ovs = |v: &str| OwnedValue::try_from(Value::from(v)).unwrap();
+        let mut m = HashMap::new();
+        m.insert("action".to_owned(), ovs(action.as_str()));
+        m.insert(
+            "window".to_owned(),
+            OwnedValue::try_from(Value::from(window)).unwrap(),
+        );
+        m.insert("page".to_owned(), ovs(page_state.as_str()));
+        Ok(m)
+    }
+
+    async fn set_clipboard_text(&self, text: String) -> Result<(), HelperErr> {
+        self.gate(&format!("SetClipboardText {} bytes", text.len()))
+            .await?;
+        let (rate, fail) = self.with(|s| {
+            let rate = s.clipboard_rate_once;
+            s.clipboard_rate_once = false;
+            (rate, s.clipboard_fail.clone())
+        });
+        if rate {
+            return Err(HelperErr::Failed("rate: slow down".to_owned()));
+        }
+        if let Some(f) = fail {
+            return Err(HelperErr::Failed(f));
+        }
+        self.with(|s| s.clipboard = Some(text));
+        Ok(())
+    }
+
+    async fn get_clipboard_text(&self) -> Result<String, HelperErr> {
+        self.gate("GetClipboardText").await?;
+        let (rate, fail) = self.with(|s| {
+            let rate = s.clipboard_rate_once;
+            s.clipboard_rate_once = false;
+            (rate, s.clipboard_fail.clone())
+        });
+        if rate {
+            return Err(HelperErr::Failed("rate: slow down".to_owned()));
+        }
+        if let Some(f) = fail {
+            return Err(HelperErr::Failed(f));
+        }
+        Ok(self.with(|s| s.clipboard.clone().unwrap_or_default()))
+    }
+
+    #[zbus(signal)]
+    async fn clipboard_owner_changed(
+        emitter: &zbus::object_server::SignalEmitter<'_>,
+    ) -> zbus::Result<()>;
 }
 
 /// A fake that owns both `org.gorca.ShellHelper` and `org.gnome.Shell` (the owners match).
@@ -686,6 +790,51 @@ async fn an_unmatched_or_ambiguous_toplevel_is_no_location_and_nothing_is_clicke
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn pointer_window_reads_the_pointer_and_the_window_row_in_one_call() {
+    let bus = bus_or_skip!();
+    let fake = Fake::new(2, &["capture", "pointer"]);
+    fake.with(|s| {
+        s.windows = vec![window_row(
+            42,
+            100,
+            "T",
+            (300, 200, 500, 400),
+            (286, 188, 528, 429),
+        )];
+        s.monitors = vec![monitor_row(1.25)];
+    });
+    let (client, _srv, _conn) = ready_client(&bus, &fake).await;
+    let w = client.pointer_window(dl(500)).await.unwrap();
+    assert_eq!((w.pos.x, w.pos.y, w.pos.window), (10.0, 20.0, 42));
+    let win = w.window.unwrap();
+    assert_eq!(
+        (win.id, win.pid, &*win.title, win.wayland),
+        (42, 100, "T", true)
+    );
+    assert_eq!(win.frame, (300, 200, 500, 400));
+    assert_eq!(win.buffer, (286, 188, 528, 429));
+    assert_eq!((win.scale, win.x_scale), (1.25, 2.0));
+    assert!(win.visible && !win.minimized && win.focused);
+    let calls = fake.with(|s| s.calls.clone());
+    assert!(calls.contains(&"GetPointer".to_owned()));
+    assert!(calls.contains(&"GetWindows".to_owned()));
+    assert!(calls.contains(&"GetMonitors".to_owned()));
+    // Shell UI under the pointer: no window row is fetched.
+    fake.with(|s| s.pointer_window = 0);
+    let calls_before = fake.with(|s| s.calls.len());
+    let w = client.pointer_window(dl(500)).await.unwrap();
+    assert_eq!((w.pos.window, w.window), (0, None));
+    let after = fake.with(|s| s.calls[calls_before..].to_vec());
+    assert_eq!(after, vec!["GetPointer".to_owned()]);
+    // A window id without a row is NoLocation, never a guess.
+    fake.with(|s| s.pointer_window = 77);
+    assert_eq!(
+        client.pointer_window(dl(500)).await.unwrap_err(),
+        PointerError::NoLocation
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn helper_errors_map_to_pointer_errors() {
     let bus = bus_or_skip!();
     let fake = Fake::new(2, &["capture", "pointer"]);
@@ -1025,5 +1174,371 @@ async fn caller_deadlines_are_clamped_to_500_ms() {
         t0.elapsed() < Duration::from_millis(800),
         "waited {:?}",
         t0.elapsed()
+    );
+}
+
+// ---- activation client ---------------------------------------------------------------------
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn activation_raised_and_launched_decode_and_forward_page() {
+    let bus = bus_or_skip!();
+    let fake = Fake::new(3, &["capture", "pointer", "activate"]);
+    let _srv = serve(&bus.address, &fake, &BOTH).await;
+    let client = ActivationClient::new(connect(&bus.address).await);
+
+    // fresh launch with a page: Shell's launch path + scheduled forwarding
+    let out = client
+        .activate_app(SETTINGS_DESKTOP_ID, Some("speech"), dl(1000))
+        .await
+        .unwrap();
+    assert_eq!(
+        out,
+        ActivationOutcome {
+            action: ActivationAction::Launched,
+            window: None,
+            page: PageDelivery::Scheduled,
+        }
+    );
+    // existing window: raise + immediate forwarding
+    fake.with(|s| {
+        s.activate_action = Some("raised".to_owned());
+        s.activate_window = 77;
+        s.activate_page = Some("sent".to_owned());
+    });
+    let out = client
+        .activate_app(SETTINGS_DESKTOP_ID, Some("speech"), dl(1000))
+        .await
+        .unwrap();
+    assert_eq!(
+        out,
+        ActivationOutcome {
+            action: ActivationAction::Raised,
+            window: Some(77),
+            page: PageDelivery::Sent,
+        }
+    );
+    // no page
+    fake.with(|s| {
+        s.activate_action = Some("launched".to_owned());
+        s.activate_window = 0;
+        s.activate_page = None;
+    });
+    let out = client
+        .activate_app(SETTINGS_DESKTOP_ID, None, dl(1000))
+        .await
+        .unwrap();
+    assert_eq!(
+        out,
+        ActivationOutcome {
+            action: ActivationAction::Launched,
+            window: None,
+            page: PageDelivery::None,
+        }
+    );
+    let calls = fake.with(|s| s.calls.clone());
+    assert_eq!(
+        calls,
+        vec![
+            "ActivateApp org.gorca.Settings.desktop speech".to_owned(),
+            "ActivateApp org.gorca.Settings.desktop speech".to_owned(),
+            "ActivateApp org.gorca.Settings.desktop ".to_owned(),
+        ]
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn activation_maps_helper_errors_and_retries_rate_once() {
+    let bus = bus_or_skip!();
+    let fake = Fake::new(3, &["capture", "pointer", "activate"]);
+    let _srv = serve(&bus.address, &fake, &BOTH).await;
+    let client = ActivationClient::new(connect(&bus.address).await);
+
+    // A first-call rate limit is retried once.
+    fake.with(|s| s.activate_rate_once = true);
+    let out = client
+        .activate_app(SETTINGS_DESKTOP_ID, None, dl(2000))
+        .await
+        .unwrap();
+    assert_eq!(out.action, ActivationAction::Launched);
+    assert_eq!(fake.with(|s| s.calls.len()), 2);
+
+    // Missing cap / app policy / not allow-listed all answer AccessDenied.
+    fake.with(|s| s.deny = true);
+    assert_eq!(
+        client
+            .activate_app(SETTINGS_DESKTOP_ID, None, dl(1000))
+            .await,
+        Err(ActivationError::Denied)
+    );
+    fake.with(|s| {
+        s.deny = false;
+        s.activate_fail = Some("locked: session is locked".to_owned());
+    });
+    assert_eq!(
+        client
+            .activate_app(SETTINGS_DESKTOP_ID, None, dl(1000))
+            .await,
+        Err(ActivationError::Locked)
+    );
+    fake.with(|s| s.activate_fail = Some("no-app: no such application x.desktop".to_owned()));
+    assert_eq!(
+        client.activate_app("x.desktop", None, dl(1000)).await,
+        Err(ActivationError::NoApp(
+            "no such application x.desktop".to_owned()
+        ))
+    );
+    fake.with(|s| s.activate_fail = Some("bad-args: page must be empty".to_owned()));
+    assert_eq!(
+        client
+            .activate_app(SETTINGS_DESKTOP_ID, Some("bad page"), dl(1000))
+            .await,
+        Err(ActivationError::BadArgs("page must be empty".to_owned()))
+    );
+    fake.with(|s| s.activate_fail = None);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn activation_never_calls_a_helper_without_a_shell_owner() {
+    let bus = bus_or_skip!();
+    let fake = Fake::new(3, &["capture", "pointer", "activate"]);
+    // Helper name owned without the Shell name: unavailable, never called.
+    let _srv = serve(&bus.address, &fake, &["org.gorca.ShellHelper"]).await;
+    let client = ActivationClient::new(connect(&bus.address).await);
+    assert!(matches!(
+        client
+            .activate_app(SETTINGS_DESKTOP_ID, None, dl(500))
+            .await,
+        Err(ActivationError::Unavailable(_))
+    ));
+    assert!(fake.with(|s| s.calls.is_empty()));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn activation_rejects_squatter_and_times_out() {
+    let bus = bus_or_skip!();
+    let fake = Fake::new(3, &["capture", "pointer", "activate"]);
+    let srv = serve(&bus.address, &fake, &BOTH).await;
+    let client = ActivationClient::new(connect(&bus.address).await);
+    // A stalled helper call is cut at the deadline.
+    fake.with(|s| s.stall = Duration::from_millis(300));
+    assert_eq!(
+        client.activate_app(SETTINGS_DESKTOP_ID, None, dl(50)).await,
+        Err(ActivationError::Timeout)
+    );
+    fake.with(|s| s.stall = Duration::ZERO);
+    // After the Shell name moves to another connection, the helper is no longer trusted.
+    drop(srv);
+    let fake2 = Fake::new(3, &["capture", "pointer", "activate"]);
+    let _srv2 = serve(&bus.address, &fake2, &["org.gorca.ShellHelper"]).await;
+    let _shell = zbus::connection::Builder::address(bus.address.as_str())
+        .unwrap()
+        .name("org.gnome.Shell")
+        .unwrap()
+        .build()
+        .await
+        .unwrap();
+    assert!(matches!(
+        client
+            .activate_app(SETTINGS_DESKTOP_ID, None, dl(500))
+            .await,
+        Err(ActivationError::Unavailable(_))
+    ));
+    assert!(fake2.with(|s| s.calls.is_empty()));
+}
+
+// ---- clipboard client (helper v4, ADR-0034 2.6) --------------------------------------------
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn clipboard_round_trips_boundary_and_maps_errors() {
+    let bus = bus_or_skip!();
+    let fake = Fake::new(4, &["capture", "clipboard"]);
+    let _srv = serve(&bus.address, &fake, &BOTH).await;
+    let client = ClipboardClient::new(connect(&bus.address).await);
+
+    client.set_text("hello я😀", dl(1000)).await.unwrap();
+    assert_eq!(client.get_text(dl(1000)).await.unwrap(), "hello я😀");
+    client.set_text("", dl(1000)).await.unwrap();
+    assert_eq!(client.get_text(dl(1000)).await.unwrap(), "");
+    assert_eq!(
+        fake.with(|s| s.calls.clone()),
+        vec![
+            "SetClipboardText 12 bytes".to_owned(),
+            "GetClipboardText".to_owned(),
+            "SetClipboardText 0 bytes".to_owned(),
+            "GetClipboardText".to_owned(),
+        ]
+    );
+
+    // The 4 MiB limit is inclusive and the client rejects over-limit text without any call.
+    let exact = "a".repeat(MAX_CLIPBOARD_BYTES);
+    client.set_text(&exact, dl(3000)).await.unwrap();
+    assert_eq!(
+        client.get_text(dl(3000)).await.unwrap().len(),
+        MAX_CLIPBOARD_BYTES
+    );
+    drop(exact);
+    let over = "a".repeat(MAX_CLIPBOARD_BYTES + 1);
+    let before = fake.with(|s| s.calls.len());
+    assert!(matches!(
+        client.set_text(&over, dl(1000)).await,
+        Err(ClipboardError::TooLarge(_))
+    ));
+    assert_eq!(fake.with(|s| s.calls.len()), before);
+    drop(over);
+
+    // A helper reply over the limit is refused by the client too (defence in depth).
+    fake.with(|s| s.clipboard = Some("b".repeat(MAX_CLIPBOARD_BYTES + 1)));
+    assert!(matches!(
+        client.get_text(dl(3000)).await,
+        Err(ClipboardError::TooLarge(_))
+    ));
+    fake.with(|s| s.clipboard = None);
+
+    // Helper errors map to typed errors.
+    fake.with(|s| s.deny = true);
+    assert_eq!(
+        client.set_text("x", dl(1000)).await,
+        Err(ClipboardError::Denied)
+    );
+    assert_eq!(client.get_text(dl(1000)).await, Err(ClipboardError::Denied));
+    fake.with(|s| s.deny = false);
+
+    for (msg, check) in [
+        ("locked: session is locked", ClipboardError::Locked),
+        (
+            "too-large: text is 4194305 bytes; limit is 4194304",
+            ClipboardError::TooLarge("text is 4194305 bytes; limit is 4194304".to_owned()),
+        ),
+        (
+            "busy: clipboard read timed out",
+            ClipboardError::Busy("clipboard read timed out".to_owned()),
+        ),
+        (
+            "disabled: helper is shutting down",
+            ClipboardError::Unavailable("helper is shutting down".to_owned()),
+        ),
+    ] {
+        fake.with(|s| s.clipboard_fail = Some(msg.to_owned()));
+        assert_eq!(client.get_text(dl(1000)).await, Err(check));
+    }
+    fake.with(|s| s.clipboard_fail = Some("bad-args: text must be a string".to_owned()));
+    assert_eq!(
+        client.set_text("x", dl(1000)).await,
+        Err(ClipboardError::BadArgs("text must be a string".to_owned()))
+    );
+    fake.with(|s| s.clipboard_fail = Some("something else".to_owned()));
+    assert!(matches!(
+        client.get_text(dl(1000)).await,
+        Err(ClipboardError::Failed(_))
+    ));
+
+    // A first-call rate limit is retried once and succeeds.
+    fake.with(|s| {
+        s.clipboard_fail = None;
+        s.clipboard_rate_once = true;
+    });
+    let before = fake.with(|s| s.calls.len());
+    client.set_text("after-rate", dl(2000)).await.unwrap();
+    assert_eq!(fake.with(|s| s.calls.len()), before + 2);
+    assert_eq!(client.get_text(dl(1000)).await.unwrap(), "after-rate");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn clipboard_calls_are_cut_at_the_deadline() {
+    let bus = bus_or_skip!();
+    let fake = Fake::new(4, &["capture", "clipboard"]);
+    let _srv = serve(&bus.address, &fake, &BOTH).await;
+    let client = ClipboardClient::new(connect(&bus.address).await);
+    fake.with(|s| s.stall = Duration::from_millis(400));
+
+    let t0 = Instant::now();
+    assert_eq!(
+        client.set_text("too late", dl(50)).await,
+        Err(ClipboardError::Timeout)
+    );
+    assert!(
+        t0.elapsed() < Duration::from_millis(900),
+        "{:?}",
+        t0.elapsed()
+    );
+
+    // Wait for the stalled handler to finish so the next call sees a clean server.
+    tokio::time::sleep(Duration::from_millis(450)).await;
+    let t0 = Instant::now();
+    assert_eq!(client.get_text(dl(50)).await, Err(ClipboardError::Timeout));
+    assert!(
+        t0.elapsed() < Duration::from_millis(900),
+        "{:?}",
+        t0.elapsed()
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn clipboard_never_calls_a_helper_without_a_shell_owner() {
+    let bus = bus_or_skip!();
+    let fake = Fake::new(4, &["capture", "clipboard"]);
+    let _srv = serve(&bus.address, &fake, &["org.gorca.ShellHelper"]).await;
+    let client = ClipboardClient::new(connect(&bus.address).await);
+    assert!(matches!(
+        client.set_text("x", dl(500)).await,
+        Err(ClipboardError::Unavailable(_))
+    ));
+    assert!(matches!(
+        client.get_text(dl(500)).await,
+        Err(ClipboardError::Unavailable(_))
+    ));
+    assert!(matches!(
+        client.subscribe_owner_changed(dl(500)).await,
+        Err(ClipboardError::Unavailable(_))
+    ));
+    assert!(fake.with(|s| s.calls.is_empty()));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn clipboard_owner_watch_receives_only_verified_helper_signals() {
+    let bus = bus_or_skip!();
+    let fake = Fake::new(4, &["capture", "clipboard"]);
+    let srv = serve(&bus.address, &fake, &BOTH).await;
+    let client = ClipboardClient::new(connect(&bus.address).await);
+    let mut watch = client.subscribe_owner_changed(dl(1000)).await.unwrap();
+    let iface = srv
+        .object_server()
+        .interface::<_, Fake>("/org/gorca/ShellHelper")
+        .await
+        .unwrap();
+
+    Fake::clipboard_owner_changed(iface.signal_emitter())
+        .await
+        .unwrap();
+    assert_eq!(
+        tokio::time::timeout(Duration::from_secs(2), watch.next())
+            .await
+            .unwrap(),
+        Some(ClipboardOwnerChanged)
+    );
+
+    // A spoofed signal from another connection is ignored: the watcher must not resolve.
+    let attacker = connect(&bus.address).await;
+    let emitter =
+        zbus::object_server::SignalEmitter::new(&attacker, "/org/gorca/ShellHelper").unwrap();
+    emitter
+        .emit("org.gorca.ShellHelper", "ClipboardOwnerChanged", &())
+        .await
+        .unwrap();
+    assert!(
+        tokio::time::timeout(Duration::from_millis(200), watch.next())
+            .await
+            .is_err()
+    );
+
+    // The real helper's signal then arrives.
+    Fake::clipboard_owner_changed(iface.signal_emitter())
+        .await
+        .unwrap();
+    assert_eq!(
+        tokio::time::timeout(Duration::from_secs(2), watch.next())
+            .await
+            .unwrap(),
+        Some(ClipboardOwnerChanged)
     );
 }
