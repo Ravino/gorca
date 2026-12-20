@@ -1,0 +1,38 @@
+{"ev": "found", "shell": "zsh", "bus_name": ":1.28", "path": "/org/a11y/atspi/accessible/57", "t": 1815.34}
+{"ev": "snapshot", "name": "idle", "text": "u@h % \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 6, "count": 36, "chars": 36, "rtt_ms": 1.35, "t": 3317.38}
+{"ev": "key", "name": "home", "evdev": [102], "keysym": 65360, "unichar": 0, "t": 4319.81}
+{"ev": "snapshot", "name": "focused", "text": "u@h % \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 6, "count": 36, "chars": 36, "rtt_ms": 1.96, "t": 5075.68}
+{"ev": "marker", "name": "start", "t": 5075.75}
+{"ev": "key", "name": "e", "evdev": [18], "keysym": null, "unichar": 101, "t": 5075.77}
+{"ev": "text-changed", "kind": "insert", "off": 6, "len": 1, "text": "e", "text_chars": 1, "t": 5082.78}
+{"ev": "caret", "off": 7, "t": 5082.89}
+{"ev": "key", "name": "c", "evdev": [46], "keysym": null, "unichar": 99, "t": 5147.71}
+{"ev": "text-changed", "kind": "insert", "off": 7, "len": 1, "text": "c", "text_chars": 1, "t": 5152.56}
+{"ev": "caret", "off": 8, "t": 5152.7}
+{"ev": "key", "name": "h", "evdev": [35], "keysym": null, "unichar": 104, "t": 5218.52}
+{"ev": "text-changed", "kind": "insert", "off": 8, "len": 1, "text": "h", "text_chars": 1, "t": 5223.0}
+{"ev": "caret", "off": 9, "t": 5223.07}
+{"ev": "key", "name": "o", "evdev": [24], "keysym": null, "unichar": 111, "t": 5288.65}
+{"ev": "text-changed", "kind": "insert", "off": 9, "len": 1, "text": "o", "text_chars": 1, "t": 5295.36}
+{"ev": "caret", "off": 10, "t": 5295.45}
+{"ev": "key", "name": " ", "evdev": [57], "keysym": null, "unichar": 32, "t": 5359.28}
+{"ev": "text-changed", "kind": "insert", "off": 10, "len": 1, "text": " ", "text_chars": 1, "t": 5366.2}
+{"ev": "caret", "off": 11, "t": 5366.34}
+{"ev": "marker", "name": "type combining", "t": 5430.56}
+{"ev": "key", "name": "e", "evdev": [18], "keysym": null, "unichar": 101, "t": 5430.64}
+{"ev": "text-changed", "kind": "insert", "off": 11, "len": 1, "text": "e", "text_chars": 1, "t": 5437.64}
+{"ev": "caret", "off": 12, "t": 5437.77}
+{"ev": "key", "kind": "unicode-key", "text": "́", "unichar": 769, "t": 5551.31}
+{"ev": "text-changed", "kind": "insert", "off": 12, "len": 6, "text": "<0301>", "text_chars": 6, "t": 5798.71}
+{"ev": "caret", "off": 18, "t": 5798.87}
+{"ev": "snapshot", "name": "combining", "text": "u@h % echo e<0301>\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 18, "count": 48, "chars": 48, "rtt_ms": 1.29, "t": 6340.14}
+{"ev": "marker", "name": "left", "t": 6340.21}
+{"ev": "key", "name": "left", "evdev": [105], "keysym": 65361, "unichar": 0, "t": 6340.22}
+{"ev": "caret", "off": 12, "t": 6363.53}
+{"ev": "snapshot", "name": "left", "text": "u@h % echo e<0301>\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 12, "count": 48, "chars": 48, "rtt_ms": 3.31, "t": 6644.25}
+{"ev": "marker", "name": "backspace", "t": 6644.31}
+{"ev": "key", "name": "backspace", "evdev": [14], "keysym": 65288, "unichar": 0, "t": 6644.32}
+{"ev": "text-changed", "kind": "delete", "off": 11, "len": 7, "text": "e<0301>", "text_chars": 7, "t": 6648.99}
+{"ev": "text-changed", "kind": "insert", "off": 11, "len": 7, "text": "<0301> ", "text_chars": 7, "t": 6649.09}
+{"ev": "caret", "off": 11, "t": 6649.16}
+{"ev": "snapshot", "name": "backspace", "text": "u@h % echo <0301> \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 11, "count": 48, "chars": 48, "rtt_ms": 1.7, "t": 6946.11}

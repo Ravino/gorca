@@ -1,0 +1,105 @@
+{"ev": "found", "shell": "fish", "bus_name": ":1.46", "path": "/org/a11y/atspi/accessible/57", "t": 1816.07}
+{"ev": "snapshot", "name": "idle", "text": "user.tester.name@debian /t/m/fish-wide> \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 40, "count": 70, "chars": 70, "rtt_ms": 1.32, "t": 3318.62}
+{"ev": "key", "name": "home", "evdev": [102], "keysym": 65360, "unichar": 0, "t": 4321.32}
+{"ev": "snapshot", "name": "focused", "text": "user.tester.name@debian /t/m/fish-wide> \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 40, "count": 70, "chars": 70, "rtt_ms": 0.76, "t": 5075.21}
+{"ev": "marker", "name": "start", "t": 5075.29}
+{"ev": "marker", "name": "type echo", "t": 5075.31}
+{"ev": "key", "name": "e", "evdev": [18], "keysym": null, "unichar": 101, "t": 5075.32}
+{"ev": "text-changed", "kind": "insert", "off": 40, "len": 1, "text": "e", "text_chars": 1, "t": 5084.3}
+{"ev": "caret", "off": 41, "t": 5084.42}
+{"ev": "key", "name": "c", "evdev": [46], "keysym": null, "unichar": 99, "t": 5146.49}
+{"ev": "text-changed", "kind": "insert", "off": 41, "len": 1, "text": "c", "text_chars": 1, "t": 5153.37}
+{"ev": "caret", "off": 42, "t": 5153.5}
+{"ev": "key", "name": "h", "evdev": [35], "keysym": null, "unichar": 104, "t": 5218.0}
+{"ev": "text-changed", "kind": "insert", "off": 42, "len": 1, "text": "h", "text_chars": 1, "t": 5222.91}
+{"ev": "caret", "off": 43, "t": 5223.04}
+{"ev": "key", "name": "o", "evdev": [24], "keysym": null, "unichar": 111, "t": 5290.05}
+{"ev": "text-changed", "kind": "insert", "off": 43, "len": 1, "text": "o", "text_chars": 1, "t": 5297.14}
+{"ev": "caret", "off": 44, "t": 5297.28}
+{"ev": "key", "name": " ", "evdev": [57], "keysym": null, "unichar": 32, "t": 5360.36}
+{"ev": "text-changed", "kind": "insert", "off": 44, "len": 1, "text": " ", "text_chars": 1, "t": 5367.48}
+{"ev": "caret", "off": 45, "t": 5367.62}
+{"ev": "snapshot", "name": "prefix", "text": "user.tester.name@debian /t/m/fish-wide> echo \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 45, "count": 75, "chars": 75, "rtt_ms": 1.24, "t": 5734.96}
+{"ev": "marker", "name": "type cjk", "t": 5735.02}
+{"ev": "key", "kind": "unicode-key", "text": "日", "unichar": 26085, "t": 5735.04}
+{"ev": "text-changed", "kind": "insert", "off": 45, "len": 1, "text": "日", "text_chars": 1, "t": 6031.37}
+{"ev": "caret", "off": 46, "t": 6031.52}
+{"ev": "key", "kind": "unicode-key", "text": "本", "unichar": 26412, "t": 6201.45}
+{"ev": "text-changed", "kind": "insert", "off": 46, "len": 1, "text": "本", "text_chars": 1, "t": 6493.47}
+{"ev": "caret", "off": 47, "t": 6493.6}
+{"ev": "snapshot", "name": "cjk", "text": "user.tester.name@debian /t/m/fish-wide> echo 日本\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 47, "count": 81, "chars": 77, "rtt_ms": 1.38, "t": 6967.71}
+{"ev": "marker", "name": "type emoji", "t": 6967.78}
+{"ev": "key", "kind": "unicode-key", "text": "😀", "unichar": 128512, "t": 6967.8}
+{"ev": "text-changed", "kind": "insert", "off": 47, "len": 1, "text": "😀", "text_chars": 1, "t": 7315.97}
+{"ev": "caret", "off": 48, "t": 7316.09}
+{"ev": "snapshot", "name": "emoji", "text": "user.tester.name@debian /t/m/fish-wide> echo 日本😀\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 48, "count": 85, "chars": 78, "rtt_ms": 1.31, "t": 7808.54}
+{"ev": "marker", "name": "type combining", "t": 7808.61}
+{"ev": "key", "name": "e", "evdev": [18], "keysym": null, "unichar": 101, "t": 7808.63}
+{"ev": "text-changed", "kind": "insert", "off": 48, "len": 1, "text": "e", "text_chars": 1, "t": 7815.54}
+{"ev": "caret", "off": 49, "t": 7816.1}
+{"ev": "key", "kind": "unicode-key", "text": "́", "unichar": 769, "t": 7928.69}
+{"ev": "snapshot", "name": "combining", "text": "user.tester.name@debian /t/m/fish-wide> echo 日本😀e\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 49, "count": 86, "chars": 79, "rtt_ms": 1.33, "t": 8665.33}
+{"ev": "marker", "name": "type rtl", "t": 8665.4}
+{"ev": "key", "kind": "unicode-key", "text": "م", "unichar": 1605, "t": 8665.42}
+{"ev": "text-changed", "kind": "insert", "off": 49, "len": 1, "text": "م", "text_chars": 1, "t": 8905.77}
+{"ev": "caret", "off": 50, "t": 8905.92}
+{"ev": "key", "kind": "unicode-key", "text": "ر", "unichar": 1585, "t": 9047.15}
+{"ev": "text-changed", "kind": "insert", "off": 50, "len": 1, "text": "ر", "text_chars": 1, "t": 9291.86}
+{"ev": "caret", "off": 51, "t": 9292.06}
+{"ev": "key", "kind": "unicode-key", "text": "ح", "unichar": 1581, "t": 9433.43}
+{"ev": "text-changed", "kind": "insert", "off": 51, "len": 1, "text": "ح", "text_chars": 1, "t": 9678.44}
+{"ev": "caret", "off": 52, "t": 9678.6}
+{"ev": "key", "kind": "unicode-key", "text": "ب", "unichar": 1576, "t": 9818.99}
+{"ev": "text-changed", "kind": "insert", "off": 52, "len": 1, "text": "ب", "text_chars": 1, "t": 10064.0}
+{"ev": "caret", "off": 53, "t": 10064.12}
+{"ev": "key", "kind": "unicode-key", "text": "ا", "unichar": 1575, "t": 10203.56}
+{"ev": "text-changed", "kind": "insert", "off": 53, "len": 1, "text": "ا", "text_chars": 1, "t": 10444.82}
+{"ev": "caret", "off": 54, "t": 10444.94}
+{"ev": "snapshot", "name": "rtl", "text": "user.tester.name@debian /t/m/fish-wide> echo 日本😀eمرحبا\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 54, "count": 96, "chars": 84, "rtt_ms": 1.05, "t": 10989.49}
+{"ev": "marker", "name": "left", "t": 10989.61}
+{"ev": "key", "name": "left", "evdev": [105], "keysym": 65361, "unichar": 0, "t": 10989.63}
+{"ev": "caret", "off": 53, "t": 11013.25}
+{"ev": "snapshot", "name": "left1", "text": "user.tester.name@debian /t/m/fish-wide> echo 日本😀eمرحبا\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 53, "count": 96, "chars": 84, "rtt_ms": 2.2, "t": 11293.95}
+{"ev": "marker", "name": "left2", "t": 11294.05}
+{"ev": "key", "name": "left", "evdev": [105], "keysym": 65361, "unichar": 0, "t": 11294.06}
+{"ev": "caret", "off": 52, "t": 11300.94}
+{"ev": "snapshot", "name": "left2", "text": "user.tester.name@debian /t/m/fish-wide> echo 日本😀eمرحبا\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 52, "count": 96, "chars": 84, "rtt_ms": 1.03, "t": 11596.06}
+{"ev": "marker", "name": "left through emoji", "t": 11596.14}
+{"ev": "key", "name": "left", "evdev": [105], "keysym": 65361, "unichar": 0, "t": 11596.15}
+{"ev": "caret", "off": 51, "t": 11604.89}
+{"ev": "key", "name": "left", "evdev": [105], "keysym": 65361, "unichar": 0, "t": 11847.27}
+{"ev": "caret", "off": 50, "t": 11854.31}
+{"ev": "key", "name": "left", "evdev": [105], "keysym": 65361, "unichar": 0, "t": 12099.5}
+{"ev": "caret", "off": 49, "t": 12106.58}
+{"ev": "key", "name": "left", "evdev": [105], "keysym": 65361, "unichar": 0, "t": 12350.88}
+{"ev": "key", "name": "left", "evdev": [105], "keysym": 65361, "unichar": 0, "t": 12601.01}
+{"ev": "caret", "off": 48, "t": 12607.99}
+{"ev": "snapshot", "name": "left7", "text": "user.tester.name@debian /t/m/fish-wide> echo 日本😀eمرحبا\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 48, "count": 96, "chars": 84, "rtt_ms": 2.76, "t": 12854.87}
+{"ev": "marker", "name": "right", "t": 12854.95}
+{"ev": "key", "name": "right", "evdev": [106], "keysym": 65363, "unichar": 0, "t": 12854.96}
+{"ev": "caret", "off": 49, "t": 12861.98}
+{"ev": "snapshot", "name": "right1", "text": "user.tester.name@debian /t/m/fish-wide> echo 日本😀eمرحبا\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 49, "count": 96, "chars": 84, "rtt_ms": 0.63, "t": 13156.88}
+{"ev": "marker", "name": "word-left", "t": 13156.97}
+{"ev": "key", "name": "ctrl-left", "evdev": [29, 105], "keysym": null, "unichar": 0, "t": 13156.99}
+{"ev": "caret", "off": 48, "t": 13163.86}
+{"ev": "snapshot", "name": "word_left", "text": "user.tester.name@debian /t/m/fish-wide> echo 日本😀eمرحبا\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 48, "count": 96, "chars": 84, "rtt_ms": 1.87, "t": 13460.77}
+{"ev": "marker", "name": "end", "t": 13460.89}
+{"ev": "key", "name": "end", "evdev": [107], "keysym": 65367, "unichar": 0, "t": 13460.91}
+{"ev": "caret", "off": 54, "t": 13467.68}
+{"ev": "snapshot", "name": "end", "text": "user.tester.name@debian /t/m/fish-wide> echo 日本😀eمرحبا\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 54, "count": 96, "chars": 84, "rtt_ms": 1.5, "t": 13762.84}
+{"ev": "marker", "name": "backspace", "t": 13762.93}
+{"ev": "key", "name": "backspace", "evdev": [14], "keysym": 65288, "unichar": 0, "t": 13762.94}
+{"ev": "text-changed", "kind": "delete", "off": 53, "len": 1, "text": "ا", "text_chars": 1, "t": 13769.69}
+{"ev": "caret", "off": 53, "t": 13769.78}
+{"ev": "snapshot", "name": "backspace", "text": "user.tester.name@debian /t/m/fish-wide> echo 日本😀eمرحب\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 53, "count": 94, "chars": 83, "rtt_ms": 1.26, "t": 14114.97}
+{"ev": "marker", "name": "delete", "t": 14115.05}
+{"ev": "key", "name": "delete", "evdev": [111], "keysym": 65535, "unichar": 0, "t": 14115.07}
+{"ev": "snapshot", "name": "delete", "text": "user.tester.name@debian /t/m/fish-wide> echo 日本😀eمرحب\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 53, "count": 94, "chars": 83, "rtt_ms": 1.27, "t": 14468.13}
+{"ev": "marker", "name": "enter", "t": 14468.2}
+{"ev": "key", "name": "enter", "evdev": [28], "keysym": 65293, "unichar": 0, "t": 14468.21}
+{"ev": "caret", "off": 55, "t": 14475.89}
+{"ev": "text-changed", "kind": "insert", "off": 54, "len": 9, "text": "日本😀éمرحب", "text_chars": 9, "t": 14476.02}
+{"ev": "caret", "off": 64, "t": 14476.11}
+{"ev": "text-changed", "kind": "insert", "off": 64, "len": 40, "text": "user.tester.name@debian /t/m/fish-wide> ", "text_chars": 40, "t": 14493.69}
+{"ev": "caret", "off": 104, "t": 14493.82}
+{"ev": "snapshot", "name": "output", "text": "user.tester.name@debian /t/m/fish-wide> echo 日本😀eمرحب\n日本😀éمرحب\nuser.tester.name@debian /t/m/fish-wide> \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 104, "count": 155, "chars": 132, "rtt_ms": 1.02, "t": 15771.02}
