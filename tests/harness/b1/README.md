@@ -30,8 +30,10 @@ answers on stdout; the first line is `ready` (bus name, root, peer address, land
 * **Serial service time (D-1).** One thread plays the toolkit main loop: every call from every
   connection (bus and peer) and every control command is served one at a time, in arrival
   order, for a log-normal service time fitted to the model's p50/p99, plus a per-item cost for
-  `GetItems`. Test: `tests/fidelity.rs` (client-side p50 within +-35 % + 50 us under load; the
-  SPEC gate is +-20 % on a quiet host, H-12).
+  `GetItems`. Test: `tests/fidelity.rs` (three alternating rounds, judged on the median; under
+  `B1_STRICT=1` the p50 delta must be within +-20 % of the model or +-0.15 ms host wake noise,
+  whichever is wider, and the p99 delta within +1 ms; the default gross check is 1/3x to 20x of
+  the model; H-10(a)/H-12).
 * **Quirks** (`Quirks` in the model): G-1/S-1 derived names, hidden ghosts, add-during-dump,
   recycled rows, switcher rebuild (S-2), `GetItems` realised-only (P-9), no `RemoveAccessible`
   (H1), spurious parent `ChildrenChanged:add` (P9-2), listener gate (P9-1).
@@ -61,6 +63,12 @@ B1_WALK_DRIVER=target/release/b1-walk bench/b1/run-all.sh <label> --arm a:/path/
 prefixed with the unique bus name of the app instance (`<bus><path>`), because restarted apps
 reuse their paths on purpose (IC-6) and `b1 run` joins by path alone. `app` in the truth log is the
 bus name too, so `KeyMode::AppAndPath` agrees.
+
+The hung loop drives the L4 probe: after the `hung` app starts stalling it focuses three spread
+leaves (`probe[0..2]`, 140 ms apart, then a 160 ms settle) so three Interactive fetches time out.
+`b1-walk` reads the speech mock's "application not responding" timestamp (`CLOCK_MONOTONIC`)
+against the `hung-start` mark and writes `l4_announce_ms` to `counters.json`; `B1-L4.announce`
+gates its median at <= 500 ms (`sim` produces the same value from the reference reader).
 
 ## Wiring once PW-1..PW-12 land
 
