@@ -76,6 +76,19 @@ impl ExtCatalog {
         (cat, errs)
     }
 
+    /// The text of `key` with no arguments (a placeholder renders as nothing), at most
+    /// [`MAX_OUT_CHARS`] characters; `None` when the catalog has no such message. The same parse
+    /// and the same template the daemon uses.
+    pub fn text(&self, key: &str) -> Option<String> {
+        let t = self.msgs.get(key)?;
+        let mut s = String::new();
+        t.format_capped(&mut s, Lang::En, &[], MAX_OUT_CHARS * 4);
+        if let Some((i, _)) = s.char_indices().nth(MAX_OUT_CHARS) {
+            s.truncate(i);
+        }
+        Some(s)
+    }
+
     /// The keys, for tests and parity checks.
     pub fn keys(&self) -> impl Iterator<Item = &str> {
         self.msgs.keys().map(String::as_str)
