@@ -11,6 +11,7 @@ publish.workspace = true
 gorca-cpu = { workspace = true }
 gorca-model = { workspace = true }
 smallvec = { workspace = true }
+unicode-normalization = { workspace = true }
 unicode-segmentation = { workspace = true }
 
 [dev-dependencies]
