@@ -271,6 +271,8 @@ pub const SEM_FLAGS: &[Row] = &[
     ("DISPLAY_INLINE", 1_048_576),
     ("TEXT_LABEL", 131_072),
     ("SECRET", 2_097_152),
+    ("CLICKABLE", 4_194_304),
+    ("ACTION_UNKNOWN", 8_388_608),
 ];
 
 /// `Relevant` bit values.
