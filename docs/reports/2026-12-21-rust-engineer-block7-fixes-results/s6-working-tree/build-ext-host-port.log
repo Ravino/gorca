@@ -1,0 +1,80 @@
+### command: cargo test -p gorca-ext-host --test chooser_port --no-run --offline
+### snapshot: <repo>
+### private_session=1
+### harness_dir=/tmp/gorca-h.Jnnwah
+### started: 2026-12-19T19:28:16+03:00
+### load: 4.37 5.01 4.32 2/2557 2764063
+
+   Compiling serde v1.0.229
+   Compiling syn v3.0.8
+   Compiling crypto-common v0.1.7
+   Compiling indexmap v2.14.2
+   Compiling anyhow v1.0.104
+   Compiling rustix v1.1.6
+   Compiling cc v1.8.0
+   Compiling digest v0.10.7
+   Compiling sha2 v0.10.9
+   Compiling linux-raw-sys v0.12.1
+   Compiling wasmparser v0.258.3
+   Compiling wasmtime v49.0.3
+   Compiling memfd v0.6.6
+   Compiling serde_derive v1.0.229
+   Compiling thiserror-impl v2.0.21
+   Compiling tokio-macros v2.7.2
+   Compiling async-trait v0.1.92
+   Compiling tokio v1.53.2
+   Compiling thiserror v2.0.21
+   Compiling gorca-i18n v0.0.0 (<repo>/crates/gorca-i18n)
+   Compiling cobs v0.3.0
+   Compiling gorca-ext-api v0.0.0 (<repo>/crates/gorca-ext-api)
+   Compiling gorca-config v0.0.0 (<repo>/crates/gorca-config)
+   Compiling ext-test v0.0.0 (<repo>/extensions/ext-test)
+   Compiling ext-vte v0.0.0 (<repo>/extensions/ext-vte)
+   Compiling ext-gnome-shell v0.0.0 (<repo>/extensions/ext-gnome-shell)
+   Compiling smallvec v1.16.3
+   Compiling wasmtime-internal-core v49.0.3
+   Compiling postcard v1.1.3
+   Compiling gorca-model v0.0.0 (<repo>/crates/gorca-model)
+   Compiling regalloc2 v0.15.2
+   Compiling cranelift-bitset v0.136.3
+   Compiling wasmtime-internal-jit-icache-coherence v49.0.3
+   Compiling cranelift-entity v0.136.3
+   Compiling pulley-interpreter v49.0.3
+   Compiling cranelift-bforest v0.136.3
+   Compiling wasm-encoder v0.258.3
+   Compiling tokio-util v0.7.20
+   Compiling gorca-rt v0.0.0 (<repo>/crates/gorca-rt)
+   Compiling wasm-metadata v0.258.3
+   Compiling gorca-output-api v0.0.0 (<repo>/crates/gorca-output-api)
+   Compiling gorca-ingress v0.0.0 (<repo>/crates/gorca-ingress)
+   Compiling wit-parser v0.258.3
+   Compiling gorca-fuse v0.0.0 (<repo>/crates/gorca-fuse)
+   Compiling gorca-text v0.0.0 (<repo>/crates/gorca-text)
+   Compiling gorca-present-ir v0.0.0 (<repo>/crates/gorca-present-ir)
+   Compiling gorca-connector-api v0.0.0 (<repo>/crates/gorca-connector-api)
+   Compiling gorca-doc v0.0.0 (<repo>/crates/gorca-doc)
+   Compiling gorca-speech v0.0.0 (<repo>/crates/gorca-speech)
+   Compiling gorca-present v0.0.0 (<repo>/crates/gorca-present)
+   Compiling gorca-mirror v0.0.0 (<repo>/crates/gorca-mirror)
+   Compiling gorca-doc-source-api v0.0.0 (<repo>/crates/gorca-doc-source-api)
+   Compiling gorca-input-api v0.0.0 (<repo>/crates/gorca-input-api)
+   Compiling gorca-fact-api v0.0.0 (<repo>/crates/gorca-fact-api)
+   Compiling gorca-testkit v0.0.0 (<repo>/crates/gorca-testkit)
+   Compiling gorca-core v0.0.0 (<repo>/crates/gorca-core)
+   Compiling wit-component v0.258.3
+   Compiling wasmprinter v0.258.3
+   Compiling cranelift-codegen v0.136.3
+   Compiling wasmtime-environ v49.0.3
+   Compiling wasmtime-internal-wit-bindgen v49.0.3
+   Compiling wasmtime-internal-component-macro v49.0.3
+   Compiling cranelift-native v0.136.3
+   Compiling cranelift-frontend v0.136.3
+   Compiling wasmtime-internal-unwinder v49.0.3
+   Compiling wasmtime-internal-cranelift v49.0.3
+   Compiling gorca-ext-host v0.0.0 (<repo>/crates/gorca-ext-host)
+    Finished `test` profile [unoptimized] target(s) in 31.45s
+  Executable tests/chooser_port.rs (/tmp/gorca-target-block7/debug/deps/chooser_port-c19d400e05961a7f)
+
+### exit: 0
+### finished: 2026-12-19T19:28:47+03:00
+### load: 4.96 5.10 4.37 3/2557 2765480

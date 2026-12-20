@@ -1,0 +1,15 @@
+Traceback (most recent call last):
+  File "<repo>/tests/settings/e2e_control1_gui.py", line 2713, in main
+    fn(report, binary)
+    ~~^^^^^^^^^^^^^^^^
+  File "<repo>/tests/settings/e2e_control1_gui.py", line 2169, in scenario_gui_keyboard
+    _focus_page_start(H, desk, frame2)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "<repo>/tests/settings/e2e_control1_gui.py", line 1615, in _focus_page_start
+    row = _focus_sidebar(H, desk, frame)
+  File "<repo>/tests/settings/e2e_control1_gui.py", line 1610, in _focus_sidebar
+    return _wait_focus(H, frame, lambda f: f.role == "list item" and f.name != T("menu"),
+                       "sidebar page row")
+  File "<repo>/tests/settings/e2e_control1_gui.py", line 1567, in _wait_focus
+    raise AssertionError(f"focus never matched {what}; last={last!r}")
+AssertionError: focus never matched sidebar page row; last=('button', 'Revert')

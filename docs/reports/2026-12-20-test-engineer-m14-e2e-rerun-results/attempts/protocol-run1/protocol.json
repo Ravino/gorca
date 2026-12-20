@@ -1,0 +1,927 @@
+{
+  "scenario": "protocol",
+  "counts": {
+    "PASS": 170,
+    "FAIL": 7,
+    "BLOCKED": 0,
+    "INFO": 6
+  },
+  "checks": [
+    {
+      "name": "fixture config check exit 0",
+      "status": "PASS",
+      "detail": "rc=0 out='/tmp/gorca-h.OIXPFI/cfg/gorca/gorca.toml: no problems' err=''"
+    },
+    {
+      "name": "daemon Ping/Version=1",
+      "status": "PASS",
+      "detail": "Ping=1"
+    },
+    {
+      "name": "root properties Version=1 UiLanguage=en SafeMode=false Dirty=false",
+      "status": "PASS",
+      "detail": "{\"Version\": 1, \"UiLanguage\": \"en\", \"SafeMode\": false, \"Dirty\": false}"
+    },
+    {
+      "name": "introspection matches shipped org.gorca.Control1.xml",
+      "status": "PASS",
+      "detail": "field-by-field identical (8 interfaces)"
+    },
+    {
+      "name": "GetSchema(en) core paths match real config defaults table",
+      "status": "PASS",
+      "detail": "schema=88 defaults=88 missing=[] extra=[]"
+    },
+    {
+      "name": "GetSchema(en) defaults match config defaults",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "GetSchema(en) types match default value kinds",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "GetSchema(en) extension keys present (ext-test/level/mode/secret)",
+      "status": "PASS",
+      "detail": "ext=['ext.ext-test.level', 'ext.ext-test.mode', 'ext.ext-test.secret']"
+    },
+    {
+      "name": "GetSchema(en) every row has label/help and type bounds",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "extensions.disabled since=4 default=[]",
+      "status": "PASS",
+      "detail": "{\"path\": \"extensions.disabled\", \"ty\": \"strlist\", \"default\": [], \"bounds\": {\"max_len\": 1024}, \"label\": \"Disabled extensions\", \"help\": \"Extension ids that are not loaded; takes effect after restart.\", \"section\": \"extensions\", \"flags\": 65, \"since\": 4}"
+    },
+    {
+      "name": "GetSchema sections cover every KeyDef.section id with localized titles",
+      "status": "PASS",
+      "detail": "sections=18 referenced=18 keys=91 sample=[('keyboard', 'Keyboard'), ('keymap', 'Keymap'), ('speech', 'Speech'), ('echo', 'Echo')]"
+    },
+    {
+      "name": "GetSchema section/key counts (derived)",
+      "status": "INFO",
+      "detail": "sections=18 keys=91 core=88 ext=3"
+    },
+    {
+      "name": "GetSchema KeyDef.section sample",
+      "status": "INFO",
+      "detail": "[[\"browse.addon_input\", \"browse\"], [\"browse.description_pause\", \"browse\"], [\"browse.enabled\", \"browse\"], [\"browse.hedge_inferred\", \"browse\"]]"
+    },
+    {
+      "name": "KeyDef.section uses section ids (GUI page mapping contract, BUG-1)",
+      "status": "PASS",
+      "detail": "0/91 rows carry a localized title instead of a section id, e.g. [('browse.addon_input', 'browse'), ('browse.description_pause', 'browse'), ('browse.enabled', 'browse')]"
+    },
+    {
+      "name": "extension key metadata carries manifest label/help/section id/vendor (BUG-1)",
+      "status": "PASS",
+      "detail": "{\"path\": \"ext.ext-test.level\", \"ty\": \"int\", \"default\": 2, \"bounds\": {\"min\": 0, \"step\": 1, \"max\": 10}, \"label\": \"Test level\", \"help\": \"Level for the test extension.\", \"section\": \"ext.ext-test\", \"flags\": 24, \"since\": 5, \"section_title\": \"Extension ext-test\"}"
+    },
+    {
+      "name": "GetSchema(ru) same paths/types/defaults/bounds/flags/since",
+      "status": "PASS",
+      "detail": "n=91"
+    },
+    {
+      "name": "GetSchema(ru) labels/helps localized (en != ru)",
+      "status": "PASS",
+      "detail": "labels differ 88/91, helps differ 88/91"
+    },
+    {
+      "name": "GetSchema(ru) section titles localized",
+      "status": "PASS",
+      "detail": "[[\"keyboard\", \"Клавиатура\"], [\"keymap\", \"Раскладка команд\"], [\"speech\", \"Речь\"], [\"echo\", \"Эхо\"]]"
+    },
+    {
+      "name": "GetSchema(unknown lang) falls back without error",
+      "status": "PASS",
+      "detail": "([('browse.addon_input', 'bool', True, {}, 'Add-on input policy', 'Honour the item-focus and pass-through key policy that add-ons declare for their pages.', 'br"
+    },
+    {
+      "name": "GetEffective(all) returns every schema key",
+      "status": "PASS",
+      "detail": "eff=91 schema=91"
+    },
+    {
+      "name": "GetEffective seeded global values (rate 70 pitch 44 volume 90 voice alice)",
+      "status": "PASS",
+      "detail": "{\"speech.rate\": [\"user-base\", \"\", 70, false], \"speech.pitch\": [\"user-base\", \"\", 44, false], \"speech.volume\": [\"user-base\", \"\", 90, false], \"speech.voice\": [\"user-base\", \"\", \"alice\", false]}"
+    },
+    {
+      "name": "GetEffective seeded profile/enum/list/map values",
+      "status": "PASS",
+      "detail": "{\"keyboard.preset\": [\"user-base\", \"\", \"orca\", false], \"speech.caps\": [\"user-base\", \"\", [\"pitch\", \"word\"], false], \"browse.enabled\": [\"user-base\", \"\", false, false], \"extensions.disabled\": [\"default\", \"\", [], false], \"profiles.rows\": [\"default\", \"\", {}, false]}"
+    },
+    {
+      "name": "GetEffective unset keys resolve to default layer",
+      "status": "PASS",
+      "detail": "[\"default\", \"\", true, false]"
+    },
+    {
+      "name": "GetEffective ctx app=firefox applies user profile (rate 60 pitch 33)",
+      "status": "PASS",
+      "detail": "{\"speech.rate\": [\"profile\", \"firefox-test\", 60, false], \"speech.pitch\": [\"profile\", \"firefox-test\", 33, false]}"
+    },
+    {
+      "name": "GetEffective ctx app=testapp applies first-party ext row and ext default",
+      "status": "PASS",
+      "detail": "[\"first-party\", \"ext-test/row\", 7, false]"
+    },
+    {
+      "name": "GetEffective ext default for other apps is ext-default 2",
+      "status": "PASS",
+      "detail": "[\"ext-default\", \"ext-test\", 2, false]"
+    },
+    {
+      "name": "GetEffective(keys subset) returns only requested keys",
+      "status": "PASS",
+      "detail": "({'speech.backend': ('default', '', 'auto', False), 'speech.rate': ('user-base', '', 70, False)},)"
+    },
+    {
+      "name": "GetEffective error path: unknown key -> Error.Invalid",
+      "status": "PASS",
+      "detail": "got ('Invalid', 'org.gorca.Control1.Error.Invalid', 'unknown key `no.such.key`')"
+    },
+    {
+      "name": "GetEffective error path: unknown ctx key -> Error.Invalid",
+      "status": "PASS",
+      "detail": "got ('Invalid', 'org.gorca.Control1.Error.Invalid', 'unknown ctx key `bogus`')"
+    },
+    {
+      "name": "GetEffective error path: ctx window_kind without window -> Error.Invalid",
+      "status": "PASS",
+      "detail": "got ('Invalid', 'org.gorca.Control1.Error.Invalid', 'ctx window_kind needs a window title')"
+    },
+    {
+      "name": "GetEffective error path: too many keys -> Error.Invalid",
+      "status": "PASS",
+      "detail": "got ('Invalid', 'org.gorca.Control1.Error.Invalid', 'too many keys')"
+    },
+    {
+      "name": "GetLayer(global) holds the global file values",
+      "status": "PASS",
+      "detail": "{\"speech.rate\": 70, \"speech.pitch\": 44, \"speech.voice\": \"alice\", \"keyboard.preset\": \"orca\", \"speech.language\": \"en\", \"extensions.disabled\": []}"
+    },
+    {
+      "name": "GetLayer(global) omits keys only defaulted",
+      "status": "PASS",
+      "detail": "keys=['browse.enabled', 'browse.say_all_on_load', 'echo.typed_characters', 'echo.typed_words', 'extensions.disabled', 'keyboard.layout']... n=17"
+    },
+    {
+      "name": "GetLayer(profile:firefox-test) holds profile file values",
+      "status": "PASS",
+      "detail": "({'speech.pitch': 33, 'speech.rate': 60},)"
+    },
+    {
+      "name": "GetLayer(defaults) returns the default values",
+      "status": "PASS",
+      "detail": "({'speech.punctuation': 'some', 'mouse.item_click': 'action_first', 'browse.selection_model': 'virtual', 'echo.typed_words': False, 'mouse.if_covered': 'refuse'"
+    },
+    {
+      "name": "GetLayer(unknown target) -> Error.Invalid",
+      "status": "PASS",
+      "detail": "('Invalid', 'org.gorca.Control1.Error.Invalid', 'unknown layer target')"
+    },
+    {
+      "name": "Dirty() empty on a clean load",
+      "status": "PASS",
+      "detail": "({},)"
+    },
+    {
+      "name": "Profiles.List contains user + first-party profiles",
+      "status": "PASS",
+      "detail": "ids=['ext-test/row', 'firefox-test', 'gorca/vscode']"
+    },
+    {
+      "name": "Profiles.List firefox-test fields/trigger correct",
+      "status": "PASS",
+      "detail": "[\"firefox-test\", \"Firefox\", \"user\", true, false, false, false, [[{\"app\": {\"name\": [\"firefox*\"]}, \"kind\": \"app\"}]]]"
+    },
+    {
+      "name": "Profiles.Pins empty initially",
+      "status": "PASS",
+      "detail": "({},)"
+    },
+    {
+      "name": "Profiles.Active app=firefox -> firefox-test",
+      "status": "PASS",
+      "detail": "([('firefox-test', 'Firefox')],)"
+    },
+    {
+      "name": "Profiles.Active app=otherapp -> []",
+      "status": "PASS",
+      "detail": "([],)"
+    },
+    {
+      "name": "Commands.List returns the core command table with help",
+      "status": "PASS",
+      "detail": "count=308 sample=[('speech.stop', '', 'stop speech', True, False), ('speech.pause_toggle', '', 'pause or resume speech', True, False)]"
+    },
+    {
+      "name": "Commands.List reports settings.open (S-7 command)",
+      "status": "PASS",
+      "detail": "[\"settings.open\", \"gorca+ctrl+comma\", \"open the settings window\", true, false]"
+    },
+    {
+      "name": "Commands.List reflects user [keymap.browse] binding (chord z, overridden)",
+      "status": "PASS",
+      "detail": "[\"report.position_cycle\", \"z\", \"cycle when item positions are spoken: off, on focus, always\", true, true]"
+    },
+    {
+      "name": "CmdInfo has no context field (GUI Unbind cannot know browse)",
+      "status": "PASS",
+      "detail": "wire/reply is 5 fields (name, chord, help, available, overridden); the chord 'z' is browse-only"
+    },
+    {
+      "name": "Commands.List help localized (en != ru)",
+      "status": "PASS",
+      "detail": "diff=308/308"
+    },
+    {
+      "name": "Speech.Voices lists configured/current voices from config",
+      "status": "PASS",
+      "detail": "[[[\"alice\", \"en\", \"\", \"current\"], [\"milena\", \"ru\", \"\", \"configured\"]], 2, false]"
+    },
+    {
+      "name": "Speech.Voices complete false without a speech backend (inventory unavailable)",
+      "status": "PASS",
+      "detail": "complete=False total=2 sources=['configured', 'current']"
+    },
+    {
+      "name": "Speech.Voices paging offset=1 limit=1",
+      "status": "PASS",
+      "detail": "([('milena', 'ru', '', 'configured')], 2, False)"
+    },
+    {
+      "name": "Speech.Voices error path limit over cap -> Error.Invalid",
+      "status": "PASS",
+      "detail": "('Invalid', 'org.gorca.Control1.Error.Invalid', 'page offset or limit out of range')"
+    },
+    {
+      "name": "Speech.Voices error path offset over cap -> Error.Invalid",
+      "status": "PASS",
+      "detail": "('Invalid', 'org.gorca.Control1.Error.Invalid', 'page offset or limit out of range')"
+    },
+    {
+      "name": "Speech.Cues lists cue kinds with labels",
+      "status": "PASS",
+      "detail": "count=71 sample=[('boundary', 'boundary', 'Line boundary', False), ('busy', 'busy', 'Busy', False)]"
+    },
+    {
+      "name": "Speech.Cues audible flag with missing SSIP socket",
+      "status": "INFO",
+      "detail": "[False]"
+    },
+    {
+      "name": "Speech.PlayCue(unknown) returns not-found error diagnostic",
+      "status": "PASS",
+      "detail": "[{\"code\": \"not-found\", \"severity\": \"error\", \"path\": \"no-such-cue\", \"message\": \"not found\"}]"
+    },
+    {
+      "name": "Speech.PlayCue(boundary) reports not-audible without an audible cue backend",
+      "status": "PASS",
+      "detail": "[{\"code\": \"not-audible\", \"severity\": \"error\", \"path\": \"boundary\", \"message\": \"cues are not audible\"}]"
+    },
+    {
+      "name": "Speech.PreviewVoice returns diagnostics",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "Speech.PreviewVoice text > 256 scalars -> Error.Invalid",
+      "status": "PASS",
+      "detail": "('Invalid', 'org.gorca.Control1.Error.Invalid', 'preview text is 257 characters, the limit is 256')"
+    },
+    {
+      "name": "Speech.OpenSpeechViewer returns a usable Unix socket fd (S-5)",
+      "status": "PASS",
+      "detail": "reply=(0,) fds=0"
+    },
+    {
+      "name": "Dictionaries.List returns default/temporary/profile rows (S-4)",
+      "status": "PASS",
+      "detail": "[[\"default\", \"default\", \"/tmp/gorca-h.OIXPFI/cfg/gorca/dictionaries/default.toml\", 1, true, true, []], [\"temporary\", \"temporary\", \"\", 0, true, true, []], [\"profile:firefox-test\", \"profile\", \"/tmp/gorca-h.OIXPFI/cfg/gorca/profiles/firefox-test\", 1, true, true, []]]"
+    },
+    {
+      "name": "Dictionaries.Rules returns paged seeded rules",
+      "status": "PASS",
+      "detail": "([(1, 'word', 'gorca', 'gorka', False, 'en')], 1)"
+    },
+    {
+      "name": "Dictionaries.Rules limit cap -> Error.Invalid",
+      "status": "PASS",
+      "detail": "('Invalid', 'org.gorca.Control1.Error.Invalid', 'page offset or limit out of range')"
+    },
+    {
+      "name": "Dictionaries.Rules(unknown id) -> Error.NotFound",
+      "status": "PASS",
+      "detail": "('NotFound', 'org.gorca.Control1.Error.NotFound', 'unknown dictionary')"
+    },
+    {
+      "name": "Dictionaries.PutRule bad field -> parse error diagnostic",
+      "status": "PASS",
+      "detail": "[{\"code\": \"parse\", \"severity\": \"error\", \"path\": \"default\", \"message\": \"the value could not be parsed\"}]"
+    },
+    {
+      "name": "Dictionaries.Preview applies the seeded rule (gorca -> gorka) (S-4)",
+      "status": "PASS",
+      "detail": "('gorka',)"
+    },
+    {
+      "name": "Symbols.List returns user en and shipped ru tables (S-4)",
+      "status": "PASS",
+      "detail": "[[\"en\", \"/tmp/gorca-h.OIXPFI/cfg/gorca/symbols-en.dic\", 1, true, false], [\"ru\", \"shipped:ru\", 100, false, true]]"
+    },
+    {
+      "name": "Symbols.Rules(unknown tag) -> Error.NotFound",
+      "status": "PASS",
+      "detail": "('NotFound', 'org.gorca.Control1.Error.NotFound', 'unknown symbol tag')"
+    },
+    {
+      "name": "Extensions.List includes ext-test from the extension dir",
+      "status": "PASS",
+      "detail": "[\"ext-test\", \"ext-test\", \"\", \"extension\", true, false, []]"
+    },
+    {
+      "name": "Extensions.List version/name presentation",
+      "status": "INFO",
+      "detail": "[\"ext-test\", \"ext-test\", \"\", \"extension\", true, false, []]"
+    },
+    {
+      "name": "Extensions.SetEnabled(plugin-style id) -> forbidden-layer diagnostic",
+      "status": "PASS",
+      "detail": "[{\"code\": \"forbidden-layer\", \"severity\": \"error\", \"path\": \"gorca.package\", \"message\": \"plugins are managed by \\\"gorca plugin enable|disable\\\"\"}]"
+    },
+    {
+      "name": "pre-validation: Set invalid target -> diag parse",
+      "status": "PASS",
+      "detail": "[{\"code\": \"parse\", \"severity\": \"error\", \"path\": \"bogus\", \"message\": \"the value could not be parsed\"}]"
+    },
+    {
+      "name": "pre-validation: Set unknown key -> diag unknown-key",
+      "status": "PASS",
+      "detail": "[{\"code\": \"unknown-key\", \"severity\": \"error\", \"path\": \"no.such.key\", \"message\": \"unknown setting\"}]"
+    },
+    {
+      "name": "pre-validation: Set wrong type -> diag wrong-type",
+      "status": "PASS",
+      "detail": "[{\"code\": \"wrong-type\", \"severity\": \"error\", \"path\": \"speech.rate\", \"message\": \"the value does not fit the setting\"}]"
+    },
+    {
+      "name": "pre-validation: Set out of range -> diag range",
+      "status": "PASS",
+      "detail": "[{\"code\": \"range\", \"severity\": \"error\", \"path\": \"speech.rate\", \"message\": \"the value is out of range\"}]"
+    },
+    {
+      "name": "pre-validation: Set base key on profile -> diag forbidden-layer",
+      "status": "PASS",
+      "detail": "[{\"code\": \"forbidden-layer\", \"severity\": \"error\", \"path\": \"keyboard.preset\", \"message\": \"the setting is not allowed here\"}]"
+    },
+    {
+      "name": "pre-validation: Set volume below floor on profile -> diag volume-floor",
+      "status": "PASS",
+      "detail": "[{\"code\": \"volume-floor\", \"severity\": \"error\", \"path\": \"speech.volume\", \"message\": \"volume is below the floor for a profile\"}]"
+    },
+    {
+      "name": "pre-validation: Reset unknown key -> diag unknown-key",
+      "status": "PASS",
+      "detail": "[{\"code\": \"unknown-key\", \"severity\": \"error\", \"path\": \"no.such.key\", \"message\": \"unknown setting\"}]"
+    },
+    {
+      "name": "pre-validation: Profiles.Rename unknown -> diag not-found",
+      "status": "PASS",
+      "detail": "[{\"code\": \"not-found\", \"severity\": \"error\", \"path\": \"nope\", \"message\": \"not found\"}]"
+    },
+    {
+      "name": "pre-validation: Profiles.Delete unknown -> diag not-found",
+      "status": "PASS",
+      "detail": "[{\"code\": \"not-found\", \"severity\": \"error\", \"path\": \"nope\", \"message\": \"not found\"}]"
+    },
+    {
+      "name": "pre-validation: Profiles.SetEnabled unknown -> diag not-found",
+      "status": "PASS",
+      "detail": "[{\"code\": \"not-found\", \"severity\": \"error\", \"path\": \"nope\", \"message\": \"not found\"}]"
+    },
+    {
+      "name": "pre-validation: Profiles.SetPin unknown profile -> diag not-found",
+      "status": "PASS",
+      "detail": "[{\"code\": \"not-found\", \"severity\": \"error\", \"path\": \"firefox\", \"message\": \"not found\"}]"
+    },
+    {
+      "name": "pre-validation: Commands.Bind bad chord -> diag bad-chord",
+      "status": "PASS",
+      "detail": "[{\"code\": \"bad-chord\", \"severity\": \"error\", \"path\": \"bogus+a\", \"message\": \"invalid chord\"}]"
+    },
+    {
+      "name": "pre-validation: Commands.Unbind bad context -> diag bad-chord",
+      "status": "PASS",
+      "detail": "[{\"code\": \"bad-chord\", \"severity\": \"error\", \"path\": \"gorca+a\", \"message\": \"invalid chord\"}]"
+    },
+    {
+      "name": "pre-validation: Speech.PlayCue unknown -> diag not-found",
+      "status": "PASS",
+      "detail": "[{\"code\": \"not-found\", \"severity\": \"error\", \"path\": \"no-such-cue\", \"message\": \"not found\"}]"
+    },
+    {
+      "name": "Profiles.Create bad trigger -> bad-trigger diagnostic",
+      "status": "PASS",
+      "detail": "[{\"code\": \"bad-trigger\", \"severity\": \"error\", \"path\": \"profile\", \"message\": \"invalid trigger\"}]"
+    },
+    {
+      "name": "S-3 baseline: fixture sets speech.rate=70 and speech.pitch=44",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "S-3 Settings.Set global speech.rate=72 accepted",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "S-3 Set marks the global key dirty in GetEffective and Dirty",
+      "status": "PASS",
+      "detail": "eff=('user-base', '', 72, True) dirty={'global': ['speech.rate']}"
+    },
+    {
+      "name": "S-3 Set is in-memory only (gorca.toml unchanged before Save)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "S-3 Root.Save (global) replies with no error diagnostics",
+      "status": "PASS",
+      "detail": "dt=0.031s reply=([],)"
+    },
+    {
+      "name": "S-3 Root.Save writes global gorca.toml",
+      "status": "PASS",
+      "detail": "\"\ncaps = [\"pitch\", \"word\"]\ndictionaries = true\n\n[browse]\nenabled = false\nsay_all_on_load = true\n\n[echo]\ntyped_characters = true\ntyped_words = true\n\n[keymap.browse]\nz = \"report.position_cycle\"\n\n[extensions]\ndisabled = []\n"
+    },
+    {
+      "name": "S-3 Save clears Dirty and the GetEffective dirty flag",
+      "status": "PASS",
+      "detail": "eff=('user-base', '', 72, False) dirty={}"
+    },
+    {
+      "name": "S-3 Settings.Set global speech.rate=73 accepted",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "S-3 Root.Revert discards the unsaved edit and keeps the saved file",
+      "status": "PASS",
+      "detail": "reply=([],) eff=('user-base', '', 72, False) dirty={}"
+    },
+    {
+      "name": "S-3 Settings.Set global speech.rate=71 accepted",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "S-3 Reset of a file-set global key records a pending removal in Dirty",
+      "status": "PASS",
+      "detail": "reply=([],) dirty={'global': ['speech.rate']}"
+    },
+    {
+      "name": "S-4 Commands.Bind refuses with save-pending while the global delta is dirty",
+      "status": "PASS",
+      "detail": "[{\"code\": \"save-pending\", \"severity\": \"error\", \"path\": \"gorca+alt+9\", \"message\": \"save or revert settings first\"}]"
+    },
+    {
+      "name": "S-3 Root.Save applies the pending Reset (key removed, default active)",
+      "status": "PASS",
+      "detail": "reply=([],) eff=('default', '', 50, False) dirty={} cfg_tail='= true\\n\\n[browse]\\nenabled = false\\nsay_all_on_load = true\\n\\n[echo]\\ntyped_characters = true\\ntyped_words = true\\n\\n[keymap.browse]\\nz = \"report.position_cycle\"\\n\\n[extensions]\\ndisabled = []\\n'"
+    },
+    {
+      "name": "S-3 Root.Reload completes and publishes the edited file",
+      "status": "PASS",
+      "detail": "reply=([],) eff=('user-base', '', 41, False) dirty={}"
+    },
+    {
+      "name": "S-3 Settings.Set profile:firefox-test speech.rate=61 accepted",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "S-3 profile edit is dirty and not yet on disk",
+      "status": "PASS",
+      "detail": "dirty={'profile:firefox-test': ['speech.rate']}"
+    },
+    {
+      "name": "S-3 Root.Save writes the profile file and clears Dirty",
+      "status": "PASS",
+      "detail": "reply=([],) eff=('profile', 'firefox-test', 61, False) dirty={}"
+    },
+    {
+      "name": "S-4 Commands.Bind writes [keymap.global] into gorca.toml immediately",
+      "status": "PASS",
+      "detail": "reply=([],) tail='d = true\\n\\n[echo]\\ntyped_characters = true\\ntyped_words = true\\n\\n[keymap.browse]\\nz = \"report.position_cycle\"\\n\\n[keymap.global]\\n\"gorca+alt+9\" = \"speech.stop\"\\n\\n[extensions]\\ndisabled = []\\n'"
+    },
+    {
+      "name": "S-4 Commands.List reflects the new keymap binding (chord gorca+alt+9, overridden)",
+      "status": "PASS",
+      "detail": "[\"speech.stop\", \"gorca+alt+9\", \"stop speech\", true, true]"
+    },
+    {
+      "name": "S-4 Commands.Unbind writes the KC-3 \"none\" binding",
+      "status": "PASS",
+      "detail": "reply=([],) tail='ho]\\ntyped_characters = true\\ntyped_words = true\\n\\n[keymap.browse]\\nz = \"report.position_cycle\"\\n\\n[keymap.global]\\n\"gorca+alt+9\" = \"none\"\\n\\n[extensions]\\ndisabled = []\\n'"
+    },
+    {
+      "name": "S-4 Commands.List drops the unbound chord",
+      "status": "PASS",
+      "detail": "[\"speech.stop\", \"\", \"stop speech\", true, false]"
+    },
+    {
+      "name": "S-4 Dictionaries.PutRule appends and writes default.toml immediately",
+      "status": "PASS",
+      "detail": "reply=(2, []) file_tail='schema = 1\\nlang = \"en\"\\n[[rule]]\\nid = 1\\nmatch = \"word\"\\npattern = \"gorca\"\\nreplace = \"gorka\"\\n\\n[[rule]]\\nmatch = \"word\"\\npattern = \"wibble\"\\nreplace = \"wobble\"\\n'"
+    },
+    {
+      "name": "S-4 Dictionaries.Rules lists the new rule",
+      "status": "PASS",
+      "detail": "([(1, 'word', 'gorca', 'gorka', False, 'en'), (2, 'word', 'wibble', 'wobble', False, 'en')], 2)"
+    },
+    {
+      "name": "S-4 Dictionaries.Preview applies a rule added at runtime",
+      "status": "PASS",
+      "detail": "('wobble',)"
+    },
+    {
+      "name": "S-4 Dictionaries.DeleteRule removes the rule from default.toml",
+      "status": "PASS",
+      "detail": "reply=([],) file_tail='schema = 1\\nlang = \"en\"\\n[[rule]]\\nid = 1\\nmatch = \"word\"\\npattern = \"gorca\"\\nreplace = \"gorka\"\\n'"
+    },
+    {
+      "name": "S-4 Dictionaries.Import (NVDA fd) applies and writes the rules",
+      "status": "PASS",
+      "detail": "reply=(True, 1, 0, []) file_tail='# imported from nvda\\nschema = 1\\nlang = \"en\"\\n[[rule]]\\nid = 1\\nmatch = \"word\"\\npattern = \"gorca\"\\nreplace = \"gorka\"\\n\\n[[rule]]\\nmatch = \"word\"\\npattern = \"foo\"\\nreplace = \"bar\"\\n'"
+    },
+    {
+      "name": "S-4 Dictionaries.Preview applies imported NVDA rules",
+      "status": "PASS",
+      "detail": "('bar',)"
+    },
+    {
+      "name": "S-4 Dictionaries.Export (NVDA fd) returns the rules",
+      "status": "PASS",
+      "detail": "reply=(0, []) data='gorca\\tgorka\\t0\\t2\\nfoo\\tbar\\t0\\t2\\n'"
+    },
+    {
+      "name": "S-4 Dictionaries.PutRule on temporary adds a session-only rule",
+      "status": "PASS",
+      "detail": "reply=(1, []) rules=([(1, 'word', 'tempword', 'temprev', False, '*')], 1)"
+    },
+    {
+      "name": "S-4 temporary dictionary Export -> Error.Unavailable",
+      "status": "PASS",
+      "detail": "('Unavailable', 'org.gorca.Control1.Error.Unavailable', 'temporary dictionaries cannot be exported')"
+    },
+    {
+      "name": "S-4 temporary dictionary DeleteRule clears the rule",
+      "status": "PASS",
+      "detail": "reply=([],) rules=([], 0)"
+    },
+    {
+      "name": "S-3 Settings.Set profile:firefox-test speech.rate=62 for save-pending check",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "S-4 profile dictionary write refuses with save-pending while profile is dirty (BUG-7)",
+      "status": "FAIL",
+      "detail": "dirty={'profile:firefox-test': ['speech.rate']} reply=(2, []) profile_written=True"
+    },
+    {
+      "name": "S-4 Symbols.PutRule writes symbols-en.dic immediately",
+      "status": "PASS",
+      "detail": "reply=(2, []) file='!\\tbang-user\\tall\\tnever\\n?\\tquestion\\tall\\tnever\\n'"
+    },
+    {
+      "name": "S-4 Symbols.DeleteRule removes the rule from symbols-en.dic",
+      "status": "PASS",
+      "detail": "reply=([],) file='!\\tbang-user\\tall\\tnever\\n'"
+    },
+    {
+      "name": "S-4 Symbols.PutRule on shipped ru table -> read-only diagnostic",
+      "status": "PASS",
+      "detail": "[{\"code\": \"read-only\", \"severity\": \"error\", \"path\": \"ru\", \"message\": \"this layer is read-only\"}]"
+    },
+    {
+      "name": "S-4 Symbols.Import (NVDA fd) appends rules",
+      "status": "PASS",
+      "detail": "reply=(True, 1, 1, []) file='!\\tbang-user\\tall\\tnever\\n# imported from nvda\\n?\\tquestion\\tall\\tnever\\n'"
+    },
+    {
+      "name": "S-4 Symbols.Import (Orca format) rejected with parse diagnostic",
+      "status": "PASS",
+      "detail": "reply=(False, 0, 0, [('parse', 'error', 'en', 'the value could not be parsed')])"
+    },
+    {
+      "name": "S-4 Extensions.SetEnabled(ext-test,false) warns restart-required and marks dirty",
+      "status": "PASS",
+      "detail": "reply=([('restart-required', 'warning', 'extensions.disabled', 'restart to apply this change')],) eff=('user-base', '', ['ext-test'], True) dirty={'global': ['extensions.disabled']}"
+    },
+    {
+      "name": "S-4 extension disable is in-memory until Save (file unchanged)",
+      "status": "PASS",
+      "detail": " = true\ntyped_words = true\n\n[keymap.browse]\nz = \"report.position_cycle\"\n\n[keymap.global]\n\"gorca+alt+9\" = \"none\"\n\n[extensions]\ndisabled = []\n"
+    },
+    {
+      "name": "S-3 Root.Save writes extensions.disabled to gorca.toml",
+      "status": "PASS",
+      "detail": "reply=([],) tail='ped_words = true\\n\\n[keymap.browse]\\nz = \"report.position_cycle\"\\n\\n[keymap.global]\\n\"gorca+alt+9\" = \"none\"\\n\\n[extensions]\\ndisabled = [\"ext-test\"]\\n'"
+    },
+    {
+      "name": "S-4 Extensions.List reports ext-test disabled after Save",
+      "status": "PASS",
+      "detail": "[\"ext-test\", \"ext-test\", \"\", \"extension\", false, false, []]"
+    },
+    {
+      "name": "S-4 Extensions.SetEnabled(ext-test,true) restores disabled=[] and Clean state",
+      "status": "PASS",
+      "detail": "on=([('restart-required', 'warning', 'extensions.disabled', 'restart to apply this change')],) save=([],) eff=('default', '', [], False) dirty={}"
+    },
+    {
+      "name": "S-3 Set global speech.rate=66 before an immediate Save",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "S-3 Root.Save immediately after a content edit completes without dropping the reply (BUG-5)",
+      "status": "FAIL",
+      "detail": "bind=ok save=err reply=('Unavailable', 'org.gorca.Control1.Error.Unavailable', 'the reader dropped the control reply') dirty={'global': ['speech.rate']}"
+    },
+    {
+      "name": "S-3 Reload after BUG-5 check",
+      "status": "INFO",
+      "detail": "reply=([],)"
+    },
+    {
+      "name": "S-7 CLI parity: gorca ctl status --json",
+      "status": "PASS",
+      "detail": "rc=0 out='{\"dirty\":false,\"safe_mode\":false,\"ui_language\":\"en\",\"version\":1}\\n' err=''"
+    },
+    {
+      "name": "S-7 CLI parity: gorca ctl get speech.rate --json returns a resolved record",
+      "status": "FAIL",
+      "detail": "rc=0 out='{\"speech.rate\":{\"dirty\":false,\"layer\":\"default\",\"source\":\"\",\"value\":\"OwnedValue(I64(50))\"}}\\n'"
+    },
+    {
+      "name": "S-7 CLI parity: gorca ctl set speech.rate 66",
+      "status": "PASS",
+      "detail": "rc=0 dirty={'global': ['speech.rate']} err=''"
+    },
+    {
+      "name": "S-7 CLI parity: gorca ctl save writes and clears Dirty",
+      "status": "PASS",
+      "detail": "rc=0 dirty={} tail='eymap.browse]\\nz = \"report.position_cycle\"\\n\\n[keymap.global]\\n\"gorca+alt+9\" = \"none\"\\n\"gorca+alt+6\" = \"speech.stop\"\\n\\n[extensions]\\ndisabled = []\\n'"
+    },
+    {
+      "name": "S-7 CLI parity: gorca ctl dict list --json",
+      "status": "PASS",
+      "detail": "rc=0 out='[{\"id\":\"default\",\"kind\":\"default\",\"path\":\"/tmp/gorca-h.OIXPFI/cfg/gorca/dictionaries/default.toml\",\"rules\":2,\"writable\":true,\"active\":true,\"diags\":[]},{\"id\":\"temporary\",\"kind\":\"temporary\",\"path\":\"\",\"r'"
+    },
+    {
+      "name": "S-7 CLI parity: gorca ctl symbols list --json",
+      "status": "PASS",
+      "detail": "rc=0 out='[{\"tag\":\"en\",\"path\":\"/tmp/gorca-h.OIXPFI/cfg/gorca/symbols-en.dic\",\"rules\":2,\"writable\":true,\"shipped\":false},{\"tag\":\"ru\",\"path\":\"shipped:ru\",\"rules\":100,\"writable\":false,\"shipped\":true}]\\n'"
+    },
+    {
+      "name": "S-7 CLI parity: gorca ctl profiles list --json",
+      "status": "PASS",
+      "detail": "rc=0 out='[{\"id\":\"ext-test/row\",\"name\":\"Test app row\",\"kind\":\"first-party\",\"enabled\":true,\"dirty\":false,\"created\":false,\"pending_delete\":false,\"triggers\":[{\"fields\":{\"kind\":{\"signature\":\"s\",\"value\":\"app\"},\"app\"'"
+    },
+    {
+      "name": "S-7 CLI parity: gorca ctl dict preview gorca en -> gorka",
+      "status": "PASS",
+      "detail": "rc=0 out='gorka\\n'"
+    },
+    {
+      "name": "S-7 CLI parity: gorca ctl commands bind writes gorca.toml",
+      "status": "PASS",
+      "detail": "rc=0 out='' err=''"
+    },
+    {
+      "name": "S-7 CLI parity: gorca ctl commands unbind writes the none binding",
+      "status": "PASS",
+      "detail": "rc=0 out='' err=''"
+    },
+    {
+      "name": "S-7 CLI parity: gorca ctl extensions disable sets the effective list",
+      "status": "PASS",
+      "detail": "rc=0 out='warning\\trestart-required\\textensions.disabled\\trestart to apply this change\\n' eff=('user-base', '', ['ext-test'], True)"
+    },
+    {
+      "name": "S-7 CLI parity: gorca ctl extensions enable clears the effective list",
+      "status": "PASS",
+      "detail": "rc=0 out='warning\\trestart-required\\textensions.disabled\\trestart to apply this change\\n' eff=('user-base', '', [], True)"
+    },
+    {
+      "name": "S-7 CLI parity: save after CLI extension writes clears Dirty",
+      "status": "PASS",
+      "detail": "rc=0 dirty={} err=''"
+    },
+    {
+      "name": "S-7 CLI parity: unknown key exits 1 with JSON unknown-key diagnostic",
+      "status": "PASS",
+      "detail": "rc=1 out='[{\"code\":\"unknown-key\",\"severity\":\"error\",\"path\":\"no.such.key\",\"message\":\"unknown setting\"}]\\n'"
+    },
+    {
+      "name": "S-7 CLI parity: unknown subcommand exits 2",
+      "status": "PASS",
+      "detail": "rc=2 err='gorca: unknown argument `bogus-command`\\n\\ngorca - a screen reader for Linux\\n\\nUSAGE: gorca [OPTIONS]\\n       gorca config c'"
+    },
+    {
+      "name": "S-7 CLI parity: unreachable session bus exits 3",
+      "status": "PASS",
+      "detail": "rc=3 err='gorca ctl: Failed to connect to address `unix:path=/nonexistent`: No such file or directory (os error 2)\\n'"
+    },
+    {
+      "name": "S-3 Profiles.SetEnabled disables firefox-test in the live list",
+      "status": "PASS",
+      "detail": "reply=([],) row=('firefox-test', 'Firefox', 'user', False, True, False, False, [({'kind': 'app', 'app': {'name': ['firefox*']}},)])"
+    },
+    {
+      "name": "S-3 Profiles.Rename renames firefox-test in the live list",
+      "status": "PASS",
+      "detail": "reply=([],) row=('firefox-test', 'Firefox 2', 'user', False, True, False, False, [({'kind': 'app', 'app': {'name': ['firefox*']}},)])"
+    },
+    {
+      "name": "S-3 Profiles.SetPin records the app pin",
+      "status": "PASS",
+      "detail": "reply=([],) pins=({'firefox': 'firefox-test'},)"
+    },
+    {
+      "name": "S-3 Root.Save writes the renamed/disabled/pinned profile",
+      "status": "PASS",
+      "detail": "reply=([],) dirty={}"
+    },
+    {
+      "name": "S-3 Profiles.Delete removes firefox-test and Save clears it from disk",
+      "status": "FAIL",
+      "detail": "delete=([],) list_gone=False save=([],) dirty={} file_exists=False"
+    },
+    {
+      "name": "S-3 Profiles.Create + Save writes the new profile file",
+      "status": "FAIL",
+      "detail": "create=('new-app-4a7db176', []) listed=True save=('Unavailable', 'org.gorca.Control1.Error.Unavailable', 'the reader dropped the control reply') path=/tmp/gorca-h.OIXPFI/cfg/gorca/profiles/new-app-4a7db176.toml"
+    },
+    {
+      "name": "Root.Diagnostics writes a bundle",
+      "status": "PASS",
+      "detail": "path=/tmp/gorca-h.OIXPFI/state/gorca/diag/gorca-diagnostics-20261219T133240Z.tar.zst diags=[]"
+    },
+    {
+      "name": "diagnostics bundle contains config/counters/manifest",
+      "status": "PASS",
+      "detail": "['manifest.toml', 'config/gorca.toml', 'config/keymap.toml', 'versions.toml', 'state/session.toml', 'state/counters.toml', 'extensions.toml', 'journal/gorca.log']"
+    },
+    {
+      "name": "diagnostics bundle redacts HOME and credential-looking text",
+      "status": "PASS",
+      "detail": "home_in_config=False hunter2_in=False secret_marks=1 head='# e2e-home: ~\\n# password = <secret>\\n# e2e fixture (private session only)\\nschema '"
+    },
+    {
+      "name": "rate limiter returns Error.Busy on GetSchema flood",
+      "status": "PASS",
+      "detail": "ok=22 errors=13 first=[('Busy', 'org.gorca.Control1.Error.Busy'), ('Busy', 'org.gorca.Control1.Error.Busy')]"
+    },
+    {
+      "name": "external config edit is reloaded live (rate 66 -> 67)",
+      "status": "PASS",
+      "detail": "signals=[('Changed', ['settings', 'profiles', 'commands']), ('Changed', ['settings', 'profiles', 'dictionaries', 'symbols', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'commands', 'extensions'])] log=INFO gorca_daemon::control: control1: serving name=\"org.gorca.Control1\" path=\"/org/gorca/Control1\"\n2026-12-19T13:32:33.314201Z  INFO gorca_daemon: gorca started workers=16 speech=Ssip topology=\"single\" safe_mode=false\n2026-12-19T13:32:33.319974Z  INFO gorca_connector_atspi::connector: atspi connector running\n2026-12-19T13:32:33.462071Z  WARN gorca_daemon: speech backend changed notice=Unavailable\n"
+    },
+    {
+      "name": "real daemon emits Changed('settings') on config reload",
+      "status": "PASS",
+      "detail": "signals=[('Changed', ['settings', 'profiles', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'commands']), ('Changed', ['settings', 'profiles', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'dictionaries', 'symbols', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'dictionaries', 'symbols', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'dictionaries', 'symbols', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'commands']), ('Changed', ['settings', 'profiles', 'dictionaries', 'symbols', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'dictionaries', 'symbols', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'dictionaries', 'symbols', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'dictionaries', 'symbols', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'dictionaries', 'symbols', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'commands']), ('Changed', ['settings', 'profiles', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'commands']), ('Changed', ['settings', 'profiles', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'commands']), ('Changed', ['settings', 'profiles', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'commands']), ('Changed', ['settings', 'profiles', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'commands']), ('Changed', ['settings', 'profiles', 'commands']), ('Changed', ['settings', 'profiles', 'dictionaries', 'symbols', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'commands', 'extensions'])]"
+    },
+    {
+      "name": "Dirty stays empty after external reload",
+      "status": "PASS",
+      "detail": "({},)"
+    },
+    {
+      "name": "SetSafeMode(true) returns restart-required warning",
+      "status": "PASS",
+      "detail": "[{\"code\": \"restart-required\", \"severity\": \"warning\", \"path\": \"\", \"message\": \"restart to apply this change\"}]"
+    },
+    {
+      "name": "SetSafeMode(true) persists safe_mode=true in session.toml",
+      "status": "PASS",
+      "detail": "schema = 1\nboot_id = \"43c141f1-db33-45d7-a409-77afb5cec2fe\"\nphase = \"running\"\nstart_unix_ms = 1797687153304\nsafe_mode = true\nfailures = []\n"
+    },
+    {
+      "name": "SafeMode property stays false before restart",
+      "status": "PASS",
+      "detail": "False"
+    },
+    {
+      "name": "Root.Restart replies before exiting",
+      "status": "PASS",
+      "detail": "([],)"
+    },
+    {
+      "name": "Root.Restart exits the unitless daemon (exit 75)",
+      "status": "PASS",
+      "detail": "exit=75"
+    },
+    {
+      "name": "session.toml keeps safe_mode=true after clean Restart exit (BUG-2)",
+      "status": "PASS",
+      "detail": "schema = 1\nboot_id = \"43c141f1-db33-45d7-a409-77afb5cec2fe\"\nphase = \"stopped\"\nstart_unix_ms = 1797687153304\nsafe_mode = true\nfailures = []\n"
+    },
+    {
+      "name": "restarted daemon without --safe-mode reports SafeMode=true from marker (BUG-2)",
+      "status": "PASS",
+      "detail": "SafeMode=True marker=schema = 1\nboot_id = \"43c141f1-db33-45d7-a409-77afb5cec2fe\"\nphase = \"running\"\nstart_unix_ms = 1797687165212\nsafe_mode = true\nfailures = []\n"
+    },
+    {
+      "name": "daemon started with --safe-mode reports SafeMode=true",
+      "status": "PASS",
+      "detail": "SafeMode=True"
+    },
+    {
+      "name": "safe mode refuses profile Set with Error.Unavailable('safe mode')",
+      "status": "PASS",
+      "detail": "('Unavailable', 'org.gorca.Control1.Error.Unavailable', 'safe mode')"
+    },
+    {
+      "name": "safe mode refuses Profiles.Create with Error.Unavailable('safe mode')",
+      "status": "PASS",
+      "detail": "('Unavailable', 'org.gorca.Control1.Error.Unavailable', 'safe mode')"
+    },
+    {
+      "name": "safe mode refuses Commands.Bind with Error.Unavailable('safe mode')",
+      "status": "PASS",
+      "detail": "('Unavailable', 'org.gorca.Control1.Error.Unavailable', 'safe mode')"
+    },
+    {
+      "name": "SetSafeMode(false) warning",
+      "status": "PASS",
+      "detail": "[{\"code\": \"restart-required\", \"severity\": \"warning\", \"path\": \"\", \"message\": \"restart to apply this change\"}]"
+    },
+    {
+      "name": "SetSafeMode(false) clears safe_mode marker",
+      "status": "PASS",
+      "detail": "schema = 1\nboot_id = \"43c141f1-db33-45d7-a409-77afb5cec2fe\"\nphase = \"running\"\nstart_unix_ms = 1797687165987\nsafe_mode = false\nfailures = []\n"
+    },
+    {
+      "name": "S-5 fake SSIP backend accepts the speech lane connection",
+      "status": "PASS",
+      "detail": "connections=1 commands=['SET self CLIENT_NAME gorca:main:main', 'SET self NOTIFICATION all on', 'SET self LANGUAGE en', 'SET self SYNTHESIS_VOICE alice', 'SET self PUNCTUATION none', 'GET OUTPUT_MODULE']"
+    },
+    {
+      "name": "S-5 viewer stream opt-in: fd carries JSONL speak events",
+      "status": "FAIL",
+      "detail": "preview=ok rows=[{'v': 1, 't': 1797687167071, 'type': 'speak', 'id': 1, 'epoch': 0, 'prio': 'notification', 'lang': '', 'text': 'viewer hello'}, {'type': 'closed', 'reason': 'overflow'}]"
+    },
+    {
+      "name": "S-5 viewer stream stays open between utterances (BUG-6)",
+      "status": "FAIL",
+      "detail": "rows=[{'v': 1, 't': 1797687167071, 'type': 'speak', 'id': 1, 'epoch': 0, 'prio': 'notification', 'lang': '', 'text': 'viewer hello'}, {'type': 'closed', 'reason': 'overflow'}] closed={'type': 'closed', 'reason': 'overflow'}"
+    },
+    {
+      "name": "S-5 viewer redaction of secret/echo utterance ids (e2e)",
+      "status": "INFO",
+      "detail": "not reachable through Control1 (no secret/echo utterance trigger); covered by gorca-core viewer::verdict/ViewerGate unit tests and daemon viewer tests"
+    },
+    {
+      "name": "S-7 gorca settings diagnostics falls back to plain spawn with --page",
+      "status": "PASS",
+      "detail": "rc=0 err='' args=['--page=diagnostics']"
+    },
+    {
+      "name": "S-7 gorca settings (no page) spawns without --page",
+      "status": "PASS",
+      "detail": "rc=0 err='' args=[]"
+    },
+    {
+      "name": "S-7 gorca settings drops an invalid page argument",
+      "status": "PASS",
+      "detail": "rc=0 err='' args=[]"
+    },
+    {
+      "name": "S-7 fake ShellHelper owns org.gorca.ShellHelper and org.gnome.Shell",
+      "status": "PASS",
+      "detail": "ShellHelper=:1.34 Shell=:1.34"
+    },
+    {
+      "name": "S-7 gorca settings prefers the verified ShellHelper and forwards the page",
+      "status": "PASS",
+      "detail": "rc=0 calls=['[\"org.gorca.Settings.desktop\", \"diagnostics\"]'] spawned=False err=''"
+    },
+    {
+      "name": "S-7 ShellHelper activation does not also spawn the binary",
+      "status": "PASS",
+      "detail": "spawn_marker=False"
+    }
+  ],
+  "summary": {}
+}

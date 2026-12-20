@@ -1,0 +1,21 @@
+    Finished `release` profile [optimized] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-s17f-target/release/deps/gorca_core-95f737b2b44051e4)
+
+running 1 test
+test commands::tests::chooser_prompt::command_list_opens_from_focus_filters_and_runs_a_command ... FAILED
+
+failures:
+
+---- commands::tests::chooser_prompt::command_list_opens_from_focus_filters_and_runs_a_command stdout ----
+
+thread 'commands::tests::chooser_prompt::command_list_opens_from_focus_filters_and_runs_a_command' (1712135) panicked at crates/gorca-core/src/commands/tests/chooser_prompt.rs:88:5:
+"commands stop speech 1 of 143 commands, 143 items"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    commands::tests::chooser_prompt::command_list_opens_from_focus_filters_and_runs_a_command
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1646 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p gorca-core --lib`

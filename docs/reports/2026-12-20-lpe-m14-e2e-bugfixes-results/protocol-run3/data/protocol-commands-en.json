@@ -1,0 +1,2158 @@
+[
+  [
+    "speech.stop",
+    "",
+    "stop speech",
+    true,
+    false
+  ],
+  [
+    "speech.pause_toggle",
+    "",
+    "pause or resume speech",
+    true,
+    false
+  ],
+  [
+    "speech.mode_cycle",
+    "gorca+s",
+    "turn speech on or off",
+    true,
+    false
+  ],
+  [
+    "speech.repeat_last",
+    "gorca+x",
+    "repeat the last spoken text",
+    true,
+    false
+  ],
+  [
+    "speech.ring_next",
+    "",
+    "select the next voice setting",
+    true,
+    false
+  ],
+  [
+    "speech.ring_prev",
+    "",
+    "select the previous voice setting",
+    true,
+    false
+  ],
+  [
+    "speech.ring_inc",
+    "",
+    "increase the selected voice setting",
+    true,
+    false
+  ],
+  [
+    "speech.ring_dec",
+    "",
+    "decrease the selected voice setting",
+    true,
+    false
+  ],
+  [
+    "speech.ring_inc_large",
+    "",
+    "increase the selected voice setting by a large step",
+    true,
+    false
+  ],
+  [
+    "speech.ring_dec_large",
+    "",
+    "decrease the selected voice setting by a large step",
+    true,
+    false
+  ],
+  [
+    "speech.rate_up",
+    "",
+    "increase speech rate",
+    true,
+    false
+  ],
+  [
+    "speech.rate_down",
+    "",
+    "decrease speech rate",
+    true,
+    false
+  ],
+  [
+    "speech.pitch_up",
+    "",
+    "increase speech pitch",
+    true,
+    false
+  ],
+  [
+    "speech.pitch_down",
+    "",
+    "decrease speech pitch",
+    true,
+    false
+  ],
+  [
+    "speech.volume_up",
+    "",
+    "increase speech volume",
+    true,
+    false
+  ],
+  [
+    "speech.volume_down",
+    "",
+    "decrease speech volume",
+    true,
+    false
+  ],
+  [
+    "speech.copy_last",
+    "",
+    "copy the last spoken text",
+    false,
+    false
+  ],
+  [
+    "speech.punctuation_cycle",
+    "",
+    "cycle the punctuation level",
+    true,
+    false
+  ],
+  [
+    "info.where_am_i",
+    "gorca+return",
+    "report the focused object and its surroundings; twice for details, three times to spell the name",
+    true,
+    false
+  ],
+  [
+    "info.window_title",
+    "gorca+slash",
+    "report the window title; twice to spell it",
+    true,
+    false
+  ],
+  [
+    "info.time_date",
+    "gorca+t",
+    "report the time; twice for the date",
+    true,
+    false
+  ],
+  [
+    "info.current_line",
+    "",
+    "report the current line",
+    true,
+    false
+  ],
+  [
+    "info.selection",
+    "gorca+shift+up",
+    "report the selected text",
+    true,
+    false
+  ],
+  [
+    "info.formatting",
+    "gorca+f",
+    "report text formatting",
+    true,
+    false
+  ],
+  [
+    "info.status_bar",
+    "gorca+slash*2",
+    "report the status bar",
+    true,
+    false
+  ],
+  [
+    "info.read_window",
+    "",
+    "read the whole window",
+    false,
+    false
+  ],
+  [
+    "info.battery",
+    "gorca+shift+b",
+    "report the battery state",
+    true,
+    false
+  ],
+  [
+    "info.focus_shortcut",
+    "",
+    "report the shortcut of the focused object",
+    false,
+    false
+  ],
+  [
+    "info.clipboard",
+    "",
+    "report the clipboard text",
+    false,
+    false
+  ],
+  [
+    "info.link_destination",
+    "",
+    "report the link destination",
+    false,
+    false
+  ],
+  [
+    "info.details",
+    "",
+    "report details of the object",
+    false,
+    false
+  ],
+  [
+    "echo.typed_chars_toggle",
+    "gorca+2",
+    "toggle speaking typed characters",
+    true,
+    false
+  ],
+  [
+    "echo.typed_words_toggle",
+    "gorca+3",
+    "toggle speaking typed words",
+    true,
+    false
+  ],
+  [
+    "echo.command_keys_toggle",
+    "gorca+4",
+    "toggle speaking command keys",
+    true,
+    false
+  ],
+  [
+    "report.position_cycle",
+    "z",
+    "cycle when item positions are spoken: off, on focus, always",
+    true,
+    true
+  ],
+  [
+    "report.list_item_count_toggle",
+    "",
+    "toggle speaking the item count of a list",
+    true,
+    false
+  ],
+  [
+    "verbosity.cycle",
+    "gorca+v",
+    "cycle the verbosity level",
+    true,
+    false
+  ],
+  [
+    "input.learn_mode_toggle",
+    "gorca+1",
+    "turn learn mode on or off",
+    true,
+    false
+  ],
+  [
+    "input.pass_next_key",
+    "gorca+f2",
+    "send the next key to the application",
+    true,
+    false
+  ],
+  [
+    "input.sleep_toggle",
+    "ctrl+alt+shift+q",
+    "turn sleep mode on or off for this application",
+    true,
+    false
+  ],
+  [
+    "settings.reload",
+    "gorca+ctrl+r",
+    "reload the settings file and discard unsaved changes",
+    true,
+    false
+  ],
+  [
+    "settings.save",
+    "gorca+ctrl+c",
+    "save the current settings",
+    true,
+    false
+  ],
+  [
+    "settings.open",
+    "gorca+ctrl+comma",
+    "open the settings window",
+    true,
+    false
+  ],
+  [
+    "settings.report_problems",
+    "gorca+ctrl+shift+r",
+    "report problems found in the settings file",
+    true,
+    false
+  ],
+  [
+    "debug.node_info",
+    "gorca+f1",
+    "report debug information about the focused object",
+    true,
+    false
+  ],
+  [
+    "debug.app_info",
+    "gorca+ctrl+f1",
+    "report debug information about the application",
+    true,
+    false
+  ],
+  [
+    "debug.explain_last",
+    "gorca+shift+f1",
+    "explain where the words of the last utterance came from",
+    true,
+    false
+  ],
+  [
+    "gorca.quit",
+    "",
+    "quit the screen reader",
+    false,
+    false
+  ],
+  [
+    "text.say_all",
+    "gorca+semicolon",
+    "read from here to the end",
+    true,
+    false
+  ],
+  [
+    "text.say_char",
+    "",
+    "report the current character",
+    true,
+    false
+  ],
+  [
+    "text.say_word",
+    "",
+    "report the current word",
+    true,
+    false
+  ],
+  [
+    "text.say_line",
+    "",
+    "report the current line",
+    true,
+    false
+  ],
+  [
+    "text.spell_char",
+    "",
+    "spell the current character",
+    true,
+    false
+  ],
+  [
+    "text.spell_word",
+    "",
+    "spell the current word",
+    true,
+    false
+  ],
+  [
+    "text.spell_line",
+    "",
+    "spell the current line",
+    true,
+    false
+  ],
+  [
+    "review.prev_line",
+    "gorca+u",
+    "move the review cursor to the previous line",
+    true,
+    false
+  ],
+  [
+    "review.cur_line",
+    "gorca+i",
+    "report the review line",
+    true,
+    false
+  ],
+  [
+    "review.next_line",
+    "gorca+o",
+    "move the review cursor to the next line",
+    true,
+    false
+  ],
+  [
+    "review.prev_word",
+    "gorca+j",
+    "move the review cursor to the previous word",
+    true,
+    false
+  ],
+  [
+    "review.cur_word",
+    "gorca+k",
+    "report the review word",
+    true,
+    false
+  ],
+  [
+    "review.next_word",
+    "gorca+l",
+    "move the review cursor to the next word",
+    true,
+    false
+  ],
+  [
+    "review.prev_char",
+    "gorca+m",
+    "move the review cursor to the previous character",
+    true,
+    false
+  ],
+  [
+    "review.cur_char",
+    "gorca+comma",
+    "report the review character",
+    true,
+    false
+  ],
+  [
+    "review.next_char",
+    "gorca+period",
+    "move the review cursor to the next character",
+    true,
+    false
+  ],
+  [
+    "review.top",
+    "gorca+ctrl+u",
+    "move the review cursor to the top",
+    true,
+    false
+  ],
+  [
+    "review.bottom",
+    "gorca+ctrl+o",
+    "move the review cursor to the bottom",
+    true,
+    false
+  ],
+  [
+    "review.start_of_line",
+    "",
+    "move the review cursor to the start of the line",
+    true,
+    false
+  ],
+  [
+    "review.end_of_line",
+    "gorca+ctrl+m",
+    "move the review cursor to the end of the line",
+    true,
+    false
+  ],
+  [
+    "review.prev_page",
+    "",
+    "move the review cursor up a page",
+    false,
+    false
+  ],
+  [
+    "review.next_page",
+    "",
+    "move the review cursor down a page",
+    false,
+    false
+  ],
+  [
+    "review.say_all",
+    "gorca+semicolon*2",
+    "read from the review cursor",
+    false,
+    false
+  ],
+  [
+    "review.mode_next",
+    "",
+    "switch to the next review mode",
+    true,
+    false
+  ],
+  [
+    "review.mode_prev",
+    "",
+    "switch to the previous review mode",
+    true,
+    false
+  ],
+  [
+    "review.to_focus",
+    "",
+    "move the review cursor to the focus",
+    true,
+    false
+  ],
+  [
+    "review.move_focus",
+    "",
+    "move the focus to the review cursor",
+    true,
+    false
+  ],
+  [
+    "review.activate",
+    "gorca+ctrl+return",
+    "activate the object under the review cursor",
+    true,
+    false
+  ],
+  [
+    "review.start_of_selection",
+    "",
+    "move the review cursor to the start of the selection",
+    false,
+    false
+  ],
+  [
+    "review.end_of_selection",
+    "",
+    "move the review cursor to the end of the selection",
+    false,
+    false
+  ],
+  [
+    "review.copy_mark",
+    "",
+    "mark the review start for copying",
+    false,
+    false
+  ],
+  [
+    "review.copy",
+    "",
+    "copy from the mark to the review cursor",
+    false,
+    false
+  ],
+  [
+    "review.toggle",
+    "gorca+p",
+    "turn review mode on or off",
+    true,
+    false
+  ],
+  [
+    "review.caret_follows_toggle",
+    "",
+    "toggle the caret following the review cursor",
+    false,
+    false
+  ],
+  [
+    "review.focus_follows_toggle",
+    "gorca+7",
+    "toggle the review cursor following the focus",
+    true,
+    false
+  ],
+  [
+    "review.simple_toggle",
+    "",
+    "toggle simple review, which skips layout-only objects",
+    true,
+    false
+  ],
+  [
+    "review.above",
+    "",
+    "move the review cursor to the zone above",
+    false,
+    false
+  ],
+  [
+    "review.below",
+    "",
+    "move the review cursor to the zone below",
+    false,
+    false
+  ],
+  [
+    "object.current",
+    "gorca+ctrl+k",
+    "report the current object",
+    true,
+    false
+  ],
+  [
+    "object.parent",
+    "gorca+ctrl+up",
+    "move to the parent object",
+    true,
+    false
+  ],
+  [
+    "object.first_child",
+    "gorca+ctrl+down",
+    "move to the first child object",
+    true,
+    false
+  ],
+  [
+    "object.next",
+    "gorca+ctrl+right",
+    "move to the next object",
+    true,
+    false
+  ],
+  [
+    "object.prev",
+    "gorca+ctrl+left",
+    "move to the previous object",
+    true,
+    false
+  ],
+  [
+    "object.next_in_flow",
+    "",
+    "move to the next object in reading order",
+    true,
+    false
+  ],
+  [
+    "object.prev_in_flow",
+    "",
+    "move to the previous object in reading order",
+    true,
+    false
+  ],
+  [
+    "browse.toggle",
+    "gorca+a",
+    "toggle between browse mode and focus mode",
+    true,
+    false
+  ],
+  [
+    "browse.single_letter_toggle",
+    "gorca+z",
+    "toggle single letter navigation",
+    true,
+    false
+  ],
+  [
+    "browse.elements_list",
+    "",
+    "list elements of the document",
+    false,
+    false
+  ],
+  [
+    "browse.find",
+    "",
+    "find text in the document",
+    false,
+    false
+  ],
+  [
+    "browse.find_next",
+    "",
+    "find the next match",
+    false,
+    false
+  ],
+  [
+    "browse.find_prev",
+    "",
+    "find the previous match",
+    false,
+    false
+  ],
+  [
+    "browse.refresh",
+    "",
+    "refresh the document",
+    false,
+    false
+  ],
+  [
+    "browse.live_regions_toggle",
+    "gorca+backslash",
+    "toggle live region announcements",
+    false,
+    false
+  ],
+  [
+    "browse.activate",
+    "kp_enter",
+    "activate the object",
+    true,
+    false
+  ],
+  [
+    "browse.container_start",
+    "shift+comma",
+    "move to the start of the container",
+    true,
+    false
+  ],
+  [
+    "browse.container_end",
+    "comma",
+    "move to the end of the container",
+    true,
+    false
+  ],
+  [
+    "browse.escape",
+    "escape",
+    "return from focus mode to browse mode",
+    true,
+    false
+  ],
+  [
+    "browse.cursor_next_line",
+    "down",
+    "move the virtual cursor to the next line",
+    true,
+    false
+  ],
+  [
+    "browse.cursor_prev_line",
+    "up",
+    "move the virtual cursor to the previous line",
+    true,
+    false
+  ],
+  [
+    "browse.cursor_next_char",
+    "right",
+    "move the virtual cursor to the next character",
+    true,
+    false
+  ],
+  [
+    "browse.cursor_prev_char",
+    "left",
+    "move the virtual cursor to the previous character",
+    true,
+    false
+  ],
+  [
+    "browse.cursor_next_word",
+    "ctrl+right",
+    "move the virtual cursor to the next word",
+    true,
+    false
+  ],
+  [
+    "browse.cursor_prev_word",
+    "ctrl+left",
+    "move the virtual cursor to the previous word",
+    true,
+    false
+  ],
+  [
+    "browse.cursor_line_start",
+    "home",
+    "move the virtual cursor to the start of the line",
+    true,
+    false
+  ],
+  [
+    "browse.cursor_line_end",
+    "end",
+    "move the virtual cursor to the end of the line",
+    true,
+    false
+  ],
+  [
+    "browse.cursor_top",
+    "ctrl+home",
+    "move the virtual cursor to the top of the document",
+    true,
+    false
+  ],
+  [
+    "browse.cursor_bottom",
+    "ctrl+end",
+    "move the virtual cursor to the bottom of the document",
+    true,
+    false
+  ],
+  [
+    "browse.cursor_page_up",
+    "prior",
+    "move the virtual cursor up one page",
+    true,
+    false
+  ],
+  [
+    "browse.cursor_page_down",
+    "next",
+    "move the virtual cursor down one page",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.heading",
+    "h",
+    "move to the next heading",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.heading",
+    "shift+h",
+    "move to the previous heading",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.heading1",
+    "1",
+    "move to the next heading1",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.heading1",
+    "shift+1",
+    "move to the previous heading1",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.heading2",
+    "2",
+    "move to the next heading2",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.heading2",
+    "shift+2",
+    "move to the previous heading2",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.heading3",
+    "3",
+    "move to the next heading3",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.heading3",
+    "shift+3",
+    "move to the previous heading3",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.heading4",
+    "4",
+    "move to the next heading4",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.heading4",
+    "shift+4",
+    "move to the previous heading4",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.heading5",
+    "5",
+    "move to the next heading5",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.heading5",
+    "shift+5",
+    "move to the previous heading5",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.heading6",
+    "6",
+    "move to the next heading6",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.heading6",
+    "shift+6",
+    "move to the previous heading6",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.heading7",
+    "",
+    "move to the next heading7",
+    false,
+    false
+  ],
+  [
+    "quicknav.prev.heading7",
+    "",
+    "move to the previous heading7",
+    false,
+    false
+  ],
+  [
+    "quicknav.next.heading8",
+    "",
+    "move to the next heading8",
+    false,
+    false
+  ],
+  [
+    "quicknav.prev.heading8",
+    "",
+    "move to the previous heading8",
+    false,
+    false
+  ],
+  [
+    "quicknav.next.heading9",
+    "",
+    "move to the next heading9",
+    false,
+    false
+  ],
+  [
+    "quicknav.prev.heading9",
+    "",
+    "move to the previous heading9",
+    false,
+    false
+  ],
+  [
+    "quicknav.next.link",
+    "k",
+    "move to the next link",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.link",
+    "shift+k",
+    "move to the previous link",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.visited",
+    "v",
+    "move to the next visited",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.visited",
+    "shift+v",
+    "move to the previous visited",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.unvisited",
+    "u",
+    "move to the next unvisited",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.unvisited",
+    "shift+u",
+    "move to the previous unvisited",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.form_field",
+    "f",
+    "move to the next form field",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.form_field",
+    "shift+f",
+    "move to the previous form field",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.list",
+    "l",
+    "move to the next list",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.list",
+    "shift+l",
+    "move to the previous list",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.list_item",
+    "i",
+    "move to the next list item",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.list_item",
+    "shift+i",
+    "move to the previous list item",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.button",
+    "b",
+    "move to the next button",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.button",
+    "shift+b",
+    "move to the previous button",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.edit",
+    "e",
+    "move to the next edit",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.edit",
+    "shift+e",
+    "move to the previous edit",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.frame",
+    "",
+    "move to the next frame",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.frame",
+    "",
+    "move to the previous frame",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.separator",
+    "s",
+    "move to the next separator",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.separator",
+    "shift+s",
+    "move to the previous separator",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.radio",
+    "r",
+    "move to the next radio",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.radio",
+    "shift+r",
+    "move to the previous radio",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.combobox",
+    "c",
+    "move to the next combobox",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.combobox",
+    "shift+c",
+    "move to the previous combobox",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.checkbox",
+    "x",
+    "move to the next checkbox",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.checkbox",
+    "shift+x",
+    "move to the previous checkbox",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.graphic",
+    "g",
+    "move to the next graphic",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.graphic",
+    "shift+g",
+    "move to the previous graphic",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.blockquote",
+    "q",
+    "move to the next blockquote",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.blockquote",
+    "shift+q",
+    "move to the previous blockquote",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.not_link_block",
+    "",
+    "move to the next not link block",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.not_link_block",
+    "",
+    "move to the previous not link block",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.landmark",
+    "m",
+    "move to the next landmark",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.landmark",
+    "shift+m",
+    "move to the previous landmark",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.embedded",
+    "o",
+    "move to the next embedded",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.embedded",
+    "shift+o",
+    "move to the previous embedded",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.annotation",
+    "",
+    "move to the next annotation",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.annotation",
+    "",
+    "move to the previous annotation",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.error",
+    "",
+    "move to the next error",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.error",
+    "",
+    "move to the previous error",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.paragraph",
+    "p",
+    "move to the next paragraph",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.paragraph",
+    "shift+p",
+    "move to the previous paragraph",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.table",
+    "t",
+    "move to the next table",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.table",
+    "shift+t",
+    "move to the previous table",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.clickable",
+    "a",
+    "move to the next clickable",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.clickable",
+    "shift+a",
+    "move to the previous clickable",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.slider",
+    "",
+    "move to the next slider",
+    false,
+    false
+  ],
+  [
+    "quicknav.prev.slider",
+    "",
+    "move to the previous slider",
+    false,
+    false
+  ],
+  [
+    "quicknav.next.article",
+    "",
+    "move to the next article",
+    true,
+    false
+  ],
+  [
+    "quicknav.prev.article",
+    "",
+    "move to the previous article",
+    true,
+    false
+  ],
+  [
+    "quicknav.next.grouping",
+    "",
+    "move to the next grouping",
+    false,
+    false
+  ],
+  [
+    "quicknav.prev.grouping",
+    "",
+    "move to the previous grouping",
+    false,
+    false
+  ],
+  [
+    "quicknav.next.tab",
+    "",
+    "move to the next tab",
+    false,
+    false
+  ],
+  [
+    "quicknav.prev.tab",
+    "",
+    "move to the previous tab",
+    false,
+    false
+  ],
+  [
+    "quicknav.next.figure",
+    "",
+    "move to the next figure",
+    false,
+    false
+  ],
+  [
+    "quicknav.prev.figure",
+    "",
+    "move to the previous figure",
+    false,
+    false
+  ],
+  [
+    "quicknav.next.menu_item",
+    "",
+    "move to the next menu item",
+    false,
+    false
+  ],
+  [
+    "quicknav.prev.menu_item",
+    "",
+    "move to the previous menu item",
+    false,
+    false
+  ],
+  [
+    "quicknav.next.toggle_button",
+    "",
+    "move to the next toggle button",
+    false,
+    false
+  ],
+  [
+    "quicknav.prev.toggle_button",
+    "",
+    "move to the previous toggle button",
+    false,
+    false
+  ],
+  [
+    "quicknav.next.progress_bar",
+    "",
+    "move to the next progress bar",
+    false,
+    false
+  ],
+  [
+    "quicknav.prev.progress_bar",
+    "",
+    "move to the previous progress bar",
+    false,
+    false
+  ],
+  [
+    "quicknav.next.math",
+    "",
+    "move to the next math",
+    false,
+    false
+  ],
+  [
+    "quicknav.prev.math",
+    "",
+    "move to the previous math",
+    false,
+    false
+  ],
+  [
+    "quicknav.next.live_region",
+    "d",
+    "move to the next live region",
+    false,
+    false
+  ],
+  [
+    "quicknav.prev.live_region",
+    "shift+d",
+    "move to the previous live region",
+    false,
+    false
+  ],
+  [
+    "quicknav.next.last_live_region",
+    "y",
+    "move to the next last live region",
+    false,
+    false
+  ],
+  [
+    "quicknav.prev.last_live_region",
+    "shift+y",
+    "move to the previous last live region",
+    false,
+    false
+  ],
+  [
+    "quicknav.next.same_style",
+    "",
+    "move to the next same style",
+    false,
+    false
+  ],
+  [
+    "quicknav.prev.same_style",
+    "",
+    "move to the previous same style",
+    false,
+    false
+  ],
+  [
+    "quicknav.next.different_style",
+    "",
+    "move to the next different style",
+    false,
+    false
+  ],
+  [
+    "quicknav.prev.different_style",
+    "",
+    "move to the previous different style",
+    false,
+    false
+  ],
+  [
+    "quicknav.next.reference",
+    "",
+    "move to the next reference",
+    false,
+    false
+  ],
+  [
+    "quicknav.prev.reference",
+    "",
+    "move to the previous reference",
+    false,
+    false
+  ],
+  [
+    "table.next_row",
+    "alt+shift+down",
+    "table: next row",
+    true,
+    false
+  ],
+  [
+    "table.prev_row",
+    "alt+shift+up",
+    "table: previous row",
+    true,
+    false
+  ],
+  [
+    "table.next_column",
+    "alt+shift+right",
+    "table: next column",
+    true,
+    false
+  ],
+  [
+    "table.prev_column",
+    "alt+shift+left",
+    "table: previous column",
+    true,
+    false
+  ],
+  [
+    "table.first_row",
+    "",
+    "table: first row",
+    true,
+    false
+  ],
+  [
+    "table.last_row",
+    "",
+    "table: last row",
+    true,
+    false
+  ],
+  [
+    "table.first_column",
+    "",
+    "table: first column",
+    true,
+    false
+  ],
+  [
+    "table.last_column",
+    "",
+    "table: last column",
+    true,
+    false
+  ],
+  [
+    "table.say_row",
+    "alt+shift+r",
+    "table: read the row",
+    true,
+    false
+  ],
+  [
+    "table.say_column",
+    "alt+shift+c",
+    "table: read the column",
+    true,
+    false
+  ],
+  [
+    "table.say_all_row",
+    "",
+    "table: read all of the row",
+    true,
+    false
+  ],
+  [
+    "table.say_all_column",
+    "",
+    "table: read all of the column",
+    true,
+    false
+  ],
+  [
+    "browse.select_next_char",
+    "",
+    "extend the selection by a character",
+    true,
+    false
+  ],
+  [
+    "browse.select_prev_char",
+    "",
+    "shrink or extend the selection back by a character",
+    true,
+    false
+  ],
+  [
+    "browse.select_next_word",
+    "",
+    "extend the selection by a word",
+    true,
+    false
+  ],
+  [
+    "browse.select_prev_word",
+    "",
+    "extend the selection back by a word",
+    true,
+    false
+  ],
+  [
+    "browse.select_next_line",
+    "",
+    "extend the selection down a line",
+    true,
+    false
+  ],
+  [
+    "browse.select_prev_line",
+    "",
+    "extend the selection up a line",
+    true,
+    false
+  ],
+  [
+    "browse.select_line_start",
+    "",
+    "select to the start of the line",
+    true,
+    false
+  ],
+  [
+    "browse.select_line_end",
+    "",
+    "select to the end of the line",
+    true,
+    false
+  ],
+  [
+    "browse.select_top",
+    "",
+    "select to the start of the document",
+    true,
+    false
+  ],
+  [
+    "browse.select_bottom",
+    "",
+    "select to the end of the document",
+    true,
+    false
+  ],
+  [
+    "browse.select_page_up",
+    "",
+    "select up one page",
+    true,
+    false
+  ],
+  [
+    "browse.select_page_down",
+    "",
+    "select down one page",
+    true,
+    false
+  ],
+  [
+    "browse.select_all",
+    "",
+    "select the whole document",
+    true,
+    false
+  ],
+  [
+    "browse.cursor_next_paragraph",
+    "",
+    "move to the next paragraph",
+    true,
+    false
+  ],
+  [
+    "browse.cursor_prev_paragraph",
+    "",
+    "move to the previous paragraph",
+    true,
+    false
+  ],
+  [
+    "browse.cursor_next_sentence",
+    "",
+    "move to the next sentence",
+    true,
+    false
+  ],
+  [
+    "browse.cursor_prev_sentence",
+    "",
+    "move to the previous sentence",
+    true,
+    false
+  ],
+  [
+    "browse.tab_next",
+    "",
+    "focus the next focusable element after the browse cursor",
+    true,
+    false
+  ],
+  [
+    "browse.tab_prev",
+    "",
+    "focus the previous focusable element before the browse cursor",
+    true,
+    false
+  ],
+  [
+    "browse.native_selection_toggle",
+    "",
+    "switch between page selection and virtual selection",
+    true,
+    false
+  ],
+  [
+    "speech.history_prev",
+    "gorca+shift+x",
+    "read the previous spoken text from the speech history",
+    true,
+    false
+  ],
+  [
+    "speech.history_next",
+    "gorca+ctrl+shift+x",
+    "read the next spoken text from the speech history",
+    true,
+    false
+  ],
+  [
+    "profiles.save_global",
+    "gorca+ctrl+shift+c",
+    "move this application's changes to the global settings",
+    true,
+    false
+  ],
+  [
+    "profiles.cycle",
+    "gorca+ctrl+p",
+    "choose the profile for this application",
+    true,
+    false
+  ],
+  [
+    "profiles.toggle_enabled",
+    "gorca+ctrl+shift+p",
+    "turn the current profile on or off",
+    true,
+    false
+  ],
+  [
+    "profiles.edit_target_cycle",
+    "gorca+ctrl+alt+p",
+    "choose where changes are saved: application, site or global",
+    true,
+    false
+  ],
+  [
+    "profiles.announce",
+    "gorca+shift+p",
+    "report the active profile and where changes are saved",
+    true,
+    false
+  ],
+  [
+    "profiles.suspend",
+    "",
+    "turn profiles off or on",
+    true,
+    false
+  ],
+  [
+    "browse.save_mode_default",
+    "gorca+ctrl+shift+space",
+    "save the current mode as the default for this application or site",
+    true,
+    false
+  ],
+  [
+    "mouse.left_click",
+    "gorca+bracketleft",
+    "click the left mouse button at the mouse position",
+    true,
+    false
+  ],
+  [
+    "mouse.right_click",
+    "gorca+bracketright",
+    "click the right mouse button at the mouse position",
+    true,
+    false
+  ],
+  [
+    "mouse.middle_click",
+    "",
+    "click the middle mouse button at the mouse position",
+    true,
+    false
+  ],
+  [
+    "mouse.left_click_item",
+    "",
+    "click the review item with the left button",
+    true,
+    false
+  ],
+  [
+    "mouse.right_click_item",
+    "",
+    "click the review item with the right button",
+    true,
+    false
+  ],
+  [
+    "mouse.left_lock_toggle",
+    "gorca+ctrl+bracketleft",
+    "lock or unlock the left mouse button",
+    true,
+    false
+  ],
+  [
+    "mouse.right_lock_toggle",
+    "gorca+ctrl+bracketright",
+    "lock or unlock the right mouse button",
+    true,
+    false
+  ],
+  [
+    "mouse.route_to_review",
+    "gorca+shift+m",
+    "move the mouse to the review position",
+    true,
+    false
+  ],
+  [
+    "mouse.review_to_pointer",
+    "gorca+shift+n",
+    "move the review cursor to the mouse",
+    true,
+    false
+  ],
+  [
+    "mouse.say_position",
+    "gorca+ctrl+shift+m",
+    "say the mouse position",
+    true,
+    false
+  ],
+  [
+    "input.profile_toggle",
+    "gorca+shift+f2",
+    "pin focus mode or turn add-on keys off for this site or application",
+    true,
+    false
+  ],
+  [
+    "session.save_diagnostics",
+    "gorca+ctrl+d",
+    "save a diagnostics bundle",
+    true,
+    false
+  ],
+  [
+    "session.safe_mode_off",
+    "gorca+ctrl+shift+d",
+    "leave safe mode and restart",
+    true,
+    false
+  ],
+  [
+    "report.restart_toggle",
+    "",
+    "cycle restart announcements: off, once, always",
+    true,
+    false
+  ],
+  [
+    "report.safe_mode_toggle",
+    "",
+    "toggle safe mode announcements",
+    true,
+    false
+  ],
+  [
+    "report.diagnostics_toggle",
+    "",
+    "toggle diagnostics announcements",
+    true,
+    false
+  ],
+  [
+    "speech.dictionaries_toggle",
+    "",
+    "turn pronunciation dictionaries on or off",
+    true,
+    false
+  ],
+  [
+    "report.indentation_cycle",
+    "",
+    "cycle indentation reporting: off, speech, tones, both",
+    true,
+    false
+  ],
+  [
+    "report.progress_cycle",
+    "",
+    "cycle progress reporting: off, speech, tone, both",
+    true,
+    false
+  ],
+  [
+    "vactions.menu",
+    "gorca+shift+a",
+    "show the actions of the current object",
+    true,
+    false
+  ],
+  [
+    "vactions.primary",
+    "",
+    "run the primary virtual action of the current object",
+    true,
+    false
+  ],
+  [
+    "report.actions_hint_cycle",
+    "gorca+ctrl+shift+a",
+    "cycle the actions hint: word, cue, off",
+    true,
+    false
+  ],
+  [
+    "report.virtual_buttons_toggle",
+    "",
+    "turn virtual buttons on or off",
+    true,
+    false
+  ],
+  [
+    "chooser.next",
+    "down",
+    "next item",
+    true,
+    false
+  ],
+  [
+    "chooser.prev",
+    "up",
+    "previous item",
+    true,
+    false
+  ],
+  [
+    "chooser.page_down",
+    "next",
+    "next page of items",
+    true,
+    false
+  ],
+  [
+    "chooser.page_up",
+    "prior",
+    "previous page of items",
+    true,
+    false
+  ],
+  [
+    "chooser.first",
+    "home",
+    "first item",
+    true,
+    false
+  ],
+  [
+    "chooser.last",
+    "end",
+    "last item",
+    true,
+    false
+  ],
+  [
+    "chooser.category_next",
+    "right",
+    "next category",
+    true,
+    false
+  ],
+  [
+    "chooser.category_prev",
+    "left",
+    "previous category",
+    true,
+    false
+  ],
+  [
+    "chooser.activate",
+    "",
+    "activate the selected item",
+    true,
+    false
+  ],
+  [
+    "chooser.activate_secondary",
+    "",
+    "run the secondary action of the selected item",
+    true,
+    false
+  ],
+  [
+    "chooser.backspace",
+    "backspace",
+    "delete the last filter character",
+    true,
+    false
+  ],
+  [
+    "chooser.delete_word",
+    "ctrl+backspace",
+    "delete the last filter word",
+    true,
+    false
+  ],
+  [
+    "chooser.clear_filter",
+    "ctrl+u",
+    "clear the filter",
+    true,
+    false
+  ],
+  [
+    "prompt.history_prev",
+    "up",
+    "previous prompt from history",
+    true,
+    false
+  ],
+  [
+    "prompt.history_next",
+    "down",
+    "next prompt from history",
+    true,
+    false
+  ],
+  [
+    "prompt.cursor_left",
+    "left",
+    "move the caret left",
+    true,
+    false
+  ],
+  [
+    "prompt.cursor_right",
+    "right",
+    "move the caret right",
+    true,
+    false
+  ],
+  [
+    "prompt.cursor_home",
+    "home",
+    "move the caret to the start",
+    true,
+    false
+  ],
+  [
+    "prompt.cursor_end",
+    "end",
+    "move the caret to the end",
+    true,
+    false
+  ],
+  [
+    "prompt.backspace",
+    "backspace",
+    "delete the character before the caret",
+    true,
+    false
+  ],
+  [
+    "prompt.delete_char",
+    "delete",
+    "delete the character after the caret",
+    true,
+    false
+  ],
+  [
+    "prompt.delete_word",
+    "ctrl+backspace",
+    "delete the word before the caret",
+    true,
+    false
+  ],
+  [
+    "prompt.clear_line",
+    "ctrl+u",
+    "clear the prompt line",
+    true,
+    false
+  ],
+  [
+    "input.command_list",
+    "",
+    "show the list of commands",
+    true,
+    false
+  ],
+  [
+    "speech.history_list",
+    "",
+    "show the speech history",
+    true,
+    false
+  ],
+  [
+    "notifications.list",
+    "",
+    "show recent notifications",
+    true,
+    false
+  ],
+  [
+    "find.history_list",
+    "",
+    "show the find history",
+    true,
+    false
+  ],
+  [
+    "report.chooser_status_toggle",
+    "",
+    "toggle chooser status announcements",
+    true,
+    false
+  ],
+  [
+    "report.chooser_timeout_toggle",
+    "",
+    "toggle chooser timeout announcements",
+    true,
+    false
+  ],
+  [
+    "report.find_wrap_toggle",
+    "",
+    "toggle find wrap announcements",
+    true,
+    false
+  ],
+  [
+    "report.find_count_toggle",
+    "",
+    "toggle find match count announcements",
+    true,
+    false
+  ],
+  [
+    "report.review_follows_toggle",
+    "",
+    "toggle review follows announcements",
+    true,
+    false
+  ],
+  [
+    "report.review_marks_toggle",
+    "",
+    "toggle review mark announcements",
+    true,
+    false
+  ]
+]

@@ -1,0 +1,7 @@
+MESA: warning: Support for this platform is experimental with Xe KMD, bug reports may be ignored.
+[Parent 3011947, Main Thread] WARNING: impl_GetText: assertion 'ATK_IS_TEXT (user_data)' failed: 'glib warning', file toolkit/xre/nsSigHandlers.cpp:200
+
+** (firefox-esr:3011947): CRITICAL **: 05:24:14.974: impl_GetText: assertion 'ATK_IS_TEXT (user_data)' failed
+[Parent 3011947, Main Thread] WARNING: impl_GetText: assertion 'ATK_IS_TEXT (user_data)' failed: 'glib warning', file toolkit/xre/nsSigHandlers.cpp:200
+
+** (firefox-esr:3011947): CRITICAL **: 05:24:15.674: impl_GetText: assertion 'ATK_IS_TEXT (user_data)' failed

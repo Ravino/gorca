@@ -1,0 +1,55 @@
+285645868087660 said "Cookie consent, dialog"
+285649055119013 said "M 8 News article — Mozilla Firefox, M 8 News article, document"
+285649103939064 said "browse mode, link, Skip to main content"
+285649354673455 said "Skip to main content, link"
+285650118645599 said "Skip to main content"
+285650419536212 said "elements list, Screen readers learn to keep up with the modern web, level 1, 1 of 11, headings, 11 items"
+285650552348078 said "heading level 1, Screen readers learn to keep up with the modern web"
+285651161587967 said "link, Skip to main content"
+285651463659593 said "elements list, Screen readers learn to keep up with the modern web, level 1, 1 of 11, headings, 11 items"
+285651815697974 said "elements list, Skip to main content, 1 of 28, links, 28 items"
+285652296534808 said "elements list, banner landmark, 1 of 12, landmarks, 12 items"
+285652773224859 said "elements list, Search. edit, 1 of 3, form fields, 3 items"
+285653252313196 said "focus mode"
+285653316148874 said "Search, edit"
+285653322605268 said "blank"
+285653570830661 said "browse mode, Search the site, search landmark, Search, edit, blank, button, Search"
+285654047917690 said "find"
+285654180550006 said "c"
+285654531416511 said "o"
+285654882167435 said "n"
+285655233441182 said "s"
+285655584628424 said "i"
+285655935639889 said "s"
+285656286746256 said "t"
+285656637070900 said "e"
+285656987747662 said "n"
+285657338600857 said "c"
+285657689197535 said "y"
+bus 4 /org/a11y/atspi/accessible/42 TextChanged:insert/system
+bus 4 /org/a11y/atspi/accessible/56 TextChanged:delete/system
+bus 4 /org/a11y/atspi/accessible/58 TextChanged:delete/system
+bus 4 /org/a11y/atspi/accessible/58 TextChanged:insert/system
+bus 4 /org/a11y/atspi/accessible/58 TextChanged:insert/system
+bus 4 /org/a11y/atspi/accessible/56 TextChanged:insert/system
+bus 4 /org/a11y/atspi/accessible/63 TextChanged:insert
+bus 4 /org/a11y/atspi/accessible/74 TextChanged:delete/system
+bus 4 /org/a11y/atspi/accessible/56 TextChanged:delete/system
+bus 4 /org/a11y/atspi/accessible/56 TextChanged:insert/system
+bus 2 /org/a11y/atspi/accessible/78 LoadComplete:
+bus 4 /org/a11y/atspi/accessible/58 TextChanged:insert/system
+bus 2 /org/a11y/atspi/accessible/84 LoadComplete:
+bus 2 /org/a11y/atspi/accessible/85 LoadComplete:
+bus 2 /org/a11y/atspi/accessible/86 LoadComplete:
+bus 2 /org/a11y/atspi/accessible/87 LoadComplete:
+bus 2 /org/a11y/atspi/accessible/88 LoadComplete:
+bus 2 /org/a11y/atspi/accessible/89 LoadComplete:
+bus 1 /org/a11y/atspi/accessible/78 Focus:
+bus 1 /org/a11y/atspi/accessible/78 StateChanged:focused
+bus 1 /org/a11y/atspi/accessible/90 Focus:
+bus 1 /org/a11y/atspi/accessible/90 StateChanged:focused
+bus 1 /org/a11y/atspi/accessible/78 Focus:
+bus 1 /org/a11y/atspi/accessible/78 StateChanged:focused
+bus 1 /org/a11y/atspi/accessible/196 Focus:
+bus 1 /org/a11y/atspi/accessible/196 StateChanged:focused
+bus 3 /org/a11y/atspi/accessible/196 TextCaretMoved:

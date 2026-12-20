@@ -1,0 +1,22 @@
+### private shell start: 2026-12-19T22:59:49+03:00
+### load: 7.37 6.61 6.09 7/2570 3561171
+== S-10 private Shell: load 7.37 6.61 6.09 9/2571 3561177 governor powersave ==
+
+running 1 test
+test s10_private_shell_clipboard_gates ... S10|W6_SINK|PASS|chars=10000 trials=40 p50_us=1339 p99_us=31634 max_us=31634 ceiling_ms=50 (sink boundary; S-9b measured)
+S10|CH5_HELPER|PASS|10k_get trials=40 p50_us=1593 p99_us=2891 max_us=2891 | 4mib_get trials=20 p50_us=58074 p99_us=75250 max_us=75250 | over_4mib=clean_TooLarge clipboard_intact
+S10|SM3_SINK|PASS|trials=200 equal=200/200 exact_roundtrip
+S10|SM6_COPIES|PASS|copies=100 helper=real_shell_v4
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.38s
+
+S10|W6_SINK|PASS|chars=10000 trials=40 p50_us=1339 p99_us=31634 max_us=31634 ceiling_ms=50 (sink boundary; S-9b measured)
+S10|CH5_HELPER|PASS|10k_get trials=40 p50_us=1593 p99_us=2891 max_us=2891 | 4mib_get trials=20 p50_us=58074 p99_us=75250 max_us=75250 | over_4mib=clean_TooLarge clipboard_intact
+S10|SM3_SINK|PASS|trials=200 equal=200/200 exact_roundtrip
+S10|SM6_COPIES|PASS|copies=100 helper=real_shell_v4
+S10|SM6_SHELL_WATCH|PASS|polls=19 baseline_nodes=1383 max_nodes=1383 added_showing=39 indicator_or_prompt=0 errors=0
+SM6_ADDED_SHOWING: ['panel||', 'panel||', 'panel||', 'panel||', 'panel||', 'panel||', 'button|Terminal|', 'panel||', 'panel||', 'panel||', 'panel||', 'label|Terminal|', 'label||', 'text||', 'text||', 'panel||', 'panel||', 'panel||', 'button|Files|', 'panel||']
+S10|CH4_HELPER_JOURNAL|CANARY_IN_SHELL_LOG=0 PAYLOAD_IN_SHELL_LOG=0 CANARY_IN_TEST_OUTPUT=0
+private-shell rc=0 (workdir /tmp/gorca-s10-shell-3561173, output <repo>/docs/reports/2026-12-21-test-engineer-m15-s10-final-results/attempt-20261219-225326-3542848/private-shell)
+### private shell exit: 0 2026-12-19T22:59:59+03:00 load 6.70 6.49 6.06 7/2620 3561547

@@ -1,0 +1,70 @@
+{
+  "gate": "H3",
+  "status": "PASS",
+  "detail": "all probed lanes aborted <=1s with stall report and spoke after restart",
+  "data": {
+    "lanes": {
+      "reader": {
+        "exited": true,
+        "signal": 6,
+        "abort": true,
+        "report_stall": true,
+        "report_lanes": [
+          "reader"
+        ],
+        "detect_s": 0.587,
+        "speech_after_abort_s": 0.258,
+        "ok": true
+      },
+      "input": {
+        "exited": true,
+        "signal": 6,
+        "abort": true,
+        "report_stall": true,
+        "report_lanes": [
+          "input"
+        ],
+        "detect_s": 0.59,
+        "speech_after_abort_s": 0.265,
+        "ok": true
+      },
+      "speech": {
+        "exited": true,
+        "signal": 6,
+        "abort": true,
+        "report_stall": true,
+        "report_lanes": [
+          "speech"
+        ],
+        "detect_s": 0.587,
+        "speech_after_abort_s": 0.257,
+        "ok": true
+      },
+      "drain": {
+        "exited": true,
+        "signal": 6,
+        "abort": true,
+        "report_stall": true,
+        "report_lanes": [
+          "drain"
+        ],
+        "detect_s": 0.851,
+        "speech_after_abort_s": 0.26,
+        "ok": true
+      },
+      "ext": {
+        "exited": true,
+        "signal": 6,
+        "abort": true,
+        "report_stall": true,
+        "report_lanes": [
+          "ext"
+        ],
+        "detect_s": 0.608,
+        "speech_after_abort_s": 1.6,
+        "ok": true
+      }
+    },
+    "pending": "plugin trap (GORCA_TEST_PLUGIN_TRAP=1 stays in-process Degraded) not run here; pending plugin fixture"
+  }
+}

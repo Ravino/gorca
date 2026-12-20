@@ -1,0 +1,338 @@
+   Compiling bitflags v2.13.2
+   Compiling socket2 v0.6.5
+   Compiling crossbeam-utils v0.8.23
+   Compiling serde_core v1.0.229
+   Compiling memchr v2.8.3
+   Compiling zmij v1.0.23
+   Compiling serde v1.0.229
+   Compiling serde_json v1.0.154
+   Compiling gorca-model v0.0.0 (<repo>/crates/gorca-model)
+   Compiling serde_derive v1.0.229
+   Compiling itoa v1.0.18
+   Compiling tokio v1.53.2
+   Compiling regex-syntax v0.8.11
+   Compiling gorca-cpu v0.0.0 (<repo>/crates/gorca-cpu)
+   Compiling crossbeam-queue v0.3.14
+   Compiling unicode-segmentation v1.13.3
+   Compiling tinyvec v1.13.3
+   Compiling aho-corasick v1.1.5
+   Compiling unicode-normalization v0.1.26
+   Compiling gorca-fuse v0.0.0 (<repo>/crates/gorca-fuse)
+   Compiling gorca-fact-api v0.0.0 (<repo>/crates/gorca-fact-api)
+   Compiling gorca-text v0.0.0 (<repo>/crates/gorca-text)
+   Compiling regex-automata v0.4.18
+   Compiling regex v1.13.1
+   Compiling tokio-util v0.7.20
+   Compiling gorca-rt v0.0.0 (<repo>/crates/gorca-rt)
+   Compiling gorca-output-api v0.0.0 (<repo>/crates/gorca-output-api)
+   Compiling gorca-ingress v0.0.0 (<repo>/crates/gorca-ingress)
+   Compiling gorca-doc-source-api v0.0.0 (<repo>/crates/gorca-doc-source-api)
+   Compiling gorca-speech-ssip v0.0.0 (<repo>/crates/gorca-speech-ssip)
+   Compiling gorca-speech-voicego v0.0.0 (<repo>/crates/gorca-speech-voicego)
+   Compiling gorca-speech v0.0.0 (<repo>/crates/gorca-speech)
+   Compiling gorca-connector-api v0.0.0 (<repo>/crates/gorca-connector-api)
+   Compiling gorca-testkit v0.0.0 (<repo>/crates/gorca-testkit)
+    Finished `test` profile [unoptimized] target(s) in 8.11s
+     Running unittests src/lib.rs (/tmp/reviewer-block4-target/debug/deps/gorca_output_api-3ccd743d869c58c1)
+
+running 31 tests
+test cue::tests::cue_names_are_distinct ... ok
+test cue::tests::support_maps_to_caps_and_round_trips ... ok
+test cue::tests::cue_bits_are_distinct_single_bits ... ok
+test peer::tests::only_our_own_uid_passes ... ok
+test peer::tests::the_allow_list_admits_listed_foreign_uids_only ... ok
+test cue::tests::the_null_sink_counts_and_is_silent ... ok
+test peer::tests::we_can_learn_our_own_uid ... ok
+test pointer::tests::button_wire_and_bits ... ok
+test pointer::tests::gate_is_open_only_for_ready_and_unresponsive ... ok
+test pointer::tests::only_ready_can_call ... ok
+test queue::tests::a_replace_cancels_queued_cues_and_fits_without_evicting_speech ... ok
+test queue::tests::a_replace_makes_earlier_plain_stops_redundant ... ok
+test queue::tests::a_speak_is_refused_only_when_nothing_may_be_dropped ... ok
+test queue::tests::a_stop_all_cancels_queued_cues ... ok
+test queue::tests::a_stop_cancels_queued_cues ... ok
+test queue::tests::a_stop_evicts_queued_speaks_and_reports_them ... ok
+test queue::tests::below_capacity_nothing_is_touched ... ok
+test speech::pitch_tests::a_raise_fits_below_the_top_and_flips_when_it_does_not ... ok
+test speech::pitch_tests::the_capital_icon_has_the_sound_icon_name ... ok
+test queue::tests::a_speak_never_removes_a_queued_stop_or_the_stop_half_of_a_replace ... ok
+test track::tests::a_cancelled_utterance_is_reported_stopped_and_never_resent ... ok
+test track::tests::classify_replies_and_events ... ok
+test track::tests::async_502_with_id_fails_the_utterance_with_that_id ... ok
+test queue::tests::a_stop_gets_through_a_queue_of_controls_and_stops ... ok
+test track::tests::errors_attach_to_the_right_message ... ok
+test track::tests::fail_all_stops_everything_unfinished ... ok
+test track::tests::replaced_utterance_cancel_is_swallowed ... ok
+test track::tests::happy_path_maps_msg_ids_to_utterances ... ok
+test track::tests::events_before_the_225_are_replayed_in_order ... ok
+test track::tests::replies_are_matched_in_command_order ... ok
+test track::tests::tables_stay_bounded ... ok
+
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/cue_admission.rs (/tmp/reviewer-block4-target/debug/deps/cue_admission-b3dd64c43024570b)
+
+running 2 tests
+test a_stop_all_cancels_a_waiting_cue ... ok
+test probe_cue_into_full_queue_of_speaks ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/reviewer-block4-target/debug/deps/gorca_speech-56d99e5f5ac44630)
+
+running 113 tests
+test failover::tests::no_backends_at_all_is_down ... ok
+test cue::tests::a_cue_waiting_when_speech_is_muted_does_not_play ... ok
+test cue::tests::a_server_without_cues_gets_none_and_the_sink_is_silent ... ok
+test cue::tests::muted_speech_plays_no_cue ... ok
+test failover::tests::submit_before_a_backend_is_up_is_disconnected_and_never_blocks ... ok
+test cue::tests::the_same_cue_asked_twice_while_waiting_is_one_cue_with_the_newer_epoch ... ok
+test failover::tests::forwarded_events_reach_the_consumer ... ok
+test cue::tests::a_cue_overtaken_by_a_newer_epoch_is_dropped_like_stale_speech ... ok
+test failover::tests::a_client_that_goes_down_is_reconnected_on_the_same_backend ... ok
+test failover::tests::a_stop_is_never_lost_when_the_facade_queue_is_full ... ok
+test lane::tests::a_full_fifo_drops_the_displaced_notice_counted ... ok
+test lane::tests::a_late_notice_follows_a_newer_interrupt_instead_of_being_dropped ... ok
+test failover::tests::the_supervisor_ends_when_its_owner_cancels ... ok
+test cue::tests::a_repeated_cue_inside_the_gap_is_limited ... ok
+test lane::tests::a_capital_gets_the_effects_set_before_it_and_the_cue_only_where_it_can_play ... ok
+test failover::tests::the_primary_is_used_when_it_is_up ... ok
+test cue::tests::a_down_server_plays_nothing_and_the_caps_follow_it ... ok
+test lane::tests::a_notice_goes_ahead_of_queued_speech_and_survives_a_newer_epoch ... ok
+test lane::tests::a_key_press_silences_running_speech_without_a_new_utterance ... ok
+test lane::tests::a_pending_notice_is_not_overwritten_by_a_key_echo ... ok
+test lane::tests::a_replaced_or_stale_chunk_is_reported_stopped ... ok
+test lane::tests::a_notice_and_a_key_echo_are_both_accounted_for_end_to_end ... ok
+test lane::tests::a_newer_focus_replaces_the_running_one_in_a_single_command ... ok
+test cue::tests::a_supported_cue_reaches_the_server_and_the_caps_say_how ... ok
+test lane::tests::first_utterance_is_a_plain_speak_with_verbalized_text ... ok
+test lane::tests::a_mixed_language_utterance_is_spoken_in_parts_under_one_id ... ok
+test lane::tests::a_focus_storm_speaks_only_the_last_focus ... ok
+test lane::tests::a_mixed_utterance_replaced_midway_drops_its_remaining_parts ... ok
+test lane::tests::a_stale_utterance_is_never_sent ... ok
+test lane::tests::a_notification_never_replaces_a_pending_focus_utterance ... ok
+test lane::tests::a_slow_replace_is_counted ... ok
+test lane::tests::same_class_notices_and_ordinary_messages_stay_latest_wins ... ok
+test lane::tests::an_utterance_made_stale_after_submit_is_counted_not_lost_silently ... ok
+test lane::tests::ordinary_same_epoch_speech_keeps_newest_wins_in_the_slot ... ok
+test lane::tests::the_inbox_is_bounded ... ok
+test lane::tests::a_multi_part_say_all_chunk_reports_started_and_ended_once ... ok
+test lane::tests::pause_and_resume_reach_the_client ... ok
+test lane::tests::mute_drops_new_utterances_but_not_the_one_already_submitted ... ok
+test lang::tests::a_language_without_a_voice_falls_back_to_the_default_voice ... ok
+test lang::tests::a_per_language_voice_for_the_default_language_is_used ... ok
+test lane::tests::the_voice_setup_goes_to_the_client_before_the_next_utterance ... ok
+test lang::tests::a_single_letter_of_another_script_does_not_flap_the_voice ... ok
+test lang::tests::a_voice_equal_to_the_default_needs_no_override ... ok
+test lang::tests::an_explicit_segment_language_wins_over_the_script ... ok
+test lane::tests::voice_params_reach_the_client_before_the_utterance_that_follows ... ok
+test lang::tests::an_utterance_language_is_the_starting_language ... ok
+test lang::tests::auto_switch_off_keeps_one_default_voice ... ok
+test lang::tests::english_default_switches_to_russian_for_a_cyrillic_run ... ok
+test lang::tests::code_and_urls_switch_to_the_english_voice_in_russian_text ... ok
+test lang::tests::explicit_tags_merge_neighbours_with_the_same_resolution ... ok
+test lang::tests::mixed_scripts_split_and_a_configured_voice_is_used ... ok
+test lang::tests::neutral_text_stays_in_the_default_language ... ok
+test lang::tests::tags_are_normalized_and_malformed_ones_fall_back ... ok
+test lang::tests::text_is_preserved_and_descriptions_keep_their_sentence_break ... ok
+test queue::m4b_review_probe::probe_p5_fresh_notification_inside_grace_waits ... ok
+test queue::tests::a_fresh_notification_inside_the_grace_waits_and_is_not_cut_by_the_focus ... ok
+test lang::tests::hostile_alternation_is_capped_at_max_parts ... ok
+test queue::tests::a_fresh_notification_on_an_idle_lane_after_the_grace_starts_at_once ... ok
+test queue::tests::a_notification_is_never_dropped_because_live_news_filled_the_queue ... ok
+test queue::tests::a_queued_notification_waits_out_the_grace_after_an_epoch_advance ... ok
+test queue::tests::expired_live_news_is_dropped_unspoken ... ok
+test queue::tests::old_intents_are_dropped_after_reconnect ... ok
+test queue::tests::queued_utterances_play_in_priority_then_arrival_order ... ok
+test queue::tests::replace_slow_is_counted ... ok
+test queue::tests::stale_queue_entries_are_never_spoken ... ok
+test queue::tests::the_fifo_is_bounded_and_drops_the_least_important ... ok
+test state::tests::a_notification_never_interrupts_even_with_a_newer_epoch ... ok
+test state::tests::backoff_doubles_from_50ms_to_2s ... ok
+test state::tests::ended_returns_to_idle_and_pops ... ok
+test state::tests::epoch_advance_spares_survivors ... ok
+test state::tests::epoch_advance_stops_stale_speech_without_a_message ... ok
+test state::tests::events_for_other_utterances_are_ignored ... ok
+test state::tests::idle_valid_intent_speaks_and_stale_intent_is_discarded ... ok
+test state::tests::interrupt_cuts_through_a_pause ... ok
+test state::tests::interrupt_lowers_to_stop_plus_speak_without_atomic_replace ... ok
+test state::tests::interrupt_replaces_atomically_when_supported ... ok
+test state::tests::newer_epoch_interrupts_even_at_low_priority ... ok
+test state::tests::pause_and_resume_round_trip ... ok
+test state::tests::replacing_resolves_on_started_ended_or_deadline ... ok
+test state::tests::same_epoch_lower_priority_is_queued ... ok
+test state::tests::started_marks_the_current_utterance ... ok
+test state::tests::transport_loss_backs_off_and_recovers ... ok
+test symbols::tests::language_codes_select_a_table ... ok
+test symbols::tests::embedded_tables_parse_without_a_bad_line ... ok
+test symbols::tests::russian_names_come_from_the_russian_table ... ok
+test verbalize::tests::a_capital_gets_the_configured_pitch_and_cue_and_nothing_else_does ... ok
+test verbalize::tests::a_description_is_set_off_by_its_kind_and_content_is_never_mistaken_for_it ... ok
+test verbalize::tests::a_russian_sentence_char_by_char_names_every_symbol ... ok
+test verbalize::tests::a_russian_sentence_by_level ... ok
+test verbalize::tests::a_say_all_paragraph_in_russian ... ok
+test lane::tests::nothing_is_sent_while_disconnected_and_the_latest_is_spoken_on_reconnect ... ok
+test verbalize::tests::digits_and_letters_around_a_symbol ... ok
+test verbalize::tests::levels_follow_the_nvda_table ... ok
+test verbalize::tests::repeated_symbols_are_counted ... ok
+test verbalize::tests::segments_are_joined_and_empty_ones_skipped ... ok
+test verbalize::tests::single_characters_are_named_whatever_the_level ... ok
+test verbalize::tests::capitals_follow_the_caps_setting ... ok
+test verbalize::tests::blank_lines_and_words_say_blank ... ok
+test verbalize::tests::spelling_names_every_character ... ok
+test verbalize::tests::terminal_command_line_by_level ... ok
+test verbalize::tests::the_phantom_of_an_astral_scalar_is_never_spoken ... ok
+test verbalize::tests::words_and_lines_apply_the_punctuation_level ... ok
+test lane::tests::without_atomic_replace_it_is_stop_then_speak ... ok
+test lane::tests::say_all_chunks_queue_behind_the_first_instead_of_replacing_it ... ok
+test symbols::tests::level_changes_are_confirmed_in_the_language ... ok
+test lane::tests::queued_utterances_follow_when_the_current_one_ends ... ok
+test lane::tests::only_say_all_chunks_report_progress ... ok
+test failover::tests::cue_support_follows_the_active_backend_and_a_queued_cue_is_not_replayed ... ok
+test failover::tests::the_client_left_behind_gets_stopall_and_close ... ok
+test failover::tests::the_primary_coming_back_takes_over_and_in_flight_speech_is_stopped ... ok
+test lane::tests::say_all_chunks_all_reach_the_server_after_it_was_down_at_the_start ... ok
+test failover::tests::only_mode_never_falls_back ... ok
+test failover::tests::an_unavailable_primary_falls_back_after_three_failures_and_announces_once ... ok
+
+test result: ok. 113 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+
+     Running tests/m12_lang_private.rs (/tmp/reviewer-block4-target/debug/deps/m12_lang_private-1e6e373178c5c797)
+
+running 1 test
+test per_language_parts_go_through_voicego_and_ssip ... ignored, runs speech sockets inside tools/private-session.sh
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/stack.rs (/tmp/reviewer-block4-target/debug/deps/stack-c685276000c77a90)
+
+running 7 tests
+test focus_is_spoken_through_voicego ... ok
+test a_hung_speech_server_does_not_stall_the_producer ... ok
+test a_focus_storm_over_the_wire_speaks_the_last_focus ... ok
+test voicego_dying_mid_session_switches_without_losing_the_next_utterance ... ok
+test failback_cancels_and_quits_the_ssip_client_before_dropping_it ... ok
+test voicego_down_falls_back_to_ssip_and_back ... ok
+test cancel_and_speak_is_fast_and_in_order ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+     Running unittests src/lib.rs (/tmp/reviewer-block4-target/debug/deps/gorca_speech_ssip-2300763465175639)
+
+running 43 tests
+test lower::tests::a_capital_at_the_top_of_the_pitch_range_goes_below_the_base ... ok
+test lower::tests::a_capital_is_spoken_with_a_raised_pitch_and_the_base_restored_after_the_body ... ok
+test lower::tests::a_cue_is_a_sound_icon_ahead_of_the_text ... ok
+test lower::tests::a_replacing_capital_restores_the_base_pitch_as_its_last_line ... ok
+test lower::tests::a_speak_can_override_language_and_voice_for_that_message ... ok
+test lower::tests::a_standalone_cue_is_a_notification_with_a_short_stock_icon ... ok
+test lower::tests::body_is_dot_stuffed_and_cannot_end_the_message_early ... ok
+test lower::tests::caps_match_the_adr ... ok
+test lower::tests::configure_sets_module_then_language_then_voice_and_skips_empty ... ok
+test lower::tests::control_commands ... ok
+test lower::tests::every_cue_has_its_own_icon_file_name ... ok
+test lower::tests::handshake_enables_notifications ... ok
+test lower::tests::named_voice_and_marks_are_selected_before_speak ... ok
+test lower::tests::only_modules_that_play_the_file_get_cues ... ok
+test lower::tests::priorities_map_to_ssip_names ... ok
+test lower::tests::replace_is_stop_plus_speak_pipelined ... ok
+test lower::tests::speak_sets_priority_then_speaks_and_sends_the_body ... ok
+test lower::tests::icons_are_installed_only_when_every_file_is_there ... ok
+test tests::addresses ... ok
+test tests::configure_sends_the_language_module_and_voice_to_the_server ... ok
+test tests::close_sends_cancel_then_quit_and_ends_the_connection ... ok
+test tests::a_server_of_another_user_is_refused ... ok
+test tests::connecting_to_a_forbidden_socket_trips_the_wire - should panic ... ok
+test tests::dropping_a_client_cancels_and_quits ... ok
+test tests::replace_is_stop_then_speak_and_the_old_cancel_is_swallowed ... ok
+test tests::server_death_goes_down ... ok
+test tests::the_path_comes_from_values_in_priority_order ... ok
+test tests::the_peer_uid_allow_list_admits_a_listed_foreign_server ... ok
+test tests::the_writer_queue_is_bounded_and_submit_never_blocks ... ok
+test tests::a_per_language_speak_restores_the_configured_language_and_voice_after_the_body ... ok
+test tests::an_empty_base_voice_is_restored_after_a_named_voice ... ok
+test tests::speak_waits_for_230_and_maps_events_to_the_utterance ... ok
+test tests::an_endless_continuation_block_fails_the_connection ... ok
+test tests::a_module_that_speaks_the_icon_name_gets_no_cues_and_the_module_is_reread ... ok
+test tests::a_capital_is_raised_for_its_own_message_and_the_pitch_restored ... ok
+test tests::a_capital_cue_is_a_sound_icon_and_does_not_disturb_the_event_tracking ... ok
+test tests::a_standalone_cue_is_a_sound_icon_between_utterances_and_tracking_survives ... ok
+test tests::two_speaks_back_to_back_never_interleave_a_body_with_a_command ... ok
+test tests::connect_errors_are_bounded ... ok
+test tests::a_stop_gets_through_a_full_queue ... ok
+test tests::a_replace_drops_a_waiting_cue_before_the_wire ... ok
+test tests::a_stop_drops_a_waiting_cue_before_the_wire ... ok
+test tests::a_stop_all_drops_a_waiting_cue_before_the_wire ... ok
+
+test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.72s
+
+     Running tests/private_sd.rs (/tmp/reviewer-block4-target/debug/deps/private_sd-9df960e4e0da1abd)
+
+running 1 test
+test a_real_speech_dispatcher_plays_only_checked_short_icons_on_allowed_modules ... ignored, spawns a private speech-dispatcher; run inside tools/private-session.sh
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/reviewer-block4-target/debug/deps/gorca_speech_voicego-68c83f29f96e9517)
+
+running 26 tests
+test tests::a_per_language_speak_sets_and_restores_language_and_voice ... ok
+test tests::a_server_of_another_user_is_refused ... ok
+test tests::a_server_that_stubs_the_setting_with_299_is_not_support ... ok
+test tests::a_legacy_voicego_refuses_the_theme_and_gets_no_cue_support ... ok
+test tests::a_theme_missing_one_cue_plays_the_others ... ok
+test tests::a_voicego_that_takes_the_theme_but_not_the_mode_queues_cues_in_the_stream ... ok
+test tests::default_path_is_derived_from_the_runtime_dir_value ... ok
+test tests::connecting_to_a_forbidden_socket_trips_the_wire - should panic ... ok
+test tests::configure_sends_the_language_module_and_voice_to_the_server ... ok
+test tests::connect_to_a_missing_socket_fails_fast ... ok
+test tests::replace_cancels_and_speaks_in_a_single_write ... ok
+test tests::replace_is_one_write_with_stop_speak_and_data ... ok
+test tests::plain_stop_reports_stopped ... ok
+test tests::the_theme_dir_is_offered_only_when_it_fits_on_a_line ... ok
+test tests::the_peer_uid_allow_list_admits_a_listed_foreign_server ... ok
+test tests::server_death_goes_down_and_stops_unfinished_speech ... ok
+test tests::an_empty_base_voice_is_restored_after_a_named_voice ... ok
+test tests::events_that_overtake_the_225_are_still_matched ... ok
+test tests::speak_reaches_the_server_and_events_come_back ... ok
+test tests::a_capital_at_top_pitch_goes_below_and_the_base_is_restored ... ok
+test tests::a_voicego_with_the_theme_overlaps_and_a_cue_is_one_sound_icon_line ... ok
+test tests::a_lost_speech_is_reported_stopped_not_resent ... ok
+test tests::a_silent_server_hits_the_connect_deadline ... ok
+test tests::a_stop_gets_through_a_full_queue ... ok
+test tests::an_explicit_stop_is_never_undone_by_a_resend ... ok
+test tests::a_server_that_stops_reading_degrades_and_the_queue_supersedes ... ok
+
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.74s
+
+     Running tests/real_voicegod.rs (/tmp/reviewer-block4-target/debug/deps/real_voicegod-63c9525fb86653dd)
+
+running 1 test
+test replace_latency_and_lost_speech ... ignored, needs a private voicegod: set GORCA_VOICEGOD_SOCKET
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gorca_output_api
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gorca_speech
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gorca_speech_ssip
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gorca_speech_voicego
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

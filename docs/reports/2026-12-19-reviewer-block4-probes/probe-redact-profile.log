@@ -1,0 +1,43 @@
+   Compiling block4-probe v0.0.1 (/tmp/reviewer-block4-probes/probe)
+    Finished `dev` profile [unoptimized] target(s) in 0.90s
+     Running `/tmp/reviewer-block4-target/debug/block4-probe`
+
+thread 'main' (663110) panicked at /tmp/block4-src/crates/gorca-diag/src/redact.rs:318:43:
+end byte index 8 is not a char boundary; it is inside 'с' (bytes 7..9 of string)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+REDACT PANIC "я тест password=hunter2" -> end byte index 8 is not a char boundary; it is inside 'с' (bytes 7..9 of string)
+
+thread 'main' (663110) panicked at /tmp/block4-src/crates/gorca-diag/src/redact.rs:318:43:
+end byte index 5 is not a char boundary; it is inside 'и' (bytes 4..6 of string)
+REDACT PANIC "привет мир и пароль" -> end byte index 5 is not a char boundary; it is inside 'и' (bytes 4..6 of string)
+
+thread 'main' (663110) panicked at /tmp/block4-src/crates/gorca-diag/src/redact.rs:318:43:
+end byte index 8 is not a char boundary; it is inside '密' (bytes 6..9 of string)
+REDACT PANIC "密码密码 password=x" -> end byte index 8 is not a char boundary; it is inside '密' (bytes 6..9 of string)
+
+thread 'main' (663110) panicked at /tmp/block4-src/crates/gorca-diag/src/redact.rs:318:43:
+end byte index 5 is not a char boundary; it is inside 'ы' (bytes 4..6 of string)
+REDACT PANIC "обычная строка без ключей" -> end byte index 5 is not a char boundary; it is inside 'ы' (bytes 4..6 of string)
+REDACT OK  "password=hunter2" -> "password=<secret>"
+PROFILE CASE1 (
+schema = 2
+
+[[input.profile]]
+app = "a"
+mode = "addon-keys-off"
+
+[[input.profile]]
+app = "x"
+mode = "addon-keys-off"
+
+)
+PROFILE CASE2 (
+schema = 2
+
+[[input.profile]]
+app = "a"
+mode = "addon-keys-off"
+
+)
+BACKUP PROBE ok=true out="input profile reset\n"
+BACKUP PROBE bak-v1 exists=false final="schema = 2\n"

@@ -1,0 +1,57 @@
+== private session ==
+GORCA_HARNESS_DIR=/tmp/gorca-h.vfVgT4
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.vfVgT4/run/bus
+DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/gorca-h.vfVgT4/run/system-bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.vfVgT4/run/at-spi/bus,guid=c48ff5d091be32962fca305e6b2710af
+GORCA_A11Y_BUS_ADDRESS=unix:path=/tmp/gorca-h.vfVgT4/run/at-spi/bus,guid=c48ff5d091be32962fca305e6b2710af
+XDG_RUNTIME_DIR=/tmp/gorca-h.vfVgT4/run
+HOME=/tmp/gorca-h.vfVgT4/home
+TMPDIR=/tmp/gorca-h.vfVgT4/tmp
+WAYLAND_DISPLAY=gorca-wl-2529408-20712
+GORCA_SHELL_PID=2529509
+GORCA_SHELL_LOG=/tmp/gorca-h.vfVgT4/log/shell.log
+== private shell world ==
+load=4.51 4.25 5.23 5/2750 2530364
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.vfVgT4/run/bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.vfVgT4/run/at-spi/bus,guid=c48ff5d091be32962fca305e6b2710af
+XDG_RUNTIME_DIR=/tmp/gorca-h.vfVgT4/run
+WAYLAND_DISPLAY=gorca-wl-2529408-20712
+GORCA_SHELL_PID=2529509
+GORCA_SHELL_LOG=/tmp/gorca-h.vfVgT4/log/shell.log
+GORCA_HARNESS_DIR=/tmp/gorca-h.vfVgT4
+GORCA_M7_CBUS=unix:path=/tmp/gorca-h.vfVgT4/run/bus
+FOCUS_BEFORE '""'
+CLICK_FIXED True focus= '"Parity gtk4"' windows= "[{\"t\":\"Parity gtk4\",\"app\":\"pw.parity.gtk4\",\"f\":true}]"
+KEY object.current (gkey KP5) spoken= ['Name entry, edit', 'Name entry, edit', 'Parity gtk 4'] first_ms= 23
+KEY mode_next (gkey KP7) spoken= ['object review, Name entry, edit'] first_ms= 43
+KEY object.current after mode_next spoken= ['Name entry, edit'] first_ms= 43
+KEY text cur_line (plain KP8) spoken= ['Name entry edit'] first_ms= 2
+KEY text next_line (plain KP9) spoken= ['Bottom'] first_ms= 2
+KEY object.next_in_flow (gkey KP3) spoken= ['Notes text, edit'] first_ms= 49
+KEY notes cur_line (plain KP8) spoken= ['Notes text edit'] first_ms= 2
+KEY mode_next Object->Screen spoken= ['screen review, alpha bravo'] first_ms= 62
+KEY screen cur_line spoken= ['alpha bravo'] first_ms= 3
+KEY say_all plain KP_ADD spoken= [] first_ms= None
+KEY read_window gkey B spoken= [] first_ms= None
+KEY object.next_in_flow x1 to Activate me spoken= ['Activate me, button'] first_ms= 43
+KEY object.next_in_flow x2 to Activate me spoken= ['Option check, check box, not checked'] first_ms= 43
+KEY review.activate gkey KP_ENTER spoken= ['cannot activate'] first_ms= 43
+ATSPI_APPS ['gnome-shell', 'ibus-extension-gtk3', 'python3']
+ATSPI_COUNT 22
+NODE 3 text 'Name entry' path= /pw/parity/gtk4/a11y/bccf3da4_3235_42ed_9620_7339149bfa61 ifaces= ['Accessible', 'Action', 'Component', 'EditableText', 'Text']
+NODE 3 text 'Notes text' path= /pw/parity/gtk4/a11y/a0155f33_0194_4aeb_809c_758a989f746a ifaces= ['Accessible', 'Action', 'Component', 'EditableText', 'Text']
+NODE 3 button 'Activate me' path= /pw/parity/gtk4/a11y/6e5b0cb6_3555_4f06_a381_8650780c0848 ifaces= ['Accessible', 'Action', 'Component']
+NODE 4 label 'Activate me' path= /pw/parity/gtk4/a11y/c9b1052f_9c35_45de_ab78_ec7cc54e71fa ifaces= ['Accessible', 'Action', 'Component', 'Text']
+NODE 7 button 'Close' path= /pw/parity/gtk4/a11y/ab6a44af_3337_45c7_9618_fed477449db0 ifaces= ['Accessible', 'Action', 'Component']
+TEXT_NODE {'name': 'Name entry', 'text': '', 'gso0_err': "AttributeError: module 'pyatspi' has no attribute 'TEXT_BOUNDARY_LINE'"}
+TEXT_NODE {'name': 'Notes text', 'text': 'alpha bravo\ncharlie delta\necho foxtrot\n', 'gso0_err': "AttributeError: module 'pyatspi' has no attribute 'TEXT_BOUNDARY_LINE'"}
+A11Y_NAMES [':1.7', ':1.3', ':1.8', ':1.9', ':1.5', ':1.1', ':1.6', ':1.2']
+RAW_GSO_ERR :1.7 /pw/parity/gtk4/a11y/a0155f33_0194_4aeb_809c_758a989f746a g-io-error-quark: Timeout was reached (24)
+RAW_GSO_OK :1.8 /pw/parity/gtk4/a11y/a0155f33_0194_4aeb_809c_758a989f746a ('alpha bravo', 0, 11)
+RAW_GSO_ERR :1.9 /pw/parity/gtk4/a11y/a0155f33_0194_4aeb_809c_758a989f746a g-io-error-quark: Timeout was reached (24)
+RAW_GSO_ERR :1.5 /pw/parity/gtk4/a11y/a0155f33_0194_4aeb_809c_758a989f746a g-io-error-quark: Timeout was reached (24)
+RAW_GSO_ERR :1.6 /pw/parity/gtk4/a11y/a0155f33_0194_4aeb_809c_758a989f746a g-io-error-quark: Timeout was reached (24)
+PATHS ['/pw/parity/gtk4/a11y/bccf3da4_3235_42ed_9620_7339149bfa61', '/pw/parity/gtk4/a11y/a0155f33_0194_4aeb_809c_758a989f746a']
+APPLOG MESA: warning: Support for this platform is experimental with Xe KMD, bug reports may be ignored.
+
+RC=0

@@ -1,0 +1,4 @@
+schema = 5
+
+[keymap.global]
+"gorca+F9" = "notifications.list"

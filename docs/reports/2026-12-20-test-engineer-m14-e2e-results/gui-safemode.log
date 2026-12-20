@@ -1,0 +1,11 @@
+[PASS] gui-safemode :: safe mode banner visible in real GUI -- nodes=[('grouping', 'Safe mode is on. Only global settings can be changed; leave '), ('label', 'Safe mode is on. Only global settings can be changed; leave ')]
+[PASS] gui-safemode :: MF-13: Diagnostics safe-mode switch is ON with real SafeMode=true (CamelCase) -- states=['checked', 'focusable', 'sensitive', 'showing', 'visible'] name='Safe mode'
+[PASS] gui-safemode :: MF-13: safe-mode switch stays ON after real Changed refresh -- states=['checked', 'focusable', 'sensitive', 'showing', 'visible'] signals=[('Changed', ['settings', 'profiles', 'dictionaries', 'symbols', 'commands', 'extensions'])]
+[PASS] gui-safemode :: safe mode: Diagnostics Save bundle remains enabled -- states=['focusable', 'focused', 'sensitive', 'showing', 'visible']
+[PASS] gui-safemode :: safe mode: profile switch disabled with safe-mode reason -- sensitive=False desc_tail=' studio code, code - oss, vscodium, cursor Enable or disable this profile. Safe mode is on. Only global settings can be changed; leave safe mode in Diagnostics.'
+[INFO] gui-safemode :: safe mode profiles list uses default config -- user Firefox profile absent; only shipped Visual Studio Code row is listed
+[PASS] gui-safemode :: safe mode: extensions skipped, empty extensions page -- ext_switches=0 empty_row=2
+[PASS] gui-safemode :: safe mode: global schema control stays sensitive -- states=['focusable', 'sensitive', 'showing', 'visible']
+[PASS] gui-safemode :: safe mode: dictionary mutations disabled with safe-mode reason -- sensitive=False desc_tail='Add this rule to the selected dictionary immediately. Safe mode is on. Only global settings can be changed; leave safe mode in Diagnostics.'
+[PASS] gui-safemode :: safe mode switch off writes marker and shows restart-required warning -- status='Warning: restart to apply this change' desc_tail='Shows the result of the last operation and any diagnostics. restart to apply this change'
+[PASS] gui-safemode :: safe mode switch off while running keeps SafeMode=true (restart required) -- states=['checked', 'focusable', 'focused', 'sensitive', 'showing', 'visible']

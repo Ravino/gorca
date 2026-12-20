@@ -1,0 +1,16 @@
+2026-12-19T14:00:02.260782Z  WARN gorca_daemon: safe mode: extensions, add-ons, plugins and user settings are off reason="persisted_flag"
+2026-12-19T14:00:02.261774Z  INFO gorca_daemon: terminal policy: ext-vte native build
+2026-12-19T14:00:02.261806Z  INFO gorca_daemon: shell policy: ext-gnome-shell native build
+2026-12-19T14:00:02.262245Z  INFO gorca_daemon::wire: keyboard monitoring disabled (--no-keyboard)
+2026-12-19T14:00:02.264956Z  INFO gorca_connector_atspi::connector: connecting to the accessibility bus
+2026-12-19T14:00:02.265763Z  INFO gorca_daemon::control: control1: serving name="org.gorca.Control1" path="/org/gorca/Control1"
+2026-12-19T14:00:02.266102Z  INFO gorca_daemon: gorca started workers=16 speech=Ssip topology="single" safe_mode=true
+2026-12-19T14:00:02.275358Z  INFO gorca_connector_atspi::connector: atspi connector running
+2026-12-19T14:00:02.416116Z  WARN gorca_daemon: speech backend changed notice=Unavailable
+2026-12-19T14:00:02.518050Z  INFO gorca_daemon: SIGTERM received, shutting down
+2026-12-19T14:00:02.518342Z  INFO gorca_core::runtime: reader text counters text=TextCounters { fetches: 0, fetch_failed: 0, fetch_timeout: 0, window_hits: 0, window_dirty: 0, caret_correlated: 0, caret_held_correlated: 0, caret_absorbed: 0, caret_late: 0, caret_edge: 0, boundary_cues: 0, boundary_said: 0, clipboard_spoken: 0, caret_uncorrelated: 0, typed_echoed: 0, keys_seen: 0, keys_typed: 0, inserted_spoken: 0, insert_held_claimed: 0, inserts_coalesced: 0, delete_held_claimed: 0, erased_spoken: 0, text_flood_coalesced: 0, selection_spoken: 0, sel_fetch_failed: 0, say_all_chunks: 0, say_all_starved: 0, say_all_watchdog: 0, events_dropped: 0, retargets: 0 }
+2026-12-19T14:00:02.518431Z  INFO gorca_core::runtime: reader terminal counters terminal=TermCounters { fetches: 0, fetch_failed: 0, settled_local: 0, resync_mismatch: 0, output_spoken: 0, output_lines_spoken: 0, output_lines_skipped: 0, repaints: 0, typed_echoed: 0, typed_explained: 0, history_read: 0, secret_prompts: 0 } reads=TermReads { started: 0, answered: 0, failed: 0, events_lost: 0, review_syncs: 0, retracked_on_key: 0, protection_reads: 0 }
+2026-12-19T14:00:02.518554Z  INFO gorca_connector_atspi::connector: atspi connector stopping
+2026-12-19T14:00:02.519683Z  INFO gorca_daemon: core stats=CoreStatsSnapshot { apps_announced: 0, focus_requests: 0, fetch_ok: 0, fetch_timeout: 0, fetch_failed: 0, fetch_refused: 0, stale_dropped: 0, utterances: 1, cues: 0, reader_restarts: 0, coalesced: 0 }
+2026-12-19T14:00:02.519806Z  INFO gorca_daemon: speech lane stats=SpeechStats { spoken: 0, replaced: 0, stale_dropped: 0, replace_slow: 0, superseded: 0, inbox_dropped: 0, muted_dropped: 0, submit_failed: 1, cues_sent: 0, cues_stale: 0, cues_unplayable: 0, cues_dropped: 0 }
+2026-12-19T14:00:03.069780Z  INFO gorca_daemon: gorca stopped

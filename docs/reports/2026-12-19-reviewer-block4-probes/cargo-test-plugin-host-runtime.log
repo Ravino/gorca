@@ -1,0 +1,53 @@
+   Compiling syn v3.0.8
+   Compiling serde v1.0.229
+   Compiling indexmap v2.14.2
+   Compiling anyhow v1.0.104
+   Compiling rustix v1.1.6
+   Compiling cc v1.8.0
+   Compiling wasmparser v0.258.3
+   Compiling wasmtime v49.0.3
+   Compiling memfd v0.6.6
+   Compiling tempfile v3.27.0
+   Compiling serde_derive v1.0.229
+   Compiling thiserror-impl v2.0.21
+   Compiling tokio-macros v2.7.2
+   Compiling async-trait v0.1.92
+   Compiling tokio v1.53.2
+   Compiling thiserror v2.0.21
+   Compiling cobs v0.3.0
+   Compiling gorca-i18n v0.0.0 (/tmp/block4-src/crates/gorca-i18n)
+   Compiling gorca-config v0.0.0 (/tmp/block4-src/crates/gorca-config)
+   Compiling wasmtime-internal-core v49.0.3
+   Compiling smallvec v1.16.3
+   Compiling postcard v1.1.3
+   Compiling regalloc2 v0.15.2
+   Compiling tokio-util v0.7.20
+   Compiling gorca-model v0.0.0 (/tmp/block4-src/crates/gorca-model)
+   Compiling cranelift-bitset v0.136.3
+   Compiling wasmtime-internal-jit-icache-coherence v49.0.3
+   Compiling cranelift-entity v0.136.3
+   Compiling pulley-interpreter v49.0.3
+   Compiling cranelift-bforest v0.136.3
+   Compiling wasm-encoder v0.258.3
+   Compiling wit-parser v0.258.3
+   Compiling gorca-rt v0.0.0 (/tmp/block4-src/crates/gorca-rt)
+   Compiling wasm-metadata v0.258.3
+   Compiling wit-component v0.258.3
+   Compiling wasmprinter v0.258.3
+   Compiling wasmtime-internal-wit-bindgen v49.0.3
+   Compiling cranelift-codegen v0.136.3
+   Compiling wasmtime-environ v49.0.3
+   Compiling wasmtime-internal-component-macro v49.0.3
+   Compiling cranelift-frontend v0.136.3
+   Compiling wasmtime-internal-unwinder v49.0.3
+   Compiling cranelift-native v0.136.3
+   Compiling wasmtime-internal-cranelift v49.0.3
+   Compiling gorca-plugin-host v0.0.0 (/tmp/block4-src/crates/gorca-plugin-host)
+    Finished `test` profile [unoptimized] target(s) in 33.22s
+     Running tests/runtime.rs (/tmp/reviewer-block4-target/debug/deps/runtime-4dfda28fd6d008fb)
+
+running 1 test
+test lp_c_position_is_kept_and_extent_is_built_only_with_the_grant ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 22 filtered out; finished in 11.54s
+

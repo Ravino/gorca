@@ -1,0 +1,302 @@
+   Compiling serde_core v1.0.229
+   Compiling serde v1.0.229
+   Compiling foldhash v0.2.0
+   Compiling syn v2.0.119
+   Compiling crossbeam-utils v0.8.23
+   Compiling libm v0.2.16
+   Compiling rustix v1.1.6
+   Compiling log v0.4.34
+   Compiling hashbrown v0.17.1
+   Compiling wasmtime-internal-core v49.0.3
+   Compiling version_check v0.9.5
+   Compiling cranelift-srcgen v0.136.3
+   Compiling generic-array v0.14.7
+   Compiling fastrand v2.5.0
+   Compiling cranelift-assembler-x64-meta v0.136.3
+   Compiling typenum v1.20.1
+   Compiling concurrent-queue v2.5.0
+   Compiling slab v0.4.12
+   Compiling heck v0.5.0
+   Compiling futures-lite v2.6.1
+   Compiling cranelift-isle v0.136.3
+   Compiling leb128fmt v0.1.0
+   Compiling crossbeam-queue v0.3.14
+   Compiling cranelift-bitset v0.136.3
+   Compiling async-io v2.6.0
+   Compiling target-lexicon v0.13.5
+   Compiling cranelift-codegen-shared v0.136.3
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling cobs v0.3.0
+   Compiling digest v0.10.7
+   Compiling cpufeatures v0.2.17
+   Compiling fnv v1.0.7
+   Compiling async-task v4.7.1
+   Compiling anyhow v1.0.104
+   Compiling indexmap v2.14.2
+   Compiling semver v1.0.28
+   Compiling smallvec v1.16.3
+   Compiling zvariant_utils v4.2.0
+   Compiling zcheapstr v1.1.0
+   Compiling gorca-model v0.0.0 (/tmp/block4-src/crates/gorca-model)
+   Compiling toml_edit v0.25.17+spec-1.1.0
+   Compiling cranelift-entity v0.136.3
+   Compiling proc-macro-crate v3.5.0
+   Compiling polling v3.11.0
+   Compiling zvariant_derive v5.15.0
+   Compiling cranelift-assembler-x64 v0.136.3
+   Compiling allocator-api2 v0.2.21
+   Compiling hashbrown v0.16.1
+   Compiling tracing-attributes v0.1.31
+   Compiling enumflags2_derive v0.7.12
+   Compiling pulley-macros v49.0.3
+   Compiling bumpalo v3.20.3
+   Compiling cranelift-bforest v0.136.3
+   Compiling pulley-interpreter v49.0.3
+   Compiling wasmparser v0.258.3
+   Compiling gimli v0.33.0
+   Compiling postcard v1.1.3
+   Compiling enumflags2 v0.7.12
+   Compiling zvariant v5.15.0
+   Compiling sha2 v0.10.9
+   Compiling async-channel v2.5.0
+   Compiling tracing v0.1.44
+   Compiling atomic-waker v1.1.2
+   Compiling gorca-rt v0.0.0 (/tmp/block4-src/crates/gorca-rt)
+   Compiling arbitrary v1.5.0
+   Compiling rustc-hash v2.1.3
+   Compiling cranelift-codegen-meta v0.136.3
+   Compiling crc32fast v1.5.2
+   Compiling gorca-ingress v0.0.0 (/tmp/block4-src/crates/gorca-ingress)
+   Compiling gorca-output-api v0.0.0 (/tmp/block4-src/crates/gorca-output-api)
+   Compiling cranelift-control v0.136.3
+   Compiling serde_json v1.0.154
+   Compiling regalloc2 v0.15.2
+   Compiling piper v0.2.5
+   Compiling zbus_names v4.3.4
+   Compiling async-signal v0.2.14
+   Compiling async-lock v3.4.2
+   Compiling crossbeam-epoch v0.9.21
+   Compiling zbus_macros v5.19.0
+   Compiling async-process v2.5.0
+   Compiling cranelift-codegen v0.136.3
+   Compiling blocking v1.7.0
+   Compiling async-executor v1.14.0
+   Compiling uuid v1.28.0
+   Compiling wasm-encoder v0.258.3
+   Compiling wasmtime-internal-component-util v49.0.3
+   Compiling id-arena v2.3.0
+   Compiling crossbeam-deque v0.8.8
+   Compiling termcolor v1.4.1
+   Compiling wit-parser v0.258.3
+   Compiling zbus v5.19.0
+   Compiling wasm-metadata v0.258.3
+   Compiling object v0.40.0
+   Compiling gorca-fuse v0.0.0 (/tmp/block4-src/crates/gorca-fuse)
+   Compiling wasmtime-internal-versioned-export-macros v49.0.3
+   Compiling wasmprinter v0.258.3
+   Compiling either v1.19.0
+   Compiling rayon-core v1.13.0
+   Compiling wasmtime-internal-unwinder v49.0.3
+   Compiling gorca-doc-source-api v0.0.0 (/tmp/block4-src/crates/gorca-doc-source-api)
+   Compiling wit-component v0.258.3
+   Compiling zbus_xml v5.2.1
+   Compiling gorca-cpu v0.0.0 (/tmp/block4-src/crates/gorca-cpu)
+   Compiling encoding_rs v0.8.42
+   Compiling wasmtime-internal-component-macro v49.0.3
+   Compiling wasmtime-internal-cranelift v49.0.3
+   Compiling regex-automata v0.4.18
+   Compiling zbus-lockstep v0.5.2
+   Compiling itertools v0.14.0
+   Compiling wasmtime v49.0.3
+   Compiling gorca-connector-api v0.0.0 (/tmp/block4-src/crates/gorca-connector-api)
+   Compiling gorca-input-api v0.0.0 (/tmp/block4-src/crates/gorca-input-api)
+   Compiling wasmtime-environ v49.0.3
+   Compiling wasmtime-internal-wit-bindgen v49.0.3
+   Compiling gorca-dbus v0.0.0 (/tmp/block4-src/crates/gorca-dbus)
+   Compiling multiversion_no_op v1.0.0
+   Compiling simdutf8 v0.1.5
+   Compiling core_detect v1.0.0
+   Compiling scopeguard v1.2.0
+   Compiling gorca-text v0.0.0 (/tmp/block4-src/crates/gorca-text)
+   Compiling rayon v1.12.0
+   Compiling zbus-lockstep-macros v0.5.2
+   Compiling gorca-config v0.0.0 (/tmp/block4-src/crates/gorca-config)
+   Compiling memfd v0.6.6
+   Compiling gorca-present-ir v0.0.0 (/tmp/block4-src/crates/gorca-present-ir)
+   Compiling wasmtime-internal-jit-icache-coherence v49.0.3
+   Compiling static_assertions v1.1.0
+   Compiling inotify-sys v0.1.8
+   Compiling atspi-common v0.14.0
+   Compiling gorca-present v0.0.0 (/tmp/block4-src/crates/gorca-present)
+   Compiling gorca-mirror v0.0.0 (/tmp/block4-src/crates/gorca-mirror)
+   Compiling gorca-doc v0.0.0 (/tmp/block4-src/crates/gorca-doc)
+   Compiling gorca-speech v0.0.0 (/tmp/block4-src/crates/gorca-speech)
+   Compiling xattr v1.7.0
+   Compiling gorca-sem-atspi v0.0.0 (/tmp/block4-src/crates/gorca-sem-atspi)
+   Compiling futures-macro v0.3.34
+   Compiling lazy_static v1.5.1
+   Compiling futures-task v0.3.34
+   Compiling gorca-core v0.0.0 (/tmp/block4-src/crates/gorca-core)
+   Compiling sharded-slab v0.1.7
+   Compiling futures-util v0.3.34
+   Compiling atspi v0.30.0
+   Compiling tar v0.4.47
+   Compiling matchers v0.2.0
+   Compiling regex v1.13.1
+   Compiling gorca-fact-api v0.0.0 (/tmp/block4-src/crates/gorca-fact-api)
+   Compiling thread_local v1.1.10
+   Compiling gorca-daemon v0.0.0 (/tmp/block4-src/crates/gorca-daemon)
+   Compiling nu-ansi-term v0.50.3
+   Compiling ext-vte v0.0.0 (/tmp/block4-src/extensions/ext-vte)
+   Compiling gorca-testkit v0.0.0 (/tmp/block4-src/crates/gorca-testkit)
+   Compiling tracing-subscriber v0.3.23
+   Compiling gorca-diag v0.0.0 (/tmp/block4-src/crates/gorca-diag)
+   Compiling gorca-connector-atspi v0.0.0 (/tmp/block4-src/crates/gorca-connector-atspi)
+   Compiling inotify v0.11.5
+   Compiling gorca-doc-source-atspi v0.0.0 (/tmp/block4-src/crates/gorca-doc-source-atspi)
+   Compiling gorca-input-mutter v0.0.0 (/tmp/block4-src/crates/gorca-input-mutter)
+   Compiling gorca-shell-helper v0.0.0 (/tmp/block4-src/crates/gorca-shell-helper)
+   Compiling ext-gnome-shell v0.0.0 (/tmp/block4-src/extensions/ext-gnome-shell)
+   Compiling gorca-input-xkb v0.0.0 (/tmp/block4-src/crates/gorca-input-xkb)
+   Compiling gorca-speech-ssip v0.0.0 (/tmp/block4-src/crates/gorca-speech-ssip)
+   Compiling gorca-speech-voicego v0.0.0 (/tmp/block4-src/crates/gorca-speech-voicego)
+   Compiling tempfile v3.27.0
+   Compiling gorca-plugin-sched v0.0.0 (/tmp/block4-src/crates/gorca-plugin-sched)
+   Compiling cranelift-native v0.136.3
+   Compiling cranelift-frontend v0.136.3
+   Compiling gorca-plugin-host v0.0.0 (/tmp/block4-src/crates/gorca-plugin-host)
+   Compiling gorca-ext-host v0.0.0 (/tmp/block4-src/crates/gorca-ext-host)
+    Finished `test` profile [unoptimized] target(s) in 45.01s
+     Running unittests src/lib.rs (/tmp/reviewer-block4-target/debug/deps/gorca_daemon-dfc053a1e35f7039)
+
+running 108 tests
+test cli::tests::defaults_are_auto_speech_and_no_impersonation ... ok
+test cli::tests::config_subcommands ... ok
+test cli::tests::config_paths_and_platform_facts_come_from_flags_then_the_environment ... ok
+test cli::tests::cpu_disable_flag_is_scanned_and_drives_the_plugin_engine ... ok
+test cli::tests::diag_and_safe_mode_subcommands ... ok
+test cli::tests::environment_fills_only_what_flags_left_open ... ok
+test capital_tests::the_capital_change_is_two_wire_units_per_pitch_step_and_stays_in_range ... ok
+test cli::tests::errors_are_specific ... ok
+test cli::tests::flags_and_paths ... ok
+test cli::tests::input_subcommand_lists_and_resets_with_an_optional_config_path ... ok
+test cli::tests::peer_uids_are_explicit_and_repeatable ... ok
+test cli::tests::plugin_subcommands ... ok
+test cli::tests::speech_modes_parse_with_equals_and_space ... ok
+test cli::tests::sound_theme_candidates_are_the_flag_then_the_environment_then_the_data_dirs ... ok
+test cli::tests::the_presentation_log_needs_the_bench_flag_and_a_plain_absolute_path ... ok
+test cli::tests::the_fill_policy_is_the_prefetch_unless_the_flag_asks_for_r0 ... ok
+test cli::tests::state_dir_safe_mode_and_test_knobs ... ok
+test config_task::tests::a_symlink_in_the_way_of_a_new_profile_is_never_followed ... ok
+test config_task::tests::extension_directory_reads_manifests_and_packages_and_skips_links ... ok
+test config_task::tests::backup_keeps_the_oldest_original_private ... ok
+test config_task::tests::fifos_and_links_in_the_profiles_directory_are_skipped_without_blocking ... ok
+test config_task::tests::caps_lock_is_dropped_from_the_published_keys ... ok
+test config_task::tests::no_path_means_defaults_without_io ... ok
+test config_task::tests::an_empty_language_is_filled_from_the_environment ... ok
+test config_task::tests::an_unreadable_profiles_directory_keeps_the_loaded_profiles_and_is_retried ... ok
+test config_task::tests::the_backend_comes_from_the_file ... ok
+test config_task::tests::the_voice_setup_prefers_the_setting_then_the_locale_then_english ... ok
+test counters::tests::snapshot_is_bounded_and_carries_the_counters ... ok
+test counters::tests::writer_writes_an_atomic_file_and_stops_on_cancel ... ok
+test crash::tests::long_payloads_are_truncated_to_the_bound ... ok
+test crash::tests::no_state_dir_means_no_file_and_no_failure ... ok
+test crash::tests::writes_a_private_bounded_report_and_rotates_to_ten ... ok
+test config_task::tests::a_missing_file_means_defaults_and_a_late_file_is_picked_up ... ok
+test diag::tests::rotate_keeps_the_newest_five_bundles ... ok
+test config_task::tests::build_never_fails_and_reports_problems_with_line_numbers ... ok
+test input_file::tests::locked_edit_checks_the_hash_and_touches_only_input_profiles ... ok
+test liveness::tests::a_gated_lane_answers_a_round_and_a_closed_gate_skips_it ... ok
+test input_file::tests::cli_list_and_reset_round_trip ... ok
+test liveness::tests::two_consecutive_missed_rounds_abort_and_a_clean_round_resets ... ok
+test notify::tests::parse_accepts_paths_and_abstract_names_only ... ok
+test config_task::tests::save_writes_through_a_symlinked_settings_file_and_keeps_its_mode ... ok
+test notify::tests::watchdog_honors_usec_pid_and_factor_four ... ok
+test notify::tests::without_a_socket_nothing_is_sent_and_nothing_fails ... ok
+test config_task::tests::config_check_reports_problems_and_defaults_round_trip ... ok
+test platform::tests::complete_overrides_never_start_a_process ... ok
+test platform::tests::gsettings_values_parse ... ok
+test platform::tests::input_sources_parse ... ok
+test platform::tests::a_build_in_flight_is_not_started_twice ... ok
+test platform::tests::layout_overrides_build_the_union_table ... ok
+test plugins::tests::a_fault_of_a_warm_call_strikes_the_slot_like_a_real_fault ... ok
+test plugins::tests::a_key_down_arms_workers_under_sps_and_calls_the_idle_hook_point ... ok
+test config_task::tests::an_existing_empty_profile_file_can_be_saved ... ok
+test plugins::tests::audit_a_guest_message_id_never_reaches_a_log ... ok
+test plugins::tests::capped_masks_leave_a_p_core_for_the_writer_and_never_use_low_power_cores ... ok
+test plugins::tests::equal_predictions_get_equal_grants_whatever_the_rotation ... ok
+test plugins::tests::key_class_ignores_releases_and_modifiers_and_sorts_the_rest ... ok
+test plugins::tests::no_plugin_derived_text_reaches_a_log ... ok
+test plugins::tests::placement_policy_parses_and_defaults_to_auto ... ok
+test plugins::tests::progressive_filling_serves_cheap_plugins_first_and_is_fair ... ok
+test plugins::tests::replies_nobody_waited_for_are_admitted_in_a_later_turn ... ok
+test config_task::tests::first_save_keeps_bak_v1_and_writes_schema_2 ... ok
+test plugins::tests::strict_and_wide_shapes ... ok
+test plugins::tests::a_refinement_plugin_is_dispatched_in_the_turn_and_never_waited_for ... ok
+test plugins::tests::the_compiled_in_pin_list_has_no_malformed_line ... ok
+test plugins::tests::replies_teach_the_scheduler_their_start_and_exec_times ... ok
+test diag::tests::cli_writes_a_bundle_to_an_explicit_out_path ... ok
+test power::tests::upower_state_codes_map ... ok
+test shell_policy::tests::the_roles_the_rules_look_at_are_the_registry_codes_of_the_model ... ok
+test shell_policy::tests::the_shell_window_claim_is_silenced_and_a_unit_slider_speaks_percent ... ok
+test plugins::tests::the_message_is_the_same_in_and_out_of_the_wait_set ... ok
+test state::tests::session_round_trips_and_corrupt_files_are_fresh ... ok
+test state::tests::state_layout_priority_matrix ... ok
+test state::tests::old_failures_are_pruned_and_forced_flag_is_one_shot ... ok
+test plugins::tests::the_reserve_for_admitting_replies_rises_at_once_and_decays_slowly ... ok
+test state::tests::two_failures_in_the_window_enter_safe_mode_and_prune_old_ones ... ok
+test tests::notices_are_plain_sentences ... ok
+test tests::runtime_is_multi_threaded ... ok
+test tests::speech_plan_follows_the_flag ... ok
+test config_task::tests::save_global_moves_the_touched_key_and_prewarm_answers ... ok
+test tests::the_default_theme_has_a_short_wav_for_every_cue ... ok
+test tests::the_sound_theme_is_the_first_directory_with_any_cue_and_lists_what_it_has ... ok
+test terminal_policy::tests::a_session_reads_the_screen_on_focus_and_claims_a_typed_key ... ok
+test topology::tests::a_missing_rtkit_does_not_stop_the_arm ... FAILED
+test topology::tests::arm_a_has_no_lane_runtimes ... ok
+test topology::tests::arm_flags_match_the_table ... ok
+test topology::tests::arm_names_round_trip_and_default_is_single ... ok
+test topology::tests::a_refused_lane_is_not_pinned ... ok
+test topology::tests::json_strings_are_escaped ... ok
+test topology::tests::lane_runtimes_run_placed_tasks_on_their_own_threads ... ok
+test topology::tests::lanes_rt_does_not_restrict_the_workers ... ok
+test topology::tests::plan_keeps_workers_off_the_hot_cpus ... ok
+test topology::tests::priorities_stay_below_the_irq_threads_and_rtkit_default ... ok
+test topology::tests::runaway_child ... ok
+test topology::tests::small_machines_never_resolve_to_lanes ... ok
+test wire_sources::tests::atspi_is_the_primary_at_slot_zero ... ok
+test config_task::tests::extension_manifests_contribute_schema_defaults_and_rows ... ok
+test topology::tests::auto_resolves_to_lanes_rt_only_after_a_real_grant ... ok
+test liveness::tests::an_unanswered_lane_misses_after_the_probe_timeout ... ok
+test config_task::tests::reverting_to_our_own_saved_text_is_reloaded ... ok
+test plugins::tests::a_plugin_in_backoff_gets_jobs_again_when_the_backoff_is_over ... ok
+test tests::run_survives_missing_services_and_stops_on_cancel ... ok
+test config_task::tests::input_profile_save_writes_the_row_returns_the_map_and_a_hand_edit_reloads ... ok
+test config_task::tests::saving_profiles_creates_a_new_file_exclusively_and_never_overwrites_a_changed_one ... ok
+test config_task::tests::profiles_load_reload_on_change_and_report_their_problems ... ok
+test topology::tests::a_second_runaway_is_demoted_not_killed ... ok
+test plugins::tests::ten_plugins_one_slower_none_starves ... ok
+test config_task::tests::startup_hot_reload_explicit_reload_and_save ... ok
+test notify::tests::sends_the_expected_lines_to_a_filesystem_socket ... ok
+
+failures:
+
+---- topology::tests::a_missing_rtkit_does_not_stop_the_arm stdout ----
+
+thread '<unnamed>' (645043) panicked at crates/gorca-daemon/src/topology.rs:1151:13:
+assertion `left == right` failed
+  left: "fifo:15"
+ right: "none"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'topology::tests::a_missing_rtkit_does_not_stop_the_arm' (645036) panicked at crates/gorca-daemon/src/topology.rs:1155:10:
+called `Result::unwrap()` on an `Err` value: Any { .. }
+
+
+failures:
+    topology::tests::a_missing_rtkit_does_not_stop_the_arm
+
+test result: FAILED. 107 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.14s
+
+error: test failed, to rerun pass `-p gorca-daemon --lib`

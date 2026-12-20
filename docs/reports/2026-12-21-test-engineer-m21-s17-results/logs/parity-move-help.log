@@ -1,0 +1,32 @@
+== private session ==
+GORCA_HARNESS_DIR=/tmp/gorca-h.J8uBd8
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.J8uBd8/run/bus
+DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/gorca-h.J8uBd8/run/system-bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.J8uBd8/run/at-spi/bus,guid=cd9075e5583e976ee9f8b8d06b272835
+GORCA_A11Y_BUS_ADDRESS=unix:path=/tmp/gorca-h.J8uBd8/run/at-spi/bus,guid=cd9075e5583e976ee9f8b8d06b272835
+XDG_RUNTIME_DIR=/tmp/gorca-h.J8uBd8/run
+HOME=/tmp/gorca-h.J8uBd8/home
+TMPDIR=/tmp/gorca-h.J8uBd8/tmp
+WAYLAND_DISPLAY=gorca-wl-955996-13933
+GORCA_SHELL_PID=956096
+GORCA_SHELL_LOG=/tmp/gorca-h.J8uBd8/log/shell.log
+== private shell world ==
+load=5.07 5.15 4.43 4/2809 956877
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.J8uBd8/run/bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.J8uBd8/run/at-spi/bus,guid=cd9075e5583e976ee9f8b8d06b272835
+XDG_RUNTIME_DIR=/tmp/gorca-h.J8uBd8/run
+WAYLAND_DISPLAY=gorca-wl-955996-13933
+GORCA_SHELL_PID=956096
+GORCA_SHELL_LOG=/tmp/gorca-h.J8uBd8/log/shell.log
+GORCA_HARNESS_DIR=/tmp/gorca-h.J8uBd8
+GORCA_M7_CBUS=unix:path=/tmp/gorca-h.J8uBd8/run/bus
+usage: r4_run.py [-h] --out OUT [--gorca GORCA] [--target TARGET]
+                 [--rows ROWS] [--pointer]
+
+options:
+  -h, --help       show this help message and exit
+  --out OUT
+  --gorca GORCA
+  --target TARGET
+  --rows ROWS
+  --pointer

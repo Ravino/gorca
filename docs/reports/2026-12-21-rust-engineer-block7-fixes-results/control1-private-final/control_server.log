@@ -1,0 +1,25 @@
+   Compiling gorca-daemon v0.0.0 (<repo>/crates/gorca-daemon)
+    Finished `test` profile [unoptimized] target(s) in 12.09s
+     Running tests/control_server.rs (/tmp/gorca-target-block7/debug/deps/control_server-d792c0d915bb7bd6)
+
+running 17 tests
+test a_held_reader_times_out_and_drops_the_reply_sender ... ok
+test a_second_server_reports_name_taken_and_the_first_keeps_serving ... ok
+test a_seventeenth_call_in_flight_is_busy_and_permits_are_released ... ok
+test changed_signal_coalesces_kinds_and_properties_changed_tracks_dirty_and_language ... ok
+test credentials_are_checked_fail_closed_and_cached_per_unique_name ... ok
+test ctl_cli_smoke_over_a_private_bus ... ok
+test introspection_matches_the_published_xml ... ok
+test ping_and_system_credentials_work_over_a_private_bus ... ok
+test profile_dictionary_writes_refuse_with_save_pending_when_the_profile_is_dirty ... ok
+test python_client_smoke_over_a_private_bus ... ok
+test rate_limit_exhaustion_returns_busy ... ok
+test safe_mode_allows_reads_and_l5_edits_but_refuses_content_mutations ... ok
+test set_safe_mode_writes_the_marker_and_restart_ends_the_runtime ... ok
+test settings_launch_falls_back_to_plain_spawn_and_forwards_page ... ok
+test settings_launch_prefers_shell_helper_and_forwards_page ... ok
+test size_and_type_caps_return_invalid ... ok
+test writes_forward_to_the_reader_with_bounded_replies ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.27s
+

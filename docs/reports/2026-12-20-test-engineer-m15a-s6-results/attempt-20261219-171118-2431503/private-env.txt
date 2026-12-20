@@ -1,0 +1,7 @@
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.YdXftT/run/at-spi/bus,guid=4c41e79c6903b5ace4a21f106b269087
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.YdXftT/run/bus
+DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/gorca-h.YdXftT/run/system-bus
+GORCA_HARNESS_DIR=/tmp/gorca-h.YdXftT
+GORCA_PRIVATE_SESSION=1
+TMPDIR=/tmp/gorca-h.YdXftT/tmp
+XDG_RUNTIME_DIR=/tmp/gorca-h.YdXftT/run

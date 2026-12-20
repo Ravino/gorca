@@ -1,0 +1,72 @@
+{
+  "scenario": "gui-safemode",
+  "counts": {
+    "PASS": 10,
+    "FAIL": 0,
+    "BLOCKED": 0,
+    "INFO": 2
+  },
+  "checks": [
+    {
+      "name": "safe mode banner visible in real GUI",
+      "status": "PASS",
+      "detail": "nodes=[('grouping', 'Safe mode is on. Only global settings can be changed; leave '), ('label', 'Safe mode is on. Only global settings can be changed; leave ')]"
+    },
+    {
+      "name": "MF-13: Diagnostics safe-mode switch is ON with real SafeMode=true (CamelCase)",
+      "status": "PASS",
+      "detail": "states=['checked', 'focusable', 'sensitive', 'showing', 'visible'] name='Safe mode'"
+    },
+    {
+      "name": "MF-13: safe-mode switch stays ON after real Changed refresh",
+      "status": "PASS",
+      "detail": "states=['checked', 'focusable', 'sensitive', 'showing', 'visible'] signals=[('Changed', ['settings', 'profiles', 'dictionaries', 'symbols', 'commands', 'extensions'])]"
+    },
+    {
+      "name": "safe mode: Diagnostics Save bundle remains enabled",
+      "status": "PASS",
+      "detail": "states=['focusable', 'focused', 'sensitive', 'showing', 'visible']"
+    },
+    {
+      "name": "safe mode: profile switch disabled with safe-mode reason",
+      "status": "PASS",
+      "detail": "sensitive=False desc_tail=' studio code, code - oss, vscodium, cursor Enable or disable this profile. Safe mode is on. Only global settings can be changed; leave safe mode in Diagnostics.'"
+    },
+    {
+      "name": "safe mode profiles list uses default config",
+      "status": "INFO",
+      "detail": "user Firefox profile absent; only shipped Visual Studio Code row is listed"
+    },
+    {
+      "name": "safe mode: extensions skipped, no ext-test rows or switches",
+      "status": "PASS",
+      "detail": "title='Extensions — gorca Settings' ext_switches=0 ext_test_nodes=0 empty_row=0 readonly_plugins=1 nodes=208"
+    },
+    {
+      "name": "safe mode extensions page lists installed read-only plugins",
+      "status": "INFO",
+      "detail": "plugins=['Version 0.1.0 · Plugin · Managed by gorca plugin']; first-party dir /usr/lib/gorca/addons is outside private-session isolation"
+    },
+    {
+      "name": "safe mode: global schema control stays sensitive",
+      "status": "PASS",
+      "detail": "states=['focusable', 'sensitive', 'showing', 'visible']"
+    },
+    {
+      "name": "safe mode: dictionary mutations disabled with safe-mode reason",
+      "status": "PASS",
+      "detail": "sensitive=False desc_tail='Add this rule to the selected dictionary immediately. Safe mode is on. Only global settings can be changed; leave safe mode in Diagnostics.'"
+    },
+    {
+      "name": "safe mode switch off writes marker and shows restart-required warning",
+      "status": "PASS",
+      "detail": "status='Warning: restart to apply this change' desc_tail='Shows the result of the last operation and any diagnostics. restart to apply this change'"
+    },
+    {
+      "name": "safe mode switch off while running keeps SafeMode=true (restart required)",
+      "status": "PASS",
+      "detail": "states=['checked', 'focusable', 'focused', 'sensitive', 'showing', 'visible']"
+    }
+  ],
+  "summary": {}
+}

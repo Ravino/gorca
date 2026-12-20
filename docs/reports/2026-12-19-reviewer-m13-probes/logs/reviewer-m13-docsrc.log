@@ -1,0 +1,71 @@
+   Compiling gorca-fuse v0.0.0 (<repo>/crates/gorca-fuse)
+   Compiling gorca-sem-atspi v0.0.0 (<repo>/crates/gorca-sem-atspi)
+   Compiling gorca-dbus v0.0.0 (<repo>/crates/gorca-dbus)
+   Compiling gorca-doc-source-api v0.0.0 (<repo>/crates/gorca-doc-source-api)
+   Compiling gorca-doc-source-atspi v0.0.0 (<repo>/crates/gorca-doc-source-atspi)
+    Finished `test` profile [unoptimized] target(s) in 3.16s
+     Running unittests src/lib.rs (/tmp/reviewer-m13-target/debug/deps/gorca_doc_source_atspi-6911f2e9b3a05c78)
+
+running 59 tests
+test events::tests::settle_deadline_is_capped_by_max_wait ... ok
+test events::tests::dirty_set_merges_and_ignores_focus ... ok
+test extras::tests::gecko_drops_the_list_marker_from_an_unnamed_item_only ... ok
+test events::tests::a_move_in_progress_may_wait_longer ... ok
+test events::tests::system_suffix_and_null_children_are_normalised ... ok
+test extras::tests::gecko_read_only_is_a_focusable_entry_that_is_not_editable ... ok
+test extras::tests::only_controls_take_an_error_text ... ok
+test factory::tests::the_web_engine_comes_from_the_connectors_row_not_from_the_name ... ok
+test fetch::tests::absorb_keeps_error_targets_and_resolves_the_forks_keys ... ok
+test fetch::tests::no_answer_is_decided_by_the_error_name_only ... ok
+test fetch::tests::path_table_interns_odd_paths_once ... ok
+test fetch::tests::rebuild_detects_capped_or_undescended_nodes ... ok
+test fetch::tests::rebuild_dfs_children ... ok
+test identity::tests::different_role_is_not_matched ... ok
+test identity::tests::a_path_listed_twice_does_not_loop ... ok
+test identity::tests::dom_id_beats_everything ... ok
+test identity::tests::edited_item_keeps_its_place_via_role_tag_lcs ... ok
+test identity::tests::genuinely_new_and_removed_children ... ok
+test identity::tests::id_collisions_use_synthetic_ids ... ok
+test identity::tests::duplicates_pair_in_sibling_order ... ok
+test identity::tests::recreated_nodes_keep_their_logical_ids ... ok
+test fetch::tests::error_targets_map_to_their_fields_and_stay_bounded ... ok
+test identity::tests::firefox_move_matches_by_full_key_in_any_order ... ok
+test identity::tests::edited_recreated_item_keeps_its_slot_between_anchors ... ok
+test identity::tests::scrolled_window_does_not_hand_leaving_ids_to_entering_rows ... ok
+test norm::tests::a_node_read_by_name_is_normalised_with_unknown_vs_absent ... ok
+test norm::tests::interned_keys_map_back_to_toolkit_names ... ok
+test identity::tests::resync_does_not_trust_ids_of_objects_that_existed_before ... ok
+test roles::tests::click_candidates_are_generic_blocks_and_rows_only ... ok
+test p2p::tests::rejects_foreign_addresses ... ok
+test roles::tests::only_a_block_that_is_not_certainly_plain_has_its_state_read_for_a_host ... ok
+test p2p::tests::accepts_a_real_socket_under_the_runtime_dir ... ok
+test identity::tests::stale_dom_id_is_ignored ... ok
+test identity::tests::rewrite_in_place_moves_ids_with_content ... ok
+test roles::tests::stateful_set_is_small ... ok
+test roles::tests::web_roles_map ... ok
+test identity::tests::resync_keeps_the_object_id_for_a_plain_edit ... ok
+test runs::tests::a_static_child_alone_keeps_its_text_when_the_parent_has_none ... ok
+test runs::tests::deleting_all_text_removes_the_runs ... ok
+test runs::tests::an_unchanged_run_is_not_resent_and_an_edit_is_in_place ... ok
+test runs::tests::reset_forgets_everything ... ok
+test identity::tests::resync_follows_content_when_objects_were_reused_for_other_items ... ok
+test runs::tests::empty_runs_are_omitted_and_ids_are_deterministic ... ok
+test runs::tests::hypertext_is_split_at_objects_and_interleaved_with_children ... ok
+test runs::tests::blink_static_children_that_repeat_the_parent_text_are_dropped ... ok
+test source::selection_tests::gecko_names_the_last_child_and_leaves_out_a_space_before_one ... ok
+test source::audit_12bc::a_navigation_reset_does_not_repeat_the_old_url ... ok
+test runs::tests::phantoms_are_stripped_and_mismatched_counts_pair_by_position ... ok
+test wire::tests::path_keys ... ok
+test wire::tests::state_and_role_parse ... ok
+test wire::tests::get_tree_roundtrip ... ok
+test wire::tests::skip_handles_nested_types ... ok
+test wire::tests::truncated_and_hostile_input_is_an_error_not_a_panic ... ok
+test norm::tests::the_selector_picks_the_engine_tables_from_data ... ok
+test wire::tests::relations_are_bounded_in_count_and_targets ... ok
+test wire::tests::a_huge_name_and_description_are_clipped ... ok
+test identity::tests::a_hundred_thousand_deep_fresh_subtree_is_cut_without_recursion ... ok
+test identity::tests::a_deep_rebind_is_iterative_and_capped_too ... ok
+test identity::tests::the_node_budget_stops_growth ... ok
+
+test result: ok. 59 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
