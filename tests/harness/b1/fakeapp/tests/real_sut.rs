@@ -34,6 +34,7 @@ fn cfg(bus: &Bus) -> RealConfig {
         scale_nodes: None,
         allow_any_bus: true,
         register_listeners: false,
+        speech: None,
     }
 }
 
