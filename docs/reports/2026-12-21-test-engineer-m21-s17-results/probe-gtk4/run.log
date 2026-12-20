@@ -1,0 +1,38 @@
+== private session ==
+GORCA_HARNESS_DIR=/tmp/gorca-h.e6xNqs
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.e6xNqs/run/bus
+DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/gorca-h.e6xNqs/run/system-bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.e6xNqs/run/at-spi/bus,guid=7c1b53a1446588c45d7d97f86b270e42
+GORCA_A11Y_BUS_ADDRESS=unix:path=/tmp/gorca-h.e6xNqs/run/at-spi/bus,guid=7c1b53a1446588c45d7d97f86b270e42
+XDG_RUNTIME_DIR=/tmp/gorca-h.e6xNqs/run
+HOME=/tmp/gorca-h.e6xNqs/home
+TMPDIR=/tmp/gorca-h.e6xNqs/tmp
+WAYLAND_DISPLAY=gorca-wl-2283633-27596
+GORCA_SHELL_PID=2283735
+GORCA_SHELL_LOG=/tmp/gorca-h.e6xNqs/log/shell.log
+== private shell world ==
+load=3.05 4.14 6.26 4/2744 2284380
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.e6xNqs/run/bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.e6xNqs/run/at-spi/bus,guid=7c1b53a1446588c45d7d97f86b270e42
+XDG_RUNTIME_DIR=/tmp/gorca-h.e6xNqs/run
+WAYLAND_DISPLAY=gorca-wl-2283633-27596
+GORCA_SHELL_PID=2283735
+GORCA_SHELL_LOG=/tmp/gorca-h.e6xNqs/log/shell.log
+GORCA_HARNESS_DIR=/tmp/gorca-h.e6xNqs
+GORCA_M7_CBUS=unix:path=/tmp/gorca-h.e6xNqs/run/bus
+WINDOWS_INITIAL "[{\"t\":\"Parity gtk4\",\"app\":\"pw.parity.gtk4\",\"f\":false}]" focus= ""
+CLICK_TRY 0 ret= False windows= "[{\"t\":\"Parity gtk4\",\"app\":\"pw.parity.gtk4\",\"f\":false}]" focus= '""'
+CLICK_TRY 1 ret= False windows= "[{\"t\":\"Parity gtk4\",\"app\":\"pw.parity.gtk4\",\"f\":false}]" focus= '""'
+CLICK_TRY 2 ret= False windows= "[{\"t\":\"Parity gtk4\",\"app\":\"pw.parity.gtk4\",\"f\":false}]" focus= '""'
+STILL_NOT_FOCUSED
+KEY object.current spoken= ['no focus'] first_ms= 43
+KEY mode_next spoken= ['no focus'] first_ms= 44
+KEY say_all plain KP_ADD spoken= ['no focus'] first_ms= 2
+KEY read_window gorca+B spoken= ['no focus'] first_ms= 44
+KEY debug.explain_last after say_all spoken= [] first_ms= None
+KEY debug.explain_last after read_window spoken= [] first_ms= None
+KEY say_all gorca+alt+s (unbound) spoken= [] first_ms= None
+ATSPI_APPS ['gnome-shell', 'ibus-extension-gtk3', 'python3']
+APPLOG MESA: warning: Support for this platform is experimental with Xe KMD, bug reports may be ignored.
+
+RC=0

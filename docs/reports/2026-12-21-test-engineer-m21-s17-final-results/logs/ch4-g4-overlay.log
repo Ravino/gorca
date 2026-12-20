@@ -1,0 +1,13 @@
+    Finished `release` profile [optimized] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-s17f-target/release/deps/gorca_core-95f737b2b44051e4)
+
+running 2 tests
+test review::tests::s17_ch4_review_marks_say_all_find_clipboard_sweep_never_leaks_canaries ... S17_CH4_SCREEN_SAY_ALL_FAIL_CLOSED|all lines secret; zero chunks
+S17_CH4_REVIEW_PASS|0 canary bytes in speech, say-all chunks, clipboard, text fetches and review Debug for Object/Screen/Text/Terminal/X-11/X-5/X-6
+ok
+test review::tests::s17_g4_where_and_caret_where_release_timing ... S17_G4_WHERE|n=2000|p50_ms=0.0007|p99_ms=0.0007|max_ms=0.0029
+S17_G4_CARET_WHERE|n=2000|p50_ms=0.0033|p99_ms=0.0033|max_ms=0.0070
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 1645 filtered out; finished in 0.01s
+

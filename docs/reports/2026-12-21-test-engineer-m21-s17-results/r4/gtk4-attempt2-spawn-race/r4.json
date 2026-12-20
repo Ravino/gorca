@@ -1,0 +1,18 @@
+{
+ "target": "gtk4",
+ "steps": [
+  {
+   "target": "gtk4",
+   "row": "R4-00",
+   "step": "launch fixture",
+   "spoken": [],
+   "ok": false,
+   "status": "FAIL",
+   "detail": "window 'Parity gtk4' never mapped"
+  }
+ ],
+ "load": "2.31 5.43 7.09 2/2800 2207285",
+ "governor": "powersave",
+ "reader": "/tmp/gorca-s17-target/release/gorca",
+ "date": "2026-12-19T23:04:37Z"
+}

@@ -1,0 +1,24 @@
+### command: cargo test -p gorca-daemon --lib input::tests:: --offline -- --test-threads=1 --nocapture
+### snapshot: /tmp/gorca-te-s6-src.irlJ4d
+### private_session=1
+### harness_dir=/tmp/gorca-h.YdXftT
+### started: 2026-12-19T17:13:57+03:00
+### load: 5.58 6.77 6.76 2/2582 2443219
+
+   Compiling ext-gnome-shell v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/extensions/ext-gnome-shell)
+   Compiling ext-vte v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/extensions/ext-vte)
+   Compiling gorca-daemon v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-daemon)
+    Finished `test` profile [unoptimized] target(s) in 13.86s
+     Running unittests src/lib.rs (/tmp/gorca-te-s6-target.RYAkVs/debug/deps/gorca_daemon-766ba0e5bd9cf15a)
+
+running 3 tests
+test input::tests::a_prompt_idle_alert_comes_from_the_lane_after_five_minutes ... ok
+test input::tests::idle_and_prompt_alerts_carry_their_id_and_reason ... ok
+test input::tests::modal_alerts_commit_the_safe_focus_grab_and_deliver_the_abort ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 177 filtered out; finished in 0.00s
+
+
+### exit: 0
+### finished: 2026-12-19T17:14:11+03:00
+### load: 5.02 6.58 6.70 2/2549 2443453

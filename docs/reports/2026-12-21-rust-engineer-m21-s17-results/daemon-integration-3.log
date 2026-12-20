@@ -1,0 +1,30 @@
+   Compiling gorca-daemon v0.0.0 (<repo>/crates/gorca-daemon)
+    Finished `test` profile [unoptimized] target(s) in 13.49s
+     Running tests/shell_parity.rs (/tmp/r8-engineer-target/debug/deps/shell_parity-021f76f6618cf51e)
+
+running 2 tests
+test the_component_never_faults_on_the_grid ... ok
+test the_native_adapter_the_native_extension_and_the_component_agree_on_every_fact ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.11s
+
+     Running tests/signals.rs (/tmp/r8-engineer-target/debug/deps/signals-0fc210082baa9c5d)
+
+running 3 tests
+test sigint_exits_cleanly ... ok
+test sigterm_exits_cleanly ... ok
+test sigusr1_is_ignored_and_the_daemon_keeps_running ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.71s
+
+     Running tests/term_parity.rs (/tmp/r8-engineer-target/debug/deps/term_parity-cce6a31c4de21f32)
+
+running 5 tests
+test the_manifest_matches_terminals_and_nothing_else ... ok
+test raw_keys_and_a_password_prompt_behave_the_same_and_leak_nothing ... ok
+test the_recorded_real_session_is_identical_in_all_three_runtimes ... ok
+test a_big_screen_goes_through_the_component_whole ... ok
+test forty_random_sessions_are_identical_in_all_three_runtimes ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.32s
+

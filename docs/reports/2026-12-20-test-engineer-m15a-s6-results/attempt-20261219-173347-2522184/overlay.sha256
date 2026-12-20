@@ -1,0 +1,11 @@
+f8dcbea8745741a4667c8540ec5e6fec4bdb1f7491b60d5b2aea63f8f1fba2d5  ./crates/gorca-core/src/chooser/reader.rs
+5a299619ca743a0ba1858324e8b68d09e2a6d82bc348402eaced2acbfd9f6f86  ./crates/gorca-core/src/chooser/sources/mod.rs
+f3570c1a943033964c5deee8af116479e7f3fc6c090f30e440d020d5faf1bf98  ./crates/gorca-core/src/commands/mode.rs
+39e2ee447a3ae8ce7f682ce1f119b26663955238b5a02cb55680d831988c94e1  ./crates/gorca-core/src/commands/tests/chooser_prompt.rs
+4b83fed09694a28e300c1a36dae345bed5293ddff4377cd097d2e90ab359880c  ./crates/gorca-core/src/mode.rs
+c83814bbda05cc763cd64c73f354f9f8f85928b4c2cd53f1e2372d03040f7e8f  ./crates/gorca-daemon/src/input.rs
+ae86c898cfa55e7035fcf855e34aa3b5d0385ebb4b2fa86a42cc8f517af0214b  ./crates/gorca-i18n/catalog/ru/system.msg
+35214741efc4bb517436a297f86fd16fe5bed5449f19cab099e0f6c5f6cfe460  ./crates/gorca-i18n/catalog/ru/web.msg
+95ef3acddb2afe74a1f70bd757590df86a30f7b32a2059a2c6184363e881daae  ./crates/gorca-input-api/src/keymap.rs
+ce0d73980cacb89f99ae9cff6c61e7916da5df07984bf6c014e44d92bd0698a8  ./crates/gorca-input-api/src/lane.rs
+a5799af22369de4fee1700fbf7b8c852d915b50db045ee6017d820ae109cc41c  ./crates/gorca-input-mutter/src/source.rs

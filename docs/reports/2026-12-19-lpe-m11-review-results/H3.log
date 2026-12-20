@@ -1,0 +1,5 @@
+[H3]   reader: {'exited': True, 'signal': 6, 'abort': True, 'report_stall': True, 'report_lanes': ['reader'], 'detect_s': 0.587, 'speech_after_abort_s': 0.259, 'ok': True}
+[H3]   input: {'exited': True, 'signal': 6, 'abort': True, 'report_stall': True, 'report_lanes': ['input'], 'detect_s': 0.587, 'speech_after_abort_s': 0.26, 'ok': True}
+[H3]   speech: {'exited': True, 'signal': 6, 'abort': True, 'report_stall': True, 'report_lanes': ['speech'], 'detect_s': 0.609, 'speech_after_abort_s': 0.259, 'ok': True}
+[H3]   drain: {'exited': True, 'signal': 6, 'abort': True, 'report_stall': True, 'report_lanes': ['drain'], 'detect_s': 0.85, 'speech_after_abort_s': 0.264, 'ok': True}
+[H3]   ext: {'exited': True, 'signal': 6, 'abort': True, 'report_stall': True, 'report_lanes': ['ext'], 'detect_s': 0.606, 'speech_after_abort_s': 1.74, 'ok': True}

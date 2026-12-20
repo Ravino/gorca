@@ -1,0 +1,8 @@
+[package]
+name = "reviewer-m13-probe2"
+version = "0.0.0"
+edition = "2024"
+
+[dependencies]
+gorca-config = { path = "<repo>/crates/gorca-config" }
+gorca-speech = { path = "<repo>/crates/gorca-speech" }

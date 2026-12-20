@@ -1,0 +1,6 @@
+schema = 6
+[keyboard]
+preset = "nvda"
+layout = "desktop"
+[browse]
+say_all_on_load = false

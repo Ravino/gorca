@@ -1,0 +1,53 @@
+[14:56:45] private root /tmp/gorca-h.oOcwBS (WAYLAND_DISPLAY=gorca-wl-1884335-26389)
+[14:56:47] holder focus: 'P13 Holder'
+[14:56:53] Shell AppSystem discovered desktop entry: True (4.0s)
+[14:57:17] single instance launched pid=1885287 focus='gorca Settings'
+[14:57:20] reactivate app_activate                 holder='P13 Holder' focus='P13 Holder' res=(True, '"ok"')
+[14:57:21] reactivate app_activate_window          holder='P13 Holder' focus='P13 Holder' res=(True, '"ok"')
+[14:57:22] reactivate main_activate_window         holder='P13 Holder' focus='gorca Settings' res=(True, '"ok"')
+[14:57:23] reactivate dbus_application_activate    holder='P13 Holder' focus='P13 Holder' res=()
+[14:57:25] reactivate second_gio_launch            holder='P13 Holder' focus='P13 Holder' res={'dbus': False, 'ok': True, 'err': ''}
+[14:57:45] CHECK A1 DBusActivatable=true Gio launch does not start PASS {"window": false, "pids": [], "gjs": {"dbus": true, "ok": true, "err": ""}}
+[14:57:45] CHECK A1 Activate on unowned name -> ServiceUnknown  PASS ["ERR", "GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.gorca.Settings was not provided by any .service files"]
+[14:57:45] CHECK A2 Gio launch (DBusActivatable=false) spawns window PASS {"appeared": true, "wm_class": "org.gorca.Settings"}
+[14:57:45] CHECK A2 no XDG_ACTIVATION_TOKEN                     PASS {"t": 1797681414.039, "pid": 1885030, "kind": "activate", "count": 1, "xdg_activation_token": null, "desktop_startup_id": null, "gio_launched_desktop_file": "/tmp/gorca-h.oOcwBS/data/applications/org.gorca.Settings.desktop", "gio_launched_d
+[14:57:45] CHECK A2 keyboard focus + key reaches entry (a11y)   PASS {"focused": true, "a11y": {"bus": ":1.6", "nodes": [{"role": "application", "name": "stub_app.py", "states": []}, {"role": "window", "name": "gorca Settings", "states": ["active", "sensitive", "showing", "visible"]}, {"role": "label", "name
+[14:57:45] CHECK A2 Shell AppSystem associates the window (RUNNING, pid) PASS {"shell_app": {"state": 2, "n": 1, "pids": [1885030]}, "pid": 1885030}
+[14:57:45] CHECK A2 helper raises an app started outside Shell  PASS {"result": [true, "\"ok 1\""], "focus": "gorca Settings"}
+[14:57:45] CHECK B Shell launch DBusActivatable=true w/o .service does not start PASS {"appeared": false, "launch_res": [true, "\"ok\""]}
+[14:57:45] CHECK b_shell_activate_false supplies XDG_ACTIVATION_TOKEN PASS {"t": 1797681423.767, "pid": 1885158, "kind": "activate", "count": 1, "xdg_activation_token": "d6467950-140a-4695-bcc9-5c1224b1d9c6", "desktop_startup_id": "d6467950-140a-4695-bcc9-5c1224b1d9c6", "gio_launched_desktop_file": "/tmp/gorca-h.o
+[14:57:45] CHECK b_shell_activate_false focuses and key reaches entry PASS {"focused": true, "a11y": {"bus": ":1.8", "nodes": [{"role": "application", "name": "stub_app.py", "states": []}, {"role": "window", "name": "gorca Settings", "states": ["active", "sensitive", "showing", "visible"]}, {"role": "label", "name
+[14:57:45] CHECK C plain spawn launches (headless focus)        PASS {"appeared": true, "focused": true, "token_ok": true}
+[14:57:45] CHECK E plain spawn passes XDG_ACTIVATION_TOKEN      PASS {"token": "af179a34-6005-41b0-b6be-812a3d93c691", "activate": {"t": 1797681432.716, "pid": 1885245, "kind": "activate", "count": 1, "xdg_activation_token": "af179a34-6005-41b0-b6be-812a3d93c691", "desktop_startup_id": null, "gio_launched_de
+[14:57:45] CHECK single instance: second --page forwards, exits 0 PASS {"exit": 0, "kinds": ["start", "command_line", "activate", "exit"]}
+[14:57:45] CHECK reactivate: Shell App.activate does not raise  PASS {"case": "app_activate", "holder_before": "P13 Holder", "focus_after": "P13 Holder", "result": [true, "\"ok\""], "log": []}
+[14:57:45] CHECK reactivate: Main.activateWindow raises         PASS {"case": "main_activate_window", "holder_before": "P13 Holder", "focus_after": "gorca Settings", "result": [true, "\"ok\""], "log": []}
+[14:57:45] CHECK reactivate: D-Bus Application.Activate does not raise PASS {"case": "dbus_application_activate", "holder_before": "P13 Holder", "focus_after": "P13 Holder", "result": [], "log": ["activate"]}
+[14:57:45] CHECK reactivate: second Gio launch does not raise   PASS {"case": "second_gio_launch", "holder_before": "P13 Holder", "focus_after": "P13 Holder", "result": {"dbus": false, "ok": true, "err": ""}, "log": ["start", "command_line", "activate", "exit"]}
+[14:57:45] CHECK helper Ping version 4                          PASS 4
+[14:57:45] CHECK helper Capabilities includes activate          PASS ["activate", "capture", "pointer"]
+[14:57:45] CHECK helper launches a second allow-listed app      PASS {"launch": {"action": "launched", "window": 0, "page": "none"}, "raise": {"action": "raised", "window": 938572091, "page": "none"}, "focus": "P13 Holder"}
+[14:57:45] CHECK helper launch with page -> launched/scheduled  PASS {"action": "launched", "window": 0, "page": "scheduled"}
+[14:57:45] CHECK helper Shell launch supplied an activation token PASS {"token": "27998797-d6ef-4449-a4ae-56587fa97ef6", "pid": 1885640}
+[14:57:45] CHECK helper page forwarded to freshly launched Settings PASS {"command_line": {"t": 1797681454.485, "pid": 1885640, "kind": "command_line", "argv": ["/tmp/gorca-h.oOcwBS/work/p13/helper-rig/work/stub_app.py"], "page": "speech"}, "focused": "gorca Settings", "windows": [{"id": 938572091, "stable-seq":
+[14:57:45] CHECK helper raises existing Settings window         PASS {"action": "raised", "window": 938572092, "page": "none"}
+[14:57:45] CHECK helper raises existing Holder window           PASS {"action": "raised", "window": 938572091, "page": "none"}
+[14:57:45] CHECK helper raises Settings from Holder with page -> sent PASS {"reply": {"action": "raised", "window": 938572092, "page": "sent"}, "focus": "gorca Settings", "command_line": {"t": 1797681454.607, "pid": 1885640, "kind": "command_line", "argv": ["/tmp/gorca-h.oOcwBS/work/p13/helper-rig/work/stub_app.py
+[14:57:45] CHECK helper raises Holder again                     PASS {"action": "raised", "window": 938572091, "page": "none"}
+[14:57:45] CHECK helper raises Settings again                   PASS {"action": "raised", "window": 938572092, "page": "none"}
+[14:57:45] CHECK helper denies caller without activate cap      PASS {"err": "GDBus.Error:org.gorca.ShellHelper.Error.AccessDenied: caller /tmp/gorca-h.oOcwBS/work/p13/helper-rig/py-a lacks cap activate"}
+[14:57:45] CHECK helper denies app not in the rule allowlist    PASS {"err": "GDBus.Error:org.gorca.ShellHelper.Error.AccessDenied: app org.gorca.Settings.desktop is not allowed for this caller"}
+[14:57:45] CHECK helper rejects invalid page and desktop id     PASS {"page": {"err": "GDBus.Error:org.gorca.ShellHelper.Error.Failed: bad-args: page must be empty or 1-64 chars of [A-Za-z0-9_.-]"}, "id": {"err": "GDBus.Error:org.gorca.ShellHelper.Error.Failed: bad-args: desktop_id must be an XDG desktop fil
+[14:57:45] CHECK helper maps unknown app -> no-app              PASS {"err": "GDBus.Error:org.gorca.ShellHelper.Error.Failed: no-app: no such application org.gorca.NoSuch.desktop"}
+[14:57:45] CHECK helper refuses page forwarding with Exec field codes PASS {"err": "GDBus.Error:org.gorca.ShellHelper.Error.Failed: bad-args: desktop entry org.gorca.BadExec.desktop Exec uses field codes; page cannot be forwarded"}
+[14:57:45] CHECK helper single-instance: Settings primary is the only process PASS {"activates": 3, "pids": [1885640]}
+[14:57:45] CHECK sandbox: DBUS/WAYLAND visible in unit          PASS {"dbus": "unix:path=/tmp/gorca-h.oOcwBS/run/bus", "wayland": "gorca-wl-1884335-26389"}
+[14:57:45] CHECK sandbox: GTK4 4.18 / Adw 1.7 import            PASS {"gtk": "4.18.6", "adw": "1.7.6", "gtk_error": null}
+[14:57:45] CHECK sandbox: HOME/XDG/RT read-only; gorca dirs writable PASS {"home": {"ok": false, "err": "OSError: [Errno 30] Read-only file system: '/tmp/gorca-h.oOcwBS/home/p13-write-test'"}, "xdg_config": {"ok": false, "err": "OSError: [Errno 30] Read-only file system: '/tmp/gorca-h.oOcwBS/cfg/p13-write-test'"}
+[14:57:45] CHECK sandbox: session bus + Wayland socket reachable PASS {"bus": {"ok": true, "has_shell": false, "n_names": 14}, "wayland": {"ok": true, "path": "/tmp/gorca-h.oOcwBS/run/gorca-wl-1884335-26389"}}
+[14:57:45] CHECK sandbox: no XDG_ACTIVATION_TOKEN in unit env   PASS null
+[14:57:45] CHECK sandbox GUI child: window appears, no token    PASS {"appeared": true, "log": [{"t": 1797681456.597, "pid": 1885888, "kind": "start", "argv": ["/tmp/gorca-h.oOcwBS/work/p13/stub_app.py"], "ppid": 1885886}, {"t": 1797681456.617, "pid": 1885888, "kind": "command_line", "argv": ["/tmp/gorca-h.o
+[14:57:45] CHECK sandbox GUI child: helper can focus + key reaches PASS {"initial_focused": true, "after_shell": null, "key": "a", "a11y": null}
+[14:57:45] CHECK sandbox GUI child: NoNewPrivs, cgroup=unit, killed on unit stop PASS {"status": {"NSpid": "1885888", "NoNewPrivs": "1", "Seccomp": "2"}, "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-org.gnome.Terminal.slice/vte-spawn-cdfc9696-0e42-457d-9b7f-145e35fedb36.scope/app.slice/p13-gui-18
+[14:57:45] CHECK sandbox GUI child ro mounts > 0                PASS 26
+[14:57:45] CHECK minimal env: systemd supplies DBUS_SESSION_BUS_ADDRESS, no WAYLAND/token PASS {"DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/gorca-h.oOcwBS/run2/bus", "WAYLAND_DISPLAY": null, "XDG_RUNTIME_DIR": "/tmp/gorca-h.oOcwBS/run2", "HOME": "/tmp/gorca-h.oOcwBS/home", "XDG_CONFIG_HOME": null, "XDG_SESSION_TYPE": null, "XDG_ACTIV

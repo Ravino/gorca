@@ -1,0 +1,79 @@
+2026-12-19T13:37:28.328263Z  WARN gorca_ext_host::host: extension not loaded: `module` is missing path=/tmp/gorca-h.EhrT9G/tmp/extensions/ext-test/ext.toml
+2026-12-19T13:37:28.328556Z  INFO gorca_daemon::wire: extensions loaded extensions=[]
+2026-12-19T13:37:28.328583Z  INFO gorca_daemon: terminal policy: ext-vte native build
+2026-12-19T13:37:28.328591Z  INFO gorca_daemon: shell policy: ext-gnome-shell native build
+2026-12-19T13:37:28.328877Z  INFO gorca_daemon::wire: keyboard monitoring disabled (--no-keyboard)
+2026-12-19T13:37:28.334482Z  INFO gorca_connector_atspi::connector: connecting to the accessibility bus
+2026-12-19T13:37:28.334943Z  INFO gorca_daemon::control: control1: serving name="org.gorca.Control1" path="/org/gorca/Control1"
+2026-12-19T13:37:28.335338Z  INFO gorca_daemon: gorca started workers=16 speech=Ssip topology="single" safe_mode=false
+2026-12-19T13:37:28.348658Z  INFO gorca_connector_atspi::connector: atspi connector running
+2026-12-19T13:37:28.481799Z  WARN gorca_daemon: speech backend changed notice=Unavailable
+2026-12-19T13:37:29.847437Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:29.848789Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:30.773305Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:33.267054Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:33.820847Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:34.058994Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:34.386714Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:36.491295Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:37.023948Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:37.550840Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:38.034919Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:38.575977Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:40.510631Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:41.184356Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:41.184937Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:41.185258Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:41.925633Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:42.483391Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:43.068372Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:43.809728Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:43.830084Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:43.841852Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:45.540920Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:47.412291Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:48.039250Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:48.039983Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:48.924277Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:48.942805Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:48.948902Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:49.875712Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:51.727394Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:52.064150Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:52.065033Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:52.649092Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:52.653377Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:52.659077Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:53.316267Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:53.318095Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:53.881153Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:54.428170Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:54.430165Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:54.431846Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:55.038997Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:57.004499Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:57.564316Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:58.272309Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:37:59.613504Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:38:00.225246Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:38:00.756316Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:38:02.238875Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:38:07.435605Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:38:08.187077Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:38:08.496866Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:38:17.631848Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:38:26.470308Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:38:32.168361Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:38:32.807420Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:38:33.591987Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:38:34.750965Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:38:35.201355Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:38:38.083391Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:38:38.543347Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T13:38:41.896587Z  INFO gorca_daemon: SIGTERM received, shutting down
+2026-12-19T13:38:41.897177Z  INFO gorca_core::runtime: reader text counters text=TextCounters { fetches: 11, fetch_failed: 0, fetch_timeout: 0, window_hits: 1, window_dirty: 0, caret_correlated: 0, caret_held_correlated: 0, caret_absorbed: 14, caret_late: 0, caret_edge: 0, boundary_cues: 0, boundary_said: 0, clipboard_spoken: 0, caret_uncorrelated: 1, typed_echoed: 0, keys_seen: 0, keys_typed: 0, inserted_spoken: 6, insert_held_claimed: 0, inserts_coalesced: 8, delete_held_claimed: 0, erased_spoken: 0, text_flood_coalesced: 0, selection_spoken: 2, sel_fetch_failed: 0, say_all_chunks: 0, say_all_starved: 0, say_all_watchdog: 0, events_dropped: 0, retargets: 0 }
+2026-12-19T13:38:41.897277Z  INFO gorca_core::runtime: reader terminal counters terminal=TermCounters { fetches: 0, fetch_failed: 0, settled_local: 0, resync_mismatch: 0, output_spoken: 0, output_lines_spoken: 0, output_lines_skipped: 0, repaints: 0, typed_echoed: 0, typed_explained: 0, history_read: 0, secret_prompts: 0 } reads=TermReads { started: 0, answered: 0, failed: 0, events_lost: 0, review_syncs: 0, retracked_on_key: 0, protection_reads: 0 }
+2026-12-19T13:38:41.897459Z  INFO gorca_connector_atspi::connector: atspi connector stopping
+2026-12-19T13:38:41.899233Z  INFO gorca_daemon: core stats=CoreStatsSnapshot { apps_announced: 4, focus_requests: 62, fetch_ok: 118, fetch_timeout: 1, fetch_failed: 0, fetch_refused: 2, stale_dropped: 51, utterances: 77, cues: 0, reader_restarts: 0, coalesced: 2454 }
+2026-12-19T13:38:41.899267Z  INFO gorca_daemon: speech lane stats=SpeechStats { spoken: 0, replaced: 0, stale_dropped: 76, replace_slow: 0, superseded: 0, inbox_dropped: 0, muted_dropped: 0, submit_failed: 2, cues_sent: 0, cues_stale: 0, cues_unplayable: 0, cues_dropped: 0 }
+2026-12-19T13:38:42.408877Z  INFO gorca_daemon: gorca stopped

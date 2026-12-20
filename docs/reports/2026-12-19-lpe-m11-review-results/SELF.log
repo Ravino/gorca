@@ -1,0 +1,15 @@
+[SELF]   PASS restart_after_exit70 starts=2 gap=0.200s
+[SELF]   PASS sigkill_prevents_restart_runs_fallback starts=1 state=fallback
+[SELF]   PASS start_limit_3_then_fallback starts=3
+[SELF]   PASS exit75_restarts_without_fallback starts=2 fb=False
+[SELF]   PASS exit75_at_start_limit_without_reset_falls_back starts=3 (systemd 257 verified behavior)
+[SELF]   PASS exit75_at_start_limit_with_reset_failed_restarts starts=4 syslog='1797638324.997754887 --user reset-failed gorca.service'
+[SELF]   PASS clean_sigterm_no_restart_no_fallback starts=1 rc=0
+[SELF]   PASS stopping_notify_sent 
+[SELF]   PASS notify_ready_and_watchdog_captured lines=5 starts=1
+[SELF]   PASS watchdog_fires_without_watchdog_pings exits=[(-6, 6), (-6, 6), (-6, 6)]
+[SELF]   PASS start_timeout_without_ready 
+[SELF]   PASS fallback_script_announces_once_and_execs_stub owned=True owner_ok=True spd=['spd-say -w -- gorca stopped after repeated crashes; starting Orca'] notify=1 spoke=True alive=True
+[SELF]   PASS fallback_stub_never_uses_replace 
+[SELF]   PASS fallback_stub_clean_sigterm rc=0
+[SELF]   PASS fallback_missing_reader_speaks_and_exits1 rc=1

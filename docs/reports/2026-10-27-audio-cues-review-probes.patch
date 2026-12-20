@@ -1,0 +1,30 @@
+diff --git a/crates/gorca-output-api/tests/zz_probe_cue.rs b/crates/gorca-output-api/tests/zz_probe_cue.rs
+new file mode 100644
+index 00000000..61c8ae08
+--- /dev/null
++++ b/crates/gorca-output-api/tests/zz_probe_cue.rs
+@@ -0,0 +1,24 @@
++use gorca_model::UttId;
++use gorca_output_api::queue::admit;
++use gorca_output_api::{CueId, SpeechCmd, Verbalized, VoiceRef};
++use std::collections::VecDeque;
++use std::sync::Arc;
++
++fn speak(id: u64) -> SpeechCmd {
++    SpeechCmd::Speak {
++        id: UttId(id),
++        text: Verbalized { text: Arc::from("x"), lang: None, pitch_delta: 0, cue: None },
++        voice: VoiceRef::Default,
++        marks: false,
++    }
++}
++
++#[test]
++fn probe_cue_into_full_queue_of_speaks() {
++    let mut q: VecDeque<SpeechCmd> = VecDeque::new();
++    for i in 1..=4 {
++        admit(&mut q, speak(i), 4, |c| c, |c| c).unwrap();
++    }
++    let r = admit(&mut q, SpeechCmd::Cue(CueId::Boundary), 4, |c| c, |c| c);
++    eprintln!("PROBE result={r:?} queue_len={} queue={q:?}", q.len());
++}

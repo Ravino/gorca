@@ -1,0 +1,12 @@
+{
+  "gate": "H8",
+  "status": "PASS",
+  "detail": "units verify clean; StateDirectory probe ok",
+  "data": {
+    "unit_content_missing": [],
+    "verify_rc": 0,
+    "state_dir_probe_rc": 0,
+    "state_dir_probe_out": "state-dir probe: ok unit=gorca-m11probe-08535786.service dir=/home/user/.local/state/gorca-m11probe-08535786 mode=0o700",
+    "state_tests_rc": 0
+  }
+}

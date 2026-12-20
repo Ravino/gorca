@@ -1,0 +1,71 @@
+2026-12-18T21:13:26.295725Z  INFO gorca_ext_host::host: extension catalog not registered: namespace `ext-gnome-shell` is already registered ext="ext-gnome-shell"
+2026-12-18T21:13:26.485976Z  INFO gorca_ext_host::host: extension catalog not registered: namespace `ext-vte` is already registered ext="ext-vte"
+2026-12-18T21:13:26.487659Z  INFO gorca_daemon::wire: extensions loaded extensions=["ext-gnome-shell", "ext-vte"]
+2026-12-18T21:13:26.487680Z  INFO gorca_daemon: terminal policy: ext-vte WASM component
+2026-12-18T21:13:26.487682Z  INFO gorca_daemon: shell policy: ext-gnome-shell WASM component
+2026-12-18T21:13:26.490011Z  INFO gorca_daemon::topology: lane placed lane=gorca-input tid=3233035 granted=fifo:15 via="rlimit" pinned=Some(1) error=None
+2026-12-18T21:13:26.491803Z  INFO gorca_daemon::topology: lane placed lane=gorca-speech-io tid=3233036 granted=fifo:12 via="rlimit" pinned=Some(3) error=None
+2026-12-18T21:13:26.492678Z  INFO gorca_daemon: no complete cue sound theme found: no cues through voicego
+2026-12-18T21:13:26.496536Z  INFO gorca_input_mutter::source: keyboard monitor active
+2026-12-18T21:13:26.501964Z  INFO gorca_daemon: gorca started workers=16 speech=Voicego topology="lanes-rt"
+2026-12-18T21:13:26.503570Z  INFO gorca_daemon::topology: lane placed lane=gorca-reader tid=3233040 granted=fifo:13 via="rlimit" pinned=Some(2) error=None
+2026-12-18T21:13:26.506015Z  INFO gorca_connector_atspi::connector: connecting to the accessibility bus
+2026-12-18T21:13:26.519031Z  INFO gorca_connector_atspi::connector: atspi connector running
+2026-12-18T21:13:26.519793Z  INFO gorca_daemon::topology: lane placed lane=gorca-drain-0 tid=3233041 granted=fifo:12 via="rlimit" pinned=Some(4) error=None
+2026-12-18T21:13:26.800596Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:26.803446Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:26.815978Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:26.816076Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:26.828570Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:26.828588Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:26.840999Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:26.841049Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:26.853824Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:26.853852Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:26.866695Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:26.867160Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:26.879377Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:26.891806Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:26.904348Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:26.916682Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:26.929417Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:26.929898Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:26.942967Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:26.942980Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:26.954982Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:26.955043Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:26.967574Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:26.979991Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:26.992761Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:26.993105Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:27.006138Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:27.019118Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:27.031475Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:27.031523Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:27.044075Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:27.044139Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:27.056718Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:27.056982Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:27.070364Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:27.082118Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:27.094592Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:27.094716Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:27.107686Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:27.107946Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:27.119935Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:27.119945Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:27.132482Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:27.144930Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:27.157723Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:27.170374Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:27.573014Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:27.573207Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:27.614423Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:27.614478Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-18T21:13:46.323236Z  INFO gorca_daemon: SIGTERM received, shutting down
+2026-12-18T21:13:46.323291Z  INFO gorca_core::runtime: reader text counters text=TextCounters { fetches: 2, fetch_failed: 0, fetch_timeout: 0, window_hits: 1200, window_dirty: 0, caret_correlated: 1199, caret_held_correlated: 30, caret_absorbed: 0, caret_late: 0, caret_edge: 0, boundary_cues: 0, boundary_said: 0, clipboard_spoken: 0, caret_uncorrelated: 1, typed_echoed: 0, keys_seen: 1200, keys_typed: 0, inserted_spoken: 0, insert_held_claimed: 0, inserts_coalesced: 0, delete_held_claimed: 0, erased_spoken: 0, text_flood_coalesced: 0, selection_spoken: 0, sel_fetch_failed: 0, say_all_chunks: 0, say_all_starved: 0, say_all_watchdog: 0, events_dropped: 0, retargets: 0 }
+2026-12-18T21:13:46.323308Z  INFO gorca_core::runtime: reader terminal counters terminal=TermCounters { fetches: 0, fetch_failed: 0, settled_local: 0, resync_mismatch: 0, output_spoken: 0, output_lines_spoken: 0, output_lines_skipped: 0, repaints: 0, typed_echoed: 0, typed_explained: 0, history_read: 0, secret_prompts: 0 } reads=TermReads { started: 0, answered: 0, failed: 0, events_lost: 0, review_syncs: 0, retracked_on_key: 0, protection_reads: 0 }
+2026-12-18T21:13:46.323319Z  INFO gorca_connector_atspi::connector: atspi connector stopping
+2026-12-18T21:13:46.324942Z  INFO gorca_daemon: core stats=CoreStatsSnapshot { apps_announced: 4, focus_requests: 50, fetch_ok: 64, fetch_timeout: 0, fetch_failed: 0, fetch_refused: 0, stale_dropped: 31, utterances: 1233, cues: 0, reader_restarts: 0 }
+2026-12-18T21:13:46.324955Z  INFO gorca_daemon: speech lane stats=SpeechStats { spoken: 1233, replaced: 1, stale_dropped: 0, replace_slow: 0, superseded: 0, inbox_dropped: 0, muted_dropped: 0, submit_failed: 0, cues_sent: 0, cues_stale: 0, cues_unplayable: 0, cues_dropped: 0 }
+2026-12-18T21:13:46.327130Z  INFO gorca_daemon: gorca stopped

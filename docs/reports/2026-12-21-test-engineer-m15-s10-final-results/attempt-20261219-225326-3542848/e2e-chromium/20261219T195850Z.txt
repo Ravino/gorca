@@ -1,0 +1,34 @@
+# e2e-m8 s10-chromium
+# utc=2026-12-19T19:58:50Z
+# host=debian
+# kernel=7.3.4+deb13-amd64
+# cpu_model=Intel(R) Core(TM) Ultra 9 285H
+# cpus=16
+# governor=powersave x16
+# loadavg_start=4.36 6.04 5.89 11/2719 3556441
+# git_rev=
+# git_dirty=false
+# bus_impl=dbus-daemon (private, tests/harness/run-isolated.sh)
+# python=Python 3.13.5
+# build=release
+# label=s10-chromium
+# reader=daemon:/tmp/gorca-te-s10-target.Gn33h9/release/gorca
+# backend=voicego
+# repeats=3
+# samples_per_series=150
+# quick=true
+# loadavg_before=3.90 6.22 5.94 6/2684 3555131
+# loadavg_end=4.36 6.04 5.89 11/2719 3556438
+# gates=fail==0 in every repeat; key p99<=5ms, mode p99<=15ms, live p99<=100ms; median over repeats
+# reader_args=--impersonate-orca
+# ext_dir=none
+# extensions=none
+
+metric                     bus                median          min          max  n op    threshold  res   note
+M8-EL.fail                 daemon/voicego            0            0            0  3 <=            0  PASS  steps that fail and are not marked expected-fail [steps]
+M8-EL.gap                  daemon/voicego            0            0            0  3                  info  core ok, NVDA extras missing [steps]
+M8-EL.p0_not_pass          daemon/voicego            0            0            0  3                  info   [steps]
+M8-EL.pass                 daemon/voicego            7            7            7  3                  info   [steps]
+M8-EL.steps                daemon/voicego            7            7            7  3                  info   [steps]
+M8-EL.xfail                daemon/voicego            0            0            0  3                  info  expected-fail steps that fail (gap table) [steps]
+M8-EL.xpass                daemon/voicego            0            0            0  3                  info  expected-fail steps that pass: remove their xf() mark [steps]

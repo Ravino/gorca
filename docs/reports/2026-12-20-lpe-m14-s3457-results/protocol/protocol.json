@@ -1,0 +1,617 @@
+{
+  "scenario": "protocol",
+  "counts": {
+    "PASS": 111,
+    "FAIL": 5,
+    "BLOCKED": 0,
+    "INFO": 5
+  },
+  "checks": [
+    {
+      "name": "fixture config check exit 0",
+      "status": "PASS",
+      "detail": "rc=0 out='/tmp/gorca-h.WfgT9E/cfg/gorca/gorca.toml: no problems' err=''"
+    },
+    {
+      "name": "daemon Ping/Version=1",
+      "status": "PASS",
+      "detail": "Ping=1"
+    },
+    {
+      "name": "root properties Version=1 UiLanguage=en SafeMode=false Dirty=false",
+      "status": "PASS",
+      "detail": "{\"Version\": 1, \"UiLanguage\": \"en\", \"SafeMode\": false, \"Dirty\": false}"
+    },
+    {
+      "name": "introspection matches shipped org.gorca.Control1.xml",
+      "status": "PASS",
+      "detail": "field-by-field identical (8 interfaces)"
+    },
+    {
+      "name": "GetSchema(en) core paths match real schema 4 defaults table",
+      "status": "PASS",
+      "detail": "schema=88 defaults=88 missing=[] extra=[]"
+    },
+    {
+      "name": "GetSchema(en) defaults match config defaults",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "GetSchema(en) types match default value kinds",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "GetSchema(en) extension keys present (ext-test/level/mode/secret)",
+      "status": "PASS",
+      "detail": "ext=['ext.ext-test.level', 'ext.ext-test.mode', 'ext.ext-test.secret']"
+    },
+    {
+      "name": "GetSchema(en) every row has label/help and type bounds",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "schema 4 extensions.disabled since=4 default=[]",
+      "status": "PASS",
+      "detail": "{\"path\": \"extensions.disabled\", \"ty\": \"strlist\", \"default\": [], \"bounds\": {\"max_len\": 1024}, \"label\": \"Disabled extensions\", \"help\": \"Extension ids that are not loaded; takes effect after restart.\", \"section\": \"extensions\", \"flags\": 65, \"since\": 4}"
+    },
+    {
+      "name": "GetSchema sections list has 17 localized sections",
+      "status": "FAIL",
+      "detail": "n=18 [('keyboard', 'Keyboard'), ('keymap', 'Keymap'), ('speech', 'Speech'), ('echo', 'Echo')]"
+    },
+    {
+      "name": "GetSchema KeyDef.section sample",
+      "status": "INFO",
+      "detail": "[[\"browse.addon_input\", \"browse\"], [\"browse.description_pause\", \"browse\"], [\"browse.enabled\", \"browse\"], [\"browse.hedge_inferred\", \"browse\"]]"
+    },
+    {
+      "name": "KeyDef.section uses section ids (GUI page mapping contract)",
+      "status": "PASS",
+      "detail": "0/91 rows carry a localized title instead of a section id, e.g. [('browse.addon_input', 'browse'), ('browse.description_pause', 'browse'), ('browse.enabled', 'browse')]"
+    },
+    {
+      "name": "extension key metadata carries manifest label/help/section/vendor",
+      "status": "FAIL",
+      "detail": "{\"path\": \"ext.ext-test.level\", \"ty\": \"int\", \"default\": 2, \"bounds\": {\"max\": 10, \"min\": 0, \"step\": 1}, \"label\": \"Test level\", \"help\": \"Level for the test extension.\", \"section\": \"ext.ext-test\", \"flags\": 24, \"since\": 5}"
+    },
+    {
+      "name": "GetSchema(ru) same paths/types/defaults/bounds/flags/since",
+      "status": "PASS",
+      "detail": "n=91"
+    },
+    {
+      "name": "GetSchema(ru) labels/helps localized (en != ru)",
+      "status": "PASS",
+      "detail": "labels differ 88/91, helps differ 88/91"
+    },
+    {
+      "name": "GetSchema(ru) section titles localized",
+      "status": "PASS",
+      "detail": "[[\"keyboard\", \"Клавиатура\"], [\"keymap\", \"Раскладка команд\"], [\"speech\", \"Речь\"], [\"echo\", \"Эхо\"]]"
+    },
+    {
+      "name": "GetSchema(unknown lang) falls back without error",
+      "status": "PASS",
+      "detail": "([('browse.addon_input', 'bool', True, {}, 'Add-on input policy', 'Honour the item-focus and pass-through key policy that add-ons declare for their pages.', 'br"
+    },
+    {
+      "name": "GetEffective(all) returns every schema key",
+      "status": "PASS",
+      "detail": "eff=91 schema=91"
+    },
+    {
+      "name": "GetEffective seeded global values (rate 70 pitch 44 volume 90 voice alice)",
+      "status": "PASS",
+      "detail": "{\"speech.rate\": [\"user-base\", \"\", 70, false], \"speech.pitch\": [\"user-base\", \"\", 44, false], \"speech.volume\": [\"user-base\", \"\", 90, false], \"speech.voice\": [\"user-base\", \"\", \"alice\", false]}"
+    },
+    {
+      "name": "GetEffective seeded profile/enum/list/map values",
+      "status": "PASS",
+      "detail": "{\"keyboard.preset\": [\"user-base\", \"\", \"orca\", false], \"speech.caps\": [\"user-base\", \"\", [\"pitch\", \"word\"], false], \"browse.enabled\": [\"user-base\", \"\", false, false], \"extensions.disabled\": [\"default\", \"\", [], false], \"profiles.rows\": [\"default\", \"\", {}, false]}"
+    },
+    {
+      "name": "GetEffective unset keys resolve to default layer",
+      "status": "PASS",
+      "detail": "[\"default\", \"\", true, false]"
+    },
+    {
+      "name": "GetEffective ctx app=firefox applies user profile (rate 60 pitch 33)",
+      "status": "PASS",
+      "detail": "{\"speech.rate\": [\"profile\", \"firefox-test\", 60, false], \"speech.pitch\": [\"profile\", \"firefox-test\", 33, false]}"
+    },
+    {
+      "name": "GetEffective ctx app=testapp applies first-party ext row and ext default",
+      "status": "PASS",
+      "detail": "[\"first-party\", \"ext-test/row\", 7, false]"
+    },
+    {
+      "name": "GetEffective ext default for other apps is ext-default 2",
+      "status": "PASS",
+      "detail": "[\"ext-default\", \"ext-test\", 2, false]"
+    },
+    {
+      "name": "GetEffective(keys subset) returns only requested keys",
+      "status": "PASS",
+      "detail": "({'speech.rate': ('user-base', '', 70, False), 'speech.backend': ('default', '', 'auto', False)},)"
+    },
+    {
+      "name": "GetEffective error path: unknown key -> Error.Invalid",
+      "status": "PASS",
+      "detail": "got ('Invalid', 'org.gorca.Control1.Error.Invalid', 'unknown key `no.such.key`')"
+    },
+    {
+      "name": "GetEffective error path: unknown ctx key -> Error.Invalid",
+      "status": "PASS",
+      "detail": "got ('Invalid', 'org.gorca.Control1.Error.Invalid', 'unknown ctx key `bogus`')"
+    },
+    {
+      "name": "GetEffective error path: ctx window_kind without window -> Error.Invalid",
+      "status": "PASS",
+      "detail": "got ('Invalid', 'org.gorca.Control1.Error.Invalid', 'ctx window_kind needs a window title')"
+    },
+    {
+      "name": "GetEffective error path: too many keys -> Error.Invalid",
+      "status": "PASS",
+      "detail": "got ('Invalid', 'org.gorca.Control1.Error.Invalid', 'too many keys')"
+    },
+    {
+      "name": "GetLayer(global) holds the global file values",
+      "status": "PASS",
+      "detail": "{\"speech.rate\": 70, \"speech.pitch\": 44, \"speech.voice\": \"alice\", \"keyboard.preset\": \"orca\", \"speech.language\": \"en\", \"extensions.disabled\": []}"
+    },
+    {
+      "name": "GetLayer(global) omits keys only defaulted",
+      "status": "PASS",
+      "detail": "keys=['browse.enabled', 'browse.say_all_on_load', 'echo.typed_characters', 'echo.typed_words', 'extensions.disabled', 'keyboard.layout']... n=17"
+    },
+    {
+      "name": "GetLayer(profile:firefox-test) holds profile file values",
+      "status": "PASS",
+      "detail": "({'speech.pitch': 33, 'speech.rate': 60},)"
+    },
+    {
+      "name": "GetLayer(defaults) returns the default values",
+      "status": "PASS",
+      "detail": "({'review.caret_follows': True, 'review.mouse_follows': False, 'mouse.announce_move': True, 'sounds.lock_keys': 'speech', 'speech.dictionaries': True, 'report.l"
+    },
+    {
+      "name": "GetLayer(unknown target) -> Error.Invalid",
+      "status": "PASS",
+      "detail": "('Invalid', 'org.gorca.Control1.Error.Invalid', 'unknown layer target')"
+    },
+    {
+      "name": "Dirty() empty on a clean load",
+      "status": "PASS",
+      "detail": "({},)"
+    },
+    {
+      "name": "Profiles.List contains user + first-party profiles",
+      "status": "PASS",
+      "detail": "ids=['ext-test/row', 'firefox-test', 'gorca/vscode']"
+    },
+    {
+      "name": "Profiles.List firefox-test fields/trigger correct",
+      "status": "PASS",
+      "detail": "[\"firefox-test\", \"Firefox\", \"user\", true, false, false, false, [[{\"kind\": \"app\", \"app\": {\"name\": [\"firefox*\"]}}]]]"
+    },
+    {
+      "name": "Profiles.Pins empty initially",
+      "status": "PASS",
+      "detail": "({},)"
+    },
+    {
+      "name": "Profiles.Active app=firefox -> firefox-test",
+      "status": "PASS",
+      "detail": "([('firefox-test', 'Firefox')],)"
+    },
+    {
+      "name": "Profiles.Active app=otherapp -> []",
+      "status": "PASS",
+      "detail": "([],)"
+    },
+    {
+      "name": "Commands.List returns the core command table with help",
+      "status": "PASS",
+      "detail": "count=308 sample=[('speech.stop', '', 'stop speech', True, False), ('speech.pause_toggle', '', 'pause or resume speech', True, False)]"
+    },
+    {
+      "name": "Commands.List reports settings.open (S-7 command)",
+      "status": "PASS",
+      "detail": "[\"settings.open\", \"gorca+ctrl+comma\", \"open the settings window\", true, false]"
+    },
+    {
+      "name": "Commands.List reflects user [keymap.browse] binding (chord z, overridden)",
+      "status": "PASS",
+      "detail": "[\"report.position_cycle\", \"z\", \"cycle when item positions are spoken: off, on focus, always\", true, true]"
+    },
+    {
+      "name": "CmdInfo has no context field (GUI Unbind cannot know browse)",
+      "status": "PASS",
+      "detail": "wire/reply is 5 fields (name, chord, help, available, overridden); the chord 'z' is browse-only"
+    },
+    {
+      "name": "Commands.List help localized (en != ru)",
+      "status": "PASS",
+      "detail": "diff=308/308"
+    },
+    {
+      "name": "Speech.Voices lists configured/current voices from config",
+      "status": "PASS",
+      "detail": "[[[\"alice\", \"en\", \"\", \"current\"], [\"milena\", \"ru\", \"\", \"configured\"]], 2, false]"
+    },
+    {
+      "name": "Speech.Voices complete false (backend inventory pending S-5)",
+      "status": "PASS",
+      "detail": "complete=False total=2"
+    },
+    {
+      "name": "Speech.Voices paging offset=1 limit=1",
+      "status": "PASS",
+      "detail": "([('milena', 'ru', '', 'configured')], 2, False)"
+    },
+    {
+      "name": "Speech.Voices error path limit over cap -> Error.Invalid",
+      "status": "PASS",
+      "detail": "('Invalid', 'org.gorca.Control1.Error.Invalid', 'page offset or limit out of range')"
+    },
+    {
+      "name": "Speech.Voices error path offset over cap -> Error.Invalid",
+      "status": "PASS",
+      "detail": "('Invalid', 'org.gorca.Control1.Error.Invalid', 'page offset or limit out of range')"
+    },
+    {
+      "name": "Speech.Cues lists cue kinds with labels",
+      "status": "PASS",
+      "detail": "count=71 sample=[('boundary', 'boundary', 'Line boundary', False), ('busy', 'busy', 'Busy', False)]"
+    },
+    {
+      "name": "Speech.Cues audible flag with missing SSIP socket",
+      "status": "INFO",
+      "detail": "[False]"
+    },
+    {
+      "name": "Speech.PlayCue(unknown) returns not-found error diagnostic",
+      "status": "PASS",
+      "detail": "[{\"code\": \"not-found\", \"severity\": \"error\", \"path\": \"no-such-cue\", \"message\": \"not found\"}]"
+    },
+    {
+      "name": "Speech.PlayCue(boundary) reports not-audible without an audible cue backend",
+      "status": "PASS",
+      "detail": "[{\"code\": \"not-audible\", \"severity\": \"error\", \"path\": \"boundary\", \"message\": \"cues are not audible\"}]"
+    },
+    {
+      "name": "Speech.PreviewVoice returns diagnostics",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "Speech.PreviewVoice text > 256 scalars -> Error.Invalid",
+      "status": "PASS",
+      "detail": "('Invalid', 'org.gorca.Control1.Error.Invalid', 'preview text is 257 characters, the limit is 256')"
+    },
+    {
+      "name": "Speech.OpenSpeechViewer returns an fd",
+      "status": "PASS",
+      "detail": "0"
+    },
+    {
+      "name": "Dictionaries.List returns seeded dictionary files",
+      "status": "PASS",
+      "detail": "[[\"default\", \"default\", \"/tmp/gorca-h.WfgT9E/cfg/gorca/dictionaries/default.toml\", 1, true, true, []], [\"temporary\", \"temporary\", \"\", 0, true, true, []], [\"profile:firefox-test\", \"profile\", \"/tmp/gorca-h.WfgT9E/cfg/gorca/profiles/firefox-test\", 1, true, true, []]]"
+    },
+    {
+      "name": "Dictionaries.Rules returns paged rules",
+      "status": "PASS",
+      "detail": "([(1, 'word', 'gorca', 'gorka', False, 'en')], 1)"
+    },
+    {
+      "name": "Dictionaries.Rules limit cap -> Error.Invalid",
+      "status": "PASS",
+      "detail": "('Invalid', 'org.gorca.Control1.Error.Invalid', 'page offset or limit out of range')"
+    },
+    {
+      "name": "Dictionaries.Rules(unknown id) -> Error.NotFound",
+      "status": "PASS",
+      "detail": "('NotFound', 'org.gorca.Control1.Error.NotFound', 'unknown dictionary')"
+    },
+    {
+      "name": "Dictionaries.PutRule bad field -> parse error diagnostic",
+      "status": "PASS",
+      "detail": "[{\"code\": \"parse\", \"severity\": \"error\", \"path\": \"default\", \"message\": \"the value could not be parsed\"}]"
+    },
+    {
+      "name": "Dictionaries.Preview returns transformed text",
+      "status": "PASS",
+      "detail": "'gorka'"
+    },
+    {
+      "name": "Symbols.List returns symbol tables",
+      "status": "PASS",
+      "detail": "[[\"en\", \"/tmp/gorca-h.WfgT9E/cfg/gorca/symbols-en.dic\", 1, true, false], [\"ru\", \"shipped:ru\", 100, false, true]]"
+    },
+    {
+      "name": "Symbols.Rules(unknown tag) -> Error.NotFound",
+      "status": "PASS",
+      "detail": "('NotFound', 'org.gorca.Control1.Error.NotFound', 'unknown symbol tag')"
+    },
+    {
+      "name": "Extensions.List includes ext-test from the extension dir",
+      "status": "PASS",
+      "detail": "[\"ext-test\", \"ext-test\", \"\", \"extension\", true, false, []]"
+    },
+    {
+      "name": "Extensions.List version/name presentation",
+      "status": "INFO",
+      "detail": "[\"ext-test\", \"ext-test\", \"\", \"extension\", true, false, []]"
+    },
+    {
+      "name": "Extensions.SetEnabled(plugin-style id) -> forbidden-layer diagnostic",
+      "status": "PASS",
+      "detail": "[{\"code\": \"forbidden-layer\", \"severity\": \"error\", \"path\": \"gorca.package\", \"message\": \"plugins are managed by \\\"gorca plugin enable|disable\\\"\"}]"
+    },
+    {
+      "name": "Extensions.SetEnabled(ext-test) reply",
+      "status": "INFO",
+      "detail": "[{\"code\": \"restart-required\", \"severity\": \"warning\", \"path\": \"extensions.disabled\", \"message\": \"restart to apply this change\"}]"
+    },
+    {
+      "name": "Extensions.SetEnabled(ext-test) succeeds with restart warning or saved",
+      "status": "PASS",
+      "detail": "[{\"code\": \"restart-required\", \"severity\": \"warning\", \"path\": \"extensions.disabled\", \"message\": \"restart to apply this change\"}]"
+    },
+    {
+      "name": "Root.Save",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "Root.Revert",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "Root.Reload",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "Settings.Set global speech.rate=71",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "Settings.Reset global speech.rate",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "Settings.Set profile:firefox-test speech.rate=61",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "Profiles.Create",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "Profiles.Rename",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "Profiles.Delete",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "Profiles.SetEnabled",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "Profiles.SetPin",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "Commands.Bind",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "Commands.Unbind",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "all write paths were live (no pending Unavailable); file diff check moved to GUI/S-3 checks",
+      "status": "INFO",
+      "detail": "changed=['gorca/gorca.toml.bak-v4', 'gorca/gorca.toml', 'gorca/gorca.toml.lock']"
+    },
+    {
+      "name": "pre-validation: Set invalid target -> diag parse",
+      "status": "PASS",
+      "detail": "[{\"code\": \"parse\", \"severity\": \"error\", \"path\": \"bogus\", \"message\": \"the value could not be parsed\"}]"
+    },
+    {
+      "name": "pre-validation: Set unknown key -> diag unknown-key",
+      "status": "PASS",
+      "detail": "[{\"code\": \"unknown-key\", \"severity\": \"error\", \"path\": \"no.such.key\", \"message\": \"unknown setting\"}]"
+    },
+    {
+      "name": "pre-validation: Set wrong type -> diag wrong-type",
+      "status": "PASS",
+      "detail": "[{\"code\": \"wrong-type\", \"severity\": \"error\", \"path\": \"speech.rate\", \"message\": \"the value does not fit the setting\"}]"
+    },
+    {
+      "name": "pre-validation: Set out of range -> diag range",
+      "status": "PASS",
+      "detail": "[{\"code\": \"range\", \"severity\": \"error\", \"path\": \"speech.rate\", \"message\": \"the value is out of range\"}]"
+    },
+    {
+      "name": "pre-validation: Set base key on profile -> diag forbidden-layer",
+      "status": "FAIL",
+      "detail": "[{\"code\": \"not-found\", \"severity\": \"error\", \"path\": \"keyboard.preset\", \"message\": \"not found\"}]"
+    },
+    {
+      "name": "pre-validation: Set volume below floor on profile -> diag volume-floor",
+      "status": "FAIL",
+      "detail": "[{\"code\": \"not-found\", \"severity\": \"error\", \"path\": \"speech.volume\", \"message\": \"not found\"}]"
+    },
+    {
+      "name": "pre-validation: Reset unknown key -> diag unknown-key",
+      "status": "PASS",
+      "detail": "[{\"code\": \"unknown-key\", \"severity\": \"error\", \"path\": \"no.such.key\", \"message\": \"unknown setting\"}]"
+    },
+    {
+      "name": "pre-validation: Profiles.Rename unknown -> diag not-found",
+      "status": "PASS",
+      "detail": "[{\"code\": \"not-found\", \"severity\": \"error\", \"path\": \"nope\", \"message\": \"not found\"}]"
+    },
+    {
+      "name": "pre-validation: Profiles.Delete unknown -> diag not-found",
+      "status": "PASS",
+      "detail": "[{\"code\": \"not-found\", \"severity\": \"error\", \"path\": \"nope\", \"message\": \"not found\"}]"
+    },
+    {
+      "name": "pre-validation: Profiles.SetEnabled unknown -> diag not-found",
+      "status": "PASS",
+      "detail": "[{\"code\": \"not-found\", \"severity\": \"error\", \"path\": \"nope\", \"message\": \"not found\"}]"
+    },
+    {
+      "name": "pre-validation: Profiles.SetPin unknown profile -> diag not-found",
+      "status": "PASS",
+      "detail": "[{\"code\": \"not-found\", \"severity\": \"error\", \"path\": \"firefox\", \"message\": \"not found\"}]"
+    },
+    {
+      "name": "pre-validation: Commands.Bind bad chord -> diag bad-chord",
+      "status": "PASS",
+      "detail": "[{\"code\": \"bad-chord\", \"severity\": \"error\", \"path\": \"bogus+a\", \"message\": \"invalid chord\"}]"
+    },
+    {
+      "name": "pre-validation: Commands.Unbind bad context -> diag bad-chord",
+      "status": "PASS",
+      "detail": "[{\"code\": \"bad-chord\", \"severity\": \"error\", \"path\": \"gorca+a\", \"message\": \"invalid chord\"}]"
+    },
+    {
+      "name": "pre-validation: Speech.PlayCue unknown -> diag not-found",
+      "status": "PASS",
+      "detail": "[{\"code\": \"not-found\", \"severity\": \"error\", \"path\": \"no-such-cue\", \"message\": \"not found\"}]"
+    },
+    {
+      "name": "Profiles.Create bad trigger -> bad-trigger diagnostic",
+      "status": "PASS",
+      "detail": "[{\"code\": \"bad-trigger\", \"severity\": \"error\", \"path\": \"profile\", \"message\": \"invalid trigger\"}]"
+    },
+    {
+      "name": "Commands.Bind valid chord/cmd accepted by pre-validation",
+      "status": "FAIL",
+      "detail": "[{\"code\": \"save-pending\", \"severity\": \"error\", \"path\": \"gorca+alt+9\", \"message\": \"save or revert settings first\"}]"
+    },
+    {
+      "name": "Root.Diagnostics writes a bundle",
+      "status": "PASS",
+      "detail": "path=/tmp/gorca-h.WfgT9E/state/gorca/diag/gorca-diagnostics-20261219T131800Z.tar.zst diags=[]"
+    },
+    {
+      "name": "diagnostics bundle contains config/counters/manifest",
+      "status": "PASS",
+      "detail": "['manifest.toml', 'config/gorca.toml', 'config/keymap.toml', 'versions.toml', 'state/session.toml', 'state/counters.toml', 'extensions.toml', 'journal/gorca.log']"
+    },
+    {
+      "name": "diagnostics bundle redacts HOME and credential-looking text",
+      "status": "PASS",
+      "detail": "home_in_config=False hunter2_in=False secret_marks=1 head='# e2e-home: ~\\n# password = <secret>\\n# e2e fixture (private session only)\\nschema '"
+    },
+    {
+      "name": "rate limiter returns Error.Busy on GetSchema flood",
+      "status": "PASS",
+      "detail": "ok=24 errors=11 first=[('Busy', 'org.gorca.Control1.Error.Busy'), ('Busy', 'org.gorca.Control1.Error.Busy')]"
+    },
+    {
+      "name": "external config edit is reloaded live (rate 70 -> 71)",
+      "status": "PASS",
+      "detail": "signals=[('Changed', ['settings', 'profiles', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'commands', 'extensions'])] log=INFO gorca_daemon::control: control1: serving name=\"org.gorca.Control1\" path=\"/org/gorca/Control1\"\n2026-12-19T13:18:00.149557Z  INFO gorca_daemon: gorca started workers=16 speech=Ssip topology=\"single\" safe_mode=false\n2026-12-19T13:18:00.179692Z  INFO gorca_connector_atspi::connector: atspi connector running\n2026-12-19T13:18:00.286188Z  WARN gorca_daemon: speech backend changed notice=Unavailable\n"
+    },
+    {
+      "name": "real daemon emits Changed('settings') on config reload",
+      "status": "PASS",
+      "detail": "signals=[('Changed', ['settings', 'profiles', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'commands', 'extensions'])]"
+    },
+    {
+      "name": "Dirty stays empty after external reload",
+      "status": "PASS",
+      "detail": "({},)"
+    },
+    {
+      "name": "SetSafeMode(true) returns restart-required warning",
+      "status": "PASS",
+      "detail": "[{\"code\": \"restart-required\", \"severity\": \"warning\", \"path\": \"\", \"message\": \"restart to apply this change\"}]"
+    },
+    {
+      "name": "SetSafeMode(true) persists safe_mode=true in session.toml",
+      "status": "PASS",
+      "detail": "schema = 1\nboot_id = \"43c141f1-db33-45d7-a409-77afb5cec2fe\"\nphase = \"running\"\nstart_unix_ms = 1797686280115\nsafe_mode = true\nfailures = []\n"
+    },
+    {
+      "name": "SafeMode property stays false before restart",
+      "status": "PASS",
+      "detail": "False"
+    },
+    {
+      "name": "Root.Restart replies before exiting",
+      "status": "PASS",
+      "detail": "([],)"
+    },
+    {
+      "name": "Root.Restart exits the unitless daemon (exit 75)",
+      "status": "PASS",
+      "detail": "exit=75"
+    },
+    {
+      "name": "session.toml keeps safe_mode=true after clean Restart exit (BUG-2)",
+      "status": "PASS",
+      "detail": "schema = 1\nboot_id = \"43c141f1-db33-45d7-a409-77afb5cec2fe\"\nphase = \"stopped\"\nstart_unix_ms = 1797686280115\nsafe_mode = true\nfailures = []\n"
+    },
+    {
+      "name": "restarted daemon without --safe-mode reports SafeMode=true from marker (BUG-2)",
+      "status": "PASS",
+      "detail": "SafeMode=True marker=schema = 1\nboot_id = \"43c141f1-db33-45d7-a409-77afb5cec2fe\"\nphase = \"running\"\nstart_unix_ms = 1797686285864\nsafe_mode = true\nfailures = []\n"
+    },
+    {
+      "name": "daemon started with --safe-mode reports SafeMode=true",
+      "status": "PASS",
+      "detail": "SafeMode=True"
+    },
+    {
+      "name": "safe mode refuses profile Set with Error.Unavailable('safe mode')",
+      "status": "PASS",
+      "detail": "('Unavailable', 'org.gorca.Control1.Error.Unavailable', 'safe mode')"
+    },
+    {
+      "name": "safe mode refuses Profiles.Create with Error.Unavailable('safe mode')",
+      "status": "PASS",
+      "detail": "('Unavailable', 'org.gorca.Control1.Error.Unavailable', 'safe mode')"
+    },
+    {
+      "name": "safe mode refuses Commands.Bind with Error.Unavailable('safe mode')",
+      "status": "PASS",
+      "detail": "('Unavailable', 'org.gorca.Control1.Error.Unavailable', 'safe mode')"
+    },
+    {
+      "name": "SetSafeMode(false) warning",
+      "status": "PASS",
+      "detail": "[{\"code\": \"restart-required\", \"severity\": \"warning\", \"path\": \"\", \"message\": \"restart to apply this change\"}]"
+    },
+    {
+      "name": "SetSafeMode(false) clears safe_mode marker",
+      "status": "PASS",
+      "detail": "schema = 1\nboot_id = \"43c141f1-db33-45d7-a409-77afb5cec2fe\"\nphase = \"running\"\nstart_unix_ms = 1797686286780\nsafe_mode = false\nfailures = []\n"
+    }
+  ],
+  "summary": {}
+}

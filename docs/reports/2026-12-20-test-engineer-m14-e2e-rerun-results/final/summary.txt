@@ -1,0 +1,13 @@
+activation               PASS=  7 FAIL=  0 BLOCKED=  0 INFO=  2
+file-dialog-probe        PASS=  1 FAIL=  0 BLOCKED=  1 INFO=  2
+gui-keyboard             PASS= 16 FAIL=  0 BLOCKED=  0 INFO=  0
+gui-render               PASS= 15 FAIL=  0 BLOCKED=  0 INFO=  0
+gui-ru                   PASS= 15 FAIL=  0 BLOCKED=  0 INFO=  0
+gui-safemode             PASS= 10 FAIL=  0 BLOCKED=  0 INFO=  2
+gui-unavailable-retry    PASS=  6 FAIL=  0 BLOCKED=  0 INFO=  0
+protocol                 PASS=174 FAIL=  4 BLOCKED=  0 INFO=  8
+  FAIL S-4 profile dictionary write refuses with save-pending while profile is dirty (BUG-7): dirty={'profile:firefox-test': ['speech.rate']} reply=(2, []) profile_written=True
+  FAIL S-3 Root.Save immediately after a content edit completes without dropping the reply (BUG-5): bind=ok save=err reply=('Unavailable', 'org.gorca.Control1.Error.Unavailable', 'the reader dropped the control reply') dirty={'global': ['speech.rate']}
+  FAIL S-3 Profiles.Create + Save writes the new profile file (BUG-8): create=('new-app-4a7db176', []) listed=True save=([],) path=/tmp/gorca-h.7nMVni/cfg/gorca/profiles/new-app-4a7db176.toml file_exists=False text=''
+  FAIL S-5 viewer stream stays open between utterances (BUG-6): rows=[{'v': 1, 't': 1797687355934, 'type': 'speak', 'id': 1, 'epoch': 0, 'prio': 'notification', 'lang': '', 'text': 'viewer hello'}, {'type': 'closed', 'reason': 'overflow'}] closed={'type': 'closed'
+TOTAL PASS=244 FAIL=4 BLOCKED=1 INFO=14

@@ -1,0 +1,50 @@
+=== SELF ===
+[SELF]   PASS restart_after_exit70 starts=2 gap=0.200s
+[SELF]   PASS sigkill_prevents_restart_runs_fallback starts=1 state=fallback
+[SELF]   PASS start_limit_3_then_fallback starts=3
+[SELF]   PASS exit75_restarts_without_fallback starts=2 fb=False
+[SELF]   PASS exit75_at_start_limit_without_reset_falls_back starts=3 (systemd 257 verified behavior)
+[SELF]   PASS exit75_at_start_limit_with_reset_failed_restarts starts=4 syslog='1797637155.768026145 --user reset-failed gorca.service'
+[SELF]   PASS clean_sigterm_no_restart_no_fallback starts=1 rc=0
+[SELF]   PASS stopping_notify_sent 
+[SELF]   PASS notify_ready_and_watchdog_captured lines=5 starts=1
+[SELF]   PASS watchdog_fires_without_watchdog_pings exits=[(-6, 6), (-6, 6), (-6, 6)]
+[SELF]   PASS start_timeout_without_ready 
+[SELF]   PASS fallback_script_announces_once_and_execs_stub owned=True owner_ok=True spd=['spd-say -w -- gorca stopped after repeated crashes; starting Orca'] notify=1 spoke=True alive=True
+[SELF]   PASS fallback_stub_never_uses_replace 
+[SELF]   PASS fallback_stub_clean_sigterm rc=0
+[SELF]   PASS fallback_missing_reader_speaks_and_exits1 rc=1
+RESULT SELF PASS: 15/15 self checks passed
+SUMMARY 1 passed, 0 failed, 0 skipped (results in <repo>/docs/reports/2026-12-19-reviewer-m11-probes/harness-recheck)
+results: <repo>/docs/reports/2026-12-19-reviewer-m11-probes/harness-recheck
+rc=0
+=== H1 ===
+[H1]   segv #0: restart speech 0.256s rc=-11 sig=11
+[H1]   panic #100: restart speech 0.258s rc=70 sig=None
+RESULT H1 PASS: 2 restarts, worst restart speech 0.258s (ceiling 2 s)
+SUMMARY 1 passed, 0 failed, 0 skipped (results in <repo>/docs/reports/2026-12-19-reviewer-m11-probes/harness-recheck)
+results: <repo>/docs/reports/2026-12-19-reviewer-m11-probes/harness-recheck
+rc=0
+=== H6 ===
+[H6]   PASS safe_mode_record record={'schema': 1, 'boot_id': '43c141f1-db33-45d7-a409-77afb5cec2fe', 'phase': 'running', 'start_unix_ms': 1797637166828, 'safe_mode': True, 'failures': [1797637165536, 1797637166182]}
+[H6]   PASS safe_mode_announced_once safe_mode_speaks=1 speaks=['gorca restarted', 'gorca started in safe mode: extensions and add-ons are off. Press gorca control shift D or run gorca safe-mode off to leave']
+[H6]   PASS clean_stop_keeps_safe_mode record={'schema': 1, 'boot_id': '43c141f1-db33-45d7-a409-77afb5cec2fe', 'phase': 'stopped', 'start_unix_ms': 1797637166828, 'safe_mode': True, 'failures': [1797637165536, 1797637166182]}
+[H6]   PASS sticky_safe_mode_clean_restart record={'schema': 1, 'boot_id': '43c141f1-db33-45d7-a409-77afb5cec2fe', 'phase': 'running', 'start_unix_ms': 1797637167425, 'safe_mode': True, 'failures': [1797637165536, 1797637166182]} speaks=['gorca started in safe mode: extensions and add-ons are off. Press gorca control shift D or run gorca safe-mode off to leave']
+[H6]   PASS cli_safe_mode_off_clears_flag rc=0 out='safe mode: off\nrestarting gorca.service' record={'schema': 1, 'boot_id': '43c141f1-db33-45d7-a409-77afb5cec2fe', 'phase': 'stopped', 'start_unix_ms': 1797637167425, 'safe_mode': False, 'failures': []}
+[H6]   PASS cli_leave_resets_start_limit rc=0 out='safe mode: off\nrestarting gorca.service' systemctl=['--user is-active --quiet gorca.service', '--user reset-failed gorca.service', '--user restart gorca.service']
+[H6]   PASS cli_leave_reset_failure_not_masked rc=1 out='safe mode: off\ngorca: systemctl --user reset-failed gorca.service failed' systemctl=['--user is-active --quiet gorca.service', '--user reset-failed gorca.service']
+[H6]   PASS cli_leave_restart_failure_not_masked rc=1 out='safe mode: off\ngorca: systemctl --user restart gorca.service failed' systemctl=['--user is-active --quiet gorca.service', '--user reset-failed gorca.service', '--user restart gorca.service']
+[H6]   PASS normal_start_after_leaving_safe_mode record={'schema': 1, 'boot_id': '43c141f1-db33-45d7-a409-77afb5cec2fe', 'phase': 'running', 'start_unix_ms': 1797637167969, 'safe_mode': False, 'failures': []}
+[H6]   PASS forced_flag_one_run_safe_mode speaks=['gorca started in safe mode: extensions and add-ons are off. Press gorca control shift D or run gorca safe-mode off to leave'] rec={'schema': 1, 'boot_id': '43c141f1-db33-45d7-a409-77afb5cec2fe', 'phase': 'running', 'start_unix_ms': 1797637168465, 'safe_mode': False, 'failures': []} after={'schema': 1, 'boot_id': '43c141f1-db33-45d7-a409-77afb5cec2fe', 'phase': 'stopped', 'start_unix_ms': 1797637168465, 'safe_mode': False, 'failures': []}
+[H6]   PASS forced_env_one_run_safe_mode speaks=['gorca started in safe mode: extensions and add-ons are off. Press gorca control shift D or run gorca safe-mode off to leave'] rec={'schema': 1, 'boot_id': '43c141f1-db33-45d7-a409-77afb5cec2fe', 'phase': 'running', 'start_unix_ms': 1797637168963, 'safe_mode': False, 'failures': []} after={'schema': 1, 'boot_id': '43c141f1-db33-45d7-a409-77afb5cec2fe', 'phase': 'stopped', 'start_unix_ms': 1797637168963, 'safe_mode': False, 'failures': []}
+[H6]   PASS in_daemon_leave_resets_start_limit grabbed=True rc=75 systemctl=['--user reset-failed gorca.service'] speaks=['gorca started in safe mode: extensions and add-ons are off. Press gorca control shift D or run gorca safe-mode off to leave', 'leaving safe mode, restarting'] rec={'schema': 1, 'boot_id': '43c141f1-db33-45d7-a409-77afb5cec2fe', 'phase': 'stopped', 'start_unix_ms': 1797637169529, 'safe_mode': False, 'failures': []}
+RESULT H6 PASS: safe-mode cycle, sticky flag, CLI and in-daemon leave (reset-failed + exit 75), forced one-run modes green
+SUMMARY 1 passed, 0 failed, 0 skipped (results in <repo>/docs/reports/2026-12-19-reviewer-m11-probes/harness-recheck)
+results: <repo>/docs/reports/2026-12-19-reviewer-m11-probes/harness-recheck
+rc=0
+=== H9 ===
+[H9]   reports=10 modes_ok=True sizes_ok=True
+RESULT H9 PASS: 12 crashes -> newest 10 reports kept, 0600, <=64 KiB
+SUMMARY 1 passed, 0 failed, 0 skipped (results in <repo>/docs/reports/2026-12-19-reviewer-m11-probes/harness-recheck)
+results: <repo>/docs/reports/2026-12-19-reviewer-m11-probes/harness-recheck
+rc=0
