@@ -1,0 +1,51 @@
+{"ev": "found", "shell": "zsh", "bus_name": ":1.13", "path": "/org/a11y/atspi/accessible/57", "t": 1814.55}
+{"ev": "snapshot", "name": "idle", "text": "zsh-ohmy-pro ➜ \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 15, "count": 47, "chars": 45, "rtt_ms": 0.76, "t": 3315.5}
+{"ev": "key", "name": "home", "evdev": [102], "keysym": 65360, "unichar": 0, "t": 4318.84}
+{"ev": "snapshot", "name": "focused", "text": "zsh-ohmy-pro ➜ \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 15, "count": 47, "chars": 45, "rtt_ms": 1.47, "t": 5071.81}
+{"ev": "marker", "name": "start", "t": 5071.89}
+{"ev": "marker", "name": "type", "t": 5071.91}
+{"ev": "key", "name": "e", "evdev": [18], "keysym": null, "unichar": 101, "t": 5071.92}
+{"ev": "text-changed", "kind": "insert", "off": 15, "len": 1, "text": "e", "text_chars": 1, "t": 5078.53}
+{"ev": "caret", "off": 16, "t": 5078.61}
+{"ev": "key", "name": "c", "evdev": [46], "keysym": null, "unichar": 99, "t": 5153.92}
+{"ev": "text-changed", "kind": "insert", "off": 16, "len": 1, "text": "c", "text_chars": 1, "t": 5160.53}
+{"ev": "caret", "off": 17, "t": 5160.61}
+{"ev": "key", "name": "h", "evdev": [35], "keysym": null, "unichar": 104, "t": 5235.06}
+{"ev": "text-changed", "kind": "insert", "off": 17, "len": 1, "text": "h", "text_chars": 1, "t": 5239.67}
+{"ev": "caret", "off": 18, "t": 5239.75}
+{"ev": "key", "name": "o", "evdev": [24], "keysym": null, "unichar": 111, "t": 5316.78}
+{"ev": "text-changed", "kind": "insert", "off": 18, "len": 1, "text": "o", "text_chars": 1, "t": 5321.41}
+{"ev": "caret", "off": 19, "t": 5321.49}
+{"ev": "key", "name": " ", "evdev": [57], "keysym": null, "unichar": 32, "t": 5398.91}
+{"ev": "text-changed", "kind": "insert", "off": 19, "len": 1, "text": " ", "text_chars": 1, "t": 5405.55}
+{"ev": "caret", "off": 20, "t": 5405.62}
+{"ev": "key", "name": "h", "evdev": [35], "keysym": null, "unichar": 104, "t": 5480.08}
+{"ev": "text-changed", "kind": "insert", "off": 20, "len": 1, "text": "h", "text_chars": 1, "t": 5484.71}
+{"ev": "caret", "off": 21, "t": 5484.81}
+{"ev": "key", "name": "i", "evdev": [23], "keysym": null, "unichar": 105, "t": 5560.88}
+{"ev": "text-changed", "kind": "insert", "off": 21, "len": 1, "text": "i", "text_chars": 1, "t": 5565.42}
+{"ev": "caret", "off": 22, "t": 5565.52}
+{"ev": "snapshot", "name": "typed", "text": "zsh-ohmy-pro ➜ echo hi\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 22, "count": 54, "chars": 52, "rtt_ms": 1.17, "t": 5944.71}
+{"ev": "marker", "name": "enter", "t": 5944.79}
+{"ev": "key", "name": "enter", "evdev": [28], "keysym": 65293, "unichar": 0, "t": 5944.8}
+{"ev": "text-changed", "kind": "insert", "off": 23, "len": 2, "text": "hi", "text_chars": 2, "t": 5949.29}
+{"ev": "caret", "off": 26, "t": 5949.37}
+{"ev": "text-changed", "kind": "insert", "off": 26, "len": 15, "text": "zsh-ohmy-pro ➜ ", "text_chars": 15, "t": 5951.68}
+{"ev": "caret", "off": 41, "t": 5951.74}
+{"ev": "snapshot", "name": "entered", "text": "zsh-ohmy-pro ➜ echo hi\nhi\nzsh-ohmy-pro ➜ \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 41, "count": 73, "chars": 69, "rtt_ms": 1.38, "t": 6746.31}
+{"ev": "marker", "name": "up", "t": 6746.39}
+{"ev": "key", "name": "up", "evdev": [103], "keysym": 65362, "unichar": 0, "t": 6746.41}
+{"ev": "text-changed", "kind": "insert", "off": 41, "len": 7, "text": "echo hi", "text_chars": 7, "t": 6753.26}
+{"ev": "caret", "off": 48, "t": 6753.37}
+{"ev": "snapshot", "name": "up", "text": "zsh-ohmy-pro ➜ echo hi\nhi\nzsh-ohmy-pro ➜ echo hi\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 48, "count": 80, "chars": 76, "rtt_ms": 1.29, "t": 7248.83}
+{"ev": "marker", "name": "edit", "t": 7248.9}
+{"ev": "key", "name": "x", "evdev": [45], "keysym": null, "unichar": 120, "t": 7248.91}
+{"ev": "text-changed", "kind": "insert", "off": 48, "len": 1, "text": "x", "text_chars": 1, "t": 7253.24}
+{"ev": "caret", "off": 49, "t": 7253.31}
+{"ev": "snapshot", "name": "typed_x", "text": "zsh-ohmy-pro ➜ echo hi\nhi\nzsh-ohmy-pro ➜ echo hix\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 49, "count": 81, "chars": 77, "rtt_ms": 1.78, "t": 7551.83}
+{"ev": "marker", "name": "backspace", "t": 7551.9}
+{"ev": "key", "name": "backspace", "evdev": [14], "keysym": 65288, "unichar": 0, "t": 7551.92}
+{"ev": "text-changed", "kind": "delete", "off": 48, "len": 1, "text": "x", "text_chars": 1, "t": 7556.34}
+{"ev": "text-changed", "kind": "insert", "off": 48, "len": 1, "text": " ", "text_chars": 1, "t": 7556.42}
+{"ev": "caret", "off": 48, "t": 7556.46}
+{"ev": "snapshot", "name": "erased", "text": "zsh-ohmy-pro ➜ echo hi\nhi\nzsh-ohmy-pro ➜ echo hi \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 48, "count": 81, "chars": 77, "rtt_ms": 0.97, "t": 7853.49}

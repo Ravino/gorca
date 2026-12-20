@@ -1,0 +1,89 @@
+{"ev": "found", "shell": "zsh", "bus_name": ":1.10", "path": "/org/a11y/atspi/accessible/57", "t": 1820.2}
+{"ev": "snapshot", "name": "idle", "text": "user.tester.name@1:/tmp/m16w/zsh-prompt-r %                                                 [12:34]\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 44, "count": 129, "chars": 129, "rtt_ms": 1.1, "t": 3322.42}
+{"ev": "key", "name": "home", "evdev": [102], "keysym": 65360, "unichar": 0, "t": 4324.09}
+{"ev": "snapshot", "name": "focused", "text": "user.tester.name@1:/tmp/m16w/zsh-prompt-r %                                                 [12:34]\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 44, "count": 129, "chars": 129, "rtt_ms": 1.32, "t": 5077.57}
+{"ev": "marker", "name": "start", "t": 5077.64}
+{"ev": "marker", "name": "type", "t": 5077.66}
+{"ev": "key", "name": "e", "evdev": [18], "keysym": null, "unichar": 101, "t": 5077.67}
+{"ev": "text-changed", "kind": "delete", "off": 44, "len": 1, "text": " ", "text_chars": 1, "t": 5084.16}
+{"ev": "text-changed", "kind": "insert", "off": 44, "len": 1, "text": "e", "text_chars": 1, "t": 5084.27}
+{"ev": "caret", "off": 45, "t": 5084.32}
+{"ev": "key", "name": "c", "evdev": [46], "keysym": null, "unichar": 99, "t": 5159.05}
+{"ev": "text-changed", "kind": "delete", "off": 45, "len": 1, "text": " ", "text_chars": 1, "t": 5163.69}
+{"ev": "text-changed", "kind": "insert", "off": 45, "len": 1, "text": "c", "text_chars": 1, "t": 5163.76}
+{"ev": "caret", "off": 46, "t": 5163.79}
+{"ev": "key", "name": "h", "evdev": [35], "keysym": null, "unichar": 104, "t": 5239.61}
+{"ev": "text-changed", "kind": "delete", "off": 46, "len": 1, "text": " ", "text_chars": 1, "t": 5244.17}
+{"ev": "text-changed", "kind": "insert", "off": 46, "len": 1, "text": "h", "text_chars": 1, "t": 5244.24}
+{"ev": "caret", "off": 47, "t": 5244.28}
+{"ev": "key", "name": "o", "evdev": [24], "keysym": null, "unichar": 111, "t": 5321.85}
+{"ev": "text-changed", "kind": "delete", "off": 47, "len": 1, "text": " ", "text_chars": 1, "t": 5326.43}
+{"ev": "text-changed", "kind": "insert", "off": 47, "len": 1, "text": "o", "text_chars": 1, "t": 5326.5}
+{"ev": "caret", "off": 48, "t": 5326.53}
+{"ev": "key", "name": " ", "evdev": [57], "keysym": null, "unichar": 32, "t": 5403.37}
+{"ev": "caret", "off": 49, "t": 5407.82}
+{"ev": "key", "name": "h", "evdev": [35], "keysym": null, "unichar": 104, "t": 5484.22}
+{"ev": "text-changed", "kind": "delete", "off": 49, "len": 1, "text": " ", "text_chars": 1, "t": 5488.83}
+{"ev": "text-changed", "kind": "insert", "off": 49, "len": 1, "text": "h", "text_chars": 1, "t": 5488.9}
+{"ev": "caret", "off": 50, "t": 5488.95}
+{"ev": "key", "name": "i", "evdev": [23], "keysym": null, "unichar": 105, "t": 5566.01}
+{"ev": "text-changed", "kind": "delete", "off": 50, "len": 1, "text": " ", "text_chars": 1, "t": 5572.84}
+{"ev": "text-changed", "kind": "insert", "off": 50, "len": 1, "text": "i", "text_chars": 1, "t": 5572.93}
+{"ev": "caret", "off": 51, "t": 5572.97}
+{"ev": "snapshot", "name": "typed", "text": "user.tester.name@1:/tmp/m16w/zsh-prompt-r % echo hi                                         [12:34]\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 51, "count": 129, "chars": 129, "rtt_ms": 1.15, "t": 5949.41}
+{"ev": "marker", "name": "enter", "t": 5949.47}
+{"ev": "key", "name": "enter", "evdev": [28], "keysym": 65293, "unichar": 0, "t": 5949.49}
+{"ev": "text-changed", "kind": "delete", "off": 100, "len": 1, "text": "\n", "text_chars": 1, "t": 5956.04}
+{"ev": "text-changed", "kind": "insert", "off": 100, "len": 102, "text": "hi\nuser.tester.name@2:/tmp/m16w/zsh-prompt-r %                                                 [12:34]", "text_chars": 102, "t": 5956.12}
+{"ev": "caret", "off": 147, "t": 5956.17}
+{"ev": "snapshot", "name": "entered", "text": "user.tester.name@1:/tmp/m16w/zsh-prompt-r % echo hi                                         [12:34]\nhi\nuser.tester.name@2:/tmp/m16w/zsh-prompt-r %                                                 [12:34]\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 147, "count": 230, "chars": 230, "rtt_ms": 1.55, "t": 6751.41}
+{"ev": "marker", "name": "up", "t": 6751.49}
+{"ev": "key", "name": "up", "evdev": [103], "keysym": 65362, "unichar": 0, "t": 6751.5}
+{"ev": "text-changed", "kind": "delete", "off": 147, "len": 7, "text": "       ", "text_chars": 7, "t": 6757.94}
+{"ev": "text-changed", "kind": "insert", "off": 147, "len": 7, "text": "echo hi", "text_chars": 7, "t": 6758.01}
+{"ev": "caret", "off": 154, "t": 6758.04}
+{"ev": "snapshot", "name": "up", "text": "user.tester.name@1:/tmp/m16w/zsh-prompt-r % echo hi                                         [12:34]\nhi\nuser.tester.name@2:/tmp/m16w/zsh-prompt-r % echo hi                                         [12:34]\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 154, "count": 230, "chars": 230, "rtt_ms": 1.13, "t": 7252.81}
+{"ev": "marker", "name": "edit x", "t": 7252.88}
+{"ev": "key", "name": "x", "evdev": [45], "keysym": null, "unichar": 120, "t": 7252.89}
+{"ev": "text-changed", "kind": "delete", "off": 154, "len": 1, "text": " ", "text_chars": 1, "t": 7257.38}
+{"ev": "text-changed", "kind": "insert", "off": 154, "len": 1, "text": "x", "text_chars": 1, "t": 7257.45}
+{"ev": "caret", "off": 155, "t": 7257.49}
+{"ev": "snapshot", "name": "typed_x", "text": "user.tester.name@1:/tmp/m16w/zsh-prompt-r % echo hi                                         [12:34]\nhi\nuser.tester.name@2:/tmp/m16w/zsh-prompt-r % echo hix                                        [12:34]\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 155, "count": 230, "chars": 230, "rtt_ms": 0.64, "t": 7554.18}
+{"ev": "marker", "name": "backspace", "t": 7554.27}
+{"ev": "key", "name": "backspace", "evdev": [14], "keysym": 65288, "unichar": 0, "t": 7554.29}
+{"ev": "text-changed", "kind": "delete", "off": 154, "len": 1, "text": "x", "text_chars": 1, "t": 7558.69}
+{"ev": "text-changed", "kind": "insert", "off": 154, "len": 1, "text": " ", "text_chars": 1, "t": 7558.75}
+{"ev": "caret", "off": 154, "t": 7558.79}
+{"ev": "snapshot", "name": "erased", "text": "user.tester.name@1:/tmp/m16w/zsh-prompt-r % echo hi                                         [12:34]\nhi\nuser.tester.name@2:/tmp/m16w/zsh-prompt-r % echo hi                                         [12:34]\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 154, "count": 230, "chars": 230, "rtt_ms": 2.08, "t": 7858.23}
+{"ev": "marker", "name": "trailing space", "t": 7858.29}
+{"ev": "key", "name": "ctrl-u", "evdev": [29, 22], "keysym": null, "unichar": 0, "t": 7858.3}
+{"ev": "text-changed", "kind": "delete", "off": 147, "len": 7, "text": "echo hi", "text_chars": 7, "t": 7864.79}
+{"ev": "text-changed", "kind": "insert", "off": 147, "len": 7, "text": "       ", "text_chars": 7, "t": 7864.87}
+{"ev": "caret", "off": 147, "t": 7864.91}
+{"ev": "key", "name": "e", "evdev": [18], "keysym": null, "unichar": 101, "t": 8059.21}
+{"ev": "text-changed", "kind": "delete", "off": 147, "len": 1, "text": " ", "text_chars": 1, "t": 8063.72}
+{"ev": "text-changed", "kind": "insert", "off": 147, "len": 1, "text": "e", "text_chars": 1, "t": 8063.8}
+{"ev": "caret", "off": 148, "t": 8063.84}
+{"ev": "key", "name": "c", "evdev": [46], "keysym": null, "unichar": 99, "t": 8130.6}
+{"ev": "text-changed", "kind": "delete", "off": 148, "len": 1, "text": " ", "text_chars": 1, "t": 8135.05}
+{"ev": "text-changed", "kind": "insert", "off": 148, "len": 1, "text": "c", "text_chars": 1, "t": 8135.12}
+{"ev": "caret", "off": 149, "t": 8135.16}
+{"ev": "key", "name": "h", "evdev": [35], "keysym": null, "unichar": 104, "t": 8201.98}
+{"ev": "text-changed", "kind": "delete", "off": 149, "len": 1, "text": " ", "text_chars": 1, "t": 8206.54}
+{"ev": "text-changed", "kind": "insert", "off": 149, "len": 1, "text": "h", "text_chars": 1, "t": 8206.63}
+{"ev": "caret", "off": 150, "t": 8206.67}
+{"ev": "key", "name": "o", "evdev": [24], "keysym": null, "unichar": 111, "t": 8273.28}
+{"ev": "text-changed", "kind": "delete", "off": 150, "len": 1, "text": " ", "text_chars": 1, "t": 8277.79}
+{"ev": "text-changed", "kind": "insert", "off": 150, "len": 1, "text": "o", "text_chars": 1, "t": 8277.89}
+{"ev": "caret", "off": 151, "t": 8277.94}
+{"ev": "key", "name": " ", "evdev": [57], "keysym": null, "unichar": 32, "t": 8344.96}
+{"ev": "caret", "off": 152, "t": 8349.47}
+{"ev": "key", "name": "a", "evdev": [30], "keysym": null, "unichar": 97, "t": 8416.27}
+{"ev": "text-changed", "kind": "delete", "off": 152, "len": 1, "text": " ", "text_chars": 1, "t": 8420.76}
+{"ev": "text-changed", "kind": "insert", "off": 152, "len": 1, "text": "a", "text_chars": 1, "t": 8420.85}
+{"ev": "caret", "off": 153, "t": 8420.89}
+{"ev": "key", "name": " ", "evdev": [57], "keysym": null, "unichar": 32, "t": 8488.43}
+{"ev": "caret", "off": 154, "t": 8493.0}
+{"ev": "key", "name": "left", "evdev": [105], "keysym": 65361, "unichar": 0, "t": 8559.63}
+{"ev": "caret", "off": 153, "t": 8566.17}
+{"ev": "snapshot", "name": "trailing_left", "text": "user.tester.name@1:/tmp/m16w/zsh-prompt-r % echo hi                                         [12:34]\nhi\nuser.tester.name@2:/tmp/m16w/zsh-prompt-r % echo a                                          [12:34]\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 153, "count": 230, "chars": 230, "rtt_ms": 1.3, "t": 8861.97}

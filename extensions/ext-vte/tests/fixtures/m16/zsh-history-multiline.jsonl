@@ -1,0 +1,203 @@
+{"ev": "found", "shell": "zsh", "bus_name": ":1.22", "path": "/org/a11y/atspi/accessible/57", "t": 1816.97}
+{"ev": "snapshot", "name": "idle", "text": "u@h % \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 6, "count": 36, "chars": 36, "rtt_ms": 1.47, "t": 3319.21}
+{"ev": "key", "name": "home", "evdev": [102], "keysym": 65360, "unichar": 0, "t": 4321.1}
+{"ev": "snapshot", "name": "focused", "text": "u@h % \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 6, "count": 36, "chars": 36, "rtt_ms": 2.03, "t": 5075.08}
+{"ev": "marker", "name": "start", "t": 5075.15}
+{"ev": "marker", "name": "type one", "t": 5075.17}
+{"ev": "key", "name": "e", "evdev": [18], "keysym": null, "unichar": 101, "t": 5075.18}
+{"ev": "text-changed", "kind": "insert", "off": 6, "len": 1, "text": "e", "text_chars": 1, "t": 5082.61}
+{"ev": "caret", "off": 7, "t": 5082.89}
+{"ev": "key", "name": "c", "evdev": [46], "keysym": null, "unichar": 99, "t": 5135.86}
+{"ev": "text-changed", "kind": "insert", "off": 7, "len": 1, "text": "c", "text_chars": 1, "t": 5142.48}
+{"ev": "caret", "off": 8, "t": 5142.57}
+{"ev": "key", "name": "h", "evdev": [35], "keysym": null, "unichar": 104, "t": 5197.87}
+{"ev": "text-changed", "kind": "insert", "off": 8, "len": 1, "text": "h", "text_chars": 1, "t": 5204.61}
+{"ev": "caret", "off": 9, "t": 5204.71}
+{"ev": "key", "name": "o", "evdev": [24], "keysym": null, "unichar": 111, "t": 5259.89}
+{"ev": "text-changed", "kind": "insert", "off": 9, "len": 1, "text": "o", "text_chars": 1, "t": 5264.37}
+{"ev": "caret", "off": 10, "t": 5264.44}
+{"ev": "key", "name": " ", "evdev": [57], "keysym": null, "unichar": 32, "t": 5320.75}
+{"ev": "text-changed", "kind": "insert", "off": 10, "len": 1, "text": " ", "text_chars": 1, "t": 5327.42}
+{"ev": "caret", "off": 11, "t": 5327.5}
+{"ev": "key", "name": "o", "evdev": [24], "keysym": null, "unichar": 111, "t": 5380.98}
+{"ev": "text-changed", "kind": "insert", "off": 11, "len": 1, "text": "o", "text_chars": 1, "t": 5387.82}
+{"ev": "caret", "off": 12, "t": 5387.92}
+{"ev": "key", "name": "n", "evdev": [49], "keysym": null, "unichar": 110, "t": 5441.11}
+{"ev": "text-changed", "kind": "insert", "off": 12, "len": 1, "text": "n", "text_chars": 1, "t": 5445.71}
+{"ev": "caret", "off": 13, "t": 5445.83}
+{"ev": "key", "name": "e", "evdev": [18], "keysym": null, "unichar": 101, "t": 5501.37}
+{"ev": "text-changed", "kind": "insert", "off": 13, "len": 1, "text": "e", "text_chars": 1, "t": 5506.0}
+{"ev": "caret", "off": 14, "t": 5506.07}
+{"ev": "marker", "name": "enter one", "t": 5562.85}
+{"ev": "key", "name": "enter", "evdev": [28], "keysym": 65293, "unichar": 0, "t": 5562.92}
+{"ev": "text-changed", "kind": "delete", "off": 15, "len": 1, "text": "\n", "text_chars": 1, "t": 5567.63}
+{"ev": "text-changed", "kind": "insert", "off": 15, "len": 10, "text": "one\nu@h % ", "text_chars": 10, "t": 5567.72}
+{"ev": "caret", "off": 25, "t": 5567.77}
+{"ev": "marker", "name": "type two", "t": 6365.05}
+{"ev": "key", "name": "e", "evdev": [18], "keysym": null, "unichar": 101, "t": 6365.17}
+{"ev": "text-changed", "kind": "insert", "off": 25, "len": 1, "text": "e", "text_chars": 1, "t": 6374.33}
+{"ev": "caret", "off": 26, "t": 6374.43}
+{"ev": "key", "name": "c", "evdev": [46], "keysym": null, "unichar": 99, "t": 6425.75}
+{"ev": "text-changed", "kind": "insert", "off": 26, "len": 1, "text": "c", "text_chars": 1, "t": 6432.74}
+{"ev": "caret", "off": 27, "t": 6432.85}
+{"ev": "key", "name": "h", "evdev": [35], "keysym": null, "unichar": 104, "t": 6486.44}
+{"ev": "text-changed", "kind": "insert", "off": 27, "len": 1, "text": "h", "text_chars": 1, "t": 6490.92}
+{"ev": "caret", "off": 28, "t": 6490.99}
+{"ev": "key", "name": "o", "evdev": [24], "keysym": null, "unichar": 111, "t": 6546.59}
+{"ev": "text-changed", "kind": "insert", "off": 28, "len": 1, "text": "o", "text_chars": 1, "t": 6551.2}
+{"ev": "caret", "off": 29, "t": 6551.3}
+{"ev": "key", "name": " ", "evdev": [57], "keysym": null, "unichar": 32, "t": 6607.82}
+{"ev": "text-changed", "kind": "insert", "off": 29, "len": 1, "text": " ", "text_chars": 1, "t": 6612.52}
+{"ev": "caret", "off": 30, "t": 6612.63}
+{"ev": "key", "name": "t", "evdev": [20], "keysym": null, "unichar": 116, "t": 6669.81}
+{"ev": "text-changed", "kind": "insert", "off": 30, "len": 1, "text": "t", "text_chars": 1, "t": 6672.27}
+{"ev": "caret", "off": 31, "t": 6672.37}
+{"ev": "key", "name": "w", "evdev": [17], "keysym": null, "unichar": 119, "t": 6730.71}
+{"ev": "text-changed", "kind": "insert", "off": 31, "len": 1, "text": "w", "text_chars": 1, "t": 6735.37}
+{"ev": "caret", "off": 32, "t": 6735.46}
+{"ev": "key", "name": "o", "evdev": [24], "keysym": null, "unichar": 111, "t": 6791.89}
+{"ev": "text-changed", "kind": "insert", "off": 32, "len": 1, "text": "o", "text_chars": 1, "t": 6796.53}
+{"ev": "caret", "off": 33, "t": 6796.63}
+{"ev": "marker", "name": "enter two", "t": 6854.17}
+{"ev": "key", "name": "enter", "evdev": [28], "keysym": 65293, "unichar": 0, "t": 6854.25}
+{"ev": "text-changed", "kind": "delete", "off": 34, "len": 1, "text": "\n", "text_chars": 1, "t": 6877.99}
+{"ev": "text-changed", "kind": "insert", "off": 34, "len": 10, "text": "two\nu@h % ", "text_chars": 10, "t": 6878.1}
+{"ev": "caret", "off": 44, "t": 6878.16}
+{"ev": "snapshot", "name": "after_two", "text": "u@h % echo one\none\nu@h % echo two\ntwo\nu@h % \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 44, "count": 70, "chars": 70, "rtt_ms": 1.2, "t": 7656.33}
+{"ev": "marker", "name": "up1", "t": 7656.4}
+{"ev": "key", "name": "up", "evdev": [103], "keysym": 65362, "unichar": 0, "t": 7656.41}
+{"ev": "text-changed", "kind": "insert", "off": 44, "len": 8, "text": "echo two", "text_chars": 8, "t": 7663.02}
+{"ev": "caret", "off": 52, "t": 7663.16}
+{"ev": "snapshot", "name": "up1", "text": "u@h % echo one\none\nu@h % echo two\ntwo\nu@h % echo two\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 52, "count": 78, "chars": 78, "rtt_ms": 1.27, "t": 8159.16}
+{"ev": "marker", "name": "up2", "t": 8159.26}
+{"ev": "key", "name": "up", "evdev": [103], "keysym": 65362, "unichar": 0, "t": 8159.27}
+{"ev": "text-changed", "kind": "delete", "off": 49, "len": 3, "text": "two", "text_chars": 3, "t": 8163.94}
+{"ev": "text-changed", "kind": "insert", "off": 49, "len": 3, "text": "one", "text_chars": 3, "t": 8164.04}
+{"ev": "snapshot", "name": "up2", "text": "u@h % echo one\none\nu@h % echo two\ntwo\nu@h % echo one\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 52, "count": 78, "chars": 78, "rtt_ms": 1.47, "t": 8661.26}
+{"ev": "marker", "name": "down", "t": 8661.35}
+{"ev": "key", "name": "down", "evdev": [108], "keysym": 65364, "unichar": 0, "t": 8661.37}
+{"ev": "text-changed", "kind": "delete", "off": 49, "len": 3, "text": "one", "text_chars": 3, "t": 8665.89}
+{"ev": "text-changed", "kind": "insert", "off": 49, "len": 3, "text": "two", "text_chars": 3, "t": 8666.0}
+{"ev": "snapshot", "name": "down", "text": "u@h % echo one\none\nu@h % echo two\ntwo\nu@h % echo two\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 52, "count": 78, "chars": 78, "rtt_ms": 1.56, "t": 9164.83}
+{"ev": "marker", "name": "ctrl-r", "t": 9164.89}
+{"ev": "key", "name": "ctrl-r", "evdev": [29, 19], "keysym": null, "unichar": 0, "t": 9164.9}
+{"ev": "text-changed", "kind": "insert", "off": 53, "len": 15, "text": "bck-i-search: _", "text_chars": 15, "t": 9171.53}
+{"ev": "snapshot", "name": "ctrl_r", "text": "u@h % echo one\none\nu@h % echo two\ntwo\nu@h % echo two\nbck-i-search: _\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 52, "count": 93, "chars": 93, "rtt_ms": 1.23, "t": 9768.04}
+{"ev": "marker", "name": "search type", "t": 9768.11}
+{"ev": "key", "name": "t", "evdev": [20], "keysym": null, "unichar": 116, "t": 9768.13}
+{"ev": "text-changed", "kind": "insert", "off": 67, "len": 1, "text": "t", "text_chars": 1, "t": 9789.95}
+{"ev": "caret", "off": 49, "t": 9790.08}
+{"ev": "key", "name": "w", "evdev": [17], "keysym": null, "unichar": 119, "t": 9869.57}
+{"ev": "text-changed", "kind": "insert", "off": 68, "len": 1, "text": "w", "text_chars": 1, "t": 9876.43}
+{"ev": "key", "name": "o", "evdev": [24], "keysym": null, "unichar": 111, "t": 9971.66}
+{"ev": "text-changed", "kind": "insert", "off": 69, "len": 1, "text": "o", "text_chars": 1, "t": 9978.52}
+{"ev": "snapshot", "name": "search_two", "text": "u@h % echo one\none\nu@h % echo two\ntwo\nu@h % echo two\nbck-i-search: two_\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 49, "count": 96, "chars": 96, "rtt_ms": 2.17, "t": 10376.32}
+{"ev": "marker", "name": "search enter", "t": 10376.41}
+{"ev": "key", "name": "enter", "evdev": [28], "keysym": 65293, "unichar": 0, "t": 10376.42}
+{"ev": "text-changed", "kind": "delete", "off": 53, "len": 18, "text": "bck-i-search: two_", "text_chars": 18, "t": 10383.1}
+{"ev": "text-changed", "kind": "delete", "off": 53, "len": 1, "text": "\n", "text_chars": 1, "t": 10385.52}
+{"ev": "text-changed", "kind": "insert", "off": 53, "len": 10, "text": "two\nu@h % ", "text_chars": 10, "t": 10385.59}
+{"ev": "caret", "off": 63, "t": 10385.64}
+{"ev": "snapshot", "name": "search_entered", "text": "u@h % echo one\none\nu@h % echo two\ntwo\nu@h % echo two\ntwo\nu@h % \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 63, "count": 87, "chars": 87, "rtt_ms": 1.65, "t": 11179.88}
+{"ev": "key", "name": "enter", "evdev": [28], "keysym": 65293, "unichar": 0, "t": 11180.0}
+{"ev": "text-changed", "kind": "insert", "off": 64, "len": 6, "text": "u@h % ", "text_chars": 6, "t": 11187.24}
+{"ev": "caret", "off": 70, "t": 11187.53}
+{"ev": "snapshot", "name": "search_ran", "text": "u@h % echo one\none\nu@h % echo two\ntwo\nu@h % echo two\ntwo\nu@h % \nu@h % \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 70, "count": 93, "chars": 93, "rtt_ms": 0.53, "t": 11980.78}
+{"ev": "marker", "name": "multiline quote", "t": 11980.88}
+{"ev": "key", "name": "e", "evdev": [18], "keysym": null, "unichar": 101, "t": 11980.91}
+{"ev": "text-changed", "kind": "insert", "off": 70, "len": 1, "text": "e", "text_chars": 1, "t": 11987.52}
+{"ev": "caret", "off": 71, "t": 11987.61}
+{"ev": "key", "name": "c", "evdev": [46], "keysym": null, "unichar": 99, "t": 12051.99}
+{"ev": "text-changed", "kind": "insert", "off": 71, "len": 1, "text": "c", "text_chars": 1, "t": 12056.51}
+{"ev": "caret", "off": 72, "t": 12056.59}
+{"ev": "key", "name": "h", "evdev": [35], "keysym": null, "unichar": 104, "t": 12123.36}
+{"ev": "text-changed", "kind": "insert", "off": 72, "len": 1, "text": "h", "text_chars": 1, "t": 12129.98}
+{"ev": "caret", "off": 73, "t": 12130.06}
+{"ev": "key", "name": "o", "evdev": [24], "keysym": null, "unichar": 111, "t": 12194.02}
+{"ev": "text-changed", "kind": "insert", "off": 73, "len": 1, "text": "o", "text_chars": 1, "t": 12200.83}
+{"ev": "caret", "off": 74, "t": 12200.93}
+{"ev": "key", "name": " ", "evdev": [57], "keysym": null, "unichar": 32, "t": 12265.16}
+{"ev": "text-changed", "kind": "insert", "off": 74, "len": 1, "text": " ", "text_chars": 1, "t": 12269.83}
+{"ev": "caret", "off": 75, "t": 12269.93}
+{"ev": "key", "kind": "text", "text": "\"", "keysym": 34, "unichar": 34, "t": 12335.43}
+{"ev": "text-changed", "kind": "insert", "off": 75, "len": 1, "text": "\"", "text_chars": 1, "t": 12339.99}
+{"ev": "caret", "off": 76, "t": 12340.09}
+{"ev": "key", "name": "f", "evdev": [33], "keysym": null, "unichar": 102, "t": 12406.7}
+{"ev": "text-changed", "kind": "insert", "off": 76, "len": 1, "text": "f", "text_chars": 1, "t": 12411.32}
+{"ev": "caret", "off": 77, "t": 12411.43}
+{"ev": "key", "name": "o", "evdev": [24], "keysym": null, "unichar": 111, "t": 12476.86}
+{"ev": "text-changed", "kind": "insert", "off": 77, "len": 1, "text": "o", "text_chars": 1, "t": 12481.47}
+{"ev": "caret", "off": 78, "t": 12481.53}
+{"ev": "key", "name": "o", "evdev": [24], "keysym": null, "unichar": 111, "t": 12549.04}
+{"ev": "text-changed", "kind": "insert", "off": 78, "len": 1, "text": "o", "text_chars": 1, "t": 12553.63}
+{"ev": "caret", "off": 79, "t": 12553.74}
+{"ev": "key", "name": "enter", "evdev": [28], "keysym": 65293, "unichar": 0, "t": 12619.35}
+{"ev": "text-changed", "kind": "insert", "off": 80, "len": 8, "text": "dquote> ", "text_chars": 8, "t": 12624.03}
+{"ev": "caret", "off": 88, "t": 12624.11}
+{"ev": "snapshot", "name": "cont", "text": "u@h % echo one\none\nu@h % echo two\ntwo\nu@h % echo two\ntwo\nu@h % \nu@h % echo \"foo\ndquote> \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 88, "count": 110, "chars": 110, "rtt_ms": 1.06, "t": 13121.3}
+{"ev": "marker", "name": "multiline second", "t": 13121.37}
+{"ev": "key", "name": "b", "evdev": [48], "keysym": null, "unichar": 98, "t": 13121.39}
+{"ev": "text-changed", "kind": "insert", "off": 88, "len": 1, "text": "b", "text_chars": 1, "t": 13125.91}
+{"ev": "caret", "off": 89, "t": 13126.0}
+{"ev": "key", "name": "a", "evdev": [30], "keysym": null, "unichar": 97, "t": 13192.39}
+{"ev": "text-changed", "kind": "insert", "off": 89, "len": 1, "text": "a", "text_chars": 1, "t": 13196.9}
+{"ev": "caret", "off": 90, "t": 13196.99}
+{"ev": "key", "name": "r", "evdev": [19], "keysym": null, "unichar": 114, "t": 13264.02}
+{"ev": "text-changed", "kind": "insert", "off": 90, "len": 1, "text": "r", "text_chars": 1, "t": 13268.55}
+{"ev": "caret", "off": 91, "t": 13268.62}
+{"ev": "key", "kind": "text", "text": "\"", "keysym": 34, "unichar": 34, "t": 13334.26}
+{"ev": "text-changed", "kind": "insert", "off": 91, "len": 1, "text": "\"", "text_chars": 1, "t": 13338.96}
+{"ev": "caret", "off": 92, "t": 13339.04}
+{"ev": "key", "name": "enter", "evdev": [28], "keysym": 65293, "unichar": 0, "t": 13406.15}
+{"ev": "text-changed", "kind": "delete", "off": 93, "len": 2, "text": "\n\n", "text_chars": 2, "t": 13410.96}
+{"ev": "text-changed", "kind": "insert", "off": 93, "len": 14, "text": "foo\nbar\nu@h % ", "text_chars": 14, "t": 13411.04}
+{"ev": "caret", "off": 107, "t": 13411.09}
+{"ev": "snapshot", "name": "ml_out", "text": "u@h % echo one\none\nu@h % echo two\ntwo\nu@h % echo two\ntwo\nu@h % \nu@h % echo \"foo\ndquote> bar\"\nfoo\nbar\nu@h % \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 107, "count": 126, "chars": 126, "rtt_ms": 1.33, "t": 14208.58}
+{"ev": "marker", "name": "multiline up", "t": 14208.65}
+{"ev": "key", "name": "up", "evdev": [103], "keysym": 65362, "unichar": 0, "t": 14208.67}
+{"ev": "text-changed", "kind": "delete", "off": 107, "len": 1, "text": "\n", "text_chars": 1, "t": 14213.39}
+{"ev": "text-changed", "kind": "insert", "off": 107, "len": 14, "text": "echo \"foo\nbar\"", "text_chars": 14, "t": 14213.51}
+{"ev": "caret", "off": 121, "t": 14213.58}
+{"ev": "snapshot", "name": "ml_up", "text": "u@h % echo one\none\nu@h % echo two\ntwo\nu@h % echo two\ntwo\nu@h % \nu@h % echo \"foo\ndquote> bar\"\nfoo\nbar\nu@h % echo \"foo\nbar\"\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 121, "count": 139, "chars": 139, "rtt_ms": 1.93, "t": 14710.98}
+{"ev": "marker", "name": "multiline esc", "t": 14711.05}
+{"ev": "key", "name": "ctrl-c", "evdev": [29, 46], "keysym": null, "unichar": 0, "t": 14711.07}
+{"ev": "text-changed", "kind": "insert", "off": 122, "len": 6, "text": "u@h % ", "text_chars": 6, "t": 14717.86}
+{"ev": "caret", "off": 128, "t": 14717.99}
+{"ev": "snapshot", "name": "ml_cancelled", "text": "u@h % echo one\none\nu@h % echo two\ntwo\nu@h % echo two\ntwo\nu@h % \nu@h % echo \"foo\ndquote> bar\"\nfoo\nbar\nu@h % echo \"foo\nbar\"\nu@h % \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 128, "count": 145, "chars": 145, "rtt_ms": 1.47, "t": 15113.24}
+{"ev": "marker", "name": "multiline backslash", "t": 15113.3}
+{"ev": "key", "name": "e", "evdev": [18], "keysym": null, "unichar": 101, "t": 15113.31}
+{"ev": "text-changed", "kind": "insert", "off": 128, "len": 1, "text": "e", "text_chars": 1, "t": 15117.88}
+{"ev": "caret", "off": 129, "t": 15117.98}
+{"ev": "key", "name": "c", "evdev": [46], "keysym": null, "unichar": 99, "t": 15183.68}
+{"ev": "text-changed", "kind": "insert", "off": 129, "len": 1, "text": "c", "text_chars": 1, "t": 15188.28}
+{"ev": "caret", "off": 130, "t": 15188.39}
+{"ev": "key", "name": "h", "evdev": [35], "keysym": null, "unichar": 104, "t": 15254.71}
+{"ev": "text-changed", "kind": "insert", "off": 130, "len": 1, "text": "h", "text_chars": 1, "t": 15259.38}
+{"ev": "caret", "off": 131, "t": 15259.49}
+{"ev": "key", "name": "o", "evdev": [24], "keysym": null, "unichar": 111, "t": 15326.21}
+{"ev": "text-changed", "kind": "insert", "off": 131, "len": 1, "text": "o", "text_chars": 1, "t": 15330.78}
+{"ev": "caret", "off": 132, "t": 15330.87}
+{"ev": "key", "name": " ", "evdev": [57], "keysym": null, "unichar": 32, "t": 15397.43}
+{"ev": "text-changed", "kind": "insert", "off": 132, "len": 1, "text": " ", "text_chars": 1, "t": 15404.07}
+{"ev": "caret", "off": 133, "t": 15404.17}
+{"ev": "key", "name": "a", "evdev": [30], "keysym": null, "unichar": 97, "t": 15468.77}
+{"ev": "text-changed", "kind": "insert", "off": 133, "len": 1, "text": "a", "text_chars": 1, "t": 15473.36}
+{"ev": "caret", "off": 134, "t": 15473.46}
+{"ev": "key", "name": " ", "evdev": [57], "keysym": null, "unichar": 32, "t": 15539.92}
+{"ev": "text-changed", "kind": "insert", "off": 134, "len": 1, "text": " ", "text_chars": 1, "t": 15544.61}
+{"ev": "caret", "off": 135, "t": 15544.7}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 15610.22}
+{"ev": "text-changed", "kind": "insert", "off": 135, "len": 1, "text": "\\", "text_chars": 1, "t": 15614.82}
+{"ev": "caret", "off": 136, "t": 15614.93}
+{"ev": "key", "name": "enter", "evdev": [28], "keysym": 65293, "unichar": 0, "t": 15680.36}
+{"ev": "text-changed", "kind": "insert", "off": 137, "len": 2, "text": "> ", "text_chars": 2, "t": 15702.26}
+{"ev": "caret", "off": 139, "t": 15702.41}
+{"ev": "snapshot", "name": "bs_cont", "text": "u@h % echo one\none\nu@h % echo two\ntwo\nu@h % echo two\ntwo\nu@h % \nu@h % echo \"foo\ndquote> bar\"\nfoo\nbar\nu@h % echo \"foo\nbar\"\nu@h % echo a \\\n> \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 139, "count": 155, "chars": 155, "rtt_ms": 2.37, "t": 16183.01}
+{"ev": "key", "name": "b", "evdev": [48], "keysym": null, "unichar": 98, "t": 16183.14}
+{"ev": "text-changed", "kind": "insert", "off": 139, "len": 1, "text": "b", "text_chars": 1, "t": 16187.95}
+{"ev": "caret", "off": 140, "t": 16188.04}
+{"ev": "marker", "name": "backslash ctrl-c", "t": 16255.05}
+{"ev": "key", "name": "ctrl-c", "evdev": [29, 46], "keysym": null, "unichar": 0, "t": 16255.13}
+{"ev": "text-changed", "kind": "insert", "off": 141, "len": 6, "text": "u@h % ", "text_chars": 6, "t": 16278.52}
+{"ev": "caret", "off": 147, "t": 16278.66}
+{"ev": "snapshot", "name": "bs_cancelled", "text": "u@h % echo one\none\nu@h % echo two\ntwo\nu@h % echo two\ntwo\nu@h % \nu@h % echo \"foo\ndquote> bar\"\nfoo\nbar\nu@h % echo \"foo\nbar\"\nu@h % echo a \\\n> b\nu@h % \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 147, "count": 162, "chars": 162, "rtt_ms": 1.83, "t": 16657.81}
