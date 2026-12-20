@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>M8 Named-only nodes</title>
+<style>
+  body { font-family: sans-serif; margin: 12px; }
+  [role=listitem], [role=article], [role=group] { min-height: 1.5em; border-bottom: 1px solid #ddd; }
+</style></head>
+<body>
+<!--
+  Generic fixtures for three browse-mode rules:
+    1. A node that has an accessible name (aria-label) and no text and no children presents its
+       name as its content, whatever its role (a message list item, an article, a group, a
+       landmark-less region). Browse lines and quick navigation both reach it.
+    2. A named link that has text is not read twice (the name replaces the text, never both).
+    3. A text field's line leads with its name: name, role, value, states.
+  The names are made-up chat-like strings; nothing here belongs to a real site.
+-->
+<h1>Named only</h1>
+<div role="list" aria-label="Messages">
+  <div role="listitem" aria-label="Alice, 10:42, hello there"></div>
+  <div role="listitem" aria-label="Bob, 10:43, see you at noon"></div>
+</div>
+<div role="article" aria-label="Carol, 10:44, article without content"></div>
+<div role="group" aria-label="Dave, 10:45, group without content"></div>
+<p><a href="#thread" aria-label="Open the thread">Open the thread</a></p>
+<form>
+  <p><input type="text" aria-label="Subject line"></p>
+  <p><input type="text" aria-label="Search words" value="kittens"></p>
+</form>
+<p>Closing line.</p>
+</body>
+</html>

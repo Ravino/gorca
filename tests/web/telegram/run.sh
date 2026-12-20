@@ -13,7 +13,7 @@ ROOT=$(cd "$HERE/../../.." && pwd)
 APP=${1:?A|K}; BR=${2:?firefox|chromium}; SCEN=${3:?scenario}; OUT=${4:?outdir}; Q=${5:-}
 case "$APP" in A) PAGE=a.html ;; A2) PAGE=a2.html ;; K) PAGE=k.html ;; E) PAGE=echo.html ;; *) echo "A, A2 (2026-10 chat-list markup), K or E (echo control page)" >&2; exit 2 ;; esac
 mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd)
-export GORCA_BIN=${GORCA_BIN:-<repo>/target/release/gorca}
+export GORCA_BIN=${GORCA_BIN:-$ROOT/target/release/gorca}
 export GORCA_PASSTHROUGH="RDFIFO GORCA_BIN GORCA_CFG MARKLOG SELCOPY_BROWSER SELCOPY_OUT SELCOPY_DRIVER SELCOPY_URL RUST_LOG TG_SCEN TG_BROWSER TG_PLUGINS TG_TABS TG_PAGE GORCA_PLUGINS_DIR GORCA_PLUGINS_FIRST_PARTY_DIR GORCA_PLUGINS_CACHE_DIR GORCA_PLUGINS_URL_EXTRA"
 export TG_PLUGINS=${TG_PLUGINS:-off}
 if [ "$TG_PLUGINS" = on ]; then
@@ -23,7 +23,7 @@ fi
 # Article quick navigation has no default key; the scenario `plugin` binds it (on and off alike).
 if [ "$SCEN" = plugin ]; then
   [ -f "$OUT/gorca-plugins.toml" ] || : >"$OUT/gorca-plugins.toml"
-  printf '[keymap.browse]\n"a" = "quicknav.next.article"\n' >>"$OUT/gorca-plugins.toml"
+  printf '[keymap.browse]\n"a" = "quicknav.next.article"\n"k" = "quicknav.next.link"\n' >>"$OUT/gorca-plugins.toml"
   export GORCA_CFG=$OUT/gorca-plugins.toml
 fi
 if [ "$TG_PLUGINS" = on ]; then
