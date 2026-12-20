@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-# Access-control tests for helper v2: role b (allow-listed, capture only), role c (not listed), role a (first-match caps).
+# Access-control tests for helper v4: role b (allow-listed, capture only), role c (not listed), role a (first-match caps).
 # Usage: test_roles.py b|c|a
 import json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -31,7 +31,7 @@ def rewrite(rules):
 
 
 if role == 'b':
-    R.check('B Ping works (allow-listed, caps default to capture)', ping() == 2)
+    R.check('B Ping works (allow-listed, caps default to capture)', ping() == 4)
     R.check('B Capabilities == [capture]', caps() == ['capture'], str(caps()))
     R.check('B GetWindows works', isinstance(windows(), list))
     for nm, fn in [('GetPointer', get_pointer), ('PointerMove', lambda: move(0, 'stage', 300, 10)),
@@ -62,7 +62,7 @@ if role == 'b':
     rewrite([{'exe': exe, 'cgroup': cg, 'caps': ['pointer']}])
     e, _ = err(lambda: call('CaptureArea', '(iiiia{sv})', (0, 0, 10, 10, {}), '((uuusd)ay)'))
     R.check('B rule without "capture" denies capture', e and e.name == 'AccessDenied', str(e))
-    R.check('B rule without "capture" still allows Ping and the pointer cap', ping() == 2 and err(get_pointer)[0] is None)
+    R.check('B rule without "capture" still allows Ping and the pointer cap', ping() == 4 and err(get_pointer)[0] is None)
 elif role == 'c':
     e, _ = err(ping)
     R.check('C not allow-listed -> AccessDenied', e and e.name == 'AccessDenied', str(e))

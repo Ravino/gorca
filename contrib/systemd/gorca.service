@@ -1,25 +1,45 @@
 [Unit]
-Description=gorca screen reader (development unit)
-Documentation=https://github.com/Ravino/gorca/blob/main/docs/adr/0001-core-architecture.md
+Description=gorca screen reader
+Documentation=https://github.com/Ravino/gorca/blob/main/docs/adr/0013-supervision-and-diagnostics.md
 PartOf=graphical-session.target
 After=graphical-session.target gorca-identity.service
-# Application identity helper (see Hardening below); gorca still runs, unverified, without it.
+# Application identity helper (ADR-0026 section 2.7); gorca still runs, unverified, without it.
 Wants=gorca-identity.service
+# After the start limit (3 starts in 60 s) hand over to Orca; an explicit stop never triggers it.
+OnFailure=gorca-fallback.service
+StartLimitIntervalSec=60
+StartLimitBurst=3
 
 [Service]
-Type=simple
-# The extensions (the GNOME Shell policy as a WASM component) are built by `make ext` (also part
-# of `make release` and `make check`) into target/release/extensions. The daemon would find that
-# directory beside the binary by itself; it is named here so the unit says where they come from.
-# If the directory or the component is missing, the daemon logs it and runs the native build of
-# the same Shell policy (`--shell-policy=native` forces that).
-ExecStart=%h/.local/bin/gorca --speech=auto --impersonate-orca --ext-dir=%h/.local/lib/gorca/extensions
-# ADR-0001 17.2: do not restart after an explicit kill (e.g. an operator or OOM
-# policy); restart only on crashes and non-zero exits.
+# ADR-0013 section 2.1: systemd is the supervisor. READY=1 is sent once the core is wired,
+# WATCHDOG=1 after every healthy liveness round, STOPPING=1 on SIGTERM/SIGINT.
+Type=notify
+NotifyAccess=main
+# The 0.1 install places the plain binary at /usr/local/bin/gorca; tools/install-dev.sh rewrites
+# this line for a build-tree install. `default_ext_dirs` finds /usr/local/lib/gorca/extensions
+# (and <exe dir>/extensions) without --ext-dir.
+ExecStart=/usr/local/bin/gorca --speech=auto --impersonate-orca
 Restart=on-failure
-RestartSec=1
+# direct: automatic restarts skip the failed/inactive state, so OnFailure= fires only when the
+# start limit is hit, not on every crash (systemd >= 254; Debian 13 has 257).
+RestartMode=direct
+RestartSec=200ms
+# Exit codes: 0 clean stop; 1 fatal non-crash error; 2 usage; 70 internal crash; 75 intentional
+# clean restart (leaving safe mode). 75 restarts without a failed state and never triggers
+# OnFailure=. SIGKILL (Orca --replace, operator kill, OOM) leaves the unit failed and lets the
+# fallback run (ID-3); stop with `systemctl --user stop gorca.service` or the toggle.
+SuccessExitStatus=75
+RestartForceExitStatus=75
 RestartPreventExitStatus=SIGKILL
+TimeoutStartSec=10
 TimeoutStopSec=5
+# Backstop for a process that hangs in a way the in-process liveness supervisor cannot see
+# (the daemon pings at <= 250 ms; detection by the lane probes is <= 1 s).
+WatchdogSec=2
+StateDirectory=gorca
+StateDirectoryMode=0700
+ConfigurationDirectory=gorca
+CacheDirectory=gorca
 
 # Hardening. Deliberately NOT set: PrivateDevices (evdev/libei fallback, audio),
 # PrivateNetwork/PrivateUsers (D-Bus sockets under XDG_RUNTIME_DIR), RestrictRealtime
@@ -28,7 +48,8 @@ TimeoutStopSec=5
 # a user namespace of its own, and the kernel then refuses /proc/<pid>/exe and /proc/<pid>/ns/* of
 # every process outside it. Application identity (ADR-0026 section 2.7) therefore comes from
 # gorca-identity.service, a tiny helper outside the sandbox (this unit wants it and asks it over
-# %t/gorca/identity.sock); the sandbox here stays complete.
+# %t/gorca/identity.sock); the sandbox here stays complete. StateDirectory,
+# ConfigurationDirectory and CacheDirectory are exempt from ProtectSystem=strict.
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectKernelTunables=yes
