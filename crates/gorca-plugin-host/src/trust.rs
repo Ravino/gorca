@@ -31,7 +31,7 @@ impl TrustTier {
 }
 
 bitflags! {
-    /// Permissions of the 0.10 table. Nothing is held by default.
+    /// Permissions of the 0.11 table. Nothing is held by default.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
     pub struct Perms: u16 {
         /// Names and descriptions in reads.
@@ -52,14 +52,26 @@ bitflags! {
         const POINTER = 1 << 7;
         /// State directory quota.
         const STORAGE = 1 << 8;
+        /// `[[input]]` and `[[pass-keys]]` rows: item focus and pass-through keys (ADR-0032).
+        /// Releasing a key is not input power (ADR-0031 I-L7), so every tier may hold it.
+        const INPUT_POLICY = 1 << 9;
+        /// `structure.*`: list extent (`set-extent`, ADR-0030); containers (ADR-0029) later.
+        /// Never system-scope access and never a value: every tier may hold it (ADR-0029).
+        const STRUCTURE = 1 << 10;
+        /// `vactions.offer` / `withdraw`: declare virtual actions (ADR-0028 §2.4).
+        const OFFER_ACTIONS = 1 << 11;
+        /// `keys` steps: inject declared chords (ADR-0032 KS-1; third parties with consent).
+        const KEYS = 1 << 12;
+        /// `hover` steps: pointer motion without a button (ADR-0032 §4.2; third parties with consent).
+        const HOVER = 1 << 13;
     }
 }
 
-/// A permission name that does not exist in 0.10.
+/// A permission name that does not exist in 0.11.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum PermError {
-    /// `net:*`, `clipboard-*`, `observe-typing`, `observe-all-apps` are not in 0.10.
-    #[error("permission `{0}` is not available in 0.10")]
+    /// `net:*`, `clipboard-*`, `observe-typing`, `observe-all-apps` are not in 0.11.
+    #[error("permission `{0}` is not available in 0.11")]
     NotInThisVersion(String),
     /// Not a permission name.
     #[error("unknown permission `{0}`")]
@@ -81,6 +93,11 @@ pub fn parse_perm(name: &str) -> Result<Perms, PermError> {
         "act" => Ok(Perms::ACT),
         "pointer" => Ok(Perms::POINTER),
         "storage" => Ok(Perms::STORAGE),
+        "input-policy" => Ok(Perms::INPUT_POLICY),
+        "structure" => Ok(Perms::STRUCTURE),
+        "offer-actions" => Ok(Perms::OFFER_ACTIONS),
+        "keys" => Ok(Perms::KEYS),
+        "hover" => Ok(Perms::HOVER),
         n if n.starts_with("net:")
             || n.starts_with("clipboard-")
             || n == "observe-typing"
@@ -103,8 +120,9 @@ pub fn tier_ceiling(tier: TrustTier) -> Perms {
     }
 }
 
-/// Permissions that need per-plugin user consent for third parties (AC-3 `act`).
-const CONSENT_FOR_THIRD_PARTY: Perms = Perms::ACT;
+/// Permissions that need per-plugin user consent for third parties (AC-3 `act`; ADR-0032
+/// §4.5: `keys` and `hover` too).
+const CONSENT_FOR_THIRD_PARTY: Perms = Perms::ACT.union(Perms::KEYS).union(Perms::HOVER);
 
 /// The effective grant: `declared ∩ ceiling(tier)`, minus consent-gated bits the user has not
 /// confirmed. `declared` empty means nothing is granted.
