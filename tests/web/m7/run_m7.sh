@@ -31,38 +31,17 @@ if [ "$PROBE" = 0 ]; then
   cargo build --release -p gorca-bench --bins -p gorca-daemon || exit 2
 fi
 
-CBASE=$(mktemp -d /tmp/gorca-m7c.XXXXXX) || exit 3
-chmod 700 "$CBASE"
-mkdir -m 700 "$CBASE/x"
-PIDS=()
-cleanup() {
-  trap '' EXIT INT TERM HUP
-  for ((i=${#PIDS[@]}-1; i>=0; i--)); do kill "${PIDS[i]}" 2>/dev/null; done
-  sleep 1
-  for p in "${PIDS[@]}"; do kill -0 "$p" 2>/dev/null && kill -KILL "$p" 2>/dev/null; done
-  [ "${M7_KEEP:-0}" = 1 ] || rm -rf "$CBASE"
-}
+upargs=()
+[ "${M7_KEEP:-0}" = 1 ] && upargs+=(--keep)
+cleanup() { . "$ROOT/tests/web/probes/private_a11y_env.sh" down 2>/dev/null; }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-# --- the compositor world -------------------------------------------------------------------
-export XDG_RUNTIME_DIR=$CBASE/x
-unset WAYLAND_DISPLAY DISPLAY
-out=$(env -u DBUS_SESSION_BUS_ADDRESS dbus-daemon --session --fork --print-address=1 --print-pid=1) \
-  || { echo "compositor dbus-daemon failed" >&2; exit 3; }
-CBUS=$(echo "$out" | sed -n 1p)
-PIDS+=("$(echo "$out" | sed -n 2p)")
-WL=gorca-m7-$$
-env DBUS_SESSION_BUS_ADDRESS="$CBUS" GSETTINGS_BACKEND=memory XDG_SESSION_TYPE=wayland \
-  gnome-shell --headless --wayland --no-x11 --wayland-display="$WL" --virtual-monitor 1280x800 \
-  >"$CBASE/shell.log" 2>&1 &
-PIDS+=($!)
-for _ in $(seq 100); do [ -S "$CBASE/x/$WL" ] && break; sleep 0.2; done
-[ -S "$CBASE/x/$WL" ] || { echo "private gnome-shell did not come up; see $CBASE/shell.log" >&2; M7_KEEP=1; exit 4; }
-sleep 3
-export GORCA_M7_WAYLAND=$CBASE/x/$WL
-export GORCA_M7_CBUS=$CBUS
+# --- the compositor world (private_a11y_env -> tools/private-session.sh) ---------------------
+. "$ROOT/tests/web/probes/private_a11y_env.sh" up "${upargs[@]}" || exit 3
+export GORCA_M7_WAYLAND="$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
+export GORCA_M7_CBUS="$DBUS_SESSION_BUS_ADDRESS"
 echo "private compositor: $GORCA_M7_WAYLAND" >&2
 
 # --- the AT-SPI world -----------------------------------------------------------------------
@@ -70,7 +49,7 @@ export GORCA_PASSTHROUGH="GORCA_E2E_READER_LOG GORCA_M7_WAYLAND GORCA_M7_CBUS GO
 export GORCA_M7_FIREFOX=${M7_FIREFOX:-firefox}
 export MOZ_ENABLE_WAYLAND=1
 export GORCA_E2E_SCRIPTS=$ROOT/tests/harness
-unset XDG_RUNTIME_DIR
+unset XDG_RUNTIME_DIR TMPDIR
 
 if [ "$PROBE" = 1 ]; then
   tests/harness/run-isolated.sh -- "$@"
