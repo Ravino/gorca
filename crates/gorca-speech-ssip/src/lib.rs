@@ -18,11 +18,15 @@
 //! write, holds the body until the reader has seen `230`, and holds later commands until the
 //! body is out. A server that never sends `230` fails the connection after [`DATA_DEADLINE`].
 //!
+//! M12 per-language `Speak`s carry `SET self LANGUAGE` / `SET self SYNTHESIS_VOICE` before
+//! `SPEAK`; the client restores the `Configure` base values after the body (an empty base value
+//! is sent back as empty, which resets the server to its default voice/language).
+//!
 //! Allowed dependencies: `gorca-model`, `gorca-rt`, `gorca-output-api`. No D-Bus.
 
 mod lower;
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::io::{self, Write};
 use std::os::fd::{AsFd, OwnedFd};
 use std::path::PathBuf;
@@ -35,7 +39,8 @@ use gorca_output_api::peer::{PeerError, check_peer_allowed, own_uid};
 use gorca_output_api::queue::admit;
 use gorca_output_api::track::{Block, Expect, MsgTracker, classify};
 use gorca_output_api::{
-    ClientHealth, SpeechCaps, SpeechClient, SpeechCmd, SpeechEvent, SubmitError,
+    ClientHealth, CueSupport, SpeechCaps, SpeechClient, SpeechCmd, SpeechEvent, SubmitError,
+    VoiceEntry, VoiceInventory,
 };
 use gorca_rt::{CancellationToken, Deadline, Notify, TaskSet, mpsc, with_deadline};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
@@ -43,7 +48,8 @@ use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 
 pub use lower::{
-    EVENT_QUEUE, SsipOut, SsipTransportCaps, WRITER_QUEUE, data_block, handshake, lower,
+    EVENT_QUEUE, SSIP_ICON_DIR, SsipOut, SsipTransportCaps, WRITER_QUEUE, data_block, handshake,
+    icons_installed, lower, module_plays_icons, ssip_icon,
 };
 
 /// A write that takes longer than this marks the client `Degraded` (section 8.3).
@@ -78,6 +84,9 @@ pub struct SsipOptions {
     pub client_name: String,
     /// Extra uids whose server gorca accepts (a system-wide service user). Empty: same user only.
     pub allowed_peer_uids: Vec<u32>,
+    /// Play cues as `SOUND_ICON` (ADR-0033). The daemon turns it on only when the stock icons
+    /// exist ([`icons_installed`]): without the file the module would speak the icon's name.
+    pub cue_icons: bool,
 }
 
 impl SsipOptions {
@@ -86,6 +95,7 @@ impl SsipOptions {
             path: path.into(),
             client_name: "gorca:main:main".to_owned(),
             allowed_peer_uids: Vec::new(),
+            cue_icons: false,
         }
     }
 }
@@ -148,6 +158,15 @@ struct Proto {
     /// The pitch last set with `SetParams` (wire scale): the base a capital's raise is added
     /// to, and what is restored after it. The server starts at 0.
     base_pitch: i8,
+    /// The language and voice of the last `Configure` (M12): base values restored after a
+    /// per-language `Speak`. Empty: that item was left at the server default and is not restored.
+    base_language: String,
+    base_voice: String,
+    /// The server's output module (lower case): what `GET OUTPUT_MODULE` answered at connect,
+    /// then the last `Configure`. Decides whether `SOUND_ICON` plays a file or speaks its name.
+    module: String,
+    /// `GET OUTPUT_MODULE` queries sent after a `Configure` and not yet answered.
+    module_queries: u32,
 }
 
 #[derive(Debug)]
@@ -204,8 +223,36 @@ fn speak_id(cmd: &SpeechCmd) -> Option<UttId> {
         | SpeechCmd::Pause
         | SpeechCmd::Resume
         | SpeechCmd::SetParams(_)
-        | SpeechCmd::Configure(_) => None,
+        | SpeechCmd::Configure(_)
+        | SpeechCmd::Cue(_) => None,
     }
+}
+
+/// The text and voice of a `Speak` (or the `then` of a `Replace`): what per-Speak M12
+/// overrides and their restore are derived from.
+fn override_inputs(
+    cmd: &SpeechCmd,
+) -> Option<(&gorca_output_api::Verbalized, &gorca_output_api::VoiceRef)> {
+    match cmd {
+        SpeechCmd::Speak { text, voice, .. } => Some((text, voice)),
+        SpeechCmd::Replace { then, .. } => override_inputs(then),
+        SpeechCmd::Stop { .. }
+        | SpeechCmd::StopAll
+        | SpeechCmd::Pause
+        | SpeechCmd::Resume
+        | SpeechCmd::SetParams(_)
+        | SpeechCmd::Configure(_)
+        | SpeechCmd::Cue(_) => None,
+    }
+}
+
+/// Append a line right after the `SPEAK` body (the body and its restores go out together).
+fn append_after_body(proto: &mut Proto, out: &mut Vec<u8>, line: &str) {
+    match proto.pending_body.as_mut() {
+        Some(body) => body.push_str(line),
+        None => out.extend_from_slice(line.as_bytes()),
+    }
+    proto.tracker.expect(Expect::Simple);
 }
 
 /// Encode one command's lines into `out`; the body (if any) is parked in `proto`.
@@ -216,6 +263,18 @@ fn encode(cmd: &SpeechCmd, proto: &mut Proto, out: &mut Vec<u8>) {
     let id = speak_id(cmd);
     if let SpeechCmd::SetParams(p) = cmd {
         proto.base_pitch = p.pitch;
+    }
+    if let SpeechCmd::Configure(setup) = cmd {
+        proto.base_language = if lower::parameter_ok(&setup.language) {
+            setup.language.to_string()
+        } else {
+            String::new()
+        };
+        proto.base_voice = if lower::parameter_ok(&setup.voice) {
+            setup.voice.to_string()
+        } else {
+            String::new()
+        };
     }
     for item in lower(cmd, Prio::Text, proto.base_pitch) {
         match item {
@@ -238,6 +297,37 @@ fn encode(cmd: &SpeechCmd, proto: &mut Proto, out: &mut Vec<u8>) {
             }
             SsipOut::Data(d) => proto.pending_body = Some(d),
         }
+    }
+    // M12: a per-language `Speak` changes the connection's language and voice; put the
+    // configured base back right after the body (the server snapshots settings at `SPEAK`).
+    if let Some((text, voice)) = override_inputs(cmd) {
+        let lang = text.lang.as_deref().filter(|l| lower::parameter_ok(l));
+        let named = match voice {
+            gorca_output_api::VoiceRef::Named(n) if lower::parameter_ok(n) => Some(&**n),
+            _ => None,
+        };
+        if let Some(l) = lang
+            && proto.base_language != l
+        {
+            // An empty base value resets to the server default; it is restored like any other.
+            let line = format!("SET self LANGUAGE {}\r\n", proto.base_language);
+            append_after_body(proto, out, &line);
+        }
+        if let Some(v) = named
+            && proto.base_voice != v
+        {
+            let line = format!("SET self SYNTHESIS_VOICE {}\r\n", proto.base_voice);
+            append_after_body(proto, out, &line);
+        }
+    }
+    // A language, voice or module change can switch the module behind us (speech-dispatcher
+    // picks the module for a language). The module is unknown until the server says which one
+    // it is now: cues are off meanwhile, and stay off if the answer is an unknown module.
+    if matches!(cmd, SpeechCmd::Configure(_)) {
+        proto.module.clear();
+        proto.module_queries += 1;
+        out.extend_from_slice(b"GET OUTPUT_MODULE\r\n");
+        proto.tracker.expect(Expect::Simple);
     }
 }
 
@@ -320,6 +410,10 @@ async fn reader(shared: Arc<Shared>, rd: OwnedReadHalf, tx: mpsc::Sender<SpeechE
                     true
                 }
                 Block::Reply { code, msg_id } => {
+                    if code == 251 && p.module_queries > 0 {
+                        p.module_queries -= 1;
+                        p.module = parse_get_value(&block);
+                    }
                     p.tracker.on_reply(code, msg_id, &mut evs);
                     false
                 }
@@ -458,6 +552,8 @@ pub struct SsipStats {
 #[derive(Debug)]
 pub struct SsipClient {
     caps: SpeechCaps,
+    cue_icons: bool,
+    opts: SsipOptions,
     shared: Arc<Shared>,
     events: mpsc::Receiver<SpeechEvent>,
     /// A duplicate of the socket, so `Drop` can still say goodbye after the tasks are gone.
@@ -481,6 +577,16 @@ async fn read_reply(
             String::from_utf8_lossy(block).trim().to_owned(),
         ))
     }
+}
+
+/// The value of a `251-<value>` / `251 OK GET RETURNED` reply (lower case), or empty for any
+/// other reply.
+fn parse_get_value(block: &[u8]) -> String {
+    let text = String::from_utf8_lossy(block);
+    text.lines()
+        .find_map(|l| l.strip_prefix("251-"))
+        .map(|v| v.trim().to_ascii_lowercase())
+        .unwrap_or_default()
 }
 
 impl SsipClient {
@@ -530,12 +636,30 @@ impl SsipClient {
             Ok(Err(e)) => return Err(SsipError::Io(e)),
             Err(_) => return Err(SsipError::Timeout),
         }
+        // Cues need to know which module plays them (S-2): ask once, under the same deadline. A
+        // refusal leaves the module unknown, which means no cues.
+        let mut module = String::new();
+        if opts.cue_icons {
+            let ask = async {
+                wr.write_all(b"GET OUTPUT_MODULE\r\n").await?;
+                read_block(&mut rd, &mut block, &CancellationToken::new()).await?;
+                Ok::<(), io::Error>(())
+            };
+            match with_deadline(deadline, ask).await {
+                Ok(Ok(())) => module = parse_get_value(&block),
+                Ok(Err(e)) => return Err(SsipError::Io(e)),
+                Err(_) => return Err(SsipError::Timeout),
+            }
+        }
         let cancel = CancellationToken::new();
         let shared = Arc::new(Shared {
             health: AtomicU8::new(health_to_u8(ClientHealth::Ready)),
             queue: Mutex::new(VecDeque::new()),
             wake: Notify::new(),
-            proto: Mutex::new(Proto::default()),
+            proto: Mutex::new(Proto {
+                module,
+                ..Proto::default()
+            }),
             pending: Mutex::new(VecDeque::new()),
             quit: AtomicBool::new(false),
             goodbye: AtomicBool::new(false),
@@ -552,6 +676,8 @@ impl SsipClient {
         tasks.spawn("ssip-writer", writer(Arc::clone(&shared), wr, etx));
         Ok(SsipClient {
             caps: SsipTransportCaps::caps(),
+            cue_icons: opts.cue_icons,
+            opts: opts.clone(),
             shared,
             events: erx,
             closer,
@@ -587,6 +713,106 @@ impl Drop for SsipClient {
     }
 }
 
+/// Parse one `LIST SYNTHESIS_VOICES` reply line block into the inventory (caps: 256 per
+/// language, 4096 total). Returns true when the final `249 ` line was seen.
+fn take_voice_lines(
+    text: &str,
+    req: &str,
+    per_lang: &mut HashMap<String, usize>,
+    entries: &mut Vec<VoiceEntry>,
+    lines: &mut usize,
+    complete: &mut bool,
+) -> bool {
+    for raw in text.lines() {
+        let line = raw.trim_end_matches('\r');
+        if let Some(rest) = line.strip_prefix("249-") {
+            *lines += 1;
+            let mut parts = rest.split('\t');
+            let name = parts.next().unwrap_or("").trim();
+            let vlang = parts.next().unwrap_or("").trim().to_ascii_lowercase();
+            let variant = parts.next().unwrap_or("").trim();
+            if name.is_empty() {
+                continue;
+            }
+            if !(req.is_empty()
+                || vlang == req
+                || vlang.starts_with(&format!("{req}-"))
+                || vlang.starts_with(&format!("{req}_")))
+            {
+                continue;
+            }
+            let n = per_lang.entry(vlang.clone()).or_insert(0);
+            if *n >= 256 || entries.len() >= 4096 {
+                *complete = false;
+                continue;
+            }
+            *n += 1;
+            entries.push(VoiceEntry {
+                name: Arc::from(name),
+                language: Arc::from(vlang),
+                variant: Arc::from(variant),
+            });
+        } else if line.starts_with("249 ") {
+            return true;
+        }
+    }
+    false
+}
+
+async fn list_voices(opts: &SsipOptions, lang: &str) -> VoiceInventory {
+    let fut = async {
+        let stream = UnixStream::connect(&opts.path)
+            .await
+            .map_err(|e| e.to_string())?;
+        let uid = stream.peer_cred().map_err(|e| e.to_string())?.uid();
+        check_peer_allowed(uid, own_uid(), &opts.allowed_peer_uids).map_err(|e| e.to_string())?;
+        let (rd, mut wr) = stream.into_split();
+        let mut rd = BufReader::new(rd);
+        let mut block = Vec::with_capacity(256);
+        let never = CancellationToken::new();
+        let hello = format!("SET self CLIENT_NAME {}\r\n", opts.client_name);
+        wr.write_all(hello.as_bytes())
+            .await
+            .map_err(|e| e.to_string())?;
+        read_reply(&mut rd, &mut block)
+            .await
+            .map_err(|e| e.to_string())?;
+        wr.write_all(b"LIST SYNTHESIS_VOICES\r\n")
+            .await
+            .map_err(|e| e.to_string())?;
+        let req = lang.trim().to_ascii_lowercase();
+        let mut per_lang: HashMap<String, usize> = HashMap::new();
+        let mut entries = Vec::new();
+        let mut complete = true;
+        let mut lines = 0usize;
+        loop {
+            if lines >= 16_000 {
+                complete = false;
+                break;
+            }
+            read_block(&mut rd, &mut block, &never)
+                .await
+                .map_err(|e| e.to_string())?;
+            let text = String::from_utf8_lossy(&block);
+            if take_voice_lines(
+                &text,
+                &req,
+                &mut per_lang,
+                &mut entries,
+                &mut lines,
+                &mut complete,
+            ) {
+                break;
+            }
+        }
+        Ok::<VoiceInventory, String>(VoiceInventory { entries, complete })
+    };
+    match tokio::time::timeout(Duration::from_millis(500), fut).await {
+        Ok(Ok(inv)) => inv,
+        _ => VoiceInventory::default(),
+    }
+}
+
 impl SpeechClient for SsipClient {
     fn caps(&self) -> &SpeechCaps {
         &self.caps
@@ -595,6 +821,13 @@ impl SpeechClient for SsipClient {
     fn submit(&self, cmd: SpeechCmd) -> Result<(), SubmitError> {
         if self.shared.is_down() {
             return Err(SubmitError::Disconnected);
+        }
+        // Defence in depth: a cue this connection cannot play safely is refused here too.
+        if let SpeechCmd::Cue(cue) = &cmd
+            && (self.cue_support() == CueSupport::None
+                || (cue.requires_overlap() && self.cue_support() != CueSupport::Overlap))
+        {
+            return Err(SubmitError::Full);
         }
         let gone = {
             let mut q = lock(&self.shared.queue);
@@ -611,6 +844,19 @@ impl SpeechClient for SsipClient {
         Ok(())
     }
 
+    fn request_voices(&self, lang: &str, reply: mpsc::Sender<VoiceInventory>) -> bool {
+        if tokio::runtime::Handle::try_current().is_err() {
+            return false;
+        }
+        let opts = self.opts.clone();
+        let lang = lang.to_owned();
+        tokio::spawn(async move {
+            let inv = list_voices(&opts, &lang).await;
+            let _ = reply.send(inv).await;
+        });
+        true
+    }
+
     fn close(&self) {
         self.shared.quit.store(true, Ordering::Release);
         self.shared.wake.notify_one();
@@ -623,12 +869,24 @@ impl SpeechClient for SsipClient {
     fn health(&self) -> ClientHealth {
         health_from_u8(self.shared.health.load(Ordering::Acquire))
     }
+
+    /// In the stream, at `notification` priority (speech-dispatcher drops it whenever anything
+    /// speaks or is queued), and only when the stock icons exist and the current output module
+    /// plays icon files instead of speaking their names. The module is re-read from every
+    /// `Configure`.
+    fn cue_support(&self) -> CueSupport {
+        if self.cue_icons && module_plays_icons(&lock(&self.shared.proto).module) {
+            CueSupport::InStream
+        } else {
+            CueSupport::None
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gorca_output_api::{Cue, Verbalized, VoiceParams, VoiceRef};
+    use gorca_output_api::{Cue, CueId, Verbalized, VoiceParams, VoiceRef};
     use gorca_testkit::MockSpeechServer;
     use std::time::Instant;
 
@@ -931,6 +1189,7 @@ mod tests {
             language: Arc::from("ru"),
             output_module: Arc::from("espeak-ng"),
             voice: Arc::from(""),
+            ..gorca_output_api::VoiceSetup::default()
         }))
         .unwrap();
         assert!(
@@ -946,6 +1205,97 @@ mod tests {
         let l = v.iter().position(|l| l == "SET self LANGUAGE ru");
         assert!(m.is_some() && m < l, "{v:?}");
         assert!(!v.iter().any(|l| l.contains("SYNTHESIS_VOICE")));
+        drop(c);
+        drop(srv);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[tokio::test]
+    async fn a_per_language_speak_restores_the_configured_language_and_voice_after_the_body() {
+        let d = tmp("lang");
+        let srv = MockSpeechServer::start_ssip(&d).await.unwrap();
+        srv.set_speak_time(Duration::from_millis(5));
+        let mut c = connect(&srv).await;
+        c.submit(SpeechCmd::Configure(gorca_output_api::VoiceSetup {
+            language: Arc::from("ru"),
+            output_module: Arc::from(""),
+            voice: Arc::from("ru-voice"),
+            ..gorca_output_api::VoiceSetup::default()
+        }))
+        .unwrap();
+        c.submit(SpeechCmd::Speak {
+            id: UttId(1),
+            text: Verbalized {
+                text: Arc::from("hello"),
+                lang: Some(Arc::from("en")),
+                pitch_delta: 0,
+                cue: None,
+            },
+            voice: VoiceRef::Named(Arc::from("en-us")),
+            marks: false,
+        })
+        .unwrap();
+        until(&mut c, SpeechEvent::Ended(UttId(1))).await;
+        assert_eq!(srv.spoken(), ["hello"]);
+        let v = srv.verbs();
+        let at = |l: &str| v.iter().position(|x| x == l);
+        let speak = at("SPEAK").expect("SPEAK reached the server");
+        let set_en = at("SET self LANGUAGE en").expect("override language");
+        let set_en_us = at("SET self SYNTHESIS_VOICE en-us").expect("override voice");
+        let back_ru = v
+            .iter()
+            .rposition(|x| x == "SET self LANGUAGE ru")
+            .expect("base language restored");
+        let back_voice = v
+            .iter()
+            .rposition(|x| x == "SET self SYNTHESIS_VOICE ru-voice")
+            .expect("base voice restored");
+        assert!(
+            set_en < set_en_us && set_en_us < speak,
+            "overrides precede SPEAK: {v:?}"
+        );
+        assert!(
+            speak < back_ru && back_ru < back_voice,
+            "the base setup is restored after the body: {v:?}"
+        );
+        drop(c);
+        drop(srv);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[tokio::test]
+    async fn an_empty_base_voice_is_restored_after_a_named_voice() {
+        let d = tmp("lang-empty");
+        let srv = MockSpeechServer::start_ssip(&d).await.unwrap();
+        srv.set_speak_time(Duration::from_millis(5));
+        let mut c = connect(&srv).await;
+        c.submit(SpeechCmd::Configure(gorca_output_api::VoiceSetup {
+            language: Arc::from("ru"),
+            output_module: Arc::from(""),
+            voice: Arc::from(""),
+            ..gorca_output_api::VoiceSetup::default()
+        }))
+        .unwrap();
+        c.submit(SpeechCmd::Speak {
+            id: UttId(1),
+            text: Verbalized {
+                text: Arc::from("hello"),
+                lang: Some(Arc::from("en")),
+                pitch_delta: 0,
+                cue: None,
+            },
+            voice: VoiceRef::Named(Arc::from("en-us")),
+            marks: false,
+        })
+        .unwrap();
+        until(&mut c, SpeechEvent::Ended(UttId(1))).await;
+        let v = srv.verbs();
+        let speak = v.iter().position(|x| x == "SPEAK").expect("SPEAK");
+        let back_voice = v
+            .iter()
+            .rposition(|x| x == "SET self SYNTHESIS_VOICE ")
+            .expect("the empty base voice is restored as empty");
+        assert!(speak < back_voice, "{v:?}");
         drop(c);
         drop(srv);
         let _ = std::fs::remove_dir_all(&d);
@@ -988,6 +1338,142 @@ mod tests {
         drop(c);
         drop(srv);
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[tokio::test]
+    async fn a_standalone_cue_is_a_sound_icon_between_utterances_and_tracking_survives() {
+        let d = tmp("cue-alone");
+        let srv = MockSpeechServer::start_ssip(&d).await.unwrap();
+        srv.set_speak_time(Duration::from_millis(5));
+        let mut opts = SsipOptions::with_path(srv.socket_path());
+        // Off by default: the daemon enables it when the stock icons exist.
+        let off = SsipClient::connect(&opts, dl(2000)).await.unwrap();
+        assert_eq!(off.cue_support(), CueSupport::None);
+        drop(off);
+        opts.cue_icons = true;
+        let mut c = SsipClient::connect(&opts, dl(2000)).await.unwrap();
+        assert_eq!(c.cue_support(), CueSupport::InStream);
+        assert!(srv.verbs().iter().any(|v| v == "GET OUTPUT_MODULE"));
+        c.submit(speak(1, "a")).unwrap();
+        c.submit(SpeechCmd::Cue(CueId::Boundary)).unwrap();
+        c.submit(speak(2, "b")).unwrap();
+        until(&mut c, SpeechEvent::Ended(UttId(2))).await;
+        assert_eq!(srv.spoken(), ["a", "b"]);
+        let v = srv.verbs();
+        let icon = v.iter().position(|x| x == "SOUND_ICON percussion-12.wav");
+        let icon = icon.unwrap_or_else(|| panic!("{v:?}"));
+        assert_eq!(v[icon - 1], "SET self PRIORITY notification", "{v:?}");
+        drop(c);
+        drop(srv);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    async fn a_stop_cancels_a_waiting_cue(stop: SpeechCmd, expected: &str, name: &str) {
+        let d = tmp(name);
+        let srv = MockSpeechServer::start_ssip(&d).await.unwrap();
+        let mut opts = SsipOptions::with_path(srv.socket_path());
+        opts.cue_icons = true;
+        let c = SsipClient::connect(&opts, dl(2000)).await.unwrap();
+        assert_eq!(c.cue_support(), CueSupport::InStream);
+        // Hold the `230` reply: the `SPEAK` header is out, its body waits, and the cue and the
+        // stop wait behind it in the writer queue.
+        srv.set_reply_delay(Duration::from_millis(200));
+        c.submit(speak(1, "playing")).unwrap();
+        c.submit(SpeechCmd::Cue(CueId::Boundary)).unwrap();
+        c.submit(stop).unwrap();
+        assert!(
+            srv.wait_verbs(Duration::from_secs(3), |v| v.iter().any(|l| l == expected))
+                .await,
+            "{:?}",
+            srv.verbs()
+        );
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        let v = srv.verbs();
+        assert!(!v.iter().any(|l| l.starts_with("SOUND_ICON")), "{v:?}");
+        drop(c);
+        drop(srv);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[tokio::test]
+    async fn a_stop_drops_a_waiting_cue_before_the_wire() {
+        a_stop_cancels_a_waiting_cue(SpeechCmd::Stop { id: UttId(1) }, "STOP self", "cue-stop")
+            .await;
+    }
+
+    #[tokio::test]
+    async fn a_stop_all_drops_a_waiting_cue_before_the_wire() {
+        a_stop_cancels_a_waiting_cue(SpeechCmd::StopAll, "CANCEL self", "cue-stopall").await;
+    }
+
+    #[tokio::test]
+    async fn a_replace_drops_a_waiting_cue_before_the_wire() {
+        a_stop_cancels_a_waiting_cue(
+            SpeechCmd::Replace {
+                stop: UttId(1),
+                then: Box::new(speak(2, "next")),
+            },
+            "STOP self",
+            "cue-replace",
+        )
+        .await;
+    }
+
+    async fn settle(c: &SsipClient, want: CueSupport) {
+        for _ in 0..400 {
+            if c.cue_support() == want {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        panic!("never {want:?}, is {:?}", c.cue_support());
+    }
+
+    #[tokio::test]
+    async fn a_module_that_speaks_the_icon_name_gets_no_cues_and_the_module_is_reread() {
+        let d = tmp("cue-module");
+        let srv = MockSpeechServer::start_ssip(&d).await.unwrap();
+        srv.set_output_module("flite");
+        let mut opts = SsipOptions::with_path(srv.socket_path());
+        opts.cue_icons = true;
+        let c = SsipClient::connect(&opts, dl(2000)).await.unwrap();
+        assert_eq!(c.cue_support(), CueSupport::None);
+        // Refused at the client too, so nothing reaches the wire.
+        assert_eq!(
+            c.submit(SpeechCmd::Cue(CueId::Boundary)),
+            Err(SubmitError::Full)
+        );
+        let configure = || {
+            SpeechCmd::Configure(gorca_output_api::VoiceSetup {
+                language: Arc::from("ru"),
+                output_module: Arc::from(""),
+                voice: Arc::from(""),
+                ..gorca_output_api::VoiceSetup::default()
+            })
+        };
+        // A language change moved the server to espeak-ng: the module is asked again.
+        srv.set_output_module("espeak-ng");
+        c.submit(configure()).unwrap();
+        settle(&c, CueSupport::InStream).await;
+        // ...and back to a module that would speak the name.
+        srv.set_output_module("flite");
+        c.submit(configure()).unwrap();
+        settle(&c, CueSupport::None).await;
+        // An unknown module (the query was refused or answered nothing) is "cues off".
+        srv.set_output_module("");
+        c.submit(configure()).unwrap();
+        settle(&c, CueSupport::None).await;
+        assert!(
+            srv.wait_verbs(Duration::from_secs(2), |v| v
+                .iter()
+                .filter(|x| *x == "GET OUTPUT_MODULE")
+                .count()
+                == 4)
+                .await,
+            "{:?}",
+            srv.verbs()
+        );
+        assert!(!srv.verbs().iter().any(|v| v.starts_with("SOUND_ICON")));
     }
 
     #[tokio::test]
