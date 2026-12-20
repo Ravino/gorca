@@ -14,21 +14,25 @@ use std::fmt;
 
 use crate::diag::{Diag, DiagMsg};
 
-/// Where a binding applies (ADR-0005 5.2). App contexts arrive with extensions (M5).
+/// Where a binding applies (ADR-0005 5.2, ADR-0034 §2.2). App contexts arrive with extensions (M5).
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
 pub enum ContextName {
     Global,
     Focus,
     Browse,
     Review,
+    Chooser,
+    Prompt,
 }
 
 impl ContextName {
-    pub const ALL: [ContextName; 4] = [
+    pub const ALL: [ContextName; 6] = [
         ContextName::Global,
         ContextName::Focus,
         ContextName::Browse,
         ContextName::Review,
+        ContextName::Chooser,
+        ContextName::Prompt,
     ];
 
     pub fn name(self) -> &'static str {
@@ -37,6 +41,8 @@ impl ContextName {
             ContextName::Focus => "focus",
             ContextName::Browse => "browse",
             ContextName::Review => "review",
+            ContextName::Chooser => "chooser",
+            ContextName::Prompt => "prompt",
         }
     }
 
@@ -46,6 +52,8 @@ impl ContextName {
             "focus" => Some(ContextName::Focus),
             "browse" => Some(ContextName::Browse),
             "review" => Some(ContextName::Review),
+            "chooser" => Some(ContextName::Chooser),
+            "prompt" => Some(ContextName::Prompt),
             _ => None,
         }
     }
@@ -122,6 +130,15 @@ const MODIFIER_KEYS: &[&str] = &[
 ];
 
 impl ChordSpec {
+    /// True when no keymap and no container can ever let an add-on pass this chord to the page
+    /// (ADR-0032 PK-2 a-c): it carries the gorca modifier, it is not a single press, or it is
+    /// Tab (Shift+Tab). The enforcer (`PassIndex`) and the trust review both ask this one
+    /// function; every other refusal depends on the user's keymap or on where the set is
+    /// attached.
+    pub fn never_passed(&self) -> bool {
+        self.gorca || self.presses != 1 || matches!(self.key.as_str(), "tab" | "iso_left_tab")
+    }
+
     /// Parse and normalise. The error is a short reason for the diagnostic.
     pub fn parse(s: &str) -> Result<ChordSpec, &'static str> {
         let s = s.trim();
@@ -204,13 +221,28 @@ impl ChordSpec {
                     || self.mods.count_ctrl_alt_super() >= 2
                     || self.is_high_function_key()
             }
-            ContextName::Browse | ContextName::Review => true,
+            ContextName::Browse
+            | ContextName::Review
+            | ContextName::Chooser
+            | ContextName::Prompt => true,
         }
     }
 
     /// Single letters and digits without any modifier would break typing outside browse/review.
     pub fn is_plain_text_key(&self) -> bool {
         !self.gorca && self.mods == ChordMods::default() && self.is_single_letter_or_digit()
+    }
+
+    /// ADR-0034 §2.2: Escape, Return, KP_Enter and Shift+Return are fixed in `Chooser` and
+    /// `Prompt` (Ctrl/Alt/Super/Gorca turn them into ordinary chords).
+    pub fn is_reserved_fixed(&self, ctx: ContextName) -> bool {
+        if !matches!(ctx, ContextName::Chooser | ContextName::Prompt) {
+            return false;
+        }
+        if self.gorca || self.presses != 1 || self.mods.ctrl || self.mods.alt || self.mods.super_ {
+            return false;
+        }
+        matches!(self.key.as_str(), "escape" | "return" | "kp_enter")
     }
 }
 
@@ -294,6 +326,19 @@ pub(crate) fn merge_layer(
                 DiagMsg::BadChord {
                     chord: e.chord_text,
                     reason: "needs the gorca modifier here, or a keypad key, two of Ctrl/Alt/Super, or F13 to F24",
+                },
+            ));
+            continue;
+        }
+        // ADR-0034 §2.2: Escape, Return, KP_Enter and Shift+Return are never rebindable in the
+        // two modal modes; a binding of one is diagnosed, not silently overriding the key.
+        if chord.is_reserved_fixed(e.ctx) {
+            diags.push(Diag::error(
+                path,
+                e.span,
+                DiagMsg::ReservedChord {
+                    chord: chord.to_string(),
+                    context: e.ctx.name(),
                 },
             ));
             continue;
@@ -462,6 +507,64 @@ mod tests {
         assert_eq!(d.len(), 2);
         assert!(m.table(ContextName::Global).is_none());
         assert!(m.table(ContextName::Browse).is_some());
+    }
+
+    #[test]
+    fn chooser_and_prompt_contexts_parse_and_reserved_keys_are_diagnosed() {
+        assert_eq!(ContextName::parse("chooser"), Some(ContextName::Chooser));
+        assert_eq!(ContextName::parse("prompt"), Some(ContextName::Prompt));
+        assert_eq!(ContextName::ALL.len(), 6);
+        assert!(p("down").allowed_without_gorca(ContextName::Chooser));
+        assert!(p("ctrl+u").allowed_without_gorca(ContextName::Prompt));
+        assert!(p("shift+tab").allowed_without_gorca(ContextName::Chooser));
+        assert!(!p("return").allowed_without_gorca(ContextName::Global));
+        let mut m = ResolvedKeymap::default();
+        let mut d = Vec::new();
+        merge_layer(
+            &mut m,
+            vec![
+                entry(ContextName::Chooser, "down", "chooser.next"),
+                entry(ContextName::Chooser, "return", "chooser.activate"),
+                entry(
+                    ContextName::Chooser,
+                    "shift+return",
+                    "chooser.activate_secondary",
+                ),
+                entry(ContextName::Chooser, "escape", "chooser.activate"),
+                entry(ContextName::Chooser, "gorca+return", "speech.stop"),
+                entry(ContextName::Prompt, "return", "prompt.clear_line"),
+                entry(ContextName::Prompt, "kp_enter", "prompt.clear_line"),
+                entry(ContextName::Prompt, "ctrl+u", "prompt.clear_line"),
+            ],
+            "user",
+            &mut d,
+        );
+        let reserved: Vec<_> = d
+            .iter()
+            .filter_map(|x| match &x.msg {
+                DiagMsg::ReservedChord { chord, context } => Some((chord.as_str(), *context)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(reserved.len(), 5, "{d:?}");
+        assert!(
+            reserved
+                .iter()
+                .all(|(_, ctx)| *ctx == "chooser" || *ctx == "prompt")
+        );
+        assert!(reserved.contains(&("escape", "chooser")));
+        assert!(reserved.contains(&("shift+return", "chooser")));
+        assert!(reserved.contains(&("kp_enter", "prompt")));
+        let chooser = m.table(ContextName::Chooser).unwrap();
+        assert!(chooser.contains_key(&p("down")));
+        assert!(!chooser.contains_key(&p("return")));
+        assert!(
+            chooser.contains_key(&p("gorca+return")),
+            "a gorca chord is an ordinary binding"
+        );
+        let prompt = m.table(ContextName::Prompt).unwrap();
+        assert_eq!(prompt.len(), 1);
+        assert!(prompt.contains_key(&p("ctrl+u")));
     }
 
     #[test]
