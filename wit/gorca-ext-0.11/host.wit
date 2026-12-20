@@ -1,7 +1,7 @@
-package gorca:ext@0.10.0;
+package gorca:ext@0.11.0;
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-// DRAFT (paper only, ADR-0026 r2 §2.3). Interfaces the host provides. Every function here is
+// gorca:ext 0.11 (ADR-0026 r2 §2.3; 0.11 delta: ADR-0032 §6). Interfaces the host provides. Every function here is
 // non-blocking and in-memory: none performs IPC. IPC is `requests.request`. A call without the
 // permission it needs returns `none`/empty (reads) or is dropped and counted (effects); it is
 // not a fault (ADR-0026 §2.5.4). Every guest string/list argument is checked against its cap
@@ -77,6 +77,8 @@ interface model {
 /// The basis of every fact is the call's host-side token (ADR-0026 §2.6.1); there is no guest
 /// basis parameter. Trust (ADR-0026 §2.6): for an untrusted third-party plugin `patch` is
 /// admitted as `inferred` (hedged) and `hide` is advisory only.
+/// 0.11: an `assert` of the set-position group is `NotAdmitted` and counted for every plugin
+/// (ADR-0030 §2.8); list extent is `structure.set-extent`.
 interface facts {
   use types.{node-ref, anchor-ref, group-code, prop-value, selector-id, category-code};
 
@@ -135,26 +137,27 @@ interface output {
   cue: func(name: string);
 }
 
-/// Acting on the application. Buffered; every call is validated by the core again at apply
-/// time. Accepted only while a user command of this plugin is in flight, or in a reactor
-/// delivery of a request that command issued within the same epoch (ADR-0026 AC-3).
+/// 0.11 (ADR-0028 §2.6): replaces the 0.10 `actions` interface; 0.10 `activate`, `focus` and
+/// `pointer-click` are deleted. Reader lane, buffered; accepted only while a user command of this
+/// plugin is in flight, or in a reactor delivery of a request that command issued within the same
+/// epoch (ADR-0026 AC-3). Imperative effects use the SAME closed step set, executor, tier rules,
+/// rate limits and audit as virtual actions (`vtypes.step`), attributed to the running command.
 interface actions {
-  use types.{node-ref, action-code};
+  use types.{node-ref};
+  use vtypes.{step};
 
   enum mode { browse, focus }
 
-  /// Needs `act`. The core maps the code to the connector's action and announces failure.
-  activate: func(n: node-ref, action: action-code);
-  /// Needs `act`: give the node keyboard focus.
-  focus: func(n: node-ref);
+  /// Run these steps with `host` = n once the command returns. At least one step; no step-count or
+  /// plan-time cap (ADR-0032 §4.1, PA-1..PA-4 abort rules). The host length-checks `steps` before it
+  /// copies the list (ADR-0026 §2.5.3): each step counts as one effect against the existing limit of
+  /// 64 effects per call, so a longer list is a malformed effect (counted), never truncated (PA-5).
+  perform: func(n: node-ref, steps: list<step>);
   /// Needs `navigate`: move the browse or review cursor; the core speaks the node. Fails with a
   /// spoken "not available" when the published model hides the node.
   move-cursor: func(n: node-ref);
   /// Needs `navigate`: below the user's toggle (ADR-0024 PS-3).
   request-mode: func(m: mode);
-  /// Needs `pointer` (first-party only) and the gorca-helper `pointer` capability:
-  /// routed through the ADR-0025 click path with its occlusion and target checks.
-  pointer-click: func(n: node-ref, button: u8);
   /// Inside a command: hand the key back to the application (pass-through).
   pass-key: func();
 }
