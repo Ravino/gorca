@@ -9,8 +9,8 @@ D="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; W="${1:-${TMPDIR:-/tmp}/gorca
 TD="$D/../../tools/platform-probes/mouse-emulation/teardown.sh"
 trap '"$TD" "$W"' EXIT
 setsid "$D/test-rig.sh" "$W" >/dev/null 2>&1 < /dev/null &
-for _ in $(seq 1 60); do sleep 1; grep -q "v2 owns" "$W/shell.log" 2>/dev/null && break; done
-grep -q "v2 owns" "$W/shell.log" || { echo "rig did not start (see $W/shell.log)"; exit 2; }
+for _ in $(seq 1 60); do sleep 1; grep -q "v4 owns" "$W/shell.log" 2>/dev/null && break; done
+grep -q "v4 owns" "$W/shell.log" || { echo "rig did not start (see $W/shell.log)"; exit 2; }
 P="$D/testclients/access_probe.py"
 CFG="$W/config/gorca/shell-helper.json"
 CGP="$(sed -n 's/^0:://p' /proc/self/cgroup)"

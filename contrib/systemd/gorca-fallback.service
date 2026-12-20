@@ -1,0 +1,17 @@
+[Unit]
+Description=gorca crash-loop fallback (hand over to Orca)
+Documentation=https://github.com/Ravino/gorca/blob/main/docs/adr/0013-supervision-and-diagnostics.md
+# Started only by OnFailure= of gorca.service, i.e. after the 3-starts-in-60-s limit is hit
+# (ADR-0013 section 2.6). An explicit stop of gorca.service never triggers it.
+After=gorca.service
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+# The 0.1 install places the script at /usr/local/bin/gorca-fallback; tools/install-dev.sh
+# rewrites this line for ~/.local/bin. The script announces once via spd-say/notify-send and
+# execs the reader without --replace; an already running Orca is left alone.
+# `$GORCA_FALLBACK_READER` (absolute path) overrides the reader for private-session tests.
+ExecStart=/usr/local/bin/gorca-fallback
+Restart=no
+TimeoutStopSec=3
