@@ -16,14 +16,18 @@ pub mod event;
 pub mod fact;
 pub mod geometry;
 pub mod ids;
+pub mod input_policy;
+pub mod list_extent;
 pub mod node;
 pub mod redact;
 pub mod role;
 pub mod sem;
 pub mod speech;
+pub mod synth;
 #[cfg(feature = "testing")]
 pub mod testing;
 pub mod text;
+pub mod vact;
 
 pub use doc::{
     DocAction, DocDelta, DocHint, DocId, DocNodeId, DocRange, SelSpan, SelectionSpec, SrcNode,
@@ -36,19 +40,30 @@ pub use event::{
 pub use fact::{Fact, Subject};
 pub use geometry::{Point, Rect};
 pub use ids::{AppId, ConnectorId, Epoch, LocalId, NodeKey, ReqId, UttId};
+pub use input_policy::{ItemFocus, NodePolicy, PassSet};
+pub use list_extent::{ExtentOwner, NodeExtent};
 pub use node::{
     AttrKey, AttrMap, ChildList, Freshness, FreshnessEvent, Ifaces, Lookup, NodeCaps, NodeSem,
     NodeSnapshot, NodeView, PropMask, RelationKind, Relations, SnapshotBatch, StateSet,
     StructFlags, StructState, Value,
 };
-pub use redact::{RedactKey, is_secret_node};
+pub use redact::{RedactKey, is_secret_node, with_secret_entry, with_secret_record};
 pub use role::Role;
 pub use sem::{SemEntry, SemRole, Semantics};
 #[cfg(feature = "seg-origin")]
 pub use speech::{MsgId, OriginId};
 pub use speech::{Prio, Segment, SegmentKind, Utterance};
+pub use synth::{
+    Dissolve, MAX_SYNTH_DEPTH, MAX_SYNTH_NODES, MAX_VGROUP_MEMBERS, MAX_VGROUPS_PER_OWNER,
+    MemberSpec, SpanSpec, SynthInfo, SynthKey, SynthKind, SynthNode, SynthPlan, SynthRole,
+    SynthState, VGroup, VGroupSpec,
+};
 pub use text::{
     EditQuirks, MAX_SELECTION_TEXT, ScriptPosition, TextFormat, TextGranularity, TextLine,
     TextLines, TextQuery, TextSelections, TextUnit, TextUnitAt, TextWindowFill, WordLanding,
     WordLevel,
+};
+pub use vact::{
+    ActionClass, ShowAs, VActAim, VActAwait, VActButton, VActChord, VActHover, VActKind, VActOwner,
+    VActPointer, VActStep, VActTarget, VAction, VActs, VSelector,
 };
