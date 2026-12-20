@@ -1,0 +1,21 @@
+[package]
+name = "gorca-graph"
+description = "Read-only graph seams (GV-1..GV-5): stable paths, node feature records, CSR snapshots and JSONL export. Pure data; no tokio, no transport."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+gorca-model = { workspace = true }
+
+[dev-dependencies]
+serde_json = "1"
+
+[[bench]]
+name = "graph_snapshot"
+harness = false
+
+[lints]
+workspace = true
