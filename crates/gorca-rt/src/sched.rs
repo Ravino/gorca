@@ -22,6 +22,24 @@ fn pid_t(tid: u32) -> io::Result<libc::pid_t> {
     libc::pid_t::try_from(tid).map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))
 }
 
+/// A zero-initialized `sched_param` with the given priority. musl's struct carries reserved
+/// scheduling fields that glibc does not, so a struct literal does not compile on both targets;
+/// the kernel reads `sched_priority` for `SCHED_OTHER` and `SCHED_FIFO`.
+#[cfg(target_env = "musl")]
+fn sched_param_with_priority(priority: libc::c_int) -> libc::sched_param {
+    // SAFETY: `sched_param` is plain integers and `timespec`s; all-zero is a valid value.
+    let mut param: libc::sched_param = unsafe { std::mem::zeroed() };
+    param.sched_priority = priority;
+    param
+}
+
+#[cfg(not(target_env = "musl"))]
+fn sched_param_with_priority(priority: libc::c_int) -> libc::sched_param {
+    libc::sched_param {
+        sched_priority: priority,
+    }
+}
+
 /// CPU time consumed so far by the calling thread (`CLOCK_THREAD_CPUTIME_ID`: on-CPU time,
 /// unaffected by descheduling). Zero if the kernel refuses the clock, which cannot happen on
 /// Linux; callers treat that as "no CPU time used", never as an error.
@@ -170,7 +188,7 @@ pub fn policy_of(tid: u32) -> io::Result<Policy> {
     if policy < 0 {
         return Err(io::Error::last_os_error());
     }
-    let mut param = libc::sched_param { sched_priority: 0 };
+    let mut param = sched_param_with_priority(0);
     // SAFETY: `param` is a live local the kernel writes.
     if unsafe { libc::sched_getparam(t, &raw mut param) } != 0 {
         return Err(io::Error::last_os_error());
@@ -194,9 +212,7 @@ pub fn demote_tid(tid: u32) -> io::Result<()> {
 
 fn set_policy(tid: u32, policy: libc::c_int, priority: i32) -> io::Result<()> {
     let t = pid_t(tid)?;
-    let param = libc::sched_param {
-        sched_priority: priority,
-    };
+    let param = sched_param_with_priority(priority);
     // SAFETY: `param` is a live local; the kernel only reads it.
     let rc = unsafe { libc::sched_setscheduler(t, policy | RESET_ON_FORK, &raw const param) };
     if rc == 0 {
@@ -316,7 +332,7 @@ extern "C" fn on_xcpu(_sig: libc::c_int) {
     // Async-signal-safe only: one syscall and an atomic. `sched_setscheduler(0, ..)` acts on the
     // calling thread, which is the one that ran past its RT budget (the kernel delivers
     // RLIMIT_RTTIME's SIGXCPU to it).
-    let param = libc::sched_param { sched_priority: 0 };
+    let param = sched_param_with_priority(0);
     // SAFETY: `param` is a live local; the call is async-signal-safe.
     unsafe {
         libc::sched_setscheduler(0, libc::SCHED_OTHER | RESET_ON_FORK, &raw const param);
