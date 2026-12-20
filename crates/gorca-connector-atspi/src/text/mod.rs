@@ -44,6 +44,57 @@ fn nonneg(v: i32) -> u32 {
     u32::try_from(v).unwrap_or(0)
 }
 
+/// Exclusive upper bound of wire offsets: `i32::MAX - 1`. GTK3/GTK4 asserts and crashes on
+/// `GetStringAtOffset(i32::MAX, ...)`, and keeping an integer of margin below `i32::MAX - 1`
+/// also leaves `offset + 1` arithmetic inside the application safe (R9-M2, R10-S2).
+const WIRE_LIMIT: i32 = i32::MAX - 1;
+
+/// Largest offset sent on the wire (`i32::MAX - 2`), strictly below [`WIRE_LIMIT`] even when
+/// the text length itself is clamped.
+pub(super) const WIRE_MAX: i32 = WIRE_LIMIT - 1;
+
+/// A reader scalar offset as the wire offset when it is already inside the safe range.
+fn wire_safe(offset: u32) -> Option<i32> {
+    let off = i32::try_from(offset).ok()?;
+    (off <= WIRE_MAX).then_some(off)
+}
+
+/// A reader scalar offset as the wire offset, clamped to the text length and the safe wire
+/// range so a pathological length can never emit `i32::MAX` or `i32::MAX - 1` (R9-M2).
+fn wire_offset(offset: u32, len: u32) -> i32 {
+    i32::try_from(offset.min(len).min(WIRE_MAX as u32)).unwrap_or(WIRE_MAX)
+}
+
+/// Clamp an offset to the safe wire range when the text length is not known.
+fn clamped_offset(offset: u32) -> i32 {
+    i32::try_from(offset.min(WIRE_MAX as u32)).unwrap_or(WIRE_MAX)
+}
+
+/// An offset for a call that takes no text length: always inside the safe wire range.
+pub(super) fn safe_wire_offset(offset: u32) -> i32 {
+    clamped_offset(offset)
+}
+
+/// A reader scalar offset as the wire offset. Offsets inside the safe wire range pass
+/// unchanged (no IPC); larger ones (the `u32::MAX` end sentinel, `i32::MAX`, or app-supplied
+/// values near the boundary) are clamped to the text length with one `CharacterCount` call.
+pub(super) async fn wire_offset_checked(
+    c: &crate::fetch::Caller,
+    path: &str,
+    offset: u32,
+    dl: Deadline,
+) -> Result<i32, BackendError> {
+    if let Some(off) = wire_safe(offset) {
+        return Ok(off);
+    }
+    let len = c
+        .text_char_count(path, dl)
+        .await
+        .map(nonneg)
+        .map_err(|e| backend_error(&e))?;
+    Ok(wire_offset(offset, len))
+}
+
 /// Serve the text queries of this module; `None` for the ones `fetch::review` serves.
 pub(crate) async fn run(
     cx: &CallCx,
@@ -73,7 +124,7 @@ async fn char_count(cx: &CallCx, n: &Resolved, dl: Deadline) -> Result<u32, Back
     cx.caller
         .text_char_count(&n.path, dl)
         .await
-        .map(nonneg)
+        .map(|c| nonneg(c).min(WIRE_MAX as u32))
         .map_err(|e| backend_error(&e))
 }
 
@@ -155,12 +206,7 @@ async fn window(
     let text = if base < end {
         let t = cx
             .caller
-            .text_range(
-                &n.path,
-                i32::try_from(base).unwrap_or(i32::MAX),
-                i32::try_from(end).unwrap_or(i32::MAX),
-                dl,
-            )
+            .text_range(&n.path, wire_offset(base, len), wire_offset(end, len), dl)
             .await
             .map_err(|e| backend_error(&e))?;
         Arc::from(clip(&t, MAX_TEXT_BYTES))
@@ -186,7 +232,11 @@ async fn at_offset(
     dl: Deadline,
 ) -> Result<BackendReply, BackendError> {
     let n = resolve(cx, node)?;
-    let off = i32::try_from(offset).unwrap_or(i32::MAX);
+    // `u32::MAX` is the Reader's "end of text" sentinel, and a range end near `i32::MAX` is
+    // app data. Passing `i32::MAX` or `i32::MAX - 1` to GetStringAtOffset crashes GTK3/GTK4
+    // with an assertion; clamp to the text length, which every toolkit answers safely
+    // (T-3, R9-M2).
+    let off = wire_offset_checked(&cx.caller, &n.path, offset, dl).await?;
     let (text, start, end) = cx
         .caller
         .string_at(&n.path, off, unit.wire(), dl)
@@ -238,12 +288,7 @@ async fn selections(
         let text: Arc<str> = if e - s <= MAX_SELECTION_TEXT {
             let t = cx
                 .caller
-                .text_range(
-                    &n.path,
-                    i32::try_from(s).unwrap_or(i32::MAX),
-                    i32::try_from(e).unwrap_or(i32::MAX),
-                    dl,
-                )
+                .text_range(&n.path, safe_wire_offset(s), safe_wire_offset(e), dl)
                 .await
                 .map_err(|e| backend_error(&e))?;
             Arc::from(clip(&t, MAX_TEXT_BYTES))
@@ -264,6 +309,26 @@ mod tests {
         assert_eq!(nonneg(-1), 0);
         assert_eq!(nonneg(i32::MIN), 0);
         assert_eq!(nonneg(7), 7);
+        // Offsets above i32::MAX (the end sentinel) clamp to the text length, never i32::MAX:
+        // passing i32::MAX to GetStringAtOffset trips GTK's assertion and drops the app.
+        assert_eq!(WIRE_MAX, i32::MAX - 2);
+        assert_eq!(wire_offset(u32::MAX, 39), 39);
+        assert_eq!(wire_offset(u32::MAX, 0), 0);
+        assert_eq!(wire_offset(u32::MAX, u32::MAX), WIRE_MAX);
+        assert_eq!(wire_offset(40, 39), 39);
+        assert_eq!(wire_offset(12, 39), 12);
+        // Exact i32::MAX and the safety margin are clamped, never sent (R9-M2, R10-S2).
+        assert_eq!(wire_offset(i32::MAX as u32, 39), 39);
+        assert_eq!(wire_offset((i32::MAX - 1) as u32, 39), 39);
+        assert_eq!(wire_offset((i32::MAX - 2) as u32, 39), 39);
+        assert_eq!(wire_offset(i32::MAX as u32, u32::MAX), WIRE_MAX);
+        assert_eq!(safe_wire_offset(i32::MAX as u32), WIRE_MAX);
+        assert_eq!(safe_wire_offset(u32::MAX), WIRE_MAX);
+        assert_eq!(safe_wire_offset(40), 40);
+        assert_eq!(wire_safe(WIRE_MAX as u32), Some(WIRE_MAX));
+        assert_eq!(wire_safe((i32::MAX - 1) as u32), None);
+        assert_eq!(wire_safe(u32::MAX), None);
+        assert!(wire_offset(i32::MAX as u32, u32::MAX) < i32::MAX - 1);
     }
 
     /// The caret row of `text` (rows split on `\n`) and the scalar column.
