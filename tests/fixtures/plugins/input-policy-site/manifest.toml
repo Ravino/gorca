@@ -1,0 +1,46 @@
+manifest-version = 3
+
+[plugin]
+id = "example.input-policy"
+name = "Input Policy Fixture"
+version = "0.1.0"
+author = "Example Author"
+world = "site"
+class = "interactive"
+min-gorca = "0.12.0"
+
+[permissions]
+grants = ["input-policy"]
+
+[permissions.reasons]
+input-policy = "reason-input-policy"
+
+[match]
+# __PORT__ is replaced by build.sh (the fixture page is served on a free loopback port).
+urls = ["http://127.0.0.1:__PORT__/*"]
+
+# The post list of the fixture page (`class="post-list"`).
+[[watch]]
+id = 4
+class = "post-list"
+
+# Chords the page keeps for itself while the focus and the browse cursor are in the list.
+[[pass-keys]]
+id = 1
+chords = ["up", "down"]
+
+# Page-wide: Ctrl/Alt chords and F-keys only (PK-4).
+[[pass-keys]]
+id = 2
+chords = ["alt+up", "alt+down", "alt+shift+up", "alt+shift+down", "ctrl+k"]
+
+# The post list: stay in browse mode on its items, and pass Up/Down inside it.
+[[input]]
+on = { watch = 4 }
+items = "browse"
+pass-keys = 1
+
+# The whole page.
+[[input]]
+on = "page"
+pass-keys = 2
