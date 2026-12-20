@@ -1,9 +1,0 @@
-    Finished `release` profile [optimized + debuginfo] target(s) in 0.09s
-installed <repo>/target/debug/extensions/ext-gnome-shell/ext_gnome_shell.wasm
-installed <repo>/target/release/extensions/ext-gnome-shell/ext_gnome_shell.wasm
-installed <repo>/target/debug/extensions/ext-vte/ext_vte.wasm
-installed <repo>/target/release/extensions/ext-vte/ext_vte.wasm
-    Finished `release` profile [optimized + debuginfo] target(s) in 0.04s
-   Compiling ext-vte v0.0.0 (<repo>/extensions/ext-vte)
-   Compiling gorca-ext-host v0.0.0 (<repo>/crates/gorca-ext-host)
-    Finished `release` profile [optimized + debuginfo] target(s) in 47.14s
