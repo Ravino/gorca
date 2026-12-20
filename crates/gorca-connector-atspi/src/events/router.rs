@@ -26,7 +26,7 @@ use gorca_model::{AppId, AppInfo, ConnectorKind, NodeEvent, NodeKey};
 use gorca_rt::{BoxFuture, CancellationToken, Clock, Deadline, FocusedApp, mpsc};
 
 use crate::paths::{MAX_PATH_BYTES, Owner, PathTable};
-use crate::proc::{ProcInfo, read_proc_info_async};
+use crate::proc::{ProcInfo, read_proc_evidence_async};
 
 /// Deadline for the core to accept a new application.
 pub const ANNOUNCE_WAIT: Duration = Duration::from_secs(1);
@@ -94,7 +94,7 @@ pub trait Credentials: Send + Sync + 'static {
     /// Process group, systemd unit and start time of `pid`, read when the application registers.
     /// The default reads `/proc` on a blocking thread under a deadline; tests supply their own.
     fn proc_info(&self, pid: u32) -> BoxFuture<'_, ProcInfo> {
-        Box::pin(read_proc_info_async(pid))
+        Box::pin(read_proc_evidence_async(pid))
     }
 }
 
@@ -604,10 +604,20 @@ impl AtspiRouter {
             self.fail(&sender, false);
             return;
         }
+        // Fresh process evidence for the X-5 denylist from the first contact: the kernel's
+        // `/proc/<pid>/exe` name (or comm), never just the bus name. `toolkit = "unknown"` still
+        // tells the core the identity is provisional until `AppLifecycle::Appeared` resolves the
+        // accessible application name and toolkit, so an unresolved app is fail-closed there.
+        let evidence = info_of
+            .exe_name
+            .as_deref()
+            .filter(|n| !n.is_empty())
+            .or_else(|| info_of.comm.as_deref().filter(|n| !n.is_empty()));
+        let app_name: Arc<str> = evidence.map_or_else(|| Arc::from(&*sender), Arc::from);
         let info = AppInfo {
             // Replaced by `AppLifecycle::Appeared` once the app root has answered.
             toolkit: Arc::from("unknown"),
-            app_name: Arc::from(&*sender),
+            app_name,
             pid,
             connector_kind: ConnectorKind::Atspi,
             verified_shell: false,

@@ -16,6 +16,13 @@ pub struct ProcInfo {
     /// The systemd unit the process runs in (`app-gnome-firefox-123.scope`, a service), from
     /// `/proc/<pid>/cgroup`. `None` when there is none (root cgroup, no systemd).
     pub scope: Option<String>,
+    /// The executable name from field 2 of `/proc/<pid>/stat` (`comm`, capped by the kernel to
+    /// 15 bytes). Fresh evidence for the X-5 denylist before `Appeared`; never the verified
+    /// identity (that is [`verified_identity`]).
+    pub comm: Option<String>,
+    /// The file name of `/proc/<pid>/exe` when a caller asked for process evidence
+    /// ([`read_proc_evidence`]); not the verified identity. `None` outside that read.
+    pub exe_name: Option<String>,
 }
 
 impl ProcInfo {
@@ -61,10 +68,25 @@ pub fn parse_stat(contents: &str) -> ProcInfo {
     };
     // After the comm: state(3) ppid(4) pgrp(5) ... starttime(22).
     let fields: Vec<&str> = rest.split_whitespace().collect();
+    if fields.get(19).is_none() {
+        // Not a complete stat line: treat as unknown rather than a half-filled record.
+        return ProcInfo::default();
+    }
+    let comm = contents
+        .find('(')
+        .and_then(|i| {
+            contents
+                .rfind(')')
+                .and_then(|j| (j > i).then(|| &contents[i + 1..j]))
+        })
+        .filter(|c| !c.is_empty())
+        .map(str::to_owned);
     ProcInfo {
         pgrp: fields.get(2).and_then(|f| f.parse().ok()),
         start: fields.get(19).and_then(|f| f.parse().ok()),
         scope: None,
+        comm,
+        exe_name: None,
     }
 }
 
@@ -76,6 +98,28 @@ pub fn read_proc_info(pid: u32) -> ProcInfo {
     info.scope = std::fs::read_to_string(format!("/proc/{pid}/cgroup"))
         .ok()
         .and_then(|s| parse_cgroup(&s));
+    info
+}
+
+/// The file name of `/proc/<pid>/exe`, kernel-resolved, for conservative X-5 matching before
+/// `Appeared`. Not a verified identity: a same-user process can name its own binary; it only
+/// adds evidence to the denylist question (never grants a capability or plugin scope).
+pub fn read_exe_name(pid: u32) -> Option<String> {
+    let target = std::fs::read_link(format!("/proc/{pid}/exe")).ok()?;
+    let s = target.to_str()?;
+    let s = s.strip_suffix(" (deleted)").unwrap_or(s);
+    std::path::Path::new(s)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .filter(|n| !n.is_empty())
+        .map(str::to_owned)
+}
+
+/// [`read_proc_info`] plus the `/proc/<pid>/exe` file name, for the registration placeholder
+/// identity: the X-5 denylist is evaluated on process evidence from the first contact.
+pub fn read_proc_evidence(pid: u32) -> ProcInfo {
+    let mut info = read_proc_info(pid);
+    info.exe_name = read_exe_name(pid);
     info
 }
 
@@ -356,6 +400,16 @@ pub async fn read_proc_info_async(pid: u32) -> ProcInfo {
     }
 }
 
+/// [`read_proc_evidence`] off the async executor, under the same deadline as
+/// [`read_proc_info_async`].
+pub async fn read_proc_evidence_async(pid: u32) -> ProcInfo {
+    let job = tokio::task::spawn_blocking(move || read_proc_evidence(pid));
+    match tokio::time::timeout(std::time::Duration::from_millis(250), job).await {
+        Ok(Ok(info)) => info,
+        Ok(Err(_)) | Err(_) => ProcInfo::default(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -414,9 +468,8 @@ mod tests {
         assert!(!is_trusted_system_path(std::path::Path::new(
             "/usr/bin/does-not-exist"
         )));
-        assert!(is_trusted_system_path(std::path::Path::new(
-            "/usr/bin/sleep"
-        )));
+        let sleep = std::fs::canonicalize("/usr/bin/sleep").expect("canonical sleep");
+        assert!(is_trusted_system_path(&sleep));
     }
 
     #[test]
@@ -629,16 +682,19 @@ mod tests {
             pgrp: Some(532_394),
             start: Some(1),
             scope: Some("app-gnome-firefox-533563.scope".to_owned()),
+            ..ProcInfo::default()
         };
         let terminal = ProcInfo {
             pgrp: Some(532_394),
             start: Some(2),
             scope: Some("app-org.gnome.Terminal.slice-1.scope".to_owned()),
+            ..ProcInfo::default()
         };
         let shell_pgrp_only = ProcInfo {
             pgrp: Some(532_394),
             start: Some(3),
             scope: None,
+            ..ProcInfo::default()
         };
         assert_ne!(
             firefox.group_key(),
@@ -668,5 +724,35 @@ mod tests {
         let p = read_proc_info(std::process::id());
         assert!(p.start.is_some() && p.pgrp.is_some());
         assert_eq!(read_proc_info(u32::MAX), ProcInfo::default());
+    }
+    #[test]
+    fn parse_stat_keeps_comm_with_spaces_and_parentheses() {
+        let stat = "12 (Web Content (x)) S 1 2 2 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 4321 0 0";
+        let info = parse_stat(stat);
+        assert_eq!(info.comm.as_deref(), Some("Web Content (x)"));
+        assert_eq!(info.pgrp, Some(2));
+        assert_eq!(info.start, Some(4321));
+        assert_eq!(info.exe_name, None);
+    }
+
+    #[test]
+    fn proc_evidence_reads_this_process_comm_and_exe_name() {
+        let pid = std::process::id();
+        let info = read_proc_evidence(pid);
+        assert!(
+            info.comm.as_deref().is_some_and(|c| !c.is_empty()),
+            "comm must be read from /proc/<pid>/stat: {info:?}"
+        );
+        assert!(
+            info.exe_name.as_deref().is_some_and(|e| !e.is_empty()),
+            "the executable file name must be read from /proc/<pid>/exe: {info:?}"
+        );
+        assert!(
+            !info
+                .exe_name
+                .as_deref()
+                .unwrap_or("")
+                .ends_with(" (deleted)")
+        );
     }
 }

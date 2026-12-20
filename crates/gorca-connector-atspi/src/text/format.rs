@@ -118,9 +118,10 @@ pub(super) async fn run(
     dl: Deadline,
 ) -> Result<BackendReply, BackendError> {
     let n = super::resolve(cx, node)?;
+    let off = super::wire_offset_checked(&cx.caller, &n.path, offset, dl).await?;
     let (attrs, start, end) = cx
         .caller
-        .attribute_run(&n.path, i32::try_from(offset).unwrap_or(i32::MAX), dl)
+        .attribute_run(&n.path, off, dl)
         .await
         .map_err(|e| backend_error(&e))?;
     let (start, end) = (
