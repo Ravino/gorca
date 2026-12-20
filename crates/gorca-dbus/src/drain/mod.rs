@@ -149,6 +149,8 @@ pub struct DrainConfig {
     pub connect_deadline: Duration,
     /// Upper bound on event connections a candidate may open (B-2 arm c). 1 = a single drain.
     pub max_event_connections: u8,
+    /// Liveness probe answered by the raw drain thread (M11; tests leave it `None`).
+    pub probe: Option<gorca_rt::ProbeLane>,
 }
 
 impl DrainConfig {
@@ -161,6 +163,7 @@ impl DrainConfig {
             shed_watermark: crate::SHED_WATERMARK_BYTES,
             connect_deadline: Duration::from_secs(5),
             max_event_connections: 1,
+            probe: None,
         }
     }
 }
