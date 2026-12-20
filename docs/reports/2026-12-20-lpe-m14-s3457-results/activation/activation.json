@@ -1,0 +1,52 @@
+{
+  "scenario": "activation",
+  "counts": {
+    "PASS": 6,
+    "FAIL": 0,
+    "BLOCKED": 1,
+    "INFO": 1
+  },
+  "checks": [
+    {
+      "name": "S-7: Commands.List exposes settings.open",
+      "status": "PASS",
+      "detail": "('settings.open', 'gorca+ctrl+comma', 'open the settings window', True, False)"
+    },
+    {
+      "name": "ShellHelper owner absent in private session",
+      "status": "INFO",
+      "detail": "Could not get owner of name 'org.gorca.ShellHelper': no such name"
+    },
+    {
+      "name": "real daemon --impersonate-orca owns org.gnome.Orca.KeyboardMonitor",
+      "status": "PASS",
+      "detail": ":1.29"
+    },
+    {
+      "name": "shipped desktop entry is plain Exec=gorca-settings, DBusActivatable=false",
+      "status": "PASS",
+      "detail": "Exec/DBusActivatable present"
+    },
+    {
+      "name": "shipped desktop entry launches gorca-settings via PATH and connects",
+      "status": "PASS",
+      "detail": "frame='General — gorca Settings' launched='2210796'"
+    },
+    {
+      "name": "second gorca-settings --page=diagnostics forwards to running instance",
+      "status": "PASS",
+      "detail": "rc=0 title='Diagnostics — gorca Settings' err=''"
+    },
+    {
+      "name": "settings.open chord activation via ShellHelper",
+      "status": "BLOCKED",
+      "detail": "ShellHelper absent; plain spawn fallback path exists in live S-7 work"
+    },
+    {
+      "name": "gorca config check accepts settings.open chord",
+      "status": "PASS",
+      "detail": "rc=0 out='/tmp/lpe-m14-activation3/logs/activation/activation-config.toml: no problems\\n'"
+    }
+  ],
+  "summary": {}
+}

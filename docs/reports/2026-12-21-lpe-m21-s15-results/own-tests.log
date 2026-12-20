@@ -1,0 +1,128 @@
+warning: variable does not need to be mutable
+    --> crates/gorca-core/src/review/commands.rs:7073:13
+     |
+7073 |         let mut copy = |f: &mut DocFx, mark_off: u32, cur_off: u32| -> Vec<String> {
+     |             ----^^^^
+     |             |
+     |             help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: `gorca-core` (lib test) generated 1 warning (run `cargo fix --lib -p gorca-core --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-s15-target/debug/deps/gorca_core-354c6434f5c5b651)
+
+running 3 tests
+test review::commands::tests::s15_doc_pointer_rows_and_clicks_use_doc_action_first_and_the_join ... ok
+test review::commands::tests::s15_review_to_pointer_maps_a_hit_through_the_join_in_document_and_object_kind ... ok
+test review::commands::tests::s15_flat_document_and_screen_positions_resolve_their_zone_targets ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 1623 filtered out; finished in 0.01s
+
+warning: variable does not need to be mutable
+    --> crates/gorca-core/src/review/commands.rs:7073:13
+     |
+7073 |         let mut copy = |f: &mut DocFx, mark_off: u32, cur_off: u32| -> Vec<String> {
+     |             ----^^^^
+     |             |
+     |             help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: `gorca-core` (lib test) generated 1 warning (run `cargo fix --lib -p gorca-core --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-s15-target/debug/deps/gorca_core-354c6434f5c5b651)
+
+running 1 test
+test review::commands::tests::activate_and_move_focus_on_doc_nodes_dispatch_doc_actions ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1625 filtered out; finished in 0.00s
+
+warning: variable does not need to be mutable
+    --> crates/gorca-core/src/review/commands.rs:7073:13
+     |
+7073 |         let mut copy = |f: &mut DocFx, mark_off: u32, cur_off: u32| -> Vec<String> {
+     |             ----^^^^
+     |             |
+     |             help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: `gorca-core` (lib test) generated 1 warning (run `cargo fix --lib -p gorca-core --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-s15-target/debug/deps/gorca_core-354c6434f5c5b651)
+
+running 6 tests
+test review::pointer::tests::inverse_maps_every_wayland_and_x11_row_back_to_atspi_coordinates ... ok
+test review::pointer::tests::inverse_refuses_a_foreign_hidden_or_mismatched_window ... ok
+test review::pointer::tests::item_plan_is_action_first_pointer_fallback_with_doc_exceptions ... ok
+test review::pointer::tests::a_geometry_point_maps_to_the_zone_and_character_under_it ... ok
+test review::pointer::tests::a_terminal_point_maps_to_a_row_and_column ... ok
+test review::pointer::tests::target_rows_cover_every_kind_and_source ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 1620 filtered out; finished in 0.00s
+
+warning: variable does not need to be mutable
+    --> crates/gorca-core/src/review/commands.rs:7073:13
+     |
+7073 |         let mut copy = |f: &mut DocFx, mark_off: u32, cur_off: u32| -> Vec<String> {
+     |             ----^^^^
+     |             |
+     |             help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: `gorca-core` (lib test) generated 1 warning (run `cargo fix --lib -p gorca-core --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-s15-target/debug/deps/gorca_core-354c6434f5c5b651)
+
+running 29 tests
+test commands::tests::mouse::a_helper_that_flaps_never_costs_a_grab_change ... ok
+test commands::tests::mouse::a_click_the_shell_ran_late_is_reported_not_silently_lost ... ok
+test commands::tests::mouse::losing_the_helper_forgets_the_lock_and_switching_the_mouse_off_releases_it ... ok
+test commands::tests::mouse::a_failed_lock_goes_unknown_and_the_next_toggle_releases_everything ... ok
+test commands::tests::mouse::a_settings_reload_keeps_the_open_gate ... ok
+test commands::tests::mouse::a_click_speaks_first_and_sends_one_pointer_request ... ok
+test commands::tests::mouse::mouse_commands_say_why_the_mouse_is_not_available ... ok
+test commands::tests::mouse::a_target_that_cannot_be_located_is_reported_and_a_hidden_window_says_so ... ok
+test commands::tests::mouse::an_item_click_is_spoken_after_the_outcome_whatever_did_it ... ok
+test commands::tests::mouse::item_clicks_try_the_applications_action_first_with_the_right_kind ... ok
+test commands::tests::mouse::a_lost_reply_does_not_wedge_the_lock ... ok
+test commands::tests::mouse::learn_mode_describes_a_gated_command_with_a_note_while_the_gate_is_closed ... ok
+test commands::tests::mouse::a_toggle_while_the_press_is_in_flight_is_busy ... ok
+test commands::tests::mouse::move_focus_falls_back_to_the_item_click_when_atspi_refuses ... ok
+test commands::tests::mouse::review_to_pointer_requests_a_hit_test_and_says_no_location_when_nothing_is_hit ... ok
+test commands::tests::mouse::route_to_review_locates_the_focused_object_and_says_moved ... ok
+test commands::tests::mouse::say_position_reads_the_window_position_once_and_the_screen_position_twice ... ok
+test commands::tests::mouse::screen_and_terminal_rows_aim_at_the_zone_character_or_cell_offset ... ok
+test commands::tests::mouse::the_backend_hint_follows_the_permission_message ... ok
+test commands::tests::mouse::the_left_lock_presses_speaks_locked_arms_120_s_and_unlocks ... ok
+test commands::tests::mouse::the_lock_releases_itself_at_120_seconds_with_a_spoken_notice ... ok
+test commands::tests::mouse::route_to_review_uses_the_object_text_offset_and_refuses_secret_and_desktop_rows ... ok
+test commands::tests::mouse::pointer_errors_are_spoken ... ok
+test commands::tests::mouse::review_activate_and_move_focus_use_the_zone_under_a_screen_position ... ok
+test commands::tests::mouse::the_gate_opens_after_two_seconds_with_one_set_key_grabs_and_closes_at_once ... ok
+test commands::tests::mouse::announce_move_off_keeps_route_to_review_quiet ... ok
+test commands::tests::mouse::mouse_enabled_in_the_settings_drives_the_gate ... ok
+test commands::tests::mouse::item_click_pointer_mode_skips_the_action_and_if_covered_click_proceeds ... ok
+test commands::tests::mouse::the_action_path_works_without_a_pointer_backend_but_the_pointer_path_says_why_it_cannot ... ok
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 1597 filtered out; finished in 0.02s
+
+   Compiling gorca-core v0.0.0 (<repo>/crates/gorca-core)
+    Finished `test` profile [unoptimized] target(s) in 10.53s
+     Running tests/pointer.rs (/tmp/gorca-s15-target/debug/deps/pointer-09623ef960fc5db5)
+
+running 9 tests
+test say_position_uses_the_sink ... ok
+test the_lock_round_trips_through_the_sink ... ok
+test review_to_pointer_asks_the_sink_for_the_window_and_says_no_location_without_a_match ... ok
+test route_to_review_locates_the_focused_node_in_its_app_and_moves_the_pointer ... ok
+test a_right_item_click_without_a_menu_action_falls_back_to_the_pointer ... ok
+test availability_reaches_the_reader_and_a_click_reaches_the_sink ... ok
+test an_item_out_of_view_is_scrolled_in_once_and_then_clicked_with_the_pointer ... ok
+test a_left_item_click_uses_the_applications_own_action_and_never_the_pointer ... ok
+test a_stalled_sink_never_delays_the_acknowledgement_and_the_failure_is_spoken ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+

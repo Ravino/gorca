@@ -1,0 +1,12 @@
+2026-12-19T18:35:22.629991Z  WARN gorca_ext_host::host: extension not loaded: cannot load component: built for gorca:ext@0.4.0, this host speaks gorca:ext@0.5.0: rebuild it with `cargo xtask build-ext` path=/usr/local/lib/gorca/extensions/ext-gnome-shell/ext.toml
+2026-12-19T18:35:22.734363Z  WARN gorca_ext_host::host: extension not loaded: cannot load component: built for gorca:ext@0.4.0, this host speaks gorca:ext@0.5.0: rebuild it with `cargo xtask build-ext` path=/usr/local/lib/gorca/extensions/ext-vte/ext.toml
+2026-12-19T18:35:25.124988Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-19T18:35:25.131391Z  INFO gorca_phase: phase="locate" wall_ms=6.192849000000001
+2026-12-19T18:35:25.131506Z  INFO gorca_phase: phase="create" wall_ms=0.004981
+2026-12-19T18:35:25.166240Z  INFO gorca_phase: phase="fetch" total_ms=34.666567 warm_ms=29.911441 frontier_ms=0.12131700000000001 get_tree_ms=1.3489350000000002 roles_ms=0.704149 states_ms=1.228869 state_calls=11 optional_ms=0.297454 action_calls=2 host_state_calls=0 unread=0 text_ms=0.87763 assemble_ms=0.036711999999999995 heaviest_get_tree_ms=0.6669999999999999 calls=134 tree_bytes=10729 nodes=43
+2026-12-19T18:35:25.166657Z  INFO gorca_phase: phase="translate" wall_ms=0.298662 nodes=41
+2026-12-19T18:35:26.032981Z  INFO gorca_phase: phase="repair_start" doc=1 reason="orphans" nodes=41
+2026-12-19T18:35:26.036006Z  INFO gorca_phase: phase="repair_done" doc=1 nodes=0 deltas=0 took_ms=2.9844749999999998 failed=false changed=false quiet=0
+2026-12-19T18:35:26.099753Z  INFO gorca_phase: phase="repair_start" doc=1 reason="load_complete" nodes=41
+2026-12-19T18:35:26.104142Z  INFO gorca_phase: phase="repair_fetch" wall_ms=4.360688 nodes=43 heaviest_get_tree_ms=0.46799999999999997 heavy_roots=0
+2026-12-19T18:35:26.106306Z  INFO gorca_phase: phase="repair_done" doc=1 nodes=43 deltas=24 took_ms=4.476894000000001 failed=false changed=false quiet=1

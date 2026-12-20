@@ -1,0 +1,109 @@
+{
+  "gate": "H3",
+  "status": "PASS",
+  "detail": "all probed lanes aborted <=1s with stall report and spoke after restart; plugin trap stayed in-process, disabled ext-vte with one notice, faults in counters",
+  "data": {
+    "lanes": {
+      "reader": {
+        "exited": true,
+        "signal": 6,
+        "abort": true,
+        "report_stall": true,
+        "report_lanes": [
+          "reader"
+        ],
+        "detect_s": 0.587,
+        "speech_after_abort_s": 0.26,
+        "ok": true
+      },
+      "input": {
+        "exited": true,
+        "signal": 6,
+        "abort": true,
+        "report_stall": true,
+        "report_lanes": [
+          "input"
+        ],
+        "detect_s": 0.587,
+        "speech_after_abort_s": 0.258,
+        "ok": true
+      },
+      "speech": {
+        "exited": true,
+        "signal": 6,
+        "abort": true,
+        "report_stall": true,
+        "report_lanes": [
+          "speech"
+        ],
+        "detect_s": 0.587,
+        "speech_after_abort_s": 0.261,
+        "ok": true
+      },
+      "drain": {
+        "exited": true,
+        "signal": 6,
+        "abort": true,
+        "report_stall": true,
+        "report_lanes": [
+          "drain"
+        ],
+        "detect_s": 0.848,
+        "speech_after_abort_s": 0.259,
+        "ok": true
+      },
+      "ext": {
+        "exited": true,
+        "signal": 6,
+        "abort": true,
+        "report_stall": true,
+        "report_lanes": [
+          "ext"
+        ],
+        "detect_s": 0.608,
+        "speech_after_abort_s": 1.591,
+        "ok": true
+      }
+    },
+    "plugin_trap": {
+      "ran": true,
+      "ok": true,
+      "checks": {
+        "grabbed_input": true,
+        "ext_vte_loaded": true,
+        "fault_detected_within_1s": true,
+        "notice_within_2s": true,
+        "process_stayed_in_process": true,
+        "no_crash_or_stall_report": true,
+        "diag_bundle_written": true,
+        "faults_recorded": true,
+        "resets_recorded": true,
+        "disabled_recorded": true,
+        "degraded_recorded": true
+      },
+      "fault_detect_s": 0.021,
+      "notice_elapsed_s": 0.164,
+      "counters_extra": {
+        "extension_attached": 1,
+        "extension_hook_calls": 3,
+        "extension_faults": 3,
+        "extension_resets": 3,
+        "extension_disabled": 1,
+        "extension_rebuilds": 2,
+        "extension_busy_skips": 0,
+        "extension_degraded": true
+      },
+      "speech_tail": [
+        "term, terminal",
+        "Extension ext vte disabled for gnome-terminal",
+        "diagnostics saved to /dev/shm/gorca-h.4Ifjac/tmp/m11-h3-plugin-206b75qi/state/gorca/diag/gorca-diagnostics-20261219T000804Z.tar.zst"
+      ],
+      "log_tail": [
+        "2026-12-19T00:08:04.498918Z  WARN gorca_ext_host::slot: extension fault: trap: GORCA_TEST_PLUGIN_TRAP; the instance is reset ext=\"ext-vte\" app=\"gnome-terminal\" kind=Terminal",
+        "2026-12-19T00:08:04.656563Z  WARN gorca_ext_host::slot: extension fault: trap: GORCA_TEST_PLUGIN_TRAP; the instance is reset ext=\"ext-vte\" app=\"gnome-terminal\" kind=Terminal",
+        "2026-12-19T00:08:04.656655Z ERROR gorca_ext_host::slot: extension disabled for this application after repeated faults ext=\"ext-vte\" app=\"gnome-terminal\"",
+        "2026-12-19T00:08:04.908155Z  INFO gorca_daemon: diagnostics bundle written path=/dev/shm/gorca-h.4Ifjac/tmp/m11-h3-plugin-206b75qi/state/gorca/diag/gorca-diagnostics-20261219T000804Z.tar.zst"
+      ]
+    }
+  }
+}

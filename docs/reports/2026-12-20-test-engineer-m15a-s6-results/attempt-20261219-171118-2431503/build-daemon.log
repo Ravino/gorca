@@ -1,0 +1,136 @@
+### command: cargo test -p gorca-daemon --lib --no-run --offline
+### snapshot: /tmp/gorca-te-s6-src.irlJ4d
+### private_session=1
+### harness_dir=/tmp/gorca-h.YdXftT
+### started: 2026-12-19T17:12:32+03:00
+### load: 5.15 6.85 6.77 3/2596 2438248
+
+   Compiling serde v1.0.229
+   Compiling indexmap v2.14.2
+   Compiling rustix v1.1.6
+   Compiling enumflags2_derive v0.7.12
+   Compiling fastrand v2.5.0
+   Compiling concurrent-queue v2.5.0
+   Compiling jobserver v0.1.36
+   Compiling slab v0.4.12
+   Compiling futures-lite v2.6.1
+   Compiling cc v1.8.0
+   Compiling crypto-common v0.1.7
+   Compiling async-io v2.6.0
+   Compiling toml_edit v0.25.17+spec-1.1.0
+   Compiling smallvec v1.16.3
+   Compiling zvariant_utils v4.2.0
+   Compiling gorca-model v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-model)
+   Compiling enumflags2 v0.7.12
+   Compiling zcheapstr v1.1.0
+   Compiling wasmtime-internal-core v49.0.3
+   Compiling proc-macro-crate v3.5.0
+   Compiling cranelift-bitset v0.136.3
+   Compiling cranelift-entity v0.136.3
+   Compiling gorca-rt v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-rt)
+   Compiling zvariant_derive v5.15.0
+   Compiling digest v0.10.7
+   Compiling cobs v0.3.0
+   Compiling zvariant v5.15.0
+   Compiling gorca-ingress v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-ingress)
+   Compiling async-task v4.7.1
+   Compiling wasmparser v0.258.3
+   Compiling sha2 v0.10.9
+   Compiling gorca-output-api v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-output-api)
+   Compiling postcard v1.1.3
+   Compiling cranelift-bforest v0.136.3
+   Compiling async-channel v2.5.0
+   Compiling anyhow v1.0.104
+   Compiling atomic-waker v1.1.2
+   Compiling regalloc2 v0.15.2
+   Compiling piper v0.2.5
+   Compiling pulley-interpreter v49.0.3
+   Compiling zbus_names v4.3.4
+   Compiling polling v3.11.0
+   Compiling async-lock v3.4.2
+   Compiling regex-automata v0.4.18
+   Compiling async-signal v0.2.14
+   Compiling async-process v2.5.0
+   Compiling zbus_macros v5.19.0
+   Compiling blocking v1.7.0
+   Compiling async-executor v1.14.0
+   Compiling uuid v1.28.0
+   Compiling pkg-config v0.3.34
+   Compiling zstd-sys v2.2.0+zstd.1.6.0
+   Compiling gorca-fuse v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-fuse)
+   Compiling wasm-encoder v0.258.3
+   Compiling zbus v5.19.0
+   Compiling cranelift-codegen v0.136.3
+   Compiling wasm-metadata v0.258.3
+   Compiling wit-parser v0.258.3
+   Compiling gorca-doc-source-api v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-doc-source-api)
+   Compiling zbus_xml v5.2.1
+   Compiling gorca-input-api v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-input-api)
+   Compiling wasmprinter v0.258.3
+   Compiling gorca-text v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-text)
+   Compiling zbus-lockstep v0.5.2
+   Compiling wasmtime v49.0.3
+   Compiling regex v1.13.1
+   Compiling wasmtime-environ v49.0.3
+   Compiling wit-component v0.258.3
+   Compiling gorca-connector-api v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-connector-api)
+   Compiling gorca-dbus v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-dbus)
+   Compiling filetime v0.2.30
+   Compiling zstd-safe v7.4.2
+   Compiling zbus-lockstep-macros v0.5.2
+   Compiling wasmtime-internal-wit-bindgen v49.0.3
+   Compiling memfd v0.6.6
+   Compiling gorca-config v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-config)
+   Compiling gorca-present-ir v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-present-ir)
+   Compiling wasmtime-internal-jit-icache-coherence v49.0.3
+   Compiling static_assertions v1.1.0
+   Compiling inotify-sys v0.1.8
+   Compiling atspi-common v0.14.0
+   Compiling wasmtime-internal-component-macro v49.0.3
+   Compiling gorca-speech v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-speech)
+   Compiling gorca-present v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-present)
+   Compiling gorca-mirror v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-mirror)
+   Compiling gorca-doc v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-doc)
+   Compiling xattr v1.7.0
+   Compiling gorca-sem-atspi v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-sem-atspi)
+   Compiling futures-macro v0.3.34
+   Compiling futures-task v0.3.34
+   Compiling lazy_static v1.5.1
+   Compiling gorca-diag v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-diag)
+   Compiling futures-util v0.3.34
+   Compiling sharded-slab v0.1.7
+   Compiling gorca-core v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-core)
+   Compiling tar v0.4.47
+   Compiling zstd v0.13.6
+   Compiling atspi v0.30.0
+   Compiling matchers v0.2.0
+   Compiling gorca-fact-api v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-fact-api)
+   Compiling thread_local v1.1.10
+   Compiling gorca-daemon v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-daemon)
+   Compiling nu-ansi-term v0.50.3
+   Compiling gorca-testkit v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-testkit)
+   Compiling tracing-subscriber v0.3.23
+   Compiling inotify v0.11.5
+   Compiling gorca-connector-atspi v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-connector-atspi)
+   Compiling gorca-doc-source-atspi v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-doc-source-atspi)
+   Compiling ext-vte v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/extensions/ext-vte)
+   Compiling ext-gnome-shell v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/extensions/ext-gnome-shell)
+   Compiling gorca-shell-helper v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-shell-helper)
+   Compiling gorca-input-mutter v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-input-mutter)
+   Compiling gorca-input-xkb v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-input-xkb)
+   Compiling tempfile v3.27.0
+   Compiling gorca-speech-voicego v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-speech-voicego)
+   Compiling gorca-speech-ssip v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-speech-ssip)
+   Compiling wasmtime-internal-unwinder v49.0.3
+   Compiling cranelift-native v0.136.3
+   Compiling cranelift-frontend v0.136.3
+   Compiling gorca-plugin-sched v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-plugin-sched)
+   Compiling wasmtime-internal-cranelift v49.0.3
+   Compiling gorca-plugin-host v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-plugin-host)
+   Compiling gorca-ext-host v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-ext-host)
+    Finished `test` profile [unoptimized] target(s) in 46.28s
+  Executable unittests src/lib.rs (/tmp/gorca-te-s6-target.RYAkVs/debug/deps/gorca_daemon-766ba0e5bd9cf15a)
+
+### exit: 0
+### finished: 2026-12-19T17:13:19+03:00
+### load: 6.62 7.09 6.87 2/2560 2442411

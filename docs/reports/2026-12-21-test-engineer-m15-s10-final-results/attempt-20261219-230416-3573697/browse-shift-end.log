@@ -1,0 +1,19 @@
+### command: cargo test -p gorca-core --lib --offline browse::tests::shift_end_and_select_all -- --test-threads=1 --nocapture
+### snapshot: /tmp/gorca-te-s10-src.EMgL6x
+### private_session=1
+### harness_dir=/tmp/gorca-h.kQX6oQ
+### started: 2026-12-19T23:13:10+03:00
+### load: 3.94 6.30 6.49 10/2677 3628264
+
+    Finished `test` profile [unoptimized] target(s) in 0.10s
+     Running unittests src/lib.rs (/tmp/gorca-te-s10-target.q491N2/debug/deps/gorca_core-82319b18b2039a8d)
+
+running 1 test
+test browse::tests::shift_end_and_select_all_include_the_last_character_and_shift_left_takes_back_one ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1540 filtered out; finished in 0.01s
+
+
+### exit: 0
+### finished: 2026-12-19T23:13:10+03:00
+### load: 3.94 6.30 6.49 13/2672 3628320

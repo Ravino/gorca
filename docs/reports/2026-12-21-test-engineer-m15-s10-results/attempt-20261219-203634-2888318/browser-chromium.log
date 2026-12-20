@@ -1,0 +1,49 @@
+=== chromium M8-EL e2e: 2026-12-19T20:40:52+03:00 load 6.76 6.42 5.16 9/2582 2906167 ===
+chromium: /usr/bin/chromium (Chromium 156.0.8078.108 built on Debian GNU/Linux 13 (trixie))
+== s10-chromium (chromium): load 6.76 6.42 5.16 10/2585 2906191 ==
+private compositor: /tmp/gorca-h.j8La9O/run/gorca-wl-2906197-28565
+== e2e-m8 s10-chromium: reader=daemon:/tmp/gorca-te-s10-target.91gCCl/release/gorca backend=voicego repeats=3 load=7.34 6.55 5.21 6/2705 2906860
+-- round 1/3 M8-EL (load 7.34 6.55 5.21 5/2705 2906860)
+kill: (-2906933): No such process
+-- round 2/3 M8-EL (load 7.00 6.49 5.20 7/2749 2907618)
+kill: (-2907691): No such process
+-- round 3/3 M8-EL (load 7.90 6.70 5.28 9/2714 2908199)
+kill: (-2908334): No such process
+# e2e-m8 s10-chromium
+# utc=2026-12-19T17:41:16Z
+# host=debian
+# kernel=7.3.4+deb13-amd64
+# cpu_model=Intel(R) Core(TM) Ultra 9 285H
+# cpus=16
+# governor=powersave x16
+# loadavg_start=7.75 6.69 5.28 6/2685 2908681
+# git_rev=
+# git_dirty=false
+# bus_impl=dbus-daemon (private, tests/harness/run-isolated.sh)
+# python=Python 3.13.5
+# build=release
+# label=s10-chromium
+# reader=daemon:/tmp/gorca-te-s10-target.91gCCl/release/gorca
+# backend=voicego
+# repeats=3
+# samples_per_series=150
+# quick=true
+# loadavg_before=7.34 6.55 5.21 6/2705 2906860
+# loadavg_end=7.75 6.69 5.28 7/2685 2908678
+# gates=fail==0 in every repeat; key p99<=5ms, mode p99<=15ms, live p99<=100ms; median over repeats
+# reader_args=--impersonate-orca
+# ext_dir=none
+# extensions=none
+
+metric                     bus                median          min          max  n op    threshold  res   note
+M8-EL.fail                 daemon/voicego            0            0            0  3 <=            0  PASS  steps that fail and are not marked expected-fail [steps]
+M8-EL.gap                  daemon/voicego            0            0            0  3                  info  core ok, NVDA extras missing [steps]
+M8-EL.p0_not_pass          daemon/voicego            1            1            1  3                  info   [steps]
+M8-EL.pass                 daemon/voicego            2            2            2  3                  info   [steps]
+M8-EL.steps                daemon/voicego            3            3            3  3                  info   [steps]
+M8-EL.xfail                daemon/voicego            1            1            1  3                  info  expected-fail steps that fail (gap table) [steps]
+M8-EL.xpass                daemon/voicego            0            0            0  3                  info  expected-fail steps that pass: remove their xf() mark [steps]
+
+== wrote <repo>/docs/reports/2026-12-21-test-engineer-m15-s10-results/attempt-20261219-203634-2888318/e2e-chromium/20261219T174116Z.{json,txt} and -steps.md
+== agreement gate: no fusion summary logged; disagreement warnings: 0
+=== exit: 0 2026-12-19T20:41:18+03:00 load 7.53 6.66 5.28 6/2566 2908813 ===

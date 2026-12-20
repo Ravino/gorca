@@ -1,0 +1,16 @@
+[
+  [
+    "en",
+    "/tmp/gorca-h.7nMVni/cfg/gorca/symbols-en.dic",
+    1,
+    true,
+    false
+  ],
+  [
+    "ru",
+    "shipped:ru",
+    100,
+    false,
+    true
+  ]
+]

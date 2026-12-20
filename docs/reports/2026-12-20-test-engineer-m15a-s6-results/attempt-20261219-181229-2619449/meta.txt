@@ -1,0 +1,31 @@
+attempt=attempt-20261219-181229-2619449
+date_start=2026-12-19T18:12:30+03:00
+repo=<repo>
+git_commit=dc8b628d3252b6a5985cde4ca75af544ec0bab76
+git_branch=main
+git_worktree_dirty_lines=129
+snapshot=git archive HEAD + crates/gorca-core/src/chooser/s6.rs + crates/gorca-ext-host/tests/chooser_port.rs + #[cfg(test)] mod s6;
+fix_overlay_dir=/tmp/lpe-s6-overlay
+fix_overlay_files=10
+fix_overlay_sha256=<repo>/docs/reports/2026-12-20-test-engineer-m15a-s6-results/attempt-20261219-181229-2619449/overlay.sha256
+runner=tools/private-session.sh --no-display --quiet (S6_REQUIRE_PRIVATE=1)
+cargo_profile=test (debug assertions on, opt-level 0, debuginfo off)
+cargo_target_dir=/tmp/gorca-te-s6-target.6ZKZJJ (dedicated /tmp temporary, removed after run)
+cargo_build_jobs=6
+rustc=rustc 1.99.1 (58cf8f9c3 2026-10-13)
+cargo=cargo 1.99.1 (5f94df478 2026-08-27)
+host_kernel=7.3.4+deb13-amd64
+host_nproc=16
+host_mem=Mem:              30          15          12           0           3          15
+host_governors=powersave,
+loadavg_start=8.47 8.73 6.90 3/2551 2619522
+uptime_start= 18:12:30 up 3 days,  3:42,  1 user,  load average: 8.47, 8.73, 6.90
+pressure_memory_start=some avg10=0.00 avg60=0.03 avg300=0.40 total=580691484
+date_end=2026-12-19T18:15:16+03:00
+loadavg_end=4.43 6.94 6.52 2/2536 2628943
+uptime_end= 18:15:16 up 3 days,  3:44,  1 user,  load average: 4.43, 6.94, 6.52
+pressure_memory_end=some avg10=0.00 avg60=0.19 avg300=0.33 total=581231364
+private_session_rc=0
+build_rc=0
+test_rc=0
+result_dir=<repo>/docs/reports/2026-12-20-test-engineer-m15a-s6-results/attempt-20261219-181229-2619449

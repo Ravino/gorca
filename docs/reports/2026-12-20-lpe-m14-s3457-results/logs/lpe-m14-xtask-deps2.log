@@ -1,0 +1,16 @@
+dependency rules: ok (47 workspace crates, 329 packages)
+environment rule: ok (only gorca-daemon/src/main.rs reads the environment)
+entry rule: ok (only gorca-fuse uses `entry_unmasked`)
+xtask strings: PR-7 violation, literal user-facing text outside the catalog:
+  crates/gorca-core/src/prompt.rs:428: "hello world"
+  crates/gorca-core/src/prompt.rs:453: "oldest edge"
+  crates/gorca-core/src/prompt.rs:470: "find me"
+  crates/gorca-core/src/prompt.rs:471: "find me"
+  crates/gorca-core/src/prompt.rs:475: "find me"
+  crates/gorca-core/src/prompt.rs:477: "find me"
+  crates/gorca-core/src/prompt.rs:482: "find me"
+  crates/gorca-ext-host/src/chooser.rs:283: "extension chooser source unavailable"
+move the text to crates/gorca-i18n/catalog/{en,ru}/*.msg and use msg!(Id); if it is not speech (a log line, a protocol name, an internal id), add `path | literal` to xtask/strings.allow
+legacy rule: ok (no use of a legacy API; no allowlist)
+host feature rule: ok (only gorca-present may enable `gorca-present-ir/host`)
+secret rule: ok (secrecy is asked through NodeSnapshot::is_sensitive / is_secret_entry only)

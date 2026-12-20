@@ -1,0 +1,103 @@
+== private session ==
+GORCA_HARNESS_DIR=/tmp/gorca-h.6MeVK6
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.6MeVK6/run/bus
+DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/gorca-h.6MeVK6/run/system-bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.6MeVK6/run/at-spi/bus,guid=d323e43392ef648027303d4a6b2711f7
+GORCA_A11Y_BUS_ADDRESS=unix:path=/tmp/gorca-h.6MeVK6/run/at-spi/bus,guid=d323e43392ef648027303d4a6b2711f7
+XDG_RUNTIME_DIR=/tmp/gorca-h.6MeVK6/run
+HOME=/tmp/gorca-h.6MeVK6/home
+TMPDIR=/tmp/gorca-h.6MeVK6/tmp
+WAYLAND_DISPLAY=gorca-wl-2673747-13638
+GORCA_SHELL_PID=2673846
+GORCA_SHELL_LOG=/tmp/gorca-h.6MeVK6/log/shell.log
+== private shell world ==
+load=4.26 4.37 4.97 7/2854 2674619
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.6MeVK6/run/bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.6MeVK6/run/at-spi/bus,guid=d323e43392ef648027303d4a6b2711f7
+XDG_RUNTIME_DIR=/tmp/gorca-h.6MeVK6/run
+WAYLAND_DISPLAY=gorca-wl-2673747-13638
+GORCA_SHELL_PID=2673846
+GORCA_SHELL_LOG=/tmp/gorca-h.6MeVK6/log/shell.log
+GORCA_HARNESS_DIR=/tmp/gorca-h.6MeVK6
+GORCA_M7_CBUS=unix:path=/tmp/gorca-h.6MeVK6/run/bus
+gtk3     R4-01 object.current                     PASS ['Parity gtk 3, Name entry, edit, alpha bravo', 'Name entry, edit, alpha bravo'] 
+gtk3     R4-02 object.next                        PASS ['Notes text, edit'] 
+gtk3     R4-03 object.prev                        PASS ['Name entry, edit, alpha bravo'] 
+gtk3     R4-04 object.parent                      PASS ['Parity gtk 3, window'] 
+gtk3     R4-05 object.first_child                 PASS ['panel'] 
+gtk3     R4-06 object.next_in_flow                PASS ['Close, button'] 
+gtk3     R4-07 object.prev_in_flow                PASS ['Parity gtk 3, window'] 
+gtk3     R4-16 setup kind -> object                     PASS ['object review, Parity gtk 3, window']
+gtk3     R4-36 seek Name entry                   PASS ['Name entry, edit, alpha bravo']
+gtk3     R4-36 text: cur_line                     PASS ['alpha bravo'] 
+gtk3     R4-36 text: next_line                    FAIL ['Bottom'] missing=[] bad=[] err=[] detail=
+gtk3     R4-36 text: prev_line                    FAIL ['Top'] missing=[] bad=[] err=[] detail=
+gtk3     R4-36 text: cur_word                     PASS ['alpha'] 
+gtk3     R4-36 text: next_char                    PASS ['l'] 
+gtk3     R4-36 text: where                        PASS ['line 1, column 2'] 
+gtk3     R4-36 seek Notes text                   PASS ['Notes text, edit']
+gtk3     R4-36 text(notes): cur_line              PASS ['alpha bravo'] 
+gtk3     R4-36 text(notes): next_line             PASS ['charlie delta'] 
+gtk3     R4-36 text(notes): prev_line             PASS ['alpha bravo'] 
+gtk3     R4-36 text(notes): top                   PASS ['alpha bravo'] 
+gtk3     R4-36 text(notes): bottom                PASS ['echo foxtrot'] 
+gtk3     R4-26 text: say_all                      FAIL ['echo foxtrot'] missing=[] bad=[] err=[] detail=
+gtk3     R4-11 seek Activate me                  PASS ['Activate me, button']
+gtk3     R4-11 review.activate on button          PASS [] 
+gtk3     R4-19 screen: mode_next from object      PASS ['screen review, Activate me button'] 
+gtk3     R4-19 screen: cur_line                   PASS ['Activate me button'] 
+gtk3     R4-19 screen: next_line                  PASS ['status clicked'] 
+gtk3     R4-19 screen: prev_line                  PASS ['Activate me button'] 
+gtk3     R4-20 screen: top                        PASS ['Parity gtk 3 Activated Close button'] 
+gtk3     R4-20 screen: bottom                     PASS ['last visible line'] 
+gtk3     R4-21 screen: cur_word                   PASS ['last'] 
+gtk3     R4-21 screen: next_word                  PASS ['visible'] 
+gtk3     R4-21 screen: prev_word                  PASS ['last'] 
+gtk3     R4-22 screen: cur_char                   PASS ['l'] 
+gtk3     R4-22 screen: next_char                  PASS ['a'] 
+gtk3     R4-22 screen: prev_char                  PASS ['l'] 
+gtk3     R4-23 screen: start_of_line              PASS ['l'] 
+gtk3     R4-23 screen: end_of_line                PASS ['e'] 
+gtk3     R4-24 screen: next_page                  PASS ['Parity gtk 3 Activated Close button'] 
+gtk3     R4-24 screen: prev_page                  PASS ['last visible line'] 
+gtk3     R4-25 screen: above                      PASS ['Option check check box'] 
+gtk3     R4-25 screen: below                      PASS ['last visible line'] 
+gtk3     R4-29 review.where                       PASS ['line 11, column 1'] 
+gtk3     R4-29 review.where x2                    PASS ['line 11, column 1'] 
+gtk3     R4-30 info.caret_where                   PASS ['object at 27 percent of the window'] 
+gtk3     R4-30 info.caret_where x2                PASS ['object at 27 percent of the window'] 
+gtk3     R4-31 caret_follows_toggle               PASS ['caret follows review off, new profile for parity_gtk3.py. for parity_gtk3.py'] 
+gtk3     R4-31 focus_follows_toggle               PASS ['review follows focus off'] 
+gtk3     R4-26 say_all                            PASS ['last visible line'] 
+gtk3     R4-26 say_all abort on key               PASS ['last visible line'] stop_key=ESC after first chunk; speech after stop+150ms=0
+gtk3     R4-27 read_window                        PASS ['Parity gtk 3 Activated Close button', 'Parity heading', 'first visible line', 'Name entry edit alpha bravo', 'alpha bravo', 'charlie delta', 'echo foxtrot', 'Activate me button', 'status clicked', 'Option check check box', 'last visible line'] 
+gtk3     R4-28 start_of_selection                 PASS ['no selection'] 
+gtk3     R4-28 end_of_selection                   PASS ['no selection'] 
+gtk3     R4-16 mode_next cycle                    PASS ['object review, Name entry, edit, alpha bravo'] 
+gtk3     R4-17 mode_prev cycle                    PASS ['screen review, Name entry edit alpha bravo'] 
+gtk3     R4-38 copy_mark                          PASS ['copy start mark set'] 
+gtk3     R4-38 to_mark                            PASS ['moved to start mark, Name entry edit alpha bravo'] 
+gtk3     R4-38 copy (no helper)                   PASS ['clipboard not available'] 
+gtk3     R4-12 parent[0] ['Parity gtk 3 Activated, window']
+gtk3     R4-12 parent[1] ['No containing object']
+gtk3     R4-12 parent[2] ['No containing object']
+gtk3     R4-12 parent[3] ['No containing object']
+gtk3     R4-12 parent[4] ['No containing object']
+gtk3     R4-12 parent[5] ['No containing object']
+gtk3     R4-12 parent[6] ['No containing object']
+gtk3     R4-12 parent[7] ['No containing object']
+gtk3     R4-12 parent[8] ['No containing object']
+gtk3     R4-12 parent[9] ['No containing object']
+gtk3     R4-12 parent[10] ['No containing object']
+gtk3     R4-12 parent[11] ['No containing object']
+gtk3     R4-12 parent[12] ['No containing object']
+gtk3     R4-12 parent[13] ['No containing object']
+gtk3     R4-12 parent[14] ['No containing object']
+gtk3     R4-12 parent[15] ['No containing object']
+gtk3     R4-12 desktop root: object.current after FAIL desktop not reached
+gtk3     R4-19 desktop: mode_next (screen unavail FAIL desktop not reached
+gtk3     R4-13 desktop: first_child               FAIL desktop not reached
+gtk3     R4-13 desktop: next                      FAIL desktop not reached
+gtk3     R4-13 desktop: prev                      FAIL desktop not reached
+gtk3     R4-08 to_focus                           PASS ['Name entry, edit, alpha bravo'] 
+R4 gtk3: 64 steps, 8 failed

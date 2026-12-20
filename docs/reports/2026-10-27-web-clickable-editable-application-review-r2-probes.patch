@@ -1,0 +1,117 @@
+diff --git a/crates/gorca-core/src/browse/tests/web_gap_tests.rs b/crates/gorca-core/src/browse/tests/web_gap_tests.rs
+index 585c863d..e40cd3ee 100644
+--- a/crates/gorca-core/src/browse/tests/web_gap_tests.rs
++++ b/crates/gorca-core/src/browse/tests/web_gap_tests.rs
+@@ -448,6 +448,9 @@ mod review_probes {
+             Some(outer),
+             "the click owner lies outside the cursor's document"
+         );
++        // Review r2: nothing at all is clicked (the paragraph has no object, the frame ends the walk).
++        place_cursor(&mut r, 98);
++        assert_eq!(act_node(&r.key(CoreCmd::BrowseActivate)), None);
+     }
+ 
+     /// The fallback walk looks for click owners only: a link nine wrappers above the text (an
+@@ -484,6 +487,10 @@ mod review_probes {
+             Some(owner),
+             "the link is nearer than the outer click owner"
+         );
++        // Review r2: and it is the link itself, for the right reason.
++        place_cursor(&mut r, 130);
++        let link = r.join.get(nk(1101)).unwrap().1;
++        assert_eq!(act_node(&r.key(CoreCmd::BrowseActivate)), Some(link));
+     }
+ }
+ 
+diff --git a/crates/gorca-doc-source-atspi/tests/fake_peer.rs b/crates/gorca-doc-source-atspi/tests/fake_peer.rs
+index 100e38ab..81c08292 100644
+--- a/crates/gorca-doc-source-atspi/tests/fake_peer.rs
++++ b/crates/gorca-doc-source-atspi/tests/fake_peer.rs
+@@ -2714,3 +2714,87 @@ async fn a_slow_url_never_delays_the_first_block_and_arrives_as_a_later_hint() {
+     );
+     h.shutdown.cancel();
+ }
++
++/// Drain everything the source pushes for `d` (no Settled required).
++async fn drain_for(b: &mut Browse, d: Duration) {
++    let end = Instant::now() + d;
++    while Instant::now() < end {
++        let _ = tokio::time::timeout(Duration::from_millis(50), b.rx.deltas.recv()).await;
++    }
++}
++
++/// Review r2 probe: a node whose `Action.GetName` never answers in time (hung or hostile page)
++/// must be retried a bounded number of times, then left alone until an event on it.
++#[tokio::test]
++async fn probe_r2_a_never_answering_action_read_is_retried_a_bounded_number_of_times() {
++    let (fake, conn) = Fake::start(2).await;
++    let doc = fake.node(raw::DOCUMENT_WEB, "page", "body", None).await;
++    let slow = fake.node(85, "", "div", None).await;
++    fake.link(doc, slow);
++    fake.set_action(slow, "click");
++    fake.hang_action(slow, Duration::from_secs(3600));
++    let mut b = start_browse(fake, conn, doc).await;
++    let _ = until_settled(&mut b).await;
++    drain_for(&mut b, Duration::from_secs(6)).await;
++    let asked = b.fake.tree.lock().unwrap().named.iter().filter(|n| **n == slow).count();
++    b.shutdown.cancel();
++    let _ = b.task.await;
++    assert!(asked <= 4, "GetName asked {asked} times in ~6 s with no event on the node");
++}
++
++/// Review r2 probe: more unread nodes than `resync_threshold` (400) must not turn every refresh
++/// into a full resync. A quick control node is asked again only by a resync or rebuild.
++#[tokio::test]
++async fn probe_r2_unread_re_marks_never_trigger_a_full_resync() {
++    let (fake, conn) = Fake::start(2).await;
++    let doc = fake.node(raw::DOCUMENT_WEB, "page", "body", None).await;
++    let control = fake.node(85, "", "div", None).await;
++    fake.link(doc, control);
++    fake.set_action(control, "click");
++    for _ in 0..450 {
++        let s = fake.node(85, "", "div", None).await;
++        fake.link(doc, s);
++        fake.set_action(s, "click");
++        fake.hang_action(s, Duration::from_secs(3600));
++    }
++    let mut b = start_browse(fake, conn, doc).await;
++    let _ = until_settled(&mut b).await;
++    let before = b.fake.tree.lock().unwrap().named.iter().filter(|n| **n == control).count();
++    drain_for(&mut b, Duration::from_secs(6)).await;
++    let after = b.fake.tree.lock().unwrap().named.iter().filter(|n| **n == control).count();
++    b.shutdown.cancel();
++    let _ = b.task.await;
++    assert_eq!(after, before, "the answered control node was re-read: a full resync ran");
++}
++
++/// Review r2 probe: an editing host with an author role (`role=textbox contenteditable`, the
++/// CodeMirror 6 / Quill / chat-composer pattern, raw role ENTRY) is not a host candidate, so its
++/// own `editable` is never fed to the top-down `editable-inside` pass: a `tabindex` block inside
++/// it is promoted to a nested text box.
++#[tokio::test]
++async fn probe_r2_a_tabindex_block_inside_an_author_textbox_host_keeps_its_role() {
++    use gorca_sem_atspi::states::bit;
++    let (fake, conn) = Fake::start(2).await;
++    let doc = fake.node(95, "Page", "body", None).await;
++    let host = fake.node(79, "Composer", "div", None).await;
++    let inner = fake.node(85, "", "div", None).await;
++    fake.set_state(host, &[bit::EDITABLE, bit::FOCUSABLE]);
++    fake.set_state(inner, &[bit::EDITABLE, bit::FOCUSABLE]);
++    fake.set_action(host, "");
++    fake.set_action(inner, "");
++    fake.set_children(doc, vec![host]);
++    fake.set_children(host, vec![inner]);
++    let conn = Arc::new(conn);
++    let interner = Arc::new(AttrInterner::default());
++    let mut paths = PathTable::default();
++    let d = fetch_document(&conn, &interner, &mut paths, &path_of(doc), &fast_opts(Split::Whole))
++        .await
++        .unwrap();
++    let k = key(inner).0;
++    let n = d.block.nodes.iter().find(|n| n.id.0 == k).unwrap();
++    assert_ne!(
++        n.rec.as_ref().unwrap().sem.role,
++        gorca_model::SemRole::TextBox,
++        "a block inside an author textbox host is not a host"
++    );
++}

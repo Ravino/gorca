@@ -1,0 +1,18 @@
+=== H3 ===
+[H3]   reader: {'exited': True, 'signal': 6, 'abort': True, 'report_stall': True, 'report_lanes': ['reader'], 'detect_s': 0.609, 'speech_after_abort_s': 0.262, 'ok': True}
+[H3]   input: {'exited': True, 'signal': 6, 'abort': True, 'report_stall': True, 'report_lanes': ['input'], 'detect_s': 0.588, 'speech_after_abort_s': 0.261, 'ok': True}
+[H3]   speech: {'exited': True, 'signal': 6, 'abort': True, 'report_stall': True, 'report_lanes': ['speech'], 'detect_s': 0.589, 'speech_after_abort_s': 0.257, 'ok': True}
+[H3]   drain: {'exited': True, 'signal': 6, 'abort': True, 'report_stall': True, 'report_lanes': ['drain'], 'detect_s': 0.852, 'speech_after_abort_s': 0.256, 'ok': True}
+[H3]   ext: {'exited': True, 'signal': 6, 'abort': True, 'report_stall': True, 'report_lanes': ['ext'], 'detect_s': 0.609, 'speech_after_abort_s': 1.543, 'ok': True}
+RESULT H3 PASS: all probed lanes aborted <=1s with stall report and spoke after restart
+SUMMARY 1 passed, 0 failed, 0 skipped (results in <repo>/docs/reports/2026-12-19-reviewer-m11-probes/harness-recheck)
+results: <repo>/docs/reports/2026-12-19-reviewer-m11-probes/harness-recheck
+rc=0
+=== H7 ===
+[H7]   cargo test -p gorca-diag -> rc=0
+[H7]   bundle entries=9 leaks=[] forbidden=[]
+[H7]   note: daemon command bundle with live presentation ring pending S-6; unit tests cover secret taint
+RESULT H7 PASS: redaction/bundle checks green
+SUMMARY 1 passed, 0 failed, 0 skipped (results in <repo>/docs/reports/2026-12-19-reviewer-m11-probes/harness-recheck)
+results: <repo>/docs/reports/2026-12-19-reviewer-m11-probes/harness-recheck
+rc=0

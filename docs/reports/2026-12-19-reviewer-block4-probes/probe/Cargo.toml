@@ -1,0 +1,13 @@
+# Reproducer for the three confirmed block4 defects (run against a clean bc797760 checkout;
+# copy the workspace Cargo.lock next to this manifest and use --offline).
+[package]
+name = "block4-probe"
+version = "0.0.1"
+edition = "2024"
+
+[workspace]
+
+[dependencies]
+gorca-diag = { path = "<repo>/crates/gorca-diag" }
+gorca-config = { path = "<repo>/crates/gorca-config" }
+gorca-daemon = { path = "<repo>/crates/gorca-daemon" }

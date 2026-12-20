@@ -1,0 +1,23 @@
+### command: cargo test -p gorca-ext-host --lib chooser::tests:: --offline -- --test-threads=1 --nocapture
+### snapshot: /tmp/gorca-te-s6-src.ZkAMyw
+### started: 2026-12-19T17:10:21+03:00
+### load: 6.02 8.24 7.17 2/2567 2426449
+
+   Compiling ext-vte v0.0.0 (/tmp/gorca-te-s6-src.ZkAMyw/extensions/ext-vte)
+   Compiling gorca-ext-host v0.0.0 (/tmp/gorca-te-s6-src.ZkAMyw/crates/gorca-ext-host)
+    Finished `test` profile [unoptimized] target(s) in 2.12s
+     Running unittests src/lib.rs (/tmp/gorca-te-s6-target.4C0UpX/debug/deps/gorca_ext_host-55f89b54afb0f8f7)
+
+running 5 tests
+test chooser::tests::a_page_over_64_items_or_32_kib_is_malformed ... ok
+test chooser::tests::a_stale_generation_reply_is_dropped ... ok
+test chooser::tests::crash_reports_unavailable ... ok
+test chooser::tests::late_page_is_dropped_and_timeout_is_reported ... ok
+test chooser::tests::request_carries_the_contract_fields_and_a_page_reply_is_converted ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 31 filtered out; finished in 0.04s
+
+
+### exit: 0
+### finished: 2026-12-19T17:10:25+03:00
+### load: 5.70 8.13 7.14 2/2577 2427968

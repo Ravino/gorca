@@ -1,0 +1,1581 @@
+{
+  "keys": [
+    {
+      "path": "browse.addon_input",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Политика ввода дополнений",
+      "help": "Соблюдать политику клавиш и пропуска ввода, объявленную дополнениями для их страниц.",
+      "section": "browse",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "browse.description_pause",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Пауза перед описанием",
+      "help": "Произносить описание веб-элемента после короткой паузы.",
+      "section": "browse",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "browse.enabled",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Режим просмотра",
+      "help": "Строить режим просмотра веб-страниц; false следует фокусу, как в редакторе кода.",
+      "section": "browse",
+      "flags": 18,
+      "since": 1
+    },
+    {
+      "path": "browse.hedge_inferred",
+      "ty": "bool",
+      "default": false,
+      "bounds": {},
+      "label": "Оговаривать угаданные имена",
+      "help": "Произносить имя элемента, угаданное по вёрстке, с оговоркой (вероятно ...).",
+      "section": "browse",
+      "flags": 152,
+      "since": 1
+    },
+    {
+      "path": "browse.mode_default",
+      "ty": "enum",
+      "default": "browse",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "browse",
+            "Просмотр"
+          ],
+          [
+            "focus",
+            "Фокус"
+          ]
+        ]
+      },
+      "label": "Режим веб-страницы по умолчанию",
+      "help": "Режим, в котором веб-страница начинает работу при получении фокуса: browse или focus.",
+      "section": "browse",
+      "flags": 20,
+      "since": 1
+    },
+    {
+      "path": "browse.say_all_on_load",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Читать страницу при загрузке",
+      "help": "Автоматически читать веб-страницу после загрузки.",
+      "section": "browse",
+      "flags": 20,
+      "since": 1
+    },
+    {
+      "path": "browse.selection_model",
+      "ty": "enum",
+      "default": "virtual",
+      "bounds": {
+        "options": [
+          [
+            "virtual",
+            "Виртуальное"
+          ],
+          [
+            "native",
+            "Собственное"
+          ]
+        ],
+        "max_len": 1024
+      },
+      "label": "Модель выделения",
+      "help": "Как работает выделение в веб-странице: виртуальное выделение внутри gorca или собственное выделение страницы.",
+      "section": "browse",
+      "flags": 20,
+      "since": 5
+    },
+    {
+      "path": "echo.command_keys",
+      "ty": "bool",
+      "default": false,
+      "bounds": {},
+      "label": "Озвучивать командные клавиши",
+      "help": "Произносить командные клавиши, например Ctrl+S.",
+      "section": "echo",
+      "flags": 40,
+      "since": 1
+    },
+    {
+      "path": "echo.inserted_text",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Озвучивать вставленный текст",
+      "help": "Произносить текст, вставленный вставкой или автодополнением.",
+      "section": "echo",
+      "flags": 40,
+      "since": 1
+    },
+    {
+      "path": "echo.typed_characters",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Озвучивать вводимые символы",
+      "help": "Произносить каждый введённый символ.",
+      "section": "echo",
+      "flags": 40,
+      "since": 1
+    },
+    {
+      "path": "echo.typed_words",
+      "ty": "bool",
+      "default": false,
+      "bounds": {},
+      "label": "Озвучивать вводимые слова",
+      "help": "Произносить каждое введённое слово.",
+      "section": "echo",
+      "flags": 40,
+      "since": 1
+    },
+    {
+      "path": "editing.announce_clipboard",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Объявлять команды буфера",
+      "help": "Говорить \"скопировано\", \"вырезано\", \"вставлено\", \"отменено\" или \"повторено\" после Ctrl+C, X, V, Z или Y в редактируемом поле.",
+      "section": "editing",
+      "flags": 40,
+      "since": 1
+    },
+    {
+      "path": "editing.boundary",
+      "ty": "strlist",
+      "default": [
+        "cue"
+      ],
+      "bounds": {
+        "max_len": 32
+      },
+      "label": "Обратная связь границы",
+      "help": "Что делает стрелка, Home или End, когда курсор не может сдвинуться: \"cue\" и \"say\"; [] или \"off\" — ничего; \"repeat\" повторяет слово.",
+      "section": "editing",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "editing.word",
+      "ty": "enum",
+      "default": "auto",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "auto",
+            "Автоматически"
+          ],
+          [
+            "fine",
+            "Мелко"
+          ],
+          [
+            "medium",
+            "Средне (токены и идентификаторы)"
+          ],
+          [
+            "coarse",
+            "Крупно"
+          ]
+        ]
+      },
+      "label": "Перемещение по словам",
+      "help": "Как дробятся слова: fine, medium, coarse; auto — решает приложение (терминалы используют medium).",
+      "section": "editing",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "ext.ext-test.level",
+      "ty": "int",
+      "default": 2,
+      "bounds": {
+        "step": 1,
+        "min": 0,
+        "max": 10
+      },
+      "label": "Test level",
+      "help": "Level for the test extension.",
+      "section": "ext.ext-test",
+      "flags": 24,
+      "since": 5
+    },
+    {
+      "path": "ext.ext-test.mode",
+      "ty": "enum",
+      "default": "a",
+      "bounds": {
+        "options": [
+          [
+            "a",
+            "a"
+          ],
+          [
+            "b",
+            "b"
+          ]
+        ],
+        "max_len": 1024
+      },
+      "label": "Test mode",
+      "help": "",
+      "section": "ext.ext-test",
+      "flags": 24,
+      "since": 5
+    },
+    {
+      "path": "ext.ext-test.secret",
+      "ty": "bool",
+      "default": false,
+      "bounds": {},
+      "label": "secret",
+      "help": "",
+      "section": "ext.ext-test",
+      "flags": 56,
+      "since": 5
+    },
+    {
+      "path": "extensions.disabled",
+      "ty": "strlist",
+      "default": [],
+      "bounds": {
+        "max_len": 1024
+      },
+      "label": "Отключённые расширения",
+      "help": "Идентификаторы расширений, которые не загружаются; применяется после перезапуска.",
+      "section": "extensions",
+      "flags": 65,
+      "since": 4
+    },
+    {
+      "path": "keyboard.caps_lock_layout_guard",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Защита раскладки от Caps Lock",
+      "help": "Не использовать Caps_Lock как модификатор, когда он переключает раскладку.",
+      "section": "keyboard",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "keyboard.double_tap_guard_ms",
+      "ty": "int",
+      "default": 15,
+      "bounds": {
+        "step": 1,
+        "min": 0,
+        "max": 100
+      },
+      "label": "Защита от двойного нажатия",
+      "help": "Игнорировать повтор той же клавиши в течение стольких миллисекунд.",
+      "section": "keyboard",
+      "flags": 129,
+      "since": 1
+    },
+    {
+      "path": "keyboard.interrupt",
+      "ty": "enum",
+      "default": "non-modifier",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "non-modifier",
+            "Не модификатор"
+          ],
+          [
+            "never",
+            "Никогда"
+          ]
+        ]
+      },
+      "label": "Прерывание речи",
+      "help": "Какие нажатия прерывают речь.",
+      "section": "keyboard",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "keyboard.layout",
+      "ty": "enum",
+      "default": "desktop",
+      "bounds": {
+        "options": [
+          [
+            "desktop",
+            "Настольная"
+          ],
+          [
+            "laptop",
+            "Ноутбук"
+          ]
+        ],
+        "max_len": 1024
+      },
+      "label": "Раскладка клавиатуры",
+      "help": "Раскладка клавиатуры пресета (клавиши цифрового блока на настольной).",
+      "section": "keyboard",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "keyboard.modifiers",
+      "ty": "strlist",
+      "default": [
+        "Insert",
+        "KP_Insert",
+        "Caps_Lock"
+      ],
+      "bounds": {
+        "max_len": 64
+      },
+      "label": "Клавиши-модификаторы",
+      "help": "Имена клавиш, работающих как модификатор gorca.",
+      "section": "keyboard",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "keyboard.multi_press_ms",
+      "ty": "int",
+      "default": 500,
+      "bounds": {
+        "min": 100,
+        "max": 2000,
+        "step": 1
+      },
+      "label": "Таймаут многократного нажатия",
+      "help": "Окно в миллисекундах для двойных и тройных нажатий.",
+      "section": "keyboard",
+      "flags": 129,
+      "since": 1
+    },
+    {
+      "path": "keyboard.pause_speech_on_shift",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Shift приостанавливает речь",
+      "help": "Shift приостанавливает и возобновляет речь.",
+      "section": "keyboard",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "keyboard.preset",
+      "ty": "enum",
+      "default": "nvda",
+      "bounds": {
+        "options": [
+          [
+            "nvda",
+            "NVDA"
+          ],
+          [
+            "orca",
+            "Orca"
+          ]
+        ],
+        "max_len": 1024
+      },
+      "label": "Набор клавиш",
+      "help": "Пресет привязок клавиш.",
+      "section": "keyboard",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "keyboard.stop_speech_on_control",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Control останавливает речь",
+      "help": "Control останавливает речь.",
+      "section": "keyboard",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "keymap.replace_preset",
+      "ty": "bool",
+      "default": false,
+      "bounds": {},
+      "label": "Заменить раскладку пресета",
+      "help": "Использовать только таблицы [keymap.*] вместо наложения на пресет.",
+      "section": "keymap",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "mouse.announce_move",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Объявлять движение мыши",
+      "help": "Говорить \"Мышь перемещена\" после направления мыши в позицию обзора.",
+      "section": "mouse",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "mouse.enabled",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Клавиши мыши",
+      "help": "Эмуляция мыши клавишами цифрового блока. При false блок вводит символы.",
+      "section": "mouse",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "mouse.if_covered",
+      "ty": "enum",
+      "default": "refuse",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "refuse",
+            "Отказаться"
+          ],
+          [
+            "click",
+            "Кликнуть"
+          ]
+        ]
+      },
+      "label": "Клик по перекрытому элементу",
+      "help": "Что делать, если элемент перекрыт окном, баннером или диалогом: \"refuse\" или \"click\".",
+      "section": "mouse",
+      "flags": 2,
+      "since": 1
+    },
+    {
+      "path": "mouse.item_click",
+      "ty": "enum",
+      "default": "action_first",
+      "bounds": {
+        "options": [
+          [
+            "action_first",
+            "Сначала действие приложения"
+          ],
+          [
+            "pointer",
+            "Указатель"
+          ]
+        ],
+        "max_len": 1024
+      },
+      "label": "Политика клика по элементу",
+      "help": "Что сначала пробуют команды клика: \"action_first\" — действие приложения с запасным указателем, \"pointer\" — всегда указатель.",
+      "section": "mouse",
+      "flags": 18,
+      "since": 1
+    },
+    {
+      "path": "plugins.enabled",
+      "ty": "bool",
+      "default": false,
+      "bounds": {},
+      "label": "Среда плагинов",
+      "help": "Загружать WASM-плагины из каталога первых плагинов и $XDG_DATA_HOME/gorca/plugins. По умолчанию выкл.; применяется при запуске.",
+      "section": "plugins",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "plugins.idle_lease",
+      "ty": "enum",
+      "default": "auto",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "auto",
+            "Автоматически"
+          ],
+          [
+            "off",
+            "Выключено"
+          ]
+        ]
+      },
+      "label": "Аренда простоя плагинов",
+      "help": "Просить ядро не уводить CPU в глубокий сон во время работы плагинов: \"auto\" или \"off\". Применяется при запуске.",
+      "section": "plugins",
+      "flags": 129,
+      "since": 1
+    },
+    {
+      "path": "plugins.placement",
+      "ty": "enum",
+      "default": "auto",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "auto",
+            "Автоматически"
+          ],
+          [
+            "off",
+            "Выключено"
+          ]
+        ]
+      },
+      "label": "Размещение плагинов на CPU",
+      "help": "Где работают потоки плагинов на гибридном CPU: \"auto\" или \"off\". Применяется при запуске.",
+      "section": "plugins",
+      "flags": 129,
+      "since": 1
+    },
+    {
+      "path": "plugins.scheduler",
+      "ty": "enum",
+      "default": "labels",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "labels",
+            "Будить все плагины (labels)"
+          ],
+          [
+            "sps",
+            "Обучение (sps)"
+          ]
+        ]
+      },
+      "label": "Планировщик плагинов",
+      "help": "Как gorca ждёт плагины при перемещении фокуса: \"labels\" будит всех, \"sps\" учится у плагинов. Применяется при запуске.",
+      "section": "plugins",
+      "flags": 129,
+      "since": 1
+    },
+    {
+      "path": "profiles.rows",
+      "ty": "map",
+      "default": {},
+      "bounds": {},
+      "label": "Строки профилей",
+      "help": "Включать и выключать строки профилей продукта и дополнений по id строки.",
+      "section": "profiles",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "report.actions_hint",
+      "ty": "enum",
+      "default": "word",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "word",
+            "Слово"
+          ],
+          [
+            "cue",
+            "Сигнал"
+          ],
+          [
+            "off",
+            "Выключено"
+          ]
+        ]
+      },
+      "label": "Подсказка действий",
+      "help": "Как элемент с виртуальными действиями объявляет их: word, cue или off.",
+      "section": "report",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "report.addon_keys",
+      "ty": "enum",
+      "default": "cue",
+      "bounds": {
+        "options": [
+          [
+            "cue",
+            "Сигнал"
+          ],
+          [
+            "word",
+            "Слово"
+          ],
+          [
+            "off",
+            "Выключено"
+          ]
+        ],
+        "max_len": 1024
+      },
+      "label": "Смена клавиш дополнения",
+      "help": "Как объявляется смена клавиш страницы и диктора: cue, word или off.",
+      "section": "report",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "report.chooser_status",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Состояние списка",
+      "help": "Сообщать число совпадений и состояние списка.",
+      "section": "report",
+      "flags": 24,
+      "since": 5
+    },
+    {
+      "path": "report.chooser_timeout",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Сообщение о тайм-ауте списка",
+      "help": "Сообщать, когда список или запрос закрывается после пяти минут без нажатий.",
+      "section": "report",
+      "flags": 24,
+      "since": 5
+    },
+    {
+      "path": "report.clickable",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Объявлять кликабельность",
+      "help": "Говорить \"кликабельно\" при входе в веб-элемент с обработчиком клика и без роли.",
+      "section": "report",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "report.destructive_warning",
+      "ty": "enum",
+      "default": "full",
+      "bounds": {
+        "options": [
+          [
+            "full",
+            "Полное"
+          ],
+          [
+            "brief",
+            "Краткое"
+          ],
+          [
+            "cue",
+            "Сигнал"
+          ]
+        ],
+        "max_len": 1024
+      },
+      "label": "Предупреждение об опасном действии",
+      "help": "Как опасное действие предупреждает перед вторым нажатием: full, brief или cue.",
+      "section": "report",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "report.diagnostics",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Оповещение диагностики",
+      "help": "Объявлять, куда сохранён пакет диагностики.",
+      "section": "report",
+      "flags": 24,
+      "since": 2
+    },
+    {
+      "path": "report.find_count",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Число совпадений",
+      "help": "Говорить \"совпадение N из M\", когда поиск переходит к совпадению и общее число известно.",
+      "section": "report",
+      "flags": 24,
+      "since": 5
+    },
+    {
+      "path": "report.find_wrap",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Переход поиска по кругу",
+      "help": "Говорить \"с начала\", когда совпадение найдено после перехода поиска к началу.",
+      "section": "report",
+      "flags": 24,
+      "since": 5
+    },
+    {
+      "path": "report.indentation",
+      "ty": "enum",
+      "default": "off",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "off",
+            "Выключено"
+          ],
+          [
+            "speech",
+            "Речью"
+          ],
+          [
+            "tones",
+            "Тонами"
+          ],
+          [
+            "both",
+            "Оба"
+          ]
+        ]
+      },
+      "label": "Оповещение отступов",
+      "help": "Как сообщать отступы при навигации по строкам: off, speech, tones или both.",
+      "section": "report",
+      "flags": 24,
+      "since": 3
+    },
+    {
+      "path": "report.input_profile",
+      "ty": "enum",
+      "default": "cue",
+      "bounds": {
+        "options": [
+          [
+            "cue",
+            "Сигнал"
+          ],
+          [
+            "word",
+            "Слово"
+          ],
+          [
+            "off",
+            "Выключено"
+          ]
+        ],
+        "max_len": 1024
+      },
+      "label": "Объявление профиля ввода",
+      "help": "Как объявляется вход в закреплённый сайт или приложение: cue, word или off.",
+      "section": "report",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "report.list_item_count",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Число элементов списка",
+      "help": "Сообщать число элементов списка при входе в него в просмотре.",
+      "section": "report",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "report.position",
+      "ty": "enum",
+      "default": "focus",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "off",
+            "Выключено"
+          ],
+          [
+            "focus",
+            "Фокус"
+          ],
+          [
+            "always",
+            "Всегда"
+          ]
+        ]
+      },
+      "label": "Оповещение позиции",
+      "help": "Сообщать позицию элемента в списке, например 3 из 30: off, focus или always (и в просмотре).",
+      "section": "report",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "report.progress",
+      "ty": "enum",
+      "default": "off",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "off",
+            "Выключено"
+          ],
+          [
+            "speech",
+            "Речью"
+          ],
+          [
+            "tone",
+            "Тоном"
+          ],
+          [
+            "both",
+            "Оба"
+          ]
+        ]
+      },
+      "label": "Оповещение прогресса",
+      "help": "Как сообщать индикаторы прогресса: off, speech, tone или both.",
+      "section": "report",
+      "flags": 24,
+      "since": 3
+    },
+    {
+      "path": "report.restart",
+      "ty": "enum",
+      "default": "once",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "off",
+            "Выключено"
+          ],
+          [
+            "once",
+            "Один раз"
+          ],
+          [
+            "always",
+            "Всегда"
+          ]
+        ]
+      },
+      "label": "Оповещение о перезапуске",
+      "help": "Как объявляется перезапуск демона: off, once или always.",
+      "section": "report",
+      "flags": 24,
+      "since": 2
+    },
+    {
+      "path": "report.review_follows",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Сообщение о следовании просмотра",
+      "help": "Объявлять переключение следования курсора или фокуса за просмотром.",
+      "section": "report",
+      "flags": 24,
+      "since": 5
+    },
+    {
+      "path": "report.review_marks",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Сообщение о метке просмотра",
+      "help": "Объявлять установку метки начала копирования и переход к ней.",
+      "section": "report",
+      "flags": 24,
+      "since": 5
+    },
+    {
+      "path": "report.safe_mode",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Оповещение безопасного режима",
+      "help": "Объявлять вход и выход из безопасного режима.",
+      "section": "report",
+      "flags": 24,
+      "since": 2
+    },
+    {
+      "path": "report.virtual_buttons",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Виртуальные кнопки",
+      "help": "Предлагать виртуальные кнопки первых действий как остановку навигации.",
+      "section": "report",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "review.caret_follows",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Курсор следует за просмотром",
+      "help": "При перемещении текстового курсора курсор просмотра остаётся на его позиции.",
+      "section": "review",
+      "flags": 24,
+      "since": 5
+    },
+    {
+      "path": "review.focus_follows",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Фокус следует за просмотром",
+      "help": "При входе в режим фокуса курсор просмотра переходит к объекту в фокусе.",
+      "section": "review",
+      "flags": 24,
+      "since": 5
+    },
+    {
+      "path": "review.mouse_follows",
+      "ty": "bool",
+      "default": false,
+      "bounds": {},
+      "label": "Мышь следует за просмотром",
+      "help": "Перемещать указатель вместе с курсором просмотра (зарезервировано для следующей фазы).",
+      "section": "review",
+      "flags": 24,
+      "since": 5
+    },
+    {
+      "path": "review.simple",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Простой просмотр",
+      "help": "Обходить исходное дерево доступности в объектном просмотре, включая узлы вёрстки.",
+      "section": "review",
+      "flags": 24,
+      "since": 5
+    },
+    {
+      "path": "sounds.enabled",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Звуковые сигналы",
+      "help": "Воспроизводить звуковые сигналы смены режима, ошибок, блокировок, заглавных, отступов и прогресса; --no-cues отключает их.",
+      "section": "sounds",
+      "flags": 1,
+      "since": 3
+    },
+    {
+      "path": "sounds.error",
+      "ty": "enum",
+      "default": "speech",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "speech",
+            "Речью"
+          ],
+          [
+            "both",
+            "Оба"
+          ],
+          [
+            "cue",
+            "Сигнал"
+          ],
+          [
+            "off",
+            "Выключено"
+          ]
+        ]
+      },
+      "label": "Звук ошибки",
+      "help": "Как объявляются сообщения об ошибках: speech, both, cue или off.",
+      "section": "sounds",
+      "flags": 24,
+      "since": 3
+    },
+    {
+      "path": "sounds.lock_keys",
+      "ty": "enum",
+      "default": "speech",
+      "bounds": {
+        "options": [
+          [
+            "speech",
+            "Речью"
+          ],
+          [
+            "both",
+            "Оба"
+          ],
+          [
+            "cue",
+            "Сигнал"
+          ],
+          [
+            "off",
+            "Выключено"
+          ]
+        ],
+        "max_len": 1024
+      },
+      "label": "Звук блокировок",
+      "help": "Как объявляется переключение Caps Lock, Num Lock и Scroll Lock: speech, both, cue или off.",
+      "section": "sounds",
+      "flags": 24,
+      "since": 3
+    },
+    {
+      "path": "sounds.mode",
+      "ty": "enum",
+      "default": "speech",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "speech",
+            "Речью"
+          ],
+          [
+            "both",
+            "Оба"
+          ],
+          [
+            "cue",
+            "Сигнал"
+          ],
+          [
+            "off",
+            "Выключено"
+          ]
+        ]
+      },
+      "label": "Звук смены режима",
+      "help": "Как объявляется смена режима просмотра или фокуса: speech, both, cue или off.",
+      "section": "sounds",
+      "flags": 24,
+      "since": 3
+    },
+    {
+      "path": "speech.auto_switch",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Автопереключение языка",
+      "help": "Переключать язык и голос по языку и письменности каждого сегмента (M12).",
+      "section": "speech",
+      "flags": 8,
+      "since": 1
+    },
+    {
+      "path": "speech.backend",
+      "ty": "enum",
+      "default": "auto",
+      "bounds": {
+        "options": [
+          [
+            "auto",
+            "Автоматически"
+          ],
+          [
+            "voicego",
+            "voicego"
+          ],
+          [
+            "ssip",
+            "Speech Dispatcher (SSIP)"
+          ]
+        ],
+        "max_len": 1024
+      },
+      "label": "Речевой сервер",
+      "help": "Сервер речи: voicego с запасным speech-dispatcher (auto), только voicego или только speech-dispatcher (ssip); флаг --speech важнее; нужен перезапуск.",
+      "section": "speech",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "speech.caps",
+      "ty": "strlist",
+      "default": [
+        "pitch"
+      ],
+      "bounds": {
+        "max_len": 32
+      },
+      "label": "Сигналы заглавных букв",
+      "help": "Как объявляется заглавная буква, произнесённая отдельно: \"pitch\", \"word\" и \"sound\"; например [\"pitch\", \"word\"]; [] — ничего.",
+      "section": "speech",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "speech.caps_pitch_change",
+      "ty": "int",
+      "default": 30,
+      "bounds": {
+        "step": 1,
+        "min": 0,
+        "max": 100
+      },
+      "label": "Изменение тона заглавной",
+      "help": "Насколько тон заглавной буквы отличается от голоса, в шагах шкалы 0–100 как в NVDA (нужно \"pitch\" в caps).",
+      "section": "speech",
+      "flags": 152,
+      "since": 1
+    },
+    {
+      "path": "speech.dictionaries",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Словари произношения",
+      "help": "Применять словари произношения к речи; false оставляет встроенные словари и таблицы символов.",
+      "section": "speech",
+      "flags": 1,
+      "since": 3
+    },
+    {
+      "path": "speech.language",
+      "ty": "str",
+      "default": "",
+      "bounds": {
+        "max_len": 35
+      },
+      "label": "Язык речи",
+      "help": "Код языка речи, например \"ru\"; пусто — из LC_ALL/LC_MESSAGES/LANG, иначе \"en\".",
+      "section": "speech",
+      "flags": 8,
+      "since": 1
+    },
+    {
+      "path": "speech.output_module",
+      "ty": "str",
+      "default": "",
+      "bounds": {
+        "max_len": 64
+      },
+      "label": "Модуль вывода",
+      "help": "Модуль вывода speech-dispatcher, например \"espeak-ng\" или \"rhvoice\"; пусто — по умолчанию.",
+      "section": "speech",
+      "flags": 8,
+      "since": 1
+    },
+    {
+      "path": "speech.pitch",
+      "ty": "int",
+      "default": 50,
+      "bounds": {
+        "min": 0,
+        "step": 1,
+        "max": 100
+      },
+      "label": "Тон речи",
+      "help": "Высота голоса; 50 — значение сервера по умолчанию.",
+      "section": "speech",
+      "flags": 8,
+      "since": 1
+    },
+    {
+      "path": "speech.punctuation",
+      "ty": "enum",
+      "default": "some",
+      "bounds": {
+        "options": [
+          [
+            "none",
+            "Нет"
+          ],
+          [
+            "some",
+            "Некоторые"
+          ],
+          [
+            "most",
+            "Большинство"
+          ],
+          [
+            "all",
+            "Все"
+          ]
+        ],
+        "max_len": 1024
+      },
+      "label": "Уровень пунктуации",
+      "help": "Сколько знаков препинания произносится.",
+      "section": "speech",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "speech.rate",
+      "ty": "int",
+      "default": 50,
+      "bounds": {
+        "max": 100,
+        "min": 0,
+        "step": 1
+      },
+      "label": "Скорость речи",
+      "help": "Скорость речи; 50 — значение сервера по умолчанию.",
+      "section": "speech",
+      "flags": 8,
+      "since": 1
+    },
+    {
+      "path": "speech.rate_step",
+      "ty": "int",
+      "default": 5,
+      "bounds": {
+        "max": 25,
+        "min": 1,
+        "step": 1
+      },
+      "label": "Шаг речи",
+      "help": "Насколько команда меняет скорость, тон или громкость.",
+      "section": "speech",
+      "flags": 8,
+      "since": 1
+    },
+    {
+      "path": "speech.voice",
+      "ty": "str",
+      "default": "",
+      "bounds": {
+        "max_len": 128
+      },
+      "label": "Голос",
+      "help": "Имя голоса синтеза; пусто — голос сервера по умолчанию (SSIP SYNTHESIS_VOICE).",
+      "section": "speech",
+      "flags": 8,
+      "since": 1
+    },
+    {
+      "path": "speech.voices",
+      "ty": "strlist",
+      "default": [],
+      "bounds": {
+        "max_len": 128
+      },
+      "label": "Голоса по языкам",
+      "help": "Голоса синтеза для автоязыка в виде \"lang=voice\"; языки без записи используют voice.",
+      "section": "speech",
+      "flags": 8,
+      "since": 1
+    },
+    {
+      "path": "speech.volume",
+      "ty": "int",
+      "default": 100,
+      "bounds": {
+        "max": 100,
+        "min": 0,
+        "step": 1
+      },
+      "label": "Громкость речи",
+      "help": "Громкость речи; 100 — громкость сервера.",
+      "section": "speech",
+      "flags": 8,
+      "since": 1
+    },
+    {
+      "path": "terminal.burst_lines",
+      "ty": "int",
+      "default": 40,
+      "bounds": {
+        "max": 400,
+        "step": 1,
+        "min": 4
+      },
+      "label": "Строк пакетного вывода",
+      "help": "Вывод длиннее стольких строк пересказывается кратко.",
+      "section": "terminal",
+      "flags": 18,
+      "since": 1
+    },
+    {
+      "path": "terminal.prompt_markers",
+      "ty": "strlist",
+      "default": [
+        "$ ",
+        "# ",
+        "% ",
+        "> ",
+        "❯ ",
+        "» ",
+        "➜ "
+      ],
+      "bounds": {
+        "max_len": 64
+      },
+      "label": "Маркеры приглашения",
+      "help": "Окончания строк, обозначающие приглашение оболочки.",
+      "section": "terminal",
+      "flags": 18,
+      "since": 1
+    },
+    {
+      "path": "terminal.prompt_regex",
+      "ty": "str",
+      "default": "",
+      "bounds": {
+        "max_len": 4096
+      },
+      "label": "Шаблон приглашения",
+      "help": "Регулярное выражение приглашения; пусто — только prompt_markers.",
+      "section": "terminal",
+      "flags": 146,
+      "since": 1
+    },
+    {
+      "path": "terminal.secret_regex",
+      "ty": "str",
+      "default": "",
+      "bounds": {
+        "max_len": 4096
+      },
+      "label": "Шаблон секретного приглашения",
+      "help": "Регулярное выражение строк, которые никогда не произносятся, например пароли; пусто — нет.",
+      "section": "terminal",
+      "flags": 162,
+      "since": 1
+    },
+    {
+      "path": "terminal.settle_ms",
+      "ty": "int",
+      "default": 30,
+      "bounds": {
+        "min": 10,
+        "step": 1,
+        "max": 200
+      },
+      "label": "Задержка терминала",
+      "help": "Ждать столько миллисекунд, пока вывод терминала успокоится, прежде чем говорить.",
+      "section": "terminal",
+      "flags": 18,
+      "since": 1
+    },
+    {
+      "path": "text.caret_edge_ms",
+      "ty": "int",
+      "default": 100,
+      "bounds": {
+        "min": 20,
+        "max": 1000,
+        "step": 1
+      },
+      "label": "Время края курсора",
+      "help": "События курсора в пределах стольких миллисекунд от правки считаются её частью.",
+      "section": "text",
+      "flags": 152,
+      "since": 1
+    },
+    {
+      "path": "text.caret_late_ms",
+      "ty": "int",
+      "default": 400,
+      "bounds": {
+        "step": 1,
+        "min": 100,
+        "max": 2000
+      },
+      "label": "Запаздывание курсора",
+      "help": "События курсора позже стольких миллисекунд после клавиши не объявляются перемещением.",
+      "section": "text",
+      "flags": 152,
+      "since": 1
+    },
+    {
+      "path": "text.say_all_moves_caret",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Чтение всё двигает курсор",
+      "help": "Чтение «прочитать всё» перемещает курсор при чтении.",
+      "section": "text",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "text.tab_width",
+      "ty": "int",
+      "default": 8,
+      "bounds": {
+        "max": 32,
+        "step": 1,
+        "min": 1
+      },
+      "label": "Ширина табуляции",
+      "help": "Столбцы, которые занимает табуляция при измерении отступа (1–32).",
+      "section": "text",
+      "flags": 24,
+      "since": 3
+    },
+    {
+      "path": "vactions.enabled",
+      "ty": "bool",
+      "default": false,
+      "bounds": {},
+      "label": "Виртуальные действия",
+      "help": "Показывать виртуальные действия дополнений: подсказку, меню и действие Enter. По умолчанию выкл.",
+      "section": "vactions",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "vactions.pointer",
+      "ty": "bool",
+      "default": true,
+      "bounds": {},
+      "label": "Указатель виртуальных действий",
+      "help": "Разрешить виртуальным действиям кликать, наводить или использовать указатель.",
+      "section": "vactions",
+      "flags": 1,
+      "since": 1
+    },
+    {
+      "path": "verbosity.confirmations",
+      "ty": "enum",
+      "default": "full",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "full",
+            "Полное"
+          ],
+          [
+            "brief",
+            "Краткое"
+          ]
+        ]
+      },
+      "label": "Подтверждения",
+      "help": "Полные или краткие подтверждения изменений настроек.",
+      "section": "verbosity",
+      "flags": 24,
+      "since": 1
+    },
+    {
+      "path": "verbosity.level",
+      "ty": "enum",
+      "default": "normal",
+      "bounds": {
+        "max_len": 1024,
+        "options": [
+          [
+            "brief",
+            "Краткое"
+          ],
+          [
+            "normal",
+            "Обычно"
+          ],
+          [
+            "verbose",
+            "Подробно"
+          ]
+        ]
+      },
+      "label": "Уровень подробности",
+      "help": "Сколько подробностей произносится.",
+      "section": "verbosity",
+      "flags": 24,
+      "since": 1
+    }
+  ],
+  "sections": [
+    [
+      "keyboard",
+      "Клавиатура"
+    ],
+    [
+      "keymap",
+      "Раскладка команд"
+    ],
+    [
+      "speech",
+      "Речь"
+    ],
+    [
+      "echo",
+      "Эхо"
+    ],
+    [
+      "editing",
+      "Редактирование"
+    ],
+    [
+      "text",
+      "Текст"
+    ],
+    [
+      "browse",
+      "Режим просмотра"
+    ],
+    [
+      "report",
+      "Оповещения"
+    ],
+    [
+      "review",
+      "Просмотр"
+    ],
+    [
+      "terminal",
+      "Терминал"
+    ],
+    [
+      "plugins",
+      "Плагины"
+    ],
+    [
+      "vactions",
+      "Виртуальные действия"
+    ],
+    [
+      "mouse",
+      "Мышь"
+    ],
+    [
+      "verbosity",
+      "Подробность"
+    ],
+    [
+      "profiles",
+      "Профили"
+    ],
+    [
+      "sounds",
+      "Звуки и сигналы"
+    ],
+    [
+      "extensions",
+      "Расширения"
+    ],
+    [
+      "ext.ext-test",
+      "Расширение ext-test"
+    ]
+  ]
+}

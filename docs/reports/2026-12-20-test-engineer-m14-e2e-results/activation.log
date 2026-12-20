@@ -1,0 +1,8 @@
+[BLOCKED] activation :: S-7: Commands.List exposes settings.open -- absent from this binary (274 commands); S-7 pending
+[INFO] activation :: ShellHelper owner absent in private session -- Could not get owner of name 'org.gorca.ShellHelper': no such name
+[PASS] activation :: real daemon --impersonate-orca owns org.gnome.Orca.KeyboardMonitor -- :1.24
+[PASS] activation :: shipped desktop entry is plain Exec=gorca-settings, DBusActivatable=false -- Exec/DBusActivatable present
+[PASS] activation :: shipped desktop entry launches gorca-settings via PATH and connects -- frame='General — gorca Settings' launched='2068988'
+[PASS] activation :: second gorca-settings --page=diagnostics forwards to running instance -- rc=0 title='Diagnostics — gorca Settings' err=''
+[BLOCKED] activation :: settings.open chord activation end-to-end -- neither org.gorca.ShellHelper nor settings.open exists in this private session/snapshot binary (S-7 pending)
+[BLOCKED] activation :: gorca config check accepts settings.open chord -- snapshot binary rejects unknown command: rc=1 out='/docs/reports/2026-12-20-test-engineer-m14-e2e-results/logs/activation/activation-config.toml: keymap.global."gorca+ctrl+comma": unknown command `settings.open`'

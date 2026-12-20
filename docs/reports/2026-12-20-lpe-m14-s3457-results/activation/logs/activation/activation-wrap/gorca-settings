@@ -1,0 +1,3 @@
+#!/bin/sh
+printf "%s %s\n" "$$" "$*" >> /tmp/lpe-m14-activation3/logs/activation/activation-wrap/launched.txt
+exec "<repo>/apps/gorca-settings/gorca-settings" "$@"

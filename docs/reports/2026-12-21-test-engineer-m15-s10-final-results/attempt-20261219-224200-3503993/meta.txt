@@ -1,0 +1,26 @@
+attempt=attempt-20261219-224200-3503993
+date_start=2026-12-19T22:42:00+03:00
+repo=<repo>
+git_commit=962d411abeae5c94fc257440e30ccd5640155a1b
+git_branch=main
+snapshot=git archive HEAD + e2e web.rs/apps.rs typing fix + m8_steps.rs (EL open/move/activate/typed find) + s10_find_ch4.rs + s10_m15_gates.rs appended to browse/tests.rs + test s10_shell_rig.rs
+cargo_target_dir=/tmp/gorca-te-s10-target.BjDKRv (dedicated /tmp temporary, removed after run)
+cargo_build_jobs=6
+rustc=rustc 1.99.1 (58cf8f9c3 2026-10-13)
+cargo=cargo 1.99.1 (5f94df478 2026-08-27)
+firefox=Mozilla Firefox 153.8.0esr
+chromium=Chromium 156.0.8078.108 built on Debian GNU/Linux 13 (trixie)
+host_kernel=7.3.4+deb13-amd64
+host_nproc=16
+host_governors=powersave,
+loadavg_start=2.35 2.67 3.84 2/2561 3504063
+pressure_memory_start=some avg10=0.01 avg60=0.01 avg300=0.01 total=666047000
+date_end=2026-12-19T22:52:58+03:00
+loadavg_end=5.77 7.21 5.92 2/2566 3542154
+pressure_memory_end=some avg10=0.16 avg60=1.10 avg300=0.97 total=673209593
+status_build=0
+status_browser=0
+status_tests=0
+status_session=0
+status_private_shell=0
+result_dir=<repo>/docs/reports/2026-12-21-test-engineer-m15-s10-final-results/attempt-20261219-224200-3503993

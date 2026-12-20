@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "<repo>/tests/settings/e2e_control1_gui.py", line 2677, in main
+    fn(report, binary)
+    ~~^^^^^^^^^^^^^^^^
+  File "<repo>/tests/settings/e2e_control1_gui.py", line 2306, in scenario_gui_safemode
+    prof = _node_by(H, frame, lambda n: n.role in ("switch", "check box") and "Firefox" in n.name,
+                    "Firefox profile switch", timeout=6.0)
+  File "<repo>/tests/settings/e2e_control1_gui.py", line 1529, in _node_by
+    raise AssertionError(f"no accessible node for {what} (last walk {last_count} nodes)")
+AssertionError: no accessible node for Firefox profile switch (last walk 217 nodes)

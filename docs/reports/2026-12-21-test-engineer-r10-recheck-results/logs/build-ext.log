@@ -1,0 +1,33 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling serde_core v1.0.229
+   Compiling unicode-ident v1.0.26
+   Compiling zmij v1.0.23
+   Compiling camino v1.2.6
+   Compiling serde_json v1.0.154
+   Compiling serde v1.0.229
+   Compiling thiserror v2.0.21
+   Compiling itoa v1.0.18
+   Compiling equivalent v1.0.2
+   Compiling anyhow v1.0.104
+   Compiling memchr v2.8.3
+   Compiling winnow v1.0.4
+   Compiling hashbrown v0.17.1
+   Compiling toml_writer v1.1.3+spec-1.1.0
+   Compiling toml_datetime v1.1.2+spec-1.1.0
+   Compiling indexmap v2.14.2
+   Compiling syn v3.0.8
+   Compiling toml_parser v1.1.5+spec-1.1.0
+   Compiling toml_edit v0.25.17+spec-1.1.0
+   Compiling semver v1.0.28
+   Compiling cargo-platform v0.3.3
+   Compiling thiserror-impl v2.0.21
+   Compiling serde_derive v1.0.229
+   Compiling cargo_metadata v0.23.1
+   Compiling xtask v0.0.0 (/tmp/gorca-r10rc-src/xtask)
+    Finished `dev` profile [unoptimized] target(s) in 4.71s
+     Running `/tmp/gorca-r10rc-target/debug/xtask build-ext`
+installed /tmp/gorca-r10rc-target/debug/extensions/ext-gnome-shell/ext_gnome_shell.wasm
+installed /tmp/gorca-r10rc-target/release/extensions/ext-gnome-shell/ext_gnome_shell.wasm
+installed /tmp/gorca-r10rc-target/debug/extensions/ext-vte/ext_vte.wasm
+installed /tmp/gorca-r10rc-target/release/extensions/ext-vte/ext_vte.wasm

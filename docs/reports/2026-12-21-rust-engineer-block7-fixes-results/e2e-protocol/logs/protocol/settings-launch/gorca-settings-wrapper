@@ -1,0 +1,3 @@
+#!/bin/sh
+: > <repo>/docs/reports/2026-12-21-rust-engineer-block7-fixes-results/e2e-protocol/logs/protocol/settings-launch/spawn-args.txt
+for a in "$@"; do printf '%s\n' "$a" >> <repo>/docs/reports/2026-12-21-rust-engineer-block7-fixes-results/e2e-protocol/logs/protocol/settings-launch/spawn-args.txt; done

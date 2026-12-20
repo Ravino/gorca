@@ -1,0 +1,37 @@
+### command: cargo test -p gorca-core --lib --offline browse::copy::tests:: -- --test-threads=1 --nocapture
+### snapshot: /tmp/gorca-te-s10-src.EMgL6x
+### private_session=1
+### harness_dir=/tmp/gorca-h.kQX6oQ
+### started: 2026-12-19T23:13:08+03:00
+### load: 3.94 6.30 6.49 3/2589 3627755
+
+    Finished `test` profile [unoptimized] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-te-s10-target.q491N2/debug/deps/gorca_core-82319b18b2039a8d)
+
+running 19 tests
+test browse::copy::tests::a_deeply_nested_secret_subtree_is_never_copied ... ok
+test browse::copy::tests::a_nameless_marker_contributes_nothing_and_never_leaks_the_marker_scalar ... ok
+test browse::copy::tests::a_secret_node_is_omitted_with_its_breaks_and_marks_the_projection ... ok
+test browse::copy::tests::a_selection_after_a_prompt_keeps_the_prompt_state_from_preceding_lines ... ok
+test browse::copy::tests::an_empty_or_collapsed_range_projects_nothing_and_never_marks_sensitive ... ok
+test browse::copy::tests::an_inline_secret_field_keeps_the_prompt_line_and_drops_the_answer_line ... ok
+test browse::copy::tests::an_oversized_projection_is_refused_not_truncated ... ok
+test browse::copy::tests::blocks_become_lines_and_links_flatten ... ok
+test browse::copy::tests::embedded_newlines_are_kept_and_leading_or_trailing_breaks_are_not ... ok
+test browse::copy::tests::markers_emit_the_generated_name_only_when_selected_whole ... ok
+test browse::copy::tests::partial_line_selection_inside_a_pem_block_is_dropped ... ok
+test browse::copy::tests::partial_line_selection_of_a_prompt_answer_is_dropped ... ok
+test browse::copy::tests::partial_line_selection_with_an_inline_secret_field_keeps_the_prompt_context ... ok
+test browse::copy::tests::partial_selection_across_prompt_lines_keeps_only_the_visible_tail ... ok
+test browse::copy::tests::projection_is_deterministic ... ok
+test browse::copy::tests::structural_breaks_inside_a_selection_are_kept_and_duplicates_collapse ... ok
+test browse::copy::tests::table_cells_are_tab_separated_and_rows_newline_separated ... ok
+test browse::copy::tests::x11_secret_shaped_lines_are_dropped_from_the_projection ... ok
+test browse::copy::tests::x5_sensitive_app_and_deep_secret_nodes_are_never_copied_from_partial_selections ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 1522 filtered out; finished in 0.20s
+
+
+### exit: 0
+### finished: 2026-12-19T23:13:09+03:00
+### load: 3.94 6.30 6.49 4/2601 3627801
