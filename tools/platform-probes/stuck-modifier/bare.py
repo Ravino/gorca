@@ -1,8 +1,22 @@
 import os, sys, time, subprocess, json
-L="/tmp/scratch/lk"
+L=os.environ.get("GORCA_STUCK_DIR", "/tmp/scratch/lk")
+def _shell_env():
+    d={}
+    try:
+        for line in open(L+"/sh/env"):
+            if "=" in line:
+                k,v=line.rstrip("\n").split("=",1); d[k]=v
+    except OSError:
+        sys.exit("bare.py: missing %s/sh/env (start fresh.sh first)" % L)
+    if "WL" not in d or "RT" not in d:
+        sys.exit("bare.py: %s/sh/env has no WL/RT (start fresh.sh first)" % L)
+    return d
+_e=_shell_env()
 os.environ["DBUS_SESSION_BUS_ADDRESS"]=sys.argv[1]
-os.environ["XDG_RUNTIME_DIR"]=L+"/sh/run"
-os.environ["WAYLAND_DISPLAY"]="gorca-test-0"; os.environ["GDK_BACKEND"]="wayland"
+os.environ["XDG_RUNTIME_DIR"]=_e["RT"]
+os.environ["WAYLAND_DISPLAY"]=_e["WL"]; os.environ["GDK_BACKEND"]="wayland"
+for _k in ("HOME","XDG_CONFIG_HOME","XDG_DATA_HOME","XDG_CACHE_HOME","XDG_STATE_HOME","TMPDIR"):
+    if _k in _e: os.environ[_k]=_e[_k]
 hold=float(sys.argv[2]); mods=[int(x,0) for x in sys.argv[3].split(",")]; kc=int(sys.argv[4])
 sys.path.insert(0,__import__("os").path.dirname(__import__("os").path.abspath(__file__))+"/../adr6")
 import rig
