@@ -46,6 +46,12 @@ struct FNode {
     role_delay: Duration,
     /// The target of an `EMBEDS` relation (`GetRelationSet`).
     embeds: Option<u64>,
+    /// The default action name (`Action.GetName(0)`); empty: the call is refused.
+    action: String,
+    /// Answer `Action.GetName` only after this long (a hung page).
+    action_delay: Duration,
+    /// Answer `Text.GetText` only after this long (review r3 probe).
+    text_delay: Duration,
 }
 
 #[derive(Debug, Default)]
@@ -54,6 +60,10 @@ struct Tree {
     next: u64,
     /// Objects `Action.DoAction` ran on, in order.
     acted: Vec<u64>,
+    /// Objects `Action.GetName` was asked of, in order.
+    named: Vec<u64>,
+    /// Objects `Accessible.GetState` was asked of, in order.
+    stated: Vec<u64>,
     /// The document URL `Document.GetAttributes` answers (and after how long).
     doc_url: Option<String>,
     doc_url_delay: Duration,
@@ -111,7 +121,9 @@ impl Acc {
     }
 
     fn get_state(&self) -> Vec<u32> {
-        let s = self.tree.lock().unwrap().nodes[&self.id].state;
+        let mut t = self.tree.lock().unwrap();
+        t.stated.push(self.id);
+        let s = t.nodes[&self.id].state;
         vec![(s & 0xffff_ffff) as u32, (s >> 32) as u32]
     }
 
@@ -175,6 +187,23 @@ impl Act {
         self.tree.lock().unwrap().acted.push(self.id);
         true
     }
+
+    async fn get_name(&self, _index: i32) -> zbus::fdo::Result<String> {
+        let (action, delay) = {
+            let mut t = self.tree.lock().unwrap();
+            t.named.push(self.id);
+            let n = &t.nodes[&self.id];
+            (n.action.clone(), n.action_delay)
+        };
+        if !delay.is_zero() {
+            tokio::time::sleep(delay).await;
+        }
+        if action.is_empty() {
+            Err(zbus::fdo::Error::InvalidArgs("no action".into()))
+        } else {
+            Ok(action)
+        }
+    }
 }
 
 struct Txt {
@@ -184,7 +213,11 @@ struct Txt {
 
 #[zbus::interface(name = "org.a11y.atspi.Text")]
 impl Txt {
-    fn get_text(&self, start: i32, end: i32) -> String {
+    async fn get_text(&self, start: i32, end: i32) -> String {
+        let delay = self.tree.lock().unwrap().nodes[&self.id].text_delay;
+        if !delay.is_zero() {
+            tokio::time::sleep(delay).await;
+        }
         let t = self.tree.lock().unwrap();
         let chars: Vec<char> = t.nodes[&self.id].text.chars().collect();
         let s = usize::try_from(start).unwrap_or(0).min(chars.len());
@@ -253,6 +286,8 @@ impl Fake {
             nodes: HashMap::new(),
             next: 1,
             acted: Vec::new(),
+            named: Vec::new(),
+            stated: Vec::new(),
             doc_url: None,
             doc_url_delay: Duration::ZERO,
             doc_url_calls: 0,
@@ -362,6 +397,11 @@ impl Fake {
                     text: String::new(),
                     role_delay: Duration::ZERO,
                     embeds: None,
+                    // Every object has some action unless a test says otherwise: a click is
+                    // only made on an object the engine gives one.
+                    action: "press".to_owned(),
+                    action_delay: Duration::ZERO,
+                    text_delay: Duration::ZERO,
                 },
             );
             id
@@ -389,6 +429,26 @@ impl Fake {
             .get_mut(&parent)
             .unwrap()
             .children = children;
+    }
+
+    fn set_action(&self, id: u64, action: &str) {
+        action.clone_into(&mut self.tree.lock().unwrap().nodes.get_mut(&id).unwrap().action);
+    }
+
+    fn set_state(&self, id: u64, bits: &[u8]) {
+        self.tree.lock().unwrap().nodes.get_mut(&id).unwrap().state = bits
+            .iter()
+            .fold((1 << 25) | (1 << 30) | (1 << 8), |s, b| s | (1u64 << b));
+    }
+
+    fn hang_action(&self, id: u64, delay: Duration) {
+        self.tree
+            .lock()
+            .unwrap()
+            .nodes
+            .get_mut(&id)
+            .unwrap()
+            .action_delay = delay;
     }
 
     fn set_text(&self, id: u64, text: &str) {
@@ -506,6 +566,173 @@ async fn block_fetch_builds_the_tree_with_roles_states_and_attributes() {
     assert_eq!(ul_children[0].0, key(lis[0]).0);
     assert!(d.timings.get_tree > Duration::ZERO);
     assert_eq!(d.timings.failed_calls, 0);
+}
+
+/// The default action names of the click-handler candidates ride in the block as an attribute the
+/// normaliser turns into `CLICKABLE`: the owner says `click`, its descendant `clickAncestor`; only
+/// the roles that can own a handler without saying so are asked.
+#[tokio::test]
+async fn the_default_action_of_the_candidate_roles_is_read_and_only_theirs() {
+    let (fake, conn) = Fake::start(2).await;
+    let doc = fake.node(95, "Page", "body", None).await;
+    let owner = fake.node(85, "", "div", None).await; // section
+    let span = fake.node(85, "", "span", None).await;
+    let para = fake.node(raw::LIST_ITEM, "row", "li", None).await;
+    let link = fake.node(88, "A link", "a", None).await;
+    let prose = fake.node(raw::PARAGRAPH, "", "p", None).await;
+    fake.set_action(prose, "click");
+    let text = fake.node(116, "words", "", None).await;
+    fake.set_action(owner, "click");
+    fake.set_action(para, "");
+    fake.set_action(span, "clickAncestor");
+    fake.set_action(link, "jump");
+    fake.set_action(text, "click");
+    fake.set_children(doc, vec![owner, para, link, text, prose]);
+    fake.set_children(owner, vec![span]);
+    let conn = Arc::new(conn);
+    let interner = Arc::new(AttrInterner::default());
+    let mut paths = PathTable::default();
+    let d = fetch_document(
+        &conn,
+        &interner,
+        &mut paths,
+        &path_of(doc),
+        &fast_opts(Split::Whole),
+    )
+    .await
+    .unwrap();
+    let action_of = |id: u64| {
+        let k = key(id).0;
+        d.block.nodes.iter().find(|n| n.id.0 == k).and_then(|n| {
+            n.attrs
+                .iter()
+                .find(|(k, _)| *k == web_attrs::DEFAULT_ACTION)
+                .map(|(_, v)| v.to_string())
+        })
+    };
+    assert_eq!(action_of(owner).as_deref(), Some("click"));
+    assert_eq!(action_of(span).as_deref(), Some("clickAncestor"));
+    assert_eq!(
+        action_of(para),
+        None,
+        "no action: the refused call is no attribute"
+    );
+    assert_eq!(
+        action_of(link),
+        None,
+        "a link says what it does by its role"
+    );
+    assert_eq!(action_of(text), None, "text leaves are not asked");
+    assert_eq!(
+        action_of(prose).as_deref(),
+        Some(web_attrs::ACTION_LAZY),
+        "a paragraph is not asked in the build: its action is read on demand"
+    );
+    let rec_flags = |id: u64| {
+        let k = key(id).0;
+        d.block
+            .nodes
+            .iter()
+            .find(|n| n.id.0 == k)
+            .and_then(|n| n.rec.as_ref())
+            .map(|r| r.sem.flags)
+            .unwrap()
+    };
+    assert!(rec_flags(owner).contains(gorca_model::sem::SemFlags::CLICKABLE));
+    assert!(!rec_flags(span).contains(gorca_model::sem::SemFlags::CLICKABLE));
+    let mut named = fake.tree.lock().unwrap().named.clone();
+    named.sort_unstable();
+    assert_eq!(named, [owner, span, para], "only the candidates, once each");
+    assert_eq!(d.timings.action_calls, 3);
+    // The policy is off: no call at all.
+    fake.tree.lock().unwrap().named.clear();
+    let mut paths = PathTable::default();
+    let mut off = fast_opts(Split::Whole);
+    off.optional_reads = false;
+    let d = fetch_document(&conn, &interner, &mut paths, &path_of(doc), &off)
+        .await
+        .unwrap();
+    assert!(fake.tree.lock().unwrap().named.is_empty());
+    assert_eq!(d.timings.action_calls, 0);
+}
+
+/// The optional pass reads a block's state only when the action name leaves it a possible editing
+/// host, keeps it only for an editable block, marks a focusable editable block inside a host as
+/// such (the host is the ROOT editable), and says "unknown" for an action read that did not
+/// finish (not "none"): the node is listed for a re-read.
+#[tokio::test]
+async fn the_optional_pass_is_conditional_and_an_unfinished_read_is_unknown_not_none() {
+    use gorca_sem_atspi::states::bit;
+    let (fake, conn) = Fake::start(2).await;
+    let doc = fake.node(95, "Page", "body", None).await;
+    let host = fake.node(85, "Composer", "div", None).await; // Gecko: no action
+    let inner = fake.node(85, "", "div", None).await; // a tabindex line inside the host
+    let plain_blink = fake.node(85, "", "div", None).await; // Blink: doDefault
+    let form_like = fake.node(85, "", "div", None).await; // invalid-entry, not editable
+    let hung = fake.node(85, "", "div", None).await; // the action call never answers in time
+    for id in [host, inner, form_like] {
+        fake.set_action(id, "");
+    }
+    fake.set_state(host, &[bit::EDITABLE, bit::FOCUSABLE]);
+    fake.set_state(inner, &[bit::EDITABLE, bit::FOCUSABLE]);
+    fake.set_state(plain_blink, &[bit::EDITABLE, bit::FOCUSABLE]);
+    fake.set_state(form_like, &[bit::INVALID_ENTRY]);
+    fake.set_action(plain_blink, "doDefault");
+    fake.set_action(hung, "click");
+    fake.hang_action(hung, Duration::from_millis(900));
+    fake.set_children(doc, vec![host, plain_blink, form_like, hung]);
+    fake.set_children(host, vec![inner]);
+    let conn = Arc::new(conn);
+    let interner = Arc::new(AttrInterner::default());
+    let mut paths = PathTable::default();
+    let mut o = fast_opts(Split::Whole);
+    o.call_timeout = Duration::from_millis(150);
+    let d = fetch_document(&conn, &interner, &mut paths, &path_of(doc), &o)
+        .await
+        .unwrap();
+    let node = |id: u64| {
+        let k = key(id).0;
+        d.block.nodes.iter().find(|n| n.id.0 == k).unwrap()
+    };
+    let attr = |id: u64, a: gorca_model::AttrKey| {
+        node(id)
+            .attrs
+            .iter()
+            .find(|(k, _)| *k == a)
+            .map(|(_, v)| v.to_string())
+    };
+    let sem = |id: u64| node(id).rec.as_ref().unwrap().sem.clone();
+    // The host: root editable, a text box.
+    assert_eq!(sem(host).role, gorca_model::SemRole::TextBox);
+    // The line inside it is editable and focusable too, but not the root.
+    assert_eq!(
+        attr(inner, web_attrs::EDITABLE_INSIDE).as_deref(),
+        Some("true")
+    );
+    assert_eq!(sem(inner).role, gorca_model::SemRole::Generic);
+    // `doDefault` says it is no host: its state is never asked.
+    assert_eq!(sem(plain_blink).role, gorca_model::SemRole::Generic);
+    let stated = fake.tree.lock().unwrap().stated.clone();
+    assert!(!stated.contains(&plain_blink), "{stated:?}");
+    // A non-editable block's state is read and dropped: `invalid-entry` is no marking of it.
+    assert!(stated.contains(&form_like));
+    assert_eq!(sem(form_like).invalid, gorca_model::sem::Invalid::No);
+    // The unfinished read: unknown, listed for a re-read, not CLICKABLE and not "none".
+    assert_eq!(
+        attr(hung, web_attrs::DEFAULT_ACTION).as_deref(),
+        Some(web_attrs::ACTION_UNREAD)
+    );
+    assert!(d.unread.contains(&key(hung)), "{:?}", d.unread);
+    let rec = node(hung).rec.as_ref().unwrap();
+    assert!(rec.notes.contains(gorca_model::sem::Notes::ACTION_UNREAD));
+    assert!(
+        !rec.sem
+            .flags
+            .contains(gorca_model::sem::SemFlags::CLICKABLE)
+    );
+    // A block the engine answered "no action" for is known, not unread.
+    assert!(!d.unread.contains(&key(host)));
+    assert_eq!(d.timings.unread, 1);
 }
 
 #[tokio::test]
@@ -1370,6 +1597,143 @@ async fn routed_core_events_refresh_the_document_and_settle() {
     let _ = b.task.await;
 }
 
+/// An action read that did not finish is unknown and is read again (like any failed read): once
+/// the page answers, the node arrives with its action and `CLICKABLE`, with no event of its own.
+#[tokio::test]
+async fn an_unfinished_action_read_is_retried_until_the_page_answers() {
+    let (fake, conn) = Fake::start(2).await;
+    let doc = fake.node(raw::DOCUMENT_WEB, "page", "body", None).await;
+    let slow = fake.node(85, "", "div", None).await;
+    fake.link(doc, slow);
+    fake.set_action(slow, "click");
+    // Slower than the 500 ms call deadline of `fast_opts`.
+    fake.hang_action(slow, Duration::from_millis(900));
+    let mut b = start_browse(fake, conn, doc).await;
+    let first = until_settled(&mut b).await;
+    let node = upserts_of(&first)
+        .into_iter()
+        .find(|n| n.role == Role::Panel)
+        .expect("the block is in the build");
+    let action = |n: &gorca_model::SrcNode| {
+        n.attrs
+            .iter()
+            .find(|(k, _)| *k == web_attrs::DEFAULT_ACTION)
+            .map(|(_, v)| v.to_string())
+    };
+    assert_eq!(action(&node).as_deref(), Some(web_attrs::ACTION_UNREAD));
+    // The page answers now.
+    b.fake.hang_action(slow, Duration::ZERO);
+    let end = Instant::now() + Duration::from_secs(8);
+    let mut got = None;
+    while got.is_none() && Instant::now() < end {
+        let batch = until_settled(&mut b).await;
+        got = upserts_of(&batch)
+            .into_iter()
+            .find(|n| action(n).as_deref() == Some("click"));
+    }
+    let n = got.expect("the node was read again and is a click owner");
+    assert!(
+        n.rec
+            .as_ref()
+            .is_some_and(|r| r.sem.flags.contains(gorca_model::sem::SemFlags::CLICKABLE))
+    );
+    b.shutdown.cancel();
+    let _ = b.task.await;
+}
+
+/// A paragraph's action is not read in the build (`lazy`: unknown); a probe reads it and pushes
+/// the node again, as `click` or as `none`, before it answers.
+#[tokio::test]
+async fn a_probe_reads_the_action_of_a_lazy_paragraph_and_pushes_it_before_it_answers() {
+    let (fake, conn) = Fake::start(2).await;
+    let doc = fake.node(raw::DOCUMENT_WEB, "page", "body", None).await;
+    let owner = fake.node(raw::PARAGRAPH, "", "p", None).await;
+    let plain = fake.node(raw::PARAGRAPH, "", "p", None).await;
+    fake.link(doc, owner);
+    fake.link(doc, plain);
+    fake.set_action(owner, "click");
+    fake.set_action(plain, "");
+    let mut b = start_browse(fake, conn, doc).await;
+    let first = until_settled(&mut b).await;
+    let action = |n: &gorca_model::SrcNode| {
+        n.attrs
+            .iter()
+            .find(|(k, _)| *k == web_attrs::DEFAULT_ACTION)
+            .map(|(_, v)| v.to_string())
+    };
+    let paragraphs: Vec<_> = upserts_of(&first)
+        .into_iter()
+        .filter(|n| n.role == Role::Paragraph)
+        .collect();
+    assert_eq!(paragraphs.len(), 2);
+    for n in &paragraphs {
+        assert_eq!(action(n).as_deref(), Some(web_attrs::ACTION_LAZY));
+        assert!(
+            b.fake.tree.lock().unwrap().named.is_empty(),
+            "no call in the build"
+        );
+    }
+    let ids: Vec<SrcNodeId> = paragraphs.iter().map(|n| n.id).collect();
+    let (reply, rx) = tokio::sync::oneshot::channel();
+    b.requests
+        .send(gorca_doc_source_api::DocRequest::ProbeActions {
+            nodes: ids.clone(),
+            deadline: gorca_rt::Deadline(Instant::now() + Duration::from_secs(2)),
+            reply,
+        })
+        .await
+        .unwrap();
+    let none = rx.await.unwrap().unwrap();
+    // The owner is pushed (re-read, with its action) before the answer; the other is named.
+    let batch = until_settled(&mut b).await;
+    let pushed: Vec<_> = upserts_of(&batch)
+        .into_iter()
+        .filter(|n| n.role == Role::Paragraph)
+        .collect();
+    assert_eq!(pushed.len(), 1, "only the owner is rewritten");
+    assert_eq!(action(&pushed[0]).as_deref(), Some("click"));
+    assert_eq!(none.len(), 1);
+    assert_ne!(none[0], pushed[0].id);
+    b.shutdown.cancel();
+    let _ = b.task.await;
+}
+
+/// A retry of a still-hung node runs on a task of its own: a real update that arrives meanwhile
+/// is applied and pushed without waiting for it.
+#[tokio::test]
+async fn a_hung_retry_never_delays_a_real_update() {
+    let (fake, conn) = Fake::start(2).await;
+    let doc = fake.node(raw::DOCUMENT_WEB, "page", "body", None).await;
+    let hung = fake.node(85, "", "div", None).await;
+    let p = fake.node(raw::PARAGRAPH, "", "p", None).await;
+    fake.link(doc, hung);
+    fake.link(doc, p);
+    fake.set_action(hung, "click");
+    fake.hang_action(hung, Duration::from_secs(3600));
+    fake.set_text(p, "one");
+    let mut b = start_browse(fake, conn, doc).await;
+    let _ = until_settled(&mut b).await;
+    // The first retry is due 0.5 s after the build and then reads for up to 500 ms.
+    tokio::time::sleep(Duration::from_millis(550)).await;
+    b.fake.set_text(p, "two");
+    let t0 = Instant::now();
+    b.events.send(text_changed(p, 1)).await.unwrap();
+    let batch = until_settled(&mut b).await;
+    let took = t0.elapsed();
+    assert!(
+        upserts_of(&batch)
+            .iter()
+            .any(|n| n.text.as_deref() == Some("two")),
+        "the edit is pushed"
+    );
+    assert!(
+        took < Duration::from_millis(300),
+        "a real update waited {took:?} behind a retry"
+    );
+    b.shutdown.cancel();
+    let _ = b.task.await;
+}
+
 #[tokio::test]
 async fn a_dormant_source_marks_only_and_a_wake_rebuilds_with_ids_kept() {
     let (fake, conn) = Fake::start(2).await;
@@ -1739,6 +2103,24 @@ async fn a_click_on_a_live_node_does_one_action_on_that_object() {
     let (b, _ul, lis, ids) = browse_list().await;
     click(&b, ids[1]).await.unwrap();
     assert_eq!(b.fake.tree.lock().unwrap().acted, vec![lis[1]]);
+    b.shutdown.cancel();
+    let _ = b.task.await;
+}
+
+/// Enter acts on the innermost object at the cursor; an object the engine gives no action
+/// (empty name, Blink's `doDefault`) is not clicked, one that has an action (`clickAncestor` on a
+/// descendant of an owner) is.
+#[tokio::test]
+async fn a_click_is_made_only_on_an_object_with_a_usable_action() {
+    let (b, _ul, lis, ids) = browse_list().await;
+    b.fake.set_action(lis[0], "");
+    b.fake.set_action(lis[1], "doDefault");
+    b.fake.set_action(lis[2], "clickAncestor");
+    for (i, want_ok) in [(0, false), (1, false), (2, true)] {
+        let r = click(&b, ids[i]).await;
+        assert_eq!(r.is_ok(), want_ok, "item {i}: {r:?}");
+    }
+    assert_eq!(b.fake.tree.lock().unwrap().acted, vec![lis[2]]);
     b.shutdown.cancel();
     let _ = b.task.await;
 }
@@ -2375,7 +2757,7 @@ async fn next_url_hint(h: &mut Harness, within: Duration) -> Option<(Duration, S
     let t0 = Instant::now();
     while let Some(left) = within.checked_sub(t0.elapsed()) {
         match tokio::time::timeout(left, h.rx.deltas.recv()).await {
-            Ok(Some(DocDelta::Hint(gorca_model::DocHint::RouteChanged { url }))) => {
+            Ok(Some(DocDelta::Hint(gorca_model::DocHint::RouteChanged { url, .. }))) => {
                 return Some((t0.elapsed(), url.to_string()));
             }
             Ok(Some(_)) => {}
@@ -2431,4 +2813,178 @@ async fn a_slow_url_never_delays_the_first_block_and_arrives_as_a_later_hint() {
         "the URL is delivered later as a hint"
     );
     h.shutdown.cancel();
+}
+
+/// Drain everything the source pushes for `d` (no Settled required).
+async fn drain_for(b: &mut Browse, d: Duration) {
+    let end = Instant::now() + d;
+    while Instant::now() < end {
+        let _ = tokio::time::timeout(Duration::from_millis(50), b.rx.deltas.recv()).await;
+    }
+}
+
+/// Review r2 probe: a node whose `Action.GetName` never answers in time (hung or hostile page)
+/// must be retried a bounded number of times, then left alone until an event on it.
+#[tokio::test]
+async fn probe_r2_a_never_answering_action_read_is_retried_a_bounded_number_of_times() {
+    let (fake, conn) = Fake::start(2).await;
+    let doc = fake.node(raw::DOCUMENT_WEB, "page", "body", None).await;
+    let slow = fake.node(85, "", "div", None).await;
+    fake.link(doc, slow);
+    fake.set_action(slow, "click");
+    fake.hang_action(slow, Duration::from_secs(3600));
+    let mut b = start_browse(fake, conn, doc).await;
+    let _ = until_settled(&mut b).await;
+    drain_for(&mut b, Duration::from_secs(6)).await;
+    let asked = b
+        .fake
+        .tree
+        .lock()
+        .unwrap()
+        .named
+        .iter()
+        .filter(|n| **n == slow)
+        .count();
+    b.shutdown.cancel();
+    let _ = b.task.await;
+    assert!(
+        asked <= 4,
+        "GetName asked {asked} times in ~6 s with no event on the node"
+    );
+}
+
+/// Review r2 probe: more unread nodes than `resync_threshold` (400) must not turn every refresh
+/// into a full resync. A quick control node is asked again only by a resync or rebuild.
+#[tokio::test]
+async fn probe_r2_unread_re_marks_never_trigger_a_full_resync() {
+    let (fake, conn) = Fake::start(2).await;
+    let doc = fake.node(raw::DOCUMENT_WEB, "page", "body", None).await;
+    let control = fake.node(85, "", "div", None).await;
+    fake.link(doc, control);
+    fake.set_action(control, "click");
+    for _ in 0..450 {
+        let s = fake.node(85, "", "div", None).await;
+        fake.link(doc, s);
+        fake.set_action(s, "click");
+        fake.hang_action(s, Duration::from_secs(3600));
+    }
+    let mut b = start_browse(fake, conn, doc).await;
+    let _ = until_settled(&mut b).await;
+    let before = b
+        .fake
+        .tree
+        .lock()
+        .unwrap()
+        .named
+        .iter()
+        .filter(|n| **n == control)
+        .count();
+    drain_for(&mut b, Duration::from_secs(6)).await;
+    let after = b
+        .fake
+        .tree
+        .lock()
+        .unwrap()
+        .named
+        .iter()
+        .filter(|n| **n == control)
+        .count();
+    b.shutdown.cancel();
+    let _ = b.task.await;
+    assert_eq!(
+        after, before,
+        "the answered control node was re-read: a full resync ran"
+    );
+}
+
+/// Review r2 probe: an editing host with an author role (`role=textbox contenteditable`, the
+/// CodeMirror 6 / Quill / chat-composer pattern, raw role ENTRY) is not a host candidate, so its
+/// own `editable` is never fed to the top-down `editable-inside` pass: a `tabindex` block inside
+/// it is promoted to a nested text box.
+#[tokio::test]
+async fn probe_r2_a_tabindex_block_inside_an_author_textbox_host_keeps_its_role() {
+    use gorca_sem_atspi::states::bit;
+    let (fake, conn) = Fake::start(2).await;
+    let doc = fake.node(95, "Page", "body", None).await;
+    let host = fake.node(79, "Composer", "div", None).await;
+    let inner = fake.node(85, "", "div", None).await;
+    fake.set_state(host, &[bit::EDITABLE, bit::FOCUSABLE]);
+    fake.set_state(inner, &[bit::EDITABLE, bit::FOCUSABLE]);
+    fake.set_action(host, "");
+    fake.set_action(inner, "");
+    fake.set_children(doc, vec![host]);
+    fake.set_children(host, vec![inner]);
+    let conn = Arc::new(conn);
+    let interner = Arc::new(AttrInterner::default());
+    let mut paths = PathTable::default();
+    let d = fetch_document(
+        &conn,
+        &interner,
+        &mut paths,
+        &path_of(doc),
+        &fast_opts(Split::Whole),
+    )
+    .await
+    .unwrap();
+    let k = key(inner).0;
+    let n = d.block.nodes.iter().find(|n| n.id.0 == k).unwrap();
+    assert_ne!(
+        n.rec.as_ref().unwrap().sem.role,
+        gorca_model::SemRole::TextBox,
+        "a block inside an author textbox host is not a host"
+    );
+}
+
+/// Review r3 probe: the owners a quick-navigation probe finds are re-read under the request's
+/// deadline, but their text is then read serially outside it. Eight owners whose text hangs make
+/// one probe with a 500 ms deadline take about 8 x the per-call deadline, and the source loop
+/// (refreshes, Enter) waits behind it.
+#[tokio::test]
+async fn probe_r3_a_probe_answers_within_its_deadline_even_when_owner_text_hangs() {
+    let (fake, conn) = Fake::start(2).await;
+    let doc = fake.node(raw::DOCUMENT_WEB, "page", "body", None).await;
+    let mut owners = Vec::new();
+    for _ in 0..8 {
+        let o = fake.node(raw::PARAGRAPH, "", "p", None).await;
+        fake.link(doc, o);
+        fake.set_action(o, "click");
+        fake.set_text(o, "owner");
+        owners.push(o);
+    }
+    let mut b = start_browse(fake, conn, doc).await;
+    let first = until_settled(&mut b).await;
+    let ids: Vec<SrcNodeId> = upserts_of(&first)
+        .into_iter()
+        .filter(|n| n.role == Role::Paragraph)
+        .map(|n| n.id)
+        .collect();
+    assert_eq!(ids.len(), 8);
+    for o in &owners {
+        b.fake
+            .tree
+            .lock()
+            .unwrap()
+            .nodes
+            .get_mut(o)
+            .unwrap()
+            .text_delay = Duration::from_secs(5);
+    }
+    let (reply, rx) = tokio::sync::oneshot::channel();
+    let t0 = Instant::now();
+    b.requests
+        .send(gorca_doc_source_api::DocRequest::ProbeActions {
+            nodes: ids,
+            deadline: gorca_rt::Deadline(t0 + Duration::from_millis(500)),
+            reply,
+        })
+        .await
+        .unwrap();
+    let _ = tokio::time::timeout(Duration::from_secs(30), rx).await;
+    let took = t0.elapsed();
+    b.shutdown.cancel();
+    let _ = b.task.await;
+    assert!(
+        took < Duration::from_millis(1000),
+        "a probe with a 500 ms deadline answered after {took:?}"
+    );
 }
