@@ -350,6 +350,19 @@ pub fn struct_flags_of(states: StateSet) -> StructFlags {
     f
 }
 
+/// The core's secret mark on a snapshot: sticky or provisional (unresolved placeholder).
+#[derive(Copy, Clone, Debug, Default, Eq, PartialEq)]
+enum SecretForce {
+    #[default]
+    None,
+    /// Unresolved connector placeholder: secret until `Appeared` resolves an ordinary identity.
+    /// Not written into the source record/entry, so it can be released without an engine reset.
+    Provisional,
+    /// X-5 sensitive application or X-6 prompt subtree: written into the record and fused entry
+    /// and never cleared for the snapshot's lifetime.
+    Sticky,
+}
+
 /// Immutable node snapshot. Text is deliberately not part of it (see `TextQuery`).
 ///
 /// The fields are private (ADR-0022 section 8.5): a snapshot is built with [`NodeSnapshot::new`]
@@ -376,6 +389,10 @@ pub struct NodeSnapshot {
     /// The source's own role is a password field (a mark only the connector sets, beside the
     /// source record's).
     native_secret: bool,
+    /// How the core marked this snapshot secret (ADR-0002 X-5/X-6): `Sticky` is X-5 sensitive
+    /// app or X-6 modal prompt subtree (also written into the record/entry); `Provisional` is
+    /// an unresolved connector placeholder (X-5 fail-closed, releasable on `Appeared`).
+    forced_secret: SecretForce,
     /// The source role is a window, a dialog or the application (see `ends_ancestry`).
     chain_end: bool,
     /// Test support: the role and states `with_source` was given, so a fixture can describe a
@@ -405,6 +422,7 @@ impl NodeSnapshot {
             structure: StructFlags::empty(),
             diag: SrcDiag::NONE,
             native_secret: false,
+            forced_secret: SecretForce::None,
             chain_end: false,
             #[cfg(feature = "testing")]
             test_src: (Role::Unknown, StateSet::empty()),
@@ -693,6 +711,11 @@ impl NodeSnapshot {
             structure: struct_flags_of(states) & StructFlags::FOCUSABLE,
             diag,
             native_secret: false,
+            forced_secret: if crate::redact::entry_is_secret(&entry) {
+                SecretForce::Sticky
+            } else {
+                SecretForce::None
+            },
             chain_end: false,
             #[cfg(feature = "testing")]
             test_src: (Role::Unknown, states),
@@ -718,6 +741,61 @@ impl NodeSnapshot {
     /// beside it, see [`NodeSnapshot::is_sensitive`]).
     pub(crate) fn native_secret(&self) -> bool {
         self.native_secret
+    }
+
+    /// The connector decoded the node's own role as a password field (the native mark only,
+    /// without the fused entry or the core's forced X-5/X-6 secret flag).
+    pub fn native_password(&self) -> bool {
+        self.native_secret
+    }
+
+    /// The core marked this snapshot sticky secret (X-5/X-6) or its native role is a password.
+    pub fn forced_secret(&self) -> bool {
+        self.forced_secret == SecretForce::Sticky || self.native_secret()
+    }
+
+    /// Mark this snapshot secret through the shared secret mechanism: the snapshot flag, its
+    /// source record and its fused entry all carry the mark, so every sink that asks
+    /// `is_sensitive` or `is_secret_node` agrees. Sticky: a later snapshot from the same app is
+    /// marked again by the app actor.
+    #[must_use]
+    pub fn force_secret(mut self) -> Self {
+        self.forced_secret = SecretForce::Sticky;
+        if let Some(rec) = self.sem.rec.as_ref() {
+            self.sem.rec = Some(Arc::new(crate::redact::with_secret_record(rec)));
+        }
+        if let Some(entry) = self.sem.entry.as_ref() {
+            self.sem.entry = Some(Arc::new(crate::redact::with_secret_entry(entry)));
+        }
+        self
+    }
+
+    /// Mark this snapshot provisional secret while the application identity is an unresolved
+    /// placeholder. Only the snapshot flag is set: the source record and fused entry stay
+    /// untouched so an ordinary application's marks can be cleared on `Appeared`
+    /// ([`Self::clear_provisional_secret`]) without resetting the engine (its `SECRET` register
+    /// is sticky). A sticky mark is never downgraded.
+    #[must_use]
+    pub fn force_provisional_secret(mut self) -> Self {
+        if self.forced_secret == SecretForce::None {
+            self.forced_secret = SecretForce::Provisional;
+        }
+        self
+    }
+
+    /// Release a provisional X-5 mark. A snapshot that is also sticky secret (X-5, X-6, a native
+    /// password or a source `SECRET`) stays secret through those other signals.
+    #[must_use]
+    pub fn clear_provisional_secret(mut self) -> Self {
+        if self.forced_secret == SecretForce::Provisional {
+            self.forced_secret = SecretForce::None;
+        }
+        self
+    }
+
+    /// The snapshot carries a provisional (unresolved-placeholder X-5) secret mark.
+    pub fn provisional_secret(&self) -> bool {
+        self.forced_secret == SecretForce::Provisional
     }
 
     /// The structural state of the node (see [`StructState`]): the only part of the source's

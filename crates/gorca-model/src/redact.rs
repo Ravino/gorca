@@ -10,6 +10,7 @@
 //! Both sides of a comparison must use this function: the daemon's presentation log and the
 //! harness' truth source.
 
+use crate::sem::{Group, SemFlags, SemRole, SrcRecord};
 use crate::{NodeSnapshot, Role};
 
 /// Does text of this node need redaction? Only the role says so: the AT-SPI state set has no
@@ -27,8 +28,35 @@ pub fn is_secret_node(snap: &NodeSnapshot) -> bool {
 
 /// Does a fused entry say its node is a secret field: the fused role, or the source's mark?
 pub fn entry_is_secret(e: &crate::SemEntry) -> bool {
-    e.sem.role == crate::sem::SemRole::PasswordBox
-        || e.sem.flags.contains(crate::sem::SemFlags::SECRET)
+    e.sem.role == SemRole::PasswordBox || e.sem.flags.contains(SemFlags::SECRET)
+}
+
+/// The same question for the compact graph record's coded role and raw `SemFlags` bits (GV-5):
+/// a password role or the shared secret mark. One definition lives here with the other signals.
+#[must_use]
+pub fn coded_entry_is_secret(role: u16, sem_flags: u32) -> bool {
+    SemRole::from_code(role) == Some(SemRole::PasswordBox)
+        || (sem_flags & SemFlags::SECRET.bits()) != 0
+}
+
+/// A copy of `e` with the shared secret mark set (`SemFlags::SECRET`), for X-5 sensitive apps
+/// and X-6 modal prompt subtrees. Fused entries and every sink then agree through
+/// [`entry_is_secret`] / [`is_secret_node`].
+#[must_use]
+pub fn with_secret_entry(e: &crate::SemEntry) -> crate::SemEntry {
+    let mut c = e.clone();
+    c.sem.flags.insert(SemFlags::SECRET);
+    c
+}
+
+/// A copy of `rec` with the shared secret mark and the `flags` group known, so a source write
+/// carries `SemFlags::SECRET` into the fusion registers.
+#[must_use]
+pub fn with_secret_record(rec: &SrcRecord) -> SrcRecord {
+    let mut c = rec.clone();
+    c.sem.flags.insert(SemFlags::SECRET);
+    c.known.set(Group::Flags, true);
+    c
 }
 
 impl NodeSnapshot {
@@ -36,7 +64,8 @@ impl NodeSnapshot {
     /// lane, an extension or the clipboard: the native role, the fused entry and the source record
     /// are asked, any one of them says it is a password.
     pub fn is_sensitive(&self) -> bool {
-        self.native_secret()
+        self.forced_secret()
+            || self.provisional_secret()
             || self.sem().entry.as_deref().is_some_and(entry_is_secret)
             || self.sem().rec.as_ref().is_some_and(|r| {
                 r.sem.role == crate::sem::SemRole::PasswordBox
