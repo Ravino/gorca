@@ -319,3 +319,83 @@ User override example:
 "j" = "quicknav.next.live_region"
 "shift+j" = "quicknav.prev.live_region"
 ```
+
+## 7. Chooser and Prompt modes (ADR-0034; M15a/M15)
+
+Normative for M15a/M15; keys are reserved here before implementation. `Mode::Chooser { id, resume }`
+and `Mode::Prompt { id, resume }` never nest; `resume` is a base mode (Focus, Browse or Review). From
+`InputHelp`, the command list (`input.learn_mode_toggle` ×2) closes learn mode and opens Chooser with
+learn's `resume`. Both modes commit `GrabKeyboard` with the modifiers grabbed (like InputHelp,
+LM-1) and publish their own input contexts (`chooser`, `prompt`).
+
+| Mode | Purpose | Keys reaching gorca | Keys reaching the app | Entered by | Left by | Milestone |
+|---|---|---|---|---|---|---|
+| Chooser | spoken/brailled list over a source (elements, command list, speech history, notifications, find history) | reserved Escape, Return/KP_Enter, Shift+Return; bypass `speech.stop` and `info.where_am_i` (gorca+Tab status); `chooser.*` table; printable keys as filter text (`Entry`) | nothing except modifier pass-through | `browse.elements_list` (gorca+F7), `input.command_list` (learn ×2 or unbound), `speech.history_list`, `notifications.list`, `find.history_list` | Enter/Shift+Enter (action or next mode), Escape, 5 min idle, 1 s Reader stall, surface/document gone | M15a (sources), M15 (elements) |
+| Prompt | single-line text prompt (find, later other prompt kinds) | reserved Return/KP_Enter (submit) and Escape (cancel); bypass `speech.stop`; `prompt.*` table; printable keys as text (`Entry`) | nothing except modifier pass-through | `browse.find` (gorca+Ctrl+F) | submit, Escape, 5 min idle, 1 s Reader stall | M15a (mode), M15 (find) |
+
+Mode rules:
+
+- **MD-5** Neither mode nests; if an action opens another Chooser/Prompt, the first closes and the
+  second opens with the same `resume`; no intermediate base mode.
+- **MD-6** While open, focus and review-surface state is tracked but follow-cursor effects are
+  deferred until the mode closes, then applied once.
+- **MD-7** Stall (1 s without a Reader answer) and idle (5 min without a key): the input lane
+  commits the safe Focus grab set first, then sends `Abort { id, reason }`; the mode closes and
+  restores `resume` on recovery. A prompt is cancelled on idle, never submitted.
+- **MD-8** A printable `EntryKey` (no Ctrl/Alt/Super/Gorca, non-control `unichar`) is the only raw
+  input; filter characters are not echoed, prompt characters echo per `echo.typed_characters`.
+- **MD-9** Actions run after the mode closes with a new epoch and only when the item key still
+  validates; sources never mutate core state.
+
+Default mode key tables (all `Implemented` in M15a; Escape/Return are reserved and never rebindable):
+
+| Command | Chooser (all presets) | Command | Prompt (all presets) |
+|---|---|---|---|
+| `chooser.next` / `prev` | Down / Up | `prompt.history_prev` / `history_next` | Up / Down |
+| `chooser.page_down` / `page_up` | Next / Prior | `prompt.cursor_left` / `cursor_right` | Left / Right |
+| `chooser.first` / `last` | Home / End | `prompt.cursor_home` / `cursor_end` | Home / End |
+| `chooser.category_next` / `prev` | Tab, Right / Shift+Tab, Left | `prompt.backspace` / `delete_char` | BackSpace / Delete |
+| `chooser.activate` | Return, KP_Enter | `prompt.delete_word` / `clear_line` | Ctrl+BackSpace / Ctrl+U |
+| `chooser.activate_secondary` | Shift+Return | `prompt.submit` (reserved) | Return, KP_Enter |
+| `chooser.backspace` / `delete_word` / `clear_filter` | BackSpace / Ctrl+BackSpace / Ctrl+U | `prompt.cancel` (reserved) | Escape |
+| `chooser.close` (reserved) | Escape | | |
+| `info.where_am_i` (bypass, chooser status) | gorca+Tab | | |
+
+New commands unbound in all four presets (listed in the command list): `input.command_list`,
+`speech.history_list`, `notifications.list`, `find.history_list`, `browse.copy_as_text`.
+
+## 8. Review everywhere, pointer and graph seams (ADR-0035; M21)
+
+Normative for M21; reserved before implementation. `ReviewKind` becomes Object, Document, Screen;
+`ReviewCursor.nav` is a `ReviewNode` (`Node(NodeKey) | Doc { doc, node } | Desktop`). `review.mode_next`
+cycles Object → Document → Screen (reverse for prev), skipping unavailable kinds (Document without a
+document mirror; Screen on Desktop). Entering Review from Browse starts in Document when a mirror
+exists; a browse caret move switches to Document; entering Focus with `review.focus_follows` forces
+Object. `LineSource` is Geometry, Terminal, Document (lazy over the `WebDoc` snapshot) or Text
+(`TextQuery::AtOffset`, 64-line window, object review over a whole text object). Coordinates never
+leave a surface; Desktop has object navigation only (no screen review, no pointer target);
+`review.next_surface`/`prev_surface` step surface roots (unbound in presets). Pointer commands are
+ADR-0025's canonical ones and are extended to the new nodes/sources with the action-first order
+(`DocAction`/AT-SPI, then the helper virtual pointer).
+
+| Command | Desktop / laptop binding | Status |
+|---|---|---|
+| `review.say_all` | KP_Add / gorca+Shift+A | M21 (M4b queue) |
+| `review.prev_page` / `next_page` | gorca+Prior/Next / gorca+Shift+Prior/Next | M21 (M4b queue) |
+| `review.above` / `below` | Orca presets | M21 (M4b queue; Geometry largest-x-overlap, other sources same column) |
+| `review.start_of_selection` / `end_of_selection` | gorca+Alt+Home / End | M21 (M4b queue) |
+| `review.copy_mark` | gorca+F9 | M21 |
+| `review.to_mark` | gorca+Shift+F9 | M21 |
+| `review.copy` | gorca+F10 | M21 |
+| `info.read_window` | gorca+B | M21 (M4b queue) |
+| `review.where` (×2 surface/window/page title) | gorca+Shift+KP_Delete / gorca+Shift+Delete | M21 |
+| `info.caret_where` (×2) | gorca+KP_Delete / gorca+Delete | M21 |
+| `review.move_focus` ×2 (caret to review) | gorca+Shift+KP_Subtract ×2 / gorca+Shift+BackSpace ×2 | M21 |
+| `review.caret_follows_toggle` / `focus_follows_toggle` | gorca+6 / gorca+7 | M21 (per-profile keys; state announced per `report.review_follows`) |
+| `review.next_surface` / `prev_surface` | unbound | M21 |
+| `mouse.route_to_review` / `review_to_pointer` | gorca+KP_Divide / gorca+KP_Multiply (NVDA presets); gorca+7 / gorca+8 (Orca presets) | ADR-0025, extended rows in M21 |
+| `mouse.left_click` / `right_click` / `middle_click`, `left_click_item` / `right_click_item`, `left_lock_toggle` / `right_lock_toggle`, `say_position` | ADR-0025 §3 (existing presets) | ADR-0025, implemented |
+
+Graph/vector seams are read-only core APIs, not commands: `StablePath`, `NodeFeatures`,
+`GraphSnapshot` (`MirrorRead::graph_snapshot`, `WebDoc::graph_snapshot`), `ReviewMsg::JumpTo` and
+`gorca debug graph-export --format jsonl`. No semantic or vector navigation exists in Phase 3.
