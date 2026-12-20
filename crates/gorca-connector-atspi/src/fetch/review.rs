@@ -232,7 +232,7 @@ async fn char_count(cx: &CallCx, n: &Resolved, dl: Deadline) -> Result<i32, Back
     cx.caller
         .text_char_count(&n.path, dl)
         .await
-        .map(|c| c.max(0))
+        .map(|c| c.clamp(0, crate::text::WIRE_MAX))
         .map_err(|e| backend_error(&e))
 }
 
@@ -336,8 +336,10 @@ async fn visible_lines(
                 break;
             }
         };
+        let safe_start = s.clamp(0, crate::text::WIRE_MAX);
+        let safe_end = e.clamp(safe_start, crate::text::WIRE_MAX);
         let rect = c
-            .range_extents(&n.path, s, e, dl)
+            .range_extents(&n.path, safe_start, safe_end, dl)
             .await
             .ok()
             .and_then(|(x, y, w, h)| sane_rect(x, y, w, h));
@@ -497,7 +499,7 @@ pub(super) async fn action(
         }
         ActionReq::SetCaret { node, offset } => {
             let n = resolve(cx, *node)?;
-            let off = i32::try_from(*offset).unwrap_or(i32::MAX);
+            let off = crate::text::wire_offset_checked(&cx.caller, &n.path, *offset, dl).await?;
             let ok = c
                 .set_caret(&n.path, off, dl)
                 .await

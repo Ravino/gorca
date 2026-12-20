@@ -70,6 +70,7 @@ async fn name(conn: &zbus::Connection, bus: &str, path: &str) -> Option<String> 
 #[tokio::main(flavor = "multi_thread", worker_threads = 2)]
 async fn main() {
     let args: Vec<String> = std::env::args().collect();
+    let strict = std::env::var("LOCATE_STRICT").is_ok();
     let (address, pid, wanted, mode) = match args.as_slice() {
         [_, a, p, w] => (a, p, w, "locate"),
         [_, a, p, w, m] => (a, p, w, m.as_str()),
@@ -143,8 +144,16 @@ async fn main() {
                     }
                     return;
                 }
-                match gorca_connector_atspi::locate_object(conn.clone(), &bus, &path, None, pid, d)
-                    .await
+                match gorca_connector_atspi::locate_object(
+                    conn.clone(),
+                    &bus,
+                    &path,
+                    None,
+                    pid,
+                    strict,
+                    d,
+                )
+                .await
                 {
                     Ok(PointTarget::Window { top, x, y }) => {
                         let cs = match top.child_space {
