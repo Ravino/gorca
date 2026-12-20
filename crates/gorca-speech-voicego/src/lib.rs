@@ -18,6 +18,31 @@
 //! - **V6** Failover is not here: this is a single-connection client that goes `Down` on EOF
 //!   or error. Reconnecting and falling back to SSIP is `gorca_speech::FailoverClient`.
 //!
+//! - **Notifications** (session subscriptions): current voicego starts every connection with
+//!   no `7xx` events subscribed (as speech-dispatcher does). The handshake must send
+//!   `SET self NOTIFICATION all on` before any speech, otherwise `701 BEGIN` / `702 END` never
+//!   arrive and the lane can neither advance a multi-part utterance nor a say-all reading.
+//!
+//! - **M12 languages** (ADR-0010 section 4): voicego has no per-SPEAK parameter block. The
+//!   client pipelines `SET self LANGUAGE` / `SET self SYNTHESIS_VOICE` ahead of `SPEAK` in the
+//!   same write (the server snapshots settings when the data frame arrives) and restores the
+//!   configured base language and voice right after the data frame. The server silently
+//!   substitutes unknown voices or languages; order across different (engine, voice) triples is
+//!   not guaranteed, so the speech lane sends one language part at a time. An empty configured
+//!   base value is restored as `""` (quoted empty): voicego tokenises `SET` lines with
+//!   `strings.Fields` and unquotes a pair of quotes to the empty value, which resets the
+//!   session setting to the server default; a bare trailing space is dropped and rejected.
+//!
+//! - **Cues** (ADR-0033, `docs/reports/2026-10-27-voicego-sound-theme-proposal.md`): today's
+//!   voicego aliases `SOUND_ICON` to a `SPEAK` of the icon name, so a cue is sent only to a
+//!   server that advertises `extension: SOUND_THEME` in `X-CAPABILITIES` and answers
+//!   `SET self SOUND_THEME <dir>` with exactly `264` (anything else, a `410` or a stub's `299 OK
+//!   BUT NOT IMPLEMENTED`, is "not supported"). A second probe, `SET self SOUND_ICON_MODE
+//!   overlap` answered `265`, tells whether the cue is mixed over speech
+//!   ([`CueSupport::Overlap`]) or queued in the speech stream ([`CueSupport::InStream`]). The
+//!   theme directory is gorca's own, read-only to the server; gorca never writes into
+//!   voicego's directories.
+//!
 //! Current voicego has the STOP/SPEAK race fixed (`TestStopThenSpeakNotLost`), so a `SPEAK`
 //! pipelined behind a `STOP` is safe and there is no resend: a stopped utterance is never spoken
 //! again.
@@ -27,7 +52,7 @@
 //!
 //! Allowed dependencies: `gorca-model`, `gorca-rt`, `gorca-output-api`. Never `gorca-speech`.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::io;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
@@ -38,8 +63,8 @@ use gorca_output_api::peer::{PeerError, check_peer_allowed, own_uid};
 use gorca_output_api::queue::admit;
 use gorca_output_api::track::{Block, Expect, MsgTracker, classify};
 use gorca_output_api::{
-    ClientHealth, SpeechCaps, SpeechClient, SpeechCmd, SpeechEvent, SubmitError, Verbalized,
-    VoiceParams, raised_pitch,
+    ClientHealth, CueId, CueSupport, SpeechCaps, SpeechClient, SpeechCmd, SpeechEvent, SubmitError,
+    Verbalized, VoiceEntry, VoiceInventory, VoiceParams, VoiceRef, raised_pitch,
 };
 use gorca_rt::{CancellationToken, Deadline, Notify, TaskSet, mpsc, with_deadline};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -83,6 +108,13 @@ pub struct VoicegoOptions {
     pub client_name: String,
     /// Extra uids whose server gorca accepts (a system-wide service user). Empty: same user only.
     pub allowed_peer_uids: Vec<u32>,
+    /// The directory of gorca's sound theme (one `<cue>.wav` per `CueId::name`), offered to the
+    /// server with `SET self SOUND_THEME`. `None`: no cues. A path with whitespace or control
+    /// characters cannot be sent on a line and is not offered.
+    pub sound_theme: Option<PathBuf>,
+    /// The cues the theme directory has a file for (default: all). The others are silent and
+    /// the rest play: a theme older than a new `CueId` loses only that cue.
+    pub theme_cues: Vec<CueId>,
 }
 
 impl VoicegoOptions {
@@ -91,8 +123,78 @@ impl VoicegoOptions {
             path: path.into(),
             client_name: "gorca:main:main".to_owned(),
             allowed_peer_uids: Vec::new(),
+            sound_theme: None,
+            theme_cues: CueId::kinds().collect(),
         }
     }
+}
+
+/// The `SET` line that offers `dir` as the sound theme, if it can be put on a line.
+fn sound_theme_line(dir: &std::path::Path) -> Option<String> {
+    let d = dir.to_str()?;
+    let ok = d.starts_with('/') && !d.chars().any(|c| c.is_whitespace() || c.is_control());
+    ok.then(|| format!("SET self SOUND_THEME {d}"))
+}
+
+/// Send one line and read the one frame that answers it.
+async fn ask(
+    rd: &mut OwnedReadHalf,
+    wr: &mut OwnedWriteHalf,
+    buf: &mut Vec<u8>,
+    line: &str,
+) -> Result<(), io::Error> {
+    let mut out = Vec::with_capacity(line.len() + 4);
+    push_frame(&mut out, line.as_bytes());
+    wr.write_all(&out).await?;
+    let never = CancellationToken::new();
+    read_frame(rd, buf, &never).await?;
+    Ok(())
+}
+
+/// The reply code of a frame, if it starts with three digits.
+fn reply_code(buf: &[u8]) -> Option<u16> {
+    std::str::from_utf8(buf.get(..3)?).ok()?.parse().ok()
+}
+
+/// The exact success code of `SET self SOUND_THEME` (voicego's `X-` range, see the proposal).
+const THEME_SET: u16 = 264;
+/// The exact success code of `SET self SOUND_ICON_MODE`.
+const MODE_SET: u16 = 265;
+
+/// Whether an `X-CAPABILITIES` reply (`281`) advertises the sound theme.
+fn advertises_theme(buf: &[u8]) -> bool {
+    reply_code(buf) == Some(281)
+        && String::from_utf8_lossy(buf).lines().any(|l| {
+            l.trim_start_matches("281-")
+                .trim()
+                .eq_ignore_ascii_case("extension: SOUND_THEME")
+        })
+}
+
+/// The cue support a server offers: it must advertise `extension: SOUND_THEME`, answer the
+/// theme with exactly `264`, and may answer the overlap mode with exactly `265`. Anything else
+/// (`410`, a stub's `299 OK BUT NOT IMPLEMENTED`, another `2xx`) is not support: the server
+/// would still speak the icon's name.
+async fn probe_cues(
+    rd: &mut OwnedReadHalf,
+    wr: &mut OwnedWriteHalf,
+    buf: &mut Vec<u8>,
+    theme_line: &str,
+) -> Result<CueSupport, io::Error> {
+    ask(rd, wr, buf, "X-CAPABILITIES").await?;
+    if !advertises_theme(buf) {
+        return Ok(CueSupport::None);
+    }
+    ask(rd, wr, buf, theme_line).await?;
+    if reply_code(buf) != Some(THEME_SET) {
+        return Ok(CueSupport::None);
+    }
+    ask(rd, wr, buf, "SET self SOUND_ICON_MODE overlap").await?;
+    Ok(if reply_code(buf) == Some(MODE_SET) {
+        CueSupport::Overlap
+    } else {
+        CueSupport::InStream
+    })
 }
 
 /// The default socket given the value of `XDG_RUNTIME_DIR` (pure; the caller reads the
@@ -154,6 +256,10 @@ struct Proto {
     /// The pitch last set with `SetParams` (wire scale), the base a capital's raise is added to.
     /// The server starts at 0.
     base_pitch: i8,
+    /// The language and voice of the last `Configure` (M12): base values restored after a
+    /// per-language `Speak`. Empty: that item was left at the server default and is not restored.
+    base_language: String,
+    base_voice: String,
 }
 
 #[derive(Debug)]
@@ -205,6 +311,19 @@ fn push_frame(out: &mut Vec<u8>, payload: &[u8]) {
     out.extend_from_slice(payload);
 }
 
+/// A value that can follow `SET self <PARAM>` on one line: non-empty and no control characters
+/// (a newline would start another SSIP command inside the same frame).
+fn line_value_ok(s: &str) -> bool {
+    !s.is_empty() && !s.chars().any(char::is_control)
+}
+
+/// The value for a restore `SET`: an empty configured base becomes `""` so voicego's
+/// `strings.Fields` tokeniser keeps an argument and its `unquote` resets the setting to empty
+/// (the server default) instead of rejecting the bare trailing space with a missing parameter.
+fn restore_value(base: &str) -> &str {
+    if base.is_empty() { "\"\"" } else { base }
+}
+
 fn push_line(out: &mut Vec<u8>, proto: &mut Proto, line: &str) {
     push_frame(out, line.as_bytes());
     proto.tracker.expect(Expect::Simple);
@@ -226,10 +345,27 @@ fn speak_bytes(text: &Verbalized) -> Vec<u8> {
 /// needs goes into one buffer so that it is one `write_all` (V2).
 fn encode(cmd: &SpeechCmd, proto: &mut Proto, out: &mut Vec<u8>, depth: u8) {
     match cmd {
-        SpeechCmd::Speak { id, text, .. } => {
+        SpeechCmd::Speak {
+            id, text, voice, ..
+        } => {
+            // M12: voicego has no per-SPEAK parameter block; SET language/voice pipelined
+            // right before SPEAK take effect for this message (settings are snapshotted when
+            // the SPEAK data arrives), and the configured base is put back right after the
+            // data frame. Unknown voices or languages are silently substituted by voicego.
             // A capital: the server snapshots its settings when it enqueues the SPEAK
             // (`session.go` speak path), so a raised pitch before it and the base pitch right
             // after it affect this message only. All in one write; replies arrive in order.
+            let lang = text.lang.as_deref().filter(|l| line_value_ok(l));
+            if let Some(l) = lang {
+                push_line(out, proto, &format!("SET self LANGUAGE {l}"));
+            }
+            let named = match voice {
+                VoiceRef::Named(n) if line_value_ok(n) => Some(&**n),
+                _ => None,
+            };
+            if let Some(v) = named {
+                push_line(out, proto, &format!("SET self SYNTHESIS_VOICE {v}"));
+            }
             let raised = raised_pitch(proto.base_pitch, text.pitch_delta);
             if let Some(p) = raised {
                 push_line(out, proto, &format!("SET self PITCH {p}"));
@@ -239,6 +375,18 @@ fn encode(cmd: &SpeechCmd, proto: &mut Proto, out: &mut Vec<u8>, depth: u8) {
             if raised.is_some() {
                 let base = proto.base_pitch;
                 push_line(out, proto, &format!("SET self PITCH {base}"));
+            }
+            if let Some(l) = lang
+                && proto.base_language != l
+            {
+                let base = restore_value(&proto.base_language);
+                push_line(out, proto, &format!("SET self LANGUAGE {base}"));
+            }
+            if let Some(v) = named
+                && proto.base_voice != v
+            {
+                let base = restore_value(&proto.base_voice);
+                push_line(out, proto, &format!("SET self SYNTHESIS_VOICE {base}"));
             }
         }
         SpeechCmd::Replace { stop, then } => {
@@ -268,10 +416,23 @@ fn encode(cmd: &SpeechCmd, proto: &mut Proto, out: &mut Vec<u8>, depth: u8) {
             push_line(out, proto, &format!("SET self VOLUME {volume}"));
         }
         SpeechCmd::Configure(setup) => {
+            proto.base_language = if line_value_ok(&setup.language) {
+                setup.language.to_string()
+            } else {
+                String::new()
+            };
+            proto.base_voice = if line_value_ok(&setup.voice) {
+                setup.voice.to_string()
+            } else {
+                String::new()
+            };
             for l in setup.ssip_lines() {
                 push_line(out, proto, &l);
             }
         }
+        // One line, answered by one `2xx` (a `Simple` expectation). Only a server that took the
+        // sound theme is sent one: the client says so in `cue_support`.
+        SpeechCmd::Cue(cue) => push_line(out, proto, &format!("SOUND_ICON {}", cue.name())),
     }
 }
 
@@ -417,13 +578,18 @@ async fn writer(shared: Arc<Shared>, mut wr: OwnedWriteHalf, tx: mpsc::Sender<Sp
 #[derive(Debug)]
 pub struct VoicegoClient {
     caps: SpeechCaps,
+    cue: CueSupport,
+    opts: VoicegoOptions,
+    /// The cues the theme has a file for.
+    cue_set: HashSet<CueId>,
     shared: Arc<Shared>,
     events: mpsc::Receiver<SpeechEvent>,
     _tasks: TaskSet,
 }
 
 impl VoicegoClient {
-    /// Connect, send the binary prefix and the `CLIENT_NAME` handshake, all under `deadline`.
+    /// Connect, send the binary prefix and the `CLIENT_NAME` + `NOTIFICATION all on` handshake,
+    /// all under `deadline`.
     pub async fn connect(
         opts: &VoicegoOptions,
         deadline: Deadline,
@@ -449,22 +615,41 @@ impl VoicegoClient {
             &mut hello,
             format!("SET self CLIENT_NAME {}", opts.client_name).as_bytes(),
         );
+        // Events are opt-in on the wire (same default as speech-dispatcher): subscribe before
+        // the first SPEAK so the lane gets `Started`/`Ended` (multi-part language runs, say-all).
+        push_frame(&mut hello, b"SET self NOTIFICATION all on");
         let mut buf = Vec::with_capacity(64);
         let never = CancellationToken::new();
         let handshake = async {
             wr.write_all(&hello).await?;
-            read_frame(&mut rd, &mut buf, &never).await
+            if !read_frame(&mut rd, &mut buf, &never).await? || !buf.starts_with(b"208") {
+                return Ok::<bool, io::Error>(false);
+            }
+            if !read_frame(&mut rd, &mut buf, &never).await? || !buf.starts_with(b"220") {
+                return Ok(false);
+            }
+            Ok(true)
         };
         match with_deadline(deadline, handshake).await {
             Ok(Ok(true)) => {}
-            Ok(Ok(false)) => return Err(VoicegoError::Handshake("cancelled".to_owned())),
+            Ok(Ok(false)) => {
+                return Err(VoicegoError::Handshake(
+                    String::from_utf8_lossy(&buf).trim().to_owned(),
+                ));
+            }
             Ok(Err(e)) => return Err(VoicegoError::Io(e)),
             Err(_) => return Err(VoicegoError::Timeout),
         }
-        if !buf.starts_with(b"208") {
-            return Err(VoicegoError::Handshake(
-                String::from_utf8_lossy(&buf).trim().to_owned(),
-            ));
+        // Offer the sound theme. A server that does not know the setting answers 4xx and keeps
+        // aliasing `SOUND_ICON` to speech, so then no cue is ever sent.
+        let mut cue = CueSupport::None;
+        if let Some(line) = opts.sound_theme.as_deref().and_then(sound_theme_line) {
+            let probe = probe_cues(&mut rd, &mut wr, &mut buf, &line);
+            cue = match with_deadline(deadline, probe).await {
+                Ok(Ok(c)) => c,
+                Ok(Err(e)) => return Err(VoicegoError::Io(e)),
+                Err(_) => return Err(VoicegoError::Timeout),
+            };
         }
         let cancel = CancellationToken::new();
         let shared = Arc::new(Shared {
@@ -486,6 +671,9 @@ impl VoicegoClient {
         tasks.spawn("voicego-writer", writer(Arc::clone(&shared), wr, etx));
         Ok(VoicegoClient {
             caps: caps(),
+            cue,
+            opts: opts.clone(),
+            cue_set: opts.theme_cues.iter().copied().collect(),
             shared,
             events: erx,
             _tasks: tasks,
@@ -506,6 +694,92 @@ impl Drop for VoicegoClient {
     }
 }
 
+async fn list_voices(opts: &VoicegoOptions, lang: &str) -> VoiceInventory {
+    let fut = async {
+        let stream = UnixStream::connect(&opts.path)
+            .await
+            .map_err(|e| e.to_string())?;
+        let uid = stream.peer_cred().map_err(|e| e.to_string())?.uid();
+        check_peer_allowed(uid, own_uid(), &opts.allowed_peer_uids).map_err(|e| e.to_string())?;
+        let (mut rd, mut wr) = stream.into_split();
+        let mut hello = PREFIX.to_vec();
+        push_frame(
+            &mut hello,
+            format!("SET self CLIENT_NAME {}", opts.client_name).as_bytes(),
+        );
+        wr.write_all(&hello).await.map_err(|e| e.to_string())?;
+        let mut buf = Vec::with_capacity(64);
+        let never = CancellationToken::new();
+        read_frame(&mut rd, &mut buf, &never)
+            .await
+            .map_err(|e| e.to_string())?;
+        let mut list = Vec::new();
+        push_frame(&mut list, b"LIST SYNTHESIS_VOICES");
+        wr.write_all(&list).await.map_err(|e| e.to_string())?;
+        let req = lang.trim().to_ascii_lowercase();
+        let mut per_lang: HashMap<String, usize> = HashMap::new();
+        let mut entries = Vec::new();
+        let mut complete = true;
+        let mut lines = 0usize;
+        loop {
+            if lines >= 16_000 {
+                complete = false;
+                break;
+            }
+            if !read_frame(&mut rd, &mut buf, &never)
+                .await
+                .map_err(|e| e.to_string())?
+            {
+                break;
+            }
+            let text = String::from_utf8_lossy(&buf);
+            let mut done = false;
+            for raw in text.lines() {
+                let line = raw.trim_end_matches('\r');
+                if let Some(rest) = line.strip_prefix("249-") {
+                    lines += 1;
+                    let mut parts = rest.split('\t');
+                    let name = parts.next().unwrap_or("").trim();
+                    let vlang = parts.next().unwrap_or("").trim().to_ascii_lowercase();
+                    let variant = parts.next().unwrap_or("").trim();
+                    if name.is_empty() {
+                        continue;
+                    }
+                    if !(req.is_empty()
+                        || vlang == req
+                        || vlang.starts_with(&format!("{req}-"))
+                        || vlang.starts_with(&format!("{req}_")))
+                    {
+                        continue;
+                    }
+                    let n = per_lang.entry(vlang.clone()).or_insert(0);
+                    if *n >= 256 || entries.len() >= 4096 {
+                        complete = false;
+                        continue;
+                    }
+                    *n += 1;
+                    entries.push(VoiceEntry {
+                        name: Arc::from(name),
+                        language: Arc::from(vlang),
+                        variant: Arc::from(variant),
+                    });
+                } else if line.starts_with("249 ") {
+                    done = true;
+                    break;
+                }
+            }
+            if done {
+                break;
+            }
+        }
+        Ok::<VoiceInventory, String>(VoiceInventory { entries, complete })
+    };
+    match tokio::time::timeout(Duration::from_millis(500), fut).await {
+        Ok(Ok(inv)) => inv,
+        _ => VoiceInventory::default(),
+    }
+}
+
 impl SpeechClient for VoicegoClient {
     fn caps(&self) -> &SpeechCaps {
         &self.caps
@@ -514,6 +788,17 @@ impl SpeechClient for VoicegoClient {
     fn submit(&self, cmd: SpeechCmd) -> Result<(), SubmitError> {
         if self.shared.is_down() {
             return Err(SubmitError::Disconnected);
+        }
+        // This server was offered no theme, or its theme lacks this cue: it would speak the
+        // icon's name or answer 407, so the cue is refused before the wire. A cue that requires
+        // an overlapping backend is refused unless the server negotiated `Overlap` (ADR-0017
+        // CU-5).
+        if let SpeechCmd::Cue(c) = &cmd
+            && (self.cue == CueSupport::None
+                || !self.cue_set.contains(c)
+                || (c.requires_overlap() && self.cue != CueSupport::Overlap))
+        {
+            return Err(SubmitError::Full);
         }
         let gone = {
             let mut q = lock(&self.shared.queue);
@@ -536,6 +821,23 @@ impl SpeechClient for VoicegoClient {
 
     fn health(&self) -> ClientHealth {
         health_from_u8(self.shared.health.load(Ordering::Acquire))
+    }
+
+    fn request_voices(&self, lang: &str, reply: mpsc::Sender<VoiceInventory>) -> bool {
+        if tokio::runtime::Handle::try_current().is_err() {
+            return false;
+        }
+        let opts = self.opts.clone();
+        let lang = lang.to_owned();
+        tokio::spawn(async move {
+            let inv = list_voices(&opts, &lang).await;
+            let _ = reply.send(inv).await;
+        });
+        true
+    }
+
+    fn cue_support(&self) -> CueSupport {
+        self.cue
     }
 }
 
@@ -789,6 +1091,13 @@ mod tests {
         assert_eq!(next(&mut c).await, SpeechEvent::Ended(UttId(7)));
         assert_eq!(srv.spoken(), ["hello"]);
         assert!(srv.verbs()[0].contains("CLIENT_NAME gorca:main:main"));
+        assert!(
+            srv.verbs()
+                .iter()
+                .any(|v| v == "SET self NOTIFICATION all on"),
+            "voicego emits no 7xx events until the connection subscribes: {:?}",
+            srv.verbs()
+        );
         drop(c);
         drop(srv);
         let _ = std::fs::remove_dir_all(&d);
@@ -803,6 +1112,7 @@ mod tests {
             language: Arc::from("ru"),
             output_module: Arc::from("espeak-ng"),
             voice: Arc::from(""),
+            ..gorca_output_api::VoiceSetup::default()
         }))
         .unwrap();
         assert!(
@@ -820,6 +1130,100 @@ mod tests {
         assert!(!v.iter().any(|l| l.contains("SYNTHESIS_VOICE")));
         // gorca names symbols itself, so the server's punctuation reading is switched off.
         assert!(v.iter().any(|l| l == "SET self PUNCTUATION none"), "{v:?}");
+        drop(c);
+        drop(srv);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[tokio::test]
+    async fn a_per_language_speak_sets_and_restores_language_and_voice() {
+        let d = tmp("lang");
+        let srv = MockSpeechServer::start_voicego(&d).await.unwrap();
+        srv.set_speak_time(Duration::from_millis(5));
+        let mut c = connect(&srv).await;
+        c.submit(SpeechCmd::Configure(gorca_output_api::VoiceSetup {
+            language: Arc::from("ru"),
+            output_module: Arc::from(""),
+            voice: Arc::from("ru-voice"),
+            ..gorca_output_api::VoiceSetup::default()
+        }))
+        .unwrap();
+        c.submit(SpeechCmd::Speak {
+            id: UttId(1),
+            text: Verbalized {
+                text: Arc::from("hello"),
+                lang: Some(Arc::from("en")),
+                pitch_delta: 0,
+                cue: None,
+            },
+            voice: VoiceRef::Named(Arc::from("en-us")),
+            marks: false,
+        })
+        .unwrap();
+        until(&mut c, SpeechEvent::Ended(UttId(1))).await;
+        assert_eq!(srv.spoken(), ["hello"]);
+        let v = srv.verbs();
+        let at = |l: &str| v.iter().position(|x| x == l);
+        let speak = at("SPEAK 5").expect("SPEAK reached the server");
+        let set_en = at("SET self LANGUAGE en").expect("override language");
+        let set_en_us = at("SET self SYNTHESIS_VOICE en-us").expect("override voice");
+        let back_ru = v
+            .iter()
+            .rposition(|x| x == "SET self LANGUAGE ru")
+            .expect("base language restored");
+        let back_voice = v
+            .iter()
+            .rposition(|x| x == "SET self SYNTHESIS_VOICE ru-voice")
+            .expect("base voice restored");
+        assert!(
+            set_en < set_en_us && set_en_us < speak,
+            "overrides precede SPEAK: {v:?}"
+        );
+        assert!(
+            speak < back_ru && back_ru < back_voice,
+            "the base setup is restored after the data frame: {v:?}"
+        );
+        drop(c);
+        drop(srv);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[tokio::test]
+    async fn an_empty_base_voice_is_restored_after_a_named_voice() {
+        let d = tmp("lang-empty");
+        let srv = MockSpeechServer::start_voicego(&d).await.unwrap();
+        srv.set_speak_time(Duration::from_millis(5));
+        let mut c = connect(&srv).await;
+        c.submit(SpeechCmd::Configure(gorca_output_api::VoiceSetup {
+            language: Arc::from("ru"),
+            output_module: Arc::from(""),
+            voice: Arc::from(""),
+            ..gorca_output_api::VoiceSetup::default()
+        }))
+        .unwrap();
+        c.submit(SpeechCmd::Speak {
+            id: UttId(1),
+            text: Verbalized {
+                text: Arc::from("hello"),
+                lang: Some(Arc::from("en")),
+                pitch_delta: 0,
+                cue: None,
+            },
+            voice: VoiceRef::Named(Arc::from("en-us")),
+            marks: false,
+        })
+        .unwrap();
+        until(&mut c, SpeechEvent::Ended(UttId(1))).await;
+        let v = srv.verbs();
+        let speak = v
+            .iter()
+            .position(|x| x.starts_with("SPEAK"))
+            .expect("SPEAK");
+        let back_voice = v
+            .iter()
+            .rposition(|x| x == "SET self SYNTHESIS_VOICE \"\"")
+            .expect("the empty base voice is restored as a quoted empty value");
+        assert!(speak < back_voice, "{v:?}");
         drop(c);
         drop(srv);
         let _ = std::fs::remove_dir_all(&d);
@@ -988,5 +1392,210 @@ mod tests {
         // The deadline is 150 ms; the bound only has to tell "enforced" from "never returns".
         assert!(t.elapsed() < Duration::from_secs(10));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    fn themed() -> VoicegoOptions {
+        let mut o = VoicegoOptions::with_path("/unused");
+        o.sound_theme = Some(PathBuf::from("/usr/share/gorca/sounds/default"));
+        o
+    }
+
+    async fn connect_with(srv: &MockSpeechServer, theme: bool) -> VoicegoClient {
+        let mut o = if theme {
+            themed()
+        } else {
+            VoicegoOptions::with_path("/unused")
+        };
+        o.path = srv.socket_path().to_owned();
+        VoicegoClient::connect(
+            &o,
+            Deadline(std::time::Instant::now() + Duration::from_secs(2)),
+        )
+        .await
+        .unwrap()
+    }
+
+    #[test]
+    fn the_theme_dir_is_offered_only_when_it_fits_on_a_line() {
+        let l = sound_theme_line(std::path::Path::new("/usr/share/gorca/sounds/default"));
+        assert_eq!(
+            l.as_deref(),
+            Some("SET self SOUND_THEME /usr/share/gorca/sounds/default")
+        );
+        for bad in ["relative/dir", "/with space", "/with\nnewline", ""] {
+            assert_eq!(sound_theme_line(std::path::Path::new(bad)), None, "{bad:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_legacy_voicego_refuses_the_theme_and_gets_no_cue_support() {
+        let d = tmp("cue-legacy");
+        let srv = MockSpeechServer::start_voicego(&d).await.unwrap();
+        let c = connect_with(&srv, true).await;
+        assert_eq!(c.cue_support(), CueSupport::None);
+        // The capabilities did not advertise the theme: nothing else was sent.
+        assert!(srv.verbs().iter().any(|v| v == "X-CAPABILITIES"));
+        assert!(!srv.verbs().iter().any(|v| v.contains("SOUND_THEME")));
+        // And the client refuses a cue itself.
+        assert_eq!(
+            c.submit(SpeechCmd::Cue(gorca_output_api::CueId::Boundary)),
+            Err(SubmitError::Full)
+        );
+        assert!(!srv.verbs().iter().any(|v| v.starts_with("SOUND_ICON")));
+        // No theme configured: nothing is offered at all.
+        let srv2 = MockSpeechServer::start_voicego(&tmp("cue-none"))
+            .await
+            .unwrap();
+        let c2 = connect_with(&srv2, false).await;
+        assert_eq!(c2.cue_support(), CueSupport::None);
+        assert!(!srv2.verbs().iter().any(|v| v.contains("SOUND")));
+        drop((c, c2));
+    }
+
+    #[tokio::test]
+    async fn a_voicego_with_the_theme_overlaps_and_a_cue_is_one_sound_icon_line() {
+        let d = tmp("cue-overlap");
+        let srv = MockSpeechServer::start_voicego(&d).await.unwrap();
+        srv.set_sound_theme(gorca_testkit::MockSoundTheme::Overlap);
+        let mut c = connect_with(&srv, true).await;
+        assert_eq!(c.cue_support(), CueSupport::Overlap);
+        c.submit(SpeechCmd::Cue(gorca_output_api::CueId::Boundary))
+            .unwrap();
+        // A speak after the cue is still tracked: the `226` was matched to the cue.
+        c.submit(speak(1, "hello")).unwrap();
+        until(&mut c, SpeechEvent::Ended(UttId(1))).await;
+        let v = srv.verbs();
+        let at = v.iter().position(|x| x == "SOUND_ICON boundary").unwrap();
+        assert!(v.iter().any(|x| x == "SET self SOUND_ICON_MODE overlap"));
+        assert!(at < v.iter().position(|x| x == "SPEAK 5").unwrap(), "{v:?}");
+        assert_eq!(srv.spoken(), ["hello"], "the icon is not spoken");
+    }
+
+    #[tokio::test]
+    async fn a_server_that_stubs_the_setting_with_299_is_not_support() {
+        let d = tmp("cue-stub");
+        let srv = MockSpeechServer::start_voicego(&d).await.unwrap();
+        srv.set_sound_theme(gorca_testkit::MockSoundTheme::Stubbed);
+        let c = connect_with(&srv, true).await;
+        assert_eq!(c.cue_support(), CueSupport::None);
+        assert!(srv.verbs().iter().any(|v| v.contains("SOUND_THEME")));
+        assert_eq!(
+            c.submit(SpeechCmd::Cue(gorca_output_api::CueId::Busy)),
+            Err(SubmitError::Full)
+        );
+        assert!(!srv.verbs().iter().any(|v| v.starts_with("SOUND_ICON")));
+    }
+
+    #[tokio::test]
+    async fn a_theme_missing_one_cue_plays_the_others() {
+        use gorca_output_api::CueId;
+        let d = tmp("cue-partial");
+        let srv = MockSpeechServer::start_voicego(&d).await.unwrap();
+        srv.set_sound_theme(gorca_testkit::MockSoundTheme::Overlap);
+        let mut o = themed();
+        o.path = srv.socket_path().to_owned();
+        o.theme_cues = vec![CueId::Boundary];
+        let c = VoicegoClient::connect(
+            &o,
+            Deadline(std::time::Instant::now() + Duration::from_secs(2)),
+        )
+        .await
+        .unwrap();
+        assert_eq!(c.cue_support(), CueSupport::Overlap);
+        assert_eq!(
+            c.submit(SpeechCmd::Cue(CueId::Busy)),
+            Err(SubmitError::Full)
+        );
+        assert_eq!(c.submit(SpeechCmd::Cue(CueId::Boundary)), Ok(()));
+        assert!(
+            srv.wait_verbs(Duration::from_secs(2), |v| v
+                .iter()
+                .any(|x| x == "SOUND_ICON boundary"))
+                .await
+        );
+        assert!(!srv.verbs().iter().any(|x| x == "SOUND_ICON busy"));
+    }
+
+    #[tokio::test]
+    async fn a_theme_lists_parameterized_cues_exactly() {
+        use gorca_output_api::CueId;
+        let d = tmp("cue-params");
+        let srv = MockSpeechServer::start_voicego(&d).await.unwrap();
+        srv.set_sound_theme(gorca_testkit::MockSoundTheme::Overlap);
+        let mut o = themed();
+        o.path = srv.socket_path().to_owned();
+        o.theme_cues = vec![CueId::Indent(0), CueId::ProgressTick(9)];
+        let c = VoicegoClient::connect(
+            &o,
+            Deadline(std::time::Instant::now() + Duration::from_secs(2)),
+        )
+        .await
+        .unwrap();
+        assert_eq!(c.cue_support(), CueSupport::Overlap);
+        assert_eq!(c.submit(SpeechCmd::Cue(CueId::Indent(0))), Ok(()));
+        assert_eq!(
+            c.submit(SpeechCmd::Cue(CueId::Indent(1))),
+            Err(SubmitError::Full)
+        );
+        assert_eq!(c.submit(SpeechCmd::Cue(CueId::ProgressTick(9))), Ok(()));
+        assert_eq!(
+            c.submit(SpeechCmd::Cue(CueId::ProgressTick(8))),
+            Err(SubmitError::Full)
+        );
+        assert_eq!(
+            c.submit(SpeechCmd::Cue(CueId::Capital)),
+            Err(SubmitError::Full)
+        );
+        assert!(
+            srv.wait_verbs(Duration::from_secs(2), |v| v
+                .iter()
+                .any(|x| x == "SOUND_ICON indent-00")
+                && v.iter().any(|x| x == "SOUND_ICON progress-9"))
+                .await
+        );
+    }
+
+    #[tokio::test]
+    async fn the_capital_cue_plays_only_when_the_server_overlaps() {
+        use gorca_output_api::CueId;
+        let d = tmp("cue-capital-queued");
+        let srv = MockSpeechServer::start_voicego(&d).await.unwrap();
+        srv.set_sound_theme(gorca_testkit::MockSoundTheme::Queued);
+        let c = connect_with(&srv, true).await;
+        assert_eq!(c.cue_support(), CueSupport::InStream);
+        assert_eq!(
+            c.submit(SpeechCmd::Cue(CueId::Capital)),
+            Err(SubmitError::Full)
+        );
+        assert!(!srv.verbs().iter().any(|x| x.starts_with("SOUND_ICON")));
+        let d2 = tmp("cue-capital-overlap");
+        let srv2 = MockSpeechServer::start_voicego(&d2).await.unwrap();
+        srv2.set_sound_theme(gorca_testkit::MockSoundTheme::Overlap);
+        let c2 = connect_with(&srv2, true).await;
+        assert_eq!(c2.cue_support(), CueSupport::Overlap);
+        assert_eq!(c2.submit(SpeechCmd::Cue(CueId::Capital)), Ok(()));
+        assert!(
+            srv2.wait_verbs(Duration::from_secs(2), |v| v
+                .iter()
+                .any(|x| x == "SOUND_ICON capital"))
+                .await
+        );
+    }
+
+    #[test]
+    fn the_default_theme_covers_every_parameterized_cue() {
+        let o = themed();
+        let all: std::collections::HashSet<_> = CueId::kinds().collect();
+        let have: std::collections::HashSet<_> = o.theme_cues.iter().copied().collect();
+        assert_eq!(all, have);
+    }
+
+    #[tokio::test]
+    async fn a_voicego_that_takes_the_theme_but_not_the_mode_queues_cues_in_the_stream() {
+        let d = tmp("cue-queued");
+        let srv = MockSpeechServer::start_voicego(&d).await.unwrap();
+        srv.set_sound_theme(gorca_testkit::MockSoundTheme::Queued);
+        let c = connect_with(&srv, true).await;
+        assert_eq!(c.cue_support(), CueSupport::InStream);
     }
 }
