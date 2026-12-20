@@ -143,10 +143,16 @@ enum Class {
     Punct,
 }
 
+/// A word character for the segmentation rules and for dictionary word boundaries (ADR-0017
+/// DM-2): a letter or digit, `_`, or a combining mark.
+pub fn is_word_char(c: char) -> bool {
+    c.is_alphanumeric() || c == '_' || is_mark(c)
+}
+
 fn class(c: char) -> Class {
     if c.is_whitespace() {
         Class::Space
-    } else if c.is_alphanumeric() || c == '_' || is_mark(c) {
+    } else if is_word_char(c) {
         Class::Word
     } else {
         Class::Punct
