@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-W="$1"; . "$W/env"; EI="$2"
+W="$1"; set -a; . "$W/env"; set +a; EI="$2"
 export DBUS_SESSION_BUS_ADDRESS="$BUS" WAYLAND_DISPLAY="$WL" XDG_RUNTIME_DIR="$RT" GDK_BACKEND=wayland GTK_A11Y=none
 P="gdbus call --session -d org.gorca.MouseProbe -o /org/gorca/MouseProbe -m org.gorca.MouseProbe"
 /usr/bin/python3 "$(dirname "$0")/client.py" A > "$W/A.log" 2>&1 & echo $! | tee -a "$W/pids" > "$W/A.pid"
