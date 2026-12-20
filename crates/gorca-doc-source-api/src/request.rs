@@ -37,6 +37,15 @@ pub enum DocRequest {
         deadline: Deadline,
         reply: Reply<()>,
     },
+    /// Read the default action of these nodes now (the paragraphs and headings whose action the
+    /// build leaves unread, asked for by the clickable quick navigation). The nodes that own a
+    /// click handler are pushed, re-read, as one batch; the reply names the others, and is sent
+    /// after the batch is in the sink.
+    ProbeActions {
+        nodes: Vec<SrcNodeId>,
+        deadline: Deadline,
+        reply: Reply<Vec<SrcNodeId>>,
+    },
     Validate {
         nodes: SmallVec<[SrcNodeId; 4]>,
         deadline: Deadline,
