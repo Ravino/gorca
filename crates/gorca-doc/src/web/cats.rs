@@ -60,6 +60,9 @@ impl Cat {
     pub const TEXT_RUN: Cat = Cat::bit(40);
     /// A node in an invalid state (`aria-invalid`, a spelling or grammar error): quick nav W.
     pub const ERROR: Cat = Cat::bit(41);
+    /// A node whose click handler is not known yet (read on demand by the clickable quick
+    /// navigation): the paragraphs and headings of a page.
+    pub const ACTION_UNKNOWN: Cat = Cat::bit(42);
 
     /// "Landmark" navigation unit: landmarks and regions (ADR-0003 section 12).
     pub const EMBEDDED_OR_DIALOG: Cat = Cat(Cat::EMBEDDED.0 | Cat::DIALOG.0);
@@ -160,6 +163,8 @@ impl NodeFlags {
     pub const ARTICLE: NodeFlags = NodeFlags(1 << 4);
     pub const LIVE: NodeFlags = NodeFlags(1 << 5);
     pub const BLOCKQUOTE: NodeFlags = NodeFlags(1 << 6);
+    /// The node owns a click handler (the engine's default action is `click`). A link is not
+    /// one by its role: its action is `jump`.
     pub const CLICKABLE: NodeFlags = NodeFlags(1 << 7);
     pub const FOCUSABLE: NodeFlags = NodeFlags(1 << 8);
     /// A hard line break follows this node's own text (block boundary).
@@ -182,6 +187,8 @@ impl NodeFlags {
     pub const ANNOTATION: NodeFlags = NodeFlags(1 << 16);
     /// The node is in an invalid state (quick nav W).
     pub const ERROR: NodeFlags = NodeFlags(1 << 17);
+    /// Whether the node owns a click handler is read on demand: not known yet.
+    pub const ACTION_UNKNOWN: NodeFlags = NodeFlags(1 << 18);
 
     pub const fn contains(self, other: NodeFlags) -> bool {
         self.0 & other.0 == other.0
@@ -219,7 +226,7 @@ pub fn cats_of(role: SemRole, level: u8, flags: NodeFlags) -> Cat {
             } else {
                 Cat::LINK_UNVISITED
             };
-            Cat::LINK | v | Cat::FOCUSABLE | Cat::CLICKABLE
+            Cat::LINK | v | Cat::FOCUSABLE
         }
         SemRole::Button | SemRole::Switch => Cat::FORM_FIELD | Cat::BUTTON | Cat::FOCUSABLE,
         SemRole::Checkbox | SemRole::MenuItemCheckbox => {
@@ -344,6 +351,9 @@ pub fn cats_of(role: SemRole, level: u8, flags: NodeFlags) -> Cat {
     if flags.contains(NodeFlags::ANNOTATION) {
         c = c | Cat::ANNOTATION;
     }
+    if flags.contains(NodeFlags::ACTION_UNKNOWN) {
+        c = c | Cat::ACTION_UNKNOWN;
+    }
     if flags.contains(NodeFlags::ERROR) {
         c = c | Cat::ERROR;
     }
@@ -370,6 +380,26 @@ pub struct NodeData {
     pub sem: Option<Arc<SemEntry>>,
     /// The source facts the node's flags are derived from (see [`SrcBasis`]).
     pub basis: SrcBasis,
+    /// The name the source observed, before fusion: what the live object is compared with when a
+    /// click must hit what the user heard (the mirror's own name is the fused one).
+    pub observed_name: Option<Arc<str>>,
+    /// The input policy an add-on declared for this node (ADR-0032): item focus and pass-through
+    /// keys. Written by the document actor only, after fusion, and gone with its source. `None`
+    /// for nearly every node; the document counts the nodes that carry one
+    /// ([`crate::web::WebDoc::policy_nodes`]).
+    pub policy: Option<Arc<gorca_model::NodePolicy>>,
+    /// The list extent claim written by the document actor (ADR-0030 RL-2/RL-3): a plugin's
+    /// open-ended declaration and the churn suspicion. `None` for nearly every node; the
+    /// document counts the nodes that carry one ([`crate::web::WebDoc::extent_nodes`]).
+    pub extent: Option<Arc<gorca_model::NodeExtent>>,
+    /// Virtual actions offered for this node (ADR-0028): the side table beside the fused entry,
+    /// written by the document actor only and gone with its source. The document counts the nodes
+    /// that carry one ([`crate::web::WebDoc::vacts_nodes`]).
+    pub vacts: Option<Arc<gorca_model::VActs>>,
+    /// Synthetic-node identity and attribution (ADR-0029): present only on a virtual container
+    /// or virtual button written by the node writer. The document counts the nodes that carry
+    /// one ([`crate::web::WebDoc::synth_nodes`]).
+    pub synth: Option<Arc<gorca_model::SynthInfo>>,
 }
 
 /// What the source said about a node that its structural flags depend on besides the fused entry:
@@ -382,6 +412,8 @@ pub struct SrcBasis {
     pub known: bool,
     /// The DOM tag of the source record.
     pub tag: gorca_model::sem::TagName,
+    /// Hash of the HTML `class` attribute of the source record (ADR-0030 RL-4 list signature).
+    pub class_hash: u64,
     pub visible: bool,
     pub focusable: bool,
     /// The source record's `invalid` group was set.
