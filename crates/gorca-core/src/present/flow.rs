@@ -22,9 +22,9 @@ pub const MENU_START_WINDOW: Duration = Duration::from_millis(100);
 /// How long a hit in a storm waits for a newer focus to supersede it.
 pub const STORM_HOLD: Duration = Duration::from_millis(4);
 
+use super::PresentContext;
 use super::log::{PresentRecord, PresentSource};
 use super::node::spoken_name;
-use super::{PresentContext, message};
 use crate::SpeechIntent;
 use crate::focus::{FocusEffect, FocusMsg, FocusState, settle_delay};
 use crate::nodekind::role_of;
@@ -171,7 +171,7 @@ fn apply_web_extra(
     u: &mut gorca_model::Utterance,
     word: Option<&'static str>,
     tail: &[crate::browse::present::Item],
-    o: gorca_speech::VerbalizeOpts,
+    o: &gorca_speech::VerbalizeOpts,
 ) {
     use crate::browse::present::Item;
     let (lead, rest): (Vec<Item>, Vec<Item>) = tail
@@ -195,9 +195,13 @@ fn apply_web_extra(
 
 impl Reader {
     pub(crate) fn on_focus(&mut self, f: FocusLaneMsg, now: Instant, fx: &mut ReaderEffects) {
+        // A focus move cancels a pending find (ADR-0034 §2.5).
+        self.find_cancel_pending();
         tracing::debug!(msg = ?f, "focus lane");
         match f {
             FocusLaneMsg::FocusChanged { node } => {
+                self.progress.reset();
+                self.indent.reset();
                 self.menu_lead_snap = None;
                 self.selection_node = None;
                 self.focus_retried = None;
@@ -208,15 +212,21 @@ impl Reader {
                 self.begin_focus(node, now, fx);
             }
             FocusLaneMsg::ItemSelected { node } => {
+                self.progress.reset();
+                self.indent.reset();
                 self.selection_node = Some(node);
                 self.focus_backoff = None;
                 self.begin_focus(node, now, fx);
             }
             FocusLaneMsg::NodeRemoved(n) => {
+                self.progress.reset();
+                self.indent.reset();
                 self.text_node_gone(Some(n), None);
                 self.apply_focus(FocusMsg::NodeRemoved(n), fx);
             }
             FocusLaneMsg::AppGone(a) => {
+                self.progress.reset();
+                self.indent.reset();
                 self.text_node_gone(None, Some(a));
                 self.review_app_gone(a, fx);
                 if let Some(f) = &self.focused_app {
@@ -313,6 +323,8 @@ impl Reader {
     }
 
     pub(crate) fn begin_focus(&mut self, node: NodeKey, now: Instant, fx: &mut ReaderEffects) {
+        // The focused application can select extension dictionaries and symbol tables (D5/S2).
+        self.cmd.text_runtime_dirty = true;
         let previous = self.last_focus;
         if let Some((last, at)) = previous
             && last == node
@@ -374,10 +386,20 @@ impl Reader {
                 .is_some_and(|f| f.get() != Some(node.app))
     }
 
+    /// The application of a tracked terminal has just earned the protection (a late state read,
+    /// the terminal watch, a re-validation). Text events that arrived while it was not protected
+    /// were dropped by the app actor; if the terminal already has a baseline, ask the policy to
+    /// read the screen again so the change is spoken now, not on the next key.
+    fn term_protection_earned(&mut self, node: NodeKey, fx: &mut ReaderEffects) {
+        if self.term_baseline_ready(node) {
+            self.term_events_lost(fx);
+        }
+    }
+
     /// A repeated focus event for the node in focus. It is not presented again, but a toolkit
     /// that announces the focus before the widget says `FOCUSED` (the real VTE) repeats it once
     /// the state is true: read the state once, and `on_state_reply` earns the protection.
-    fn reconfirm_focus(&mut self, node: NodeKey, fx: &mut ReaderEffects) {
+    pub(crate) fn reconfirm_focus(&mut self, node: NodeKey, fx: &mut ReaderEffects) {
         tracing::debug!(?node, state = ?self.reconfirm, unearned = self.protection_unearned(node), presented = ?self.presented.as_ref().map(|p| p.node), "repeated focus event");
         if self.reconfirm.node() == Some(node) || !self.protection_unearned(node) {
             return;
@@ -421,14 +443,17 @@ impl Reader {
         let Err(e) = &r.result else {
             if self.reconfirm.node() == Some(r.node) {
                 // Answered. A reply that shows the node FOCUSED earns the protection (the
-                // caller); one that does not leaves the read open for the terminal watch
-                // (`term_protection_watch`), which asks again on a backoff.
+                // caller) and closes the read: if the protection is withdrawn later (an older
+                // re-validation reply without FOCUSED), the terminal watch must be able to ask
+                // again instead of finding the read "in flight" for the rest of the focus. A
+                // reply that does not show FOCUSED leaves the state `Failed`, which the watch
+                // asks again from on its backoff.
                 let focused = r
                     .result
                     .as_ref()
                     .is_ok_and(|n| n.struct_state().contains(StructFlags::FOCUSED));
                 self.reconfirm = if focused {
-                    Reconfirm::Asked(r.node)
+                    Reconfirm::Idle
                 } else {
                     Reconfirm::Failed(r.node, self.now)
                 };
@@ -488,13 +513,9 @@ impl Reader {
             }
             FocusEffect::QueryActiveWindowFocus => fx.push(ReaderEffect::QueryActiveWindowFocus),
             FocusEffect::AnnounceNotResponding => {
-                let id = self.utt_id();
-                let u = message(
-                    gorca_i18n::t(gorca_i18n::MsgId::AppNotResponding),
-                    id,
-                    self.epoch.current(),
-                );
-                fx.push(ReaderEffect::Speak(SpeechIntent { utterance: u }));
+                let text = gorca_i18n::t(gorca_i18n::MsgId::AppNotResponding);
+                let mode = self.cmd.effective.sounds.error;
+                self.emit_sound_message(mode, gorca_output_api::CueId::Error, text, fx);
             }
         }
     }
@@ -649,6 +670,15 @@ impl Reader {
         self.speak_focus(snap, PresentSource::MissReply, false, fx);
     }
 
+    /// Mark `id` as a secret utterance when `snap` is secret under the shared question: speech
+    /// history, the viewer, repeat and copy refuse its text (ADR-0034 S-3/S-4, CH4). Speech
+    /// itself still presents what the application exposes (PR-0).
+    fn mark_secret_utt(&mut self, id: UttId, snap: &NodeSnapshot) {
+        if snap.is_sensitive() || crate::present::node::is_secret(&self.fused_entry(snap), snap) {
+            self.text.sensitive_utt = Some(id);
+        }
+    }
+
     fn speak_focus(
         &mut self,
         snap: &Arc<NodeSnapshot>,
@@ -656,6 +686,9 @@ impl Reader {
         from_cache: bool,
         fx: &mut ReaderEffects,
     ) {
+        if self.cmd.text_runtime_dirty {
+            self.rebuild_text_runtime();
+        }
         // M8b: a web node is spoken with what the document mirror knows about it (ARIA role,
         // current, haspopup, description, error text), which a focus fetch does not carry.
         let overlaid = self.spoken_snapshot(snap);
@@ -678,6 +711,7 @@ impl Reader {
                     utterance: mut u,
                     silent,
                 } = self.build_focus(ctx, snap, id, epoch, true);
+                self.mark_secret_utt(id, snap);
                 if ctx == PresentContext::Focus
                     && let Some(lead) = self.menu_lead(snap, id, epoch)
                 {
@@ -695,9 +729,11 @@ impl Reader {
                 // Browse mode: the mode word rides on the focus utterance (BM-5), and the line
                 // at the cursor follows a document's own focus speech (W3).
                 self.web_learn_focus(snap, fx);
-                let word = self.web_take_word();
+                let ann = self.web_take_announce();
+                let word = ann.and_then(|a| a.word);
+                let cue = ann.and_then(|a| a.cue);
                 let tail = self.web_take_tail();
-                apply_web_extra(&mut u, word, &tail, self.verbalize_opts());
+                apply_web_extra(&mut u, word, &tail, &self.verbalize_opts());
                 self.web_extra = (word.is_some() || !tail.is_empty()).then_some((id, word, tail));
                 // The context asserts `selected`, which the spoken text omits, so the log must
                 // not carry a cached snapshot from before the event.
@@ -720,11 +756,24 @@ impl Reader {
                 if silent {
                     // The policy says nothing for this node; the bookkeeping above stands.
                 } else if self.web_suppress_focus(snap.key()) {
-                } else if hold {
-                    self.window_hold(u, fx);
                 } else {
-                    fx.push(ReaderEffect::Speak(SpeechIntent { utterance: u }));
-                    self.web_label_arm(snap, fx);
+                    let cap = self.capital_cue(&u);
+                    let actions_cue = (self.cmd.effective.report.actions_hint
+                        == gorca_config::ActionsHint::Cue
+                        && self.node_has_vacts(snap.key()))
+                    .then_some(gorca_output_api::CueId::Actions);
+                    let chosen = crate::feedback::coalesce_cue(
+                        cue.into_iter().chain(cap).chain(actions_cue),
+                    );
+                    if hold {
+                        self.window_hold(u, chosen, fx);
+                    } else {
+                        fx.push(ReaderEffect::Speak(SpeechIntent { utterance: u }));
+                        if let Some(c) = chosen {
+                            fx.push(ReaderEffect::Cue(c));
+                        }
+                        self.web_label_arm(snap, fx);
+                    }
                 }
                 fx.push(ReaderEffect::FocusSettled { node: snap.key() });
                 self.name_retry_arm(snap, epoch, fx);
@@ -752,10 +801,17 @@ impl Reader {
                         f.demote();
                     }
                 }
-                if self.reconfirm == Reconfirm::Pending(snap.key())
-                    && self.protection_unearned(snap.key())
+                if let Reconfirm::Pending(n) = self.reconfirm
+                    && n == snap.key()
                 {
-                    self.ask_state(snap.key(), fx);
+                    // The presentation answered the reason for the pending reconfirm: ask the
+                    // state once if the protection is still unearned, or close the read once it
+                    // was earned, so a later withdrawal (a stale re-validation) can ask again.
+                    if self.protection_unearned(n) {
+                        self.ask_state(n, fx);
+                    } else {
+                        self.reconfirm = Reconfirm::Idle;
+                    }
                 }
             }
             Some(
@@ -784,6 +840,17 @@ impl Reader {
                 refines: refines.map(|r| r.0),
                 snap: Arc::clone(snap),
             });
+        }
+        gorca_rt::EVENTS.record(gorca_rt::EventKind::Present);
+        if let Some(sink) = &self.presentation {
+            let mut text = String::new();
+            for (i, seg) in u.segments.iter().enumerate() {
+                if i > 0 {
+                    text.push_str(", ");
+                }
+                text.push_str(&seg.text);
+            }
+            sink.record(&text, snap.is_sensitive());
         }
     }
 
@@ -952,6 +1019,7 @@ impl Reader {
         };
         u.id = self.utt_id();
         let id = u.id;
+        self.mark_secret_utt(id, &merged);
         self.log_presentation(&u, &merged, PresentSource::StateChange, None);
         self.presented = Some(Presented {
             node: p.node,
@@ -1018,7 +1086,7 @@ impl Reader {
             let mut u = self.build_focus(p.ctx, &merged, id, epoch, false).utterance;
             u.refines = Some(p.utt);
             if let Some((_, word, tail)) = self.web_extra.as_ref().filter(|e| e.0 == p.utt) {
-                apply_web_extra(&mut u, *word, tail, self.verbalize_opts());
+                apply_web_extra(&mut u, *word, tail, &self.verbalize_opts());
             }
             self.counters.refined += 1;
             (u, PresentSource::Refine)
@@ -1032,6 +1100,7 @@ impl Reader {
         };
         u.may_refine = false;
         let id = u.id;
+        self.mark_secret_utt(id, &merged);
         self.log_presentation(&u, &merged, source, Some(p.utt));
         self.presented = Some(Presented {
             node: p.node,
@@ -1103,11 +1172,15 @@ impl Reader {
         // text events of the focused application would never reach the Reader.
         if self.selection_node != Some(r.node)
             && let Ok(new) = &r.result
-            && let Some(f) = &self.focused_app
+            && let Some(f) = self.focused_app.clone()
         {
             let st = new.struct_state();
             if st.contains(StructFlags::FOCUSED) && !st.is_defunct() {
+                let routed = f.protects(r.node.app);
                 f.publish(r.node.app);
+                if !routed {
+                    self.term_protection_earned(r.node, fx);
+                }
             } else if f.protects(r.node.app) {
                 // The re-read answered: the node is not focused. What a cache-served
                 // presentation left standing is withdrawn (fail closed).
@@ -1153,7 +1226,7 @@ impl Reader {
                     u.refines = Some(p.utt);
                     if let Some((_, word, tail)) = self.web_extra.as_ref().filter(|e| e.0 == p.utt)
                     {
-                        apply_web_extra(&mut u, *word, tail, self.verbalize_opts());
+                        apply_web_extra(&mut u, *word, tail, &self.verbalize_opts());
                     }
                     self.counters.refined += 1;
                     (u, PresentSource::Refine)
@@ -1164,6 +1237,7 @@ impl Reader {
                     (u, PresentSource::Followup)
                 };
                 u.may_refine = false;
+                self.mark_secret_utt(id, new);
                 self.log_presentation(&u, new, source, Some(p.utt));
                 self.presented = Some(Presented {
                     node: p.node,
@@ -1254,15 +1328,18 @@ impl Reader {
         }
         let new = match &r.result {
             Ok(n) if n.struct_state().is_defunct() => {
+                self.progress.forget(r.node);
                 self.apply_focus(FocusMsg::NodeRemoved(r.node), fx);
                 return;
             }
             Ok(n) => n,
             Err(gorca_connector_api::BackendError::Gone) => {
+                self.progress.forget(r.node);
                 self.apply_focus(FocusMsg::NodeRemoved(r.node), fx);
                 return;
             }
             Err(_) => {
+                self.progress.forget(r.node);
                 self.reconfirm_failed(r, fx);
                 return;
             }
@@ -1272,9 +1349,13 @@ impl Reader {
         // (review RR-2): earn the protection now.
         if self.selection_node != Some(r.node)
             && new.struct_state().contains(StructFlags::FOCUSED)
-            && let Some(f) = &self.focused_app
+            && let Some(f) = self.focused_app.clone()
         {
+            let routed = f.protects(r.node.app);
             f.publish(r.node.app);
+            if !routed {
+                self.term_protection_earned(r.node, fx);
+            }
         }
         // A terminal that is not (yet) focused says nothing of its own title-like name changing
         // (`on_state_changed` keeps that silent too): the watch reads it only for `FOCUSED`.
@@ -1284,12 +1365,43 @@ impl Reader {
             return;
         }
         let new = &self.with_entry_after(&p.snap, new);
+        // Progress role (ADR-0017 CU-7): when progress reporting is on and the new value parses
+        // as a percentage, the tracker (rate-limited) owns the announcement instead of the
+        // generic change speech. A non-percent or missing value clears the tracker and falls
+        // through to the ordinary value-change speech (SF-6).
+        if matches!(role_of(new), SemRole::ProgressBar | SemRole::Meter)
+            && self.cmd.effective.report.progress != gorca_config::ProgressReport::Off
+        {
+            let old = crate::present::value_text(p.snap.value().as_ref());
+            let val = crate::present::value_text(new.value().as_ref());
+            if old != val {
+                let text = val.as_deref();
+                let percent = text.and_then(crate::progress::parse_percent);
+                if percent.is_some() {
+                    if let Some(pct) = self.progress_observe(r.node, text) {
+                        self.emit_progress(pct, fx);
+                    }
+                    self.presented = Some(Presented {
+                        node: p.node,
+                        snap: Arc::clone(new),
+                        utt: p.utt,
+                        epoch: p.epoch,
+                        at: p.at,
+                        ctx: p.ctx,
+                    });
+                    return;
+                }
+                // Unknown, indeterminate or removed value: reset this node's tracker.
+                self.progress_observe(r.node, text);
+            }
+        }
         let Some(mut u) = self.build_change(&p.snap, new, p.ctx, self.epoch.current(), None) else {
             return;
         };
         u.id = self.utt_id();
         let id = u.id;
         self.counters.state_changes_spoken += 1;
+        self.mark_secret_utt(id, new);
         self.log_presentation(&u, new, PresentSource::StateChange, None);
         self.presented = Some(Presented {
             node: p.node,

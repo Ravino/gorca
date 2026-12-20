@@ -4,6 +4,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use gorca_config::profiles::{
+    ExtSchema, ProfileCell, ProfileLoader, ProfileSnapshot, build_layers,
+};
 use gorca_doc_source_api::{WarmOutcome, WarmReport};
 use gorca_model::{
     AppId, AppInfo, ConnectorId, ConnectorKind, DocDelta, LocalId, NodeKey, Role, SrcNode,
@@ -82,16 +85,30 @@ struct Rig {
     join: Arc<WebJoin>,
     docs: Arc<DocDirectory>,
     notices: mpsc::Receiver<DocNotice>,
+    profiles: Arc<ProfileCell>,
     shutdown: CancellationToken,
     task: tokio::task::JoinHandle<()>,
 }
 
 fn rig(factory: FakeDocFactory) -> Rig {
+    rig_with_profiles(factory, gorca_config::profiles::initial_snapshot())
+}
+
+fn rig_with_profiles(factory: FakeDocFactory, snapshot: ProfileSnapshot) -> Rig {
+    rig_with_all(factory, snapshot, gorca_config::Settings::default())
+}
+
+fn rig_with_all(
+    factory: FakeDocFactory,
+    snapshot: ProfileSnapshot,
+    settings: gorca_config::Settings,
+) -> Rig {
     let (tx, rx) = hub_channel();
     let join = Arc::new(WebJoin::new());
     let docs = Arc::new(DocDirectory::new());
     let (ntx, notices) = mpsc::channel(64);
     let shutdown = CancellationToken::new();
+    let profiles = Arc::new(ProfileCell::new(snapshot));
     let cfg = HubCfg {
         factory: Arc::new(factory.clone()),
         build_hold: Duration::from_millis(150),
@@ -100,9 +117,8 @@ fn rig(factory: FakeDocFactory) -> Rig {
         docs: Arc::clone(&docs),
         notices: ntx,
         counters: Arc::new(DocCounters::default()),
-        profiles: Arc::new(gorca_config::profiles::ProfileCell::new(
-            gorca_config::profiles::initial_snapshot(),
-        )),
+        profiles: Arc::clone(&profiles),
+        settings: Arc::new(arc_swap::ArcSwap::from_pointee(settings)),
         plugins: None,
     };
     let task = tokio::spawn(run_hub(cfg, rx, shutdown.clone()));
@@ -112,9 +128,23 @@ fn rig(factory: FakeDocFactory) -> Rig {
         join,
         docs,
         notices,
+        profiles,
         shutdown,
         task,
     }
+}
+
+fn snapshot_with_site_profile() -> ProfileSnapshot {
+    let l = gorca_config::load(None, &gorca_config::Presets::builtin());
+    let files = vec![(
+        "chat".to_owned(),
+        "schema = 1\n[profile]\nname = \"Chat\"\ntrigger = [{ site = { app = { name = [\"Firefox\"] }, host = \"example.org\" } }]\n"
+            .to_owned(),
+    )];
+    let mut loader = ProfileLoader::new();
+    let b = build_layers(&l.patch, l.hash, &files, &ExtSchema::new(), &mut loader);
+    assert!(b.diags.is_empty(), "{:?}", b.diags);
+    ProfileSnapshot::new(b.set, b.base)
 }
 
 async fn notice(r: &mut Rig) -> DocNotice {
@@ -430,6 +460,132 @@ async fn an_application_whose_mode_row_says_no_buffer_is_not_a_web_application()
         notice(&mut r).await,
         DocNotice::NoDocument { focus: nk(100) }
     );
+    r.shutdown.cancel();
+    let _ = r.task.await;
+}
+
+#[tokio::test]
+async fn an_x5_sensitive_app_document_is_created_secret_from_the_hub_settings() {
+    let f = FakeDocFactory::new(true, false);
+    f.map_document(nk(100), nk(11));
+    let mut r = rig_with_all(
+        f.clone(),
+        gorca_config::profiles::initial_snapshot(),
+        gorca_config::Settings::default(),
+    );
+    let mut vault = info();
+    vault.app_name = Arc::from("KeePassXC");
+    vault.exe = Some(Arc::from("keepassxc"));
+    r.tx.send(HubMsg::Appeared {
+        app: app(),
+        info: Box::new(vault),
+    })
+    .await
+    .unwrap();
+    r.tx.send(HubMsg::Ready { app: app() }).await.unwrap();
+    assert_eq!(notice(&mut r).await, DocNotice::WebApp { app: app() });
+    r.tx.send(HubMsg::Ensure { focus: nk(100) }).await.unwrap();
+    let (_, script) = created(&r).await;
+    script.batches.send(page()).await.unwrap();
+    let first = notice(&mut r).await;
+    assert!(matches!(first, DocNotice::FirstUseful { .. }), "{first:?}");
+    let (doc, _) = r.join.get(nk(12)).expect("other joined");
+    let doc = r.docs.get(doc).expect("document handle");
+    let all_secret = doc.read.with(|d| {
+        d.preorder().all(|id| {
+            d.node(id)
+                .and_then(|v| v.data)
+                .and_then(|m| m.sem.as_ref())
+                .is_some_and(|e| e.sem.flags.contains(gorca_model::sem::SemFlags::SECRET))
+        })
+    });
+    assert!(all_secret, "every node of the X-5 document carries SECRET");
+    r.shutdown.cancel();
+    let _ = r.task.await;
+}
+
+#[tokio::test]
+async fn the_sources_always_read_the_document_address_for_input_profiles() {
+    let site = snapshot_with_site_profile();
+    assert!(site.set.has_site_profiles());
+    // ADR-0032 UP-1: the input profile lookup and the toggle key on the site origin even
+    // without a profile or site rule, so the address is always requested.
+    let f = FakeDocFactory::new(true, false);
+    f.map_document(nk(100), nk(11));
+    let mut r = rig(f.clone());
+    start_app(&mut r).await;
+    notice(&mut r).await;
+    r.tx.send(HubMsg::Ensure { focus: nk(100) }).await.unwrap();
+    let _ = created(&r).await;
+    assert!(f.report_url());
+    r.shutdown.cancel();
+    let _ = r.task.await;
+
+    let f = FakeDocFactory::new(true, false);
+    f.map_document(nk(100), nk(11));
+    let mut r = rig(f.clone());
+    start_app(&mut r).await;
+    notice(&mut r).await;
+    assert!(
+        f.report_url(),
+        "set by the hub before any document is located"
+    );
+    r.profiles.store(site);
+    r.tx.send(HubMsg::Ensure { focus: nk(100) }).await.unwrap();
+    let _ = created(&r).await;
+    assert!(f.report_url());
+    r.shutdown.cancel();
+    let _ = r.task.await;
+}
+
+#[tokio::test]
+async fn a_later_sensitive_appeared_notifies_an_open_document() {
+    let f = FakeDocFactory::new(true, false);
+    f.map_document(nk(100), nk(11));
+    let mut r = rig(f.clone());
+    start_app(&mut r).await;
+    assert_eq!(notice(&mut r).await, DocNotice::WebApp { app: app() });
+    r.tx.send(HubMsg::Ensure { focus: nk(100) }).await.unwrap();
+    let (_, script) = created(&r).await;
+    script.batches.send(page()).await.unwrap();
+    let first = notice(&mut r).await;
+    assert!(matches!(first, DocNotice::FirstUseful { .. }), "{first:?}");
+    let doc = r.docs.of_app(app()).expect("open document");
+    let visible = |doc: &crate::doc_actor::DocHandle| {
+        doc.read.with(|d| {
+            d.preorder().all(|id| {
+                d.node(id)
+                    .and_then(|v| v.data)
+                    .and_then(|m| m.sem.as_ref())
+                    .is_none_or(|e| !e.sem.flags.contains(gorca_model::sem::SemFlags::SECRET))
+            })
+        })
+    };
+    assert!(visible(&doc), "the document starts visible");
+
+    // The identity resolves to an X-5 sensitive application while the document is open and
+    // idle: no further batch is sent.
+    let mut vault = info();
+    vault.app_name = Arc::from("KeePassXC");
+    vault.exe = Some(Arc::from("keepassxc"));
+    r.tx.send(HubMsg::Appeared {
+        app: app(),
+        info: Box::new(vault),
+    })
+    .await
+    .unwrap();
+    until("open document marked secret", || {
+        !visible(&doc)
+            && doc.read.with(|d| {
+                d.preorder().all(|id| {
+                    d.node(id)
+                        .and_then(|v| v.data)
+                        .and_then(|m| m.sem.as_ref())
+                        .is_some_and(|e| e.sem.flags.contains(gorca_model::sem::SemFlags::SECRET))
+                })
+            })
+    })
+    .await;
     r.shutdown.cancel();
     let _ = r.task.await;
 }

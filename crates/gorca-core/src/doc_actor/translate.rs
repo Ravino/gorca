@@ -26,10 +26,14 @@ use std::sync::Arc;
 
 use super::fuse::SemLookup;
 use gorca_doc::web::{
-    ChildSpec, DocError, DocOp, DocWriter, NodeData, NodeFlags, NodeSpec, PropsPatch, SubtreeSpec,
-    WebDoc,
+    Cat, ChildSpec, DocError, DocOp, DocWriter, NodeData, NodeFlags, NodeSpec, PropsPatch,
+    SrcBasis, SubtreeSpec, WebDoc,
 };
-use gorca_model::sem::{SemEntry, SemRole};
+use gorca_model::sem::{Group, ProvCode, SemEntry, SemFlags, SemRole, Semantics, TrustTier};
+use gorca_model::synth::{
+    MAX_SYNTH_DEPTH, MAX_SYNTH_NODES, MAX_VGROUPS_PER_OWNER, SynthInfo, SynthKey, SynthKind,
+    SynthPlan, SynthRole,
+};
 use gorca_model::{DocDelta, DocNodeId, LocalId, SrcNode, SrcNodeId, TextEdit};
 
 use gorca_doc_source_api::limits::{
@@ -72,6 +76,10 @@ pub struct BatchOutcome {
     /// Nodes the batch created, changed or whose child list it changed (capped), for the
     /// live-region tracker.
     pub touched: Vec<DocNodeId>,
+    /// The batch changed the input policy of some node (set, changed or withdrawn, ADR-0032): a
+    /// publish that carries nothing else is still news to the Reader, because the keys it
+    /// releases to the page follow the policy.
+    pub policy_changed: bool,
 }
 
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq)]
@@ -84,6 +92,8 @@ pub struct TranslatorStats {
     pub truncated: u64,
     /// Texts cut at the per-node byte cap (process wide).
     pub text_clipped: u64,
+    /// Synthetic container declarations refused by an SN-6 bound (owner 64 or node 256).
+    pub structure_limit: u64,
 }
 
 #[derive(Debug, Default)]
@@ -94,6 +104,205 @@ pub struct Translator {
     stats: TranslatorStats,
     /// The step of the batch being applied (for the log when the mirror rejects an op).
     stage: &'static str,
+    /// Nodes whose U+FFFC text is an anchor this translator made for a name (not text the
+    /// source gave): only these are taken back when the node stops qualifying.
+    anchored: HashSet<DocNodeId>,
+    /// Source ids of nodes whose spec already carried the anchor when it was built (they are
+    /// recorded in `anchored` once the mirror assigns their ids).
+    pending_anchors: Vec<SrcNodeId>,
+    /// RL-3 churn attribution (ADR-0030): a scroll or focus move happened within 300 ms of this
+    /// batch (`set_churn_gate`), so an end-of-list membership change marks the list suspect.
+    gate_scroll: bool,
+    gate_focus: Option<DocNodeId>,
+    /// Last observed child list of each source parent (needed to re-resolve synthetic containers
+    /// without touching the mirror's synthetic levels).
+    src_children: HashMap<SrcNodeId, Vec<SrcNodeId>>,
+    /// Live synthetic containers, keyed by their declaration identity.
+    synth: HashMap<SynthKey, SynthEntry>,
+    /// Synthetic containers declared on each observed parent (mirror id; nesting included).
+    synth_by_parent: HashMap<DocNodeId, Vec<SynthKey>>,
+    /// Live synthetic buttons, keyed like containers (anchor = host source id).
+    buttons: HashMap<SynthKey, ButtonEntry>,
+    /// Synthetic buttons per observed host, in the action order.
+    buttons_by_host: HashMap<DocNodeId, Vec<SynthKey>>,
+    /// X-5 sensitive application: synthetic entries carry `SemFlags::SECRET` too.
+    sensitive_app: bool,
+}
+
+/// One live synthetic container tracked by the writer.
+#[derive(Clone, Debug)]
+struct SynthEntry {
+    id: DocNodeId,
+    parent: DocNodeId,
+    role: SynthRole,
+    name: Arc<str>,
+    plugin: Arc<str>,
+    owner: Arc<str>,
+    tainted: bool,
+    members: Vec<DocNodeId>,
+}
+
+/// One live synthetic button tracked by the writer.
+#[derive(Clone, Debug)]
+struct ButtonEntry {
+    id: DocNodeId,
+    parent: DocNodeId,
+    host: DocNodeId,
+    name: Arc<str>,
+    plugin: Arc<str>,
+    owner: Arc<str>,
+    tainted: bool,
+}
+
+/// One container plan validated against the mirror for this batch.
+#[derive(Clone, Debug)]
+struct ValPlan {
+    plan: SynthPlan,
+    lo: usize,
+    hi: usize,
+    member_ids: Vec<DocNodeId>,
+}
+
+/// Build the desired child lists of `parent` and its containers from the source children and
+/// the validated container plans. `parent_plan` is the containing plan (`None` at the parent
+/// level); `plans` are all containers declared on this observed parent (nested included).
+#[allow(clippy::too_many_arguments)]
+fn compose_synth_children(
+    lo: usize,
+    hi: usize,
+    parent_plan: Option<usize>,
+    plans: &[ValPlan],
+    plan_parent: &[Option<usize>],
+    children_docs: &[Option<DocNodeId>],
+    container_ids: &HashMap<SynthKey, DocNodeId>,
+    buttons_after: &HashMap<DocNodeId, Vec<DocNodeId>>,
+    out: &mut Vec<ChildSpec>,
+    container_syncs: &mut Vec<(usize, Vec<ChildSpec>)>,
+) {
+    let mut pos = lo;
+    while pos <= hi {
+        let next_plan = plans
+            .iter()
+            .enumerate()
+            .filter(|(i, p)| plan_parent[*i] == parent_plan && p.lo == pos)
+            .max_by_key(|(_, p)| p.hi)
+            .map(|(i, _)| i);
+        if let Some(pi) = next_plan {
+            let p = &plans[pi];
+            if let Some(&cid) = container_ids.get(&p.plan.key) {
+                out.push(ChildSpec::Existing(cid));
+                let mut kids: Vec<ChildSpec> = Vec::new();
+                let mut nested: Vec<(usize, Vec<ChildSpec>)> = Vec::new();
+                compose_synth_children(
+                    p.lo,
+                    p.hi,
+                    Some(pi),
+                    plans,
+                    plan_parent,
+                    children_docs,
+                    container_ids,
+                    buttons_after,
+                    &mut kids,
+                    &mut nested,
+                );
+                container_syncs.push((pi, kids));
+                container_syncs.extend(nested);
+            }
+            pos = p.hi + 1;
+        } else {
+            if let Some(Some(id)) = children_docs.get(pos).copied() {
+                out.push(ChildSpec::Existing(id));
+                if let Some(btns) = buttons_after.get(&id) {
+                    for b in btns {
+                        out.push(ChildSpec::Existing(*b));
+                    }
+                }
+            }
+            pos += 1;
+        }
+    }
+}
+
+/// Fused entry of a synthetic node: an ordinary node of its role with the `SYNTHETIC` flag;
+/// a T3-trusted container's name is tainted (ADR-0029 §2.3).
+fn synth_sem_entry(role: SemRole, name: &Arc<str>, tainted: bool, secret: bool) -> Arc<SemEntry> {
+    let has_name = !name.is_empty();
+    let mut entry = SemEntry {
+        sem: Semantics {
+            role,
+            flags: SemFlags::SYNTHETIC
+                | SemFlags::ROLE_AUTHORED
+                | if secret {
+                    SemFlags::SECRET
+                } else {
+                    SemFlags::empty()
+                },
+            ..Semantics::default()
+        },
+        name: has_name.then(|| Arc::clone(name)),
+        ..SemEntry::default()
+    };
+    entry.known.set(Group::Role, true);
+    entry.known.set(Group::Name, has_name);
+    if tainted {
+        entry.prov.set(Group::Role, ProvCode::DerivedTainted);
+        entry.prov.set(Group::Name, ProvCode::DerivedTainted);
+        entry.taint.set(Group::Role, TrustTier::T3Untrusted.code());
+        entry.taint.set(Group::Name, TrustTier::T3Untrusted.code());
+    } else {
+        entry.prov.set(Group::Role, ProvCode::Derived);
+        entry.prov.set(Group::Name, ProvCode::Derived);
+    }
+    entry.sem_rev = 1;
+    Arc::new(entry)
+}
+
+/// Node spec of a synthetic node. `container_role` is `Some` for a container (block roles get
+/// `BLOCK`, a region is a `REGION` landmark); `None` for a button.
+fn synth_spec(
+    info: SynthInfo,
+    sem_role: SemRole,
+    name: &Arc<str>,
+    container_role: Option<SynthRole>,
+    tainted: bool,
+    secret: bool,
+) -> NodeSpec {
+    let mut flags = NodeFlags::NONE;
+    if let Some(r) = container_role {
+        if matches!(r, SynthRole::Region) {
+            flags = flags | NodeFlags::REGION;
+        }
+        if matches!(
+            r,
+            SynthRole::Region
+                | SynthRole::Banner
+                | SynthRole::Complementary
+                | SynthRole::ContentInfo
+                | SynthRole::Main
+                | SynthRole::Navigation
+                | SynthRole::Search
+                | SynthRole::Form
+                | SynthRole::List
+        ) {
+            flags = flags | NodeFlags::BLOCK;
+        }
+    }
+    let data = Arc::new(NodeData {
+        sem: Some(synth_sem_entry(sem_role, name, tainted, secret)),
+        basis: SrcBasis {
+            known: false,
+            native: sem_role,
+            ..SrcBasis::default()
+        },
+        synth: Some(Arc::new(info)),
+        ..NodeData::default()
+    });
+    let mut spec = NodeSpec::new(sem_role).flags(flags);
+    if !name.is_empty() {
+        spec.name = Some(Arc::clone(name));
+    }
+    spec.data = Some(data);
+    spec
 }
 
 /// One batch, collected.
@@ -130,6 +339,61 @@ fn placeholder_node(id: SrcNodeId) -> SrcNode {
     SrcNode::placeholder(id)
 }
 
+/// RL-3 churn watch (ADR-0030): the member ends of a list before a batch.
+struct ListSnap {
+    id: DocNodeId,
+    first: Option<DocNodeId>,
+    last: Option<DocNodeId>,
+}
+
+fn list_snap(d: &WebDoc, id: DocNodeId) -> Option<ListSnap> {
+    let count = d.list_count(id)?;
+    Some(ListSnap {
+        id,
+        first: if count > 0 { d.list_kth(id, 0) } else { None },
+        last: if count > 0 {
+            d.list_kth(id, count.saturating_sub(1))
+        } else {
+            None
+        },
+    })
+}
+
+fn nearest_list(d: &WebDoc, id: DocNodeId) -> Option<DocNodeId> {
+    let mut cur = Some(id);
+    let mut n = 0;
+    while let Some(x) = cur {
+        if n > 512 {
+            break;
+        }
+        if let Some(v) = d.node(x)
+            && v.cats.intersects(gorca_doc::web::Cat::LIST)
+            && d.root() != Some(x)
+        {
+            return Some(x);
+        }
+        cur = d.parent(x);
+        n += 1;
+    }
+    None
+}
+
+fn focus_in_list(d: &WebDoc, list: DocNodeId, focus: DocNodeId) -> bool {
+    let mut cur = Some(focus);
+    let mut n = 0;
+    while let Some(x) = cur {
+        if x == list {
+            return true;
+        }
+        if n > 512 {
+            break;
+        }
+        cur = d.parent(x);
+        n += 1;
+    }
+    false
+}
+
 fn data_of(n: &SrcNode, sem: Option<Arc<SemEntry>>) -> Arc<NodeData> {
     Arc::new(NodeData {
         src: Some(n.id),
@@ -138,7 +402,34 @@ fn data_of(n: &SrcNode, sem: Option<Arc<SemEntry>>) -> Arc<NodeData> {
         article_tag: n.rec.as_ref().is_some_and(|r| r.tag.as_str() == "article"),
         sem,
         basis: super::flags_sem::basis_of(n),
+        observed_name: n.name.clone(),
+        policy: None,
+        extent: None,
+        vacts: None,
+        synth: None,
     })
+}
+
+/// The name the mirror carries: the fused one (a plugin fact, a user rule or a name from content
+/// beat the observed one, ADR-0022), else the observed one. Every presentation path (browse
+/// lines, quick navigation, the elements list, focus) reads this single field, so none of them
+/// can fall back to an observed-only name. A page can put a megabyte in aria-label: the
+/// translator applies the source's cap again.
+fn fused_name(observed: Option<&Arc<str>>, sem: Option<&SemEntry>) -> Option<Arc<str>> {
+    let name = sem
+        .and_then(|e| e.name.as_ref())
+        .filter(|n| !n.trim().is_empty())
+        .or(observed)?;
+    if name.len() > gorca_doc_source_api::limits::MAX_NAME_BYTES {
+        let mut t = name.to_string();
+        gorca_doc_source_api::limits::clip_text(
+            &mut t,
+            gorca_doc_source_api::limits::MAX_NAME_BYTES,
+        );
+        Some(Arc::from(t))
+    } else {
+        Some(Arc::clone(name))
+    }
 }
 
 /// A node's mirror spec (without break flags, which depend on the siblings).
@@ -147,21 +438,46 @@ pub fn spec_of(n: &SrcNode, nested_doc: bool, sem: Option<Arc<SemEntry>>) -> Nod
     let mut s = NodeSpec::new(n.model_role(sem.as_deref()))
         .level(level)
         .flags(flags);
-    // A page can put a megabyte in aria-label: the translator applies the source's cap again.
-    s.name = n.name.as_ref().map(|a| {
-        if a.len() > gorca_doc_source_api::limits::MAX_NAME_BYTES {
-            let mut t = a.to_string();
-            gorca_doc_source_api::limits::clip_text(
-                &mut t,
-                gorca_doc_source_api::limits::MAX_NAME_BYTES,
-            );
-            Arc::from(t)
-        } else {
-            Arc::clone(a)
-        }
-    });
+    s.name = fused_name(n.name.as_ref(), sem.as_deref());
     s.text = clip_arc(n.text.as_ref());
     s.data(data_of(n, sem))
+}
+
+/// The secret entry for a node of an X-5 application when fusion produced none (a source
+/// without fusion tables): the source's role and states, marked with the shared secret flag.
+fn secret_entry_for(n: &SrcNode) -> SemEntry {
+    let mut e = SemEntry::default();
+    if let Some(r) = &n.rec {
+        e.sem = r.sem.clone();
+        e.name.clone_from(&r.name);
+    } else {
+        e.sem.role = n.synth_role;
+    }
+    e.sem.flags |= SemFlags::SECRET;
+    e
+}
+
+/// [`spec_of`] with the X-5 sensitive-app mark: every node carries a secret entry in its data
+/// even when the source has no fusion tables.
+fn spec_of_x5(
+    n: &SrcNode,
+    nested_doc: bool,
+    sem: Option<&Arc<SemEntry>>,
+    sensitive_app: bool,
+) -> NodeSpec {
+    let mut s = spec_of(n, nested_doc, sem.cloned());
+    if sensitive_app {
+        let e = match sem {
+            Some(e) => gorca_model::with_secret_entry(e),
+            None => secret_entry_for(n),
+        };
+        if let Some(d) = s.data.take() {
+            let mut d = (*d).clone();
+            d.sem = Some(Arc::new(e));
+            s.data = Some(Arc::new(d));
+        }
+    }
+    s
 }
 
 fn without_breaks(f: NodeFlags) -> NodeFlags {
@@ -213,6 +529,112 @@ fn marker_role(r: SemRole) -> bool {
     )
 }
 
+/// A node that has a name but nothing else to show, of any role other than the document itself
+/// and the plain text runs: it presents its name as its content, as NVDA's Gecko buffer renders
+/// the name of a node with no useful content (and a space so the node can be reached). The
+/// anchor is the same U+FFFC marker; the presentation reads the name from the node.
+fn name_only_role(r: SemRole, name: Option<&str>) -> bool {
+    name.is_some_and(|n| !n.trim().is_empty())
+        && !matches!(
+            r,
+            SemRole::DocumentWeb | SemRole::Document | SemRole::StaticText
+        )
+}
+
+/// Does `[from, to)` hold anything but white space (a line break counts as white space)?
+fn has_visible_text(doc: &WebDoc, from: u32, to: u32) -> bool {
+    const STEP: u32 = 128;
+    let mut at = from;
+    let mut buf = String::new();
+    while at < to {
+        let end = at.saturating_add(STEP).min(to);
+        buf.clear();
+        doc.read_text(at, end, &mut buf);
+        if buf.chars().any(|c| !c.is_whitespace()) {
+            return true;
+        }
+        at = end;
+    }
+    false
+}
+
+/// NVDA renders no children of a combo box, of an interactive list box or of a tree (only the
+/// selected item, which is the container's value): gecko_ia2.cpp `renderChildren = false`. A name
+/// below one of them is no content.
+/// The nearest ancestor of `id` that is not a synthetic container: the observed parent level
+/// the writer composes.
+fn observed_parent(doc: &WebDoc, mut id: DocNodeId) -> Option<DocNodeId> {
+    let mut hops = 0;
+    while let Some(p) = doc.parent(id) {
+        let synthetic_container = doc
+            .node(p)
+            .and_then(|v| v.synth())
+            .is_some_and(|s| matches!(s.kind, SynthKind::Container { .. }));
+        if !synthetic_container {
+            return Some(p);
+        }
+        id = p;
+        hops += 1;
+        if hops > 64 {
+            break;
+        }
+    }
+    None
+}
+
+/// Synthetic containers above `node` in the published tree (SN-6 depth counts total synthetic
+/// ancestry, not only containers declared on the same observed parent).
+fn synthetic_ancestor_depth(doc: &WebDoc, node: DocNodeId) -> u8 {
+    let mut depth = 0u8;
+    let mut cur = doc.parent(node);
+    let mut hops = 0u32;
+    while let Some(p) = cur {
+        hops += 1;
+        if hops > MAX_DEPTH + 64 {
+            break;
+        }
+        if doc
+            .node(p)
+            .and_then(|v| v.synth())
+            .is_some_and(|s| matches!(s.kind, SynthKind::Container { .. }))
+        {
+            depth = depth.saturating_add(1);
+        }
+        cur = doc.parent(p);
+    }
+    depth
+}
+
+/// Depth of `node` in the current mirror tree (observing ancestors first keeps nested synthetic
+/// levels inside the depth bound while the pass builds them top-down).
+fn tree_depth(doc: &WebDoc, node: DocNodeId) -> u32 {
+    let mut depth = 0u32;
+    let mut cur = doc.parent(node);
+    while let Some(p) = cur {
+        depth = depth.saturating_add(1);
+        if depth > MAX_DEPTH + 64 {
+            break;
+        }
+        cur = doc.parent(p);
+    }
+    depth
+}
+
+fn inside_unrendered(doc: &WebDoc, id: DocNodeId) -> bool {
+    let mut cur = doc.parent(id);
+    for _ in 0..8 {
+        let Some(p) = cur else { return false };
+        if doc
+            .node(p)
+            .is_some_and(|v| matches!(v.role, SemRole::Combobox | SemRole::Listbox | SemRole::Tree))
+        {
+            return true;
+        }
+        cur = doc.parent(p);
+    }
+    false
+}
+
 struct Built {
     spec: SubtreeSpec,
     /// Source ids of the spec's nodes in preorder (zip with `OpOutput::created`).
@@ -222,6 +644,11 @@ struct Built {
 impl Translator {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Mark every synthetic node secret (ADR-0002 X-5).
+    pub fn set_sensitive_app(&mut self, on: bool) {
+        self.sensitive_app = on;
     }
 
     #[cfg(test)]
@@ -254,9 +681,61 @@ impl Translator {
     /// Rebuild the id map from the mirror (after a rejected batch, or a copy-on-publish clone).
     pub fn resync(&mut self, doc: &WebDoc) {
         self.by_src.clear();
+        self.anchored.clear();
+        self.synth.clear();
+        self.synth_by_parent.clear();
+        self.buttons.clear();
+        self.buttons_by_host.clear();
         for id in doc.preorder() {
-            if let Some(src) = doc.node(id).and_then(|v| v.data).and_then(|m| m.src) {
+            let Some(v) = doc.node(id) else { continue };
+            if let Some(src) = v.data.and_then(|m| m.src) {
                 self.by_src.insert(src, id);
+            }
+            if v.text == Some("\u{FFFC}") && !marker_role(v.role) && name_only_role(v.role, v.name)
+            {
+                self.anchored.insert(id);
+            }
+            let Some(info) = v.synth() else { continue };
+            let parent = observed_parent(doc, id).unwrap_or(id);
+            match &info.kind {
+                SynthKind::Container { role } => {
+                    let members: Vec<DocNodeId> = doc.children(id).collect();
+                    self.synth.insert(
+                        info.key,
+                        SynthEntry {
+                            id,
+                            parent,
+                            role: *role,
+                            name: Arc::from(v.name.unwrap_or("")),
+                            plugin: Arc::clone(&info.plugin),
+                            owner: Arc::clone(&info.owner),
+                            tainted: info.tainted,
+                            members,
+                        },
+                    );
+                    let list = self.synth_by_parent.entry(parent).or_default();
+                    if !list.contains(&info.key) {
+                        list.push(info.key);
+                    }
+                }
+                SynthKind::Button { host, .. } => {
+                    self.buttons.insert(
+                        info.key,
+                        ButtonEntry {
+                            id,
+                            parent,
+                            host: *host,
+                            name: Arc::from(v.name.unwrap_or("")),
+                            plugin: Arc::clone(&info.plugin),
+                            owner: Arc::clone(&info.owner),
+                            tainted: info.tainted,
+                        },
+                    );
+                    let list = self.buttons_by_host.entry(*host).or_default();
+                    if !list.contains(&info.key) {
+                        list.push(info.key);
+                    }
+                }
             }
         }
     }
@@ -312,6 +791,49 @@ impl Translator {
         self.stage
     }
 
+    /// Note for the next batch whether a scroll or a focus move happened within the RL-3 window
+    /// (ADR-0030). The actor sets this before every flush; it is consumed by the next batch.
+    pub fn set_churn_gate(&mut self, scroll_recent: bool, focus: Option<DocNodeId>) {
+        self.gate_scroll = scroll_recent;
+        self.gate_focus = focus;
+    }
+
+    /// Mark every node already in the document mirror secret (X-5 live denylist reload). Source
+    /// nodes get the shared SECRET flag on their fused entry (or the entry the stage supplies
+    /// next); synthetic nodes keep their identity and gain the flag.
+    pub fn mark_all_secret(&mut self, w: &mut DocWriter) {
+        self.sensitive_app = true;
+        let updates: Vec<(DocNodeId, Arc<NodeData>)> = {
+            let doc = w.doc();
+            doc.preorder()
+                .filter_map(|id| {
+                    let v = doc.node(id)?;
+                    if crate::speakable::node_is_secret(&v) {
+                        return None;
+                    }
+                    let sem: Arc<SemEntry> = if let Some(e) = v.sem() {
+                        Arc::new(gorca_model::with_secret_entry(e.as_ref()))
+                    } else {
+                        let name: Arc<str> = Arc::from(v.name.unwrap_or(""));
+                        synth_sem_entry(v.role, &name, false, true)
+                    };
+                    let mut data = v.data.cloned().unwrap_or_default();
+                    data.sem = Some(sem);
+                    Some((id, Arc::new(data)))
+                })
+                .collect()
+        };
+        for (id, data) in updates {
+            let patch = PropsPatch {
+                data: Some(Some(data)),
+                ..PropsPatch::default()
+            };
+            if w.apply(DocOp::SetProps { id, patch }).is_err() {
+                tracing::debug!(doc_node = ?id, "secret re-mark skipped a gone node");
+            }
+        }
+    }
+
     pub fn apply_fused(
         &mut self,
         w: &mut DocWriter,
@@ -320,7 +842,11 @@ impl Translator {
         changed: &[SrcNodeId],
     ) -> Result<BatchOutcome, DocError> {
         self.stats.batches += 1;
-        let r = self.apply_inner(w, batch, sem, changed);
+        self.pending_anchors.clear();
+        let (scroll, focus) = (self.gate_scroll, self.gate_focus);
+        self.gate_scroll = false;
+        self.gate_focus = None;
+        let r = self.apply_inner(w, batch, sem, changed, scroll, focus);
         if r.is_err() {
             self.stats.rejected += 1;
             let snapshot = w.doc().clone();
@@ -337,6 +863,8 @@ impl Translator {
         batch: Vec<DocDelta>,
         sem: &dyn SemLookup,
         changed: &[SrcNodeId],
+        gate_scroll: bool,
+        gate_focus: Option<DocNodeId>,
     ) -> Result<BatchOutcome, DocError> {
         let mut c = Self::collect(batch);
         let mut out = BatchOutcome::default();
@@ -357,6 +885,34 @@ impl Translator {
             }
         }
 
+        // Input policies (ADR-0032) are read for the same nodes after the mirror holds them; the
+        // pass costs nothing while no policy exists in the stage or the mirror.
+        let policy_pass = sem.has_policies() || w.doc().policy_nodes() > 0;
+        let extent_pass = sem.has_extents() || w.doc().extent_nodes() > 0;
+        let vact_pass = sem.has_vacts() || w.doc().vacts_nodes() > 0;
+        let structure_pass = sem.has_structure()
+            || vact_pass
+            || w.doc().synth_nodes() > 0
+            || !self.synth.is_empty()
+            || !self.buttons.is_empty();
+        let mut policy_cands: Vec<SrcNodeId> = Vec::new();
+        if policy_pass {
+            policy_cands.extend(c.upserts.iter().map(|n| n.id));
+            policy_cands.extend(c.lists.values().flatten().copied());
+            policy_cands.extend(changed.iter().copied());
+        }
+        let mut extent_cands: Vec<SrcNodeId> = Vec::new();
+        if extent_pass {
+            extent_cands.extend(c.upserts.iter().map(|n| n.id));
+            extent_cands.extend(c.lists.values().flatten().copied());
+            extent_cands.extend(changed.iter().copied());
+        }
+        let mut vact_cands: Vec<SrcNodeId> = Vec::new();
+        if vact_pass {
+            vact_cands.extend(c.upserts.iter().map(|n| n.id));
+            vact_cands.extend(c.lists.values().flatten().copied());
+            vact_cands.extend(changed.iter().copied());
+        }
         // The fused entries of every node that may be built or updated now: upserted nodes,
         // parked orphans (already in `upserts`) and the nodes of the child lists.
         if !c.upserts.is_empty() || !c.lists.is_empty() {
@@ -374,6 +930,35 @@ impl Translator {
             c.sems = sems;
         }
 
+        // RL-3 churn watch (ADR-0030): snapshot the member ends of every list this batch may
+        // change, before any mutation. A later change of the first or last member is an
+        // end-of-list churn episode.
+        let mut churn_watch: Vec<ListSnap> = Vec::new();
+        if c.reset.is_none() && !self.by_src.is_empty() {
+            let mut cands: Vec<DocNodeId> = Vec::new();
+            for p in c.lists.keys().chain(c.removed.iter()) {
+                if let Some(id) = self.by_src.get(p).copied()
+                    && let Some(l) = nearest_list(w.doc(), id)
+                {
+                    cands.push(l);
+                }
+            }
+            for n in &c.upserts {
+                if let Some(id) = self.by_src.get(&n.id).copied()
+                    && let Some(l) = nearest_list(w.doc(), id)
+                {
+                    cands.push(l);
+                }
+            }
+            cands.sort_unstable_by_key(|id| (id.slot(), id.generation()));
+            cands.dedup();
+            for l in cands {
+                if let Some(s) = list_snap(w.doc(), l) {
+                    churn_watch.push(s);
+                }
+            }
+        }
+
         // 1. A new document: the root stays, the rest of the tree goes.
         self.stage = "reset";
         if let Some(root_src) = c.reset {
@@ -382,6 +967,11 @@ impl Translator {
         }
 
         self.stage = "child lists";
+        // Remember the observed child lists: the synthetic structure pass re-resolves containers
+        // from them without reading the mirror's inserted levels.
+        for (p, list) in &c.lists {
+            self.src_children.insert(*p, list.clone());
+        }
         // 2. Child lists, parents first: a list whose parent is mirrored is applied now; the
         // lists of nodes created on the way are consumed while their subtree is assembled.
         let order = c.list_order.clone();
@@ -442,7 +1032,16 @@ impl Translator {
             match self.by_src.get(&n.id).copied() {
                 Some(id) => {
                     let e = c.sems.get(&n.id);
-                    Self::update_known(w, id, &n, e, &mut out, &mut touched, &mut break_parents)?;
+                    Self::update_known(
+                        w,
+                        id,
+                        &n,
+                        e,
+                        self.sensitive_app,
+                        &mut out,
+                        &mut touched,
+                        &mut break_parents,
+                    )?;
                 }
                 None => {
                     if held < MAX_PENDING {
@@ -475,7 +1074,97 @@ impl Translator {
                 && w.doc().is_attached(id)
                 && let Some(e) = sem.sem(*src)
             {
-                Self::patch_sem(w, id, e, &mut break_parents)?;
+                Self::patch_sem(w, id, e, &mut break_parents, &mut touched)?;
+            }
+        }
+
+        // 4c. Input policies: the node's data carries what the stage resolved (ADR-0032). Not a
+        // content change: nothing is marked touched.
+        if policy_pass {
+            self.stage = "input policies";
+            policy_cands.sort_unstable_by_key(|s| s.0);
+            policy_cands.dedup();
+            for src in policy_cands {
+                if let Some(id) = self.by_src.get(&src).copied()
+                    && w.doc().is_attached(id)
+                {
+                    out.policy_changed |= Self::patch_policy(w, id, sem.policy(src))?;
+                }
+            }
+        }
+
+        // 4d. List extent claims (ADR-0030 RL-2): what the plugin bridge resolved for the node.
+        // Not a content change: nothing is marked touched. The node keeps its churn suspicion.
+        if extent_pass {
+            self.stage = "list extents";
+            extent_cands.sort_unstable_by_key(|s| s.0);
+            extent_cands.dedup();
+            for src in extent_cands {
+                if let Some(id) = self.by_src.get(&src).copied()
+                    && w.doc().is_attached(id)
+                {
+                    Self::patch_extent(w, id, sem.extent(src))?;
+                }
+            }
+        }
+
+        // 4d2. Virtual actions (ADR-0028): the stage's resolved side table, with sub targets
+        // mapped from source ids to the mirror's neutral node keys and re-checked for the
+        // host's observed subtree (depth <= 8) and secrets.
+        let mut button_hosts: HashSet<DocNodeId> = HashSet::new();
+        if vact_pass {
+            self.stage = "virtual actions";
+            vact_cands.sort_unstable_by_key(|s| s.0);
+            vact_cands.dedup();
+            for src in vact_cands {
+                if let Some(id) = self.by_src.get(&src).copied()
+                    && w.doc().is_attached(id)
+                {
+                    button_hosts.insert(id);
+                    let want = sem
+                        .vacts(src)
+                        .map(|v| Self::resolve_vacts(w.doc(), id, &v, &self.by_src));
+                    let want = want.filter(|v| !v.is_empty()).map(Arc::new);
+                    Self::patch_vacts(w, id, want)?;
+                }
+            }
+        }
+
+        // 4d3. Synthetic nodes (ADR-0029): containers declared by the plugin bridge and buttons
+        // from first-party `show = button` offers. Built through the same DocOps and the same
+        // category feed as every node (SN-5); no consumer special-cases them.
+        if structure_pass {
+            self.stage = "synthetic nodes";
+            self.structure_pass(
+                w,
+                sem,
+                &button_hosts,
+                &mut out,
+                &mut touched,
+                &mut break_parents,
+            )?;
+        }
+
+        // 4e. RL-3 suspicion: an end-of-list membership change in a batch attributed to a
+        // recent scroll or a focus move inside the list marks the list suspect (OpenEnded).
+        if !churn_watch.is_empty() && (gate_scroll || gate_focus.is_some()) {
+            self.stage = "list churn";
+            for old in churn_watch {
+                if !w.doc().is_attached(old.id) {
+                    continue;
+                }
+                let Some(new) = list_snap(w.doc(), old.id) else {
+                    continue;
+                };
+                let moved_end = old.first != new.first || old.last != new.last;
+                if !moved_end {
+                    continue;
+                }
+                let attributed =
+                    gate_scroll || gate_focus.is_some_and(|f| focus_in_list(w.doc(), old.id, f));
+                if attributed {
+                    Self::mark_suspect(w, old.id)?;
+                }
             }
         }
 
@@ -486,7 +1175,7 @@ impl Translator {
                 Self::recompute_breaks(w, p)?;
             }
         }
-        Self::markers(w, &touched)?;
+        self.markers(w, &touched)?;
 
         out.touched = touched.iter().copied().take(TOUCHED_CAP).collect();
         // 6. Reap what is still detached.
@@ -534,6 +1223,12 @@ impl Translator {
         out: &mut BatchOutcome,
         touched: &mut HashSet<DocNodeId>,
     ) -> Result<(), DocError> {
+        // A new document: no observed lists or synthetic nodes of the old one carry over.
+        self.src_children.clear();
+        self.synth.clear();
+        self.synth_by_parent.clear();
+        self.buttons.clear();
+        self.buttons_by_host.clear();
         let root_node = c
             .take_node(root_src)
             .or_else(|| self.orphans.remove(&root_src))
@@ -542,7 +1237,7 @@ impl Translator {
         match existing {
             None => {
                 // First document: build the root with whatever children list came with it.
-                let built = self.build_spec(&root_node, false, c, true, 0, 0);
+                let built = self.build_spec(&root_node, false, c, true, 0, (0, false));
                 let o = w.apply(DocOp::InsertSubtree {
                     parent: None,
                     before: None,
@@ -572,7 +1267,12 @@ impl Translator {
                 self.orphans.clear();
                 self.deferred.clear();
                 self.by_src.insert(root_src, root_id);
-                let spec = spec_of(&root_node, false, c.sem(root_src));
+                let spec = spec_of_x5(
+                    &root_node,
+                    false,
+                    c.sem(root_src).as_ref(),
+                    self.sensitive_app,
+                );
                 let patch = PropsPatch {
                     role: Some(spec.role),
                     level: Some(spec.level),
@@ -611,7 +1311,7 @@ impl Translator {
         c: &mut Collected,
         is_root: bool,
         depth: u32,
-        already: usize,
+        (already, unrendered): (usize, bool),
     ) -> Built {
         struct Frame {
             spec: NodeSpec,
@@ -619,39 +1319,69 @@ impl Translator {
             children: Vec<SubtreeSpec>,
             nested: bool,
             depth: u32,
+            /// Below a node whose children NVDA does not render (combo box, list box, tree).
+            unrendered: bool,
         }
         fn open(
             this: &mut Translator,
             c: &mut Collected,
             order: &mut Vec<SrcNodeId>,
             n: &SrcNode,
-            (nested, depth, root): (bool, u32, bool),
+            (nested, depth, root, unrendered): (bool, u32, bool, bool),
         ) -> Frame {
-            let mut spec = spec_of(n, nested, c.sem(n.id));
+            let mut spec = spec_of_x5(n, nested, c.sem(n.id).as_ref(), this.sensitive_app);
             if root {
                 spec.flags = without_breaks(spec.flags);
             }
             order.push(n.id);
-            let mut kids = c
-                .lists
-                .remove(&n.id)
+            let from_lists = c.lists.remove(&n.id);
+            let mut kids = from_lists
+                .clone()
                 .or_else(|| this.deferred.remove(&n.id))
                 .unwrap_or_default();
             if kids.len() > MAX_CHILDREN {
                 this.cut((kids.len() - MAX_CHILDREN) as u64);
                 kids.truncate(MAX_CHILDREN);
             }
+            // A Reset batch builds its lists here; the synthetic structure pass re-resolves
+            // containers from them just like lists applied in a later batch.
+            if from_lists.is_some() {
+                this.src_children.insert(n.id, kids.clone());
+            }
             let spec_role = spec.role;
+            // A named node with nothing in it gets its anchor with the node (one insert, no
+            // second pass over it): the name is its content.
+            if kids.is_empty()
+                && spec.text.is_none()
+                && !unrendered
+                && !spec.flags.contains(NodeFlags::HIDDEN)
+                && !marker_role(spec_role)
+                && name_only_role(spec_role, spec.name.as_deref())
+            {
+                spec.text = Some(Arc::from("\u{FFFC}"));
+                this.pending_anchors.push(n.id);
+            }
             Frame {
                 spec,
                 kids: kids.into_iter(),
                 children: Vec::new(),
                 nested: nested || spec_role == SemRole::DocumentWeb,
                 depth,
+                unrendered: unrendered
+                    || matches!(
+                        spec_role,
+                        SemRole::Combobox | SemRole::Listbox | SemRole::Tree
+                    ),
             }
         }
         let mut order: Vec<SrcNodeId> = Vec::new();
-        let mut stack = vec![open(self, c, &mut order, node, (nested, depth, is_root))];
+        let mut stack = vec![open(
+            self,
+            c,
+            &mut order,
+            node,
+            (nested, depth, is_root, unrendered),
+        )];
         loop {
             let Some(top) = stack.last_mut() else {
                 // Unreachable: the root frame is only popped below, which returns.
@@ -669,7 +1399,8 @@ impl Translator {
                     self.orphans.remove(&k);
                     continue;
                 }
-                let (child_nested, child_depth) = (top.nested, top.depth + 1);
+                let (child_nested, child_depth, child_unrendered) =
+                    (top.nested, top.depth + 1, top.unrendered);
                 let data = c
                     .take_node(k)
                     .or_else(|| self.orphans.remove(&k))
@@ -682,7 +1413,7 @@ impl Translator {
                     c,
                     &mut order,
                     &data,
-                    (child_nested, child_depth, false),
+                    (child_nested, child_depth, false, child_unrendered),
                 );
                 stack.push(f);
                 continue;
@@ -720,6 +1451,15 @@ impl Translator {
             }
         }
         out.created += created.len();
+        let by_src = &self.by_src;
+        let anchored = &mut self.anchored;
+        self.pending_anchors.retain(|src| match by_src.get(src) {
+            Some(id) => {
+                anchored.insert(*id);
+                false
+            }
+            None => true,
+        });
     }
 
     fn sync_children(
@@ -733,6 +1473,9 @@ impl Translator {
     ) -> Result<(), DocError> {
         let nested = Self::nested_doc(w.doc(), parent);
         let child_depth = Self::depth_of(w.doc(), parent) + 1;
+        let parent_unrendered = w.doc().node(parent).is_some_and(|v| {
+            matches!(v.role, SemRole::Combobox | SemRole::Listbox | SemRole::Tree)
+        }) || inside_unrendered(w.doc(), parent);
         let mut desired: Vec<ChildSpec> = Vec::with_capacity(list.len());
         let mut new_orders: Vec<Vec<SrcNodeId>> = Vec::new();
         let mut seen: HashSet<SrcNodeId> = HashSet::with_capacity(list.len().min(MAX_CHILDREN));
@@ -766,7 +1509,14 @@ impl Translator {
                             self.stats.placeholders += 1;
                             placeholder_node(*k)
                         });
-                    let built = self.build_spec(&data, nested, c, false, child_depth, built_now);
+                    let built = self.build_spec(
+                        &data,
+                        nested,
+                        c,
+                        false,
+                        child_depth,
+                        (built_now, parent_unrendered),
+                    );
                     new_orders.push(built.order);
                     desired.push(ChildSpec::New(Arc::new(built.spec)));
                 }
@@ -821,11 +1571,733 @@ impl Translator {
         Ok(())
     }
 
+    fn create_container(
+        &mut self,
+        w: &mut DocWriter,
+        parent: DocNodeId,
+        plan: &SynthPlan,
+        out: &mut BatchOutcome,
+        touched: &mut HashSet<DocNodeId>,
+    ) -> Result<Option<DocNodeId>, DocError> {
+        let info = SynthInfo {
+            key: plan.key,
+            kind: SynthKind::Container { role: plan.role },
+            plugin: Arc::clone(&plan.plugin),
+            owner: Arc::clone(&plan.owner),
+            tainted: plan.tainted,
+        };
+        let secret = self.sensitive_app || crate::speakable::secret(w.doc(), parent);
+        let spec = synth_spec(
+            info,
+            plan.role.sem_role(),
+            &plan.name,
+            Some(plan.role),
+            plan.tainted,
+            secret,
+        );
+        let o = w.apply(DocOp::InsertSubtree {
+            parent: Some(parent),
+            before: None,
+            subtree: Arc::new(SubtreeSpec::leaf(spec)),
+        })?;
+        let Some(&id) = o.created.first() else {
+            return Ok(None);
+        };
+        out.created += 1;
+        touched.insert(id);
+        self.synth.insert(
+            plan.key,
+            SynthEntry {
+                id,
+                parent,
+                role: plan.role,
+                name: Arc::clone(&plan.name),
+                plugin: Arc::clone(&plan.plugin),
+                owner: Arc::clone(&plan.owner),
+                tainted: plan.tainted,
+                members: Vec::new(),
+            },
+        );
+        let list = self.synth_by_parent.entry(parent).or_default();
+        if !list.contains(&plan.key) {
+            list.push(plan.key);
+        }
+        Ok(Some(id))
+    }
+
+    fn update_container(&mut self, w: &mut DocWriter, plan: &SynthPlan) -> Result<(), DocError> {
+        let Some(entry) = self.synth.get(&plan.key).cloned() else {
+            return Ok(());
+        };
+        let info = SynthInfo {
+            key: plan.key,
+            kind: SynthKind::Container { role: plan.role },
+            plugin: Arc::clone(&plan.plugin),
+            owner: Arc::clone(&plan.owner),
+            tainted: plan.tainted,
+        };
+        let secret = self.sensitive_app
+            || crate::speakable::secret(w.doc(), entry.parent)
+            || crate::speakable::secret(w.doc(), entry.id);
+        let spec = synth_spec(
+            info.clone(),
+            plan.role.sem_role(),
+            &plan.name,
+            Some(plan.role),
+            plan.tainted,
+            secret,
+        );
+        let (changed, want_flags) = {
+            let Some(cur) = w.doc().node(entry.id) else {
+                return Ok(());
+            };
+            let keep = cur.flags.0 & (NodeFlags::BREAK_BEFORE.0 | NodeFlags::CELL_SEP.0);
+            let want_flags = NodeFlags(spec.flags.0 | keep);
+            let sem_same = cur.data.is_some_and(|d| {
+                d.sem.as_deref().is_some_and(|s| {
+                    s.sem.role == spec.role && s.name.as_deref().unwrap_or("") == plan.name.as_ref()
+                })
+            });
+            let changed = cur.role != spec.role
+                || cur.flags != want_flags
+                || cur.name != spec.name.as_deref()
+                || cur.synth() != Some(&info)
+                || !sem_same;
+            (changed, want_flags)
+        };
+        if changed {
+            let patch = PropsPatch {
+                role: Some(spec.role),
+                level: Some(spec.level),
+                flags: Some(want_flags),
+                name: Some(spec.name.clone()),
+                data: Some(spec.data.clone()),
+                ..PropsPatch::default()
+            };
+            w.apply(DocOp::SetProps {
+                id: entry.id,
+                patch,
+            })?;
+        }
+        if let Some(e) = self.synth.get_mut(&plan.key) {
+            e.role = plan.role;
+            e.name = Arc::clone(&plan.name);
+            e.plugin = Arc::clone(&plan.plugin);
+            e.owner = Arc::clone(&plan.owner);
+            e.tainted = plan.tainted;
+        }
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn update_button(
+        &mut self,
+        w: &mut DocWriter,
+        key: SynthKey,
+        host: DocNodeId,
+        action: u16,
+        name: Arc<str>,
+        plugin: Arc<str>,
+        owner: Arc<str>,
+        tainted: bool,
+    ) -> Result<(), DocError> {
+        let Some(entry) = self.buttons.get(&key).cloned() else {
+            return Ok(());
+        };
+        let info = SynthInfo {
+            key,
+            kind: SynthKind::Button { host, action },
+            plugin: Arc::clone(&plugin),
+            owner: Arc::clone(&owner),
+            tainted,
+        };
+        let secret = self.sensitive_app
+            || crate::speakable::secret(w.doc(), entry.parent)
+            || crate::speakable::secret(w.doc(), entry.id);
+        let spec = synth_spec(info.clone(), SemRole::Button, &name, None, tainted, secret);
+        let (changed, patched_name, want_flags) = {
+            let Some(cur) = w.doc().node(entry.id) else {
+                return Ok(());
+            };
+            let keep = cur.flags.0 & (NodeFlags::BREAK_BEFORE.0 | NodeFlags::CELL_SEP.0);
+            let want_flags = NodeFlags(spec.flags.0 | keep);
+            let sem_same = cur.data.is_some_and(|d| {
+                d.sem.as_deref().is_some_and(|s| {
+                    s.sem.role == SemRole::Button && s.name.as_deref() == Some(name.as_ref())
+                })
+            });
+            let changed = cur.role != SemRole::Button
+                || cur.flags != want_flags
+                || cur.name != Some(name.as_ref())
+                || cur.synth() != Some(&info)
+                || !sem_same;
+            (changed, spec.name.clone(), want_flags)
+        };
+        if changed {
+            let patch = PropsPatch {
+                role: Some(SemRole::Button),
+                level: Some(0),
+                flags: Some(want_flags),
+                name: Some(patched_name),
+                data: Some(spec.data.clone()),
+                ..PropsPatch::default()
+            };
+            w.apply(DocOp::SetProps {
+                id: entry.id,
+                patch,
+            })?;
+        }
+        if let Some(b) = self.buttons.get_mut(&key) {
+            b.name = name;
+            b.plugin = plugin;
+            b.owner = owner;
+            b.tainted = tainted;
+        }
+        Ok(())
+    }
+
+    /// Reconcile synthetic buttons (ADR-0028/ADR-0029) for every host whose virtual actions
+    /// changed or that already has a button.
+    fn buttons_pass(
+        &mut self,
+        w: &mut DocWriter,
+        button_hosts: &HashSet<DocNodeId>,
+        out: &mut BatchOutcome,
+        touched: &mut HashSet<DocNodeId>,
+        affected: &mut HashSet<DocNodeId>,
+    ) -> Result<(), DocError> {
+        let mut host_set: HashSet<DocNodeId> = button_hosts.clone();
+        host_set.extend(self.buttons_by_host.keys().copied());
+        let mut hosts: Vec<DocNodeId> = host_set.into_iter().collect();
+        hosts.sort_unstable_by_key(|id| (id.slot(), id.generation()));
+        for host in hosts {
+            let (host_alive, desired) = {
+                let doc = w.doc();
+                match doc.node(host) {
+                    Some(v) if doc.is_attached(host) && !crate::speakable::node_is_secret(&v) => {
+                        let acts = v
+                            .vacts()
+                            .map(|va| {
+                                va.actions
+                                    .iter()
+                                    .filter(|a| {
+                                        a.show == gorca_model::ShowAs::Button && a.first_party()
+                                    })
+                                    .cloned()
+                                    .collect()
+                            })
+                            .unwrap_or_default();
+                        (true, acts)
+                    }
+                    _ => (false, Vec::new()),
+                }
+            };
+            let anchor = {
+                let doc = w.doc();
+                doc.src_of(host).map_or_else(|| host.to_u64(), |s| s.0)
+            };
+            let obs_parent = if host_alive {
+                observed_parent(w.doc(), host)
+            } else {
+                None
+            };
+            if host_alive
+                && !desired.is_empty()
+                && let Some(p) = obs_parent
+            {
+                affected.insert(p);
+            }
+            let existing = self.buttons_by_host.get(&host).cloned().unwrap_or_default();
+            let mut desired_keys: Vec<SynthKey> = Vec::new();
+            for a in &desired {
+                let key = SynthKey::new(&a.owner.id, anchor, a.id);
+                if desired_keys.contains(&key) {
+                    continue;
+                }
+                let plugin = Arc::clone(&a.owner.id);
+                let owner = Arc::clone(&a.owner.name);
+                let tainted = a.owner.tainted || !a.owner.first_party;
+                let name = Arc::clone(&a.label);
+                if let Some(entry) = self.buttons.get(&key).cloned() {
+                    if entry.host != host {
+                        continue;
+                    }
+                    if entry.name != name
+                        || entry.tainted != tainted
+                        || entry.owner != owner
+                        || entry.plugin != plugin
+                    {
+                        self.update_button(
+                            w,
+                            key,
+                            host,
+                            a.id,
+                            Arc::clone(&name),
+                            Arc::clone(&plugin),
+                            Arc::clone(&owner),
+                            tainted,
+                        )?;
+                        touched.insert(entry.id);
+                    }
+                    desired_keys.push(key);
+                    continue;
+                }
+                if !host_alive {
+                    continue;
+                }
+                if w.doc().synth_nodes() as usize >= MAX_SYNTH_NODES {
+                    continue;
+                }
+                let Some(parent) = obs_parent else {
+                    continue;
+                };
+                let info = SynthInfo {
+                    key,
+                    kind: SynthKind::Button { host, action: a.id },
+                    plugin: Arc::clone(&plugin),
+                    owner: Arc::clone(&owner),
+                    tainted,
+                };
+                let secret = self.sensitive_app || crate::speakable::secret(w.doc(), parent);
+                let spec = synth_spec(info, SemRole::Button, &name, None, tainted, secret);
+                let o = w.apply(DocOp::InsertSubtree {
+                    parent: Some(parent),
+                    before: None,
+                    subtree: Arc::new(SubtreeSpec::leaf(spec)),
+                })?;
+                let Some(&id) = o.created.first() else {
+                    continue;
+                };
+                out.created += 1;
+                touched.insert(id);
+                self.buttons.insert(
+                    key,
+                    ButtonEntry {
+                        id,
+                        parent,
+                        host,
+                        name,
+                        plugin,
+                        owner,
+                        tainted,
+                    },
+                );
+                self.buttons_by_host.entry(host).or_default().push(key);
+                affected.insert(parent);
+                desired_keys.push(key);
+            }
+            for key in existing.iter().filter(|k| !desired_keys.contains(k)) {
+                if let Some(b) = self.buttons.remove(key) {
+                    let p = observed_parent(w.doc(), b.id).unwrap_or(b.parent);
+                    affected.insert(p);
+                    if w.doc().is_attached(b.parent) {
+                        affected.insert(b.parent);
+                    }
+                }
+            }
+            if desired_keys.is_empty() {
+                self.buttons_by_host.remove(&host);
+            } else {
+                self.buttons_by_host.insert(host, desired_keys);
+            }
+        }
+        Ok(())
+    }
+
+    /// Synthetic nodes pass (ADR-0029): build, re-anchor and dissolve containers and buttons in
+    /// the mirror through the same `DocOp`s as every other node.
+    fn structure_pass(
+        &mut self,
+        w: &mut DocWriter,
+        sem: &dyn SemLookup,
+        button_hosts: &HashSet<DocNodeId>,
+        out: &mut BatchOutcome,
+        touched: &mut HashSet<DocNodeId>,
+        break_parents: &mut HashSet<DocNodeId>,
+    ) -> Result<(), DocError> {
+        let mut affected: HashSet<DocNodeId> = HashSet::new();
+        self.buttons_pass(w, button_hosts, out, touched, &mut affected)?;
+
+        let mut buttons_after: HashMap<DocNodeId, Vec<DocNodeId>> = HashMap::new();
+        for (host, keys) in &self.buttons_by_host {
+            let ids: Vec<DocNodeId> = keys
+                .iter()
+                .filter_map(|k| self.buttons.get(k))
+                .filter(|b| w.doc().contains(b.id))
+                .map(|b| b.id)
+                .collect();
+            if !ids.is_empty() {
+                buttons_after.insert(*host, ids);
+            }
+        }
+
+        let mut parents: HashSet<DocNodeId> = HashSet::new();
+        parents.extend(self.synth_by_parent.keys().copied());
+        parents.extend(affected.iter().copied());
+        for src in sem.structure_parents() {
+            if let Some(id) = self.by_src.get(&src).copied()
+                && w.doc().is_attached(id)
+            {
+                parents.insert(id);
+            }
+        }
+        let mut parent_list: Vec<DocNodeId> = parents.into_iter().collect();
+        parent_list
+            .sort_unstable_by_key(|id| (tree_depth(w.doc(), *id), id.slot(), id.generation()));
+
+        // SN-6 per-owner bound is per scope: existing containers are kept first (up to 64 per
+        // owner, deterministic by doc id); new containers are admitted only while the owner has
+        // room across every parent. The writer owns all resolved plans, so it enforces the
+        // bound for manifest and guest declarations alike.
+        let mut owner_counts: HashMap<Arc<str>, usize> = HashMap::new();
+        let mut allowed_existing: HashSet<SynthKey> = HashSet::new();
+        let mut existing_entries: Vec<(SynthKey, Arc<str>, DocNodeId)> = self
+            .synth
+            .iter()
+            .map(|(k, e)| (*k, Arc::clone(&e.plugin), e.id))
+            .collect();
+        existing_entries.sort_unstable_by_key(|(_, _, id)| (id.slot(), id.generation()));
+        for (key, plugin, _) in existing_entries {
+            let count = owner_counts.entry(plugin).or_default();
+            if *count < MAX_VGROUPS_PER_OWNER {
+                *count += 1;
+                allowed_existing.insert(key);
+            }
+        }
+        let mut limit_refused: u64 = 0;
+
+        for parent in parent_list {
+            if !w.doc().is_attached(parent) {
+                continue;
+            }
+            let Some(parent_src) = w.doc().src_of(parent) else {
+                continue;
+            };
+            let src_list = self
+                .src_children
+                .get(&parent_src)
+                .cloned()
+                .unwrap_or_default();
+            let plans = sem.groups(parent_src);
+
+            // Validate the plans against the mirror's published view (SN-1, SN-4, SN-7).
+            let mut val: Vec<ValPlan> = Vec::new();
+            {
+                let doc = w.doc();
+                let base_depth = synthetic_ancestor_depth(doc, parent);
+                let mut pos_of: HashMap<SrcNodeId, usize> = HashMap::new();
+                for (i, s) in src_list.iter().enumerate() {
+                    pos_of.entry(*s).or_insert(i);
+                }
+                for plan in plans {
+                    if plan.members.len() < 2 {
+                        continue;
+                    }
+                    let mut poss: Vec<usize> = Vec::with_capacity(plan.members.len());
+                    let mut ids: Vec<DocNodeId> = Vec::with_capacity(plan.members.len());
+                    let mut ok = true;
+                    for m in &plan.members {
+                        let (Some(&p), Some(&id)) = (pos_of.get(m), self.by_src.get(m)) else {
+                            ok = false;
+                            break;
+                        };
+                        if !doc.contains(id) {
+                            ok = false;
+                            break;
+                        }
+                        poss.push(p);
+                        ids.push(id);
+                    }
+                    if !ok || poss.windows(2).any(|x| x[1] != x[0] + 1) {
+                        continue;
+                    }
+                    let lo = poss[0];
+                    let hi = poss[poss.len() - 1];
+                    if hi - lo + 1 != poss.len() {
+                        continue;
+                    }
+                    if plan.role == SynthRole::List
+                        && !ids.iter().all(|id| {
+                            doc.node(*id)
+                                .is_some_and(|v| v.cats.intersects(Cat::LIST_ITEM))
+                        })
+                    {
+                        continue;
+                    }
+                    let secret = ids.iter().any(|id| {
+                        doc.subtree(*id).any(|n| {
+                            doc.node(n)
+                                .is_some_and(|v| crate::speakable::node_is_secret(&v))
+                        })
+                    });
+                    if secret {
+                        continue;
+                    }
+                    // Proper nesting only (SN-2); a partial overlap is refused.
+                    let mut overlap = false;
+                    let mut depth_below = 0u8;
+                    for v in &val {
+                        if hi < v.lo || lo > v.hi {
+                            continue;
+                        }
+                        if v.lo == lo && v.hi == hi {
+                            overlap = true;
+                            break;
+                        }
+                        if v.lo <= lo && hi <= v.hi {
+                            depth_below += 1;
+                        } else if !(lo <= v.lo && v.hi <= hi) {
+                            overlap = true;
+                            break;
+                        }
+                    }
+                    let depth = usize::from(base_depth) + usize::from(depth_below) + 1;
+                    if overlap {
+                        continue;
+                    }
+                    if depth > usize::from(MAX_SYNTH_DEPTH) {
+                        limit_refused += 1;
+                        continue;
+                    }
+                    val.push(ValPlan {
+                        plan,
+                        lo,
+                        hi,
+                        member_ids: ids,
+                    });
+                }
+            }
+
+            // A parent whose source list is gone (losing its children) dissolves its levels by
+            // hoisting the members back in place.
+            let desired_keys: HashSet<SynthKey> = val.iter().map(|v| v.plan.key).collect();
+            let existing_keys: Vec<SynthKey> = self
+                .synth_by_parent
+                .get(&parent)
+                .cloned()
+                .unwrap_or_default();
+            let stale_keys: Vec<SynthKey> = existing_keys
+                .iter()
+                .copied()
+                .filter(|k| !desired_keys.contains(k) || !allowed_existing.contains(k))
+                .collect();
+            let had_containers = !existing_keys.is_empty();
+            let mut stale_live = 0usize;
+            for key in &stale_keys {
+                if let Some(e) = self.synth.remove(key) {
+                    stale_live += 1;
+                    if allowed_existing.remove(key)
+                        && let Some(count) = owner_counts.get_mut(&e.plugin)
+                    {
+                        *count = count.saturating_sub(1);
+                    }
+                    if let Some(v) = self.synth_by_parent.get_mut(&e.parent) {
+                        v.retain(|k| k != key);
+                        if v.is_empty() {
+                            self.synth_by_parent.remove(&e.parent);
+                        }
+                    }
+                }
+            }
+            if desired_keys.is_empty() && src_list.is_empty() && had_containers && val.is_empty() {
+                // Flatten the current mirror children around the (now undesired) containers.
+                let mut flat: Vec<ChildSpec> = Vec::new();
+                {
+                    let doc = w.doc();
+                    let mut stack: Vec<DocNodeId> = doc.children(parent).collect::<Vec<_>>();
+                    stack.reverse();
+                    while let Some(c) = stack.pop() {
+                        let synthetic_container = doc
+                            .node(c)
+                            .and_then(|v| v.synth())
+                            .is_some_and(|s| matches!(s.kind, SynthKind::Container { .. }));
+                        if synthetic_container {
+                            let mut kids: Vec<DocNodeId> = doc.children(c).collect();
+                            kids.reverse();
+                            stack.extend(kids);
+                        } else {
+                            flat.push(ChildSpec::Existing(c));
+                        }
+                    }
+                }
+                w.apply(DocOp::SyncChildren {
+                    parent,
+                    desired: flat,
+                })?;
+                touched.insert(parent);
+                break_parents.insert(parent);
+                continue;
+            }
+            if stale_keys.is_empty() && val.is_empty() && !affected.contains(&parent) {
+                continue;
+            }
+
+            // Ensure every kept container exists (create missing, reuse stable ids, update
+            // props) under the SN-6 bound (oldest kept: existing containers first).
+            let live_synth = w.doc().synth_nodes() as usize;
+            let remaining_existing = live_synth.saturating_sub(stale_live);
+            let mut budget = MAX_SYNTH_NODES.saturating_sub(remaining_existing);
+            let mut kept: Vec<ValPlan> = Vec::new();
+            let mut container_ids: HashMap<SynthKey, DocNodeId> = HashMap::new();
+            for vp in val {
+                let key = vp.plan.key;
+                let existing = self.synth.get(&key).cloned();
+                if let Some(entry) = existing {
+                    let reusable = {
+                        let doc = w.doc();
+                        doc.contains(entry.id)
+                            && (doc.is_attached(entry.id)
+                                || (entry.parent == parent && doc.is_attached(parent)))
+                    };
+                    if reusable {
+                        if entry.parent != parent {
+                            if let Some(list) = self.synth_by_parent.get_mut(&entry.parent) {
+                                list.retain(|k| *k != key);
+                                if list.is_empty() {
+                                    self.synth_by_parent.remove(&entry.parent);
+                                }
+                            }
+                            self.synth_by_parent.entry(parent).or_default().push(key);
+                            if let Some(e) = self.synth.get_mut(&key) {
+                                e.parent = parent;
+                            }
+                        }
+                        self.update_container(w, &vp.plan)?;
+                        if let Some(e) = self.synth.get_mut(&key) {
+                            e.members.clone_from(&vp.member_ids);
+                        }
+                        container_ids.insert(key, entry.id);
+                        kept.push(vp);
+                        continue;
+                    }
+                    if let Some(e) = self.synth.remove(&key) {
+                        if allowed_existing.remove(&key)
+                            && let Some(count) = owner_counts.get_mut(&e.plugin)
+                        {
+                            *count = count.saturating_sub(1);
+                        }
+                        if let Some(list) = self.synth_by_parent.get_mut(&e.parent) {
+                            list.retain(|k| *k != key);
+                            if list.is_empty() {
+                                self.synth_by_parent.remove(&e.parent);
+                            }
+                        }
+                    }
+                }
+                let owner_count = owner_counts.get(&vp.plan.plugin).copied().unwrap_or(0);
+                if owner_count >= MAX_VGROUPS_PER_OWNER {
+                    limit_refused = limit_refused.saturating_add(1);
+                    continue;
+                }
+                if budget == 0 {
+                    limit_refused = limit_refused.saturating_add(1);
+                    continue;
+                }
+                if let Some(id) = self.create_container(w, parent, &vp.plan, out, touched)? {
+                    budget -= 1;
+                    *owner_counts.entry(Arc::clone(&vp.plan.plugin)).or_default() += 1;
+                    container_ids.insert(key, id);
+                    if let Some(e) = self.synth.get_mut(&key) {
+                        e.members.clone_from(&vp.member_ids);
+                    }
+                    kept.push(vp);
+                }
+            }
+
+            // Nesting parent of each kept plan (strict containment, recomputed after filtering).
+            let mut plan_parent: Vec<Option<usize>> = vec![None; kept.len()];
+            for i in 0..kept.len() {
+                let (lo, hi) = (kept[i].lo, kept[i].hi);
+                let mut best: Option<(usize, usize)> = None;
+                for (j, v) in kept.iter().enumerate() {
+                    if i == j {
+                        continue;
+                    }
+                    if v.lo <= lo && hi <= v.hi && !(v.lo == lo && v.hi == hi) {
+                        let span = v.hi - v.lo;
+                        if best.is_none_or(|(s, _)| span < s) {
+                            best = Some((span, j));
+                        }
+                    }
+                }
+                plan_parent[i] = best.map(|(_, j)| j);
+            }
+
+            let children_docs: Vec<Option<DocNodeId>> = src_list
+                .iter()
+                .map(|s| {
+                    self.by_src
+                        .get(s)
+                        .copied()
+                        .filter(|id| w.doc().contains(*id))
+                })
+                .collect();
+
+            let mut desired: Vec<ChildSpec> = Vec::new();
+            let mut container_syncs: Vec<(usize, Vec<ChildSpec>)> = Vec::new();
+            if !children_docs.is_empty() {
+                compose_synth_children(
+                    0,
+                    children_docs.len() - 1,
+                    None,
+                    &kept,
+                    &plan_parent,
+                    &children_docs,
+                    &container_ids,
+                    &buttons_after,
+                    &mut desired,
+                    &mut container_syncs,
+                );
+            }
+            // The ordinary child-list sync of this batch may have detached a kept container
+            // (its members were hoisted to the parent first): re-attach it so its own children
+            // can be synced below, before the final parent sync places it in the run.
+            for vp in &kept {
+                let cid = container_ids[&vp.plan.key];
+                if w.doc().contains(cid) && !w.doc().is_attached(cid) {
+                    w.apply(DocOp::AttachSubtree {
+                        id: cid,
+                        parent,
+                        before: None,
+                    })?;
+                    touched.insert(cid);
+                }
+            }
+            // Fill and nest the containers deepest first, before the parent sync detaches the
+            // containers they replace: a member moving out of a dissolved container and a
+            // nested container moving under its new parent are still attached when moved.
+            for (pi, kids) in container_syncs.into_iter().rev() {
+                let cid = container_ids[&kept[pi].plan.key];
+                w.apply(DocOp::SyncChildren {
+                    parent: cid,
+                    desired: kids,
+                })?;
+                touched.insert(cid);
+                break_parents.insert(cid);
+            }
+            w.apply(DocOp::SyncChildren { parent, desired })?;
+            touched.insert(parent);
+            break_parents.insert(parent);
+            for vp in &kept {
+                if let Some(e) = self.synth.get_mut(&vp.plan.key) {
+                    e.members.clone_from(&vp.member_ids);
+                }
+            }
+        }
+        if limit_refused > 0 {
+            self.stats.structure_limit = self.stats.structure_limit.saturating_add(limit_refused);
+            sem.note_structure_limit(limit_refused);
+        }
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)] // one flat update site; grouping the three accumulators would only rename them
     fn update_known(
         w: &mut DocWriter,
         id: DocNodeId,
         n: &SrcNode,
         sem: Option<&Arc<SemEntry>>,
+        sensitive_app: bool,
         out: &mut BatchOutcome,
         touched: &mut HashSet<DocNodeId>,
         break_parents: &mut HashSet<DocNodeId>,
@@ -836,7 +2308,7 @@ impl Translator {
         };
         let nested = n.model_role(sem.map(|e| &**e)) == SemRole::DocumentWeb
             && doc.parent(id).is_some_and(|p| Self::nested_doc(doc, p));
-        let spec = spec_of(n, nested, sem.cloned());
+        let spec = spec_of_x5(n, nested, sem, sensitive_app);
         let keep_breaks = cur.flags.0 & (NodeFlags::BREAK_BEFORE.0 | NodeFlags::CELL_SEP.0);
         let new_flags = NodeFlags(without_breaks(spec.flags).0 | keep_breaks);
         let mut patch = PropsPatch::default();
@@ -864,11 +2336,38 @@ impl Translator {
             any = true;
         }
         let old_local = cur.data.and_then(|m| m.local);
-        let meta_same = cur
-            .data
-            .is_some_and(|m| m.src == Some(n.id) && m.local == n.local && m.sem.as_ref() == sem);
+        let meta_same = cur.data.is_some_and(|m| {
+            m.src == Some(n.id)
+                && m.local == n.local
+                && m.sem.as_ref() == spec.data.as_ref().and_then(|d| d.sem.as_ref())
+                && m.observed_name == n.name
+        });
         if !meta_same {
-            patch.data = Some(spec.data.clone());
+            // The node keeps the input policy and list extent it has: the stage re-resolves
+            // them in their own passes.
+            let keep_policy = cur.data.and_then(|m| m.policy.clone());
+            let keep_extent = cur.data.and_then(|m| m.extent.clone());
+            let keep_vacts = cur.data.and_then(|m| m.vacts.clone());
+            let keep_synth = cur.data.and_then(|m| m.synth.clone());
+            patch.data = Some(
+                match (&spec.data, keep_policy, keep_extent, keep_vacts, keep_synth) {
+                    (Some(d), p, e, v, s) => Some(Arc::new(NodeData {
+                        policy: p,
+                        extent: e,
+                        vacts: v,
+                        synth: s,
+                        ..(**d).clone()
+                    })),
+                    (None, None, None, None, None) => None,
+                    (None, p, e, v, s) => Some(Arc::new(NodeData {
+                        policy: p,
+                        extent: e,
+                        vacts: v,
+                        synth: s,
+                        ..NodeData::default()
+                    })),
+                },
+            );
             any = true;
         }
         let cur_text = cur.text;
@@ -897,6 +2396,205 @@ impl Translator {
         Ok(())
     }
 
+    /// Map the stage's virtual actions to the mirror: every `Sub` target is a `SrcNodeId`; it
+    /// becomes a mirror node key only when it lies in the host's attached subtree (depth <= 8)
+    /// and is not secret. An action with an invalid target is dropped (VS-5/VS-6).
+    fn resolve_vacts(
+        doc: &WebDoc,
+        host: DocNodeId,
+        v: &Arc<gorca_model::VActs>,
+        by_src: &HashMap<SrcNodeId, DocNodeId>,
+    ) -> gorca_model::VActs {
+        let in_subtree = |id: DocNodeId| -> bool {
+            if id == host {
+                return false;
+            }
+            let mut cur = Some(id);
+            let mut depth = 0u8;
+            while let Some(x) = cur {
+                if x == host {
+                    return (1..=8).contains(&depth);
+                }
+                if depth >= 8 {
+                    return false;
+                }
+                depth += 1;
+                cur = doc.parent(x);
+            }
+            false
+        };
+        let ok_node = |id: DocNodeId| -> Option<u64> {
+            let view = doc.node(id)?;
+            if crate::speakable::node_is_secret(&view) || !in_subtree(id) {
+                return None;
+            }
+            Some(id.to_u64())
+        };
+        let map_target = |t: gorca_model::VActTarget| -> Option<gorca_model::VActTarget> {
+            match t {
+                gorca_model::VActTarget::Sub(s) => {
+                    let id = *by_src.get(&SrcNodeId(s))?;
+                    Some(gorca_model::VActTarget::Sub(ok_node(id)?))
+                }
+                other @ (gorca_model::VActTarget::Host
+                | gorca_model::VActTarget::SubMatch(_)
+                | gorca_model::VActTarget::Awaited) => Some(other),
+            }
+        };
+        let mut actions = Vec::new();
+        for a in &v.actions {
+            let owner = std::sync::Arc::clone(&a.owner.id);
+            let mut b = a.clone();
+            let mut ok = true;
+            for step in &mut b.steps {
+                let r = match step {
+                    gorca_model::VActStep::Invoke(t, _)
+                    | gorca_model::VActStep::Focus(t)
+                    | gorca_model::VActStep::ScrollIntoView(t)
+                    | gorca_model::VActStep::Cursor(t) => map_target(*t).map(|x| *t = x),
+                    gorca_model::VActStep::Pointer(p) => map_target(p.target)
+                        .map(|x| p.target = x)
+                        .and_then(|()| match p.aim {
+                            gorca_model::VActAim::Outside(t) => map_target(t).map(|x| {
+                                p.aim = gorca_model::VActAim::Outside(x);
+                            }),
+                            gorca_model::VActAim::Centre | gorca_model::VActAim::At { .. } => {
+                                Some(())
+                            }
+                        }),
+                    gorca_model::VActStep::Hover(h) => map_target(h.target)
+                        .map(|x| h.target = x)
+                        .and_then(|()| match h.aim {
+                            gorca_model::VActAim::Outside(t) => map_target(t).map(|x| {
+                                h.aim = gorca_model::VActAim::Outside(x);
+                            }),
+                            gorca_model::VActAim::Centre | gorca_model::VActAim::At { .. } => {
+                                Some(())
+                            }
+                        }),
+                    gorca_model::VActStep::Keys(_) => Some(()),
+                    gorca_model::VActStep::Await(a) => v.selector(&owner, a.selector).map(|_| ()),
+                };
+                if r.is_none() {
+                    ok = false;
+                    break;
+                }
+            }
+            if ok {
+                actions.push(b);
+            }
+        }
+        gorca_model::VActs {
+            actions,
+            selectors: v.selectors.clone(),
+        }
+    }
+
+    /// Make the node's virtual actions `want` (ADR-0028). Not a content change: nothing is marked
+    /// touched; the hint is composed from the node's data when next presented.
+    fn patch_vacts(
+        w: &mut DocWriter,
+        id: DocNodeId,
+        want: Option<Arc<gorca_model::VActs>>,
+    ) -> Result<(), DocError> {
+        let Some(data) = w.doc().node(id).and_then(|v| v.data) else {
+            return Ok(());
+        };
+        if data.vacts == want {
+            return Ok(());
+        }
+        let patched = NodeData {
+            vacts: want,
+            ..data.clone()
+        };
+        let patch = PropsPatch {
+            data: Some(Some(Arc::new(patched))),
+            ..PropsPatch::default()
+        };
+        w.apply(DocOp::SetProps { id, patch })?;
+        Ok(())
+    }
+
+    /// Make the node's input policy `want` (ADR-0032). A node whose policy already equals it is
+    /// left alone.
+    fn patch_policy(
+        w: &mut DocWriter,
+        id: DocNodeId,
+        want: Option<Arc<gorca_model::NodePolicy>>,
+    ) -> Result<bool, DocError> {
+        let Some(data) = w.doc().node(id).and_then(|v| v.data) else {
+            return Ok(false);
+        };
+        if data.policy == want {
+            return Ok(false);
+        }
+        let patched = NodeData {
+            policy: want,
+            ..data.clone()
+        };
+        let patch = PropsPatch {
+            data: Some(Some(Arc::new(patched))),
+            ..PropsPatch::default()
+        };
+        w.apply(DocOp::SetProps { id, patch })?;
+        Ok(true)
+    }
+
+    /// Make the node's list extent `want` (ADR-0030 RL-2). The churn suspicion (RL-3) the
+    /// document actor set is kept: only the plugin's open-ended claim comes from the bridge.
+    fn patch_extent(
+        w: &mut DocWriter,
+        id: DocNodeId,
+        want: Option<Arc<gorca_model::NodeExtent>>,
+    ) -> Result<(), DocError> {
+        let Some(data) = w.doc().node(id).and_then(|v| v.data) else {
+            return Ok(());
+        };
+        let suspect = data.extent.as_ref().is_some_and(|e| e.suspect);
+        let open_ended = want.and_then(|e| e.open_ended.clone());
+        let merged = gorca_model::NodeExtent {
+            open_ended,
+            suspect,
+        };
+        let next = (!merged.is_empty()).then(|| Arc::new(merged));
+        if data.extent == next {
+            return Ok(());
+        }
+        let patched = NodeData {
+            extent: next,
+            ..data.clone()
+        };
+        let patch = PropsPatch {
+            data: Some(Some(Arc::new(patched))),
+            ..PropsPatch::default()
+        };
+        w.apply(DocOp::SetProps { id, patch })?;
+        Ok(())
+    }
+
+    /// Mark a list suspect (ADR-0030 RL-3): keep the plugin open-ended claim, set the churn
+    /// suspicion bit. A node without a claim gets one.
+    fn mark_suspect(w: &mut DocWriter, id: DocNodeId) -> Result<(), DocError> {
+        let Some(data) = w.doc().node(id).and_then(|v| v.data) else {
+            return Ok(());
+        };
+        let mut extent = data.extent.as_deref().cloned().unwrap_or_default();
+        if extent.suspect {
+            return Ok(());
+        }
+        extent.suspect = true;
+        let patched = NodeData {
+            extent: Some(Arc::new(extent)),
+            ..data.clone()
+        };
+        let patch = PropsPatch {
+            data: Some(Some(Arc::new(patched))),
+            ..PropsPatch::default()
+        };
+        w.apply(DocOp::SetProps { id, patch })?;
+        Ok(())
+    }
+
     /// Replace the fused entry in the node's data and re-derive what follows from it: the role,
     /// the heading level and the structural flags, which the browse categories (headings,
     /// landmarks, lists, articles, ...) are a pure function of (DM-4). An add-on fact that changes
@@ -908,6 +2606,7 @@ impl Translator {
         id: DocNodeId,
         e: Arc<SemEntry>,
         break_parents: &mut HashSet<DocNodeId>,
+        touched: &mut HashSet<DocNodeId>,
     ) -> Result<(), DocError> {
         let doc = w.doc();
         let Some(view) = doc.node(id) else {
@@ -954,6 +2653,18 @@ impl Translator {
             }
             patch.flags = Some(flags);
             any = true;
+        }
+        // A later fact (a plugin name, or its retraction) reaches the mirror's name too. Both
+        // sides are capped the same way, so an over-long name is not patched again and again.
+        let want_name = fused_name(None, Some(&e));
+        if view.name != want_name.as_deref() {
+            patch.name = Some(want_name);
+            any = true;
+            // A node that was only its name (or had none) may need, or lose, its anchor.
+            touched.insert(id);
+        }
+        if patch.role.is_some() {
+            touched.insert(id);
         }
         if data.sem.as_ref() != Some(&e) {
             let patched = NodeData {
@@ -1035,14 +2746,13 @@ impl Translator {
 
     /// FT-6: give a control with no text a place in its line, take the marker away again when
     /// the control gains text. Looks at the touched nodes and a few ancestors.
-    fn markers(w: &mut DocWriter, touched: &HashSet<DocNodeId>) -> Result<(), DocError> {
+    fn markers(&mut self, w: &mut DocWriter, touched: &HashSet<DocNodeId>) -> Result<(), DocError> {
         let mut cands: HashSet<DocNodeId> = HashSet::new();
         {
             let doc = w.doc();
             for t in touched {
                 let mut cur = Some(*t);
-                for _ in 0..4 {
-                    let Some(id) = cur else { break };
+                while let Some(id) = cur {
                     if !cands.insert(id) {
                         break;
                     }
@@ -1071,30 +2781,60 @@ impl Translator {
         for (_, id) in order {
             let op = {
                 let doc = w.doc();
-                let Some(v) = doc.node(id) else { continue };
-                if !marker_role(v.role) || v.flags.contains(NodeFlags::HIDDEN) {
-                    continue;
-                }
-                let Some((s, e)) = doc.subtree_text_range(id) else {
+                let Some(v) = doc.node(id) else {
+                    self.anchored.remove(&id);
                     continue;
                 };
-                let own = doc.own_len(id).unwrap_or(0);
-                // MI-1: what the descendants contribute counts only if a user could land on it:
-                // a line break or white space (a block icon such as a canvas) is no anchor.
-                let mut after_own = String::new();
-                doc.read_text(s.saturating_add(own), e, &mut after_own);
-                let descendants = after_own.chars().filter(|c| !c.is_whitespace()).count();
-                let has_marker = v.text == Some("\u{FFFC}");
-                let own_text_empty = v.text.is_none_or(str::is_empty);
-                if descendants == 0 && own_text_empty {
-                    DocOp::SetText {
-                        id,
-                        text: Some(Arc::from("\u{FFFC}")),
-                    }
-                } else if descendants > 0 && has_marker {
-                    DocOp::SetText { id, text: None }
-                } else {
+                // A synthetic container has no text of its own (SN-3): no anchor, no marker.
+                if v.synth()
+                    .is_some_and(|s| matches!(s.kind, SynthKind::Container { .. }))
+                {
                     continue;
+                }
+                let ours = self.anchored.contains(&id);
+                let is_marker_role = marker_role(v.role);
+                let qualifies = !v.flags.contains(NodeFlags::HIDDEN)
+                    && (is_marker_role
+                        || (name_only_role(v.role, v.name) && !inside_unrendered(doc, id)));
+                if qualifies {
+                    // A leaf that already has its anchor stays as it is.
+                    if ours && v.text == Some("\u{FFFC}") && doc.first_child(id).is_none() {
+                        continue;
+                    }
+                    let Some((s, e)) = doc.subtree_text_range(id) else {
+                        continue;
+                    };
+                    let own = doc.own_len(id).unwrap_or(0);
+                    // MI-1: what the descendants contribute counts only if a user could land on
+                    // it: a line break or white space (a block icon such as a canvas) is no
+                    // anchor. Read in small pieces: a named landmark over a big page stops at
+                    // the first word.
+                    let descendants = has_visible_text(doc, s.saturating_add(own), e);
+                    let has_marker = v.text == Some("\u{FFFC}");
+                    let own_text_empty = v.text.is_none_or(str::is_empty);
+                    if !descendants && own_text_empty {
+                        if !is_marker_role {
+                            self.anchored.insert(id);
+                        }
+                        DocOp::SetText {
+                            id,
+                            text: Some(Arc::from("\u{FFFC}")),
+                        }
+                    } else if descendants && has_marker && (is_marker_role || ours) {
+                        self.anchored.remove(&id);
+                        DocOp::SetText { id, text: None }
+                    } else {
+                        continue;
+                    }
+                } else {
+                    // The name went away, the role changed, the node is hidden or now sits where
+                    // NVDA renders no children: an anchor we made goes with it.
+                    self.anchored.remove(&id);
+                    if ours && v.text == Some("\u{FFFC}") {
+                        DocOp::SetText { id, text: None }
+                    } else {
+                        continue;
+                    }
                 }
             };
             w.apply(op)?;
@@ -1112,14 +2852,34 @@ impl Translator {
             let doc = w.doc();
             for r in &roots {
                 for id in doc.subtree(*r) {
+                    self.anchored.remove(&id);
+                    let synth_key = doc.node(id).and_then(|v| v.synth()).map(|s| s.key);
                     if let Some(m) = doc.node(id).and_then(|v| v.data) {
-                        if let Some(s) = m.src
-                            && self.by_src.get(&s) == Some(&id)
-                        {
-                            self.by_src.remove(&s);
+                        if let Some(s) = m.src {
+                            if self.by_src.get(&s) == Some(&id) {
+                                self.by_src.remove(&s);
+                            }
+                            self.src_children.remove(&s);
                         }
                         if let Some(l) = m.local {
                             out.join_del.push(l);
+                        }
+                    }
+                    if let Some(key) = synth_key {
+                        if let Some(e) = self.synth.remove(&key) {
+                            if let Some(v) = self.synth_by_parent.get_mut(&e.parent) {
+                                v.retain(|k| *k != key);
+                                if v.is_empty() {
+                                    self.synth_by_parent.remove(&e.parent);
+                                }
+                            }
+                        } else if let Some(b) = self.buttons.remove(&key)
+                            && let Some(v) = self.buttons_by_host.get_mut(&b.host)
+                        {
+                            v.retain(|k| *k != key);
+                            if v.is_empty() {
+                                self.buttons_by_host.remove(&b.host);
+                            }
                         }
                     }
                 }
@@ -1443,6 +3203,144 @@ mod tests {
         .unwrap();
         w.publish();
         r.with(|d| assert_eq!(d.text_in(0, d.text_len()), "OK"));
+    }
+
+    fn named(mut x: SrcNode, name: &str) -> SrcNode {
+        x.name = Some(Arc::from(name));
+        x
+    }
+
+    /// A node with a name and no content presents its name (an anchor the cursor and quick
+    /// navigation can land on); one with content of its own does not get a second copy.
+    #[test]
+    fn a_named_node_without_content_gets_an_anchor_whatever_its_role() {
+        let (mut w, r) = channel(1);
+        let mut t = Translator::new();
+        t.apply(
+            &mut w,
+            vec![
+                DocDelta::Reset {
+                    root: SrcNodeId(1),
+                    nav_id: 1,
+                },
+                DocDelta::Upsert(vec![
+                    n(1, Role::DocumentWeb),
+                    with_display(named(n(2, Role::ListItem), "Alice, 10:42, hello"), "block"),
+                    with_display(named(n(3, Role::Panel), "Bob, 10:43, hi"), "block"),
+                    with_display(named(n(4, Role::Link), "Reply"), "inline"),
+                    txt(5, "Reply"),
+                    with_display(n(6, Role::ListItem), "block"),
+                ]),
+                list(1, &[2, 3, 4, 6]),
+                list(4, &[5]),
+                DocDelta::Settled { batch: 1 },
+            ],
+        )
+        .unwrap();
+        w.publish();
+        r.with(|d| {
+            // Two named empties and the unnamed empty item (no anchor); the named link has text.
+            assert_eq!(d.text_in(0, d.text_len()), "\n\u{FFFC}\n\u{FFFC}\nReply\n");
+        });
+        // The item gains content: the anchor goes away.
+        t.apply(
+            &mut w,
+            vec![
+                DocDelta::Upsert(vec![txt(7, "Alice: hello")]),
+                list(2, &[7]),
+                DocDelta::Settled { batch: 2 },
+            ],
+        )
+        .unwrap();
+        w.publish();
+        r.with(|d| {
+            let text = d.text_in(0, d.text_len());
+            assert_eq!(text, "\nAlice: hello\n\u{FFFC}\nReply\n");
+        });
+    }
+
+    struct Fixed(HashMap<SrcNodeId, Arc<SemEntry>>);
+
+    impl SemLookup for Fixed {
+        fn sem(&self, src: SrcNodeId) -> Option<Arc<SemEntry>> {
+            self.0.get(&src).cloned()
+        }
+    }
+
+    fn entry_named(name: Option<&str>) -> Arc<SemEntry> {
+        let mut e = SemEntry::default();
+        e.sem.role = SemRole::Button;
+        e.name = name.map(Arc::from);
+        Arc::new(e)
+    }
+
+    /// A plugin name reaches the mirror, and its retraction takes it away again; an over-long
+    /// name is capped once and not patched again.
+    #[test]
+    fn a_retracted_plugin_name_leaves_the_mirror() {
+        let (mut w, r) = channel(1);
+        let mut t = Translator::new();
+        let batch = vec![
+            DocDelta::Reset {
+                root: SrcNodeId(1),
+                nav_id: 1,
+            },
+            DocDelta::Upsert(vec![n(1, Role::DocumentWeb), n(2, Role::Button)]),
+            list(1, &[2]),
+            DocDelta::Settled { batch: 1 },
+        ];
+        let name_of = |r: &gorca_doc::web::DocRead| {
+            r.with(|d| {
+                d.preorder()
+                    .filter_map(|id| d.node(id))
+                    .find(|v| v.role == SemRole::Button)
+                    .map(|v| v.name.map(str::to_owned))
+            })
+        };
+        let with = |e: Arc<SemEntry>| Fixed(HashMap::from([(SrcNodeId(2), e)]));
+        t.apply_fused(&mut w, batch, &with(entry_named(Some("Plugin"))), &[])
+            .unwrap();
+        w.publish();
+        assert_eq!(name_of(&r), Some(Some("Plugin".to_owned())));
+        let o = t
+            .apply_fused(
+                &mut w,
+                vec![DocDelta::Settled { batch: 2 }],
+                &with(entry_named(None)),
+                &[SrcNodeId(2)],
+            )
+            .unwrap();
+        w.publish();
+        assert_eq!(name_of(&r), Some(None), "retracted: {o:?}");
+        // An over-long name is capped; the same entry again changes nothing.
+        let long = "x".repeat(gorca_doc_source_api::limits::MAX_NAME_BYTES + 50);
+        let lookup = with(entry_named(Some(&long)));
+        t.apply_fused(
+            &mut w,
+            vec![DocDelta::Settled { batch: 3 }],
+            &lookup,
+            &[SrcNodeId(2)],
+        )
+        .unwrap();
+        w.publish();
+        let again = t
+            .apply_fused(
+                &mut w,
+                vec![DocDelta::Settled { batch: 4 }],
+                &lookup,
+                &[SrcNodeId(2)],
+            )
+            .unwrap();
+        assert!(again.touched.is_empty(), "re-patched: {again:?}");
+        r.with(|d| {
+            let len = d
+                .preorder()
+                .filter_map(|id| d.node(id))
+                .find(|v| v.role == SemRole::Button)
+                .and_then(|v| v.name.map(str::len))
+                .unwrap();
+            assert!(len <= gorca_doc_source_api::limits::MAX_NAME_BYTES);
+        });
     }
 
     #[test]
@@ -2013,5 +3911,815 @@ mod tests {
         assert_eq!(d.prev(h8, Cat::HEADING), Some(h7));
         assert_eq!(d.next(h2, Cat::HEADING_1), Some(h8));
         assert_eq!(d.first_of(Cat::HEADING_1), Some(h8));
+    }
+
+    // ---- review probes (2026-10-27 browse name-only / fused names) ----------------------------
+
+    fn review_build(t: &mut Translator, w: &mut gorca_doc::web::DocWriter, batch: Vec<DocDelta>) {
+        t.apply(w, batch).unwrap();
+        w.publish();
+    }
+
+    /// RV-2: text that arrives later on a node deeper than the 4-ancestor marker walk under a
+    /// named, empty dialog leaves the dialog's U+FFFC anchor behind.
+    #[test]
+    fn review_probe_deep_content_removes_the_name_only_anchor() {
+        let (mut w, r) = channel(1);
+        let mut t = Translator::new();
+        let mut leaf = n(8, Role::StaticText);
+        leaf.local = None;
+        review_build(
+            &mut t,
+            &mut w,
+            vec![
+                DocDelta::Reset {
+                    root: SrcNodeId(1),
+                    nav_id: 1,
+                },
+                DocDelta::Upsert(vec![
+                    n(1, Role::DocumentWeb),
+                    with_display(named(n(2, Role::Dialog), "Settings"), "block"),
+                    with_display(n(3, Role::Panel), "block"),
+                    with_display(n(4, Role::Panel), "block"),
+                    with_display(n(5, Role::Panel), "block"),
+                    with_display(n(6, Role::Panel), "block"),
+                    with_display(n(7, Role::Panel), "block"),
+                    leaf,
+                ]),
+                list(1, &[2]),
+                list(2, &[3]),
+                list(3, &[4]),
+                list(4, &[5]),
+                list(5, &[6]),
+                list(6, &[7]),
+                list(7, &[8]),
+                DocDelta::Settled { batch: 1 },
+            ],
+        );
+        r.with(|d| assert!(d.text_in(0, d.text_len()).contains("\u{FFFC}")));
+        // The body text renders later, five wrappers deep.
+        review_build(
+            &mut t,
+            &mut w,
+            vec![
+                DocDelta::Upsert(vec![txt(8, "Dark theme")]),
+                DocDelta::Settled { batch: 2 },
+            ],
+        );
+        r.with(|d| {
+            let text = d.text_in(0, d.text_len());
+            assert!(text.contains("Dark theme"), "{text:?}");
+            assert!(!text.contains("\u{FFFC}"), "stale anchor: {text:?}");
+        });
+    }
+
+    /// RV-3: a name that goes away leaves its anchor (disclosed by the implementer).
+    #[test]
+    fn review_probe_cleared_name_removes_the_anchor() {
+        let (mut w, r) = channel(1);
+        let mut t = Translator::new();
+        review_build(
+            &mut t,
+            &mut w,
+            vec![
+                DocDelta::Reset {
+                    root: SrcNodeId(1),
+                    nav_id: 1,
+                },
+                DocDelta::Upsert(vec![
+                    n(1, Role::DocumentWeb),
+                    with_display(named(n(2, Role::ListItem), "Alice"), "block"),
+                ]),
+                list(1, &[2]),
+                DocDelta::Settled { batch: 1 },
+            ],
+        );
+        review_build(
+            &mut t,
+            &mut w,
+            vec![
+                DocDelta::Upsert(vec![with_display(n(2, Role::ListItem), "block")]),
+                DocDelta::Settled { batch: 2 },
+            ],
+        );
+        r.with(|d| {
+            let text = d.text_in(0, d.text_len());
+            assert!(!text.contains("\u{FFFC}"), "stale anchor: {text:?}");
+        });
+    }
+
+    /// RV-1: the options of a collapsed Firefox `<select>` (combo box > menu > menu item, named,
+    /// no text) get anchors and become browse lines; NVDA never renders combo box children
+    /// (gecko_ia2.cpp renderChildren = false for ROLE_SYSTEM_COMBOBOX).
+    #[test]
+    fn review_probe_collapsed_select_options_get_no_anchor() {
+        let (mut w, r) = channel(1);
+        let mut t = Translator::new();
+        let mut cb = with_display(named(n(2, Role::ComboBox), "Country"), "inline-block");
+        cb.text = None;
+        review_build(
+            &mut t,
+            &mut w,
+            vec![
+                DocDelta::Reset {
+                    root: SrcNodeId(1),
+                    nav_id: 1,
+                },
+                DocDelta::Upsert(vec![
+                    n(1, Role::DocumentWeb),
+                    cb,
+                    n(3, Role::Menu),
+                    named(n(4, Role::MenuItem), "Germany"),
+                    named(n(5, Role::MenuItem), "France"),
+                ]),
+                list(1, &[2]),
+                list(2, &[3]),
+                list(3, &[4, 5]),
+                DocDelta::Settled { batch: 1 },
+            ],
+        );
+        r.with(|d| {
+            let opts: Vec<_> = d
+                .preorder()
+                .filter_map(|id| d.node(id))
+                .filter(|v| v.role == SemRole::MenuItem)
+                .map(|v| v.text.map(str::to_owned))
+                .collect();
+            assert!(opts.iter().all(Option::is_none), "option anchors: {opts:?}");
+        });
+    }
+
+    /// RV-7 (timing, not a gate): a chat of N aria-label-only messages, built in one batch.
+    #[test]
+    #[ignore = "review timing probe"]
+    fn review_probe_many_name_only_items_build_cost() {
+        // The same N list items: named and empty (anchored), unnamed and empty, and each with a
+        // real text child (what a page with content costs).
+        for (label, mode) in [
+            ("named-empty", 1u8),
+            ("unnamed-empty", 0),
+            ("text-child", 2),
+        ] {
+            for count in [2_000u64, 10_000, 40_000] {
+                let (mut w, _r) = channel(1);
+                let mut t = Translator::new();
+                let mut nodes = vec![
+                    n(1, Role::DocumentWeb),
+                    with_display(n(2, Role::List), "block"),
+                ];
+                let kids: Vec<u64> = (0..count).map(|i| 10 + i * 2).collect();
+                let mut lists = Vec::new();
+                for &k in &kids {
+                    let li = with_display(n(k, Role::ListItem), "block");
+                    nodes.push(if mode == 1 {
+                        named(li, "Alice, 10:42, hello there")
+                    } else {
+                        li
+                    });
+                    if mode == 2 {
+                        nodes.push(txt(k + 1, "Alice, 10:42, hello there"));
+                        lists.push(list(k, &[k + 1]));
+                    }
+                }
+                let mut batch = vec![
+                    DocDelta::Reset {
+                        root: SrcNodeId(1),
+                        nav_id: 1,
+                    },
+                    DocDelta::Upsert(nodes),
+                    list(1, &[2]),
+                    list(2, &kids),
+                ];
+                batch.extend(lists);
+                batch.push(DocDelta::Settled { batch: 1 });
+                let t0 = std::time::Instant::now();
+                review_build(&mut t, &mut w, batch);
+                eprintln!("REVIEW build {label} {count}: {:?}", t0.elapsed());
+            }
+        }
+    }
+    // ---- RL-3 churn attribution (ADR-0030 LP-c) -------------------------------------------
+
+    fn churn_base3() -> Vec<DocDelta> {
+        vec![
+            DocDelta::Reset {
+                root: SrcNodeId(1),
+                nav_id: 1,
+            },
+            DocDelta::Upsert(vec![
+                with_display(n(1, Role::DocumentWeb), "block"),
+                with_display(n(2, Role::List), "block"),
+                with_display(n(3, Role::ListItem), "block"),
+                txt(4, "a"),
+                with_display(n(5, Role::ListItem), "block"),
+                txt(6, "b"),
+                with_display(n(7, Role::ListItem), "block"),
+                txt(8, "c"),
+                // A sibling outside the list, for the focus-attribution control.
+                with_display(n(9, Role::Paragraph), "block"),
+            ]),
+            list(1, &[2, 9]),
+            list(2, &[3, 5, 7]),
+            list(3, &[4]),
+            list(5, &[6]),
+            list(7, &[8]),
+            DocDelta::Settled { batch: 1 },
+        ]
+    }
+
+    fn churn_append(id: u64, text: &str, kids: &[u64]) -> Vec<DocDelta> {
+        vec![
+            DocDelta::Upsert(vec![
+                with_display(n(id, Role::ListItem), "block"),
+                txt(id + 1, text),
+            ]),
+            list(2, kids),
+            list(id, &[id + 1]),
+            DocDelta::Settled { batch: 2 },
+        ]
+    }
+
+    fn extent_suspect(w: &mut DocWriter, id: DocNodeId) -> bool {
+        w.doc()
+            .node(id)
+            .and_then(|v| v.data)
+            .and_then(|m| m.extent.as_deref())
+            .is_some_and(|e| e.suspect)
+    }
+
+    #[test]
+    fn a_scroll_attributed_end_churn_marks_the_list_suspect() {
+        let (mut w, _r) = channel(1);
+        let mut t = Translator::new();
+        t.apply(&mut w, churn_base3()).unwrap();
+        let list_id = t.id_of(SrcNodeId(2)).unwrap();
+        assert!(!extent_suspect(&mut w, list_id));
+        t.set_churn_gate(true, None);
+        t.apply(&mut w, churn_append(10, "d", &[3, 5, 7, 10]))
+            .unwrap();
+        assert!(
+            extent_suspect(&mut w, list_id),
+            "an appended member within a scroll window marks the list suspect"
+        );
+    }
+
+    #[test]
+    fn a_churn_without_a_scroll_or_focus_move_is_not_suspect() {
+        let (mut w, _r) = channel(1);
+        let mut t = Translator::new();
+        t.apply(&mut w, churn_base3()).unwrap();
+        let list_id = t.id_of(SrcNodeId(2)).unwrap();
+        t.apply(&mut w, churn_append(10, "d", &[3, 5, 7, 10]))
+            .unwrap();
+        assert!(
+            !extent_suspect(&mut w, list_id),
+            "an idle append is a static edit, not a virtual-list slide"
+        );
+    }
+
+    #[test]
+    fn a_focus_move_inside_the_list_attributes_churn_but_outside_does_not() {
+        // Focus outside the list (its sibling paragraph): not attributed.
+        let (mut w, _r) = channel(1);
+        let mut t = Translator::new();
+        t.apply(&mut w, churn_base3()).unwrap();
+        let list_id = t.id_of(SrcNodeId(2)).unwrap();
+        let outside = t.id_of(SrcNodeId(9)).unwrap();
+        t.set_churn_gate(false, Some(outside));
+        t.apply(&mut w, churn_append(10, "d", &[3, 5, 7, 10]))
+            .unwrap();
+        assert!(!extent_suspect(&mut w, list_id));
+
+        // Focus on an item inside the list: attributed.
+        let (mut w, _r) = channel(1);
+        let mut t = Translator::new();
+        t.apply(&mut w, churn_base3()).unwrap();
+        let list_id = t.id_of(SrcNodeId(2)).unwrap();
+        let inside = t.id_of(SrcNodeId(3)).unwrap();
+        t.set_churn_gate(false, Some(inside));
+        t.apply(&mut w, churn_append(10, "d", &[3, 5, 7, 10]))
+            .unwrap();
+        assert!(extent_suspect(&mut w, list_id));
+    }
+
+    #[test]
+    fn a_middle_membership_change_is_not_end_churn() {
+        let (mut w, _r) = channel(1);
+        let mut t = Translator::new();
+        t.apply(&mut w, churn_base3()).unwrap();
+        let list_id = t.id_of(SrcNodeId(2)).unwrap();
+        t.set_churn_gate(true, None);
+        t.apply(
+            &mut w,
+            vec![
+                list(2, &[3, 7]),
+                DocDelta::Removed(vec![SrcNodeId(5), SrcNodeId(6)]),
+                DocDelta::Settled { batch: 2 },
+            ],
+        )
+        .unwrap();
+        assert!(
+            !extent_suspect(&mut w, list_id),
+            "only a change of the first or last member is end-of-list churn"
+        );
+    }
+
+    #[test]
+    fn a_window_slide_replaces_both_ends_and_marks_the_list_suspect() {
+        let (mut w, _r) = channel(1);
+        let mut t = Translator::new();
+        t.apply(&mut w, churn_base3()).unwrap();
+        let list_id = t.id_of(SrcNodeId(2)).unwrap();
+        t.set_churn_gate(true, None);
+        t.apply(
+            &mut w,
+            vec![
+                DocDelta::Upsert(vec![
+                    with_display(n(20, Role::ListItem), "block"),
+                    txt(21, "x"),
+                    with_display(n(22, Role::ListItem), "block"),
+                    txt(23, "y"),
+                ]),
+                list(2, &[20, 22]),
+                list(20, &[21]),
+                list(22, &[23]),
+                DocDelta::Removed(vec![
+                    SrcNodeId(3),
+                    SrcNodeId(4),
+                    SrcNodeId(5),
+                    SrcNodeId(6),
+                    SrcNodeId(7),
+                    SrcNodeId(8),
+                ]),
+                DocDelta::Settled { batch: 2 },
+            ],
+        )
+        .unwrap();
+        assert!(
+            extent_suspect(&mut w, list_id),
+            "a virtual window slide changes the ends even when the count stays"
+        );
+    }
+
+    // ---- synthetic containers and buttons (ADR-0029) --------------------------------------
+
+    use gorca_model::synth::{SynthKey, SynthKind, SynthPlan, SynthRole};
+
+    #[derive(Default)]
+    struct SynthSem {
+        plans: HashMap<SrcNodeId, Vec<SynthPlan>>,
+        entries: HashMap<SrcNodeId, Arc<SemEntry>>,
+        vacts: HashMap<SrcNodeId, Arc<gorca_model::VActs>>,
+        limit: std::cell::Cell<u64>,
+    }
+
+    impl SemLookup for SynthSem {
+        fn sem(&self, src: SrcNodeId) -> Option<Arc<SemEntry>> {
+            self.entries.get(&src).cloned()
+        }
+        fn has_structure(&self) -> bool {
+            !self.plans.is_empty()
+        }
+        fn groups(&self, src: SrcNodeId) -> Vec<SynthPlan> {
+            self.plans.get(&src).cloned().unwrap_or_default()
+        }
+        fn structure_parents(&self) -> Vec<SrcNodeId> {
+            self.plans.keys().copied().collect()
+        }
+        fn has_vacts(&self) -> bool {
+            !self.vacts.is_empty()
+        }
+        fn vacts(&self, src: SrcNodeId) -> Option<Arc<gorca_model::VActs>> {
+            self.vacts.get(&src).cloned()
+        }
+        fn note_structure_limit(&self, count: u64) {
+            self.limit.set(self.limit.get().saturating_add(count));
+        }
+    }
+
+    fn synth_plan(key: u16, role: SynthRole, name: &str, members: &[u64]) -> SynthPlan {
+        SynthPlan {
+            key: SynthKey::new("p", 7, key),
+            role,
+            name: Arc::from(name),
+            plugin: Arc::from("p"),
+            owner: Arc::from("Addon"),
+            tainted: false,
+            members: members.iter().map(|m| SrcNodeId(*m)).collect(),
+        }
+    }
+
+    fn synth_batch() -> Vec<DocDelta> {
+        vec![
+            DocDelta::Reset {
+                root: SrcNodeId(1),
+                nav_id: 1,
+            },
+            DocDelta::Upsert(vec![
+                with_display(n(1, Role::DocumentWeb), "block"),
+                with_display(n(2, Role::Paragraph), "block"),
+                with_display(n(3, Role::Paragraph), "block"),
+                with_display(n(4, Role::Paragraph), "block"),
+            ]),
+            list(1, &[2, 3, 4]),
+            DocDelta::Settled { batch: 1 },
+        ]
+    }
+
+    /// A declared container is inserted as an ordinary node of its role: members keep their
+    /// ids, the quick-nav categories find it in the same publish, re-anchoring keeps its id,
+    /// and dissolving hoists the members back in place.
+    #[test]
+    fn a_synthetic_container_builds_reresolves_and_dissolves_keeping_ids() {
+        use gorca_doc::web::Cat;
+        use gorca_model::sem::SemRole;
+        let (mut w, r) = channel(1);
+        let mut t = Translator::new();
+        let mut sem = SynthSem::default();
+        sem.plans.insert(
+            SrcNodeId(1),
+            vec![synth_plan(1, SynthRole::Region, "Chat header", &[2, 3])],
+        );
+        t.apply_fused(&mut w, synth_batch(), &sem, &[]).unwrap();
+        w.publish();
+        let (id2, id3, id4) = (
+            t.id_of(SrcNodeId(2)).unwrap(),
+            t.id_of(SrcNodeId(3)).unwrap(),
+            t.id_of(SrcNodeId(4)).unwrap(),
+        );
+        let mut cid = None;
+        r.with(|d| {
+            let kids: Vec<DocNodeId> = d
+                .children(t.id_of(SrcNodeId(1)).unwrap())
+                .collect::<Vec<_>>();
+            let c = kids
+                .into_iter()
+                .find(|n| d.synth_nodes() == 1 && d.node(*n).and_then(|v| v.synth()).is_some())
+                .unwrap();
+            cid = Some(c);
+            let v = d.node(c).unwrap();
+            assert_eq!(v.role, SemRole::Region);
+            assert_eq!(v.name, Some("Chat header"));
+            let info = v.synth().unwrap();
+            assert_eq!(
+                info.kind,
+                SynthKind::Container {
+                    role: SynthRole::Region
+                }
+            );
+            assert!(!info.tainted);
+            assert!(v.flags.contains(NodeFlags::REGION));
+            assert_eq!(d.parent(id2), Some(c));
+            assert_eq!(d.parent(id3), Some(c));
+            assert_eq!(d.children(c).collect::<Vec<_>>(), vec![id2, id3]);
+            assert_eq!(d.synth_nodes(), 1);
+            assert_eq!(d.first_of(Cat::ANY_LANDMARK), Some(c));
+            assert_eq!(d.first_of(Cat::REGION), Some(c));
+            assert_eq!(d.first_of(Cat::LANDMARK), None);
+            let root_kids: Vec<DocNodeId> = d.children(t.id_of(SrcNodeId(1)).unwrap()).collect();
+            assert_eq!(
+                root_kids,
+                vec![c, id4],
+                "the run is replaced by the container"
+            );
+        });
+        let c = cid.unwrap();
+
+        // A re-render adds a sibling after the run: the container keeps its id, the members
+        // theirs, and the new sibling stays outside.
+        let mut batch = vec![
+            DocDelta::Upsert(vec![with_display(n(5, Role::Paragraph), "block")]),
+            list(1, &[2, 3, 5, 4]),
+            DocDelta::Settled { batch: 2 },
+        ];
+        t.apply_fused(&mut w, std::mem::take(&mut batch), &sem, &[])
+            .unwrap();
+        w.publish();
+        let id5 = t.id_of(SrcNodeId(5)).unwrap();
+        assert_eq!(t.id_of(SrcNodeId(2)), Some(id2));
+        assert_eq!(t.id_of(SrcNodeId(3)), Some(id3));
+        r.with(|d| {
+            let container = d
+                .children(t.id_of(SrcNodeId(1)).unwrap())
+                .find(|n| d.node(*n).and_then(|v| v.synth()).is_some())
+                .unwrap();
+            assert_eq!(container, c, "the container id is stable");
+            assert_eq!(d.children(c).collect::<Vec<_>>(), vec![id2, id3]);
+            let root_kids: Vec<DocNodeId> = d.children(t.id_of(SrcNodeId(1)).unwrap()).collect();
+            assert_eq!(root_kids, vec![c, id5, id4]);
+        });
+
+        // The declaration goes away: the container dissolves, the members return to the parent
+        // at its place with their ids intact, and the quick-nav entry is gone.
+        t.apply_fused(&mut w, vec![], &SynthSem::default(), &[])
+            .unwrap();
+        w.publish();
+        r.with(|d| {
+            assert_eq!(d.synth_nodes(), 0);
+            assert!(!d.is_attached(c) && !d.contains(c));
+            let root_kids: Vec<DocNodeId> = d.children(t.id_of(SrcNodeId(1)).unwrap()).collect();
+            assert_eq!(root_kids, vec![id2, id3, id5, id4]);
+            assert_eq!(d.first_of(Cat::ANY_LANDMARK), None);
+        });
+    }
+
+    /// A `list` container is built only when every member is already a list item; nested
+    /// containers stay proper (outer -> inner -> members, outer -> remaining sibling).
+    #[test]
+    fn a_synthetic_list_needs_list_item_members_and_containers_nest() {
+        use gorca_doc::web::Cat;
+        use gorca_model::sem::SemRole;
+        let (mut w, r) = channel(1);
+        let mut t = Translator::new();
+        let mut sem = SynthSem::default();
+        sem.plans.insert(
+            SrcNodeId(1),
+            vec![synth_plan(1, SynthRole::List, "Unread", &[2, 3])],
+        );
+        t.apply_fused(&mut w, synth_batch(), &sem, &[]).unwrap();
+        w.publish();
+        let (id2, id3) = (
+            t.id_of(SrcNodeId(2)).unwrap(),
+            t.id_of(SrcNodeId(3)).unwrap(),
+        );
+        r.with(|d| {
+            assert_eq!(d.synth_nodes(), 0, "plain paragraphs are no list items");
+            assert_eq!(d.children(id2).count(), 0);
+            assert_eq!(d.first_of(Cat::LIST), None);
+        });
+
+        let mut sem = SynthSem::default();
+        sem.entries
+            .insert(SrcNodeId(2), entry_with(SemRole::ListItem));
+        sem.entries
+            .insert(SrcNodeId(3), entry_with(SemRole::ListItem));
+        sem.plans.insert(
+            SrcNodeId(1),
+            vec![
+                synth_plan(1, SynthRole::List, "Unread", &[2, 3]),
+                synth_plan(2, SynthRole::Group, "Pair", &[2, 3]),
+            ],
+        );
+        t.apply_fused(&mut w, vec![], &sem, &[SrcNodeId(2), SrcNodeId(3)])
+            .unwrap();
+        w.publish();
+        r.with(|d| {
+            let root = t.id_of(SrcNodeId(1)).unwrap();
+            let outer = d
+                .children(root)
+                .find(|n| d.node(*n).and_then(|v| v.synth()).is_some())
+                .expect("list container");
+            assert_eq!(d.node(outer).unwrap().role, SemRole::List);
+            assert_eq!(d.first_of(Cat::LIST), Some(outer));
+            let kids: Vec<DocNodeId> = d.children(outer).collect();
+            // Identical spans are refused as overlap upstream; here equal plans are checked
+            // by the bridge, and the writer keeps only one level of them. An inner run must be
+            // strictly inside: use [2,3] inside [2,3,4] in the next batch.
+            assert!(kids.contains(&id2) || kids.contains(&id3));
+        });
+
+        // Strict nesting: outer [2, 3, 4], inner [2, 3].
+        let mut sem = SynthSem::default();
+        sem.plans.insert(
+            SrcNodeId(1),
+            vec![
+                synth_plan(3, SynthRole::Group, "Outer", &[2, 3, 4]),
+                synth_plan(4, SynthRole::Group, "Inner", &[2, 3]),
+            ],
+        );
+        t.apply_fused(&mut w, vec![], &sem, &[]).unwrap();
+        w.publish();
+        let id4 = t.id_of(SrcNodeId(4)).unwrap();
+        r.with(|d| {
+            let root = t.id_of(SrcNodeId(1)).unwrap();
+            let outer = d
+                .children(root)
+                .find(|n| d.node(*n).and_then(|v| v.synth()).is_some())
+                .expect("outer container");
+            assert_eq!(d.node(outer).unwrap().name, Some("Outer"));
+            let outer_kids: Vec<DocNodeId> = d.children(outer).collect();
+            assert_eq!(outer_kids.len(), 2);
+            let inner = outer_kids[0];
+            assert_eq!(d.node(inner).unwrap().name, Some("Inner"));
+            assert_eq!(d.children(inner).collect::<Vec<_>>(), vec![id2, id3]);
+            assert_eq!(outer_kids[1], id4);
+            assert_eq!(d.synth_nodes(), 2);
+        });
+    }
+
+    /// SF-5: the 64-container per-owner bound is per scope across every parent. Forty plans on
+    /// each of two parents from one owner build 64 in total; the sixteen over the bound are
+    /// refused and counted as `Limit`.
+    #[test]
+    fn the_sixty_four_container_owner_bound_spans_every_parent() {
+        let (mut w, r) = channel(1);
+        let mut t = Translator::new();
+        let mut sem = SynthSem::default();
+        let kids_a: Vec<u64> = (100..180).collect();
+        let kids_b: Vec<u64> = (200..280).collect();
+        for (i, pair) in kids_a.as_chunks::<2>().0.iter().enumerate() {
+            sem.plans.entry(SrcNodeId(2)).or_default().push(synth_plan(
+                u16::try_from(i + 1).unwrap(),
+                SynthRole::Group,
+                "g",
+                pair,
+            ));
+        }
+        for (i, pair) in kids_b.as_chunks::<2>().0.iter().enumerate() {
+            sem.plans.entry(SrcNodeId(3)).or_default().push(synth_plan(
+                u16::try_from(i + 41).unwrap(),
+                SynthRole::Group,
+                "g",
+                pair,
+            ));
+        }
+        let mut ups = vec![
+            with_display(n(1, Role::DocumentWeb), "block"),
+            with_display(n(2, Role::Paragraph), "block"),
+            with_display(n(3, Role::Paragraph), "block"),
+        ];
+        for id in kids_a.iter().chain(&kids_b) {
+            ups.push(with_display(n(*id, Role::Paragraph), "block"));
+        }
+        let batch = vec![
+            DocDelta::Reset {
+                root: SrcNodeId(1),
+                nav_id: 1,
+            },
+            DocDelta::Upsert(ups),
+            list(1, &[2, 3]),
+            list(2, &kids_a),
+            list(3, &kids_b),
+            DocDelta::Settled { batch: 1 },
+        ];
+        t.apply_fused(&mut w, batch, &sem, &[]).unwrap();
+        w.publish();
+        assert_eq!(sem.limit.get(), 16, "sixteen declarations over the bound");
+        assert_eq!(t.stats().structure_limit, 16);
+        r.with(|d| {
+            let id2 = t.id_of(SrcNodeId(2)).unwrap();
+            let id3 = t.id_of(SrcNodeId(3)).unwrap();
+            let containers = |id: DocNodeId| {
+                d.children(id)
+                    .filter(|n| d.node(*n).and_then(|v| v.synth()).is_some())
+                    .count()
+            };
+            assert_eq!(containers(id2) + containers(id3), 64);
+            assert_eq!(containers(id2), 40, "the first parent keeps its plans");
+            assert_eq!(
+                containers(id3),
+                24,
+                "the rest use the remaining owner slots"
+            );
+            assert_eq!(d.synth_nodes(), 64);
+        });
+    }
+
+    /// SF-5: synthetic nesting depth counts total synthetic ancestry, including containers
+    /// declared on ancestor observed parents, not only siblings on one parent.
+    #[test]
+    fn synthetic_depth_counts_ancestor_containers_across_observed_parents() {
+        let (mut w, r) = channel(1);
+        let mut t = Translator::new();
+        let mut sem = SynthSem::default();
+        // root(1) -> parent2 [node3 -> parent3 [6,7], node5]
+        // parent3's 6 -> [8, 9] (observed parent 6)
+        sem.plans.insert(
+            SrcNodeId(2),
+            vec![synth_plan(1, SynthRole::Group, "outer", &[3, 5])],
+        );
+        sem.plans.insert(
+            SrcNodeId(3),
+            vec![synth_plan(2, SynthRole::Group, "middle", &[6, 7])],
+        );
+        sem.plans.insert(
+            SrcNodeId(6),
+            vec![synth_plan(3, SynthRole::Group, "deep", &[8, 9])],
+        );
+        let batch = vec![
+            DocDelta::Reset {
+                root: SrcNodeId(1),
+                nav_id: 1,
+            },
+            DocDelta::Upsert(vec![
+                with_display(n(1, Role::DocumentWeb), "block"),
+                with_display(n(2, Role::Paragraph), "block"),
+                with_display(n(3, Role::Paragraph), "block"),
+                with_display(n(5, Role::Paragraph), "block"),
+                with_display(n(6, Role::Paragraph), "block"),
+                with_display(n(7, Role::Paragraph), "block"),
+                with_display(n(8, Role::Paragraph), "block"),
+                with_display(n(9, Role::Paragraph), "block"),
+            ]),
+            list(1, &[2]),
+            list(2, &[3, 5]),
+            list(3, &[6, 7]),
+            list(6, &[8, 9]),
+            DocDelta::Settled { batch: 1 },
+        ];
+        t.apply_fused(&mut w, batch, &sem, &[]).unwrap();
+        w.publish();
+        r.with(|d| {
+            let id3 = t.id_of(SrcNodeId(3)).unwrap();
+            let id6 = t.id_of(SrcNodeId(6)).unwrap();
+            let outer = d.parent(id3).expect("outer wraps node3");
+            assert_eq!(d.node(outer).unwrap().name, Some("outer"));
+            assert!(d.node(outer).unwrap().synth().is_some());
+            let middle = d.parent(id6).expect("middle wraps node6");
+            assert_eq!(d.node(middle).unwrap().name, Some("middle"));
+            assert!(d.node(middle).unwrap().synth().is_some());
+            let deep = d
+                .children(id6)
+                .find(|n| d.node(*n).and_then(|v| v.synth()).is_some());
+            assert_eq!(deep, None, "depth 3 is refused across observed parents");
+            assert_eq!(d.synth_nodes(), 2);
+        });
+        assert_eq!(t.stats().structure_limit, 1, "the depth refusal is counted");
+    }
+
+    /// A first-party `show = button` offer becomes a synthetic leaf right after its host; a
+    /// withdrawal removes it again.
+    #[test]
+    fn a_first_party_virtual_button_follows_its_host_and_leaves_with_the_offer() {
+        use gorca_model::sem::SemRole;
+        use gorca_model::{ShowAs, VActKind, VActOwner, VActStep, VActTarget, VAction, VActs};
+        let (mut w, r) = channel(1);
+        let mut t = Translator::new();
+        let mut sem = SynthSem::default();
+        let owner = VActOwner {
+            id: Arc::from("p"),
+            name: Arc::from("P"),
+            first_party: true,
+            tainted: false,
+        };
+        sem.vacts.insert(
+            SrcNodeId(2),
+            Arc::new(VActs {
+                actions: vec![VAction {
+                    owner,
+                    id: 1,
+                    label: Arc::from("Reply"),
+                    kind: VActKind::Reply,
+                    primary: false,
+                    show: ShowAs::Button,
+                    steps: smallvec::smallvec![VActStep::Focus(VActTarget::Host)],
+                    basis: 1,
+                }],
+                selectors: Vec::new(),
+            }),
+        );
+        let batch = vec![
+            DocDelta::Reset {
+                root: SrcNodeId(1),
+                nav_id: 1,
+            },
+            DocDelta::Upsert(vec![
+                with_display(n(1, Role::DocumentWeb), "block"),
+                with_display(n(2, Role::Button), "block"),
+                with_display(n(3, Role::Paragraph), "block"),
+            ]),
+            list(1, &[2, 3]),
+            DocDelta::Settled { batch: 1 },
+        ];
+        t.apply_fused(&mut w, batch, &sem, &[]).unwrap();
+        w.publish();
+        let (id2, id3) = (
+            t.id_of(SrcNodeId(2)).unwrap(),
+            t.id_of(SrcNodeId(3)).unwrap(),
+        );
+        let mut sid = None;
+        r.with(|d| {
+            let root = t.id_of(SrcNodeId(1)).unwrap();
+            let kids: Vec<DocNodeId> = d.children(root).collect();
+            assert_eq!(kids.len(), 3);
+            assert_eq!(kids[0], id2);
+            assert_eq!(kids[2], id3);
+            let b = kids[1];
+            sid = Some(b);
+            let v = d.node(b).unwrap();
+            assert_eq!(v.role, SemRole::Button);
+            assert_eq!(v.name, Some("Reply"));
+            let info = v.synth().unwrap();
+            assert_eq!(
+                info.kind,
+                SynthKind::Button {
+                    host: id2,
+                    action: 1
+                }
+            );
+            assert!(!info.tainted);
+            assert_eq!(d.synth_nodes(), 1);
+        });
+        let s = sid.unwrap();
+        // The offer is withdrawn (a changed entry): the button leaves.
+        t.apply_fused(&mut w, vec![], &SynthSem::default(), &[SrcNodeId(2)])
+            .unwrap();
+        w.publish();
+        r.with(|d| {
+            assert_eq!(d.synth_nodes(), 0);
+            assert!(!d.is_attached(s) && !d.contains(s));
+            let root = t.id_of(SrcNodeId(1)).unwrap();
+            assert_eq!(d.children(root).collect::<Vec<_>>(), vec![id2, id3]);
+        });
     }
 }

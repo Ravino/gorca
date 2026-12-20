@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex};
 use gorca_model::sem::Group;
 
 use super::{
-    FactEffect, FactValue, Governor, Handoff, Job, PluginMeta, PluginService, PluginTier, Reply,
-    ReplyBody, Row, ScopeRunner, ScopeSpec,
+    FactEffect, FactValue, Governor, Handoff, InputDecl, Job, PluginMeta, PluginService,
+    PluginTier, Reply, ReplyBody, Row, ScopeRunner, ScopeSpec,
 };
 
 /// A plugin that answers at once: the name of a watched row is "<text of its children>!".
@@ -17,12 +17,30 @@ pub(crate) struct Echo {
     metas: Vec<PluginMeta>,
     queue: Arc<Mutex<Vec<Reply>>>,
     jobs: Arc<Mutex<u32>>,
+    probe: Arc<Probe>,
+    inputs: Vec<InputDecl>,
+}
+
+/// What the scopes of a test service saw (ADR-0031 G-8, G-9).
+#[derive(Debug, Default)]
+pub(crate) struct Probe {
+    /// Every scope the service was asked to open and agreed to.
+    pub opened: Mutex<Vec<ScopeSpec>>,
+    /// Per job: the scope generation of its snapshot and the node indices it carried.
+    pub rows: Mutex<Vec<(u64, Vec<u32>)>>,
 }
 
 impl Echo {
     fn answer(&self, jobs: &[Job]) {
         for j in jobs {
             *self.jobs.lock().unwrap() += 1;
+            let mut seen: Vec<u32> = j.rows.rows.keys().copied().collect();
+            seen.sort_unstable();
+            self.probe
+                .rows
+                .lock()
+                .unwrap()
+                .push((j.rows.scope.generation, seen));
             for d in &j.nodes {
                 let Some(r) = j.rows.rows.get(&d.node) else {
                     continue;
@@ -48,6 +66,9 @@ impl Echo {
                             value: Some(FactValue::Text(Arc::from(format!("{text}!")))),
                             patch: true,
                         }],
+                        extents: Vec::new(),
+                        vacts: Vec::new(),
+                        groups: Vec::new(),
                         reads,
                         overflow: false,
                         exec_us: 0,
@@ -61,6 +82,9 @@ impl Echo {
 impl ScopeRunner for Echo {
     fn plugins(&self) -> &[PluginMeta] {
         &self.metas
+    }
+    fn inputs(&self) -> Vec<Vec<InputDecl>> {
+        vec![self.inputs.clone()]
     }
     fn watches(&self, row: &Row) -> Vec<(usize, u16)> {
         if row.class.as_deref() == Some("watch") {
@@ -91,6 +115,20 @@ pub(crate) struct Svc {
     wants_url: bool,
     /// Refuse an unverified scope (what the daemon's service does for URL-scoped plugins).
     require_verified: bool,
+    /// The tier of the plugin the service opens.
+    tier: PluginTier,
+    /// Open only for URLs that start with this (what a URL-scoped manifest does).
+    url_prefix: Option<String>,
+    probe: Arc<Probe>,
+    /// The `[[input]]` rows of the plugin the service opens (ADR-0032).
+    inputs: Vec<InputDecl>,
+}
+
+/// `scheme://authority` of a URL, the stand-in for an origin in these tests.
+fn origin_of(url: &str) -> &str {
+    let start = url.find("://").map_or(0, |i| i + 3);
+    let end = url[start..].find('/').map_or(url.len(), |i| start + i);
+    &url[..end]
 }
 
 impl PluginService for Svc {
@@ -105,14 +143,25 @@ impl PluginService for Svc {
         if self.require_verified && !scope.verified {
             return None;
         }
+        if let Some(prefix) = &self.url_prefix
+            && !scope.url.as_deref().is_some_and(|u| u.starts_with(prefix))
+        {
+            return None;
+        }
+        self.probe.opened.lock().unwrap().push(scope.clone());
         Some(Box::new(Echo {
             metas: vec![PluginMeta {
                 name: Arc::from("gorca.echo"),
-                tier: PluginTier::FirstParty,
+                tier: self.tier,
             }],
             queue: Arc::new(Mutex::new(Vec::new())),
             jobs: Arc::clone(&self.jobs),
+            probe: Arc::clone(&self.probe),
+            inputs: self.inputs.clone(),
         }))
+    }
+    fn scope_holds(&self, open: &ScopeSpec, url: &str) -> bool {
+        open.url.as_deref().map(origin_of) == Some(origin_of(url))
     }
     fn governor(&self) -> Arc<Governor> {
         Arc::clone(&self.gov)
@@ -127,14 +176,45 @@ pub(crate) fn svc_with(
     wants_url: bool,
     require_verified: bool,
 ) -> (Arc<dyn PluginService>, Arc<Mutex<u32>>) {
+    let (s, jobs, _) = svc_full(wants_url, require_verified, PluginTier::FirstParty, None);
+    (s, jobs)
+}
+
+/// A service with a chosen plugin tier and URL prefix, and a probe of what its scopes saw.
+pub(crate) fn svc_full(
+    wants_url: bool,
+    require_verified: bool,
+    tier: PluginTier,
+    url_prefix: Option<&str>,
+) -> (Arc<dyn PluginService>, Arc<Mutex<u32>>, Arc<Probe>) {
     let jobs = Arc::new(Mutex::new(0));
+    let probe = Arc::new(Probe::default());
     (
         Arc::new(Svc {
             jobs: Arc::clone(&jobs),
             gov: Arc::new(Governor::default()),
             wants_url,
             require_verified,
+            tier,
+            url_prefix: url_prefix.map(str::to_owned),
+            probe: Arc::clone(&probe),
+            inputs: Vec::new(),
         }),
         jobs,
+        probe,
     )
+}
+
+/// A service whose plugin (class `watch` is selector 1) declares `inputs` (ADR-0032).
+pub(crate) fn svc_inputs(tier: PluginTier, inputs: Vec<InputDecl>) -> Arc<dyn PluginService> {
+    Arc::new(Svc {
+        jobs: Arc::new(Mutex::new(0)),
+        gov: Arc::new(Governor::default()),
+        wants_url: false,
+        require_verified: false,
+        tier,
+        url_prefix: None,
+        probe: Arc::new(Probe::default()),
+        inputs,
+    })
 }

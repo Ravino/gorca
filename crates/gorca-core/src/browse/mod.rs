@@ -11,8 +11,11 @@
 //! * [`commands`] is the Reader arm: key commands, document notices, focus handling.
 
 pub mod commands;
+pub(crate) mod copy;
 pub mod cursor;
+pub mod elements;
 pub mod forms;
+pub mod passkeys;
 pub mod present;
 pub mod sayall;
 pub mod selmirror;
@@ -21,6 +24,9 @@ pub mod tablenav;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Instant;
+
+use gorca_config::ModeDefault;
+use gorca_config::profiles::SiteAddress;
 
 use gorca_model::{AppId, DocId, DocNodeId, NodeKey};
 use smallvec::SmallVec;
@@ -49,6 +55,10 @@ pub enum FocusCause {
     Manual,
     /// `role=application`: only the toggle leaves, Escape reaches the page.
     Application,
+    /// ADR-0032 UP-2: the site or application has a `pin-focus` input profile. Only suspension
+    /// (`gorca+Space`), removing the profile or leaving the scope leaves; Escape reaches the page
+    /// and no automatic mode change happens.
+    Pinned,
 }
 
 /// The states a click flips: pressed, checked and expanded (not mixed, not selected).
@@ -71,6 +81,10 @@ impl Toggles {
     }
 }
 
+/// How long after its Enter the pointer fallback may still click (the chain of refusal, locate,
+/// scroll, second locate and click is bounded by its deadlines; a later click belongs to nobody).
+pub(crate) const FALLBACK_WINDOW: std::time::Duration = std::time::Duration::from_millis(900);
+
 /// The click target as it was announced (see [`Browse::armed_click`]).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ArmedClick {
@@ -78,6 +92,9 @@ pub struct ArmedClick {
     pub target: gorca_model::DocNodeId,
     pub role: gorca_model::sem::SemRole,
     pub name: Option<Arc<str>>,
+    /// The name the source observed (no plugin or user fact): what the live object is checked
+    /// against, while `name` is what was spoken.
+    pub observed: Option<Arc<str>>,
     pub toggles: Toggles,
 }
 
@@ -108,6 +125,9 @@ pub struct AnnouncedChange {
 pub const ANNOUNCE_WINDOW: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// How long after the loading grace a repair may still move the cursor to the focus (review F-7).
+/// The web layer must have been away this long (no document focused) before the mode word it
+/// last said is said again: a shorter absence is a re-render, not the user leaving the page.
+pub const REANNOUNCE_AFTER: std::time::Duration = std::time::Duration::from_secs(2);
 pub const GRACE_REJOIN_WINDOW: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// The browse/focus state machine (ADR-0003 `WebMode`).
@@ -203,6 +223,13 @@ pub enum WebEv {
         /// `P(node, Focus)`.
         passes: bool,
         application: bool,
+        /// `browse.mode_default` when this is the document's first focus (DL-1); `Browse` when a
+        /// focus later returns to a document that was focused before, so a saved value never
+        /// overrides the user's session mode.
+        default: ModeDefault,
+        /// ADR-0032 UP-2: the focus is in a `pin-focus` scope (`FocusCause::Pinned` wins over
+        /// every automatic rule).
+        pinned: bool,
     },
     /// Focus is in a web application and the join missed: the document is not mirrored yet.
     FocusPending {
@@ -214,11 +241,15 @@ pub enum WebEv {
     },
     /// Focus left web content (browser chrome, another application).
     FocusAway,
-    /// The document was published. `focus` is the node focus was on when we started loading.
+    /// The document was published. `focus` is the node focus was on when we started loading:
+    /// `(node, editable)`. `default` is the document's latched `browse.mode_default` (DL-1).
     FirstUseful {
         doc: DocId,
         focus: Option<(DocNodeId, bool)>,
         top: DocNodeId,
+        default: ModeDefault,
+        /// ADR-0032 UP-2: a `pin-focus` profile applies to this document.
+        pinned: bool,
     },
     NoDocument {
         focus: NodeKey,
@@ -237,6 +268,25 @@ pub enum WebEv {
     /// The node focus mode was on is gone.
     FocusRemoved {
         fallback: WebCursor,
+    },
+    /// ADR-0032 UP-2: a `pin-focus` input profile applies to `doc` now (a profile was added or
+    /// the focus entered it): enter pinned focus mode at `node`.
+    Pin {
+        doc: DocId,
+        node: DocNodeId,
+        resume: WebCursor,
+        scope: Scope,
+    },
+    /// ADR-0032 UP-4: the pin was suspended (`sticky = true`) or removed (`false`): the
+    /// document gets browse mode at the pinned node.
+    Unpin {
+        sticky: bool,
+    },
+    /// The document's URL arrived after its first focus (ADR-0016 SF-5): a deferred
+    /// `browse.mode_default = "focus"` enters sticky focus mode at the current cursor.
+    DefaultMode {
+        doc: DocId,
+        default: ModeDefault,
     },
     DocGone {
         doc: DocId,
@@ -264,7 +314,23 @@ fn at(node: DocNodeId) -> WebCursor {
 pub fn step(mode: WebMode, ev: WebEv) -> (WebMode, WebFxs) {
     let mut fx = WebFxs::new();
     let next = next(mode, ev, &mut fx);
-    if mode.kind() != next.kind()
+    let pinned_step = matches!(ev, WebEv::Pin { .. } | WebEv::Unpin { .. })
+        || matches!(
+            mode,
+            WebMode::Focus {
+                cause: FocusCause::Pinned,
+                ..
+            }
+        )
+        || matches!(
+            next,
+            WebMode::Focus {
+                cause: FocusCause::Pinned,
+                ..
+            }
+        );
+    if !pinned_step
+        && mode.kind() != next.kind()
         && let Some(w) = next.kind()
     {
         fx.insert(0, WebFx::Announce(w));
@@ -279,14 +345,29 @@ fn next(mode: WebMode, ev: WebEv, fx: &mut WebFxs) -> WebMode {
             node,
             passes,
             application,
+            default,
+            pinned,
         } => match mode {
+            WebMode::Focus {
+                doc: d,
+                cause: FocusCause::Pinned,
+                resume,
+                scope,
+                ..
+            } if d == doc && pinned => WebMode::Focus {
+                doc,
+                node,
+                cause: FocusCause::Pinned,
+                resume,
+                scope,
+            },
             WebMode::Focus {
                 doc: d,
                 cause: FocusCause::Manual,
                 resume,
                 scope,
                 ..
-            } if d == doc => WebMode::Focus {
+            } if d == doc && !pinned => WebMode::Focus {
                 doc,
                 node,
                 cause: FocusCause::Manual,
@@ -299,7 +380,7 @@ fn next(mode: WebMode, ev: WebEv, fx: &mut WebFxs) -> WebMode {
                 resume,
                 scope,
                 ..
-            } if d == doc => WebMode::Focus {
+            } if d == doc && !pinned => WebMode::Focus {
                 doc,
                 node,
                 cause: FocusCause::Application,
@@ -322,7 +403,15 @@ fn next(mode: WebMode, ev: WebEv, fx: &mut WebFxs) -> WebMode {
                     | WebMode::Browse { .. }
                     | WebMode::Focus { .. } => Scope::Document,
                 };
-                if application {
+                if pinned {
+                    WebMode::Focus {
+                        doc,
+                        node,
+                        cause: FocusCause::Pinned,
+                        resume: at(node),
+                        scope,
+                    }
+                } else if application {
                     WebMode::Focus {
                         doc,
                         node,
@@ -335,6 +424,18 @@ fn next(mode: WebMode, ev: WebEv, fx: &mut WebFxs) -> WebMode {
                         doc,
                         node,
                         cause: FocusCause::Auto,
+                        resume: at(node),
+                        scope,
+                    }
+                } else if matches!(mode, WebMode::Inactive | WebMode::Loading { .. })
+                    && default == ModeDefault::Focus
+                {
+                    // `browse.mode_default = "focus"`: the document's first focus is sticky focus
+                    // mode (ADR-0016 section 2.6, PE-7).
+                    WebMode::Focus {
+                        doc,
+                        node,
+                        cause: FocusCause::Manual,
                         resume: at(node),
                         scope,
                     }
@@ -387,26 +488,56 @@ fn next(mode: WebMode, ev: WebEv, fx: &mut WebFxs) -> WebMode {
             }
         }
         WebEv::FocusAway => WebMode::Inactive,
-        WebEv::FirstUseful { doc, focus, top } => match mode {
-            WebMode::Loading { .. } => match focus {
-                Some((n, true)) => WebMode::Focus {
+        WebEv::FirstUseful {
+            doc,
+            focus,
+            top,
+            default,
+            pinned,
+        } => match mode {
+            WebMode::Loading { .. } if pinned => {
+                let node = focus.map_or(top, |(n, _)| n);
+                WebMode::Focus {
                     doc,
-                    node: n,
-                    cause: FocusCause::Auto,
-                    resume: at(n),
+                    node,
+                    cause: FocusCause::Pinned,
+                    resume: at(node),
                     scope: Scope::Document,
-                },
-                Some((n, false)) => WebMode::Browse {
-                    doc,
-                    cur: at(n),
-                    scope: Scope::Document,
-                    sticky: false,
-                },
-                None => WebMode::Browse {
-                    doc,
-                    cur: at(top),
-                    scope: Scope::Document,
-                    sticky: false,
+                }
+            }
+            WebMode::Loading { .. } => match default {
+                // `browse.mode_default = "focus"`: sticky focus mode from the start (ADR-0016
+                // section 2.6, PE-7); a focused node is the focus target, else the root.
+                ModeDefault::Focus => {
+                    let node = focus.map_or(top, |(n, _)| n);
+                    WebMode::Focus {
+                        doc,
+                        node,
+                        cause: FocusCause::Manual,
+                        resume: at(node),
+                        scope: Scope::Document,
+                    }
+                }
+                ModeDefault::Browse => match focus {
+                    Some((n, true)) => WebMode::Focus {
+                        doc,
+                        node: n,
+                        cause: FocusCause::Auto,
+                        resume: at(n),
+                        scope: Scope::Document,
+                    },
+                    Some((n, false)) => WebMode::Browse {
+                        doc,
+                        cur: at(n),
+                        scope: Scope::Document,
+                        sticky: false,
+                    },
+                    None => WebMode::Browse {
+                        doc,
+                        cur: at(top),
+                        scope: Scope::Document,
+                        sticky: false,
+                    },
                 },
             },
             WebMode::Inactive | WebMode::Browse { .. } | WebMode::Focus { .. } => mode,
@@ -419,6 +550,23 @@ fn next(mode: WebMode, ev: WebEv, fx: &mut WebFxs) -> WebMode {
             | WebMode::Focus { .. } => mode,
         },
         WebEv::Toggle { focusable, root } => match mode {
+            WebMode::Focus {
+                doc,
+                node,
+                cause: FocusCause::Pinned,
+                scope,
+                ..
+            } => {
+                // UP-4 step 2: the mode toggle in a pinned scope suspends the pin; the document
+                // gets browse mode, sticky. The Reader records the suspension in its own state.
+                let node = focusable.unwrap_or(node);
+                WebMode::Browse {
+                    doc,
+                    cur: at(node),
+                    scope,
+                    sticky: true,
+                }
+            }
             WebMode::Browse {
                 doc, cur, scope, ..
             } => {
@@ -489,6 +637,18 @@ fn next(mode: WebMode, ev: WebEv, fx: &mut WebFxs) -> WebMode {
             | WebMode::Focus { .. } => mode,
         },
         WebEv::FocusRemoved { fallback } => match mode {
+            WebMode::Focus {
+                doc,
+                cause: FocusCause::Pinned,
+                scope,
+                ..
+            } => WebMode::Focus {
+                doc,
+                node: fallback.node,
+                cause: FocusCause::Pinned,
+                resume: fallback,
+                scope,
+            },
             WebMode::Focus { doc, scope, .. } => WebMode::Browse {
                 doc,
                 cur: fallback,
@@ -496,6 +656,60 @@ fn next(mode: WebMode, ev: WebEv, fx: &mut WebFxs) -> WebMode {
                 sticky: false,
             },
             WebMode::Inactive | WebMode::Loading { .. } | WebMode::Browse { .. } => mode,
+        },
+        WebEv::Pin {
+            doc,
+            node,
+            resume,
+            scope,
+        } => {
+            if mode.doc() == Some(doc) {
+                WebMode::Focus {
+                    doc,
+                    node,
+                    cause: FocusCause::Pinned,
+                    resume,
+                    scope,
+                }
+            } else {
+                mode
+            }
+        }
+        WebEv::Unpin { sticky } => match mode {
+            WebMode::Focus {
+                doc,
+                node,
+                cause: FocusCause::Pinned,
+                scope,
+                ..
+            } => WebMode::Browse {
+                doc,
+                cur: at(node),
+                scope,
+                sticky,
+            },
+            WebMode::Inactive
+            | WebMode::Loading { .. }
+            | WebMode::Browse { .. }
+            | WebMode::Focus { .. } => mode,
+        },
+        WebEv::DefaultMode { doc, default } => match mode {
+            WebMode::Browse {
+                doc: d,
+                cur,
+                scope,
+                sticky: false,
+            } if d == doc && default == ModeDefault::Focus => WebMode::Focus {
+                doc,
+                node: cur.node,
+                cause: FocusCause::Manual,
+                resume: cur,
+                scope,
+            },
+            WebMode::Inactive
+            | WebMode::Loading { .. }
+            | WebMode::Browse { .. }
+            | WebMode::Focus { .. } => mode,
         },
         WebEv::DocGone { doc } => {
             if mode.doc() == Some(doc) {
@@ -537,6 +751,9 @@ pub struct BrowseSettings {
     pub max_line: u16,
     /// Lines per page key (NVDA 25).
     pub lines_per_page: u32,
+    /// The profile's selection model (`browse.selection_model`, ADR-0021): seeds each browse run
+    /// until the user toggles the model with `browse.native_selection_toggle`.
+    pub selection_model: SelectionModel,
 }
 
 impl Default for BrowseSettings {
@@ -544,6 +761,7 @@ impl Default for BrowseSettings {
         Self {
             max_line: 100,
             lines_per_page: cursor::LINES_PER_PAGE,
+            selection_model: SelectionModel::Virtual,
         }
     }
 }
@@ -578,10 +796,20 @@ pub struct BrowseState {
     /// Applications whose registration said they can host web documents.
     pub web_apps: HashSet<AppId>,
     pub saved: HashMap<DocId, SavedWeb>,
+    /// The site facts (host and path only, PC-5) of each document whose address was reported.
+    pub doc_sites: HashMap<DocId, SiteAddress>,
+    /// Doc keys are latched per document at its first focus (ADR-0016 DL-1): the mode a
+    /// document starts in, computed once from the snapshot and kept until the document goes.
+    pub doc_defaults: HashMap<DocId, ModeDefault>,
     /// The document that last held focus (DR-3): awake; others sleep.
     pub active: Option<DocId>,
     /// A mode word waiting for the next utterance (BM-5).
     pub pending_word: Option<(ModeWord, Instant)>,
+    /// The last mode word queued for speech and when the web layer last went `Inactive` since
+    /// (`None`: it has not). A word is never repeated for the same mode: `Browse -> Loading ->
+    /// Browse` (a Tab onto a node the mirror has not seen yet) and a short `Inactive` bounce
+    /// are not a mode change the user should hear again ([`REANNOUNCE_AFTER`]).
+    pub announced: Option<(ModeWord, Option<Instant>, Option<DocId>)>,
     /// The line at the cursor, to follow the focus utterance of a document root (W3, load).
     pub pending_tail: Option<(Vec<present::Item>, Instant)>,
     /// Focus landed on a document root whose mirror had no line yet: the first `Changed` that
@@ -649,6 +877,15 @@ pub struct BrowseState {
     pub label_pending: Option<(u32, NodeKey)>,
     /// Counter of label requests, for the request number.
     pub label_req: u32,
+    /// The clickable quick navigation waits for the source to read the action of the paragraphs
+    /// and headings ahead (they are not read in the build): what to repeat when it answers.
+    pub click_probe: Option<ClickProbe>,
+    /// Counter of probe requests, for the request number.
+    pub probe_req: u32,
+    /// The "busy" cue was played for the key press being served.
+    pub probe_busy: bool,
+    /// Nodes a probe read and found to own no click handler: never asked again.
+    pub probed_none: std::collections::HashSet<(gorca_model::DocId, gorca_model::DocNodeId)>,
     /// The virtual selection `(anchor, active)` in flat offsets (D-3).
     pub sel: Option<(u32, u32)>,
     /// Which Tab directions the last built grab set offered (next, previous): D-2 grabs Tab
@@ -674,6 +911,15 @@ pub struct BrowseState {
     /// top of the page (7.3). When a repair or an update later mirrors the focused node and
     /// neither the focus nor the cursor moved, the focus is joined after all (CHR-0 B-2).
     pub grace_fallback: Option<GraceFallback>,
+    /// Browse mode was left for `Loading` because the page moved the focus onto a node the mirror
+    /// does not hold yet: the document and the time until which the browse grabs stay on. Every
+    /// such wait used to hand the next keys to the page (a page that re-renders its list moves
+    /// the focus onto a new node every few hundred ms, and each key sent to it moved it again).
+    pub hold_browse: Option<(DocId, Instant)>,
+    /// Enter was pressed while the cursor sat at the top of the page only because the focused
+    /// node is not mirrored yet ([`GraceFallback`]): the deadline until which the activation waits
+    /// for the cursor to join the focus (on a main build that Enter reached the page).
+    pub deferred_enter: Option<Instant>,
     /// The Reader just said what a refused click's object says now: the refresh that follows is
     /// not a second displacement (the next Enter acts on the name that was spoken).
     pub announced_change: Option<AnnouncedChange>,
@@ -681,12 +927,19 @@ pub struct BrowseState {
     /// role, and when. Only a relabel of exactly this control right after the click is the
     /// click's answer and not a swap.
     pub activated_node: Option<ActivatedNode>,
+    /// The click Enter just sent (the node asked, when): the pointer fallback answers only the
+    /// refusal of exactly this click and only while it is current; a newer Enter replaces it, so a
+    /// late refusal of an older one is dropped (nothing is activated twice).
+    pub click_pending: Option<(gorca_model::DocNodeId, Instant)>,
     /// Content signature of the node under the cursor when the user last left it there: a
     /// change under an unmoved cursor (the page re-used the node for another item) displaces it.
     pub cursor_sig: Option<(gorca_model::DocNodeId, u64)>,
     /// Which selection Ctrl+C copies (gorca+Shift+F10, ADR-0021): `Native` mirrors the virtual
-    /// selection into the page, `Virtual` leaves the page alone. `Native` is the default.
+    /// selection into the page, `Virtual` leaves the page alone. Seeded from
+    /// `BrowseSettings::selection_model` (default `Virtual`, ADR-0034 §2.6 QS-2).
     pub model: SelectionModel,
+    /// The user toggled the model in this browse run: a settings reload no longer seeds it.
+    pub model_toggled: bool,
     /// Where the page selection stands (one request in flight at most).
     pub sync: NativeSync,
     /// Counter of selection requests; a result for an older one is ignored.
@@ -700,6 +953,9 @@ pub struct BrowseState {
     /// moves elsewhere or goes away, so the page never keeps a stale selection.
     pub native_sel_node: Option<(DocId, DocNodeId)>,
     pub click_target: Option<(DocNodeId, Instant)>,
+    /// Add-on pass-through keys (ADR-0032): the session toggle store, the active set the last
+    /// grab set subtracted, and the counters.
+    pub pass: passkeys::PassState,
 }
 
 /// Which selection Ctrl+C copies in browse mode (ADR-0021).
@@ -709,6 +965,31 @@ pub enum SelectionModel {
     Native,
     /// The virtual selection stays gorca's; the page is never written.
     Virtual,
+}
+
+impl From<gorca_config::SelectionModel> for SelectionModel {
+    fn from(m: gorca_config::SelectionModel) -> Self {
+        match m {
+            gorca_config::SelectionModel::Native => SelectionModel::Native,
+            gorca_config::SelectionModel::Virtual => SelectionModel::Virtual,
+        }
+    }
+}
+
+/// SM-7 (ADR-0021): the one predicate behind Ctrl+C grabbing.
+/// `grab(Ctrl+C) ⇔ mode == Browse ∧ model == Virtual ∧ focus is a browse document`.
+/// `web_mode` is the web layer's mode and `focus_is_doc` says whether the focused node belongs
+/// to the browsed document (`None`: no focused node is joined to any document).
+pub(crate) fn virtual_copy_gate_open(
+    mode: crate::mode::Mode,
+    web_mode: WebMode,
+    model: SelectionModel,
+    focus_is_doc: bool,
+) -> bool {
+    matches!(mode, crate::mode::Mode::Browse { .. })
+        && matches!(web_mode, WebMode::Browse { .. })
+        && model == SelectionModel::Virtual
+        && focus_is_doc
 }
 
 /// The state of the request that sets (or probes) the page selection.
@@ -741,8 +1022,11 @@ impl BrowseState {
             join,
             web_apps: HashSet::new(),
             saved: HashMap::new(),
+            doc_sites: HashMap::new(),
+            doc_defaults: HashMap::new(),
             active: None,
             pending_word: None,
+            announced: None,
             pending_tail: None,
             entry_wait: None,
             resync_at: None,
@@ -759,8 +1043,11 @@ impl BrowseState {
             armed_click: None,
             focus_key: None,
             grace_fallback: None,
+            hold_browse: None,
+            deferred_enter: None,
             announced_change: None,
             activated_node: None,
+            click_pending: None,
             cursor_sig: None,
             single_letter: true,
             scroll_due: None,
@@ -774,9 +1061,11 @@ impl BrowseState {
             click_target: None,
             sel: None,
             tab_grab: std::cell::Cell::new((true, true)),
+            pass: passkeys::PassState::default(),
             focus_node: None,
             cursor_from: CursorFrom::Own,
-            model: SelectionModel::Native,
+            model: SelectionModel::Virtual,
+            model_toggled: false,
             sync: NativeSync::Idle,
             sel_req: 0,
             sel_notified: false,
@@ -786,6 +1075,10 @@ impl BrowseState {
             lead_group: None,
             label_pending: None,
             label_req: 0,
+            click_probe: None,
+            probe_req: 0,
+            probe_busy: false,
+            probed_none: std::collections::HashSet::new(),
         }
     }
 }
@@ -798,3 +1091,17 @@ mod golden_tests;
 
 #[cfg(test)]
 mod latency;
+
+/// A clickable quick navigation that waits for [`WebEffect::ProbeActions`](commands::WebEffect).
+#[derive(Copy, Clone, Debug)]
+pub struct ClickProbe {
+    pub req: u32,
+    pub doc: gorca_model::DocId,
+    pub dir: gorca_text::Dir,
+    /// The message when nothing is found.
+    pub none: gorca_i18n::MsgId,
+    /// When the key press began: a press scans for a bounded time.
+    pub started: std::time::Instant,
+    /// The key goes on without the answer after this.
+    pub until: std::time::Instant,
+}

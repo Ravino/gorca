@@ -6,10 +6,12 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use arc_swap::ArcSwap;
+use gorca_config::control::TriggerSpec;
 use gorca_config::profiles::{BuiltLayers, Effective, ProfileKey, ProfileSnapshot, SavePlan};
-use gorca_config::{Overlay, Settings};
+use gorca_config::{Overlay, Settings, Value};
 use gorca_input_api::LaneLinks;
 use gorca_model::{NodeKey, Utterance};
+use gorca_output_api::CueId;
 
 use crate::mode::{ModeKeys, ModeMsg};
 
@@ -27,6 +29,9 @@ pub enum LoadCause {
     /// The desktop's keyboard layouts changed (K-8b): the same settings, new grab keysyms. Silent
     /// and the runtime overlay is kept.
     Layouts,
+    /// Our own Control1 content edit (keymap, dictionary, symbol) was written and published:
+    /// silent (CTL-4), the runtime overlay and a pending Control1 save are kept.
+    ContentEdit,
 }
 
 /// A validated configuration, ready for the Reader. Built by the daemon's config task.
@@ -48,6 +53,8 @@ pub struct LoadedSettings {
     /// The compiled profiles and the layers under them (ADR-0016). `None`: this load has no
     /// profile data (tests, a Reader without a profile directory): edits use the overlay.
     pub profiles: Option<Arc<BuiltLayers>>,
+    /// User input profiles (`[[input.profile]]`, ADR-0032 UP-6): the lookup map of the snapshot.
+    pub input_profiles: gorca_config::InputProfiles,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -58,6 +65,9 @@ pub enum SaveResult {
     /// SV-3: the file is from a newer gorca.
     NewerSchema,
     Failed,
+    /// The committing write did not finish in time: it may have landed. A caller must not
+    /// report it as nothing saved or blindly retry without checking the file.
+    OutcomeUnknown,
 }
 
 /// What the focus looks like to the profile triggers, owned so it can cross to the config task.
@@ -67,6 +77,8 @@ pub struct ProfileFocus {
     pub contexts: gorca_config::profiles::ContextSet,
     /// Host of the focused document (never the whole address, PC-5).
     pub host: Option<Arc<str>>,
+    /// Path of the focused document's address, when known.
+    pub path: Option<Arc<str>>,
 }
 
 impl ProfileFocus {
@@ -86,7 +98,10 @@ impl ProfileFocus {
             site: self
                 .host
                 .as_deref()
-                .map(|host| gorca_config::profiles::SiteFacts { host, path: None }),
+                .map(|host| gorca_config::profiles::SiteFacts {
+                    host,
+                    path: self.path.as_deref(),
+                }),
         }
     }
 }
@@ -118,6 +133,37 @@ pub struct SaveProfiles {
     pub kind: SaveKind,
 }
 
+/// A request to write one `[[input.profile]]` edit (ADR-0032 UP-3, UP-6): the config task writes
+/// it at once with the shared writer and lock and answers with [`SettingsMsg::InputProfileSaved`].
+#[derive(Clone, Debug)]
+pub struct SaveInputProfile {
+    /// Echoed in the answer: the Reader drops an answer it no longer waits for.
+    pub id: u64,
+    pub edit: gorca_config::InputProfileEdit,
+}
+
+/// How far an input profile write got (ADR-0032 UP-6).
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub enum InputProfileOutcome {
+    Written,
+    /// HR-5: the settings file changed on disk since it was loaded.
+    FileChanged,
+    /// SV-3: the file is from a newer gorca.
+    NewerSchema,
+    Failed,
+    /// The committing write did not finish in time: it may have landed.
+    OutcomeUnknown,
+}
+
+/// The config task's answer to a [`SaveInputProfile`] request.
+#[derive(Clone, Debug)]
+pub struct InputProfileSaved {
+    pub id: u64,
+    pub outcome: InputProfileOutcome,
+    /// The new lookup map after a successful write.
+    pub profiles: Option<gorca_config::InputProfiles>,
+}
+
 /// Fold the keys one step away from the focus, off the Reader (ADR-0016 SW-2).
 #[derive(Clone, Debug)]
 pub struct PrewarmRequest {
@@ -144,6 +190,8 @@ pub enum ProfileSaveOutcome {
     NewerSchema,
     /// A write failed after `done` writes.
     Failed { done: usize },
+    /// A committing write did not finish in time after `done` writes: it may have landed.
+    OutcomeUnknown { done: usize },
 }
 
 /// The config task's answer to a [`SaveProfiles`] request.
@@ -166,6 +214,10 @@ pub enum SettingsMsg {
     /// The outcome of `settings.save`. On success the new file contents follow as `Loaded`
     /// with [`LoadCause::Saved`].
     SaveResult(SaveResult),
+    /// The answer to `input.profile_toggle` writing `[[input.profile]]` (ADR-0032 UP-3).
+    InputProfileSaved(Arc<InputProfileSaved>),
+    /// The compiled dictionary and symbol snapshot (ADR-0017 PI-3): swapped in one step.
+    Text(Arc<gorca_speech::TextSnapshot>),
 }
 
 /// Events from the keyboard source, for the user (ADR-0005 8.2, ADR-0001 7.3).
@@ -197,6 +249,119 @@ pub enum ControlMsg {
     PointerReply(super::pointer_req::PointerReply),
     /// What the backend says the user must do to get pointer permission.
     PointerHint(Arc<str>),
+    /// The outcome of a diagnostics bundle requested by `session.save_diagnostics`.
+    Diagnostics(DiagNotice),
+    /// The reader lane restarted after a panic (ADR-0001 section 6.5): say "gorca restarted".
+    ReaderRestart,
+    /// A control request from `org.gorca.Control1` (ADR-0011 §2.1): settings/profile edits,
+    /// save/revert/reload, voice preview. Answered through a bounded reply channel.
+    Control(Box<ControlRequest>),
+}
+
+/// A request from the Control1 boundary to the Reader. S-2 defines and sends it; S-3 implements
+/// the receiving side (for now the Reader answers `Unavailable`).
+#[derive(Clone, Debug)]
+pub struct ControlRequest {
+    pub op: ControlOp,
+    pub reply: gorca_rt::mpsc::Sender<ControlReply>,
+}
+
+/// The operations Control1 forwards to the Reader (ADR-0011 §2.3).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ControlOp {
+    Save,
+    Revert,
+    Reload,
+    Set {
+        target: String,
+        key: String,
+        value: Value,
+    },
+    Reset {
+        target: String,
+        key: String,
+    },
+    CreateProfile {
+        name: String,
+        triggers: Vec<TriggerSpec>,
+    },
+    RenameProfile {
+        id: String,
+        name: String,
+    },
+    DeleteProfile {
+        id: String,
+    },
+    SetEnabled {
+        id: String,
+        on: bool,
+    },
+    SetPin {
+        app: String,
+        pin: String,
+    },
+    PreviewVoice {
+        voice: String,
+        text: String,
+    },
+    PlayCue {
+        cue: CueId,
+    },
+    /// Replace the session's temporary dictionary layer (Control1 `Dictionaries.*` on
+    /// `temporary`); empty clears it. Never written to a file.
+    TempRules(Vec<gorca_speech::dict::Rule>),
+}
+
+/// The Reader's answer to a [`ControlRequest`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ControlReply {
+    Unavailable,
+    /// A save, revert or reload is already in flight, or the reader is not in a state to serve
+    /// the request: the daemon maps this to `Error.Busy` (ADR-0011 §2.9).
+    Busy,
+    Diags(Vec<ControlWireDiag>),
+    ProfileCreated {
+        id: String,
+        diags: Vec<ControlWireDiag>,
+    },
+}
+
+/// A diagnostic rendered for the Control1 wire (`code, severity, path, message`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ControlWireDiag {
+    pub code: String,
+    pub severity: String,
+    pub path: String,
+    pub message: String,
+}
+
+/// The answer to `session.save_diagnostics`, spoken by the Reader under `report.diagnostics`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum DiagNotice {
+    Saved(Arc<str>),
+    Failed,
+}
+
+/// Notices from supervisor state, spoken once after the startup settings load when their
+/// `report.*` field allows it (ADR-0013 section 2.7).
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub enum StartupNotice {
+    /// The previous run ended uncleanly (`unclean`); `report_written` says whether a crash
+    /// report exists for it (ADR-0013 section 2.2).
+    Restart { unclean: bool, report_written: bool },
+    /// Started in safe mode: extensions, add-ons and user settings are off.
+    SafeMode,
+}
+
+/// Requests from the Reader to the daemon that are not configuration queries.
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub enum DaemonRequest {
+    /// Write a diagnostics bundle and answer with [`ControlMsg::Diagnostics`].
+    SaveDiagnostics,
+    /// Clear the safe-mode marker and ask the daemon to exit 75 (clean restart).
+    LeaveSafeMode,
+    /// Open (or raise) the settings window (`settings.open`, ADR-0011 §2.7).
+    OpenSettings,
 }
 
 /// Voice parameters, 0 to 100 (ADR-0005 6.2). Backends map them to their own ranges.
@@ -236,6 +401,9 @@ pub enum ConfigRequest {
     Save(Overlay),
     /// Write profile files (ADR-0016 PE-5, PE-4); the answer is [`SettingsMsg::ProfilesSaved`].
     SaveProfiles(Box<SaveProfiles>),
+    /// Write one `[[input.profile]]` edit (ADR-0032 UP-6); answered by
+    /// [`SettingsMsg::InputProfileSaved`].
+    SaveInputProfile(Box<SaveInputProfile>),
     /// Fold the keys one step from the focus (SW-2); the answer is [`SettingsMsg::Prewarm`].
     Prewarm(Box<PrewarmRequest>),
 }
@@ -385,6 +553,35 @@ pub(crate) struct CmdState {
     pub pointer_hint: Option<Arc<str>>,
     pub ptr_next: u64,
     pub ptr_pending: std::collections::HashMap<super::pointer_req::PtrReqId, super::mouse::Pending>,
+    /// User input profiles of the published settings snapshot (ADR-0032 UP-6): one hash lookup
+    /// per focus change.
+    pub input_profiles: gorca_config::InputProfiles,
+    /// Session overrides: pin-focus profile keys whose pin was suspended with `gorca+Space`
+    /// (ADR-0032 UP-4). Reader state, never written.
+    pub input_suspended: std::collections::HashSet<gorca_config::ProfileKey>,
+    /// The effective pin state of the last message: what the grab set and the web mode follow.
+    pub input_pin_active: bool,
+    pub input_addon_off: bool,
+    pub input_pin_key: Option<gorca_config::ProfileKey>,
+    /// The pinned scope last announced with `report.input_profile` (UP-8): one cue per entry.
+    pub input_announced_pin: Option<gorca_config::ProfileKey>,
+    /// The pending toggle write and its confirmation feedback.
+    pub input_profile_pending: Option<super::input_profile::PendingInputProfile>,
+    /// Request id of the toggle writes.
+    pub input_profile_seq: u64,
+    /// Safe mode: input profiles are off.
+    pub input_profiles_off: bool,
+    /// The dictionary and symbol snapshot from the config task (ADR-0017 PI-2); `None` keeps
+    /// the shipped-only path (`TextRuntime::default()` / no dictionaries).
+    pub text_snapshot: Option<Arc<gorca_speech::TextSnapshot>>,
+    /// The session's D1 temporary dictionary layer (engine and tests; no file).
+    pub text_temp: Option<Arc<gorca_speech::dict::CompiledLayer>>,
+    /// The cached runtime handed to `VerbalizeOpts`: rebuilt on settings, focus, profile and
+    /// snapshot changes (one `Arc` clone per utterance).
+    pub text_runtime: Option<Arc<gorca_speech::TextRuntime>>,
+    pub text_runtime_dirty: bool,
+    /// Utterance ids that must never reach a speech viewer (ADR-0011 §2.6).
+    pub viewer_gate: Arc<crate::viewer::ViewerGate>,
 }
 
 impl CmdState {
@@ -435,6 +632,20 @@ impl CmdState {
             told_unavailable: false,
             ambiguous_cues: 0,
             quick: crate::quick::QuickState::default(),
+            input_profiles: gorca_config::InputProfiles::new(),
+            input_suspended: std::collections::HashSet::new(),
+            input_pin_active: false,
+            input_addon_off: false,
+            input_pin_key: None,
+            input_announced_pin: None,
+            input_profile_pending: None,
+            input_profile_seq: 0,
+            input_profiles_off: false,
+            text_snapshot: None,
+            text_temp: None,
+            text_runtime: None,
+            text_runtime_dirty: false,
+            viewer_gate: Arc::new(crate::viewer::ViewerGate::new()),
         }
     }
 

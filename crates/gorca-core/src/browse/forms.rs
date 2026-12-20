@@ -259,6 +259,129 @@ pub fn passes_through(role: SemRole, facts: PassFacts, reason: Reason) -> bool {
     }
 }
 
+/// IF-1 (ADR-0032): may an add-on's `items = "browse"` rule keep browse mode when focus lands on
+/// a node whose source-reported role is `role`? Only collection items and focusable
+/// collections. Everything else is never affected (IF-2): fields, combo boxes, sliders, spin
+/// buttons, tabs, radios, every menu role and application regions, whatever the page's
+/// container says. The match is exhaustive on purpose: a new role must be classified here.
+pub fn item_overridable(role: SemRole) -> bool {
+    match role {
+        SemRole::ListItem
+        | SemRole::Option
+        | SemRole::TreeItem
+        | SemRole::Row
+        | SemRole::Cell
+        | SemRole::GridCell
+        | SemRole::RowHeader
+        | SemRole::ColumnHeader
+        | SemRole::List
+        | SemRole::Listbox
+        | SemRole::Tree
+        | SemRole::TreeGrid
+        | SemRole::Grid => true,
+        SemRole::Unknown
+        | SemRole::Generic
+        | SemRole::Alert
+        | SemRole::AlertDialog
+        | SemRole::Application
+        | SemRole::Article
+        | SemRole::Banner
+        | SemRole::Blockquote
+        | SemRole::Button
+        | SemRole::Caption
+        | SemRole::Checkbox
+        | SemRole::Code
+        | SemRole::Combobox
+        | SemRole::Comment
+        | SemRole::Complementary
+        | SemRole::ContentInfo
+        | SemRole::Definition
+        | SemRole::Deletion
+        | SemRole::DescriptionList
+        | SemRole::Details
+        | SemRole::Dialog
+        | SemRole::Document
+        | SemRole::DocumentWeb
+        | SemRole::Emphasis
+        | SemRole::Feed
+        | SemRole::Figure
+        | SemRole::Form
+        | SemRole::Group
+        | SemRole::Heading
+        | SemRole::Iframe
+        | SemRole::Img
+        | SemRole::Insertion
+        | SemRole::Link
+        | SemRole::Log
+        | SemRole::Main
+        | SemRole::Mark
+        | SemRole::Marquee
+        | SemRole::Math
+        | SemRole::Menu
+        | SemRole::Menubar
+        | SemRole::MenuItem
+        | SemRole::MenuItemCheckbox
+        | SemRole::MenuItemRadio
+        | SemRole::Meter
+        | SemRole::Navigation
+        | SemRole::Note
+        | SemRole::Paragraph
+        | SemRole::PasswordBox
+        | SemRole::Popover
+        | SemRole::Presentation
+        | SemRole::ProgressBar
+        | SemRole::Radio
+        | SemRole::RadioGroup
+        | SemRole::Region
+        | SemRole::RowGroup
+        | SemRole::Scrollbar
+        | SemRole::Search
+        | SemRole::SearchBox
+        | SemRole::Separator
+        | SemRole::Slider
+        | SemRole::SpinButton
+        | SemRole::StaticText
+        | SemRole::Status
+        | SemRole::Strong
+        | SemRole::Subscript
+        | SemRole::Suggestion
+        | SemRole::Summary
+        | SemRole::Superscript
+        | SemRole::Switch
+        | SemRole::Table
+        | SemRole::TabList
+        | SemRole::Tab
+        | SemRole::TabPanel
+        | SemRole::Term
+        | SemRole::Terminal
+        | SemRole::TextBox
+        | SemRole::Time
+        | SemRole::Timer
+        | SemRole::Toolbar
+        | SemRole::Tooltip
+        | SemRole::Window => false,
+    }
+}
+
+/// The focus decision with the item-focus rule an add-on declared for the nearest container
+/// (ADR-0032 IF-1..IF-3): `base` is [`passes_through`]; `nearest` is the first declaration found
+/// walking up from the node. Only `Browse` can change anything, and only from "passes" to "stays
+/// in browse mode", and only for an overridable role of a node that is not editable.
+pub fn with_item_rule(
+    base: bool,
+    role: SemRole,
+    facts: PassFacts,
+    nearest: gorca_model::ItemFocus,
+) -> bool {
+    match nearest {
+        gorca_model::ItemFocus::Browse => {
+            let overridable = item_overridable(role) && !facts.editable;
+            base && !overridable
+        }
+        gorca_model::ItemFocus::Inherit | gorca_model::ItemFocus::Core => base,
+    }
+}
+
 /// Focusable instances of these roles are interactive widgets (listbox, tree, tab strip), not
 /// document structure.
 fn widget_role(role: SemRole) -> bool {
