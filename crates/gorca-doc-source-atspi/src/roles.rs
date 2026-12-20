@@ -185,6 +185,43 @@ pub fn is_stateful(r: u32) -> bool {
     )
 }
 
+/// The roles an engine gives a `contenteditable` host: a generic block (`div`, `span`) or, for a
+/// named `<section>`, the landmark. Their states are read by the optional pass of the fetch (not
+/// by the stateful tier) and kept only for an editable node: a form or a fieldset carries
+/// `invalid-entry` for the controls inside it (CSS `:invalid`), which is no marking of the
+/// container.
+pub fn is_host_candidate(r: u32) -> bool {
+    use raw::{FILLER, LANDMARK, PANEL, SECTION};
+    matches!(r, SECTION | PANEL | FILLER | LANDMARK)
+}
+
+/// Roles whose default action name (`Action.GetName(0)`) the optional pass reads during the
+/// build: the generic containers (`div`, `span`), the list item (a clickable row), and the
+/// images, which are few and often clickable (an icon-only `<img onclick>`). A link says `jump`
+/// and a button `press` themselves.
+pub fn wants_action(r: u32) -> bool {
+    use raw::{FILLER, ICON, IMAGE, LIST_ITEM, PANEL, SECTION};
+    matches!(r, SECTION | PANEL | FILLER | LIST_ITEM | IMAGE | ICON)
+}
+
+/// Roles whose action is NOT read during the build but on demand: paragraphs, headings and table
+/// cells are the bulk of a text or data page and a click handler on one is rare. The build marks
+/// them `default-action = lazy`; the clickable quick navigation probes the ones ahead of the
+/// cursor, and Enter asks at click time.
+pub fn is_lazy_action(r: u32) -> bool {
+    use raw::{HEADING, PARAGRAPH, TABLE_CELL};
+    matches!(r, HEADING | PARAGRAPH | TABLE_CELL)
+}
+
+/// Whether the states of a candidate must be read after its default action name `action` (`None`:
+/// the engine named no action). A Blink node says `activate` for an editing host, `doDefault` for
+/// every other plain block and `clickAncestor` for a descendant of a click owner; a Gecko host
+/// has no action at all. A host can own a click handler itself (`click`). So only a block that
+/// says `doDefault` or `clickAncestor` is certainly no host and costs no state read.
+pub fn host_needs_state(action: Option<&str>) -> bool {
+    matches!(action, None | Some("activate" | "click"))
+}
+
 /// States assumed for a node whose `GetState` was skipped by the fast tier.
 pub const DEFAULT_PLAIN_STATES: StateSet = StateSet::SHOWING
     .union(StateSet::VISIBLE)
@@ -245,6 +282,51 @@ mod tests {
     fn stateful_set_is_small() {
         assert!(is_stateful(raw::PUSH_BUTTON));
         assert!(!is_stateful(raw::PARAGRAPH));
-        assert!(!is_stateful(raw::SECTION));
+        // The generic containers are not read by the stateful tier: the optional pass reads the
+        // ones that can be an editing host.
+        assert!(!is_stateful(raw::SECTION) && !is_stateful(raw::LANDMARK));
+        assert!(is_host_candidate(raw::SECTION) && is_host_candidate(raw::LANDMARK));
+        assert!(!is_host_candidate(raw::PARAGRAPH) && !is_host_candidate(raw::FORM));
+    }
+
+    #[test]
+    fn only_a_block_that_is_not_certainly_plain_has_its_state_read_for_a_host() {
+        assert!(host_needs_state(None));
+        assert!(host_needs_state(Some("activate")) && host_needs_state(Some("click")));
+        for a in ["clickAncestor", "doDefault", "press", "jump"] {
+            assert!(!host_needs_state(Some(a)), "{a}");
+        }
+    }
+
+    #[test]
+    fn click_candidates_are_generic_blocks_and_rows_only() {
+        for r in [
+            raw::SECTION,
+            raw::PANEL,
+            raw::FILLER,
+            raw::LIST_ITEM,
+            raw::IMAGE,
+            raw::ICON,
+        ] {
+            assert!(wants_action(r), "{r}");
+        }
+        // Paragraphs, headings and cells are the bulk of a page: read on demand, not in the build.
+        for r in [raw::PARAGRAPH, raw::HEADING, raw::TABLE_CELL] {
+            assert!(is_lazy_action(r) && !wants_action(r), "{r}");
+        }
+        for r in [
+            raw::ARTICLE,
+            raw::LANDMARK,
+            raw::LINK,
+            raw::PUSH_BUTTON,
+            raw::CHECK_BOX,
+            raw::ENTRY,
+            raw::STATIC,
+            raw::TEXT,
+            raw::TABLE,
+            raw::DOCUMENT_WEB,
+        ] {
+            assert!(!wants_action(r), "{r}");
+        }
     }
 }
