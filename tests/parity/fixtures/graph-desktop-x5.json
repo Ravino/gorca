@@ -1,0 +1,12 @@
+{
+  "scope": "desktop",
+  "revision": 11,
+  "epoch": 5,
+  "meta": {"app": "S17-SENSITIVE-APP", "toolkit": "gtk4", "app_sensitive": true},
+  "nodes": [
+    {"id": 1, "parent": null, "role": 79, "name": "S17-DESKTOP-CANARY-ROOT", "bounds": [0, 0, 1024, 768]},
+    {"id": 2, "parent": 1, "role": 8, "name": "S17-DESKTOP-CANARY-LABEL", "text": "S17-DESKTOP-CANARY-TEXT", "bounds": [10, 10, 200, 24]},
+    {"id": 3, "parent": 1, "role": 70, "name": "S17-DESKTOP-CANARY-PASSWORD", "text": "S17-DESKTOP-CANARY-VALUE", "secret": true, "bounds": [10, 40, 200, 24]}
+  ],
+  "relations": []
+}

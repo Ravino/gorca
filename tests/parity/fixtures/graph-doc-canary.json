@@ -1,0 +1,18 @@
+{
+  "scope": "doc:4",
+  "revision": 9,
+  "epoch": 3,
+  "meta": {"app": "firefox.desktop", "toolkit": "gecko", "app_sensitive": false},
+  "nodes": [
+    {"id": 1, "parent": null, "role": 21, "name": "S17 Graph Page", "bounds": [0, 0, 800, 600]},
+    {"id": 2, "parent": 1, "role": 70, "name": "S17-PASSWORD-CANARY", "text": "S17-TEXT-CANARY", "secret": true, "bounds": [10, 20, 200, 24]},
+    {"id": 3, "parent": 1, "role": 81, "name": "Password:", "text": "S17-X11-CANARY", "bounds": [10, 50, 200, 24]},
+    {"id": 4, "parent": 1, "role": 78, "name": "terminal-canary", "text": "S17-TERM-CANARY", "bounds": [10, 80, 300, 24]},
+    {"id": 5, "parent": 1, "role": 43, "name": "Visible button", "bounds": [10, 120, 120, 30]},
+    {"id": 6, "parent": 1, "role": 41, "name": "Visible label", "bounds": [140, 120, 120, 30]}
+  ],
+  "relations": [
+    [5, "labelled_by", 6],
+    [5, "flows_to", 6]
+  ]
+}
