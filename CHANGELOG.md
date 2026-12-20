@@ -2,13 +2,428 @@
 
 All notable changes to gorca are documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). gorca has no
-tagged release yet; the version in `Cargo.toml` is `0.0.0`. The entries below summarise the work
-since the project started on 2026-10-12. The detailed record is `docs/decisions.md`.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The workspace
+version in `Cargo.toml` is `0.0.0`; release bundles take their version from the release tag
+(see `docs/release/process.md`). The first public prerelease is `0.1.0-alpha.1` (the first closed
+alpha: Phase 2 close-out, M11 hardening, the packaging slice and the public release preparation).
+The entries below summarise the work since the project started on 2026-10-12. The detailed record
+is `docs/decisions.md`.
 
 ## [Unreleased]
 
-### Newest changes (2026-10-24 to 2026-10-26)
+## [0.1.0-alpha.1] - 2026-12-20
+
+### Changes 2026-12-21 to 2026-12-22
+
+Added
+
+- Config schema 6 (`[security] sensitive_apps`, ADR-0002 X-5): a base, privacy-safe-mode-editable
+  denylist of application globs matched against app name, toolkit and verified executable
+  (shipped: KeePassXC, Bitwarden, Seahorse, gcr-prompter, pinentry, ssh-askpass, polkit agents).
+  Matching applications mark their snapshots, fetch replies and fused/document records secret, so
+  speech, find, copy, logs, speech history and clipboard reads omit their text (elements list
+  keeps only exposed names). X-6 marks the subtree of a modal dialog holding a password node
+  secret, including the verified-Shell `Dialog`/nested-`Window` shapes, at direct fetch and across
+  app and document fusion.
+- M15 browse completeness closed (S-7..S-10, ADR-0034 proposed; commits `5f8ceb23`, `d013332b`,
+  `9247eec6`, `962d411a`): folded find index and find flow (NFC + case fold, `ё`→`е`, wrap once,
+  F3/Shift+F3, X-11 line filter, find history), lazy elements list, virtual selection with
+  `CopyProjection`, one bounded clipboard sink queue and `info.clipboard` (sensitive, deadline-
+  bounded read) using the ShellHelper v4 `clipboard` cap (built on `gorca:ext@0.5.0`, the 0.4.0
+  pre-1.0 bump; installed 0.4.0 extension components such as `ext-vte` must be rebuilt with
+  `cargo xtask build-ext`). S-10 final acceptance: M8-EL 7/7 in both Firefox and Chromium
+  (`EL.find.go` 1.4 ms), M8-RD 26/26 each (`RD.copy.say` 2.2 ms), W4 p99 43.2 µs, W5 p99
+  1.016 ms next / 1.011 ms prev (100k), W6 private-Shell sink p99 24.8 ms, CH4 canary sweep PASS
+  including X-5 and X-6, CH5 reads 2.6 ms (10k) / 64.7 ms (4 MiB), SM-3 200/200, SM-7 PASS, 0
+  SKIP rows.
+- M21 review everywhere (S-11..S-17, ADR-0035 proposed; commits `c510dc9f`, `464852a3`,
+  `06584128`, `42404f17`, `d9f348e8`, `8a3303cd`): one review cursor with
+  `ReviewNode::{Node,Doc,Desktop}` and `ReviewKind::{Object,Document,Screen}` (mode cycle
+  Object → Document → Screen); lazy document review over `WebDoc` and document object navigation
+  across `WebJoin`; `Text` line source over a bounded `AtOffset` window; M4b completion
+  (`say_all`, pages, above/below, follow toggles, selection start/end, `read_window`,
+  `review.where`, `info.caret_where`, surface stepping), desktop root and review copy marks;
+  pointer integration per review kind and source with no new helper method or cap; read-only
+  graph seams GV-1..GV-5 (`gorca-graph` crate, `StablePath`, `NodeFeatures`, CSR
+  `GraphSnapshot`, `ReviewMsg::JumpTo`, `gorca debug graph-export`) with one pre-order X-11
+  stream over nodes for snapshots and stable paths; S-17 parity matrix and acceptance fixes
+  (commit `8a3303cd`; details under Fixed).
+- M21 parity harness moved from the gitignored `bench/parity/` to tracked `tests/parity/`
+  (`r4_run.py`, `helper_e2e.py`, `helper_world.sh`, fixtures, CH4 overlay) so it survives a
+  `bench/` offload; historical `bench/parity/...` paths in older reports refer to it. The install
+  guide now states that an extension interface bump (`gorca:ext` 0.4.0 → 0.5.0) requires
+  rebuilding and reinstalling the WASM extensions (`make release` or `cargo xtask build-ext`,
+  then `tools/install-dev.sh --system`); stale installed components leave the Shell and terminal
+  policies unloaded.
+- M23-0 fact runtime (ADR-0024 proposed): `gorca-fact-api` now carries the runtime — per-writer
+  `FactPort` coalescing/token bucket/caps, scope router, `SourceRuntime` with epoch join,
+  admission slices ≤ 50 µs, priority pump, parked anchors, timer-wheel TTL, grant policy,
+  redacted metrics, `ScriptedSource` fixture and the plugin-host grant bridge — with unit,
+  integration, fault-injection and equivalence tests plus the M-14..M-16 benchmark example. Not
+  yet wired into `gorca-core`/daemon.
+
+Fixed
+
+- Block 8 and R3..R6 review findings: key release no longer cancels a pending find; deep secret
+  ancestry walks to the root instead of stopping at 64 ancestors; X-6 direct fetch replies and
+  pre-`Appeared` modal snapshots are marked before presentation (same-pump fuse step, bounded
+  fail-closed ancestry scan); placeholder `Appeared` no longer releases provisional X-5 marks;
+  elements-list rescans and review find-index builds moved off the Reader; X-11 filters keep
+  prompt context across secret nodes and Text window slides; reverse document copy ranges, Text
+  page moves at a window edge and the suspended mode-switch resume cycle fixed; clipboard helper
+  calls keep deadlines and never log content.
+- M23-0 fact runtime Block 8 fixes: wide quarantine applies per stable identity and
+  `process_fact` fails closed for a quarantined identity; event ordering is deterministic; the
+  sequence-collision hash is keyed; grant policy validates caller limits; tombstone accounting is
+  O(1) amortized and bounded, including revive-only cycles.
+- R7/R8 review fixes (commits `d9f348e8`, `8a3303cd`): Screen pointer hits use only a model
+  belonging to the hit node (never another window's); failed builds and interrupting `JumpTo`
+  clear stale mode-switch state; inverse pointer-window matching honours WM-3 ambiguity and does
+  one hit test; graph X-11 redaction is a cross-node pre-order stream shared by snapshots, doc and
+  mirror adapters and `StablePath`; the graph key loader accepts only regular files; G1 10k p99
+  dropped from 5.45 ms to 2.8–3.5 ms by hashing improvements; a nameless node keeps
+  `name_hash = 0`; `gorca debug graph-export` derives a deterministic per-run export key from the
+  persistent state-dir key while the daemon keeps a random per-run key.
+- M21 S-17 acceptance fixes (commit `8a3303cd`): GTK4 identity retry for placeholder `app_info`
+  (releasing provisional X-5 and restoring pid); GTK4 text lines without terminators and offsets
+  clamped to `i32`; `review.activate` walks same-app ancestors when the action is unsupported or
+  caps are unknown; Screen say-all/read-window ignore unmirrored zones while still aborting known
+  secrets; VTE say-all starts at the first non-blank line after the cursor; desktop parent works
+  from windows behind a count-only app root; NVDA desktop binds `gorca+alt+kp_left/right` to
+  `review.above`/`below`; R4 harness expectations fixed (the Chromium-only
+  `say_all_on_load = false` harness write landed in `4cbd3c96`).
+  Post-fix private-session runs: GTK3 64/64, GTK4 64/64, Firefox 44/44, Chromium 44/44, helper
+  world 17/17; VTE 18/21 and Shell 20/22 keep pre-existing gaps.
+- R9 review fixes (commit `73109d73`): cached plaintext fails closed on `Miss`/`Gone` for
+  mirror-backed Screen/Terminal models and all cached-text callers (R9-M1); exact `i32::MAX`
+  wire offsets are clamped in the connector and core `next_line_offset` (R9-M2); AT-SPI identity
+  retry is bounded by one 10 s wall-clock budget (R9-S1); pointer surface discovery always
+  merges desktop-listed windows (R9-S4); the R4 harness writes `say_all_on_load = false` for
+  Chromium only (R9-S3, landed in `4cbd3c96`).
+- R10 review fixes (commit `980d3d15`; `docs/reports/2026-12-21-reviewer-r10.md`,
+  `-rust-engineer-r10-fixes.md`): Gecko `Text` line widths measure characters of the
+  phantom-expanded app string (the wire offsets) instead of UTF-16 code units, fixing the R9-S2
+  regression (R10-M1); connector wire offsets clamp to `WIRE_MAX = i32::MAX - 2` behind
+  `WIRE_LIMIT = i32::MAX - 1` across `wire_offset`/`wire_offset_checked`, `SetCaret`,
+  `target_rect` and `GetAttributeRun`, and core `MAX_LINE_OFFSET` matches (R10-S2); forward and
+  leading zero-width blank lines advance and say-all crosses interior GTK4 blanks (R10-S3);
+  `pointer_surfaces` has a regression test for a desktop-listed window beyond the 4096-node live
+  scan (R10-S4); the release-profile `chooser_prompt` test expects 143 commands plus the
+  debug-only one (`2026-12-21-rust-engineer-release-chooser-test.md`). R10-S5 recheck on clean
+  `980d3d15` (`docs/reports/2026-12-21-test-engineer-r10-recheck.md`): GTK4 64/64, Firefox 44/44,
+  Chromium 44/44 (Chromium-only `say_all_on_load = false`), helper 17/17 (`mouse.left_click`
+  4.62 ms, secret clean), release R10 regressions 14/14 core + 2/2 connector, live Gecko astral
+  probe PASS (terminator-free `LINE` range width 4); first-speech p50 43 ms / p95 85 ms
+  (`powersave`); Shell 20/22, VTE 18/21, Qt5 blocked, Electron absent, live GTK4 interior blank
+  unprobed. M21 S-17 final acceptance on clean
+  `8a3303cd` (results in `docs/reports/2026-12-21-test-engineer-m21-s17-final-results/`): R1 p99
+  2.143 µs, R2 Document p99 199.725 µs / Text 373 ns, R3 click 6.03 ms wall, G1 10k median
+  2.404 / p99 3.115 ms and 100k median 22.465 / p99 23.511 ms, G2 recall 96.7%, G3 byte-equal
+  2601 B, G4 p99 0.0007/0.0033 ms, CH4 clean, helper 17/17, GTK3/GTK4 64/64, Firefox/Chromium
+  44/44, Shell 20/22, VTE 18/21; dev workspace lib tests 4030 passed.
+Known issues
+
+- X-10 private/incognito browser windows are not detected (no source signal yet).
+- M21: S-18 acceptance is pending; the final S-17 acceptance on clean `8a3303cd` passed the
+  gates above, while VTE keeps `cur_line`/`caret_where`/`copy_mark` at the prompt and Shell
+  keeps the `hide overview` harness step and `caret_where`. Qt5 is blocked by the missing
+  AT-SPI bridge in the Debian Qt5 package (V-Q1 unmeasured); Electron is not installed. The
+  pre-existing release-only `chooser_prompt` test failure is fixed (143 commands plus the
+  debug-only one). R10-S5 recheck on clean `980d3d15` passed GTK4/Firefox/Chromium/helper and
+  release regressions; real GTK4 interior blank replies remain unprobed (Firefox `LINE` ranges
+  confirmed live as terminator-free); desktop pointer surface listing caps at 64 surfaces and
+  256 scanned children per app root; `graph_export` existing-output mode-600 tightening remains
+  minor open. G1 numbers are from
+  the synthetic bench (a real adapter/cpu-pool run is unmeasured). G3 CLI export is
+  deterministic from the persistent key, but the live `gorca debug graph-export` source is
+  still a fixture seam and the persistent-vs-per-run key split needs owner confirmation.
+  Cross-node X-11 pre-order stream semantics need architect confirmation; terminal copy and
+  terminal-screen lookback stay fail-open pending owner/ADR acceptance; no full daemon AT-SPI
+  hit-test round trip was run; the AT-SPI connector never sets `pid_is_proxy`; terminal
+  row/column mapping uses the visible-line grid; R4-4, R4-7, R5-9
+  (`DocCtl::SensitiveChanged` send drop), R5-10 (Text `search_surface` local indices) and R8-S6
+  carried items remain open; the daemon suite needs `ulimit -r 0` on this host and committed S-17
+  test graph keys remain in the results directory (random 128-bit test keys kept as evidence,
+  not user keys).
+- M15 closure stands: the `RD.sa.stop` Firefox step failed once in 5 repeats under host load
+  (kept as a P0 flake); S-6 CH1 sync 10k p99 is 2.653 ms, above the 2 ms target but under the
+  5 ms ceiling on the loaded host; W6 was measured at the private-Shell sink boundary, not as a
+  full browser e2e; the full e2e-m8 corpus and baseline xfails were not rerun; the live helper
+  `clipboard` cap and a combined real-Shell + browser run are owner-side; SM-6 watches the Shell
+  AT-SPI tree, not pixels.
+- M23-0 is not wired into core/daemon; the combined M-14/M-15 runs with the core loop, quiet-host
+  slice p99 and M-16 100k equivalence are pending. M-14/M-15 numbers are isolated runtime
+  measurements on a loaded host.
+- Open owner decisions: ADR-0021 QS-1..QS-3/QF-5, ADR-0035 StablePath key split, ADR-0017 CU-2
+  SSIP cue exception, live helper allow-list caps (`activate`, `clipboard`). Telegram `reply`
+  `aim=outside` stays dropped; a `ext-vte` component built for 0.4.0 is refused until rebuilt;
+  GPU execution for the perception layer stays deferred.
+
+### Changes 2026-12-20 to 2026-12-21
+
+Added
+
+- M14 Control1 and settings app (ADR-0011, proposed; commits `a17ab7b4`, `dc8b628d`, `b075f934`,
+  `07312045`): config schema 4 with `[extensions] disabled` and localized `ControlKeyMeta`/catalog
+  rows; `org.gorca.Control1` daemon server on the session bus (root plus Settings, Profiles,
+  Dictionaries, Symbols, Speech, Commands, Extensions; fail-closed same-UID peer credentials,
+  per-caller token buckets, 16 in-flight calls, 250 ms/2 s/10 s deadlines, coalesced content-free
+  `Changed`); Reader control path (Save/Revert/Reload/Set/Reset, profile create/rename/delete/pin,
+  silent Control1 reloads); content edits for keymaps, dictionaries and symbols through a bounded
+  queue; speech viewer stream and real voice inventory; `gorca ctl` for every Control1 method;
+  `gorca settings [page]`, `settings.open` (`gorca+ctrl+comma`) with ShellHelper `ActivateApp`
+  and plain-spawn fallback. `gorca-settings` now runs against the real daemon (19 pages); private
+  e2e protocol 181 PASS, GUI render/ru/keyboard/safe-mode/activation pass. ShellHelper v4 adds the
+  opt-in `clipboard` cap (`SetClipboardText`, `GetClipboardText`, `ClipboardOwnerChanged`, 4 MiB
+  UTF-8) and its Rust client.
+- M15a chooser and prompt modes (ADR-0034, proposed): `Mode::Chooser`/`Mode::Prompt` with reserved
+  Escape/Return, `KeyClass::Entry`, `chooser`/`prompt` keymap contexts, per-mode bypass, lane stall
+  (1 s) and idle (5 min) safe grab release driven by exact deadlines; chooser engine (64-item
+  pages, category tabs, folded filter, 2 000-item cold background key build with generation
+  cancellation) and prompt editing with history; command list, speech-history and find-history
+  sources; `PresIr` `Reason::ListEntry`; config schema 5 (`report.chooser_status`,
+  `chooser_timeout`, `find_wrap`, `find_count`, `review_follows`, `review_marks`, `report.synthetic_structure`,
+  `[review]` keys, `browse.selection_model`, `[keymap.chooser]`/`[keymap.prompt]` in all presets,
+  toggle commands); S-6 acceptance suite (35/35 rows on the final tree).
+- ADR-0029 synthetic nodes, WebDoc-first implementation: `gorca-model::synth` containers and
+  virtual buttons with bounds; manifest v3 `[[vgroup]]` and WIT 0.11 `structure::Host`
+  offer/withdraw; bridge resolution (taint tiers, contiguity, nesting, secret/opaque, per-owner
+  cross-parent 64 bound, ancestry depth); translator pass; `[plugins] synthetic` and
+  `report.synthetic_structure` (default off) with live toggle; Telegram Web chat-header group;
+  `ext-gnome-shell` notification history ring (32 records in memory, X-11 secret drop, Enter
+  move/dismiss, Shift+Enter copy) as a chooser source.
+- Extension interface `gorca:ext@0.5.0` (pre-1.0 clean bump from 0.4.0): `chooser` export
+  (`sources`, `page`, `act`, `notice`) with resolved, sanitised and capped extension titles;
+  native and WASM paths share it. WIT 0.11 at `wit/gorca-ext-0.11/` is unchanged.
+- M17 0.1 install slice: rewritten `tools/install-dev.sh` (system and developer layouts,
+  `--bin`, `--ext-src`, `--dry-run`, `--verify`, `--icon-dir`, `--extension-dir`, `--no-extension`,
+  atomic installs, staged directory swaps, mode normalization, Python runtime probe, uninstall);
+  scalable settings icon and desktop entry; `docs/user-guide/install.md` rewritten for 0.1.
+- ADR-0034 (chooser/prompt, lists, find, copy) and ADR-0035 (review everywhere, graph seams)
+  design and Block 7 slice plan; ADR-0032 implementation note; M15/M21 hand-off plan.
+
+Fixed
+
+- Block 6 (M13/ADR-0028): grants/consent per `[[vaction]]` step, secret-target refusal, destructive
+  confirmation expiry, unknown-kind >= 64 destructive, decl/match index alignment, actions/confirm
+  cues, pointer/keys availability in hints, `[vactions] enabled`/`pointer`; M13 review fixes
+  (D2 layer order, symbol scope, U+FFFC object-only text for every `How`, extension read cap).
+- Block 7 (commit `07312045`): pure profile rename/delete and created profiles saved; manual
+  `settings.save` matches Control1 Save; safe-mode global Save restored per ADR-0011 §2.9 with
+  profiles/content/plugins off (ADR-0013 wording aligned); Control1 content edits publish silently
+  while external changes announce; extension chooser titles resolved/sanitised/capped (WASM/native
+  parity); chooser deferred navigation and `no_matches` only when ready; lane late-ack stall
+  reference; cancelable bounded fd reads; `Speech.Voices` language filter and `Dictionaries.Preview`
+  app scope; synthetic per-scope owner bound and cross-parent depth; cold `ListSource` no-listener
+  synchronous fallback; extension chooser timers, deterministic slot, action diagnostics, notice
+  skip counter; live `report.synthetic_structure` toggle; async bounded `Extensions.List`.
+- M14 e2e follow-ups: BUG-5 Save reply after content edit, BUG-6 viewer idle close, BUG-7 profile
+  dictionary `save-pending`, BUG-8 `Profiles.Create` + Save; GUI BUG-3 unique cue Play names and
+  BUG-4 extension empty-help fallback; safe-mode marker survives clean stop/restart.
+- M15a S-6 fixes: exact lane stall/idle deadlines, background key build for large lists, Russian
+  match-count plural, abort `SurfaceGone` revalidation, history self-record, refined status.
+
+Known issues
+
+- M13: the review fixes (D2 order, symbol scope, U+FFFC object-only text for every `How`, read cap)
+  are in the tree and verified by Block 6; final review sign-off and S-8 benches/e2e remain, and the
+  SSIP cue CU-2 distinct-icon rule needs an owner-accepted exception (12 discrete cues, 11 short
+  stock WAVs; `Actions`/`Confirm` aliases, 350 ms ceiling).
+- M15 S-7 (find) is in progress by rust-engineer; elements list, virtual selection/clipboard sink
+  and M15 acceptance (S-8..S-10) are not started. M21 (ADR-0035) is not started.
+- ADR-0028: pointer geometry `aim=at/outside` fails closed (Telegram `reply` `aim=outside` dropped),
+  keys injection, L3 origin/popup follow, connector L1 merging, `aria-actions` and `actions.perform`
+  remain open. ADR-0029: `explain` attribution, guest-WASM group fixture, live SN-TG1 fixture and
+  SM metrics remain open.
+- An installed `ext-vte` component built for 0.4.0 is refused by a 0.5.0 host and must be rebuilt
+  with `cargo xtask build-ext`; the live helper allow-list needs `activate` (and opt-in `clipboard`)
+  and a real ShellHelper/Shell smoke test; GUI file-dialog selection is untested headless; `Dirty`
+  omits created profiles; `gorca ctl --json` for `get`/`layers` prints D-Bus debug values; prompt
+  abort wording, `Commands.Bind` unknown-command validation and some Block 7 nits remain open.
+### Changes 2026-12-19 to 2026-12-20
+
+Added
+
+- M11 hardening (ADR-0013, proposed): supervision and diagnostics slices S-1..S-8. `gorca-diag`
+  writes a local, redacted `.tar.zst` diagnostics bundle (`gorca diag`, `gorca+Ctrl+D`, 0600 file
+  and 0700 directories, no presentation log by default); config schema v2 with pure v1→v2
+  migration, `.bak-v1` backup and corrupt recovery; state/config/cache layout with `session.toml`
+  and crash reports; sd_notify liveness watchdog, capture-only panic hook and per-task
+  supervision; systemd units with `Type=notify`, restart limit and `gorca-fallback.service`
+  starting plain Orca after a crash loop; sticky safe mode on the second unclean start in 60 s
+  (leave via `gorca safe-mode off` or `gorca+Ctrl+Shift+D`); `report.restart`, `report.safe_mode`,
+  `report.diagnostics`. The M11 harness passes 11 PASS / 0 FAIL / 0 SKIP on a release build
+  (H3 with a real plugin trap, H6 with `reset-failed`); review must-fixes MF-1..MF-5 fixed.
+- M13 speech completeness (ADR-0017, proposed), arms A/B/C: layered pronunciation dictionaries
+  (temporary, active profiles, voice, user, extension, shipped; TOML `schema = 1` with a literal
+  Aho-Corasick and bounded regex engine, `gorca dict list|check|add|remove|import|export|preview`,
+  NVDA/Orca import/export, live reload); generalised BCP-47 symbol tables; the pure text pipeline
+  and Reader integration; speech settings schema 3 with `speech.dictionaries`, `[sounds]`
+  (`enabled`, `mode`, `error`, `lock_keys`), `report.indentation`, `report.progress`,
+  `text.tab_width`; profile and extension `[[dictionary]]`/`[[symbols]]` contributions; 69 cue
+  ids (11 discrete, 48 indent steps, 10 progress ticks) with stock-icon mapping and a regenerated
+  CC0 theme of 69 WAV files; cue/word decision helpers and producers for lock keys, errors, mode
+  words, capitals, indentation and progress.
+- M12 per-segment language and voice switching by `lang` and by script (Cyrillic/Latin runs,
+  minimum run length, capped alternation, `speech.auto_switch`, per-language voices in
+  `speech.voices`).
+- M14 settings (ADR-0011, proposed): S-0 activation spike and ShellHelper v3 `ActivateApp`
+  (opt-in desktop-id allowlist, 27/27 private-session checks); S-6 `gorca-settings`, a separate
+  GTK4/libadwaita Python (PyGObject) client generated from the `org.gorca.Control1` schema
+  (`apps/gorca-settings`, 14 pages, en/ru catalogs, accessible-name and keyboard-walk audit),
+  verified against the fake Control1 server; `gorca+ctrl+comma` is the provisional
+  `settings.open` binding; defaults Q1 Python/PyGObject, Q2 provisional chord.
+- M14a profiles P7–P8: site triggers (host and path, URL reporting only when a site profile
+  exists), extension settings schemas and data-only vendor rows, `browse.mode_default` latches
+  and save command.
+- ADR-0032 IP-3 persistent user input profiles: `[[input.profile]]` with strict origin
+  normalisation and app keys, targeted `toml_edit` writer with shared lock, hash check and
+  `.bak-vN` migration backups, session suspension, `gorca+Shift+F2` write-at-once toggle,
+  `report.input_profile` and `gorca input list|reset`.
+- ADR-0030 LP-c: the WIT 0.11 `extent` fact (package live at `wit/gorca-ext-0.11/`), plugin
+  `setpos` refusal (`NotAdmitted`), Reader-scoped verdict memo, RL-3 churn suspicion and RL-4
+  per-identity memory, Telegram plugin open-ended assertions; Chromium Enter pointer fallback
+  refused.
+- ADR-0028 virtual actions, first implementation slice: WIT 0.11 `vactions` in the plugin host,
+  manifest v3 `[[selector]]`/`[[vaction]]` and grants (`offer-actions`, `keys`, `hover`),
+  `gorca-model::vact` and the fused side table, L3 admission/degradation, actions menu and core
+  executor with destructive confirmation, `PresIr` field 15 `ACTIONS`, report settings
+  (`actions_hint`, `virtual_buttons`, `destructive_warning`), and Telegram Web "Message menu"
+  and "Reply". See the report for the remaining gaps.
+- ADR-0033 speech-dispatcher cues S-1..S-3: pending cues die on stop/replace/mute,
+  `notification` priority with short stock icons, `GET OUTPUT_MODULE` allowlist re-read after
+  `Configure`; measured cue-queue delay 1801.6 ms median before, 2.9 ms median after.
+- M16 terminal corpus and fixes: real-VTE scenarios for zsh, fish and bash with CJK, emoji,
+  combining and RTL (15/15 scenarios, 94/94 checks), 15 fixtures, replay and probe harness;
+  six product gaps fixed in `ext-vte` and the eight gap tests un-ignored.
+- `gorca-settings` packaging in `tools/install-dev.sh` (system and developer installs), desktop
+  entry and catalogs; system packages zsh 5.9, fish 4.0.2 and zsh-autosuggestions 0.7.1
+  installed for the M16 corpus.
+- Docs: Phase 3 milestone ledger updated; reports index completed; ADR implementation notes for
+  0011, 0013, 0017, 0028, 0030, 0032, 0033; `docs/config-reference.md` covers dictionaries,
+  symbols, cues and virtual actions.
+
+Fixed
+
+- Block 4 review MF-1..MF-3: UTF-8-safe diagnostics redactor (non-ASCII panic), duplicate
+  `[[input.profile]]` row index in the targeted writer, and schema-1 upgrade path with strict
+  UTF-8 and `.bak-vN` backups; SF-2..SF-4 fixed (extent token ownership, M12 continuation/cue
+  clearing, site URL attribution), SF-1 mostly fixed with documented residuals, SF-5 partial.
+- M13 review must-fixes in the tree (D2 profile precedence order, S2 symbol-table scoping,
+  U+FFFC object-only text, extension read cap) and should-fixes; final review verification
+  pending.
+- M11 review must-fixes: default diagnostics bundle excludes presentation text and the CLI flag
+  was removed, 0600/0700 bundle modes, redactor slash/Bearer/JSON-key holes, safe-mode-leave
+  no-op outside safe mode, missing gates and honest SKIP reporting.
+
+Known issues
+
+- M11 gate M2 K2 delta is load-sensitive at the 0.1 ms level (0.126 ms at load ~9, 0.037 ms at
+  load ~3.6; 0 lost and 0 false aborts in all runs); keep both numbers and rerun on a quiet host
+  if a margin is required.
+- M13 S-8 measurement gates (D1, D2, SY1, AC1, AC2b, UX) are not yet run; M13 review fixes await
+  final verification.
+- M14 daemon-side `org.gorca.Control1` slices S-1..S-5, S-7 and S-8 are pending, so
+  `gorca-settings` currently runs only against the fake Control1 server; `gorca+ctrl+comma` is
+  provisional.
+- M16 V4 daemon review e2e and TUI items (`tmux`, `screen`, `vim`, `htop`, `mc`) remain; the 8 h
+  terminal and 72 h run soaks are deferred by owner decision.
+- ADR-0028 virtual actions still lack virtual button nodes, L3 origin/popup follow, keys
+  injection, connector L1 merging, `aria-actions`, `actions.perform`, and the `[vactions]`
+  feature gate; no live Telegram run.
+- M18/M19 timing is deferred by owner decision; backward compatibility is explicitly not a goal.
+
+### Earlier changes (2026-10-27 to 2026-12-19)
+
+Added
+
+- List and set positions (ADR-0030, slices LP-a and LP-b): a signed-weight set rank on the `WebDoc`
+  treap (`list_count` O(1), rank and k-th O(log n + D)), the position resolver in `gorca-present`,
+  positions in focus and "where am I", `report.position` and `report.list_item_count` with quick
+  toggles, browse-entry item count from the index, and e2e `M8-LP` (11/11). Recorded deviations:
+  browse-mode `always` deferred, no pending extent, RL-1 checks the first and last member
+  (`docs/reports/2026-10-27-adr-0030-lp-a-b.md`).
+- Add-on input policy (ADR-0032, slices IP-1 and IP-2, data only with no WIT bump): manifest version
+  3 (`[[input]]`, `[[pass-keys]]`, grant `input-policy`), `NodePolicy` in the mirror node data,
+  `PassIndex` compiled with the keymap, active pass-key subtraction, and a `hatch` flag on core
+  commands. The add-on keys toggle is `gorca+Shift+F2`; `report.addon_keys` defaults to `cue`; the
+  toggle state is keyed by application identity and site host for slice IP-3, which persists a
+  per-app/per-site `[[input.profile]]` entry (`docs/reports/2026-10-27-adr-0032-ip1-ip2.md`).
+  The hover command and the WIT 0.11 package (`wit/drafts/gorca-ext-0.11/`) are specified, not
+  implemented.
+- Audio cues through the speech server only (ADR-0033): `SpeechCmd::Cue` and `CueSink`,
+  per-connection `CueSupport` (none, in-stream, overlap), speech-dispatcher playing stock
+  `SOUND_ICON` icons when they exist, a proposed voicego `SET self SOUND_THEME` extension (cues
+  stay silent on voicego until then), and a generated CC0 default theme in `packaging/sounds`.
+- Third-party site-scoped plugins (ADR-0031, slices 12a–12c): package digest over manifest,
+  component and catalogues (pins v2), a closed package layout read once into memory, manifest v2
+  and ASCII-only plugin identity rules, a trust store (`plugin-trust.toml`) written only by
+  `gorca plugin trust`, hot reload with inotify, host-side origin generation binding and
+  fail-closed opaque foreign frames, and the `gorca plugin install/info/trust` CLI
+  (`docs/reports/2026-10-27-m18a-12a.md`, `2026-10-27-m18a-12bc.md`).
+- Web browse polish: a clickable flag with quick navigation (`report.clickable`), focus mode inside
+  `role=application`, a focusable editable host treated as a text box, fused node names in browse,
+  and Enter falling back to a pointer click when an operable node has no AT-SPI action (hardened
+  against stale clicks, third-party and secret nodes, and uninspectable windows).
+- Telegram Web plugin follow-ups: sender names and mentions as links (including Gecko's leaf
+  message title), message action plans specified, and the tab-flapping/Enter fixes.
+- Release-profile clippy fix: `debug_check` in `gorca-mirror` and its call sites are now
+  `#[cfg(debug_assertions)]` instead of an allow attribute, so release builds carry no debug
+  invariant check.
+- C1hs lost-probe diagnostics: failed probes are labelled `late` (spoken after the next key) or
+  `absent` (no speech), and the shutdown `core stats` line reports `coalesced` caret events folded
+  for the focused application (`docs/reports/2026-12-19-rust-engineer-clippy-c1hs.md`).
+- B-1 acceptance harness: `B1-L4.announce` has a real producer and is a 500 ms median gate again;
+  service-time fidelity measures the median of three alternating rounds with a documented 0.15 ms
+  noise floor; `--quick` is confirmed (`docs/reports/2026-12-19-test-engineer-b1-acceptance-fixes.md`).
+- Install layout for the alpha: the binary is installed at `/usr/local/bin/gorca`, extensions at
+  `/usr/local/lib/gorca/extensions`, the user units run `/usr/local/bin/gorca`, and the Super+Alt+G
+  toggle shortcut runs `/usr/local/bin/gorca-toggle`
+  (`docs/reports/2026-12-19-linux-platform-engineer-install-cleanup.md`).
+- Docs: Phase 2 closed on 2026-12-19 (8 h and 72 h soaks deferred, not blocking 0.1); the roadmap
+  version ladder (0.1 alpha to 1.0 GA) and the Phase 3 milestone ledger are in
+  `docs/plan/phase-3.md` §1.1 and `docs/reports/2026-12-18-architect-anamnesis-roadmap.md`;
+  ADR statuses updated (ADR-0018 and ADR-0026 accepted, ADR-0019 narrowed, slice tables for
+  ADR-0031/0032). Backward compatibility is not a goal.
+
+Changed
+
+- The `bench/`, `refs/` and `research/` offload was dropped from the repository tree; `xtask` rules
+  are self-contained. Existing benchmark results stay outside the tree.
+- ADR-0026: DP-1 idle-state policy is (b), a `/dev/cpu_dma_latency` lease held only while plugins
+  are active; SPS is implemented behind `[plugins] scheduler = "sps"` with default `"labels"`.
+
+Fixed
+
+- Chromium flat review `M8-FL`/`M8-FLS` (already fixed on `main` in `eb6edfbf`): text extents in
+  screen coordinates, repeated static leaves skipped, container names on the first child row,
+  validated paging. Verified 11/11 and 3/3 on current `main`.
+- Firefox `M8-FLS` test setup: the Ctrl+Home step scrolled the page back to the top after the
+  browse cursor started following; the setup now moves the cursor to the end (`FLS.end`) before the
+  model is built (test-only change; `docs/reports/2026-12-19-web-chromium-flat-review-fix.md`).
+- A mode word is no longer repeated for the same mode (Browse -> Loading -> Browse is not a
+  change; re-announced only after 2 s away); a Gecko document runs one focus-miss repair after a
+  600 ms settle.
+- C1hs flake root cause: under CPU starvation, a character can be spoken after the next key (counted
+  lost by the harness window) or folded by the per-app caret coalescer before the reader sees it;
+  no lost-key race and no product change to the caret or speech state machine.
+- `install-dev.sh` and the development units warn and point at the installed binary; the toggle
+  script is also installed outside the repository as `/usr/local/bin/gorca-toggle`.
+
+Known issues
+
+- Chromium focus latency FC1 is about 7.2 ms (inside the 15 ms gate, about 12x Firefox); watch.
+- C1hs loss is load-dependent under CPU starvation (8 lost of 1200 across 10 repeats at load up to
+  21.7, 0 at baseline); the gate was not relaxed.
+- Firefox `M8-FL` produced one chrome-only repeat under host load 18; 3/3 passed at load 5–11.
+- The speech-dispatcher cue path can queue a long default icon before speech (review fixes
+  S-1..S-3); voicego cues are silent until `SOUND_THEME` exists.
+- `cargo test --workspace` fails one expired-deviation test in `gorca-present`
+  (`deviations::tests::no_row_of_the_checked_in_list_is_expired`, 59 expired rows on 2026-12-18).
+- `cargo xtask legacy` reports rule 12 cut-over reports missing while `bench/results/cutover/` is
+  absent from the tree; the offload removal is pending the self-contained rule work.
+
+### Older changes (2026-10-24 to 2026-10-26)
 
 Added
 
@@ -104,7 +519,7 @@ Known issues
 - Plugin latency gates were measured on a loaded, `powersave` host and are not yet confirmed on a
   quiet one; the SPS and idle-lease goals are met on the median in some cases and not in others.
 
-### Newest changes (2026-10-19 to 2026-10-23)
+### Older changes (2026-10-19 to 2026-10-23)
 
 Added
 
@@ -209,8 +624,8 @@ Phase 2 (daily-driver reader)
 - `CONTRIBUTING.md` (DCO), `LICENSE-EXCEPTION` and licence files.
 - Runtime topology with real-time scheduling through rtkit and core pinning, selected
   automatically (`--topology`), chosen in a bake-off.
-- Model-based state tests for the reader's modes, and an acceptance gate runner
-  (`bench/acceptance/phase2.sh`).
+- Model-based state tests for the reader's modes, and an acceptance gate runner (since moved out of
+  the repository tree with the dropped offload).
 
 ### Changed
 
@@ -262,3 +677,4 @@ Phase 2 (daily-driver reader)
   loop on a vanished session bus).
 
 [Unreleased]: https://github.com/Ravino/gorca/commits/main
+[0.1.0-alpha.1]: https://github.com/Ravino/gorca/releases/tag/v0.1.0-alpha.1
