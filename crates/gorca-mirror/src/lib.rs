@@ -6,6 +6,7 @@
 
 pub mod driver;
 pub mod fill;
+pub mod graph;
 pub mod limits;
 mod store;
 
