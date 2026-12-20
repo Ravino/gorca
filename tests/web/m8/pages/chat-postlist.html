@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>M8 Post list</title>
+<style>
+  body { font-family: sans-serif; margin: 12px; }
+  li.post { padding: 6px; border-bottom: 1px solid #ddd; list-style: none; }
+  li.post:focus { outline: 2px solid #36c; }
+</style></head>
+<body>
+<!--
+  A channel page with a keyboard model of its own (neutral fixture for the add-on input policy,
+  ADR-0032): a list of posts that are list items with a roving tabindex, Up/Down/Home/End moving
+  the focus between them, and a Ctrl+K shortcut that moves the focus to the search box. Without
+  an add-on a focused list item switches the reader to focus mode (NVDA's rule); with an add-on
+  that marks the list, the reader stays in browse mode on the posts and releases Up/Down to the
+  page while the focus and the browse cursor are inside the list.
+-->
+<h1>Channel</h1>
+<label>Search <input id="search" type="text"></label>
+<h2>Posts</h2>
+<ul role="list" id="posts" aria-label="Posts" class="post-list">
+  <li class="post" role="listitem" tabindex="0" aria-label="Ann, 10:01, Lunch at noon?">Ann, 10:01: Lunch at noon?</li>
+  <li class="post" role="listitem" tabindex="-1" aria-label="Ben, 10:02, Sure, where?">Ben, 10:02: Sure, where?</li>
+  <li class="post" role="listitem" tabindex="-1" aria-label="Ann, 10:03, The new place on Main street">Ann, 10:03: The new place on Main street</li>
+  <li class="post" role="listitem" tabindex="-1" aria-label="Ben, 10:04, Great, see you there">Ben, 10:04: Great, see you there</li>
+  <li class="post" role="listitem" tabindex="-1" aria-label="Ann, 10:05, Bring the report">Ann, 10:05: Bring the report</li>
+  <li class="post" role="listitem" tabindex="-1" aria-label="Ben, 10:06, Will do">Ben, 10:06: Will do</li>
+</ul>
+<button id="reply">Reply</button>
+<h2>Footer</h2>
+<p>End of the channel.</p>
+<div role="status" id="status" aria-live="polite"></div>
+<script>
+var list = document.getElementById("posts");
+list.addEventListener("keydown", function (e) {
+  var items = Array.from(list.querySelectorAll("li.post"));
+  var i = items.indexOf(document.activeElement);
+  if (i < 0) return;
+  var j = i;
+  if (e.key === "ArrowDown") j = Math.min(items.length - 1, i + 1);
+  else if (e.key === "ArrowUp") j = Math.max(0, i - 1);
+  else if (e.key === "Home") j = 0;
+  else if (e.key === "End") j = items.length - 1;
+  else return;
+  e.preventDefault();
+  items[i].tabIndex = -1;
+  items[j].tabIndex = 0;
+  items[j].focus();
+});
+document.addEventListener("keydown", function (e) {
+  if (e.ctrlKey && e.key === "k") { e.preventDefault(); document.getElementById("search").focus(); }
+});
+</script>
+</body>
+</html>
