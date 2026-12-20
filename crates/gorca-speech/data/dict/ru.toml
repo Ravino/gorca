@@ -1,0 +1,67 @@
+# Shipped gorca dictionary, Russian (D6, ADR-0017 section 2.2). Authored for gorca; no
+# third-party dictionary data. CamelCase and letter/digit splits apply to every run; the
+# abbreviation list is limited to the Russian language.
+schema = 1
+
+[[rule]]
+id = 1
+match = "regex"
+pattern = "([a-zа-яё])([A-ZА-ЯЁ])"
+replace = "$1 $2"
+case = true
+
+[[rule]]
+id = 2
+match = "regex"
+pattern = "([A-ZА-ЯЁ]{2})([A-ZА-ЯЁ][a-zа-яё])"
+replace = "$1 $2"
+case = true
+
+[[rule]]
+id = 3
+match = "regex"
+pattern = "([A-Za-zА-Яа-яЁё])([0-9])"
+replace = "$1 $2"
+case = true
+
+[[rule]]
+id = 4
+match = "regex"
+pattern = "([0-9])([A-Za-zА-Яа-яЁё])"
+replace = "$1 $2"
+case = true
+
+[[rule]]
+id = 20
+match = "word"
+pattern = "т.е."
+replace = "то есть"
+lang = "ru"
+
+[[rule]]
+id = 21
+match = "word"
+pattern = "т.д."
+replace = "так далее"
+lang = "ru"
+
+[[rule]]
+id = 22
+match = "word"
+pattern = "т.п."
+replace = "тому подобное"
+lang = "ru"
+
+[[rule]]
+id = 23
+match = "word"
+pattern = "др."
+replace = "другие"
+lang = "ru"
+
+[[rule]]
+id = 24
+match = "word"
+pattern = "ул."
+replace = "улица"
+lang = "ru"
