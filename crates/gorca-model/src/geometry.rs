@@ -7,7 +7,7 @@ pub struct Point {
     pub y: i32,
 }
 
-#[derive(Copy, Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
 pub struct Rect {
     pub x: i32,
     pub y: i32,
