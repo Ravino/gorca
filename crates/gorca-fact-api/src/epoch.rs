@@ -3,7 +3,7 @@
 //! 2.6, M-10). The epoch reaches `FUSE` as an input snapshot taken by the writer; no atomic is
 //! read inside `FUSE`.
 
-use std::collections::HashMap;
+use crate::hash::FastMap;
 
 use gorca_model::fact::SourceId;
 
@@ -44,7 +44,7 @@ pub struct MaskMessage {
 /// Epochs of every (source, scope). Bumping is O(1), so masking is O(1) to issue (FS-7).
 #[derive(Debug, Default)]
 pub struct EpochBook {
-    epochs: HashMap<(SourceId, Scope), SourceEpoch>,
+    epochs: FastMap<(SourceId, Scope), SourceEpoch>,
 }
 
 impl EpochBook {
@@ -57,6 +57,16 @@ impl EpochBook {
             .get(&(source, scope))
             .copied()
             .unwrap_or_default()
+    }
+
+    /// Forget the epoch of one (source, scope) (a released or disconnected source).
+    pub fn remove(&mut self, source: SourceId, scope: Scope) {
+        self.epochs.remove(&(source, scope));
+    }
+
+    /// Forget every source's epoch for a closed document/scope.
+    pub fn forget_scope(&mut self, scope: Scope) {
+        self.epochs.retain(|(_, s), _| *s != scope);
     }
 
     /// Bump and build the message for the writer.
