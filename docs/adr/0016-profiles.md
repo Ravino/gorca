@@ -659,10 +659,12 @@ M14a-core P4 to P6 as built (slices P4 to P6 of §6; the old P5 bench/e2e slice 
   (prewarm leaves 8 of 16 free); a save that cannot be queued is answered as failed. R-7: `browse.enabled` is
   classified `App` (a Site-level "focus only" is not built). R-8, follow-up: own mode is learn mode only, and
   `profiles.suspend` during an own mode publishes the layer set at once.
-- **`browse.save_mode_default` is planned and unbound** in all presets (R-2): nothing applies
-  `browse.mode_default` when a document first gets focus yet, so the chord of §2.5a is withheld, and the
-  setting is documented as "not applied yet" in `docs/config-reference.md`. It comes with `WebPolicy::initial`.
-- **Not wired yet.** Site triggers need the document address (P7: `Reader::set_document_host` is the entry
-  point); extension schemas are empty, so `ext.*` keys stay inactive; `browse.mode_default` is saved and resolved
-  but not applied when a document first gets focus (DL-1, `WebPolicy::initial`: the browse keys slice);
-  `settings.explain_current`; PC-4 voice fallback; safe mode has no signal yet (`Reader::set_profiles_safe_mode`).
+- **Wired (2026-12-19).** `browse.save_mode_default` is implemented and bound to gorca+Ctrl+Shift+Space in all
+  four presets; `browse.mode_default` is latched per document at first focus and applied when the document
+  becomes browsable (the browse machine's `FirstUseful` transition, DL-1); the document actor reports the page host and path as
+  `DocNotice::Site` (P7) and enables URL reporting when a profile has a Site trigger; the config task loads
+  extension schemas, defaults and data-only `[[profile]]` rows from the extension directory (`ext.toml` or
+  package `manifest.toml`) and validates `[ext.<id>]` of the global file against them.
+- **Not wired yet.** `ProfileFocus::facts` leaves `exe` and `desktop_id` unknown and window triggers have no
+  window-title input; `settings.explain_current`; PC-4 voice fallback; safe mode has no signal yet
+  (`Reader::set_profiles_safe_mode`).

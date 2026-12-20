@@ -83,8 +83,14 @@ of the speech paths (PR-7).
 * Settings and keymap diagnostics read out by `settings.report_problems` are English (they quote
   paths and values); the settings app (M14) owns them.
 * `debug.node_info` is a developer dump and stays English.
-* Per-segment voice switching by `lang` (M12) is not done: UI messages are spoken in the language
-  of the speech setting, with `lang = None`.
+* Per-segment voice switching by `lang` (M12) landed 2026-12-19 (`gorca-speech::lang`, lane
+  multi-part sequencing, SSIP/voicego per-Speak language and voice, `[speech] auto_switch` and
+  `[speech] voices`): UI messages still use the speech setting's language, while segments tagged
+  by `lang` or untagged Cyrillic/Latin/Greek script runs switch language and voice when
+  `auto_switch` is on. Since 2026-12-20 `auto_switch` defaults to false and switching requires a
+  matching `voices` entry; every other run keeps the configured language and voice (pre-M12
+  behavior). Content-language producers for `PresIr::Field.lang` and the settings UI remain.
+
 * Russian negation of a state ("не {state}") is mechanical; some combinations read oddly and are
   listed for native review.
 

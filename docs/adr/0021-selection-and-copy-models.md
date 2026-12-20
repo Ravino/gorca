@@ -1,6 +1,14 @@
 # ADR-0021: Browse-mode selection and copy models (page vs virtual, one Ctrl+C)
 
-Status: **Proposed** (draft, 2026-10-17). Owner: architect. Analysis, prior art and probe plan:
+Status: **Proposed** (draft, 2026-10-17). Owner: architect. **Implementation note (2026-12-21):** S0
+(the stop-gap mirroring the browse-mode selection into the page) and the M15 S1/S2 copy model are
+implemented: `browse.selection_model` defaults to `virtual`, Ctrl+C in virtual browse state projects
+the selection (`CopyProjection`) and writes it through one bounded `ClipboardSink` queue to the
+ShellHelper v4 `clipboard` cap (`SetClipboardText`), and `info.clipboard` is a sensitive, deadline-
+bounded read (M15 S-9, ADR-0034 §2.6). Review copy marks (M21 S-14c) reuse the same sink. Copy
+fails closed and reports that the clipboard is unavailable when the helper or the allow-list
+`clipboard` cap is absent. S3 (richer multi-object copy) is not implemented; QS-1..QS-3 still need
+the owner's confirmation (recorded in ADR-0034 §6). Analysis, prior art and probe plan:
 `docs/reports/selection-modes-architecture.md`. ADR-0020 is reserved by ADR-0019 (packaging, signing, store).
 Relates to: ADR-0001 R3 (results as messages), ADR-0003 §21 (browse mode), ADR-0005 (keymap, explicit save),
 ADR-0008 (engine quirks in the connector), ADR-0019 (effects, worlds), `docs/plan/phase-3-features.md` §5.4

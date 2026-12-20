@@ -560,6 +560,9 @@ Consequences and decisions:
 
 ## 15. Implementation note (2026-10-26)
 
+**Status 2026-12-19:** unchanged; `gorca-cpu` is a workspace dependency of the daemon, core, text
+and connector, and slices CD-P (profiling), the CD-W cache key and CD-B1 remain open.
+
 Report: `docs/reports/adr-0027-impl.md`. Crate `crates/gorca-cpu`, benches `crates/gorca-cpu/benches/kernels.rs`,
 raw results `bench/cpu/results/`. Dated deviations from the text above:
 
