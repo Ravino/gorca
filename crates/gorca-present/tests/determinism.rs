@@ -179,6 +179,7 @@ fn gen_ctx(r: &mut Rng) -> ComposeCtx {
         skip_selected: r.chance(30),
         hedge_inferred: false,
         lang: gorca_i18n::Lang::En,
+        has_actions: r.chance(50),
     }
 }
 
@@ -330,14 +331,24 @@ fn p2_3_provenance_taint_and_known_masks_are_not_inputs() {
     }
 }
 
-/// P2.4 `sem_rev` and `may_refine` reach the IR (cache key and refine guard) and `flags`
-/// reaches nothing else: the spoken tokens do not depend on them.
+/// P2.4 `sem_rev` and `may_refine` reach the IR (cache key and refine guard); `report` flags
+/// change only the actions hint presentation: bits beyond the hint mode never change the
+/// spoken words, and the hint word is composed for `word` only.
 #[test]
 fn p2_4_sem_rev_and_report_flags_do_not_change_the_words() {
     let _pin = gorca_i18n::scoped(Lang::En);
+    let hint = gorca_i18n::t(M::VactionsHint).to_owned();
     for seed in 0..trials() {
         let mut r = Rng::new(seed ^ 0x51);
-        let e = gen_entry(&mut r);
+        let mut e = gen_entry(&mut r);
+        // A secret entry intentionally suppresses the hint; keep the seed non-secret so the
+        // flag-vs-words assertions cover the normal path.
+        if gorca_present::is_secret_entry(&e) {
+            e.sem.flags.remove(gorca_model::sem::SemFlags::SECRET);
+            if e.sem.role == gorca_model::sem::SemRole::PasswordBox {
+                e.sem.role = gorca_model::sem::SemRole::TextBox;
+            }
+        }
         let mut f = e.clone();
         f.sem_rev = f.sem_rev.wrapping_add(1);
         let mut ctx = gen_ctx(&mut r);
@@ -346,11 +357,41 @@ fn p2_4_sem_rev_and_report_flags_do_not_change_the_words() {
         let b = present(&f, Reason::Focus, ctx, o).unwrap();
         assert_eq!(a.1, b.1, "seed {seed}");
         assert_eq!(a.0.sem_rev + 1, b.0.sem_rev, "wrapping aside");
-        ctx.flags = ReportFlags(ctx.flags.0 ^ 0xFF);
+        // Virtual buttons (bit 2) and the destructive warning (bits 3..4) are not words.
+        ctx.flags = ReportFlags(ctx.flags.0 ^ !0b11u32);
         assert_eq!(
             a.1,
             present(&e, Reason::Focus, ctx, o).unwrap().1,
             "seed {seed}"
+        );
+        // Actions hint: word mode adds the hint field, cue and off do not change the words.
+        ctx.has_actions = true;
+        ctx.flags = ReportFlags(0);
+        let word = present(&e, Reason::Focus, ctx, o).unwrap();
+        ctx.flags = ReportFlags(1);
+        let cue = present(&e, Reason::Focus, ctx, o).unwrap();
+        ctx.flags = ReportFlags(2);
+        let off = present(&e, Reason::Focus, ctx, o).unwrap();
+        assert!(
+            word.0.fields.iter().any(|x| x.kind == FieldKind::ACTIONS),
+            "word mode composes the hint, seed {seed}"
+        );
+        assert!(
+            !cue.0.fields.iter().any(|x| x.kind == FieldKind::ACTIONS),
+            "cue mode keeps the hint out of the words, seed {seed}"
+        );
+        assert!(
+            !off.0.fields.iter().any(|x| x.kind == FieldKind::ACTIONS),
+            "off mode keeps the hint out of the words, seed {seed}"
+        );
+        assert_eq!(cue.1, off.1, "cue and off say the same words, seed {seed}");
+        assert!(
+            word.1.iter().any(|(_, t)| t == &hint),
+            "word mode speaks the hint, seed {seed}"
+        );
+        assert!(
+            !cue.1.iter().any(|(_, t)| t == &hint),
+            "cue mode never speaks the hint, seed {seed}"
         );
     }
 }
@@ -371,6 +412,8 @@ fn p2_5_the_ui_language_is_an_explicit_input_of_compose_and_render() {
         skip_selected: false,
         hedge_inferred: false,
         lang,
+
+        has_actions: false,
     };
     let opts_in = |lang| RenderOpts {
         lang,
@@ -522,6 +565,7 @@ fn newtok(k: SegmentKind, s: &str) -> Token {
     Token {
         kind: k,
         text: TokenText::Shared(Arc::from(s)),
+        lang: None,
     }
 }
 
@@ -824,8 +868,7 @@ fn unclassified(o: &DiffOutcome) -> bool {
 }
 
 /// P3.4 every classifier fires on its own case and only there. The positive cases are
-/// `Allowed(id)` with the builtin rows (each case lives on a surface the builtin list names) or
-/// with a permissive list; the near misses below must come out `Different`.
+/// `Allowed(id)` with a permissive list; the near misses below must come out `Different`.
 #[test]
 fn p3_4_each_classifier_fires_on_its_positive_case() {
     let permissive = all_rows(&["focus", "focus-web", "change", "change-web"]);
@@ -1014,26 +1057,37 @@ fn p3_5_a_near_miss_of_every_predicate_is_unclassified() {
     assert_eq!(checked, 10);
 }
 
-/// P3.6 surfaces: the builtin list names each id on specific surfaces; on any other surface the
-/// same positive case is `Different`.
+/// P3.6 surfaces: a row names each id on one specific surface; on any other surface the same
+/// positive case is `Different`.
 #[test]
-fn p3_6_builtin_rows_are_scoped_to_their_surfaces() {
-    let builtin = Deviations::builtin();
+fn p3_6_rows_are_scoped_to_their_surfaces() {
+    let all = cases();
+    let mut src = String::new();
+    for c in &all {
+        let _ = writeln!(
+            src,
+            "[[deviation]]\nid = \"{}\"\nsurface = \"{}\"\nreason = \"test\"\n\
+             until = \"2099-01-01\"",
+            c.id, c.surface
+        );
+    }
+    let scoped = Deviations::parse(&src).unwrap();
     let mut fired = 0u32;
-    for c in cases() {
+    for c in &all {
         for surf in ["focus", "focus-web", "change", "change-web"] {
-            let out = run_case(&c, &builtin, |x| x.surface = surf);
-            if builtin.allows(c.id, surf) {
-                if surf == c.surface {
-                    assert_eq!(out, DiffOutcome::Allowed(c.id), "{} on {surf}", c.id);
-                    fired += 1;
-                }
+            let out = run_case(c, &scoped, |x| x.surface = surf);
+            if surf == c.surface {
+                assert_eq!(out, DiffOutcome::Allowed(c.id), "{} on {surf}", c.id);
+                fired += 1;
             } else {
                 assert!(unclassified(&out), "{} on {surf} has no row: {out:?}", c.id);
             }
         }
     }
-    assert!(fired >= 8, "{fired}");
+    assert_eq!(
+        fired,
+        u32::try_from(all.len()).expect("case count fits in u32")
+    );
 }
 
 /// P3.7 near-miss fuzz: junk tokens of kinds no classifier can consume (`Said`, `Capital`), added
