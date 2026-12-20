@@ -1,0 +1,12 @@
+# a schema 4 file with comments, extensions.disabled and an unknown key
+schema = 4
+
+[speech]
+# keep the rate comment
+rate = 55 # trailing
+
+[extensions]
+disabled = ["demo"]
+
+[unknown_section]
+kept = "yes"
