@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 gorca-model = { workspace = true }
+gorca-graph = { workspace = true }
 gorca-rt = { workspace = true }
 gorca-ingress = { workspace = true }
 smallvec = { workspace = true }
