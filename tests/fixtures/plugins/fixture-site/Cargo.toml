@@ -1,0 +1,24 @@
+[package]
+name = "fixture-site"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "Third-party site plugin fixture of ADR-0031 (gates G-4..G-14): names a watched row and keeps a counter in linear memory."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+wit-bindgen = "=0.46.0"
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true
+codegen-units = 1
+
+# A guest is built on its own (target wasm32-wasip2), outside the host workspace, the way a
+# plugin author outside the repository builds one.
+[workspace]
