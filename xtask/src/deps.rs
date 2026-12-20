@@ -23,6 +23,10 @@
 //! 11. Fused entries are read through `Ivm::entry_view` only; `entry_unmasked` is for the engine's
 //!     own tests and is banned outside `gorca-fuse` (see `entryrule`).
 //!
+//! 12. `toml_edit` must not be built with its `unbounded` feature: the parser's own recursion
+//!     limit (80 levels) is what bounds a hostile plugin manifest on any thread stack
+//!     (ADR-0031 12a review R2-1), so a feature unified in by any crate fails the build.
+//!
 //! Rules 6 and 7 (lints, release profile) are enforced by `Cargo.toml` and clippy.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -53,6 +57,8 @@ const NEUTRAL: &[&str] = &[
     "gorca-present-ir",
     // The extension API is what a WASM extension links: no transport, no runtime.
     "gorca-ext-api",
+    // GV-1..GV-5 graph seams (ADR-0035 2.10): pure data and hashing, no transport, no runtime.
+    "gorca-graph",
 ];
 const MAY_USE_ZBUS: &[&str] = &[
     "gorca-dbus",
@@ -78,7 +84,10 @@ const TOKIO_FREE: &[&str] = &[
     "gorca-fuse",
     "gorca-sem-atspi",
     "gorca-present-ir",
+    "gorca-graph",
 ];
+/// Pure seam crates may depend only on the model (never on a hot-path or runtime crate).
+const MODEL_ONLY: &[&str] = &["gorca-graph"];
 /// The only crates that may depend directly on the AT-SPI semantic normaliser (rule 10, H-7).
 const MAY_USE_SEM_ATSPI: &[&str] = &["gorca-connector-atspi", "gorca-doc-source-atspi"];
 /// Concrete implementations that only `gorca-daemon` wires (rule 3, second sentence).
@@ -103,6 +112,8 @@ pub struct Pkg {
     pub is_extension: bool,
     /// Production dependencies (normal or build), by package name.
     pub deps: BTreeSet<String>,
+    /// The features enabled in the resolved build.
+    pub features: BTreeSet<String>,
 }
 
 #[derive(Debug, Default)]
@@ -269,6 +280,20 @@ pub fn check(g: &Graph) -> Vec<Violation> {
             );
         }
     }
+    // Rule 13 (GV seams): gorca-graph depends only on gorca-model (no hot-path or runtime
+    // dependency), so no feature can accidentally pull the graph seams into a hot module.
+    for name in MODEL_ONLY {
+        if let Some(p) = g.pkgs.get(*name) {
+            for d in &p.deps {
+                if d != "gorca-model" {
+                    report(
+                        13,
+                        format!("`{name}` may depend only on `gorca-model`, not `{d}`"),
+                    );
+                }
+            }
+        }
+    }
     // Rule 5.
     for p in g.pkgs.values().filter(|p| p.is_extension) {
         let forbidden = |d: &str| {
@@ -341,6 +366,18 @@ pub fn check(g: &Graph) -> Vec<Violation> {
             }
         }
     }
+    // Rule 12.
+    if g.pkgs
+        .get("toml_edit")
+        .is_some_and(|p| p.features.contains("unbounded"))
+    {
+        report(
+            12,
+            "`toml_edit` is built with its `unbounded` feature: its recursion limit is off, \
+             and manifest parsing is no longer bounded on a small stack"
+                .to_owned(),
+        );
+    }
     v
 }
 
@@ -380,6 +417,7 @@ pub fn load() -> Result<Graph> {
                 in_workspace: ws.contains(&node.id),
                 is_extension: ws.contains(&node.id) && manifest.contains("/extensions/"),
                 deps,
+                features: node.features.iter().map(ToString::to_string).collect(),
             },
         );
     }
@@ -420,6 +458,7 @@ mod tests {
                     in_workspace: *ws,
                     is_extension: name.starts_with("ext-"),
                     deps: deps.iter().map(|d| (*d).to_owned()).collect(),
+                    features: BTreeSet::new(),
                 },
             );
         }
@@ -438,6 +477,7 @@ mod tests {
                     in_workspace: false,
                     is_extension: false,
                     deps: BTreeSet::new(),
+                    features: BTreeSet::new(),
                 },
             );
         }
@@ -446,6 +486,20 @@ mod tests {
 
     fn rules(v: &[Violation]) -> Vec<u8> {
         v.iter().map(|x| x.rule).collect()
+    }
+
+    #[test]
+    fn toml_edit_unbounded_fails_the_build() {
+        let mut g = graph(&[("gorca-plugin-host", true, &["toml_edit"])]);
+        assert!(check(&g).is_empty());
+        if let Some(p) = g.pkgs.get_mut("toml_edit") {
+            p.features.insert("parse".to_owned());
+        }
+        assert!(check(&g).is_empty());
+        if let Some(p) = g.pkgs.get_mut("toml_edit") {
+            p.features.insert("unbounded".to_owned());
+        }
+        assert_eq!(rules(&check(&g)), vec![12]);
     }
 
     #[test]

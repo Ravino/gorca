@@ -18,15 +18,27 @@ crates/gorca-core/src/present/window/m4b_rereview_probes.rs | *
 crates/gorca-core/src/present/window/m4b_review_probes.rs | *
 crates/gorca-core/src/statemodel/mod.rs | *
 crates/gorca-core/src/statemodel/world.rs | *
+# Test-only module (`#[cfg(test)] mod s6` in chooser/mod.rs): S-6 acceptance metrics and
+# assertions read localized speech back out of the Reader and are not user-facing messages.
+crates/gorca-core/src/chooser/s6.rs | *
 crates/gorca-daemon/src/cli.rs | *
+crates/gorca-daemon/src/control/auth.rs | *
+crates/gorca-daemon/src/control/mod.rs | *
+crates/gorca-daemon/src/control/wire.rs | *
+crates/gorca-daemon/src/dict_cli.rs | *
+# Developer-facing `debug graph-export` diagnostics and its fixture literals (not speech).
+crates/gorca-daemon/src/graph_export.rs | *
+crates/gorca-daemon/src/ctl_cli.rs | *
+crates/gorca-daemon/src/dict_files.rs | *
+crates/gorca-daemon/src/dict_load.rs | *
 crates/gorca-daemon/src/main.rs | *
 crates/gorca-daemon/src/plugins.rs | plugin call
-crates/gorca-daemon/src/plugins.rs | third-party plugin packages are refused until system-scopes ships (ADR-0026 M18a-3); first-party plugins keep working
 crates/gorca-daemon/src/plugins.rs | plugin message not in its catalog
 crates/gorca-daemon/src/rtkit.rs | *
 crates/gorca-daemon/src/topology.rs | *
 crates/gorca-ext-host/src/manifest_file.rs | *
 crates/gorca-core/src/browse/present.rs | \u{FFFC}
+crates/gorca-core/src/review/document.rs | \u{FFFC}
 crates/gorca-core/src/commands/compile.rs | unknown key name
 crates/gorca-core/src/commands/compile.rs | extension default chord not bound: the chord is already in use
 crates/gorca-core/src/commands/compile.rs | extension `{}` default chord `{chord}`
@@ -82,7 +94,18 @@ crates/gorca-daemon/src/config_task.rs | no file, using the defaults
 # Profile diagnostics and I/O errors of the config task: the same known gap as the settings
 # diagnostics above (M14); none is a catalog message.
 crates/gorca-daemon/src/config_task.rs | the profiles directory could not be read: {e}
+crates/gorca-daemon/src/config_task.rs | reading the dictionary files failed or took too long
+crates/gorca-daemon/src/config_task.rs | the dictionary compile took longer than {budget:?}; keeping the last good snapshot
+crates/gorca-daemon/src/config_task.rs | settings.save: the committing write did not finish in time; it may have landed
+crates/gorca-daemon/src/config_task.rs | profile save: a committing write did not finish in time; it may have landed
+crates/gorca-daemon/src/input_file.rs | the settings lock is not a regular file
+crates/gorca-daemon/src/input_file.rs | too many temporary files
+crates/gorca-daemon/src/input_file.rs | the backup path exists and is not a regular file
 crates/gorca-daemon/src/config_task.rs | reading the profiles directory failed or took too long
+crates/gorca-daemon/src/config_task.rs | extension manifest could not be read: {e}
+crates/gorca-daemon/src/config_task.rs | extension manifest could not be read
+crates/gorca-daemon/src/config_task.rs | the extension directory could not be read: {e}
+crates/gorca-daemon/src/config_task.rs | reading the extension directory failed or took too long
 crates/gorca-daemon/src/config_task.rs | profiles: {d}
 crates/gorca-daemon/src/config_task.rs | profile {stem}: {d}
 crates/gorca-daemon/src/config_task.rs | no settings file path
@@ -103,6 +126,11 @@ crates/gorca-daemon/src/power.rs | TimeToEmpty
 crates/gorca-daemon/src/terminal_policy.rs | the native terminal policy panicked; it starts over{}
 crates/gorca-daemon/src/terminal_policy.rs |  and is now off
 crates/gorca-daemon/src/wire.rs | keyboard monitoring is off: it needs org.gnome.Orca.KeyboardMonitor, which is only \
+crates/gorca-daemon/src/control/viewer.rs | four speech viewers are already open
+crates/gorca-daemon/src/control/viewer.rs | socketpair: {e}
+crates/gorca-daemon/src/control/viewer.rs | viewer socket: {e}
+crates/gorca-daemon/src/control/viewer.rs | \\u{:04x}
+crates/gorca-daemon/src/state_launch.rs | cannot launch gorca-settings: {e}
 crates/gorca-ext-host/src/wasm.rs | built for gorca:ext@{v}, this host speaks gorca:ext@{want}: rebuild it with `cargo xtask build-ext`
 crates/gorca-ext-host/src/wasm.rs | not an extension component (no `gorca:ext/hooks` export); this host speaks gorca:ext@{want}
 crates/gorca-ext-host/src/host.rs | cannot start wasmtime: {e:#}
@@ -158,11 +186,115 @@ crates/gorca-daemon/src/plugins.rs | sps reply
 crates/gorca-daemon/src/plugins.rs | # scope plugins={} entries={}
 crates/gorca-daemon/src/cli.rs | GORCA_SCHED_LOG
 crates/gorca-daemon/src/lib.rs | gorca runs in a private user namespace and the identity helper socket is \
-crates/gorca-daemon/src/plugins.rs | plugin catalog unreadable: its messages will not be spoken (check the \
 crates/gorca-daemon/src/plugins.rs | plugin message not in its catalog: the fact is dropped (further ones are debug lines)
 crates/gorca-core/src/doc_actor/translate.rs | child lists
 crates/gorca-core/src/doc_actor/translate.rs | props and text
 crates/gorca-core/src/doc_actor/translate.rs | patched entries
+crates/gorca-core/src/doc_actor/translate.rs | input policies
+crates/gorca-core/src/doc_actor/translate.rs | list extents
+crates/gorca-core/src/doc_actor/translate.rs | list churn
 crates/gorca-core/src/doc_actor/translate.rs | breaks and markers
+crates/gorca-core/src/doc_actor/translate.rs | virtual actions
+crates/gorca-core/src/doc_actor/translate.rs | synthetic nodes
+crates/gorca-core/src/vact.rs | vaction run
 crates/gorca-core/src/browse/commands.rs | node={id:?} gone
 crates/gorca-core/src/browse/commands.rs | node={id:?} native={native:?} fused={:?} basis_known={known} tag={tag} src_focusable={focusable} visible={visible} attached={} sem_flags={}
+crates/gorca-daemon/src/plugins.rs | third-party plugins over the per-scope limit
+crates/gorca-daemon/src/plugins.rs | position({index} of {count})
+crates/gorca-daemon/src/plugins/reload.rs | trust file unusable: third-party plugins are off
+# M11 supervision and diagnostics: CLI output, sd_notify protocol lines, crash report and counters
+# TOML keys, and log text. None of it is spoken; speech lives in gorca-i18n.
+crates/gorca-daemon/src/counters.rs | *
+crates/gorca-daemon/src/crash.rs | *
+crates/gorca-daemon/src/diag.rs | *
+crates/gorca-daemon/src/liveness.rs | *
+crates/gorca-daemon/src/notify.rs | *
+crates/gorca-daemon/src/state.rs | *
+crates/gorca-daemon/src/lib.rs | no state or configuration directory is known
+crates/gorca-daemon/src/lib.rs | the daemon crashed
+crates/gorca-daemon/src/lib.rs | safe mode: extensions, add-ons, plugins and user settings are off
+crates/gorca-daemon/src/lib.rs | safe mode
+crates/gorca-daemon/src/lib.rs | core={:?} speech={:?}
+crates/gorca-daemon/src/lib.rs | core task exited unexpectedly
+crates/gorca-daemon/src/lib.rs | core future disappeared
+crates/gorca-daemon/src/lib.rs | the reader lane died after repeated panics
+crates/gorca-daemon/src/lib.rs | core lane could not start
+crates/gorca-ext-host/src/kv.rs | extension settings file has an unsupported version; ignored
+crates/gorca-daemon/src/lib.rs | systemctl --user reset-failed gorca.service failed
+crates/gorca-daemon/src/lib.rs | core={:?} speech={:?} lanes={} ext={}
+crates/gorca-daemon/src/lib.rs | extension_attached = {}\nextension_hook_calls = {}\nextension_faults = {}\nextension_resets = {}\nextension_disabled = {}\nextension_rebuilds = {}\nextension_busy_skips = {}\nextension_degraded = {}\n
+crates/gorca-ext-host/src/wasm.rs | GORCA_TEST_PLUGIN_TRAP
+
+# M15a S-4 notification history: banner shape, relative-time, secret-detector patterns and
+# internal source errors (the extension's user-facing source title is in its message catalog).
+extensions/ext-gnome-shell/src/notifications.rs | just now
+extensions/ext-gnome-shell/src/notifications.rs | seconds ago
+extensions/ext-gnome-shell/src/notifications.rs | second ago
+extensions/ext-gnome-shell/src/notifications.rs | minutes ago
+extensions/ext-gnome-shell/src/notifications.rs | minute ago
+extensions/ext-gnome-shell/src/notifications.rs | hours ago
+extensions/ext-gnome-shell/src/notifications.rs | hour ago
+extensions/ext-gnome-shell/src/notifications.rs | days ago
+extensions/ext-gnome-shell/src/notifications.rs | day ago
+extensions/ext-gnome-shell/src/notifications.rs | назад
+extensions/ext-gnome-shell/src/notifications.rs | только что
+extensions/ext-gnome-shell/src/notifications.rs | секунд
+extensions/ext-gnome-shell/src/notifications.rs | минут
+extensions/ext-gnome-shell/src/notifications.rs | час
+extensions/ext-gnome-shell/src/notifications.rs | AIza
+extensions/ext-gnome-shell/src/notifications.rs | AKIA
+extensions/ext-gnome-shell/src/notifications.rs | ASIA
+extensions/ext-gnome-shell/src/notifications.rs | verification code
+extensions/ext-gnome-shell/src/notifications.rs | one-time code
+extensions/ext-gnome-shell/src/notifications.rs | пароль
+extensions/ext-gnome-shell/src/notifications.rs | код подтверждения
+extensions/ext-gnome-shell/src/notifications.rs | PRIVATE KEY-----
+extensions/ext-gnome-shell/src/notifications.rs | BEGIN OPENSSH PRIVATE KEY
+extensions/ext-gnome-shell/src/notifications.rs | BEGIN PGP PRIVATE KEY BLOCK
+extensions/ext-gnome-shell/src/notifications.rs | no such source
+crates/gorca-ext-host/src/chooser.rs | no live application for the extension
+crates/gorca-ext-host/src/chooser.rs | extension worker queue is full
+crates/gorca-ext-host/src/chooser.rs | extension chooser action not delivered
+crates/gorca-ext-host/src/host.rs | source unavailable
+crates/gorca-ext-host/src/instance.rs | no chooser source
+# Find's X-11 secret-line patterns (ADR-0034 S-2): internal matchers, never spoken.
+crates/gorca-core/src/find/mod.rs | PRIVATE KEY
+crates/gorca-core/src/find/mod.rs | AIza
+crates/gorca-core/src/find/mod.rs | AKIA
+crates/gorca-core/src/find/mod.rs | ASIA
+# M15 S-9a clipboard core and copy projection: the marker scalar, redacted debug label and core
+# wiring diagnostics; the copy tests' fixture text is test data and the projection itself emits no
+# speech (messages live in gorca-i18n).
+crates/gorca-core/src/clipboard.rs | ClipText(<redacted>, {} bytes)
+crates/gorca-core/src/browse/copy.rs | \u{FFFC}
+crates/gorca-core/src/browse/copy.rs | AB
+crates/gorca-core/src/browse/copy.rs | before \nafter
+crates/gorca-core/src/browse/copy.rs | ordinary line\n{token}\nredacted 1\nredacted 2\nredacted 3\nlast line
+crates/gorca-core/src/browse/copy.rs | ordinary line\nlast line
+crates/gorca-core/src/browse/copy.rs | Alpha
+crates/gorca-core/src/browse/copy.rs | Beta
+crates/gorca-core/src/browse/copy.rs | visible copy
+crates/gorca-core/src/browse/copy.rs | Enter PIN:
+crates/gorca-core/src/browse/copy.rs | Password:
+crates/gorca-core/src/browse/copy.rs | Password: hunter2
+crates/gorca-core/src/browse/copy.rs | Enter the password: hunter2
+crates/gorca-core/src/browse/copy.rs | {line:?}: partial answer leaked: {:?}
+crates/gorca-core/src/browse/copy.rs | {line:?}: prompt suffix leaked: {:?}
+crates/gorca-core/src/browse/copy.rs | -----BEGIN PRIVATE KEY-----
+crates/gorca-core/src/browse/copy.rs | MIIEowIBAAKCAQEApartial
+crates/gorca-core/src/browse/copy.rs | -----END PRIVATE KEY-----
+crates/gorca-core/src/browse/copy.rs | visible after
+crates/gorca-core/src/browse/copy.rs | PRIVATE KEY-----
+crates/gorca-core/src/browse/copy.rs | PRIVATE
+crates/gorca-core/src/browse/copy.rs | Vault
+crates/gorca-core/src/browse/copy.rs | depth {depth}: {:?}
+crates/gorca-core/src/browse/copy.rs | the line right after the prompt is secret
+crates/gorca-core/src/runtime.rs | Core::with_clipboard_sink called after the shared state was cloned: ignored
+crates/gorca-core/src/runtime.rs | Core::with_clipboard_sink must run before anything clones the shared state
+# M15 S-9b daemon clipboard sink: internal diagnostics (no clipboard content; speech messages
+# live in gorca-i18n).
+crates/gorca-daemon/src/clipboard.rs | clipboard owner watch unavailable; retrying
+crates/gorca-daemon/src/clipboard.rs | clipboard owner watch renewal failed
+crates/gorca-daemon/src/clipboard.rs | clipboard: no session bus address; virtual copy and clipboard reads are unavailable
+crates/gorca-daemon/src/clipboard.rs | clipboard: cannot connect to the session bus; virtual copy and clipboard reads are unavailable
+crates/gorca-daemon/src/clipboard.rs | clipboard: the session bus did not answer; virtual copy and clipboard reads are unavailable
