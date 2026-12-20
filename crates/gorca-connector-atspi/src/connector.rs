@@ -80,6 +80,8 @@ pub struct AtspiOptions {
     /// `enable_accessibility` and `register_events` off and refuses every call outside the
     /// allowlist of `fetch::shadow`.
     pub shadow: bool,
+    /// Liveness probe answered by the raw event drain (M11).
+    pub probe: Option<gorca_rt::ProbeLane>,
 }
 
 impl Default for AtspiOptions {
@@ -91,6 +93,7 @@ impl Default for AtspiOptions {
             register_events: true,
             focused: None,
             shadow: false,
+            probe: None,
         }
     }
 }
@@ -500,9 +503,14 @@ async fn reconcile_loop(conn: Connection, router: Arc<AtspiRouter>, clock: Clock
     }
 }
 
-async fn start_drain(address: &str, router: &Arc<AtspiRouter>) -> Result<DrainHandle, String> {
+async fn start_drain(
+    address: &str,
+    router: &Arc<AtspiRouter>,
+    probe: Option<gorca_rt::ProbeLane>,
+) -> Result<DrainHandle, String> {
     let mut cfg = DrainConfig::new(address);
     cfg.match_rules = extra_subscription().match_rules();
+    cfg.probe = probe;
     let router: Arc<dyn Router> = Arc::clone(router) as Arc<dyn Router>;
     // `spawn_drain` waits for the match rules to be installed; keep that off the workers.
     let joined = tokio::task::spawn_blocking(move || spawn_drain(cfg, router)).await;
@@ -532,6 +540,7 @@ async fn supervise_drain(
     router: Arc<AtspiRouter>,
     cancel: CancellationToken,
     ready: Arc<std::sync::atomic::AtomicBool>,
+    probe: Option<gorca_rt::ProbeLane>,
 ) {
     let mut backoff = DRAIN_BACKOFF_MIN;
     let mut drain: Option<DrainHandle> = None;
@@ -539,7 +548,7 @@ async fn supervise_drain(
     health.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         if drain.is_none() {
-            match start_drain(&address, &router).await {
+            match start_drain(&address, &router, probe.clone()).await {
                 Ok(h) => {
                     drain = Some(h);
                     ready.store(true, std::sync::atomic::Ordering::Release);
@@ -723,6 +732,7 @@ async fn run(
         Arc::clone(&router),
         drain_cancel.clone(),
         Arc::clone(&shared.drain_ready),
+        opts.probe.clone(),
     ));
     let mut registrations: JoinSet<()> = JoinSet::new();
     tracing::info!("atspi connector running");
