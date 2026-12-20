@@ -1,0 +1,12 @@
+attempt=s6-working-tree
+date_start=2026-12-19T19:27:48+03:00
+git_commit=b075f9346e9ec905519c05d8b9fb5b9e4b11ed36
+git_worktree_dirty_lines=76
+snapshot=current working tree (uncommitted Block 7 fixes on b075f934)
+runner=tools/private-session.sh --no-display --quiet (S6_REQUIRE_PRIVATE=1)
+cargo_target_dir=/tmp/gorca-target-block7
+rustc=rustc 1.99.1 (58cf8f9c3 2026-10-13)
+host_nproc=16
+loadavg_start=4.00 5.00 4.29 2/2556 2762972
+date_end=2026-12-19T19:30:08+03:00
+private_session_rc=0

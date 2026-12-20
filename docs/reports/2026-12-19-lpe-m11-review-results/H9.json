@@ -1,0 +1,23 @@
+{
+  "gate": "H9",
+  "status": "PASS",
+  "detail": "12 crashes -> newest 10 reports kept, 0600, <=64 KiB",
+  "data": {
+    "reports": [
+      "report-20261218T235932Z-24568.toml",
+      "report-20261218T235932Z-24596.toml",
+      "report-20261218T235932Z-24624.toml",
+      "report-20261218T235933Z-24652.toml",
+      "report-20261218T235933Z-24681.toml",
+      "report-20261218T235933Z-24708.toml",
+      "report-20261218T235933Z-24736.toml",
+      "report-20261218T235933Z-24763.toml",
+      "report-20261218T235933Z-24794.toml",
+      "report-20261218T235934Z-24822.toml"
+    ],
+    "count": 10,
+    "modes_ok": true,
+    "sizes_ok": true,
+    "bad_text": []
+  }
+}

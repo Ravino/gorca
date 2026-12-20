@@ -1,0 +1,14 @@
+[H4]   cargo test -p gorca-config --test migration -> rc=0
+[H4]   cargo test -p gorca-daemon --lib first_save_keeps_bak_v1... -> rc=0
+[H4] binary: /dev/shm/gorca-lpe-target/debug/gorca
+[H4]   fixture absent: started, clean stop
+[H4]   fixture v1-full.toml: started, clean stop
+[H4]   fixture v2.toml: started, clean stop
+[H4]   fixture future.toml: started, clean stop
+[H4]   fixture schema-zero.toml: started, clean stop
+[H4]   fixture broken.toml: started, clean stop
+[H4]   fixture binary.toml: started, clean stop
+[H4]   fixture crlf.toml: started, clean stop
+[H4]   fixture oversize.toml: started, clean stop
+[H4]   fixture huge-key.toml: started, clean stop
+[H4]   note: first-save .bak-v1/schema=2 covered by gorca-daemon config_task test

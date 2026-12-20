@@ -1,0 +1,25 @@
+   Compiling serde_core v1.0.229
+   Compiling serde_derive v1.0.229
+   Compiling camino v1.2.6
+   Compiling semver v1.0.28
+   Compiling serde v1.0.229
+   Compiling serde_json v1.0.154
+   Compiling cargo-platform v0.3.3
+   Compiling cargo_metadata v0.23.1
+   Compiling xtask v0.0.0 (<repo>/xtask)
+    Finished `dev` profile [unoptimized] target(s) in 3.89s
+     Running `/tmp/r8-engineer-target/debug/xtask deps`
+dependency rules: ok (48 workspace crates, 330 packages)
+environment rule: ok (only gorca-daemon/src/main.rs reads the environment)
+entry rule: ok (only gorca-fuse uses `entry_unmasked`)
+xtask strings: ok (1218 literals, 243 allowed)
+legacy rule: ok (no use of a legacy API; no allowlist)
+host feature rule: ok (only gorca-present may enable `gorca-present-ir/host`)
+secret rule: ok (secrecy is asked through NodeSnapshot::is_sensitive / is_secret_entry only)
+    Finished `dev` profile [unoptimized] target(s) in 0.07s
+     Running `/tmp/r8-engineer-target/debug/xtask strings`
+xtask strings: ok (1218 literals, 243 allowed)
+    Finished `dev` profile [unoptimized] target(s) in 0.07s
+     Running `/tmp/r8-engineer-target/debug/xtask legacy`
+legacy rule: ok (no use of a legacy API; no allowlist)
+host feature rule: ok (only gorca-present may enable `gorca-present-ir/host`)

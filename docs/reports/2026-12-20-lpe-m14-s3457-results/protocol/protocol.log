@@ -1,0 +1,149 @@
+[PASS] protocol :: fixture config check exit 0 -- rc=0 out='/tmp/gorca-h.WfgT9E/cfg/gorca/gorca.toml: no problems' err=''
+[PASS] protocol :: daemon Ping/Version=1 -- Ping=1
+[PASS] protocol :: root properties Version=1 UiLanguage=en SafeMode=false Dirty=false -- {"Version": 1, "UiLanguage": "en", "SafeMode": false, "Dirty": false}
+[PASS] protocol :: introspection matches shipped org.gorca.Control1.xml -- field-by-field identical (8 interfaces)
+[PASS] protocol :: GetSchema(en) core paths match real schema 4 defaults table -- schema=88 defaults=88 missing=[] extra=[]
+[PASS] protocol :: GetSchema(en) defaults match config defaults
+[PASS] protocol :: GetSchema(en) types match default value kinds
+[PASS] protocol :: GetSchema(en) extension keys present (ext-test/level/mode/secret) -- ext=['ext.ext-test.level', 'ext.ext-test.mode', 'ext.ext-test.secret']
+[PASS] protocol :: GetSchema(en) every row has label/help and type bounds
+[PASS] protocol :: schema 4 extensions.disabled since=4 default=[] -- {"path": "extensions.disabled", "ty": "strlist", "default": [], "bounds": {"max_len": 1024}, "label": "Disabled extensions", "help": "Extension ids that are not loaded; takes effect after restart.", "section": "extensions", "flags": 65, "since": 4}
+[FAIL] protocol :: GetSchema sections list has 17 localized sections -- n=18 [('keyboard', 'Keyboard'), ('keymap', 'Keymap'), ('speech', 'Speech'), ('echo', 'Echo')]
+[INFO] protocol :: GetSchema KeyDef.section sample -- [["browse.addon_input", "browse"], ["browse.description_pause", "browse"], ["browse.enabled", "browse"], ["browse.hedge_inferred", "browse"]]
+[PASS] protocol :: KeyDef.section uses section ids (GUI page mapping contract) -- 0/91 rows carry a localized title instead of a section id, e.g. [('browse.addon_input', 'browse'), ('browse.description_pause', 'browse'), ('browse.enabled', 'browse')]
+[FAIL] protocol :: extension key metadata carries manifest label/help/section/vendor -- {"path": "ext.ext-test.level", "ty": "int", "default": 2, "bounds": {"max": 10, "min": 0, "step": 1}, "label": "Test level", "help": "Level for the test extension.", "section": "ext.ext-test", "flags": 24, "since": 5}
+[PASS] protocol :: GetSchema(ru) same paths/types/defaults/bounds/flags/since -- n=91
+[PASS] protocol :: GetSchema(ru) labels/helps localized (en != ru) -- labels differ 88/91, helps differ 88/91
+[PASS] protocol :: GetSchema(ru) section titles localized -- [["keyboard", "Клавиатура"], ["keymap", "Раскладка команд"], ["speech", "Речь"], ["echo", "Эхо"]]
+[PASS] protocol :: GetSchema(unknown lang) falls back without error -- ([('browse.addon_input', 'bool', True, {}, 'Add-on input policy', 'Honour the item-focus and pass-through key policy that add-ons declare for their pages.', 'br
+[PASS] protocol :: GetEffective(all) returns every schema key -- eff=91 schema=91
+[PASS] protocol :: GetEffective seeded global values (rate 70 pitch 44 volume 90 voice alice) -- {"speech.rate": ["user-base", "", 70, false], "speech.pitch": ["user-base", "", 44, false], "speech.volume": ["user-base", "", 90, false], "speech.voice": ["user-base", "", "alice", false]}
+[PASS] protocol :: GetEffective seeded profile/enum/list/map values -- {"keyboard.preset": ["user-base", "", "orca", false], "speech.caps": ["user-base", "", ["pitch", "word"], false], "browse.enabled": ["user-base", "", false, false], "extensions.disabled": ["default", "", [], false], "profiles.rows": ["default", "", {}, false]}
+[PASS] protocol :: GetEffective unset keys resolve to default layer -- ["default", "", true, false]
+[PASS] protocol :: GetEffective ctx app=firefox applies user profile (rate 60 pitch 33) -- {"speech.rate": ["profile", "firefox-test", 60, false], "speech.pitch": ["profile", "firefox-test", 33, false]}
+[PASS] protocol :: GetEffective ctx app=testapp applies first-party ext row and ext default -- ["first-party", "ext-test/row", 7, false]
+[PASS] protocol :: GetEffective ext default for other apps is ext-default 2 -- ["ext-default", "ext-test", 2, false]
+[PASS] protocol :: GetEffective(keys subset) returns only requested keys -- ({'speech.rate': ('user-base', '', 70, False), 'speech.backend': ('default', '', 'auto', False)},)
+[PASS] protocol :: GetEffective error path: unknown key -> Error.Invalid -- got ('Invalid', 'org.gorca.Control1.Error.Invalid', 'unknown key `no.such.key`')
+[PASS] protocol :: GetEffective error path: unknown ctx key -> Error.Invalid -- got ('Invalid', 'org.gorca.Control1.Error.Invalid', 'unknown ctx key `bogus`')
+[PASS] protocol :: GetEffective error path: ctx window_kind without window -> Error.Invalid -- got ('Invalid', 'org.gorca.Control1.Error.Invalid', 'ctx window_kind needs a window title')
+[PASS] protocol :: GetEffective error path: too many keys -> Error.Invalid -- got ('Invalid', 'org.gorca.Control1.Error.Invalid', 'too many keys')
+[PASS] protocol :: GetLayer(global) holds the global file values -- {"speech.rate": 70, "speech.pitch": 44, "speech.voice": "alice", "keyboard.preset": "orca", "speech.language": "en", "extensions.disabled": []}
+[PASS] protocol :: GetLayer(global) omits keys only defaulted -- keys=['browse.enabled', 'browse.say_all_on_load', 'echo.typed_characters', 'echo.typed_words', 'extensions.disabled', 'keyboard.layout']... n=17
+[PASS] protocol :: GetLayer(profile:firefox-test) holds profile file values -- ({'speech.pitch': 33, 'speech.rate': 60},)
+[PASS] protocol :: GetLayer(defaults) returns the default values -- ({'review.caret_follows': True, 'review.mouse_follows': False, 'mouse.announce_move': True, 'sounds.lock_keys': 'speech', 'speech.dictionaries': True, 'report.l
+[PASS] protocol :: GetLayer(unknown target) -> Error.Invalid -- ('Invalid', 'org.gorca.Control1.Error.Invalid', 'unknown layer target')
+[PASS] protocol :: Dirty() empty on a clean load -- ({},)
+[PASS] protocol :: Profiles.List contains user + first-party profiles -- ids=['ext-test/row', 'firefox-test', 'gorca/vscode']
+[PASS] protocol :: Profiles.List firefox-test fields/trigger correct -- ["firefox-test", "Firefox", "user", true, false, false, false, [[{"kind": "app", "app": {"name": ["firefox*"]}}]]]
+[PASS] protocol :: Profiles.Pins empty initially -- ({},)
+[PASS] protocol :: Profiles.Active app=firefox -> firefox-test -- ([('firefox-test', 'Firefox')],)
+[PASS] protocol :: Profiles.Active app=otherapp -> [] -- ([],)
+[PASS] protocol :: Commands.List returns the core command table with help -- count=308 sample=[('speech.stop', '', 'stop speech', True, False), ('speech.pause_toggle', '', 'pause or resume speech', True, False)]
+[PASS] protocol :: Commands.List reports settings.open (S-7 command) -- ["settings.open", "gorca+ctrl+comma", "open the settings window", true, false]
+[PASS] protocol :: Commands.List reflects user [keymap.browse] binding (chord z, overridden) -- ["report.position_cycle", "z", "cycle when item positions are spoken: off, on focus, always", true, true]
+[PASS] protocol :: CmdInfo has no context field (GUI Unbind cannot know browse) -- wire/reply is 5 fields (name, chord, help, available, overridden); the chord 'z' is browse-only
+[PASS] protocol :: Commands.List help localized (en != ru) -- diff=308/308
+[PASS] protocol :: Speech.Voices lists configured/current voices from config -- [[["alice", "en", "", "current"], ["milena", "ru", "", "configured"]], 2, false]
+[PASS] protocol :: Speech.Voices complete false (backend inventory pending S-5) -- complete=False total=2
+[PASS] protocol :: Speech.Voices paging offset=1 limit=1 -- ([('milena', 'ru', '', 'configured')], 2, False)
+[PASS] protocol :: Speech.Voices error path limit over cap -> Error.Invalid -- ('Invalid', 'org.gorca.Control1.Error.Invalid', 'page offset or limit out of range')
+[PASS] protocol :: Speech.Voices error path offset over cap -> Error.Invalid -- ('Invalid', 'org.gorca.Control1.Error.Invalid', 'page offset or limit out of range')
+[PASS] protocol :: Speech.Cues lists cue kinds with labels -- count=71 sample=[('boundary', 'boundary', 'Line boundary', False), ('busy', 'busy', 'Busy', False)]
+[INFO] protocol :: Speech.Cues audible flag with missing SSIP socket -- [False]
+[PASS] protocol :: Speech.PlayCue(unknown) returns not-found error diagnostic -- [{"code": "not-found", "severity": "error", "path": "no-such-cue", "message": "not found"}]
+[PASS] protocol :: Speech.PlayCue(boundary) reports not-audible without an audible cue backend -- [{"code": "not-audible", "severity": "error", "path": "boundary", "message": "cues are not audible"}]
+[PASS] protocol :: Speech.PreviewVoice returns diagnostics -- []
+[PASS] protocol :: Speech.PreviewVoice text > 256 scalars -> Error.Invalid -- ('Invalid', 'org.gorca.Control1.Error.Invalid', 'preview text is 257 characters, the limit is 256')
+[PASS] protocol :: Speech.OpenSpeechViewer returns an fd -- 0
+[PASS] protocol :: Dictionaries.List returns seeded dictionary files -- [["default", "default", "/tmp/gorca-h.WfgT9E/cfg/gorca/dictionaries/default.toml", 1, true, true, []], ["temporary", "temporary", "", 0, true, true, []], ["profile:firefox-test", "profile", "/tmp/gorca-h.WfgT9E/cfg/gorca/profiles/firefox-test", 1, true, true, []]]
+[PASS] protocol :: Dictionaries.Rules returns paged rules -- ([(1, 'word', 'gorca', 'gorka', False, 'en')], 1)
+[PASS] protocol :: Dictionaries.Rules limit cap -> Error.Invalid -- ('Invalid', 'org.gorca.Control1.Error.Invalid', 'page offset or limit out of range')
+[PASS] protocol :: Dictionaries.Rules(unknown id) -> Error.NotFound -- ('NotFound', 'org.gorca.Control1.Error.NotFound', 'unknown dictionary')
+[PASS] protocol :: Dictionaries.PutRule bad field -> parse error diagnostic -- [{"code": "parse", "severity": "error", "path": "default", "message": "the value could not be parsed"}]
+[PASS] protocol :: Dictionaries.Preview returns transformed text -- 'gorka'
+[PASS] protocol :: Symbols.List returns symbol tables -- [["en", "/tmp/gorca-h.WfgT9E/cfg/gorca/symbols-en.dic", 1, true, false], ["ru", "shipped:ru", 100, false, true]]
+[PASS] protocol :: Symbols.Rules(unknown tag) -> Error.NotFound -- ('NotFound', 'org.gorca.Control1.Error.NotFound', 'unknown symbol tag')
+[PASS] protocol :: Extensions.List includes ext-test from the extension dir -- ["ext-test", "ext-test", "", "extension", true, false, []]
+[INFO] protocol :: Extensions.List version/name presentation -- ["ext-test", "ext-test", "", "extension", true, false, []]
+[PASS] protocol :: Extensions.SetEnabled(plugin-style id) -> forbidden-layer diagnostic -- [{"code": "forbidden-layer", "severity": "error", "path": "gorca.package", "message": "plugins are managed by \"gorca plugin enable|disable\""}]
+[INFO] protocol :: Extensions.SetEnabled(ext-test) reply -- [{"code": "restart-required", "severity": "warning", "path": "extensions.disabled", "message": "restart to apply this change"}]
+[PASS] protocol :: Extensions.SetEnabled(ext-test) succeeds with restart warning or saved -- [{"code": "restart-required", "severity": "warning", "path": "extensions.disabled", "message": "restart to apply this change"}]
+[PASS] protocol :: Root.Save -- []
+[PASS] protocol :: Root.Revert -- []
+[PASS] protocol :: Root.Reload -- []
+[PASS] protocol :: Settings.Set global speech.rate=71 -- []
+[PASS] protocol :: Settings.Reset global speech.rate -- []
+[PASS] protocol :: Settings.Set profile:firefox-test speech.rate=61 -- []
+[PASS] protocol :: Profiles.Create -- []
+[PASS] protocol :: Profiles.Rename -- []
+[PASS] protocol :: Profiles.Delete -- []
+[PASS] protocol :: Profiles.SetEnabled -- []
+[PASS] protocol :: Profiles.SetPin -- []
+[PASS] protocol :: Commands.Bind -- []
+[PASS] protocol :: Commands.Unbind -- []
+[INFO] protocol :: all write paths were live (no pending Unavailable); file diff check moved to GUI/S-3 checks -- changed=['gorca/gorca.toml.bak-v4', 'gorca/gorca.toml', 'gorca/gorca.toml.lock']
+[PASS] protocol :: pre-validation: Set invalid target -> diag parse -- [{"code": "parse", "severity": "error", "path": "bogus", "message": "the value could not be parsed"}]
+[PASS] protocol :: pre-validation: Set unknown key -> diag unknown-key -- [{"code": "unknown-key", "severity": "error", "path": "no.such.key", "message": "unknown setting"}]
+[PASS] protocol :: pre-validation: Set wrong type -> diag wrong-type -- [{"code": "wrong-type", "severity": "error", "path": "speech.rate", "message": "the value does not fit the setting"}]
+[PASS] protocol :: pre-validation: Set out of range -> diag range -- [{"code": "range", "severity": "error", "path": "speech.rate", "message": "the value is out of range"}]
+[FAIL] protocol :: pre-validation: Set base key on profile -> diag forbidden-layer -- [{"code": "not-found", "severity": "error", "path": "keyboard.preset", "message": "not found"}]
+[FAIL] protocol :: pre-validation: Set volume below floor on profile -> diag volume-floor -- [{"code": "not-found", "severity": "error", "path": "speech.volume", "message": "not found"}]
+[PASS] protocol :: pre-validation: Reset unknown key -> diag unknown-key -- [{"code": "unknown-key", "severity": "error", "path": "no.such.key", "message": "unknown setting"}]
+[PASS] protocol :: pre-validation: Profiles.Rename unknown -> diag not-found -- [{"code": "not-found", "severity": "error", "path": "nope", "message": "not found"}]
+[PASS] protocol :: pre-validation: Profiles.Delete unknown -> diag not-found -- [{"code": "not-found", "severity": "error", "path": "nope", "message": "not found"}]
+[PASS] protocol :: pre-validation: Profiles.SetEnabled unknown -> diag not-found -- [{"code": "not-found", "severity": "error", "path": "nope", "message": "not found"}]
+[PASS] protocol :: pre-validation: Profiles.SetPin unknown profile -> diag not-found -- [{"code": "not-found", "severity": "error", "path": "firefox", "message": "not found"}]
+[PASS] protocol :: pre-validation: Commands.Bind bad chord -> diag bad-chord -- [{"code": "bad-chord", "severity": "error", "path": "bogus+a", "message": "invalid chord"}]
+[PASS] protocol :: pre-validation: Commands.Unbind bad context -> diag bad-chord -- [{"code": "bad-chord", "severity": "error", "path": "gorca+a", "message": "invalid chord"}]
+[PASS] protocol :: pre-validation: Speech.PlayCue unknown -> diag not-found -- [{"code": "not-found", "severity": "error", "path": "no-such-cue", "message": "not found"}]
+[PASS] protocol :: Profiles.Create bad trigger -> bad-trigger diagnostic -- [{"code": "bad-trigger", "severity": "error", "path": "profile", "message": "invalid trigger"}]
+[FAIL] protocol :: Commands.Bind valid chord/cmd accepted by pre-validation -- [{"code": "save-pending", "severity": "error", "path": "gorca+alt+9", "message": "save or revert settings first"}]
+[PASS] protocol :: Root.Diagnostics writes a bundle -- path=/tmp/gorca-h.WfgT9E/state/gorca/diag/gorca-diagnostics-20261219T131800Z.tar.zst diags=[]
+[PASS] protocol :: diagnostics bundle contains config/counters/manifest -- ['manifest.toml', 'config/gorca.toml', 'config/keymap.toml', 'versions.toml', 'state/session.toml', 'state/counters.toml', 'extensions.toml', 'journal/gorca.log']
+[PASS] protocol :: diagnostics bundle redacts HOME and credential-looking text -- home_in_config=False hunter2_in=False secret_marks=1 head='# e2e-home: ~\n# password = <secret>\n# e2e fixture (private session only)\nschema '
+[PASS] protocol :: rate limiter returns Error.Busy on GetSchema flood -- ok=24 errors=11 first=[('Busy', 'org.gorca.Control1.Error.Busy'), ('Busy', 'org.gorca.Control1.Error.Busy')]
+[PASS] protocol :: external config edit is reloaded live (rate 70 -> 71) -- signals=[('Changed', ['settings', 'profiles', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'commands', 'extensions'])] log=INFO gorca_daemon::control: control1: serving name="org.gorca.Control1" path="/org/gorca/Control1"
+2026-12-19T13:18:00.149557Z  INFO gorca_daemon: gorca started workers=16 speech=Ssip topology="single" safe_mode=false
+2026-12-19T13:18:00.179692Z  INFO gorca_connector_atspi::connector: atspi connector running
+2026-12-19T13:18:00.286188Z  WARN gorca_daemon: speech backend changed notice=Unavailable
+
+[PASS] protocol :: real daemon emits Changed('settings') on config reload -- signals=[('Changed', ['settings', 'profiles', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'commands', 'extensions']), ('Changed', ['settings', 'profiles', 'commands', 'extensions'])]
+[PASS] protocol :: Dirty stays empty after external reload -- ({},)
+[PASS] protocol :: SetSafeMode(true) returns restart-required warning -- [{"code": "restart-required", "severity": "warning", "path": "", "message": "restart to apply this change"}]
+[PASS] protocol :: SetSafeMode(true) persists safe_mode=true in session.toml -- schema = 1
+boot_id = "43c141f1-db33-45d7-a409-77afb5cec2fe"
+phase = "running"
+start_unix_ms = 1797686280115
+safe_mode = true
+failures = []
+
+[PASS] protocol :: SafeMode property stays false before restart -- False
+[PASS] protocol :: Root.Restart replies before exiting -- ([],)
+[PASS] protocol :: Root.Restart exits the unitless daemon (exit 75) -- exit=75
+[PASS] protocol :: session.toml keeps safe_mode=true after clean Restart exit (BUG-2) -- schema = 1
+boot_id = "43c141f1-db33-45d7-a409-77afb5cec2fe"
+phase = "stopped"
+start_unix_ms = 1797686280115
+safe_mode = true
+failures = []
+
+[PASS] protocol :: restarted daemon without --safe-mode reports SafeMode=true from marker (BUG-2) -- SafeMode=True marker=schema = 1
+boot_id = "43c141f1-db33-45d7-a409-77afb5cec2fe"
+phase = "running"
+start_unix_ms = 1797686285864
+safe_mode = true
+failures = []
+
+[PASS] protocol :: daemon started with --safe-mode reports SafeMode=true -- SafeMode=True
+[PASS] protocol :: safe mode refuses profile Set with Error.Unavailable('safe mode') -- ('Unavailable', 'org.gorca.Control1.Error.Unavailable', 'safe mode')
+[PASS] protocol :: safe mode refuses Profiles.Create with Error.Unavailable('safe mode') -- ('Unavailable', 'org.gorca.Control1.Error.Unavailable', 'safe mode')
+[PASS] protocol :: safe mode refuses Commands.Bind with Error.Unavailable('safe mode') -- ('Unavailable', 'org.gorca.Control1.Error.Unavailable', 'safe mode')
+[PASS] protocol :: SetSafeMode(false) warning -- [{"code": "restart-required", "severity": "warning", "path": "", "message": "restart to apply this change"}]
+[PASS] protocol :: SetSafeMode(false) clears safe_mode marker -- schema = 1
+boot_id = "43c141f1-db33-45d7-a409-77afb5cec2fe"
+phase = "running"
+start_unix_ms = 1797686286780
+safe_mode = false
+failures = []
+

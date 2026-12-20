@@ -1,0 +1,25 @@
+attempt=attempt-20261219-203634-2888318
+date_start=2026-12-19T20:36:34+03:00
+repo=<repo>
+git_commit=5f8ceb2381464f15fc4f1c29bf30b5ecb2f0a35f
+git_branch=main
+snapshot=git archive HEAD + tests/chooser/s10_find_ch4.rs appended to browse/tests.rs + crates/gorca-bench/src/e2e/m8_steps.rs (S-10 EL.find update)
+cargo_target_dir=/tmp/gorca-te-s10-target.91gCCl (dedicated /tmp temporary, removed after run)
+cargo_build_jobs=6
+rustc=rustc 1.99.1 (58cf8f9c3 2026-10-13)
+cargo=cargo 1.99.1 (5f94df478 2026-08-27)
+firefox=Mozilla Firefox 153.8.0esr
+chromium=Chromium 156.0.8078.108 built on Debian GNU/Linux 13 (trixie)
+host_kernel=7.3.4+deb13-amd64
+host_nproc=16
+host_governors=powersave,
+loadavg_start=4.61 4.52 4.26 3/2596 2888387
+pressure_memory_start=some avg10=0.00 avg60=0.00 avg300=0.08 total=622249845
+date_end=2026-12-19T20:45:21+03:00
+loadavg_end=6.31 6.72 5.67 4/2587 2921107
+pressure_memory_end=some avg10=0.09 avg60=1.23 avg300=0.88 total=626939749
+status_build=0
+status_browser=0
+status_tests=0
+status_session=0
+result_dir=<repo>/docs/reports/2026-12-21-test-engineer-m15-s10-results/attempt-20261219-203634-2888318

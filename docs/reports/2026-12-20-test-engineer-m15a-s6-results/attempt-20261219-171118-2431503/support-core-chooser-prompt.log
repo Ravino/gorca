@@ -1,0 +1,33 @@
+### command: cargo test -p gorca-core --lib commands::tests::chooser_prompt:: --offline -- --test-threads=1 --nocapture
+### snapshot: /tmp/gorca-te-s6-src.irlJ4d
+### private_session=1
+### harness_dir=/tmp/gorca-h.YdXftT
+### started: 2026-12-19T17:13:38+03:00
+### load: 5.72 6.86 6.79 4/2553 2442862
+
+   Compiling ext-vte v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/extensions/ext-vte)
+   Compiling gorca-core v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-core)
+    Finished `test` profile [unoptimized] target(s) in 16.16s
+     Running unittests src/lib.rs (/tmp/gorca-te-s6-target.RYAkVs/debug/deps/gorca_core-c0b50c3506ce9830)
+
+running 12 tests
+test commands::tests::chooser_prompt::a_registered_named_source_opens_through_the_notifications_command ... ok
+test commands::tests::chooser_prompt::an_invalid_item_keeps_the_chooser_open_and_says_unavailable ... ok
+test commands::tests::chooser_prompt::async_page_answers_deliver_through_the_channel_listener_and_stale_pages_drop ... ok
+test commands::tests::chooser_prompt::ch2_prompt_echo_path_stays_within_the_k2_budget ... CH2 prompt echo p99 = 20.116µs
+ok
+test commands::tests::chooser_prompt::command_list_opens_from_focus_filters_and_runs_a_command ... ok
+test commands::tests::chooser_prompt::command_list_reports_matches_and_chooser_status_follows_the_report_flag ... ok
+test commands::tests::chooser_prompt::find_history_lists_and_selection_sets_the_query_seam ... ok
+test commands::tests::chooser_prompt::idle_and_surface_gone_aborts_close_and_are_gated_by_chooser_timeout ... ok
+test commands::tests::chooser_prompt::prompt_editing_history_echo_and_empty_submit ... ok
+test commands::tests::chooser_prompt::speech_history_source_excludes_sensitive_and_echo_entries ... ok
+test commands::tests::chooser_prompt::speech_history_source_lists_entries_and_activation_speaks_the_whole_entry ... ok
+test commands::tests::chooser_prompt::where_am_i_in_a_chooser_reports_the_chooser_summary ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 1383 filtered out; finished in 0.03s
+
+
+### exit: 0
+### finished: 2026-12-19T17:13:55+03:00
+### load: 5.58 6.77 6.76 2/2571 2443078

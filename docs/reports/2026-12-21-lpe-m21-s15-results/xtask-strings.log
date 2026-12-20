@@ -1,0 +1,3 @@
+    Finished `dev` profile [unoptimized] target(s) in 0.14s
+     Running `/tmp/gorca-s15-target/debug/xtask strings`
+xtask strings: ok (1187 literals, 243 allowed)

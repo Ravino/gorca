@@ -1,0 +1,31 @@
+### command: cargo test -p gorca-core --lib --offline find:: -- --test-threads=1 --nocapture
+### snapshot: /tmp/gorca-te-s10-src.NMOxix
+### private_session=1
+### harness_dir=/tmp/gorca-h.wSg11D
+### started: 2026-12-19T21:53:55+03:00
+### load: 3.59 5.40 5.83 2/2582 3375516
+
+    Finished `test` profile [unoptimized] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-te-s10-target.94yX0V/debug/deps/gorca_core-82319b18b2039a8d)
+
+running 13 tests
+test find::latency_tests::gates_w5_find_next_on_100k_nodes_with_a_warm_index ... ignored, release-mode gate run: cargo test --release -p gorca-core --lib find::latency_tests -- --ignored --nocapture
+test find::review::tests::a_fixed_line_model_folds_maps_and_wraps ... ok
+test find::review::tests::review_flat_at_includes_earlier_lines ... ok
+test find::review::tests::review_pos_at_maps_zone_offsets ... ok
+test find::review::tests::terminal_secret_lines_and_secret_hold_are_unsearchable ... ok
+test find::tests::a_stale_generation_cancels_a_search ... ok
+test find::tests::cached_review_index_is_separated_by_the_terminal_secret_hold ... ok
+test find::tests::fold_rules_are_shared_and_case_map_back_to_doc_offsets ... ok
+test find::tests::line_starts_and_truncation_are_reported ... ok
+test find::tests::obvious_secret_lines_are_dropped_from_doc_and_review_surfaces ... ok
+test find::tests::secret_field_canary_is_not_searchable_and_cannot_be_crossed ... ok
+test find::tests::want_count_off_omits_the_total_and_stops_early ... ok
+test find::tests::wrap_cases_origin_single_zero_and_after_wrap ... ok
+
+test result: ok. 12 passed; 0 failed; 1 ignored; 0 measured; 1492 filtered out; finished in 8.07s
+
+
+### exit: 0
+### finished: 2026-12-19T21:54:03+03:00
+### load: 3.34 5.29 5.79 2/2602 3375588

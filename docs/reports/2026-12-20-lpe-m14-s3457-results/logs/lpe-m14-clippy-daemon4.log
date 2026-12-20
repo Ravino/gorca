@@ -1,0 +1,41 @@
+warning: unused import: `ChooserPageListener`
+  --> crates/gorca-ext-host/src/chooser.rs:20:67
+   |
+20 |     ActionList, Category, ChooserAction, ChooserItem, ChooserOut, ChooserPageListener,
+   |                                                                   ^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `gorca-ext-host` (lib) generated 1 warning (run `cargo clippy --fix --lib -p gorca-ext-host -- --no-deps -D warnings` to apply 1 suggestion)
+    Checking gorca-daemon v0.0.0 (<repo>/crates/gorca-daemon)
+error: casts from `u8` to `u32` can be expressed infallibly using `From`
+   --> crates/gorca-daemon/src/input.rs:242:26
+    |
+242 |                 unichar: b'a' as u32,
+    |                          ^^^^^^^^^^^
+    |
+    = help: an `as` cast can become silently lossy if the types change in the future
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#cast_lossless
+    = note: `-D clippy::cast-lossless` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::cast_lossless)]`
+help: use `u32::from` instead
+    |
+242 -                 unichar: b'a' as u32,
+242 +                 unichar: u32::from(b'a'),
+    |
+
+error: casts from `u8` to `u32` can be expressed infallibly using `From`
+   --> crates/gorca-daemon/src/input.rs:354:26
+    |
+354 |                 unichar: b'a' as u32,
+    |                          ^^^^^^^^^^^
+    |
+    = help: an `as` cast can become silently lossy if the types change in the future
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#cast_lossless
+help: use `u32::from` instead
+    |
+354 -                 unichar: b'a' as u32,
+354 +                 unichar: u32::from(b'a'),
+    |
+
+error: could not compile `gorca-daemon` (lib test) due to 2 previous errors

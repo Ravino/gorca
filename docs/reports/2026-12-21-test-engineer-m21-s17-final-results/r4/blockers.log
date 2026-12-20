@@ -1,0 +1,11 @@
+== Qt5
++++-===================-======================-============-=================================
+ii  libqt5gui5t64:amd64 5.15.15+dfsg-6+deb13u1 amd64        Qt 5 GUI module
+-- ldd libQt5Gui.so.5 | grep atspi/dbus/atk:
+(none)
+-- qt5 plugins matching accessib*:
+(end)
+== Electron
+command -v electron: (not found)
+command -v electron-forge: (not found)
+dpkg electron packages: 

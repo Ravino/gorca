@@ -1,0 +1,10 @@
+{
+  "gate": "M3",
+  "status": "PASS",
+  "detail": "diag CLI 0.10s, 2891 bytes, valid tar.zst",
+  "data": {
+    "elapsed_s": 0.1,
+    "bytes": 2891,
+    "zstd_ok": true
+  }
+}

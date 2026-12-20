@@ -1,0 +1,266 @@
+
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<node>
+  <interface name="org.freedesktop.DBus.Introspectable">
+    <method name="Introspect">
+      <arg type="s" direction="out"/>
+    </method>
+  </interface>
+  <interface name="org.freedesktop.DBus.Peer">
+    <method name="Ping">
+    </method>
+    <method name="GetMachineId">
+      <arg type="s" direction="out"/>
+    </method>
+  </interface>
+  <interface name="org.freedesktop.DBus.Properties">
+    <method name="Get">
+      <arg name="interface_name" type="s" direction="in"/>
+      <arg name="property_name" type="s" direction="in"/>
+      <arg type="v" direction="out"/>
+    </method>
+    <method name="Set">
+      <arg name="interface_name" type="s" direction="in"/>
+      <arg name="property_name" type="s" direction="in"/>
+      <arg name="value" type="v" direction="in"/>
+    </method>
+    <method name="GetAll">
+      <arg name="interface_name" type="s" direction="in"/>
+      <arg type="a{sv}" direction="out"/>
+    </method>
+    <signal name="PropertiesChanged">
+      <arg name="interface_name" type="s"/>
+      <arg name="changed_properties" type="a{sv}"/>
+      <arg name="invalidated_properties" type="as"/>
+    </signal>
+  </interface>
+  <interface name="org.gorca.Control1">
+    <method name="Ping">
+      <arg name="version" type="u" direction="out"/>
+    </method>
+    <method name="Save">
+      <arg name="diags" type="a(ssss)" direction="out"/>
+    </method>
+    <method name="Revert">
+      <arg name="diags" type="a(ssss)" direction="out"/>
+    </method>
+    <method name="Reload">
+      <arg name="diags" type="a(ssss)" direction="out"/>
+    </method>
+    <method name="SetSafeMode">
+      <arg name="on" type="b" direction="in"/>
+      <arg name="diags" type="a(ssss)" direction="out"/>
+    </method>
+    <method name="Restart">
+      <arg name="diags" type="a(ssss)" direction="out"/>
+    </method>
+    <method name="Diagnostics">
+      <arg name="path" type="s" direction="out"/>
+      <arg name="diags" type="a(ssss)" direction="out"/>
+    </method>
+    <signal name="Changed">
+      <arg name="kinds" type="as"/>
+    </signal>
+    <property name="Dirty" type="b" access="read"/>
+    <property name="SafeMode" type="b" access="read"/>
+    <property name="UiLanguage" type="s" access="read"/>
+    <property name="Version" type="u" access="read"/>
+  </interface>
+  <interface name="org.gorca.Control1.Commands">
+    <method name="List">
+      <arg name="lang" type="s" direction="in"/>
+      <arg name="app" type="s" direction="in"/>
+      <arg name="commands" type="a(sssbb)" direction="out"/>
+    </method>
+    <method name="Bind">
+      <arg name="ctx" type="s" direction="in"/>
+      <arg name="chord" type="s" direction="in"/>
+      <arg name="cmd" type="s" direction="in"/>
+      <arg name="diags" type="a(ssss)" direction="out"/>
+    </method>
+    <method name="Unbind">
+      <arg name="ctx" type="s" direction="in"/>
+      <arg name="chord" type="s" direction="in"/>
+      <arg name="diags" type="a(ssss)" direction="out"/>
+    </method>
+  </interface>
+  <interface name="org.gorca.Control1.Dictionaries">
+    <method name="List">
+      <arg name="dictionaries" type="a(sssubba(ssss))" direction="out"/>
+    </method>
+    <method name="Rules">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="offset" type="u" direction="in"/>
+      <arg name="limit" type="u" direction="in"/>
+      <arg name="rules" type="a(usssbs)" direction="out"/>
+      <arg name="total" type="u" direction="out"/>
+    </method>
+    <method name="PutRule">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="rule" type="a{sv}" direction="in"/>
+      <arg name="rule_id" type="u" direction="out"/>
+      <arg name="diags" type="a(ssss)" direction="out"/>
+    </method>
+    <method name="DeleteRule">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="rule_id" type="u" direction="in"/>
+      <arg name="diags" type="a(ssss)" direction="out"/>
+    </method>
+    <method name="Import">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="format" type="s" direction="in"/>
+      <arg name="fd" type="h" direction="in"/>
+      <arg name="applied" type="b" direction="out"/>
+      <arg name="imported" type="u" direction="out"/>
+      <arg name="skipped" type="u" direction="out"/>
+      <arg name="diags" type="a(ssss)" direction="out"/>
+    </method>
+    <method name="Export">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="format" type="s" direction="in"/>
+      <arg name="fd" type="h" direction="out"/>
+      <arg name="diags" type="a(ssss)" direction="out"/>
+    </method>
+    <method name="Preview">
+      <arg name="text" type="s" direction="in"/>
+      <arg name="lang" type="s" direction="in"/>
+      <arg name="app" type="s" direction="in"/>
+      <arg name="result" type="s" direction="out"/>
+    </method>
+  </interface>
+  <interface name="org.gorca.Control1.Extensions">
+    <method name="List">
+      <arg name="extensions" type="a(ssssbba(ssss))" direction="out"/>
+    </method>
+    <method name="SetEnabled">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="on" type="b" direction="in"/>
+      <arg name="diags" type="a(ssss)" direction="out"/>
+    </method>
+  </interface>
+  <interface name="org.gorca.Control1.Profiles">
+    <method name="List">
+      <arg name="profiles" type="a(sssbbbba(a{sv}))" direction="out"/>
+    </method>
+    <method name="Create">
+      <arg name="name" type="s" direction="in"/>
+      <arg name="triggers" type="a(a{sv})" direction="in"/>
+      <arg name="id" type="s" direction="out"/>
+      <arg name="diags" type="a(ssss)" direction="out"/>
+    </method>
+    <method name="Rename">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="name" type="s" direction="in"/>
+      <arg name="diags" type="a(ssss)" direction="out"/>
+    </method>
+    <method name="Delete">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="diags" type="a(ssss)" direction="out"/>
+    </method>
+    <method name="SetEnabled">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="on" type="b" direction="in"/>
+      <arg name="diags" type="a(ssss)" direction="out"/>
+    </method>
+    <method name="Pins">
+      <arg name="pins" type="a{ss}" direction="out"/>
+    </method>
+    <method name="SetPin">
+      <arg name="app" type="s" direction="in"/>
+      <arg name="pin" type="s" direction="in"/>
+      <arg name="diags" type="a(ssss)" direction="out"/>
+    </method>
+    <method name="Active">
+      <arg name="ctx" type="a{sv}" direction="in"/>
+      <arg name="active" type="a(ss)" direction="out"/>
+    </method>
+  </interface>
+  <interface name="org.gorca.Control1.Settings">
+    <method name="GetSchema">
+      <arg name="lang" type="s" direction="in"/>
+      <arg name="keys" type="a(ssva{sv}sssuu)" direction="out"/>
+      <arg name="sections" type="a(ss)" direction="out"/>
+    </method>
+    <method name="GetEffective">
+      <arg name="ctx" type="a{sv}" direction="in"/>
+      <arg name="keys" type="as" direction="in"/>
+      <arg name="resolved" type="a{s(ssvb)}" direction="out"/>
+    </method>
+    <method name="GetLayer">
+      <arg name="target" type="s" direction="in"/>
+      <arg name="values" type="a{sv}" direction="out"/>
+    </method>
+    <method name="Dirty">
+      <arg name="dirty" type="a{sas}" direction="out"/>
+    </method>
+    <method name="Set">
+      <arg name="target" type="s" direction="in"/>
+      <arg name="key" type="s" direction="in"/>
+      <arg name="value" type="v" direction="in"/>
+      <arg name="diags" type="a(ssss)" direction="out"/>
+    </method>
+    <method name="Reset">
+      <arg name="target" type="s" direction="in"/>
+      <arg name="key" type="s" direction="in"/>
+      <arg name="diags" type="a(ssss)" direction="out"/>
+    </method>
+  </interface>
+  <interface name="org.gorca.Control1.Speech">
+    <method name="Voices">
+      <arg name="lang" type="s" direction="in"/>
+      <arg name="offset" type="u" direction="in"/>
+      <arg name="limit" type="u" direction="in"/>
+      <arg name="voices" type="a(ssss)" direction="out"/>
+      <arg name="total" type="u" direction="out"/>
+      <arg name="complete" type="b" direction="out"/>
+    </method>
+    <method name="PreviewVoice">
+      <arg name="voice" type="s" direction="in"/>
+      <arg name="text" type="s" direction="in"/>
+      <arg name="diags" type="a(ssss)" direction="out"/>
+    </method>
+    <method name="Cues">
+      <arg name="cues" type="a(sssb)" direction="out"/>
+    </method>
+    <method name="PlayCue">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="diags" type="a(ssss)" direction="out"/>
+    </method>
+    <method name="OpenSpeechViewer">
+      <arg name="fd" type="h" direction="out"/>
+    </method>
+  </interface>
+  <interface name="org.gorca.Control1.Symbols">
+    <method name="List">
+      <arg name="symbols" type="a(ssubb)" direction="out"/>
+    </method>
+    <method name="Rules">
+      <arg name="tag" type="s" direction="in"/>
+      <arg name="offset" type="u" direction="in"/>
+      <arg name="limit" type="u" direction="in"/>
+      <arg name="rules" type="a(ussss)" direction="out"/>
+      <arg name="total" type="u" direction="out"/>
+    </method>
+    <method name="PutRule">
+      <arg name="tag" type="s" direction="in"/>
+      <arg name="rule" type="a{sv}" direction="in"/>
+      <arg name="rule_id" type="u" direction="out"/>
+      <arg name="diags" type="a(ssss)" direction="out"/>
+    </method>
+    <method name="DeleteRule">
+      <arg name="tag" type="s" direction="in"/>
+      <arg name="rule_id" type="u" direction="in"/>
+      <arg name="diags" type="a(ssss)" direction="out"/>
+    </method>
+    <method name="Import">
+      <arg name="tag" type="s" direction="in"/>
+      <arg name="format" type="s" direction="in"/>
+      <arg name="fd" type="h" direction="in"/>
+      <arg name="applied" type="b" direction="out"/>
+      <arg name="imported" type="u" direction="out"/>
+      <arg name="skipped" type="u" direction="out"/>
+      <arg name="diags" type="a(ssss)" direction="out"/>
+    </method>
+  </interface>
+</node>

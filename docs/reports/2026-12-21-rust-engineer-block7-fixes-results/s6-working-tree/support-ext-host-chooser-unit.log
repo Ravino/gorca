@@ -1,0 +1,30 @@
+### command: cargo test -p gorca-ext-host --lib chooser::tests:: --offline -- --test-threads=1 --nocapture
+### snapshot: <repo>
+### private_session=1
+### harness_dir=/tmp/gorca-h.Jnnwah
+### started: 2026-12-19T19:29:49+03:00
+### load: 3.84 4.79 4.31 3/2554 2766773
+
+   Compiling ext-vte v0.0.0 (<repo>/extensions/ext-vte)
+   Compiling gorca-ext-host v0.0.0 (<repo>/crates/gorca-ext-host)
+    Finished `test` profile [unoptimized] target(s) in 2.78s
+     Running unittests src/lib.rs (/tmp/gorca-target-block7/debug/deps/gorca_ext_host-6db7a87b1fa96ff4)
+
+running 10 tests
+test chooser::tests::a_dropped_action_is_counted_and_logged_as_a_diagnostic ... ok
+test chooser::tests::a_page_over_64_items_or_32_kib_is_malformed ... ok
+test chooser::tests::a_stale_generation_reply_is_dropped ... ok
+test chooser::tests::crash_reports_unavailable ... ok
+test chooser::tests::extension_titles_are_bounded_sanitized_and_resolved_in_their_namespace ... ok
+test chooser::tests::host_port_act_without_a_live_application_reports_an_error ... ok
+test chooser::tests::late_page_is_dropped_and_timeout_is_reported ... ok
+test chooser::tests::page_labels_and_details_are_capped_and_controls_stripped ... ok
+test chooser::tests::request_carries_the_contract_fields_and_a_page_reply_is_converted ... ok
+test chooser::tests::the_deadline_uses_a_tokio_timer_inside_a_runtime ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 32 filtered out; finished in 0.09s
+
+
+### exit: 0
+### finished: 2026-12-19T19:29:52+03:00
+### load: 3.77 4.76 4.31 2/2548 2766885

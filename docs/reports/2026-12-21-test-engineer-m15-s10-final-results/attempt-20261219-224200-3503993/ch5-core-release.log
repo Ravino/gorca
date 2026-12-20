@@ -1,0 +1,20 @@
+### command: cargo test --release -p gorca-core --lib --offline browse::tests::s10_ch5 -- --nocapture --test-threads=1
+### snapshot: /tmp/gorca-te-s10-src.z8Tlye
+### private_session=1
+### harness_dir=/tmp/gorca-h.9kqiAh
+### started: 2026-12-19T22:52:56+03:00
+### load: 5.77 7.21 5.92 2/2572 3540772
+
+    Finished `release` profile [optimized] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-te-s10-target.BjDKRv/release/deps/gorca_core-b1e12d78c9293c39)
+
+running 1 test
+test browse::tests::s10_ch5_info_clipboard_10k_and_4mib_first_speech_latency_and_privacy ... S10|CH5|PASS|core_first_speech trials=40 10k_p50_us=7 10k_p99_us=23 4mib_p50_us=2474 4mib_p99_us=4339 over_4mib=TooLarge->clipboard_read_failed no_history_viewer_last_spoken logs=0
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1540 filtered out; finished in 0.12s
+
+
+### exit: 0
+### finished: 2026-12-19T22:52:57+03:00
+### load: 5.77 7.21 5.92 2/2572 3540789

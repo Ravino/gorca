@@ -1,0 +1,60 @@
+== private session ==
+GORCA_HARNESS_DIR=/tmp/gorca-h.uFWCJg
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.uFWCJg/run/bus
+DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/gorca-h.uFWCJg/run/system-bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.uFWCJg/run/at-spi/bus,guid=70de8c766ba857f9492f882d6b2714fb
+GORCA_A11Y_BUS_ADDRESS=unix:path=/tmp/gorca-h.uFWCJg/run/at-spi/bus,guid=70de8c766ba857f9492f882d6b2714fb
+XDG_RUNTIME_DIR=/tmp/gorca-h.uFWCJg/run
+HOME=/tmp/gorca-h.uFWCJg/home
+TMPDIR=/tmp/gorca-h.uFWCJg/tmp
+WAYLAND_DISPLAY=gorca-wl-3002845-19046
+GORCA_SHELL_PID=3002953
+GORCA_SHELL_LOG=/tmp/gorca-h.uFWCJg/log/shell.log
+== private shell world ==
+load=3.84 4.16 4.59 4/2816 3003621
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.uFWCJg/run/bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.uFWCJg/run/at-spi/bus,guid=70de8c766ba857f9492f882d6b2714fb
+XDG_RUNTIME_DIR=/tmp/gorca-h.uFWCJg/run
+WAYLAND_DISPLAY=gorca-wl-3002845-19046
+GORCA_SHELL_PID=3002953
+GORCA_SHELL_LOG=/tmp/gorca-h.uFWCJg/log/shell.log
+GORCA_HARNESS_DIR=/tmp/gorca-h.uFWCJg
+GORCA_M7_CBUS=unix:path=/tmp/gorca-h.uFWCJg/run/bus
+qt5      R4-01 object.current                     PASS ['no focus'] 
+qt5      R4-02 object.next                        PASS ['no focus'] 
+qt5      R4-03 object.prev                        PASS ['no focus'] 
+qt5      R4-04 object.parent                      PASS ['no focus'] 
+qt5      R4-05 object.first_child                 PASS ['no focus'] 
+qt5      R4-06 object.next_in_flow                PASS ['no focus'] 
+qt5      R4-07 object.prev_in_flow                PASS ['no focus'] 
+qt5      R4-36 seek Name entry                   FAIL
+qt5      R4-19 screen: mode_next                  FAIL ['no focus'] missing=[] bad=[] err=[] detail=
+qt5      R4-19 screen: cur_line                   PASS ['no focus'] 
+qt5      R4-19 screen: next_line                  PASS ['no focus'] 
+qt5      R4-19 screen: prev_line                  PASS ['no focus'] 
+qt5      R4-20 screen: top                        PASS ['no focus'] 
+qt5      R4-20 screen: bottom                     PASS ['no focus'] 
+qt5      R4-21 screen: next_word                  PASS ['no focus'] 
+qt5      R4-22 screen: next_char                  PASS ['no focus'] 
+qt5      R4-29 review.where                       FAIL ['review is not active'] missing=[] bad=[] err=[] detail=
+qt5      R4-30 info.caret_where                   FAIL ['no location'] missing=[] bad=[] err=['no location'] detail=
+qt5      R4-26 say_all                            PASS ['no focus'] 
+qt5      R4-27 read_window                        PASS ['no focus'] 
+qt5      R4-38 copy_mark                          FAIL ['review is not active'] missing=['copy start mark set'] bad=[] err=[] detail=
+qt5      R4-12 parent[0] ['no focus']
+qt5      R4-12 parent[1] ['no focus']
+qt5      R4-12 parent[2] ['no focus']
+qt5      R4-12 parent[3] ['no focus']
+qt5      R4-12 parent[4] ['no focus']
+qt5      R4-12 parent[5] ['no focus']
+qt5      R4-12 parent[6] ['no focus']
+qt5      R4-12 parent[7] ['no focus']
+qt5      R4-12 parent[8] ['no focus']
+qt5      R4-12 parent[9] ['no focus']
+qt5      R4-12 parent[10] ['no focus']
+qt5      R4-12 parent[11] ['no focus']
+qt5      R4-12 parent[12] ['no focus']
+qt5      R4-12 parent[13] ['no focus']
+qt5      R4-12 parent[14] ['no focus']
+qt5      R4-12 parent[15] ['no focus']
+R4 qt5: 22 steps, 6 failed

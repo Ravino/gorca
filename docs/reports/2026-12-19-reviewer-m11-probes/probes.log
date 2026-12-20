@@ -1,0 +1,152 @@
+=== A: diag CLI permissions + redaction ===
+{
+  "rc": 0,
+  "stdout": "<repo>/docs/reports/2026-12-19-reviewer-m11-probes/diag-newdir/bundle.tar.zst",
+  "stderr": "",
+  "dir_mode": "0o755",
+  "bundle_mode": "0o644",
+  "entries": [
+    "config/gorca.toml",
+    "config/keymap.toml",
+    "crash/report-20261219T101010Z-4242.toml",
+    "extensions.toml",
+    "manifest.toml",
+    "state/counters.toml",
+    "state/session.toml",
+    "versions.toml"
+  ],
+  "leaks": {
+    "abc/def": false,
+    "/def": true,
+    "eyJ/PAYLOAD": false,
+    "/PAYLOAD": true,
+    "JSONPASS-7": true,
+    "JSONTOKEN-8": true,
+    "tok_plain": false,
+    "QUOTED-PASS-9": false,
+    "one/two": false,
+    "/two": true,
+    "/tmp/gorca-h.kVhLJx/tmp/m11-revprobea-3byas7dk/home": false
+  },
+  "control": {
+    "has_secret_marker": true,
+    "graph_or": true
+  }
+}
+{
+  "rc": 0,
+  "entries": [
+    "config/gorca.toml",
+    "config/keymap.toml",
+    "crash/report-20261219T101010Z-4242.toml",
+    "extensions.toml",
+    "manifest.toml",
+    "presentation.log",
+    "state/counters.toml",
+    "state/session.toml",
+    "versions.toml"
+  ],
+  "presentation_log": "# opt-in presentation log; secret entries are <secret>\n",
+  "manifest": "# gorca diagnostics bundle manifest (ADR-0013)\nformat = 1\ngorca_rev = \"8259c9d4\"\ncreated_utc = \"2026-12-18T23:36:13Z\"\ncreated_by = \"cli\"\n\n[options]\njournal = false\npresentation = true\n\n[[files]]\npath = \"config/gorca.toml\"\nsize = 51\n\n[[files]]\npath = \"config/keymap.toml\"\nsize = 7807\n\n[[files]]\npath = \"versions.toml\"\nsize = 419\n\n[[files]]\npath = \"state/session.toml\"\nsize = 46\n\n[[files]]\npath = \"state/counters.toml\"\nsize = 35\n\n[[files]]\npath = \"crash/report-20261219T101010Z-4242.toml\"\nsize = 268\n\n[[files]]\npath = \"extensions.toml\"\nsize = 344\n\n[[files]]\npath = \"presentation.log\"\nsize = 55\n"
+}
+=== B: sd_notify ===
+{
+  "rc": 0,
+  "msgs": [
+    [
+      11.3,
+      "READY=1"
+    ],
+    [
+      115.5,
+      "WATCHDOG=1"
+    ],
+    [
+      339.6,
+      "WATCHDOG=1"
+    ],
+    [
+      615.5,
+      "WATCHDOG=1"
+    ],
+    [
+      865.4,
+      "WATCHDOG=1"
+    ],
+    [
+      1115.8,
+      "WATCHDOG=1"
+    ],
+    [
+      1312.7,
+      "WATCHDOG=1"
+    ],
+    [
+      1603.3,
+      "WATCHDOG=1"
+    ],
+    [
+      1604.0,
+      "STOPPING=1"
+    ]
+  ],
+  "ready_present": true,
+  "watchdog_count": 7,
+  "watchdog_intervals_ms": [
+    224.1,
+    275.9,
+    249.9,
+    250.4,
+    196.9,
+    290.6
+  ],
+  "stopping_present": true
+}
+{"rc": 0, "msgs": ["READY=1"], "watchdog_count": 0}
+=== C: in-daemon chords (normal mode) ===
+fake_mutter: {"event":"ready","bus_name":":1.14"}
+grabbed: True
+{
+  "spoke": true,
+  "speaks": [
+    "diagnostics saved to /tmp/gorca-h.kVhLJx/tmp/m11-revprobec-cllmtfs_/state/gorca/diag/gorca-diagnostics-20261218T233615Z.tar.zst"
+  ],
+  "files": [
+    "gorca-diagnostics-20261218T233615Z.tar.zst"
+  ],
+  "entries": [
+    "config/gorca.toml",
+    "config/keymap.toml",
+    "extensions.toml",
+    "journal/gorca.log",
+    "manifest.toml",
+    "presentation.log",
+    "state/counters.toml",
+    "state/session.toml",
+    "versions.toml"
+  ],
+  "manifest": "# gorca diagnostics bundle manifest (ADR-0013)\nformat = 1\ngorca_rev = \"8259c9d4\"\ncreated_utc = \"2026-12-18T23:36:16Z\"\ncreated_by = \"command\"\n\n[options]\njournal = true\npresentation = true\n\n[[files]]\npath = \"config/gorca.toml\"\nsize = 33\n\n[[files]]\npath = \"config/keymap.toml\"\nsize = 7807\n\n[[files]]\npath = \"versions.toml\"\nsize = 419\n\n[[files]]\npath = \"state/session.toml\"\nsize = 140\n\n[[files]]\npath = \"state/counters.toml\"\nsize = 441\n\n[[files]]\npath = \"extensions.toml\"\nsize = 344\n\n[[files]]\npath = \"jo",
+  "presentation_log": "# opt-in presentation log; secret entries are <secret>\n",
+  "bundle_mode": "0o660",
+  "diag_dir_mode": "0o770"
+}
+{
+  "rc": 75,
+  "systemctl": [
+    "--user reset-failed gorca.service"
+  ],
+  "speaks": [
+    "diagnostics saved to /tmp/gorca-h.kVhLJx/tmp/m11-revprobec-cllmtfs_/state/gorca/diag/gorca-diagnostics-20261218T233615Z.tar.zst",
+    "leaving safe mode, restarting"
+  ],
+  "session": {
+    "schema": 1,
+    "boot_id": "43c141f1-db33-45d7-a409-77afb5cec2fe",
+    "phase": "stopped",
+    "start_unix_ms": 1797636975901,
+    "safe_mode": false,
+    "failures": []
+  },
+  "spoke_leaving_safe_mode": true
+}
+=== DONE ===

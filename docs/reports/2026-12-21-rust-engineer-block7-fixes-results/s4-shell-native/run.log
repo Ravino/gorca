@@ -1,0 +1,28 @@
+== private session ==
+GORCA_HARNESS_DIR=/tmp/gorca-h.H2Z5xo
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.H2Z5xo/run/bus
+DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/gorca-h.H2Z5xo/run/system-bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.H2Z5xo/run/at-spi/bus,guid=a0b346becb460a22472558536b26b04b
+GORCA_A11Y_BUS_ADDRESS=unix:path=/tmp/gorca-h.H2Z5xo/run/at-spi/bus,guid=a0b346becb460a22472558536b26b04b
+XDG_RUNTIME_DIR=/tmp/gorca-h.H2Z5xo/run
+HOME=/tmp/gorca-h.H2Z5xo/home
+TMPDIR=/tmp/gorca-h.H2Z5xo/tmp
+WAYLAND_DISPLAY=gorca-wl-2759297-16940
+GORCA_SHELL_PID=2759348
+GORCA_SHELL_LOG=/tmp/gorca-h.H2Z5xo/log/shell.log
+== private shell world ==
+load=3.88 5.16 4.30 3/2636 2759581
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.H2Z5xo/run/bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.H2Z5xo/run/at-spi/bus,guid=a0b346becb460a22472558536b26b04b
+XDG_RUNTIME_DIR=/tmp/gorca-h.H2Z5xo/run
+WAYLAND_DISPLAY=gorca-wl-2759297-16940
+GORCA_SHELL_PID=2759348
+GORCA_SHELL_LOG=/tmp/gorca-h.H2Z5xo/log/shell.log
+GORCA_HARNESS_DIR=/tmp/gorca-h.H2Z5xo
+GORCA_M7_CBUS=unix:path=/tmp/gorca-h.H2Z5xo/run/bus
+S4 banner read                PASS ['alert, probe-app, Just now, Build finished, All 12 tests passed']
+S4 banner in chooser          PASS ['notifications, Build finished. probe-app - All 12 tests passed, 1 of 1, history, 1 item']
+S4 escape keeps the banner    PASS ['notifications, Build finished. probe-app - All 12 tests passed, 1 of 1, history, 1 item']
+S4 enter dismisses the banner PASS []
+S4 daemon alive               PASS None
+S4: 5/5 checks passed

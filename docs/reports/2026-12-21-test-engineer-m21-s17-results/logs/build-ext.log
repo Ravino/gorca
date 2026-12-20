@@ -1,0 +1,5 @@
+installed /tmp/gorca-s17-target/debug/extensions/ext-gnome-shell/ext_gnome_shell.wasm
+installed /tmp/gorca-s17-target/release/extensions/ext-gnome-shell/ext_gnome_shell.wasm
+installed /tmp/gorca-s17-target/debug/extensions/ext-vte/ext_vte.wasm
+installed /tmp/gorca-s17-target/release/extensions/ext-vte/ext_vte.wasm
+RC=0

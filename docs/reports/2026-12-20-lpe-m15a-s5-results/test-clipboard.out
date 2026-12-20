@@ -1,0 +1,45 @@
+PASS D ping == 4  [4]
+PASS D capabilities carry capture+clipboard  [['capture', 'clipboard']]
+PASS empty clipboard reads as the empty string  [None '']
+PASS round trip ASCII (set then get)  [got 21 chars, want 21]
+PASS round trip Cyrillic (set then get)  [got 17 chars, want 17]
+PASS round trip astral (set then get)  [got 5 chars, want 5]
+PASS round trip empty (set then get)  [got 0 chars, want 0]
+PASS round trip canary (set then get)  [got 22 chars, want 22]
+PASS exact 4 MiB set then get round trip  [got 4194304 in 0.10s]
+PASS 4 MiB + 1 byte -> Failed too-large:  [Failed: too-large: text is 4194305 bytes; limit is 4194304]
+PASS too-large leaves the old clipboard intact (no partial write)
+PASS multibyte over the byte limit -> Failed too-large:  [Failed: too-large: text is 4194306 bytes; limit is 4194304]
+PASS multibyte too-large leaves the old clipboard intact
+PASS GetClipboardText over 4 MiB -> Failed too-large:  [Failed: too-large: text is 4194305 bytes; limit is 4194304]
+PASS after the over-limit read the clipboard is untouched
+PASS another client (separate process) wrote through the helper  [OK]
+PASS ClipboardOwnerChanged arrives on another client's write  [[(':1.8', '/org/gorca/ShellHelper', 'org.gorca.ShellHelper', 'ClipboardOwnerChanged', GLib.Variant('()', ()))]]
+PASS ClipboardOwnerChanged carries no content  [[(':1.8', '/org/gorca/ShellHelper', 'org.gorca.ShellHelper', 'ClipboardOwnerChanged', GLib.Variant('()', ()))]]
+PASS clipboard holds the other client's text
+PASS ClipboardOwnerChanged arrives on a direct St.Clipboard write (not via helper)  [[(':1.8', '/org/gorca/ShellHelper', 'org.gorca.ShellHelper', 'ClipboardOwnerChanged', GLib.Variant('()', ()))]]
+PASS direct St.Clipboard text is visible through GetClipboardText
+PASS locked SetClipboardText -> Failed locked:  [Failed: locked: session is locked]
+PASS locked GetClipboardText -> Failed locked:  [Failed: locked: session is locked]
+PASS after unlock the helper works and the old clipboard is intact
+PASS general rate bucket: burst ~200 then Failed rate:  [ok=223 rate=37 other=0]
+PASS after the burst the helper serves clipboard calls again
+PASS helper name disappears after disable
+PASS helper comes back (v4) after enable
+PASS clipboard content survives helper disable/enable (never cleared)
+PASS ClipboardOwnerChanged is live again after helper re-enable  [[(':1.8', '/org/gorca/ShellHelper', 'org.gorca.ShellHelper', 'ClipboardOwnerChanged', GLib.Variant('()', ()))]]
+PASS disable/enable adds no CRITICAL / JS ERROR line  [3 -> 3]
+PASS clipboard text never appears in the journal (canary)
+PASS clipboard text never appears in the journal (round-trip strings)
+PASS clipboard audit lines are rate-limited and content-free
+SUMMARY 34/34 passed
+PASS B ping == 4  [4]
+PASS B caps == [capture] (clipboard is opt-in, never implicit)  [['capture']]
+PASS B SetClipboardText -> AccessDenied (no clipboard cap)  [AccessDenied: caller /tmp/gorca-cliptest-run6/py-b lacks cap clipboard]
+PASS B GetClipboardText -> AccessDenied (no clipboard cap)  [AccessDenied: caller /tmp/gorca-cliptest-run6/py-b lacks cap clipboard]
+SUMMARY 4/4 passed
+PASS C unlisted Ping -> AccessDenied  [AccessDenied: caller /tmp/gorca-cliptest-run6/py-c in /user.slice/user-1000.slice/user@1000.service/app.slice/app-org.gnome.Terminal.slice/vte-spawn-cdfc9696-0e42-457d-9b7f-145e35fedb36.scope/init.scope is not allow-listed]
+PASS C unlisted SetClipboardText -> AccessDenied  [AccessDenied: caller /tmp/gorca-cliptest-run6/py-c in /user.slice/user-1000.slice/user@1000.service/app.slice/app-org.gnome.Terminal.slice/vte-spawn-cdfc9696-0e42-457d-9b7f-145e35fedb36.scope/init.scope is not allow-listed]
+PASS C unlisted GetClipboardText -> AccessDenied  [AccessDenied: caller /tmp/gorca-cliptest-run6/py-c in /user.slice/user-1000.slice/user@1000.service/app.slice/app-org.gnome.Terminal.slice/vte-spawn-cdfc9696-0e42-457d-9b7f-145e35fedb36.scope/init.scope is not allow-listed]
+SUMMARY 3/3 passed
+test-clipboard.sh exit 0 (workdir /tmp/gorca-cliptest-run6)

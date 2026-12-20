@@ -1,0 +1,82 @@
+### command: cargo test -p gorca-core --lib chooser::s6:: --no-fail-fast --offline -- --test-threads=1 --nocapture
+### snapshot: /tmp/gorca-te-s6-src.hsNnDS
+### private_session=1
+### harness_dir=/tmp/gorca-h.Dy5vGN
+### started: 2026-12-19T18:14:26+03:00
+### load: 5.40 7.50 6.68 2/2567 2626797
+
+   Compiling ext-vte v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/extensions/ext-vte)
+   Compiling gorca-core v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-core)
+    Finished `test` profile [unoptimized] target(s) in 14.83s
+     Running unittests src/lib.rs (/tmp/gorca-te-s6-target.6ZKZJJ/debug/deps/gorca_core-c0b50c3506ce9830)
+
+running 27 tests
+test chooser::s6::abort_reasons_close_restore_epoch_and_gate_speech ... S6|ABORT_REASONS|PASS|Stall/Idle/SourceGone/SurfaceGone close and restore; epoch+grab set; prompt draft discarded; chooser_timeout gates idle; stale ids dropped
+ok
+test chooser::s6::abort_surface_gone_revalidates_a_gone_resume ... S6|ABORT_RESUME_REVALIDATION|PASS|mode_after_surface_gone=Focus expected=Focus (ADR-0034 §2.1)
+ok
+test chooser::s6::async_page_error_and_malformed_keep_previous_page_then_valid_page_applies ... S6|ASYNC_PAGE_FAILURES|PASS|timeout keeps previous page/item; >64 page rejected whole; valid deferred page applies once
+ok
+test chooser::s6::braille_virtual_presenter_matches_speech_for_chooser_items ... S6|BRAILLE_VIRTUAL_EQUALITY|PASS|ListEntry PresIr (en/ru, all fields) renders identical tokens for speech and virtual braille; only existing FieldKinds; PresIr v1
+ok
+test chooser::s6::ch1_provisional_filter_on_ten_thousand_items_is_within_budget ... S6|CH1_provisional_10k|PASS|p50_us=153 p99_us=184 p99.9_us=669 min_us=144 max_us=669 ceiling_us=5000 target_us=2000 samples=200 bad_effects=0
+ok
+test chooser::s6::ch1_refined_page_after_cold_filter_is_within_budget ... S6|CH1_refined_10k|PASS|p50_us=10 p99_us=23 p99.9_us=30 min_us=9 max_us=30 ceiling_us=5000 target_us=2000 samples=200 refined_spoken=200
+ok
+test chooser::s6::ch1_synchronous_large_source_needs_the_background_key_build ... S6|CH1_sync_10k|PASS|p50_us=259 p99_us=271 p99.9_us=271 min_us=250 max_us=271 ceiling_us=5000 target_us=2000 samples=40 source=ListSource (background key build)
+ok
+test chooser::s6::ch2_prompt_echo_is_within_k2_budget_with_zero_ipc ... S6|CH2_prompt_echo|PASS|p50_us=10 p99_us=15 p99.9_us=137 min_us=9 max_us=137 ceiling_us=5000 target_us=2000 samples=1000 bad_effects=0
+ok
+test chooser::s6::ch3_lane_stall_and_idle_release_within_fifty_ms_of_cutoff ... S6|CH3_stall_release_Chooser|PASS|delay_ms=0 cutoff_ms=1000 alert_at_ms=1100
+S6|CH3_idle_release_Chooser|PASS|delay_ms=0 cutoff_ms=300000 alert_at_ms=300100
+S6|CH3_stall_release_Prompt|PASS|delay_ms=0 cutoff_ms=1000 alert_at_ms=1100
+S6|CH3_idle_release_Prompt|PASS|delay_ms=0 cutoff_ms=300000 alert_at_ms=300100
+ok
+test chooser::s6::ch3_no_modal_key_reaches_the_app_and_focus_grab_is_safe ... S6|CH3_MODAL_KEY_ISOLATION|PASS|no modal key reaches the app; safe Focus grab set is non-grab_all with modifiers only
+ok
+test chooser::s6::ch4_secret_canary_is_never_spoken_or_logged ... S6|CH4_SECRET_CANARY|PASS|0 canary in sensitive speech-history/chooser, echo, filter and logs; captured_events=0
+ok
+test chooser::s6::chooser_open_close_and_abort_are_within_k2_budget ... S6|K2_chooser_open|PASS|p50_us=163 p99_us=234 p99.9_us=314 min_us=159 max_us=314 ceiling_us=5000 target_us=2000 samples=200 ok
+S6|K2_chooser_close|PASS|p50_us=18 p99_us=25 p99.9_us=35 min_us=17 max_us=35 ceiling_us=5000 target_us=2000 samples=200 ok
+S6|K2_chooser_abort|PASS|p50_us=18 p99_us=23 p99.9_us=29 min_us=18 max_us=29 ceiling_us=5000 target_us=2000 samples=200 ok
+ok
+test chooser::s6::cold_threshold_is_two_thousand_items_and_generation_cancels_stale_work ... S6|COLD_THRESHOLD_AND_GEN_CANCEL|PASS|match_keys cancels stale generation every 256 items; 2000 warm vs 2001 cold provisional
+ok
+test chooser::s6::command_list_context_availability_and_actions_en_ru ... S6|CHECKLIST_COMMAND_LIST_EN_RU|PASS|focus=121 browse=230 review=121 helps_en_ru_all_localized
+ok
+test chooser::s6::held_moves_coalesce_and_speak_only_the_final_position ... S6|COALESCED_MOVES|PASS|10 held ChooserNext messages in one drain -> one Speak for the final position
+ok
+test chooser::s6::invalid_item_stays_open_and_valid_command_actions_run_after_close ... S6|INVALID_ITEM_AND_ACTIONS|PASS|invalid item stays open with failure speech (default/secondary); valid RunCommand closes then runs; secondary speaks help
+ok
+test chooser::s6::modal_classification_over_four_presets_and_both_layouts ... S6|PRESET_KEYMAP_MATRIX|PASS|4 presets x layouts compile clean; chooser/prompt tables identical; reserved/bypass/Entry/swallow classified
+ok
+test chooser::s6::notification_list_checklist_en_ru_and_absent_source ... S6|CHECKLIST_NOTIFICATIONS_EN_RU|PASS|registry absent/present paths localized; S-4 native source content PENDING
+ok
+test chooser::s6::prompt_open_submit_cancel_are_within_k2_budget ... S6|K2_prompt_open|PASS|p50_us=2 p99_us=12 p99.9_us=12 min_us=2 max_us=12 ceiling_us=5000 target_us=2000 samples=100
+S6|K2_prompt_cancel|PASS|p50_us=2 p99_us=9 p99.9_us=9 min_us=2 max_us=9 ceiling_us=5000 target_us=2000 samples=100
+S6|K2_prompt_submit|PASS|p50_us=3 p99_us=12 p99.9_us=12 min_us=3 max_us=12 ceiling_us=5000 target_us=2000 samples=100
+ok
+test chooser::s6::rapid_filter_queries_drop_stale_generations_and_apply_only_latest ... S6|STALE_PAGE_DROP_LATEST_APPLIED|PASS|g1=1 g2=2 stale page dropped (stale_dropped=1); latest page spoken
+ok
+test chooser::s6::report_chooser_status_and_timeout_flags_defaults_toggles_and_gating ... S6|REPORT_FLAGS|PASS|defaults true; toggles confirm; chooser_status gates total/match count while where_am_i stays; chooser_timeout gates idle en/ru; position flag respected
+ok
+test chooser::s6::reserved_chord_bindings_are_diagnosed_and_dropped ... S6|RESERVED_CHORD_DIAG|PASS|escape/return/shift+return/kp_enter bindings diagnosed as reserved-chord and dropped
+ok
+test chooser::s6::ru_match_count_plural_is_grammatical ... S6|RU_MATCH_PLURALS|PASS|1="1 совпадение" 2="2 совпадения" 5="5 совпадений"; ; template crates/gorca-i18n/catalog/ru/system.msg chooser-status-matches
+ok
+test chooser::s6::s6_private_session_isolation_holds_when_required ... S6|PRIVATE_SESSION|PASS|private bus/a11y/runtime paths under /tmp/gorca-h.*
+ok
+test chooser::s6::speech_history_checklist_en_ru_and_privacy_exclusions ... S6|CHECKLIST_SPEECH_HISTORY_EN_RU|PASS|titles/status localized; newest last; items listed in both languages
+S6|CH4_SPEECH_HISTORY_EXCLUSION|PASS|sensitive placeholder and typing echo absent from chooser; placeholder only in history review
+ok
+test chooser::s6::speech_history_list_does_not_record_its_own_output ... S6|HISTORY_SELF_RECORD|PASS|second_open="speech history first words 1 of 2 history, 2 items"
+ok
+test chooser::s6::stale_id_late_page_after_abort_and_generation_are_dropped ... S6|STALE_AND_LATE_PAGES|PASS|wrong id/generation/request dropped; pending kept; late page after abort silent
+ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 1372 filtered out; finished in 0.57s
+
+
+### exit: 0
+### finished: 2026-12-19T18:14:42+03:00
+### load: 4.73 7.25 6.61 2/2537 2626962

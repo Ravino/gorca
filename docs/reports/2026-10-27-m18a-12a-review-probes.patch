@@ -1,0 +1,111 @@
+diff --git a/crates/gorca-plugin-host/tests/audit_12a.rs b/crates/gorca-plugin-host/tests/audit_12a.rs
+new file mode 100644
+index 00000000..c09eda07
+--- /dev/null
++++ b/crates/gorca-plugin-host/tests/audit_12a.rs
+@@ -0,0 +1,105 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++//! Reviewer audit of ADR-0031 slice 12a (package digest, closed layout, manifest v2).
++//! Each test states a rule of ADR-0031 that the branch does not yet enforce. Run with
++//! `cargo test -p gorca-plugin-host --test audit_12a -- --include-ignored`.
++
++use gorca_plugin_host::package::{PackageError, check_reasons, check_third_party, parse_manifest};
++use gorca_plugin_host::urlmatch::UrlPattern;
++
++fn man(name: &str, urls: &str) -> String {
++    format!(
++        "manifest-version = 2\n[plugin]\nid = \"example.hello\"\nname = \"{name}\"\n\
++         version = \"1.0.0\"\nauthor = \"Jane\"\nworld = \"site\"\nmin-gorca = \"0.12.0\"\n\
++         [match]\nurls = [{urls}]\n"
++    )
++}
++
++/// MV-1: no public-suffix wildcard. `*.` followed by two labels is accepted today even when the
++/// two labels are themselves a public suffix (ICANN `co.uk`, `com.ru`; private `github.io`).
++#[test]
++#[ignore = "audit: MV-1 accepts multi-label public suffix wildcards"]
++fn mv1_refuses_multi_label_public_suffix_wildcards() {
++    for pat in [
++        "https://*.co.uk/*",
++        "https://*.com.ru/*",
++        "https://*.github.io/*",
++        "https://*.blogspot.com/*",
++        "https://*.com.au/*",
++    ] {
++        let p = UrlPattern::parse(pat).expect("parses");
++        assert!(
++            p.check_site_scope().is_err(),
++            "{pat} is a public-suffix wildcard and must be refused for a third party"
++        );
++        let m = parse_manifest(&man("Hello", &format!("\"{pat}\""))).expect("manifest");
++        assert!(check_third_party(&m).is_err(), "{pat} passes MV-1");
++    }
++}
++
++/// MV-6: the display name must not start with "gorca" (any case) and must not equal a reserved
++/// word. Format (Cf) characters, bidi controls and compatibility forms are spoken as nothing or
++/// as the ASCII letter, so they spoof the system today.
++#[test]
++#[ignore = "audit: MV-6 bypass with Cf / bidi / NFKC forms"]
++fn mv6_refuses_spoofed_reserved_names() {
++    let mut passed = Vec::new();
++    for name in [
++        "\u{200B}gorca helper",  // zero-width space before
++        "g\u{200D}orca helper",  // zero-width joiner inside
++        "\u{2060}Gorca",         // word joiner
++        "\u{202E}acrog",         // RLO: displays as "gorca"
++        "\u{FEFF}gorca",         // BOM
++        "ｇｏｒｃａ helper",     // fullwidth, NFKC -> gorca
++        "System\u{200B}",        // reserved word + ZWSP
++        "GNOME\u{00A0}Shell",    // NBSP inside a reserved phrase
++        "Screen\u{00AD}reader",  // soft hyphen
++    ] {
++        let m = match parse_manifest(&man(name, "\"https://hello.example.org/*\"")) {
++            Ok(m) => m,
++            Err(_) => continue, // refused by the parser: fine
++        };
++        let r = check_third_party(&m);
++        if !matches!(r, Err(PackageError::Rule { rule: "MV-6", .. })) {
++            passed.push(name);
++        }
++    }
++    assert!(passed.is_empty(), "names that passed MV-6: {passed:?}");
++}
++
++/// MV-3: a reason must *resolve* in i18n/en.msg. The validator's ad-hoc key scan accepts a key
++/// that the real catalog parser (`gorca_i18n::ext::ExtCatalog::parse`) skips, here a line over
++/// the template bound, so the review would show a reason that never resolves.
++#[test]
++#[ignore = "audit: MV-3 key scan differs from the catalog parser"]
++fn mv3_reason_must_resolve_in_the_real_catalog() {
++    let text = "manifest-version = 2\n[plugin]\nid = \"example.hello\"\nname = \"Hello\"\n\
++         version = \"1.0.0\"\nauthor = \"Jane\"\nworld = \"site\"\nmin-gorca = \"0.12.0\"\n\
++         [permissions]\ngrants = [\"read-names\"]\n[permissions.reasons]\nread-names = \"why\"\n\
++         [match]\nurls = [\"https://hello.example.org/*\"]\n";
++    let m = parse_manifest(text).expect("manifest");
++    let en = format!("why = {}\n", "x".repeat(2000));
++    assert!(
++        check_reasons(&m, Some(&en)).is_err(),
++        "a reason whose catalog line the i18n parser drops must not satisfy MV-3"
++    );
++}
++
++/// Parser robustness: a 64 KiB manifest of nested arrays must be refused, not overflow the
++/// stack of the thread that parses it (the daemon parses manifests of untrusted local packages
++/// in 12b to list them as `Found`). Passes on a default 2 MiB stack (toml_edit's own depth
++/// limit); a regression guard. It aborts on a 256 KiB stack in a debug build.
++#[test]
++fn deeply_nested_manifest_does_not_overflow_the_stack() {
++    let depth = 30_000;
++    let text = format!(
++        "manifest-version = 2\nx = {}{}\n",
++        "[".repeat(depth),
++        "]".repeat(depth)
++    );
++    assert!(text.len() < 64 << 10);
++    let h = std::thread::Builder::new()
++        .stack_size(2 << 20)
++        .spawn(move || parse_manifest(&text).is_err())
++        .expect("spawn");
++    assert!(h.join().expect("no panic"));
++}

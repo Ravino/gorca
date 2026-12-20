@@ -1,0 +1,83 @@
+   Compiling gorca-model v0.0.0 (<repo>/crates/gorca-model)
+   Compiling uuid v1.28.0
+   Compiling zbus v5.19.0
+   Compiling gorca-rt v0.0.0 (<repo>/crates/gorca-rt)
+   Compiling gorca-ingress v0.0.0 (<repo>/crates/gorca-ingress)
+   Compiling gorca-output-api v0.0.0 (<repo>/crates/gorca-output-api)
+   Compiling gorca-dbus v0.0.0 (<repo>/crates/gorca-dbus)
+   Compiling gorca-shell-helper v0.0.0 (<repo>/crates/gorca-shell-helper)
+    Finished `test` profile [unoptimized] target(s) in 5.50s
+     Running unittests src/lib.rs (/tmp/reviewer-m13-target/debug/deps/gorca_shell_helper-3ea6bb4bb6953935)
+
+running 36 tests
+test activate::tests::outcome_decodes_raised_and_launched ... ok
+test activate::tests::outcome_rejects_unknown_strings_and_missing_fields ... ok
+test activate::tests::dbus_errors_map_timeout_and_transport ... ok
+test avail::tests::a_failed_first_probe_keeps_the_state_and_schedules_a_retry ... ok
+test activate::tests::remote_errors_map_every_prefix ... ok
+test avail::tests::a_late_answer_from_an_unresponsive_helper_triggers_a_probe ... ok
+test avail::tests::a_late_answer_does_not_reset_the_miss_counter ... ok
+test avail::tests::a_squatter_is_never_called ... ok
+test avail::tests::access_denied_on_a_call_reprobes_without_changing_state_first ... ok
+test avail::tests::an_answer_resets_the_miss_counter ... ok
+test avail::tests::denied_nocap_tooold_are_polled_and_others_are_not ... ok
+test avail::tests::helper_owner_gone_is_absent_from_any_state ... ok
+test avail::tests::probe_results_map_to_states ... ok
+test avail::tests::starts_absent_and_owner_equality_triggers_a_probe ... ok
+test avail::tests::three_misses_make_it_unresponsive_and_the_gate_stays_open ... ok
+test avail::tests::unresponsive_backs_off_2_4_8_16_30_and_recovers_on_a_good_probe ... ok
+test matcher::tests::a_target_on_another_workspace_is_not_visible_and_never_replaced_by_a_foreign_window ... ok
+test matcher::tests::a_verified_proxy_pid_matches_without_the_pid_only_on_exact_title_exact_size_and_one_candidate ... ok
+test matcher::tests::bad_hints_are_refused ... ok
+test matcher::tests::chromium_children_are_device_pixels_divided_by_the_monitor_scale ... ok
+test matcher::tests::device_pixels_need_the_windows_monitor ... ok
+test matcher::tests::decoding_skips_rows_with_missing_fields ... ok
+test matcher::tests::gtk4_frame_plus_window_coordinates ... ok
+test matcher::tests::identical_windows_are_told_apart_by_focus_only_for_an_active_toplevel ... ok
+test matcher::tests::only_visible_windows_of_the_process_are_candidates_and_there_is_no_fallback ... ok
+test matcher::tests::the_ratio_is_global_even_on_a_one_x_monitor ... ok
+test wire::tests::options_carry_only_what_differs_from_the_defaults ... ok
+test wire::tests::remote_errors_map_by_prefix ... ok
+test matcher::tests::gtk3_buffer_origin_when_the_toplevel_includes_the_shadow ... ok
+test matcher::tests::ties_are_broken_by_title_then_focus_and_otherwise_refused ... ok
+test wire::tests::not_after_is_now_plus_the_remaining_time_on_the_monotonic_clock ... ok
+test wire::tests::outcome_decodes_every_kind ... ok
+test matcher::tests::xwayland_uses_the_global_ratio_and_the_toplevel_origin_with_the_title_bar ... ok
+test matcher::tests::sizes_match_within_two_pixels_and_not_beyond ... ok
+test wire::tests::a_bad_reply_is_an_error_not_a_panic ... ok
+test wire::tests::pos_decodes ... ok
+
+test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/fake_helper.rs (/tmp/reviewer-m13-target/debug/deps/fake_helper-fa53ea3dd35c8afb)
+
+running 20 tests
+test activation_never_calls_a_helper_without_a_shell_owner ... ok
+test a_squatter_owning_the_helper_name_is_never_called ... ok
+test buttons_release_and_position_round_trip ... ok
+test a_window_target_is_matched_and_clicked_in_window_coordinates ... ok
+test access_denied_on_a_call_reprobes_and_closes_the_gate ... ok
+test click_at_a_stage_point_sends_the_wire_request_with_not_after ... ok
+test activation_raised_and_launched_decode_and_forward_page ... ok
+test an_unmatched_or_ambiguous_toplevel_is_no_location_and_nothing_is_clicked ... ok
+test device_pixel_children_are_divided_by_the_monitor_scale ... ok
+test absent_then_ready_then_absent_again_with_the_owner ... ok
+test shutdown_releases_a_held_button_on_the_shared_connection ... ok
+test helper_errors_map_to_pointer_errors ... ok
+test too_old_no_cap_and_denied_are_distinguished ... ok
+test activation_rejects_squatter_and_times_out ... ok
+test activation_maps_helper_errors_and_retries_rate_once ... ok
+test the_queue_holds_one_in_flight_plus_four_and_refuses_the_rest ... ok
+test caller_deadlines_are_clamped_to_500_ms ... ok
+test a_name_taken_after_the_check_never_receives_a_call ... ok
+test a_stalled_shell_times_out_drops_the_queue_and_injects_nothing_late ... ok
+test three_misses_make_it_unresponsive_keep_the_gate_and_recover_by_probe ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.61s
+
+   Doc-tests gorca_shell_helper
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

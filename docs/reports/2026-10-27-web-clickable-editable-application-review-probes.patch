@@ -1,0 +1,129 @@
+diff --git a/crates/gorca-core/src/browse/tests/web_gap_tests.rs b/crates/gorca-core/src/browse/tests/web_gap_tests.rs
+index a4c0c2b2..fdd1fb3d 100644
+--- a/crates/gorca-core/src/browse/tests/web_gap_tests.rs
++++ b/crates/gorca-core/src/browse/tests/web_gap_tests.rs
+@@ -363,3 +363,124 @@ fn an_editable_generic_block_is_an_edit_field_for_quick_nav_and_not_its_lines()
+         "{forms:?}"
+     );
+ }
++
++/// Review probes (2026-10-27). Each one fails on 90aa7cfc.
++mod review_probes {
++    use super::*;
++
++    /// NVDA (`ia2Web.py`): an ARIA `role=document` is a `Document` whose read-only state creates
++    /// its own browse-mode tree interceptor; `role=application` never does. The walk of
++    /// `_isNVDAObjectInApplication` stops at that inner document (it is the buffer's root), so a
++    /// link in a mail body (`application > document > link`, the Gmail pattern) browses.
++    #[test]
++    fn probe_a_document_role_inside_an_application_is_a_browse_boundary() {
++        let mut r = rig();
++        r.focus(1002);
++        let mut body = block(src(91, Role::Document, Some(1091)));
++        body.name = Some(Arc::from("Message body"));
++        publish_nodes(
++            &mut r,
++            vec![
++                DocDelta::Upsert(vec![
++                    application(90, 1090),
++                    body,
++                    button(92, 1092, "Message link"),
++                ]),
++                kids(1, &[2, 4, 9, 11, 13, 90]),
++                kids(90, &[91]),
++                kids(91, &[92]),
++                DocDelta::Settled { batch: 2 },
++            ],
++            2,
++        );
++        r.mirror.apply(
++            SnapshotBatch {
++                nodes: vec![snap(
++                    1092,
++                    Role::Button,
++                    "Message link",
++                    StateSet::FOCUSABLE,
++                )],
++                ..Default::default()
++            },
++            ApplyOrigin::Push,
++        );
++        let inner = r.join.get(nk(1092)).unwrap().1;
++        let doc = r.docs.get(DocId(1)).unwrap();
++        assert!(
++            !doc.read.with(|d| in_application(d, inner)),
++            "role=document inside role=application is its own browse document (NVDA)"
++        );
++    }
++
++    /// The 64-hop fallback of `activation_target` does not stop at a nested document: Enter on
++    /// text inside an iframe document with nothing to click in it clicks a click owner of the
++    /// OUTER document (a wrapper around the iframe, or an app's root container).
++    #[test]
++    fn probe_enter_in_a_nested_document_never_clicks_an_owner_of_the_outer_document() {
++        let mut r = rig();
++        r.focus(1002);
++        let mut frame = block(src(96, Role::DocumentWeb, Some(1096)));
++        frame.name = Some(Arc::from("Framed"));
++        publish_nodes(
++            &mut r,
++            vec![
++                DocDelta::Upsert(vec![
++                    generic_block(95, Some(1095), Some("click")),
++                    frame,
++                    block(src(97, Role::Paragraph, None)),
++                    run(98, "Framed text"),
++                ]),
++                kids(1, &[2, 4, 9, 11, 13, 95]),
++                kids(95, &[96]),
++                kids(96, &[97]),
++                kids(97, &[98]),
++                DocDelta::Settled { batch: 2 },
++            ],
++            2,
++        );
++        place_cursor(&mut r, 98);
++        let outer = r.join.get(nk(1095)).unwrap().1;
++        assert_ne!(
++            act_node(&r.key(CoreCmd::BrowseActivate)),
++            Some(outer),
++            "the click owner lies outside the cursor's document"
++        );
++    }
++
++    /// The fallback walk looks for click owners only: a link nine wrappers above the text (an
++    /// `<a>` card) is skipped and an outer click owner (a list with a delegated handler, an app
++    /// root) is clicked instead of the link.
++    #[test]
++    fn probe_enter_deep_inside_a_link_card_never_clicks_an_owner_above_the_link() {
++        let mut r = rig();
++        r.focus(1002);
++        let mut link = src(101, Role::Link, Some(1101));
++        link.states |= StateSet::FOCUSABLE;
++        link.name = Some(Arc::from("Card link"));
++        let mut nodes = vec![generic_block(100, Some(1100), Some("click")), link];
++        for i in 0..9 {
++            nodes.push(generic_block(110 + i, None, None));
++        }
++        nodes.push(run(130, "Card link text"));
++        let mut deltas = vec![
++            DocDelta::Upsert(nodes),
++            kids(1, &[2, 4, 9, 11, 13, 100]),
++            kids(100, &[101]),
++            kids(101, &[110]),
++        ];
++        for i in 0..8 {
++            deltas.push(kids(110 + i, &[111 + i]));
++        }
++        deltas.push(kids(118, &[130]));
++        deltas.push(DocDelta::Settled { batch: 2 });
++        publish_nodes(&mut r, deltas, 2);
++        place_cursor(&mut r, 130);
++        let owner = r.join.get(nk(1100)).unwrap().1;
++        assert_ne!(
++            act_node(&r.key(CoreCmd::BrowseActivate)),
++            Some(owner),
++            "the link is nearer than the outer click owner"
++        );
++    }
++}

@@ -1,0 +1,9 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-te-s10-x5-target/debug/deps/gorca_core-be3f07a6be9d5a9e)
+
+running 1 test
+test browse::tests::s10_ch5_info_clipboard_10k_and_4mib_first_speech_latency_and_privacy ... S10|CH5|PASS|core_first_speech trials=40 10k_p50_us=124 10k_p99_us=191 4mib_p50_us=48379 4mib_p99_us=50566 over_4mib=TooLarge->clipboard_read_failed no_history_viewer_last_spoken logs=0
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1526 filtered out; finished in 1.98s
+

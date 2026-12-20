@@ -1,0 +1,48 @@
+=== firefox M8-EL e2e: 2026-12-19T22:57:18+03:00 load 6.44 7.01 6.16 2/2529 3552577 ===
+== s10-firefox (firefox): load 6.44 7.01 6.16 2/2531 3552582 ==
+private compositor: /tmp/gorca-h.2VPPP3/run/gorca-wl-3552588-19830
+== e2e-m8 s10-firefox: reader=daemon:/tmp/gorca-te-s10-target.Gn33h9/release/gorca backend=voicego repeats=3 load=6.44 7.01 6.16 3/2656 3552957
+-- round 1/3 M8-EL (load 6.44 7.01 6.16 3/2656 3552957)
+kill: (-3553030): No such process
+-- round 2/3 M8-EL (load 5.45 6.76 6.10 2/2680 3553549)
+kill: (-3553625): No such process
+-- round 3/3 M8-EL (load 4.53 6.49 6.02 2/2663 3554068)
+kill: (-3554140): No such process
+# e2e-m8 s10-firefox
+# utc=2026-12-19T19:58:07Z
+# host=debian
+# kernel=7.3.4+deb13-amd64
+# cpu_model=Intel(R) Core(TM) Ultra 9 285H
+# cpus=16
+# governor=powersave x16
+# loadavg_start=3.89 6.26 5.95 4/2670 3554622
+# git_rev=
+# git_dirty=false
+# bus_impl=dbus-daemon (private, tests/harness/run-isolated.sh)
+# python=Python 3.13.5
+# build=release
+# label=s10-firefox
+# reader=daemon:/tmp/gorca-te-s10-target.Gn33h9/release/gorca
+# backend=voicego
+# repeats=3
+# samples_per_series=150
+# quick=true
+# loadavg_before=6.44 7.01 6.16 3/2656 3552957
+# loadavg_end=3.89 6.26 5.95 4/2670 3554619
+# gates=fail==0 in every repeat; key p99<=5ms, mode p99<=15ms, live p99<=100ms; median over repeats
+# reader_args=--impersonate-orca
+# ext_dir=none
+# extensions=none
+
+metric                     bus                median          min          max  n op    threshold  res   note
+M8-EL.fail                 daemon/voicego            0            0            0  3 <=            0  PASS  steps that fail and are not marked expected-fail [steps]
+M8-EL.gap                  daemon/voicego            0            0            0  3                  info  core ok, NVDA extras missing [steps]
+M8-EL.p0_not_pass          daemon/voicego            0            0            0  3                  info   [steps]
+M8-EL.pass                 daemon/voicego            7            7            7  3                  info   [steps]
+M8-EL.steps                daemon/voicego            7            7            7  3                  info   [steps]
+M8-EL.xfail                daemon/voicego            0            0            0  3                  info  expected-fail steps that fail (gap table) [steps]
+M8-EL.xpass                daemon/voicego            0            0            0  3                  info  expected-fail steps that pass: remove their xf() mark [steps]
+
+== wrote <repo>/docs/reports/2026-12-21-test-engineer-m15-s10-final-results/attempt-20261219-225326-3542848/e2e-firefox/20261219T195807Z.{json,txt} and -steps.md
+== agreement gate: no fusion summary logged; disagreement warnings: 0
+=== exit: 0 2026-12-19T22:58:09+03:00 load 3.89 6.26 5.95 12/2552 3554737 ===

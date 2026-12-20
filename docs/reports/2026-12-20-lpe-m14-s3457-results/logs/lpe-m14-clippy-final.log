@@ -1,0 +1,755 @@
+   Compiling gorca-i18n v0.0.0 (<repo>/crates/gorca-i18n)
+    Checking gorca-cpu v0.0.0 (<repo>/crates/gorca-cpu)
+    Checking zbus v5.19.0
+   Compiling wit-component v0.258.3
+    Checking cranelift-frontend v0.136.3
+    Checking cranelift-native v0.136.3
+    Checking wasmtime-internal-unwinder v49.0.3
+   Compiling gorca-diag v0.0.0 (<repo>/crates/gorca-diag)
+    Checking gorca-plugin-sched v0.0.0 (<repo>/crates/gorca-plugin-sched)
+   Compiling gorca-daemon v0.0.0 (<repo>/crates/gorca-daemon)
+    Checking wasmtime-internal-cranelift v49.0.3
+    Checking gorca-model v0.0.0 (<repo>/crates/gorca-model)
+    Checking gorca-ext-api v0.0.0 (<repo>/crates/gorca-ext-api)
+    Checking gorca-config v0.0.0 (<repo>/crates/gorca-config)
+    Checking ext-vte v0.0.0 (<repo>/extensions/ext-vte)
+    Checking ext-gnome-shell v0.0.0 (<repo>/extensions/ext-gnome-shell)
+    Checking ext-test v0.0.0 (<repo>/extensions/ext-test)
+    Checking gorca-rt v0.0.0 (<repo>/crates/gorca-rt)
+    Checking gorca-fuse v0.0.0 (<repo>/crates/gorca-fuse)
+    Checking gorca-fact-api v0.0.0 (<repo>/crates/gorca-fact-api)
+    Checking gorca-text v0.0.0 (<repo>/crates/gorca-text)
+    Checking gorca-present-ir v0.0.0 (<repo>/crates/gorca-present-ir)
+    Checking gorca-sem-atspi v0.0.0 (<repo>/crates/gorca-sem-atspi)
+    Checking gorca-present v0.0.0 (<repo>/crates/gorca-present)
+    Checking gorca-doc v0.0.0 (<repo>/crates/gorca-doc)
+   Compiling wasmtime-internal-wit-bindgen v49.0.3
+    Checking gorca-ingress v0.0.0 (<repo>/crates/gorca-ingress)
+    Checking gorca-output-api v0.0.0 (<repo>/crates/gorca-output-api)
+    Checking gorca-input-api v0.0.0 (<repo>/crates/gorca-input-api)
+    Checking gorca-speech v0.0.0 (<repo>/crates/gorca-speech)
+    Checking gorca-connector-api v0.0.0 (<repo>/crates/gorca-connector-api)
+    Checking gorca-mirror v0.0.0 (<repo>/crates/gorca-mirror)
+    Checking gorca-speech-voicego v0.0.0 (<repo>/crates/gorca-speech-voicego)
+    Checking gorca-speech-ssip v0.0.0 (<repo>/crates/gorca-speech-ssip)
+    Checking gorca-input-xkb v0.0.0 (<repo>/crates/gorca-input-xkb)
+    Checking gorca-input-inject v0.0.0 (<repo>/crates/gorca-input-inject)
+    Checking gorca-doc-source-api v0.0.0 (<repo>/crates/gorca-doc-source-api)
+    Checking gorca-testkit v0.0.0 (<repo>/crates/gorca-testkit)
+    Checking gorca-braille-brlapi v0.0.0 (<repo>/crates/gorca-braille-brlapi)
+    Checking gorca-core v0.0.0 (<repo>/crates/gorca-core)
+    Checking gorca-dbus v0.0.0 (<repo>/crates/gorca-dbus)
+    Checking atspi v0.30.0
+   Compiling wasmtime-internal-component-macro v49.0.3
+    Checking gorca-bench-b2 v0.0.0 (<repo>/crates/gorca-bench-b2)
+    Checking gorca-doc-source-atspi v0.0.0 (<repo>/crates/gorca-doc-source-atspi)
+    Checking gorca-connector-atspi v0.0.0 (<repo>/crates/gorca-connector-atspi)
+    Checking gorca-shell-helper v0.0.0 (<repo>/crates/gorca-shell-helper)
+    Checking gorca-input-mutter v0.0.0 (<repo>/crates/gorca-input-mutter)
+    Checking b1-fakeapp v0.0.0 (<repo>/tests/harness/b1/fakeapp)
+    Checking gorca-bench v0.0.0 (<repo>/crates/gorca-bench)
+    Checking gorca-bench-b1 v0.0.0 (<repo>/crates/gorca-bench-b1)
+    Checking wasmtime v49.0.3
+    Checking gorca-bench-web v0.0.0 (<repo>/crates/gorca-bench-web)
+error: this block may be rewritten with the `?` operator
+   --> crates/gorca-core/src/chooser/engine.rs:357:9
+    |
+357 | /         if self.current_item().is_none() {
+358 | |             return None;
+359 | |         }
+    | |_________^ help: replace it with: `self.current_item()?;`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#question_mark
+    = note: `-D clippy::question-mark` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::question_mark)]`
+
+error: this argument is passed by value, but not consumed in the function body
+   --> crates/gorca-core/src/chooser/engine.rs:771:40
+    |
+771 |     fn apply_ready(&mut self, pending: PendingPage, page: Page) -> Vec<ChooserEvent> {
+    |                                        ^^^^^^^^^^^
+    |
+help: or consider marking this type as `Copy`
+   --> crates/gorca-core/src/chooser/engine.rs:90:1
+    |
+ 90 | struct PendingPage {
+    | ^^^^^^^^^^^^^^^^^^
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#needless_pass_by_value
+    = note: `-D clippy::needless-pass-by-value` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::needless_pass_by_value)]`
+help: consider taking a reference instead
+    |
+771 |     fn apply_ready(&mut self, pending: &PendingPage, page: Page) -> Vec<ChooserEvent> {
+    |                                        +
+
+error: this `if` has identical blocks
+   --> crates/gorca-core/src/chooser/engine.rs:811:48
+    |
+811 |           if pending.filtered || pending.refined {
+    |  ________________________________________________^
+812 | |             self.cursor = start;
+813 | |         } else if self.cursor < start || self.cursor >= start.saturating_add(len) {
+    | |_________^
+    |
+note: same as this
+   --> crates/gorca-core/src/chooser/engine.rs:813:83
+    |
+813 |           } else if self.cursor < start || self.cursor >= start.saturating_add(len) {
+    |  ___________________________________________________________________________________^
+814 | |             self.cursor = start;
+815 | |         }
+    | |_________^
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#if_same_then_else
+    = note: `-D clippy::if-same-then-else` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::if_same_then_else)]`
+
+error: missing `#[must_use]` attribute on a method returning `Self`
+   --> crates/gorca-core/src/chooser/engine.rs:878:5
+    |
+878 | /     pub fn with_actions(mut self, actions: ActionList) -> Self {
+879 | |         self.actions = actions;
+880 | |         self
+881 | |     }
+    | |_____^
+    |
+    = help: consider adding the `#[must_use]` attribute to the method or directly to the `Self` type
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#return_self_not_must_use
+    = note: `-D clippy::return-self-not-must-use` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::return_self_not_must_use)]`
+
+error: more than 3 bools in a struct
+  --> crates/gorca-core/src/chooser/ext.rs:43:1
+   |
+43 | / pub struct ExtItemState {
+44 | |     pub visited: bool,
+45 | |     pub checked: bool,
+46 | |     pub expanded: bool,
+...  |
+49 | |     pub secret_stripped: bool,
+50 | | }
+   | |_^
+   |
+   = help: consider using a state machine or refactoring bools into two-variant enums
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#struct_excessive_bools
+   = note: `-D clippy::struct-excessive-bools` implied by `-D warnings`
+   = help: to override `-D warnings` add `#[allow(clippy::struct_excessive_bools)]`
+
+error: more than 3 bools in a struct
+  --> crates/gorca-core/src/chooser/present.rs:24:1
+   |
+24 | / pub struct ListReport {
+25 | |     pub position: bool,
+26 | |     pub descriptions: bool,
+27 | |     pub heading_levels: bool,
+28 | |     pub links_visited: bool,
+29 | |     pub list_item_count: bool,
+30 | | }
+   | |_^
+   |
+   = help: consider using a state machine or refactoring bools into two-variant enums
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#struct_excessive_bools
+
+error: casting `usize` to `i64` may wrap around the value on targets with 64-bit wide pointers
+   --> crates/gorca-core/src/chooser/present.rs:122:37
+    |
+122 |                 vec![Arg::num("at", at as i64), Arg::num("of", of as i64)],
+    |                                     ^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#cast_possible_wrap
+    = note: `-D clippy::cast-possible-wrap` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::cast_possible_wrap)]`
+
+error: casting `usize` to `i64` may wrap around the value on targets with 64-bit wide pointers
+   --> crates/gorca-core/src/chooser/present.rs:122:64
+    |
+122 |                 vec![Arg::num("at", at as i64), Arg::num("of", of as i64)],
+    |                                                                ^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#cast_possible_wrap
+
+error: casting `usize` to `i64` may wrap around the value on targets with 64-bit wide pointers
+   --> crates/gorca-core/src/chooser/present.rs:124:71
+    |
+124 |             _ => Content::msg(M::PositionNoTotal, vec![Arg::num("at", at as i64)]),
+    |                                                                       ^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#cast_possible_wrap
+
+error: this argument is passed by value, but not consumed in the function body
+   --> crates/gorca-core/src/chooser/reader.rs:337:15
+    |
+337 |         item: super::ChooserItem,
+    |               ^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#needless_pass_by_value
+help: consider taking a reference instead
+    |
+337 |         item: &super::ChooserItem,
+    |               +
+
+error: wildcard match will also match any future added variants
+   --> crates/gorca-core/src/chooser/reader.rs:559:13
+    |
+559 |             _ => None,
+    |             ^ help: try: `Mode::Focus | Mode::Browse { .. } | Mode::Review { .. } | Mode::PassThrough { .. } | Mode::InputHelp { .. } | Mode::Prompt { .. }`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#wildcard_enum_match_arm
+note: the lint level is defined here
+   --> crates/gorca-core/src/lib.rs:28:9
+    |
+ 28 | #![deny(clippy::wildcard_enum_match_arm)]
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: wildcard match will also match any future added variants
+   --> crates/gorca-core/src/chooser/reader.rs:569:13
+    |
+569 |             _ => None,
+    |             ^ help: try: `Mode::Focus | Mode::Browse { .. } | Mode::Review { .. } | Mode::PassThrough { .. } | Mode::InputHelp { .. } | Mode::Chooser { .. }`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#wildcard_enum_match_arm
+
+error: missing `#[must_use]` attribute on a method returning `Self`
+  --> crates/gorca-core/src/chooser/sources/mod.rs:38:5
+   |
+38 | /     pub fn with_search(mut self, search: impl Into<Arc<str>>) -> Self {
+39 | |         self.search = Some(search.into());
+40 | |         self
+41 | |     }
+   | |_____^
+   |
+   = help: consider adding the `#[must_use]` attribute to the method or directly to the `Self` type
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#return_self_not_must_use
+
+error: more than 3 bools in a struct
+  --> crates/gorca-core/src/chooser/types.rs:85:1
+   |
+85 | / pub struct ItemState {
+86 | |     pub visited: bool,
+87 | |     pub checked: bool,
+88 | |     pub expanded: bool,
+...  |
+92 | |     pub secret_stripped: bool,
+93 | | }
+   | |_^
+   |
+   = help: consider using a state machine or refactoring bools into two-variant enums
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#struct_excessive_bools
+
+error: missing `#[must_use]` attribute on a method returning `Self`
+   --> crates/gorca-core/src/chooser/types.rs:127:5
+    |
+127 | /     pub fn with_detail(mut self, detail: impl Into<Arc<str>>) -> Self {
+128 | |         self.detail = Some(detail.into());
+129 | |         self
+130 | |     }
+    | |_____^
+    |
+    = help: consider adding the `#[must_use]` attribute to the method or directly to the `Self` type
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#return_self_not_must_use
+
+error: missing `#[must_use]` attribute on a method returning `Self`
+   --> crates/gorca-core/src/chooser/types.rs:132:5
+    |
+132 | /     pub fn with_lang(mut self, lang: impl Into<Arc<str>>) -> Self {
+133 | |         self.lang = Some(lang.into());
+134 | |         self
+135 | |     }
+    | |_____^
+    |
+    = help: consider adding the `#[must_use]` attribute to the method or directly to the `Self` type
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#return_self_not_must_use
+
+error: missing `#[must_use]` attribute on a method returning `Self`
+   --> crates/gorca-core/src/chooser/types.rs:137:5
+    |
+137 | /     pub fn with_level(mut self, level: u8) -> Self {
+138 | |         self.level = Some(level);
+139 | |         self
+140 | |     }
+    | |_____^
+    |
+    = help: consider adding the `#[must_use]` attribute to the method or directly to the `Self` type
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#return_self_not_must_use
+
+error: missing `#[must_use]` attribute on a method returning `Self`
+   --> crates/gorca-core/src/chooser/types.rs:142:5
+    |
+142 | /     pub fn with_state(mut self, state: ItemState) -> Self {
+143 | |         self.state = state;
+144 | |         self
+145 | |     }
+    | |_____^
+    |
+    = help: consider adding the `#[must_use]` attribute to the method or directly to the `Self` type
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#return_self_not_must_use
+
+error: replacing text with itself
+   --> crates/gorca-core/src/prompt.rs:205:17
+    |
+205 |         let _ = self.replace(at, at, &c.to_string());
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#no_effect_replace
+    = note: `-D clippy::no-effect-replace` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::no_effect_replace)]`
+
+error: assigning the result of `Clone::clone()` may be inefficient
+   --> crates/gorca-core/src/prompt.rs:329:17
+    |
+329 |                 self.buf = line.clone();
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^ help: use `clone_from()`: `self.buf.clone_from(&line)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#assigning_clones
+    = note: `-D clippy::assigning-clones` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::assigning_clones)]`
+
+error: assigning the result of `Clone::clone()` may be inefficient
+   --> crates/gorca-core/src/prompt.rs:344:17
+    |
+344 |                 self.buf = line.clone();
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^ help: use `clone_from()`: `self.buf.clone_from(&line)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#assigning_clones
+
+error: large size difference between variants
+   --> crates/gorca-core/src/review/commands.rs:159:1
+    |
+159 | /  enum Step {
+160 | |      Done,
+    | |      ---- the second-largest variant carries no data at all
+161 | |/     Suspend {
+162 | ||         what: What,
+163 | ||         effect: ReaderEffect,
+164 | ||         wait: Duration,
+165 | ||     },
+    | ||_____- the largest variant contains at least 208 bytes
+166 | |  }
+    | |__^ the entire enum is at least 208 bytes
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#large_enum_variant
+    = note: `-D clippy::large-enum-variant` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::large_enum_variant)]`
+help: consider boxing the large fields or introducing indirection in some other way to reduce the total size of the enum
+    |
+163 -         effect: ReaderEffect,
+163 +         effect: Box<ReaderEffect>,
+    |
+
+error: these match arms have identical bodies
+    --> crates/gorca-core/src/runtime.rs:1295:13
+     |
+1295 |               ReaderMsg::ChooserPage(_) => {}
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+1296 | /             ReaderMsg::Key(_)
+1297 | |             | ReaderMsg::Focus(_)
+1298 | |             | ReaderMsg::Background(_)
+1299 | |             | ReaderMsg::Mode(_)
+...    |
+1303 | |             | ReaderMsg::Doc(_)
+1304 | |             | ReaderMsg::Timer => {}
+     | |____________________________________^
+     |
+     = help: if this is unintentional make the arms return different values
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#match_same_arms
+     = note: `-D clippy::match-same-arms` implied by `-D warnings`
+     = help: to override `-D warnings` add `#[allow(clippy::match_same_arms)]`
+help: otherwise merge the patterns into a single arm
+     |
+1295 ~             ReaderMsg::ChooserPage(_) | ReaderMsg::Key(_)
+1296 +             | ReaderMsg::Focus(_)
+1297 +             | ReaderMsg::Background(_)
+1298 +             | ReaderMsg::Mode(_)
+1299 +             | ReaderMsg::Control(_)
+1300 +             | ReaderMsg::Review(_)
+1301 +             | ReaderMsg::Text(_)
+1302 +             | ReaderMsg::Doc(_)
+1303 ~             | ReaderMsg::Timer => {}
+1304 ~             }
+     |
+
+error: could not compile `gorca-core` (lib) due to 23 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: very complex type used. Consider factoring parts into `type` definitions
+   --> crates/gorca-core/src/chooser/engine.rs:963:18
+    |
+963 |         pending: Mutex<Vec<(usize, usize, u32, u64, FoldedFilter)>>,
+    |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#type_complexity
+    = note: `-D clippy::type-complexity` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::type_complexity)]`
+
+error: casting `usize` to `u32` may truncate the value on targets with 64-bit wide pointers
+    --> crates/gorca-core/src/chooser/engine.rs:1012:46
+     |
+1012 |                     .push((cat, range.start, range.end as u32, out.req, filter));
+     |                                              ^^^^^^^^^^^^^^^^
+     |
+     = help: if this is intentional allow the lint with `#[allow(clippy::cast_possible_truncation)]` ...
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#cast_possible_truncation
+     = note: `-D clippy::cast-possible-truncation` implied by `-D warnings`
+     = help: to override `-D warnings` add `#[allow(clippy::cast_possible_truncation)]`
+help: ... or use `try_from` and handle the error accordingly
+     |
+1012 -                     .push((cat, range.start, range.end as u32, out.req, filter));
+1012 +                     .push((cat, range.start, u32::try_from(range.end), out.req, filter));
+     |
+
+error: field assignment outside of initializer for an instance created with Default::default()
+   --> crates/gorca-core/src/chooser/present.rs:285:9
+    |
+285 |         state.visited = true;
+    |         ^^^^^^^^^^^^^^^^^^^^^
+    |
+note: consider initializing the variable with `chooser::types::ItemState { visited: true, checked: true, ..Default::default() }` and removing relevant reassignments
+   --> crates/gorca-core/src/chooser/present.rs:284:9
+    |
+284 |         let mut state = ItemState::default();
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#field_reassign_with_default
+    = note: `-D clippy::field-reassign-with-default` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::field_reassign_with_default)]`
+
+error: used `assert!` with an equality comparison
+   --> crates/gorca-core/src/chooser/present.rs:309:9
+    |
+309 |         assert!(p.ir.of_kind(FieldKind::NAME).count() == 1);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#manual_assert_eq
+    = note: `-D clippy::manual-assert-eq` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::manual_assert_eq)]`
+help: replace it with `assert_eq!(..)`
+    |
+309 -         assert!(p.ir.of_kind(FieldKind::NAME).count() == 1);
+309 +         assert_eq!(p.ir.of_kind(FieldKind::NAME).count(), 1);
+    |
+
+error: used `assert!` with an equality comparison
+   --> crates/gorca-core/src/chooser/present.rs:310:9
+    |
+310 |         assert!(p.ir.of_kind(FieldKind::POSITION).count() == 1);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#manual_assert_eq
+help: replace it with `assert_eq!(..)`
+    |
+310 -         assert!(p.ir.of_kind(FieldKind::POSITION).count() == 1);
+310 +         assert_eq!(p.ir.of_kind(FieldKind::POSITION).count(), 1);
+    |
+
+error: used `assert!` with an equality comparison
+   --> crates/gorca-core/src/chooser/present.rs:311:9
+    |
+311 |         assert!(p.ir.of_kind(FieldKind::STATE).count() == 2);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#manual_assert_eq
+help: replace it with `assert_eq!(..)`
+    |
+311 -         assert!(p.ir.of_kind(FieldKind::STATE).count() == 2);
+311 +         assert_eq!(p.ir.of_kind(FieldKind::STATE).count(), 2);
+    |
+
+error: used `assert!` with an equality comparison
+   --> crates/gorca-core/src/chooser/present.rs:312:9
+    |
+312 |         assert!(p.ir.of_kind(FieldKind::LEVEL).count() == 1);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#manual_assert_eq
+help: replace it with `assert_eq!(..)`
+    |
+312 -         assert!(p.ir.of_kind(FieldKind::LEVEL).count() == 1);
+312 +         assert_eq!(p.ir.of_kind(FieldKind::LEVEL).count(), 1);
+    |
+
+error: used `assert!` with an equality comparison
+   --> crates/gorca-core/src/chooser/present.rs:313:9
+    |
+313 |         assert!(p.ir.of_kind(FieldKind::DESCRIPTION).count() == 1);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#manual_assert_eq
+help: replace it with `assert_eq!(..)`
+    |
+313 -         assert!(p.ir.of_kind(FieldKind::DESCRIPTION).count() == 1);
+313 +         assert_eq!(p.ir.of_kind(FieldKind::DESCRIPTION).count(), 1);
+    |
+
+error: field assignment outside of initializer for an instance created with Default::default()
+   --> crates/gorca-core/src/chooser/present.rs:350:9
+    |
+350 |         state.secret_stripped = true;
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+note: consider initializing the variable with `chooser::types::ItemState { secret_stripped: true, ..Default::default() }` and removing relevant reassignments
+   --> crates/gorca-core/src/chooser/present.rs:349:9
+    |
+349 |         let mut state = ItemState::default();
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#field_reassign_with_default
+
+error: redundant closure
+   --> crates/gorca-core/src/chooser/present.rs:362:50
+    |
+362 |         assert!(red.of_kind(FieldKind::NAME).all(|f| f.is_secret()));
+    |                                                  ^^^^^^^^^^^^^^^^^ help: replace the closure with the method itself: `gorca_present::Field::is_secret`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#redundant_closure_for_method_calls
+    = note: `-D clippy::redundant-closure-for-method-calls` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::redundant_closure_for_method_calls)]`
+
+error: these match arms have identical bodies
+  --> crates/gorca-core/src/commands/tests/cues.rs:34:13
+   |
+34 |               ReaderEffect::PreviewVoice { .. } => None,
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+35 | /             ReaderEffect::Speak(_)
+36 | |             | ReaderEffect::Fetch { .. }
+37 | |             | ReaderEffect::Demand { .. }
+38 | |             | ReaderEffect::FocusSettled { .. }
+...  |
+54 | |             | ReaderEffect::TextFetch { .. }
+55 | |             | ReaderEffect::SayAllChunk { .. } => None,
+   | |______________________________________________________^
+   |
+   = help: if this is unintentional make the arms return different values
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#match_same_arms
+   = note: `-D clippy::match-same-arms` implied by `-D warnings`
+   = help: to override `-D warnings` add `#[allow(clippy::match_same_arms)]`
+help: otherwise merge the patterns into a single arm
+   |
+34 ~             ReaderEffect::PreviewVoice { .. } | ReaderEffect::Speak(_)
+35 +             | ReaderEffect::Fetch { .. }
+36 +             | ReaderEffect::Demand { .. }
+37 +             | ReaderEffect::FocusSettled { .. }
+38 +             | ReaderEffect::QueryActiveWindowFocus
+39 +             | ReaderEffect::ArmTimer(_)
+40 +             | ReaderEffect::SetGrabSet(_)
+41 +             | ReaderEffect::Pointer(_)
+42 +             | ReaderEffect::PointerAt(_)
+43 +             | ReaderEffect::SpeechCtl(_)
+44 +             | ReaderEffect::Config(_)
+45 +             | ReaderEffect::Daemon(_)
+46 +             | ReaderEffect::ReviewNav { .. }
+47 +             | ReaderEffect::ReviewBuild(_)
+48 +             | ReaderEffect::ReviewRevalidate { .. }
+49 +             | ReaderEffect::ReviewStatusBar { .. }
+50 +             | ReaderEffect::ReviewAct { .. }
+51 +             | ReaderEffect::Web(_)
+52 +             | ReaderEffect::Desktop(_)
+53 +             | ReaderEffect::TextFetch { .. }
+54 ~             | ReaderEffect::SayAllChunk { .. } => None,
+55 ~             })
+   |
+
+error: these match arms have identical bodies
+   --> crates/gorca-core/src/commands/tests/quick.rs:97:13
+    |
+ 97 |               ReaderEffect::PreviewVoice { .. } => None,
+    |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 98 | /             ReaderEffect::Cue(_)
+ 99 | |             | ReaderEffect::Fetch { .. }
+100 | |             | ReaderEffect::Demand { .. }
+101 | |             | ReaderEffect::FocusSettled { .. }
+...   |
+117 | |             | ReaderEffect::TextFetch { .. }
+118 | |             | ReaderEffect::SayAllChunk { .. } => None,
+    | |______________________________________________________^
+    |
+    = help: if this is unintentional make the arms return different values
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#match_same_arms
+help: otherwise merge the patterns into a single arm
+    |
+ 97 ~             ReaderEffect::PreviewVoice { .. } | ReaderEffect::Cue(_)
+ 98 +             | ReaderEffect::Fetch { .. }
+ 99 +             | ReaderEffect::Demand { .. }
+100 +             | ReaderEffect::FocusSettled { .. }
+101 +             | ReaderEffect::QueryActiveWindowFocus
+102 +             | ReaderEffect::ArmTimer(_)
+103 +             | ReaderEffect::SetGrabSet(_)
+104 +             | ReaderEffect::Pointer(_)
+105 +             | ReaderEffect::PointerAt(_)
+106 +             | ReaderEffect::SpeechCtl(_)
+107 +             | ReaderEffect::Config(_)
+108 +             | ReaderEffect::Daemon(_)
+109 +             | ReaderEffect::ReviewNav { .. }
+110 +             | ReaderEffect::ReviewBuild(_)
+111 +             | ReaderEffect::ReviewRevalidate { .. }
+112 +             | ReaderEffect::ReviewStatusBar { .. }
+113 +             | ReaderEffect::ReviewAct { .. }
+114 +             | ReaderEffect::Web(_)
+115 +             | ReaderEffect::Desktop(_)
+116 +             | ReaderEffect::TextFetch { .. }
+117 ~             | ReaderEffect::SayAllChunk { .. } => None,
+118 ~             })
+    |
+
+error: these match arms have identical bodies
+   --> crates/gorca-core/src/commands/tests.rs:137:13
+    |
+137 |               ReaderEffect::PreviewVoice { .. } => None,
+    |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+146 | /             ReaderEffect::Cue(_)
+147 | |             | ReaderEffect::Fetch { .. }
+148 | |             | ReaderEffect::Demand { .. }
+149 | |             | ReaderEffect::FocusSettled { .. }
+...   |
+165 | |             | ReaderEffect::TextFetch { .. }
+166 | |             | ReaderEffect::SayAllChunk { .. } => None,
+    | |______________________________________________________^
+    |
+    = help: if this is unintentional make the arms return different values
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#match_same_arms
+help: otherwise merge the patterns into a single arm
+    |
+137 ~             ReaderEffect::Speak(s) => Some(
+138 |                 s.utterance
+...
+144 |             ),
+145 ~             ReaderEffect::PreviewVoice { .. } | ReaderEffect::Cue(_)
+    |
+
+error: these match arms have identical bodies
+   --> crates/gorca-core/src/commands/tests.rs:175:13
+    |
+175 |               ReaderEffect::PreviewVoice { .. } => None,
+    |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+176 | /             ReaderEffect::Speak(_)
+177 | |             | ReaderEffect::Cue(_)
+178 | |             | ReaderEffect::Fetch { .. }
+179 | |             | ReaderEffect::Demand { .. }
+...   |
+195 | |             | ReaderEffect::TextFetch { .. }
+196 | |             | ReaderEffect::SayAllChunk { .. } => None,
+    | |______________________________________________________^
+    |
+    = help: if this is unintentional make the arms return different values
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#match_same_arms
+help: otherwise merge the patterns into a single arm
+    |
+175 ~             ReaderEffect::PreviewVoice { .. } | ReaderEffect::Speak(_)
+176 +             | ReaderEffect::Cue(_)
+177 +             | ReaderEffect::Fetch { .. }
+178 +             | ReaderEffect::Demand { .. }
+179 +             | ReaderEffect::FocusSettled { .. }
+180 +             | ReaderEffect::QueryActiveWindowFocus
+181 +             | ReaderEffect::ArmTimer(_)
+182 +             | ReaderEffect::SetGrabSet(_)
+183 +             | ReaderEffect::Pointer(_)
+184 +             | ReaderEffect::PointerAt(_)
+185 +             | ReaderEffect::Config(_)
+186 +             | ReaderEffect::Daemon(_)
+187 +             | ReaderEffect::ReviewNav { .. }
+188 +             | ReaderEffect::ReviewBuild(_)
+189 +             | ReaderEffect::ReviewRevalidate { .. }
+190 +             | ReaderEffect::ReviewStatusBar { .. }
+191 +             | ReaderEffect::ReviewAct { .. }
+192 +             | ReaderEffect::Web(_)
+193 +             | ReaderEffect::Desktop(_)
+194 +             | ReaderEffect::TextFetch { .. }
+195 ~             | ReaderEffect::SayAllChunk { .. } => None,
+196 ~             })
+    |
+
+error: these match arms have identical bodies
+    --> crates/gorca-core/src/reader.rs:1028:17
+     |
+1028 |                   ReaderEffect::PreviewVoice { .. } => None,
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+1037 | /                 ReaderEffect::Cue(_)
+1038 | |                 | ReaderEffect::Fetch { .. }
+1039 | |                 | ReaderEffect::Demand { .. }
+1040 | |                 | ReaderEffect::FocusSettled { .. }
+...    |
+1056 | |                 | ReaderEffect::TextFetch { .. }
+1057 | |                 | ReaderEffect::SayAllChunk { .. } => None,
+     | |__________________________________________________________^
+     |
+     = help: if this is unintentional make the arms return different values
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#match_same_arms
+help: otherwise merge the patterns into a single arm
+     |
+1028 ~                 ReaderEffect::Speak(s) => Some(
+1029 |                     s.utterance
+ ...
+1035 |                 ),
+1036 ~                 ReaderEffect::PreviewVoice { .. } | ReaderEffect::Cue(_)
+     |
+
+error: these match arms have identical bodies
+    --> crates/gorca-core/src/reader.rs:3506:21
+     |
+3506 |                       ReaderEffect::PreviewVoice { .. } => None,
+     |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+3507 | /                     ReaderEffect::Speak(_)
+3508 | |                     | ReaderEffect::Fetch { .. }
+3509 | |                     | ReaderEffect::Demand { .. }
+3510 | |                     | ReaderEffect::FocusSettled { .. }
+...    |
+3526 | |                     | ReaderEffect::TextFetch { .. }
+3527 | |                     | ReaderEffect::SayAllChunk { .. } => None,
+     | |______________________________________________________________^
+     |
+     = help: if this is unintentional make the arms return different values
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#match_same_arms
+help: otherwise merge the patterns into a single arm
+     |
+3506 ~                     ReaderEffect::PreviewVoice { .. } | ReaderEffect::Speak(_)
+3507 +                     | ReaderEffect::Fetch { .. }
+3508 +                     | ReaderEffect::Demand { .. }
+3509 +                     | ReaderEffect::FocusSettled { .. }
+3510 +                     | ReaderEffect::QueryActiveWindowFocus
+3511 +                     | ReaderEffect::ArmTimer(_)
+3512 +                     | ReaderEffect::SetGrabSet(_)
+3513 +                     | ReaderEffect::Pointer(_)
+3514 +                     | ReaderEffect::PointerAt(_)
+3515 +                     | ReaderEffect::SpeechCtl(_)
+3516 +                     | ReaderEffect::Config(_)
+3517 +                     | ReaderEffect::Daemon(_)
+3518 +                     | ReaderEffect::ReviewNav { .. }
+3519 +                     | ReaderEffect::ReviewBuild(_)
+3520 +                     | ReaderEffect::ReviewRevalidate { .. }
+3521 +                     | ReaderEffect::ReviewStatusBar { .. }
+3522 +                     | ReaderEffect::ReviewAct { .. }
+3523 +                     | ReaderEffect::Web(_)
+3524 +                     | ReaderEffect::Desktop(_)
+3525 +                     | ReaderEffect::TextFetch { .. }
+3526 ~                     | ReaderEffect::SayAllChunk { .. } => None,
+3527 ~                     })
+     |
+
+error: these match arms have identical bodies
+    --> crates/gorca-core/src/runtime.rs:1295:13
+     |
+1295 |               ReaderMsg::ChooserPage(_) => {}
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+1296 | /             ReaderMsg::Key(_)
+1297 | |             | ReaderMsg::Focus(_)
+1298 | |             | ReaderMsg::Background(_)
+1299 | |             | ReaderMsg::Mode(_)
+...    |
+1303 | |             | ReaderMsg::Doc(_)
+1304 | |             | ReaderMsg::Timer => {}
+     | |____________________________________^
+     |
+     = help: if this is unintentional make the arms return different values
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#match_same_arms
+help: otherwise merge the patterns into a single arm
+     |
+1295 ~             ReaderMsg::ChooserPage(_) | ReaderMsg::Key(_)
+1296 +             | ReaderMsg::Focus(_)
+1297 +             | ReaderMsg::Background(_)
+1298 +             | ReaderMsg::Mode(_)
+1299 +             | ReaderMsg::Control(_)
+1300 +             | ReaderMsg::Review(_)
+1301 +             | ReaderMsg::Text(_)
+1302 +             | ReaderMsg::Doc(_)
+1303 ~             | ReaderMsg::Timer => {}
+1304 ~             }
+     |
+
+error: could not compile `gorca-core` (lib test) due to 39 previous errors

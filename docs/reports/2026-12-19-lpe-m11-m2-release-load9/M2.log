@@ -1,0 +1,8 @@
+[M2]   binary=/dev/shm/gorca-lpe-target/release/gorca profile=release host={'cpus': 16, 'governor': 'powersave', 'load': {'1m': 9.29, '5m': 6.98, '15m': 5.25}}
+[M2]   round 0 base: K2 p99=1.2734179908875376 lost=0 L1h p99=1.7212789971381426 lost=0 storm_emitted=150009 false_abort=False post=True load={'1m': 9.29, '5m': 6.98, '15m': 5.25}->{'1m': 8.02, '5m': 6.78, '15m': 5.2}
+[M2]   round 0 probe: K2 p99=1.3483570073731244 lost=0 L1h p99=1.942889008205384 lost=0 storm_emitted=150014 false_abort=False post=True load={'1m': 8.02, '5m': 6.78, '15m': 5.2}->{'1m': 7.11, '5m': 6.62, '15m': 5.17}
+[M2]   round 1 probe: K2 p99=1.3990370207466185 lost=0 L1h p99=1.7943560087587684 lost=0 storm_emitted=149991 false_abort=False post=True load={'1m': 7.11, '5m': 6.62, '15m': 5.17}->{'1m': 6.18, '5m': 6.44, '15m': 5.12}
+[M2]   round 1 base: K2 p99=1.2582429917529225 lost=0 L1h p99=1.9123049860354513 lost=0 storm_emitted=149919 false_abort=False post=True load={'1m': 6.18, '5m': 6.44, '15m': 5.12}->{'1m': 5.68, '5m': 6.33, '15m': 5.1}
+[M2]   round 2 base: K2 p99=1.4061930123716593 lost=0 L1h p99=2.0042080141138285 lost=0 storm_emitted=149761 false_abort=False post=True load={'1m': 5.68, '5m': 6.33, '15m': 5.1}->{'1m': 5.05, '5m': 6.17, '15m': 5.06}
+[M2]   round 2 probe: K2 p99=1.398591004544869 lost=0 L1h p99=1.9159720104653388 lost=0 storm_emitted=149997 false_abort=False post=True load={'1m': 5.05, '5m': 6.17, '15m': 5.06}->{'1m': 4.51, '5m': 6.02, '15m': 5.02}
+[M2]   summary: dk2=0.1260000000000001 dl1=0.0040000000000000036 lost=0 false_aborts=0 checks={'delta_k2_le_0_1ms': False, 'delta_l1_le_0_1ms': True, 'zero_lost': True, 'zero_false_aborts': True, 'post_storm_responsive': True, 'storm_exercised': True}
