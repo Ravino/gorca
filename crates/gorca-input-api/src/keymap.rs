@@ -21,19 +21,35 @@ pub enum ModeKind {
     Review,
     PassThrough,
     InputHelp,
+    /// In-reader list (ADR-0034).
+    Chooser,
+    /// Single-line text prompt (ADR-0034).
+    Prompt,
 }
 
 /// Lookup context published with every grab set (ADR-0005 5.2).
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
 pub struct InputContext {
     pub mode: ModeKind,
-    /// The base mode to return to; equals `mode` unless it is `PassThrough` or `InputHelp`.
+    /// The base mode to return to; equals `mode` unless it is a modal mode (`PassThrough`,
+    /// `InputHelp`, `Chooser`, `Prompt`).
     pub resume: ModeKind,
+    /// The open chooser or prompt id while `mode` is `Chooser` or `Prompt`; 0 otherwise. The
+    /// lane carries it into `Abort` so a late abort is dropped after the mode changed.
+    pub id: u64,
 }
 
 impl InputContext {
     pub const fn of(mode: ModeKind) -> Self {
-        Self { mode, resume: mode }
+        Self {
+            mode,
+            resume: mode,
+            id: 0,
+        }
+    }
+
+    pub const fn modal(mode: ModeKind, resume: ModeKind, id: u64) -> Self {
+        Self { mode, resume, id }
     }
 }
 
@@ -52,6 +68,36 @@ pub struct ChordKey {
     pub key: KeyRef,
 }
 
+bitflags::bitflags! {
+    /// Modal modes in which a bound command still runs unchanged (ADR-0034 §2.2): replacing the
+    /// single `input_help_bypass` flag.
+    #[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
+    pub struct Bypass: u8 {
+        const INPUT_HELP = 1 << 0;
+        const CHOOSER    = 1 << 1;
+        const PROMPT     = 1 << 2;
+    }
+}
+
+impl Bypass {
+    /// Learn mode, chooser and prompt: `speech.stop`.
+    pub const ALL_MODES: Bypass = Bypass::INPUT_HELP
+        .union(Bypass::CHOOSER)
+        .union(Bypass::PROMPT);
+
+    /// The modes this bypass applies to, empty for an ordinary command.
+    pub const fn for_mode(mode: ModeKind) -> Bypass {
+        match mode {
+            ModeKind::InputHelp => Bypass::INPUT_HELP,
+            ModeKind::Chooser => Bypass::CHOOSER,
+            ModeKind::Prompt => Bypass::PROMPT,
+            ModeKind::Focus | ModeKind::Browse | ModeKind::Review | ModeKind::PassThrough => {
+                Bypass::empty()
+            }
+        }
+    }
+}
+
 /// What a keymap entry does.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
@@ -63,8 +109,8 @@ pub struct Bound {
     pub repeatable: bool,
     /// Highest press count the command distinguishes (1 to 3).
     pub max_press: u8,
-    /// Runs even in learn mode (`speech.stop`, `input.learn_mode_toggle`).
-    pub bypass: bool,
+    /// Modal modes in which the command runs even though the mode's own table does not bind it.
+    pub bypass: Bypass,
     /// K-3: pressing the chord cancels stale speech.
     pub interrupts: bool,
 }
@@ -76,6 +122,8 @@ pub enum TableKind {
     Focus,
     Browse,
     Review,
+    Chooser,
+    Prompt,
 }
 
 impl TableKind {
@@ -85,6 +133,8 @@ impl TableKind {
             TableKind::Focus => 1,
             TableKind::Browse => 2,
             TableKind::Review => 3,
+            TableKind::Chooser => 4,
+            TableKind::Prompt => 5,
         }
     }
 }
@@ -94,7 +144,7 @@ type Table = HashMap<(ChordKey, u8), Option<Bound>>;
 /// Immutable chord tables. A `None` entry is a tombstone (KC-3): it blocks fall-through.
 #[derive(Clone, Debug, Default)]
 pub struct CompiledKeymap {
-    tables: [Table; 4],
+    tables: [Table; 6],
     /// Keysyms of the gorca modifiers in effect (CapsLock may have been dropped).
     pub modifiers: Vec<u32>,
     /// Commands the lane itself triggers.
@@ -122,26 +172,49 @@ impl CompiledKeymap {
             .find_map(|t| self.tables[t.index()].get(&(key, presses)).copied())
     }
 
-    /// `(mode, *)` then `(global, *)`; the first hit wins, a tombstone ends the search.
+    /// `(mode, *)` then `(global, *)`; the first hit wins, a tombstone ends the search. `Chooser`
+    /// and `Prompt` consult only their own table: the global table is not used in those modes
+    /// except through [`Self::lookup_bypass`] (ADR-0034 §2.2).
     pub fn lookup(&self, mode: ModeKind, key: ChordKey, presses: u8) -> Option<Bound> {
-        let specific = match mode {
-            ModeKind::Browse => TableKind::Browse,
-            ModeKind::Review => TableKind::Review,
-            ModeKind::Focus | ModeKind::PassThrough | ModeKind::InputHelp => TableKind::Focus,
-        };
+        self.probe(mode, key, presses).flatten()
+    }
+
+    /// [`Self::lookup`] without flattening: `None` is "no entry at all", `Some(None)` a tombstone
+    /// (KC-3), which blocks fall-through (and, in a modal mode, entry and bypass).
+    #[allow(clippy::option_option)] // outer "found", inner tombstone
+    pub fn probe(&self, mode: ModeKind, key: ChordKey, presses: u8) -> Option<Option<Bound>> {
+        if let Some(table) = modal_table(mode) {
+            return self.tables[table.index()].get(&(key, presses)).copied();
+        }
+        let specific = specific_table(mode);
         self.find([specific, TableKind::Global], key, presses)
+    }
+
+    /// A global binding that bypasses the open modal mode (`speech.stop` in all modal modes,
+    /// `info.where_am_i` in `Chooser`), ADR-0034 §2.2.
+    pub fn lookup_bypass(&self, mode: ModeKind, key: ChordKey, presses: u8) -> Option<Bound> {
+        let wanted = Bypass::for_mode(mode);
+        if wanted.is_empty() {
+            return None;
+        }
+        self.tables[TableKind::Global.index()]
+            .get(&(key, presses))
+            .copied()
             .flatten()
+            .filter(|b| b.bypass.contains(wanted))
     }
 
     /// Every chord bound in `mode`, for building grab sets: implemented bindings only (K-1).
     pub fn active_chords(&self, mode: ModeKind) -> Vec<(ChordKey, u8, Bound)> {
-        let specific = match mode {
-            ModeKind::Browse => TableKind::Browse,
-            ModeKind::Review => TableKind::Review,
-            ModeKind::Focus | ModeKind::PassThrough | ModeKind::InputHelp => TableKind::Focus,
-        };
+        let specific = specific_table(mode);
         let mut out = Vec::new();
-        for kind in [specific, TableKind::Global] {
+        // Modal modes grab the whole keyboard; their own table is the only lookup source.
+        let tables: &[TableKind] = if modal_table(mode).is_some() {
+            &[specific]
+        } else {
+            &[specific, TableKind::Global]
+        };
+        for &kind in tables {
             for ((k, p), b) in &self.tables[kind.index()] {
                 // A more specific table's entry (even a tombstone) hides the global one.
                 if kind == TableKind::Global
@@ -159,12 +232,43 @@ impl CompiledKeymap {
         out
     }
 
+    /// Every entry of one table (`None`: a tombstone), with no fall-through to another table and
+    /// whether or not the command is implemented. For rules that ask "is this chord bound at all".
+    pub fn table_bindings(&self, table: TableKind) -> Vec<(ChordKey, u8, Option<Bound>)> {
+        self.tables[table.index()]
+            .iter()
+            .map(|((k, p), b)| (*k, *p, *b))
+            .collect()
+    }
+
     pub fn len(&self) -> usize {
         self.tables.iter().map(HashMap::len).sum()
     }
 
     pub fn is_empty(&self) -> bool {
         self.len() == 0
+    }
+}
+
+pub(crate) const fn modal_table(mode: ModeKind) -> Option<TableKind> {
+    match mode {
+        ModeKind::Chooser => Some(TableKind::Chooser),
+        ModeKind::Prompt => Some(TableKind::Prompt),
+        ModeKind::Focus
+        | ModeKind::Browse
+        | ModeKind::Review
+        | ModeKind::PassThrough
+        | ModeKind::InputHelp => None,
+    }
+}
+
+const fn specific_table(mode: ModeKind) -> TableKind {
+    match mode {
+        ModeKind::Browse => TableKind::Browse,
+        ModeKind::Review => TableKind::Review,
+        ModeKind::Chooser => TableKind::Chooser,
+        ModeKind::Prompt => TableKind::Prompt,
+        ModeKind::Focus | ModeKind::PassThrough | ModeKind::InputHelp => TableKind::Focus,
     }
 }
 
@@ -212,6 +316,9 @@ pub struct LaneLinks {
     /// Key intents the Reader has handled: the lane's evidence that the Reader is alive while
     /// learn mode holds the keyboard (LM-3).
     pub reader_ack: std::sync::atomic::AtomicU64,
+    /// Woken when `view` is republished: the input pump arms the modal stall/idle deadline from
+    /// the committed mode, so a new modal mode must arm it without waiting for another key.
+    pub view_notify: gorca_rt::Notify,
     /// Bumped by the key source whenever its connection to the keyboard manager starts or ends:
     /// Mutter's key state is unknown across that boundary, so the lane forgets its own (F3).
     pub session: std::sync::atomic::AtomicU64,
@@ -241,7 +348,7 @@ mod tests {
             active: true,
             repeatable: false,
             max_press: 1,
-            bypass: false,
+            bypass: Bypass::empty(),
             interrupts: true,
         })
     }
@@ -271,6 +378,49 @@ mod tests {
             None,
             "press count is part of the key"
         );
+    }
+
+    #[test]
+    fn modal_tables_ignore_global_except_bypass_and_tombstones_block_entry() {
+        let mut k = CompiledKeymap::default();
+        k.insert(TableKind::Global, ck(1), 1, b(1));
+        k.insert(
+            TableKind::Global,
+            ck(2),
+            1,
+            Some(Bound {
+                bypass: Bypass::CHOOSER,
+                ..b(2).unwrap()
+            }),
+        );
+        k.insert(TableKind::Chooser, ck(3), 1, b(30));
+        k.insert(TableKind::Chooser, ck(4), 1, None);
+        k.insert(TableKind::Prompt, ck(5), 1, b(50));
+        // Global is not consulted by lookup in the modal modes.
+        assert!(k.lookup(ModeKind::Chooser, ck(1), 1).is_none());
+        assert!(k.lookup(ModeKind::Prompt, ck(1), 1).is_none());
+        assert_eq!(
+            k.lookup(ModeKind::Chooser, ck(3), 1).map(|b| b.cmd),
+            Some(CmdId(30))
+        );
+        assert_eq!(
+            k.lookup(ModeKind::Prompt, ck(5), 1).map(|b| b.cmd),
+            Some(CmdId(50))
+        );
+        assert_eq!(k.probe(ModeKind::Chooser, ck(4), 1), Some(None));
+        // Bypass is the only global path into a modal mode.
+        assert_eq!(
+            k.lookup_bypass(ModeKind::Chooser, ck(2), 1).map(|b| b.cmd),
+            Some(CmdId(2))
+        );
+        assert!(k.lookup_bypass(ModeKind::Prompt, ck(2), 1).is_none());
+        assert!(k.lookup_bypass(ModeKind::InputHelp, ck(2), 1).is_none());
+        let chooser: Vec<_> = k
+            .active_chords(ModeKind::Chooser)
+            .into_iter()
+            .map(|(_, _, b)| b.cmd)
+            .collect();
+        assert_eq!(chooser, vec![CmdId(30)], "own table only");
     }
 
     #[test]
