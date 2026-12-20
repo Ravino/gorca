@@ -126,7 +126,7 @@ pub struct PrivacyGrant {
 }
 
 /// The grant for one source.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SourceGrant {
     pub class: SourceClass,
     /// Anchor kinds the source declared in its descriptor.
@@ -191,20 +191,21 @@ impl SourceGrant {
 /// Primary writes semantic groups; Secondary and Inferred write semantic and evidence;
 /// Annotation is never fused.
 pub const fn class_allows(class: SourceClass, group: GroupClass) -> bool {
-    match (class, group) {
-        (SourceClass::Primary, GroupClass::Semantic(_))
-        | (
-            SourceClass::Secondary | SourceClass::Inferred,
-            GroupClass::Semantic(_) | GroupClass::Evidence(_),
-        ) => true,
-        (SourceClass::Primary, GroupClass::Evidence(_) | GroupClass::Unregistered(_))
-        | (SourceClass::Secondary | SourceClass::Inferred, GroupClass::Unregistered(_))
-        | (SourceClass::Annotation, _) => false,
+    match class {
+        SourceClass::Primary => matches!(group, GroupClass::Semantic(_)),
+        SourceClass::Secondary | SourceClass::Inferred => match group {
+            GroupClass::Semantic(g) => !g.is_primary_only(),
+            GroupClass::Evidence(_) => true,
+            GroupClass::Unregistered(_) => false,
+        },
+        SourceClass::Annotation => false,
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use gorca_model::sem::Group;
+
     use super::*;
 
     #[test]
@@ -243,5 +244,25 @@ mod tests {
             GroupBindClass::of(EvidenceKind::VisualOcrText.group_code()),
             Some(GroupBindClass::Visual)
         );
+    }
+
+    #[test]
+    fn non_primary_classes_cannot_write_primary_only_groups() {
+        for g in Group::ALL {
+            let gc = GroupClass::Semantic(*g);
+            assert!(class_allows(SourceClass::Primary, gc));
+            for class in [SourceClass::Secondary, SourceClass::Inferred] {
+                assert_eq!(
+                    class_allows(class, gc),
+                    !g.is_primary_only(),
+                    "{class:?} {g:?}"
+                );
+            }
+            assert!(!class_allows(SourceClass::Annotation, gc));
+        }
+        assert!(class_allows(
+            SourceClass::Secondary,
+            GroupClass::Evidence(EvidenceKind::HintTitleAttr)
+        ));
     }
 }
