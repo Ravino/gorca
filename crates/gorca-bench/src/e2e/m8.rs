@@ -44,7 +44,7 @@ use anyhow::{Context, Result, bail};
 
 use super::{DocRef, FOCUS, Web, file_url, key_series, latencies, speaks_since};
 use crate::e2e::apps::{PYTHON, json_str};
-use crate::e2e::m1::{K, flag};
+use crate::e2e::m1::{K, flag, setting};
 use crate::e2e::mock::Flavor;
 use crate::e2e::mono::now_ns;
 use crate::e2e::runner::HostEnv;
@@ -290,6 +290,9 @@ pub(super) enum Body {
     W1Big,
     /// Table navigation at 12k cells: `T`, `Down`, then Ctrl+Alt+Down / Up alternating.
     TableBig,
+    /// ADR-0032 IM-3: the window in which a newly active add-on pass key still runs gorca's
+    /// command, and the share of a burst of keys that window costs.
+    PassRace,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -433,6 +436,13 @@ fn pages_dir(host: &HostEnv) -> PathBuf {
 
 /// The URL of a corpus page; generated pages (`generated/...`) are produced on first use.
 fn page_url(host: &HostEnv, page: &str) -> Result<String> {
+    // The add-on input policy scenarios need an http origin a third-party site plugin can name
+    // (`run_m8.sh` serves the corpus on a loopback port and sets `GORCA_M8_HTTP_PORT`).
+    if page == "chat-postlist.html"
+        && let Some(port) = setting(host, "GORCA_M8_HTTP_PORT").filter(|p| !p.is_empty())
+    {
+        return Ok(format!("http://127.0.0.1:{port}/{page}"));
+    }
     let p = pages_dir(host).join(page);
     if page.starts_with("generated/") && !p.exists() {
         let gen_script = host.harness_dir.join("../web/m8/gen_m8.py");
@@ -696,8 +706,18 @@ pub fn run(
     if !gate_open(host, sc.id, &mut out)? {
         return Ok((out, Vec::new()));
     }
+    if !ip_scenario_selected(host, sc.id, &mut out) {
+        return Ok((out, Vec::new()));
+    }
     let url = page_url(host, sc.page)?;
-    let (mut w, doc) = Web::start(host, reader, flavor, &[url], sc.title)?;
+    // The add-on input policy scenarios run the daemon with the plugin runtime on (the harness
+    // writes the reader's settings file itself, so the switch has to be in this text).
+    let settings = if sc.id.starts_with("M8-IP") {
+        "schema = 1\n[browse]\nsay_all_on_load = false\n[plugins]\nenabled = true\n"
+    } else {
+        "schema = 1\n[browse]\nsay_all_on_load = false\n"
+    };
+    let (mut w, doc) = Web::start_cfg(host, reader, flavor, &[url], sc.title, settings)?;
     w.prime(&doc)?;
     let mut results = Vec::new();
     match sc.body {
@@ -725,6 +745,7 @@ pub fn run(
         }
         Body::W1Big => perf_w1_big(&mut w, size, &mut out)?,
         Body::TableBig => perf_table_big(&mut w, size, &mut out)?,
+        Body::PassRace => perf_pass_race(&mut w, &doc, size, &mut out)?,
     }
     score(&results, &mut out);
     Ok((out, results))
@@ -819,6 +840,107 @@ fn perf_w1_big(w: &mut Web, size: Size, out: &mut RunOut) -> Result<()> {
     )
 }
 
+/// The add-on input policy scenarios (ADR-0032) need a daemon with a dummy site plugin installed
+/// (`GORCA_M8_IP=1`, set by `tests/web/m8/run_m8.sh` with `M8_IP=1`) or, for the control that shows
+/// the default is kept, without one (`GORCA_M8_IP=0`). Without the variable they are skipped.
+fn ip_scenario_selected(host: &HostEnv, id: &str, out: &mut RunOut) -> bool {
+    let Some(rest) = id.strip_prefix("M8-IP") else {
+        return true;
+    };
+    let want = if rest == "0" { "0" } else { "1" };
+    if setting(host, "GORCA_M8_IP").as_deref() == Some(want) {
+        return true;
+    }
+    out.notes.push(format!(
+        "{id} SKIPPED: needs GORCA_M8_IP={want} (tests/web/m8/run_m8.sh with M8_IP={want})"
+    ));
+    out.x("skipped", 1.0, "flag");
+    false
+}
+
+/// IM-3 (ADR-0032 PK-7): how long after the focus event reached the bus does a pass key still run
+/// gorca's command? Each trial puts the focus outside the list, moves it onto a post (the focus
+/// event is the moment the pass set becomes active), waits `d` ms and sends Down straight to the
+/// emulated Mutter, with no settling wait: a key counts as a race when Mutter's grab set still
+/// swallows it. Then the steady burst (IM-3): ten Down presses 30 ms apart, the first 30 ms after the focus
+/// event (the user's next key after the one that moved the focus).
+fn perf_pass_race(w: &mut Web, doc: &DocRef, size: Size, out: &mut RunOut) -> Result<()> {
+    let trials = size.n.clamp(12, 60);
+    let outside = find_role(w, &doc.path, role::PUSH_BUTTON, "Reply")?;
+    let post = find_role(w, &doc.path, role::ANY, "Ann, 10:01")?;
+    let down = DOWN;
+    let mut burst_keys = 0u64;
+    let mut burst_raced = 0u64;
+    let mut last_raced_ms = 0.0f64;
+    let delays = [0u64, 2, 5, 10, 20, 30, 50, 80];
+    let mut by_delay: Vec<(u64, u64, u64)> = delays.iter().map(|d| (*d, 0, 0)).collect();
+    for round in 0..trials {
+        for slot in &mut by_delay {
+            // Out of the list (cursor and focus), settle, then onto the post.
+            w.focus(&outside)?;
+            std::thread::sleep(Duration::from_millis(350));
+            w.settle_grabs()?;
+            let t_focus = w.focus(&post)?;
+            let arrival = w
+                .tap
+                .first_after(FOCUS, &w.bus, Some(&post), t_focus)
+                .unwrap_or(t_focus);
+            let due = arrival + slot.0 * 1_000_000;
+            while now_ns() < due {
+                std::hint::spin_loop();
+            }
+            w.ty.t_ms += 400;
+            let m = w.rig.mutter.as_mut().context("no mutter")?;
+            let r = m.key_ex(down.code, down.sym, 0, false, w.ty.t_ms)?;
+            m.key_ex(down.code, down.sym, 0, true, w.ty.t_ms + 3)?;
+            slot.1 += 1;
+            if r.consumed {
+                slot.2 += 1;
+            }
+            let _ = round;
+        }
+        // The burst: ten keys 30 ms apart, the first one 30 ms after the focus event.
+        w.focus(&outside)?;
+        std::thread::sleep(Duration::from_millis(350));
+        w.settle_grabs()?;
+        let t_focus = w.focus(&post)?;
+        let arrival = w
+            .tap
+            .first_after(FOCUS, &w.bus, Some(&post), t_focus)
+            .unwrap_or(t_focus);
+        for k in 1..=10u64 {
+            let due = arrival + k * 30_000_000;
+            while now_ns() < due {
+                std::hint::spin_loop();
+            }
+            w.ty.t_ms += 30;
+            let m = w.rig.mutter.as_mut().context("no mutter")?;
+            let r = m.key_ex(down.code, down.sym, 0, false, w.ty.t_ms)?;
+            m.key_ex(down.code, down.sym, 0, true, w.ty.t_ms + 3)?;
+            burst_keys += 1;
+            if r.consumed {
+                burst_raced += 1;
+                last_raced_ms = last_raced_ms.max((k * 30) as f64);
+            }
+        }
+    }
+    for (d, n, raced) in &by_delay {
+        out.x(
+            &format!("pass_race_pct_at_{d}ms"),
+            100.0 * *raced as f64 / (*n).max(1) as f64,
+            "%",
+        );
+    }
+    out.x(
+        "pass_race_burst_pct",
+        100.0 * burst_raced as f64 / burst_keys.max(1) as f64,
+        "%",
+    );
+    out.x("pass_race_burst_keys", burst_keys as f64, "keys");
+    out.x("pass_race_burst_last_ms", last_raced_ms, "ms");
+    Ok(())
+}
+
 const ALT_CTRL: u32 = 0x04 | 0x08;
 const KEY_T: K = K {
     code: 28,
@@ -865,7 +987,7 @@ pub fn list() -> String {
     for sc in scenarios() {
         let n = match sc.body {
             Body::Steps(f) => steps_of(f).iter().filter(|s| !s.setup).count(),
-            Body::W1Big | Body::TableBig => 0,
+            Body::W1Big | Body::TableBig | Body::PassRace => 0,
         };
         let _ = writeln!(
             s,
