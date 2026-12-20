@@ -1,7 +1,8 @@
-package gorca:ext@0.10.0;
+package gorca:ext@0.11.0;
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-// DRAFT (paper only, ADR-0026 r2 §2.3). Interfaces a plugin exports, and the worlds.
+// gorca:ext 0.11 (ADR-0026 r2 §2.3; 0.11 delta: ADR-0032 §6). Interfaces a plugin exports, and
+// the worlds.
 //
 // Lanes (ADR-0026 §2.4): the host keeps up to two instances of a component per scope:
 //   W (writer lane): runs `rules.*` as a plugin actor on the plugin thread pool (ADR-0026 r3
@@ -126,6 +127,29 @@ interface present {
   edit: func(ctx: present-ctx, fields: list<field>) -> list<ir-edit>;
 }
 
+/// NEW in 0.11, REQUIRED export (ADR-0026 §2.4.8, r7.1). Supersedes wit/drafts/gorca-ext-0.11-warmup/.
+/// A plugin with nothing to warm implements it with an empty body (the SDK's default).
+///
+/// Contract for the guest (normative):
+/// - No data. The call carries no node, handle, text, key, time or epoch. Every import called
+///   during `warm` behaves as if the plugin had no permission for it: reads return `none` or
+///   empty, effects are denied and counted (ADR-0026 §2.5.4 "not faults").
+/// - Neutral. A `warm` must not change the result of any later `derive`, `attach`, `removed` or
+///   command (warm-neutral differential test W-N1, ADR-0026 §2.4.8.6).
+/// - Idempotent and cheap. The host caps fuel and wall time (ADR-0026 §2.4.8.4); a trap,
+///   out-of-fuel or memory denial is a fault of the plugin (§2.4.8.5).
+/// - A call contract, not a feature. Only the host's scheduler calls it (§2.4.8.3); a plugin can
+///   neither request nor schedule one and must not assume it runs.
+interface warmup {
+  /// Registry code, not a closed enum. Unknown codes must be treated like `soon`.
+  ///   0 = load: a fresh instance before its first real call (residency or scope attach);
+  ///       5 ms fuel, 50 ms wall, off the key path.
+  ///   1 = soon: the scheduler expects a call to this instance soon; 50 µs fuel, 200 µs wall.
+  type warm-kind = u8;
+
+  warm: func(kind: warm-kind);
+}
+
 world app-module {
   import model;
   import facts;
@@ -135,10 +159,16 @@ world app-module {
   import timers;
   import requests;
   import diag;
+  // NEW in 0.11: ADR-0028, ADR-0029/0030, ADR-0032.
+  import vactions;
+  import structure;
+  import input;
 
   export rules;
   export commands;
   export reactor;
+  // NEW in 0.11, required (ADR-0026 §2.4.8.2): a component without it is refused at load.
+  export warmup;
   @unstable(feature = present-edit)
   export present;
 }

@@ -1,5 +1,7 @@
 package gorca:ext@0.11.0;
 // SPDX-License-Identifier: MIT OR Apache-2.0
+// SUPERSEDED (2026-10-27) by the consolidated package wit/drafts/gorca-ext-0.11/ (ADR-0032 section 6).
+// Kept for the history of ADR-0026/0028/0029; do not edit.
 
 // DRAFT (paper only, ADR-0026 r7 §2.4.8). Not built, not linked. The implementing slice
 // (M18a-4w) moves this interface into the package directory, renames wit/gorca-ext-0.10/ to
