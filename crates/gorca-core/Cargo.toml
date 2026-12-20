@@ -14,6 +14,7 @@ gorca-i18n = { workspace = true }
 gorca-rt = { workspace = true }
 gorca-ingress = { workspace = true }
 gorca-mirror = { workspace = true }
+gorca-graph = { workspace = true }
 gorca-fuse = { workspace = true }
 gorca-present = { workspace = true }
 gorca-connector-api = { workspace = true }
@@ -29,6 +30,8 @@ gorca-config = { workspace = true }
 chrono = { workspace = true }
 smallvec = { workspace = true }
 unicode-segmentation = { workspace = true }
+unicode-normalization = { workspace = true }
+memchr = { workspace = true }
 thiserror = { workspace = true }
 arc-swap = { workspace = true }
 tokio = { workspace = true }

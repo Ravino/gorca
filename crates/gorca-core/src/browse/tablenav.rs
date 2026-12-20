@@ -13,6 +13,7 @@ use gorca_model::DocNodeId;
 use super::cursor;
 use super::present::{self, Item};
 use crate::commands::CoreCmd;
+use crate::present::position;
 use crate::reader::{Reader, ReaderEffect, ReaderEffects};
 
 /// A row or column read aloud stops after this many cells.
@@ -58,7 +59,13 @@ fn text_of(doc: &WebDoc, id: DocNodeId) -> String {
 }
 
 /// A cell's speech: its content, or "blank".
-fn cell_items(doc: &WebDoc, cell: DocNodeId, from: Option<u32>) -> Vec<Item> {
+fn cell_items(
+    doc: &WebDoc,
+    cell: DocNodeId,
+    from: Option<u32>,
+    pos: Option<&position::PositionLookup<'_>>,
+    avail: crate::vact::VactAvail,
+) -> Vec<Item> {
     let Some(a) = cursor::content_start(doc, cell) else {
         return vec![Item::Text(t(M::WebBlank).to_owned())];
     };
@@ -67,7 +74,7 @@ fn cell_items(doc: &WebDoc, cell: DocNodeId, from: Option<u32>) -> Vec<Item> {
         .map_or(a, |(_, e)| e)
         .min(a.saturating_add(present::QUICK_NAV_CAP));
     let mut items = if a < end {
-        present::describe_from(doc, a, end, from)
+        present::describe_from_with(doc, a, end, from, pos, avail)
     } else {
         Vec::new()
     };
@@ -79,7 +86,15 @@ fn cell_items(doc: &WebDoc, cell: DocNodeId, from: Option<u32>) -> Vec<Item> {
 }
 
 /// What a move to `to` says: the header that changed, then the cell.
-fn move_items(doc: &WebDoc, from: CellRef, to: CellRef, mv: TableMove, at: u32) -> Vec<Item> {
+fn move_items(
+    doc: &WebDoc,
+    from: CellRef,
+    to: CellRef,
+    mv: TableMove,
+    at: u32,
+    pos: Option<&position::PositionLookup<'_>>,
+    avail: crate::vact::VactAvail,
+) -> Vec<Item> {
     let mut items = Vec::new();
     let is_header = |c: DocNodeId| {
         doc.node(c).is_some_and(|v| {
@@ -105,7 +120,7 @@ fn move_items(doc: &WebDoc, from: CellRef, to: CellRef, mv: TableMove, at: u32) 
             }
         }
     }
-    items.extend(cell_items(doc, to.cell, Some(at)));
+    items.extend(cell_items(doc, to.cell, Some(at), pos, avail));
     items
 }
 
@@ -118,13 +133,19 @@ impl Reader {
         let Some(b) = self.web.as_ref() else { return };
         let Some(h) = b.docs.get(doc) else { return };
         let last = b.last_off;
+        let avail = self.vact_avail();
+        let pos = position::PositionLookup {
+            memo: &self.pos_memo,
+            doc,
+            origin: b.doc_sites.get(&doc).map(|s| s.origin.as_ref()),
+        };
         let res = h.read.with(|d| {
             let at = cursor::offset_of(d, cur).unwrap_or_else(|| last.min(d.text_len()));
             let from = table::cell_of(d, cur.node).ok_or(TableEdge::NotInCell)?;
             let to = table::step(d, from, mv)?;
             let off = cursor::content_start(d, to.cell).ok_or(TableEdge::Edge)?;
             let cur = cursor::cursor_at(d, off).ok_or(TableEdge::Edge)?;
-            Ok((cur, off, move_items(d, from, to, mv, at)))
+            Ok((cur, off, move_items(d, from, to, mv, at, Some(&pos), avail)))
         });
         match res {
             Ok((cur, off, items)) => {

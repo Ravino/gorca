@@ -596,6 +596,8 @@ mod tests {
             skip_selected: false,
             hedge_inferred: false,
             lang: gorca_i18n::Lang::En,
+
+            has_actions: false,
         };
         gorca_present::compose(&e, key, gorca_present::Reason::Focus, ctx)
             .unwrap()

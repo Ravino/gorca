@@ -7,13 +7,17 @@
 //! a [`gorca_input_api::KeyIntent`]; [`handlers`] executes it.
 
 mod compile;
+pub(crate) mod control;
 mod diag;
 mod handlers;
 mod holds;
 pub(crate) mod info;
+mod input_profile;
 mod keys;
 mod mode;
 mod mouse;
+pub(crate) use mouse::Pending;
+mod passkeys;
 mod pointer_gate;
 mod pointer_req;
 pub(crate) mod profiles;
@@ -23,25 +27,30 @@ mod table;
 
 pub use compile::{
     Compiled, PlatformFacts, browse_grabs, chord_grabs, command_id, compile, compile_with,
-    escape_grabs, gated_chord_grabs, gorca_modifiers, grab_collisions, lane_settings, letter_grabs,
-    tab_grabs,
+    escape_grabs, gated_chord_grabs, gorca_modifiers, grab_collisions, hatch_grabs, lane_settings,
+    letter_grabs, tab_grabs,
 };
 pub use diag::{
     ATSPI_SOURCE, ExplainReport, SegLine, SourceDirectory, SourceEntry, explain_utterance,
     set_explain_text,
 };
 pub use handlers::PASS_TIMEOUT;
+pub use input_profile::{DecisionLayer, PrecedenceDecision, PrecedenceFacts, precedence};
+pub use passkeys::{PassCompiled, PassDrop, PassGrabs, PassIndex};
 pub use pointer_gate::{GateOut, OPEN_AFTER, PointerGate, PointerMsg};
 pub use pointer_req::{
-    AtAct, ItemAction, PointerAtReq, PointerDone, PointerOp, PointerReply, PointerReq, PtrReqId,
+    AtAct, ItemAction, PointerAtReq, PointerDone, PointerHit, PointerOp, PointerReply, PointerReq,
+    PtrReqId,
 };
 pub use profiles::prewarm;
 pub use spec::{Availability, CmdSpec, CommandTable, ContextMask, Milestone, RuntimeGate};
 pub(crate) use state::CmdState;
 pub use state::{
-    CapitalLevels, ConfigRequest, ControlMsg, InputNotice, LoadCause, LoadedSettings, LocalTime,
-    PrewarmEntries, PrewarmRequest, ProfileFocus, ProfileSaveOutcome, ProfilesSaved, SaveKind,
-    SaveProfiles, SaveResult, SettingsMsg, SpeechCtl, SystemWallClock, VoiceLevels, WallClock,
+    CapitalLevels, ConfigRequest, ControlMsg, ControlOp, ControlReply, ControlRequest,
+    ControlWireDiag, DaemonRequest, DiagNotice, InputNotice, InputProfileOutcome,
+    InputProfileSaved, LoadCause, LoadedSettings, LocalTime, PrewarmEntries, PrewarmRequest,
+    ProfileFocus, ProfileSaveOutcome, ProfilesSaved, SaveInputProfile, SaveKind, SaveProfiles,
+    SaveResult, SettingsMsg, SpeechCtl, StartupNotice, SystemWallClock, VoiceLevels, WallClock,
 };
 pub use table::CoreCmd;
 
