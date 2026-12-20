@@ -16,7 +16,7 @@ use crate::grant::{GroupBindClass, SourceGrant, class_allows};
 pub const MAX_PAGE_STRING: usize = 1024;
 
 /// A scope: an app, or one document of an app. Pinned by the transport (FS-11).
-#[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, PartialOrd, Ord)]
 pub struct Scope {
     pub app: AppId,
     pub doc: Option<u64>,
@@ -159,6 +159,10 @@ pub enum RejectReason {
     RegisterCap,
     /// The subject is excluded for non-primary sources (FS-8).
     PrivacyExcluded,
+    /// The (source, scope) port is closed (paused, quarantined, revoked or detached).
+    PortClosed,
+    /// The source reused a sequence number for a different fact (ADR-0024 section 2.9).
+    SeqCollision,
 }
 
 impl RejectReason {
@@ -170,14 +174,16 @@ impl RejectReason {
             | RejectReason::GroupNotGranted
             | RejectReason::AnchorKindUndeclared
             | RejectReason::Malformed
-            | RejectReason::MissingTtl => Severity::Violation,
+            | RejectReason::MissingTtl
+            | RejectReason::SeqCollision => Severity::Violation,
             RejectReason::RegisterCap => Severity::Overload,
             // Page-caused or timing races: a page can flip `type=password` between the
             // add-on's send and admission, so these never strike (review B-1).
             RejectReason::ParkFull
             | RejectReason::PrivacyExcluded
             | RejectReason::DocChanged
-            | RejectReason::MissingTab => Severity::Benign,
+            | RejectReason::MissingTab
+            | RejectReason::PortClosed => Severity::Benign,
         }
     }
 }
@@ -203,7 +209,7 @@ pub enum Standing {
     BelowFloor,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Admitted {
     /// The fact with page strings truncated.
     pub fact: Fact,
@@ -279,6 +285,11 @@ fn needs_truncation(f: &Fact) -> bool {
             ) => long(s),
             FactValue::Value(_) | FactValue::Absent | FactValue::Retract => false,
         }
+}
+
+/// Truncate every page-derived string; returns how many were cut.
+pub fn truncate_page_strings(f: &mut Fact) -> u32 {
+    truncate(f)
 }
 
 /// Truncate every page-derived string; returns how many were cut.
@@ -544,6 +555,7 @@ mod tests {
             RejectReason::AnchorKindUndeclared,
             RejectReason::Malformed,
             RejectReason::MissingTtl,
+            RejectReason::SeqCollision,
         ] {
             assert_eq!(r.severity(), Severity::Violation);
         }
@@ -551,6 +563,7 @@ mod tests {
             RejectReason::PrivacyExcluded,
             RejectReason::DocChanged,
             RejectReason::MissingTab,
+            RejectReason::PortClosed,
         ] {
             assert_eq!(r.severity(), Severity::Benign, "{r:?}");
         }
