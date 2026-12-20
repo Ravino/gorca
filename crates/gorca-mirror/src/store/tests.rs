@@ -861,3 +861,89 @@ fn attach_keeps_the_budget_balanced_when_the_entry_keeps_the_text() {
     w.tombstone(key(1), Instant::now(), RemovalCause::Event);
     assert_eq!(budget.total(), 0, "everything is refunded on removal");
 }
+
+#[test]
+fn any_live_checked_reports_hits_and_truncation() {
+    let (mut w, r) = mirror();
+    w.apply(
+        batch(vec![node(1, "a"), node(2, "b"), node(3, "c")]),
+        ApplyOrigin::Push,
+    );
+    let mut seen = 0usize;
+    let (hit, truncated) = r.any_live_checked(2, |_, _| {
+        seen += 1;
+        false
+    });
+    assert!(!hit);
+    assert!(truncated, "a limit below the live count truncates the scan");
+    assert_eq!(seen, 2);
+    let (hit, truncated) = r.any_live_checked(3, |_, _| false);
+    assert!(!hit && !truncated, "the exact limit covers every live node");
+    let (hit, truncated) = r.any_live_checked(10, |k, _| k == key(2));
+    assert!(hit && !truncated);
+    let (hit, truncated) = r.any_live_checked(0, |_, _| false);
+    assert!(
+        !hit && truncated,
+        "a zero limit proves nothing while nodes are live"
+    );
+    let (hit, truncated) = r.any_live_checked(10, |_, _| false);
+    assert!(!hit && !truncated);
+    w.check_invariants().unwrap();
+}
+
+#[test]
+fn clear_provisional_secret_all_releases_only_provisional_marks() {
+    let (mut w, r) = mirror();
+    let prov = Arc::new((*node(1, "canary")).clone().force_provisional_secret());
+    let sticky = Arc::new((*node(2, "sticky")).clone().force_secret());
+    let both = Arc::new(
+        (*node(3, "both"))
+            .clone()
+            .force_provisional_secret()
+            .force_secret(),
+    );
+    w.apply(batch(vec![prov, sticky, both]), ApplyOrigin::Push);
+    assert!(r.get(key(1)).hit().unwrap().is_sensitive());
+    assert!(r.get(key(2)).hit().unwrap().is_sensitive());
+    assert!(r.get(key(3)).hit().unwrap().is_sensitive());
+    assert_eq!(w.clear_provisional_secret_all(), 1);
+    assert!(!r.get(key(1)).hit().unwrap().is_sensitive());
+    assert!(r.get(key(2)).hit().unwrap().is_sensitive());
+    let three = r.get(key(3)).hit().unwrap();
+    assert!(!three.provisional_secret() && three.is_sensitive());
+    assert_eq!(w.clear_provisional_secret_all(), 0);
+    let mut seen = 0usize;
+    assert!(!r.any_live(2, |_, _| {
+        seen += 1;
+        false
+    }));
+    assert_eq!(seen, 2, "the live scan is bounded by its limit");
+    assert!(r.any_live(10, |k, _| k == key(2)));
+    w.check_invariants().unwrap();
+}
+
+#[test]
+fn force_secret_all_marks_live_nodes_and_keeps_the_accounting_exact() {
+    let (mut w, r) = mirror();
+    w.apply(
+        batch(vec![node(1, "visible"), node(2, "other")]),
+        ApplyOrigin::Push,
+    );
+    assert!(!r.get(key(1)).hit().unwrap().is_sensitive());
+    let before = r.stats();
+    assert_eq!(w.force_secret_all(), 2);
+    for n in 1..=2 {
+        assert!(r.get(key(n)).hit().unwrap().is_sensitive(), "node {n}");
+    }
+    assert_eq!(
+        w.force_secret_all(),
+        0,
+        "already secret nodes are untouched"
+    );
+    let after = r.stats();
+    assert_eq!(after.live, before.live);
+    assert_eq!(after.bytes, before.bytes, "the secret mark costs no bytes");
+    assert_eq!(after.tombstones, before.tombstones);
+    assert!(r.revision() > 0);
+    w.check_invariants().unwrap();
+}

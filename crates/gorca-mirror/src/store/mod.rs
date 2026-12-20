@@ -17,7 +17,7 @@
 //!   (LR-1); a reply issued before an invalidation is stored `Stale` (LR-2); a successful reply
 //!   issued after a tombstone is proof of life and revives the key (LR-3).
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::{BuildHasher, Hasher};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
@@ -29,6 +29,8 @@ use gorca_model::{
     AppId, ChildList, Freshness, FreshnessEvent, Lookup, NodeKey, NodeSem, NodeSnapshot, NodeView,
     PropMask, SnapshotBatch, Value,
 };
+
+use gorca_graph::{GraphKeys, GraphLimits, GraphMeta, GraphSnapshot};
 
 use crate::limits::{
     GLOBAL_MIRROR_BYTES, MAX_MIRROR_BYTES, MAX_MIRROR_NODES, MAX_RECENT_INVALIDATIONS,
@@ -51,6 +53,9 @@ pub trait MirrorRead: Send + Sync + std::fmt::Debug {
     fn bump_seq(&self) -> u64;
     /// Counters, exact (MA-1).
     fn stats(&self) -> MirrorStats;
+    /// Read-only GV-3 snapshot of the mirror subtree rooted at `surface` (no IPC, bounded by
+    /// `limits`; never called on the Reader path).
+    fn graph_snapshot(&self, surface: NodeKey, limits: GraphLimits) -> GraphSnapshot;
 }
 
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq)]
@@ -420,6 +425,11 @@ impl Index {
     }
 }
 
+type SiblingMap = Arc<HashMap<NodeKey, u16>>;
+type SiblingCache = Option<(NodeKey, u64, HashMap<NodeKey, SiblingMap>)>;
+/// Pre-order X-11 covered set of one surface tree, keyed by `(surface, revision)` (R8-M1).
+type X11Cache = Option<(NodeKey, u64, Arc<HashSet<NodeKey>>)>;
+
 #[derive(Debug)]
 struct Shared {
     index: Index,
@@ -433,6 +443,14 @@ struct Shared {
     live: AtomicU64,
     tombstones: AtomicU64,
     stale: AtomicU64,
+    /// Application-level graph metadata (GV-2/GV-5): stable app id, toolkit code, X-5 flag.
+    graph_meta: ArcSwap<GraphMeta>,
+    /// Per-parent same-role sibling index maps for the graph adapter (`StablePath`), keyed by
+    /// `(surface, revision)` (R7 S2).
+    graph_siblings: Mutex<SiblingCache>,
+    /// Pre-order X-11 covered node ids for stable-path redaction, keyed by `(surface, revision)`
+    /// (R8-M1).
+    graph_x11: Mutex<X11Cache>,
     bytes: AtomicU64,
     partial: AtomicU64,
     evictions: AtomicU64,
@@ -519,6 +537,86 @@ pub struct MirrorHandle {
     shared: Arc<Shared>,
 }
 
+impl MirrorHandle {
+    /// Per-parent same-role sibling indices for `StablePath` (R7 S2): computed on first use for
+    /// a `(surface, revision)` pair, then O(1) per step and per later path until the mirror
+    /// changes.
+    pub(crate) fn cached_sibling_map<F>(
+        &self,
+        surface: NodeKey,
+        revision: u64,
+        parent: NodeKey,
+        compute: F,
+    ) -> Arc<HashMap<NodeKey, u16>>
+    where
+        F: FnOnce() -> HashMap<NodeKey, u16>,
+    {
+        {
+            let mut g = self
+                .shared
+                .graph_siblings
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            if !matches!(g.as_ref(), Some((s, r, _)) if *s == surface && *r == revision) {
+                *g = Some((surface, revision, HashMap::new()));
+            }
+            if let Some((_, _, maps)) = g.as_ref()
+                && let Some(m) = maps.get(&parent)
+            {
+                return Arc::clone(m);
+            }
+        }
+        let computed = Arc::new(compute());
+        let mut g = self
+            .shared
+            .graph_siblings
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if matches!(g.as_ref(), Some((s, r, _)) if *s == surface && *r == revision)
+            && let Some((_, _, maps)) = g.as_mut()
+        {
+            maps.insert(parent, Arc::clone(&computed));
+        }
+        computed
+    }
+
+    /// Pre-order X-11 covered node ids for `StablePath` (R8-M1): computed on first use for a
+    /// `(surface, revision)` pair, then O(1) per query until the mirror changes.
+    pub(crate) fn cached_x11_covered<F>(
+        &self,
+        surface: NodeKey,
+        revision: u64,
+        compute: F,
+    ) -> Arc<HashSet<NodeKey>>
+    where
+        F: FnOnce() -> HashSet<NodeKey>,
+    {
+        {
+            let g = self
+                .shared
+                .graph_x11
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            if let Some((s, r, set)) = g.as_ref()
+                && *s == surface
+                && *r == revision
+            {
+                return Arc::clone(set);
+            }
+        }
+        let computed = Arc::new(compute());
+        let mut g = self
+            .shared
+            .graph_x11
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if !matches!(g.as_ref(), Some((s, r, _)) if *s == surface && *r == revision) {
+            *g = Some((surface, revision, Arc::clone(&computed)));
+        }
+        computed
+    }
+}
+
 impl MirrorRead for MirrorHandle {
     fn get(&self, k: NodeKey) -> Lookup<Arc<NodeSnapshot>> {
         self.shared.get(k)
@@ -537,6 +635,74 @@ impl MirrorRead for MirrorHandle {
     }
     fn stats(&self) -> MirrorStats {
         self.shared.stats()
+    }
+    fn graph_snapshot(&self, surface: NodeKey, limits: GraphLimits) -> GraphSnapshot {
+        crate::graph::snapshot(
+            self,
+            surface,
+            limits,
+            GraphKeys::process_keys(),
+            self.graph_meta(),
+            gorca_model::Epoch::ZERO,
+        )
+    }
+}
+
+impl MirrorHandle {
+    /// Attached application-level graph metadata (read by the graph adapter only).
+    pub(crate) fn graph_meta_value(&self) -> GraphMeta {
+        *self.shared.graph_meta.load_full()
+    }
+
+    /// Visit up to `limit` live snapshots of this mirror, stopping early when `f` returns true.
+    /// Returns `(hit, truncated)`: `hit` when `f` stopped the scan, `truncated` when at least
+    /// one live snapshot was left unvisited (the limit or remaining budget was reached), so
+    /// the absence of a hit is not a proof of absence. Bounded fail-closed fallback for the X-6
+    /// fetch ancestry gap check (R4-1, R5-4): never walks an unbounded tree on the dispatcher
+    /// path.
+    pub fn any_live_checked(
+        &self,
+        limit: usize,
+        mut f: impl FnMut(NodeKey, &Arc<NodeSnapshot>) -> bool,
+    ) -> (bool, bool) {
+        let mut seen = 0usize;
+        let mut hit = false;
+        if limit > 0 {
+            self.shared
+                .index
+                .iter_sync(&mut |k: &NodeKey, c: &CellRef| {
+                    if let Entry::Live { snap, .. } = &**c.entry.load() {
+                        if seen >= limit {
+                            return false;
+                        }
+                        seen += 1;
+                        if f(*k, snap) {
+                            hit = true;
+                            return false;
+                        }
+                        if seen >= limit {
+                            return false;
+                        }
+                    }
+                    true
+                });
+        }
+        if hit {
+            return (true, false);
+        }
+        let total = usize::try_from(self.shared.live.load(Ordering::Relaxed)).unwrap_or(usize::MAX);
+        (false, seen < total)
+    }
+
+    /// Visit up to `limit` live snapshots of this mirror, stopping early when `f` returns true.
+    /// Returns true when `f` stopped the scan. Prefer [`Self::any_live_checked`] when the
+    /// absence of a hit must be proven (a truncated scan is reported separately there).
+    pub fn any_live(
+        &self,
+        limit: usize,
+        f: impl FnMut(NodeKey, &Arc<NodeSnapshot>) -> bool,
+    ) -> bool {
+        self.any_live_checked(limit, f).0
     }
 }
 
@@ -596,6 +762,9 @@ fn build(app: Option<AppId>, budget: Option<Arc<MirrorBudget>>) -> (MirrorWriter
         live: AtomicU64::new(0),
         tombstones: AtomicU64::new(0),
         stale: AtomicU64::new(0),
+        graph_meta: ArcSwap::from_pointee(GraphMeta::default()),
+        graph_siblings: Mutex::new(None),
+        graph_x11: Mutex::new(None),
         bytes: AtomicU64::new(0),
         partial: AtomicU64::new(0),
         evictions: AtomicU64::new(0),
@@ -678,6 +847,12 @@ impl MirrorWriter {
         MirrorHandle {
             shared: Arc::clone(&self.shared),
         }
+    }
+
+    /// Attach the application-level graph metadata (stable app id, connector-reported toolkit,
+    /// X-5 sensitive-app latch). Read only by graph snapshot builds, never on the hot path.
+    pub fn set_graph_meta(&self, meta: GraphMeta) {
+        self.shared.graph_meta.store(Arc::new(meta));
     }
 
     /// Footprint handle (global budget, tests).
@@ -830,6 +1005,7 @@ impl MirrorWriter {
             self.unmet = 0;
         }
         self.bump_rev();
+        #[cfg(debug_assertions)]
         self.debug_check();
         out
     }
@@ -1056,6 +1232,124 @@ impl MirrorWriter {
         )
     }
 
+    /// Mark every live snapshot secret (`NodeSnapshot::force_secret`): the X-5 fail-closed answer
+    /// to a live sensitive-app denylist addition while the application is already running. Every
+    /// sink asks `is_sensitive`, so existing cached nodes leave history, the viewer, copy and the
+    /// presentation log at once, before any re-read arrives. Returns how many snapshots changed.
+    pub fn force_secret_all(&mut self) -> u32 {
+        let mut keys: Vec<NodeKey> = Vec::new();
+        self.shared.index.iter_sync(|k, c| {
+            if let Entry::Live { snap, .. } = &**c.entry.load()
+                && (snap.provisional_secret() || !snap.is_sensitive())
+            {
+                keys.push(*k);
+            }
+            true
+        });
+        let mut changed = 0u32;
+        for k in keys {
+            let Some(Entry::Live {
+                snap,
+                inv_seq,
+                inv_mask,
+            }) = self.peek(k)
+            else {
+                continue;
+            };
+            if snap.is_sensitive() && !snap.provisional_secret() {
+                continue;
+            }
+            let next = Arc::new((*snap).clone().clear_provisional_secret().force_secret());
+            let (old_bytes, new_bytes) = (node_bytes(&snap), node_bytes(&next));
+            if new_bytes > old_bytes {
+                let delta = new_bytes - old_bytes;
+                if !self.reserve(delta, true) {
+                    // `reserve` recorded the unmet demand for the next shed request.
+                    continue;
+                }
+            } else if new_bytes < old_bytes
+                && let Some(b) = &self.budget
+            {
+                b.release(old_bytes - new_bytes);
+            }
+            self.counters_sub(&snap);
+            self.counters_add(&next);
+            self.put(
+                k,
+                Entry::Live {
+                    snap: next,
+                    inv_seq,
+                    inv_mask,
+                },
+            );
+            changed = changed.saturating_add(1);
+        }
+        if changed > 0 {
+            self.bump_rev();
+            #[cfg(debug_assertions)]
+            self.debug_check();
+        }
+        changed
+    }
+
+    /// Release provisional X-5 marks (`NodeSnapshot::clear_provisional_secret`) from every live
+    /// snapshot: an unresolved placeholder identity resolved to an ordinary application. Sticky
+    /// marks (X-5 latch, X-6 subtree, native passwords, source `SECRET`) are untouched. Returns
+    /// how many snapshots changed.
+    pub fn clear_provisional_secret_all(&mut self) -> u32 {
+        let mut keys: Vec<NodeKey> = Vec::new();
+        self.shared.index.iter_sync(|k, c| {
+            if let Entry::Live { snap, .. } = &**c.entry.load()
+                && snap.provisional_secret()
+            {
+                keys.push(*k);
+            }
+            true
+        });
+        let mut changed = 0u32;
+        for k in keys {
+            let Some(Entry::Live {
+                snap,
+                inv_seq,
+                inv_mask,
+            }) = self.peek(k)
+            else {
+                continue;
+            };
+            if !snap.provisional_secret() {
+                continue;
+            }
+            let next = Arc::new((*snap).clone().clear_provisional_secret());
+            let (old_bytes, new_bytes) = (node_bytes(&snap), node_bytes(&next));
+            if new_bytes > old_bytes {
+                if !self.reserve(new_bytes - old_bytes, true) {
+                    continue;
+                }
+            } else if new_bytes < old_bytes
+                && let Some(b) = &self.budget
+            {
+                b.release(old_bytes - new_bytes);
+            }
+            self.counters_sub(&snap);
+            self.counters_add(&next);
+            self.put(
+                k,
+                Entry::Live {
+                    snap: next,
+                    inv_seq,
+                    inv_mask,
+                },
+            );
+            changed = changed.saturating_add(1);
+        }
+        if changed > 0 {
+            self.bump_rev();
+            #[cfg(debug_assertions)]
+            self.debug_check();
+        }
+        changed
+    }
+
     /// Attach the fused entry made from `rec` to the live snapshot of `k` that carries exactly
     /// that record (pointer identity: an entry fused from a record that a newer reply has since
     /// replaced must not be attached to the newer content). The snapshot's record is dropped (the
@@ -1128,6 +1422,7 @@ impl MirrorWriter {
         );
         // No revision bump: the content a reader sees (legacy fields, freshness) is unchanged, so
         // a review model built at the current revision stays valid.
+        #[cfg(debug_assertions)]
         self.debug_check();
         true
     }
@@ -1175,6 +1470,7 @@ impl MirrorWriter {
             }
         };
         self.bump_rev();
+        #[cfg(debug_assertions)]
         self.debug_check();
         marked
     }
@@ -1232,6 +1528,7 @@ impl MirrorWriter {
         self.tomb_q.push_back(Tomb { key: k, at, seq });
         self.cap_tombstones();
         self.bump_rev();
+        #[cfg(debug_assertions)]
         self.debug_check();
     }
 
@@ -1320,6 +1617,7 @@ impl MirrorWriter {
         if st != SweepStats::default() {
             self.bump_rev();
         }
+        #[cfg(debug_assertions)]
         self.debug_check();
         st
     }
@@ -1396,10 +1694,9 @@ impl MirrorWriter {
     }
 
     /// Debug builds verify the counters after every mutation of a small mirror.
+    #[cfg(debug_assertions)]
     #[inline]
-    #[cfg_attr(not(debug_assertions), allow(clippy::unused_self))]
     fn debug_check(&self) {
-        #[cfg(debug_assertions)]
         if self.shared.live.load(Ordering::Relaxed) + self.shared.tombstones.load(Ordering::Relaxed)
             <= 512
         {
