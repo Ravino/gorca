@@ -14,7 +14,7 @@ use gorca_i18n::{Arg as I18nArg, Lang, ext};
 use gorca_model::SegmentKind;
 use smallvec::SmallVec;
 
-use crate::ir::{Arg, ArgVal, Content, FieldKind, PresIr};
+use crate::ir::{Arg, ArgVal, Content, FieldKind, LangTags, PresIr};
 
 /// Token text: a catalog string, shared literal text or a formatted message.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -39,6 +39,9 @@ impl TokenText {
 pub struct Token {
     pub kind: SegmentKind,
     pub text: TokenText,
+    /// Content language of the field as a BCP-47 tag, from `Field.lang` resolved through
+    /// [`RenderOpts::lang_tags`]. `None`: the UI/speech default decides.
+    pub lang: Option<Arc<str>>,
 }
 
 /// Render settings. Everything `render` reads is here: the output is a pure function of the IR
@@ -51,6 +54,9 @@ pub struct RenderOpts<'a> {
     pub lang: Lang,
     /// The extension catalogs `Content::Ext` resolves through (an immutable snapshot).
     pub ext: &'a ExtCatalogs,
+    /// The host's content-language interner, when the caller has one; `Field.lang` resolves
+    /// through it. Without it a field's language is absent.
+    pub lang_tags: Option<&'a LangTags>,
 }
 
 impl Default for RenderOpts<'_> {
@@ -61,6 +67,7 @@ impl Default for RenderOpts<'_> {
             description_pause: false,
             lang: Lang::En,
             ext: EMPTY.get_or_init(ExtCatalogs::empty),
+            lang_tags: None,
         }
     }
 }
@@ -100,25 +107,38 @@ fn text_of(c: &Content, opts: &RenderOpts<'_>) -> Option<TokenText> {
     }
 }
 
-/// Render `ir` with the kind of the field each token came from; empty content renders nothing.
-pub fn render_kinds(ir: &PresIr, opts: RenderOpts<'_>) -> SmallVec<[(FieldKind, Token); 6]> {
+/// Render `ir` with the index of the field each token came from; empty content renders nothing.
+pub fn render_fields(ir: &PresIr, opts: RenderOpts<'_>) -> SmallVec<[(usize, Token); 6]> {
     let mut out = SmallVec::new();
-    for f in &ir.fields {
+    for (at, f) in ir.fields.iter().enumerate() {
         let Some(text) = text_of(&f.content, &opts) else {
             continue;
         };
         if text.as_str().is_empty() {
             continue;
         }
+        let lang = f
+            .lang
+            .and_then(|id| opts.lang_tags.and_then(|tags| tags.tag(id)))
+            .map(Arc::from);
         out.push((
-            f.kind,
+            at,
             Token {
                 kind: f.kind.segment_kind(opts.description_pause),
                 text,
+                lang,
             },
         ));
     }
     out
+}
+
+/// Render `ir` with the kind of the field each token came from; empty content renders nothing.
+pub fn render_kinds(ir: &PresIr, opts: RenderOpts<'_>) -> SmallVec<[(FieldKind, Token); 6]> {
+    render_fields(ir, opts)
+        .into_iter()
+        .map(|(at, t)| (ir.fields[at].kind, t))
+        .collect()
 }
 
 /// Render `ir`; empty content renders nothing.
@@ -252,5 +272,30 @@ mod tests {
             .kind,
             SegmentKind::Description
         );
+    }
+
+    #[test]
+    fn a_field_language_resolves_through_the_host_language_table() {
+        let mut tags = LangTags::new();
+        let de = tags.intern("de").unwrap();
+        let field = Field::new(
+            FieldKind::NAME,
+            Content::Text("Hallo".into()),
+            Origin::default(),
+        )
+        .with_lang(de);
+        let plain = f(FieldKind::VALUE, Content::Text("world".into()));
+        let i = ir(vec![field, plain]);
+        let r = render(
+            &i,
+            RenderOpts {
+                lang_tags: Some(&tags),
+                ..RenderOpts::default()
+            },
+        );
+        assert_eq!(r[0].lang.as_deref(), Some("de"));
+        assert_eq!(r[1].lang, None, "a field without a tag stays untagged");
+        let without = render(&i, RenderOpts::default());
+        assert_eq!(without[0].lang, None, "without the table the tag is absent");
     }
 }

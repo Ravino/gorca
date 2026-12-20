@@ -13,7 +13,8 @@ use std::sync::Arc;
 
 use gorca_i18n::MsgId as M;
 use gorca_model::sem::{
-    Current, Expand, Group, Invalid, NameFrom, Press, SemEntry, SemFlags, SemRole,
+    Current, Expand, Group, Invalid, NameFrom, Press, ProvCode, SemEntry, SemFlags, SemRole,
+    TrustTier,
 };
 use smallvec::SmallVec;
 
@@ -23,6 +24,9 @@ use crate::web::{aria_word, web_state_fields};
 
 /// Rule row of the browse words.
 pub const ROW_BROWSE: RowId = RowId(5);
+/// Rule row of the "clickable" word: its own row, so that `report.clickable` can silence exactly
+/// this field and no other state word.
+pub const ROW_BROWSE_CLICKABLE: RowId = RowId(8);
 
 fn origin(group: Group) -> Origin {
     Origin {
@@ -92,10 +96,36 @@ pub fn is_named_control(entry: &SemEntry) -> bool {
     ) || (entry.sem.role == SemRole::Button && entry.sem.press != Press::NotToggle)
 }
 
+/// Fields whose name leads their description when they hold content of their own (a text box with
+/// a value): NVDA says "Email address edit alice@example.com". Without content the marker path
+/// (`marker_fields`) says it.
+pub fn leads_with_name(entry: &SemEntry) -> bool {
+    matches!(
+        entry.sem.role,
+        SemRole::TextBox
+            | SemRole::SearchBox
+            | SemRole::PasswordBox
+            | SemRole::Combobox
+            | SemRole::SpinButton
+            | SemRole::Slider
+    )
+}
+
 /// Roles whose accessible name the author may replace: the name is spoken instead of the content
 /// text (NVDA's `nameIsContent`: link, button, toggle button, menu item, heading, page tab).
 pub fn takes_authored_name(entry: &SemEntry) -> bool {
-    entry.sem.name_from == NameFrom::Author
+    // A name a user rule or a trusted plugin patch set is as deliberate as the author's: it
+    // replaces the content text the same way. A third-party (T3) name is tainted (ADR-0031): it
+    // may name a control that has no visible text, never replace text the page shows ("Delete
+    // account" spoken as "Cancel").
+    let trusted = entry.taint.get(Group::Name) < TrustTier::T3Untrusted.code();
+    let deliberate = entry.sem.name_from == NameFrom::Author
+        || (trusted
+            && matches!(
+                entry.prov.get(Group::Name),
+                Some(ProvCode::Patch | ProvCode::User)
+            ));
+    deliberate
         && matches!(
             entry.sem.role,
             SemRole::Link
@@ -210,21 +240,43 @@ fn push_states(entry: &SemEntry, out: &mut Fields) {
 /// A control with no text of its own: its name where the name is all there is, its role, states,
 /// "blank" for an empty edit, "unlabeled" for a graphic without a name, and what is wrong with an
 /// invalid field.
-pub fn marker_fields(entry: &SemEntry) -> Fields {
+///
+/// The name follows NVDA's Gecko buffer (`gecko_ia2.cpp`): a node that is only its name (a named
+/// list item, an article, a group) presents the name as its content; a field says its name on the
+/// line only when no label is visible next to it (`alwaysReportName`), which the caller decides
+/// (`label_visible`); a check box or radio button whose name is not the author's keeps quiet
+/// (its label text follows on the line); a link, heading, tab or menu item is its name, said
+/// after the role like the text it stands for.
+pub fn marker_fields(entry: &SemEntry, label_visible: bool) -> Fields {
     let sem = &entry.sem;
     let role = sem.role;
     let mut out = Fields::new();
-    let named = matches!(
+    let check_family = matches!(
+        role,
+        SemRole::Checkbox | SemRole::Radio | SemRole::MenuItemCheckbox | SemRole::MenuItemRadio
+    );
+    let always = matches!(
         role,
         SemRole::Img | SemRole::Button | SemRole::ProgressBar | SemRole::Slider
     ) || (matches!(role, SemRole::Checkbox | SemRole::Radio)
         && sem.name_from == NameFrom::Author)
         || role == SemRole::Switch;
+    let named = always || (!check_family && (!leads_with_name(entry) || !label_visible));
     let name = entry.name.as_ref().filter(|n| !n.is_empty());
-    if named && let Some(n) = name {
+    let name_after_role = matches!(
+        role,
+        SemRole::Link | SemRole::Heading | SemRole::Tab | SemRole::MenuItem
+    );
+    if named
+        && !name_after_role
+        && let Some(n) = name
+    {
         out.push(text_field(FieldKind::NAME, n, Group::Role));
     }
-    out.extend(role_phrase(entry));
+    // A plain generic container has no role word of its own (NVDA says nothing for a section).
+    if role != SemRole::Generic {
+        out.extend(role_phrase(entry));
+    }
     push_states(entry, &mut out);
     if matches!(
         role,
@@ -233,6 +285,12 @@ pub fn marker_fields(entry: &SemEntry) -> Fields {
         out.push(word(FieldKind::STATE, M::WebBlank, Group::Role));
     }
     out.extend(error_field(entry));
+    if named
+        && name_after_role
+        && let Some(n) = name
+    {
+        out.push(text_field(FieldKind::NAME, n, Group::Role));
+    }
     out
 }
 
@@ -246,8 +304,9 @@ pub fn unlabeled_graphic(entry: &SemEntry) -> Option<Field> {
 /// Structural facts an entry cannot hold.
 #[derive(Copy, Clone, Debug, Default)]
 pub struct ContainerFacts {
-    /// `ListItem` children of a list.
-    pub list_items: usize,
+    /// The items of a list the core may say a count of (`Declared` or `Complete`, ADR-0030
+    /// section 2.4). `None`: the size is not known, and the list is announced as just "list" (Q-2).
+    pub list_items: Option<usize>,
     /// Rows and columns of a table.
     pub rows: usize,
     pub cols: usize,
@@ -287,17 +346,17 @@ pub fn container_fields(entry: &SemEntry, facts: ContainerFacts) -> Option<Field
         }
     };
     match sem.role {
-        SemRole::List | SemRole::Listbox => out.push(Field::new(
-            FieldKind::ROLE,
-            Content::msg(
-                M::WebListWith,
-                vec![Arg::num(
-                    "n",
-                    i64::try_from(facts.list_items).unwrap_or(i64::MAX),
-                )],
+        SemRole::List | SemRole::Listbox | SemRole::Feed => out.push(match facts.list_items {
+            Some(n) => Field::new(
+                FieldKind::ROLE,
+                Content::msg(
+                    M::WebListWith,
+                    vec![Arg::num("n", i64::try_from(n).unwrap_or(i64::MAX))],
+                ),
+                origin(Group::Role),
             ),
-            origin(Group::Role),
-        )),
+            None => word(FieldKind::ROLE, M::RoleList, Group::Role),
+        }),
         SemRole::Table | SemRole::Grid | SemRole::TreeGrid => {
             named(&mut out);
             out.push(Field::new(
@@ -388,12 +447,26 @@ pub fn container_fields(entry: &SemEntry, facts: ContainerFacts) -> Option<Field
 pub fn leaving_word(entry: &SemEntry) -> Option<M> {
     match entry.sem.role {
         SemRole::Table | SemRole::Grid | SemRole::TreeGrid => Some(M::WebOutOfTable),
-        SemRole::List | SemRole::Listbox => Some(M::WebOutOfList),
+        SemRole::List | SemRole::Listbox | SemRole::Feed => Some(M::WebOutOfList),
         SemRole::Blockquote if !entry.sem.flags.contains(SemFlags::ROLE_AUTHORED) => {
             Some(M::WebOutOfBlockQuote)
         }
         _ => None,
     }
+}
+
+/// The word said on entering a click-handler owner that nothing else announces (NVDA's
+/// `clickable` state): a state word, so it never counts as a role.
+pub fn clickable_field() -> Field {
+    Field::new(
+        FieldKind::STATE,
+        Content::word(M::StateClickable),
+        Origin {
+            row: ROW_BROWSE_CLICKABLE,
+            group: Group::Flags.slot(),
+            via: 0,
+        },
+    )
 }
 
 /// A role phrase field for a plain word (frames, articles, separators).
@@ -444,6 +517,37 @@ mod tests {
         let mut e = entry(role);
         e.name = Some(Arc::from(name));
         e
+    }
+
+    /// ADR-0031: a user rule or a first-party patch name replaces the visible text of a link,
+    /// a third-party (T3) tainted one never does.
+    #[test]
+    fn a_tainted_plugin_name_never_replaces_visible_text() {
+        let mut e = named(SemRole::Link, "Cancel");
+        e.prov.set(Group::Name, ProvCode::Patch);
+        assert!(takes_authored_name(&e), "untainted patch");
+        e.taint.set(Group::Name, TrustTier::T2FirstParty.code());
+        assert!(takes_authored_name(&e), "first-party patch");
+        e.taint.set(Group::Name, TrustTier::T3Untrusted.code());
+        assert!(!takes_authored_name(&e), "third-party patch");
+        e.prov.set(Group::Name, ProvCode::User);
+        e.taint.set(Group::Name, 0);
+        assert!(takes_authored_name(&e), "user rule");
+    }
+
+    /// A named empty node says its name; a field whose label is visible does not repeat it.
+    #[test]
+    fn marker_names_follow_the_label_rule() {
+        let li = named(SemRole::ListItem, "Alice, 10:42");
+        assert_eq!(say(marker_fields(&li, false)), "Alice, 10:42 list item");
+        let tb = named(SemRole::TextBox, "Email address");
+        assert_eq!(say(marker_fields(&tb, false)), "Email address edit blank");
+        assert_eq!(say(marker_fields(&tb, true)), "edit blank");
+        // A plain generic container has no role word; a link says its role first.
+        let g = named(SemRole::Generic, "Polite region");
+        assert_eq!(say(marker_fields(&g, false)), "Polite region");
+        let l = named(SemRole::Link, "Link title");
+        assert_eq!(say(marker_fields(&l, false)), "link Link title");
     }
 
     fn say(fields: Fields) -> String {
@@ -508,8 +612,11 @@ mod tests {
     #[test]
     fn a_marker_names_what_has_no_text_and_an_edit_is_blank() {
         let sw = named(SemRole::Switch, "Aria switch");
-        assert_eq!(say(marker_fields(&sw)), "Aria switch switch off");
-        assert_eq!(say(marker_fields(&entry(SemRole::TextBox))), "edit blank");
+        assert_eq!(say(marker_fields(&sw, false)), "Aria switch switch off");
+        assert_eq!(
+            say(marker_fields(&entry(SemRole::TextBox), false)),
+            "edit blank"
+        );
         assert!(unlabeled_graphic(&entry(SemRole::Img)).is_some());
         assert!(unlabeled_graphic(&named(SemRole::Img, "logo")).is_none());
     }
@@ -517,7 +624,7 @@ mod tests {
     #[test]
     fn containers_say_what_they_are_and_how_big() {
         let facts = ContainerFacts {
-            list_items: 3,
+            list_items: Some(3),
             rows: 2,
             cols: 4,
         };
@@ -576,7 +683,7 @@ mod tests {
             ..gorca_model::sem::SemText::default()
         }));
         assert_eq!(
-            say(marker_fields(&e)),
+            say(marker_fields(&e, false)),
             "edit invalid entry blank Enter a valid address"
         );
     }
