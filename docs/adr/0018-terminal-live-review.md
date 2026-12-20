@@ -1,6 +1,10 @@
 # ADR-0018: Reviewing a live terminal
 
-Status: Proposed (draft, 2026-10-17). Full design and evidence: `docs/reports/terminal-live-review.md`.
+Status: **Accepted and implemented in part** (Accepted 2026-12-19; draft 2026-10-17). Option A
+(live re-anchoring by content) shipped on 2026-10-17 (`docs/decisions.md` 2026-10-17,
+`docs/reports/terminal-review-anchor-fix.md`): terminal live review follows its line by content and no
+longer resets to the line start while output streams. The layered terminal line store and its
+find/flood summaries are still open (M16a). Full design and evidence: `docs/reports/terminal-live-review.md`.
 Amends: ADR-0006 RA-1 and LS-1 (terminal re-anchoring), ADR-0001 T-2 (`ext-vte` publishes row continuity).
 
 ## Context
