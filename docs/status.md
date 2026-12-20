@@ -1,8 +1,8 @@
 # gorca status and roadmap
 
-As of 2026-12-20, gorca is at **0.1.0** (early alpha): a working screen reader for GNOME on
-Debian 13. The first public release, `v0.1.0`, is available from
-[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.1.0) as a portable static Linux
+As of 2026-12-21, gorca is at **0.1.1** (early alpha): a working screen reader for GNOME on
+Debian 13. The latest public release, `v0.1.1`, is available from
+[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.1.1) as a portable static Linux
 x86_64 bundle (daemon, extensions, first-party plugin, cue sounds, settings app, Shell helper and
 installer). There is no apt package yet.
 
@@ -12,10 +12,10 @@ the remaining work is grouped into release blocks. Detailed engineering records 
 
 ## How to try it
 
-- Install and verify: follow [`docs/user-guide/install.md`](user-guide/install.md). The 0.1.0
+- Install and verify: follow [`docs/user-guide/install.md`](user-guide/install.md). The 0.1.1
   distribution is a plain binary at `/usr/local/bin/gorca`. Download
-  `gorca-0.1.0-linux-x86_64.tar.gz` and its `.sha256` from
-  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.1.0), verify the checksum,
+  `gorca-0.1.1-linux-x86_64.tar.gz` and its `.sha256` from
+  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.1.1), verify the checksum,
   extract it and run `./install.sh --system` (preview with `--dry-run`, check with `--verify`);
   from a source checkout, `make release` then `tools/install-dev.sh --system` does the same. There
   is no apt package yet.
@@ -140,7 +140,7 @@ the remaining work is grouped into release blocks. Detailed engineering records 
   example); the statistical scheduler is available but not the default.
 - The live graph export source and a live fact source are not active yet; a full daemon hit-test
   round trip is still pending.
-- Distribution status: `v0.1.0` is a public source and binary release on GitHub Releases; there is
+- Distribution status: `v0.1.1` is a public source and binary release on GitHub Releases; there is
   no apt repository or other package yet. Settings, file formats and interfaces can still change;
   braille is not implemented.
 
@@ -156,7 +156,7 @@ start from what is actually left.
 
 | Release | Block | Goal | Main contents |
 |---|---|---|---|
-| **0.1** (current, released as `v0.1.0`) | Daily driver alpha | A GNOME reader the owner and a small technical cohort can install and use daily | Everything under "What works today", released as a plain binary bundle (portable static x86_64 tarball on GitHub Releases) and installable from source; the limitations above. |
+| **0.1** (current, released as `v0.1.1`) | Daily driver alpha | A GNOME reader the owner and a small technical cohort can install and use daily | Everything under "What works today", released as a plain binary bundle (portable static x86_64 tarball on GitHub Releases) and installable from source; the limitations above. |
 | **0.2** | Block 1: Stability and loose ends | Close what 0.1 started | Wire the fact-source runtime into the daemon; finish virtual actions (virtual buttons, key injection, pointer geometry, hover); private/incognito window detection; remaining Shell and Terminal review gaps; Qt5 (where measurable) and Electron parity; 8-hour soak; remaining release and CI follow-ups. |
 | **0.3** | Block 2: Plugin SDK and app plugins | Let outside developers build reliable plugins | Extension SDK documentation and samples; application-scoped third-party plugins; one consistent extension and plugin interface with the warm hook; plugin distribution and consent beyond the CLI; a decision on the default scheduler. |
 | **0.4** | Block 3: Braille | Read by touch | Braille output over brlapi/liblouis; routing keys; braille for focus/change, review, browse and navigation; secret handling; braille settings; testing on a real display. |

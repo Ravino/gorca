@@ -1,9 +1,10 @@
 # Portable Linux x86_64 release binary
 
 Status: implemented 2026-12-20 and shipped in the `v0.1.0` GitHub release bundle; static
-libxkbcommon 1.7.0 added 2026-12-21 for the next patch release (v0.1.0's static-musl binary
-could not dlopen the distribution's glibc `libxkbcommon.so.0`, so Russian/other layouts fell
-back to US-only quick-navigation grabs). Companion documents: [`gitlab-ci.md`](gitlab-ci.md),
+libxkbcommon 1.7.0 and the UPX-compatible identity unit shipped in `v0.1.1` (v0.1.0's
+static-musl binary could not dlopen the distribution's glibc `libxkbcommon.so.0`, so
+Russian/other layouts fell back to US-only quick-navigation grabs, and its identity unit set
+`MemoryDenyWriteExecute=yes`, which crashed the UPX-packed helper). Companion documents: [`gitlab-ci.md`](gitlab-ci.md),
 [`process.md`](process.md), [`pre-publish.md`](pre-publish.md).
 
 Release bundles ship a **portable static-musl `gorca` binary, UPX-packed by default**. It has no

@@ -3,13 +3,46 @@
 All notable changes to gorca are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The workspace
-version in `Cargo.toml` is `0.1.0`; release bundles take their version from the release tag
+version in `Cargo.toml` is `0.1.1`; release bundles take their version from the release tag
 (see `docs/release/process.md`). The first public release is `0.1.0` (the first closed alpha:
-Phase 2 close-out, M11 hardening, the packaging slice and the public release preparation).
+Phase 2 close-out, M11 hardening, the packaging slice and the public release preparation); the
+current patch release is `0.1.1`.
 The entries below summarise the work since the project started on 2026-10-12. The detailed record
 is `docs/decisions.md`.
 
 ## [Unreleased]
+
+## [0.1.1] - 2026-12-21
+
+### Changes in 0.1.1
+
+Fixed
+
+- The identity helper no longer crashes under the UPX-packed release binary:
+  `gorca-identity.service` had `MemoryDenyWriteExecute=yes`, but UPX unpacks into
+  writable+executable memory before `main`, so the process died with SIGSEGV on every start.
+  The unit now omits W^X (keeping its other sandbox properties), the other units document the
+  UPX trade-off, and the installer (`--verify`) and bundle build reject a unit that re-enables
+  `MemoryDenyWriteExecute`.
+- Layout-aware quick navigation in the static-musl release binary: `libxkbcommon` 1.7.0 is now
+  built from upstream source with musl-gcc and linked statically by `build-portable.sh` instead
+  of attempting to `dlopen` the distribution's glibc `libxkbcommon.so.0`, which cannot work in a
+  static binary. US and Russian layouts work without the `libxkbcommon0` runtime package; the
+  system XKB data under `/usr/share/X11/xkb` (`xkeyboard-config`) is still read at run time.
+  The native glibc build keeps its `dlopen` path.
+- Speech failover: when the voicego engine is dead, gorca now fails over to speech-dispatcher
+  over SSIP instead of losing speech.
+- `gorca-toggle` prefers `espeak-ng` for its spoken feedback (with `spd-say` fallback) and
+  matches the config directory's mode.
+- CI: timing-sensitive native extension cases (terminal parity and ext-host fuzz) print a
+  visible `SKIP:` line and omit only their wall-clock-sensitive native runtime when
+  `GORCA_CI_SKIP_SLOW=1` is set on shared GitHub runners; local and non-CI runs keep all
+  runtimes enabled by default.
+
+Added
+
+- `LICENSE-libxkbcommon` and the third-party notice for the statically linked libxkbcommon
+  1.7.0; release docs describe the portable build, static XKB and CI checks.
 
 ## [0.1.0] - 2026-12-20
 
@@ -677,4 +710,5 @@ Phase 2 (daily-driver reader)
   loop on a vanished session bus).
 
 [Unreleased]: https://github.com/Ravino/gorca/commits/main
+[0.1.1]: https://github.com/Ravino/gorca/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Ravino/gorca/releases/tag/v0.1.0
