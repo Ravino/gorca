@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gorca_model::UttId;
-use gorca_output_api::{SpeechClient, SpeechCmd, SpeechEvent, Verbalized, VoiceRef};
+use gorca_output_api::{SpeechClient, SpeechCmd, SpeechEvent, Verbalized, VoiceRef, VoiceSetup};
 use gorca_rt::Deadline;
 use gorca_speech_voicego::{VoicegoClient, VoicegoOptions};
 
@@ -36,6 +36,68 @@ async fn wait_for(c: &mut VoicegoClient, want: SpeechEvent, within: Duration) ->
             Ok(Some(_)) => {}
             Ok(None) | Err(_) => return None,
         }
+    }
+}
+
+fn speak_lang(id: u64, text: &str, lang: Option<&str>, voice: VoiceRef) -> SpeechCmd {
+    SpeechCmd::Speak {
+        id: UttId(id),
+        text: Verbalized {
+            text: Arc::from(text),
+            lang: lang.map(Arc::from),
+            pitch_delta: 0,
+            cue: None,
+        },
+        voice,
+        marks: false,
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs a private voicegod: set GORCA_VOICEGOD_SOCKET"]
+async fn language_parts_finish_and_restore_the_configured_setup() {
+    let sock = std::env::var("GORCA_VOICEGOD_SOCKET").expect("GORCA_VOICEGOD_SOCKET");
+    let dl = Deadline(Instant::now() + Duration::from_secs(2));
+    let mut c = VoicegoClient::connect(&VoicegoOptions::with_path(sock), dl)
+        .await
+        .unwrap();
+    c.submit(SpeechCmd::Configure(VoiceSetup {
+        language: Arc::from("ru"),
+        output_module: Arc::from(""),
+        voice: Arc::from(""),
+        ..VoiceSetup::default()
+    }))
+    .unwrap();
+    // Default part, configured override, then the default setup again: each part must report
+    // Started and Ended, and the empty base voice must be restored without breaking the next
+    // utterance.
+    let parts = [
+        (1u64, "Gorca ", None, VoiceRef::Default),
+        (2, "hello ", Some("en"), VoiceRef::Named(Arc::from("en-us"))),
+        (3, "мир", None, VoiceRef::Default),
+    ];
+    for (id, text, lang, voice) in parts {
+        c.submit(speak_lang(id, text, lang, voice)).unwrap();
+        assert!(
+            wait_for(
+                &mut c,
+                SpeechEvent::Started(UttId(id)),
+                Duration::from_secs(3)
+            )
+            .await
+            .is_some(),
+            "part {id} did not start"
+        );
+        assert!(
+            wait_for(
+                &mut c,
+                SpeechEvent::Ended(UttId(id)),
+                Duration::from_secs(5)
+            )
+            .await
+            .is_some(),
+            "part {id} did not end"
+        );
     }
 }
 
