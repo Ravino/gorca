@@ -58,20 +58,34 @@ if 'Ready' not in ptr.first:
     sys.exit(R.summary() or 1)
 
 # click at the pointer, every button, at the exact spoken position
+click_ms = []
 for letter, num in (('L', '1'), ('M', '2'), ('R', '3')):
     at(180, 220)
     n0 = len(c.events())
+    t0 = time.monotonic()
     r = ptr.cmd(f'click {letter}')
+    dt_ms = (time.monotonic() - t0) * 1000.0
+    click_ms.append(dt_ms)
     ok = wait_for(lambda: len(c.events()) >= n0 + 2, 3)
     e = c.events()[n0:n0 + 2]
     R.check(f'click {letter} lands at the pointer (180,220) as button {num}',
             ok and r.startswith('Ok') and e[0][0] == 'press' and e[0][1] == num and abs(float(e[0][2]) - 180) <= 1 and abs(float(e[0][3]) - 220) <= 1 and e[1][0] == 'release',
-            f'{r} {e}')
+            f'{r} {e} {dt_ms:.1f}ms')
 
 # the pointer position the Rust side reads equals where Python put it
 at(200, 260)
 r = ptr.cmd('pos')
 R.check('position read through the Rust client', 'x: 350.0' in r and 'y: 410.0' in r, r)
+t0 = time.monotonic()
+r = ptr.cmd('win')
+win_ms = (time.monotonic() - t0) * 1000.0
+R.check('pointer window and row read through the Rust client',
+        'x: 350,' in r and 'y: 410,' in r and f"id: {w['id']}" in r and 'title: "RC"' in r and 'wayland: true' in r,
+        f'{r} {win_ms:.1f}ms')
+# R3 wall target: a user command answers within 50 ms; the helper round trip is a few ms when feasible.
+R.check('R3 pointer click and window round trips under 50 ms',
+        max(click_ms) < 50.0 and win_ms < 50.0,
+        f'max click={max(click_ms):.1f}ms win={win_ms:.1f}ms')
 
 # drag lock: press here, move, release there (same process = same holder)
 at(160, 200)
