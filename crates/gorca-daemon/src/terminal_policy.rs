@@ -13,7 +13,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use ext_vte::VteExtension;
-use gorca_core::{TermProvider, TermSession};
+use gorca_core::{TermProvider, TermSession, TermStep};
 use gorca_ext_api::terminal::{
     Ms, TermAction, TermConfig, TermCounters, TermInput, TermSnapshot, TerminalHooks,
 };
@@ -80,20 +80,21 @@ impl TermSession for Session {
         !self.lost && !self.off()
     }
 
-    fn step(&mut self, now: Ms, input: TermInput, out: &mut Vec<TermAction>) {
+    fn step(&mut self, now: Ms, input: TermInput, out: &mut Vec<TermAction>) -> TermStep {
         if self.off() {
-            return;
+            return TermStep::Done;
         }
         if self.lost {
             self.lost = false;
             if matches!(input, TermInput::Blur) {
-                return;
+                return TermStep::Done;
             }
             if !matches!(input, TermInput::Focus) && !self.guarded(now, TermInput::Focus, out) {
-                return;
+                return TermStep::Done;
             }
         }
         self.guarded(now, input, out);
+        TermStep::Done
     }
 
     fn counters(&self) -> TermCounters {
