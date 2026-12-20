@@ -36,5 +36,5 @@ pub use fake_doc_source::{FakeDocFactory, ScriptHandle, ScriptedDocSource, Seen,
 pub use fake_source::{FakeDocSource, FakeFactSource, SourceOutput};
 pub use gorca_rt::VirtualClock;
 pub use scripted::{ScriptedApp, ScriptedConnector, ScriptedHandle, ScriptedNode};
-pub use speech_server::{MockProto, MockSpeechServer, Spoken};
+pub use speech_server::{MockProto, MockSoundTheme, MockSpeechServer, SpeechTap, Spoken};
 pub use storm::{StormGen, storm};
