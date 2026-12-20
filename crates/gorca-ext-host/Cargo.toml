@@ -12,6 +12,7 @@ gorca-ext-api = { workspace = true }
 gorca-model = { workspace = true }
 gorca-i18n = { workspace = true }
 gorca-rt = { workspace = true }
+tokio = { workspace = true }
 gorca-core = { workspace = true }
 gorca-config = { workspace = true }
 bitflags = { workspace = true }
