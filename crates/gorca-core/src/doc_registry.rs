@@ -114,6 +114,12 @@ impl WarmState {
 struct AppWeb {
     info: AppInfo,
     web: bool,
+    /// X-5: the application matches the sensitive-app denylist; every document node is secret.
+    sensitive: bool,
+    /// Shared with the app's open documents (X-5 live reload): the current identity and the
+    /// sticky sensitive latch.
+    info_cell: Arc<arc_swap::ArcSwap<AppInfo>>,
+    sensitive_latch: Arc<std::sync::atomic::AtomicBool>,
     ready: bool,
     warm: WarmState,
     /// Focus nodes waiting for the warm-up, with their deadline.
@@ -128,10 +134,21 @@ struct AppWeb {
 }
 
 impl AppWeb {
-    fn new(info: AppInfo, web: bool, needs_warm: bool, now: Instant) -> Self {
+    fn new(
+        info: AppInfo,
+        web: bool,
+        needs_warm: bool,
+        now: Instant,
+        sensitive: bool,
+        info_cell: Arc<arc_swap::ArcSwap<AppInfo>>,
+        sensitive_latch: Arc<std::sync::atomic::AtomicBool>,
+    ) -> Self {
         Self {
             info,
             web,
+            sensitive,
+            info_cell,
+            sensitive_latch,
             ready: false,
             warm: if web && needs_warm {
                 WarmState::NoDocument {
@@ -197,6 +214,8 @@ pub struct HubCfg {
     pub counters: Arc<DocCounters>,
     /// The published profile snapshot: `browse.enabled` per application (ADR-0016 section 2.9).
     pub profiles: Arc<gorca_config::profiles::ProfileCell>,
+    /// Effective settings, for the X-5 sensitive-app denylist (ADR-0002 X-5).
+    pub settings: Arc<arc_swap::ArcSwap<gorca_config::Settings>>,
     /// The plugin runtime (M18a); `None` when plugins are off.
     pub plugins: Option<Arc<dyn crate::plugin_port::PluginService>>,
 }
@@ -407,6 +426,7 @@ impl Hub {
                     // The focus is inside a document we already mirror but the mirror does not
                     // know the node: it is stale. One repair at a time per document, metered by
                     // the document's gate (CHR-0).
+                    h.orphans.note_focus(focus);
                     h.request_repair(RepairReason::FocusMiss);
                     self.notify(DocNotice::InDocument { focus, doc: h.doc });
                     return;
@@ -418,6 +438,9 @@ impl Hub {
                     return;
                 }
                 a.creating.insert(root, focus);
+                if self.cfg.profiles.load().set.has_site_profiles() {
+                    self.cfg.factory.set_report_url(true);
+                }
                 let fut = self.cfg.factory.create(app, &a.info, root);
                 self.tasks.spawn(async move {
                     let t = Instant::now();
@@ -469,6 +492,19 @@ impl Hub {
         let repair = self.apps.get(&app).map_or(RepairPolicy::NONE, |a| {
             RepairPolicy::for_engine(a.info.web_engine)
         });
+        let sensitive = self.apps.get(&app).is_some_and(|a| {
+            a.sensitive || a.sensitive_latch.load(std::sync::atomic::Ordering::Acquire)
+        });
+        let shell_prompt = self.apps.get(&app).is_some_and(|a| a.info.verified_shell);
+        let security = self.apps.get(&app).map(|a| crate::doc_actor::DocSecurity {
+            settings: Arc::clone(&self.cfg.settings),
+            info: Arc::clone(&a.info_cell),
+            latch: Arc::clone(&a.sensitive_latch),
+        });
+        let engine = self
+            .apps
+            .get(&app)
+            .map_or(gorca_model::WebEngine::None, |a| a.info.web_engine);
         let (handle, fut) = prepare(DocActorSpec {
             doc,
             app,
@@ -480,6 +516,10 @@ impl Hub {
             shutdown: token.clone(),
             counters: Arc::clone(&self.cfg.counters),
             repair,
+            engine,
+            sensitive_app: sensitive,
+            shell_prompt,
+            security,
             plugins: self.cfg.plugins.as_ref().and_then(|svc| {
                 let a = self.apps.get(&app)?;
                 let (app, verified) =
@@ -541,12 +581,53 @@ impl Hub {
                 let web = self.cfg.factory.is_web(&info) && self.browse_enabled(&info.app_name);
                 let needs = self.cfg.factory.needs_warm(&info);
                 let ready = self.apps.get(&app).is_some_and(|a| a.ready);
-                let mut st = AppWeb::new(*info, web, needs, now);
+                let settings = self.cfg.settings.load_full();
+                let matcher =
+                    gorca_config::SensitiveMatcher::new(&settings.security.sensitive_apps);
+                let sensitive =
+                    matcher.matches_app(&info.app_name, &info.toolkit, info.exe.as_deref());
+                let (info_cell, sensitive_latch) = match self.apps.get(&app) {
+                    Some(prev) => (
+                        Arc::clone(&prev.info_cell),
+                        Arc::clone(&prev.sensitive_latch),
+                    ),
+                    None => (
+                        Arc::new(arc_swap::ArcSwap::from_pointee((*info).clone())),
+                        Arc::new(std::sync::atomic::AtomicBool::new(false)),
+                    ),
+                };
+                info_cell.store(Arc::new((*info).clone()));
+                if sensitive {
+                    sensitive_latch.store(true, std::sync::atomic::Ordering::Release);
+                }
+                let sensitive =
+                    sensitive || sensitive_latch.load(std::sync::atomic::Ordering::Acquire);
+                let mut st = AppWeb::new(
+                    *info,
+                    web,
+                    needs,
+                    now,
+                    sensitive,
+                    info_cell,
+                    sensitive_latch,
+                );
                 st.ready = ready;
                 if web {
                     self.notify(DocNotice::WebApp { app });
                 }
                 self.apps.insert(app, st);
+                // R4-6: a later `Appeared` may resolve the identity to a sensitive application
+                // while a document is already open (created during the placeholder window or
+                // before the identity was verified). Tell every open document of the app to
+                // re-check its X-5 state at once, like a live settings reload, instead of
+                // waiting for unrelated page activity.
+                if sensitive {
+                    for h in self.cfg.docs.all() {
+                        if h.app == app {
+                            let _ = h.ctl.try_send(DocCtl::SensitiveChanged);
+                        }
+                    }
+                }
             }
             HubMsg::Ready { app } => {
                 let start = self.apps.get_mut(&app).is_some_and(|a| {
@@ -659,10 +740,9 @@ pub async fn run_hub(cfg: HubCfg, mut rx: mpsc::Receiver<HubMsg>, shutdown: Canc
         shutdown: shutdown.clone(),
         pending: std::collections::VecDeque::new(),
     };
-    // Only a loaded plugin that matches on URLs makes the sources read them.
-    if hub.cfg.plugins.as_ref().is_some_and(|p| p.wants_url()) {
-        hub.cfg.factory.set_report_url(true);
-    }
+    // ADR-0016 TR-1 and ADR-0032 UP-1: the sources always report the document address, because
+    // the input profile lookup and the toggle key on the site origin even with no profile yet.
+    hub.cfg.factory.set_report_url(true);
     loop {
         let wake = hub.next_wake();
         let sleep = async {

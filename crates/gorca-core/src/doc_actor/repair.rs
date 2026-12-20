@@ -89,6 +89,9 @@ pub struct RepairPolicy {
     pub focus_miss: bool,
     pub orphans: bool,
     pub young: bool,
+    /// A focus miss waits this long before it repairs (zero: at once). The incremental update
+    /// that joins a focus is normally faster, and a refetch started at once would only delay it.
+    pub focus_miss_settle: Duration,
 }
 
 impl RepairPolicy {
@@ -97,6 +100,7 @@ impl RepairPolicy {
         focus_miss: false,
         orphans: false,
         young: false,
+        focus_miss_settle: Duration::ZERO,
     };
 
     /// Every trigger.
@@ -105,15 +109,29 @@ impl RepairPolicy {
         focus_miss: true,
         orphans: true,
         young: true,
+        focus_miss_settle: Duration::ZERO,
     };
 
-    /// Gecko sends the structural events a mirror needs, so its documents never repair: a
-    /// whole-document refetch there only delays the incremental update that would join a focus
-    /// (review F-1). Blink suppresses the events during a load, so every trigger is on.
+    /// Gecko, the one repair it needs: a focus the mirror still does not know after the incremental
+    /// update had [`GECKO_FOCUS_SETTLE`] to deliver it. Gecko sends the structural events, but a
+    /// busy page (a chat list that re-creates its rows) can leave a node out of the mirror for good:
+    /// every Tab onto it then lands on a node the mirror lacks, and Enter has nothing to activate
+    /// until the page is reloaded.
+    pub const GECKO: RepairPolicy = RepairPolicy {
+        focus_miss: true,
+        focus_miss_settle: GECKO_FOCUS_SETTLE,
+        ..RepairPolicy::NONE
+    };
+
+    /// Gecko sends the structural events a mirror needs, so its documents repair only a focus
+    /// they still miss after a settle period: a whole-document refetch started at once only
+    /// delays the incremental update that would join a focus (review F-1). Blink suppresses the
+    /// events during a load, so every trigger is on.
     pub fn for_engine(e: WebEngine) -> Self {
         match e {
             WebEngine::Blink => Self::ALL,
-            WebEngine::Gecko | WebEngine::None => Self::NONE,
+            WebEngine::Gecko => Self::GECKO,
+            WebEngine::None => Self::NONE,
         }
     }
 
@@ -131,6 +149,8 @@ impl RepairPolicy {
 const COST_FACTOR: u32 = 8;
 const MAX_GAP: Duration = Duration::from_secs(60);
 const FOCUS_MISS_GAP: Duration = Duration::from_millis(400);
+/// How long Gecko's incremental update has to join a focus before the miss is repaired.
+pub const GECKO_FOCUS_SETTLE: Duration = Duration::from_millis(600);
 const ORPHAN_GAP: Duration = Duration::from_secs(1);
 
 /// What the gate says about a request.
@@ -297,6 +317,8 @@ pub const ORPHAN_SETTLE: Duration = Duration::from_millis(750);
 pub struct Orphans {
     count: AtomicU32,
     sample: Mutex<Vec<NodeKey>>,
+    /// The focus the mirror missed last (the settle check of a Gecko focus-miss repair).
+    focus: Mutex<Option<NodeKey>>,
 }
 
 const ORPHAN_SAMPLE: usize = 16;
@@ -311,6 +333,18 @@ impl Orphans {
         {
             s.push(k);
         }
+    }
+
+    /// The focus is inside this document and the mirror does not know it (cold path).
+    pub fn note_focus(&self, k: NodeKey) {
+        if let Ok(mut f) = self.focus.lock() {
+            *f = Some(k);
+        }
+    }
+
+    /// The node of the last focus miss, taken.
+    pub fn take_focus(&self) -> Option<NodeKey> {
+        self.focus.lock().ok().and_then(|mut f| f.take())
     }
 
     pub fn pending(&self) -> bool {
@@ -341,19 +375,19 @@ mod tests {
     }
 
     #[test]
-    fn a_gecko_document_never_repairs() {
+    fn a_gecko_document_repairs_a_missed_focus_and_nothing_else() {
         let mut g = RepairGate::new(RepairPolicy::for_engine(WebEngine::Gecko));
         let t = Instant::now();
         for r in [
             RepairReason::LoadComplete,
             RepairReason::Orphans,
-            RepairReason::FocusMiss,
             RepairReason::Young,
             RepairReason::RootState,
         ] {
             assert_eq!(g.request(r, t), Verdict::Refused, "{r:?}");
         }
         assert!(!g.loaded_seen());
+        assert_eq!(g.request(RepairReason::FocusMiss, t), Verdict::Start);
     }
 
     #[test]
