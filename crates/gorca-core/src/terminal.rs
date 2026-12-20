@@ -16,6 +16,7 @@
 //! avoids VTE's unreliable character count).
 
 use gorca_i18n::{MsgId as M, t};
+use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -32,11 +33,11 @@ use gorca_rt::BudgetClass;
 use gorca_speech::How;
 
 use crate::SpeechIntent;
-use crate::TermSession;
 use crate::present::message;
 use crate::reader::{Reader, ReaderEffect, ReaderEffects};
 use crate::text::caret::Reply;
 use crate::text::{TextOp, TextReqId};
+use crate::{TermSession, TermStep};
 
 /// The shortest time between two on-demand re-trackings of one terminal.
 const RETRACK_INTERVAL: Duration = Duration::from_millis(500);
@@ -68,6 +69,11 @@ pub struct TermState {
 const PROTECT_FIRST: Duration = Duration::from_millis(150);
 const PROTECT_MAX: Duration = Duration::from_secs(2);
 
+/// The backoff of the retries of an input the terminal policy deferred (its slot was busy):
+/// first wait and ceiling. The policy keeps the input; a retry sends a tick that delivers it.
+const RETRY_FIRST: u64 = 5;
+const RETRY_MAX: u64 = 100;
+
 /// The next focus-state re-read of the tracked terminal `node`, due at `due`.
 #[derive(Copy, Clone, Debug)]
 struct ProtectWatch {
@@ -92,6 +98,15 @@ pub struct TermReads {
     pub protection_reads: u64,
 }
 
+/// A key whose step the policy deferred (its slot was busy), kept by the Reader so the
+/// post-policy rules (echo settings, secret hold, fail-closed echo, generic echo) still see it
+/// when the retry finally resolves.
+#[derive(Copy, Clone, Debug)]
+struct DeferredKey {
+    key: RawKey,
+    epoch: Epoch,
+}
+
 #[derive(Debug)]
 struct Tracked {
     node: NodeKey,
@@ -113,6 +128,14 @@ struct Tracked {
     /// a session that was replaced keep firing in the runtime and must not tick (and re-arm) its
     /// successor, or every re-tracking would start another chain of timers.
     due: Vec<Ms>,
+    /// The next retry of an input the policy deferred (due in the extension's milliseconds, and
+    /// the attempts so far): a busy slot keeps the input and needs a wake-up to deliver it.
+    retry: Option<(Ms, u32)>,
+    /// Raw keys deferred with the policy's queued batch, in arrival order.
+    deferred: VecDeque<DeferredKey>,
+    /// The focus input was deferred; when it resolves, a session that is now down or a stand-in
+    /// still needs the core's own fallback screen read.
+    focus_deferred: bool,
 }
 
 fn add(a: TermCounters, b: TermCounters) -> TermCounters {
@@ -157,6 +180,24 @@ pub fn raw_key(ev: &KeyEvent) -> RawKey {
     }
 }
 
+/// The modifiers of a raw key as the generic key echo sees them (locks were already removed).
+fn raw_modifiers(k: &RawKey) -> Modifiers {
+    let mut m = Modifiers::empty();
+    if k.shift {
+        m |= Modifiers::SHIFT;
+    }
+    if k.ctrl {
+        m |= Modifiers::CONTROL;
+    }
+    if k.alt {
+        m |= Modifiers::MOD1;
+    }
+    if k.logo {
+        m |= Modifiers::MOD4;
+    }
+    m
+}
+
 /// The terminal session of last resort: no policy, so it says nothing and claims nothing, but it
 /// keeps reading the screen (on focus and, rate limited, after changes) so that the core's own
 /// secret-prompt check (`TermState::secret_hold`) still sees a password prompt.
@@ -166,7 +207,7 @@ struct WatchOnly {
 }
 
 impl TermSession for WatchOnly {
-    fn step(&mut self, now: Ms, input: TermInput, out: &mut Vec<TermAction>) {
+    fn step(&mut self, now: Ms, input: TermInput, out: &mut Vec<TermAction>) -> TermStep {
         match input {
             TermInput::Focus => out.push(TermAction::FetchScreen),
             TermInput::Edit(_) | TermInput::Caret(_) if !self.armed => {
@@ -186,6 +227,7 @@ impl TermSession for WatchOnly {
             | TermInput::Tick
             | TermInput::Blur => {}
         }
+        TermStep::Done
     }
     fn counters(&self) -> TermCounters {
         TermCounters::default()
@@ -217,7 +259,7 @@ const SECRET_SUBSTR: &[&str] = &[
 ];
 
 /// Does `line` read like a prompt for a secret: a keyword and a trailing colon or question mark?
-fn is_secret_prompt(line: &str) -> bool {
+pub(crate) fn is_secret_prompt(line: &str) -> bool {
     let l = line.trim_end().to_lowercase();
     if !l.ends_with([':', '?', '\u{ff1a}', '\u{ff1f}']) {
         return false;
@@ -435,16 +477,20 @@ impl Reader {
             read_ok: false,
             read_failed: false,
             due: Vec::new(),
+            retry: None,
+            deferred: VecDeque::new(),
+            focus_deferred: false,
         });
         self.term_step(TermInput::Focus, fx);
-        // The core reads the screen itself when the policy did not ask (it is down): its own
-        // secret-prompt check needs it.
+        // The core reads the screen itself when the policy did not ask and cannot answer (it is
+        // down or a stand-in): its own secret-prompt check needs it. A live policy that merely
+        // deferred the focus (a busy slot) gets it from its own retry, with no second read.
         if self
             .text
             .term
             .tracked
             .as_ref()
-            .is_some_and(|t| t.fetch.is_none())
+            .is_some_and(|t| t.fetch.is_none() && (t.sess.degraded() || !t.sess.alive()))
         {
             self.term_fetch(fx);
         }
@@ -680,6 +726,15 @@ impl Reader {
         self.term_step(TermInput::Edit(edit), fx);
     }
 
+    /// Is `node` the tracked terminal with an already answered baseline read?
+    pub(crate) fn term_baseline_ready(&self, node: NodeKey) -> bool {
+        self.text
+            .term
+            .tracked
+            .as_ref()
+            .is_some_and(|t| t.node == node && t.read_ok)
+    }
+
     /// Events were lost upstream: the extension must read the screen again.
     pub(crate) fn term_events_lost(&mut self, fx: &mut ReaderEffects) {
         if self.term_tracked() {
@@ -767,6 +822,9 @@ impl Reader {
         };
         let text = gorca_ext_api::terminal::unit_at(&snap.text, snap.caret, unit, level)
             .unwrap_or_default();
+        let notice = (unit == Unit::Line && !self.text.term.secret_hold)
+            .then(|| self.indent_for_node(crate::feedback::IndentSource::Terminal, node, &text));
+        let notice = notice.flatten();
         let piece = crate::text::caret::Piece {
             how: Some(how),
             text,
@@ -776,7 +834,13 @@ impl Reader {
         let id = self.utt_id();
         let mut u = message(&said, id, epoch);
         u.prio = Prio::Interrupt;
+        if let Some(n) = &notice {
+            n.prepend(&mut u);
+        }
         fx.push(ReaderEffect::Speak(SpeechIntent { utterance: u }));
+        if let Some(n) = notice {
+            n.push_cue(fx);
+        }
     }
 
     /// A tracked terminal always has a way to get its text events: the app actor forwards them
@@ -886,7 +950,9 @@ impl Reader {
         };
         let before = t.due.len();
         t.due.retain(|d| *d > now);
-        if t.due.len() < before {
+        let tick_due = t.due.len() < before;
+        let retry_due = t.retry.is_some_and(|(at, _)| at <= now);
+        if tick_due || retry_due {
             self.term_step(TermInput::Tick, fx);
         }
     }
@@ -894,8 +960,8 @@ impl Reader {
     /// One input through the extension; its actions become effects. True when it claimed a key.
     fn term_step(&mut self, input: TermInput, fx: &mut ReaderEffects) -> bool {
         let now = self.term_ms();
-        let is_typed = matches!(&input, TermInput::Raw(k) if k.types_a_character());
-        let key = if let TermInput::Raw(k) = &input {
+        let is_focus = matches!(&input, TermInput::Focus);
+        let current_key = if let TermInput::Raw(k) = &input {
             Some(*k)
         } else {
             None
@@ -905,19 +971,67 @@ impl Reader {
             tracing::debug!(now, input = %input_kind(&input), "terminal input");
         }
         let mut acts: Vec<TermAction> = Vec::new();
-        {
+        let step = {
             let Some(t) = &mut self.text.term.tracked else {
                 return false;
             };
-            t.sess.step(now, input, &mut acts);
+            let step = t.sess.step(now, input, &mut acts);
+            if step == TermStep::Deferred {
+                // The policy's slot was busy: it kept the input. Retry with a backoff until it
+                // answers; the echoed key comes with the retried step, never twice. The Reader
+                // remembers the key so the post-policy rules still apply when the retry lands.
+                if let Some(k) = current_key {
+                    t.deferred.push_back(DeferredKey {
+                        key: k,
+                        epoch: t.key_epoch,
+                    });
+                }
+                if is_focus {
+                    t.focus_deferred = true;
+                }
+                let attempt = t.retry.map_or(0, |(_, a)| a);
+                let wait = RETRY_FIRST
+                    .saturating_mul(1u64 << attempt.min(5))
+                    .min(RETRY_MAX);
+                t.retry = Some((now.saturating_add(wait), attempt.saturating_add(1)));
+                fx.push(ReaderEffect::ArmTimer(
+                    self.now + Duration::from_millis(wait),
+                ));
+                tracing::debug!(now, wait, attempt, "terminal policy busy: input deferred");
+            } else {
+                t.retry = None;
+            }
+            step
+        };
+        if step == TermStep::Deferred {
+            // The terminal arm owns the key: the policy kept it and will speak its answer on
+            // the retry, so the generic echo must stay silent (never a double echo, never an
+            // unscreened echo of a possibly secret character).
+            return current_key.is_some();
         }
-        self.term_hold_secret(key.as_ref(), &mut acts);
+        let (deferred, keys) = {
+            let Some(t) = &mut self.text.term.tracked else {
+                return false;
+            };
+            let deferred: Vec<DeferredKey> = t.deferred.drain(..).collect();
+            let mut keys: Vec<RawKey> = deferred.iter().map(|d| d.key).collect();
+            if let Some(k) = current_key {
+                keys.push(k);
+            }
+            (deferred, keys)
+        };
+        self.term_hold_secret(&keys, &mut acts);
+        let claims = acts
+            .iter()
+            .filter(|a| matches!(a, TermAction::ClaimKey))
+            .count();
         let mut claimed = false;
         let speak = self.text_active();
         // `echo.typed_characters` (and its toggle) governs the character a key types here as it
         // does everywhere else; the key is still claimed so the generic echo stays silent. The
         // extension's reply to a typed key is that one spoken character, nothing else.
-        let silent_typed = is_typed && !self.cmd.effective.echo.typed_characters;
+        let any_typed = keys.iter().any(RawKey::types_a_character);
+        let silent_typed = any_typed && !self.cmd.effective.echo.typed_characters;
         if !acts.is_empty() {
             // `TermAction`'s Debug shows lengths, never text.
             tracing::debug!(actions = ?acts, speak, "terminal actions");
@@ -944,8 +1058,29 @@ impl Reader {
                             // A reference that resolved to nothing is silent, not "blank".
                             continue;
                         }
-                        let u = self.term_utterance(&text, unit, urgency, sensitive);
+                        let notice =
+                            (unit == Unit::Line && !sensitive && !self.text.term.secret_hold)
+                                .then(|| {
+                                    let node = self.text.term.tracked.as_ref().map(|t| t.node);
+                                    self.indent_for_node(
+                                        crate::feedback::IndentSource::Terminal,
+                                        node,
+                                        &text,
+                                    )
+                                })
+                                .flatten();
+                        let mut u = self.term_utterance(&text, unit, urgency, sensitive);
+                        if let Some(n) = &notice {
+                            n.prepend(&mut u);
+                        }
+                        let cap = self.capital_cue(&u);
+                        let notice_cue = notice.as_ref().and_then(|n| n.cue);
                         fx.push(ReaderEffect::Speak(SpeechIntent { utterance: u }));
+                        if let Some(c) =
+                            crate::feedback::coalesce_cue(cap.into_iter().chain(notice_cue))
+                        {
+                            fx.push(ReaderEffect::Cue(c));
+                        }
                     }
                 }
                 TermAction::FetchScreen => self.term_fetch(fx),
@@ -961,14 +1096,80 @@ impl Reader {
                 }
             }
         }
+        // A deferred key the policy did not claim (TermKey::Other, or a policy that died while
+        // the input was queued) never met the caller's generic key echo: do it here.
+        if !deferred.is_empty() {
+            let unclaimed: Vec<DeferredKey> = if claims == 0 {
+                deferred.clone()
+            } else if claims < keys.len() {
+                // A combined batch: typed keys are claimed by the extension or echoed
+                // fail-closed above; the unclaimed non-typed key is the generic one.
+                deferred
+                    .iter()
+                    .filter(|d| !d.key.types_a_character())
+                    .copied()
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            for d in unclaimed {
+                self.term_echo_deferred(d, fx);
+            }
+        }
+        // A focus deferred to the retry resolved to a policy that is now down (or a stand-in):
+        // the core's own baseline read is still needed for its secret-prompt check.
+        let focus_fallback = {
+            let Some(t) = &mut self.text.term.tracked else {
+                return claimed;
+            };
+            let pending = t.focus_deferred;
+            if pending {
+                t.focus_deferred = false;
+            }
+            pending && t.fetch.is_none() && (t.sess.degraded() || !t.sess.alive())
+        };
+        if focus_fallback {
+            self.term_fetch(fx);
+        }
         claimed
+    }
+
+    /// The generic key echo for a deferred key the terminal policy did not claim: the same
+    /// settings (`echo.typed_characters`, `echo.command_keys`) and utterance the generic key path
+    /// would have produced when the key was first pressed.
+    fn term_echo_deferred(&mut self, d: DeferredKey, fx: &mut ReaderEffects) -> bool {
+        if !self.text_active() {
+            return false;
+        }
+        let echo = &self.cmd.effective.echo;
+        if !echo.typed_characters {
+            return false;
+        }
+        let k = d.key;
+        let mods = raw_modifiers(&k);
+        let Some(text) = crate::present::key_echo_text(k.unichar, k.keysym, mods) else {
+            return false;
+        };
+        if crate::present::key_echo_is_action(&text) && !echo.command_keys {
+            return false;
+        }
+        let id = self.utt_id();
+        let said = crate::present::key_echo_spoken(&text, &self.text.verbalizer, &self.char_opts());
+        let mut u = crate::present::key_echo(&said, id, d.epoch);
+        self.mark_capital(&mut u);
+        let cue = self.capital_cue(&u);
+        fx.push(ReaderEffect::Speak(SpeechIntent { utterance: u }));
+        if let Some(c) = cue {
+            fx.push(ReaderEffect::Cue(c));
+        }
+        true
     }
 
     /// The fail-closed rule for secrets (see `TermState::secret_hold`), applied to what the
     /// extension answered: its own sensitive marking starts the hold, the hold marks every
     /// `Say`, a typed key it left unanswered is claimed and spoken here (marked sensitive), and
     /// Enter, Ctrl+C and Ctrl+D end the hold. Nothing here depends on the extension being alive.
-    fn term_hold_secret(&mut self, key: Option<&RawKey>, acts: &mut Vec<TermAction>) {
+    fn term_hold_secret(&mut self, keys: &[RawKey], acts: &mut Vec<TermAction>) {
         let down = !self
             .text
             .term
@@ -994,23 +1195,26 @@ impl Reader {
                     *sensitive = true;
                 }
             }
-            if let Some(k) = key
-                && k.types_a_character()
-                && !acts
-                    .iter()
-                    .any(|a| matches!(a, TermAction::Say { .. } | TermAction::ClaimKey))
-                && let Some(c) = char::from_u32(k.unichar)
-            {
-                acts.push(TermAction::ClaimKey);
-                acts.push(TermAction::Say {
-                    text: c.to_string(),
-                    unit: Unit::Char,
-                    urgency: Urgency::Key,
-                    sensitive: true,
-                });
+            let ext_answered = acts
+                .iter()
+                .any(|a| matches!(a, TermAction::Say { .. } | TermAction::ClaimKey));
+            if !ext_answered {
+                for k in keys {
+                    if k.types_a_character()
+                        && let Some(c) = char::from_u32(k.unichar)
+                    {
+                        acts.push(TermAction::ClaimKey);
+                        acts.push(TermAction::Say {
+                            text: c.to_string(),
+                            unit: Unit::Char,
+                            urgency: Urgency::Key,
+                            sensitive: true,
+                        });
+                    }
+                }
             }
         }
-        if let Some(k) = key {
+        for k in keys {
             const RETURN: u32 = 0xff0d;
             const KP_ENTER: u32 = 0xff8d;
             let ends = matches!(k.keysym, RETURN | KP_ENTER)

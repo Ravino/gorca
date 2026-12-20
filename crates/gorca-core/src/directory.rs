@@ -29,6 +29,9 @@ pub struct MirrorDirectory {
     /// offsets, as the connector reported): the native text layer leaves them alone.
     /// Gecko's UTF-16 offsets are followed as they are (`TextUnit::window_follows`).
     unfollowed_text: ArcSwap<HashSet<AppId>>,
+    /// The text unit each app counts offsets in (unknown apps are scalars). The review text
+    /// model needs the unit to measure line widths against wire ranges (R9-S2).
+    text_units: ArcSwap<HashMap<AppId, TextUnit>>,
     /// Per-app insert-offset slack (connector quirk data); apps without the quirk are absent.
     insert_slack: ArcSwap<HashMap<AppId, u32>>,
     /// Per-app editing-presenter facts (connector quirk data); apps without a row are absent.
@@ -43,6 +46,15 @@ pub struct MirrorDirectory {
     policy: ArcSwap<HashSet<AppId>>,
     /// The application name each connection reported (profile triggers, ADR-0016 TR-1).
     names: ArcSwap<HashMap<AppId, Arc<str>>>,
+    /// The verified application identity the connector reported: `exe` file name, `snap:<name>`
+    /// or `flatpak:<id>` (ADR-0032 UP-1).
+    exes: ArcSwap<HashMap<AppId, Arc<str>>>,
+    /// The application root node each connection reported (AppInfo.root), for moving to an
+    /// application/window (chooser notification actions).
+    roots: ArcSwap<HashMap<AppId, NodeKey>>,
+    /// Application roots in the deterministic order they appeared (the desktop root's surface
+    /// stacking order, ADR-0035 2.1).
+    surface_order: ArcSwap<Vec<AppId>>,
 }
 
 impl MirrorDirectory {
@@ -70,6 +82,24 @@ impl MirrorDirectory {
             }
             next
         });
+        self.text_units.rcu(|cur| {
+            let mut next = HashMap::clone(cur);
+            if unit == TextUnit::Scalar {
+                next.remove(&app);
+            } else {
+                next.insert(app, unit);
+            }
+            next
+        });
+    }
+
+    /// The unit `app` counts text offsets in (scalars when unknown).
+    pub fn text_unit(&self, app: AppId) -> TextUnit {
+        self.text_units
+            .load()
+            .get(&app)
+            .copied()
+            .unwrap_or(TextUnit::Scalar)
     }
 
     /// Record the app's editing-presenter facts (connector quirk table, ADR-0008).
@@ -165,6 +195,98 @@ impl MirrorDirectory {
         self.names.load().get(&app).cloned()
     }
 
+    /// Record the application root node (`None` clears it).
+    pub fn set_root(&self, app: AppId, root: Option<NodeKey>) {
+        self.roots.rcu(|cur| {
+            let mut next = HashMap::clone(cur);
+            match root {
+                Some(k) => next.insert(app, k),
+                None => next.remove(&app),
+            };
+            next
+        });
+        self.surface_order.rcu(|cur| {
+            let mut next = Vec::clone(cur);
+            match root {
+                Some(_) => {
+                    if !next.contains(&app) {
+                        next.push(app);
+                    }
+                }
+                None => next.retain(|a| *a != app),
+            }
+            next
+        });
+    }
+
+    /// The application root node, if the connection reported one.
+    pub fn app_root(&self, app: AppId) -> Option<NodeKey> {
+        self.roots.load().get(&app).copied()
+    }
+
+    /// Every application root in deterministic appearance order (the desktop root's surfaces).
+    pub fn app_roots_ordered(&self) -> Vec<NodeKey> {
+        let order = self.surface_order.load();
+        let roots = self.roots.load();
+        let mut out = Vec::with_capacity(order.len());
+        for app in order.iter() {
+            if let Some(k) = roots.get(app)
+                && !out.contains(k)
+            {
+                out.push(*k);
+            }
+        }
+        for (app, k) in roots.iter() {
+            if !order.contains(app) && !out.contains(k) {
+                out.push(*k);
+            }
+        }
+        out
+    }
+
+    /// Find a live application by name or executable file name (case-insensitive) and return
+    /// its root node. Used by chooser notification move actions; a gone application is `None`.
+    pub fn find_app_root(&self, name: &str) -> Option<NodeKey> {
+        let needle = name.trim();
+        if needle.is_empty() {
+            return None;
+        }
+        let needle_lower = needle.to_lowercase();
+        let roots = self.roots.load();
+        let names = self.names.load();
+        let exes = self.exes.load();
+        for (app, root) in roots.iter() {
+            let name_hit = names
+                .get(app)
+                .is_some_and(|n| n.to_lowercase() == needle_lower);
+            let exe_hit = exes.get(app).is_some_and(|e| {
+                let e = e.rsplit('/').next().unwrap_or(e);
+                e.to_lowercase() == needle_lower || e.to_lowercase().starts_with(&needle_lower)
+            });
+            if name_hit || exe_hit {
+                return Some(*root);
+            }
+        }
+        None
+    }
+
+    /// Record the verified identity `app` reported (`None` clears it).
+    pub fn set_app_exe(&self, app: AppId, exe: Option<&Arc<str>>) {
+        self.exes.rcu(|cur| {
+            let mut next = HashMap::clone(cur);
+            match exe {
+                Some(n) if !n.is_empty() => next.insert(app, Arc::clone(n)),
+                Some(_) | None => next.remove(&app),
+            };
+            next
+        });
+    }
+
+    /// The verified identity `app` reported (ADR-0032 UP-1), wait-free.
+    pub fn app_exe(&self, app: AppId) -> Option<Arc<str>> {
+        self.exes.load().get(&app).cloned()
+    }
+
     /// Mark whether `app` is presented through the installed policy.
     pub fn set_policy(&self, app: AppId, on: bool) {
         self.policy.rcu(|cur| {
@@ -193,10 +315,10 @@ impl MirrorDirectory {
     pub fn remove(&self, app: AppId) {
         self.set_pid(app, None);
         self.set_app_name(app, None);
+        self.set_app_exe(app, None);
+        self.set_root(app, None);
         self.set_policy(app, false);
-        if !self.text_window_follows(app) {
-            self.set_text_unit(app, TextUnit::Scalar);
-        }
+        self.set_text_unit(app, TextUnit::Scalar);
         self.set_text_insert_slack(app, 0);
         self.set_edit_quirks(app, EditQuirks::default());
         self.settle_until.rcu(|cur| {
@@ -209,6 +331,20 @@ impl MirrorDirectory {
             next.remove(&app);
             next
         });
+    }
+
+    /// Visit up to `limit` live snapshots of `app`, stopping early when `f` returns true. False
+    /// for an unknown app. Bounded by the caller's limit (X-6 fetch ancestry gap fallback).
+    pub fn any_live(
+        &self,
+        app: AppId,
+        limit: usize,
+        f: impl FnMut(NodeKey, &Arc<NodeSnapshot>) -> bool,
+    ) -> bool {
+        match self.apps.load().get(&app) {
+            Some(m) => m.any_live(limit, f),
+            None => false,
+        }
     }
 
     /// Wait-free. An unknown app is `Gone`: its keys must never resolve to something else (I-3).
@@ -327,6 +463,29 @@ mod tests {
         dir.remove(app(1));
         assert_eq!(dir.lookup(k), Lookup::Gone);
         assert!(dir.is_empty());
+    }
+
+    #[test]
+    fn find_app_root_matches_name_or_exe_and_clears_when_the_app_is_gone() {
+        let dir = MirrorDirectory::new();
+        let root = NodeKey {
+            app: app(1),
+            local: LocalId(1),
+        };
+        let name: Arc<str> = Arc::from("GNOME Shell");
+        dir.set_app_name(app(1), Some(&name));
+        dir.set_root(app(1), Some(root));
+        assert_eq!(dir.find_app_root("gnome shell"), Some(root));
+        assert_eq!(dir.find_app_root("  "), None);
+        assert_eq!(dir.find_app_root("other"), None);
+        dir.set_app_name(app(1), None);
+        let exe: Arc<str> = Arc::from("/usr/bin/firefox-esr");
+        dir.set_app_exe(app(1), Some(&exe));
+        assert_eq!(dir.find_app_root("firefox"), Some(root));
+        assert_eq!(dir.find_app_root("firefox-esr"), Some(root));
+        dir.remove(app(1));
+        assert_eq!(dir.find_app_root("firefox-esr"), None);
+        assert_eq!(dir.app_root(app(1)), None);
     }
 
     #[test]

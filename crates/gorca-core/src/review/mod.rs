@@ -12,15 +12,23 @@ pub mod cluster;
 pub mod collect;
 mod commands;
 pub mod cursor;
+pub(crate) mod desktop;
+pub mod document;
+pub mod docwalk;
 pub mod flat;
+pub mod graph;
+pub mod jump;
 #[cfg(test)]
 mod latency_tests;
+pub(crate) mod marks;
 pub mod model;
 pub mod objnav;
+pub mod pointer;
 #[doc(hidden)]
 pub mod replay;
 pub mod segment;
 pub mod terminal;
+pub mod text;
 pub mod validity;
 pub mod zone;
 
@@ -32,10 +40,14 @@ use smallvec::SmallVec;
 
 pub use build::{BuildError, NavFetchError, ProbeItem, ReviewIo, RrVerdict};
 pub use cursor::{
-    BuildId, FlatPos, ModelId, NavReqId, ReviewCursor, ReviewFrom, ReviewKind, ReviewOrigin,
-    ReviewPos, ZoneAnchor,
+    BuildId, CycleDir, FlatPos, KindAvail, ModelId, NavReqId, ReviewCursor, ReviewFrom, ReviewKind,
+    ReviewNode, ReviewOrigin, ReviewPos, ZoneAnchor, cycle_kind,
 };
-pub use model::{Completeness, LineModel, ReviewLimits};
+pub use jump::{JumpReason, JumpTarget};
+pub use model::{
+    Completeness, DocModel, LineModel, LineRef, LineSource, LineView, ReviewLimits, ReviewLines,
+    ReviewModel, SearchRef, TextModel, ZoneKind, ZoneRef, ZoneTarget,
+};
 pub use objnav::{NavOp, NavSource};
 
 use crate::reader::{Reader, ReaderEffects};
@@ -68,6 +80,9 @@ pub enum ReviewMsg {
         req: NavReqId,
         result: Result<(), NavFetchError>,
     },
+    /// A feature asks to move the review cursor (and, for a Document target, the browse
+    /// cursor) to a node or offset (GV-4). Invalid targets are dropped silently.
+    JumpTo { target: JumpTarget, why: JumpReason },
 }
 
 /// What a model build asks the app side to do.
@@ -110,7 +125,6 @@ pub struct ReviewState {
     pub(crate) checked_rev: u64,
     pub(crate) validated_at: Option<Instant>,
     pub(crate) simple: bool,
-    pub(crate) focus_follows: bool,
     pub(crate) default_kind: ReviewKind,
     pub(crate) limits: ReviewLimits,
     pub(crate) geometry_ttl: Duration,
@@ -131,6 +145,54 @@ pub struct ReviewState {
     pub(crate) held: Option<Arc<LineModel>>,
     /// Rows the terminal screen scrolled since `cur` was built, from its edit events.
     pub(crate) scroll: ScrollHint,
+    /// The lazy document review model of the current document (ADR-0035 2.3): handles and
+    /// revision only, never a long-held `Arc<WebDoc>`. Dropped when the document or app goes.
+    pub(crate) doc: Option<DocModel>,
+    /// The 64-line text window of the current text object (ADR-0035 2.4).
+    pub(crate) text: Option<text::TextModel>,
+    /// Nodes whose connector refused or failed `AtOffset`: they stay flat for this navigator.
+    pub(crate) text_failed: SmallVec<[NodeKey; 4]>,
+    /// A running `review.say_all` over a Text model (S-13).
+    pub(crate) text_say_all: Option<text::TextSayAll>,
+    /// RV-3a: the next entry from Focus mode starts in Object review (set by a focus move while
+    /// review follows focus).
+    pub(crate) force_object: bool,
+    /// A kind announcement (ADR-0035 2.5) waiting to ride on the first line spoken.
+    pub(crate) pending_kind: Option<PendingKind>,
+    /// A report phrase ("moved to start mark") waiting to ride on the first line spoken.
+    pub(crate) pending_phrase: Option<&'static str>,
+    /// The target of a mode switch whose first step suspended, so its resume does not cycle on.
+    pub(crate) switch_target: Option<(ReviewKind, gorca_model::Epoch)>,
+    /// A running say-all over the Screen or Document line source.
+    pub(crate) line_say_all: Option<LineSayAll>,
+    /// The copy start mark (ADR-0035 2.8): an anchor only, in memory.
+    pub(crate) mark: Option<marks::CopyMark>,
+}
+
+/// A pending review kind announcement: the kind switched to and the key press's epoch.
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub(crate) struct PendingKind {
+    pub kind: ReviewKind,
+    pub epoch: gorca_model::Epoch,
+}
+
+/// The line source a non-Text say-all (or `info.read_window`) reads.
+#[derive(Clone, Debug)]
+pub(crate) enum LineSayAllSource {
+    Screen(Arc<LineModel>),
+    Document(DocModel),
+}
+
+/// `review.say_all` / `info.read_window` over a Screen or Document model: lines chunked one by
+/// one, at most `LOOK_AHEAD` queued at the speech lane, aborted by any key or speech stop.
+#[derive(Clone, Debug)]
+pub(crate) struct LineSayAll {
+    pub source: LineSayAllSource,
+    pub epoch: gorca_model::Epoch,
+    pub next_line: u32,
+    /// Chunks at the speech lane and the source line each was made from.
+    pub active: SmallVec<[(gorca_model::UttId, u32); 4]>,
+    pub started: bool,
 }
 
 /// How far the terminal screen scrolled up since the current model was built, counted from the
@@ -190,7 +252,6 @@ impl ReviewState {
             checked_rev: 0,
             validated_at: None,
             simple: true,
-            focus_follows: true,
             default_kind: ReviewKind::Screen,
             limits: ReviewLimits::default(),
             geometry_ttl: GEOMETRY_TTL,
@@ -203,6 +264,16 @@ impl ReviewState {
             term_text: None,
             held: None,
             scroll: ScrollHint::fresh(0),
+            doc: None,
+            text: None,
+            text_failed: SmallVec::new(),
+            text_say_all: None,
+            force_object: false,
+            pending_kind: None,
+            pending_phrase: None,
+            switch_target: None,
+            line_say_all: None,
+            mark: None,
         }
     }
 
@@ -219,16 +290,58 @@ impl ReviewState {
         if self.prev.as_ref().is_some_and(|m| m.app == app) {
             self.prev = None;
         }
+        if self.doc.as_ref().is_some_and(|m| m.app == app) {
+            self.doc = None;
+        }
+        if self.text.as_ref().is_some_and(|m| m.app == app) {
+            self.text = None;
+        }
+        if self
+            .text_say_all
+            .as_ref()
+            .is_some_and(|s| s.node.app == app)
+        {
+            self.text_say_all = None;
+        }
+        let line_gone = match &self.line_say_all {
+            Some(s) => match &s.source {
+                LineSayAllSource::Screen(m) => m.app == app,
+                LineSayAllSource::Document(d) => d.app == app,
+            },
+            None => false,
+        };
+        if line_gone {
+            self.line_say_all = None;
+        }
+        if self.mark.is_some_and(|m| m.app == app) {
+            self.mark = None;
+        }
+        self.text_failed.retain(|k| k.app != app);
+    }
+
+    /// Remember that `node` is not text-capable for this navigator.
+    pub(crate) fn mark_text_failed(&mut self, node: NodeKey) {
+        if self.text_failed.contains(&node) {
+            return;
+        }
+        if self.text_failed.len() >= 16 {
+            self.text_failed.remove(0);
+        }
+        self.text_failed.push(node);
     }
 
     /// Models held (RI-4 counter).
     pub fn models_held(&self) -> usize {
-        usize::from(self.cur.is_some()) + usize::from(self.prev.is_some())
+        usize::from(self.cur.is_some())
+            + usize::from(self.prev.is_some())
+            + usize::from(self.text.is_some())
     }
 
     /// Bytes of the held models.
     pub fn model_bytes(&self) -> usize {
-        self.cur.as_ref().map_or(0, |m| m.bytes()) + self.prev.as_ref().map_or(0, |m| m.bytes())
+        self.cur.as_ref().map_or(0, |m| m.bytes())
+            + self.prev.as_ref().map_or(0, |m| m.bytes())
+            + self.text.as_ref().map_or(0, text::TextModel::bytes)
     }
 }
 

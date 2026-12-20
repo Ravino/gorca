@@ -44,6 +44,9 @@ const DOC_QUEUE: usize = 64;
 /// Text events of the focused app (flood-prone) and the results of text fetches.
 const TEXT_QUEUE: usize = 256;
 const TEXT_IO_QUEUE: usize = 64;
+/// Asynchronous chooser page answers (one in flight per open chooser, a few for stale ones).
+const CHOOSER_QUEUE: usize = 16;
+const FIND_QUEUE: usize = 8;
 /// At most this many messages per [`Reader::drain`] call, so one call stays bounded.
 const MAX_BATCH: usize = 256;
 /// A second focus event for the node that just got focus, within this window, is the same
@@ -91,12 +94,13 @@ pub(crate) enum Reconfirm {
     /// A repeated event came while the first presentation was still on its way: read the state
     /// when the node has been presented without `FOCUSED`.
     Pending(NodeKey),
-    /// The state was asked for after a repeated event (once per focus change).
+    /// The state read is in flight (asked after a repeated event, by the watch or by a key).
     Asked(NodeKey),
     /// The read failed with `Timeout`/`Busy` and was asked once more.
     Retried(NodeKey),
-    /// The reads failed (or the reply did not show `FOCUSED`) at the given time; only a key press
-    /// in the terminal reads again, after `RECONFIRM_KEY_INTERVAL`.
+    /// The reads failed (or the reply did not show `FOCUSED`) at the given time; the terminal
+    /// watch and a key press may read again. A reply that showed `FOCUSED` returns to `Idle`, so
+    /// a protection withdrawn later (a stale re-validation) is earned again by the watch.
     Failed(NodeKey, Instant),
 }
 
@@ -154,6 +158,8 @@ pub enum BackgroundMsg {
     LevelRead { info: crate::present::WindowInfo },
     /// The answer to a notice read: the node (a banner) and the text inside it.
     Notice { info: crate::present::WindowInfo },
+    /// Data effects of an asynchronous extension chooser action.
+    ChooserEffects(Vec<crate::chooser::ChooserEffect>),
     /// A background event was dropped for this app; its mirror may be stale.
     ResyncNeeded(AppId),
     /// Words from an extension (a command's answer, a rewrite verdict, an "extension disabled"
@@ -168,6 +174,8 @@ pub enum BackgroundMsg {
         info: Option<crate::quick::PowerInfo>,
         epoch: Epoch,
     },
+    /// A clipboard answer or owner change (ADR-0034 §2.6).
+    Clipboard(crate::clipboard::ClipboardMsg),
 }
 
 #[derive(Debug)]
@@ -183,12 +191,23 @@ pub enum ReaderMsg {
     Text(TextMsg),
     /// A web document published, changed or went away (browse mode).
     Doc(DocNotice),
+    /// An asynchronous chooser source page (ADR-0034 §2.3, §2.9).
+    ChooserPage(crate::chooser::ChooserPageMsg),
+    /// A background find answer (ADR-0034 §2.5).
+    Find(crate::find::FindDone),
     Timer,
 }
 
 #[derive(Clone, Debug)]
 pub enum ReaderEffect {
     Speak(SpeechIntent),
+    /// One preview utterance spoken with a named voice (Control1 `Speech.PreviewVoice`): it
+    /// uses the normal speech queue and is stoppable, but overrides the voice for that
+    /// utterance only.
+    PreviewVoice {
+        intent: SpeechIntent,
+        voice: Option<Arc<str>>,
+    },
     /// A short non-speech signal for the cue sink (a silent placeholder until sounds exist).
     Cue(gorca_output_api::CueId),
     /// Query an app (Interactive), asked in `epoch`.
@@ -266,6 +285,10 @@ pub enum ReaderEffect {
         class: BudgetClass,
         epoch: Epoch,
     },
+    /// A request to the daemon's supervisor (diagnostics bundle, leaving safe mode).
+    Daemon(crate::commands::DaemonRequest),
+    /// A clipboard write or read through the one queue (ADR-0021, ADR-0034 §2.6).
+    Clipboard(crate::clipboard::ClipboardEffect),
 }
 
 pub type ReaderEffects = SmallVec<[ReaderEffect; 4]>;
@@ -287,6 +310,10 @@ pub struct ReaderSenders {
     /// Results of text fetches and the speech server's progress reports. Separate from `text`
     /// so a flood of events cannot starve the answers the Reader waits for.
     pub text_io: mpsc::Sender<TextMsg>,
+    /// Asynchronous chooser page answers.
+    pub chooser: mpsc::Sender<crate::chooser::ChooserPageMsg>,
+    /// Asynchronous find answers.
+    pub find: mpsc::Sender<crate::find::FindDone>,
 }
 
 #[derive(Debug)]
@@ -300,6 +327,8 @@ pub struct ReaderInbox {
     docs: mpsc::Receiver<DocNotice>,
     text: mpsc::Receiver<TextMsg>,
     text_io: mpsc::Receiver<TextMsg>,
+    chooser: mpsc::Receiver<crate::chooser::ChooserPageMsg>,
+    find: mpsc::Receiver<crate::find::FindDone>,
 }
 
 pub fn reader_channels() -> (ReaderSenders, ReaderInbox) {
@@ -312,6 +341,8 @@ pub fn reader_channels() -> (ReaderSenders, ReaderInbox) {
     let (docs_tx, docs) = mpsc::channel(DOC_QUEUE);
     let (text_tx, text) = mpsc::channel(TEXT_QUEUE);
     let (text_io_tx, text_io) = mpsc::channel(TEXT_IO_QUEUE);
+    let (chooser_tx, chooser) = mpsc::channel(CHOOSER_QUEUE);
+    let (find_tx, find) = mpsc::channel(FIND_QUEUE);
     (
         ReaderSenders {
             key: key_tx,
@@ -323,6 +354,8 @@ pub fn reader_channels() -> (ReaderSenders, ReaderInbox) {
             docs: docs_tx,
             text: text_tx,
             text_io: text_io_tx,
+            chooser: chooser_tx,
+            find: find_tx,
         },
         ReaderInbox {
             key,
@@ -334,6 +367,8 @@ pub fn reader_channels() -> (ReaderSenders, ReaderInbox) {
             docs,
             text,
             text_io,
+            chooser,
+            find,
         },
     )
 }
@@ -346,6 +381,8 @@ impl ReaderInbox {
             biased;
             Some(k) = self.key.recv() => Some(ReaderMsg::Key(k)),
             Some(c) = self.control.recv() => Some(ReaderMsg::Control(c)),
+            Some(p) = self.chooser.recv() => Some(ReaderMsg::ChooserPage(p)),
+            Some(d) = self.find.recv() => Some(ReaderMsg::Find(d)),
             Some(f) = self.focus.recv() => Some(ReaderMsg::Focus(f)),
             Some(r) = self.replies.recv() => Some(ReaderMsg::Reply(r)),
             Some(t) = self.text_io.recv() => Some(ReaderMsg::Text(t)),
@@ -364,6 +401,12 @@ impl ReaderInbox {
         }
         if let Ok(c) = self.control.try_recv() {
             return Some(ReaderMsg::Control(c));
+        }
+        if let Ok(p) = self.chooser.try_recv() {
+            return Some(ReaderMsg::ChooserPage(p));
+        }
+        if let Ok(d) = self.find.try_recv() {
+            return Some(ReaderMsg::Find(d));
         }
         if let Ok(f) = self.focus.try_recv() {
             return Some(ReaderMsg::Focus(f));
@@ -470,10 +513,47 @@ pub struct Reader {
     /// application policy's edits, with the utterance it became: what `debug.explain_last` lists
     /// (the origins of the words actually spoken). Written by `&self` builders, hence the lock.
     pub(crate) last_ir: std::sync::Mutex<Option<(gorca_model::UttId, gorca_present::Redacted)>>,
+    /// Verdicts on the declared positions of web lists (ADR-0030), per document revision.
+    pub(crate) pos_memo: crate::present::position::VerdictMemo,
     /// The installed application policy (ADR-0008 W3), if any.
     pub(crate) app_policy: Option<Arc<dyn crate::builtin_ext::AppPolicy>>,
     /// The native terminal policy, used when no extension of the application is one.
     pub(crate) term_provider: Option<Arc<dyn crate::TermProvider>>,
+    /// Supervisor notices waiting for the startup settings snapshot.
+    pub(crate) startup_notices: Vec<crate::commands::StartupNotice>,
+    pub(crate) startup_notices_done: bool,
+    /// In-memory presentation ring sink for the diagnostics bundle, when installed.
+    pub(crate) presentation: Option<Arc<dyn crate::present::PresentationSink>>,
+    /// The plugin runtime (ADR-0032 UP-3: does an add-on declare a pass set in this scope?).
+    pub(crate) plugins: Option<Arc<dyn crate::plugin_port::PluginService>>,
+    /// The cue sink the runtime installed (ADR-0033); `None` until wired (fallback to words).
+    pub(crate) cues: crate::feedback::CueSlot,
+    /// The last reported indentation of the current line scope (ADR-0017 CU-6).
+    pub(crate) indent: crate::feedback::IndentState,
+    /// Progress-bar/meter reporting state and one-second rate limit (ADR-0017 CU-7).
+    pub(crate) progress: crate::progress::ProgressTracker,
+    /// Virtual actions: the L4 menu and the running plan (ADR-0028).
+    pub(crate) vact: crate::vact::VactState,
+    /// The open chooser engine (ADR-0034 §2.3).
+    pub(crate) chooser: Option<crate::chooser::Chooser>,
+    /// The open prompt engine (ADR-0034 §2.5).
+    pub(crate) prompt: Option<crate::prompt::PromptState>,
+    /// Where asynchronous chooser page answers go.
+    pub(crate) chooser_listener: Option<crate::chooser::ChooserListenerHandle>,
+    /// Named chooser sources registered by extensions.
+    pub(crate) chooser_registry: crate::chooser::ChooserRegistry,
+    /// Find indexes, the pending find and the background worker (ADR-0034 §2.5).
+    pub(crate) find: crate::find::FindState,
+    /// Next id of a chooser or prompt (never reused).
+    pub(crate) next_modal: u64,
+    /// In-memory find queries of this run, newest last.
+    pub(crate) find_history: Vec<String>,
+    /// The last submitted or chosen find query (the find engine arrives with S-7).
+    pub(crate) last_find_query: Option<String>,
+    /// Depth of a batched [`Reader::drain`]; held chooser moves are flushed once at the end.
+    pub(crate) batch_depth: u32,
+    /// The clipboard queue and the native copy window (ADR-0021).
+    pub(crate) clipboard: crate::clipboard::ClipboardState,
 }
 
 /// Revalidation and correction counters (B-1 M-6).
@@ -550,9 +630,52 @@ impl Reader {
             win: crate::present::WindowCtx::new(),
             notice: crate::present::NoticeCtx::new(),
             last_ir: std::sync::Mutex::new(None),
+            pos_memo: crate::present::position::VerdictMemo::default(),
             app_policy: None,
             term_provider: None,
+            startup_notices: Vec::new(),
+            startup_notices_done: false,
+            presentation: None,
+            plugins: None,
+            cues: crate::feedback::CueSlot::default(),
+            indent: crate::feedback::IndentState::default(),
+            progress: crate::progress::ProgressTracker::default(),
+            vact: crate::vact::VactState::default(),
+            chooser: None,
+            prompt: None,
+            chooser_listener: None,
+            chooser_registry: crate::chooser::ChooserRegistry::new(),
+            find: crate::find::FindState::new(),
+            next_modal: 0,
+            find_history: Vec::new(),
+            last_find_query: None,
+            batch_depth: 0,
+            clipboard: crate::clipboard::ClipboardState::default(),
         }
+    }
+
+    /// Install the cue sink (ADR-0033). Without it cues fall back to words (CU-4).
+    #[must_use]
+    pub fn with_cues(mut self, sink: Arc<dyn gorca_output_api::CueSink>) -> Self {
+        self.cues = crate::feedback::CueSlot(Some(sink));
+        self
+    }
+
+    /// Install the presentation-ring sink used by `band session.save_diagnostics`.
+    #[must_use]
+    pub fn with_presentation_sink(
+        mut self,
+        sink: Arc<dyn crate::present::PresentationSink>,
+    ) -> Self {
+        self.presentation = Some(sink);
+        self
+    }
+
+    /// Supervisor notices to speak once after the startup settings load.
+    #[must_use]
+    pub fn with_startup_notices(mut self, notices: Vec<crate::commands::StartupNotice>) -> Self {
+        self.startup_notices = notices;
+        self
     }
 
     /// Set once at construction from `CoreConfig::lazy_attrs`.
@@ -620,6 +743,14 @@ impl Reader {
         self
     }
 
+    /// The plugin runtime: lets `input.profile_toggle` ask whether an add-on declares a pass
+    /// set in the focused scope (ADR-0032 UP-3).
+    #[must_use]
+    pub fn with_plugins(mut self, plugins: Arc<dyn crate::plugin_port::PluginService>) -> Self {
+        self.plugins = Some(plugins);
+        self
+    }
+
     /// The registered fact sources (`debug.explain_last` names them).
     #[must_use]
     pub fn with_sources(mut self, sources: Arc<crate::SourceDirectory>) -> Self {
@@ -642,6 +773,13 @@ impl Reader {
     #[must_use]
     pub fn with_links(mut self, links: Arc<gorca_input_api::LaneLinks>) -> Self {
         self.cmd.links = Some(links);
+        self
+    }
+
+    /// Share the privacy gate with the speech viewer (ADR-0011 §2.6).
+    #[must_use]
+    pub fn with_viewer_gate(mut self, gate: Arc<crate::viewer::ViewerGate>) -> Self {
+        self.cmd.viewer_gate = gate;
         self
     }
 
@@ -699,7 +837,8 @@ impl Reader {
     /// `speech.repeat_last` repeats what the user heard last: focus and state speech, not the
     /// echo of keys or the answers to commands (ADR-0005 6.4).
     fn remember_spoken(&mut self, from_key_or_control: bool, fx: &ReaderEffects) {
-        if from_key_or_control {
+        // Clipboard read content is never kept for repeat-last (ADR-0034 S-4).
+        if self.clipboard.take_forget_spoken() || from_key_or_control {
             return;
         }
         if let Some(ReaderEffect::Speak(s)) = fx
@@ -720,9 +859,20 @@ impl Reader {
     /// Process every pending message, biased, at most [`MAX_BATCH`] per call.
     pub fn drain(&mut self, inbox: &mut ReaderInbox, now: Instant) -> Vec<ReaderEffect> {
         let mut out = Vec::new();
+        self.batch_depth = self.batch_depth.saturating_add(1);
         for _ in 0..MAX_BATCH {
             let Some(msg) = inbox.poll() else { break };
             out.extend(self.handle(msg, now));
+        }
+        self.batch_depth = self.batch_depth.saturating_sub(1);
+        if self.batch_depth == 0 {
+            let mut flushed = ReaderEffects::new();
+            self.flush_chooser_pending(&mut flushed);
+            if !flushed.is_empty() {
+                self.remember_spoken(false, &flushed);
+                self.after_message(true, &mut flushed);
+                out.extend(flushed);
+            }
         }
         out
     }
@@ -731,6 +881,13 @@ impl Reader {
     pub fn handle(&mut self, msg: ReaderMsg, now: Instant) -> ReaderEffects {
         let mut fx = ReaderEffects::new();
         let is_key = matches!(msg, ReaderMsg::Key(_) | ReaderMsg::Control(_));
+        // A key that advances the epoch stops a running review say-all (ADR-0035 2.4); lone
+        // modifiers and non-interrupting keys do not (R5-7).
+        if matches!(&msg, ReaderMsg::Key(k)
+            if k.event.pressed && self.review_say_all_aborts_for(k.epoch))
+        {
+            self.review_text_say_all_abort();
+        }
         // Speech history: key echo is not kept, answers to command chords are.
         let record = match &msg {
             ReaderMsg::Key(i) => matches!(i.class, gorca_input_api::KeyClass::Command(_)),
@@ -742,9 +899,12 @@ impl Reader {
             | ReaderMsg::Review(_)
             | ReaderMsg::Text(_)
             | ReaderMsg::Doc(_)
+            | ReaderMsg::ChooserPage(_)
+            | ReaderMsg::Find(_)
             | ReaderMsg::Timer => true,
         };
         self.now = now;
+        let pass_changes = self.web.as_ref().map(|b| b.pass.changes);
         if is_key {
             self.win.last_input = Some(now);
         }
@@ -764,7 +924,11 @@ impl Reader {
                 BackgroundMsg::LevelChanged { node } => self.on_level_changed(node, &mut fx),
                 BackgroundMsg::LevelRead { info } => self.on_level_read(&info, &mut fx),
                 BackgroundMsg::Notice { info } => self.on_notice(&info, &mut fx),
+                BackgroundMsg::ChooserEffects(effects) => {
+                    self.apply_chooser_effects(effects, &mut fx);
+                }
                 BackgroundMsg::Battery { info, epoch } => self.on_battery(info, epoch, &mut fx),
+                BackgroundMsg::Clipboard(m) => self.on_clipboard_msg(m, &mut fx),
                 BackgroundMsg::ResyncNeeded(_) => {
                     // TBD: live-region policy lives in gorca-doc; resync scheduling in the app actor.
                 }
@@ -774,8 +938,14 @@ impl Reader {
             },
             ReaderMsg::Mode(m) => self.on_mode(m, &mut fx),
             ReaderMsg::Review(m) => self.on_review(m, &mut fx),
-            ReaderMsg::Text(m) => self.on_text(m, &mut fx),
+            ReaderMsg::Text(m) => {
+                if let Some(m) = self.review_text_msg(m, &mut fx) {
+                    self.on_text(m, &mut fx);
+                }
+            }
             ReaderMsg::Doc(n) => self.on_doc(n, &mut fx),
+            ReaderMsg::ChooserPage(p) => self.on_chooser_page(p, &mut fx),
+            ReaderMsg::Find(d) => self.find_on_done(d, &mut fx),
             ReaderMsg::Timer => {
                 // N1: the timer may fire for another subsystem's deadline. What is not due yet
                 // is armed again, so no pending deadline is ever lost.
@@ -789,18 +959,53 @@ impl Reader {
                 self.pointer_timer(now, &mut fx);
                 self.review_timer(now, &mut fx);
                 self.web_timer(now, &mut fx);
+                self.vact_timer(now, &mut fx);
                 self.text_timer(&mut fx);
                 self.focus_backoff_timer(now, &mut fx);
                 self.name_retry_timer(now, &mut fx);
                 self.window_timer(&mut fx);
                 self.notice_timer(&mut fx);
                 self.level_timer(&mut fx);
+                self.clipboard_timer(now, &mut fx);
+                self.input_profile_timer(&mut fx);
             }
         }
+        self.review_text_after(now, &mut fx);
         self.text_after(&mut fx);
         self.profiles_after(&mut fx);
+        // ADR-0032 IP-3: the user input profiles follow the focus, the map, the mode and the
+        // settings (UP-4). A modal UI owns the grabs while it is open.
+        self.input_profile_after(&mut fx);
+        // ADR-0032: the keys an add-on released follow the policy, the settings, the mode and the
+        // focus. Whatever the message was (a settings reload, a focus or mode change, a mirror
+        // change, a timer), the grab set is brought in line with the active pass set before the
+        // effects leave; one integer test while no policy exists. A key is skipped: the hot
+        // path has its own sync after the command it ran.
+        if !is_key {
+            self.web_sync_pass_grabs(&mut fx);
+            // The active set changed while this message was handled (a focus move, usually): its
+            // grab set leaves before the utterance of the same message.
+            if pass_changes != self.web.as_ref().map(|b| b.pass.changes) {
+                crate::browse::passkeys::grab_set_before_speech(&mut fx);
+            }
+        }
+        if self.cmd.text_runtime_dirty {
+            self.rebuild_text_runtime();
+        }
+        if self.batch_depth == 0 {
+            self.flush_chooser_pending(&mut fx);
+        }
         self.remember_spoken(is_key, &fx);
         self.after_message(record, &mut fx);
+        // Cue dispatch is gated centrally (SF-1): `sounds.enabled = false` and safe mode drop
+        // every producer's cue, direct ones included, and the runtime applies the same gate plus
+        // the audible-sink check when dispatching. One Reader step carries at most one cue,
+        // chosen by the documented precedence (ADR-0017 AC1/CU-8).
+        if !self.cmd.effective.sounds.enabled || self.safe_mode_active() {
+            fx.retain(|e| !matches!(e, ReaderEffect::Cue(_)));
+        } else {
+            crate::feedback::coalesce_cues(&mut fx);
+        }
         fx
     }
 }
@@ -810,7 +1015,8 @@ mod tests {
     use super::*;
     use gorca_input_api::{CmdId, KeyClass, KeyEvent, Modifiers, PressKind};
     use gorca_mirror::{MirrorWriter, mirror};
-    use gorca_model::{ConnectorId, Freshness, LocalId, Role, SnapshotBatch, StateSet};
+    use gorca_model::sem::SemEntry;
+    use gorca_model::{ChildList, ConnectorId, Freshness, LocalId, Role, SnapshotBatch, StateSet};
     use std::time::Duration;
 
     fn app() -> AppId {
@@ -873,6 +1079,7 @@ mod tests {
                         .join(" "),
                 ),
                 ReaderEffect::Cue(_)
+                | ReaderEffect::PreviewVoice { .. }
                 | ReaderEffect::Fetch { .. }
                 | ReaderEffect::Demand { .. }
                 | ReaderEffect::FocusSettled { .. }
@@ -883,6 +1090,7 @@ mod tests {
                 | ReaderEffect::PointerAt(_)
                 | ReaderEffect::SpeechCtl(_)
                 | ReaderEffect::Config(_)
+                | ReaderEffect::Daemon(_)
                 | ReaderEffect::ReviewNav { .. }
                 | ReaderEffect::ReviewBuild(_)
                 | ReaderEffect::ReviewRevalidate { .. }
@@ -890,6 +1098,7 @@ mod tests {
                 | ReaderEffect::ReviewAct { .. }
                 | ReaderEffect::Web(_)
                 | ReaderEffect::Desktop(_)
+                | ReaderEffect::Clipboard(_)
                 | ReaderEffect::TextFetch { .. }
                 | ReaderEffect::SayAllChunk { .. } => None,
             })
@@ -1038,6 +1247,169 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    /// A list (key 1) with the given children (`(key, role, name)`, in order) in the mirror.
+    fn list_fixture(children: &[(u64, Role, &str)]) -> Fixture {
+        let mut f = fixture();
+        let mut list = (*snap(1, Role::List, "Letters")).clone();
+        list.set_children(ChildList::Known(
+            children.iter().map(|(k, _, _)| key(*k)).collect(),
+        ));
+        let mut nodes = vec![Arc::new(list)];
+        for (k, role, name) in children {
+            nodes.push(Arc::new(
+                (*snap(*k, *role, name)).clone().with_parent(Some(key(1))),
+            ));
+        }
+        f.writer.apply(
+            SnapshotBatch {
+                nodes,
+                ..Default::default()
+            },
+            gorca_mirror::ApplyOrigin::Push,
+        );
+        f
+    }
+
+    fn focus_words(f: &mut Fixture, node: u64) -> Vec<String> {
+        let fx = f.reader.handle(
+            ReaderMsg::Focus(FocusLaneMsg::FocusChanged { node: key(node) }),
+            Instant::now(),
+        );
+        spoken(&fx)
+    }
+
+    /// Replace item 11 of a two-item list by one that carries a declared position.
+    fn declare_position(f: &mut Fixture, pos: u32, size: u32, src: gorca_model::sem::PosSrc) {
+        let mut item = (*snap(11, Role::ListItem, "Beta"))
+            .clone()
+            .with_parent(Some(key(1)));
+        let mut entry = SemEntry {
+            name: Some(Arc::from("Beta")),
+            ..SemEntry::default()
+        };
+        entry.sem.role = gorca_model::sem::SemRole::ListItem;
+        entry.sem.pos = Some(gorca_model::sem::SetPos {
+            pos,
+            size: std::num::NonZeroU32::new(size),
+            src,
+        });
+        item.sem_mut().entry = Some(Arc::new(entry));
+        f.writer.apply(
+            SnapshotBatch {
+                nodes: vec![Arc::new(item)],
+                ..Default::default()
+            },
+            gorca_mirror::ApplyOrigin::Push,
+        );
+    }
+
+    #[test]
+    fn a_focused_list_item_says_its_position_last_and_counts_only_items() {
+        // ADR-0030 Q-1: positions are on in focus mode. A separator between the items is crossed,
+        // not counted (the old where-am-I counted every child).
+        let mut f = list_fixture(&[
+            (10, Role::ListItem, "Alpha"),
+            (20, Role::Separator, ""),
+            (11, Role::ListItem, "Beta"),
+            (12, Role::ListItem, "Gamma"),
+        ]);
+        assert_eq!(focus_words(&mut f, 11), ["Beta list item 2 of 3"]);
+        // A second focus right after is held back by the rapid-focus guard: ask a fresh reader.
+        let mut g = list_fixture(&[
+            (10, Role::ListItem, "Alpha"),
+            (20, Role::Separator, ""),
+            (11, Role::ListItem, "Beta"),
+            (12, Role::ListItem, "Gamma"),
+        ]);
+        assert_eq!(focus_words(&mut g, 12), ["Gamma list item 3 of 3"]);
+    }
+
+    #[test]
+    fn report_position_off_says_no_position_and_always_still_says_it_on_focus() {
+        let mut f = list_fixture(&[(10, Role::ListItem, "Alpha"), (11, Role::ListItem, "Beta")]);
+        Arc::make_mut(&mut f.reader.cmd.effective).report.position =
+            gorca_config::PositionReport::Off;
+        assert_eq!(focus_words(&mut f, 11), ["Beta list item"]);
+        let mut f = list_fixture(&[(10, Role::ListItem, "Alpha"), (11, Role::ListItem, "Beta")]);
+        Arc::make_mut(&mut f.reader.cmd.effective).report.position =
+            gorca_config::PositionReport::Always;
+        assert_eq!(focus_words(&mut f, 11), ["Beta list item 2 of 2"]);
+    }
+
+    #[test]
+    fn a_declared_position_is_said_as_the_source_gave_it() {
+        // GTK4 exports posinset/setsize: the source's numbers win over the rendered children.
+        let mut f = list_fixture(&[(10, Role::ListItem, "Alpha"), (11, Role::ListItem, "Beta")]);
+        declare_position(&mut f, 7, 30, gorca_model::sem::PosSrc::Engine);
+        assert_eq!(focus_words(&mut f, 11), ["Beta list item 7 of 30"]);
+    }
+
+    #[test]
+    fn a_declared_position_without_a_size_says_item_only() {
+        let mut f = list_fixture(&[(10, Role::ListItem, "Alpha"), (11, Role::ListItem, "Beta")]);
+        declare_position(&mut f, 1003, 0, gorca_model::sem::PosSrc::Author);
+        assert_eq!(focus_words(&mut f, 11), ["Beta list item item 1003"]);
+    }
+
+    #[test]
+    fn browse_items_carry_the_position_only_when_report_position_is_always() {
+        use crate::browse::present::Item;
+        let items = vec![
+            Item::ListCount("list with 2 items".to_owned()),
+            Item::Text("One".to_owned()),
+            Item::Position("1 of 2".to_owned()),
+        ];
+        let mut f = fixture();
+        let texts = |v: &[Item]| v.iter().map(|i| i.text().to_owned()).collect::<Vec<_>>();
+        // Default (focus): browse mode says no position (ADR-0030 Q-3).
+        assert_eq!(
+            texts(&f.reader.report_items(&items)),
+            ["list with 2 items", "One"]
+        );
+        Arc::make_mut(&mut f.reader.cmd.effective).report.position =
+            gorca_config::PositionReport::Always;
+        assert_eq!(
+            texts(&f.reader.report_items(&items)),
+            ["list with 2 items", "One", "1 of 2"]
+        );
+        // The count switch is independent.
+        Arc::make_mut(&mut f.reader.cmd.effective)
+            .report
+            .list_item_count = false;
+        assert_eq!(
+            texts(&f.reader.report_items(&items)),
+            ["list", "One", "1 of 2"]
+        );
+    }
+
+    #[test]
+    fn a_long_native_list_is_counted_by_its_child_list_with_no_silent_cutoff() {
+        // ADR-0030 section 2.4: a known child list of a list is whole, whatever its length.
+        let rows: Vec<(u64, Role, String)> = (0..300u64)
+            .map(|i| (10 + i, Role::ListItem, format!("Row {i}")))
+            .collect();
+        let refs: Vec<(u64, Role, &str)> =
+            rows.iter().map(|(k, r, n)| (*k, *r, n.as_str())).collect();
+        let mut f = list_fixture(&refs);
+        assert_eq!(
+            focus_words(&mut f, 10 + 149),
+            ["Row 149 list item 150 of 300"]
+        );
+    }
+
+    #[test]
+    fn a_button_has_no_position() {
+        let mut f = fixture();
+        f.writer.apply(
+            SnapshotBatch {
+                nodes: vec![snap(1, Role::Button, "OK")],
+                ..Default::default()
+            },
+            gorca_mirror::ApplyOrigin::Push,
+        );
+        assert_eq!(focus_words(&mut f, 1), ["OK button"]);
     }
 
     #[test]
@@ -2129,6 +2501,8 @@ mod tests {
                 ReaderMsg::Background(_) => "background",
                 ReaderMsg::Mode(_) => "mode",
                 ReaderMsg::Control(_) => "control",
+                ReaderMsg::ChooserPage(_) => "chooser",
+                ReaderMsg::Find(_) => "find",
                 ReaderMsg::Review(_) => "review",
                 ReaderMsg::Text(_) => "text",
                 ReaderMsg::Doc(_) => "doc",
@@ -2161,7 +2535,7 @@ mod tests {
     fn effects_of(fx: &ReaderEffects) -> Vec<&'static str> {
         fx.iter()
             .map(|e| match e {
-                ReaderEffect::Speak(_) => "speak",
+                ReaderEffect::Speak(_) | ReaderEffect::PreviewVoice { .. } => "speak",
                 ReaderEffect::Fetch {
                     kind: FetchKind::Focus,
                     ..
@@ -2191,6 +2565,7 @@ mod tests {
                 ReaderEffect::PointerAt(_) => "pointer-at",
                 ReaderEffect::SpeechCtl(_) => "ctl",
                 ReaderEffect::Config(_) => "config",
+                ReaderEffect::Daemon(_) => "daemon",
                 ReaderEffect::ReviewNav { .. } => "review-nav",
                 ReaderEffect::ReviewBuild(_) => "review-build",
                 ReaderEffect::ReviewRevalidate { .. } => "review-revalidate",
@@ -2198,6 +2573,7 @@ mod tests {
                 ReaderEffect::ReviewAct { .. } => "review-act",
                 ReaderEffect::Web(_) => "web",
                 ReaderEffect::Desktop(_) => "desktop",
+                ReaderEffect::Clipboard(_) => "clipboard",
                 ReaderEffect::Cue(_) => "cue",
                 ReaderEffect::TextFetch { .. } => "text-fetch",
                 ReaderEffect::SayAllChunk { .. } => "say-all-chunk",
@@ -2209,6 +2585,7 @@ mod tests {
         fx.iter()
             .find_map(|e| match e {
                 ReaderEffect::Speak(s) => Some(s.utterance.clone()),
+                ReaderEffect::PreviewVoice { intent, .. } => Some(intent.utterance.clone()),
                 ReaderEffect::Cue(_)
                 | ReaderEffect::Fetch { .. }
                 | ReaderEffect::Demand { .. }
@@ -2220,6 +2597,7 @@ mod tests {
                 | ReaderEffect::PointerAt(_)
                 | ReaderEffect::SpeechCtl(_)
                 | ReaderEffect::Config(_)
+                | ReaderEffect::Daemon(_)
                 | ReaderEffect::ReviewNav { .. }
                 | ReaderEffect::ReviewBuild(_)
                 | ReaderEffect::ReviewRevalidate { .. }
@@ -2227,6 +2605,7 @@ mod tests {
                 | ReaderEffect::ReviewAct { .. }
                 | ReaderEffect::Web(_)
                 | ReaderEffect::Desktop(_)
+                | ReaderEffect::Clipboard(_)
                 | ReaderEffect::TextFetch { .. }
                 | ReaderEffect::SayAllChunk { .. } => None,
             })
@@ -3145,5 +3524,188 @@ mod tests {
             fx
         };
         assert_eq!(spoken(&fx).len(), 1, "{:?}", effects_of(&fx));
+    }
+
+    /// A focused progress bar reports its fused value changes through the progress tracker
+    /// (ADR-0017 CU-7): one report per second, unchanged and invalid values silent, tone/none
+    /// or speech+cue per `report.progress`.
+    #[test]
+    fn a_focused_progress_bar_reports_value_changes_with_the_one_second_limit() {
+        use gorca_config::ProgressReport;
+        use gorca_model::Value;
+        use gorca_output_api::{CueCaps, CueError, CueId, CueSink};
+
+        struct Audible;
+        impl CueSink for Audible {
+            fn caps(&self) -> CueCaps {
+                CueCaps {
+                    overlaps_speech: false,
+                    audible: true,
+                }
+            }
+            fn play(&self, _cue: CueId) -> Result<(), CueError> {
+                Ok(())
+            }
+        }
+
+        fn cues_of(fx: &ReaderEffects) -> Vec<CueId> {
+            fx.iter()
+                .filter_map(|e| match e {
+                    ReaderEffect::Cue(c) => Some(*c),
+                    ReaderEffect::Speak(_)
+                    | ReaderEffect::PreviewVoice { .. }
+                    | ReaderEffect::Fetch { .. }
+                    | ReaderEffect::Demand { .. }
+                    | ReaderEffect::FocusSettled { .. }
+                    | ReaderEffect::QueryActiveWindowFocus
+                    | ReaderEffect::ArmTimer(_)
+                    | ReaderEffect::SetGrabSet(_)
+                    | ReaderEffect::Pointer(_)
+                    | ReaderEffect::PointerAt(_)
+                    | ReaderEffect::SpeechCtl(_)
+                    | ReaderEffect::Config(_)
+                    | ReaderEffect::Daemon(_)
+                    | ReaderEffect::ReviewNav { .. }
+                    | ReaderEffect::ReviewBuild(_)
+                    | ReaderEffect::ReviewRevalidate { .. }
+                    | ReaderEffect::ReviewStatusBar { .. }
+                    | ReaderEffect::ReviewAct { .. }
+                    | ReaderEffect::Web(_)
+                    | ReaderEffect::Desktop(_)
+                    | ReaderEffect::Clipboard(_)
+                    | ReaderEffect::TextFetch { .. }
+                    | ReaderEffect::SayAllChunk { .. } => None,
+                })
+                .collect()
+        }
+        let bar = |value: Option<Value>| -> Arc<NodeSnapshot> {
+            let mut s = (*snap(1, Role::ProgressBar, "Progress")).clone();
+            s.set_test_states(StateSet::FOCUSED);
+            Arc::new(s.with_value(value))
+        };
+        let range = |p: f64| Value::Range {
+            current: p,
+            min: 0.0,
+            max: 100.0,
+        };
+
+        // Tone only.
+        let mut f = fixture();
+        f.reader.cues = crate::feedback::CueSlot(Some(Arc::new(Audible)));
+        f.reader.cmd.file.report.progress = ProgressReport::Tone;
+        f.reader.cmd.republish();
+        let t0 = Instant::now();
+        focus_on(&mut f, 1, t0);
+        f.writer.apply(
+            SnapshotBatch {
+                nodes: vec![bar(Some(range(10.0)))],
+                ..Default::default()
+            },
+            gorca_mirror::ApplyOrigin::Push,
+        );
+        let fx = f
+            .reader
+            .handle(reply(&f, 1, FetchKind::Focus, bar(Some(range(10.0)))), t0);
+        assert!(cues_of(&fx).is_empty(), "initial focus is not a change");
+
+        // 20% ten milliseconds later: one tone, no speech.
+        let fx = f.reader.handle(
+            reply(&f, 1, FetchKind::StateChange, bar(Some(range(20.0)))),
+            t0 + Duration::from_millis(10),
+        );
+        assert!(spoken(&fx).is_empty(), "{:?}", spoken(&fx));
+        assert_eq!(cues_of(&fx), [CueId::ProgressTick(2)]);
+
+        // 30% inside the one-second window: suppressed.
+        let fx = f.reader.handle(
+            reply(&f, 1, FetchKind::StateChange, bar(Some(range(30.0)))),
+            t0 + Duration::from_millis(300),
+        );
+        assert!(cues_of(&fx).is_empty(), "{fx:?}");
+        // Same 30% after the window: still nothing (the value did not change).
+        let fx = f.reader.handle(
+            reply(&f, 1, FetchKind::StateChange, bar(Some(range(30.0)))),
+            t0 + Duration::from_millis(1600),
+        );
+        assert!(cues_of(&fx).is_empty(), "{fx:?}");
+        // 40% after the window: reports.
+        let fx = f.reader.handle(
+            reply(&f, 1, FetchKind::StateChange, bar(Some(range(40.0)))),
+            t0 + Duration::from_millis(1700),
+        );
+        assert_eq!(cues_of(&fx), [CueId::ProgressTick(4)]);
+        // A text value with a leading percent parses too.
+        let fx = f.reader.handle(
+            reply(
+                &f,
+                1,
+                FetchKind::StateChange,
+                bar(Some(Value::Text(Arc::from("64%")))),
+            ),
+            t0 + Duration::from_millis(2800),
+        );
+        assert_eq!(cues_of(&fx), [CueId::ProgressTick(6)]);
+        // Indeterminate text is ignored and clears the node.
+        let fx = f.reader.handle(
+            reply(
+                &f,
+                1,
+                FetchKind::StateChange,
+                bar(Some(Value::Text(Arc::from("indeterminate")))),
+            ),
+            t0 + Duration::from_millis(3900),
+        );
+        assert!(cues_of(&fx).is_empty(), "{fx:?}");
+
+        // Speech + tone: the localized percentage first, the tone after it.
+        let mut f = fixture();
+        f.reader.cues = crate::feedback::CueSlot(Some(Arc::new(Audible)));
+        f.reader.cmd.file.report.progress = ProgressReport::Both;
+        f.reader.cmd.republish();
+        let t0 = Instant::now();
+        focus_on(&mut f, 1, t0);
+        f.writer.apply(
+            SnapshotBatch {
+                nodes: vec![bar(Some(range(10.0)))],
+                ..Default::default()
+            },
+            gorca_mirror::ApplyOrigin::Push,
+        );
+        f.reader
+            .handle(reply(&f, 1, FetchKind::Focus, bar(Some(range(10.0)))), t0);
+        let fx = f.reader.handle(
+            reply(&f, 1, FetchKind::StateChange, bar(Some(range(25.0)))),
+            t0 + Duration::from_millis(10),
+        );
+        assert_eq!(spoken(&fx), ["25 percent"]);
+        assert_eq!(cues_of(&fx), [CueId::ProgressTick(2)]);
+        let s = fx
+            .iter()
+            .position(|e| matches!(e, ReaderEffect::Speak(_)))
+            .expect("speech");
+        let c = fx
+            .iter()
+            .position(|e| matches!(e, ReaderEffect::Cue(_)))
+            .expect("cue");
+        assert!(s < c, "the tone follows the speech");
+
+        // Off: the generic value change speech remains and no progress cue is emitted.
+        let mut f = fixture();
+        let t0 = Instant::now();
+        focus_on(&mut f, 1, t0);
+        f.writer.apply(
+            SnapshotBatch {
+                nodes: vec![bar(Some(range(10.0)))],
+                ..Default::default()
+            },
+            gorca_mirror::ApplyOrigin::Push,
+        );
+        f.reader
+            .handle(reply(&f, 1, FetchKind::Focus, bar(Some(range(10.0)))), t0);
+        let fx = f.reader.handle(
+            reply(&f, 1, FetchKind::StateChange, bar(Some(range(25.0)))),
+            t0 + Duration::from_millis(10),
+        );
+        assert!(cues_of(&fx).is_empty(), "{fx:?}");
     }
 }

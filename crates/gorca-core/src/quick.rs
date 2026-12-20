@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use gorca_input_api::{KeyClass, KeyIntent, Modifiers, PressKind};
 use gorca_model::{AppId, Epoch, SegmentKind, UttId, Utterance};
+use gorca_output_api::CueId;
 use gorca_rt::BoxFuture;
 use gorca_speech::{Lang, SymbolTable};
 use smallvec::SmallVec;
@@ -79,9 +80,17 @@ pub(crate) enum HistoryStep {
 
 /// The last [`HISTORY_CAP`] spoken utterances, newest last, with a review cursor. Typed text
 /// and secrets never get in (`Reader::after_message`).
+#[derive(Debug)]
+struct StoredUtterance {
+    utterance: Utterance,
+    /// A secret utterance is kept only as the placeholder for history review; the chooser list
+    /// excludes it entirely (ADR-0034 §2.3).
+    sensitive: bool,
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct SpeechHistory {
-    items: VecDeque<Utterance>,
+    items: VecDeque<StoredUtterance>,
     /// Steps back from the newest item, `None` while the user is not reviewing.
     cursor: Option<usize>,
 }
@@ -100,11 +109,32 @@ impl SpeechHistory {
     }
 
     pub(crate) fn push(&mut self, u: Utterance) {
+        self.push_stored(u, false);
+    }
+
+    pub(crate) fn push_secret(&mut self, u: Utterance) {
+        self.push_stored(u, true);
+    }
+
+    fn push_stored(&mut self, u: Utterance, sensitive: bool) {
         if self.items.len() == HISTORY_CAP {
             self.items.pop_front();
         }
-        self.items.push_back(u);
+        self.items.push_back(StoredUtterance {
+            utterance: u,
+            sensitive,
+        });
         self.cursor = None;
+    }
+
+    /// Utterances the chooser list offers, newest last: sensitive placeholders are left out
+    /// (typing and key echo never reach the ring).
+    pub(crate) fn chooser_entries(&self) -> Vec<Utterance> {
+        self.items
+            .iter()
+            .filter(|s| !s.sensitive)
+            .map(|s| s.utterance.clone())
+            .collect()
     }
 
     /// Step to the previous (older) or next (newer) item. The first step back speaks the newest.
@@ -122,7 +152,7 @@ impl SpeechHistory {
         };
         self.cursor = Some(next);
         match self.items.get(n - 1 - next) {
-            Some(u) => HistoryStep::Item(u.clone()),
+            Some(stored) => HistoryStep::Item(stored.utterance.clone()),
             None => HistoryStep::Empty,
         }
     }
@@ -264,7 +294,9 @@ impl Reader {
             if on { M::LockOn } else { M::LockOff },
             &[("key", t_in(lang, key.word()).into())],
         );
-        self.say(&text, fx);
+        let mode = self.cmd.effective.sounds.lock_keys;
+        let cue = if on { CueId::LockOn } else { CueId::LockOff };
+        self.emit_sound(mode, cue, &text, false, fx);
     }
 
     // ---- speech history -------------------------------------------------------------------
@@ -311,7 +343,7 @@ impl Reader {
     /// `input.sleep_toggle`.
     pub(crate) fn sleep_toggle(&mut self, fx: &mut ReaderEffects) {
         let Some(node) = self.current_node() else {
-            self.say(t_in(lang(self), M::NoFocus), fx);
+            self.say_error(t_in(lang(self), M::NoFocus), fx);
             return;
         };
         let q = &mut self.cmd.quick;
@@ -350,12 +382,36 @@ impl Reader {
     /// left is recorded in the speech history. Key echo, typing echo, the history commands'
     /// own output and secrets are not recorded.
     pub(crate) fn after_message(&mut self, record: bool, fx: &mut ReaderEffects) {
+        use crate::viewer::{Privacy, verdict};
         let skip = std::mem::take(&mut self.cmd.quick.no_history) || !record;
         let echo = std::mem::take(&mut self.cmd.quick.echo_ids);
+        // Anything said while a password field or a terminal secret prompt is in hand, and
+        // anything marked sensitive, stays off the speech viewer; key/typing echo too. The
+        // verdict is taken before any early return so a viewer never misses a private id.
+        let secret = self.text.sensitive_utt;
+        let in_secret =
+            self.term_secret_held() || self.text.caret.tracked().is_some_and(|t| t.kind.secret);
+        for e in fx.iter() {
+            let marked = if let ReaderEffect::Speak(s) = e {
+                Some((s.utterance.id, s.utterance.segments.is_empty()))
+            } else if let ReaderEffect::PreviewVoice { intent, .. } = e {
+                Some((intent.utterance.id, intent.utterance.segments.is_empty()))
+            } else {
+                None
+            };
+            let Some((id, empty)) = marked else { continue };
+            if verdict(&echo, in_secret, secret, id, empty) != Privacy::Normal {
+                self.cmd.viewer_gate.mark(id);
+            }
+        }
+        for id in &echo {
+            self.cmd.viewer_gate.mark(*id);
+        }
         if self.sleeping_now() {
             let pass = self.cmd.quick.sleep_pass;
             fx.retain(|e| match e {
                 ReaderEffect::Speak(s) => Some(s.utterance.id) == pass,
+                ReaderEffect::PreviewVoice { intent, .. } => Some(intent.utterance.id) == pass,
                 ReaderEffect::SayAllChunk { .. } => false,
                 ReaderEffect::Cue(_)
                 | ReaderEffect::Fetch { .. }
@@ -368,6 +424,7 @@ impl Reader {
                 | ReaderEffect::PointerAt(_)
                 | ReaderEffect::SpeechCtl(_)
                 | ReaderEffect::Config(_)
+                | ReaderEffect::Daemon(_)
                 | ReaderEffect::ReviewNav { .. }
                 | ReaderEffect::ReviewBuild(_)
                 | ReaderEffect::ReviewRevalidate { .. }
@@ -375,6 +432,7 @@ impl Reader {
                 | ReaderEffect::ReviewAct { .. }
                 | ReaderEffect::Web(_)
                 | ReaderEffect::Desktop(_)
+                | ReaderEffect::Clipboard(_)
                 | ReaderEffect::TextFetch { .. } => true,
             });
         }
@@ -384,27 +442,29 @@ impl Reader {
         }
         // Anything said while a password field or a terminal secret prompt is in hand, and
         // anything marked sensitive, is kept as a placeholder, never as its text.
-        let secret = self.text.sensitive_utt;
-        let in_secret =
-            self.term_secret_held() || self.text.caret.tracked().is_some_and(|t| t.kind.secret);
         for e in fx.iter() {
             let ReaderEffect::Speak(s) = e else { continue };
             let id = s.utterance.id;
-            if echo.contains(&id) || s.utterance.segments.is_empty() {
-                continue;
-            }
-            if in_secret || secret == Some(id) {
-                let mut u = s.utterance.clone();
-                let word = t_in(lang(self), M::HistorySecret);
-                u.segments.clear();
-                u.segments.push(gorca_model::Segment::new(
-                    Arc::from(word),
-                    SegmentKind::Said,
-                ));
-                u.lang = None;
-                self.cmd.quick.history.push(u);
-            } else {
-                self.cmd.quick.history.push(s.utterance.clone());
+            match verdict(
+                &echo,
+                in_secret,
+                secret,
+                id,
+                s.utterance.segments.is_empty(),
+            ) {
+                Privacy::Echo => {}
+                Privacy::Secret => {
+                    let mut u = s.utterance.clone();
+                    let word = t_in(lang(self), M::HistorySecret);
+                    u.segments.clear();
+                    u.segments.push(gorca_model::Segment::new(
+                        Arc::from(word),
+                        SegmentKind::Said,
+                    ));
+                    u.lang = None;
+                    self.cmd.quick.history.push_secret(u);
+                }
+                Privacy::Normal => self.cmd.quick.history.push(s.utterance.clone()),
             }
         }
     }

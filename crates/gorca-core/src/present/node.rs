@@ -123,19 +123,54 @@ impl Reader {
         Arc::new(c)
     }
 
+    /// True when the node (or the host ancestor carrying its actions) has at least one
+    /// virtual action available under the runtime capability gate (ADR-0028 §2.2, MF-16).
+    pub(crate) fn node_has_vacts(&self, key: NodeKey) -> bool {
+        let avail = self.vact_avail();
+        if !avail.enabled {
+            return false;
+        }
+        let Some(b) = self.web.as_ref() else {
+            return false;
+        };
+        let Some((doc, id)) = b.join.get(key) else {
+            return false;
+        };
+        let Some(h) = b.docs.get(doc) else {
+            return false;
+        };
+        h.read
+            .with(|d| crate::vact::node_has_available_vacts(d, id, avail))
+    }
+
     pub(crate) fn compose_ctx(
         &self,
         key: NodeKey,
         may_refine: bool,
         skip_selected: bool,
     ) -> ComposeCtx {
+        let r = &self.cmd.effective.report;
+        let mut bits = match r.actions_hint {
+            gorca_config::ActionsHint::Word => 0u32,
+            gorca_config::ActionsHint::Cue => 1,
+            gorca_config::ActionsHint::Off => 2,
+        };
+        if !r.virtual_buttons {
+            bits |= 1 << 2;
+        }
+        bits |= match r.destructive_warning {
+            gorca_config::DestructiveWarning::Full => 0,
+            gorca_config::DestructiveWarning::Brief => 1,
+            gorca_config::DestructiveWarning::Cue => 2,
+        } << 3;
         ComposeCtx {
-            flags: ReportFlags::default(),
+            flags: ReportFlags(bits),
             may_refine,
             web: self.node_is_web(key),
             skip_selected,
             hedge_inferred: self.cmd.effective.browse.hedge_inferred,
             lang: gorca_i18n::language(),
+            has_actions: self.node_has_vacts(key),
         }
     }
 
@@ -144,6 +179,7 @@ impl Reader {
             description_pause: self.cmd.effective.browse.description_pause,
             lang: gorca_i18n::language(),
             ext: no_ext(),
+            lang_tags: None,
         }
     }
 
@@ -222,6 +258,16 @@ impl Reader {
             }
         }
         apply_edits(&mut ir, &edits);
+        // The position is the last field (ADR-0030 section 2.5): a fast listener's next key cuts
+        // it off. Only a focus says it, and only when the user keeps `report.position` on.
+        if ctx == PresentContext::Focus
+            && !silent
+            && !ir.flags.contains(gorca_present::ir::IrFlags::SECRET)
+            && self.cmd.effective.report.position != gorca_config::PositionReport::Off
+            && let Some(f) = self.position_of(snap).and_then(|a| a.field())
+        {
+            ir.fields.push(f);
+        }
         ir.may_refine = may_refine;
         // `explain` lists the origins of what is spoken: the IR after the extension and policy.
         *self
@@ -275,7 +321,9 @@ impl Reader {
             .web_entry(snap.key())
             .unwrap_or_else(|| self.fused_entry(snap));
         let cctx = self.compose_ctx(snap.key(), false, false);
-        words_of(&entry, snap, cctx, self.render_opts())
+        let mut w = words_of(&entry, snap, cctx, self.render_opts());
+        w.pos = self.position_of(snap);
+        w
     }
 
     /// The words of every node of `chain`.
@@ -314,7 +362,7 @@ impl Reader {
     fn segments_of<A: smallvec::Array<Item = Segment>>(&self, ir: &PresIr) -> SmallVec<A> {
         render(ir, self.render_opts())
             .iter()
-            .map(|t| Segment::new(Arc::from(t.text.as_str()), t.kind))
+            .map(|t| Segment::new(Arc::from(t.text.as_str()), t.kind).with_lang(t.lang.as_deref()))
             .collect()
     }
 
@@ -367,7 +415,7 @@ impl Reader {
     ) -> gorca_model::Utterance {
         let segments: SmallVec<[Segment; 4]> = render(ir, self.render_opts())
             .iter()
-            .map(|t| Segment::new(Arc::from(t.text.as_str()), t.kind))
+            .map(|t| Segment::new(Arc::from(t.text.as_str()), t.kind).with_lang(t.lang.as_deref()))
             .collect();
         gorca_model::Utterance {
             id,
@@ -633,6 +681,7 @@ mod secret_tests {
             skip_selected: false,
             hedge_inferred: false,
             lang: gorca_i18n::Lang::En,
+            has_actions: false,
         }
     }
 

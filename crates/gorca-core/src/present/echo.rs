@@ -69,13 +69,13 @@ pub fn key_echo_is_action(text: &str) -> bool {
 pub fn key_echo_spoken(
     text: &str,
     v: &gorca_speech::Verbalizer,
-    o: gorca_speech::VerbalizeOpts,
+    o: &gorca_speech::VerbalizeOpts,
 ) -> String {
     if text == ECHO_SPACE {
-        return v.unit(" ", gorca_speech::How::Char, &o);
+        return v.unit(" ", gorca_speech::How::Char, o);
     }
     if !key_echo_is_action(text) {
-        return v.unit(text, gorca_speech::How::Char, &o);
+        return v.unit(text, gorca_speech::How::Char, o);
     }
     let named = match text {
         "enter" => Some(M::EchoEnter),
@@ -86,10 +86,10 @@ pub fn key_echo_spoken(
         _ => None,
     };
     if let Some(id) = named {
-        return gorca_i18n::t_in(o.lang, id).to_owned();
+        return gorca_i18n::t_in(o.lang.catalog, id).to_owned();
     }
     if let Some(n) = text.strip_prefix("f ") {
-        return gorca_i18n::tf_in(o.lang, M::EchoF, &[("n", n.into())]);
+        return gorca_i18n::tf_in(o.lang.catalog, M::EchoF, &[("n", n.into())]);
     }
     text.to_owned()
 }

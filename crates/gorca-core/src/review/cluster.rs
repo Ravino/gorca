@@ -16,7 +16,7 @@ use smallvec::SmallVec;
 
 use super::model::{
     Completeness, Line, LineModel, LineSource, NodeCheck, ReviewLimits, TruncWhy, Zone, ZoneKind,
-    next_model_id,
+    ZoneTarget, next_model_id,
 };
 use super::objnav::{PresClass, class_of_snapshot};
 use super::validity::snapshot_hash;
@@ -183,7 +183,7 @@ fn object_zone(n: &BuildNode, surface: Option<Rect>) -> Option<Zone> {
         return None;
     }
     Some(Zone {
-        node: s.key(),
+        node: ZoneTarget::Node(s.key()),
         kind: ZoneKind::Object,
         text: Arc::from(zone::join_tokens(&tokens)),
         rect: placed(s.bounds(), surface),
@@ -230,7 +230,7 @@ fn text_zones(n: &BuildNode, surface: Option<Rect>) -> Vec<Zone> {
                 continue;
             }
             out.push(Zone {
-                node: s.key(),
+                node: ZoneTarget::Node(s.key()),
                 kind: ZoneKind::Text {
                     src: start..start.saturating_add(len),
                 },
@@ -419,7 +419,7 @@ fn cluster(zones: &[Zone], fallback: bool) -> Vec<Vec<usize>> {
     }
     // Monotone envelope per node: the text zones of one node never move upward (CL-3).
     let mut env: Vec<Option<i64>> = vec![None; zones.len()];
-    let mut last_y: HashMap<NodeKey, i64> = HashMap::new();
+    let mut last_y: HashMap<ZoneTarget, i64> = HashMap::new();
     for (i, z) in zones.iter().enumerate() {
         if let Some(r) = z.rect {
             let mut y = y_mid(r);
@@ -453,7 +453,7 @@ fn cluster(zones: &[Zone], fallback: bool) -> Vec<Vec<usize>> {
     // their source order (CL-3).
     for line in &mut lines {
         line.sort_by_key(|&i| (zones[i].rect.map_or(0, |r| i64::from(r.x)), i));
-        let mut slots: HashMap<NodeKey, Vec<usize>> = HashMap::new();
+        let mut slots: HashMap<ZoneTarget, Vec<usize>> = HashMap::new();
         for (pos, &i) in line.iter().enumerate() {
             if matches!(zones[i].kind, ZoneKind::Text { .. }) {
                 slots.entry(zones[i].node).or_default().push(pos);
@@ -597,7 +597,7 @@ pub fn build_line_model(input: &BuildInput, limits: &ReviewLimits) -> LineModel 
         });
     }
 
-    let mut by_node: HashMap<NodeKey, SmallVec<[u32; 2]>> = HashMap::new();
+    let mut by_node: HashMap<ZoneTarget, SmallVec<[u32; 2]>> = HashMap::new();
     for (i, z) in out_zones.iter().enumerate() {
         by_node
             .entry(z.node)
@@ -608,7 +608,10 @@ pub fn build_line_model(input: &BuildInput, limits: &ReviewLimits) -> LineModel 
         input.nodes.iter().map(|n| (n.snap.key(), n)).collect();
     let mut checks: Vec<NodeCheck> = by_node
         .keys()
-        .filter_map(|k| {
+        .filter_map(|t| {
+            let ZoneTarget::Node(k) = t else {
+                return None;
+            };
             by_key.get(k).map(|n| NodeCheck {
                 node: *k,
                 hash: snapshot_hash(&n.snap),
@@ -622,6 +625,7 @@ pub fn build_line_model(input: &BuildInput, limits: &ReviewLimits) -> LineModel 
         .iter()
         .filter_map(|n| n.lines.as_ref().map(|l| (n.snap.key(), Arc::clone(l))))
         .collect();
+    let flat_starts = super::model::flat_line_starts(&out_lines);
     LineModel {
         id: next_model_id(),
         app: input.app,
@@ -636,7 +640,9 @@ pub fn build_line_model(input: &BuildInput, limits: &ReviewLimits) -> LineModel 
         built_at: input.built_at,
         completeness,
         clip: clip_of(input.nodes.first().and_then(|n| n.snap.bounds())),
+        mirror_backed: false,
         focus_line: None,
+        flat_starts,
     }
 }
 
@@ -729,7 +735,11 @@ mod tests {
         let m = build_line_model(&input(nodes), &ReviewLimits::default());
         assert!(m.lines.len() >= 2, "{:?}", texts(&m));
         assert!(m.lines.len() <= 10);
-        let mut all: Vec<_> = m.zones.iter().map(|z| z.node.local.0).collect();
+        let mut all: Vec<_> = m
+            .zones
+            .iter()
+            .map(|z| z.node.node().map_or(0, |k| k.local.0))
+            .collect();
         all.sort_unstable();
         assert_eq!(all, (2..12).collect::<Vec<_>>(), "nothing lost");
     }
@@ -1030,7 +1040,7 @@ mod tests {
         };
         assert_eq!(name_strip(Some(own), &[]), Some(own));
         let z = |y: i32| Zone {
-            node: key(9),
+            node: ZoneTarget::Node(key(9)),
             kind: ZoneKind::Object,
             text: Arc::from("x"),
             rect: Some(Rect {

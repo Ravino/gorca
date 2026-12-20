@@ -30,6 +30,7 @@ use gorca_input_api::CmdId;
 use gorca_model::sem::{Group, SemEntry, SemRole};
 use gorca_model::{AppId, AppInfo, NodeEvent, NodeKey, NodeSnapshot, Segment, SegmentKind};
 
+use crate::chooser::{ChooserEffect, ChooserSource};
 use crate::commands::ContextMask;
 use crate::present::PresentContext;
 
@@ -214,6 +215,57 @@ pub trait AppExt: Send + Sync + fmt::Debug {
     fn terminal(&self, _cfg: &TermConfig) -> Option<Box<dyn TermSession>> {
         None
     }
+    /// A notice the Reader read from this application (for example a GNOME Shell banner). The
+    /// extension may keep bounded in-memory history; it must never block or write to disk.
+    fn notice(&self, _n: &NoticeFacts<'_>) {}
+}
+
+/// A notice read the Reader completed (ADR-0034 section 2.3, M15a S-4). The text has already
+/// been through the core's own secrecy rules; an extension applies X-11 before keeping it.
+#[derive(Clone, Copy, Debug)]
+pub struct NoticeFacts<'a> {
+    pub role: SemRole,
+    pub app_name: Option<&'a str>,
+    pub texts: &'a [Arc<str>],
+    pub window: NodeKey,
+}
+
+/// A named chooser source an extension registers at startup (ADR-0034 section 2.9). The factory
+/// is called each time `notifications.list` (or another command) opens the source.
+#[derive(Clone)]
+pub struct ChooserSourceReg {
+    pub name: Arc<str>,
+    pub make: Arc<dyn Fn() -> Box<dyn ChooserSource> + Send + Sync>,
+}
+
+impl fmt::Debug for ChooserSourceReg {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ChooserSourceReg")
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
+}
+
+impl ChooserSourceReg {
+    pub fn new<F>(name: impl Into<Arc<str>>, make: F) -> Self
+    where
+        F: Fn() -> Box<dyn ChooserSource> + Send + Sync + 'static,
+    {
+        Self {
+            name: name.into(),
+            make: Arc::new(make),
+        }
+    }
+}
+
+/// What became of one [`TermSession::step`].
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub enum TermStep {
+    /// The policy ran the input; its actions were appended to `out`.
+    Done,
+    /// The policy's slot was busy, so the input did not run. The session keeps it and delivers
+    /// it before the next input; the Reader wakes the session with a timer.
+    Deferred,
 }
 
 /// One terminal's policy state machine as the Reader drives it (WIT interface `terminal`, Rust
@@ -222,10 +274,15 @@ pub trait AppExt: Send + Sync + fmt::Debug {
 /// the session re-baselines itself (the screen is read again) and answers nothing meanwhile.
 pub trait TermSession: Send + fmt::Debug {
     /// One input at `now` (monotonic milliseconds); actions are appended to `out`.
-    fn step(&mut self, now: Ms, input: TermInput, out: &mut Vec<TermAction>);
+    ///
+    /// A policy must never drop an input silently: when it cannot run it now (a busy slot), it
+    /// keeps the input and answers [`TermStep::Deferred`]. The Reader then arms a retry timer and
+    /// sends [`TermInput::Tick`]; the session delivers what it kept (in order) before the tick.
+    fn step(&mut self, now: Ms, input: TermInput, out: &mut Vec<TermAction>) -> TermStep;
     fn counters(&self) -> TermCounters;
-    /// Did the policy answer the last input? `false` after a fault, a busy or disabled slot: the
-    /// Reader then treats typed keys as possibly secret (fail closed) until it answers again.
+    /// Is the policy behind this session usable? `false` after a fault or a disabled slot: the
+    /// Reader then treats typed keys as possibly secret (fail closed) until it answers again. A
+    /// busy slot is not lost state: the input is deferred, not dropped, and `alive` stays true.
     fn alive(&self) -> bool {
         true
     }
@@ -255,6 +312,8 @@ pub trait ExtSink: Send + Sync + fmt::Debug {
     fn notice(&self, text: String) {
         self.speak(text, false);
     }
+    /// Data effects from an extension chooser action, executed by the Reader: never blocks.
+    fn chooser_effect(&self, _effects: Vec<ChooserEffect>) {}
 }
 
 /// The host's view for the core: which extensions apply to which application.
@@ -267,6 +326,10 @@ pub trait ExtSource: Send + Sync + fmt::Debug {
     fn for_app(&self, app: AppId) -> Option<Arc<dyn AppExt>>;
     /// Handed once by the core before the first `attach`.
     fn set_sink(&self, sink: Arc<dyn ExtSink>);
+    /// Named chooser sources this extension registers at startup (ADR-0034 section 2.9).
+    fn chooser_sources(&self) -> Vec<ChooserSourceReg> {
+        Vec::new()
+    }
 }
 
 /// The Reader's background lane as an [`ExtSink`].
@@ -329,6 +392,14 @@ impl ExtSink for BackgroundSink {
             )),
             interrupt,
         });
+    }
+
+    fn chooser_effect(&self, effects: Vec<ChooserEffect>) {
+        if !effects.is_empty() {
+            let _ = self
+                .tx
+                .try_send(crate::BackgroundMsg::ChooserEffects(effects));
+        }
     }
 }
 

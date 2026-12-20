@@ -93,6 +93,12 @@ impl NodeLabel for NoLabels {
     }
 }
 
+/// Sink for the bounded in-memory presentation ring used by the diagnostics bundle
+/// (ADR-0013 section 2.10). Implementations never block; the Reader hands it short text only.
+pub trait PresentationSink: Send + Sync + std::fmt::Debug {
+    fn record(&self, text: &str, secret: bool);
+}
+
 /// One presented node, captured on the Reader (cheap) and formatted on the writer thread.
 #[derive(Debug)]
 pub struct PresentRecord {
@@ -511,6 +517,28 @@ mod tests {
                 "via_entry {via_entry}: {raw}"
             );
         }
+    }
+
+    #[test]
+    fn x5_forced_secret_snapshot_is_redacted_in_the_presentation_log() {
+        let sink = Sink::default();
+        let key = RedactKey::from_bytes([9; 16]);
+        let log = PresentLog::with_key(sink.clone(), Arc::new(NoLabels), key).unwrap();
+        let s = (*snap(
+            8,
+            Some("x5-name-canary"),
+            Some(Value::Text(Arc::from("x5-value-canary"))),
+        ))
+        .clone()
+        .force_secret();
+        log.record(rec(Arc::new(s), PresentSource::Hit, None));
+        drop(log);
+        let raw = String::from_utf8(sink.0.lock().unwrap().clone()).unwrap();
+        assert!(!raw.contains("x5-name-canary"), "{raw}");
+        assert!(!raw.contains("x5-value-canary"), "{raw}");
+        let line: serde_json::Value = serde_json::from_str(raw.lines().nth(1).unwrap()).unwrap();
+        assert_eq!(line["name"], key.tag("x5-name-canary"));
+        assert_eq!(line["value"], key.tag("x5-value-canary"));
     }
 
     #[test]
