@@ -8,9 +8,11 @@ gorca (Gorca Orchestrates Real-time Concurrent Accessibility) is a screen reader
 meant to be a fast, stable replacement for Orca: it runs on an async event loop with explicit state
 machines and is designed to stay responsive when the desktop or an application misbehaves.
 
-**Status: pre-release.** Phase 2 of the roadmap is nearly complete (see [Status](#status)). It is
-developed and tested on a single Debian 13 machine. Expect rough edges, no packages, and settings
-and interfaces that can still change. Braille is not implemented yet.
+**Status: pre-release, closed alpha 0.1 in progress.** Phase 2 closed on 2026-12-19, and the version
+ladder (0.1 alpha to 1.0) is the working plan (see [Status](#status)). It is developed and tested on a
+single Debian 13 machine. Expect rough edges, no packages, and settings and interfaces that can still
+change; backward compatibility with older formats and interfaces is not a goal. Braille is not
+implemented yet.
 
 ## About the name
 
@@ -35,13 +37,15 @@ memory stays flat up to 100k events per second; CPU grows about 0.55 to 0.6 % of
 events per second; key to speech stays at p99 0.3 to 1 ms up to 100k events per second. Real
 applications such as Firefox hold more state: a live session shows about 40 MiB.
 
-The measured numbers and the conditions they were taken under are in `docs/reports/` and
-`bench/results/`. Latency gates are unreliable on a loaded host; see `docs/decisions.md`.
+The measured numbers and the conditions they were taken under are in `docs/reports/`. Latency gates
+are unreliable on a loaded host; see `docs/decisions.md`.
 
 ## Status
 
-Phase 1 (focus reader, speech, event ingress, test harness) and most of Phase 2 are done. On
-`main` today:
+Phase 1 (focus reader, speech, event ingress, test harness) and Phase 2 are closed (Phase 2 closed on
+2026-12-19; the 8 h and 72 h soaks are deferred and do not block 0.1). Phase 3 is active with 0.1 as
+the first closed alpha; the milestone ledger is in `docs/plan/phase-3.md` §1.1. In the tree today
+(main plus the 2026-12-19/22 work):
 
 - Command layer: the gorca modifier (Insert or Caps Lock), NVDA-style and Orca-style key maps in
   desktop and laptop layouts, "where am I", speech controls and speech history, all configured as
@@ -52,7 +56,19 @@ Phase 1 (focus reader, speech, event ingress, test harness) and most of Phase 2 
   GNOME Text Editor, Firefox and Chromium editables and the terminal, with per-toolkit quirk rows.
   A late terminal caret event is spoken as a single utterance. Known issue: Backspace over a
   selection in a web contenteditable does not speak the removed text.
-- Review: object navigation and flat review.
+- Review and object navigation everywhere (M21, ADR-0035 proposed): object, document and screen
+  review kinds with a three-kind mode cycle; lazy document review and document object navigation
+  over the web mirror; a `Text` line source over whole text for object review; desktop root;
+  review copy marks; M4b commands (`say_all`, pages, above/below, follow toggles, selection,
+  `read_window`, `review.where`, `info.caret_where`); pointer targets per review kind and source;
+  and read-only graph seams (`gorca-graph`, `StablePath`, `NodeFeatures`, `JumpTo`,
+  `gorca debug graph-export`). S-17 post-fix parity runs pass GTK3 64/64, GTK4 64/64, Firefox
+  44/44 and Chromium 44/44, and the helper world 17/17; VTE (18/21) and Shell (20/22) keep
+  pre-existing gaps (`cur_line`/`caret_where`/`copy_mark` at the prompt, `hide overview`), Qt5 is
+  blocked (the Debian Qt5 package ships no AT-SPI bridge, so V-Q1 is unmeasured) and Electron is
+  not installed. The parity harness lives in `tests/parity`; the live graph export source is
+  still a fixture seam; no full daemon AT-SPI hit-test round trip was run yet; G1 10k p99 is
+  2.8–3.5 ms on the synthetic bench and the CLI graph export is deterministic.
 - GNOME Shell and desktop: window, dialog and notification speech, Alt+Tab, on-screen display,
   lock keys, battery and clock.
 - GNOME Terminal (VTE): screen change reading, typing and history recall echo, password prompts
@@ -63,15 +79,29 @@ Phase 1 (focus reader, speech, event ingress, test harness) and most of Phase 2 
 - Chromium and Chrome: browse mode on the same web engine as Firefox, with per-engine quirk rows.
   gorca wakes the browser's accessibility tree itself, and flat review works. Known issues are listed in
   `docs/reports/m9-fixround-verify.md`.
-- Speech: punctuation levels and per-language symbol tables (English and Russian), capital
-  letters announced by any combination of pitch, the word "cap" and a sound (the sound is not
-  working yet), language, output module and voice selection.
+- Speech: punctuation levels and layered per-language symbol tables (English and Russian),
+  pronunciation dictionaries (shipped, user, per-voice, per-profile, per-extension and session
+  layers, `schema = 1` TOML, live reload, `gorca dict list|check|add|remove|import|export|preview`),
+  capital letters announced by pitch, word and/or sound, language, output module and voice
+  selection. Speech switches language and voice per segment by document `lang` and by script
+  (Cyrillic/Latin runs) when `speech.auto_switch` is on. Settings schema is version 6.
 - Localisation: every spoken string comes from a message catalogue (English and Russian,
   ADR-0010), also for extensions.
 - Terminal review follows its line by content while output streams (ADR-0018), and a terminal
   whose tracking degraded is tracked again at the next key.
-- Copy: in browse mode the page selection is mirrored so that Ctrl+C copies it; a wider copy
-  model is planned (ADR-0021).
+- Copy (M15, ADR-0021/ADR-0034): browse virtual selection defaults to `virtual`; Ctrl+C projects
+  the selection through one bounded clipboard queue to the GNOME Shell helper v4 `clipboard` cap
+  (`SetClipboardText`, `GetClipboardText`, `ClipboardOwnerChanged`; UTF-8 text up to 4 MiB), and
+  `info.clipboard` reads the clipboard as a sensitive, deadline-bounded operation. Review copy
+  marks use the same sink. `native` keeps the browser's own copy. The live helper grants
+  clipboard access only after the owner adds `"clipboard"` to its allow-list; without the helper
+  or cap, copy reports that the clipboard is unavailable.
+- Find and elements list (M15, ADR-0034 proposed): find over a lazy folded document index
+  (NFC + case fold, `ё`→`е`, wrap once, `report.find_wrap`/`report.find_count`, F3/Shift+F3,
+  X-11 line filter) and over the review model; the elements list opens over the document mirror
+  and filters lazily. M15 S-10 acceptance passes M8-EL 7/7 in both browsers, M8-RD 26/26, W4/W5
+  latency gates and the CH4 X-5/X-6 canary sweep (known gaps: `RD.sa.stop` Firefox flake,
+  full e2e corpus not rerun, live clipboard cap owner-side).
 - Web semantics: icon-only buttons are reachable in browse mode, mixed (half-checked) checkboxes
   are spoken, and Firefox focus names and flat review follow the browser's accessible name.
 - One semantic model and one presentation pipeline (ADR-0022). Every source of facts (AT-SPI
@@ -85,16 +115,29 @@ Phase 1 (focus reader, speech, event ingress, test harness) and most of Phase 2 
   `cargo xtask legacy` (rule 12) fails the build if new code reads the old carriers.
 - Passwords and secrets: a secret mark on a node is sticky, one shared test decides what is
   secret for every spoken or logged output, and browse-mode text reading is secret-aware.
-  Another lint (rule 14) bans hand-written password checks.
+  Schema 6 adds the user-editable `[security] sensitive_apps` denylist (ADR-0002 X-5, shipped:
+  password managers, pinentry, ssh-askpass, polkit agents) matched on app name, toolkit and
+  verified executable; matching applications are marked secret for speech, find, copy, logs,
+  speech history and clipboard reads. X-6 marks the subtree of a modal dialog holding a password
+  node secret (including GNOME Shell lock/polkit dialogs), including direct Reader fetch replies.
+  Another lint (rule 14) bans hand-written password checks. Private/incognito browser windows
+  (X-10) are not detected yet.
 - Extensions: a WebAssembly extension host (wasmtime). The GNOME Shell and terminal policies ship
-  as extensions. The extension interface is `gorca:ext` 0.4.0, which is frozen (see Planned).
+  as extensions. The extension interface is `gorca:ext` 0.5.0 (pre-1.0 clean bump adding the
+  `chooser` export for extension lists such as notification history; 0.4.0 is superseded); plugins
+  use `gorca:ext` 0.11.0 (`wit/gorca-ext-0.11/`, warm hook, virtual actions, input policy and
+  synthetic structure). Unifying both on one ABI is still planned. An installed extension component
+  built for 0.4.0 (for example `ext-vte`) is refused until `cargo xtask build-ext` rebuilds it for
+  0.5.0.
 - Plugins (experimental, off by default): a WebAssembly Component Model plugin runtime
   (ADR-0026) that lets a plugin contribute facts about a web page or application, such as better
   names for chat rows, to the semantic model. Each plugin runs as its own actor with a bounded
   wait on the key path, under trust tiers, default-deny capabilities, fuel and wall-clock budgets,
-  and strikes. First-party plugins are pinned by SHA-256 in the daemon; third-party plugins are
-  not loaded in the product yet (the trust tier for them exists but is switched off). Enable with `[plugins] enabled =
-  true`. A statistical plugin scheduler (SPS) is available with `[plugins] scheduler = "sps"`;
+  and strikes. First-party plugins are pinned by SHA-256 in the daemon. Third-party site-scoped
+  plugins are supported: install a package, trust it with `gorca plugin install` / `gorca plugin
+  trust` (ADR-0031; the trust review shows the digested bytes), and it loads with `[plugins]
+  enabled = true`; application-scoped plugins and a plugin store are not available yet. A
+  statistical plugin scheduler (SPS) is available with `[plugins] scheduler = "sps"`;
   the default stays `"labels"` because SPS has not yet met its acceptance gate on every
   measure (`docs/reports/m18a-3-sps.md`). On hybrid-CPU machines `[plugins] placement` steers
   plugin workers to suitable cores, and `[plugins] idle_lease` can hold a `/dev/cpu_dma_latency`
@@ -123,27 +166,106 @@ Phase 1 (focus reader, speech, event ingress, test harness) and most of Phase 2 
   CPU limit demotes it (`docs/reports/input-lane-sigxcpu.md`).
 - Mouse emulation (opt-in): NVDA-style click, drag lock and route-to-review keys, using the
   `gorca-helper` GNOME Shell extension. See the [mouse guide](docs/user-guide/mouse.md).
-- Profiles: per-application settings with chords to save, cycle and announce them. See the
-  [profiles guide](docs/user-guide/profiles.md).
+- Profiles: per-application settings with chords to save, cycle and announce them, including
+  site triggers (host and path), extension settings schemas, extension defaults and
+  `browse.mode_default`. See the [profiles guide](docs/user-guide/profiles.md).
+- Supervision and diagnostics (M11, ADR-0013 proposed): systemd `Type=notify` unit with a
+  liveness watchdog, restart limit and safe mode (second unclean start in 60 s), crash reports
+  in `$STATE_DIRECTORY/crash/`, a local redacted diagnostics bundle (`gorca diag`,
+  `gorca+Ctrl+D`), config schema v1→v2 migration with `.bak-v1` backup, and
+  `gorca-fallback.service` starting plain Orca after a crash loop. The M11 harness passes
+  11/11 gates on a release build (H3 real plugin trap; M2 K2 delta is load-sensitive).
+- Settings app (M14, ADR-0011 proposed): `gorca-settings` is a separate GTK4/libadwaita Python
+  (PyGObject) window generated from the `org.gorca.Control1` schema, with 19 pages (speech, echo,
+  verbosity, keyboard, profiles, dictionaries and symbols, sounds and cues, extensions,
+  diagnostics, speech viewer and advanced settings), an accessible-name and keyboard-walk audit,
+  en/ru catalogs, and `gorca+ctrl+comma` (provisional) to open it. It now works against the real
+  daemon `org.gorca.Control1` server (`gorca ctl` gives the same control from the terminal):
+  session deltas apply live and are written by Save/Revert; keymaps, dictionaries, symbols and
+  `extensions.disabled` are immediate content edits; a private-session e2e run passes the
+  protocol matrix (181 PASS) and the GUI render, keyboard, safe-mode and activation scenarios.
+  Known limits: real ShellHelper activation depends on the helper `activate` allow-list; choosing
+  a file in the GUI Import dialog is not covered headless; `gorca ctl --json` for `get`/`layers`
+  prints D-Bus debug values; some review findings remain open. The Shell helper interface v4
+  provides `ActivateApp` for focus-safe activation and the opt-in `clipboard` cap
+  (`SetClipboardText`, `GetClipboardText`, `ClipboardOwnerChanged`; UTF-8 text up to 4 MiB).
+- Terminal completeness (M16 partial): a real-VTE corpus for zsh, fish and bash with wide
+  characters (CJK, emoji, combining, RTL) passes 15/15 scenarios and 94/94 checks; six terminal
+  product gaps were fixed in `ext-vte` (fish ghost text, menu candidate speech, multiline
+  recall, Ctrl+R search UI, right prompt, `➜ ` prompt marker, `<XXXX>` combining placeholder),
+  and the eight gap tests are active. Remaining: V4 daemon review e2e, TUI items (`tmux`/`screen`/
+  `vim`/`htop`/`mc`), and the deferred 8 h soak.
+- List and set positions (ADR-0030, implemented): the core counts positions over the published
+  document structure and speaks them in focus mode and "where am I" (`report.position`,
+  `report.list_item_count`); the WIT 0.11 `extent` fact, plugin `setpos` refusal, verdict memo
+  and RL-3/RL-4 churn suspicion are in (LP-c), with browse-mode `always` deferred.
+- Input policy (ADR-0032, implemented in part): plugins declare item focus and pass-through key
+  sets as data (manifest version 3), and `report.addon_keys` controls their announcement.
+  Persistent per-app/per-site input profiles (`[[input.profile]]`, `gorca+Shift+F2`,
+  `gorca input list|reset`, `report.input_profile`) are implemented in unit/storage form; the
+  private-session e2e gates, the hover command and key injection are open.
+- Runtime CPU feature dispatch (ADR-0027, implemented in part): `gorca-cpu` detects CPU features
+  once and selects AVX2 kernels for three hot text operations, with a portable fallback and
+  `--cpu-disable`; it is wired into the daemon, core, text and connector. More kernels and cache
+  slices are open.
+- Chooser and prompt modes (M15a, ADR-0034 proposed): an in-reader spoken list (`gorca` command
+  list from learn mode ×2, speech-history list, find-history list, notification history,
+  elements list) with type-to-filter, paging, category tabs and a 64-item lazy page, and a
+  single-line text prompt; both close on Escape, a 1 s Reader stall or 5 min idle and hand the
+  keyboard back safely. `ext-gnome-shell` records read Shell notifications in a bounded
+  in-memory ring (no disk, obvious-secret banners dropped); Enter moves to the application and
+  dismisses the record, Shift+Enter copies through the clipboard queue. Extension list sources
+  come through `gorca:ext` 0.5.0.
+- Fact runtime preview (M23-0, ADR-0024 proposed): `gorca-fact-api` carries the source runtime
+  (per-writer `FactPort`, scope router, epoch join, TTL wheel, admission slices, grant policy,
+  redacted metrics, scripted fixture) with unit, integration and fault tests. It is not wired
+  into `gorca-core`/daemon yet; no live fact source is active.
+- Audio cues (ADR-0033, done on speech-dispatcher): cues go to the speech server only, never
+  in-process. speech-dispatcher plays the 69 cue ids (mode, error, lock keys, capital, 48 indent
+  steps, 10 progress ticks; CC0 WAV theme in `packaging/sounds/default`) through `SOUND_ICON` with
+  a short stock icon, a `notification` priority and an output-module allowlist; the queued-cue
+  delay measured 1801.6 ms before the fixes and 2.9 ms after (S-1..S-3). voicego cues stay silent
+  until it supports the proposed `SOUND_THEME` extension.
 
 Planned, not done:
 
-- Braille output and the Newton connector.
-- A plugin warm hook (`gorca:ext` WIT 0.11, ADR-0026 r7.1), which the scheduler would call to
-  keep a plugin's code warm, and one ABI for both extensions and plugins; the current extension
-  interface 0.4 is frozen until then.
-- Runtime CPU feature dispatch (ADR-0027, proposed; implementation has started and is not part
-  of main as a shipped feature).
-- Virtual actions (ADR-0028, accepted): what a sighted user does with the mouse (a right-click
-  menu, a reply gesture, a hover button) becomes an actions menu on the keyboard, opened with
-  gorca+Shift+A and offered by plugins. Not implemented yet.
-- Synthetic nodes (ADR-0029, proposed): a plugin could declare virtual regions that the page does
-  not have, such as a "Chat header" that groups the avatar, title and status. Not implemented yet.
-- A plugin store and third-party plugin distribution (ADR-0019, ADR-0026), a settings GUI and
-  packaging.
+- Braille output and the Newton connector (M19 timing deferred; may move to 1.x).
+- A plugin warm hook (`gorca:ext` 0.11, ADR-0026 r7.1), which the scheduler would call to
+  keep a plugin's code warm, and one ABI for both extensions and plugins (the extension
+  interface is 0.5.0 and the plugin package is 0.11 at `wit/gorca-ext-0.11/`).
+- Virtual actions (ADR-0028, implemented in part): plugins declare mouse-only actions as data
+  (manifest v3 `[[vaction]]` rows or the `vactions` import); browse mode hints "has actions",
+  gorca+Shift+A opens the actions menu, Enter runs a first-party primary action, and pointer,
+  await-node, focus, cursor, scroll-into-view and hover steps run through the core executor, with
+  destructive confirmation and `report.actions_hint` / `report.virtual_buttons` /
+  `report.destructive_warning`. The telegram-web plugin declares "Message menu" and "Reply".
+  Virtual buttons, L3 origin return and generic popup follow, keys injection, connector/native L1
+  merging in the menu, `aria-actions`, and the `actions.perform` R-lane entry are still open.
+- Synthetic nodes (ADR-0029, proposed; implementation landed in part): a plugin can declare
+  virtual containers and virtual buttons (`[[vgroup]]` in manifest v3 or the WIT 0.11 `structure`
+  interface), such as a "Chat header" that groups the avatar, title and status. The WebDoc-first
+  implementation is in the model, bridge and translator, gated by `[plugins] synthetic` and
+  `report.synthetic_structure` (both off by default; the report toggle applies live); the
+  Telegram Web manifest declares a chat-header group. Open: `explain` attribution, a guest-WASM
+  group fixture, a live SN-TG1 fixture and safety metric numbers.
+- Application-scoped third-party plugins, a plugin store and plugin distribution (ADR-0019,
+  ADR-0031, ADR-0026); Debian packaging, onboarding and a release process (M17).
+- Open parts of the partial items above: M13 S-8 benches/e2e and the SSIP cue CU-2 exception
+  (ADR-0017 is Proposed), the M14 S-8 review/acceptance (ADR-0011 is Proposed), M21 S-18
+  acceptance (ADR-0035 is Proposed; live graph export source, X-10 private windows,
+  owner StablePath key split, cross-node X-11 confirmation, terminal copy/lookback fail-open),
+  M23-0 wiring into core/daemon and combined M-14/M-15
+  measurements (ADR-0024 is Proposed), more CPU dispatch kernels (ADR-0027), input-policy e2e
+  gates, hover and keys (ADR-0032), virtual-action pointer geometry, keys injection and L3
+  follow (ADR-0028), voicego `SOUND_THEME` (ADR-0033), terminal TUI items (M16), an installed
+  `ext-vte` 0.4.0 component rebuild for 0.5.0, the deferred host soaks and GPU execution for
+  the perception layer.
+- Forward-looking research: the math vision for immersive screen-reading representations is
+  recorded in `docs/reports/2026-12-19-math-researcher-immersive-representation-vision.md` and
+  deferred.
 
-See `docs/plan/phase-2.md` and `docs/plan/phase-3.md` for the plan, and `CHANGELOG.md` for the
-detail.
+See [`docs/status.md`](docs/status.md) for the user-facing feature board and release blocks,
+`docs/plan/phase-3.md` for the plan and its milestone ledger, and `CHANGELOG.md` for the detail.
 
 ## Architecture
 
@@ -191,6 +313,9 @@ Newton connector ---/      ^                           \--> speech-dispatcher (S
 - Debian 13 (other distributions are untested), GNOME Shell 48 on Wayland, the AT-SPI2 stack
   (`org.a11y.Bus`).
 - A speech server: speech-dispatcher with a working output module, or voicego.
+- Settings window (optional): Python 3 with PyGObject, GTK 4 and libadwaita typelibs and
+  python3-dbus (`python3-gi`, `gir1.2-gtk-4.0`, `gir1.2-adw-1`, `python3-dbus` on Debian 13);
+  the installer checks them and prints the apt command if one is missing.
 - Rust 1.99 or newer with the `wasm32-wasip2` target (for the extensions).
 - For the tests: `dbus-daemon`, `at-spi2-core` and `python3` with PyGObject.
 
@@ -225,18 +350,34 @@ target/release/gorca --help
   technology detection expect. To go back, stop gorca and start Orca.
 - gorca does not set `org.a11y.Status.ScreenReaderEnabled`, because GNOME starts Orca when that
   key is set. It sets `IsEnabled` only.
-- `contrib/systemd/gorca.service` is a development unit; it expects the binary in
-  `~/.local/bin/gorca` and the extensions in `~/.local/lib/gorca/extensions`, so adjust it to your
-  install. It keeps the full systemd sandbox and wants a second unit,
+- `contrib/systemd/gorca.service` is the user unit (0.1 alpha paths: `/usr/local/bin/gorca`,
+  `/usr/local/lib/gorca/extensions`; `tools/install-dev.sh` rewrites them for a build-tree
+  install). It keeps the full systemd sandbox and wants a second unit,
   `contrib/systemd/gorca-identity.service` (`gorca --identity-helper`, started automatically),
-  which verifies application identity outside the sandbox. Both units must run the same binary.
-  `tools/install-dev.sh` installs both (set `GORCA_BIN` to use another binary path), and
-  `tools/gorca-toggle.sh` toggles the service with Super+Alt+G.
+  which verifies application identity outside the sandbox; both must run the same binary. A third
+  unit, `contrib/systemd/gorca-fallback.service`, starts Orca without `--replace` only after a
+  crash loop (start limit hit). The units are not enabled at login; `gorca-toggle` toggles
+  `gorca.service` with Super+Alt+G.
+- **Install (0.1 alpha):** `make release` then `tools/install-dev.sh --system` (preview with
+  `--dry-run`, check with `--verify`) installs the plain binary to `/usr/local/bin/gorca`, the
+  toggle and fallback scripts, the WASM extensions under `/usr/local/lib/gorca/extensions`, the
+  `gorca-settings` app with its desktop entry and icon under `/usr/local`, the cue sounds under
+  `/usr/share/gorca/sounds/default`, the three user units in `~/.config/systemd/user`, the GNOME
+  Shell helper extension under `~/.local/share/gnome-shell/extensions/gorca-helper@gorca`, the
+  udev rule (unless `--no-udev`) and the Super+Alt+G keybinding. It checks the settings Python
+  runtime, never starts/stops/restarts gorca or Orca and never enables the units at login;
+  restart a running service yourself after upgrading. Plugins are experimental and not installed.
+  See [`docs/user-guide/install.md`](docs/user-guide/install.md) for the checklist, the helper
+  allow-list rule (`caps` incl. `activate` and opt-in `clipboard`, `apps` with
+  `org.gorca.Settings.desktop`), Orca coexistence rules and uninstall; `tools/install-dev.sh`
+  without `--system` is the no-root developer install.
 - Optional, for plugins only: `packaging/udev/70-gorca-cpu-dma-latency.rules` lets your user open
-  `/dev/cpu_dma_latency` for the idle-state lease. It is never installed for you; the steps are
-  in `packaging/udev/README.md`. Without it gorca logs one line and carries on, and
-  `[plugins] idle_lease = "off"` disables the feature.
-- A small GNOME Shell helper extension is in `contrib/gnome-shell-extension/` (see its README).
+  `/dev/cpu_dma_latency` for the idle-state lease. `tools/install-dev.sh --system` installs it
+  (unless `--no-udev`) and reloads udev; without it gorca logs one line and carries on, and
+  `[plugins] idle_lease = "off"` disables the feature. Steps are in `packaging/udev/README.md`.
+- A small GNOME Shell helper extension is in `contrib/gnome-shell-extension/` (the installer
+  copies it to the user extension directory; see its README and
+  [`docs/user-guide/install.md`](docs/user-guide/install.md) for enabling and the allow-list).
 
 ## Test
 
@@ -247,8 +388,8 @@ tests/harness/run-smoke.sh   # AT-SPI smoke tests on a private, headless session
 ```
 
 The tests and benchmarks start their own D-Bus and AT-SPI sessions and never touch your running
-desktop. The end-to-end latency harness is described in `bench/e2e/README.md`, the AT-SPI harness in
-`tests/harness/README.md`, and the manual acceptance walk-through in
+desktop. The end-to-end latency harness lives in `crates/gorca-bench`, the AT-SPI harness is
+described in `tests/harness/README.md`, and the manual acceptance walk-through is in
 `docs/plan/checklists/phase2-acceptance.md`.
 
 ## Contributing
