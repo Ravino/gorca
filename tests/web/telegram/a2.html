@@ -75,6 +75,12 @@ const ROW = 72, WIN = 22;
 let order = chats.slice();               // display order (pinned first, then by recency)
 let open = null;                         // the open chat
 
+// The title is the page truth for the driver: "OPENED n id" once a chat was opened, and every letter key
+// the page itself received ("KEYS:hi"), so a driver can tell a key gorca consumed from one it let through.
+window.__keys = ""; window.__open = "";
+function setTitle() { document.title = "Telegram Web" + (window.__open ? " " + window.__open : "") + (window.__keys ? " KEYS:" + window.__keys : ""); }
+document.addEventListener("keydown", (e) => { if (/^[a-zA-Z]$/.test(e.key)) { window.__keys += e.key.toLowerCase(); setTitle(); } }, true);
+
 // ------------------------------------------------------------------ chat list (windowed, keyed, absolute)
 const rows = new Map();                  // chat id -> node
 function chatNode(c, idx) {
@@ -91,7 +97,7 @@ function chatNode(c, idx) {
   el.dataset.id = c.id;
   const btn = el.firstChild;
   btn.setAttribute("href", "#" + c.id);
-  btn.addEventListener("mousedown", (e) => { if (e.button === 0) { window.__opened = (window.__opened || 0) + 1; openChat(c); document.title = 'OPENED ' + window.__opened + ' ' + c.id; } });
+  btn.addEventListener("mousedown", (e) => { if (e.button === 0) { window.__opened = (window.__opened || 0) + 1; openChat(c); window.__open = 'OPENED ' + window.__opened + ' ' + c.id; setTitle(); } });
   btn.addEventListener("click", (e) => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) e.preventDefault(); });
   return el;
 }
@@ -227,6 +233,9 @@ function closeChat() {
   $("chat-pane").classList.add("hidden"); $("no-chat").classList.remove("hidden");
   renderChatList();
   if (document.activeElement) document.activeElement.blur();
+  // ?f=reroll: leaving a chat makes the app re-create every row of the list (twice: the chat-folder and
+  // the unread-count updates land after the chat is closed), as new DOM nodes.
+  if (F.has("reroll")) for (const d of [150, 700]) setTimeout(() => { for (const [id, el] of rows) { el.remove(); rows.delete(id); } renderChatList(); }, d);
 }
 function appendIncoming(c, out, text) {
   const m = newMessage(c, out, text);
@@ -267,6 +276,38 @@ renderChatList();
     else if (mode === "link" && first) first.firstChild.focus();
   }, 400);
 }
+// ?f=hydrate: the app is still loading after a refresh. For 6 s every 120 ms the rows are replaced by NEW DOM
+// nodes (a re-render that re-creates the elements) and the focus is put back on the equivalent new link, so
+// the accessibility focus keeps landing on nodes the screen reader has not mirrored yet.
+if (F.has("hydrate")) {
+  const t0 = performance.now();
+  const iv = setInterval(() => {
+    const act = document.activeElement;
+    const idx = act ? [...document.querySelectorAll(".ListItem-button")].indexOf(act.closest(".ListItem-button") || act) : -1;
+    for (const [id, el] of rows) { el.remove(); rows.delete(id); }
+    renderChatList();
+    if (idx >= 0) { const l = document.querySelectorAll(".ListItem-button")[idx]; if (l) l.focus(); }
+    if (performance.now() - t0 > 9000) clearInterval(iv);
+  }, 120);
+}
+// ?f=rerender: the app re-creates a chat row the moment it takes the focus (Teact re-keys the row on the
+// focus/hover state change) and the focus follows to the NEW link. Every Tab then lands on a node the screen
+// reader has not mirrored yet, shortly after the old one was focused (the owner's Tab-through-the-list trace).
+if (F.has("rerender")) document.addEventListener("focusin", (e) => {
+  const a = e.target && e.target.closest ? e.target.closest(".ListItem-button") : null;
+  if (!a || a.__fresh) return;
+  setTimeout(() => {
+    const old = a.closest(".ListItem");
+    if (!old || !old.isConnected) return;
+    const c = chats.find((x) => x.id === old.dataset.id);
+    if (!c) return;
+    const el = chatNode(c);
+    paintChat(el, c, order.indexOf(c));
+    el.firstChild.__fresh = true;
+    old.replaceWith(el); rows.set(c.id, el);
+    el.firstChild.focus();
+  }, 25);
+});
 if (F.has("churn")) setInterval(() => {
   const i = 2 + Math.floor(Math.random() * 10), c = order[i];
   c.last = TG.WORDS[Math.floor(Math.random() * TG.WORDS.length)]; c.unread++; c.time = TG.fmt(12 * 60 + Math.floor(Math.random() * 59));
