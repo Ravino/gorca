@@ -484,7 +484,13 @@ impl Caller {
             ),
             self.name_of(&self.bus_name, ROOT_PATH, deadline)
         );
-        Some((toolkit.ok()?, name.ok()?))
+        match (toolkit, name) {
+            (Ok(t), Ok(n)) => Some((t, n)),
+            (t, n) => {
+                tracing::debug!(bus = %self.bus_name, toolkit = ?t.as_ref().err(), name = ?n.as_ref().err(), "app info unavailable");
+                None
+            }
+        }
     }
 }
 

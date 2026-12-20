@@ -340,6 +340,8 @@ fn focus_records(family: &Family, run: &Run, out: &mut Vec<Record>) {
                 skip_selected: false,
                 hedge_inferred: false,
                 lang: run.lang,
+
+                has_actions: false,
             };
             let new = match compose(entry, s.key(), Reason::Focus, ctx) {
                 Ok(ir) => join(
@@ -541,6 +543,8 @@ fn compare_change(
         skip_selected: false,
         hedge_inferred: false,
         lang: run.lang,
+
+        has_actions: false,
     };
     let ir = compose_change(oe, ne, n.key(), ctx);
     let tokens = render(&ir, render_opts(run, false));
