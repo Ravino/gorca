@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=gorca Settings
+Name[ru]=Настройки gorca
+GenericName=Screen Reader Settings
+GenericName[ru]=Настройки экранного диктора
+Comment=Configure the gorca screen reader
+Comment[ru]=Настройка экранного диктора gorca
+Icon=org.gorca.Settings
+Exec=gorca-settings
+DBusActivatable=false
+StartupNotify=true
+StartupWMClass=org.gorca.Settings
+Categories=Settings;Accessibility;
+Keywords=screen reader;accessibility;gorca;
+Keywords[ru]=экранный диктор;доступность;gorca;
