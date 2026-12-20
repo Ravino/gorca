@@ -1,6 +1,6 @@
 [package]
 name = "gorca-fact-api"
-description = "Fact-source contract: descriptor, grant, pure admit() and source state machine (M22a; empty until B3)."
+description = "Fact-source contract and runtime: descriptor, grant, pure admit(), state machine, FactPort, registry, router and TTL wheel (M22a, M23-0)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,6 +9,12 @@ publish.workspace = true
 
 [dependencies]
 gorca-model = { workspace = true }
+gorca-rt = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+gorca-fuse = { workspace = true }
+tokio = { workspace = true }
 
 [lints]
 workspace = true
