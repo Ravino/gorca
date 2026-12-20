@@ -1,0 +1,83 @@
+# Silence-guard probe corpus, English (authored for gorca, no third-party text).
+# Short words, identifiers and sentences read by a screen reader.
+yes
+no
+ok
+hello
+world
+good morning
+good evening
+thank you
+please wait
+save
+cancel
+close
+open
+file
+edit
+view
+window
+button
+checkbox
+text field
+list item
+menu bar
+toolbar
+dialog
+error
+warning
+information
+question
+progress
+ready
+done
+loading
+connecting
+disconnected
+enabled
+disabled
+checked
+unchecked
+selected
+not selected
+expanded
+collapsed
+first line
+second line
+third line
+new document
+copy
+paste
+cut
+undo
+redo
+find and replace
+go to line
+select all
+zoom in
+zoom out
+The quick brown fox jumps over the lazy dog.
+A short sentence with a comma, a colon and a period.
+Press the button to continue.
+The document has been saved successfully.
+Cannot open the requested file because it does not exist.
+Search results are shown in the list below.
+The connection was reset by the remote host.
+Enter your name and press Enter to confirm.
+This is the first paragraph of the page.
+This is the second paragraph with numbers 1, 2 and 3.
+The quick brown fox and the lazy dog are both here.
+Hello world from the speech pipeline.
+One two three four five six seven eight nine ten.
+Eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty.
+Monday Tuesday Wednesday Thursday Friday Saturday Sunday.
+January February March April May June July August September October November December.
+Red orange yellow green blue indigo violet.
+North south east west and back again.
+CamelCaseIdentifier and snake_case_name and kebab-case-name.
+There are 3 files and 12 folders in this directory.
+The value is 42 percent and rising slowly.
+Please check your settings before continuing.
+An unexpected error occurred while reading the document.
+No results were found for this query.
+The application is not responding at the moment.

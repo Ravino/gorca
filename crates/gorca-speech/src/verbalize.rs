@@ -2,10 +2,12 @@
 use std::sync::Arc;
 
 use gorca_model::{SegmentKind, Utterance};
-use gorca_output_api::{CAPITAL_PITCH_DELTA, Cue, Verbalized};
+use gorca_output_api::{CAPITAL_PITCH_DELTA, Cue, Verbalized, VoiceRef};
+use smallvec::SmallVec;
 
-use crate::symbols::Lang;
-use crate::symbols::Table;
+use crate::lang::LangPlan;
+use crate::pipeline::{self, TextRuntime};
+use crate::symbols::{SpeechLang, Table};
 
 /// How much punctuation is spoken by name (ADR-0007 VB-1). The same four levels as the
 /// `speech.punctuation` setting; the core maps one to the other.
@@ -89,17 +91,20 @@ pub enum How {
     Text,
 }
 
-#[derive(Copy, Clone, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct VerbalizeOpts {
     pub punct: Punct,
     pub caps: Caps,
-    /// Selects the symbol table (names, levels, preserve rules).
-    pub lang: Lang,
+    /// Base language tag and catalog language; run tags select symbol tables and dictionaries.
+    pub lang: SpeechLang,
+    /// The compiled dictionary/symbol snapshot and scope; `None` means shipped tables and no
+    /// dictionaries (PI-1).
+    pub text: Option<Arc<TextRuntime>>,
 }
 
 impl Punct {
     /// The rank of the level in a symbol table (`none` 0 up to `all` 3).
-    fn rank(self) -> u8 {
+    pub(crate) fn rank(self) -> u8 {
         match self {
             Punct::None => 0,
             Punct::Some => 1,
@@ -114,29 +119,6 @@ impl Punct {
 /// (section 8.1, VB-4).
 #[derive(Debug, Default)]
 pub struct Verbalizer;
-
-/// A unit that holds nothing but embedded-object marks (an inline image or link inside a
-/// paragraph): it is said as "object", never as "blank".
-fn only_objects(s: &str) -> bool {
-    !s.is_empty()
-        && s.chars().all(|c| matches!(c, '\u{FFFC}' | '\u{FEFF}'))
-        && s.contains('\u{FFFC}')
-}
-
-/// Text read from an application, without the phantom U+FEFF Gecko puts after each astral
-/// scalar (and the zero-width no-break space nobody means to say) and without the object
-/// replacement mark U+FFFC that stands for an embedded child: neither is ever spoken.
-fn without_phantoms(s: &str) -> std::borrow::Cow<'_, str> {
-    if s.contains(['\u{FEFF}', '\u{FFFC}']) {
-        std::borrow::Cow::Owned(
-            s.chars()
-                .filter(|c| !matches!(*c, '\u{FEFF}' | '\u{FFFC}'))
-                .collect(),
-        )
-    } else {
-        std::borrow::Cow::Borrowed(s)
-    }
-}
 
 /// The Cyrillic letters in the order of the `spell-cyrillic` message.
 const CYRILLIC: &str = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя";
@@ -158,6 +140,13 @@ fn phonetic_word(c: char, lang: gorca_i18n::Lang) -> Option<&'static str> {
         )
     };
     list.split('|').nth(idx).filter(|w| !w.is_empty())
+}
+
+/// One `Speak` part of an utterance: its text and language plus the voice override.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SpokenPart {
+    pub text: Verbalized,
+    pub voice: VoiceRef,
 }
 
 impl Verbalizer {
@@ -187,24 +176,63 @@ impl Verbalizer {
         }
     }
 
-    /// What to say for the unit `s` read from a text (ADR-0007 section 3.2). Empty input is
-    /// "blank".
+    /// Split `u` into per-language runs (M12) and turn each into a `Speak` part. The lane sends
+    /// the first part as its usual `Speak`/`Replace` and the rest one at a time as each part
+    /// ends; with switching off this is always one part identical to [`Self::verbalize`]'s text.
+    pub fn parts(
+        &self,
+        u: &Utterance,
+        fx: CapitalFx,
+        plan: &LangPlan,
+    ) -> SmallVec<[SpokenPart; 2]> {
+        let capital = u.segments.iter().any(|s| s.kind == SegmentKind::Capital);
+        crate::lang::runs(u, plan)
+            .into_iter()
+            .map(|run| {
+                let voice = match run.voice {
+                    Some(v) => VoiceRef::Named(v),
+                    None => VoiceRef::Default,
+                };
+                SpokenPart {
+                    text: Verbalized {
+                        text: run.text,
+                        lang: run.lang,
+                        pitch_delta: if capital { fx.pitch_delta } else { 0 },
+                        cue: (capital && fx.cue).then_some(Cue::Capital),
+                    },
+                    voice,
+                }
+            })
+            .collect()
+    }
+
+    /// What to say for the unit `s` read from a text (ADR-0007 section 3.2, ADR-0017 PI-1).
+    /// Empty input is "blank". Characters skip dictionaries (DR-1); words, lines and running
+    /// text run the dictionary chain before the symbol table of each language run.
     pub fn unit(&self, s: &str, how: How, o: &VerbalizeOpts) -> String {
-        let t = Table::of(o.lang);
-        if only_objects(s) {
+        let t = pipeline::base_table(o);
+        if pipeline::only_objects(s) {
             return t.object().to_owned();
         }
-        let s = without_phantoms(s);
-        let s = s.as_ref();
         match how {
-            How::Char => Self::one_char(s, *o),
-            How::Word | How::Line | How::Text => Self::run(s, *o),
+            How::Char => {
+                let norm = pipeline::normalize_text(s);
+                Self::one_char(norm.as_ref(), o)
+            }
+            How::Word | How::Line | How::Text => {
+                pipeline::process_runs(s, how, o.punct, &o.lang, o.text.as_deref())
+            }
         }
     }
 
-    /// One character (a grapheme: the first scalar decides its name).
-    fn one_char(s: &str, o: VerbalizeOpts) -> String {
-        let t = Table::of(o.lang);
+    /// One character (a grapheme: the first scalar decides its name). Uses the run-tag table
+    /// and never a dictionary (DR-1).
+    fn one_char(s: &str, o: &VerbalizeOpts) -> String {
+        let t = pipeline::char_table(o, s);
+        Self::one_char_in(s, o, t)
+    }
+
+    fn one_char_in(s: &str, o: &VerbalizeOpts, t: &Table) -> String {
         let Some(c) = s.chars().next() else {
             return t.blank().to_owned();
         };
@@ -217,44 +245,23 @@ impl Verbalizer {
         s.to_owned()
     }
 
-    /// A word, a line or running text: whitespace-only is "blank" (VB-2); the symbols of the
-    /// punctuation level are replaced by their names (NVDA rules, see `symbols`); the line
-    /// break at the end is dropped.
-    fn run(s: &str, o: VerbalizeOpts) -> String {
-        let t = Table::of(o.lang);
-        let s = s.trim_end_matches(['\n', '\r']);
-        if s.chars().all(char::is_whitespace) {
-            return t.blank().to_owned();
-        }
-        let said = t.process(s, o.punct.rank());
-        if !said.is_empty() {
-            return said;
-        }
-        // Nothing but marks the level does not name ("?" alone at `some`): saying nothing would
-        // leave the user without a landing, so the marks are named like single characters.
-        s.chars()
-            .filter_map(|c| t.char_name(c))
-            .collect::<Vec<_>>()
-            .join(" ")
-    }
-
     /// Spell `s` letter by letter (`text.spell_*`), or with the phonetic alphabet for Latin
     /// letters when `phonetic` is set. Every character is named, so spelling a word that holds
-    /// a space or a symbol says so.
+    /// a space or a symbol says so. Spelling never passes a dictionary (DR-1).
     pub fn spell(&self, s: &str, phonetic: bool, o: &VerbalizeOpts) -> String {
-        let t = Table::of(o.lang);
-        if only_objects(s) {
+        let t = pipeline::base_table(o);
+        if pipeline::only_objects(s) {
             return t.object().to_owned();
         }
-        let s = without_phantoms(s);
-        let s = s.trim_end_matches(['\n', '\r']);
+        let norm = pipeline::normalize_text(s);
+        let s = norm.trim_end_matches(['\n', '\r']);
         if s.is_empty() {
             return t.blank().to_owned();
         }
         let mut parts: Vec<String> = Vec::new();
         for c in s.chars() {
             let word = if phonetic {
-                phonetic_word(c, o.lang)
+                phonetic_word(c, o.lang.catalog)
             } else {
                 None
             };
@@ -262,7 +269,7 @@ impl Verbalizer {
                 w.to_owned()
             } else {
                 let mut buf = [0u8; 4];
-                Self::one_char(c.encode_utf8(&mut buf), *o)
+                Self::one_char_in(c.encode_utf8(&mut buf), o, t)
             };
             if c.is_uppercase() && o.caps.word && word.is_some() {
                 parts.push(format!("{} {part}", t.cap()));
@@ -277,6 +284,7 @@ impl Verbalizer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::symbols::Lang;
     use gorca_model::speech::SegmentKind;
     use gorca_model::{Epoch, Prio, Segment, UttId};
     use smallvec::smallvec;
@@ -334,13 +342,14 @@ mod tests {
         VerbalizeOpts {
             punct,
             caps: Caps::PITCH,
-            lang: Lang::En,
+            lang: SpeechLang::from(Lang::En),
+            text: None,
         }
     }
 
     fn ru(punct: Punct) -> VerbalizeOpts {
         VerbalizeOpts {
-            lang: Lang::Ru,
+            lang: SpeechLang::from(Lang::Ru),
             ..opts(punct)
         }
     }
@@ -369,7 +378,8 @@ mod tests {
                 word: true,
                 ..Caps::OFF
             },
-            lang: Lang::En,
+            lang: SpeechLang::from(Lang::En),
+            text: None,
         };
         assert_eq!(v.unit("A", How::Char, &say), "cap A");
         assert_eq!(v.unit("a", How::Char, &say), "a");
@@ -463,8 +473,8 @@ mod tests {
         assert_eq!(v.spell("\u{43f}\u{440}", false, &o), "\u{43f}, \u{440}");
     }
 
-    fn words(v: &Verbalizer, text: &str, o: VerbalizeOpts) -> String {
-        v.unit(text, How::Text, &o)
+    fn words(v: &Verbalizer, text: &str, o: &VerbalizeOpts) -> String {
+        v.unit(text, How::Text, o)
     }
 
     const SENTENCE: &str = "\u{41f}\u{440}\u{438}\u{432}\u{435}\u{442}, \u{43a}\u{430}\u{43a} \u{434}\u{435}\u{43b}\u{430} \u{442}\u{432}\u{43e}\u{438}?";
@@ -475,10 +485,10 @@ mod tests {
         // Levels none to some keep the marks as they are, for the pause; most too (the comma
         // and the question mark are named at `all` only).
         for p in [Punct::None, Punct::Some, Punct::Most] {
-            assert_eq!(words(&v, SENTENCE, ru(p)), SENTENCE, "{p:?}");
+            assert_eq!(words(&v, SENTENCE, &ru(p)), SENTENCE, "{p:?}");
         }
         assert_eq!(
-            words(&v, SENTENCE, ru(Punct::All)),
+            words(&v, SENTENCE, &ru(Punct::All)),
             "Привет запятая, как дела твои вопросительный знак?"
         );
         // Spelled out by word units too.

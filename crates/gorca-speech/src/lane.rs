@@ -17,20 +17,22 @@
 //! backend with atomic replace).
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use gorca_model::{Epoch, Prio, UttId, Utterance};
 use gorca_output_api::{
-    ClientHealth, SpeechClient, SpeechCmd, SpeechEvent, SubmitError, VoiceParams, VoiceRef,
-    VoiceSetup,
+    ClientHealth, CueId, CueSupport, SpeechClient, SpeechCmd, SpeechEvent, SubmitError,
+    VoiceInventory, VoiceParams, VoiceRef, VoiceSetup,
 };
 use gorca_rt::{EpochCell, Notify, TaskSet, mpsc};
 
+use crate::lang::LangPlan;
 use crate::queue::{FIFO_CAPACITY, SpeechQueue};
 use crate::state::{SpeechEffect, SpeechMsg, SpeechState, UttMeta};
-use crate::verbalize::{CapitalFx, Verbalizer};
+use crate::tap::{SpeechTap, TapEvent};
+use crate::verbalize::{CapitalFx, SpokenPart, Verbalizer};
 
 /// Speech control, applied by the lane before the utterances that follow it (ADR-0005 6.2).
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -46,7 +48,15 @@ pub enum SpeechControl {
     /// While muted, new utterances are dropped at `submit`. Utterances already submitted are
     /// still spoken, so "speech off" can be heard.
     Mute(bool),
+    /// Ask the active client for its voice inventory (Control1 `Speech.Voices`); answered into
+    /// the 60 s cache, never on the speech path.
+    RequestVoices {
+        lang: String,
+    },
 }
+
+/// How long a backend voice inventory is cached (ADR-0011 §2.5).
+const VOICES_TTL: Duration = Duration::from_secs(60);
 
 /// What happened to an utterance, as the server reported it (ADR-0007 SA-3). Say-all uses it to
 /// place its position and to keep the look-ahead full.
@@ -73,6 +83,11 @@ pub struct LaneConfig {
     pub voice_setup: Option<VoiceSetup>,
     /// What a `SegmentKind::Capital` utterance gets on top of its text.
     pub capital: CapitalFx,
+    /// The same cue is not sent again within this time (a held movement key at a boundary would
+    /// otherwise send thirty cues a second). Zero turns the limit off.
+    pub cue_min_gap: Duration,
+    /// Liveness probe answered by the lane loop (M11; tests leave it `None`).
+    pub probe: Option<gorca_rt::ProbeLane>,
 }
 
 impl Default for LaneConfig {
@@ -83,9 +98,14 @@ impl Default for LaneConfig {
             voice_params: None,
             voice_setup: None,
             capital: CapitalFx::default(),
+            cue_min_gap: Duration::from_millis(80),
+            probe: None,
         }
     }
 }
+
+/// Cues waiting for the lane; the oldest is dropped beyond this.
+const CUE_CAPACITY: usize = 4;
 
 /// Counters, for tests and telemetry.
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq)]
@@ -107,6 +127,14 @@ pub struct SpeechStats {
     pub muted_dropped: u64,
     /// Commands the client refused (`Full`).
     pub submit_failed: u64,
+    /// Cues handed to the client.
+    pub cues_sent: u64,
+    /// Cues dropped because the epoch moved on before the lane sent them (like stale speech).
+    pub cues_stale: u64,
+    /// Cues dropped because the active server cannot play them, or speech is muted.
+    pub cues_unplayable: u64,
+    /// Cues dropped by the repeat limit, the full cue queue or a refusing client.
+    pub cues_dropped: u64,
 }
 
 #[derive(Debug, Default)]
@@ -119,6 +147,10 @@ struct Counters {
     inbox_dropped: AtomicU64,
     muted_dropped: AtomicU64,
     submit_failed: AtomicU64,
+    cues_sent: AtomicU64,
+    cues_stale: AtomicU64,
+    cues_unplayable: AtomicU64,
+    cues_dropped: AtomicU64,
 }
 
 #[derive(Debug)]
@@ -126,6 +158,10 @@ struct LaneShared {
     slot: Mutex<Option<Utterance>>,
     inbox: Mutex<VecDeque<Utterance>>,
     controls: Mutex<VecDeque<SpeechControl>>,
+    /// Cues asked for, with the epoch they were asked in.
+    cues: Mutex<VecDeque<(CueId, Epoch)>>,
+    /// The client's `cue_support`, refreshed at every wake-up (`CueSupport::to_u8`).
+    cue_support: AtomicU8,
     muted: AtomicBool,
     wake: Notify,
     epoch: Arc<EpochCell>,
@@ -137,6 +173,18 @@ struct LaneShared {
     progress: Mutex<Option<mpsc::Sender<LaneProgress>>>,
     /// Utterances submitted with [`SpeechHandle::submit_say_all`]: the only ones that report.
     tracked: Mutex<HashSet<UttId>>,
+    /// One-utterance voice overrides (Control1 voice preview), keyed by utterance id and taken
+    /// when the utterance is split for speaking.
+    voice_override: Mutex<HashMap<UttId, Arc<str>>>,
+    /// Whether the active client was connected at the lane's last wake-up.
+    client_up: AtomicBool,
+    /// Optional speech viewer observer; `tap_on` is the one atomic load on the speech path.
+    tap: Mutex<Option<SpeechTap>>,
+    tap_on: AtomicBool,
+    /// Backend voice inventories by language, with the time they were fetched.
+    voice_cache: Mutex<HashMap<String, (Instant, VoiceInventory)>>,
+    /// When a voice query was last sent per language (avoids one fresh connection per call).
+    voice_asked: Mutex<HashMap<String, Instant>>,
 }
 
 /// Tracked utterances kept at once: a reading holds three; this only bounds a leak.
@@ -264,6 +312,61 @@ impl SpeechHandle {
         s.wake.notify_one();
     }
 
+    /// The cached backend voice inventory for `lang`, at most 60 s old (ADR-0011 §2.5). A miss
+    /// or an expired entry schedules one query off the speech path and returns `None`: the
+    /// caller serves configured/current voices with `complete = false`.
+    pub fn voices(&self, lang: &str) -> Option<VoiceInventory> {
+        let key = lang.trim().to_ascii_lowercase();
+        let now = Instant::now();
+        {
+            let cache = lock(&self.shared.voice_cache);
+            if let Some((at, inv)) = cache.get(&key)
+                && now.saturating_duration_since(*at) < VOICES_TTL
+            {
+                return Some(inv.clone());
+            }
+        }
+        let mut asked = lock(&self.shared.voice_asked);
+        if asked
+            .get(&key)
+            .is_some_and(|at| now.saturating_duration_since(*at) < Duration::from_millis(750))
+        {
+            return None;
+        }
+        asked.insert(key.clone(), now);
+        drop(asked);
+        self.control(SpeechControl::RequestVoices { lang: key });
+        None
+    }
+
+    /// Attach or detach the speech viewer observer. With `None` the lane pays one atomic load
+    /// per utterance and sends nothing (ADR-0011 §2.6).
+    pub fn set_tap(&self, tap: Option<SpeechTap>) {
+        let on = tap.is_some();
+        *lock(&self.shared.tap) = tap;
+        self.shared.tap_on.store(on, Ordering::Release);
+    }
+
+    /// Queue one utterance spoken with a named voice for this utterance only (Control1
+    /// `Speech.PreviewVoice`). Never blocks; the normal queue and cancellation rules apply.
+    pub fn submit_preview(&self, u: Utterance, voice: Option<Arc<str>>) {
+        if let Some(v) = voice {
+            let s = &self.shared;
+            let mut map = lock(&s.voice_override);
+            if map.len() >= 64 {
+                map.clear();
+            }
+            map.insert(u.id, v);
+        }
+        self.submit(u);
+    }
+
+    /// Whether the speech client was connected at the lane's last wake-up (false before the
+    /// first wake-up and after a lost connection).
+    pub fn is_up(&self) -> bool {
+        self.shared.client_up.load(Ordering::Acquire)
+    }
+
     /// Queue a chunk of a reading (say-all, ADR-0007 SA-2) and report its progress.
     ///
     /// The `first` chunk is submitted like any utterance, so it interrupts what is being
@@ -310,8 +413,22 @@ impl SpeechHandle {
     /// Queue a control. Never blocks. `Mute` takes effect for later `submit`s at once.
     pub fn control(&self, c: SpeechControl) {
         let s = &self.shared;
-        if let SpeechControl::Mute(m) = c {
-            s.muted.store(m, Ordering::Release);
+        if let SpeechControl::Mute(m) = &c {
+            s.muted.store(*m, Ordering::Release);
+            // Speech is switched off: cues asked for before the toggle must not sound after it.
+            if *m {
+                let dropped = {
+                    let mut q = lock(&s.cues);
+                    let n = q.len();
+                    q.clear();
+                    n
+                };
+                if dropped > 0 {
+                    s.stats
+                        .cues_unplayable
+                        .fetch_add(dropped as u64, Ordering::Relaxed);
+                }
+            }
         }
         {
             let mut q = lock(&s.controls);
@@ -321,6 +438,36 @@ impl SpeechHandle {
             q.push_back(c);
         }
         s.wake.notify_one();
+    }
+
+    /// Ask for a cue. Never blocks. The cue carries the current epoch: if the epoch moves on
+    /// before the lane sends it, it is dropped like stale speech. The same cue asked for twice
+    /// while waiting is one cue. While speech is muted no cue plays.
+    pub fn cue(&self, id: CueId) {
+        let s = &self.shared;
+        if s.muted.load(Ordering::Acquire) {
+            s.stats.cues_unplayable.fetch_add(1, Ordering::Relaxed);
+            return;
+        }
+        let epoch = s.epoch.current();
+        {
+            let mut q = lock(&s.cues);
+            if let Some(slot) = q.iter_mut().find(|(c, _)| *c == id) {
+                slot.1 = epoch;
+            } else {
+                if q.len() >= CUE_CAPACITY {
+                    q.pop_front();
+                    s.stats.cues_dropped.fetch_add(1, Ordering::Relaxed);
+                }
+                q.push_back((id, epoch));
+            }
+        }
+        s.wake.notify_one();
+    }
+
+    /// How the active server plays cues, as of the lane's last wake-up.
+    pub fn cue_support(&self) -> CueSupport {
+        CueSupport::from_u8(self.shared.cue_support.load(Ordering::Acquire))
     }
 
     /// Report the progress of the utterances submitted with [`Self::submit_say_all`] to `tx`.
@@ -345,6 +492,10 @@ impl SpeechHandle {
             inbox_dropped: g(&c.inbox_dropped),
             muted_dropped: g(&c.muted_dropped),
             submit_failed: g(&c.submit_failed),
+            cues_sent: g(&c.cues_sent),
+            cues_stale: g(&c.cues_stale),
+            cues_unplayable: g(&c.cues_unplayable),
+            cues_dropped: g(&c.cues_dropped),
         }
     }
 }
@@ -364,6 +515,8 @@ impl SpeechLane {
             slot: Mutex::new(None),
             inbox: Mutex::new(VecDeque::with_capacity(FIFO_CAPACITY)),
             controls: Mutex::new(VecDeque::new()),
+            cues: Mutex::new(VecDeque::with_capacity(CUE_CAPACITY)),
+            cue_support: AtomicU8::new(CueSupport::None.to_u8()),
             muted: AtomicBool::new(false),
             wake: Notify::new(),
             epoch,
@@ -371,6 +524,12 @@ impl SpeechLane {
             stats: Counters::default(),
             progress: Mutex::new(None),
             tracked: Mutex::new(HashSet::new()),
+            voice_override: Mutex::new(HashMap::new()),
+            client_up: AtomicBool::new(false),
+            tap: Mutex::new(None),
+            tap_on: AtomicBool::new(false),
+            voice_cache: Mutex::new(HashMap::new()),
+            voice_asked: Mutex::new(HashMap::new()),
         });
         let lane = Lane::new(Arc::clone(&shared), client, cfg);
         tasks.spawn("speech-lane", lane.run());
@@ -388,6 +547,14 @@ fn connected(h: ClientHealth) -> bool {
 /// Bound on state-machine messages produced by one wake-up (feedback loops cannot spin).
 const MAX_FOLLOWUPS: usize = 64;
 
+/// Remaining language parts of the utterance whose first part is being spoken (M12). A server
+/// holds one `SPEAK` at a time, so the next part goes out when the previous part ends.
+struct RemainingParts {
+    id: UttId,
+    parts: VecDeque<SpokenPart>,
+    started: bool,
+}
+
 struct Lane {
     shared: Arc<LaneShared>,
     client: Box<dyn SpeechClient>,
@@ -395,15 +562,25 @@ struct Lane {
     queue: SpeechQueue,
     store: HashMap<UttId, Utterance>,
     verbalizer: Verbalizer,
+    /// Cached language/voice plan from `cfg.voice_setup` (rebuilt only on `SetVoice`).
+    lang_plan: LangPlan,
+    remaining: Option<RemainingParts>,
     seen_epoch: Epoch,
     was_connected: bool,
     followups: VecDeque<SpeechMsg>,
+    /// When each cue was last sent, for `cue_min_gap`.
+    last_cue: HashMap<CueId, Instant>,
 }
 
 impl Lane {
     fn new(shared: Arc<LaneShared>, client: Box<dyn SpeechClient>, cfg: LaneConfig) -> Self {
         let atomic = client.caps().atomic_replace;
         let seen_epoch = shared.epoch.current();
+        let lang_plan = cfg
+            .voice_setup
+            .as_ref()
+            .map(LangPlan::from_setup)
+            .unwrap_or_default();
         Self {
             shared,
             client,
@@ -411,13 +588,20 @@ impl Lane {
             queue: SpeechQueue::new(atomic),
             store: HashMap::new(),
             verbalizer: Verbalizer,
+            lang_plan,
+            remaining: None,
             seen_epoch,
             was_connected: true,
             followups: VecDeque::new(),
+            last_cue: HashMap::new(),
         }
     }
 
     async fn run(mut self) {
+        if let Some(p) = &self.cfg.probe {
+            p.check_test_panic();
+        }
+        let probe = self.cfg.probe.clone();
         // Start disconnected if the client is not up yet: intents queue in the state machine.
         self.was_connected = connected(self.client.health());
         if !self.was_connected {
@@ -445,8 +629,28 @@ impl Lane {
             let shared = Arc::clone(&self.shared);
             tokio::select! {
                 biased;
+                () = async {
+                    match &probe {
+                        Some(p) => p.wait().await,
+                        None => std::future::pending::<()>().await,
+                    }
+                } => {
+                    if let Some(p) = &probe {
+                        p.answer();
+                    }
+                }
                 ev = self.client.events().recv(), if !events_closed => {
                     if let Some(ev) = ev {
+                        // A non-final part ending may start the next part: process queued
+                        // controls, intents and epoch advances first so a stop or replace is
+                        // never overtaken by a continuation part.
+                        if matches!(
+                            &ev,
+                            SpeechEvent::Ended(id)
+                                if self.remaining.as_ref().is_some_and(|r| r.id == *id)
+                        ) {
+                            self.pump();
+                        }
                         self.on_event(&ev);
                     } else {
                         // The client is gone for good: no busy loop on a closed channel.
@@ -462,6 +666,29 @@ impl Lane {
     }
 
     fn on_event(&mut self, ev: &SpeechEvent) {
+        // M12: a non-final language part ending starts the next part of the same utterance; the
+        // utterance as a whole has not ended (no `Ended` report, no queue advance).
+        if let SpeechEvent::Ended(id) = *ev
+            && self.remaining.as_ref().is_some_and(|r| r.id == id)
+        {
+            if self.send_next_part(id) {
+                return;
+            }
+            self.remaining = None;
+        }
+        if let SpeechEvent::Started(id) = *ev
+            && let Some(r) = self.remaining.as_mut()
+            && r.id == id
+        {
+            if r.started {
+                // A continuation part starting: `Started` was already reported for the utterance.
+                return;
+            }
+            r.started = true;
+        }
+        if let SpeechEvent::Stopped(id) | SpeechEvent::Error(id, _) = *ev {
+            self.clear_remaining_for(id);
+        }
         match *ev {
             SpeechEvent::Started(id) => self.shared.report(LaneProgress::Started(id)),
             SpeechEvent::Ended(id) => self.shared.report(LaneProgress::Ended(id)),
@@ -488,6 +715,62 @@ impl Lane {
         }
     }
 
+    /// Send the next pending language part of `id`. `true` when a part was sent (the caller must
+    /// not treat the previous part's `Ended` as the utterance ending); `false` when the last part
+    /// just ended or there is no next part.
+    fn send_next_part(&mut self, id: UttId) -> bool {
+        let Some(r) = self.remaining.as_mut() else {
+            return false;
+        };
+        if r.id != id {
+            return false;
+        }
+        let Some(part) = r.parts.pop_front() else {
+            return false;
+        };
+        let Some(u) = self.store.get(&id).cloned() else {
+            self.remaining = None;
+            return false;
+        };
+        if !u.is_valid(self.shared.epoch.current()) {
+            self.shared
+                .stats
+                .stale_dropped
+                .fetch_add(1, Ordering::Relaxed);
+            self.remaining = None;
+            return false;
+        }
+        let cmd = Self::speak_cmd(id, part);
+        self.send(cmd, Some((&u, false)));
+        true
+    }
+
+    /// Drop queued cues whose epoch is at or before `through` (`None`: every queued cue): a
+    /// stopped or replaced utterance must not be followed by a cue asked for it.
+    fn clear_cues_through(&mut self, through: Option<Epoch>) {
+        let dropped = {
+            let mut q = lock(&self.shared.cues);
+            let before = q.len();
+            match through {
+                Some(epoch) => q.retain(|(_, e)| *e > epoch),
+                None => q.clear(),
+            }
+            before - q.len()
+        };
+        if dropped > 0 {
+            self.shared
+                .stats
+                .cues_unplayable
+                .fetch_add(dropped as u64, Ordering::Relaxed);
+        }
+    }
+
+    fn clear_remaining_for(&mut self, id: UttId) {
+        if self.remaining.as_ref().is_some_and(|r| r.id == id) {
+            self.remaining = None;
+        }
+    }
+
     /// Everything that may have changed since the last wake-up.
     fn pump(&mut self) {
         // Controls first: "rate 55" is spoken at rate 55 (ADR-0005 6.2).
@@ -509,6 +792,10 @@ impl Lane {
             self.feed(SpeechMsg::EpochAdvanced);
         }
         let now_connected = connected(self.client.health());
+        self.shared
+            .client_up
+            .store(now_connected, Ordering::Release);
+        self.pump_cues(now_connected);
         if now_connected != self.was_connected {
             self.was_connected = now_connected;
             self.feed(if now_connected {
@@ -527,8 +814,61 @@ impl Lane {
         if self.store.len() > 4 * FIFO_CAPACITY {
             let lost: Vec<UttId> = self.store.keys().copied().collect();
             self.store.clear();
+            self.remaining = None;
             for id in lost {
                 self.shared.dropped(id);
+            }
+        }
+    }
+
+    /// Send the cues asked for since the last wake-up. Speech was handled first, so a cue never
+    /// delays the utterance of the same key press.
+    fn pump_cues(&mut self, up: bool) {
+        let support = if up {
+            self.client.cue_support()
+        } else {
+            CueSupport::None
+        };
+        self.shared
+            .cue_support
+            .store(support.to_u8(), Ordering::Release);
+        let cues: Vec<(CueId, Epoch)> = lock(&self.shared.cues).drain(..).collect();
+        let st = &self.shared.stats;
+        // Muted speech plays no cue, including one that was already waiting when mute arrived.
+        if self.shared.muted.load(Ordering::Acquire) {
+            st.cues_unplayable
+                .fetch_add(cues.len() as u64, Ordering::Relaxed);
+            return;
+        }
+        let current = self.shared.epoch.current();
+        for (id, epoch) in cues {
+            if support == CueSupport::None
+                || (id.requires_overlap() && support != CueSupport::Overlap)
+            {
+                st.cues_unplayable.fetch_add(1, Ordering::Relaxed);
+                continue;
+            }
+            if epoch < current {
+                st.cues_stale.fetch_add(1, Ordering::Relaxed);
+                continue;
+            }
+            let now = Instant::now();
+            if let Some(at) = self.last_cue.get(&id)
+                && now.saturating_duration_since(*at) < self.cfg.cue_min_gap
+            {
+                st.cues_dropped.fetch_add(1, Ordering::Relaxed);
+                continue;
+            }
+            match self.client.submit(SpeechCmd::Cue(id)) {
+                Ok(()) => {
+                    self.last_cue.insert(id, now);
+                    st.cues_sent.fetch_add(1, Ordering::Relaxed);
+                    self.tap_cue(id);
+                }
+                // A missed cue is not worth a state change: a dead client shows in `health`.
+                Err(SubmitError::Full | SubmitError::Disconnected) => {
+                    st.cues_dropped.fetch_add(1, Ordering::Relaxed);
+                }
             }
         }
     }
@@ -540,6 +880,7 @@ impl Lane {
                 self.send(SpeechCmd::SetParams(p), None);
             }
             SpeechControl::SetVoice(v) => {
+                self.lang_plan = LangPlan::from_setup(&v);
                 self.cfg.voice_setup = Some(v.clone());
                 self.send(SpeechCmd::Configure(v), None);
             }
@@ -548,6 +889,24 @@ impl Lane {
             SpeechControl::Resume => self.feed(SpeechMsg::Resume),
             // Applied at `submit`; nothing to do on the lane.
             SpeechControl::Mute(_) => {}
+            SpeechControl::RequestVoices { lang } => {
+                let (tx, mut rx) = mpsc::channel(1);
+                if !self.client.request_voices(&lang, tx) {
+                    lock(&self.shared.voice_asked).remove(&lang);
+                    return;
+                }
+                let shared = Arc::clone(&self.shared);
+                let Ok(handle) = tokio::runtime::Handle::try_current() else {
+                    lock(&self.shared.voice_asked).remove(&lang);
+                    return;
+                };
+                handle.spawn(async move {
+                    if let Some(inv) = rx.recv().await {
+                        lock(&shared.voice_cache).insert(lang.clone(), (Instant::now(), inv));
+                    }
+                    lock(&shared.voice_asked).remove(&lang);
+                });
+            }
         }
     }
 
@@ -578,13 +937,97 @@ impl Lane {
         fx
     }
 
-    fn voice_cmd(&self, u: &Utterance) -> SpeechCmd {
-        SpeechCmd::Speak {
+    fn tap(&self) -> Option<SpeechTap> {
+        if !self.shared.tap_on.load(Ordering::Acquire) {
+            return None;
+        }
+        lock(&self.shared.tap).clone()
+    }
+
+    fn tap_speak(&self, u: &Utterance, first: &SpokenPart, rest: &VecDeque<SpokenPart>) {
+        let Some(t) = self.tap() else { return };
+        if (t.gate)(u.id) {
+            return;
+        }
+        let mut text = String::new();
+        for part in std::iter::once(first).chain(rest.iter()) {
+            if part.text.text.is_empty() {
+                continue;
+            }
+            if !text.is_empty() {
+                text.push(' ');
+            }
+            text.push_str(&part.text.text);
+        }
+        let lang = u.lang.clone().or_else(|| first.text.lang.clone());
+        let _ = t.tx.try_send(TapEvent::Speak {
             id: u.id,
-            text: self.verbalizer.verbalize(u, self.capital_fx()),
-            voice: VoiceRef::Default,
+            epoch: u.epoch,
+            prio: u.prio,
+            lang,
+            text: Arc::from(text),
+        });
+    }
+
+    fn tap_stop_all(&self) {
+        if let Some(t) = self.tap() {
+            let _ = t.tx.try_send(TapEvent::StopAll);
+        }
+    }
+
+    fn tap_cue(&self, cue: CueId) {
+        if let Some(t) = self.tap() {
+            let _ = t.tx.try_send(TapEvent::Cue { cue, audible: true });
+        }
+    }
+
+    fn speak_cmd(id: UttId, part: SpokenPart) -> SpeechCmd {
+        SpeechCmd::Speak {
+            id,
+            text: part.text,
+            voice: part.voice,
             marks: false,
         }
+    }
+
+    /// The utterance's per-language parts and the pending remainder (M12). With switching off
+    /// or one language this is exactly one part and no remainder.
+    fn split_parts(&mut self, u: &Utterance) -> (SpokenPart, VecDeque<SpokenPart>) {
+        let over = lock(&self.shared.voice_override).remove(&u.id);
+        let parts = self.verbalizer.parts(u, self.capital_fx(), &self.lang_plan);
+        let mut it = parts.into_iter();
+        match it.next() {
+            Some(mut first) => {
+                if let Some(v) = &over {
+                    first.voice = VoiceRef::Named(Arc::clone(v));
+                }
+                let mut rest: VecDeque<SpokenPart> = it.collect();
+                if let Some(v) = &over {
+                    for p in &mut rest {
+                        p.voice = VoiceRef::Named(Arc::clone(v));
+                    }
+                }
+                (first, rest)
+            }
+            None => (
+                SpokenPart {
+                    text: gorca_output_api::Verbalized::plain(Arc::from(""), u.lang.clone()),
+                    voice: match &over {
+                        Some(v) => VoiceRef::Named(Arc::clone(v)),
+                        None => VoiceRef::Default,
+                    },
+                },
+                VecDeque::new(),
+            ),
+        }
+    }
+
+    fn arm_remaining(&mut self, id: UttId, rest: VecDeque<SpokenPart>) {
+        self.remaining = (!rest.is_empty()).then_some(RemainingParts {
+            id,
+            parts: rest,
+            started: false,
+        });
     }
 
     /// The utterance for `id` if it may still be spoken (E-2 at send time).
@@ -605,11 +1048,13 @@ impl Lane {
         }
     }
 
-    fn send(&mut self, cmd: SpeechCmd, utt: Option<&Utterance>) {
+    fn send(&mut self, cmd: SpeechCmd, utt: Option<(&Utterance, bool)>) {
         match self.client.submit(cmd) {
             Ok(()) => {
-                if let Some(u) = utt {
-                    self.shared.stats.spoken.fetch_add(1, Ordering::Relaxed);
+                if let Some((u, first)) = utt {
+                    if first {
+                        self.shared.stats.spoken.fetch_add(1, Ordering::Relaxed);
+                    }
                     self.shared
                         .inflight_epoch
                         .store(u.epoch.0, Ordering::Release);
@@ -620,8 +1065,9 @@ impl Lane {
                     .stats
                     .submit_failed
                     .fetch_add(1, Ordering::Relaxed);
-                if let Some(u) = utt {
+                if let Some((u, _)) = utt {
                     self.store.remove(&u.id);
+                    self.clear_remaining_for(u.id);
                     self.shared.dropped(u.id);
                     self.followups.push_back(SpeechMsg::Failed(u.id));
                 }
@@ -631,8 +1077,9 @@ impl Lane {
                     .stats
                     .submit_failed
                     .fetch_add(1, Ordering::Relaxed);
-                if let Some(u) = utt {
+                if let Some((u, _)) = utt {
                     self.store.remove(&u.id);
+                    self.clear_remaining_for(u.id);
                     self.shared.dropped(u.id);
                 }
                 self.followups.push_back(SpeechMsg::TransportLost);
@@ -644,38 +1091,58 @@ impl Lane {
         match e {
             SpeechEffect::Speak(id) => {
                 if let Some(u) = self.sendable(id) {
-                    let cmd = self.voice_cmd(&u);
-                    self.send(cmd, Some(&u));
+                    let (first, rest) = self.split_parts(&u);
+                    self.tap_speak(&u, &first, &rest);
+                    self.arm_remaining(u.id, rest);
+                    let cmd = Self::speak_cmd(u.id, first);
+                    self.send(cmd, Some((&u, true)));
                 }
             }
             SpeechEffect::Replace { stop, then } => {
-                self.store.remove(&stop);
+                let stop_epoch = self.store.remove(&stop).map(|u| u.epoch);
+                self.clear_remaining_for(stop);
                 self.shared.dropped(stop);
+                if let Some(epoch) = stop_epoch {
+                    self.clear_cues_through(Some(epoch));
+                }
                 match self.sendable(then) {
                     Some(u) => {
+                        let (first, rest) = self.split_parts(&u);
+                        self.tap_speak(&u, &first, &rest);
+                        self.arm_remaining(u.id, rest);
                         let cmd = SpeechCmd::Replace {
                             stop,
-                            then: Box::new(self.voice_cmd(&u)),
+                            then: Box::new(Self::speak_cmd(u.id, first)),
                         };
                         self.shared.stats.replaced.fetch_add(1, Ordering::Relaxed);
-                        self.send(cmd, Some(&u));
+                        self.send(cmd, Some((&u, true)));
                     }
                     // The newcomer is already stale: just silence the old one.
                     None => self.send(SpeechCmd::Stop { id: stop }, None),
                 }
             }
             SpeechEffect::Stop(id) => {
-                self.store.remove(&id);
+                let stop_epoch = self.store.remove(&id).map(|u| u.epoch);
+                self.clear_remaining_for(id);
                 self.shared.dropped(id);
+                if let Some(epoch) = stop_epoch {
+                    self.clear_cues_through(Some(epoch));
+                }
                 self.send(SpeechCmd::Stop { id }, None);
             }
-            SpeechEffect::StopAll => self.send(SpeechCmd::StopAll, None),
+            SpeechEffect::StopAll => {
+                self.remaining = None;
+                self.clear_cues_through(None);
+                self.tap_stop_all();
+                self.send(SpeechCmd::StopAll, None);
+            }
             SpeechEffect::Pause => self.send(SpeechCmd::Pause, None),
             SpeechEffect::Resume => self.send(SpeechCmd::Resume, None),
             SpeechEffect::Discard(id) => {
                 // The state machine drops an utterance that was valid at submit but is stale
                 // by the time the lane runs (E-2), or one the FIFO has no room for. Count it:
                 // a silent drop made "submitted" and "spoken" disagree without a reason.
+                self.clear_remaining_for(id);
                 match self.store.remove(&id) {
                     Some(u) if !u.is_valid(self.shared.epoch.current()) => {
                         self.shared
@@ -747,6 +1214,19 @@ mod tests {
         health: ClientHealth,
     ) -> (SpeechHandle, FakeCtl, Arc<EpochCell>, TaskSet) {
         let (client, ctl) = fake_client(atomic, health);
+        let epoch = Arc::new(EpochCell::new());
+        let mut tasks = TaskSet::new(gorca_rt::CancellationToken::new());
+        let cfg = LaneConfig {
+            down_poll: Duration::from_millis(5),
+            idle_poll: Duration::from_millis(5),
+            ..LaneConfig::default()
+        };
+        let h = SpeechLane::spawn(&mut tasks, Arc::clone(&epoch), Box::new(client), cfg);
+        (h, ctl, epoch, tasks)
+    }
+
+    fn start_with_cues(cue: CueSupport) -> (SpeechHandle, FakeCtl, Arc<EpochCell>, TaskSet) {
+        let (client, ctl) = crate::fake::fake_client_with_cues(ClientHealth::Ready, cue);
         let epoch = Arc::new(EpochCell::new());
         let mut tasks = TaskSet::new(gorca_rt::CancellationToken::new());
         let cfg = LaneConfig {
@@ -843,6 +1323,8 @@ mod tests {
             slot: Mutex::new(None),
             inbox: Mutex::new(VecDeque::new()),
             controls: Mutex::new(VecDeque::new()),
+            cues: Mutex::new(VecDeque::with_capacity(CUE_CAPACITY)),
+            cue_support: AtomicU8::new(CueSupport::None.to_u8()),
             muted: AtomicBool::new(false),
             wake: Notify::new(),
             epoch: Arc::clone(&epoch),
@@ -850,6 +1332,12 @@ mod tests {
             stats: Counters::default(),
             progress: Mutex::new(None),
             tracked: Mutex::new(HashSet::new()),
+            voice_override: Mutex::new(HashMap::new()),
+            client_up: AtomicBool::new(false),
+            tap: Mutex::new(None),
+            tap_on: AtomicBool::new(false),
+            voice_cache: Mutex::new(HashMap::new()),
+            voice_asked: Mutex::new(HashMap::new()),
         });
         (SpeechHandle { shared }, epoch)
     }
@@ -1129,6 +1617,7 @@ mod tests {
             language: "ru".into(),
             output_module: "espeak-ng".into(),
             voice: "".into(),
+            ..VoiceSetup::default()
         };
         h.control(SpeechControl::SetVoice(v.clone()));
         let e = epoch.advance();
@@ -1300,5 +1789,357 @@ mod tests {
             h.submit(utt(i, e.0, Prio::Notification, "n"));
         }
         assert!(h.stats().inbox_dropped >= 150);
+    }
+
+    fn set_lang_voice(h: &SpeechHandle) {
+        h.control(SpeechControl::SetVoice(VoiceSetup {
+            language: "ru".into(),
+            output_module: "".into(),
+            voice: "ru-voice".into(),
+            voices: vec![gorca_output_api::LangVoice {
+                language: "en".into(),
+                voice: "en-us".into(),
+            }],
+            auto_switch: true,
+        }));
+    }
+
+    #[tokio::test]
+    async fn mixed_script_text_is_one_plain_speak_without_configured_voices() {
+        let owner_line = "Gorca отказан по несовпадению digest — про Orca Super+Alt+S";
+        for auto_switch in [false, true] {
+            let (h, ctl, epoch, _t) = start(true, ClientHealth::Ready);
+            h.control(SpeechControl::SetVoice(VoiceSetup {
+                language: "ru".into(),
+                output_module: "".into(),
+                voice: "ru-voice".into(),
+                voices: Vec::new(),
+                auto_switch,
+            }));
+            let e = epoch.advance();
+            h.submit(utt(1, e.0, Prio::Interrupt, owner_line));
+            assert!(eventually(WAIT, || ctl.cmds().len() >= 2).await);
+            let cmds = ctl.cmds();
+            assert!(matches!(cmds[0], SpeechCmd::Configure(_)));
+            match &cmds[1] {
+                SpeechCmd::Speak {
+                    id, text, voice, ..
+                } => {
+                    assert_eq!(*id, UttId(1));
+                    assert_eq!(&*text.text, owner_line, "auto_switch={auto_switch}");
+                    assert_eq!(text.lang, None);
+                    assert_eq!(*voice, VoiceRef::Default);
+                }
+                other => panic!("unexpected {other:?}"),
+            }
+            ctl.send(SpeechEvent::Started(UttId(1)));
+            ctl.send(SpeechEvent::Ended(UttId(1)));
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            assert_eq!(
+                ctl.cmds().len(),
+                2,
+                "no follow-up part without configured voices (auto_switch={auto_switch})"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_mixed_language_utterance_is_spoken_in_parts_under_one_id() {
+        let (h, ctl, epoch, _t) = start(true, ClientHealth::Ready);
+        set_lang_voice(&h);
+        let e = epoch.advance();
+        h.submit(utt(1, e.0, Prio::Interrupt, "Привет, world"));
+        assert!(eventually(WAIT, || ctl.cmds().len() >= 2).await);
+        let cmds = ctl.cmds();
+        assert!(matches!(cmds[0], SpeechCmd::Configure(_)));
+        match &cmds[1] {
+            SpeechCmd::Speak {
+                id, text, voice, ..
+            } => {
+                assert_eq!(*id, UttId(1));
+                assert_eq!(&*text.text, "Привет, ");
+                assert_eq!(text.lang, None);
+                assert_eq!(*voice, VoiceRef::Default);
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        ctl.send(SpeechEvent::Started(UttId(1)));
+        ctl.send(SpeechEvent::Ended(UttId(1)));
+        assert!(eventually(WAIT, || ctl.cmds().len() >= 3).await);
+        let cmds = ctl.cmds();
+        match &cmds[2] {
+            SpeechCmd::Speak {
+                id, text, voice, ..
+            } => {
+                assert_eq!(*id, UttId(1), "both parts belong to one utterance");
+                assert_eq!(&*text.text, "world");
+                assert_eq!(text.lang.as_deref(), Some("en"));
+                assert_eq!(*voice, VoiceRef::Named(Arc::from("en-us")));
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        assert_eq!(h.stats().spoken, 1, "one utterance, one spoken count");
+        ctl.send(SpeechEvent::Started(UttId(1)));
+        ctl.send(SpeechEvent::Ended(UttId(1)));
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        assert_eq!(ctl.cmds().len(), 3, "no part after the final end");
+    }
+
+    #[tokio::test]
+    async fn a_mixed_utterance_replaced_midway_drops_its_remaining_parts() {
+        let (h, ctl, epoch, _t) = start(true, ClientHealth::Ready);
+        set_lang_voice(&h);
+        let e = epoch.advance();
+        h.submit(utt(1, e.0, Prio::Interrupt, "Привет, world"));
+        assert!(eventually(WAIT, || ctl.cmds().len() >= 2).await);
+        ctl.send(SpeechEvent::Started(UttId(1)));
+        let e = epoch.advance();
+        h.submit(utt(2, e.0, Prio::Interrupt, "Привет, world"));
+        assert!(
+            eventually(WAIT, || ctl
+                .cmds()
+                .iter()
+                .any(|c| matches!(c, SpeechCmd::Replace { .. })))
+            .await
+        );
+        let before = ctl.cmds().len();
+        // Late events for the replaced utterance must not resume its remainder.
+        ctl.send(SpeechEvent::Stopped(UttId(1)));
+        ctl.send(SpeechEvent::Ended(UttId(1)));
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        assert_eq!(ctl.cmds().len(), before, "the replaced utterance is done");
+        ctl.send(SpeechEvent::Started(UttId(2)));
+        ctl.send(SpeechEvent::Ended(UttId(2)));
+        assert!(eventually(WAIT, || ctl.cmds().len() > before).await);
+        let cmds = ctl.cmds();
+        match &cmds[before] {
+            SpeechCmd::Speak {
+                id, text, voice, ..
+            } => {
+                assert_eq!(*id, UttId(2));
+                assert_eq!(&*text.text, "world");
+                assert_eq!(text.lang.as_deref(), Some("en"));
+                assert_eq!(*voice, VoiceRef::Named(Arc::from("en-us")));
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_multi_part_say_all_chunk_reports_started_and_ended_once() {
+        let (h, ctl, epoch, _t) = start(true, ClientHealth::Ready);
+        let (tx, mut rx) = gorca_rt::mpsc::channel(8);
+        h.set_progress(tx);
+        set_lang_voice(&h);
+        let e = epoch.advance();
+        h.submit_say_all(utt(1, e.0, Prio::Text, "Привет, world"), true);
+        assert!(eventually(WAIT, || ctl.cmds().len() >= 2).await);
+        ctl.send(SpeechEvent::Started(UttId(1)));
+        assert_eq!(
+            tokio::time::timeout(WAIT, rx.recv()).await.ok().flatten(),
+            Some(LaneProgress::Started(UttId(1)))
+        );
+        ctl.send(SpeechEvent::Ended(UttId(1)));
+        assert!(eventually(WAIT, || ctl.cmds().len() >= 3).await);
+        ctl.send(SpeechEvent::Started(UttId(1)));
+        ctl.send(SpeechEvent::Ended(UttId(1)));
+        assert_eq!(
+            tokio::time::timeout(WAIT, rx.recv()).await.ok().flatten(),
+            Some(LaneProgress::Ended(UttId(1)))
+        );
+        assert!(
+            tokio::time::timeout(Duration::from_millis(50), rx.recv())
+                .await
+                .is_err(),
+            "the continuation part reports nothing"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_epoch_advance_before_a_part_ends_does_not_send_the_next_part() {
+        let (h, ctl, epoch, _t) = start(true, ClientHealth::Ready);
+        set_lang_voice(&h);
+        let e = epoch.advance();
+        h.submit(utt(1, e.0, Prio::Interrupt, "Привет, world"));
+        assert!(eventually(WAIT, || ctl.cmds().len() >= 2).await);
+        ctl.send(SpeechEvent::Started(UttId(1)));
+        // The epoch moves on and the first part's Ended arrives before the lane's wake-up
+        // branch: the continuation part must not be submitted.
+        let _ = epoch.advance();
+        h.notify_epoch();
+        ctl.send(SpeechEvent::Ended(UttId(1)));
+        tokio::time::sleep(Duration::from_millis(60)).await;
+        let texts: Vec<String> = ctl
+            .cmds()
+            .iter()
+            .filter_map(|c| match c {
+                SpeechCmd::Speak { text, .. } => Some(text.text.to_string()),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            !texts.iter().any(|t| t.contains("world")),
+            "a stale continuation part was sent: {texts:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_stop_or_replace_drops_queued_cues_of_the_stopped_utterance() {
+        use gorca_output_api::CueId;
+        // Atomic Replace (same epoch): the cue queued for the replaced utterance is dropped.
+        let (h, ctl, epoch, _t) = start_with_cues(CueSupport::Overlap);
+        let e = epoch.advance();
+        h.submit(utt(1, e.0, Prio::Interrupt, "one"));
+        assert!(eventually(WAIT, || !ctl.cmds().is_empty()).await);
+        ctl.send(SpeechEvent::Started(UttId(1)));
+        h.cue(CueId::Busy);
+        h.submit(utt(2, e.0, Prio::Interrupt, "two"));
+        assert!(
+            eventually(WAIT, || ctl
+                .cmds()
+                .iter()
+                .any(|c| matches!(c, SpeechCmd::Replace { .. })))
+            .await
+        );
+        tokio::time::sleep(Duration::from_millis(30)).await;
+        assert!(
+            ctl.cues().is_empty(),
+            "the queued cue must not play: {:?}",
+            ctl.cmds()
+        );
+        assert_eq!(h.stats().cues_unplayable, 1);
+        assert_eq!(h.stats().cues_sent, 0);
+
+        // Stop (Paused + epoch advance): a same-epoch cue is dropped by the stop, not counted
+        // as epoch-stale.
+        let (h, ctl, epoch, _t) = start_with_cues(CueSupport::Overlap);
+        let e = epoch.advance();
+        h.submit(utt(1, e.0, Prio::Interrupt, "one"));
+        assert!(eventually(WAIT, || !ctl.cmds().is_empty()).await);
+        ctl.send(SpeechEvent::Started(UttId(1)));
+        h.control(SpeechControl::Pause);
+        assert!(
+            eventually(WAIT, || ctl
+                .cmds()
+                .iter()
+                .any(|c| matches!(c, SpeechCmd::Pause)))
+            .await
+        );
+        h.cue(CueId::Boundary);
+        let _ = epoch.advance();
+        h.notify_epoch();
+        assert!(
+            eventually(WAIT, || matches!(
+                ctl.cmds().last(),
+                Some(SpeechCmd::Stop { .. })
+            ))
+            .await
+        );
+        tokio::time::sleep(Duration::from_millis(30)).await;
+        assert!(ctl.cues().is_empty(), "the stopped cue must not play");
+        assert_eq!(h.stats().cues_unplayable, 1);
+        assert_eq!(h.stats().cues_stale, 0);
+        assert_eq!(h.stats().cues_sent, 0);
+
+        // StopAll (a Paused interrupt): cues queued before the stop are cleared.
+        let (h, ctl, epoch, _t) = start_with_cues(CueSupport::Overlap);
+        let e = epoch.advance();
+        h.submit(utt(1, e.0, Prio::Interrupt, "one"));
+        assert!(eventually(WAIT, || !ctl.cmds().is_empty()).await);
+        ctl.send(SpeechEvent::Started(UttId(1)));
+        h.control(SpeechControl::Pause);
+        assert!(
+            eventually(WAIT, || ctl
+                .cmds()
+                .iter()
+                .any(|c| matches!(c, SpeechCmd::Pause)))
+            .await
+        );
+        h.cue(CueId::Busy);
+        h.submit(utt(2, e.0, Prio::Interrupt, "two"));
+        assert!(
+            eventually(WAIT, || ctl.cmds().iter().any(
+                |c| matches!(c, SpeechCmd::Speak { id, .. } if *id == UttId(2))
+            ))
+            .await
+        );
+        tokio::time::sleep(Duration::from_millis(30)).await;
+        assert!(ctl.cues().is_empty(), "the stopped cue must not play");
+        assert_eq!(h.stats().cues_unplayable, 1);
+        assert_eq!(h.stats().cues_sent, 0);
+    }
+
+    #[tokio::test]
+    async fn a_cue_of_the_new_epoch_survives_the_replace_of_the_old_utterance() {
+        use gorca_output_api::CueId;
+        let (h, ctl, epoch, _t) = start_with_cues(CueSupport::Overlap);
+        let e = epoch.advance();
+        h.submit(utt(1, e.0, Prio::Interrupt, "one"));
+        assert!(eventually(WAIT, || !ctl.cmds().is_empty()).await);
+        ctl.send(SpeechEvent::Started(UttId(1)));
+        let e2 = epoch.advance();
+        // Queue the new key's cue and its utterance in the same wake-up: the Replace of the
+        // old utterance must keep a cue that belongs to the new epoch.
+        h.cue(CueId::Busy);
+        h.submit(utt(2, e2.0, Prio::Interrupt, "two"));
+        assert!(
+            eventually(WAIT, || ctl
+                .cmds()
+                .iter()
+                .any(|c| matches!(c, SpeechCmd::Replace { .. })))
+            .await
+        );
+        assert!(eventually(WAIT, || ctl.cues() == [CueId::Busy]).await);
+        assert_eq!(h.stats().cues_sent, 1);
+    }
+
+    #[tokio::test]
+    async fn the_capital_cue_is_dropped_on_instream_and_played_on_overlap() {
+        use gorca_output_api::CueId;
+        // InStream: the lane drops the capital cue as unplayable, never sends it.
+        let (h, ctl, epoch, _t) = start_with_cues(CueSupport::InStream);
+        let e = epoch.advance();
+        h.submit(utt(1, e.0, Prio::Interrupt, "A"));
+        assert!(eventually(WAIT, || !ctl.cmds().is_empty()).await);
+        assert!(eventually(WAIT, || h.cue_support() == CueSupport::InStream).await);
+        h.cue(CueId::Capital);
+        assert!(eventually(WAIT, || h.stats().cues_unplayable == 1).await);
+        assert!(ctl.cues().is_empty(), "{:?}", ctl.cmds());
+        assert_eq!(h.stats().cues_sent, 0);
+        // Overlap: it reaches the client as a standalone cue.
+        let (h, ctl, epoch, _t) = start_with_cues(CueSupport::Overlap);
+        let e = epoch.advance();
+        h.submit(utt(1, e.0, Prio::Interrupt, "A"));
+        assert!(eventually(WAIT, || !ctl.cmds().is_empty()).await);
+        assert!(eventually(WAIT, || h.cue_support() == CueSupport::Overlap).await);
+        h.cue(CueId::Capital);
+        assert!(eventually(WAIT, || ctl.cues() == [CueId::Capital]).await);
+        assert_eq!(h.stats().cues_unplayable, 0);
+        assert_eq!(h.stats().cues_sent, 1);
+    }
+
+    #[tokio::test]
+    async fn a_cue_never_delays_the_speech_of_the_same_step() {
+        use gorca_output_api::CueId;
+        let (h, ctl, epoch, _t) = start_with_cues(CueSupport::InStream);
+        let e = epoch.advance();
+        // Even a cue queued ahead of the utterance reaches the client after it.
+        h.cue(CueId::Boundary);
+        h.submit(utt(1, e.0, Prio::Interrupt, "hello"));
+        assert!(
+            eventually(WAIT, || ctl.cues() == [CueId::Boundary]
+                && speaks(&ctl).contains(&1))
+            .await
+        );
+        let cmds = ctl.cmds();
+        let speak_at = cmds
+            .iter()
+            .position(|c| matches!(c, SpeechCmd::Speak { id, .. } if *id == UttId(1)))
+            .expect("speech");
+        let cue_at = cmds
+            .iter()
+            .position(|c| matches!(c, SpeechCmd::Cue(CueId::Boundary)))
+            .expect("cue");
+        assert!(speak_at < cue_at, "{cmds:?}");
     }
 }
