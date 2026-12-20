@@ -3,17 +3,17 @@
 All notable changes to gorca are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The workspace
-version in `Cargo.toml` is `0.0.0`; release bundles take their version from the release tag
-(see `docs/release/process.md`). The first public prerelease is `0.1.0-alpha.1` (the first closed
-alpha: Phase 2 close-out, M11 hardening, the packaging slice and the public release preparation).
+version in `Cargo.toml` is `0.1.0`; release bundles take their version from the release tag
+(see `docs/release/process.md`). The first public release is `0.1.0` (the first closed alpha:
+Phase 2 close-out, M11 hardening, the packaging slice and the public release preparation).
 The entries below summarise the work since the project started on 2026-10-12. The detailed record
 is `docs/decisions.md`.
 
 ## [Unreleased]
 
-## [0.1.0-alpha.1] - 2026-12-20
+## [0.1.0] - 2026-12-20
 
-### Changes 2026-12-21 to 2026-12-22
+### Changes in 0.1.0
 
 Added
 
@@ -677,4 +677,4 @@ Phase 2 (daily-driver reader)
   loop on a vanished session bus).
 
 [Unreleased]: https://github.com/Ravino/gorca/commits/main
-[0.1.0-alpha.1]: https://github.com/Ravino/gorca/releases/tag/v0.1.0-alpha.1
+[0.1.0]: https://github.com/Ravino/gorca/releases/tag/v0.1.0
