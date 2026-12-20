@@ -35,6 +35,7 @@ use crate::wire::{self, AttrInterner, PathKey, RawNode, WireError};
 const ACCESSIBLE: &str = "org.a11y.atspi.Accessible";
 const COLLECTION: &str = "org.a11y.atspi.Collection";
 const TEXT: &str = "org.a11y.atspi.Text";
+const ACTION: &str = "org.a11y.atspi.Action";
 const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
 
 #[derive(Debug, thiserror::Error)]
@@ -90,6 +91,12 @@ pub struct FetchOpts {
     pub offload_bytes: usize,
     /// Activate Firefox's lazy cache domains before the first fetch (AS-3). Cheap once warm.
     pub warm: bool,
+    /// The optional pass: the default action name (`Action.GetName(0)`) of the nodes that can own a
+    /// click handler ([`roles::wants_action`], the normaliser turns `click` into
+    /// `SemFlags::CLICKABLE`) and the states of the blocks that can be an editing host
+    /// ([`roles::is_host_candidate`]). It runs last, after the text, so a slow application loses
+    /// these before it loses anything reading needs.
+    pub optional_reads: bool,
     /// Engine rows that normalise what a node says (M8b, ADR-0008).
     pub quirks: crate::extras::WebQuirks,
     /// Frontier leaves whose `GetTree` was heavy in an earlier fetch (more than [`HEAVY_NODES`]
@@ -121,6 +128,7 @@ impl Default for FetchOpts {
             call_timeout: Duration::from_secs(5),
             offload_bytes: 256 * 1024,
             warm: true,
+            optional_reads: true,
             quirks: crate::extras::WebQuirks::NONE,
             heavy: Arc::default(),
             heavy_nodes: HEAVY_NODES,
@@ -143,12 +151,19 @@ pub struct FetchTimings {
     pub get_tree: Duration,
     pub roles: Duration,
     pub states: Duration,
+    /// The optional pass (actions and host states), wall time.
+    pub optional: Duration,
     pub text: Duration,
     pub assemble: Duration,
     pub total: Duration,
     pub calls: u64,
     pub tree_bytes: u64,
     pub state_calls: u64,
+    pub action_calls: u64,
+    /// `GetState` calls of the optional pass (blocks that can be an editing host).
+    pub host_state_calls: u64,
+    /// Nodes whose optional reads did not finish (timeout, deadline): marked for a re-read.
+    pub unread: u64,
     pub text_calls: u64,
     pub failed_calls: u64,
 }
@@ -247,6 +262,10 @@ pub struct FetchedDoc {
     pub roots: Vec<usize>,
     pub timings: FetchTimings,
     pub incomplete: bool,
+    /// Nodes whose optional reads (default action, host states) did not finish: unknown, not
+    /// "none". Their records say so (`default-action` = `unread`) and the source marks them for
+    /// a re-read like any node whose read failed.
+    pub unread: Vec<PathKey>,
 }
 
 impl FetchedDoc {
@@ -265,6 +284,7 @@ impl FetchedDoc {
             roots: Vec::new(),
             timings: FetchTimings::default(),
             incomplete: false,
+            unread: Vec::new(),
         }
     }
 }
@@ -380,7 +400,7 @@ async fn complete(
             &incomplete,
             ACCESSIBLE,
             "GetRole",
-            None,
+            Args::None,
             |b| wire::parse_u32(b).ok(),
         )
         .await;
@@ -411,7 +431,7 @@ async fn complete(
             &incomplete,
             ACCESSIBLE,
             "GetState",
-            None,
+            Args::None,
             |b| wire::parse_state(b).ok(),
         )
         .await;
@@ -439,7 +459,7 @@ async fn complete(
                 &incomplete,
                 TEXT,
                 "GetText",
-                Some((0i32, -1i32)),
+                Args::Range((0i32, -1i32)),
                 |b| wire::parse_string(b).ok().map(Arc::<str>::from),
             )
             .await;
@@ -478,11 +498,42 @@ async fn complete(
             }
         }
 
+        // 4c. The optional pass: the default action of the nodes that can own a click handler and
+        // the states of the blocks that can be an editing host. After everything reading needs, so
+        // the deadline cuts it first; what it did not finish is unknown, not "none" (F-6).
+        let mut optional: Vec<Option<OptRead>> = vec![None; n];
+        let mut unread: Vec<usize> = Vec::new();
+        if opts.optional_reads {
+            let jobs: Vec<usize> = (0..n)
+                .filter(|i| {
+                    roles::wants_action(raw_roles[*i]) || roles::is_host_candidate(raw_roles[*i])
+                })
+                .collect();
+            let t = Instant::now();
+            let done =
+                optional_pass(conn, &targets, &raw_roles, jobs.clone(), opts, deadline).await;
+            for (i, r) in done.reads {
+                optional[i] = Some(r);
+            }
+            tm.action_calls = done.action_calls;
+            tm.host_state_calls = done.state_calls;
+            tm.calls += done.action_calls + done.state_calls;
+            for i in jobs {
+                if optional[i].as_ref().is_none_or(OptRead::unread) {
+                    unread.push(i);
+                }
+            }
+            tm.unread = unread.len() as u64;
+            tm.optional = t.elapsed();
+        }
+        let editable_bit = 1u64 << roles::state_bit::EDITABLE;
+
         // 5. Assemble neutral nodes.
         let t_asm = Instant::now();
         let mut out_nodes = Vec::with_capacity(n);
         let mut keys = Vec::with_capacity(n);
         let key_names = crate::norm::KeyNames::of(interner);
+        let keys_of: Vec<PathKey> = nodes.iter().map(|rn| rn.path).collect();
         for (i, rn) in nodes.drain(..).enumerate() {
             let rr = raw_roles[i];
             let role = roles::map_role(rr);
@@ -492,12 +543,45 @@ async fn complete(
             if let Some(t) = error_text.remove(&i) {
                 attrs.push((web_attrs::ERROR_TEXT, t));
             }
+            // The default action name is an attribute for the same reason; one that was not read
+            // says so, which is not the same as "no action".
+            let mut state = states_raw[i];
+            // A paragraph or a heading is not asked during the build: its action is read on
+            // demand (`default-action = lazy`: unknown, which is neither "none" nor "click").
+            if opts.optional_reads && roles::is_lazy_action(rr) {
+                attrs.push((web_attrs::DEFAULT_ACTION, Arc::from(web_attrs::ACTION_LAZY)));
+            }
+            if let Some(r) = optional[i].take() {
+                match r.action {
+                    ActionRead::Name(a) => attrs.push((web_attrs::DEFAULT_ACTION, a)),
+                    ActionRead::Unread => {
+                        attrs.push((
+                            web_attrs::DEFAULT_ACTION,
+                            Arc::from(web_attrs::ACTION_UNREAD),
+                        ));
+                    }
+                    ActionRead::None | ActionRead::NotAsked => {}
+                }
+                // The states of a block that is not an editing host are not kept: a form says
+                // `invalid-entry` for the controls inside it.
+                if let Some(st) = r.state.filter(|st| st & editable_bit != 0) {
+                    state = Some(st);
+                    if r.inside {
+                        attrs.push((web_attrs::EDITABLE_INSIDE, Arc::from("true")));
+                    }
+                }
+            } else if unread.binary_search(&i).is_ok() {
+                attrs.push((
+                    web_attrs::DEFAULT_ACTION,
+                    Arc::from(web_attrs::ACTION_UNREAD),
+                ));
+            }
             // The normaliser sees what the engine said: the raw name (before the engine rows of
             // `WebQuirks`, which the S-1 quirk rows replace) and the attributes as fetched.
             let rec = crate::norm::record_interned(
                 &key_names,
                 rr,
-                states_raw[i],
+                state,
                 rn.name.as_deref(),
                 &attrs,
                 &rn.aliased,
@@ -505,7 +589,7 @@ async fn complete(
             if role == Role::Unknown {
                 attrs.push((web_attrs::RAW_ROLE, Arc::from(rr.to_string().as_str())));
             }
-            let states = match states_raw[i] {
+            let states = match state {
                 Some(s) => opts.quirks.states(role, roles::map_web_states(s)),
                 None => roles::DEFAULT_PLAIN_STATES,
             };
@@ -557,8 +641,220 @@ async fn complete(
             roots,
             timings: tm,
             incomplete: incomplete.load(Ordering::Relaxed),
+            unread: unread.iter().map(|i| keys_of[*i]).collect(),
         })
     }
+}
+
+/// What the engine said of a node's default action.
+#[derive(Clone, Debug, Default)]
+enum ActionRead {
+    /// The role does not take part (no call was made).
+    #[default]
+    NotAsked,
+    /// The engine says there is none: an empty name or an error reply.
+    None,
+    /// The action's name (`click`, `clickAncestor`, `activate`, `press`, `jump`, ...).
+    Name(Arc<str>),
+    /// The call timed out or the deadline cut it off: unknown, not "none".
+    Unread,
+}
+
+/// The optional reads of one node (see [`optional_pass`]).
+#[derive(Clone, Debug, Default)]
+struct OptRead {
+    action: ActionRead,
+    /// `GetState`, read only for the blocks that can be an editing host.
+    state: Option<u64>,
+    /// The state call was needed and did not finish.
+    state_unread: bool,
+    /// The block is editable and focusable and its parent is editable: it lies inside an editing
+    /// host and is not one.
+    inside: bool,
+}
+
+impl OptRead {
+    fn unread(&self) -> bool {
+        matches!(self.action, ActionRead::Unread) || self.state_unread
+    }
+}
+
+struct OptDone {
+    reads: Vec<(usize, OptRead)>,
+    action_calls: u64,
+    state_calls: u64,
+}
+
+/// D-Bus error names that say the call did not get an answer (the bus or the peer did not
+/// deliver one), as opposed to an answer that says "no".
+const NO_ANSWER_ERRORS: [&str; 5] = [
+    "org.freedesktop.DBus.Error.NoReply",
+    "org.freedesktop.DBus.Error.Timeout",
+    "org.freedesktop.DBus.Error.TimedOut",
+    "org.freedesktop.DBus.Error.Disconnected",
+    "org.freedesktop.DBus.Error.NoServer",
+];
+
+/// Whether a D-Bus error name is one of those that mean "no answer" (exact names only).
+pub(crate) fn is_no_answer_name(name: &str) -> bool {
+    NO_ANSWER_ERRORS.contains(&name)
+}
+
+/// A call that got no answer (the local deadline, a transport failure, or a bus error from the
+/// list above) against one that was answered, even with an error: an engine's `InvalidArgs` for
+/// an object with no action is an answer. Classified by the D-Bus error NAME, never by searching
+/// the text: a page cannot pick its own error names, and text that merely contains "Timeout" is
+/// an answer.
+pub(crate) fn is_unknown(e: &gorca_dbus::DbusError) -> bool {
+    match e {
+        gorca_dbus::DbusError::Timeout
+        | gorca_dbus::DbusError::Zbus(zbus::Error::InputOutput(_)) => true,
+        gorca_dbus::DbusError::Zbus(zbus::Error::MethodError(name, _, _)) => {
+            is_no_answer_name(name.as_str())
+        }
+        gorca_dbus::DbusError::Zbus(_) => false,
+    }
+}
+
+/// Whether the parent of the object at `path` is editable: the object lies inside an editing
+/// host (everything below a host is editable, so the parent alone says it). One `Parent` and one
+/// `GetState`; the one rule for a whole block, a subtree fetched below a host and a single
+/// re-read node. An answer that does not come says no (the old behaviour).
+pub(crate) async fn parent_is_editable(
+    app: &AppConn,
+    lane: usize,
+    path: &str,
+    dl: Deadline,
+) -> bool {
+    let editable = 1u64 << roles::state_bit::EDITABLE;
+    let Ok(m) = app
+        .call(lane, dl, path, PROPERTIES, "Get", &(ACCESSIBLE, "Parent"))
+        .await
+    else {
+        return false;
+    };
+    let Ok((_, parent)) = wire::parse_variant_ref(m.body().data().bytes()) else {
+        return false;
+    };
+    let Ok(m) = app
+        .call(lane, dl, &parent, ACCESSIBLE, "GetState", &())
+        .await
+    else {
+        return false;
+    };
+    wire::parse_state(m.body().data().bytes()).is_ok_and(|s| s & editable != 0)
+}
+
+/// The optional pass: per node of `jobs`, `Action.GetName(0)` for the roles that can own a click
+/// handler and then, only when that name leaves the block a possible editing host
+/// ([`roles::host_needs_state`]), its `GetState`. One worker pool like [`pass`]; a node is a unit
+/// of work, so its two calls never wait for the other nodes' calls. Past `deadline` nothing more
+/// is asked: those nodes come back missing (unknown) and the caller marks them.
+async fn optional_pass(
+    conn: &Arc<AppConn>,
+    targets: &Arc<Vec<String>>,
+    raw_roles: &[u32],
+    jobs: Vec<usize>,
+    opts: &FetchOpts,
+    deadline: Deadline,
+) -> OptDone {
+    let mut done = OptDone {
+        reads: Vec::new(),
+        action_calls: 0,
+        state_calls: 0,
+    };
+    if jobs.is_empty() {
+        return done;
+    }
+    let jobs: Arc<Vec<(usize, bool, bool)>> = Arc::new(
+        jobs.into_iter()
+            .map(|i| {
+                (
+                    i,
+                    roles::wants_action(raw_roles[i]),
+                    roles::is_host_candidate(raw_roles[i]),
+                )
+            })
+            .collect(),
+    );
+    let cursor = Arc::new(AtomicUsize::new(0));
+    let lanes = conn.lanes();
+    let mut tasks = Vec::with_capacity(lanes * opts.window);
+    for lane in 0..lanes {
+        for _ in 0..opts.window.max(1) {
+            let conn = Arc::clone(conn);
+            let targets = Arc::clone(targets);
+            let jobs = Arc::clone(&jobs);
+            let cursor = Arc::clone(&cursor);
+            let call_timeout = opts.call_timeout;
+            tasks.push(tokio::spawn(async move {
+                let mut local: Vec<(usize, OptRead)> = Vec::new();
+                let (mut ac, mut sc) = (0u64, 0u64);
+                loop {
+                    let k = cursor.fetch_add(1, Ordering::Relaxed);
+                    let Some(&(i, want_action, host)) = jobs.get(k) else {
+                        break;
+                    };
+                    let now = Instant::now();
+                    if deadline.expired(now) {
+                        break;
+                    }
+                    let dl = Deadline((now + call_timeout).min(deadline.0));
+                    let path = &targets[i];
+                    let mut r = OptRead::default();
+                    if want_action {
+                        ac += 1;
+                        r.action =
+                            match conn.call(lane, dl, path, ACTION, "GetName", &(0i32,)).await {
+                                Ok(m) => match wire::parse_string(m.body().data().bytes()) {
+                                    Ok("") => ActionRead::None,
+                                    Ok(a) => ActionRead::Name(Arc::from(a)),
+                                    Err(_) => ActionRead::Unread,
+                                },
+                                Err(e) if is_unknown(&e) => ActionRead::Unread,
+                                Err(_) => ActionRead::None,
+                            };
+                    }
+                    let name = match &r.action {
+                        ActionRead::Name(a) => Some(&**a),
+                        ActionRead::None | ActionRead::NotAsked | ActionRead::Unread => None,
+                    };
+                    if host && roles::host_needs_state(name) {
+                        sc += 1;
+                        match conn.call(lane, dl, path, ACCESSIBLE, "GetState", &()).await {
+                            Ok(m) => match wire::parse_state(m.body().data().bytes()) {
+                                Ok(st) => {
+                                    r.state = Some(st);
+                                    // The ROOT editable is the host: the engines give every
+                                    // descendant `editable`, and a `tabindex` one `focusable` as
+                                    // well. The parent says which this is, whatever role the
+                                    // host has (a textbox, a group, a generic block) and however
+                                    // the subtree was fetched.
+                                    let both = (1u64 << roles::state_bit::EDITABLE)
+                                        | (1u64 << roles::state_bit::FOCUSABLE);
+                                    if st & both == both {
+                                        r.inside = parent_is_editable(&conn, lane, path, dl).await;
+                                    }
+                                }
+                                Err(_) => r.state_unread = true,
+                            },
+                            Err(_) => r.state_unread = true,
+                        }
+                    }
+                    local.push((i, r));
+                }
+                (local, ac, sc)
+            }));
+        }
+    }
+    for t in tasks {
+        if let Ok((v, ac, sc)) = t.await {
+            done.reads.extend(v);
+            done.action_calls += ac;
+            done.state_calls += sc;
+        }
+    }
+    done
 }
 
 /// Most invalid controls whose error text one fetch reads (a form of hundreds of invalid
@@ -566,6 +862,14 @@ async fn complete(
 const MAX_ERROR_TEXTS: usize = 64;
 
 type Slot<T> = (usize, T);
+
+/// The body of the calls of one [`pass`].
+#[derive(Copy, Clone, Debug)]
+enum Args {
+    None,
+    /// `(start, end)` of a `Text` range.
+    Range((i32, i32)),
+}
 
 /// One pipelined pass: `idx` selects the targets; `L * window` workers pull from a shared cursor.
 #[allow(clippy::too_many_arguments)]
@@ -578,7 +882,7 @@ async fn pass<T, P>(
     incomplete: &Arc<AtomicBool>,
     iface: &'static str,
     member: &'static str,
-    args: Option<(i32, i32)>,
+    args: Args,
     parse: P,
 ) -> (Vec<Slot<T>>, u64)
 where
@@ -615,8 +919,8 @@ where
                     let dl = Deadline((now + call_timeout).min(deadline.0));
                     let path = &targets[i];
                     let r = match args {
-                        Some(a) => conn.call(lane, dl, path, iface, member, &a).await,
-                        None => conn.call(lane, dl, path, iface, member, &()).await,
+                        Args::Range(a) => conn.call(lane, dl, path, iface, member, &a).await,
+                        Args::None => conn.call(lane, dl, path, iface, member, &()).await,
                     };
                     match r {
                         Ok(m) => match parse(m.body().data().bytes()) {
@@ -1154,6 +1458,28 @@ fn rebuild_children(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn no_answer_is_decided_by_the_error_name_only() {
+        for n in [
+            "org.freedesktop.DBus.Error.NoReply",
+            "org.freedesktop.DBus.Error.Timeout",
+            "org.freedesktop.DBus.Error.TimedOut",
+            "org.freedesktop.DBus.Error.Disconnected",
+        ] {
+            assert!(super::is_no_answer_name(n), "{n}");
+        }
+        // An answer, even an error: and a name a page or an app picked for itself.
+        for n in [
+            "org.freedesktop.DBus.Error.InvalidArgs",
+            "org.freedesktop.DBus.Error.UnknownObject",
+            "org.example.Error.TimeoutNotReally",
+            "NoReply",
+            "",
+        ] {
+            assert!(!super::is_no_answer_name(n), "{n}");
+        }
+    }
+
     use super::*;
 
     fn rn(cc: i32) -> RawNode {
