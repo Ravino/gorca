@@ -1,0 +1,29 @@
+# a schema 5 file with comments, the new report/review/browse keys and an unknown key
+schema = 5
+
+[speech]
+# keep the rate comment
+rate = 55 # trailing
+
+[report]
+chooser_status = false
+chooser_timeout = false
+find_wrap = false
+find_count = false
+review_follows = false
+review_marks = false
+
+[review]
+focus_follows = true
+caret_follows = false
+simple = false
+mouse_follows = true
+
+[browse]
+selection_model = "native"
+
+[extensions]
+disabled = ["demo"]
+
+[unknown_section]
+kept = "yes"
