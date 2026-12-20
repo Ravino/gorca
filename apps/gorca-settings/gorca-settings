@@ -1,0 +1,46 @@
+#!/usr/bin/python3
+"""Launcher for gorca-settings (plain-binary layout, system PyGObject only)."""
+
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+
+def _find_package() -> Path | None:
+    here = Path(__file__).resolve().parent
+    candidates = []
+    override = os.environ.get("GORCA_SETTINGS_PKG")
+    if override:
+        candidates.append(Path(override))
+    candidates.extend(
+        [
+            here,
+            here / "lib",
+            here.parent / "lib" / "gorca" / "settings",
+            Path.home() / ".local" / "lib" / "gorca" / "settings",
+            Path("/usr/local/lib/gorca/settings"),
+            Path("/usr/lib/gorca/settings"),
+        ]
+    )
+    for base in candidates:
+        if (base / "gorca_settings" / "__init__.py").is_file():
+            return base
+    return None
+
+
+def main() -> int:
+    base = _find_package()
+    if base is None:
+        print("gorca-settings: cannot find the gorca_settings package", file=sys.stderr)
+        return 1
+    sys.path.insert(0, str(base))
+    sys.dont_write_bytecode = True
+    from gorca_settings.app import main as app_main
+
+    return app_main(sys.argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
