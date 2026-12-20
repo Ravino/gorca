@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Client of the GNOME Shell helper `org.gorca.ShellHelper` v2 (ADR-0025 sections 2.5, 2.7, 2.9).
+//! Client of the GNOME Shell helper `org.gorca.ShellHelper` v4 (ADR-0025 sections 2.5, 2.7, 2.9;
+//! activation from M14 P-13; clipboard from ADR-0034 section 2.6).
 //!
 //! Responsibility: the helper's D-Bus protocol (`wire`), the pure availability machine (`avail`),
 //! and the pointer actor with its [`ShellHelperClient`] handle, which implements
@@ -17,13 +18,23 @@
 //! ADR-0001 section 11 lists this crate).
 #![deny(clippy::wildcard_enum_match_arm)]
 
+pub mod activate;
 pub mod avail;
 mod client;
+pub mod clipboard;
 pub mod matcher;
 pub mod wire;
 
+pub use activate::{
+    ACTIVATE_METHOD, ActivationAction, ActivationClient, ActivationError, ActivationOutcome,
+    PageDelivery, SETTINGS_DESKTOP_ID,
+};
 pub use avail::{AvailEffect, AvailEvent, AvailMachine, ProbeResult};
 pub use client::{LATE_CAP, MAX_CALL_DEADLINE, PENDING, PROBE_STEP, ShellHelperClient};
+pub use clipboard::{
+    CLIPBOARD_OWNER_CHANGED, ClipboardClient, ClipboardError, ClipboardOwnerChanged,
+    ClipboardOwnerWatch, GET_CLIPBOARD_METHOD, MAX_CLIPBOARD_BYTES, SET_CLIPBOARD_METHOD,
+};
 pub use gorca_output_api::PointerAvail;
 pub use matcher::{MatchError, MonitorRow, WindowRow, resolve};
 pub use wire::{HELPER_INTERFACE, HELPER_NAME, HELPER_PATH, Origin, SHELL_NAME, WireTarget};
