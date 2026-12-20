@@ -1,0 +1,123 @@
+{"ev": "found", "shell": "fish", "bus_name": ":1.43", "path": "/org/a11y/atspi/accessible/57", "t": 1815.91}
+{"ev": "snapshot", "name": "idle", "text": "user.tester.name@debian /t/m/fish-multili> \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 43, "count": 73, "chars": 73, "rtt_ms": 1.12, "t": 3318.59}
+{"ev": "key", "name": "home", "evdev": [102], "keysym": 65360, "unichar": 0, "t": 4320.76}
+{"ev": "snapshot", "name": "focused", "text": "user.tester.name@debian /t/m/fish-multili> \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 43, "count": 73, "chars": 73, "rtt_ms": 0.86, "t": 5074.08}
+{"ev": "marker", "name": "start", "t": 5074.15}
+{"ev": "marker", "name": "multiline quote", "t": 5074.17}
+{"ev": "key", "name": "e", "evdev": [18], "keysym": null, "unichar": 101, "t": 5074.18}
+{"ev": "text-changed", "kind": "insert", "off": 43, "len": 1, "text": "e", "text_chars": 1, "t": 5081.05}
+{"ev": "caret", "off": 44, "t": 5081.17}
+{"ev": "key", "name": "c", "evdev": [46], "keysym": null, "unichar": 99, "t": 5144.44}
+{"ev": "text-changed", "kind": "insert", "off": 44, "len": 1, "text": "c", "text_chars": 1, "t": 5149.34}
+{"ev": "caret", "off": 45, "t": 5149.5}
+{"ev": "key", "name": "h", "evdev": [35], "keysym": null, "unichar": 104, "t": 5216.06}
+{"ev": "text-changed", "kind": "insert", "off": 45, "len": 1, "text": "h", "text_chars": 1, "t": 5221.0}
+{"ev": "caret", "off": 46, "t": 5221.09}
+{"ev": "key", "name": "o", "evdev": [24], "keysym": null, "unichar": 111, "t": 5287.78}
+{"ev": "text-changed", "kind": "insert", "off": 46, "len": 1, "text": "o", "text_chars": 1, "t": 5294.63}
+{"ev": "caret", "off": 47, "t": 5294.74}
+{"ev": "key", "name": " ", "evdev": [57], "keysym": null, "unichar": 32, "t": 5359.66}
+{"ev": "text-changed", "kind": "insert", "off": 47, "len": 1, "text": " ", "text_chars": 1, "t": 5364.37}
+{"ev": "caret", "off": 48, "t": 5364.48}
+{"ev": "key", "kind": "text", "text": "\"", "keysym": 34, "unichar": 34, "t": 5431.3}
+{"ev": "text-changed", "kind": "insert", "off": 48, "len": 1, "text": "\"", "text_chars": 1, "t": 5436.1}
+{"ev": "caret", "off": 49, "t": 5436.22}
+{"ev": "key", "name": "f", "evdev": [33], "keysym": null, "unichar": 102, "t": 5501.68}
+{"ev": "text-changed", "kind": "insert", "off": 49, "len": 1, "text": "f", "text_chars": 1, "t": 5508.66}
+{"ev": "caret", "off": 50, "t": 5508.79}
+{"ev": "key", "name": "o", "evdev": [24], "keysym": null, "unichar": 111, "t": 5572.78}
+{"ev": "text-changed", "kind": "insert", "off": 50, "len": 1, "text": "o", "text_chars": 1, "t": 5577.49}
+{"ev": "caret", "off": 51, "t": 5577.61}
+{"ev": "key", "name": "o", "evdev": [24], "keysym": null, "unichar": 111, "t": 5643.11}
+{"ev": "text-changed", "kind": "insert", "off": 51, "len": 1, "text": "o", "text_chars": 1, "t": 5648.03}
+{"ev": "caret", "off": 52, "t": 5648.14}
+{"ev": "key", "name": "enter", "evdev": [28], "keysym": 65293, "unichar": 0, "t": 5713.39}
+{"ev": "caret", "off": 53, "t": 5718.04}
+{"ev": "snapshot", "name": "cont", "text": "user.tester.name@debian /t/m/fish-multili> echo \"foo\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 53, "count": 82, "chars": 82, "rtt_ms": 0.66, "t": 6214.79}
+{"ev": "marker", "name": "multiline second", "t": 6214.85}
+{"ev": "key", "name": "b", "evdev": [48], "keysym": null, "unichar": 98, "t": 6214.87}
+{"ev": "text-changed", "kind": "insert", "off": 53, "len": 44, "text": "                                           b", "text_chars": 44, "t": 6219.58}
+{"ev": "caret", "off": 97, "t": 6219.7}
+{"ev": "key", "name": "a", "evdev": [30], "keysym": null, "unichar": 97, "t": 6286.22}
+{"ev": "text-changed", "kind": "insert", "off": 97, "len": 1, "text": "a", "text_chars": 1, "t": 6291.04}
+{"ev": "caret", "off": 98, "t": 6291.23}
+{"ev": "key", "name": "r", "evdev": [19], "keysym": null, "unichar": 114, "t": 6358.27}
+{"ev": "text-changed", "kind": "insert", "off": 98, "len": 1, "text": "r", "text_chars": 1, "t": 6365.34}
+{"ev": "caret", "off": 99, "t": 6365.52}
+{"ev": "key", "kind": "text", "text": "\"", "keysym": 34, "unichar": 34, "t": 6429.0}
+{"ev": "text-changed", "kind": "insert", "off": 99, "len": 1, "text": "\"", "text_chars": 1, "t": 6433.8}
+{"ev": "caret", "off": 100, "t": 6433.94}
+{"ev": "key", "name": "enter", "evdev": [28], "keysym": 65293, "unichar": 0, "t": 6500.3}
+{"ev": "caret", "off": 101, "t": 6505.21}
+{"ev": "text-changed", "kind": "delete", "off": 101, "len": 2, "text": "\n\n", "text_chars": 2, "t": 6523.39}
+{"ev": "text-changed", "kind": "insert", "off": 101, "len": 51, "text": "foo\nbar\nuser.tester.name@debian /t/m/fish-multili> ", "text_chars": 51, "t": 6523.54}
+{"ev": "caret", "off": 152, "t": 6523.63}
+{"ev": "snapshot", "name": "out", "text": "user.tester.name@debian /t/m/fish-multili> echo \"foo\n                                           bar\"\nfoo\nbar\nuser.tester.name@debian /t/m/fish-multili> \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 152, "count": 178, "chars": 178, "rtt_ms": 1.65, "t": 7403.56}
+{"ev": "marker", "name": "up", "t": 7403.63}
+{"ev": "key", "name": "up", "evdev": [103], "keysym": 65362, "unichar": 0, "t": 7403.64}
+{"ev": "text-changed", "kind": "delete", "off": 152, "len": 1, "text": "\n", "text_chars": 1, "t": 7410.9}
+{"ev": "text-changed", "kind": "insert", "off": 152, "len": 57, "text": "echo \"foo\n                                           bar\"", "text_chars": 57, "t": 7411.07}
+{"ev": "caret", "off": 209, "t": 7411.16}
+{"ev": "snapshot", "name": "up", "text": "user.tester.name@debian /t/m/fish-multili> echo \"foo\n                                           bar\"\nfoo\nbar\nuser.tester.name@debian /t/m/fish-multili> echo \"foo\n                                           bar\"\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 209, "count": 234, "chars": 234, "rtt_ms": 1.62, "t": 7905.71}
+{"ev": "marker", "name": "ctrl-c", "t": 7905.78}
+{"ev": "key", "name": "ctrl-c", "evdev": [29, 46], "keysym": null, "unichar": 0, "t": 7905.79}
+{"ev": "text-changed", "kind": "delete", "off": 152, "len": 57, "text": "echo \"foo\n                                           bar\"", "text_chars": 57, "t": 7927.84}
+{"ev": "text-changed", "kind": "insert", "off": 152, "len": 1, "text": "\n", "text_chars": 1, "t": 7927.94}
+{"ev": "caret", "off": 152, "t": 7928.01}
+{"ev": "snapshot", "name": "cancelled", "text": "user.tester.name@debian /t/m/fish-multili> echo \"foo\n                                           bar\"\nfoo\nbar\nuser.tester.name@debian /t/m/fish-multili> \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 152, "count": 178, "chars": 178, "rtt_ms": 1.03, "t": 8307.83}
+{"ev": "marker", "name": "ctrl-r", "t": 8307.9}
+{"ev": "key", "name": "ctrl-r", "evdev": [29, 19], "keysym": null, "unichar": 0, "t": 8307.91}
+{"ev": "caret", "off": 154, "t": 8314.86}
+{"ev": "text-changed", "kind": "delete", "off": 152, "len": 3, "text": "\n\n\n", "text_chars": 3, "t": 8315.03}
+{"ev": "text-changed", "kind": "insert", "off": 152, "len": 123, "text": "echo \"foo\n                                           bar\"\nsearch:             \n► echo \"foo␤bar\"  ► echo hi  ► ls /usr/bin/b", "text_chars": 123, "t": 8315.12}
+{"ev": "caret", "off": 218, "t": 8315.22}
+{"ev": "snapshot", "name": "search", "text": "user.tester.name@debian /t/m/fish-multili> echo \"foo\n                                           bar\"\nfoo\nbar\nuser.tester.name@debian /t/m/fish-multili> echo \"foo\n                                           bar\"\nsearch:             \n► echo \"foo␤bar\"  ► echo hi  ► ls /usr/bin/b\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 218, "count": 306, "chars": 298, "rtt_ms": 1.16, "t": 9009.69}
+{"ev": "marker", "name": "search type", "t": 9010.13}
+{"ev": "key", "name": "f", "evdev": [33], "keysym": null, "unichar": 102, "t": 9010.15}
+{"ev": "text-changed", "kind": "delete", "off": 218, "len": 57, "text": "            \n► echo \"foo␤bar\"  ► echo hi  ► ls /usr/bin/b", "text_chars": 57, "t": 9017.1}
+{"ev": "text-changed", "kind": "insert", "off": 218, "len": 29, "text": "f           \n► echo \"foo␤bar\"", "text_chars": 29, "t": 9017.23}
+{"ev": "caret", "off": 219, "t": 9017.32}
+{"ev": "key", "name": "o", "evdev": [24], "keysym": null, "unichar": 111, "t": 9111.39}
+{"ev": "text-changed", "kind": "delete", "off": 219, "len": 1, "text": " ", "text_chars": 1, "t": 9116.24}
+{"ev": "text-changed", "kind": "insert", "off": 219, "len": 1, "text": "o", "text_chars": 1, "t": 9116.35}
+{"ev": "caret", "off": 220, "t": 9116.43}
+{"ev": "key", "name": "o", "evdev": [24], "keysym": null, "unichar": 111, "t": 9213.55}
+{"ev": "text-changed", "kind": "delete", "off": 220, "len": 1, "text": " ", "text_chars": 1, "t": 9218.33}
+{"ev": "text-changed", "kind": "insert", "off": 220, "len": 1, "text": "o", "text_chars": 1, "t": 9218.45}
+{"ev": "caret", "off": 221, "t": 9218.54}
+{"ev": "snapshot", "name": "search_foo", "text": "user.tester.name@debian /t/m/fish-multili> echo \"foo\n                                           bar\"\nfoo\nbar\nuser.tester.name@debian /t/m/fish-multili> echo \"foo\n                                           bar\"\nsearch: foo         \n► echo \"foo␤bar\"\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 221, "count": 274, "chars": 270, "rtt_ms": 1.71, "t": 9617.73}
+{"ev": "marker", "name": "search esc", "t": 9617.86}
+{"ev": "key", "name": "esc", "evdev": [1], "keysym": 65307, "unichar": 0, "t": 9617.88}
+{"ev": "text-changed", "kind": "delete", "off": 152, "len": 95, "text": "echo \"foo\n                                           bar\"\nsearch: foo         \n► echo \"foo␤bar\"", "text_chars": 95, "t": 9656.69}
+{"ev": "text-changed", "kind": "insert", "off": 152, "len": 3, "text": "\n\n\n", "text_chars": 3, "t": 9657.13}
+{"ev": "caret", "off": 152, "t": 9657.43}
+{"ev": "snapshot", "name": "search_esc", "text": "user.tester.name@debian /t/m/fish-multili> echo \"foo\n                                           bar\"\nfoo\nbar\nuser.tester.name@debian /t/m/fish-multili> \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 152, "count": 178, "chars": 178, "rtt_ms": 1.01, "t": 10018.96}
+{"ev": "marker", "name": "continuation ctrl-c", "t": 10019.01}
+{"ev": "key", "name": "e", "evdev": [18], "keysym": null, "unichar": 101, "t": 10019.03}
+{"ev": "text-changed", "kind": "insert", "off": 152, "len": 1, "text": "e", "text_chars": 1, "t": 10023.69}
+{"ev": "caret", "off": 153, "t": 10023.79}
+{"ev": "key", "name": "c", "evdev": [46], "keysym": null, "unichar": 99, "t": 10091.02}
+{"ev": "text-changed", "kind": "insert", "off": 153, "len": 1, "text": "c", "text_chars": 1, "t": 10096.0}
+{"ev": "caret", "off": 154, "t": 10096.13}
+{"ev": "key", "name": "h", "evdev": [35], "keysym": null, "unichar": 104, "t": 10163.16}
+{"ev": "text-changed", "kind": "insert", "off": 154, "len": 1, "text": "h", "text_chars": 1, "t": 10170.14}
+{"ev": "caret", "off": 155, "t": 10170.27}
+{"ev": "key", "name": "o", "evdev": [24], "keysym": null, "unichar": 111, "t": 10233.83}
+{"ev": "text-changed", "kind": "insert", "off": 155, "len": 1, "text": "o", "text_chars": 1, "t": 10238.61}
+{"ev": "caret", "off": 156, "t": 10238.73}
+{"ev": "key", "name": " ", "evdev": [57], "keysym": null, "unichar": 32, "t": 10304.03}
+{"ev": "text-changed", "kind": "insert", "off": 156, "len": 1, "text": " ", "text_chars": 1, "t": 10308.94}
+{"ev": "caret", "off": 157, "t": 10309.08}
+{"ev": "key", "kind": "text", "text": "\"", "keysym": 34, "unichar": 34, "t": 10376.21}
+{"ev": "text-changed", "kind": "insert", "off": 157, "len": 1, "text": "\"", "text_chars": 1, "t": 10383.23}
+{"ev": "caret", "off": 158, "t": 10383.37}
+{"ev": "key", "name": "x", "evdev": [45], "keysym": null, "unichar": 120, "t": 10447.52}
+{"ev": "text-changed", "kind": "insert", "off": 158, "len": 1, "text": "x", "text_chars": 1, "t": 10452.35}
+{"ev": "caret", "off": 159, "t": 10452.5}
+{"ev": "key", "name": "enter", "evdev": [28], "keysym": 65293, "unichar": 0, "t": 10519.52}
+{"ev": "caret", "off": 160, "t": 10524.23}
+{"ev": "snapshot", "name": "cont2", "text": "user.tester.name@debian /t/m/fish-multili> echo \"foo\n                                           bar\"\nfoo\nbar\nuser.tester.name@debian /t/m/fish-multili> echo \"x\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 160, "count": 185, "chars": 185, "rtt_ms": 1.08, "t": 11021.45}
+{"ev": "key", "name": "ctrl-c", "evdev": [29, 46], "keysym": null, "unichar": 0, "t": 11021.53}
+{"ev": "text-changed", "kind": "delete", "off": 152, "len": 7, "text": "echo \"x", "text_chars": 7, "t": 11045.08}
+{"ev": "caret", "off": 152, "t": 11045.21}
+{"ev": "snapshot", "name": "cont2_cancel", "text": "user.tester.name@debian /t/m/fish-multili> echo \"foo\n                                           bar\"\nfoo\nbar\nuser.tester.name@debian /t/m/fish-multili> \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 152, "count": 178, "chars": 178, "rtt_ms": 1.2, "t": 11522.91}

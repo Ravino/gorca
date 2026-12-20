@@ -1,0 +1,47 @@
+{"ev": "found", "shell": "zsh", "bus_name": ":1.4", "path": "/org/a11y/atspi/accessible/57", "t": 1813.82}
+{"ev": "snapshot", "name": "idle", "text": "debian% \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 8, "count": 38, "chars": 38, "rtt_ms": 1.32, "t": 3316.8}
+{"ev": "state", "state": "focused", "value": 1, "t": 3694.13}
+{"ev": "state", "state": "focused", "value": 1, "t": 3694.68}
+{"ev": "key", "name": "home", "evdev": [102], "keysym": 65360, "unichar": 0, "t": 4318.04}
+{"ev": "snapshot", "name": "focused", "text": "debian% \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 8, "count": 38, "chars": 38, "rtt_ms": 1.28, "t": 5073.17}
+{"ev": "marker", "name": "start", "t": 5073.24}
+{"ev": "marker", "name": "type", "t": 5073.25}
+{"ev": "key", "name": "e", "evdev": [18], "keysym": null, "unichar": 101, "t": 5073.27}
+{"ev": "text-changed", "kind": "insert", "off": 8, "len": 1, "text": "e", "text_chars": 1, "t": 5079.74}
+{"ev": "caret", "off": 9, "t": 5079.83}
+{"ev": "key", "name": "c", "evdev": [46], "keysym": null, "unichar": 99, "t": 5154.68}
+{"ev": "text-changed", "kind": "insert", "off": 9, "len": 1, "text": "c", "text_chars": 1, "t": 5159.11}
+{"ev": "caret", "off": 10, "t": 5159.19}
+{"ev": "key", "name": "h", "evdev": [35], "keysym": null, "unichar": 104, "t": 5235.88}
+{"ev": "text-changed", "kind": "insert", "off": 10, "len": 1, "text": "h", "text_chars": 1, "t": 5242.44}
+{"ev": "caret", "off": 11, "t": 5242.53}
+{"ev": "key", "name": "o", "evdev": [24], "keysym": null, "unichar": 111, "t": 5316.43}
+{"ev": "text-changed", "kind": "insert", "off": 11, "len": 1, "text": "o", "text_chars": 1, "t": 5320.94}
+{"ev": "caret", "off": 12, "t": 5321.01}
+{"ev": "key", "name": " ", "evdev": [57], "keysym": null, "unichar": 32, "t": 5398.32}
+{"ev": "text-changed", "kind": "insert", "off": 12, "len": 1, "text": " ", "text_chars": 1, "t": 5405.06}
+{"ev": "caret", "off": 13, "t": 5405.21}
+{"ev": "key", "name": "h", "evdev": [35], "keysym": null, "unichar": 104, "t": 5479.82}
+{"ev": "text-changed", "kind": "insert", "off": 13, "len": 1, "text": "h", "text_chars": 1, "t": 5486.48}
+{"ev": "caret", "off": 14, "t": 5486.62}
+{"ev": "key", "name": "i", "evdev": [23], "keysym": null, "unichar": 105, "t": 5562.07}
+{"ev": "text-changed", "kind": "insert", "off": 14, "len": 1, "text": "i", "text_chars": 1, "t": 5566.5}
+{"ev": "caret", "off": 15, "t": 5566.56}
+{"ev": "snapshot", "name": "typed", "text": "debian% echo hi\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 15, "count": 45, "chars": 45, "rtt_ms": 1.22, "t": 5945.49}
+{"ev": "marker", "name": "enter", "t": 5945.6}
+{"ev": "key", "name": "enter", "evdev": [28], "keysym": 65293, "unichar": 0, "t": 5945.62}
+{"ev": "text-changed", "kind": "delete", "off": 16, "len": 1, "text": "\n", "text_chars": 1, "t": 5952.0}
+{"ev": "text-changed", "kind": "insert", "off": 16, "len": 11, "text": "hi\ndebian% ", "text_chars": 11, "t": 5952.07}
+{"ev": "caret", "off": 27, "t": 5952.11}
+{"ev": "snapshot", "name": "entered", "text": "debian% echo hi\nhi\ndebian% \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 27, "count": 55, "chars": 55, "rtt_ms": 1.16, "t": 6746.86}
+{"ev": "marker", "name": "up", "t": 6746.94}
+{"ev": "key", "name": "up", "evdev": [103], "keysym": 65362, "unichar": 0, "t": 6746.95}
+{"ev": "text-changed", "kind": "insert", "off": 27, "len": 7, "text": "echo hi", "text_chars": 7, "t": 6753.44}
+{"ev": "caret", "off": 34, "t": 6753.51}
+{"ev": "snapshot", "name": "up", "text": "debian% echo hi\nhi\ndebian% echo hi\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 34, "count": 62, "chars": 62, "rtt_ms": 1.11, "t": 7249.56}
+{"ev": "marker", "name": "down", "t": 7249.66}
+{"ev": "key", "name": "down", "evdev": [108], "keysym": 65364, "unichar": 0, "t": 7249.68}
+{"ev": "text-changed", "kind": "delete", "off": 27, "len": 7, "text": "echo hi", "text_chars": 7, "t": 7254.09}
+{"ev": "text-changed", "kind": "insert", "off": 27, "len": 7, "text": "       ", "text_chars": 7, "t": 7254.16}
+{"ev": "caret", "off": 27, "t": 7254.19}
+{"ev": "snapshot", "name": "down", "text": "debian% echo hi\nhi\ndebian%        \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 27, "count": 62, "chars": 62, "rtt_ms": 1.27, "t": 7752.14}

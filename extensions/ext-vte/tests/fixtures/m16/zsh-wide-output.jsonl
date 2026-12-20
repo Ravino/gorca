@@ -1,0 +1,640 @@
+{"ev": "found", "shell": "zsh", "bus_name": ":1.31", "path": "/org/a11y/atspi/accessible/57", "t": 1814.81}
+{"ev": "snapshot", "name": "idle", "text": "u@h % \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 6, "count": 36, "chars": 36, "rtt_ms": 1.28, "t": 3316.36}
+{"ev": "key", "name": "home", "evdev": [102], "keysym": 65360, "unichar": 0, "t": 4317.08}
+{"ev": "snapshot", "name": "focused", "text": "u@h % \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 6, "count": 36, "chars": 36, "rtt_ms": 1.22, "t": 5070.99}
+{"ev": "marker", "name": "start", "t": 5071.06}
+{"ev": "marker", "name": "printf wide", "t": 5071.07}
+{"ev": "key", "name": "p", "evdev": [25], "keysym": null, "unichar": 112, "t": 5071.09}
+{"ev": "text-changed", "kind": "insert", "off": 6, "len": 1, "text": "p", "text_chars": 1, "t": 5077.7}
+{"ev": "caret", "off": 7, "t": 5077.78}
+{"ev": "key", "name": "r", "evdev": [19], "keysym": null, "unichar": 114, "t": 5102.75}
+{"ev": "text-changed", "kind": "insert", "off": 7, "len": 1, "text": "r", "text_chars": 1, "t": 5111.49}
+{"ev": "caret", "off": 8, "t": 5111.58}
+{"ev": "key", "name": "i", "evdev": [23], "keysym": null, "unichar": 105, "t": 5134.61}
+{"ev": "text-changed", "kind": "insert", "off": 8, "len": 1, "text": "i", "text_chars": 1, "t": 5145.79}
+{"ev": "caret", "off": 9, "t": 5145.9}
+{"ev": "key", "name": "n", "evdev": [49], "keysym": null, "unichar": 110, "t": 5165.38}
+{"ev": "text-changed", "kind": "insert", "off": 9, "len": 1, "text": "n", "text_chars": 1, "t": 5178.36}
+{"ev": "caret", "off": 10, "t": 5178.47}
+{"ev": "key", "name": "t", "evdev": [20], "keysym": null, "unichar": 116, "t": 5197.39}
+{"ev": "text-changed", "kind": "insert", "off": 10, "len": 1, "text": "t", "text_chars": 1, "t": 5210.28}
+{"ev": "caret", "off": 11, "t": 5210.37}
+{"ev": "key", "name": "f", "evdev": [33], "keysym": null, "unichar": 102, "t": 5229.21}
+{"ev": "text-changed", "kind": "insert", "off": 11, "len": 1, "text": "f", "text_chars": 1, "t": 5244.25}
+{"ev": "caret", "off": 12, "t": 5244.34}
+{"ev": "key", "name": " ", "evdev": [57], "keysym": null, "unichar": 32, "t": 5261.03}
+{"ev": "text-changed", "kind": "insert", "off": 12, "len": 1, "text": " ", "text_chars": 1, "t": 5278.34}
+{"ev": "caret", "off": 13, "t": 5278.44}
+{"ev": "key", "name": "'", "evdev": [40], "keysym": null, "unichar": 39, "t": 5291.33}
+{"ev": "text-changed", "kind": "insert", "off": 13, "len": 1, "text": "'", "text_chars": 1, "t": 5310.89}
+{"ev": "caret", "off": 14, "t": 5311.0}
+{"ev": "key", "name": "e", "evdev": [18], "keysym": null, "unichar": 101, "t": 5321.74}
+{"ev": "text-changed", "kind": "insert", "off": 14, "len": 1, "text": "e", "text_chars": 1, "t": 5328.55}
+{"ev": "caret", "off": 15, "t": 5328.64}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 5352.35}
+{"ev": "text-changed", "kind": "insert", "off": 15, "len": 1, "text": "\\", "text_chars": 1, "t": 5361.3}
+{"ev": "caret", "off": 16, "t": 5361.4}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 5382.87}
+{"ev": "text-changed", "kind": "insert", "off": 16, "len": 1, "text": "3", "text_chars": 1, "t": 5394.04}
+{"ev": "caret", "off": 17, "t": 5394.12}
+{"ev": "key", "name": "1", "evdev": [2], "keysym": null, "unichar": 49, "t": 5413.49}
+{"ev": "text-changed", "kind": "insert", "off": 17, "len": 1, "text": "1", "text_chars": 1, "t": 5429.0}
+{"ev": "caret", "off": 18, "t": 5429.1}
+{"ev": "key", "name": "4", "evdev": [5], "keysym": null, "unichar": 52, "t": 5444.13}
+{"ev": "text-changed", "kind": "insert", "off": 18, "len": 1, "text": "4", "text_chars": 1, "t": 5461.58}
+{"ev": "caret", "off": 19, "t": 5461.68}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 5474.57}
+{"ev": "text-changed", "kind": "insert", "off": 19, "len": 1, "text": "\\", "text_chars": 1, "t": 5493.79}
+{"ev": "caret", "off": 20, "t": 5493.91}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 5506.58}
+{"ev": "text-changed", "kind": "insert", "off": 20, "len": 1, "text": "2", "text_chars": 1, "t": 5527.99}
+{"ev": "caret", "off": 21, "t": 5528.12}
+{"ev": "key", "name": "0", "evdev": [11], "keysym": null, "unichar": 48, "t": 5538.55}
+{"ev": "text-changed", "kind": "insert", "off": 21, "len": 1, "text": "0", "text_chars": 1, "t": 5545.17}
+{"ev": "caret", "off": 22, "t": 5545.26}
+{"ev": "key", "name": "1", "evdev": [2], "keysym": null, "unichar": 49, "t": 5570.25}
+{"ev": "text-changed", "kind": "insert", "off": 22, "len": 1, "text": "1", "text_chars": 1, "t": 5576.88}
+{"ev": "caret", "off": 23, "t": 5576.97}
+{"ev": "key", "name": " ", "evdev": [57], "keysym": null, "unichar": 32, "t": 5602.04}
+{"ev": "text-changed", "kind": "insert", "off": 23, "len": 1, "text": " ", "text_chars": 1, "t": 5611.09}
+{"ev": "caret", "off": 24, "t": 5611.21}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 5632.56}
+{"ev": "text-changed", "kind": "insert", "off": 24, "len": 1, "text": "\\", "text_chars": 1, "t": 5643.5}
+{"ev": "caret", "off": 25, "t": 5643.62}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 5664.5}
+{"ev": "text-changed", "kind": "insert", "off": 25, "len": 1, "text": "3", "text_chars": 1, "t": 5677.43}
+{"ev": "caret", "off": 26, "t": 5677.53}
+{"ev": "key", "name": "4", "evdev": [5], "keysym": null, "unichar": 52, "t": 5696.35}
+{"ev": "text-changed", "kind": "insert", "off": 26, "len": 1, "text": "4", "text_chars": 1, "t": 5711.01}
+{"ev": "caret", "off": 27, "t": 5711.22}
+{"ev": "key", "name": "6", "evdev": [7], "keysym": null, "unichar": 54, "t": 5728.39}
+{"ev": "text-changed", "kind": "insert", "off": 27, "len": 1, "text": "6", "text_chars": 1, "t": 5743.72}
+{"ev": "caret", "off": 28, "t": 5743.82}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 5758.91}
+{"ev": "text-changed", "kind": "insert", "off": 28, "len": 1, "text": "\\", "text_chars": 1, "t": 5778.25}
+{"ev": "caret", "off": 29, "t": 5778.34}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 5789.08}
+{"ev": "text-changed", "kind": "insert", "off": 29, "len": 1, "text": "2", "text_chars": 1, "t": 5793.81}
+{"ev": "caret", "off": 30, "t": 5793.89}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 5820.09}
+{"ev": "text-changed", "kind": "insert", "off": 30, "len": 1, "text": "2", "text_chars": 1, "t": 5828.93}
+{"ev": "caret", "off": 31, "t": 5829.01}
+{"ev": "key", "name": "7", "evdev": [8], "keysym": null, "unichar": 55, "t": 5850.58}
+{"ev": "text-changed", "kind": "insert", "off": 31, "len": 1, "text": "7", "text_chars": 1, "t": 5861.9}
+{"ev": "caret", "off": 32, "t": 5861.98}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 5881.4}
+{"ev": "text-changed", "kind": "insert", "off": 32, "len": 1, "text": "\\", "text_chars": 1, "t": 5894.63}
+{"ev": "caret", "off": 33, "t": 5894.72}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 5912.02}
+{"ev": "text-changed", "kind": "insert", "off": 33, "len": 1, "text": "2", "text_chars": 1, "t": 5927.53}
+{"ev": "caret", "off": 34, "t": 5927.62}
+{"ev": "key", "name": "4", "evdev": [5], "keysym": null, "unichar": 52, "t": 5942.46}
+{"ev": "text-changed", "kind": "insert", "off": 34, "len": 1, "text": "4", "text_chars": 1, "t": 5951.6}
+{"ev": "caret", "off": 35, "t": 5951.69}
+{"ev": "key", "name": "5", "evdev": [6], "keysym": null, "unichar": 53, "t": 5973.4}
+{"ev": "text-changed", "kind": "insert", "off": 35, "len": 1, "text": "5", "text_chars": 1, "t": 5984.28}
+{"ev": "caret", "off": 36, "t": 5984.37}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 6005.35}
+{"ev": "text-changed", "kind": "insert", "off": 36, "len": 1, "text": "\\", "text_chars": 1, "t": 6016.09}
+{"ev": "caret", "off": 37, "t": 6016.16}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 6037.36}
+{"ev": "text-changed", "kind": "insert", "off": 37, "len": 1, "text": "3", "text_chars": 1, "t": 6050.82}
+{"ev": "caret", "off": 38, "t": 6050.92}
+{"ev": "key", "name": "4", "evdev": [5], "keysym": null, "unichar": 52, "t": 6067.71}
+{"ev": "text-changed", "kind": "insert", "off": 38, "len": 1, "text": "4", "text_chars": 1, "t": 6084.78}
+{"ev": "caret", "off": 39, "t": 6084.9}
+{"ev": "key", "name": "6", "evdev": [7], "keysym": null, "unichar": 54, "t": 6099.52}
+{"ev": "text-changed", "kind": "insert", "off": 39, "len": 1, "text": "6", "text_chars": 1, "t": 6116.63}
+{"ev": "caret", "off": 40, "t": 6116.77}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 6131.34}
+{"ev": "text-changed", "kind": "insert", "off": 40, "len": 1, "text": "\\", "text_chars": 1, "t": 6150.55}
+{"ev": "caret", "off": 41, "t": 6150.67}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 6163.22}
+{"ev": "text-changed", "kind": "insert", "off": 41, "len": 1, "text": "2", "text_chars": 1, "t": 6182.54}
+{"ev": "caret", "off": 42, "t": 6182.67}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 6195.22}
+{"ev": "text-changed", "kind": "insert", "off": 42, "len": 1, "text": "3", "text_chars": 1, "t": 6216.89}
+{"ev": "caret", "off": 43, "t": 6217.03}
+{"ev": "key", "name": "4", "evdev": [5], "keysym": null, "unichar": 52, "t": 6225.64}
+{"ev": "text-changed", "kind": "insert", "off": 43, "len": 1, "text": "4", "text_chars": 1, "t": 6234.57}
+{"ev": "caret", "off": 44, "t": 6234.68}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 6257.65}
+{"ev": "text-changed", "kind": "insert", "off": 44, "len": 1, "text": "\\", "text_chars": 1, "t": 6266.42}
+{"ev": "caret", "off": 45, "t": 6266.51}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 6287.91}
+{"ev": "text-changed", "kind": "insert", "off": 45, "len": 1, "text": "2", "text_chars": 1, "t": 6300.9}
+{"ev": "caret", "off": 46, "t": 6300.99}
+{"ev": "key", "name": "5", "evdev": [6], "keysym": null, "unichar": 53, "t": 6319.77}
+{"ev": "text-changed", "kind": "insert", "off": 46, "len": 1, "text": "5", "text_chars": 1, "t": 6334.79}
+{"ev": "caret", "off": 47, "t": 6334.89}
+{"ev": "key", "name": "4", "evdev": [5], "keysym": null, "unichar": 52, "t": 6351.58}
+{"ev": "text-changed", "kind": "insert", "off": 47, "len": 1, "text": "4", "text_chars": 1, "t": 6368.68}
+{"ev": "caret", "off": 48, "t": 6368.8}
+{"ev": "key", "name": " ", "evdev": [57], "keysym": null, "unichar": 32, "t": 6383.42}
+{"ev": "text-changed", "kind": "insert", "off": 48, "len": 1, "text": " ", "text_chars": 1, "t": 6400.75}
+{"ev": "caret", "off": 49, "t": 6400.87}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 6413.61}
+{"ev": "text-changed", "kind": "insert", "off": 49, "len": 1, "text": "\\", "text_chars": 1, "t": 6433.67}
+{"ev": "caret", "off": 50, "t": 6433.81}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 6444.36}
+{"ev": "text-changed", "kind": "insert", "off": 50, "len": 1, "text": "3", "text_chars": 1, "t": 6451.18}
+{"ev": "caret", "off": 51, "t": 6451.3}
+{"ev": "key", "name": "6", "evdev": [7], "keysym": null, "unichar": 54, "t": 6474.48}
+{"ev": "text-changed", "kind": "insert", "off": 51, "len": 1, "text": "6", "text_chars": 1, "t": 6483.3}
+{"ev": "caret", "off": 52, "t": 6483.41}
+{"ev": "key", "name": "0", "evdev": [11], "keysym": null, "unichar": 48, "t": 6506.47}
+{"ev": "text-changed", "kind": "insert", "off": 52, "len": 1, "text": "0", "text_chars": 1, "t": 6517.45}
+{"ev": "caret", "off": 53, "t": 6517.56}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 6538.47}
+{"ev": "text-changed", "kind": "insert", "off": 53, "len": 1, "text": "\\", "text_chars": 1, "t": 6551.5}
+{"ev": "caret", "off": 54, "t": 6551.61}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 6570.45}
+{"ev": "text-changed", "kind": "insert", "off": 54, "len": 1, "text": "2", "text_chars": 1, "t": 6583.52}
+{"ev": "caret", "off": 55, "t": 6583.64}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 6602.49}
+{"ev": "text-changed", "kind": "insert", "off": 55, "len": 1, "text": "3", "text_chars": 1, "t": 6617.54}
+{"ev": "caret", "off": 56, "t": 6617.64}
+{"ev": "key", "name": "7", "evdev": [8], "keysym": null, "unichar": 55, "t": 6634.38}
+{"ev": "text-changed", "kind": "insert", "off": 56, "len": 1, "text": "7", "text_chars": 1, "t": 6649.47}
+{"ev": "caret", "off": 57, "t": 6649.56}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 6666.49}
+{"ev": "text-changed", "kind": "insert", "off": 57, "len": 1, "text": "\\", "text_chars": 1, "t": 6683.54}
+{"ev": "caret", "off": 58, "t": 6683.63}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 6698.53}
+{"ev": "text-changed", "kind": "insert", "off": 58, "len": 1, "text": "2", "text_chars": 1, "t": 6717.9}
+{"ev": "caret", "off": 59, "t": 6718.01}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 6730.48}
+{"ev": "text-changed", "kind": "insert", "off": 59, "len": 1, "text": "3", "text_chars": 1, "t": 6752.18}
+{"ev": "caret", "off": 60, "t": 6752.26}
+{"ev": "key", "name": "0", "evdev": [11], "keysym": null, "unichar": 48, "t": 6760.68}
+{"ev": "text-changed", "kind": "insert", "off": 60, "len": 1, "text": "0", "text_chars": 1, "t": 6767.5}
+{"ev": "caret", "off": 61, "t": 6767.66}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 6792.02}
+{"ev": "text-changed", "kind": "insert", "off": 61, "len": 1, "text": "\\", "text_chars": 1, "t": 6801.0}
+{"ev": "caret", "off": 62, "t": 6801.13}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 6822.16}
+{"ev": "text-changed", "kind": "insert", "off": 62, "len": 1, "text": "2", "text_chars": 1, "t": 6835.12}
+{"ev": "caret", "off": 63, "t": 6835.25}
+{"ev": "key", "name": "0", "evdev": [11], "keysym": null, "unichar": 48, "t": 6853.96}
+{"ev": "text-changed", "kind": "insert", "off": 63, "len": 1, "text": "0", "text_chars": 1, "t": 6867.18}
+{"ev": "caret", "off": 64, "t": 6867.34}
+{"ev": "key", "name": "0", "evdev": [11], "keysym": null, "unichar": 48, "t": 6884.56}
+{"ev": "text-changed", "kind": "insert", "off": 64, "len": 1, "text": "0", "text_chars": 1, "t": 6900.24}
+{"ev": "caret", "off": 65, "t": 6900.39}
+{"ev": "key", "name": " ", "evdev": [57], "keysym": null, "unichar": 32, "t": 6915.6}
+{"ev": "text-changed", "kind": "insert", "off": 65, "len": 1, "text": " ", "text_chars": 1, "t": 6933.66}
+{"ev": "caret", "off": 66, "t": 6933.81}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 6946.69}
+{"ev": "text-changed", "kind": "insert", "off": 66, "len": 1, "text": "\\", "text_chars": 1, "t": 6966.66}
+{"ev": "caret", "off": 67, "t": 6966.78}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 6977.57}
+{"ev": "text-changed", "kind": "insert", "off": 67, "len": 1, "text": "3", "text_chars": 1, "t": 6984.61}
+{"ev": "caret", "off": 68, "t": 6984.72}
+{"ev": "key", "name": "6", "evdev": [7], "keysym": null, "unichar": 54, "t": 7008.46}
+{"ev": "text-changed", "kind": "insert", "off": 68, "len": 1, "text": "6", "text_chars": 1, "t": 7017.65}
+{"ev": "caret", "off": 69, "t": 7017.78}
+{"ev": "key", "name": "0", "evdev": [11], "keysym": null, "unichar": 48, "t": 7039.21}
+{"ev": "text-changed", "kind": "insert", "off": 69, "len": 1, "text": "0", "text_chars": 1, "t": 7050.49}
+{"ev": "caret", "off": 70, "t": 7050.63}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 7069.89}
+{"ev": "text-changed", "kind": "insert", "off": 70, "len": 1, "text": "\\", "text_chars": 1, "t": 7083.51}
+{"ev": "caret", "off": 71, "t": 7083.66}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 7101.07}
+{"ev": "text-changed", "kind": "insert", "off": 71, "len": 1, "text": "2", "text_chars": 1, "t": 7118.71}
+{"ev": "caret", "off": 72, "t": 7118.83}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 7131.75}
+{"ev": "text-changed", "kind": "insert", "off": 72, "len": 1, "text": "3", "text_chars": 1, "t": 7151.17}
+{"ev": "caret", "off": 73, "t": 7151.28}
+{"ev": "key", "name": "7", "evdev": [8], "keysym": null, "unichar": 55, "t": 7163.97}
+{"ev": "text-changed", "kind": "insert", "off": 73, "len": 1, "text": "7", "text_chars": 1, "t": 7183.21}
+{"ev": "caret", "off": 74, "t": 7183.32}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 7195.84}
+{"ev": "text-changed", "kind": "insert", "off": 74, "len": 1, "text": "\\", "text_chars": 1, "t": 7217.23}
+{"ev": "caret", "off": 75, "t": 7217.33}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 7227.79}
+{"ev": "text-changed", "kind": "insert", "off": 75, "len": 1, "text": "2", "text_chars": 1, "t": 7234.44}
+{"ev": "caret", "off": 76, "t": 7234.52}
+{"ev": "key", "name": "0", "evdev": [11], "keysym": null, "unichar": 48, "t": 7259.61}
+{"ev": "text-changed", "kind": "insert", "off": 76, "len": 1, "text": "0", "text_chars": 1, "t": 7266.33}
+{"ev": "caret", "off": 77, "t": 7266.43}
+{"ev": "key", "name": "7", "evdev": [8], "keysym": null, "unichar": 55, "t": 7291.69}
+{"ev": "text-changed", "kind": "insert", "off": 77, "len": 1, "text": "7", "text_chars": 1, "t": 7300.51}
+{"ev": "caret", "off": 78, "t": 7300.61}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 7323.64}
+{"ev": "text-changed", "kind": "insert", "off": 78, "len": 1, "text": "\\", "text_chars": 1, "t": 7334.63}
+{"ev": "caret", "off": 79, "t": 7334.74}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 7354.06}
+{"ev": "text-changed", "kind": "insert", "off": 79, "len": 1, "text": "2", "text_chars": 1, "t": 7367.06}
+{"ev": "caret", "off": 80, "t": 7367.17}
+{"ev": "key", "name": "6", "evdev": [7], "keysym": null, "unichar": 54, "t": 7385.94}
+{"ev": "text-changed", "kind": "insert", "off": 80, "len": 1, "text": "6", "text_chars": 1, "t": 7401.07}
+{"ev": "caret", "off": 81, "t": 7401.22}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 7417.97}
+{"ev": "text-changed", "kind": "insert", "off": 81, "len": 1, "text": "3", "text_chars": 1, "t": 7433.03}
+{"ev": "caret", "off": 82, "t": 7433.14}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 7449.87}
+{"ev": "text-changed", "kind": "insert", "off": 82, "len": 1, "text": "\\", "text_chars": 1, "t": 7467.0}
+{"ev": "caret", "off": 83, "t": 7467.1}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 7481.71}
+{"ev": "text-changed", "kind": "insert", "off": 83, "len": 1, "text": "3", "text_chars": 1, "t": 7500.83}
+{"ev": "caret", "off": 84, "t": 7500.91}
+{"ev": "key", "name": "6", "evdev": [7], "keysym": null, "unichar": 54, "t": 7513.41}
+{"ev": "text-changed", "kind": "insert", "off": 84, "len": 1, "text": "6", "text_chars": 1, "t": 7534.57}
+{"ev": "caret", "off": 85, "t": 7534.67}
+{"ev": "key", "name": "0", "evdev": [11], "keysym": null, "unichar": 48, "t": 7545.15}
+{"ev": "text-changed", "kind": "insert", "off": 85, "len": 1, "text": "0", "text_chars": 1, "t": 7566.89}
+{"ev": "caret", "off": 86, "t": 7567.01}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 7575.36}
+{"ev": "text-changed", "kind": "insert", "off": 86, "len": 1, "text": "\\", "text_chars": 1, "t": 7584.13}
+{"ev": "caret", "off": 87, "t": 7584.23}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 7605.61}
+{"ev": "text-changed", "kind": "insert", "off": 87, "len": 1, "text": "2", "text_chars": 1, "t": 7618.76}
+{"ev": "caret", "off": 88, "t": 7618.88}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 7637.7}
+{"ev": "text-changed", "kind": "insert", "off": 88, "len": 1, "text": "3", "text_chars": 1, "t": 7650.6}
+{"ev": "caret", "off": 89, "t": 7650.69}
+{"ev": "key", "name": "7", "evdev": [8], "keysym": null, "unichar": 55, "t": 7668.09}
+{"ev": "text-changed", "kind": "insert", "off": 89, "len": 1, "text": "7", "text_chars": 1, "t": 7683.37}
+{"ev": "caret", "off": 90, "t": 7683.47}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 7698.54}
+{"ev": "text-changed", "kind": "insert", "off": 90, "len": 1, "text": "\\", "text_chars": 1, "t": 7715.92}
+{"ev": "caret", "off": 91, "t": 7716.05}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 7728.61}
+{"ev": "text-changed", "kind": "insert", "off": 91, "len": 1, "text": "2", "text_chars": 1, "t": 7733.22}
+{"ev": "caret", "off": 92, "t": 7733.32}
+{"ev": "key", "name": "0", "evdev": [11], "keysym": null, "unichar": 48, "t": 7760.45}
+{"ev": "text-changed", "kind": "insert", "off": 92, "len": 1, "text": "0", "text_chars": 1, "t": 7767.1}
+{"ev": "caret", "off": 93, "t": 7767.19}
+{"ev": "key", "name": "7", "evdev": [8], "keysym": null, "unichar": 55, "t": 7792.25}
+{"ev": "text-changed", "kind": "insert", "off": 93, "len": 1, "text": "7", "text_chars": 1, "t": 7800.91}
+{"ev": "caret", "off": 94, "t": 7800.98}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 7823.93}
+{"ev": "text-changed", "kind": "insert", "off": 94, "len": 1, "text": "\\", "text_chars": 1, "t": 7834.73}
+{"ev": "caret", "off": 95, "t": 7834.82}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 7855.63}
+{"ev": "text-changed", "kind": "insert", "off": 95, "len": 1, "text": "2", "text_chars": 1, "t": 7866.37}
+{"ev": "caret", "off": 96, "t": 7866.45}
+{"ev": "key", "name": "6", "evdev": [7], "keysym": null, "unichar": 54, "t": 7887.34}
+{"ev": "text-changed", "kind": "insert", "off": 96, "len": 1, "text": "6", "text_chars": 1, "t": 7900.68}
+{"ev": "caret", "off": 97, "t": 7900.78}
+{"ev": "key", "name": "1", "evdev": [2], "keysym": null, "unichar": 49, "t": 7918.04}
+{"ev": "text-changed", "kind": "insert", "off": 97, "len": 1, "text": "1", "text_chars": 1, "t": 7935.59}
+{"ev": "caret", "off": 98, "t": 7935.69}
+{"ev": "key", "name": " ", "evdev": [57], "keysym": null, "unichar": 32, "t": 7948.55}
+{"ev": "text-changed", "kind": "insert", "off": 98, "len": 1, "text": " ", "text_chars": 1, "t": 7968.1}
+{"ev": "caret", "off": 99, "t": 7968.21}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 7978.67}
+{"ev": "text-changed", "kind": "delete", "off": 99, "len": 1, "text": "\n", "text_chars": 1, "t": 8000.39}
+{"ev": "text-changed", "kind": "insert", "off": 99, "len": 1, "text": "\\", "text_chars": 1, "t": 8000.49}
+{"ev": "caret", "off": 100, "t": 8000.56}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 8009.19}
+{"ev": "text-changed", "kind": "insert", "off": 100, "len": 1, "text": "3", "text_chars": 1, "t": 8016.02}
+{"ev": "caret", "off": 101, "t": 8016.2}
+{"ev": "key", "name": "6", "evdev": [7], "keysym": null, "unichar": 54, "t": 8039.84}
+{"ev": "text-changed", "kind": "insert", "off": 101, "len": 1, "text": "6", "text_chars": 1, "t": 8050.88}
+{"ev": "caret", "off": 102, "t": 8050.97}
+{"ev": "key", "name": "0", "evdev": [11], "keysym": null, "unichar": 48, "t": 8070.18}
+{"ev": "text-changed", "kind": "insert", "off": 102, "len": 1, "text": "0", "text_chars": 1, "t": 8083.42}
+{"ev": "caret", "off": 103, "t": 8083.52}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 8100.52}
+{"ev": "text-changed", "kind": "insert", "off": 103, "len": 1, "text": "\\", "text_chars": 1, "t": 8118.05}
+{"ev": "caret", "off": 104, "t": 8118.14}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 8130.62}
+{"ev": "text-changed", "kind": "insert", "off": 104, "len": 1, "text": "2", "text_chars": 1, "t": 8149.79}
+{"ev": "caret", "off": 105, "t": 8149.93}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 8162.39}
+{"ev": "text-changed", "kind": "insert", "off": 105, "len": 1, "text": "3", "text_chars": 1, "t": 8183.56}
+{"ev": "caret", "off": 106, "t": 8183.67}
+{"ev": "key", "name": "7", "evdev": [8], "keysym": null, "unichar": 55, "t": 8194.11}
+{"ev": "text-changed", "kind": "insert", "off": 106, "len": 1, "text": "7", "text_chars": 1, "t": 8200.86}
+{"ev": "caret", "off": 107, "t": 8200.96}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 8225.93}
+{"ev": "text-changed", "kind": "insert", "off": 107, "len": 1, "text": "\\", "text_chars": 1, "t": 8232.56}
+{"ev": "caret", "off": 108, "t": 8232.64}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 8257.7}
+{"ev": "text-changed", "kind": "insert", "off": 108, "len": 1, "text": "2", "text_chars": 1, "t": 8266.36}
+{"ev": "caret", "off": 109, "t": 8266.44}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 8289.33}
+{"ev": "text-changed", "kind": "insert", "off": 109, "len": 1, "text": "2", "text_chars": 1, "t": 8300.03}
+{"ev": "caret", "off": 110, "t": 8300.11}
+{"ev": "key", "name": "1", "evdev": [2], "keysym": null, "unichar": 49, "t": 8320.88}
+{"ev": "text-changed", "kind": "insert", "off": 110, "len": 1, "text": "1", "text_chars": 1, "t": 8333.77}
+{"ev": "caret", "off": 111, "t": 8333.86}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 8352.56}
+{"ev": "text-changed", "kind": "insert", "off": 111, "len": 1, "text": "\\", "text_chars": 1, "t": 8367.44}
+{"ev": "caret", "off": 112, "t": 8367.53}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 8384.24}
+{"ev": "text-changed", "kind": "insert", "off": 112, "len": 1, "text": "2", "text_chars": 1, "t": 8401.32}
+{"ev": "caret", "off": 113, "t": 8401.42}
+{"ev": "key", "name": "5", "evdev": [6], "keysym": null, "unichar": 53, "t": 8415.96}
+{"ev": "text-changed", "kind": "insert", "off": 113, "len": 1, "text": "5", "text_chars": 1, "t": 8433.04}
+{"ev": "caret", "off": 114, "t": 8433.13}
+{"ev": "key", "name": "0", "evdev": [11], "keysym": null, "unichar": 48, "t": 8447.73}
+{"ev": "text-changed", "kind": "insert", "off": 114, "len": 1, "text": "0", "text_chars": 1, "t": 8467.04}
+{"ev": "caret", "off": 115, "t": 8467.14}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 8479.75}
+{"ev": "text-changed", "kind": "insert", "off": 115, "len": 1, "text": "\\", "text_chars": 1, "t": 8501.34}
+{"ev": "caret", "off": 116, "t": 8501.44}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 8511.89}
+{"ev": "text-changed", "kind": "insert", "off": 116, "len": 1, "text": "3", "text_chars": 1, "t": 8516.55}
+{"ev": "caret", "off": 117, "t": 8516.65}
+{"ev": "key", "name": "4", "evdev": [5], "keysym": null, "unichar": 52, "t": 8544.04}
+{"ev": "text-changed", "kind": "insert", "off": 117, "len": 1, "text": "4", "text_chars": 1, "t": 8550.81}
+{"ev": "caret", "off": 118, "t": 8550.9}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 8574.16}
+{"ev": "text-changed", "kind": "insert", "off": 118, "len": 1, "text": "2", "text_chars": 1, "t": 8583.09}
+{"ev": "caret", "off": 119, "t": 8583.19}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 8604.31}
+{"ev": "text-changed", "kind": "insert", "off": 119, "len": 1, "text": "\\", "text_chars": 1, "t": 8617.51}
+{"ev": "caret", "off": 120, "t": 8617.66}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 8634.45}
+{"ev": "text-changed", "kind": "insert", "off": 120, "len": 1, "text": "2", "text_chars": 1, "t": 8651.7}
+{"ev": "caret", "off": 121, "t": 8651.85}
+{"ev": "key", "name": "0", "evdev": [11], "keysym": null, "unichar": 48, "t": 8666.42}
+{"ev": "text-changed", "kind": "insert", "off": 121, "len": 1, "text": "0", "text_chars": 1, "t": 8685.84}
+{"ev": "caret", "off": 122, "t": 8685.98}
+{"ev": "key", "name": "0", "evdev": [11], "keysym": null, "unichar": 48, "t": 8698.58}
+{"ev": "text-changed", "kind": "insert", "off": 122, "len": 1, "text": "0", "text_chars": 1, "t": 8718.11}
+{"ev": "caret", "off": 123, "t": 8718.24}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 8728.8}
+{"ev": "text-changed", "kind": "insert", "off": 123, "len": 1, "text": "\\", "text_chars": 1, "t": 8733.53}
+{"ev": "caret", "off": 124, "t": 8733.63}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 8759.41}
+{"ev": "text-changed", "kind": "insert", "off": 124, "len": 1, "text": "2", "text_chars": 1, "t": 8766.22}
+{"ev": "caret", "off": 125, "t": 8766.33}
+{"ev": "key", "name": "1", "evdev": [2], "keysym": null, "unichar": 49, "t": 8791.47}
+{"ev": "text-changed", "kind": "insert", "off": 125, "len": 1, "text": "1", "text_chars": 1, "t": 8800.35}
+{"ev": "caret", "off": 126, "t": 8800.46}
+{"ev": "key", "name": "5", "evdev": [6], "keysym": null, "unichar": 53, "t": 8821.72}
+{"ev": "text-changed", "kind": "insert", "off": 126, "len": 1, "text": "5", "text_chars": 1, "t": 8834.85}
+{"ev": "caret", "off": 127, "t": 8834.96}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 8853.84}
+{"ev": "text-changed", "kind": "insert", "off": 127, "len": 1, "text": "\\", "text_chars": 1, "t": 8866.85}
+{"ev": "caret", "off": 128, "t": 8866.96}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 8885.78}
+{"ev": "text-changed", "kind": "insert", "off": 128, "len": 1, "text": "3", "text_chars": 1, "t": 8900.92}
+{"ev": "caret", "off": 129, "t": 8901.04}
+{"ev": "key", "name": "6", "evdev": [7], "keysym": null, "unichar": 54, "t": 8917.88}
+{"ev": "text-changed", "kind": "insert", "off": 129, "len": 1, "text": "6", "text_chars": 1, "t": 8935.21}
+{"ev": "caret", "off": 130, "t": 8935.34}
+{"ev": "key", "name": "0", "evdev": [11], "keysym": null, "unichar": 48, "t": 8950.03}
+{"ev": "text-changed", "kind": "insert", "off": 130, "len": 1, "text": "0", "text_chars": 1, "t": 8967.23}
+{"ev": "caret", "off": 131, "t": 8967.34}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 8980.19}
+{"ev": "text-changed", "kind": "insert", "off": 131, "len": 1, "text": "\\", "text_chars": 1, "t": 9000.41}
+{"ev": "caret", "off": 132, "t": 9000.53}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 9011.04}
+{"ev": "text-changed", "kind": "insert", "off": 132, "len": 1, "text": "2", "text_chars": 1, "t": 9017.87}
+{"ev": "caret", "off": 133, "t": 9017.97}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 9041.65}
+{"ev": "text-changed", "kind": "insert", "off": 133, "len": 1, "text": "3", "text_chars": 1, "t": 9050.72}
+{"ev": "caret", "off": 134, "t": 9050.82}
+{"ev": "key", "name": "7", "evdev": [8], "keysym": null, "unichar": 55, "t": 9072.61}
+{"ev": "text-changed", "kind": "insert", "off": 134, "len": 1, "text": "7", "text_chars": 1, "t": 9083.93}
+{"ev": "caret", "off": 135, "t": 9084.07}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 9103.27}
+{"ev": "text-changed", "kind": "insert", "off": 135, "len": 1, "text": "\\", "text_chars": 1, "t": 9116.61}
+{"ev": "caret", "off": 136, "t": 9116.77}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 9133.98}
+{"ev": "text-changed", "kind": "insert", "off": 136, "len": 1, "text": "2", "text_chars": 1, "t": 9151.36}
+{"ev": "caret", "off": 137, "t": 9151.49}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 9166.26}
+{"ev": "text-changed", "kind": "insert", "off": 137, "len": 1, "text": "2", "text_chars": 1, "t": 9183.57}
+{"ev": "caret", "off": 138, "t": 9183.69}
+{"ev": "key", "name": "1", "evdev": [2], "keysym": null, "unichar": 49, "t": 9198.36}
+{"ev": "text-changed", "kind": "insert", "off": 138, "len": 1, "text": "1", "text_chars": 1, "t": 9217.67}
+{"ev": "caret", "off": 139, "t": 9217.8}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 9228.47}
+{"ev": "text-changed", "kind": "insert", "off": 139, "len": 1, "text": "\\", "text_chars": 1, "t": 9233.29}
+{"ev": "caret", "off": 140, "t": 9233.41}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 9258.62}
+{"ev": "text-changed", "kind": "insert", "off": 140, "len": 1, "text": "2", "text_chars": 1, "t": 9267.47}
+{"ev": "caret", "off": 141, "t": 9267.59}
+{"ev": "key", "name": "5", "evdev": [6], "keysym": null, "unichar": 53, "t": 9288.98}
+{"ev": "text-changed", "kind": "insert", "off": 141, "len": 1, "text": "5", "text_chars": 1, "t": 9299.94}
+{"ev": "caret", "off": 142, "t": 9300.07}
+{"ev": "key", "name": "1", "evdev": [2], "keysym": null, "unichar": 49, "t": 9321.24}
+{"ev": "text-changed", "kind": "insert", "off": 142, "len": 1, "text": "1", "text_chars": 1, "t": 9334.36}
+{"ev": "caret", "off": 143, "t": 9334.5}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 9351.87}
+{"ev": "text-changed", "kind": "insert", "off": 143, "len": 1, "text": "\\", "text_chars": 1, "t": 9367.47}
+{"ev": "caret", "off": 144, "t": 9367.61}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 9382.44}
+{"ev": "text-changed", "kind": "insert", "off": 144, "len": 1, "text": "3", "text_chars": 1, "t": 9400.42}
+{"ev": "caret", "off": 145, "t": 9400.76}
+{"ev": "key", "name": "4", "evdev": [5], "keysym": null, "unichar": 52, "t": 9413.42}
+{"ev": "text-changed", "kind": "insert", "off": 145, "len": 1, "text": "4", "text_chars": 1, "t": 9435.88}
+{"ev": "caret", "off": 146, "t": 9436.28}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 9444.89}
+{"ev": "text-changed", "kind": "insert", "off": 146, "len": 1, "text": "2", "text_chars": 1, "t": 9450.36}
+{"ev": "caret", "off": 147, "t": 9450.68}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 9475.97}
+{"ev": "text-changed", "kind": "insert", "off": 147, "len": 1, "text": "\\", "text_chars": 1, "t": 9483.52}
+{"ev": "caret", "off": 148, "t": 9483.84}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 9506.98}
+{"ev": "text-changed", "kind": "insert", "off": 148, "len": 1, "text": "2", "text_chars": 1, "t": 9518.38}
+{"ev": "caret", "off": 149, "t": 9518.66}
+{"ev": "key", "name": "0", "evdev": [11], "keysym": null, "unichar": 48, "t": 9537.77}
+{"ev": "text-changed", "kind": "insert", "off": 149, "len": 1, "text": "0", "text_chars": 1, "t": 9551.57}
+{"ev": "caret", "off": 150, "t": 9551.89}
+{"ev": "key", "name": "0", "evdev": [11], "keysym": null, "unichar": 48, "t": 9569.22}
+{"ev": "text-changed", "kind": "insert", "off": 150, "len": 1, "text": "0", "text_chars": 1, "t": 9582.58}
+{"ev": "caret", "off": 151, "t": 9582.69}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 9599.8}
+{"ev": "text-changed", "kind": "insert", "off": 151, "len": 1, "text": "\\", "text_chars": 1, "t": 9617.45}
+{"ev": "caret", "off": 152, "t": 9617.55}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 9630.05}
+{"ev": "text-changed", "kind": "insert", "off": 152, "len": 1, "text": "2", "text_chars": 1, "t": 9632.41}
+{"ev": "caret", "off": 153, "t": 9632.49}
+{"ev": "key", "name": "1", "evdev": [2], "keysym": null, "unichar": 49, "t": 9660.26}
+{"ev": "text-changed", "kind": "insert", "off": 153, "len": 1, "text": "1", "text_chars": 1, "t": 9667.05}
+{"ev": "caret", "off": 154, "t": 9667.15}
+{"ev": "key", "name": "5", "evdev": [6], "keysym": null, "unichar": 53, "t": 9690.68}
+{"ev": "text-changed", "kind": "insert", "off": 154, "len": 1, "text": "5", "text_chars": 1, "t": 9701.75}
+{"ev": "caret", "off": 155, "t": 9701.86}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 9720.83}
+{"ev": "text-changed", "kind": "insert", "off": 155, "len": 1, "text": "\\", "text_chars": 1, "t": 9734.15}
+{"ev": "caret", "off": 156, "t": 9734.28}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 9751.38}
+{"ev": "text-changed", "kind": "insert", "off": 156, "len": 1, "text": "3", "text_chars": 1, "t": 9766.93}
+{"ev": "caret", "off": 157, "t": 9767.07}
+{"ev": "key", "name": "6", "evdev": [7], "keysym": null, "unichar": 54, "t": 9781.69}
+{"ev": "text-changed", "kind": "insert", "off": 157, "len": 1, "text": "6", "text_chars": 1, "t": 9800.94}
+{"ev": "caret", "off": 158, "t": 9801.06}
+{"ev": "key", "name": "0", "evdev": [11], "keysym": null, "unichar": 48, "t": 9813.62}
+{"ev": "text-changed", "kind": "insert", "off": 158, "len": 1, "text": "0", "text_chars": 1, "t": 9834.94}
+{"ev": "caret", "off": 159, "t": 9835.04}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 9845.51}
+{"ev": "text-changed", "kind": "insert", "off": 159, "len": 1, "text": "\\", "text_chars": 1, "t": 9868.94}
+{"ev": "caret", "off": 160, "t": 9869.05}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 9877.44}
+{"ev": "text-changed", "kind": "insert", "off": 160, "len": 1, "text": "2", "text_chars": 1, "t": 9884.11}
+{"ev": "caret", "off": 161, "t": 9884.22}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 9909.34}
+{"ev": "text-changed", "kind": "insert", "off": 161, "len": 1, "text": "3", "text_chars": 1, "t": 9916.07}
+{"ev": "caret", "off": 162, "t": 9916.19}
+{"ev": "key", "name": "7", "evdev": [8], "keysym": null, "unichar": 55, "t": 9941.33}
+{"ev": "text-changed", "kind": "insert", "off": 162, "len": 1, "text": "7", "text_chars": 1, "t": 9950.11}
+{"ev": "caret", "off": 163, "t": 9950.21}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 9973.19}
+{"ev": "text-changed", "kind": "insert", "off": 163, "len": 1, "text": "\\", "text_chars": 1, "t": 9984.08}
+{"ev": "caret", "off": 164, "t": 9984.18}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 10005.11}
+{"ev": "text-changed", "kind": "insert", "off": 164, "len": 1, "text": "2", "text_chars": 1, "t": 10018.13}
+{"ev": "caret", "off": 165, "t": 10018.24}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 10037.06}
+{"ev": "text-changed", "kind": "insert", "off": 165, "len": 1, "text": "2", "text_chars": 1, "t": 10050.03}
+{"ev": "caret", "off": 166, "t": 10050.16}
+{"ev": "key", "name": "1", "evdev": [2], "keysym": null, "unichar": 49, "t": 10069.01}
+{"ev": "text-changed", "kind": "insert", "off": 166, "len": 1, "text": "1", "text_chars": 1, "t": 10084.06}
+{"ev": "caret", "off": 167, "t": 10084.17}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 10100.89}
+{"ev": "text-changed", "kind": "insert", "off": 167, "len": 1, "text": "\\", "text_chars": 1, "t": 10118.35}
+{"ev": "caret", "off": 168, "t": 10118.48}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 10131.5}
+{"ev": "text-changed", "kind": "insert", "off": 168, "len": 1, "text": "2", "text_chars": 1, "t": 10152.9}
+{"ev": "caret", "off": 169, "t": 10153.02}
+{"ev": "key", "name": "4", "evdev": [5], "keysym": null, "unichar": 52, "t": 10163.77}
+{"ev": "text-changed", "kind": "insert", "off": 169, "len": 1, "text": "4", "text_chars": 1, "t": 10183.23}
+{"ev": "caret", "off": 170, "t": 10183.36}
+{"ev": "key", "name": "7", "evdev": [8], "keysym": null, "unichar": 55, "t": 10194.06}
+{"ev": "text-changed", "kind": "insert", "off": 170, "len": 1, "text": "7", "text_chars": 1, "t": 10200.8}
+{"ev": "caret", "off": 171, "t": 10200.92}
+{"ev": "key", "name": " ", "evdev": [57], "keysym": null, "unichar": 32, "t": 10224.25}
+{"ev": "text-changed", "kind": "insert", "off": 171, "len": 1, "text": " ", "text_chars": 1, "t": 10233.67}
+{"ev": "caret", "off": 172, "t": 10233.82}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 10254.7}
+{"ev": "text-changed", "kind": "insert", "off": 172, "len": 1, "text": "\\", "text_chars": 1, "t": 10267.73}
+{"ev": "caret", "off": 173, "t": 10267.87}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 10285.11}
+{"ev": "text-changed", "kind": "insert", "off": 173, "len": 1, "text": "3", "text_chars": 1, "t": 10300.66}
+{"ev": "caret", "off": 174, "t": 10300.78}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 10315.49}
+{"ev": "text-changed", "kind": "insert", "off": 174, "len": 1, "text": "3", "text_chars": 1, "t": 10333.0}
+{"ev": "caret", "off": 175, "t": 10333.13}
+{"ev": "key", "name": "1", "evdev": [2], "keysym": null, "unichar": 49, "t": 10345.83}
+{"ev": "text-changed", "kind": "insert", "off": 175, "len": 1, "text": "1", "text_chars": 1, "t": 10367.43}
+{"ev": "caret", "off": 176, "t": 10367.54}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 10378.0}
+{"ev": "text-changed", "kind": "insert", "off": 176, "len": 1, "text": "\\", "text_chars": 1, "t": 10384.7}
+{"ev": "caret", "off": 177, "t": 10384.77}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 10409.96}
+{"ev": "text-changed", "kind": "insert", "off": 177, "len": 1, "text": "2", "text_chars": 1, "t": 10416.83}
+{"ev": "caret", "off": 178, "t": 10416.91}
+{"ev": "key", "name": "0", "evdev": [11], "keysym": null, "unichar": 48, "t": 10440.13}
+{"ev": "text-changed", "kind": "insert", "off": 178, "len": 1, "text": "0", "text_chars": 1, "t": 10451.04}
+{"ev": "caret", "off": 179, "t": 10451.13}
+{"ev": "key", "name": "5", "evdev": [6], "keysym": null, "unichar": 53, "t": 10470.59}
+{"ev": "text-changed", "kind": "insert", "off": 179, "len": 1, "text": "5", "text_chars": 1, "t": 10483.8}
+{"ev": "caret", "off": 180, "t": 10483.9}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 10501.07}
+{"ev": "text-changed", "kind": "insert", "off": 180, "len": 1, "text": "\\", "text_chars": 1, "t": 10516.47}
+{"ev": "caret", "off": 181, "t": 10516.57}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 10532.02}
+{"ev": "text-changed", "kind": "insert", "off": 181, "len": 1, "text": "3", "text_chars": 1, "t": 10549.84}
+{"ev": "caret", "off": 182, "t": 10550.0}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 10562.86}
+{"ev": "text-changed", "kind": "insert", "off": 182, "len": 1, "text": "3", "text_chars": 1, "t": 10584.74}
+{"ev": "caret", "off": 183, "t": 10584.88}
+{"ev": "key", "name": "0", "evdev": [11], "keysym": null, "unichar": 48, "t": 10593.53}
+{"ev": "text-changed", "kind": "insert", "off": 183, "len": 1, "text": "0", "text_chars": 1, "t": 10600.36}
+{"ev": "caret", "off": 184, "t": 10600.48}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 10624.03}
+{"ev": "text-changed", "kind": "insert", "off": 184, "len": 1, "text": "\\", "text_chars": 1, "t": 10633.0}
+{"ev": "caret", "off": 185, "t": 10633.14}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 10654.2}
+{"ev": "text-changed", "kind": "insert", "off": 185, "len": 1, "text": "2", "text_chars": 1, "t": 10667.23}
+{"ev": "caret", "off": 186, "t": 10667.38}
+{"ev": "key", "name": "6", "evdev": [7], "keysym": null, "unichar": 54, "t": 10686.3}
+{"ev": "text-changed", "kind": "insert", "off": 186, "len": 1, "text": "6", "text_chars": 1, "t": 10701.52}
+{"ev": "caret", "off": 187, "t": 10701.68}
+{"ev": "key", "name": "1", "evdev": [2], "keysym": null, "unichar": 49, "t": 10718.48}
+{"ev": "text-changed", "kind": "insert", "off": 187, "len": 1, "text": "1", "text_chars": 1, "t": 10733.76}
+{"ev": "caret", "off": 188, "t": 10733.89}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 10750.68}
+{"ev": "text-changed", "kind": "insert", "off": 188, "len": 1, "text": "\\", "text_chars": 1, "t": 10767.91}
+{"ev": "caret", "off": 189, "t": 10768.04}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 10782.72}
+{"ev": "text-changed", "kind": "insert", "off": 189, "len": 1, "text": "3", "text_chars": 1, "t": 10799.94}
+{"ev": "caret", "off": 190, "t": 10800.08}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 10814.77}
+{"ev": "text-changed", "kind": "insert", "off": 190, "len": 1, "text": "3", "text_chars": 1, "t": 10834.13}
+{"ev": "caret", "off": 191, "t": 10834.25}
+{"ev": "key", "name": "0", "evdev": [11], "keysym": null, "unichar": 48, "t": 10846.81}
+{"ev": "text-changed", "kind": "insert", "off": 191, "len": 1, "text": "0", "text_chars": 1, "t": 10868.21}
+{"ev": "caret", "off": 192, "t": 10868.34}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 10878.8}
+{"ev": "text-changed", "kind": "insert", "off": 192, "len": 1, "text": "\\", "text_chars": 1, "t": 10883.42}
+{"ev": "caret", "off": 193, "t": 10883.53}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 10910.71}
+{"ev": "text-changed", "kind": "insert", "off": 193, "len": 1, "text": "2", "text_chars": 1, "t": 10917.78}
+{"ev": "caret", "off": 194, "t": 10917.9}
+{"ev": "key", "name": "5", "evdev": [6], "keysym": null, "unichar": 53, "t": 10941.51}
+{"ev": "text-changed", "kind": "insert", "off": 194, "len": 1, "text": "5", "text_chars": 1, "t": 10950.63}
+{"ev": "caret", "off": 195, "t": 10950.74}
+{"ev": "key", "name": "5", "evdev": [6], "keysym": null, "unichar": 53, "t": 10971.79}
+{"ev": "text-changed", "kind": "insert", "off": 195, "len": 1, "text": "5", "text_chars": 1, "t": 10982.99}
+{"ev": "caret", "off": 196, "t": 10983.11}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 11002.05}
+{"ev": "text-changed", "kind": "insert", "off": 196, "len": 1, "text": "\\", "text_chars": 1, "t": 11017.32}
+{"ev": "caret", "off": 197, "t": 11017.45}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 11034.19}
+{"ev": "text-changed", "kind": "insert", "off": 197, "len": 1, "text": "3", "text_chars": 1, "t": 11052.23}
+{"ev": "caret", "off": 198, "t": 11052.44}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 11065.03}
+{"ev": "text-changed", "kind": "insert", "off": 198, "len": 1, "text": "3", "text_chars": 1, "t": 11084.72}
+{"ev": "caret", "off": 199, "t": 11084.85}
+{"ev": "key", "name": "0", "evdev": [11], "keysym": null, "unichar": 48, "t": 11095.72}
+{"ev": "caret", "off": 200, "t": 11100.4}
+{"ev": "text-changed", "kind": "delete", "off": 199, "len": 1, "text": "\n", "text_chars": 1, "t": 11100.51}
+{"ev": "text-changed", "kind": "insert", "off": 199, "len": 1, "text": "0", "text_chars": 1, "t": 11100.59}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 11127.82}
+{"ev": "text-changed", "kind": "insert", "off": 200, "len": 1, "text": "\\", "text_chars": 1, "t": 11132.48}
+{"ev": "caret", "off": 201, "t": 11132.57}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 11159.73}
+{"ev": "text-changed", "kind": "insert", "off": 201, "len": 1, "text": "2", "text_chars": 1, "t": 11166.4}
+{"ev": "caret", "off": 202, "t": 11166.49}
+{"ev": "key", "name": "5", "evdev": [6], "keysym": null, "unichar": 53, "t": 11191.54}
+{"ev": "text-changed", "kind": "insert", "off": 202, "len": 1, "text": "5", "text_chars": 1, "t": 11200.23}
+{"ev": "caret", "off": 203, "t": 11200.31}
+{"ev": "key", "name": "0", "evdev": [11], "keysym": null, "unichar": 48, "t": 11223.72}
+{"ev": "text-changed", "kind": "insert", "off": 203, "len": 1, "text": "0", "text_chars": 1, "t": 11234.72}
+{"ev": "caret", "off": 204, "t": 11234.82}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 11255.72}
+{"ev": "text-changed", "kind": "insert", "off": 204, "len": 1, "text": "\\", "text_chars": 1, "t": 11266.51}
+{"ev": "caret", "off": 205, "t": 11266.59}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 11287.64}
+{"ev": "text-changed", "kind": "insert", "off": 205, "len": 1, "text": "3", "text_chars": 1, "t": 11300.99}
+{"ev": "caret", "off": 206, "t": 11301.09}
+{"ev": "key", "name": "3", "evdev": [4], "keysym": null, "unichar": 51, "t": 11317.96}
+{"ev": "text-changed", "kind": "insert", "off": 206, "len": 1, "text": "3", "text_chars": 1, "t": 11333.3}
+{"ev": "caret", "off": 207, "t": 11333.42}
+{"ev": "key", "name": "0", "evdev": [11], "keysym": null, "unichar": 48, "t": 11348.29}
+{"ev": "text-changed", "kind": "insert", "off": 207, "len": 1, "text": "0", "text_chars": 1, "t": 11367.9}
+{"ev": "caret", "off": 208, "t": 11368.03}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 11378.73}
+{"ev": "text-changed", "kind": "insert", "off": 208, "len": 1, "text": "\\", "text_chars": 1, "t": 11400.98}
+{"ev": "caret", "off": 209, "t": 11401.1}
+{"ev": "key", "name": "2", "evdev": [3], "keysym": null, "unichar": 50, "t": 11409.88}
+{"ev": "text-changed", "kind": "insert", "off": 209, "len": 1, "text": "2", "text_chars": 1, "t": 11416.78}
+{"ev": "caret", "off": 210, "t": 11416.88}
+{"ev": "key", "name": "4", "evdev": [5], "keysym": null, "unichar": 52, "t": 11440.98}
+{"ev": "text-changed", "kind": "insert", "off": 210, "len": 1, "text": "4", "text_chars": 1, "t": 11451.29}
+{"ev": "caret", "off": 211, "t": 11451.61}
+{"ev": "key", "name": "7", "evdev": [8], "keysym": null, "unichar": 55, "t": 11471.41}
+{"ev": "text-changed", "kind": "insert", "off": 211, "len": 1, "text": "7", "text_chars": 1, "t": 11484.34}
+{"ev": "caret", "off": 212, "t": 11484.43}
+{"ev": "key", "name": "\\", "evdev": [43], "keysym": null, "unichar": 92, "t": 11503.53}
+{"ev": "text-changed", "kind": "insert", "off": 212, "len": 1, "text": "\\", "text_chars": 1, "t": 11516.53}
+{"ev": "caret", "off": 213, "t": 11516.62}
+{"ev": "key", "name": "n", "evdev": [49], "keysym": null, "unichar": 110, "t": 11535.58}
+{"ev": "text-changed", "kind": "insert", "off": 213, "len": 1, "text": "n", "text_chars": 1, "t": 11550.67}
+{"ev": "caret", "off": 214, "t": 11550.76}
+{"ev": "key", "name": "'", "evdev": [40], "keysym": null, "unichar": 39, "t": 11567.82}
+{"ev": "text-changed", "kind": "insert", "off": 214, "len": 1, "text": "'", "text_chars": 1, "t": 11583.1}
+{"ev": "caret", "off": 215, "t": 11583.19}
+{"ev": "key", "name": "enter", "evdev": [28], "keysym": 65293, "unichar": 0, "t": 11598.0}
+{"ev": "text-changed", "kind": "delete", "off": 216, "len": 1, "text": "\n", "text_chars": 1, "t": 11617.4}
+{"ev": "text-changed", "kind": "insert", "off": 216, "len": 29, "text": "é 日本 😀 🇳🇱 👨‍👩‍👧 مرحبا\nu@h % ", "text_chars": 29, "t": 11617.5}
+{"ev": "caret", "off": 245, "t": 11617.56}
+{"ev": "snapshot", "name": "output", "text": "u@h % printf 'e\\314\\201 \\346\\227\\245\\346\\234\\254 \\360\\237\\230\\200 \\360\\237\\207\\263\\360\\237\\207\\261 \\360\\237\\221\\250\\342\\200\\215\\360\\237\\221\\251\\342\\200\\215\\360\\237\\221\\247 \\331\\205\\330\\261\\330\\255\\330\\250\\330\\247\\n'\né 日本 😀 🇳🇱 👨‍👩‍👧 مرحبا\nu@h % \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 245, "count": 303, "chars": 271, "rtt_ms": 1.37, "t": 12500.6}
