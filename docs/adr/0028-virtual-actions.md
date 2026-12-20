@@ -1,6 +1,11 @@
 # ADR-0028: Virtual actions on the fused semantic model
 
-Status: **Accepted** (r3, 2026-10-26: the user-facing model restructured into four layers, §2.0, owner framing;
+Status: **Accepted** (r4, 2026-10-27, §9: `hover` step, plans without a step or time cap under abort rules
+PA-1..PA-5, `keys` rules KS-1..KS-9 and the helper keyboard backend, third-party `keys`/`hover`; owner answers ADR-0032
+QW-9..QW-13; rationale in ADR-0032 §4). Implementation status 2026-12-19: implemented in part (WIT 0.11
+`vactions`, manifest v3 `[[selector]]`/`[[vaction]]`, fused side table, actions menu and executor, report fields and
+`telegram-web` VA-TG1 rows; virtual buttons, L3 origin/popup follow, keys injection, `aria-actions` and `actions.perform`
+are open; see `docs/reports/2026-12-19-wasm-engineer-adr0028-vactions.md`). (r3, 2026-10-26: the user-facing model restructured into four layers, §2.0, owner framing;
 r2, 2026-10-26: owner answers QV-1..QV-7 = the recommendations, plus the verbosity requirement
 §2.2.1; r1 Proposed 2026-10-26). Owner: architect.
 Amends: ADR-0026 r7.1 (the 0.10 `actions` interface, AC-4 and the `pointer` permission row; §2.7 permissions table
@@ -212,8 +217,9 @@ pub struct VActs(SmallVec<[VAction; 2]>);   // per host node, <= 8
   focus, browse line entry, object navigation, quick nav and where-am-I; **not** in say-all and not on
   re-presentation of the same node within one browse line. Governed by `report.actions_hint` (§2.2.1).
   Braille: abbreviation `act` (later, with braille M-slices).
-- **Actions menu.** Core command `vactions.menu` (default chord `gorca+Shift+A` in every preset, owner QV-3,
-  conflict-checked in VA-1 against ADR-0005's preset tables) opens the L4 menu of §2.0.1: native actions first,
+- **Actions menu.** Core command `vactions.menu` (default chord `gorca+Shift+A` in the desktop presets and
+  `orca-laptop`, owner QV-3; `nvda-laptop` keeps `gorca+Shift+A` for `review.say_all` and binds
+  `gorca+Ctrl+Shift+A` as decided in ADR-0032 QW-12) opens the L4 menu of §2.0.1: native actions first,
   then offered actions grouped by owner, no duplicates.
 - **Enter / Space in browse mode** (rule VA-P1): (1) a natively activatable node (link, form control, focusable
   widget, or an AT-SPI action other than `clickAncestor`) keeps today's behaviour; (2) otherwise, a **T2** `primary`
@@ -251,7 +257,8 @@ key exists and both values are 0; M22d was to introduce them. VA-1 therefore add
   `true` / `full`; `brief` → `cue` / `true` / `brief`. An explicit `report.*` key beats the preset; `verbosity.cycle`
   therefore also switches the hint.
 - **Quick toggle.** Command `report.actions_hint_cycle` (word → cue → off → word, speaks the new value; context ANY,
-  `max_press` 1), proposed default chord `gorca+Ctrl+Shift+A` subject to the VA-1 conflict check, and
+  `max_press` 1), default chord `gorca+Ctrl+Shift+A` in the desktop presets and `orca-laptop` (unbound in
+  `nvda-laptop`, where that chord opens the actions menu, ADR-0032 QW-12), and
   `report.virtual_buttons_toggle` (unbound). Both behave like the existing `*_toggle` commands: they change the
   session value of the active layer, kept only by the explicit save (ADR-0005, ADR-0016 touched set).
 - **Not report fields** (security text, VS-3/VS-4): the T3 attribution and target description in the actions menu,
@@ -484,6 +491,8 @@ and are settled by the owner and the VA-TG1 live run.
 | VM-4 | VA-TG1 live: first-try success of "Message menu" and "Reply" on Firefox ESR, scale 1 | ≥ 19/20 each; failures labelled (covered, no location, Gecko drop) |
 | VM-5 | adversarial set VA-A1..VA-A10 (label/target mismatch, target outside subtree, forged handle, offer on secret node, T3 pointer/keys/Enter/button, action withdrawn mid-run, target renamed between announce and run, run without gesture, rate flood) | 0 effects performed |
 | VM-6 | cancellation: key pressed during an `Await` | no further step emitted; ≤ 1 helper call in flight expires unused |
+| VM-7 | (r4) aborts PA-1..PA-4: step past its deadline, user key, focus or cursor out of scope, navigation or document reset, failed scope/tier check, in every `RunState` | 0 further steps emitted after the cause; one failure sentence |
+| VM-8 | (r4) PA-5 size check: 65-step `perform` or `[[vaction]]` row; 64-step plan of local steps | the first is a counted malformed effect; the second runs to the end |
 
 ## 6. Owner answers (2026-10-26)
 
@@ -493,7 +502,7 @@ All seven recommendations accepted:
 |---|---|
 | QV-1 | native activation first, then a first-party primary action, never third-party (VA-P1) |
 | QV-2 | hint en "has actions", ru «есть действия»; a report field (§2.2.1) |
-| QV-3 | `gorca+Shift+A` lists actions (all presets; conflict check in VA-1); `vactions.primary` unbound |
+| QV-3 | `gorca+Shift+A` lists actions (desktop presets and `orca-laptop`; `nvda-laptop` keeps it for `review.say_all` and uses `gorca+Ctrl+Shift+A`, ADR-0032 QW-12; `report.actions_hint_cycle` is unbound there); `vactions.primary` unbound |
 | QV-4 | virtual buttons first-party only, spoken like a normal button |
 | QV-5 | destructive kinds: second press after a spoken warning |
 | QV-6 | key backend chosen by measurement in VA-5 (helper keyboard device vs libei) |
@@ -533,6 +542,11 @@ alternative).
 
 ## 8. Changelog
 
+**r4 (2026-10-27, Accepted; §9)** — `hover` step; no step-count or plan-time cap (owner QW-13), abort rules PA-1..PA-5
+instead (per-step deadline, any user key, focus or cursor leaving the scope or navigation, failed checks; PA-5 call-size
+check only); `keys` rules KS-1..KS-9 and the helper v3 keyboard backend (QW-11); third-party `keys` and `hover`
+(QW-9, QW-10); T3 `await-node` after `invoke`/`focus`/`hover`; VM-7, VM-8; WIT in `wit/drafts/gorca-ext-0.11/`.
+
 **r3 (2026-10-26)** — the user-facing model separated into four layers (§2.0): L1 native actions, L2 offered
 actions, L3 aftermath (generic core: focus follow, menu/dialog entry, `ActionOrigin` return, popup follow), L4 the
 actions menu (a real virtual menu, `Mode::Chooser` menu style, one list native first, de-duplication rules). The
@@ -544,3 +558,33 @@ verbosity (`report.actions_hint`, `report.virtual_buttons`, `report.destructive_
 VA-11); one WIT-11 slice for the warm hook and virtual actions; VA-5 key backend by measurement.
 
 **r1 (2026-10-26)** — initial proposal.
+
+## 9. Amendment r4 (Accepted 2026-10-27; owner answers ADR-0032 QW-9..QW-13; rationale and gates in ADR-0032 §4, §10)
+
+Where this section and §2 differ, this section wins.
+
+- **Steps.** The closed set gains `hover(hover-step { target, aim })`: ADR-0025 `PointerAt { act: AtAct::Hover,
+  if_covered: Refuse }`, pointer motion without a button (§2.3 table row: "`Hover{..}` | as `Pointer`, `AtAct::Hover` |
+  ADR-0032 H-2"). **No step-count limit and no whole-plan time cap** (owner QW-13; §2.1's "≤ 4 steps" and §2.3's "whole plan ≤ 2 s"
+  are deleted). Abort rules instead (ADR-0032 §4.1): **PA-1** every step has its own deadline (invoke, focus, scroll,
+  hover, pointer, keys 150 ms; `await-node` its `within-ms`), and a missed deadline aborts the plan; **PA-2** any user
+  key aborts; **PA-3** focus or the browse cursor leaving the plugin's scope, navigation, a document reset or
+  generation change, or scope close aborts; **PA-4** any failed scope, target or tier check before a step aborts;
+  **PA-5** the only bound is memory: the step list is length-checked before copy against the existing 64-effects-per-
+  call limit (one step = one effect), a longer list is a malformed effect, never truncated. Draft WIT: `wit/drafts/gorca-ext-0.11/
+  vactions.wit` replaces `wit/drafts/gorca-ext-0.11-vactions/`.
+- **`keys` (G-6 closed by design).** Rules KS-1..KS-9 of ADR-0032 §4.3: declared chords (`[permissions.keys]`),
+  gesture-bound, scope-confined and re-checked immediately before injection, no Super and no Mutter keybinding, no
+  text (VS-7), physical keycode, expectation table, no injection while keys are held, audit `keys=<n>`.
+- **QV-6.** Backend on GNOME = gorca-helper v3 virtual keyboard behind an opt-in `keyboard` cap; RemoteDesktop/libei
+  is not used on GNOME because a RemoteDesktop session keeps the Shell's screen-sharing indicator on (ADR-0032 §4.4).
+  VA-5's measurement becomes gate KI-M1 (p99 ≤ 5 ms), not a choice. Slice VA-5 = ADR-0032 KI-1.
+- **§2.4 tier table** is replaced by ADR-0032 §4.5: third parties gain `hover` (QW-10) and `keys` (QW-9) with consent,
+  still never `pointer` clicks, Enter or virtual buttons; T3 `await-node` after `invoke`, `focus` or `hover` (no count). Trust still changes no input power (ADR-0031 I-L7: T3 and T3-trusted are equal).
+- **VS-3** additionally speaks a `keys` step's chords and a `hover` step's target role and name for third parties.
+- **VA-5** reads: "T3 owners never inject pointer clicks, never bind Enter, never create virtual nodes; they inject
+  keys or hover only under ADR-0032 KS-1..KS-9 and §4.2, inside their own scope, from a user gesture."
+- **Slices.** After WIT-11: VA-1 → VA-2 → ADR-0032 HV-1b; VA-1 → KI-1 (was VA-5) → KI-2 (third-party keys and hover).
+- **Metrics.** VM-6 unchanged; new **VM-7**: every abort cause of PA-1..PA-4 in every `RunState` stops the run with
+  no further step emitted (unit table plus the VA-2 fixture); **VM-8**: a plan of 65 steps is a counted malformed
+  effect, a 64-step plan of local steps runs to the end.
