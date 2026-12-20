@@ -25,3 +25,20 @@ nav-no-child = No objects inside
 nav-no-next = No next
 nav-no-prev = No previous
 review-scrolled = scrolled
+review-kind-object = object review
+review-kind-document = document review
+review-kind-screen = screen review
+
+review-follows-caret-on = caret follows review on
+review-follows-caret-off = caret follows review off
+review-desktop = desktop
+review-no-location = no location
+review-no-editable = no editable
+review-start-mark-set = copy start mark set
+review-moved-to-mark = moved to start mark
+review-mark-gone = start mark is gone
+review-mark-other-window = start mark is in another window
+review-where-line = line {line}, column {column}
+review-where-object = object at {percent} percent of the window
+
+review-no-selection = no selection
