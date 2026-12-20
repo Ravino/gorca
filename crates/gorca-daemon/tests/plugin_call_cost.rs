@@ -76,6 +76,7 @@ fn rows(badge: &str) -> Arc<FrozenRows> {
             engine: 1,
             verified: true,
             doc: true,
+            generation: 0,
         },
         rows: m,
     })

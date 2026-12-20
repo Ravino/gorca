@@ -216,6 +216,9 @@ impl Sut for DaemonSut {
     fn set_latency(&mut self, event_us: u64, reply_us: u64) {
         self.sut.set_latency(event_us, reply_us);
     }
+    fn spoken_messages(&self) -> Vec<(u64, String)> {
+        self.sut.spoken_messages()
+    }
 }
 
 /// A fresh desktop with the daemon under test. `fills`: the apps get the test policy that asks
@@ -293,6 +296,7 @@ fn make_with(policy: PolicyFactory, fills: bool) -> Box<dyn Sut> {
         scale_nodes: None,
         allow_any_bus: false,
         register_listeners: false,
+        speech: None,
     };
     let sut = RealSut::new(cfg, "r0").with_probe(Arc::new(Probing(probe)));
     start_guard.disarm();

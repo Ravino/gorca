@@ -82,8 +82,11 @@ fn host_with(native: bool) -> (ExtHost, Arc<dyn AppExt>) {
     if native {
         let m = Manifest::parse(&MANIFEST.replace("backend = \"wasm\"", "backend = \"native\""))
             .expect("manifest");
-        b.add_native(m, Arc::new(|| Box::new(ext_gnome_shell::ShellExtension)))
-            .expect("native");
+        b.add_native(
+            m,
+            Arc::new(|| Box::new(ext_gnome_shell::ShellExtension::default())),
+        )
+        .expect("native");
     } else {
         let m = Manifest::parse(MANIFEST).expect("manifest");
         b.add_wasm(m, &wasm_bytes()).expect("component");
