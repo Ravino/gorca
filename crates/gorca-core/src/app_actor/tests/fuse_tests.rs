@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use gorca_ingress::IngressConfig;
 use gorca_mirror::MirrorRead;
-use gorca_model::sem::{Avail, Check, Group, GroupMask, SemRole, Semantics, SrcRecord};
+use gorca_model::sem::{Avail, Check, Group, GroupMask, SemFlags, SemRole, Semantics, SrcRecord};
 use gorca_model::{
     Freshness, NodeEvent, NodeSem, NodeSnapshot, PropMask, Role, SemTables, SnapshotBatch, StateSet,
 };
@@ -344,6 +344,43 @@ fn what_the_writer_holds_is_capped_in_bytes_not_only_in_nodes() {
     }
 }
 
+/// A snapshot with an arbitrary fused-source record (role, flags and name).
+fn snap_custom(
+    n: u64,
+    parent: Option<u64>,
+    role: SemRole,
+    flags: SemFlags,
+    name: &str,
+) -> Arc<NodeSnapshot> {
+    let mut known = GroupMask::EMPTY;
+    for g in [Group::Role, Group::Name, Group::Flags] {
+        known.set(g, true);
+    }
+    let rec = SrcRecord {
+        sem: Semantics {
+            role,
+            avail: Avail::Enabled,
+            flags,
+            ..Semantics::default()
+        },
+        name: (!name.is_empty()).then(|| Arc::from(name)),
+        known,
+        ..SrcRecord::default()
+    };
+    let legacy = gorca_model::testing::legacy_role(role);
+    Arc::new(
+        NodeSnapshot::new(key(n), Freshness::Fresh { at: Instant::now() })
+            .with_name((!name.is_empty()).then(|| Arc::from(name)))
+            .with_parent(parent.map(key))
+            .with_have(PropMask::ROLE | PropMask::STATES | PropMask::NAME)
+            .with_sem(NodeSem {
+                rec: Some(Arc::new(rec)),
+                entry: None,
+            })
+            .with_source(legacy, StateSet::ENABLED | StateSet::SHOWING),
+    )
+}
+
 /// Apply `snaps` to the mirror and queue them, like a reply issued at `at`.
 fn feed(
     w: &mut FuseWriter,
@@ -449,4 +486,282 @@ fn a_whole_application_invalidation_marks_every_node_in_bounded_steps() {
         })
         .count();
     assert_eq!(stale, 1200);
+}
+
+#[test]
+fn x6_modal_dialog_with_a_password_is_secret_across_its_subtree_in_app_fusion() {
+    let mut w = FuseWriter::new(None);
+    let (mut mirror, read) = gorca_mirror::mirror();
+    let snaps = vec![
+        snap_custom(1, None, SemRole::Dialog, SemFlags::MODAL, "Unlock"),
+        snap_custom(
+            2,
+            Some(1),
+            SemRole::Heading,
+            SemFlags::empty(),
+            "Enter password",
+        ),
+        snap_custom(
+            3,
+            Some(1),
+            SemRole::PasswordBox,
+            SemFlags::empty(),
+            "Password",
+        ),
+        snap_custom(
+            4,
+            Some(1),
+            SemRole::StaticText,
+            SemFlags::empty(),
+            "modal-canary",
+        ),
+        snap_custom(
+            5,
+            None,
+            SemRole::StaticText,
+            SemFlags::empty(),
+            "outside-visible",
+        ),
+        snap_custom(6, None, SemRole::Dialog, SemFlags::empty(), "Palette"),
+        snap_custom(
+            7,
+            Some(6),
+            SemRole::PasswordBox,
+            SemFlags::empty(),
+            "Search",
+        ),
+        snap_custom(
+            8,
+            Some(6),
+            SemRole::StaticText,
+            SemFlags::empty(),
+            "palette-visible",
+        ),
+    ];
+    feed(&mut w, &mut mirror, 1, &snaps);
+    for n in 1..=4 {
+        let s = read.get(key(n)).hit().expect("node");
+        assert!(s.is_sensitive(), "node {n} must be secret");
+        assert!(
+            s.sem()
+                .entry
+                .as_ref()
+                .is_some_and(|e| e.sem.flags.contains(SemFlags::SECRET)),
+            "node {n} entry must carry SECRET"
+        );
+    }
+    for n in [5, 6, 8] {
+        let s = read.get(key(n)).hit().expect("node");
+        assert!(!s.is_sensitive(), "node {n} must stay visible");
+        assert!(
+            s.sem()
+                .entry
+                .as_ref()
+                .is_none_or(|e| !e.sem.flags.contains(SemFlags::SECRET)),
+            "node {n} entry must not carry SECRET"
+        );
+    }
+    let password = read.get(key(7)).hit().expect("password");
+    assert!(
+        password.is_sensitive(),
+        "the non-modal dialog password stays secret"
+    );
+}
+
+#[test]
+fn x5_force_secret_marks_every_fused_record_even_without_snapshot_clones() {
+    let mut w = FuseWriter::new(None);
+    let (mut mirror, read) = gorca_mirror::mirror();
+    w.set_force_secret(true);
+    let snaps = vec![
+        snap_custom(1, None, SemRole::DocumentWeb, SemFlags::empty(), "Vault"),
+        snap_custom(
+            2,
+            Some(1),
+            SemRole::StaticText,
+            SemFlags::empty(),
+            "x5-canary",
+        ),
+    ];
+    feed(&mut w, &mut mirror, 1, &snaps);
+    for n in 1..=2 {
+        let s = read.get(key(n)).hit().expect("node");
+        assert!(s.is_sensitive(), "node {n} must be secret");
+        assert!(
+            s.sem()
+                .entry
+                .as_ref()
+                .is_some_and(|e| e.sem.flags.contains(SemFlags::SECRET)),
+            "node {n} entry must carry SECRET"
+        );
+    }
+}
+
+/// The recorded GNOME Shell 48 prompt shapes (`docs/reports/m4b-shell-probe-logs/run6`): the
+/// polkit dialog is a role `Dialog` with no `modal` state, and the lock prompt is a role `Window`
+/// nested under the Shell's main stage window. Both contain a `password-text` child.
+fn shell_prompt_fixture() -> Vec<Arc<NodeSnapshot>> {
+    vec![
+        snap_custom(1, None, SemRole::Window, SemFlags::empty(), "Main stage"),
+        snap_custom(2, Some(1), SemRole::Window, SemFlags::empty(), "Unlock"),
+        snap_custom(
+            3,
+            Some(2),
+            SemRole::StaticText,
+            SemFlags::empty(),
+            "Click or press a key to unlock",
+        ),
+        snap_custom(
+            4,
+            Some(2),
+            SemRole::PasswordBox,
+            SemFlags::empty(),
+            "Password",
+        ),
+        snap_custom(
+            5,
+            Some(2),
+            SemRole::StaticText,
+            SemFlags::empty(),
+            "lock-error-canary",
+        ),
+        snap_custom(
+            6,
+            Some(1),
+            SemRole::StaticText,
+            SemFlags::empty(),
+            "top-bar-visible",
+        ),
+        snap_custom(
+            7,
+            None,
+            SemRole::Dialog,
+            SemFlags::empty(),
+            "Authentication Required",
+        ),
+        snap_custom(
+            8,
+            Some(7),
+            SemRole::StaticText,
+            SemFlags::empty(),
+            "polkit-canary",
+        ),
+        snap_custom(
+            9,
+            Some(7),
+            SemRole::PasswordBox,
+            SemFlags::empty(),
+            "Password",
+        ),
+        snap_custom(10, Some(7), SemRole::Button, SemFlags::empty(), "Cancel"),
+        snap_custom(11, None, SemRole::Dialog, SemFlags::empty(), "Volume"),
+        snap_custom(
+            12,
+            Some(11),
+            SemRole::StaticText,
+            SemFlags::empty(),
+            "volume-dialog-visible",
+        ),
+        snap_custom(
+            13,
+            None,
+            SemRole::Window,
+            SemFlags::empty(),
+            "Ordinary window",
+        ),
+        snap_custom(
+            14,
+            Some(13),
+            SemRole::PasswordBox,
+            SemFlags::empty(),
+            "Password",
+        ),
+        snap_custom(
+            15,
+            Some(13),
+            SemRole::StaticText,
+            SemFlags::empty(),
+            "ordinary-window-visible",
+        ),
+        snap_custom(
+            16,
+            None,
+            SemRole::StaticText,
+            SemFlags::empty(),
+            "outside-visible",
+        ),
+    ]
+}
+
+#[test]
+fn x6_verified_shell_recognises_polkit_dialog_and_nested_lock_window_without_modal() {
+    let mut w = FuseWriter::new(None);
+    w.set_shell_prompt(true);
+    let (mut mirror, read) = gorca_mirror::mirror();
+    feed(&mut w, &mut mirror, 1, &shell_prompt_fixture());
+    // Polkit dialog (7-10) and the nested lock window (2-5) are prompt subtrees.
+    for n in [2, 3, 4, 5, 7, 8, 9, 10] {
+        let s = read.get(key(n)).hit().expect("node");
+        assert!(s.is_sensitive(), "shell prompt node {n} must be secret");
+        assert!(
+            s.sem()
+                .entry
+                .as_ref()
+                .is_some_and(|e| e.sem.flags.contains(SemFlags::SECRET)),
+            "shell prompt node {n} entry must carry SECRET"
+        );
+    }
+    // The outer Shell window, its visible sibling, a passwordless Shell dialog and an ordinary
+    // outer window are never prompt roots; the password field itself still stays secret.
+    for n in [1, 6, 11, 12, 13, 15, 16] {
+        let s = read.get(key(n)).hit().expect("node");
+        assert!(!s.is_sensitive(), "node {n} must stay visible");
+    }
+    assert!(
+        read.get(key(14)).hit().expect("password").is_sensitive(),
+        "the password field itself is always secret"
+    );
+}
+
+#[test]
+fn x6_shell_prompts_do_not_broaden_ordinary_applications() {
+    let mut w = FuseWriter::new(None);
+    let (mut mirror, read) = gorca_mirror::mirror();
+    feed(&mut w, &mut mirror, 1, &shell_prompt_fixture());
+    for n in [1, 2, 3, 5, 6, 7, 8, 10, 11, 12, 13, 15, 16] {
+        let s = read.get(key(n)).hit().expect("node");
+        assert!(
+            !s.is_sensitive(),
+            "without the verified Shell flag node {n} must stay visible"
+        );
+    }
+    for n in [4, 9, 14] {
+        assert!(
+            read.get(key(n)).hit().expect("password").is_sensitive(),
+            "password node {n} stays secret"
+        );
+    }
+}
+
+#[test]
+fn x6_shell_flag_arriving_after_the_tree_rechecks_existing_nodes() {
+    let mut w = FuseWriter::new(None);
+    let (mut mirror, read) = gorca_mirror::mirror();
+    feed(&mut w, &mut mirror, 1, &shell_prompt_fixture());
+    assert!(
+        !read.get(key(7)).hit().expect("dialog").is_sensitive(),
+        "before the Shell is verified the polkit dialog is not a prompt root"
+    );
+    w.set_shell_prompt(true);
+    while w.step(&mut mirror, Duration::from_millis(20)) {}
+    for n in [2, 3, 4, 5, 7, 8, 9, 10] {
+        assert!(
+            read.get(key(n)).hit().expect("node").is_sensitive(),
+            "after the Shell is verified node {n} must be secret"
+        );
+    }
+    assert!(
+        !read.get(key(1)).hit().expect("outer window").is_sensitive(),
+        "the outer Shell window remains visible"
+    );
 }

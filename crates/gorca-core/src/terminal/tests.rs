@@ -20,6 +20,7 @@ use gorca_ext_api::terminal::{
 };
 
 use super::raw_key;
+use crate::TermStep;
 use crate::directory::MirrorDirectory;
 use crate::mode::ModeKeys;
 use crate::reader::{Reader, ReaderEffect, ReaderEffects, ReaderMsg};
@@ -35,8 +36,9 @@ pub(crate) struct NativeTerm;
 struct NativeSess(ext_vte::VteExtension);
 
 impl crate::TermSession for NativeSess {
-    fn step(&mut self, now: Ms, input: TermInput, out: &mut Vec<TermAction>) {
+    fn step(&mut self, now: Ms, input: TermInput, out: &mut Vec<TermAction>) -> TermStep {
         self.0.step(now, input, out);
+        TermStep::Done
     }
     fn counters(&self) -> TermCounters {
         self.0.counters()
@@ -448,11 +450,11 @@ impl crate::TermSession for Mortal {
     fn alive(&self) -> bool {
         !self.dead.load(std::sync::atomic::Ordering::Relaxed)
     }
-    fn step(&mut self, now: Ms, input: TermInput, out: &mut Vec<TermAction>) {
+    fn step(&mut self, now: Ms, input: TermInput, out: &mut Vec<TermAction>) -> TermStep {
         if self.dead.load(std::sync::atomic::Ordering::Relaxed) {
-            return;
+            return TermStep::Done;
         }
-        self.inner.step(now, input, out);
+        self.inner.step(now, input, out)
     }
     fn counters(&self) -> TermCounters {
         self.inner.counters()
@@ -480,6 +482,305 @@ fn mortal_rig() -> (Rig, Arc<std::sync::atomic::AtomicBool>) {
     g.r =
         g.r.with_term_provider(Arc::new(MortalTerm(Arc::clone(&dead))));
     (g, dead)
+}
+
+/// A session whose slot is busy while `hold` is set: inputs are kept and answered as
+/// `Deferred`; the next step delivers them first, in order, then its own input.
+#[derive(Debug)]
+struct Deferring {
+    inner: NativeSess,
+    hold: Arc<std::sync::atomic::AtomicBool>,
+    pending: std::collections::VecDeque<TermInput>,
+}
+
+impl crate::TermSession for Deferring {
+    fn step(&mut self, now: Ms, input: TermInput, out: &mut Vec<TermAction>) -> TermStep {
+        use std::sync::atomic::Ordering;
+        if self.hold.load(Ordering::Relaxed) {
+            self.pending.push_back(input);
+            return TermStep::Deferred;
+        }
+        while let Some(p) = self.pending.pop_front() {
+            if self.hold.load(Ordering::Relaxed) {
+                self.pending.push_front(p);
+                return TermStep::Deferred;
+            }
+            let _ = self.inner.step(now, p, out);
+        }
+        self.inner.step(now, input, out)
+    }
+    fn counters(&self) -> TermCounters {
+        self.inner.counters()
+    }
+    fn snapshot(&self) -> Option<TermSnapshot> {
+        self.inner.snapshot()
+    }
+}
+
+#[derive(Debug)]
+struct DeferTerm(Arc<std::sync::atomic::AtomicBool>);
+
+impl crate::TermProvider for DeferTerm {
+    fn open(&self, cfg: &TermConfig) -> Box<dyn crate::TermSession> {
+        Box::new(Deferring {
+            inner: NativeSess(ext_vte::VteExtension::new(cfg)),
+            hold: Arc::clone(&self.0),
+            pending: std::collections::VecDeque::new(),
+        })
+    }
+}
+
+fn defer_rig() -> (Rig, Arc<std::sync::atomic::AtomicBool>) {
+    use std::sync::atomic::AtomicBool;
+    let hold = Arc::new(AtomicBool::new(false));
+    let mut g = rig();
+    g.r =
+        g.r.with_term_provider(Arc::new(DeferTerm(Arc::clone(&hold))));
+    (g, hold)
+}
+
+/// A busy slot defers the focus and a typed key to the retry timer: nothing is spoken early
+/// (no generic echo of the kept key), the focus is not replaced by a core fallback read, and
+/// the retry delivers both in order.
+#[test]
+fn a_busy_terminal_policy_defers_the_focus_and_a_key_to_a_retry_timer() {
+    use std::sync::atomic::Ordering;
+    let (mut g, hold) = defer_rig();
+    hold.store(true, Ordering::Relaxed);
+    let snap = term_snap();
+    let mut fx = ReaderEffects::new();
+    g.r.now = g.now();
+    g.r.text_track(&snap, &mut fx);
+    assert!(g.r.term_tracked());
+    assert!(
+        screen_reads(&fx).is_empty(),
+        "no core fallback read while the policy is alive but busy: {fx:?}"
+    );
+    assert!(!timers(&fx).is_empty(), "a retry timer is armed: {fx:?}");
+    // The retry delivers the focus; the policy asks for its baseline screen.
+    hold.store(false, Ordering::Relaxed);
+    let fx = g.tick(5);
+    let reads = screen_reads(&fx);
+    assert_eq!(reads.len(), 1, "{fx:?}");
+    g.answer(reads[0], "me@box:~$ ", 10);
+    // A key pressed while the slot is busy: kept, not echoed by the generic path, retried.
+    hold.store(true, Ordering::Relaxed);
+    let fx = g.typed('x');
+    assert!(spoken(&fx).is_empty(), "deferred: not echoed yet: {fx:?}");
+    assert!(!timers(&fx).is_empty(), "retry armed: {fx:?}");
+    hold.store(false, Ordering::Relaxed);
+    let fx = g.tick(5);
+    assert_eq!(spoken(&fx), ["x"], "the retried key is echoed once: {fx:?}");
+}
+
+#[test]
+fn a_deferred_typed_key_respects_echo_typed_characters_off() {
+    use std::sync::atomic::Ordering;
+    let (mut g, hold) = defer_rig();
+    g.focus("me@box:~$ ", 10);
+    g.r.cmd.overlay.typed_characters = Some(false);
+    g.r.cmd.republish();
+    hold.store(true, Ordering::Relaxed);
+    let fx = g.typed('x');
+    assert!(spoken(&fx).is_empty(), "deferred: silent: {fx:?}");
+    hold.store(false, Ordering::Relaxed);
+    let fx = g.tick(5);
+    assert!(
+        spoken(&fx).is_empty(),
+        "the retried key stays silent with typed character echo off: {fx:?}"
+    );
+    // With the setting back on the same deferred path speaks the character once.
+    g.r.cmd.overlay.typed_characters = Some(true);
+    g.r.cmd.republish();
+    hold.store(true, Ordering::Relaxed);
+    let fx = g.typed('y');
+    assert!(spoken(&fx).is_empty(), "{fx:?}");
+    hold.store(false, Ordering::Relaxed);
+    let fx = g.tick(5);
+    assert_eq!(spoken(&fx), ["y"], "{fx:?}");
+}
+
+#[test]
+fn a_deferred_secret_ending_key_clears_the_secret_hold() {
+    use std::sync::atomic::Ordering;
+    let prompt = "[sudo] password for me: ";
+    let carets = u32::try_from(prompt.chars().count()).unwrap_or(0);
+    let cases: Vec<(&str, u32, u32, Modifiers, Option<&str>)> = vec![
+        ("enter", 0xff0d, 13, NONE, None),
+        ("ctrl+c", 'c' as u32, 3, Modifiers::CONTROL, Some("c")),
+        ("ctrl+d", 'd' as u32, 4, Modifiers::CONTROL, Some("d")),
+    ];
+    for (name, keysym, unichar, mods, phys) in cases {
+        let (mut g, hold) = defer_rig();
+        g.focus(prompt, carets);
+        assert!(g.r.text.term.secret_hold, "{name}: prompt holds");
+        hold.store(true, Ordering::Relaxed);
+        let fx = if let Some(letter) = phys {
+            let epoch = g.epoch.advance();
+            g.key_code(
+                static_keycode(letter).unwrap_or(0),
+                keysym,
+                unichar,
+                mods,
+                epoch,
+            )
+        } else {
+            g.key(keysym, unichar, mods)
+        };
+        assert!(spoken(&fx).is_empty(), "{name}: deferred, silent: {fx:?}");
+        assert!(
+            g.r.text.term.secret_hold,
+            "{name}: still held while deferred"
+        );
+        hold.store(false, Ordering::Relaxed);
+        let _ = g.tick(5);
+        assert!(
+            !g.r.text.term.secret_hold,
+            "{name}: the deferred key ended the secret hold"
+        );
+    }
+}
+
+#[test]
+fn a_deferred_non_typed_key_the_policy_does_not_claim_gets_the_generic_echo() {
+    use std::sync::atomic::Ordering;
+    let (mut g, hold) = defer_rig();
+    g.focus("me@box:~$ ", 10);
+    g.r.cmd.overlay.command_keys = Some(true);
+    g.r.cmd.republish();
+    hold.store(true, Ordering::Relaxed);
+    let fx = g.key(0xffbe, 0, NONE);
+    assert!(spoken(&fx).is_empty(), "deferred: silent now: {fx:?}");
+    assert!(!timers(&fx).is_empty(), "retry armed: {fx:?}");
+    hold.store(false, Ordering::Relaxed);
+    let fx = g.tick(5);
+    assert_eq!(
+        spoken(&fx),
+        ["f 1"],
+        "the deferred F1 reaches the generic echo once: {fx:?}"
+    );
+}
+
+/// A session that defers while `hold` is set and then answers nothing while stale (`dead`),
+/// modeling a slot that is busy at the input and disabled before the retry: the queued batch is
+/// dropped and the session is no longer alive.
+#[derive(Debug)]
+struct DeferThenDead {
+    inner: NativeSess,
+    hold: Arc<std::sync::atomic::AtomicBool>,
+    dead: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl crate::TermSession for DeferThenDead {
+    fn alive(&self) -> bool {
+        !self.dead.load(std::sync::atomic::Ordering::Relaxed)
+    }
+    fn step(&mut self, now: Ms, input: TermInput, out: &mut Vec<TermAction>) -> TermStep {
+        use std::sync::atomic::Ordering;
+        if self.dead.load(Ordering::Relaxed) {
+            return TermStep::Done;
+        }
+        if self.hold.load(Ordering::Relaxed) {
+            return TermStep::Deferred;
+        }
+        self.inner.step(now, input, out);
+        TermStep::Done
+    }
+    fn counters(&self) -> TermCounters {
+        self.inner.counters()
+    }
+    fn snapshot(&self) -> Option<TermSnapshot> {
+        self.inner.snapshot()
+    }
+}
+
+#[derive(Debug)]
+struct DeferDeadTerm {
+    hold: Arc<std::sync::atomic::AtomicBool>,
+    dead: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl crate::TermProvider for DeferDeadTerm {
+    fn open(&self, cfg: &TermConfig) -> Box<dyn crate::TermSession> {
+        Box::new(DeferThenDead {
+            inner: NativeSess(ext_vte::VteExtension::new(cfg)),
+            hold: Arc::clone(&self.hold),
+            dead: Arc::clone(&self.dead),
+        })
+    }
+}
+
+fn defer_dead_rig() -> (
+    Rig,
+    Arc<std::sync::atomic::AtomicBool>,
+    Arc<std::sync::atomic::AtomicBool>,
+) {
+    use std::sync::atomic::AtomicBool;
+    let hold = Arc::new(AtomicBool::new(false));
+    let dead = Arc::new(AtomicBool::new(false));
+    let mut g = rig();
+    g.r = g.r.with_term_provider(Arc::new(DeferDeadTerm {
+        hold: Arc::clone(&hold),
+        dead: Arc::clone(&dead),
+    }));
+    (g, hold, dead)
+}
+
+#[test]
+fn a_key_deferred_then_unavailable_is_echoed_fail_closed_and_sensitive() {
+    use std::sync::atomic::Ordering;
+    let (mut g, hold, dead) = defer_dead_rig();
+    g.focus("me@box:~$ ", 10);
+    hold.store(true, Ordering::Relaxed);
+    let fx = g.typed('x');
+    assert!(spoken(&fx).is_empty(), "deferred: silent now: {fx:?}");
+    dead.store(true, Ordering::Relaxed);
+    hold.store(false, Ordering::Relaxed);
+    let fx = g.tick(5);
+    assert_eq!(
+        spoken(&fx),
+        ["x"],
+        "the dropped deferred key is echoed by the core: {fx:?}"
+    );
+    assert!(
+        every_utterance_is_sensitive(&g, &fx),
+        "a policy lost while the key was queued fails closed: {fx:?}"
+    );
+}
+
+#[test]
+fn a_focus_deferred_then_unavailable_still_gets_the_core_baseline_read() {
+    use std::sync::atomic::Ordering;
+    let (mut g, hold, dead) = defer_dead_rig();
+    hold.store(true, Ordering::Relaxed);
+    let snap = term_snap();
+    let mut fx = ReaderEffects::new();
+    g.r.now = g.now();
+    g.r.text_track(&snap, &mut fx);
+    assert!(
+        screen_reads(&fx).is_empty(),
+        "alive but busy: no fallback read yet: {fx:?}"
+    );
+    assert!(!timers(&fx).is_empty(), "retry armed: {fx:?}");
+    dead.store(true, Ordering::Relaxed);
+    hold.store(false, Ordering::Relaxed);
+    let fx = g.tick(5);
+    let reads = screen_reads(&fx);
+    assert_eq!(
+        reads.len(),
+        1,
+        "the deferred focus resolved to a dead policy: core fallback read: {fx:?}"
+    );
+    let prompt = "Password: ";
+    let fx = g.answer(
+        reads[0],
+        prompt,
+        u32::try_from(prompt.chars().count()).unwrap_or(0),
+    );
+    assert!(
+        g.r.text.term.secret_hold,
+        "the core read still sees the password prompt: {fx:?}"
+    );
 }
 
 fn every_utterance_is_sensitive(g: &Rig, fx: &ReaderEffects) -> bool {
@@ -665,7 +966,7 @@ fn nothing_is_spoken_while_review_owns_reading_but_the_screen_is_kept_current() 
     g.focus("$ ls", 4);
     g.r.mode = crate::mode::Mode::Review {
         origin: crate::review::ReviewOrigin {
-            node: node(),
+            node: node().into(),
             from: crate::review::ReviewFrom::Focus,
         },
         cursor: crate::review::ReviewCursor::at(node(), crate::review::ReviewKind::Screen),
@@ -936,9 +1237,20 @@ fn an_unprotected_tracked_terminal_rereads_its_focus_state_until_it_earns_the_pr
     // One read in flight at a time: a timer while it is unanswered asks nothing.
     let fx = g.tick(3000);
     assert!(!fx.iter().any(is_state_read), "{fx:?}");
-    // FOCUSED earns the protection; the watch is over.
+    // FOCUSED earns the protection; the watch is over. The screen is read again once to
+    // rescue any output whose text events were dropped while the terminal was unprotected.
     g.state_reply(true);
     assert_eq!(published.get(), Some(node().app));
+    let fx = g.tick(5000);
+    assert!(!fx.iter().any(is_state_read));
+    let reads = screen_reads(&fx);
+    assert_eq!(
+        reads.len(),
+        1,
+        "one rescue screen read, never another state read: {fx:?}"
+    );
+    let fx = g.answer(reads[0], "me@box:~$ ", 10);
+    assert!(!fx.iter().any(is_state_read));
     let fx = g.tick(5000);
     assert!(!fx.iter().any(is_state_read));
     assert!(timers(&fx).is_empty(), "nothing left to watch: {fx:?}");
@@ -1031,6 +1343,93 @@ fn a_key_during_the_watch_read_does_not_wedge_the_watch() {
     assert_eq!(published.get(), Some(node().app));
 }
 
+/// The focus state read that showed FOCUSED closes the reconfirm read. If the protection is
+/// then withdrawn by an older re-validation reply (a cache-served focus read before the widget
+/// said FOCUSED), the watch must earn it again instead of finding the read "in flight" for the
+/// rest of the focus; and earning it reads the screen again so output that arrived while the
+/// text events were dropped is spoken, not swallowed until the next key.
+#[test]
+fn a_protection_withdrawn_after_a_focused_state_reply_is_earned_again_and_rescues_events() {
+    let (mut g, published) = watch_rig();
+    let before = g.r.terminal_reads().events_lost;
+    g.tick(1);
+    let fx = g.tick(200);
+    assert_eq!(fx.iter().filter(|e| is_state_read(e)).count(), 1, "{fx:?}");
+    // The state reply shows FOCUSED: the protection is earned; the tracked terminal has a
+    // baseline, so the policy is asked to read the screen again for what it missed.
+    let fx = g.state_reply(true);
+    assert_eq!(published.get(), Some(node().app));
+    assert_eq!(g.r.terminal_reads().events_lost, before + 1, "{fx:?}");
+    // An older re-validation reply without FOCUSED withdraws the protection (fail closed).
+    let mut old = (*term_snap()).clone();
+    old.set_test_states(StateSet::SHOWING | StateSet::VISIBLE);
+    g.msg(ReaderMsg::Reply(crate::QueryReply {
+        node: node(),
+        epoch: g.epoch.current(),
+        kind: crate::FetchKind::Revalidate,
+        result: Ok(Arc::new(old)),
+    }));
+    assert_eq!(
+        published.get(),
+        None,
+        "withdrawn by the re-validation reply"
+    );
+    // The watch is not wedged: it asks again on its backoff, and a FOCUSED reply re-earns.
+    let mut reads = 0;
+    for _ in 0..8 {
+        let fx = g.tick(1000);
+        reads += fx.iter().filter(|e| is_state_read(e)).count();
+        if reads > 0 {
+            break;
+        }
+    }
+    assert_eq!(reads, 1, "the watch asks again: {:?}", g.r.reconfirm);
+    g.state_reply(true);
+    assert_eq!(published.get(), Some(node().app));
+    assert_eq!(
+        g.r.terminal_reads().events_lost,
+        before + 2,
+        "the screen is read again to rescue the dropped events"
+    );
+}
+
+/// Output printed while the terminal's application was not protected (the app actor dropped
+/// its text event) is still spoken when the watch earns the protection, before any key: the
+/// protection earn makes the policy read the screen again and diff it against its baseline.
+#[test]
+fn output_missed_while_unprotected_is_spoken_when_the_watch_earns_protection() {
+    let (mut g, published) = watch_rig();
+    g.tick(1);
+    let fx = g.tick(200);
+    assert_eq!(fx.iter().filter(|e| is_state_read(e)).count(), 1, "{fx:?}");
+    assert_eq!(published.get(), None);
+    // The terminal printed "out" while the protection was unearned; its text event never
+    // reached the Reader. The state read now shows FOCUSED: protection is earned, and the
+    // policy is made to read the screen again.
+    let fx = g.state_reply(true);
+    assert_eq!(published.get(), Some(node().app));
+    let mut reads = Vec::new();
+    let mut last = fx;
+    for _ in 0..4 {
+        if !screen_reads(&last).is_empty() {
+            reads = screen_reads(&last);
+            break;
+        }
+        last = g.tick(50);
+        reads = screen_reads(&last);
+        if !reads.is_empty() {
+            break;
+        }
+    }
+    assert_eq!(reads.len(), 1, "a rescue screen read: {last:?}");
+    let fx = g.answer(reads[0], "out\n$ ", 6);
+    assert!(
+        spoken(&fx).iter().any(|s| s.contains("out")),
+        "the missed output is spoken before any key: {:?}",
+        spoken(&fx)
+    );
+}
+
 /// F-3: a charged timeout bars the reads; the watch must not wake the Reader for it.
 #[test]
 fn a_charged_timeout_does_not_make_the_watch_spin() {
@@ -1061,4 +1460,63 @@ fn the_watch_reply_of_an_unfocused_terminal_does_not_speak_its_title() {
         Some("me@box: ~/src"),
     );
     assert!(spoken(&fx).is_empty(), "{:?}", spoken(&fx));
+}
+
+/// A repeated focus while the first presentation is still on its way leaves the reconfirm
+/// `Pending`. A cached/fallback presentation that publishes `FOCUSED` answers that pending read:
+/// if a later re-validation withdraws the protection, the watch must be able to ask again
+/// instead of finding a read "in flight" for the rest of the focus (text events would be lost).
+#[test]
+fn a_pending_reconfirm_is_closed_when_the_presentation_earns_the_protection() {
+    use crate::reader::Reconfirm;
+    let mut g = rig();
+    let published = Arc::new(gorca_rt::FocusedApp::new());
+    g.r.focused_app = Some(Arc::clone(&published));
+    let epoch = g.epoch.current();
+    g.r.focus = crate::focus::FocusState::Focused {
+        node: node(),
+        epoch,
+        presented: false,
+    };
+    g.r.presented = None;
+    g.r.now = g.now();
+    let mut fx = ReaderEffects::new();
+    g.r.reconfirm_focus(node(), &mut fx);
+    assert_eq!(g.r.reconfirm, Reconfirm::Pending(node()));
+    // The fallback presentation (the focus fetch failed Busy) shows FOCUSED: protection earned.
+    g.r.now = g.now();
+    g.r.present(&term_snap(), &mut fx);
+    assert_eq!(published.get(), Some(node().app));
+    assert_eq!(
+        g.r.reconfirm,
+        Reconfirm::Idle,
+        "the presentation closed the pending reconfirm"
+    );
+    let reads = screen_reads(&fx);
+    assert_eq!(reads.len(), 1, "the terminal baseline read: {fx:?}");
+    let _ = g.answer(reads[0], "me@box:~$ ", 10);
+    // A later RV-1 reply without FOCUSED withdraws the protection (fail closed).
+    let mut old = (*term_snap()).clone();
+    old.set_test_states(StateSet::SHOWING | StateSet::VISIBLE);
+    let epoch = g.epoch.current();
+    g.msg(ReaderMsg::Reply(crate::QueryReply {
+        node: node(),
+        epoch,
+        kind: crate::FetchKind::Revalidate,
+        result: Ok(Arc::new(old)),
+    }));
+    assert_eq!(
+        published.get(),
+        None,
+        "withdrawn by the re-validation reply"
+    );
+    // The watch asks again on its backoff; `Pending` does not wedge it.
+    g.tick(1);
+    let fx = g.tick(200);
+    assert_eq!(
+        fx.iter().filter(|e| is_state_read(e)).count(),
+        1,
+        "the watch asks again: {:?}",
+        g.r.reconfirm
+    );
 }

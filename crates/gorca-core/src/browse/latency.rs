@@ -72,6 +72,7 @@ fn big(nodes: usize) -> Big {
             app: app(),
             local: LocalId(1),
         },
+        engine: gorca_model::WebEngine::None,
         read: read.clone(),
         ctl,
         events: ev,

@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use gorca_config::Verbosity;
 use gorca_model::sem::SemRole;
-use gorca_model::{ChildList, Freshness, NodeKey, NodeSnapshot};
+use gorca_model::{Freshness, NodeSnapshot};
 
 use super::state::LocalTime;
 use crate::directory::MirrorDirectory;
@@ -52,17 +52,47 @@ pub(crate) struct Words {
     pub values: Vec<String>,
     /// The description, from the entry.
     pub description: Option<String>,
+    /// The node's position among the items of its list, by the ADR-0030 resolver. Where-am-I says
+    /// it whatever `report.position` is (LP-6).
+    pub pos: Option<gorca_present::PosAnswer>,
 }
 
-/// 1-based position of `child` among the known children of `parent`, and their count.
-fn position(parent: &NodeSnapshot, child: NodeKey) -> Option<(usize, usize)> {
-    match &parent.children() {
-        ChildList::Known(list) => list
-            .iter()
-            .position(|k| *k == child)
-            .map(|i| (i + 1, list.len())),
-        ChildList::Count(_) | ChildList::Unknown => None,
+/// Give every item of `chain` whose parent is the next element of the chain the position its
+/// parent's child list implies (ADR-0030 section 2.4: index in the parent and child count, Orca's
+/// shortcut for item-only parents). For callers with no mirror to count in: the recorded-corpus
+/// golden tests and the unit tests; the Reader counts for real (`Reader::position_of`).
+pub(crate) fn fill_shortcut_positions(
+    chain: &[Arc<NodeSnapshot>],
+    words: &mut [Words],
+    web: &[bool],
+) {
+    for (j, w) in words.iter_mut().enumerate() {
+        if w.pos.is_none()
+            && !web.get(j).copied().unwrap_or(false)
+            && let (Some(n), Some(parent)) = (chain.get(j), chain.get(j + 1))
+            && n.parent() == Some(parent.key())
+        {
+            w.pos = crate::present::position::shortcut_answer(parent, n.key());
+        }
     }
+}
+
+/// The words of the position of the item below chain index `i`: the nearest chain element under
+/// `i` that has a position, as far as the next collection (an item of a nested list belongs to
+/// the nested list, not to this one).
+fn item_position_text(chain: &[Arc<NodeSnapshot>], words: &[Words], i: usize) -> Option<String> {
+    for j in (0..i).rev() {
+        if let Some(p) = words.get(j).and_then(|w| w.pos.as_ref()) {
+            return p.words().map(|pw| match pw {
+                gorca_present::PosWords::OfTotal { at, of } => msg!(InfoPosition, at = at, of = of),
+                gorca_present::PosWords::ItemOnly { at } => msg!(PositionNoTotal, at = at),
+            });
+        }
+        if chain.get(j).is_some_and(|n| is_collection(role_of(n))) {
+            return None;
+        }
+    }
+    None
 }
 
 /// Roles whose children are "items" worth a position.
@@ -198,11 +228,13 @@ pub(crate) fn where_am_i_parts(
             s.push(' ');
         }
         s.push_str(&w.role_text);
-        // Position of the item inside this container: the previous node in the chain.
-        if let Some(child) = chain.get(i - 1)
-            && let Some((at, of)) = position(n, child.key())
+        // Position of the item inside this container: the nearest item below it in the chain that
+        // has one (the core counts the items of the nearest list, ADR-0030; wrappers between the
+        // list and the item are crossed).
+        if is_collection(role_of(n))
+            && let Some(text) = item_position_text(chain, words, *i)
         {
-            let _ = write!(s, ", {}", msg!(InfoPosition, at = at, of = of));
+            let _ = write!(s, ", {text}");
         }
         // A container with no name and no role word says nothing (no lone ", 3 of 12").
         let s = s.trim_end().trim_start_matches(", ");
@@ -338,6 +370,7 @@ pub(crate) fn date_text(t: LocalTime) -> String {
 mod tests {
     use super::*;
     use gorca_model::{AppId, ConnectorId, LocalId};
+    use gorca_model::{ChildList, NodeKey};
     use gorca_model::{Role, StateSet};
     use std::time::Instant;
 
@@ -405,7 +438,7 @@ mod tests {
     /// does for a node it holds only as a record).
     fn words(chain: &[Arc<NodeSnapshot>]) -> Vec<Words> {
         use gorca_present::{ComposeCtx, ReportFlags};
-        chain
+        let mut out: Vec<Words> = chain
             .iter()
             .map(|n| {
                 let n = (**n).clone().with_test_record();
@@ -417,6 +450,8 @@ mod tests {
                     skip_selected: false,
                     hedge_inferred: false,
                     lang: gorca_i18n::language(),
+
+                    has_actions: false,
                 };
                 crate::present::node::words_of(
                     &entry,
@@ -425,7 +460,9 @@ mod tests {
                     gorca_present::RenderOpts::default(),
                 )
             })
-            .collect()
+            .collect();
+        fill_shortcut_positions(chain, &mut out, &[]);
+        out
     }
 
     /// app(1) > window(2) > list(3, 12 known children) > item(7 = third child)
@@ -453,6 +490,57 @@ mod tests {
             t,
             "Evolution, Mail window, Folders list, 3 of 12, Inbox list item"
         );
+    }
+
+    fn pos(at: u32, of: u32) -> gorca_present::PosAnswer {
+        gorca_present::PosAnswer {
+            pos: Some(at),
+            extent: gorca_present::ListExtent::Complete(of),
+            src: gorca_model::sem::PosSrc::Computed,
+        }
+    }
+
+    #[test]
+    fn the_position_comes_from_the_resolver_and_nested_lists_keep_their_own() {
+        // sub-item (2 of 2) > sub-list > item (3 of 5) > list > window
+        let sub = node(8, Role::ListItem, Some("Deep"), Some(7));
+        let sublist = node(7, Role::List, Some("Sub"), Some(6));
+        let item = node(6, Role::ListItem, Some("Outer"), Some(3));
+        let list = node(3, Role::List, Some("Folders"), Some(2));
+        let win = node(2, Role::Window, Some("Mail"), Some(1));
+        let app = node(1, Role::Application, Some("Evolution"), None);
+        let c: Vec<_> = [sub, sublist, item, list, win, app]
+            .into_iter()
+            .map(Arc::new)
+            .collect();
+        let mut w = words(&c);
+        w[0].pos = Some(pos(2, 2));
+        w[2].pos = Some(pos(3, 5));
+        let t = where_am_i(&c, &w, 1, Verbosity::Normal);
+        assert_eq!(
+            t,
+            "Evolution, Mail window, Folders list, 3 of 5, Sub list, 2 of 2, Deep list item"
+        );
+    }
+
+    #[test]
+    fn an_unknown_total_says_item_only_and_a_computed_window_index_says_nothing() {
+        let c = chain();
+        let mut w = words(&c);
+        w[0].pos = Some(gorca_present::PosAnswer {
+            pos: Some(1003),
+            extent: gorca_present::ListExtent::OpenEnded,
+            src: gorca_model::sem::PosSrc::Author,
+        });
+        let t = where_am_i(&c, &w, 1, Verbosity::Normal);
+        assert!(t.contains("Folders list, item 1003, Inbox"), "{t}");
+        w[0].pos = Some(gorca_present::PosAnswer {
+            pos: Some(3),
+            extent: gorca_present::ListExtent::OpenEnded,
+            src: gorca_model::sem::PosSrc::Computed,
+        });
+        let t = where_am_i(&c, &w, 1, Verbosity::Normal);
+        assert!(t.contains("Folders list, Inbox list item"), "{t}");
     }
 
     #[test]

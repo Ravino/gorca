@@ -50,48 +50,55 @@ pub enum Availability {
 pub enum RuntimeGate {
     /// Pointer emulation: the helper is usable and `mouse.enabled` is on.
     Pointer,
+    /// Virtual copy: `mode == Browse`, the selection model is `Virtual` and the focus is the
+    /// browse document (ADR-0021 SM-7, ADR-0034 §2.6). Only Ctrl+C (`browse.copy`) uses it.
+    VirtualCopy,
 }
 
 impl RuntimeGate {
-    pub const ALL: [RuntimeGate; 1] = [RuntimeGate::Pointer];
+    pub const ALL: [RuntimeGate; 2] = [RuntimeGate::Pointer, RuntimeGate::VirtualCopy];
 
     pub const fn bit(self) -> u8 {
         match self {
             RuntimeGate::Pointer => 0b1,
+            RuntimeGate::VirtualCopy => 0b10,
         }
     }
 }
 
-/// The keymap contexts a command may be bound in (KC-8).
+/// The keymap contexts a command may be bound in (KC-8). Wide enough for the six contexts
+/// (ADR-0034 §2.2).
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
-pub struct ContextMask(u8);
+pub struct ContextMask(u16);
 
 impl ContextMask {
-    pub const ANY: ContextMask = ContextMask(0b1111);
-    pub const BROWSE_ONLY: ContextMask = ContextMask(0b0100);
+    pub const ANY: ContextMask = ContextMask(0b11_1111);
+    pub const BROWSE_ONLY: ContextMask = ContextMask(0b00_0100);
+    pub const CHOOSER_ONLY: ContextMask = ContextMask(0b01_0000);
+    pub const PROMPT_ONLY: ContextMask = ContextMask(0b10_0000);
 
     /// The mask allowing exactly `ctxs` (extension commands declare theirs in the manifest).
     pub fn of(ctxs: &[ContextName]) -> ContextMask {
-        let mut bits = 0u8;
+        let mut bits = 0u16;
         for c in ctxs {
-            bits |= match c {
-                ContextName::Global => 0b0001,
-                ContextName::Focus => 0b0010,
-                ContextName::Browse => 0b0100,
-                ContextName::Review => 0b1000,
-            };
+            bits |= bit(*c);
         }
         ContextMask(bits)
     }
 
     pub fn allows(self, ctx: ContextName) -> bool {
-        let bit = match ctx {
-            ContextName::Global => 0b0001,
-            ContextName::Focus => 0b0010,
-            ContextName::Browse => 0b0100,
-            ContextName::Review => 0b1000,
-        };
-        self.0 & bit != 0
+        self.0 & bit(ctx) != 0
+    }
+}
+
+const fn bit(ctx: ContextName) -> u16 {
+    match ctx {
+        ContextName::Global => 0b00_0001,
+        ContextName::Focus => 0b00_0010,
+        ContextName::Browse => 0b00_0100,
+        ContextName::Review => 0b00_1000,
+        ContextName::Chooser => 0b01_0000,
+        ContextName::Prompt => 0b10_0000,
     }
 }
 
@@ -106,13 +113,17 @@ pub struct CmdSpec {
     pub max_press: u8,
     /// K-3: pressing the chord advances the epoch (default true).
     pub interrupts: bool,
-    /// Runs even in learn mode.
-    pub input_help_bypass: bool,
+    /// Modal modes in which the command runs unchanged even though their own table does not bind
+    /// it (ADR-0034 §2.2).
+    pub bypass: gorca_input_api::Bypass,
     /// Learn-mode description (catalog `cmd-<name>`).
     pub help: gorca_i18n::MsgId,
     /// The runtime gate of this command's non-gorca chords, if any (RG-1). `None`: grabbed whenever
     /// the command is implemented (KM-1).
     pub gate: Option<RuntimeGate>,
+    /// An escape hatch (ADR-0032 PK-2(f)): whatever chord the user binds it to, no add-on can
+    /// release the chord to the page, so the user always has a way out of a page's keys.
+    pub hatch: bool,
 }
 
 impl CmdSpec {
@@ -189,6 +200,21 @@ impl CoreCmd {
                 | CoreCmd::SpeechPitchDown
                 | CoreCmd::SpeechVolumeUp
                 | CoreCmd::SpeechVolumeDown
+                | CoreCmd::ChooserNext
+                | CoreCmd::ChooserPrev
+                | CoreCmd::ChooserPageDown
+                | CoreCmd::ChooserPageUp
+                | CoreCmd::ChooserCategoryNext
+                | CoreCmd::ChooserCategoryPrev
+                | CoreCmd::ChooserBackspace
+                | CoreCmd::ChooserDeleteWord
+                | CoreCmd::PromptHistoryPrev
+                | CoreCmd::PromptHistoryNext
+                | CoreCmd::PromptCursorLeft
+                | CoreCmd::PromptCursorRight
+                | CoreCmd::PromptBackspace
+                | CoreCmd::PromptDeleteChar
+                | CoreCmd::PromptDeleteWord
         )
     }
 }
@@ -269,8 +295,14 @@ mod tests {
         assert!(impl_names.contains(&"review.cur_line"));
         assert!(impl_names.contains(&"object.next_in_flow"));
         assert!(impl_names.contains(&"info.status_bar"));
-        assert!(!impl_names.contains(&"review.say_all"), "M4b");
-        assert!(!impl_names.contains(&"review.above"), "M4b");
+        // M21 (ADR-0035): M4b review completion, desktop object navigation and copy marks.
+        assert!(impl_names.contains(&"review.say_all"), "M21");
+        assert!(impl_names.contains(&"review.above"), "M21");
+        assert!(impl_names.contains(&"review.where"), "M21");
+        assert!(impl_names.contains(&"info.caret_where"), "M21");
+        assert!(impl_names.contains(&"review.to_mark"), "M21");
+        assert!(impl_names.contains(&"review.next_surface"), "M21");
+        assert!(impl_names.contains(&"review.prev_surface"), "M21");
         // M7a: browse mode on static pages (cursor keys, H/1-6/K and the other quick-nav letters
         // with a default binding in every preset, Enter, toggle, Escape in focus mode).
         assert!(impl_names.contains(&"browse.cursor_next_line"));
@@ -282,7 +314,10 @@ mod tests {
         );
         assert!(impl_names.contains(&"quicknav.next.frame"), "M7b");
         assert!(impl_names.contains(&"quicknav.prev.article"), "M7b");
-        assert!(!impl_names.contains(&"browse.find"), "M8");
+        // M15 S-7: find in the document and its next/previous repeats.
+        assert!(impl_names.contains(&"browse.find"), "S-7");
+        assert!(impl_names.contains(&"browse.find_next"), "S-7");
+        assert!(impl_names.contains(&"browse.find_prev"), "S-7");
         // M3: caret and text commands, selection, say-all and the punctuation cycle.
         assert!(impl_names.contains(&"text.say_all"));
         assert!(impl_names.contains(&"info.selection"));
@@ -290,7 +325,31 @@ mod tests {
         // `debug.explain_last` is implemented in dev builds only.
         // M21 (ADR-0025): the ten `mouse.*` commands are implemented as the runtime-gated shell.
         assert!(impl_names.contains(&"mouse.left_click"));
-        assert_eq!(impl_names.len(), 200 + usize::from(cfg!(debug_assertions)));
+        assert!(
+            impl_names.contains(&"input.profile_toggle"),
+            "ADR-0032 IP-2"
+        );
+        // M14a: `browse.save_mode_default` joined the implemented commands.
+        // M13 (ADR-0017): the dictionaries toggle and the indentation/progress cycles.
+        assert!(impl_names.contains(&"speech.dictionaries_toggle"));
+        assert!(impl_names.contains(&"report.indentation_cycle"));
+        assert!(impl_names.contains(&"report.progress_cycle"));
+        // M15a (ADR-0034) and M21 config (ADR-0035): chooser, prompt, list and report toggle
+        // commands joined the implemented set.
+        assert!(impl_names.contains(&"chooser.next"));
+        assert!(
+            !impl_names.contains(&"prompt.submit"),
+            "Return stays reserved, not a command"
+        );
+        assert!(impl_names.contains(&"input.command_list"));
+        assert!(impl_names.contains(&"report.chooser_status_toggle"));
+        assert!(impl_names.contains(&"report.review_marks_toggle"));
+        // S-9a: `browse.copy`, `browse.copy_as_text`, `info.clipboard` and `speech.copy_last`.
+        assert!(impl_names.contains(&"browse.copy"));
+        assert!(impl_names.contains(&"browse.copy_as_text"));
+        assert!(impl_names.contains(&"info.clipboard"));
+        assert!(impl_names.contains(&"speech.copy_last"));
+        assert_eq!(impl_names.len(), 277 + usize::from(cfg!(debug_assertions)));
     }
 
     #[test]
