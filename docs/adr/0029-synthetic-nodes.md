@@ -1,6 +1,19 @@
 # ADR-0029: Synthetic nodes: virtual containers and virtual buttons in the model
 
-Status: **Proposed** (r1, 2026-10-26). Owner: architect.
+Status: **Proposed** (r1, 2026-10-26). Owner: architect. **Implementation note (2026-12-21):**
+SN-1 containers, the button mechanism, the manifest/guest declaration surface, the model/bridge
+resolution and the translator pass are implemented in the WebDoc writer (`gorca-model::synth`,
+`gorca-plugin-host` manifest/host, `gorca-core` `PluginBridge`/`FuseStage`/`Translator`), gated by
+`[plugins] synthetic` and `report.synthetic_structure` (both default OFF, QS-2). Block 7 added the
+live `report.synthetic_structure` toggle (plugin service and open bridges) and made the 64-container
+owner bound per scope across parents with ancestry depth counting. SN-TG1 is declared in the
+Telegram Web manifest and tested with constructed header nodes; the committed open-chat fixture
+keeps only the title before `div.Transition` and builds no container. Still open: `explain` node
+attribution, a rebuilt guest-WASM group fixture, a live SN-TG1 fixture, SM metric numbers, L3.
+See `docs/reports/2026-12-20-wasm-engineer-adr0029-synthetic-nodes.md` and
+`docs/reports/2026-12-21-rust-engineer-block7-fixes.md`. Later 2026-12-21 work (X-5/X-6 secret
+shaping, M21 review) reads the same fused structure and does not change the synthetic-node
+contract.
 Amends: ADR-0022 §2.9 (a third structure patch beside `hide` and `flatten`: `group`), ADR-0028 §2.2 (virtual buttons
 are built by this mechanism), ADR-0026 §2.7 (new grant `structure`). Builds on: ADR-0003 (web mirror, `WebDoc`,
 categories), ADR-0006 (object navigation), ADR-0024 (facts, tiers), ADR-0016 / ADR-0028 §2.2.1 (report fields).
@@ -143,7 +156,7 @@ A built container is an ordinary node of its role to every consumer:
 - **Verbosity (ADR-0028 §2.2.1 rule).** Containers add no new announcement kind: they are governed by the existing
   landmark / region / group / list report fields (M22d `report.landmarks`, `report.groups`, `report.lists`; until M22d
   lands, by the same code paths as real containers). Buttons are governed by `report.virtual_buttons`. One more report
-  key, `report.synthetic_structure = true | false` (default true, global and per profile, toggle command
+  key, `report.synthetic_structure = true | false` (default OFF per QS-2, global and per profile, live toggle command
   `report.synthetic_structure_toggle`, unbound), switches all synthetic containers off at once for a user who prefers
   the page's own structure; it removes the level from the published view (dissolve-all, kept declarations) and never
   touches buttons or actions.
