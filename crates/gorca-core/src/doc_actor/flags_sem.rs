@@ -76,9 +76,21 @@ pub fn flags_from_sem(
 /// The source facts of `n` that [`flags_from_parts`] needs besides the fused semantics.
 #[must_use]
 pub fn basis_of(n: &SrcNode) -> gorca_doc::web::SrcBasis {
+    let mut class_hash = 0xcbf2_9ce4_8422_2325u64;
+    for b in n
+        .rec
+        .as_ref()
+        .and_then(|r| r.class.as_deref())
+        .unwrap_or("")
+        .bytes()
+    {
+        class_hash ^= u64::from(b);
+        class_hash = class_hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
     gorca_doc::web::SrcBasis {
         known: true,
         tag: n.rec.as_ref().map(|r| r.tag).unwrap_or_default(),
+        class_hash,
         visible: n.is_visible(),
         focusable: n.is_focusable(),
         invalid: source_invalid(n),
@@ -105,6 +117,14 @@ pub fn flags_from_parts(
     }
     if focusable || sem.flags.contains(SemFlags::FOCUSABLE) {
         f = f | NodeFlags::FOCUSABLE;
+    }
+    // The node owns a click handler (the engine's default action is `click`). A descendant of an
+    // owner (`clickAncestor`) is not marked: the owner is the one to announce and to activate.
+    if sem.flags.contains(SemFlags::CLICKABLE) {
+        f = f | NodeFlags::CLICKABLE;
+    }
+    if sem.flags.contains(SemFlags::ACTION_UNKNOWN) {
+        f = f | NodeFlags::ACTION_UNKNOWN;
     }
     let role = sem.role;
     if role == SemRole::Region && (sem.flags.contains(SemFlags::ROLE_AUTHORED) || tag == "section")
@@ -251,6 +271,34 @@ mod tests {
         visited.flags |= SemFlags::VISITED;
         let (f, _) = flags_from_sem(&n, &visited, "a", false);
         assert!(f.contains(NodeFlags::HIDDEN | NodeFlags::VISITED | NodeFlags::FOCUSABLE));
+    }
+
+    #[test]
+    fn a_click_owner_is_clickable_and_a_link_is_not_by_its_role() {
+        let n = node(Role::Panel, "div");
+        let mut owner = sem(SemRole::Generic);
+        owner.flags |= SemFlags::CLICKABLE;
+        let (f, _) = flags_from_sem(&n, &owner, "div", false);
+        assert!(f.contains(NodeFlags::CLICKABLE));
+        assert!(
+            gorca_doc::web::cats_of(SemRole::Generic, 0, f)
+                .intersects(gorca_doc::web::Cat::CLICKABLE)
+        );
+        // A descendant of an owner (`clickAncestor`) carries no flag, so no category.
+        let (f, _) = flags_from_sem(&n, &sem(SemRole::Generic), "div", false);
+        assert!(!f.contains(NodeFlags::CLICKABLE));
+        assert!(
+            !gorca_doc::web::cats_of(SemRole::Generic, 0, f)
+                .intersects(gorca_doc::web::Cat::CLICKABLE)
+        );
+        // A link's category set no longer claims CLICKABLE: its action is `jump`.
+        let link = node(Role::Link, "a");
+        let (f, _) = flags_from_sem(&link, &sem(SemRole::Link), "a", false);
+        let c = gorca_doc::web::cats_of(SemRole::Link, 0, f);
+        assert!(
+            c.intersects(gorca_doc::web::Cat::LINK)
+                && !c.intersects(gorca_doc::web::Cat::CLICKABLE)
+        );
     }
 
     #[test]

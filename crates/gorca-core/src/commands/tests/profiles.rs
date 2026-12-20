@@ -12,6 +12,7 @@ use gorca_config::profiles::{
 use gorca_model::DocId;
 
 use super::*;
+use crate::DocNotice;
 use crate::browse::{Scope, WebMode};
 use crate::mode::{ModeMsg, WebCursor};
 
@@ -219,6 +220,228 @@ fn a_document_gets_a_site_target_and_a_site_profile() {
     g.reader.set_document_host(Some(Arc::from("web.example")));
     g.reader.handle(ReaderMsg::Timer, g.now);
     assert_eq!(rate(&g), 55);
+}
+
+const MODE_FOCUS: &str = "[profile]\nname = \"Focus\"\ntrigger = [{ app = { name = [\"firefox\"] } }]\n[browse]\nmode_default = \"focus\"\n";
+
+#[test]
+fn mode_default_resolves_from_the_profiles_and_is_latched_per_document() {
+    let mut f = pf("Firefox", None, &[("focus", MODE_FOCUS)]);
+    f.reader = f.reader.with_web(
+        Arc::new(crate::DocDirectory::new()),
+        Arc::new(crate::WebJoin::new()),
+    );
+    let doc1 = DocId(1);
+    assert_eq!(
+        f.reader.doc_mode_default(doc1, app()),
+        gorca_config::ModeDefault::Focus
+    );
+    // A new load changes the default for documents first focused afterwards (DL-1).
+    deliver(&mut f, None, &[], LoadCause::FileChanged);
+    assert_eq!(
+        f.reader.doc_mode_default(doc1, app()),
+        gorca_config::ModeDefault::Focus,
+        "an open document keeps the mode default it started with"
+    );
+    assert_eq!(
+        f.reader.doc_mode_default(DocId(2), app()),
+        gorca_config::ModeDefault::Browse
+    );
+}
+
+#[test]
+fn site_profile_matches_the_document_path_for_values_and_mode_default() {
+    const SITE: &str = "[profile]\nname = \"Docs\"\ntrigger = [{ site = { app = { name = [\"firefox\"] }, host = \"web.example\", path = \"/docs/*\" } }]\n[browse]\nmode_default = \"focus\"\n[speech]\nrate = 60\n";
+    let mut f = pf("Firefox", None, &[("docs", SITE)]);
+    let docs = Arc::new(crate::DocDirectory::new());
+    let join = Arc::new(crate::WebJoin::new());
+    f.reader = f.reader.with_web(docs, join);
+    f.reader.web.as_mut().unwrap().mode = WebMode::Browse {
+        doc: DocId(1),
+        cur: WebCursor {
+            node: gorca_model::DocNodeId::from_parts(0, 0),
+            local: 0,
+        },
+        scope: Scope::Document,
+        sticky: false,
+    };
+    assert_eq!(rate(&f), 50);
+    let site = |path: Option<&str>| {
+        Some(gorca_config::profiles::SiteAddress {
+            origin: Arc::from("https://web.example"),
+            host: Arc::from("web.example"),
+            path: path.map(Arc::from),
+        })
+    };
+    f.reader.handle(
+        ReaderMsg::Doc(DocNotice::Site {
+            doc: DocId(1),
+            site: site(Some("/docs/start")),
+        }),
+        f.now,
+    );
+    assert_eq!(rate(&f), 60, "the path matched the site trigger");
+    assert_eq!(
+        f.reader.doc_mode_default(DocId(1), app()),
+        gorca_config::ModeDefault::Focus
+    );
+    f.reader.handle(
+        ReaderMsg::Doc(DocNotice::Site {
+            doc: DocId(1),
+            site: site(Some("/other")),
+        }),
+        f.now,
+    );
+    assert_eq!(rate(&f), 50, "another path on the same host does not match");
+    assert_eq!(
+        f.reader.doc_mode_default(DocId(2), app()),
+        gorca_config::ModeDefault::Browse
+    );
+}
+
+#[test]
+fn a_site_mode_default_is_not_latched_before_the_url_arrives() {
+    const SITE: &str = "[profile]\nname = \"Docs\"\ntrigger = [{ site = { app = { name = [\"firefox\"] }, host = \"web.example\" } }]\n[browse]\nmode_default = \"focus\"\n";
+    let mut f = pf("Firefox", None, &[("docs", SITE)]);
+    let docs = Arc::new(crate::DocDirectory::new());
+    let join = Arc::new(crate::WebJoin::new());
+    f.reader = f.reader.with_web(docs, join);
+    let doc = DocId(1);
+    // First focus arrives before the URL: the document has no site facts yet.
+    assert_eq!(
+        f.reader.first_focus_default(doc, app()),
+        gorca_config::ModeDefault::Browse
+    );
+    assert!(
+        f.reader
+            .web
+            .as_ref()
+            .is_some_and(|b| !b.doc_defaults.contains_key(&doc)),
+        "the latch waits for the site facts"
+    );
+    // The URL notice arrives afterwards (host web.example matches the site profile).
+    f.reader.handle(
+        ReaderMsg::Doc(DocNotice::Site {
+            doc,
+            site: Some(gorca_config::profiles::SiteAddress {
+                origin: Arc::from("https://web.example"),
+                host: Arc::from("web.example"),
+                path: None,
+            }),
+        }),
+        f.now,
+    );
+    assert_eq!(
+        f.reader.first_focus_default(doc, app()),
+        gorca_config::ModeDefault::Focus,
+        "the site profile's mode_default applies once the URL is known"
+    );
+    assert_eq!(
+        f.reader.doc_mode_default(doc, app()),
+        gorca_config::ModeDefault::Focus
+    );
+    // DL-1: once latched, a later profile load does not change the open document.
+    deliver(&mut f, None, &[], LoadCause::FileChanged);
+    assert_eq!(
+        f.reader.doc_mode_default(doc, app()),
+        gorca_config::ModeDefault::Focus
+    );
+}
+
+#[test]
+fn saving_the_mode_default_writes_the_current_mode_and_latches_the_document() {
+    let mut f = pf("Firefox", None, &[]);
+    f.reader = f.reader.with_web(
+        Arc::new(crate::DocDirectory::new()),
+        Arc::new(crate::WebJoin::new()),
+    );
+    let fx = f.run(CoreCmd::BrowseSaveModeDefault, 1);
+    assert_eq!(said(&fx), "no web page is focused");
+    f.reader.web.as_mut().unwrap().mode = WebMode::Focus {
+        doc: DocId(1),
+        node: gorca_model::DocNodeId::from_parts(0, 0),
+        cause: crate::browse::FocusCause::Manual,
+        resume: WebCursor {
+            node: gorca_model::DocNodeId::from_parts(0, 0),
+            local: 0,
+        },
+        scope: Scope::Document,
+    };
+    let fx = f.run(CoreCmd::BrowseSaveModeDefault, 1);
+    let text = said(&fx);
+    assert!(text.contains("saved as the default"), "{text}");
+    assert!(text.contains("for Firefox"), "{text}");
+    let snap = f.reader.profile_snapshot().unwrap();
+    assert_eq!(
+        snap.deltas.created.len(),
+        1,
+        "a profile was created for Firefox"
+    );
+    assert_eq!(
+        f.reader.settings().browse.mode_default,
+        gorca_config::ModeDefault::Focus
+    );
+    // DL-1 exception: the current document is latched at the saved value even when the
+    // profile layers are suspended and a new document starts from the default (browse) mode.
+    f.run(CoreCmd::ProfilesSuspend, 1);
+    assert_eq!(
+        f.reader.doc_mode_default(DocId(1), app()),
+        gorca_config::ModeDefault::Focus
+    );
+    assert_eq!(
+        f.reader.doc_mode_default(DocId(2), app()),
+        gorca_config::ModeDefault::Browse
+    );
+}
+
+#[test]
+fn saving_the_mode_default_to_the_site_target_creates_a_site_profile() {
+    let mut f = pf("Firefox", None, &[]);
+    let docs = Arc::new(crate::DocDirectory::new());
+    let join = Arc::new(crate::WebJoin::new());
+    f.reader = f.reader.with_web(docs, join);
+    f.reader.web.as_mut().unwrap().mode = WebMode::Browse {
+        doc: DocId(1),
+        cur: WebCursor {
+            node: gorca_model::DocNodeId::from_parts(0, 0),
+            local: 0,
+        },
+        scope: Scope::Document,
+        sticky: false,
+    };
+    f.reader.set_document_site(
+        Some(Arc::from("web.example")),
+        Some(Arc::from("/docs/intro")),
+    );
+    f.reader.handle(ReaderMsg::Timer, f.now);
+    let fx = f.run(CoreCmd::ProfilesEditTargetCycle, 1);
+    assert!(said(&fx).contains("web.example"), "{}", said(&fx));
+    f.reader.web.as_mut().unwrap().mode = WebMode::Focus {
+        doc: DocId(1),
+        node: gorca_model::DocNodeId::from_parts(0, 0),
+        cause: crate::browse::FocusCause::Manual,
+        resume: WebCursor {
+            node: gorca_model::DocNodeId::from_parts(0, 0),
+            local: 0,
+        },
+        scope: Scope::Document,
+    };
+    let fx = f.run(CoreCmd::BrowseSaveModeDefault, 1);
+    let text = said(&fx);
+    assert!(text.contains("saved as the default"), "{text}");
+    assert!(text.contains("web.example"), "{text}");
+    let snap = f.reader.profile_snapshot().unwrap();
+    assert!(
+        snap.deltas
+            .created
+            .values()
+            .any(|p| p.has_trigger(gorca_config::profiles::TriggerKind::Site)),
+        "a site profile was created"
+    );
+    assert_eq!(
+        f.reader.doc_mode_default(DocId(1), app()),
+        gorca_config::ModeDefault::Focus
+    );
 }
 
 #[test]
@@ -452,6 +675,31 @@ fn a_refused_save_says_why_and_keeps_the_edits() {
 }
 
 #[test]
+fn an_unknown_profile_save_outcome_is_not_reported_as_nothing_saved() {
+    let mut f = pf("Firefox", None, &[]);
+    f.run(CoreCmd::SpeechRateUp, 1);
+    let fx = f.run(CoreCmd::SettingsSave, 1);
+    let reqs = requests(&fx);
+    let Some(ConfigRequest::SaveProfiles(req)) = reqs.first().copied() else {
+        panic!("{fx:?}")
+    };
+    let fx = f.control(ControlMsg::Settings(SettingsMsg::ProfilesSaved(Arc::new(
+        ProfilesSaved {
+            id: req.id,
+            plan: None,
+            outcome: ProfileSaveOutcome::OutcomeUnknown { done: 0 },
+            kind: SaveKind::All,
+        },
+    ))));
+    assert_eq!(
+        said(&fx),
+        "save outcome unknown: the settings file may have been saved"
+    );
+    assert!(!f.reader.profile_snapshot().unwrap().deltas.is_empty());
+    assert!(said(&f.run(CoreCmd::SpeechRateUp, 1)).starts_with("rate 60"));
+}
+
+#[test]
 fn a_save_nobody_answers_stops_blocking_edits_after_a_while() {
     let mut f = pf("Firefox", None, &[]);
     f.run(CoreCmd::SpeechRateUp, 1);
@@ -622,6 +870,7 @@ fn profile_chords_are_bound_once_per_preset_and_conflict_free() {
         ("gorca+ctrl+shift+p", "profiles.toggle_enabled"),
         ("gorca+ctrl+alt+p", "profiles.edit_target_cycle"),
         ("gorca+shift+p", "profiles.announce"),
+        ("gorca+ctrl+shift+space", "browse.save_mode_default"),
         ("gorca+ctrl+c", "settings.save"),
     ];
     for preset in ["nvda", "orca"] {
@@ -649,10 +898,8 @@ fn profile_chords_are_bound_once_per_preset_and_conflict_free() {
                     "{preset} {layout}: {chord}"
                 );
             }
-            // `profiles.suspend` has no chord (command list only), and `browse.save_mode_default`
-            // stays unbound until `browse.mode_default` is applied (R-2).
+            // `profiles.suspend` has no chord (command list only).
             assert!(!bound.iter().any(|(_, c)| *c == "profiles.suspend"));
-            assert!(!bound.iter().any(|(_, c)| *c == "browse.save_mode_default"));
         }
     }
 }
@@ -705,4 +952,798 @@ fn a_late_or_foreign_save_answer_is_dropped_and_a_toggle_waits_for_a_running_sav
     );
     let fx = f.control(answer(req.id + 1, plan));
     assert!(fx.is_empty(), "{fx:?}");
+}
+
+#[test]
+fn control_save_reply_survives_a_watcher_reload() {
+    let mut f = pf("Signal", None, &[]);
+    f.run(CoreCmd::SpeechRateUp, 1);
+    let (tx, mut rx) = gorca_rt::mpsc::channel(4);
+    let fx = f.control(ControlMsg::Control(Box::new(ControlRequest {
+        op: ControlOp::Save,
+        reply: tx,
+    })));
+    let reqs = requests(&fx);
+    let Some(ConfigRequest::SaveProfiles(req)) = reqs.first().copied() else {
+        panic!("{fx:?}")
+    };
+    let id = req.id;
+    let plan = req
+        .snapshot
+        .plan_save(&DiskView {
+            global: None,
+            profiles: std::collections::BTreeMap::new(),
+        })
+        .unwrap();
+    let total = plan.steps.len();
+    // The watcher can deliver a reload between the Save request and its answer (a content
+    // edit written its file immediately): the Control1 reply must still be delivered.
+    deliver(&mut f, None, &[], LoadCause::FileChanged);
+    let fx = f.control(ControlMsg::Settings(SettingsMsg::ProfilesSaved(Arc::new(
+        ProfilesSaved {
+            id,
+            plan: Some(Arc::new(plan)),
+            outcome: ProfileSaveOutcome::Written { done: total, total },
+            kind: SaveKind::All,
+        },
+    ))));
+    assert!(said(&fx).is_empty(), "Control1 save must be silent: {fx:?}");
+    assert_eq!(
+        rx.try_recv(),
+        Ok(ControlReply::Diags(Vec::new())),
+        "the Control1 save reply was dropped"
+    );
+    assert!(f.reader.profile_snapshot().unwrap().deltas.is_empty());
+}
+
+#[test]
+fn control1_rename_only_is_saved_by_the_manual_save_command() {
+    let mut f = pf("Signal", None, &[("firefox", FIREFOX)]);
+    let (tx, mut rx) = gorca_rt::mpsc::channel(4);
+    let fx = f.control(ControlMsg::Control(Box::new(ControlRequest {
+        op: ControlOp::RenameProfile {
+            id: "firefox".to_owned(),
+            name: "Browser".to_owned(),
+        },
+        reply: tx,
+    })));
+    assert!(
+        !requests(&fx)
+            .iter()
+            .any(|r| matches!(r, ConfigRequest::SaveProfiles(_))),
+        "a rename does not write: {fx:?}"
+    );
+    assert_eq!(rx.try_recv(), Ok(ControlReply::Diags(Vec::new())));
+    // The manual Save command must see the pure rename and write the profile file.
+    let fx = f.run(CoreCmd::SettingsSave, 1);
+    let req = requests(&fx).into_iter().find_map(|r| match r {
+        ConfigRequest::SaveProfiles(req) => Some(req),
+        ConfigRequest::Reload
+        | ConfigRequest::Save(_)
+        | ConfigRequest::SaveInputProfile(_)
+        | ConfigRequest::Prewarm(_) => None,
+    });
+    let Some(req) = req else {
+        panic!("a pure rename was lost by settings.save: {fx:?}")
+    };
+    let disk = DiskView {
+        global: None,
+        profiles: [("firefox".to_owned(), FIREFOX.to_owned())]
+            .into_iter()
+            .collect(),
+    };
+    let plan = req.snapshot.plan_save(&disk).unwrap();
+    assert_eq!(plan.steps.len(), 1);
+    assert!(
+        plan.steps[0].text.contains("name = \"Browser\""),
+        "{}",
+        plan.steps[0].text
+    );
+    let total = plan.steps.len();
+    let fx = f.control(ControlMsg::Settings(SettingsMsg::ProfilesSaved(Arc::new(
+        ProfilesSaved {
+            id: req.id,
+            plan: Some(Arc::new(plan)),
+            outcome: ProfileSaveOutcome::Written { done: total, total },
+            kind: SaveKind::All,
+        },
+    ))));
+    assert_eq!(said(&fx), "saved for Browser");
+    assert!(f.reader.profile_snapshot().unwrap().deltas.is_empty());
+}
+
+#[test]
+fn control1_rename_only_is_saved_by_control_save_silently() {
+    let mut f = pf("Signal", None, &[("firefox", FIREFOX)]);
+    let (tx, _rx) = gorca_rt::mpsc::channel(4);
+    let fx = f.control(ControlMsg::Control(Box::new(ControlRequest {
+        op: ControlOp::RenameProfile {
+            id: "firefox".to_owned(),
+            name: "Browser".to_owned(),
+        },
+        reply: tx,
+    })));
+    assert!(
+        !requests(&fx)
+            .iter()
+            .any(|r| matches!(r, ConfigRequest::SaveProfiles(_))),
+        "{fx:?}"
+    );
+    let (tx, mut rx) = gorca_rt::mpsc::channel(4);
+    let fx = f.control(ControlMsg::Control(Box::new(ControlRequest {
+        op: ControlOp::Save,
+        reply: tx,
+    })));
+    let req = requests(&fx).into_iter().find_map(|r| match r {
+        ConfigRequest::SaveProfiles(req) => Some(req),
+        ConfigRequest::Reload
+        | ConfigRequest::Save(_)
+        | ConfigRequest::SaveInputProfile(_)
+        | ConfigRequest::Prewarm(_) => None,
+    });
+    let Some(req) = req else {
+        panic!("Control1 Save lost a pure rename: {fx:?}")
+    };
+    let disk = DiskView {
+        global: None,
+        profiles: [("firefox".to_owned(), FIREFOX.to_owned())]
+            .into_iter()
+            .collect(),
+    };
+    let plan = req.snapshot.plan_save(&disk).unwrap();
+    let total = plan.steps.len();
+    let fx = f.control(ControlMsg::Settings(SettingsMsg::ProfilesSaved(Arc::new(
+        ProfilesSaved {
+            id: req.id,
+            plan: Some(Arc::new(plan)),
+            outcome: ProfileSaveOutcome::Written { done: total, total },
+            kind: SaveKind::All,
+        },
+    ))));
+    assert!(
+        said(&fx).is_empty(),
+        "CTL-4: Control1 save is silent: {fx:?}"
+    );
+    assert_eq!(rx.try_recv(), Ok(ControlReply::Diags(Vec::new())));
+    assert!(f.reader.profile_snapshot().unwrap().deltas.is_empty());
+}
+
+#[test]
+fn control1_delete_only_is_saved_and_schedules_the_file_deletion() {
+    let mut f = pf("Signal", None, &[("firefox", FIREFOX)]);
+    let (tx, mut rx) = gorca_rt::mpsc::channel(4);
+    let fx = f.control(ControlMsg::Control(Box::new(ControlRequest {
+        op: ControlOp::DeleteProfile {
+            id: "firefox".to_owned(),
+        },
+        reply: tx,
+    })));
+    assert!(
+        !requests(&fx)
+            .iter()
+            .any(|r| matches!(r, ConfigRequest::SaveProfiles(_))),
+        "{fx:?}"
+    );
+    assert_eq!(rx.try_recv(), Ok(ControlReply::Diags(Vec::new())));
+    let fx = f.run(CoreCmd::SettingsSave, 1);
+    let req = requests(&fx).into_iter().find_map(|r| match r {
+        ConfigRequest::SaveProfiles(req) => Some(req),
+        ConfigRequest::Reload
+        | ConfigRequest::Save(_)
+        | ConfigRequest::SaveInputProfile(_)
+        | ConfigRequest::Prewarm(_) => None,
+    });
+    let Some(req) = req else {
+        panic!("a pure delete was lost by settings.save: {fx:?}")
+    };
+    let disk = DiskView {
+        global: None,
+        profiles: [("firefox".to_owned(), FIREFOX.to_owned())]
+            .into_iter()
+            .collect(),
+    };
+    let plan = req.snapshot.plan_save(&disk).unwrap();
+    assert!(gorca_config::control::plan_deletes(&plan, "firefox"));
+    let total = plan.steps.len();
+    let fx = f.control(ControlMsg::Settings(SettingsMsg::ProfilesSaved(Arc::new(
+        ProfilesSaved {
+            id: req.id,
+            plan: Some(Arc::new(plan)),
+            outcome: ProfileSaveOutcome::Written { done: total, total },
+            kind: SaveKind::All,
+        },
+    ))));
+    assert_eq!(said(&fx), "saved for Firefox");
+    assert!(f.reader.profile_snapshot().unwrap().deltas.is_empty());
+}
+
+#[test]
+fn safe_mode_control1_saves_global_settings_and_refuses_profile_mutations() {
+    let global = "[speech]\nrate = 40\n";
+    let mut f = fixture_with_notices(vec![StartupNotice::SafeMode]);
+    let mut l = (*loaded(global, LoadCause::Startup)).clone();
+    // In safe mode the config task loads no user profile files.
+    l.profiles = Some(layers(Some(global), &[]));
+    f.control(ControlMsg::Settings(SettingsMsg::Loaded(Arc::new(l))));
+    // A global L5 edit is allowed and silent (CTL-4).
+    let (tx, mut rx) = gorca_rt::mpsc::channel(4);
+    let fx = f.control(ControlMsg::Control(Box::new(ControlRequest {
+        op: ControlOp::Set {
+            target: "global".to_owned(),
+            key: "speech.rate".to_owned(),
+            value: gorca_config::Value::Int(77),
+        },
+        reply: tx,
+    })));
+    assert!(spoken(&fx).is_empty(), "CTL-4: {fx:?}");
+    assert_eq!(rx.try_recv(), Ok(ControlReply::Diags(Vec::new())));
+    // A profile mutation is refused with the documented safe-mode diagnostic.
+    let (tx, mut rx) = gorca_rt::mpsc::channel(4);
+    let fx = f.control(ControlMsg::Control(Box::new(ControlRequest {
+        op: ControlOp::Set {
+            target: "profile:firefox".to_owned(),
+            key: "speech.rate".to_owned(),
+            value: gorca_config::Value::Int(60),
+        },
+        reply: tx,
+    })));
+    assert!(spoken(&fx).is_empty(), "CTL-4: {fx:?}");
+    match rx.try_recv() {
+        Ok(ControlReply::Diags(d)) => assert!(
+            d.iter().any(|x| x.code == "safe-mode"),
+            "expected a safe-mode refusal, got {d:?}"
+        ),
+        other => panic!("unexpected reply: {other:?}"),
+    }
+    // Control1 Save plans against the global file and writes only that file.
+    let (tx, mut rx) = gorca_rt::mpsc::channel(4);
+    let fx = f.control(ControlMsg::Control(Box::new(ControlRequest {
+        op: ControlOp::Save,
+        reply: tx,
+    })));
+    let req = requests(&fx).into_iter().find_map(|r| match r {
+        ConfigRequest::SaveProfiles(req) => Some(req),
+        ConfigRequest::Reload
+        | ConfigRequest::Save(_)
+        | ConfigRequest::SaveInputProfile(_)
+        | ConfigRequest::Prewarm(_) => None,
+    });
+    let Some(req) = req else {
+        panic!("safe-mode Control1 Save did not reach the config task: {fx:?}")
+    };
+    let disk = DiskView {
+        global: Some(global.to_owned()),
+        profiles: std::collections::BTreeMap::new(),
+    };
+    let plan = req.snapshot.plan_save(&disk).unwrap();
+    assert_eq!(plan.steps.len(), 1);
+    assert!(plan.steps[0].text.contains("rate = 77"));
+    let saved_global = plan.steps[0].text.clone();
+    let total = plan.steps.len();
+    let fx = f.control(ControlMsg::Settings(SettingsMsg::ProfilesSaved(Arc::new(
+        ProfilesSaved {
+            id: req.id,
+            plan: Some(Arc::new(plan)),
+            outcome: ProfileSaveOutcome::Written { done: total, total },
+            kind: SaveKind::All,
+        },
+    ))));
+    assert!(spoken(&fx).is_empty(), "CTL-4: {fx:?}");
+    assert_eq!(rx.try_recv(), Ok(ControlReply::Diags(Vec::new())));
+    assert!(f.reader.profile_snapshot().unwrap().deltas.is_empty());
+    // The command path (`settings.save`) saves the global edit too, not "nothing to save".
+    let (tx, _rx) = gorca_rt::mpsc::channel(4);
+    let _ = f.control(ControlMsg::Control(Box::new(ControlRequest {
+        op: ControlOp::Set {
+            target: "global".to_owned(),
+            key: "speech.rate".to_owned(),
+            value: gorca_config::Value::Int(88),
+        },
+        reply: tx,
+    })));
+    let fx = f.run(CoreCmd::SettingsSave, 1);
+    let req = requests(&fx).into_iter().find_map(|r| match r {
+        ConfigRequest::SaveProfiles(req) => Some(req),
+        ConfigRequest::Reload
+        | ConfigRequest::Save(_)
+        | ConfigRequest::SaveInputProfile(_)
+        | ConfigRequest::Prewarm(_) => None,
+    });
+    let Some(req) = req else {
+        panic!("safe-mode settings.save did not emit SaveProfiles: {fx:?}")
+    };
+    assert!(matches!(req.kind, SaveKind::All));
+    let disk = DiskView {
+        global: Some(saved_global),
+        profiles: std::collections::BTreeMap::new(),
+    };
+    let plan = req.snapshot.plan_save(&disk).unwrap();
+    assert_eq!(plan.steps.len(), 1);
+    assert!(plan.steps[0].text.contains("rate = 88"));
+}
+
+// ---- M13 (ADR-0017 PI-2): dictionary scope on focus, suspend, safe mode and extensions ----
+
+fn dict_layer(pattern: &str, replace: &str) -> std::sync::Arc<gorca_speech::dict::CompiledLayer> {
+    let rule = gorca_speech::dict::Rule {
+        id: 1,
+        kind: gorca_speech::dict::RuleKind::Word,
+        pattern: pattern.to_owned(),
+        replace: replace.to_owned(),
+        case: false,
+        lang: None,
+    };
+    std::sync::Arc::new(
+        gorca_speech::dict::compile_rules(&[rule], gorca_speech::dict::Limits::default())
+            .expect("rule compiles"),
+    )
+}
+
+fn text_snapshot(dicts: gorca_speech::dict::DictSet) -> std::sync::Arc<gorca_speech::TextSnapshot> {
+    text_snapshot_with(dicts, gorca_speech::symbols::SymbolTables::default())
+}
+
+fn text_snapshot_with(
+    dicts: gorca_speech::dict::DictSet,
+    symbols: gorca_speech::symbols::SymbolTables,
+) -> std::sync::Arc<gorca_speech::TextSnapshot> {
+    std::sync::Arc::new(gorca_speech::TextSnapshot::new(
+        std::sync::Arc::new(symbols),
+        std::sync::Arc::new(dicts),
+    ))
+}
+
+fn symbolize_word(reader: &Reader, text: &str) -> String {
+    let mut u = crate::present::message("", gorca_model::UttId(900), gorca_model::Epoch(1));
+    u.segments.clear();
+    u.segments.push(gorca_model::Segment::new(
+        Arc::from(text),
+        gorca_model::SegmentKind::Text,
+    ));
+    reader
+        .symbolize(u)
+        .segments
+        .first()
+        .map(|s| s.text.to_string())
+        .unwrap_or_default()
+}
+
+fn scope_profiles(reader: &Reader) -> Vec<String> {
+    reader
+        .text_runtime()
+        .map(|rt| rt.scope.profiles.iter().map(ToString::to_string).collect())
+        .unwrap_or_default()
+}
+
+fn scope_extensions(reader: &Reader) -> Vec<String> {
+    reader
+        .text_runtime()
+        .map(|rt| {
+            rt.scope
+                .extensions
+                .iter()
+                .map(ToString::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+#[test]
+fn profile_dictionary_layers_follow_the_active_profile_and_suspend() {
+    let profile = format!(
+        "{FIREFOX}[[dictionary]]\nmatch = \"word\"\npattern = \"zorba\"\nreplace = \"profile-z\"\n"
+    );
+    let mut f = pf("Firefox", None, &[("firefox", &profile)]);
+    let mut dicts = gorca_speech::dict::DictSet::default();
+    dicts.set_profile("firefox", dict_layer("zorba", "profile-z"));
+    f.control(ControlMsg::Settings(SettingsMsg::Text(text_snapshot(
+        dicts,
+    ))));
+    assert_eq!(scope_profiles(&f.reader), ["firefox"]);
+    assert_eq!(symbolize_word(&f.reader, "zorba"), "profile-z");
+
+    // Suspend turns D2 off; the layer stays in the snapshot and returns on resume.
+    f.run(CoreCmd::ProfilesSuspend, 1);
+    assert!(scope_profiles(&f.reader).is_empty());
+    assert_eq!(symbolize_word(&f.reader, "zorba"), "zorba");
+    f.run(CoreCmd::ProfilesSuspend, 1);
+    assert_eq!(scope_profiles(&f.reader), ["firefox"]);
+    assert_eq!(symbolize_word(&f.reader, "zorba"), "profile-z");
+
+    // Unfocusing switches to another application: the Firefox profile leaves the scope.
+    rename(&mut f, "Signal");
+    assert!(scope_profiles(&f.reader).is_empty());
+    assert_eq!(symbolize_word(&f.reader, "zorba"), "zorba");
+}
+
+#[test]
+fn safe_mode_disables_profile_and_extension_dictionary_layers() {
+    let profile = format!(
+        "{FIREFOX}[[dictionary]]\nmatch = \"word\"\npattern = \"zorba\"\nreplace = \"profile-z\"\n"
+    );
+    let layers = layers(None, &[("firefox", &profile)]);
+    let Fx {
+        reader,
+        writer,
+        epoch,
+        now,
+    } = fixture();
+    let mut f = Fx {
+        reader: reader.with_startup_notices(vec![StartupNotice::SafeMode]),
+        writer,
+        epoch,
+        now,
+    };
+    f.reader
+        .dir
+        .set_app_name(app(), Some(&Arc::<str>::from("Firefox")));
+    let mut l = (*loaded("", LoadCause::Startup)).clone();
+    l.profiles = Some(layers);
+    f.control(ControlMsg::Settings(SettingsMsg::Loaded(Arc::new(l))));
+    f.focus(1);
+    let mut dicts = gorca_speech::dict::DictSet::default();
+    dicts.set_profile("firefox", dict_layer("zorba", "profile-z"));
+    dicts.add_extension_layer("ext-a", dict_layer("zorba", "ext-z"));
+    f.control(ControlMsg::Settings(SettingsMsg::Text(text_snapshot(
+        dicts,
+    ))));
+    let rt = f.reader.text_runtime().expect("runtime");
+    assert!(rt.scope.profiles.is_empty());
+    assert!(rt.scope.extensions.is_empty());
+    assert!(!rt.scope.enabled);
+    assert_eq!(symbolize_word(&f.reader, "zorba"), "zorba");
+}
+
+#[test]
+fn extension_dictionary_layers_follow_the_focused_application() {
+    use gorca_config::profiles::{
+        ExtManifestKind, ExtTier, ProfileLoader, build_layers_with, merge_contributions,
+        parse_extension_manifest,
+    };
+    let manifest = "name = \"ext-a\"\n[matcher]\napp_name = [\"Firefox\"]\n";
+    let mut ext = parse_extension_manifest(
+        "ext-a/ext.toml",
+        manifest,
+        ExtManifestKind::ExtToml,
+        ExtTier::FirstParty,
+    );
+    assert!(ext.diags.is_empty(), "{:?}", ext.diags);
+    ext.state = gorca_config::profiles::ExtState::Active;
+    let ext_layers = merge_contributions([ext]);
+    let g = load(None, &Presets::builtin());
+    let built = build_layers_with(
+        &g.patch,
+        g.hash,
+        &[],
+        &ext_layers,
+        &mut ProfileLoader::new(),
+    );
+    let mut f = fixture();
+    f.reader
+        .dir
+        .set_app_name(app(), Some(&Arc::<str>::from("Firefox")));
+    let mut l = (*loaded("", LoadCause::Startup)).clone();
+    l.profiles = Some(Arc::new(built));
+    f.control(ControlMsg::Settings(SettingsMsg::Loaded(Arc::new(l))));
+    f.focus(1);
+    let mut dicts = gorca_speech::dict::DictSet::default();
+    dicts.add_extension_layer("ext-a", dict_layer("zorba", "ext-z"));
+    f.control(ControlMsg::Settings(SettingsMsg::Text(text_snapshot(
+        dicts,
+    ))));
+    assert_eq!(scope_extensions(&f.reader), ["ext-a"]);
+    assert_eq!(symbolize_word(&f.reader, "zorba"), "ext-z");
+    rename(&mut f, "Signal");
+    assert!(scope_extensions(&f.reader).is_empty());
+    assert_eq!(symbolize_word(&f.reader, "zorba"), "zorba");
+}
+
+#[test]
+fn more_specific_profile_dictionary_layer_wins_over_a_generic_one() {
+    const GENERIC: &str = "[profile]\nname = \"Firefox generic\"\ntrigger = [{ app = { name = [\"fire*\"] } }]\n[[dictionary]]\nmatch = \"word\"\npattern = \"zorba\"\nreplace = \"generic-rule\"\n";
+    const SPECIFIC: &str = "[profile]\nname = \"Firefox specific\"\ntrigger = [{ app = { name = [\"firefox\"] } }]\n[[dictionary]]\nmatch = \"word\"\npattern = \"zorba\"\nreplace = \"specific-rule\"\n";
+    let mut f = pf(
+        "Firefox",
+        None,
+        &[("generic", GENERIC), ("specific", SPECIFIC)],
+    );
+    let mut dicts = gorca_speech::dict::DictSet::default();
+    dicts.set_profile("generic", dict_layer("zorba", "generic-rule"));
+    dicts.set_profile("specific", dict_layer("zorba", "specific-rule"));
+    f.control(ControlMsg::Settings(SettingsMsg::Text(text_snapshot(
+        dicts,
+    ))));
+    assert_eq!(
+        scope_profiles(&f.reader),
+        ["specific", "generic"],
+        "D2 applies the most specific profile first"
+    );
+    assert_eq!(
+        symbolize_word(&f.reader, "zorba"),
+        "specific-rule",
+        "the specific profile's rule consumes the span first (DL-2/DL-3)"
+    );
+}
+
+fn deliver_ext_state(f: &mut Fx, state: gorca_config::profiles::ext_manifest::ExtState) {
+    use gorca_config::profiles::{
+        ExtManifestKind, ExtTier, ProfileLoader, build_layers_with, merge_contributions,
+        parse_extension_manifest,
+    };
+    let manifest = "name = \"ext-a\"\n[matcher]\napp_name = [\"Firefox\"]\n";
+    let mut ext = parse_extension_manifest(
+        "ext-a/ext.toml",
+        manifest,
+        ExtManifestKind::ExtToml,
+        ExtTier::FirstParty,
+    );
+    assert!(ext.diags.is_empty(), "{:?}", ext.diags);
+    ext.state = state;
+    let ext_layers = merge_contributions([ext]);
+    let g = load(None, &Presets::builtin());
+    let built = build_layers_with(
+        &g.patch,
+        g.hash,
+        &[],
+        &ext_layers,
+        &mut ProfileLoader::new(),
+    );
+    let mut l = (*loaded("", LoadCause::Startup)).clone();
+    l.profiles = Some(Arc::new(built));
+    f.control(ControlMsg::Settings(SettingsMsg::Loaded(Arc::new(l))));
+}
+
+fn ext_symbols() -> gorca_speech::symbols::SymbolTables {
+    use gorca_speech::symbols::{SymbolLayer, SymbolLayers};
+    let layers = SymbolLayers::default()
+        .with_extension(
+            SymbolLayer::new("en", "!\text-a-bang\tall\tnever\n", "ext-a.dic")
+                .with_extension("ext-a"),
+        )
+        .with_user(SymbolLayer::new(
+            "en",
+            "~\tuser-tilde\tall\tnever\n",
+            "user-en.dic",
+        ));
+    SymbolTables::build(&layers)
+}
+use gorca_speech::symbols::SymbolTables;
+
+#[test]
+fn symbol_layers_follow_the_focused_application_and_extension_state() {
+    use gorca_config::profiles::ext_manifest::ExtState;
+    let mut f = fixture();
+    f.reader
+        .dir
+        .set_app_name(app(), Some(&Arc::<str>::from("Firefox")));
+    deliver_ext_state(&mut f, ExtState::Active);
+    f.focus(1);
+    f.control(ControlMsg::Settings(SettingsMsg::Text(text_snapshot_with(
+        gorca_speech::dict::DictSet::default(),
+        ext_symbols(),
+    ))));
+    assert_eq!(scope_extensions(&f.reader), ["ext-a"]);
+    let rt = f.reader.text_runtime().expect("runtime");
+    assert_eq!(rt.symbols.table_for("en").process("!", 3), "ext-a-bang");
+    assert_eq!(rt.symbols.table_for("en").process("~", 3), "user-tilde");
+
+    // Another focused application does not get the extension's symbol table.
+    rename(&mut f, "Signal");
+    assert!(scope_extensions(&f.reader).is_empty());
+    let rt = f.reader.text_runtime().expect("runtime");
+    assert_eq!(rt.symbols.table_for("en").char_name('!'), Some("bang"));
+    assert_eq!(rt.symbols.table_for("en").process("~", 3), "user-tilde");
+
+    // Disabled, faulted and unloaded extensions contribute neither D5 nor S2.
+    for state in [ExtState::Disabled, ExtState::Faulted, ExtState::Unloaded] {
+        let mut f = fixture();
+        f.reader
+            .dir
+            .set_app_name(app(), Some(&Arc::<str>::from("Firefox")));
+        deliver_ext_state(&mut f, state);
+        f.focus(1);
+        let mut dicts = gorca_speech::dict::DictSet::default();
+        dicts.add_extension_layer("ext-a", dict_layer("zorba", "ext-z"));
+        f.control(ControlMsg::Settings(SettingsMsg::Text(text_snapshot_with(
+            dicts,
+            ext_symbols(),
+        ))));
+        assert!(scope_extensions(&f.reader).is_empty(), "{state:?}");
+        let rt = f.reader.text_runtime().expect("runtime");
+        assert_eq!(
+            rt.symbols.table_for("en").char_name('!'),
+            Some("bang"),
+            "{state:?}"
+        );
+        assert_eq!(symbolize_word(&f.reader, "zorba"), "zorba", "{state:?}");
+    }
+}
+
+#[test]
+fn safe_mode_uses_shipped_symbol_tables_only_and_dictionaries_off_keeps_symbols() {
+    let layers = layers(None, &[]);
+    let Fx {
+        reader,
+        writer,
+        epoch,
+        now,
+    } = fixture();
+    let mut f = Fx {
+        reader: reader.with_startup_notices(vec![StartupNotice::SafeMode]),
+        writer,
+        epoch,
+        now,
+    };
+    f.reader
+        .dir
+        .set_app_name(app(), Some(&Arc::<str>::from("Firefox")));
+    let mut l = (*loaded("", LoadCause::Startup)).clone();
+    l.profiles = Some(layers);
+    f.control(ControlMsg::Settings(SettingsMsg::Loaded(Arc::new(l))));
+    f.focus(1);
+    f.control(ControlMsg::Settings(SettingsMsg::Text(text_snapshot_with(
+        gorca_speech::dict::DictSet::default(),
+        ext_symbols(),
+    ))));
+    let rt = f.reader.text_runtime().expect("runtime");
+    assert!(rt.scope.safe_mode);
+    assert!(rt.scope.extensions.is_empty());
+    assert_eq!(rt.symbols.table_for("en").char_name('!'), Some("bang"));
+    assert_eq!(rt.symbols.table_for("en").char_name('~'), Some("tilde"));
+
+    // `speech.dictionaries = false` is not safe mode: D2/D5 dictionaries are off, but the user
+    // and matching extension symbol tables still apply (DL-4).
+    let mut f = fixture();
+    f.reader
+        .dir
+        .set_app_name(app(), Some(&Arc::<str>::from("Firefox")));
+    let mut l = (*loaded("[speech]\ndictionaries = false\n", LoadCause::Startup)).clone();
+    l.profiles = Some(layers_with_ext("[speech]\ndictionaries = false\n"));
+    f.control(ControlMsg::Settings(SettingsMsg::Loaded(Arc::new(l))));
+    f.focus(1);
+    let mut dicts = gorca_speech::dict::DictSet::default();
+    dicts.set_profile("generic", dict_layer("zorba", "profile-z"));
+    dicts.add_extension_layer("ext-a", dict_layer("zorba", "ext-z"));
+    f.control(ControlMsg::Settings(SettingsMsg::Text(text_snapshot_with(
+        dicts,
+        ext_symbols(),
+    ))));
+    let rt = f.reader.text_runtime().expect("runtime");
+    assert!(!rt.scope.enabled);
+    assert!(!rt.scope.safe_mode);
+    assert!(rt.scope.profiles.is_empty());
+    assert_eq!(scope_extensions(&f.reader), ["ext-a"]);
+    assert_eq!(rt.symbols.table_for("en").process("!", 3), "ext-a-bang");
+    assert_eq!(rt.symbols.table_for("en").process("~", 3), "user-tilde");
+    assert_eq!(symbolize_word(&f.reader, "zorba"), "zorba");
+}
+
+fn layers_with_ext(global_text: &str) -> Arc<BuiltLayers> {
+    use gorca_config::profiles::{
+        ExtManifestKind, ExtTier, ProfileLoader, build_layers_with, merge_contributions,
+        parse_extension_manifest,
+    };
+    let manifest = "name = \"ext-a\"\n[matcher]\napp_name = [\"Firefox\"]\n";
+    let mut ext = parse_extension_manifest(
+        "ext-a/ext.toml",
+        manifest,
+        ExtManifestKind::ExtToml,
+        ExtTier::FirstParty,
+    );
+    assert!(ext.diags.is_empty(), "{:?}", ext.diags);
+    ext.state = gorca_config::profiles::ExtState::Active;
+    let ext_layers = merge_contributions([ext]);
+    let g = load(Some(global_text), &Presets::builtin());
+    Arc::new(build_layers_with(
+        &g.patch,
+        g.hash,
+        &[],
+        &ext_layers,
+        &mut ProfileLoader::new(),
+    ))
+}
+
+#[test]
+fn reader_symbolize_says_object_for_object_only_mark_with_a_runtime() {
+    let mut f = pf("Signal", None, &[]);
+    f.control(ControlMsg::Settings(SettingsMsg::Text(text_snapshot(
+        gorca_speech::dict::DictSet::default(),
+    ))));
+    assert_eq!(symbolize_word(&f.reader, "\u{FFFC}"), "object");
+    assert_eq!(symbolize_word(&f.reader, "\u{FEFF}\u{FFFC}"), "object");
+    assert_eq!(symbolize_word(&f.reader, ""), "blank");
+}
+
+#[test]
+fn a_late_site_notice_applies_the_deferred_focus_default_and_announces() {
+    const SITE: &str = "[profile]\nname = \"Docs\"\ntrigger = [{ site = { app = { name = [\"firefox\"] }, host = \"web.example\" } }]\n[browse]\nmode_default = \"focus\"\n";
+    let mut f = pf("Firefox", None, &[("docs", SITE)]);
+    let docs = Arc::new(crate::DocDirectory::new());
+    let (mut dw, read) = gorca_doc::web::channel(1);
+    dw.publish();
+    let (ctl, _ctl_rx) = gorca_rt::mpsc::channel(1);
+    let (events, _events_rx) = gorca_rt::mpsc::channel(1);
+    docs.insert(crate::doc_actor::DocHandle {
+        doc: DocId(1),
+        app: app(),
+        root: key(1),
+        engine: gorca_model::WebEngine::None,
+        read,
+        ctl,
+        events,
+        orphans: Arc::default(),
+        repair_flag: Arc::default(),
+        timeline: Arc::default(),
+    });
+    f.reader = f
+        .reader
+        .with_web(Arc::clone(&docs), Arc::new(crate::WebJoin::new()));
+    let doc = DocId(1);
+    f.reader.web.as_mut().unwrap().mode = WebMode::Browse {
+        doc,
+        cur: WebCursor {
+            node: gorca_model::DocNodeId::from_parts(0, 0),
+            local: 0,
+        },
+        scope: Scope::Document,
+        sticky: false,
+    };
+    // Focus arrived before the URL: the default is not latched yet and the document is Browse.
+    assert_eq!(
+        f.reader.doc_mode_default(doc, app()),
+        gorca_config::ModeDefault::Browse
+    );
+    assert!(
+        !f.reader
+            .web
+            .as_ref()
+            .is_some_and(|b| b.doc_defaults.contains_key(&doc)),
+        "no latch before the URL"
+    );
+    let fx = f.reader.handle(
+        ReaderMsg::Doc(DocNotice::Site {
+            doc,
+            site: Some(gorca_config::profiles::SiteAddress {
+                origin: Arc::from("https://web.example"),
+                host: Arc::from("web.example"),
+                path: None,
+            }),
+        }),
+        f.now,
+    );
+    assert!(
+        matches!(
+            f.reader.web.as_ref().unwrap().mode,
+            WebMode::Focus { doc: d, .. } if d == doc
+        ),
+        "the late Site notice switches Browse to Focus: {:?}",
+        f.reader.web.as_ref().unwrap().mode
+    );
+    assert_eq!(
+        f.reader.doc_mode_default(doc, app()),
+        gorca_config::ModeDefault::Focus
+    );
+    assert!(
+        said(&fx).contains(crate::browse::ModeWord::Focus.words()),
+        "the mode word is spoken with the late transition: {:?}",
+        said(&fx)
+    );
+}
+
+#[test]
+fn r6_s2_review_follows_toggle_speaks_the_profile_note_and_held_state() {
+    let firefox_off = "[profile]\nname = \"Firefox\"\ntrigger = [{ app = { name = [\"firefox\"] } }]\n[review]\nfocus_follows = false\n";
+    let mut f = pf("Firefox", None, &[("firefox", firefox_off)]);
+    assert!(!f.reader.settings().review.focus_follows);
+    let fx = f.run(CoreCmd::ProfilesEditTargetCycle, 1);
+    assert!(said(&fx).contains("global"), "{:?}", said(&fx));
+    let fx = f.run(CoreCmd::ReviewFocusFollowsToggle, 1);
+    let text = said(&fx);
+    assert!(text.contains("review follows focus off"), "{text:?}");
+    assert!(text.contains("globally"), "{text:?}");
+    assert!(text.contains("keeps its own"), "{text:?}");
+    assert!(
+        !f.reader.settings().review.focus_follows,
+        "the Firefox profile still holds its own value"
+    );
 }

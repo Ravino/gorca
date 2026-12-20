@@ -105,6 +105,33 @@ fn rig_full(
     policy: super::repair::RepairPolicy,
     fuse: Option<gorca_doc_source_api::FuseSetup>,
 ) -> Rig {
+    rig_full_with(policy, fuse, false)
+}
+
+fn rig_full_with(
+    policy: super::repair::RepairPolicy,
+    fuse: Option<gorca_doc_source_api::FuseSetup>,
+    sensitive_app: bool,
+) -> Rig {
+    rig_with_security(policy, fuse, sensitive_app, None)
+}
+
+fn rig_with_security(
+    policy: super::repair::RepairPolicy,
+    fuse: Option<gorca_doc_source_api::FuseSetup>,
+    sensitive_app: bool,
+    security: Option<DocSecurity>,
+) -> Rig {
+    rig_with_security_plugins(policy, fuse, sensitive_app, security, None)
+}
+
+fn rig_with_security_plugins(
+    policy: super::repair::RepairPolicy,
+    fuse: Option<gorca_doc_source_api::FuseSetup>,
+    sensitive_app: bool,
+    security: Option<DocSecurity>,
+    plugins: Option<DocPluginSpec>,
+) -> Rig {
     let (source, script) = ScriptedDocSource::new();
     let source = match fuse {
         Some(f) => source.with_fuse(f),
@@ -126,7 +153,11 @@ fn rig_full(
         shutdown: shutdown.clone(),
         counters: Arc::clone(&counters),
         repair: policy,
-        plugins: None,
+        engine: gorca_model::WebEngine::None,
+        sensitive_app,
+        shell_prompt: false,
+        security,
+        plugins,
     });
     docs.insert(handle.clone());
     Rig {
@@ -153,6 +184,151 @@ async fn next_seen(r: &mut Rig) -> Seen {
         .await
         .expect("request in time")
         .expect("channel open")
+}
+
+#[tokio::test]
+async fn the_document_site_follows_the_reported_url_and_forgets_the_query() {
+    use gorca_config::profiles::SiteAddress;
+    use gorca_model::DocHint;
+    let mut r = rig();
+    let mut batch = first_batch();
+    batch.insert(
+        1,
+        DocDelta::Hint(DocHint::RouteChanged {
+            url: Arc::from("https://Example.COM:443/chat/room?token=secret#top"),
+            nav_id: 1,
+        }),
+    );
+    r.script.batches.send(batch).await.unwrap();
+    assert_eq!(
+        next_notice(&mut r).await,
+        DocNotice::Site {
+            doc: DocId(7),
+            site: Some(SiteAddress {
+                origin: Arc::from("https://example.com"),
+                host: Arc::from("example.com"),
+                path: Some(Arc::from("/chat/room")),
+            }),
+        }
+    );
+    assert!(matches!(
+        next_notice(&mut r).await,
+        DocNotice::FirstUseful { doc: DocId(7), .. }
+    ));
+    // A new navigation without a usable URL clears the site facts.
+    let mut next = first_batch();
+    for d in &mut next {
+        if let DocDelta::Reset { nav_id, .. } = d {
+            *nav_id = 2;
+        }
+    }
+    next.insert(
+        1,
+        DocDelta::Hint(DocHint::RouteChanged {
+            url: Arc::from("about:blank"),
+            nav_id: 2,
+        }),
+    );
+    r.script.batches.send(next).await.unwrap();
+    assert_eq!(
+        next_notice(&mut r).await,
+        DocNotice::Site {
+            doc: DocId(7),
+            site: None,
+        }
+    );
+}
+
+#[tokio::test]
+async fn a_stale_url_hint_from_an_older_navigation_is_ignored() {
+    use gorca_config::profiles::SiteAddress;
+    let mut r = rig();
+    let mut first = first_batch();
+    first.insert(
+        1,
+        DocDelta::Hint(DocHint::RouteChanged {
+            url: Arc::from("https://old.example/a"),
+            nav_id: 1,
+        }),
+    );
+    r.script.batches.send(first).await.unwrap();
+    assert_eq!(
+        next_notice(&mut r).await,
+        DocNotice::Site {
+            doc: DocId(7),
+            site: Some(SiteAddress {
+                origin: Arc::from("https://old.example"),
+                host: Arc::from("old.example"),
+                path: Some(Arc::from("/a")),
+            }),
+        }
+    );
+    assert!(matches!(
+        next_notice(&mut r).await,
+        DocNotice::FirstUseful { doc: DocId(7), .. }
+    ));
+    // A new navigation clears the old address while its URL is still unknown.
+    let mut second = first_batch();
+    for d in &mut second {
+        if let DocDelta::Reset { nav_id, .. } = d {
+            *nav_id = 2;
+        }
+    }
+    r.script.batches.send(second).await.unwrap();
+    assert_eq!(
+        next_notice(&mut r).await,
+        DocNotice::Site {
+            doc: DocId(7),
+            site: None,
+        }
+    );
+    // A late answer read for navigation 1 must not be attributed to navigation 2.
+    r.script
+        .batches
+        .send(vec![DocDelta::Hint(DocHint::RouteChanged {
+            url: Arc::from("https://old.example/stale"),
+            nav_id: 1,
+        })])
+        .await
+        .unwrap();
+    let until = tokio::time::Instant::now() + Duration::from_millis(150);
+    loop {
+        match tokio::time::timeout_at(until, r.notices.recv()).await {
+            Ok(Some(DocNotice::Site { .. })) => {
+                panic!("a stale URL was attributed to the new navigation")
+            }
+            Ok(Some(_)) => {}
+            Ok(None) | Err(_) => break,
+        }
+    }
+    // The current navigation's URL is accepted.
+    r.script
+        .batches
+        .send(vec![DocDelta::Hint(DocHint::RouteChanged {
+            url: Arc::from("https://new.example/b"),
+            nav_id: 2,
+        })])
+        .await
+        .unwrap();
+    let until = tokio::time::Instant::now() + Duration::from_secs(3);
+    let notice = loop {
+        match tokio::time::timeout_at(until, r.notices.recv()).await {
+            Ok(Some(n @ DocNotice::Site { .. })) => break n,
+            Ok(Some(_)) => {}
+            Ok(None) | Err(_) => panic!("no site notice for the current navigation"),
+        }
+    };
+    assert_eq!(
+        notice,
+        DocNotice::Site {
+            doc: DocId(7),
+            site: Some(SiteAddress {
+                origin: Arc::from("https://new.example"),
+                host: Arc::from("new.example"),
+                path: Some(Arc::from("/b")),
+            }),
+        }
+    );
 }
 
 #[tokio::test]
@@ -382,6 +558,10 @@ async fn a_task_the_source_detached_stops_when_the_document_ends() {
         shutdown: shutdown.clone(),
         counters: Arc::new(DocCounters::default()),
         repair: super::repair::RepairPolicy::NONE,
+        engine: gorca_model::WebEngine::None,
+        sensitive_app: false,
+        shell_prompt: false,
+        security: None,
         plugins: None,
     });
     docs.insert(handle.clone());
@@ -455,19 +635,57 @@ async fn a_second_repair_waits_for_the_gap_the_first_one_earned() {
 }
 
 #[tokio::test]
-async fn a_gecko_document_never_repairs() {
+async fn a_gecko_document_repairs_only_a_focus_it_still_misses_after_the_settle_period() {
     let mut r = rig_with(repair::RepairPolicy::for_engine(
         gorca_model::WebEngine::Gecko,
     ));
     r.script.batches.send(first_batch()).await.unwrap();
     next_notice(&mut r).await;
+    // The other triggers stay off: a refetch there only delays the incremental update.
     for why in [
         repair::RepairReason::LoadComplete,
-        repair::RepairReason::FocusMiss,
+        repair::RepairReason::Orphans,
+        repair::RepairReason::Young,
     ] {
         r.handle.ctl.send(DocCtl::Repair(why)).await.unwrap();
     }
-    no_seen_within(&mut r, 600).await;
+    no_seen_within(&mut r, 900).await;
+    // A focus the mirror does not know: the incremental update gets its time, then the mirror is
+    // refetched (an owner trace had rows the mirror never learned: Enter had nothing to click).
+    r.handle
+        .ctl
+        .send(DocCtl::Repair(repair::RepairReason::FocusMiss))
+        .await
+        .unwrap();
+    no_seen_within(&mut r, 400).await;
+    assert_eq!(next_seen(&mut r).await, Seen::Repair);
+    r.shutdown.cancel();
+    let _ = r.task.await;
+}
+
+#[tokio::test]
+async fn a_gecko_focus_miss_that_the_incremental_update_joined_is_not_repaired() {
+    let mut r = rig_with(repair::RepairPolicy::for_engine(
+        gorca_model::WebEngine::Gecko,
+    ));
+    r.script.batches.send(first_batch()).await.unwrap();
+    next_notice(&mut r).await;
+    // The node is in the mirror by the time the settle period is over.
+    r.handle.orphans.note_focus(nk(14));
+    r.handle
+        .ctl
+        .send(DocCtl::Repair(repair::RepairReason::FocusMiss))
+        .await
+        .unwrap();
+    no_seen_within(&mut r, 1200).await;
+    // One it still does not know is repaired.
+    r.handle.orphans.note_focus(nk(99));
+    r.handle
+        .ctl
+        .send(DocCtl::Repair(repair::RepairReason::FocusMiss))
+        .await
+        .unwrap();
+    assert_eq!(next_seen(&mut r).await, Seen::Repair);
     r.shutdown.cancel();
     let _ = r.task.await;
 }
@@ -764,6 +982,288 @@ mod fused {
         r.shutdown.cancel();
         let _ = r.task.await;
     }
+
+    #[tokio::test]
+    async fn x5_sensitive_app_documents_publish_secret_entries() {
+        let mut r = rig_full_with(super::super::repair::RepairPolicy::ALL, Some(setup()), true);
+        r.script.batches.send(batch()).await.unwrap();
+        next_notice(&mut r).await;
+        for local in [11, 12, 14] {
+            let (_, id) = r.join.get(nk(local)).expect("joined node");
+            r.handle.read.with(|d| {
+                let v = d.node(id).expect("node");
+                let e = v.data.and_then(|m| m.sem.clone()).expect("fused entry");
+                assert!(
+                    e.sem.flags.contains(gorca_model::sem::SemFlags::SECRET),
+                    "local {local} entry must carry SECRET"
+                );
+                assert!(
+                    crate::speakable::secret(d, id),
+                    "local {local} must be secret under the shared question"
+                );
+            });
+        }
+        // Synthetic text runs are secret too and their text is masked.
+        let masked = r.handle.read.with(|d| {
+            let id = d
+                .preorder()
+                .find(|id| d.node(*id).and_then(|v| v.text) == Some("hello "))
+                .expect("text node");
+            let off = d.offset_of(id).expect("offset");
+            crate::speakable::text_in(d, off, off + 5)
+        });
+        assert_eq!(masked, "\u{2022}".repeat(5));
+        r.shutdown.cancel();
+        let _ = r.task.await;
+    }
+
+    #[tokio::test]
+    async fn x5_live_denylist_reload_marks_an_open_document_and_future_nodes() {
+        let info_cell = Arc::new(arc_swap::ArcSwap::from_pointee(gorca_model::AppInfo {
+            toolkit: Arc::from("scripted"),
+            app_name: Arc::from("live-doc-app"),
+            pid: None,
+            connector_kind: gorca_model::ConnectorKind::Fake,
+            verified_shell: false,
+            dump_complete: false,
+            exe: None,
+            text_unit: gorca_model::TextUnit::Scalar,
+            text_insert_slack: 0,
+            edit_quirks: gorca_model::EditQuirks::default(),
+            page_events_settle_ms: 0,
+            web_engine: gorca_model::WebEngine::None,
+            root: None,
+            sem_tables: None,
+        }));
+        let settings = Arc::new(arc_swap::ArcSwap::from_pointee(
+            gorca_config::Settings::default(),
+        ));
+        let latch = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let security = DocSecurity {
+            settings: Arc::clone(&settings),
+            info: Arc::clone(&info_cell),
+            latch: Arc::clone(&latch),
+        };
+        let mut r = rig_with_security(
+            super::super::repair::RepairPolicy::ALL,
+            Some(setup()),
+            false,
+            Some(security),
+        );
+        r.script.batches.send(batch()).await.unwrap();
+        next_notice(&mut r).await;
+        for local in [11, 12, 14] {
+            let (_, id) = r.join.get(nk(local)).expect("joined node");
+            r.handle.read.with(|d| {
+                assert!(
+                    !crate::speakable::secret(d, id),
+                    "local {local} is visible before the reload"
+                );
+            });
+        }
+        let loaded = gorca_config::load(
+            Some("[security]\nsensitive_apps = [\"*live-doc-app*\"]\n"),
+            &gorca_config::Presets::default(),
+        );
+        assert!(loaded.file_ok, "settings must parse: {:?}", loaded.diags);
+        settings.store(Arc::new(loaded.settings));
+        r.handle.ctl.send(DocCtl::SensitiveChanged).await.unwrap();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            let all_secret = r.handle.read.with(|d| {
+                [11, 12, 14].iter().all(|local| {
+                    let Some((_, id)) = r.join.get(nk(*local)) else {
+                        return false;
+                    };
+                    crate::speakable::secret(d, id)
+                })
+            });
+            if all_secret {
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "the open document was not marked secret after the live reload"
+            );
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        let masked = r.handle.read.with(|d| {
+            let id = d
+                .preorder()
+                .find(|id| d.node(*id).and_then(|v| v.text) == Some("hello "))
+                .expect("text node");
+            let off = d.offset_of(id).expect("offset");
+            crate::speakable::text_in(d, off, off + 5)
+        });
+        assert_eq!(masked, "\u{2022}".repeat(5));
+        assert!(latch.load(Ordering::Acquire), "the shared latch stays set");
+
+        // A node that arrives after the reload carries the shared secret mark in fusion too.
+        let mut later = block(src(20, Role::Paragraph, Some(30)));
+        later.name = Some(Arc::from("later-secret"));
+        r.script
+            .batches
+            .send(vec![
+                DocDelta::Upsert(vec![later]),
+                kids(1, &[2, 20]),
+                DocDelta::Settled { batch: 2 },
+            ])
+            .await
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            let secret = r.handle.read.with(|d| {
+                d.preorder().any(|id| {
+                    d.node(id).and_then(|v| v.name) == Some("later-secret")
+                        && crate::speakable::secret(d, id)
+                })
+            });
+            if secret {
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "a node arriving after the reload must be secret"
+            );
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        r.shutdown.cancel();
+        let _ = r.task.await;
+    }
+    #[tokio::test]
+    async fn x5_live_denylist_reload_masks_an_open_document_plugin() {
+        use gorca_model::sem::{SemRole, SrcRecord};
+        let info_cell = Arc::new(arc_swap::ArcSwap::from_pointee(gorca_model::AppInfo {
+            toolkit: Arc::from("scripted"),
+            app_name: Arc::from("live-plugin-app"),
+            pid: None,
+            connector_kind: gorca_model::ConnectorKind::Fake,
+            verified_shell: false,
+            dump_complete: false,
+            exe: None,
+            text_unit: gorca_model::TextUnit::Scalar,
+            text_insert_slack: 0,
+            edit_quirks: gorca_model::EditQuirks::default(),
+            page_events_settle_ms: 0,
+            web_engine: gorca_model::WebEngine::None,
+            root: None,
+            sem_tables: None,
+        }));
+        let settings = Arc::new(arc_swap::ArcSwap::from_pointee(
+            gorca_config::Settings::default(),
+        ));
+        let latch = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let security = Some(DocSecurity {
+            settings: Arc::clone(&settings),
+            info: Arc::clone(&info_cell),
+            latch: Arc::clone(&latch),
+        });
+        let (service, jobs) = crate::plugin_port::testing::svc(false);
+        let plugins = Some(DocPluginSpec {
+            service,
+            app: Arc::from("live-plugin-app"),
+            engine: 1,
+            verified: true,
+        });
+        let mut r = rig_with_security_plugins(
+            super::super::repair::RepairPolicy::ALL,
+            Some(setup()),
+            false,
+            security,
+            plugins,
+        );
+        let with_class = |mut n: SrcNode, class: &str| {
+            let mut r2 = SrcRecord::default();
+            r2.sem.role = SemRole::Button;
+            r2.name = Some(Arc::from("AL Alice 15:00"));
+            r2.class = Some(Arc::from(class));
+            r2.known = gorca_model::sem::GroupMask::EMPTY;
+            r2.known.set(gorca_model::sem::Group::Role, true);
+            r2.known.set(gorca_model::sem::Group::Name, true);
+            n.rec = Some(Arc::new(r2));
+            n
+        };
+        let mut child = run_node(3, "Alice");
+        child.local = Some(LocalId(13));
+        let watch_doc = vec![
+            DocDelta::Reset {
+                root: SrcNodeId(1),
+                nav_id: 1,
+            },
+            DocDelta::Upsert(vec![
+                with_rec(
+                    block(src(1, Role::DocumentWeb, Some(11))),
+                    SemRole::DocumentWeb,
+                    None,
+                ),
+                with_class(src(2, Role::Button, Some(12)), "watch"),
+                child,
+            ]),
+            kids(1, &[2]),
+            kids(2, &[3]),
+            DocDelta::Settled { batch: 1 },
+        ];
+        r.script.batches.send(watch_doc).await.unwrap();
+        next_notice(&mut r).await;
+        assert_eq!(sem_name(&r, 12).as_deref(), Some("Alice!"));
+        let before_jobs = *jobs.lock().unwrap();
+        assert!(
+            before_jobs >= 1,
+            "the plugin observed the node before the reload"
+        );
+
+        let loaded = gorca_config::load(
+            Some("[security]\nsensitive_apps = [\"*live-plugin-app*\"]\n"),
+            &gorca_config::Presets::default(),
+        );
+        assert!(loaded.file_ok, "settings must parse: {:?}", loaded.diags);
+        settings.store(Arc::new(loaded.settings));
+        r.handle.ctl.send(DocCtl::SensitiveChanged).await.unwrap();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            let all_secret = r.handle.read.with(|d| {
+                [12, 13].iter().all(|local| {
+                    let Some((_, id)) = r.join.get(nk(*local)) else {
+                        return false;
+                    };
+                    crate::speakable::secret(d, id)
+                })
+            });
+            if all_secret {
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "the open document was not marked secret after the live reload"
+            );
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        assert_ne!(
+            sem_name(&r, 12).as_deref(),
+            Some("Alice!"),
+            "the plugin-derived name must be retracted by the reload"
+        );
+        // The row was masked: a later child update no longer triggers the watch.
+        let mut later = run_node(3, "Bob");
+        later.id = SrcNodeId(3);
+        r.script
+            .batches
+            .send(vec![
+                DocDelta::Upsert(vec![later]),
+                DocDelta::Settled { batch: 2 },
+            ])
+            .await
+            .unwrap();
+        tokio::time::sleep(Duration::from_millis(60)).await;
+        assert_eq!(
+            *jobs.lock().unwrap(),
+            before_jobs,
+            "the masked row's watch was invalidated"
+        );
+        assert!(latch.load(Ordering::Acquire), "the shared latch stays set");
+        r.shutdown.cancel();
+        let _ = r.task.await;
+    }
 }
 
 #[tokio::test]
@@ -805,6 +1305,54 @@ async fn a_burst_of_label_requests_never_blocks_or_drops_an_action() {
         }
     }
     assert!(got, "the Focus action was dropped behind label requests");
+    r.shutdown.cancel();
+    let _ = r.task.await;
+}
+
+/// Sends one act and returns the notices that follow it (the actor is given a moment).
+async fn act_and_collect(r: &mut Rig, node: DocNodeId, act: DocAction) -> Vec<DocNotice> {
+    r.handle.ctl.send(DocCtl::Act { node, act }).await.unwrap();
+    let mut out = Vec::new();
+    while let Ok(Some(n)) = tokio::time::timeout(Duration::from_millis(150), r.notices.recv()).await
+    {
+        out.push(n);
+    }
+    out
+}
+
+#[tokio::test]
+async fn only_a_refused_click_asks_for_the_pointer_fallback_and_it_names_the_node() {
+    let mut r = rig();
+    r.script.batches.send(first_batch()).await.unwrap();
+    next_notice(&mut r).await;
+    let (_, link) = r.join.get(nk(14)).unwrap();
+    // The source lists no action: the click is refused, and the notice carries the node.
+    *r.script.action_error.lock().unwrap() = Some(gorca_doc_source_api::SourceError::Refused);
+    let got = act_and_collect(&mut r, link, DocAction::Click).await;
+    assert!(
+        got.iter()
+            .any(|n| matches!(n, DocNotice::ActionNoAction { node, .. } if *node == link)),
+        "{got:?}"
+    );
+    // A refused Focus, and a click that failed another way, never ask for it.
+    let got = act_and_collect(&mut r, link, DocAction::Focus).await;
+    assert!(
+        !got.iter()
+            .any(|n| matches!(n, DocNotice::ActionNoAction { .. })),
+        "{got:?}"
+    );
+    for e in [
+        gorca_doc_source_api::SourceError::Timeout,
+        gorca_doc_source_api::SourceError::Gone,
+    ] {
+        *r.script.action_error.lock().unwrap() = Some(e);
+        let got = act_and_collect(&mut r, link, DocAction::Click).await;
+        assert!(
+            !got.iter()
+                .any(|n| matches!(n, DocNotice::ActionNoAction { .. })),
+            "{got:?}"
+        );
+    }
     r.shutdown.cancel();
     let _ = r.task.await;
 }
