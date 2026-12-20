@@ -59,6 +59,8 @@ gorca-present = { path = "crates/gorca-present" }
 gorca-present-ir = { path = "crates/gorca-present-ir" }
 gorca-fact-api = { path = "crates/gorca-fact-api" }
 gorca-sem-atspi = { path = "crates/gorca-sem-atspi" }
+gorca-diag = { path = "crates/gorca-diag" }
+gorca-graph = { path = "crates/gorca-graph" }
 
 # Async runtime and plumbing.
 tokio = { version = "1.53", default-features = false, features = ["rt", "rt-multi-thread", "sync", "time", "macros", "signal"] }
@@ -80,6 +82,7 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 serde = { version = "1", default-features = false }
 smallvec = "1"
 unicode-segmentation = "1"
+memchr = "2"
 bitflags = "2"
 arc-swap = "1"
 scc = "3"
@@ -109,6 +112,10 @@ wit-parser = "0.261"
 
 # Terminal policy: user-configurable prompt and password-prompt expressions (ext-vte).
 regex = { version = "1", default-features = false, features = ["std", "unicode-perl", "unicode-case"] }
+
+# Dictionaries (M13, ADR-0017): bounded multi-pattern literal matching and NFC normalisation.
+aho-corasick = { version = "1", default-features = false, features = ["std", "perf-literal"] }
+unicode-normalization = { version = "0.1", default-features = false, features = ["std"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

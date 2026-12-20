@@ -349,6 +349,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6651c9ed80effdc7db0ff72512157f901af5e3549e341e24b1dd4887d836d838"
 dependencies = [
  "find-msvc-tools",
+ "jobserver",
+ "libc",
  "shlex",
 ]
 
@@ -876,6 +878,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
+name = "filetime"
+version = "0.2.30"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e1255e7a9f1902190d4c10a75f2f7f495d3d3ce13e9ba26e6c48683a0f4dbed7"
+dependencies = [
+ "cfg-if",
+ "libc",
+]
+
+[[package]]
 name = "find-msvc-tools"
 version = "0.1.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1130,6 +1142,7 @@ name = "gorca-config"
 version = "0.0.0"
 dependencies = [
  "arc-swap",
+ "gorca-i18n",
  "thiserror",
  "toml_edit",
 ]
@@ -1192,6 +1205,7 @@ dependencies = [
  "gorca-doc-source-atspi",
  "gorca-ext-api",
  "gorca-fuse",
+ "gorca-graph",
  "gorca-i18n",
  "gorca-ingress",
  "gorca-input-api",
@@ -1203,12 +1217,14 @@ dependencies = [
  "gorca-speech",
  "gorca-testkit",
  "gorca-text",
+ "memchr",
  "scc",
  "serde_json",
  "smallvec",
  "thiserror",
  "tokio",
  "tracing",
+ "unicode-normalization",
  "unicode-segmentation",
 ]
 
@@ -1227,6 +1243,7 @@ name = "gorca-daemon"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "arc-swap",
  "ext-gnome-shell",
  "ext-vte",
  "futures-lite",
@@ -1236,11 +1253,13 @@ dependencies = [
  "gorca-core",
  "gorca-cpu",
  "gorca-dbus",
+ "gorca-diag",
  "gorca-doc-source-api",
  "gorca-doc-source-atspi",
  "gorca-ext-api",
  "gorca-ext-host",
  "gorca-fuse",
+ "gorca-graph",
  "gorca-i18n",
  "gorca-input-api",
  "gorca-input-mutter",
@@ -1258,6 +1277,7 @@ dependencies = [
  "gorca-testkit",
  "inotify",
  "rayon",
+ "rustix",
  "serde",
  "serde_json",
  "smallvec",
@@ -1265,6 +1285,7 @@ dependencies = [
  "thiserror",
  "tokio",
  "tokio-util",
+ "toml_edit",
  "tracing",
  "tracing-subscriber",
  "zbus",
@@ -1287,12 +1308,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "gorca-diag"
+version = "0.0.0"
+dependencies = [
+ "tar",
+ "zstd",
+]
+
+[[package]]
 name = "gorca-doc"
 version = "0.0.0"
 dependencies = [
  "arc-swap",
+ "gorca-graph",
  "gorca-model",
  "gorca-text",
+ "serde_json",
  "smallvec",
  "thiserror",
 ]
@@ -1358,6 +1389,7 @@ dependencies = [
  "gorca-testkit",
  "libc",
  "thiserror",
+ "tokio",
  "toml_edit",
  "tracing",
  "wasmtime",
@@ -1367,7 +1399,11 @@ dependencies = [
 name = "gorca-fact-api"
 version = "0.0.0"
 dependencies = [
+ "gorca-fuse",
  "gorca-model",
+ "gorca-rt",
+ "thiserror",
+ "tokio",
 ]
 
 [[package]]
@@ -1378,6 +1414,14 @@ dependencies = [
  "serde_json",
  "thiserror",
  "toml_edit",
+]
+
+[[package]]
+name = "gorca-graph"
+version = "0.0.0"
+dependencies = [
+ "gorca-model",
+ "serde_json",
 ]
 
 [[package]]
@@ -1451,6 +1495,7 @@ name = "gorca-mirror"
 version = "0.0.0"
 dependencies = [
  "arc-swap",
+ "gorca-graph",
  "gorca-ingress",
  "gorca-model",
  "gorca-rt",
@@ -1484,8 +1529,14 @@ version = "0.0.0"
 dependencies = [
  "bitflags",
  "getrandom",
+ "gorca-config",
+ "gorca-fact-api",
+ "gorca-i18n",
+ "gorca-input-api",
+ "gorca-model",
  "gorca-rt",
  "libc",
+ "rustix",
  "sha2",
  "tempfile",
  "thiserror",
@@ -1562,6 +1613,7 @@ dependencies = [
 name = "gorca-speech"
 version = "0.0.0"
 dependencies = [
+ "aho-corasick",
  "gorca-i18n",
  "gorca-model",
  "gorca-output-api",
@@ -1569,10 +1621,14 @@ dependencies = [
  "gorca-speech-ssip",
  "gorca-speech-voicego",
  "gorca-testkit",
+ "gorca-text",
+ "regex",
  "smallvec",
  "thiserror",
  "tokio",
+ "toml_edit",
  "tracing",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -1609,6 +1665,7 @@ dependencies = [
  "gorca-connector-api",
  "gorca-doc-source-api",
  "gorca-fact-api",
+ "gorca-i18n",
  "gorca-ingress",
  "gorca-model",
  "gorca-output-api",
@@ -1629,6 +1686,7 @@ dependencies = [
  "gorca-ext-api",
  "gorca-model",
  "smallvec",
+ "unicode-normalization",
  "unicode-segmentation",
 ]
 
@@ -1780,6 +1838,16 @@ name = "itoa"
 version = "1.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
+
+[[package]]
+name = "jobserver"
+version = "0.1.36"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a1cd2b3c7d559deea925c21c9ec750b70fccb124d77d9d66bdaad54796a61be2"
+dependencies = [
+ "getrandom",
+ "libc",
+]
 
 [[package]]
 name = "js-sys"
@@ -2026,6 +2094,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "pkg-config"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
+
+[[package]]
 name = "polling"
 version = "3.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2245,9 +2319,9 @@ checksum = "6b1e7f9a428571be2dc5bc0505c13fb6bf936822b894ec87abf8a08a4e51742d"
 
 [[package]]
 name = "rustix"
-version = "1.1.5"
+version = "1.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "891efababe418670775f199f0d233d84843c227a0949a883ce15b37c78d6629d"
+checksum = "e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa"
 dependencies = [
  "bitflags",
  "errno",
@@ -2484,6 +2558,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tar"
+version = "0.4.47"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "371538b942cd836601a670383ddda29bd103594ebfeec5b0aa66e3de8365287c"
+dependencies = [
+ "filetime",
+ "libc",
+ "xattr",
+]
+
+[[package]]
 name = "target-lexicon"
 version = "0.13.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2549,6 +2634,12 @@ dependencies = [
  "serde",
  "serde_json",
 ]
+
+[[package]]
+name = "tinyvec"
+version = "1.13.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
 name = "tokio"
@@ -2717,6 +2808,15 @@ name = "unicode-ident"
 version = "1.0.26"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d245f478577f809a851594d02313b640fb437e0bb33866753cff937863096954"
+
+[[package]]
+name = "unicode-normalization"
+version = "0.1.26"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
+dependencies = [
+ "tinyvec",
+]
 
 [[package]]
 name = "unicode-segmentation"
@@ -3366,6 +3466,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "xattr"
+version = "1.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "963d6fab92d5504b971dc8bd90ca743c2575e590bc8071ea5bc571598667ae08"
+dependencies = [
+ "libc",
+ "rustix",
+]
+
+[[package]]
 name = "xtask"
 version = "0.0.0"
 dependencies = [
@@ -3506,6 +3616,34 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
+
+[[package]]
+name = "zstd"
+version = "0.13.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b04655dc7bf4abd8ebe23dac6bef20fceea52a29ad19e37a4101b3951d7e8b45"
+dependencies = [
+ "zstd-safe",
+]
+
+[[package]]
+name = "zstd-safe"
+version = "7.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "df2575690b2a3eccad509fe7898cdde32a5afca06a06449ff4dcfb318c7b7281"
+dependencies = [
+ "zstd-sys",
+]
+
+[[package]]
+name = "zstd-sys"
+version = "2.2.0+zstd.1.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c3f4089cda6dda4dc43c43dd9f8964140064fd2f752f3da46c3a483c3c175160"
+dependencies = [
+ "cc",
+ "pkg-config",
+]
 
 [[package]]
 name = "zvariant"
