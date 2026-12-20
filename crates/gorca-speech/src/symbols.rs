@@ -1,19 +1,66 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Symbol tables per language (ADR-0007 VB-1/VB-2), modelled on NVDA's `symbols.dic`.
+//! Symbol tables per language (ADR-0007 VB-1/VB-2, ADR-0017 section 2.5).
 //!
 //! A table maps a symbol to a spoken name, the lowest punctuation level at which the name is
-//! spoken, and a preserve rule (keep the mark in the text so the server still pauses). The
-//! tables are data files embedded at build time (`data/symbols-<lang>.dic`); the English table
-//! is the base of every language, so a symbol a language does not list is named in English.
+//! spoken, and a preserve rule (keep the mark in the text so the server still pauses). Tables are
+//! built per normalized BCP-47 tag with the fallback chain `[tag, prefixes..., en]`, and each tag
+//! overlays the shipped, extension and user layers in that order (SY-2/SY-3).
 
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
+
+use smallvec::SmallVec;
 
 const EN_DIC: &str = include_str!("../data/symbols-en.dic");
 const RU_DIC: &str = include_str!("../data/symbols-ru.dic");
 
-/// A language with its own symbol table and message catalog (defined by `gorca-i18n`).
+/// The language with a message catalog (defined by `gorca-i18n`).
 pub use gorca_i18n::Lang;
+
+/// A speech language: its normalized BCP-47 tag and the catalog used for UI words. Catalog
+/// language is English for tags without a catalog (SY-1).
+#[derive(Clone, Debug, Eq, PartialEq, Hash)]
+pub struct SpeechLang {
+    pub tag: Arc<str>,
+    pub catalog: Lang,
+}
+
+impl Default for SpeechLang {
+    fn default() -> Self {
+        Self::from(Lang::En)
+    }
+}
+
+impl From<Lang> for SpeechLang {
+    fn from(lang: Lang) -> Self {
+        Self {
+            tag: Arc::from(lang.code()),
+            catalog: lang,
+        }
+    }
+}
+
+impl SpeechLang {
+    /// Normalize a BCP-47 tag; malformed or empty tags fall back to `en`.
+    pub fn from_tag(tag: &str) -> Self {
+        let norm = crate::lang::normalize_tag(tag).unwrap_or_else(|| Arc::from("en"));
+        let catalog = Lang::from_code(&norm);
+        Self { tag: norm, catalog }
+    }
+
+    /// Like [`Self::from_tag`] but accepts locale-ish codes (`ru_RU.UTF-8`) by reducing them
+    /// through `gorca_i18n::Lang` when they are not valid BCP-47 tags.
+    pub fn from_code(code: &str) -> Self {
+        match crate::lang::normalize_tag(code) {
+            Some(_) => Self::from_tag(code),
+            None => Self::from(Lang::from_code(code)),
+        }
+    }
+
+    pub fn code(&self) -> &str {
+        &self.tag
+    }
+}
 
 /// The level at which a symbol is spoken by name. `Char` is spoken only when one character is
 /// read; `None` is spoken at every level.
@@ -87,114 +134,65 @@ pub struct Table {
     /// Multi-character symbols (`...`), longest first.
     multi: Vec<(Box<str>, Sym)>,
     rules: HashMap<usize, Sym>,
-    /// The language of the table: its UI words (blank, object, cap, level names) come from the
-    /// message catalog of the same language.
-    lang: Lang,
+    /// The catalog language for the UI words (blank, object, cap, level names).
+    catalog: Lang,
 }
 
 fn rule_index(r: Rule) -> usize {
     RULES.iter().position(|(_, x)| *x == r).unwrap_or(0)
 }
 
-impl Table {
-    /// Overlay the lines of `src` onto the table. Lines that do not parse are skipped; a test
-    /// proves the embedded files have none.
-    fn overlay(&mut self, src: &str) -> usize {
-        let mut bad = 0;
-        for line in src.lines() {
-            if line.is_empty() || line.starts_with('#') {
-                continue;
-            }
-            if self.line(line).is_none() {
-                bad += 1;
-            }
-        }
-        bad
-    }
+#[derive(Clone, Debug)]
+pub(crate) enum SymEntry {
+    Simple(char, Sym),
+    Multi(Box<str>, Sym),
+    Rule(usize, Sym),
+}
 
-    fn line(&mut self, line: &str) -> Option<()> {
-        let mut f = line.split('\t');
-        let key = f.next()?;
-        let name = f.next()?;
-        if let Some(id) = key.strip_prefix('@') {
-            let (_, rule) = RULES.iter().find(|(n, _)| *n == id)?;
-            let sym = Self::sym(name, f.next(), f.next())?;
-            self.rules.insert(rule_index(*rule), sym);
-            return Some(());
-        }
-        let sym = Self::sym(name, f.next(), f.next())?;
-        if let Some(hex) = key.strip_prefix("U+") {
-            let c = char::from_u32(u32::from_str_radix(hex, 16).ok()?)?;
-            self.simple.insert(c, sym);
-        } else {
-            let mut it = key.chars();
-            let c = it.next()?;
-            if it.next().is_none() {
+impl Table {
+    fn apply_entry(&mut self, entry: SymEntry) {
+        match entry {
+            SymEntry::Simple(c, sym) => {
                 self.simple.insert(c, sym);
-            } else {
-                self.multi.retain(|(k, _)| **k != *key);
-                self.multi.push((key.into(), sym));
+            }
+            SymEntry::Multi(key, sym) => {
+                self.multi.retain(|(k, _)| *k != key);
+                self.multi.push((key, sym));
                 self.multi.sort_by_key(|(k, _)| std::cmp::Reverse(k.len()));
             }
-        }
-        Some(())
-    }
-
-    fn sym(name: &str, level: Option<&str>, preserve: Option<&str>) -> Option<Sym> {
-        let level = match level {
-            Some(l) => Level::parse(l)?,
-            None => Level::All,
-        };
-        let preserve = match preserve {
-            None | Some("never") => Preserve::Never,
-            Some("always") => Preserve::Always,
-            Some("norep") => Preserve::Norep,
-            Some(_) => return None,
-        };
-        Some(Sym {
-            name: name.into(),
-            level,
-            preserve,
-        })
-    }
-
-    fn build(lang: Lang) -> Self {
-        let mut t = Table {
-            lang,
-            ..Table::default()
-        };
-        t.overlay(EN_DIC);
-        if lang == Lang::Ru {
-            t.overlay(RU_DIC);
-        }
-        t
-    }
-
-    /// The table of `lang`, built once.
-    pub fn of(lang: Lang) -> &'static Table {
-        static EN: OnceLock<Table> = OnceLock::new();
-        static RU: OnceLock<Table> = OnceLock::new();
-        match lang {
-            Lang::En => EN.get_or_init(|| Table::build(Lang::En)),
-            Lang::Ru => RU.get_or_init(|| Table::build(Lang::Ru)),
+            SymEntry::Rule(idx, sym) => {
+                self.rules.insert(idx, sym);
+            }
         }
     }
 
-    /// The language of the table.
+    /// Overlay the lines of `src` onto the table (used by the embedded-table test); returns the
+    /// number of diagnostics.
+    #[cfg(test)]
+    fn overlay(&mut self, src: &str) -> usize {
+        let mut diags = Vec::new();
+        let (entries, _) = parse_layer(src, "test", &mut diags);
+        for entry in entries {
+            self.apply_entry(entry);
+        }
+        diags.len()
+    }
+
+    /// The catalog language of the table.
     pub fn lang(&self) -> Lang {
-        self.lang
+        self.catalog
     }
 
     pub fn blank(&self) -> &'static str {
-        gorca_i18n::t_in(self.lang, gorca_i18n::MsgId::WordBlank)
+        gorca_i18n::t_in(self.catalog, gorca_i18n::MsgId::WordBlank)
     }
 
     pub fn object(&self) -> &'static str {
-        gorca_i18n::t_in(self.lang, gorca_i18n::MsgId::WordObject)
+        gorca_i18n::t_in(self.catalog, gorca_i18n::MsgId::WordObject)
     }
 
     pub fn cap(&self) -> &'static str {
-        gorca_i18n::t_in(self.lang, gorca_i18n::MsgId::WordCap)
+        gorca_i18n::t_in(self.catalog, gorca_i18n::MsgId::WordCap)
     }
 
     /// The spoken name of a punctuation level (rank 0 `none` to 3 `all`).
@@ -206,7 +204,7 @@ impl Table {
             2 => M::LevelMost,
             _ => M::LevelAll,
         };
-        gorca_i18n::t_in(self.lang, id)
+        gorca_i18n::t_in(self.catalog, id)
     }
 
     /// What is said when the level changes to `rank`, in full or as the bare level name.
@@ -216,7 +214,7 @@ impl Table {
             name.to_owned()
         } else {
             gorca_i18n::tf_in(
-                self.lang,
+                self.catalog,
                 gorca_i18n::MsgId::WordConfirm,
                 &[("level", name.into())],
             )
@@ -229,6 +227,11 @@ impl Table {
             .get(&c)
             .map(|s| &*s.name)
             .filter(|n| !n.is_empty())
+    }
+
+    /// The table of a language (built-in shipped tables and no user/extension layers).
+    pub fn of(lang: Lang) -> &'static Table {
+        builtin_tables().table_for(lang.code())
     }
 
     /// Replace the symbols of running text by `rank` (0 none, 1 some, 2 most, 3 all), with
@@ -387,9 +390,497 @@ fn collapse(s: &str) -> String {
     out
 }
 
+/// One symbol table layer: a tag, its tab-format text and a file label for diagnostics.
+/// `extension` names the extension that contributes an extension layer (SY-2); it is `None`
+/// for shipped and user layers and for unattributed extension layers in direct tests.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SymbolLayer {
+    pub tag: String,
+    pub text: String,
+    pub file: String,
+    pub extension: Option<Arc<str>>,
+}
+
+impl SymbolLayer {
+    pub fn new(tag: &str, text: impl Into<String>, file: impl Into<String>) -> Self {
+        Self {
+            tag: tag.to_owned(),
+            text: text.into(),
+            file: file.into(),
+            extension: None,
+        }
+    }
+
+    /// The extension this layer belongs to (needed for focused-app S2 filtering).
+    #[must_use]
+    pub fn with_extension(mut self, extension: impl Into<Arc<str>>) -> Self {
+        self.extension = Some(extension.into());
+        self
+    }
+}
+
+/// The layers to overlay on the shipped tables: S2 extensions and S3 users (SY-2). `shipped`
+/// is reserved for extra shipped layers; the embedded en/ru tables are always included.
+#[derive(Clone, Debug, Default)]
+pub struct SymbolLayers {
+    pub shipped: Vec<SymbolLayer>,
+    pub extensions: Vec<SymbolLayer>,
+    pub users: Vec<SymbolLayer>,
+}
+
+impl SymbolLayers {
+    /// The embedded shipped tables as explicit layers (for inspection and tests).
+    pub fn shipped_only() -> Self {
+        let mut layers = Self::default();
+        layers
+            .shipped
+            .push(SymbolLayer::new("en", EN_DIC, "shipped:en"));
+        layers
+            .shipped
+            .push(SymbolLayer::new("ru", RU_DIC, "shipped:ru"));
+        layers
+    }
+
+    #[must_use]
+    pub fn with_extension(mut self, layer: SymbolLayer) -> Self {
+        self.extensions.push(layer);
+        self
+    }
+
+    #[must_use]
+    pub fn with_user(mut self, layer: SymbolLayer) -> Self {
+        self.users.push(layer);
+        self
+    }
+}
+
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub enum SymDiagKind {
+    Syntax,
+    UnknownRule,
+    IgnoredRule,
+    BadTag,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SymbolDiag {
+    pub file: String,
+    pub line: Option<usize>,
+    pub kind: SymDiagKind,
+    pub message: String,
+}
+
+impl SymbolDiag {
+    fn new(file: &str, line: usize, kind: SymDiagKind, message: impl Into<String>) -> Self {
+        Self {
+            file: file.to_owned(),
+            line: Some(line),
+            kind,
+            message: message.into(),
+        }
+    }
+}
+
+/// All symbol tables built from a set of layers (immutable after build). The parsed source
+/// layers are kept so a scoped table (safe mode, or the focused app's extensions) is built
+/// without reparsing the files (ADR-0017 SY-2, SY-5).
+#[derive(Debug)]
+pub struct SymbolTables {
+    tables: HashMap<String, Table>,
+    diagnostics: Vec<SymbolDiag>,
+    unknown_rules: usize,
+    sources: Arc<SymbolSources>,
+}
+
+impl Default for SymbolTables {
+    fn default() -> Self {
+        Self::build(&SymbolLayers::default())
+    }
+}
+
+/// The SY-3 chain from least to most specific: `ru-ru` -> `[en, ru, ru-ru]`.
+pub fn fallback_chain(tag: &str) -> Vec<String> {
+    let mut chain = Vec::new();
+    let mut cur = tag;
+    loop {
+        chain.push(cur.to_owned());
+        match cur.rfind('-') {
+            Some(i) => cur = &cur[..i],
+            None => break,
+        }
+    }
+    if !chain.iter().any(|t| t == "en") {
+        chain.push("en".to_owned());
+    }
+    chain.reverse();
+    chain
+}
+
+type Frag = SmallVec<[SymEntry; 8]>;
+
+/// One layer parsed into its tag's fragment and its own diagnostics.
+#[derive(Debug)]
+struct ParsedLayer {
+    tag: Option<String>,
+    frag: Frag,
+    diags: Vec<SymbolDiag>,
+    unknown: usize,
+    extension: Option<Arc<str>>,
+}
+
+/// Every parsed layer of a snapshot, by source (lowest to highest).
+#[derive(Debug, Default)]
+struct SymbolSources {
+    shipped: Vec<ParsedLayer>,
+    extensions: Vec<ParsedLayer>,
+    users: Vec<ParsedLayer>,
+}
+
+impl SymbolSources {
+    fn from_layers(layers: &SymbolLayers) -> Self {
+        let mut sources = Self::default();
+        sources.shipped.push(parse_layer_owned(&SymbolLayer::new(
+            "en",
+            EN_DIC,
+            "shipped:en",
+        )));
+        sources.shipped.push(parse_layer_owned(&SymbolLayer::new(
+            "ru",
+            RU_DIC,
+            "shipped:ru",
+        )));
+        sources
+            .shipped
+            .extend(layers.shipped.iter().map(parse_layer_owned));
+        sources
+            .extensions
+            .extend(layers.extensions.iter().map(parse_layer_owned));
+        sources
+            .users
+            .extend(layers.users.iter().map(parse_layer_owned));
+        sources
+    }
+}
+
+struct TagFrags {
+    shipped: Vec<Frag>,
+    extensions: Vec<Frag>,
+    users: Vec<Frag>,
+}
+
+impl TagFrags {
+    fn new() -> Self {
+        Self {
+            shipped: Vec::new(),
+            extensions: Vec::new(),
+            users: Vec::new(),
+        }
+    }
+}
+
+fn parse_layer_owned(layer: &SymbolLayer) -> ParsedLayer {
+    let mut diags = Vec::new();
+    let Some(norm) = crate::lang::normalize_tag(&layer.tag) else {
+        diags.push(SymbolDiag {
+            file: layer.file.clone(),
+            line: None,
+            kind: SymDiagKind::BadTag,
+            message: format!("bad_tag:{}", layer.tag),
+        });
+        return ParsedLayer {
+            tag: None,
+            frag: Frag::new(),
+            diags,
+            unknown: 0,
+            extension: layer.extension.clone(),
+        };
+    };
+    let file = if layer.file.is_empty() {
+        norm.as_ref()
+    } else {
+        layer.file.as_str()
+    };
+    let (frag, unknown) = parse_layer(&layer.text, file, &mut diags);
+    ParsedLayer {
+        tag: Some(norm.to_string()),
+        frag,
+        diags,
+        unknown,
+        extension: layer.extension.clone(),
+    }
+}
+
+fn parse_layer(text: &str, file: &str, diags: &mut Vec<SymbolDiag>) -> (Frag, usize) {
+    let mut frag: Frag = SmallVec::new();
+    let mut unknown = 0usize;
+    for (idx, raw) in text.split('\n').enumerate() {
+        let line_no = idx + 1;
+        let line = raw.trim_end_matches('\r');
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        if trimmed == "symbols:" || trimmed == "complexSymbols:" {
+            continue;
+        }
+        let mut fields = line.split('\t');
+        let Some(key) = fields.next() else {
+            diags.push(SymbolDiag::new(
+                file,
+                line_no,
+                SymDiagKind::Syntax,
+                "bad_line",
+            ));
+            continue;
+        };
+        if let Some(id) = key.strip_prefix('@') {
+            if id.starts_with("word.") || id.starts_with("level.") {
+                diags.push(SymbolDiag::new(
+                    file,
+                    line_no,
+                    SymDiagKind::IgnoredRule,
+                    format!("ignored_rule:{id}"),
+                ));
+                continue;
+            }
+            let Some((_, rule)) = RULES.iter().find(|(name, _)| *name == id) else {
+                unknown += 1;
+                diags.push(SymbolDiag::new(
+                    file,
+                    line_no,
+                    SymDiagKind::UnknownRule,
+                    format!("unknown_rule:{id}"),
+                ));
+                continue;
+            };
+            let Some(name) = fields.next() else {
+                diags.push(SymbolDiag::new(
+                    file,
+                    line_no,
+                    SymDiagKind::Syntax,
+                    "bad_rule",
+                ));
+                continue;
+            };
+            let Some(sym) = sym_from(name, fields.next(), fields.next()) else {
+                diags.push(SymbolDiag::new(
+                    file,
+                    line_no,
+                    SymDiagKind::Syntax,
+                    "bad_rule",
+                ));
+                continue;
+            };
+            frag.push(SymEntry::Rule(rule_index(*rule), sym));
+            continue;
+        }
+        let Some(name) = fields.next() else {
+            diags.push(SymbolDiag::new(
+                file,
+                line_no,
+                SymDiagKind::Syntax,
+                "bad_line",
+            ));
+            continue;
+        };
+        let Some(sym) = sym_from(name, fields.next(), fields.next()) else {
+            diags.push(SymbolDiag::new(
+                file,
+                line_no,
+                SymDiagKind::Syntax,
+                "bad_symbol",
+            ));
+            continue;
+        };
+        if let Some(hex) = key.strip_prefix("U+") {
+            let Some(c) = u32::from_str_radix(hex, 16).ok().and_then(char::from_u32) else {
+                diags.push(SymbolDiag::new(
+                    file,
+                    line_no,
+                    SymDiagKind::Syntax,
+                    "bad_codepoint",
+                ));
+                continue;
+            };
+            frag.push(SymEntry::Simple(c, sym));
+        } else {
+            let mut it = key.chars();
+            match (it.next(), it.next()) {
+                (Some(c), None) => frag.push(SymEntry::Simple(c, sym)),
+                (Some(_), Some(_)) => frag.push(SymEntry::Multi(key.into(), sym)),
+                (None, _) => {
+                    diags.push(SymbolDiag::new(
+                        file,
+                        line_no,
+                        SymDiagKind::Syntax,
+                        "empty_key",
+                    ));
+                }
+            }
+        }
+    }
+    (frag, unknown)
+}
+
+fn sym_from(name: &str, level: Option<&str>, preserve: Option<&str>) -> Option<Sym> {
+    let level = match level {
+        Some(l) => Level::parse(l)?,
+        None => Level::All,
+    };
+    let preserve = match preserve {
+        None | Some("never") => Preserve::Never,
+        Some("always") => Preserve::Always,
+        Some("norep") => Preserve::Norep,
+        Some(_) => return None,
+    };
+    Some(Sym {
+        name: name.into(),
+        level,
+        preserve,
+    })
+}
+
+/// The shipped-only tables, built once (for paths without a `TextRuntime`).
+pub(crate) fn builtin_tables() -> &'static SymbolTables {
+    static BUILTIN: OnceLock<SymbolTables> = OnceLock::new();
+    BUILTIN.get_or_init(|| SymbolTables::build(&SymbolLayers::default()))
+}
+
+fn build_tables(
+    sources: &Arc<SymbolSources>,
+    extensions: Option<&[Arc<str>]>,
+    include_users: bool,
+) -> SymbolTables {
+    let mut diags: Vec<SymbolDiag> = Vec::new();
+    let mut unknown_rules = 0usize;
+    let mut by_tag: HashMap<String, TagFrags> = HashMap::new();
+
+    let mut add_layer = |layer: &ParsedLayer, slot: fn(&mut TagFrags) -> &mut Vec<Frag>| {
+        diags.extend(layer.diags.iter().cloned());
+        unknown_rules += layer.unknown;
+        if let Some(tag) = &layer.tag {
+            slot(by_tag.entry(tag.clone()).or_insert_with(TagFrags::new)).push(layer.frag.clone());
+        }
+    };
+
+    for layer in &sources.shipped {
+        add_layer(layer, |f| &mut f.shipped);
+    }
+    match extensions {
+        None => {
+            for layer in &sources.extensions {
+                add_layer(layer, |f| &mut f.extensions);
+            }
+        }
+        Some(ids) => {
+            for id in ids {
+                for layer in &sources.extensions {
+                    if layer.extension.as_deref() == Some(id.as_ref()) {
+                        add_layer(layer, |f| &mut f.extensions);
+                    }
+                }
+            }
+        }
+    }
+    if include_users {
+        for layer in &sources.users {
+            add_layer(layer, |f| &mut f.users);
+        }
+    }
+
+    let mut tags: Vec<String> = by_tag.keys().cloned().collect();
+    if !by_tag.contains_key("en") {
+        tags.push("en".to_owned());
+    }
+    let mut tables = HashMap::with_capacity(tags.len());
+    for tag in tags {
+        let chain = fallback_chain(&tag);
+        let mut table = Table {
+            catalog: Lang::from_code(&tag),
+            ..Table::default()
+        };
+        for step in &chain {
+            let Some(frags) = by_tag.get(step) else {
+                continue;
+            };
+            for frag in frags
+                .shipped
+                .iter()
+                .chain(frags.extensions.iter())
+                .chain(frags.users.iter())
+            {
+                for entry in frag {
+                    table.apply_entry(entry.clone());
+                }
+            }
+        }
+        tables.insert(tag, table);
+    }
+    SymbolTables {
+        tables,
+        diagnostics: diags,
+        unknown_rules,
+        sources: Arc::clone(sources),
+    }
+}
+
+impl SymbolTables {
+    /// Build the full tables of every layer (the snapshot's diagnostics and CLI checks).
+    pub fn build(layers: &SymbolLayers) -> Self {
+        let sources = Arc::new(SymbolSources::from_layers(layers));
+        build_tables(&sources, None, true)
+    }
+
+    /// Build the tables of one scope (ADR-0017 SY-2, DL-4): safe mode keeps the shipped symbol
+    /// tables only; otherwise the user layer and the focused app's matching enabled extension
+    /// layers (in `scope.extensions` order) apply over them.
+    #[must_use]
+    pub fn select(&self, scope: &crate::pipeline::DictScope) -> Self {
+        if scope.safe_mode {
+            build_tables(&self.sources, Some(&[]), false)
+        } else {
+            build_tables(&self.sources, Some(&scope.extensions), true)
+        }
+    }
+
+    /// The effective table for a run tag: its own table when it has layers, otherwise the
+    /// longest fallback prefix that does, else English.
+    pub fn table_for<'a>(&'a self, tag: &str) -> &'a Table {
+        let Some(norm) = crate::lang::normalize_tag(tag) else {
+            return self.english();
+        };
+        let mut cur: &str = &norm;
+        loop {
+            if let Some(table) = self.tables.get(cur) {
+                return table;
+            }
+            match cur.rfind('-') {
+                Some(i) => cur = &cur[..i],
+                None => return self.english(),
+            }
+        }
+    }
+
+    fn english(&self) -> &Table {
+        static EMPTY: OnceLock<Table> = OnceLock::new();
+        self.tables
+            .get("en")
+            .unwrap_or_else(|| EMPTY.get_or_init(Table::default))
+    }
+
+    pub fn diagnostics(&self) -> &[SymbolDiag] {
+        &self.diagnostics
+    }
+
+    pub fn unknown_rule_count(&self) -> usize {
+        self.unknown_rules
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fmt::Write as _;
 
     #[test]
     fn embedded_tables_parse_without_a_bad_line() {
@@ -427,9 +918,313 @@ mod tests {
     fn russian_names_come_from_the_russian_table() {
         let ru = Table::of(Lang::Ru);
         assert_eq!(ru.char_name('?'), Some("вопросительный знак"));
-        assert_eq!(ru.char_name('\u{20bd}'), Some("рубль"));
+        assert_eq!(ru.char_name('₽'), Some("рубль"));
         assert_eq!(ru.char_name('#'), Some("решётка"));
         assert_eq!(Table::of(Lang::En).char_name('#'), Some("number"));
         assert_eq!(Table::of(Lang::En).char_name('@'), Some("at"));
+    }
+
+    fn user(tag: &str, text: &str) -> SymbolLayer {
+        SymbolLayer::new(tag, text, format!("user-{tag}.dic"))
+    }
+
+    #[test]
+    fn shipped_tables_build_without_diagnostics() {
+        let t = SymbolTables::build(&SymbolLayers::default());
+        assert!(t.diagnostics().is_empty(), "{:?}", t.diagnostics());
+        assert_eq!(t.unknown_rule_count(), 0);
+        assert_eq!(t.table_for("en").char_name('#'), Some("number"));
+        assert_eq!(t.table_for("ru").char_name('#'), Some("решётка"));
+        assert_eq!(t.table_for("ru-RU").lang(), Lang::Ru);
+    }
+
+    #[test]
+    fn symbol_layers_are_scoped_by_extension_safe_mode_and_dictionaries_toggle() {
+        use crate::pipeline::DictScope;
+        let ext_a = SymbolLayer::new(
+            "en",
+            "!\text-a-bang\tall\tnever\n%\text-a-pct\tall\tnever\n",
+            "ext-a.dic",
+        )
+        .with_extension("ext-a");
+        let ext_b = SymbolLayer::new(
+            "en",
+            "?\text-b-q\tall\tnever\n%\text-b-pct\tall\tnever\n",
+            "ext-b.dic",
+        )
+        .with_extension("ext-b");
+        let layers = SymbolLayers::default()
+            .with_extension(ext_a)
+            .with_extension(ext_b)
+            .with_user(user("en", "~\tuser-tilde\tall\tnever\n"));
+        let tables = SymbolTables::build(&layers);
+        let scope = |ids: &[&str], safe: bool, enabled: bool| DictScope {
+            extensions: ids.iter().map(|id| Arc::from(*id)).collect(),
+            safe_mode: safe,
+            enabled,
+            ..DictScope::default()
+        };
+        let selected =
+            |ids: &[&str], safe: bool, enabled: bool| tables.select(&scope(ids, safe, enabled));
+
+        // S2: only the focused app's enabled extensions apply; the user layer still does.
+        let a = selected(&["ext-a"], false, true);
+        assert_eq!(a.table_for("en").process("!", 3), "ext-a-bang");
+        assert_eq!(a.table_for("en").char_name('?'), Some("question"));
+        assert_eq!(a.table_for("en").process("~", 3), "user-tilde");
+
+        let b = selected(&["ext-b"], false, true);
+        assert_eq!(b.table_for("en").process("?", 3), "ext-b-q");
+        assert_eq!(b.table_for("en").char_name('!'), Some("bang"));
+        assert_eq!(b.table_for("en").process("~", 3), "user-tilde");
+
+        let none = selected(&[], false, true);
+        assert_eq!(none.table_for("en").char_name('!'), Some("bang"));
+        assert_eq!(none.table_for("en").char_name('?'), Some("question"));
+        assert_eq!(none.table_for("en").process("~", 3), "user-tilde");
+
+        // Extension order follows the scope list (last matching layer wins).
+        let both = selected(&["ext-a", "ext-b"], false, true);
+        assert_eq!(both.table_for("en").process("%", 3), "ext-b-pct");
+        let rev = selected(&["ext-b", "ext-a"], false, true);
+        assert_eq!(rev.table_for("en").process("%", 3), "ext-a-pct");
+
+        // Safe mode: shipped symbol tables only, no extension or user overlay.
+        let safe = selected(&["ext-a"], true, true);
+        assert_eq!(safe.table_for("en").char_name('!'), Some("bang"));
+        assert_eq!(safe.table_for("en").char_name('~'), Some("tilde"));
+
+        // `speech.dictionaries = false` is not safe mode (DL-4): user and matching
+        // extension symbol layers remain, only dictionaries are off.
+        let dicts_off = selected(&["ext-a"], false, false);
+        assert_eq!(dicts_off.table_for("en").process("!", 3), "ext-a-bang");
+        assert_eq!(dicts_off.table_for("en").process("~", 3), "user-tilde");
+    }
+
+    #[test]
+    fn extension_and_user_layers_override_shipped_within_a_tag() {
+        let layers = SymbolLayers::default()
+            .with_extension(SymbolLayer::new("ru", "!\tэкст\tall\tnever\n", "ext.dic"))
+            .with_user(user("ru", "!\tюзер\tall\tnever\n"));
+        let tables = SymbolTables::build(&layers);
+        let ru = tables.table_for("ru");
+        assert_eq!(ru.char_name('!'), Some("юзер"));
+        assert_eq!(ru.process("!", 3), "юзер");
+        // A symbol the higher layers do not mention still comes from the shipped table.
+        assert_eq!(ru.char_name('?'), Some("вопросительный знак"));
+        // Level and preserve are replaced with the whole rule.
+        let layers =
+            SymbolLayers::default().with_user(user("en", "@decimal.point\tpoint\tall\tnever\n"));
+        let tables = SymbolTables::build(&layers);
+        let en = tables.table_for("en");
+        assert_eq!(en.process("3.14", 3), "3 point 14");
+        assert_eq!(en.process("3.14", 0), "3 14");
+    }
+
+    #[test]
+    fn fallback_chain_orders_least_to_most_specific() {
+        assert_eq!(fallback_chain("ru"), vec!["en", "ru"]);
+        assert_eq!(fallback_chain("ru-ru"), vec!["en", "ru", "ru-ru"]);
+        assert_eq!(fallback_chain("en-us"), vec!["en", "en-us"]);
+        assert_eq!(fallback_chain("en"), vec!["en"]);
+        assert_eq!(
+            fallback_chain("zh-hans-cn"),
+            vec!["en", "zh", "zh-hans", "zh-hans-cn"]
+        );
+
+        // A more specific language's shipped table beats a less specific language's user file.
+        let mut layers = SymbolLayers::default();
+        layers.shipped.push(SymbolLayer::new(
+            "ru-ru",
+            "!\tшип-руру\tall\tnever\n",
+            "shipped:ru-ru",
+        ));
+        layers.users.push(user("ru", "!\tюзер-ру\tall\tnever\n"));
+        let tables = SymbolTables::build(&layers);
+        assert_eq!(tables.table_for("ru").char_name('!'), Some("юзер-ру"));
+        assert_eq!(tables.table_for("ru-ru").char_name('!'), Some("шип-руру"));
+        // Unknown subtag falls back to the nearest ancestor that has layers.
+        assert_eq!(
+            tables.table_for("ru-ru-alt").char_name('!'),
+            Some("шип-руру")
+        );
+    }
+
+    #[test]
+    fn unknown_tags_merge_english_with_their_own_files() {
+        let layers = SymbolLayers::default().with_user(user("de", "!\tde-bang\tall\tnever\n"));
+        let tables = SymbolTables::build(&layers);
+        let de = tables.table_for("de");
+        assert_eq!(de.char_name('!'), Some("de-bang"));
+        assert_eq!(de.char_name('#'), Some("number"));
+        assert_eq!(de.lang(), Lang::En);
+        assert_eq!(tables.table_for("de-de").char_name('!'), Some("de-bang"));
+        assert_eq!(tables.table_for("xx").char_name('#'), Some("number"));
+        assert_eq!(
+            tables.table_for("not a tag!").char_name('#'),
+            Some("number")
+        );
+    }
+
+    #[test]
+    fn user_ru_ru_layer_sits_on_top_of_ru() {
+        let layers = SymbolLayers::default()
+            .with_user(user("ru", "?\tвопрос-ру\tall\tnever\n"))
+            .with_user(user("ru-ru", "?\tвопрос-руру\tall\tnever\n"));
+        let tables = SymbolTables::build(&layers);
+        assert_eq!(tables.table_for("ru").char_name('?'), Some("вопрос-ру"));
+        assert_eq!(
+            tables.table_for("ru-ru").char_name('?'),
+            Some("вопрос-руру")
+        );
+    }
+
+    #[test]
+    fn complex_rules_can_be_overridden_and_nvda_rows_are_diagnosed() {
+        let text = "\
+symbols:
+# comment
+@sentence.dot\tperiod\tall\talways
+@word.blank\tignored
+@level.all\tignored
+@unknown.rule\tx
+U+0021\texclaim\tall\tnever
+...\tellipsis3\tall\talways
+split-without-tab
+bad-preserve\ty\tall\tbogus
+ok\tgood\tmost\tnorep
+";
+        let layers = SymbolLayers::default().with_user(SymbolLayer::new("en", text, "nvda.dic"));
+        let tables = SymbolTables::build(&layers);
+        let en = tables.table_for("en");
+        assert_eq!(en.process("Hi.", 3), "Hi period.");
+        assert_eq!(en.char_name('!'), Some("exclaim"));
+        assert_eq!(en.process("a...b", 3), "a ellipsis3...b");
+        assert_eq!(en.char_name('o'), None);
+        assert_eq!(en.process("ok", 2), "good");
+        assert_eq!(en.process("ok", 0), "ok");
+        assert_eq!(tables.unknown_rule_count(), 1);
+        let kinds: Vec<SymDiagKind> = tables.diagnostics().iter().map(|d| d.kind).collect();
+        assert!(kinds.contains(&SymDiagKind::IgnoredRule));
+        assert!(kinds.contains(&SymDiagKind::UnknownRule));
+        assert!(kinds.contains(&SymDiagKind::Syntax));
+        // Line numbers are one-based and point at the offending line.
+        let ignored = tables
+            .diagnostics()
+            .iter()
+            .find(|d| d.kind == SymDiagKind::IgnoredRule)
+            .unwrap();
+        assert_eq!(ignored.file, "nvda.dic");
+        assert!(ignored.line.unwrap() >= 3);
+    }
+
+    #[test]
+    fn bad_tag_layers_are_reported_and_skipped() {
+        let layers = SymbolLayers::default().with_user(SymbolLayer::new(
+            "bad tag!",
+            "!\tx\tall\tnever\n",
+            "bad.dic",
+        ));
+        let tables = SymbolTables::build(&layers);
+        assert!(
+            tables
+                .diagnostics()
+                .iter()
+                .any(|d| d.kind == SymDiagKind::BadTag)
+        );
+        assert_eq!(tables.table_for("en").char_name('!'), Some("bang"));
+    }
+
+    struct Lcg(u64);
+    impl Lcg {
+        fn next(&mut self) -> u64 {
+            self.0 = self
+                .0
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            self.0 >> 33
+        }
+    }
+
+    // Property test against an independent oracle of SY-2/SY-3.
+    #[test]
+    fn random_layers_match_the_overlay_oracle() {
+        let tags = ["en", "ru", "ru-ru", "en-us", "de", "de-de", "fr-ca"];
+        let keys = ['$', '!', '?', '%'];
+        let cats = ["en", "ru", "ru-ru", "en-us", "de", "de-de"];
+        let mut rng = Lcg(0x0c0f_fee1_1234_5678);
+        for case in 0..100 {
+            let mut layers = SymbolLayers::default();
+            // oracle[(tag, key)] = (name, layer order); order is global layer application order
+            // within one tag (shipped, then extensions, then users).
+            let mut oracle: HashMap<(String, char), (String, usize)> = HashMap::new();
+            for tag in ["en", "ru"] {
+                let mut body = String::new();
+                for &k in &keys {
+                    let _ = writeln!(body, "{k}\tship-{tag}-{}\tall\tnever", k as u32);
+                }
+                layers
+                    .shipped
+                    .push(SymbolLayer::new(tag, &body, format!("s-{tag}")));
+            }
+            let mut order = 0usize;
+            for tag in ["en", "ru"] {
+                for &k in &keys {
+                    oracle.insert(
+                        (tag.to_owned(), k),
+                        (format!("ship-{tag}-{}", k as u32), order),
+                    );
+                }
+                order += 1;
+            }
+            for (cat, is_ext) in [("ext", true), ("user", false)] {
+                for _ in 0..4 {
+                    let idx =
+                        usize::try_from(rng.next() % u64::try_from(cats.len()).unwrap()).unwrap();
+                    let tag = cats[idx].to_owned();
+                    let mut body = String::new();
+                    for &k in &keys {
+                        if rng.next().is_multiple_of(2) {
+                            let name = format!("{cat}-{case}-{order}-{}", k as u32);
+                            let _ = writeln!(body, "{k}\t{name}\tall\tnever");
+                            oracle.insert((tag.clone(), k), (name, order));
+                        }
+                    }
+                    let layer = SymbolLayer::new(&tag, body, format!("{cat}-{order}"));
+                    if is_ext {
+                        layers.extensions.push(layer);
+                    } else {
+                        layers.users.push(layer);
+                    }
+                    order += 1;
+                }
+            }
+            let tables = SymbolTables::build(&layers);
+            for query in tags {
+                let chain = fallback_chain(query);
+                for &k in &keys {
+                    // Higher chain step (more specific tag) wins, then higher layer order.
+                    let mut winner: Option<(usize, usize, String)> = None;
+                    for (step_pos, step) in chain.iter().enumerate() {
+                        if let Some((name, layer_order)) = oracle.get(&(step.clone(), k)) {
+                            let cand = (step_pos, *layer_order, name.clone());
+                            if winner
+                                .as_ref()
+                                .is_none_or(|w| (cand.0, cand.1) > (w.0, w.1))
+                            {
+                                winner = Some(cand);
+                            }
+                        }
+                    }
+                    let got = tables.table_for(query).char_name(k);
+                    match winner {
+                        Some((_, _, name)) => {
+                            assert_eq!(got, Some(name.as_str()), "case {case} {query} {k}");
+                        }
+                        None => assert_eq!(got, None, "case {case} {query} {k}"),
+                    }
+                }
+            }
+        }
     }
 }
