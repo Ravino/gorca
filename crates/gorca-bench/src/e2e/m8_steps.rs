@@ -76,6 +76,7 @@ const SPACE: K = key(65, 0x20);
 const TAB: K = key(23, 0xff09);
 const INSERT: K = key(118, 0xff63);
 const F7: K = key(73, 0xffc4);
+const F2: K = key(68, 0xffbf);
 const KEY_A: K = ch('a');
 const KEY_C: K = ch('c');
 const KEY_F: K = ch('f');
@@ -582,7 +583,7 @@ fn rd() -> Vec<Step> {
         s("RD.sel.down", P1, "Shift+Down: the lines, selected", Act::Key(DOWN, SHIFT), &["selected"]),
         s("RD.sel.all", P1, "Ctrl+A: select all", ctrl(KEY_A), &["selected"]),
         pos("RD.copy", ctrl(KEY_C)),
-        s("RD.copy.say", P1, "Ctrl+C then gorca+C reads the clipboard: the selected text", gorca(KEY_C), &["Alpha"]).xf("system clipboard read (gorca+C) is not implemented; Ctrl+C reaches the page, which copies the native selection mirrored for single-node spans"),
+        s("RD.copy.say", P1, "Ctrl+C then gorca+C reads the clipboard: the selected text", gorca(KEY_C), &["Alpha"]),
         // say-all
         top("RD.top4"),
         Step::setup("RD.sa.slow", "speech takes 120 ms per utterance from here", Act::Speak(120)),
@@ -600,8 +601,30 @@ fn rd() -> Vec<Step> {
 fn el() -> Vec<Step> {
     vec![
         top("EL.top"),
-        s("EL.open", P0, "gorca+F7: the elements list opens", gorca(F7), &["elements list"]).xf("browse.elements_list is Planned(M7): not implemented on main").win(1500),
-        s("EL.find", P1, "gorca+Ctrl+F: find in page", Act::Chord(INSERT, KEY_F, CTRL), &["find"]).xf("browse.find is Planned(M7): not implemented on main").win(1500),
+        s("EL.open", P0, "gorca+F7: the elements list opens on the first heading", gorca(F7), &["elements list", "headings", "Screen readers learn"]).win(1500),
+        s("EL.move", P1, "Enter moves the browse cursor to the chosen heading", key0(ENTER), &["Screen readers learn", "heading level 1"]).win(1200),
+        top("EL.top2"),
+        Step::setup("EL.act.open", "open the elements list again", gorca(F7)),
+        Step::setup("EL.act.cat1", "Tab: next category (links)", key0(TAB)),
+        Step::setup("EL.act.cat2", "Tab: next category (landmarks)", key0(TAB)),
+        Step::setup("EL.act.cat3", "Tab: next category (form fields)", key0(TAB)),
+        s("EL.activate", P1, "Shift+Enter activates the search field: focus mode", Act::Key(ENTER, SHIFT), &["focus mode", "Search"]).win(1500),
+        Step::setup("EL.act.esc", "Escape returns to browse mode", key0(ESC)),
+        s("EL.find", P1, "gorca+Ctrl+F: find in page opens the prompt", Act::Chord(INSERT, KEY_F, CTRL), &["find"]).win(1500),
+        Step::setup("EL.type.1", "type the query: c", n('c')),
+        Step::setup("EL.type.2", "type the query: o", n('o')),
+        Step::setup("EL.type.3", "type the query: n", n('n')),
+        Step::setup("EL.type.4", "type the query: s", n('s')),
+        Step::setup("EL.type.5", "type the query: i", n('i')),
+        Step::setup("EL.type.6", "type the query: s", n('s')),
+        Step::setup("EL.type.7", "type the query: t", n('t')),
+        Step::setup("EL.type.8", "type the query: e", n('e')),
+        Step::setup("EL.type.9", "type the query: n", n('n')),
+        Step::setup("EL.type.10", "type the query: c", n('c')),
+        Step::setup("EL.type.11", "type the query: y", n('y')),
+        s("EL.find.go", P1, "Enter runs the find: the unique line and match count are spoken", key0(ENTER), &["consistency", "match 1 of 1"]).win(4000),
+        s("EL.find2", P1, "gorca+Ctrl+F: the find prompt opens again", Act::Chord(INSERT, KEY_F, CTRL), &["find"]).win(1500),
+        Step::setup("EL.find.esc", "Escape cancels the find prompt", key0(ESC)),
         s("EL.h", P1, "H still works after the dialogs", n('h'), &["heading"]),
     ]
 }
@@ -1034,6 +1057,10 @@ fn fl() -> Vec<Step> {
 fn fls() -> Vec<Step> {
     vec![
         top("FLS.top"),
+        // Ctrl+Home moves the browse cursor to the top of the page, and the cursor's move scrolls
+        // the page to it (LP-6): the fixture's opening scroll to the end is undone on engines that
+        // follow the cursor. Move the cursor to the end so the screen is at the end again.
+        pos("FLS.end", ctrl(END)),
         pos("FLS.cur", Act::Key(KP_UP, 0)),
         Step::setup("FLS.wait", "the model build carries on past its first deadline", Act::Wait(2500)),
         s("FLS.bottom", P1, "Review bottom: the last line of the page, not the chrome", Act::Key(KP_PRIOR, SHIFT), &["The very last line"]).win(3000),
@@ -1411,6 +1438,164 @@ fn mb() -> Vec<Step> {
     ]
 }
 
+/// Click-handler owners, editable generic blocks and application containers
+/// (`pages/clickable.html`). NVDA: `clickable` is said once for the outermost owner of a run that
+/// nothing else announces; a `contenteditable` host is an edit field; a node inside
+/// `role=application` is inside the application, not in the browse document.
+fn cea() -> Vec<Step> {
+    vec![
+        // click-handler owners (Z is gorca's key for the clickable quick navigation)
+        top("CEA.top"),
+        s("CEA.k.1", P0, "Z: a bare click owner is announced as clickable", n('z'), &["clickable", "Open the tile"]).once(&["clickable"]),
+        s("CEA.k.2", P0, "Z again: the next owner; the plain block and the link between are not stops", n('z'), &["clickable", "Card caption text"]).once(&["clickable"]),
+        s("CEA.k.3", P0, "Z: a heading owner (its action is read on demand) is announced by its role, not as clickable", n('z'), &["heading level 3", "Heading with a handler"]).not(&["clickable"]),
+        s("CEA.k.3b", P0, "Z: a paragraph owner, read on demand like the heading", n('z'), &["clickable", "Owner paragraph text"]).once(&["clickable"]),
+        s("CEA.k.4", P0, "Z: nested owners say clickable once", n('z'), &["clickable", "Nested owners text"]).once(&["clickable"]),
+        s("CEA.k.4b", P0, "Z: an image owner is announced as a graphic", n('z'), &["Icon control"]).not(&["clickable"]),
+        // the root-like container owns a listener: a quick-nav stop and announced like any owner
+        s("CEA.k.5", P0, "Z: a container that owns a listener is an owner too", n('z'), &["clickable", "Plain text under a root listener"]),
+        // Enter activates the innermost node at the cursor: the click's target is the <p>, not the
+        // root that owns the listener (NVDA doAction on the object at the cursor)
+        s("CEA.enter.root", P0, "Enter on plain text under a root listener: the target is the paragraph, never the root", key0(ENTER), &["saw a click on p"]).not(&["click on div"]).win(1500),
+        s("CEA.k.6", P0, "Z: the wrapper owner of a link card", n('z'), &["Deep card link text"]),
+        s("CEA.enter.link", P0, "Enter deep inside a link card follows the link, not the owner around it", key0(ENTER), &["card link was followed"]).not(&["wrapper owner"]).win(1500),
+        s("CEA.k.5b", P1, "Z: no more owners", n('z'), &["no next clickable"]),
+        // a delegated handler needs the row as the event target
+        top("CEA.toprow"),
+        s("CEA.row.1", P0, "I: the first list item", n('i'), &["Alpha row"]),
+        s("CEA.enter.row", P0, "Enter on a row of a list whose handler is delegated: the row is the target", key0(ENTER), &["Row activated", "Alpha row"]).not(&["without a row"]).win(1500),
+        // Enter clicks the owner, never the document
+        top("CEA.top2"),
+        s("CEA.k.7", P0, "Z onto the tile", n('z'), &["Open the tile"]),
+        s("CEA.enter.1", P0, "Enter on the owner clicks it", key0(ENTER), &["Tile was activated"]).win(1500),
+        s("CEA.k.8", P0, "Z onto the card", n('z'), &["Card caption text"]),
+        s("CEA.enter.2", P0, "Enter on an owner whose text is a child clicks the owner", key0(ENTER), &["Card was activated"]).win(1500),
+        // editable generic blocks are edit fields
+        top("CEA.top3"),
+        s("CEA.e.1", P0, "E: an editable section is an edit field", n('e'), &["edit", "Notes block"]).not(&["focus mode"]),
+        s("CEA.e.2", P0, "E: an editable div; the lines inside the section are no stops", n('e'), &["edit", "Message block"]),
+        s("CEA.e.3", P0, "E: an unlabeled editable div", n('e'), &["edit", "Unlabeled editable block"]),
+        s("CEA.e.4", P1, "E: a plaintext-only editable div", n('e'), &["edit", "Plain only block"]),
+        s("CEA.e.4b", P0, "E: a rich editor; its tabindex line is no second text box", n('e'), &["edit", "Rich editor"]),
+        s("CEA.e.5", P1, "E: the author's textbox (the focusable line inside the editor was no stop)", n('e'), &["edit", "Author textbox"]).not(&["Inner focusable"]),
+        s("CEA.e.6", P1, "E: no more edit fields", n('e'), &["no next edit field"]),
+        s("CEA.e.enter", P0, "Enter on an editable block enters focus mode", Act::Focus(role::ANY, "Message block"), &["focus mode"]),
+        esc("CEA.e.esc"),
+        // application ancestors
+        s("CEA.app.1", P0, "A button inside role=application: application focus mode", Act::Focus(role::PUSH_BUTTON, "Board action"), &["focus mode", "Board action"]),
+        s("CEA.app.2", P0, "Escape inside the application passes through", key0(ESC), &[]).not(&["browse mode"]),
+        s("CEA.app.3", P1, "A link inside the application keeps focus mode", Act::Focus(role::LINK, "Board link"), &["Board link"]).not(&["browse mode"]),
+        s("CEA.app.toggle", P0, "gorca+Space leaves the application", Act::Chord(INSERT, SPACE, 0), &["browse mode"]),
+        s("CEA.app.doc", P0, "A link in an ARIA document inside an application browses (its own buffer in NVDA)", Act::Focus(role::LINK, "Mail link"), &["Mail link"]).not(&["focus mode"]),
+        s("CEA.app.out", P0, "A button outside any application browses", Act::Focus(role::PUSH_BUTTON, "Outside action"), &["Outside action", "button"]).not(&["focus mode"]),
+    ]
+}
+
+/// The clickable key over a long page (`generated/clickable-long.html`): 1500 paragraphs and
+/// headings with no click owner and one owner at the end. The action of paragraphs and headings
+/// is read on demand, in steps of 128 nodes (3 steps per press at most), so a press far from the
+/// owner takes several rounds; the step latency (ms column) is what the user waits.
+fn cel() -> Vec<Step> {
+    vec![
+        top("CEL.top"),
+        s("CEL.z.1", P1, "Z from the top: the owner is 1500 nodes away; found by reading the ones ahead", n('z'), &["Owner at the very end"]).win(3000),
+        s("CEL.z.2", P1, "Z again: nothing ahead", n('z'), &["no next clickable"]).win(1500),
+        s("CEL.z.3", P1, "Shift+Z: back up the page reads the headings and paragraphs above", p('z'), &["no previous clickable"]).win(3000),
+    ]
+}
+
+/// Named-only nodes and field names (`namedonly.html`): a node with an aria-label and no content
+/// presents its name in browse mode (arrows and quick navigation), a named link with text is read
+/// once, and a text field's line leads with its name.
+fn no() -> Vec<Step> {
+    vec![
+        top("NO.top"),
+        s("NO.item1", P0, "Down: a list item with only an aria-label is read by its name", key0(DOWN), &["Alice, 10:42, hello there"]).win(1000),
+        s("NO.item2", P0, "Down: the next named-only list item", key0(DOWN), &["Bob, 10:43, see you at noon"]).win(1000),
+        s("NO.article", P0, "Down: a named-only article", key0(DOWN), &["Carol, 10:44, article without content"]).win(1000),
+        s("NO.group", P0, "Down: a named-only group", key0(DOWN), &["Dave, 10:45, group without content"]).win(1000),
+        s("NO.link", P0, "Down: a named link with the same text is read once", key0(DOWN), &["Open the thread", "link"]).once(&["Open the thread"]).win(1000),
+        s("NO.field", P0, "Down: an empty text field line leads with its name", key0(DOWN), &["Subject line", "edit", "blank"]).win(1000),
+        s("NO.field.value", P0, "Down: a text field with a value: name, role, value", key0(DOWN), &["Search words", "edit", "kittens"]).win(1000),
+        top("NO.top2"),
+        s("NO.qn.link", P0, "K: quick navigation to the link reads it once", n('k'), &["Open the thread"]).once(&["Open the thread"]).win(1000),
+        s("NO.qn.edit", P0, "E: quick navigation to a text field says its name", n('e'), &["Subject line", "edit"]).win(1000),
+    ]
+}
+
+// ---------------------------------------------------------------------------------------------
+// List positions (ADR-0030)
+
+/// `pages/listpos.html`. The core counts the items of the nearest list, a focus says the position
+/// last, a browse line never says it (Q-3), a list whose size the core cannot vouch for is just
+/// "list" (Q-2).
+fn lp() -> Vec<Step> {
+    vec![
+        top("LP.top"),
+        // browse mode: the list entry says its count, the item line says no position
+        s("LP.l.1", P0, "L: a plain list says how many items it has", n('l'), &["list with 3 items"]),
+        s("LP.i.1", P0, "I: the next list item line carries no position in browse mode", n('i'), &["Beta row"]).not(&["of 3"]),
+        s("LP.l.2", P0, "L: a listbox whose options sit behind wrapper divs counts them all", n('l'), &["list with 3 items"]),
+        // focus: the position is the last field
+        s("LP.f.1", P0, "Focus on the middle row of a plain list: position last", Act::Focus(role::ANY, "Beta row"), &["Beta row", "2 of 3"]),
+        s("LP.f.2", P0, "Focus on an option behind a wrapper: counted in its listbox", Act::Focus(role::ANY, "Option two"), &["Option two", "2 of 3"]),
+        s("LP.f.3", P0, "Focus on a row of a list that declares a window: the author's own numbers", Act::Focus(role::ANY, "Window row 1003"), &["Window row 1003", "1003 of 30000"]),
+        s("LP.f.4", P0, "Focus on a row with a position and no size: Gecko exports its own consistent pair, which is kept", Act::Focus(role::ANY, "Open row 41"), &["Open row 41", "1 of 2"]),
+        s("LP.f.5", P0, "Focus on a nested item: its own list, not the outer one", Act::Focus(role::ANY, "Inner two"), &["Inner two", "2 of 2"]),
+        s("LP.f.6", P0, "Focus on the second outer row: the nested items are not counted", Act::Focus(role::ANY, "Outer two"), &["Outer two", "2 of 2"]),
+        s("LP.f.7", P0, "Focus on a row of a React-shaped list (divs between the list and its items; a separator is no item)", Act::Focus(role::ANY, "Chat Di"), &["Chat Di", "4 of 4"]),
+        s("LP.f.8", P0, "Focus on a row behind two wrappers: Gecko says 2 of 3, the declared sizes of the list disagree (3 and 4), so the core counts", Act::Focus(role::ANY, "Chat Bob"), &["Chat Bob", "2 of 4"]),
+    ]
+}
+
+/// Add-on input policy (ADR-0032 IP-1, IP-2) on a neutral post list (`chat-postlist.html`: list
+/// items with a roving tabindex and arrow handlers). The dummy site plugin marks the list: items
+/// keep browse mode and Up/Down pass to the page while the focus and the cursor are in it.
+fn ip() -> Vec<Step> {
+    vec![
+        top("IP.top"),
+        // IP-1: the item stays in browse mode (the default would switch to focus mode).
+        pos("IP.click", Act::Click),
+        // The first key typed to the browser only gives its window the keyboard focus (the
+        // reader sees the window take the focus): prime first, then the post.
+        pos("IP.prime", Act::AppKeys(&[42])),
+        s("IP.item.focus", P0, "Focus on a post (what Tab ends in): browse mode, the post is spoken", Act::Focus(role::ANY, "Ann, 10:01"), &["Lunch at noon"]).not(&["focus mode"]).win(1500),
+        // IP-2: Up/Down belong to the page inside the list.
+        s("IP.down.pass", P0, "Down is not consumed: the arrows are the page's inside the list", key0(DOWN), &[]).passes_through(),
+        s("IP.up.pass", P0, "Up is not consumed either", key0(UP), &[]).passes_through(),
+        s("IP.down.page", P0, "Down reaches the page, the page moves its focus, the reader speaks the post", Act::AppKeys(&[108]), &["Sure, where"]).not(&["focus mode"]).win(1500),
+        s("IP.down.page2", P0, "Down again", Act::AppKeys(&[108]), &["new place on Main street"]).not(&["focus mode"]).win(1500),
+        s("IP.h.gorca", P0, "H is still the reader's: the next heading, outside the list", n('h'), &["Footer"]).win(1500),
+        s("IP.out.down", P0, "With the cursor out of the list Down is the reader's again (it reads the next line)", key0(DOWN), &["End of the channel"]).win(1500),
+        s("IP.out.up", P0, "Up too", key0(UP), &["Footer"]).win(1500),
+        // The focus is back in the list and the cursor follows it: passed again.
+        s("IP.back.focus", P0, "Focus on a post: browse mode again, the post is spoken", Act::Focus(role::ANY, "Ben, 10:04"), &["Great, see you there"]).not(&["focus mode"]).win(1500),
+        s("IP.back.pass", P0, "Down passes again", key0(DOWN), &[]).passes_through(),
+        // ADR-0032 UP-3: the toggle writes `addon-keys-off` for this site (an add-on declares a
+        // pass set here, so it never writes pin-focus); pressing it again removes the entry.
+        s("IP.tog.off", P0, "gorca+Shift+F2: add-on keys off for the site", Act::Chord(INSERT, F2, SHIFT), &["Add-on keys off for 127.0.0.1"]).win(1500),
+        s("IP.tog.down", P0, "Down is the reader's now (it reads the next line)", key0(DOWN), &["Bring the report"]).win(1500),
+        s("IP.tog.on", P0, "gorca+Shift+F2 again: the input profile is removed", Act::Chord(INSERT, F2, SHIFT), &["Input profile removed for 127.0.0.1"]).win(1500),
+        s("IP.tog.pass", P0, "Down passes again", key0(DOWN), &[]).passes_through(),
+        s("IP.sticky", P0, "gorca+Space: sticky focus mode, as ever", Act::Chord(INSERT, SPACE, 0), &["focus mode"]).gate(Gate::Mode),
+        s("IP.sticky.back", P0, "gorca+Space: back to browse mode", Act::Chord(INSERT, SPACE, 0), &["browse mode"]).gate(Gate::Mode),
+        // IF-2: a field is never affected.
+        s("IP.field", P0, "Focus on the search field: focus mode, whatever the page says", Act::Focus(role::ENTRY, "Search"), &["focus mode"]).win(1500),
+        esc("IP.field.esc"),
+    ]
+}
+
+/// The control of `ip`: the same page without the plugin keeps NVDA's rule (G-1c).
+fn ip0() -> Vec<Step> {
+    vec![
+        top("IP0.top"),
+        pos("IP0.click", Act::Click),
+        s("IP0.item.focus", P0, "Without an add-on a focused list item enters focus mode", Act::Focus(role::ANY, "Ann, 10:01"), &["focus mode", "Lunch at noon"]).win(1500),
+        s("IP0.down.pass", P0, "Down is the page's in focus mode", key0(DOWN), &[]).passes_through(),
+        esc("IP0.esc"),
+    ]
+}
+
 /// Every scenario, in run order.
 pub fn scenarios() -> Vec<Scenario> {
     let sc = |id, area, page, title, body| Scenario { id, area, page, title, body, xfail: None };
@@ -1423,6 +1608,8 @@ pub fn scenarios() -> Vec<Scenario> {
         sc("M8-TB", "tables", "tables.html", "M8 Tables", Body::Steps(tb)),
         sc("M8-FM", "forms, focus and browse mode", "forms.html", "M8 Forms", Body::Steps(fm)),
         sc("M8-AF", "script focus and mode", "autofocus.html", "M8 Autofocus", Body::Steps(af)),
+        sc("M8-CEA", "click owners, editable blocks, application containers", "clickable.html", "M8 Clickable and editable", Body::Steps(cea)),
+        sc("M8-LP", "list and set positions (ADR-0030)", "listpos.html", "M8 List positions", Body::Steps(lp)),
         sc("M8-LM", "landmarks and regions", "landmarks.html", "M8 Landmarks", Body::Steps(lm)),
         sc("M8-LV", "live regions", "live.html", "M8 Live regions", Body::Steps(lv)),
         sc("M8-IF", "iframes", "iframes.html", "M8 Iframes", Body::Steps(iframes)),
@@ -1437,6 +1624,7 @@ pub fn scenarios() -> Vec<Scenario> {
         sc("M8-FORGE", "real-world: code forge repository page", "forge.html", "M8 Forge repository", Body::Steps(forge)),
         sc("M8-APP", "real-world: web app with dialogs", "webapp.html", "M8 Web app dialogs", Body::Steps(app)),
         sc("M8-SPA", "dynamic SPA updates", "spa.html", "M8 SPA", Body::Steps(spa)),
+        sc("M8-CEL", "clickable key over a long page: lazy action reads", "generated/clickable-long.html", "M8 Long clickable", Body::Steps(cel)),
         sc("M8-CL", "re-rendered chat list: activation and window title", "chatlist.html", "M8 Chats", Body::Steps(cl)),
         sc("M8-BWG", "ARIA widgets: names, roles, states", "../../m8b/pages/widgets.html", "M8b Widgets", Body::Steps(wg)),
         sc("M8-BFB", "ARIA forms: invalid, described, required, read only", "../../m8b/pages/forms.html", "M8b Forms", Body::Steps(fb)),
@@ -1448,8 +1636,19 @@ pub fn scenarios() -> Vec<Scenario> {
         sc("M8-TG3", "custom ARIA buttons mounted after load", "telegram3.html", "M8 Telegram dynamic buttons", Body::Steps(tg3)),
         sc("M8-SLOW", "CHR-0: tree grows while the load is held open", "slowload.html", "M8 SlowLoad", Body::Steps(slow)),
         sc("M8-SLOW0", "CHR-0 control: the same page without the slow image", "slowload-ctl.html", "M8 SlowLoad Control", Body::Steps(slow_ctl)),
+        sc("M8-NO", "named-only nodes, link names and field names in browse lines", "namedonly.html", "M8 Named-only nodes", Body::Steps(no)),
         sc("M8-MSG", "web messenger: lists, browse mode and sticky focus mode", "messenger.html", "M8 Messenger", Body::Steps(msg)),
         sc("M8-MSGK", "web messenger with real arrow keys typed into the browser", "messenger.html", "M8 Messenger", Body::Steps(msg_keys)),
+        sc("M8-IP", "add-on input policy: items stay in browse mode, Up/Down pass to the page", "chat-postlist.html", "M8 Post list", Body::Steps(ip)),
+        sc("M8-IP0", "add-on input policy control: no add-on, NVDA's focus mode on a list item", "chat-postlist.html", "M8 Post list", Body::Steps(ip0)),
+        Scenario {
+            id: "M8-IPR",
+            area: "add-on pass keys: the window a newly active pass key still runs gorca's command",
+            page: "chat-postlist.html",
+            title: "M8 Post list",
+            body: Body::PassRace,
+            xfail: None,
+        },
         sc("M8-RDESC", "review: description flood", "../../m8b/review/r_desc.html", "M8b Review Desc", Body::Steps(rv_desc)),
         sc("M8-RNAME", "review: name flood", "../../m8b/review/r_name.html", "M8b Review Name", Body::Steps(rv_name)),
         sc("M8-RINV", "review: invalid flood", "../../m8b/review/r_invalid.html", "M8b Review Invalid", Body::Steps(rv_inv)),
