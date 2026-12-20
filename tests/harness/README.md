@@ -1,5 +1,11 @@
 # gorca AT-SPI test harness
 
+> **Standard for new tests:** `tools/private-session.sh` (`tools/private-session.md`) is the
+> superset of `run-isolated.sh`: same private AT-SPI session plus a private system bus and a
+> headless GNOME Shell on a unique Wayland display, with the same `env -i` allowlist, `/tmp/gorca-h.*`
+> temp root and process-group teardown. Use it for anything that needs a display (GTK, browsers,
+> terminals); `run-isolated.sh` stays the AT-SPI-only fast path used by the existing rigs.
+
 Headless, isolated AT-SPI sessions plus scriptable fake applications. No compositor, no
 toolkit, no network, nothing from the user's real desktop.
 
