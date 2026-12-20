@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-# Functional tests of org.gorca.ShellHelper v2 pointer methods in the PRIVATE headless shell.
+# Functional tests of org.gorca.ShellHelper v4 pointer methods in the PRIVATE headless shell.
 # Run through test-pointer.sh (it starts the rig and runs this as the allow-listed caller A).
 # Usage: test_pointer.py [--slow]    --slow adds the 125 s backstop test.
 import os, signal, sys, threading, time
@@ -55,7 +55,7 @@ def main():
     probe('HideOverview')
     time.sleep(0.6)
     # ---- T1 basics
-    R.check('T1 ping == 2', ping() == 2, str(ping()))
+    R.check('T1 ping == 4', ping() == 4, str(ping()))
     R.check('T1 capabilities', caps() == ['capture', 'pointer'], str(caps()))
     ms = monitors()
     R.check('T1 monitors carry x-scale', all('x-scale' in m for m in ms), str(ms[0]))

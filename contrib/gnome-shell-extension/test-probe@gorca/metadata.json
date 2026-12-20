@@ -1,0 +1,7 @@
+{
+  "uuid": "test-probe@gorca",
+  "name": "gorca test probe",
+  "description": "Test-only D-Bus helper for test-clipboard.sh: direct St.Clipboard writes and session-lock mode toggling. Never installed.",
+  "shell-version": ["48"],
+  "version": 1
+}
