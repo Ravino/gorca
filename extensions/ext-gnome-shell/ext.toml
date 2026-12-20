@@ -6,7 +6,7 @@ backend = "wasm"
 module = "ext_gnome_shell.wasm"
 # The Shell's rule table runs behind the `policy` hook: dialog-as-notice, OSD level, the unit
 # slider as a percentage, the window focus claim and the "Main stage" activation.
-hooks = ["policy"]
+hooks = ["policy", "chooser"]
 capabilities = []
 
 [matcher]
