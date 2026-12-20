@@ -28,6 +28,9 @@ pub struct ScriptedNode {
     pub name: Option<String>,
     pub states: StateSet,
     pub value: Option<Value>,
+    /// The resolver finds no location for the node until a `ScrollTo` on it (an item scrolled out
+    /// of view).
+    pub offscreen: bool,
 }
 
 impl ScriptedNode {
@@ -37,7 +40,14 @@ impl ScriptedNode {
             name: Some(name.to_owned()),
             states: StateSet::empty(),
             value: None,
+            offscreen: false,
         }
+    }
+
+    #[must_use]
+    pub fn offscreen(mut self) -> Self {
+        self.offscreen = true;
+        self
     }
 
     #[must_use]
@@ -180,14 +190,32 @@ async fn serve(
                                 .map(|n| BackendReply::Node(snapshot(NodeKey { app, local: node.local }, n)))
                                 .ok_or(BackendError::Gone),
                             // Item clicks: a left click has an action, a context menu has none (so the pointer is used).
+                            BackendOp::Action(gorca_connector_api::ActionReq::ScrollTo { node }) => {
+                                if let Some(n) = nodes
+                                    .lock()
+                                    .unwrap_or_else(PoisonError::into_inner)
+                                    .get_mut(&node.local.0)
+                                {
+                                    n.offscreen = false;
+                                }
+                                Ok(BackendReply::ActionDone)
+                            }
                             BackendOp::Probe
-                            | BackendOp::Action(
-                                gorca_connector_api::ActionReq::Click { .. }
-                                | gorca_connector_api::ActionReq::ScrollTo { .. },
-                            ) => Ok(BackendReply::ActionDone),
+                            | BackendOp::Action(gorca_connector_api::ActionReq::Click { .. }) => {
+                                Ok(BackendReply::ActionDone)
+                            }
                             // The resolver's answer is made from the node: the point's x is the node id, so a
                             // test can tell which node was located.
-                            BackendOp::Locate { node, offset } => {
+                            BackendOp::Locate { node, .. }
+                                if nodes
+                                    .lock()
+                                    .unwrap_or_else(PoisonError::into_inner)
+                                    .get(&node.local.0)
+                                    .is_some_and(|n| n.offscreen) =>
+                            {
+                                Err(BackendError::Protocol("not showing".to_owned()))
+                            }
+                            BackendOp::Locate { node, offset, .. } => {
                                 Ok(BackendReply::Target(gorca_output_api::PointTarget::Window {
                                     top: gorca_output_api::ToplevelHint {
                                         pid: 42,
