@@ -248,6 +248,7 @@ fn real(kind: &str, dir: &Path, seed: u64) {
         scale_nodes: (kind == "big").then_some(20_000),
         allow_any_bus: false,
         register_listeners: true,
+        speech: Some(speech.tap()),
     };
     let mut sut = RealSut::new(cfg, &arm);
     if let Some(m) = mutter {

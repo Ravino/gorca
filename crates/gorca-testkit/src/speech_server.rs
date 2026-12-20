@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A mock speech server for tests: speaks voicego's binary-framed SSIP or plain text SSIP over a
 //! UNIX socket in a caller-supplied directory, records everything it is told to speak, and emits
-//! `225` / `701` / `702` / `703` the way `docs/platform/voicego-protocol.md` describes.
+//! `225` / `701` / `702` / `703` the way `docs/platform/voicego-protocol.md` and the current
+//! voicego build describe. Voicego connections start with no `7xx` events subscribed (as
+//! speech-dispatcher does); `SET self NOTIFICATION all on` turns them on.
 //!
 //! Knobs for the failure modes the speech stack must survive: a reply delay, a server that
 //! stops reading (S-3), events that overtake their `225`, connections killed from the outside,
@@ -11,7 +13,7 @@
 use std::collections::VecDeque;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -33,8 +35,40 @@ pub enum MockProto {
 #[derive(Clone, Debug)]
 pub struct Spoken {
     pub at: Instant,
+    /// `CLOCK_MONOTONIC` ns of `at`, the clock shared by the run directory and the fake apps
+    /// (lets a driver compare a spoken message with a walk mark).
+    pub at_ns: u64,
     pub text: String,
     pub msg_id: u64,
+}
+
+/// A read-only handle on the utterances of a [`MockSpeechServer`], usable from a SUT that must
+/// report non-node speech (B-1 L4: the "application not responding" announcement is a message,
+/// not a presentation, so the mock speech server is its timestamp source).
+#[derive(Clone, Debug)]
+pub struct SpeechTap {
+    shared: Arc<Shared>,
+}
+
+impl SpeechTap {
+    /// Every utterance that started, in order, with its `CLOCK_MONOTONIC` ns timestamp.
+    pub fn spoken_records(&self) -> Vec<Spoken> {
+        lock(&self.shared.spoken).clone()
+    }
+}
+
+/// What the mock does with the sound-theme extension of voicego.
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub enum MockSoundTheme {
+    /// Legacy: unknown settings are refused, `SOUND_ICON` is aliased to a queued message.
+    Unsupported,
+    /// The theme is accepted, but cues play in the speech stream (`SOUND_ICON_MODE` refused).
+    Queued,
+    /// The theme and the overlap mode are accepted.
+    Overlap,
+    /// A future server that advertises `SOUND_THEME` but answers `299 OK BUT NOT IMPLEMENTED`
+    /// to the setting: it must not be taken for support.
+    Stubbed,
 }
 
 #[derive(Debug)]
@@ -49,6 +83,8 @@ struct Shared {
     never_read: AtomicBool,
     lose_after_stop: AtomicBool,
     early_events: AtomicBool,
+    theme: AtomicU8,
+    module: Mutex<String>,
     accepted: AtomicUsize,
     live: AtomicUsize,
 }
@@ -81,6 +117,8 @@ impl MockSpeechServer {
                 never_read: AtomicBool::new(false),
                 lose_after_stop: AtomicBool::new(false),
                 early_events: AtomicBool::new(false),
+                theme: AtomicU8::new(0),
+                module: Mutex::new("espeak-ng".to_owned()),
                 accepted: AtomicUsize::new(0),
                 live: AtomicUsize::new(0),
             }),
@@ -116,6 +154,13 @@ impl MockSpeechServer {
 
     pub fn spoken_records(&self) -> Vec<Spoken> {
         lock(&self.shared.spoken).clone()
+    }
+
+    /// A handle that can be queried from a test SUT after the server is moved or borrowed.
+    pub fn tap(&self) -> SpeechTap {
+        SpeechTap {
+            shared: Arc::clone(&self.shared),
+        }
     }
 
     /// Every command line received, in order (`STOP self`, `SET self ...`, `SPEAK 5`, ...).
@@ -194,6 +239,25 @@ impl MockSpeechServer {
     /// Send `701` before the `225` of the same message (the documented race).
     pub fn set_early_events(&self, on: bool) {
         self.shared.early_events.store(on, Ordering::Release);
+    }
+
+    /// Emulate a voicego with the sound-theme extension (`X-CAPABILITIES` advertising
+    /// `SOUND_THEME`, `264`/`265` for `SET self SOUND_THEME`/`SOUND_ICON_MODE`, `226` for
+    /// `SOUND_ICON`), or without it (the default: the
+    /// settings are refused with `410` and `SOUND_ICON` is the legacy queued message).
+    pub fn set_sound_theme(&self, mode: MockSoundTheme) {
+        let v = match mode {
+            MockSoundTheme::Unsupported => 0,
+            MockSoundTheme::Queued => 1,
+            MockSoundTheme::Overlap => 2,
+            MockSoundTheme::Stubbed => 3,
+        };
+        self.shared.theme.store(v, Ordering::Release);
+    }
+
+    /// The module `GET OUTPUT_MODULE` answers (default `espeak-ng`).
+    pub fn set_output_module(&self, name: &str) {
+        name.clone_into(&mut lock(&self.shared.module));
     }
 
     /// Drop every client connection; the listener stays up.
@@ -292,12 +356,27 @@ fn event_block(code: u16, msg: u64, tail: &str) -> String {
     format!("{code}-{msg}\r\n{code}-1\r\n{code} {tail}\r\n")
 }
 
+/// The event block for `code` when this connection subscribed to that notification.
+fn event_if_subscribed(mask: &AtomicU8, code: u16, msg: u64, tail: &str) -> Option<String> {
+    let bit = match code {
+        700 => 4,
+        701 => 1,
+        702 => 2,
+        703 => 32,
+        704 => 8,
+        705 => 16,
+        _ => 0xFF,
+    };
+    ((mask.load(Ordering::Acquire) & bit) != 0).then(|| event_block(code, msg, tail))
+}
+
 /// Plays queued messages one at a time, emitting events.
 async fn player(
     shared: Arc<Shared>,
     out: mpsc::Sender<Vec<u8>>,
     mut rx: mpsc::Receiver<PlayerCmd>,
     token: CancellationToken,
+    notify: Arc<AtomicU8>,
 ) {
     let proto = shared.proto;
     let mut queue: VecDeque<(u64, String)> = VecDeque::new();
@@ -319,16 +398,21 @@ async fn player(
             };
             if lost.contains(&id) {
                 lost.retain(|m| *m != id);
-                send(event_block(703, id, "CANCELED")).await;
+                if let Some(ev) = event_if_subscribed(&notify, 703, id, "CANCELED") {
+                    send(ev).await;
+                }
                 continue;
             }
             lock(&shared.spoken).push(Spoken {
                 at: Instant::now(),
+                at_ns: gorca_rt::monotonic_ns(),
                 text: body,
                 msg_id: id,
             });
             shared.changed.notify_waiters();
-            send(event_block(701, id, "BEGIN")).await;
+            if let Some(ev) = event_if_subscribed(&notify, 701, id, "BEGIN") {
+                send(ev).await;
+            }
             active = Some(id);
             let us = shared.speak_time_us.load(Ordering::Acquire);
             timer = Some(Box::pin(tokio::time::sleep(Duration::from_micros(us))));
@@ -355,12 +439,16 @@ async fn player(
                     let mut any = false;
                     if let Some(id) = active.take() {
                         any = true;
-                        send(event_block(703, id, "CANCELED")).await;
+                        if let Some(ev) = event_if_subscribed(&notify, 703, id, "CANCELED") {
+                            send(ev).await;
+                        }
                     }
                     timer = None;
                     for (id, _) in queue.drain(..) {
                         any = true;
-                        send(event_block(703, id, "CANCELED")).await;
+                        if let Some(ev) = event_if_subscribed(&notify, 703, id, "CANCELED") {
+                            send(ev).await;
+                        }
                     }
                     lost.clear();
                     if any && shared.lose_after_stop.load(Ordering::Acquire) {
@@ -370,8 +458,10 @@ async fn player(
             },
             () = timer_fut => {
                 timer = None;
-                if let Some(id) = active.take() {
-                    send(event_block(702, id, "END")).await;
+                if let Some(id) = active.take()
+                    && let Some(ev) = event_if_subscribed(&notify, 702, id, "END")
+                {
+                    send(ev).await;
                 }
             }
         }
@@ -405,6 +495,8 @@ struct Conn {
     shared: Arc<Shared>,
     out: mpsc::Sender<Vec<u8>>,
     player: mpsc::Sender<PlayerCmd>,
+    /// Notification subscription mask of this connection (`NOTIFICATION` bits).
+    notify: Arc<AtomicU8>,
 }
 
 impl Conn {
@@ -422,8 +514,46 @@ impl Conn {
             .to_ascii_uppercase();
         match verb.as_str() {
             "SET" => {
-                let code = if line.to_ascii_uppercase().contains("CLIENT_NAME") {
+                let up = line.to_ascii_uppercase();
+                let theme = self.shared.theme.load(Ordering::Acquire);
+                let code = if up.contains("NOTIFICATION") {
+                    let parts: Vec<&str> = line.split_whitespace().collect();
+                    let mask = match parts.get(3).map(|p| p.to_ascii_lowercase()).as_deref() {
+                        Some("begin") => 1,
+                        Some("end") => 2,
+                        Some("index_marks") => 4,
+                        Some("pause") => 8,
+                        Some("resume") => 16,
+                        Some("cancel") => 32,
+                        Some("all") => 0x3F,
+                        _ => 0,
+                    };
+                    if mask != 0
+                        && parts
+                            .get(2)
+                            .is_some_and(|p| p.eq_ignore_ascii_case("NOTIFICATION"))
+                    {
+                        if parts.get(4).is_some_and(|p| p.eq_ignore_ascii_case("on")) {
+                            self.notify.fetch_or(mask, Ordering::AcqRel);
+                        } else {
+                            self.notify.fetch_and(!mask, Ordering::AcqRel);
+                        }
+                    }
+                    "220 OK NOTIFICATION SET"
+                } else if up.contains("CLIENT_NAME") {
                     "208 OK CLIENT NAME SET"
+                } else if up.contains("SOUND_THEME") {
+                    match theme {
+                        1 | 2 => "264 OK SOUND THEME SET",
+                        3 => "299 OK BUT NOT IMPLEMENTED -- DOES NOTHING",
+                        _ => "410 ERR INVALID PARAM",
+                    }
+                } else if up.contains("SOUND_ICON_MODE") {
+                    if theme == 2 {
+                        "265 OK SOUND ICON MODE SET"
+                    } else {
+                        "410 ERR INVALID PARAM"
+                    }
                 } else {
                     "203 OK SET"
                 };
@@ -434,6 +564,22 @@ impl Conn {
                 return Next::Data;
             }
             // A sound icon is a queued message of its own; nothing is synthesised for it.
+            "X-CAPABILITIES" => {
+                let mut r = String::from("281-version: mock\r\n281-extension: X-PING\r\n");
+                if self.shared.theme.load(Ordering::Acquire) > 0 {
+                    r.push_str("281-extension: SOUND_THEME\r\n");
+                }
+                r.push_str("281 OK CAPABILITIES\r\n");
+                self.send(&r).await;
+            }
+            "GET" if line.to_ascii_uppercase().contains("OUTPUT_MODULE") => {
+                let m = lock(&self.shared.module).clone();
+                self.send(&format!("251-{m}\r\n251 OK GET RETURNED\r\n"))
+                    .await;
+            }
+            "SOUND_ICON" if self.shared.theme.load(Ordering::Acquire) > 0 => {
+                self.send("226 OK SOUND ICON PLAYED\r\n").await;
+            }
             "SOUND_ICON" => {
                 let id = self.shared.next_msg.fetch_add(1, Ordering::AcqRel);
                 self.send(&format!("225-{id}\r\n225 OK MESSAGE QUEUED\r\n"))
@@ -492,17 +638,26 @@ async fn handle_conn(stream: UnixStream, shared: Arc<Shared>, token: Cancellatio
     let (out_tx, out_rx) = mpsc::channel::<Vec<u8>>(256);
     let (pl_tx, pl_rx) = mpsc::channel::<PlayerCmd>(64);
     let mut subs: JoinSet<()> = JoinSet::new();
+    // Current voicego (and speech-dispatcher) emit no 7xx events until the client subscribes;
+    // raw SSIP tests here still expect the old always-emit behaviour.
+    let notify = Arc::new(AtomicU8::new(if shared.proto == MockProto::Voicego {
+        0
+    } else {
+        0xFF
+    }));
     subs.spawn(writer(Arc::clone(&shared), wr, out_rx));
     subs.spawn(player(
         Arc::clone(&shared),
         out_tx.clone(),
         pl_rx,
         token.clone(),
+        Arc::clone(&notify),
     ));
     let conn = Conn {
         shared: Arc::clone(&shared),
         out: out_tx,
         player: pl_tx,
+        notify,
     };
     let proto = shared.proto;
     let work = async {
@@ -620,6 +775,8 @@ mod tests {
         srv.set_speak_time(Duration::from_millis(5));
         let mut c = UnixStream::connect(srv.socket_path()).await.unwrap();
         c.write_all(&[0xAA, b'V', b'G', 1]).await.unwrap();
+        frame(&mut c, "SET self NOTIFICATION all on").await;
+        assert!(read_frame(&mut c).await.starts_with("220"));
         frame(&mut c, "SPEAK 5").await;
         frame(&mut c, "hello").await;
         assert!(read_frame(&mut c).await.starts_with("230"));
@@ -627,7 +784,7 @@ mod tests {
         assert!(read_frame(&mut c).await.starts_with("701-1"));
         assert!(read_frame(&mut c).await.starts_with("702-1"));
         assert_eq!(srv.spoken(), ["hello"]);
-        assert_eq!(srv.verbs(), ["SPEAK 5"]);
+        assert_eq!(srv.verbs(), ["SET self NOTIFICATION all on", "SPEAK 5"]);
         drop(srv);
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -639,6 +796,8 @@ mod tests {
         srv.set_speak_time(Duration::from_secs(10));
         let mut c = UnixStream::connect(srv.socket_path()).await.unwrap();
         c.write_all(&[0xAA, b'V', b'G', 1]).await.unwrap();
+        frame(&mut c, "SET self NOTIFICATION all on").await;
+        assert!(read_frame(&mut c).await.starts_with("220"));
         frame(&mut c, "SPEAK").await;
         frame(&mut c, "long").await;
         assert!(srv.wait_spoken(1, Duration::from_secs(2)).await);
