@@ -55,7 +55,7 @@ pub struct SnapshotToken(pub u64);
 pub struct ContentKey(pub u128);
 
 /// How a non-primary source names a node (ADR-0024 section 2.3.1).
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, Hash)]
 pub enum AnchorKey {
     /// The same id in both sources (AccessKit node id in the AT-SPI path).
     Exact {
@@ -85,7 +85,7 @@ pub enum AnchorKey {
 }
 
 /// What a fact is about. The scope of an `Anchor` is **not** in the fact: the transport pins it.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, Hash)]
 pub enum Subject {
     /// Minted by a Primary source of this scope.
     Node(NodeKey),
@@ -102,7 +102,7 @@ pub struct Binding {
 
 /// Calibrated confidence of a fact. The writer recomputes `class` from `p_milli` and the grant;
 /// a source-supplied class is never trusted.
-#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
 pub struct Confidence {
     pub class: ConfClass,
     /// Calibrated precision estimate, 0..=1000.
@@ -126,7 +126,7 @@ impl Confidence {
 }
 
 /// What a fact's freshness is judged against (ADR-0024 section 2.4).
-#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
 pub enum Basis {
     None,
     VisRev(u32),
@@ -136,7 +136,7 @@ pub enum Basis {
 }
 
 /// A typed value for a semantic group.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, Hash)]
 pub enum PropValue {
     /// Role, including `aria-roledescription`.
     Role {
@@ -165,7 +165,7 @@ pub enum PropValue {
 }
 
 /// Evidence payload shapes.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, Hash)]
 pub enum EvidenceValue {
     Text(Arc<str>),
     Box(Rect),
@@ -242,7 +242,7 @@ impl EvidenceValue {
 }
 
 /// The payload of a fact.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, Hash)]
 pub enum FactValue {
     /// Observed and the property is not present (a value, unlike Unknown).
     Absent,
@@ -252,7 +252,7 @@ pub enum FactValue {
 }
 
 /// One fact: a value for one group of one subject, from one source.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, Hash)]
 pub struct Fact {
     pub subject: Subject,
     pub group: GroupCode,

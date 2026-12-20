@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Utterances (ADR-0001 sections 7.4 and 8.1).
 
-use std::sync::Arc;
+use std::num::NonZeroU32;
+use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 
 use smallvec::SmallVec;
 
@@ -54,10 +55,68 @@ pub enum MsgId {
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
 pub struct OriginId(pub u32);
 
+/// Maximum interned content-language tags. A tag beyond the cap is dropped (absent), the same
+/// bounded-host policy as `LangTags` in `gorca-present-ir`.
+const MAX_LANGS: usize = 1024;
+
+/// A content language tag (`en`, `ru`, `en-us`) stored in four bytes so [`Segment`] keeps its
+/// 24-byte layout and an [`Utterance`] stays small on the speech hot path. Strings are interned
+/// process-wide; recover one with [`Segment::lang`].
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
+pub struct LangTag(NonZeroU32);
+
+static LANGS: LazyLock<RwLock<Vec<Arc<str>>>> = LazyLock::new(|| RwLock::new(Vec::new()));
+
+fn norm_tag(tag: &str) -> Option<String> {
+    let t = tag.trim();
+    let ok = !t.is_empty()
+        && t.len() <= 35
+        && t.split(['-', '_']).all(|sub| {
+            (1..=8).contains(&sub.len()) && sub.bytes().all(|b| b.is_ascii_alphanumeric())
+        });
+    ok.then(|| t.replace('_', "-").to_ascii_lowercase())
+}
+
+impl LangTag {
+    /// Intern a BCP-47-style tag; `None` for an empty, malformed or too-long tag or when the
+    /// table is full.
+    pub fn intern(tag: &str) -> Option<LangTag> {
+        let norm = norm_tag(tag)?;
+        let mut tags = LANGS.write().unwrap_or_else(PoisonError::into_inner);
+        if let Some(i) = tags.iter().position(|t| t.as_ref() == norm) {
+            return u32::try_from(i + 1)
+                .ok()
+                .and_then(NonZeroU32::new)
+                .map(LangTag);
+        }
+        if tags.len() >= MAX_LANGS {
+            return None;
+        }
+        tags.push(Arc::from(norm));
+        u32::try_from(tags.len())
+            .ok()
+            .and_then(NonZeroU32::new)
+            .map(LangTag)
+    }
+
+    /// The tag string.
+    pub fn as_arc(self) -> Option<Arc<str>> {
+        let tags = LANGS.read().unwrap_or_else(PoisonError::into_inner);
+        usize::try_from(self.0.get().checked_sub(1)?)
+            .ok()
+            .and_then(|i| tags.get(i))
+            .cloned()
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Segment {
     pub text: Arc<str>,
     pub kind: SegmentKind,
+    /// Content language of the segment as an interned BCP-47 tag (`en`, `ru`), from a document's
+    /// `lang` or another source. `None`: the utterance or speech default decides (script
+    /// detection applies).
+    lang: Option<LangTag>,
     /// The message this segment renders (feature `seg-origin`).
     #[cfg(feature = "seg-origin")]
     pub msg: MsgId,
@@ -72,11 +131,25 @@ impl Segment {
         Segment {
             text,
             kind,
+            lang: None,
             #[cfg(feature = "seg-origin")]
             msg: MsgId::Literal,
             #[cfg(feature = "seg-origin")]
             origin: OriginId(0),
         }
+    }
+
+    /// The same segment with a content language tag (M12); empty, whitespace-only or malformed
+    /// tags are ignored.
+    #[must_use]
+    pub fn with_lang(mut self, lang: Option<&str>) -> Segment {
+        self.lang = lang.and_then(LangTag::intern);
+        self
+    }
+
+    /// The content language tag of this segment, normalized, if it has one.
+    pub fn lang(&self) -> Option<Arc<str>> {
+        self.lang.and_then(LangTag::as_arc)
     }
 
     /// The same segment tagged with its message (`0` is a literal) and producer; a no-op without
