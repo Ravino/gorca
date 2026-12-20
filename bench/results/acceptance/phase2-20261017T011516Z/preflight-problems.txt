@@ -1,1 +1,0 @@
-load average 10.63 > 4
