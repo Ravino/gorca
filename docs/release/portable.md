@@ -1,7 +1,8 @@
 # Portable Linux x86_64 release binary
 
-Status: implemented 2026-12-20. Companion documents: [`gitlab-ci.md`](gitlab-ci.md),
-[`process.md`](process.md), [`pre-publish.md`](pre-publish.md).
+Status: implemented 2026-12-20 and shipped in the `v0.1.0` GitHub release bundle. Companion
+documents: [`gitlab-ci.md`](gitlab-ci.md), [`process.md`](process.md),
+[`pre-publish.md`](pre-publish.md).
 
 Release bundles ship a **portable static-musl `gorca` binary, UPX-packed by default**. It has no
 dynamic loader, no glibc dependency, no `libzstd.so`, and no other shared-library requirement,
