@@ -65,8 +65,14 @@ fn info() -> AppInfo {
 struct Direct(ext_vte::VteExtension);
 
 impl TermSession for Direct {
-    fn step(&mut self, now: u64, input: TermInput, out: &mut Vec<TermAction>) {
+    fn step(
+        &mut self,
+        now: u64,
+        input: TermInput,
+        out: &mut Vec<TermAction>,
+    ) -> gorca_core::TermStep {
         self.0.step(now, input, out);
+        gorca_core::TermStep::Done
     }
     fn counters(&self) -> TermCounters {
         self.0.counters()
