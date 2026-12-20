@@ -39,10 +39,36 @@ pub enum ExtType {
     Enum(Vec<String>),
 }
 
+/// Metadata of one key of an installed extension's schema.
+#[derive(Clone, Debug, Eq, PartialEq, Default)]
+pub struct ExtKeyMeta {
+    pub profileable: bool,
+    pub privacy: bool,
+    pub default: Option<Value>,
+    /// Optional display label from the manifest, sanitised (control characters stripped, at most
+    /// 256 scalars). Untrusted data: never code, never interpreted.
+    pub label: Option<String>,
+    /// Optional help text from the manifest, sanitised like `label`.
+    pub help: Option<String>,
+}
+
+/// Manifest label/help text: control characters are dropped, at most 256 scalars kept, trimmed.
+/// Empty input (or only control characters) yields `None`.
+pub fn sanitize_meta_text(raw: &str) -> Option<String> {
+    let out: String = raw.chars().filter(|c| !c.is_control()).take(256).collect();
+    let trimmed = out.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_owned())
+    }
+}
+
 /// The keys the installed extensions' schemas define, `ext.<id>.<key>`.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ExtSchema {
     exts: BTreeMap<String, BTreeMap<String, ExtType>>,
+    meta: BTreeMap<String, BTreeMap<String, ExtKeyMeta>>,
 }
 
 impl ExtSchema {
@@ -50,9 +76,42 @@ impl ExtSchema {
         Self::default()
     }
 
-    /// Register an installed extension and its keys (replaces an earlier registration).
+    /// Register an installed extension and its keys (replaces an earlier registration). Keys
+    /// added this way default to `profileable = true`, `privacy = false`, with no default.
     pub fn add(&mut self, ext: &str, keys: impl IntoIterator<Item = (String, ExtType)>) {
-        self.exts.insert(ext.to_owned(), keys.into_iter().collect());
+        let mut tys = BTreeMap::new();
+        let mut meta = BTreeMap::new();
+        for (k, ty) in keys {
+            tys.insert(k.clone(), ty);
+            meta.insert(
+                k,
+                ExtKeyMeta {
+                    profileable: true,
+                    privacy: false,
+                    default: None,
+                    label: None,
+                    help: None,
+                },
+            );
+        }
+        self.exts.insert(ext.to_owned(), tys);
+        self.meta.insert(ext.to_owned(), meta);
+    }
+
+    /// Register an extension with full key metadata (defaults, profileability, privacy).
+    pub fn add_meta(
+        &mut self,
+        ext: &str,
+        keys: impl IntoIterator<Item = (String, ExtType, ExtKeyMeta)>,
+    ) {
+        let mut tys = BTreeMap::new();
+        let mut meta = BTreeMap::new();
+        for (k, ty, m) in keys {
+            tys.insert(k.clone(), ty);
+            meta.insert(k, m);
+        }
+        self.exts.insert(ext.to_owned(), tys);
+        self.meta.insert(ext.to_owned(), meta);
     }
 
     pub fn installed(&self, ext: &str) -> bool {
@@ -63,19 +122,98 @@ impl ExtSchema {
         self.exts.get(ext)?.get(key)
     }
 
+    pub fn meta(&self, ext: &str, key: &str) -> Option<&ExtKeyMeta> {
+        self.meta.get(ext)?.get(key)
+    }
+
+    /// Is an extension key settable by a vendor/profile row (PF-1)? Core keys use
+    /// `SettingDef.vendor`; extension keys say so in their schema. `false` for unknown keys.
+    pub fn profileable(&self, ext: &str, key: &str) -> bool {
+        self.meta(ext, key).is_some_and(|m| m.profileable)
+    }
+
+    pub fn privacy(&self, ext: &str, key: &str) -> bool {
+        self.meta(ext, key).is_some_and(|m| m.privacy)
+    }
+
+    /// The L2 defaults of every installed extension.
+    pub fn defaults(&self) -> BTreeMap<String, Value> {
+        let mut out = BTreeMap::new();
+        for (ext, keys) in &self.meta {
+            for (key, meta) in keys {
+                if let Some(v) = &meta.default {
+                    out.insert(format!("ext.{ext}.{key}"), v.clone());
+                }
+            }
+        }
+        out
+    }
+
+    pub fn keys(&self, ext: &str) -> impl Iterator<Item = &str> {
+        self.exts
+            .get(ext)
+            .into_iter()
+            .flat_map(|m| m.keys().map(String::as_str))
+    }
+
     pub fn ext_ids(&self) -> impl Iterator<Item = &str> {
         self.exts.keys().map(String::as_str)
     }
 
+    /// The extension id of a dotted path `ext.<id>.<key>`. Extension ids may contain dots, so
+    /// this checks the installed ids (longest first) instead of splitting at the first dot.
+    pub fn ext_id_of_path(&self, path: &str) -> Option<&str> {
+        let rest = path.strip_prefix("ext.")?;
+        let mut ids: Vec<&str> = self.exts.keys().map(String::as_str).collect();
+        ids.sort_by_key(|id| std::cmp::Reverse(id.len()));
+        ids.into_iter().find(|id| {
+            rest.strip_prefix(id)
+                .and_then(|r| r.strip_prefix('.'))
+                .is_some()
+        })
+    }
+
     /// Is the dotted path `ext.<id>.<key>` a key global settings can hold (SG-3)?
     pub fn holds(&self, path: &str) -> bool {
-        let Some(rest) = path.strip_prefix("ext.") else {
+        let Some(id) = self.ext_id_of_path(path) else {
             return false;
         };
-        let Some((id, key)) = rest.split_once('.') else {
+        let Some(rest) = path.strip_prefix("ext.").and_then(|r| r.strip_prefix(id)) else {
+            return false;
+        };
+        let Some(key) = rest.strip_prefix('.') else {
             return false;
         };
         self.key(id, key).is_some()
+    }
+}
+
+impl ExtSchema {
+    /// Register one key with its metadata.
+    pub fn add_key(&mut self, ext: &str, key: impl Into<String>, ty: ExtType, meta: ExtKeyMeta) {
+        let key = key.into();
+        self.exts
+            .entry(ext.to_owned())
+            .or_default()
+            .insert(key.clone(), ty);
+        self.meta
+            .entry(ext.to_owned())
+            .or_default()
+            .insert(key, meta);
+    }
+
+    /// Merge another schema's extensions into this one (later definitions of the same extension
+    /// id are ignored: the caller reports the conflict before merging).
+    pub fn merge(&mut self, other: &ExtSchema) {
+        for (ext, keys) in &other.exts {
+            if self.exts.contains_key(ext) {
+                continue;
+            }
+            self.exts.insert(ext.clone(), keys.clone());
+            if let Some(meta) = other.meta.get(ext) {
+                self.meta.insert(ext.clone(), meta.clone());
+            }
+        }
     }
 }
 
@@ -273,7 +411,7 @@ pub fn admit_ext(
     Ok(())
 }
 
-fn span(item: &Item) -> Option<(u32, u32)> {
+pub(crate) fn span(item: &Item) -> Option<(u32, u32)> {
     item.span().map(|r| {
         (
             u32::try_from(r.start).unwrap_or(u32::MAX),
@@ -282,7 +420,12 @@ fn span(item: &Item) -> Option<(u32, u32)> {
     })
 }
 
-fn parse_ext_value(ty: &ExtType, v: &Item, path: &str, diags: &mut Vec<Diag>) -> Option<Value> {
+pub(crate) fn parse_ext_value(
+    ty: &ExtType,
+    v: &Item,
+    path: &str,
+    diags: &mut Vec<Diag>,
+) -> Option<Value> {
     let wrong = |expected: &'static str, diags: &mut Vec<Diag>| {
         diags.push(Diag::error(path, span(v), DiagMsg::WrongType { expected }));
     };
@@ -434,6 +577,28 @@ fn read_ext_section(item: &Item, cx: &ReadCtx<'_>, out: &mut Values, diags: &mut
             if let Err(why) = admit_ext(cx.triggers, cx.origin, id) {
                 diags.push(Diag::error(path, span(v), DiagMsg::ProfileKey { why }));
                 continue;
+            }
+            if !matches!(cx.origin, Origin::User) {
+                if cx.ext.privacy(id, k) {
+                    diags.push(Diag::error(
+                        path,
+                        span(v),
+                        DiagMsg::ProfileKey {
+                            why: "a privacy setting cannot be set by a row",
+                        },
+                    ));
+                    continue;
+                }
+                if !cx.ext.profileable(id, k) {
+                    diags.push(Diag::error(
+                        path,
+                        span(v),
+                        DiagMsg::ProfileKey {
+                            why: "this extension setting is not profileable",
+                        },
+                    ));
+                    continue;
+                }
             }
             if let Some(val) = parse_ext_value(ty, v, &path, diags) {
                 out.ext.insert(path, val);
@@ -600,7 +765,14 @@ pub fn parse_user_profile(id: &str, text: &str, ext: &ExtSchema) -> ParsedProfil
         origin: Origin::User,
         ext,
     };
-    let v = read_values(root, &cx, &["schema", "profile"], &mut diags);
+    // `[[dictionary]]` entries belong to the dictionary loader (ADR-0017 D2), not the profile
+    // settings schema; a bad rule is reported there and the profile's settings still apply.
+    let v = read_values(
+        root,
+        &cx,
+        &["schema", "profile", "dictionary", "rule"],
+        &mut diags,
+    );
     profile.values = v.core;
     profile.ext = v.ext;
     profile.inactive = v.inactive;
@@ -1053,6 +1225,24 @@ mod tests {
         assert_eq!(p.triggers.len(), 1);
         assert_eq!(p.values.len(), 3);
         assert_eq!(p.hash, fnv1a(text.as_bytes()));
+    }
+
+    #[test]
+    fn profile_dictionary_arrays_are_not_unknown_keys_and_settings_still_load() {
+        let text = format!(
+            "schema = 3\n{APP}[speech]\nrate = 70\n[[dictionary]]\nmatch = \"word\"\npattern = \"gorca\"\nreplace = \"gorka\"\n[[dictionary]]\nmatch = \"regex\"\npattern = \"(?=bad)\"\nreplace = \"x\"\n[[rule]]\nmatch = \"word\"\npattern = \"ls\"\nreplace = \"list\"\n"
+        );
+        let r = parse_user_profile("ff", &text, &ExtSchema::new());
+        assert!(
+            r.diags.is_empty(),
+            "dictionary entries are the speech loader's: {:?}",
+            r.diags
+        );
+        let p = r.profile.unwrap();
+        assert_eq!(p.values.len(), 1);
+        assert_eq!(p.id, "ff");
+        // The dictionary rules are validated by the speech loader; a bad rule leaves the
+        // settings intact here (the loader reports it and keeps the last good layer).
     }
 
     #[test]
