@@ -4,7 +4,7 @@ import gi
 gi.require_version("Gio","2.0")
 from gi.repository import Gio, GLib
 addr=os.environ["DBUS_SESSION_BUS_ADDRESS"]
-assert addr.startswith("unix:path=/tmp/dbus-"), "refusing non-private bus "+addr
+assert addr.startswith("unix:path=/tmp/dbus-") or "/gorca-h." in addr, "refusing non-private bus "+addr
 sess=Gio.DBusConnection.new_for_address_sync(addr,Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT|Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION,None,None)
 def call(conn,dest,path,iface,m,args=None,sig=None,timeout=3000):
     return conn.call_sync(dest,path,iface,m,args,GLib.VariantType(sig) if sig else None,Gio.DBusCallFlags.NONE,timeout,None)
@@ -61,7 +61,7 @@ def a11y():
     global _a11y
     if _a11y is None:
         a=call(sess,"org.a11y.Bus","/org/a11y/bus","org.a11y.Bus","GetAddress",None,"(s)").unpack()[0]
-        assert a.startswith("unix:path=/run/user/1000/adr6/"), "refusing non-private a11y bus "+a
+        assert "/gorca-h." in a or a.startswith("unix:path=/run/user/1000/adr6/"), "refusing non-private a11y bus "+a
         _a11y=Gio.DBusConnection.new_for_address_sync(a,Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT|Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION,None,None)
     return _a11y
 def ac(dest,path,iface,m,args=None,sig=None,timeout=5000):

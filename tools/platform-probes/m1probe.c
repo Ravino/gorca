@@ -2,7 +2,7 @@
 // PRIVATE session only: refuses to run against a bus address under /run/user/ .
 // Build: gcc -O2 -o m1probe m1probe.c $(pkg-config --cflags --libs libei-1.0 gio-unix-2.0 xkbcommon) -lm
 // Usage: m1probe latency N | rtt N | settle-key N (SETTLE_INS=1 for Insert modifier) | settle-mod N | reinject | p13 | skew N | keymap | press KC...
-// env: DBUS_SESSION_BUS_ADDRESS, GTKKEYS=path/to/gtkkeys.py, GORCA_WL_DISPLAY=<private wayland display>, SKEW_LO/SKEW_SPAN (ms)
+// env: DBUS_SESSION_BUS_ADDRESS, GTKKEYS=path/to/gtkkeys.py, GORCA_WL_DISPLAY=<private wayland display> (else WAYLAND_DISPLAY from a private session), SKEW_LO/SKEW_SPAN (ms)
 #define _GNU_SOURCE
 #include <gio/gio.h>
 #include <gio/gunixfdlist.h>
@@ -92,7 +92,7 @@ static void setup(void){
 
 static void leave_overview(void){ GError*e=NULL; GVariant*r=g_dbus_connection_call_sync(bus,"org.gnome.Shell","/org/gnome/Shell","org.freedesktop.DBus.Properties","Get",g_variant_new("(ss)","org.gnome.Shell","OverviewActive"),G_VARIANT_TYPE("(v)"),0,2000,NULL,&e); if(!r) return;
   GVariant*v; g_variant_get(r,"(v)",&v); if(g_variant_get_boolean(v)){ uint64_t t; inject(125,TRUE,&t); sleep_ms(20); inject(125,FALSE,&t); sleep_ms(500); printf("left Overview with Super (headless shell starts in Overview, which blocks key focus)\n"); } }
-static void start_gtk(void){ leave_overview(); const char*p=g_getenv("GTKKEYS"); if(!p) return; char*argv[]={"/usr/bin/python3",(char*)p,NULL}; char**env=g_get_environ(); env=g_environ_setenv(env,"GDK_BACKEND","wayland",TRUE); env=g_environ_setenv(env,"NO_AT_BRIDGE","1",TRUE); env=g_environ_setenv(env,"GTK_A11Y","none",TRUE); env=g_environ_setenv(env,"WAYLAND_DISPLAY",g_getenv("GORCA_WL_DISPLAY")?g_getenv("GORCA_WL_DISPLAY"):"gorca-test-0",TRUE);
+static void start_gtk(void){ leave_overview(); const char*p=g_getenv("GTKKEYS"); if(!p) return; char*argv[]={"/usr/bin/python3",(char*)p,NULL}; char**env=g_get_environ(); env=g_environ_setenv(env,"GDK_BACKEND","wayland",TRUE); env=g_environ_setenv(env,"NO_AT_BRIDGE","1",TRUE); env=g_environ_setenv(env,"GTK_A11Y","none",TRUE); env=const char*wl=g_getenv("GORCA_WL_DISPLAY"); if(!wl) wl=g_getenv("WAYLAND_DISPLAY"); if(!wl){ fprintf(stderr,"m1probe: set GORCA_WL_DISPLAY or run in a private session (WAYLAND_DISPLAY)\n"); exit(3);} env=g_environ_setenv(env,"WAYLAND_DISPLAY",wl,TRUE);
   gint out; GError*e=NULL; if(!g_spawn_async_with_pipes(NULL,argv,env,G_SPAWN_DO_NOT_REAP_CHILD,NULL,NULL,&gtk_pid,NULL,&out,NULL,&e)) die("spawn gtk",e); gtk_fd=out; 
   uint64_t dl=now_ns()+8000000000ull; while(!gtk_focus&&now_ns()<dl) { pump(); usleep(500);} printf("gtk client focus=%d\n",gtk_focus); 
   if(!gtk_focus){ // nudge focus with a harmless key in the private session
