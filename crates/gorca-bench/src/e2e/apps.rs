@@ -338,6 +338,29 @@ impl FakeMutter {
         Ok(KeyReply::parse(&r))
     }
 
+    /// One key event from a typing key: the press carries the Unicode scalar the key produces,
+    /// the release carries 0 (what Mutter's `KeyEvent` delivers; [`Self::key_ex`] leaves it 0
+    /// for non-printing keys). The keycode and keysym are the physical key's, so the reader's
+    /// chord matching still sees the same key.
+    pub fn key_text(
+        &mut self,
+        keycode: u16,
+        keysym: u32,
+        unichar: u32,
+        state: u32,
+        released: bool,
+        time_ms: u64,
+    ) -> Result<KeyReply> {
+        self.key_full(
+            keycode,
+            keysym,
+            if released { 0 } else { unichar },
+            state,
+            released,
+            time_ms,
+        )
+    }
+
     /// [`Self::key_ex`] with the Unicode scalar the key produces (typing).
     pub fn key_full(
         &mut self,
