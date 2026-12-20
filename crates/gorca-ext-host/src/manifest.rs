@@ -25,6 +25,7 @@ bitflags! {
         const COMMAND   = 1 << 3;
         const POLICY    = 1 << 4;
         const TERMINAL  = 1 << 5;
+        const CHOOSER   = 1 << 6;
     }
 }
 
