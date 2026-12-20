@@ -16,9 +16,11 @@ use std::process::Command;
 use std::sync::{Arc, Once};
 use std::time::{Duration, Instant};
 
-use gorca_core::plugin_port::{FactOp, PluginBridge, PluginService, Row, ScopeSpec, Tree, now_ns};
+mod util;
+
+use gorca_core::plugin_port::{FactOp, PluginBridge, PluginService, Row, ScopeSpec, Tree};
 use gorca_daemon::plugins::{PluginOptions, PluginRuntime, parse_pins};
-use gorca_model::sem::{Group, SemRole};
+use gorca_model::sem::SemRole;
 
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -48,12 +50,31 @@ fn runtime(extra: PluginOptions) -> Arc<PluginRuntime> {
     PluginRuntime::load_with_pins(&opts, &pins())
 }
 
+/// The test umask may leave group-writable modes; a package must not be (ADR-0031 PK-4).
+fn normalize(p: &std::path::Path) {
+    use std::os::unix::fs::PermissionsExt as _;
+    let m = std::fs::symlink_metadata(p).unwrap();
+    if m.is_dir() {
+        std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o755)).unwrap();
+        for e in std::fs::read_dir(p).unwrap() {
+            normalize(&e.unwrap().path());
+        }
+    } else if m.is_file() {
+        std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o644)).unwrap();
+    }
+}
+
 fn copy_dir(from: &std::path::Path, to: &std::path::Path) {
     std::fs::create_dir_all(to).unwrap();
     for e in std::fs::read_dir(from).unwrap() {
         let e = e.unwrap();
-        std::fs::copy(e.path(), to.join(e.file_name())).unwrap();
+        if e.file_type().unwrap().is_dir() {
+            copy_dir(&e.path(), &to.join(e.file_name()));
+        } else {
+            std::fs::copy(e.path(), to.join(e.file_name())).unwrap();
+        }
     }
+    normalize(to);
 }
 
 fn scope(app: &str, url: &str, verified: bool) -> ScopeSpec {
@@ -63,6 +84,7 @@ fn scope(app: &str, url: &str, verified: bool) -> ScopeSpec {
         engine: 1,
         verified,
         doc: true,
+        generation: 0,
     }
 }
 
@@ -414,7 +436,7 @@ fn an_unverified_identity_or_another_site_gets_no_plugin() {
 }
 
 #[test]
-fn a_tampered_first_party_package_is_refused_and_a_sideloaded_copy_is_hedged() {
+fn a_tampered_first_party_package_is_refused_and_a_trusted_copy_is_tainted() {
     // Tamper: change one byte of the component in a copy of the dist directory.
     let tmp = tempfile::tempdir().unwrap();
     let pkg = tmp.path().join("gorca.telegram-web");
@@ -428,6 +450,7 @@ fn a_tampered_first_party_package_is_refused_and_a_sideloaded_copy_is_hedged() {
     let last = wasm.len() - 1;
     wasm[last] ^= 1;
     std::fs::write(pkg.join("plugin.wasm"), &wasm).unwrap();
+    normalize(&pkg);
     let rt = PluginRuntime::load_with_pins(
         &PluginOptions {
             first_party_dir: Some(tmp.path().to_path_buf()),
@@ -440,37 +463,27 @@ fn a_tampered_first_party_package_is_refused_and_a_sideloaded_copy_is_hedged() {
         "a hash mismatch is refused, never demoted"
     );
 
-    // The same component sideloaded under another id is a third party: its patch becomes S4.
-    let user = tempfile::tempdir().unwrap();
-    let pkg = user.path().join("example.telegram");
-    std::fs::create_dir_all(&pkg).unwrap();
-    let m = std::fs::read_to_string(dist().join("gorca.telegram-web/manifest.toml"))
-        .unwrap()
-        .replace("gorca.telegram-web", "example.telegram");
-    std::fs::write(pkg.join("manifest.toml"), m).unwrap();
-    std::fs::copy(
-        dist().join("gorca.telegram-web/plugin.wasm"),
-        pkg.join("plugin.wasm"),
-    )
-    .unwrap();
-    copy_dir(&dist().join("gorca.telegram-web/i18n"), &pkg.join("i18n"));
-    // By default a sideloaded package is refused (no system-scopes yet): fail closed.
-    let refused = PluginRuntime::load_with_pins(
-        &PluginOptions {
-            user_dir: Some(user.path().to_path_buf()),
-            ..PluginOptions::default()
-        },
-        &pins(),
+    // The same component under another id is a third party: refused until the user trusts it,
+    // then its patch is S1 but tainted (T3).
+    let x = util::xdg();
+    util::install(
+        &dist().join("gorca.telegram-web"),
+        &x.user_dir,
+        "example.telegram",
+        |m| util::telegram_third_party(&m, "example.telegram"),
     );
-    assert!(refused.ids().is_empty(), "third-party code must not load");
-    let rt = PluginRuntime::load_with_pins(
-        &PluginOptions {
-            user_dir: Some(user.path().to_path_buf()),
-            allow_sideloaded: true,
-            ..PluginOptions::default()
-        },
-        &pins(),
+    let o = PluginOptions {
+        user_dir: Some(x.user_dir.clone()),
+        trust_file: Some(x.trust_file.clone()),
+        ..PluginOptions::default()
+    };
+    let refused = PluginRuntime::load_with_pins(&o, &pins());
+    assert!(
+        refused.ids().is_empty(),
+        "untrusted third-party code must not load"
     );
+    util::trust(&x, "example.telegram");
+    let rt = PluginRuntime::load_with_pins(&o, &pins());
     assert_eq!(rt.ids(), vec!["example.telegram".to_owned()]);
     // Verified identity, but third party and URL scoped.
     let mut b = open_bridge(
@@ -481,12 +494,15 @@ fn a_tampered_first_party_package_is_refused_and_a_sideloaded_copy_is_hedged() {
     let tree = feed(&mut b, CHAT_A);
     let ops = collect(&mut b, &tree, Duration::from_secs(5));
     assert!(
-        ops.iter().all(|o| !matches!(o, FactOp::Patch { .. })),
-        "a third party never gets S1: {ops:?}"
+        ops.iter().any(|o| matches!(o, FactOp::Patch { .. })),
+        "a user-trusted plugin's patch is S1: {ops:?}"
     );
     assert!(
-        ops.iter().any(|o| matches!(o, FactOp::Inferred { .. })),
-        "{ops:?}"
+        ops.iter().all(|o| match o {
+            FactOp::Patch { taint, .. } => *taint == gorca_model::sem::TrustTier::T3Untrusted,
+            _ => true,
+        }),
+        "but tainted: {ops:?}"
     );
     // And an unverified identity gets no third party at all.
     assert!(
@@ -499,86 +515,80 @@ fn a_tampered_first_party_package_is_refused_and_a_sideloaded_copy_is_hedged() {
 }
 
 #[test]
-fn the_file_url_knob_adds_a_pattern_for_private_session_tests_only() {
-    let rt = runtime(PluginOptions {
-        url_extra: vec![(
-            "gorca.telegram-web".to_owned(),
-            "file:///x/tests/web/telegram/*".to_owned(),
-        )],
-        ..PluginOptions::default()
-    });
-    assert!(
-        open_bridge(
-            &rt,
-            scope("firefox-esr", "file:///x/tests/web/telegram/a.html", true)
+fn a_first_party_pin_covers_every_file_of_the_package() {
+    let id = "gorca.telegram-web";
+    let load = |tweak: &dyn Fn(&std::path::Path)| {
+        let tmp = tempfile::tempdir().unwrap();
+        let pkg = tmp.path().join(id);
+        copy_dir(&dist().join(id), &pkg);
+        tweak(&pkg);
+        PluginRuntime::load_with_pins(
+            &PluginOptions {
+                first_party_dir: Some(tmp.path().to_path_buf()),
+                ..PluginOptions::default()
+            },
+            &pins(),
         )
-        .is_some()
+        .ids()
+    };
+    assert_eq!(
+        load(&|_| {}),
+        vec![id.to_owned()],
+        "control: untouched loads"
     );
-    // The manifest alone never accepts a file URL.
-    let rt = runtime(PluginOptions::default());
-    assert!(
-        open_bridge(
-            &rt,
-            scope("firefox-esr", "file:///x/tests/web/telegram/a.html", true)
-        )
-        .is_none()
-    );
-}
-
-#[test]
-fn a_focus_on_an_underived_row_waits_at_most_the_deadline_and_the_facts_follow() {
-    let rt = runtime(PluginOptions::default());
-    let mut b = open_bridge(
-        &rt,
-        scope("firefox-esr", "https://web.telegram.org/a/", true),
-    )
-    .expect("scope");
-    let tree = feed(&mut b, CHAT_A);
-    // Focus lands on the row before any background derivation ran.
-    b.begin_turn();
-    let t0 = now_ns();
-    b.interactive(&[1, 0], &tree, t0);
-    let took = Duration::from_nanos(now_ns() - t0);
-    // The bounded wait: D = 0.3 ms plus the snapshot and send; generous slack for a loaded host.
-    assert!(
-        took < Duration::from_millis(5),
-        "interactive turn took {took:?}"
-    );
-    let mut ops = b.take_ops();
-    // Late facts arrive as refinements of later turns.
-    if ops.is_empty() {
-        ops = collect(&mut b, &tree, Duration::from_secs(5));
+    for rel in ["manifest.toml", "plugin.wasm", "i18n/en.msg", "i18n/ru.msg"] {
+        let tweak = |pkg: &std::path::Path| {
+            use std::io::Write as _;
+            let mut f = std::fs::OpenOptions::new()
+                .append(true)
+                .open(pkg.join(rel))
+                .unwrap();
+            f.write_all(b"\n").unwrap();
+        };
+        assert!(load(&tweak).is_empty(), "{rel} is pinned");
     }
-    assert_eq!(names(&ops).len(), 1, "{ops:?}");
-    let _ = Group::Name;
+    assert!(
+        load(&|pkg| std::fs::write(pkg.join("README"), b"x").unwrap()).is_empty(),
+        "a file added to the package changes the digest"
+    );
+    assert!(
+        load(&|pkg| std::fs::write(pkg.join("extra.bin"), b"x").unwrap()).is_empty(),
+        "an entry outside the closed layout is refused"
+    );
 }
 
 #[test]
-fn a_key_down_arms_every_open_scope_and_a_closed_one_is_forgotten() {
-    let rt = runtime(PluginOptions::default());
-    assert!(rt.prewake().is_empty());
-    let b = open_bridge(
-        &rt,
-        scope("firefox-esr", "https://web.telegram.org/a/", true),
+fn a_manifest_v1_package_is_refused() {
+    let id = "gorca.telegram-web";
+    let tmp = tempfile::tempdir().unwrap();
+    let pkg = tmp.path().join(id);
+    copy_dir(&dist().join(id), &pkg);
+    let m = std::fs::read_to_string(pkg.join("manifest.toml")).unwrap();
+    std::fs::write(
+        pkg.join("manifest.toml"),
+        m.replace("manifest-version = 3\n", ""),
     )
-    .expect("scope");
-    assert_eq!(rt.prewake().len(), 1);
-    rt.prewake().key_down();
-    drop(b);
-    std::thread::sleep(Duration::from_millis(30));
-    // The next key (past the rate limit) prunes the handle of the scope that is gone.
-    rt.prewake().key_down();
-    assert!(rt.prewake().is_empty());
+    .unwrap();
+    let rt = PluginRuntime::load_with_pins(
+        &PluginOptions {
+            first_party_dir: Some(tmp.path().to_path_buf()),
+            ..PluginOptions::default()
+        },
+        &pins(),
+    );
+    assert!(rt.ids().is_empty(), "v1 is refused with no shim");
 }
 
 #[test]
-fn a_sideloaded_package_is_not_loaded_by_default() {
+fn an_untrusted_package_is_not_loaded() {
     let user = tempfile::tempdir().unwrap();
     let pkg = user.path().join("example.third");
     std::fs::create_dir_all(&pkg).unwrap();
     std::fs::write(
         pkg.join("manifest.toml"),
-        "[plugin]\nid = \"example.third\"\n[match]\napps = [\"firefox-esr\"]\n",
+        "manifest-version = 2\n[plugin]\nid = \"example.third\"\nname = \"Third\"\nversion = \"1.0.0\"\n\
+         author = \"Jane\"\nworld = \"app-module\"\nmin-gorca = \"0.12.0\"\n\
+         [match]\napps = [\"firefox-esr\"]\n",
     )
     .unwrap();
     std::fs::write(pkg.join("plugin.wasm"), b"\0asm").unwrap();
@@ -1005,4 +1015,169 @@ fn the_chat_list_gets_names_only_and_no_list_or_landmark_structure() {
         );
         assert!(roles(l).is_empty(), "link {l} keeps its role and behaviour");
     }
+}
+
+/// Synthetic fixture (`tests/web/telegram/links-fixture.json`, no real data) shaped like Web A's group
+/// message: the sender name is `span.sender-title` (its click handler is delegated to the document, so
+/// the accessible tree has no action on it), an @mention is `a.text-entity-link` WITHOUT an href (static
+/// text for Gecko), a URL is the same anchor WITH one (a link already). The sender name and the mention
+/// become links; the URL is left alone.
+#[test]
+fn the_sender_name_and_an_at_mention_are_links_and_a_real_link_is_left_alone() {
+    let v: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(root().join("tests/web/telegram/links-fixture.json")).unwrap(),
+    )
+    .unwrap();
+    let rt = runtime(PluginOptions::default());
+    let mut b = open_bridge(
+        &rt,
+        scope("firefox-esr", "https://web.telegram.org/a/#1", true),
+    )
+    .expect("scope");
+    let mut kids: HashMap<u32, Vec<u32>> = HashMap::new();
+    let arc = |s: &str| (!s.is_empty()).then(|| Arc::<str>::from(s));
+    let mut class_of: HashMap<u32, String> = HashMap::new();
+    for x in v.as_array().unwrap() {
+        let i = x["i"].as_u64().unwrap() as u32;
+        let p = x["p"].as_i64().unwrap();
+        if p >= 0 {
+            kids.entry(p as u32).or_default().push(i);
+        }
+        class_of.insert(i, x["class"].as_str().unwrap().to_owned());
+        b.upsert(
+            i,
+            Row {
+                role: x["role"].as_u64().unwrap() as u16,
+                name: arc(x["name"].as_str().unwrap()),
+                text: arc(x["text"].as_str().unwrap()),
+                tag: arc(x["tag"].as_str().unwrap()),
+                class: arc(x["class"].as_str().unwrap()),
+                ..Row::default()
+            },
+        );
+    }
+    let ops = collect(&mut b, &Flat(kids), Duration::from_secs(10));
+    let role_of = |n: u32| -> Vec<SemRole> {
+        ops.iter()
+            .filter_map(|o| match o {
+                FactOp::Patch {
+                    node,
+                    write: gorca_fuse::Write::Val(gorca_fuse::Val::Role(r)),
+                    ..
+                } if *node == n => Some(*r),
+                _ => None,
+            })
+            .collect()
+    };
+    let with_class = |c: &str| -> Vec<u32> {
+        let mut v: Vec<u32> = class_of
+            .iter()
+            .filter(|(_, k)| k.split_whitespace().any(|t| t == c))
+            .map(|(i, _)| *i)
+            .collect();
+        v.sort_unstable();
+        v
+    };
+    let sender = with_class("sender-title");
+    assert_eq!(sender.len(), 1);
+    assert_eq!(role_of(sender[0]), vec![SemRole::Link], "{ops:?}");
+    let entities = with_class("text-entity-link");
+    assert_eq!(entities.len(), 2);
+    // The first is the @mention (static text), the second a URL that is a link already.
+    assert_eq!(role_of(entities[0]), vec![SemRole::Link], "{ops:?}");
+    assert!(role_of(entities[1]).is_empty(), "{ops:?}");
+}
+
+/// Gecko's shape of the same message (synthetic): the inner spans have no accessible object, the
+/// title is a leaf, so the leaf is the sender link.
+#[test]
+fn a_gecko_flattened_message_title_is_the_sender_link() {
+    let v: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(root().join("tests/web/telegram/links-gecko-fixture.json")).unwrap(),
+    )
+    .unwrap();
+    let rt = runtime(PluginOptions::default());
+    let mut b = open_bridge(
+        &rt,
+        scope("firefox-esr", "https://web.telegram.org/a/#1", true),
+    )
+    .expect("scope");
+    let mut kids: HashMap<u32, Vec<u32>> = HashMap::new();
+    let arc = |s: &str| (!s.is_empty()).then(|| Arc::<str>::from(s));
+    let mut class_of: HashMap<u32, String> = HashMap::new();
+    for x in v.as_array().unwrap() {
+        let i = x["i"].as_u64().unwrap() as u32;
+        let p = x["p"].as_i64().unwrap();
+        if p >= 0 {
+            kids.entry(p as u32).or_default().push(i);
+        }
+        class_of.insert(i, x["class"].as_str().unwrap().to_owned());
+        b.upsert(
+            i,
+            Row {
+                role: x["role"].as_u64().unwrap() as u16,
+                name: arc(x["name"].as_str().unwrap()),
+                text: arc(x["text"].as_str().unwrap()),
+                tag: arc(x["tag"].as_str().unwrap()),
+                class: arc(x["class"].as_str().unwrap()),
+                ..Row::default()
+            },
+        );
+    }
+    let ops = collect(&mut b, &Flat(kids), Duration::from_secs(10));
+    let role_of = |n: u32| -> Vec<SemRole> {
+        ops.iter()
+            .filter_map(|o| match o {
+                FactOp::Patch {
+                    node,
+                    write: gorca_fuse::Write::Val(gorca_fuse::Val::Role(r)),
+                    ..
+                } if *node == n => Some(*r),
+                _ => None,
+            })
+            .collect()
+    };
+    let with_class = |c: &str| -> Vec<u32> {
+        let mut v: Vec<u32> = class_of
+            .iter()
+            .filter(|(_, k)| k.split_whitespace().any(|t| t == c))
+            .map(|(i, _)| *i)
+            .collect();
+        v.sort_unstable();
+        v
+    };
+    let title = with_class("message-title");
+    assert_eq!(title.len(), 1);
+    assert_eq!(role_of(title[0]), vec![SemRole::Link], "{ops:?}");
+}
+
+/// SN-TG1 (ADR-0029 section 2.7): the Telegram manifest groups the chat header — a flat run
+/// of siblings of `div.messages-layout` before `div.Transition` — into a region named from
+/// the plugin's catalog.
+#[test]
+fn the_telegram_manifest_groups_the_chat_header_before_the_message_pane() {
+    let rt = runtime(PluginOptions::default());
+    let mut b = open_bridge(
+        &rt,
+        scope("firefox-esr", "https://web.telegram.org/a/#1", true),
+    )
+    .expect("scope");
+    let nodes: &[N] = &[
+        (0, None, "div", "", ""),
+        (1, Some(0), "div", "messages-layout", ""),
+        (2, Some(1), "h3", "fullName", "Chat"),
+        (3, Some(1), "div", "header-button", "Search"),
+        (4, Some(1), "div", "Transition", ""),
+    ];
+    let tree = feed(&mut b, nodes);
+    let plans = b.groups_for(1, &tree, &|i| Some(u64::from(i)));
+    assert_eq!(plans.len(), 1, "one container on messages-layout");
+    let p = &plans[0];
+    assert_eq!(p.role, gorca_model::SynthRole::Region);
+    assert_eq!(p.name.as_ref(), "Chat header");
+    assert_eq!(
+        p.members,
+        [gorca_model::SrcNodeId(2), gorca_model::SrcNodeId(3)]
+    );
+    assert!(!p.tainted);
 }

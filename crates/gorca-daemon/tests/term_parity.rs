@@ -121,6 +121,17 @@ enum Runtime {
 
 const RUNTIMES: [Runtime; 3] = [Runtime::Provider, Runtime::HostNative, Runtime::Wasm];
 
+/// A native slot is timed after the fact against the CPU limit, and an unoptimised build
+/// overruns it: the native host runs in release builds only (the provider and the component
+/// cover the debug build).
+fn checked_runtimes() -> Vec<Runtime> {
+    RUNTIMES
+        .iter()
+        .copied()
+        .filter(|k| !(*k == Runtime::HostNative && cfg!(debug_assertions)))
+        .collect()
+}
+
 struct Rt {
     // Kept alive: the sessions hold slots of this host.
     host: Option<ExtHost>,
@@ -247,7 +258,7 @@ fn the_manifest_matches_terminals_and_nothing_else() {
 fn the_recorded_real_session_is_identical_in_all_three_runtimes() {
     for collapse in [false, true] {
         let mut runs = Vec::new();
-        for k in RUNTIMES {
+        for k in checked_runtimes() {
             let rt = Rt::new(k);
             let r = replay::run(replay::SESSION, collapse, &|| rt.make());
             rt.assert_clean();
@@ -269,14 +280,7 @@ fn the_recorded_real_session_is_identical_in_all_three_runtimes() {
 
 #[test]
 fn forty_random_sessions_are_identical_in_all_three_runtimes() {
-    // A native slot is timed after the fact against the CPU limit, and an unoptimised build
-    // overruns it: the native host runs in release builds only (the provider and the component
-    // cover the debug build).
-    let kinds: Vec<Runtime> = RUNTIMES
-        .iter()
-        .copied()
-        .filter(|k| !(*k == Runtime::HostNative && cfg!(debug_assertions)))
-        .collect();
+    let kinds = checked_runtimes();
     let rts: Vec<Rt> = kinds.iter().map(|k| Rt::new(*k)).collect();
     for seed in 1..=40u64 {
         let outs: Vec<fuzz::Outcome> = rts
@@ -373,7 +377,7 @@ fn raw_keys_and_a_password_prompt_behave_the_same_and_leak_nothing() {
     script.push((t, raw(0xff0d, 13, '-', false)));
     script.push((t + 10, raw('c' as u32, 3, 'c', true)));
     let mut got = Vec::new();
-    for k in RUNTIMES {
+    for k in checked_runtimes() {
         let rt = Rt::new(k);
         let a = drive(&rt, &script);
         rt.assert_clean();
@@ -388,7 +392,9 @@ fn raw_keys_and_a_password_prompt_behave_the_same_and_leak_nothing() {
         got.push(a);
     }
     assert_eq!(got[0], got[1]);
-    assert_eq!(got[0], got[2]);
+    if got.len() > 2 {
+        assert_eq!(got[0], got[2]);
+    }
     // The prompt is spoken, as a possible secret, and the typed characters are not echoed aloud.
     let says: Vec<_> = got[0]
         .iter()
