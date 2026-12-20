@@ -30,13 +30,16 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use arc_swap::ArcSwap;
+use gorca_config::profiles::SiteAddress;
 use gorca_doc::web::{DocRead, DocWriter, channel};
 use gorca_doc_source_api::{
     Activity, DeltaReceiver, DocEvent, DocRequest, DocSource, DocSourceCtx, RepairReport,
     SourceError, delta_channel, join_channel,
 };
 use gorca_model::sem::SrcRecord;
-use gorca_model::{AppId, DocAction, DocDelta, DocId, DocNodeId, LocalId, NodeKey, SrcNodeId};
+use gorca_model::{
+    AppId, DocAction, DocDelta, DocHint, DocId, DocNodeId, LocalId, NodeKey, SrcNodeId,
+};
 use gorca_rt::{CancellationToken, Clock, Deadline, mpsc, oneshot};
 use tokio::task::JoinSet;
 
@@ -95,6 +98,19 @@ impl WebJoin {
         let _ = self.map.remove_if_sync(&key, |v| v.0 == doc);
     }
 
+    /// The transport key of a mirror node (the reverse lookup used by virtual-action steps).
+    pub fn key_of(&self, doc: DocId, node: DocNodeId) -> Option<NodeKey> {
+        let mut out = None;
+        self.map.iter_sync(|k, v| {
+            if v.0 == doc && v.1 == node {
+                out = Some(*k);
+                return false;
+            }
+            true
+        });
+        out
+    }
+
     pub fn len(&self) -> usize {
         self.map.len()
     }
@@ -114,6 +130,12 @@ pub enum DocCtl {
     /// Repair a mirror that may be stale (CHR-0). The actor's gate decides whether and when:
     /// one repair in flight, a gap that follows the cost of the last one.
     Repair(RepairReason),
+    /// Re-run the synthetic structure pass after a live settings change (SF-8): dissolves
+    /// containers when disabled, builds them when enabled, on the next flush.
+    StructureChanged,
+    /// A live configuration load: re-check the X-5 sensitive-app denylist for this open
+    /// document and mark it secret at once when the application now matches.
+    SensitiveChanged,
     /// `DocHandle::request_repair` set the coalescing flag: take it and ask the gate.
     RepairPending,
     /// A user-driven pull on a node: focus it, click it, scroll it into view (IR-5).
@@ -125,6 +147,14 @@ pub enum DocCtl {
         node: DocNodeId,
         act: DocAction,
     },
+    /// Read the default action of these nodes now (the paragraphs and headings ahead of the
+    /// cursor, for the clickable quick navigation). The source pushes them re-read; the answer
+    /// is [`DocNotice::Probed`] with the same `req`, after the batch is published. Always
+    /// answered: a source that cannot or does not in time still ends it, so the key that asked
+    /// never waits for nothing.
+    ProbeActions { req: u32, nodes: Vec<DocNodeId> },
+    /// The source finished (or gave up) a [`DocCtl::ProbeActions`] (sent by its own task).
+    ProbeDone { req: u32, none: Vec<DocNodeId> },
     /// Infer the label of the nameless control `node` (taken to be of `role`) from the text
     /// around it and its layout (M22a C3b). The answer, if there is one, comes back as
     /// [`DocNotice::Label`] with the same `req`; nothing is sent when nothing is found, the
@@ -170,10 +200,22 @@ pub enum DocNotice {
     /// The first batch of a document is published and speakable. `navigated` is true when it
     /// replaced an earlier page of the same document (a new load), false for a fresh document.
     FirstUseful { doc: DocId, app: AppId },
+    /// The document's address as site facts: host and path only, never the URL (ADR-0016
+    /// TR-1, PC-5). `None` when a navigation invalidated the previous address or the URL could
+    /// not be reduced to an http(s) site.
+    Site {
+        doc: DocId,
+        site: Option<SiteAddress>,
+    },
     /// A later batch was published.
     Changed { doc: DocId, rev: u64 },
     /// The document ended (tab closed, navigation, source gone).
     Gone { doc: DocId },
+    /// The input policy of some node of the document changed (an add-on's rows were set,
+    /// changed or withdrawn: masked, disabled, reloaded, scope closed, selector no longer
+    /// matching). Sent even when the publish carries nothing else; the Reader recomputes the
+    /// keys it releases to the page (ADR-0032).
+    Policy { doc: DocId },
     /// `Ensure` found no web document around this node (browser chrome, a dialog).
     NoDocument { focus: NodeKey },
     /// `Ensure` found that this node is inside a document that already exists.
@@ -189,6 +231,11 @@ pub enum DocNotice {
     /// replaced it and no live object continues it) or the page did not take the action. The
     /// key that asked must not stay silent.
     ActionFailed { doc: DocId, gone: bool },
+    /// A click was refused because the object has no usable action (a click handler the engine
+    /// cannot see, e.g. one delegated to the document). The Reader may fall back to a pointer
+    /// click at the node (NVDA `_activateNVDAObject`: `doAction()`, else a mouse click at its
+    /// location).
+    ActionNoAction { doc: DocId, node: DocNodeId },
     /// A click was refused because the object at the node is no longer what was spoken (the
     /// source re-read its role and name before clicking). Nothing was clicked.
     ActionDisplaced {
@@ -206,6 +253,13 @@ pub enum DocNotice {
         req: u32,
         node: DocNodeId,
     },
+    /// The result of a [`DocCtl::ProbeActions`]: whatever the source read is published.
+    Probed {
+        doc: DocId,
+        req: u32,
+        /// The nodes read and found to own no click handler: not asked again.
+        none: Vec<DocNodeId>,
+    },
     /// The result of a [`DocCtl::Select`].
     SelectionDone {
         doc: DocId,
@@ -221,6 +275,8 @@ pub struct DocHandle {
     pub app: AppId,
     /// Transport key of the document root.
     pub root: NodeKey,
+    /// The browser engine of the document (`None` for a non-web document).
+    pub engine: gorca_model::WebEngine,
     pub read: DocRead,
     pub ctl: mpsc::Sender<DocCtl>,
     pub events: mpsc::Sender<DocEvent>,
@@ -299,6 +355,11 @@ impl DocDirectory {
             .map(Arc::clone)
     }
 
+    /// Every live document (for a live settings broadcast such as the structure toggle).
+    pub fn all(&self) -> Vec<Arc<DocHandle>> {
+        self.docs.load().values().cloned().collect()
+    }
+
     pub fn len(&self) -> usize {
         self.docs.load().len()
     }
@@ -335,8 +396,30 @@ pub struct DocActorSpec {
     pub counters: Arc<DocCounters>,
     /// Which repair triggers this document's engine uses.
     pub repair: RepairPolicy,
+    /// ADR-0002 X-5: the application matches the sensitive-app denylist, so every document node
+    /// is marked secret in the fusion stage and synthetic entries.
+    pub sensitive_app: bool,
+    /// ADR-0002 X-6: the document belongs to the verified Shell, whose prompt shapes carry no
+    /// `modal` state.
+    pub shell_prompt: bool,
+    /// Live X-5 context of the owning application (shared settings, mutable identity and the
+    /// sticky sensitive latch). `None` for a document without an application security context.
+    pub security: Option<DocSecurity>,
+    /// The browser engine of the document (`None` for a non-web document); the Enter pointer
+    /// fallback refuses on Chromium (ADR-0030 follow-up FU-1).
+    pub engine: gorca_model::WebEngine,
     /// The plugin runtime and this document's application identity; `None`: plugins are off.
     pub plugins: Option<DocPluginSpec>,
+}
+
+/// The live X-5 security context of a document's owning application: the Reader's settings
+/// cell, the application identity shared with the app actor, and the sticky latch. A document
+/// re-checks the denylist on every configuration load and every flush, never only at creation.
+#[derive(Clone, Debug)]
+pub struct DocSecurity {
+    pub settings: Arc<arc_swap::ArcSwap<gorca_config::Settings>>,
+    pub info: Arc<arc_swap::ArcSwap<gorca_model::AppInfo>>,
+    pub latch: Arc<std::sync::atomic::AtomicBool>,
 }
 
 /// What a document actor needs to open its plugin scope (ADR-0026 K2).
@@ -366,6 +449,7 @@ pub fn prepare(
         doc: spec.doc,
         app: spec.app,
         root: spec.root,
+        engine: spec.engine,
         read,
         ctl: ctl_tx,
         events: ev_tx,
@@ -382,6 +466,25 @@ pub fn prepare(
     };
     let fut = run(spec, writer, shared, ctl_rx, ev_rx);
     (handle, fut)
+}
+
+/// Whether a live synthetic-structure setting change asked for a structure-only flush (SF-8).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum StructurePass {
+    #[default]
+    Idle,
+    Requested,
+}
+
+/// X-5 marking state of one open document.
+#[derive(Copy, Clone, Debug, Default, Eq, PartialEq)]
+enum Sensitivity {
+    #[default]
+    Visible,
+    /// Every node is marked secret; a live reload is waiting for its mirror re-mark.
+    MarkedDirty,
+    /// Every node, existing and future, is marked secret.
+    Marked,
 }
 
 struct Actor {
@@ -426,6 +529,21 @@ struct Actor {
     timeline: Arc<std::sync::atomic::AtomicU64>,
     /// Nodes whose fused entry changed and whose meta is not patched yet (a fact arrived).
     pending_changed: Vec<SrcNodeId>,
+    /// A live synthetic-structure setting change asked for a structure-only flush (SF-8).
+    structure_pass: StructurePass,
+    /// X-5 state of the document: visible, marked secret, or newly marked with the existing
+    /// mirror still to re-mark on the next flush.
+    sensitivity: Sensitivity,
+    /// Live X-5 context shared with the registry (`None`: no live security context).
+    security: Option<DocSecurity>,
+    /// The site address reported for this document (host and path only, PC-5) and the
+    /// navigation id it belongs to.
+    site: Option<SiteAddress>,
+    site_nav: Option<u64>,
+    /// RL-3 (ADR-0030): the last scroll or focus request into this document, for attributing an
+    /// end-of-list churn episode to a scroll or a focus move within 300 ms.
+    last_scroll: Option<Instant>,
+    last_focus: Option<(Instant, DocNodeId)>,
     /// The actor's own control queue, for tasks it spawned (weak: they never keep it open).
     ctl_weak: mpsc::WeakSender<DocCtl>,
 }
@@ -442,42 +560,128 @@ impl Actor {
         }
     }
 
+    /// Keep the site facts in line with the document's reported URL (ADR-0016 TR-1): host and
+    /// path only, never the URL itself (PC-5), and a notice only when the facts changed. A URL
+    /// hint carries the navigation id it was read for: one from another navigation is ignored
+    /// (the reset and a route change are applied in batch order).
+    fn track_site(&mut self, batch: &[DocDelta]) {
+        let old = self.site.clone();
+        for d in batch {
+            match d {
+                DocDelta::Reset { nav_id, .. } => {
+                    if self.site_nav.is_some_and(|prev| prev != *nav_id) {
+                        self.site = None;
+                    }
+                    self.site_nav = Some(*nav_id);
+                }
+                DocDelta::Hint(DocHint::RouteChanged { url, nav_id }) => {
+                    if self.site_nav.is_some_and(|prev| prev != *nav_id) {
+                        continue;
+                    }
+                    self.site = SiteAddress::parse(url);
+                }
+                DocDelta::Upsert(_)
+                | DocDelta::Children { .. }
+                | DocDelta::Text { .. }
+                | DocDelta::Removed(_)
+                | DocDelta::Hint(DocHint::Scrolled | DocHint::Visited(_))
+                | DocDelta::Settled { .. } => {}
+            }
+        }
+        if self.site != old {
+            self.notify(DocNotice::Site {
+                doc: self.spec_doc,
+                site: self.site.clone(),
+            });
+        }
+    }
+
     /// Translate and publish the collected batch.
+    /// X-5 live reload: check the current settings and application identity (or the sticky
+    /// latch set by the app actor) and mark this document secret at once when it matches.
+    fn check_sensitive(&mut self) {
+        if self.sensitivity != Sensitivity::Visible {
+            return;
+        }
+        let Some(sec) = &self.security else {
+            return;
+        };
+        let hit = sec.latch.load(std::sync::atomic::Ordering::Acquire)
+            || crate::app_actor::app_is_sensitive(&sec.settings.load(), &sec.info.load());
+        if hit {
+            sec.latch.store(true, std::sync::atomic::Ordering::Release);
+            self.sensitivity = Sensitivity::MarkedDirty;
+            self.tr.set_sensitive_app(true);
+        }
+    }
+
     fn flush(&mut self) -> bool {
+        self.check_sensitive();
         let batch = std::mem::take(&mut self.batch);
-        if batch.is_empty() && self.pending_changed.is_empty() {
+        let structure_changed = std::mem::replace(&mut self.structure_pass, StructurePass::Idle)
+            == StructurePass::Requested;
+        if batch.is_empty()
+            && self.pending_changed.is_empty()
+            && !structure_changed
+            && self.sensitivity != Sensitivity::MarkedDirty
+        {
             return true;
         }
+        self.track_site(&batch);
         self.counters
             .batches
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let t_apply = Instant::now();
         // Fusion first: the translator builds the back copy with the fused entries in place, so
         // the publish below is the one atomic swap of content and semantics (SM-8).
-        let sem_only = batch.is_empty();
+        let sem_only = batch.is_empty() && !structure_changed;
         let mut changed = std::mem::take(&mut self.pending_changed);
-        if let Some(f) = self.fuse.as_mut()
-            && !batch.is_empty()
-        {
-            let t_fuse = Instant::now();
-            changed.extend(f.apply(&batch));
-            let took = t_fuse.elapsed();
-            if took >= Duration::from_millis(1) {
-                tracing::info!(
-                    target: "gorca_phase",
-                    phase = "fuse",
-                    wall_ms = took.as_secs_f64() * 1000.0,
-                    nodes = f.len(),
-                    pending = f.pending(),
-                );
+        if self.sensitivity == Sensitivity::MarkedDirty {
+            self.sensitivity = Sensitivity::Marked;
+            if let Some(f) = self.fuse.as_mut() {
+                changed.extend(f.mark_sensitive_app());
             }
-            self.timeline
-                .store(f.timeline(), std::sync::atomic::Ordering::Release);
+            self.tr.mark_all_secret(&mut self.writer);
+        }
+        if let Some(f) = self.fuse.as_mut() {
+            f.sync_structure_enabled();
+            if !batch.is_empty() {
+                let t_fuse = Instant::now();
+                changed.extend(f.apply(&batch));
+                let took = t_fuse.elapsed();
+                if took >= Duration::from_millis(1) {
+                    tracing::info!(
+                        target: "gorca_phase",
+                        phase = "fuse",
+                        wall_ms = took.as_secs_f64() * 1000.0,
+                        nodes = f.len(),
+                        pending = f.pending(),
+                    );
+                }
+                self.timeline
+                    .store(f.timeline(), std::sync::atomic::Ordering::Release);
+            }
         }
         let lookup: &dyn SemLookup = match &self.fuse {
             Some(f) => f,
             None => &NoSem,
         };
+        // RL-3 (ADR-0030): a scroll reported in this batch counts as one too, and the churn gate
+        // is what happened within 300 ms of this flush.
+        if batch
+            .iter()
+            .any(|d| matches!(d, DocDelta::Hint(DocHint::Scrolled)))
+        {
+            self.last_scroll = Some(Instant::now());
+        }
+        let now = Instant::now();
+        let scroll_recent = self
+            .last_scroll
+            .is_some_and(|t| now.saturating_duration_since(t) <= Duration::from_millis(300));
+        let focus = self.last_focus.and_then(|(t, n)| {
+            (now.saturating_duration_since(t) <= Duration::from_millis(300)).then_some(n)
+        });
+        self.tr.set_churn_gate(scroll_recent, focus);
         match self
             .tr
             .apply_fused(&mut self.writer, batch, lookup, &changed)
@@ -525,6 +729,11 @@ impl Actor {
                     let k = self.key(l);
                     self.join.remove(k, self.spec_doc);
                     self.keys.remove(&k);
+                }
+                // The keys an add-on released follow its policy: the Reader is told when it changed,
+                // even if the publish carries nothing else.
+                if published && out.policy_changed {
+                    self.notify(DocNotice::Policy { doc: self.spec_doc });
                 }
                 // A publish that only carries fused entries is no content change: the Reader is
                 // not told.
@@ -648,6 +857,14 @@ impl Actor {
             && let Some(last @ DocNotice::Changed { .. }) = self.pending_notices.back_mut()
         {
             *last = n;
+        } else if let DocNotice::Site { doc, .. } = &n
+            && let Some(last @ DocNotice::Site { .. }) = self
+                .pending_notices
+                .iter_mut()
+                .rev()
+                .find(|p| matches!(p, DocNotice::Site { doc: d, .. } if d == doc))
+        {
+            *last = n;
         } else {
             // A polite update is superseded by a newer one that has not been delivered yet.
             if let DocNotice::Live { msg, .. } = &n
@@ -710,8 +927,45 @@ impl Actor {
 
     /// A repair request (CHR-0): the gate decides, the actor sends or keeps it.
     fn repair_request(&mut self, r: RepairReason, now: Instant, rx: &mut Option<RepairRx>) {
+        self.repair_request_at(r, now, rx, false);
+    }
+
+    /// `settled`: the request comes from the deferral timer, its settle period is over.
+    fn repair_request_at(
+        &mut self,
+        r: RepairReason,
+        now: Instant,
+        rx: &mut Option<RepairRx>,
+        settled: bool,
+    ) {
         // A dormant document tracks nothing (DM-I5) and its wake rebuilds it anyway (F-4).
         if !self.awake {
+            return;
+        }
+        let settle = self.gate.policy().focus_miss_settle;
+        // The settle period is over: if the incremental update joined the focus meanwhile, the
+        // mirror is not behind and a refetch would be wasted work.
+        if settled
+            && r == RepairReason::FocusMiss
+            && !settle.is_zero()
+            && self
+                .orphans
+                .take_focus()
+                .is_some_and(|k| self.join.get(k).is_some())
+        {
+            return;
+        }
+        if r == RepairReason::FocusMiss
+            && !settled
+            && !settle.is_zero()
+            && self.gate.policy().focus_miss
+        {
+            // Wait for the incremental update; the earliest pending deadline stays.
+            let at = now + settle;
+            self.deferred = Some(match self.deferred {
+                Some((d, t)) => (d.max(r), t.min(at)),
+                None => (r, at),
+            });
             return;
         }
         if r == RepairReason::RootState
@@ -796,7 +1050,7 @@ impl Actor {
             && !self.gate.in_flight()
         {
             self.deferred = None;
-            self.repair_request(r, now, rx);
+            self.repair_request_at(r, now, rx, true);
         }
         let policy = self.gate.policy();
         if policy.orphans {
@@ -894,6 +1148,10 @@ async fn run(
         shutdown,
         counters,
         repair,
+        sensitive_app,
+        shell_prompt,
+        security,
+        engine: _,
         plugins,
         ..
     } = spec;
@@ -901,6 +1159,10 @@ async fn run(
     let fuse = source
         .fuse_setup()
         .map(FuseStage::new)
+        .map(|f| {
+            f.with_sensitive_app(sensitive_app)
+                .with_shell_prompt(shell_prompt)
+        })
         .map(|f| match plugins {
             Some(p) => f.with_plugins(p.service, p.app, p.engine, p.verified),
             None => f,
@@ -928,7 +1190,11 @@ async fn run(
         spec_doc: doc,
         app,
         writer,
-        tr: Translator::new(),
+        tr: {
+            let mut tr = Translator::new();
+            tr.set_sensitive_app(sensitive_app);
+            tr
+        },
         join,
         notices,
         counters,
@@ -954,6 +1220,17 @@ async fn run(
         fuse,
         timeline,
         pending_changed: Vec::new(),
+        structure_pass: StructurePass::Idle,
+        sensitivity: if sensitive_app {
+            Sensitivity::Marked
+        } else {
+            Sensitivity::Visible
+        },
+        security,
+        site: None,
+        site_nav: None,
+        last_scroll: None,
+        last_focus: None,
         ctl_weak,
     };
     let mut repair_rx: Option<RepairRx> = None;
@@ -1003,6 +1280,13 @@ async fn run(
                         let _ = a.requests.try_send(DocRequest::SetActivity(act));
                     }
                     DocCtl::Rebuild => { let _ = a.requests.try_send(DocRequest::Rebuild); }
+                    DocCtl::StructureChanged => {
+                        a.structure_pass = StructurePass::Requested;
+                        let _ = flush_all(&mut a, &mut deltas);
+                    }
+                    DocCtl::SensitiveChanged => {
+                        let _ = flush_all(&mut a, &mut deltas);
+                    }
                     DocCtl::Repair(r) => a.repair_request(r, Instant::now(), &mut repair_rx),
                     DocCtl::RepairPending => {
                         let code = repair_flag.swap(0, std::sync::atomic::Ordering::AcqRel);
@@ -1011,6 +1295,21 @@ async fn run(
                         }
                     }
                     DocCtl::Act { node, act } => {
+                        match act {
+                            DocAction::ScrollIntoView | DocAction::ScrollToOffset(_) => {
+                                a.last_scroll = Some(Instant::now());
+                            }
+                            DocAction::Focus => {
+                                a.last_focus = Some((Instant::now(), node));
+                            }
+                            DocAction::Click
+                            | DocAction::ClickAnnounced { .. }
+                            | DocAction::ReleaseField
+                            | DocAction::SetCaret(_)
+                            | DocAction::SetSelection(_)
+                            | DocAction::SetSourceSelection(_)
+                            | DocAction::ClearSelection => {}
+                        }
                         if actions.len() < MAX_ACTIONS {
                             spawn_action(&mut actions, &a, node, act, None);
                         } else if matches!(act, DocAction::Focus) {
@@ -1026,6 +1325,14 @@ async fn run(
                             old.abort();
                         }
                         label_task = spawn_label(&a, req, node, role);
+                    }
+                    DocCtl::ProbeActions { req, nodes } => spawn_probe(&a, req, &nodes),
+                    DocCtl::ProbeDone { req, none } => {
+                        // The source pushed its batch before it answered: take what is queued,
+                        // publish it, and only then tell the Reader.
+                        let _ = flush_all(&mut a, &mut deltas);
+                        let doc = a.spec_doc;
+                        a.notify(DocNotice::Probed { doc, req, none });
                     }
                     DocCtl::Fact { local, rec, issued_at } => a.on_fact(local, &rec, issued_at),
                     DocCtl::LabelFact { req, node, text } => a.on_label_fact(req, node, &text),
@@ -1142,6 +1449,58 @@ fn flush_all(a: &mut Actor, deltas: &mut DeltaReceiver) -> bool {
         push(a, d);
     }
     a.flush()
+}
+
+/// How long a probe of the paragraphs ahead may take before the Reader goes on without it.
+const PROBE_DEADLINE: Duration = Duration::from_millis(120);
+/// Most nodes one probe asks for.
+const PROBE_MAX: usize = 256;
+
+/// Ask the source for the default action of `nodes` (their mirror nodes' source ids) and tell the
+/// actor when it is done, whatever the outcome.
+fn spawn_probe(a: &Actor, req: u32, nodes: &[DocNodeId]) {
+    let pairs: Vec<(DocNodeId, gorca_model::SrcNodeId)> = a.read.with(|d| {
+        nodes
+            .iter()
+            .take(PROBE_MAX)
+            .filter_map(|n| Some((*n, d.node(*n).and_then(|v| v.data).and_then(|m| m.src)?)))
+            .collect()
+    });
+    let srcs: Vec<gorca_model::SrcNodeId> = pairs.iter().map(|(_, s)| *s).collect();
+    let requests = a.requests.clone();
+    let ctl = a.ctl_weak.clone();
+    tokio::spawn(async move {
+        let mut none: Vec<DocNodeId> = Vec::new();
+        if !srcs.is_empty() {
+            let (reply, rx) = oneshot::channel();
+            let deadline = Deadline(Instant::now() + PROBE_DEADLINE);
+            let ask = async {
+                requests
+                    .send(DocRequest::ProbeActions {
+                        nodes: srcs,
+                        deadline,
+                        reply,
+                    })
+                    .await
+                    .ok()?;
+                rx.await.ok()?.ok()
+            };
+            if let Ok(Some(found)) =
+                tokio::time::timeout(PROBE_DEADLINE + Duration::from_millis(30), ask).await
+            {
+                let set: std::collections::HashSet<gorca_model::SrcNodeId> =
+                    found.into_iter().collect();
+                none = pairs
+                    .iter()
+                    .filter(|(_, s)| set.contains(s))
+                    .map(|(n, _)| *n)
+                    .collect();
+            }
+        }
+        if let Some(ctl) = ctl.upgrade() {
+            let _ = ctl.try_send(DocCtl::ProbeDone { req, none });
+        }
+    });
 }
 
 /// Label inference for the nameless control `node` (Orca's rules, `gorca_doc::web::label`): the
@@ -1423,6 +1782,8 @@ fn spawn_action(
                     doc,
                     now: now.clone(),
                 });
+            } else if matches!(e, SourceError::Refused) {
+                let _ = notices.try_send(DocNotice::ActionNoAction { doc, node });
             } else {
                 let gone = matches!(e, SourceError::Gone);
                 let _ = notices.try_send(DocNotice::ActionFailed { doc, gone });

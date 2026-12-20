@@ -14,6 +14,7 @@ mod log;
 pub(crate) mod node;
 pub(crate) use node::entry_of;
 mod notification;
+pub(crate) mod position;
 mod utterance;
 mod window;
 
@@ -24,7 +25,7 @@ pub use flow::{
 };
 pub(crate) use flow::{name_is_blank, needs_name};
 pub use job::{PresentJob, PresentKind, SpeechIntent};
-pub use log::{NoLabels, NodeLabel, PresentLog, PresentRecord, PresentSource};
+pub use log::{NoLabels, NodeLabel, PresentLog, PresentRecord, PresentSource, PresentationSink};
 pub(crate) use notification::NoticeCtx;
 pub use notification::{
     announcement_utterance, clean_announcement, is_notice_node, is_notice_role,

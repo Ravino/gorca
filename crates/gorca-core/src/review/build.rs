@@ -53,6 +53,10 @@ pub enum NavFetchError {
     Refused,
     #[error("the application could not answer")]
     Failed,
+    /// The application answered that the operation does not exist on this object (for example
+    /// AT-SPI `Action.NActions == 0` or a missing interface); callers may try an ancestor.
+    #[error("the operation is not supported on this object")]
+    Unsupported,
 }
 
 impl From<&BackendError> for NavFetchError {
@@ -61,9 +65,8 @@ impl From<&BackendError> for NavFetchError {
             BackendError::Timeout => NavFetchError::Timeout,
             BackendError::Gone => NavFetchError::Gone,
             BackendError::Busy => NavFetchError::Refused,
-            BackendError::NotSupported | BackendError::Protocol(_) | BackendError::Unresolved => {
-                NavFetchError::Failed
-            }
+            BackendError::NotSupported => NavFetchError::Unsupported,
+            BackendError::Protocol(_) | BackendError::Unresolved => NavFetchError::Failed,
         }
     }
 }
@@ -627,7 +630,8 @@ pub async fn build_model(io: &ReviewIo, spec: BuildSpec) -> Result<Arc<LineModel
         return Err(match last_error {
             Some(NavFetchError::Gone) => BuildError::Gone,
             Some(NavFetchError::Refused) => BuildError::Refused,
-            Some(NavFetchError::Timeout | NavFetchError::Failed) | None => BuildError::Hung,
+            Some(NavFetchError::Timeout | NavFetchError::Failed | NavFetchError::Unsupported)
+            | None => BuildError::Hung,
         });
     }
     if truncated.is_none() && !collected.misses.is_empty() {
@@ -705,7 +709,9 @@ pub async fn build_model(io: &ReviewIo, spec: BuildSpec) -> Result<Arc<LineModel
         build_line_model(&input, &limits)
     }));
     match built {
-        Ok(m) => {
+        Ok(mut m) => {
+            // Every zone came from a live mirror snapshot collected above (R9-M1).
+            m.mirror_backed = true;
             if tracing::enabled!(tracing::Level::TRACE) {
                 for (i, l) in m.lines.iter().enumerate() {
                     tracing::trace!(i, top = l.top, bottom = l.bottom, text = %l.text, "review line");
@@ -835,17 +841,31 @@ pub async fn locate(
     io: &ReviewIo,
     node: NodeKey,
     offset: Option<u32>,
+    strict: bool,
 ) -> Result<gorca_output_api::PointTarget, gorca_output_api::PointerError> {
     use gorca_output_api::PointerError;
     let r = with_deadline(
         io.deadline(BudgetClass::Interactive),
-        io.call(BudgetClass::Interactive, BackendOp::Locate { node, offset }),
+        io.call(
+            BudgetClass::Interactive,
+            BackendOp::Locate {
+                node,
+                offset,
+                strict,
+            },
+        ),
     )
     .await;
     match r {
         Ok(Ok(BackendReply::Target(t))) => Ok(t),
         Ok(Ok(_)) => Err(PointerError::Failed("unexpected reply kind".to_owned())),
         Ok(Err(BackendError::Timeout)) | Err(_) => Err(PointerError::Timeout),
+        Ok(Err(BackendError::Protocol(why))) if why == gorca_connector_api::LOCATE_COVERED => {
+            Err(PointerError::Covered)
+        }
+        Ok(Err(BackendError::Protocol(why))) if why == gorca_connector_api::LOCATE_STALE => {
+            Err(PointerError::Stale)
+        }
         Ok(Err(
             BackendError::Gone
             | BackendError::NotSupported
@@ -853,6 +873,46 @@ pub async fn locate(
             | BackendError::Busy
             | BackendError::Protocol(_),
         )) => Err(PointerError::NoLocation),
+    }
+}
+
+/// Hit-test deadline of `mouse.review_to_pointer` (ADR-0035 2.9): the whole descent must answer
+/// within 250 ms; nothing is injected when it does not.
+pub const HIT_TEST: Duration = Duration::from_millis(250);
+
+/// Ask `root`'s application for the deepest object at `point` (its AT-SPI coordinate space).
+/// `Ok(None)` covers a toolkit without a hit test, a point over no accessible object, a gone or
+/// refusing app: the Reader then leaves the review position unchanged and says "no location".
+pub async fn hit_test(
+    io: &ReviewIo,
+    root: NodeKey,
+    point: gorca_model::Point,
+) -> Result<Option<NodeKey>, gorca_output_api::PointerError> {
+    use gorca_output_api::PointerError;
+    let dl = Deadline::after(&io.clock, HIT_TEST);
+    let id = ReqId(io.next_req.fetch_add(1, Ordering::Relaxed));
+    let r = with_deadline(
+        dl,
+        request(
+            &io.requests,
+            id,
+            BudgetClass::Interactive,
+            BackendOp::HitTest { root, point },
+            dl,
+        ),
+    )
+    .await;
+    match r {
+        Ok(Ok(BackendReply::Hit(h))) => Ok(h),
+        Ok(Ok(_)) => Err(PointerError::Failed("unexpected reply kind".to_owned())),
+        Ok(Err(BackendError::Timeout)) | Err(_) => Err(PointerError::Timeout),
+        Ok(Err(
+            BackendError::Gone
+            | BackendError::NotSupported
+            | BackendError::Busy
+            | BackendError::Unresolved
+            | BackendError::Protocol(_),
+        )) => Ok(None),
     }
 }
 

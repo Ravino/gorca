@@ -95,6 +95,7 @@ fn kinds(fx: &ReaderEffects) -> Vec<SegmentKind> {
         .filter_map(|e| match e {
             ReaderEffect::Speak(s) => s.utterance.segments.first().map(|g| g.kind),
             ReaderEffect::Cue(_)
+            | ReaderEffect::PreviewVoice { .. }
             | ReaderEffect::Fetch { .. }
             | ReaderEffect::Demand { .. }
             | ReaderEffect::FocusSettled { .. }
@@ -105,6 +106,7 @@ fn kinds(fx: &ReaderEffects) -> Vec<SegmentKind> {
             | ReaderEffect::PointerAt(_)
             | ReaderEffect::SpeechCtl(_)
             | ReaderEffect::Config(_)
+            | ReaderEffect::Daemon(_)
             | ReaderEffect::ReviewNav { .. }
             | ReaderEffect::ReviewBuild(_)
             | ReaderEffect::ReviewRevalidate { .. }
@@ -112,6 +114,7 @@ fn kinds(fx: &ReaderEffects) -> Vec<SegmentKind> {
             | ReaderEffect::ReviewAct { .. }
             | ReaderEffect::Web(_)
             | ReaderEffect::Desktop(_)
+            | ReaderEffect::Clipboard(_)
             | ReaderEffect::TextFetch { .. }
             | ReaderEffect::SayAllChunk { .. } => None,
         })

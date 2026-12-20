@@ -204,6 +204,7 @@ mod tests {
             doc: DocId(1),
             app: app(),
             root: nk(11),
+            engine: gorca_model::WebEngine::None,
             read,
             ctl: ctl_tx,
             events: ev_tx,
