@@ -31,7 +31,7 @@ cross-site iframe / closed shadow / canvas page: `tests/web/pages/frames/`.
 | firefox_content_actor_probe.py + ff_actor/ | privileged JSWindowActor in the CONTENT process walking LocalAccessible; compact serialization; shipping cost |
 | firefox_events_probe.py | `accessible-event` observer in the parent: event types/counts per mutation |
 | firefox_frames_probe.py | cross-site iframe, closed shadow root, canvas fallback visible in the privileged walk |
-| private_a11y_env.sh | private dbus session + a11y bus + registryd (short XDG_RUNTIME_DIR: sun_path limit 108) |
+| private_a11y_env.sh | `. up\|down`: starts/stops one private `tools/private-session.sh` (session bus, a11y bus, registryd, private system bus, headless GNOME Shell on a unique Wayland socket, private HOME/XDG/TMPDIR) and exports its env |
 | atspi_tuned_walk.py | P2P + pipelined async + multi-process walk, `Collection.GetTree`, GetMatches |
-| run_chrome_atspi.sh / run_firefox_atspi.sh | wrappers: private env + browser + atspi_tuned_walk (Firefox is HEADED, tiny window, can briefly take focus) |
+| run_chrome_atspi.sh / run_firefox_atspi.sh | wrappers: private session + browser + atspi_tuned_walk (Firefox is HEADED inside the private headless Shell; nothing touches the live display) |
 | active_app.py | read-only focus check on the real a11y bus |

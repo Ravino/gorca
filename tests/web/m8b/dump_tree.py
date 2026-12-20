@@ -3,6 +3,10 @@
 
   tests/web/m8/run_m8.sh --probe /usr/bin/python3 tests/web/m8b/dump_tree.py <page.html> <title> [firefox|chromium]
 
+`actions` as a fifth argument (or DUMP_ACTIONS=1 where the environment reaches the probe) adds the
+default action name of every node (`Action.GetName(0)`: click,
+clickAncestor, press, jump) as `act=`.
+
 Starts its own browser (own process group, throw-away profile deleted at exit), waits for the
 document, then prints one line per node of the document: depth, role name, name, description,
 state names, object attributes and relations (target role + name). Raw D-Bus, no libatspi.
@@ -38,6 +42,7 @@ REL = {1: "label-for", 2: "labelled-by", 3: "controller-for", 4: "controlled-by"
 page = os.path.abspath(sys.argv[1])
 title = sys.argv[2]
 engine = sys.argv[3] if len(sys.argv) > 3 else os.environ.get("GORCA_M7_BROWSER", "firefox")
+want_actions = "actions" in sys.argv[4:] or os.environ.get("DUMP_ACTIONS") == "1"
 addr = os.environ["AT_SPI_BUS_ADDRESS"]
 if "/gorca-h." not in addr:
     sys.exit("refusing: not a harness bus")
@@ -112,7 +117,7 @@ def dump(bus, p, depth, out, limit=900):
     nm = name_of(bus, p)
     desc = safe(lambda: prop(bus, p, ACC, "Description"), "")
     attrs = safe(lambda: call(bus, p, ACC, "GetAttributes")[0], {})
-    attrs = {k: v for k, v in attrs.items() if k in (
+    attrs = {k: v for k, v in attrs.items() if "allattrs" in sys.argv[4:] or k in (
         "xml-roles", "level", "current", "haspopup", "tag", "live", "container-live", "busy",
         "posinset", "setsize", "invalid", "readonly", "autocomplete", "checkable", "errormessage",
         "description", "explicit-name", "sort", "placeholder", "details", "roledescription",
@@ -124,8 +129,11 @@ def dump(bus, p, depth, out, limit=900):
             rels.append("%s->%s:%s" % (REL.get(rt, rt), safe(lambda: call(b2, t2, ACC, "GetRoleName")[0], "?"),
                                        name_of(b2, t2)[:24]))
     st = [s for s in states_of(bus, p) if s not in ("enabled", "sensitive", "visible", "showing")]
-    out.append("%s[%d]%s name=%r desc=%r st=%s attrs=%s rel=%s" % (
-        "  " * depth, role, rn, nm[:50], desc[:50], ",".join(st), attrs, rels))
+    act = ""
+    if want_actions:
+        act = " act=%r" % safe(lambda: call(bus, p, "org.a11y.atspi.Action", "GetName", (0,), "(i)")[0], "")
+    out.append("%s[%d]%s name=%r desc=%r st=%s attrs=%s rel=%s%s" % (
+        "  " * depth, role, rn, nm[:50], desc[:50], ",".join(st), attrs, rels, act))
     for (b2, c) in kids(bus, p):
         if b2 == bus:
             dump(bus, c, depth + 1, out, limit)
@@ -153,6 +161,10 @@ try:
         print("no document found")
     else:
         time.sleep(float(os.environ.get("DUMP_WAIT", "2")))
+        if want_actions:
+            # Gecko activates the Actions cache domain on the first query and answers it empty.
+            safe(lambda: call(doc[0], doc[1], "org.a11y.atspi.Action", "GetName", (0,), "(i)"))
+            time.sleep(1.5)
         out = []
         dump(doc[0], doc[1], 0, out)
         print("\n".join(out))

@@ -7,6 +7,7 @@ usage: gen_m8.py OUT_DIR
                      at size: Ctrl+Alt+arrows must stay O(1); the cell grid is 12k cells)
   large-100k.html    about 100,000 accessible nodes with headings every 50 nodes, landmarks and
                      links (W1 at 100k nodes, ADR-0003 14; quick nav must answer from the index)
+  clickable-long.html 1500 paragraphs and headings, one click owner at the end (lazy action reads)
   infinite.html      200 sections with a heading and two paragraphs each (long-document reading)
 """
 import os
@@ -53,6 +54,16 @@ def large_100k(nodes: int = 100_000) -> str:
     return page("M8 Large 100k", "\n".join(parts))
 
 
+def clickable_long() -> str:
+    # 1500 paragraphs and headings, none a click owner, then one owner (the lazy clickable
+    # quick navigation reads the action of the ones ahead: its latency over a long page).
+    parts = ["<h1>Long page for the clickable key</h1>"]
+    for i in range(500):
+        parts.append(f"<h2>Part {i}</h2><p>Part {i} first paragraph.</p><p>Part {i} second paragraph.</p>")
+    parts.append('<p id="owner" onclick="void 0">Owner at the very end</p>')
+    return page("M8 Long clickable", "\n".join(parts))
+
+
 def infinite() -> str:
     parts = ["<h1>Long document</h1>"]
     for i in range(200):
@@ -63,7 +74,7 @@ def infinite() -> str:
 def main() -> None:
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
-    for name, text in (("large-table.html", large_table()), ("large-100k.html", large_100k()), ("infinite.html", infinite())):
+    for name, text in (("large-table.html", large_table()), ("large-100k.html", large_100k()), ("infinite.html", infinite()), ("clickable-long.html", clickable_long())):
         with open(os.path.join(out, name), "w", encoding="utf-8") as f:
             f.write(text)
 
