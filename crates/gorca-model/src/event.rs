@@ -33,7 +33,7 @@ pub enum CaretOrigin {
     ScrollToAnchor,
 }
 
-#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
 pub enum Politeness {
     Polite,
     Assertive,
