@@ -34,12 +34,25 @@ def prop(obj, iface, name, timeout=5):
 class Isolation(unittest.TestCase):
     def test_environment_is_private(self):
         root = os.environ["GORCA_HARNESS_DIR"]
-        for v in ("DISPLAY", "WAYLAND_DISPLAY"):
-            self.assertNotIn(v, os.environ)
+        self.assertNotIn("DISPLAY", os.environ)
+        # run-isolated.sh is AT-SPI only (no WAYLAND_DISPLAY); tools/private-session.sh may
+        # provide a private headless Wayland display, whose socket must live under the session dir.
+        wl = os.environ.get("WAYLAND_DISPLAY")
+        if wl is not None:
+            self.assertIn(root, os.environ["XDG_RUNTIME_DIR"])
+            import socket
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            try:
+                s.connect(os.path.join(os.environ["XDG_RUNTIME_DIR"], wl))
+            finally:
+                s.close()
         for v in ("DBUS_SESSION_BUS_ADDRESS", "AT_SPI_BUS_ADDRESS", "XDG_RUNTIME_DIR", "HOME"):
             self.assertIn(root, os.environ[v], v)
         self.assertNotIn("DBUS_STARTER_BUS_TYPE", os.environ)
-        self.assertTrue(os.environ["DBUS_SYSTEM_BUS_ADDRESS"].endswith("no-system-bus"))
+        # Either no system bus at all (run-isolated.sh) or a private dbus-daemon under the
+        # session dir (tools/private-session.sh, needed by headless gnome-shell).
+        sysbus = os.environ["DBUS_SYSTEM_BUS_ADDRESS"]
+        self.assertTrue(sysbus.endswith("no-system-bus") or root in sysbus, sysbus)
 
     def test_a11y_status_enabled(self):
         sb = dbus.bus.BusConnection(os.environ["DBUS_SESSION_BUS_ADDRESS"])
