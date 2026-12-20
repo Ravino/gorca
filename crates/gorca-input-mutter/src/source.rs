@@ -902,6 +902,7 @@ fn publish(
         },
     };
     links.view.store(Arc::new(view));
+    links.view_notify.notify_one();
 }
 
 /// Serialises every grab mutation (F2). Mutter applies calls in arrival order, so the order
