@@ -1,0 +1,16 @@
+c01 section ['click'] {'tag': 'div', 'display': 'block'}
+c02 section ['click'] {'tag': 'div', 'display': 'block'}
+c03 section ['click'] {'tag': 'div', 'display': 'block'}
+c04 section [] {'tag': 'div', 'display': 'block'}
+c05 section [] {'tag': 'div', 'display': 'block'}
+c06 section ['clickAncestor'] {'tag': 'div', 'display': 'block'}
+c11 button ['press'] {'tag': 'div', 'display': 'block', 'xml-roles': 'button'}
+c12 section [] {'tag': 'div', 'display': 'block'}
+c13 section [] {'tag': 'div', 'display': 'block'}
+c14 section [] {'tag': 'div', 'display': 'block'}
+c15 section [] {'tag': 'div', 'display': 'block'}
+c16 section [] {'tag': 'div', 'display': 'block'}
+c17 link ['click'] {'tag': 'a', 'display': 'inline'}
+c19 section ['click'] {'tag': 'div', 'display': 'block'}
+c20 paragraph ['click'] {'tag': 'p', 'display': 'block'}
+c21 heading [] {'tag': 'h2', 'display': 'block'}

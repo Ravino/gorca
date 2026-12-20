@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>M8 Clickable and editable</title>
+<style>
+  .box { border: 1px solid #888; padding: 4px; margin: 4px 0; }
+</style></head>
+<body>
+<h1>Clickable, editable and application fixture</h1>
+
+<!-- Gap 1: elements that own a click handler. Gecko and Blink name the default action of such a
+     node `click`, of its descendants `clickAncestor`, of a link `jump` and of a button `press`. -->
+<h2>Click handlers</h2>
+<div class="box" id="tile" onclick="document.getElementById('tile-out').textContent = 'Tile was activated'">Open the tile</div>
+<p id="tile-out" role="status">Nothing activated yet</p>
+<div class="box" id="card" onclick="document.getElementById('card-out').textContent = 'Card was activated'"><span>Card caption text</span></div>
+<p id="card-out" role="status">Nothing activated on the card yet</p>
+<p>Plain paragraph without any handler</p>
+<div class="box">Plain block without any handler</div>
+<p><a href="#after">A plain link</a> and <button type="button">A plain button</button></p>
+<h3 id="hclick" onclick="void 0">Heading with a handler</h3>
+<p id="pclick" onclick="void 0">Owner paragraph text</p>
+<div class="box" id="outer" onclick="void 0"><div class="box" id="inner" onclick="void 0"><span>Nested owners text</span></div></div>
+<img id="iclick" alt="Icon control" onclick="void 0" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+
+<!-- Enter activates the innermost node at the cursor (NVDA doAction on the object there): a
+     delegated handler on the list sees the row as the event target, a root container that owns a
+     listener is not the target for plain text, and a link wins over any owner further up. -->
+<h2>Activation targets</h2>
+<ul id="msgs" aria-label="Messages">
+  <li id="m1">Alpha row</li>
+  <li id="m2">Beta row</li>
+</ul>
+<p id="msgs-out" role="status">No row activated yet</p>
+<div id="react-like-root">
+  <p id="root-plain">Plain text under a root listener</p>
+</div>
+<p id="root-out" role="status">The root listener saw nothing yet</p>
+<div id="card-wrap">
+  <a href="#linked" id="deep-card"><div><div><div><span>Deep card link text</span></div></div></div></a>
+</div>
+<p id="link-out" role="status">The card link was not followed yet</p>
+<script>
+  document.getElementById('msgs').addEventListener('click', function (e) {
+    var li = e.target.closest('li');
+    document.getElementById('msgs-out').textContent =
+      li ? 'Row activated: ' + li.textContent : 'List click without a row';
+  });
+  document.getElementById('react-like-root').addEventListener('click', function (e) {
+    document.getElementById('root-out').textContent =
+      'The root listener saw a click on ' + e.target.tagName.toLowerCase();
+  });
+  document.getElementById('card-wrap').addEventListener('click', function () {
+    document.getElementById('link-out').textContent = 'The wrapper owner was clicked';
+  });
+  window.addEventListener('hashchange', function () {
+    if (location.hash === '#linked') {
+      document.getElementById('link-out').textContent = 'The card link was followed';
+    }
+  });
+</script>
+
+<!-- Gap 2: a contenteditable element with no textbox role is an edit field, whatever its tag. -->
+<h2>Editable blocks</h2>
+<section contenteditable="true" aria-label="Notes block" id="ed-section"><div>First note line</div><div>Second note line</div></section>
+<div contenteditable="true" aria-label="Message block" id="ed-div">Draft message</div>
+<div contenteditable="true" id="ed-plain">Unlabeled editable block</div>
+<div contenteditable="plaintext-only" aria-label="Plain only block" id="ed-plain-only">Plain text only</div>
+<div contenteditable="true" aria-label="Rich editor" id="ed-rich"><div tabindex="-1" id="ed-inner">Inner focusable line</div><div>Plain editor line</div></div>
+<div role="textbox" contenteditable="true" aria-label="Author textbox" id="ed-role">Author role textbox</div>
+
+<!-- Gap 3: a node inside role=application counts as inside an application. -->
+<h2>Application container</h2>
+<div role="application" aria-label="Board app" id="board">
+  <p>Board intro text</p>
+  <button type="button" id="board-btn">Board action</button>
+  <div class="box"><a href="#after" id="board-link">Board link</a></div>
+</div>
+<div role="application" aria-label="Empty slot app" id="slot" tabindex="0">Slot surface</div>
+<div role="application" aria-label="Mail app" id="mail-app">
+  <div role="document" aria-label="Mail body"><p>Mail text</p><a href="#mail" id="mail-link">Mail link</a></div>
+</div>
+<div class="box" id="outside"><button type="button" id="out-btn">Outside action</button></div>
+
+<p id="after">Paragraph after the fixture.</p>
+</body>
+</html>

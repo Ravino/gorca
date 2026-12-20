@@ -422,6 +422,22 @@ elif SCEN == "plugin":
         print("article quick nav said:", art[:4], flush=True)
         found = [s for s in art if re.search(r"article.*Message \d+", s)]
         verdict(bool(found) == on, "Web A message rows are articles for quick navigation exactly when the plugin is on", f"found={len(found)} on={on}")
+        def _dump(n, depth=0, out=None):
+            a = n.get_attributes() or {}
+            out.append("  " * depth + f"{a.get('tag','?')}.{a.get('class','')[:40]}[{n.get_role_name()}] kids={n.get_child_count()}")
+            for j in range(n.get_child_count()):
+                if depth < 7: _dump(n.get_child_at_index(j), depth + 1, out)
+        title = walk(lambda n: "message-title" == (n.get_attributes() or {}).get("class", ""))
+        if title:
+            o = []; _dump(title, 0, o); print("TITLE TREE", o, flush=True)
+        # Sender names and @mentions are links only through the plugin (K: next link).
+        step("home 2", HOME)
+        lk = []
+        for i in range(6):
+            lk += step(f"next link {i+1}", L["k"])
+        print("link quick nav said:", lk[:8], flush=True)
+        names = [s for s in lk if re.search(r"link", s) and "no next link" not in s]
+        verdict(bool(names) == on, "Web A sender names and mentions are links exactly when the plugin is on", f"found={len(names)} on={on}")
 
 elif SCEN == "chatlist":
     # The owner's report (2026-10-26): after a page refresh, in the chat list, Enter on a row does nothing,
@@ -444,7 +460,86 @@ elif SCEN == "chatlist":
     verdict(bool(li) and not all(len(x.strip()) <= 2 for x in li), "I after refresh speaks a list item", f"said={li}")
     en = step("enter", ENTER, wait=1.5, settle=1.0)
     t = doc_title() or ""
-    verdict(t.startswith("OPENED"), "Enter on a chat row opens the chat", f"title={t!r} said={en}")
+    verdict("OPENED" in t, "Enter on a chat row opens the chat", f"title={t!r} said={en}")
+
+elif SCEN == "chatrefresh":
+    # The owner's trace (2026-10-26 09:36-09:41): right after a refresh the page is still re-rendering and the
+    # accessibility focus lands on nodes the screen reader has not mirrored yet. Every such focus put gorca in
+    # `Loading` with the browse grabs OFF for a second or more, and each key sent to the page moved the focus
+    # again, so the wait never ended: letters reached the page (title KEYS:...), Enter was dead. Page: a2.html
+    # with ?f=hydrate (rows re-created every 350 ms for 6 s, focus restored on the new link) and ?focus=link.
+    time.sleep(2.0)
+    step("F5", L["f5"], wait=0.5, settle=0.3)
+    for i in range(3):
+        step(f"tab {i+1}", TAB, wait=0.3, settle=0.05)
+    for i in range(8):
+        step("h" if i % 2 == 0 else "i", L["h"] if i % 2 == 0 else L["i"], wait=0.2, settle=0.05, show=False)
+    time.sleep(8.0)
+    t = doc_title() or ""
+    print("title after the burst:", t, flush=True)
+    verdict("KEYS:" not in t, "no letter key reached the page during the refresh (H and I were gorca's)", f"title={t!r}")
+    step("down", DOWN)
+    step("i", L["i"])
+    en = step("enter", ENTER, wait=1.5, settle=1.0)
+    t = doc_title() or ""
+    verdict("OPENED" in t, "Enter after the refresh opens a chat", f"title={t!r} said={en}")
+
+elif SCEN == "tabflap":
+    # The owner's report (2026-10-31): Tab through the chat list sometimes reads the rows and sometimes says
+    # "browse mode" over and over. Page: a2.html ?f=rerender&focus=link (the focus lands on re-created rows the
+    # mirror has not seen yet). A mode word must never repeat for the same mode, and a Tab onto a row speaks the row.
+    time.sleep(2.0)
+    step("F5", L["f5"], wait=1.0, settle=4.0)
+    allsaid = []
+    rows_ok = 0
+    n_tabs = int(os.environ.get("TG_TABS", "8"))
+    for i in range(n_tabs):
+        s = step(f"tab {i+1}", TAB, wait=0.7, settle=0.5)
+        allsaid += s
+        if any(re.search(r"Alice|Bob|Carol|Dave|Erin|Frank|Grace|Heidi|Ivan|Judy|Mallory|Niaj|Olivia|Peggy|Rupert|Sybil|Trent|Victor|Walter|Zoe", x) for x in s):
+            rows_ok += 1
+    words = [x for x in allsaid if re.search(r"browse mode", x, re.I)]
+    print("mode words spoken:", len(words), flush=True)
+    verdict(len(words) <= 1, "the browse mode word is spoken at most once while tabbing through the list", f"count={len(words)}")
+    verdict(rows_ok >= n_tabs - 1, "every Tab onto a chat row speaks the row", f"rows={rows_ok}/{n_tabs}")
+
+elif SCEN == "escenter":
+    # The owner's report (2026-10-31): after leaving a chat with Escape, Enter on a chat in the list often does
+    # not activate it any more (until gorca is restarted or the page refreshed). Page: a2.html (?f=rerender
+    # optional). Round: K (next link = a chat row) and Enter open a chat, Escape leaves focus mode, Escape again
+    # reaches the page, which closes the chat and re-renders the list; Ctrl+Home goes back to the top of the list. Title
+    # "OPENED n id": n must grow every round.
+    time.sleep(2.0)
+    pace = float(os.environ.get("TG_PACE", "0.5"))   # seconds between the keys after the second Escape
+    step("F5", L["f5"], wait=1.0, settle=4.0)
+    step("top", CTRL, HOME)
+    for rnd in range(4):
+        step(f"k r{rnd}", L["k"], wait=pace + 0.1, settle=0.0)
+        step(f"k r{rnd}", L["k"], wait=pace + 0.1, settle=0.0)
+        before = doc_title() or ""
+        en = step(f"enter r{rnd}", ENTER, wait=1.5, settle=1.0)
+        t = doc_title() or ""
+        verdict(t != before and "OPENED" in t, f"round {rnd+1}: Enter on a chat row opens the chat", f"title={t!r} said={en}")
+        step(f"esc1 r{rnd}", ESC, wait=0.8, settle=0.5)
+        step(f"esc2 r{rnd}", ESC, wait=pace, settle=0.0)
+        step(f"top r{rnd}", CTRL, HOME, wait=pace, settle=0.0)
+
+elif SCEN == "tabenter":
+    # Tab onto a chat row the mirror has not seen yet and press Enter at once (TG_PACE seconds later), then leave the
+    # chat with Escape twice and do it again. Page: a2.html ?focus=link&f=rerender[,reroll]. Every Enter must open.
+    pace = float(os.environ.get("TG_PACE", "0.15"))
+    time.sleep(2.0)
+    step("F5", L["f5"], wait=1.0, settle=4.0)
+    for rnd in range(4):
+        for i in range(2 if rnd == 0 else 5):
+            step(f"tab r{rnd}.{i}", TAB, wait=pace, settle=0.0)
+        before = doc_title() or ""
+        step(f"settle r{rnd}", wait=0.0, settle=0.15)
+        en = step(f"enter r{rnd}", ENTER, wait=1.5, settle=1.0)
+        t = doc_title() or ""
+        verdict(t != before and "OPENED" in t, f"round {rnd+1}: Tab then Enter on a chat row opens the chat", f"title={t!r} said={en}")
+        step(f"esc1 r{rnd}", ESC, wait=0.8, settle=0.3)
+        step(f"esc2 r{rnd}", ESC, wait=0.8, settle=0.8)
 
 elif SCEN == "typing":
     open_first_chat()

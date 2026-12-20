@@ -1,0 +1,18 @@
+c01 section ['click', 'showContextMenu'] {'tag': 'div', 'display': 'block'}
+c02 section ['click', 'showContextMenu'] {'tag': 'div', 'display': 'block'}
+c03 section ['click', 'showContextMenu'] {'tag': 'div', 'display': 'block'}
+c04 section ['clickAncestor', 'showContextMenu'] {'tag': 'div', 'display': 'block'}
+c05 section ['clickAncestor', 'showContextMenu'] {'tag': 'div', 'display': 'block'}
+c06 section ['clickAncestor', 'showContextMenu'] {'tag': 'div', 'display': 'block'}
+c11 button ['click', 'showContextMenu'] {'display': 'block', 'tag': 'div', 'xml-roles': 'button'}
+c12 section ['clickAncestor', 'showContextMenu'] {'tag': 'div', 'display': 'block'}
+c13 section ['clickAncestor', 'showContextMenu'] {'tag': 'div', 'display': 'block'}
+c14 section ['clickAncestor', 'showContextMenu'] {'tag': 'div', 'display': 'block'}
+c15 section ['clickAncestor', 'showContextMenu'] {'tag': 'div', 'display': 'block'}
+c15s section ['clickAncestor', 'showContextMenu'] {'tag': 'span', 'display': 'inline'}
+c16 section ['clickAncestor', 'showContextMenu'] {'tag': 'div', 'display': 'block'}
+c17 link ['jump', 'showContextMenu'] {'tag': 'a', 'display': 'inline'}
+c19 section ['click', 'showContextMenu'] {'tag': 'div', 'display': 'block'}
+c19s section ['clickAncestor', 'showContextMenu'] {'tag': 'span', 'display': 'inline'}
+c20 paragraph ['click', 'showContextMenu'] {'tag': 'p', 'display': 'block'}
+c21 heading ['clickAncestor', 'showContextMenu'] {'tag': 'h2', 'display': 'block'}
