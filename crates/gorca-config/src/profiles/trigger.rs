@@ -186,6 +186,46 @@ pub struct SiteFacts<'a> {
     pub path: Option<&'a str>,
 }
 
+/// The address of a document reduced to the facts a `Site` trigger may match (TR-1, PC-5) and
+/// the normalised origin a user input profile is keyed by (ADR-0032 UP-1): the host and path,
+/// never the query, fragment, credentials or the full URL.
+#[derive(Clone, Debug, Eq, PartialEq, Hash)]
+pub struct SiteAddress {
+    pub host: std::sync::Arc<str>,
+    pub path: Option<std::sync::Arc<str>>,
+    /// Scheme, normalised host and non-default port (`https://example.org`).
+    pub origin: std::sync::Arc<str>,
+}
+
+impl SiteAddress {
+    /// Parse an `http` or `https` URL into origin, host and path. Anything else (another
+    /// scheme, credentials, a missing or invalid host, control characters or overlong input)
+    /// yields `None`: a document whose address cannot be reduced to a site matches no `Site`
+    /// trigger and no input profile.
+    pub fn parse(url: &str) -> Option<Self> {
+        let parsed = crate::input_profile::parse_url(url)?;
+        Some(SiteAddress {
+            host: parsed.host,
+            path: Some(parsed.path),
+            origin: parsed.origin,
+        })
+    }
+
+    /// A site address from an already normalised host and path, with `https` as the origin's
+    /// scheme (for direct callers that only have the host facts).
+    pub fn from_host_path(host: std::sync::Arc<str>, path: Option<std::sync::Arc<str>>) -> Self {
+        let origin = std::sync::Arc::from(format!("https://{host}"));
+        Self { host, path, origin }
+    }
+
+    pub fn facts(&self) -> SiteFacts<'_> {
+        SiteFacts {
+            host: &self.host,
+            path: self.path.as_deref(),
+        }
+    }
+}
+
 /// Everything a trigger may look at, for one focus.
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq)]
 pub struct FocusFacts<'a> {
@@ -792,6 +832,52 @@ mod tests {
         let (t, d) = trig(&format!("{{ app = {{ name = [\"{long}\"] }} }}"));
         assert!(t.is_none());
         assert!(!d.is_empty());
+    }
+
+    #[test]
+    fn site_address_keeps_host_and_path_only() {
+        let a = SiteAddress::parse("https://Example.COM:443/chat/room?token=secret#top").unwrap();
+        assert_eq!(&*a.host, "example.com");
+        assert_eq!(a.path.as_deref(), Some("/chat/room"));
+        assert!(!format!("{a:?}").contains("token"));
+        let b = SiteAddress::parse("http://docs.example.org").unwrap();
+        assert_eq!(
+            (&*b.host, b.path.as_deref()),
+            ("docs.example.org", Some("/"))
+        );
+        let c = SiteAddress::parse("HTTP://[2001:DB8::1]:8080/x?y").unwrap();
+        assert_eq!((&*c.host, c.path.as_deref()), ("[2001:db8::1]", Some("/x")));
+        let long = format!("https://example.org/{}", "a".repeat(2048));
+        for bad in [
+            "",
+            "file:///tmp/a",
+            "ftp://example.org/",
+            "https://user:pw@example.org/",
+            "https://example.org:abc/",
+            "https://example.org:/",
+            "https:///nohost",
+            "https://exa mple.org/",
+            "https://[2001:db8::1/x",
+            long.as_str(),
+        ] {
+            assert!(SiteAddress::parse(bad).is_none(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn site_address_matches_a_site_trigger_with_host_and_path() {
+        let (t, d) = trig(
+            r#"{ site = { app = { name = ["firefox*"] }, host = "example.org", path = "/docs/*" } }"#,
+        );
+        assert!(d.is_empty(), "{d:?}");
+        let t = t.unwrap();
+        let a = SiteAddress::parse("https://example.org/docs/intro?x=1").unwrap();
+        let mut f = facts("Firefox");
+        f.site = Some(a.facts());
+        assert!(t.matches(&f).is_some());
+        let b = SiteAddress::parse("https://example.org/other").unwrap();
+        f.site = Some(b.facts());
+        assert!(t.matches(&f).is_none());
     }
 
     #[test]

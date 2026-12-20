@@ -1,0 +1,13 @@
+# a schema 3 file with comments and an unknown key
+schema = 3
+
+[speech]
+# keep the rate comment
+rate = 55 # trailing
+
+[sounds]
+enabled = true
+mode = "both"
+
+[unknown_section]
+kept = "yes"
