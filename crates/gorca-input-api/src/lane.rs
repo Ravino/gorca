@@ -6,6 +6,7 @@
 //! Order: press kind (autorepeat), Mutter's verdict from the replica worlds, chord lookup with
 //! multi-press counting, watched gestures, then the K-3 epoch rule.
 
+use std::collections::VecDeque;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
@@ -13,10 +14,12 @@ use std::time::{Duration, Instant};
 use gorca_rt::EpochCell;
 use smallvec::SmallVec;
 
-use crate::event::{CmdId, KeyClass, KeyEvent, KeyIntent, Modifiers, PressKind};
+use crate::event::{
+    CmdId, EntryKey, KeyClass, KeyEvent, KeyIntent, Modifiers, PressKind, ReservedKey,
+};
 use crate::keymap::{
-    Bound, ChordKey, CompiledKeymap, GrabView, InputContext, KeyRef, LaneLinks, LaneSettings,
-    ModeKind,
+    Bound, Bypass, ChordKey, CompiledKeymap, GrabView, InputContext, KeyRef, LaneLinks,
+    LaneSettings, ModeKind, modal_table,
 };
 use crate::keys::{is_control, is_modifier_keysym, is_shift, sym};
 use crate::mutter_model::{Ev, Replica, Timing, Verdict};
@@ -27,9 +30,15 @@ pub const SHIFT_TAP_MAX: Duration = Duration::from_millis(400);
 pub const HELP_IDLE: Duration = Duration::from_secs(60);
 /// Learn mode ends if the Reader has not answered for this long (LM-3).
 pub const HELP_STALL: Duration = Duration::from_secs(1);
+/// Chooser and prompt: idle exit after five minutes without a key (ADR-0034 §2.2, MD-7).
+pub const MODE_IDLE: Duration = Duration::from_secs(300);
+/// Chooser and prompt: the Reader has not answered a mode key for this long (ADR-0034 §2.2).
+pub const MODE_STALL: Duration = Duration::from_secs(1);
 /// Replica worlds kept at once (each guard-band event can double them).
 const MAX_WORLDS: usize = 8;
 const MAX_PRESS: u8 = 3;
+/// Bound of the unacknowledged modal key timestamps kept for the stall reference.
+const MAX_UNACKED_SENDS: usize = 1024;
 /// P-13: a held key produces about 35 `KeyEvent`s in 1.5 s with no repeat flag. Repeats of a
 /// command run at most this often (voice settings repeat; everything else does not repeat).
 pub const REPEAT_MIN: Duration = Duration::from_millis(120);
@@ -54,13 +63,18 @@ struct World {
     sel: Sel,
 }
 
-/// Safety actions the lane takes by itself when the Reader cannot (LM-3).
+/// Safety actions the lane takes by itself when the Reader cannot (LM-3, ADR-0034 §2.2).
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum LaneAlert {
     /// Learn mode has been idle for [`HELP_IDLE`].
     HelpIdle,
     /// Learn mode, and the Reader did not answer within [`HELP_STALL`].
     HelpStall,
+    /// A chooser or prompt has been idle for [`MODE_IDLE`]. The key source commits the safe
+    /// Focus grab set before the Reader is told to abort `id`.
+    ModeIdle { mode: ModeKind, id: u64 },
+    /// A chooser or prompt, and the Reader did not answer within [`MODE_STALL`].
+    ModeStall { mode: ModeKind, id: u64 },
 }
 
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq)]
@@ -108,7 +122,8 @@ pub struct InputLane {
     sent: u64,
     last_repeat_run: Option<Instant>,
     session: u64,
-    stall_since: Option<Instant>,
+    /// Send time of each unanswered modal key, by sequence number (`1..=sent`).
+    unacked: VecDeque<(u64, Instant)>,
     stats: LaneStats,
     /// The stale-modifier prediction was already reported and has not healed since.
     stale_told: bool,
@@ -137,7 +152,7 @@ impl InputLane {
             sent: 0,
             last_repeat_run: None,
             session: 0,
-            stall_since: None,
+            unacked: VecDeque::new(),
             stats: LaneStats::default(),
             stale_told: false,
         }
@@ -324,11 +339,27 @@ impl InputLane {
         }
         self.track_shift(&ev, kind, at);
         self.last_key_at = at;
-        if ctx.mode == ModeKind::InputHelp
-            && matches!(class, KeyClass::Command(_) | KeyClass::Described(_))
+        let reader_answer = matches!(
+            class,
+            KeyClass::Command(_)
+                | KeyClass::Described(_)
+                | KeyClass::Reserved(_)
+                | KeyClass::Entry(_)
+        );
+        if matches!(
+            ctx.mode,
+            ModeKind::InputHelp | ModeKind::Chooser | ModeKind::Prompt
+        ) && reader_answer
         {
+            // The stall reference is the send time of the oldest unanswered key, so a late ack
+            // of an earlier key never leaves a fresh key with the predecessor's deadline (SF-2).
+            let ack = self.links.reader_ack.load(Ordering::Acquire);
+            self.prune_acked(ack);
             self.sent += 1;
-            self.stall_since.get_or_insert(at);
+            if self.unacked.len() >= MAX_UNACKED_SENDS {
+                self.unacked.pop_front();
+            }
+            self.unacked.push_back((self.sent, at));
         }
         let advanced = self.advance_epoch(kind, class, bound, is_mod_key, &settings);
         let repeat = match class {
@@ -340,6 +371,8 @@ impl InputLane {
             | KeyClass::PassToApp
             | KeyClass::ModifierPassThrough
             | KeyClass::Ambiguous { .. }
+            | KeyClass::Reserved(_)
+            | KeyClass::Entry(_)
             | KeyClass::Injected => 1,
         };
         LaneOut {
@@ -535,6 +568,9 @@ impl InputLane {
             if ctx.mode == ModeKind::InputHelp {
                 return Self::classify_help(ev, kind, chord, count, ctx, keymap);
             }
+            if modal_table(ctx.mode).is_some() {
+                return Self::classify_modal(ev, kind, chord, count, ctx, keymap);
+            }
             let Some(chord) = chord else {
                 return (KeyClass::Swallowed, None);
             };
@@ -596,10 +632,81 @@ impl InputLane {
         };
         let bound = lookup_bound(keymap, ctx.resume, chord, count);
         match bound {
-            Some(b) if b.bypass && b.active => (KeyClass::Command(b.cmd), Some(b)),
+            Some(b) if b.bypass.contains(Bypass::INPUT_HELP) && b.active => {
+                (KeyClass::Command(b.cmd), Some(b))
+            }
             Some(b) => (KeyClass::Described(Some(b.cmd)), Some(b)),
             None => (KeyClass::Described(None), None),
         }
+    }
+
+    /// Chooser and Prompt (ADR-0034 §2.2): reserved fixed keys, the mode's own table, bypass
+    /// commands from the global table, then printable text as [`KeyClass::Entry`]. The global
+    /// table is never consulted otherwise; anything else is swallowed.
+    fn classify_modal(
+        ev: &KeyEvent,
+        kind: PressKind,
+        chord: Option<ChordKey>,
+        count: u8,
+        ctx: InputContext,
+        keymap: &CompiledKeymap,
+    ) -> (KeyClass, Option<Bound>) {
+        if kind == PressKind::Press
+            && let Some(r) = reserved_key(ev, chord, ctx.mode)
+        {
+            return (KeyClass::Reserved(r), None);
+        }
+        let Some(chord) = chord else {
+            return (KeyClass::Swallowed, None);
+        };
+        let probe = |presses| keymap.probe(ctx.mode, chord, presses);
+        let own = if count > 1 {
+            probe(count).or_else(|| probe(1))
+        } else {
+            probe(1)
+        };
+        match own {
+            // KC-3: a tombstone blocks bypass and entry as well.
+            Some(None) => return (KeyClass::Swallowed, None),
+            Some(Some(b)) => {
+                return if b.active
+                    && (kind == PressKind::Press || b.repeatable && kind == PressKind::Repeat)
+                {
+                    (KeyClass::Command(b.cmd), Some(b))
+                } else {
+                    (KeyClass::Swallowed, Some(b))
+                };
+            }
+            None => {}
+        }
+        let bypass = |presses| keymap.lookup_bypass(ctx.mode, chord, presses);
+        let bp = if count > 1 {
+            bypass(count).or_else(|| bypass(1))
+        } else {
+            bypass(1)
+        };
+        if let Some(b) = bp
+            && b.active
+            && (kind == PressKind::Press || b.repeatable && kind == PressKind::Repeat)
+        {
+            return (KeyClass::Command(b.cmd), Some(b));
+        }
+        if kind != PressKind::Release
+            && is_entry(ev, chord)
+            && let Some(ch) = char::from_u32(ev.unichar).filter(|c| !c.is_control())
+        {
+            return (
+                KeyClass::Entry(EntryKey {
+                    keycode: ev.keycode,
+                    keysym: ev.keysym,
+                    modifiers: ev.modifiers,
+                    unichar: ch,
+                    repeat: kind == PressKind::Repeat,
+                }),
+                None,
+            );
+        }
+        (KeyClass::Swallowed, None)
     }
 
     fn track_shift(&mut self, ev: &KeyEvent, kind: PressKind, at: Instant) {
@@ -635,7 +742,9 @@ impl InputLane {
             KeyClass::Swallowed
             | KeyClass::Described(_)
             | KeyClass::PassToApp
-            | KeyClass::Ambiguous { .. } => !is_mod_key && settings.interrupt_on_keys,
+            | KeyClass::Ambiguous { .. }
+            | KeyClass::Reserved(_)
+            | KeyClass::Entry(_) => !is_mod_key && settings.interrupt_on_keys,
             KeyClass::ModifierPassThrough | KeyClass::Injected => false,
         };
         if advance {
@@ -644,25 +753,82 @@ impl InputLane {
         advance
     }
 
-    /// Periodic safety check (call about once a second). LM-3.
-    pub fn tick(&mut self, now: Instant) -> Option<LaneAlert> {
-        let view = self.links.view.load();
-        if view.committed.ctx.mode != ModeKind::InputHelp {
-            self.stall_since = None;
+    /// Drop the timestamps of keys the Reader has acknowledged.
+    fn prune_acked(&mut self, ack: u64) {
+        while self.unacked.front().is_some_and(|&(seq, _)| seq <= ack) {
+            self.unacked.pop_front();
+        }
+        if ack >= self.sent {
+            self.unacked.clear();
+        }
+    }
+
+    /// Send time of the oldest unanswered modal key, or `None` when all were acknowledged.
+    fn stall_reference(&self, ack: u64) -> Option<Instant> {
+        if ack >= self.sent {
             return None;
         }
+        // After a stall alert the queue is cleared on purpose: no repeated alert until a new
+        // key arrives. When the bounded queue dropped older entries, the oldest retained one is
+        // a later reference (a delayed alert, never a premature one).
+        self.unacked
+            .iter()
+            .find(|&&(seq, _)| seq > ack)
+            .map(|&(_, at)| at)
+    }
+
+    /// The next instant [`Self::tick`] has to run for the committed modal mode, if any. The
+    /// input pump sleeps until it instead of polling on a fixed tick, so a stall or idle release
+    /// is never late by a tick phase (ADR-0034 §2.2, CH3).
+    pub fn next_deadline(&self) -> Option<Instant> {
+        let view = self.links.view.load();
+        let ctx = view.committed.ctx;
+        let (stall_after, idle_after) = match ctx.mode {
+            ModeKind::InputHelp => (HELP_STALL, HELP_IDLE),
+            ModeKind::Chooser | ModeKind::Prompt => (MODE_STALL, MODE_IDLE),
+            ModeKind::Focus | ModeKind::Browse | ModeKind::Review | ModeKind::PassThrough => {
+                return None;
+            }
+        };
         let ack = self.links.reader_ack.load(Ordering::Acquire);
-        if ack >= self.sent {
-            self.stall_since = None;
-        } else if let Some(since) = self.stall_since
-            && now.saturating_duration_since(since) >= HELP_STALL
-        {
-            self.stall_since = None;
-            return Some(LaneAlert::HelpStall);
+        let stall = self.stall_reference(ack).map(|since| since + stall_after);
+        let idle = Some(self.last_key_at + idle_after);
+        match (stall, idle) {
+            (Some(s), Some(i)) => Some(s.min(i)),
+            (s, i) => s.or(i),
         }
-        if now.saturating_duration_since(self.last_key_at) >= HELP_IDLE {
+    }
+
+    /// Periodic safety check, driven at [`Self::next_deadline`]. LM-3 and ADR-0034 §2.2.
+    pub fn tick(&mut self, now: Instant) -> Option<LaneAlert> {
+        let view = self.links.view.load();
+        let ctx = view.committed.ctx;
+        let (stall_after, idle_after) = match ctx.mode {
+            ModeKind::InputHelp => (HELP_STALL, HELP_IDLE),
+            ModeKind::Chooser | ModeKind::Prompt => (MODE_STALL, MODE_IDLE),
+            ModeKind::Focus | ModeKind::Browse | ModeKind::Review | ModeKind::PassThrough => {
+                self.unacked.clear();
+                return None;
+            }
+        };
+        let ack = self.links.reader_ack.load(Ordering::Acquire);
+        self.prune_acked(ack);
+        if let Some(since) = self.stall_reference(ack)
+            && now.saturating_duration_since(since) >= stall_after
+        {
+            // The mode is aborted; later keys start a new stall window of their own.
+            self.unacked.clear();
+            return Some(match ctx.mode {
+                ModeKind::InputHelp => LaneAlert::HelpStall,
+                mode => LaneAlert::ModeStall { mode, id: ctx.id },
+            });
+        }
+        if now.saturating_duration_since(self.last_key_at) >= idle_after {
             self.last_key_at = now;
-            return Some(LaneAlert::HelpIdle);
+            return Some(match ctx.mode {
+                ModeKind::InputHelp => LaneAlert::HelpIdle,
+                mode => LaneAlert::ModeIdle { mode, id: ctx.id },
+            });
         }
         None
     }
@@ -694,6 +860,37 @@ fn lookup_mode(ctx: InputContext) -> ModeKind {
     } else {
         ctx.mode
     }
+}
+
+/// The fixed keys of `Chooser` and `Prompt` (ADR-0034 §2.2): Escape, Return/KP_Enter and
+/// Shift+Return. Never rebindable; Ctrl/Alt/Super/Gorca make them ordinary chords.
+fn reserved_key(ev: &KeyEvent, chord: Option<ChordKey>, mode: ModeKind) -> Option<ReservedKey> {
+    if chord.is_some_and(|c| c.mods.contains(Modifiers::GORCA)) {
+        return None;
+    }
+    let mods = ev.modifiers.without_locks();
+    let plain = mods.difference(Modifiers::SHIFT);
+    if !plain.is_empty() {
+        return None;
+    }
+    let shift = mods.contains(Modifiers::SHIFT);
+    match ev.keysym {
+        sym::ESCAPE => Some(ReservedKey::Cancel),
+        sym::RETURN | sym::KP_ENTER => match mode {
+            ModeKind::Chooser if shift => Some(ReservedKey::AcceptSecondary),
+            ModeKind::Chooser | ModeKind::Prompt => Some(ReservedKey::Accept),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// A printable key for `Chooser` filter text or `Prompt` input (MD-8): no Ctrl/Alt/Super/Gorca.
+/// The unichar check (present and not a control character) happens at the call site.
+fn is_entry(ev: &KeyEvent, chord: ChordKey) -> bool {
+    let blocked = Modifiers::CONTROL | Modifiers::MOD1 | Modifiers::MOD4 | Modifiers::GORCA;
+    let mods = (ev.modifiers | chord.mods).without_locks();
+    !mods.intersects(blocked)
 }
 
 fn dedupe(worlds: &mut SmallVec<[World; 4]>) {
@@ -746,7 +943,7 @@ mod tests {
             active: true,
             repeatable: false,
             max_press: 3,
-            bypass: false,
+            bypass: Bypass::empty(),
             interrupts: true,
         })
     }
@@ -1238,7 +1435,7 @@ mod tests {
             ck(KC_A, true),
             1,
             Some(Bound {
-                bypass: true,
+                bypass: Bypass::INPUT_HELP,
                 ..bound(7).unwrap()
             }),
         );
@@ -1249,6 +1446,7 @@ mod tests {
             ctx: InputContext {
                 mode: ModeKind::InputHelp,
                 resume: ModeKind::Focus,
+                id: 0,
             },
             ..GrabSet::default()
         };
@@ -1287,6 +1485,7 @@ mod tests {
             ctx: InputContext {
                 mode: ModeKind::InputHelp,
                 resume: ModeKind::Focus,
+                id: 0,
             },
             ..GrabSet::default()
         };
@@ -1317,6 +1516,7 @@ mod tests {
             ctx: InputContext {
                 mode: ModeKind::InputHelp,
                 resume: ModeKind::Focus,
+                id: 0,
             },
             ..GrabSet::default()
         };
@@ -1326,7 +1526,8 @@ mod tests {
             wanted_gen: None,
             wanted: None,
         }));
-        let at = |ms| r.t0 + Duration::from_millis(ms);
+        let t0 = r.t0;
+        let at = |ms| t0 + Duration::from_millis(ms);
         let _ = at(0);
         r.class(KC_T, T, true, 100);
         // The Reader never acknowledges.
@@ -1342,6 +1543,37 @@ mod tests {
             r.lane.tick(r.t0 + Duration::from_secs(61)),
             Some(LaneAlert::HelpIdle)
         );
+    }
+
+    #[test]
+    fn late_ack_moves_the_stall_reference_to_the_oldest_unacked_key() {
+        let mut r = modal_rig(ModeKind::Chooser, 7);
+        let t0 = r.t0;
+        let at = |ms| t0 + Duration::from_millis(ms);
+        let none = Modifiers::empty();
+        let _ = raw_key(&mut r, KC_A, A, 0, true, 100, none);
+        let _ = raw_key(&mut r, KC_T, T, 0, true, 950, none);
+        // With key 1 still unanswered, its own 1 s window is the reference.
+        assert_eq!(r.lane.next_deadline(), Some(at(1100)));
+        // The late ack of key 1 must not leave key 2 (only 50 ms old) on key 1's deadline.
+        r.links.reader_ack.store(1, Ordering::Release);
+        assert_eq!(r.lane.next_deadline(), Some(at(1950)));
+        assert_eq!(
+            r.lane.tick(at(1000)),
+            None,
+            "no premature stall after the late ack"
+        );
+        assert_eq!(r.lane.tick(at(1949)), None);
+        assert_eq!(
+            r.lane.tick(at(1950)),
+            Some(LaneAlert::ModeStall {
+                mode: ModeKind::Chooser,
+                id: 7
+            })
+        );
+        // Acknowledged: only the idle window remains.
+        r.links.reader_ack.store(2, Ordering::Release);
+        assert_eq!(r.lane.next_deadline(), Some(at(950) + MODE_IDLE));
     }
 
     #[test]
@@ -1413,5 +1645,262 @@ mod tests {
             "{passed} {swallowed} {ambiguous}"
         );
         assert!(ambiguous < 400, "the band is narrow: {ambiguous}");
+    }
+
+    fn modal_rig(mode: ModeKind, id: u64) -> Rig {
+        let r = rig();
+        let mut km = (*r.links.keymap.load_full()).clone();
+        km.insert(TableKind::Chooser, ck(KC_A, false), 1, bound(30));
+        km.insert(
+            TableKind::Chooser,
+            ck(KC_T, false),
+            1,
+            Some(Bound {
+                repeatable: true,
+                ..bound(31).unwrap()
+            }),
+        );
+        km.insert(TableKind::Chooser, ck(KC_INS + 1, false), 1, None); // tombstone
+        km.insert(TableKind::Global, ck(KC_A, true), 1, bound(1)); // ordinary global
+        km.insert(
+            TableKind::Global,
+            ck(KC_T, true),
+            1,
+            Some(Bound {
+                bypass: Bypass::CHOOSER,
+                ..bound(200).unwrap()
+            }),
+        );
+        km.insert(TableKind::Prompt, ck(KC_A, false), 1, bound(40));
+        r.links.keymap.store(Arc::new(km));
+        let set = GrabSet {
+            grab_all: true,
+            modifiers: [INS].into_iter().collect(),
+            ctx: InputContext::modal(mode, ModeKind::Focus, id),
+            ..GrabSet::default()
+        };
+        let cur = r.links.view.load_full();
+        r.links.view.store(Arc::new(GrabView {
+            committed_gen: cur.committed_gen + 1,
+            committed: Arc::new(set),
+            wanted_gen: None,
+            wanted: None,
+        }));
+        r
+    }
+
+    fn raw_key(
+        r: &mut Rig,
+        code: u16,
+        keysym: u32,
+        unichar: u32,
+        pressed: bool,
+        ms: u64,
+        mods: Modifiers,
+    ) -> LaneOut {
+        let ev = KeyEvent {
+            keycode: code,
+            keysym,
+            unichar,
+            modifiers: mods,
+            pressed,
+        };
+        r.lane.on_key(ev, r.t0 + Duration::from_millis(ms))
+    }
+
+    #[test]
+    fn chooser_reserved_keys_are_fixed_and_ignore_modifiers() {
+        let mut r = modal_rig(ModeKind::Chooser, 5);
+        let esc = sym::ESCAPE;
+        let ret = sym::RETURN;
+        let kp = sym::KP_ENTER;
+        let none = Modifiers::empty();
+        assert_eq!(
+            raw_key(&mut r, 9, esc, 0, true, 100, none).intent.class,
+            KeyClass::Reserved(ReservedKey::Cancel)
+        );
+        assert_eq!(
+            raw_key(&mut r, 9, esc, 0, false, 110, none).intent.class,
+            KeyClass::Swallowed,
+            "release is swallowed"
+        );
+        assert_eq!(
+            raw_key(&mut r, 36, ret, 0, true, 200, none).intent.class,
+            KeyClass::Reserved(ReservedKey::Accept)
+        );
+        raw_key(&mut r, 36, ret, 0, false, 210, none);
+        assert_eq!(
+            raw_key(&mut r, 104, kp, 0, true, 300, none).intent.class,
+            KeyClass::Reserved(ReservedKey::Accept)
+        );
+        raw_key(&mut r, 104, kp, 0, false, 310, none);
+        assert_eq!(
+            raw_key(&mut r, 36, ret, 0, true, 400, Modifiers::SHIFT)
+                .intent
+                .class,
+            KeyClass::Reserved(ReservedKey::AcceptSecondary)
+        );
+        raw_key(&mut r, 36, ret, 0, false, 410, Modifiers::SHIFT);
+        // Ctrl+Return is not reserved and is never Entry.
+        assert_eq!(
+            raw_key(&mut r, 36, ret, 0, true, 500, Modifiers::CONTROL)
+                .intent
+                .class,
+            KeyClass::Swallowed
+        );
+        // Autorepeat of Return does not reserve: the lane delivers no second accept.
+        assert_eq!(
+            raw_key(&mut r, 36, ret, 0, true, 505, Modifiers::CONTROL)
+                .intent
+                .class,
+            KeyClass::Swallowed
+        );
+    }
+
+    #[test]
+    fn prompt_reserved_keys_submit_and_cancel_but_not_with_control() {
+        let mut r = modal_rig(ModeKind::Prompt, 6);
+        let none = Modifiers::empty();
+        assert_eq!(
+            raw_key(&mut r, 9, sym::ESCAPE, 0, true, 100, none)
+                .intent
+                .class,
+            KeyClass::Reserved(ReservedKey::Cancel)
+        );
+        assert_eq!(
+            raw_key(&mut r, 36, sym::RETURN, 0, true, 200, none)
+                .intent
+                .class,
+            KeyClass::Reserved(ReservedKey::Accept)
+        );
+        raw_key(&mut r, 36, sym::RETURN, 0, false, 210, none);
+        assert_eq!(
+            raw_key(&mut r, 104, sym::KP_ENTER, 0, true, 300, none)
+                .intent
+                .class,
+            KeyClass::Reserved(ReservedKey::Accept)
+        );
+        raw_key(&mut r, 104, sym::KP_ENTER, 0, false, 310, none);
+        assert_eq!(
+            raw_key(&mut r, 36, sym::RETURN, 0, true, 400, Modifiers::MOD1)
+                .intent
+                .class,
+            KeyClass::Swallowed
+        );
+    }
+
+    #[test]
+    fn modal_table_commands_run_and_non_bypass_global_chords_are_swallowed() {
+        let mut r = modal_rig(ModeKind::Chooser, 1);
+        let none = Modifiers::empty();
+        let a_code = crate::keys::static_keycode("a").unwrap();
+        let t_code = crate::keys::static_keycode("t").unwrap();
+        // Own table command.
+        assert_eq!(
+            raw_key(&mut r, a_code, 0x61, 0x61, true, 100, none)
+                .intent
+                .class,
+            KeyClass::Command(CmdId(30))
+        );
+        raw_key(&mut r, a_code, 0x61, 0x61, false, 120, none);
+        // Repeatable own command repeats on a held key.
+        assert_eq!(
+            raw_key(&mut r, t_code, 0x74, 0x74, true, 300, none)
+                .intent
+                .class,
+            KeyClass::Command(CmdId(31))
+        );
+        let held = raw_key(&mut r, t_code, 0x74, 0x74, true, 340, none);
+        assert_eq!(held.intent.kind, PressKind::Repeat);
+        assert_eq!(held.intent.class, KeyClass::Command(CmdId(31)));
+        raw_key(&mut r, t_code, 0x74, 0x74, false, 360, none);
+        // A global chord that does not bypass is swallowed, never run.
+        r.class(KC_INS, INS, true, 1000);
+        assert_eq!(
+            raw_key(&mut r, a_code, 0x61, 0x61, true, 1050, none)
+                .intent
+                .class,
+            KeyClass::Swallowed,
+            "gorca+a shadows the chooser entry and runs nothing"
+        );
+        // Bypass in the chooser.
+        assert_eq!(
+            raw_key(&mut r, t_code, 0x74, 0x74, true, 1100, none)
+                .intent
+                .class,
+            KeyClass::Command(CmdId(200)),
+            "gorca+t bypasses in Chooser"
+        );
+        assert_eq!(r.class(KC_INS, INS, false, 1200), KeyClass::Swallowed);
+        // The same bypass chord is swallowed in Prompt.
+        let mut p = modal_rig(ModeKind::Prompt, 2);
+        p.class(KC_INS, INS, true, 1000);
+        assert_eq!(
+            p.class(KC_T, T, true, 1050),
+            KeyClass::Swallowed,
+            "info.where_am_i is not a prompt bypass"
+        );
+        assert_eq!(p.class(KC_INS, INS, false, 1100), KeyClass::Swallowed);
+    }
+
+    #[test]
+    fn modal_entry_is_printable_only_and_tombstones_block_it() {
+        let mut r = modal_rig(ModeKind::Prompt, 3);
+        let a_code = crate::keys::static_keycode("a").unwrap();
+        let f_code = crate::keys::static_keycode("f").unwrap();
+        let none = Modifiers::empty();
+        let o = raw_key(&mut r, f_code, 0x66, 0x66, true, 100, none);
+        assert_eq!(
+            o.intent.class,
+            KeyClass::Entry(EntryKey {
+                keycode: f_code,
+                keysym: 0x66,
+                modifiers: none,
+                unichar: 'f',
+                repeat: false,
+            })
+        );
+        assert!(o.epoch_advanced, "an entry key advances the epoch");
+        raw_key(&mut r, f_code, 0x66, 0x66, false, 120, none);
+        // Shift+letter is still entry text (the unichar carries the case).
+        let o = raw_key(&mut r, f_code, 0x46, 0x46, true, 200, Modifiers::SHIFT);
+        assert!(matches!(o.intent.class, KeyClass::Entry(_)));
+        raw_key(&mut r, f_code, 0x46, 0x46, false, 220, Modifiers::SHIFT);
+        // Held key repeats as Entry with repeat = true.
+        let o1 = raw_key(&mut r, f_code, 0x66, 0x66, true, 400, none);
+        assert!(matches!(o1.intent.class, KeyClass::Entry(e) if !e.repeat));
+        let o2 = raw_key(&mut r, f_code, 0x66, 0x66, true, 440, none);
+        assert_eq!(o2.intent.kind, PressKind::Repeat);
+        assert!(matches!(o2.intent.class, KeyClass::Entry(e) if e.repeat));
+        raw_key(&mut r, f_code, 0x66, 0x66, false, 460, none);
+        // Ctrl/Alt/Super with a printable key are not Entry.
+        for m in [Modifiers::CONTROL, Modifiers::MOD1, Modifiers::MOD4] {
+            let o = raw_key(&mut r, f_code, 0x66, 0x66, true, 600, m);
+            assert_eq!(o.intent.class, KeyClass::Swallowed, "{m:?}");
+            raw_key(&mut r, f_code, 0x66, 0x66, false, 610, m);
+        }
+        // No unichar (a function key) is swallowed.
+        let o = raw_key(&mut r, 67, 0xffbe, 0, true, 700, none);
+        assert_eq!(o.intent.class, KeyClass::Swallowed);
+        // The own table shadows entry: "a" is a command, and a tombstone swallows.
+        assert_eq!(
+            raw_key(&mut r, a_code, 0x61, 0x61, true, 800, none)
+                .intent
+                .class,
+            KeyClass::Command(CmdId(40))
+        );
+        let mut c = modal_rig(ModeKind::Chooser, 4);
+        let x_code = KC_INS + 1;
+        assert_eq!(
+            raw_key(&mut c, x_code, 0x7a, 0x7a, true, 100, none)
+                .intent
+                .class,
+            KeyClass::Swallowed,
+            "KC-3: a tombstone in [keymap.chooser] blocks filter entry"
+        );
+        // Gorca modifier held: never entry text, never an ordinary global command.
+        c.class(KC_INS, INS, true, 200);
+        let o = raw_key(&mut c, a_code, 0x61, 0x61, true, 250, none);
+        assert_eq!(o.intent.class, KeyClass::Swallowed);
     }
 }

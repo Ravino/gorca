@@ -25,18 +25,23 @@ mod mutter_model;
 mod text_key;
 mod traits;
 
-pub use event::{CmdId, KeyClass, KeyEvent, KeyIntent, Modifiers, PressKind};
+pub use event::{
+    CmdId, EntryKey, KeyClass, KeyEvent, KeyIntent, Modifiers, PressKind, ReservedKey,
+};
 pub use grab::{Chord, GrabSet, expand_lock_variants};
 pub use keymap::{
-    Bound, ChordKey, CompiledKeymap, GrabView, InputContext, KeyRef, LaneLinks, LaneSettings,
-    ModeKind, TableKind,
+    Bound, Bypass, ChordKey, CompiledKeymap, GrabView, InputContext, KeyRef, LaneLinks,
+    LaneSettings, ModeKind, TableKind,
 };
 pub use keys::{
     KeyResolver, KeysymTable, MODIFIER_KEYS, ModifierKey, StaticResolver, is_control,
     is_modifier_keysym, is_shift, keypad_digit_keysym, keysym_of_code, modifier_key,
     modifier_keysym, spoken_key_name, static_keycode, static_keysym, sym,
 };
-pub use lane::{HELP_IDLE, HELP_STALL, InputLane, LaneAlert, LaneOut, LaneStats, SHIFT_TAP_MAX};
+pub use lane::{
+    HELP_IDLE, HELP_STALL, InputLane, LaneAlert, LaneOut, LaneStats, MODE_IDLE, MODE_STALL,
+    SHIFT_TAP_MAX,
+};
 pub use mutter_model::{Ev, Replica, Timing, Verdict};
 pub use text_key::{ClipOp, KeyUnit, TextDir, TextKey, classify as classify_text_key};
 pub use traits::{
