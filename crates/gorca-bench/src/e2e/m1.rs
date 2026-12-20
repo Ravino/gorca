@@ -75,7 +75,7 @@ const NORMAL_MODIFIERS: u32 = 3;
 /// First node of the K3 series (warm-up uses 1..70).
 const FIRST_NODE: usize = 100;
 
-fn setting(host: &HostEnv, key: &str) -> Option<String> {
+pub(super) fn setting(host: &HostEnv, key: &str) -> Option<String> {
     host.reader_env
         .iter()
         .find(|(k, _)| k == key)

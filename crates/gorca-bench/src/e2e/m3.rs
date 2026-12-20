@@ -304,13 +304,26 @@ pub(super) fn lost_notes(id: &str, probes: &[Probe], spoken: &[(u64, String)]) -
             .filter(|(t, _)| *t >= p.t_key && *t < far)
             .map(|(t, s)| format!("{:+.1}ms {s:?}", (*t as f64 - p.t_key as f64) / 1e6))
             .collect();
+        // The score interval ends at the next key; a SPEAK that lands in it is not lost, only
+        // late (the next probe's own text differs, so the text identifies it).
+        let late = spoken
+            .iter()
+            .find(|(t, s)| *t >= end && *t < far && *s == p.expect);
+        let why = match late {
+            Some((t, _)) => format!(
+                "; late: spoken {:.1} ms after the next key",
+                (*t - end) as f64 / 1e6
+            ),
+            None => "; absent: no SPEAK of it around the key".to_owned(),
+        };
         notes.push(format!(
-            "{id} lost #{i}: wanted {:?}, key to next key {:.1} ms, heard [{}]",
+            "{id} lost #{i}: wanted {:?}, key to next key {:.1} ms, heard [{}]{}",
             p.expect,
             probes
                 .get(i + 1)
                 .map_or(0.0, |n| (n.t_key as f64 - p.t_key as f64) / 1e6),
-            heard.join(", ")
+            heard.join(", "),
+            why
         ));
         if notes.len() >= 5 {
             break;
@@ -1396,4 +1409,60 @@ pub fn pw(
     out.x("pw_stderr_bytes", stderr.len() as f64, "bytes");
     let _ = std::fs::remove_dir_all(&dir);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn probe(t_key: u64, t_ev: u64, expect: &str) -> Probe {
+        Probe {
+            t_key,
+            t_ev,
+            expect: expect.to_owned(),
+        }
+    }
+
+    /// The gate's window for probe i is `[t_key_i, t_key_{i+1})`: speech for i that arrives at
+    /// or after the next key is counted lost (and reported as late), even though it was spoken.
+    #[test]
+    fn a_speak_at_or_after_the_next_key_is_lost_and_reported_late() {
+        let probes = vec![
+            probe(0, 1_000_000, "a"),
+            probe(100_000_000, 101_000_000, "b"),
+        ];
+        let spoken = vec![(100_000_000, "a".to_owned()), (101_500_000, "b".to_owned())];
+        let (lat, lost, _) = score(&probes, &spoken, true);
+        assert_eq!(
+            lost, 1,
+            "a SPEAK exactly at the next key is outside the window"
+        );
+        assert_eq!(lat, vec![0.5], "b is measured from its caret event");
+        let notes = lost_notes("C1hs", &probes, &spoken);
+        assert_eq!(notes.len(), 1);
+        assert!(notes[0].contains("late:"), "{notes:?}");
+
+        // Just before the next key it is inside the window and credited.
+        let spoken = vec![(99_999_999, "a".to_owned()), (101_500_000, "b".to_owned())];
+        let (lat, lost, _) = score(&probes, &spoken, true);
+        assert_eq!(lost, 0);
+        assert_eq!(lat.len(), 2);
+        assert!(lost_notes("C1hs", &probes, &spoken).is_empty());
+    }
+
+    #[test]
+    fn a_missing_speak_is_reported_absent() {
+        let probes = vec![
+            probe(0, 1_000_000, "a"),
+            probe(100_000_000, 101_000_000, "b"),
+            probe(200_000_000, 201_000_000, "c"),
+        ];
+        // "a" never reaches the speech server; "b" and "c" do.
+        let spoken = vec![(101_500_000, "b".to_owned()), (201_500_000, "c".to_owned())];
+        let (_, lost, _) = score(&probes, &spoken, true);
+        assert_eq!(lost, 1);
+        let notes = lost_notes("C1hs", &probes, &spoken);
+        assert_eq!(notes.len(), 1);
+        assert!(notes[0].contains("absent:"), "{notes:?}");
+    }
 }
