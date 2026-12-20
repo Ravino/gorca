@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The settings schema (v1): typed values, defaults, ranges, and the runtime overlay.
+//! The settings schema (v6): typed values, defaults, ranges, and the runtime overlay.
 //!
 //! One row of [`SETTINGS`] per key drives unknown-key detection, "did you mean" and the
 //! `gorca config defaults` output; the typed [`Settings`] struct is what the rest of gorca reads.
@@ -7,7 +7,7 @@
 use std::fmt::Write as _;
 
 /// Current schema version (ADR-0005 7.3).
-pub const SCHEMA: u32 = 1;
+pub const SCHEMA: u32 = 6;
 
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
 pub enum Preset {
@@ -300,6 +300,103 @@ impl ModeDefault {
     }
 }
 
+/// How web selection works (`browse.selection_model`, ADR-0021 / ADR-0034 §2.6).
+#[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
+pub enum SelectionModel {
+    /// Selection inside gorca; the page's native selection is never written.
+    #[default]
+    Virtual,
+    /// The page's own selection, mirrored where possible.
+    Native,
+}
+
+impl SelectionModel {
+    pub const NAMES: &'static str = "\"virtual\" or \"native\"";
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "virtual" => Some(SelectionModel::Virtual),
+            "native" => Some(SelectionModel::Native),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            SelectionModel::Virtual => "virtual",
+            SelectionModel::Native => "native",
+        }
+    }
+}
+
+/// How a change of the active add-on pass-key set is announced (`[report] addon_keys`,
+/// ADR-0032 section 3). Silencing never changes which keys pass.
+#[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
+pub enum AddonKeysReport {
+    /// The `addon-keys-on` / `addon-keys-off` earcons.
+    #[default]
+    Cue,
+    /// "page keys" / "reader keys".
+    Word,
+    /// Silent.
+    Off,
+}
+
+impl AddonKeysReport {
+    pub const NAMES: &'static str = "\"cue\", \"word\" or \"off\"";
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "cue" => Some(Self::Cue),
+            "word" => Some(Self::Word),
+            "off" => Some(Self::Off),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Cue => "cue",
+            Self::Word => "word",
+            Self::Off => "off",
+        }
+    }
+}
+
+/// How entering a pinned site or application is announced (`[report] input_profile`,
+/// ADR-0032 UP-8). Silencing never changes the pin itself.
+#[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
+pub enum InputProfileReport {
+    /// The `input-pinned` earcon.
+    #[default]
+    Cue,
+    /// "pinned".
+    Word,
+    /// Silent.
+    Off,
+}
+
+impl InputProfileReport {
+    pub const NAMES: &'static str = "\"cue\", \"word\" or \"off\"";
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "cue" => Some(Self::Cue),
+            "word" => Some(Self::Word),
+            "off" => Some(Self::Off),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Cue => "cue",
+            Self::Word => "word",
+            Self::Off => "off",
+        }
+    }
+}
+
 /// How much punctuation is spoken (ADR-0007 VB-1).
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
 pub enum Punct {
@@ -339,6 +436,131 @@ impl Punct {
             Punct::Some => Punct::Most,
             Punct::Most => Punct::All,
             Punct::All => Punct::None,
+        }
+    }
+}
+
+/// How a cue-and-word event is announced (`[sounds] mode`, `error`, `lock_keys`, ADR-0017).
+#[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
+pub enum SoundMode {
+    /// Only the words are spoken (the behaviour before the cue sink existed).
+    #[default]
+    Speech,
+    /// The cue plays and the words are spoken.
+    Both,
+    /// Only the cue plays.
+    Cue,
+    /// Neither the cue nor the words.
+    Off,
+}
+
+impl SoundMode {
+    pub const NAMES: &'static str = "\"speech\", \"both\", \"cue\" or \"off\"";
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "speech" => Some(SoundMode::Speech),
+            "both" => Some(SoundMode::Both),
+            "cue" => Some(SoundMode::Cue),
+            "off" => Some(SoundMode::Off),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            SoundMode::Speech => "speech",
+            SoundMode::Both => "both",
+            SoundMode::Cue => "cue",
+            SoundMode::Off => "off",
+        }
+    }
+}
+
+/// How indentation on line navigation is reported (`[report] indentation`, ADR-0017).
+#[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
+pub enum IndentationReport {
+    #[default]
+    Off,
+    Speech,
+    Tones,
+    Both,
+}
+
+impl IndentationReport {
+    pub const NAMES: &'static str = "\"off\", \"speech\", \"tones\" or \"both\"";
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "off" => Some(IndentationReport::Off),
+            "speech" => Some(IndentationReport::Speech),
+            "tones" => Some(IndentationReport::Tones),
+            "both" => Some(IndentationReport::Both),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            IndentationReport::Off => "off",
+            IndentationReport::Speech => "speech",
+            IndentationReport::Tones => "tones",
+            IndentationReport::Both => "both",
+        }
+    }
+
+    /// The next value of `report.indentation_cycle`: off, speech, tones, both, off.
+    #[must_use]
+    pub fn cycled(self) -> Self {
+        match self {
+            IndentationReport::Off => IndentationReport::Speech,
+            IndentationReport::Speech => IndentationReport::Tones,
+            IndentationReport::Tones => IndentationReport::Both,
+            IndentationReport::Both => IndentationReport::Off,
+        }
+    }
+}
+
+/// How progress of a progress bar is reported (`[report] progress`, ADR-0017).
+#[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
+pub enum ProgressReport {
+    #[default]
+    Off,
+    Speech,
+    Tone,
+    Both,
+}
+
+impl ProgressReport {
+    pub const NAMES: &'static str = "\"off\", \"speech\", \"tone\" or \"both\"";
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "off" => Some(ProgressReport::Off),
+            "speech" => Some(ProgressReport::Speech),
+            "tone" => Some(ProgressReport::Tone),
+            "both" => Some(ProgressReport::Both),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            ProgressReport::Off => "off",
+            ProgressReport::Speech => "speech",
+            ProgressReport::Tone => "tone",
+            ProgressReport::Both => "both",
+        }
+    }
+
+    /// The next value of `report.progress_cycle`: off, speech, tone, both, off.
+    #[must_use]
+    pub fn cycled(self) -> Self {
+        match self {
+            ProgressReport::Off => ProgressReport::Speech,
+            ProgressReport::Speech => ProgressReport::Tone,
+            ProgressReport::Tone => ProgressReport::Both,
+            ProgressReport::Both => ProgressReport::Off,
         }
     }
 }
@@ -516,6 +738,16 @@ pub struct SpeechSettings {
     /// How far a capital's pitch moves from the voice's, in steps of the 0 to 100 pitch
     /// setting (NVDA `capPitchChange`); used with "pitch" in `caps`.
     pub caps_pitch_change: u8,
+    /// Switch speech language and voice with the content language and script of each segment
+    /// (M12), only for languages that have an entry in `speech.voices`. Off: one configured
+    /// language and voice for everything.
+    pub auto_switch: bool,
+    /// Per-language synthesis voices for automatic switching, as `(language, voice)` pairs from
+    /// `speech.voices` entries `"lang=voice"`; requires `auto_switch`; languages without one
+    /// keep the configured language and voice.
+    pub voices: Vec<(String, String)>,
+    /// Layered pronunciation dictionaries on (ADR-0017 DL-1); false bypasses D1-D5.
+    pub dictionaries: bool,
 }
 
 impl Default for SpeechSettings {
@@ -532,6 +764,33 @@ impl Default for SpeechSettings {
             punctuation: Punct::Some,
             caps: Caps::PITCH,
             caps_pitch_change: 30,
+            auto_switch: false,
+            voices: Vec::new(),
+            dictionaries: true,
+        }
+    }
+}
+
+/// Audio cues (`[sounds]`, ADR-0017 section 2.9).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SoundSettings {
+    /// Master switch for audio cues (Base; `--no-cues` still forces them off).
+    pub enabled: bool,
+    /// Mode and browse/focus switch announcements.
+    pub mode: SoundMode,
+    /// Error notices.
+    pub error: SoundMode,
+    /// Caps Lock, Num Lock and Scroll Lock changes.
+    pub lock_keys: SoundMode,
+}
+
+impl Default for SoundSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            mode: SoundMode::Speech,
+            error: SoundMode::Speech,
+            lock_keys: SoundMode::Speech,
         }
     }
 }
@@ -671,6 +930,8 @@ pub struct TextSettings {
     pub caret_edge_ms: u32,
     /// A caret event up to this long after its key still belongs to it (CR-3b).
     pub caret_late_ms: u32,
+    /// Columns one tab occupies in indentation measurement (1 to 32).
+    pub tab_width: u8,
 }
 
 impl Default for TextSettings {
@@ -679,6 +940,7 @@ impl Default for TextSettings {
             say_all_moves_caret: true,
             caret_edge_ms: 100,
             caret_late_ms: 400,
+            tab_width: 8,
         }
     }
 }
@@ -701,6 +963,11 @@ pub struct BrowseSettings {
     pub enabled: bool,
     /// The mode a document starts in.
     pub mode_default: ModeDefault,
+    /// Honour the input policy add-ons declare (item focus and pass-through keys, ADR-0032
+    /// IF-5). Off ignores every add-on input policy; gorca's own keys never change.
+    pub addon_input: bool,
+    /// Virtual selection inside gorca or the page's native selection (ADR-0021, ADR-0034 §2.6).
+    pub selection_model: SelectionModel,
 }
 
 impl Default for BrowseSettings {
@@ -711,6 +978,270 @@ impl Default for BrowseSettings {
             hedge_inferred: false,
             enabled: true,
             mode_default: ModeDefault::Browse,
+            addon_input: true,
+            selection_model: SelectionModel::Virtual,
+        }
+    }
+}
+
+/// When the position in a set ("3 of 30") is said with an item (`[report] position`, ADR-0030
+/// section 2.5).
+#[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
+pub enum PositionReport {
+    /// Never with an item (where-am-I still answers it).
+    Off,
+    /// With the item on focus (focus mode, native widgets, object navigation).
+    #[default]
+    Focus,
+    /// Also on every browse line and quick navigation stop.
+    Always,
+}
+
+impl PositionReport {
+    pub const NAMES: &'static str = "\"off\", \"focus\" or \"always\"";
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "off" => Some(PositionReport::Off),
+            "focus" => Some(PositionReport::Focus),
+            "always" => Some(PositionReport::Always),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            PositionReport::Off => "off",
+            PositionReport::Focus => "focus",
+            PositionReport::Always => "always",
+        }
+    }
+
+    /// The next value of the quick toggle: off, focus, always, off.
+    #[must_use]
+    pub fn cycled(self) -> Self {
+        match self {
+            PositionReport::Off => PositionReport::Focus,
+            PositionReport::Focus => PositionReport::Always,
+            PositionReport::Always => PositionReport::Off,
+        }
+    }
+}
+
+/// How restarts are announced (`report.restart`, ADR-0013 section 2.7).
+#[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
+pub enum RestartReport {
+    /// Never announce a restart.
+    Off,
+    /// Announce only after an unclean exit (the default).
+    #[default]
+    Once,
+    /// Announce every start, clean or not.
+    Always,
+}
+
+impl RestartReport {
+    pub const NAMES: &'static str = "\"off\", \"once\" or \"always\"";
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "off" => Some(RestartReport::Off),
+            "once" => Some(RestartReport::Once),
+            "always" => Some(RestartReport::Always),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            RestartReport::Off => "off",
+            RestartReport::Once => "once",
+            RestartReport::Always => "always",
+        }
+    }
+
+    /// The next value of `report.restart_toggle`: off, once, always, off.
+    #[must_use]
+    pub fn cycled(self) -> Self {
+        match self {
+            RestartReport::Off => RestartReport::Once,
+            RestartReport::Once => RestartReport::Always,
+            RestartReport::Always => RestartReport::Off,
+        }
+    }
+}
+
+/// How the "has actions" hint of a node with virtual actions is presented (`report.actions_hint`,
+/// ADR-0028 §2.2.1).
+#[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
+pub enum ActionsHint {
+    #[default]
+    Word,
+    Cue,
+    Off,
+}
+
+impl ActionsHint {
+    pub const NAMES: &'static str = "\"word\", \"cue\" or \"off\"";
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "word" => Some(ActionsHint::Word),
+            "cue" => Some(ActionsHint::Cue),
+            "off" => Some(ActionsHint::Off),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            ActionsHint::Word => "word",
+            ActionsHint::Cue => "cue",
+            ActionsHint::Off => "off",
+        }
+    }
+
+    /// The next value of `report.actions_hint_cycle`: word, cue, off, word.
+    #[must_use]
+    pub fn cycled(self) -> Self {
+        match self {
+            ActionsHint::Word => ActionsHint::Cue,
+            ActionsHint::Cue => ActionsHint::Off,
+            ActionsHint::Off => ActionsHint::Word,
+        }
+    }
+}
+
+/// How a destructive virtual action warns before its second press (`report.destructive_warning`,
+/// ADR-0028 §2.2.1). There is no `off`: a silently pending confirmation is never allowed.
+#[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
+pub enum DestructiveWarning {
+    #[default]
+    Full,
+    Brief,
+    Cue,
+}
+
+impl DestructiveWarning {
+    pub const NAMES: &'static str = "\"full\", \"brief\" or \"cue\"";
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "full" => Some(DestructiveWarning::Full),
+            "brief" => Some(DestructiveWarning::Brief),
+            "cue" => Some(DestructiveWarning::Cue),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            DestructiveWarning::Full => "full",
+            DestructiveWarning::Brief => "brief",
+            DestructiveWarning::Cue => "cue",
+        }
+    }
+}
+
+/// What speech reports about a node (ADR-0016 `report.*`, ADR-0028 2.2.1, ADR-0030 section 2.5).
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[allow(clippy::struct_excessive_bools)]
+pub struct ReportSettings {
+    /// Say "clickable" on entering an element that owns a click handler and has no role of its
+    /// own to announce (NVDA "Report if clickable", on by default).
+    pub clickable: bool,
+    /// When an item says its position in its list ("3 of 30", "item 3"). Focus by default
+    /// (ADR-0030 Q-1); browse mode says it only on `always` (Q-3).
+    pub position: PositionReport,
+    /// Say the item count on entering a list ("list with 5 items") in browse mode, quick
+    /// navigation to a list and say all. A list of unknown size is just "list" (Q-2).
+    pub list_item_count: bool,
+    /// How a change of the active add-on pass-key set is announced (ADR-0032 section 3).
+    pub addon_keys: AddonKeysReport,
+    /// How entering a pinned site or application is announced (ADR-0032 UP-8).
+    pub input_profile: InputProfileReport,
+    /// How a restart of the daemon is announced (ADR-0013 section 2.7).
+    pub restart: RestartReport,
+    /// Announce entering and leaving safe mode.
+    pub safe_mode: bool,
+    /// Announce where a diagnostics bundle was saved.
+    pub diagnostics: bool,
+    /// How indentation is reported on line navigation (ADR-0017).
+    pub indentation: IndentationReport,
+    /// How progress bars are reported (ADR-0017).
+    pub progress: ProgressReport,
+    /// How the "has actions" hint is presented (ADR-0028 §2.2.1).
+    pub actions_hint: ActionsHint,
+    /// Virtual buttons as a browse / object-nav / quick-nav stop (ADR-0028 §2.2.1).
+    pub virtual_buttons: bool,
+    /// The warning before a destructive action's second press (ADR-0028 §2.2.1).
+    pub destructive_warning: DestructiveWarning,
+    /// Show plugin-declared synthetic containers in the published structure (ADR-0029 QS-2;
+    /// default off: users get the page's own structure unless they opt in).
+    pub synthetic_structure: bool,
+    /// Announce chooser status and match counts (ADR-0034 §2.3, §2.8).
+    pub chooser_status: bool,
+    /// Announce that a chooser or prompt closed after inactivity (ADR-0034 §2.2).
+    pub chooser_timeout: bool,
+    /// Say "wrapped" when find wraps to the start (ADR-0034 §2.5).
+    pub find_wrap: bool,
+    /// Say "match N of M" when find moves to a match (ADR-0034 §2.5).
+    pub find_count: bool,
+    /// Announce review follow toggles (ADR-0035 §2.7).
+    pub review_follows: bool,
+    /// Announce copy start mark set and moves (ADR-0035 §2.7).
+    pub review_marks: bool,
+}
+
+impl Default for ReportSettings {
+    fn default() -> Self {
+        Self {
+            clickable: true,
+            position: PositionReport::Focus,
+            list_item_count: true,
+            addon_keys: AddonKeysReport::Cue,
+            input_profile: InputProfileReport::Cue,
+            restart: RestartReport::Once,
+            safe_mode: true,
+            diagnostics: true,
+            indentation: IndentationReport::Off,
+            progress: ProgressReport::Off,
+            actions_hint: ActionsHint::Word,
+            virtual_buttons: true,
+            destructive_warning: DestructiveWarning::Full,
+            synthetic_structure: false,
+            chooser_status: true,
+            chooser_timeout: true,
+            find_wrap: true,
+            find_count: true,
+            review_follows: true,
+            review_marks: true,
+        }
+    }
+}
+
+/// Review follow behaviour (`[review]`, ADR-0035 §2.5, RV-4): per-profile keys with quick
+/// toggles; `review.simple = false` walks the raw accessible tree.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[allow(clippy::struct_excessive_bools)]
+pub struct ReviewSettings {
+    /// Moving into focus mode moves the review cursor to the focused object.
+    pub focus_follows: bool,
+    /// Moving the caret keeps the review cursor at the caret.
+    pub caret_follows: bool,
+    /// Use the simplified object tree (skip layout-only nodes).
+    pub simple: bool,
+    /// Move the pointer with the review cursor (seam only, Phase 4).
+    pub mouse_follows: bool,
+}
+
+impl Default for ReviewSettings {
+    fn default() -> Self {
+        Self {
+            focus_follows: true,
+            caret_follows: true,
+            simple: true,
+            mouse_follows: false,
         }
     }
 }
@@ -735,7 +1266,7 @@ impl Default for TerminalSettings {
         Self {
             settle_ms: 30,
             burst_lines: 40,
-            prompt_markers: ["$ ", "# ", "% ", "> ", "\u{276f} ", "\u{bb} "]
+            prompt_markers: ["$ ", "# ", "% ", "> ", "\u{276f} ", "\u{bb} ", "\u{279c} "]
                 .map(str::to_owned)
                 .to_vec(),
             prompt_regex: String::new(),
@@ -760,11 +1291,66 @@ pub struct Settings {
     pub editing: EditingSettings,
     pub text: TextSettings,
     pub browse: BrowseSettings,
+    pub report: ReportSettings,
+    pub review: ReviewSettings,
     pub terminal: TerminalSettings,
     pub mouse: MouseSettings,
     pub verbosity: VerbositySettings,
     pub profiles: ProfilesSettings,
     pub plugins: PluginsSettings,
+    pub vactions: VactionsSettings,
+    pub sounds: SoundSettings,
+    pub extensions: ExtensionsSettings,
+    pub security: SecuritySettings,
+}
+
+/// `[security]` (ADR-0002 X-5, schema 6): the sensitive-app denylist. A `Base`, privacy key:
+/// user base only, never settable by profiles or vendor rows; the global file stays editable in
+/// safe mode, so the denylist applies in safe mode too.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SecuritySettings {
+    /// Globs matched against `AppInfo.app_name`, `AppInfo.toolkit` and the verified executable.
+    /// Matching applications expose no value or find index and every node is marked secret.
+    pub sensitive_apps: Vec<String>,
+}
+
+impl Default for SecuritySettings {
+    fn default() -> Self {
+        Self {
+            sensitive_apps: crate::sensitive::DEFAULT_SENSITIVE_APPS
+                .iter()
+                .map(|s| (*s).to_owned())
+                .collect(),
+        }
+    }
+}
+
+/// `[extensions]` (schema 4, ADR-0011): extensions disabled by the user. A Base key read once at
+/// startup; a change takes effect on the next start.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct ExtensionsSettings {
+    /// Extension ids that are not loaded.
+    pub disabled: Vec<String>,
+}
+
+/// `[vactions]` (ADR-0028 VA-1): virtual actions offered by add-ons. A `Base` gate, off by
+/// default; `pointer` additionally gates pointer and hover steps (the helper pointer capability
+/// is still required).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VactionsSettings {
+    /// Present virtual actions, the actions menu and the Enter rule. Off by default.
+    pub enabled: bool,
+    /// Allow pointer and hover steps (first-party plans only); needs the helper pointer capability.
+    pub pointer: bool,
+}
+
+impl Default for VactionsSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            pointer: true,
+        }
+    }
 }
 
 /// `[plugins]` (ADR-0026): the WASM plugin runtime. A `Base` section read once at startup; the
@@ -779,6 +1365,8 @@ pub struct PluginsSettings {
     pub placement: PluginPlacement,
     /// Whether gorca holds a `/dev/cpu_dma_latency` lease while plugins are active.
     pub idle_lease: PluginIdleLease,
+    /// Build plugin-declared virtual containers (`[[vgroup]]`, ADR-0029 §2.7). Off by default.
+    pub synthetic: bool,
 }
 
 /// `[plugins] idle_lease`: keep the CPUs out of deep idle states while plugins are active.
@@ -892,6 +1480,26 @@ pub struct Overlay {
     pub command_keys: Option<bool>,
     pub verbosity: Option<Verbosity>,
     pub punctuation: Option<Punct>,
+    pub position: Option<PositionReport>,
+    pub list_item_count: Option<bool>,
+    pub restart: Option<RestartReport>,
+    pub safe_mode: Option<bool>,
+    pub diagnostics: Option<bool>,
+    pub dictionaries: Option<bool>,
+    pub indentation: Option<IndentationReport>,
+    pub progress: Option<ProgressReport>,
+    pub actions_hint: Option<ActionsHint>,
+    pub virtual_buttons: Option<bool>,
+    pub destructive_warning: Option<DestructiveWarning>,
+    pub synthetic_structure: Option<bool>,
+    pub chooser_status: Option<bool>,
+    pub chooser_timeout: Option<bool>,
+    pub find_wrap: Option<bool>,
+    pub find_count: Option<bool>,
+    pub review_follows: Option<bool>,
+    pub review_marks: Option<bool>,
+    pub review_focus_follows: Option<bool>,
+    pub review_caret_follows: Option<bool>,
 }
 
 impl Overlay {
@@ -926,6 +1534,66 @@ impl Overlay {
         }
         if let Some(v) = self.punctuation {
             s.speech.punctuation = v;
+        }
+        if let Some(v) = self.position {
+            s.report.position = v;
+        }
+        if let Some(v) = self.list_item_count {
+            s.report.list_item_count = v;
+        }
+        if let Some(v) = self.restart {
+            s.report.restart = v;
+        }
+        if let Some(v) = self.safe_mode {
+            s.report.safe_mode = v;
+        }
+        if let Some(v) = self.diagnostics {
+            s.report.diagnostics = v;
+        }
+        if let Some(v) = self.dictionaries {
+            s.speech.dictionaries = v;
+        }
+        if let Some(v) = self.indentation {
+            s.report.indentation = v;
+        }
+        if let Some(v) = self.progress {
+            s.report.progress = v;
+        }
+        if let Some(v) = self.actions_hint {
+            s.report.actions_hint = v;
+        }
+        if let Some(v) = self.virtual_buttons {
+            s.report.virtual_buttons = v;
+        }
+        if let Some(v) = self.destructive_warning {
+            s.report.destructive_warning = v;
+        }
+        if let Some(v) = self.synthetic_structure {
+            s.report.synthetic_structure = v;
+        }
+        if let Some(v) = self.chooser_status {
+            s.report.chooser_status = v;
+        }
+        if let Some(v) = self.chooser_timeout {
+            s.report.chooser_timeout = v;
+        }
+        if let Some(v) = self.find_wrap {
+            s.report.find_wrap = v;
+        }
+        if let Some(v) = self.find_count {
+            s.report.find_count = v;
+        }
+        if let Some(v) = self.review_follows {
+            s.report.review_follows = v;
+        }
+        if let Some(v) = self.review_marks {
+            s.report.review_marks = v;
+        }
+        if let Some(v) = self.review_focus_follows {
+            s.review.focus_follows = v;
+        }
+        if let Some(v) = self.review_caret_follows {
+            s.review.caret_follows = v;
         }
         s
     }
@@ -965,6 +1633,92 @@ impl Overlay {
             &mut self.punctuation,
             &old.speech.punctuation,
             &new.speech.punctuation,
+        );
+        keep(
+            &mut self.position,
+            &old.report.position,
+            &new.report.position,
+        );
+        keep(
+            &mut self.list_item_count,
+            &old.report.list_item_count,
+            &new.report.list_item_count,
+        );
+        keep(&mut self.restart, &old.report.restart, &new.report.restart);
+        keep(
+            &mut self.safe_mode,
+            &old.report.safe_mode,
+            &new.report.safe_mode,
+        );
+        keep(
+            &mut self.diagnostics,
+            &old.report.diagnostics,
+            &new.report.diagnostics,
+        );
+        keep(
+            &mut self.dictionaries,
+            &old.speech.dictionaries,
+            &new.speech.dictionaries,
+        );
+        keep(
+            &mut self.indentation,
+            &old.report.indentation,
+            &new.report.indentation,
+        );
+        keep(
+            &mut self.progress,
+            &old.report.progress,
+            &new.report.progress,
+        );
+        keep(
+            &mut self.actions_hint,
+            &old.report.actions_hint,
+            &new.report.actions_hint,
+        );
+        keep(
+            &mut self.virtual_buttons,
+            &old.report.virtual_buttons,
+            &new.report.virtual_buttons,
+        );
+        keep(
+            &mut self.destructive_warning,
+            &old.report.destructive_warning,
+            &new.report.destructive_warning,
+        );
+        keep(
+            &mut self.synthetic_structure,
+            &old.report.synthetic_structure,
+            &new.report.synthetic_structure,
+        );
+        keep(
+            &mut self.chooser_status,
+            &old.report.chooser_status,
+            &new.report.chooser_status,
+        );
+        keep(
+            &mut self.chooser_timeout,
+            &old.report.chooser_timeout,
+            &new.report.chooser_timeout,
+        );
+        keep(
+            &mut self.find_wrap,
+            &old.report.find_wrap,
+            &new.report.find_wrap,
+        );
+        keep(
+            &mut self.find_count,
+            &old.report.find_count,
+            &new.report.find_count,
+        );
+        keep(
+            &mut self.review_follows,
+            &old.report.review_follows,
+            &new.report.review_follows,
+        );
+        keep(
+            &mut self.review_marks,
+            &old.report.review_marks,
+            &new.report.review_marks,
         );
     }
 }
@@ -1042,7 +1796,7 @@ const fn classify(section: &str, key: &str) -> (KeyScope, bool, bool) {
     if same(section, "keyboard") || same(section, "keymap") || same(section, "profiles") {
         (KeyScope::Base, false, false)
     } else if same(section, "speech") {
-        if same(key, "backend") {
+        if same(key, "backend") || same(key, "dictionaries") {
             (KeyScope::Base, false, false)
         } else if same(key, "punctuation") || same(key, "caps") || same(key, "caps_pitch_change") {
             (KeyScope::Focus, true, false)
@@ -1059,7 +1813,8 @@ const fn classify(section: &str, key: &str) -> (KeyScope, bool, bool) {
             (KeyScope::Focus, true, false)
         }
     } else if same(section, "browse") {
-        if same(key, "say_all_on_load") || same(key, "mode_default") {
+        if same(key, "say_all_on_load") || same(key, "mode_default") || same(key, "selection_model")
+        {
             (KeyScope::Doc, true, false)
         } else if same(key, "enabled") {
             (KeyScope::App, true, false)
@@ -1072,9 +1827,9 @@ const fn classify(section: &str, key: &str) -> (KeyScope, bool, bool) {
         } else {
             (KeyScope::App, true, false)
         }
-    } else if same(section, "plugins") {
-        // ADR-0026: whether code from add-on packages runs is the user's decision for the whole
-        // process: a Base key, never inside a profile, never set by a vendor row.
+    } else if same(section, "plugins") || same(section, "vactions") {
+        // ADR-0026 / ADR-0028 VA-1: whether add-on code or virtual actions run is the user's
+        // decision for the whole process: a Base key, never inside a profile, no vendor row.
         (KeyScope::Base, false, false)
     } else if same(section, "mouse") {
         // ADR-0025 2.8: the master switch is a Base key (never inside a profile, no row sets it); the item-click
@@ -1089,8 +1844,24 @@ const fn classify(section: &str, key: &str) -> (KeyScope, bool, bool) {
         } else {
             (KeyScope::Focus, true, false)
         }
-    } else if same(section, "text") || same(section, "verbosity") {
-        // Presentation.
+    } else if same(section, "sounds") {
+        if same(key, "enabled") {
+            (KeyScope::Base, false, false)
+        } else {
+            (KeyScope::Focus, true, false)
+        }
+    } else if same(section, "extensions") {
+        (KeyScope::Base, false, false)
+    } else if same(section, "security") {
+        // ADR-0002 X-5: the denylist is the user's privacy decision for the whole process.
+        (KeyScope::Base, false, true)
+    } else if same(section, "text")
+        || same(section, "verbosity")
+        || same(section, "report")
+        || same(section, "review")
+    {
+        // Presentation (`report.*` keys are Focus-scope, ADR-0028 2.2.1; review follow keys are
+        // per-profile, ADR-0035 §2.5).
         (KeyScope::Focus, true, false)
     } else {
         // Default deny (F-3): a section nobody classified is a Base key that rows cannot set
@@ -1111,18 +1882,41 @@ const fn row(
     ty: SettingType,
     default: &'static str,
 ) -> SettingDef {
+    row_since(section, key, ty, default, 1)
+}
+
+const fn row_since(
+    section: &'static str,
+    key: &'static str,
+    ty: SettingType,
+    default: &'static str,
+    since: u32,
+) -> SettingDef {
     let (scope, vendor, privacy) = classify(section, key);
     SettingDef {
         section,
         key,
         ty,
         default,
-        since: 1,
+        since,
         apply: Apply::Live,
         scope,
         vendor,
         privacy,
     }
+}
+
+/// A row that takes effect only on the next start (HR-6).
+const fn row_restart(
+    section: &'static str,
+    key: &'static str,
+    ty: SettingType,
+    default: &'static str,
+    since: u32,
+) -> SettingDef {
+    let mut d = row_since(section, key, ty, default, since);
+    d.apply = Apply::Restart;
+    d
 }
 
 /// One row per key (ADR-0005 7.1).
@@ -1231,6 +2025,9 @@ pub static SETTINGS: &[SettingDef] = &[
         SettingType::Int { min: 0, max: 100 },
         "30",
     ),
+    row("speech", "auto_switch", SettingType::Bool, "false"),
+    row("speech", "voices", SettingType::StrList, "[]"),
+    row_since("speech", "dictionaries", SettingType::Bool, "true", 3),
     row("echo", "typed_characters", SettingType::Bool, "true"),
     row("echo", "typed_words", SettingType::Bool, "false"),
     row("echo", "command_keys", SettingType::Bool, "false"),
@@ -1259,6 +2056,13 @@ pub static SETTINGS: &[SettingDef] = &[
         },
         "400",
     ),
+    row_since(
+        "text",
+        "tab_width",
+        SettingType::Int { min: 1, max: 32 },
+        "8",
+        3,
+    ),
     row("browse", "say_all_on_load", SettingType::Bool, "true"),
     row("browse", "description_pause", SettingType::Bool, "true"),
     row("browse", "hedge_inferred", SettingType::Bool, "false"),
@@ -1269,6 +2073,81 @@ pub static SETTINGS: &[SettingDef] = &[
         SettingType::Enum(ModeDefault::NAMES),
         "\"browse\"",
     ),
+    row("browse", "addon_input", SettingType::Bool, "true"),
+    row_since(
+        "browse",
+        "selection_model",
+        SettingType::Enum(SelectionModel::NAMES),
+        "\"virtual\"",
+        5,
+    ),
+    row("report", "clickable", SettingType::Bool, "true"),
+    row(
+        "report",
+        "position",
+        SettingType::Enum(PositionReport::NAMES),
+        "\"focus\"",
+    ),
+    row("report", "list_item_count", SettingType::Bool, "true"),
+    row(
+        "report",
+        "addon_keys",
+        SettingType::Enum(AddonKeysReport::NAMES),
+        "\"cue\"",
+    ),
+    row(
+        "report",
+        "input_profile",
+        SettingType::Enum(InputProfileReport::NAMES),
+        "\"cue\"",
+    ),
+    row_since(
+        "report",
+        "restart",
+        SettingType::Enum(RestartReport::NAMES),
+        "\"once\"",
+        2,
+    ),
+    row_since("report", "safe_mode", SettingType::Bool, "true", 2),
+    row_since("report", "diagnostics", SettingType::Bool, "true", 2),
+    row_since(
+        "report",
+        "indentation",
+        SettingType::Enum(IndentationReport::NAMES),
+        "\"off\"",
+        3,
+    ),
+    row_since(
+        "report",
+        "progress",
+        SettingType::Enum(ProgressReport::NAMES),
+        "\"off\"",
+        3,
+    ),
+    row(
+        "report",
+        "actions_hint",
+        SettingType::Enum(ActionsHint::NAMES),
+        "\"word\"",
+    ),
+    row("report", "virtual_buttons", SettingType::Bool, "true"),
+    row(
+        "report",
+        "destructive_warning",
+        SettingType::Enum(DestructiveWarning::NAMES),
+        "\"full\"",
+    ),
+    row("report", "synthetic_structure", SettingType::Bool, "false"),
+    row_since("report", "chooser_status", SettingType::Bool, "true", 5),
+    row_since("report", "chooser_timeout", SettingType::Bool, "true", 5),
+    row_since("report", "find_wrap", SettingType::Bool, "true", 5),
+    row_since("report", "find_count", SettingType::Bool, "true", 5),
+    row_since("report", "review_follows", SettingType::Bool, "true", 5),
+    row_since("report", "review_marks", SettingType::Bool, "true", 5),
+    row_since("review", "focus_follows", SettingType::Bool, "true", 5),
+    row_since("review", "caret_follows", SettingType::Bool, "true", 5),
+    row_since("review", "simple", SettingType::Bool, "true", 5),
+    row_since("review", "mouse_follows", SettingType::Bool, "false", 5),
     row(
         "terminal",
         "settle_ms",
@@ -1285,7 +2164,7 @@ pub static SETTINGS: &[SettingDef] = &[
         "terminal",
         "prompt_markers",
         SettingType::StrList,
-        "[\"$ \", \"# \", \"% \", \"> \", \"\u{276f} \", \"\u{bb} \"]",
+        "[\"$ \", \"# \", \"% \", \"> \", \"\u{276f} \", \"\u{bb} \", \"\u{279c} \"]",
     ),
     row("terminal", "prompt_regex", SettingType::Str, "\"\""),
     row("terminal", "secret_regex", SettingType::Str, "\"\""),
@@ -1308,6 +2187,9 @@ pub static SETTINGS: &[SettingDef] = &[
         SettingType::Enum(PluginIdleLease::NAMES),
         "\"auto\"",
     ),
+    row("plugins", "synthetic", SettingType::Bool, "false"),
+    row("vactions", "enabled", SettingType::Bool, "false"),
+    row("vactions", "pointer", SettingType::Bool, "true"),
     row("mouse", "enabled", SettingType::Bool, "true"),
     row(
         "mouse",
@@ -1335,6 +2217,36 @@ pub static SETTINGS: &[SettingDef] = &[
         "\"full\"",
     ),
     row("profiles", "rows", SettingType::Map(true), "{}"),
+    row_since("sounds", "enabled", SettingType::Bool, "true", 3),
+    row_since(
+        "sounds",
+        "mode",
+        SettingType::Enum(SoundMode::NAMES),
+        "\"speech\"",
+        3,
+    ),
+    row_since(
+        "sounds",
+        "error",
+        SettingType::Enum(SoundMode::NAMES),
+        "\"speech\"",
+        3,
+    ),
+    row_since(
+        "sounds",
+        "lock_keys",
+        SettingType::Enum(SoundMode::NAMES),
+        "\"speech\"",
+        3,
+    ),
+    row_restart("extensions", "disabled", SettingType::StrList, "[]", 4),
+    row_since(
+        "security",
+        "sensitive_apps",
+        SettingType::StrList,
+        "[\"*keepassxc*\", \"*bitwarden*\", \"*seahorse*\", \"*gcr-prompter*\", \"pinentry*\", \"*ssh-askpass*\", \"polkit-*authentication-agent*\"]",
+        6,
+    ),
 ];
 
 /// Section names of the schema, for unknown-section detection.
@@ -1365,241 +2277,27 @@ pub fn defaults_toml() -> String {
     out
 }
 
-/// One-line English description per key, for `gorca config print-default`. The test
-/// `every_setting_has_a_description_and_appears_in_the_commented_defaults` keeps this table in
-/// step with [`SETTINGS`].
-static DOCS: &[(&str, &str, &str)] = &[
-    ("keyboard", "preset", "Key bindings preset."),
-    (
-        "keyboard",
-        "layout",
-        "Keyboard layout of the preset (keypad review keys on the desktop layout).",
-    ),
-    (
-        "keyboard",
-        "modifiers",
-        "Key names that act as the gorca modifier.",
-    ),
-    (
-        "keyboard",
-        "caps_lock_layout_guard",
-        "Drop Caps_Lock as a modifier when it switches keyboard layouts.",
-    ),
-    (
-        "keyboard",
-        "multi_press_ms",
-        "Window in milliseconds for double and triple key presses.",
-    ),
-    (
-        "keyboard",
-        "double_tap_guard_ms",
-        "Ignore a repeat of the same key within this many milliseconds.",
-    ),
-    ("keyboard", "interrupt", "Which key presses cancel speech."),
-    (
-        "keyboard",
-        "stop_speech_on_control",
-        "Control stops speech.",
-    ),
-    (
-        "keyboard",
-        "pause_speech_on_shift",
-        "Shift pauses and resumes speech.",
-    ),
-    (
-        "keymap",
-        "replace_preset",
-        "Use only the [keymap.*] tables instead of layering them over the preset.",
-    ),
-    ("speech", "rate", "Speech rate; 50 is the server default."),
-    ("speech", "pitch", "Speech pitch; 50 is the server default."),
-    (
-        "speech",
-        "volume",
-        "Speech volume; 100 is the server volume.",
-    ),
-    (
-        "speech",
-        "rate_step",
-        "How much one rate, pitch or volume command changes the level.",
-    ),
-    (
-        "speech",
-        "voice",
-        "Synthesis voice name; empty is the server default (SSIP SYNTHESIS_VOICE).",
-    ),
-    (
-        "speech",
-        "language",
-        "Speech language code such as \"ru\"; empty is derived from LC_ALL/LC_MESSAGES/LANG, else \"en\".",
-    ),
-    (
-        "speech",
-        "output_module",
-        "Speech-dispatcher output module such as \"espeak-ng\" or \"rhvoice\"; empty is the server default.",
-    ),
-    (
-        "speech",
-        "backend",
-        "Speech server: voicego with speech-dispatcher fallback (auto), voicego only, or speech-dispatcher only (ssip); the --speech flag wins; needs a restart.",
-    ),
-    ("speech", "punctuation", "How much punctuation is spoken."),
-    (
-        "speech",
-        "caps",
-        "How a capital letter spoken alone is announced: any of \"pitch\", \"word\" (\"cap\" before the letter) and \"sound\" (earcon; not working yet, planned with the audio cue sink), for example [\"pitch\", \"word\"]; [] is none.",
-    ),
-    (
-        "speech",
-        "caps_pitch_change",
-        "How far the pitch of a capital moves from the voice, in steps of the 0 to 100 pitch setting like NVDA (needs \"pitch\" in caps).",
-    ),
-    ("echo", "typed_characters", "Speak each typed character."),
-    ("echo", "typed_words", "Speak each typed word."),
-    ("echo", "command_keys", "Speak command keys such as Ctrl+S."),
-    (
-        "echo",
-        "inserted_text",
-        "Speak text inserted by paste or autocomplete.",
-    ),
-    (
-        "editing",
-        "announce_clipboard",
-        "Say \"copied\", \"cut\", \"pasted\", \"undo\" or \"redo\" after Ctrl+C, X, V, Z or Y in an editable field, when the text shows that it happened (copy only with a selection).",
-    ),
-    (
-        "editing",
-        "boundary",
-        "What an arrow, Home or End key does when the caret cannot move: any of \"cue\" (a boundary sound; silent until sounds exist) and \"say\" (a short word: start, end, top, bottom), for example [\"cue\", \"say\"]; [] or \"off\" is nothing; \"repeat\" reads the unit under the caret again.",
-    ),
-    (
-        "editing",
-        "word",
-        "How coarse a word is: fine (letters and digits, each punctuation mark apart), medium (option tokens like --color=auto, identifiers and file names stay whole; slashes and other punctuation separate), coarse (everything between blanks); auto lets the application decide (terminals use medium).",
-    ),
-    (
-        "plugins",
-        "enabled",
-        "Load WASM plugin packages from the first-party directory and from $XDG_DATA_HOME/gorca/plugins, so they can add facts (names, roles) to what gorca presents. Off by default; takes effect when gorca starts.",
-    ),
-    (
-        "plugins",
-        "scheduler",
-        "How gorca waits for plugins when focus moves: \"labels\" wakes every plugin worker on a key and waits for each one that is not marked refinement; \"sps\" learns from the plugins' replies which workers to wake and how long to wait for each, and spends far less CPU. Takes effect when gorca starts.",
-    ),
-    (
-        "plugins",
-        "placement",
-        "Where the threads of the interactive plugin path run on a CPU with performance and efficiency cores: \"auto\" keeps the writer's wait and the plugins it waits for on the performance cores (as a soft mask, the kernel still balances them; never the low-power cores) and refinement and third-party plugins on the efficiency cores, and does nothing on a CPU without that split or when scheduler is \"labels\"; \"off\" leaves every thread to the kernel. Takes effect when gorca starts.",
-    ),
-    (
-        "plugins",
-        "idle_lease",
-        "Whether gorca asks the kernel to keep the CPUs out of deep idle states (a /dev/cpu_dma_latency lease of 20 microseconds) while plugins are active: \"auto\" holds it from a key that wakes plugin workers until 2 seconds after the last one, and does nothing (one log line) unless the device is writable by you, see packaging/udev/README.md; \"off\" never opens the device. It costs some power and heat only while held. Takes effect when gorca starts.",
-    ),
-    (
-        "mouse",
-        "enabled",
-        "Mouse emulation with the keypad keys (click, lock, route). When false the keypad types its characters.",
-    ),
-    (
-        "mouse",
-        "item_click",
-        "What the item-click commands try first: \"action_first\" uses the application's own click (or context-menu) action and falls back to the pointer when it has none, \"pointer\" always uses the pointer.",
-    ),
-    (
-        "mouse",
-        "if_covered",
-        "What an item click does when another window, a banner or a dialog covers the item: \"refuse\" says what covers it, \"click\" clicks whatever is there.",
-    ),
-    (
-        "mouse",
-        "announce_move",
-        "Say \"Mouse moved\" after the mouse is routed to the review position.",
-    ),
-    (
-        "text",
-        "say_all_moves_caret",
-        "Say all moves the caret as it reads.",
-    ),
-    (
-        "text",
-        "caret_edge_ms",
-        "Caret events within this many milliseconds of an edit count as part of it.",
-    ),
-    (
-        "text",
-        "caret_late_ms",
-        "Caret events later than this many milliseconds after a key are not announced as a move.",
-    ),
-    (
-        "browse",
-        "say_all_on_load",
-        "Read a web page automatically when it finishes loading.",
-    ),
-    (
-        "browse",
-        "description_pause",
-        "Say the description of a web control after a short pause.",
-    ),
-    (
-        "browse",
-        "hedge_inferred",
-        "Say a control name guessed from the page layout with a hedge (probably ...).",
-    ),
-    (
-        "browse",
-        "enabled",
-        "Build a browse-mode view of web pages; false follows the focus instead, as for a code editor.",
-    ),
-    (
-        "browse",
-        "mode_default",
-        "Not applied yet: the mode a web page will start in, browse or focus.",
-    ),
-    (
-        "terminal",
-        "settle_ms",
-        "Wait this many milliseconds for terminal output to settle before speaking.",
-    ),
-    (
-        "terminal",
-        "burst_lines",
-        "Output longer than this many lines is summarised instead of read.",
-    ),
-    (
-        "terminal",
-        "prompt_markers",
-        "Line endings that mark a shell prompt.",
-    ),
-    (
-        "terminal",
-        "prompt_regex",
-        "Regular expression that matches a prompt; empty uses prompt_markers only.",
-    ),
-    (
-        "terminal",
-        "secret_regex",
-        "Regular expression for lines never to speak, such as password prompts; empty is none.",
-    ),
-    ("verbosity", "level", "How much detail is spoken."),
-    (
-        "verbosity",
-        "confirmations",
-        "Full or brief confirmations of settings changes.",
-    ),
-    (
-        "profiles",
-        "rows",
-        "Switch profile rows from the product or add-ons on or off, by row id.",
-    ),
-];
+/// A catalog key component: lower-case ASCII letters/digits separated by `-`.
+pub(crate) fn slug(s: &str) -> String {
+    let mut out = String::new();
+    for c in s.chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c.to_ascii_lowercase());
+        } else if !out.is_empty() && !out.ends_with('-') {
+            out.push('-');
+        }
+    }
+    while out.ends_with('-') {
+        out.pop();
+    }
+    out
+}
 
-/// The description of a key, if it has one.
+/// The description of a key in English (from the catalog), if it has one.
 pub fn describe(section: &str, key: &str) -> Option<&'static str> {
-    DOCS.iter()
-        .find(|(s, k, _)| *s == section && *k == key)
-        .map(|(_, _, d)| *d)
+    let key = format!("settings-key-{}-{}-help", slug(section), slug(key));
+    let id = gorca_i18n::MsgId::from_key(&key)?;
+    Some(gorca_i18n::t_in(gorca_i18n::Lang::En, id))
 }
 
 fn type_text(t: SettingType) -> String {
@@ -1659,11 +2357,6 @@ mod tests {
         for s in sections() {
             assert!(text.contains(&format!("\n[{s}]\n")), "[{s}] is missing");
         }
-        assert_eq!(
-            DOCS.len(),
-            SETTINGS.len(),
-            "a description without a setting"
-        );
         // The output is valid settings text with no problems.
         let l = crate::load(Some(&text), &crate::Presets::builtin());
         assert!(l.diags.is_empty(), "{:?}", l.diags);
@@ -1743,11 +2436,17 @@ mod tests {
             "editing",
             "text",
             "browse",
+            "report",
+            "review",
             "terminal",
             "plugins",
+            "vactions",
             "mouse",
             "verbosity",
             "profiles",
+            "sounds",
+            "extensions",
+            "security",
         ];
         assert_eq!(sections().collect::<Vec<_>>(), known);
         for d in SETTINGS {
@@ -1766,6 +2465,40 @@ mod tests {
             classify("verbosity", "level"),
             (KeyScope::Focus, true, false)
         );
+        assert_eq!(
+            classify("speech", "dictionaries"),
+            (KeyScope::Base, false, false)
+        );
+        assert_eq!(
+            classify("sounds", "enabled"),
+            (KeyScope::Base, false, false)
+        );
+        for key in ["mode", "error", "lock_keys"] {
+            assert_eq!(
+                classify("sounds", key),
+                (KeyScope::Focus, true, false),
+                "sounds.{key}"
+            );
+        }
+        assert_eq!(
+            classify("vactions", "enabled"),
+            (KeyScope::Base, false, false)
+        );
+        assert_eq!(
+            classify("vactions", "pointer"),
+            (KeyScope::Base, false, false)
+        );
+        assert_eq!(
+            classify("text", "tab_width"),
+            (KeyScope::Focus, true, false)
+        );
+        for key in ["indentation", "progress"] {
+            assert_eq!(
+                classify("report", key),
+                (KeyScope::Focus, true, false),
+                "report.{key}"
+            );
+        }
     }
 
     #[test]
@@ -1781,16 +2514,38 @@ mod tests {
                 "editing",
                 "text",
                 "browse",
+                "report",
+                "review",
                 "terminal",
                 "plugins",
+                "vactions",
                 "mouse",
                 "verbosity",
-                "profiles"
+                "profiles",
+                "sounds",
+                "extensions",
+                "security"
             ]
         );
         let text = defaults_toml();
-        assert!(text.starts_with("schema = 1\n"));
+        assert!(text.starts_with("schema = 6\n"));
         assert!(text.contains("[speech]\nrate = 50\n"));
+    }
+
+    #[test]
+    fn restart_report_cycles_and_parses() {
+        assert_eq!(RestartReport::default(), RestartReport::Once);
+        assert_eq!(RestartReport::Off.cycled(), RestartReport::Once);
+        assert_eq!(RestartReport::Once.cycled(), RestartReport::Always);
+        assert_eq!(RestartReport::Always.cycled(), RestartReport::Off);
+        for v in [
+            RestartReport::Off,
+            RestartReport::Once,
+            RestartReport::Always,
+        ] {
+            assert_eq!(RestartReport::parse(v.name()), Some(v));
+        }
+        assert_eq!(RestartReport::parse("sometimes"), None);
     }
 
     #[test]

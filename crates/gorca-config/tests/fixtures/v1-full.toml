@@ -1,0 +1,14 @@
+# A settings file from schema 1: comments, unknown keys and old keys must survive.
+schema = 1
+
+[speech]
+# faster please
+rate = 61 # trailing comment
+pitch = 42
+future_unknown_key = "kept"
+
+[report]
+clickable = false
+
+[old_section]
+kept = 1
