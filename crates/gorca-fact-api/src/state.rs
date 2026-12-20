@@ -3,7 +3,7 @@
 //! exhaustive; `SourceBook` adds the stable-identity memory (M-7) and the source-wide
 //! quarantine (3 scopes within 10 minutes) around it.
 
-use std::collections::HashMap;
+use crate::hash::{FastMap, FastSet};
 
 use crate::admit::{Scope, WideKey};
 use crate::descriptor::{PeerProof, StableIdentity};
@@ -436,17 +436,43 @@ pub struct ScopedEffect {
     pub effect: SourceEffect,
 }
 
+/// One scope's transition as returned by [`SourceBook::apply_tracked`]: the state before the
+/// event, the state after it and the effects in transition order. The runtime uses this to
+/// process only the affected scopes and to sort them deterministically.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct BookChange {
+    pub identity: StableIdentity,
+    pub scope: Scope,
+    pub before: SourceState,
+    pub after: SourceState,
+    pub effects: Vec<SourceEffect>,
+}
+
+/// A compact handle to an interned [`StableIdentity`], so the runtime can read a scope's book
+/// state per admitted fact without cloning or hashing the identity strings (SF-R2-1).
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
+pub(crate) struct IdentityKey(usize);
+
+#[derive(Debug)]
+struct IdentitySlot {
+    identity: StableIdentity,
+    refs: u32,
+}
+
 /// All machines of the session, keyed by (stable identity, scope), plus the identity memory.
 /// Pure: timestamps are inputs. Quarantine, pause and revocation survive reconnecting (M-7);
 /// a quarantine in one scope never affects another scope until the source-wide limit is hit.
 #[derive(Debug, Default)]
 pub struct SourceBook {
-    states: HashMap<(StableIdentity, Scope), SourceState>,
+    identities: FastMap<StableIdentity, IdentityKey>,
+    identity_slots: Vec<Option<IdentitySlot>>,
+    free_identity_slots: Vec<usize>,
+    states: FastMap<(IdentityKey, Scope), SourceState>,
     // Memory is keyed on the verified peer, never on the self-declared name: a source cannot
     // escape quarantine or revocation by renaming itself.
-    scope_memory: HashMap<(PeerProof, Scope), Remembered>,
-    wide_memory: HashMap<PeerProof, Remembered>,
-    quarantines: HashMap<PeerProof, Vec<(Scope, u64)>>,
+    scope_memory: FastMap<(PeerProof, Scope), Remembered>,
+    wide_memory: FastMap<PeerProof, Remembered>,
+    quarantines: FastMap<PeerProof, Vec<(Scope, u64)>>,
 }
 
 impl SourceBook {
@@ -456,10 +482,72 @@ impl SourceBook {
 
     /// The state of one (source, scope); `Registered` when unseen.
     pub fn state(&self, id: &StableIdentity, scope: Scope) -> SourceState {
+        self.identities
+            .get(id)
+            .map_or(SourceState::Registered, |key| {
+                self.state_by_key(*key, scope)
+            })
+    }
+
+    /// Fast state lookup by an interned identity handle (runtime hot path).
+    pub(crate) fn state_by_key(&self, key: IdentityKey, scope: Scope) -> SourceState {
         self.states
-            .get(&(id.clone(), scope))
+            .get(&(key, scope))
             .copied()
             .unwrap_or(SourceState::Registered)
+    }
+
+    /// Intern one stable identity and return its compact handle. Handles are freed when the
+    /// last state referencing them is dropped, so the table stays bounded.
+    pub(crate) fn intern(&mut self, id: &StableIdentity) -> IdentityKey {
+        if let Some(key) = self.identities.get(id) {
+            return *key;
+        }
+        let idx = if let Some(idx) = self.free_identity_slots.pop() {
+            idx
+        } else {
+            self.identity_slots.push(None);
+            self.identity_slots.len() - 1
+        };
+        let key = IdentityKey(idx);
+        self.identity_slots[idx] = Some(IdentitySlot {
+            identity: id.clone(),
+            refs: 0,
+        });
+        self.identities.insert(id.clone(), key);
+        key
+    }
+
+    fn identity_for(&self, key: IdentityKey) -> Option<&StableIdentity> {
+        self.identity_slots
+            .get(key.0)?
+            .as_ref()
+            .map(|slot| &slot.identity)
+    }
+
+    fn set_state(&mut self, key: IdentityKey, scope: Scope, state: SourceState) {
+        if self.states.insert((key, scope), state).is_none()
+            && let Some(slot) = self.identity_slots.get_mut(key.0).and_then(Option::as_mut)
+        {
+            slot.refs = slot.refs.saturating_add(1);
+        }
+    }
+
+    fn remove_state(&mut self, key: IdentityKey, scope: Scope) -> Option<SourceState> {
+        let removed = self.states.remove(&(key, scope))?;
+        let mut release = false;
+        if let Some(slot) = self.identity_slots.get_mut(key.0).and_then(Option::as_mut) {
+            slot.refs = slot.refs.saturating_sub(1);
+            release = slot.refs == 0;
+        }
+        if release {
+            let released = self.identity_slots.get_mut(key.0).and_then(Option::take);
+            if let Some(slot) = released {
+                self.identities.remove(&slot.identity);
+                self.free_identity_slots.push(key.0);
+            }
+        }
+        Some(removed)
     }
 
     pub fn remembered(&self, id: &StableIdentity, scope: Scope) -> Option<Remembered> {
@@ -481,6 +569,29 @@ impl SourceBook {
         event: SourceEvent,
         now_ms: u64,
     ) -> Vec<ScopedEffect> {
+        let mut out = Vec::new();
+        for change in self.apply_tracked(id, scope, event, now_ms) {
+            let scope = change.scope;
+            out.extend(
+                change
+                    .effects
+                    .into_iter()
+                    .map(|effect| ScopedEffect { scope, effect }),
+            );
+        }
+        out
+    }
+
+    /// Apply one event and return each affected scope with its prior and resulting state.
+    /// Target scope first, then any peer scopes touched by a source-wide quarantine sorted by
+    /// `(scope, identity name, tier)` so event order never depends on map iteration.
+    pub(crate) fn apply_tracked(
+        &mut self,
+        id: &StableIdentity,
+        scope: Scope,
+        event: SourceEvent,
+        now_ms: u64,
+    ) -> Vec<BookChange> {
         let event = match event {
             SourceEvent::Hello { .. } => SourceEvent::Hello {
                 remembered: self.remembered(id, scope),
@@ -496,9 +607,12 @@ impl SourceBook {
             | SourceEvent::DetachExpired
             | SourceEvent::WideQuarantine) => other,
         };
-        let mut out = Vec::new();
+        let mut changes = Vec::new();
         let mut wide = false;
-        let mut cur = self.state(id, scope);
+        let id_key = self.intern(id);
+        let prior = self.state_by_key(id_key, scope);
+        let mut cur = prior;
+        let mut target_effects = Vec::new();
         // A remembered quarantine or revocation wins over any resume: bring the machine to the
         // remembered state first, so a non-user resume cannot reactivate the peer.
         if let SourceEvent::Resume { .. } = event
@@ -512,13 +626,15 @@ impl SourceBook {
             if let Some(pre) = pre {
                 let (n, fx) = step(cur, pre);
                 cur = n;
-                out.extend(fx.into_iter().map(|effect| ScopedEffect { scope, effect }));
+                target_effects.extend(fx);
             }
         }
         let (next, effects) = step(cur, event);
-        self.states.insert((id.clone(), scope), next);
-        self.evict(id, scope, next);
-        for eff in effects {
+        target_effects.extend(effects);
+        self.set_state(id_key, scope, next);
+        self.evict(id, id_key, scope, next);
+        let mut kept = Vec::with_capacity(target_effects.len());
+        for eff in target_effects {
             match eff {
                 SourceEffect::Remember(r) => {
                     let key = (id.peer.clone(), scope);
@@ -546,44 +662,61 @@ impl SourceBook {
                 | SourceEffect::ReFuseFocus
                 | SourceEffect::Notice(_) => {}
             }
-            out.push(ScopedEffect { scope, effect: eff });
+            kept.push(eff);
         }
+        changes.push(BookChange {
+            identity: id.clone(),
+            scope,
+            before: prior,
+            after: next,
+            effects: kept,
+        });
         if wide {
             self.wide_memory
                 .insert(id.peer.clone(), Remembered::Quarantined);
-            let others: Vec<(StableIdentity, Scope)> = self
+            let mut others: Vec<(IdentityKey, StableIdentity, Scope)> = self
                 .states
                 .keys()
-                .filter(|(i, s)| i.peer == id.peer && !(i == id && *s == scope))
-                .cloned()
+                .filter_map(|(k, s)| {
+                    let oid = self.identity_for(*k)?;
+                    (oid.peer == id.peer && !(*k == id_key && *s == scope))
+                        .then(|| (*k, oid.clone(), *s))
+                })
                 .collect();
-            for (oid, s) in others {
-                let cur = self.state(&oid, s);
-                let (next, effects) = step(cur, SourceEvent::WideQuarantine);
-                self.states.insert((oid, s), next);
-                out.extend(
-                    effects
-                        .into_iter()
-                        .map(|effect| ScopedEffect { scope: s, effect }),
-                );
+            others.sort_by(|(_, ia, sa), (_, ib, sb)| {
+                sa.cmp(sb)
+                    .then_with(|| ia.name.as_ref().cmp(ib.name.as_ref()))
+                    .then_with(|| ia.tier.code().cmp(&ib.tier.code()))
+            });
+            for (okey, oid, s) in others {
+                let before = self.state_by_key(okey, s);
+                let (next, effects) = step(before, SourceEvent::WideQuarantine);
+                self.set_state(okey, s, next);
+                changes.push(BookChange {
+                    identity: oid,
+                    scope: s,
+                    before,
+                    after: next,
+                    effects,
+                });
             }
         }
-        out
+        changes
     }
 
     /// Drop tracking that can no longer matter (review B-4): a purged `Detached` source with no
     /// memory, and, over the cap, memory for scopes nobody tracks any more.
-    fn evict(&mut self, id: &StableIdentity, scope: Scope, next: SourceState) {
+    fn evict(&mut self, id: &StableIdentity, key: IdentityKey, scope: Scope, next: SourceState) {
         if let SourceState::Detached { purged: true } = next
             && !self.scope_memory.contains_key(&(id.peer.clone(), scope))
         {
-            self.states.remove(&(id.clone(), scope));
+            self.remove_state(key, scope);
         }
         if self.scope_memory.len() > MAX_TRACKED_SCOPES {
-            let live: std::collections::HashSet<(PeerProof, Scope)> = self
+            let live: FastSet<(PeerProof, Scope)> = self
                 .states
                 .keys()
-                .map(|(i, s)| (i.peer.clone(), *s))
+                .filter_map(|(k, s)| self.identity_for(*k).map(|i| (i.peer.clone(), *s)))
                 .collect();
             self.scope_memory.retain(|k, _| live.contains(k));
         }
@@ -592,7 +725,15 @@ impl SourceBook {
     /// A document or tab went away: forget its machines and memory so the maps do not grow
     /// with every navigation. Source-wide memory is untouched.
     pub fn forget_scope(&mut self, scope: Scope) {
-        self.states.retain(|(_, s), _| *s != scope);
+        let keys: Vec<(IdentityKey, Scope)> = self
+            .states
+            .keys()
+            .filter(|(_, s)| *s == scope)
+            .copied()
+            .collect();
+        for (key, s) in keys {
+            self.remove_state(key, s);
+        }
         self.scope_memory.retain(|(_, s), _| *s != scope);
     }
 
@@ -633,6 +774,7 @@ mod tests {
         StableIdentity {
             name: "ext".into(),
             peer: PeerProof::Extension("e".into()),
+            tier: gorca_model::sem::TrustTier::T3Untrusted,
         }
     }
 
@@ -685,6 +827,7 @@ mod tests {
         let fresh = StableIdentity {
             name: "ext".into(),
             peer: PeerProof::Extension("e".into()),
+            tier: gorca_model::sem::TrustTier::T3Untrusted,
         };
         b.apply(&fresh, sc, SourceEvent::Hello { remembered: None }, 20);
         assert_eq!(b.state(&i, sc), SourceState::Quarantined);
@@ -747,6 +890,7 @@ mod tests {
         StableIdentity {
             name: name.into(),
             peer: PeerProof::Extension("gorca@ext".into()),
+            tier: gorca_model::sem::TrustTier::T3Untrusted,
         }
     }
 
@@ -1031,6 +1175,10 @@ mod tests {
             b.apply(&i, s, SourceEvent::DetachExpired, d);
         }
         assert_eq!(b.tracked().0, 0, "purged detached machines are evicted");
+        assert!(
+            b.identities.is_empty() && b.identity_slots.iter().all(Option::is_none),
+            "interned identities are released with their last state"
+        );
         for d in 0..50u64 {
             let s = doc(d, d);
             b.apply(&i, s, SourceEvent::Hello { remembered: None }, d);
@@ -1038,6 +1186,10 @@ mod tests {
             b.forget_scope(s);
         }
         assert_eq!(b.tracked(), (0, 0));
+        assert!(
+            b.identities.is_empty() && b.identity_slots.iter().all(Option::is_none),
+            "forgetting a scope releases its identity handles"
+        );
         for k in 0..300 {
             quarantine(&mut b, &i, doc(10_000 + k, 10_000 + k), 1_000_000 * k);
         }
