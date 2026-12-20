@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use gorca_connector_api::{
     AppPort, BackendError, BackendOp, BackendReply, BackendRequest, PortError,
@@ -243,6 +243,14 @@ pub(crate) fn is_the_shell(shell: Option<(u32, u64)>, identity: Option<(u32, u64
     matches!((shell, identity), (Some(s), Some(i)) if s == i)
 }
 
+/// An identity update from the app-info task: the first answer (a resolved `(toolkit, name)`
+/// pair, or `None` when the root did not answer yet) and a later resolved pair from the bounded
+/// retry.
+enum IdentityUpdate {
+    First(Option<(String, String)>),
+    Resolved((String, String)),
+}
+
 impl AppServer {
     /// Serve requests until the app is gone or the connector shuts down. Owns the port.
     pub async fn run(self, mut port: AppPort) {
@@ -257,20 +265,67 @@ impl AppServer {
         };
         // What the pointer resolver needs to describe a window to the compositor (ADR-0025).
         self.caller.set_pid(self.identity.map(|i| i.0));
+        let app_pid = self.caller.pid();
         let mut inflight: JoinSet<()> = JoinSet::new();
         // Identifying the application is informational and may be slow: requests (the first
-        // focus the user is waiting for) are served meanwhile.
-        let (info_tx, mut info_rx) = tokio::sync::oneshot::channel::<(String, String)>();
+        // focus the user is waiting for) are served meanwhile. The first announcement may be a
+        // placeholder; an application whose root object is not exported yet (GTK4 exports the
+        // bus name well before the root's properties) is asked again with a bounded backoff and
+        // re-announced once the toolkit and name are real.
+        let (info_tx, mut info_rx) = tokio::sync::mpsc::channel::<IdentityUpdate>(2);
         {
             let (caller, clock) = (self.caller.clone(), self.clock.clone());
+            let (shutdown, gone) = (self.shutdown.clone(), self.gone.clone());
             inflight.spawn(async move {
-                let deadline = Deadline::for_class(&clock, gorca_rt::BudgetClass::Startup);
-                if let Some(found) = caller.app_info(deadline).await {
-                    let _ = info_tx.send(found);
+                // One absolute wall-clock budget for the whole resolve (R9-S1): per-call
+                // deadlines and sleeps stay inside it, so a hung root costs at most this long.
+                let budget_end = Deadline(clock.now() + APP_INFO_RETRY_BUDGET);
+                let deadline = identity_deadline(&clock, budget_end);
+                let first = tokio::select! {
+                    () = shutdown.cancelled() => return,
+                    () = gone.cancelled() => return,
+                    r = caller.app_info(deadline) => r,
+                }
+                .filter(|(t, n)| !identity_is_placeholder(t, n));
+                if info_tx
+                    .send(IdentityUpdate::First(first.clone()))
+                    .await
+                    .is_err()
+                {
+                    return;
+                }
+                if first.is_some() {
+                    return;
+                }
+                for ms in APP_INFO_RETRY_MS {
+                    let Some(wait) = identity_retry_wait(ms, clock.now(), budget_end) else {
+                        return;
+                    };
+                    tokio::select! {
+                        () = shutdown.cancelled() => return,
+                        () = gone.cancelled() => return,
+                        () = tokio::time::sleep(wait) => {}
+                    }
+                    if clock.now() >= budget_end.0 {
+                        return;
+                    }
+                    let deadline = identity_deadline(&clock, budget_end);
+                    let answer = tokio::select! {
+                        () = shutdown.cancelled() => return,
+                        () = gone.cancelled() => return,
+                        r = caller.app_info(deadline) => r,
+                    };
+                    if let Some((t, n)) = answer
+                        && !identity_is_placeholder(&t, &n)
+                        && info_tx.send(IdentityUpdate::Resolved((t, n))).await.is_ok()
+                    {
+                        return;
+                    }
                 }
             });
         }
-        let mut info_pending = true;
+        let mut info_done = false;
+        let mut woke = false;
         // The Shell can be routed before `org.gnome.Shell` was resolved: verification is
         // re-evaluated whenever the protected process changes, not once at publication.
         let mut verified = self.verified_shell;
@@ -312,48 +367,105 @@ impl AppServer {
                     if exe.is_some() {
                         reidentify = None;
                         if let Some((t, n)) = &known {
-                            announce_info(&port, t, n, exe.as_deref(), verified, settle_ms);
+                            announce_info(
+                                &port,
+                                t,
+                                n,
+                                app_pid,
+                                exe.as_deref(),
+                                verified,
+                                settle_ms,
+                            );
                         }
                     } else {
                         reidentify = (attempt < REIDENTIFY_BACKOFF_MS.len()).then_some(attempt);
                     }
                 }
                 Some(req) = requests.recv() => self.accept(req, &cx, &permits, &background, &mut inflight),
-                found = &mut info_rx, if info_pending => {
-                    info_pending = false;
-                    // An application that cannot be identified is still announced (with no
-                    // toolkit or name): the reader and the policies know it exists.
-                    let (toolkit, app_name) = found.unwrap_or_default();
-                    settle_ms = settle_window_ms(&toolkit, &app_name, self.identity).await;
-                    exe = match self.identity {
-                        Some((pid, start)) => crate::proc::exe_of_async(pid, start).await,
-                        None => None,
-                    };
-                    announce_info(&port, &toolkit, &app_name, exe.as_deref(), verified, settle_ms);
-                    if exe.is_none() && self.identity.is_some() && crate::identity_svc::uses_helper() {
-                        reidentify = Some(0);
+                update = info_rx.recv(), if !info_done => {
+                    match update {
+                        Some(IdentityUpdate::First(found)) => {
+                            // An application that cannot be identified is still announced (with
+                            // no toolkit or name): the reader and the policies know it exists.
+                            let (toolkit, app_name) = found.unwrap_or_default();
+                            settle_ms =
+                                settle_window_ms(&toolkit, &app_name, self.identity).await;
+                            exe = match self.identity {
+                                Some((pid, start)) => crate::proc::exe_of_async(pid, start).await,
+                                None => None,
+                            };
+                            announce_info(
+                                &port,
+                                &toolkit,
+                                &app_name,
+                                app_pid,
+                                exe.as_deref(),
+                                verified,
+                                settle_ms,
+                            );
+                            if exe.is_none()
+                                && self.identity.is_some()
+                                && crate::identity_svc::uses_helper()
+                            {
+                                reidentify = Some(0);
+                            }
+                            apply_toolkit(&self.caller, &toolkit, &app_name);
+                            // Quirk row `blink-wake-call`: once, at first sight (a
+                            // re-announcement after Shell verification does not repeat it).
+                            if !woke
+                                && Toolkit::classify(&toolkit, &app_name).needs_wake_call()
+                            {
+                                woke = true;
+                                schedule_wake(
+                                    &mut inflight,
+                                    &self.caller,
+                                    &self.clock,
+                                    &toolkit,
+                                    &app_name,
+                                );
+                            }
+                            // Announced and served: policies that fill at readiness start here
+                            // (once; a later announcement only refines the identity).
+                            let _ = port.lifecycle(AppLifecycle::Ready);
+                            known = Some((toolkit, app_name));
+                        }
+                        Some(IdentityUpdate::Resolved((toolkit, app_name))) => {
+                            settle_ms =
+                                settle_window_ms(&toolkit, &app_name, self.identity).await;
+                            if exe.is_none() {
+                                exe = match self.identity {
+                                    Some((pid, start)) => {
+                                        crate::proc::exe_of_async(pid, start).await
+                                    }
+                                    None => None,
+                                };
+                            }
+                            announce_info(
+                                &port,
+                                &toolkit,
+                                &app_name,
+                                app_pid,
+                                exe.as_deref(),
+                                verified,
+                                settle_ms,
+                            );
+                            apply_toolkit(&self.caller, &toolkit, &app_name);
+                            if !woke
+                                && Toolkit::classify(&toolkit, &app_name).needs_wake_call()
+                            {
+                                woke = true;
+                                schedule_wake(
+                                    &mut inflight,
+                                    &self.caller,
+                                    &self.clock,
+                                    &toolkit,
+                                    &app_name,
+                                );
+                            }
+                            known = Some((toolkit, app_name));
+                        }
+                        None => info_done = true,
                     }
-                    self.caller.set_text_screen_coords(
-                        Toolkit::classify(&toolkit, &app_name).text_extents_use_screen_coords(),
-                    );
-                    self.caller.set_children_in_device_pixels(
-                        Toolkit::classify(&toolkit, &app_name).children_in_device_pixels(),
-                    );
-                    // Quirk row `blink-wake-call`: once, at first sight (a re-announcement
-                    // after Shell verification does not repeat it).
-                    if Toolkit::classify(&toolkit, &app_name).needs_wake_call() {
-                        let (caller, clock) = (self.caller.clone(), self.clock.clone());
-                        inflight.spawn(async move {
-                            let deadline =
-                                Deadline::for_class(&clock, gorca_rt::BudgetClass::Startup);
-                            let answered = caller.wake(deadline).await;
-                            tracing::debug!(answered, "wake call sent to an application whose tree needs it");
-                        });
-                    }
-                    // Announced and served: policies that fill at readiness start here (once;
-                    // a later announcement only refines the identity).
-                    let _ = port.lifecycle(AppLifecycle::Ready);
-                    known = Some((toolkit, app_name));
                 }
                 ok = shell_changed => {
                     if !ok {
@@ -367,7 +479,15 @@ impl AppServer {
                         // Announce again: the profile, the dump eligibility and the protection
                         // follow the verified identity.
                         if let Some((t, n)) = &known {
-                            announce_info(&port, t, n, exe.as_deref(), true, settle_ms);
+                            announce_info(
+                                &port,
+                                t,
+                                n,
+                                app_pid,
+                                exe.as_deref(),
+                                true,
+                                settle_ms,
+                            );
                         }
                     }
                 }
@@ -432,6 +552,68 @@ impl AppServer {
     }
 }
 
+/// Waits between attempts to read the application root's toolkit and name (GTK4 publishes
+/// the bus name before the root object answers `ToolkitName`/`Name`). Bounded: after the last
+/// attempt the placeholder identity stands.
+const APP_INFO_RETRY_MS: [u64; 6] = [200, 400, 800, 1_600, 3_000, 5_000];
+/// Total wall-clock budget for the identity resolve and its retries (R9-S1): a hung root
+/// costs at most this long instead of the 41-46 s the per-call deadlines allowed.
+const APP_INFO_RETRY_BUDGET: Duration = Duration::from_secs(10);
+
+/// A per-call deadline clamped to the identity retry budget.
+fn identity_deadline(clock: &Clock, budget_end: Deadline) -> Deadline {
+    let call = Deadline::for_class(clock, gorca_rt::BudgetClass::Startup);
+    if call.0 < budget_end.0 {
+        call
+    } else {
+        budget_end
+    }
+}
+
+/// The wait before one retry, shortened to the remaining budget; `None` when it is spent.
+fn identity_retry_wait(ms: u64, now: Instant, budget_end: Deadline) -> Option<Duration> {
+    let remaining = budget_end.remaining(now);
+    if remaining.is_zero() {
+        None
+    } else {
+        Some(Duration::from_millis(ms).min(remaining))
+    }
+}
+
+/// Mirrors the core's placeholder rule (`app_actor::info_is_placeholder`): an empty or
+/// `unknown` toolkit, an empty name or a bare bus name cannot resolve a provisional identity.
+fn identity_is_placeholder(toolkit: &str, app_name: &str) -> bool {
+    toolkit.is_empty() || toolkit == "unknown" || app_name.is_empty() || app_name.starts_with(':')
+}
+
+fn apply_toolkit(caller: &Caller, toolkit: &str, app_name: &str) {
+    let class = Toolkit::classify(toolkit, app_name);
+    caller.set_text_screen_coords(class.text_extents_use_screen_coords());
+    caller.set_children_in_device_pixels(class.children_in_device_pixels());
+}
+
+fn schedule_wake(
+    inflight: &mut JoinSet<()>,
+    caller: &Caller,
+    clock: &Clock,
+    toolkit: &str,
+    app_name: &str,
+) {
+    let class = Toolkit::classify(toolkit, app_name);
+    if !class.needs_wake_call() {
+        return;
+    }
+    let (caller, clock) = (caller.clone(), clock.clone());
+    inflight.spawn(async move {
+        let deadline = Deadline::for_class(&clock, gorca_rt::BudgetClass::Startup);
+        let answered = caller.wake(deadline).await;
+        tracing::debug!(
+            answered,
+            "wake call sent to an application whose tree needs it"
+        );
+    });
+}
+
 /// Waits before each re-resolution of an unverified identity through the identity helper
 /// (a helper that started late or restarted); after the last one the identity stays as it is.
 const REIDENTIFY_BACKOFF_MS: [u64; 5] = [500, 1_000, 2_000, 5_000, 15_000];
@@ -440,16 +622,17 @@ fn announce_info(
     port: &AppPort,
     toolkit: &str,
     app_name: &str,
+    pid: Option<u32>,
     exe: Option<&str>,
     verified_shell: bool,
     settle_ms: u32,
 ) {
     let class = Toolkit::classify(toolkit, app_name);
-    tracing::debug!(app = ?port.app, ?class, "application identified");
+    tracing::debug!(app = ?port.app, ?class, toolkit = %toolkit, pid = ?pid, placeholder = identity_is_placeholder(toolkit, app_name), "application identified");
     let info = AppInfo {
         toolkit: Arc::from(clip(toolkit, 64)),
         app_name: Arc::from(clip(app_name, 128)),
-        pid: None,
+        pid,
         connector_kind: ConnectorKind::Atspi,
         verified_shell,
         // Shell is the only toolkit whose dump P-9 verified complete; the flag follows the
@@ -593,9 +776,14 @@ async fn serve_one(cx: &CallCx, req: &BackendRequest) -> Result<BackendReply, Ba
             .map_err(|e| backend_error(&e)),
         BackendOp::Text(q) => review::text(cx, q, dl).await,
         BackendOp::Action(a) => review::action(cx, a, dl).await,
-        BackendOp::Locate { node, offset } => locate::locate(cx, *node, *offset, dl).await,
+        BackendOp::Locate {
+            node,
+            offset,
+            strict,
+        } => locate::locate(cx, *node, *offset, *strict, dl).await,
         BackendOp::Collection(rule) => review::collection(cx, rule, dl).await,
-        BackendOp::Children { .. } | BackendOp::HitTest { .. } => Err(BackendError::NotSupported),
+        BackendOp::HitTest { root, point } => locate::hit_test(cx, *root, *point, dl).await,
+        BackendOp::Children { .. } => Err(BackendError::NotSupported),
     }
 }
 
@@ -639,6 +827,53 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn placeholder_identity_matches_the_core_rule() {
+        assert!(identity_is_placeholder("", "parity gtk 4"));
+        assert!(identity_is_placeholder("unknown", "parity gtk 4"));
+        assert!(identity_is_placeholder("GTK", ""));
+        assert!(identity_is_placeholder("GTK", ":1.7"));
+        assert!(!identity_is_placeholder("GTK", "parity gtk 4"));
+    }
+
+    #[test]
+    fn identity_retry_waits_and_calls_stay_inside_one_total_budget() {
+        let v = gorca_rt::VirtualClock::new();
+        let clock = Clock::Virtual(v.clone());
+        let start = clock.now();
+        let budget_end = Deadline(start + APP_INFO_RETRY_BUDGET);
+        // Even if the first call consumed a whole Startup deadline, the remaining sleeps stay
+        // inside the total budget and the last attempt starts no later than it.
+        let mut now = start + Duration::from_secs(5);
+        let mut retries = 0u32;
+        for ms in APP_INFO_RETRY_MS {
+            let Some(wait) = identity_retry_wait(ms, now, budget_end) else {
+                break;
+            };
+            assert!(now + wait <= budget_end.0);
+            now += wait;
+            retries += 1;
+        }
+        assert!(now <= budget_end.0);
+        assert!(now.saturating_duration_since(start) <= APP_INFO_RETRY_BUDGET);
+        assert!(
+            retries < u32::try_from(APP_INFO_RETRY_MS.len()).unwrap_or(u32::MAX)
+                || now == budget_end.0
+        );
+        assert!(identity_retry_wait(200, budget_end.0, budget_end).is_none());
+        // A call near the end is clamped to the budget, not given a fresh Startup deadline.
+        v.advance(Duration::from_secs(8));
+        let late = clock.now();
+        let d = identity_deadline(&clock, Deadline(late + Duration::from_secs(2)));
+        assert_eq!(d, Deadline(late + Duration::from_secs(2)));
+        // Early in the run the normal Startup deadline applies and still fits the budget.
+        let early = identity_deadline(&clock, Deadline(clock.now() + APP_INFO_RETRY_BUDGET));
+        assert_eq!(
+            early,
+            Deadline::for_class(&clock, gorca_rt::BudgetClass::Startup)
+        );
+    }
 
     #[test]
     fn password_fields_are_read_like_any_other_entry() {
