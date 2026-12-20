@@ -277,7 +277,9 @@ pub fn normalise(raw: &RawNode<'_>) -> SrcRecord {
             | SemFlags::DISPLAY_BLOCK
             | SemFlags::DISPLAY_INLINE
             | SemFlags::BUSY
-            | SemFlags::LAYOUT_TABLE,
+            | SemFlags::LAYOUT_TABLE
+            | SemFlags::CLICKABLE
+            | SemFlags::ACTION_UNKNOWN,
     ) {
         known.set(Group::Flags, true);
     }
@@ -364,7 +366,42 @@ fn resolve_node_role(
         }
     }
     let (role, source) = resolve_role(engine, token, st.has(bit::FOCUSABLE));
+    if is_editable_host(role, source, a, st) {
+        return (SemRole::TextBox, RoleSource::Engine, notes);
+    }
     (role, source, notes)
+}
+
+/// A `contenteditable` host: a focusable, editable web element that has no role of its own, so
+/// the engines export it as a generic block (`div`, `span`) or, for a `<section>`, as the region
+/// landmark. It is an edit field, not a container, whatever its tag; the edit semantics follow
+/// from the states, so a read-only host (Blink's `read-only` state) stays a block.
+///
+/// Keyed on the ROOT editable: the engines give every descendant of a host `editable`, and a
+/// descendant with a `tabindex` `focusable` as well (checked in Firefox and Chromium), so the
+/// states alone cannot tell a host from a focusable widget inside an editor. The document source
+/// knows the tree and says so with `editable-inside`; such a node keeps its own role. An author role
+/// other than the section's implicit `region` (`group`, `article`, `textbox` ...) is a different
+/// role and is not touched (`textbox` is the same answer anyway).
+fn is_editable_host(role: SemRole, source: RoleSource, a: &ParsedAttrs<'_>, st: StateBits) -> bool {
+    if !a.is_web()
+        || a.editable_inside == Some("true")
+        || !st.has(bit::EDITABLE)
+        || !st.has(bit::FOCUSABLE)
+        || st.has(bit::READ_ONLY)
+    {
+        return false;
+    }
+    match role {
+        SemRole::Generic => source == RoleSource::Engine,
+        // `<section>` is a landmark only by its name; Gecko and Blink export the implicit token.
+        SemRole::Region => {
+            a.tag == Some("section")
+                && a.xml_roles
+                    .is_none_or(|t| t.trim().eq_ignore_ascii_case("region"))
+        }
+        _ => false,
+    }
 }
 
 /// Attribute-derived groups.
@@ -413,6 +450,14 @@ fn apply_attrs(
     }
     if have_states && has_details(a) {
         sem.flags |= SemFlags::HAS_DETAILS;
+    }
+    // The click owner is a fact of the action name, not of the states.
+    if attrs::owns_click(a.default_action) {
+        sem.flags |= SemFlags::CLICKABLE;
+    } else if attrs::action_unread(a.default_action) {
+        notes.add(Notes::ACTION_UNREAD);
+    } else if attrs::action_lazy(a.default_action) {
+        sem.flags |= SemFlags::ACTION_UNKNOWN;
     }
 }
 
@@ -678,6 +723,130 @@ mod tests {
             SemRole::Table,
             "an authored table is never a layout table"
         );
+    }
+
+    #[test]
+    fn a_focusable_editable_generic_block_is_a_text_box_whatever_its_tag() {
+        let host = st(&[bit::EDITABLE, bit::FOCUSABLE]);
+        // A `div` (engine role 85, section) and a `span` (39, panel): the engines give no role.
+        for raw in [85, 39, 20] {
+            let r = normalise(&node(all(), raw, host, &[("tag", "div")]));
+            assert_eq!(r.sem.role, SemRole::TextBox, "raw {raw}");
+            assert_eq!(r.role_source, RoleSource::Engine, "not an author role");
+            assert!(!r.sem.flags.contains(SemFlags::ROLE_AUTHORED));
+            assert!(
+                r.sem
+                    .flags
+                    .contains(SemFlags::EDITABLE | SemFlags::FOCUSABLE)
+            );
+        }
+        // A `<section>` with a name is the region landmark (engine role 110 plus the implicit
+        // `region` token): still a text box when it is the editing host.
+        let named_section = [("tag", "section"), ("xml-roles", "region")];
+        let r = normalise(&node(all(), 110, host, &named_section));
+        assert_eq!(r.sem.role, SemRole::TextBox);
+        assert!(!r.sem.flags.contains(SemFlags::ROLE_AUTHORED));
+        // Without the host states it stays the landmark.
+        let r = normalise(&node(all(), 110, st(&[bit::FOCUSABLE]), &named_section));
+        assert_eq!(r.sem.role, SemRole::Region);
+    }
+
+    #[test]
+    fn only_the_root_editable_is_a_text_box_not_its_editable_descendants() {
+        // The engines give the lines inside a host `editable` but never `focusable`.
+        let inner = normalise(&node(all(), 85, st(&[bit::EDITABLE]), &[("tag", "div")]));
+        assert_eq!(inner.sem.role, SemRole::Generic);
+        // A read-only host (Blink reports the state), a non-web node and an author role are
+        // left alone.
+        let host = [bit::EDITABLE, bit::FOCUSABLE];
+        let ro = normalise(&node(
+            all(),
+            85,
+            st(&[host[0], host[1], bit::READ_ONLY]),
+            &[("tag", "div")],
+        ));
+        assert_eq!(ro.sem.role, SemRole::Generic);
+        let gtk = normalise(&node(all(), 85, st(&host), &[]));
+        assert_eq!(
+            gtk.sem.role,
+            SemRole::Generic,
+            "no DOM tag: not a web element"
+        );
+        let grouped = normalise(&node(
+            all(),
+            85,
+            st(&host),
+            &[("tag", "div"), ("xml-roles", "group")],
+        ));
+        assert_eq!(grouped.sem.role, SemRole::Group);
+        // An engine role of its own (an `<article>`, raw role 109) is not a generic block.
+        let article = normalise(&node(all(), 109, st(&host), &[("tag", "article")]));
+        assert_eq!(article.sem.role, SemRole::Article);
+        // An authored `textbox` is the same answer by its own path.
+        let tb = normalise(&node(
+            all(),
+            79,
+            st(&host),
+            &[("tag", "div"), ("xml-roles", "textbox")],
+        ));
+        assert_eq!(tb.sem.role, SemRole::TextBox);
+        assert_eq!(tb.role_source, RoleSource::Token);
+    }
+
+    #[test]
+    fn a_focusable_block_inside_an_editing_host_is_not_a_second_text_box() {
+        // Both engines give the `tabindex` line of a host `editable` and `focusable`; the source
+        // says an ancestor is editable, and only the root is the host.
+        let host = st(&[bit::EDITABLE, bit::FOCUSABLE]);
+        let root = normalise(&node(all(), 85, host, &[("tag", "div")]));
+        assert_eq!(root.sem.role, SemRole::TextBox);
+        let inner = normalise(&node(
+            all(),
+            85,
+            host,
+            &[("tag", "div"), ("editable-inside", "true")],
+        ));
+        assert_eq!(inner.sem.role, SemRole::Generic);
+    }
+
+    #[test]
+    fn an_unread_action_is_a_note_and_never_a_flag() {
+        let r = normalise(&node(
+            all(),
+            85,
+            StateBits(0),
+            &[("tag", "div"), ("default-action", "unread")],
+        ));
+        assert!(r.notes.contains(Notes::ACTION_UNREAD));
+        assert!(!r.sem.flags.contains(SemFlags::CLICKABLE));
+        let none = normalise(&node(all(), 85, StateBits(0), &[("tag", "div")]));
+        assert!(!none.notes.contains(Notes::ACTION_UNREAD));
+    }
+
+    #[test]
+    fn the_click_action_name_marks_the_owner_and_not_its_descendants() {
+        let owner = normalise(&node(
+            all(),
+            85,
+            StateBits(0),
+            &[("tag", "div"), ("default-action", "click")],
+        ));
+        assert!(owner.sem.flags.contains(SemFlags::CLICKABLE));
+        assert!(
+            owner.known.has(Group::Flags),
+            "a fact of the attribute, states or not"
+        );
+        for name in ["clickAncestor", "press", "jump", ""] {
+            let r = normalise(&node(
+                all(),
+                85,
+                StateBits(0),
+                &[("tag", "div"), ("default-action", name)],
+            ));
+            assert!(!r.sem.flags.contains(SemFlags::CLICKABLE), "{name:?}");
+        }
+        let none = normalise(&node(all(), 85, StateBits(0), &[("tag", "div")]));
+        assert!(!none.sem.flags.contains(SemFlags::CLICKABLE));
     }
 
     #[test]
