@@ -218,6 +218,113 @@ pub enum PolicyVerdict {
     Notice,
 }
 
+/// A captured notice as the chooser hook sees it (WIT `chooser-notice`): plain text read from
+/// the application's notice node; the core has already applied its own secrecy rules.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Notice {
+    pub role: u16,
+    pub app_name: Option<String>,
+    pub texts: Vec<String>,
+}
+
+/// Action of one extension chooser item (WIT `chooser-action`).
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub enum ListItemAction {
+    Move,
+    Activate,
+    CopyText,
+    RunCommand,
+    ActivateSecondary,
+    ExtEffect(u16),
+    None,
+}
+
+/// Item state of one extension chooser item (WIT `chooser-item-state`).
+#[allow(clippy::struct_excessive_bools)]
+#[derive(Copy, Clone, Debug, Default, Eq, PartialEq)]
+pub struct ListItemState {
+    pub visited: bool,
+    pub checked: bool,
+    pub expanded: bool,
+    pub selected: bool,
+    pub current: bool,
+    pub secret_stripped: bool,
+}
+
+/// One item an extension chooser source returns (WIT `chooser-item`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ListItem {
+    pub label: String,
+    pub detail: Option<String>,
+    pub lang: Option<String>,
+    pub key: u64,
+    pub level: Option<u8>,
+    pub state: ListItemState,
+    pub actions: Vec<ListItemAction>,
+}
+
+/// One page of an extension chooser source (WIT `chooser-page-data`).
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct ListPageData {
+    pub items: Vec<ListItem>,
+    pub total: Option<u32>,
+    pub more: bool,
+}
+
+/// Reply of an extension chooser source (WIT `chooser-page-reply`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ListPageReply {
+    Page(ListPageData),
+    Unavailable(String),
+}
+
+/// One page request to an extension chooser source (WIT `chooser-page-request`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ListPageRequest {
+    pub source: String,
+    pub category: u32,
+    pub start: u32,
+    pub end: u32,
+    pub filter: String,
+    pub generation: u32,
+    pub deadline_ms: u32,
+}
+
+/// One category of an extension chooser source (WIT `chooser-category`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ListCategory {
+    pub id: u32,
+    pub title: String,
+}
+
+/// One named source an extension offers (WIT `chooser-source`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ListSourceInfo {
+    pub name: String,
+    pub title: String,
+    pub categories: Vec<ListCategory>,
+}
+
+/// One action request for an extension chooser source (WIT `chooser-act-request`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ListActRequest {
+    pub source: String,
+    pub key: u64,
+    pub secondary: bool,
+}
+
+/// A data effect returned by an extension chooser action (WIT `chooser-effect`); the core
+/// executes it, never the extension.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ListEffect {
+    MoveTo {
+        app: String,
+        window: Option<NodeKey>,
+    },
+    CopyText(String),
+    Speak(String),
+}
+
 /// Host functions an extension may call (WIT `host` interface). In the native build the host
 /// installs an implementation for the duration of each hook call ([`crate::host::with_host`]);
 /// in the component build the calls are WIT imports.
@@ -263,6 +370,21 @@ pub trait Hooks {
     fn terminal(&mut self) -> Option<&mut dyn crate::terminal::TerminalHooks> {
         None
     }
+    /// The extension's chooser list sources (WIT interface `chooser`). Empty by default.
+    fn list_sources(&mut self) -> Vec<ListSourceInfo> {
+        Vec::new()
+    }
+    /// One page of a chooser source. Unavailable by default.
+    fn list_page(&mut self, _req: &ListPageRequest) -> ListPageReply {
+        ListPageReply::Unavailable("no chooser source".to_owned())
+    }
+    /// Apply a chooser item action; returns data effects for the core executor.
+    fn list_act(&mut self, _req: &ListActRequest) -> Vec<ListEffect> {
+        Vec::new()
+    }
+    /// A notice the core read (for example a GNOME Shell banner). Keep at most a bounded
+    /// in-memory history; never write to disk.
+    fn notice(&mut self, _n: &Notice) {}
 }
 
 #[cfg(test)]
