@@ -159,6 +159,39 @@ pub struct PointerPos {
     pub monitor: i32,
 }
 
+/// The compositor window row and monitor scale of the window under the pointer (`GetWindows`
+/// and `GetMonitors`, ADR-0025 2.4). Neutral: the core matches it to a connector toplevel hint
+/// with the same WM-1..4 rules backwards (no stage coordinates needed).
+#[allow(clippy::struct_excessive_bools)] // independent GetWindows columns, one per compositor flag
+#[derive(Clone, Debug, PartialEq)]
+pub struct WindowInfo {
+    pub id: u64,
+    pub pid: u32,
+    pub title: Arc<str>,
+    pub wayland: bool,
+    /// Frame `(x, y, w, h)` in stage logical px.
+    pub frame: (i32, i32, i32, i32),
+    /// Buffer `(x, y, w, h)` in stage logical px (includes client-side shadows).
+    pub buffer: (i32, i32, i32, i32),
+    pub monitor: i32,
+    pub focused: bool,
+    pub minimized: bool,
+    pub visible: bool,
+    /// Scale of the window's monitor (monitor `scale`).
+    pub scale: f64,
+    /// XWayland's global effective scale (monitor `x-scale`).
+    pub x_scale: f64,
+}
+
+/// The pointer position plus the window row and monitor scales it lies in. `window` is `None`
+/// when `pos.window == 0` (Shell UI or no window); a non-zero window id without a row is a
+/// failed lookup (`PointerError::NoLocation`), never a guess.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PointerWindow {
+    pub pos: PointerPos,
+    pub window: Option<WindowInfo>,
+}
+
 /// Availability of pointer emulation (ADR-0025 2.5), owned by the pointer actor and mirrored to
 /// the Reader. The gate that grabs the keypad chords is [`PointerAvail::gate_open`].
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
@@ -229,6 +262,14 @@ pub enum PointerError {
     /// The target has no usable location (matching failed, off-screen, no extents).
     #[error("no location")]
     NoLocation,
+    /// The application's own hit test puts something else (an overlay drawn by the page) at the
+    /// point: nothing is clicked.
+    #[error("the target is covered")]
+    Covered,
+    /// The answer is too old to act on (the window is no longer the active one, or the click would
+    /// land long after the key that asked): nothing is clicked.
+    #[error("the request is stale")]
+    Stale,
     /// The target's window exists but is not shown (minimized, another workspace): nothing is picked instead.
     #[error("the window is not visible")]
     NotVisible,
@@ -274,6 +315,15 @@ pub trait PointerSink: Send + Sync {
     fn release_all(&self, deadline: Deadline) -> BoxFuture<'_, Result<u32, PointerError>>;
 
     fn position(&self, deadline: Deadline) -> BoxFuture<'_, Result<PointerPos, PointerError>>;
+
+    /// The pointer position and the window row it lies in (ADR-0025 MO-6 inverse mapping). The
+    /// default backend has no window information: `mouse.review_to_pointer` then says no location.
+    fn pointer_window(
+        &self,
+        _deadline: Deadline,
+    ) -> BoxFuture<'_, Result<PointerWindow, PointerError>> {
+        Box::pin(async { Err(PointerError::NoLocation) })
+    }
 
     /// The availability watch; the latest value is always current, changes wake the Reader.
     fn availability(&self) -> watch::Receiver<PointerAvail>;

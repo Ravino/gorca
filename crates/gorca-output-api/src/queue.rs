@@ -26,7 +26,7 @@ fn is_stop(c: &SpeechCmd) -> bool {
 fn is_droppable_control(c: &SpeechCmd) -> bool {
     matches!(
         c,
-        SpeechCmd::Pause | SpeechCmd::Resume | SpeechCmd::SetParams(_)
+        SpeechCmd::Pause | SpeechCmd::Resume | SpeechCmd::SetParams(_) | SpeechCmd::Cue(_)
     )
 }
 
@@ -40,7 +40,8 @@ pub fn started_utt(c: &SpeechCmd) -> Option<UttId> {
         | SpeechCmd::Pause
         | SpeechCmd::Resume
         | SpeechCmd::SetParams(_)
-        | SpeechCmd::Configure(_) => None,
+        | SpeechCmd::Configure(_)
+        | SpeechCmd::Cue(_) => None,
     }
 }
 
@@ -57,6 +58,19 @@ pub fn admit<T>(
     cmd_mut: impl Fn(&mut T) -> &mut SpeechCmd,
 ) -> Result<Vec<UttId>, SubmitError> {
     let mut gone = Vec::new();
+    // A cue never costs a queued speak or stop its place: a full queue refuses it before any
+    // eviction (S-4).
+    if matches!(cmd_of(&item), SpeechCmd::Cue(_)) && q.len() >= cap {
+        return Err(SubmitError::Full);
+    }
+    // Stopping or replacing speech also cancels cues that have not been written yet: a cue
+    // must not play after the speech it accompanied was stopped. A Replace carries a STOP.
+    if matches!(
+        cmd_of(&item),
+        SpeechCmd::Stop { .. } | SpeechCmd::StopAll | SpeechCmd::Replace { .. }
+    ) {
+        q.retain(|e| !matches!(cmd_of(e), SpeechCmd::Cue(_)));
+    }
     // A Replace carries the STOP of every plain Stop queued before it.
     if matches!(cmd_of(&item), SpeechCmd::Replace { .. }) {
         q.retain(|e| !matches!(cmd_of(e), SpeechCmd::Stop { .. }));
@@ -65,6 +79,10 @@ pub fn admit<T>(
         // Evict plain speaks; demote replaces to their STOP half.
         let mut kept = VecDeque::with_capacity(q.len());
         for mut e in q.drain(..) {
+            // A queued cue is the cheapest thing to lose: it is stale by the time room is needed.
+            if matches!(cmd_of(&e), SpeechCmd::Cue(_)) {
+                continue;
+            }
             let evict = matches!(cmd_of(&e), SpeechCmd::Speak { .. });
             if evict {
                 gone.extend(started_utt(cmd_of(&e)));
@@ -99,7 +117,8 @@ pub fn admit<T>(
             | SpeechCmd::Pause
             | SpeechCmd::Resume
             | SpeechCmd::SetParams(_)
-            | SpeechCmd::Configure(_) => return Err(SubmitError::Full),
+            | SpeechCmd::Configure(_)
+            | SpeechCmd::Cue(_) => return Err(SubmitError::Full),
         }
     }
     q.push_back(item);
@@ -109,7 +128,7 @@ pub fn admit<T>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Verbalized, VoiceRef};
+    use crate::{CueId, Verbalized, VoiceRef};
     use std::sync::Arc;
 
     fn speak(id: u64) -> SpeechCmd {
@@ -204,6 +223,50 @@ mod tests {
         assert!(q.contains(&SpeechCmd::StopAll));
         put(&mut q, SpeechCmd::Stop { id: UttId(7) }).unwrap();
         assert_eq!(q.len(), 4);
+    }
+
+    #[test]
+    fn a_stop_cancels_queued_cues() {
+        let mut q = VecDeque::new();
+        put(&mut q, speak(1)).unwrap();
+        put(&mut q, SpeechCmd::Cue(CueId::Boundary)).unwrap();
+        put(&mut q, SpeechCmd::Pause).unwrap();
+        put(&mut q, SpeechCmd::Cue(CueId::Busy)).unwrap();
+        let gone = put(&mut q, SpeechCmd::Stop { id: UttId(9) }).unwrap();
+        assert!(gone.is_empty());
+        assert_eq!(
+            q,
+            [speak(1), SpeechCmd::Pause, SpeechCmd::Stop { id: UttId(9) }]
+        );
+        // A cue asked for after the stop is new and is kept.
+        put(&mut q, SpeechCmd::Cue(CueId::Busy)).unwrap();
+        assert!(matches!(q.back(), Some(SpeechCmd::Cue(CueId::Busy))));
+    }
+
+    #[test]
+    fn a_stop_all_cancels_queued_cues() {
+        let mut q = VecDeque::new();
+        put(&mut q, SpeechCmd::Cue(CueId::Boundary)).unwrap();
+        put(&mut q, speak(1)).unwrap();
+        put(&mut q, SpeechCmd::Cue(CueId::Busy)).unwrap();
+        put(&mut q, SpeechCmd::StopAll).unwrap();
+        assert_eq!(q, [speak(1), SpeechCmd::StopAll]);
+    }
+
+    #[test]
+    fn a_replace_cancels_queued_cues_and_fits_without_evicting_speech() {
+        let mut q = VecDeque::new();
+        for i in 1..=3 {
+            put(&mut q, speak(i)).unwrap();
+        }
+        put(&mut q, SpeechCmd::Cue(CueId::Boundary)).unwrap();
+        let gone = put(&mut q, replace(1, 4)).unwrap();
+        assert!(gone.is_empty(), "the cue made room, no speak was evicted");
+        assert_eq!(q, [speak(1), speak(2), speak(3), replace(1, 4)]);
+        let mut q = VecDeque::new();
+        put(&mut q, SpeechCmd::Cue(CueId::Busy)).unwrap();
+        put(&mut q, replace(1, 2)).unwrap();
+        assert_eq!(q, [replace(1, 2)]);
     }
 
     #[test]
