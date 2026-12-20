@@ -77,8 +77,17 @@ pub enum BackendOp {
     Locate {
         node: NodeKey,
         offset: Option<u32>,
+        /// For a click nobody asked to be careful about twice (the browse Enter fallback): the
+        /// toplevel must be the active window, the application's own hit test must put the point on
+        /// the node or inside it, and a hit test that errors or cannot be asked refuses. The refusals
+        /// are `BackendError::Protocol(LOCATE_COVERED | LOCATE_STALE)`.
+        strict: bool,
     },
+    /// Hit-test `point` (in the AT-SPI coordinate space of `root`, e.g. a surface root or an
+    /// application root) and answer the deepest object there (`BackendReply::Hit`). `root` scopes
+    /// the call to one window; `None` means the application has no hit test or nothing is hit.
     HitTest {
+        root: NodeKey,
         point: Point,
     },
     Collection(MatchRule),
@@ -86,6 +95,12 @@ pub enum BackendOp {
     /// by the `Hung` probe (I-4); answered with `BackendReply::ActionDone`.
     Probe,
 }
+
+/// `Locate { strict }` refusal: something else is at the point (an overlay, or a hit test that
+/// cannot confirm the node).
+pub const LOCATE_COVERED: &str = "covered";
+/// `Locate { strict }` refusal: the toplevel is not the active window.
+pub const LOCATE_STALE: &str = "stale";
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ActionReq {
