@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Click delegation matrix</title>
+<style>.p{cursor:pointer}.blk{margin:4px;padding:4px;border:1px solid #888}</style></head>
+<body>
+<h1>Click delegation matrix (synthetic)</h1>
+<!-- ?mode=none|root|document|window|body|html: where ONE shared delegated click listener lives (a
+     document level listener makes every element a delegated target, so each level gets its own run).
+     Cases 01-05, 16, 17, 20 have direct listeners in every mode. -->
+<div class="blk"><div id="c01" class="p" onclick="void 0">case 01 direct onclick property</div></div>
+<div class="blk"><div id="c02" class="p">case 02 direct addEventListener click</div></div>
+<div class="blk"><div id="c03" class="p">case 03 direct mousedown only</div></div>
+<div class="blk"><div id="c04" class="p">case 04 direct pointerdown only</div></div>
+<div class="blk"><div id="c05" class="p">case 05 direct touchstart only</div></div>
+<div class="blk" id="app"><div id="c06" class="p">case 06 pointer div under the app container</div></div>
+<div class="blk"><div id="c11" class="p" role="button">case 11 role button no listener</div></div>
+<div class="blk"><div id="c12" class="p" tabindex="0">case 12 tabindex 0 pointer no listener</div></div>
+<div class="blk"><div id="c13" class="p" tabindex="-1">case 13 tabindex -1 pointer no listener</div></div>
+<div class="blk"><div id="c14">case 14 plain div no listener no pointer</div></div>
+<div class="blk"><div id="c15" class="p"><span id="c15s">case 15 nested span in a pointer div</span></div></div>
+<div class="blk"><div id="c16" class="p">case 16 keydown handler only</div></div>
+<div class="blk"><a id="c17" class="p">case 17 anchor without href, direct click</a></div>
+<div class="blk"><div id="c19" class="p" onclick="void 0"><span id="c19s">case 19 span inside a direct-onclick div</span></div></div>
+<div class="blk"><p id="c20" class="p">case 20 paragraph with direct click</p></div>
+<div class="blk"><h2 id="c21" class="p">case 21 heading, pointer, tabindex -1</h2></div>
+<script>
+const h = () => {};
+const mode = new URLSearchParams(location.search).get('mode') || 'none';
+document.getElementById('c02').addEventListener('click', h);
+document.getElementById('c03').addEventListener('mousedown', h);
+document.getElementById('c04').addEventListener('pointerdown', h);
+document.getElementById('c05').addEventListener('touchstart', h, {passive: true});
+document.getElementById('c16').addEventListener('keydown', h);
+document.getElementById('c17').addEventListener('click', h);
+document.getElementById('c20').addEventListener('click', h);
+document.getElementById('c21').tabIndex = -1;
+const target = {
+  root: document.getElementById('app'), document: document, window: window,
+  body: document.body, html: document.documentElement,
+}[mode];
+if (target) { target.addEventListener('click', h, true); target.addEventListener('click', h, false); }
+</script></body></html>

@@ -133,7 +133,7 @@ def main():
         br.close()
 
 def static_scenarios():
-    d = os.environ.get('STATIC_DIR', '/tmp/static')
+    d = os.environ.get('STATIC_DIR', os.path.join(os.environ.get('TMPDIR', '/tmp'), 'gorca-static'))
     mk = lambda n: [st for st in (scenarios.st(x, 'eval', x, quiet=1.0, maxwait=8) for x in n)]
     out = {}
     for n in (2000, 10000):
