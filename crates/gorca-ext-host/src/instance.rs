@@ -28,6 +28,10 @@ pub enum HookKind {
     Command,
     /// The terminal policy (`step`, `snapshot`, `counters`, `configure`), inline on the Reader.
     Terminal,
+    /// A captured notice (`chooser.notice`), inline on the Reader.
+    Notice,
+    /// A chooser source page or action (`chooser.page`/`chooser.act`), on a worker.
+    Chooser,
 }
 
 impl HookKind {
@@ -38,9 +42,12 @@ impl HookKind {
             | HookKind::Present
             | HookKind::Policy
             | HookKind::NavUnits
-            | HookKind::NavMatch => Duration::from_millis(u64::from(LIMIT_HOOK_MS)),
+            | HookKind::NavMatch
+            | HookKind::Notice => Duration::from_millis(u64::from(LIMIT_HOOK_MS)),
             HookKind::Command => Duration::from_millis(u64::from(LIMIT_COMMAND_MS)),
             HookKind::Terminal => Duration::from_millis(u64::from(LIMIT_TERMINAL_MS)),
+            // ADR-0034 section 2.9 interactive deadline; the adapter also arms a wall clock.
+            HookKind::Chooser => Duration::from_millis(250),
         }
     }
 }
@@ -97,6 +104,24 @@ pub trait HookInstance: Send {
     fn term_snapshot(&mut self) -> Result<Option<api::terminal::TermSnapshot>, Fault>;
     /// `terminal.counters`.
     fn term_counters(&mut self) -> Result<api::terminal::TermCounters, Fault>;
+    /// `chooser.notice`: a notice read the core completed.
+    fn notice(&mut self, _n: &api::Notice) -> Result<(), Fault> {
+        Ok(())
+    }
+    /// `chooser.sources`: the extension's named list sources.
+    fn list_sources(&mut self) -> Result<Vec<api::ListSourceInfo>, Fault> {
+        Ok(Vec::new())
+    }
+    /// `chooser.page`: one page of a list source.
+    fn list_page(&mut self, _req: &api::ListPageRequest) -> Result<api::ListPageReply, Fault> {
+        Ok(api::ListPageReply::Unavailable(
+            "no chooser source".to_owned(),
+        ))
+    }
+    /// `chooser.act`: apply an item action; returns data effects for the core.
+    fn list_act(&mut self, _req: &api::ListActRequest) -> Result<Vec<api::ListEffect>, Fault> {
+        Ok(Vec::new())
+    }
 }
 
 /// Counters, readable from any thread.
@@ -123,6 +148,8 @@ pub struct ExtStats {
     pub instantiate_failures: AtomicU64,
     /// Replacement instances built by the workers after a fault.
     pub rebuilds: AtomicU64,
+    /// Notices skipped because the slot was busy or unavailable (best effort, non-blocking).
+    pub notices_skipped: AtomicU64,
 }
 
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq)]
@@ -139,6 +166,7 @@ pub struct ExtStatsSnapshot {
     pub attach_skipped: u64,
     pub instantiate_failures: u64,
     pub rebuilds: u64,
+    pub notices_skipped: u64,
 }
 
 impl ExtStats {
@@ -157,6 +185,7 @@ impl ExtStats {
             attach_skipped: g(&self.attach_skipped),
             instantiate_failures: g(&self.instantiate_failures),
             rebuilds: g(&self.rebuilds),
+            notices_skipped: g(&self.notices_skipped),
         }
     }
 }
@@ -186,6 +215,9 @@ pub struct InstShared {
     logs: std::sync::atomic::AtomicU32,
     sets: std::sync::atomic::AtomicU32,
     reads: std::sync::atomic::AtomicU32,
+    /// `GORCA_TEST_PLUGIN_TRAP`: remaining hook calls that return a bounded `Fault::Trap`
+    /// before entering the guest (M11 H3 fault-injection knob; 0 in normal runs).
+    test_trap: std::sync::atomic::AtomicU32,
     bucket: std::sync::Mutex<(f64, std::time::Instant)>,
 }
 
@@ -218,7 +250,34 @@ impl InstShared {
             logs: std::sync::atomic::AtomicU32::new(0),
             sets: std::sync::atomic::AtomicU32::new(0),
             reads: std::sync::atomic::AtomicU32::new(0),
+            test_trap: std::sync::atomic::AtomicU32::new(0),
             bucket: std::sync::Mutex::new((SPEECH_BURST, std::time::Instant::now())),
+        }
+    }
+
+    /// Arm the M11 H3 test trap: the next `calls` hook invocations of this slot fail with an
+    /// injected `Fault::Trap` at the instance-call boundary, taking the normal slot fault path
+    /// (reset, rebuild, disable after three resets) without touching the guest.
+    pub fn arm_test_trap(&self, calls: u32) {
+        self.test_trap.store(calls, Ordering::Relaxed);
+    }
+
+    /// Consume one armed test trap, if any.
+    pub fn take_test_trap(&self) -> bool {
+        let mut cur = self.test_trap.load(Ordering::Relaxed);
+        loop {
+            if cur == 0 {
+                return false;
+            }
+            match self.test_trap.compare_exchange_weak(
+                cur,
+                cur - 1,
+                Ordering::AcqRel,
+                Ordering::Relaxed,
+            ) {
+                Ok(_) => return true,
+                Err(v) => cur = v,
+            }
         }
     }
 
