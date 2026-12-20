@@ -36,7 +36,9 @@ use gorca_daemon::plugins::{PluginOptions, PluginRuntime, parse_pins};
 use gorca_model::sem::SemRole;
 
 const TRIALS: usize = 400;
-const PLUGINS: usize = 10;
+/// One first-party plugin and eight third parties: a scope runs at most eight third parties
+/// (ADR-0031 SC-7), so a ninth would never derive.
+const PLUGINS: usize = 9;
 /// Spacing of the focus changes: a fast typist; above the writer's own once-per-20-ms limit so
 /// every turn takes the wait.
 const SPACING_DEFAULT: Duration = Duration::from_millis(24);
@@ -49,6 +51,22 @@ fn spacing() -> Duration {
         .and_then(|v| v.parse().ok())
         .map_or(SPACING_DEFAULT, Duration::from_millis)
 }
+
+/// The test umask may leave group-writable modes; a package must not be (ADR-0031 PK-4).
+fn normalize(p: &std::path::Path) {
+    use std::os::unix::fs::PermissionsExt as _;
+    let m = std::fs::symlink_metadata(p).unwrap();
+    if m.is_dir() {
+        std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o755)).unwrap();
+        for e in std::fs::read_dir(p).unwrap() {
+            normalize(&e.unwrap().path());
+        }
+    } else if m.is_file() {
+        std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o644)).unwrap();
+    }
+}
+
+mod util;
 
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -250,46 +268,46 @@ fn writer_delay_with_ten_plugins_against_none() {
         .expect("build plugins");
     assert!(st.success());
     let dist = root().join("plugins/dist");
-    // Nine dummies: the same component under other ids (third parties, matched to the same node).
+    // Nine dummies: the same component under other ids (third parties the user trusts, matched
+    // to the same node).
     let user = tempfile::tempdir().unwrap();
+    let cfg = tempfile::tempdir().unwrap();
+    let trust_file = cfg.path().join("plugin-trust.toml");
     for i in 1..PLUGINS {
-        let d = user.path().join(format!("example.dummy{i}"));
-        std::fs::create_dir_all(&d).unwrap();
-        let m = std::fs::read_to_string(dist.join("gorca.telegram-web/manifest.toml"))
-            .unwrap()
-            .replace("gorca.telegram-web", &format!("example.dummy{i}"));
-        // GORCA_BENCH_REFINEMENT_DUMMIES: the nine copies never gate a turn.
-        let m = if std::env::var("GORCA_BENCH_REFINEMENT_DUMMIES").is_ok() {
-            m.replacen(
-                "world = \"site\"",
-                "world = \"site\"\npriority = \"refinement\"",
-                1,
-            )
-        } else {
-            m
-        };
-        std::fs::write(d.join("manifest.toml"), m).unwrap();
-        std::fs::copy(
-            dist.join("gorca.telegram-web/plugin.wasm"),
-            d.join("plugin.wasm"),
-        )
+        let id = format!("example.dummy{i}");
+        let refinement = std::env::var("GORCA_BENCH_REFINEMENT_DUMMIES").is_ok();
+        let idc = id.clone();
+        util::install(
+            &dist.join("gorca.telegram-web"),
+            user.path(),
+            &id,
+            move |m| {
+                let m = util::telegram_third_party(&m, &idc);
+                // GORCA_BENCH_REFINEMENT_DUMMIES: the nine copies never gate a turn.
+                if refinement {
+                    m.replacen("class = \"interactive\"", "class = \"refinement\"", 1)
+                } else {
+                    m
+                }
+            },
+        );
+        let rec = util::record_for(&user.path().join(&id), &id);
+        gorca_plugin_host::trust_store::update(&trust_file, |s| {
+            s.records.insert(id.clone(), rec);
+        })
         .unwrap();
-        let cat = d.join("i18n");
-        std::fs::create_dir_all(&cat).unwrap();
-        for f in ["en.msg", "ru.msg"] {
-            std::fs::copy(dist.join("gorca.telegram-web/i18n").join(f), cat.join(f)).unwrap();
-        }
     }
+    normalize(user.path());
     let mut pins = parse_pins(&std::fs::read_to_string(root().join("plugins/pins.txt")).unwrap());
     // GORCA_BENCH_DUMMY_TIER=first pins the nine copies (the same component), so they are
     // first-party plugins: the C-4 fixture of ADR-0026 section 2.4.7.12 where no tier cap
     // applies. The default (third parties, sideloaded) is the harsher reading: a third party has
     // one hot place, a 100 us hold and is never waited for when its deadline was clipped.
     if std::env::var("GORCA_BENCH_DUMMY_TIER").as_deref() == Ok("first") {
-        let base = pins[0].sha256;
         for i in 1..PLUGINS {
             let id: &'static str = Box::leak(format!("example.dummy{i}").into_boxed_str());
-            pins.push(gorca_plugin_host::package::Pin { id, sha256: base });
+            let digest = gorca_plugin_host::package::digest_dir(&user.path().join(id)).unwrap();
+            pins.push(gorca_plugin_host::package::Pin { id, digest });
         }
     }
     let dummies_first = std::env::var("GORCA_BENCH_DUMMY_TIER").as_deref() == Ok("first");
@@ -300,6 +318,7 @@ fn writer_delay_with_ten_plugins_against_none() {
         for f in ["manifest.toml", "plugin.wasm", "i18n/en.msg", "i18n/ru.msg"] {
             std::fs::copy(dist.join("gorca.telegram-web").join(f), t.join(f)).unwrap();
         }
+        normalize(&t);
     }
     let rt = PluginRuntime::load_with_pins(
         &PluginOptions {
@@ -309,7 +328,7 @@ fn writer_delay_with_ten_plugins_against_none() {
                 dist
             }),
             user_dir: (!dummies_first).then(|| user.path().to_path_buf()),
-            allow_sideloaded: true,
+            trust_file: Some(trust_file),
             sps_k_max: std::env::var("GORCA_SPS_KMAX")
                 .ok()
                 .and_then(|v| v.parse().ok()),
@@ -346,6 +365,7 @@ fn writer_delay_with_ten_plugins_against_none() {
         engine: 1,
         verified: true,
         doc: true,
+        generation: 0,
     };
     let runner = rt.open(&scope, Arc::new(|| {})).expect("scope");
     let mut bridge = PluginBridge::new(runner, rt.governor(), scope);

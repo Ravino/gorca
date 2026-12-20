@@ -9,10 +9,12 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use gorca_core::{ControlMsg, InputNotice, ModeMsg, ReaderSenders};
+use gorca_core::{
+    AbortReason, ChooserId, ControlMsg, InputNotice, ModeId, ModeMsg, PromptId, ReaderSenders,
+};
 use gorca_input_api::{GrabSet, InputContext, InputLane, KeyItem, LaneAlert, LaneLinks, ModeKind};
 use gorca_input_mutter::Notice;
-use gorca_rt::{CancellationToken, EpochCell, mpsc, watch};
+use gorca_rt::{CancellationToken, EpochCell, ProbeLane, mpsc, watch};
 use gorca_speech::SpeechHandle;
 
 const TICK: Duration = Duration::from_secs(1);
@@ -29,15 +31,42 @@ pub async fn pump_keys(
     speech: SpeechHandle,
     grabs: Arc<watch::Sender<GrabSet>>,
     prewake: Arc<crate::plugins::Prewake>,
+    probe: Option<ProbeLane>,
     shutdown: CancellationToken,
 ) {
+    if let Some(p) = &probe {
+        p.check_test_panic();
+    }
     let mut lane = InputLane::new(Arc::clone(&links), epoch, Instant::now());
     let (mut ticks, mut last_stats) = (0u64, lane.stats());
     let mut tick = tokio::time::interval(TICK);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
+        // Arm the modal stall/idle cut-off precisely (ADR-0034 §2.2, CH3), not on the 1 s
+        // statistics grid: the committed view decides the mode, and a view change wakes this
+        // loop at once so a chooser/prompt opened by the last key starts its deadline there.
+        let deadline = lane.next_deadline();
+        let view_changed = links.view_notify.notified();
+        tokio::pin!(view_changed);
+        let deadline_sleep = async {
+            match deadline {
+                Some(at) => tokio::time::sleep_until(tokio::time::Instant::from_std(at)).await,
+                None => std::future::pending::<()>().await,
+            }
+        };
+        tokio::pin!(deadline_sleep);
         tokio::select! {
             biased;
+            () = async {
+                match &probe {
+                    Some(p) => p.wait().await,
+                    None => std::future::pending::<()>().await,
+                }
+            } => {
+                if let Some(p) = &probe {
+                    p.answer();
+                }
+            }
             () = shutdown.cancelled() => return,
             ev = keys.recv() => {
                 let Some(item) = ev else { return };
@@ -68,6 +97,14 @@ pub async fn pump_keys(
                     tracing::warn!("reader key lane full; dropped a key");
                 }
             }
+            () = &mut deadline_sleep => {
+                if let Some(alert) = lane.tick(Instant::now()) {
+                    handle_alert(alert, &links, &senders, &grabs);
+                }
+            }
+            () = &mut view_changed => {
+                // Recompute the deadline on the next iteration from the new committed view.
+            }
             _ = tick.tick() => {
                 ticks += 1;
                 if ticks % STATS_EVERY == 0 && lane.stats() != last_stats {
@@ -81,38 +118,60 @@ pub async fn pump_keys(
                         "input lane statistics"
                     );
                 }
-                if let Some(alert) = lane.tick(Instant::now()) {
-                    handle_alert(alert, &links, &senders, &grabs);
-                }
             }
         }
     }
 }
 
-/// LM-3: the lane gives the keyboard back by itself; the Reader catches up when it can.
+/// The safe grab set committed before a modal mode is aborted (LM-3, ADR-0034 §2.2): the Focus
+/// context with only the gorca modifiers grabbed, so no key can stay stuck in a dead mode.
+fn safe_focus_grab(links: &LaneLinks) -> GrabSet {
+    let mut safe = GrabSet {
+        ctx: InputContext::of(ModeKind::Focus),
+        ..GrabSet::default()
+    };
+    safe.modifiers
+        .extend(links.keymap.load().modifiers.iter().copied());
+    safe
+}
+
+/// The abort message for a modal mode alert (`None` for learn mode, which uses InputHelpExit).
+fn alert_abort(alert: LaneAlert) -> Option<ModeMsg> {
+    let (mode, id, reason) = match alert {
+        LaneAlert::ModeStall { mode, id } => (mode, id, AbortReason::Stall),
+        LaneAlert::ModeIdle { mode, id } => (mode, id, AbortReason::Idle),
+        LaneAlert::HelpIdle | LaneAlert::HelpStall => return None,
+    };
+    let id = match mode {
+        ModeKind::Chooser => ModeId::Chooser(ChooserId(id)),
+        ModeKind::Prompt => ModeId::Prompt(PromptId(id)),
+        // The lane only raises these for chooser and prompt; a late alert after the mode
+        // changed is harmless (the Reader drops an abort whose id does not match).
+        _ => return None,
+    };
+    Some(ModeMsg::Abort { id, reason })
+}
+
+/// LM-3 and ADR-0034 §2.2: the lane gives the keyboard back by itself; the Reader catches up
+/// when it can.
 fn handle_alert(
     alert: LaneAlert,
     links: &LaneLinks,
     senders: &ReaderSenders,
     grabs: &watch::Sender<GrabSet>,
 ) {
-    tracing::warn!(?alert, "leaving learn mode from the input lane");
-    if alert == LaneAlert::HelpStall {
-        // The Reader is not answering: hand the keyboard back without it.
-        let mut safe = GrabSet {
-            ctx: InputContext::of(ModeKind::Focus),
-            ..GrabSet::default()
-        };
-        safe.modifiers
-            .extend(links.keymap.load().modifiers.iter().copied());
-        grabs.send_replace(safe);
+    tracing::warn!(?alert, "modal mode safety exit from the input lane");
+    // A stalled Reader cannot act on the mode exit, and MD-7 requires the safe grab first for
+    // both stall and idle: the key source sends the Focus set before the abort is delivered.
+    if matches!(
+        alert,
+        LaneAlert::HelpStall | LaneAlert::ModeStall { .. } | LaneAlert::ModeIdle { .. }
+    ) {
+        grabs.send_replace(safe_focus_grab(links));
     }
-    if senders
-        .control
-        .try_send(ControlMsg::Mode(ModeMsg::InputHelpExit))
-        .is_err()
-    {
-        tracing::warn!("reader control lane full; learn mode exit not delivered");
+    let msg = alert_abort(alert).unwrap_or(ModeMsg::InputHelpExit);
+    if senders.control.try_send(ControlMsg::Mode(msg)).is_err() {
+        tracing::warn!("reader control lane full; modal mode exit not delivered");
     }
 }
 
@@ -136,5 +195,397 @@ pub async fn forward_notices(
         if senders.control.send(ControlMsg::Input(msg)).await.is_err() {
             return;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gorca_core::ReaderMsg;
+    use gorca_input_api::{
+        CompiledKeymap, GrabView, KeyClass, KeyEvent, LaneLinks, Modifiers, PressKind, sym,
+    };
+    use std::sync::atomic::Ordering;
+
+    fn rig() -> (
+        Arc<LaneLinks>,
+        ReaderSenders,
+        gorca_core::ReaderInbox,
+        watch::Sender<GrabSet>,
+    ) {
+        let links = LaneLinks::new();
+        links.keymap.store(Arc::new(CompiledKeymap::new(vec![
+            sym::INSERT,
+            sym::KP_INSERT,
+        ])));
+        let (senders, inbox) = gorca_core::reader_channels();
+        let (tx, _rx) = watch::channel(GrabSet::default());
+        (links, senders, inbox, tx)
+    }
+
+    fn next_control(inbox: &mut gorca_core::ReaderInbox) -> ControlMsg {
+        let mut found = None;
+        while let Some(m) = inbox.poll() {
+            if let ReaderMsg::Control(c) = m {
+                found = Some(c);
+            }
+        }
+        found.expect("a control message")
+    }
+
+    #[test]
+    fn modal_alerts_commit_the_safe_focus_grab_and_deliver_the_abort() {
+        // End to end through the lane: a chooser key the Reader never acknowledges stalls after
+        // one second; handle_alert releases the keyboard first, then sends Abort with the id.
+        let (links, senders, mut inbox, grabs) = rig();
+        let chooser = GrabSet {
+            grab_all: true,
+            modifiers: [sym::INSERT, sym::KP_INSERT].into_iter().collect(),
+            ctx: InputContext::modal(ModeKind::Chooser, ModeKind::Browse, 42),
+            ..GrabSet::default()
+        };
+        links.view.store(Arc::new(GrabView {
+            committed_gen: 1,
+            committed: Arc::new(chooser.clone()),
+            wanted_gen: None,
+            wanted: None,
+        }));
+        let t0 = Instant::now();
+        let epoch = Arc::new(EpochCell::new());
+        let mut lane = InputLane::new(Arc::clone(&links), epoch, t0);
+        let out = lane.on_key(
+            KeyEvent {
+                keycode: 38,
+                keysym: 0x61,
+                unichar: u32::from(b'a'),
+                modifiers: Modifiers::empty(),
+                pressed: true,
+            },
+            t0 + Duration::from_millis(100),
+        );
+        assert!(matches!(out.intent.class, KeyClass::Entry(_)));
+        assert_eq!(lane.tick(t0 + Duration::from_millis(500)), None);
+        let alert = lane
+            .tick(t0 + Duration::from_millis(1_200))
+            .expect("stall alert");
+        assert_eq!(
+            alert,
+            LaneAlert::ModeStall {
+                mode: ModeKind::Chooser,
+                id: 42
+            }
+        );
+        grabs.send_replace(chooser);
+        handle_alert(alert, &links, &senders, &grabs);
+        let safe = grabs.borrow().clone();
+        assert_eq!(safe.ctx, InputContext::of(ModeKind::Focus));
+        assert!(!safe.grab_all);
+        assert!(safe.modifiers.contains(&sym::INSERT));
+        assert!(safe.modifiers.contains(&sym::KP_INSERT));
+        assert!(matches!(
+            next_control(&mut inbox),
+            ControlMsg::Mode(ModeMsg::Abort {
+                id: ModeId::Chooser(ChooserId(42)),
+                reason: AbortReason::Stall
+            })
+        ));
+    }
+
+    #[test]
+    fn idle_and_prompt_alerts_carry_their_id_and_reason() {
+        let (links, senders, mut inbox, grabs) = rig();
+        let mut lane = InputLane::new(
+            Arc::clone(&links),
+            Arc::new(EpochCell::new()),
+            Instant::now(),
+        );
+        let _ = &mut lane;
+        let prompt = GrabSet {
+            grab_all: true,
+            ctx: InputContext::modal(ModeKind::Prompt, ModeKind::Focus, 7),
+            ..GrabSet::default()
+        };
+        links.view.store(Arc::new(GrabView {
+            committed_gen: 1,
+            committed: Arc::new(prompt.clone()),
+            wanted_gen: None,
+            wanted: None,
+        }));
+        grabs.send_replace(prompt.clone());
+        handle_alert(
+            LaneAlert::ModeIdle {
+                mode: ModeKind::Prompt,
+                id: 7,
+            },
+            &links,
+            &senders,
+            &grabs,
+        );
+        assert!(!grabs.borrow().grab_all);
+        assert_eq!(grabs.borrow().ctx, InputContext::of(ModeKind::Focus));
+        assert!(matches!(
+            next_control(&mut inbox),
+            ControlMsg::Mode(ModeMsg::Abort {
+                id: ModeId::Prompt(PromptId(7)),
+                reason: AbortReason::Idle
+            })
+        ));
+        // Help idle does not touch the grabs; help stall commits the safe set.
+        grabs.send_replace(prompt.clone());
+        handle_alert(LaneAlert::HelpIdle, &links, &senders, &grabs);
+        assert!(
+            grabs.borrow().grab_all,
+            "the Reader is alive; it exits itself"
+        );
+        assert!(matches!(
+            next_control(&mut inbox),
+            ControlMsg::Mode(ModeMsg::InputHelpExit)
+        ));
+        handle_alert(LaneAlert::HelpStall, &links, &senders, &grabs);
+        assert!(!grabs.borrow().grab_all);
+        assert!(matches!(
+            next_control(&mut inbox),
+            ControlMsg::Mode(ModeMsg::InputHelpExit)
+        ));
+    }
+
+    #[test]
+    fn lane_deadlines_fire_at_the_cutoff_not_on_a_one_second_grid() {
+        // CH3: the pump sleeps until InputLane::next_deadline instead of ticking once per
+        // second, so the grab release and Abort are due at the exact cut-off (never > 50 ms
+        // late for any key phase).
+        fn press(lane: &mut InputLane, at: Instant) {
+            let _ = lane.on_key(
+                KeyEvent {
+                    keycode: 38,
+                    keysym: 0x61,
+                    unichar: u32::from(b'a'),
+                    modifiers: Modifiers::empty(),
+                    pressed: true,
+                },
+                at,
+            );
+        }
+        let keymap_model = CompiledKeymap::new(vec![sym::INSERT, sym::KP_INSERT]);
+        for (mode, id) in [(ModeKind::Chooser, 42u64), (ModeKind::Prompt, 43u64)] {
+            let links = LaneLinks::new();
+            links.keymap.store(Arc::new(keymap_model.clone()));
+            let modal = GrabSet {
+                grab_all: true,
+                modifiers: [sym::INSERT, sym::KP_INSERT].into_iter().collect(),
+                ctx: InputContext::modal(mode, ModeKind::Focus, id),
+                ..GrabSet::default()
+            };
+            links.view.store(Arc::new(GrabView {
+                committed_gen: 1,
+                committed: Arc::new(modal.clone()),
+                wanted_gen: None,
+                wanted: None,
+            }));
+            let t0 = Instant::now();
+            let mut lane = InputLane::new(Arc::clone(&links), Arc::new(EpochCell::new()), t0);
+            let key_at = t0 + Duration::from_millis(100);
+            press(&mut lane, key_at);
+            let stall_cutoff = key_at + Duration::from_secs(1);
+            let deadline = lane.next_deadline().expect("stall deadline");
+            assert_eq!(deadline, stall_cutoff, "{mode:?}: exact 1 s stall deadline");
+            assert!(
+                deadline.saturating_duration_since(stall_cutoff) <= Duration::from_millis(50),
+                "{mode:?}: stall release is due exactly at the cut-off"
+            );
+            assert_eq!(
+                lane.tick(deadline),
+                Some(LaneAlert::ModeStall { mode, id }),
+                "{mode:?}: alert at the deadline"
+            );
+
+            // An acknowledged key followed by another key starts the new stall window at the
+            // second key, not at the first one.
+            links.reader_ack.store(1, Ordering::Release);
+            let second = t0 + Duration::from_millis(200);
+            press(&mut lane, second);
+            assert_eq!(
+                lane.next_deadline(),
+                Some(second + Duration::from_secs(1)),
+                "{mode:?}: fresh stall window for the unanswered key"
+            );
+
+            // Idle: once the unanswered key is acknowledged, the next deadline is the exact
+            // five minute cut-off (not the next 1 s grid tick).
+            links.reader_ack.store(2, Ordering::Release);
+            let idle_cutoff = second + Duration::from_secs(300);
+            let deadline = lane.next_deadline().expect("idle deadline");
+            assert_eq!(deadline, idle_cutoff, "{mode:?}: exact 5 min idle deadline");
+            assert_eq!(
+                lane.tick(deadline),
+                Some(LaneAlert::ModeIdle { mode, id }),
+                "{mode:?}: idle alert at the deadline"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn pump_releases_a_stalled_chooser_at_the_one_second_cutoff() {
+        use gorca_output_api::{
+            ClientHealth, SpeechCaps, SpeechClient, SpeechCmd, SpeechEvent, SubmitError,
+        };
+        use gorca_rt::TaskSet;
+        use gorca_speech::{LaneConfig, SpeechLane};
+
+        struct Stub {
+            caps: SpeechCaps,
+            events: mpsc::Receiver<SpeechEvent>,
+        }
+        impl SpeechClient for Stub {
+            fn caps(&self) -> &SpeechCaps {
+                &self.caps
+            }
+            fn submit(&self, _cmd: SpeechCmd) -> Result<(), SubmitError> {
+                Ok(())
+            }
+            fn events(&mut self) -> &mut mpsc::Receiver<SpeechEvent> {
+                &mut self.events
+            }
+            fn health(&self) -> ClientHealth {
+                ClientHealth::Ready
+            }
+        }
+
+        let (links, senders, mut inbox, grabs_tx) = rig();
+        let grabs = Arc::new(grabs_tx);
+        let modal = GrabSet {
+            grab_all: true,
+            modifiers: [sym::INSERT, sym::KP_INSERT].into_iter().collect(),
+            ctx: InputContext::modal(ModeKind::Chooser, ModeKind::Browse, 42),
+            ..GrabSet::default()
+        };
+        links.view.store(Arc::new(GrabView {
+            committed_gen: 1,
+            committed: Arc::new(modal.clone()),
+            wanted_gen: None,
+            wanted: None,
+        }));
+        grabs.send_replace(modal);
+        let epoch = Arc::new(EpochCell::new());
+        let (_ev_tx, ev_rx) = mpsc::channel(1);
+        let mut tasks = TaskSet::new(CancellationToken::new());
+        let speech = SpeechLane::spawn(
+            &mut tasks,
+            Arc::clone(&epoch),
+            Box::new(Stub {
+                caps: SpeechCaps::default(),
+                events: ev_rx,
+            }),
+            LaneConfig::default(),
+        );
+        let (sink, key_rx) = gorca_input_api::key_channel();
+        let shutdown = CancellationToken::new();
+        let pump = tokio::spawn(pump_keys(
+            key_rx,
+            senders,
+            Arc::clone(&links),
+            Arc::clone(&epoch),
+            speech,
+            Arc::clone(&grabs),
+            Arc::new(crate::plugins::Prewake::default()),
+            None,
+            shutdown.clone(),
+        ));
+        // Let the pump enter its select before the key (so the old 1 s grid tick would land far
+        // after the cut-off instead of on it).
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        let pressed_at = Instant::now();
+        assert!(sink.push(KeyEvent {
+            keycode: 38,
+            keysym: 0x61,
+            unichar: u32::from(b'a'),
+            modifiers: Modifiers::empty(),
+            pressed: true,
+        }));
+        tokio::time::timeout(Duration::from_secs(3), async {
+            while grabs.borrow().grab_all {
+                tokio::time::sleep(Duration::from_millis(2)).await;
+            }
+        })
+        .await
+        .expect("the lane releases the safe Focus grab");
+        let elapsed = pressed_at.elapsed();
+        let cutoff = Duration::from_secs(1);
+        assert!(
+            elapsed >= cutoff.saturating_sub(Duration::from_millis(50)),
+            "released before the 1 s stall cut-off: {elapsed:?}"
+        );
+        assert!(
+            elapsed <= cutoff + Duration::from_millis(500),
+            "released {elapsed:?} after the key: the pump missed the 1 s cut-off (a 1 s grid tick is ~2 s here)"
+        );
+        let safe = grabs.borrow().clone();
+        assert_eq!(safe.ctx, InputContext::of(ModeKind::Focus));
+        assert!(!safe.grab_all);
+        assert!(matches!(
+            next_control(&mut inbox),
+            ControlMsg::Mode(ModeMsg::Abort {
+                id: ModeId::Chooser(ChooserId(42)),
+                reason: AbortReason::Stall
+            })
+        ));
+        shutdown.cancel();
+        let _ = pump.await;
+        let _ = &epoch;
+        let _ = &links;
+        let _ = &mut tasks;
+    }
+
+    #[test]
+    fn a_prompt_idle_alert_comes_from_the_lane_after_five_minutes() {
+        let (links, senders, mut inbox, grabs) = rig();
+        let prompt = GrabSet {
+            grab_all: true,
+            ctx: InputContext::modal(ModeKind::Prompt, ModeKind::Focus, 9),
+            ..GrabSet::default()
+        };
+        links.view.store(Arc::new(GrabView {
+            committed_gen: 1,
+            committed: Arc::new(prompt),
+            wanted_gen: None,
+            wanted: None,
+        }));
+        let t0 = Instant::now();
+        let mut lane = InputLane::new(Arc::clone(&links), Arc::new(EpochCell::new()), t0);
+        let out = lane.on_key(
+            KeyEvent {
+                keycode: 38,
+                keysym: 0x61,
+                unichar: u32::from(b'a'),
+                modifiers: Modifiers::empty(),
+                pressed: true,
+            },
+            t0 + Duration::from_secs(10),
+        );
+        assert_eq!(out.intent.kind, PressKind::Press);
+        links.reader_ack.store(1, Ordering::Release);
+        assert_eq!(
+            lane.tick(t0 + Duration::from_secs(10 + 299)),
+            None,
+            "not idle before five minutes"
+        );
+        let alert = lane
+            .tick(t0 + Duration::from_secs(10 + 300))
+            .expect("idle alert");
+        assert_eq!(
+            alert,
+            LaneAlert::ModeIdle {
+                mode: ModeKind::Prompt,
+                id: 9
+            }
+        );
+        handle_alert(alert, &links, &senders, &grabs);
+        assert!(matches!(
+            next_control(&mut inbox),
+            ControlMsg::Mode(ModeMsg::Abort {
+                id: ModeId::Prompt(PromptId(9)),
+                reason: AbortReason::Idle
+            })
+        ));
     }
 }
