@@ -122,6 +122,11 @@ const ROLES: [Role; 6] = [
 #[test]
 fn random_events_nodes_and_commands_never_panic_the_core() {
     for b in BACKENDS {
+        // A native slot is timed after each call against the 2 ms hook limit; an unoptimised
+        // debug build overruns it over 20k calls, so native is checked in release builds only.
+        if b == Backend::Native && cfg!(debug_assertions) {
+            continue;
+        }
         // The run is seeded, so an input that faults the host faults on every attempt; a fault
         // caused by a loaded host (a call descheduled past its wall-clock backstop; three of
         // those disable the slot) does not repeat. The first attempt that sees no fault must

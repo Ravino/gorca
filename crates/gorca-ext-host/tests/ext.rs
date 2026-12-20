@@ -235,6 +235,37 @@ fn three_resets_in_a_minute_disable_with_one_announcement() {
 }
 
 #[test]
+fn the_test_trap_knob_traps_three_wasm_calls_and_disables_in_process() {
+    let nodes = Arc::new(gorca_core::MirrorDirectory::new());
+    let mut b = gorca_ext_host::ExtHost::builder(nodes);
+    b.add_wasm(common::manifest(Backend::Wasm), common::wasm_bytes())
+        .expect("load the component");
+    let h = b.test_trap(true).build();
+    let sink = Arc::new(common::TestSink::default());
+    h.set_sink(sink.clone());
+    let stats = h.stats_handle();
+    let ae = attach(&h, 1, "gnome-terminal");
+    for _ in 0..3 {
+        // The fault is injected at the WasmInstance call boundary and takes the normal slot
+        // policy: reset, rebuild, disable on the third reset.
+        assert_eq!(ae.on_event(&announce("suppress")), ExtVerdict::Pass);
+        settle(&h);
+    }
+    let s = h.stats();
+    assert_eq!((s.faults, s.resets, s.disabled), (3, 3, 1));
+    assert_eq!(s.hook_calls, 3, "the guest never runs for an injected trap");
+    assert_eq!((stats.snapshot().faults, stats.snapshot().disabled), (3, 1));
+    // Disabled: no further fault, no opinion, one notice.
+    assert_eq!(ae.on_event(&announce("suppress")), ExtVerdict::Pass);
+    settle(&h);
+    assert_eq!(h.stats().faults, 3);
+    let said = sink.wait(1, Duration::from_secs(5));
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert_eq!(said[0].0, "Extension ext test disabled for gnome-terminal");
+    assert!(!said[0].1, "the notice does not interrupt");
+}
+
+#[test]
 fn a_faulty_app_does_not_affect_another_apps_instance() {
     for b in BACKENDS {
         let (h, _sink, _) = host(b);
