@@ -14,6 +14,8 @@ struct Core {
     budget: Arc<SlotBudget>,
     table: Arc<Mutex<ScopeRegistry>>,
     halves: Arc<Mutex<HashMap<AppId, IngressReceiver>>>,
+    /// Every `AppInfo` the router announced, for placeholder-evidence assertions.
+    announced: Arc<Mutex<Vec<gorca_model::AppInfo>>>,
 }
 
 fn core(delay: impl Fn(u64) -> Duration + Send + 'static) -> Core {
@@ -21,12 +23,18 @@ fn core(delay: impl Fn(u64) -> Duration + Send + 'static) -> Core {
     let budget = SlotBudget::new(100_000);
     let table = Arc::new(Mutex::new(ScopeRegistry::new(Arc::clone(&budget))));
     let halves: Arc<Mutex<HashMap<AppId, IngressReceiver>>> = Arc::default();
-    let (t, h) = (Arc::clone(&table), Arc::clone(&halves));
+    let announced: Arc<Mutex<Vec<gorca_model::AppInfo>>> = Arc::default();
+    let (t, h, a) = (
+        Arc::clone(&table),
+        Arc::clone(&halves),
+        Arc::clone(&announced),
+    );
     tokio::spawn(async move {
         let n = Arc::new(AtomicU64::new(0));
         while let Some(req) = rx.recv().await {
             match req {
-                RegistrarRequest::Announce { scope, reply, .. } => {
+                RegistrarRequest::Announce { scope, info, reply } => {
+                    a.lock().unwrap().push(info);
                     let (t, h) = (Arc::clone(&t), Arc::clone(&h));
                     let d = delay(n.fetch_add(1, Ordering::Relaxed));
                     // Each announcement is served concurrently, like independent requests.
@@ -60,6 +68,7 @@ fn core(delay: impl Fn(u64) -> Duration + Send + 'static) -> Core {
         budget,
         table,
         halves,
+        announced,
     }
 }
 
@@ -1538,6 +1547,7 @@ async fn shell_launched_apps_are_grouped_by_scope_not_by_process_group() {
             } else {
                 format!("app-gnome-thing-{pid}.scope")
             }),
+            ..ProcInfo::default()
         }),
     };
     let (new_tx, mut new_apps) = mpsc::channel(4096);
@@ -1574,4 +1584,62 @@ async fn shell_launched_apps_are_grouped_by_scope_not_by_process_group() {
         "ordinary applications survived"
     );
     while new_apps.try_recv().is_ok() {}
+}
+
+/// X-5 before `Appeared`: the placeholder announcement carries fresh `/proc` evidence (the
+/// executable file name, or comm, never just the bus name); `toolkit = "unknown"` tells the core
+/// the identity is still provisional.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn placeholder_announcement_uses_fresh_process_evidence() {
+    let c = core(|_| Duration::ZERO);
+    let creds = Scripted {
+        pid: Box::new(|n| Some(n + 10)),
+        info: Box::new(|pid| ProcInfo {
+            pgrp: Some(pid),
+            start: Some(u64::from(pid) * 10),
+            comm: Some("pinentry-gnom".to_owned()),
+            exe_name: Some("pinentry-gnome3".to_owned()),
+            ..ProcInfo::default()
+        }),
+    };
+    let mut r = rig(&c, Arc::new(creds));
+    let _ = r.router.resolve(":1.700");
+    r.router.complete(r.to_register.try_recv().unwrap()).await;
+    let seen = c.announced.lock().unwrap().clone();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].app_name.as_ref(), "pinentry-gnome3");
+    assert_eq!(seen[0].toolkit.as_ref(), "unknown");
+    assert!(seen[0].exe.is_none());
+
+    // Without an executable name the comm is the fallback; without either, the bus name.
+    let c = core(|_| Duration::ZERO);
+    let creds = Scripted {
+        pid: Box::new(|n| Some(n + 10)),
+        info: Box::new(|pid| ProcInfo {
+            pgrp: Some(pid),
+            start: Some(u64::from(pid) * 10),
+            comm: Some("gcr-prompter".to_owned()),
+            ..ProcInfo::default()
+        }),
+    };
+    let mut r = rig(&c, Arc::new(creds));
+    let _ = r.router.resolve(":1.701");
+    r.router.complete(r.to_register.try_recv().unwrap()).await;
+    let seen = c.announced.lock().unwrap().clone();
+    assert_eq!(seen[0].app_name.as_ref(), "gcr-prompter");
+
+    let c = core(|_| Duration::ZERO);
+    let creds = Scripted {
+        pid: Box::new(|n| Some(n + 10)),
+        info: Box::new(|pid| ProcInfo {
+            pgrp: Some(pid),
+            start: Some(u64::from(pid) * 10),
+            ..ProcInfo::default()
+        }),
+    };
+    let mut r = rig(&c, Arc::new(creds));
+    let _ = r.router.resolve(":1.702");
+    r.router.complete(r.to_register.try_recv().unwrap()).await;
+    let seen = c.announced.lock().unwrap().clone();
+    assert_eq!(seen[0].app_name.as_ref(), ":1.702");
 }

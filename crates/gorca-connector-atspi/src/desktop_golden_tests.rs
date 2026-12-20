@@ -299,6 +299,8 @@ fn records(
                 skip_selected: false,
                 hedge_inferred: false,
                 lang: run.lang,
+
+                has_actions: false,
             };
             let mut cases = Vec::new();
             if surface == "window" {
