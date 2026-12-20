@@ -140,15 +140,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_checked_in_list_parses_and_is_keyed_by_surface() {
+    fn the_checked_in_list_parses_and_is_empty_after_the_cutover() {
         let d = Deviations::parse(BUILTIN).expect("deviations.toml parses");
+        assert!(
+            d.is_empty(),
+            "every surface is cut over and the legacy presenter is deleted; obsolete rows belong \
+             in history, not in the checked-in list"
+        );
+    }
+
+    #[test]
+    fn a_list_is_keyed_by_id_and_surface() {
+        let src = "[[deviation]]\nid = \"content-derived-name\"\nsurface = \"focus\"\n\
+                   reason = \"r\"\nuntil = \"2099-01-01\"\n";
+        let d = Deviations::parse(src).expect("parses");
         assert!(d.allows("content-derived-name", "focus"));
         assert!(
             !d.allows("content-derived-name", "browse"),
             "the same id on another surface is not allowed"
         );
         assert!(!d.allows("anything-else", "focus"));
-        assert!(!d.is_empty());
+        assert_eq!(d.ids_for("focus"), vec!["content-derived-name"]);
+        assert!(d.ids_for("browse").is_empty());
+        assert_eq!(d.len(), 1);
     }
 
     #[test]
@@ -164,9 +178,15 @@ mod tests {
 
     #[test]
     fn expiry_compares_iso_dates() {
-        let d = Deviations::parse(BUILTIN).expect("parses");
+        let src = "[[deviation]]\nid = \"a\"\nsurface = \"focus\"\nreason = \"r\"\n\
+                   until = \"2026-11-07\"\n\n\
+                   [[deviation]]\nid = \"b\"\nsurface = \"change\"\nreason = \"r\"\n\
+                   until = \"2026-12-18\"\n";
+        let d = Deviations::parse(src).expect("parses");
         assert_eq!(d.expired("2099-01-01").len(), d.len());
-        assert!(d.expired("2026-11-07").is_empty());
+        assert!(d.expired("2026-11-07").is_empty(), "the last day is valid");
+        assert_eq!(d.expired("2026-11-08"), vec!["a"]);
+        assert_eq!(d.expired("2026-12-19"), vec!["a", "b"]);
         assert_eq!(today_utc().len(), 10);
     }
 
