@@ -110,6 +110,17 @@ pub(crate) enum Job {
         slot: Arc<Slot>,
         old: Option<Box<dyn HookInstance>>,
     },
+    /// One chooser source page request (250 ms interactive deadline enforced by the adapter).
+    ChooserPage {
+        slot: Arc<Slot>,
+        req: gorca_ext_api::ListPageRequest,
+        reply: gorca_core::chooser::ext::ExtReplySink,
+    },
+    /// One chooser item action (dismiss/move); extension effects go through the sink.
+    ChooserAct {
+        slot: Arc<Slot>,
+        req: gorca_ext_api::ListActRequest,
+    },
     Stop,
 }
 

@@ -83,6 +83,19 @@ impl SettingsKv {
             tracing::warn!(path = %path.display(), "extension settings file is not valid TOML; ignored");
             return;
         };
+        // `version = 1` (ADR-0013 section 2.8): absent reads as 1; a newer version is ignored
+        // with a warning and never fatal.
+        match doc.get("version").map(toml_edit::Item::as_integer) {
+            None | Some(Some(1)) => {}
+            Some(other) => {
+                tracing::warn!(
+                    path = %path.display(),
+                    version = ?other,
+                    "extension settings file has an unsupported version; ignored"
+                );
+                return;
+            }
+        }
         let mut map = self.lock();
         for (ext, item) in doc.as_table() {
             let Some(t) = item.as_table() else { continue };
@@ -105,6 +118,7 @@ impl SettingsKv {
             return Ok(());
         };
         let mut doc = DocumentMut::new();
+        doc.insert("version", value(1i64));
         {
             let map = self.lock();
             let mut names: Vec<_> = map.keys().collect();
@@ -180,6 +194,32 @@ mod tests {
         kv.flush().unwrap();
         let again = SettingsKv::with_file(path.clone());
         assert_eq!(again.get("ext-x", "calls").as_deref(), Some("3"));
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.starts_with("version = 1\n"), "{text}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn version_absent_reads_as_one_and_a_newer_version_is_ignored() {
+        let dir = std::env::temp_dir().join(format!("gorca-kv-ver-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("ext-settings.toml");
+        std::fs::write(&path, "[ext-a]\nk = \"v\"\n").unwrap();
+        assert_eq!(
+            SettingsKv::with_file(path.clone())
+                .get("ext-a", "k")
+                .as_deref(),
+            Some("v")
+        );
+        std::fs::write(&path, "version = 1\n[ext-a]\nk = \"v\"\n").unwrap();
+        assert_eq!(
+            SettingsKv::with_file(path.clone())
+                .get("ext-a", "k")
+                .as_deref(),
+            Some("v")
+        );
+        std::fs::write(&path, "version = 2\n[ext-a]\nk = \"v\"\n").unwrap();
+        assert_eq!(SettingsKv::with_file(path.clone()).get("ext-a", "k"), None);
         let _ = std::fs::remove_dir_all(dir);
     }
 }
