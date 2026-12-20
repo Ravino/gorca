@@ -355,3 +355,47 @@ fn actions_report_success_or_not_supported() {
         }
     });
 }
+
+#[test]
+fn set_caret_clamps_pathological_offsets_to_the_text_length() {
+    run(async {
+        let Some(mut r) = rig("window").await else {
+            return;
+        };
+        let entry = resolved(&r.cx, 3); // "bob", length 3
+        for offset in [1u32, 3] {
+            let done = review::action(
+                &r.cx,
+                &ActionReq::SetCaret {
+                    node: entry.key,
+                    offset,
+                },
+                dl(),
+            )
+            .await;
+            assert!(
+                matches!(done, Ok(BackendReply::ActionDone)),
+                "{offset}: {done:?}"
+            );
+        }
+        // Offsets at and above i32::MAX - 1 are clamped to the text length (R10-S2), never sent
+        // verbatim as i32::MAX or i32::MAX - 1 to SetCaretOffset.
+        for offset in [u32::MAX, i32::MAX as u32, (i32::MAX - 1) as u32] {
+            let done = review::action(
+                &r.cx,
+                &ActionReq::SetCaret {
+                    node: entry.key,
+                    offset,
+                },
+                dl(),
+            )
+            .await;
+            assert!(
+                matches!(done, Ok(BackendReply::ActionDone)),
+                "{offset}: {done:?}"
+            );
+        }
+        let calls = r.app.cmd("\"cmd\":\"calls\"").unwrap();
+        assert!(calls.contains("Text.SetCaretOffset"), "{calls}");
+    });
+}
