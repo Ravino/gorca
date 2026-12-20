@@ -884,11 +884,78 @@ mod tests {
         Token {
             kind,
             text: TokenText::Shared(Arc::from(s)),
+            lang: None,
         }
     }
 
+    /// The rows `deviations.toml` carried while the legacy presenter still ran (M22b1-M22b4).
+    /// Every surface is cut over and the legacy path is deleted, so the checked-in list is empty
+    /// now; the classifiers and their surface scoping keep their tests against these rows.
+    const LEGACY_ROWS: &[(&str, &[&str])] = &[
+        ("alert-dialog-parity", &["browse", "quicknav"]),
+        ("alert-live-flag", &["docflags"]),
+        ("alertdialog-not-live", &["docflags"]),
+        ("canvas-graphic", &["browse", "quicknav"]),
+        ("content-derived-name", &["focus", "focus-web", "whereami"]),
+        ("field-contents-not-fused", &["focus"]),
+        ("grouping-word", &["focus-web"]),
+        (
+            "marker-stripped-name",
+            &["focus", "focus-web", "change-web", "whereami"],
+        ),
+        ("mixed-switch-ignored", &["change-web"]),
+        ("more-words", &["whereami"]),
+        (
+            "name-cap-differs",
+            &["focus-web", "browse", "quicknav", "whereami"],
+        ),
+        (
+            "name-whitespace",
+            &["focus", "focus-web", "change-web", "whereami"],
+        ),
+        ("pressed-without-toggle", &["focus", "change", "change-web"]),
+        ("read-only-from-model", &["focus-web"]),
+        ("role-from-model", &["focus", "focus-web"]),
+        ("role-not-in-table", &["focus-web", "whereami"]),
+        (
+            "role-word-improved",
+            &["focus-web", "window", "notification", "whereami"],
+        ),
+        ("select-not-applicable", &["change", "change-web"]),
+        ("state-not-applicable", &["whereami"]),
+        ("state-spoken", &["whereami"]),
+        ("static-text-word", &["focus-web"]),
+        ("status-atomic", &["docflags"]),
+        ("toggle-state-word", &["change", "focus"]),
+        ("unavailable-item", &["browse", "quicknav"]),
+        (
+            "unavailable-static",
+            &["focus-web", "change", "change-web", "focus", "whereami"],
+        ),
+        ("value-from-attrs", &["focus-web", "whereami"]),
+        (
+            "value-text-spoken",
+            &["focus", "focus-web", "change-web", "whereami"],
+        ),
+    ];
+
+    fn legacy_rows() -> Deviations {
+        use std::fmt::Write as _;
+        let mut src = String::new();
+        for (id, surfaces) in LEGACY_ROWS {
+            for surface in *surfaces {
+                let _ = writeln!(
+                    src,
+                    "[[deviation]]\nid = \"{id}\"\nsurface = \"{surface}\"\nreason = \"test\"\n\
+                     until = \"2099-01-01\""
+                );
+            }
+        }
+        Deviations::parse(&src).expect("legacy rows parse")
+    }
+
     fn run(legacy: &[LegacyToken], new: &[Token]) -> DiffOutcome {
-        diff(legacy, new, &Deviations::builtin(), DiffCtx::FOCUS)
+        diff(legacy, new, &legacy_rows(), DiffCtx::FOCUS)
     }
 
     #[test]
@@ -935,7 +1002,7 @@ mod tests {
     }
 
     fn d(legacy: &[LegacyToken], new: &[Token], c: DiffCtx<'_>) -> DiffOutcome {
-        diff(legacy, new, &Deviations::builtin(), c)
+        diff(legacy, new, &legacy_rows(), c)
     }
 
     #[test]

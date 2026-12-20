@@ -144,7 +144,15 @@ pub(crate) fn review(entry: &SemEntry, node: NodeKey, ctx: ComposeCtx) -> PresIr
     let mut fields: SmallVec<[Field; 6]> = SmallVec::new();
     // No fallback name from the description or the placeholder: review says what the object is
     // called, not what focus would call it.
-    let named = name_field(entry, ComposeCtx { web: false, ..ctx }, ROW_REVIEW);
+    let named = name_field(
+        entry,
+        ComposeCtx {
+            web: false,
+            has_actions: false,
+            ..ctx
+        },
+        ROW_REVIEW,
+    );
     if let Some(mut f) = named.field {
         f.origin.row = ROW_REVIEW;
         fields.push(f);
@@ -254,6 +262,8 @@ mod tests {
         skip_selected: false,
         hedge_inferred: false,
         lang: gorca_i18n::Lang::En,
+
+        has_actions: false,
     };
 
     fn entry(role: SemRole, name: &str) -> SemEntry {
@@ -357,7 +367,11 @@ mod tests {
 
     #[test]
     fn web_and_native_content_are_spoken_alike() {
-        let web = ComposeCtx { web: true, ..CTX };
+        let web = ComposeCtx {
+            web: true,
+            has_actions: false,
+            ..CTX
+        };
         let mut e = entry(SemRole::TabList, "Pages");
         e.sem.expand = Expand::NotExpandable;
         assert_eq!(
@@ -382,6 +396,7 @@ mod tests {
     fn the_russian_catalog_is_used() {
         let ctx = ComposeCtx {
             lang: gorca_i18n::Lang::Ru,
+            has_actions: false,
             ..CTX
         };
         assert_eq!(

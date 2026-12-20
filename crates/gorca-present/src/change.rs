@@ -262,6 +262,8 @@ mod tests {
         skip_selected: false,
         hedge_inferred: false,
         lang: gorca_i18n::Lang::En,
+
+        has_actions: false,
     };
 
     fn entry(role: SemRole) -> SemEntry {
@@ -360,6 +362,7 @@ mod tests {
         let skip = ComposeCtx {
             skip_selected: true,
             lang: gorca_i18n::Lang::En,
+            has_actions: false,
             ..CTX
         };
         assert!(compose_change(&a, &b, key(), skip).fields.is_empty());
