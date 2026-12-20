@@ -1,10 +1,13 @@
-# Installing gorca (0.1 alpha)
+# Installing gorca (0.1.0)
 
-The 0.1 alpha distribution is a **plain binary** with a small set of files under `/usr/local`, a
-settings app, a GNOME Shell helper extension and three user units. There is no apt repository and
-no deep system integration. The installer is `tools/install-dev.sh --system`; it supports
-`--dry-run` and `--verify` and can be run with `--prefix DIR` against a scratch directory first
-(see [Testing the installer safely](#testing-the-installer-safely)).
+The 0.1.0 release distribution is a **plain binary** with a small set of files under `/usr/local`,
+a settings app, a GNOME Shell helper extension and three user units. There is no apt repository and
+no deep system integration. Download the release bundle `gorca-0.1.0-linux-x86_64.tar.gz` and its
+`.sha256` from <https://github.com/Ravino/gorca/releases/tag/v0.1.0>, verify the checksum, extract
+the tarball and run `./install.sh --system` from the extracted directory (the wrapper forwards to
+the bundled installer). The installer is `tools/install-dev.sh --system`; it supports `--dry-run`
+and `--verify` and can be run with `--prefix DIR` against a scratch directory first (see
+[Testing the installer safely](#testing-the-installer-safely)).
 
 Supervision details, exit codes and the state layout are in
 [`docs/platform/supervision.md`](../platform/supervision.md). The Shell helper contract is in
