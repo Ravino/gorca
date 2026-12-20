@@ -18,7 +18,7 @@ use smallvec::SmallVec;
 
 use super::cursor::ReviewPos;
 use super::model::{
-    Completeness, Line, LineModel, LineSource, ReviewLimits, TruncWhy, Zone, ZoneKind,
+    Completeness, Line, LineModel, LineSource, ReviewLimits, TruncWhy, Zone, ZoneKind, ZoneTarget,
     next_model_id,
 };
 use crate::reader::{Reader, ReaderEffects};
@@ -38,7 +38,7 @@ fn hash_text(s: &str) -> u64 {
 
 /// The one-line model of a terminal line that scrolled off the screen (`built_rev` 0: it is
 /// never the screen's current model).
-pub(super) fn held_model(app: AppId, node: NodeKey, text: &str, now: Instant) -> LineModel {
+pub(crate) fn held_model(app: AppId, node: NodeKey, text: &str, now: Instant) -> LineModel {
     let snap = TermSnapshot {
         text: text.to_owned(),
         caret: 0,
@@ -80,7 +80,7 @@ pub fn terminal_model(
             .saturating_mul(ROW_H);
         let z = u32::try_from(zones.len()).unwrap_or(u32::MAX);
         zones.push(Zone {
-            node,
+            node: ZoneTarget::Node(node),
             kind: ZoneKind::Text {
                 src: start..start.saturating_add(n),
             },
@@ -100,8 +100,12 @@ pub fn terminal_model(
     }
     let focus_line =
         (!lines.is_empty()).then(|| u32::try_from(caret_row.min(lines.len() - 1)).unwrap_or(0));
-    let mut by_node: HashMap<NodeKey, SmallVec<[u32; 2]>> = HashMap::new();
-    by_node.insert(node, (0..u32::try_from(zones.len()).unwrap_or(0)).collect());
+    let mut by_node: HashMap<ZoneTarget, SmallVec<[u32; 2]>> = HashMap::new();
+    by_node.insert(
+        ZoneTarget::Node(node),
+        (0..u32::try_from(zones.len()).unwrap_or(0)).collect(),
+    );
+    let flat_starts = super::model::flat_line_starts(&lines);
     LineModel {
         id: next_model_id(),
         app,
@@ -123,7 +127,9 @@ pub fn terminal_model(
             w: 1,
             h: 1,
         },
+        mirror_backed: false,
         focus_line,
+        flat_starts,
     }
 }
 
@@ -162,13 +168,10 @@ impl Reader {
                 return Some(Arc::clone(m));
             }
         }
-        let m = Arc::new(terminal_model(
-            nav.app,
-            nav,
-            &snap,
-            &self.review.limits,
-            now,
-        ));
+        let mut built = terminal_model(nav.app, nav, &snap, &self.review.limits, now);
+        // A tracked terminal node is a mirror node: an evicted screen fails closed (R9-M1).
+        built.mirror_backed = true;
+        let m = Arc::new(built);
         self.review.term_text = Some((m.id, text_hash));
         self.install_model(&m, now, fx);
         Some(m)
@@ -233,7 +236,7 @@ mod tests {
         assert_eq!(m.focus_line, Some(3));
         assert_eq!(m.built_rev, 7);
         assert!(m.lines.windows(2).all(|w| w[0].bottom <= w[1].top));
-        assert_eq!(m.by_node[&n].len(), 4);
+        assert_eq!(m.by_node[&ZoneTarget::Node(n)].len(), 4);
         assert!(m.checks.is_empty(), "nothing to revalidate");
     }
 

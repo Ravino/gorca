@@ -15,7 +15,10 @@
 //! `resync_needed`; that is a stated deviation from "drop oldest".
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
+
+use arc_swap::ArcSwap;
 
 use gorca_connector_api::{AppControl, BackendError, BackendReply};
 use gorca_ingress::{DirtySet, IngressReceiver};
@@ -131,6 +134,11 @@ pub struct AppRoute {
     pub dropped_background: usize,
     /// Text events of a focused-looking app that the Reader did not want (focus not protected).
     pub text_unprotected: usize,
+    /// Ingress records of the focused application this pump folded into an existing slot
+    /// (last-writer-wins for caret and selection, merged text deltas, coalesced focus). Under a
+    /// stalled app actor this is how a movement key's caret event is superseded before the
+    /// Reader sees it (C1hs triage); background floods are not counted.
+    pub coalesced: u64,
     /// Nodes to resync lazily after a flood.
     pub resync: Option<DirtySet>,
     pub gone: bool,
@@ -182,6 +190,27 @@ fn fill_reply(r: Result<BackendReply, BackendError>) -> FillReply {
     }
 }
 
+/// Whether `info` matches the X-5 sensitive-app denylist under `settings`. Shared by the app
+/// actor and the runtime fetch dispatcher so both apply the same question.
+#[must_use]
+pub(crate) fn app_is_sensitive(
+    settings: &gorca_config::Settings,
+    info: &gorca_model::AppInfo,
+) -> bool {
+    let matcher = gorca_config::SensitiveMatcher::new(&settings.security.sensitive_apps);
+    matcher.matches_app(&info.app_name, &info.toolkit, info.exe.as_deref())
+}
+
+/// Is this application identity an unresolved connector placeholder: an empty or `"unknown"`
+/// toolkit, or an empty application name or bare bus name (`:1.42`)? Such an identity cannot
+/// release the fail-closed provisional X-5 marks (R5-1).
+#[must_use]
+pub(crate) fn info_is_placeholder(info: &gorca_model::AppInfo) -> bool {
+    let toolkit = info.toolkit.as_ref();
+    let name = info.app_name.as_ref();
+    toolkit.is_empty() || toolkit == "unknown" || name.is_empty() || name.starts_with(':')
+}
+
 #[derive(Debug)]
 // Four independent latches (resync, two closed channels, shell); an enum would only rename them.
 #[allow(clippy::struct_excessive_bools)]
@@ -228,6 +257,32 @@ pub struct AppActor {
     fuse: fuse::FuseWriter,
     /// The plugin runtime (M18a); `None` when plugins are off.
     plugin_service: Option<Arc<dyn crate::plugin_port::PluginService>>,
+    /// Effective settings (the Reader's cell), read when an application appears and when the
+    /// denylist reloads for the X-5 sensitive-app question. `None` in unit tests uses the shipped
+    /// defaults.
+    settings: Option<Arc<ArcSwap<gorca_config::Settings>>>,
+    /// This application matches the X-5 sensitive-app denylist. Sticky for the app's lifetime:
+    /// every snapshot it sends is marked secret through the shared secret mechanism.
+    sensitive: bool,
+    /// Shared with the runtime fetch dispatcher: set when the app matches the X-5 denylist so
+    /// the Reader's direct fetch replies are marked secret before they leave the dispatcher.
+    sensitive_latch: Option<Arc<AtomicBool>>,
+    /// The current application identity, shared with the fetch dispatcher: updated on every
+    /// `Appeared`, never frozen at announcement (the connector re-announces the verified
+    /// identity and the initial placeholder only carries process evidence).
+    shared_info: Option<Arc<ArcSwap<gorca_model::AppInfo>>>,
+    /// `Appeared` has resolved the real identity (an unresolved placeholder is fail-closed).
+    identity_resolved: Option<Arc<AtomicBool>>,
+    /// The identity this actor knows: the announcement placeholder until `Appeared` replaces it.
+    identity: Option<gorca_model::AppInfo>,
+    /// Settings snapshot the denylist was last evaluated against (pointer identity: the settings
+    /// cell is swapped on every reload, so a live reload is observed without recompiling globs
+    /// on every pump).
+    settings_seen: Option<Arc<gorca_config::Settings>>,
+    /// `info_generation` when the last denylist evaluation happened.
+    settings_info_gen: u64,
+    /// Bumped on every `Appeared` (a new identity must be re-evaluated against the denylist).
+    info_generation: u64,
 }
 
 /// `showing` events forwarded per [`SHOWING_WINDOW`]: a banner is one event, an overview maps
@@ -304,7 +359,182 @@ impl AppActor {
             app_ext: None,
             fuse: fuse::FuseWriter::new(None),
             plugin_service: None,
+            settings: None,
+            sensitive: false,
+            sensitive_latch: None,
+            shared_info: None,
+            identity_resolved: None,
+            identity: None,
+            settings_seen: None,
+            settings_info_gen: 0,
+            info_generation: 0,
         }
+    }
+
+    /// Read the X-5 denylist from the Reader's settings cell when the app appears.
+    #[must_use]
+    pub fn with_settings(mut self, settings: Arc<ArcSwap<gorca_config::Settings>>) -> Self {
+        self.settings = Some(settings);
+        self
+    }
+
+    /// Share the sensitive-app latch with the runtime fetch dispatcher.
+    #[must_use]
+    pub fn with_sensitive_latch(mut self, latch: Arc<AtomicBool>) -> Self {
+        self.sensitive_latch = Some(latch);
+        self
+    }
+
+    /// Share the mutable application identity with the runtime fetch dispatcher.
+    #[must_use]
+    pub fn with_app_identity(
+        mut self,
+        info: Arc<ArcSwap<gorca_model::AppInfo>>,
+        identity_resolved: Arc<AtomicBool>,
+        initial: &gorca_model::AppInfo,
+    ) -> Self {
+        self.identity = Some(initial.clone());
+        self.writer
+            .set_graph_meta(gorca_graph::GraphMeta::from_app_info(initial, false));
+        self.shared_info = Some(info);
+        self.identity_resolved = Some(identity_resolved);
+        self
+    }
+
+    /// Mark this application X-5 sensitive: the latch is monotonic while the app lives, the
+    /// fusion writer marks every record, and the existing mirror tree is marked in place so
+    /// history, viewer, repeat, copy and the presentation log see it at once.
+    fn mark_sensitive(&mut self) {
+        if self.sensitive {
+            return;
+        }
+        self.sensitive = true;
+        if let Some(latch) = &self.sensitive_latch {
+            latch.store(true, Ordering::Release);
+        }
+        self.fuse.set_force_secret(true);
+        if let Some(info) = &self.identity {
+            self.writer
+                .set_graph_meta(gorca_graph::GraphMeta::from_app_info(info, true));
+        }
+        let marked = self.writer.force_secret_all();
+        tracing::debug!(app = ?self.app, marked, "application is X-5 sensitive");
+    }
+
+    /// Re-evaluate the X-5 denylist against the current identity and settings. Called at the
+    /// start of every pump (cheap: the settings cell is only re-read when its Arc changed) and
+    /// when `Appeared` updates the identity. Also honours a latch set by the fetch dispatcher.
+    fn refresh_sensitive(&mut self) {
+        if self
+            .sensitive_latch
+            .as_ref()
+            .is_some_and(|latch| latch.load(Ordering::Acquire))
+        {
+            self.mark_sensitive();
+            return;
+        }
+        if self.sensitive {
+            return;
+        }
+        let Some(info) = self.identity.as_ref() else {
+            return;
+        };
+        let settings = self
+            .settings
+            .as_ref()
+            .map(|cell| cell.load_full())
+            .unwrap_or_default();
+        let changed = self
+            .settings_seen
+            .as_ref()
+            .is_none_or(|seen| !Arc::ptr_eq(seen, &settings))
+            || self.settings_info_gen != self.info_generation;
+        if !changed {
+            return;
+        }
+        self.settings_seen = Some(settings.clone());
+        self.settings_info_gen = self.info_generation;
+        if app_is_sensitive(&settings, info) {
+            self.mark_sensitive();
+        }
+    }
+
+    /// An unresolved connector placeholder (`toolkit = "unknown"`, or a bare bus name) may hide a
+    /// denylisted application: every snapshot and fetch reply is marked secret until `Appeared`
+    /// resolves the identity. This provisional mark never sets the sticky latch, so an ordinary
+    /// app is not stuck secret after its identity arrives.
+    fn provisional_identity(&self) -> bool {
+        let Some(resolved) = &self.identity_resolved else {
+            return false;
+        };
+        if resolved.load(Ordering::Acquire) {
+            return false;
+        }
+        self.identity.as_ref().is_some_and(info_is_placeholder)
+    }
+
+    /// This app is sticky X-5 sensitive: the local flag or the runtime's latch (settings match
+    /// or a direct fetch observed it). Never cleared for the application's lifetime.
+    fn sticky_sensitive(&self) -> bool {
+        self.sensitive
+            || self
+                .sensitive_latch
+                .as_ref()
+                .is_some_and(|latch| latch.load(Ordering::Acquire))
+    }
+
+    /// Mark one snapshot secret for an X-5 application (X-6 marks subtrees in the fusion
+    /// writer). A sticky X-5 mark goes into the source record and fused entry; an unresolved
+    /// placeholder's provisional mark stays on the snapshot only so it can be released when
+    /// `Appeared` resolves an ordinary identity (R4-2).
+    fn secret_snapshot(&self, snap: Arc<NodeSnapshot>) -> Arc<NodeSnapshot> {
+        if self.sticky_sensitive() {
+            if snap.forced_secret() {
+                return if snap.provisional_secret() {
+                    Arc::new((*snap).clone().clear_provisional_secret())
+                } else {
+                    snap
+                };
+            }
+            return Arc::new((*snap).clone().clear_provisional_secret().force_secret());
+        }
+        if self.provisional_identity() {
+            if snap.provisional_secret() || snap.forced_secret() {
+                return snap;
+            }
+            return Arc::new((*snap).clone().force_provisional_secret());
+        }
+        // A reply the dispatcher marked provisional before `Appeared` resolved an ordinary
+        // identity: release the mark when it reaches the mirror after the resolution.
+        if snap.provisional_secret() {
+            return Arc::new((*snap).clone().clear_provisional_secret());
+        }
+        snap
+    }
+
+    fn secret_batch(&self, mut batch: SnapshotBatch) -> SnapshotBatch {
+        if self.sticky_sensitive() {
+            for n in &mut batch.nodes {
+                if !n.forced_secret() {
+                    *n = Arc::new((**n).clone().clear_provisional_secret().force_secret());
+                } else if n.provisional_secret() {
+                    *n = Arc::new((**n).clone().clear_provisional_secret());
+                }
+            }
+        } else if self.provisional_identity() {
+            for n in &mut batch.nodes {
+                if !n.provisional_secret() && !n.forced_secret() {
+                    *n = Arc::new((**n).clone().force_provisional_secret());
+                }
+            }
+        } else if batch.nodes.iter().any(|n| n.provisional_secret()) {
+            for n in &mut batch.nodes {
+                if n.provisional_secret() {
+                    *n = Arc::new((**n).clone().clear_provisional_secret());
+                }
+            }
+        }
+        batch
     }
 
     /// Give the fusion writer of this app the plugin runtime (M18a, ADR-0026 K1).
@@ -576,6 +806,11 @@ impl AppActor {
             mirror: &self.read,
             focus: self.focus,
         };
+        let result = match result {
+            Ok(BackendReply::Node(n)) => Ok(BackendReply::Node(self.secret_snapshot(n))),
+            Ok(BackendReply::Subtree(b)) => Ok(BackendReply::Subtree(self.secret_batch(b))),
+            other => other,
+        };
         match &result {
             Ok(BackendReply::Node(n)) => self.fuse.enqueue(std::slice::from_ref(n), issued_at),
             Ok(BackendReply::Subtree(b)) => self.fuse.enqueue(&b.nodes, issued_at),
@@ -603,8 +838,15 @@ impl AppActor {
     pub fn pump(&mut self, now: Instant) -> AppRoute {
         let mut route = AppRoute::default();
         self.refresh_protection();
+        self.refresh_sensitive();
         self.pump_control(now, &mut route);
         self.pump_fill(now);
+        // X-6 ordering: fuse the snapshots this pump applied (a pushed dialog/password tree, a
+        // Reader fetch reply) before a drained FocusChanged can reach the Reader. Otherwise a
+        // same-pump focus could be routed while the modal subtree is still unmarked in the
+        // mirror. The bounded step below is the usual work; the end-of-pump step handles the
+        // events' invalidations and focus chain.
+        self.fuse.step(&mut self.writer, fuse::STEP_BUDGET);
 
         if let Some(node) = self.pending_focus.take() {
             if self.send_focus(FocusLaneMsg::FocusChanged { node }) {
@@ -615,7 +857,15 @@ impl AppActor {
         }
 
         let drained = self.ingress.drain();
+        if !drained.events.is_empty() {
+            gorca_rt::EVENTS.record(gorca_rt::EventKind::Ingress);
+        }
         route.events = drained.events.len();
+        route.coalesced = if self.wants_text_events() {
+            drained.stats.coalesced
+        } else {
+            0
+        };
         if let Some(r) = &mut self.web {
             r.route(&drained.events, now);
         }
@@ -775,6 +1025,7 @@ impl AppActor {
                 };
                 let reply = match result {
                     Ok(b) => {
+                        let b = self.secret_batch(b);
                         self.fuse.enqueue(&b.nodes, issued_at);
                         FillReply::Ok(b)
                     }
@@ -799,6 +1050,7 @@ impl AppActor {
                 };
                 let reply = match result {
                     Ok(n) => {
+                        let n = self.secret_snapshot(n);
                         self.fuse.enqueue(std::slice::from_ref(&n), issued_at);
                         FillReply::Ok(SnapshotBatch::new(vec![n]))
                     }
@@ -818,10 +1070,13 @@ impl AppActor {
             };
             match next {
                 Ok(AppControl::Snapshot(batch)) => {
+                    let batch = self.secret_batch(batch);
                     self.fuse.enqueue(&batch.nodes, self.writer.seq());
                     self.driver.apply_push(&mut self.writer, batch);
                 }
                 Ok(AppControl::Lifecycle(AppLifecycle::Gone)) => {
+                    // The latch stays monotonic for the app's lifetime; the handle is removed
+                    // with the actor at exit.
                     if let Some(src) = &self.ext {
                         src.detach(self.app);
                     }
@@ -837,58 +1092,111 @@ impl AppActor {
                     route.gone = true;
                 }
                 Ok(AppControl::Lifecycle(AppLifecycle::Appeared(info))) => {
-                    if let Some(r) = &self.web {
-                        r.lifecycle(&AppLifecycle::Appeared(info.clone()));
-                    }
-                    self.profile = AppProfile::for_app(&info);
-                    self.fuse.set_tables(info.sem_tables);
-                    if let Some(svc) = &self.plugin_service {
-                        let (app, verified) =
-                            crate::plugin_port::scope_identity(&info.app_name, info.exe.as_ref());
-                        self.fuse.set_plugins(
-                            Arc::clone(svc),
-                            crate::plugin_port::ScopeSpec {
-                                app,
-                                url: None,
-                                engine: 0,
-                                verified: verified || info.verified_shell,
-                                doc: false,
-                            },
-                        );
-                    }
-                    if let Some(src) = &self.ext {
-                        self.app_ext = src.attach(self.app, &info);
-                    }
-                    if let Some(d) = &self.directory {
-                        d.set_text_unit(self.app, self.profile.text_unit);
-                        d.set_text_insert_slack(self.app, self.profile.text_insert_slack);
-                        d.set_edit_quirks(self.app, self.profile.edit_quirks);
-                        d.set_page_events_settle(self.app, info.page_events_settle_ms);
-                        d.set_pid(self.app, info.pid);
-                        d.set_app_name(self.app, Some(&info.app_name));
-                        d.set_policy(self.app, self.profile.policy);
-                    }
-                    self.driver.set_class(AppClass::from_info(&info));
-                    self.driver.set_dump_complete(info.dump_complete);
-                    self.shell = info.verified_shell;
-                    self.refresh_protection();
-                    self.writer.set_ttl(if info.verified_shell {
-                        SHELL_TTL
+                    // The identity is now real: publish it to the fetch dispatcher and re-check
+                    // the current denylist (a live reload since the placeholder must apply at
+                    // once). The latch is monotonic: a later re-announcement never clears it.
+                    let was_provisional = self.provisional_identity();
+                    let placeholder = info_is_placeholder(&info);
+                    let identity_known = self
+                        .identity_resolved
+                        .as_ref()
+                        .is_some_and(|resolved| resolved.load(Ordering::Acquire))
+                        || self
+                            .identity
+                            .as_ref()
+                            .is_some_and(|known| !info_is_placeholder(known));
+                    // R5-1: a placeholder announcement (empty or unknown toolkit/name, a bare bus
+                    // name) cannot resolve the identity. Keep the placeholder state and its
+                    // fail-closed provisional marks; never downgrade an identity already known.
+                    if placeholder && identity_known {
+                        tracing::debug!(app = ?self.app, "ignoring placeholder Appeared");
                     } else {
-                        gorca_mirror::DEFAULT_TTL
-                    });
-                    // The policy learns of the app (class and dump eligibility are already set,
-                    // so its context carries the verified identity) before anything is focused.
-                    // Announced again when the identity is verified late: it is told again.
-                    if let Some(root) = info.root {
-                        let cx = DriverCx {
-                            now,
-                            health: health_view(&self.health),
-                            mirror: &self.read,
-                            focus: self.focus,
-                        };
-                        self.driver
-                            .on_input(&cx, &mut self.writer, FillInput::Appeared { root });
+                        if let Some(cell) = &self.shared_info {
+                            cell.store(Arc::new(info.clone()));
+                        }
+                        if !placeholder && let Some(resolved) = &self.identity_resolved {
+                            resolved.store(true, Ordering::Release);
+                        }
+                        self.identity = Some(info.clone());
+                        self.info_generation = self.info_generation.wrapping_add(1);
+                        self.fuse.set_shell_prompt(info.verified_shell);
+                        self.refresh_sensitive();
+                        self.writer
+                            .set_graph_meta(gorca_graph::GraphMeta::from_app_info(
+                                &info,
+                                self.sticky_sensitive(),
+                            ));
+                        // R4-2/R5-1: only a resolved, non-placeholder ordinary identity releases
+                        // the provisional X-5 marks the placeholder window put on mirror
+                        // snapshots. True X-5 matches (refresh above set `sensitive` / the
+                        // latch) keep sticky marks; X-6 and native secrets live in the fused
+                        // entry/record and are untouched.
+                        if was_provisional && !placeholder && !self.sensitive {
+                            let cleared = self.writer.clear_provisional_secret_all();
+                            tracing::debug!(app = ?self.app, cleared, "provisional X-5 released");
+                        }
+                        if let Some(r) = &self.web {
+                            r.lifecycle(&AppLifecycle::Appeared(info.clone()));
+                        }
+                        self.profile = AppProfile::for_app(&info);
+                        self.fuse.set_tables(info.sem_tables);
+                        if let Some(svc) = &self.plugin_service {
+                            let (app, verified) = crate::plugin_port::scope_identity(
+                                &info.app_name,
+                                info.exe.as_ref(),
+                            );
+                            self.fuse.set_plugins(
+                                Arc::clone(svc),
+                                crate::plugin_port::ScopeSpec {
+                                    app,
+                                    url: None,
+                                    engine: 0,
+                                    verified: verified || info.verified_shell,
+                                    doc: false,
+                                    generation: 0,
+                                },
+                            );
+                        }
+                        if let Some(src) = &self.ext {
+                            self.app_ext = src.attach(self.app, &info);
+                        }
+                        if let Some(d) = &self.directory {
+                            d.set_text_unit(self.app, self.profile.text_unit);
+                            d.set_text_insert_slack(self.app, self.profile.text_insert_slack);
+                            d.set_edit_quirks(self.app, self.profile.edit_quirks);
+                            d.set_page_events_settle(self.app, info.page_events_settle_ms);
+                            d.set_pid(self.app, info.pid);
+                            d.set_app_name(self.app, Some(&info.app_name));
+                            d.set_app_exe(self.app, info.exe.as_ref());
+                            d.set_root(self.app, info.root);
+                            d.set_policy(self.app, self.profile.policy);
+                        }
+                        self.driver.set_class(AppClass::from_info(&info));
+                        self.driver.set_dump_complete(info.dump_complete);
+                        self.shell = info.verified_shell;
+                        self.refresh_protection();
+                        self.writer.set_ttl(if info.verified_shell {
+                            SHELL_TTL
+                        } else {
+                            gorca_mirror::DEFAULT_TTL
+                        });
+                        // The policy learns of the app (class and dump eligibility are already
+                        // set, so its context carries the verified identity) before anything is
+                        // focused. Announced again when the identity is verified late: it is told
+                        // again.
+                        if let Some(root) = info.root {
+                            let cx = DriverCx {
+                                now,
+                                health: health_view(&self.health),
+                                mirror: &self.read,
+                                focus: self.focus,
+                            };
+                            self.driver.on_input(
+                                &cx,
+                                &mut self.writer,
+                                FillInput::Appeared { root },
+                            );
+                        }
                     }
                 }
                 Ok(AppControl::Lifecycle(AppLifecycle::Ready)) => {

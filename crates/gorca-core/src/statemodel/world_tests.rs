@@ -404,6 +404,10 @@ impl Sim {
                 self.speak(&s);
                 vec![]
             }
+            ReaderEffect::PreviewVoice { intent, .. } => {
+                self.speak(&intent);
+                vec![]
+            }
             ReaderEffect::Cue(c) => {
                 self.cues.push(c);
                 vec![]
@@ -508,8 +512,10 @@ impl Sim {
             | ReaderEffect::PointerAt(_)
             | ReaderEffect::SpeechCtl(_)
             | ReaderEffect::Config(_)
+            | ReaderEffect::Daemon(_)
             | ReaderEffect::Web(_)
-            | ReaderEffect::Desktop(_) => vec![],
+            | ReaderEffect::Desktop(_)
+            | ReaderEffect::Clipboard(_) => vec![],
         }
     }
 

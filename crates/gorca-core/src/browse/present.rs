@@ -13,15 +13,18 @@
 
 use std::sync::Arc;
 
-use gorca_doc::web::{NodeFlags, NodeView, WebDoc};
+use gorca_doc::web::{Cat, NodeFlags, NodeView, WebDoc};
 use gorca_i18n::MsgId as M;
 use gorca_model::sem::{Select, SemEntry, SemRole};
 use gorca_model::{DocNodeId, NodeKey, Segment, SegmentKind};
 use gorca_present::browse as pb;
 use gorca_present::{
-    Content, Field, FieldKind, PresIr, Reason, RenderOpts, TokenText, render_kinds,
+    Content, Field, FieldKind, PresIr, Reason, RenderOpts, TokenText, render_fields,
 };
 use gorca_speech::{How, VerbalizeOpts, Verbalizer};
+
+use crate::present::position;
+use crate::vact::{VactAvail, node_has_available_vacts};
 use smallvec::SmallVec;
 
 /// Quick navigation speaks at most this many scalars of the target (LP-4).
@@ -36,6 +39,9 @@ pub enum Item {
     /// "link", "heading level 2", "button"...
     Role(String),
     State(&'static str),
+    /// The "clickable" word (`report.clickable`): an item of its own kind, so that the setting
+    /// can drop it without comparing text.
+    Clickable(&'static str),
     Name(String),
     /// Spoken before the focused control (a dialog entered with the focus): placed in front of
     /// the focus utterance by the presenter, not after it.
@@ -48,17 +54,29 @@ pub enum Item {
     /// The description of the node (`aria-describedby`): said after a short pause
     /// (`SegmentKind::Description`).
     Desc(String),
+    /// The item count a list entry says ("list with 5 items"): a role word that
+    /// `report.list_item_count = false` takes back to a plain "list".
+    ListCount(String),
+    /// The position of the list item the line enters ("3 of 30"). Browse mode does not say it
+    /// (ADR-0030 Q-3): `report.position = always` keeps it, any other value strips it.
+    Position(String),
+    /// The "has actions" hint of a node with offered virtual actions (ADR-0028 §2.2). A report
+    /// field: `report.actions_hint` strips it unless `word`.
+    Actions(&'static str),
 }
 
 impl Item {
     pub fn kind(&self) -> SegmentKind {
         match self {
-            Item::Text(_) | Item::Name(_) | Item::Lead(_) | Item::Char(_) | Item::Info(_) => {
-                SegmentKind::Text
-            }
+            Item::Text(_)
+            | Item::Name(_)
+            | Item::Lead(_)
+            | Item::Char(_)
+            | Item::Info(_)
+            | Item::Position(_) => SegmentKind::Text,
             Item::Desc(_) => SegmentKind::Description,
-            Item::Role(_) => SegmentKind::Role,
-            Item::State(_) => SegmentKind::State,
+            Item::Role(_) | Item::ListCount(_) => SegmentKind::Role,
+            Item::State(_) | Item::Clickable(_) | Item::Actions(_) => SegmentKind::State,
         }
     }
 
@@ -70,8 +88,10 @@ impl Item {
             | Item::Lead(t)
             | Item::Char(t)
             | Item::Info(t)
-            | Item::Desc(t) => t,
-            Item::State(s) => s,
+            | Item::Desc(t)
+            | Item::ListCount(t)
+            | Item::Position(t) => t,
+            Item::State(s) | Item::Clickable(s) | Item::Actions(s) => s,
         }
     }
 }
@@ -133,16 +153,196 @@ fn name_field(t: &str) -> Field {
     Field::new(FieldKind::NAME, Content::Text(Arc::from(t)), origin())
 }
 
+/// The "has actions" field of a node with offered virtual actions (ADR-0028 §2.2).
+fn actions_field() -> Field {
+    Field::new(FieldKind::ACTIONS, Content::word(M::VactionsHint), origin())
+}
+
+fn has_visible_vacts(doc: &WebDoc, id: DocNodeId, avail: VactAvail) -> bool {
+    node_has_available_vacts(doc, id, avail)
+}
+
 /// Offset where the node's content starts: after its own line break and the blank breaks of
 /// the blocks that open inside it.
 fn eff_start(doc: &WebDoc, id: DocNodeId) -> Option<u32> {
     super::cursor::content_start(doc, id)
 }
 
+/// A click-handler owner that is announced by nothing else: NVDA says "clickable" for it, once
+/// per run (the outermost owner entered, until text or another announcement breaks the run). A
+/// node announced by its role (a heading, a graphic, a control) or described as a container is
+/// not a bare owner; its own words are the announcement.
+fn bare_click_owner(
+    doc: &WebDoc,
+    id: DocNodeId,
+    v: &NodeView<'_>,
+    pos: Option<&position::PositionLookup<'_>>,
+) -> bool {
+    v.flags.contains(NodeFlags::CLICKABLE)
+        && !announced_node(doc, id, v)
+        && container_fields(doc, id, v, pos).is_none()
+}
+
 /// Is the flat offset `at` inside the node's text?
 fn node_holds(doc: &WebDoc, id: DocNodeId, at: u32) -> bool {
     doc.subtree_text_range(id)
         .is_some_and(|(s, e)| s <= at && at < e)
+}
+
+/// Longest label of an elements-list item read from node text when it has no name.
+const ELEMENT_LABEL_CAP: usize = 256;
+
+fn clean_element_label(text: &str) -> String {
+    let cleaned: String = text.chars().filter(|c| !c.is_control()).collect();
+    let joined = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
+    joined.chars().take(ELEMENT_LABEL_CAP).collect()
+}
+
+fn landmark_kind(role: SemRole) -> Option<M> {
+    const KINDS: [(SemRole, M); 8] = [
+        (SemRole::Banner, M::WebLandmarkBanner),
+        (SemRole::Main, M::WebLandmarkMain),
+        (SemRole::Navigation, M::WebLandmarkNavigation),
+        (SemRole::Search, M::WebLandmarkSearch),
+        (SemRole::Complementary, M::WebLandmarkComplementary),
+        (SemRole::ContentInfo, M::WebLandmarkContentInfo),
+        (SemRole::Form, M::WebLandmarkForm),
+        (SemRole::Region, M::WebLandmarkRegion),
+    ];
+    KINDS.iter().find_map(|&(r, id)| (r == role).then_some(id))
+}
+
+fn landmark_phrase(role: SemRole) -> Option<String> {
+    let kind = landmark_kind(role)?;
+    if matches!(role, SemRole::Region | SemRole::Form) {
+        Some(gorca_i18n::t(kind).to_owned())
+    } else {
+        Some(gorca_i18n::msg!(WebLandmark, kind = gorca_i18n::t(kind)))
+    }
+}
+
+/// The role word of an element-list item: "password field" for a secret field, the landmark
+/// phrase for a landmark, otherwise the native role word (ADR-0034 §2.4, §2.7 S-1).
+fn element_role_text(v: &NodeView<'_>, e: Option<&SemEntry>) -> String {
+    let role = e.map_or(v.role, |e| e.sem.role);
+    if gorca_present::is_secret_role(role) {
+        return gorca_i18n::t(M::ChooserRolePasswordField).to_owned();
+    }
+    if let Some(phrase) = landmark_phrase(role) {
+        return phrase;
+    }
+    let press = e.map_or(gorca_model::sem::Press::NotToggle, |e| e.sem.press);
+    gorca_present::roles::native_role(role, press)
+        .word
+        .map_or_else(String::new, |w| gorca_i18n::t(w).to_owned())
+}
+
+/// Label of an elements-list item (ADR-0034 §2.4): the fused accessible name, else the node's
+/// own or subtree text for text-bearing roles, else its role word. A field's value and the text
+/// or detail of a secret node never become a label.
+pub(crate) fn element_label(doc: &WebDoc, id: DocNodeId) -> Arc<str> {
+    let Some(v) = doc.node(id) else {
+        return Arc::from("");
+    };
+    let e = sem_of(&v);
+    let secret = crate::speakable::node_is_secret(&v) || crate::speakable::secret(doc, id);
+    if let Some(name) = e
+        .and_then(|e| e.name.as_deref())
+        .or(v.name)
+        .map(clean_element_label)
+        .filter(|n| !n.is_empty())
+    {
+        return Arc::from(name);
+    }
+    if !secret {
+        let role = e.map_or(v.role, |e| e.sem.role);
+        if matches!(
+            role,
+            SemRole::Heading | SemRole::Link | SemRole::Button | SemRole::Tab
+        ) {
+            if let Some(t) = v.text.filter(|t| *t != "\u{FFFC}") {
+                let t = clean_element_label(t);
+                if !t.is_empty() {
+                    return Arc::from(t);
+                }
+            }
+            if let Some((start, end)) = doc.subtree_text_range(id) {
+                let end = end.min(start.saturating_add(QUICK_NAV_CAP));
+                let t = clean_element_label(&crate::speakable::text_in(doc, start, end));
+                if !t.is_empty() {
+                    return Arc::from(t);
+                }
+            }
+        }
+    }
+    Arc::from(element_role_text(&v, e))
+}
+
+/// Detail of an elements-list item: table size, landmark kind, author's role description, link
+/// description, else the role word of a control. Never a value and never secret text.
+#[cfg(test)]
+pub(crate) fn element_detail(doc: &WebDoc, id: DocNodeId) -> Option<Arc<str>> {
+    let label = element_label(doc, id);
+    element_detail_with_label(doc, id, &label)
+}
+
+/// [`element_detail`] when the caller already has [`element_label`] for the same node.
+pub(crate) fn element_detail_with_label(
+    doc: &WebDoc,
+    id: DocNodeId,
+    label: &str,
+) -> Option<Arc<str>> {
+    let v = doc.node(id)?;
+    let e = sem_of(&v);
+    let secret = crate::speakable::node_is_secret(&v) || crate::speakable::secret(doc, id);
+    let role = e.map_or(v.role, |e| e.sem.role);
+    if matches!(role, SemRole::Table | SemRole::Grid | SemRole::TreeGrid) {
+        let (rows, cols) = table_dims(doc, id);
+        let (rows, cols) = match e.and_then(|e| e.sem.grid) {
+            Some(g) => (
+                if g.row > 0 { g.row as usize } else { rows },
+                if g.col > 0 { g.col as usize } else { cols },
+            ),
+            None => (rows, cols),
+        };
+        let text = gorca_i18n::msg!(WebTableWith, c = cols, r = rows);
+        return (text != label).then(|| Arc::from(text));
+    }
+    let phrase = if let Some(p) = landmark_phrase(role) {
+        p
+    } else if role == SemRole::Heading {
+        if secret {
+            String::new()
+        } else {
+            e.and_then(|e| e.sem.description())
+                .map(clean_element_label)
+                .unwrap_or_default()
+        }
+    } else {
+        let described = (!secret)
+            .then(|| {
+                e.and_then(|e| e.sem.role_description())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+            })
+            .flatten()
+            .map(clean_element_label)
+            .filter(|s| !s.is_empty());
+        match described {
+            Some(d) => d,
+            None if role == SemRole::Link => (!secret)
+                .then(|| e.and_then(|e| e.sem.description()).map(clean_element_label))
+                .flatten()
+                .unwrap_or_default(),
+            None => element_role_text(&v, e),
+        }
+    };
+    let phrase = phrase.trim();
+    if phrase.is_empty() || phrase == label {
+        None
+    } else {
+        Some(Arc::from(phrase))
+    }
 }
 
 /// Rows and columns of a table node, from the tree (rows are `Row` descendants through at most
@@ -180,7 +380,12 @@ pub fn table_dims(doc: &WebDoc, id: DocNodeId) -> (usize, usize) {
     (rows, cols)
 }
 
-fn facts_of(doc: &WebDoc, id: DocNodeId, e: &SemEntry) -> pb::ContainerFacts {
+fn facts_of(
+    doc: &WebDoc,
+    id: DocNodeId,
+    e: &SemEntry,
+    pos: Option<&position::PositionLookup<'_>>,
+) -> pb::ContainerFacts {
     let role = e.sem.role;
     if matches!(role, SemRole::Table | SemRole::Grid | SemRole::TreeGrid) {
         let (rows, cols) = table_dims(doc, id);
@@ -191,30 +396,37 @@ fn facts_of(doc: &WebDoc, id: DocNodeId, e: &SemEntry) -> pb::ContainerFacts {
         };
     }
     if matches!(role, SemRole::List | SemRole::Listbox) {
+        // The core counts the items of the nearest list (ADR-0030); an extent it cannot vouch for
+        // is no count (an O(1) read of the document index, no scan of the children).
+        let extent = match pos {
+            Some(p) => p.list_extent(doc, id),
+            None => position::web_list_extent(doc, id),
+        };
         return pb::ContainerFacts {
-            list_items: doc
-                .children(id)
-                .filter(|c| {
-                    doc.node(*c)
-                        .and_then(|x| {
-                            sem_of(&x)
-                                .map(|e| matches!(e.sem.role, SemRole::ListItem | SemRole::Option))
-                        })
-                        .unwrap_or(false)
-                })
-                .count(),
+            list_items: extent
+                .and_then(gorca_present::entry_count)
+                .map(|n| n as usize),
             ..pb::ContainerFacts::default()
         };
+    }
+    if role == SemRole::Feed {
+        // RL-3: a feed is suspect, hence OpenEnded: "list", never a count (ADR-0030 section 2.4).
+        return pb::ContainerFacts::default();
     }
     pb::ContainerFacts::default()
 }
 
-fn container_fields(doc: &WebDoc, id: DocNodeId, v: &NodeView<'_>) -> Option<Said> {
+fn container_fields(
+    doc: &WebDoc,
+    id: DocNodeId,
+    v: &NodeView<'_>,
+    pos: Option<&position::PositionLookup<'_>>,
+) -> Option<Said> {
     if within_combobox(doc, id) {
         return None;
     }
     let e = sem_of(v)?;
-    pb::container_fields(e, facts_of(doc, id, e)).map(smallvec::SmallVec::into_vec)
+    pb::container_fields(e, facts_of(doc, id, e, pos)).map(smallvec::SmallVec::into_vec)
 }
 
 /// Is `name` already part of what is said?
@@ -261,6 +473,81 @@ fn authored_name_fields(doc: &WebDoc, id: DocNodeId, v: &NodeView<'_>, out: &mut
     }
     out.push(name_field(name));
     doc.subtree_text_range(id).map_or(0, |(_, e)| e)
+}
+
+/// The name of a text field, said before its role (NVDA: name, role, content, states).
+///
+/// NVDA says it only when no label of the field is visible (`alwaysReportName`).
+fn field_name_lead(doc: &WebDoc, e: &SemEntry, name: Option<&str>, id: DocNodeId) -> Option<Field> {
+    let name = name.map(str::trim).filter(|n| !n.is_empty())?;
+    (pb::leads_with_name(e) && !label_visible(doc, id, name)).then(|| name_field(name))
+}
+
+/// Lower case, letters and digits only: "Email:" and "Email *" are the label "email", and inline
+/// labels that run together in the flat text ("Label A" "Label B") match the joined name.
+fn squash(t: &str) -> String {
+    t.chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+/// Is the label of the field `id` rendered as text right next to it? NVDA asks the label relation
+/// (`getLabelInfo`); the mirror has none, so the nearest thing is an exact match: the text runs
+/// immediately before the field and immediately after it (a run is the text between two controls
+/// or line breaks), up to three each side, joined, are the whole name. Nothing weaker counts: a
+/// word of the name inside some nearby text ("send" in "Send a message", "research" for
+/// "Search") is not its label, and a redundant name beats a missing one.
+fn label_visible(doc: &WebDoc, id: DocNodeId, name: &str) -> bool {
+    let want = squash(name);
+    let Some((s, e)) = doc.subtree_text_range(id) else {
+        return false;
+    };
+    if want.is_empty() {
+        return false;
+    }
+    let total = doc.text_len();
+    let before = crate::speakable::text_in(doc, s.saturating_sub(LABEL_WINDOW), s);
+    let after = crate::speakable::text_in(doc, e, e.saturating_add(LABEL_WINDOW / 2).min(total));
+    let runs = |t: &str| -> Vec<String> {
+        t.split(['\u{FFFC}', '\n'])
+            .map(squash)
+            .filter(|r| !r.is_empty())
+            .collect()
+    };
+    let (before, after) = (runs(&before), runs(&after));
+    // The runs next to the field only: stop at the first control or line break on each side.
+    let near_before = before.len().min(3);
+    let near_after = after.len().min(3);
+    (0..=near_before).any(|i| {
+        (0..=near_after).any(|j| {
+            i + j > 0 && {
+                let mut joined = String::new();
+                before[before.len() - i..]
+                    .iter()
+                    .for_each(|r| joined.push_str(r));
+                after[..j].iter().for_each(|r| joined.push_str(r));
+                joined == want
+            }
+        })
+    })
+}
+
+/// How far from a field its visible label is looked for (characters of the flat text).
+const LABEL_WINDOW: u32 = 200;
+
+/// The roles a control marker stands for (the marker path, not a container's).
+fn marker_role_node(e: &SemEntry) -> bool {
+    pb::leads_with_name(e)
+        || matches!(
+            e.sem.role,
+            SemRole::Img
+                | SemRole::Button
+                | SemRole::Checkbox
+                | SemRole::Radio
+                | SemRole::Switch
+                | SemRole::ProgressBar
+        )
 }
 
 /// The literal text of a field (a name or a text run), `None` for a catalog word.
@@ -310,7 +597,14 @@ fn dedupe_names(fields: &mut Said) {
 
 /// Describe the flat-text range `[a, b)` as a move from the cursor at `from` (BM-3 field diff): a
 /// container or control that already holds `from` was entered earlier and is not announced again.
-fn describe_from_fields(doc: &WebDoc, a: u32, b: u32, from: Option<u32>) -> Said {
+fn describe_from_fields(
+    doc: &WebDoc,
+    a: u32,
+    b: u32,
+    from: Option<u32>,
+    pos: Option<&position::PositionLookup<'_>>,
+    avail: VactAvail,
+) -> Said {
     let mut out: Said = Vec::new();
     let total = doc.text_len();
     let b = b.min(total).min(a.saturating_add(LINE_CAP));
@@ -324,6 +618,11 @@ fn describe_from_fields(doc: &WebDoc, a: u32, b: u32, from: Option<u32>) -> Said
         out.extend(leaving_fields(doc, f, a));
     }
     let mut skip_to: u32 = 0;
+    // NVDA's run of clickables: the outermost owner entered says "clickable"; text ends the run.
+    let mut in_click = false;
+    // The list item this description enters first: its position closes the description.
+    let mut pos_item: Option<DocNodeId> = None;
+    let mut pre_item = false;
     let mut chain: Vec<DocNodeId> = Vec::new();
     let mut cur = doc.parent(n0);
     while let Some(p) = cur {
@@ -338,12 +637,27 @@ fn describe_from_fields(doc: &WebDoc, a: u32, b: u32, from: Option<u32>) -> Said
         {
             continue;
         }
+        // The ancestors come outermost first: the innermost entered item wins (a line that starts
+        // a nested list reads the nested list's position).
+        if v.cats.intersects(Cat::LIST_ITEM) {
+            pos_item = Some(id);
+        }
+        if v.flags.contains(NodeFlags::CLICKABLE) {
+            if !in_click && bare_click_owner(doc, id, &v, pos) {
+                out.push(pb::clickable_field());
+            }
+            in_click = true;
+        }
         if announced_node(doc, id, &v) {
             if let Some(e) = sem_of(&v) {
+                out.extend(field_name_lead(doc, e, v.name, id));
                 out.extend(pb::enter_fields(e));
+                if has_visible_vacts(doc, id, avail) {
+                    out.push(actions_field());
+                }
             }
             skip_to = skip_to.max(authored_name_fields(doc, id, &v, &mut out));
-        } else if let Some(items) = container_fields(doc, id, &v) {
+        } else if let Some(items) = container_fields(doc, id, &v, pos) {
             out.extend(items);
         }
     }
@@ -359,9 +673,24 @@ fn describe_from_fields(doc: &WebDoc, a: u32, b: u32, from: Option<u32>) -> Said
         }
         let entered = if first { eff == a } else { eff >= a };
         let is_marker = v.text == Some("\u{FFFC}");
+        // A node of the range is deeper than every ancestor above: the first one wins over them.
+        if entered && !pre_item && v.cats.intersects(Cat::LIST_ITEM) {
+            pos_item = Some(id);
+            pre_item = true;
+        }
+        if entered && !hidden && !is_marker && v.flags.contains(NodeFlags::CLICKABLE) {
+            if !in_click && bare_click_owner(doc, id, &v, pos) {
+                out.push(pb::clickable_field());
+            }
+            in_click = true;
+        }
         if entered && announced_node(doc, id, &v) && !hidden && !is_marker {
             if let Some(e) = sem_of(&v) {
+                out.extend(field_name_lead(doc, e, v.name, id));
                 out.extend(pb::enter_fields(e));
+                if has_visible_vacts(doc, id, avail) {
+                    out.push(actions_field());
+                }
             }
             skip_to = skip_to.max(authored_name_fields(doc, id, &v, &mut out));
         }
@@ -377,7 +706,15 @@ fn describe_from_fields(doc: &WebDoc, a: u32, b: u32, from: Option<u32>) -> Said
                         // The word leads the whole description.
                         out.insert(0, u);
                     }
-                    out.extend(pb::marker_fields(e));
+                    // A named empty container keeps its type word ("search landmark", "region").
+                    match container_fields(doc, id, &v, pos) {
+                        Some(items) if !marker_role_node(e) => out.extend(items),
+                        _ => {
+                            let named_by = v.name.map(str::trim).filter(|n| !n.is_empty());
+                            let seen = named_by.is_some_and(|n| label_visible(doc, id, n));
+                            out.extend(pb::marker_fields(e, seen));
+                        }
+                    }
                 }
             } else {
                 let t = crate::speakable::text_in(doc, lo, hi);
@@ -385,12 +722,24 @@ fn describe_from_fields(doc: &WebDoc, a: u32, b: u32, from: Option<u32>) -> Said
                 // The text under a secret field is never read, by line or by say-all.
                 if !t.is_empty() && !crate::speakable::secret(doc, id) {
                     out.push(text_run(t));
+                    in_click = false;
                 }
             }
         }
         off += own;
     }
     dedupe_names(&mut out);
+    // Last field (ADR-0030 section 2.5); `report_items` strips it unless `report.position` is
+    // `always`.
+    if let Some(f) = pos_item
+        .and_then(|id| match pos {
+            Some(p) => p.item_answer(doc, id),
+            None => position::web_item_answer(doc, id),
+        })
+        .and_then(|a| a.field())
+    {
+        out.push(f);
+    }
     out
 }
 
@@ -412,7 +761,13 @@ fn selected_value(doc: &WebDoc, id: DocNodeId) -> Option<String> {
     None
 }
 
-fn describe_node_from_fields(doc: &WebDoc, id: DocNodeId, from: Option<u32>) -> Said {
+fn describe_node_from_fields(
+    doc: &WebDoc,
+    id: DocNodeId,
+    from: Option<u32>,
+    pos: Option<&position::PositionLookup<'_>>,
+    avail: VactAvail,
+) -> Said {
     let Some(v) = doc.node(id) else {
         return Vec::new();
     };
@@ -423,21 +778,21 @@ fn describe_node_from_fields(doc: &WebDoc, id: DocNodeId, from: Option<u32>) -> 
         return Vec::new();
     };
     let entry = sem_of(&v);
-    let container = container_fields(doc, id, &v).is_some();
+    let container = container_fields(doc, id, &v, pos).is_some();
     let mut b = end.min(a + QUICK_NAV_CAP);
     if container {
         let (_, line_end) = doc.line_range(a);
         b = b.min(line_end.max(a));
     }
     let mut items = if a < b {
-        describe_from_fields(doc, a, b, from)
+        describe_from_fields(doc, a, b, from, pos, avail)
     } else {
         Vec::new()
     };
     if container
         && !from.is_some_and(|f| node_holds(doc, id, f))
         && !items.iter().any(|i| i.kind == FieldKind::ROLE)
-        && let Some(mut head) = container_fields(doc, id, &v)
+        && let Some(mut head) = container_fields(doc, id, &v, pos)
     {
         head.append(&mut items);
         items = head;
@@ -453,6 +808,9 @@ fn describe_node_from_fields(doc: &WebDoc, id: DocNodeId, from: Option<u32>) -> 
         && let Some(e) = entry
     {
         let mut pre: Said = pb::enter_fields(e).into_vec();
+        if has_visible_vacts(doc, id, avail) {
+            pre.push(actions_field());
+        }
         pre.append(&mut items);
         items = pre;
     }
@@ -530,21 +888,81 @@ pub fn items_of(fields: Said, reason: Reason) -> Vec<Item> {
         lang: gorca_i18n::language(),
         ..RenderOpts::default()
     };
-    render_kinds(&ir, opts)
+    render_fields(&ir, opts)
         .into_iter()
-        .map(|(kind, tok)| {
+        .map(|(at, tok)| {
+            let field = &ir.fields[at];
             let text = tok.text.as_str().to_owned();
-            match kind {
+            match field.kind {
                 FieldKind::NAME => Item::Name(text),
+                FieldKind::ROLE if field.content.msg_key() == Some("web-list-with") => {
+                    Item::ListCount(text)
+                }
                 FieldKind::ROLE => Item::Role(text),
                 // A state is always a catalog word.
-                FieldKind::STATE => Item::State(match tok.text {
-                    TokenText::Static(w) => w,
-                    TokenText::Shared(_) | TokenText::Owned(_) => "",
-                }),
+                FieldKind::STATE => {
+                    let word = match tok.text {
+                        TokenText::Static(w) => w,
+                        TokenText::Shared(_) | TokenText::Owned(_) => "",
+                    };
+                    if field.origin.row == pb::ROW_BROWSE_CLICKABLE {
+                        Item::Clickable(word)
+                    } else {
+                        Item::State(word)
+                    }
+                }
                 FieldKind::LEVEL | FieldKind::ERROR_TEXT => Item::Info(text),
                 FieldKind::DESCRIPTION => Item::Desc(text),
+                FieldKind::POSITION => Item::Position(text),
+                FieldKind::ACTIONS => {
+                    let word = match tok.text {
+                        TokenText::Static(w) => w,
+                        TokenText::Shared(_) | TokenText::Owned(_) => "",
+                    };
+                    Item::Actions(word)
+                }
                 _ => Item::Text(text),
+            }
+        })
+        .collect()
+}
+
+/// `report.clickable = false`: the items without the "clickable" word.
+pub fn without_clickable(items: &[Item]) -> Vec<Item> {
+    items
+        .iter()
+        .filter(|i| !matches!(i, Item::Clickable(_)))
+        .cloned()
+        .collect()
+}
+
+/// `report.actions_hint` is not `word`: the hint Field stays out of browse lines.
+pub fn without_actions(items: &[Item]) -> Vec<Item> {
+    items
+        .iter()
+        .filter(|i| !matches!(i, Item::Actions(_)))
+        .cloned()
+        .collect()
+}
+
+/// `report.position` is not `always`: browse mode does not say the position (ADR-0030 Q-3).
+pub fn without_position(items: &[Item]) -> Vec<Item> {
+    items
+        .iter()
+        .filter(|i| !matches!(i, Item::Position(_)))
+        .cloned()
+        .collect()
+}
+
+/// `report.list_item_count = false`: a list entry is just "list".
+pub fn without_list_count(items: &[Item]) -> Vec<Item> {
+    items
+        .iter()
+        .map(|i| {
+            if matches!(i, Item::ListCount(_)) {
+                Item::Role(gorca_i18n::t(gorca_i18n::MsgId::RoleList).to_owned())
+            } else {
+                i.clone()
             }
         })
         .collect()
@@ -559,36 +977,107 @@ pub fn strip_pause(u: &mut gorca_model::Utterance) {
     }
 }
 
+#[cfg(test)]
 /// The items of the range `[a, b)` as a move from the cursor at `from` (BM-3 field diff).
 pub fn describe_from(doc: &WebDoc, a: u32, b: u32, from: Option<u32>) -> Vec<Item> {
+    describe_from_with(doc, a, b, from, None, VactAvail::all())
+}
+
+/// The items of the flat range `[a, b)` as review composes them (ADR-0035 2.2, 2.3): the same
+/// fused doc semantics as browse, with `Reason::Review` and no reader-only position memo or
+/// virtual actions. A Document review line and its zones are built from this; secret text is
+/// never read.
+pub(crate) fn review_from(doc: &WebDoc, a: u32, b: u32) -> Vec<Item> {
     items_of(
-        describe_from_fields(doc, a, b, from),
+        describe_from_fields(doc, a, b, None, None, VactAvail::default()),
+        Reason::Review,
+    )
+}
+
+/// [`review_from`] for one node: its own line description with its role announced first (quick
+/// navigation and Document object review).
+pub(crate) fn review_node_from(doc: &WebDoc, id: DocNodeId) -> Vec<Item> {
+    items_of(
+        describe_node_from_fields(doc, id, None, None, VactAvail::default()),
+        Reason::Review,
+    )
+}
+
+/// [`describe_from`] with the Reader's position memo (per-list verdict cache and RL-4 memory).
+pub(crate) fn describe_from_with(
+    doc: &WebDoc,
+    a: u32,
+    b: u32,
+    from: Option<u32>,
+    pos: Option<&position::PositionLookup<'_>>,
+    avail: VactAvail,
+) -> Vec<Item> {
+    items_of(
+        describe_from_fields(doc, a, b, from, pos, avail),
         Reason::BrowseLine {
             entered: from.is_none(),
         },
     )
 }
 
+#[cfg(test)]
 /// Describe the flat-text range `[a, b)`.
 pub fn describe(doc: &WebDoc, a: u32, b: u32) -> Vec<Item> {
     describe_from(doc, a, b, None)
 }
 
+/// [`describe`] with the Reader's position memo.
+pub(crate) fn describe_with(
+    doc: &WebDoc,
+    a: u32,
+    b: u32,
+    pos: Option<&position::PositionLookup<'_>>,
+    avail: VactAvail,
+) -> Vec<Item> {
+    describe_from_with(doc, a, b, None, pos, avail)
+}
+
+#[cfg(test)]
 /// [`describe_node`] for a move from the cursor at `from`: containers the cursor is already in
 /// are not announced again.
 pub fn describe_node_from(doc: &WebDoc, id: DocNodeId, from: Option<u32>) -> Vec<Item> {
-    items_of(describe_node_from_fields(doc, id, from), Reason::QuickNav)
+    describe_node_from_with(doc, id, from, None, VactAvail::all())
 }
 
+/// [`describe_node_from`] with the Reader's position memo.
+pub(crate) fn describe_node_from_with(
+    doc: &WebDoc,
+    id: DocNodeId,
+    from: Option<u32>,
+    pos: Option<&position::PositionLookup<'_>>,
+    avail: VactAvail,
+) -> Vec<Item> {
+    items_of(
+        describe_node_from_fields(doc, id, from, pos, avail),
+        Reason::QuickNav,
+    )
+}
+
+#[cfg(test)]
 /// The items for a quick-nav target: its own text range with its role announced first (LP-4).
 pub fn describe_node(doc: &WebDoc, id: DocNodeId) -> Vec<Item> {
     describe_node_from(doc, id, None)
 }
 
+/// [`describe_node`] with the Reader's position memo.
+pub(crate) fn describe_node_with(
+    doc: &WebDoc,
+    id: DocNodeId,
+    pos: Option<&position::PositionLookup<'_>>,
+    avail: VactAvail,
+) -> Vec<Item> {
+    describe_node_from_with(doc, id, None, pos, avail)
+}
+
 /// Group items into utterance segments. Text is verbalised with the punctuation level and the
 /// symbol table of `o` (a character read alone is always named), so web content speaks its
 /// symbols like any other text (VB-1/VB-2).
-pub fn segments(items: &[Item], o: VerbalizeOpts) -> SmallVec<[Segment; 4]> {
+pub fn segments(items: &[Item], o: &VerbalizeOpts) -> SmallVec<[Segment; 4]> {
     let v = Verbalizer;
     items
         .iter()
@@ -599,13 +1088,19 @@ pub fn segments(items: &[Item], o: VerbalizeOpts) -> SmallVec<[Segment; 4]> {
                 return None;
             }
             let text = match i {
-                Item::Char(_) => v.unit(t, How::Char, &o),
+                Item::Char(_) => v.unit(t, How::Char, o),
                 Item::Text(_) | Item::Name(_) | Item::Lead(_) | Item::Info(_) => {
-                    v.unit(t, How::Text, &o)
+                    v.unit(t, How::Text, o)
                 }
                 // A description keeps its own kind and is symbol-processed once, by
                 // `Reader::symbolize` at the speech sink (which handles that kind too).
-                Item::Role(_) | Item::State(_) | Item::Desc(_) => t.to_owned(),
+                Item::Role(_)
+                | Item::ListCount(_)
+                | Item::State(_)
+                | Item::Clickable(_)
+                | Item::Actions(_)
+                | Item::Desc(_)
+                | Item::Position(_) => t.to_owned(),
             };
             // A capital read alone gets the capital pitch (`speech.caps = "pitch"`).
             let capital = matches!(i, Item::Char(_))
@@ -813,14 +1308,55 @@ mod tests {
         let m = d.first_of(gorca_doc::web::Cat::LANDMARK).unwrap();
         let s = super::super::cursor::content_start(&d, m).unwrap();
         let (_, e) = d.line_range(s);
+        // Browse mode does not say the position by default: `report_items` strips it.
         assert_eq!(
-            say(&describe(&d, s, e)),
+            say(&without_position(&describe(&d, s, e))),
             "Main content main landmark list with 2 items One"
         );
-        // The second item enters nothing.
+        assert_eq!(
+            say(&describe(&d, s, e)),
+            "Main content main landmark list with 2 items One 1 of 2"
+        );
+        // The second item enters nothing but itself.
         let (_, e1) = d.line_range(s);
         let (s2, e2) = d.line_range(e1 + 1);
-        assert_eq!(say(&describe(&d, s2, e2)), "Two");
+        assert_eq!(say(&without_position(&describe(&d, s2, e2))), "Two");
+        assert_eq!(say(&describe(&d, s2, e2)), "Two 2 of 2");
+    }
+
+    #[test]
+    fn a_line_that_starts_a_nested_list_reads_the_nested_items_position() {
+        // ul > [li Alpha, li > ul > [li Sub one, li Sub two], li Beta]; with `always` the line of
+        // "Sub one" says the nested list's "1 of 2", not the outer item's "2 of 3" (ADR-0030).
+        let mut d = WebDoc::new(7);
+        let blk = NodeFlags::BLOCK | NodeFlags::BREAK_BEFORE;
+        let txt = |t: &str| SubtreeSpec::leaf(leaf(Role::StaticText).text(t));
+        let li =
+            |t: &str| SubtreeSpec::with_children(leaf(Role::ListItem).flags(blk), vec![txt(t)]);
+        let inner = SubtreeSpec::with_children(
+            leaf(Role::List).flags(blk),
+            vec![li("Sub one"), li("Sub two")],
+        );
+        let holder = SubtreeSpec::with_children(leaf(Role::ListItem).flags(blk), vec![inner]);
+        let outer = SubtreeSpec::with_children(
+            leaf(Role::List).flags(blk),
+            vec![li("Alpha"), holder, li("Beta")],
+        );
+        let root = SubtreeSpec::with_children(leaf(Role::DocumentWeb), vec![outer]);
+        assert!(
+            d.apply(&DocOp::InsertSubtree {
+                parent: None,
+                before: None,
+                subtree: Arc::new(fuse_spec(root)),
+            })
+            .is_ok()
+        );
+        let said = (0..12)
+            .filter_map(|k| d.line_start(k))
+            .map(|s| say(&describe(&d, s, d.line_range(s).1)))
+            .find(|t| t.contains("Sub one"))
+            .unwrap_or_default();
+        assert!(said.ends_with("Sub one 1 of 2"), "{said}");
     }
 
     #[test]
@@ -828,12 +1364,12 @@ mod tests {
         let d = containers();
         let l = d.first_of(gorca_doc::web::Cat::LIST).unwrap();
         assert_eq!(
-            say(&describe_node(&d, l)),
+            say(&without_position(&describe_node(&d, l))),
             "Main content main landmark list with 2 items One"
         );
         let m = d.first_of(gorca_doc::web::Cat::LANDMARK).unwrap();
         assert_eq!(
-            say(&describe_node(&d, m)),
+            say(&without_position(&describe_node(&d, m))),
             "Main content main landmark list with 2 items One"
         );
         let t = d.first_of(gorca_doc::web::Cat::TABLE).unwrap();
@@ -883,6 +1419,166 @@ mod tests {
 
     fn txt(t: &str) -> SubtreeSpec {
         SubtreeSpec::leaf(leaf(Role::StaticText).text(t))
+    }
+
+    /// A node that is only its name (a chat message, an article) presents the name as its content,
+    /// at any role; a named link that has text is not read twice.
+    #[test]
+    fn a_named_node_without_content_presents_its_name() {
+        let item = |role: Role, name: &str| {
+            SubtreeSpec::leaf(
+                aria_node(role, StateSet::ENABLED, &[], None)
+                    .name(name)
+                    .flags(blk())
+                    .text("\u{FFFC}"),
+            )
+        };
+        let d = doc_of(vec![
+            item(Role::ListItem, "Alice, 10:42, hello"),
+            item(Role::Panel, "Bob, 10:43, hi"),
+        ]);
+        assert!(
+            line_of(&d, 1).contains("Alice, 10:42, hello"),
+            "{}",
+            line_of(&d, 1)
+        );
+        assert!(
+            line_of(&d, 2).contains("Bob, 10:43, hi"),
+            "{}",
+            line_of(&d, 2)
+        );
+        // A link with a name and the same text says it once.
+        let link = SubtreeSpec::with_children(
+            aria_node(
+                Role::Link,
+                StateSet::ENABLED,
+                &[(web_attrs::EXPLICIT_NAME, "true"), (web_attrs::TAG, "a")],
+                None,
+            )
+            .name("Reply")
+            .flags(blk()),
+            vec![txt("Reply")],
+        );
+        let d = doc_of(vec![link]);
+        assert_eq!(
+            line_of(&d, 1).matches("Reply").count(),
+            1,
+            "{}",
+            line_of(&d, 1)
+        );
+    }
+
+    /// A named empty landmark keeps its type word, a group its role word.
+    #[test]
+    fn a_named_empty_container_keeps_its_type_word() {
+        let lm = SubtreeSpec::leaf(
+            hinted(
+                named(Role::Landmark, "Find"),
+                StateSet::empty(),
+                &[(web_attrs::TAG, "div"), (web_attrs::XML_ROLES, "search")],
+                None,
+            )
+            .flags(blk())
+            .text("\u{FFFC}"),
+        );
+        let d = doc_of(vec![lm]);
+        assert_eq!(line_of(&d, 1), "Find search landmark");
+    }
+
+    /// R2 review probe: unrelated nearby text that merely contains the field name as a
+    /// substring ("research" holds "search", "New messages" holds "message") is not a label.
+    #[test]
+    fn review_r2_probe_substring_text_is_not_a_visible_label() {
+        let attrs = [(web_attrs::TAG, "input")];
+        let field = |name: &str| {
+            SubtreeSpec::leaf(
+                aria_node(
+                    Role::TextEntry,
+                    StateSet::ENABLED | StateSet::EDITABLE,
+                    &attrs,
+                    None,
+                )
+                .name(name)
+                .text("\u{FFFC}"),
+            )
+        };
+        let d = doc_of(vec![
+            SubtreeSpec::with_children(
+                leaf(Role::Paragraph).flags(blk()),
+                vec![txt("Read the research notes first.")],
+            ),
+            SubtreeSpec::with_children(leaf(Role::Paragraph).flags(blk()), vec![field("Search")]),
+            SubtreeSpec::with_children(
+                leaf(Role::Paragraph).flags(blk()),
+                vec![txt("3 new messages")],
+            ),
+            SubtreeSpec::with_children(leaf(Role::Paragraph).flags(blk()), vec![field("Message")]),
+        ]);
+        assert_eq!(line_of(&d, 2), "Search edit blank");
+        assert_eq!(line_of(&d, 4), "Message edit blank");
+    }
+
+    /// A field says its name on the line only when its label is not visible next to it: a label
+    /// split over several runs is the same text.
+    #[test]
+    fn a_visible_multi_run_label_is_not_said_twice() {
+        let attrs = [(web_attrs::TAG, "input")];
+        let field = |name: &str| {
+            SubtreeSpec::leaf(
+                aria_node(
+                    Role::TextEntry,
+                    StateSet::ENABLED | StateSet::EDITABLE,
+                    &attrs,
+                    None,
+                )
+                .name(name)
+                .text("\u{FFFC}"),
+            )
+        };
+        let d = doc_of(vec![
+            SubtreeSpec::with_children(
+                leaf(Role::Paragraph).flags(blk()),
+                vec![txt("Email "), txt("address"), field("Email address")],
+            ),
+            SubtreeSpec::with_children(
+                leaf(Role::Paragraph).flags(blk()),
+                vec![field("Search words")],
+            ),
+        ]);
+        assert_eq!(line_of(&d, 1), "Email address edit blank");
+        assert_eq!(line_of(&d, 2), "Search words edit blank");
+    }
+
+    /// NVDA's field line: name, role, content, states.
+    #[test]
+    fn a_text_field_line_leads_with_its_name() {
+        let attrs = [(web_attrs::TAG, "input")];
+        let empty = SubtreeSpec::leaf(
+            aria_node(
+                Role::TextEntry,
+                StateSet::ENABLED | StateSet::EDITABLE,
+                &attrs,
+                None,
+            )
+            .name("Subject")
+            .flags(blk())
+            .text("\u{FFFC}"),
+        );
+        let d = doc_of(vec![empty]);
+        assert_eq!(line_of(&d, 1), "Subject edit blank");
+        let filled = SubtreeSpec::with_children(
+            aria_node(
+                Role::TextEntry,
+                StateSet::ENABLED | StateSet::EDITABLE,
+                &attrs,
+                None,
+            )
+            .name("Subject")
+            .flags(blk()),
+            vec![txt("hello")],
+        );
+        let d = doc_of(vec![filled]);
+        assert_eq!(line_of(&d, 1), "Subject edit hello");
     }
 
     #[test]
@@ -1037,13 +1733,13 @@ mod tests {
             "Email address edit required invalid entry blank Enter an address like name@example.com At least six characters"
         );
         // The description carries the pause; the rest is plain.
-        let segs = segments(&items, test_opts());
+        let segs = segments(&items, &test_opts());
         let last = segs.last().unwrap();
         assert_eq!(last.kind, SegmentKind::Description, "{:?}", last.text);
-        // A line (arrow keys) says the error but not the description.
+        // A line (arrow keys) says the name and the error but not the description.
         assert_eq!(
             line_of(&d, 1),
-            "edit required invalid entry blank Enter an address like name@example.com"
+            "Email address edit required invalid entry blank Enter an address like name@example.com"
         );
     }
 
@@ -1132,24 +1828,26 @@ mod tests {
         VerbalizeOpts {
             punct: Punct::Some,
             caps: Caps::PITCH,
-            lang: Lang::En,
+            lang: Lang::En.into(),
+            text: None,
         }
     }
 
     #[test]
     fn web_text_is_spoken_with_the_symbol_names_of_the_language_and_level() {
         use gorca_speech::{Caps, Lang, Punct};
-        let o = |punct, lang| VerbalizeOpts {
+        let o = |punct, lang: Lang| VerbalizeOpts {
             punct,
             caps: Caps::PITCH,
-            lang,
+            lang: lang.into(),
+            text: None,
         };
         let items = [
             Item::Role("link".to_owned()),
             Item::Text("Цена: 5 ₽ (скидка)!".to_owned()),
         ];
         let said = |o| {
-            segments(&items, o)
+            segments(&items, &o)
                 .iter()
                 .map(|s| s.text.to_string())
                 .collect::<Vec<_>>()
@@ -1163,7 +1861,7 @@ mod tests {
         // A character read alone is named at any level, in the language.
         let c = [Item::Char("(".to_owned())];
         assert_eq!(
-            segments(&c, o(Punct::None, Lang::Ru))[0].text.as_ref(),
+            segments(&c, &o(Punct::None, Lang::Ru))[0].text.as_ref(),
             "левая круглая"
         );
     }
@@ -1264,7 +1962,7 @@ mod tests {
             let d = doc_of(vec![p]);
             let s = d.line_start(1).unwrap();
             let (_, e) = d.line_range(s);
-            let segs = segments(&describe(&d, s, e), test_opts());
+            let segs = segments(&describe(&d, s, e), &test_opts());
             let mut u = gorca_model::Utterance {
                 id: gorca_model::UttId(1),
                 segments: segs,

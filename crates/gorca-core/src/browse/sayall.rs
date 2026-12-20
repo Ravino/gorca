@@ -97,18 +97,27 @@ impl Reader {
         id: UttId,
         epoch: Epoch,
     ) -> Option<Utterance> {
-        let h = self.web.as_ref()?.docs.get(doc)?;
+        let b = self.web.as_ref()?;
+        let h = b.docs.get(doc)?;
+        let pos = crate::present::position::PositionLookup {
+            memo: &self.pos_memo,
+            doc,
+            origin: b.doc_sites.get(&doc).map(|s| s.origin.as_ref()),
+        };
+        let avail = self.vact_avail();
         let items = h
             .read
-            .with(|d| present::describe(d, range.start, range.end));
+            .with(|d| present::describe_with(d, range.start, range.end, Some(&pos), avail));
         if items.is_empty() {
             return None;
         }
         let mut u = message("", id, epoch);
         u.prio = Prio::Text;
         u.segments.clear();
-        u.segments
-            .extend(present::segments(&items, self.verbalize_opts()));
+        u.segments.extend(present::segments(
+            &self.report_items(&items),
+            &self.verbalize_opts(),
+        ));
         Some(u)
     }
 

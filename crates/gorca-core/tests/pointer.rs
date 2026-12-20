@@ -18,7 +18,7 @@ use gorca_input_api::{KeyClass, KeyEvent, KeyIntent, Modifiers, PressKind};
 use gorca_model::{Epoch, Utterance};
 use gorca_output_api::{
     Button, ButtonAct, ClickOpts, OutcomeKind, PointTarget, PointerAvail, PointerError,
-    PointerOutcome, PointerPos, PointerSink,
+    PointerOutcome, PointerPos, PointerSink, PointerWindow, WindowInfo,
 };
 use gorca_rt::{BoxFuture, CancellationToken, Deadline, watch};
 
@@ -50,6 +50,7 @@ struct Mock {
     calls: Mutex<Vec<String>>,
     held: Mutex<u32>,
     stall: AtomicBool,
+    pointer_window: Mutex<Option<PointerWindow>>,
 }
 
 impl Mock {
@@ -60,6 +61,7 @@ impl Mock {
             calls: Mutex::new(Vec::new()),
             held: Mutex::new(0),
             stall: AtomicBool::new(false),
+            pointer_window: Mutex::new(None),
         })
     }
 
@@ -166,6 +168,20 @@ impl PointerSink for Mock {
                 wy: 0.0,
                 monitor: 0,
             })
+        })
+    }
+
+    fn pointer_window(&self, d: Deadline) -> BoxFuture<'_, Result<PointerWindow, PointerError>> {
+        Box::pin(async move {
+            let ahead = d.remaining(Instant::now());
+            self.calls.lock().unwrap().push(format!(
+                "pointer_window deadline<=260ms:{}",
+                ahead <= Duration::from_millis(260)
+            ));
+            match self.pointer_window.lock().unwrap().clone() {
+                Some(w) => Ok(w),
+                None => Err(PointerError::NoLocation),
+            }
         })
     }
 
@@ -323,6 +339,71 @@ async fn say_position_uses_the_sink() {
     r.stop().await;
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn review_to_pointer_asks_the_sink_for_the_window_and_says_no_location_without_a_match() {
+    let mut r = rig(PointerAvail::Ready { version: 2 });
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    r.press(CoreCmd::MouseReviewToPointer, 1).await;
+    assert!(r.wait_text("No location", 3).await.is_some());
+    assert_eq!(r.mock.calls(), ["pointer_window deadline<=260ms:true"]);
+    // A window row whose process belongs to no app still says no location and injects nothing.
+    *r.mock.pointer_window.lock().unwrap() = Some(PointerWindow {
+        pos: PointerPos {
+            x: 100.0,
+            y: 200.0,
+            window: 9,
+            wx: 5.0,
+            wy: 6.0,
+            monitor: 0,
+        },
+        window: Some(WindowInfo {
+            id: 9,
+            pid: 424_242,
+            title: Arc::from("T"),
+            wayland: true,
+            frame: (0, 0, 300, 300),
+            buffer: (0, 0, 300, 300),
+            monitor: 0,
+            focused: true,
+            minimized: false,
+            visible: true,
+            scale: 1.0,
+            x_scale: 1.0,
+        }),
+    });
+    let before = r
+        .speech
+        .spoken
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(_, t)| t == "No location")
+        .count();
+    r.press(CoreCmd::MouseReviewToPointer, 1).await;
+    let deadline = Instant::now() + Duration::from_secs(3);
+    let mut count = before;
+    while count <= before && Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+        count = r
+            .speech
+            .spoken
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(_, t)| t == "No location")
+            .count();
+    }
+    assert_eq!(count, before + 1);
+    assert_eq!(r.mock.calls().len(), 2);
+    assert!(
+        r.mock
+            .calls()
+            .iter()
+            .all(|c| c.starts_with("pointer_window"))
+    );
+    r.stop().await;
+}
+
 // ---- route to review through a real app actor: Reader -> Locate in the app -> sink ------------------------
 
 use gorca_connector_api::{Connector, ConnectorCtx};
@@ -445,6 +526,54 @@ async fn a_right_item_click_without_a_menu_action_falls_back_to_the_pointer() {
     assert_eq!(
         r.mock.calls(),
         ["click_at scripted 3 7 Right covered=Refuse"]
+    );
+    r.stop().await;
+    let _ = connector.await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_item_out_of_view_is_scrolled_in_once_and_then_clicked_with_the_pointer() {
+    // The branch the browse fallback shares (`PointerAtReq` with a node that has no location):
+    // locate fails, the node is scrolled into view, it is located again and clicked.
+    let speech = Arc::new(Recording::default());
+    let mock = Mock::new(PointerAvail::Ready { version: 2 });
+    let mut core = Core::new(CoreConfig::default())
+        .with_speech(Arc::clone(&speech) as Arc<dyn SpeechOut>)
+        .with_pointer(Arc::clone(&mock) as Arc<dyn PointerSink>);
+    let registry = core.connector_registrar(ConnectorId(1));
+    let senders = core.reader_senders();
+    let shutdown = CancellationToken::new();
+    let core = tokio::spawn(core.run(shutdown.clone()));
+    let apps = vec![ScriptedApp {
+        scope: "app".to_owned(),
+        nodes: vec![(3, ScriptedNode::new(Role::Button, "OK").offscreen())],
+    }];
+    let (conn, handle) = ScriptedConnector::new(apps);
+    let ctx = ConnectorCtx {
+        id: ConnectorId(1),
+        registry,
+        shutdown: shutdown.clone(),
+        clock: Clock::System,
+    };
+    let connector = tokio::spawn(Box::new(conn).run(ctx));
+    handle.wait_app("app").await;
+    handle.focus("app", 3);
+    let mut r = Rig {
+        speech,
+        mock,
+        senders,
+        shutdown,
+        core,
+        epoch: 0,
+    };
+    assert!(r.wait_text("OK button", 5).await.is_some());
+    tokio::time::sleep(Duration::from_millis(80)).await;
+    r.press(CoreCmd::MouseRightClickItem, 1).await;
+    assert!(r.wait_text("Right click", 5).await.is_some());
+    assert_eq!(
+        r.mock.calls(),
+        ["click_at scripted 3 7 Right covered=Refuse"],
+        "scrolled in, located again, clicked once"
     );
     r.stop().await;
     let _ = connector.await;
