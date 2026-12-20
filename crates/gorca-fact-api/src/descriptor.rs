@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use gorca_model::fact::AnchorKey;
-use gorca_model::sem::SourceClass;
+use gorca_model::sem::{SourceClass, TrustTier};
 
 /// A set of anchor kinds a source declares it will use.
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
@@ -78,4 +78,15 @@ pub enum PeerProof {
 pub struct StableIdentity {
     pub name: Arc<str>,
     pub peer: PeerProof,
+    /// Trust tier verified by the core for this peer (part of the grant check in `attach`).
+    pub tier: TrustTier,
+}
+
+impl StableIdentity {
+    /// The same verified peer at another verified tier (tests, fixtures).
+    #[must_use]
+    pub fn with_tier(mut self, tier: TrustTier) -> StableIdentity {
+        self.tier = tier;
+        self
+    }
 }
