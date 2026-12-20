@@ -11,22 +11,31 @@
 //! * [`slot`] - strike / backoff / disable state machine;
 //! * [`instance`], [`host`], [`view`], [`limits`] - engine, imports, snapshot reads, budgets;
 //! * [`cache`], [`mac`] - the MAC-verified `.cwasm` cache and keyed primitives;
-//! * [`package`], [`trust`], [`handles`] - packages, tiers, permissions, system scopes, handles.
+//! * [`layout`], [`package`], [`trust`], [`handles`] - the closed package layout and digest, manifest v2, tiers, permissions, system scopes, handles;
+//! * [`fact_grant`] - the bridge from a plugin package's tier and `contribute-facts` permission to an ADR-0024 fact-source grant.
 //!
 //! Not wired into the daemon yet. Nothing here names a connector type.
 
 pub mod actor;
+pub mod admin;
 pub mod cache;
 pub mod call;
+pub mod fact_grant;
 pub mod fsx;
 pub mod handles;
 pub mod host;
 pub mod instance;
+pub mod layout;
 pub mod limits;
+pub mod local;
 pub mod mac;
 pub mod package;
 pub mod slot;
+pub mod sysscope;
+pub mod text;
 pub mod trust;
+pub mod trust_store;
 pub mod urlmatch;
 pub mod view;
 pub mod wasi;
+pub mod watch;

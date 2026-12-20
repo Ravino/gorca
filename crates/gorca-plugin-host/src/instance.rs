@@ -42,6 +42,96 @@ pub fn build_engine(opts: EngineOptions) -> wasmtime::Result<Engine> {
     Engine::new(&c)
 }
 
+/// The interfaces of `wit/gorca-ext-0.11` a component may import (the `app-module` world's
+/// imports and the types-only interfaces). A `gorca:` import outside this list is refused as
+/// incompatible. Keep in step with `wit/` (a test links the real first-party component).
+const PROVIDED_INTERFACES: &[&str] = &[
+    "gorca:ext/types@0.11.0",
+    "gorca:ext/vtypes@0.11.0",
+    "gorca:ext/model@0.11.0",
+    "gorca:ext/facts@0.11.0",
+    "gorca:ext/output@0.11.0",
+    "gorca:ext/actions@0.11.0",
+    "gorca:ext/settings@0.11.0",
+    "gorca:ext/timers@0.11.0",
+    "gorca:ext/requests@0.11.0",
+    "gorca:ext/diag@0.11.0",
+    "gorca:ext/vactions@0.11.0",
+    "gorca:ext/structure@0.11.0",
+    "gorca:ext/input@0.11.0",
+];
+
+/// The engine and the compiled-component cache: turns verified component bytes into a
+/// [`Loaded`]. Counts what it compiles or loads, so a test can show that a package that is not
+/// trusted was never parsed by the code generator (ADR-0031 LS-1).
+#[derive(Clone)]
+pub struct Compiler {
+    engine: Engine,
+    cache: Option<Arc<crate::cache::CwasmCache>>,
+    links: Arc<std::sync::atomic::AtomicU64>,
+}
+
+impl std::fmt::Debug for Compiler {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Compiler")
+    }
+}
+
+impl Compiler {
+    /// A compiler for `opts`, with the cache in `cache_dir` when it can be opened (otherwise
+    /// every component is compiled; the reason is returned for the caller to log).
+    pub fn new(
+        opts: EngineOptions,
+        cache_dir: Option<&std::path::Path>,
+    ) -> wasmtime::Result<(Self, Option<String>)> {
+        let engine = build_engine(opts)?;
+        let mut note = None;
+        let cache = cache_dir.and_then(|d| match crate::cache::CwasmCache::open(d) {
+            Ok(c) => Some(Arc::new(c)),
+            Err(e) => {
+                note = Some(e.to_string());
+                None
+            }
+        });
+        Ok((
+            Self {
+                engine,
+                cache,
+                links: Arc::new(std::sync::atomic::AtomicU64::new(0)),
+            },
+            note,
+        ))
+    }
+
+    /// Compile (through the cache), link and pre-instantiate `wasm`, whose cache key is `digest`
+    /// (the package digest, so a changed manifest or catalog is a different entry too).
+    /// Blocking: call it off the async executor and off the key path.
+    pub fn link(
+        &self,
+        wasm: &[u8],
+        digest: &crate::layout::PackageDigest,
+    ) -> Result<Loaded, String> {
+        self.links
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Loaded::from_package(&self.engine, self.cache.as_deref(), wasm, &digest.0)
+    }
+
+    /// How many components this compiler was asked to link.
+    #[must_use]
+    pub fn links(&self) -> u64 {
+        self.links.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// Compile and type-check `wasm` against the host's linker without instantiating it, and
+    /// bypassing the cache (the ABI check of `gorca plugin check`, ADR-0031 AU-4).
+    pub fn check(&self, wasm: &[u8]) -> Result<(), String> {
+        let component = Component::new(&self.engine, wasm).map_err(|e| format!("{e:#}"))?;
+        Loaded::new(&self.engine, &component)
+            .map(|_| ())
+            .map_err(|e| format!("{e:#}"))
+    }
+}
+
 /// A pre-loaded, pre-linked component. Cheap to clone; instantiation takes microseconds.
 #[derive(Clone)]
 pub struct Loaded {
@@ -74,6 +164,16 @@ impl Loaded {
     /// Link the host imports and pre-instantiate. Imports outside the WIT world (the WASI the
     /// Rust standard library pulls in) trap on use: a plugin has no ambient capability.
     pub fn new(engine: &Engine, component: &Component) -> wasmtime::Result<Self> {
+        // Imports outside the WIT world are trapped below (the WASI a Rust guest pulls in), but a
+        // `gorca:` import this host does not provide is an incompatibility, never a trap:
+        // a component built for another `gorca:ext` version must be rebuilt (ADR-0031 AU-4/AU-5).
+        for (name, _) in component.component_type().imports(engine) {
+            if name.starts_with("gorca:") && !PROVIDED_INTERFACES.contains(&name) {
+                wasmtime::bail!(
+                    "the component imports `{name}`, which this gorca does not provide (it needs a rebuild against this gorca's interface)"
+                );
+            }
+        }
         let mut linker = Linker::<HostState>::new(engine);
         RulesHost::add_to_linker::<HostState, HasSelf<HostState>>(&mut linker, |s| s)?;
         crate::wasi::add(&mut linker, component, engine)?;
@@ -156,6 +256,7 @@ impl PluginInstance {
         tier: TrustTier,
         memory_mib: u32,
         view: Arc<dyn ModelView>,
+        key_chords: Vec<(u32, u8)>,
     ) -> Result<Self, FaultKind> {
         let minter = HandleMinter::new(serial).map_err(|_| FaultKind::Instantiate)?;
         let state = HostState::new(
@@ -164,6 +265,7 @@ impl PluginInstance {
             minter,
             view,
             PluginLimiter::new(MemoryLimits::for_mib(memory_mib)),
+            key_chords,
         );
         let mut store = Store::new(&loaded.engine, state);
         store.limiter(|s| &mut s.limiter);
