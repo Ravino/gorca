@@ -32,6 +32,7 @@
 //!
 //! The core must never depend on this crate (rule 3); only `gorca-daemon` wires it in.
 
+pub mod chooser;
 mod convert;
 mod glob;
 mod health;
@@ -46,6 +47,7 @@ mod term;
 mod wasi_pure;
 mod wasm;
 
+pub use chooser::{ExtChooserCounters, ExtChooserSource};
 pub use convert::{
     MAX_ANSWER_CHARS, MAX_NODE_TEXT_CHARS, MAX_SEGMENT_CHARS, MAX_SEGMENTS, app_from_ext,
     app_to_ext, event_to_ext, group_to_ext, key_from_ext, key_to_ext, node_to_ext,
