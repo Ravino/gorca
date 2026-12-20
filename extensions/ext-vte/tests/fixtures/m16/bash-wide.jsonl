@@ -1,0 +1,98 @@
+{"ev": "found", "shell": "bash", "bus_name": ":1.4", "path": "/org/a11y/atspi/accessible/57", "t": 1813.39}
+{"ev": "snapshot", "name": "idle", "text": "$ \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 2, "count": 32, "chars": 32, "rtt_ms": 1.26, "t": 3316.32}
+{"ev": "state", "state": "focused", "value": 1, "t": 3678.36}
+{"ev": "state", "state": "focused", "value": 1, "t": 3678.52}
+{"ev": "key", "name": "home", "evdev": [102], "keysym": 65360, "unichar": 0, "t": 4318.4}
+{"ev": "snapshot", "name": "focused", "text": "$ \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 2, "count": 32, "chars": 32, "rtt_ms": 1.01, "t": 5071.61}
+{"ev": "marker", "name": "start", "t": 5071.68}
+{"ev": "marker", "name": "type echo", "t": 5071.69}
+{"ev": "key", "name": "e", "evdev": [18], "keysym": null, "unichar": 101, "t": 5071.71}
+{"ev": "text-changed", "kind": "insert", "off": 2, "len": 1, "text": "e", "text_chars": 1, "t": 5078.19}
+{"ev": "caret", "off": 3, "t": 5078.26}
+{"ev": "key", "name": "c", "evdev": [46], "keysym": null, "unichar": 99, "t": 5143.13}
+{"ev": "text-changed", "kind": "insert", "off": 3, "len": 1, "text": "c", "text_chars": 1, "t": 5147.86}
+{"ev": "caret", "off": 4, "t": 5148.06}
+{"ev": "key", "name": "h", "evdev": [35], "keysym": null, "unichar": 104, "t": 5214.51}
+{"ev": "text-changed", "kind": "insert", "off": 4, "len": 1, "text": "h", "text_chars": 1, "t": 5219.01}
+{"ev": "caret", "off": 5, "t": 5219.09}
+{"ev": "key", "name": "o", "evdev": [24], "keysym": null, "unichar": 111, "t": 5285.3}
+{"ev": "text-changed", "kind": "insert", "off": 5, "len": 1, "text": "o", "text_chars": 1, "t": 5290.23}
+{"ev": "caret", "off": 6, "t": 5290.46}
+{"ev": "key", "name": " ", "evdev": [57], "keysym": null, "unichar": 32, "t": 5357.54}
+{"ev": "text-changed", "kind": "insert", "off": 6, "len": 1, "text": " ", "text_chars": 1, "t": 5362.28}
+{"ev": "caret", "off": 7, "t": 5362.49}
+{"ev": "marker", "name": "type cjk", "t": 5428.93}
+{"ev": "key", "kind": "unicode-key", "text": "日", "unichar": 26085, "t": 5429.09}
+{"ev": "text-changed", "kind": "insert", "off": 7, "len": 1, "text": "日", "text_chars": 1, "t": 5720.11}
+{"ev": "caret", "off": 8, "t": 5720.18}
+{"ev": "key", "kind": "unicode-key", "text": "本", "unichar": 26412, "t": 5894.03}
+{"ev": "text-changed", "kind": "insert", "off": 8, "len": 1, "text": "本", "text_chars": 1, "t": 6188.16}
+{"ev": "caret", "off": 9, "t": 6188.27}
+{"ev": "snapshot", "name": "cjk", "text": "$ echo 日本\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 9, "count": 43, "chars": 39, "rtt_ms": 1.35, "t": 6664.83}
+{"ev": "marker", "name": "type emoji", "t": 6664.96}
+{"ev": "key", "kind": "unicode-key", "text": "😀", "unichar": 128512, "t": 6664.98}
+{"ev": "text-changed", "kind": "insert", "off": 9, "len": 1, "text": "😀", "text_chars": 1, "t": 7010.81}
+{"ev": "caret", "off": 10, "t": 7010.94}
+{"ev": "snapshot", "name": "emoji", "text": "$ echo 日本😀\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 10, "count": 47, "chars": 40, "rtt_ms": 2.35, "t": 7507.46}
+{"ev": "marker", "name": "type combining", "t": 7507.54}
+{"ev": "key", "name": "e", "evdev": [18], "keysym": null, "unichar": 101, "t": 7507.56}
+{"ev": "text-changed", "kind": "insert", "off": 10, "len": 1, "text": "e", "text_chars": 1, "t": 7513.92}
+{"ev": "caret", "off": 11, "t": 7513.97}
+{"ev": "key", "kind": "unicode-key", "text": "́", "unichar": 769, "t": 7628.46}
+{"ev": "text-changed", "kind": "insert", "off": 11, "len": 1, "text": "́", "text_chars": 1, "t": 7868.98}
+{"ev": "caret", "off": 12, "t": 7869.09}
+{"ev": "snapshot", "name": "combining", "text": "$ echo 日本😀é\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 12, "count": 50, "chars": 42, "rtt_ms": 0.53, "t": 8365.74}
+{"ev": "marker", "name": "type rtl", "t": 8365.82}
+{"ev": "key", "kind": "unicode-key", "text": "م", "unichar": 1605, "t": 8365.84}
+{"ev": "text-changed", "kind": "insert", "off": 12, "len": 1, "text": "م", "text_chars": 1, "t": 8607.28}
+{"ev": "caret", "off": 13, "t": 8607.37}
+{"ev": "key", "kind": "unicode-key", "text": "ر", "unichar": 1585, "t": 8752.48}
+{"ev": "text-changed", "kind": "insert", "off": 13, "len": 1, "text": "ر", "text_chars": 1, "t": 8990.07}
+{"ev": "caret", "off": 14, "t": 8990.18}
+{"ev": "key", "kind": "unicode-key", "text": "ح", "unichar": 1581, "t": 9136.76}
+{"ev": "text-changed", "kind": "insert", "off": 14, "len": 1, "text": "ح", "text_chars": 1, "t": 9383.95}
+{"ev": "caret", "off": 15, "t": 9384.17}
+{"ev": "key", "kind": "unicode-key", "text": "ب", "unichar": 1576, "t": 9523.22}
+{"ev": "text-changed", "kind": "insert", "off": 15, "len": 1, "text": "ب", "text_chars": 1, "t": 9767.03}
+{"ev": "caret", "off": 16, "t": 9767.13}
+{"ev": "key", "kind": "unicode-key", "text": "ا", "unichar": 1575, "t": 9910.44}
+{"ev": "text-changed", "kind": "insert", "off": 16, "len": 1, "text": "ا", "text_chars": 1, "t": 10152.84}
+{"ev": "caret", "off": 17, "t": 10152.95}
+{"ev": "snapshot", "name": "rtl", "text": "$ echo 日本😀éمرحبا\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 17, "count": 60, "chars": 47, "rtt_ms": 1.1, "t": 10697.87}
+{"ev": "marker", "name": "left over rtl", "t": 10697.93}
+{"ev": "key", "name": "left", "evdev": [105], "keysym": 65361, "unichar": 0, "t": 10697.95}
+{"ev": "caret", "off": 16, "t": 10721.59}
+{"ev": "snapshot", "name": "left1", "text": "$ echo 日本😀éمرحبا\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 16, "count": 60, "chars": 47, "rtt_ms": 0.6, "t": 10949.7}
+{"ev": "marker", "name": "left over emoji", "t": 10949.78}
+{"ev": "key", "name": "left", "evdev": [105], "keysym": 65361, "unichar": 0, "t": 10949.79}
+{"ev": "caret", "off": 15, "t": 10958.32}
+{"ev": "key", "name": "left", "evdev": [105], "keysym": 65361, "unichar": 0, "t": 11201.39}
+{"ev": "caret", "off": 14, "t": 11210.14}
+{"ev": "key", "name": "left", "evdev": [105], "keysym": 65361, "unichar": 0, "t": 11452.49}
+{"ev": "caret", "off": 13, "t": 11461.22}
+{"ev": "key", "name": "left", "evdev": [105], "keysym": 65361, "unichar": 0, "t": 11703.99}
+{"ev": "caret", "off": 12, "t": 11713.1}
+{"ev": "key", "name": "left", "evdev": [105], "keysym": 65361, "unichar": 0, "t": 11955.11}
+{"ev": "caret", "off": 10, "t": 11964.27}
+{"ev": "snapshot", "name": "left6", "text": "$ echo 日本😀éمرحبا\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 10, "count": 60, "chars": 47, "rtt_ms": 1.2, "t": 12207.58}
+{"ev": "marker", "name": "home end", "t": 12207.65}
+{"ev": "key", "name": "home", "evdev": [102], "keysym": 65360, "unichar": 0, "t": 12207.66}
+{"ev": "caret", "off": 2, "t": 12214.11}
+{"ev": "snapshot", "name": "home", "text": "$ echo 日本😀éمرحبا\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 2, "count": 60, "chars": 47, "rtt_ms": 1.25, "t": 12461.0}
+{"ev": "key", "name": "end", "evdev": [107], "keysym": 65367, "unichar": 0, "t": 12461.07}
+{"ev": "caret", "off": 17, "t": 12467.57}
+{"ev": "snapshot", "name": "end", "text": "$ echo 日本😀éمرحبا\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 17, "count": 60, "chars": 47, "rtt_ms": 1.27, "t": 12713.76}
+{"ev": "marker", "name": "backspace delete", "t": 12713.83}
+{"ev": "key", "name": "backspace", "evdev": [14], "keysym": 65288, "unichar": 0, "t": 12713.84}
+{"ev": "text-changed", "kind": "delete", "off": 16, "len": 1, "text": "ا", "text_chars": 1, "t": 12718.16}
+{"ev": "caret", "off": 16, "t": 12718.22}
+{"ev": "snapshot", "name": "backspace", "text": "$ echo 日本😀éمرحب\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 16, "count": 58, "chars": 46, "rtt_ms": 1.15, "t": 13016.98}
+{"ev": "key", "name": "delete", "evdev": [111], "keysym": 65535, "unichar": 0, "t": 13017.05}
+{"ev": "snapshot", "name": "delete", "text": "$ echo 日本😀éمرحب\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 16, "count": 58, "chars": 46, "rtt_ms": 0.66, "t": 13318.28}
+{"ev": "marker", "name": "enter", "t": 13318.35}
+{"ev": "key", "name": "enter", "evdev": [28], "keysym": 65293, "unichar": 0, "t": 13318.38}
+{"ev": "caret", "off": 18, "t": 13324.78}
+{"ev": "text-changed", "kind": "delete", "off": 17, "len": 1, "text": "\n", "text_chars": 1, "t": 13324.86}
+{"ev": "text-changed", "kind": "insert", "off": 17, "len": 12, "text": "日本😀éمرحب\n$ ", "text_chars": 12, "t": 13324.9}
+{"ev": "caret", "off": 29, "t": 13324.93}
+{"ev": "snapshot", "name": "output", "text": "$ echo 日本😀éمرحب\n日本😀éمرحب\n$ \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n", "caret": 29, "count": 81, "chars": 57, "rtt_ms": 0.88, "t": 14621.68}
