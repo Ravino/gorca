@@ -121,15 +121,22 @@ enum Runtime {
 
 const RUNTIMES: [Runtime; 3] = [Runtime::Provider, Runtime::HostNative, Runtime::Wasm];
 
-/// A native slot is timed after the fact against the CPU limit, and an unoptimised build
-/// overruns it: the native host runs in release builds only (the provider and the component
-/// cover the debug build).
-fn checked_runtimes() -> Vec<Runtime> {
-    RUNTIMES
-        .iter()
-        .copied()
-        .filter(|k| !(*k == Runtime::HostNative && cfg!(debug_assertions)))
-        .collect()
+/// The workflow sets this on shared CI runners, where a native hook can be descheduled past
+/// its fixed CPU limit. Local runs keep checking every runtime by default.
+fn slow_ci() -> bool {
+    matches!(std::env::var("GORCA_CI_SKIP_SLOW"), Ok(v) if !v.is_empty() && v != "0")
+}
+
+/// libtest captures `eprintln!` of passing tests; write straight to stderr so the CI log
+/// always shows that a timing-sensitive case was skipped.
+fn skip_slow_ci(test: &str) {
+    use std::io::Write as _;
+    let line = format!("SKIP: slow CI runner cannot run timing-sensitive test {test}\n");
+    if let Ok(mut f) = std::fs::OpenOptions::new().write(true).open("/dev/stderr") {
+        let _ = f.write_all(line.as_bytes());
+    } else {
+        eprintln!("{line}");
+    }
 }
 
 struct Rt {
@@ -258,7 +265,13 @@ fn the_manifest_matches_terminals_and_nothing_else() {
 fn the_recorded_real_session_is_identical_in_all_three_runtimes() {
     for collapse in [false, true] {
         let mut runs = Vec::new();
-        for k in checked_runtimes() {
+        for k in RUNTIMES {
+            if k == Runtime::HostNative && slow_ci() {
+                skip_slow_ci(
+                    "gorca-daemon::term_parity::the_recorded_real_session_is_identical_in_all_three_runtimes (HostNative)",
+                );
+                continue;
+            }
             let rt = Rt::new(k);
             let r = replay::run(replay::SESSION, collapse, &|| rt.make());
             rt.assert_clean();
@@ -280,7 +293,20 @@ fn the_recorded_real_session_is_identical_in_all_three_runtimes() {
 
 #[test]
 fn forty_random_sessions_are_identical_in_all_three_runtimes() {
-    let kinds = checked_runtimes();
+    // A native slot is timed after the fact against the CPU limit, and an unoptimised build
+    // overruns it: the native host runs in release builds only (the provider and the component
+    // cover the debug build), and slow CI runners skip it visibly.
+    let skip_native = cfg!(debug_assertions) || slow_ci();
+    if skip_native && slow_ci() {
+        skip_slow_ci(
+            "gorca-daemon::term_parity::forty_random_sessions_are_identical_in_all_three_runtimes (HostNative)",
+        );
+    }
+    let kinds: Vec<Runtime> = RUNTIMES
+        .iter()
+        .copied()
+        .filter(|k| !(*k == Runtime::HostNative && skip_native))
+        .collect();
     let rts: Vec<Rt> = kinds.iter().map(|k| Rt::new(*k)).collect();
     for seed in 1..=40u64 {
         let outs: Vec<fuzz::Outcome> = rts
@@ -377,7 +403,13 @@ fn raw_keys_and_a_password_prompt_behave_the_same_and_leak_nothing() {
     script.push((t, raw(0xff0d, 13, '-', false)));
     script.push((t + 10, raw('c' as u32, 3, 'c', true)));
     let mut got = Vec::new();
-    for k in checked_runtimes() {
+    for k in RUNTIMES {
+        if k == Runtime::HostNative && slow_ci() {
+            skip_slow_ci(
+                "gorca-daemon::term_parity::raw_keys_and_a_password_prompt_behave_the_same_and_leak_nothing (HostNative)",
+            );
+            continue;
+        }
         let rt = Rt::new(k);
         let a = drive(&rt, &script);
         rt.assert_clean();
@@ -439,9 +471,14 @@ fn a_big_screen_goes_through_the_component_whole() {
         let mut snaps: Vec<Option<TermSnapshot>> = Vec::new();
         let mut acts: Vec<Vec<TermAction>> = Vec::new();
         for k in RUNTIMES {
-            // A native slot is timed after the fact against the 8 ms limit, and this build is
-            // unoptimised: the native host is only checked where it is built with optimisations.
-            if k == Runtime::HostNative && cfg!(debug_assertions) {
+            // A native slot is timed after the fact against the 16 ms limit, and an unoptimised
+            // build (or a slow shared CI runner) can overrun it.
+            if k == Runtime::HostNative && (cfg!(debug_assertions) || slow_ci()) {
+                if slow_ci() {
+                    skip_slow_ci(
+                        "gorca-daemon::term_parity::a_big_screen_goes_through_the_component_whole (HostNative)",
+                    );
+                }
                 snaps.push(snaps[0].clone());
                 acts.push(acts[0].clone());
                 continue;

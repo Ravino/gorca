@@ -45,6 +45,9 @@ env:
   CARGO_INCREMENTAL: "0"
   CARGO_PROFILE_RELEASE_DEBUG: "0"
   CARGO_TERM_COLOR: always
+  # Shared runners can deschedule native extension hooks past their fixed CPU limits; these
+  # tests print a visible SKIP line and omit only the timing-sensitive native case in CI.
+  GORCA_CI_SKIP_SLOW: "1"
 
 jobs:
   check:

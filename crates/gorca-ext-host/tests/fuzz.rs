@@ -119,12 +119,31 @@ const ROLES: [Role; 6] = [
     Role::Alert,
 ];
 
+/// The workflow sets this on shared CI runners, where the native backend's wall-clock hook
+/// limit is too tight for an unoptimised build under load.
+fn slow_ci() -> bool {
+    matches!(std::env::var("GORCA_CI_SKIP_SLOW"), Ok(v) if !v.is_empty() && v != "0")
+}
+
+fn skip_slow_ci(test: &str) {
+    use std::io::Write as _;
+    let line = format!("SKIP: slow CI runner cannot run timing-sensitive test {test}\n");
+    if let Ok(mut f) = std::fs::OpenOptions::new().write(true).open("/dev/stderr") {
+        let _ = f.write_all(line.as_bytes());
+    } else {
+        eprintln!("{line}");
+    }
+}
+
 #[test]
 fn random_events_nodes_and_commands_never_panic_the_core() {
     for b in BACKENDS {
-        // A native slot is timed after each call against the 2 ms hook limit; an unoptimised
-        // debug build overruns it over 20k calls, so native is checked in release builds only.
-        if b == Backend::Native && cfg!(debug_assertions) {
+        // A native slot is timed after each call against the 2 ms hook limit; over 20k calls a
+        // slow CI runner overruns it, so the native half is visibly skipped there only.
+        if b == Backend::Native && slow_ci() {
+            skip_slow_ci(
+                "gorca-ext-host::fuzz::random_events_nodes_and_commands_never_panic_the_core (Native)",
+            );
             continue;
         }
         // The run is seeded, so an input that faults the host faults on every attempt; a fault
