@@ -13,9 +13,10 @@
 //! occlusion check are the last safety net, so a stale or wrong rectangle is refused, not clicked.
 
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use gorca_connector_api::{BackendError, BackendReply};
-use gorca_model::{NodeKey, Rect};
+use gorca_model::{NodeKey, Point, Rect};
 use gorca_output_api::{ChildSpace, PointTarget, ToplevelHint};
 use gorca_rt::Deadline;
 
@@ -50,14 +51,65 @@ pub(super) async fn locate(
     cx: &CallCx,
     node: NodeKey,
     offset: Option<u32>,
+    strict: bool,
     dl: Deadline,
 ) -> Result<BackendReply, BackendError> {
     let n = resolve(cx, node)?;
-    let target = locate_path(&cx.caller, &n.path, offset, dl, |bus, path| {
+    let target = locate_path(&cx.caller, &n.path, offset, strict, dl, |bus, path| {
         cx.resolve_ref(bus, path).map(|r| r.path)
     })
     .await?;
     Ok(BackendReply::Target(target))
+}
+
+const HIT_CALLS: usize = 8;
+const HIT_STEP: Duration = Duration::from_millis(50);
+
+/// `HitTest`: descend from `root` to the deepest object the application itself reports at
+/// `point` (in the coordinate space of the window `root` belongs to). GTK3 answers the direct
+/// child of the asked container, Gecko/Blink the deepest object, so the question is repeated on
+/// every answer until the object answers itself or nothing. A foreign reference or an error is
+/// not followed: nothing is returned and the review position stays where it is.
+pub(super) async fn hit_test(
+    cx: &CallCx,
+    root: NodeKey,
+    point: Point,
+    dl: Deadline,
+) -> Result<BackendReply, BackendError> {
+    let n = resolve(cx, root)?;
+    let mut cur: Arc<str> = n.path;
+    let mut descended = false;
+    for _ in 0..HIT_CALLS {
+        let now = Instant::now();
+        if dl.expired(now) {
+            break;
+        }
+        let step = Deadline(dl.0.min(now + HIT_STEP));
+        let answer = match cx
+            .caller
+            .accessible_at_point(&cur, point.x, point.y, step)
+            .await
+        {
+            Ok(Some((bus, path))) => cx.resolve_ref(&bus, &path).map(|r| r.path),
+            Ok(None) | Err(_) => None,
+        };
+        match answer {
+            Some(next) if next != cur => {
+                cur = next;
+                descended = true;
+            }
+            Some(_) | None => break,
+        }
+    }
+    if !descended {
+        return Ok(BackendReply::Hit(None));
+    }
+    let key = NodeKey {
+        app: cx.app,
+        local: gorca_dbus::drain::local_id(&cur),
+    };
+    cx.paths.insert(key, &cur);
+    Ok(BackendReply::Hit(Some(key)))
 }
 
 /// The resolver for one object, independent of the connector's path table: `parent_of` turns the
@@ -66,6 +118,7 @@ pub(crate) async fn locate_path(
     c: &super::caller::Caller,
     start: &Arc<str>,
     offset: Option<u32>,
+    strict: bool,
     dl: Deadline,
     parent_of: impl Fn(&str, &str) -> Option<Arc<str>>,
 ) -> Result<PointTarget, BackendError> {
@@ -129,13 +182,28 @@ pub(crate) async fn locate_path(
     if !device {
         clips.push(top_rect);
     }
+    // A strict request (a click the user did not aim) goes to the active window only: an answer
+    // for a window the user has left is not acted on.
+    if strict && !active {
+        return Err(BackendError::Protocol(
+            gorca_connector_api::LOCATE_STALE.to_owned(),
+        ));
+    }
     let (x, y) = target_point(rect, &clips).ok_or(BackendError::NotSupported)?;
     // Hit test: where the application itself says the point belongs to must be the object or inside it. Not for
     // Chromium/Electron (quirk `blink-hit-test`): their `GetAccessibleAtPoint` answers an object of another branch
     // (measured: an unrelated node of the page for a point on a button), so the document clip and the sink's pick
     // are the checks there.
-    if !device && !hit_test_ok(c, &top_path, start, (x, y), dl, &parent_of).await {
-        return Err(BackendError::Protocol("hit test disagrees".to_owned()));
+    // A strict request asks the hit test in every engine (a page-drawn overlay is not a window, the
+    // helper cannot see it) and takes an error or a disagreement as "covered".
+    if (!device || strict)
+        && !hit_test_ok(c, &top_path, start, (x, y), strict, dl, &parent_of).await
+    {
+        return Err(BackendError::Protocol(if strict {
+            gorca_connector_api::LOCATE_COVERED.to_owned()
+        } else {
+            "hit test disagrees".to_owned()
+        }));
     }
     Ok(PointTarget::Window {
         top: ToplevelHint {
@@ -172,18 +240,25 @@ async fn target_rect(
     dl: Deadline,
 ) -> Result<Rect, BackendError> {
     if let Some(off) = offset {
-        let o = i32::try_from(off).unwrap_or(i32::MAX - 1);
-        if let Ok((x, y, w, h)) = c.range_extents(start, o, o.saturating_add(1), dl).await
+        let o = crate::text::wire_offset_checked(c, start, off, dl).await?;
+        let char_end = o.saturating_add(1).min(crate::text::WIRE_MAX);
+        if char_end > o
+            && let Ok((x, y, w, h)) = c.range_extents(start, o, char_end, dl).await
             && let Some(r) = sane_rect(x, y, w, h)
         {
             return Ok(r);
         }
-        if let Ok((_, ls, le)) = c.line_at(start, o, dl).await
-            && le > ls
-            && let Ok((x, y, w, h)) = c.range_extents(start, ls, le, dl).await
-            && let Some(r) = sane_rect(x, y, w, h)
-        {
-            return Ok(r);
+        if let Ok((_, ls, le)) = c.line_at(start, o, dl).await {
+            let (ls, le) = (
+                ls.clamp(0, crate::text::WIRE_MAX),
+                le.clamp(0, crate::text::WIRE_MAX),
+            );
+            if le > ls
+                && let Ok((x, y, w, h)) = c.range_extents(start, ls, le, dl).await
+                && let Some(r) = sane_rect(x, y, w, h)
+            {
+                return Ok(r);
+            }
         }
         if o > 0
             && let Ok((x, y, w, h)) = c.range_extents(start, o - 1, o, dl).await
@@ -211,20 +286,24 @@ async fn hit_test_ok(
     top: &Arc<str>,
     start: &Arc<str>,
     at: (f64, f64),
+    strict: bool,
     dl: Deadline,
     parent_of: &impl Fn(&str, &str) -> Option<Arc<str>>,
 ) -> bool {
+    // The fail-open verdict of an unreadable answer: agree for the explicit mouse commands (the
+    // sink's pick is then the only check), disagree for a strict request.
+    let open = !strict;
     #[allow(clippy::cast_possible_truncation)] // coordinates are below COORD_LIMIT
     let (x, y) = (at.0.round() as i32, at.1.round() as i32);
     let mut cur: Arc<str> = Arc::clone(top);
     for _ in 0..MAX_DEPTH {
         let Ok(answer) = c.accessible_at_point(&cur, x, y, dl).await else {
-            return true;
+            return open;
         };
         let next = answer.and_then(|(bus, p)| parent_of(&bus, &p));
         match next {
             // nothing below `cur` at the point: `cur` is the deepest object there
-            None if *cur == **top => return true,
+            None if *cur == **top => return open,
             None => break,
             Some(n) if n == cur => break,
             Some(n) => cur = n,
@@ -243,7 +322,7 @@ async fn hit_test_ok(
             },
             Ok(None) => break,
             // an object that vanished while asking: no verdict
-            Err(_) => return true,
+            Err(_) => return open,
         }
     }
     // ... or the target's direct parent when that is an ordinary container (GTK3 and Gecko report a label or a text leaf as
@@ -252,14 +331,14 @@ async fn hit_test_ok(
     let parent = match c.parent_ref(start, dl).await {
         Ok(Some((b, p))) => parent_of(&b, &p),
         Ok(None) => None,
-        Err(_) => return true,
+        Err(_) => return open,
     };
     if parent.as_ref() != Some(&cur) {
         return hit_accepts(HitRel::Other, None);
     }
     match c.role(&cur, dl).await {
         Ok(raw) => hit_accepts(HitRel::DirectParent, Some(raw)),
-        Err(_) => true,
+        Err(_) => open,
     }
 }
 
@@ -316,6 +395,7 @@ pub async fn locate_object(
     path: &str,
     offset: Option<u32>,
     pid: u32,
+    strict: bool,
     dl: Deadline,
 ) -> Result<PointTarget, BackendError> {
     let bus: Arc<str> = Arc::from(bus_name);
@@ -327,7 +407,7 @@ pub async fn locate_object(
         c.set_children_in_device_pixels(t.children_in_device_pixels());
     }
     let start: Arc<str> = Arc::from(path);
-    locate_path(&c, &start, offset, dl, |b, p| {
+    locate_path(&c, &start, offset, strict, dl, |b, p| {
         (b == &*bus && !p.is_empty()).then(|| Arc::from(p))
     })
     .await

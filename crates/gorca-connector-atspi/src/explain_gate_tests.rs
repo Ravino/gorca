@@ -149,6 +149,8 @@ fn records(family: &Family, lang: gorca_present::Lang, seed: u64, out: &mut Vec<
                 skip_selected: false,
                 hedge_inferred: false,
                 lang,
+
+                has_actions: false,
             };
             let Ok(ir) = compose(entry, s.key(), Reason::Focus, ctx) else {
                 continue;
