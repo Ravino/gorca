@@ -14,11 +14,11 @@ mod chat;
 
 #[cfg(target_arch = "wasm32")]
 mod guest {
-    wit_bindgen::generate!({ path: "../../wit/gorca-ext-0.10", world: "app-module" });
+    wit_bindgen::generate!({ path: "../../wit/gorca-ext-0.11", world: "app-module" });
 
     use super::chat::{Cell, chat_name, has_class};
-    use exports::gorca::ext::{commands, reactor, rules};
-    use gorca::ext::{facts, model, types};
+    use exports::gorca::ext::{commands, reactor, rules, warmup};
+    use gorca::ext::{facts, model, structure, types};
 
     /// Registry codes (`gorca-model`): groups `role` 0, `name` 1, `level` 12; roles `heading` 28,
     /// `list` 32, `listitem` 34.
@@ -27,9 +27,11 @@ mod guest {
     const GROUP_DESCRIPTION: u16 = 2;
     const GROUP_LEVEL: u16 = 12;
     const ROLE_HEADING: u16 = 28;
+    const ROLE_LINK: u16 = 31;
     const ROLE_LIST: u16 = 32;
     const ROLE_LISTITEM: u16 = 34;
     const ROLE_REGION: u16 = 53;
+    const ROLE_MENU: u16 = 40;
 
     const WATCH_CHAT_A: u16 = 1;
     const WATCH_CHAT_K: u16 = 2;
@@ -40,8 +42,38 @@ mod guest {
     const WATCH_DIVIDER_A: u16 = 7;
     const WATCH_DIVIDER_A2: u16 = 8;
     const WATCH_COMPOSER_A: u16 = 10;
+    const WATCH_SENDER_A: u16 = 12;
+    const WATCH_ENTITY_A: u16 = 13;
+    const WATCH_TITLE_A: u16 = 14;
+    const WATCH_CHAT_LIST_A: u16 = 15;
+    const WATCH_CHAT_LIST_K: u16 = 16;
+    const WATCH_MENU_A: u16 = 17;
 
     struct Plugin;
+
+    /// An entity link of a message: a URL is a link by its href; an @mention (an anchor without
+    /// one, static text for Gecko) becomes one.
+    fn entity_link(n: u64) {
+        if model::role(n) != Some(ROLE_LINK) {
+            assert_node(n, GROUP_ROLE, types::PropValue::Code(ROLE_LINK));
+        }
+    }
+
+    /// A message title whose inner spans have no accessible object (Gecko): the title itself is
+    /// the sender name (a leaf with its text run), so it is the link. A title that keeps a
+    /// `sender-title` descendant is handled by that watch.
+    fn title_leaf(n: u64) {
+        let kept = model::subtree(n, 6, 32).iter().any(|vn| {
+            vn.node != n
+                && has_class(
+                    &model::attr(vn.node, "class").unwrap_or_default(),
+                    "sender-title",
+                )
+        });
+        if !kept && model::role(n) != Some(ROLE_LINK) {
+            assert_node(n, GROUP_ROLE, types::PropValue::Code(ROLE_LINK));
+        }
+    }
 
     fn chat_row(n: u64) {
         let nodes = model::subtree(n, 6, 64);
@@ -127,8 +159,8 @@ mod guest {
         );
     }
 
-    /// The message list is a list; its parent (the message area: the list and, below it, the
-    /// composer's footer) is the "Messages" region.
+    /// The message list is an open-ended list (a window of the history: ADR-0030 RL-2); its parent
+    /// (the message area: the list and, below it, the composer's footer) is the "Messages" region.
     fn message_list(n: u64) {
         assert_node(n, GROUP_ROLE, types::PropValue::Code(ROLE_LIST));
         assert_node(
@@ -139,9 +171,16 @@ mod guest {
                 args: Vec::new(),
             }),
         );
+        structure::set_extent(facts::FactTarget::Node(n), structure::Extent::OpenEnded);
         if let Some(area) = model::parent(n) {
             landmark(area, ROLE_REGION, "messages");
         }
+    }
+
+    /// A virtual chat-list container: no role change (owner decision follow-up 8), only the
+    /// open-ended extent so the core never speaks a window count if it is a list.
+    fn chat_list(n: u64) {
+        structure::set_extent(facts::FactTarget::Node(n), structure::Extent::OpenEnded);
     }
 
     /// The chat's title in the header (an `h3.fullName` that is a direct child of the chat view,
@@ -157,6 +196,20 @@ mod guest {
         }
     }
 
+    /// The message context menu of Web A: a portal container with no role of its own; patched to
+    /// `menu` with a name so the core's generic menu rules announce it (ADR-0028 L3/VA-TG1).
+    fn message_menu(n: u64) {
+        assert_node(n, GROUP_ROLE, types::PropValue::Code(ROLE_MENU));
+        assert_node(
+            n,
+            GROUP_NAME,
+            types::PropValue::Message(types::MsgRef {
+                id: "menu-message".to_owned(),
+                args: Vec::new(),
+            }),
+        );
+    }
+
     impl rules::Guest for Plugin {
         fn attach(_ctx: rules::RuleCtx) {}
 
@@ -164,11 +217,18 @@ mod guest {
             for d in batch {
                 match d.watch {
                     WATCH_CHAT_A | WATCH_CHAT_K => chat_row(d.node),
+                    WATCH_SENDER_A => {
+                        assert_node(d.node, GROUP_ROLE, types::PropValue::Code(ROLE_LINK))
+                    }
+                    WATCH_ENTITY_A => entity_link(d.node),
+                    WATCH_TITLE_A => title_leaf(d.node),
                     WATCH_MESSAGE_A => message_row(d.node),
                     WATCH_MESSAGES_A => message_list(d.node),
+                    WATCH_CHAT_LIST_A | WATCH_CHAT_LIST_K => chat_list(d.node),
                     WATCH_COMPOSER_A => landmark(d.node, ROLE_REGION, "composer"),
                     WATCH_HEADER_A => chat_header(d.node),
                     WATCH_DATE_A | WATCH_DIVIDER_A | WATCH_DIVIDER_A2 => heading(d.node, 2),
+                    WATCH_MENU_A => message_menu(d.node),
                     _ => {}
                 }
             }
@@ -185,6 +245,10 @@ mod guest {
         fn deliver(_id: u32, _r: reactor::Reply) {}
         fn tick(_token: u32) {}
         fn settings_changed(_keys: Vec<String>) {}
+    }
+
+    impl warmup::Guest for Plugin {
+        fn warm(_kind: u8) {}
     }
 
     export!(Plugin);
