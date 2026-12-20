@@ -1,0 +1,20 @@
+load_before=2.04 3.26 4.19 3/2675 1371605
+governor=powersave
+free_avail_gb=14
+   Compiling syn v3.0.8
+   Compiling serde_core v1.0.229
+   Compiling smallvec v1.16.3
+   Compiling bitflags v2.13.2
+   Compiling memchr v2.8.3
+   Compiling thiserror-impl v2.0.21
+   Compiling thiserror v2.0.21
+   Compiling serde_json v1.0.154
+   Compiling gorca-i18n v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-i18n)
+   Compiling gorca-model v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-model)
+   Compiling gorca-graph v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-graph)
+    Finished `bench` profile [optimized] target(s) in 7.40s
+     Running benches/graph_snapshot.rs (/tmp/gorca-s17f-target/release/deps/graph_snapshot-15d212d341c61232)
+n=10000 nodes=10000 edges=20974 best=2.296ms median=2.404ms p99=3.115ms
+n=100000 nodes=100000 edges=200974 best=21.948ms median=22.465ms p99=23.511ms
+RC=0
+load_after=2.11 3.25 4.19 3/2646 1374740

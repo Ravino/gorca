@@ -1,0 +1,7 @@
+281006913848971 said "M 8 News article - Chromium, M 8 News article, document"
+281006976508062 said "browse mode, link, Skip to main content"
+281009104816725 said "Skip to main content"
+281010913072519 said "find"
+bus 2 /org/a11y/atspi/accessible/11 LoadComplete:
+bus 1 /org/a11y/atspi/accessible/11 StateChanged:focused
+bus 2 /org/a11y/atspi/accessible/11 LoadComplete:

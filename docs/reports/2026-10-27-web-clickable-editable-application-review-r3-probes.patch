@@ -1,0 +1,85 @@
+diff --git a/crates/gorca-doc-source-atspi/tests/fake_peer.rs b/crates/gorca-doc-source-atspi/tests/fake_peer.rs
+index 81180620..91cfaa0b 100644
+--- a/crates/gorca-doc-source-atspi/tests/fake_peer.rs
++++ b/crates/gorca-doc-source-atspi/tests/fake_peer.rs
+@@ -50,6 +50,8 @@ struct FNode {
+     action: String,
+     /// Answer `Action.GetName` only after this long (a hung page).
+     action_delay: Duration,
++    /// Answer `Text.GetText` only after this long (review r3 probe).
++    text_delay: Duration,
+ }
+ 
+ #[derive(Debug, Default)]
+@@ -211,7 +213,11 @@ struct Txt {
+ 
+ #[zbus::interface(name = "org.a11y.atspi.Text")]
+ impl Txt {
+-    fn get_text(&self, start: i32, end: i32) -> String {
++    async fn get_text(&self, start: i32, end: i32) -> String {
++        let delay = self.tree.lock().unwrap().nodes[&self.id].text_delay;
++        if !delay.is_zero() {
++            tokio::time::sleep(delay).await;
++        }
+         let t = self.tree.lock().unwrap();
+         let chars: Vec<char> = t.nodes[&self.id].text.chars().collect();
+         let s = usize::try_from(start).unwrap_or(0).min(chars.len());
+@@ -395,6 +401,7 @@ impl Fake {
+                     // only made on an object the engine gives one.
+                     action: "press".to_owned(),
+                     action_delay: Duration::ZERO,
++                    text_delay: Duration::ZERO,
+                 },
+             );
+             id
+@@ -2891,3 +2898,50 @@ async fn probe_r2_a_tabindex_block_inside_an_author_textbox_host_keeps_its_role(
+         "a block inside an author textbox host is not a host"
+     );
+ }
++
++/// Review r3 probe: the owners a quick-navigation probe finds are re-read under the request's
++/// deadline, but their text is then read serially outside it. Eight owners whose text hangs make
++/// one probe with a 500 ms deadline take about 8 x the per-call deadline, and the source loop
++/// (refreshes, Enter) waits behind it.
++#[tokio::test]
++async fn probe_r3_a_probe_answers_within_its_deadline_even_when_owner_text_hangs() {
++    let (fake, conn) = Fake::start(2).await;
++    let doc = fake.node(raw::DOCUMENT_WEB, "page", "body", None).await;
++    let mut owners = Vec::new();
++    for _ in 0..8 {
++        let o = fake.node(raw::PARAGRAPH, "", "p", None).await;
++        fake.link(doc, o);
++        fake.set_action(o, "click");
++        fake.set_text(o, "owner");
++        owners.push(o);
++    }
++    let mut b = start_browse(fake, conn, doc).await;
++    let first = until_settled(&mut b).await;
++    let ids: Vec<SrcNodeId> = upserts_of(&first)
++        .into_iter()
++        .filter(|n| n.role == Role::Paragraph)
++        .map(|n| n.id)
++        .collect();
++    assert_eq!(ids.len(), 8);
++    for o in &owners {
++        b.fake.tree.lock().unwrap().nodes.get_mut(o).unwrap().text_delay = Duration::from_secs(5);
++    }
++    let (reply, rx) = tokio::sync::oneshot::channel();
++    let t0 = Instant::now();
++    b.requests
++        .send(gorca_doc_source_api::DocRequest::ProbeActions {
++            nodes: ids,
++            deadline: gorca_rt::Deadline(t0 + Duration::from_millis(500)),
++            reply,
++        })
++        .await
++        .unwrap();
++    let _ = tokio::time::timeout(Duration::from_secs(30), rx).await;
++    let took = t0.elapsed();
++    b.shutdown.cancel();
++    let _ = b.task.await;
++    assert!(
++        took < Duration::from_millis(1000),
++        "a probe with a 500 ms deadline answered after {took:?}"
++    );
++}

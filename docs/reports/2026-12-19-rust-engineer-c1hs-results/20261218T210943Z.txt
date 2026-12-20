@@ -1,0 +1,39 @@
+# e2e c1hs-probe
+# utc=2026-12-18T21:09:43Z
+# host=debian
+# kernel=7.3.4+deb13-amd64
+# cpu_model=Intel(R) Core(TM) Ultra 9 285H
+# cpus=16
+# governor=powersave x16
+# loadavg_start=4.37 3.36 1.97 5/3200 3215654
+# git_rev=8259c9d4
+# git_dirty=true
+# bus_impl=dbus-daemon (private, tests/harness/run-isolated.sh)
+# python=Python 3.13.5
+# build=release
+# topology_arms=lanes-rtx1
+# topology_expected=-
+# label=c1hs-probe
+# reader=daemon:<repo>/target/release/gorca
+# backend=voicego
+# repeats=1
+# samples_per_series=1200
+# l2_trials=400
+# quick=false
+# loadavg_end=4.37 3.36 1.97 3/3200 3215651
+# reader_env=GORCA_M3=1 GORCA_TOPOLOGY_REPORT=/tmp/c1hs-probe/topology/topology.%p.json
+# gates=L1/L3/L4/K1 p99<=15ms, L2 p99<=5ms, lost==0; median over repeats
+# reader_args=--impersonate-orca
+# ext_dir=none
+# extensions=none
+# note0=C1h: app caret-event emit to SPEAK of the character, from the window
+
+metric                     bus                median          min          max  n op    threshold  res   note
+C1hs.c1hs_ms.n             daemon/voicego         1200         1200         1200  1                  info   [samples]
+C1hs.c1hs_ms.p50           daemon/voicego        0.250        0.250        0.250  1                  info   [ms]
+C1hs.c1hs_ms.p95           daemon/voicego        0.553        0.553        0.553  1                  info   [ms]
+C1hs.c1hs_ms.p99           daemon/voicego        0.812        0.812        0.812  1 <=            4  PASS   [ms]
+C1hs.c1hs_ms.p999          daemon/voicego        2.371        2.371        2.371  1                  info   [ms]
+C1hs.c1hs_ms.max           daemon/voicego        2.430        2.430        2.430  1                  info   [ms]
+C1hs.c1h_ipc_calls         daemon/voicego            0            0            0  1 <=            0  PASS  gated on the max over repeats [calls]
+C1hs.lost                  daemon/voicego            0            0            0  1 <=            0  PASS  gated on the max over repeats [events]

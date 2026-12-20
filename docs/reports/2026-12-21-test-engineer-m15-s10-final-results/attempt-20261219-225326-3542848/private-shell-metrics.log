@@ -1,0 +1,9 @@
+S10|CH5_HELPER|PASS|10k_get trials=40 p50_us=1593 p99_us=2891 max_us=2891 | 4mib_get trials=20 p50_us=58074 p99_us=75250 max_us=75250 | over_4mib=clean_TooLarge clipboard_intact
+S10|SM3_SINK|PASS|trials=200 equal=200/200 exact_roundtrip
+S10|SM6_COPIES|PASS|copies=100 helper=real_shell_v4
+S10|W6_SINK|PASS|chars=10000 trials=40 p50_us=1339 p99_us=31634 max_us=31634 ceiling_ms=50 (sink boundary; S-9b measured)
+S10|CH5_HELPER|PASS|10k_get trials=40 p50_us=1593 p99_us=2891 max_us=2891 | 4mib_get trials=20 p50_us=58074 p99_us=75250 max_us=75250 | over_4mib=clean_TooLarge clipboard_intact
+S10|SM3_SINK|PASS|trials=200 equal=200/200 exact_roundtrip
+S10|SM6_COPIES|PASS|copies=100 helper=real_shell_v4
+S10|SM6_SHELL_WATCH|PASS|polls=19 baseline_nodes=1383 max_nodes=1383 added_showing=39 indicator_or_prompt=0 errors=0
+S10|CH4_HELPER_JOURNAL|CANARY_IN_SHELL_LOG=0 PAYLOAD_IN_SHELL_LOG=0 CANARY_IN_TEST_OUTPUT=0

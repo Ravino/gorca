@@ -1,0 +1,8 @@
+# Active quirk profiles/rules are chosen per application at runtime.
+[quirks]
+profiles = ["blink", "default", "gecko", "gtk4"]
+rules = ["gecko.list-marker", "gecko.menu-setpos", "web.contenteditable-host"]
+
+schema = 1
+# Extension settings namespaces, key names and value lengths only; values are never included.
+# no extension settings entries

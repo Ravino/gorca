@@ -1,0 +1,4 @@
+diags: []
+matching order: [(Some("generic"), Specificity { kind: Some(App), prefix: 7 }), (Some("specific"), Specificity { kind: Some(App), prefix: 15 })]
+key.user (scope order): ["generic", "specific"]
+applied to zorba: "generic-rule"

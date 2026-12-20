@@ -1,0 +1,17 @@
+attempt=attempt-20261219-214045-3329118
+date_start=2026-12-19T21:40:45+03:00
+repo=<repo>
+git_commit=d013332be69e152f4fc68cfe9a6ac3f739b3e716
+git_branch=main
+snapshot=git archive HEAD + e2e web.rs/apps.rs typing fix + m8_steps.rs (EL open/move/activate/typed find) + s10_find_ch4.rs + s10_m15_gates.rs appended to browse/tests.rs + test s10_shell_rig.rs
+cargo_target_dir=/tmp/gorca-te-s10-target.fzTYjc (dedicated /tmp temporary, removed after run)
+cargo_build_jobs=6
+rustc=rustc 1.99.1 (58cf8f9c3 2026-10-13)
+cargo=cargo 1.99.1 (5f94df478 2026-08-27)
+firefox=Mozilla Firefox 153.8.0esr
+chromium=Chromium 156.0.8078.108 built on Debian GNU/Linux 13 (trixie)
+host_kernel=7.3.4+deb13-amd64
+host_nproc=16
+host_governors=powersave,
+loadavg_start=5.95 5.64 4.83 4/2603 3329187
+pressure_memory_start=some avg10=0.00 avg60=0.00 avg300=0.07 total=647734047

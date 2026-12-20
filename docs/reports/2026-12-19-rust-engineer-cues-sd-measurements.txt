@@ -1,0 +1,45 @@
+Speech-dispatcher cue -> next-speech latency (ADR-0033 S-1), before/after wire order
+====================================================================================
+
+Date: 2026-12-19
+Host: Debian 13, Linux debian 7.3.4+deb13-amd64 (PREEMPT_DYNAMIC), x86_64
+Packages: speech-dispatcher 0.12.0-5, speech-dispatcher-espeak-ng 0.12.0-5,
+          sound-icons 0.1-8, espeak-ng 1.52.0+dfsg-5
+Load at run: /proc/loadavg 2.02 3.58 4.45; cpu0 scaling_governor: powersave
+Priority: shell from env.sh (nice 10, ionice best-effort 7), CARGO_BUILD_JOBS=8
+Isolation: tools/private-session.sh --no-display --quiet (private XDG_RUNTIME_DIR,
+           HOME, TMPDIR, session/system/a11y buses; default --verify-live active)
+Command:   /usr/bin/python3 tests/speech/sd_cue_latency.py (run 3 times)
+Server:    private speech-dispatcher 0.12, ALSA `null` output, sd_generic with
+           GenericExecuteSynth "printf %s '$DATA' >/dev/null; sleep 2" so speech
+           lasts 2 s and the queue order is observable. sd_generic is NOT on the
+           gorca allowlist; this probe sends raw SSIP lines to isolate the core
+           queue/priority behaviour. The Rust client path against sd_espeak-ng is
+           covered separately by crates/gorca-speech-ssip/tests/private_sd.rs.
+Method:    Speak long utterance at `important`; 200 ms later send the cue; 200 ms
+           later send STOP self + next utterance at `important`; measure STOP ->
+           `701 BEGIN` of the next message id (same process monotonic clock).
+           before = cue wire without priority change (inherits `important`), long
+           stock icon `end-of-line` (1.66 s).
+           after  = `SET self PRIORITY notification` + short stock icon
+           `percussion-12.wav` (0.129 s), as gorca now sends it.
+
+Raw output (3 consecutive runs):
+
+=== run 1
+before (important + long end-of-line): next_speech_delay_ms=1803.2 cue_begin_after_stop_ms=3.0 cue_end_after_stop_ms=1801.9
+after (notification + short percussion-12.wav): next_speech_delay_ms=3.1 cue_begin_after_stop_ms=None cue_end_after_stop_ms=None
+PASS: the fixed speech-dispatcher wire keeps the next utterance immediate
+=== run 2
+before (important + long end-of-line): next_speech_delay_ms=1801.6 cue_begin_after_stop_ms=1.9 cue_end_after_stop_ms=1801.1
+after (notification + short percussion-12.wav): next_speech_delay_ms=2.9 cue_begin_after_stop_ms=None cue_end_after_stop_ms=None
+PASS: the fixed speech-dispatcher wire keeps the next utterance immediate
+=== run 3
+before (important + long end-of-line): next_speech_delay_ms=1796.1 cue_begin_after_stop_ms=1.9 cue_end_after_stop_ms=1795.3
+after (notification + short percussion-12.wav): next_speech_delay_ms=2.9 cue_begin_after_stop_ms=None cue_end_after_stop_ms=None
+PASS: the fixed speech-dispatcher wire keeps the next utterance immediate
+
+Summary: before 1796.1..1803.2 ms (median 1801.6 ms; cue starts 1.9..3.0 ms
+after STOP and runs 1795.3..1801.9 ms before next speech starts); after
+2.9..3.1 ms (median 2.9 ms; the cue is discarded, no BEGIN/END for its id).
+The remaining ~3 ms is speech-dispatcher reply/queue processing, not the cue.

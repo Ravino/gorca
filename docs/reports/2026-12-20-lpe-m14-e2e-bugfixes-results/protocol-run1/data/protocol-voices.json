@@ -1,0 +1,18 @@
+{
+  "voices": [
+    [
+      "alice",
+      "en",
+      "",
+      "current"
+    ],
+    [
+      "milena",
+      "ru",
+      "",
+      "configured"
+    ]
+  ],
+  "total": 2,
+  "complete": false
+}

@@ -1,0 +1,57 @@
+{
+  "scenario": "activation",
+  "counts": {
+    "PASS": 7,
+    "FAIL": 0,
+    "BLOCKED": 0,
+    "INFO": 2
+  },
+  "checks": [
+    {
+      "name": "S-7: Commands.List exposes settings.open (gorca+ctrl+comma)",
+      "status": "PASS",
+      "detail": "('settings.open', 'gorca+ctrl+comma', 'open the settings window', True, False)"
+    },
+    {
+      "name": "ShellHelper owner absent in private session",
+      "status": "INFO",
+      "detail": "Could not get owner of name 'org.gorca.ShellHelper': no such name"
+    },
+    {
+      "name": "real daemon --impersonate-orca owns org.gnome.Orca.KeyboardMonitor",
+      "status": "PASS",
+      "detail": ":1.24"
+    },
+    {
+      "name": "shipped desktop entry is plain Exec=gorca-settings, DBusActivatable=false",
+      "status": "PASS",
+      "detail": "Exec/DBusActivatable present"
+    },
+    {
+      "name": "shipped desktop entry launches gorca-settings via PATH and connects",
+      "status": "PASS",
+      "detail": "frame='General — gorca Settings' launched='2274997'"
+    },
+    {
+      "name": "second gorca-settings --page=diagnostics forwards to running instance",
+      "status": "PASS",
+      "detail": "rc=0 title='Diagnostics — gorca Settings' err=''"
+    },
+    {
+      "name": "S-7 gorca settings <page> plain-spawn fallback launches/forwards to the GUI",
+      "status": "PASS",
+      "detail": "rc=0 title='Speech — gorca Settings' err=''"
+    },
+    {
+      "name": "ShellHelper availability in this private display session",
+      "status": "INFO",
+      "detail": "helper=False settings.open=True; helper activation verified with a fake ShellHelper in the protocol scenario, plain-spawn fallback verified above"
+    },
+    {
+      "name": "gorca config check accepts settings.open chord",
+      "status": "PASS",
+      "detail": "rc=0 out='/tmp/te-activation1/logs/activation/activation-config.toml: no problems'"
+    }
+  ],
+  "summary": {}
+}

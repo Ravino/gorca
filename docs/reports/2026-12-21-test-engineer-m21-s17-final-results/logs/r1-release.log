@@ -1,0 +1,63 @@
+   Compiling syn v2.0.119
+   Compiling serde_core v1.0.229
+   Compiling serde v1.0.229
+   Compiling gorca-model v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-model)
+   Compiling tokio v1.53.2
+   Compiling hashbrown v0.17.1
+   Compiling crossbeam-utils v0.8.23
+   Compiling indexmap v2.14.2
+   Compiling crossbeam-queue v0.3.14
+   Compiling rustix v1.1.6
+   Compiling toml_edit v0.25.17+spec-1.1.0
+   Compiling fastrand v2.5.0
+   Compiling regex-automata v0.4.18
+   Compiling proc-macro-crate v3.5.0
+   Compiling futures-lite v2.6.1
+   Compiling zvariant_utils v4.2.0
+   Compiling zcheapstr v1.1.0
+   Compiling gorca-fuse v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-fuse)
+   Compiling uuid v1.28.0
+   Compiling zvariant_derive v5.15.0
+   Compiling regex v1.13.1
+   Compiling gorca-graph v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-graph)
+   Compiling tracing-attributes v0.1.31
+   Compiling enumflags2_derive v0.7.12
+   Compiling serde_json v1.0.154
+   Compiling tokio-util v0.7.20
+   Compiling tracing v0.1.44
+   Compiling enumflags2 v0.7.12
+   Compiling zvariant v5.15.0
+   Compiling gorca-rt v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-rt)
+   Compiling gorca-ingress v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-ingress)
+   Compiling gorca-output-api v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-output-api)
+   Compiling gorca-cpu v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-cpu)
+   Compiling gorca-doc-source-api v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-doc-source-api)
+   Compiling gorca-text v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-text)
+   Compiling zbus_names v4.3.4
+   Compiling gorca-connector-api v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-connector-api)
+   Compiling gorca-fact-api v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-fact-api)
+   Compiling gorca-sem-atspi v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-sem-atspi)
+   Compiling zbus_macros v5.19.0
+   Compiling gorca-present-ir v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-present-ir)
+   Compiling ext-vte v0.0.0 (/tmp/gorca-s17f-src/extensions/ext-vte)
+   Compiling gorca-present v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-present)
+   Compiling gorca-testkit v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-testkit)
+   Compiling gorca-speech v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-speech)
+   Compiling gorca-mirror v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-mirror)
+   Compiling gorca-doc v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-doc)
+   Compiling gorca-input-api v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-input-api)
+   Compiling zbus v5.19.0
+   Compiling gorca-config v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-config)
+   Compiling gorca-dbus v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-dbus)
+   Compiling gorca-doc-source-atspi v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-doc-source-atspi)
+   Compiling gorca-core v0.0.0 (/tmp/gorca-s17f-src/crates/gorca-core)
+    Finished `release` profile [optimized] target(s) in 3m 23s
+     Running unittests src/lib.rs (/tmp/gorca-s17f-target/release/deps/gorca_core-95f737b2b44051e4)
+
+running 1 test
+test review::tests::r1_a_step_on_a_big_valid_model_is_fast_and_pure ... R1 review step: p50 1.693µs p99 2.143µs worst 7.921µs
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1646 filtered out; finished in 0.01s
+
+RC_R1=0

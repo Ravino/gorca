@@ -1,0 +1,60 @@
+test plugins::tests::equal_predictions_get_equal_grants_whatever_the_rotation ... ok
+test plugins::tests::key_class_ignores_releases_and_modifiers_and_sorts_the_rest ... ok
+test plugins::tests::no_plugin_derived_text_reaches_a_log ... ok
+test plugins::tests::placement_policy_parses_and_defaults_to_auto ... ok
+test plugins::tests::progressive_filling_serves_cheap_plugins_first_and_is_fair ... ok
+test plugins::tests::replies_nobody_waited_for_are_admitted_in_a_later_turn ... ok
+test plugins::tests::replies_teach_the_scheduler_their_start_and_exec_times ... ok
+test plugins::tests::strict_and_wide_shapes ... ok
+test config_task::tests::reverting_to_our_own_saved_text_is_reloaded ... ok
+test plugins::tests::the_compiled_in_pin_list_has_no_malformed_line ... ok
+test liveness::tests::an_unanswered_lane_misses_after_the_probe_timeout ... ok
+test plugins::tests::the_message_is_the_same_in_and_out_of_the_wait_set ... ok
+test power::tests::upower_state_codes_map ... ok
+test shell_policy::tests::the_roles_the_rules_look_at_are_the_registry_codes_of_the_model ... ok
+test shell_policy::tests::the_shell_window_claim_is_silenced_and_a_unit_slider_speaks_percent ... ok
+test plugins::tests::the_reserve_for_admitting_replies_rises_at_once_and_decays_slowly ... ok
+test state::tests::session_round_trips_and_corrupt_files_are_fresh ... ok
+test state::tests::old_failures_are_pruned_and_forced_flag_is_one_shot ... ok
+test state::tests::state_layout_priority_matrix ... ok
+test state::tests::two_failures_in_the_window_enter_safe_mode_and_prune_old_ones ... ok
+test terminal_policy::tests::a_session_reads_the_screen_on_focus_and_claims_a_typed_key ... ok
+test tests::notices_are_plain_sentences ... ok
+test tests::runtime_is_multi_threaded ... ok
+test tests::speech_plan_follows_the_flag ... ok
+test tests::the_default_theme_has_a_short_wav_for_every_cue ... ok
+test tests::the_sound_theme_is_the_first_directory_with_any_cue_and_lists_what_it_has ... ok
+test topology::tests::a_missing_rtkit_does_not_stop_the_arm ... ok
+test topology::tests::a_refused_lane_is_not_pinned ... ok
+test plugins::tests::a_plugin_in_backoff_gets_jobs_again_when_the_backoff_is_over ... ok
+test topology::tests::arm_a_has_no_lane_runtimes ... ok
+test topology::tests::arm_flags_match_the_table ... ok
+test topology::tests::arm_names_round_trip_and_default_is_single ... ok
+test config_task::tests::profiles_load_reload_on_change_and_report_their_problems ... ok
+test topology::tests::json_strings_are_escaped ... ok
+test topology::tests::lane_runtimes_run_placed_tasks_on_their_own_threads ... ok
+test topology::tests::lanes_rt_does_not_restrict_the_workers ... ok
+test topology::tests::plan_keeps_workers_off_the_hot_cpus ... ok
+test topology::tests::priorities_stay_below_the_irq_threads_and_rtkit_default ... ok
+test topology::tests::runaway_child ... ok
+test topology::tests::small_machines_never_resolve_to_lanes ... ok
+test wire_sources::tests::atspi_is_the_primary_at_slot_zero ... ok
+test topology::tests::auto_resolves_to_lanes_rt_only_after_a_real_grant ... ok
+test config_task::tests::saving_profiles_creates_a_new_file_exclusively_and_never_overwrites_a_changed_one ... ok
+test tests::run_survives_missing_services_and_stops_on_cancel ... ok
+test plugins::tests::ten_plugins_one_slower_none_starves ... ok
+test topology::tests::a_second_runaway_is_demoted_not_killed ... ok
+test config_task::tests::startup_hot_reload_explicit_reload_and_save ... ok
+test notify::tests::sends_the_expected_lines_to_a_filesystem_socket ... ok
+
+test result: ok. 101 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.22s
+
+     Running tests/signals.rs (/dev/shm/gorca-m11-review-target/debug/deps/signals-8d4b422f2e2989c4)
+
+running 3 tests
+test sigusr1_is_ignored_and_the_daemon_keeps_running ... ok
+test sigterm_exits_cleanly ... ok
+test sigint_exits_cleanly ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.49s
+

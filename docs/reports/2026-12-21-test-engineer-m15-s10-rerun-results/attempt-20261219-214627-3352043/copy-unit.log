@@ -1,0 +1,29 @@
+### command: cargo test -p gorca-core --lib --offline browse::copy::tests:: -- --test-threads=1 --nocapture
+### snapshot: /tmp/gorca-te-s10-src.NMOxix
+### private_session=1
+### harness_dir=/tmp/gorca-h.wSg11D
+### started: 2026-12-19T21:53:53+03:00
+### load: 3.59 5.40 5.83 2/2580 3375348
+
+    Finished `test` profile [unoptimized] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-te-s10-target.94yX0V/debug/deps/gorca_core-82319b18b2039a8d)
+
+running 11 tests
+test browse::copy::tests::a_nameless_marker_contributes_nothing_and_never_leaks_the_marker_scalar ... ok
+test browse::copy::tests::a_secret_node_is_omitted_with_its_breaks_and_marks_the_projection ... ok
+test browse::copy::tests::an_empty_or_collapsed_range_projects_nothing_and_never_marks_sensitive ... ok
+test browse::copy::tests::an_oversized_projection_is_refused_not_truncated ... ok
+test browse::copy::tests::blocks_become_lines_and_links_flatten ... ok
+test browse::copy::tests::embedded_newlines_are_kept_and_leading_or_trailing_breaks_are_not ... ok
+test browse::copy::tests::markers_emit_the_generated_name_only_when_selected_whole ... ok
+test browse::copy::tests::projection_is_deterministic ... ok
+test browse::copy::tests::structural_breaks_inside_a_selection_are_kept_and_duplicates_collapse ... ok
+test browse::copy::tests::table_cells_are_tab_separated_and_rows_newline_separated ... ok
+test browse::copy::tests::x11_secret_shaped_lines_are_dropped_from_the_projection ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 1494 filtered out; finished in 0.19s
+
+
+### exit: 0
+### finished: 2026-12-19T21:53:54+03:00
+### load: 3.59 5.40 5.83 2/2581 3375376

@@ -1,0 +1,23 @@
+{
+  "gate": "H7",
+  "status": "PASS",
+  "detail": "redaction/bundle checks green",
+  "data": {
+    "cargo_rc": 0,
+    "diag_rc": 0,
+    "entries": [
+      "manifest.toml",
+      "config/gorca.toml",
+      "config/keymap.toml",
+      "versions.toml",
+      "state/session.toml",
+      "state/counters.toml",
+      "crash/report-20261219T101112Z-42.toml",
+      "extensions.toml",
+      "presentation.log"
+    ],
+    "leaks": [],
+    "forbidden_entries": [],
+    "pending": "daemon end-to-end (password entry + say-all + panic + session.save_diagnostics) pending S-4/S-6 key-injection path; gorca-diag tests cover secret-tainted presentation samples"
+  }
+}

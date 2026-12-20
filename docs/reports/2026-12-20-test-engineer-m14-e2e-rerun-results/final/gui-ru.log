@@ -1,0 +1,15 @@
+[PASS] gui-ru :: [ru] real GUI connects to real daemon -- Общие — Настройки gorca
+[PASS] gui-ru :: [ru] sidebar/page list matches schema sections (BUG-1: KeyDef.section) -- actual=['Общие', 'Речь', 'Эхо и редактирование', 'Подробность и оповещения', 'Клавиатура и команды', 'Профили', 'Словари', 'Символы', 'Звуки и сигналы', 'Расширения', 'Текст', 'Режим просмотра', 'Просмотр', 'Терминал', 'Виртуальные действия', 'Мышь', 'Диагностика', 'Просмотр речи', 'Дополнительно'] expected=['Общие', 'Речь', 'Эхо и редактирование', 'Подробность и оповещения', 'Клавиатура и команды', 'Профили', 'Словари', 'Символы', 'Звуки и сигналы', 'Расширения', 'Текст', 'Режим просмотра', 'Просмотр', 'Терминал', 'Виртуальные действия', 'Мышь', 'Диагностика', 'Просмотр речи', 'Дополнительно'] missing=[] unexpected=[]
+[PASS] gui-ru :: [ru] sidebar list named/described -- list='Страницы настроек' desc='Выберите страницу настроек. Используйте Alt с цифрой или стр' bad=[] items=['Общие', 'Речь', 'Эхо и редактирование', 'Подробность и оповещения', 'Клавиатура и команды', 'Профили', 'Словари', 'Символы', 'Звуки и сигналы', 'Расширения', 'Текст', 'Режим просмотра', 'Просмотр', 'Терминал', 'Виртуальные действия', 'Мышь', 'Диагностика', 'Просмотр речи', 'Дополнительно']
+[PASS] gui-ru :: [ru] search entry accessible name/description -- name='Поиск по настройкам' desc='Фильтровать разделы и настройки; нажмите Enter, чтобы перейти к первом'
+[PASS] gui-ru :: [ru] edit target selector named/described -- role=combo box name='Общие (все приложения)'
+[PASS] gui-ru :: [ru] menu button named/described -- 'Меню' desc='Меню приложения'
+[PASS] gui-ru :: [ru] Save/Revert buttons present -- save=True revert=True
+[PASS] gui-ru :: [ru] status button present and focusable -- name='Состояние: готово'
+[PASS] gui-ru :: [ru] every GetSchema label and help is exposed in AT-SPI (BUG-1) -- keys=91 missing_labels=0 missing_helps=0 first_missing=[]
+[PASS] gui-ru :: [ru] rendered claimed/extension/advanced controls have schema help -- ok=['speech.backend', 'speech.output_module', 'ext.ext-test.level', 'keyboard.double_tap_guard_ms'] bad=[]
+[PASS] gui-ru :: [ru] Extensions page lists ext-test from real server -- switch='ext-test, включено' desc='Включить или отключить расширение; после перезапуска.'
+[PASS] gui-ru :: [ru] BUG-3: Cues Play buttons have unique cue-specific names -- count=71 unique=71 sample=['Воспроизвести сигнал Граница строки', 'Воспроизвести сигнал Занято', 'Воспроизвести сигнал Клавиши страницы включены']
+[PASS] gui-ru :: [ru] BUG-4: extension keys without help carry fallback descriptions -- empty_help=['ext.ext-test.mode', 'ext.ext-test.secret'] missing=[]
+[PASS] gui-ru :: [ru] S-4 Dictionaries/Symbols pages render real rules and Import -- dict_nodes=226 sym_nodes=203 import_buttons=[]
+[PASS] gui-ru :: [ru] interactive nodes on every visited page named and described -- errors=0 first=[]

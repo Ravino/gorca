@@ -1,0 +1,26 @@
+### command: cargo test -p gorca-daemon --lib input::tests:: --offline -- --test-threads=1 --nocapture
+### snapshot: /tmp/gorca-te-s6-src.hsNnDS
+### private_session=1
+### harness_dir=/tmp/gorca-h.Dy5vGN
+### started: 2026-12-19T18:15:00+03:00
+### load: 4.51 7.07 6.56 4/2569 2627427
+
+   Compiling ext-gnome-shell v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/extensions/ext-gnome-shell)
+   Compiling ext-vte v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/extensions/ext-vte)
+   Compiling gorca-daemon v0.0.0 (/tmp/gorca-te-s6-src.hsNnDS/crates/gorca-daemon)
+    Finished `test` profile [unoptimized] target(s) in 13.40s
+     Running unittests src/lib.rs (/tmp/gorca-te-s6-target.6ZKZJJ/debug/deps/gorca_daemon-766ba0e5bd9cf15a)
+
+running 5 tests
+test input::tests::a_prompt_idle_alert_comes_from_the_lane_after_five_minutes ... ok
+test input::tests::idle_and_prompt_alerts_carry_their_id_and_reason ... ok
+test input::tests::lane_deadlines_fire_at_the_cutoff_not_on_a_one_second_grid ... ok
+test input::tests::modal_alerts_commit_the_safe_focus_grab_and_deliver_the_abort ... ok
+test input::tests::pump_releases_a_stalled_chooser_at_the_one_second_cutoff ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 177 filtered out; finished in 1.03s
+
+
+### exit: 0
+### finished: 2026-12-19T18:15:15+03:00
+### load: 4.43 6.94 6.52 3/2543 2627600

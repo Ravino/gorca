@@ -1,0 +1,137 @@
+### command: cargo test -p gorca-ext-host --test chooser_port --no-run --offline
+### snapshot: /tmp/gorca-te-s6-src.irlJ4d
+### private_session=1
+### harness_dir=/tmp/gorca-h.YdXftT
+### started: 2026-12-19T17:11:52+03:00
+### load: 3.63 6.83 6.76 2/2580 2433846
+
+   Compiling serde_core v1.0.229
+   Compiling foldhash v0.2.0
+   Compiling serde v1.0.229
+   Compiling syn v3.0.8
+   Compiling syn v2.0.119
+   Compiling libm v0.2.16
+   Compiling hashbrown v0.17.1
+   Compiling log v0.4.34
+   Compiling wasmtime-internal-core v49.0.3
+   Compiling version_check v0.9.5
+   Compiling crossbeam-utils v0.8.23
+   Compiling generic-array v0.14.7
+   Compiling cranelift-srcgen v0.136.3
+   Compiling typenum v1.20.1
+   Compiling cranelift-assembler-x64-meta v0.136.3
+   Compiling heck v0.5.0
+   Compiling cranelift-bitset v0.136.3
+   Compiling leb128fmt v0.1.0
+   Compiling cranelift-isle v0.136.3
+   Compiling indexmap v2.14.2
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling cranelift-codegen-shared v0.136.3
+   Compiling target-lexicon v0.13.5
+   Compiling digest v0.10.7
+   Compiling cranelift-assembler-x64 v0.136.3
+   Compiling bitflags v2.13.2
+   Compiling semver v1.0.28
+   Compiling anyhow v1.0.104
+   Compiling serde_derive v1.0.229
+   Compiling thiserror-impl v2.0.21
+   Compiling tokio-macros v2.7.2
+   Compiling cpufeatures v0.2.17
+   Compiling fnv v1.0.7
+   Compiling allocator-api2 v0.2.21
+   Compiling tokio v1.53.2
+   Compiling tracing-attributes v0.1.31
+   Compiling pulley-macros v49.0.3
+   Compiling pulley-interpreter v49.0.3
+   Compiling thiserror v2.0.21
+   Compiling gorca-i18n v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-i18n)
+   Compiling tracing v0.1.44
+   Compiling cobs v0.3.0
+   Compiling hashbrown v0.16.1
+   Compiling toml_edit v0.25.17+spec-1.1.0
+   Compiling bumpalo v3.20.3
+   Compiling sha2 v0.10.9
+   Compiling cranelift-codegen-meta v0.136.3
+   Compiling gimli v0.33.0
+   Compiling wasmparser v0.258.3
+   Compiling smallvec v1.16.3
+   Compiling gorca-model v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-model)
+   Compiling cranelift-entity v0.136.3
+   Compiling cranelift-bforest v0.136.3
+   Compiling tokio-util v0.7.20
+   Compiling postcard v1.1.3
+   Compiling gorca-rt v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-rt)
+   Compiling cranelift-codegen v0.136.3
+   Compiling crc32fast v1.5.2
+   Compiling arbitrary v1.5.0
+   Compiling rustc-hash v2.1.3
+   Compiling regalloc2 v0.15.2
+   Compiling serde_json v1.0.154
+   Compiling cranelift-control v0.136.3
+   Compiling crossbeam-epoch v0.9.21
+   Compiling wasm-encoder v0.258.3
+   Compiling crossbeam-queue v0.3.14
+   Compiling termcolor v1.4.1
+   Compiling wasmtime-internal-component-util v49.0.3
+   Compiling crossbeam-deque v0.8.8
+   Compiling id-arena v2.3.0
+   Compiling wit-parser v0.258.3
+   Compiling gorca-ingress v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-ingress)
+   Compiling object v0.40.0
+   Compiling wasm-metadata v0.258.3
+   Compiling gorca-output-api v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-output-api)
+   Compiling gorca-cpu v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-cpu)
+   Compiling wasmprinter v0.258.3
+   Compiling gorca-ext-api v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-ext-api)
+   Compiling wasmtime-internal-versioned-export-macros v49.0.3
+   Compiling find-msvc-tools v0.1.14
+   Compiling rustix v1.1.6
+   Compiling shlex v2.0.1
+   Compiling rayon-core v1.13.0
+   Compiling wasmtime-internal-unwinder v49.0.3
+   Compiling either v1.19.0
+   Compiling cc v1.8.0
+   Compiling gorca-text v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-text)
+   Compiling wit-component v0.258.3
+   Compiling gorca-fuse v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-fuse)
+   Compiling encoding_rs v0.8.42
+   Compiling wasmtime-internal-component-macro v49.0.3
+   Compiling wasmtime-environ v49.0.3
+   Compiling linux-raw-sys v0.12.1
+   Compiling wasmtime-internal-cranelift v49.0.3
+   Compiling wasmtime v49.0.3
+   Compiling gorca-doc-source-api v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-doc-source-api)
+   Compiling wasmtime-internal-wit-bindgen v49.0.3
+   Compiling itertools v0.14.0
+   Compiling gorca-connector-api v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-connector-api)
+   Compiling gorca-present-ir v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-present-ir)
+   Compiling core_detect v1.0.0
+   Compiling scopeguard v1.2.0
+   Compiling multiversion_no_op v1.0.0
+   Compiling simdutf8 v0.1.5
+   Compiling gorca-present v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-present)
+   Compiling gorca-speech v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-speech)
+   Compiling memfd v0.6.6
+   Compiling gorca-mirror v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-mirror)
+   Compiling rayon v1.12.0
+   Compiling gorca-doc v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-doc)
+   Compiling gorca-input-api v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-input-api)
+   Compiling gorca-config v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-config)
+   Compiling wasmtime-internal-jit-icache-coherence v49.0.3
+   Compiling async-trait v0.1.92
+   Compiling gorca-fact-api v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-fact-api)
+   Compiling gorca-testkit v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-testkit)
+   Compiling ext-vte v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/extensions/ext-vte)
+   Compiling ext-gnome-shell v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/extensions/ext-gnome-shell)
+   Compiling ext-test v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/extensions/ext-test)
+   Compiling gorca-core v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-core)
+   Compiling cranelift-native v0.136.3
+   Compiling cranelift-frontend v0.136.3
+   Compiling gorca-ext-host v0.0.0 (/tmp/gorca-te-s6-src.irlJ4d/crates/gorca-ext-host)
+    Finished `test` profile [unoptimized] target(s) in 38.59s
+  Executable tests/chooser_port.rs (/tmp/gorca-te-s6-target.RYAkVs/debug/deps/chooser_port-c01b8d50f03697a7)
+
+### exit: 0
+### finished: 2026-12-19T17:12:31+03:00
+### load: 5.15 6.85 6.77 2/2591 2438186

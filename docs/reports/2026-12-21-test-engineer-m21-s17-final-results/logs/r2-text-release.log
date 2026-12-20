@@ -1,0 +1,9 @@
+    Finished `release` profile [optimized] target(s) in 0.09s
+     Running unittests src/lib.rs (/tmp/gorca-s17f-target/release/deps/gorca_core-95f737b2b44051e4)
+
+running 1 test
+test review::text::tests::r2_text_first_line_is_fast_and_the_window_stays_bounded ... R2 text first line: p50 287ns p99 373ns
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1646 filtered out; finished in 0.01s
+

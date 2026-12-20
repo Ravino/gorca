@@ -1,0 +1,5 @@
+schema = 4
+[speech]
+language = "en"
+[keymap.global]
+"gorca+ctrl+comma" = "settings.open"

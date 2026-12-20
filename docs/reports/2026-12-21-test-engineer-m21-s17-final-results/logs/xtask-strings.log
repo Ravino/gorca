@@ -1,0 +1,2 @@
+xtask strings: ok (1218 literals, 243 allowed)
+RC_STRINGS=0

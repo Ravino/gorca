@@ -1,0 +1,10 @@
+{"kind":"node","index":0,"role":79,"flags":128,"depth":0,"toolkit":1,"redacted":true,"sibling_index":0,"child_count":2,"name_len":0,"desc_len":0,"text_len":0,"app_class":1921820510,"sem_rev":0,"bounds":[0,0,1024,768],"name_hash":0,"desc_hash":0,"stable_hash":0}
+{"kind":"node","index":1,"role":8,"flags":128,"depth":1,"toolkit":1,"redacted":true,"sibling_index":0,"child_count":0,"name_len":0,"desc_len":0,"text_len":0,"app_class":1921820510,"sem_rev":0,"bounds":[10,10,200,24],"name_hash":0,"desc_hash":0,"stable_hash":0}
+{"kind":"node","index":2,"role":70,"flags":128,"depth":1,"toolkit":1,"redacted":true,"sibling_index":0,"child_count":0,"name_len":0,"desc_len":0,"text_len":0,"app_class":1921820510,"sem_rev":0,"bounds":[10,40,200,24],"name_hash":0,"desc_hash":0,"stable_hash":0}
+{"kind":"edge","from":0,"to":1,"edge":"child"}
+{"kind":"edge","from":0,"to":1,"edge":"flow_next"}
+{"kind":"edge","from":0,"to":1,"edge":"geom_below"}
+{"kind":"edge","from":0,"to":1,"edge":"geom_right_of"}
+{"kind":"edge","from":0,"to":2,"edge":"child"}
+{"kind":"edge","from":1,"to":2,"edge":"flow_next"}
+{"kind":"edge","from":1,"to":2,"edge":"geom_below"}

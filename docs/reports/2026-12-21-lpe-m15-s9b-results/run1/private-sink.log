@@ -1,0 +1,8 @@
+
+running 1 test
+test clipboard::tests::private_shell_sink_roundtrip_latency_owner_watch_and_canary ... M15|S9B|W6|PASS_IF_P99_LE_50MS|chars=10000 trials=40 p50_us=4224 p99_us=35378 max_us=35378 ceiling_ms=50
+M15|S9B|CH4|PASS|canary_in_shell_log=0 payload_in_shell_log=0 log_bytes=6188
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 197 filtered out; finished in 1.33s
+

@@ -16,7 +16,7 @@ Fix those before A1 starts; the medium items can land as ADR r2 text before wave
 ## Evidence (commands and measurements)
 
 - **Size probe** (rustc, `Semantics` modelled as `[u64; 8]` = 64 B, x86_64, scratch
-  `/tmp/-www-a11y/3849ba02-d3b2-4b42-8c27-d952cfa36771/scratchpad/sz/m.rs`):
+  `/tmp/<scratch>/sz/m.rs`):
   ADR-0022 r2 `SemEntry` = **120 B**; with `hedge: u32` = **128 B**; with `known/stale/fallback/hedge` packed into
   one `u128` (the ADR-0024 §2.12 fallback) = **128 B**, because `u128` has 16-byte alignment;
   with the masks packed as `[u32; 4]` = **128 B**.
@@ -313,7 +313,7 @@ What holds:
 - `SourceId` has a generation, so a recycled slot gets a new epoch key.
 - Node-subject scope pinning works, and a `dom_count != 1` id never binds `Unique`.
 
-Probe file (kept): `/tmp/-www-a11y/3849ba02-d3b2-4b42-8c27-d952cfa36771/scratchpad/probes/audit_b3.rs`,
+Probe file (kept): `/tmp/<scratch>/probes/audit_b3.rs`,
 run as `crates/gorca-fact-api/tests/audit_b3.rs` in a `git archive` copy.
 
 | # | Sev | Where | Problem (verified) | Fix |
@@ -488,7 +488,7 @@ What holds:
 - The only clock is `Instant` in `Budget`, at scheduler level; it changes latency, never results.
 - No tokio and no non-test `unwrap`.
 
-Probe file: `/tmp/-www-a11y/3849ba02-d3b2-4b42-8c27-d952cfa36771/scratchpad/probes/audit_b2_ivm_append.rs`
+Probe file: `/tmp/<scratch>/probes/audit_b2_ivm_append.rs`
 (append to `tests/ivm.rs`; run with `--release`). The host was loaded (load average 13.7), so
 read the timings as orders of magnitude.
 
@@ -523,7 +523,7 @@ What I ran (target dir `/var/tmp/gorca-review-target`):
   debug-assert in `ToyPatches`-style sources would enforce it.
 
 **Mutation set** (fresh `git archive` copy per mutation, script at
-`/tmp/-www-a11y/3849ba02-d3b2-4b42-8c27-d952cfa36771/scratchpad/probes/mut_fuse_perf.sh`):
+`/tmp/<scratch>/probes/mut_fuse_perf.sh`):
 
 | Mutation | Result |
 |---|---|

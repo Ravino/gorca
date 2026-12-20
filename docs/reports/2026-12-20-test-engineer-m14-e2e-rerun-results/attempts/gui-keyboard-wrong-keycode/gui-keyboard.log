@@ -1,0 +1,16 @@
+[PASS] gui-keyboard :: keyboard: Ctrl+F focuses search entry with description -- entry 'Search settings'
+[PASS] gui-keyboard :: keyboard: Tab order search -> menu -> sidebar -> page content -- menu=toggle button row=list item 'General'
+[PASS] gui-keyboard :: keyboard: sidebar Tab moves into page content with description -- button 'Restart gorca'
+[PASS] gui-keyboard :: keyboard: sidebar arrow keys navigate real pages -- Echo and Editing
+[PASS] gui-keyboard :: keyboard: target selector reachable by Shift+Tab from search -- toggle button 'Global (all applications)'
+[PASS] gui-keyboard :: keyboard: target selector switches to Profile: Firefox -- name='Profile: Firefox'
+[PASS] gui-keyboard :: keyboard: base key disabled in profile target with reason -- sensitive=False desc='atcher only (ssip); the --speech flag wins; needs a restart. Can only be changed globally.'
+[PASS] gui-keyboard :: keyboard: target selector returns to Global -- name='Global (all applications)'
+[PASS] gui-keyboard :: keyboard: Diagnostics Save bundle works on real daemon -- status='Bundle saved to /tmp/gorca-h.EhrT9G/state/gorca/diag/gorca-diagnostics-20261219T133759Z.tar.zst' path=/tmp/gorca-h.EhrT9G/state/gorca/diag/gorca-diagnostics-20261219T133759Z.tar.zst
+[PASS] gui-keyboard :: keyboard: Cues Play button has a unique cue-specific accessible name -- name='Play cue Line boundary' desc='Not audible on the current speech backend' (expected 'Play cue ...')
+[PASS] gui-keyboard :: keyboard: Cues Play reaches real PlayCue and reports not-audible -- name='Error: cues are not audible' desc_tail='Shows the result of the last operation and any diagnostics. boundary: cues are not audible'
+[PASS] gui-keyboard :: keyboard: editing a real schema row reaches daemon (S-3) -- control='Double-tap guard, value' status='Status: unsaved changes'
+[FAIL] gui-keyboard :: keyboard: Ctrl+S saves the edited row to gorca.toml (S-3) -- saved=False value=None hash_changed=False status='Changes reverted'
+[PASS] gui-keyboard :: keyboard: toggling ext-test reaches daemon (S-4) -- before=['checked', 'focusable', 'focused', 'sensitive', 'showing', 'visible'] after=['focusable', 'focused', 'sensitive', 'showing', 'visible'] disabled=['ext-test']
+[PASS] gui-keyboard :: keyboard: extension toggle is in-memory until Save (S-4) -- hash_changed=False
+[FAIL] gui-keyboard :: keyboard: Ctrl+S saves extensions.disabled to gorca.toml (S-4) -- saved=False tail='_on_load = true\n\n[echo]\ntyped_characters = true\ntyped_words = true\n\n[keymap.browse]\nz = "report.position_cycle"\n\n[extensions]\ndisabled = []\n'

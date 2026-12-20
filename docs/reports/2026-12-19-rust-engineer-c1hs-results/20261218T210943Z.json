@@ -1,0 +1,13 @@
+{
+  "meta": {"utc": "2026-12-18T21:09:43Z", "host": "debian", "kernel": "7.3.4+deb13-amd64", "cpu_model": "Intel(R) Core(TM) Ultra 9 285H", "cpus": "16", "governor": "powersave x16", "loadavg_start": "4.37 3.36 1.97 5/3200 3215654", "git_rev": "8259c9d4", "git_dirty": "true", "bus_impl": "dbus-daemon (private, tests/harness/run-isolated.sh)", "python": "Python 3.13.5", "build": "release", "topology_arms": "lanes-rtx1", "topology_expected": "-", "label": "c1hs-probe", "reader": "daemon:<repo>/target/release/gorca", "backend": "voicego", "repeats": "1", "samples_per_series": "1200", "l2_trials": "400", "quick": "false", "loadavg_end": "4.37 3.36 1.97 3/3200 3215651", "reader_env": "GORCA_M3=1 GORCA_TOPOLOGY_REPORT=/tmp/c1hs-probe/topology/topology.%p.json", "gates": "L1/L3/L4/K1 p99<=15ms, L2 p99<=5ms, lost==0; median over repeats", "reader_args": "--impersonate-orca", "ext_dir": "none", "extensions": "none", "note0": "C1h: app caret-event emit to SPEAK of the character, from the window"},
+  "rows": [
+    {"id": "C1hs.c1hs_ms.n", "scenario": "C1hs", "bus": "daemon/voicego", "value": 1200, "min": 1200, "max": 1200, "runs": 1, "unit": "samples", "op": "", "threshold": null, "verdict": "info", "note": ""},
+    {"id": "C1hs.c1hs_ms.p50", "scenario": "C1hs", "bus": "daemon/voicego", "value": 0.24969, "min": 0.24969, "max": 0.24969, "runs": 1, "unit": "ms", "op": "", "threshold": null, "verdict": "info", "note": ""},
+    {"id": "C1hs.c1hs_ms.p95", "scenario": "C1hs", "bus": "daemon/voicego", "value": 0.552708, "min": 0.552708, "max": 0.552708, "runs": 1, "unit": "ms", "op": "", "threshold": null, "verdict": "info", "note": ""},
+    {"id": "C1hs.c1hs_ms.p99", "scenario": "C1hs", "bus": "daemon/voicego", "value": 0.811912, "min": 0.811912, "max": 0.811912, "runs": 1, "unit": "ms", "op": "<=", "threshold": 4, "verdict": "PASS", "note": ""},
+    {"id": "C1hs.c1hs_ms.p999", "scenario": "C1hs", "bus": "daemon/voicego", "value": 2.371148, "min": 2.371148, "max": 2.371148, "runs": 1, "unit": "ms", "op": "", "threshold": null, "verdict": "info", "note": ""},
+    {"id": "C1hs.c1hs_ms.max", "scenario": "C1hs", "bus": "daemon/voicego", "value": 2.430228, "min": 2.430228, "max": 2.430228, "runs": 1, "unit": "ms", "op": "", "threshold": null, "verdict": "info", "note": ""},
+    {"id": "C1hs.c1h_ipc_calls", "scenario": "C1hs", "bus": "daemon/voicego", "value": 0, "min": 0, "max": 0, "runs": 1, "unit": "calls", "op": "<=", "threshold": 0, "verdict": "PASS", "note": "gated on the max over repeats"},
+    {"id": "C1hs.lost", "scenario": "C1hs", "bus": "daemon/voicego", "value": 0, "min": 0, "max": 0, "runs": 1, "unit": "events", "op": "<=", "threshold": 0, "verdict": "PASS", "note": "gated on the max over repeats"}
+  ]
+}

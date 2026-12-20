@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "<repo>/tests/settings/e2e_control1_gui.py", line 2670, in main
+    fn(report, binary)
+    ~~^^^^^^^^^^^^^^^^
+  File "<repo>/tests/settings/e2e_control1_gui.py", line 2082, in scenario_gui_keyboard
+    play_btn = _tab_until(H, desk, frame,
+                          lambda x: x.role == "button" and x.name.startswith("Play cue "),
+                          "Play cue button")
+  File "<repo>/tests/settings/e2e_control1_gui.py", line 1626, in _tab_until
+    raise AssertionError(f"Tab never reached {what}; seen={seen}")
+AssertionError: Tab never reached Play cue button; seen=[('button', 'Play')]
