@@ -293,6 +293,11 @@ pub struct PluginExec {
     memory_mib: u32,
     instance: Option<PluginInstance>,
     serial: u64,
+    /// ADR-0031 LT-2: every `derive` call runs on an instance made for that call and dropped
+    /// after it, so a party that cannot be tested by CI keeps no guest state between calls (PF-1).
+    fresh_per_call: bool,
+    /// Declared `[permissions.keys] chords` (ADR-0032 KS-1), enforced on guest offers.
+    key_chords: Vec<(u32, u8)>,
 }
 
 impl std::fmt::Debug for PluginExec {
@@ -315,7 +320,24 @@ impl PluginExec {
             memory_mib,
             instance: None,
             serial: 0,
+            fresh_per_call: false,
+            key_chords: Vec::new(),
         }
+    }
+
+    /// Declare the chords a `keys` step may inject (ADR-0032 KS-1).
+    #[must_use]
+    pub fn with_key_chords(mut self, chords: Vec<(u32, u8)>) -> Self {
+        self.key_chords = chords;
+        self
+    }
+
+    /// Run every call on a fresh instance (LT-2). The instance built by [`Exec::warm`] is the one
+    /// the next call consumes; the cost of building it is the plugin's own, off the writer.
+    #[must_use]
+    pub fn fresh_per_call(mut self, on: bool) -> Self {
+        self.fresh_per_call = on;
+        self
     }
 
     /// Serial of the current (or last) instance; a rebuild increments it.
@@ -356,6 +378,7 @@ impl Exec for PluginExec {
                 self.tier,
                 self.memory_mib,
                 Arc::clone(&job.view),
+                self.key_chords.clone(),
             ) {
                 Ok(i) => self.instance = Some(i),
                 Err(k) => return fault(k, Duration::ZERO),
@@ -364,7 +387,12 @@ impl Exec for PluginExec {
         let Some(inst) = self.instance.as_mut() else {
             return fault(FaultKind::Instantiate, Duration::ZERO);
         };
-        match inst.derive(job.interactive, job.epoch, &job.nodes, &job.view, job.grant) {
+        let result = inst.derive(job.interactive, job.epoch, &job.nodes, &job.view, job.grant);
+        if self.fresh_per_call {
+            // Dropped after the call, fault or not: nothing the guest wrote survives it.
+            self.instance = None;
+        }
+        match result {
             Ok(CallDone {
                 reads,
                 effects,
@@ -396,7 +424,13 @@ impl Exec for PluginExec {
 
     fn warm_call(&mut self, job: &DeriveJob) -> Option<FaultKind> {
         let inst = self.instance.as_mut()?;
-        match inst.derive(job.interactive, job.epoch, &job.nodes, &job.view, job.grant) {
+        let result = inst.derive(job.interactive, job.epoch, &job.nodes, &job.view, job.grant);
+        if self.fresh_per_call {
+            // The warm call must leave no state for the real one: rebuild for it.
+            self.instance = None;
+            self.warm();
+        }
+        match result {
             Ok(done) if !done.wall_overrun => None,
             Ok(_) => Some(FaultKind::Watchdog),
             Err(CallFault { kind, .. }) => {
@@ -418,6 +452,7 @@ impl Exec for PluginExec {
                 self.tier,
                 self.memory_mib,
                 Arc::new(crate::view::EmptyView),
+                self.key_chords.clone(),
             )
             .ok();
         }
