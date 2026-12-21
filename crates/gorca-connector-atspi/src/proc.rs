@@ -1046,64 +1046,123 @@ mod tests {
         Some(out)
     }
 
+    const TRUSTED_PROGRAM_CANDIDATES: &[&str] = &[
+        "/usr/bin/sleep",
+        "/usr/bin/true",
+        "/usr/bin/false",
+        "/usr/bin/env",
+        "/usr/bin/cat",
+        "/usr/bin/echo",
+        "/usr/bin/printf",
+        "/usr/bin/test",
+        "/usr/bin/date",
+        "/usr/bin/id",
+        "/usr/bin/pwd",
+        "/usr/bin/readlink",
+        "/usr/bin/sh",
+        "/usr/bin/bash",
+        "/usr/bin/python3",
+        "/usr/bin/python3.14",
+    ];
+
+    /// Find a root-owned, untamperable system program so the attestation tests do not assume
+    /// one distro's binary layout (for example that `/usr/bin/sleep` is a regular file).
+    fn trusted_system_program(exclude: Option<&str>) -> Option<String> {
+        for path in TRUSTED_PROGRAM_CANDIDATES {
+            if Some(*path) == exclude {
+                continue;
+            }
+            if is_trusted_system_path(std::path::Path::new(path)) {
+                return Some((*path).to_owned());
+            }
+        }
+        let mut paths: Vec<std::path::PathBuf> = std::fs::read_dir("/usr/bin")
+            .ok()?
+            .filter_map(Result::ok)
+            .map(|entry| entry.path())
+            .filter(|path| path.to_str() != exclude)
+            .collect();
+        paths.sort();
+        paths.into_iter().find_map(|path| {
+            if is_trusted_system_path(&path) {
+                Some(path.to_string_lossy().into_owned())
+            } else {
+                None
+            }
+        })
+    }
+
+    fn visible_skip(test: &str, reason: &str) {
+        use std::io::Write as _;
+        let line = format!("SKIP: {test}: {reason}\n");
+        if let Ok(mut f) = std::fs::OpenOptions::new().write(true).open("/dev/stderr") {
+            let _ = f.write_all(line.as_bytes());
+        } else {
+            eprintln!("{line}");
+        }
+    }
+
     /// G-21 (ADR-0031 §2.11.1): Exec parsing honours quoting and field codes; the matcher
     /// requires argv[0] to be the trusted program and the fixed arguments in order, so a program
     /// merely appearing later in an argument vector (or an interpreter running another script)
     /// is not attested.
     #[test]
     fn desktop_exec_matches_only_the_attested_program_and_arguments() {
-        let p = parse_exec(r"/usr/bin/sleep 30 %U").unwrap();
-        assert!(desktop_exec_matches(&p, &argv(&["/usr/bin/sleep", "30"])));
-        assert!(desktop_exec_matches(
-            &p,
-            &argv(&["/usr/bin/sleep", "30", "a", "b"])
-        ));
+        const TEST: &str =
+            "proc::tests::desktop_exec_matches_only_the_attested_program_and_arguments";
+        let Some(program) = trusted_system_program(None) else {
+            visible_skip(TEST, "host has no root-owned system program fixture");
+            return;
+        };
+        let Some(other_program) = trusted_system_program(Some(&program)) else {
+            visible_skip(
+                TEST,
+                "host has fewer than two root-owned system program fixtures",
+            );
+            return;
+        };
+        let program = program.as_str();
+        let other_program = other_program.as_str();
+        let p = parse_exec(&format!("{program} 30 %U")).unwrap();
+        assert!(desktop_exec_matches(&p, &argv(&[program, "30"])));
+        assert!(desktop_exec_matches(&p, &argv(&[program, "30", "a", "b"])));
         assert!(!desktop_exec_matches(
             &p,
-            &argv(&["/usr/bin/env", "/usr/bin/sleep", "30"])
+            &argv(&[other_program, program, "30"])
         ));
-        assert!(!desktop_exec_matches(
-            &p,
-            &argv(&["/usr/bin/sleep", "/usr/bin/sleep", "30"])
-        ));
-        assert!(!desktop_exec_matches(&p, &argv(&["/usr/bin/sleep", "31"])));
+        assert!(!desktop_exec_matches(&p, &argv(&[program, program, "30"])));
+        assert!(!desktop_exec_matches(&p, &argv(&[program, "31"])));
         // No placeholder: extra arguments are refused (an interpreter's `-c` never matches).
-        let exact = parse_exec("/usr/bin/sleep 30").unwrap();
-        assert!(desktop_exec_matches(
-            &exact,
-            &argv(&["/usr/bin/sleep", "30"])
-        ));
+        let exact = parse_exec(&format!("{program} 30")).unwrap();
+        assert!(desktop_exec_matches(&exact, &argv(&[program, "30"])));
         assert!(!desktop_exec_matches(
             &exact,
-            &argv(&["/usr/bin/sleep", "30", "-c", "x"])
+            &argv(&[program, "30", "-c", "x"])
         ));
         // An interpreter desktop entry fixes its script argument.
-        let script = parse_exec(r#"/usr/bin/sleep "/opt/my app/run.py" %U"#).unwrap();
+        let script = parse_exec(&format!(r#"{program} "/opt/my app/run.py" %U"#)).unwrap();
         assert!(desktop_exec_matches(
             &script,
-            &argv(&["/usr/bin/sleep", "/opt/my app/run.py", "x"])
+            &argv(&[program, "/opt/my app/run.py", "x"])
         ));
         assert!(!desktop_exec_matches(
             &script,
-            &argv(&["/usr/bin/sleep", "-c", "print(1)"])
+            &argv(&[program, "-c", "print(1)"])
         ));
         // `%i` expands to `--icon <name>` or nothing; `%%` is a literal percent.
-        let icon = parse_exec("/usr/bin/sleep %i").unwrap();
-        assert!(desktop_exec_matches(&icon, &argv(&["/usr/bin/sleep"])));
+        let icon = parse_exec(&format!("{program} %i")).unwrap();
+        assert!(desktop_exec_matches(&icon, &argv(&[program])));
         assert!(desktop_exec_matches(
             &icon,
-            &argv(&["/usr/bin/sleep", "--icon", "sleep"])
+            &argv(&[program, "--icon", "sleep"])
         ));
-        let pct = parse_exec("/usr/bin/sleep 100%%").unwrap();
-        assert!(desktop_exec_matches(
-            &pct,
-            &argv(&["/usr/bin/sleep", "100%"])
-        ));
+        let pct = parse_exec(&format!("{program} 100%%")).unwrap();
+        assert!(desktop_exec_matches(&pct, &argv(&[program, "100%"])));
         // Unclosed quotes and unknown field codes are refused.
-        assert!(parse_exec("/usr/bin/sleep \"unclosed").is_none());
-        assert!(parse_exec("/usr/bin/sleep %Z").is_none());
-        assert!(desktop_exec("[Desktop Entry]\nExec=/usr/bin/sleep %U\n").is_some());
-        assert!(desktop_exec("[Other]\nExec=/usr/bin/sleep\n").is_none());
+        assert!(parse_exec(&format!("{program} \"unclosed")).is_none());
+        assert!(parse_exec(&format!("{program} %Z")).is_none());
+        assert!(desktop_exec(&format!("[Desktop Entry]\nExec={program} %U\n")).is_some());
+        assert!(desktop_exec(&format!("[Other]\nExec={program}\n")).is_none());
     }
 
     /// G-21: the desktop directory and file must be root-owned (never `~/.local/share` or a
@@ -1111,15 +1170,22 @@ mod tests {
     /// a spoofed argv or scope without such an entry is refused.
     #[test]
     fn desktop_attestation_requires_root_owned_entries_and_matching_argv() {
+        const TEST: &str =
+            "proc::tests::desktop_attestation_requires_root_owned_entries_and_matching_argv";
+        let Some(program) = trusted_system_program(None) else {
+            visible_skip(TEST, "host has no root-owned system program fixture");
+            return;
+        };
+        let program = program.as_str();
         let entries = std::path::Path::new("/usr/share/applications");
         // A user-writable desktop directory is never trusted, even with a look-alike entry.
         let tmp = tempfile::tempdir().unwrap();
-        let text = "[Desktop Entry]\nExec=/usr/bin/sleep %U\n";
+        let text = format!("[Desktop Entry]\nExec={program} %U\n");
         std::fs::write(tmp.path().join("firefox-esr.desktop"), text).unwrap();
         assert_eq!(
             desktop_attestation(
                 Some("app-gnome-firefox-esr-12.scope"),
-                &argv(&["/usr/bin/sleep"]),
+                &argv(&[program]),
                 &[tmp.path()],
             ),
             None,
@@ -1130,22 +1196,26 @@ mod tests {
         assert_eq!(
             desktop_attestation(
                 Some("app-gnome-org.evil.not-installed-1.scope"),
-                &argv(&["/usr/bin/sleep"]),
+                &argv(&[program]),
                 &dirs,
             ),
             None
         );
         assert_eq!(
-            desktop_attestation(
-                Some("app-gnome-firefox-esr-1"),
-                &argv(&["/usr/bin/sleep"]),
-                &dirs,
-            ),
+            desktop_attestation(Some("app-gnome-firefox-esr-1"), &argv(&[program]), &dirs,),
             None
         );
-        // Find an installed entry with an absolute trusted program and exercise the genuine
+        // Find an installed root-owned entry with a trusted program and exercise the genuine
         // path plus the spoofed `argv[0]`/command-line variants.
+        if !trusted_root_dir(entries) {
+            visible_skip(
+                TEST,
+                "host has no trusted root-owned applications directory",
+            );
+            return;
+        }
         let Ok(rd) = std::fs::read_dir(entries) else {
+            visible_skip(TEST, "host has no readable applications directory");
             return;
         };
         for e in rd.filter_map(Result::ok) {
@@ -1153,7 +1223,10 @@ mod tests {
             let Some(id) = name.to_str().and_then(|n| n.strip_suffix(".desktop")) else {
                 continue;
             };
-            let Ok(text) = std::fs::read_to_string(e.path()) else {
+            if !valid_desktop_id(id) {
+                continue;
+            }
+            let Some(text) = read_trusted_desktop(&e.path()) else {
                 continue;
             };
             let Some(pattern) = desktop_exec(&text) else {
@@ -1171,7 +1244,14 @@ mod tests {
                 Some(id),
                 "genuine {id}"
             );
-            let mut spoof = vec!["/usr/bin/env".to_owned()];
+            let Some(other) = trusted_system_program(Some(&prog[0])) else {
+                visible_skip(
+                    TEST,
+                    "host has fewer than two root-owned system program fixtures for spoof cases",
+                );
+                return;
+            };
+            let mut spoof = vec![other.clone()];
             spoof.extend(prog.iter().cloned());
             assert_eq!(
                 desktop_attestation(Some(&scope), &spoof, &dirs),
@@ -1179,18 +1259,14 @@ mod tests {
                 "{id}: the program merely appearing in argv is not attested"
             );
             // A system entry exists for `id`, but its `Exec=` program is not this one.
-            let other = if prog[0] == "/usr/bin/sleep" {
-                "/usr/bin/true"
-            } else {
-                "/usr/bin/sleep"
-            };
             assert_eq!(
-                desktop_attestation(Some(&scope), &argv(&[other]), &dirs),
+                desktop_attestation(Some(&scope), &argv(&[other.as_str()]), &dirs),
                 None,
                 "{id}: another trusted program is not attested"
             );
             return;
         }
+        visible_skip(TEST, "host has no trusted root-owned desktop entry fixture");
     }
 
     #[test]
