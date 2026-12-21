@@ -3,14 +3,61 @@
 All notable changes to gorca are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The workspace
-version in `Cargo.toml` is `0.1.1`; release bundles take their version from the release tag
+version in `Cargo.toml` is `0.2.0`; release bundles take their version from the release tag
 (see `docs/release/process.md`). The first public release is `0.1.0` (the first closed alpha:
 Phase 2 close-out, M11 hardening, the packaging slice and the public release preparation); the
-current patch release is `0.1.1`.
+current release is `0.2.0`.
 The entries below summarise the work since the project started on 2026-10-12. The detailed record
 is `docs/decisions.md`.
 
 ## [Unreleased]
+
+## [0.2.0] - 2026-12-21
+
+### Changes in 0.2.0
+
+Added
+
+- Fact runtime wired into the core and daemon (M23-0, ADR-0024 proposed): a process-wide
+  `FactEngine` owns per-writer `FactRuntime` scopes for app and document actors; writers pump
+  bounded `FactPort` slices and apply epochs, TTL, revocation, quarantine and release to their
+  IVM, with rebuild restore, reset/close/shutdown cleanup, plugin S4 facts through runtime
+  admission, daemon effective `fact_grant` mapping with safe mode, and redacted fact counters
+  in liveness and diagnostics.
+- Private/incognito browser windows (X-10, ADR-0002): Firefox and Chromium private windows are
+  detected from non-localized chrome markers, title shapes and localized chrome labels with a
+  bounded probe, first-content wait and retries; `DocHint::PrivateWindow` marks the document
+  secret stickily and the app window-frame subtree secret through the shared X-5/X-6 model
+  (direct-fetch guard, X-6 gap-fallback exclusion, fail-open on unknown), with no new config key.
+- Virtual actions slice (ADR-0028): virtual buttons as browse, elements and object-navigation
+  stops; L3 `ActionOrigin`, popup follow and return; pointer `Aim::At`/`Aim::Outside` geometry
+  (visible-rect clipping, strip/hit tests) including Telegram "Reply" `aim=outside`; whole-token
+  class await matching; hidden-popup closure now closes the origin and returns focus.
+- Release runtime remains portable: static-musl binary with statically linked libxkbcommon 1.7.0,
+  UPX-compatible identity unit and third-party notices from 0.1.1.
+
+Fixed
+
+- Block 0.2.0 review findings: X-10 marker scanning is limited to browser chrome (page text no
+  longer marks a normal window private); the X-10 direct-fetch and app-actor guards fail closed
+  when mirror or fused ancestry is incomplete, including late/unfused descendants; X-10 probes
+  retry fast errors and retain late positive results after the first-content wait; terminal
+  X-11 lookback carries across screen updates and secret prompt/credential windows renew
+  correctly; scroll alignment no longer force-secrets the whole screen; terminal copy/find
+  fail closed; Shell/VTE `caret_where`, terminal `copy_mark` and harness focus/setup fixes
+  bring private-session R4 Shell 22/22 and VTE 21/21; review activation and elements-list
+  destructive confirmation work for visible virtual buttons; fact runtime tick no longer takes
+  the shared state lock every millisecond.
+- Shared GitHub runners: timing-sensitive native terminal-parity and ext-host fuzz cases print
+  a visible `SKIP:` line and skip only their wall-clock-sensitive native runtime when
+  `GORCA_CI_SKIP_SLOW=1` is set; local and non-CI runs keep all runtimes enabled by default.
+- Documentation: refreshed status/phase-3/decisions for the wired fact runtime and committed
+  Block 0.2.0 work.
+
+Known limitations in this release: the combined M-14 admission p99 budget under a loaded host
+and live browser-bus fact registration remain open; Qt5 is blocked by the Qt 5.15.15 a11y-bus
+registration race and Electron is absent; M-21 S-18 acceptance and the 8 h/72 h soaks remain
+deferred.
 
 ## [0.1.1] - 2026-12-21
 
@@ -710,5 +757,6 @@ Phase 2 (daily-driver reader)
   loop on a vanished session bus).
 
 [Unreleased]: https://github.com/Ravino/gorca/commits/main
+[0.2.0]: https://github.com/Ravino/gorca/releases/tag/v0.2.0
 [0.1.1]: https://github.com/Ravino/gorca/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Ravino/gorca/releases/tag/v0.1.0

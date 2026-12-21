@@ -8,16 +8,16 @@ gorca (Gorca Orchestrates Real-time Concurrent Accessibility) is a screen reader
 meant to be a fast, stable replacement for Orca: it runs on an async event loop with explicit state
 machines and is designed to stay responsive when the desktop or an application misbehaves.
 
-**Status: 0.1.1 early alpha release.** Phase 2 closed on 2026-12-19, and the version ladder (0.1
-alpha to 1.0) is the working plan (see [Status](#status)). The latest public release, [`v0.1.1`],
+**Status: 0.2.0 early alpha release.** Phase 2 closed on 2026-12-19, and the version ladder (0.1
+alpha to 1.0) is the working plan (see [Status](#status)). The latest public release, [`v0.2.0`],
 ships a portable static Linux x86_64 release bundle with the daemon, extensions, the first-party
 plugin, cue sounds, the settings app, the Shell helper and the installer on
-[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.1.1). It is developed and tested
+[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.2.0). It is developed and tested
 on a single Debian 13 machine. Expect rough edges, no apt package yet, and settings and interfaces
 that can still change; backward compatibility with older formats and interfaces is not a goal.
 Braille is not implemented yet.
 
-[`v0.1.1`]: https://github.com/Ravino/gorca/releases/tag/v0.1.1
+[`v0.2.0`]: https://github.com/Ravino/gorca/releases/tag/v0.2.0
 
 ## About the name
 
@@ -68,16 +68,18 @@ the first closed alpha; the milestone ledger is in `docs/plan/phase-3.md` §1.1.
   `read_window`, `review.where`, `info.caret_where`); pointer targets per review kind and source;
   and read-only graph seams (`gorca-graph`, `StablePath`, `NodeFeatures`, `JumpTo`,
   `gorca debug graph-export`). S-17 post-fix parity runs pass GTK3 64/64, GTK4 64/64, Firefox
-  44/44 and Chromium 44/44, and the helper world 17/17; VTE (18/21) and Shell (20/22) keep
-  pre-existing gaps (`cur_line`/`caret_where`/`copy_mark` at the prompt, `hide overview`), Qt5 is
-  blocked (the Debian Qt5 package ships no AT-SPI bridge, so V-Q1 is unmeasured) and Electron is
-  not installed. The parity harness lives in `tests/parity`; the live graph export source is
-  still a fixture seam; no full daemon AT-SPI hit-test round trip was run yet; G1 10k p99 is
-  2.8–3.5 ms on the synthetic bench and the CLI graph export is deterministic.
+  44/44 and Chromium 44/44, and the helper world 17/17; the Block 0.2.0 follow-up closes Shell
+  22/22 and VTE 21/21, including `caret_where`, `cur_line` and `copy_mark`. Qt5 remains blocked
+  by the Qt 5.15.15 a11y-bus registration race (the bridge is present, but its registry connection
+  fails before completing, so V-Q1 is unmeasured) and Electron is not installed. The parity
+  harness lives in `tests/parity`; the live graph export source is still a fixture seam; no full
+  daemon AT-SPI hit-test round trip was run yet; G1 10k p99 is 2.8–3.5 ms on the synthetic bench
+  and the CLI graph export is deterministic.
 - GNOME Shell and desktop: window, dialog and notification speech, Alt+Tab, on-screen display,
   lock keys, battery and clock.
 - GNOME Terminal (VTE): screen change reading, typing and history recall echo, password prompts
-  kept silent.
+  kept silent; terminal secret lookback and copy/find fail closed across screen updates, and
+  terminal `caret_where`/`copy_mark` and Shell `caret_where` are fixed (Block 0.2.0).
 - Firefox: the tab strip and address bar are announced (page title on tab switch, address bar
   autocomplete), and browse mode with structural quick navigation, tables, live regions, forms and
   focus-mode switching, and ARIA names, roles, states and descriptions modelled on NVDA.
@@ -126,7 +128,10 @@ the first closed alpha; the milestone ledger is in `docs/plan/phase-3.md` §1.1.
   speech history and clipboard reads. X-6 marks the subtree of a modal dialog holding a password
   node secret (including GNOME Shell lock/polkit dialogs), including direct Reader fetch replies.
   Another lint (rule 14) bans hand-written password checks. Private/incognito browser windows
-  (X-10) are not detected yet.
+  (X-10) are detected in Firefox and Chromium from window-frame chrome markers, title shapes and
+  a bounded localized label list; the document and the browser window subtree are marked secret
+  stickily, so speech, find, copy, elements, logs and plugins mask or omit them (detection fails
+  open with bounded retries if the chrome tree cannot be read).
 - Extensions: a WebAssembly extension host (wasmtime). The GNOME Shell and terminal policies ship
   as extensions. The extension interface is `gorca:ext` 0.5.0 (pre-1.0 clean bump adding the
   `chooser` export for extension lists such as notification history; 0.4.0 is superseded); plugins
@@ -221,10 +226,14 @@ the first closed alpha; the milestone ledger is in `docs/plan/phase-3.md` §1.1.
   in-memory ring (no disk, obvious-secret banners dropped); Enter moves to the application and
   dismisses the record, Shift+Enter copies through the clipboard queue. Extension list sources
   come through `gorca:ext` 0.5.0.
-- Fact runtime preview (M23-0, ADR-0024 proposed): `gorca-fact-api` carries the source runtime
+- Fact runtime (M23-0, ADR-0024 proposed): `gorca-fact-api` carries the source runtime
   (per-writer `FactPort`, scope router, epoch join, TTL wheel, admission slices, grant policy,
-  redacted metrics, scripted fixture) with unit, integration and fault tests. It is not wired
-  into `gorca-core`/daemon yet; no live fact source is active.
+  redacted metrics, scripted fixture) with unit, integration and fault tests. In 0.2.0 it is
+  wired into `gorca-core` and the daemon: app and document writers own `FactRuntime` scopes,
+  pump bounded slices and apply epochs, TTL, revocation, quarantine and release to their IVM;
+  plugin S4 facts pass through admission, the daemon maps effective `fact_grant` with safe
+  mode, and redacted counters appear in liveness/diagnostics. No live browser-bus fact source is
+  active yet; the combined M-14 admission p99 budget under loaded hosts remains open.
 - Audio cues (ADR-0033, done on speech-dispatcher): cues go to the speech server only, never
   in-process. speech-dispatcher plays the 69 cue ids (mode, error, lock keys, capital, 48 indent
   steps, 10 progress ticks; CC0 WAV theme in `packaging/sounds/default`) through `SOUND_ICON` with
@@ -243,9 +252,12 @@ Planned, not done:
   gorca+Shift+A opens the actions menu, Enter runs a first-party primary action, and pointer,
   await-node, focus, cursor, scroll-into-view and hover steps run through the core executor, with
   destructive confirmation and `report.actions_hint` / `report.virtual_buttons` /
-  `report.destructive_warning`. The telegram-web plugin declares "Message menu" and "Reply".
-  Virtual buttons, L3 origin return and generic popup follow, keys injection, connector/native L1
-  merging in the menu, `aria-actions`, and the `actions.perform` R-lane entry are still open.
+  `report.destructive_warning`. The 0.2.0 slice adds virtual buttons as browse, elements and
+  object-navigation stops, popup follow/return and `ActionOrigin`, pointer `At`/`Outside`
+  geometry (including Telegram "Reply"), hidden-popup return and review activation/confirmation
+  fixes. The telegram-web plugin declares "Message menu" and "Reply". Keys injection, connector/
+  native L1 merging in the menu, `aria-actions`, the chooser-based action menu and the
+  `actions.perform` R-lane entry are still open.
 - Synthetic nodes (ADR-0029, proposed; implementation landed in part): a plugin can declare
   virtual containers and virtual buttons (`[[vgroup]]` in manifest v3 or the WIT 0.11 `structure`
   interface), such as a "Chat header" that groups the avatar, title and status. The WebDoc-first
@@ -257,14 +269,13 @@ Planned, not done:
   ADR-0031, ADR-0026); Debian packaging, onboarding and a release process (M17).
 - Open parts of the partial items above: M13 S-8 benches/e2e and the SSIP cue CU-2 exception
   (ADR-0017 is Proposed), the M14 S-8 review/acceptance (ADR-0011 is Proposed), M21 S-18
-  acceptance (ADR-0035 is Proposed; live graph export source, X-10 private windows,
-  owner StablePath key split, cross-node X-11 confirmation, terminal copy/lookback fail-open),
-  M23-0 wiring into core/daemon and combined M-14/M-15
-  measurements (ADR-0024 is Proposed), more CPU dispatch kernels (ADR-0027), input-policy e2e
-  gates, hover and keys (ADR-0032), virtual-action pointer geometry, keys injection and L3
-  follow (ADR-0028), voicego `SOUND_THEME` (ADR-0033), terminal TUI items (M16), an installed
-  `ext-vte` 0.4.0 component rebuild for 0.5.0, the deferred host soaks and GPU execution for
-  the perception layer.
+  acceptance (ADR-0035 is Proposed; live graph export source, owner StablePath key split,
+  cross-node X-11 confirmation), live browser-bus fact source and combined M-14/M-15
+  measurements under load (ADR-0024 is Proposed), more CPU dispatch kernels (ADR-0027),
+  input-policy e2e gates, hover and keys (ADR-0032), virtual-action keys injection, connector
+  menu merging and chooser action menu (ADR-0028), voicego `SOUND_THEME` (ADR-0033), terminal
+  TUI items (M16), an installed `ext-vte` 0.4.0 component rebuild for 0.5.0, the deferred host
+  soaks and GPU execution for the perception layer.
 - Forward-looking research: the math vision for immersive screen-reading representations is
   recorded in `docs/reports/2026-12-19-math-researcher-immersive-representation-vision.md` and
   deferred.
@@ -367,8 +378,8 @@ target/release/gorca --help
   unit, `contrib/systemd/gorca-fallback.service`, starts Orca without `--replace` only after a
   crash loop (start limit hit). The units are not enabled at login; `gorca-toggle` toggles
   `gorca.service` with Super+Alt+G.
-- **Install (0.1.1):** download `gorca-0.1.1-linux-x86_64.tar.gz` and its `.sha256` from
-  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.1.1), verify the checksum,
+- **Install (0.2.0):** download `gorca-0.2.0-linux-x86_64.tar.gz` and its `.sha256` from
+  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.2.0), verify the checksum,
   extract the tarball and run `./install.sh --system` (preview with `--dry-run`, check with
   `--verify`) from the extracted directory; or build from source with `make release` and run
   `tools/install-dev.sh --system`. The installer puts the binary at `/usr/local/bin/gorca`, the

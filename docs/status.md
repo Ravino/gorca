@@ -1,8 +1,8 @@
 # gorca status and roadmap
 
-As of 2026-12-21, gorca is at **0.1.1** (early alpha): a working screen reader for GNOME on
-Debian 13. The latest public release, `v0.1.1`, is available from
-[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.1.1) as a portable static Linux
+As of 2026-12-21, gorca is at **0.2.0** (early alpha): a working screen reader for GNOME on
+Debian 13. The latest public release, `v0.2.0`, is available from
+[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.2.0) as a portable static Linux
 x86_64 bundle (daemon, extensions, first-party plugin, cue sounds, settings app, Shell helper and
 installer). There is no apt package yet.
 
@@ -12,10 +12,10 @@ the remaining work is grouped into release blocks. Detailed engineering records 
 
 ## How to try it
 
-- Install and verify: follow [`docs/user-guide/install.md`](user-guide/install.md). The 0.1.1
+- Install and verify: follow [`docs/user-guide/install.md`](user-guide/install.md). The 0.2.0
   distribution is a plain binary at `/usr/local/bin/gorca`. Download
-  `gorca-0.1.1-linux-x86_64.tar.gz` and its `.sha256` from
-  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.1.1), verify the checksum,
+  `gorca-0.2.0-linux-x86_64.tar.gz` and its `.sha256` from
+  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.2.0), verify the checksum,
   extract it and run `./install.sh --system` (preview with `--dry-run`, check with `--verify`);
   from a source checkout, `make release` then `tools/install-dev.sh --system` does the same. There
   is no apt package yet.
@@ -47,7 +47,9 @@ the remaining work is grouped into release blocks. Detailed engineering records 
   lock keys, battery and clock.
 - **GNOME Terminal:** screen change reading, typing and history recall echo, password prompts
   kept silent; tested with bash, zsh and fish including wide characters (CJK, emoji, combining,
-  right-to-left). Terminal review follows its line by content while output streams.
+  right-to-left). Terminal review follows its line by content while output streams; X-11
+  lookback carries across screen updates and copy/find fail closed, and the Block 0.2.0 fixes
+  bring private-session R4 Shell 22/22 and VTE 21/21.
 - **Firefox and Chromium:** browse mode with structural quick navigation, tables, live regions,
   forms, focus-mode switching and ARIA names, roles, states and descriptions; Firefox also
   announces the tab strip and address bar. Chromium uses the same web engine with per-engine
@@ -109,11 +111,13 @@ the remaining work is grouped into release blocks. Detailed engineering records 
   third-party plugins and a plugin store are not available yet.
 - **Previews:** synthetic structure (plugin-declared virtual containers and buttons, off by
   default); virtual actions (partial: `gorca+Shift+A` action menu, primary actions, Telegram
-  "Message menu" and "Reply", virtual buttons as browse stops, popup follow/return and pointer
-  `at`/`outside` geometry; key injection, `aria-actions`, `actions.perform` and the chooser-based
-  action menu remain);
-  read-only graph seams and `gorca debug graph-export` (CLI preview on a fixture source, not yet a
-  live source); fact-source runtime (implemented and tested, not yet wired into the daemon).
+  "Message menu" and "Reply", virtual buttons as browse/elements/object-navigation stops, popup
+  follow/return with `ActionOrigin` and pointer `at`/`outside` geometry; key injection,
+  `aria-actions`, connector menu merging, `actions.perform` and the chooser-based action menu
+  remain); read-only graph seams and `gorca debug graph-export` (CLI preview on a fixture source,
+  not yet a live source); fact-source runtime (wired into core/daemon in 0.2.0, with per-writer
+  `FactRuntime` scopes, epochs/TTL/revocation/quarantine/release, plugin S4 admission and daemon
+  `fact_grant`/safe-mode mapping; no live browser-bus fact source yet).
 
 ### Reliability and installation
 
@@ -130,7 +134,7 @@ the remaining work is grouped into release blocks. Detailed engineering records 
 - **Identity:** a helper service verifies application identity outside the daemon sandbox for
   plugin scoping, so the main service keeps its systemd sandbox.
 
-## Known limitations (0.1 alpha)
+## Known limitations (0.2 alpha)
 
 - No 8-hour terminal soak or 72-hour soak has been run yet; both are deferred and do not block
   0.1.
@@ -139,22 +143,24 @@ the remaining work is grouped into release blocks. Detailed engineering records 
   org.freedesktop.DBus.Error.Disconnected` before `QDBusConnectionPrivate ... connected
   successfully`; no retry), so the app never registers; no Debian package fixes it. Electron is
   absent from Debian trixie and unmeasured.
-- GNOME Shell and GNOME Terminal review: the pre-0.2.0 R4 gaps are closed in the uncommitted
-  working tree (2026-12-21): Shell 22/22 (including `caret_where` and the `hide overview` setup
-  step), VTE 21/21 (`cur_line`, `caret_where`, `copy_mark`), and terminal copy/search secret
-  lookback fails closed across screen updates. See
+- GNOME Shell and GNOME Terminal review: the pre-0.2.0 R4 gaps are closed in the committed
+  0.2.0 tree (`f76d9637`, review fixes `18184b4d`): Shell 22/22 (including `caret_where` and the
+  `hide overview` setup step), VTE 21/21 (`cur_line`, `caret_where`, `copy_mark`), and terminal
+  copy/search secret lookback fails closed across screen updates. See
   `docs/reports/2026-12-21-lpe-block020-shell-vte-terminal-fixes.md`.
 - Private/incognito browser detection uses bounded window-frame heuristics (Firefox
   non-localized chrome markers or English title suffix; Chromium title shape or localized
   chrome labels). If the browser's chrome tree cannot be read within the budget it fails open
   and retries on the next navigation; Chromium locale labels outside the shipped phrase list
-  rely on the title shape.
+  rely on the title shape. The doc/window mark is sticky once detected; see
+  `docs/reports/2026-12-21-web-engineer-x10-private-and-browser-fixes.md`.
 - voicego audio cues are silent; speech-dispatcher plays them.
 - Plugins are experimental and may miss pages when a site changes its markup (Telegram Web is the
   example); the statistical scheduler is available but not the default.
-- The live graph export source and a live fact source are not active yet; a full daemon hit-test
-  round trip is still pending.
-- Distribution status: `v0.1.1` is a public source and binary release on GitHub Releases; there is
+- The live graph export source and a live browser-bus fact source are not active yet (the core
+  fact runtime is wired, but no live source is registered); the combined M-14 admission p99 budget
+  under a loaded host is still open, and a full daemon hit-test round trip is still pending.
+- Distribution status: `v0.2.0` is a public source and binary release on GitHub Releases; there is
   no apt repository or other package yet. Settings, file formats and interfaces can still change;
   braille is not implemented.
 
@@ -170,8 +176,8 @@ start from what is actually left.
 
 | Release | Block | Goal | Main contents |
 |---|---|---|---|
-| **0.1** (current, released as `v0.1.1`) | Daily driver alpha | A GNOME reader the owner and a small technical cohort can install and use daily | Everything under "What works today", released as a plain binary bundle (portable static x86_64 tarball on GitHub Releases) and installable from source; the limitations above. |
-| **0.2** | Block 1: Stability and loose ends | Close what 0.1 started | Wire the fact-source runtime into the daemon; finish virtual actions (virtual buttons, key injection, pointer geometry, hover); private/incognito window detection; remaining Shell and Terminal review gaps; Qt5 (where measurable) and Electron parity; 8-hour soak; remaining release and CI follow-ups. |
+| **0.1** (released as `v0.1.1`) | Daily driver alpha | A GNOME reader the owner and a small technical cohort can install and use daily | Everything under "What works today", released as a plain binary bundle (portable static x86_64 tarball on GitHub Releases) and installable from source; the limitations above. |
+| **0.2** (current, released as `v0.2.0`) | Block 1: Stability and loose ends | Close what 0.1 started | Fact runtime wired into core/daemon; virtual actions leftovers (virtual-button stops, popup return/origin, pointer geometry, review activation/confirmation); X-10 private/incognito window detection; Shell 22/22 and VTE 21/21 fixes; Block 0.2.0 review fixes; remaining CI/docs follow-ups. Open for later blocks: keys injection/connector menu merging, live fact source and M-14 loaded-host budget, Qt5 (blocked by the a11y-bus registration race) and Electron parity, 8-hour soak. |
 | **0.3** | Block 2: Plugin SDK and app plugins | Let outside developers build reliable plugins | Extension SDK documentation and samples; application-scoped third-party plugins; one consistent extension and plugin interface with the warm hook; plugin distribution and consent beyond the CLI; a decision on the default scheduler. |
 | **0.4** | Block 3: Braille | Read by touch | Braille output over brlapi/liblouis; routing keys; braille for focus/change, review, browse and navigation; secret handling; braille settings; testing on a real display. |
 | **0.5** | Block 4: More sources (Newton) | A second accessibility source running side by side | Newton (Wayland-native, AccessKit-based) connector alongside AT-SPI; additional fact sources once the runtime is wired; both sources active on one fused model with no core dependency on a connector. |

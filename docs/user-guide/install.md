@@ -1,9 +1,9 @@
-# Installing gorca (0.1.1)
+# Installing gorca (0.2.0)
 
-The 0.1.1 release distribution is a **plain binary** with a small set of files under `/usr/local`,
+The 0.2.0 release distribution is a **plain binary** with a small set of files under `/usr/local`,
 a settings app, a GNOME Shell helper extension and three user units. There is no apt repository and
-no deep system integration. Download the release bundle `gorca-0.1.1-linux-x86_64.tar.gz` and its
-`.sha256` from <https://github.com/Ravino/gorca/releases/tag/v0.1.1>, verify the checksum, extract
+no deep system integration. Download the release bundle `gorca-0.2.0-linux-x86_64.tar.gz` and its
+`.sha256` from <https://github.com/Ravino/gorca/releases/tag/v0.2.0>, verify the checksum, extract
 the tarball and run `./install.sh --system` from the extracted directory (the wrapper forwards to
 the bundled installer). The installer is `tools/install-dev.sh --system`; it supports `--dry-run`
 and `--verify` and can be run with `--prefix DIR` against a scratch directory first (see
