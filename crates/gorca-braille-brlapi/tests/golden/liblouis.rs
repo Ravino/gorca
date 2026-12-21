@@ -141,6 +141,16 @@ fn parse_corpus() -> (String, Vec<Row>) {
     (version, rows)
 }
 
+fn visible_skip(why: &str) {
+    use std::io::Write as _;
+    let line = format!("SKIP: golden liblouis corpus skipped: {why}\n");
+    if let Ok(mut f) = std::fs::OpenOptions::new().write(true).open("/dev/stderr") {
+        let _ = f.write_all(line.as_bytes());
+    } else {
+        eprintln!("{line}");
+    }
+}
+
 #[test]
 fn golden_liblouis_corpus() {
     let (pinned, rows) = parse_corpus();
@@ -150,7 +160,7 @@ fn golden_liblouis_corpus() {
     let louis = match Louis::load() {
         Ok(louis) => louis,
         Err(LoadError::MissingLib) => {
-            eprintln!("SKIP: golden liblouis corpus skipped: liblouis not available on this host");
+            visible_skip("liblouis not available on this host");
             return;
         }
         Err(LoadError::AbiUnsupported(reason)) => {
@@ -162,6 +172,11 @@ fn golden_liblouis_corpus() {
         pinned,
         "loaded liblouis version must match the pinned fixture version (regenerate fixtures)"
     );
+    // liblouis-data supplies the tables; without it `check_table` fails for every valid table.
+    if !louis.check_table("en-us-g1.ctb") || !louis.check_table("ru-litbrl.ctb") {
+        visible_skip("liblouis-data tables not available on this host");
+        return;
+    }
 
     let start = Instant::now();
     let mut ok_count = 0_usize;

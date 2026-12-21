@@ -183,7 +183,13 @@ impl HelperProc {
     }
 }
 
-fn handshake(proc: &mut HelperProc) {
+#[derive(Clone, Copy, Debug)]
+struct LibAvailability {
+    brlapi: bool,
+    louis: bool,
+}
+
+fn handshake(proc: &mut HelperProc) -> LibAvailability {
     let hello = proc.expect_hello(RECV_TIMEOUT);
     match hello {
         HelperMsg::Hello {
@@ -193,8 +199,84 @@ fn handshake(proc: &mut HelperProc) {
         } => {
             assert_eq!(version, PROTO_VERSION, "helper protocol version");
             eprintln!("helper hello: brlapi={brlapi:?} louis={louis:?}");
+            LibAvailability {
+                brlapi: brlapi.is_some(),
+                louis: louis.is_some(),
+            }
         }
         other => panic!("expected Hello, got {other:?}"),
+    }
+}
+
+/// Print a visible SKIP line even when libtest captures test output; tests that need the
+/// optional braille runtime packages must skip rather than fail on hosts without them.
+fn visible_skip(test: &str, why: &str) {
+    use std::io::Write as _;
+    let line = format!("SKIP: {test}: {why}\n");
+    if let Ok(mut f) = std::fs::OpenOptions::new().write(true).open("/dev/stderr") {
+        let _ = f.write_all(line.as_bytes());
+    } else {
+        eprintln!("{line}");
+    }
+}
+
+/// Probe the helper's unavailable reason once a required library is absent from `Hello`.
+/// Only `MissingLib` skips; a present but ABI-incompatible library is a real failure.
+fn skip_if_missing_libs(
+    proc: &mut HelperProc,
+    libs: LibAvailability,
+    need_brlapi: bool,
+    need_louis: bool,
+    test: &str,
+) -> bool {
+    let missing_brl = need_brlapi && !libs.brlapi;
+    let missing_louis = need_louis && !libs.louis;
+    if !missing_brl && !missing_louis {
+        return false;
+    }
+    let missing = match (missing_brl, missing_louis) {
+        (true, true) => "libbrlapi and liblouis",
+        (true, false) => "libbrlapi",
+        (false, true) => "liblouis",
+        (false, false) => unreachable!(),
+    };
+    proc.send_client(&ClientMsg::Configure {
+        config: BrailleConfig::default(),
+    });
+    let seen = proc.wait_for(RECV_TIMEOUT, |msg| {
+        matches!(
+            msg,
+            HelperMsg::State {
+                link: LinkWire::Unavailable(_)
+            }
+        )
+    });
+    let reason = seen
+        .iter()
+        .find_map(|msg| match msg {
+            HelperMsg::State {
+                link: LinkWire::Unavailable(reason),
+            } => Some(*reason),
+            _ => None,
+        })
+        .expect("unavailable state reason");
+    match reason {
+        UnavailableReason::MissingLib => {
+            visible_skip(test, &format!("{missing} not available on this host"));
+            proc.close_stdin();
+            let status = proc.wait_exit(RECV_TIMEOUT);
+            assert!(
+                status.success(),
+                "helper exit status after skip: {status:?}"
+            );
+            true
+        }
+        UnavailableReason::AbiUnsupported => {
+            panic!("{missing} present but ABI unsupported")
+        }
+        UnavailableReason::InvalidDisplay => {
+            panic!("unexpected InvalidDisplay for missing {missing}")
+        }
     }
 }
 
@@ -207,7 +289,7 @@ fn assert_ping(proc: &mut HelperProc) {
 #[test]
 fn hello_ping_pong_and_clean_eof() {
     let mut proc = HelperProc::spawn();
-    handshake(&mut proc);
+    let _ = handshake(&mut proc);
     assert_ping(&mut proc);
     // A second ping still works and no protocol noise appeared.
     assert_ping(&mut proc);
@@ -219,7 +301,7 @@ fn hello_ping_pong_and_clean_eof() {
 #[test]
 fn hello_version_mismatch_reports_error_and_exits() {
     let mut proc = HelperProc::spawn();
-    handshake(&mut proc);
+    let _ = handshake(&mut proc);
     proc.send_client(&ClientMsg::Hello {
         version: PROTO_VERSION.saturating_add(1),
     });
@@ -265,7 +347,7 @@ fn hello_version_mismatch_reports_error_and_exits() {
 #[test]
 fn malformed_frames_are_nonfatal() {
     let mut proc = HelperProc::spawn();
-    handshake(&mut proc);
+    let _ = handshake(&mut proc);
 
     // Unknown tag with empty payload.
     proc.send_raw(&[0, 0, 0, 0, 0x7e]);
@@ -312,7 +394,7 @@ fn malformed_frames_are_nonfatal() {
 #[test]
 fn overlong_frame_reports_error_and_exits() {
     let mut proc = HelperProc::spawn();
-    handshake(&mut proc);
+    let _ = handshake(&mut proc);
     let len = u32::try_from(MAX_FRAME_LEN + 1).expect("limit fits u32");
     let mut raw = len.to_le_bytes().to_vec();
     raw.push(0x05);
@@ -329,7 +411,7 @@ fn overlong_frame_reports_error_and_exits() {
 #[test]
 fn truncated_frame_reports_error_and_exits() {
     let mut proc = HelperProc::spawn();
-    handshake(&mut proc);
+    let _ = handshake(&mut proc);
     // Payload length 10, Ping tag, only two payload bytes, then EOF.
     proc.send_raw(&[10, 0, 0, 0, 0x05, 0, 0]);
     proc.close_stdin();
@@ -345,7 +427,16 @@ fn truncated_frame_reports_error_and_exits() {
 #[test]
 fn configure_disabled_then_enabled_connect_state_machine() {
     let mut proc = HelperProc::spawn();
-    handshake(&mut proc);
+    let libs = handshake(&mut proc);
+    if skip_if_missing_libs(
+        &mut proc,
+        libs,
+        true,
+        true,
+        "configure_disabled_then_enabled_connect_state_machine",
+    ) {
+        return;
+    }
 
     let disabled = BrailleConfig {
         enabled: false,
@@ -426,7 +517,16 @@ fn configure_disabled_then_enabled_connect_state_machine() {
 #[test]
 fn invalid_table_override_falls_back_with_notice() {
     let mut proc = HelperProc::spawn();
-    handshake(&mut proc);
+    let libs = handshake(&mut proc);
+    if skip_if_missing_libs(
+        &mut proc,
+        libs,
+        false,
+        true,
+        "invalid_table_override_falls_back_with_notice",
+    ) {
+        return;
+    }
     let lang = LangTag::default();
     let (table, issues) = TableOverride::parse("en=no-such-table.ctb", &lang);
     assert!(issues.is_empty(), "override syntax issues: {issues:?}");
@@ -468,7 +568,7 @@ fn invalid_table_override_falls_back_with_notice() {
 #[test]
 fn show_without_display_is_accepted_and_pingable() {
     let mut proc = HelperProc::spawn();
-    handshake(&mut proc);
+    let _ = handshake(&mut proc);
     let config = BrailleConfig {
         enabled: false,
         ..BrailleConfig::default()
@@ -523,7 +623,16 @@ fn stalled_brlapi_connect_does_not_mask_pings_and_watchdog_exits() {
     });
 
     let mut proc = HelperProc::spawn_with_host(&host);
-    handshake(&mut proc);
+    let libs = handshake(&mut proc);
+    if skip_if_missing_libs(
+        &mut proc,
+        libs,
+        true,
+        true,
+        "stalled_brlapi_connect_does_not_mask_pings_and_watchdog_exits",
+    ) {
+        return;
+    }
     proc.send_client(&ClientMsg::Configure {
         config: BrailleConfig {
             enabled: true,

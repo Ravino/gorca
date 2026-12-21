@@ -24,6 +24,7 @@ REPO_ROOT = HERE.parents[2]
 from common import (  # noqa: E402
     Result,
     check_brltty,
+    check_libbrlapi,
     check_liblouis,
     check_unshare,
 )
@@ -171,6 +172,7 @@ def main(argv: list[str]) -> int:
         "namespace_root": root,
         "helper": None,
         "brltty": None,
+        "libbrlapi": None,
         "liblouis": None,
     }
 
@@ -179,14 +181,18 @@ def main(argv: list[str]) -> int:
 
     if not args.selftest_only:
         brltty_ok, brltty_detail = check_brltty()
+        brlapi_ok, brlapi_detail = check_libbrlapi()
         louis_ok, louis_detail = check_liblouis()
         meta["brltty"] = brltty_detail
+        meta["libbrlapi"] = brlapi_detail
         meta["liblouis"] = louis_detail
         helper_path = find_helper(args.helper)
         meta["helper"] = str(helper_path) if helper_path else None
         skip_reason: str | None = None
         if not brltty_ok:
             skip_reason = f"brltty unavailable: {brltty_detail}"
+        elif not brlapi_ok:
+            skip_reason = f"libbrlapi unavailable: {brlapi_detail}"
         elif not louis_ok:
             skip_reason = f"liblouis unavailable: {louis_detail}"
         elif helper_path is None:

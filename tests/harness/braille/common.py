@@ -55,6 +55,15 @@ def check_unshare() -> tuple[bool, str]:
     return True, "unshare -Urmn available"
 
 
+def check_libbrlapi() -> tuple[bool, str]:
+    """Report libbrlapi presence (runtime library for the helper)."""
+    lib = ctypes.util.find_library("brlapi")
+    paths = glob.glob("/usr/lib/*/libbrlapi.so*") + glob.glob("/usr/lib/libbrlapi.so*")
+    if lib is None and not paths:
+        return False, "libbrlapi shared library not found"
+    return True, "libbrlapi present"
+
+
 def check_liblouis() -> tuple[bool, str]:
     """Report liblouis presence (runtime library + tables)."""
     lib = ctypes.util.find_library("louis")
