@@ -3,14 +3,41 @@
 All notable changes to gorca are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The workspace
-version in `Cargo.toml` is `0.4.0`; release bundles take their version from the release tag
+version in `Cargo.toml` is `0.4.1`; release bundles take their version from the release tag
 (see `docs/release/process.md`). The first public release is `0.1.0` (the first closed alpha:
 Phase 2 close-out, M11 hardening, the packaging slice and the public release preparation); the
-current release is `0.4.0`.
+current release is `0.4.1`.
 The entries below summarise the work since the project started on 2026-10-12. The detailed record
 is `docs/decisions.md`.
 
 ## [Unreleased]
+
+## [0.4.1] - 2026-12-21
+
+### Changes in 0.4.1
+
+Added
+
+- CI: the GitHub Actions Check job installs the optional braille runtime packages
+  `libbrlapi0.8`, `liblouis20` and `liblouis-data` on ubuntu-latest so the braille helper
+  protocol and golden-liblouis tests run on the runner instead of being skipped (brltty is not
+  required: protocol tests use a closed local port, and the virtual-display harness already
+  emits explicit SKIP lines when brltty/liblouis/libbrlapi or the helper binary are absent).
+  The GitLab CI runner requirements document the same runtime packages.
+
+Changed
+
+- Braille helper protocol and golden-liblouis integration tests now report an explicit visible
+  `SKIP:` line when `libbrlapi`, `liblouis` or `liblouis-data` tables are absent from the host,
+  instead of failing with `Unavailable(MissingLib)`. The three protocol tests that require real
+  libraries (`configure_disabled_then_enabled_connect_state_machine`,
+  `invalid_table_override_falls_back_with_notice` for liblouis,
+  `stalled_brlapi_connect_does_not_mask_pings_and_watchdog_exits`) skip only for missing
+  libraries; an ABI-incompatible library still fails, and all tests run normally when the
+  libraries are present. The golden liblouis corpus already skipped when liblouis was absent and
+  now also detects missing `liblouis-data` tables with a visible SKIP.
+
+The 0.4.0 release, its tag and its assets are unchanged.
 
 ## [0.4.0] - 2026-12-21
 
@@ -961,6 +988,7 @@ Phase 2 (daily-driver reader)
   loop on a vanished session bus).
 
 [Unreleased]: https://github.com/Ravino/gorca/commits/main
+[0.4.1]: https://github.com/Ravino/gorca/releases/tag/v0.4.1
 [0.4.0]: https://github.com/Ravino/gorca/releases/tag/v0.4.0
 [0.3.2]: https://github.com/Ravino/gorca/releases/tag/v0.3.2
 [0.3.1]: https://github.com/Ravino/gorca/releases/tag/v0.3.1
