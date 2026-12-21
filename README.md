@@ -8,17 +8,18 @@ gorca (Gorca Orchestrates Real-time Concurrent Accessibility) is a screen reader
 meant to be a fast, stable replacement for Orca: it runs on an async event loop with explicit state
 machines and is designed to stay responsive when the desktop or an application misbehaves.
 
-**Status: 0.3.2 early alpha release.** Phase 2 closed on 2026-12-19, and the version ladder (0.1
-alpha to 1.0) is the working plan (see [Status](#status)). The latest public release, [`v0.3.2`],
-ships a portable static Linux x86_64 release bundle with the daemon, extensions, first-party
-plugin packages (Telegram Web and the system scopes data package), cue sounds, the settings app,
-the Shell helper and the installer on
-[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.3.2). It is developed and tested
+**Status: 0.4.0 early alpha release.** Phase 2 closed on 2026-12-19, and the version ladder (0.1
+alpha to 1.0) is the working plan (see [Status](#status)). The latest public release, [`v0.4.0`],
+ships a portable static Linux x86_64 release bundle with the daemon, the host-glibc braille
+helper sidecar, extensions, first-party plugin packages (Telegram Web and the system scopes data
+package), cue sounds, the settings app, the Shell helper and the installer on
+[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.4.0). It is developed and tested
 on a single Debian 13 machine. Expect rough edges, no apt package yet, and settings and interfaces
 that can still change; backward compatibility with older formats and interfaces is not a goal.
-Braille is not implemented yet.
+Braille output over BrlAPI/liblouis is implemented (ADR-0009); it is optional and needs the
+helper sidecar plus optional runtime libraries, and is validated on a virtual display so far.
 
-[`v0.3.2`]: https://github.com/Ravino/gorca/releases/tag/v0.3.2
+[`v0.4.0`]: https://github.com/Ravino/gorca/releases/tag/v0.4.0
 
 ## About the name
 
@@ -166,14 +167,17 @@ the first closed alpha; the milestone ledger is in `docs/plan/phase-3.md` §1.1.
   list items (so you hear a position such as "3 of 40"), your own messages are described as
   "Your message", the chat title is a level-1 heading, date separators are level-2 headings, and
   the open chat has regions named Messages and Message input (the chat list is only named, not restructured). The words come from the
-  plugin's message catalogue (English and Russian). The plugin was fixed several times after live
+  plugin's message catalogue (English and Russian). The message menu is a virtual button at the
+  end of each message (0.4.0); virtual actions also re-resolve when descendants of their host
+  change. The plugin was fixed several times after live
   use, is validated mostly in private-session tests, and may still miss pages or break when
   Telegram changes its markup (`docs/reports/telegram-web-live-diagnosis.md`). To use it, set
   `[plugins] enabled = true`, run the identity helper (see Application identity below), and
   install the plugin package root-owned under `/usr/lib/gorca/addons/gorca.telegram-web` with
   every directory and file, including `i18n/`, readable by your user
-  (`tools/build-plugins.sh` prepares such a package in `plugins/dist/`). gorca logs a warning when
-  it cannot read a plugin's message catalogues.
+  (`tools/build-plugins.sh` prepares such a package in `plugins/dist/`). A fresh profile has no
+  `[plugins]` section at all, so plugins stay off until you add `[plugins] enabled = true` and
+  restart gorca. gorca logs a warning when it cannot read a plugin's message catalogues.
 - Application identity: plugin activation relies on a verified application identity, not on the
   name an application reports about itself. A small helper unit, `gorca-identity.service`
   (`gorca --identity-helper`), reads `/proc` outside any user namespace and answers over a
@@ -247,10 +251,21 @@ the first closed alpha; the milestone ledger is in `docs/plan/phase-3.md` §1.1.
   a short stock icon, a `notification` priority and an output-module allowlist; the queued-cue
   delay measured 1801.6 ms before the fixes and 2.9 ms after (S-1..S-3). voicego cues stay silent
   until it supports the proposed `SOUND_THEME` extension.
+- Braille output and navigation (M10 / 0.4.0, ADR-0009 accepted): braille for focus, windows,
+  changes, the caret line, review and browse lines, the chooser, prompts, "where am I" and
+  notices, built from the same presentation as speech and translated client-side with liblouis
+  (Russian/English literary, computer and opt-in contracted tables). Cursor and selection
+  indicators, logical width, status cells, panning (`brl+` display-key chords with per-driver
+  keymap layers) and routing keys for focus, review and browse; seven `braille.*` commands,
+  schema 8 `[braille]` settings and `report.braille`, English/Russian abbreviations. Secrets fail
+  closed to a hidden marker with no routes; braille never blocks speech. Because the portable
+  daemon is static musl, a host-glibc `gorca-braille-helper` sidecar (`libexec/gorca/`) `dlopen`s
+  `libbrlapi` and `liblouis`; if the helper or libraries are missing, braille reports Unavailable
+  and the rest of gorca keeps working. See [`docs/user-guide/braille.md`](docs/user-guide/braille.md).
 
 Planned, not done:
 
-- Braille output and the Newton connector (M19 timing deferred; may move to 1.x).
+- The Newton connector (M19 timing deferred; may move to 1.x).
 - A plugin warm hook (`gorca:ext` 0.11, ADR-0026 r7.1), which the scheduler would call to
   keep a plugin's code warm, and one ABI for both extensions and plugins (the extension
   interface is 0.5.0 and the plugin package is 0.11 at `wit/gorca-ext-0.11/`).
@@ -344,6 +359,11 @@ Newton connector ---/      ^                           \--> speech-dispatcher (S
 - Settings window (optional): Python 3 with PyGObject, GTK 4 and libadwaita typelibs and
   python3-dbus (`python3-gi`, `gir1.2-gtk-4.0`, `gir1.2-adw-1`, `python3-dbus` on Debian 13);
   the installer checks them and prints the apt command if one is missing.
+- Braille output (optional): a BrlAPI server with a display (usually `brltty`) and the runtime
+  libraries `libbrlapi0.8` (or the `brltty` package), `liblouis20` and `liblouis-data`; the
+  bundle and installer provide the host-glibc `gorca-braille-helper` sidecar. Without them
+  braille is unavailable and everything else runs. Builds need the x86_64 glibc host toolchain
+  for the helper and `readelf`/`ldd`; no libbrlapi/liblouis development packages are needed.
 - Rust 1.99 or newer with the `wasm32-wasip2` target (for the extensions).
 - For the tests: `dbus-daemon`, `at-spi2-core` and `python3` with PyGObject.
 
@@ -360,7 +380,9 @@ make release            # extensions as WASM components, then the release daemon
 ```
 
 `make release` produces `target/release/gorca` and the extensions in `target/release/extensions`,
-where the daemon finds them by default.
+where the daemon finds them by default. `tools/install-dev.sh` builds the host-glibc
+`gorca-braille-helper` beside the binary when it is missing (or pass `--braille-helper PATH` /
+`--no-braille-helper`); the release bundle builds and ships it in `libexec/gorca/`.
 
 ## Run
 
@@ -386,25 +408,31 @@ target/release/gorca --help
   unit, `contrib/systemd/gorca-fallback.service`, starts Orca without `--replace` only after a
   crash loop (start limit hit). The units are not enabled at login; `gorca-toggle` toggles
   `gorca.service` with Super+Alt+G.
-- **Install (0.3.2):** download `gorca-0.3.2-linux-x86_64.tar.gz` and its `.sha256` from
-  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.3.2), verify the checksum,
+- **Install (0.4.0):** download `gorca-0.4.0-linux-x86_64.tar.gz` and its `.sha256` from
+  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.4.0), verify the checksum,
   extract the tarball and run `./install.sh --system` (preview with `--dry-run`, check with
   `--verify`) from the extracted directory; or build from source with `make release` and run
   `tools/install-dev.sh --system`. The installer puts the binary at `/usr/local/bin/gorca`, the
-  toggle and fallback scripts, the WASM extensions under `/usr/local/lib/gorca/extensions`, the
-  pinned first-party plugin packages under `/usr/lib/gorca/addons` (unless `--no-plugins`),
-  the `gorca-settings` app with its desktop entry and icon under `/usr/local`, the cue sounds under
-  `/usr/share/gorca/sounds/default`, the three user units in `~/.config/systemd/user`, the GNOME
-  Shell helper extension under `~/.local/share/gnome-shell/extensions/gorca-helper@gorca`, the
-  udev rule (unless `--no-udev`) and the Super+Alt+G keybinding. It checks the settings Python
-  runtime, never starts/stops/restarts gorca or Orca and never enables the units at login;
-  restart a running service yourself after upgrading. Plugins are experimental and off by default;
-  the installer installs and verifies the pinned first-party packages (`gorca.telegram-web` and
-  the data-only `gorca.system-scopes`) and checks their digests against `plugins/pins.txt`.
-  See [`docs/user-guide/install.md`](docs/user-guide/install.md) for the checklist, the helper
+  host-glibc braille helper at `/usr/local/libexec/gorca/gorca-braille-helper` (unless
+  `--no-braille-helper`), the toggle and fallback scripts, the WASM extensions under
+  `/usr/local/lib/gorca/extensions`, the pinned first-party plugin packages under
+  `/usr/lib/gorca/addons` (unless `--no-plugins`), the `gorca-settings` app with its desktop
+  entry and icon under `/usr/local`, the cue sounds under `/usr/share/gorca/sounds/default`, the
+  three user units in `~/.config/systemd/user`, the GNOME Shell helper extension under
+  `~/.local/share/gnome-shell/extensions/gorca-helper@gorca`, the udev rule (unless `--no-udev`)
+  and the Super+Alt+G keybinding. It checks the settings Python runtime, never
+  starts/stops/restarts gorca or Orca and never enables the units at login; restart a running
+  service yourself after upgrading. Plugins are experimental and off by default (a fresh profile
+  has no `[plugins]` section; add `[plugins] enabled = true` and restart gorca); the installer
+  installs and verifies the pinned first-party packages (`gorca.telegram-web` and the data-only
+  `gorca.system-scopes`) and checks their digests against `plugins/pins.txt`. Braille is
+  optional: install `libbrlapi0.8` (or `brltty`), `liblouis20` and `liblouis-data` if you use a
+  display; without them braille reports Unavailable. See
+  [`docs/user-guide/install.md`](docs/user-guide/install.md) for the checklist, the helper
   allow-list rule (`caps` incl. `activate` and opt-in `clipboard`, `apps` with
-  `org.gorca.Settings.desktop`), Orca coexistence rules and uninstall; `tools/install-dev.sh`
-  without `--system` is the no-root developer install.
+  `org.gorca.Settings.desktop`), Orca coexistence rules and uninstall;
+  [`docs/user-guide/braille.md`](docs/user-guide/braille.md) covers braille;
+  `tools/install-dev.sh` without `--system` is the no-root developer install.
 - Optional, for plugins only: `packaging/udev/70-gorca-cpu-dma-latency.rules` lets your user open
   `/dev/cpu_dma_latency` for the idle-state lease. `tools/install-dev.sh --system` installs it
   (unless `--no-udev`) and reloads udev; without it gorca logs one line and carries on, and

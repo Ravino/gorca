@@ -1,0 +1,79 @@
+{
+  "environment": {
+    "binary": "<repo>/target/debug/gorca",
+    "braille_helper_measured": "<repo>/target/debug/gorca-braille-helper",
+    "cargo_profile": "debug",
+    "git_head": "5f6197603163ba45a4f76c9773f1df39e91494d2",
+    "git_status_short": " M .github/workflows/ci.yml\n M .gitlab-ci.yml\n M Cargo.lock\n M Cargo.toml\n M crates/gorca-braille-brlapi/Cargo.toml\n M crates/gorca-braille-brlapi/src/lib.rs\n M crates/gorca-config/Cargo.toml\n M crates/gorca-config/src/control.rs\n M crates/gorca-config/src/keymap.rs\n M crates/gorca-config/src/lib.rs\n M crates/gorca-config/src/load.rs\n M crates/gorca-config/src/patch.rs\n M crates/gorca-config/src/presets.rs\n M crates/gorca-config/src/save.rs\n M crates/gorca-config/src/settings.rs\n M crates/gorca-config/tests/control_plans.rs\n M crates/gorca-config/tests/migration.rs\n M crates/gorca-core/Cargo.toml\n M crates/gorca-core/src/browse/commands.rs\n M crates/gorca-core/src/browse/tests.rs\n M crates/gorca-core/src/browse/tests/vaction_tests.rs\n M crates/gorca-core/src/chooser/present.rs\n M crates/gorca-core/src/chooser/reader.rs\n M crates/gorca-core/src/chooser/s6.rs\n M crates/gorca-core/src/chooser/sources/commands.rs\n M crates/gorca-core/src/commands/compile.rs\n M crates/gorca-core/src/commands/handlers.rs\n M crates/gorca-core/src/commands/keys.rs\n M crates/gorca-core/src/commands/spec.rs\n M crates/gorca-core/src/commands/table.rs\n M crates/gorca-core/src/commands/tests.rs\n M crates/gorca-core/src/commands/tests/chooser_prompt.rs\n M crates/gorca-core/src/commands/tests/cues.rs\n M crates/gorca-core/src/commands/tests/quick.rs\n M crates/gorca-core/src/doc_actor/mod.rs\n M crates/gorca-core/src/doc_actor/tests.rs\n M crates/gorca-core/src/doc_actor/translate.rs\n M crates/gorca-core/src/lib.rs\n M crates/gorca-core/src/present/flow.rs\n M crates/gorca-core/src/present/mod.rs\n M crates/gorca-core/src/present/node.rs\n M crates/gorca-core/src/present/notification.rs\n M crates/gorca-core/src/quick.rs\n M crates/gorca-core/src/reader.rs\n M crates/gorca-core/src/review/commands.rs\n M crates/gorca-core/src/review/tests.rs\n M crates/gorca-core/src/runtime.rs\n M crates/gorca-core/src/statemodel/world_tests.rs\n M crates/gorca-core/src/text/caret.rs\n M crates/gorca-core/src/text/mod.rs\n M crates/gorca-core/src/vact.rs\n M crates/gorca-daemon/Cargo.toml\n M crates/gorca-daemon/src/cli.rs\n M crates/gorca-daemon/src/config_task.rs\n M crates/gorca-daemon/src/input.rs\n M crates/gorca-daemon/src/input_file.rs\n M crates/gorca-daemon/src/lib.rs\n M crates/gorca-daemon/src/wire.rs\n M crates/gorca-daemon/tests/plugin_runtime.rs\n M crates/gorca-i18n/build.rs\n M crates/gorca-i18n/catalog/en/commands.msg\n M crates/gorca-i18n/catalog/en/notices.msg\n M crates/gorca-i18n/catalog/en/settings.msg\n M crates/gorca-i18n/catalog/ru/commands.msg\n M crates/gorca-i18n/catalog/ru/notices.msg\n M crates/gorca-i18n/catalog/ru/settings.msg\n M crates/gorca-i18n/src/catalog.rs\n M crates/gorca-input-api/Cargo.toml\n M crates/gorca-input-api/src/event.rs\n M crates/gorca-input-api/src/keymap.rs\n M crates/gorca-input-api/src/lane.rs\n M crates/gorca-input-api/src/lib.rs\n M crates/gorca-output-api/Cargo.toml\n M crates/gorca-output-api/src/braille.rs\n M crates/gorca-output-api/src/lib.rs\n M crates/gorca-present/Cargo.toml\n M crates/gorca-present/src/lib.rs\n M docs/config-reference.md\n M docs/decisions.md\n M docs/release/gitlab-ci.md\n M docs/release/portable.md\n M plugins/pins.txt\n M plugins/telegram-web/manifest.toml\n M tools/install-dev.sh\n M tools/release/build-bundle.sh\n M tools/release/build-portable.sh\n M tools/release/ci-env.sh\n M tools/release/pre-publish-audit.sh\n M xtask/src/deps.rs\n M xtask/src/legacyrule.rs\n M xtask/strings.allow\n?? crates/gorca-braille-brlapi/src/bin/\n?? crates/gorca-braille-brlapi/src/client.rs\n?? crates/gorca-braille-brlapi/src/helper/\n?? crates/gorca-braille-brlapi/src/service.rs\n?? crates/gorca-braille-brlapi/src/watchdog.rs\n?? crates/gorca-braille-brlapi/tests/\n?? crates/gorca-braille/\n?? crates/gorca-config/presets/braille.toml\n?? crates/gorca-core/src/present/braille.rs\n?? crates/gorca-i18n/catalog/en/braille.msg\n?? crates/gorca-i18n/catalog/ru/braille.msg\n?? crates/gorca-input-api/src/braille.rs\n?? crates/gorca-present/src/braille.rs\n?? docs/adr/0009-braille.md\n?? docs/plan/checklists/braille.md\n?? docs/reports/2026-12-21-architect-block040-braille.md\n?? docs/reports/2026-12-21-release-engineer-publish-v0.3.2.md\n?? docs/reports/2026-12-21-wasm-engineer-telegram-web-diagnosis.md\n?? docs/user-guide/braille.md\n?? tests/harness/braille/",
+    "gorca_braille_helper": null,
+    "governors": {
+      "cpu0": "powersave",
+      "cpu8": "powersave"
+    },
+    "kernel": "7.3.4+deb13-amd64",
+    "loadavg": [
+      2.23583984375,
+      1.8525390625,
+      2.3271484375
+    ],
+    "mem": "MemTotal:       32343376 kB\nMemFree:         4555080 kB\nMemAvailable:   24329800 kB\nBuffers:              16 kB\nCached:         19055488 kB\nSwapCached:          608 kB\nActive:         14406344 kB\nInactive:        8388804 kB\nActive(anon):    2650836 kB\nInactive(anon):  1421548 kB\nActive(file):   11755508 kB\nInactive(file):  6967256 kB\nUnevictable:      339088 kB\nMlocked:           10292 kB\nSwapTotal:      24257276 kB\nSwapFree:       23707472 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:              2576 kB\nWriteback:             0 kB\nAnonPages:       4070520 kB\nMapped:          1140744 kB\nShmem:            810916 kB\nKReclaimable:    1519860 kB\nSlab:            1927924 kB\nSReclaimable:    1312436 kB\nSUnreclaim:       615488 kB\nKernelStack:       25712 kB\nPageTables:        74504 kB\nSecPageTables:      6440 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:    40428964 kB\nCommitted_AS:   14253396 kB\nVmallocTotal:   34359738367 kB\nVmallocUsed:      227872 kB\nVmallocChunk:          0 kB\nPercpu:            18816 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:    765952 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:         0 kB\nFilePmdMapped:         0 kB\nCmaTotal:              0 kB\nCmaFree:               0 kB\nUnaccepted:            0 kB\nBalloon:               0 kB\nGPUActive:       1545432 kB\nGPUReclaim:        81400 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\nDirectMap4k:     7204608 kB\nDirectMap2M:    25823232 kB\nDirectMap1G:     2097152 kB",
+    "nproc": 16,
+    "pressure_cpu": "some avg10=0.01 avg60=0.22 avg300=0.36 total=96613116\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+    "pressure_memory": "some avg10=0.00 avg60=0.00 avg300=0.00 total=6019169\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=4974535",
+    "quiet_host_note": "bench/b1/quiet-host.sh is not present in this checkout; measurements were taken on the shared host with the live desktop running (conditions recorded above: loadavg, governors, pressure).",
+    "quiet_host_script": null,
+    "time": "2026-12-21T18:41:19+0300",
+    "uname": {
+      "machine": "x86_64",
+      "node": "debian",
+      "processor": "",
+      "release": "7.3.4+deb13-amd64",
+      "system": "Linux",
+      "version": "#1 SMP PREEMPT_DYNAMIC Debian 7.3.4-1~bpo13+1 (2026-11-15)"
+    }
+  },
+  "kind": "braille-daemon-perf",
+  "label": "smoke-daemon2",
+  "results": {
+    "b1_caret_b2_route": {
+      "duration_s": 3.578,
+      "error": "RigError: calibration caret 0 produced no frame",
+      "log_dir": "/tmp/gorca-brl.fdDeq9/perf-b1b2text-0a9fd8_y",
+      "status": "FAIL"
+    },
+    "b1_focus": {
+      "duration_s": 1.586,
+      "log_dir": "/tmp/gorca-brl.fdDeq9/perf-b1focus-wwf7gnii",
+      "metrics": {
+        "focus_dots_ms": {
+          "max": 6.5318,
+          "mean": 6.2742,
+          "min": 6.0726,
+          "n": 5,
+          "p50": 6.255,
+          "p95": 6.5033,
+          "p99": 6.5261
+        },
+        "gate_pass": true,
+        "mismatch": 0,
+        "missing": 0,
+        "raw": {
+          "focus_dots_ms": [
+            6.122399001469603,
+            6.25502500042785,
+            6.53184600014356,
+            6.389284997567302,
+            6.072625998058356
+          ]
+        }
+      },
+      "status": "PASS"
+    },
+    "b3_l1": {
+      "duration_s": 27.029,
+      "error": "RigError: L1 key echo never spoke in the private session",
+      "log_dir": "/tmp/gorca-brl.fdDeq9/perf-b3l1-qi264nzw",
+      "status": "FAIL"
+    }
+  }
+}

@@ -1,0 +1,7 @@
+timestamp=2026-12-21T19:57:07+03:00
+run=<repo>
+gorca_sha256=bd58af41b44b80cd8dd97dc4016ec6d5234b20e4b00f83f00e40514ee4a7db39
+helper_sha256=a2a65b41a807557933e39aaa14dfb68bf1e70374a539fc9203ab8c609d19ed16
+loadavg=3.84 3.73 3.97 2/1574 999742
+governor=powersave
+cmd=/usr/bin/python3 tests/harness/braille/perf/run_perf.py --mode all --profile release --iterations 200 --daemon-iterations 200 --b3-samples 120 --label official-release-final-review-6.6 --out docs/reports/2026-12-21-perf-engineer-block040-b3-results/final-review-6.6-20261221T195707

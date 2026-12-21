@@ -44,9 +44,11 @@ is in flight. `[extensions] disabled` lists extension ids that are not loaded; c
 immediately and takes effect after restarting gorca. Plugins are managed by `gorca plugin`, not by
 `gorca ctl extensions`.
 
-Keymap overrides live in `[keymap.<context>]` tables (`global`, `focus`, `browse`, `review`);
-`gorca ctl commands bind`/`unbind` patch the same tables immediately. App-specific keymaps use
-`[keymap."app:<id>".<context>]` and are edited in the file.
+Keymap overrides live in `[keymap.<context>]` tables (`global`, `focus`, `browse`, `review`,
+`chooser` and `prompt`); `gorca ctl commands bind`/`unbind` patch the same tables immediately.
+App-specific keymaps use `[keymap."app:<id>".<context>]` and are edited in the file. Braille
+display keys use `brl+<key>` chords in the same tables, and per-display-driver layers use
+`[keymap."brl:<driver>".<context>]` (see [Braille](#braille)).
 
 ## What is reported about web elements
 
@@ -314,12 +316,126 @@ mode. Safe mode disables cue dispatch and uses the default words. All of these k
 `sounds.enabled` and `speech.dictionaries` are presentation keys: they may be set globally, in
 a profile, per application or per site.
 
+## Braille
+
+Schema 8 (ADR-0009) adds `[braille]`, braille display output over BrlAPI with client-side
+liblouis translation, and `report.braille`. Every key is Live: changes apply without a restart,
+and changing `braille.enabled` starts or stops the helper sidecar. Braille follows the same
+presentation source as speech, never blocks or changes speech, and adds no keys to
+`[security]`; the user guide is [`docs/user-guide/braille.md`](user-guide/braille.md) and the
+acceptance checklist is [`docs/plan/checklists/braille.md`](plan/checklists/braille.md).
+
+| Key | Default | Allowed values | Meaning |
+|---|---|---|---|
+| `braille.enabled` | `true` | `true`, `false` | Master switch: false stops the helper and clears the display; true starts or reconnects it. |
+| `braille.display_size` | `0` | `0`..`120` | Logical display columns; 0 uses the hardware width. Clamped to the hardware columns; unused hardware cells are blank. |
+| `braille.table` | `"auto"` | string | `"auto"`, a bare literary table name (applies to the UI language), or a comma-separated `lang=table` list such as `en=en-us-g2.ctb,ru=ru-litbrl.ctb`. Names are ASCII letters, digits, `.`, `_` or `-` (no `/`, `..` or whitespace), at most 64 bytes and 32 entries. |
+| `braille.computer_braille` | `"auto"` | `"auto"`, `"always"`, `"never"` | When to use the language's computer braille table: auto in terminals, editable text/caret lines and code-like fields, literary elsewhere. |
+| `braille.dots` | `"auto"` | `"auto"`, `"6"`, `"8"` | Effective cell size: auto from the device's cell dots (6 or 8); forcing 6 masks cells to six dots. |
+| `braille.cursor` | `"dots78"` | `"dots78"`, `"dot7"`, `"dot8"`, `"blink"`, `"off"` | Cursor indicator: OR dots 7 and 8, dot 7 or dot 8 on the cursor cell (8-dot only; dot styles fall back to `blink` on 6-dot), the BrlAPI server cursor (`blink`), or none. |
+| `braille.status_cells` | `"off"` | `"off"`, `"left"`, `"right"`, `"both"` | Reserve one or two columns of the text area (left = mode letter, right = status flag); suppressed when fewer than 8 content columns remain. |
+| `braille.routing_keys` | `true` | `true`, `false` | Accept display routing keys; false leaves them to brltty. |
+| `braille.focus` | `true` | `true`, `false` | Show focus, window/ancestor and caret-line presentations. |
+| `braille.change` | `true` | `true`, `false` | Show change presentations of the focused node. |
+| `braille.extended_keys` | `false` | `true`, `false` | Accept function and extended display keys so they can be bound as `brl+` chords; false leaves them to brltty. |
+| `braille.verbosity` | `"brief"` | `"brief"`, `"full"` | Brief abbreviates role and state words from the catalog; full uses the same words as speech. Names, values and text are never abbreviated. |
+| `braille.flash` | `true` | `true`, `false` | Show notices and confirmations as a 2 s flash, then restore the previous frame. |
+| `report.braille` | `true` | `true`, `false` | Speak braille notices once: display lost or restored (after a 2 s grace), unavailable, and table fallback. |
+
+`braille.enabled`, `display_size`, `dots`, `status_cells`, `routing_keys` and `extended_keys` are
+Base keys; `table`, `computer_braille`, `cursor`, `focus`, `change`, `verbosity` and `flash` are
+Focus-scoped (profile-layered) keys with vendor allowed, like other presentation keys. No
+`[braille]` key is privacy-scoped.
+
+### Tables
+
+The built-in registry has a literary, a computer and an opt-in contracted table per language:
+
+| Language | Literary (default) | Computer | Contracted literary (via `braille.table`) |
+|---|---|---|---|
+| `ru` | `ru-litbrl.ctb` | `ru.ctb` | `ru-ru-g1.ctb` |
+| `en` | `en-us-g1.ctb` | `en-us-comp8.ctb` | `en-us-g2.ctb` (also `en-ueb-g1.ctb`, `en-ueb-g2.ctb`, `en-GB-g2.ctb`) |
+
+Other languages fall back to the UI language's entry, then `en`. `braille.table` sets the literary
+table; contracted tables are opt-in and come from the installed liblouis tables
+(`/usr/share/liblouis/tables`). An override is syntax-checked by `gorca config check` and
+validated by liblouis in the helper; an unknown or unusable table keeps the previous working
+table (or the registry default) and announces the fallback once. Capitals come only from the
+table (for example dot 7 for Cyrillic capitals in `ru.ctb`, dot 8 for Latin). On a 6-dot display a
+computer request resolves to the language's 6-dot literary table.
+
+### Display keys and commands
+
+Seven core commands control the display: `braille.pan_left`, `braille.pan_right`,
+`braille.pan_left_half`, `braille.pan_right_half`, `braille.pan_left_cell`,
+`braille.pan_right_cell` and `braille.refresh`. Pan and refresh never interrupt speech and do
+nothing (silently) while no display is ready; `braille.refresh` also retries a lost connection
+immediately.
+
+Display keys are bound with the `brl+<canonical key name>` chord syntax in the ordinary keymap
+tables; they are never grabbed from the keyboard. The canonical key names are `pan_left`,
+`pan_right`, `pan_left_half`, `pan_right_half`, `cell_left`, `cell_right`, `line_up`,
+`line_down`, `top`, `bottom`, `line_start`, `line_end`, `win_up`, `win_down`, `home`, `back`,
+`refresh`, `fn1`..`fn12`, `pref_menu`, `info` and `help`. A `brl+` chord takes no other
+modifier, no press count and no whitespace; unknown names or malformed forms are configuration
+diagnostics and ignored. `fn1`..`fn12`, `pref_menu`, `info` and `help` can only be bound when
+`braille.extended_keys = true`. Unbound keys are swallowed (input help describes them as an
+unbound braille key). Routing keys are positional events, not chords, and cannot be rebound.
+
+The shipped `braille.toml` preset merges after the keyboard preset and before the user file; user
+rows in `[keymap.<context>]` override it (and `"none"` unbinds a chord):
+
+| Context | Shipped `brl+` bindings |
+|---|---|
+| `global` | `pan_left`/`pan_right`, `pan_left_half`/`pan_right_half`, `cell_left`/`cell_right` -> the six `braille.pan_*` commands; `refresh` -> `braille.refresh`; `line_up`/`line_down` -> `review.above`/`review.below`; `win_up`/`win_down` -> `review.prev_page`/`review.next_page`; `top`/`bottom` -> `review.top`/`review.bottom`; `line_start`/`line_end` -> `review.start_of_line`/`review.end_of_line` |
+| `browse` | `line_up`/`line_down` -> `browse.cursor_prev_line`/`browse.cursor_next_line`; `win_up`/`win_down` -> `browse.cursor_page_up`/`browse.cursor_page_down`; `top`/`bottom` -> `browse.cursor_top`/`browse.cursor_bottom`; `line_start`/`line_end` -> `browse.cursor_line_start`/`browse.cursor_line_end` |
+| `chooser` | `line_up`/`line_down` -> `chooser.prev`/`chooser.next`; `win_up`/`win_down` -> `chooser.page_up`/`chooser.page_down`; `top`/`bottom` -> `chooser.first`/`chooser.last` |
+| `prompt` | `cell_left`/`cell_right` -> `prompt.cursor_left`/`prompt.cursor_right`; `line_start`/`line_end` -> `prompt.cursor_home`/`prompt.cursor_end`; `line_up`/`line_down` -> `prompt.history_prev`/`prompt.history_next` |
+
+Display keys execute ordinary commands, so they speak normally (panning is silent). The pan and
+refresh commands can also be bound to keyboard chords with `gorca ctl commands bind`, and
+`gorca ctl commands list` shows the active `brl+` bindings.
+
+Per-display-driver overrides use `[keymap."brl:<driver>".<context>]`, where `<driver>` is the
+lower-case BrlAPI driver code reported by the device (for example `vr`, `bm`, `fs`; up to 32
+characters of letters, digits, `_` or `-`). Driver tables accept only `brl+` chords; any other
+chord or an invalid driver code is a diagnostic and ignored. Lookup precedence for a braille
+chord in mode context C with active driver D is: driver D's context C, driver D's `global`, user
+context C, user `global`, preset context C, preset `global`. A `"none"` tombstone ends the
+search for that chord (no fall-through to the rest of the group or the general layers); a
+driver with no entry for the chord uses the general layers directly. No driver rows ship by default
+because brltty already maps hardware keys to generic commands; add a row only for a display
+quirk, for example:
+
+```toml
+[keymap."brl:fs".global]
+"brl+fn1" = "info.where_am_i"   # requires braille.extended_keys = true
+"brl+top" = "none"               # unbind for this display in the global context
+```
+
+### Status cells, indicators and secrets
+
+BrlAPI 0.8.6 has no status-area API, so `braille.status_cells` reserves columns from the text
+area on every row. The left glyph is the current mode's BRF letter (dots 1-6 only): `f` focus,
+`b` browse, `r` review, `c` chooser, `p` prompt, `t` pass-through, `h` input help. The right glyph
+is the first applicable flag: `x` withheld secret presentation, `m` active flash, `s` selection,
+`>` content continues right, `<` content continues left, else blank. Status cells have no
+routing and are suppressed entirely when reserving them would leave fewer than 8 content columns.
+Hardware status cells remain brltty's own.
+
+Secret content fails closed at the braille boundary: only redacted text reaches translation, the
+helper, its cache and logs. A secret field (password, for example) or a whole-secret presentation
+(sensitive app, modal prompt, private browser window, secret terminal or review line) shows the
+localized hidden marker (`hidden` / `скрыто`) with no route, cursor or length information, and
+routing on it does nothing. There is no setting that reveals secret content on braille and no
+braille-only privacy filter (PR-0 is unchanged).
+
 ## Default configuration
 
 ```toml
 # gorca settings: every key at its default. Delete what you do not change.
 # Keymap overrides go in [keymap.<context>] tables (see docs/config-reference.md).
-schema = 7
+schema = 8
 
 [keyboard]
 # Key bindings preset. (one of "nvda" or "orca")
@@ -416,7 +532,7 @@ enabled = true
 mode_default = "browse"
 # Honour the item-focus and pass-through key policy that add-ons declare for their pages. (true or false)
 addon_input = true
-# How web selection works for copy in browse mode: virtual (gorca projects the selection and writes the clipboard) or native (the browser copies). (one of "virtual" or "native")
+# How web selection works: virtual selection inside gorca, or the page's native selection. (one of "virtual" or "native")
 selection_model = "virtual"
 
 [report]
@@ -446,35 +562,37 @@ actions_hint = "word"
 virtual_buttons = true
 # How a destructive virtual action warns before its second press: full, brief or cue. (one of "full", "brief" or "cue")
 destructive_warning = "full"
-# Show plugin-declared synthetic containers in the published structure (ADR-0029; also needs [plugins] synthetic). (true or false)
+# Present regions, landmarks and lists declared by add-ons over a page's flat elements. Off by default. (true or false)
 synthetic_structure = false
-# Announce chooser status and match counts. (true or false)
+# Announce the match count and status of a chooser list. (true or false)
 chooser_status = true
-# Announce why a chooser or prompt closed after a timeout or a gone surface. (true or false)
+# Announce when a chooser or prompt closes after five minutes without a key. (true or false)
 chooser_timeout = true
-# Wrap find once through the document and say so. (true or false)
+# Say "wrapped" when a find match is found after the search wrapped to the start. (true or false)
 find_wrap = true
-# Announce the match count and position after a find. (true or false)
+# Say "match N of M" when find moves to a match and the total is known. (true or false)
 find_count = true
-# Use the review flows for focus and caret follow toggles and announce their state. (true or false)
+# Announce when caret follows review or focus follows review is toggled. (true or false)
 review_follows = true
-# Announce copy marks in review. (true or false)
+# Announce when the copy start mark is set or the review cursor moves to it. (true or false)
 review_marks = true
-# Announce a valid local add-on found with no trust record (once per package state). (true or false)
+# Announce a new local add-on that is not trusted yet. (true or false)
 addon_found = true
-# Announce a trusted local add-on that changed and was stopped. (true or false)
+# Announce that a trusted add-on changed since it was trusted and was stopped. (true or false)
 addon_changed = true
-# Announce a trusted local add-on that does not link against this gorca. (true or false)
+# Announce that an add-on needs a rebuild for this gorca version. (true or false)
 addon_incompatible = true
+# Speak once when the braille display is lost or restored, unavailable, or a table falls back. (true or false)
+braille = true
 
 [review]
-# Move the review cursor when focus moves. (true or false)
+# Moving into focus mode moves the review cursor to the focused object. (true or false)
 focus_follows = true
-# Move the review cursor when the caret moves. (true or false)
+# Moving the caret keeps the review cursor on the caret position. (true or false)
 caret_follows = true
-# Follow the simple object tree in review. (true or false)
+# Walk the raw accessible tree in object review, including layout nodes. (true or false)
 simple = true
-# Move the review cursor when the mouse moves. (true or false)
+# Move the pointer with the review cursor (reserved for a later phase). (true or false)
 mouse_follows = false
 
 [terminal]
@@ -498,8 +616,14 @@ scheduler = "labels"
 placement = "auto"
 # Whether gorca asks the kernel to keep the CPUs out of deep idle states (a /dev/cpu_dma_latency lease of 20 microseconds) while plugins are active: "auto" holds it from a key that wakes plugin workers until 2 seconds after the last one, and does nothing (one log line) unless the device is writable by you, see packaging/udev/README.md; "off" never opens the device. It costs some power and heat only while held. Takes effect when gorca starts. (one of "auto" or "off")
 idle_lease = "auto"
-# Offer and build plugin-declared synthetic structure (ADR-0029); read together with report.synthetic_structure. (true or false)
+# Let add-ons declare virtual containers over a run of page elements (regions, landmarks, lists). Off by default; takes effect when gorca starts. (true or false)
 synthetic = false
+
+[vactions]
+# Present virtual actions offered by add-ons: the actions hint, the actions menu and the Enter action. Off by default; needs plugins for the actions to exist. (true or false)
+enabled = false
+# Allow virtual actions to click, hover or use the pointer; first-party plans only and still needs the helper pointer capability. Off makes pointer and hover steps unavailable. (true or false)
+pointer = true
 
 [mouse]
 # Mouse emulation with the keypad keys (click, lock, route). When false the keypad types its characters. (true or false)
@@ -536,6 +660,34 @@ lock_keys = "speech"
 disabled = []
 
 [security]
-# Sensitive applications (ADR-0002 X-5): glob patterns matched against app name, toolkit and verified executable whose content is always treated as secret; an empty list disables matching. (list of strings)
+# Application glob patterns (app name, toolkit or executable) whose content is treated as secret: no find index, no copy, no value in the elements list, redacted logs and speech history. The shipped list covers password managers, pinentry, ssh-askpass and polkit agents; an empty list disables the check. (list of strings)
 sensitive_apps = ["*keepassxc*", "*bitwarden*", "*seahorse*", "*gcr-prompter*", "pinentry*", "*ssh-askpass*", "polkit-*authentication-agent*"]
+
+[braille]
+# Master switch for braille output. Off stops the helper and clears the display. (true or false)
+enabled = true
+# Logical display columns; 0 uses the hardware width. (integer 0 to 120)
+display_size = 0
+# "auto" or a list like en=en-us-g2.ctb; a bare table applies to the UI language. (string)
+table = "auto"
+# When to use a computer braille table: auto in editable fields and terminals, always, or never. (one of "auto", "always" or "never")
+computer_braille = "auto"
+# Effective cell size: auto from the device, or force 6 or 8 dots. (one of "auto", "6" or "8")
+dots = "auto"
+# How the cursor cell is marked: dots 7 and 8, dot 7, dot 8, blink, or off. (one of "dots78", "dot7", "dot8", "blink" or "off")
+cursor = "dots78"
+# Reserve columns on the display for the mode and status flags: off, left, right, or both. (one of "off", "left", "right" or "both")
+status_cells = "off"
+# Accept cursor routing keys on the display. (true or false)
+routing_keys = true
+# Show focus, window, and caret-line presentations on the display. (true or false)
+focus = true
+# Show change presentations of the focused node. (true or false)
+change = true
+# Accept function and extended keys from the display instead of leaving them to brltty. (true or false)
+extended_keys = false
+# Brief abbreviates role and state words; full uses the same words as speech. (one of "brief" or "full")
+verbosity = "brief"
+# Show notices and confirmations as short flash messages on the display. (true or false)
+flash = true
 ```

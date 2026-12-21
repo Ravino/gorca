@@ -1,0 +1,230 @@
+{
+  "environment": {
+    "binary": "<repo>/target/debug/gorca",
+    "braille_helper_measured": "<repo>/target/debug/gorca-braille-helper",
+    "cargo_profile": "debug",
+    "git_head": "5f6197603163ba45a4f76c9773f1df39e91494d2",
+    "git_status_short": " M .github/workflows/ci.yml\n M .gitlab-ci.yml\n M Cargo.lock\n M Cargo.toml\n M crates/gorca-braille-brlapi/Cargo.toml\n M crates/gorca-braille-brlapi/src/lib.rs\n M crates/gorca-config/Cargo.toml\n M crates/gorca-config/src/control.rs\n M crates/gorca-config/src/keymap.rs\n M crates/gorca-config/src/lib.rs\n M crates/gorca-config/src/load.rs\n M crates/gorca-config/src/patch.rs\n M crates/gorca-config/src/presets.rs\n M crates/gorca-config/src/save.rs\n M crates/gorca-config/src/settings.rs\n M crates/gorca-config/tests/control_plans.rs\n M crates/gorca-config/tests/migration.rs\n M crates/gorca-core/Cargo.toml\n M crates/gorca-core/src/browse/commands.rs\n M crates/gorca-core/src/browse/tests.rs\n M crates/gorca-core/src/browse/tests/vaction_tests.rs\n M crates/gorca-core/src/chooser/present.rs\n M crates/gorca-core/src/chooser/reader.rs\n M crates/gorca-core/src/chooser/s6.rs\n M crates/gorca-core/src/chooser/sources/commands.rs\n M crates/gorca-core/src/commands/compile.rs\n M crates/gorca-core/src/commands/handlers.rs\n M crates/gorca-core/src/commands/keys.rs\n M crates/gorca-core/src/commands/spec.rs\n M crates/gorca-core/src/commands/table.rs\n M crates/gorca-core/src/commands/tests.rs\n M crates/gorca-core/src/commands/tests/chooser_prompt.rs\n M crates/gorca-core/src/commands/tests/cues.rs\n M crates/gorca-core/src/commands/tests/quick.rs\n M crates/gorca-core/src/doc_actor/mod.rs\n M crates/gorca-core/src/doc_actor/tests.rs\n M crates/gorca-core/src/doc_actor/translate.rs\n M crates/gorca-core/src/lib.rs\n M crates/gorca-core/src/present/flow.rs\n M crates/gorca-core/src/present/mod.rs\n M crates/gorca-core/src/present/node.rs\n M crates/gorca-core/src/present/notification.rs\n M crates/gorca-core/src/quick.rs\n M crates/gorca-core/src/reader.rs\n M crates/gorca-core/src/review/commands.rs\n M crates/gorca-core/src/review/tests.rs\n M crates/gorca-core/src/runtime.rs\n M crates/gorca-core/src/statemodel/world_tests.rs\n M crates/gorca-core/src/text/caret.rs\n M crates/gorca-core/src/text/mod.rs\n M crates/gorca-core/src/vact.rs\n M crates/gorca-daemon/Cargo.toml\n M crates/gorca-daemon/src/cli.rs\n M crates/gorca-daemon/src/config_task.rs\n M crates/gorca-daemon/src/input.rs\n M crates/gorca-daemon/src/input_file.rs\n M crates/gorca-daemon/src/lib.rs\n M crates/gorca-daemon/src/wire.rs\n M crates/gorca-daemon/tests/plugin_runtime.rs\n M crates/gorca-i18n/build.rs\n M crates/gorca-i18n/catalog/en/commands.msg\n M crates/gorca-i18n/catalog/en/notices.msg\n M crates/gorca-i18n/catalog/en/settings.msg\n M crates/gorca-i18n/catalog/ru/commands.msg\n M crates/gorca-i18n/catalog/ru/notices.msg\n M crates/gorca-i18n/catalog/ru/settings.msg\n M crates/gorca-i18n/src/catalog.rs\n M crates/gorca-input-api/Cargo.toml\n M crates/gorca-input-api/src/event.rs\n M crates/gorca-input-api/src/keymap.rs\n M crates/gorca-input-api/src/lane.rs\n M crates/gorca-input-api/src/lib.rs\n M crates/gorca-output-api/Cargo.toml\n M crates/gorca-output-api/src/braille.rs\n M crates/gorca-output-api/src/lib.rs\n M crates/gorca-present/Cargo.toml\n M crates/gorca-present/src/lib.rs\n M docs/config-reference.md\n M docs/decisions.md\n M docs/release/gitlab-ci.md\n M docs/release/portable.md\n M plugins/pins.txt\n M plugins/telegram-web/manifest.toml\n M tools/install-dev.sh\n M tools/release/build-bundle.sh\n M tools/release/build-portable.sh\n M tools/release/ci-env.sh\n M tools/release/pre-publish-audit.sh\n M xtask/src/deps.rs\n M xtask/src/legacyrule.rs\n M xtask/strings.allow\n?? crates/gorca-braille-brlapi/src/bin/\n?? crates/gorca-braille-brlapi/src/client.rs\n?? crates/gorca-braille-brlapi/src/helper/\n?? crates/gorca-braille-brlapi/src/service.rs\n?? crates/gorca-braille-brlapi/src/watchdog.rs\n?? crates/gorca-braille-brlapi/tests/\n?? crates/gorca-braille/\n?? crates/gorca-config/presets/braille.toml\n?? crates/gorca-core/src/present/braille.rs\n?? crates/gorca-i18n/catalog/en/braille.msg\n?? crates/gorca-i18n/catalog/ru/braille.msg\n?? crates/gorca-input-api/src/braille.rs\n?? crates/gorca-present/src/braille.rs\n?? docs/adr/0009-braille.md\n?? docs/plan/checklists/braille.md\n?? docs/reports/2026-12-21-architect-block040-braille.md\n?? docs/reports/2026-12-21-release-engineer-publish-v0.3.2.md\n?? docs/reports/2026-12-21-reviewer-block040.md\n?? docs/reports/2026-12-21-wasm-engineer-telegram-web-diagnosis.md\n?? docs/user-guide/braille.md\n?? tests/harness/braille/",
+    "gorca_braille_helper": null,
+    "governors": {
+      "cpu0": "powersave",
+      "cpu8": "powersave"
+    },
+    "kernel": "7.3.4+deb13-amd64",
+    "loadavg": [
+      1.08251953125,
+      1.57275390625,
+      2.189453125
+    ],
+    "mem": "MemTotal:       32343376 kB\nMemFree:         4469980 kB\nMemAvailable:   24282700 kB\nBuffers:              16 kB\nCached:         19093172 kB\nSwapCached:          608 kB\nActive:         14405100 kB\nInactive:        8424656 kB\nActive(anon):    2649520 kB\nInactive(anon):  1419608 kB\nActive(file):   11755580 kB\nInactive(file):  7005048 kB\nUnevictable:      339088 kB\nMlocked:           10292 kB\nSwapTotal:      24257276 kB\nSwapFree:       23713704 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:              1884 kB\nWriteback:             0 kB\nAnonPages:       4070752 kB\nMapped:          1147852 kB\nShmem:            817348 kB\nKReclaimable:    1519996 kB\nSlab:            1927952 kB\nSReclaimable:    1312572 kB\nSUnreclaim:       615380 kB\nKernelStack:       25548 kB\nPageTables:        73932 kB\nSecPageTables:      6440 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:    40428964 kB\nCommitted_AS:   14283948 kB\nVmallocTotal:   34359738367 kB\nVmallocUsed:      227568 kB\nVmallocChunk:          0 kB\nPercpu:            18816 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:    790528 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:         0 kB\nFilePmdMapped:         0 kB\nCmaTotal:              0 kB\nCmaFree:               0 kB\nUnaccepted:            0 kB\nBalloon:               0 kB\nGPUActive:       1574580 kB\nGPUReclaim:       209964 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\nDirectMap4k:     7259904 kB\nDirectMap2M:    25767936 kB\nDirectMap1G:     2097152 kB",
+    "nproc": 16,
+    "pressure_cpu": "some avg10=0.00 avg60=0.17 avg300=0.33 total=96974984\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+    "pressure_memory": "some avg10=0.00 avg60=0.00 avg300=0.00 total=6019404\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=4974734",
+    "quiet_host_note": "bench/b1/quiet-host.sh is not present in this checkout; measurements were taken on the shared host with the live desktop running (conditions recorded above: loadavg, governors, pressure).",
+    "quiet_host_script": null,
+    "time": "2026-12-21T18:42:37+0300",
+    "uname": {
+      "machine": "x86_64",
+      "node": "debian",
+      "processor": "",
+      "release": "7.3.4+deb13-amd64",
+      "system": "Linux",
+      "version": "#1 SMP PREEMPT_DYNAMIC Debian 7.3.4-1~bpo13+1 (2026-11-15)"
+    }
+  },
+  "kind": "braille-daemon-perf",
+  "label": "smoke-daemon3",
+  "results": {
+    "b1_caret_b2_route": {
+      "duration_s": 3.861,
+      "error": "RigError: calibration caret 0 produced no frame",
+      "log_dir": "/tmp/gorca-brl.nrc1nV/perf-b1b2text-rw_awsfy",
+      "status": "FAIL"
+    },
+    "b1_focus": {
+      "duration_s": 1.618,
+      "log_dir": "/tmp/gorca-brl.nrc1nV/perf-b1focus-k86ry11p",
+      "metrics": {
+        "focus_dots_ms": {
+          "max": 7.3212,
+          "mean": 6.8025,
+          "min": 6.2416,
+          "n": 5,
+          "p50": 6.8528,
+          "p95": 7.2593,
+          "p99": 7.3088
+        },
+        "gate_pass": true,
+        "mismatch": 0,
+        "missing": 0,
+        "raw": {
+          "focus_dots_ms": [
+            6.241565999516752,
+            7.321233999391552,
+            6.852843998785829,
+            7.011319001321681,
+            6.5855770008056425
+          ]
+        }
+      },
+      "status": "PASS"
+    },
+    "b3_l1": {
+      "duration_s": 3.942,
+      "log_dir": "/tmp/gorca-brl.nrc1nV/perf-b3l1-x6qeuzet",
+      "metrics": {
+        "baseline_ms": {
+          "max": 0.5481,
+          "mean": 0.4942,
+          "min": 0.4341,
+          "n": 5,
+          "p50": 0.4941,
+          "p95": 0.5409,
+          "p99": 0.5466
+        },
+        "delta_p99_ms": 0.8022,
+        "during_event_ms": {
+          "max": 1.4113,
+          "mean": 0.549,
+          "min": 0.3473,
+          "n": 101,
+          "p50": 0.5197,
+          "p95": 0.789,
+          "p99": 1.3488
+        },
+        "event_errors": [
+          "event phase produced too many key samples; aborting"
+        ],
+        "gate_l1_delta_pass": false,
+        "gate_reconnect_pass": true,
+        "raw": {
+          "baseline_ms": [
+            0.548065,
+            0.494080001953125,
+            0.512466,
+            0.482546998046875,
+            0.434055
+          ],
+          "during_event_ms": [
+            0.413798,
+            0.39762,
+            0.430549001953125,
+            0.432864,
+            0.498698,
+            0.581769,
+            0.438388001953125,
+            0.845521998046875,
+            0.347252001953125,
+            0.577841,
+            1.348750998046875,
+            1.411284001953125,
+            0.851217,
+            0.616667,
+            0.519929,
+            0.440016001953125,
+            0.433301998046875,
+            0.50365,
+            0.485104,
+            0.468902001953125,
+            0.443178,
+            0.52456,
+            0.437780998046875,
+            0.464016,
+            0.543193001953125,
+            0.488549,
+            0.491869,
+            0.437864,
+            0.472422,
+            0.453239,
+            0.438871,
+            0.445019001953125,
+            0.460553,
+            0.542561,
+            0.504478,
+            0.48585,
+            0.436941001953125,
+            0.519692,
+            0.556283001953125,
+            0.464601,
+            0.452218998046875,
+            0.459100001953125,
+            0.380007,
+            0.528221001953125,
+            0.409265998046875,
+            0.490369,
+            0.531965998046875,
+            0.495911998046875,
+            0.618290001953125,
+            0.541607001953125,
+            0.490805,
+            0.474206,
+            0.553392,
+            0.604717,
+            0.583983001953125,
+            0.586836,
+            0.612278,
+            0.515159001953125,
+            0.582364001953125,
+            0.541261001953125,
+            0.603518,
+            0.789003001953125,
+            0.730403,
+            0.600529,
+            0.446567998046875,
+            0.613439998046875,
+            0.674611,
+            0.577504,
+            0.586108,
+            0.635655,
+            0.582928,
+            0.689786,
+            0.680285998046875,
+            0.801916,
+            0.553551,
+            0.485513,
+            0.472821001953125,
+            0.420321998046875,
+            0.458976998046875,
+            0.443749001953125,
+            0.455485,
+            0.435547,
+            0.485606,
+            0.445538998046875,
+            0.576300998046875,
+            0.511453998046875,
+            0.658715998046875,
+            0.678777,
+            0.527021998046875,
+            0.626415,
+            0.576506,
+            0.546536001953125,
+            0.593199,
+            0.629755,
+            0.584912,
+            0.538884,
+            0.712709001953125,
+            0.543441,
+            0.469209998046875,
+            0.420043,
+            0.481446001953125
+          ]
+        },
+        "reconnect_s": {
+          "brltty_restart_s": [
+            1.0228224109996518
+          ],
+          "helper_kill_s": [
+            0.12529359299878706
+          ],
+          "keys_lost_during_event": 1,
+          "unplug_replug_s": [
+            0.42182281400164356
+          ]
+        },
+        "zero_daemon_restarts": true,
+        "zero_lost_speech": true
+      },
+      "status": "PASS"
+    }
+  }
+}

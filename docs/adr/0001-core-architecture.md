@@ -24,6 +24,7 @@
 | 2026-10-12 | **B-2 resolved → ADR-0004** (candidate A: raw-socket drain, lock-free per-app ring). §6.3 rewritten: rule H (hard cap), `SlotBudget` with a flat per-app reserve and preemption (IB-7), resource bounds IB-1…IB-11 and audit invariants AU-1…AU-8 are now architectural invariants. §3.2, §3.3, §5.3, §6.1, §6.2 and §15 updated: one event connection, sharded event connections (arm c) not adopted. |
 | 2026-10-13 | **B-1 SPEC §15 amendments applied** (orchestrator sign-off; `docs/bakeoff/b1-mirror-fill/SPEC.md`). §4.1: I-1 restated — removal is not final for path-unique toolkits, a successful reply to a request issued after the tombstone revives the key (LR-3); AT-SPI `LocalId` is the path hash, no generation. §4.2: `NodeSnapshot` gains `have` and `confirmed_seq`; `PropMask::PARENT`. §4.4: `Fetching` leaves the published snapshot (in-flight table of the fill driver), `Stale` carries a mask, ordering rules LR-1…LR-4 and the app-wide stale epoch; transition table rewritten, semantics otherwise unchanged. §5.1: `BackendOp::{ChildSnapshots, Ancestry, CacheDump}`, `SnapshotBatch.truncated`, `BackendError::Unresolved`. §8.1: every cache-served presentation is tagged `may_refine` and revalidated once (RV-1). Cache-signal mapping rows: ADR-0004 §2 D-7. |
 | 2026-10-16 | **B-5 resolved: `--topology=auto` is the default** (judge verdict conditions applied, §15.1). `auto` = `lanes-rt` only after a real rtkit grant on a machine with more than 4 CPUs and at least 4 fast CPUs besides CPU 0, else `single`. Lane priorities 12-15 and the per-thread duty watchdog are documented in §15.1. | docs/reports/b5-judgement.md |
+| 2026-12-21 | Cross-reference: ADR-0009 §6.6 amends braille B1 latency — braille may render accepted focus/caret visual state before the speech `STORM_HOLD`/`HOLD` timers, with its own 2 ms latest-wins coalescing; this speech focus state machine, epoch advance and E-2 cancellation are unchanged. | docs/adr/0009-braille.md §6.6 |
 
 ## 1. Context
 
@@ -631,6 +632,8 @@ enum FocusState {
 | any | focus app goes `Hung` | unchanged | speak "not responding" once per Hung episode |
 
 δ is 0 ms by default and 30 ms for roles known to flap (menu, menu item, popover); extensions can tune it (M-6). The epoch also advances on every mode change and explicit navigation.
+
+Braille visual output is not part of this speech focus settling state machine: ADR-0009 §6.6 (amended 2026-12-21) lets the Reader render the newest accepted cached focus or held caret offset immediately under braille's own latest-wins coalescing, while δ/`STORM_HOLD`/caret `HOLD`, epoch advance and E-2 stale-speech cancellation remain unchanged.
 
 ### 7.2 Mode
 

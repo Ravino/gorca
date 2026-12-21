@@ -1,0 +1,652 @@
+{
+  "analysis": {
+    "duplicate_recv_events": {
+      "max": 1.0,
+      "mean": 1.0,
+      "min": 1.0,
+      "n": 8,
+      "p50": 1.0,
+      "p95": 1.0,
+      "p99": 1.0
+    },
+    "extra": {
+      "effect_to_brailleout_push": {
+        "max": 0.0002,
+        "mean": 0.0001,
+        "min": 0.0,
+        "n": 8,
+        "p50": 0.0001,
+        "p95": 0.0002,
+        "p99": 0.0002
+      },
+      "helper_write_to_vr_dots": {
+        "max": 1.2191,
+        "mean": 0.4311,
+        "min": 0.2534,
+        "n": 8,
+        "p50": 0.3315,
+        "p95": 0.9226,
+        "p99": 1.1598
+      },
+      "reader_commit_to_effect": {
+        "max": 0.0199,
+        "mean": 0.0151,
+        "min": 0.0079,
+        "n": 8,
+        "p50": 0.0167,
+        "p95": 0.0195,
+        "p99": 0.0198
+      },
+      "reader_handled_after_commit": {
+        "max": 0.0079,
+        "mean": 0.0056,
+        "min": 0.0015,
+        "n": 8,
+        "p50": 0.0063,
+        "p95": 0.0078,
+        "p99": 0.0079
+      }
+    },
+    "missing_reasons": {},
+    "n_matched": 8,
+    "n_samples": 8,
+    "raw": {
+      "duplicate_recv_events": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "extra_ms": {
+        "effect_to_brailleout_push": [
+          0.000103,
+          0.000244,
+          0.000161,
+          4.8e-05,
+          4.5e-05,
+          0.000125,
+          7e-05,
+          0.000101
+        ],
+        "helper_write_to_vr_dots": [
+          0.329576,
+          0.282063,
+          0.367511,
+          0.253427,
+          1.219106,
+          0.333377,
+          0.371819,
+          0.292162
+        ],
+        "reader_commit_to_effect": [
+          0.019899,
+          0.014919,
+          0.007898,
+          0.01211,
+          0.009836,
+          0.018686,
+          0.018446,
+          0.018743
+        ],
+        "reader_handled_after_commit": [
+          0.007147,
+          0.005445,
+          0.001504,
+          0.004723,
+          0.002956,
+          0.007256,
+          0.00789,
+          0.007667
+        ]
+      },
+      "matched": [
+        {
+          "app_route": 0.259196,
+          "brailleout_push": 6.378027,
+          "commit": 6.358025,
+          "dbus_recv": 0.213562,
+          "driver_pickup": 6.42302,
+          "duplicate_recv_events": 1,
+          "effect": 6.377924,
+          "i": 0,
+          "pipe_write_done": 6.445946,
+          "present_id": 27,
+          "r_stage": "R_CARET",
+          "reader_recv": 0.269866,
+          "reprocess": 6.322202,
+          "send_start": 6.430058,
+          "shown_ack": 6.657946,
+          "timers": 1,
+          "vr_dots": 6.775522
+        },
+        {
+          "app_route": 0.230019,
+          "brailleout_push": 6.379823,
+          "commit": 6.36466,
+          "dbus_recv": 0.180562,
+          "driver_pickup": 6.421478,
+          "duplicate_recv_events": 1,
+          "effect": 6.379579,
+          "i": 1,
+          "pipe_write_done": 6.442885,
+          "present_id": 29,
+          "r_stage": "R_CARET",
+          "reader_recv": 0.241533,
+          "reprocess": 6.337914,
+          "send_start": 6.427024,
+          "shown_ack": 6.583511,
+          "timers": 1,
+          "vr_dots": 6.724948
+        },
+        {
+          "app_route": 0.194111,
+          "brailleout_push": 6.785272,
+          "commit": 6.777213,
+          "dbus_recv": 0.15263,
+          "driver_pickup": 6.809491,
+          "duplicate_recv_events": 1,
+          "effect": 6.785111,
+          "i": 2,
+          "pipe_write_done": 6.832426,
+          "present_id": 31,
+          "r_stage": "R_CARET",
+          "reader_recv": 0.202753,
+          "reprocess": 6.759964,
+          "send_start": 6.814218,
+          "shown_ack": 7.000932,
+          "timers": 1,
+          "vr_dots": 7.199937
+        },
+        {
+          "app_route": 0.154363,
+          "brailleout_push": 6.276911,
+          "commit": 6.264753,
+          "dbus_recv": 0.123747,
+          "driver_pickup": 6.310813,
+          "duplicate_recv_events": 1,
+          "effect": 6.276863,
+          "i": 3,
+          "pipe_write_done": 6.329111,
+          "present_id": 33,
+          "r_stage": "R_CARET",
+          "reader_recv": 0.160338,
+          "reprocess": 6.241675,
+          "send_start": 6.314819,
+          "shown_ack": 6.444113,
+          "timers": 1,
+          "vr_dots": 6.582538
+        },
+        {
+          "app_route": 0.247736,
+          "brailleout_push": 6.36253,
+          "commit": 6.352649,
+          "dbus_recv": 0.189905,
+          "driver_pickup": 6.39248,
+          "duplicate_recv_events": 1,
+          "effect": 6.362485,
+          "i": 4,
+          "pipe_write_done": 6.409018,
+          "present_id": 35,
+          "r_stage": "R_CARET",
+          "reader_recv": 0.25859,
+          "reprocess": 6.338482,
+          "send_start": 6.397184,
+          "shown_ack": 6.618217,
+          "timers": 1,
+          "vr_dots": 7.628124
+        },
+        {
+          "app_route": 0.326824,
+          "brailleout_push": 6.516022,
+          "commit": 6.497211,
+          "dbus_recv": 0.27323,
+          "driver_pickup": 6.550627,
+          "duplicate_recv_events": 1,
+          "effect": 6.515897,
+          "i": 5,
+          "pipe_write_done": 6.571461,
+          "present_id": 37,
+          "r_stage": "R_CARET",
+          "reader_recv": 0.34962,
+          "reprocess": 6.457914,
+          "send_start": 6.555663,
+          "shown_ack": 6.789778,
+          "timers": 1,
+          "vr_dots": 6.904838
+        },
+        {
+          "app_route": 0.347222,
+          "brailleout_push": 6.536802,
+          "commit": 6.518286,
+          "dbus_recv": 0.264521,
+          "driver_pickup": 6.568907,
+          "duplicate_recv_events": 1,
+          "effect": 6.536732,
+          "i": 6,
+          "pipe_write_done": 6.589864,
+          "present_id": 39,
+          "r_stage": "R_CARET",
+          "reader_recv": 0.373453,
+          "reprocess": 6.483726,
+          "send_start": 6.573995,
+          "shown_ack": 6.750016,
+          "timers": 1,
+          "vr_dots": 6.961683
+        },
+        {
+          "app_route": 0.279088,
+          "brailleout_push": 5.533589,
+          "commit": 5.514745,
+          "dbus_recv": 0.227096,
+          "driver_pickup": 5.570999,
+          "duplicate_recv_events": 1,
+          "effect": 5.533488,
+          "i": 7,
+          "pipe_write_done": 5.58724,
+          "present_id": 41,
+          "r_stage": "R_CARET",
+          "reader_recv": 0.30378,
+          "reprocess": 5.471161,
+          "send_start": 5.574751,
+          "shown_ack": 5.692049,
+          "timers": 1,
+          "vr_dots": 5.879402
+        }
+      ],
+      "stage_ms": {
+        "app_route_to_reader_recv": [
+          0.01067,
+          0.011514,
+          0.008642,
+          0.005975,
+          0.010854,
+          0.022796,
+          0.026231,
+          0.024692
+        ],
+        "brailleout_push_to_driver_pickup": [
+          0.044993,
+          0.041655,
+          0.024219,
+          0.033902,
+          0.02995,
+          0.034605,
+          0.032105,
+          0.03741
+        ],
+        "dbus_recv_to_app_route": [
+          0.045634,
+          0.049457,
+          0.041481,
+          0.030616,
+          0.057831,
+          0.053594,
+          0.082701,
+          0.051992
+        ],
+        "driver_pickup_to_show_send_start": [
+          0.007038,
+          0.005546,
+          0.004727,
+          0.004006,
+          0.004704,
+          0.005036,
+          0.005088,
+          0.003752
+        ],
+        "helper_show_to_shown_ack_received": [
+          0.212,
+          0.140626,
+          0.168506,
+          0.115002,
+          0.209199,
+          0.218317,
+          0.160152,
+          0.104809
+        ],
+        "presentation_commit_to_brailleout_push": [
+          0.020002,
+          0.015163,
+          0.008059,
+          0.012158,
+          0.009881,
+          0.018811,
+          0.018516,
+          0.018844
+        ],
+        "reader_hold_to_reprocess": [
+          6.052336,
+          6.096381,
+          6.557211,
+          6.081337,
+          6.079892,
+          6.108294,
+          6.110273,
+          5.167381
+        ],
+        "reader_to_presentation_commit": [
+          0.035823,
+          0.026746,
+          0.017249,
+          0.023078,
+          0.014167,
+          0.039297,
+          0.03456,
+          0.043584
+        ],
+        "show_encode_and_pipe_write": [
+          0.015888,
+          0.015861,
+          0.018208,
+          0.014292,
+          0.011834,
+          0.015798,
+          0.015869,
+          0.012489
+        ],
+        "shown_ack_to_vr_dots": [
+          0.117576,
+          0.141437,
+          0.199005,
+          0.138425,
+          1.009907,
+          0.11506,
+          0.211667,
+          0.187353
+        ],
+        "stimulus_to_dbus_recv": [
+          0.213562,
+          0.180562,
+          0.15263,
+          0.123747,
+          0.189905,
+          0.27323,
+          0.264521,
+          0.227096
+        ]
+      },
+      "timers_per_sample": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "total_ms": [
+        6.775522,
+        6.724948,
+        7.199937,
+        6.582538,
+        7.628124,
+        6.904838,
+        6.961683,
+        5.879402
+      ]
+    },
+    "stage_order": [
+      "stimulus_to_dbus_recv",
+      "dbus_recv_to_app_route",
+      "app_route_to_reader_recv",
+      "reader_hold_to_reprocess",
+      "reader_to_presentation_commit",
+      "presentation_commit_to_brailleout_push",
+      "brailleout_push_to_driver_pickup",
+      "driver_pickup_to_show_send_start",
+      "show_encode_and_pipe_write",
+      "helper_show_to_shown_ack_received",
+      "shown_ack_to_vr_dots"
+    ],
+    "stages": {
+      "app_route_to_reader_recv": {
+        "description": "Reader inbox wait (app route -> Reader receive)",
+        "summary": {
+          "max": 0.0262,
+          "mean": 0.0152,
+          "min": 0.006,
+          "n": 8,
+          "p50": 0.0112,
+          "p95": 0.0257,
+          "p99": 0.0261
+        }
+      },
+      "brailleout_push_to_driver_pickup": {
+        "description": "BrailleService mailbox -> driver pickup",
+        "summary": {
+          "max": 0.045,
+          "mean": 0.0349,
+          "min": 0.0242,
+          "n": 8,
+          "p50": 0.0343,
+          "p95": 0.0438,
+          "p99": 0.0448
+        }
+      },
+      "dbus_recv_to_app_route": {
+        "description": "drain -> app actor routes to Reader",
+        "summary": {
+          "max": 0.0827,
+          "mean": 0.0517,
+          "min": 0.0306,
+          "n": 8,
+          "p50": 0.0507,
+          "p95": 0.074,
+          "p99": 0.081
+        }
+      },
+      "driver_pickup_to_show_send_start": {
+        "description": "driver handle_show -> send_show encode start",
+        "summary": {
+          "max": 0.007,
+          "mean": 0.005,
+          "min": 0.0038,
+          "n": 8,
+          "p50": 0.0049,
+          "p95": 0.0065,
+          "p99": 0.0069
+        }
+      },
+      "helper_show_to_shown_ack_received": {
+        "description": "helper Show -> daemon receives Shown ack",
+        "summary": {
+          "max": 0.2183,
+          "mean": 0.1661,
+          "min": 0.1048,
+          "n": 8,
+          "p50": 0.1643,
+          "p95": 0.2161,
+          "p99": 0.2179
+        }
+      },
+      "presentation_commit_to_brailleout_push": {
+        "description": "commit -> BrailleService mailbox push",
+        "summary": {
+          "max": 0.02,
+          "mean": 0.0152,
+          "min": 0.0081,
+          "n": 8,
+          "p50": 0.0168,
+          "p95": 0.0196,
+          "p99": 0.0199
+        }
+      },
+      "reader_hold_to_reprocess": {
+        "description": "Reader settle/coalesce hold (receive -> timer/reprocess)",
+        "summary": {
+          "max": 6.5572,
+          "mean": 6.0316,
+          "min": 5.1674,
+          "n": 8,
+          "p50": 6.0889,
+          "p95": 6.4008,
+          "p99": 6.5259
+        }
+      },
+      "reader_to_presentation_commit": {
+        "description": "Reader handling/presentation build (reprocess -> commit)",
+        "summary": {
+          "max": 0.0436,
+          "mean": 0.0293,
+          "min": 0.0142,
+          "n": 8,
+          "p50": 0.0307,
+          "p95": 0.0421,
+          "p99": 0.0433
+        }
+      },
+      "show_encode_and_pipe_write": {
+        "description": "Show encode + helper stdin write",
+        "summary": {
+          "max": 0.0182,
+          "mean": 0.015,
+          "min": 0.0118,
+          "n": 8,
+          "p50": 0.0158,
+          "p95": 0.0174,
+          "p99": 0.018
+        }
+      },
+      "shown_ack_to_vr_dots": {
+        "description": "Shown ack receipt -> brltty/vr frame timestamp",
+        "summary": {
+          "max": 1.0099,
+          "mean": 0.2651,
+          "min": 0.1151,
+          "n": 8,
+          "p50": 0.1644,
+          "p95": 0.7305,
+          "p99": 0.954
+        }
+      },
+      "stimulus_to_dbus_recv": {
+        "description": "stimulus emit -> drain receives event",
+        "summary": {
+          "max": 0.2732,
+          "mean": 0.2032,
+          "min": 0.1237,
+          "n": 8,
+          "p50": 0.2017,
+          "p95": 0.2702,
+          "p99": 0.2726
+        }
+      }
+    },
+    "timers_per_sample": {
+      "max": 1.0,
+      "mean": 1.0,
+      "min": 1.0,
+      "n": 8,
+      "p50": 1.0,
+      "p95": 1.0,
+      "p99": 1.0
+    },
+    "total_stimulus_to_vr_ms": {
+      "max": 7.6281,
+      "mean": 6.8321,
+      "min": 5.8794,
+      "n": 8,
+      "p50": 6.8402,
+      "p95": 7.4783,
+      "p99": 7.5982
+    }
+  },
+  "environment": {
+    "binary": "<repo>/target/release/gorca",
+    "cargo_profile": "release",
+    "git_head": "5f6197603163ba45a4f76c9773f1df39e91494d2",
+    "git_status_short": " M .github/workflows/ci.yml\n M .gitlab-ci.yml\n M Cargo.lock\n M Cargo.toml\n M crates/gorca-braille-brlapi/Cargo.toml\n M crates/gorca-braille-brlapi/src/lib.rs\n M crates/gorca-config/Cargo.toml\n M crates/gorca-config/src/control.rs\n M crates/gorca-config/src/keymap.rs\n M crates/gorca-config/src/lib.rs\n M crates/gorca-config/src/load.rs\n M crates/gorca-config/src/patch.rs\n M crates/gorca-config/src/presets.rs\n M crates/gorca-config/src/save.rs\n M crates/gorca-config/src/settings.rs\n M crates/gorca-config/tests/control_plans.rs\n M crates/gorca-config/tests/migration.rs\n M crates/gorca-core/Cargo.toml\n M crates/gorca-core/src/app_actor.rs\n M crates/gorca-core/src/browse/commands.rs\n M crates/gorca-core/src/browse/tests.rs\n M crates/gorca-core/src/browse/tests/vaction_tests.rs\n M crates/gorca-core/src/chooser/present.rs\n M crates/gorca-core/src/chooser/reader.rs\n M crates/gorca-core/src/chooser/s6.rs\n M crates/gorca-core/src/chooser/sources/commands.rs\n M crates/gorca-core/src/commands/compile.rs\n M crates/gorca-core/src/commands/handlers.rs\n M crates/gorca-core/src/commands/keys.rs\n M crates/gorca-core/src/commands/spec.rs\n M crates/gorca-core/src/commands/table.rs\n M crates/gorca-core/src/commands/tests.rs\n M crates/gorca-core/src/commands/tests/chooser_prompt.rs\n M crates/gorca-core/src/commands/tests/cues.rs\n M crates/gorca-core/src/commands/tests/quick.rs\n M crates/gorca-core/src/doc_actor/mod.rs\n M crates/gorca-core/src/doc_actor/tests.rs\n M crates/gorca-core/src/doc_actor/translate.rs\n M crates/gorca-core/src/lib.rs\n M crates/gorca-core/src/present/flow.rs\n M crates/gorca-core/src/present/mod.rs\n M crates/gorca-core/src/present/node.rs\n M crates/gorca-core/src/present/notification.rs\n M crates/gorca-core/src/quick.rs\n M crates/gorca-core/src/reader.rs\n M crates/gorca-core/src/review/commands.rs\n M crates/gorca-core/src/review/document.rs\n M crates/gorca-core/src/review/tests.rs\n M crates/gorca-core/src/runtime.rs\n M crates/gorca-core/src/statemodel/world_tests.rs\n M crates/gorca-core/src/text/caret.rs\n M crates/gorca-core/src/text/mod.rs\n M crates/gorca-core/src/vact.rs\n M crates/gorca-daemon/Cargo.toml\n M crates/gorca-daemon/src/cli.rs\n M crates/gorca-daemon/src/config_task.rs\n M crates/gorca-daemon/src/input.rs\n M crates/gorca-daemon/src/input_file.rs\n M crates/gorca-daemon/src/lib.rs\n M crates/gorca-daemon/src/wire.rs\n M crates/gorca-daemon/tests/plugin_runtime.rs\n M crates/gorca-dbus/src/drain/raw.rs\n M crates/gorca-i18n/build.rs\n M crates/gorca-i18n/catalog/en/commands.msg\n M crates/gorca-i18n/catalog/en/notices.msg\n M crates/gorca-i18n/catalog/en/settings.msg\n M crates/gorca-i18n/catalog/ru/commands.msg\n M crates/gorca-i18n/catalog/ru/notices.msg\n M crates/gorca-i18n/catalog/ru/settings.msg\n M crates/gorca-i18n/src/catalog.rs\n M crates/gorca-input-api/Cargo.toml\n M crates/gorca-input-api/src/event.rs\n M crates/gorca-input-api/src/keymap.rs\n M crates/gorca-input-api/src/lane.rs\n M crates/gorca-input-api/src/lib.rs\n M crates/gorca-output-api/Cargo.toml\n M crates/gorca-output-api/src/braille.rs\n M crates/gorca-output-api/src/lib.rs\n M crates/gorca-present/Cargo.toml\n M crates/gorca-present/src/lib.rs\n M docs/config-reference.md\n M docs/decisions.md\n M docs/release/gitlab-ci.md\n M docs/release/portable.md\n M plugins/pins.txt\n M plugins/telegram-web/manifest.toml\n M tools/install-dev.sh\n M tools/release/build-bundle.sh\n M tools/release/build-portable.sh\n M tools/release/ci-env.sh\n M tools/release/pre-publish-audit.sh\n M xtask/src/deps.rs\n M xtask/src/legacyrule.rs\n M xtask/strings.allow\n?? crates/gorca-braille-brlapi/src/bin/\n?? crates/gorca-braille-brlapi/src/client.rs\n?? crates/gorca-braille-brlapi/src/helper/\n?? crates/gorca-braille-brlapi/src/service.rs\n?? crates/gorca-braille-brlapi/src/watchdog.rs\n?? crates/gorca-braille-brlapi/tests/\n?? crates/gorca-braille/\n?? crates/gorca-config/presets/braille.toml\n?? crates/gorca-core/src/present/braille.rs\n?? crates/gorca-i18n/catalog/en/braille.msg\n?? crates/gorca-i18n/catalog/ru/braille.msg\n?? crates/gorca-input-api/src/braille.rs\n?? crates/gorca-present/src/braille.rs\n?? docs/adr/0009-braille.md\n?? docs/plan/checklists/braille.md\n?? docs/reports/2026-12-21-architect-block040-braille.md\n?? docs/reports/2026-12-21-perf-engineer-block040-b3-results/\n?? docs/reports/2026-12-21-perf-engineer-block040-b3.md\n?? docs/reports/2026-12-21-release-engineer-publish-v0.3.2.md\n?? docs/reports/2026-12-21-reviewer-block040.md\n?? docs/reports/2026-12-21-wasm-engineer-telegram-web-diagnosis.md\n?? docs/user-guide/braille.md\n?? tests/harness/braille/",
+    "gorca_braille_helper": null,
+    "governors": {
+      "cpu0": "powersave",
+      "cpu8": "powersave"
+    },
+    "helper_binary": "<repo>/target/release/gorca-braille-helper",
+    "instrumentation": "temporary gorca-rt::stage marks enabled by GORCA_B1_TRACE=1; sources restored after this pass",
+    "kernel": "7.3.4+deb13-amd64",
+    "loadavg": [
+      1.72900390625,
+      2.08984375,
+      2.32275390625
+    ],
+    "mem": "MemTotal:       32343376 kB\nMemFree:         5445652 kB\nMemAvailable:   24897252 kB\nBuffers:              16 kB\nCached:         18833316 kB\nSwapCached:         2760 kB\nActive:          8059088 kB\nInactive:       13379932 kB\nActive(anon):    1918684 kB\nInactive(anon):   999220 kB\nActive(file):    6140404 kB\nInactive(file): 12380712 kB\nUnevictable:      339088 kB\nMlocked:           10292 kB\nSwapTotal:      24257276 kB\nSwapFree:       22531760 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:             30404 kB\nWriteback:             0 kB\nAnonPages:       2938092 kB\nMapped:           872904 kB\nShmem:            649080 kB\nKReclaimable:    1398388 kB\nSlab:            1829340 kB\nSReclaimable:    1194548 kB\nSUnreclaim:       634792 kB\nKernelStack:       26512 kB\nPageTables:        77140 kB\nSecPageTables:      6460 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:    40428964 kB\nCommitted_AS:   14392356 kB\nVmallocTotal:   34359738367 kB\nVmallocUsed:      228464 kB\nVmallocChunk:          0 kB\nPercpu:            19008 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:    561152 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:         0 kB\nFilePmdMapped:         0 kB\nCmaTotal:              0 kB\nCmaFree:               0 kB\nUnaccepted:            0 kB\nBalloon:               0 kB\nGPUActive:       1688748 kB\nGPUReclaim:         3260 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\nDirectMap4k:     8363776 kB\nDirectMap2M:    24664064 kB\nDirectMap1G:     2097152 kB",
+    "nproc": 16,
+    "pressure_cpu": "some avg10=0.44 avg60=0.16 avg300=0.18 total=114146086\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+    "pressure_memory": "some avg10=0.00 avg60=0.00 avg300=0.02 total=12315720\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=9107270",
+    "quiet_host_note": "bench/b1/quiet-host.sh is not present in this checkout; measurements were taken on the shared host with the live desktop running (conditions recorded above: loadavg, governors, pressure).",
+    "quiet_host_script": null,
+    "time": "2026-12-21T19:14:51+0300",
+    "uname": {
+      "machine": "x86_64",
+      "node": "debian",
+      "processor": "",
+      "release": "7.3.4+deb13-amd64",
+      "system": "Linux",
+      "version": "#1 SMP PREEMPT_DYNAMIC Debian 7.3.4-1~bpo13+1 (2026-11-15)"
+    }
+  },
+  "kind": "caret",
+  "label": "smoke-b1-decomp",
+  "raw_samples": [
+    {
+      "i": 0,
+      "offset": 1,
+      "t_emit_ns": 19278566887679,
+      "t_frame_ns": 19278573663201
+    },
+    {
+      "i": 1,
+      "offset": 2,
+      "t_emit_ns": 19278573902142,
+      "t_frame_ns": 19278580627090
+    },
+    {
+      "i": 2,
+      "offset": 3,
+      "t_emit_ns": 19278580903306,
+      "t_frame_ns": 19278588103243
+    },
+    {
+      "i": 3,
+      "offset": 4,
+      "t_emit_ns": 19278588407962,
+      "t_frame_ns": 19278594990500
+    },
+    {
+      "i": 4,
+      "offset": 5,
+      "t_emit_ns": 19278595167615,
+      "t_frame_ns": 19278602795739
+    },
+    {
+      "i": 5,
+      "offset": 6,
+      "t_emit_ns": 19278603117124,
+      "t_frame_ns": 19278610021962
+    },
+    {
+      "i": 6,
+      "offset": 7,
+      "t_emit_ns": 19278610353973,
+      "t_frame_ns": 19278617315656
+    },
+    {
+      "i": 7,
+      "offset": 8,
+      "t_emit_ns": 19278617608184,
+      "t_frame_ns": 19278623487586
+    }
+  ],
+  "raw_trace_path": "<repo>/docs/reports/2026-12-21-perf-engineer-block040-b3-results/b1-decomposition-caret-trace-smoke-b1-decomp-20261221T191453.tsv",
+  "raw_trace_records": 458,
+  "scenario": {
+    "iterations_requested": 8,
+    "mismatch": 0,
+    "missing": 0
+  }
+}

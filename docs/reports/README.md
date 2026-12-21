@@ -108,10 +108,15 @@ tests. The final S-17 run did not commit its key.
 | [2026-12-20-test-engineer-m15a-s6.md](2026-12-20-test-engineer-m15a-s6.md) | M15a S-6 acceptance: chooser/prompt performance, safety and tests (results in `2026-12-20-test-engineer-m15a-s6-results/`) |
 | [2026-12-20-wasm-engineer-adr0029-synthetic-nodes.md](2026-12-20-wasm-engineer-adr0029-synthetic-nodes.md) | ADR-0029 synthetic nodes: implementation report |
 | [2026-12-20-wasm-engineer-vactions-review-fixes.md](2026-12-20-wasm-engineer-vactions-review-fixes.md) | Block 6 virtual-actions review fixes (ADR-0028) |
+| [2026-12-21-architect-block040-braille.md](2026-12-21-architect-block040-braille.md) | Block 0.4.0 Braille (M10): design notes, platform verification log and slice hand-off |
 | [2026-12-21-lpe-block020-shell-vte-terminal-fixes.md](2026-12-21-lpe-block020-shell-vte-terminal-fixes.md) | Block 0.2.0 Shell/VTE R4 rows and terminal fail-closed/caret/copy fixes, Qt5/Electron triage (results in `2026-12-21-lpe-block020-results/`) |
 | [2026-12-21-lpe-m15-s9b.md](2026-12-21-lpe-m15-s9b.md) | M15 S-9b: daemon clipboard sink and helper v4 wiring (results in `2026-12-21-lpe-m15-s9b-results/`) |
 | [2026-12-21-lpe-m21-s15.md](2026-12-21-lpe-m21-s15.md) | M21 S-15: pointer integration per review kind and source (results in `2026-12-21-lpe-m21-s15-results/`) |
 | [2026-12-21-lpe-m21-s17-helper-fixes.md](2026-12-21-lpe-m21-s17-helper-fixes.md) | M21 S-17 helper-path fixes (AT-SPI identity retry, pointer surface discovery, browser R4 triage, extension upgrade note; results in `2026-12-21-lpe-m21-s17-results/`) |
+| [2026-12-21-perf-engineer-block040-b3.md](2026-12-21-perf-engineer-block040-b3.md) | Block 0.4.0 Braille B1–B3 measurements (runs #1–#3 retained; final run #3 B1 focus p99 3.83 ms, caret 4.08 ms, B2 0.733 ms, B3 Δp99 −0.280 ms, reconnect ≤1.025 s, harness 14/14; raw JSONs in `2026-12-21-perf-engineer-block040-b3-results/`) |
+| [2026-12-21-perf-engineer-block040-b3-results/](2026-12-21-perf-engineer-block040-b3-results/) | Raw data and logs for the Braille B1–B3 measurements (official run #1, §6.6 rerun #2, final run #3, failing/baseline smoke captures, B1 decomposition traces, functional harness JSONs). |
+| [2026-12-21-release-engineer-publish-v0.3.2.md](2026-12-21-release-engineer-publish-v0.3.2.md) | Publish gorca v0.3.2 (public history, assets, checksums, CI) |
+| [2026-12-21-reviewer-block040.md](2026-12-21-reviewer-block040.md) | Reviewer: Block 0.4.0 Braille and B1 §6.6 amendment (must-fix rounds, re-checks, residual R-1) |
 | [2026-12-21-reviewer-block7.md](2026-12-21-reviewer-block7.md) | Reviewer: Block 7 adversarial review (`b075f934`) |
 | [2026-12-21-reviewer-block8.md](2026-12-21-reviewer-block8.md) | Reviewer: Block 8 (`d013332b` M15 find/elements/clipboard, `5f8ceb23` M23-0 fact runtime) |
 | [2026-12-21-reviewer-block8-r2.md](2026-12-21-reviewer-block8-r2.md) | Reviewer: Block 8 round 2 re-review |
@@ -152,6 +157,7 @@ tests. The final S-17 run did not commit its key.
 | [2026-12-21-test-engineer-r10-recheck-results/](2026-12-21-test-engineer-r10-recheck-results/) | Raw data and logs for the R10 recheck (R4 gtk4/firefox/chromium, helper world, Gecko probe, release test/build logs). |
 | [2026-12-21-test-engineer-parity-harness-move.md](2026-12-21-test-engineer-parity-harness-move.md) | M21 parity harness move (`bench/parity` → `tests/parity`) |
 | [2026-12-21-wasm-engineer-m23-0-fact-runtime.md](2026-12-21-wasm-engineer-m23-0-fact-runtime.md) | M23-0 fact runtime (ADR-0024) implementation report |
+| [2026-12-21-wasm-engineer-telegram-web-diagnosis.md](2026-12-21-wasm-engineer-telegram-web-diagnosis.md) | Telegram Web plugin not loading after a clean install: `[plugins] enabled` fresh-profile gate diagnosis |
 | [2026-12-21-wasm-engineer-m23-0-review-fixes.md](2026-12-21-wasm-engineer-m23-0-review-fixes.md) | M23-0 fact runtime: Block 8 review fixes (reattach grace, ordering, keyed hash, grant validation) |
 | [2026-12-21-wasm-engineer-m23-0-r2-fixes.md](2026-12-21-wasm-engineer-m23-0-r2-fixes.md) | M23-0 fact runtime: Block 8 re-review fixes (wide quarantine per identity, bounded tombstones) |
 | [2026-12-21-wasm-engineer-m23-0-r3-tombstone.md](2026-12-21-wasm-engineer-m23-0-r3-tombstone.md) | M23-0 fact runtime: R3-4 tombstone heap on revive-only cycles |

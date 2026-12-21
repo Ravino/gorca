@@ -17,15 +17,16 @@ file; the release job is manual and only exists on tag pipelines.
 | check | `gates` | `cargo run -p xtask -- deps`, `strings`, `legacy` | ADR-0001 dependency, env, entry, strings, legacy, hostfeature and secret rules |
 | check | `test` | `cargo test --workspace --locked`, then `git diff --exit-code -- plugins/pins.txt` | workspace tests only; private-session tests are `#[ignore]`d |
 | check | `hygiene:audit` | `tools/release/pre-publish-audit.sh --quiet --no-gates` | automatic on tags, manual on branches |
-| build | `build` | `tools/release/build-bundle.sh --build-only build-out` | needs all four check jobs; uploads `build-out/` |
-| package | `package` | `tools/release/build-bundle.sh --no-build ... --out dist` | needs `build`; uploads `dist/` and a dotenv report (`bundle.env` + `PACKAGE_JOB_ID`) |
+| build | `build` | `tools/release/build-bundle.sh --build-only build-out` | needs all four check jobs; uploads `build-out/` (portable static-musl `gorca`, `gorca.portable.env`, host-glibc `gorca-braille-helper`, extensions, plugins) |
+| package | `package` | `tools/release/build-bundle.sh --no-build ... --out dist` | needs `build`; picks up the sibling `gorca-braille-helper` automatically; uploads `dist/` and a dotenv report (`bundle.env` + `PACKAGE_JOB_ID`) |
 | release | `release` | verifies the checksum, runs the audit, creates a GitLab Release with asset links | manual, only on tags |
 
 `default.before_script` sources `tools/release/ci-env.sh`. It selects the project-local
 `.toolchain/` when present, otherwise the runner's rustup/cargo, points Cargo at the CI cache
 and fails early with an actionable message when a required capability is missing (Rust < 1.99,
 missing rustfmt/clippy/rust-src/wasm32-wasip2 + x86_64-unknown-linux-musl, clang/lld,
-musl-tools, meson/ninja/bison + curl-or-wget, upx-ucl, dbus-daemon, coreutils).
+musl-tools, meson/ninja/bison + curl-or-wget, upx-ucl, `readelf`, an x86_64 host with the
+`x86_64-unknown-linux-gnu` host toolchain for the braille helper, dbus-daemon, coreutils).
 In CI it also unsets `DBUS_SESSION_BUS_ADDRESS`, `AT_SPI_BUS_ADDRESS`, `WAYLAND_DISPLAY`,
 `DISPLAY`, `XDG_RUNTIME_DIR` and `GSETTINGS_BACKEND` so no job can reach a live session.
 
@@ -53,6 +54,11 @@ capabilities works; a Debian 13 host or image matches the development environmen
   `bison` and `curl` (or `wget`) to build static libxkbcommon 1.7.0 from the pinned upstream
   tarball, and `upx` (`upx-ucl`, UPX 4.2.4). `gorca-diag` compiles vendored static zstd, so
   `pkg-config` and `libzstd-dev` are no longer build requirements.
+- **Braille helper build:** the host-glibc `gorca-braille-helper` is compiled natively for
+  `x86_64-unknown-linux-gnu` beside the static-musl daemon. The runner must be x86_64 Linux with
+  a glibc host Rust toolchain; `readelf` (binutils) verifies the helper is a dynamic glibc ELF.
+  The helper `dlopen`s `libbrlapi`/`liblouis` at runtime, so `libbrlapi-dev` and `liblouis-dev`
+  are **not** build dependencies.
 - **Tests:** `dbus-daemon` (Debian package `dbus`). The workspace tests start their own private
   daemon/socket fixtures and never touch a live bus. `dbus-broker` and
   `systemd-socket-activate` are optional; the real-bus fixture skips those cases when absent.
@@ -70,7 +76,7 @@ capabilities works; a Debian 13 host or image matches the development environmen
 Suggested Debian package line (root, on the runner only):
 
 ```sh
-apt-get install --no-install-recommends build-essential clang lld musl-tools upx-ucl \
+apt-get install --no-install-recommends build-essential binutils clang lld musl-tools upx-ucl \
   meson ninja-build bison curl git dbus tar gzip coreutils ca-certificates
 ```
 
@@ -96,22 +102,31 @@ per project is intentionally left to the runner image or a pre-provisioned `.too
 missing tools or artifacts instead of guessing. It supports:
 
 - full build + package (default; uses `--target-dir` or `CARGO_TARGET_DIR` or `target/`),
-- `--build-only DIR` — the CI `build` job: writes `DIR/gorca`, `DIR/extensions/`,
+- `--build-only DIR` — the CI `build` job: writes `DIR/gorca`, `DIR/gorca.portable.env`
+  (portable), `DIR/gorca-braille-helper`, `DIR/extensions/`,
   `DIR/plugins/dist/` and `DIR/plugins/pins.txt`,
-- `--no-build` — package prebuilt `--bin`, `--ext-src`, `--plugins-src` and `--pins`
-  (defaults to `target/release/gorca`, `target/release/extensions`, `plugins/dist`,
-  `plugins/pins.txt`; `--pins` defaults to `pins.txt` beside `--plugins-src`).
+- `--no-build` — package prebuilt `--bin`, `--braille-helper`, `--ext-src`, `--plugins-src` and
+  `--pins` (defaults to `target/release/gorca`, `gorca-braille-helper` beside `--bin`,
+  `target/release/extensions`, `plugins/dist`, `plugins/pins.txt`; `--pins` defaults to
+  `pins.txt` beside `--plugins-src`),
+- `--braille-helper PATH` — prebuilt host-glibc `gorca-braille-helper` (skips the helper build;
+  defaults to the sibling of `--bin`).
 
 Release build flags: the default build calls `tools/release/build-portable.sh`, which builds
 static musl `libxkbcommon.a` 1.7.0 from the pinned source tarball, then
 `cargo build --release --locked --target x86_64-unknown-linux-musl -p gorca-daemon
 --features static-xkbcommon` (`GORCA_XKBCOMMON_LIB_DIR`, `CARGO_PROFILE_RELEASE_DEBUG=0`,
 `CARGO_INCREMENTAL=0`), and packs it with `upx --best --lzma` (use `--no-upx` or `--no-portable`
-to change that); WASM extensions via `cargo run --quiet --locked -p xtask -- build-ext --dest
-DIR`; first-party plugins via `tools/build-plugins.sh <tracked plugin dirs>` before the daemon
-(so the pins compiled into the daemon match the generated packages). Build machine: Debian 13
-x86_64; the shipped binary is static musl with no glibc/shared-library dependencies, including
-statically linked libxkbcommon (see [`portable.md`](portable.md)).
+to change that). It also builds the host-glibc `gorca-braille-helper` natively
+(`cargo build --release --locked -p gorca-braille-brlapi --bin gorca-braille-helper`) and places
+it beside the portable binary (`--braille-helper-out FILE` / `--no-braille-helper` override);
+`build-bundle.sh` always packages the helper into `libexec/gorca/` and verifies it is a dynamic
+glibc ELF, never static musl. WASM extensions via `cargo run --quiet --locked -p xtask --
+build-ext --dest DIR`; first-party plugins via `tools/build-plugins.sh <tracked plugin dirs>`
+before the daemon (so the pins compiled into the daemon match the generated packages). Build
+machine: Debian 13 x86_64; the shipped daemon is static musl with no glibc/shared-library
+dependencies, including statically linked libxkbcommon, while the helper sidecar is host glibc
+(see [`portable.md`](portable.md)).
 
 ### Version
 
@@ -155,6 +170,13 @@ tracked pins.
 - `bin/gorca` — portable static-musl release daemon, UPX-packed by default (`--no-portable` /
   `--no-upx` produce the native/unpacked variants); no glibc, no shared libraries, statically
   linked libxkbcommon 1.7.0 (reads `/usr/share/X11/xkb` at run time);
+- `libexec/gorca/gorca-braille-helper` — host-glibc braille helper sidecar (`cargo build
+  --release -p gorca-braille-brlapi --bin gorca-braille-helper`), dynamic glibc ELF that
+  `dlopen`s `libbrlapi.so.0.8`/`libbrlapi.so.0` and `liblouis.so.20`/`liblouis.so` at runtime.
+  The daemon finds it as `<exe dir>/../libexec/gorca/gorca-braille-helper` (both in the extracted
+  bundle and installed under `PREFIX/libexec/gorca/`), or via `GORCA_BRAILLE_HELPER`. Runtime
+  packages on Debian/Ubuntu are optional: `libbrlapi0.8` (or `brltty`), `liblouis20`,
+  `liblouis-data`; if absent, braille reports `Unavailable` and the rest of gorca keeps working;
 - `lib/gorca/extensions/ext-gnome-shell/`, `ext-vte/` — WASM components, `ext.toml`,
   `i18n/{en,ru}.msg`;
 - `plugins/dist/<id>/` — first-party plugin packages (`manifest.toml`, `plugin.wasm` and
@@ -175,7 +197,10 @@ tracked pins.
 - `MANIFEST.txt` — format, version, target, release profile, commit/commit date, dirty flag,
   built UTC time, rustc/cargo versions, binary version/size/sha256, portability fields
   (`binary_static`, `binary_portable`, `binary_libc`, `binary_upx`, `binary_upx_args`,
-  `binary_unpacked_size`, `binary_unpacked_sha256`), extension and plugin digest/size
+  `binary_unpacked_size`, `binary_unpacked_sha256`), braille helper fields
+  (`braille_helper_path`, `braille_helper_size`, `braille_helper_sha256`,
+  `braille_helper_libc=glibc`, `braille_helper_static=no`,
+  `braille_helper_runtime_libs`), extension and plugin digest/size
   summaries, sound count, install path;
 - `SHA256SUMS` — SHA-256 of every bundle file except itself (verify with
   `cd gorca-*-linux-x86_64 && sha256sum -c SHA256SUMS`).
@@ -193,8 +218,10 @@ commit time, `gzip -n`).
 `build-bundle.sh` fails if the staged bundle contains any forbidden path (agent directories,
 `.toolchain`, `.envrc`, `.config`, `gorca.err`, `.git`, caches, key files, private add-on
 names/paths), symlinks or non-regular files, or if the pre-publish audit or installer dry-run
-fails. Private local-only add-ons under `plugins/` are refused before any build; they are
-never copied into the bundle or committed to the repository.
+fails. It also verifies the braille helper is present, executable and a host-glibc dynamic ELF
+(not static musl); the pre-publish bundle audit repeats that check. Private local-only add-ons
+under `plugins/` are refused before any build; they are never copied into the bundle or
+committed to the repository.
 
 ## Running locally
 
@@ -209,7 +236,8 @@ tools/release/build-bundle.sh --target-dir /tmp/gorca-release-target \
 
 # Re-package already-built artifacts (quick packaging test / CI package job):
 tools/release/build-bundle.sh --no-build \
-  --bin target/release/gorca --ext-src target/release/extensions \
+  --bin target/release/gorca --braille-helper target/release/gorca-braille-helper \
+  --ext-src target/release/extensions \
   --plugins-src plugins/dist --pins plugins/pins.txt \
   --out dist --version 0.1.0-alpha
 

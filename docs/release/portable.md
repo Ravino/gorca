@@ -2,7 +2,7 @@
 
 Status: implemented 2026-12-20 and shipped in the `v0.1.0` GitHub release bundle; static
 libxkbcommon 1.7.0 and the UPX-compatible identity unit shipped in `v0.1.1` and continue through
-`v0.3.2` (v0.1.0's
+`v0.4.0` (v0.1.0's
 static-musl binary could not dlopen the distribution's glibc `libxkbcommon.so.0`, so
 Russian/other layouts fell back to US-only quick-navigation grabs, and its identity unit set
 `MemoryDenyWriteExecute=yes`, which crashed the UPX-packed helper). Companion documents: [`gitlab-ci.md`](gitlab-ci.md),
@@ -14,6 +14,12 @@ shared-library requirement, so the same file runs on Debian, Ubuntu, Arch, Fedor
 systems without matching the build machine's glibc. Layout-aware quick navigation still reads the
 system XKB data under `/usr/share/X11/xkb` (`xkeyboard-config`, present on GNOME desktops) at run
 time; a machine without that data falls back to the US-only table with one warning.
+
+Beside the daemon the bundle ships a **host-glibc `gorca-braille-helper` sidecar** at
+`libexec/gorca/gorca-braille-helper` (ADR-0009 §3.2/§8.2). The static-musl daemon cannot `dlopen`
+glibc `libbrlapi`/`liblouis`, so the helper is a separate dynamically linked process that loads
+them at runtime; without the helper or its optional libraries, braille reports `Unavailable` and
+everything else keeps working.
 
 ## Portability target (measured)
 
@@ -104,11 +110,16 @@ tools/release/build-bundle.sh --target-dir /tmp/gorca-release-target --out /tmp/
   instead of downloading it; `GORCA_XKBCOMMON_TARBALL` is the environment equivalent.
 - `--no-upx` — leave the static musl binary unpacked.
 - `--keep-unpacked` — also write `FILE.unpacked`.
+- `--braille-helper-out FILE` — output path for the host-glibc `gorca-braille-helper` (default:
+  `gorca-braille-helper` beside `--out`); `--no-braille-helper` skips it.
 
-`build-bundle.sh` builds the portable binary by default and keeps `--no-portable` as the escape
-hatch for the previous native glibc build. `--no-upx` skips packing. `--build-only DIR` writes
-`DIR/gorca` plus `DIR/gorca.portable.env`; the package job's `--no-build --bin build-out/gorca`
-reads that sidecar automatically and records in `MANIFEST.txt`:
+`build-bundle.sh` builds the portable binary and the host-glibc helper by default and keeps
+`--no-portable` as the escape hatch for the previous native glibc build (the helper is still
+included). `--no-upx` skips packing. `--build-only DIR` writes `DIR/gorca` (plus
+`DIR/gorca.portable.env` for portable), `DIR/gorca-braille-helper`, `DIR/extensions/` and
+`DIR/plugins/`; the package job's `--no-build --bin build-out/gorca` reads that sidecar and
+the sibling helper automatically (or pass `--braille-helper PATH` to `build-bundle.sh`) and
+records in `MANIFEST.txt`:
 
 ```text
 binary_static=yes
@@ -118,12 +129,57 @@ binary_upx=4.2.4
 binary_upx_args=--best --lzma
 binary_unpacked_size=46040736
 binary_unpacked_sha256=<sha256>
+braille_helper_path=libexec/gorca/gorca-braille-helper
+braille_helper_size=<bytes>
+braille_helper_sha256=<sha256>
+braille_helper_libc=glibc
+braille_helper_static=no
+braille_helper_runtime_libs=libbrlapi.so.0.8,libbrlapi.so.0,liblouis.so.20,liblouis.so
 ```
 
 Prebuilt binaries without a sidecar are still accepted by `--no-build` for compatibility; static
-and UPX are detected best-effort and libc is reported as `unknown`. The bundle layout is otherwise
-unchanged: `bin/gorca` is the packed static binary, with extensions `@0.5.0`, pinned first-party
-plugins, sounds, settings app, helper extension, units and `install.sh` alongside it.
+and UPX are detected best-effort and libc is reported as `unknown`. The helper must be supplied
+(or found as the sibling of `--bin`). The rest of the bundle layout is unchanged: `bin/gorca` is
+the packed static binary, `libexec/gorca/gorca-braille-helper` is the host-glibc sidecar, with
+extensions `@0.5.0`, pinned first-party plugins, sounds, settings app, helper extension, units
+and `install.sh` alongside it.
+
+## Braille helper sidecar (host glibc)
+
+- **Path contract** (`crates/gorca-daemon/src/wire.rs`): the daemon resolves
+  `GORCA_BRAILLE_HELPER`, then `<exe dir>/gorca-braille-helper`, then
+  `<exe dir>/../libexec/gorca/gorca-braille-helper`. In the bundle the daemon is `bin/gorca`, so
+  `libexec/gorca/gorca-braille-helper` resolves both in place and after installation to
+  `<prefix>/bin/gorca` + `<prefix>/libexec/gorca/gorca-braille-helper`. The dev build uses the
+  sibling `<target dir>/release/gorca-braille-helper`.
+- **Build:** `cargo build --release --locked -p gorca-braille-brlapi --bin gorca-braille-helper`
+  for the host glibc target (`x86_64-unknown-linux-gnu`); never the static musl target. The
+  helper `dlopen`s `libbrlapi.so.0.8` (fallback `libbrlapi.so.0`) and `liblouis.so.20` (fallback
+  `liblouis.so`) at runtime, so `libbrlapi-dev`/`liblouis-dev` are not build dependencies.
+  `build-portable.sh` builds it beside the portable binary by default; `build-bundle.sh` always
+  packages it (and verifies it is a dynamic glibc ELF, not static musl) and `ci-env.sh` checks
+  the host toolchain target, x86_64 host and `readelf`.
+- **Runtime dependencies (optional):** on Debian/Ubuntu `libbrlapi0.8` (or `brltty`),
+  `liblouis20` and `liblouis-data` (tables under `/usr/share/liblouis/tables`). If either library
+  or its ABI is missing, the helper reports `Unavailable`; braille is unavailable and the rest of
+  gorca keeps working.
+- **Portability limit:** the helper is dynamically linked against the build host's glibc (for
+  example `GLIBC_2.39` on Debian 13), so it targets hosts with that glibc or newer; musl-only
+  systems and older-glibc hosts run the static-musl daemon without braille, or build a native
+  helper (`cargo build --release -p gorca-braille-brlapi --bin gorca-braille-helper`) and point
+  `GORCA_BRAILLE_HELPER` at it.
+- **Installer:** `tools/install-dev.sh --system` installs the helper to
+  `PREFIX/libexec/gorca/gorca-braille-helper` (source: `--braille-helper PATH`,
+  `GORCA_BRAILLE_HELPER_BIN`, the sibling of `--bin`, or an automatic host-glibc build from the
+  source tree); the dev layout builds/installs it beside `GORCA_BIN`. `install.sh` passes the
+  bundled helper explicitly. `--verify` checks mode 0755 and that the helper is a dynamic glibc
+  ELF; `--no-braille-helper` skips it. `--uninstall` removes the system-layout helper and its
+  empty `libexec/gorca` directory.
+- **MANIFEST:** `braille_helper_path`, `braille_helper_size`, `braille_helper_sha256`,
+  `braille_helper_libc=glibc`, `braille_helper_static=no`, `braille_helper_runtime_libs`.
+  `SHA256SUMS` covers the helper file like every other bundle file.
+- **Pre-publish audit:** `tools/release/pre-publish-audit.sh --bundle` fails if the helper is
+  missing, not executable, or not a dynamic glibc ELF.
 
 ## UPX
 
@@ -174,6 +230,14 @@ upx -t bin/gorca               # packed: OK (UPX 4.2.4)
 strings bin/gorca | grep -F 'libxkbcommon.so'  # no output: statically linked, no runtime dlopen
 bin/gorca --version            # gorca <commit>
 bin/gorca plugin pins          # compiled-in first-party pin list (also used by installers)
+
+# Host-glibc braille helper sidecar:
+file libexec/gorca/gorca-braille-helper       # ELF 64-bit ... dynamically linked
+readelf -l libexec/gorca/gorca-braille-helper # has INTERP (not static musl)
+readelf -d libexec/gorca/gorca-braille-helper | grep libc.so.6
+ldd libexec/gorca/gorca-braille-helper        # libc.so.6 + libgcc_s.so.1 only (libraries are dlopen'd)
+grep '^braille_helper' MANIFEST.txt
+grep gorca-braille-helper SHA256SUMS
 tools/private-session.sh --no-display --quiet -- bin/gorca ...  # daemon + plugins smoke
 
 # Static xkbcommon + Russian layout:
@@ -185,12 +249,15 @@ GORCA_XKBCOMMON_LIB_DIR=<target-dir>/portable-xkbcommon \
 ## CI
 
 Both GitHub Actions (`.github/workflows/ci.yml`) and GitLab CI (`.gitlab-ci.yml`) install
-`musl-tools`, `upx-ucl`, `meson`, `ninja-build`, `bison` and `curl`, and add the
+`binutils`, `musl-tools`, `upx-ucl`, `meson`, `ninja-build`, `bison` and `curl`, and add the
 `x86_64-unknown-linux-musl` target alongside `wasm32-wasip2`. The build job runs
-`tools/release/build-bundle.sh --build-only build-out`, which now produces the portable
-UPX-packed `gorca` (with statically linked libxkbcommon) and its `gorca.portable.env` sidecar;
-the package job runs `build-bundle.sh --no-build --bin build-out/gorca ...` unchanged and picks
-the sidecar up. `tools/release/ci-env.sh` checks the musl target, musl compiler, meson/ninja/bison,
-curl-or-wget and UPX before jobs start. No `pkg-config` or `libzstd-dev` package is required. The
-libxkbcommon tarball is cached under the target directory (`portable-xkbcommon/`), so a job with a
-warm target cache does not download it again.
+`tools/release/build-bundle.sh --build-only build-out`, which produces the portable UPX-packed
+`gorca` (with statically linked libxkbcommon), its `gorca.portable.env` sidecar and the
+host-glibc `build-out/gorca-braille-helper`; the package job runs
+`build-bundle.sh --no-build --bin build-out/gorca ...` and picks up the sidecar and the sibling
+helper automatically. `tools/release/ci-env.sh` checks the musl target, musl compiler,
+meson/ninja/bison, curl-or-wget, UPX, `readelf`, the x86_64 host and the
+`x86_64-unknown-linux-gnu` host toolchain before jobs start. No `pkg-config`, `libzstd-dev`,
+`libbrlapi-dev` or `liblouis-dev` package is required. The libxkbcommon tarball is cached under
+the target directory (`portable-xkbcommon/`), so a job with a warm target cache does not download
+it again.

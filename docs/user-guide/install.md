@@ -1,10 +1,11 @@
-# Installing gorca (0.3.2)
+# Installing gorca (0.4.0)
 
-The 0.3.2 release distribution is a **plain binary** with a small set of files under `/usr/local`,
-pinned first-party plugin packages under `/usr/lib/gorca/addons`, a settings app, a GNOME Shell
-helper extension and three user units. There is no apt repository and no deep system integration.
-Download the release bundle `gorca-0.3.2-linux-x86_64.tar.gz` and its `.sha256` from
-<https://github.com/Ravino/gorca/releases/tag/v0.3.2>, verify the checksum, extract the tarball and
+The 0.4.0 release distribution is a **plain binary** with a small set of files under `/usr/local`,
+a host-glibc braille helper sidecar under `/usr/local/libexec/gorca/`, pinned first-party plugin
+packages under `/usr/lib/gorca/addons`, a settings app, a GNOME Shell helper extension and three
+user units. There is no apt repository and no deep system integration.
+Download the release bundle `gorca-0.4.0-linux-x86_64.tar.gz` and its `.sha256` from
+<https://github.com/Ravino/gorca/releases/tag/v0.4.0>, verify the checksum, extract the tarball and
 run `./install.sh --system` from the extracted directory (the wrapper forwards to the bundled
 installer). The installer is `tools/install-dev.sh --system`; it supports `--dry-run` and
 `--verify` and can be run with `--prefix DIR` against a scratch directory first (see
@@ -36,6 +37,17 @@ Supervision details, exit codes and the state layout are in
   copying files and prints a clear warning with the exact apt command if one is missing; it
   **does not install packages**. `--verify` treats missing runtime dependencies as a failure.
   The future `.deb` declares them as `Depends`. The installer does not run apt.
+- Optional, braille output: a running BrlAPI server with a display (usually `brltty` with your
+  display's driver) and the runtime libraries `libbrlapi0.8` (or the `brltty` package),
+  `liblouis20` and `liblouis-data` — on Debian 13:
+  `sudo apt-get install --no-install-recommends libbrlapi0.8 liblouis20 liblouis-data` (plus
+  `brltty` if no BrlAPI server is installed). The bundle and installer ship the host-glibc
+  `gorca-braille-helper` sidecar at `PREFIX/libexec/gorca/gorca-braille-helper`; it `dlopen`s
+  those libraries at runtime, so no `-dev` packages are needed. If the helper or either library
+  is missing, braille reports Unavailable and speech and everything else keep working. `gorca`
+  looks for the helper via `GORCA_BRAILLE_HELPER`, beside the executable, or at
+  `PREFIX/libexec/gorca/gorca-braille-helper`. See
+  [`docs/user-guide/braille.md`](braille.md).
 - Optional, screen access, mouse emulation, clipboard text and settings activation: the GNOME Shell
   helper extension (installed by the installer; see
   [GNOME Shell helper extension and allow-list](#gnome-shell-helper-extension-and-allow-list))
@@ -59,6 +71,12 @@ so a regenerated `plugins/pins.txt` is compiled into the same binary. If you edi
 build it by hand, run `tools/build-plugins.sh` (or `make plugins`) and rebuild the daemon before
 installing: the installer refuses a package whose digest differs from `plugins/pins.txt`, and
 refuses a daemon whose compiled-in pins differ from the installed packages.
+
+The braille helper is a host-glibc dynamic binary (`x86_64-unknown-linux-gnu`), never static
+musl: the static release daemon cannot `dlopen` glibc `libbrlapi`/`liblouis`. `tools/install-dev.sh`
+builds it for the host glibc target from this tree when it is not already present (or use
+`--braille-helper PATH` / `GORCA_BRAILLE_HELPER_BIN` to supply one, `--no-braille-helper` to
+skip it). The release bundle builds and ships it under `libexec/gorca/` automatically.
 
 When updating an existing installation across an extension interface bump (`gorca:ext` version),
 rebuild the WASM extensions and reinstall them (`make release` or `cargo xtask build-ext`, then
@@ -106,6 +124,7 @@ Default destinations:
 | Path | Mode | What |
 |---|---|---|
 | `/usr/local/bin/gorca` | 0755 | the daemon and identity helper (one binary, copied atomically from the release build) |
+| `/usr/local/libexec/gorca/gorca-braille-helper` | 0755 | host-glibc braille helper sidecar (`dlopen`s `libbrlapi`/`liblouis` at runtime; optional; `--no-braille-helper` skips) |
 | `/usr/local/bin/gorca-toggle` | 0755 | Super+Alt+G toggle (stops/starts our units only) |
 | `/usr/local/bin/gorca-fallback` | 0755 | crash-loop handover script (`OnFailure=` of `gorca.service`) |
 | `/usr/local/bin/gorca-fallback.sh` | 0755 | alias of the same script under its source name |
@@ -131,15 +150,17 @@ path. The first-party addons directory default stays `/usr/lib/gorca/addons` reg
 `--prefix`, because that is the daemon's compiled default first-party directory; use
 `--addons-dir DIR` to place it elsewhere (for scratch tests).
 
-Options: `--prefix DIR` (default `/usr/local`), `--bin PATH`, `--ext-src DIR`, `--plugin-src DIR`,
+Options: `--prefix DIR` (default `/usr/local`), `--bin PATH`, `--braille-helper PATH`,
+`--no-braille-helper`, `--ext-src DIR`, `--plugin-src DIR`,
 `--addons-dir DIR`, `--build-plugins`, `--unit-dir DIR`,
 `--udev-dir DIR`, `--sound-dir DIR`, `--settings-lib DIR`, `--desktop-dir DIR`, `--icon-dir DIR`,
 `--extension-dir DIR`, `--bin-dir DIR`, `--lib-dir DIR`, `--no-udev`, `--no-extension`,
 `--no-plugins`, `--no-keybinding`, `--no-systemctl`, `--no-sudo`, `--dry-run`, `--verify`,
 `--uninstall`, `--help`. `--build-plugins` runs `tools/build-plugins.sh` before installing (it
 does not rebuild the daemon; if it changes `plugins/pins.txt`, rebuild the daemon before the
-install so the pin check passes). `GORCA_PYTHON` selects the interpreter used for the settings
-dependency probe (default `/usr/bin/python3`).
+install so the pin check passes). `GORCA_BRAILLE_HELPER_BIN` is the installer's source override
+for the braille helper; the daemon's runtime override stays `GORCA_BRAILLE_HELPER`. `GORCA_PYTHON`
+selects the interpreter used for the settings dependency probe (default `/usr/bin/python3`).
 
 The units are installed but **not enabled at login**. Start and stop gorca with **Super+Alt+G**
 or `systemctl --user start gorca.service` / `systemctl --user stop gorca.service`.
@@ -219,7 +240,9 @@ third-party packages in `~/.local/share/gorca/plugins/` are not touched by the i
 
 First-party packages are read only at daemon startup; after installing or upgrading them, restart
 gorca (Super+Alt+G twice or `systemctl --user restart gorca.service`). Loading still requires
-`[plugins] enabled = true` in `gorca.toml` (off by default). `gorca plugin list --json` shows the
+`[plugins] enabled = true` in `gorca.toml` (off by default). A **fresh profile has no `[plugins]`
+section**, so even the installed Telegram Web package stays off until you add
+`[plugins] enabled = true` and restart gorca. `gorca plugin list --json` shows the
 installed first-party packages; a private-session daemon log shows
 `plugin loaded id=gorca.telegram-web tier=FirstParty` when it is accepted. `gorca plugin pins`
 prints both compiled-in first-party pins; the installer uses it to verify UPX-packed binaries,
@@ -257,8 +280,9 @@ systemctl --user status gorca.service
 gorca safe-mode status
 ```
 
-`--verify` is read-only and checks installed files and modes (binary, scripts, settings app,
-desktop entry keys, icon, WASM extensions, 71 cue sounds), the three unit files (`ExecStart`
+`--verify` is read-only and checks installed files and modes (binary, scripts, braille helper
+0755 and dynamic glibc ELF, settings app, desktop entry keys, icon, WASM extensions, 71 cue
+sounds), the three unit files (`ExecStart`
 paths and `systemd-analyze --user verify`), the udev rule, the helper extension (files, uuid, no
 `.dev` marker), the Super+Alt+G keybinding, the settings Python runtime dependencies, and the
 first-party plugin packages (existence, digest equals `plugins/pins.txt`, daemon binary embeds
@@ -318,6 +342,7 @@ tools/install-dev.sh --system --uninstall
 
 Uninstall stops only our three units (`gorca.service`, `gorca-identity.service`,
 `gorca-fallback.service`; skipped with `--no-systemctl`), removes the installed binary, scripts,
+braille helper sidecar (unless `--no-braille-helper`) and empty `libexec/gorca` directories,
 settings app, desktop entry, icon, extension directory, WASM extensions, first-party plugin
 packages (unless `--no-plugins`), cue sounds, udev rule
 (unless `--no-udev`), units, helper extension (unless `--no-extension`) and the keybinding
@@ -337,15 +362,17 @@ tools/install-dev.sh
 
 Installs the toggle and fallback scripts into `~/.local/bin`, the three units into
 `~/.config/systemd/user` with `ExecStart` rewritten to the build binary (default
-`<repo>/target/release/gorca`, or `GORCA_BIN`/`--bin`), copies the cue sounds into
+`<repo>/target/release/gorca`, or `GORCA_BIN`/`--bin`), the host-glibc braille helper beside the
+binary (`--braille-helper PATH` or `--no-braille-helper`; it is built from the tree when missing),
+copies the cue sounds into
 `~/.local/share/gorca/sounds/default`, installs `gorca-settings` into `~/.local/bin` with its app
 under `~/.local/lib/gorca/settings`, desktop entry and icon under `~/.local/share`, installs the
 Shell helper extension, and registers Super+Alt+G. The binary itself stays in the build tree.
 First-party plugins are built into `plugins/dist` by `make release`/`tools/build-plugins.sh`; the
 dev layout skips installing them into `/usr/lib/gorca/addons` (use `--system` or pass
 `--addons-dir DIR` explicitly). `--uninstall` removes it, `--verify` checks it, `--dry-run`
-previews it, `--no-extension` / `--no-plugins` / `--no-keybinding` / `--no-systemctl` skip those
-parts. `--help` lists all options.
+previews it, `--no-extension` / `--no-plugins` / `--no-keybinding` / `--no-systemctl` /
+`--no-braille-helper` skip those parts. `--help` lists all options.
 
 ## Testing the installer safely
 
@@ -376,16 +403,23 @@ without the plugin step.
 `--verify` uses the same options as the install. To test the keybinding without touching the
 desktop, run with a temporary `HOME`/`XDG_CONFIG_HOME` and `GSETTINGS_BACKEND=keyfile`.
 
-## Limitations (0.3 alpha)
+## Limitations (0.4 alpha)
 
 - Plugins are experimental and off by default (`[plugins] enabled = false`). The plain-binary
   installer **does** install and verify the pinned first-party packages under
-  `/usr/lib/gorca/addons`; loading still needs `[plugins] enabled = true` and a gorca restart.
-  Third-party packages via `gorca plugin install` (and private packages in
-  `~/.local/share/gorca/plugins`) remain a manual step and are never touched by the installer.
-  Application-scoped third-party plugins also stay off any scope containing a terminal node
-  (slice 12h is deferred). Extension and settings catalogs (`en`, `ru`) are installed with their
-  components; plugin catalogs ship inside the plugin package.
+  `/usr/lib/gorca/addons`; loading still needs `[plugins] enabled = true` and a gorca restart,
+  and a fresh profile has no `[plugins]` section at all. Third-party packages via
+  `gorca plugin install` and packages in `~/.local/share/gorca/plugins` remain a manual step and
+  are never touched by the installer. Application-scoped third-party plugins also stay off any
+  scope containing a terminal node (slice 12h is deferred). Extension and settings catalogs
+  (`en`, `ru`) are installed with their components; plugin catalogs ship inside the plugin
+  package.
+- Braille is optional and validated on a virtual display, not yet on physical braille hardware.
+  It needs the optional runtime packages `libbrlapi0.8` (or `brltty`), `liblouis20` and
+  `liblouis-data` (the installer does not run apt); the host-glibc helper sidecar is installed by
+  default (`--no-braille-helper` skips it). Without the helper or libraries braille reports
+  Unavailable and everything else works. Real-display acceptance is the open M20 checklist
+  `docs/plan/checklists/braille.md`.
 - Settings runtime packages are detected, not installed automatically; the helper allow-list is
   printed, not written; the helper extension needs a logout/login before GNOME Shell loads it.
 - The installer never starts, restarts, stops or enables units during install.

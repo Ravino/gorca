@@ -1,0 +1,158 @@
+{
+  "timestamp": "2026-12-21T19:38:41+0300",
+  "meta": {
+    "namespace_root": "/tmp/gorca-brl.R1bJD7",
+    "helper": "<repo>/target/release/gorca-braille-helper",
+    "brltty": "BRLTTY 6.7 rev BRLTTY-6.7 [https://brltty.app/]",
+    "liblouis": "liblouis 3.33.0-1 (/usr/share/liblouis/tables)"
+  },
+  "results": [
+    {
+      "name": "selftest/proto_frames",
+      "status": "PASS",
+      "detail": "frames and payloads match protocol v1 layout",
+      "metrics": {},
+      "duration_s": 0.0,
+      "log_dir": null
+    },
+    {
+      "name": "selftest/proto_decode",
+      "status": "PASS",
+      "detail": "all helper message types, errors and stream framing decoded",
+      "metrics": {},
+      "duration_s": 0.0,
+      "log_dir": null
+    },
+    {
+      "name": "selftest/vr_protocol",
+      "status": "PASS",
+      "detail": "dots/strings/output-line parsing and rejection",
+      "metrics": {},
+      "duration_s": 0.0,
+      "log_dir": null
+    },
+    {
+      "name": "selftest/helper_lookup",
+      "status": "PASS",
+      "detail": "helper lookup honours GORCA_BRAILLE_HELPER",
+      "metrics": {},
+      "duration_s": 0.0,
+      "log_dir": null
+    },
+    {
+      "name": "selftest/environment",
+      "status": "PASS",
+      "detail": "private brltty + vr peer + oracle: write, route/keys, replug, restart",
+      "metrics": {
+        "vr_replug_s": 0.0,
+        "vr_unplug_to_frame_s": 0.251,
+        "vr_restart_s": 0.034
+      },
+      "duration_s": 1.476,
+      "log_dir": null
+    },
+    {
+      "name": "scenario/connect",
+      "status": "PASS",
+      "detail": "Ready 20x1/vr cell_dots=8; Shown id=1 cells=20; dots matched",
+      "metrics": {
+        "brlapi": "0.8.6",
+        "louis": "3.33.0"
+      },
+      "duration_s": 1.024,
+      "log_dir": "/tmp/gorca-brl.R1bJD7/connect-lidhx9ey"
+    },
+    {
+      "name": "scenario/write",
+      "status": "PASS",
+      "detail": "four Show/Shown frames (abc, hello, xyz, \u041f\u0440\u0438\u0432\u0435\u0442) matched exact cells",
+      "metrics": {
+        "frames": 5
+      },
+      "duration_s": 1.03,
+      "log_dir": "/tmp/gorca-brl.R1bJD7/write-_jjuk611"
+    },
+    {
+      "name": "scenario/routing",
+      "status": "PASS",
+      "detail": "caret/browse/review routing with 0-based cell mapping; routing_keys=false ignores; withheld has no route",
+      "metrics": {},
+      "duration_s": 4.199,
+      "log_dir": "/tmp/gorca-brl.R1bJD7/routing-hecde4p8"
+    },
+    {
+      "name": "scenario/display_keys",
+      "status": "PASS",
+      "detail": "17 basic + 14 extended keys normalized; unbound dropped; extended_keys=false ignores function keys",
+      "metrics": {
+        "basic_keys": 17,
+        "extended_keys": 14
+      },
+      "duration_s": 3.48,
+      "log_dir": "/tmp/gorca-brl.R1bJD7/display_keys-zgtif0cv"
+    },
+    {
+      "name": "scenario/resize",
+      "status": "PASS",
+      "detail": "resize 20x1 -> 12x2 -> 10x1: Ready dims updated and frames re-laid out",
+      "metrics": {
+        "frames": 4
+      },
+      "duration_s": 1.101,
+      "log_dir": "/tmp/gorca-brl.R1bJD7/resize-0bc36hxr"
+    },
+    {
+      "name": "scenario/unplug_replug",
+      "status": "PASS",
+      "detail": "Lost->replug->Ready+redraw Shown in 0.026s (unplug-to-redraw 0.426s); changed Show frame matched",
+      "metrics": {
+        "reconnect_s": 0.026,
+        "unplug_to_redraw_s": 0.426,
+        "peer_connect_s": 0.0,
+        "helper_ready_ms": 25.9,
+        "helper_redraw_ms": 26.1
+      },
+      "duration_s": 1.453,
+      "log_dir": "/tmp/gorca-brl.R1bJD7/unplug_replug-c4lbueh7"
+    },
+    {
+      "name": "scenario/brltty_restart",
+      "status": "PASS",
+      "detail": "brltty killed/restarted (pid 890279->890316); Ready+redraw+dots in 1.023s (restart-to-frame 1.023s)",
+      "metrics": {
+        "restart_to_dots_s": 1.023,
+        "restart_to_redraw_s": 1.023,
+        "brltty_restart_to_ready_s": 0.021,
+        "peer_replug_s": 0.0,
+        "old_pid": 890279,
+        "new_pid": 890316
+      },
+      "duration_s": 2.046,
+      "log_dir": "/tmp/gorca-brl.R1bJD7/brltty_restart-30b6ntek"
+    },
+    {
+      "name": "scenario/helper_kill",
+      "status": "PASS",
+      "detail": "SIGKILL helper -> replacement Ready+Shown+new dots in 0.004s; SIGSTOP/SIGCONT resumed",
+      "metrics": {
+        "restore_s": 0.004,
+        "hello_ms": 2.1,
+        "old_pid": 890721,
+        "new_pid": 890845
+      },
+      "duration_s": 1.185,
+      "log_dir": "/tmp/gorca-brl.R1bJD7/helper_kill-2ieqkkeh"
+    },
+    {
+      "name": "scenario/malformed_input",
+      "status": "PASS",
+      "detail": "10 malformed inputs rejected without panic/unbounded allocation; fresh helper healthy",
+      "metrics": {
+        "cases": 10,
+        "max_rss_delta_kib": 0
+      },
+      "duration_s": 1.025,
+      "log_dir": "/tmp/gorca-brl.R1bJD7/malformed_input-h6bydv50"
+    }
+  ]
+}
