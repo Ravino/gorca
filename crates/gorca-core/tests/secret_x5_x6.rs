@@ -307,7 +307,12 @@ impl Connector for TestConnector {
                 let deadline = Deadline::for_class(&ctx.clock, BudgetClass::Startup);
                 let mut port = ctx
                     .registry
-                    .announce(ScopeKey(Arc::from(scope.as_str())), info.clone(), deadline)
+                    .announce(
+                        ScopeKey(Arc::from(scope.as_str())),
+                        info.clone(),
+                        gorca_connector_api::AppIdentity::default(),
+                        deadline,
+                    )
                     .await
                     .map_err(|e| ConnectorError::Startup(e.to_string()))?;
                 let (_tx, closed) = mpsc::channel(1);

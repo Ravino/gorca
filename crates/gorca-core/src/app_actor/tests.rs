@@ -65,6 +65,15 @@ fn snap(n: u64) -> Arc<NodeSnapshot> {
     )
 }
 
+fn snap_role(n: u64, role: Role, name: &str) -> Arc<NodeSnapshot> {
+    Arc::new(
+        NodeSnapshot::new(key(n), Freshness::Fresh { at: Instant::now() })
+            .with_name(Some(Arc::from(name)))
+            .with_have(PropMask::PRESENT | PropMask::PARENT)
+            .with_test_source(role, StateSet::empty()),
+    )
+}
+
 #[test]
 fn focus_goes_to_the_focus_lane_and_snapshots_fill_the_mirror() {
     let mut r = rig(IngressConfig::default());
@@ -175,6 +184,209 @@ fn a_full_background_lane_drops_and_requests_a_resync() {
         r.actor.pump(Instant::now());
     }
     assert!(r.actor.resync_needed());
+}
+
+fn announcement_parts(m: &crate::reader::ReaderMsg) -> Option<(Option<NodeKey>, String, bool)> {
+    if let crate::reader::ReaderMsg::Background(BackgroundMsg::Announcement {
+        node,
+        text,
+        withheld,
+        ..
+    }) = m
+    {
+        Some((*node, text.to_string(), *withheld))
+    } else {
+        None
+    }
+}
+
+#[test]
+fn a_secret_live_region_announcement_is_withheld_before_extensions_or_reader() {
+    // M-1 core probe: a password node with a live-region announcement carrying a canary is
+    // stripped in the app actor, before extension hooks and before the background lane.
+    let mut r = rig(IngressConfig::default());
+    let actor = r.actor;
+    r.actor = actor.with_ext(Arc::new(FakeExt));
+    r.port
+        .push_snapshot(SnapshotBatch {
+            nodes: vec![snap_role(2, Role::PasswordEntry, "Password")],
+            ..Default::default()
+        })
+        .unwrap();
+    for text in ["SUPERSECRET-PW", "rewrite"] {
+        r.port.push(NodeEvent::Announcement {
+            node: Some(key(2)),
+            text: Arc::from(text),
+            politeness: Politeness::Polite,
+        });
+    }
+    let route = r.actor.pump(Instant::now());
+    assert_eq!(route.forwarded_to_background, 2);
+    let mut got = Vec::new();
+    while let Some(m) = r.inbox.poll() {
+        assert!(
+            !matches!(
+                m,
+                crate::reader::ReaderMsg::Background(BackgroundMsg::ExtSay { .. })
+            ),
+            "a secret announcement must not reach an extension hook: {m:?}"
+        );
+        if let Some(parts) = announcement_parts(&m) {
+            got.push(parts);
+        }
+    }
+    assert_eq!(got.len(), 2);
+    for (node, text, withheld) in got {
+        assert!(withheld, "secret announcement must be marked withheld");
+        assert_eq!(text, "", "raw secret text must be stripped");
+        assert_eq!(node, Some(key(2)));
+    }
+}
+
+#[test]
+fn an_announcement_in_an_x5_sensitive_app_is_withheld() {
+    let mut r = rig(IngressConfig::default());
+    r.port
+        .lifecycle(AppLifecycle::Appeared(app_info(
+            "KeePassXC",
+            "gtk",
+            Some("keepassxc"),
+        )))
+        .unwrap();
+    r.port
+        .push_snapshot(SnapshotBatch {
+            nodes: vec![snap_recorded(2, "vault")],
+            ..Default::default()
+        })
+        .unwrap();
+    r.port.push(NodeEvent::Announcement {
+        node: Some(key(2)),
+        text: Arc::from("x5-canary"),
+        politeness: Politeness::Polite,
+    });
+    let route = r.actor.pump(Instant::now());
+    assert_eq!(route.forwarded_to_background, 1);
+    let m = r.inbox.poll().expect("announcement at the Reader");
+    let (node, text, withheld) = announcement_parts(&m).expect("announcement message");
+    assert!(withheld);
+    assert_eq!(text, "");
+    assert_eq!(node, Some(key(2)));
+}
+
+#[test]
+fn an_announcement_under_a_secret_ancestor_is_withheld() {
+    let root = Arc::new(
+        (*snap_role(1, Role::Dialog, "Unlock"))
+            .clone()
+            .force_secret(),
+    );
+    let child = Arc::new(
+        (*snap_role(2, Role::Label, "inside"))
+            .clone()
+            .with_parent(Some(key(1))),
+    );
+    let mut r = rig(IngressConfig::default());
+    r.port
+        .push_snapshot(SnapshotBatch {
+            nodes: vec![root, child],
+            ..Default::default()
+        })
+        .unwrap();
+    r.port.push(NodeEvent::Announcement {
+        node: Some(key(2)),
+        text: Arc::from("ancestor-canary"),
+        politeness: Politeness::Polite,
+    });
+    let route = r.actor.pump(Instant::now());
+    assert_eq!(route.forwarded_to_background, 1);
+    let m = r.inbox.poll().expect("announcement");
+    let (_, text, withheld) = announcement_parts(&m).expect("announcement message");
+    assert!(withheld);
+    assert_eq!(text, "");
+}
+
+#[test]
+fn an_announcement_in_an_x10_private_window_is_withheld_but_a_normal_sibling_is_not() {
+    fn tree_snap(n: u64, parent: Option<u64>, name: &str) -> Arc<NodeSnapshot> {
+        let s = snap_recorded(n, name);
+        Arc::new((*s).clone().with_parent(parent.map(key)))
+    }
+    let spy = Spy::default();
+    let (mut r, ftx) = spy_rig(&spy);
+    r.port
+        .push_snapshot(SnapshotBatch {
+            nodes: vec![
+                tree_snap(1, None, "Browser"),
+                tree_snap(10, Some(1), "Private Page"),
+                tree_snap(11, Some(10), "Private child"),
+                tree_snap(20, Some(1), "Normal Page"),
+            ],
+            ..Default::default()
+        })
+        .unwrap();
+    drain_fusion(&mut r);
+    ftx.try_send(FillMsg::SecretWindow { window: key(10) })
+        .unwrap();
+    drain_fusion(&mut r);
+    for (n, text) in [(11u64, "private-canary"), (20, "normal-note")] {
+        r.port.push(NodeEvent::Announcement {
+            node: Some(key(n)),
+            text: Arc::from(text),
+            politeness: Politeness::Polite,
+        });
+    }
+    let route = r.actor.pump(Instant::now());
+    assert_eq!(route.forwarded_to_background, 2);
+    let mut got = [None, None];
+    while let Some(m) = r.inbox.poll() {
+        if let Some((node, text, withheld)) = announcement_parts(&m) {
+            let idx = match node {
+                Some(k) if k == key(11) => 0,
+                Some(k) if k == key(20) => 1,
+                other => panic!("unexpected node {other:?}"),
+            };
+            got[idx] = Some((text, withheld));
+        }
+    }
+    assert_eq!(got[0], Some((String::new(), true)));
+    assert_eq!(got[1], Some(("normal-note".to_string(), false)));
+}
+
+#[test]
+fn a_retired_actor_writes_nothing_to_the_directory_or_reader() {
+    // S-1: after preemption sets the retired latch, a racing pump cannot recreate the old app's
+    // directory entries or emit a focus/background message after AppGone.
+    let ch = app_channel(app(), IngressConfig::default());
+    let (writer, read) = mirror();
+    let (tx, mut inbox) = reader_channels();
+    let links = ReaderLinks {
+        focus: tx.focus,
+        background: tx.background,
+    };
+    let dir = Arc::new(crate::directory::MirrorDirectory::new());
+    dir.insert(app(), &read);
+    let retired = Arc::new(AtomicBool::new(false));
+    let mut actor = AppActor::new(app(), writer, ch.ingress, ch.control, links)
+        .with_directory(Arc::clone(&dir))
+        .with_retired(Arc::clone(&retired));
+    let port = ch.port;
+    actor.pump(Instant::now());
+    retired.store(true, Ordering::Release);
+    let mut info = app_info("old-app", "gtk", Some("old-exe"));
+    info.root = Some(key(1));
+    port.lifecycle(AppLifecycle::Appeared(info)).unwrap();
+    port.push(NodeEvent::FocusChanged { node: key(1) });
+    port.push(NodeEvent::Announcement {
+        node: Some(key(1)),
+        text: Arc::from("late"),
+        politeness: Politeness::Polite,
+    });
+    let route = actor.pump(Instant::now());
+    assert_eq!(route.forwarded_to_focus_lane, 0);
+    assert_eq!(route.forwarded_to_background, 0);
+    assert!(inbox.poll().is_none(), "no post-retire Reader message");
+    assert_eq!(dir.app_name(app()), None, "no post-retire directory write");
+    assert_eq!(dir.app_root(app()), None);
 }
 
 #[test]

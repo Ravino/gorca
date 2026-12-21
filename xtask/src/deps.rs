@@ -6,7 +6,7 @@
 //! 1. Neutral crates must not depend, even transitively, on `atspi*`, `zbus*`, `accesskit*`,
 //!    `wayland-*`, `wasmtime*` or `reis`/libei bindings.
 //! 2. Only `gorca-dbus`, `gorca-shell-helper` (ADR-0025), `gorca-connector-atspi`, `gorca-doc-source-atspi`, `gorca-input-mutter`,
-//!    `gorca-input-inject`, `gorca-daemon` and the B-6 harness `gorca-bench-web` may depend on `zbus`. Only `gorca-connector-atspi` may depend on `atspi*`.
+//!    `gorca-input-inject`, `gorca-daemon` and the B-6 harness `gorca-bench-web` may depend on `zbus`. Only `gorca-connector-atspi` may depend on `atspi*`; only `gorca-connector-accesskit` may depend on `accesskit*`.
 //! 3. `gorca-core` must not depend on any `gorca-connector-*`, `gorca-speech-*`, `gorca-input-*`
 //!    (except `-api`) or `gorca-ext-host`. Only `gorca-daemon` wires concrete implementations.
 //! 4. `gorca-model`, `gorca-doc` and `gorca-text` must not depend on `tokio`.
@@ -22,6 +22,9 @@
 //!
 //! 11. Fused entries are read through `Ivm::entry_view` only; `entry_unmasked` is for the engine's
 //!     own tests and is banned outside `gorca-fuse` (see `entryrule`).
+//!
+//! 14. Only `gorca-connector-accesskit` may depend on `gorca-sem-accesskit`; the AccessKit
+//!     normaliser runs in the AccessKit connector, never in the core (ADR-0014 section 3.6).
 //!
 //! 12. `toml_edit` must not be built with its `unbounded` feature: the parser's own recursion
 //!     limit (80 levels) is what bounds a hostile plugin manifest on any thread stack
@@ -53,6 +56,9 @@ const NEUTRAL: &[&str] = &[
     "gorca-fuse",
     "gorca-fact-api",
     "gorca-sem-atspi",
+    "gorca-sem-accesskit",
+    // Shared identity /proc and helper client logic: no transport, no runtime (ADR-0014 §3.4).
+    "gorca-identity",
     // The presentation pipeline reads the fused model only (M22b1).
     "gorca-present",
     "gorca-present-ir",
@@ -84,6 +90,8 @@ const TOKIO_FREE: &[&str] = &[
     "gorca-config",
     "gorca-fuse",
     "gorca-sem-atspi",
+    "gorca-sem-accesskit",
+    "gorca-identity",
     "gorca-present-ir",
     "gorca-graph",
     "gorca-braille",
@@ -92,9 +100,12 @@ const TOKIO_FREE: &[&str] = &[
 const MODEL_ONLY: &[&str] = &["gorca-graph"];
 /// The only crates that may depend directly on the AT-SPI semantic normaliser (rule 10, H-7).
 const MAY_USE_SEM_ATSPI: &[&str] = &["gorca-connector-atspi", "gorca-doc-source-atspi"];
+/// The only crates that may depend directly on the AccessKit normaliser (rule 14, ADR-0014).
+const MAY_USE_SEM_ACCESSKIT: &[&str] = &["gorca-connector-accesskit"];
 /// Concrete implementations that only `gorca-daemon` wires (rule 3, second sentence).
 const CONCRETE: &[&str] = &[
     "gorca-connector-atspi",
+    "gorca-connector-accesskit",
     "gorca-speech-ssip",
     "gorca-speech-voicego",
     "gorca-input-mutter",
@@ -203,6 +214,10 @@ fn is_atspi(name: &str) -> bool {
     name == "atspi" || name.starts_with("atspi-") || name.starts_with("atspi_")
 }
 
+fn is_accesskit(name: &str) -> bool {
+    name == "accesskit" || name.starts_with("accesskit-") || name.starts_with("accesskit_")
+}
+
 fn core_forbidden(name: &str) -> bool {
     name.starts_with("gorca-connector-") && name != "gorca-connector-api"
         || name.starts_with("gorca-speech-")
@@ -213,6 +228,9 @@ fn core_forbidden(name: &str) -> bool {
         // The normaliser runs in the connectors, never in the core (H-7); source crates are
         // wired by the daemon only (L-2).
         || name == "gorca-sem-atspi"
+        || name == "gorca-sem-accesskit"
+        || name == "gorca-identity"
+        || is_accesskit(name)
         || name.starts_with("gorca-source-")
 }
 
@@ -244,6 +262,17 @@ pub fn check(g: &Graph) -> Vec<Violation> {
             && let Some(d) = g.depends_directly(&p.name, is_atspi)
         {
             report(2, format!("`{}` may not depend on `{d}`", p.name));
+        }
+        if p.name != "gorca-connector-accesskit"
+            && let Some(d) = g.depends_directly(&p.name, is_accesskit)
+        {
+            report(
+                2,
+                format!(
+                    "`{}` may not depend on `{d}`; only gorca-connector-accesskit does",
+                    p.name
+                ),
+            );
         }
     }
     // Rule 3.
@@ -350,6 +379,21 @@ pub fn check(g: &Graph) -> Vec<Violation> {
                 10,
                 format!(
                     "`{}` may not depend on `gorca-sem-atspi`; only the AT-SPI connector and doc source run the normaliser",
+                    p.name
+                ),
+            );
+        }
+    }
+    // Rule 14: the AccessKit normaliser is used only by its connector.
+    for p in g.pkgs.values().filter(|p| p.in_workspace) {
+        if !MAY_USE_SEM_ACCESSKIT.contains(&p.name.as_str())
+            && p.name != "gorca-sem-accesskit"
+            && p.deps.contains("gorca-sem-accesskit")
+        {
+            report(
+                14,
+                format!(
+                    "`{}` may not depend on `gorca-sem-accesskit`; only the AccessKit connector runs the normaliser",
                     p.name
                 ),
             );
@@ -674,6 +718,69 @@ mod tests {
         assert!(
             v.contains(&4),
             "fuse -> rt -> tokio must break rule 4: {v:?}"
+        );
+    }
+
+    #[test]
+    fn the_accesskit_normaliser_is_confined_to_the_accesskit_connector() {
+        let ok = graph(&[
+            ("gorca-connector-accesskit", true, &["gorca-sem-accesskit"]),
+            ("gorca-sem-accesskit", true, &["gorca-model"]),
+            ("gorca-core", true, &["gorca-fuse"]),
+            ("gorca-model", true, &[]),
+        ]);
+        assert_eq!(check(&ok), vec![]);
+        let bad = graph(&[
+            ("gorca-core", true, &["gorca-sem-accesskit"]),
+            ("gorca-testkit", true, &["gorca-sem-accesskit"]),
+            ("gorca-sem-accesskit", true, &[]),
+        ]);
+        let v = check(&bad);
+        assert_eq!(rules(&v), vec![3, 14, 14]);
+    }
+
+    #[test]
+    fn accesskit_packages_are_confined_to_the_accesskit_connector_and_core_cannot_reach_them() {
+        let ok = graph(&[
+            (
+                "gorca-connector-accesskit",
+                true,
+                &["accesskit", "accesskit_consumer", "gorca-identity"],
+            ),
+            ("gorca-identity", true, &["gorca-model"]),
+            ("gorca-model", true, &[]),
+            ("gorca-core", true, &["gorca-model"]),
+            ("accesskit", false, &[]),
+            ("accesskit_consumer", false, &[]),
+        ]);
+        assert_eq!(check(&ok), vec![]);
+        let bad = graph(&[
+            ("gorca-daemon", true, &["accesskit"]),
+            ("gorca-core", true, &["gorca-identity"]),
+            ("gorca-identity", true, &["accesskit-common", "tokio"]),
+            ("gorca-sem-accesskit", false, &[]),
+            ("accesskit", false, &[]),
+            ("accesskit-common", false, &[]),
+            ("tokio", false, &[]),
+        ]);
+        let v = check(&bad);
+        let r = rules(&v);
+        assert!(r.contains(&1), "{v:?}");
+        assert!(r.contains(&2), "{v:?}");
+        assert!(r.contains(&3), "{v:?}");
+        assert!(r.contains(&4), "{v:?}");
+    }
+
+    #[test]
+    fn the_core_has_no_path_to_accesskit_or_identity_crates() {
+        let g = load().unwrap();
+        assert!(
+            g.path_to("gorca-core", |n| n == "gorca-connector-accesskit"
+                || n == "gorca-sem-accesskit"
+                || n == "gorca-identity"
+                || is_accesskit(n))
+                .is_none(),
+            "gorca-core must not reach AccessKit/identity crates"
         );
     }
 

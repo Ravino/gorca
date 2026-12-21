@@ -31,8 +31,8 @@ pub use compile::{
     letter_grabs, tab_grabs,
 };
 pub use diag::{
-    ATSPI_SOURCE, ExplainReport, SegLine, SourceDirectory, SourceEntry, explain_utterance,
-    set_explain_text,
+    ACCESSKIT_SOURCE, ATSPI_SOURCE, ExplainReport, SegLine, SourceDirectory, SourceEntry,
+    explain_utterance, explain_utterance_for, set_explain_text,
 };
 pub use handlers::PASS_TIMEOUT;
 pub use input_profile::{DecisionLayer, PrecedenceDecision, PrecedenceFacts, precedence};

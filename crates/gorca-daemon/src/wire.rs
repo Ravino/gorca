@@ -12,6 +12,7 @@ use std::time::Instant;
 use arc_swap::ArcSwap;
 
 use gorca_braille_brlapi::{BrailleEventSink, BrailleService};
+use gorca_connector_accesskit::AccessKitState;
 use gorca_connector_api::AppRegistrar;
 use gorca_connector_atspi::{AtspiOptions, AtspiState};
 use gorca_core::{BrailleMsg, ConfigRequest, ControlMsg, ReaderSenders};
@@ -27,7 +28,7 @@ use gorca_speech::{FailoverClient, FailoverConfig, LaneConfig, SpeechHandle, Spe
 use crate::config_task::{ConfigSource, ConfigTask, ExtStateSource};
 use crate::control::{ChangedNotifier, ControlReadView};
 use crate::input::{forward_notices, pump_input};
-use crate::{Options, announce_notices, speech_plan, supervise_connector};
+use crate::{Options, announce_notices, speech_plan, supervise_accesskit, supervise_connector};
 use gorca_core::Core;
 
 /// Speech: the failover client under the speech lane, plus the failover-notice announcer.
@@ -375,6 +376,22 @@ pub(crate) fn wire_atspi(
             registry,
             shutdown.clone(),
         ),
+    );
+}
+
+/// The AccessKit-tree connector, supervised like AT-SPI: restarted with backoff on failure while
+/// the listener/session cleanup runs on shutdown (ADR-0014 section 10.2). Only called when
+/// `sources.accesskit = true` and not in safe mode.
+pub(crate) fn wire_accesskit(
+    tasks: &mut TaskSet,
+    socket: PathBuf,
+    registry: AppRegistrar,
+    state: AccessKitState,
+    shutdown: &CancellationToken,
+) {
+    tasks.spawn_graceful(
+        "accesskit-connector",
+        supervise_accesskit(socket, state, registry, shutdown.clone()),
     );
 }
 

@@ -147,8 +147,12 @@ pub struct QueryReply {
 pub enum BackgroundMsg {
     Announcement {
         app: AppId,
+        /// The source node the announcement was derived from, when the connector named it.
+        node: Option<NodeKey>,
         text: Arc<str>,
         politeness: Politeness,
+        /// The app actor already proved the announcement secret/private and stripped its text.
+        withheld: bool,
     },
     /// The answer to a window read (M4b): the title and a dialog's text the mirror lacked.
     Window(crate::present::WindowInfo),
@@ -961,9 +965,11 @@ impl Reader {
                 BackgroundMsg::Window(info) => self.on_window_info(&info, &mut fx),
                 BackgroundMsg::Announcement {
                     app,
+                    node,
                     text,
                     politeness,
-                } => self.on_announcement(app, &text, politeness, &mut fx),
+                    withheld,
+                } => self.on_announcement(app, node, &text, politeness, withheld, &mut fx),
                 BackgroundMsg::Showing { node } => self.on_showing(node, &mut fx),
                 BackgroundMsg::LevelChanged { node } => self.on_level_changed(node, &mut fx),
                 BackgroundMsg::LevelRead { info } => self.on_level_read(&info, &mut fx),

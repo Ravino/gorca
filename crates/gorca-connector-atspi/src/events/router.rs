@@ -18,7 +18,9 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use gorca_connector_api::{AppPort, AppRegistrar, RegistrarError, ScopeKey};
+use gorca_connector_api::{
+    AppIdentity, AppPort, AppRegistrar, ConnectorCaps, ProcessIdentity, RegistrarError, ScopeKey,
+};
 use gorca_dbus::drain::{
     AppRoute, RouteDecision, Router, SignalView, map_signal, needs_hint_path, needs_path,
 };
@@ -633,15 +635,41 @@ impl AtspiRouter {
             root: None,
             sem_tables: None,
         };
+        let identity = AppIdentity {
+            process: if info_of.same_uid {
+                pid.zip(info_of.start)
+                    .map(|(pid, start)| ProcessIdentity { pid, start })
+            } else {
+                None
+            },
+            caps: ConnectorCaps::PRIVATE_WINDOW_DETECTION,
+        };
         let deadline = Deadline::after(&self.clock, ANNOUNCE_WAIT);
         let announced = self
             .registrar
-            .announce(ScopeKey(Arc::clone(&sender)), info, deadline)
+            .announce(ScopeKey(Arc::clone(&sender)), info, identity, deadline)
             .await;
         match announced {
             Ok(port) => self.publish(&sender, port, owner_known, &info_of),
             Err(e) => {
-                tracing::warn!(sender = &*sender, error = %e, "application announce failed");
+                match &e {
+                    RegistrarError::Deduplicated { preferred } => tracing::debug!(
+                        sender = &*sender,
+                        preferred = ?preferred,
+                        "application owned by the preferred connector; backing off"
+                    ),
+                    RegistrarError::Refused { reason } => tracing::debug!(
+                        sender = &*sender,
+                        %reason,
+                        "application refused by source policy"
+                    ),
+                    RegistrarError::Duplicate
+                    | RegistrarError::Closed
+                    | RegistrarError::Timeout
+                    | RegistrarError::Full => {
+                        tracing::warn!(sender = &*sender, error = %e, "application announce failed");
+                    }
+                }
                 self.state().release_name(pid);
                 self.fail(&sender, e == RegistrarError::Duplicate);
             }

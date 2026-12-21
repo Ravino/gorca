@@ -1,0 +1,4 @@
+# AccessKit primary source trust table: the source itself is p0, and there is no second
+# primary in an AccessKit-owned app (M19 / ADR-0014 section 6.2).
+[pi]
+default = ["p0"]

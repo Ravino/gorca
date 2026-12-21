@@ -460,6 +460,7 @@ async fn s10_ch4_x5_sensitive_app_denylist_redacts_speech_and_mirror() {
                         .announce(
                             ScopeKey(std::sync::Arc::from(scope.as_str())),
                             info.clone(),
+                            gorca_connector_api::AppIdentity::default(),
                             deadline,
                         )
                         .await
@@ -917,6 +918,7 @@ async fn s10_ch4_x6_modal_prompt_subtree_is_secret_at_core_pipeline() {
                     .announce(
                         ScopeKey(Arc::from(scope.as_str())),
                         info.clone(),
+                        gorca_connector_api::AppIdentity::default(),
                         deadline,
                     )
                     .await

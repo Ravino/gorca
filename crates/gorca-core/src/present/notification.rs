@@ -121,6 +121,7 @@ pub(crate) struct NoticeCtx {
     /// Counters, for the e2e gates and the log.
     pub(crate) notices_spoken: u64,
     pub(crate) announcements_spoken: u64,
+    pub(crate) announcements_withheld: u64,
     pub(crate) notice_reads_refused: u64,
     /// Utterances over an owner's budget that were replaced by a newer one or dropped.
     pub(crate) notices_dropped: u64,
@@ -134,6 +135,7 @@ impl NoticeCtx {
             last_level: None,
             notices_spoken: 0,
             announcements_spoken: 0,
+            announcements_withheld: 0,
             notice_reads_refused: 0,
             notices_dropped: 0,
         }
@@ -160,6 +162,57 @@ fn hash_text(s: &str) -> u64 {
 }
 
 impl Reader {
+    /// Whether an announcement must be withheld (M-1): a secret or private source node, its
+    /// heritage (X-1/X-5/X-6/X-10), a sensitive app, or a node that cannot be proven safe.
+    /// Runs before the announcement text is hashed, counted or spoken; a node-less announcement
+    /// is withheld when the app is X-5 sensitive or has an X-10 private window.
+    fn announcement_withheld(&self, app: AppId, node: Option<NodeKey>, hint: bool) -> bool {
+        if hint || self.dir.app_sensitive(app) {
+            return true;
+        }
+        let Some(key) = node else {
+            return self.dir.has_private_window(app);
+        };
+        if key.app != app {
+            return true;
+        }
+        // A joined web document node is proven by its document mirror; a gone document fails
+        // closed. The private-window check before it catches an X-10 frame in the app mirror.
+        if self.dir.in_private_window(key) {
+            return true;
+        }
+        if let Some(b) = self.web.as_ref()
+            && let Some((doc, id)) = b.join.get(key)
+        {
+            let Some(h) = b.docs.get(doc) else {
+                return true;
+            };
+            return h.read.with(|d| crate::speakable::secret(d, id));
+        }
+        let shell = self.dir.verified_shell(app);
+        let max_hops =
+            usize::try_from(gorca_doc_source_api::limits::MAX_DEPTH).unwrap_or(usize::MAX);
+        let mut cur = Some(key);
+        let mut hops = 0usize;
+        while let Some(k) = cur {
+            if hops >= max_hops || k.app != app {
+                return true;
+            }
+            hops += 1;
+            let gorca_model::Lookup::Hit(snap) = self.dir.lookup(k) else {
+                return true;
+            };
+            if crate::runtime::mirror_secret_for_snapshot(&self.dir, &snap, shell) {
+                return true;
+            }
+            if gorca_model::redact::entry_is_secret(&self.fused_entry(&snap)) {
+                return true;
+            }
+            cur = snap.parent();
+        }
+        false
+    }
+
     /// Is a node of this role read as a notice when it appears? Alerts and notifications
     /// everywhere; for the rest the application's installed policy decides (the Shell's
     /// extension says its dialogs are, ADR-0008: the rule is data in `ext-gnome-shell`, not a
@@ -245,10 +298,21 @@ impl Reader {
     pub(crate) fn on_announcement(
         &mut self,
         app: AppId,
+        node: Option<NodeKey>,
         text: &str,
         politeness: Politeness,
+        withheld: bool,
         fx: &mut ReaderEffects,
     ) {
+        // Privacy first (M-1): decide before hashing or touching the text; a withheld
+        // announcement never reaches speech or braille except the withheld marker.
+        if self.announcement_withheld(app, node, withheld) {
+            self.notice.announcements_withheld =
+                self.notice.announcements_withheld.saturating_add(1);
+            let epoch = self.epoch.current();
+            self.braille_show_withheld(gorca_braille::PresentKind::Notice, epoch, fx);
+            return;
+        }
         let now = self.now;
         let h = hash_text(text);
         let owner = self.dir.owner(app);
@@ -438,7 +502,11 @@ mod tests {
     use super::super::window::tests::{Fx, app, fixture, key, node, prios, said, snap};
     use super::*;
     use crate::reader::{BackgroundMsg, ReaderMsg};
-    use gorca_model::Role;
+    use gorca_mirror::ApplyOrigin;
+    use gorca_model::sem::{Avail, Group, GroupMask, SemFlags, SemRole, Semantics, SrcRecord};
+    use gorca_model::{
+        ChildList, Freshness, NodeSem, NodeSnapshot, PropMask, Role, SnapshotBatch, StateSet,
+    };
 
     fn bg(f: &mut Fx, m: BackgroundMsg, at: Instant) -> ReaderEffects {
         f.reader.handle(ReaderMsg::Background(m), at)
@@ -447,8 +515,10 @@ mod tests {
     fn ann(text: &str, p: Politeness) -> BackgroundMsg {
         BackgroundMsg::Announcement {
             app: app(1),
+            node: None,
             text: Arc::from(text),
             politeness: p,
+            withheld: false,
         }
     }
 
@@ -467,6 +537,131 @@ mod tests {
             clean_announcement(&wide).chars().count(),
             ANNOUNCE_MAX_CHARS
         );
+    }
+
+    #[test]
+    fn a_secret_password_announcement_is_withheld_before_speech() {
+        let mut f = fixture(&[]);
+        add_nodes(&mut f, vec![password_snap(2, "Password")]);
+        let t = Instant::now();
+        let fx = bg(
+            &mut f,
+            announce_at(1, Some(key(2)), "SUPERSECRET-PW", false),
+            t,
+        );
+        assert!(said(&fx).is_empty(), "secret text must not reach speech");
+        assert_eq!(f.reader.notice.announcements_spoken, 0);
+        assert_eq!(f.reader.notice.announcements_withheld, 1);
+        // The app actor's own withheld flag is also honored when the text is already gone.
+        let fx = bg(&mut f, announce_at(1, Some(key(2)), "", true), t);
+        assert!(said(&fx).is_empty());
+        assert_eq!(f.reader.notice.announcements_withheld, 2);
+    }
+
+    #[test]
+    fn an_announcement_of_an_x5_sensitive_app_is_withheld() {
+        let mut f = fixture(&[]);
+        add_nodes(&mut f, vec![label_snap(1, None, "Vault")]);
+        f.reader.dir.mark_app_sensitive(app(1));
+        let t = Instant::now();
+        for node in [Some(key(1)), None] {
+            let fx = bg(&mut f, announce_at(1, node, "x5-canary", false), t);
+            assert!(said(&fx).is_empty(), "X-5 announcement withheld");
+        }
+        assert_eq!(f.reader.notice.announcements_withheld, 2);
+        assert_eq!(f.reader.notice.announcements_spoken, 0);
+    }
+
+    #[test]
+    fn an_announcement_inside_an_x6_modal_password_subtree_is_withheld() {
+        let mut f = fixture(&[]);
+        add_nodes(
+            &mut f,
+            vec![
+                sem_snap(
+                    10,
+                    None,
+                    SemRole::Dialog,
+                    SemFlags::MODAL,
+                    "Unlock",
+                    &[11, 12],
+                ),
+                sem_snap(
+                    11,
+                    Some(10),
+                    SemRole::PasswordBox,
+                    SemFlags::empty(),
+                    "Password",
+                    &[],
+                ),
+                sem_snap(
+                    12,
+                    Some(10),
+                    SemRole::StaticText,
+                    SemFlags::empty(),
+                    "x6-canary",
+                    &[],
+                ),
+                label_snap(13, None, "Outside"),
+            ],
+        );
+        let t = Instant::now();
+        let fx = bg(&mut f, announce_at(1, Some(key(12)), "x6-canary", false), t);
+        assert!(said(&fx).is_empty(), "X-6 descendant withheld");
+        assert_eq!(f.reader.notice.announcements_withheld, 1);
+        let fx = bg(
+            &mut f,
+            announce_at(1, Some(key(13)), "outside-note", false),
+            t,
+        );
+        assert_eq!(said(&fx), ["outside-note"], "a non-prompt node is spoken");
+    }
+
+    #[test]
+    fn an_announcement_inside_an_x10_private_window_is_withheld() {
+        let mut f = fixture(&[]);
+        add_nodes(
+            &mut f,
+            vec![
+                label_snap(20, None, "Browser"),
+                label_snap(21, Some(20), "Private Window"),
+                label_snap(22, Some(21), "private-canary"),
+                label_snap(23, Some(20), "Normal Window"),
+            ],
+        );
+        f.reader.dir.mark_private_window(key(21));
+        let t = Instant::now();
+        let fx = bg(
+            &mut f,
+            announce_at(1, Some(key(22)), "private-canary", false),
+            t,
+        );
+        assert!(said(&fx).is_empty(), "X-10 descendant withheld");
+        assert_eq!(f.reader.notice.announcements_withheld, 1);
+        // A node-less announcement cannot prove it is outside the private window either.
+        let fx = bg(&mut f, announce_at(1, None, "private-canary", false), t);
+        assert!(said(&fx).is_empty());
+        assert_eq!(f.reader.notice.announcements_withheld, 2);
+        let fx = bg(
+            &mut f,
+            announce_at(1, Some(key(23)), "normal-note", false),
+            t,
+        );
+        assert_eq!(said(&fx), ["normal-note"]);
+    }
+
+    #[test]
+    fn an_announcement_with_an_unknown_node_fails_closed() {
+        let mut f = fixture(&[]);
+        let t = Instant::now();
+        let fx = bg(
+            &mut f,
+            announce_at(1, Some(key(999)), "unknown-canary", false),
+            t,
+        );
+        assert!(said(&fx).is_empty());
+        assert_eq!(f.reader.notice.announcements_withheld, 1);
+        assert_eq!(f.reader.notice.announcements_spoken, 0);
     }
 
     #[test]
@@ -668,9 +863,101 @@ mod tests {
     fn ann_from(a: u32, text: &str) -> BackgroundMsg {
         BackgroundMsg::Announcement {
             app: app(a),
+            node: None,
             text: Arc::from(text),
             politeness: Politeness::Assertive,
+            withheld: false,
         }
+    }
+
+    fn announce_at(
+        app_id: u32,
+        node: Option<NodeKey>,
+        text: &str,
+        withheld: bool,
+    ) -> BackgroundMsg {
+        BackgroundMsg::Announcement {
+            app: app(app_id),
+            node,
+            text: Arc::from(text),
+            politeness: Politeness::Assertive,
+            withheld,
+        }
+    }
+
+    fn add_nodes(f: &mut Fx, nodes: Vec<Arc<NodeSnapshot>>) {
+        f.writer.apply(
+            SnapshotBatch {
+                nodes,
+                ..Default::default()
+            },
+            ApplyOrigin::Push,
+        );
+    }
+
+    fn label_snap(n: u64, parent: Option<u64>, name: &str) -> Arc<NodeSnapshot> {
+        Arc::new(
+            NodeSnapshot::new(key(n), Freshness::Fresh { at: Instant::now() })
+                .with_name(Some(Arc::from(name)))
+                .with_parent(parent.map(key))
+                .with_have(PropMask::PRESENT | PropMask::PARENT)
+                .with_test_source(Role::Label, StateSet::empty()),
+        )
+    }
+
+    fn password_snap(n: u64, name: &str) -> Arc<NodeSnapshot> {
+        Arc::new(
+            NodeSnapshot::new(key(n), Freshness::Fresh { at: Instant::now() })
+                .with_name(Some(Arc::from(name)))
+                .with_have(PropMask::PRESENT)
+                .with_test_source(Role::PasswordEntry, StateSet::empty()),
+        )
+    }
+
+    fn sem_snap(
+        n: u64,
+        parent: Option<u64>,
+        role: SemRole,
+        flags: SemFlags,
+        name: &str,
+        kids: &[u64],
+    ) -> Arc<NodeSnapshot> {
+        let mut known = GroupMask::EMPTY;
+        for g in [Group::Role, Group::Name, Group::Flags] {
+            known.set(g, true);
+        }
+        let rec = SrcRecord {
+            sem: Semantics {
+                role,
+                avail: Avail::Enabled,
+                flags,
+                ..Semantics::default()
+            },
+            name: Some(Arc::from(name)),
+            known,
+            ..SrcRecord::default()
+        };
+        Arc::new(
+            NodeSnapshot::new(key(n), Freshness::Fresh { at: Instant::now() })
+                .with_name(Some(Arc::from(name)))
+                .with_parent(parent.map(key))
+                .with_children(if kids.is_empty() {
+                    ChildList::Count(0)
+                } else {
+                    ChildList::Known(kids.iter().map(|k| key(*k)).collect())
+                })
+                .with_have(
+                    PropMask::PRESENT
+                        | PropMask::PARENT
+                        | PropMask::ROLE
+                        | PropMask::STATES
+                        | PropMask::NAME,
+                )
+                .with_sem(NodeSem {
+                    rec: Some(Arc::new(rec)),
+                    entry: None,
+                }),
+        )
     }
 
     #[test]
@@ -787,8 +1074,10 @@ mod tests {
             };
             let m = BackgroundMsg::Announcement {
                 app: app(7),
+                node: None,
                 text: Arc::from(format!("t{i}")),
                 politeness: p,
+                withheld: false,
             };
             n += said(&bg(&mut f, m, t)).len();
         }

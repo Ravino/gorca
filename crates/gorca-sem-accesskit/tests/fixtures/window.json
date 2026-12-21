@@ -1,0 +1,61 @@
+{
+  "tree": {
+    "id": 1,
+    "root": 1,
+    "app_name": "Demo",
+    "toolkit": "gtk4",
+    "scale": 2.0,
+    "full": true,
+    "window": {
+      "title": "Demo window",
+      "origin": [10.0, 20.0],
+      "size": [800.0, 600.0],
+      "active": true
+    }
+  },
+  "nodes": [
+    {
+      "id": 1,
+      "role": "window",
+      "label": "Demo window",
+      "states": ["FOCUSABLE"],
+      "bounds": {"x": 0.0, "y": 0.0, "w": 1600.0, "h": 1200.0},
+      "children": [2, 3, 4]
+    },
+    {
+      "id": 2,
+      "role": "button",
+      "label": "Close",
+      "states": ["FOCUSED", "FOCUSABLE"],
+      "bounds": {"x": 100.0, "y": 100.0, "w": 200.0, "h": 80.0},
+      "actions": ["click", "focus"],
+      "accessible_id": "close-button",
+      "children": []
+    },
+    {
+      "id": 3,
+      "role": "check_box",
+      "label": "Enable notifications",
+      "states": ["FOCUSABLE", "TOGGLED"],
+      "props": {"toggled": "on"},
+      "children": []
+    },
+    {
+      "id": 4,
+      "role": "text_input",
+      "label": "Name",
+      "states": ["FOCUSABLE"],
+      "props": {
+        "placeholder": "Your name",
+        "keyshortcuts": "Alt+N",
+        "role_description": "entry",
+        "name_from": "author",
+        "level": 2
+      },
+      "value": {"text": "Ada"},
+      "children": []
+    }
+  ],
+  "focus": 2,
+  "removed": []
+}

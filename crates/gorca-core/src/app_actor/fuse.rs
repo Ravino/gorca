@@ -27,7 +27,6 @@ use gorca_fuse::{
     Write, parse_inexpressible, parse_pi,
 };
 use gorca_mirror::MirrorWriter;
-#[cfg(test)]
 use gorca_model::sem::SemEntry;
 use gorca_model::sem::{Group, SemRole, SemText, SrcRecord};
 use gorca_model::{AppId, ConnectorId, NodeKey, NodeSnapshot, PropMask, SemTables};
@@ -1022,7 +1021,6 @@ impl FuseWriter {
     }
 
     /// The fused entry of `key` as a reader must see it (`Ivm::entry_view`).
-    #[cfg(test)]
     pub(super) fn entry_of(&self, key: NodeKey) -> Option<Arc<SemEntry>> {
         self.ivm.entry_view(*self.index.get(&key)?)
     }

@@ -670,8 +670,10 @@ impl Sim {
     pub fn announce(&mut self) {
         self.handle(ReaderMsg::Background(BackgroundMsg::Announcement {
             app: app(),
+            node: None,
             text: Arc::from("Battery low"),
             politeness: gorca_model::Politeness::Polite,
+            withheld: false,
         }));
     }
 

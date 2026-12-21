@@ -2763,6 +2763,35 @@ mod tests {
     }
 
     #[test]
+    fn a_secret_announcement_is_withheld_on_braille_without_speech() {
+        let mut f = fixture();
+        f.load(vec![snap(
+            2,
+            Role::PasswordEntry,
+            "Password",
+            StateSet::empty(),
+        )]);
+        let fx = f.handle(ReaderMsg::Background(
+            crate::reader::BackgroundMsg::Announcement {
+                app: app(),
+                node: Some(key(2)),
+                text: Arc::from("SUPERSECRET-PW"),
+                politeness: gorca_model::Politeness::Assertive,
+                withheld: false,
+            },
+        ));
+        assert!(fx.iter().all(|e| !matches!(e, ReaderEffect::Speak(_))));
+        let p = f.out.last();
+        assert!(p.withheld, "secret announcement shown as withheld: {p:?}");
+        assert_eq!(p.kind, PresentKind::Notice);
+        assert_eq!(
+            p.regions[0].text.as_ref(),
+            hidden_marker(gorca_i18n::language().code())
+        );
+        assert!(!p.regions[0].text.contains("SUPERSECRET-PW"));
+    }
+
+    #[test]
     fn info_text_is_non_flash_and_controls_require_ready() {
         let mut f = fixture();
         let mut fx = ReaderEffects::new();

@@ -50,6 +50,7 @@ fn connector_name(k: ConnectorKind) -> &'static str {
     match k {
         ConnectorKind::Atspi => "atspi",
         ConnectorKind::Newton => "newton",
+        ConnectorKind::AccessKit => "accesskit",
         ConnectorKind::Fake => "fake",
     }
 }
@@ -240,5 +241,24 @@ mod tests {
         let got = order_matching(&ms, &app("gnome-terminal-server", "gtk4"), None);
         let names: Vec<_> = got.iter().map(|m| m.name.as_str()).collect();
         assert_eq!(names, ["by-app", "by-toolkit", "by-connector"]);
+    }
+
+    #[test]
+    fn the_accesskit_connector_matches_as_accesskit() {
+        let m = Matcher {
+            connector: vec!["accesskit".into()],
+            ..Matcher::default()
+        };
+        let mut a = app("any", "gtk");
+        assert!(!m.matches(&a, None));
+        a.connector_kind = ConnectorKind::AccessKit;
+        assert!(m.matches(&a, None));
+        assert!(
+            !Matcher {
+                connector: vec!["atspi".into()],
+                ..Matcher::default()
+            }
+            .matches(&a, None)
+        );
     }
 }

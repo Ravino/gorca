@@ -26,8 +26,8 @@ use std::time::{Duration, Instant};
 use arc_swap::ArcSwap;
 use gorca_config::Settings;
 use gorca_connector_api::{
-    AppRegistrar, BackendError, BackendOp, BackendReply, BackendRequest, RegistrarRequest,
-    ScopeRegistry, registrar_channel, request,
+    AppRegistrar, BackendError, BackendOp, BackendReply, BackendRequest, RefusalReason,
+    RegistrarError, RegistrarRequest, ScopeRegistry, SourcePreference, registrar_channel, request,
 };
 use gorca_ingress::{GLOBAL_SLOT_BUDGET, IngressConfig, SlotBudget};
 use gorca_input_api::{GrabSet, LaneLinks};
@@ -36,7 +36,8 @@ use gorca_mirror::fill::{FillOp, FillPolicy, NullPolicy};
 use gorca_mirror::limits::FILL_RATE_GLOBAL;
 use gorca_mirror::{FillLimits, MirrorBudget, mirror_for};
 use gorca_model::{
-    AppId, ConnectorId, Epoch, Lookup, NodeKey, NodeSnapshot, PropMask, ReqId, Utterance,
+    AppId, ConnectorId, ConnectorKind, Epoch, Lookup, NodeKey, NodeSnapshot, PropMask, ReqId,
+    Utterance,
 };
 use gorca_rt::{
     BudgetClass, CancellationToken, Clock, Deadline, EpochCell, FocusedApp, Lane, TaskExit,
@@ -59,7 +60,8 @@ use crate::health::{AppHealth, HealthEffect, HealthMsg};
 use crate::mode::ModeKeys;
 use crate::present::PresentLog;
 use crate::reader::{
-    FetchKind, QueryReply, Reader, ReaderEffect, ReaderMsg, ReaderSenders, reader_channels,
+    FetchKind, FocusLaneMsg, QueryReply, Reader, ReaderEffect, ReaderMsg, ReaderSenders,
+    reader_channels,
 };
 use gorca_doc_source_api::{Activity, DocSourceFactory};
 
@@ -104,6 +106,8 @@ pub struct CoreConfig {
     pub max_reader_restarts: usize,
     /// M-6b fallback: the cold focus fetch leaves `ATTRS` out (`GORCA_LAZY_ATTRS=1`).
     pub lazy_attrs: bool,
+    /// Cross-connector owner preference on verified process identities (ADR-0014 N-4).
+    pub source_preference: SourcePreference,
 }
 
 impl Default for CoreConfig {
@@ -113,6 +117,7 @@ impl Default for CoreConfig {
             slot_budget: GLOBAL_SLOT_BUDGET,
             max_reader_restarts: MAX_READER_RESTARTS,
             lazy_attrs: false,
+            source_preference: SourcePreference::default(),
         }
     }
 }
@@ -149,6 +154,21 @@ pub struct CoreStats {
     /// Ingress records of the focused application coalesced into an existing slot (superseded
     /// before the app actor pumped).
     pub coalesced: AtomicU64,
+    /// Source announcements accepted (total and per connector kind).
+    pub sources_announced: AtomicU64,
+    pub sources_announced_atspi: AtomicU64,
+    pub sources_announced_accesskit: AtomicU64,
+    /// Accurate announcements deduplicated onto another owner (total and per requester kind).
+    pub sources_deduped: AtomicU64,
+    pub sources_deduped_atspi: AtomicU64,
+    pub sources_deduped_accesskit: AtomicU64,
+    /// Lower-preference owners preempted by the preferred source.
+    pub sources_preempted: AtomicU64,
+    /// Policy refusals (unverified non-preferred, web without private-window detection).
+    pub sources_unverified_refused: AtomicU64,
+    pub sources_web_refused: AtomicU64,
+    /// Retryable announce failures the connectors will retry.
+    pub sources_retries: AtomicU64,
 }
 
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq)]
@@ -164,6 +184,16 @@ pub struct CoreStatsSnapshot {
     pub cues: u64,
     pub reader_restarts: u64,
     pub coalesced: u64,
+    pub sources_announced: u64,
+    pub sources_announced_atspi: u64,
+    pub sources_announced_accesskit: u64,
+    pub sources_deduped: u64,
+    pub sources_deduped_atspi: u64,
+    pub sources_deduped_accesskit: u64,
+    pub sources_preempted: u64,
+    pub sources_unverified_refused: u64,
+    pub sources_web_refused: u64,
+    pub sources_retries: u64,
 }
 
 impl CoreStats {
@@ -181,6 +211,16 @@ impl CoreStats {
             cues: g(&self.cues),
             reader_restarts: g(&self.reader_restarts),
             coalesced: g(&self.coalesced),
+            sources_announced: g(&self.sources_announced),
+            sources_announced_atspi: g(&self.sources_announced_atspi),
+            sources_announced_accesskit: g(&self.sources_announced_accesskit),
+            sources_deduped: g(&self.sources_deduped),
+            sources_deduped_atspi: g(&self.sources_deduped_atspi),
+            sources_deduped_accesskit: g(&self.sources_deduped_accesskit),
+            sources_preempted: g(&self.sources_preempted),
+            sources_unverified_refused: g(&self.sources_unverified_refused),
+            sources_web_refused: g(&self.sources_web_refused),
+            sources_retries: g(&self.sources_retries),
         }
     }
 }
@@ -207,6 +247,16 @@ struct AppHandle {
     /// ADR-0002 X-10: private/incognito browser window frames, shared with the fetch dispatcher
     /// so a direct fetch into one is fail-closed before the app mirror's subtree mark lands.
     private_windows: Arc<std::sync::Mutex<std::collections::HashSet<NodeKey>>>,
+}
+
+/// The cancellation and exit signal of one app actor (S-1): preemption/retire waits for the
+/// old actor's cleanup (bounded) before removing its directory entry and sending `AppGone`.
+struct AppToken {
+    cancel: CancellationToken,
+    /// Set before cancelling: the old actor refuses further directory writes and Reader events.
+    retired: Arc<AtomicBool>,
+    /// Resolves when the actor task (its cleanup included) has exited or been dropped.
+    exited: tokio::sync::oneshot::Receiver<()>,
 }
 
 /// Lock-free app table, copy-on-write like the mirror directory.
@@ -259,6 +309,9 @@ const MAX_FETCHES_IN_FLIGHT: usize = 64;
 const HEALTH_TICK: Duration = Duration::from_millis(250);
 const HEALTH_QUEUE: usize = 32;
 const REGISTRAR_QUEUE: usize = 64;
+/// Bound on waiting for a preempted/retired app actor to finish its cleanup (S-1). A pump is
+/// bounded; a stuck actor must not stall the registrar or the new owner's announcement.
+const ACTOR_EXIT_TIMEOUT: Duration = Duration::from_millis(500);
 const CONFIG_QUEUE: usize = 16;
 /// Supervisor requests from the Reader (rare: a diagnostics bundle, leaving safe mode).
 const DAEMON_QUEUE: usize = 16;
@@ -767,8 +820,12 @@ impl Core {
             };
             tasks.spawn("doc-registry", run_hub(cfg, rx, tasks.token()));
         }
-        // One registry for all connectors: C-5 holds across them.
-        let table = Arc::new(Mutex::new(ScopeRegistry::new(budget)));
+        // One registry for all connectors: C-5 and C-5b hold across them.
+        let table = Arc::new(Mutex::new(ScopeRegistry::new(
+            budget,
+            cfg.source_preference,
+        )));
+        let app_tokens: Arc<Mutex<HashMap<AppId, AppToken>>> = Arc::default();
         for (connector, rx) in registrars {
             tasks.spawn(
                 "registrar",
@@ -777,6 +834,7 @@ impl Core {
                     rx,
                     Arc::clone(&table),
                     Arc::clone(&shared),
+                    Arc::clone(&app_tokens),
                     shutdown.child_token(),
                 ),
             );
@@ -825,16 +883,18 @@ impl Core {
     }
 }
 
-/// Serves `Announce`/`Retire` for one connector and owns the app actors it creates.
+/// Serves `Announce`/`Retire` for one connector and owns the app actors it creates. Preemption
+/// retires the old owner (token, mirror, app handle, Reader `AppGone`) before spawning the new
+/// actor; the shared token map lets any registrar cancel an app owned by another connector.
 async fn registrar_service(
     connector: ConnectorId,
     mut rx: mpsc::Receiver<RegistrarRequest>,
     table: Arc<Mutex<ScopeRegistry>>,
     shared: Arc<Shared>,
+    tokens: Arc<Mutex<HashMap<AppId, AppToken>>>,
     token: CancellationToken,
 ) {
     let mut actors = TaskSet::new(token.child_token());
-    let mut tokens: HashMap<AppId, CancellationToken> = HashMap::new();
     loop {
         tokio::select! {
             biased;
@@ -842,30 +902,111 @@ async fn registrar_service(
             req = rx.recv() => {
                 let Some(req) = req else { break };
                 match req {
-                    RegistrarRequest::Announce { scope, info, reply } => {
-                        let channel = table
+                    RegistrarRequest::Announce {
+                        scope,
+                        info,
+                        identity,
+                        reply,
+                    } => {
+                        let outcome = table
                             .lock()
                             .unwrap_or_else(PoisonError::into_inner)
-                            .register(connector, scope, IngressConfig::default());
-                        match channel {
-                            Ok(ch) => {
-                                let app = ch.port.app;
+                            .register(connector, scope, &info, &identity, IngressConfig::default());
+                        match outcome {
+                            Ok(registered) => {
+                                let gorca_connector_api::Registered { channel, preempted } =
+                                    registered;
+                                for old in preempted {
+                                    bump(&shared.stats.sources_preempted);
+                                    // S-1: retire the old actor's latch and cancellation and
+                                    // wait (bounded) for its task to finish before touching its
+                                    // shared state or telling the Reader it is gone. Its own
+                                    // cleanup may remove the old app first; doing it again after
+                                    // exit clears anything a racing pump wrote meanwhile.
+                                    let old_token = tokens
+                                        .lock()
+                                        .unwrap_or_else(PoisonError::into_inner)
+                                        .remove(&old);
+                                    if let Some(t) = old_token {
+                                        t.retired.store(true, Ordering::Release);
+                                        t.cancel.cancel();
+                                        let exited =
+                                            tokio::time::timeout(ACTOR_EXIT_TIMEOUT, t.exited)
+                                                .await;
+                                        if exited.is_err() {
+                                            tracing::warn!(
+                                                ?old,
+                                                "preempted app actor did not exit in time"
+                                            );
+                                        }
+                                    }
+                                    shared.mirrors.remove(old);
+                                    shared.apps.remove(old);
+                                    let _ = shared
+                                        .senders
+                                        .focus
+                                        .try_send(FocusLaneMsg::AppGone(old));
+                                }
+                                let app = channel.port.app;
                                 let app_token = token.child_token();
-                                tokens.insert(app, app_token.clone());
-                                spawn_app_actor(&mut actors, &shared, ch.ingress, ch.control,
-                                    ch.requests, app, &info, app_token);
+                                let retired = Arc::new(AtomicBool::new(false));
+                                let (exit_tx, exit_rx) = tokio::sync::oneshot::channel();
+                                tokens
+                                    .lock()
+                                    .unwrap_or_else(PoisonError::into_inner)
+                                    .insert(
+                                        app,
+                                        AppToken {
+                                            cancel: app_token.clone(),
+                                            retired: Arc::clone(&retired),
+                                            exited: exit_rx,
+                                        },
+                                    );
+                                spawn_app_actor(
+                                    &mut actors,
+                                    &shared,
+                                    channel.ingress,
+                                    channel.control,
+                                    channel.requests,
+                                    app,
+                                    &info,
+                                    app_token,
+                                    retired,
+                                    exit_tx,
+                                );
                                 bump(&shared.stats.apps_announced);
-                                let _ = reply.send(Ok(ch.port));
+                                bump(&shared.stats.sources_announced);
+                                match info.connector_kind {
+                                    ConnectorKind::Atspi => {
+                                        bump(&shared.stats.sources_announced_atspi);
+                                    }
+                                    ConnectorKind::AccessKit => {
+                                        bump(&shared.stats.sources_announced_accesskit);
+                                    }
+                                    ConnectorKind::Fake | ConnectorKind::Newton => {}
+                                }
+                                let _ = reply.send(Ok(channel.port));
                             }
                             Err(e) => {
+                                record_announce_error(&shared.stats, &info, &e);
                                 let _ = reply.send(Err(e));
                             }
                         }
                     }
                     RegistrarRequest::Retire { app } => {
                         table.lock().unwrap_or_else(PoisonError::into_inner).retire(app);
-                        if let Some(t) = tokens.remove(&app) {
-                            t.cancel();
+                        let old_token = tokens
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .remove(&app);
+                        if let Some(t) = old_token {
+                            t.retired.store(true, Ordering::Release);
+                            t.cancel.cancel();
+                            let exited =
+                                tokio::time::timeout(ACTOR_EXIT_TIMEOUT, t.exited).await;
+                            if exited.is_err() {
+                                tracing::warn!(?app, "retired app actor did not exit in time");
+                            }
                         }
                         shared.mirrors.remove(app);
                         shared.apps.remove(app);
@@ -878,6 +1019,47 @@ async fn registrar_service(
     actors.shutdown(Duration::from_millis(500)).await;
 }
 
+/// Account a failed announcement (counters and redacted debug logs; no app text).
+fn record_announce_error(shared: &CoreStats, info: &gorca_model::AppInfo, e: &RegistrarError) {
+    match e {
+        RegistrarError::Deduplicated { preferred } => {
+            bump(&shared.sources_deduped);
+            bump(&shared.sources_retries);
+            match info.connector_kind {
+                ConnectorKind::Atspi => bump(&shared.sources_deduped_atspi),
+                ConnectorKind::AccessKit => bump(&shared.sources_deduped_accesskit),
+                ConnectorKind::Fake | ConnectorKind::Newton => {}
+            }
+            tracing::debug!(
+                connector = ?info.connector_kind,
+                preferred = ?preferred,
+                label_bytes = info.app_name.len(),
+                "source announcement deduplicated"
+            );
+        }
+        RegistrarError::Refused { reason } => {
+            match reason {
+                RefusalReason::UnverifiedNonPreferred => {
+                    bump(&shared.sources_unverified_refused);
+                }
+                RefusalReason::WebAppWithoutPrivateDetection => {
+                    bump(&shared.sources_web_refused);
+                }
+            }
+            tracing::debug!(
+                connector = ?info.connector_kind,
+                %reason,
+                label_bytes = info.app_name.len(),
+                "source announcement refused"
+            );
+        }
+        RegistrarError::Timeout | RegistrarError::Full => {
+            bump(&shared.sources_retries);
+        }
+        RegistrarError::Duplicate | RegistrarError::Closed => {}
+    }
+}
+
 #[allow(clippy::too_many_arguments)] // the channel ends plus the announced identity; a struct would only rename them
 fn spawn_app_actor(
     actors: &mut TaskSet,
@@ -888,14 +1070,21 @@ fn spawn_app_actor(
     app: AppId,
     info: &gorca_model::AppInfo,
     token: CancellationToken,
+    retired: Arc<AtomicBool>,
+    exit: tokio::sync::oneshot::Sender<()>,
 ) {
     let (writer, handle) = mirror_for(app, Some(Arc::clone(&shared.mirror_budget)));
     shared.mirrors.insert(app, &handle);
+    shared.mirrors.set_connector_kind(app, info.connector_kind);
     let (health_tx, health_rx) = mpsc::channel(HEALTH_QUEUE);
     let (fill_tx, fill_rx) = mpsc::channel(FILL_QUEUE);
     let admits = Arc::new(AtomicBool::new(true));
     let settings = shared.settings.load();
     let sensitive_now = app_is_sensitive(&settings, info);
+    if sensitive_now {
+        shared.mirrors.mark_app_sensitive(app);
+    }
+    shared.mirrors.set_verified_shell(app, info.verified_shell);
     let sensitive = Arc::new(AtomicBool::new(sensitive_now));
     writer.set_graph_meta(gorca_graph::GraphMeta::from_app_info(info, sensitive_now));
     let info_cell = Arc::new(ArcSwap::from_pointee(info.clone()));
@@ -942,7 +1131,8 @@ fn spawn_app_actor(
         .with_text(TextLink {
             tx: shared.senders.text.clone(),
             dropped: Arc::clone(&shared.text_dropped),
-        });
+        })
+        .with_retired(retired);
     let actor = match &shared.web.plugins {
         Some(svc) => actor.with_plugins(Arc::clone(svc)),
         None => actor,
@@ -961,12 +1151,14 @@ fn spawn_app_actor(
         actor
     };
     let shared = Arc::clone(shared);
-    actors.spawn(
-        "app-actor",
+    actors.spawn("app-actor", async move {
+        // Dropping this sender on return/drop wakes a preemption/retire waiter (S-1).
+        let _exit = exit;
         run_app_actor(
             actor, health_rx, health_tx, requests, admits, shared, token, fact_wake, fact_guard,
-        ),
-    );
+        )
+        .await;
+    });
 }
 
 /// The async shell around [`AppActor::pump`]: waits for work, pumps, sends the requests the fill
@@ -1629,6 +1821,20 @@ fn x6_ancestor_is_secret_with_roots(
     let mut scan = X6Scan::new();
     scan.private_roots.extend_from_slice(private_roots);
     x6_ancestor_is_secret_in(dir, snap, shell_prompt, &mut scan)
+}
+
+/// Fail-closed secret check for a node snapshot, its X-6 prompt ancestry and X-10 private window:
+/// used by the core announcement/live-region path (M-1) so raw user text never reaches speech or
+/// braille even when a connector or extension reports a secret node as a live region.
+pub(crate) fn mirror_secret_for_snapshot(
+    dir: &MirrorDirectory,
+    snap: &NodeSnapshot,
+    shell_prompt: bool,
+) -> bool {
+    let private_roots = dir.private_roots(snap.key().app);
+    snap.is_sensitive()
+        || x6_ancestor_is_secret_with_roots(dir, snap, shell_prompt, &private_roots)
+        || snapshot_chain_in_private_roots(dir, snap.key(), snap, &private_roots)
 }
 
 /// Is `key` a known X-10 private window frame or inside one? Walks the mirror ancestry bounded;
@@ -2327,6 +2533,7 @@ fn send_secret_window(shared: &Shared, window: NodeKey) {
     } else {
         tracing::warn!(app = ?window.app, "X-10 private-window set poisoned");
     }
+    shared.mirrors.mark_private_window(window);
     let msg = match h.fill.try_send(FillMsg::SecretWindow { window }) {
         Ok(()) | Err(mpsc::error::TrySendError::Closed(_)) => return,
         Err(mpsc::error::TrySendError::Full(msg)) => msg,
@@ -4571,5 +4778,221 @@ mod tests {
             );
             assert_eq!(out.iter().filter(|k| **k == target).count(), 1);
         }
+    }
+}
+
+#[cfg(test)]
+mod source_arbitration_tests {
+    use super::*;
+    use gorca_connector_api::{
+        AppIdentity, ConnectorCaps, ProcessIdentity as ApiProcessIdentity, RefusalReason,
+    };
+    use gorca_model::{EditQuirks, TextUnit, WebEngine};
+
+    fn app_info(kind: ConnectorKind, web: WebEngine) -> gorca_model::AppInfo {
+        gorca_model::AppInfo {
+            toolkit: Arc::from("gtk4"),
+            app_name: Arc::from("demo"),
+            pid: Some(4242),
+            connector_kind: kind,
+            verified_shell: false,
+            dump_complete: false,
+            exe: None,
+            evidence: Box::default(),
+            same_uid: true,
+            text_unit: TextUnit::Scalar,
+            text_insert_slack: 0,
+            edit_quirks: EditQuirks::default(),
+            page_events_settle_ms: 0,
+            web_engine: web,
+            root: None,
+            sem_tables: None,
+        }
+    }
+
+    fn verified(pid: u32, start: u64, caps: ConnectorCaps) -> AppIdentity {
+        AppIdentity {
+            process: Some(ApiProcessIdentity { pid, start }),
+            caps,
+        }
+    }
+
+    fn deadline() -> Deadline {
+        Deadline::after(&Clock::System, Duration::from_secs(1))
+    }
+
+    async fn wait_until(mut cond: impl FnMut() -> bool) {
+        tokio::time::timeout(Duration::from_secs(2), async {
+            while !cond() {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .expect("condition within deadline");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn preferred_source_preempts_one_owner_and_dedupes_the_other() {
+        let mut core = Core::new(CoreConfig {
+            source_preference: SourcePreference::AccessKit,
+            ..CoreConfig::default()
+        });
+        let reg_atspi = core.connector_registrar(ConnectorId(1));
+        let reg_ak = core.connector_registrar(ConnectorId(2));
+        let mirrors = core.mirrors();
+        let stats = core.stats();
+        let shutdown = CancellationToken::new();
+        let task = tokio::spawn(core.run(shutdown.clone()));
+
+        let old = reg_atspi
+            .announce(
+                gorca_connector_api::ScopeKey(Arc::from(":1.7")),
+                app_info(ConnectorKind::Atspi, WebEngine::None),
+                verified(4242, 99, ConnectorCaps::PRIVATE_WINDOW_DETECTION),
+                deadline(),
+            )
+            .await
+            .expect("AT-SPI owns the unclaimed app first");
+        wait_until(|| mirrors.connector_kind(old.app) == Some(ConnectorKind::Atspi)).await;
+
+        let new = reg_ak
+            .announce(
+                gorca_connector_api::ScopeKey(Arc::from("accesskit:1")),
+                app_info(ConnectorKind::AccessKit, WebEngine::None),
+                verified(4242, 99, ConnectorCaps::empty()),
+                deadline(),
+            )
+            .await
+            .expect("preferred AccessKit preempts AT-SPI");
+        assert_ne!(new.app, old.app);
+        wait_until(|| {
+            mirrors.connector_kind(old.app).is_none()
+                && mirrors.connector_kind(new.app) == Some(ConnectorKind::AccessKit)
+                && mirrors.len() == 1
+        })
+        .await;
+        assert_eq!(
+            reg_atspi
+                .announce(
+                    gorca_connector_api::ScopeKey(Arc::from(":1.7")),
+                    app_info(ConnectorKind::Atspi, WebEngine::None),
+                    verified(4242, 99, ConnectorCaps::PRIVATE_WINDOW_DETECTION),
+                    deadline(),
+                )
+                .await
+                .unwrap_err(),
+            RegistrarError::Deduplicated {
+                preferred: ConnectorKind::AccessKit
+            }
+        );
+        let s = stats.snapshot();
+        assert_eq!(s.sources_preempted, 1);
+        assert_eq!(s.sources_announced_atspi, 1);
+        assert_eq!(s.sources_announced_accesskit, 1);
+        assert_eq!(s.sources_deduped_atspi, 1);
+        // S-1: the preempted actor was retired and awaited before the new owner's announce
+        // returned; its old port cannot recreate directory/mirror state afterwards.
+        assert!(mirrors.connector_kind(old.app).is_none());
+        assert_eq!(mirrors.len(), 1);
+        let mut late_info = app_info(ConnectorKind::Atspi, WebEngine::None);
+        late_info.app_name = Arc::from("late-old");
+        assert!(
+            old.lifecycle(gorca_model::AppLifecycle::Appeared(late_info))
+                .is_err(),
+            "the retired actor's control lane is closed"
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(mirrors.connector_kind(old.app).is_none());
+        assert_eq!(mirrors.len(), 1);
+        shutdown.cancel();
+        let _ = task.await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn default_preference_dedupes_accesskit_and_policy_refusals_fail_closed() {
+        let mut core = Core::new(CoreConfig::default());
+        let reg_atspi = core.connector_registrar(ConnectorId(1));
+        let reg_ak = core.connector_registrar(ConnectorId(2));
+        let mirrors = core.mirrors();
+        let stats = core.stats();
+        let shutdown = CancellationToken::new();
+        let task = tokio::spawn(core.run(shutdown.clone()));
+
+        // Unverified AccessKit is refused under the default AT-SPI preference.
+        assert_eq!(
+            reg_ak
+                .announce(
+                    gorca_connector_api::ScopeKey(Arc::from("accesskit:1")),
+                    app_info(ConnectorKind::AccessKit, WebEngine::None),
+                    AppIdentity::default(),
+                    deadline(),
+                )
+                .await
+                .unwrap_err(),
+            RegistrarError::Refused {
+                reason: RefusalReason::UnverifiedNonPreferred
+            }
+        );
+        // AccessKit does not declare private-window detection: a web app is refused.
+        assert_eq!(
+            reg_ak
+                .announce(
+                    gorca_connector_api::ScopeKey(Arc::from("accesskit:2")),
+                    app_info(ConnectorKind::AccessKit, WebEngine::Gecko),
+                    verified(77, 2, ConnectorCaps::empty()),
+                    deadline(),
+                )
+                .await
+                .unwrap_err(),
+            RegistrarError::Refused {
+                reason: RefusalReason::WebAppWithoutPrivateDetection
+            }
+        );
+        // AT-SPI owns the verified app; AccessKit is deduplicated (no second actor).
+        let atspi = reg_atspi
+            .announce(
+                gorca_connector_api::ScopeKey(Arc::from(":1.9")),
+                app_info(ConnectorKind::Atspi, WebEngine::Gecko),
+                verified(1001, 5, ConnectorCaps::PRIVATE_WINDOW_DETECTION),
+                deadline(),
+            )
+            .await
+            .unwrap();
+        wait_until(|| mirrors.connector_kind(atspi.app) == Some(ConnectorKind::Atspi)).await;
+        assert_eq!(
+            reg_ak
+                .announce(
+                    gorca_connector_api::ScopeKey(Arc::from("accesskit:3")),
+                    app_info(ConnectorKind::AccessKit, WebEngine::None),
+                    verified(1001, 5, ConnectorCaps::empty()),
+                    deadline(),
+                )
+                .await
+                .unwrap_err(),
+            RegistrarError::Deduplicated {
+                preferred: ConnectorKind::Atspi
+            }
+        );
+        assert_eq!(mirrors.len(), 1);
+        let s = stats.snapshot();
+        assert_eq!(s.sources_unverified_refused, 1);
+        assert_eq!(s.sources_web_refused, 1);
+        assert_eq!(s.sources_deduped_accesskit, 1);
+
+        // Once the owner retires, the retry succeeds.
+        reg_atspi.retire(atspi.app).unwrap();
+        wait_until(|| mirrors.is_empty()).await;
+        let ak = reg_ak
+            .announce(
+                gorca_connector_api::ScopeKey(Arc::from("accesskit:3")),
+                app_info(ConnectorKind::AccessKit, WebEngine::None),
+                verified(1001, 5, ConnectorCaps::empty()),
+                deadline(),
+            )
+            .await
+            .expect("retry after owner retirement");
+        wait_until(|| mirrors.connector_kind(ak.app) == Some(ConnectorKind::AccessKit)).await;
+        shutdown.cancel();
+        let _ = task.await;
     }
 }

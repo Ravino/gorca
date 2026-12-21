@@ -43,6 +43,36 @@ pub fn render(
     let _ = writeln!(out, "cues = {}", core.cues);
     let _ = writeln!(out, "reader_restarts = {}", core.reader_restarts);
     let _ = writeln!(out, "coalesced = {}", core.coalesced);
+    let _ = writeln!(out, "sources_announced = {}", core.sources_announced);
+    let _ = writeln!(
+        out,
+        "sources_announced_atspi = {}",
+        core.sources_announced_atspi
+    );
+    let _ = writeln!(
+        out,
+        "sources_announced_accesskit = {}",
+        core.sources_announced_accesskit
+    );
+    let _ = writeln!(out, "sources_deduped = {}", core.sources_deduped);
+    let _ = writeln!(
+        out,
+        "sources_deduped_atspi = {}",
+        core.sources_deduped_atspi
+    );
+    let _ = writeln!(
+        out,
+        "sources_deduped_accesskit = {}",
+        core.sources_deduped_accesskit
+    );
+    let _ = writeln!(out, "sources_preempted = {}", core.sources_preempted);
+    let _ = writeln!(
+        out,
+        "sources_unverified_refused = {}",
+        core.sources_unverified_refused
+    );
+    let _ = writeln!(out, "sources_web_refused = {}", core.sources_web_refused);
+    let _ = writeln!(out, "sources_retries = {}", core.sources_retries);
     out.push_str("\n[speech]\n");
     let _ = writeln!(out, "spoken = {}", speech.spoken);
     let _ = writeln!(out, "replaced = {}", speech.replaced);

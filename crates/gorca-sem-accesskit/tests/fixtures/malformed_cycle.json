@@ -1,0 +1,10 @@
+{
+  "tree": {"id": 1, "root": 1, "scale": 1.0, "full": true},
+  "nodes": [
+    {"id": 1, "role": "window", "children": []},
+    {"id": 2, "role": "group", "children": [3]},
+    {"id": 3, "role": "group", "children": [2]}
+  ],
+  "focus": null,
+  "removed": []
+}

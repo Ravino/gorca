@@ -183,6 +183,7 @@ extensions/ext-vte/src/prompt.rs | [^:?\u{ff1a}\u{ff1f}]{0,60}[:?\u{ff1a}\u{ff1f
 crates/gorca-core/src/commands/keys.rs | modifier key
 crates/gorca-input-api/src/keys.rs | KP_Insert
 crates/gorca-core/src/runtime.rs | Core::with_pointer must run before anything clones the shared state
+crates/gorca-core/src/runtime.rs | preempted app actor did not exit in time
 crates/gorca-daemon/src/plugins.rs | plugin catalog has lines that do not parse
 crates/gorca-daemon/src/plugins.rs | sps turn
 crates/gorca-daemon/src/plugins.rs | sps reply
@@ -200,6 +201,8 @@ crates/gorca-core/src/doc_actor/translate.rs | breaks and markers
 crates/gorca-core/src/doc_actor/translate.rs | virtual actions
 crates/gorca-core/src/doc_actor/translate.rs | synthetic nodes
 crates/gorca-core/src/vact.rs | vaction run
+crates/gorca-core/src/vact.rs | vaction pointer target has no transport key
+crates/gorca-core/src/vact.rs | vaction pointer target transport key is stale
 crates/gorca-core/src/browse/commands.rs | node={id:?} gone
 crates/gorca-core/src/browse/commands.rs | node={id:?} native={native:?} fused={:?} basis_known={known} tag={tag} src_focusable={focusable} visible={visible} attached={} sem_flags={}
 crates/gorca-daemon/src/plugins.rs | third-party plugins over the per-scope limit
@@ -224,7 +227,12 @@ crates/gorca-daemon/src/lib.rs | the reader lane died after repeated panics
 crates/gorca-daemon/src/lib.rs | core lane could not start
 crates/gorca-ext-host/src/kv.rs | extension settings file has an unsupported version; ignored
 crates/gorca-daemon/src/lib.rs | systemctl --user reset-failed gorca.service failed
-crates/gorca-daemon/src/lib.rs | core={:?} speech={:?} lanes={} ext={} facts={}
+crates/gorca-daemon/src/lib.rs | core={:?} speech={:?} lanes={} ext={} facts={} accesskit={}
+crates/gorca-daemon/src/lib.rs | AccessKit connector failed; retrying
+crates/gorca-daemon/src/lib.rs | accesskit_connections = {}\naccesskit_active_sessions = {}\naccesskit_updates_applied = {}\naccesskit_updates_invalid = {}\naccesskit_updates_dropped_stale = {}\naccesskit_nodes_live = {}\naccesskit_actions_sent = {}\naccesskit_stale_reads = {}\naccesskit_session_panics = {}\naccesskit_protocol_errors = {}\naccesskit_bytes_in = {}\naccesskit_snapshot_retries = {}\naccesskit_announce_retries = {}\n
+crates/gorca-daemon/src/lib.rs | sources.accesskit is on but there is no runtime directory or socket path; connector is off
+crates/gorca-core/src/runtime.rs | source announcement deduplicated
+crates/gorca-core/src/runtime.rs | source announcement refused
 crates/gorca-daemon/src/lib.rs | extension_attached = {}\nextension_hook_calls = {}\nextension_faults = {}\nextension_resets = {}\nextension_disabled = {}\nextension_rebuilds = {}\nextension_busy_skips = {}\nextension_degraded = {}\n
 # M23 fact-runtime counters (`counters.toml` [extra] keys and per-source redacted lines).
 crates/gorca-core/src/fact_runtime.rs | fact_registers = {registers}

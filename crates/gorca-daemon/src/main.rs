@@ -76,7 +76,11 @@ fn main() -> Result<ExitCode> {
     // `gorca --identity-helper`: the tiny identity service of gorca-identity.service, which runs
     // outside the daemon's sandbox (ADR-0026 section 2.7). Nothing else of the daemon starts.
     if std::env::args().nth(1).as_deref() == Some("--identity-helper") {
-        return match gorca_connector_atspi::run_identity_helper(|k| std::env::var(k).ok()) {
+        let notify_socket = std::env::var_os("NOTIFY_SOCKET");
+        return match gorca_connector_atspi::run_identity_helper(
+            |k| std::env::var(k).ok(),
+            notify_socket.as_deref(),
+        ) {
             Ok(()) => Ok(ExitCode::SUCCESS),
             Err(e) => {
                 eprintln!("gorca identity helper: {e}");

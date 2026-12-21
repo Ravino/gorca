@@ -7,7 +7,8 @@ use std::sync::Arc;
 use arc_swap::ArcSwap;
 use gorca_mirror::{MirrorHandle, MirrorRead};
 use gorca_model::{
-    AppId, EditQuirks, IdentityEvidence, Lookup, NodeKey, NodeSnapshot, NodeView, TextUnit,
+    AppId, ConnectorKind, EditQuirks, IdentityEvidence, Lookup, NodeKey, NodeSnapshot, NodeView,
+    TextUnit,
 };
 
 /// Who is behind an application connection, for budgets that a misbehaving local app must not
@@ -64,6 +65,15 @@ pub struct MirrorDirectory {
     same_uid: ArcSwap<HashSet<AppId>>,
     /// Applications whose tree contains a terminal node (AP-3: third parties stay off).
     terminal: ArcSwap<HashSet<AppId>>,
+    /// The connector that owns each application (explain labels, ADR-0014 section 7.2).
+    connector_kinds: ArcSwap<HashMap<AppId, ConnectorKind>>,
+    /// X-5 sensitive applications (matched against the denylist, sticky for the app lifetime).
+    sensitive: ArcSwap<HashSet<AppId>>,
+    /// ADR-0002 X-10 private/incognito browser window frames, for fail-closed announcement and
+    /// fetch checks even before the mirror subtree mark lands.
+    private_windows: ArcSwap<HashSet<NodeKey>>,
+    /// Applications verified as the GNOME Shell (X-6 prompt-root recognition, ADR-0002).
+    verified_shells: ArcSwap<HashSet<AppId>>,
 }
 
 impl MirrorDirectory {
@@ -173,6 +183,20 @@ impl MirrorDirectory {
     /// for Gecko's UTF-16 offsets; false for byte offsets.
     pub fn text_window_follows(&self, app: AppId) -> bool {
         !self.unfollowed_text.load().contains(&app)
+    }
+
+    /// Record the connector that announced `app`.
+    pub fn set_connector_kind(&self, app: AppId, kind: ConnectorKind) {
+        self.connector_kinds.rcu(|cur| {
+            let mut next = HashMap::clone(cur);
+            next.insert(app, kind);
+            next
+        });
+    }
+
+    /// The connector that announced `app`, when known.
+    pub fn connector_kind(&self, app: AppId) -> Option<ConnectorKind> {
+        self.connector_kinds.load().get(&app).copied()
     }
 
     /// Record the process behind `app` (`None` when the connector could not tell).
@@ -354,6 +378,103 @@ impl MirrorDirectory {
         self.terminal.load().contains(&app)
     }
 
+    /// Mark `app` X-5 sensitive (sticky until the app leaves the directory).
+    pub fn mark_app_sensitive(&self, app: AppId) {
+        self.sensitive.rcu(|cur| {
+            let mut next = HashSet::clone(cur);
+            next.insert(app);
+            next
+        });
+    }
+
+    /// Whether `app` matched the X-5 sensitive-app denylist.
+    pub fn app_sensitive(&self, app: AppId) -> bool {
+        self.sensitive.load().contains(&app)
+    }
+
+    /// Record an X-10 private/incognito browser window frame.
+    pub fn mark_private_window(&self, window: NodeKey) {
+        self.private_windows.rcu(|cur| {
+            let mut next = HashSet::clone(cur);
+            next.insert(window);
+            next
+        });
+    }
+
+    /// Whether `app` has any known X-10 private window frame.
+    pub fn has_private_window(&self, app: AppId) -> bool {
+        self.private_windows.load().iter().any(|k| k.app == app)
+    }
+
+    /// The known X-10 private window frames of `app`.
+    pub fn private_roots(&self, app: AppId) -> Vec<NodeKey> {
+        self.private_windows
+            .load()
+            .iter()
+            .copied()
+            .filter(|k| k.app == app)
+            .collect()
+    }
+
+    /// Record whether `app` is the verified Shell (X-6 prompt-root rules).
+    pub fn set_verified_shell(&self, app: AppId, on: bool) {
+        self.verified_shells.rcu(|cur| {
+            let mut next = HashSet::clone(cur);
+            if on {
+                next.insert(app);
+            } else {
+                next.remove(&app);
+            }
+            next
+        });
+    }
+
+    /// Whether `app` was verified as the Shell.
+    pub fn verified_shell(&self, app: AppId) -> bool {
+        self.verified_shells.load().contains(&app)
+    }
+
+    /// Whether `key` is inside an X-10 private window frame of its application. Fail closed when
+    /// the application has a private window and the chain cannot prove the node is outside it
+    /// (unknown node or ancestor, cross-application link, or the depth bound).
+    pub fn in_private_window(&self, key: NodeKey) -> bool {
+        let windows = self.private_windows.load();
+        if windows.is_empty() {
+            return false;
+        }
+        let roots: Vec<NodeKey> = windows
+            .iter()
+            .copied()
+            .filter(|k| k.app == key.app)
+            .collect();
+        if roots.is_empty() {
+            return false;
+        }
+        if roots.contains(&key) {
+            return true;
+        }
+        let Lookup::Hit(snap) = self.lookup(key) else {
+            return true;
+        };
+        let max_hops =
+            usize::try_from(gorca_doc_source_api::limits::MAX_DEPTH).unwrap_or(usize::MAX);
+        let mut cur = snap.parent();
+        for _ in 0..max_hops {
+            let Some(k) = cur else { return false };
+            if k.app != key.app {
+                return true;
+            }
+            if roots.contains(&k) {
+                return true;
+            }
+            match self.lookup(k) {
+                Lookup::Hit(s) => cur = s.parent(),
+                Lookup::Miss | Lookup::Gone => return true,
+            }
+        }
+        true
+    }
+
     /// Mark whether `app` is presented through the installed policy.
     pub fn set_policy(&self, app: AppId, on: bool) {
         self.policy.rcu(|cur| {
@@ -379,6 +500,13 @@ impl MirrorDirectory {
             .map_or(Owner::Unknown, |p| Owner::Pid(*p))
     }
 
+    /// Every application currently in the directory, in deterministic order (probe/tests).
+    pub fn app_ids(&self) -> Vec<AppId> {
+        let mut ids: Vec<AppId> = self.apps.load().keys().copied().collect();
+        ids.sort_by_key(|a| (a.connector.0, a.serial));
+        ids
+    }
+
     pub fn remove(&self, app: AppId) {
         self.set_pid(app, None);
         self.set_app_name(app, None);
@@ -386,8 +514,24 @@ impl MirrorDirectory {
         self.set_app_evidence(app, &IdentityEvidence::Unknown);
         self.set_app_same_uid(app, false);
         self.set_app_has_terminal(app, false);
+        self.connector_kinds.rcu(|cur| {
+            let mut next = HashMap::clone(cur);
+            next.remove(&app);
+            next
+        });
         self.set_root(app, None);
         self.set_policy(app, false);
+        self.sensitive.rcu(|cur| {
+            let mut next = HashSet::clone(cur);
+            next.remove(&app);
+            next
+        });
+        self.private_windows.rcu(|cur| {
+            let mut next = HashSet::clone(cur);
+            next.retain(|k| k.app != app);
+            next
+        });
+        self.set_verified_shell(app, false);
         self.set_text_unit(app, TextUnit::Scalar);
         self.set_text_insert_slack(app, 0);
         self.set_edit_quirks(app, EditQuirks::default());

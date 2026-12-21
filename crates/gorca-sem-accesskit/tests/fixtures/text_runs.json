@@ -1,0 +1,33 @@
+{
+  "tree": {
+    "id": 7,
+    "root": 1,
+    "app_name": "Editor",
+    "toolkit": "gtk4",
+    "scale": 1.0,
+    "full": true
+  },
+  "nodes": [
+    {
+      "id": 1,
+      "role": "window",
+      "label": "Editor",
+      "children": [2],
+      "bounds": {"x": 0.0, "y": 0.0, "w": 640.0, "h": 480.0}
+    },
+    {
+      "id": 2,
+      "role": "paragraph",
+      "states": ["FOCUSABLE"],
+      "text": {
+        "value": "Hi 😀￼end",
+        "word_starts": [0, 3, 5],
+        "caret": 5,
+        "selections": [{"start": 0, "end": 2}]
+      },
+      "children": []
+    }
+  ],
+  "focus": 2,
+  "removed": []
+}

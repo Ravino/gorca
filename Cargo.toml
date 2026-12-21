@@ -45,6 +45,7 @@ gorca-input-inject = { path = "crates/gorca-input-inject" }
 gorca-input-xkb = { path = "crates/gorca-input-xkb" }
 gorca-dbus = { path = "crates/gorca-dbus" }
 gorca-connector-atspi = { path = "crates/gorca-connector-atspi" }
+gorca-connector-accesskit = { path = "crates/gorca-connector-accesskit" }
 gorca-core = { path = "crates/gorca-core" }
 gorca-braille = { path = "crates/gorca-braille" }
 gorca-braille-brlapi = { path = "crates/gorca-braille-brlapi" }
@@ -60,6 +61,8 @@ gorca-present = { path = "crates/gorca-present" }
 gorca-present-ir = { path = "crates/gorca-present-ir" }
 gorca-fact-api = { path = "crates/gorca-fact-api" }
 gorca-sem-atspi = { path = "crates/gorca-sem-atspi" }
+gorca-sem-accesskit = { path = "crates/gorca-sem-accesskit" }
+gorca-identity = { path = "crates/gorca-identity" }
 gorca-diag = { path = "crates/gorca-diag" }
 gorca-graph = { path = "crates/gorca-graph" }
 

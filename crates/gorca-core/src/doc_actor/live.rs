@@ -378,10 +378,15 @@ impl LiveTracker {
         let quiet = !self.loaded;
         let mut seen: std::collections::HashSet<DocNodeId> = std::collections::HashSet::new();
         for id in touched.iter().take(MAX_TOUCHED) {
+            // M-1: a change inside a secret field/subtree never drives a live region, and a
+            // secret region root is never tracked or announced.
+            if crate::speakable::secret(doc, *id) {
+                continue;
+            }
             let Some((root, props)) = region_of(doc, *id) else {
                 continue;
             };
-            if !seen.insert(root) {
+            if crate::speakable::secret(doc, root) || !seen.insert(root) {
                 continue;
             }
             if let Some(r) = self.regions.get_mut(&root) {
@@ -443,6 +448,11 @@ impl LiveTracker {
                 gone.push(id);
                 continue;
             };
+            if crate::speakable::secret(doc, id) {
+                region.base = lines_of(doc, id);
+                region.first_dirty = None;
+                continue;
+            }
             let Some(props) = props_of(&v) else {
                 // No longer a region (hidden, attribute removed): follow the text silently.
                 region.base = lines_of(doc, id);
@@ -496,7 +506,7 @@ impl LiveTracker {
             for (id, r) in &mut self.regions {
                 if r.dropped > 0 {
                     total = total.saturating_add(r.dropped);
-                    if name.is_none() {
+                    if name.is_none() && !crate::speakable::secret(doc, *id) {
                         name = doc
                             .node(*id)
                             .and_then(|v| v.name.map(str::to_owned))
@@ -869,5 +879,83 @@ mod tests {
         data.sem = Some(Arc::new(e));
         let (d, r) = one_node(data, NodeFlags::BLOCK);
         assert!(region_of(&d, r).unwrap().1.busy);
+    }
+
+    #[test]
+    fn a_secret_field_never_drives_a_live_region_or_leaks_its_text() {
+        let mut d = WebDoc::new(1);
+        let m = region_data("polite", SemRole::Generic);
+        let region = SubtreeSpec::with_children(
+            NodeSpec::new(SemRole::Generic)
+                .flags(NodeFlags::BLOCK | NodeFlags::LIVE)
+                .data(Arc::new(m)),
+            vec![SubtreeSpec::leaf(
+                NodeSpec::new(SemRole::PasswordBox).text("old"),
+            )],
+        );
+        let root = SubtreeSpec::with_children(NodeSpec::new(SemRole::DocumentWeb), vec![region]);
+        assert!(
+            d.apply(&DocOp::InsertSubtree {
+                parent: None,
+                before: None,
+                subtree: Arc::new(root),
+            })
+            .is_ok()
+        );
+        let r = d.first_of(Cat::LIVE_REGION).unwrap();
+        let pw = d.first_child(r).unwrap();
+        assert!(
+            d.apply(&DocOp::SetText {
+                id: pw,
+                text: Some(Arc::from("SUPERSECRET-PW")),
+            })
+            .is_ok()
+        );
+        let t0 = Instant::now();
+        let mut t = LiveTracker::new();
+        t.on_batch(&d, &[r], t0);
+        assert!(t.tick(&d, t0 + Duration::from_millis(300)).is_empty());
+        let later = t0 + Duration::from_secs(5);
+        t.on_batch(&d, &[pw], later);
+        assert_eq!(t.next_deadline(), None);
+        for step in 0..50u64 {
+            for m in t.tick(&d, later + Duration::from_millis(step * 100)) {
+                assert!(!m.text.contains("SUPERSECRET-PW"));
+            }
+        }
+        assert!(t.regions.values().all(|r| r.first_dirty.is_none()));
+    }
+
+    #[test]
+    fn a_secret_region_root_is_never_tracked() {
+        use gorca_model::sem::SemFlags;
+        let mut data = region_data("assertive", SemRole::PasswordBox);
+        let mut e = (**data.sem.as_ref().unwrap()).clone();
+        e.sem.flags |= SemFlags::SECRET;
+        data.sem = Some(Arc::new(e));
+        let region = SubtreeSpec::with_children(
+            NodeSpec::new(SemRole::PasswordBox)
+                .flags(NodeFlags::BLOCK | NodeFlags::LIVE)
+                .data(Arc::new(data)),
+            vec![SubtreeSpec::leaf(
+                NodeSpec::new(SemRole::StaticText).text("SUPERSECRET-PW"),
+            )],
+        );
+        let root = SubtreeSpec::with_children(NodeSpec::new(SemRole::DocumentWeb), vec![region]);
+        let mut d = WebDoc::new(1);
+        assert!(
+            d.apply(&DocOp::InsertSubtree {
+                parent: None,
+                before: None,
+                subtree: Arc::new(root),
+            })
+            .is_ok()
+        );
+        let r = d.root().and_then(|root| d.first_child(root)).unwrap();
+        let t0 = Instant::now();
+        let mut t = LiveTracker::new();
+        t.on_batch(&d, &[r], t0);
+        assert!(t.regions.is_empty());
+        assert!(t.tick(&d, t0 + Duration::from_secs(5)).is_empty());
     }
 }

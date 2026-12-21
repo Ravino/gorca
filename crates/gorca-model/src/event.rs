@@ -147,6 +147,8 @@ pub enum ConnectorKind {
     Atspi,
     /// Reserved for the deferred Newton connector (R5).
     Newton,
+    /// The AccessKit-tree connector (ADR-0014, M19).
+    AccessKit,
     Fake,
 }
 

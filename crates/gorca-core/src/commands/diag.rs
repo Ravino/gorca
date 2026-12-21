@@ -27,7 +27,7 @@ use std::sync::{Arc, Mutex};
 use gorca_fuse::{Explain, TrailEntry};
 use gorca_model::fact::SourceId;
 use gorca_model::sem::{ConfClass, Group, ProvCode, SemEntry, SourceClass, TrustTier};
-use gorca_model::{SegmentKind, Utterance};
+use gorca_model::{ConnectorKind, SegmentKind, Utterance};
 use gorca_present::{Origin, Redacted};
 
 /// Whether the explain log may carry the text of segments. Off by default.
@@ -44,6 +44,12 @@ const TEXT_CUT: usize = 80;
 /// The `SourceId` of the AT-SPI connector: the primary source of every node (ADR-0024 2.2).
 pub const ATSPI_SOURCE: SourceId = SourceId {
     slot: 0,
+    generation: 0,
+};
+
+/// The `SourceId` of the optional AccessKit connector (ADR-0014 section 7.2).
+pub const ACCESSKIT_SOURCE: SourceId = SourceId {
+    slot: 1,
     generation: 0,
 };
 
@@ -117,6 +123,27 @@ impl SourceDirectory {
         d
     }
 
+    /// Register the optional AccessKit connector as Primary `SourceId{1,0}`, T1 (only when
+    /// `sources.accesskit = true`; disabled means no entry).
+    pub fn with_accesskit_primary(&self) -> bool {
+        self.register(SourceEntry {
+            id: ACCESSKIT_SOURCE,
+            name: Arc::from("accesskit"),
+            class: SourceClass::Primary,
+            tier: TrustTier::T1Platform,
+        })
+        .is_ok()
+    }
+
+    /// AT-SPI plus AccessKit when enabled.
+    pub fn with_sources(accesskit: bool) -> SourceDirectory {
+        let d = SourceDirectory::with_atspi_primary();
+        if accesskit {
+            let _ = d.with_accesskit_primary();
+        }
+        d
+    }
+
     pub fn get(&self, id: SourceId) -> Option<SourceEntry> {
         self.lock().iter().find(|s| s.id == id).cloned()
     }
@@ -139,6 +166,21 @@ impl SourceDirectory {
         match self.get(id) {
             Some(s) => s.name.to_string(),
             None => format!("#{}.{}", id.slot, id.generation),
+        }
+    }
+
+    /// The explain label of the connector owning an app (ADR-0014 section 7.2): `accesskit` for
+    /// an AccessKit app, `atspi` for AT-SPI (and when no app context is known).
+    fn connector_label(&self, kind: Option<ConnectorKind>) -> String {
+        match kind {
+            Some(ConnectorKind::AccessKit) => self
+                .get(ACCESSKIT_SOURCE)
+                .map_or_else(|| "accesskit".to_owned(), |s| s.name.to_string()),
+            Some(ConnectorKind::Atspi) | None => self
+                .get(ATSPI_SOURCE)
+                .map_or_else(|| "atspi".to_owned(), |s| s.name.to_string()),
+            Some(ConnectorKind::Newton) => "newton".to_owned(),
+            Some(ConnectorKind::Fake) => self.label(ATSPI_SOURCE),
         }
     }
 }
@@ -363,6 +405,19 @@ pub fn explain_utterance(
     sources: &SourceDirectory,
     with_text: bool,
 ) -> ExplainReport {
+    explain_utterance_for(u, entry, trace, sources, with_text, None)
+}
+
+/// Like [`explain_utterance`], naming the connector that owns the app the utterance was about
+/// (`None` keeps the default AT-SPI label).
+pub fn explain_utterance_for(
+    u: &Utterance,
+    entry: Option<&SemEntry>,
+    trace: Option<&Explain>,
+    sources: &SourceDirectory,
+    with_text: bool,
+    connector: Option<ConnectorKind>,
+) -> ExplainReport {
     // The text of what was said about a secret field is never shown, opt-in or not.
     let with_text = with_text && !entry.is_some_and(gorca_present::is_secret_entry);
     let segments = u
@@ -392,10 +447,10 @@ pub fn explain_utterance(
             })
             .collect()
     });
-    // The AT-SPI primary is the observed source of every fused node; secondaries join the list
-    // when they write (M23).
+    // The owning connector is the observed source of every fused node (AT-SPI or AccessKit);
+    // secondaries join the list when they write (M23).
     let names = if entry.is_some() {
-        vec![sources.label(ATSPI_SOURCE)]
+        vec![sources.connector_label(connector)]
     } else {
         Vec::new()
     };
@@ -453,6 +508,7 @@ fn seg_origin(_s: &gorca_model::Segment) -> u32 {
 
 /// Log the report of an utterance, one `info` line per report line (target `gorca::explain`).
 /// Segment text appears only when the opt-in is on.
+#[cfg(test)]
 pub fn log_report(
     sources: &SourceDirectory,
     u: &Utterance,
@@ -460,8 +516,20 @@ pub fn log_report(
     ir: Option<&Redacted>,
     secret: bool,
 ) -> ExplainReport {
+    log_report_for(sources, u, entry, ir, secret, None)
+}
+
+/// Like [`log_report`], with the connector owning the app (explain source label).
+pub fn log_report_for(
+    sources: &SourceDirectory,
+    u: &Utterance,
+    entry: Option<&SemEntry>,
+    ir: Option<&Redacted>,
+    secret: bool,
+    connector: Option<ConnectorKind>,
+) -> ExplainReport {
     let with_text = EXPLAIN_TEXT.load(Ordering::Relaxed) && !secret;
-    let mut report = explain_utterance(u, entry, None, sources, with_text);
+    let mut report = explain_utterance_for(u, entry, None, sources, with_text, connector);
     if let Some(ir) = ir {
         report = report.with_ir(ir, with_text, secret);
     }
@@ -550,6 +618,43 @@ mod tests {
         let r = explain_utterance(&utt(&["a"]), None, None, &SourceDirectory::new(), false);
         assert!(r.groups.is_none() && r.sources.is_empty());
         assert!(r.render().join("\n").contains("no fused entry"));
+    }
+
+    #[test]
+    fn explain_labels_the_owning_connector_source() {
+        let d = SourceDirectory::with_sources(true);
+        let ak = explain_utterance_for(
+            &utt(&["x"]),
+            Some(&entry()),
+            None,
+            &d,
+            false,
+            Some(ConnectorKind::AccessKit),
+        );
+        assert_eq!(ak.sources, ["accesskit"]);
+        let atspi = explain_utterance_for(
+            &utt(&["x"]),
+            Some(&entry()),
+            None,
+            &d,
+            false,
+            Some(ConnectorKind::Atspi),
+        );
+        assert_eq!(atspi.sources, ["atspi"]);
+        let none = explain_utterance(&utt(&["x"]), Some(&entry()), None, &d, false);
+        assert_eq!(none.sources, ["atspi"]);
+        // Disabled AccessKit leaves no source entry, but an AccessKit-owned app still labels so.
+        let disabled = SourceDirectory::with_sources(false);
+        assert!(disabled.get(ACCESSKIT_SOURCE).is_none());
+        let ak_off = explain_utterance_for(
+            &utt(&["x"]),
+            Some(&entry()),
+            None,
+            &disabled,
+            false,
+            Some(ConnectorKind::AccessKit),
+        );
+        assert_eq!(ak_off.sources, ["accesskit"]);
     }
 
     #[test]

@@ -1,0 +1,19 @@
+[package]
+name = "gorca-identity"
+description = "Shared process identity verification and identity helper (AT-SPI and AccessKit connectors)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+gorca-model = { workspace = true }
+libc = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tempfile = "3"

@@ -2,7 +2,7 @@
 //! Tests of the identity helper and its client.
 
 use super::*;
-use crate::identity_client::Client;
+use crate::client::Client;
 use std::process::{Child, Command};
 
 fn serve_in(dir: &Path, client_unit: Option<&str>) -> PathBuf {
@@ -50,7 +50,13 @@ const SHORT: Duration = Duration::from_millis(150);
 #[test]
 #[ignore = "runs the helper until killed; used by the transient-unit proof"]
 fn live_helper_server() {
-    run_helper(probe_param).expect("helper");
+    run_helper(
+        probe_param,
+        probe_param("NOTIFY_SOCKET")
+            .map(std::ffi::OsString::from)
+            .as_deref(),
+    )
+    .expect("helper");
 }
 
 /// Read-only live probe for `systemd-run --user` transient units with the full hardening
@@ -64,16 +70,14 @@ fn live_helper_identity_probe() {
         .expect("GORCA_PROBE_PID")
         .parse()
         .expect("pid");
-    crate::identity_client::configure(crate::identity_client::IdentityConfig::from_env(
-        probe_param,
-    ));
+    crate::client::configure(crate::client::IdentityConfig::from_env(probe_param));
     let start = crate::proc::read_proc_info(pid).start.expect("start time");
     let t = std::time::Instant::now();
-    let id = crate::identity_client::resolve(pid, start, Duration::from_millis(200));
+    let id = crate::client::resolve(pid, start, Duration::from_millis(200));
     let first = t.elapsed();
     let t = std::time::Instant::now();
     for _ in 0..100 {
-        let _ = crate::identity_client::resolve(pid, start, Duration::from_millis(200));
+        let _ = crate::client::resolve(pid, start, Duration::from_millis(200));
     }
     if let Some(list) = probe_param("GORCA_PROBE_PIDS") {
         // Processes started outside this unit (a unit's own children share its namespaces and
@@ -91,7 +95,7 @@ fn live_helper_identity_probe() {
                 let ok = &ok;
                 scope.spawn(move || {
                     for (pid, start) in chunk {
-                        if crate::identity_client::resolve(*pid, *start, T).is_some() {
+                        if crate::client::resolve(*pid, *start, T).is_some() {
                             ok.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                         }
                     }

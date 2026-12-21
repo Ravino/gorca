@@ -38,5 +38,7 @@ pub use call::{REPLY_GRACE, request};
 pub use connector::{Connector, ConnectorCtx, ConnectorError};
 pub use port::{AppChannel, AppControl, AppPort, PortError, app_channel, app_channel_with_budget};
 pub use registry::{
-    AppRegistrar, RegistrarError, RegistrarRequest, ScopeKey, ScopeRegistry, registrar_channel,
+    AppIdentity, AppRegistrar, ConnectorCaps, ProcessIdentity, RefusalReason, RegisterOutcome,
+    Registered, RegistrarError, RegistrarRequest, ScopeKey, ScopeRegistry, SourcePreference,
+    registrar_channel,
 };

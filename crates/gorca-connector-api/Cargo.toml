@@ -12,6 +12,7 @@ gorca-model = { workspace = true }
 gorca-rt = { workspace = true }
 gorca-ingress = { workspace = true }
 gorca-output-api = { workspace = true }
+bitflags = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]

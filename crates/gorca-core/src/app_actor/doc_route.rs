@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gorca_doc_source_api::DocEvent;
-use gorca_model::{AppId, AppInfo, AppLifecycle, DocKind, NodeEvent};
+use gorca_model::{AppId, AppInfo, AppLifecycle, DocKind, NodeEvent, NodeKey};
 
 use crate::doc_actor::repair::RepairReason;
 use crate::doc_actor::{DocDirectory, WebJoin};
@@ -114,8 +114,20 @@ impl DocRouter {
         }
     }
 
+    /// Whether `key` is a web document node and, if so, whether its document entry (or root) is
+    /// secret. `None` when the node belongs to no joined document; a joined node whose document is
+    /// gone fails closed (`Some(true)`). Used by the announcement path (M-1) so the app actor
+    /// withholds secret live-region text before it leaves the actor.
+    pub(super) fn node_secret(&self, key: NodeKey) -> Option<bool> {
+        let (doc, id) = self.link.join.get(key)?;
+        let Some(h) = self.link.docs.get(doc) else {
+            return Some(true);
+        };
+        Some(h.read.with(|d| crate::speakable::secret(d, id)))
+    }
+
     /// Ask the document that owns `node` (a node of its mirror) for a repair.
-    fn repair_doc_of(&self, node: gorca_model::NodeKey, why: RepairReason) {
+    fn repair_doc_of(&self, node: NodeKey, why: RepairReason) {
         if let Some((doc, _)) = self.link.join.get(node)
             && let Some(h) = self.link.docs.get(doc)
         {

@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use gorca_connector_atspi::{AtspiLabels, AtspiState, FetchCountersSnapshot};
 use gorca_core::MirrorDirectory;
-use gorca_model::{Lookup, PropMask};
+use gorca_model::{AppId, ConnectorKind, Lookup, PropMask};
 
 /// What a mirror read of one object found.
 #[derive(Clone, Debug, PartialEq)]
@@ -46,6 +46,16 @@ impl DaemonProbe {
             state,
             labels,
         }
+    }
+
+    /// Applications currently owned by the core (any source), deterministic order.
+    pub fn app_ids(&self) -> Vec<AppId> {
+        self.mirrors.app_ids()
+    }
+
+    /// The connector that owns `app`, when it is live in the mirror.
+    pub fn connector_kind(&self, app: AppId) -> Option<ConnectorKind> {
+        self.mirrors.connector_kind(app)
     }
 
     /// The event drain is up: applications started now are heard from their first event.

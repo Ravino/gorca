@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use gorca_connector_api::{RegistrarRequest, ScopeRegistry, registrar_channel};
+use gorca_connector_api::{RegistrarRequest, ScopeRegistry, SourcePreference, registrar_channel};
 use gorca_ingress::{IngressConfig, IngressReceiver, SlotBudget};
 use gorca_model::{ConnectorId, LocalId};
 
@@ -21,7 +21,10 @@ struct Core {
 fn core(delay: impl Fn(u64) -> Duration + Send + 'static) -> Core {
     let (registrar, mut rx) = registrar_channel(ConnectorId(1), 256);
     let budget = SlotBudget::new(100_000);
-    let table = Arc::new(Mutex::new(ScopeRegistry::new(Arc::clone(&budget))));
+    let table = Arc::new(Mutex::new(ScopeRegistry::new(
+        Arc::clone(&budget),
+        SourcePreference::default(),
+    )));
     let halves: Arc<Mutex<HashMap<AppId, IngressReceiver>>> = Arc::default();
     let announced: Arc<Mutex<Vec<gorca_model::AppInfo>>> = Arc::default();
     let (t, h, a) = (
@@ -33,8 +36,13 @@ fn core(delay: impl Fn(u64) -> Duration + Send + 'static) -> Core {
         let n = Arc::new(AtomicU64::new(0));
         while let Some(req) = rx.recv().await {
             match req {
-                RegistrarRequest::Announce { scope, info, reply } => {
-                    a.lock().unwrap().push(info);
+                RegistrarRequest::Announce {
+                    scope,
+                    info,
+                    identity,
+                    reply,
+                } => {
+                    a.lock().unwrap().push(info.clone());
                     let (t, h) = (Arc::clone(&t), Arc::clone(&h));
                     let d = delay(n.fetch_add(1, Ordering::Relaxed));
                     // Each announcement is served concurrently, like independent requests.
@@ -43,9 +51,12 @@ fn core(delay: impl Fn(u64) -> Duration + Send + 'static) -> Core {
                         let r = t.lock().unwrap().register(
                             ConnectorId(1),
                             scope,
+                            &info,
+                            &identity,
                             IngressConfig::default(),
                         );
-                        let r = r.map(|c| {
+                        let r = r.map(|registered| {
+                            let c = registered.channel;
                             let app = c.port.app;
                             // Keep the core half (control and request ends) alive with the
                             // ingress, as the app actor would.

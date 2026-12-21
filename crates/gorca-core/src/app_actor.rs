@@ -287,6 +287,9 @@ pub struct AppActor {
     settings_info_gen: u64,
     /// Bumped on every `Appeared` (a new identity must be re-evaluated against the denylist).
     info_generation: u64,
+    /// Set by the runtime when this actor is retired (preempted or removed): a retired actor
+    /// must not write its old application's directory entries or emit Reader events (S-1).
+    retired: Option<Arc<AtomicBool>>,
 }
 
 /// `showing` events forwarded per [`SHOWING_WINDOW`]: a banner is one event, an overview maps
@@ -372,6 +375,7 @@ impl AppActor {
             settings_seen: None,
             settings_info_gen: 0,
             info_generation: 0,
+            retired: None,
         }
     }
 
@@ -387,6 +391,19 @@ impl AppActor {
     pub fn with_sensitive_latch(mut self, latch: Arc<AtomicBool>) -> Self {
         self.sensitive_latch = Some(latch);
         self
+    }
+
+    /// The retired latch set by the runtime on preemption/retire (S-1).
+    #[must_use]
+    pub fn with_retired(mut self, retired: Arc<AtomicBool>) -> Self {
+        self.retired = Some(retired);
+        self
+    }
+
+    fn is_retired(&self) -> bool {
+        self.retired
+            .as_ref()
+            .is_some_and(|r| r.load(Ordering::Acquire))
     }
 
     /// Share the mutable application identity with the runtime fetch dispatcher.
@@ -416,6 +433,9 @@ impl AppActor {
         self.sensitive = true;
         if let Some(latch) = &self.sensitive_latch {
             latch.store(true, Ordering::Release);
+        }
+        if let Some(d) = &self.directory {
+            d.mark_app_sensitive(self.app);
         }
         self.fuse.set_force_secret(true);
         if let Some(info) = &self.identity {
@@ -542,6 +562,80 @@ impl AppActor {
         batch
     }
 
+    /// Whether an announcement event must be withheld as secret/private (M-1, X-1/X-5/X-6/X-10).
+    /// Fail closed: an announcement attributed to a node that cannot be proven safe is withheld.
+    /// A node-less announcement is withheld when the application itself is sensitive or has a
+    /// private window; production connectors always name the source node.
+    fn announcement_withheld(&self, node: Option<NodeKey>) -> bool {
+        if self.sticky_sensitive() {
+            return true;
+        }
+        if let Some(d) = &self.directory
+            && d.app_sensitive(self.app)
+        {
+            return true;
+        }
+        let app_private = self
+            .directory
+            .as_ref()
+            .is_some_and(|d| d.has_private_window(self.app));
+        let Some(key) = node else {
+            return app_private;
+        };
+        if key.app != self.app {
+            return true;
+        }
+        if let Some(d) = &self.directory
+            && d.in_private_window(key)
+        {
+            return true;
+        }
+        // A web document node is checked in the document mirror; it need not be in the app
+        // mirror. A joined node whose document is gone fails closed.
+        if let Some(r) = &self.web
+            && let Some(secret) = r.node_secret(key)
+        {
+            return secret;
+        }
+        // Mirror ancestry: snapshot/entry secret marks, X-6 prompt roots, private window roots,
+        // and the fusion writer's not-yet-attached entries all fail closed on a missing ancestor.
+        let shell_prompt = self.shell
+            || self
+                .directory
+                .as_ref()
+                .is_some_and(|d| d.verified_shell(self.app));
+        let max_hops =
+            usize::try_from(gorca_doc_source_api::limits::MAX_DEPTH).unwrap_or(usize::MAX);
+        let mut cur = Some(key);
+        let mut hops = 0usize;
+        while let Some(k) = cur {
+            if hops >= max_hops || k.app != self.app {
+                return true;
+            }
+            hops += 1;
+            if self
+                .fuse
+                .entry_of(k)
+                .is_some_and(|e| gorca_model::redact::entry_is_secret(&e))
+            {
+                return true;
+            }
+            let Some(v) = self.read.view(k).hit() else {
+                return true;
+            };
+            let snap = v.snap;
+            if let Some(d) = &self.directory {
+                if crate::runtime::mirror_secret_for_snapshot(d, &snap, shell_prompt) {
+                    return true;
+                }
+            } else if snap.is_sensitive() {
+                return true;
+            }
+            cur = snap.parent();
+        }
+        false
+    }
+
     /// Give the fusion writer of this app the plugin runtime (M18a, ADR-0026 K1).
     #[must_use]
     pub fn with_plugins(mut self, svc: Arc<dyn crate::plugin_port::PluginService>) -> Self {
@@ -623,6 +717,9 @@ impl AppActor {
 
     /// Queue a text event for the Reader; a full queue drops it and says so.
     fn send_text(&mut self, msg: TextMsg) {
+        if self.is_retired() {
+            return;
+        }
         let Some(l) = &self.text else { return };
         if l.tx.try_send(msg).is_err() {
             l.dropped.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -775,6 +872,9 @@ impl AppActor {
     }
 
     fn send_focus(&mut self, msg: FocusLaneMsg) -> bool {
+        if self.is_retired() {
+            return false;
+        }
         self.links.focus.try_send(msg).is_ok()
     }
 
@@ -854,10 +954,16 @@ impl AppActor {
     /// One iteration: control messages, Reader fill messages, then the ingress.
     pub fn pump(&mut self, now: Instant) -> AppRoute {
         let mut route = AppRoute::default();
+        if self.is_retired() {
+            return route;
+        }
         self.refresh_protection();
         self.refresh_sensitive();
         self.pump_control(now, &mut route);
         self.pump_fill(now);
+        if self.is_retired() {
+            return route;
+        }
         // X-6 ordering: fuse the snapshots this pump applied (a pushed dialog/password tree, a
         // Reader fetch reply) before a drained FocusChanged can reach the Reader. Otherwise a
         // same-pump focus could be routed while the modal subtree is still unmarked in the
@@ -926,6 +1032,23 @@ impl AppActor {
         };
         let mut s1_sent = SmallVec::<[NodeKey; 2]>::new();
         for (i, ev) in drained.events.iter().enumerate() {
+            if let NodeEvent::Announcement {
+                node, politeness, ..
+            } = ev
+                && self.announcement_withheld(*node)
+            {
+                self.forward_background(
+                    BackgroundMsg::Announcement {
+                        app: self.app,
+                        node: *node,
+                        text: Arc::from(""),
+                        politeness: *politeness,
+                        withheld: true,
+                    },
+                    &mut route,
+                );
+                continue;
+            }
             if self.ext_verdict(ev, &mut route) {
                 continue;
             }
@@ -1097,6 +1220,9 @@ impl AppActor {
 
     fn pump_control(&mut self, now: Instant, route: &mut AppRoute) {
         for _ in 0..MAX_CONTROL_PER_PUMP {
+            if self.is_retired() {
+                break;
+            }
             let next = match self.pending_control.take() {
                 Some(m) => Ok(m),
                 None => self.control.try_recv(),
@@ -1144,6 +1270,9 @@ impl AppActor {
                     if placeholder && identity_known {
                         tracing::debug!(app = ?self.app, "ignoring placeholder Appeared");
                     } else {
+                        if self.is_retired() {
+                            break;
+                        }
                         if let Some(cell) = &self.shared_info {
                             cell.store(Arc::new(info.clone()));
                         }
@@ -1211,6 +1340,7 @@ impl AppActor {
                             d.set_app_has_terminal(self.app, self.fuse.has_terminal());
                             d.set_root(self.app, info.root);
                             d.set_policy(self.app, self.profile.policy);
+                            d.set_verified_shell(self.app, info.verified_shell);
                         }
                         self.driver.set_class(AppClass::from_info(&info));
                         self.driver.set_dump_complete(info.dump_complete);
@@ -1376,13 +1506,17 @@ impl AppActor {
                 }
             }
             NodeEvent::Announcement {
-                text, politeness, ..
+                node,
+                text,
+                politeness,
             } => {
                 self.forward_background(
                     BackgroundMsg::Announcement {
                         app: self.app,
+                        node: *node,
                         text: Arc::clone(text),
                         politeness: *politeness,
+                        withheld: false,
                     },
                     route,
                 );
@@ -1534,6 +1668,9 @@ impl AppActor {
     }
 
     fn forward_background(&mut self, msg: BackgroundMsg, route: &mut AppRoute) {
+        if self.is_retired() {
+            return;
+        }
         if self.links.background.try_send(msg).is_ok() {
             route.forwarded_to_background += 1;
         } else {

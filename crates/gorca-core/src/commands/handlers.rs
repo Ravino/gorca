@@ -974,7 +974,18 @@ impl Reader {
             .clone()
             .filter(|(id, _)| *id == u.id)
             .map(|(_, ir)| ir);
-        let r = super::diag::log_report(&self.sources, &u, entry.as_deref(), ir.as_ref(), secret);
+        let connector = self
+            .cmd
+            .last_spoken_node
+            .and_then(|k| self.dir.connector_kind(k.app));
+        let r = super::diag::log_report_for(
+            &self.sources,
+            &u,
+            entry.as_deref(),
+            ir.as_ref(),
+            secret,
+            connector,
+        );
         let text = msg!(
             ExplainSummary,
             segments = r.segments.len(),

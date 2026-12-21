@@ -1165,9 +1165,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "gorca-connector-accesskit"
+version = "0.4.2"
+dependencies = [
+ "gorca-connector-api",
+ "gorca-doc-source-api",
+ "gorca-identity",
+ "gorca-ingress",
+ "gorca-model",
+ "gorca-output-api",
+ "gorca-rt",
+ "gorca-sem-accesskit",
+ "gorca-testkit",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "gorca-connector-api"
 version = "0.4.2"
 dependencies = [
+ "bitflags",
  "gorca-ingress",
  "gorca-model",
  "gorca-output-api",
@@ -1189,6 +1212,7 @@ dependencies = [
  "gorca-doc-source-api",
  "gorca-fuse",
  "gorca-i18n",
+ "gorca-identity",
  "gorca-ingress",
  "gorca-model",
  "gorca-output-api",
@@ -1269,6 +1293,7 @@ dependencies = [
  "gorca-braille",
  "gorca-braille-brlapi",
  "gorca-config",
+ "gorca-connector-accesskit",
  "gorca-connector-api",
  "gorca-connector-atspi",
  "gorca-core",
@@ -1453,6 +1478,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "gorca-identity"
+version = "0.4.2"
+dependencies = [
+ "gorca-model",
+ "libc",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
 name = "gorca-ingress"
 version = "0.4.2"
 dependencies = [
@@ -1610,6 +1645,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "gorca-sem-accesskit"
+version = "0.4.2"
+dependencies = [
+ "gorca-fuse",
+ "gorca-model",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "gorca-sem-atspi"
 version = "0.4.2"
 dependencies = [
@@ -1686,7 +1731,10 @@ name = "gorca-testkit"
 version = "0.4.2"
 dependencies = [
  "gorca-bench-b1",
+ "gorca-connector-accesskit",
  "gorca-connector-api",
+ "gorca-core",
+ "gorca-daemon",
  "gorca-doc-source-api",
  "gorca-fact-api",
  "gorca-i18n",
@@ -1694,12 +1742,15 @@ dependencies = [
  "gorca-model",
  "gorca-output-api",
  "gorca-rt",
+ "gorca-sem-accesskit",
  "libc",
  "serde",
  "serde_json",
  "smallvec",
+ "tempfile",
  "thiserror",
  "tokio",
+ "tracing-subscriber",
 ]
 
 [[package]]

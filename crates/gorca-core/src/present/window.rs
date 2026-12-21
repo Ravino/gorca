@@ -1445,7 +1445,7 @@ pub(crate) mod tests {
 
     pub(crate) struct Fx {
         pub reader: Reader,
-        pub _writer: MirrorWriter,
+        pub writer: MirrorWriter,
         pub epoch: Arc<EpochCell>,
     }
 
@@ -1478,7 +1478,7 @@ pub(crate) mod tests {
         let reader = Reader::new(Arc::clone(&epoch), dir, ModeKeys::default());
         Fx {
             reader,
-            _writer: writer,
+            writer,
             epoch,
         }
     }

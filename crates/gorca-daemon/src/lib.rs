@@ -76,7 +76,10 @@ use std::time::Duration;
 
 use anyhow::{Context, Result};
 use arc_swap::ArcSwap;
-use gorca_connector_api::{Connector, ConnectorCtx};
+use gorca_connector_accesskit::{AccessKitConnector, AccessKitOptions, AccessKitState};
+use gorca_connector_api::{
+    AppRegistrar, Connector, ConnectorCtx, SourcePreference as ApiSourcePreference,
+};
 use gorca_connector_atspi::{AtspiConnector, AtspiOptions, AtspiState};
 use gorca_core::{
     ControlMsg, Core, CoreConfig, CoreError, DaemonRequest, DiagNotice, PluginNotice, SpeechCtl,
@@ -371,7 +374,7 @@ async fn announce_notices(
 async fn supervise_connector(
     opts: AtspiOptions,
     state: AtspiState,
-    registry: gorca_connector_api::AppRegistrar,
+    registry: AppRegistrar,
     shutdown: CancellationToken,
 ) {
     let mut backoff = CONNECTOR_BACKOFF_MIN;
@@ -399,6 +402,59 @@ async fn supervise_connector(
             (backoff * 2).min(CONNECTOR_BACKOFF_MAX)
         };
     }
+}
+
+/// Keep the AccessKit connector running: restart it with backoff on failure (bad socket,
+/// listener error) while the rest keeps running. Returns when `shutdown` is cancelled.
+async fn supervise_accesskit(
+    socket: PathBuf,
+    state: AccessKitState,
+    registry: AppRegistrar,
+    shutdown: CancellationToken,
+) {
+    let mut backoff = CONNECTOR_BACKOFF_MIN;
+    loop {
+        let started = tokio::time::Instant::now();
+        let ctx = ConnectorCtx {
+            id: registry.connector(),
+            registry: registry.clone(),
+            shutdown: shutdown.child_token(),
+            clock: Clock::System,
+        };
+        let connector = Box::new(AccessKitConnector::with_state(
+            AccessKitOptions::unix(socket.clone()),
+            state.clone(),
+        ));
+        match connector.run(ctx).await {
+            Ok(()) => return,
+            Err(e) => tracing::warn!(
+                error = %e,
+                ?backoff,
+                "AccessKit connector failed; retrying"
+            ),
+        }
+        tokio::select! {
+            () = shutdown.cancelled() => return,
+            () = tokio::time::sleep(backoff) => {}
+        }
+        backoff = if started.elapsed() > Duration::from_secs(30) {
+            CONNECTOR_BACKOFF_MIN
+        } else {
+            (backoff * 2).min(CONNECTOR_BACKOFF_MAX)
+        };
+    }
+}
+
+/// Resolve the effective AccessKit socket: the configured absolute path, or
+/// `$XDG_RUNTIME_DIR/gorca/accesskit.sock` from the daemon's already-resolved runtime dir.
+fn resolve_accesskit_socket(
+    configured: &str,
+    runtime_dir: Option<&std::path::Path>,
+) -> Option<PathBuf> {
+    if !configured.is_empty() {
+        return Some(PathBuf::from(configured));
+    }
+    runtime_dir.map(|d| d.join("gorca").join("accesskit.sock"))
 }
 
 /// What the daemon returns for `main` to map to an exit code (ADR-0013 section 2.1).
@@ -429,6 +485,30 @@ fn ext_counters_extra(stats: Option<&Arc<gorca_ext_host::ExtStats>>) -> String {
         s.rebuilds,
         s.busy_skips,
         s.faults > 0 || s.disabled > 0 || s.busy_skips > 0,
+    )
+}
+
+/// Redacted AccessKit counters for `gorca ctl status`, counters.toml and the diagnostics bundle.
+fn accesskit_counters_extra(state: Option<&AccessKitState>) -> String {
+    let Some(state) = state else {
+        return String::new();
+    };
+    let c = state.counters();
+    format!(
+        "accesskit_connections = {}\naccesskit_active_sessions = {}\naccesskit_updates_applied = {}\naccesskit_updates_invalid = {}\naccesskit_updates_dropped_stale = {}\naccesskit_nodes_live = {}\naccesskit_actions_sent = {}\naccesskit_stale_reads = {}\naccesskit_session_panics = {}\naccesskit_protocol_errors = {}\naccesskit_bytes_in = {}\naccesskit_snapshot_retries = {}\naccesskit_announce_retries = {}\n",
+        c.connections,
+        c.active_sessions,
+        c.updates_applied,
+        c.updates_invalid,
+        c.updates_dropped_stale,
+        c.nodes_live,
+        c.actions_sent,
+        c.stale_reads,
+        c.session_panics,
+        c.protocol_errors,
+        c.bytes_in,
+        c.snapshot_retries,
+        c.announce_retries,
     )
 }
 
@@ -620,6 +700,7 @@ fn is_core_task(name: &str) -> bool {
             | "speech-lane"
             | "speech-failover"
             | "atspi-connector"
+            | "accesskit-connector"
             | "keyboard-source"
             | "key-pump"
             | "key-notices"
@@ -846,6 +927,39 @@ async fn run_inner(
             gorca_config::Backend::Ssip => SpeechMode::Ssip,
         };
     }
+    // `[sources]` is read once at startup (ADR-0014 section 10): connector lifecycle and
+    // ownership preference are fixed for the process lifetime, and hot reload never starts or
+    // stops the connector.
+    let source_settings = match opts.config_path.clone() {
+        Some(path) => config_task::startup_sources(&path).await,
+        None => gorca_config::SourcesSettings::default(),
+    };
+    let mut accesskit_socket = if source_settings.accesskit {
+        resolve_accesskit_socket(
+            &source_settings.accesskit_socket,
+            opts.runtime_dir.as_deref(),
+        )
+    } else {
+        None
+    };
+    if source_settings.accesskit && safe_mode {
+        tracing::info!("safe mode: AccessKit connector is off");
+        accesskit_socket = None;
+    } else if source_settings.accesskit && accesskit_socket.is_none() {
+        tracing::warn!(
+            "sources.accesskit is on but there is no runtime directory or socket path; connector is off"
+        );
+    }
+    let accesskit_enabled = accesskit_socket.is_some();
+    let source_preference = if accesskit_enabled {
+        match source_settings.prefer {
+            gorca_config::SourcePreference::Atspi => ApiSourcePreference::Atspi,
+            gorca_config::SourcePreference::AccessKit => ApiSourcePreference::AccessKit,
+        }
+    } else {
+        // With AccessKit off, AT-SPI is the only source and must also own unverified apps.
+        ApiSourcePreference::Atspi
+    };
     // `info.battery`: UPower over the system bus, read-only, under a 250 ms deadline.
     gorca_core::install_power_source(std::sync::Arc::new(power::UPower));
     let mut tasks = TaskSet::new(shutdown.child_token());
@@ -854,6 +968,7 @@ async fn run_inner(
     let core = Core::new(CoreConfig {
         shutdown_grace: SHUTDOWN_GRACE,
         lazy_attrs: opts.lazy_attrs,
+        source_preference,
         ..CoreConfig::default()
     })
     .with_startup_notices(startup_notices)
@@ -915,6 +1030,7 @@ async fn run_inner(
         core = core.with_app_policy(Arc::new(shell_policy::ShellPolicy::default()));
     }
     let registry = core.connector_registrar(ConnectorId(1));
+    let accesskit_registry = accesskit_enabled.then(|| core.connector_registrar(ConnectorId(2)));
     let epoch = core.epoch();
     let focused = core.focused_app();
     let atspi_state = AtspiState::default();
@@ -1008,7 +1124,7 @@ async fn run_inner(
         core
     };
     let core = wire::wire_pointer(core, &opts, &mut tasks, &shutdown).await;
-    let core = wire_sources::wire_sources(core);
+    let core = wire_sources::wire_sources(core, accesskit_enabled);
     let core = wire::wire_present_log(core, &opts, &atspi_state);
     let core = if safe_mode {
         core
@@ -1028,6 +1144,20 @@ async fn run_inner(
         Some(drain_probe),
         &shutdown,
     );
+    let accesskit_state = accesskit_enabled.then(AccessKitState::default);
+    if let (Some(socket), Some(accesskit_registry), Some(accesskit_state)) = (
+        accesskit_socket,
+        accesskit_registry,
+        accesskit_state.clone(),
+    ) {
+        wire::wire_accesskit(
+            &mut tasks,
+            socket,
+            accesskit_registry,
+            accesskit_state,
+            &shutdown,
+        );
+    }
 
     // Liveness, counters and the daemon-request handler (diagnostics, leaving safe mode).
     let core_stats = core.stats();
@@ -1040,15 +1170,17 @@ async fn run_inner(
         let v = verdicts.clone();
         let ext = ext_stats.clone();
         let facts = fact_engine.clone();
+        let ak = accesskit_state.clone();
         Arc::new(move || {
             let speech = sh.as_ref().map(SpeechHandle::stats);
             format!(
-                "core={:?} speech={:?} lanes={} ext={} facts={}",
+                "core={:?} speech={:?} lanes={} ext={} facts={} accesskit={}",
                 cs.snapshot(),
                 speech.unwrap_or_default(),
                 v.text(),
                 ext_counters_extra(ext.as_ref()).replace('\n', " "),
-                facts.counters_extra().replace('\n', " ")
+                facts.counters_extra().replace('\n', " "),
+                accesskit_counters_extra(ak.as_ref()).replace('\n', " ")
             )
         })
     };
@@ -1059,10 +1191,12 @@ async fn run_inner(
         let v = verdicts.clone();
         let ext = ext_stats.clone();
         let facts = fact_engine.clone();
+        let ak = accesskit_state.clone();
         Arc::new(move || {
             let speech = sh.as_ref().map(SpeechHandle::stats).unwrap_or_default();
             let mut extra = ext_counters_extra(ext.as_ref());
             extra.push_str(&facts.counters_extra());
+            extra.push_str(&accesskit_counters_extra(ak.as_ref()));
             counters::render(
                 state::now_unix_ms(),
                 &cs.snapshot(),

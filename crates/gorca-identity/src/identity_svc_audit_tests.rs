@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Reviewer audit tests for the identity helper (2026-10-26). Each one fails on b41a4be0.
 //! Run:
-//! `cargo test -p gorca-connector-atspi --lib identity_svc::audit -- `
+//! `cargo test -p gorca-identity --lib service::audit -- `
 
 use super::*;
 use std::process::Command;
