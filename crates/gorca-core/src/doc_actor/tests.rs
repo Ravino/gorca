@@ -158,6 +158,7 @@ fn rig_with_security_plugins(
         shell_prompt: false,
         security,
         plugins,
+        facts: None,
     });
     docs.insert(handle.clone());
     Rig {
@@ -563,6 +564,7 @@ async fn a_task_the_source_detached_stops_when_the_document_ends() {
         shell_prompt: false,
         security: None,
         plugins: None,
+        facts: None,
     });
     docs.insert(handle.clone());
     let task = tokio::spawn(fut);

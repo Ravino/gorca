@@ -29,15 +29,24 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use gorca_fuse::{AnchorId, FactIn, Grant, Input};
-use gorca_fuse::{Ivm, NodeIdx, PatchSource, Payload, Quirks, SourceInfo, SourceState, Val, Write};
-use gorca_model::fact::{Basis, SourceId};
+use gorca_fact_api::{
+    AnchorKinds, EvidenceMask, GrantPolicy, GrantRequest, InputNeeds, Scope, SourceDescriptor,
+    all_semantic_groups,
+};
+use gorca_fuse::{Ivm, NodeIdx, PatchSource, Quirks, Val, Write};
+use gorca_model::fact::{
+    Basis, Confidence, Fact, FactValue as ModelFactValue, SourceId, SrcSeq, Subject,
+};
 use gorca_model::sem::{Group, GroupClass, GroupCode, SemRole, SourceClass, TrustTier};
+
+use crate::fact_runtime::{
+    FactEngine, FactNodeIndex, FactSourceSpec, extension_identity, write_to_fact_value,
+};
 use gorca_model::synth::{
     MAX_VGROUP_MEMBERS, MAX_VGROUPS_PER_OWNER, MemberSpec, SpanSpec, SynthKey, SynthPlan,
     VGroupSpec,
 };
-use gorca_model::{ExtentOwner, NodeExtent, NodePolicy, VAction, VActs, VSelector};
+use gorca_model::{ExtentOwner, NodeExtent, NodeKey, NodePolicy, VAction, VActs, VSelector};
 
 pub mod input;
 pub use input::{InputDecl, InputOn};
@@ -456,6 +465,14 @@ pub struct Handoff {
 pub trait ScopeRunner: Send {
     /// The plugins, indexed.
     fn plugins(&self) -> &[PluginMeta];
+    /// The ADR-0024 fact-source declaration of each plugin, indexed like
+    /// [`ScopeRunner::plugins`]. `None` means the plugin has no `contribute-facts` grant and its
+    /// facts are dropped (fail closed). The daemon overrides this with the package tier, the
+    /// manifest's `[permissions.contribute-facts]` and the effective grants; the default gives
+    /// built-in and test runners the standard inferred grant for their trust tier.
+    fn fact_sources(&self, policy: GrantPolicy) -> Vec<Option<FactSourceSpec>> {
+        default_fact_sources(self.plugins(), policy)
+    }
     /// `[[watch]]` matches of a row: `(plugin, watch id)`. Native, cheap, no guest code.
     fn watches(&self, row: &Row) -> Vec<(usize, u16)>;
     /// The manifest `[[vaction]]` rows of each plugin (ADR-0028 §2.7), indexed like
@@ -3309,56 +3326,141 @@ pub fn to_write(group: Group, v: &FactValue) -> Option<Write> {
 // Applying operations to a writer's engine
 // ------------------------------------------------------------------------------------------
 
-/// Base slot of plugin sources in a writer's engine (below it: the layout label source).
-const SOURCE_SLOT_BASE: u32 = 0x5000;
+/// Base slot of layout label source in a writer's engine (the runtime's sources start at 0x8000).
+const SOURCE_SLOT_BASE: u32 = 0x4C43;
 /// TTL of an S4 plugin fact; a re-derivation renews it.
 const S4_TTL_MS: u64 = 600_000;
 /// Confidence of an inferred plugin fact (per mille); the tier cap hedges it.
 const S4_P_MILLI: u16 = 850;
+const _: () = assert!(SOURCE_SLOT_BASE > 0x4C42 && SOURCE_SLOT_BASE < 0x5000);
 
-/// The plugin sources registered in one writer's engine.
+/// The default fact-source specs of plugin runtimes without a package detail (tests, built-ins):
+/// an inferred source per plugin with the policy's tier grant. A safe-mode policy yields no
+/// specs, so the plugins' facts stay off.
+#[must_use]
+pub fn default_fact_sources(
+    metas: &[PluginMeta],
+    policy: GrantPolicy,
+) -> Vec<Option<FactSourceSpec>> {
+    metas
+        .iter()
+        .map(|m| {
+            let tier = match m.tier {
+                PluginTier::FirstParty => TrustTier::T2FirstParty,
+                PluginTier::TrustedThirdParty | PluginTier::Untrusted => TrustTier::T3Untrusted,
+            };
+            let descriptor = SourceDescriptor {
+                name: Arc::clone(&m.name),
+                class: SourceClass::Inferred,
+                version: (1, 0),
+                anchors: AnchorKinds::NONE,
+                wants: InputNeeds::NONE,
+            };
+            let request = GrantRequest {
+                class: SourceClass::Inferred,
+                tier,
+                semantic_groups: all_semantic_groups(),
+                evidence_groups: EvidenceMask::ALL,
+                ..GrantRequest::default()
+            };
+            let grant = policy.extension_grant(&descriptor, &request, true)?;
+            let identity = extension_identity(&m.name, &m.name, tier);
+            Some(FactSourceSpec {
+                descriptor,
+                identity,
+                grant,
+            })
+        })
+        .collect()
+}
+
+/// A source name unique to one writer scope while preserving the plugin id's lexicographic
+/// order (the `#` separator sorts below every id character). The identity inside the fact runtime
+/// stays the plain plugin id, so session memory (quarantine, pause, revocation) remains shared by
+/// the verified peer across scopes and reopens.
+#[must_use]
+pub fn scoped_source_name(id: &str, scope: Scope) -> Arc<str> {
+    match scope.doc {
+        Some(doc) => Arc::from(format!(
+            "{id}#c{}:{}:d{doc}",
+            scope.app.connector.0, scope.app.serial
+        )),
+        None => Arc::from(format!(
+            "{id}#c{}:{}",
+            scope.app.connector.0, scope.app.serial
+        )),
+    }
+}
+
+/// The plugin sources registered in one writer's engine, all attached through the M23-0 fact
+/// runtime and admitted by its `FactPort` slices. Plugin facts never enter the engine directly:
+/// `Inferred` and inferred retracts are offered on the source's port and reach the registers as
+/// runtime `Admitted`/`Released`/epoch events; S1 computed patches (`FactOp::Patch`) stay
+/// deterministic S1 registers (ADR-0022 §2.9).
 #[derive(Debug)]
 pub struct PluginSources {
-    ids: Vec<SourceId>,
+    engine: FactEngine,
+    scope: Scope,
+    ids: Vec<Option<SourceId>>,
     names: Vec<Arc<str>>,
-    seq: u64,
-    epoch: u64,
 }
 
 impl PluginSources {
-    /// Register one S4 source per plugin in `ivm`.
-    pub fn register<Q: Quirks, P: PatchSource>(ivm: &mut Ivm<Q, P>, metas: &[PluginMeta]) -> Self {
-        let mut ids = Vec::new();
-        let mut names = Vec::new();
-        for (i, m) in metas.iter().enumerate() {
-            let id = SourceId {
-                slot: SOURCE_SLOT_BASE + u32::try_from(i).unwrap_or(0),
-                generation: 0,
+    /// Register and attach one source per plugin that has a grant (`specs`, indexed like
+    /// `metas`). A missing spec or a safe-mode/duplicate refusal leaves that plugin's slot `None`
+    /// and its follow-up fact operations are dropped fail-closed.
+    pub fn register(
+        engine: &FactEngine,
+        scope: Scope,
+        metas: &[PluginMeta],
+        mut specs: Vec<Option<FactSourceSpec>>,
+    ) -> Self {
+        specs.resize_with(metas.len(), || None);
+        let mut ids = Vec::with_capacity(metas.len());
+        for (i, meta) in metas.iter().enumerate() {
+            let Some(mut spec) = specs.get_mut(i).and_then(Option::take) else {
+                ids.push(None);
+                continue;
             };
-            let info = SourceInfo {
-                id,
-                name: Arc::clone(&m.name),
-                class: SourceClass::Inferred,
-                tier: TrustTier::T3Untrusted,
-                kind_order: 8,
-                grant: Grant::standard(),
-            };
-            if ivm.set_source(info).is_ok() {
-                ivm.set_source_state(id, 1, SourceState::Active);
+            spec.descriptor.name = scoped_source_name(&meta.name, scope);
+            match engine.ensure_source(&spec.descriptor, &spec.identity) {
+                Ok(source) => match engine.attach_scope(source, scope, spec.grant) {
+                    Ok(()) => ids.push(Some(source)),
+                    Err(e) => {
+                        tracing::warn!(plugin = %meta.name, error = %e, "plugin fact source did not attach");
+                        let _ = engine.release_source(source);
+                        ids.push(None);
+                    }
+                },
+                Err(e) => {
+                    tracing::warn!(plugin = %meta.name, error = %e, "plugin fact source did not register");
+                    ids.push(None);
+                }
             }
-            ids.push(id);
-            names.push(Arc::clone(&m.name));
         }
         Self {
+            engine: engine.clone(),
+            scope,
             ids,
-            names,
-            seq: 0,
-            epoch: 1,
+            names: metas.iter().map(|m| Arc::clone(&m.name)).collect(),
         }
     }
 
-    /// Apply the operations. Returns the engine nodes that now need a run.
-    pub fn apply<Q: Quirks, P: PatchSource>(&mut self, ivm: &mut Ivm<Q, P>, ops: Vec<FactOp>) {
+    /// The runtime source of one plugin index, if it has a fact grant.
+    #[must_use]
+    pub fn source_of(&self, plugin: usize) -> Option<SourceId> {
+        self.ids.get(plugin).copied().flatten()
+    }
+
+    /// Offer the plugin operations on their sources' ports; computed S1 patches and retracts go
+    /// straight to the engine's deterministic patch layer. The runtime's admission lane is
+    /// pumped by the writer's next `pump_facts` in the same turn.
+    pub fn apply<Q: Quirks, P: PatchSource>(
+        &mut self,
+        ivm: &mut Ivm<Q, P>,
+        index: &dyn FactNodeIndex,
+        ops: Vec<FactOp>,
+    ) {
         for op in ops {
             match op {
                 FactOp::Patch {
@@ -3374,8 +3476,17 @@ impl PluginSources {
                     plugin,
                     write,
                 } => {
-                    self.seq += 1;
-                    self.fact(ivm, node, plugin, Payload::Sem(write));
+                    let Some(source) = self.ids.get(plugin).copied().flatten() else {
+                        continue;
+                    };
+                    let Some(key) = index.key_of(NodeIdx(node)) else {
+                        continue;
+                    };
+                    let Some(value) = write_to_fact_value(&write) else {
+                        continue;
+                    };
+                    let group = write.group().group_code();
+                    self.offer_fact(source, key, group, value);
                 }
                 FactOp::Retract {
                     node,
@@ -3388,71 +3499,60 @@ impl PluginSources {
                             ivm.retract_computed(NodeIdx(node), name, group);
                         }
                     } else {
-                        self.seq += 1;
-                        let seq = self.seq;
-                        if let Some(id) = self.ids.get(plugin).copied() {
-                            let anchor = AnchorId::Node(NodeIdx(node));
-                            let f = FactIn {
-                                source: id,
-                                group: group.group_code(),
-                                seq,
-                                payload: Payload::Retract,
-                                p_milli: S4_P_MILLI,
-                                basis: Basis::None,
-                                bind_gen: ivm.resolve_anchor(&anchor).generation,
-                                admitted_at_ms: ivm.clock(),
-                                ttl_ms: Some(S4_TTL_MS),
-                                anchor,
-                            };
-                            let _ = ivm.apply([Input::Fact(Box::new(f))]);
-                        }
+                        let Some(source) = self.ids.get(plugin).copied().flatten() else {
+                            continue;
+                        };
+                        let Some(key) = index.key_of(NodeIdx(node)) else {
+                            continue;
+                        };
+                        self.offer_fact(source, key, group.group_code(), ModelFactValue::Retract);
                     }
                 }
                 FactOp::Mask { plugin } => {
-                    if let (Some(name), Some(id)) = (self.names.get(plugin), self.ids.get(plugin)) {
+                    if let Some(name) = self.names.get(plugin) {
                         ivm.clear_computed_source(name);
-                        self.epoch += 1;
-                        ivm.set_source_state(*id, self.epoch, SourceState::Quarantined);
+                    }
+                    if let Some(source) = self.ids.get(plugin).copied().flatten() {
+                        let _ = self.engine.privacy_pause(source, self.scope);
                     }
                 }
                 FactOp::Unmask { plugin } => {
-                    if let Some(id) = self.ids.get(plugin) {
-                        self.epoch += 1;
-                        ivm.set_source_state(*id, self.epoch, SourceState::Active);
+                    if let Some(source) = self.ids.get(plugin).copied().flatten() {
+                        // An automatic resume cannot lift a remembered quarantine/revocation.
+                        let _ = self.engine.resume(source, self.scope, false);
                     }
                 }
             }
         }
     }
 
-    fn fact<Q: Quirks, P: PatchSource>(
-        &mut self,
-        ivm: &mut Ivm<Q, P>,
-        node: u32,
-        plugin: usize,
-        payload: Payload,
-    ) {
-        let Some(id) = self.ids.get(plugin).copied() else {
-            return;
+    fn offer_fact(&self, source: SourceId, key: NodeKey, group: GroupCode, value: ModelFactValue) {
+        let ttl = match &value {
+            ModelFactValue::Retract => None,
+            ModelFactValue::Absent | ModelFactValue::Value(_) => {
+                Some(u32::try_from(S4_TTL_MS).unwrap_or(u32::MAX))
+            }
         };
-        let group = match &payload {
-            Payload::Sem(w) => w.group().group_code(),
-            Payload::Retract | Payload::Evidence(_) => return,
-        };
-        let anchor = AnchorId::Node(NodeIdx(node));
-        let f = FactIn {
-            source: id,
+        let fact = Fact {
+            subject: Subject::Node(key),
             group,
-            seq: self.seq,
-            payload,
-            p_milli: S4_P_MILLI,
+            value,
+            seq: SrcSeq(self.engine.next_seq(source)),
+            conf: Confidence::from_p_milli(S4_P_MILLI),
             basis: Basis::None,
-            bind_gen: ivm.resolve_anchor(&anchor).generation,
-            admitted_at_ms: ivm.clock(),
-            ttl_ms: Some(S4_TTL_MS),
-            anchor,
+            ttl_ms: ttl,
         };
-        let _ = ivm.apply([Input::Fact(Box::new(f))]);
+        let _ = self.engine.offer(source, self.scope, fact);
+    }
+
+    /// Release every plugin source of this scope. The writer pumps the resulting `Released`
+    /// events in the same turn, which removes the registrations from its engine.
+    pub fn release(&mut self) {
+        for slot in &mut self.ids {
+            if let Some(source) = slot.take() {
+                let _ = self.engine.release_source(source);
+            }
+        }
     }
 }
 

@@ -21,6 +21,7 @@ libc = { workspace = true }
 
 [dev-dependencies]
 criterion = { workspace = true }
+gorca-fact-api = { workspace = true }
 
 [[bin]]
 name = "e2e"

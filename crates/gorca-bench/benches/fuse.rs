@@ -41,7 +41,8 @@ use gorca_fuse::{
     PatchSource, Payload, PrimarySlot, Profile, Rules, S0Node, SelectorReads, SourceInfo,
     SourceState, Val, Write,
 };
-use gorca_model::fact::{Basis, SourceId};
+use gorca_model::fact::{Basis, Confidence, Fact, FactValue, PropValue, SourceId, SrcSeq, Subject};
+use gorca_model::ids::{AppId, ConnectorId, LocalId, NodeKey};
 use gorca_model::sem::{
     Avail, Check, Expand, Group, Orientation, SemEntry, SemRole, SourceClass, TrustTier,
 };
@@ -700,6 +701,242 @@ impl World {
     }
 }
 
+// ---- runtime fact lane (M-14 combined with the B-FUSE mix) --------------------------------------
+
+struct RtLookup<'a> {
+    e: &'a Engine,
+    app: AppId,
+    scope: gorca_fact_api::Scope,
+}
+
+impl gorca_fact_api::ScopeLookup for RtLookup<'_> {
+    fn node_scope(&self, node: NodeKey) -> Option<gorca_fact_api::Scope> {
+        (node.app == self.app && self.e.contains(nid(node.local.0 as usize))).then_some(self.scope)
+    }
+
+    fn was_recent_doc(&self, _doc: Option<u64>, _pinned: gorca_fact_api::Scope) -> bool {
+        false
+    }
+
+    fn bind(&self, subject: &Subject, _pinned: gorca_fact_api::Scope) -> gorca_fact_api::BindInfo {
+        match subject {
+            Subject::Node(key) if key.app == self.app => {
+                let idx = nid(usize::try_from(key.local.0).unwrap_or(usize::MAX));
+                let r = self.e.resolve_anchor(&AnchorId::Node(idx));
+                gorca_fact_api::BindInfo {
+                    quality: r.quality,
+                    generation: r.generation,
+                }
+            }
+            _ => gorca_fact_api::BindInfo::UNBOUND,
+        }
+    }
+
+    fn privacy(&self, _subject: &Subject) -> gorca_fact_api::PrivacyClass {
+        gorca_fact_api::PrivacyClass::Normal
+    }
+
+    fn has_register(&self, _subject: &Subject, _group: gorca_model::sem::GroupCode) -> bool {
+        false
+    }
+}
+
+fn admitted_anchor(subject: &Subject) -> Option<AnchorId> {
+    match subject {
+        Subject::Node(key) => Some(AnchorId::Node(nid(key.local.0 as usize))),
+        Subject::Anchor(_) => None,
+    }
+}
+
+fn admitted_payload(value: &FactValue) -> Option<Payload> {
+    match value {
+        FactValue::Value(PropValue::Name(s)) => {
+            Some(Payload::Sem(Write::Val(Val::Name(Arc::clone(s)))))
+        }
+        FactValue::Value(PropValue::Description(s)) => {
+            Some(Payload::Sem(Write::Val(Val::Description(Arc::clone(s)))))
+        }
+        _ => None,
+    }
+}
+
+/// A fake Secondary source admitted through the real `SourceRuntime`/`FactPort` path, used beside
+/// the B-FUSE primary mix at 5k facts/s (M-14 combined).
+struct RuntimeLane {
+    rt: gorca_fact_api::SourceRuntime,
+    sid: SourceId,
+    scope: gorca_fact_api::Scope,
+    app: AppId,
+    writer: gorca_fact_api::WriterKey,
+    events: Vec<gorca_fact_api::RuntimeEvent>,
+    offer_out: Vec<gorca_fact_api::RuntimeEvent>,
+    has_pending: bool,
+    offered: usize,
+    outcomes: [usize; 4],
+    admitted: usize,
+    offer_us: Vec<f64>,
+    slice_us: Vec<f64>,
+    slice_per_fact_us: Vec<f64>,
+}
+
+impl RuntimeLane {
+    fn new(w: &mut World) -> RuntimeLane {
+        use gorca_fact_api::{
+            AnchorKinds, EvidenceMask, MIN_CONF_FLOOR, RuntimeConfig, Scope, SourceGrant,
+            TokenBucket, WriterKey, all_semantic_groups, derive_port_cap, first_party_descriptor,
+            first_party_identity,
+        };
+        let app = AppId {
+            connector: ConnectorId(1),
+            serial: 1,
+        };
+        let scope = Scope {
+            app,
+            doc: None,
+            site: None,
+            tab: None,
+        };
+        let mut rt = gorca_fact_api::SourceRuntime::new(RuntimeConfig::default());
+        let descriptor = first_party_descriptor(
+            "bench-runtime-bus",
+            SourceClass::Secondary,
+            AnchorKinds::ALL,
+        );
+        let sid = rt
+            .register_source(
+                descriptor,
+                first_party_identity("bench-runtime-bus", "bench-peer"),
+            )
+            .unwrap();
+        let mut grant = SourceGrant::new(SourceClass::Secondary, TrustTier::T2FirstParty);
+        grant.anchors = AnchorKinds::ALL;
+        grant.semantic_groups = all_semantic_groups();
+        grant.evidence_groups = EvidenceMask::ALL;
+        grant.conf_floor = [MIN_CONF_FLOOR; 3];
+        grant.rate = TokenBucket::new(200_000, 200_000);
+        grant.max_registers = 16_384;
+        grant.max_port_entries = derive_port_cap(16_384);
+        let mut out = Vec::new();
+        rt.attach(sid, scope, grant, 0, &mut out).unwrap();
+        w.e.set_source(SourceInfo {
+            id: sid,
+            name: Arc::from("bench-runtime-bus"),
+            class: SourceClass::Secondary,
+            tier: TrustTier::T2FirstParty,
+            kind_order: 0,
+            grant: Grant::standard(),
+        })
+        .unwrap();
+        w.e.set_source_state(sid, 1, SourceState::Active);
+        RuntimeLane {
+            rt,
+            sid,
+            scope,
+            app,
+            writer: WriterKey::of(scope),
+            events: Vec::with_capacity(16),
+            offer_out: Vec::new(),
+            has_pending: false,
+            offered: 0,
+            outcomes: [0; 4],
+            admitted: 0,
+            offer_us: Vec::new(),
+            slice_us: Vec::new(),
+            slice_per_fact_us: Vec::new(),
+        }
+    }
+
+    fn offer(&mut self, w: &mut World) {
+        w.seq += 1;
+        let node = w.pick();
+        let key = NodeKey {
+            app: self.app,
+            local: LocalId(node as u64),
+        };
+        let text = Arc::clone(&w.names[w.rng.below(w.names.len())]);
+        let (group, value, ttl) = if w.rng.pct(60) {
+            (Group::Description, PropValue::Description(text), None)
+        } else {
+            (Group::Name, PropValue::Name(text), Some(60_000))
+        };
+        let fact = Fact {
+            subject: Subject::Node(key),
+            group: group.group_code(),
+            value: FactValue::Value(value),
+            seq: SrcSeq(w.seq),
+            conf: Confidence::from_p_milli(990),
+            basis: Basis::None,
+            ttl_ms: ttl,
+        };
+        self.offer_out.clear();
+        let t = Instant::now();
+        let outcome = self
+            .rt
+            .offer(self.sid, self.scope, fact, w.clock, &mut self.offer_out);
+        self.offer_us.push(us(t.elapsed()));
+        self.offered += 1;
+        match outcome {
+            gorca_fact_api::OfferOutcome::Accepted => {
+                self.outcomes[0] += 1;
+                self.has_pending = true;
+            }
+            gorca_fact_api::OfferOutcome::Coalesced => {
+                self.outcomes[1] += 1;
+                self.has_pending = true;
+            }
+            gorca_fact_api::OfferOutcome::Throttled => self.outcomes[2] += 1,
+            gorca_fact_api::OfferOutcome::Rejected(_) => self.outcomes[3] += 1,
+        }
+    }
+
+    fn pump_inputs(&mut self, w: &World) -> (gorca_fact_api::SliceReport, Vec<Input>, f64) {
+        let lookup = RtLookup {
+            e: &w.e,
+            app: self.app,
+            scope: self.scope,
+        };
+        self.events.clear();
+        let t = Instant::now();
+        let rep = self.rt.pump(
+            self.writer,
+            &lookup,
+            gorca_fact_api::SliceBudget::default(),
+            w.clock,
+            &mut self.events,
+        );
+        let slice_us = us(t.elapsed());
+        let mut inputs = Vec::with_capacity(rep.admitted as usize);
+        for ev in self.events.drain(..) {
+            let gorca_fact_api::RuntimeEvent::Admitted {
+                source, admitted, ..
+            } = ev
+            else {
+                continue;
+            };
+            let Some(anchor) = admitted_anchor(&admitted.fact.subject) else {
+                continue;
+            };
+            let Some(payload) = admitted_payload(&admitted.fact.value) else {
+                continue;
+            };
+            inputs.push(Input::Fact(Box::new(FactIn {
+                source,
+                anchor,
+                group: admitted.fact.group,
+                seq: admitted.fact.seq.0,
+                payload,
+                p_milli: admitted.fact.conf.p_milli,
+                basis: admitted.fact.basis,
+                bind_gen: admitted.bind.generation,
+                admitted_at_ms: w.clock,
+                ttl_ms: admitted.fact.ttl_ms.map(u64::from),
+            })));
+        }
+        self.admitted += inputs.len();
+        (rep, inputs, slice_us)
+    }
+}
+
 #[inline]
 fn spin_until(t: Instant) {
     while Instant::now() < t {
@@ -824,7 +1061,14 @@ struct StormOut {
 
 /// Real-time paced storm. `batched`: one apply+run per 1 ms coalescer tick; otherwise one per
 /// event (per-event tail, the strict reading of "p99 <= 2 us/event").
-fn storm(w: &mut World, rate: usize, secs: f64, batched: bool, facts_rate: usize) -> StormOut {
+fn storm(
+    w: &mut World,
+    rate: usize,
+    secs: f64,
+    batched: bool,
+    facts_rate: usize,
+    mut runtime: Option<&mut RuntimeLane>,
+) -> StormOut {
     let tick = if batched {
         Duration::from_millis(1)
     } else {
@@ -867,14 +1111,22 @@ fn storm(w: &mut World, rate: usize, secs: f64, batched: bool, facts_rate: usize
                 batch.push(w.primary_event());
             }
             for _ in 0..facts_per_tick {
-                batch.push(w.fact());
+                if let Some(lane) = runtime.as_deref_mut() {
+                    lane.offer(w);
+                } else {
+                    batch.push(w.fact());
+                }
             }
         } else {
             batch.push(w.primary_event());
             fact_acc += fact_per_event;
             while fact_acc >= 1.0 {
                 fact_acc -= 1.0;
-                batch.push(w.fact());
+                if let Some(lane) = runtime.as_deref_mut() {
+                    lane.offer(w);
+                } else {
+                    batch.push(w.fact());
+                }
             }
         }
         // The logical clock advances once per coalescer batch (per 1000 events in per-event mode);
@@ -886,8 +1138,20 @@ fn storm(w: &mut World, rate: usize, secs: f64, batched: bool, facts_rate: usize
             tick_series.push(us(d));
             busy += d;
         }
-        let n_in = batch.len();
         let t0 = Instant::now();
+        if let Some(lane) = runtime.as_deref_mut()
+            && lane.has_pending
+        {
+            let (rep, inputs, slice) = lane.pump_inputs(w);
+            lane.has_pending = false;
+            lane.slice_us.push(slice);
+            if rep.admitted > 0 {
+                lane.slice_per_fact_us.push(slice / f64::from(rep.admitted));
+            }
+            batch.extend(inputs);
+            black_box(rep);
+        }
+        let n_in = batch.len();
         let ar = w.e.apply(batch.drain(..));
         let rr =
             w.e.run(Budget::until(Instant::now() + Duration::from_millis(2)));
@@ -949,7 +1213,22 @@ fn storm(w: &mut World, rate: usize, secs: f64, batched: bool, facts_rate: usize
             black_box(r.fuse_calls);
         }
     }
-    // Drain what is left to report the end backlog, then settle.
+    // Drain runtime facts left queued, then report the end backlog and settle.
+    if let Some(lane) = runtime
+        && lane.has_pending
+    {
+        let (rep, inputs, slice) = lane.pump_inputs(w);
+        lane.has_pending = false;
+        lane.slice_us.push(slice);
+        if rep.admitted > 0 {
+            lane.slice_per_fact_us.push(slice / f64::from(rep.admitted));
+        }
+        if !inputs.is_empty() {
+            w.e.apply(inputs);
+            w.e.run(Budget::UNLIMITED);
+        }
+        black_box(rep);
+    }
     let pending_end = w.e.pending();
     w.e.run(Budget::UNLIMITED);
     StormOut {
@@ -986,7 +1265,7 @@ fn scenario_storm(rep: &mut Report, secs: f64) {
     for (i, rate) in [10_000usize, 25_000, 50_000].into_iter().enumerate() {
         for batched in [false, true] {
             let mut w = World::build(100_000, 100, false);
-            let r = storm(&mut w, rate, secs, batched, 5_000);
+            let r = storm(&mut w, rate, secs, batched, 5_000, None);
             eprintln!(
                 "rate {rate}/s {:7}: events {} util {:.1} % lag {} / {}  pending max {} end {}",
                 if batched { "batched" } else { "per-ev" },
@@ -1108,13 +1387,175 @@ fn scenario_storm(rep: &mut Report, secs: f64) {
     );
 }
 
+fn scenario_runtime(rep: &mut Report, secs: f64) {
+    eprintln!(
+        "\n== runtime: B-FUSE mix + fake Secondary at 5k facts/s through SourceRuntime/FactPort =="
+    );
+    let mut json = String::from("[");
+    let mut first = true;
+    let mut worst_pe = 0.0f64;
+    let mut worst_batch = 0.0f64;
+    let mut worst_p50 = 0.0f64;
+    let mut worst_p999 = 0.0f64;
+    let mut worst_prio = 0.0f64;
+    let mut util50 = 0.0f64;
+    let mut worst_offer_p99 = 0.0f64;
+    let mut worst_slice_p99 = 0.0f64;
+    let mut worst_fact_p99 = 0.0f64;
+    let mut worst_details = String::new();
+    for rate in [10_000usize, 25_000, 50_000] {
+        for batched in [false, true] {
+            let mut w = World::build(100_000, 100, false);
+            let mut lane = RuntimeLane::new(&mut w);
+            let r = storm(&mut w, rate, secs, batched, 5_000, Some(&mut lane));
+            let offer = pct(std::mem::take(&mut lane.offer_us));
+            let slice = pct(std::mem::take(&mut lane.slice_us));
+            let per_fact = pct(std::mem::take(&mut lane.slice_per_fact_us));
+            eprintln!(
+                "rate {rate}/s {:7}: events {} util {:.1} % lag {} / {}  pending max {} end {}",
+                if batched { "batched" } else { "per-ev" },
+                r.events,
+                r.util * 100.0,
+                r.lag_batches,
+                r.batches,
+                r.pending_max,
+                r.pending_end
+            );
+            eprintln!(
+                "    runtime: offered {} accepted {} coalesced {} throttled {} rejected {} admitted {}",
+                lane.offered,
+                lane.outcomes[0],
+                lane.outcomes[1],
+                lane.outcomes[2],
+                lane.outcomes[3],
+                lane.admitted
+            );
+            eprintln!("    offer:           {}", offer.show("us"));
+            eprintln!("    pump slice:      {}", slice.show("us"));
+            eprintln!("    slice / admitted fact: {}", per_fact.show("us"));
+            if batched {
+                eprintln!(
+                    "    per-event cost (batch avg): {}",
+                    r.batch_ns_per_event.show("ns")
+                );
+                eprintln!(
+                    "    batch total:                {}",
+                    r.batch_total_us.show("us")
+                );
+                worst_batch = worst_batch.max(r.batch_ns_per_event.p99);
+            } else {
+                eprintln!(
+                    "    per-event cost (apply+run+publish): {}",
+                    r.per_event_ns.show("ns")
+                );
+                eprintln!(
+                    "    priority event -> sink (during the storm): {}",
+                    r.prio_us.show("us")
+                );
+                worst_prio = worst_prio.max(r.prio_us.p99);
+                worst_pe = worst_pe.max(r.per_event_ns.p99);
+                if rate >= 25_000 {
+                    worst_p50 = worst_p50.max(r.per_event_ns.p50);
+                }
+                worst_p999 = worst_p999.max(r.per_event_ns.p999);
+                if rate == 50_000 {
+                    util50 = r.util;
+                }
+            }
+            if offer.p99 > worst_offer_p99 {
+                worst_offer_p99 = offer.p99;
+            }
+            if slice.p99 > worst_slice_p99 {
+                worst_slice_p99 = slice.p99;
+            }
+            if per_fact.p99 > worst_fact_p99 {
+                worst_fact_p99 = per_fact.p99;
+                worst_details = format!(
+                    "rate {rate}/s {}: offer p99 {:.3} us, slice p99 {:.3} us, slice/admitted p99 {:.3} us",
+                    if batched { "batched" } else { "per-ev" },
+                    offer.p99,
+                    slice.p99,
+                    per_fact.p99
+                );
+            }
+            let _ = write!(
+                json,
+                "{}{{\"rate\":{rate},\"mode\":\"{}\",\"events\":{},\"util\":{:.4},\"lag_batches\":{},\"batches\":{},\"per_event_ns\":{},\"batch_ns_per_event\":{},\"batch_total_us\":{},\"prio_us\":{},\"fuse_per_event\":{:.3},\"runtime\":{{\"offered\":{},\"accepted\":{},\"coalesced\":{},\"throttled\":{},\"rejected\":{},\"admitted\":{},\"offer_us\":{},\"slice_us\":{},\"slice_per_fact_us\":{}}}}}",
+                if first { "" } else { "," },
+                if batched { "batched-1ms" } else { "per-event" },
+                r.events,
+                r.util,
+                r.lag_batches,
+                r.batches,
+                r.per_event_ns.json(),
+                r.batch_ns_per_event.json(),
+                r.batch_total_us.json(),
+                r.prio_us.json(),
+                r.fuse_per_event,
+                lane.offered,
+                lane.outcomes[0],
+                lane.outcomes[1],
+                lane.outcomes[2],
+                lane.outcomes[3],
+                lane.admitted,
+                offer.json(),
+                slice.json(),
+                per_fact.json()
+            );
+            first = false;
+        }
+    }
+    json.push(']');
+    rep.put("runtime", json);
+    rep.gate(
+        "M-11a (with runtime lane) per input event (apply+run+publish), 100k mirror, 100 patches, 5k facts/s through FactPort: p50 <= 3 us and p99 <= 10 us",
+        format!(
+            "p50 {:.2} us, p99 {:.2} us, p99.9 {:.1} us",
+            worst_p50 / 1e3,
+            worst_pe / 1e3,
+            worst_p999 / 1e3
+        ),
+        worst_p50 <= 3_000.0 && worst_pe <= 10_000.0,
+    );
+    rep.gate(
+        "M-14 combined admission: offer p99 + slice/admitted fact p99 <= 1 us (conservative p99 sum; 50 us slice cap)",
+        format!(
+            "offer p99 {:.3} us + slice/admitted p99 {:.3} us = {:.3} us ({worst_details})",
+            worst_offer_p99,
+            worst_fact_p99,
+            worst_offer_p99 + worst_fact_p99
+        ),
+        worst_offer_p99 + worst_fact_p99 <= 1.0,
+    );
+    rep.gate(
+        "M-14 slice wall p99 <= 50 us",
+        format!("p99 {worst_slice_p99:.2} us (worst over batched and per-event runs)"),
+        worst_slice_p99 <= 50.0,
+    );
+    rep.gate(
+        "M-11c priority event -> sink during runtime-lane storm: p99 <= 100 us",
+        format!("p99 {worst_prio:.1} us"),
+        worst_prio <= 100.0,
+    );
+    rep.gate(
+        "M-11b capacity with runtime lane: writer busy <= 25 % at 50k ev/s + 5k facts/s",
+        format!("{:.1} % busy", util50 * 100.0),
+        util50 <= 0.25,
+    );
+    rep.gate(
+        "info runtime-lane batch avg p99 (superseded by M-11a)",
+        format!("{:.2} us", worst_batch / 1e3),
+        true,
+    );
+}
+
 fn scenario_attrib(rep: &mut Report, secs: f64) {
     eprintln!("\n== attrib: where the per-event cost comes from (25k/s, per-event) ==");
     let mut json = String::from("[");
     let mut first = true;
     for (patches, facts) in [(0usize, 0usize), (100, 0), (0, 5_000), (100, 5_000)] {
         let mut w = World::build(100_000, patches, false);
-        let r = storm(&mut w, 25_000, secs, false, facts);
+        let r = storm(&mut w, 25_000, secs, false, facts, None);
         eprintln!(
             "patches {patches:>3} facts/s {facts:>4}: {}  fusions/event {:.2} cutoff {:.0} %",
             r.per_event_ns.show("ns"),
@@ -1955,6 +2396,9 @@ fn main() {
     }
     if want("storm") {
         scenario_storm(&mut rep, secs);
+    }
+    if want("runtime") {
+        scenario_runtime(&mut rep, secs);
     }
     if want("tick") {
         scenario_tick(&mut rep);

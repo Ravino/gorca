@@ -410,6 +410,9 @@ pub struct DocActorSpec {
     pub engine: gorca_model::WebEngine,
     /// The plugin runtime and this document's application identity; `None`: plugins are off.
     pub plugins: Option<DocPluginSpec>,
+    /// The M23-0 fact runtime pinned to this document's scope (`None` in tests: a standalone
+    /// runtime with the document's scope is created).
+    pub facts: Option<crate::fact_runtime::FactRuntime>,
 }
 
 /// The live X-5 security context of a document's owning application: the Reader's settings
@@ -1153,20 +1156,33 @@ async fn run(
         security,
         engine: _,
         plugins,
+        facts,
         ..
     } = spec;
+    let facts_runtime = facts.unwrap_or_else(|| {
+        crate::fact_runtime::FactRuntime::standalone(crate::fact_runtime::doc_scope(
+            app,
+            u64::from(doc.0),
+        ))
+    });
     // The source hands over the fusion tables of its engine before it is attached.
     let fuse = source
         .fuse_setup()
         .map(FuseStage::new)
         .map(|f| {
-            f.with_sensitive_app(sensitive_app)
+            f.with_fact_runtime(facts_runtime)
+                .with_sensitive_app(sensitive_app)
                 .with_shell_prompt(shell_prompt)
         })
         .map(|f| match plugins {
             Some(p) => f.with_plugins(p.service, p.app, p.engine, p.verified),
             None => f,
         });
+    let fact_wake = Arc::new(tokio::sync::Notify::new());
+    let _fact_guard = fuse.as_ref().map(|f| {
+        let wake = Arc::clone(&fact_wake);
+        f.register_wake(Arc::new(move || wake.notify_one()))
+    });
     let (sink, mut deltas): (_, DeltaReceiver) = delta_channel(SINK_CAPACITY);
     let (req_tx, req_rx) = mpsc::channel(REQUEST_CAPACITY);
     let (join_port, _join_rx) = join_channel(1);
@@ -1397,6 +1413,7 @@ async fn run(
                     a.repair_request(next, now, &mut repair_rx);
                 }
             }
+            () = fact_wake.notified() => a.fuse_tick(),
             () = fuse_wait(a.fuse_pending()) => a.fuse_tick(),
             _ = notice_tick.tick() => {
                 a.retry_notice();
@@ -1409,6 +1426,9 @@ async fn run(
         }
     }
     // Retire: no key may outlive its document.
+    if let Some(f) = a.fuse.as_mut() {
+        f.close();
+    }
     if let Some(f) = &a.fuse {
         tracing::info!(
             target: "gorca_phase",

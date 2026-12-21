@@ -22,6 +22,7 @@
 
 use std::fmt::Write as _;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use gorca_fuse::{Explain, TrailEntry};
 use gorca_model::fact::SourceId;
@@ -51,16 +52,17 @@ pub const ATSPI_SOURCE: SourceId = SourceId {
 pub struct SourceEntry {
     pub id: SourceId,
     /// The stable name: also what ranks ties, so it is unique.
-    pub name: &'static str,
+    pub name: Arc<str>,
     pub class: SourceClass,
     pub tier: TrustTier,
 }
 
-/// The sources the daemon registered, by id. Wired once at start (`gorca-daemon`
-/// `wire_sources`); the Reader only reads it.
+/// The sources the process registered, by id. Shared behind an `Arc<Mutex<..>>`: the daemon
+/// seeds the AT-SPI primary at start and the fact runtime registers/frees non-primary sources
+/// (M23-0) dynamically, so the Reader's explain names them without a restart.
 #[derive(Clone, Debug, Default)]
 pub struct SourceDirectory {
-    sources: Vec<SourceEntry>,
+    sources: Arc<Mutex<Vec<SourceEntry>>>,
 }
 
 impl SourceDirectory {
@@ -69,48 +71,73 @@ impl SourceDirectory {
         SourceDirectory::default()
     }
 
+    fn lock(&self) -> std::sync::MutexGuard<'_, Vec<SourceEntry>> {
+        self.sources
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
     /// Register a source; a second one with the same id or name is refused (names order ties).
-    pub fn register(&mut self, e: SourceEntry) -> Result<(), SourceEntry> {
-        if self
-            .sources
-            .iter()
-            .any(|s| s.id == e.id || s.name == e.name)
-        {
+    pub fn register(&self, e: SourceEntry) -> Result<(), SourceEntry> {
+        let mut sources = self.lock();
+        if sources.iter().any(|s| s.id == e.id || s.name == e.name) {
             return Err(e);
         }
-        self.sources.push(e);
+        sources.push(e);
         Ok(())
+    }
+
+    /// Register every entry of `other` that does not collide; returns how many were added.
+    pub fn merge(&self, other: &SourceDirectory) -> usize {
+        let entries: Vec<SourceEntry> = other.lock().clone();
+        let mut added = 0;
+        for e in entries {
+            if self.register(e).is_ok() {
+                added += 1;
+            }
+        }
+        added
+    }
+
+    /// Forget one source (its slot was released and may be recycled).
+    pub fn remove(&self, id: SourceId) {
+        self.lock().retain(|s| s.id != id);
     }
 
     /// The AT-SPI connector as the Primary source `SourceId{0,0}`, trust tier T1.
     pub fn with_atspi_primary() -> SourceDirectory {
-        let mut d = SourceDirectory::new();
+        let d = SourceDirectory::new();
         // The directory is empty, so the first registration cannot collide.
         let _ = d.register(SourceEntry {
             id: ATSPI_SOURCE,
-            name: "atspi",
+            name: Arc::from("atspi"),
             class: SourceClass::Primary,
             tier: TrustTier::T1Platform,
         });
         d
     }
 
-    pub fn get(&self, id: SourceId) -> Option<&SourceEntry> {
-        self.sources.iter().find(|s| s.id == id)
+    pub fn get(&self, id: SourceId) -> Option<SourceEntry> {
+        self.lock().iter().find(|s| s.id == id).cloned()
     }
 
     pub fn len(&self) -> usize {
-        self.sources.len()
+        self.lock().len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.sources.is_empty()
+        self.lock().is_empty()
+    }
+
+    /// All registered sources (explain ordering by id is the caller's choice).
+    pub fn entries(&self) -> Vec<SourceEntry> {
+        self.lock().clone()
     }
 
     /// The name of a source, or its slot and generation when it is not registered.
     fn label(&self, id: SourceId) -> String {
         match self.get(id) {
-            Some(s) => s.name.to_owned(),
+            Some(s) => s.name.to_string(),
             None => format!("#{}.{}", id.slot, id.generation),
         }
     }
@@ -527,7 +554,7 @@ mod tests {
 
     #[test]
     fn the_atspi_primary_is_source_zero_zero_and_names_are_unique() {
-        let mut d = SourceDirectory::with_atspi_primary();
+        let d = SourceDirectory::with_atspi_primary();
         let a = d.get(ATSPI_SOURCE);
         assert_eq!(
             a.map(|s| (s.class, s.tier)),
@@ -539,7 +566,7 @@ mod tests {
                 slot: 1,
                 generation: 0,
             },
-            name: "atspi",
+            name: Arc::from("atspi"),
             class: SourceClass::Secondary,
             tier: TrustTier::T3Untrusted,
         };

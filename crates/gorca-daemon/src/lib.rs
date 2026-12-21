@@ -818,7 +818,8 @@ async fn run_inner(
         ..CoreConfig::default()
     })
     .with_startup_notices(startup_notices)
-    .with_reader_probe(reader_probe);
+    .with_reader_probe(reader_probe)
+    .with_fact_safe_mode(safe_mode);
     // Clipboard (ADR-0021, ADR-0034 section 2.6): install the Shell helper sink before anything
     // clones the core's shared state. Without a helper every copy and read answers Unavailable.
     let mut core = clipboard::wire_clipboard(core, &opts).await;
@@ -983,6 +984,7 @@ async fn run_inner(
 
     // Liveness, counters and the daemon-request handler (diagnostics, leaving safe mode).
     let core_stats = core.stats();
+    let fact_engine = core.fact_engine();
     let speech_handle = lane_handle.clone();
     let verdicts = liveness.verdicts();
     let stats_text: liveness::StatsFn = {
@@ -990,14 +992,16 @@ async fn run_inner(
         let sh = speech_handle.clone();
         let v = verdicts.clone();
         let ext = ext_stats.clone();
+        let facts = fact_engine.clone();
         Arc::new(move || {
             let speech = sh.as_ref().map(SpeechHandle::stats);
             format!(
-                "core={:?} speech={:?} lanes={} ext={}",
+                "core={:?} speech={:?} lanes={} ext={} facts={}",
                 cs.snapshot(),
                 speech.unwrap_or_default(),
                 v.text(),
-                ext_counters_extra(ext.as_ref()).replace('\n', " ")
+                ext_counters_extra(ext.as_ref()).replace('\n', " "),
+                facts.counters_extra().replace('\n', " ")
             )
         })
     };
@@ -1007,9 +1011,11 @@ async fn run_inner(
         let sh = speech_handle.clone();
         let v = verdicts.clone();
         let ext = ext_stats.clone();
+        let facts = fact_engine.clone();
         Arc::new(move || {
             let speech = sh.as_ref().map(SpeechHandle::stats).unwrap_or_default();
-            let extra = ext_counters_extra(ext.as_ref());
+            let mut extra = ext_counters_extra(ext.as_ref());
+            extra.push_str(&facts.counters_extra());
             counters::render(
                 state::now_unix_ms(),
                 &cs.snapshot(),

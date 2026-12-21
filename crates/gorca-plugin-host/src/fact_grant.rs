@@ -56,7 +56,23 @@ pub fn extension_fact_grant(
     safe_mode: bool,
     contribution: Option<&ContributeFacts>,
 ) -> Option<SourceGrant> {
-    let permitted = effective_grants(declared, tier, consented).contains(Perms::CONTRIBUTE_FACTS);
+    let effective = effective_grants(declared, tier, consented);
+    effective_fact_grant(descriptor, effective, tier, safe_mode, contribution)
+}
+
+/// Compute a fact-source grant from the **effective** permissions already reduced by the package
+/// loader (`declared ∩ ceiling(tier)` minus unconsented third-party bits). The daemon holds the
+/// effective grants of a loaded package, not the raw consent set, so the plugin fact-source path
+/// uses this form; the result is identical to [`extension_fact_grant`].
+#[must_use]
+pub fn effective_fact_grant(
+    descriptor: &SourceDescriptor,
+    effective: Perms,
+    tier: TrustTier,
+    safe_mode: bool,
+    contribution: Option<&ContributeFacts>,
+) -> Option<SourceGrant> {
+    let permitted = effective.contains(Perms::CONTRIBUTE_FACTS);
     let (class, semantic_groups, evidence_groups) = match contribution {
         None => (descriptor.class, all_semantic_groups(), EvidenceMask::ALL),
         Some(contribution) => {
@@ -177,6 +193,26 @@ mod tests {
         };
         assert!(grant_of(&secondary, TrustTier::FirstParty, None).is_some());
         assert!(grant_of(&secondary, TrustTier::Untrusted, None).is_none());
+    }
+
+    #[test]
+    fn effective_form_matches_declared_and_consent_form() {
+        let d = first_party_descriptor("ext", SourceClass::Inferred, AnchorKinds::DOM_ID);
+        let direct = extension_fact_grant(
+            &d,
+            Perms::CONTRIBUTE_FACTS,
+            Perms::CONTRIBUTE_FACTS,
+            TrustTier::Untrusted,
+            false,
+            None,
+        );
+        let effective = effective_grants(
+            Perms::CONTRIBUTE_FACTS,
+            TrustTier::Untrusted,
+            Perms::CONTRIBUTE_FACTS,
+        );
+        let reduced = effective_fact_grant(&d, effective, TrustTier::Untrusted, false, None);
+        assert_eq!(direct, reduced);
     }
 
     #[test]

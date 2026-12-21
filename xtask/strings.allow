@@ -221,8 +221,19 @@ crates/gorca-daemon/src/lib.rs | the reader lane died after repeated panics
 crates/gorca-daemon/src/lib.rs | core lane could not start
 crates/gorca-ext-host/src/kv.rs | extension settings file has an unsupported version; ignored
 crates/gorca-daemon/src/lib.rs | systemctl --user reset-failed gorca.service failed
-crates/gorca-daemon/src/lib.rs | core={:?} speech={:?} lanes={} ext={}
+crates/gorca-daemon/src/lib.rs | core={:?} speech={:?} lanes={} ext={} facts={}
 crates/gorca-daemon/src/lib.rs | extension_attached = {}\nextension_hook_calls = {}\nextension_faults = {}\nextension_resets = {}\nextension_disabled = {}\nextension_rebuilds = {}\nextension_busy_skips = {}\nextension_degraded = {}\n
+# M23 fact-runtime counters (`counters.toml` [extra] keys and per-source redacted lines).
+crates/gorca-core/src/fact_runtime.rs | fact_registers = {registers}
+crates/gorca-core/src/fact_runtime.rs | fact_parked = {parked}
+crates/gorca-core/src/fact_runtime.rs | fact_admitted = {admitted}
+crates/gorca-core/src/fact_runtime.rs | fact_rejected = {rejected}
+crates/gorca-core/src/fact_runtime.rs | fact_expired = {expired}
+crates/gorca-core/src/fact_runtime.rs | fact_quarantines = {quarantines}
+crates/gorca-core/src/fact_runtime.rs | fact_revokes = {revokes}
+crates/gorca-core/src/fact_runtime.rs | fact_pauses = {pauses}
+crates/gorca-core/src/fact_runtime.rs | fact_notices = {notices}
+crates/gorca-core/src/fact_runtime.rs | {key} = \"{line}\"
 crates/gorca-ext-host/src/wasm.rs | GORCA_TEST_PLUGIN_TRAP
 
 # M15a S-4 notification history: banner shape, relative-time, secret-detector patterns and

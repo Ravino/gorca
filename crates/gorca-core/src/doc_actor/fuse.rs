@@ -30,6 +30,7 @@ use std::time::{Duration, Instant};
 
 use gorca_doc_source_api::FuseSetup;
 use gorca_doc_source_api::limits::{MAX_CHILDREN, MAX_DOC_NODES};
+use gorca_fact_api::{SliceBudget, WriterKey};
 use gorca_fuse::{
     AnchorId, Budget, FactIn, Grant, Input, Ivm, NoPatches, NodeIdx, Payload, PrimarySlot,
     QuirkSet, SourceInfo, SourceState, Val, Write,
@@ -37,8 +38,11 @@ use gorca_fuse::{
 use gorca_model::fact::{Basis, SourceId};
 use gorca_model::sem::{Group, SemEntry, SemRole, SrcRecord};
 use gorca_model::sem::{SourceClass, TrustTier};
-use gorca_model::{DocDelta, DocHint, SrcNode, SrcNodeId};
+use gorca_model::{AppId, ConnectorId, DocDelta, DocHint, NodeKey, SrcNode, SrcNodeId};
 
+use crate::fact_runtime::{
+    FactNodeIndex, FactRuntime, WriterLookup, doc_idx_of, doc_node_key, doc_scope,
+};
 use crate::plugin_port::{
     FactOp, PluginBridge, PluginService, PluginSources, Row, ScopeSpec, Tree, now_ns,
 };
@@ -159,6 +163,9 @@ pub struct FuseStage {
     shell_prompt: bool,
     /// Sequence of the inferred-label facts (newest wins per node).
     label_seq: u64,
+    /// The M23-0 fact runtime this document writer pumps (shared core engine or standalone).
+    facts: FactRuntime,
+    fact_writer: WriterKey,
     /// The plugin port of this document (M18a), when plugins are enabled.
     plugins: Option<DocPlugins>,
     /// Nodes whose input policy ended without the bridge noticing (the scope closed): the
@@ -308,8 +315,53 @@ struct X6Role {
     window: bool,
 }
 
+/// Standalone app/doc scope for a directly constructed stage (tests); the document actor
+/// installs the core's engine and its real `doc_scope`.
+const STANDALONE_APP: AppId = AppId {
+    connector: ConnectorId(0),
+    serial: 0,
+};
+
+/// The document writer's node-index view for fact admission (`FactNodeIndex` over its source
+/// node slots; the key namespaces document engine nodes with `DOC_KEY_BIT`).
+struct DocNodeIndex<'a> {
+    app: AppId,
+    ids: &'a HashMap<SrcNodeId, NodeIdx>,
+    src_of: &'a [Option<SrcNodeId>],
+    sensitive: bool,
+}
+
+impl FactNodeIndex for DocNodeIndex<'_> {
+    fn key_of(&self, idx: NodeIdx) -> Option<NodeKey> {
+        let slot = self.src_of.get(idx.0 as usize).copied().flatten()?;
+        if self.ids.get(&slot) != Some(&idx) {
+            return None;
+        }
+        Some(doc_node_key(self.app, idx))
+    }
+
+    fn idx_of(&self, key: NodeKey) -> Option<NodeIdx> {
+        if key.app != self.app {
+            return None;
+        }
+        let idx = doc_idx_of(key)?;
+        self.src_of
+            .get(idx.0 as usize)
+            .copied()
+            .flatten()
+            .filter(|slot| self.ids.get(slot) == Some(&idx))?;
+        Some(idx)
+    }
+
+    fn sensitive_all(&self) -> bool {
+        self.sensitive
+    }
+}
+
 impl FuseStage {
     pub fn new(setup: FuseSetup) -> FuseStage {
+        let facts = FactRuntime::standalone(doc_scope(STANDALONE_APP, 0));
+        let fact_writer = WriterKey::of(facts.scope);
         FuseStage {
             ivm: engine(&setup),
             setup,
@@ -328,12 +380,38 @@ impl FuseStage {
             prompt_windows: HashSet::new(),
             shell_prompt: false,
             label_seq: 0,
+            facts,
+            fact_writer,
             plugins: None,
             policy_retired: Vec::new(),
             extent_retired: Vec::new(),
             vact_retired: Vec::new(),
             structure_retired: Vec::new(),
         }
+    }
+
+    /// Install the core's shared fact runtime for this document's pinned scope.
+    #[must_use]
+    pub fn with_fact_runtime(mut self, facts: FactRuntime) -> FuseStage {
+        self.fact_writer = WriterKey::of(facts.scope);
+        self.facts = facts;
+        self
+    }
+
+    /// Register a non-blocking wake callback of this document's writer.
+    pub fn register_wake(
+        &self,
+        wake: Arc<dyn Fn() + Send + Sync>,
+    ) -> crate::fact_runtime::WakeGuard {
+        self.facts.engine.register_wake(self.fact_writer, wake)
+    }
+
+    /// The document actor is retiring: detach the scope's sources and drop queued events.
+    pub fn close(&mut self) {
+        if let Some(pl) = self.plugins.as_mut() {
+            pl.open = None;
+        }
+        self.facts.engine.close_scope(self.facts.scope);
     }
 
     /// Mark every node of the document secret (ADR-0002 X-5). Set before the first batch.
@@ -461,6 +539,7 @@ impl FuseStage {
             return;
         };
         let metas = runner.plugins().to_vec();
+        let specs = runner.fact_sources(self.facts.engine.grant_policy());
         let structure_on = pl.service.structure_enabled();
         let mut bridge = PluginBridge::new(runner, pl.service.governor(), scope);
         bridge.set_structure_enabled(structure_on);
@@ -473,7 +552,9 @@ impl FuseStage {
         if let Some(root) = self.root.and_then(|r| self.ids.get(&r)) {
             bridge.set_root(root.0);
         }
-        let sources = PluginSources::register(&mut self.ivm, &metas);
+        let engine = self.facts.engine.clone();
+        let facts_scope = self.facts.scope;
+        let sources = PluginSources::register(&engine, facts_scope, &metas, specs);
         pl.open = Some((bridge, sources));
     }
 
@@ -517,10 +598,12 @@ impl FuseStage {
                 .into_iter()
                 .filter_map(|n| self.src_of.get(n as usize).copied().flatten()),
         );
-        let ops: Vec<FactOp> = (0..bridge.metas().len())
-            .map(|plugin| FactOp::Mask { plugin })
-            .collect();
-        sources.apply(&mut self.ivm, ops);
+        for m in bridge.metas() {
+            self.ivm.clear_computed_source(&m.name);
+        }
+        drop(bridge);
+        sources.release();
+        let _ = self.pump_facts();
     }
 
     /// Recompute the nodes behind a frame boundary (SC-3) and hand them to the bridge.
@@ -556,15 +639,69 @@ impl FuseStage {
             .map(|(b, _)| b)
     }
 
-    /// Apply the bridge's fact operations to the engine.
+    /// Offer the bridge's fact operations on their runtime ports; computed S1 patches go
+    /// straight to the engine's deterministic patch layer.
     fn apply_plugin_ops(&mut self) {
+        let idx = DocNodeIndex {
+            app: self.facts.scope.app,
+            ids: &self.ids,
+            src_of: &self.src_of,
+            sensitive: self.sensitive_app,
+        };
         let Some((bridge, sources)) = self.plugins.as_mut().and_then(|p| p.open.as_mut()) else {
             return;
         };
         let ops: Vec<FactOp> = bridge.take_ops();
         if !ops.is_empty() {
-            sources.apply(&mut self.ivm, ops);
+            sources.apply(&mut self.ivm, &idx, ops);
         }
+    }
+
+    /// Apply queued runtime events, retry parked facts, run one bounded admission slice and
+    /// apply the resulting events. Returns nodes published by epoch/release changes.
+    fn pump_facts(&mut self) -> Vec<NodeIdx> {
+        let engine = self.facts.engine.clone();
+        let scope = self.facts.scope;
+        let writer = self.fact_writer;
+        let now = engine.now_ms();
+        let mut published = Vec::new();
+        let events = engine.take_events(writer);
+        if !events.is_empty() {
+            let idx = DocNodeIndex {
+                app: scope.app,
+                ids: &self.ids,
+                src_of: &self.src_of,
+                sensitive: self.sensitive_app,
+            };
+            published.extend(engine.apply_events(&mut self.ivm, &events, &idx, now));
+        }
+        {
+            let idx = DocNodeIndex {
+                app: scope.app,
+                ids: &self.ids,
+                src_of: &self.src_of,
+                sensitive: self.sensitive_app,
+            };
+            let lookup = WriterLookup::new(&self.ivm, &idx, scope);
+            engine.retry_parked(writer, &lookup);
+            let _ = engine.pump(writer, &lookup, SliceBudget::default());
+        }
+        let events = engine.take_events(writer);
+        if !events.is_empty() {
+            let idx = DocNodeIndex {
+                app: scope.app,
+                ids: &self.ids,
+                src_of: &self.src_of,
+                sensitive: self.sensitive_app,
+            };
+            published.extend(engine.apply_events(&mut self.ivm, &events, &idx, now));
+        }
+        published
+    }
+
+    fn fact_pending(&self) -> bool {
+        self.facts.engine.pending(self.fact_writer)
+            || self.facts.engine.has_events(self.fact_writer)
     }
 
     /// Plugin work is waiting (dirty nodes to send, replies outstanding).
@@ -607,6 +744,8 @@ impl FuseStage {
             p.sealed = false;
             p.boundaries.clear();
         }
+        // The old document scope's registrations and attachments belong to the replaced Ivm.
+        self.facts.engine.close_scope(self.facts.scope);
         self.structure_retired.clear();
         self.ivm = engine(&self.setup);
         self.ids.clear();
@@ -1125,7 +1264,7 @@ impl FuseStage {
             p_milli: LABEL_P_MILLI,
             basis: Basis::VisRev(self.ivm.vis_rev(n)),
             bind_gen: self.ivm.resolve_anchor(&anchor).generation,
-            admitted_at_ms: self.ivm.clock(),
+            admitted_at_ms: self.facts.engine.now_ms(),
             ttl_ms: Some(LABEL_TTL_MS),
             anchor,
         };
@@ -1140,9 +1279,10 @@ impl FuseStage {
             .is_some_and(|r| *r == n)
     }
 
-    /// Fusions still owed after a budgeted run (dirty nodes and background dependents).
+    /// Fusions still owed after a budgeted run (dirty nodes, background dependents and the
+    /// fact runtime's pending facts/events).
     pub fn pending(&self) -> usize {
-        self.ivm.pending() + usize::from(self.plugin_work())
+        self.ivm.pending() + usize::from(self.plugin_work()) + usize::from(self.fact_pending())
     }
 
     /// Follow a live `report.synthetic_structure` change (SF-8): the open scope's bridge is
@@ -1176,14 +1316,24 @@ impl FuseStage {
     /// classes), at most [`BATCH_BUDGET`] of work (ADR-0022: the writer's interactive messages
     /// never wait for a whole page to fuse). What is left stays dirty for [`FuseStage::step`].
     fn run(&mut self) -> Vec<SrcNodeId> {
+        let now_ms = self.facts.engine.now_ms();
+        if now_ms > self.ivm.clock() {
+            let rep = self.ivm.apply([Input::Tick(now_ms)]);
+            self.stats.errors += rep.errors.len() as u64;
+        }
+        let runtime_published = self.pump_facts();
         let rep = self.ivm.run(Budget::until(Instant::now() + BATCH_BUDGET));
         self.stats.fusions += rep.fuse_calls as u64;
-        let mut out: Vec<SrcNodeId> = rep
-            .published
-            .iter()
-            .filter(|p| p.entry.is_some())
-            .filter_map(|p| self.src_of.get(p.node.0 as usize).copied().flatten())
+        let mut out: Vec<SrcNodeId> = runtime_published
+            .into_iter()
+            .filter_map(|n| self.src_of.get(n.0 as usize).copied().flatten())
             .collect();
+        out.extend(
+            rep.published
+                .iter()
+                .filter(|p| p.entry.is_some())
+                .filter_map(|p| self.src_of.get(p.node.0 as usize).copied().flatten()),
+        );
         // Nodes whose input policy changed or ended: the mirror re-reads it (ADR-0032).
         out.append(&mut self.policy_retired);
         // Nodes whose list extent claim changed or ended (ADR-0030 RL-2).
@@ -2755,5 +2905,158 @@ mod tests {
             }
         }
         assert!(is_secret(&s2, 2));
+    }
+
+    use crate::fact_runtime::{FactEngine, extension_identity, simple_descriptor};
+    use gorca_fact_api::{AnchorKinds, GrantRequest, OfferOutcome, Scope};
+    use gorca_model::fact::{
+        Basis, Confidence, Fact, FactValue, PropValue, SourceId, SrcSeq, Subject,
+    };
+
+    fn doc_test_source(engine: &FactEngine, scope: Scope, name: &str) -> SourceId {
+        let descriptor = simple_descriptor(name, SourceClass::Inferred, AnchorKinds::NONE);
+        let identity = extension_identity(name, &format!("peer-{name}"), TrustTier::T2FirstParty);
+        let request = GrantRequest {
+            class: SourceClass::Inferred,
+            tier: TrustTier::T2FirstParty,
+            ..GrantRequest::default()
+        };
+        let grant = engine
+            .grant_policy()
+            .extension_grant(&descriptor, &request, true)
+            .expect("test grant");
+        let source = engine
+            .ensure_source(&descriptor, &identity)
+            .expect("source");
+        engine.attach_scope(source, scope, grant).expect("attach");
+        source
+    }
+
+    fn doc_desc_fact(key: NodeKey, text: &str, seq: u64, ttl_ms: Option<u32>) -> Fact {
+        Fact {
+            subject: Subject::Node(key),
+            group: Group::Description.group_code(),
+            value: FactValue::Value(PropValue::Description(Arc::from(text))),
+            seq: SrcSeq(seq),
+            conf: Confidence::from_p_milli(900),
+            basis: Basis::None,
+            ttl_ms,
+        }
+    }
+
+    fn doc_desc(s: &FuseStage, id: u64) -> Option<String> {
+        s.sem(SrcNodeId(id))
+            .and_then(|e| e.sem.description().map(str::to_owned))
+    }
+
+    fn runtime_doc(app: AppId, doc: u64) -> (FactEngine, FuseStage, Scope) {
+        let scope = doc_scope(app, doc);
+        let engine = FactEngine::with_virtual_clock(1_000);
+        let stage =
+            FuseStage::new(setup()).with_fact_runtime(FactRuntime::new(engine.clone(), scope));
+        (engine, stage, scope)
+    }
+
+    fn doc_batch() -> Vec<DocDelta> {
+        vec![
+            reset(1),
+            DocDelta::Upsert(vec![
+                node(1, SemRole::DocumentWeb, None),
+                node(2, SemRole::Link, Some("Home")),
+            ]),
+            kids(1, &[2]),
+        ]
+    }
+
+    #[test]
+    fn runtime_source_fact_admits_and_expires_by_ttl_in_a_document() {
+        let app = AppId {
+            connector: ConnectorId(3),
+            serial: 7,
+        };
+        let (engine, mut s, scope) = runtime_doc(app, 1);
+        s.apply(&doc_batch());
+        assert_eq!(doc_desc(&s, 2), None);
+        let idx = s.ids[&SrcNodeId(2)];
+        let key = doc_node_key(app, idx);
+        let source = doc_test_source(&engine, scope, "docext");
+        assert_eq!(
+            engine.offer(source, scope, doc_desc_fact(key, "doc note", 1, Some(100))),
+            OfferOutcome::Accepted
+        );
+        s.step();
+        assert_eq!(doc_desc(&s, 2).as_deref(), Some("doc note"));
+        engine.advance_clock_ms(200);
+        let _ = engine.tick();
+        s.step();
+        assert_eq!(doc_desc(&s, 2), None);
+        assert_eq!(engine.diagnostics().sources[0].registers, 0);
+    }
+
+    #[test]
+    fn runtime_document_scope_closes_and_resets_cleanly() {
+        let app = AppId {
+            connector: ConnectorId(3),
+            serial: 8,
+        };
+        let (engine, mut s, scope) = runtime_doc(app, 2);
+        s.apply(&doc_batch());
+        let idx = s.ids[&SrcNodeId(2)];
+        let key = doc_node_key(app, idx);
+        let source = doc_test_source(&engine, scope, "docclose");
+        assert_eq!(
+            engine.offer(source, scope, doc_desc_fact(key, "kept", 1, None)),
+            OfferOutcome::Accepted
+        );
+        s.step();
+        assert_eq!(doc_desc(&s, 2).as_deref(), Some("kept"));
+        // A reset of the document closes the previous scope: its sources are detached and
+        // released, and their facts do not survive into the new page.
+        s.apply(&doc_batch());
+        assert!(engine.health().is_empty());
+        assert_eq!(doc_desc(&s, 2), None);
+        // A new source on the reset document works, and retiring the stage releases it.
+        let idx2 = s.ids[&SrcNodeId(2)];
+        let key2 = doc_node_key(app, idx2);
+        let src2 = doc_test_source(&engine, scope, "docclose2");
+        assert_eq!(
+            engine.offer(src2, scope, doc_desc_fact(key2, "after reset", 1, None)),
+            OfferOutcome::Accepted
+        );
+        s.step();
+        assert_eq!(doc_desc(&s, 2).as_deref(), Some("after reset"));
+        assert!(!engine.health().is_empty());
+        s.close();
+        assert!(engine.health().is_empty());
+    }
+
+    #[test]
+    fn runtime_source_facts_are_order_independent_across_two_sources() {
+        let app = AppId {
+            connector: ConnectorId(3),
+            serial: 9,
+        };
+        let mut results = Vec::new();
+        for reverse in [false, true] {
+            let (engine, mut s, scope) = runtime_doc(app, 3);
+            s.apply(&doc_batch());
+            let idx = s.ids[&SrcNodeId(2)];
+            let key = doc_node_key(app, idx);
+            let a = doc_test_source(&engine, scope, "order-a");
+            let b = doc_test_source(&engine, scope, "order-b");
+            let fa = doc_desc_fact(key, "older", 1, None);
+            let fb = doc_desc_fact(key, "newer", 2, None);
+            if reverse {
+                assert_eq!(engine.offer(b, scope, fb), OfferOutcome::Accepted);
+                assert_eq!(engine.offer(a, scope, fa), OfferOutcome::Accepted);
+            } else {
+                assert_eq!(engine.offer(a, scope, fa), OfferOutcome::Accepted);
+                assert_eq!(engine.offer(b, scope, fb), OfferOutcome::Accepted);
+            }
+            s.step();
+            results.push(doc_desc(&s, 2));
+        }
+        assert_eq!(results[0], results[1]);
+        assert!(results[0].is_some(), "the fused description is stable");
     }
 }

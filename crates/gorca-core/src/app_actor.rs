@@ -357,7 +357,7 @@ impl AppActor {
             directory: None,
             ext: None,
             app_ext: None,
-            fuse: fuse::FuseWriter::new(None),
+            fuse: fuse::FuseWriter::with_app(app, None),
             plugin_service: None,
             settings: None,
             sensitive: false,
@@ -542,6 +542,18 @@ impl AppActor {
     pub fn with_plugins(mut self, svc: Arc<dyn crate::plugin_port::PluginService>) -> Self {
         self.plugin_service = Some(svc);
         self
+    }
+
+    /// Give the fusion writer the core's shared fact runtime for this application's scope.
+    #[must_use]
+    pub fn with_fact_runtime(mut self, facts: crate::fact_runtime::FactRuntime) -> Self {
+        self.fuse.set_fact_runtime(facts);
+        self
+    }
+
+    /// Release this application's fact scope (called when the actor task ends).
+    pub fn close_fact_scope(&mut self) {
+        self.fuse.close_fact_scope();
     }
 
     /// Offer this app's events to the extensions that match it (`on-event`).

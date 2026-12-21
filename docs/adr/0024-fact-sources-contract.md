@@ -15,10 +15,20 @@ remaining combined B-FUSE/K2 integration gate are in
 `docs/reports/2026-12-21-wasm-engineer-m23-0-fact-runtime.md`. Block 8 re-review fixes (wide
 quarantine per stable identity, fail-closed `process_fact`, O(1) bounded tombstone accounting and
 trim on revive) are in `docs/reports/2026-12-21-wasm-engineer-m23-0-r2-fixes.md` and
-`-r3-tombstone.md`. The runtime is not yet wired into the core/daemon (writer pumps on the
-interactive lane, `RuntimeEvent` epoch joins and `GrantPolicy` from settings/allow-list);
-isolated runtime measurements leave the combined M-14/M-15 runs with the core loop, the
-quiet-host slice p99 and the M-16 100k equivalence open.
+`-r3-tombstone.md`.
+**Core wiring (2026-12-21):** the runtime is now wired into `gorca-core` and `gorca-daemon`
+(`crates/gorca-core/src/fact_runtime.rs`): one process-wide `FactEngine` shares the explain
+directory; app and document writers own `FactRuntime` scopes, pump bounded admission slices and
+apply `RuntimeEvent` epochs/TTL/releases to their `Ivm` (with `restore_writer` after engine
+rebuilds and scope close on reset/retire); startup plugins attach through
+`ScopeRunner::fact_sources` with `fact_grant`/effective-permission mapping and safe mode;
+plugin S4 facts use `FactPort` admission while S1 computed patches stay direct; counters and
+liveness/diagnostics surface the redacted fact counters. Combined M-14/B-FUSE measurements and
+the release K2 A/B are in
+`docs/reports/2026-12-21-wasm-engineer-m23-0-core-wiring.md`: on a loaded host, K2 p99 medians
+were 0.890 ms (base) vs 0.891 ms (wired, delta +0.001 ms, lost 0), slice wall p99 6.09 µs, but
+the combined M-14 offer+slice/admitted p99 was 3.224 µs (budget 1 µs); the combined M-14 p99
+budget and the quiet-host B-FUSE rerun remain open.
 
 - Kickoff analysis, prior art, worked examples, owner questions: `docs/reports/m22a-kickoff.md`.
 - Implementation plan for the parts M22a builds: `docs/plan/m22a-spec.md`.

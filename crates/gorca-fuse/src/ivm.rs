@@ -787,6 +787,15 @@ impl<Q: Quirks, P: PatchSource> Ivm<Q, P> {
         resolve_in(&self.nodes, &self.dom, &self.exact, a)
     }
 
+    /// Mark the node an anchor currently resolves to dirty (a runtime TTL expiry event). The
+    /// side table keeps the expired register; the next fusion sees it stale and drops it.
+    pub fn mark_anchor_dirty(&mut self, a: &AnchorId) -> Option<NodeIdx> {
+        let n = self.resolved.get(a).and_then(|r| r.node)?;
+        node_of(&self.nodes, n)?;
+        self.mark_dirty(n);
+        Some(n)
+    }
+
     /// The node's current `vis_rev` (what a writer stamps as the fact's basis).
     pub fn vis_rev(&self, node: NodeIdx) -> u32 {
         node_of(&self.nodes, node).map_or(0, |n| n.vis)

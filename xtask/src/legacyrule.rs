@@ -231,10 +231,10 @@ pub const BANS: &[Ban] = &[
     Ban {
         id: "legacy-role-type",
         needle: "Role",
-        // `Item::Role(..)`, `SegmentKind::Role`, `Group::Role` and `Val::Role` are not the legacy
-        // role.
+        // `Item::Role(..)`, `SegmentKind::Role`, `Group::Role`, `Val::Role` and the model's
+        // `PropValue::Role` fact variant are not the legacy role.
         not_followed_by: "(",
-        not_preceded_by: "Kind::|Group::|Val::|Item::",
+        not_preceded_by: "Kind::|Group::|Val::|Item::|PropValue::",
         scope: PORTED,
         replacement: LEGACY_ROLE,
     },

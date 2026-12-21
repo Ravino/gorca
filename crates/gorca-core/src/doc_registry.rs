@@ -218,6 +218,8 @@ pub struct HubCfg {
     pub settings: Arc<arc_swap::ArcSwap<gorca_config::Settings>>,
     /// The plugin runtime (M18a); `None` when plugins are off.
     pub plugins: Option<Arc<dyn crate::plugin_port::PluginService>>,
+    /// The process-wide M23-0 fact-source runtime.
+    pub facts: crate::fact_runtime::FactEngine,
 }
 
 struct Hub {
@@ -505,6 +507,10 @@ impl Hub {
             .apps
             .get(&app)
             .map_or(gorca_model::WebEngine::None, |a| a.info.web_engine);
+        let facts = crate::fact_runtime::FactRuntime::new(
+            self.cfg.facts.clone(),
+            crate::fact_runtime::doc_scope(app, u64::from(doc.0)),
+        );
         let (handle, fut) = prepare(DocActorSpec {
             doc,
             app,
@@ -520,6 +526,7 @@ impl Hub {
             sensitive_app: sensitive,
             shell_prompt,
             security,
+            facts: Some(facts),
             plugins: self.cfg.plugins.as_ref().and_then(|svc| {
                 let a = self.apps.get(&app)?;
                 let (app, verified) =

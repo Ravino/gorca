@@ -37,6 +37,7 @@ mod directory;
 mod doc_actor;
 mod doc_registry;
 mod ext;
+mod fact_runtime;
 mod feedback;
 pub mod find;
 mod focus;
@@ -100,7 +101,17 @@ pub use ext::{
     ExtNode, ExtSink, ExtSource, ExtVerdict, NoticeFacts, TermProvider, TermSession, TermStep,
     segments_text,
 };
+pub use fact_runtime::{
+    DOC_KEY_BIT, FactEngine, FactEngineError, FactNodeIndex, FactRuntime, FactSourceSpec,
+    NoticeRecord, WakeGuard, WriterLookup, anchor_id, app_scope, doc_idx_of, doc_node_key,
+    doc_scope, extension_identity, fact_payload, simple_descriptor, subject_anchor,
+    write_to_fact_value,
+};
 pub use focus::{FOCUS_FLAP_DELAY, FocusEffect, FocusMsg, FocusState, settle_delay};
+pub use gorca_fact_api::{
+    AnchorKinds, EvidenceMask, GrantPolicy, GrantRequest, InputNeeds, SourceDescriptor,
+    SourceGrant, StableIdentity, all_semantic_groups,
+};
 pub use health::{
     AppHealth, HUNG_PROBE_MAX, HUNG_PROBE_MIN, HealthEffect, HealthMsg, HealthStepCtx,
     SLOW_RECOVERY, SLOW_WINDOW,

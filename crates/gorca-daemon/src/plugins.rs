@@ -30,11 +30,17 @@ use gorca_core::plugin_port::{
     Dirty, ExtentEffect, FactEffect, FactValue, Governor, GroupEffect, Handoff, Job, PluginMeta,
     PluginService, PluginTier, Reply, ReplyBody, Row, ScopeRunner, ScopeSpec, VActionDecl,
     VActionEffect, VActionOn as CoreVActionOn, VGroupDecl, VGroupOn as CoreVGroupOn,
+    default_fact_sources,
 };
+use gorca_core::{
+    AnchorKinds, FactSourceSpec, GrantPolicy, InputNeeds, SourceDescriptor, extension_identity,
+};
+use gorca_model::sem::SourceClass;
 use gorca_plugin_host::actor::{ActorRunner, Config as ActorConfig};
 use gorca_plugin_host::call::{
     DeriveJob, Exec, PlannedJob, PluginExec, PluginReply, ReplySink, ReplyTiming, Turn, WLaneRunner,
 };
+use gorca_plugin_host::fact_grant::{effective_fact_grant, fact_tier};
 use gorca_plugin_host::host::{Effect, Target, Value};
 use gorca_plugin_host::instance::{Compiler, DirtyNode, EngineOptions, Loaded};
 use gorca_plugin_host::layout::PackageDigest;
@@ -2516,9 +2522,67 @@ fn input_decls(e: &Entry) -> Vec<gorca_core::plugin_port::InputDecl> {
         .collect()
 }
 
+/// The fact-source declaration of one loaded plugin package: its tier, effective
+/// `contribute-facts` permission and manifest contribution shape reduce to an ADR-0024 grant.
+fn plugin_fact_spec(e: &Entry, policy: GrantPolicy) -> Option<FactSourceSpec> {
+    plugin_fact_spec_for(
+        &e.manifest.id,
+        e.tier,
+        e.grants,
+        e.manifest.contribute_facts.as_ref(),
+        policy,
+    )
+}
+
+/// Reduce a loaded package's manifest and effective permissions to a fact-source spec. The
+/// package never chooses its tier, class or grant; a class mismatch, an invalid contribution
+/// table, missing effective permission or safe mode all return `None`.
+fn plugin_fact_spec_for(
+    id: &str,
+    tier: TrustTier,
+    grants: Perms,
+    contribution: Option<&gorca_plugin_host::package::ContributeFacts>,
+    policy: GrantPolicy,
+) -> Option<FactSourceSpec> {
+    let class = match contribution.and_then(|c| c.class.as_deref()) {
+        None | Some("inferred") => SourceClass::Inferred,
+        Some("secondary") => SourceClass::Secondary,
+        Some(_) => return None,
+    };
+    let name: Arc<str> = Arc::from(id);
+    let descriptor = SourceDescriptor {
+        name: Arc::clone(&name),
+        class,
+        version: (1, 0),
+        anchors: AnchorKinds::NONE,
+        wants: InputNeeds::NONE,
+    };
+    let fact_tier = fact_tier(tier);
+    let grant = effective_fact_grant(&descriptor, grants, tier, policy.safe_mode, contribution)?;
+    let identity = extension_identity(&name, &name, fact_tier);
+    Some(FactSourceSpec {
+        descriptor,
+        identity,
+        grant,
+    })
+}
+
 impl ScopeRunner for PluginScope {
     fn plugins(&self) -> &[PluginMeta] {
         &self.metas
+    }
+
+    fn fact_sources(&self, policy: GrantPolicy) -> Vec<Option<FactSourceSpec>> {
+        self.plugins
+            .iter()
+            .map(|p| match p.entry.as_ref() {
+                Some(e) => plugin_fact_spec(e, policy),
+                None => default_fact_sources(std::slice::from_ref(&p.meta), policy)
+                    .into_iter()
+                    .next()
+                    .flatten(),
+            })
+            .collect()
     }
 
     fn inputs(&self) -> Vec<Vec<gorca_core::plugin_port::InputDecl>> {
@@ -4135,5 +4199,99 @@ mod tests {
         // Without `offer-actions` nothing is offered and no selectors leak.
         let (decls, kept, sels) = vaction_decls_with(&m, Perms::empty(), TrustTier::FirstParty);
         assert!(decls.is_empty() && kept.is_empty() && sels.is_empty());
+    }
+
+    #[test]
+    fn plugin_fact_spec_reduces_manifest_and_effective_grants() {
+        use gorca_plugin_host::package::ContributeFacts;
+
+        let spec = plugin_fact_spec_for(
+            "org.example.notes",
+            TrustTier::FirstParty,
+            Perms::CONTRIBUTE_FACTS,
+            None,
+            GrantPolicy::default(),
+        )
+        .expect("first-party inferred spec");
+        assert_eq!(spec.descriptor.name.as_ref(), "org.example.notes");
+        assert_eq!(spec.descriptor.class, SourceClass::Inferred);
+        assert_eq!(
+            spec.identity.tier,
+            gorca_model::sem::TrustTier::T2FirstParty
+        );
+        assert_eq!(spec.grant.class, SourceClass::Inferred);
+
+        // Third-party is T3 and never secondary; missing effective permission or safe mode
+        // disables the source.
+        let third = plugin_fact_spec_for(
+            "org.example.third",
+            TrustTier::Untrusted,
+            Perms::CONTRIBUTE_FACTS,
+            None,
+            GrantPolicy::default(),
+        )
+        .expect("third-party inferred spec");
+        assert_eq!(
+            third.identity.tier,
+            gorca_model::sem::TrustTier::T3Untrusted
+        );
+        assert!(
+            plugin_fact_spec_for(
+                "org.example.third",
+                TrustTier::Untrusted,
+                Perms::empty(),
+                None,
+                GrantPolicy::default(),
+            )
+            .is_none()
+        );
+        assert!(
+            plugin_fact_spec_for(
+                "org.example.notes",
+                TrustTier::FirstParty,
+                Perms::CONTRIBUTE_FACTS,
+                None,
+                GrantPolicy::new(true),
+            )
+            .is_none()
+        );
+
+        let secondary = ContributeFacts {
+            groups: Some(vec!["name".to_owned()]),
+            class: Some("secondary".to_owned()),
+        };
+        let fp = plugin_fact_spec_for(
+            "org.example.secondary",
+            TrustTier::FirstParty,
+            Perms::CONTRIBUTE_FACTS,
+            Some(&secondary),
+            GrantPolicy::default(),
+        )
+        .expect("first-party secondary spec");
+        assert_eq!(fp.descriptor.class, SourceClass::Secondary);
+        assert!(
+            plugin_fact_spec_for(
+                "org.example.secondary",
+                TrustTier::TrustedThirdParty,
+                Perms::CONTRIBUTE_FACTS,
+                Some(&secondary),
+                GrantPolicy::default(),
+            )
+            .is_none()
+        );
+        let bogus = ContributeFacts {
+            groups: None,
+            class: Some("primary".to_owned()),
+        };
+        assert!(
+            plugin_fact_spec_for(
+                "org.example.notes",
+                TrustTier::FirstParty,
+                Perms::CONTRIBUTE_FACTS,
+                Some(&bogus),
+                GrantPolicy::default(),
+            )
+            .is_none()
+        );
     }
 }

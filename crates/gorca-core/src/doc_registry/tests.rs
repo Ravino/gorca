@@ -120,6 +120,7 @@ fn rig_with_all(
         profiles: Arc::clone(&profiles),
         settings: Arc::new(arc_swap::ArcSwap::from_pointee(settings)),
         plugins: None,
+        facts: crate::fact_runtime::FactEngine::new(false),
     };
     let task = tokio::spawn(run_hub(cfg, rx, shutdown.clone()));
     Rig {

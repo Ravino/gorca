@@ -21,6 +21,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
+use gorca_fact_api::{SliceBudget, WriterKey};
 use gorca_fuse::{
     Budget, Input, Ivm, NoPatches, NodeIdx, PiData, PrimarySlot, Profile, QuirkSet, Rules, Val,
     Write, parse_inexpressible, parse_pi,
@@ -29,8 +30,9 @@ use gorca_mirror::MirrorWriter;
 #[cfg(test)]
 use gorca_model::sem::SemEntry;
 use gorca_model::sem::{Group, SemText, SrcRecord};
-use gorca_model::{NodeKey, NodeSnapshot, SemTables};
+use gorca_model::{AppId, ConnectorId, NodeKey, NodeSnapshot, SemTables};
 
+use crate::fact_runtime::{FactNodeIndex, FactRuntime, WriterLookup, app_scope};
 use crate::plugin_port::{
     PluginBridge, PluginService, PluginSources, Row, ScopeSpec, Tree, now_ns,
 };
@@ -272,8 +274,42 @@ pub(super) struct FuseWriter {
     /// `shell_prompt` changed: re-run X-6 detection over the existing tree on the next step.
     prompt_recheck: bool,
     last_seq: u64,
-    started: Instant,
+    /// The M23-0 fact runtime this writer pumps (the shared core engine, or a standalone one for
+    /// direct writer tests).
+    facts: FactRuntime,
+    fact_writer: WriterKey,
     stats: Arc<FuseStats>,
+}
+
+/// The standalone app scope of a directly constructed writer (tests, `fuse_snapshots`); real
+/// app actors install the core's engine and their own `app_scope`.
+const STANDALONE_APP: AppId = AppId {
+    connector: ConnectorId(0),
+    serial: 0,
+};
+
+/// The app writer's node-index view for fact admission (`FactNodeIndex` over its dense table).
+struct AppNodeIndex<'a> {
+    index: &'a HashMap<NodeKey, NodeIdx>,
+    nodes: &'a [Option<(NodeKey, Option<NodeIdx>)>],
+    sensitive: bool,
+}
+
+impl FactNodeIndex for AppNodeIndex<'_> {
+    fn key_of(&self, idx: NodeIdx) -> Option<NodeKey> {
+        self.nodes
+            .get(idx.0 as usize)
+            .and_then(Option::as_ref)
+            .map(|(key, _)| *key)
+    }
+
+    fn idx_of(&self, key: NodeKey) -> Option<NodeIdx> {
+        self.index.get(&key).copied()
+    }
+
+    fn sensitive_all(&self) -> bool {
+        self.sensitive
+    }
 }
 
 impl std::fmt::Debug for FuseWriter {
@@ -320,6 +356,8 @@ fn load(t: SemTables, profile: &mut Profile) -> Result<QuirkSet, gorca_fuse::Qui
 
 impl FuseWriter {
     pub(super) fn new(tables: Option<SemTables>) -> FuseWriter {
+        let facts = FactRuntime::standalone(app_scope(STANDALONE_APP));
+        let fact_writer = WriterKey::of(facts.scope);
         FuseWriter {
             ivm: build_ivm(tables),
             tables,
@@ -348,9 +386,33 @@ impl FuseWriter {
             shell_prompt: false,
             prompt_recheck: false,
             last_seq: 0,
-            started: Instant::now(),
+            facts,
+            fact_writer,
             stats: Arc::new(FuseStats::default()),
         }
+    }
+
+    /// A writer whose fact runtime is pinned to the app's scope (one app actor).
+    pub(super) fn with_app(app: AppId, tables: Option<SemTables>) -> FuseWriter {
+        let mut w = FuseWriter::new(tables);
+        w.set_fact_runtime(FactRuntime::standalone(app_scope(app)));
+        w
+    }
+
+    /// Replace the writer's fact runtime with the core's shared engine and its app scope.
+    pub(super) fn set_fact_runtime(&mut self, facts: FactRuntime) {
+        self.fact_writer = WriterKey::of(facts.scope);
+        self.facts = facts;
+    }
+
+    /// The actor is ending: drop the scope's sources and queued events from the shared engine.
+    pub(super) fn close_fact_scope(&mut self) {
+        if let Some((bridge, mut sources)) = self.plugins.as_mut().and_then(|p| p.open.take()) {
+            let _ = bridge;
+            sources.release();
+        }
+        self.facts.engine.close_scope(self.facts.scope);
+        self.fact_writer = WriterKey::of(self.facts.scope);
     }
 
     /// Mark every record of this application secret (X-5).
@@ -377,6 +439,9 @@ impl FuseWriter {
 
     /// Enable plugins for this application: `scope` is the identity they match on.
     pub(super) fn set_plugins(&mut self, service: Arc<dyn PluginService>, scope: ScopeSpec) {
+        // A re-announced identity replaces the open scope: its facts and computed patches leave
+        // before the new set derives over the same engine.
+        self.release_open_plugins(true);
         self.plugins = Some(AppPlugins {
             service,
             scope,
@@ -385,12 +450,31 @@ impl FuseWriter {
         self.reopen_plugins();
     }
 
-    /// (Re)open the plugin scope over a fresh engine; nodes are re-fed as their snapshots arrive.
+    /// Drop the open plugin sources; when `clear_computed` is set, S1 patches leave the current
+    /// engine too (the caller is about to reuse it). Runtime facts are released by the queued
+    /// `Released` events on the next pump.
+    fn release_open_plugins(&mut self, clear_computed: bool) {
+        let Some((bridge, mut sources)) = self.plugins.as_mut().and_then(|p| p.open.take()) else {
+            return;
+        };
+        if clear_computed {
+            for m in bridge.metas() {
+                self.ivm.clear_computed_source(&m.name);
+            }
+        }
+        drop(bridge);
+        sources.release();
+    }
+
+    /// (Re)open the plugin scope over the current engine; nodes are re-fed as their snapshots
+    /// arrive. Each plugin gets an ADR-0024 source from its runtime grant.
     fn reopen_plugins(&mut self) {
         let Some(pl) = self.plugins.as_mut() else {
             return;
         };
-        pl.open = None;
+        if pl.open.is_some() {
+            return;
+        }
         if pl.service.wants_url() && pl.scope.url.is_none() {
             // Manifests with URL globs match documents (the document actor's scope), not apps.
         }
@@ -398,8 +482,11 @@ impl FuseWriter {
             return;
         };
         let metas = runner.plugins().to_vec();
+        let specs = runner.fact_sources(self.facts.engine.grant_policy());
+        let scope = self.facts.scope;
+        let engine = self.facts.engine.clone();
         let bridge = PluginBridge::new(runner, pl.service.governor(), pl.scope.clone());
-        let sources = PluginSources::register(&mut self.ivm, &metas);
+        let sources = PluginSources::register(&engine, scope, &metas, specs);
         pl.open = Some((bridge, sources));
     }
 
@@ -411,13 +498,62 @@ impl FuseWriter {
     }
 
     fn apply_plugin_ops(&mut self) {
+        let idx = AppNodeIndex {
+            index: &self.index,
+            nodes: &self.nodes,
+            sensitive: self.force_secret,
+        };
         let Some((bridge, sources)) = self.plugins.as_mut().and_then(|p| p.open.as_mut()) else {
             return;
         };
         let ops = bridge.take_ops();
         if !ops.is_empty() {
-            sources.apply(&mut self.ivm, ops);
+            sources.apply(&mut self.ivm, &idx, ops);
         }
+    }
+
+    /// Apply queued runtime events, retry parked facts, run one bounded admission slice and
+    /// apply the resulting events. Returns nodes published by epoch/release changes.
+    fn pump_facts(&mut self) -> Vec<NodeIdx> {
+        let engine = self.facts.engine.clone();
+        let scope = self.facts.scope;
+        let writer = self.fact_writer;
+        let now = engine.now_ms();
+        let mut published = Vec::new();
+        let events = engine.take_events(writer);
+        if !events.is_empty() {
+            let idx = AppNodeIndex {
+                index: &self.index,
+                nodes: &self.nodes,
+                sensitive: self.force_secret,
+            };
+            published.extend(engine.apply_events(&mut self.ivm, &events, &idx, now));
+        }
+        {
+            let idx = AppNodeIndex {
+                index: &self.index,
+                nodes: &self.nodes,
+                sensitive: self.force_secret,
+            };
+            let lookup = WriterLookup::new(&self.ivm, &idx, scope);
+            engine.retry_parked(writer, &lookup);
+            let _ = engine.pump(writer, &lookup, SliceBudget::default());
+        }
+        let events = engine.take_events(writer);
+        if !events.is_empty() {
+            let idx = AppNodeIndex {
+                index: &self.index,
+                nodes: &self.nodes,
+                sensitive: self.force_secret,
+            };
+            published.extend(engine.apply_events(&mut self.ivm, &events, &idx, now));
+        }
+        published
+    }
+
+    fn fact_pending(&self) -> bool {
+        self.facts.engine.pending(self.fact_writer)
+            || self.facts.engine.has_events(self.fact_writer)
     }
 
     pub(super) fn stats(&self) -> &Arc<FuseStats> {
@@ -436,7 +572,15 @@ impl FuseWriter {
     }
 
     fn reset(&mut self) {
+        // Old plugin sources leave the runtime and the old mailbox is discarded: queued events
+        // carry node indices of the engine that is being replaced.
+        self.release_open_plugins(false);
+        let _ = self.facts.engine.take_events(self.fact_writer);
         self.ivm = build_ivm(self.tables);
+        let _ = self
+            .facts
+            .engine
+            .restore_writer(&mut self.ivm, self.fact_writer);
         self.reopen_plugins();
         self.index.clear();
         self.nodes.clear();
@@ -614,6 +758,7 @@ impl FuseWriter {
             || !self.pending_inval.is_empty()
             || self.inval_sweep.is_some()
             || self.prompt_recheck
+            || self.fact_pending()
     }
 
     pub(super) fn work_left(&self) -> usize {
@@ -623,6 +768,7 @@ impl FuseWriter {
             + self.pending_inval.len()
             + self.inval_sweep.as_ref().map_or(0, |(_, n)| n.len())
             + usize::from(self.prompt_recheck)
+            + usize::from(self.fact_pending())
     }
 
     /// Bytes the writer holds: queued snapshots, waiting records, engine registers.
@@ -947,7 +1093,7 @@ impl FuseWriter {
             }
         }
         self.apply_invalidations(&mut inputs);
-        let ms = u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let ms = self.facts.engine.now_ms();
         inputs.push(Input::Tick(ms));
         let rep = self.ivm.apply(inputs);
         for e in rep.errors {
@@ -970,13 +1116,13 @@ impl FuseWriter {
             bridge.background(&tree);
         }
         self.apply_plugin_ops();
+        let mut published: Vec<NodeIdx> = self.pump_facts();
         // Progress is guaranteed: a spent budget still fuses a few nodes, focus chain first.
         let budget = if Instant::now() >= deadline {
             Budget::calls(FLOOR_FUSIONS)
         } else {
             Budget::until(deadline)
         };
-        let mut published: Vec<NodeIdx> = Vec::new();
         let run = self.ivm.run_with(budget, &mut |p| {
             if p.entry.is_some() {
                 published.push(p.node);
@@ -1133,7 +1279,7 @@ mod tests {
     fn a_plugin_patch_reaches_the_app_actors_fused_entry() {
         let (service, jobs) = svc(false);
         let (mut mirror, _read) = gorca_mirror::mirror();
-        let mut w = FuseWriter::new(None);
+        let mut w = FuseWriter::with_app(key(1).app, None);
         w.set_plugins(
             service,
             ScopeSpec {
@@ -1168,5 +1314,191 @@ mod tests {
         run(&mut w, &mut mirror);
         assert_eq!(name(&w, 2).as_deref(), Some("Bob!"));
         assert_eq!(*jobs.lock().unwrap(), 2);
+    }
+
+    use crate::fact_runtime::{
+        FactEngine, FactRuntime, app_scope, extension_identity, simple_descriptor,
+    };
+    use gorca_fact_api::{AnchorKinds, GrantRequest, Notice, OfferOutcome};
+    use gorca_model::fact::{
+        Basis, Confidence, Fact, FactValue, PropValue, SourceId, SrcSeq, Subject,
+    };
+    use gorca_model::sem::{SourceClass, TrustTier};
+
+    fn test_source(engine: &FactEngine, scope: gorca_fact_api::Scope, name: &str) -> SourceId {
+        let descriptor = simple_descriptor(name, SourceClass::Inferred, AnchorKinds::NONE);
+        let identity = extension_identity(name, &format!("peer-{name}"), TrustTier::T2FirstParty);
+        let request = GrantRequest {
+            class: SourceClass::Inferred,
+            tier: TrustTier::T2FirstParty,
+            ..GrantRequest::default()
+        };
+        let grant = engine
+            .grant_policy()
+            .extension_grant(&descriptor, &request, true)
+            .expect("test grant");
+        let source = engine
+            .ensure_source(&descriptor, &identity)
+            .expect("source");
+        engine.attach_scope(source, scope, grant).expect("attach");
+        source
+    }
+
+    fn desc_fact(key: NodeKey, text: &str, seq: u64, ttl_ms: Option<u32>) -> Fact {
+        Fact {
+            subject: Subject::Node(key),
+            group: Group::Description.group_code(),
+            value: FactValue::Value(PropValue::Description(Arc::from(text))),
+            seq: SrcSeq(seq),
+            conf: Confidence::from_p_milli(900),
+            basis: Basis::None,
+            ttl_ms,
+        }
+    }
+
+    fn desc(w: &FuseWriter, n: u64) -> Option<String> {
+        w.entry_of(key(n))
+            .and_then(|e| e.sem.description().map(str::to_owned))
+    }
+
+    #[test]
+    fn runtime_source_fact_admits_and_expires_by_ttl() {
+        let app = key(1).app;
+        let scope = app_scope(app);
+        let engine = FactEngine::with_virtual_clock(1_000);
+        let (mut mirror, _read) = gorca_mirror::mirror();
+        let mut w = FuseWriter::with_app(app, None);
+        w.set_fact_runtime(FactRuntime::new(engine.clone(), scope));
+        let nodes = vec![
+            snap(1, None, SemRole::Generic, "root", None),
+            snap(2, Some(1), SemRole::Button, "button", None),
+        ];
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(nodes.clone()),
+            ApplyOrigin::Reply { issued_at: 1 },
+        );
+        w.enqueue(&nodes, 1);
+        run(&mut w, &mut mirror);
+        assert_eq!(desc(&w, 2), None);
+        let source = test_source(&engine, scope, "extdesc");
+        let outcome = engine.offer(
+            source,
+            scope,
+            desc_fact(key(2), "derived note", 1, Some(100)),
+        );
+        assert_eq!(outcome, OfferOutcome::Accepted);
+        run(&mut w, &mut mirror);
+        assert_eq!(desc(&w, 2).as_deref(), Some("derived note"));
+        // The runtime timer wheel emits Expired; the writer's Tick expires the side table and
+        // the next fusion drops the stale description.
+        engine.advance_clock_ms(200);
+        let _ = engine.tick();
+        run(&mut w, &mut mirror);
+        assert_eq!(desc(&w, 2), None);
+        // The side table and runtime agree the register is gone.
+        assert_eq!(engine.diagnostics().sources[0].registers, 0);
+    }
+
+    #[test]
+    fn runtime_source_revoke_quarantine_and_detach_mask_their_facts() {
+        for action in ["revoke", "quarantine", "detach"] {
+            let label = action;
+            let app = key(1).app;
+            let scope = app_scope(app);
+            let engine = FactEngine::with_virtual_clock(1_000);
+            let (mut mirror, _read) = gorca_mirror::mirror();
+            let mut w = FuseWriter::with_app(app, None);
+            w.set_fact_runtime(FactRuntime::new(engine.clone(), scope));
+            let nodes = vec![
+                snap(1, None, SemRole::Generic, "root", None),
+                snap(2, Some(1), SemRole::Button, "button", None),
+            ];
+            mirror.apply(
+                gorca_model::SnapshotBatch::new(nodes.clone()),
+                ApplyOrigin::Reply { issued_at: 1 },
+            );
+            w.enqueue(&nodes, 1);
+            run(&mut w, &mut mirror);
+            let source = test_source(&engine, scope, "extctl");
+            assert_eq!(
+                engine.offer(source, scope, desc_fact(key(2), "note", 1, None)),
+                OfferOutcome::Accepted
+            );
+            run(&mut w, &mut mirror);
+            assert_eq!(desc(&w, 2).as_deref(), Some("note"), "{label}");
+            match action {
+                "revoke" => {
+                    engine.user_revoke(source, scope).unwrap();
+                    run(&mut w, &mut mirror);
+                    assert_eq!(desc(&w, 2), None, "revoked fact leaves");
+                    assert_eq!(
+                        engine.source_state(source, scope),
+                        Some(gorca_fact_api::SourceState::Revoked)
+                    );
+                    assert!(engine.notices().iter().any(|n| n.notice == Notice::Revoked));
+                    // A revoked port rejects further facts.
+                    assert!(matches!(
+                        engine.offer(source, scope, desc_fact(key(2), "late", 2, None)),
+                        OfferOutcome::Rejected(_)
+                    ));
+                }
+                "quarantine" => {
+                    for _ in 0..3 {
+                        engine.violation(source, scope).unwrap();
+                    }
+                    run(&mut w, &mut mirror);
+                    assert_eq!(desc(&w, 2), None, "quarantined fact is masked");
+                    assert_eq!(
+                        engine.source_state(source, scope),
+                        Some(gorca_fact_api::SourceState::Quarantined)
+                    );
+                    assert!(
+                        engine
+                            .notices()
+                            .iter()
+                            .any(|n| n.notice == Notice::Quarantined)
+                    );
+                }
+                "detach" => {
+                    engine.transport_closed(source, scope).unwrap();
+                    run(&mut w, &mut mirror);
+                    assert_eq!(desc(&w, 2), None, "detached source is masked");
+                    // Past the 30 s grace the runtime purges and the engine releases the source.
+                    engine.advance_clock_ms(30_001);
+                    let _ = engine.tick();
+                    run(&mut w, &mut mirror);
+                    assert!(engine.health().is_empty(), "purged source released");
+                }
+                _ => unreachable!(),
+            }
+        }
+    }
+
+    #[test]
+    fn runtime_rejects_a_fact_on_a_secret_node() {
+        let app = key(1).app;
+        let scope = app_scope(app);
+        let engine = FactEngine::with_virtual_clock(1_000);
+        let (mut mirror, _read) = gorca_mirror::mirror();
+        let mut w = FuseWriter::with_app(app, None);
+        w.set_fact_runtime(FactRuntime::new(engine.clone(), scope));
+        let nodes = vec![
+            snap(1, None, SemRole::Generic, "root", None),
+            snap(2, Some(1), SemRole::PasswordBox, "", None),
+        ];
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(nodes.clone()),
+            ApplyOrigin::Reply { issued_at: 1 },
+        );
+        w.enqueue(&nodes, 1);
+        run(&mut w, &mut mirror);
+        let source = test_source(&engine, scope, "extsecret");
+        assert_eq!(
+            engine.offer(source, scope, desc_fact(key(2), "secret leak", 1, None)),
+            OfferOutcome::Accepted
+        );
+        run(&mut w, &mut mirror);
+        assert_eq!(desc(&w, 2), None, "a secret node never takes a fact");
+        assert!(engine.diagnostics().sources[0].metrics.rejected_total() >= 1);
     }
 }

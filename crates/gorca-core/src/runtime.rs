@@ -54,6 +54,7 @@ use crate::directory::MirrorDirectory;
 use crate::doc_actor::{DocCounters, DocCtl, DocDirectory, DocNotice, SelOutcome, WebJoin};
 use crate::doc_registry::{HubCfg, HubMsg, HubTx, hub_channel, run_hub};
 use crate::ext::ChooserSourceReg;
+use crate::fact_runtime::{FactEngine, FactRuntime, WakeGuard, app_scope};
 use crate::health::{AppHealth, HealthEffect, HealthMsg};
 use crate::mode::ModeKeys;
 use crate::present::PresentLog;
@@ -301,6 +302,8 @@ struct Shared {
     global_rate: Arc<GlobalRate>,
     present_log: Option<Arc<PresentLog>>,
     sources: Arc<SourceDirectory>,
+    /// The process-wide M23-0 fact-source runtime shared by every writer.
+    facts: FactEngine,
     web: WebShared,
     /// Text events the app actors could not queue for the Reader (ADR-0007 EV-5).
     text_dropped: Arc<AtomicU64>,
@@ -363,6 +366,8 @@ impl Core {
         let (daemon, daemon_rx) = mpsc::channel(DAEMON_QUEUE);
         let (hub, hub_rx) = hub_channel();
         let lazy_attrs = cfg.lazy_attrs;
+        let sources = SourceDirectory::new();
+        let facts = FactEngine::with_directory(false, sources.clone());
         Self {
             cfg,
             shared: Arc::new(Shared {
@@ -393,7 +398,8 @@ impl Core {
                 mirror_budget: MirrorBudget::global(),
                 global_rate: GlobalRate::new(FILL_RATE_GLOBAL),
                 present_log: None,
-                sources: Arc::new(SourceDirectory::new()),
+                sources: Arc::new(sources),
+                facts,
                 web: WebShared {
                     join: Arc::new(WebJoin::new()),
                     docs: Arc::new(DocDirectory::new()),
@@ -571,13 +577,31 @@ impl Core {
         self
     }
 
-    /// Register the fact sources the daemon wired (named by `debug.explain_last`).
+    /// Register the fact sources the daemon wired (named by `debug.explain_last`). The shared
+    /// runtime registers and releases its dynamic sources in the same directory.
     #[must_use]
     pub fn with_sources(mut self, sources: SourceDirectory) -> Self {
         if let Some(sh) = Arc::get_mut(&mut self.shared) {
+            sh.facts.set_directory(sources.clone());
             sh.sources = Arc::new(sources);
         }
         self
+    }
+
+    /// Safe mode disables every non-primary fact source (ADR-0024 TP-3). The daemon passes the
+    /// startup mode; a live safe-mode change is also reflected by the supervisor.
+    #[must_use]
+    pub fn with_fact_safe_mode(mut self, safe_mode: bool) -> Self {
+        if let Some(sh) = Arc::get_mut(&mut self.shared) {
+            sh.facts.set_safe_mode(safe_mode);
+        }
+        self
+    }
+
+    /// The process-wide fact-source runtime (plugin, extension and browser fact sources attach
+    /// here; diagnostics read it).
+    pub fn fact_engine(&self) -> FactEngine {
+        self.shared.facts.clone()
     }
 
     /// The process-wide epoch cell (written by the input lane and the Reader).
@@ -708,6 +732,10 @@ impl Core {
             "fetch-dispatcher",
             fetch_dispatcher(Arc::clone(&shared), fetch_rx),
         );
+        tasks.spawn(
+            "fact-runtime",
+            fact_runtime_tick(shared.facts.clone(), tasks.token()),
+        );
         if let (Some(factory), Some(rx)) = (shared.web.factory.clone(), hub_rx) {
             let cfg = HubCfg {
                 factory,
@@ -720,6 +748,7 @@ impl Core {
                 profiles: Arc::clone(&shared.profiles),
                 settings: Arc::clone(&shared.settings),
                 plugins: shared.web.plugins.clone(),
+                facts: shared.facts.clone(),
             };
             tasks.spawn("doc-registry", run_hub(cfg, rx, tasks.token()));
         }
@@ -762,6 +791,7 @@ impl Core {
         tracing::debug!("core shutting down");
         lane_token.cancel();
         let reports = tasks.shutdown(cfg.shutdown_grace).await;
+        shared.facts.shutdown();
         // The lane wakes on its token; joining it must not block a worker for long.
         let joined = tokio::task::spawn_blocking(move || lane.join());
         let lane_exit = tokio::time::timeout(cfg.shutdown_grace, joined).await;
@@ -871,7 +901,17 @@ fn spawn_app_actor(
         focus: shared.senders.focus.clone(),
         background: shared.senders.background.clone(),
     };
+    let fact_runtime = FactRuntime::new(shared.facts.clone(), app_scope(app));
+    let fact_wake = Arc::new(tokio::sync::Notify::new());
+    let wake_cb = {
+        let wake = Arc::clone(&fact_wake);
+        Arc::new(move || wake.notify_one()) as Arc<dyn Fn() + Send + Sync>
+    };
+    let fact_guard = shared
+        .facts
+        .register_wake(gorca_fact_api::WriterKey::of(fact_runtime.scope), wake_cb);
     let actor = AppActor::new(app, writer, ingress, control, links)
+        .with_fact_runtime(fact_runtime)
         .with_policy(
             (shared.policy)(),
             shared.limits.clone(),
@@ -907,13 +947,16 @@ fn spawn_app_actor(
     let shared = Arc::clone(shared);
     actors.spawn(
         "app-actor",
-        run_app_actor(actor, health_rx, health_tx, requests, admits, shared, token),
+        run_app_actor(
+            actor, health_rx, health_tx, requests, admits, shared, token, fact_wake, fact_guard,
+        ),
     );
 }
 
 /// The async shell around [`AppActor::pump`]: waits for work, pumps, sends the requests the fill
 /// driver issued under their deadlines (each in a task owned by `fills`, cancelled with the
 /// actor) and feeds their replies back.
+#[allow(clippy::too_many_arguments)]
 async fn run_app_actor(
     mut actor: AppActor,
     mut health_rx: mpsc::Receiver<HealthMsg>,
@@ -922,6 +965,8 @@ async fn run_app_actor(
     admits: Arc<AtomicBool>,
     shared: Arc<Shared>,
     token: CancellationToken,
+    fact_wake: Arc<tokio::sync::Notify>,
+    _fact_guard: WakeGuard,
 ) {
     let app = actor.app();
     let mut ticker = tokio::time::interval(HEALTH_TICK);
@@ -935,6 +980,7 @@ async fn run_app_actor(
             biased;
             () = token.cancelled() => break,
             () = actor.ready() => {}
+            () = fact_wake.notified() => {}
             Some(msg) = health_rx.recv() => {
                 effects.extend(actor.on_health(msg, Instant::now()));
             }
@@ -1010,8 +1056,29 @@ async fn run_app_actor(
     }
     probes.abort_all();
     fills.abort_all();
+    actor.close_fact_scope();
     shared.mirrors.remove(app);
     shared.apps.remove(app);
+}
+
+/// The core's small fact-runtime driver: wakes writers with pending port facts (direct
+/// `FactPort::offer` has no callback in the pure fact-api contract) and advances the runtime
+/// time wheel (quiet windows, parked expiry, TTL, detach grace and maintenance).
+async fn fact_runtime_tick(engine: FactEngine, token: CancellationToken) {
+    let mut tick = tokio::time::interval(Duration::from_millis(1));
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let mut n = 0u32;
+    loop {
+        tokio::select! {
+            () = token.cancelled() => break,
+            _ = tick.tick() => {}
+        }
+        engine.wake_pending();
+        n = n.wrapping_add(1);
+        if n.is_multiple_of(50) {
+            let _ = engine.tick();
+        }
+    }
 }
 
 /// Most fill requests an app actor awaits at once (the driver admits at most 8).

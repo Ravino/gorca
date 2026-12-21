@@ -522,7 +522,35 @@ fn masking_removes_the_plugins_facts_and_unmasking_rederives() {
 
 #[test]
 fn computed_ops_reach_the_engine_and_leave_with_the_mask() {
+    use crate::fact_runtime::{FactEngine, FactNodeIndex, WriterLookup, app_scope};
+    use gorca_fact_api::{SliceBudget, WriterKey};
     use gorca_fuse::{Budget, Input, NoPatches, NoQuirks, PrimarySlot, Profile, Rules};
+    use gorca_model::fact::SourceId;
+    use gorca_model::{AppId, ConnectorId, LocalId, NodeKey};
+
+    struct OneNode {
+        key: NodeKey,
+    }
+    impl FactNodeIndex for OneNode {
+        fn key_of(&self, idx: NodeIdx) -> Option<NodeKey> {
+            (idx == NodeIdx(1)).then_some(self.key)
+        }
+        fn idx_of(&self, key: NodeKey) -> Option<NodeIdx> {
+            (key == self.key).then_some(NodeIdx(1))
+        }
+    }
+
+    let app = AppId {
+        connector: ConnectorId(1),
+        serial: 1,
+    };
+    let key = NodeKey {
+        app,
+        local: LocalId(1),
+    };
+    let idx = OneNode { key };
+    let scope = app_scope(app);
+    let engine = FactEngine::with_virtual_clock(0);
     let mut ivm = Ivm::new(
         Profile::new(&[PrimarySlot::P0], Rules::aria()),
         NoQuirks,
@@ -554,7 +582,12 @@ fn computed_ops_reach_the_engine_and_leave_with_the_mask() {
             tier: PluginTier::Untrusted,
         },
     ];
-    let mut src = PluginSources::register(&mut ivm, &metas);
+    let specs = default_fact_sources(&metas, engine.grant_policy());
+    let mut src = PluginSources::register(&engine, scope, &metas, specs);
+    let writer = WriterKey::of(scope);
+    let now = engine.now_ms();
+    let events = engine.take_events(writer);
+    let _ = engine.apply_events(&mut ivm, &events, &idx, now);
     let name = |ivm: &Ivm<NoQuirks, NoPatches>| {
         ivm.entry_view(NodeIdx(1))
             .unwrap()
@@ -564,6 +597,7 @@ fn computed_ops_reach_the_engine_and_leave_with_the_mask() {
     };
     src.apply(
         &mut ivm,
+        &idx,
         vec![FactOp::Patch {
             node: 1,
             plugin: Arc::from("fp"),
@@ -573,20 +607,39 @@ fn computed_ops_reach_the_engine_and_leave_with_the_mask() {
     );
     ivm.run(Budget::UNLIMITED);
     assert_eq!(name(&ivm).as_deref(), Some("patched"));
-    src.apply(&mut ivm, vec![FactOp::Mask { plugin: 0 }]);
+    src.apply(&mut ivm, &idx, vec![FactOp::Mask { plugin: 0 }]);
+    let events = engine.take_events(writer);
+    let _ = engine.apply_events(&mut ivm, &events, &idx, engine.now_ms());
     ivm.run(Budget::UNLIMITED);
     assert_eq!(name(&ivm).as_deref(), Some("observed"));
-    // An S4 fact never overrides an observed name (it only fills).
+    // An S4 fact goes through the runtime port/admission slice and never overrides an observed
+    // name (it only fills), while its source stays registered in the writer.
     src.apply(
         &mut ivm,
+        &idx,
         vec![FactOp::Inferred {
             node: 1,
             plugin: 1,
             write: Write::Val(Val::Name(Arc::from("inferred"))),
         }],
     );
+    {
+        let lookup = WriterLookup::new(&ivm, &idx, scope);
+        let _ = engine.pump(writer, &lookup, SliceBudget::default());
+    }
+    let events = engine.take_events(writer);
+    let _ = engine.apply_events(&mut ivm, &events, &idx, engine.now_ms());
     ivm.run(Budget::UNLIMITED);
     assert_eq!(name(&ivm).as_deref(), Some("observed"));
+    assert!(
+        ivm.side()
+            .source_name(SourceId {
+                slot: 0x8001,
+                generation: 0
+            })
+            .is_some()
+    );
+    src.release();
 }
 
 #[test]
@@ -2091,4 +2144,97 @@ fn guest_group_effects_are_admitted_by_tier_and_withdrawn() {
         .push(mk_done(t, vec![GroupEffect::Ungroup { parent: 1, id: 1 }]));
     assert!(b.drain());
     assert!(b.groups_for(1, &tree, &map_idx).is_empty());
+}
+
+#[test]
+fn default_plugin_fact_sources_map_tiers_and_respect_safe_mode() {
+    let metas = vec![
+        PluginMeta {
+            name: Arc::from("fp"),
+            tier: PluginTier::FirstParty,
+        },
+        PluginMeta {
+            name: Arc::from("tp"),
+            tier: PluginTier::TrustedThirdParty,
+        },
+        PluginMeta {
+            name: Arc::from("ut"),
+            tier: PluginTier::Untrusted,
+        },
+    ];
+    let specs = default_fact_sources(&metas, GrantPolicy::default());
+    assert_eq!(specs.len(), 3);
+    let fp = specs[0].as_ref().expect("first-party spec");
+    assert_eq!(fp.identity.tier, gorca_model::sem::TrustTier::T2FirstParty);
+    assert_eq!(fp.descriptor.class, gorca_model::sem::SourceClass::Inferred);
+    assert_eq!(fp.descriptor.anchors, gorca_fact_api::AnchorKinds::NONE);
+    assert_eq!(fp.grant.class, gorca_model::sem::SourceClass::Inferred);
+    assert_eq!(
+        specs[1].as_ref().expect("trusted spec").identity.tier,
+        gorca_model::sem::TrustTier::T3Untrusted
+    );
+    assert_eq!(
+        specs[2].as_ref().expect("untrusted spec").identity.tier,
+        gorca_model::sem::TrustTier::T3Untrusted
+    );
+    // Safe mode leaves every plugin without a grant (no source, no facts).
+    let safe = default_fact_sources(&metas, GrantPolicy::new(true));
+    assert!(safe.iter().all(Option::is_none));
+}
+
+#[test]
+fn safe_mode_refuses_plugin_sources_and_scoped_names_stay_ordered() {
+    use crate::fact_runtime::{FactEngine, app_scope};
+    use gorca_model::{AppId, ConnectorId};
+
+    let app = AppId {
+        connector: ConnectorId(1),
+        serial: 2,
+    };
+    let scope = app_scope(app);
+    let metas = vec![PluginMeta {
+        name: Arc::from("fp"),
+        tier: PluginTier::FirstParty,
+    }];
+    let safe_engine = FactEngine::new(true);
+    let mut safe_sources = PluginSources::register(
+        &safe_engine,
+        scope,
+        &metas,
+        default_fact_sources(&metas, safe_engine.grant_policy()),
+    );
+    assert_eq!(safe_sources.source_of(0), None);
+    safe_sources.release();
+    assert!(safe_engine.health().is_empty());
+
+    let engine = FactEngine::new(false);
+    let mut sources = PluginSources::register(
+        &engine,
+        scope,
+        &metas,
+        default_fact_sources(&metas, engine.grant_policy()),
+    );
+    assert!(sources.source_of(0).is_some());
+    assert_eq!(engine.source_directory().len(), 1);
+    let name = scoped_source_name("fp", scope);
+    assert!(name.starts_with("fp#"));
+    assert!(name.as_ref() < "fp0");
+    let other_scope = Scope {
+        app: AppId {
+            connector: ConnectorId(1),
+            serial: 3,
+        },
+        doc: None,
+        site: None,
+        tab: None,
+    };
+    assert_ne!(name, scoped_source_name("fp", other_scope));
+    let doc_scope = Scope {
+        doc: Some(7),
+        ..scope
+    };
+    assert_ne!(name, scoped_source_name("fp", doc_scope));
+    sources.release();
+    assert!(engine.source_directory().is_empty());
+    assert!(engine.health().is_empty());
 }
