@@ -1409,3 +1409,54 @@ fn elements_list_confirms_a_destructive_virtual_button_with_a_second_activation(
     assert!(matches!(r.reader.mode(), Mode::Browse { .. }));
     assert_eq!(web_acts(&fx), vec![(host, DocAction::Focus)], "{fx:?}");
 }
+
+#[test]
+fn enter_inside_a_native_button_does_not_run_the_host_primary_action() {
+    let mut root = block(src(1, Role::DocumentWeb, Some(1001)));
+    root.name = Some(Arc::from("Button page"));
+    let mut host = block(src(2, Role::Paragraph, Some(1002)));
+    host.name = Some(Arc::from("Message"));
+    let mut button = src(4, Role::Button, Some(1014));
+    button.states |= StateSet::FOCUSABLE;
+    button.name = Some(Arc::from("Play"));
+    let mut img = src(6, Role::Image, Some(1006));
+    img.text = Some(Arc::from("\u{FFFC}"));
+    let mut body = src(3, Role::StaticText, Some(1015));
+    body.text = Some(Arc::from("Message"));
+    let page = vec![
+        DocDelta::Reset {
+            root: SrcNodeId(1),
+            nav_id: 1,
+        },
+        DocDelta::Upsert(vec![root, host, body, button, img]),
+        kids(1, &[2]),
+        kids(2, &[3, 4]),
+        kids(4, &[6]),
+        DocDelta::Settled { batch: 1 },
+    ];
+    let mut r = rig_with(page);
+    enable(&mut r);
+    let mut act = action(
+        1,
+        "Menu",
+        VActKind::OpenMenu,
+        vec![VActStep::Focus(VActTarget::Host)],
+    );
+    act.primary = true;
+    let _ = set_vacts(&mut r, 1002, vacts(vec![act], Vec::new()), 2);
+
+    // Cursor on the image inside the play button: Enter clicks the button, not the host action.
+    let _ = r.focus(1006);
+    let fx = r.key(CoreCmd::BrowseActivate);
+    let acts = web_acts(&fx);
+    assert_eq!(acts.len(), 1, "{fx:?}");
+    assert_eq!(acts[0], (doc_node_of_src(&r, 4), DocAction::Click));
+    assert!(!r.reader.vact.run.is_active());
+
+    // Cursor on the message text (no native target): the primary action still runs on Enter.
+    let _ = r.focus(1002);
+    let fx = r.key(CoreCmd::BrowseActivate);
+    let acts = web_acts(&fx);
+    assert_eq!(acts.len(), 1, "{fx:?}");
+    assert_eq!(acts[0], (doc_node_of_src(&r, 2), DocAction::Focus));
+}

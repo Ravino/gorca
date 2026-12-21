@@ -274,6 +274,28 @@ fn is_interactive_role(r: gorca_model::sem::SemRole) -> bool {
     r.is_interactive()
 }
 
+fn view_role(v: &gorca_doc::web::NodeView<'_>) -> SemRole {
+    v.data.map_or(v.role, |m| {
+        if m.basis.known {
+            m.basis.native
+        } else {
+            v.role
+        }
+    })
+}
+
+/// Whether the node itself has a native activation (link, form field, focusable, interactive
+/// role or click owner). Used both for the cursor node and its activation target: a cursor on a
+/// text anchor inside a button still belongs to that button (VA-P1 step 1).
+fn natively_activatable_view(v: &gorca_doc::web::NodeView<'_>) -> bool {
+    v.cats.intersects(
+        gorca_doc::web::Cat::LINK
+            | gorca_doc::web::Cat::FORM_FIELD
+            | gorca_doc::web::Cat::FOCUSABLE,
+    ) || is_interactive_role(view_role(v))
+        || v.flags.contains(gorca_doc::web::NodeFlags::CLICKABLE)
+}
+
 fn is_secret_view(v: &gorca_doc::web::NodeView<'_>) -> bool {
     crate::speakable::node_is_secret(v)
 }
@@ -340,19 +362,8 @@ impl Reader {
                 .sem_ref()
                 .and_then(|e| gorca_present::role_word_of(e, true))
                 .map(t);
-            let role = v.data.map_or(v.role, |m| {
-                if m.basis.known {
-                    m.basis.native
-                } else {
-                    v.role
-                }
-            });
-            let native_activatable = v.cats.intersects(
-                gorca_doc::web::Cat::LINK
-                    | gorca_doc::web::Cat::FORM_FIELD
-                    | gorca_doc::web::Cat::FOCUSABLE,
-            ) || is_interactive_role(role)
-                || v.flags.contains(gorca_doc::web::NodeFlags::CLICKABLE);
+            let role = view_role(&v);
+            let native_activatable = natively_activatable_view(&v);
             // SF-8: only the click class is carried by `DocAction::Click` today. Press / open /
             // expand entries would all click the node, so they are excluded from the menu until
             // the connector action class is wired through (fail closed, no misleading entries).
@@ -811,7 +822,10 @@ impl Reader {
                 self.vact_close_menu(false, fx);
                 return false;
             }
-            KeyClass::Described(_) | KeyClass::Ambiguous { .. } | KeyClass::Watched(_) => {
+            KeyClass::Described(_)
+            | KeyClass::Ambiguous { .. }
+            | KeyClass::Watched(_)
+            | KeyClass::BrailleRoute(_) => {
                 self.vact_close_menu(false, fx);
                 return false;
             }
@@ -943,6 +957,24 @@ impl Reader {
             return false;
         };
         if info.native_activatable {
+            return false;
+        }
+        // VA-P1 step 1: Enter activates a native control under the cursor, not only when the
+        // cursor node itself is the control. A text anchor inside a button (for example the
+        // canvas of a voice-message play button) resolves to that button through the same
+        // walk the native activation uses, so a host's primary action must not take it.
+        let native_target = self
+            .web
+            .as_ref()
+            .and_then(|b| b.docs.get(doc))
+            .is_some_and(|h| {
+                h.read.with(|d| {
+                    crate::browse::commands::activation_target(d, cursor)
+                        .and_then(|t| d.node(t))
+                        .is_some_and(|v| natively_activatable_view(&v))
+                })
+            });
+        if native_target {
             return false;
         }
         let Some(v) = info.vacts.clone() else {
@@ -2108,6 +2140,7 @@ impl Reader {
             kind = action.kind.code(),
             steps = %steps.join(","),
             outcome = "failed",
+            error = ?e,
             ms = now.saturating_duration_since(started).as_millis(),
             "vaction run"
         );

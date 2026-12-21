@@ -374,6 +374,33 @@ async fn a_settled_batch_is_published_and_joined_before_the_reader_is_told() {
 }
 
 #[tokio::test]
+async fn a_key_reissued_to_a_new_node_in_the_same_batch_names_the_new_node() {
+    let mut r = rig();
+    r.script.batches.send(first_batch()).await.unwrap();
+    next_notice(&mut r).await;
+    let (_, old_link) = r.join.get(nk(14)).expect("old link joined");
+    // The old link (local 14) is detached and a fresh link with the same local arrives in one batch.
+    let next = vec![
+        DocDelta::Upsert(vec![block(src(6, Role::Link, Some(14)))]),
+        kids(2, &[3, 6]),
+        DocDelta::Settled { batch: 2 },
+    ];
+    r.script.batches.send(next).await.unwrap();
+    assert!(matches!(
+        next_notice(&mut r).await,
+        DocNotice::Changed { doc: DocId(7), .. }
+    ));
+    let (_, new_link) = r.join.get(nk(14)).expect("the key names the new node");
+    assert_ne!(new_link, old_link);
+    r.handle.read.with(|d| {
+        assert!(d.is_attached(new_link));
+        assert!(!d.contains(old_link));
+    });
+    r.shutdown.cancel();
+    let _ = r.task.await;
+}
+
+#[tokio::test]
 async fn activity_and_actions_reach_the_source_by_its_own_ids() {
     let mut r = rig();
     r.script.batches.send(first_batch()).await.unwrap();

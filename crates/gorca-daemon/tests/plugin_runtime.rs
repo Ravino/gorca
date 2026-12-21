@@ -1222,6 +1222,16 @@ fn the_telegram_manifest_resolves_the_reply_aim_outside_the_message_bubble() {
     let got = b
         .vacts_of(3)
         .expect("the message row carries virtual actions");
+    let menu = got
+        .actions
+        .iter()
+        .find(|a| a.id == 1)
+        .expect("message menu action");
+    assert_eq!(
+        menu.show,
+        gorca_model::ShowAs::Button,
+        "the message menu is a virtual button at the end of the message"
+    );
     let reply = got
         .actions
         .iter()

@@ -32,7 +32,9 @@ pointer = "reason-pointer"
 roles = ["region"]
 
 # Virtual actions (ADR-0028, VA-TG1): the message menu and reply are mouse-only gestures on
-# `div.Message`; declared as data, performed by the core from the actions menu or Enter.
+# `div.Message`; declared as data, performed by the core from the actions menu or Enter. The
+# message menu is also a virtual button at the end of the message itself (owner request
+# 2026-12-21: the action belongs after the message content, not at the top of it).
 [permissions.offer-actions]
 kinds = ["open-menu", "reply"]
 effects = ["pointer", "await-node", "focus"]
@@ -156,6 +158,7 @@ id = 1
 label = "vact-menu"
 kind = "open-menu"
 primary = true
+show = "button"
 steps = [
   { pointer = { target = { sub-match = 10 }, button = "right", clicks = 1, aim = "centre" } },
   { await-node = { selector = 11, within_ms = 800 } },

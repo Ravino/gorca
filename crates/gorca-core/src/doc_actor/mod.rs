@@ -762,15 +762,17 @@ impl Actor {
                         .on_batch(self.writer.doc(), &out.touched, Instant::now());
                 }
                 // JN-1: keys appear only after the publish that made their node visible.
-                for (l, id) in out.join_add {
-                    let k = self.key(l);
-                    self.join.set(k, (self.spec_doc, id));
-                    self.keys.insert(k);
-                }
+                // Removals first: when a key is re-issued to a new node in the same publish
+                // (the old node died and a new one took its local id), the new mapping wins.
                 for l in out.join_del {
                     let k = self.key(l);
                     self.join.remove(k, self.spec_doc);
                     self.keys.remove(&k);
+                }
+                for (l, id) in out.join_add {
+                    let k = self.key(l);
+                    self.join.set(k, (self.spec_doc, id));
+                    self.keys.insert(k);
                 }
                 // The keys an add-on released follow its policy: the Reader is told when it changed,
                 // even if the publish carries nothing else.

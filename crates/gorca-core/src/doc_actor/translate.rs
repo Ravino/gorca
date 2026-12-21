@@ -55,6 +55,21 @@ fn clip_arc(t: Option<&Arc<str>>) -> Option<Arc<str>> {
         other => other.cloned(),
     }
 }
+/// Source ids of the mirrored ancestors of `id`, nearest first, up to the ADR-0028 observed
+/// subtree depth (8). Used to re-resolve virtual actions on hosts whose descendant changed.
+fn ancestor_srcs(doc: &WebDoc, id: DocNodeId) -> Vec<SrcNodeId> {
+    let mut out = Vec::new();
+    let mut cur = doc.parent(id);
+    for _ in 0..8 {
+        let Some(n) = cur else { break };
+        if let Some(src) = doc.node(n).and_then(|v| v.data).and_then(|m| m.src) {
+            out.push(src);
+        }
+        cur = doc.parent(n);
+    }
+    out
+}
+
 /// Deepest node the mirror keeps (a page nests a few dozen levels; 512 is far beyond any real
 /// one). Deeper content is cut and counted, never recursed into.
 pub const MAX_DEPTH: u32 = gorca_doc_source_api::limits::MAX_DEPTH;
@@ -908,10 +923,12 @@ impl Translator {
             extent_cands.extend(changed.iter().copied());
         }
         let mut vact_cands: Vec<SrcNodeId> = Vec::new();
+        let mut vact_list_parents: Vec<SrcNodeId> = Vec::new();
         if vact_pass {
             vact_cands.extend(c.upserts.iter().map(|n| n.id));
             vact_cands.extend(c.lists.values().flatten().copied());
             vact_cands.extend(changed.iter().copied());
+            vact_list_parents.extend(c.lists.keys().copied());
         }
         // The fused entries of every node that may be built or updated now: upserted nodes,
         // parked orphans (already in `upserts`) and the nodes of the child lists.
@@ -1003,6 +1020,17 @@ impl Translator {
 
         // 3. Removals nothing kept.
         self.stage = "removals";
+        // A removed node can have been a virtual-action target of an ancestor (SubMatch): its
+        // host must re-resolve after the removal, so remember its ancestors while still attached.
+        let mut removed_vact_ancestors: Vec<SrcNodeId> = Vec::new();
+        if vact_pass {
+            let doc = w.doc();
+            for src in &c.removed {
+                if let Some(id) = self.by_src.get(src).copied() {
+                    removed_vact_ancestors.extend(ancestor_srcs(doc, id));
+                }
+            }
+        }
         for src in std::mem::take(&mut c.removed) {
             let Some(id) = self.by_src.get(&src).copied() else {
                 self.orphans.remove(&src);
@@ -1114,6 +1142,31 @@ impl Translator {
         let mut button_hosts: HashSet<DocNodeId> = HashSet::new();
         if vact_pass {
             self.stage = "virtual actions";
+            // Sub targets resolve against the host's observed subtree, so a host's actions
+            // change when a descendant is added, removed or replaced. Re-resolve the ancestors
+            // (up to the ADR-0028 subtree depth) of every node this batch touched, not only the
+            // nodes whose own fact changed.
+            let mut extra = removed_vact_ancestors;
+            extra.extend(vact_list_parents);
+            {
+                let doc = w.doc();
+                for id in vact_cands
+                    .iter()
+                    .filter_map(|s| self.by_src.get(s))
+                    .copied()
+                {
+                    extra.extend(ancestor_srcs(doc, id));
+                }
+            }
+            // Only a stage with virtual actions can re-resolve a host from an ancestor; without
+            // one (the plain translator or a document without any vact source) an ancestor's
+            // table is left alone, so a manual/legacy side table is not wiped by a child edit.
+            let has_vacts_sem = sem.has_vacts();
+            vact_cands.extend(
+                extra
+                    .into_iter()
+                    .filter(|a| has_vacts_sem || sem.vacts(*a).is_some()),
+            );
             vact_cands.sort_unstable_by_key(|s| s.0);
             vact_cands.dedup();
             for src in vact_cands {
@@ -1490,7 +1543,14 @@ impl Translator {
                 ));
             }
             match self.by_src.get(k).copied() {
-                Some(id) if w.doc().contains(id) => {
+                // Reuse a node that is attached or a detached root (op_sync re-attaches the
+                // latter, e.g. a child moved between parents in this batch). A node inside a
+                // detached subtree cannot be an Existing child: the writer rejects it, so
+                // rebuild it instead.
+                Some(id)
+                    if w.doc().is_attached(id)
+                        || (w.doc().contains(id) && w.doc().parent(id).is_none()) =>
+                {
                     if w.doc().parent(id) != Some(parent) {
                         moved.push(id);
                     }
@@ -4720,6 +4780,79 @@ mod tests {
             assert!(!d.is_attached(s) && !d.contains(s));
             let root = t.id_of(SrcNodeId(1)).unwrap();
             assert_eq!(d.children(root).collect::<Vec<_>>(), vec![id2, id3]);
+        });
+    }
+
+    /// A host's `Sub` target may arrive in a later batch than the host itself (the observation
+    /// mirror and the fused facts are asynchronous): the host must re-resolve its virtual
+    /// actions when a descendant changes, or the action is lost until the host is updated again.
+    #[test]
+    fn vacts_reresolve_on_a_host_when_a_descendant_arrives_later() {
+        use gorca_model::{ShowAs, VActKind, VActOwner, VActStep, VActTarget, VAction, VActs};
+        let (mut w, r) = channel(1);
+        let mut t = Translator::new();
+        let owner = VActOwner {
+            id: Arc::from("p"),
+            name: Arc::from("P"),
+            first_party: true,
+            tainted: false,
+        };
+        let make = |target: u64| VActs {
+            actions: vec![VAction {
+                owner: owner.clone(),
+                id: 1,
+                label: Arc::from("Menu"),
+                kind: VActKind::OpenMenu,
+                primary: true,
+                show: ShowAs::Attached,
+                steps: smallvec::smallvec![VActStep::Focus(VActTarget::Sub(target))],
+                basis: 1,
+            }],
+            selectors: Vec::new(),
+        };
+        // Batch 1: the host is mirrored, its target is not there yet.
+        let first = vec![
+            DocDelta::Reset {
+                root: SrcNodeId(1),
+                nav_id: 1,
+            },
+            DocDelta::Upsert(vec![
+                with_display(n(1, Role::DocumentWeb), "block"),
+                with_display(n(2, Role::Paragraph), "block"),
+            ]),
+            list(1, &[2]),
+            DocDelta::Settled { batch: 1 },
+        ];
+        t.apply_fused(&mut w, first, &SynthSem::default(), &[])
+            .unwrap();
+        w.publish();
+        let host = t.id_of(SrcNodeId(2)).unwrap();
+        r.with(|d| assert!(d.node(host).unwrap().data.is_none_or(|m| m.vacts.is_none())));
+
+        // Batch 2: only the descendant arrives; the host itself did not change.
+        let mut sem = SynthSem::default();
+        sem.vacts.insert(SrcNodeId(2), Arc::new(make(3)));
+        let second = vec![
+            DocDelta::Upsert(vec![with_display(n(3, Role::Paragraph), "block")]),
+            list(2, &[3]),
+            DocDelta::Settled { batch: 2 },
+        ];
+        t.apply_fused(&mut w, second, &sem, &[SrcNodeId(3)])
+            .unwrap();
+        w.publish();
+        let target = t.id_of(SrcNodeId(3)).unwrap();
+        r.with(|d| {
+            let acts = d
+                .node(host)
+                .unwrap()
+                .data
+                .and_then(|m| m.vacts.clone())
+                .expect("host vacts resolved after target arrival");
+            assert_eq!(acts.actions.len(), 1);
+            let VActStep::Focus(VActTarget::Sub(n)) = &acts.actions[0].steps[0] else {
+                panic!("unexpected step {:?}", acts.actions[0].steps[0]);
+            };
+            assert_eq!(*n, target.to_u64());
         });
     }
 }
