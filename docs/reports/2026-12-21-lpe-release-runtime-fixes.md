@@ -188,3 +188,119 @@ Changes:
 - No commit was made. `/tmp/lpe-xkbbuild` holds task scratch (source tarball, static library,
   logs, verified binary and unpacked copy); `/tmp/gorca-release-v0.1.0.MqH66p` (release
   evidence) was left untouched.
+
+## 4. Published v0.1.1 clean install and runtime verification (2026-12-21)
+
+Scope: installed the published v0.1.1 release bundle over the existing v0.1.0 normal-path
+installation, without restarting the live `gorca.service`, without touching Orca, and without
+creating backup clutter. No commit was made for this verification.
+
+### Asset and bundle
+
+- Downloaded
+  https://github.com/Ravino/gorca/releases/download/v0.1.1/gorca-0.1.1-linux-x86_64.tar.gz
+  to a fresh temp directory: **11,659,452 B**, SHA-256
+  `a00e6d20aa192f7650dad95c3d422ac3dbc66181776cf31a73bc1dbd34ea4090` (matches the published
+  checksum).
+- Extracted `MANIFEST.txt`: version 0.1.1, commit `fd326774`, `commit_dirty=no`, binary
+  `gorca fd326774`, binary size **10,820,204 B**, binary sha256
+  `d924f1037abf17379edb8bbc802475769644ace793d7a653777f254ac4079627`, UPX 4.2.4, static musl.
+- Bundle `SHA256SUMS`: 155 entries, 155 OK, 0 failures; `install.sh` and `tools/install-dev.sh`
+  are the bundled copies. `gorca.telegram-web` pin digest
+  `9b7f1ba06aa40639a5333336bc87c1d8b2ba444f1dc8495ab47326a10bb37872`, 71 sounds,
+  `LICENSE-libxkbcommon` present.
+
+### Install and payload verification
+
+- Ran the bundle's `./install.sh --system` from the extracted directory (normal paths:
+  `/usr/local/bin/{gorca,gorca-toggle,gorca-fallback,gorca-fallback.sh,gorca-settings}`,
+  `/usr/local/lib/gorca/{extensions,settings}`, `/usr/lib/gorca/addons/gorca.telegram-web`,
+  `/usr/share/gorca/sounds/default`, `/usr/local/share/{applications,icons}`,
+  `~/.config/systemd/user/gorca*.service`, `/etc/udev/rules.d/70-gorca-cpu-dma-latency.rules`,
+  `~/.local/share/gnome-shell/extensions/gorca-helper@gorca`, Super+Alt+G keybinding).
+  Installer rc 0; it uses temp-beside-target + rename (`install_file`, `swap_stage`) and removed
+  its staging directories.
+- `./install.sh --system --verify`: **`verify: ok (29 checks)`** (full normal layout includes
+  the udev, helper-extension, keybinding, identity-W^X-free and XKB-data checks; the earlier
+  reduced scratch verification reported 27, while all 29 full-layout checks here pass).
+  `systemd-analyze --user verify` on all three units rc 0.
+- Installed binary `/usr/local/bin/gorca`: `gorca fd326774`, sha256
+  `d924f1037abf17379edb8bbc802475769644ace793d7a653777f254ac4079627`; `upx -t` OK; no
+  `INTERP`/`DYNAMIC`/`NEEDED`; no `libxkbcommon.so` string; `gorca plugin pins` prints only
+  `gorca.telegram-web 9b7f1ba06aa40639a5333336bc87c1d8b2ba444f1dc8495ab47326a10bb37872`.
+- Installed payload equals the bundle byte-for-byte: recursive `diff -r` for
+  `/usr/local/lib/gorca/{extensions,settings}` and `/usr/lib/gorca/addons/gorca.telegram-web`,
+  `cmp` for all scripts, sounds 71/71 byte-equal, and helper extension 3 files equal
+  (`metadata.json` version 3).
+- `gorca:ext` **0.5.0** confirmed in both installed WASM extensions: each contains
+  `gorca:ext/{types,hooks,terminal,chooser}@0.5.0`. Private-session daemon run with the
+  default `/usr/local/lib/gorca/extensions` and a temp config with `[plugins] enabled = true`
+  logged `extensions loaded extensions=["ext-gnome-shell", "ext-vte"]`,
+  `terminal policy: ext-vte WASM component`, `shell policy: ext-gnome-shell WASM component`,
+  `plugin loaded id=gorca.telegram-web tier=FirstParty` and
+  `plugin runtime ready plugins=["gorca.telegram-web"]`.
+- Private plugin `private-addon` untouched: pre/post SHA-256 and mtime identical for
+  `~/.local/share/gorca/plugins/private-addon/{manifest.toml,plugin.wasm,i18n/en.msg,i18n/ru.msg}`
+  and `~/.config/gorca/plugin-trust.d/private-addon.manifest.toml`; `gorca.toml` unchanged.
+- Clutter scan before and after over `/usr/local/{bin,lib,share,etc}`, `/usr/lib/gorca`,
+  `/usr/share/{gorca,applications,icons}`, `/etc/udev/rules.d`, `~/.config/{gorca,systemd/user}`,
+  `~/.local/{share/gorca,state/gorca,share/gnome-shell/extensions,bin,lib}`: **no** gorca
+  `.bak*`, `.old`, `.orig`, `*.tmp`, `*.gorca-*`, `.gorca-addons-*` or `/tmp/gorca-unit.*`
+  entries. Installed binaries/units are atomic replacements; no backups were created.
+
+### Identity helper and live state
+
+- Installed `~/.config/systemd/user/gorca-identity.service` has no `MemoryDenyWriteExecute`
+  (the commented rationale remains); all namespace-free hardening
+  (`NoNewPrivileges`, `RestrictSUIDSGID`, `RestrictNamespaces`, `LockPersonality`,
+  `RestrictRealtime`, `RestrictAddressFamilies=AF_UNIX`, `SystemCallArchitectures=native`,
+  `SystemCallFilter`, `UMask=0077`) and `Type=notify` are present.
+- Private-session test of the installed `/usr/local/bin/gorca --identity-helper` (socket
+  under private `XDG_RUNTIME_DIR`, `GORCA_IDENTITY_CLIENT_UNIT=`): started without SEGV,
+  socket mode **0600**, parent dir **0700**, log
+  `gorca identity helper listening on ...`, protocol request `ID 1 999999 0` answered `NO 1`;
+  SIGTERM waited with exit 143 (clean signal stop), no core dump.
+- Live services were not started/stopped/restarted by this verification. `gorca.service`
+  remains active/running with the same MainPID **2785754** (started 02:34:18); its
+  `/proc/2785754/exe` still reads `/usr/local/bin/gorca (deleted)` because the running process
+  has the old v0.1.0 executable mapped. The old `gorca-identity.service` remains in its
+  pre-existing failed state (`Result=core-dump`, `ExecMainStatus=11`, `NRestarts=5`,
+  start-limit log from 02:34:24); `daemon-reload` loaded the new unit
+  (`Need Daemon Reload: no`, `MemoryDenyWriteExecute: no`).
+
+### XKB US+RU private-session smoke
+
+- `GORCA_PASSTHROUGH='GORCA_LAYOUTS GORCA_LOG' GORCA_LAYOUTS=us,ru GORCA_LOG=info
+  tools/private-session.sh --no-display --quiet -- timeout -s TERM 3 /usr/local/bin/gorca
+  --no-probe --no-pointer --no-cues --no-keyboard --speech=ssip
+  --ssip-socket=/nonexistent/ssip.sock --ext-dir=`: daemon started and stopped cleanly
+  (`SIGTERM received...`, `gorca stopped`; `timeout` rc 124 expected). Count of
+  `libxkbcommon is not available` / `quick-navigation` warnings: **0** (the v0.1.0 log had
+  one); the only WARN was `speech backend changed notice=Unavailable` for the deliberately
+  nonexistent SSIP socket.
+
+### Toggle stub test
+
+- Installed `/usr/local/bin/gorca-toggle` is byte-identical to bundle `tools/gorca-toggle.sh`.
+  Ran it with stub `systemctl`, `espeak-ng`, `spd-say`, `notify-send` first in PATH and a temp
+  `XDG_RUNTIME_DIR` (no live systemctl calls): `off` rc 0 (reset-failed, start, `espeak-ng -- gorca on`),
+  `on` rc 0 (stop, `espeak-ng -- gorca off`), `fallback` rc 0 (stop fallback, reset-failed,
+  start gorca), `espeak_fail` rc 0 (`espeak-ng` then `spd-say -w -- gorca on`), start failure
+  rc 1 (`notify-send ... gorca failed to start`, `espeak-ng -- gorca start failed`).
+  `espeak-ng` was preferred over `spd-say`; lock file stayed in the temp runtime dir.
+
+### Owner action and expected confirmation
+
+- **Owner restart step: press Super+Alt+G twice**: the first press stops the active old
+  `gorca.service`; the second press starts the new v0.1.1 `gorca.service`. No manual
+  `daemon-reload` is needed (the installer already ran it), and the old identity start-limit
+  interval (10 s) has long elapsed; `Wants=gorca-identity.service` pulls the new helper in.
+- Expected after the restart: `gorca --version` -> `gorca fd326774`; `systemctl --user
+  is-active gorca.service` -> `active`; `systemctl --user is-active gorca-identity.service`
+  -> `active` (running, no SEGV); new MainPID with `/proc/<pid>/exe` -> `/usr/local/bin/gorca`
+  (not deleted); journal shows the helper listening and the daemon using the identity helper.
+  If the old failed identity unit still reports a start-limit failure, run
+  `systemctl --user reset-failed gorca-identity.service` and then restart gorca (Super+Alt+G
+  twice or `systemctl --user restart gorca.service`); this touches only our units, never Orca.
+- Task download/extraction, toggle stubs and verification logs were temporary and removed
+  after this report; no installed temp files remain.
