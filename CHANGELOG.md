@@ -3,14 +3,35 @@
 All notable changes to gorca are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The workspace
-version in `Cargo.toml` is `0.4.1`; release bundles take their version from the release tag
+version in `Cargo.toml` is `0.4.2`; release bundles take their version from the release tag
 (see `docs/release/process.md`). The first public release is `0.1.0` (the first closed alpha:
 Phase 2 close-out, M11 hardening, the packaging slice and the public release preparation); the
-current release is `0.4.1`.
+current release is `0.4.2`.
 The entries below summarise the work since the project started on 2026-10-12. The detailed record
 is `docs/decisions.md`.
 
 ## [Unreleased]
+
+## [0.4.2] - 2026-12-21
+
+### Changes in 0.4.2
+
+Fixed
+
+- CI: the GitHub Actions Check job now installs a pinned liblouis 3.33.0 user-space for the
+  braille golden corpus. Ubuntu 26.04 (`ubuntu-latest`, resolute) ships liblouis20/liblouis-data
+  3.36.0, while the committed `tables.tsv` fixture is pinned to Debian 13's 3.33.0 (ADR-0009
+  section 14.2). The job downloads the Debian trixie `liblouis20_3.33.0-1_amd64.deb` and
+  `liblouis-data_3.33.0-1_all.deb` (SHA-256 verified), extracts them with `dpkg-deb -x` into a
+  job-local prefix, and sets `LD_LIBRARY_PATH` (for `liblouis.so.20`) and `LOUIS_TABLEPATH`
+  (for the tables) on the workspace tests step. `libbrlapi0.8` from Ubuntu remains the helper's
+  BrlAPI library. The golden corpus runs against 3.33.0 on CI and the helper protocol tests run
+  with the pinned liblouis instead of skipping; the 0.4.1 missing-library visible SKIP behavior
+  and ABI-failure checks remain in place.
+- GitLab CI runner requirements now document the pinned liblouis 3.33.0 requirement for the
+  golden-liblouis tests.
+
+The 0.4.0 and 0.4.1 releases, tags and assets are unchanged.
 
 ## [0.4.1] - 2026-12-21
 
@@ -988,6 +1009,7 @@ Phase 2 (daily-driver reader)
   loop on a vanished session bus).
 
 [Unreleased]: https://github.com/Ravino/gorca/commits/main
+[0.4.2]: https://github.com/Ravino/gorca/releases/tag/v0.4.2
 [0.4.1]: https://github.com/Ravino/gorca/releases/tag/v0.4.1
 [0.4.0]: https://github.com/Ravino/gorca/releases/tag/v0.4.0
 [0.3.2]: https://github.com/Ravino/gorca/releases/tag/v0.3.2
