@@ -1421,6 +1421,8 @@ fn enter_inside_a_native_button_does_not_run_the_host_primary_action() {
     button.name = Some(Arc::from("Play"));
     let mut img = src(6, Role::Image, Some(1006));
     img.text = Some(Arc::from("\u{FFFC}"));
+    img.attrs
+        .push((web_attrs::DEFAULT_ACTION, Arc::from("clickAncestor")));
     let mut body = src(3, Role::StaticText, Some(1015));
     body.text = Some(Arc::from("Message"));
     let page = vec![
@@ -1459,4 +1461,128 @@ fn enter_inside_a_native_button_does_not_run_the_host_primary_action() {
     let acts = web_acts(&fx);
     assert_eq!(acts.len(), 1, "{fx:?}");
     assert_eq!(acts[0], (doc_node_of_src(&r, 2), DocAction::Focus));
+}
+
+/// Telegram Web A's message shape: one message host in a group, a real wrapper containing
+/// RunLayer leaves (no transport key), an inline keyboard button and a quote.
+fn telegram_message_page() -> Vec<DocDelta> {
+    let mut root = block(src(1, Role::DocumentWeb, Some(1001)));
+    root.name = Some(Arc::from("Telegram"));
+    let list = block(src(2, Role::List, Some(2001)));
+    let group = block(src(3, Role::Panel, Some(2002)));
+    let mut host = block(src(4, Role::ListItem, Some(1002)));
+    host.name = Some(Arc::from("Message"));
+    let wrapper = block(src(5, Role::Panel, Some(2003)));
+    let inline = src(7, Role::Button, Some(2004));
+    let quote = block(src(8, Role::Panel, Some(2005)));
+    let page = vec![
+        DocDelta::Reset {
+            root: SrcNodeId(1),
+            nav_id: 1,
+        },
+        DocDelta::Upsert(vec![
+            root,
+            list,
+            group,
+            host,
+            wrapper,
+            run(6, "hello "),
+            inline,
+            quote,
+            run(9, "quoted "),
+        ]),
+        kids(1, &[2]),
+        kids(2, &[3]),
+        kids(3, &[4]),
+        kids(4, &[5]),
+        kids(5, &[6, 7, 8]),
+        kids(8, &[9]),
+        DocDelta::Settled { batch: 1 },
+    ];
+    page
+}
+
+fn pointer_at_custom_target(r: &mut Rig, target: VActTarget, button: VActButton) {
+    let mut act = action(
+        1,
+        "Menu",
+        VActKind::OpenMenu,
+        vec![VActStep::Pointer(VActPointer {
+            target,
+            button,
+            clicks: 1,
+            aim: VActAim::Centre,
+        })],
+    );
+    act.show = ShowAs::Button;
+    let _ = set_vacts(r, 1002, vacts(vec![act], Vec::new()), 2);
+    pointer_ready(r);
+    let (btn, _) = add_virtual_button(r, 1002, 1, "Message menu", 3);
+    navigate_to_host(r);
+    if let Some(b) = r.reader.web.as_mut() {
+        b.mode = WebMode::Browse {
+            doc: DocId(1),
+            cur: WebCursor {
+                node: btn,
+                local: 0,
+            },
+            scope: Scope::Document,
+            sticky: false,
+        };
+    }
+}
+
+#[test]
+fn pointer_step_on_a_telegram_message_targets_the_joined_wrapper() {
+    let mut r = rig_with(telegram_message_page());
+    enable(&mut r);
+    let wrapper = doc_node_of_src(&r, 5);
+    pointer_at_custom_target(&mut r, VActTarget::Sub(wrapper.to_u64()), VActButton::Right);
+    let fx = r.key(CoreCmd::BrowseActivate);
+    let reqs = pointer_effects(&fx);
+    assert_eq!(reqs.len(), 1, "{fx:?}");
+    assert_eq!(reqs[0].node, nk(2003));
+    assert_eq!(
+        reqs[0].act,
+        crate::commands::AtAct::Click(gorca_output_api::Button::Right)
+    );
+    assert_eq!(reqs[0].aim, crate::commands::PointerAim::Centre);
+    assert!(
+        all_said(&fx).is_empty(),
+        "no error spoken: {:?}",
+        spoken(&fx)
+    );
+}
+
+#[test]
+fn a_pointer_target_whose_join_entry_missed_falls_back_to_its_transport_key() {
+    let mut r = rig_with(telegram_message_page());
+    enable(&mut r);
+    let wrapper = doc_node_of_src(&r, 5);
+    pointer_at_custom_target(&mut r, VActTarget::Sub(wrapper.to_u64()), VActButton::Right);
+    // Simulate a lifecycle join miss after the action was resolved: the mirror node still has
+    // its transport key (`local`), so the pointer step must use it instead of failing NoLocation.
+    r.join.remove(nk(2003), DocId(1));
+    let fx = r.key(CoreCmd::BrowseActivate);
+    let reqs = pointer_effects(&fx);
+    assert_eq!(reqs.len(), 1, "{fx:?}");
+    assert_eq!(reqs[0].node, nk(2003));
+}
+
+#[test]
+fn a_pointer_target_on_an_unjoined_run_leaf_fails_changed_not_no_location() {
+    let mut r = rig_with(telegram_message_page());
+    enable(&mut r);
+    let run_id = doc_node_of_src(&r, 6);
+    assert!(r.join.key_of(DocId(1), run_id).is_none());
+    pointer_at_custom_target(&mut r, VActTarget::Sub(run_id.to_u64()), VActButton::Right);
+    let fx = r.key(CoreCmd::BrowseActivate);
+    assert!(pointer_effects(&fx).is_empty(), "{fx:?}");
+    assert!(all_said(&fx).contains("changed"), "said {:?}", spoken(&fx));
+    assert!(
+        !all_said(&fx).contains("location"),
+        "said {:?}",
+        spoken(&fx)
+    );
+    assert!(!r.reader.vact.run.is_active());
 }

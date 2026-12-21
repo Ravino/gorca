@@ -27,9 +27,9 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, RwLock};
 use std::time::{Duration, Instant};
 
 use gorca_core::plugin_port::{
-    Dirty, ExtentEffect, FactEffect, FactValue, Governor, GroupEffect, Handoff, Job, PluginMeta,
-    PluginService, PluginTier, Reply, ReplyBody, Row, ScopeRunner, ScopeSpec, VActionDecl,
-    VActionEffect, VActionOn as CoreVActionOn, VGroupDecl, VGroupOn as CoreVGroupOn,
+    Dirty, ExtentEffect, FactEffect, FactValue, Governor, GroupEffect, Handoff, HideEffect, Job,
+    PluginMeta, PluginService, PluginTier, Reply, ReplyBody, Row, ScopeRunner, ScopeSpec,
+    VActionDecl, VActionEffect, VActionOn as CoreVActionOn, VGroupDecl, VGroupOn as CoreVGroupOn,
     default_fact_sources,
 };
 use gorca_core::{
@@ -2060,6 +2060,31 @@ fn warn_unresolved_once(ns: &str, id: &str) {
     }
 }
 
+/// The `facts.hide` / `facts.unhide` effects of a call on node targets, in call order, plus
+/// the count of selector-targeted hide effects the W facts lane cannot resolve yet (S-5): they
+/// are reported to the core as unsupported and counted, never silently applied or dropped.
+fn hides_of(effects: &[Effect]) -> (Vec<HideEffect>, u32) {
+    let mut hides = Vec::new();
+    let mut unsupported = 0u32;
+    for e in effects {
+        match e {
+            Effect::Hide {
+                target: Target::Node(node),
+                hide,
+            } => hides.push(HideEffect {
+                node: *node,
+                hide: *hide,
+            }),
+            Effect::Hide {
+                target: Target::Selector(_),
+                ..
+            } => unsupported = unsupported.saturating_add(1),
+            _ => {}
+        }
+    }
+    (hides, unsupported)
+}
+
 fn effects_of(effects: Vec<Effect>, ns: &str) -> Vec<FactEffect> {
     let mut out = Vec::new();
     for e in effects {
@@ -3259,9 +3284,12 @@ impl PluginScope {
                     let extents = extents_of(&effects);
                     let vacts = vacts_of(&effects, p);
                     let groups = groups_of(&effects, p);
+                    let (hides, hides_unsupported) = hides_of(&effects);
                     let effects = effects_of(effects, &p.meta.name);
                     ReplyBody::Done {
                         effects,
+                        hides,
+                        hides_unsupported,
                         extents,
                         vacts,
                         groups,
@@ -3549,6 +3577,53 @@ mod tests {
             "plugin text leaked into a log: {log}"
         );
         assert!(!log.contains("hunter2"), "{log}");
+    }
+
+    /// `facts.hide` / `facts.unhide` reach the W facts lane in call order for node targets;
+    /// selector targets wait for the same resolution as `facts.assert`.
+    #[test]
+    fn hide_effects_keep_call_order_and_skip_selector_targets() {
+        let (hides, unsupported) = hides_of(&[
+            Effect::Hide {
+                target: Target::Node(4),
+                hide: true,
+            },
+            Effect::Hide {
+                target: Target::Selector(2),
+                hide: true,
+            },
+            Effect::Assert {
+                target: Target::Node(4),
+                group: 1,
+                layer: 0,
+                value: Value::Code(5),
+            },
+            Effect::Hide {
+                target: Target::Node(4),
+                hide: false,
+            },
+            Effect::Hide {
+                target: Target::Selector(3),
+                hide: false,
+            },
+        ]);
+        assert_eq!(
+            hides,
+            vec![
+                HideEffect {
+                    node: 4,
+                    hide: true,
+                },
+                HideEffect {
+                    node: 4,
+                    hide: false,
+                },
+            ]
+        );
+        assert_eq!(
+            unsupported, 2,
+            "selector hides are counted, not silently lost"
+        );
     }
 
     /// The compiled-in pin list must parse with no skipped line: a hand edit that breaks one

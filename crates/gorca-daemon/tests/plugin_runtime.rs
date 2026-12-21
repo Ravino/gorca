@@ -1246,7 +1246,7 @@ fn the_telegram_manifest_resolves_the_reply_aim_outside_the_message_bubble() {
         other => panic!("unexpected reply step {other:?}"),
     }
     let resolved = b
-        .vacts_resolved(3, &tree, &|i| Some(u64::from(i) + 100))
+        .vacts_resolved(3, &tree, &|i| Some(u64::from(i) + 100), &|_| true)
         .expect("resolved actions");
     let reply = resolved
         .actions

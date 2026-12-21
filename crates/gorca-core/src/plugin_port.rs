@@ -38,7 +38,9 @@ use gorca_model::IdentityEvidence;
 use gorca_model::fact::{
     Basis, Confidence, Fact, FactValue as ModelFactValue, SourceId, SrcSeq, Subject,
 };
-use gorca_model::sem::{Group, GroupClass, GroupCode, SemRole, SourceClass, TrustTier};
+use gorca_model::sem::{
+    Group, GroupClass, GroupCode, Select, SemFlags, SemRole, SourceClass, TrustTier,
+};
 
 use crate::fact_runtime::{
     FactEngine, FactNodeIndex, FactSourceSpec, extension_identity, write_to_fact_value,
@@ -346,6 +348,15 @@ pub struct FactEffect {
     pub patch: bool,
 }
 
+/// One `facts.hide` / `facts.unhide` effect of a call (ADR-0022 section 2.9, ADR-0026 CR-4).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HideEffect {
+    /// Target node.
+    pub node: u32,
+    /// True for `hide`, false for `unhide`.
+    pub hide: bool,
+}
+
 /// One `structure.set-extent` effect of a call (ADR-0030 RL-2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ExtentEffect {
@@ -439,6 +450,10 @@ pub enum ReplyBody {
     Done {
         /// Fact effects.
         effects: Vec<FactEffect>,
+        /// Hide/unhide existence effects (`facts.hide`/`facts.unhide`).
+        hides: Vec<HideEffect>,
+        /// Selector-targeted hide effects the caller could not resolve; counted, not applied.
+        hides_unsupported: u32,
         /// List extent claims (`structure.set-extent`), admitted under the same token.
         extents: Vec<ExtentEffect>,
         /// Virtual-action offers and withdrawals (`vactions.*`, ADR-0028), admitted under the
@@ -750,6 +765,12 @@ pub struct BridgeStats {
     /// into a role that is not operable (ADR-0022 section 8.7: activation and focus mode rest on
     /// the node's native capabilities).
     pub downgrade_refused: u64,
+    /// Hide effects admitted as S1 existence patches.
+    pub hides: u64,
+    /// Hide effects of an untrusted third party: advisory only, counted, not applied.
+    pub hide_advisory: u64,
+    /// Hide effects with an unsupported selector target: counted, never applied silently.
+    pub hide_unsupported: u64,
     /// Interactive jobs sent, and replies that had arrived when the bounded wait ended.
     pub handoff_asked: u64,
     /// See `handoff_asked`.
@@ -1407,12 +1428,16 @@ impl PluginBridge {
 
     /// Resolved actions for the translator: `SubMatch` targets are found in the host's observed
     /// subtree (depth <= 8), `Sub` targets are validated to be in it, and every `Sub` node key
-    /// is mapped to the translator's neutral key (`map`: engine index -> source key).
+    /// is mapped to the translator's neutral key (`map`: engine index -> source key). `joined`
+    /// says whether an engine node has a transport key in the mirror: a synthetic RunLayer text
+    /// run or a placeholder is never a pointer target, and a selector with several matches takes
+    /// the first joined real node.
     pub fn vacts_resolved(
         &self,
         node: u32,
         tree: &dyn Tree,
         map: &dyn Fn(u32) -> Option<u64>,
+        joined: &dyn Fn(u32) -> bool,
     ) -> Option<Arc<VActs>> {
         let acts = self.vacts.get(&node)?;
         let host_row = self.rows.get(ix(node)).and_then(Option::as_ref)?;
@@ -1447,7 +1472,7 @@ impl PluginBridge {
                 gorca_model::VActTarget::Awaited => Some(gorca_model::VActTarget::Awaited),
                 gorca_model::VActTarget::Sub(n) => {
                     let n = u32::try_from(n).ok()?;
-                    if !in_sub(n) {
+                    if !in_sub(n) || !joined(n) {
                         return None;
                     }
                     let row = self.rows.get(ix(n)).and_then(Option::as_ref)?;
@@ -1461,6 +1486,9 @@ impl PluginBridge {
                         .iter()
                         .find(|s| s.id == id && s.owner == a.owner.id)?;
                     for (n, _) in &sub {
+                        if !joined(*n) {
+                            continue;
+                        }
                         let Some(row) = self.rows.get(ix(*n)).and_then(Option::as_ref) else {
                             continue;
                         };
@@ -1472,7 +1500,10 @@ impl PluginBridge {
                             row.class.as_deref(),
                             row.aria_role.as_deref(),
                         ) {
-                            return Some(gorca_model::VActTarget::Sub(map(*n)?));
+                            let Some(mapped) = map(*n) else {
+                                continue;
+                            };
+                            return Some(gorca_model::VActTarget::Sub(mapped));
                         }
                     }
                     None
@@ -2259,14 +2290,7 @@ impl PluginBridge {
             }
             self.inflight.remove(&(p, n));
             if let Some(tok) = self.drop_token((p, n)) {
-                for (node, group, patch) in tok.facts {
-                    self.ops.push(FactOp::Retract {
-                        node,
-                        plugin: p,
-                        group,
-                        patch,
-                    });
-                }
+                self.retract_token_facts(p, tok.facts);
             }
         }
     }
@@ -2346,14 +2370,7 @@ impl PluginBridge {
             .collect();
         for key in own {
             if let Some(tok) = self.drop_token(key) {
-                for (n, group, patch) in tok.facts {
-                    self.ops.push(FactOp::Retract {
-                        node: n,
-                        plugin: key.0,
-                        group,
-                        patch,
-                    });
-                }
+                self.retract_token_facts(key.0, tok.facts);
             }
         }
     }
@@ -2412,14 +2429,7 @@ impl PluginBridge {
             .collect();
         for key in keys {
             if let Some(tok) = self.drop_token(key) {
-                for (node, group, patch) in tok.facts {
-                    self.ops.push(FactOp::Retract {
-                        node,
-                        plugin: key.0,
-                        group,
-                        patch,
-                    });
-                }
+                self.retract_token_facts(key.0, tok.facts);
             }
         }
         self.inflight.retain(|(p, _), _| !is_third(*p));
@@ -2525,6 +2535,30 @@ impl PluginBridge {
         }
     }
 
+    /// A fact of `plugin` still asserted by another live token (S-5): a token drop or
+    /// replacement must not retract a computed patch another token owns.
+    fn other_token_asserts(&self, plugin: usize, fact: (u32, Group, bool)) -> bool {
+        self.live.iter().any(|((p, _), tok)| {
+            *p == plugin && tok.facts.iter().any(|&(n, g, pf)| (n, g, pf) == fact)
+        })
+    }
+
+    /// Retract the facts a dropped token owned, except those another live token of the same
+    /// plugin still asserts (S-5).
+    fn retract_token_facts(&mut self, plugin: usize, facts: Vec<(u32, Group, bool)>) {
+        for fact @ (node, group, patch) in facts {
+            if self.other_token_asserts(plugin, fact) {
+                continue;
+            }
+            self.ops.push(FactOp::Retract {
+                node,
+                plugin,
+                group,
+                patch,
+            });
+        }
+    }
+
     fn drop_token(&mut self, key: (usize, u32)) -> Option<LiveToken> {
         let tok = self.live.remove(&key)?;
         for r in &tok.reads {
@@ -2596,14 +2630,7 @@ impl PluginBridge {
             return;
         };
         self.stats.invalidated += 1;
-        for (node, group, patch) in tok.facts {
-            self.ops.push(FactOp::Retract {
-                node,
-                plugin: key.0,
-                group,
-                patch,
-            });
-        }
+        self.retract_token_facts(key.0, tok.facts);
         let (watch, _) = self
             .watched
             .get(&key.1)
@@ -2899,14 +2926,7 @@ impl PluginBridge {
                 for k in keys {
                     // The facts leave the model now: an unmask must not bring back stale ones.
                     if let Some(tok) = self.drop_token(k) {
-                        for (node, group, patch) in tok.facts {
-                            self.ops.push(FactOp::Retract {
-                                node,
-                                plugin: r.plugin,
-                                group,
-                                patch,
-                            });
-                        }
+                        self.retract_token_facts(r.plugin, tok.facts);
                     }
                 }
                 if let Some(p) = self.pending.get_mut(r.plugin) {
@@ -2967,6 +2987,8 @@ impl PluginBridge {
             }
             ReplyBody::Done {
                 effects,
+                hides,
+                hides_unsupported,
                 extents,
                 vacts,
                 groups,
@@ -2976,7 +2998,17 @@ impl PluginBridge {
             } => {
                 self.learn_cost(r.plugin, exec_us, r.targets.len());
                 self.admit_done(
-                    r.plugin, r.t, &r.targets, &effects, &extents, &vacts, &groups, reads, overflow,
+                    r.plugin,
+                    r.t,
+                    &r.targets,
+                    &effects,
+                    &hides,
+                    hides_unsupported,
+                    &extents,
+                    &vacts,
+                    &groups,
+                    reads,
+                    overflow,
                 );
             }
         }
@@ -3010,6 +3042,8 @@ impl PluginBridge {
         t: u64,
         targets: &[u32],
         effects: &[FactEffect],
+        hides: &[HideEffect],
+        hides_unsupported: u32,
         extents: &[ExtentEffect],
         vacts: &[VActionEffect],
         groups: &[GroupEffect],
@@ -3079,6 +3113,10 @@ impl PluginBridge {
             return;
         }
         self.stats.admitted += 1;
+        self.stats.hide_unsupported = self
+            .stats
+            .hide_unsupported
+            .saturating_add(u64::from(hides_unsupported));
         let tier = self
             .metas
             .get(plugin)
@@ -3091,6 +3129,15 @@ impl PluginBridge {
         // A fact on a node that is nobody's target (a node a call read) is admitted once, by the
         // first target: the read set is the union of the batch's, so every target "owns" it.
         let mut claimed: Vec<usize> = Vec::new();
+        // Collapse hide/unhide of one call per node: the last effect wins, and the token's
+        // normal replacement retracts an old hide that the call no longer asserts.
+        let mut hide_want: BTreeMap<u32, bool> = BTreeMap::new();
+        for h in hides {
+            hide_want.insert(h.node, h.hide);
+        }
+        let hide_items: Vec<(u32, bool)> = hide_want.into_iter().collect();
+        let mut claimed_hides: Vec<bool> = vec![false; hide_items.len()];
+        let mut unhide_nodes: Vec<u32> = Vec::new();
         for tgt in targets {
             let mut new_facts: Vec<(u32, Group, bool)> = Vec::new();
             for (ei, e) in effects.iter().enumerate() {
@@ -3194,11 +3241,57 @@ impl PluginBridge {
                 }
             }
             let old = self.drop_token((plugin, *tgt));
+            // Existence patches (`facts.hide`): S1 for a first-party or user-trusted plugin,
+            // advisory for an untrusted one (ADR-0026 CR-4). The fused flags group carries the
+            // bit, merged with the observed flags by FUSE; descendants follow through the
+            // translator's effective-hidden ancestor check.
+            for (hi, &(hnode, hidden)) in hide_items.iter().enumerate() {
+                if claimed_hides[hi] || !owned_by(hnode, *tgt, &reads, targets) {
+                    continue;
+                }
+                claimed_hides[hi] = true;
+                if !hidden {
+                    unhide_nodes.push(hnode);
+                    continue;
+                }
+                if tier == PluginTier::Untrusted {
+                    self.stats.hide_advisory += 1;
+                    continue;
+                }
+                match self.rows.get(ix(hnode)).and_then(Option::as_ref) {
+                    Some(row) if !row.secret => {}
+                    Some(_) => {
+                        self.stats.secret_dropped += 1;
+                        continue;
+                    }
+                    None => {
+                        self.stats.unsupported += 1;
+                        continue;
+                    }
+                }
+                if self.opaque.contains(&hnode) && is_third {
+                    self.stats.opaque_dropped += 1;
+                    continue;
+                }
+                let taint = match tier {
+                    PluginTier::FirstParty => TrustTier::T0Core,
+                    PluginTier::TrustedThirdParty | PluginTier::Untrusted => TrustTier::T3Untrusted,
+                };
+                self.ops.push(FactOp::Patch {
+                    node: hnode,
+                    plugin: Arc::clone(&name),
+                    write: Write::Val(Val::Flags(SemFlags::HIDDEN)),
+                    taint,
+                });
+                self.stats.hides += 1;
+                new_facts.push((hnode, Group::Flags, true));
+            }
             if let Some(old) = old {
-                for (node, group, patch) in old.facts {
+                for fact @ (node, group, patch) in old.facts {
                     if !new_facts
                         .iter()
                         .any(|(n, g, p)| *n == node && *g == group && *p == patch)
+                        && !self.other_token_asserts(plugin, fact)
                     {
                         self.ops.push(FactOp::Retract {
                             node,
@@ -3225,6 +3318,38 @@ impl PluginBridge {
                     group_parents: Vec::new(),
                 },
             );
+        }
+        // An explicit `unhide` retracts only this plugin's own hide, across every live token
+        // (another target's token may have asserted it). A token dropped in the target loop
+        // already retracted its fact above.
+        if !unhide_nodes.is_empty() {
+            unhide_nodes.sort_unstable();
+            unhide_nodes.dedup();
+            for node in unhide_nodes {
+                if tier == PluginTier::Untrusted {
+                    continue;
+                }
+                let mut had = false;
+                for ((p, _), tok) in &mut self.live {
+                    if *p != plugin {
+                        continue;
+                    }
+                    let before = tok.facts.len();
+                    tok.facts
+                        .retain(|(n, g, patch)| !(*n == node && *g == Group::Flags && *patch));
+                    if tok.facts.len() != before {
+                        had = true;
+                    }
+                }
+                if had {
+                    self.ops.push(FactOp::Retract {
+                        node,
+                        plugin,
+                        group: Group::Flags,
+                        patch: true,
+                    });
+                }
+            }
         }
         // List extent claims (ADR-0030 RL-2). Applied once per reply, after the target loop
         // dropped the previous tokens (and with them their old claims), and recorded on the
@@ -3590,6 +3715,9 @@ pub fn to_write(group: Group, v: &FactValue) -> Option<Write> {
         (Group::ValueText, FactValue::Text(t)) => Write::Val(Val::ValueText(Arc::clone(t))),
         (Group::Placeholder, FactValue::Text(t)) => Write::Val(Val::Placeholder(Arc::clone(t))),
         (Group::Role, FactValue::Code(c)) => Write::Val(Val::Role(SemRole::from_code(*c)?)),
+        (Group::Select, FactValue::Code(c)) => {
+            Write::Val(Val::Select(Select::from_code(u8::try_from(*c).ok()?)?))
+        }
         (Group::Level, FactValue::Number(n)) => Write::Val(Val::Level(u8::try_from(*n).ok()?)),
         _ => return None,
     })

@@ -200,6 +200,33 @@ fn done(plugin: usize, t: u64, target: u32, effects: Vec<FactEffect>, reads: Vec
         targets: vec![target],
         body: ReplyBody::Done {
             effects,
+            hides: Vec::new(),
+            hides_unsupported: 0,
+            extents: Vec::new(),
+            vacts: Vec::new(),
+            groups: Vec::new(),
+            reads,
+            overflow: false,
+            exec_us: 0,
+        },
+    }
+}
+
+fn done_hides(
+    plugin: usize,
+    t: u64,
+    target: u32,
+    hides: Vec<HideEffect>,
+    reads: Vec<u32>,
+) -> Reply {
+    Reply {
+        plugin,
+        t,
+        targets: vec![target],
+        body: ReplyBody::Done {
+            effects: Vec::new(),
+            hides,
+            hides_unsupported: 0,
             extents: Vec::new(),
             vacts: Vec::new(),
             groups: Vec::new(),
@@ -224,6 +251,8 @@ fn done_ext(
         targets: vec![target],
         body: ReplyBody::Done {
             effects,
+            hides: Vec::new(),
+            hides_unsupported: 0,
             extents,
             vacts: Vec::new(),
             groups: Vec::new(),
@@ -1303,6 +1332,8 @@ fn a_stale_token_drop_does_not_retire_a_newer_claim_of_the_same_plugin() {
         targets: vec![1],
         body: ReplyBody::Done {
             effects: Vec::new(),
+            hides: Vec::new(),
+            hides_unsupported: 0,
             extents: extent.clone(),
             vacts: Vec::new(),
             groups: Vec::new(),
@@ -1318,6 +1349,8 @@ fn a_stale_token_drop_does_not_retire_a_newer_claim_of_the_same_plugin() {
         targets: vec![2],
         body: ReplyBody::Done {
             effects: Vec::new(),
+            hides: Vec::new(),
+            hides_unsupported: 0,
             extents: extent,
             vacts: Vec::new(),
             groups: Vec::new(),
@@ -1375,6 +1408,8 @@ fn an_explicit_withdrawal_is_counted_apart_from_admissions() {
         targets: vec![2],
         body: ReplyBody::Done {
             effects: Vec::new(),
+            hides: Vec::new(),
+            hides_unsupported: 0,
             extents: vec![ExtentEffect {
                 node: 1,
                 open_ended: true,
@@ -1470,6 +1505,8 @@ fn done_vacts(plugin: usize, t: u64, target: u32, vacts: Vec<VActionEffect>) -> 
         targets: vec![target],
         body: ReplyBody::Done {
             effects: Vec::new(),
+            hides: Vec::new(),
+            hides_unsupported: 0,
             extents: Vec::new(),
             vacts,
             groups: Vec::new(),
@@ -1759,7 +1796,7 @@ fn vaction_selectors_resolve_per_owner_on_a_colliding_id() {
     kids.insert(1, vec![4, 5]);
     let tree = Flat { kids };
     let resolved = b
-        .vacts_resolved(1, &tree, &|n| Some(u64::from(n)))
+        .vacts_resolved(1, &tree, &|n| Some(u64::from(n)), &|_| true)
         .expect("resolved");
     assert_eq!(resolved.actions.len(), 2);
     let target = |owner: &str| {
@@ -1806,7 +1843,7 @@ fn outside_aim_resolves_its_sub_match_with_the_owner_selector() {
     kids.insert(1, vec![4]);
     let tree = Flat { kids };
     let resolved = b
-        .vacts_resolved(1, &tree, &|n| Some(u64::from(n)))
+        .vacts_resolved(1, &tree, &|n| Some(u64::from(n)), &|_| true)
         .expect("resolved");
     assert_eq!(resolved.actions.len(), 1);
     match resolved.actions[0].steps.first() {
@@ -2164,6 +2201,8 @@ fn guest_group_effects_are_admitted_by_tier_and_withdrawn() {
         targets: vec![1],
         body: ReplyBody::Done {
             effects: Vec::new(),
+            hides: Vec::new(),
+            hides_unsupported: 0,
             extents: Vec::new(),
             vacts: Vec::new(),
             groups,
@@ -2516,4 +2555,361 @@ fn ap3_a_terminal_node_ends_third_parties_in_the_scope() {
         1,
         "no further third-party job"
     );
+}
+
+#[test]
+fn select_codes_map_to_the_select_value() {
+    use gorca_fuse::{Val, Write};
+    use gorca_model::sem::Select;
+    let sel = |code| {
+        let Some(Write::Val(Val::Select(s))) = to_write(Group::Select, &FactValue::Code(code))
+        else {
+            return None;
+        };
+        Some(s)
+    };
+    assert_eq!(sel(1), Some(Select::Off));
+    assert_eq!(sel(2), Some(Select::On));
+    assert_eq!(sel(0), Some(Select::NotSelectable));
+    assert_eq!(sel(9), None, "unknown Select code is dropped, not guessed");
+}
+
+#[test]
+fn vaction_sub_match_skips_unjoined_nodes_and_takes_the_first_joined_real_target() {
+    use gorca_model::{VActKind, VActStep, VActTarget};
+    let decls = vec![vec![decl(
+        "p0",
+        1,
+        VActKind::OpenMenu,
+        vec![VActStep::Pointer(gorca_model::VActPointer {
+            target: VActTarget::SubMatch(1),
+            button: gorca_model::VActButton::Right,
+            clicks: 1,
+            aim: gorca_model::VActAim::Centre,
+        })],
+    )]];
+    let selectors = vec![vec![sel("p0", 1, "message-content-wrapper")]];
+    let mut b = decl_bridge(&[PluginTier::FirstParty], decls, selectors);
+    b.upsert(0, row("root", ""));
+    b.upsert(1, row("Message", "watch"));
+    // The first BFS match is a RunLayer-like leaf without a transport key; a second one is
+    // the real joined wrapper. The selector must skip the first and pick the second.
+    let mut run = row("text", "");
+    run.class = Some(Arc::from("message-content-wrapper"));
+    let mut real = row("wrapper", "");
+    real.class = Some(Arc::from("message-content-wrapper"));
+    b.upsert(4, run);
+    b.upsert(5, real);
+    let mut kids = HashMap::new();
+    kids.insert(0, vec![1]);
+    kids.insert(1, vec![4, 5]);
+    let tree = Flat { kids };
+    let joined = |n: u32| n == 5;
+    let resolved = b
+        .vacts_resolved(1, &tree, &|n| Some(u64::from(n) + 100), &joined)
+        .expect("resolved action");
+    assert_eq!(resolved.actions.len(), 1);
+    match resolved.actions[0].steps.first() {
+        Some(VActStep::Pointer(p)) => assert_eq!(p.target, VActTarget::Sub(105)),
+        other => panic!("unexpected step {other:?}"),
+    }
+    // No joined match at all: the action is dropped, never resolved to the unjoined leaf.
+    let none_joined = |_: u32| false;
+    assert!(
+        b.vacts_resolved(1, &tree, &|n| Some(u64::from(n) + 100), &none_joined)
+            .is_none()
+    );
+}
+
+#[test]
+fn invalidation_of_the_token_that_hid_a_node_retracts_the_hide() {
+    use gorca_fuse::{Val, Write};
+    let (mut b, sh) = bridge(&[PluginTier::FirstParty]);
+    populate(&mut b);
+    b.background(&tree());
+    let t = sh.lock().unwrap().jobs[0].1.t;
+    sh.lock().unwrap().replies.push(done_hides(
+        0,
+        t,
+        1,
+        vec![HideEffect {
+            node: 1,
+            hide: true,
+        }],
+        vec![1],
+    ));
+    assert!(b.drain());
+    assert!(matches!(
+        b.take_ops().as_slice(),
+        [FactOp::Patch {
+            node: 1,
+            write: Write::Val(Val::Flags(f)),
+            ..
+        }] if *f == SemFlags::HIDDEN
+    ));
+    // The node changed: the old token's fact is retracted so the fused flag returns to the
+    // observed one.
+    b.touch(1);
+    let ops = b.take_ops();
+    assert!(
+        ops.iter().any(|o| matches!(
+            o,
+            FactOp::Retract {
+                node: 1,
+                plugin: 0,
+                group: Group::Flags,
+                patch: true
+            }
+        )),
+        "{ops:?}"
+    );
+}
+
+#[test]
+fn replacing_or_invalidating_one_token_keeps_a_hide_another_live_token_asserts() {
+    use gorca_fuse::{Val, Write};
+    let (mut b, sh) = bridge(&[PluginTier::FirstParty]);
+    populate(&mut b);
+    b.background(&tree());
+    let t = sh.lock().unwrap().jobs[0].1.t;
+    let hide = |node: u32| HideEffect { node, hide: true };
+    // Token A (target 1, reads [1, 2]) hides node 2.
+    sh.lock().unwrap().replies.push(Reply {
+        plugin: 0,
+        t,
+        targets: vec![1],
+        body: ReplyBody::Done {
+            effects: Vec::new(),
+            hides: vec![hide(2)],
+            hides_unsupported: 0,
+            extents: Vec::new(),
+            vacts: Vec::new(),
+            groups: Vec::new(),
+            reads: vec![1, 2],
+            overflow: false,
+            exec_us: 0,
+        },
+    });
+    assert!(b.drain());
+    assert!(matches!(
+        b.take_ops().as_slice(),
+        [FactOp::Patch {
+            node: 2,
+            write: Write::Val(Val::Flags(f)),
+            ..
+        }] if *f == SemFlags::HIDDEN
+    ));
+    // Token B (target 2, reads [2, 3]) of the same plugin asserts the same hide.
+    sh.lock().unwrap().replies.push(Reply {
+        plugin: 0,
+        t,
+        targets: vec![2],
+        body: ReplyBody::Done {
+            effects: Vec::new(),
+            hides: vec![hide(2)],
+            hides_unsupported: 0,
+            extents: Vec::new(),
+            vacts: Vec::new(),
+            groups: Vec::new(),
+            reads: vec![2, 3],
+            overflow: false,
+            exec_us: 0,
+        },
+    });
+    assert!(b.drain());
+    let _ = b.take_ops();
+    // A re-derives without the hide: B still asserts it, so no Retract is emitted.
+    sh.lock().unwrap().replies.push(Reply {
+        plugin: 0,
+        t,
+        targets: vec![1],
+        body: ReplyBody::Done {
+            effects: Vec::new(),
+            hides: Vec::new(),
+            hides_unsupported: 0,
+            extents: Vec::new(),
+            vacts: Vec::new(),
+            groups: Vec::new(),
+            reads: vec![1, 2],
+            overflow: false,
+            exec_us: 0,
+        },
+    });
+    assert!(b.drain());
+    assert!(b.take_ops().is_empty(), "B still owns the hide on node 2");
+    // A is invalidated by a node only A read; B still asserts the hide -> no Retract.
+    b.touch(1);
+    assert!(
+        b.take_ops().is_empty(),
+        "B still owns the hide after A drops"
+    );
+    // B is invalidated by a node only B read; now the hide is retracted once.
+    b.touch(3);
+    let ops = b.take_ops();
+    assert_eq!(
+        ops.iter()
+            .filter(|o| matches!(
+                o,
+                FactOp::Retract {
+                    node: 2,
+                    plugin: 0,
+                    group: Group::Flags,
+                    patch: true
+                }
+            ))
+            .count(),
+        1,
+        "{ops:?}"
+    );
+}
+
+#[test]
+fn unsupported_selector_hides_are_counted_not_silently_lost() {
+    let (mut b, sh) = bridge(&[PluginTier::FirstParty]);
+    populate(&mut b);
+    b.background(&tree());
+    let (_, job) = sh.lock().unwrap().jobs[0].clone();
+    sh.lock().unwrap().replies.push(Reply {
+        plugin: 0,
+        t: job.t,
+        targets: vec![1],
+        body: ReplyBody::Done {
+            effects: Vec::new(),
+            hides: Vec::new(),
+            hides_unsupported: 2,
+            extents: Vec::new(),
+            vacts: Vec::new(),
+            groups: Vec::new(),
+            reads: vec![1],
+            overflow: false,
+            exec_us: 0,
+        },
+    });
+    assert!(b.drain());
+    assert_eq!(b.stats().hide_unsupported, 2);
+    assert_eq!(b.stats().hides, 0);
+    assert!(b.take_ops().is_empty());
+}
+
+#[test]
+fn hide_is_an_s1_existence_patch_for_trusted_tiers_and_advisory_for_untrusted() {
+    use gorca_fuse::{Val, Write};
+    for (tier, admitted) in [
+        (PluginTier::FirstParty, true),
+        (PluginTier::TrustedThirdParty, true),
+        (PluginTier::Untrusted, false),
+    ] {
+        let (mut b, sh) = bridge(&[tier]);
+        populate(&mut b);
+        b.background(&tree());
+        let t = sh.lock().unwrap().jobs[0].1.t;
+        sh.lock().unwrap().replies.push(done_hides(
+            0,
+            t,
+            1,
+            vec![HideEffect {
+                node: 1,
+                hide: true,
+            }],
+            vec![1],
+        ));
+        assert!(b.drain());
+        let ops = b.take_ops();
+        if admitted {
+            match ops.as_slice() {
+                [
+                    FactOp::Patch {
+                        node: 1,
+                        write: Write::Val(Val::Flags(f)),
+                        ..
+                    },
+                ] => assert_eq!(*f, SemFlags::HIDDEN),
+                other => panic!("{tier:?}: unexpected ops {other:?}"),
+            }
+            assert_eq!(b.stats().hides, 1);
+            assert_eq!(b.stats().hide_advisory, 0);
+        } else {
+            assert!(ops.is_empty(), "{tier:?}: advisory hide must not apply");
+            assert_eq!(b.stats().hides, 0);
+            assert_eq!(b.stats().hide_advisory, 1);
+        }
+    }
+}
+
+#[test]
+fn unhide_retracts_only_the_plugins_own_hide_across_live_tokens() {
+    use gorca_fuse::{Val, Write};
+    let (mut b, sh) = bridge(&[PluginTier::FirstParty, PluginTier::FirstParty]);
+    populate(&mut b);
+    b.background(&tree());
+    let jobs = sh.lock().unwrap().jobs.clone();
+    assert_eq!(jobs.len(), 2);
+    let t0 = jobs.iter().find(|(_, j)| j.plugin == 0).unwrap().1.t;
+    let t1 = jobs.iter().find(|(_, j)| j.plugin == 1).unwrap().1.t;
+    sh.lock().unwrap().replies.push(done_hides(
+        0,
+        t0,
+        1,
+        vec![HideEffect {
+            node: 1,
+            hide: true,
+        }],
+        vec![1],
+    ));
+    assert!(b.drain());
+    let ops = b.take_ops();
+    assert!(matches!(
+        ops.as_slice(),
+        [FactOp::Patch {
+            node: 1,
+            write: Write::Val(Val::Flags(f)),
+            ..
+        }] if *f == SemFlags::HIDDEN
+    ));
+    // Another plugin's unhide names the same node: it retracts nothing of plugin 0.
+    sh.lock().unwrap().replies.push(done_hides(
+        1,
+        t1,
+        2,
+        vec![HideEffect {
+            node: 1,
+            hide: false,
+        }],
+        vec![1, 2],
+    ));
+    assert!(b.drain());
+    assert!(b.take_ops().is_empty());
+    // The hide's own plugin unhides it from another target's token: only its own claim ends.
+    sh.lock().unwrap().replies.push(done_hides(
+        0,
+        t0,
+        2,
+        vec![HideEffect {
+            node: 1,
+            hide: false,
+        }],
+        vec![1, 2],
+    ));
+    assert!(b.drain());
+    let ops = b.take_ops();
+    assert!(matches!(
+        ops.as_slice(),
+        [FactOp::Retract {
+            node: 1,
+            plugin: 0,
+            group: Group::Flags,
+            patch: true
+        }]
+    ));
+    // Invalidation of the old token no longer retracts a hide it no longer owns.
+    b.touch(1);
+    assert!(!b.take_ops().iter().any(|o| matches!(
+        o,
+        FactOp::Retract {
+            node: 1,
+            plugin: 0,
+            group: Group::Flags,
+            ..
+        }
+    )));
 }

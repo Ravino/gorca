@@ -32,12 +32,13 @@ pointer = "reason-pointer"
 roles = ["region"]
 
 # Virtual actions (ADR-0028, VA-TG1): the message menu and reply are mouse-only gestures on
-# `div.Message`; declared as data, performed by the core from the actions menu or Enter. The
-# message menu is also a virtual button at the end of the message itself (owner request
-# 2026-12-21: the action belongs after the message content, not at the top of it).
+# `div.Message`; declared as data, performed by the core from the actions menu. The message
+# menu is an explicit virtual button after the message content (show = "button") and is not
+# `primary`: Enter on non-native message content (text, voice controls, quotes) must not run
+# the menu pointer action. The quoted reply and the chat header info carry their own actions.
 [permissions.offer-actions]
-kinds = ["open-menu", "reply"]
-effects = ["pointer", "await-node", "focus"]
+kinds = ["open-menu", "reply", "open", "activate"]
+effects = ["pointer", "await-node", "focus", "invoke"]
 
 [match]
 # The verified identity of the browser (executable name of a system install).
@@ -119,7 +120,7 @@ class = "text-entity-link"
 # A: the title of a message as Gecko exposes it. The inner spans (`span.sender-title`, the name
 # container) have no accessible object there, so the title block is a LEAF whose own text is the
 # sender name and the watch above never matches; this one makes that leaf the link (only when it
-# has no children: Chromium keeps the span, the watch above handles it).
+# has no children: Chromium keeps the span, the watch above handles it; never inside a quote).
 [[watch]]
 id = 14
 class = "message-title"
@@ -129,6 +130,45 @@ class = "message-title"
 [[watch]]
 id = 17
 class = "MessageContextMenu"
+
+# A: the reply/quote block of a message (`div.EmbeddedMessage`): a clickable section that jumps
+# to the original message. Blockquote semantics with a jump action (see the vaction below).
+[[watch]]
+id = 18
+class = "EmbeddedMessage"
+
+# A: the selection-mode action toolbar (`div.MessageSelectToolbar`, shown at the bottom of the
+# message column while selection mode is on; its buttons are real role=button items).
+[[watch]]
+id = 19
+class = "MessageSelectToolbar"
+
+# A: the chat header "More" menu container (`HeaderMenuContainer`); its `MenuItem` rows are
+# already menuitems.
+[[watch]]
+id = 20
+class = "HeaderMenuContainer"
+
+# A: generic Telegram portal menus (attach, emoji, popups): class token `Menu`.
+[[watch]]
+id = 21
+class = "Menu"
+
+# A: the chat header info that opens the chat profile side panel (`div.chat-info-wrapper`).
+[[watch]]
+id = 22
+class = "chat-info-wrapper"
+
+# A: the chat profile side panel (DOM id `RightColumn`): a complementary landmark with a name.
+[[watch]]
+id = 23
+accessible-id = "RightColumn"
+
+# A: Telegram buttons (`div.Button` / `button.Button`); derive labels the unnamed transcribe
+# control of a voice message (a Button default primary next to `button.toggle-play`).
+[[watch]]
+id = 24
+class = "Button"
 
 # VA-TG1 (ADR-0028 section 2.7): the message bubble inside div.Message and the portal menu items.
 [[selector]]
@@ -152,12 +192,13 @@ role = "region"
 name = "vgroup.chat_header"
 span = { until = { first = "first-child", stop = 20 } }
 
+# VA-TG1: the message menu is an explicit virtual button after the message (not primary: Enter
+# on non-native message content never starts the menu pointer action).
 [[vaction]]
 on = { watch = 3 }
 id = 1
 label = "vact-menu"
 kind = "open-menu"
-primary = true
 show = "button"
 steps = [
   { pointer = { target = { sub-match = 10 }, button = "right", clicks = 1, aim = "centre" } },
@@ -172,4 +213,28 @@ label = "vact-reply"
 kind = "reply"
 steps = [
   { pointer = { target = "host", button = "left", clicks = 2, aim = { outside = { sub-match = 10 } } } },
+]
+
+# A reply/quote block: the real wrapper exposes the Gecko `click` action (the web client's
+# focusMessage jump). Enter on the blockquote invokes that action; private-quote notifications
+# remain the client's own behaviour.
+[[vaction]]
+on = { watch = 18 }
+id = 1
+label = "vact-jump-reply"
+kind = "open"
+primary = true
+steps = [
+  { invoke = { target = "host", class = "click" } },
+]
+
+# The chat header info opens the right-column chat profile; a real pointer click on the wrapper.
+[[vaction]]
+on = { watch = 22 }
+id = 1
+label = "vact-open-profile"
+kind = "activate"
+primary = true
+steps = [
+  { pointer = { target = "host", button = "left", clicks = 1, aim = "centre" } },
 ]

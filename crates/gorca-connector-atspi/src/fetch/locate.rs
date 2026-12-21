@@ -8,7 +8,9 @@
 //! Target point: the centre of the character's rectangle for a text offset (the line's, for the end of a
 //! line), else the centre of the node's extents, clipped to the toplevel and to every scrolling ancestor
 //! (an empty intersection means the object is off screen: "no location"). A node that is not SHOWING has no
-//! location, and the application's own hit test (`GetAccessibleAtPoint`), where it has one, must put the point
+//! location, unless its own `Text` character extents give a sane rectangle (Gecko reports negative Component
+//! extents and inconsistent SHOWING for visible text anchors); then that rectangle is used and the hit test is
+//! still required. The application's own hit test (`GetAccessibleAtPoint`), where it has one, must put the point
 //! on the node or inside it. The extents are what the application reported; the sink's window guard and
 //! occlusion check are the last safety net, so a stale or wrong rectangle is refused, not clicked.
 
@@ -16,9 +18,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gorca_connector_api::{BackendError, BackendReply, LocateAim};
+use gorca_dbus::DbusError;
 use gorca_model::{NodeKey, Point, Rect};
 use gorca_output_api::{ChildSpace, PointTarget, ToplevelHint};
-use gorca_rt::Deadline;
+use gorca_rt::{BoxFuture, Deadline};
 
 use super::review::sane_rect;
 use super::{CallCx, backend_error, resolve};
@@ -205,13 +208,20 @@ async fn locate_path(
     parent_of: impl Fn(&str, &str) -> Option<Arc<str>>,
 ) -> Result<PointTarget, BackendError> {
     let pid = c.pid().ok_or(BackendError::NotSupported)?;
-    // An object that is not SHOWING (hidden, or a list row the toolkit has unmapped) has no place on screen.
-    if let Ok(words) = c.state(start, dl).await
-        && !has_state(&words, atspi::State::Showing)
-    {
-        return Err(BackendError::Protocol("not showing".to_owned()));
-    }
-    let rect = target_rect(c, start, offset, dl).await?;
+    // A node that is not SHOWING (hidden, or a list row the toolkit has unmapped) normally has
+    // no place on screen; a sane character rectangle from its own Text interface is the Gecko
+    // exception, checked by `target_rect` and forced through the hit test below.
+    let showing = c
+        .state(start, dl)
+        .await
+        .ok()
+        .map(|words| has_state(&words, atspi::State::Showing));
+    let target = target_rect(c, start, offset, showing, dl).await?;
+    let rect = target.rect;
+    // M-4 (G-3): a char-extents fallback, a not-SHOWING node, or an unknown SHOWING state is
+    // never clicked on an unverified guess. Its hit test is mandatory and fail-closed regardless
+    // of the request's explicit-mouse strictness.
+    let must_verify = strict || target.fallback;
     // The toplevel: the first ancestor (or the node itself) that is a frame or a window; on the way up the
     // rectangles of the scrolling ancestors (scroll panes, viewports, documents) that clip the object.
     let mut path: Arc<str> = Arc::clone(start);
@@ -264,9 +274,9 @@ async fn locate_path(
     if !device {
         clips.push(top_rect);
     }
-    // A strict request (a click the user did not aim) goes to the active window only: an answer
-    // for a window the user has left is not acted on.
-    if strict && !active {
+    // A strict request (a click the user did not aim) or a char-extents fallback goes to the
+    // active window only: an answer for a window the user has left is not acted on (M-4).
+    if must_verify && !active {
         return Err(BackendError::Protocol(
             gorca_connector_api::LOCATE_STALE.to_owned(),
         ));
@@ -275,7 +285,7 @@ async fn locate_path(
         Aim::Centre => target_point(rect, &clips),
         Aim::At { x, y } => target_point_at(rect, &clips, *x, *y),
         Aim::Outside(excluded) => {
-            let excl = target_rect(c, excluded, None, dl).await?;
+            let excl = target_rect(c, excluded, None, None, dl).await?.rect;
             target_point_outside(rect, &clips, excl)
         }
     }
@@ -292,9 +302,21 @@ async fn locate_path(
     // (measured: an unrelated node of the page for a point on a button), so the document clip and the sink's pick
     // are the checks there.
     // A strict request asks the hit test in every engine (a page-drawn overlay is not a window, the
-    // helper cannot see it) and takes an error or a disagreement as "covered".
-    if (!device || strict)
-        && !hit_test_ok(c, &top_path, start, (x, y), hit_aim, strict, dl, &parent_of).await
+    // helper cannot see it) and takes an error or a disagreement as "covered". A char-extents
+    // fallback also asks it in every engine and fails closed on an error, an empty answer or a
+    // disagreement (M-4 / ADR-0028 G-3): an unverified fallback is never clicked.
+    if (!device || must_verify)
+        && !hit_test_ok(
+            c,
+            &top_path,
+            start,
+            (x, y),
+            hit_aim,
+            must_verify,
+            dl,
+            &parent_of,
+        )
+        .await
     {
         return Err(BackendError::Protocol(if strict {
             gorca_connector_api::LOCATE_COVERED.to_owned()
@@ -326,26 +348,77 @@ async fn locate_path(
     })
 }
 
-/// The rectangle to aim at: the character's for a text offset, the node's own otherwise. A character with no
-/// rectangle (the end of a line, an empty line) takes the rectangle of its line, then of the character before it,
-/// so the pointer lands on the caret's line and never on the node's centre; only an empty text (offset 0) uses
-/// the node's extents, there is no other line.
+/// A target rectangle plus whether it came from the Gecko char-extents fallback (M-4): the node
+/// was not confirmed SHOWING, or a whole-node target had to use its character extents because the
+/// component extents were missing or invalid. A fallback target requires a closed hit test.
+#[derive(Copy, Clone, Debug, PartialEq)]
+struct TargetRect {
+    rect: Rect,
+    fallback: bool,
+}
+
+/// Pick the rectangle to aim at from the two sources. A node explicitly not SHOWING is only
+/// accepted through a sane rectangle from its own Text interface; otherwise the component
+/// extents win for a whole-node target and the character extents for an offset target.
+fn choose_target_rect(
+    offset: Option<u32>,
+    showing: Option<bool>,
+    component: Option<Rect>,
+    text: Option<Rect>,
+) -> Result<TargetRect, BackendError> {
+    if showing == Some(false) {
+        return text
+            .map(|rect| TargetRect {
+                rect,
+                fallback: true,
+            })
+            .ok_or_else(|| BackendError::Protocol("not showing".to_owned()));
+    }
+    let (picked, fallback) = if offset.is_some() {
+        match (text, component) {
+            (Some(t), _) => (t, showing != Some(true)),
+            (None, Some(c)) => (c, showing != Some(true)),
+            (None, None) => return Err(BackendError::NotSupported),
+        }
+    } else {
+        match (component, text) {
+            (Some(c), _) => (c, showing != Some(true)),
+            (None, Some(t)) => (t, true),
+            (None, None) => return Err(BackendError::NotSupported),
+        }
+    };
+    Ok(TargetRect {
+        rect: picked,
+        fallback,
+    })
+}
+
+/// The rectangle to aim at: the character's for a text offset, the node's own otherwise. A
+/// character with no rectangle (the end of a line, an empty line) takes the rectangle of its
+/// line, then of the character before it, so the pointer lands on the caret's line and never on
+/// the node's centre; only an empty text (offset 0) uses the node's extents, there is no other
+/// line. Without an offset, invalid component extents (Gecko's negative rectangle) fall back to
+/// character 0 of the node's own text; a showing node still prefers its component extents.
 async fn target_rect(
     c: &super::caller::Caller,
     start: &Arc<str>,
     offset: Option<u32>,
+    showing: Option<bool>,
     dl: Deadline,
-) -> Result<Rect, BackendError> {
+) -> Result<TargetRect, BackendError> {
     if let Some(off) = offset {
         let o = crate::text::wire_offset_checked(c, start, off, dl).await?;
         let char_end = o.saturating_add(1).min(crate::text::WIRE_MAX);
+        let mut text = None;
         if char_end > o
             && let Ok((x, y, w, h)) = c.range_extents(start, o, char_end, dl).await
             && let Some(r) = sane_rect(x, y, w, h)
         {
-            return Ok(r);
+            text = Some(r);
         }
-        if let Ok((_, ls, le)) = c.line_at(start, o, dl).await {
+        if text.is_none()
+            && let Ok((_, ls, le)) = c.line_at(start, o, dl).await
+        {
             let (ls, le) = (
                 ls.clamp(0, crate::text::WIRE_MAX),
                 le.clamp(0, crate::text::WIRE_MAX),
@@ -354,24 +427,43 @@ async fn target_rect(
                 && let Ok((x, y, w, h)) = c.range_extents(start, ls, le, dl).await
                 && let Some(r) = sane_rect(x, y, w, h)
             {
-                return Ok(r);
+                text = Some(r);
             }
         }
-        if o > 0
+        if text.is_none()
+            && o > 0
             && let Ok((x, y, w, h)) = c.range_extents(start, o - 1, o, dl).await
             && let Some(r) = sane_rect(x, y, w, h)
         {
-            return Ok(r);
+            text = Some(r);
         }
-        if o > 0 {
-            return Err(BackendError::NotSupported);
-        }
+        let component = if o == 0 && showing != Some(false) {
+            match c.extents_window(start, dl).await {
+                Ok((x, y, w, h)) => sane_rect(x, y, w, h),
+                Err(e) => return Err(backend_error(&e)),
+            }
+        } else {
+            None
+        };
+        return choose_target_rect(Some(off), showing, component, text);
     }
-    let (x, y, w, h) = c
-        .extents_window(start, dl)
-        .await
-        .map_err(|e| backend_error(&e))?;
-    sane_rect(x, y, w, h).ok_or(BackendError::NotSupported)
+    let component = if showing == Some(false) {
+        None
+    } else {
+        c.extents_window(start, dl)
+            .await
+            .ok()
+            .and_then(|(x, y, w, h)| sane_rect(x, y, w, h))
+    };
+    let text = if showing == Some(false) || component.is_none() {
+        c.range_extents(start, 0, 1, dl)
+            .await
+            .ok()
+            .and_then(|(x, y, w, h)| sane_rect(x, y, w, h))
+    } else {
+        None
+    };
+    choose_target_rect(None, showing, component, text)
 }
 
 /// What the hit test must accept for this `Locate` aim (ADR-0028 G-3).
@@ -383,24 +475,72 @@ enum HitAim<'a> {
     Aimed { excluded: Option<&'a str> },
 }
 
+/// The three application calls the hit-test verdict needs (the real [`Caller`] and test mocks).
+trait HitCalls {
+    fn accessible_at_point<'a>(
+        &'a self,
+        path: &'a str,
+        x: i32,
+        y: i32,
+        dl: Deadline,
+    ) -> BoxFuture<'a, Result<Option<(String, String)>, DbusError>>;
+
+    fn parent_ref<'a>(
+        &'a self,
+        path: &'a str,
+        dl: Deadline,
+    ) -> BoxFuture<'a, Result<Option<(String, String)>, DbusError>>;
+
+    fn role<'a>(&'a self, path: &'a str, dl: Deadline) -> BoxFuture<'a, Result<u32, DbusError>>;
+}
+
+impl HitCalls for super::caller::Caller {
+    fn accessible_at_point<'a>(
+        &'a self,
+        path: &'a str,
+        x: i32,
+        y: i32,
+        dl: Deadline,
+    ) -> BoxFuture<'a, Result<Option<(String, String)>, DbusError>> {
+        Box::pin(super::caller::Caller::accessible_at_point(
+            self, path, x, y, dl,
+        ))
+    }
+
+    fn parent_ref<'a>(
+        &'a self,
+        path: &'a str,
+        dl: Deadline,
+    ) -> BoxFuture<'a, Result<Option<(String, String)>, DbusError>> {
+        Box::pin(super::caller::Caller::parent_ref(self, path, dl))
+    }
+
+    fn role<'a>(&'a self, path: &'a str, dl: Deadline) -> BoxFuture<'a, Result<u32, DbusError>> {
+        Box::pin(super::caller::Caller::role(self, path, dl))
+    }
+}
+
 /// Does the application's own hit test agree that `at` is on `start` or inside it? Toolkits answer the direct child
 /// of the asked container (GTK3) or the deepest object (Gecko, Blink), so the question is repeated on every answer
-/// until the object answers itself or nothing. A toolkit with no hit test (an error, a null answer on the toplevel,
-/// an object of another process) agrees: the sink's pick is then the only check.
+/// until the object answers itself or nothing. For an explicit mouse command on a confirmed SHOWING target a toolkit
+/// with no hit test (an error, a null answer on the toplevel, an object of another process) agrees: the sink's pick
+/// is then the only check. A strict request or a fallback target (`verified`) fails closed on any unreadable or
+/// disagreeing answer (M-4 / ADR-0028 G-3): no click without a verified application hit.
 #[allow(clippy::too_many_arguments)] // the locate request fields, kept flat like its call sites
-async fn hit_test_ok(
-    c: &super::caller::Caller,
+async fn hit_test_ok<C: HitCalls + ?Sized>(
+    c: &C,
     top: &Arc<str>,
     start: &Arc<str>,
     at: (f64, f64),
     aim: HitAim<'_>,
-    strict: bool,
+    verified: bool,
     dl: Deadline,
     parent_of: &impl Fn(&str, &str) -> Option<Arc<str>>,
 ) -> bool {
-    // The fail-open verdict of an unreadable answer: agree for the explicit mouse commands (the
-    // sink's pick is then the only check), disagree for a strict request.
-    let open = !strict;
+    // The fail-open verdict of an unreadable answer: agree only for an explicit mouse command on
+    // a normal target (the sink's pick is then the only check); strict and fallback requests fail
+    // closed.
+    let open = !verified;
     #[allow(clippy::cast_possible_truncation)] // coordinates are below COORD_LIMIT
     let (x, y) = (at.0.round() as i32, at.1.round() as i32);
     let mut cur: Arc<str> = Arc::clone(top);
@@ -741,5 +881,314 @@ mod tests {
         assert!(is_toplevel_role(atspi::Role::Dialog as u32));
         assert!(!is_toplevel_role(atspi::Role::Button as u32));
         assert!(!is_toplevel_role(atspi::Role::Application as u32));
+    }
+
+    #[test]
+    fn gecko_negative_component_extents_fall_back_to_char_zero_without_showing() {
+        let top = [r(0, 0, 800, 600)];
+        // Gecko's visible text anchor: component extents -1 and no SHOWING state; the Text
+        // interface gives a sane character rectangle at offset 0.
+        let component = sane_rect(-1, -1, -1, -1);
+        assert!(component.is_none());
+        let text = sane_rect(100, 120, 30, 16);
+        let picked = choose_target_rect(None, Some(false), component, text).unwrap();
+        assert_eq!(picked.rect, r(100, 120, 30, 16));
+        assert!(picked.fallback, "not SHOWING is a fail-closed fallback");
+        let point = target_point(picked.rect, &top).unwrap();
+        assert!((0.0..800.0).contains(&point.0) && (0.0..600.0).contains(&point.1));
+        // A genuinely off-screen character rectangle is still clipped to nothing.
+        let off = sane_rect(900, 120, 30, 16).unwrap();
+        assert_eq!(target_point(off, &top), None);
+        // Not SHOWING with no sane Text rectangle stays rejected, never guessed from a
+        // parent or a negative component rectangle.
+        assert!(matches!(
+            choose_target_rect(None, Some(false), component, None),
+            Err(BackendError::Protocol(_))
+        ));
+        // A showing node keeps component extents for a whole-node target and prefers text for
+        // an explicit offset; a valid component rectangle is never replaced by a fallback.
+        let component = sane_rect(10, 10, 40, 20);
+        let text = sane_rect(100, 100, 8, 16);
+        let normal = choose_target_rect(None, Some(true), component, text).unwrap();
+        assert_eq!(
+            normal,
+            TargetRect {
+                rect: r(10, 10, 40, 20),
+                fallback: false,
+            }
+        );
+        let offset = choose_target_rect(Some(0), Some(true), component, text).unwrap();
+        assert_eq!(
+            offset,
+            TargetRect {
+                rect: r(100, 100, 8, 16),
+                fallback: false,
+            }
+        );
+        // A showing node whose component extents are invalid falls back to char extents: still a
+        // fallback and therefore verified by the closed hit test.
+        let fallback = choose_target_rect(None, Some(true), None, text).unwrap();
+        assert_eq!(
+            fallback,
+            TargetRect {
+                rect: r(100, 100, 8, 16),
+                fallback: true,
+            }
+        );
+        // Missing SHOWING (a failed state read) may use the text rectangle, but only as a
+        // fail-closed fallback.
+        let unknown = choose_target_rect(None, None, None, text).unwrap();
+        assert_eq!(
+            unknown,
+            TargetRect {
+                rect: r(100, 100, 8, 16),
+                fallback: true,
+            }
+        );
+        // Unknown SHOWING with valid component extents is also unverified.
+        let unknown_component = choose_target_rect(None, None, component, text).unwrap();
+        assert_eq!(unknown_component.rect, r(10, 10, 40, 20));
+        assert!(unknown_component.fallback);
+    }
+
+    #[derive(Default)]
+    struct MockHit {
+        at_point: std::collections::HashMap<String, Result<Option<(String, String)>, ()>>,
+        parents: std::collections::HashMap<String, Result<Option<(String, String)>, ()>>,
+        roles: std::collections::HashMap<String, u32>,
+    }
+
+    impl MockHit {
+        fn answer(&mut self, path: &str, at: Option<&str>) {
+            self.at_point.insert(
+                path.to_owned(),
+                Ok(at.map(|p| ("app".to_owned(), p.to_owned()))),
+            );
+        }
+
+        fn error_at(&mut self, path: &str) {
+            self.at_point.insert(path.to_owned(), Err(()));
+        }
+
+        fn parent(&mut self, path: &str, parent: Option<&str>) {
+            self.parents.insert(
+                path.to_owned(),
+                Ok(parent.map(|p| ("app".to_owned(), p.to_owned()))),
+            );
+        }
+
+        fn error_parent(&mut self, path: &str) {
+            self.parents.insert(path.to_owned(), Err(()));
+        }
+    }
+
+    fn mock_err() -> DbusError {
+        DbusError::Zbus(zbus::Error::Failure("mock hit-test error".to_owned()))
+    }
+
+    impl HitCalls for MockHit {
+        fn accessible_at_point<'a>(
+            &'a self,
+            path: &'a str,
+            _x: i32,
+            _y: i32,
+            _dl: Deadline,
+        ) -> BoxFuture<'a, Result<Option<(String, String)>, DbusError>> {
+            let r = match self.at_point.get(path) {
+                Some(Ok(v)) => Ok(v.clone()),
+                Some(Err(())) | None => Err(mock_err()),
+            };
+            Box::pin(std::future::ready(r))
+        }
+
+        fn parent_ref<'a>(
+            &'a self,
+            path: &'a str,
+            _dl: Deadline,
+        ) -> BoxFuture<'a, Result<Option<(String, String)>, DbusError>> {
+            let r = match self.parents.get(path) {
+                Some(Ok(v)) => Ok(v.clone()),
+                Some(Err(())) => Err(mock_err()),
+                None => Ok(None),
+            };
+            Box::pin(std::future::ready(r))
+        }
+
+        fn role<'a>(
+            &'a self,
+            path: &'a str,
+            _dl: Deadline,
+        ) -> BoxFuture<'a, Result<u32, DbusError>> {
+            let r = self.roles.get(path).copied().ok_or_else(mock_err);
+            Box::pin(std::future::ready(r))
+        }
+    }
+
+    fn map_parent(bus: &str, path: &str) -> Option<Arc<str>> {
+        (bus == "app" && !path.is_empty()).then(|| Arc::from(path))
+    }
+
+    fn dl() -> Deadline {
+        Deadline(Instant::now() + Duration::from_secs(1))
+    }
+
+    #[tokio::test]
+    async fn a_fallback_hit_test_error_or_empty_answer_refuses_the_click() {
+        let top: Arc<str> = Arc::from("/top");
+        let start: Arc<str> = Arc::from("/start");
+        // The app errors on GetAccessibleAtPoint: a fail-closed fallback must refuse.
+        let mut hit = MockHit::default();
+        hit.error_at("/top");
+        assert!(
+            !hit_test_ok(
+                &hit,
+                &top,
+                &start,
+                (10.0, 20.0),
+                HitAim::Centre,
+                true,
+                dl(),
+                &map_parent,
+            )
+            .await,
+            "error on a fallback target must not click"
+        );
+        // The same unreadable answer for an ordinary explicit mouse command keeps the old open
+        // verdict (the sink's pick remains the check).
+        assert!(
+            hit_test_ok(
+                &hit,
+                &top,
+                &start,
+                (10.0, 20.0),
+                HitAim::Centre,
+                false,
+                dl(),
+                &map_parent,
+            )
+            .await
+        );
+        // No hit at the toplevel (empty answer) also refuses a fallback.
+        let mut hit = MockHit::default();
+        hit.answer("/top", None);
+        assert!(
+            !hit_test_ok(
+                &hit,
+                &top,
+                &start,
+                (10.0, 20.0),
+                HitAim::Centre,
+                true,
+                dl(),
+                &map_parent,
+            )
+            .await
+        );
+        // A parent lookup error refuses too.
+        let mut hit = MockHit::default();
+        hit.answer("/top", Some("/other"));
+        hit.error_parent("/other");
+        assert!(
+            !hit_test_ok(
+                &hit,
+                &top,
+                &start,
+                (10.0, 20.0),
+                HitAim::Centre,
+                true,
+                dl(),
+                &map_parent,
+            )
+            .await
+        );
+    }
+
+    #[tokio::test]
+    async fn a_stale_text_rect_answering_another_node_or_a_container_is_refused() {
+        let top: Arc<str> = Arc::from("/top");
+        let start: Arc<str> = Arc::from("/start");
+        // The app answers an unrelated branch: stale/mismapped char extents.
+        let mut hit = MockHit::default();
+        hit.answer("/top", Some("/other"));
+        hit.parent("/other", Some("/top"));
+        hit.parent("/start", Some("/container"));
+        hit.answer("/other", None);
+        assert!(
+            !hit_test_ok(
+                &hit,
+                &top,
+                &start,
+                (10.0, 20.0),
+                HitAim::Centre,
+                true,
+                dl(),
+                &map_parent,
+            )
+            .await,
+            "another branch must refuse the click"
+        );
+        // It points at the target's ordinary direct parent (a label/text leaf reported as its
+        // parent): the verified fallback is accepted.
+        let mut hit = MockHit::default();
+        hit.answer("/top", Some("/container"));
+        hit.answer("/container", None);
+        hit.parent("/container", Some("/top"));
+        hit.parent("/start", Some("/container"));
+        hit.roles
+            .insert("/container".to_owned(), atspi::Role::Button as u32);
+        assert!(
+            hit_test_ok(
+                &hit,
+                &top,
+                &start,
+                (10.0, 20.0),
+                HitAim::Centre,
+                true,
+                dl(),
+                &map_parent,
+            )
+            .await,
+            "an ordinary container parent confirms the fallback"
+        );
+        // It points at the target itself: accepted, so a safe Gecko/Telegram link fallback works.
+        let mut hit = MockHit::default();
+        hit.answer("/top", Some("/start"));
+        hit.parent("/start", Some("/container"));
+        hit.answer("/start", None);
+        assert!(
+            hit_test_ok(
+                &hit,
+                &top,
+                &start,
+                (10.0, 20.0),
+                HitAim::Centre,
+                true,
+                dl(),
+                &map_parent,
+            )
+            .await,
+            "the target itself verifies the fallback"
+        );
+        // A window/document container is not an ordinary parent: refused.
+        let mut hit = MockHit::default();
+        hit.answer("/top", Some("/container"));
+        hit.answer("/container", None);
+        hit.parent("/container", Some("/top"));
+        hit.parent("/start", Some("/container"));
+        hit.roles
+            .insert("/container".to_owned(), atspi::Role::DocumentWeb as u32);
+        assert!(
+            !hit_test_ok(
+                &hit,
+                &top,
+                &start,
+                (10.0, 20.0),
+                HitAim::Centre,
+                true,
+                dl(),
+                &map_parent,
+            )
+            .await
+        );
     }
 }

@@ -2730,16 +2730,95 @@ mod tests {
         let m = parse_manifest(text).expect("telegram manifest");
         assert_eq!(m.manifest_version, 3);
         assert_eq!(m.action_selectors.len(), 3);
-        assert_eq!(m.vaction_rows.len(), 2);
+        assert_eq!(m.vaction_rows.len(), 4);
         assert_eq!(m.vgroup_rows.len(), 1);
         assert_eq!(m.structure_roles, vec![1]);
-        assert_eq!(m.offer_kinds, vec![2, 3]);
+        assert_eq!(m.offer_kinds, vec![2, 3, 4, 1]);
+        // The message menu is an explicit button after the message, never the message's Enter
+        // primary: non-native message content (text, voice controls, quotes) must not right-click.
+        let menu = m
+            .vaction_rows
+            .iter()
+            .find(|r| r.on == VActionOn::Watch(3) && r.id == 1)
+            .expect("message menu action");
+        assert_eq!(menu.kind, 2);
+        assert!(!menu.primary, "message menu must not be primary");
+        assert_eq!(menu.show, ShowRow::Button);
+        // The quoted reply invokes the real wrapper's click action from Enter.
+        let quote = m
+            .vaction_rows
+            .iter()
+            .find(|r| r.on == VActionOn::Watch(18) && r.id == 1)
+            .expect("quote jump action");
+        assert_eq!(quote.kind, 4);
+        assert!(quote.primary);
+        assert_eq!(quote.steps, vec![VStepRow::Invoke(VTargetRow::Host, 0)]);
+        // The chat header info opens the profile side panel with a real pointer click.
+        let profile = m
+            .vaction_rows
+            .iter()
+            .find(|r| r.on == VActionOn::Watch(22) && r.id == 1)
+            .expect("chat profile action");
+        assert_eq!(profile.kind, 1);
+        assert!(profile.primary);
+        assert!(matches!(
+            profile.steps.as_slice(),
+            [VStepRow::Pointer(PointerRow {
+                target: VTargetRow::Host,
+                button: ButtonRow::Left,
+                clicks: 1,
+                aim: AimRow::Centre,
+            })]
+        ));
+        // The new watches exist with their ids.
+        for (id, class, accessible) in [
+            (18, Some("EmbeddedMessage"), None),
+            (19, Some("MessageSelectToolbar"), None),
+            (20, Some("HeaderMenuContainer"), None),
+            (21, Some("Menu"), None),
+            (22, Some("chat-info-wrapper"), None),
+            (23, None, Some("RightColumn")),
+            (24, Some("Button"), None),
+        ] {
+            let w = m
+                .watches
+                .iter()
+                .find(|w| w.id == id)
+                .unwrap_or_else(|| panic!("watch {id}"));
+            assert_eq!(w.class.as_deref(), class, "watch {id} class");
+            assert_eq!(w.accessible_id.as_deref(), accessible, "watch {id} id");
+        }
         let en = include_str!("../../../plugins/telegram-web/i18n/en.msg");
         let ru = include_str!("../../../plugins/telegram-web/i18n/ru.msg");
         assert!(check_reasons(&m, Some(en)).is_ok());
         assert!(check_reasons(&m, Some(ru)).is_ok());
-        assert!(en.contains("vgroup.chat_header ="));
-        assert!(ru.contains("vgroup.chat_header ="));
+        for key in [
+            "vgroup.chat_header",
+            "vact-jump-reply",
+            "vact-play-audio",
+            "vact-open-profile",
+            "reply-quote",
+            "transcribe-voice",
+            "selection-toolbar",
+            "chat-info",
+            "chat-profile",
+            "menu-header",
+        ] {
+            assert!(en.contains(&format!("{key} =")), "en {key}");
+            assert!(ru.contains(&format!("{key} =")), "ru {key}");
+        }
+        for row in &m.vaction_rows {
+            assert!(
+                en.contains(&format!("{} =", row.label)),
+                "en label {}",
+                row.label
+            );
+            assert!(
+                ru.contains(&format!("{} =", row.label)),
+                "ru label {}",
+                row.label
+            );
+        }
     }
 
     /// A v3 manifest holding the `structure` grant, its roles and `rest`.

@@ -57,6 +57,9 @@ fn blank(s: Option<&Arc<str>>) -> bool {
 /// and controls, not containers, landmarks or text), so `VISIBLE` alone counts there; what is off
 /// screen is clipped by its extents.
 pub fn class_entry(entry: &SemEntry, st: StructState, web: bool) -> PresClass {
+    if entry.sem.flags.contains(SemFlags::HIDDEN) {
+        return PresClass::Unavailable;
+    }
     let showing = !st.is_known()
         || (st.contains(StructFlags::SHOWING) && st.contains(StructFlags::VISIBLE))
         // Some toolkits set only one of the pair.
@@ -611,7 +614,7 @@ fn run<S: NavSource>(w: &mut Walk<'_, S>, nav: NodeKey, mv: NavMove) -> StepResu
 #[cfg(test)]
 mod entry_tests {
     use gorca_model::Role;
-    use gorca_model::sem::{SemText, Semantics};
+    use gorca_model::sem::{SemFlags, SemText, Semantics};
 
     use super::*;
 
@@ -650,6 +653,17 @@ mod entry_tests {
             PresClass::Content,
             "states never fetched: present"
         );
+    }
+
+    #[test]
+    fn a_fused_hidden_flag_makes_the_entry_unavailable() {
+        let mut button = entry(SemRole::Button, "OK");
+        button.sem.flags.insert(SemFlags::HIDDEN);
+        assert_eq!(
+            class_entry(&button, StructState::UNKNOWN, false),
+            PresClass::Unavailable
+        );
+        assert_eq!(class_entry(&button, st(ON), true), PresClass::Unavailable);
     }
 
     #[test]

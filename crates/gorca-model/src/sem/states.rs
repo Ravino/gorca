@@ -186,6 +186,10 @@ bitflags! {
         /// quick navigation to the next clickable asks for the paragraphs and headings ahead):
         /// the document source leaves their action unread on purpose, which is not "none".
         const ACTION_UNKNOWN = 1 << 23;
+        /// Existence patch: a plugin's `facts.hide` marks the node (and its observed subtree)
+        /// hidden from browse, quick navigation and review (ADR-0022 section 2.9, ADR-0026
+        /// CR-4). Not a source state; the fused patch layer sets it.
+        const HIDDEN = 1 << 24;
     }
 }
 

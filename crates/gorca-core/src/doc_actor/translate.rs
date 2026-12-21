@@ -332,11 +332,17 @@ struct Collected {
     texts: Vec<(SrcNodeId, TextEdit)>,
     /// Fused entries of the nodes this batch builds or updates (read once from the stage).
     sems: HashMap<SrcNodeId, Arc<SemEntry>>,
+    /// Source nodes whose fused existence patch hides them (node or observed ancestor).
+    hidden: HashSet<SrcNodeId>,
 }
 
 impl Collected {
     fn sem(&self, id: SrcNodeId) -> Option<Arc<SemEntry>> {
         self.sems.get(&id).cloned()
+    }
+
+    fn is_hidden(&self, id: SrcNodeId) -> bool {
+        self.hidden.contains(&id)
     }
 
     fn take_node(&mut self, id: SrcNodeId) -> Option<SrcNode> {
@@ -448,8 +454,18 @@ fn fused_name(observed: Option<&Arc<str>>, sem: Option<&SemEntry>) -> Option<Arc
 }
 
 /// A node's mirror spec (without break flags, which depend on the siblings).
-pub fn spec_of(n: &SrcNode, nested_doc: bool, sem: Option<Arc<SemEntry>>) -> NodeSpec {
+pub fn spec_of(
+    n: &SrcNode,
+    nested_doc: bool,
+    sem: Option<Arc<SemEntry>>,
+    hidden: bool,
+) -> NodeSpec {
     let (flags, level) = super::flags_sem::flags_of(n, sem.as_deref(), nested_doc);
+    let flags = if hidden {
+        flags | NodeFlags::HIDDEN
+    } else {
+        flags
+    };
     let mut s = NodeSpec::new(n.model_role(sem.as_deref()))
         .level(level)
         .flags(flags);
@@ -479,8 +495,9 @@ fn spec_of_x5(
     nested_doc: bool,
     sem: Option<&Arc<SemEntry>>,
     sensitive_app: bool,
+    hidden: bool,
 ) -> NodeSpec {
-    let mut s = spec_of(n, nested_doc, sem.cloned());
+    let mut s = spec_of(n, nested_doc, sem.cloned(), hidden);
     if sensitive_app {
         let e = match sem {
             Some(e) => gorca_model::with_secret_entry(e),
@@ -939,12 +956,17 @@ impl Translator {
                 .map(|n| n.id)
                 .chain(c.lists.values().flatten().copied());
             let mut sems = HashMap::new();
+            let mut hidden = HashSet::new();
             for id in ids {
                 if let Some(e) = sem.sem(id) {
                     sems.insert(id, e);
                 }
+                if sem.hidden(id) {
+                    hidden.insert(id);
+                }
             }
             c.sems = sems;
+            c.hidden = hidden;
         }
 
         // RL-3 churn watch (ADR-0030): snapshot the member ends of every list this batch may
@@ -980,7 +1002,8 @@ impl Translator {
         self.stage = "reset";
         if let Some(root_src) = c.reset {
             out.reset = true;
-            self.begin_document(w, root_src, &mut c, &mut out, &mut touched)?;
+            let root_hidden = sem.hidden(root_src);
+            self.begin_document(w, root_src, root_hidden, &mut c, &mut out, &mut touched)?;
         }
 
         self.stage = "child lists";
@@ -1060,11 +1083,13 @@ impl Translator {
             match self.by_src.get(&n.id).copied() {
                 Some(id) => {
                     let e = c.sems.get(&n.id);
+                    let hidden = c.is_hidden(n.id);
                     Self::update_known(
                         w,
                         id,
                         &n,
                         e,
+                        hidden,
                         self.sensitive_app,
                         &mut out,
                         &mut touched,
@@ -1102,7 +1127,7 @@ impl Translator {
                 && w.doc().is_attached(id)
                 && let Some(e) = sem.sem(*src)
             {
-                Self::patch_sem(w, id, e, &mut break_parents, &mut touched)?;
+                Self::patch_sem(w, id, e, sem.hidden(*src), &mut break_parents, &mut touched)?;
             }
         }
 
@@ -1272,10 +1297,14 @@ impl Translator {
         &mut self,
         w: &mut DocWriter,
         root_src: SrcNodeId,
+        root_hidden: bool,
         c: &mut Collected,
         out: &mut BatchOutcome,
         touched: &mut HashSet<DocNodeId>,
     ) -> Result<(), DocError> {
+        if root_hidden {
+            c.hidden.insert(root_src);
+        }
         // A new document: no observed lists or synthetic nodes of the old one carry over.
         self.src_children.clear();
         self.synth.clear();
@@ -1325,6 +1354,7 @@ impl Translator {
                     false,
                     c.sem(root_src).as_ref(),
                     self.sensitive_app,
+                    root_hidden,
                 );
                 let patch = PropsPatch {
                     role: Some(spec.role),
@@ -1382,7 +1412,13 @@ impl Translator {
             n: &SrcNode,
             (nested, depth, root, unrendered): (bool, u32, bool, bool),
         ) -> Frame {
-            let mut spec = spec_of_x5(n, nested, c.sem(n.id).as_ref(), this.sensitive_app);
+            let mut spec = spec_of_x5(
+                n,
+                nested,
+                c.sem(n.id).as_ref(),
+                this.sensitive_app,
+                c.is_hidden(n.id),
+            );
             if root {
                 spec.flags = without_breaks(spec.flags);
             }
@@ -1882,6 +1918,13 @@ impl Translator {
                     if entry.host != host {
                         continue;
                     }
+                    if let Some(p) = obs_parent
+                        && entry.parent != p
+                        && let Some(b) = self.buttons.get_mut(&key)
+                    {
+                        b.parent = p;
+                        affected.insert(p);
+                    }
                     if entry.name != name
                         || entry.tainted != tainted
                         || entry.owner != owner
@@ -2357,6 +2400,7 @@ impl Translator {
         id: DocNodeId,
         n: &SrcNode,
         sem: Option<&Arc<SemEntry>>,
+        hidden: bool,
         sensitive_app: bool,
         out: &mut BatchOutcome,
         touched: &mut HashSet<DocNodeId>,
@@ -2368,7 +2412,7 @@ impl Translator {
         };
         let nested = n.model_role(sem.map(|e| &**e)) == SemRole::DocumentWeb
             && doc.parent(id).is_some_and(|p| Self::nested_doc(doc, p));
-        let spec = spec_of_x5(n, nested, sem, sensitive_app);
+        let spec = spec_of_x5(n, nested, sem, sensitive_app, hidden);
         let keep_breaks = cur.flags.0 & (NodeFlags::BREAK_BEFORE.0 | NodeFlags::CELL_SEP.0);
         let new_flags = NodeFlags(without_breaks(spec.flags).0 | keep_breaks);
         let mut patch = PropsPatch::default();
@@ -2485,7 +2529,11 @@ impl Translator {
         };
         let ok_node = |id: DocNodeId| -> Option<u64> {
             let view = doc.node(id)?;
-            if crate::speakable::node_is_secret(&view) || !in_subtree(id) {
+            if crate::speakable::node_is_secret(&view)
+                || view.synth().is_some()
+                || !in_subtree(id)
+                || view.data.is_none_or(|m| m.local.is_none())
+            {
                 return None;
             }
             Some(id.to_u64())
@@ -2665,6 +2713,7 @@ impl Translator {
         w: &mut DocWriter,
         id: DocNodeId,
         e: Arc<SemEntry>,
+        hidden: bool,
         break_parents: &mut HashSet<DocNodeId>,
         touched: &mut HashSet<DocNodeId>,
     ) -> Result<(), DocError> {
@@ -2680,11 +2729,14 @@ impl Translator {
         let mut any = false;
         let flags;
         if data.basis.known {
-            let (derived, level) = super::flags_sem::flags_from_parts(
+            let (mut derived, level) = super::flags_sem::flags_from_parts(
                 &data.basis,
                 &e.sem,
                 cur_flags.contains(NodeFlags::FRAME),
             );
+            if hidden {
+                derived = derived | NodeFlags::HIDDEN;
+            }
             let keep = cur_flags.0 & (NodeFlags::BREAK_BEFORE.0 | NodeFlags::CELL_SEP.0);
             flags = NodeFlags(without_breaks(derived).0 | keep);
             if cur_role != e.sem.role {
@@ -2713,6 +2765,9 @@ impl Translator {
             }
             patch.flags = Some(flags);
             any = true;
+            if changed & NodeFlags::HIDDEN.0 != 0 {
+                touched.insert(id);
+            }
         }
         // A later fact (a plugin name, or its retraction) reaches the mirror's name too. Both
         // sides are capped the same way, so an over-long name is not patched again and again.
@@ -4853,6 +4908,243 @@ mod tests {
                 panic!("unexpected step {:?}", acts.actions[0].steps[0]);
             };
             assert_eq!(*n, target.to_u64());
+        });
+    }
+
+    /// A `Sub` target that resolves to a RunLayer text run (no transport key) must be dropped,
+    /// not bound to a node that a pointer step cannot locate.
+    #[test]
+    fn vacts_drop_a_sub_target_on_a_run_leaf() {
+        use gorca_model::{ShowAs, VActKind, VActOwner, VActStep, VActTarget, VAction, VActs};
+        let (mut w, r) = channel(1);
+        let mut t = Translator::new();
+        let owner = VActOwner {
+            id: Arc::from("p"),
+            name: Arc::from("P"),
+            first_party: true,
+            tainted: false,
+        };
+        let mut sem = SynthSem::default();
+        sem.vacts.insert(
+            SrcNodeId(2),
+            Arc::new(VActs {
+                actions: vec![VAction {
+                    owner,
+                    id: 1,
+                    label: Arc::from("Menu"),
+                    kind: VActKind::OpenMenu,
+                    primary: true,
+                    show: ShowAs::Attached,
+                    steps: smallvec::smallvec![VActStep::Pointer(gorca_model::VActPointer {
+                        target: VActTarget::Sub(3),
+                        button: gorca_model::VActButton::Left,
+                        clicks: 1,
+                        aim: gorca_model::VActAim::Centre,
+                    })],
+                    basis: 1,
+                }],
+                selectors: Vec::new(),
+            }),
+        );
+        let batch = vec![
+            DocDelta::Reset {
+                root: SrcNodeId(1),
+                nav_id: 1,
+            },
+            DocDelta::Upsert(vec![
+                with_display(n(1, Role::DocumentWeb), "block"),
+                with_display(n(2, Role::Panel), "block"),
+                txt(3, "run text"),
+            ]),
+            list(1, &[2]),
+            list(2, &[3]),
+            DocDelta::Settled { batch: 1 },
+        ];
+        t.apply_fused(&mut w, batch, &sem, &[]).unwrap();
+        w.publish();
+        let host = t.id_of(SrcNodeId(2)).unwrap();
+        r.with(|d| {
+            assert!(
+                d.node(host).unwrap().data.is_none_or(|m| m.vacts.is_none()),
+                "the run target must be dropped"
+            );
+        });
+    }
+
+    fn show_button_offer(label: &str) -> Arc<gorca_model::VActs> {
+        use gorca_model::{ShowAs, VActKind, VActOwner, VActStep, VActTarget, VAction, VActs};
+        Arc::new(VActs {
+            actions: vec![VAction {
+                owner: VActOwner {
+                    id: Arc::from("p"),
+                    name: Arc::from("P"),
+                    first_party: true,
+                    tainted: false,
+                },
+                id: 1,
+                label: Arc::from(label),
+                kind: VActKind::OpenMenu,
+                primary: false,
+                show: ShowAs::Button,
+                steps: smallvec::smallvec![VActStep::Cursor(VActTarget::Host)],
+                basis: 1,
+            }],
+            selectors: Vec::new(),
+        })
+    }
+
+    /// Telegram-shaped group: two messages in one observed parent, each with RunLayer leaves
+    /// and nested content (a quote and inline keyboard controls). Each synthetic message-menu
+    /// button follows its own complete host subtree, never a sibling or a group boundary.
+    #[test]
+    fn synthetic_buttons_follow_each_host_in_a_multi_message_group() {
+        let (mut w, r) = channel(1);
+        let mut t = Translator::new();
+        let mut sem = SynthSem::default();
+        sem.vacts
+            .insert(SrcNodeId(3), show_button_offer("Message menu 1"));
+        sem.vacts
+            .insert(SrcNodeId(8), show_button_offer("Message menu 2"));
+        let mut quote = with_display(n(5, Role::Panel), "block");
+        quote.name = Some(Arc::from("Reply quote"));
+        let mut inline = with_display(n(11, Role::Button), "inline-block");
+        inline.name = Some(Arc::from("Open link"));
+        let batch = vec![
+            DocDelta::Reset {
+                root: SrcNodeId(1),
+                nav_id: 1,
+            },
+            DocDelta::Upsert(vec![
+                with_display(n(1, Role::DocumentWeb), "block"),
+                with_display(n(2, Role::Panel), "block"),
+                with_display(n(3, Role::Panel), "block"),
+                txt(4, "first message text"),
+                quote,
+                txt(6, "quoted text"),
+                txt(7, "tail"),
+                with_display(n(8, Role::Panel), "block"),
+                txt(9, "second message text"),
+                with_display(n(10, Role::Panel), "block"),
+                inline,
+                txt(12, "inline label"),
+            ]),
+            list(1, &[2]),
+            list(2, &[3, 8]),
+            list(3, &[4, 5, 7]),
+            list(5, &[6]),
+            list(8, &[9, 10]),
+            list(10, &[11]),
+            list(11, &[12]),
+            DocDelta::Settled { batch: 1 },
+        ];
+        t.apply_fused(&mut w, batch, &sem, &[]).unwrap();
+        w.publish();
+        let group = t.id_of(SrcNodeId(2)).unwrap();
+        let m1 = t.id_of(SrcNodeId(3)).unwrap();
+        let m2 = t.id_of(SrcNodeId(8)).unwrap();
+        let (btn1, btn2) = r.with(|d| {
+            let kids: Vec<DocNodeId> = d.children(group).collect();
+            assert_eq!(kids.len(), 4, "messages and their two buttons: {kids:?}");
+            assert_eq!(kids[0], m1);
+            assert_eq!(kids[2], m2);
+            for (host, b) in [(m1, kids[1]), (m2, kids[3])] {
+                let info = d.node(b).and_then(|v| v.synth()).expect("synthetic button");
+                assert_eq!(
+                    info.kind,
+                    SynthKind::Button { host, action: 1 },
+                    "button immediately after its own host"
+                );
+                assert_eq!(d.parent(b), Some(group));
+            }
+            // The host's descendants stay complete and the buttons stay outside them.
+            let m1_kids: Vec<DocNodeId> = d.children(m1).collect();
+            assert_eq!(
+                m1_kids,
+                vec![
+                    t.id_of(SrcNodeId(4)).unwrap(),
+                    t.id_of(SrcNodeId(5)).unwrap(),
+                    t.id_of(SrcNodeId(7)).unwrap()
+                ]
+            );
+            assert!(d.children(m1).all(|k| k != kids[1]));
+            assert!(d.children(m2).all(|k| k != kids[3]));
+            (kids[1], kids[3])
+        });
+        // A descendant update re-composes the group without moving or duplicating a button.
+        let mut update = vec![
+            DocDelta::Upsert(vec![with_display(n(5, Role::Panel), "block")]),
+            DocDelta::Settled { batch: 2 },
+        ];
+        update.push(list(3, &[4, 5, 7]));
+        t.apply_fused(&mut w, update, &sem, &[SrcNodeId(5)])
+            .unwrap();
+        w.publish();
+        r.with(|d| {
+            let kids: Vec<DocNodeId> = d.children(group).collect();
+            assert_eq!(kids, vec![m1, btn1, m2, btn2]);
+            assert_eq!(d.synth_nodes(), 2);
+        });
+    }
+
+    /// A synthetic button follows its host when the host moves to another observed parent.
+    #[test]
+    fn a_synthetic_button_follows_a_host_moved_between_parents() {
+        let (mut w, r) = channel(1);
+        let mut t = Translator::new();
+        let mut sem = SynthSem::default();
+        sem.vacts
+            .insert(SrcNodeId(3), show_button_offer("Message menu"));
+        let batch = vec![
+            DocDelta::Reset {
+                root: SrcNodeId(1),
+                nav_id: 1,
+            },
+            DocDelta::Upsert(vec![
+                with_display(n(1, Role::DocumentWeb), "block"),
+                with_display(n(2, Role::Panel), "block"),
+                with_display(n(3, Role::Panel), "block"),
+                with_display(n(5, Role::Panel), "block"),
+                with_display(n(6, Role::Panel), "block"),
+            ]),
+            list(1, &[2, 5]),
+            list(2, &[3]),
+            list(5, &[6]),
+            DocDelta::Settled { batch: 1 },
+        ];
+        t.apply_fused(&mut w, batch, &sem, &[]).unwrap();
+        w.publish();
+        let group_a = t.id_of(SrcNodeId(2)).unwrap();
+        let group_b = t.id_of(SrcNodeId(5)).unwrap();
+        let m = t.id_of(SrcNodeId(3)).unwrap();
+        let btn = r.with(|d| {
+            let kids: Vec<DocNodeId> = d.children(group_a).collect();
+            assert_eq!(kids.len(), 2);
+            assert_eq!(kids[0], m);
+            kids[1]
+        });
+        let moved = vec![
+            DocDelta::Children {
+                parent: SrcNodeId(2),
+                children: smallvec::smallvec![],
+            },
+            DocDelta::Children {
+                parent: SrcNodeId(5),
+                children: smallvec::smallvec![SrcNodeId(6), SrcNodeId(3)],
+            },
+            DocDelta::Settled { batch: 2 },
+        ];
+        t.apply_fused(&mut w, moved, &sem, &[SrcNodeId(3)]).unwrap();
+        w.publish();
+        r.with(|d| {
+            assert_eq!(d.children(group_a).collect::<Vec<_>>(), Vec::new());
+            assert_eq!(
+                d.children(group_b).collect::<Vec<_>>(),
+                vec![t.id_of(SrcNodeId(6)).unwrap(), m, btn],
+                "the existing button follows the host and stays right after it"
+            );
+            let info = d.node(btn).and_then(|v| v.synth()).expect("button kept");
+            assert_eq!(info.kind, SynthKind::Button { host: m, action: 1 });
+            assert_eq!(d.synth_nodes(), 1);
         });
     }
 }

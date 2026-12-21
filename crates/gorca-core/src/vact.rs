@@ -1416,8 +1416,7 @@ impl Reader {
                     if !self.pointer_ready() {
                         Err(VactError::MouseUnavailable)
                     } else {
-                        match self.vact_node_key(doc, Ok(target)).and_then(|k| {
-                            let node_key = k.ok_or(VactError::NoLocation)?;
+                        match self.vact_node_key(doc, Ok(target)).and_then(|node_key| {
                             let aim = self.vact_pointer_aim(doc, p.aim, aim_target)?;
                             Ok((node_key, aim))
                         }) {
@@ -1461,8 +1460,7 @@ impl Reader {
                     if !self.pointer_ready() {
                         Err(VactError::MouseUnavailable)
                     } else {
-                        match self.vact_node_key(doc, Ok(target)).and_then(|k| {
-                            let node_key = k.ok_or(VactError::NoLocation)?;
+                        match self.vact_node_key(doc, Ok(target)).and_then(|node_key| {
                             let aim = self.vact_pointer_aim(doc, h.aim, aim_target)?;
                             Ok((node_key, aim))
                         }) {
@@ -1694,12 +1692,86 @@ impl Reader {
         &self,
         doc: Option<(DocId, DocNodeId)>,
         target: Result<Option<DocNodeId>, VactError>,
-    ) -> Result<Option<NodeKey>, VactError> {
-        let (d, _) = doc.ok_or(VactError::NotAvailable)?;
+    ) -> Result<NodeKey, VactError> {
+        let Some((d, host_id)) = doc else {
+            return Err(VactError::NotAvailable);
+        };
         let Some(id) = target? else {
             return Err(VactError::Changed);
         };
-        Ok(self.web.as_ref().and_then(|w| w.join.key_of(d, id)))
+        let Some(b) = self.web.as_ref() else {
+            return Err(VactError::NotAvailable);
+        };
+        if let Some(key) = b.join.key_of(d, id) {
+            return Ok(key);
+        }
+        // Diagnostic for the join miss: the mirror node's identity and whether the action
+        // could have pointed at a RunLayer text run or a placeholder in the first place.
+        let Some(h) = b.docs.get(d) else {
+            return Err(VactError::Changed);
+        };
+        let (local, src, synthetic, role, attached) = h.read.with(|wd| {
+            let v = wd.node(id);
+            (
+                v.and_then(|v| v.data.and_then(|m| m.local)),
+                v.and_then(|v| v.data.and_then(|m| m.src)),
+                v.is_some_and(|v| v.synth().is_some()),
+                v.map(|v| v.role),
+                wd.is_attached(id),
+            )
+        });
+        let (owner, action_id, host) = match &self.vact.run {
+            VactRun::Stepping {
+                host, action, doc, ..
+            }
+            | VactRun::Confirming {
+                host, action, doc, ..
+            } => (
+                Some(Arc::clone(&action.owner.id)),
+                Some(action.id),
+                (*doc).map(|(_, _)| *host),
+            ),
+            VactRun::Idle => (None, None, None),
+        };
+        tracing::info!(
+            target: "gorca_vact",
+            owner = ?owner.as_deref(),
+            action = ?action_id,
+            doc = d.0,
+            node = ?id,
+            host = ?host_id,
+            host_key = ?host,
+            src = ?src,
+            local = ?local,
+            role = ?role,
+            synthetic,
+            attached,
+            outcome = "target_has_no_join_key",
+            "vaction pointer target has no transport key"
+        );
+        if attached
+            && !synthetic
+            && let Some(local) = local
+        {
+            let key = NodeKey { app: h.app, local };
+            match b.join.get(key) {
+                None => return Ok(key),
+                Some((od, on)) if od == d && on == id => return Ok(key),
+                Some((od, on)) => {
+                    tracing::info!(
+                        target: "gorca_vact",
+                        doc = d.0,
+                        node = ?id,
+                        key_doc = od.0,
+                        key_node = ?on,
+                        outcome = "target_key_owned_by_another_node",
+                        "vaction pointer target transport key is stale"
+                    );
+                    return Err(VactError::Changed);
+                }
+            }
+        }
+        Err(VactError::Changed)
     }
 
     /// Turn a plan aim into the runtime pointer aim: the excluded node is the resolved
@@ -1713,10 +1785,9 @@ impl Reader {
         match aim {
             VActAim::Centre => Ok(PointerAim::Centre),
             VActAim::At { x, y } => Ok(PointerAim::At { x, y }),
-            VActAim::Outside(_) => match self.vact_node_key(doc, Ok(aim_target))? {
-                Some(node) => Ok(PointerAim::Outside { node }),
-                None => Err(VactError::NoLocation),
-            },
+            VActAim::Outside(_) => self
+                .vact_node_key(doc, Ok(aim_target))
+                .map(|node| PointerAim::Outside { node }),
         }
     }
 
@@ -1754,7 +1825,8 @@ impl Reader {
             return false;
         };
         h.read.with(|d| {
-            // A secret node or a node under a secret ancestor never matches a selector (VS-6).
+            // A secret node or a node under a secret ancestor never matches a selector (VS-6);
+            // a synthetic node is never a selector target.
             if crate::speakable::secret(d, id) || is_synthetic(d, id) {
                 return false;
             }

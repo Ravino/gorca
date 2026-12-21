@@ -110,7 +110,8 @@ pub fn flags_from_parts(
     let tag = basis.tag.as_str();
     let mut f = NodeFlags::NONE;
     // `showing` is viewport state and flips without events (TBD-WEB-1): only `visible` counts.
-    if !visible {
+    // `SemFlags::HIDDEN` is the fused existence patch (plugin `facts.hide`): hidden too.
+    if !visible || sem.flags.contains(SemFlags::HIDDEN) {
         f = f | NodeFlags::HIDDEN;
     }
     if sem.flags.contains(SemFlags::VISITED) {

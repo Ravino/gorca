@@ -941,7 +941,22 @@ pub fn fuse_node_with<P: PatchSource, T: Tracer>(
         let first = !patched.has(g);
         if first {
             patched = patched.with(g);
-            eff[ix(g)] = w.slot();
+            // The existence patch (`hide`) shares the flags group with observed flags: OR its
+            // bit into the lower layers instead of replacing them, so a later source flag
+            // change keeps the hide and a source cannot lose its own flags.
+            let mut slot = w.slot();
+            if g == Group::Flags
+                && let Slot::Val(Val::Flags(flags)) = &slot
+                && flags.contains(SemFlags::HIDDEN)
+            {
+                let mut merged = match &eff[ix(g)] {
+                    Slot::Val(Val::Flags(base)) => *base,
+                    _ => SemFlags::empty(),
+                };
+                merged |= *flags;
+                slot = Slot::Val(Val::Flags(merged));
+            }
+            eff[ix(g)] = slot;
             layer[ix(g)] = Layer::Patch;
             info[ix(g)] = Info {
                 tier: taint,
@@ -1392,6 +1407,27 @@ mod tests {
             f.entry.sem.flags.contains(SemFlags::FOCUSABLE),
             "other bits apply"
         );
+    }
+
+    #[test]
+    fn a_hidden_patch_merges_with_the_observed_flags() {
+        use gorca_model::sem::SemFlags;
+        let p = profile();
+        let mut r = alive_regs();
+        r.src_mut(PrimarySlot::P0).apply_obs(
+            2,
+            Write::Val(Val::Flags(SemFlags::FOCUSABLE | SemFlags::DISPLAY_BLOCK)),
+        );
+        let f = fuse_patched(&p, &r, &FlagPatch(SemFlags::HIDDEN));
+        assert!(f.entry.sem.flags.contains(SemFlags::HIDDEN));
+        assert!(
+            f.entry
+                .sem
+                .flags
+                .contains(SemFlags::FOCUSABLE | SemFlags::DISPLAY_BLOCK),
+            "the observed flags survive the existence patch"
+        );
+        assert_eq!(f.layer_of(Group::Flags), Layer::Patch);
     }
 
     #[test]

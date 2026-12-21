@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex};
 use gorca_model::sem::Group;
 
 use super::{
-    FactEffect, FactValue, Governor, Handoff, InputDecl, Job, PluginMeta, PluginService,
-    PluginTier, Reply, ReplyBody, Row, ScopeRunner, ScopeSpec,
+    FactEffect, FactValue, Governor, Handoff, HideEffect, InputDecl, Job, PluginMeta,
+    PluginService, PluginTier, Reply, ReplyBody, Row, ScopeRunner, ScopeSpec,
 };
 
 /// A plugin that answers at once: the name of a watched row is "<text of its children>!".
@@ -22,6 +22,8 @@ pub(crate) struct Echo {
     /// When set, the plugin watches rows whose `dom_id` equals this id (AP-8) instead of
     /// class `watch`.
     watch_dom_id: Option<Arc<str>>,
+    /// When set, every answer hides (or explicitly unhides) its target row.
+    hide: Option<Arc<Mutex<Option<bool>>>>,
 }
 
 /// What the scopes of a test service saw (ADR-0031 G-8, G-9).
@@ -58,6 +60,13 @@ impl Echo {
                         }
                     }
                 }
+                let hides = match &self.hide {
+                    Some(state) => match *state.lock().unwrap() {
+                        Some(hide) => vec![HideEffect { node: d.node, hide }],
+                        None => Vec::new(),
+                    },
+                    None => Vec::new(),
+                };
                 self.queue.lock().unwrap().push(Reply {
                     plugin: j.plugin,
                     t: j.t,
@@ -69,6 +78,8 @@ impl Echo {
                             value: Some(FactValue::Text(Arc::from(format!("{text}!")))),
                             patch: true,
                         }],
+                        hides,
+                        hides_unsupported: 0,
                         extents: Vec::new(),
                         vacts: Vec::new(),
                         groups: Vec::new(),
@@ -132,6 +143,7 @@ pub(crate) struct Svc {
     /// The `[[input]]` rows of the plugin the service opens (ADR-0032).
     inputs: Vec<InputDecl>,
     watch_dom_id: Option<Arc<str>>,
+    hide: Option<Arc<Mutex<Option<bool>>>>,
 }
 
 /// `scheme://authority` of a URL, the stand-in for an origin in these tests.
@@ -169,6 +181,7 @@ impl PluginService for Svc {
             probe: Arc::clone(&self.probe),
             inputs: self.inputs.clone(),
             watch_dom_id: self.watch_dom_id.clone(),
+            hide: self.hide.clone(),
         }))
     }
     fn scope_holds(&self, open: &ScopeSpec, url: &str) -> bool {
@@ -211,6 +224,7 @@ pub(crate) fn svc_full(
             probe: Arc::clone(&probe),
             inputs: Vec::new(),
             watch_dom_id: None,
+            hide: None,
         }),
         jobs,
         probe,
@@ -229,6 +243,7 @@ pub(crate) fn svc_inputs(tier: PluginTier, inputs: Vec<InputDecl>) -> Arc<dyn Pl
         probe: Arc::new(Probe::default()),
         inputs,
         watch_dom_id: None,
+        hide: None,
     })
 }
 
@@ -250,6 +265,33 @@ pub(crate) fn svc_accessible_id(
             probe: Arc::clone(&probe),
             inputs: Vec::new(),
             watch_dom_id: Some(Arc::from(id)),
+            hide: None,
+        }),
+        jobs,
+        probe,
+    )
+}
+
+/// A service whose plugin hides (`Some(true)`) or explicitly unhides (`Some(false)`) every
+/// watched target row; `None` leaves existence untouched (the ordinary echo).
+pub(crate) fn svc_hide(
+    tier: PluginTier,
+    hide: Arc<Mutex<Option<bool>>>,
+) -> (Arc<dyn PluginService>, Arc<Mutex<u32>>, Arc<Probe>) {
+    let jobs = Arc::new(Mutex::new(0));
+    let probe = Arc::new(Probe::default());
+    (
+        Arc::new(Svc {
+            jobs: Arc::clone(&jobs),
+            gov: Arc::new(Governor::default()),
+            wants_url: false,
+            require_verified: false,
+            tier,
+            url_prefix: None,
+            probe: Arc::clone(&probe),
+            inputs: Vec::new(),
+            watch_dom_id: None,
+            hide: Some(hide),
         }),
         jobs,
         probe,

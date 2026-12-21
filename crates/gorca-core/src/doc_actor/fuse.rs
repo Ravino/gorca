@@ -37,7 +37,7 @@ use gorca_fuse::{
 };
 use gorca_model::fact::{Basis, SourceId};
 use gorca_model::sem::{Group, SemEntry, SemRole, SrcRecord};
-use gorca_model::sem::{SourceClass, TrustTier};
+use gorca_model::sem::{SemFlags, SourceClass, TrustTier};
 use gorca_model::{AppId, ConnectorId, DocDelta, DocHint, NodeKey, SrcNode, SrcNodeId};
 
 use crate::fact_runtime::{
@@ -57,6 +57,13 @@ const ATSPI: PrimarySlot = PrimarySlot::P0;
 pub trait SemLookup {
     /// The published entry of a source node, `None` when it is unknown or not alive.
     fn sem(&self, src: SrcNodeId) -> Option<Arc<SemEntry>>;
+
+    /// Whether the node is hidden by the fused existence patch (`facts.hide`, ADR-0026 CR-4):
+    /// true for the hidden node and every observed descendant. The translator folds this into
+    /// `NodeFlags::HIDDEN`.
+    fn hidden(&self, _src: SrcNodeId) -> bool {
+        false
+    }
 
     /// The input policy an add-on declared for the node (ADR-0032), `None` for nearly every node.
     fn policy(&self, _src: SrcNodeId) -> Option<Arc<gorca_model::NodePolicy>> {
@@ -141,6 +148,9 @@ pub struct FuseStage {
     ids: HashMap<SrcNodeId, NodeIdx>,
     /// Source id of each engine slot (`None`: free).
     src_of: Vec<Option<SrcNodeId>>,
+    /// Whether that source node has a transport key (`local: Some`): only a real observed node
+    /// can be a virtual-action pointer target (a RunLayer text run has none).
+    src_joined: Vec<bool>,
     free: Vec<u32>,
     root: Option<SrcNodeId>,
     batches: u64,
@@ -177,6 +187,11 @@ pub struct FuseStage {
     vact_retired: Vec<SrcNodeId>,
     /// Declared parents whose resolved structure ended with the scope.
     structure_retired: Vec<SrcNodeId>,
+    /// Engine nodes whose published entry currently carries the existence `HIDDEN` flag.
+    hidden_nodes: HashSet<NodeIdx>,
+    /// Source nodes whose effective hidden flag changed through a parent move; the next run
+    /// hands them to the translator.
+    hidden_changed: Vec<SrcNodeId>,
 }
 
 /// The document's plugin scope: what opens it, and the open bridge with its engine sources.
@@ -367,6 +382,7 @@ impl FuseStage {
             setup,
             ids: HashMap::new(),
             src_of: Vec::new(),
+            src_joined: Vec::new(),
             free: Vec::new(),
             root: None,
             batches: 0,
@@ -387,6 +403,38 @@ impl FuseStage {
             extent_retired: Vec::new(),
             vact_retired: Vec::new(),
             structure_retired: Vec::new(),
+            hidden_nodes: HashSet::new(),
+            hidden_changed: Vec::new(),
+        }
+    }
+
+    /// True when `idx` or one of its engine ancestors currently carries the existence `HIDDEN`
+    /// flag (a plugin `facts.hide`). O(1) when nothing is hidden.
+    fn effective_hidden_idx(&self, idx: NodeIdx) -> bool {
+        if self.hidden_nodes.is_empty() {
+            return false;
+        }
+        let max_hops =
+            usize::try_from(gorca_doc_source_api::limits::MAX_DEPTH).unwrap_or(usize::MAX);
+        let mut cur = Some(idx);
+        for _ in 0..=max_hops {
+            let Some(x) = cur else { return false };
+            if self.hidden_nodes.contains(&x) {
+                return true;
+            }
+            cur = self.ivm.parent(x);
+        }
+        false
+    }
+
+    /// Append the source ids of `root` and every engine descendant to `out`.
+    fn collect_subtree_srcs(&self, root: NodeIdx, out: &mut Vec<SrcNodeId>) {
+        let mut stack = vec![root];
+        while let Some(x) = stack.pop() {
+            if let Some(src) = self.src_of.get(x.0 as usize).copied().flatten() {
+                out.push(src);
+            }
+            stack.extend_from_slice(self.ivm.children(x));
         }
     }
 
@@ -753,6 +801,7 @@ impl FuseStage {
         self.ivm = engine(&self.setup);
         self.ids.clear();
         self.src_of.clear();
+        self.src_joined.clear();
         self.free.clear();
         self.root = None;
         self.password_nodes.clear();
@@ -760,6 +809,8 @@ impl FuseStage {
         self.modal_roots.clear();
         self.prompt_dialogs.clear();
         self.prompt_windows.clear();
+        self.hidden_nodes.clear();
+        self.hidden_changed.clear();
     }
 
     fn alloc(&mut self, src: SrcNodeId) -> Option<NodeIdx> {
@@ -775,6 +826,7 @@ impl FuseStage {
         } else {
             let i = u32::try_from(self.src_of.len()).ok()?;
             self.src_of.push(None);
+            self.src_joined.push(false);
             i
         };
         let n = NodeIdx(ix);
@@ -785,6 +837,9 @@ impl FuseStage {
         }
         if let Some(slot) = self.src_of.get_mut(ix as usize) {
             *slot = Some(src);
+        }
+        if let Some(slot) = self.src_joined.get_mut(ix as usize) {
+            *slot = false;
         }
         self.ids.insert(src, n);
         Some(n)
@@ -797,9 +852,13 @@ impl FuseStage {
         self.modal_roots.remove(&n);
         self.prompt_dialogs.remove(&n);
         self.prompt_windows.remove(&n);
+        self.hidden_nodes.remove(&n);
         if let Some(slot) = self.src_of.get_mut(n.0 as usize)
             && let Some(src) = slot.take()
         {
+            if let Some(joined) = self.src_joined.get_mut(n.0 as usize) {
+                *joined = false;
+            }
             self.ids.remove(&src);
             self.free.push(n.0);
         }
@@ -1032,6 +1091,9 @@ impl FuseStage {
 
     fn upsert(&mut self, n: &SrcNode, seq: u64) {
         let Some(ix) = self.alloc(n.id) else { return };
+        if let Some(joined) = self.src_joined.get_mut(ix.0 as usize) {
+            *joined = n.local.is_some();
+        }
         let is_root = self.root == Some(n.id);
         if let Some(pl) = self.plugins.as_mut() {
             // A nested document or frame is a boundary a third party does not see across.
@@ -1089,6 +1151,10 @@ impl FuseStage {
             }
         }
         let before: Vec<NodeIdx> = self.ivm.children(p).to_vec();
+        let hidden_before: Vec<(NodeIdx, bool)> = kids
+            .iter()
+            .map(|k| (*k, self.effective_hidden_idx(*k)))
+            .collect();
         if self.ivm.set_children(p, &kids).is_err() {
             self.stats.errors += 1;
             return;
@@ -1098,6 +1164,20 @@ impl FuseStage {
         {
             b.touch(p.0);
         }
+        let mut moved_hidden: Vec<NodeIdx> = Vec::new();
+        for (k, was) in hidden_before {
+            if self.ivm.contains(k)
+                && self.ivm.parent(k).is_some()
+                && was != self.effective_hidden_idx(k)
+            {
+                moved_hidden.push(k);
+            }
+        }
+        let mut changed_src: Vec<SrcNodeId> = Vec::new();
+        for k in moved_hidden {
+            self.collect_subtree_srcs(k, &mut changed_src);
+        }
+        self.hidden_changed.extend(changed_src);
         detached.extend(before.into_iter().filter(|c| self.ivm.parent(*c).is_none()));
     }
 
@@ -1333,12 +1413,36 @@ impl FuseStage {
             .into_iter()
             .filter_map(|n| self.src_of.get(n.0 as usize).copied().flatten())
             .collect();
+        let mut hidden_toggles: Vec<NodeIdx> = Vec::new();
+        for p in &rep.published {
+            let Some(entry) = p.entry.as_ref() else {
+                continue;
+            };
+            let now_hidden = entry.sem.flags.contains(SemFlags::HIDDEN);
+            let was_hidden = self.hidden_nodes.contains(&p.node);
+            if now_hidden != was_hidden {
+                if now_hidden {
+                    self.hidden_nodes.insert(p.node);
+                } else {
+                    self.hidden_nodes.remove(&p.node);
+                }
+                hidden_toggles.push(p.node);
+            }
+        }
         out.extend(
             rep.published
                 .iter()
                 .filter(|p| p.entry.is_some())
                 .filter_map(|p| self.src_of.get(p.node.0 as usize).copied().flatten()),
         );
+        // A hide toggle changes the effective hidden flag of the node and its whole subtree;
+        // a parent move can change it for existing descendants. The translator re-patches them.
+        let mut hidden_srcs: Vec<SrcNodeId> = Vec::new();
+        for n in hidden_toggles {
+            self.collect_subtree_srcs(n, &mut hidden_srcs);
+        }
+        hidden_srcs.extend(std::mem::take(&mut self.hidden_changed));
+        out.extend(hidden_srcs);
         // Nodes whose input policy changed or ended: the mirror re-reads it (ADR-0032).
         out.append(&mut self.policy_retired);
         // Nodes whose list extent claim changed or ended (ADR-0030 RL-2).
@@ -1375,6 +1479,13 @@ impl SemLookup for FuseStage {
         self.ivm.entry_or_provisional(*n)
     }
 
+    fn hidden(&self, src: SrcNodeId) -> bool {
+        let Some(n) = self.ids.get(&src) else {
+            return false;
+        };
+        self.effective_hidden_idx(*n)
+    }
+
     fn policy(&self, src: SrcNodeId) -> Option<Arc<gorca_model::NodePolicy>> {
         let n = self.ids.get(&src)?;
         self.plugins.as_ref()?.open.as_ref()?.0.policy_of(n.0)
@@ -1404,8 +1515,10 @@ impl SemLookup for FuseStage {
         let (b, _) = self.plugins.as_ref()?.open.as_ref()?;
         let tree = IvmTree(&self.ivm);
         let src_of = &self.src_of;
+        let src_joined = &self.src_joined;
         let map = |idx: u32| src_of.get(idx as usize).copied().flatten().map(|s| s.0);
-        b.vacts_resolved(n.0, &tree, &map)
+        let joined = |idx: u32| src_joined.get(idx as usize).copied().unwrap_or(false);
+        b.vacts_resolved(n.0, &tree, &map, &joined)
     }
 
     fn has_vacts(&self) -> bool {
@@ -2036,7 +2149,7 @@ mod tests {
 
     use crate::doc_actor::translate::Translator;
     use crate::plugin_port::PluginTier;
-    use crate::plugin_port::testing::{svc, svc_full, svc_with};
+    use crate::plugin_port::testing::{svc, svc_full, svc_hide, svc_with};
 
     fn with_class(mut n: SrcNode, class: &str) -> SrcNode {
         let mut r = n.rec.as_deref().cloned().unwrap_or_default();
@@ -2092,6 +2205,106 @@ mod tests {
             Some("Bob"),
         )])]);
         assert_eq!(*jobs.lock().unwrap(), 2);
+    }
+
+    /// A plugin `facts.hide` withholds its target and every observed descendant from the fused
+    /// model and the mirror (hidden flags), including descendants added later, and `unhide`
+    /// restores them.
+    #[test]
+    fn a_plugin_hide_withholds_the_subtree_until_unhidden() {
+        use crate::browse::present::{Item, describe};
+        use gorca_doc::web::{DocRead, NodeFlags, channel};
+
+        let hide = Arc::new(std::sync::Mutex::new(Some(true)));
+        let (service, _jobs, _probe) = svc_hide(PluginTier::FirstParty, Arc::clone(&hide));
+        let mut s = FuseStage::new(setup()).with_plugins(service, Arc::from("firefox"), 1, true);
+        let text_node = |id: u64, t: &str| {
+            let mut n = SrcNode {
+                text: Some(Arc::from(t)),
+                ..node(id, SemRole::StaticText, Some(t))
+            };
+            n.states = StateSet::VISIBLE | StateSet::SHOWING;
+            n
+        };
+        let mut host = with_class(node(2, SemRole::Button, Some("Observed label")), "watch");
+        host.states = StateSet::VISIBLE | StateSet::SHOWING;
+        let mut root = node(1, SemRole::DocumentWeb, None);
+        root.states = StateSet::VISIBLE | StateSet::SHOWING;
+        let batch = vec![
+            reset(1),
+            DocDelta::Upsert(vec![root, host, text_node(3, "Alice")]),
+            kids(1, &[2]),
+            kids(2, &[3]),
+            DocDelta::Settled { batch: 1 },
+        ];
+        let changed = s.apply(&batch);
+        // The plugin's own name still applied; existence is hidden on the host and the child.
+        assert_eq!(name_of(&s, 2).as_deref(), Some("Alice!"));
+        assert!(s.hidden(SrcNodeId(2)));
+        assert!(s.hidden(SrcNodeId(3)));
+        assert!(changed.contains(&SrcNodeId(2)), "{changed:?}");
+        assert!(changed.contains(&SrcNodeId(3)), "{changed:?}");
+        let (mut w, r) = channel(1);
+        let mut t = Translator::new();
+        t.apply_fused(&mut w, batch, &s, &changed).unwrap();
+        w.publish();
+        let hidden_in_doc = |t: &Translator, r: &DocRead, src: u64| -> Option<bool> {
+            let id = t.id_of(SrcNodeId(src))?;
+            r.with(|d| d.node(id).map(|v| v.flags.contains(NodeFlags::HIDDEN)))
+        };
+        let said = |items: Vec<Item>| {
+            items
+                .iter()
+                .flat_map(|i| i.text().split_whitespace())
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        assert_eq!(hidden_in_doc(&t, &r, 2), Some(true));
+        assert_eq!(hidden_in_doc(&t, &r, 3), Some(true));
+        let line = r.with(|d| said(describe(d, 0, d.text_len())));
+        assert!(
+            !line.contains("Alice"),
+            "hidden row is not browsable: {line}"
+        );
+
+        // A descendant added under the hidden host is hidden too, even though its own observed
+        // entry carries no flag.
+        let append = vec![
+            DocDelta::Upsert(vec![text_node(4, "later")]),
+            kids(2, &[3, 4]),
+            DocDelta::Settled { batch: 2 },
+        ];
+        let appended = s.apply(&append);
+        assert!(s.hidden(SrcNodeId(4)));
+        assert!(appended.contains(&SrcNodeId(4)), "{appended:?}");
+        t.apply_fused(&mut w, append, &s, &appended).unwrap();
+        w.publish();
+        assert_eq!(hidden_in_doc(&t, &r, 4), Some(true));
+
+        // Unhide: a real change makes the plugin answer again; the host and both children lose
+        // the hidden flag and the browse line is back.
+        *hide.lock().unwrap() = Some(false);
+        let batch3 = vec![
+            DocDelta::Upsert(vec![text_node(3, "Bob")]),
+            DocDelta::Settled { batch: 3 },
+        ];
+        let changed3 = s.apply(&batch3);
+        assert!(!s.hidden(SrcNodeId(2)));
+        assert!(!s.hidden(SrcNodeId(3)));
+        assert!(!s.hidden(SrcNodeId(4)));
+        assert!(changed3.contains(&SrcNodeId(2)), "{changed3:?}");
+        assert!(changed3.contains(&SrcNodeId(3)), "{changed3:?}");
+        assert!(changed3.contains(&SrcNodeId(4)), "{changed3:?}");
+        t.apply_fused(&mut w, batch3, &s, &changed3).unwrap();
+        w.publish();
+        assert_eq!(hidden_in_doc(&t, &r, 2), Some(false));
+        assert_eq!(hidden_in_doc(&t, &r, 3), Some(false));
+        assert_eq!(hidden_in_doc(&t, &r, 4), Some(false));
+        let line = r.with(|d| said(describe(d, 0, d.text_len())));
+        assert!(
+            line.contains("Boblater!"),
+            "unhidden row is browsable: {line}"
+        );
     }
 
     /// A stage over a plugin with `[[input]]` rows: the policy is part of what the translator reads

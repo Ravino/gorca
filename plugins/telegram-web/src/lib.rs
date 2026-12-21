@@ -6,32 +6,50 @@
 //! * In an open Web A chat the message list is a `list` and each `div.Message` a `listitem`
 //!   (own messages are described as "Your message"), the chat title is a level-1 heading, date
 //!   separators are level-2 headings, and the chat list, message area and composer are landmarks.
+//! * Reply/quote blocks are blockquotes with a jump action, menu containers are named menus,
+//!   the selection toolbar is a named toolbar, selection state is the real `Select` fact of the
+//!   message list item, and the voice-message transcribe button gets a name.
 //!
 //! All are facts about nodes the host calls `derive` for (the `[[watch]]` selectors of the
 //! manifest); the result is a function of the rows handed over, nothing else (PF-1).
 
 mod chat;
+mod rules;
 
 #[cfg(target_arch = "wasm32")]
 mod guest {
     wit_bindgen::generate!({ path: "../../wit/gorca-ext-0.11", world: "app-module" });
 
     use super::chat::{Cell, chat_name, has_class};
+    use super::rules as tg_rules;
     use exports::gorca::ext::{commands, reactor, rules, warmup};
-    use gorca::ext::{facts, model, structure, types};
+    use gorca::ext::{facts, model, structure, types, vactions, vtypes};
 
-    /// Registry codes (`gorca-model`): groups `role` 0, `name` 1, `level` 12; roles `heading` 28,
-    /// `list` 32, `listitem` 34.
+    /// Registry codes (`gorca-model`): groups `role` 0, `name` 1, `description` 2, `select` 6,
+    /// `level` 12; roles `blockquote` 7, `button` 8, `complementary` 15, `heading` 28,
+    /// `link` 31, `list` 32, `listitem` 34, `menu` 40, `region` 53, `toolbar` 73,
+    /// `presentation` 93.
     const GROUP_ROLE: u16 = 0;
     const GROUP_NAME: u16 = 1;
     const GROUP_DESCRIPTION: u16 = 2;
+    const GROUP_SELECT: u16 = 6;
     const GROUP_LEVEL: u16 = 12;
+    const ROLE_BLOCKQUOTE: u16 = 7;
+    const ROLE_BUTTON: u16 = 8;
+    const ROLE_COMPLEMENTARY: u16 = 15;
     const ROLE_HEADING: u16 = 28;
     const ROLE_LINK: u16 = 31;
     const ROLE_LIST: u16 = 32;
     const ROLE_LISTITEM: u16 = 34;
-    const ROLE_REGION: u16 = 53;
     const ROLE_MENU: u16 = 40;
+    const ROLE_REGION: u16 = 53;
+    const ROLE_TOOLBAR: u16 = 73;
+    const ROLE_PRESENTATION: u16 = 93;
+
+    /// `ActionClass::Click` (registry code 0) of a connector `invoke` step.
+    const ACTION_CLICK: u16 = 0;
+    /// `VActKind::Activate` (registry code 1).
+    const VACT_ACTIVATE: u8 = 1;
 
     const WATCH_CHAT_A: u16 = 1;
     const WATCH_CHAT_K: u16 = 2;
@@ -48,8 +66,42 @@ mod guest {
     const WATCH_CHAT_LIST_A: u16 = 15;
     const WATCH_CHAT_LIST_K: u16 = 16;
     const WATCH_MENU_A: u16 = 17;
+    const WATCH_QUOTE_A: u16 = 18;
+    const WATCH_SELECT_TOOLBAR_A: u16 = 19;
+    const WATCH_HEADER_MENU_A: u16 = 20;
+    const WATCH_MENU_PORTAL_A: u16 = 21;
+    const WATCH_CHAT_INFO_A: u16 = 22;
+    const WATCH_RIGHT_COLUMN_A: u16 = 23;
+    const WATCH_BUTTON_A: u16 = 24;
 
     struct Plugin;
+
+    /// A message of the plugin's catalog (`i18n/*.msg`): the host resolves it in the UI language.
+    fn msg_ref(id: &str) -> types::MsgRef {
+        types::MsgRef {
+            id: id.to_owned(),
+            args: Vec::new(),
+        }
+    }
+
+    fn class_of(n: u64) -> String {
+        model::attr(n, "class").unwrap_or_default()
+    }
+
+    fn assert_node(n: u64, group: u16, value: types::PropValue) {
+        facts::assert(
+            facts::FactTarget::Node(n),
+            group,
+            &value,
+            facts::Layer::Patch,
+            900,
+            None,
+        );
+    }
+
+    fn assert_message(n: u64, group: u16, key: &str) {
+        assert_node(n, group, types::PropValue::Message(msg_ref(key)));
+    }
 
     /// An entity link of a message: a URL is a link by its href; an @mention (an anchor without
     /// one, static text for Gecko) becomes one.
@@ -59,10 +111,29 @@ mod guest {
         }
     }
 
+    /// True when `n` sits inside a reply/quote block (`EmbeddedMessage`): the quote's title and
+    /// sender spans are not the message's sender link.
+    fn in_embedded(n: u64) -> bool {
+        let mut cur = Some(n);
+        for _ in 0..=8 {
+            let Some(x) = cur else {
+                break;
+            };
+            if tg_rules::is_quote_class(&class_of(x)) {
+                return true;
+            }
+            cur = model::parent(x);
+        }
+        false
+    }
+
     /// A message title whose inner spans have no accessible object (Gecko): the title itself is
     /// the sender name (a leaf with its text run), so it is the link. A title that keeps a
-    /// `sender-title` descendant is handled by that watch.
+    /// `sender-title` descendant is handled by that watch; a title inside a quote is not a link.
     fn title_leaf(n: u64) {
+        if in_embedded(n) {
+            return;
+        }
         let kept = model::subtree(n, 6, 32).iter().any(|vn| {
             vn.node != n
                 && has_class(
@@ -71,6 +142,12 @@ mod guest {
                 )
         });
         if !kept && model::role(n) != Some(ROLE_LINK) {
+            assert_node(n, GROUP_ROLE, types::PropValue::Code(ROLE_LINK));
+        }
+    }
+
+    fn sender_link(n: u64) {
+        if !in_embedded(n) {
             assert_node(n, GROUP_ROLE, types::PropValue::Code(ROLE_LINK));
         }
     }
@@ -113,64 +190,95 @@ mod guest {
         }
     }
 
-    fn assert_node(n: u64, group: u16, value: types::PropValue) {
-        facts::assert(
-            facts::FactTarget::Node(n),
-            group,
-            &value,
-            facts::Layer::Patch,
-            900,
-            None,
+    fn heading(n: u64, level: u32) {
+        assert_node(n, GROUP_ROLE, types::PropValue::Code(ROLE_HEADING));
+        assert_node(n, GROUP_LEVEL, types::PropValue::Number(level));
+    }
+
+    /// Nearest ancestor (within six hops) whose class marks Telegram's selection mode.
+    fn ancestor_in_selection_mode(n: u64) -> bool {
+        let mut cur = model::parent(n);
+        for _ in 0..6 {
+            let Some(x) = cur else {
+                break;
+            };
+            if has_class(&class_of(x), "is-in-selection-mode") {
+                return true;
+            }
+            cur = model::parent(x);
+        }
+        false
+    }
+
+    /// A voice message's play button: the first `button.toggle-play` in the message subtree,
+    /// and its parent (`Audio` or the content wrapper) as the action host. The host must not be
+    /// the whole Message: a message's Enter gesture belongs to its native content.
+    fn offer_audio_action(n: u64) {
+        let nodes = model::subtree(n, 5, 48);
+        let Some(play) = nodes.iter().find(|vn| {
+            vn.node != n
+                && vn.role == ROLE_BUTTON
+                && tg_rules::is_toggle_play(&model::attr(vn.node, "class").unwrap_or_default())
+        }) else {
+            return;
+        };
+        let Some(host) = play
+            .parent_index
+            .and_then(|i| nodes.get(usize::from(i)))
+            .map(|vn| vn.node)
+        else {
+            return;
+        };
+        if host == n {
+            return;
+        }
+        vactions::offer(
+            facts::FactTarget::Node(host),
+            &vtypes::Vaction {
+                id: 1,
+                label: msg_ref("vact-play-audio"),
+                kind: VACT_ACTIVATE,
+                primary: true,
+                show: vtypes::ShowAs::Attached,
+                steps: vec![vtypes::Step::Invoke((
+                    vtypes::StepTarget::Sub(play.node),
+                    ACTION_CLICK,
+                ))],
+            },
         );
     }
 
-    fn heading(n: u64, level: u32) {
-        assert_node(n, GROUP_ROLE, types::PropValue::Code(ROLE_HEADING));
-        assert_node(n, GROUP_LEVEL, types::PropValue::Number(level.into()));
-    }
-
     /// A message of the open chat is an item of the message list; an outgoing one (`own`) says so
-    /// in its description, from the catalog.
+    /// in its description, from the catalog. In selection mode the real selection state is the
+    /// `Select` fact (On/Off); outside it the plugin's `Select` fact is retracted.
     fn message_row(n: u64) {
+        let class = class_of(n);
         assert_node(n, GROUP_ROLE, types::PropValue::Code(ROLE_LISTITEM));
-        let class = model::attr(n, "class").unwrap_or_default();
         if has_class(&class, "own") {
-            assert_node(
-                n,
-                GROUP_DESCRIPTION,
-                types::PropValue::Message(types::MsgRef {
-                    id: "own-message".to_owned(),
-                    args: Vec::new(),
-                }),
-            );
+            assert_message(n, GROUP_DESCRIPTION, "own-message");
         }
+        match tg_rules::selection_code(&class, ancestor_in_selection_mode(n)) {
+            Some(code) => assert_node(n, GROUP_SELECT, types::PropValue::Code(code)),
+            None => facts::retract(
+                facts::FactTarget::Node(n),
+                GROUP_SELECT,
+                facts::Layer::Patch,
+            ),
+        }
+        offer_audio_action(n);
     }
 
     /// A landmark: `role` with a name from the catalog.
     fn landmark(n: u64, role: u16, name: &str) {
         assert_node(n, GROUP_ROLE, types::PropValue::Code(role));
-        assert_node(
-            n,
-            GROUP_NAME,
-            types::PropValue::Message(types::MsgRef {
-                id: name.to_owned(),
-                args: Vec::new(),
-            }),
-        );
+        assert_message(n, GROUP_NAME, name);
     }
 
     /// The message list is an open-ended list (a window of the history: ADR-0030 RL-2); its parent
     /// (the message area: the list and, below it, the composer's footer) is the "Messages" region.
     fn message_list(n: u64) {
         assert_node(n, GROUP_ROLE, types::PropValue::Code(ROLE_LIST));
-        assert_node(
-            n,
-            GROUP_NAME,
-            types::PropValue::Message(types::MsgRef {
-                id: "messages-list".to_owned(),
-                args: Vec::new(),
-            }),
-        );
+        assert_message(n, GROUP_NAME, "messages-list");
         structure::set_extent(facts::FactTarget::Node(n), structure::Extent::OpenEnded);
         if let Some(area) = model::parent(n) {
             landmark(area, ROLE_REGION, "messages");
@@ -196,18 +304,59 @@ mod guest {
         }
     }
 
-    /// The message context menu of Web A: a portal container with no role of its own; patched to
-    /// `menu` with a name so the core's generic menu rules announce it (ADR-0028 L3/VA-TG1).
-    fn message_menu(n: u64) {
+    /// A menu container: role `menu` with a catalog name so the core's generic menu rules
+    /// announce it (ADR-0028 L3/VA-TG1).
+    fn menu(n: u64, name: &str) {
         assert_node(n, GROUP_ROLE, types::PropValue::Code(ROLE_MENU));
-        assert_node(
-            n,
-            GROUP_NAME,
-            types::PropValue::Message(types::MsgRef {
-                id: "menu-message".to_owned(),
-                args: Vec::new(),
-            }),
-        );
+        assert_message(n, GROUP_NAME, name);
+    }
+
+    /// A reply/quote block: blockquote semantics with a readable name; its quoted sender and text
+    /// remain the children. The manifest vaction on this watch invokes the host's click action.
+    fn quote_block(n: u64) {
+        assert_node(n, GROUP_ROLE, types::PropValue::Code(ROLE_BLOCKQUOTE));
+        assert_message(n, GROUP_NAME, "reply-quote");
+    }
+
+    /// The selection toolbar: a named toolbar while `shown`; a presentation node otherwise so a
+    /// hidden toolbar is not announced as a toolbar.
+    fn selection_toolbar(n: u64) {
+        let class = class_of(n);
+        if tg_rules::toolbar_shown(&class) {
+            assert_node(n, GROUP_ROLE, types::PropValue::Code(ROLE_TOOLBAR));
+            assert_message(n, GROUP_NAME, "selection-toolbar");
+        } else {
+            assert_node(n, GROUP_ROLE, types::PropValue::Code(ROLE_PRESENTATION));
+        }
+    }
+
+    /// The chat header info opens the chat profile side panel: a button with a readable name.
+    fn chat_info(n: u64) {
+        assert_node(n, GROUP_ROLE, types::PropValue::Code(ROLE_BUTTON));
+        assert_message(n, GROUP_NAME, "chat-info");
+    }
+
+    /// The unnamed transcribe button of a voice message (`div.Button.default.primary` next to
+    /// `button.toggle-play`) gets a name; no synthetic node.
+    fn transcribe_button(n: u64) {
+        let class = class_of(n);
+        if !tg_rules::transcribe_candidate(&class) || tg_rules::is_toggle_play(&class) {
+            return;
+        }
+        if !model::name(n).unwrap_or_default().trim().is_empty() {
+            return;
+        }
+        let Some(parent) = model::parent(n) else {
+            return;
+        };
+        let has_play = model::subtree(parent, 3, 32).iter().any(|vn| {
+            vn.node != n
+                && vn.role == ROLE_BUTTON
+                && tg_rules::is_toggle_play(&model::attr(vn.node, "class").unwrap_or_default())
+        });
+        if has_play {
+            assert_message(n, GROUP_NAME, "transcribe-voice");
+        }
     }
 
     impl rules::Guest for Plugin {
@@ -217,9 +366,7 @@ mod guest {
             for d in batch {
                 match d.watch {
                     WATCH_CHAT_A | WATCH_CHAT_K => chat_row(d.node),
-                    WATCH_SENDER_A => {
-                        assert_node(d.node, GROUP_ROLE, types::PropValue::Code(ROLE_LINK))
-                    }
+                    WATCH_SENDER_A => sender_link(d.node),
                     WATCH_ENTITY_A => entity_link(d.node),
                     WATCH_TITLE_A => title_leaf(d.node),
                     WATCH_MESSAGE_A => message_row(d.node),
@@ -228,7 +375,14 @@ mod guest {
                     WATCH_COMPOSER_A => landmark(d.node, ROLE_REGION, "composer"),
                     WATCH_HEADER_A => chat_header(d.node),
                     WATCH_DATE_A | WATCH_DIVIDER_A | WATCH_DIVIDER_A2 => heading(d.node, 2),
-                    WATCH_MENU_A => message_menu(d.node),
+                    WATCH_MENU_A => menu(d.node, "menu-message"),
+                    WATCH_QUOTE_A => quote_block(d.node),
+                    WATCH_SELECT_TOOLBAR_A => selection_toolbar(d.node),
+                    WATCH_HEADER_MENU_A => menu(d.node, "menu-header"),
+                    WATCH_MENU_PORTAL_A => menu(d.node, "menu"),
+                    WATCH_CHAT_INFO_A => chat_info(d.node),
+                    WATCH_RIGHT_COLUMN_A => landmark(d.node, ROLE_COMPLEMENTARY, "chat-profile"),
+                    WATCH_BUTTON_A => transcribe_button(d.node),
                     _ => {}
                 }
             }
