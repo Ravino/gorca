@@ -265,6 +265,9 @@ fn make_with(policy: PolicyFactory, fills: bool) -> Box<dyn Sut> {
                 Options::isolated(&a11y, &sess, voicego.socket_path(), &vdir.join("ssip.sock"));
             opts.speech = SpeechMode::Voicego;
             opts.present_log = Some(log);
+            // IC-17 deliberately stalls every daemon worker for longer than the liveness backstop
+            // (`stall_reader`): this suite checks invalidation, so the watchdog must not abort it.
+            opts.test_no_liveness = true;
             let _ = run_with_policy(opts, t, policy, move |p| {
                 let _ = tx.send(p);
             })

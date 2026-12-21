@@ -1136,6 +1136,37 @@ mod tests {
 
     #[test]
     fn a_missing_rtkit_does_not_stop_the_arm() {
+        // Run the placement in a child with RLIMIT_RTPRIO=0: hosts that grant real-time without
+        // rtkit (RLIMIT_RTPRIO or CAP_SYS_NICE) would otherwise take the direct SCHED_FIFO path
+        // and never exercise the missing-rtkit refusal.
+        let exe = std::env::current_exe().unwrap();
+        let out = std::process::Command::new("prlimit")
+            .args(["--rtprio=0", "--"])
+            .arg(exe)
+            .args([
+                "--exact",
+                "topology::tests::a_missing_rtkit_child",
+                "--nocapture",
+                "--test-threads=1",
+            ])
+            .env("GORCA_TEST_MISSING_RTKIT_CHILD", "1")
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "missing-rtkit child failed ({:?}): {}\n{}",
+            out.status,
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    /// Child half of [`a_missing_rtkit_does_not_stop_the_arm`]: runs only when re-executed.
+    #[test]
+    fn a_missing_rtkit_child() {
+        if std::env::var_os("GORCA_TEST_MISSING_RTKIT_CHILD").is_none() {
+            return;
+        }
         let p = Placement::plan(
             Arm::LanesRt,
             None,
@@ -1148,8 +1179,16 @@ mod tests {
         std::thread::spawn(move || {
             p.place_lane(Lane::Input);
             let g = p.grants.lock().unwrap();
+            assert!(!g[0].realtime);
             assert_eq!(g[0].granted, "none");
-            assert!(g[0].error.is_some());
+            assert_eq!(g[0].via, "-");
+            assert!(
+                g[0].error
+                    .as_deref()
+                    .is_some_and(|e| e.starts_with("no rtkit:")),
+                "{:?}",
+                g[0].error
+            );
         })
         .join()
         .unwrap();
