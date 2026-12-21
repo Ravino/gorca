@@ -3,15 +3,47 @@
 All notable changes to gorca are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The workspace
-version in `Cargo.toml` is `0.3.1`; release bundles take their version from the release tag
+version in `Cargo.toml` is `0.3.2`; release bundles take their version from the release tag
 (see `docs/release/process.md`). The first public release is `0.1.0` (the first closed alpha:
 Phase 2 close-out, M11 hardening, the packaging slice and the public release preparation); the
-current release is `0.3.1`.
+current release is `0.3.2`.
 The entries below summarise the work since the project started on 2026-10-12. The detailed record
 is `docs/decisions.md`.
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-21
+
+### Changes in 0.3.2
+
+Fixed
+
+- Block 0.3.0 r3 review fixes (ADR-0031 12d–12g, R3-M1): a snapshot without
+  `PropMask::PARENT` (the normal focus/LIGHT fetch reply shape) no longer erases a known
+  parent, and nodes whose ancestry is unresolved stay opaque to third-party plugins unless they
+  are the announced application root. Focus, state, present and prefetch fetches request `PARENT`
+  where they can create or update ancestry; connector and cache-dump items with foreign or cyclic
+  parents drop it; the plugin bridge updates watch maps before invalidating live tokens so a row
+  that no longer matches a watch does not schedule one more job.
+- Stale row attributes and `dom_id` are invalidated (R3-S1): attribute updates drop the fields
+  named by the invalidation, a new `PropMask::ACCESSIBLE_ID` marks an authoritative `AccessibleId`
+  read (clearing `dom_id`, including the `accessible-id` property-change event), and connector
+  timeouts or unsupported `AccessibleId` properties are no longer treated as authoritative.
+- Cache-dump `AccessibleId` enrichment is bounded to a 50 ms budget and at most 512 lookups
+  (R3-S2); the connector document-boundary decode comment states the conservative stop (R3-S4);
+  opaque-subtree refresh and watch-map cleanup (R3-S6).
+- Test-only reliability fixes: the plugin-host watcher test wait no longer discards the settle of
+  the change it is waiting for; the daemon rtkit test re-execs under `RLIMIT_RTPRIO=0` so it
+  exercises the missing-rtkit path on real-time hosts; the daemon invalidation suite disables the
+  liveness watchdog around its deliberate worker stall; the X-5/X-6 scripted fixture marks
+  `PropMask::PARENT` and waits for speech submission.
+
+Known limitations are unchanged from 0.3.1: slice 12h (SS-5 credential entry in terminals) is
+deferred by the owner, so third-party application plugins stay off any scope containing a terminal
+node and the pre-terminal T3 window (probe D) remains; desktop attestation is unwired, G-21/G-22/
+G-24/G-25 remain partial/synthetic, RS-1 residency is a diagnostics-only planner without startup
+adoption, and the plugin warm hook, one extension/plugin ABI, plugin store/signing and
+default-scheduler decision remain open.
 ## [0.3.1] - 2026-12-21
 
 ### Changes in 0.3.1
@@ -855,6 +887,7 @@ Phase 2 (daily-driver reader)
   loop on a vanished session bus).
 
 [Unreleased]: https://github.com/Ravino/gorca/commits/main
+[0.3.2]: https://github.com/Ravino/gorca/releases/tag/v0.3.2
 [0.3.1]: https://github.com/Ravino/gorca/releases/tag/v0.3.1
 [0.3.0]: https://github.com/Ravino/gorca/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Ravino/gorca/releases/tag/v0.2.0
