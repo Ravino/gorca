@@ -3,14 +3,118 @@
 All notable changes to gorca are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The workspace
-version in `Cargo.toml` is `0.4.2`; release bundles take their version from the release tag
+version in `Cargo.toml` is `0.5.0`; release bundles take their version from the release tag
 (see `docs/release/process.md`). The first public release is `0.1.0` (the first closed alpha:
 Phase 2 close-out, M11 hardening, the packaging slice and the public release preparation); the
-current release is `0.4.2`.
+current release is `0.5.0`.
 The entries below summarise the work since the project started on 2026-10-12. The detailed record
 is `docs/decisions.md`.
 
 ## [Unreleased]
+
+## [0.5.0] - 2026-12-22
+
+### Changes in 0.5.0
+
+Added
+
+- Block 4: More sources — a second connector (AccessKit-tree, M19, ADR-0014). Three new crates:
+  `gorca-sem-accesskit` (pure versioned AccessKit tree-update contract v1, validation, tree
+  state and diff, text-run flattening, role/state/property mapping and the `accesskit` source
+  profile), `gorca-connector-accesskit` (in-process test channel and same-uid AF_UNIX GAK1 JSON
+  transport, one session per connection, local query answering and actions), and
+  `gorca-identity` (shared verified process identity from `/proc` and the identity helper, also
+  used by the AT-SPI connector). Core registrar deduplicates applications on the verified
+  process identity `(pid, start)` with `sources.prefer` (`"atspi"` by default), deterministic
+  preemption and preferred-only ownership for unverified processes; `explain` names the
+  connector (`accesskit`). There is no upstream `accesskit` dependency, no node-level fusion of
+  two primaries, and no live Newton transport in 0.5.
+- Config schema 9 adds `[sources]`: `accesskit = false`, `accesskit_socket = ""` and
+  `prefer = "atspi"`, read once at startup (restart), classified as Base privacy keys.
+  Migration 8→9 is stamp-only; safe mode disables the AccessKit connector; when disabled
+  there is no socket, task or thread. The printed default config and
+  `docs/config-reference.md` include the new keys, and `docs/user-guide/sources.md` documents
+  the source, ownership and privacy rules.
+- AccessKit privacy fails closed for X-1/X-5/X-6 (secret roles, modal password subtrees,
+  sensitive applications), including live-region announcements (withheld in the normaliser,
+  connector and core); X-10 web-engine claims are refused so browsers stay on AT-SPI. The
+  connector logs no labels, values, text or accessible ids.
+- Dependency isolation: `cargo xtask deps` rules 1, 2, 3, 10 and the new rule 14 confine the
+  AccessKit normaliser and connector to the daemon path and prove `gorca-core` has no path to
+  `gorca-sem-accesskit`, `gorca-connector-accesskit` or `gorca-identity`; `Cargo.lock` contains
+  no `accesskit*` packages.
+- Telegram Web plugin fixes: the message menu is an explicit non-primary virtual button after
+  the message content (Enter on non-native message content no longer starts the menu pointer
+  action); reply/quote blocks are blockquotes with a primary jump action that invokes the
+  host's click action, and quote titles are excluded from the sender-link patch; selection mode
+  exposes the real `Select` state on message rows; the selection toolbar and header/portal menus
+  are named toolbars/menus; chat header info opens the profile and the right column is a named
+  complementary region; unnamed voice-message transcribe buttons get a name. Plugin pin updated
+  to `45bb4595…`.
+- Core document fixes for Telegram Web: virtual-action selector targets resolve to joined real
+  nodes (synthetic text runs excluded) with re-resolution on descendant changes; Gecko negative
+  component extents fall back to character extents under fail-closed application hit testing
+  (no wrong-node or secret clicks; unverified fallback refused); activation from a non-activatable
+  media child resolves to its native button ancestor; synthetic button ordering is covered for
+  multi-message groups; `facts.hide`/`facts.unhide` effects reach the fused flags lane in call
+  order as the `HIDDEN` semantic flag, with selector-target hides counted as unsupported.
+
+Changed
+
+- AccessKit transport and scheduling are bounded: streaming JSON precheck before materialising
+  (frame size, node count, string cap, depth), a 4-slot raw queue charged against a per-session
+  frame budget, a 16-session cap, bounded pre-Hello updates, per-app tree/node/text caps, large
+  updates offloaded with a 100 ms budget, an incremental apply fast path, and a 2 ms request
+  batch deadline with wall-clock checks before commit.
+- Telegram Web R&D findings, sanitized DOM fixtures and plugin/rules regression tests added
+  (`docs/reports/2026-12-21-web-engineer-telegram-web-rnd.md`,
+  `tests/web/telegram/rnd-fixture.json`).
+
+Fixed
+
+- Block 0.5.0 review must-fixes: secret live-region announcement leak (X-1/X-5/X-6); unbounded
+  frame, connection, decode and multi-tree memory/CPU denial of service; unbounded O(tree)
+  update/apply and request-lane work; fail-open locate char-extents fallback (G-3); missing
+  M19 gate and N2 evidence. Review should-fixes S-1 (preemption retirement), S-2 (unverified
+  ownership and preference policy), S-3 (TreeInfo web-engine claim), S-4 (bounded multi-tree
+  contract), S-5 (hide retraction across tokens), S-6 (unknown state names counted), S-7
+  (Telegram fixture test), S-10 (diagnostics) and S-11 (dependency-rule wording) are also
+  addressed.
+- M19 gate evidence (M19-1..M19-12) recorded in
+  `docs/reports/2026-12-21-test-engineer-block050-results/` and
+  `docs/reports/2026-12-22-perf-engineer-block050-m19-gates.md`: dependency isolation; N2 dual
+  exposure (4 prefer/order combinations, one app actor, 20 moves/20 utterances, 0 duplicates);
+  arbitration table; C-1/C-2 (local query p99 0.0146 ms, replies within deadline+5 ms);
+  update apply (10k tree, 200 changed nodes: incremental total p99 0.150 ms, apply p99
+  0.071 ms); memory (23.0 MiB RSS delta, 0.25 MiB 60 s churn); 60 s event storm at
+  9,999.95 updates/s; 10 s fuzz (26,932,672 frames, 1,000 invalid trees rejected, 0 panics);
+  privacy canaries; zero-overhead disabled A/B (800 samples per arm, disabled p99 1.3364 ms,
+  enabled p99 1.3757 ms, Δp99 +0.0393 ms); schema 9 migration; mapping and text identity.
+
+Known limitations in this release:
+
+- The AccessKit source is a developer/test source in 0.5: a producer must speak contract v1
+  over the local socket; there is no live Newton (Wayland/D-Bus) transport, no speech or
+  `report.*` keys for sources, no private-window detection on this source (browsers stay on
+  AT-SPI) and no node-level fusion of two primaries.
+- Telegram Web live verification (quote jump, menu items, selection toolbar, header profile,
+  transcribe button) is recorded as `not_verified_owner_side`: it needs the owner's
+  authenticated Telegram Web session, and the automated fixture/replay cannot prove live
+  AT-SPI geometry, action and pointer behaviour.
+- M19-10 zero-overhead A/B was measured on the shared host with the live desktop running
+  (CPU governor `powersave`, loadavg 1m 2.45–3.47, `bench/b1/quiet-host.sh` unavailable),
+  800 interleaved samples per arm; Δp99 +0.0393 ms is the gate number and absolute p99 is
+  about 1.3–1.4 ms.
+- Residual non-blocking review notes: S-8 (socket directory/bind→chmod race inside the 0700
+  directory; same-uid peer checks limit the impact) and S-9 (handshake decode sits outside the
+  per-frame panic guard).
+- Residual from 0.4.0 (non-blocking, visual-only): braille R-1 — a pending caret frame for a
+  node can survive a newer same-node focus `Show` outside the duplicate-focus window and
+  render over the newer focus frame for up to the 2 ms trailing window; secrets stay withheld.
+- Braille remains validated on a virtual BrlAPI display only; the real-display hardware
+  checklist remains the M20 gate. Plugins remain experimental.
+
+The 0.4.2 and older releases, tags and assets are unchanged.
 
 ## [0.4.2] - 2026-12-21
 
@@ -1009,6 +1113,7 @@ Phase 2 (daily-driver reader)
   loop on a vanished session bus).
 
 [Unreleased]: https://github.com/Ravino/gorca/commits/main
+[0.5.0]: https://github.com/Ravino/gorca/releases/tag/v0.5.0
 [0.4.2]: https://github.com/Ravino/gorca/releases/tag/v0.4.2
 [0.4.1]: https://github.com/Ravino/gorca/releases/tag/v0.4.1
 [0.4.0]: https://github.com/Ravino/gorca/releases/tag/v0.4.0
