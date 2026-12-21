@@ -3,14 +3,88 @@
 All notable changes to gorca are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The workspace
-version in `Cargo.toml` is `0.3.2`; release bundles take their version from the release tag
+version in `Cargo.toml` is `0.4.0`; release bundles take their version from the release tag
 (see `docs/release/process.md`). The first public release is `0.1.0` (the first closed alpha:
 Phase 2 close-out, M11 hardening, the packaging slice and the public release preparation); the
-current release is `0.3.2`.
+current release is `0.4.0`.
 The entries below summarise the work since the project started on 2026-10-12. The detailed record
 is `docs/decisions.md`.
 
 ## [Unreleased]
+
+## [0.4.0] - 2026-12-21
+
+### Changes in 0.4.0
+
+Added
+
+- Block 3: Braille (M10, ADR-0009 Accepted). A pure `gorca-braille` crate provides the cell model,
+  regions, routing map, layout, cursor/selection/status cells, liblouis table registry, protocol
+  codec and state machines. `gorca-braille-brlapi` is split into a supervising daemon-side client
+  (`BrailleOut`, latest-wins, deadlines) and a host-glibc `gorca-braille-helper` sidecar that
+  `dlopen`s libbrlapi 0.8 / liblouis 3.33, translates client-side with `lou_translate`, writes
+  dots and wide text, reconnects (50→500 ms), runs a hard-exit watchdog, and accepts display keys
+  explicitly without `RESTARTBRL`. Braille renders focus, windows, changes, the caret line, review
+  and browse lines, chooser, prompts, "where am I" and notices from the same presentation as
+  speech, with cursor/selection indicators, status cells, panning and routing keys. Secret
+  content fails closed to a hidden marker with no routes; braille never blocks or changes speech.
+  Seven `braille.*` commands and `brl+<key>` chords are merged into the keymap with per-driver
+  data layers; schema 8 adds `[braille]` (13 keys, all Live) and `report.braille`; English and
+  Russian braille abbreviations are catalogued. The virtual `brltty` `vr` private-session harness,
+  liblouis golden corpus, real-display checklist and B1–B3 measurement suite are included.
+- Braille packaging: release bundles and `tools/install-dev.sh --system` install the host-glibc
+  helper sidecar (`libexec/gorca/gorca-braille-helper`); install script options
+  `--braille-helper`, `--no-braille-helper`, `GORCA_BRAILLE_HELPER_BIN`; `build-portable.sh`
+  builds it beside the portable binary; `build-bundle.sh` verifies it is a dynamic glibc ELF,
+  packages it and records `braille_helper_*` MANIFEST fields; the pre-publish bundle audit
+  requires it; CI installs `binutils` for `readelf`. Runtime packages are optional:
+  `libbrlapi0.8` (or `brltty`), `liblouis20` and `liblouis-data`; without the helper or libraries
+  braille reports Unavailable and the rest of gorca keeps working.
+- Documentation: `docs/user-guide/braille.md`, `docs/plan/checklists/braille.md`,
+  `docs/config-reference.md` braille settings/keys, ADR-0009 with amendments, ADR-0001
+  cross-reference, status/roadmap updates and reports.
+- Telegram Web plugin: the message menu is a virtual button at the end of each message
+  (`show = "button"`); virtual actions re-resolve when descendants of their host change, and
+  translator updates handle reordered joins and detached-subtree children correctly. Plugin pin
+  updated to `ad184084…`.
+
+Changed
+
+- Braille visual output is a latest-wins observer decoupled from the speech coalescing holds
+  (ADR-0009 §6.6): accepted cached focus and held caret offset render immediately with a shared
+  pending slot and a 2 ms trailing coalescing window (leading edge immediate, bounded builds
+  under a 10k events/s storm); speech `STORM_HOLD`/caret `HOLD`, key correlation, duplicate
+  suppression, epoch advance and E-2 cancellation are unchanged.
+- Config schema 8 (migrates schema 7) adds `[braille]`, `report.braille` and `brl+` keymap
+  support; settings help texts and the config reference were refreshed.
+
+Fixed
+
+- Braille gate evidence: final run #3 on a shared host (powersave, loadavg ~3–4) measured B1
+  focus p99 3.83 ms and caret p99 4.08 ms against the 5 ms target (15 ms ceiling), B2 gorca-side
+  p99 0.733 ms, B3 L1 Δp99 −0.280 ms and reconnect max 1.025 s, with the functional harness
+  14/14 (0 FAIL, 0 SKIP). Run #1 pre-§6.6 (B1 focus 6.49 / caret 7.28 ms) and the §6.6 rerun #2
+  are retained in `docs/reports/2026-12-21-perf-engineer-block040-b3-results/`.
+- Review fixes: stale-epoch shows cannot overwrite a newer focus/caret; an unrelated `Show` no
+  longer discards a pending braille slot; helper watchdog, explicit key acceptance, stale
+  pending-caret handling, secret canary and table fallback tests (see the reviewer report).
+
+Known limitations in this release: braille has been validated on a virtual BrlAPI display
+(`brltty` `vr` driver), the liblouis golden corpus and private-session measurements, not yet on
+physical braille hardware; the real-display checklist (`docs/plan/checklists/braille.md`) is the
+open M20 hardware gate. Routing in chooser/prompt is not implemented (ignored); B2 routing
+matrices were measured on the fake text form and helper routing, not in real Text Editor,
+Terminal or Firefox; zero-display overhead, hot-reload latency and a braille secret-canary sweep
+are not yet measured. R-1 (non-blocking, visual-only): a pending caret frame for a node can
+survive a newer same-node focus `Show` outside the duplicate-focus window and render over the
+newer focus frame for up to the 2 ms trailing window; secret caret content is withheld and no
+secret leaks. Q-B1..Q-B10 in ADR-0009 §19 still follow their proposed defaults. Limitations from
+0.3.2 are otherwise unchanged: slice 12h (SS-5 terminal credential entry) remains deferred;
+desktop attestation is unwired; G-21/G-22/G-24/G-25 remain partial/synthetic; RS-1 residency is
+a diagnostics-only planner without startup adoption; the plugin warm hook, one extension/plugin
+ABI, plugin store/signing and default-scheduler decision remain open. A fresh profile has no
+`[plugins]` section, so plugins stay off until `[plugins] enabled = true` is added and gorca is
+restarted.
 
 ## [0.3.2] - 2026-12-21
 
@@ -887,6 +961,7 @@ Phase 2 (daily-driver reader)
   loop on a vanished session bus).
 
 [Unreleased]: https://github.com/Ravino/gorca/commits/main
+[0.4.0]: https://github.com/Ravino/gorca/releases/tag/v0.4.0
 [0.3.2]: https://github.com/Ravino/gorca/releases/tag/v0.3.2
 [0.3.1]: https://github.com/Ravino/gorca/releases/tag/v0.3.1
 [0.3.0]: https://github.com/Ravino/gorca/releases/tag/v0.3.0

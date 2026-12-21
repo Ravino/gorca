@@ -247,7 +247,7 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
 name = "b1-fakeapp"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "futures-lite",
@@ -850,21 +850,21 @@ dependencies = [
 
 [[package]]
 name = "ext-gnome-shell"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "gorca-ext-api",
 ]
 
 [[package]]
 name = "ext-test"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "gorca-ext-api",
 ]
 
 [[package]]
 name = "ext-vte"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "gorca-ext-api",
  "regex",
@@ -1063,7 +1063,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-bench"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "criterion",
@@ -1080,7 +1080,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-bench-b1"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "gorca-bench-b2",
@@ -1092,7 +1092,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-bench-b2"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "gorca-dbus",
@@ -1106,7 +1106,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-bench-mirror"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "arc-swap",
  "dashmap",
@@ -1117,7 +1117,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-bench-web"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "gorca-dbus",
@@ -1132,7 +1132,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-braille"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "gorca-model",
  "smallvec",
@@ -1141,7 +1141,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-braille-brlapi"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "arc-swap",
  "gorca-braille",
@@ -1155,7 +1155,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-config"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "arc-swap",
  "gorca-braille",
@@ -1166,7 +1166,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-connector-api"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "gorca-ingress",
  "gorca-model",
@@ -1178,7 +1178,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-connector-atspi"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "atspi",
  "futures-lite",
@@ -1209,7 +1209,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-core"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "arc-swap",
  "chrono",
@@ -1249,7 +1249,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-cpu"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "criterion",
  "libc",
@@ -1259,7 +1259,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-daemon"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -1314,7 +1314,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-dbus"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "futures-lite",
  "gorca-ingress",
@@ -1330,7 +1330,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-diag"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "tar",
  "zstd",
@@ -1338,7 +1338,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-doc"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "arc-swap",
  "gorca-graph",
@@ -1351,7 +1351,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-doc-source-api"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "bitflags",
  "gorca-fuse",
@@ -1363,7 +1363,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-doc-source-atspi"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "bitflags",
  "futures-lite",
@@ -1383,7 +1383,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-ext-api"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "gorca-i18n",
  "gorca-model",
@@ -1393,7 +1393,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-ext-host"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "bitflags",
  "ext-gnome-shell",
@@ -1418,7 +1418,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-fact-api"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "gorca-fuse",
  "gorca-model",
@@ -1429,7 +1429,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-fuse"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "gorca-model",
  "serde_json",
@@ -1439,7 +1439,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-graph"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "gorca-model",
  "serde_json",
@@ -1447,14 +1447,14 @@ dependencies = [
 
 [[package]]
 name = "gorca-i18n"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "thiserror",
 ]
 
 [[package]]
 name = "gorca-ingress"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "crossbeam-queue",
  "gorca-model",
@@ -1466,7 +1466,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-input-api"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "arc-swap",
  "bitflags",
@@ -1480,7 +1480,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-input-inject"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "gorca-input-api",
  "gorca-rt",
@@ -1489,7 +1489,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-input-mutter"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "futures-lite",
  "gorca-dbus",
@@ -1505,7 +1505,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-input-xkb"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "gorca-input-api",
  "libc",
@@ -1514,7 +1514,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-mirror"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "arc-swap",
  "gorca-graph",
@@ -1528,7 +1528,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-model"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "bitflags",
  "gorca-i18n",
@@ -1538,7 +1538,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-output-api"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "gorca-braille",
  "gorca-model",
@@ -1548,7 +1548,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-plugin-host"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "bitflags",
  "getrandom",
@@ -1570,11 +1570,11 @@ dependencies = [
 
 [[package]]
 name = "gorca-plugin-sched"
-version = "0.3.2"
+version = "0.4.0"
 
 [[package]]
 name = "gorca-present"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "gorca-braille",
  "gorca-i18n",
@@ -1587,7 +1587,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-present-ir"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "gorca-i18n",
  "gorca-model",
@@ -1598,7 +1598,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-rt"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "futures-core",
  "gorca-model",
@@ -1611,7 +1611,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-sem-atspi"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "gorca-fuse",
  "gorca-model",
@@ -1621,7 +1621,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-shell-helper"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "futures-lite",
  "gorca-dbus",
@@ -1635,7 +1635,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-speech"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "aho-corasick",
  "gorca-i18n",
@@ -1657,7 +1657,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-speech-ssip"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "gorca-model",
  "gorca-output-api",
@@ -1670,7 +1670,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-speech-voicego"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "gorca-model",
  "gorca-output-api",
@@ -1683,7 +1683,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-testkit"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "gorca-bench-b1",
  "gorca-connector-api",
@@ -1704,7 +1704,7 @@ dependencies = [
 
 [[package]]
 name = "gorca-text"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "gorca-cpu",
  "gorca-ext-api",
@@ -3501,7 +3501,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "cargo_metadata",
