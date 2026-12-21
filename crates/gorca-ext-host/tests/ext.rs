@@ -380,9 +380,14 @@ fn settings_are_per_extension_and_need_the_capability() {
     for b in BACKENDS {
         let (h, sink, _) = host(b);
         let ae = attach(&h, 1, "x");
+        // Commands run on two worker threads: queued back to back, the second may reach the
+        // slot first and speak "call 2" before "call 1". Wait for each reply before the next.
         ae.command("ext-test", 4);
+        let got = sink.wait(1, Duration::from_secs(30));
+        assert_eq!(got[0].0, "call 1", "{b:?}");
         ae.command("ext-test", 4);
         let got = sink.wait(2, Duration::from_secs(30));
+        assert_eq!(got.len(), 2, "{b:?}: {got:?}");
         assert_eq!(got[0].0, "call 1", "{b:?}");
         assert_eq!(got[1].0, "call 2", "{b:?}");
         assert_eq!(h.settings().get("ext-test", "calls").as_deref(), Some("2"));
