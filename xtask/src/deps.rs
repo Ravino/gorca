@@ -44,6 +44,7 @@ const NEUTRAL: &[&str] = &[
     "gorca-doc",
     "gorca-text",
     "gorca-output-api",
+    "gorca-braille",
     "gorca-input-api",
     "gorca-core",
     "gorca-speech",
@@ -85,6 +86,7 @@ const TOKIO_FREE: &[&str] = &[
     "gorca-sem-atspi",
     "gorca-present-ir",
     "gorca-graph",
+    "gorca-braille",
 ];
 /// Pure seam crates may depend only on the model (never on a hot-path or runtime crate).
 const MODEL_ONLY: &[&str] = &["gorca-graph"];

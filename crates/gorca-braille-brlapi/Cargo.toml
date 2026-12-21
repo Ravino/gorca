@@ -1,6 +1,6 @@
 [package]
 name = "gorca-braille-brlapi"
-description = "BrlAPI backend. Stub until the braille ADR."
+description = "BrlAPI backend: helper binary (FFI, liblouis, BrlAPI loop) and the daemon-side service."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,6 +10,20 @@ publish.workspace = true
 [dependencies]
 gorca-model = { workspace = true }
 gorca-output-api = { workspace = true }
+gorca-braille = { workspace = true }
+libc = { workspace = true }
+gorca-rt = { workspace = true }
+tokio = { workspace = true, features = ["process", "io-util"] }
+arc-swap = { workspace = true }
+tracing = { workspace = true }
 
 [lints]
 workspace = true
+
+[[test]]
+name = "golden"
+path = "tests/golden/liblouis.rs"
+
+[[test]]
+name = "protocol"
+path = "tests/protocol/server.rs"

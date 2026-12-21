@@ -100,6 +100,7 @@ const CONSUMERS: &[&str] = &[
     "crates/gorca-present/",
     "crates/gorca-present-ir/",
     "crates/gorca-output-api/",
+    "crates/gorca-braille/",
     "crates/gorca-braille-brlapi/",
     "extensions/",
 ];

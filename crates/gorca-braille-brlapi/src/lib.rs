@@ -1,36 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! BrlAPI braille backend. Stub until the braille ADR.
+//! BrlAPI braille backend (ADR-0009 section 3.2).
 //!
-//! Responsibility (ADR-0001 section 11): "`gorca-braille-brlapi/` stub until the braille ADR".
-//! Braille is "unchanged: BrlAPI, same epoch, and its own ADR later" (section 8.3).
+//! * [`service`] - the daemon-side `BrailleService` implementing
+//!   `gorca_output_api::BrailleOut`: latest-wins mailbox, helper supervision, protocol deadlines,
+//!   grace timers and key/route/state/notice forwarding.
+//! * [`client`] - spawning the helper child and reading/writing protocol frames.
+//! * [`watchdog`] - the client-side deadline and backoff timing state.
 //!
-//! Allowed dependencies: `gorca-output-api`. TBD: BrlAPI bindings (C interop) come with the ADR.
+//! The helper binary (`gorca-braille-helper`) lives in `src/bin` with its implementation in
+//! `src/helper/`; this library and `gorca-braille` contain no `unsafe`.
 
-use gorca_model::Epoch;
-use gorca_output_api::{BrailleBackend, BrailleCaps, BrailleError, BrailleRegion};
+pub mod client;
+pub mod service;
+pub mod watchdog;
 
-/// Reports "no display" for every call.
-#[derive(Debug, Default)]
-pub struct BrlapiBackend;
-
-impl BrailleBackend for BrlapiBackend {
-    fn caps(&self) -> BrailleCaps {
-        BrailleCaps { cells: 0 }
-    }
-
-    fn show(&self, _regions: &[BrailleRegion], _epoch: Epoch) -> Result<(), BrailleError> {
-        Err(BrailleError::NotAvailable)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn stub_reports_no_display() {
-        let b = BrlapiBackend;
-        assert_eq!(b.caps().cells, 0);
-        assert_eq!(b.show(&[], Epoch(1)), Err(BrailleError::NotAvailable));
-    }
-}
+pub use gorca_output_api::BrailleNotice;
+pub use service::{
+    BrailleDriver, BrailleEventSink, BrailleService, MAILBOX_CAP, NullBrailleSink, ServiceCounters,
+    ServiceStats, default_link, loss_grace, ping_interval, shown_deadline, unavailable_reason_code,
+    wire_to_link,
+};

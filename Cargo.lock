@@ -1131,11 +1131,26 @@ dependencies = [
 ]
 
 [[package]]
-name = "gorca-braille-brlapi"
+name = "gorca-braille"
 version = "0.3.2"
 dependencies = [
  "gorca-model",
+ "smallvec",
+ "thiserror",
+]
+
+[[package]]
+name = "gorca-braille-brlapi"
+version = "0.3.2"
+dependencies = [
+ "arc-swap",
+ "gorca-braille",
+ "gorca-model",
  "gorca-output-api",
+ "gorca-rt",
+ "libc",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -1143,6 +1158,7 @@ name = "gorca-config"
 version = "0.3.2"
 dependencies = [
  "arc-swap",
+ "gorca-braille",
  "gorca-i18n",
  "thiserror",
  "toml_edit",
@@ -1198,6 +1214,7 @@ dependencies = [
  "arc-swap",
  "chrono",
  "ext-vte",
+ "gorca-braille",
  "gorca-config",
  "gorca-connector-api",
  "gorca-cpu",
@@ -1249,6 +1266,8 @@ dependencies = [
  "ext-gnome-shell",
  "ext-vte",
  "futures-lite",
+ "gorca-braille",
+ "gorca-braille-brlapi",
  "gorca-config",
  "gorca-connector-api",
  "gorca-connector-atspi",
@@ -1451,6 +1470,7 @@ version = "0.3.2"
 dependencies = [
  "arc-swap",
  "bitflags",
+ "gorca-braille",
  "gorca-i18n",
  "gorca-model",
  "gorca-rt",
@@ -1520,6 +1540,7 @@ dependencies = [
 name = "gorca-output-api"
 version = "0.3.2"
 dependencies = [
+ "gorca-braille",
  "gorca-model",
  "gorca-rt",
  "thiserror",
@@ -1555,6 +1576,7 @@ version = "0.3.2"
 name = "gorca-present"
 version = "0.3.2"
 dependencies = [
+ "gorca-braille",
  "gorca-i18n",
  "gorca-model",
  "gorca-present-ir",

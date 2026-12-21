@@ -1,0 +1,16 @@
+[package]
+name = "gorca-braille"
+description = "Pure braille model (ADR-0009): cells, presentations, regions, routing, tables, layout, state machines and the helper protocol codec."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+gorca-model = { workspace = true }
+smallvec = { workspace = true }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true
