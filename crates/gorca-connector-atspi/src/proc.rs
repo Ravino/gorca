@@ -398,6 +398,13 @@ pub fn verified_evidence(pid: u32, start: u64) -> Option<IdentityEvidence> {
 /// Not wired into [`verified_evidence`] yet: the connector does not hold the `interpreters` list
 /// of `gorca.system-scopes`, so an `Exe` on that list stays unverified until the helper/wire
 /// carries the attested `Desktop` evidence. Kept hardened and tested for that wiring.
+///
+/// Trust note (SF-3, for the wiring owner/LPE): `argv[0]` is attacker-chosen under `execve`;
+/// before this is wired the caller must pass the kernel-verified executable (`/proc/<pid>/exe`
+/// canonical path, or pid+start checked by the identity helper) and the match must require
+/// `program` to be that same file (device/inode), not merely an argv[0] string whose path is a
+/// root-owned file. The filesystem reads here (`trusted_root_dir`, `read_trusted_desktop`) are
+/// synchronous and belong off the async executor under a deadline when wired.
 #[allow(dead_code)]
 #[must_use]
 pub fn desktop_attestation(
@@ -617,26 +624,59 @@ fn desktop_exec_matches(tokens: &[ExecPart], argv: &[String]) -> bool {
     exec_pattern_matches(pat, rest)
 }
 
+/// Full match of the `Exec=` placeholder pattern against the arguments after the program.
+/// Dynamic programming over `(pattern prefix, consumed arguments)` is O(pattern × argv), so
+/// several `%U`/`%F` placeholders on a long argv cannot blow up exponentially (SF-3).
 fn exec_pattern_matches(pat: &[ExecPart], argv: &[String]) -> bool {
-    let Some((first, tail)) = pat.split_first() else {
-        return argv.is_empty();
-    };
-    match first {
-        ExecPart::Lit(s) => {
-            argv.first().is_some_and(|a| a == s) && exec_pattern_matches(tail, &argv[1..])
+    let n = argv.len();
+    // dp[j]: the pattern prefix processed so far can account for the first j arguments.
+    let mut dp = vec![false; n + 1];
+    dp[0] = true;
+    for part in pat {
+        let mut next = vec![false; n + 1];
+        match part {
+            ExecPart::Lit(s) => {
+                for j in 0..n {
+                    if dp[j] && &argv[j] == s {
+                        next[j + 1] = true;
+                    }
+                }
+            }
+            ExecPart::Opt => {
+                for (j, hit) in dp.iter().copied().enumerate() {
+                    if hit {
+                        next[j] = true;
+                        if j < n {
+                            next[j + 1] = true;
+                        }
+                    }
+                }
+            }
+            ExecPart::Icon => {
+                for (j, hit) in dp.iter().copied().enumerate() {
+                    if hit {
+                        next[j] = true;
+                        if j + 2 <= n && argv[j] == "--icon" {
+                            next[j + 2] = true;
+                        }
+                    }
+                }
+            }
+            ExecPart::Many => {
+                // Any prefix of the remaining arguments: prefix OR of the reachable states.
+                let mut reachable = false;
+                for j in 0..=n {
+                    reachable |= dp[j];
+                    next[j] = reachable;
+                }
+            }
         }
-        ExecPart::Opt => {
-            exec_pattern_matches(tail, argv)
-                || (!argv.is_empty() && exec_pattern_matches(tail, &argv[1..]))
+        if !next.iter().any(|hit| *hit) {
+            return false;
         }
-        ExecPart::Icon => {
-            exec_pattern_matches(tail, argv)
-                || (argv.len() >= 2
-                    && argv[0] == "--icon"
-                    && exec_pattern_matches(tail, &argv[2..]))
-        }
-        ExecPart::Many => (0..=argv.len()).any(|k| exec_pattern_matches(tail, &argv[k..])),
+        dp = next;
     }
+    dp[n]
 }
 
 /// The verified identity off the async executor under a deadline: [`verified_identity`] where
@@ -832,6 +872,31 @@ mod tests {
                 path: canon.to_string_lossy().into_owned().into(),
             })
         );
+    }
+
+    /// SF-3: several `%U`/`%F` placeholders with a long argument vector match in polynomial
+    /// time (the old recursive splitter was exponential).
+    #[test]
+    fn desktop_exec_placeholders_are_polynomial_on_long_argv() {
+        let Some(program) = trusted_system_program(None) else {
+            return;
+        };
+        let p = parse_exec(&format!("{program} %U %F %U %F %U %F %U")).unwrap();
+        let mut args = vec![program.clone()];
+        for i in 0..64 {
+            args.push(format!("arg{i}"));
+        }
+        assert!(desktop_exec_matches(&p, &args));
+        // Fixed arguments around placeholders still must match in order.
+        let q = parse_exec(&format!("{program} --profile %U --new-window %F")).unwrap();
+        assert!(desktop_exec_matches(
+            &q,
+            &argv(&[program.as_str(), "--profile", "p", "--new-window", "a", "b"])
+        ));
+        assert!(!desktop_exec_matches(
+            &q,
+            &argv(&[program.as_str(), "--profile", "p", "a", "b"])
+        ));
     }
 
     /// G-24 (AS-4): a flatpak proxy peer is attested by `.flatpak-info` and the shared scope,

@@ -780,8 +780,37 @@ fn g13_a_component_that_does_not_link_is_incompatible_with_no_strike() {
     assert!(open_bridge(&rt, scope("firefox", URL, true)).is_none());
 }
 
-/// M3 / AP-8: an application row's AT-SPI `AccessibleId` (read by the connector into
-/// `dom_id`) matches `[[watch]] accessible-id`; the plugin derives on the right row only.
+/// A row decoded by the real AT-SPI connector path: raw node (role, name, `AccessibleId`
+/// property) -> `snapshot_from_raw` (sem-atspi normalise) -> `Row::from_snapshot`, never a
+/// hand-built `dom_id` (M3-1 / G-23).
+fn connector_app_row(
+    raw_role: u32,
+    name: &str,
+    accessible_id: Option<&str>,
+) -> gorca_core::plugin_port::Row {
+    use gorca_model::{AppId, ConnectorId, LocalId, NodeKey, PropMask};
+    let raw = gorca_connector_atspi::RawAtspiNode {
+        role: raw_role,
+        name: (!name.is_empty()).then(|| name.to_owned()),
+        accessible_id: accessible_id.map(str::to_owned),
+        have: PropMask::ROLE | PropMask::NAME | PropMask::STATES,
+        ..Default::default()
+    };
+    let key = NodeKey {
+        app: AppId {
+            connector: ConnectorId(1),
+            serial: 1,
+        },
+        local: LocalId(1),
+    };
+    let snap = gorca_connector_atspi::snapshot_from_raw(key, &raw, std::time::Instant::now());
+    gorca_core::plugin_port::Row::from_snapshot(&snap).expect("decoded row")
+}
+
+/// M3 / AP-8 / G-23: an application row's AT-SPI `AccessibleId` (read by the connector into
+/// the source record's `dom_id`) matches `[[watch]] accessible-id`; the plugin derives on the
+/// right row only. The rows go through the real connector decode path (`RawAtspiNode` ->
+/// `snapshot_from_raw` -> `Row`), not a hand-filled `Row` (r2 SF-2 / M3-1).
 #[test]
 fn g23_watch_accessible_id_matches_an_application_row() {
     let x = xdg();
@@ -805,24 +834,14 @@ fn g23_watch_accessible_id_matches_an_application_row() {
     app_scope.doc = false;
     app_scope.url = None;
     let mut b = open_bridge(&rt, app_scope).expect("the app plugin opens on gedit");
-    use gorca_core::plugin_port::Row;
     use gorca_model::sem::SemRole;
-    let root = Row {
-        role: SemRole::Generic.code(),
-        ..Row::default()
-    };
-    let matched = Row {
-        role: SemRole::Button.code(),
-        name: Some(Arc::from("Alice")),
-        dom_id: Some(Arc::from("ticket-1")),
-        ..Row::default()
-    };
-    let other = Row {
-        role: SemRole::Button.code(),
-        name: Some(Arc::from("Bob")),
-        dom_id: Some(Arc::from("ticket-2")),
-        ..Row::default()
-    };
+    // Raw AT-SPI roles: 23 = frame, 43 = push button.
+    let root = connector_app_row(23, "", None);
+    let matched = connector_app_row(43, "Alice", Some("ticket-1"));
+    let other = connector_app_row(43, "Bob", Some("ticket-2"));
+    assert_eq!(matched.role, SemRole::Button.code());
+    assert_eq!(matched.dom_id.as_deref(), Some("ticket-1"));
+    assert_eq!(other.dom_id.as_deref(), Some("ticket-2"));
     feed(&mut b, vec![(0, root), (1, matched), (2, other)]);
     assert_eq!(
         b.row(1).and_then(|r| r.attr("accessible-id")),
@@ -837,11 +856,12 @@ fn g23_watch_accessible_id_matches_an_application_row() {
     assert_eq!(names(&ops), vec![(1, "Alice#1".to_owned())]);
 }
 
-/// S2 / ADR-0032 UP-3: a trusted T3 application plugin declaring `input-policy` and a pass set
-/// is seen by the daemon's `declares_pass` on an Ordinary verified scope — the toggle writes
-/// `addon-keys-off` — and not on a terminal or unverified scope.
+/// S2 / ADR-0032 UP-3 / SF-4: `[[input]]` and `[[pass-keys]]` are document-scope features.
+/// A site plugin declaring them still makes `declares_pass` true on an Ordinary verified
+/// document scope; an application plugin's declaration is inert (the app actor has no policy
+/// consumer), so `declares_pass` is false and no node policy is attached in the app scope.
 #[test]
-fn s2_declares_pass_sees_a_third_party_application_plugin() {
+fn s2_app_scope_input_policies_are_inert_and_document_scope_declares_pass() {
     let x = xdg();
     let dir = install(&fixture_src(), &x.user_dir, "example.app", |m| {
         m.replace("example.fixture-site", "example.app")
@@ -864,6 +884,26 @@ fn s2_declares_pass_sees_a_third_party_application_plugin() {
     text.push_str("\nreason-input-policy = Keeps the page's arrow keys.\n");
     put(&en, text.as_bytes());
     trust(&x, "example.app");
+    // A site plugin with the same declarations: the document-scope policy path stays live.
+    let site_dir = install(&fixture_src(), &x.user_dir, "example.sitekeys", |m| {
+        m.replace("example.fixture-site", "example.sitekeys")
+            .replace("manifest-version = 2", "manifest-version = 3")
+            .replace(
+                "grants = [\"read-names\", \"contribute-facts\"]",
+                "grants = [\"read-names\", \"contribute-facts\", \"input-policy\"]",
+            )
+            .replace(
+                "contribute-facts = \"reason-facts\"",
+                "contribute-facts = \"reason-facts\"\ninput-policy = \"reason-input-policy\"",
+            )
+            + "\n[[pass-keys]]\nid = 1\nchords = [\"up\", \"down\"]\n\
+               [[input]]\non = \"page\"\npass-keys = 1\n"
+    });
+    let en = site_dir.join("i18n/en.msg");
+    let mut text = std::fs::read_to_string(&en).unwrap();
+    text.push_str("\nreason-input-policy = Keeps the page's arrow keys.\n");
+    put(&en, text.as_bytes());
+    trust(&x, "example.sitekeys");
     let mut o = opts(&x);
     o.first_party_dir = Some(dist());
     let rt = load(&o);
@@ -876,19 +916,34 @@ fn s2_declares_pass_sees_a_third_party_application_plugin() {
     let mut app_scope = scope("gedit", URL, true);
     app_scope.doc = false;
     app_scope.url = None;
-    assert!(rt.declares_pass(&app_scope), "Ordinary verified app plugin");
-    let mut terminal = app_scope.clone();
-    terminal.has_terminal = true;
     assert!(
-        !rt.declares_pass(&terminal),
-        "SS-5/AP-3: terminal is Unknown"
+        !rt.declares_pass(&app_scope),
+        "SF-4: app-scope input policies are not supported"
     );
-    let mut unverified = app_scope;
-    unverified.evidence = gorca_model::IdentityEvidence::Unknown;
-    unverified.same_uid = false;
+    let doc_scope = scope("firefox-esr", URL, true);
     assert!(
-        !rt.declares_pass(&unverified),
-        "unverified identity is Unknown"
+        rt.declares_pass(&doc_scope),
+        "document-scope T3 input policy still declares pass"
+    );
+    // In the app scope no policy is attached to the row either.
+    let mut b = open_bridge(&rt, app_scope).expect("the app plugin opens on gedit");
+    use gorca_core::plugin_port::Row;
+    use gorca_model::sem::SemRole;
+    let root = Row {
+        role: SemRole::Generic.code(),
+        ..Row::default()
+    };
+    let watched = Row {
+        role: SemRole::Button.code(),
+        name: Some(Arc::from("Alice")),
+        class: Some(Arc::from("ticket-row")),
+        ..Row::default()
+    };
+    feed(&mut b, vec![(0, root), (1, watched)]);
+    assert!(b.policy_nodes().is_empty(), "no app-scope node policy");
+    assert!(
+        b.take_policy_dirty().is_empty(),
+        "no policy change reported"
     );
 }
 
@@ -955,8 +1010,10 @@ fn s6_rs1_counts_only_opened_entries_and_survives_a_reload() {
     );
 }
 
-/// G-22 (AS-1/AS-2, synthetic per-peer scopes): a plugin naming one executable receives only
-/// that peer's scope; naming both yields two independent scopes, one per peer.
+/// G-22 (AS-1/AS-2; annotation r2 SF-2): synthetic per-peer scope fixture (not two live
+/// processes; the cross-bus peer boundary itself is tested in the connector fake-app suite).
+/// A plugin naming one executable receives only that peer's scope; naming both yields two
+/// independent scopes, one per peer, and each bridge derives only from rows fed to its scope.
 #[test]
 fn g22_each_application_peer_gets_its_own_scope() {
     let x = xdg();
@@ -983,14 +1040,34 @@ fn g22_each_application_peer_gets_its_own_scope() {
         s.url = None;
         s
     };
-    let first = open_bridge(&rt, peer_scope("gedit")).expect("the first peer matches");
-    let names: Vec<String> = first.metas().iter().map(|m| m.name.to_string()).collect();
-    assert_eq!(names, vec!["example.both", "example.first"]);
+    let mut first = open_bridge(&rt, peer_scope("gedit")).expect("the first peer matches");
+    let metas1: Vec<String> = first.metas().iter().map(|m| m.name.to_string()).collect();
+    assert_eq!(metas1, vec!["example.both", "example.first"]);
     // The second peer is a different executable: only the plugin naming both receives it,
     // through its own scope/runner (not the first peer's).
-    let second = open_bridge(&rt, peer_scope("gedit-helper")).expect("the second peer matches");
+    let mut second = open_bridge(&rt, peer_scope("gedit-helper")).expect("the second peer matches");
     let names2: Vec<String> = second.metas().iter().map(|m| m.name.to_string()).collect();
     assert_eq!(names2, vec!["example.both"]);
+    // Rows fed to one peer's bridge derive only there; the other bridge never sees them.
+    let (rows1, tree1) = ticket_rows(&["Alice"]);
+    feed(&mut first, rows1);
+    let ops1 = collect(&mut first, &tree1, Duration::from_secs(5));
+    assert!(
+        names(&ops1).iter().any(|(_, n)| n == "Alice#1"),
+        "first peer derives its own row: {ops1:?}"
+    );
+    let (rows2, tree2) = ticket_rows(&["Bob"]);
+    feed(&mut second, rows2);
+    let ops2 = collect(&mut second, &tree2, Duration::from_secs(5));
+    let n2 = names(&ops2);
+    assert!(
+        n2.iter().any(|(_, n)| n == "Bob#1"),
+        "second peer derives its own row: {ops2:?}"
+    );
+    assert!(
+        n2.iter().all(|(_, n)| n != "Alice#1"),
+        "second peer never receives the first peer's row"
+    );
     // No cross-peer rows: the first plugin's scope is the gedit peer only.
     assert!(open_bridge(&rt, peer_scope("other-app")).is_none());
 }

@@ -21,7 +21,7 @@ const ROOT: &str = "/org/a11y/atspi/accessible/root";
 struct Rig {
     cx: CallCx,
     app: FakeApp,
-    _session: Session,
+    session: Session,
 }
 
 fn dl() -> Deadline {
@@ -58,11 +58,7 @@ async fn rig(args: &[&str]) -> Option<Rig> {
         app: appid,
         counters: Arc::new(FetchCounters::default()),
     };
-    Some(Rig {
-        cx,
-        app,
-        _session: session,
-    })
+    Some(Rig { cx, app, session })
 }
 
 fn resolved(cx: &CallCx, i: u64) -> Resolved {
@@ -145,10 +141,17 @@ fn fetch_asks_for_attributes_only_when_wanted() {
             crate::decode::source_record(&raw).dom_id.as_deref(),
             Some("fake-5")
         );
+        // M3-1: the default/PRESENT fetch (focus, prefetch) also carries the AccessibleId in
+        // the row's record, without asking for ATTRS.
         let raw = strategy::fetch(&r.cx, &n, PropMask::PRESENT, dl())
             .await
             .unwrap();
         assert!(!raw.have.contains(PropMask::ATTRS));
+        assert_eq!(raw.accessible_id.as_deref(), Some("fake-5"));
+        assert_eq!(
+            crate::decode::source_record(&raw).dom_id.as_deref(),
+            Some("fake-5")
+        );
     });
 }
 
@@ -186,6 +189,11 @@ fn child_snapshots_returns_the_range_with_parent_links_and_records_paths() {
             .unwrap();
         assert_eq!(names(&b), ["node-1", "node-2", "node-3"]);
         assert!(b.nodes.iter().all(|(_, n)| n.parent == Some(root.key)));
+        // M3-1: child snapshots carry AccessibleId -> dom_id without ATTRS.
+        assert!(b.nodes.iter().all(|(_, n)| {
+            n.accessible_id.is_some()
+                && crate::decode::source_record(n).dom_id.as_deref() == n.accessible_id.as_deref()
+        }));
         for (k, _) in &b.nodes {
             assert!(r.cx.paths.get(*k).is_some(), "paths come from replies");
         }
@@ -209,6 +217,14 @@ fn ancestry_climbs_to_the_root_and_truncates_at_the_depth() {
         assert!(!b.truncated);
         assert_eq!(b.nodes[0].1.name.as_deref(), Some("node-13"));
         assert_eq!(b.nodes[1].1.name.as_deref(), Some("node-4"));
+        // M3-1: ANCESTORS path carries AccessibleId too.
+        for (_, raw) in &b.nodes {
+            assert!(raw.accessible_id.is_some(), "missing id on {:?}", raw.name);
+            assert_eq!(
+                crate::decode::source_record(raw).dom_id.as_deref(),
+                raw.accessible_id.as_deref()
+            );
+        }
         let b = strategy::ancestry(&r.cx, &leaf, 1, PropMask::PRESENT, dl())
             .await
             .unwrap();
@@ -225,6 +241,11 @@ fn subtree_is_breadth_first_and_bounded() {
         let b = strategy::subtree(&r.cx, &root, 1000, dl()).await.unwrap();
         assert_eq!(b.nodes.len(), 40);
         assert!(!b.truncated);
+        // M3-1: subtree rows carry AccessibleId -> dom_id.
+        assert!(b.nodes.iter().all(|(_, n)| {
+            n.accessible_id.is_some()
+                && crate::decode::source_record(n).dom_id.as_deref() == n.accessible_id.as_deref()
+        }));
         let b = strategy::subtree(&r.cx, &root, 7, dl()).await.unwrap();
         assert_eq!(b.nodes.len(), 7);
         assert!(b.truncated);
@@ -251,9 +272,102 @@ fn cache_dump_decodes_the_whole_app_and_records_paths() {
             r.cx.paths.get(leaf.0).as_deref(),
             Some(node_path(13).as_str())
         );
+        // M3-1: cache dump enriches items with AccessibleId (bounded lookups) so rows match
+        // accessible-id watches; GetItems itself has no such property.
+        assert_eq!(leaf.1.accessible_id.as_deref(), Some("fake-13"));
+        assert_eq!(
+            crate::decode::source_record(&leaf.1).dom_id.as_deref(),
+            Some("fake-13")
+        );
+        assert!(b.nodes.iter().all(|(_, n)| n.accessible_id.is_some()));
         let b = strategy::cache_dump(&r.cx, 5, dl()).await.unwrap();
         assert_eq!(b.nodes.len(), 5);
         assert!(b.truncated);
+    });
+}
+
+/// M3-2: a slow `AccessibleId` never discards the attributes that already arrived, and a slow
+/// `GetAttributes` never discards a fast `AccessibleId`; each optional call has its own grace.
+#[test]
+fn slow_optional_calls_keep_each_other_s_result() {
+    run(async {
+        let Some(mut r) = rig(TREE).await else { return };
+        r.app
+            .cmd(r#""cmd":"hang","mode":"delay","ms":100,"methods":["Get:AccessibleId"]"#)
+            .expect("configure the delay");
+        let n = resolved(&r.cx, 5);
+        let t = std::time::Instant::now();
+        let raw = strategy::fetch(&r.cx, &n, PropMask::PRESENT | PropMask::ATTRS, dl())
+            .await
+            .unwrap();
+        let took = t.elapsed();
+        assert!(took < Duration::from_millis(60), "waited: {took:?}");
+        assert!(
+            raw.have.contains(PropMask::ATTRS),
+            "fast attributes were discarded when AccessibleId was slow"
+        );
+        assert!(raw.accessible_id.is_none(), "slow id is absent, not fatal");
+
+        // Reverse: slow GetAttributes, fast AccessibleId.
+        r.app
+            .cmd(r#""cmd":"hang","mode":"delay","ms":100,"methods":["GetAttributes"]"#)
+            .expect("configure the delay");
+        let t = std::time::Instant::now();
+        let raw = strategy::fetch(&r.cx, &n, PropMask::PRESENT | PropMask::ATTRS, dl())
+            .await
+            .unwrap();
+        let took = t.elapsed();
+        assert!(took < Duration::from_millis(60), "waited: {took:?}");
+        assert!(!raw.have.contains(PropMask::ATTRS));
+        assert_eq!(raw.accessible_id.as_deref(), Some("fake-5"));
+    });
+}
+
+/// M2-2: `ancestry` stops at a document boundary (`Document` 82, `DocumentWeb` 95,
+/// `InternalFrame` 28), includes the boundary node itself so the core can fuse the boundary,
+/// and marks the batch truncated; `subtree` never descends into a boundary.
+#[test]
+fn ancestry_and_subtree_stop_at_document_boundaries() {
+    run(async {
+        let Some(mut r) = rig(&["--scenario", "review"]).await else {
+            return;
+        };
+        // Pre-order ids below the application root: 1 window, then three boundaries (2 web,
+        // 4 document, 6 iframe) each with one button child (3, 5, 7).
+        let body = r#""cmd":"build","coord":"window","tree":{"name":"Win","role":"frame","extents":[0,0,400,300],"children":[
+{"name":"Web","role":95,"children":[{"name":"web-child","role":43}]},
+{"name":"Doc","role":82,"children":[{"name":"doc-child","role":43}]},
+{"name":"Frame","role":28,"children":[{"name":"frame-child","role":43}]}]}"#;
+        r.app.cmd(&body.replace('\n', "")).expect("build");
+        for (leaf, leaf_name, boundary_name) in [
+            (3u64, "web-child", "Web"),
+            (5, "doc-child", "Doc"),
+            (7, "frame-child", "Frame"),
+        ] {
+            let n = resolved(&r.cx, leaf);
+            let b = strategy::ancestry(&r.cx, &n, 10, PropMask::PRESENT, dl())
+                .await
+                .unwrap();
+            assert_eq!(
+                names(&b),
+                vec![leaf_name.to_owned(), boundary_name.to_owned()],
+                "ancestry for {leaf}"
+            );
+            assert!(b.truncated, "boundary stops the climb for {leaf}");
+            assert_eq!(b.nodes[0].0, n.key);
+            // Every row still carries AccessibleId (M3-1) including the boundary row.
+            assert!(b.nodes.iter().all(|(_, raw)| raw.accessible_id.is_some()));
+        }
+        // `subtree` from the window includes the boundary rows but not their children.
+        let root = resolved(&r.cx, 1);
+        let b = strategy::subtree(&r.cx, &root, 1000, dl()).await.unwrap();
+        let got = names(&b);
+        assert_eq!(got, ["Win", "Web", "Doc", "Frame"], "{got:?}");
+        // A boundary root itself is not expanded.
+        let web = resolved(&r.cx, 2);
+        let b = strategy::subtree(&r.cx, &web, 1000, dl()).await.unwrap();
+        assert_eq!(names(&b), ["Web"]);
+        assert!(b.nodes[0].1.children.is_none());
     });
 }
 
@@ -286,6 +400,55 @@ fn hostile_refs_are_dropped_and_counted() {
             r.cx.counters.snapshot().foreign_refs > 0,
             "some of the corrupted refs named another bus name"
         );
+    });
+}
+
+/// SF-5 / AS-1: a second application peer on the same isolated bus has its own bus name; the
+/// connector's `resolve_ref` refuses its references even with a valid path, counts them as
+/// foreign, and every NodeKey from subtree/ancestry carries only the first app's id.
+#[test]
+fn a_second_peer_on_the_same_session_is_never_resolved() {
+    run(async {
+        let Some(r) = rig(&[
+            "--scenario",
+            "tree",
+            "--nodes",
+            "40",
+            "--fanout",
+            "3",
+            "--malformed",
+            "bad_refs",
+        ])
+        .await
+        else {
+            return;
+        };
+        let mut peer = FakeApp::start(&r.session, &["--scenario", "review"]).expect("peer app");
+        let body = r#""cmd":"build","coord":"window","tree":{"name":"peer-secret","role":"frame","extents":[0,0,100,100],"children":[{"name":"peer-child","role":"push button"}]}"#;
+        peer.cmd(body).expect("peer tree");
+        let peer_bus = peer.bus_name().expect("peer bus").to_owned();
+        let peer_path = "/org/a11y/atspi/accessible/1";
+        assert_ne!(peer_bus, r.cx.caller.bus_name());
+        assert!(
+            r.cx.resolve_ref(&peer_bus, peer_path).is_none(),
+            "another peer's bus name is never resolved"
+        );
+        let before = r.cx.counters.snapshot().foreign_refs;
+        assert!(r.cx.key_of_ref(&peer_bus, peer_path).is_none());
+        assert!(r.cx.counters.snapshot().foreign_refs > before);
+        // Even the same path string on our own bus is a distinct key/app, never the peer's.
+        let root = resolved(&r.cx, 0);
+        let b = strategy::subtree(&r.cx, &root, 1000, dl()).await.unwrap();
+        assert!(
+            b.nodes
+                .iter()
+                .all(|(k, n)| { k.app == r.cx.app && n.name.as_deref() != Some("peer-secret") })
+        );
+        let leaf = resolved(&r.cx, 13);
+        let a = strategy::ancestry(&r.cx, &leaf, 10, PropMask::PRESENT, dl())
+            .await
+            .unwrap();
+        assert!(a.nodes.iter().all(|(k, _)| k.app == r.cx.app));
     });
 }
 

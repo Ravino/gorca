@@ -971,6 +971,29 @@ fn a_watched_node_and_the_page_root_get_the_policy_their_rows_declare_and_it_fol
     assert_eq!(b.take_policy_dirty(), [0]);
 }
 
+/// SF-4 / IP-I6: the terminal latch ends third-party input policies too, not only facts and
+/// watches; the model is told the affected node changed.
+#[test]
+fn a_terminal_node_retires_third_party_input_policies() {
+    use gorca_model::ItemFocus::Browse;
+    let (mut b, _sh) = bridge_with_inputs(
+        &[PluginTier::TrustedThirdParty],
+        vec![vec![decl_watch(Browse, None)]],
+    );
+    populate(&mut b);
+    assert_eq!(b.policy_of(1).map(|p| p.items), Some(Browse));
+    let _ = b.take_policy_dirty();
+    let mut term = row("Terminal", "");
+    term.role = SemRole::Terminal.code();
+    b.upsert(4, term);
+    assert_eq!(
+        b.policy_of(1),
+        None,
+        "third-party policy ends at the terminal"
+    );
+    assert_eq!(b.take_policy_dirty(), [1]);
+}
+
 #[test]
 fn a_plugin_without_rows_declares_nothing_and_costs_no_dirty_node() {
     let (mut b, _sh) = bridge(&[PluginTier::FirstParty]);
@@ -2411,11 +2434,13 @@ fn a_reply_for_a_target_behind_a_new_boundary_is_dropped() {
     assert_eq!(b.live_len(), 0);
 }
 
-/// M1 / G-25: a storm of terminal-like updates (10k upserts) schedules no third-party job,
-/// and a boundary that leaves the opaque set later does not re-open third-party watches after
-/// a terminal.
+/// M1 / G-25 (partial, annotated honestly per r2 SF-2): this exercises post-terminal
+/// quiescence — after the Terminal row and its latch, 10k name/text upserts of the terminal row
+/// and an opaque-set enter/leave schedule no third-party job. It is not the full gate's
+/// pre-terminal 10k text-change/s storm on a terminal-like node (app rows carry `Row.text =
+/// None`) and measures no keypress latency; see ADR-0031 12g status.
 #[test]
-fn g25_a_terminal_storm_never_schedules_a_third_party() {
+fn g25_post_terminal_upserts_schedule_no_third_party_work() {
     let (mut b, sh) = bridge(&[PluginTier::TrustedThirdParty]);
     b.upsert(0, row("root", ""));
     b.upsert(1, row("Alice", "watch"));

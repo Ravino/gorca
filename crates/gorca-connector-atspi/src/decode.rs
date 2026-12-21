@@ -43,6 +43,20 @@ pub fn role_from_raw(raw: u32) -> Role {
 /// `ATSPI_ROLE_SWITCH`.
 const SWITCH_ROLE: u32 = 130;
 
+/// True when raw AT-SPI role `raw` is an embedded-document boundary (ADR-0031 SC-5, AS-3):
+/// `Document` (`DocumentFrame`, `DocumentText`, ...), `DocumentWeb` and `Iframe`
+/// (`InternalFrame`). The same semantic set the app fusion treats as `Boundary::Document`.
+pub fn is_document_boundary(raw: u32) -> bool {
+    matches!(
+        gorca_sem_atspi::roles::engine_role(raw),
+        gorca_sem_atspi::EngineRole::Role(
+            gorca_model::sem::SemRole::Document
+                | gorca_model::sem::SemRole::DocumentWeb
+                | gorca_model::sem::SemRole::Iframe
+        )
+    )
+}
+
 /// `GetState` result: an array of 32-bit words, least significant first. Missing words are zero;
 /// words beyond the second are ignored (bit numbers above 63 do not exist).
 pub fn state_bits(words: &[u32]) -> u64 {

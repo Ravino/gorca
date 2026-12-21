@@ -15,7 +15,7 @@ use gorca_model::{NodeKey, PropMask, Role, StateSet};
 use gorca_rt::Deadline;
 use smallvec::SmallVec;
 
-use super::items::{self, MAX_DUMP_BYTES};
+use super::items::{self, Decoded, MAX_DUMP_BYTES};
 use super::{
     CallCx, Caller, MAX_ANCESTRY_DEPTH, MAX_CHILD_RANGE, MAX_SUBTREE_NODES, RawBatch, Resolved,
     backend_error, label_may_be_read, wants_entry_text,
@@ -26,6 +26,10 @@ use crate::decode::{
 use gorca_connector_api::BackendError;
 
 const NULL_PATH: &str = "/org/a11y/atspi/null";
+/// `Cache.GetItems` has no `AccessibleId`: enrich at most this many decoded items, and read the
+/// property with at most this concurrency (M3-1, bounded cost on a huge dump).
+const MAX_DUMP_ID_LOOKUPS: usize = 512;
+const DUMP_ID_CONCURRENCY: usize = 8;
 
 /// Name, role, state and what `want` asks on top of one object. The base calls run
 /// concurrently; all share one deadline. Failures of the optional parts are not errors: the
@@ -84,28 +88,41 @@ async fn fetch_node(
             Ok(None)
         }
     };
-    // `ATTRS` (M22a C1a) joins the same batch: one more pipelined call, no extra round trip.
-    // It never gates the result (U-1): a browser can compute attributes from layout, or hang on
-    // them, and the first speech must not wait for that. Once the required calls are done the
-    // call gets `ATTRS_GRACE` more; then the node is returned without `ATTRS` (it stays
-    // `Partial`, spoken `may_refine`, and the revalidation asks again).
-    let (required_done, required_rx) = tokio::sync::oneshot::channel::<()>();
+    // `ATTRS` (M22a C1a) and the `AccessibleId` property (AP-8) join the same batch as
+    // independent pipelined calls, no extra round trip. Neither gates the result (U-1): a
+    // browser can compute attributes from layout, or hang on a property, and the first speech
+    // must not wait for that. Once the required calls are done each optional call gets
+    // `ATTRS_GRACE` more, raced independently so a slow `AccessibleId` never discards
+    // attributes that already arrived (M3-2); then the node is returned without them (it stays
+    // `Partial` for `ATTRS`, spoken `may_refine`, and the revalidation asks again).
+    let (required_done, required_rx) = tokio::sync::watch::channel(false);
     let attrs_fut = async {
         if !want.contains(PropMask::ATTRS) {
-            return (None, None);
+            return None;
         }
-        let grace = async {
-            let _ = required_rx.await;
+        let mut done = required_rx.clone();
+        let grace = async move {
+            let _ = done.wait_for(|d| *d).await;
             tokio::time::sleep(ATTRS_GRACE).await;
         };
         tokio::select! {
-            (attrs, accessible_id) = async {
-                tokio::join!(
-                    async { c.attributes_of(path, dl).await.ok() },
-                    async { c.accessible_id_of(path, dl).await.ok().flatten() }
-                )
-            } => (attrs, accessible_id),
-            () = grace => (None, None),
+            attrs = c.attributes_of(path, dl) => attrs.ok(),
+            () = grace => None,
+        }
+    };
+    // The AccessibleId property is requested on every fetch, independent of `ATTRS`: rows
+    // delivered by prefetch, subtree walks or a focused fetch all carry their `dom_id` for
+    // application `[[watch]] accessible-id` (M3-1). A slow or missing property only leaves
+    // this reply without the id.
+    let accessible_id_fut = async {
+        let mut done = required_rx.clone();
+        let grace = async move {
+            let _ = done.wait_for(|d| *d).await;
+            tokio::time::sleep(ATTRS_GRACE).await;
+        };
+        tokio::select! {
+            id = c.accessible_id_of(path, dl) => id.ok().flatten(),
+            () = grace => None,
         }
     };
     let required_fut = async {
@@ -117,12 +134,14 @@ async fn fetch_node(
             parent_fut,
             count_fut
         );
-        let _ = required_done.send(());
+        let _ = required_done.send(true);
         r
     };
-    // Boxed: unboxed, the seven calls and the select make `fetch_node` a 20 KB future.
-    let ((role, state, name, desc, parent, count), (attrs, accessible_id)) =
-        tokio::join!(Box::pin(required_fut), Box::pin(attrs_fut));
+    // Boxed: unboxed, the calls and the selects make `fetch_node` a 20 KB future.
+    let ((role, state, name, desc, parent, count), (attrs, accessible_id)) = tokio::join!(
+        Box::pin(required_fut),
+        Box::pin(async { tokio::join!(attrs_fut, accessible_id_fut) })
+    );
     // Role and state are required; a failed name only costs the name.
     let role = role.map_err(|e| backend_error(&e))?;
     let state_words = state.map_err(|e| backend_error(&e))?;
@@ -657,8 +676,10 @@ async fn finish_siblings(
 }
 
 /// `node`, its parent, ... up to `max_depth` or the app root. Stops (truncated) at a cycle, a
-/// foreign reference or a `Document` role; the document node itself is not included. The parent
-/// reference comes from the fetch of each level: one round of calls per level, none extra.
+/// foreign reference or an embedded-document boundary (`Document`, `DocumentWeb`, `Iframe`); the
+/// boundary node itself is included (without descending above it) so the boundary row fuses with
+/// its descendants (M2-2). The parent reference comes from the fetch of each level: one round of
+/// calls per level, none extra.
 pub(crate) async fn ancestry(
     cx: &CallCx,
     node: &Resolved,
@@ -685,10 +706,7 @@ pub(crate) async fn ancestry(
             }
         };
         let role = crate::decode::role_from_raw(raw.role);
-        if matches!(role, Role::Document | Role::DocumentWeb) && level > 0 {
-            batch.truncated = true;
-            break;
-        }
+        let boundary = crate::decode::is_document_boundary(raw.role);
         // The application root is the top: its own parent is the desktop, on another bus name,
         // which is the normal end of the chain and not a foreign reference.
         let parent_path = if role == Role::Application {
@@ -697,6 +715,10 @@ pub(crate) async fn ancestry(
             parent_ref
         };
         batch.nodes.push((cur.key, raw));
+        if boundary && level > 0 {
+            batch.truncated = true;
+            break;
+        }
         let Some((bus, p)) = parent_path else { break };
         if p == NULL_PATH || p.is_empty() {
             break;
@@ -715,8 +737,9 @@ pub(crate) async fn ancestry(
     Ok(batch)
 }
 
-/// Breadth-first walk below `root`, at most `max_nodes` nodes, never into a `Document`. The
-/// children of one node are fetched a few at a time.
+/// Breadth-first walk below `root`, at most `max_nodes` nodes, never into an embedded-document
+/// boundary (`Document`, `DocumentWeb`, `Iframe`). The children of one node are fetched a few at
+/// a time.
 pub(crate) async fn subtree(
     cx: &CallCx,
     root: &Resolved,
@@ -730,10 +753,7 @@ pub(crate) async fn subtree(
     let mut batch = RawBatch::default();
     let first = fetch(cx, root, WANT, dl).await?;
     let mut queue: std::collections::VecDeque<Resolved> = std::collections::VecDeque::new();
-    if !matches!(
-        crate::decode::role_from_raw(first.role),
-        Role::Document | Role::DocumentWeb
-    ) {
+    if !crate::decode::is_document_boundary(first.role) {
         queue.push_back(root.clone());
     }
     batch.nodes.push((root.key, first));
@@ -769,10 +789,7 @@ pub(crate) async fn subtree(
         let mut keys: SmallVec<[gorca_model::NodeKey; 8]> = SmallVec::new();
         for (child, raw) in nodes {
             keys.push(child.key);
-            let is_doc = matches!(
-                crate::decode::role_from_raw(raw.role),
-                Role::Document | Role::DocumentWeb
-            );
+            let is_doc = crate::decode::is_document_boundary(raw.role);
             batch.nodes.push((child.key, raw));
             if !is_doc {
                 queue.push_back(child);
@@ -828,9 +845,50 @@ pub(crate) async fn cache_dump(
     };
     cx.counters
         .dump_items(decoded.stats.foreign_items + decoded.stats.foreign_parents);
+    let Decoded {
+        mut nodes,
+        truncated,
+        ..
+    } = decoded;
+    // `GetItems` does not carry `AccessibleId`; read it for the decoded items, bounded in count
+    // and concurrency, so a row delivered by a cache dump also matches an application
+    // `[[watch]] accessible-id` (AP-8 / M3). A slow, failing or expired lookup only leaves that
+    // item without its id (a later fetch asks again).
+    let lookups: Vec<(usize, Resolved)> = nodes
+        .iter()
+        .take(MAX_DUMP_ID_LOOKUPS)
+        .enumerate()
+        .map(|(i, (key, path, _))| {
+            (
+                i,
+                Resolved {
+                    key: *key,
+                    path: Arc::from(&**path),
+                },
+            )
+        })
+        .collect();
+    if !lookups.is_empty() && !dl.expired(std::time::Instant::now()) {
+        let caller = cx.caller.clone();
+        let ids = map_concurrent(lookups, DUMP_ID_CONCURRENCY, move |(i, node)| {
+            let caller = caller.clone();
+            async move {
+                (
+                    i,
+                    caller.accessible_id_of(&node.path, dl).await.ok().flatten(),
+                )
+            }
+        })
+        .await;
+        for (i, id) in ids.into_iter().flatten() {
+            if let Some((_, _, raw)) = nodes.get_mut(i) {
+                raw.accessible_id = id.map(|s| clip(&s, MAX_ATTR_VALUE_BYTES).to_owned());
+            }
+        }
+    }
     Ok(RawBatch {
-        nodes: decoded.nodes.into_iter().map(|(k, _, r)| (k, r)).collect(),
-        truncated: decoded.truncated,
+        nodes: nodes.into_iter().map(|(k, _, r)| (k, r)).collect(),
+        truncated,
     })
 }
 

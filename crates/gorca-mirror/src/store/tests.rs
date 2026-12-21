@@ -566,6 +566,61 @@ fn a_partial_reply_keeps_parent_children_and_description() {
     assert_eq!(v.snap.parent(), Some(key(1)));
 }
 
+/// M3-3 (reviewer `merge_probe`): a partial reply that does not carry `ATTRS` (a prefetch
+/// `LIGHT` rename refresh) keeps `class` and `dom_id` from the old source record.
+#[test]
+fn a_partial_reply_keeps_the_attribute_derived_record_fields() {
+    use gorca_model::NodeSem;
+    use gorca_model::sem::SrcRecord;
+    let (mut w, r) = mirror();
+    let rec = |dom_id: Option<&str>, class: Option<&str>| SrcRecord {
+        dom_id: dom_id.map(Arc::from),
+        class: class.map(Arc::from),
+        ..SrcRecord::default()
+    };
+    let mut full = (*node(1, "ticket")).clone();
+    full.set_have(PropMask::PRESENT | PropMask::ATTRS);
+    full.set_sem(NodeSem {
+        rec: Some(Arc::new(rec(Some("ticket-1"), Some("ticket-row")))),
+        entry: None,
+    });
+    w.apply(batch(vec![Arc::new(full)]), reply_at(&w));
+    let mut light = (*node(1, "ticket")).clone();
+    light.set_have(PropMask::PRESENT);
+    light.set_sem(NodeSem {
+        rec: Some(Arc::new(rec(None, None))),
+        entry: None,
+    });
+    w.apply(batch(vec![Arc::new(light)]), reply_at(&w));
+    let v = r.view(key(1)).hit().unwrap();
+    assert!(v.snap.have().contains(PropMask::ATTRS));
+    let kept = v.snap.sem().rec.as_deref().expect("record");
+    assert_eq!(kept.dom_id.as_deref(), Some("ticket-1"));
+    assert_eq!(kept.class.as_deref(), Some("ticket-row"));
+    // An invalidation of the attributes drops the class; a reply with ATTRS replaces them.
+    w.invalidate(key(1), PropMask::ATTRS, Instant::now());
+    let mut light = (*node(1, "ticket")).clone();
+    light.set_have(PropMask::PRESENT);
+    light.set_sem(NodeSem {
+        rec: Some(Arc::new(rec(None, None))),
+        entry: None,
+    });
+    w.apply(batch(vec![Arc::new(light)]), reply_at(&w));
+    let kept = r
+        .view(key(1))
+        .hit()
+        .unwrap()
+        .snap
+        .sem()
+        .rec
+        .as_deref()
+        .unwrap()
+        .class
+        .clone();
+    assert!(kept.is_none());
+    w.check_invariants().unwrap();
+}
+
 /// Revived keys count against the node cap (reviewer probe: live 20 with a cap of 10).
 #[test]
 fn revivals_respect_the_node_cap() {

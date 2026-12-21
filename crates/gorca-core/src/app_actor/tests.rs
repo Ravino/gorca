@@ -277,6 +277,53 @@ fn snap_recorded(n: u64, name: &str) -> Arc<NodeSnapshot> {
     )
 }
 
+fn terminal_snap(n: u64, name: &str) -> Arc<NodeSnapshot> {
+    use gorca_model::sem::{Group, GroupMask, SemRole, Semantics, SrcRecord};
+    let mut known = GroupMask::EMPTY;
+    for g in [Group::Role, Group::Name] {
+        known.set(g, true);
+    }
+    let rec = SrcRecord {
+        sem: Semantics {
+            role: SemRole::Terminal,
+            ..Semantics::default()
+        },
+        name: Some(Arc::from(name)),
+        known,
+        ..SrcRecord::default()
+    };
+    Arc::new(
+        (*snap(n))
+            .clone()
+            .with_name(Some(Arc::from(name)))
+            .with_sem(gorca_model::NodeSem {
+                rec: Some(Arc::new(rec)),
+                entry: None,
+            }),
+    )
+}
+
+fn rig_with_plugins(
+    service: Arc<dyn crate::plugin_port::PluginService>,
+    dir: Arc<crate::directory::MirrorDirectory>,
+) -> Rig {
+    let ch = app_channel(app(), IngressConfig::default());
+    let (writer, read) = mirror();
+    let (tx, inbox) = reader_channels();
+    let links = ReaderLinks {
+        focus: tx.focus,
+        background: tx.background,
+    };
+    Rig {
+        actor: AppActor::new(app(), writer, ch.ingress, ch.control, links)
+            .with_plugins(service)
+            .with_directory(dir),
+        port: ch.port,
+        read,
+        inbox,
+    }
+}
+
 fn drain_fusion(r: &mut Rig) {
     for _ in 0..1000 {
         r.actor.pump(Instant::now());
@@ -1306,4 +1353,77 @@ fn a_flood_of_showing_events_is_bounded_and_never_asks_for_a_resync() {
         "dropping a showing is not a loss"
     );
     assert!(!r.actor.resync_needed);
+}
+
+/// SF-7: Appeared publishes evidence and same_uid into the Directory and the opened app
+/// scope; a terminal row fused later publishes `has_terminal`; a re-announcement (scope
+/// reopen) carries `has_terminal` to the service and keeps the directory fact.
+#[test]
+fn app_actor_publishes_evidence_and_terminal_to_directory_and_scope() {
+    use crate::directory::MirrorDirectory;
+    use crate::plugin_port::PluginTier;
+    use gorca_model::IdentityEvidence;
+    let (service, _jobs, probe) =
+        crate::plugin_port::testing::svc_full(false, false, PluginTier::TrustedThirdParty, None);
+    let dir = Arc::new(MirrorDirectory::new());
+    let mut r = rig_with_plugins(service, Arc::clone(&dir));
+    let mut info = app_info("gedit", "gtk", Some("gedit"));
+    *info.evidence = IdentityEvidence::Exe {
+        name: Arc::from("gedit"),
+        path: Arc::from("/usr/bin/gedit"),
+    };
+    info.same_uid = true;
+    r.port
+        .lifecycle(AppLifecycle::Appeared(info.clone()))
+        .unwrap();
+    r.actor.pump(Instant::now());
+    {
+        let opened = probe.opened.lock().unwrap();
+        assert_eq!(opened.len(), 1, "app scope opened");
+        let s = &opened[0];
+        assert!(!s.doc);
+        assert_eq!(s.app.as_ref(), "gedit");
+        assert!(s.same_uid);
+        assert!(!s.has_terminal);
+        assert!(matches!(
+            &s.evidence,
+            IdentityEvidence::Exe { name, path }
+                if name.as_ref() == "gedit" && path.as_ref() == "/usr/bin/gedit"
+        ));
+    }
+    let published = dir.app_evidence(app());
+    assert!(matches!(
+        &published,
+        IdentityEvidence::Exe { name, path }
+            if name.as_ref() == "gedit" && path.as_ref() == "/usr/bin/gedit"
+    ));
+    assert!(dir.app_same_uid(app()));
+    assert!(!dir.app_has_terminal(app()), "no terminal yet");
+
+    r.port
+        .push_snapshot(SnapshotBatch {
+            nodes: vec![terminal_snap(1, "Terminal")],
+            ..Default::default()
+        })
+        .unwrap();
+    drain_fusion(&mut r);
+    assert!(
+        dir.app_has_terminal(app()),
+        "terminal latch reaches the directory"
+    );
+
+    // Re-announce the same identity: the scope reopens and carries has_terminal.
+    r.port
+        .lifecycle(AppLifecycle::Appeared(info.clone()))
+        .unwrap();
+    r.actor.pump(Instant::now());
+    {
+        let opened = probe.opened.lock().unwrap();
+        assert!(opened.len() >= 2, "scope reopened");
+        assert!(
+            opened.last().is_some_and(|s| s.has_terminal),
+            "reopened scope sees the terminal latch"
+        );
+    }
+    assert!(dir.app_has_terminal(app()), "directory fact is sticky");
 }

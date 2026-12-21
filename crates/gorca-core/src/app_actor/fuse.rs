@@ -224,17 +224,27 @@ impl Tree for IvmTree<'_> {
 
 /// The S0 row of a snapshot: the observed record and neutral attributes, never a fused entry.
 fn row_of(snap: &NodeSnapshot, rec: &SrcRecord) -> Row {
-    Row {
-        role: rec.sem.role.code(),
-        states: crate::plugin_port::state_bits(rec.sem.flags, snap.struct_state().flags()),
-        name: rec.name.clone(),
-        text: None,
-        tag: (!rec.tag.is_empty()).then(|| Arc::from(rec.tag.as_str())),
-        class: rec.class.clone(),
-        aria_role: rec.aria_role.clone(),
-        dom_id: rec.dom_id.clone(),
-        secret: crate::doc_actor::fuse::rec_is_secret(rec),
-    }
+    Row::from_record(snap, rec)
+}
+
+/// The attribute-derived fields of a node's last row, preserved across partial replies that
+/// omit `ATTRS` or the `AccessibleId` property (M3-3). Dense by `NodeIdx`.
+#[derive(Clone, Default)]
+struct RowAttrs {
+    tag: Option<Arc<str>>,
+    class: Option<Arc<str>>,
+    aria_role: Option<Arc<str>>,
+    dom_id: Option<Arc<str>>,
+}
+
+/// Is `role` an embedded-document boundary (ADR-0031 SC-5, AS-3)? `Document` covers the
+/// AT-SPI `DocumentFrame` (raw role 82) and the other document roles (M2-1), `DocumentWeb` the
+/// web document and `Iframe` an internal frame.
+fn is_document_boundary_role(role: SemRole) -> bool {
+    matches!(
+        role,
+        SemRole::Document | SemRole::DocumentWeb | SemRole::Iframe
+    )
 }
 
 /// The engine and its bookkeeping for one application.
@@ -283,9 +293,19 @@ pub(super) struct FuseWriter {
     /// ADR-0002 X-10: private/incognito browser window frames (NodeKeys) whose whole subtree
     /// is secret, sticky across resets and future snapshots.
     private_windows: HashSet<NodeKey>,
-    /// ADR-0031 SC-5 / AS-3: embedded web document roots (DocumentWeb, Iframe) in this
+    /// ADR-0031 SC-5 / AS-3: embedded document roots (Document, DocumentWeb, Iframe) in this
     /// application tree; their subtrees are Boundary::Document, opaque to third parties.
     document_boundaries: HashSet<NodeIdx>,
+    /// Nodes opaque to third parties: document subtrees and nodes whose snapshot ancestry is
+    /// not yet known to be outside a document boundary (fail closed until the chain resolves,
+    /// M2-2). Incrementally maintained; `opaque_added`/`opaque_removed` are the deltas handed to
+    /// the bridge (SF-6).
+    opaque_nodes: HashSet<NodeIdx>,
+    opaque_added: crate::plugin_port::FastSet<u32>,
+    opaque_removed: crate::plugin_port::FastSet<u32>,
+    /// The attribute-derived fields of each node's last row, preserved across partial replies
+    /// (M3-3), dense by `NodeIdx`.
+    row_attrs: Vec<Option<RowAttrs>>,
     /// A terminal node was seen in this application: sticky, no third-party plugin runs here
     /// (AP-3, SS-5 deferred).
     terminal_seen: bool,
@@ -409,6 +429,10 @@ impl FuseWriter {
             prompt_windows: HashSet::new(),
             private_windows: HashSet::new(),
             document_boundaries: HashSet::new(),
+            opaque_nodes: HashSet::new(),
+            opaque_added: crate::plugin_port::FastSet::default(),
+            opaque_removed: crate::plugin_port::FastSet::default(),
+            row_attrs: Vec::new(),
             terminal_seen: false,
             private_dirty: false,
             private_dirty_roots: Vec::new(),
@@ -500,7 +524,8 @@ impl FuseWriter {
     /// (Re)open the plugin scope over the current engine; nodes are re-fed as their snapshots
     /// arrive. Each plugin gets an ADR-0024 source from its runtime grant.
     fn reopen_plugins(&mut self) {
-        let opaque = self.opaque_set();
+        let opaque: crate::plugin_port::FastSet<u32> =
+            self.opaque_nodes.iter().map(|n| n.0).collect();
         let Some(pl) = self.plugins.as_mut() else {
             return;
         };
@@ -524,40 +549,84 @@ impl FuseWriter {
         pl.open = Some((bridge, sources));
     }
 
-    /// The nodes behind the application tree's document boundaries (SC-5, AS-3): every
-    /// embedded DocumentWeb/Iframe root and its subtree.
-    fn opaque_set(&self) -> crate::plugin_port::FastSet<u32> {
-        let mut set = crate::plugin_port::FastSet::default();
-        let mut stack: Vec<NodeIdx> = self
-            .document_boundaries
-            .iter()
-            .copied()
-            .filter(|b| self.ivm.contains(*b))
-            .collect();
-        while let Some(n) = stack.pop() {
-            if set.insert(n.0) {
-                stack.extend_from_slice(self.ivm.children(n));
-            }
+    /// Is `idx` opaque to third parties? True for a document boundary itself, for any
+    /// descendant whose snapshot ancestry reaches a boundary, and — fail closed — for a node
+    /// whose snapshot parent chain is not resolved in the fused engine yet (M2-2). The chain is
+    /// walked through snapshot parent keys, so it is known even when an intermediate parent has
+    /// not fused; a cycle or a chain deeper than the model limit is opaque.
+    fn node_third_opaque(&self, idx: NodeIdx) -> bool {
+        if self.document_boundaries.contains(&idx) {
+            return true;
         }
-        set
+        let Some(Some(node)) = self.nodes.get(idx.0 as usize) else {
+            return true;
+        };
+        let max_hops =
+            usize::try_from(gorca_doc_source_api::limits::MAX_DEPTH).unwrap_or(usize::MAX);
+        let mut parent = node.snap_parent;
+        for _ in 0..max_hops {
+            let Some(pk) = parent else {
+                return false;
+            };
+            let Some(&pi) = self.index.get(&pk) else {
+                return true;
+            };
+            if self.document_boundaries.contains(&pi) {
+                return true;
+            }
+            let Some(Some(pnode)) = self.nodes.get(pi.0 as usize) else {
+                return true;
+            };
+            parent = pnode.snap_parent;
+        }
+        true
     }
 
-    /// Recompute the opaque set and hand it to the bridge (like the document actor's frames).
+    /// Record the opacity of `idx`, keeping the bridge delta sets in step.
+    fn set_opaque_flag(&mut self, idx: NodeIdx, opaque: bool) {
+        if opaque {
+            if self.opaque_nodes.insert(idx) {
+                self.opaque_removed.remove(&idx.0);
+                self.opaque_added.insert(idx.0);
+            }
+        } else if self.opaque_nodes.remove(&idx) {
+            self.opaque_added.remove(&idx.0);
+            self.opaque_removed.insert(idx.0);
+        }
+    }
+
+    /// Recompute opacity for `root` and its fused subtree (M2-2). Called when a node appears,
+    /// changes parent or role, or its own opacity changes; a steady-state reply of a node whose
+    /// status and parent are unchanged costs one chain walk instead.
+    fn refresh_opaque_subtree(&mut self, root: NodeIdx) {
+        let mut stack = vec![root];
+        let mut seen = 0usize;
+        while let Some(n) = stack.pop() {
+            let opaque = self.node_third_opaque(n);
+            self.set_opaque_flag(n, opaque);
+            seen += 1;
+            if seen >= MAX_NODES {
+                continue;
+            }
+            let kids: Vec<NodeIdx> = self.ivm.children(n).to_vec();
+            stack.extend(kids);
+        }
+    }
+
+    /// Hand the pending opaque-set deltas to the bridge (like the document actor's frames).
     fn sync_opaque(&mut self) {
-        let needed = self
-            .plugins
-            .as_ref()
-            .and_then(|p| p.open.as_ref())
-            .is_some_and(|(bridge, _)| {
-                !self.document_boundaries.is_empty() || bridge.opaque_len() != 0
-            });
-        if !needed {
+        let Some((bridge, _)) = self.plugins.as_mut().and_then(|p| p.open.as_mut()) else {
+            // No open bridge: reopening passes the full set.
+            self.opaque_added.clear();
+            self.opaque_removed.clear();
+            return;
+        };
+        if self.opaque_added.is_empty() && self.opaque_removed.is_empty() {
             return;
         }
-        let set = self.opaque_set();
-        if let Some((bridge, _)) = self.plugins.as_mut().and_then(|p| p.open.as_mut()) {
-            bridge.set_opaque(set);
-        }
+        let added: Vec<u32> = self.opaque_added.drain().collect();
+        let removed: Vec<u32> = self.opaque_removed.drain().collect();
+        bridge.set_opaque_delta(&added, &removed);
     }
 
     /// True once a terminal node appeared in this application (AP-3; sticky).
@@ -656,7 +725,6 @@ impl FuseWriter {
             .facts
             .engine
             .restore_writer(&mut self.ivm, self.fact_writer);
-        self.reopen_plugins();
         self.index.clear();
         self.nodes.clear();
         self.reg_bytes.clear();
@@ -669,6 +737,10 @@ impl FuseWriter {
         self.free.clear();
         self.awaiting.clear();
         self.document_boundaries.clear();
+        self.opaque_nodes.clear();
+        self.opaque_added.clear();
+        self.opaque_removed.clear();
+        self.row_attrs.clear();
         self.password_nodes.clear();
         self.modal_dialogs.clear();
         self.modal_roots.clear();
@@ -677,6 +749,9 @@ impl FuseWriter {
         self.private_dirty = !self.private_windows.is_empty();
         self.private_dirty_roots.clear();
         self.focus_dirty = self.focus.is_some();
+        // Reopen after the old indices are gone: the bridge gets the new (empty) opaque set,
+        // never stale indices of the engine that was replaced (SF-6).
+        self.reopen_plugins();
     }
 
     /// Queue the snapshots of a reply or push that carry a source record. `seq_of` gives the
@@ -744,6 +819,10 @@ impl FuseWriter {
 
     fn release(&mut self, idx: NodeIdx) {
         self.document_boundaries.remove(&idx);
+        self.set_opaque_flag(idx, false);
+        if let Some(slot) = self.row_attrs.get_mut(idx.0 as usize) {
+            *slot = None;
+        }
         self.password_nodes.remove(&idx);
         self.modal_dialogs.remove(&idx);
         self.modal_roots.remove(&idx);
@@ -871,6 +950,14 @@ impl FuseWriter {
         self.ivm.entry_view(*self.index.get(&key)?)
     }
 
+    /// The S0 row last handed to the bridge for `key` (test observation).
+    #[cfg(test)]
+    fn plugin_row_of(&self, key: NodeKey) -> Option<crate::plugin_port::Row> {
+        let &idx = self.index.get(&key)?;
+        let (bridge, _) = self.plugins.as_ref()?.open.as_ref()?;
+        bridge.row(idx.0).cloned()
+    }
+
     fn alloc(
         &mut self,
         key: NodeKey,
@@ -955,6 +1042,15 @@ impl FuseWriter {
         let key = q.snap.key();
         let snap_parent = q.snap.parent();
         let parent = snap_parent.and_then(|p| self.index.get(&p).copied());
+        let existing = self.index.get(&key).copied();
+        let old_parent = existing.and_then(|i| {
+            self.nodes
+                .get(i.0 as usize)
+                .and_then(Option::as_ref)
+                .and_then(|n| n.snap_parent)
+        });
+        let old_boundary = existing.is_some_and(|i| self.document_boundaries.contains(&i));
+        let old_opaque = existing.is_some_and(|i| self.opaque_nodes.contains(&i));
         let private_node = self.in_private_window(key, snap_parent);
         let rec = if (self.force_secret || private_node)
             && !rec0.sem.flags.contains(gorca_model::sem::SemFlags::SECRET)
@@ -969,7 +1065,8 @@ impl FuseWriter {
         self.last_seq = self.last_seq.max(q.seq);
         let role = rec.sem.role;
         let flags = rec.sem.flags;
-        if matches!(role, SemRole::DocumentWeb | SemRole::Iframe) {
+        let boundary = is_document_boundary_role(role);
+        if boundary {
             self.document_boundaries.insert(idx);
         } else {
             self.document_boundaries.remove(&idx);
@@ -1016,8 +1113,56 @@ impl FuseWriter {
             (Some(pk), None) => self.remember_orphan(pk, key),
             (None, _) => {}
         }
+        // Third-party opacity (M2-1, M2-2): document boundaries are Document/DocumentWeb/Iframe
+        // and a node is opaque until its snapshot ancestry is known to be outside them. A new
+        // node, a changed parent or boundary status, or a change of the node's own opacity
+        // re-walks the subtree; a steady-state reply costs one chain walk.
+        let node_opaque = self.node_third_opaque(idx);
+        let structural = existing.is_none()
+            || old_parent != snap_parent
+            || old_boundary != boundary
+            || old_opaque != node_opaque;
+        if structural {
+            self.refresh_opaque_subtree(idx);
+        } else {
+            self.set_opaque_flag(idx, node_opaque);
+        }
+        // The S0 row, keeping the attribute-derived fields of the previous row when this reply
+        // omitted ATTRS (a LIGHT prefetch refresh) or the AccessibleId property (M3-3).
+        let mut row = row_of(&q.snap, &rec);
+        if let Some(prev) = self
+            .row_attrs
+            .get(idx.0 as usize)
+            .and_then(Option::as_ref)
+            .cloned()
+        {
+            if !q.snap.have().contains(gorca_model::PropMask::ATTRS) {
+                if row.tag.is_none() {
+                    row.tag = prev.tag;
+                }
+                if row.class.is_none() {
+                    row.class = prev.class;
+                }
+                if row.aria_role.is_none() {
+                    row.aria_role = prev.aria_role;
+                }
+            }
+            if row.dom_id.is_none() {
+                row.dom_id = prev.dom_id;
+            }
+        }
+        if self.row_attrs.len() <= idx.0 as usize {
+            self.row_attrs.resize(idx.0 as usize + 1, None);
+        }
+        self.row_attrs[idx.0 as usize] = Some(RowAttrs {
+            tag: row.tag.clone(),
+            class: row.class.clone(),
+            aria_role: row.aria_role.clone(),
+            dom_id: row.dom_id.clone(),
+        });
+        self.sync_opaque();
         if let Some(b) = self.bridge() {
-            b.upsert(idx.0, row_of(&q.snap, &rec));
+            b.upsert(idx.0, row);
         }
         // Existing children whose snapshots arrived before this ancestor became private still
         // need the subtree mark. Nodes that arrive under an already-private ancestor are marked
@@ -1524,6 +1669,43 @@ mod tests {
     fn name(w: &FuseWriter, n: u64) -> Option<String> {
         w.entry_of(key(n))
             .and_then(|e| e.name.as_deref().map(str::to_owned))
+    }
+
+    /// A snapshot with explicit attribute-derived record fields; `have_attrs` controls whether
+    /// the reply carried `PropMask::ATTRS` (a LIGHT prefetch does not, M3-3).
+    #[allow(clippy::too_many_arguments)]
+    fn snap_attrs(
+        n: u64,
+        parent: Option<u64>,
+        role: SemRole,
+        name: &str,
+        class: Option<&str>,
+        dom_id: Option<&str>,
+        have_attrs: bool,
+    ) -> Arc<NodeSnapshot> {
+        let mut rec = SrcRecord::default();
+        rec.sem.role = role;
+        rec.name = Some(Arc::from(name));
+        rec.known.set(Group::Role, true);
+        rec.known.set(Group::Name, true);
+        rec.class = class.map(Arc::from);
+        rec.dom_id = dom_id.map(Arc::from);
+        let have = if have_attrs {
+            gorca_model::PropMask::PRESENT | gorca_model::PropMask::ATTRS
+        } else {
+            gorca_model::PropMask::PRESENT
+        };
+        Arc::new(
+            NodeSnapshot::new(key(n), Freshness::Fresh { at: Instant::now() })
+                .with_name(Some(Arc::from(name)))
+                .with_parent(parent.map(key))
+                .with_have(have)
+                .with_sem(gorca_model::NodeSem {
+                    rec: Some(Arc::new(rec)),
+                    entry: None,
+                })
+                .with_source(Role::Unknown, StateSet::empty()),
+        )
     }
 
     #[test]
@@ -2164,5 +2346,334 @@ mod tests {
         run(&mut w, &mut mirror);
         assert_eq!(desc(&w, 2), None, "a secret node never takes a fact");
         assert!(engine.diagnostics().sources[0].metrics.rejected_total() >= 1);
+    }
+
+    /// M2-1 (ADR-0031 SC-5, AS-3): `SemRole::Document` (AT-SPI `DocumentFrame`,
+    /// `DocumentText`, ...) is itself a document boundary: its subtree is opaque to third-party
+    /// application plugins even without a `DocumentWeb` / `Iframe` wrapper, and the first party
+    /// still sees it.
+    #[test]
+    fn a_document_role_is_an_opaque_boundary_for_third_parties() {
+        for (tier, sees_inner) in [
+            (PluginTier::TrustedThirdParty, false),
+            (PluginTier::FirstParty, true),
+        ] {
+            let (service, _jobs, probe) = svc_full(false, false, tier, None);
+            let (mut mirror, _read) = gorca_mirror::mirror();
+            let mut w = FuseWriter::with_app(key(1).app, None);
+            w.set_plugins(
+                service,
+                ScopeSpec {
+                    app: Arc::from("someapp"),
+                    ..ScopeSpec::default()
+                },
+            );
+            let nodes = vec![
+                snap(1, None, SemRole::Generic, "root", None),
+                snap(2, Some(1), SemRole::Document, "Report", None),
+                snap(3, Some(2), SemRole::Button, "Row", Some("watch")),
+                snap(4, Some(3), SemRole::StaticText, "text", None),
+            ];
+            mirror.apply(
+                gorca_model::SnapshotBatch::new(nodes.clone()),
+                ApplyOrigin::Reply { issued_at: 1 },
+            );
+            w.enqueue(&nodes, 1);
+            run(&mut w, &mut mirror);
+            assert_eq!(
+                name(&w, 3).as_deref(),
+                Some(if sees_inner { "text!" } else { "Row" }),
+                "{tier:?}: row inside a Document boundary"
+            );
+            let seen: Vec<u32> = probe
+                .rows
+                .lock()
+                .unwrap()
+                .iter()
+                .flat_map(|(_, rows)| rows.iter().copied())
+                .collect();
+            if sees_inner {
+                assert!(seen.contains(&2), "the first party sees the document");
+            } else {
+                assert!(
+                    seen.iter().all(|n| *n < 2),
+                    "snapshots exposed the Document subtree: {seen:?}"
+                );
+            }
+        }
+    }
+
+    /// M2-2 probe B: a child row whose snapshot parent (`DocumentWeb` root) has not fused yet is
+    /// opaque from the first reply (fail closed), so no job runs for it; a change before the root
+    /// still runs nothing; fusing the root keeps it opaque. When the unresolved parent turns out
+    /// to be outside any boundary, the row becomes visible and its pending change is derived.
+    #[test]
+    fn a_child_row_is_opaque_until_its_ancestry_resolves() {
+        let (service, jobs, probe) = svc_full(false, false, PluginTier::TrustedThirdParty, None);
+        let (mut mirror, _read) = gorca_mirror::mirror();
+        let mut w = FuseWriter::with_app(key(1).app, None);
+        w.set_plugins(
+            service,
+            ScopeSpec {
+                app: Arc::from("somebrowser"),
+                ..ScopeSpec::default()
+            },
+        );
+        let row = snap(2, Some(1), SemRole::Button, "Page line", Some("watch"));
+        let child = snap(3, Some(2), SemRole::StaticText, "line", None);
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(vec![Arc::clone(&row), Arc::clone(&child)]),
+            ApplyOrigin::Reply { issued_at: 1 },
+        );
+        w.enqueue(&[Arc::clone(&row), Arc::clone(&child)], 1);
+        run(&mut w, &mut mirror);
+        assert_eq!(name(&w, 2).as_deref(), Some("Page line"));
+        assert_eq!(*jobs.lock().unwrap(), 0, "unknown parent must fail closed");
+        let row_changed = snap(2, Some(1), SemRole::Button, "Page line 2", Some("watch"));
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(vec![Arc::clone(&row_changed)]),
+            ApplyOrigin::Reply { issued_at: 2 },
+        );
+        w.enqueue(&[row_changed], 2);
+        run(&mut w, &mut mirror);
+        assert_eq!(*jobs.lock().unwrap(), 0, "still unresolved");
+        let root = snap(1, None, SemRole::DocumentWeb, "Page", None);
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(vec![Arc::clone(&root)]),
+            ApplyOrigin::Reply { issued_at: 3 },
+        );
+        w.enqueue(&[root], 3);
+        run(&mut w, &mut mirror);
+        assert_eq!(
+            *jobs.lock().unwrap(),
+            0,
+            "under DocumentWeb root: opaque, no job"
+        );
+        assert_eq!(name(&w, 2).as_deref(), Some("Page line 2"));
+        let seen: Vec<u32> = probe
+            .rows
+            .lock()
+            .unwrap()
+            .iter()
+            .flat_map(|(_, rows)| rows.iter().copied())
+            .collect();
+        assert!(seen.is_empty(), "no third-party snapshot at all: {seen:?}");
+
+        // Control: an ordinary (non-boundary) parent resolves the same child into visibility.
+        let (service2, jobs2, _probe2) =
+            svc_full(false, false, PluginTier::TrustedThirdParty, None);
+        let (mut mirror2, _read2) = gorca_mirror::mirror();
+        let mut w2 = FuseWriter::with_app(key(1).app, None);
+        w2.set_plugins(
+            service2,
+            ScopeSpec {
+                app: Arc::from("someapp"),
+                ..ScopeSpec::default()
+            },
+        );
+        let row2 = snap(2, Some(1), SemRole::Button, "Page line", Some("watch"));
+        let child2 = snap(3, Some(2), SemRole::StaticText, "line", None);
+        mirror2.apply(
+            gorca_model::SnapshotBatch::new(vec![Arc::clone(&row2), Arc::clone(&child2)]),
+            ApplyOrigin::Reply { issued_at: 1 },
+        );
+        w2.enqueue(&[Arc::clone(&row2), Arc::clone(&child2)], 1);
+        run(&mut w2, &mut mirror2);
+        assert_eq!(*jobs2.lock().unwrap(), 0);
+        let root2 = snap(1, None, SemRole::Window, "App", None);
+        mirror2.apply(
+            gorca_model::SnapshotBatch::new(vec![Arc::clone(&root2)]),
+            ApplyOrigin::Reply { issued_at: 2 },
+        );
+        w2.enqueue(&[root2], 2);
+        run(&mut w2, &mut mirror2);
+        assert!(*jobs2.lock().unwrap() >= 1, "resolved row is derived");
+        assert_eq!(name(&w2, 2).as_deref(), Some("line!"));
+    }
+
+    /// M3-3 / merge_probe: a partial LIGHT reply (no ATTRS, no AccessibleId in the record) keeps
+    /// the previous row's `class` / `dom_id`; an `accessible-id` watch continues to match and
+    /// derive after the refresh.
+    #[test]
+    fn a_partial_reply_keeps_the_previous_row_attributes_and_watch() {
+        let (service, jobs, _probe) = crate::plugin_port::testing::svc_accessible_id(
+            "ticket-1",
+            PluginTier::TrustedThirdParty,
+        );
+        let (mut mirror, _read) = gorca_mirror::mirror();
+        let mut w = FuseWriter::with_app(key(1).app, None);
+        w.set_plugins(
+            service,
+            ScopeSpec {
+                app: Arc::from("someapp"),
+                ..ScopeSpec::default()
+            },
+        );
+        let root = snap(1, None, SemRole::Generic, "root", None);
+        let row = snap_attrs(
+            2,
+            Some(1),
+            SemRole::Button,
+            "Ticket",
+            Some("ticket-row"),
+            Some("ticket-1"),
+            true,
+        );
+        let text = snap(3, Some(2), SemRole::StaticText, "Hello", None);
+        let full = vec![root, row, text];
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(full.clone()),
+            ApplyOrigin::Reply { issued_at: 1 },
+        );
+        w.enqueue(&full, 1);
+        run(&mut w, &mut mirror);
+        let first_jobs = *jobs.lock().unwrap();
+        assert!(first_jobs >= 1, "accessible-id watch ran");
+        assert_eq!(name(&w, 2).as_deref(), Some("Hello!"));
+        let before = w.plugin_row_of(key(2)).expect("row projected");
+        assert_eq!(before.class.as_deref(), Some("ticket-row"));
+        assert_eq!(before.dom_id.as_deref(), Some("ticket-1"));
+
+        // A LIGHT refresh: same node, no ATTRS bit, no class/dom_id in the record, new name.
+        let light = snap_attrs(2, Some(1), SemRole::Button, "Ticket 2", None, None, false);
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(vec![Arc::clone(&light)]),
+            ApplyOrigin::Reply { issued_at: 2 },
+        );
+        w.enqueue(&[light], 2);
+        run(&mut w, &mut mirror);
+        let after = w.plugin_row_of(key(2)).expect("row still projected");
+        assert_eq!(after.class.as_deref(), Some("ticket-row"), "class kept");
+        assert_eq!(after.dom_id.as_deref(), Some("ticket-1"), "dom_id kept");
+        assert_eq!(
+            *jobs.lock().unwrap(),
+            first_jobs + 1,
+            "accessible-id watch still matched after the partial reply"
+        );
+        assert_eq!(name(&w, 2).as_deref(), Some("Hello!"));
+    }
+
+    /// SF-1 residual / probe D (AP-3, SS-5 deferred): an application scope opens on `Appeared`
+    /// before any tree arrives, so a pre-terminal watched row can schedule one third-party job
+    /// before the Terminal row fuses. Once the Terminal row fuses, the latch retracts that fact
+    /// and later changes schedule no third-party job. The core has no pre-terminal signal that
+    /// an application is a terminal, so this window is documented, not closed (12h).
+    #[test]
+    fn sf1_pre_terminal_rows_can_run_one_third_party_job_until_the_terminal_fuses() {
+        let (service, jobs, probe) = svc_full(false, false, PluginTier::TrustedThirdParty, None);
+        let (mut mirror, _read) = gorca_mirror::mirror();
+        let mut w = FuseWriter::with_app(key(1).app, None);
+        w.set_plugins(
+            service,
+            ScopeSpec {
+                app: Arc::from("terminal-app"),
+                ..ScopeSpec::default()
+            },
+        );
+        let root = snap(1, None, SemRole::Generic, "root", None);
+        let pre = snap(2, Some(1), SemRole::Button, "Title", Some("watch"));
+        let text = snap(3, Some(2), SemRole::StaticText, "prompt", None);
+        let batch = vec![root, pre, text];
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(batch.clone()),
+            ApplyOrigin::Reply { issued_at: 1 },
+        );
+        w.enqueue(&batch, 1);
+        run(&mut w, &mut mirror);
+        let before_terminal = *jobs.lock().unwrap();
+        assert!(
+            before_terminal >= 1,
+            "probe D residual: the pre-terminal row runs a T3 job"
+        );
+        let seen: Vec<u32> = probe
+            .rows
+            .lock()
+            .unwrap()
+            .iter()
+            .flat_map(|(_, rows)| rows.iter().copied())
+            .collect();
+        assert!(
+            seen.contains(&1),
+            "the pre-terminal watched row was derived"
+        );
+        let term = snap(4, Some(1), SemRole::Terminal, "Terminal", None);
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(vec![Arc::clone(&term)]),
+            ApplyOrigin::Reply { issued_at: 2 },
+        );
+        w.enqueue(&[term], 2);
+        run(&mut w, &mut mirror);
+        assert_eq!(name(&w, 2).as_deref(), Some("Title"), "fact retracted");
+        let after_terminal = *jobs.lock().unwrap();
+        let changed = snap(2, Some(1), SemRole::Button, "Title 2", Some("watch"));
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(vec![Arc::clone(&changed)]),
+            ApplyOrigin::Reply { issued_at: 3 },
+        );
+        w.enqueue(&[changed], 3);
+        run(&mut w, &mut mirror);
+        assert_eq!(
+            *jobs.lock().unwrap(),
+            after_terminal,
+            "no job after the terminal"
+        );
+    }
+
+    /// SF-7 / SF-6: after a terminal row a writer reset (table rebuild) reopens the scope with
+    /// `has_terminal` and an empty opaque set; the terminal latch survives and no pre-existing
+    /// or new watched row schedules third-party work.
+    #[test]
+    fn a_terminal_latch_survives_a_writer_reset_and_reopen() {
+        let (service, jobs, probe) = svc_full(false, false, PluginTier::TrustedThirdParty, None);
+        let (mut mirror, _read) = gorca_mirror::mirror();
+        let mut w = FuseWriter::with_app(key(1).app, None);
+        w.set_plugins(
+            service,
+            ScopeSpec {
+                app: Arc::from("terminal-app"),
+                ..ScopeSpec::default()
+            },
+        );
+        let nodes = vec![
+            snap(1, None, SemRole::Generic, "root", None),
+            snap(2, Some(1), SemRole::Button, "Run", Some("watch")),
+            snap(3, Some(2), SemRole::StaticText, "go", None),
+            snap(4, Some(1), SemRole::Terminal, "Terminal", None),
+        ];
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(nodes.clone()),
+            ApplyOrigin::Reply { issued_at: 1 },
+        );
+        w.enqueue(&nodes, 1);
+        run(&mut w, &mut mirror);
+        let after_terminal = *jobs.lock().unwrap();
+        assert!(w.has_terminal());
+        w.reset();
+        run(&mut w, &mut mirror);
+        {
+            let opened = probe.opened.lock().unwrap();
+            assert!(opened.len() >= 2, "scope reopened after reset");
+            assert!(
+                opened.last().is_some_and(|s| s.has_terminal),
+                "reopened scope carries the terminal latch"
+            );
+        }
+        // A watched row fused after the reset still runs no third-party job.
+        let fresh = vec![
+            snap(10, None, SemRole::Generic, "root", None),
+            snap(11, Some(10), SemRole::Button, "Run", Some("watch")),
+            snap(12, Some(11), SemRole::StaticText, "go", None),
+        ];
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(fresh.clone()),
+            ApplyOrigin::Reply { issued_at: 2 },
+        );
+        w.enqueue(&fresh, 2);
+        run(&mut w, &mut mirror);
+        assert_eq!(
+            *jobs.lock().unwrap(),
+            after_terminal,
+            "no third-party job after reset on a terminal app"
+        );
     }
 }

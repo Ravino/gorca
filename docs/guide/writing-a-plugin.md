@@ -89,6 +89,11 @@ class = "ticket-row"
   `i18n/en.msg`; the review shows each grant with its reason. For third-party plugins
   `memory-mib` is capped at 16, `pointer` is never available and `act` needs the user's
   separate consent. The manifest schema is closed: an unknown key is refused.
+* **Input policies are document-scope only.** `[[input]]`, `[[pass-keys]]` and the
+  `input-policy` grant attach key rules to nodes of a `site` plugin's document scope
+  (ADR-0032). An `app-module` manifest that declares them still loads, but the declarations are
+  inert: no application row carries a policy and there is no add-on-keys toggle for an
+  application scope.
 
 The manifest is pinned with the component and the catalogs in one package digest
 (`gorca plugin digest DIR`), so changing a host, an app, a permission, the code or a spoken

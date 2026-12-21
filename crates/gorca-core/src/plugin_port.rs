@@ -161,6 +161,27 @@ impl Row {
         gorca_present::is_secret_role(role)
     }
 
+    /// The S0 row of `snap` from `rec` (the primary's observed record): no fused entry, no
+    /// other plugin's output (PF-2).
+    pub fn from_record(snap: &gorca_model::NodeSnapshot, rec: &gorca_model::sem::SrcRecord) -> Row {
+        Row {
+            role: rec.sem.role.code(),
+            states: state_bits(rec.sem.flags, snap.struct_state().flags()),
+            name: rec.name.clone(),
+            text: None,
+            tag: (!rec.tag.is_empty()).then(|| Arc::from(rec.tag.as_str())),
+            class: rec.class.clone(),
+            aria_role: rec.aria_role.clone(),
+            dom_id: rec.dom_id.clone(),
+            secret: crate::doc_actor::fuse::rec_is_secret(rec),
+        }
+    }
+
+    /// The S0 row of `snap`, or `None` when it carries no source record.
+    pub fn from_snapshot(snap: &gorca_model::NodeSnapshot) -> Option<Row> {
+        Some(Self::from_record(snap, snap.sem().rec.as_deref()?))
+    }
+
     /// The neutral attribute `key` (`tag`, `class`, `aria-role`, `id`).
     pub fn attr(&self, key: &str) -> Option<&str> {
         match key {
@@ -2153,113 +2174,144 @@ impl PluginBridge {
         let entered: Vec<u32> = now.difference(&self.opaque).copied().collect();
         let left: Vec<u32> = self.opaque.difference(&now).copied().collect();
         self.opaque = now;
+        let tp: Vec<usize> = (0..self.third_party.len())
+            .filter(|p| self.third_party[*p])
+            .collect();
         for n in entered {
-            self.touch(n);
-            let tp: Vec<usize> = (0..self.third_party.len())
-                .filter(|p| self.third_party[*p])
-                .collect();
-            if let Some(w) = self.watched.get_mut(&n) {
-                w.retain(|(p, _)| !tp.contains(p));
-                if w.is_empty() {
-                    self.watched.remove(&n);
-                }
+            self.opaque_enter(n, &tp);
+        }
+        for n in left {
+            self.opaque_leave(n);
+        }
+    }
+
+    /// Apply an incremental opaque-set delta (SF-6): the writer updates only the nodes whose
+    /// opacity changed instead of handing the bridge a whole rebuilt set each step.
+    pub fn set_opaque_delta(&mut self, entered: &[u32], left: &[u32]) {
+        if entered.is_empty() && left.is_empty() {
+            return;
+        }
+        let tp: Vec<usize> = (0..self.third_party.len())
+            .filter(|p| self.third_party[*p])
+            .collect();
+        for &n in entered {
+            if self.opaque.insert(n) {
+                self.opaque_enter(n, &tp);
             }
-            // A third party's input rows and extent claims end with its watches here (SC-3).
-            self.refresh_policy(n);
-            if let Some(m) = self.extent_claims.get_mut(&n) {
-                m.retain(|p, _| !tp.contains(p));
-                if m.is_empty() {
-                    self.extent_claims.remove(&n);
-                }
+        }
+        for &n in left {
+            if self.opaque.remove(&n) {
+                self.opaque_leave(n);
             }
-            self.refresh_extent(n);
-            if let Some(m) = self.vact_matches.get_mut(&n) {
-                m.retain(|(p, _)| !tp.contains(p));
-                if m.is_empty() {
-                    self.vact_matches.remove(&n);
-                }
+        }
+    }
+
+    /// `n` entered the opaque set: end every third party's work on it.
+    fn opaque_enter(&mut self, n: u32, tp: &[usize]) {
+        self.touch(n);
+        if let Some(w) = self.watched.get_mut(&n) {
+            w.retain(|(p, _)| !tp.contains(p));
+            if w.is_empty() {
+                self.watched.remove(&n);
             }
-            if let Some(m) = self.guest_vacts.get_mut(&n) {
-                m.retain(|p, _| !tp.contains(p));
-                if m.is_empty() {
-                    self.guest_vacts.remove(&n);
-                }
+        }
+        // A third party's input rows and extent claims end with its watches here (SC-3).
+        self.refresh_policy(n);
+        if let Some(m) = self.extent_claims.get_mut(&n) {
+            m.retain(|p, _| !tp.contains(p));
+            if m.is_empty() {
+                self.extent_claims.remove(&n);
             }
-            self.refresh_vacts(n);
-            if let Some(m) = self.vgroup_matches.get_mut(&n) {
-                m.retain(|(p, _)| !tp.contains(p));
-                if m.is_empty() {
-                    self.vgroup_matches.remove(&n);
-                }
+        }
+        self.refresh_extent(n);
+        if let Some(m) = self.vact_matches.get_mut(&n) {
+            m.retain(|(p, _)| !tp.contains(p));
+            if m.is_empty() {
+                self.vact_matches.remove(&n);
             }
-            if let Some(m) = self.guest_groups.get_mut(&n) {
-                m.retain(|p, _| !tp.contains(p));
-                if m.is_empty() {
-                    self.guest_groups.remove(&n);
-                }
+        }
+        if let Some(m) = self.guest_vacts.get_mut(&n) {
+            m.retain(|p, _| !tp.contains(p));
+            if m.is_empty() {
+                self.guest_vacts.remove(&n);
             }
-            self.note_structure_dirty(n);
-            for &p in &tp {
-                if let Some(pend) = self.pending.get_mut(p) {
-                    pend.remove(&n);
-                }
-                self.inflight.remove(&(p, n));
-                if let Some(tok) = self.drop_token((p, n)) {
-                    for (node, group, patch) in tok.facts {
-                        self.ops.push(FactOp::Retract {
-                            node,
-                            plugin: p,
-                            group,
-                            patch,
-                        });
-                    }
+        }
+        self.refresh_vacts(n);
+        if let Some(m) = self.vgroup_matches.get_mut(&n) {
+            m.retain(|(p, _)| !tp.contains(p));
+            if m.is_empty() {
+                self.vgroup_matches.remove(&n);
+            }
+        }
+        if let Some(m) = self.guest_groups.get_mut(&n) {
+            m.retain(|p, _| !tp.contains(p));
+            if m.is_empty() {
+                self.guest_groups.remove(&n);
+            }
+        }
+        self.note_structure_dirty(n);
+        for &p in tp {
+            if let Some(pend) = self.pending.get_mut(p) {
+                pend.remove(&n);
+            }
+            self.inflight.remove(&(p, n));
+            if let Some(tok) = self.drop_token((p, n)) {
+                for (node, group, patch) in tok.facts {
+                    self.ops.push(FactOp::Retract {
+                        node,
+                        plugin: p,
+                        group,
+                        patch,
+                    });
                 }
             }
         }
-        for n in left {
-            self.touch(n);
-            let Some(Some(row)) = self.rows.get(ix(n)).cloned() else {
-                continue;
-            };
-            if row.secret {
-                continue;
-            }
-            let mut matches = self.runner.watches(&row);
-            let mut vm = self.runner.vaction_matches(&row);
-            let mut gm = self.runner.vgroup_matches(&row);
-            if self.app_has_terminal {
-                matches.retain(|(p, _)| !self.is_third(*p));
-                vm.retain(|(p, _)| !self.is_third(*p));
-                gm.retain(|(p, _)| !self.is_third(*p));
-            }
-            if matches.is_empty() {
-                self.watched.remove(&n);
-            } else {
-                self.watched.insert(n, matches.clone());
-            }
-            if vm.is_empty() {
-                self.vact_matches.remove(&n);
-            } else {
-                self.vact_matches.insert(n, vm);
-            }
-            if gm.is_empty() {
-                self.vgroup_matches.remove(&n);
-            } else {
-                self.vgroup_matches.insert(n, gm);
-            }
-            if matches.is_empty() {
-                self.refresh_vacts(n);
-                self.refresh_policy(n);
-                continue;
-            }
-            if self.guest_groups.contains_key(&n) || self.vgroup_matches.contains_key(&n) {
-                self.note_structure_dirty(n);
-            }
+    }
+
+    /// `n` left the opaque set: watch it again for the plugins that see it.
+    fn opaque_leave(&mut self, n: u32) {
+        self.touch(n);
+        let Some(Some(row)) = self.rows.get(ix(n)).cloned() else {
+            return;
+        };
+        if row.secret {
+            return;
+        }
+        let mut matches = self.runner.watches(&row);
+        let mut vm = self.runner.vaction_matches(&row);
+        let mut gm = self.runner.vgroup_matches(&row);
+        if self.app_has_terminal {
+            matches.retain(|(p, _)| !self.is_third(*p));
+            vm.retain(|(p, _)| !self.is_third(*p));
+            gm.retain(|(p, _)| !self.is_third(*p));
+        }
+        if matches.is_empty() {
+            self.watched.remove(&n);
+        } else {
+            self.watched.insert(n, matches.clone());
+        }
+        if vm.is_empty() {
+            self.vact_matches.remove(&n);
+        } else {
+            self.vact_matches.insert(n, vm);
+        }
+        if gm.is_empty() {
+            self.vgroup_matches.remove(&n);
+        } else {
+            self.vgroup_matches.insert(n, gm);
+        }
+        if matches.is_empty() {
             self.refresh_vacts(n);
             self.refresh_policy(n);
-            for (p, w) in matches {
-                self.mark_dirty(p, n, w, cause::ATTACH);
-            }
+            return;
+        }
+        if self.guest_groups.contains_key(&n) || self.vgroup_matches.contains_key(&n) {
+            self.note_structure_dirty(n);
+        }
+        self.refresh_vacts(n);
+        self.refresh_policy(n);
+        for (p, w) in matches {
+            self.mark_dirty(p, n, w, cause::ATTACH);
         }
     }
 
@@ -2399,6 +2451,18 @@ impl PluginBridge {
         self.extent_claims.retain(|_, m| !m.is_empty());
         for n in ext_dirty {
             self.refresh_extent(n);
+        }
+        // SF-4: third-party input policies end with the terminal latch too (IP-I6): recompute
+        // every node that carried one or matched an input watch, plus the page root.
+        let mut policy_nodes: Vec<u32> = self.policies.keys().copied().collect();
+        policy_nodes.extend(self.in_watched.keys().copied());
+        if let Some(r) = self.root {
+            policy_nodes.push(r);
+        }
+        policy_nodes.sort_unstable();
+        policy_nodes.dedup();
+        for n in policy_nodes {
+            self.refresh_policy(n);
         }
         self.runner.cancel_third_parties();
     }

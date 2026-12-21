@@ -123,11 +123,15 @@ class HangPolicy:
         self.mode, self.ms, self.after = mode, int(ms), int(after)
         self.methods = set(methods) if methods else None
 
-    def applies(self, member):
+    def applies(self, member, args=()):
         if self.mode == "off":
             return False
-        if self.methods is not None and member not in self.methods:
-            return False
+        if self.methods is not None:
+            names = {member}
+            if member == "Get" and len(args) >= 2:
+                names.add("Get:%s" % args[1])
+            if not (names & self.methods):
+                return False
         if self.after > 0:
             self.after -= 1
             return False
@@ -917,7 +921,7 @@ def build_service_class(app):
             return
         if isinstance(result, tuple) is False:
             result = (result,)
-        if app.hang.applies(member):
+        if app.hang.applies(member, args):
             if app.hang.mode == "never":
                 app.stats["hung"] += 1
                 return

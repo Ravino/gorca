@@ -807,12 +807,13 @@ fn merge(old: &NodeSnapshot, new: &mut NodeSnapshot, old_stale: PropMask) {
         PropMask::CHILDREN,
         PropMask::DESCRIPTION,
     ];
+    let new_had_attrs = new.have().contains(PropMask::ATTRS);
     for f in EXTRA {
         if old.have().contains(f) && !new.have().contains(f) && !old_stale.intersects(f) {
             match f {
                 PropMask::VALUE => new.set_value(old.value().clone()),
                 PropMask::RELATIONS => new.set_relations(old.relations().clone()),
-                // The attributes live in the source record, which a reply carries for itself.
+                // The attribute-derived record fields are carried by merge_source_attrs below.
                 PropMask::ATTRS => {}
                 PropMask::BOUNDS => new.set_bounds(old.bounds()),
                 PropMask::PARENT => new.set_parent(old.parent()),
@@ -821,6 +822,65 @@ fn merge(old: &NodeSnapshot, new: &mut NodeSnapshot, old_stale: PropMask) {
             }
             new.set_have(new.have() | f);
         }
+    }
+    merge_source_attrs(old, new, old_stale, new_had_attrs);
+}
+
+/// Carry the attribute-derived pieces of the old source record into a partial reply's record
+/// (M3-3): a `LIGHT` reply does not carry `ATTRS` (`tag`, `class`, `aria-role`, the author role
+/// token) and may omit `AccessibleId`; preserving them keeps a row's `dom_id`/`class` and keeps
+/// an application `[[watch]] accessible-id` matched across refreshes. A field an event made
+/// stale (`old_stale`) is not carried over.
+fn merge_source_attrs(
+    old: &NodeSnapshot,
+    new: &mut NodeSnapshot,
+    old_stale: PropMask,
+    new_had_attrs: bool,
+) {
+    if old_stale.intersects(PropMask::ATTRS) {
+        return;
+    }
+    let Some(old_rec) = old.sem().rec.as_deref() else {
+        return;
+    };
+    let Some(new_rec) = new.sem().rec.as_deref() else {
+        return;
+    };
+    let mut rec = new_rec.clone();
+    let mut changed = false;
+    if !new_had_attrs {
+        if rec.tag.is_empty() && !old_rec.tag.is_empty() {
+            rec.tag = old_rec.tag;
+            changed = true;
+        }
+        if rec.class.is_none() && old_rec.class.is_some() {
+            rec.class.clone_from(&old_rec.class);
+            changed = true;
+        }
+        if rec.aria_role.is_none() && old_rec.aria_role.is_some() {
+            rec.aria_role.clone_from(&old_rec.aria_role);
+            changed = true;
+        }
+        // An author role token (`xml-roles`) is an attribute: a reply without `ATTRS` cannot
+        // re-decide it.
+        if old_rec.role_source != gorca_model::sem::RoleSource::Engine
+            && rec.role_source == gorca_model::sem::RoleSource::Engine
+        {
+            rec.sem.role = old_rec.sem.role;
+            rec.role_source = old_rec.role_source;
+            changed = true;
+        }
+    }
+    // `AccessibleId` is a property independent of `ATTRS`; keep a known id when this reply did
+    // not carry one (a timed-out or unsupported property must not detach a watch).
+    if rec.dom_id.is_none() && old_rec.dom_id.is_some() {
+        rec.dom_id.clone_from(&old_rec.dom_id);
+        changed = true;
+    }
+    if changed {
+        let mut sem = new.sem().clone();
+        sem.rec = Some(Arc::new(rec));
+        new.set_sem(sem);
     }
 }
 

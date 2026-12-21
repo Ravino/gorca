@@ -19,6 +19,9 @@ pub(crate) struct Echo {
     jobs: Arc<Mutex<u32>>,
     probe: Arc<Probe>,
     inputs: Vec<InputDecl>,
+    /// When set, the plugin watches rows whose `dom_id` equals this id (AP-8) instead of
+    /// class `watch`.
+    watch_dom_id: Option<Arc<str>>,
 }
 
 /// What the scopes of a test service saw (ADR-0031 G-8, G-9).
@@ -87,7 +90,13 @@ impl ScopeRunner for Echo {
         vec![self.inputs.clone()]
     }
     fn watches(&self, row: &Row) -> Vec<(usize, u16)> {
-        if row.class.as_deref() == Some("watch") {
+        if let Some(id) = &self.watch_dom_id {
+            if row.dom_id.as_deref() == Some(&**id) {
+                vec![(0, 1)]
+            } else {
+                Vec::new()
+            }
+        } else if row.class.as_deref() == Some("watch") {
             vec![(0, 1)]
         } else {
             Vec::new()
@@ -122,6 +131,7 @@ pub(crate) struct Svc {
     probe: Arc<Probe>,
     /// The `[[input]]` rows of the plugin the service opens (ADR-0032).
     inputs: Vec<InputDecl>,
+    watch_dom_id: Option<Arc<str>>,
 }
 
 /// `scheme://authority` of a URL, the stand-in for an origin in these tests.
@@ -158,6 +168,7 @@ impl PluginService for Svc {
             jobs: Arc::clone(&self.jobs),
             probe: Arc::clone(&self.probe),
             inputs: self.inputs.clone(),
+            watch_dom_id: self.watch_dom_id.clone(),
         }))
     }
     fn scope_holds(&self, open: &ScopeSpec, url: &str) -> bool {
@@ -199,6 +210,7 @@ pub(crate) fn svc_full(
             url_prefix: url_prefix.map(str::to_owned),
             probe: Arc::clone(&probe),
             inputs: Vec::new(),
+            watch_dom_id: None,
         }),
         jobs,
         probe,
@@ -216,5 +228,30 @@ pub(crate) fn svc_inputs(tier: PluginTier, inputs: Vec<InputDecl>) -> Arc<dyn Pl
         url_prefix: None,
         probe: Arc::new(Probe::default()),
         inputs,
+        watch_dom_id: None,
     })
+}
+
+/// A service whose T3 plugin watches rows by `dom_id` (AP-8 `accessible-id` selector).
+pub(crate) fn svc_accessible_id(
+    id: &str,
+    tier: PluginTier,
+) -> (Arc<dyn PluginService>, Arc<Mutex<u32>>, Arc<Probe>) {
+    let jobs = Arc::new(Mutex::new(0));
+    let probe = Arc::new(Probe::default());
+    (
+        Arc::new(Svc {
+            jobs: Arc::clone(&jobs),
+            gov: Arc::new(Governor::default()),
+            wants_url: false,
+            require_verified: false,
+            tier,
+            url_prefix: None,
+            probe: Arc::clone(&probe),
+            inputs: Vec::new(),
+            watch_dom_id: Some(Arc::from(id)),
+        }),
+        jobs,
+        probe,
+    )
 }

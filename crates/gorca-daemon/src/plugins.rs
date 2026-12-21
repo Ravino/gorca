@@ -1267,6 +1267,12 @@ impl PluginService for PluginRuntime {
     }
 
     fn declares_pass(&self, scope: &ScopeSpec) -> bool {
+        // SF-4: `[[input]]` / `[[pass-keys]]` are document-scope features (ADR-0032: the policy
+        // lives in the document mirror's NodeData). An application scope has no policy consumer,
+        // so an app-module plugin declaring them is inert here and must not arm the toggle.
+        if !scope.doc {
+            return false;
+        }
         let reg = self.registry();
         let scopes = self.system_scopes();
         reg.candidates(scope).into_iter().any(|e| {
@@ -1393,7 +1399,7 @@ impl PluginService for PluginRuntime {
             })
         });
         self.prewake.register(runner.prewake_handle(), sps.clone());
-        let mut scope = PluginScope::from_parts_sps(runner, plugins, wake, sps);
+        let mut scope = PluginScope::from_parts_sps(runner, plugins, wake, sps, scope.doc);
         scope.sched_log.clone_from(&self.sched_log);
         scope.writer_cpus = self
             .placement
@@ -1654,6 +1660,8 @@ struct PluginScope {
     writer_cpus: Option<Vec<usize>>,
     /// Holds the writer thread on `writer_cpus` from the start of a waited handoff to `turn_done`.
     pin: gorca_rt::topology::TurnPin,
+    /// True for a document scope (ADR-0032 `[[input]]` policy is document-only; SF-4).
+    doc: bool,
 }
 
 /// The fuel split of an interactive handoff (ADR-0026 section 2.4.2, progressive filling):
@@ -1690,7 +1698,8 @@ impl PluginScope {
         plugins: Vec<ScopePlugin>,
         wake: Arc<dyn Fn() + Send + Sync>,
     ) -> Self {
-        Self::from_parts_sps(runner, plugins, wake, None)
+        // Unit tests of the scheduler use the scope as a document scope unless they set it.
+        Self::from_parts_sps(runner, plugins, wake, None, true)
     }
 
     fn from_parts_sps(
@@ -1698,6 +1707,7 @@ impl PluginScope {
         plugins: Vec<ScopePlugin>,
         wake: Arc<dyn Fn() + Send + Sync>,
         sps: Option<Arc<Sps>>,
+        doc: bool,
     ) -> Self {
         let metas = plugins.iter().map(|p| p.meta.clone()).collect();
         Self {
@@ -1722,6 +1732,7 @@ impl PluginScope {
             pending_obs: Vec::new(),
             writer_cpus: None,
             pin: gorca_rt::topology::TurnPin::new(),
+            doc,
         }
     }
 
@@ -2797,6 +2808,11 @@ impl ScopeRunner for PluginScope {
     }
 
     fn inputs(&self) -> Vec<Vec<gorca_core::plugin_port::InputDecl>> {
+        if !self.doc {
+            // SF-4: `[[input]]` is a document-scope feature; an application scope carries no
+            // node policies (the app actor has no consumer for them).
+            return self.plugins.iter().map(|_| Vec::new()).collect();
+        }
         self.plugins
             .iter()
             .map(|p| p.entry.as_ref().map(|e| input_decls(e)).unwrap_or_default())
@@ -2887,7 +2903,7 @@ impl ScopeRunner for PluginScope {
 
     fn input_watches(&self, row: &Row) -> Vec<(usize, u16)> {
         let mut out = Vec::new();
-        if row.secret {
+        if row.secret || !self.doc {
             return out;
         }
         for (i, p) in self.plugins.iter().enumerate() {
@@ -3926,7 +3942,7 @@ mod tests {
             "delivered per plugin: {delivered:?}; late lags (us) max {:?}",
             lag_us.iter().max()
         );
-        // The gate needs a quiet host (CLAUDE.md: label the conditions, never delete a failing
+        // The gate needs a quiet host (local-project-instructions.md: label the conditions, never delete a failing
         // number). On a loaded one the wake latency of ten parked threads dominates, so only the
         // no-starvation properties below are asserted and the run is labelled.
         let load1: f64 = std::fs::read_to_string("/proc/loadavg")
@@ -4070,7 +4086,13 @@ mod tests {
             sched: Mutex::new(Scheduler::new(&labels, SchedParams::default())),
         });
         (
-            PluginScope::from_parts_sps(runner, plugins, Arc::new(|| {}), Some(Arc::clone(&sps))),
+            PluginScope::from_parts_sps(
+                runner,
+                plugins,
+                Arc::new(|| {}),
+                Some(Arc::clone(&sps)),
+                true,
+            ),
             sps,
         )
     }

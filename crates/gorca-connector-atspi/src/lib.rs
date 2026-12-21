@@ -55,7 +55,9 @@ mod toolkit;
 use events::{paths, router, session, subscription};
 
 pub use connector::{AtspiConnector, AtspiLabels, AtspiOptions, AtspiState};
-pub use decode::{role_from_raw, states_from_raw};
+pub use decode::{
+    RawNode as RawAtspiNode, role_from_raw, snapshot as snapshot_from_raw, states_from_raw,
+};
 pub use doc_source::AtspiDocSource;
 pub use enablement::{Enablement, StatusValues};
 pub use fetch::items::{
