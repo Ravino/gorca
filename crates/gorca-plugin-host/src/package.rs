@@ -19,7 +19,7 @@ use crate::layout::{
     COMPONENT_PATH, Content, LayoutError, MANIFEST_PATH, OwnerPolicy, PackageDigest, PackageFiles,
     RefuseCode, package_digest, read_package, read_package_with,
 };
-use crate::sysscope::IdSelector;
+use crate::sysscope::{IdSelector, SCOPES_PATH, SystemScopes};
 use crate::text::{Field, ascii_identity, attribution_conflict};
 use crate::trust::{PermError, Perms, TrustTier, effective_grants, parse_perm};
 use crate::urlmatch::UrlPattern;
@@ -157,6 +157,8 @@ pub enum World {
     AppModule,
     /// `site`.
     Site,
+    /// `data`: a K0 data-only package (no component, T2 only, ADR-0031 §2.11.4).
+    Data,
 }
 
 /// What the writer may do about a plugin on a focus change (manifest `[plugin] class`). A label
@@ -244,6 +246,8 @@ pub struct Manifest {
     pub offer_effects: Vec<StepKind>,
     /// `[permissions.keys] chords`: the chords a `keys` step may inject (ADR-0032 KS-1).
     pub key_chords: Vec<String>,
+    /// `[provides] system-scopes`: the file of `world = "data"` packages (ADR-0031 §2.11.4).
+    pub provides_system_scopes: Option<String>,
 }
 
 /// One `[[selector]]` row: the native matcher conditions of a manifest selector id.
@@ -536,10 +540,14 @@ pub struct Watch {
     pub class: Option<String>,
     /// Authored ARIA role (neutral attribute `aria-role`).
     pub aria_role: Option<String>,
+    /// Registry role name (`SemRole::name`, AP-8): the node's observed semantic role.
+    pub role: Option<String>,
+    /// AT-SPI `AccessibleId` (AP-8), additive to the web attribute keys.
+    pub accessible_id: Option<String>,
 }
 
 impl Watch {
-    /// True when the node's attributes satisfy every condition.
+    /// True when the node's attributes satisfy every condition (the web keys).
     #[must_use]
     pub fn matches(&self, tag: Option<&str>, class: Option<&str>, aria_role: Option<&str>) -> bool {
         self.tag.as_deref().is_none_or(|t| tag == Some(t))
@@ -551,6 +559,25 @@ impl Watch {
                 .aria_role
                 .as_deref()
                 .is_none_or(|r| aria_role == Some(r))
+    }
+
+    /// True when every condition matches, including the additive application keys `role` and
+    /// `accessible-id` (AP-8, manifest-version 2 additions).
+    #[must_use]
+    pub fn matches_ext(
+        &self,
+        tag: Option<&str>,
+        class: Option<&str>,
+        aria_role: Option<&str>,
+        role: Option<&str>,
+        accessible_id: Option<&str>,
+    ) -> bool {
+        self.matches(tag, class, aria_role)
+            && self.role.as_deref().is_none_or(|r| role == Some(r))
+            && self
+                .accessible_id
+                .as_deref()
+                .is_none_or(|a| accessible_id == Some(a))
     }
 }
 
@@ -619,6 +646,7 @@ impl PackageError {
                 "MV-4" => "mv-4",
                 "MV-5" => "mv-5",
                 "MV-6" => "mv-6",
+                "MV-9" => "system-identity",
                 _ => "mv",
             },
             Self::Perm(_) => "permission",
@@ -654,6 +682,13 @@ fn valid_id(id: &str) -> bool {
                     .bytes()
                     .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
         })
+}
+
+/// The plugin id rule (`[a-z0-9-]+(\.[a-z0-9-]+)+`, at most 64 bytes), exposed for the SDK
+/// scaffold and the CLI (QL-5).
+#[must_use]
+pub fn valid_plugin_id(id: &str) -> bool {
+    valid_id(id)
 }
 
 fn numeric(s: &str) -> bool {
@@ -712,6 +747,7 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, PackageError> {
             "selector",
             "vaction",
             "vgroup",
+            "provides",
         ],
         "the manifest",
     )?;
@@ -782,8 +818,35 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, PackageError> {
     let world = match get("world")? {
         "app-module" => World::AppModule,
         "site" => World::Site,
+        "data" => World::Data,
         w => return Err(mf(format!("unknown world `{w}`"))),
     };
+    let provides_system_scopes = match doc.get("provides") {
+        None => None,
+        Some(t) => {
+            let t = t
+                .as_table_like()
+                .ok_or_else(|| mf("[provides] is not a table"))?;
+            closed(t, &["system-scopes"], "[provides]")?;
+            let value = t
+                .get("system-scopes")
+                .and_then(Item::as_str)
+                .map(str::to_owned);
+            if t.len() != 1 || value.is_none() {
+                return Err(mf("[provides] needs a string `system-scopes`"));
+            }
+            value
+        }
+    };
+    if matches!(world, World::Data) {
+        if provides_system_scopes.as_deref() != Some(SCOPES_PATH) {
+            return Err(mf(
+                "world = \"data\" requires [provides] system-scopes = \"scopes.toml\"",
+            ));
+        }
+    } else if provides_system_scopes.is_some() {
+        return Err(mf("[provides] is only for world = \"data\""));
+    }
     let priority = match plugin.get("class") {
         None => Priority::Unlabelled,
         Some(c) => match c.as_str() {
@@ -864,6 +927,23 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, PackageError> {
             )));
         }
     }
+    if matches!(world, World::Data)
+        && (!declared.is_empty()
+            || !grants.is_empty()
+            || !apps.is_empty()
+            || !urls.is_empty()
+            || !watches.is_empty()
+            || !pass_keys.is_empty()
+            || !inputs.is_empty()
+            || !action_selectors.is_empty()
+            || !vaction_rows.is_empty()
+            || !vgroup_rows.is_empty()
+            || !perms.structure_roles.is_empty())
+    {
+        return Err(mf(
+            "a world = \"data\" package has no component, grants, match or UI rows",
+        ));
+    }
     Ok(Manifest {
         id: id.to_string(),
         name: name.to_string(),
@@ -891,6 +971,7 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, PackageError> {
         offer_kinds: perms.offer_kinds.clone(),
         offer_effects: perms.offer_effects.clone(),
         key_chords: perms.key_chords.clone(),
+        provides_system_scopes,
     })
 }
 
@@ -2069,7 +2150,11 @@ fn parse_watches(doc: &DocumentMut) -> Result<Vec<Watch>, PackageError> {
     }
     let mut out: Vec<Watch> = Vec::new();
     for t in tables {
-        closed(t, &["id", "tag", "class", "aria-role"], "[[watch]]")?;
+        closed(
+            t,
+            &["id", "tag", "class", "aria-role", "role", "accessible-id"],
+            "[[watch]]",
+        )?;
         let id = t
             .get("id")
             .and_then(Item::as_integer)
@@ -2089,14 +2174,29 @@ fn parse_watches(doc: &DocumentMut) -> Result<Vec<Watch>, PackageError> {
                     .ok_or_else(|| mf(format!("bad watch.{k}"))),
             }
         };
+        let role = opt("role")?;
+        if let Some(r) = &role
+            && gorca_model::sem::SemRole::from_name(r).is_none()
+        {
+            return Err(mf("watch.role is not a registry role name"));
+        }
         let w = Watch {
             id,
             tag: opt("tag")?,
             class: opt("class")?,
             aria_role: opt("aria-role")?,
+            role,
+            accessible_id: opt("accessible-id")?,
         };
-        if w.tag.is_none() && w.class.is_none() && w.aria_role.is_none() {
-            return Err(mf("a [[watch]] needs tag, class or aria-role"));
+        if w.tag.is_none()
+            && w.class.is_none()
+            && w.aria_role.is_none()
+            && w.role.is_none()
+            && w.accessible_id.is_none()
+        {
+            return Err(mf(
+                "a [[watch]] needs tag, class, aria-role, role or accessible-id",
+            ));
         }
         out.push(w);
     }
@@ -2133,6 +2233,9 @@ pub fn check_third_party(m: &Manifest) -> Result<(), PackageError> {
                 ));
             }
         }
+        World::Data => {
+            return Err(rule("MV-2", "world = \"data\" is first-party only"));
+        }
     }
     if m.declared.contains(Perms::POINTER) {
         return Err(rule(
@@ -2151,6 +2254,19 @@ pub fn check_third_party(m: &Manifest) -> Result<(), PackageError> {
     }
     check_attribution(Field::Name, &m.name)?;
     check_attribution(Field::Author, &m.author)
+}
+
+/// MV-9: a third-party `apps` entry may name no identity of any system process class and no
+/// interpreter (`system-identity`). Checked at check, trust and activation with the loaded
+/// system scopes data.
+pub fn check_mv9(m: &Manifest, scopes: &SystemScopes) -> Result<(), PackageError> {
+    if m.selectors.iter().any(|s| scopes.selector_is_system(s)) {
+        return Err(rule(
+            "MV-9",
+            "a third-party apps entry names a system scope or an interpreter",
+        ));
+    }
+    Ok(())
 }
 
 /// MV-6 on one display string: the ASCII fold and phonetic checks of [`crate::text`] against the
@@ -2316,8 +2432,28 @@ pub fn load_dir_traced(
     consented: Perms,
     pins: &[Pin],
 ) -> (Result<Package, PackageError>, Option<PackageDigest>) {
+    load_dir_traced_scoped(dir, source, user_trusted, consented, pins, None)
+}
+
+/// [`load_dir_traced`] with the loaded system scopes data for MV-9 (ADR-0031 §2.11.4).
+pub fn load_dir_traced_scoped(
+    dir: &Path,
+    source: Source,
+    user_trusted: bool,
+    consented: Perms,
+    pins: &[Pin],
+    scopes: Option<&SystemScopes>,
+) -> (Result<Package, PackageError>, Option<PackageDigest>) {
     let mut seen = None;
-    let r = load_inner(dir, source, user_trusted, consented, pins, &mut seen);
+    let r = load_inner(
+        dir,
+        source,
+        user_trusted,
+        consented,
+        pins,
+        scopes,
+        &mut seen,
+    );
     (r, seen)
 }
 
@@ -2331,6 +2467,7 @@ struct Validated {
 
 /// Validate the manifest and catalogs in `files` (the component is not looked at): parse,
 /// PK-1, classify, MV-3, and the third-party rules for a third-party tier.
+#[allow(clippy::too_many_arguments)]
 fn validate(
     dir: &Path,
     files: &PackageFiles,
@@ -2339,6 +2476,7 @@ fn validate(
     user_trusted: bool,
     consented: Perms,
     pins: &[Pin],
+    scopes: Option<&SystemScopes>,
 ) -> Result<Validated, PackageError> {
     let mtext = files
         .get(MANIFEST_PATH)
@@ -2364,6 +2502,52 @@ fn validate(
         }
     }
     let tier = classify(&manifest.id, digest, source, user_trusted, pins)?;
+    // K0 world = "data" (ADR-0031 PK layout / §2.11.4): no component, only a pinned T2 package,
+    // and scopes.toml is allowed for no other package.
+    let has_component = files.contains_key(COMPONENT_PATH);
+    let has_scopes = files.contains_key(SCOPES_PATH);
+    if matches!(manifest.world, World::Data) {
+        if has_component {
+            return Err(LayoutError {
+                code: RefuseCode::ExtraEntry,
+                entry: COMPONENT_PATH.into(),
+            }
+            .into());
+        }
+        if !has_scopes {
+            return Err(LayoutError {
+                code: RefuseCode::Missing,
+                entry: SCOPES_PATH.into(),
+            }
+            .into());
+        }
+        if tier != TrustTier::FirstParty {
+            return Err(rule(
+                "MV-2",
+                "world = \"data\" is reserved to a pinned first-party package",
+            ));
+        }
+        let text = files
+            .get(SCOPES_PATH)
+            .and_then(|b| std::str::from_utf8(b).ok())
+            .ok_or_else(|| mf("scopes.toml is not UTF-8"))?;
+        crate::sysscope::parse_scopes(text).map_err(|_| mf("scopes.toml is not valid"))?;
+    } else {
+        if !has_component {
+            return Err(LayoutError {
+                code: RefuseCode::Missing,
+                entry: COMPONENT_PATH.into(),
+            }
+            .into());
+        }
+        if has_scopes {
+            return Err(LayoutError {
+                code: RefuseCode::ExtraEntry,
+                entry: SCOPES_PATH.into(),
+            }
+            .into());
+        }
+    }
     check_reasons(
         &manifest,
         catalogs
@@ -2374,6 +2558,11 @@ fn validate(
     check_reason_text(&manifest, &catalogs)?;
     if tier.is_third_party() {
         check_third_party(&manifest)?;
+        if matches!(manifest.world, World::AppModule)
+            && let Some(scopes) = scopes
+        {
+            check_mv9(&manifest, scopes)?;
+        }
     }
     let grants = effective_grants(manifest.declared, tier, consented);
     Ok(Validated {
@@ -2390,15 +2579,29 @@ fn load_inner(
     user_trusted: bool,
     consented: Perms,
     pins: &[Pin],
+    scopes: Option<&SystemScopes>,
     seen: &mut Option<PackageDigest>,
 ) -> Result<Package, PackageError> {
     let mut files: PackageFiles = read_package(dir, owner_policy(source))?;
     let digest = package_digest(&files);
     *seen = Some(digest);
-    let v = validate(dir, &files, &digest, source, user_trusted, consented, pins)?;
-    let wasm = files
-        .remove(COMPONENT_PATH)
-        .ok_or_else(|| mf("missing plugin.wasm"))?;
+    let v = validate(
+        dir,
+        &files,
+        &digest,
+        source,
+        user_trusted,
+        consented,
+        pins,
+        scopes,
+    )?;
+    let wasm = if matches!(v.manifest.world, World::Data) {
+        Vec::new()
+    } else {
+        files
+            .remove(COMPONENT_PATH)
+            .ok_or_else(|| mf("missing plugin.wasm"))?
+    };
     let wasm_sha256: [u8; 32] = Sha256::digest(&wasm).into();
     Ok(Package {
         manifest: v.manifest,
@@ -2427,13 +2630,31 @@ pub struct Inspection {
 /// file, manifest and catalogs read, **the component not read**. The digest of such a read is not
 /// meaningful, so none is returned; activation reads everything again ([`load_dir`]).
 pub fn inspect_dir(dir: &Path) -> Result<Inspection, PackageError> {
+    inspect_dir_with(dir, None)
+}
+
+/// [`inspect_dir`] with the system scopes data for MV-9 (the CLI `check` / `trust` pass the
+/// loaded first-party data).
+pub fn inspect_dir_with(
+    dir: &Path,
+    scopes: Option<&SystemScopes>,
+) -> Result<Inspection, PackageError> {
     let files = read_package_with(dir, owner_policy(Source::User), Content::SkipComponent)?;
-    inspect_files(dir, &files)
+    inspect_files_with(dir, &files, scopes)
 }
 
 /// [`inspect_dir`] over files that were already read (every printed review is made from the same
 /// bytes that were digested). The component's bytes are not looked at.
 pub fn inspect_files(dir: &Path, files: &PackageFiles) -> Result<Inspection, PackageError> {
+    inspect_files_with(dir, files, None)
+}
+
+/// [`inspect_files`] with the system scopes data for MV-9.
+pub fn inspect_files_with(
+    dir: &Path,
+    files: &PackageFiles,
+    scopes: Option<&SystemScopes>,
+) -> Result<Inspection, PackageError> {
     let v = validate(
         dir,
         files,
@@ -2442,6 +2663,7 @@ pub fn inspect_files(dir: &Path, files: &PackageFiles) -> Result<Inspection, Pac
         false,
         Perms::empty(),
         &[],
+        scopes,
     )?;
     let manifest_sha256: [u8; 32] = Sha256::digest(
         files
@@ -3473,5 +3695,23 @@ mod tests {
              [permissions.contribute-facts]\ngroups = [\"name\"]\n",
         );
         assert!(parse_manifest(&no_grant).is_err());
+    }
+
+    /// AP-8: `[[watch]]` accepts the additive `role` and `accessible-id` keys and still needs
+    /// at least one of the five; an unknown role name is refused.
+    #[test]
+    fn watches_take_role_and_accessible_id() {
+        let m = parse_manifest(&(base() + "[[watch]]\nid = 1\nrole = \"terminal\"\n")).unwrap();
+        assert_eq!(m.watches[0].role.as_deref(), Some("terminal"));
+        assert!(m.watches[0].matches_ext(None, None, None, Some("terminal"), None));
+        assert!(!m.watches[0].matches_ext(None, None, None, Some("button"), None));
+        let m =
+            parse_manifest(&(base() + "[[watch]]\nid = 2\naccessible-id = \"send\"\n")).unwrap();
+        assert!(m.watches[0].matches_ext(None, None, None, Some("button"), Some("send")));
+        assert!(!m.watches[0].matches_ext(None, None, None, Some("button"), Some("other")));
+        assert!(
+            parse_manifest(&(base() + "[[watch]]\nid = 3\nrole = \"no-such-role\"\n")).is_err()
+        );
+        assert!(parse_manifest(&(base() + "[[watch]]\nid = 4\n")).is_err());
     }
 }

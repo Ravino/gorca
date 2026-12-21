@@ -254,6 +254,9 @@ async fn live_firefox_document_through_the_real_source_and_plugin() {
         verified: true,
         doc: true,
         generation: 0,
+        evidence: gorca_model::IdentityEvidence::Unknown,
+        same_uid: false,
+        has_terminal: false,
     };
     let runner = rt.open(&scope, Arc::new(|| {})).expect("scope");
     let mut b = PluginBridge::new(runner, rt.governor(), scope);

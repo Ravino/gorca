@@ -1172,6 +1172,9 @@ impl AppActor {
                                     verified: verified || info.verified_shell,
                                     doc: false,
                                     generation: 0,
+                                    evidence: (*info.evidence).clone(),
+                                    same_uid: info.same_uid,
+                                    has_terminal: false,
                                 },
                             );
                         }

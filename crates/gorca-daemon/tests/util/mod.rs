@@ -21,7 +21,8 @@ use std::time::{Duration, Instant};
 use gorca_core::plugin_port::{FactOp, PluginBridge, PluginService, Row, ScopeSpec, Tree};
 use gorca_daemon::plugins::PluginRuntime;
 use gorca_plugin_host::layout::PackageDigest;
-use gorca_plugin_host::package::{digest_dir, inspect_dir};
+use gorca_plugin_host::package::{digest_dir, inspect_dir, inspect_dir_with};
+use gorca_plugin_host::sysscope::load_scopes_dir;
 use gorca_plugin_host::trust_store::{self, TrustRecord};
 
 pub fn root() -> PathBuf {
@@ -165,7 +166,13 @@ pub fn install_fixture(x: &Xdg, id: &str, urls: &str) -> PathBuf {
 
 /// The trust record the CLI would write for the package in `dir` as it is now.
 pub fn record_for(dir: &Path, id: &str) -> TrustRecord {
-    let insp = inspect_dir(dir).expect("inspect");
+    let insp = match inspect_dir(dir) {
+        Ok(i) => i,
+        Err(_) => {
+            let scopes = load_scopes_dir(&dist().join("gorca.system-scopes")).ok();
+            inspect_dir_with(dir, scopes.as_ref()).expect("inspect")
+        }
+    };
     TrustRecord {
         id: id.to_owned(),
         digest: digest_dir(dir).expect("digest"),
@@ -197,6 +204,22 @@ pub fn scope(app: &str, url: &str, verified: bool) -> ScopeSpec {
         verified,
         doc: true,
         generation: 1,
+        evidence: if verified {
+            match app.strip_prefix("snap:") {
+                Some(n) => gorca_model::IdentityEvidence::Snap(n.into()),
+                None => match app.strip_prefix("flatpak:") {
+                    Some(i) => gorca_model::IdentityEvidence::Flatpak(i.into()),
+                    None => gorca_model::IdentityEvidence::Exe {
+                        name: app.into(),
+                        path: "".into(),
+                    },
+                },
+            }
+        } else {
+            gorca_model::IdentityEvidence::Unknown
+        },
+        same_uid: verified,
+        has_terminal: false,
     }
 }
 

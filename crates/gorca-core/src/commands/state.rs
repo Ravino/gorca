@@ -256,6 +256,9 @@ pub enum ControlMsg {
     /// A control request from `org.gorca.Control1` (ADR-0011 §2.1): settings/profile edits,
     /// save/revert/reload, voice preview. Answered through a bounded reply channel.
     Control(Box<ControlRequest>),
+    /// A notice from the plugin runtime (ADR-0031 §2.3.2): add-on found, changed, incompatible,
+    /// or the trust file unusable.
+    Plugin(PluginNotice),
 }
 
 /// A request from the Control1 boundary to the Reader. S-2 defines and sends it; S-3 implements
@@ -340,6 +343,30 @@ pub struct ControlWireDiag {
 pub enum DiagNotice {
     Saved(Arc<str>),
     Failed,
+}
+
+/// Notices of the local third-party add-ons (ADR-0031 §2.3.2). The `report.addon_*` fields
+/// silence them; silencing a notice never changes behaviour, and the unusable trust file notice
+/// is security text that is always spoken.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum PluginNotice {
+    /// The trust file failed its safety check: every third-party add-on is off (TR-2).
+    TrustFileUnusable,
+    /// A valid package was found with no trust record.
+    AddonFound {
+        /// The manifest display name (ASCII identity, MV-6).
+        name: Arc<str>,
+    },
+    /// A trusted package's bytes changed since it was trusted and it was stopped.
+    AddonChanged {
+        /// The manifest display name (ASCII identity, MV-6).
+        name: Arc<str>,
+    },
+    /// A trusted package's component does not link against this gorca.
+    AddonIncompatible {
+        /// The manifest display name (ASCII identity, MV-6).
+        name: Arc<str>,
+    },
 }
 
 /// Notices from supervisor state, spoken once after the startup settings load when their

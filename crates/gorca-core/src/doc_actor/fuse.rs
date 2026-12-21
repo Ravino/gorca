@@ -531,6 +531,9 @@ impl FuseStage {
             verified: pl.verified,
             doc: true,
             generation: pl.generation,
+            evidence: gorca_model::IdentityEvidence::Unknown,
+            same_uid: false,
+            has_terminal: false,
         };
         if pl.service.wants_url() && scope.url.is_none() {
             return;

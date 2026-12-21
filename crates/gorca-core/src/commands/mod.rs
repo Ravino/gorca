@@ -48,9 +48,10 @@ pub(crate) use state::CmdState;
 pub use state::{
     CapitalLevels, ConfigRequest, ControlMsg, ControlOp, ControlReply, ControlRequest,
     ControlWireDiag, DaemonRequest, DiagNotice, InputNotice, InputProfileOutcome,
-    InputProfileSaved, LoadCause, LoadedSettings, LocalTime, PrewarmEntries, PrewarmRequest,
-    ProfileFocus, ProfileSaveOutcome, ProfilesSaved, SaveInputProfile, SaveKind, SaveProfiles,
-    SaveResult, SettingsMsg, SpeechCtl, StartupNotice, SystemWallClock, VoiceLevels, WallClock,
+    InputProfileSaved, LoadCause, LoadedSettings, LocalTime, PluginNotice, PrewarmEntries,
+    PrewarmRequest, ProfileFocus, ProfileSaveOutcome, ProfilesSaved, SaveInputProfile, SaveKind,
+    SaveProfiles, SaveResult, SettingsMsg, SpeechCtl, StartupNotice, SystemWallClock, VoiceLevels,
+    WallClock,
 };
 pub use table::CoreCmd;
 

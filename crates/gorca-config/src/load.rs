@@ -119,6 +119,7 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
     migrate_3_to_4,
     migrate_4_to_5,
     migrate_5_to_6,
+    migrate_6_to_7,
 ];
 
 /// Schema 1 to 2 (ADR-0013 section 2.8): stamps the new schema; no key was renamed. New keys
@@ -151,6 +152,13 @@ fn migrate_4_to_5(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
 /// `security.sensitive_apps` keeps the shipped denylist default.
 fn migrate_5_to_6(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
     doc["schema"] = toml_edit::value(6i64);
+}
+
+/// Schema 6 to 7 (ADR-0031 12e): stamps the new schema; no key was renamed. New keys
+/// (`report.addon_found`, `report.addon_changed`, `report.addon_incompatible`) keep their
+/// defaults (on).
+fn migrate_6_to_7(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
+    doc["schema"] = toml_edit::value(7i64);
 }
 
 /// Run the chain on a saved document: returns the schema it was upgraded from, if it declared
@@ -1190,7 +1198,7 @@ mod tests {
 multi_press_ms=300\ndouble_tap_guard_ms=20\ninterrupt=\"never\"\nstop_speech_on_control=false\npause_speech_on_shift=false\n\
 [keymap]\nreplace_preset=true\n[speech]\nrate=10\npitch=11\nvolume=12\nrate_step=7\nvoice=\"x\"\nlanguage=\"ru\"\noutput_module=\"rhvoice\"\nbackend=\"ssip\"\npunctuation=\"all\"\ncaps=[\"word\"]\ncaps_pitch_change=10\nauto_switch=false\nvoices=[\"en=en-us\"]\ndictionaries=false\n\
 [echo]\ntyped_characters=false\ntyped_words=true\ncommand_keys=true\ninserted_text=false\n\
-[editing]\nannounce_clipboard=false\nboundary=[\"cue\",\"say\"]\nword=\"coarse\"\n[text]\nsay_all_moves_caret=false\ncaret_edge_ms=50\ncaret_late_ms=300\ntab_width=4\n[browse]\nsay_all_on_load=false\ndescription_pause=false\nhedge_inferred=true\naddon_input=false\nselection_model=\"native\"\n[report]\nclickable=false\naddon_keys=\"word\"\nposition=\"always\"\nlist_item_count=false\nindentation=\"both\"\nprogress=\"tone\"\nactions_hint=\"cue\"\nvirtual_buttons=false\ndestructive_warning=\"brief\"\nsynthetic_structure=true\nchooser_status=false\nchooser_timeout=false\nfind_wrap=false\nfind_count=false\nreview_follows=false\nreview_marks=false\n[review]\nfocus_follows=false\ncaret_follows=false\nsimple=false\nmouse_follows=true\n\
+[editing]\nannounce_clipboard=false\nboundary=[\"cue\",\"say\"]\nword=\"coarse\"\n[text]\nsay_all_moves_caret=false\ncaret_edge_ms=50\ncaret_late_ms=300\ntab_width=4\n[browse]\nsay_all_on_load=false\ndescription_pause=false\nhedge_inferred=true\naddon_input=false\nselection_model=\"native\"\n[report]\nclickable=false\naddon_keys=\"word\"\nposition=\"always\"\nlist_item_count=false\nindentation=\"both\"\nprogress=\"tone\"\nactions_hint=\"cue\"\nvirtual_buttons=false\ndestructive_warning=\"brief\"\nsynthetic_structure=true\nchooser_status=false\nchooser_timeout=false\nfind_wrap=false\nfind_count=false\nreview_follows=false\nreview_marks=false\naddon_found=false\naddon_changed=false\naddon_incompatible=false\n[review]\nfocus_follows=false\ncaret_follows=false\nsimple=false\nmouse_follows=true\n\
 [terminal]\nsettle_ms=40\nburst_lines=20\nprompt_markers=[\"> \"]\nprompt_regex=\"^x\"\nsecret_regex=\"y$\"\n[mouse]\nenabled=false\nitem_click=\"pointer\"\nif_covered=\"click\"\nannounce_move=false\n[plugins]\nscheduler=\"sps\"\nplacement=\"off\"\nidle_lease=\"off\"\nsynthetic=true\n[vactions]\nenabled=true\npointer=false\n[sounds]\nenabled=false\nmode=\"cue\"\nerror=\"both\"\nlock_keys=\"off\"\n[verbosity]\nlevel=\"brief\"\nconfirmations=\"brief\"\n[security]\nsensitive_apps=[\"custom*\"]\n";
         let l = load_text(text);
         assert!(l.diags.is_empty(), "{:?}", l.diags);
@@ -1263,6 +1271,9 @@ multi_press_ms=300\ndouble_tap_guard_ms=20\ninterrupt=\"never\"\nstop_speech_on_
         assert!(!l.settings.report.find_count && d.report.find_count);
         assert!(!l.settings.report.review_follows && d.report.review_follows);
         assert!(!l.settings.report.review_marks && d.report.review_marks);
+        assert!(!l.settings.report.addon_found && d.report.addon_found);
+        assert!(!l.settings.report.addon_changed && d.report.addon_changed);
+        assert!(!l.settings.report.addon_incompatible && d.report.addon_incompatible);
         assert_eq!(
             l.settings.browse.selection_model,
             crate::SelectionModel::Native
@@ -1277,7 +1288,7 @@ multi_press_ms=300\ndouble_tap_guard_ms=20\ninterrupt=\"never\"\nstop_speech_on_
         assert_eq!(l.settings.sounds.error, crate::SoundMode::Both);
         assert_eq!(l.settings.sounds.lock_keys, crate::SoundMode::Off);
         assert_eq!(l.settings.security.sensitive_apps, ["custom*"]);
-        assert_eq!(SETTINGS.len(), 91);
+        assert_eq!(SETTINGS.len(), 94);
         let l = load_text("[extensions]\ndisabled = [\"demo\"]\n");
         assert_eq!(l.settings.extensions.disabled, ["demo"]);
     }

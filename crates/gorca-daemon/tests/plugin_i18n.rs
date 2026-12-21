@@ -65,6 +65,9 @@ fn names_for(unread: &str) -> Vec<String> {
         verified: true,
         doc: true,
         generation: 0,
+        evidence: gorca_model::IdentityEvidence::Unknown,
+        same_uid: false,
+        has_terminal: false,
     };
     let runner = rt.open(&scope, Arc::new(|| {})).expect("scope");
     let mut b = PluginBridge::new(runner, rt.governor(), scope);

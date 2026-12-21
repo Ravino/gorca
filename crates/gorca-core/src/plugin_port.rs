@@ -34,6 +34,7 @@ use gorca_fact_api::{
     all_semantic_groups,
 };
 use gorca_fuse::{Ivm, NodeIdx, PatchSource, Quirks, Val, Write};
+use gorca_model::IdentityEvidence;
 use gorca_model::fact::{
     Basis, Confidence, Fact, FactValue as ModelFactValue, SourceId, SrcSeq, Subject,
 };
@@ -95,6 +96,7 @@ pub mod cause {
 // ------------------------------------------------------------------------------------------
 
 /// What a plugin scope is (one application, one document of it).
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ScopeSpec {
     /// The core's application identity.
@@ -113,6 +115,13 @@ pub struct ScopeSpec {
     /// any plugin, and a job, read or fact of another generation is refused. 0 for an
     /// application scope.
     pub generation: u64,
+    /// Verified identity evidence of the application peer (ADR-0031 §2.11.1); `Unknown` when
+    /// unverified (fail closed).
+    pub evidence: IdentityEvidence,
+    /// The peer's uid equals gorca's (SS-0 uid rule; false fails closed).
+    pub same_uid: bool,
+    /// The scope contains a terminal node (SS-5 deferred: third-party plugins stay off it).
+    pub has_terminal: bool,
 }
 
 /// The S0 projection of one node a plugin may read.
@@ -158,7 +167,7 @@ impl Row {
             "tag" => self.tag.as_deref(),
             "class" => self.class.as_deref(),
             "aria-role" => self.aria_role.as_deref(),
-            "id" => self.dom_id.as_deref(),
+            "id" | "accessible-id" => self.dom_id.as_deref(),
             _ => None,
         }
     }
@@ -872,6 +881,9 @@ pub struct PluginBridge {
     /// Container declarations the writer refused by an SN-6 bound (merged into
     /// [`BridgeStats::structure_limit`] on read).
     writer_structure_limit: AtomicU64,
+    /// An application scope saw a terminal node: no third-party job runs on it (SS-5 deferred,
+    /// AP-3; fail closed).
+    app_has_terminal: bool,
 }
 
 impl std::fmt::Debug for PluginBridge {
@@ -920,6 +932,7 @@ impl PluginBridge {
             .iter()
             .map(|m| m.tier != PluginTier::FirstParty)
             .collect();
+        let app_has_terminal = scope.has_terminal && !scope.doc;
         Self {
             runner,
             gov,
@@ -967,6 +980,7 @@ impl PluginBridge {
             structure_dirty: Vec::new(),
             structure_enabled: true,
             writer_structure_limit: AtomicU64::new(0),
+            app_has_terminal,
         }
     }
 
@@ -2024,12 +2038,27 @@ impl PluginBridge {
     /// are re-derived) and matches the `[[watch]]` selectors.
     pub fn upsert(&mut self, node: u32, row: Row) -> bool {
         self.grow(node);
-        if self.rows[ix(node)].as_ref() == Some(&row) {
+        let old = self.rows[ix(node)].clone();
+        if old.as_ref() == Some(&row) {
             return false;
         }
+        // AP-2: a text-only change never triggers a third-party derive.
+        let text_only = old.as_ref().is_some_and(|o| {
+            let mut a = o.clone();
+            let mut b = row.clone();
+            a.text = None;
+            b.text = None;
+            a == b && o.text != row.text
+        });
         // A secret node (a password) is never watched and never derived (AC-1, SS-3): a re-derive
         // on every keystroke would tell a plugin the length and rhythm of what is typed.
         let secret = row.secret;
+        // A terminal node in an application scope ends every third-party plugin for the scope
+        // (SS-5 is deferred, 12h; AP-3; fail closed).
+        if !self.scope.doc && !self.app_has_terminal && row.role == SemRole::Terminal.code() {
+            self.app_has_terminal = true;
+            self.end_third_parties();
+        }
         let mut matches = if secret {
             Vec::new()
         } else {
@@ -2045,13 +2074,13 @@ impl PluginBridge {
         } else {
             self.runner.vgroup_matches(&row)
         };
-        if self.opaque.contains(&node) {
+        if self.opaque.contains(&node) || self.app_has_terminal {
             matches.retain(|(p, _)| !self.third_party.get(*p).copied().unwrap_or(true));
             vmatches.retain(|(p, _)| !self.third_party.get(*p).copied().unwrap_or(true));
             gmatches.retain(|(p, _)| !self.third_party.get(*p).copied().unwrap_or(true));
         }
         self.rows[ix(node)] = Some(row);
-        self.touch(node);
+        self.touch_with(node, !text_only);
         if secret {
             self.forget_target(node);
         }
@@ -2061,6 +2090,12 @@ impl PluginBridge {
             self.watched.insert(node, matches.clone());
             let first = !self.live.keys().any(|(_, t)| *t == node);
             for (p, w) in matches {
+                if text_only && self.third_party.get(p).copied().unwrap_or(true) {
+                    continue;
+                }
+                if self.app_has_terminal && self.third_party.get(p).copied().unwrap_or(true) {
+                    continue;
+                }
                 self.mark_dirty(
                     p,
                     node,
@@ -2242,6 +2277,12 @@ impl PluginBridge {
     /// The structure below or above `node` changed (children list, parent): same effect on the
     /// tokens that read `node` as a change of its row.
     pub fn touch(&mut self, node: u32) {
+        self.touch_with(node, true);
+    }
+
+    /// Mark a node changed; `allow_third` is false for an AP-2 text-only change, which never
+    /// re-derives or retracts a third party's tokens.
+    fn touch_with(&mut self, node: u32, allow_third: bool) {
         self.grow(node);
         self.stamp[ix(node)] = self.t;
         self.scope_stamp = self.t;
@@ -2257,7 +2298,55 @@ impl PluginBridge {
         hit.sort_unstable();
         hit.dedup();
         for key in hit {
+            if !allow_third && self.third_party.get(key.0).copied().unwrap_or(true) {
+                continue;
+            }
             self.invalidate(key);
+        }
+    }
+
+    /// Stop every third party in this scope (terminal node seen; SS-5 deferred): pending jobs
+    /// dropped, watches ended, live facts retracted. First-party plugins are unaffected.
+    fn end_third_parties(&mut self) {
+        let third: Vec<usize> = (0..self.third_party.len())
+            .filter(|p| self.third_party[*p])
+            .collect();
+        if third.is_empty() {
+            return;
+        }
+        let is_third = |p: usize| third.contains(&p);
+        for p in &third {
+            if let Some(pend) = self.pending.get_mut(*p) {
+                pend.clear();
+            }
+        }
+        let keys: Vec<(usize, u32)> = self
+            .live
+            .keys()
+            .filter(|(p, _)| is_third(*p))
+            .copied()
+            .collect();
+        for key in keys {
+            if let Some(tok) = self.drop_token(key) {
+                for (node, group, patch) in tok.facts {
+                    self.ops.push(FactOp::Retract {
+                        node,
+                        plugin: key.0,
+                        group,
+                        patch,
+                    });
+                }
+            }
+        }
+        self.inflight.retain(|(p, _), _| !is_third(*p));
+        for w in self.watched.values_mut() {
+            w.retain(|(p, _)| !is_third(*p));
+        }
+        for m in self.vact_matches.values_mut() {
+            m.retain(|(p, _)| !is_third(*p));
+        }
+        for m in self.vgroup_matches.values_mut() {
+            m.retain(|(p, _)| !is_third(*p));
         }
     }
 

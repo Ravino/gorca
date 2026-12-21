@@ -12,7 +12,8 @@
 use std::path::{Path, PathBuf};
 
 use crate::layout::PackageDigest;
-use crate::package::{Inspection, PackageError, inspect_dir};
+use crate::package::{Inspection, PackageError, inspect_dir_with};
+use crate::sysscope::SystemScopes;
 use crate::trust_store::{TrustFile, TrustRecord};
 
 /// Most directories one scan looks at.
@@ -133,9 +134,11 @@ pub fn derive(i: &Inputs<'_>) -> LocalState {
         return LocalState::Quarantined;
     }
     match i.activation {
+        // Application scopes are supported (12g): not awaiting anything; the manifest passed
+        // MV-9 during inspection. The field stays for the table's shape.
         Activation::NotTried => LocalState::Trusted {
             digest: rec.digest,
-            awaiting_app_scopes: insp.manifest.world == crate::package::World::AppModule,
+            awaiting_app_scopes: false,
         },
         Activation::Verified => LocalState::Active { digest: rec.digest },
         Activation::DigestDiffers => LocalState::Changed {
@@ -161,6 +164,12 @@ pub struct Found {
 /// directory like any other and fails its inspection. Sorted by name.
 #[must_use]
 pub fn scan(root: &Path) -> Vec<Found> {
+    scan_with(root, None)
+}
+
+/// [`scan`] with the loaded system scopes data for MV-9 on application packages.
+#[must_use]
+pub fn scan_with(root: &Path, scopes: Option<&SystemScopes>) -> Vec<Found> {
     let Ok(rd) = std::fs::read_dir(root) else {
         return Vec::new();
     };
@@ -180,7 +189,7 @@ pub fn scan(root: &Path) -> Vec<Found> {
     names
         .into_iter()
         .map(|(name, dir)| Found {
-            inspection: inspect_dir(&dir),
+            inspection: inspect_dir_with(&dir, scopes),
             dir,
             name,
         })
@@ -318,7 +327,7 @@ mod tests {
             st,
             LocalState::Trusted {
                 digest: PackageDigest([9; 32]),
-                awaiting_app_scopes: true
+                awaiting_app_scopes: false
             }
         );
         assert!(!st.runs());

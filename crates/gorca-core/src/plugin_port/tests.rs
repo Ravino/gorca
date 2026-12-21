@@ -2297,3 +2297,80 @@ fn safe_mode_refuses_plugin_sources_and_scoped_names_stay_ordered() {
     assert!(engine.source_directory().is_empty());
     assert!(engine.health().is_empty());
 }
+
+/// AP-2: a text-only change never triggers a third-party derive; an attribute change does.
+#[test]
+fn ap2_a_text_only_change_does_not_trigger_a_third_party() {
+    let (mut b, _sh) = bridge(&[PluginTier::TrustedThirdParty]);
+    b.upsert(0, row("root", ""));
+    let mut r = row("Alice", "watch");
+    r.text = Some(Arc::from("a"));
+    b.upsert(1, r.clone());
+    assert_eq!(b.pending_len(), 1, "attach triggers");
+    b.background(&tree());
+    assert_eq!(b.pending_len(), 0);
+    r.text = Some(Arc::from("b"));
+    b.upsert(1, r.clone());
+    assert_eq!(
+        b.pending_len(),
+        0,
+        "text-only change never triggers a third party"
+    );
+    r.class = Some(Arc::from("watch changed"));
+    b.upsert(1, r);
+    assert_eq!(b.pending_len(), 1, "an attribute change triggers");
+    // A first party still sees text changes on its live tokens (the old behaviour).
+    let (mut f, _) = bridge(&[PluginTier::FirstParty]);
+    f.upsert(0, row("root", ""));
+    let mut r = row("Alice", "watch");
+    r.text = Some(Arc::from("a"));
+    f.upsert(1, r.clone());
+    f.background(&tree());
+    r.text = Some(Arc::from("b"));
+    f.upsert(1, r);
+    assert_eq!(f.pending_len(), 1);
+}
+
+/// AP-3 / 12g: an application scope that contains a terminal node runs no third-party plugin.
+#[test]
+fn ap3_a_terminal_node_ends_third_parties_in_the_scope() {
+    let (mut b, sh) = bridge(&[PluginTier::FirstParty, PluginTier::TrustedThirdParty]);
+    b.upsert(0, row("root", ""));
+    let mut term = row("Terminal", "watch");
+    term.role = SemRole::Terminal.code();
+    b.upsert(1, term);
+    assert_eq!(b.pending_len(), 1, "only the first party is dirty");
+    b.background(&tree());
+    let jobs = sh.lock().unwrap().jobs.clone();
+    assert_eq!(jobs.len(), 1);
+    assert_eq!(
+        jobs[0].1.plugin, 0,
+        "no third-party job on a terminal scope"
+    );
+    // A terminal row arriving after a third party had a live token ends it.
+    let (mut b, sh) = bridge(&[PluginTier::TrustedThirdParty]);
+    b.upsert(0, row("root", ""));
+    b.upsert(1, row("Alice", "watch"));
+    b.background(&tree());
+    let (_, job) = sh.lock().unwrap().jobs[0].clone();
+    sh.lock()
+        .unwrap()
+        .replies
+        .push(done(0, job.t, 1, vec![name_effect(1, "x", true)], vec![1]));
+    assert!(b.drain());
+    assert_eq!(b.live_len(), 1);
+    let mut term = row("Terminal", "watch");
+    term.role = SemRole::Terminal.code();
+    b.upsert(2, term);
+    let ops = b.take_ops();
+    assert!(
+        ops.iter().any(|o| matches!(o, FactOp::Retract { .. })),
+        "live third-party facts are retracted: {ops:?}"
+    );
+    b.background(&tree());
+    assert_eq!(
+        sh.lock().unwrap().jobs.len(),
+        1,
+        "no further third-party job"
+    );
+}

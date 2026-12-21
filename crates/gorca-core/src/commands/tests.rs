@@ -1694,6 +1694,58 @@ fn startup_restart_notice_respects_report_restart() {
     assert!(spoken(&fx).is_empty());
 }
 
+/// G-16 (ADR-0031 §2.3.2): each `report.addon_*` field silences its notice; the unusable trust
+/// file notice is security text and always speaks.
+#[test]
+fn addon_notices_respect_their_report_fields() {
+    let name: std::sync::Arc<str> = "Helpdesk".into();
+    for (key, notice, text) in [
+        (
+            "addon_found",
+            PluginNotice::AddonFound { name: name.clone() },
+            "New add-on Helpdesk found, not trusted. Use gorca plugin trust to enable it.",
+        ),
+        (
+            "addon_changed",
+            PluginNotice::AddonChanged { name: name.clone() },
+            "Add-on Helpdesk changed since you trusted it and was stopped.",
+        ),
+        (
+            "addon_incompatible",
+            PluginNotice::AddonIncompatible { name: name.clone() },
+            "Add-on Helpdesk needs a rebuild for this gorca version.",
+        ),
+    ] {
+        let mut f = fixture();
+        let fx = f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+            "",
+            LoadCause::Startup,
+        ))));
+        drop(fx);
+        let fx = f.control(ControlMsg::Plugin(notice.clone()));
+        assert_eq!(spoken(&fx), [text], "{key} on by default");
+        let mut f = fixture();
+        let fx = f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+            &format!("[report]\n{key} = false\n"),
+            LoadCause::Startup,
+        ))));
+        drop(fx);
+        let fx = f.control(ControlMsg::Plugin(notice));
+        assert!(spoken(&fx).is_empty(), "{key} off is silent");
+    }
+    let mut f = fixture();
+    let fx = f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+        "[report]\naddon_found = false\naddon_changed = false\naddon_incompatible = false\n",
+        LoadCause::Startup,
+    ))));
+    drop(fx);
+    let fx = f.control(ControlMsg::Plugin(PluginNotice::TrustFileUnusable));
+    assert_eq!(
+        spoken(&fx),
+        ["The add-on trust file is unusable; third-party add-ons are off."]
+    );
+}
+
 #[test]
 fn startup_safe_mode_notice_respects_report_safe_mode() {
     let mut f = fixture_with_notices(vec![StartupNotice::SafeMode]);

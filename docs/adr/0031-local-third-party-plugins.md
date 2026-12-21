@@ -455,9 +455,9 @@ knob for any tier but T2 and T3-dev (a trusted manifest is the only scope source
 | **12a** | PD-1 digest, closed layout PK-1..PK-5, manifest v2 + MV-1..MV-7 validator, `pins.txt` v2, telegram-web migrated, catalogs from verified bytes (implemented, branch `worktree-agent-a1ab6774c1849fb21`, in review) | G-1, G-2, G-3; first-party e2e unchanged |
 | **12b** (implemented, branch `m18a-12bc`; SC-3 as the fail-closed variant: every nested document is opaque to a third party, the per-frame origin read is not done; activation is eager at scan, off the key path, lazy activation is 12e) | `trust_store` reader/writer, `LocalState` machine, daemon loads `Active` T3 site packages, inotify, SC-1..SC-4, SC-6..SC-8, SY-1 classifier v0, LT-2 fresh instance, LG rules, §2.9 deletions. **Types for both scope kinds** (§2.11.7): `IdSelector`, `ScopeKey::{Document, App}`, `Boundary`, `classify -> Ordinary \| System \| Unknown`, the identity index, `awaiting-app-scopes` | G-4..G-11, G-14 |
 | **12c** (implemented, branch `m18a-12bc`) | `gorca plugin` CLI: list, info, install, trust, untrust, enable, disable, remove, check, digest | G-12, G-13 |
-| **12d** | SDK (AU-1..AU-4), `new`, `build`, developer guide, fixture plugin built from outside the workspace | G-15 |
-| **12e** | `report.addon_*` notices, RS-1 residency share, `CacheDirectory=gorca` | G-16, G-17 |
-| **12f** | K0 `world = "data"` for T2, the `gorca.system-scopes` package (`scopes.toml`, §2.11.4), core `sysscope` mechanism for SS-0..SS-4 (process classes, uid rule, fail closed) | G-18..G-20 |
+| **12d** (implemented) | SDK (AU-1..AU-4), `new`, `build`, developer guide, fixture plugin built from outside the workspace | G-15 |
+| **12e** (implemented: notices and RS-1 plan; startup adoption remains per scope) | `report.addon_*` notices, RS-1 residency share, `CacheDirectory=gorca` | G-16, G-17 |
+| **12f** (implemented) | K0 `world = "data"` for T2, the `gorca.system-scopes` package (`scopes.toml`, §2.11.4), core `sysscope` mechanism for SS-0..SS-4 (process classes, uid rule, fail closed) | G-18..G-20 |
 | **12g** | identity evidence (§2.11.1: `exe:` paths, desktop attestation, interpreters, flatpak proxy peers), application scopes AS-1..AS-5 with `Boundary::{Peer, Document}` (absorbs SC-5), `[[watch]] role / accessible-id`, AP-1..AP-8; T3 app plugins activate on `Ordinary` application scopes **without a terminal node** | G-21..G-25 |
 | **12h** | SS-5 credential entry in terminals (no-echo signal + foreground-program signal, identity helper `FG` request); T3 app plugins then also activate on scopes that contain a terminal node | G-26..G-28 |
 
@@ -474,10 +474,10 @@ node with role `terminal` classifies `Unknown` for T3 (fail closed), so 12g neve
 | 12a | Done | PD-1 digest, closed layout, manifest v2 + MV-1..MV-7, pins v2, telegram-web migrated, catalogs from verified bytes |
 | 12b | Done | Trust store, `LocalState`, hot reload (inotify), host-side origin generation binding, fail-closed opaque frames (SC-3 fail-closed variant), fresh instance per call; types for both scope kinds |
 | 12c | Done | `gorca plugin` CLI (list, info, install, trust, untrust, enable, disable, remove, check, digest) |
-| 12d | Open | SDK, `new`, `build`, developer guide, fixture plugin outside the workspace |
-| 12e | Open | `report.addon_*` notices, RS-1 residency share, `CacheDirectory=gorca` |
-| 12f | Open | `world = "data"` for T2, `gorca.system-scopes` package, core `sysscope` mechanism SS-0..SS-4 |
-| 12g | Open | Identity evidence, application scopes AS-1..AS-5, `Boundary::{Peer, Document}`, AP-1..AP-8 |
+| 12d | Done | SDK, `new`, `build`, developer guide, fixture plugin outside the workspace |
+| 12e | Done | `report.addon_*` notices, RS-1 residency share/plan, `CacheDirectory=gorca` |
+| 12f | Done | `world = "data"` for T2, `gorca.system-scopes` package, core `sysscope` mechanism SS-0..SS-4 |
+| 12g | Done (limits noted) | Identity evidence, application scopes AS-1..AS-5, `Boundary::{Peer, Document}`, AP-1..AP-8; helper canonical path/desktop wire and per-peer boundary enforcement pass-through noted in the block report |
 | 12h | Deferred | SS-5 credential entry in terminals; the owner parked terminal password handling on 2026-10-27 and third-party plugins stay off terminal apps until a new design (`docs/design-compare/terminal-secrets/`) |
 
 **Gates (CI, no network, temp `XDG_DATA_HOME`/`XDG_CONFIG_HOME`/`XDG_CACHE_HOME` per test):** the fixture is a

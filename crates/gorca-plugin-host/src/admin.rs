@@ -24,7 +24,10 @@ use crate::layout::{
     MAX_DOC_BYTES, MAX_MANIFEST_BYTES, OwnerPolicy, PackageDigest, package_digest, read_package,
 };
 use crate::local::{self, Activation, Inputs, LocalState};
-use crate::package::{Inspection, Manifest, World, inspect_dir, inspect_files, parse_manifest};
+use crate::package::{
+    Inspection, Manifest, World, inspect_dir_with, inspect_files_with, parse_manifest,
+};
+use crate::sysscope::{SYSTEM_SCOPES_ID, SystemScopes, load_scopes_dir};
 use crate::trust::Perms;
 use crate::trust_store::{self, TRUST_FILE, TrustFile, TrustRecord};
 
@@ -117,6 +120,31 @@ pub enum Cmd {
     Check(String),
     /// `digest <dir>`.
     Digest(PathBuf),
+    /// `sdk --out DIR`: write the SDK the binary was built against (AU-1).
+    Sdk {
+        /// Where the SDK files go.
+        out: PathBuf,
+    },
+    /// `new <id> (--site PATTERN | --app SELECTOR) [--out DIR]`: scaffold a project (AU-2).
+    New {
+        /// The plugin id.
+        id: String,
+        /// Site world: one exact-host URL pattern.
+        site: Option<String>,
+        /// Application world: one identity selector.
+        app: Option<String>,
+        /// Project directory (default: `./<id>`).
+        out: Option<PathBuf>,
+    },
+    /// `build [DIR] [--install] [--trust]`: build, assemble and check (AU-3).
+    Build {
+        /// The project directory (default: the current one).
+        dir: Option<PathBuf>,
+        /// Install the built package into the user's plugins directory.
+        install: bool,
+        /// Trust the installed package (needs `install`).
+        trust: bool,
+    },
 }
 
 /// Run one command. Returns whether it succeeded (the exit status).
@@ -137,6 +165,18 @@ pub fn run(cmd: &Cmd, env: &Env, input: &mut dyn BufRead, out: &mut dyn Write) -
         Cmd::Remove(id) => remove(env, id, out),
         Cmd::Check(t) => check(env, t, out),
         Cmd::Digest(d) => digest(d, out),
+        Cmd::Sdk { out: dir } => sdk_cmd(dir, out),
+        Cmd::New {
+            id,
+            site,
+            app,
+            out: dir,
+        } => new_cmd(id, site.as_deref(), app.as_deref(), dir.as_deref(), out),
+        Cmd::Build {
+            dir,
+            install: do_install,
+            trust: do_trust,
+        } => build_cmd(env, dir.as_deref(), *do_install, *do_trust, input, out),
     };
     match r {
         Ok(()) => true,
@@ -200,7 +240,7 @@ struct Known {
 }
 
 fn known(env: &Env, trust: &TrustFile) -> Vec<Known> {
-    local::scan(&env.user_dir)
+    local::scan_with(&env.user_dir, sys_scopes(env).as_ref())
         .into_iter()
         .map(|f| {
             let record = trust.record(&f.name);
@@ -257,6 +297,7 @@ fn world_name(w: World) -> &'static str {
     match w {
         World::Site => "site",
         World::AppModule => "app-module",
+        World::Data => "data",
     }
 }
 
@@ -411,7 +452,7 @@ fn first_party(env: &Env) -> Vec<(String, String, String)> {
         .filter_map(|e| {
             let text = fs::read_to_string(e.path().join(MANIFEST_PATH)).ok()?;
             let m = parse_manifest(&text).ok()?;
-            Some((m.id, m.name, m.version))
+            (!matches!(m.world, World::Data)).then_some((m.id, m.name, m.version))
         })
         .collect();
     v.sort();
@@ -419,6 +460,12 @@ fn first_party(env: &Env) -> Vec<(String, String, String)> {
 }
 
 // ---- review ---------------------------------------------------------------------------------
+
+/// The loaded system scopes data of the first-party directory, for MV-9 at check, trust and the
+/// local state list. `None`: application packages fail closed.
+fn sys_scopes(env: &Env) -> Option<SystemScopes> {
+    load_scopes_dir(&env.first_party_dir.join(SYSTEM_SCOPES_ID)).ok()
+}
 
 /// The English text of a catalog key, through the same parser and template as the daemon.
 fn catalog_text(catalogs: &[(String, String)], key: &str) -> Option<String> {
@@ -479,6 +526,12 @@ fn review_text(
             );
             for a in &m.apps {
                 t.push_str(&format!("    {}\n", san(a)));
+            }
+        }
+        World::Data => {
+            t.push_str("  data-only package (no component):\n");
+            if let Some(path) = &m.provides_system_scopes {
+                t.push_str(&format!("    system-scopes = {}\n", san(path)));
             }
         }
     }
@@ -629,7 +682,8 @@ fn info(env: &Env, target: &str, out: &mut dyn Write) -> R {
         let e = crate::package::PackageError::from(e);
         refusal(&e)
     })?;
-    let insp = inspect_files(&dir, &files).map_err(|e| refusal(&e))?;
+    let insp =
+        inspect_files_with(&dir, &files, sys_scopes(env).as_ref()).map_err(|e| refusal(&e))?;
     let digest = package_digest(&files);
     let trust = trust_store::read(&env.trust_file);
     let record = trust.record(&insp.manifest.id);
@@ -661,7 +715,8 @@ fn check(env: &Env, target: &str, out: &mut dyn Write) -> R {
         let e = crate::package::PackageError::from(e);
         refusal(&e)
     })?;
-    let insp = inspect_files(&dir, &files).map_err(|e| refusal(&e))?;
+    let insp =
+        inspect_files_with(&dir, &files, sys_scopes(env).as_ref()).map_err(|e| refusal(&e))?;
     let digest = package_digest(&files);
     w(
         out,
@@ -840,7 +895,7 @@ fn install(env: &Env, src: &Path, out: &mut dyn Write) -> R {
             }
             write_mode(&staged.join(name), bytes, 0o644)?;
         }
-        let insp = inspect_dir(&staged).map_err(|e| refusal(&e))?;
+        let insp = inspect_dir_with(&staged, sys_scopes(env).as_ref()).map_err(|e| refusal(&e))?;
         let wasm = files
             .iter()
             .find(|(n, _)| n == COMPONENT_PATH)
@@ -935,7 +990,8 @@ fn trust(
     let files = read_package(&dir, OwnerPolicy::CurrentUser)
         .map_err(|e| refusal(&crate::package::PackageError::from(e)))?;
     // The review is made from the bytes that are digested below: one read, one truth.
-    let insp = inspect_files(&dir, &files).map_err(|e| refusal(&e))?;
+    let insp =
+        inspect_files_with(&dir, &files, sys_scopes(env).as_ref()).map_err(|e| refusal(&e))?;
     let digest = package_digest(&files);
     let manifest_sha: [u8; 32] =
         Sha256::digest(files.get(MANIFEST_PATH).map_or(&[][..], Vec::as_slice)).into();
@@ -1093,6 +1149,241 @@ fn remove(env: &Env, id: &str, out: &mut dyn Write) -> R {
     let _ = fs::remove_file(env.manifest_copy(id));
     fs::remove_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     w(out, &format!("removed {id}\n"))
+}
+
+// ---- SDK, new, build (ADR-0031 12d) ---------------------------------------------------------
+
+/// A path argument for `resolve`/`check`: always contains a `/` so it is treated as a path.
+fn path_arg(p: &Path) -> String {
+    let s = p.to_string_lossy();
+    if s.contains('/') {
+        s.into_owned()
+    } else {
+        format!("./{s}")
+    }
+}
+
+fn write_tree(base: &Path, files: &[(String, Vec<u8>)], overwrite: bool) -> R {
+    for (rel, bytes) in files {
+        if rel.starts_with('/') || rel.split('/').any(|c| c == ".." || c.is_empty()) {
+            return Err(format!("refused unsafe path `{rel}`"));
+        }
+        let p = base.join(rel);
+        if let Some(d) = p.parent() {
+            let mut cur = base.to_path_buf();
+            for part in rel
+                .split('/')
+                .take(rel.split('/').count().saturating_sub(1))
+            {
+                cur = cur.join(part);
+                if !cur.exists() {
+                    mkdir_mode(&cur, 0o755)?;
+                }
+            }
+            if !d.exists() {
+                mkdir_mode(d, 0o755)?;
+            }
+        }
+        if overwrite {
+            fs::OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .mode(0o644)
+                .custom_flags(libc::O_NOFOLLOW)
+                .open(&p)
+                .map_err(|e| format!("{}: {e}", p.display()))?
+                .write_all(bytes)
+                .map_err(|e| e.to_string())?;
+            fs::set_permissions(&p, fs::Permissions::from_mode(0o644))
+                .map_err(|e| e.to_string())?;
+        } else {
+            write_mode(&p, bytes, 0o644)?;
+        }
+    }
+    Ok(())
+}
+
+fn sdk_cmd(out_dir: &Path, out: &mut dyn Write) -> R {
+    let files = crate::sdk::sdk_files();
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o755)
+        .create(out_dir)
+        .map_err(|e| format!("{}: {e}", out_dir.display()))?;
+    write_tree(out_dir, &files, true)?;
+    let mut t = format!(
+        "wrote the gorca plugin SDK (gorca:ext@{} WIT, codes.rs, manifest schema; MIT OR Apache-2.0) to {}\n",
+        crate::sdk::WIT_PACKAGE.trim_start_matches("gorca-ext-"),
+        out_dir.display()
+    );
+    for (rel, _) in &files {
+        t.push_str(&format!("  {rel}\n"));
+    }
+    w(out, &t)
+}
+
+fn new_cmd(
+    id: &str,
+    site: Option<&str>,
+    app: Option<&str>,
+    out_dir: Option<&Path>,
+    out: &mut dyn Write,
+) -> R {
+    let (world, target) = match (site, app) {
+        (Some(s), None) => (crate::sdk::ScaffoldWorld::Site, s),
+        (None, Some(a)) => (crate::sdk::ScaffoldWorld::AppModule, a),
+        (Some(_), Some(_)) => {
+            return Err("give either --site PATTERN or --app SELECTOR, not both".into());
+        }
+        (None, None) => {
+            return Err(
+                "give --site PATTERN (a web plugin) or --app SELECTOR (an application plugin)"
+                    .into(),
+            );
+        }
+    };
+    let files = crate::sdk::scaffold_files(id, world, target)?;
+    let dir = out_dir.map_or_else(|| PathBuf::from(id), Path::to_path_buf);
+    if dir.exists() {
+        let non_empty = fs::read_dir(&dir)
+            .map_err(|e| format!("{}: {e}", dir.display()))?
+            .next()
+            .is_some();
+        if non_empty {
+            return Err(format!("{} already exists and is not empty", dir.display()));
+        }
+    } else {
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o755)
+            .create(&dir)
+            .map_err(|e| format!("{}: {e}", dir.display()))?;
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
+    }
+    write_tree(&dir, &files, false)?;
+    w(
+        out,
+        &format!(
+            "created plugin {id} in {}\nnext: cd {} and run `gorca plugin build` (needs the wasm32-wasip2 target)\n",
+            dir.display(),
+            dir.display()
+        ),
+    )
+}
+
+/// True when the Rust standard library for `wasm32-wasip2` is installed (read from the sysroot;
+/// gorca never installs a toolchain).
+fn wasm_target_installed() -> bool {
+    let rustc = std::ffi::OsString::from("rustc");
+    let Ok(o) = std::process::Command::new(rustc)
+        .args(["--print", "sysroot"])
+        .output()
+    else {
+        return false;
+    };
+    let sysroot = String::from_utf8_lossy(&o.stdout).trim().to_owned();
+    !sysroot.is_empty()
+        && Path::new(&sysroot)
+            .join("lib/rustlib/wasm32-wasip2")
+            .is_dir()
+}
+
+fn build_cmd(
+    env: &Env,
+    dir: Option<&Path>,
+    install_pkg: bool,
+    trust_pkg: bool,
+    input: &mut dyn BufRead,
+    out: &mut dyn Write,
+) -> R {
+    if trust_pkg && !install_pkg {
+        return Err("--trust needs --install".into());
+    }
+    let dir = dir.map_or_else(|| PathBuf::from("."), Path::to_path_buf);
+    let id = crate::sdk::project_id(&dir)?;
+    if !valid_id(&id) {
+        return Err(format!("`{id}` is not a valid plugin id"));
+    }
+    let crate_name = crate::sdk::cargo_package_name(&dir)?;
+    if !wasm_target_installed() {
+        return Err(
+            "the Rust target wasm32-wasip2 is not installed; add it with:\n  rustup target add wasm32-wasip2"
+                .into(),
+        );
+    }
+    let cargo = std::ffi::OsString::from("cargo");
+    let built = std::process::Command::new(cargo)
+        .current_dir(&dir)
+        .args([
+            "build",
+            "--release",
+            "--target",
+            "wasm32-wasip2",
+            "--target-dir",
+        ])
+        .arg(dir.join("target"))
+        .output()
+        .map_err(|e| format!("cannot run cargo: {e}"))?;
+    if !built.status.success() {
+        let mut tail: Vec<String> = String::from_utf8_lossy(&built.stderr)
+            .lines()
+            .rev()
+            .take(12)
+            .map(san)
+            .collect();
+        tail.reverse();
+        return Err(format!("cargo build failed:\n{}", tail.join("\n")));
+    }
+    let wasm_path = crate::sdk::wasm_output(&dir, &crate_name);
+    let wasm = fs::read(&wasm_path).map_err(|e| {
+        format!(
+            "cannot read the built component {}: {e}",
+            wasm_path.display()
+        )
+    })?;
+    let files = crate::sdk::package_files(&dir, &wasm)?;
+    let dist = dir.join("dist");
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o755)
+        .create(&dist)
+        .map_err(|e| format!("{}: {e}", dist.display()))?;
+    let staging = dist.join(format!(".build-{}", random_hex()?));
+    mkdir_mode(&staging, 0o700)?;
+    let staged = staging.join(&id);
+    let result = (|| -> R {
+        mkdir_mode(&staged, 0o755)?;
+        write_tree(&staged, &files, false)?;
+        let target = dist.join(&id);
+        if target.symlink_metadata().is_ok() {
+            rustix::fs::renameat_with(
+                rustix::fs::CWD,
+                &staged,
+                rustix::fs::CWD,
+                &target,
+                rustix::fs::RenameFlags::EXCHANGE,
+            )
+            .map_err(|e| format!("replacing {}: {e}", target.display()))?;
+        } else {
+            fs::rename(&staged, &target).map_err(|e| format!("{}: {e}", target.display()))?;
+        }
+        Ok(())
+    })();
+    let _ = fs::remove_dir_all(&staging);
+    result?;
+    let final_dir = dist.join(&id);
+    w(out, &format!("built {id} in {}\n", final_dir.display()))?;
+    check(env, &path_arg(&final_dir), out).map_err(|e| {
+        format!("{e}\n(the package was assembled but failed the check; not installed)")
+    })?;
+    if install_pkg {
+        install(env, &final_dir, out)?;
+    }
+    if trust_pkg {
+        trust(env, &id, None, false, &[], input, out)?;
+    }
+    Ok(())
 }
 
 // ---- today ----------------------------------------------------------------------------------

@@ -80,7 +80,10 @@ It is a base privacy key, editable in safe mode. Separately from any setting,
 X-6 marks the subtree of a modal dialog holding a password node secret at the core pipeline
 (ADR-0002 §6.2), and X-10 detects Firefox and Chromium private/incognito browser windows from the
 window frame and marks the window and document subtree secret (sticky). X-10 has no configuration
-key, so the schema stays 6. Schema 5 (M15a
+key. Schema 7 adds the three `report.addon_*` keys below (ADR-0031 §2.3.2): `report.addon_found`,
+`report.addon_changed` and `report.addon_incompatible` (all `true`) announce a newly found local
+add-on, a changed trusted one that was stopped, and one that does not link.
+Schema 5 (M15a
 S-3, ADR-0034/ADR-0035) added the chooser, prompt, find and review keys, all profile-layered like
 other `report.*` keys:
 
@@ -316,7 +319,7 @@ a profile, per application or per site.
 ```toml
 # gorca settings: every key at its default. Delete what you do not change.
 # Keymap overrides go in [keymap.<context>] tables (see docs/config-reference.md).
-schema = 6
+schema = 7
 
 [keyboard]
 # Key bindings preset. (one of "nvda" or "orca")
@@ -457,6 +460,12 @@ find_count = true
 review_follows = true
 # Announce copy marks in review. (true or false)
 review_marks = true
+# Announce a valid local add-on found with no trust record (once per package state). (true or false)
+addon_found = true
+# Announce a trusted local add-on that changed and was stopped. (true or false)
+addon_changed = true
+# Announce a trusted local add-on that does not link against this gorca. (true or false)
+addon_incompatible = true
 
 [review]
 # Move the review cursor when focus moves. (true or false)

@@ -81,14 +81,14 @@ pub use commands::{
     ControlWireDiag, CoreCmd, DaemonRequest, DecisionLayer, DiagNotice, ExplainReport, GateOut,
     InputNotice, InputProfileOutcome, InputProfileSaved, ItemAction, LoadCause, LoadedSettings,
     LocalTime, Milestone, OPEN_AFTER, PASS_TIMEOUT, PassCompiled, PassDrop, PassGrabs, PassIndex,
-    PlatformFacts, PointerAtReq, PointerDone, PointerGate, PointerHit, PointerMsg, PointerOp,
-    PointerReply, PointerReq, PrecedenceDecision, PrecedenceFacts, PrewarmEntries, PrewarmRequest,
-    ProfileFocus, ProfileSaveOutcome, ProfilesSaved, PtrReqId, RuntimeGate, SaveInputProfile,
-    SaveKind, SaveProfiles, SaveResult, SegLine, SettingsMsg, SourceDirectory, SourceEntry,
-    SpeechCtl, StartupNotice, SystemWallClock, VoiceLevels, WallClock, browse_grabs, chord_grabs,
-    command_id, compile, compile_with, escape_grabs, explain_utterance, gated_chord_grabs,
-    gorca_modifiers, grab_collisions, hatch_grabs, lane_settings, letter_grabs, precedence,
-    prewarm, set_explain_text, tab_grabs,
+    PlatformFacts, PluginNotice, PointerAtReq, PointerDone, PointerGate, PointerHit, PointerMsg,
+    PointerOp, PointerReply, PointerReq, PrecedenceDecision, PrecedenceFacts, PrewarmEntries,
+    PrewarmRequest, ProfileFocus, ProfileSaveOutcome, ProfilesSaved, PtrReqId, RuntimeGate,
+    SaveInputProfile, SaveKind, SaveProfiles, SaveResult, SegLine, SettingsMsg, SourceDirectory,
+    SourceEntry, SpeechCtl, StartupNotice, SystemWallClock, VoiceLevels, WallClock, browse_grabs,
+    chord_grabs, command_id, compile, compile_with, escape_grabs, explain_utterance,
+    gated_chord_grabs, gorca_modifiers, grab_collisions, hatch_grabs, lane_settings, letter_grabs,
+    precedence, prewarm, set_explain_text, tab_grabs,
 };
 pub use directory::{MirrorDirectory, Owner};
 pub use doc_actor::{

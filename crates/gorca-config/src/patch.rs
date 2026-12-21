@@ -246,6 +246,9 @@ pub fn get_value(s: &Settings, key: KeyId) -> Value {
         ("report", "find_count") => Value::Bool(s.report.find_count),
         ("report", "review_follows") => Value::Bool(s.report.review_follows),
         ("report", "review_marks") => Value::Bool(s.report.review_marks),
+        ("report", "addon_found") => Value::Bool(s.report.addon_found),
+        ("report", "addon_changed") => Value::Bool(s.report.addon_changed),
+        ("report", "addon_incompatible") => Value::Bool(s.report.addon_incompatible),
         ("review", "focus_follows") => Value::Bool(s.review.focus_follows),
         ("review", "caret_follows") => Value::Bool(s.review.caret_follows),
         ("review", "simple") => Value::Bool(s.review.simple),
@@ -422,6 +425,9 @@ pub fn set_value(s: &mut Settings, key: KeyId, v: &Value) -> bool {
         ("report", "find_count") => put!(s.report.find_count, boolean(v)),
         ("report", "review_follows") => put!(s.report.review_follows, boolean(v)),
         ("report", "review_marks") => put!(s.report.review_marks, boolean(v)),
+        ("report", "addon_found") => put!(s.report.addon_found, boolean(v)),
+        ("report", "addon_changed") => put!(s.report.addon_changed, boolean(v)),
+        ("report", "addon_incompatible") => put!(s.report.addon_incompatible, boolean(v)),
         ("review", "focus_follows") => put!(s.review.focus_follows, boolean(v)),
         ("review", "caret_follows") => put!(s.review.caret_follows, boolean(v)),
         ("review", "simple") => put!(s.review.simple, boolean(v)),
@@ -638,6 +644,15 @@ impl From<&crate::Overlay> for SettingsPatch {
         }
         if let Some(v) = o.review_marks {
             put("report.review_marks", Value::Bool(v));
+        }
+        if let Some(v) = o.addon_found {
+            put("report.addon_found", Value::Bool(v));
+        }
+        if let Some(v) = o.addon_changed {
+            put("report.addon_changed", Value::Bool(v));
+        }
+        if let Some(v) = o.addon_incompatible {
+            put("report.addon_incompatible", Value::Bool(v));
         }
         if let Some(v) = o.synthetic_structure {
             put("report.synthetic_structure", Value::Bool(v));

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Schema v1..v5 -> v6 migration, save upgrade reporting and corrupt-file recovery (ADR-0013
+//! Schema v1..v6 -> v7 migration, save upgrade reporting and corrupt-file recovery (ADR-0013
 //! section 2.8, ADR-0002 X-5, ADR-0034/ADR-0035 CF-8, fixture matrix H4).
 #![allow(
     clippy::unwrap_used,
@@ -16,16 +16,17 @@ const V3: &str = include_str!("fixtures/v3.toml");
 const V4: &str = include_str!("fixtures/v4.toml");
 const V5: &str = include_str!("fixtures/v5.toml");
 const V6: &str = include_str!("fixtures/v6.toml");
+const V7: &str = include_str!("fixtures/v7.toml");
 const FUTURE: &str = include_str!("fixtures/future.toml");
 const SCHEMA_ZERO: &str = include_str!("fixtures/schema-zero.toml");
 const BROKEN: &str = include_str!("fixtures/broken.toml");
 
 #[test]
 fn v1_migrates_in_memory_and_keeps_comments_unknown_and_obsolete_keys() {
-    assert_eq!(SCHEMA, 6);
+    assert_eq!(SCHEMA, 7);
     let l = load(Some(V1), &Presets::builtin());
     assert!(l.file_ok);
-    assert_eq!(l.schema, 6);
+    assert_eq!(l.schema, 7);
     assert_eq!(l.settings.speech.rate, 61);
     assert_eq!(l.settings.speech.pitch, 42);
     assert!(!l.settings.report.clickable);
@@ -38,7 +39,7 @@ fn v1_migrates_in_memory_and_keeps_comments_unknown_and_obsolete_keys() {
 }
 
 #[test]
-fn v1_save_upgrades_to_v6_keeping_comments_and_unknown_keys() {
+fn v1_save_upgrades_to_v7_keeping_comments_and_unknown_keys() {
     let out = save(V1, &Overlay::default()).expect("save");
     assert_eq!(out.upgraded_from, Some(1));
     assert!(
@@ -46,20 +47,20 @@ fn v1_save_upgrades_to_v6_keeping_comments_and_unknown_keys() {
         "{}",
         out.text
     );
-    assert!(out.text.contains("schema = 6"));
+    assert!(out.text.contains("schema = 7"));
     assert!(out.text.contains("rate = 61 # trailing comment"));
     assert!(out.text.contains("future_unknown_key = \"kept\""));
     assert!(out.text.contains("[old_section]\nkept = 1"));
     let l = load(Some(&out.text), &Presets::builtin());
-    assert_eq!(l.schema, 6);
+    assert_eq!(l.schema, 7);
     assert_eq!(l.settings.speech.rate, 61);
 }
 
 #[test]
-fn v2_migrates_to_v6_and_keeps_comments() {
+fn v2_migrates_to_v7_and_keeps_comments() {
     let l = load(Some(V2), &Presets::builtin());
     assert!(l.diags.is_empty(), "{:?}", l.diags);
-    assert_eq!(l.schema, 6);
+    assert_eq!(l.schema, 7);
     assert_eq!(l.settings.report.restart, RestartReport::Always);
     assert!(!l.settings.report.safe_mode);
     assert!(!l.settings.report.diagnostics);
@@ -69,16 +70,16 @@ fn v2_migrates_to_v6_and_keeps_comments() {
         out.text
             .contains("# a schema 2 file: the migration only stamps the schema")
     );
-    assert!(out.text.contains("schema = 6"));
+    assert!(out.text.contains("schema = 7"));
     let l = load(Some(&out.text), &Presets::builtin());
     assert_eq!(l.settings.report.restart, RestartReport::Always);
     assert!(l.diags.is_empty(), "{:?}", l.diags);
 }
 
 #[test]
-fn v3_migrates_to_v6_and_keeps_comments_unknowns_and_empty_extensions() {
+fn v3_migrates_to_v7_and_keeps_comments_unknowns_and_empty_extensions() {
     let l = load(Some(V3), &Presets::builtin());
-    assert_eq!(l.schema, 6);
+    assert_eq!(l.schema, 7);
     assert_eq!(l.settings.speech.rate, 55);
     assert_eq!(l.settings.sounds.mode, gorca_config::SoundMode::Both);
     assert!(l.settings.extensions.disabled.is_empty());
@@ -91,7 +92,7 @@ fn v3_migrates_to_v6_and_keeps_comments_unknowns_and_empty_extensions() {
     assert_eq!(out.upgraded_from, Some(3));
     assert!(out.text.contains("# keep the rate comment"));
     assert!(out.text.contains("rate = 55 # trailing"));
-    assert!(out.text.contains("schema = 6"));
+    assert!(out.text.contains("schema = 7"));
     assert!(out.text.contains("[unknown_section]\nkept = \"yes\""));
     let l = load(Some(&out.text), &Presets::builtin());
     assert_eq!(l.settings.speech.rate, 55);
@@ -103,9 +104,9 @@ fn v3_migrates_to_v6_and_keeps_comments_unknowns_and_empty_extensions() {
 }
 
 #[test]
-fn v4_migrates_to_v6_with_the_new_defaults_and_keeps_extensions_disabled() {
+fn v4_migrates_to_v7_with_the_new_defaults_and_keeps_extensions_disabled() {
     let l = load(Some(V4), &Presets::builtin());
-    assert_eq!(l.schema, 6);
+    assert_eq!(l.schema, 7);
     assert_eq!(l.settings.speech.rate, 55);
     assert_eq!(l.settings.extensions.disabled, ["demo"]);
     // New schema-5 keys keep their defaults on migration.
@@ -125,7 +126,7 @@ fn v4_migrates_to_v6_with_the_new_defaults_and_keeps_extensions_disabled() {
     );
     let out = save(V4, &Overlay::default()).expect("save");
     assert_eq!(out.upgraded_from, Some(4));
-    assert!(out.text.contains("schema = 6"));
+    assert!(out.text.contains("schema = 7"));
     assert!(out.text.contains("# keep the rate comment"));
     assert!(out.text.contains("disabled = [\"demo\"]"));
     let l = load(Some(&out.text), &Presets::builtin());
@@ -138,9 +139,9 @@ fn v4_migrates_to_v6_with_the_new_defaults_and_keeps_extensions_disabled() {
 }
 
 #[test]
-fn v5_migrates_to_v6_keeping_the_new_keys_and_default_denylist() {
+fn v5_migrates_to_v7_keeping_the_new_keys_and_default_denylist() {
     let l = load(Some(V5), &Presets::builtin());
-    assert_eq!(l.schema, 6);
+    assert_eq!(l.schema, 7);
     assert_eq!(l.settings.speech.rate, 55);
     assert_eq!(l.settings.extensions.disabled, ["demo"]);
     assert!(!l.settings.report.chooser_status);
@@ -166,7 +167,7 @@ fn v5_migrates_to_v6_keeping_the_new_keys_and_default_denylist() {
     assert!(out.text.contains("# keep the rate comment"));
     assert!(out.text.contains("chooser_status = false"));
     assert!(out.text.contains("selection_model = \"native\""));
-    assert!(out.text.contains("schema = 6"));
+    assert!(out.text.contains("schema = 7"));
     let l = load(Some(&out.text), &Presets::builtin());
     assert_eq!(l.settings, load(Some(V5), &Presets::builtin()).settings);
     assert!(
@@ -177,17 +178,21 @@ fn v5_migrates_to_v6_keeping_the_new_keys_and_default_denylist() {
 }
 
 #[test]
-fn v6_round_trips_the_denylist_without_upgrading() {
+fn v6_upgrades_to_v7_with_the_addon_notice_defaults() {
     let l = load(Some(V6), &Presets::builtin());
-    assert_eq!(l.schema, 6);
+    assert_eq!(l.schema, 7);
     assert_eq!(
         l.settings.security.sensitive_apps,
         ["custom-vault*", "my-pinentry"]
     );
     assert_eq!(l.settings.speech.rate, 55);
+    assert!(l.settings.report.addon_found);
+    assert!(l.settings.report.addon_changed);
+    assert!(l.settings.report.addon_incompatible);
     assert!(l.file_ok && l.diags.is_empty(), "{:?}", l.diags);
     let out = save(V6, &Overlay::default()).expect("save");
-    assert_eq!(out.upgraded_from, None);
+    assert_eq!(out.upgraded_from, Some(6));
+    assert!(out.text.contains("schema = 7"));
     assert!(out.text.contains("# user-edited denylist"));
     assert!(
         out.text
@@ -197,6 +202,23 @@ fn v6_round_trips_the_denylist_without_upgrading() {
     assert_eq!(
         l.settings.security.sensitive_apps,
         ["custom-vault*", "my-pinentry"]
+    );
+}
+
+#[test]
+fn v7_round_trips_the_denylist_without_upgrading() {
+    let l = load(Some(V7), &Presets::builtin());
+    assert_eq!(l.schema, 7);
+    assert_eq!(
+        l.settings.security.sensitive_apps,
+        ["custom-vault*", "my-pinentry"]
+    );
+    assert!(l.file_ok && l.diags.is_empty(), "{:?}", l.diags);
+    let out = save(V7, &Overlay::default()).expect("save");
+    assert_eq!(out.upgraded_from, None);
+    assert!(
+        out.text
+            .contains("sensitive_apps = [\"custom-vault*\", \"my-pinentry\"]")
     );
 }
 

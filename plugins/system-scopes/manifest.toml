@@ -1,0 +1,16 @@
+# First-party data package K0 (ADR-0031 §2.11.4): the closed names of the system scopes.
+# No component; every application scope stays SS-0 (Unknown) if this package is missing, unpinned
+# or its scopes.toml does not parse. Always loaded, cannot be disabled.
+
+manifest-version = 2
+
+[plugin]
+id = "gorca.system-scopes"
+name = "System scopes"
+version = "1.0.0"
+author = "The gorca authors"
+world = "data"
+min-gorca = "0.12.0"
+
+[provides]
+system-scopes = "scopes.toml"

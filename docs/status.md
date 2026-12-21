@@ -107,8 +107,10 @@ the remaining work is grouped into release blocks. Detailed engineering records 
 - **Plugins (experimental, off by default):** a WebAssembly Component Model plugin host with
   trust tiers, default-deny capabilities, budgets, strikes and a scheduler. The first first-party
   plugin, **Telegram Web**, names chat rows and structures an open chat in Firefox and Chromium.
-  Third-party site-scoped plugins can be installed and trusted from the CLI; application-scoped
-  third-party plugins and a plugin store are not available yet.
+  Third-party site-scoped and application-scoped plugins can be installed and trusted from the
+  CLI; the plugin SDK preview (`gorca plugin sdk`, `new`, `build`, `docs/guide/writing-a-plugin.md`)
+  builds standalone packages, application scopes use the pinned `gorca.system-scopes` data
+  package, and a plugin store/signing remain Phase 4.
 - **Previews:** synthetic structure (plugin-declared virtual containers and buttons, off by
   default); virtual actions (partial: `gorca+Shift+A` action menu, primary actions, Telegram
   "Message menu" and "Reply", virtual buttons as browse/elements/object-navigation stops, popup

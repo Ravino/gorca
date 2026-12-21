@@ -179,6 +179,27 @@ pub struct SemTables {
 }
 
 /// Extensions match on these; the core never branches on toolkit or app name.
+/// Verified evidence for the application identity (ADR-0031 §2.11.1). Never self-reported.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub enum IdentityEvidence {
+    /// No verified evidence (unverified: never usable for a third-party scope).
+    #[default]
+    Unknown,
+    /// A native executable in a root-owned system tree: file name and canonical path.
+    Exe {
+        /// Executable file name.
+        name: Arc<str>,
+        /// Canonical executable path.
+        path: Arc<str>,
+    },
+    /// An enforced snap confinement label.
+    Snap(Arc<str>),
+    /// A flatpak sandbox agreeing with its systemd scope.
+    Flatpak(Arc<str>),
+    /// A root-owned desktop-entry attestation for an interpreter executable.
+    Desktop(Arc<str>),
+}
+
 #[derive(Clone, Debug)]
 pub struct AppInfo {
     pub toolkit: Arc<str>,
@@ -195,6 +216,10 @@ pub struct AppInfo {
     /// `flatpak:<app id>`, or `snap:<name>`. `None` when it could not be verified (a binary a user
     /// copied anywhere, a deleted executable, unreadable `/proc`). Compared case-sensitively.
     pub exe: Option<Arc<str>>,
+    /// Verified identity evidence class (ADR-0031 §2.11.1); `Unknown` when unverified.
+    pub evidence: Box<IdentityEvidence>,
+    /// The peer's process belongs to the same uid as gorca (SS-0 uid rule).
+    pub same_uid: bool,
     /// The connector verified that a bulk `CacheDump` returns the whole tree of this app (B-1
     /// 2.2). True only for a verified gnome-shell today; computed from verified identity, never
     /// from self-reported names. A policy may use `CacheDump` only when this holds.

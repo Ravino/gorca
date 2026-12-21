@@ -77,6 +77,9 @@ fn rows(badge: &str) -> Arc<FrozenRows> {
             verified: true,
             doc: true,
             generation: 0,
+            evidence: gorca_model::IdentityEvidence::Unknown,
+            same_uid: false,
+            has_terminal: false,
         },
         rows: m,
     })

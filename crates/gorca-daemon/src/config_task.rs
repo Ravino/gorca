@@ -3374,7 +3374,7 @@ mod tests {
             "the original schema-1 text is kept as .bak-v1"
         );
         let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.contains("schema = 6"), "{text}");
+        assert!(text.contains("schema = 7"), "{text}");
         assert!(
             text.contains("rate = 40") && text.contains("pitch = 33"),
             "{text}"
@@ -3660,7 +3660,7 @@ ext.ext-test.level = 7
         );
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(
-            text.starts_with("# mine\nschema = 6\n[speech]\nrate = 40\n"),
+            text.starts_with("# mine\nschema = 7\n[speech]\nrate = 40\n"),
             "only the input array is added: {text}"
         );
         assert!(
@@ -3762,7 +3762,7 @@ ext.ext-test.level = 7
             original.as_bytes()
         );
         let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.starts_with("# keep\nschema = 6\n"), "{text}");
+        assert!(text.starts_with("# keep\nschema = 7\n"), "{text}");
         assert!(
             text.contains("site = \"https://term.example.org\""),
             "{text}"

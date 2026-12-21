@@ -79,8 +79,8 @@ use arc_swap::ArcSwap;
 use gorca_connector_api::{Connector, ConnectorCtx};
 use gorca_connector_atspi::{AtspiConnector, AtspiOptions, AtspiState};
 use gorca_core::{
-    ControlMsg, Core, CoreConfig, CoreError, DaemonRequest, DiagNotice, SpeechCtl, SpeechOut,
-    StartupNotice,
+    ControlMsg, Core, CoreConfig, CoreError, DaemonRequest, DiagNotice, PluginNotice, SpeechCtl,
+    SpeechOut, StartupNotice,
 };
 use gorca_model::{ConnectorId, Prio, Segment, SegmentKind, UttId, Utterance};
 use gorca_output_api::SpeechClient;
@@ -745,6 +745,45 @@ async fn wire_plugins(core: Core, opts: &Options, prewake: Arc<plugins::Prewake>
             rt.set_structure_optin(settings.synthetic);
             rt.set_synthetic(synthetic_structure);
             rt.start_watch();
+            // Add-on notices (ADR-0031 §2.3.2) travel to the Reader over the control channel;
+            // the Reader gates each `report.addon_*` field and speaks the trust-file notice
+            // always.
+            let control = core.reader_senders().control.clone();
+            let (ntx, mut nrx) = tokio::sync::mpsc::unbounded_channel::<plugins::Notice>();
+            rt.set_notice_sink(move |n| {
+                let _ = ntx.send(n);
+            });
+            tokio::spawn(async move {
+                while let Some(n) = nrx.recv().await {
+                    match &n {
+                        plugins::Notice::TrustFileUnusable(code) => {
+                            tracing::warn!(code = %code, "trust file unusable: third-party plugins are off");
+                        }
+                        plugins::Notice::AddonFound { id, .. } => {
+                            tracing::info!(id = %id, "add-on found, not trusted");
+                        }
+                        plugins::Notice::AddonChanged { id, .. } => {
+                            tracing::info!(id = %id, "add-on changed since it was trusted");
+                        }
+                        plugins::Notice::AddonIncompatible { id, .. } => {
+                            tracing::info!(id = %id, "add-on does not link against this gorca");
+                        }
+                    }
+                    let msg = match n {
+                        plugins::Notice::TrustFileUnusable(_) => PluginNotice::TrustFileUnusable,
+                        plugins::Notice::AddonFound { name, .. } => {
+                            PluginNotice::AddonFound { name: name.into() }
+                        }
+                        plugins::Notice::AddonChanged { name, .. } => {
+                            PluginNotice::AddonChanged { name: name.into() }
+                        }
+                        plugins::Notice::AddonIncompatible { name, .. } => {
+                            PluginNotice::AddonIncompatible { name: name.into() }
+                        }
+                    };
+                    send_control(&control, ControlMsg::Plugin(msg)).await;
+                }
+            });
             core.with_plugins(rt)
         }
         Err(e) => {

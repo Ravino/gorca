@@ -12,17 +12,86 @@
 //!   record;
 //! * an unusable trust file stops every third-party package (TR-2).
 
+use std::sync::atomic::AtomicU64;
+
 use gorca_plugin_host::local::Found;
 use gorca_plugin_host::package::PackageError;
+use gorca_plugin_host::package::digest_dir;
 use gorca_plugin_host::trust::parse_perm;
 use gorca_plugin_host::trust_store;
 use gorca_plugin_host::watch::{Change, WatchSpec, Watcher};
 
 use super::{
     Activation, Arc, AtomicBool, AtomicOrdering, Entry, Inputs, LocalReport, LocalState, Mutex,
-    Notice, Perms, PluginRuntime, Registry, Source, TrustFile, TrustRecord, World, load_dir_traced,
-    lock, register_catalogs,
+    Notice, Perms, PluginRuntime, Registry, Source, TrustFile, TrustRecord, World,
+    load_dir_traced_scoped, lock, register_catalogs,
 };
+
+/// The manifest world of a package inspection, `None` when it was refused.
+fn insp_world(
+    insp: &Result<gorca_plugin_host::package::Inspection, PackageError>,
+) -> Option<World> {
+    insp.as_ref().ok().map(|i| i.manifest.world)
+}
+
+/// The user-facing notice a local package's state produces, at most once per `(id, kind,
+/// digest)` per session (ADR-0031 §2.3.2). No notice while the trust file is unusable: the one
+/// trust-file notice covers that state.
+fn addon_notice(
+    f: &Found,
+    trust: &TrustFile,
+    state: &LocalState,
+    record: Option<&TrustRecord>,
+    seen: &mut std::collections::BTreeSet<(String, u8, [u8; 32])>,
+) -> Option<Notice> {
+    if matches!(trust, TrustFile::Unusable(_)) {
+        return None;
+    }
+    let Ok(insp) = &f.inspection else {
+        return None;
+    };
+    let (kind, digest, name) = match state {
+        LocalState::Found => {
+            let digest = digest_dir(&f.dir)
+                .ok()
+                .map_or(insp.manifest_sha256, |d| d.0);
+            (0u8, digest, insp.manifest.name.clone())
+        }
+        LocalState::Changed { .. } => {
+            let digest = digest_dir(&f.dir)
+                .ok()
+                .map_or(insp.manifest_sha256, |d| d.0);
+            (1u8, digest, insp.manifest.name.clone())
+        }
+        LocalState::Incompatible => {
+            let digest = record.map_or([0u8; 32], |r| r.digest.0);
+            (2u8, digest, insp.manifest.name.clone())
+        }
+        _ => return None,
+    };
+    if !seen.insert((f.name.clone(), kind, digest)) {
+        return None;
+    }
+    let name = if name.is_empty() {
+        f.name.clone()
+    } else {
+        name
+    };
+    Some(match kind {
+        0 => Notice::AddonFound {
+            id: f.name.clone(),
+            name,
+        },
+        1 => Notice::AddonChanged {
+            id: f.name.clone(),
+            name,
+        },
+        _ => Notice::AddonIncompatible {
+            id: f.name.clone(),
+            name,
+        },
+    })
+}
 
 impl PluginRuntime {
     /// Re-read the trust file and the user's packages and bring the running set in line with
@@ -35,9 +104,10 @@ impl PluginRuntime {
             .trust_path
             .as_deref()
             .map_or(TrustFile::Absent, trust_store::read);
-        let found = gorca_plugin_host::local::scan(&l.user_dir);
+        let found = gorca_plugin_host::local::scan_with(&l.user_dir, l.scopes.as_deref());
         let old = self.registry();
         let mut table = lock(&l.table);
+        let mut new_notices: Vec<Notice> = Vec::new();
         match &trust {
             TrustFile::Unusable(u) => {
                 if table.trust_unusable != Some(*u) {
@@ -45,7 +115,7 @@ impl PluginRuntime {
                         code = u.code(),
                         "trust file unusable: third-party plugins are off"
                     );
-                    table.notices.push(Notice::TrustFileUnusable(u.code()));
+                    new_notices.push(Notice::TrustFileUnusable(u.code()));
                     table.trust_unusable = Some(*u);
                 }
             }
@@ -70,12 +140,18 @@ impl PluginRuntime {
             }
             let quarantined = table.quarantine.contains_key(&f.name);
             let mut activation = Activation::NotTried;
+            let world_ok = match insp_world(&f.inspection) {
+                Some(World::Site) => true,
+                // 12g: an application plugin runs on Ordinary application scopes; a missing
+                // system scopes package (l.scopes None) keeps it off (fail closed).
+                Some(World::AppModule) => l.scopes.is_some(),
+                Some(World::Data) | None => false,
+            };
             if let (Ok(insp), Some(rec)) = (&f.inspection, record)
                 && rec.enabled
                 && !quarantined
                 && insp.manifest_sha256 == rec.manifest
-                // An application plugin waits for application scopes (SC-6): never compiled.
-                && insp.manifest.world == World::Site
+                && world_ok
             {
                 match self.activate(f, rec, &old) {
                     Ok(e) => {
@@ -92,6 +168,9 @@ impl PluginRuntime {
                 activation,
                 quarantined,
             });
+            if let Some(n) = addon_notice(f, &trust, &state, record, &mut table.notified) {
+                new_notices.push(n);
+            }
             let before = table
                 .reports
                 .iter()
@@ -133,6 +212,8 @@ impl PluginRuntime {
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Arc::new(Registry::new(all));
         table.reports = reports;
+        drop(table);
+        self.emit_notices(new_notices);
     }
 
     /// Verify the whole package against the record (PK-5: the bytes read here are the bytes
@@ -151,7 +232,14 @@ impl PluginRuntime {
             .iter()
             .filter_map(|c| parse_perm(c).ok())
             .fold(Perms::empty(), |a, p| a | p);
-        let (res, _) = load_dir_traced(&f.dir, Source::User, true, consent, &l.pins);
+        let (res, _) = load_dir_traced_scoped(
+            &f.dir,
+            Source::User,
+            true,
+            consent,
+            &l.pins,
+            l.scopes.as_deref(),
+        );
         // The files changed between the scan and now, or no longer validate: not what was trusted.
         let Ok(pkg) = res else {
             return Err(Activation::DigestDiffers);
@@ -183,6 +271,7 @@ impl PluginRuntime {
             stop: Arc::new(AtomicBool::new(false)),
             masked_at: Mutex::new(Vec::new()),
             quarantined: AtomicBool::new(false),
+            activations: AtomicU64::new(0),
         }))
     }
 

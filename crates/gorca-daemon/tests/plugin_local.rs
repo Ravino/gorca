@@ -13,6 +13,7 @@
 
 mod util;
 
+use std::os::unix::fs::PermissionsExt as _;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -50,6 +51,24 @@ fn trusted() -> (Xdg, Arc<PluginRuntime>) {
     trust(&x, ID);
     let rt = load(&opts(&x));
     (x, rt)
+}
+
+fn copy_tree(from: &std::path::Path, to: &std::path::Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap() {
+        let e = e.unwrap();
+        let src = e.path();
+        let dst = to.join(e.file_name());
+        if src.is_dir() {
+            copy_tree(&src, &dst);
+        } else {
+            std::fs::copy(&src, &dst).unwrap();
+            let mode = std::fs::metadata(&src).unwrap().permissions().mode() & 0o777;
+            std::fs::set_permissions(&dst, std::fs::Permissions::from_mode(mode)).unwrap();
+        }
+    }
+    let mode = std::fs::metadata(from).unwrap().permissions().mode() & 0o777;
+    std::fs::set_permissions(to, std::fs::Permissions::from_mode(mode)).unwrap();
 }
 
 fn state(rt: &PluginRuntime) -> LocalState {
@@ -337,21 +356,27 @@ fn g10_identity_application_scopes_and_the_trust_file() {
         "unverified identity"
     );
     assert!(open_bridge(&rt, scope("firefox", URL, true)).is_some());
+    // 12g: once trusted and with the system scopes package loaded, an application plugin is
+    // Active and runs on an Ordinary application scope (gedit).
     assert_eq!(
         rt.local_state("example.app"),
-        Some(LocalState::Trusted {
+        Some(LocalState::Active {
             digest: digest_of(&x, "example.app"),
-            awaiting_app_scopes: true
         })
     );
-    assert!(
-        !rt.ids().contains(&"example.app".to_owned()),
-        "no actors for an application plugin"
-    );
+    assert!(rt.ids().contains(&"example.app".to_owned()));
     let mut app_scope = scope("gedit", URL, true);
     app_scope.doc = false;
     app_scope.url = None;
-    assert!(open_bridge(&rt, app_scope).is_none(), "SC-6");
+    assert!(
+        open_bridge(&rt, app_scope).is_some(),
+        "an Ordinary application scope opens the trusted app plugin"
+    );
+    // A system scope (gnome-shell) stays System: no third-party app plugin.
+    let mut shell_scope = scope("gnome-shell", URL, true);
+    shell_scope.doc = false;
+    shell_scope.url = None;
+    assert!(open_bridge(&rt, shell_scope).is_none(), "SS-2");
 
     // TR-2: group-writable, symlink, unparsable: every third party off, first party on, one notice.
     let before = std::fs::read(&x.trust_file).unwrap();
@@ -411,6 +436,200 @@ fn g10_identity_application_scopes_and_the_trust_file() {
             "{label}: recovers"
         );
     }
+}
+
+/// G-18 (ADR-0031 SY-3): missing, pin-mismatched or unparsable system scopes data leaves every
+/// application scope Unknown with 0 third-party application actors; site plugins and first-party
+/// plugins are unaffected.
+#[test]
+fn g18_missing_or_bad_system_scopes_keep_app_plugins_off() {
+    let x = xdg();
+    install_fixture(&x, ID, "http://127.0.0.1/*");
+    install(&fixture_src(), &x.user_dir, "example.app", |m| {
+        m.replace("example.fixture-site", "example.app")
+            .replace("world = \"site\"", "world = \"app-module\"")
+            .replace("urls = [\"http://127.0.0.1/*\"]", "apps = [\"gedit\"]")
+    });
+    trust(&x, ID);
+    trust(&x, "example.app");
+
+    for mode in ["missing", "tampered", "unparsable"] {
+        let fp = x.tmp.path().join(format!("addons-{mode}"));
+        mkdir(&fp);
+        copy_tree(
+            &dist().join("gorca.telegram-web"),
+            &fp.join("gorca.telegram-web"),
+        );
+        if mode != "missing" {
+            let scopes = fp.join("gorca.system-scopes");
+            copy_tree(&dist().join("gorca.system-scopes"), &scopes);
+            let p = scopes.join("scopes.toml");
+            let mut text = std::fs::read_to_string(&p).unwrap();
+            if mode == "unparsable" {
+                text.push_str("\nnot valid toml = [\n");
+            } else {
+                text.push_str("\n# tampered\n");
+            }
+            std::fs::write(&p, text).unwrap();
+        }
+        let mut o = opts(&x);
+        o.first_party_dir = Some(fp);
+        let rt = load(&o);
+        assert!(
+            open_bridge(&rt, scope("firefox", URL, true)).is_some(),
+            "{mode}: a trusted site plugin still opens"
+        );
+        let mut app_scope = scope("gedit", URL, true);
+        app_scope.doc = false;
+        app_scope.url = None;
+        assert!(
+            open_bridge(&rt, app_scope).is_none(),
+            "{mode}: no application third-party actor"
+        );
+        assert!(
+            !rt.ids().contains(&"example.app".to_owned()),
+            "{mode}: no application third-party id"
+        );
+        assert!(
+            !rt.local_state("example.app").is_some_and(|s| s.runs()),
+            "{mode}: never Active"
+        );
+        assert!(
+            rt.ids().contains(&"gorca.telegram-web".to_owned()),
+            "{mode}: first-party plugins are unaffected"
+        );
+    }
+    // Control: the real first-party dist with the pinned system scopes loads the app plugin.
+    let mut o = opts(&x);
+    o.first_party_dir = Some(dist());
+    let rt = load(&o);
+    assert!(rt.ids().contains(&"gorca.telegram-web".to_owned()));
+    assert!(rt.system_scopes().is_some());
+}
+
+/// G-20 at activation: the system scopes data can change after trust; a package whose apps
+/// selector now names a process class identity is Invalid (`system-identity`), 0 actors.
+#[test]
+fn g20_changed_system_scopes_invalidate_a_trusted_app_package() {
+    let x = xdg();
+    install(&fixture_src(), &x.user_dir, "example.app", |m| {
+        m.replace("example.fixture-site", "example.app")
+            .replace("world = \"site\"", "world = \"app-module\"")
+            .replace("urls = [\"http://127.0.0.1/*\"]", "apps = [\"gedit\"]")
+    });
+    trust(&x, "example.app");
+    let fp = x.tmp.path().join("addons");
+    mkdir(&fp);
+    copy_tree(
+        &dist().join("gorca.telegram-web"),
+        &fp.join("gorca.telegram-web"),
+    );
+    let scopes = fp.join("gorca.system-scopes");
+    copy_tree(&dist().join("gorca.system-scopes"), &scopes);
+    let p = scopes.join("scopes.toml");
+    let text = std::fs::read_to_string(&p).unwrap().replace(
+        "auth = [\"gcr-prompter\",",
+        "auth = [\"gedit\", \"gcr-prompter\",",
+    );
+    std::fs::write(&p, text).unwrap();
+    let new_digest = gorca_plugin_host::package::digest_dir(&scopes).unwrap();
+    let mut ps = pins();
+    for pin in &mut ps {
+        if pin.id == "gorca.system-scopes" {
+            pin.digest = new_digest;
+        }
+    }
+    let mut o = opts(&x);
+    o.first_party_dir = Some(fp);
+    let rt = PluginRuntime::load_with_pins(&o, &ps);
+    assert_eq!(
+        rt.local_state("example.app"),
+        Some(LocalState::Invalid {
+            code: "system-identity".into()
+        })
+    );
+    assert!(!rt.ids().contains(&"example.app".to_owned()));
+    let mut app_scope = scope("gedit", URL, true);
+    app_scope.doc = false;
+    app_scope.url = None;
+    assert!(open_bridge(&rt, app_scope).is_none());
+}
+
+/// G-16 (ADR-0031 §2.3.2): the add-on notices fire once per (id, digest) per session for found,
+/// changed and incompatible packages, the unusable trust file notice is separate, and a live
+/// sink receives new notices without polling.
+#[test]
+fn g16_addon_notices_once_per_package_state_and_a_live_sink() {
+    let x = xdg();
+    install_fixture(&x, ID, "http://127.0.0.1/*");
+    let rt = load(&opts(&x));
+    let n = rt.take_notices();
+    assert!(
+        matches!(n.as_slice(), [Notice::AddonFound { id, name }] if id == ID && name == "Fixture Site"),
+        "{n:?}"
+    );
+    rt.reload_now();
+    assert!(rt.take_notices().is_empty(), "found is once per digest");
+
+    // Trusted: Active, no notice.
+    trust(&x, ID);
+    rt.reload_now();
+    assert!(rt.take_notices().is_empty());
+
+    // A changed file stops it and says so once.
+    append_to(&x.user_dir.join(ID).join("manifest.toml"));
+    rt.reload_now();
+    let n = rt.take_notices();
+    assert!(
+        matches!(n.as_slice(), [Notice::AddonChanged { id, .. }] if id == ID),
+        "{n:?}"
+    );
+    rt.reload_now();
+    assert!(rt.take_notices().is_empty(), "changed is deduplicated");
+
+    // A live sink gets the notice as soon as it happens.
+    let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let sink = Arc::clone(&seen);
+    rt.set_notice_sink(move |n| sink.lock().unwrap().push(n));
+    undo_append(&x.user_dir.join(ID).join("manifest.toml"));
+    rt.reload_now();
+    assert_eq!(seen.lock().unwrap().len(), 0, "back to the trusted bytes");
+    // Make the trust file unusable: one security notice, no add-on notices.
+    std::fs::set_permissions(
+        &x.trust_file,
+        std::os::unix::fs::PermissionsExt::from_mode(0o666),
+    )
+    .unwrap();
+    rt.reload_now();
+    assert!(
+        matches!(
+            seen.lock().unwrap().as_slice(),
+            [Notice::TrustFileUnusable("writable")]
+        ),
+        "{:?}",
+        seen.lock().unwrap()
+    );
+    rt.reload_now();
+    assert_eq!(seen.lock().unwrap().len(), 1, "not repeated");
+}
+
+/// G-13: a trusted package that does not link is `Incompatible` and says so once.
+#[test]
+fn g13_g16_an_incompatible_package_has_one_notice() {
+    let x = xdg();
+    let dir = install_fixture(&x, ID, "http://127.0.0.1/*");
+    let empty: &[u8] = &[0, 0x61, 0x73, 0x6d, 0x0d, 0, 1, 0];
+    put(&dir.join("plugin.wasm"), empty);
+    trust(&x, ID);
+    let rt = load(&opts(&x));
+    assert_eq!(state(&rt), LocalState::Incompatible);
+    let n = rt.take_notices();
+    assert!(
+        matches!(n.as_slice(), [Notice::AddonIncompatible { id, .. }] if id == ID),
+        "{n:?}"
+    );
+    rt.reload_now();
+    assert!(rt.take_notices().is_empty());
 }
 
 /// The table of ADR-0031 section 2.3.3 through the running runtime: a record written, disabled,
@@ -479,6 +698,12 @@ fn g14_fresh_instance_per_call_and_the_per_scope_cap() {
     let mut last = Vec::new();
     for i in 0..1000u32 {
         let mut r = rows[1].1.clone();
+        // AP-2: a text-only change never triggers a third-party derive; an attribute change does.
+        r.class = Some(Arc::from(if i % 2 == 0 {
+            "ticket-row a"
+        } else {
+            "ticket-row b"
+        }));
         r.text = Some(Arc::from(i.to_string()));
         b.upsert(1, r);
         let ops = collect(&mut b, &tree, Duration::from_secs(5));

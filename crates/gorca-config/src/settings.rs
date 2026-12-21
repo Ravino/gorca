@@ -7,7 +7,7 @@
 use std::fmt::Write as _;
 
 /// Current schema version (ADR-0005 7.3).
-pub const SCHEMA: u32 = 6;
+pub const SCHEMA: u32 = 7;
 
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
 pub enum Preset {
@@ -1191,6 +1191,12 @@ pub struct ReportSettings {
     pub review_follows: bool,
     /// Announce copy start mark set and moves (ADR-0035 §2.7).
     pub review_marks: bool,
+    /// Announce a new local add-on found and not trusted (ADR-0031 §2.3.2).
+    pub addon_found: bool,
+    /// Announce that a trusted add-on changed since it was trusted and was stopped.
+    pub addon_changed: bool,
+    /// Announce that an add-on needs a rebuild for this gorca version.
+    pub addon_incompatible: bool,
 }
 
 impl Default for ReportSettings {
@@ -1216,6 +1222,9 @@ impl Default for ReportSettings {
             find_count: true,
             review_follows: true,
             review_marks: true,
+            addon_found: true,
+            addon_changed: true,
+            addon_incompatible: true,
         }
     }
 }
@@ -1498,6 +1507,9 @@ pub struct Overlay {
     pub find_count: Option<bool>,
     pub review_follows: Option<bool>,
     pub review_marks: Option<bool>,
+    pub addon_found: Option<bool>,
+    pub addon_changed: Option<bool>,
+    pub addon_incompatible: Option<bool>,
     pub review_focus_follows: Option<bool>,
     pub review_caret_follows: Option<bool>,
 }
@@ -1588,6 +1600,15 @@ impl Overlay {
         }
         if let Some(v) = self.review_marks {
             s.report.review_marks = v;
+        }
+        if let Some(v) = self.addon_found {
+            s.report.addon_found = v;
+        }
+        if let Some(v) = self.addon_changed {
+            s.report.addon_changed = v;
+        }
+        if let Some(v) = self.addon_incompatible {
+            s.report.addon_incompatible = v;
         }
         if let Some(v) = self.review_focus_follows {
             s.review.focus_follows = v;
@@ -1719,6 +1740,21 @@ impl Overlay {
             &mut self.review_marks,
             &old.report.review_marks,
             &new.report.review_marks,
+        );
+        keep(
+            &mut self.addon_found,
+            &old.report.addon_found,
+            &new.report.addon_found,
+        );
+        keep(
+            &mut self.addon_changed,
+            &old.report.addon_changed,
+            &new.report.addon_changed,
+        );
+        keep(
+            &mut self.addon_incompatible,
+            &old.report.addon_incompatible,
+            &new.report.addon_incompatible,
         );
     }
 }
@@ -2144,6 +2180,9 @@ pub static SETTINGS: &[SettingDef] = &[
     row_since("report", "find_count", SettingType::Bool, "true", 5),
     row_since("report", "review_follows", SettingType::Bool, "true", 5),
     row_since("report", "review_marks", SettingType::Bool, "true", 5),
+    row_since("report", "addon_found", SettingType::Bool, "true", 7),
+    row_since("report", "addon_changed", SettingType::Bool, "true", 7),
+    row_since("report", "addon_incompatible", SettingType::Bool, "true", 7),
     row_since("review", "focus_follows", SettingType::Bool, "true", 5),
     row_since("review", "caret_follows", SettingType::Bool, "true", 5),
     row_since("review", "simple", SettingType::Bool, "true", 5),
@@ -2528,7 +2567,7 @@ mod tests {
             ]
         );
         let text = defaults_toml();
-        assert!(text.starts_with("schema = 6\n"));
+        assert!(text.starts_with("schema = 7\n"));
         assert!(text.contains("[speech]\nrate = 50\n"));
     }
 

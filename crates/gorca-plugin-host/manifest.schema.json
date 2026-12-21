@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ravino/gorca/plugin/manifest.schema.json",
+  "title": "gorca plugin manifest (manifest-version 2 and 3)",
+  "description": "The closed manifest schema of a gorca plugin package (ADR-0026, ADR-0031, ADR-0032). Unknown keys are refused (MV-7). The authoritative validator is `gorca plugin check`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["manifest-version", "plugin"],
+  "properties": {
+    "manifest-version": { "type": "integer", "enum": [2, 3] },
+    "plugin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "version", "author", "world", "min-gorca"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+          "description": "Reverse-domain style id; `gorca.*` and `dev.*` are reserved."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[A-Za-z0-9 ._'( )&-]+$",
+          "description": "ASCII display name for attribution (MV-6)."
+        },
+        "version": { "type": "string", "description": "Semver, informational." },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "ASCII author for attribution (MV-6)."
+        },
+        "world": {
+          "type": "string",
+          "enum": ["site", "app-module", "data"],
+          "description": "`data` is first-party only (K0, ADR-0031 12f)."
+        },
+        "class": { "type": "string", "enum": ["interactive", "refinement"] },
+        "min-gorca": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "memory-mib": { "type": "integer", "minimum": 1, "maximum": 64 }
+      }
+    },
+    "permissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "grants": { "type": "array", "items": { "type": "string" } },
+        "reasons": { "type": "object", "additionalProperties": { "type": "string" } },
+        "contribute-facts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "groups": { "type": "array", "items": { "type": "string" } },
+            "class": { "type": "string", "enum": ["inferred", "secondary"] }
+          }
+        },
+        "offer-actions": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kinds": { "type": "array", "items": { "type": "string" } },
+            "effects": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "keys": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "chords": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "structure": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "roles": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "match": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "apps": {
+          "type": "array",
+          "maxItems": 32,
+          "items": { "type": "string" },
+          "description": "Verified application identities: bare exe name, exe:<path>, snap:<name>, flatpak:<id>, desktop:<id>."
+        },
+        "urls": {
+          "type": "array",
+          "maxItems": 32,
+          "items": { "type": "string" },
+          "description": "Structured URL patterns; exact hosts for third-party site plugins."
+        }
+      }
+    },
+    "watch": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "integer", "minimum": 1, "maximum": 65535 },
+          "tag": { "type": "string" },
+          "class": { "type": "string" },
+          "aria-role": { "type": "string" },
+          "role": { "type": "string" },
+          "accessible-id": { "type": "string" }
+        }
+      }
+    },
+    "provides": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "system-scopes": { "type": "string", "const": "scopes.toml" }
+      },
+      "description": "First-party `world = \"data\"` package only."
+    },
+    "input": { "type": "array", "description": "Manifest v3 (`input-policy` grant)." },
+    "pass-keys": { "type": "array", "description": "Manifest v3 (`input-policy` grant)." },
+    "selector": { "type": "array", "description": "Manifest v3 (virtual actions)." },
+    "vaction": { "type": "array", "description": "Manifest v3 (virtual actions)." },
+    "vgroup": { "type": "array", "description": "Manifest v3 (synthetic containers)." }
+  }
+}

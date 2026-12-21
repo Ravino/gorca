@@ -333,6 +333,7 @@ impl AppServer {
         let mut known: Option<(String, String)> = None;
         let mut settle_ms = 0u32;
         let mut exe: Option<String> = None;
+        let mut evidence = gorca_model::IdentityEvidence::Unknown;
         // Identity re-resolution: the identity helper may not have been up yet when this
         // application was first seen; ask again with a bounded backoff (attempts so far).
         let mut reidentify: Option<usize> = None;
@@ -362,7 +363,10 @@ impl AppServer {
                 () = reidentify_due, if reidentify.is_some() && known.is_some() => {
                     let attempt = reidentify.unwrap_or(0) + 1;
                     if let Some((pid, start)) = self.identity {
-                        exe = crate::proc::exe_of_async(pid, start).await;
+                        evidence = crate::proc::evidence_of_async(pid, start)
+                            .await
+                            .unwrap_or_default();
+                        exe = crate::proc::identity_of_evidence(&evidence);
                     }
                     if exe.is_some() {
                         reidentify = None;
@@ -373,6 +377,7 @@ impl AppServer {
                                 n,
                                 app_pid,
                                 exe.as_deref(),
+                                &evidence,
                                 verified,
                                 settle_ms,
                             );
@@ -390,16 +395,20 @@ impl AppServer {
                             let (toolkit, app_name) = found.unwrap_or_default();
                             settle_ms =
                                 settle_window_ms(&toolkit, &app_name, self.identity).await;
-                            exe = match self.identity {
-                                Some((pid, start)) => crate::proc::exe_of_async(pid, start).await,
-                                None => None,
+                            evidence = match self.identity {
+                                Some((pid, start)) => crate::proc::evidence_of_async(pid, start)
+                                    .await
+                                    .unwrap_or_default(),
+                                None => gorca_model::IdentityEvidence::Unknown,
                             };
+                            exe = crate::proc::identity_of_evidence(&evidence);
                             announce_info(
                                 &port,
                                 &toolkit,
                                 &app_name,
                                 app_pid,
                                 exe.as_deref(),
+                                &evidence,
                                 verified,
                                 settle_ms,
                             );
@@ -433,12 +442,15 @@ impl AppServer {
                             settle_ms =
                                 settle_window_ms(&toolkit, &app_name, self.identity).await;
                             if exe.is_none() {
-                                exe = match self.identity {
+                                evidence = match self.identity {
                                     Some((pid, start)) => {
-                                        crate::proc::exe_of_async(pid, start).await
+                                        crate::proc::evidence_of_async(pid, start)
+                                            .await
+                                            .unwrap_or_default()
                                     }
-                                    None => None,
+                                    None => gorca_model::IdentityEvidence::Unknown,
                                 };
+                                exe = crate::proc::identity_of_evidence(&evidence);
                             }
                             announce_info(
                                 &port,
@@ -446,6 +458,7 @@ impl AppServer {
                                 &app_name,
                                 app_pid,
                                 exe.as_deref(),
+                                &evidence,
                                 verified,
                                 settle_ms,
                             );
@@ -485,6 +498,7 @@ impl AppServer {
                                 n,
                                 app_pid,
                                 exe.as_deref(),
+                                &evidence,
                                 true,
                                 settle_ms,
                             );
@@ -618,12 +632,14 @@ fn schedule_wake(
 /// (a helper that started late or restarted); after the last one the identity stays as it is.
 const REIDENTIFY_BACKOFF_MS: [u64; 5] = [500, 1_000, 2_000, 5_000, 15_000];
 
+#[allow(clippy::too_many_arguments)]
 fn announce_info(
     port: &AppPort,
     toolkit: &str,
     app_name: &str,
     pid: Option<u32>,
     exe: Option<&str>,
+    evidence: &gorca_model::IdentityEvidence,
     verified_shell: bool,
     settle_ms: u32,
 ) {
@@ -639,6 +655,8 @@ fn announce_info(
         // verified identity, never `app_name` (B-1 2.2).
         dump_complete: verified_shell,
         exe: exe.map(|e| Arc::from(clip(e, 64))),
+        evidence: Box::new(evidence.clone()),
+        same_uid: pid.is_some_and(crate::proc::same_uid),
         text_unit: class.text_unit(),
         text_insert_slack: class.text_insert_slack(),
         edit_quirks: class.edit_quirks(),

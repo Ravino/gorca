@@ -30,6 +30,8 @@ pub mod limits;
 pub mod local;
 pub mod mac;
 pub mod package;
+pub mod residency;
+pub mod sdk;
 pub mod slot;
 pub mod sysscope;
 pub mod text;

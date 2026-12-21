@@ -1,0 +1,18 @@
+# Identity selectors of the system scopes (ADR-0031 §2.11.4, schema 1). Closed data: an identity
+# absent from these lists is an ordinary application, and SS-0/SS-3 stay as structural nets.
+schema = 1
+
+[process]
+shell = ["gnome-shell"]
+auth = ["gcr-prompter", "gcr4-prompter", "pinentry-gnome3", "pinentry-gtk-2", "pinentry-qt",
+        "ssh-askpass", "gnome-ssh-askpass", "polkit-gnome-authentication-agent-1"]
+consent = ["xdg-desktop-portal-gnome", "xdg-desktop-portal-gtk"]
+gorca = ["gorca"]
+
+[terminal]
+credential-programs = ["sudo", "su", "doas", "pkexec", "passwd", "chsh", "chfn", "login", "kinit",
+                       "cryptsetup", "gpg", "pinentry-curses", "pinentry-tty", "ssh-add", "ssh-keygen"]
+
+[identity]
+interpreters = ["python3", "python3.13", "gjs", "gjs-console", "perl", "ruby", "node", "nodejs", "java",
+                "mono", "dotnet", "lua", "wish", "tclsh", "sh", "bash", "dash"]

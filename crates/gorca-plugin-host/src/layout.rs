@@ -4,7 +4,8 @@
 //! ```text
 //! <id>/
 //!   manifest.toml          required
-//!   plugin.wasm            required
+//!   plugin.wasm            required, except for `world = "data"` (validated after the manifest)
+//!   scopes.toml            only for `world = "data"` with `[provides] system-scopes`
 //!   i18n/<lang>.msg        optional, `en` and `ru`
 //!   LICENSE*, README*      optional, ignored by the host but pinned
 //! ```
@@ -24,6 +25,8 @@ use rustix::fs::{AtFlags, Dir, FileType, Mode, OFlags};
 use rustix::io::Errno;
 use sha2::{Digest as _, Sha256};
 
+use crate::sysscope::SCOPES_PATH;
+
 /// Manifest cap.
 pub const MAX_MANIFEST_BYTES: u64 = 64 << 10;
 /// Component file cap (ADR-0026 §2.5.3).
@@ -32,6 +35,8 @@ pub const MAX_COMPONENT_BYTES: u64 = 8 << 20;
 pub const MAX_PACKAGE_BYTES: u64 = 16 << 20;
 /// One message catalog (ADR-0031 PK-4).
 pub const MAX_CATALOG_BYTES: u64 = 256 << 10;
+/// `scopes.toml` of the system-scopes data package.
+pub const MAX_SCOPES_BYTES: u64 = 64 << 10;
 /// One `LICENSE*` or `README*` file.
 pub const MAX_DOC_BYTES: u64 = 256 << 10;
 /// Most entries a package may hold (a hostile directory must not make the loader read forever).
@@ -227,6 +232,7 @@ fn cap_of(rel: &str) -> Option<u64> {
     match rel {
         MANIFEST_PATH => Some(MAX_MANIFEST_BYTES),
         COMPONENT_PATH => Some(MAX_COMPONENT_BYTES),
+        SCOPES_PATH => Some(MAX_SCOPES_BYTES),
         _ => {
             if let Some(name) = rel.strip_prefix("i18n/") {
                 let lang = name.strip_suffix(".msg")?;
@@ -436,10 +442,10 @@ pub fn read_package_with(
             take(&mut files, &root, &name, name.clone(), ft)?;
         }
     }
-    for need in [MANIFEST_PATH, COMPONENT_PATH] {
-        if !files.contains_key(need) {
-            return Err(refuse(RefuseCode::Missing, need));
-        }
+    // The component presence depends on the manifest world (`data` has none) and is checked by
+    // the package validator after the manifest is parsed (ADR-0031 PK layout, r2).
+    if !files.contains_key(MANIFEST_PATH) {
+        return Err(refuse(RefuseCode::Missing, MANIFEST_PATH));
     }
     Ok(files)
 }

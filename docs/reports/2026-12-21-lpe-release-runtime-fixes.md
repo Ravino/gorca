@@ -304,3 +304,129 @@ creating backup clutter. No commit was made for this verification.
   twice or `systemctl --user restart gorca.service`); this touches only our units, never Orca.
 - Task download/extraction, toggle stubs and verification logs were temporary and removed
   after this report; no installed temp files remain.
+
+## 5. Published v0.2.0 clean install and runtime verification (2026-12-21)
+
+Scope: installed the published v0.2.0 release bundle over the existing normal-path v0.1.1
+installation, keeping owner config/trust/private `private-addon`, without restarting live
+gorca or touching live Orca, and without backup clutter. No commit was made.
+
+### Asset and bundle
+
+- Downloaded
+  https://github.com/Ravino/gorca/releases/download/v0.2.0/gorca-0.2.0-linux-x86_64.tar.gz
+  to a fresh temp directory: **11,904,178 B**, SHA-256
+  `fb1bc8235c352ffd24194abdc0b9ca9c441fd1b3735f0bc964f4385589a6d17a` (matches the published
+  checksum).
+- Extracted `MANIFEST.txt`: version 0.2.0, commit
+  `dbd3833173c4f82871679526a30551ff5b2d7e3d` (`dbd383317`), `commit_dirty=no`, built
+  2026-12-21T05:18:46Z, binary `gorca dbd383317`, packed size **11,064,316 B**, packed sha256
+  `ebe59c99a819351b6e75f797dcb1513dcc7517f55357c34dc52aafdd31ee095a`, unpacked size
+  47,299,184 B, unpacked sha256
+  `394c22010c6e8177d282aa80e6279f7856401cf0ab5a9806768fd7ddde1c9408`, UPX 4.2.4, static
+  musl; `gorca.telegram-web` pin digest
+  `9b7f1ba06aa40639a5333336bc87c1d8b2ba444f1dc8495ab47326a10bb37872`, 71 sounds,
+  `LICENSE-libxkbcommon` present.
+- Bundle `SHA256SUMS`: **155 entries, 155 OK, 0 failures**; `install.sh` is the bundled
+  wrapper around `tools/install-dev.sh --system`.
+
+### Live state observed before install (read-only)
+
+- Installed binary was v0.1.1: `/usr/local/bin/gorca` `gorca fd326774`, sha256
+  `d924f103...079627`.
+- `gorca.service` was already **failed** (`Result=timeout` since 04:38:34 MSK; old
+  `ExecMainPID=754514` killed with SIGKILL/status 9 after a crash/restart/timeout sequence).
+- `gorca-fallback.service` was **active (running)** since 04:38:37, MainPID `754572`
+  (`/usr/bin/python3.13 ... orca`).
+- `gorca-identity.service` was **active (running)** since 03:35:54, MainPID `3874640`
+  (`/usr/local/bin/gorca --identity-helper`).
+- These states were not modified by the install: after install gorca.service still failed,
+  fallback still active/running with the same PID 754572 (Orca untouched), and identity still
+  active/running with PID 3874640, whose `/proc/3874640/exe` now reads
+  `/usr/local/bin/gorca (deleted)` because the new binary replaced the old path on disk.
+
+### Install and payload verification
+
+- Ran the bundle's `./install.sh --system` from the extracted directory (normal paths:
+  `/usr/local/bin/{gorca,gorca-toggle,gorca-fallback,gorca-fallback.sh,gorca-settings}`,
+  `/usr/local/lib/gorca/{extensions,settings}`, `/usr/lib/gorca/addons/gorca.telegram-web`,
+  `/usr/share/gorca/sounds/default`, `/usr/local/share/{applications,icons}`,
+  `~/.config/systemd/user/gorca*.service`, `/etc/udev/rules.d/70-gorca-cpu-dma-latency.rules`,
+  `~/.local/share/gnome-shell/extensions/gorca-helper@gorca`, Super+Alt+G keybinding).
+  Installer rc 0; atomic file replace and staging-directory swaps only; the installer ran
+  `systemctl --user daemon-reload` but did not start/stop/restart any process or Orca.
+- `./install.sh --system --verify`: **`verify: ok (29 checks)`**, all 29 OK. (The release
+  report's 27-check scratch run used `--no-udev --no-keybinding --no-systemctl --no-sudo`,
+  which omits the udev and keybinding checks; the full normal layout has 29 and all pass.)
+  `systemd-analyze --user verify` on all three units rc 0.
+- Installed `/usr/local/bin/gorca`: `gorca dbd383317`, sha256
+  `ebe59c99a819351b6e75f797dcb1513dcc7517f55357c34dc52aafdd31ee095a`; `file` statically linked;
+  no `PT_INTERP`/`DYNAMIC`/`NEEDED`; `upx -t` OK (UPX 4.2.4); no `libxkbcommon.so` string;
+  `gorca plugin pins` prints only
+  `gorca.telegram-web 9b7f1ba06aa40639a5333336bc87c1d8b2ba444f1dc8495ab47326a10bb37872`.
+- Installed payload equals the bundle byte-for-byte: recursive `diff -r` for
+  `/usr/local/lib/gorca/{extensions,settings}` and `/usr/lib/gorca/addons/gorca.telegram-web`,
+  `cmp` for all scripts, sounds 71/71 byte-equal, helper extension 3 files equal.
+- Both installed WASM extensions expose `gorca:ext/{types,hooks,terminal,chooser}@0.5.0`.
+  Private-session daemon smoke with default `/usr/local/lib/gorca/extensions` and a temp
+  `[plugins] enabled = true` config logged `extensions loaded
+  extensions=["ext-gnome-shell", "ext-vte"]`, `terminal policy: ext-vte WASM component`,
+  `shell policy: ext-gnome-shell WASM component`, `plugin loaded
+  id=gorca.telegram-web tier=FirstParty` and `plugin runtime ready
+  plugins=["gorca.telegram-web"]`.
+- Owner data untouched: pre/post SHA-256 and mtime identical for
+  `~/.local/share/gorca/plugins/private-addon/{manifest.toml,plugin.wasm,i18n/en.msg,i18n/ru.msg}`
+  and `~/.config/gorca/plugin-trust.d/private-addon.manifest.toml`; `gorca.toml` unchanged.
+- Clutter scan before and after over all normal install/config/state paths found **no**
+  gorca `.bak*`, `.old`, `.orig`, `*.tmp`, `*.gorca-*`, `.gorca-addons-*` or
+  `/tmp/gorca-unit.*` entries.
+
+### Identity helper, XKB and toggle stub tests
+
+- Installed `gorca-identity.service` has no `MemoryDenyWriteExecute`, keeps the namespace-free
+  hardening and `Type=notify`; `systemd-analyze --user verify` rc 0.
+- Private-session test of installed `/usr/local/bin/gorca --identity-helper` (private runtime
+  dir, `GORCA_IDENTITY_CLIENT_UNIT=`): started without SEGV, socket mode **0600**, parent dir
+  **0700**, log `gorca identity helper listening on ...`, request `ID 1 999999 0` answered
+  `NO 1`; SIGTERM wait rc 143, no core dump.
+- XKB US+RU private session: `GORCA_PASSTHROUGH='GORCA_LAYOUTS GORCA_LOG'
+  GORCA_LAYOUTS=us,ru GORCA_LOG=info tools/private-session.sh --no-display --quiet --
+  timeout -s TERM 3 /usr/local/bin/gorca --no-probe --no-pointer --no-cues --no-keyboard
+  --speech=ssip --ssip-socket=/nonexistent/ssip.sock --ext-dir=`: started/stopped cleanly
+  (`timeout` rc 124 expected), **0** `libxkbcommon is not available`/`quick-navigation`
+  warnings (only `speech backend changed notice=Unavailable` for the nonexistent SSIP socket).
+  Bad-layout probe `GORCA_LAYOUTS=us,ru,zz_no_such_layout` logged libxkbcommon errors for
+  `symbols/zz_no_such_layout` searching `/usr/share/X11/xkb` and
+  `gorca_input_xkb: xkb refused the layout layout=zz_no_such_layout`, confirming the static
+  parser is active.
+- Toggle stub test: installed `/usr/local/bin/gorca-toggle` is byte-identical to bundle
+  `tools/gorca-toggle.sh`; run with stub `systemctl`, `espeak-ng`, `spd-say`, `notify-send`
+  first in PATH and a temp `XDG_RUNTIME_DIR` (no live calls): `off` rc 0 (reset-failed, start,
+  `espeak-ng -- gorca on`), `on` rc 0 (stop, `espeak-ng -- gorca off`), `fallback` rc 0
+  (stop fallback, reset-failed, start gorca), `espeak_fail` rc 0 (`espeak-ng` then
+  `spd-say -w -- gorca on`), start failure rc 1 (`notify-send ... gorca failed to start`,
+  `espeak-ng -- gorca start failed`).
+
+### Owner action and expected confirmation
+
+- **Current live state is the crash-loop fallback**, so the exact owner step is **press
+  Super+Alt+G once** (not twice): the toggle stops only our `gorca-fallback.service` (ending
+  the Orca process that unit started), clears `gorca.service` failed/start-limit state with
+  `systemctl --user reset-failed gorca.service`, and starts the new v0.2.0 `gorca.service`.
+  A second press would stop the newly started gorca. No manual `daemon-reload` is needed.
+  Equivalent explicit sequence, if preferred:
+  `systemctl --user stop gorca-fallback.service && systemctl --user reset-failed gorca.service
+  && systemctl --user start gorca.service`.
+- The live identity helper is still the old v0.1.1 process (mapped as deleted). It is
+  protocol-compatible and already active; to also make the helper process run the v0.2.0
+  binary, run `systemctl --user restart gorca-identity.service` (brief socket rebind; no
+  gorca/Orca impact) before or after the start above.
+- Expected confirmation after the owner action: `gorca --version` -> `gorca dbd383317`;
+  `systemctl --user is-active gorca.service` -> `active`;
+  `gorca-fallback.service` -> `inactive`; `gorca-identity.service` -> `active` (and its
+  `/proc/<pid>/exe` is `/usr/local/bin/gorca`, not deleted after the optional restart); new
+  gorca MainPID whose `/proc/<pid>/exe` -> `/usr/local/bin/gorca`; journal shows the helper
+  listening. If gorca starts in safe mode after the prior crash loop, leave it with
+  `gorca safe-mode off` (or `gorca+Ctrl+Shift+D`) once the stability issue is cleared.
+- Task download/extraction, toggle stubs and verification logs were temporary and removed
+  after this report; no installed temp files remain.

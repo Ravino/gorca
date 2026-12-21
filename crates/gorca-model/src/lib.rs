@@ -34,8 +34,8 @@ pub use doc::{
     SrcNodeId, TextAnchor, TextEdit,
 };
 pub use event::{
-    AppInfo, AppLifecycle, CaretOrigin, ConnectorKind, DocKind, LazyText, NodeEvent, Politeness,
-    RawEvent, RawMsg, SemTables, TextDelta, WebEngine, WindowKind,
+    AppInfo, AppLifecycle, CaretOrigin, ConnectorKind, DocKind, IdentityEvidence, LazyText,
+    NodeEvent, Politeness, RawEvent, RawMsg, SemTables, TextDelta, WebEngine, WindowKind,
 };
 pub use fact::{Fact, Subject};
 pub use geometry::{Point, Rect};

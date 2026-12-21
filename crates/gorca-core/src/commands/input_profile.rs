@@ -840,6 +840,9 @@ impl Reader {
             verified: info.plugin_verified,
             doc: site,
             generation: 0,
+            evidence: gorca_model::IdentityEvidence::Unknown,
+            same_uid: false,
+            has_terminal: false,
         };
         service.declares_pass(&scope)
     }

@@ -1,0 +1,9 @@
+# a schema 6 file with the sensitive-app deny list and comments
+schema = 7
+
+[security]
+# user-edited denylist
+sensitive_apps = ["custom-vault*", "my-pinentry"]
+
+[speech]
+rate = 55

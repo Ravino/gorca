@@ -27,7 +27,7 @@ use crate::identity_svc::{
     ENV_SERVER_UNIT, HELPER_UNIT, HelperError, RETRY, parse_reply, peer_unit, socket_path_from,
     unit_from, uses_helper,
 };
-use crate::proc::verified_identity;
+use crate::proc::{evidence_from_identity, verified_evidence, verified_identity};
 
 /// Entries after which finished ones are dropped (running applications are far fewer; this only
 /// bounds a pathological churn of short-lived processes).
@@ -127,6 +127,23 @@ impl Client {
             warn_once(&e, self.socket.as_deref());
         }
         answer
+    }
+
+    /// The verified evidence of `(pid, start)` (ADR-0031 §2.11.1), cached like [`Self::resolve`].
+    /// The helper's `ID` reply names the class for snap, flatpak and desktop evidence; a native
+    /// executable comes as its verified file name (no canonical path on that wire).
+    pub fn resolve_evidence(
+        &self,
+        pid: u32,
+        start: u64,
+        timeout: Duration,
+    ) -> Option<gorca_model::IdentityEvidence> {
+        if self.local {
+            return verified_evidence(pid, start);
+        }
+        self.resolve(pid, start, timeout)
+            .as_deref()
+            .map(evidence_from_identity)
     }
 
     /// Drop the cached answer of an application that is gone (a new process may reuse the pid).
@@ -299,8 +316,18 @@ fn global() -> &'static Client {
 }
 
 /// The identity of `(pid, start)` for the running daemon (cached; see [`Client`]).
+#[allow(dead_code)]
 pub fn resolve(pid: u32, start: u64, timeout: Duration) -> Option<String> {
     global().resolve(pid, start, timeout)
+}
+
+/// The verified evidence of `(pid, start)` through the shared client (same cache).
+pub fn resolve_evidence(
+    pid: u32,
+    start: u64,
+    timeout: Duration,
+) -> Option<gorca_model::IdentityEvidence> {
+    global().resolve_evidence(pid, start, timeout)
 }
 
 /// Forget the cached identity of an application that is gone.

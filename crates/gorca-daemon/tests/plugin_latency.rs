@@ -366,6 +366,9 @@ fn writer_delay_with_ten_plugins_against_none() {
         verified: true,
         doc: true,
         generation: 0,
+        evidence: gorca_model::IdentityEvidence::Unknown,
+        same_uid: false,
+        has_terminal: false,
     };
     let runner = rt.open(&scope, Arc::new(|| {})).expect("scope");
     let mut bridge = PluginBridge::new(runner, rt.governor(), scope);

@@ -146,7 +146,12 @@ the first closed alpha; the milestone ledger is in `docs/plan/phase-3.md` §1.1.
   and strikes. First-party plugins are pinned by SHA-256 in the daemon. Third-party site-scoped
   plugins are supported: install a package, trust it with `gorca plugin install` / `gorca plugin
   trust` (ADR-0031; the trust review shows the digested bytes), and it loads with `[plugins]
-  enabled = true`; application-scoped plugins and a plugin store are not available yet. A
+  enabled = true`. Application-scoped plugins need the pinned first-party data package
+  `gorca.system-scopes` installed under `/usr/lib/gorca/addons/gorca.system-scopes`; third-party
+  plugins never run in system scopes (Shell, authentication, gorca, terminals) and terminal
+  credential entry remains deferred. The plugin SDK preview is `gorca plugin sdk --out DIR`,
+  `gorca plugin new` and `gorca plugin build` (see `docs/guide/writing-a-plugin.md`); a plugin
+  store is Phase 4. A
   statistical plugin scheduler (SPS) is available with `[plugins] scheduler = "sps"`;
   the default stays `"labels"` because SPS has not yet met its acceptance gate on every
   measure (`docs/reports/m18a-3-sps.md`). On hybrid-CPU machines `[plugins] placement` steers
@@ -265,8 +270,9 @@ Planned, not done:
   `report.synthetic_structure` (both off by default; the report toggle applies live); the
   Telegram Web manifest declares a chat-header group. Open: `explain` attribution, a guest-WASM
   group fixture, a live SN-TG1 fixture and safety metric numbers.
-- Application-scoped third-party plugins, a plugin store and plugin distribution (ADR-0019,
-  ADR-0031, ADR-0026); Debian packaging, onboarding and a release process (M17).
+- A plugin store, signing and plugin distribution beyond the CLI (ADR-0019, ADR-0031, ADR-0026);
+  terminal credential-entry detection (ADR-0031 slice 12h, deferred by the owner); Debian
+  packaging, onboarding and a release process (M17).
 - Open parts of the partial items above: M13 S-8 benches/e2e and the SSIP cue CU-2 exception
   (ADR-0017 is Proposed), the M14 S-8 review/acceptance (ADR-0011 is Proposed), M21 S-18
   acceptance (ADR-0035 is Proposed; live graph export source, owner StablePath key split,

@@ -85,6 +85,22 @@ fn scope(app: &str, url: &str, verified: bool) -> ScopeSpec {
         verified,
         doc: true,
         generation: 0,
+        evidence: if verified {
+            match app.strip_prefix("snap:") {
+                Some(n) => gorca_model::IdentityEvidence::Snap(n.into()),
+                None => match app.strip_prefix("flatpak:") {
+                    Some(i) => gorca_model::IdentityEvidence::Flatpak(i.into()),
+                    None => gorca_model::IdentityEvidence::Exe {
+                        name: app.into(),
+                        path: "".into(),
+                    },
+                },
+            }
+        } else {
+            gorca_model::IdentityEvidence::Unknown
+        },
+        same_uid: verified,
+        has_terminal: false,
     }
 }
 

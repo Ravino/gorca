@@ -20,9 +20,9 @@
 
 mod reload;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering as AtomicOrdering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, RwLock};
 use std::time::{Duration, Instant};
 
@@ -48,10 +48,13 @@ use gorca_plugin_host::limits::{B1_BACKGROUND, B2_INTERACTIVE, FuelGrant, KAPPA_
 use gorca_plugin_host::local::{Activation, Inputs, LocalState};
 pub use gorca_plugin_host::package::parse_pins;
 use gorca_plugin_host::package::{
-    Manifest, Package, Pin, Priority, Source, Watch, World, load_dir_traced,
+    Manifest, Package, Pin, Priority, Source, Watch, World, load_dir_traced_scoped,
 };
 use gorca_plugin_host::slot::{Action, Event, JobId, Slot, SlotState};
-use gorca_plugin_host::sysscope::{Classification, ScopeKey, classify};
+use gorca_plugin_host::sysscope::{
+    Classification, IdEvidence, SYSTEM_SCOPES_ID, ScopeKey, SystemScopes, classify, classify_app,
+    load_system_scopes,
+};
 use gorca_plugin_host::trust::{Perms, SystemScope, TrustTier};
 use gorca_plugin_host::trust_store::{TrustFile, TrustRecord, Unusable};
 use gorca_plugin_host::urlmatch::{UrlPattern, host_of, origin_of};
@@ -517,6 +520,8 @@ struct Entry {
     /// When the plugin was masked in a scope (ADR-0019 §2.5 escalation to `Quarantined`).
     masked_at: Mutex<Vec<Instant>>,
     quarantined: AtomicBool,
+    /// Decayed activation count for the residency share (RS-1); 0 = never activated.
+    activations: AtomicU64,
 }
 
 /// Masked in this many scopes within [`QUARANTINE_WINDOW`] is quarantined.
@@ -581,39 +586,82 @@ impl Entry {
         }
     }
 
-    fn matches(&self, scope: &ScopeSpec) -> bool {
+    fn matches(&self, scope: &ScopeSpec, scopes: Option<&SystemScopes>) -> bool {
         if self.stopped() {
             return false;
         }
         let third = self.third_party();
-        // K2 plugins serve one document, K1 plugins one application. A third-party application
-        // plugin waits for application scopes (SC-6): the classifier answers `Unknown` for them.
+        // K2 plugins serve one document, K1 plugins one application (first and third party once
+        // 12g: an application third party runs only on an Ordinary application scope).
         match (self.manifest.world, scope.doc) {
-            (World::Site, true) => {}
-            (World::AppModule, false) if !third => {}
-            (World::Site, false) | (World::AppModule, _) => return false,
+            (World::Site, true) | (World::AppModule, false) => {}
+            (World::Site, false) | (World::AppModule, true) | (World::Data, _) => return false,
         }
+        let evidence = daemon_evidence(&scope.evidence);
         let url = scope.url.as_deref();
-        let app_ok =
-            self.manifest.apps.is_empty() || self.manifest.apps.iter().any(|a| **a == *scope.app);
+        let app_ok = self.manifest.apps.is_empty()
+            || self.manifest.selectors.iter().any(|sel| {
+                evidence.as_ref().is_some_and(|e| e.matches(sel)) || sel.identity() == *scope.app
+            });
         let url_ok = !self.url_scoped()
             || url.is_some_and(|u| {
                 self.manifest.urls.iter().any(|p| p.matches(u))
                     || self.extra_urls.iter().any(|p| p.matches(u))
             });
         // An unverified identity gets first-party plugins without a URL scope only: the
-        // application's name is what it says about itself (ADR-0026 section 2.7).
-        let identity_ok =
-            scope.verified || (self.tier == TrustTier::FirstParty && !self.url_scoped());
-        // Third-party code runs on ordinary scopes only (SY-1): a document with a usable origin.
-        let ordinary = !third
-            || classify(&ScopeKey::Document {
+        // application's name is what it says about itself (ADR-0026 section 2.7). A third-party
+        // application scope is judged by the classifier (evidence grade, uid, no terminal).
+        let identity_ok = if third && !scope.doc {
+            true
+        } else {
+            scope.verified || (self.tier == TrustTier::FirstParty && !self.url_scoped())
+        };
+        // Third-party code runs on ordinary scopes only (SY-1): a document with a usable origin,
+        // or an application scope the system-scope classifier calls Ordinary (SS-0..SS-4).
+        let ordinary = if !third {
+            true
+        } else if scope.doc {
+            classify(&ScopeKey::Document {
                 doc: 0,
                 generation: scope.generation,
                 origin: url.and_then(origin_of).unwrap_or_default(),
-            }) == Classification::Ordinary;
+            }) == Classification::Ordinary
+        } else {
+            scopes.is_some_and(|s| {
+                classify_app(
+                    Some(s),
+                    scope.same_uid,
+                    evidence.as_ref(),
+                    scope.has_terminal,
+                ) == Classification::Ordinary
+            })
+        };
         app_ok && url_ok && identity_ok && ordinary
     }
+}
+
+/// Convert the core's evidence into the host's identity class (ADR-0031 §2.11.1).
+fn daemon_evidence(e: &gorca_model::IdentityEvidence) -> Option<IdEvidence> {
+    match e {
+        gorca_model::IdentityEvidence::Unknown => None,
+        gorca_model::IdentityEvidence::Exe { name, path } => Some(IdEvidence::Exe {
+            name: name.to_string(),
+            path: path.to_string(),
+        }),
+        gorca_model::IdentityEvidence::Snap(n) => Some(IdEvidence::Snap(n.to_string())),
+        gorca_model::IdentityEvidence::Flatpak(i) => Some(IdEvidence::Flatpak(i.to_string())),
+        gorca_model::IdentityEvidence::Desktop(i) => Some(IdEvidence::Desktop(i.to_string())),
+    }
+}
+
+/// The identity index keys of an application scope: its legacy identity string and every
+/// selector identity its evidence carries (bare name, `exe:`, `snap:`, `flatpak:`, `desktop:`).
+fn scope_identity_keys(scope: &ScopeSpec) -> Vec<String> {
+    let mut v = vec![scope.app.to_string()];
+    if let Some(ev) = daemon_evidence(&scope.evidence) {
+        v.extend(ev.identities());
+    }
+    v
 }
 
 /// The loaded entries and the indexes that find the candidates of a scope without looking at
@@ -654,6 +702,7 @@ impl Registry {
                         idents.entry(sel.identity()).or_default().push(i);
                     }
                 }
+                World::Data => {}
             }
         }
         let wants_url = entries.iter().any(|e| e.url_scoped());
@@ -674,10 +723,12 @@ impl Registry {
         {
             ix.extend(v);
         }
-        if !scope.doc
-            && let Some(v) = self.idents.get(&*scope.app)
-        {
-            ix.extend(v);
+        if !scope.doc {
+            for key in scope_identity_keys(scope) {
+                if let Some(v) = self.idents.get(&key) {
+                    ix.extend(v);
+                }
+            }
         }
         ix.sort_unstable();
         ix.dedup();
@@ -698,11 +749,17 @@ pub struct LocalReport {
     pub state: LocalState,
 }
 
-/// Something the user should hear once (ADR-0031 TR-2: security text, always on).
+/// Something the user should hear once (ADR-0031 §2.3.2).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Notice {
     /// The trust file is unusable: every third-party package is off. Carries a stable code.
     TrustFileUnusable(&'static str),
+    /// A valid local package was found with no usable trust record (`report.addon_found`).
+    AddonFound { id: String, name: String },
+    /// A trusted package changed since it was trusted and was stopped (`report.addon_changed`).
+    AddonChanged { id: String, name: String },
+    /// A trusted package does not link against this gorca (`report.addon_incompatible`).
+    AddonIncompatible { id: String, name: String },
 }
 
 /// The loader of the user's packages and the state it keeps between reloads.
@@ -711,6 +768,8 @@ struct LocalLoader {
     trust_path: Option<PathBuf>,
     compiler: Compiler,
     pins: Vec<Pin>,
+    /// The loaded `gorca.system-scopes` data (MV-9); `None`: application plugins stay off.
+    scopes: Option<Arc<SystemScopes>>,
     reload_lock: Mutex<()>,
     table: Mutex<LocalTable>,
 }
@@ -723,7 +782,13 @@ struct LocalTable {
     /// The last trust-file state a notice was made for.
     trust_unusable: Option<Unusable>,
     notices: Vec<Notice>,
+    /// `(id, kind, digest)` already announced this session (ADR-0031 §2.3.2: once per
+    /// (id, digest) per session for found/changed/incompatible).
+    notified: BTreeSet<(String, u8, [u8; 32])>,
 }
+
+/// Where live add-on notices go (the daemon's control channel).
+type NoticeSink = Arc<dyn Fn(Notice) + Send + Sync>;
 
 /// The plugin runtime: the loaded packages and the shared keypress-path governor.
 pub struct PluginRuntime {
@@ -748,6 +813,11 @@ pub struct PluginRuntime {
     /// `[plugins] synthetic` build opt-in (ADR-0029 §2.7); the report switch cannot enable
     /// containers without it.
     structure_optin: AtomicBool,
+    /// Where live notices go (the daemon's control channel). `None`: kept in `LocalTable` until
+    /// [`PluginRuntime::take_notices`] or [`PluginRuntime::set_notice_sink`].
+    notice_sink: Mutex<Option<NoticeSink>>,
+    /// The loaded `gorca.system-scopes` data (ADR-0031 SY-3); `None` fails closed.
+    system_scopes: Option<Arc<SystemScopes>>,
 }
 
 impl std::fmt::Debug for PluginRuntime {
@@ -833,6 +903,35 @@ impl PluginRuntime {
         self.structure_optin.store(on, AtomicOrdering::Relaxed);
     }
 
+    /// Deliver notices to `sink` as they happen (the daemon's control channel). Pending notices
+    /// (startup) are delivered at once.
+    pub fn set_notice_sink(&self, sink: impl Fn(Notice) + Send + Sync + 'static) {
+        *lock(&self.notice_sink) = Some(Arc::new(sink));
+        let pending = self
+            .local
+            .as_ref()
+            .map(|l| std::mem::take(&mut lock(&l.table).notices))
+            .unwrap_or_default();
+        if !pending.is_empty() {
+            self.emit_notices(pending);
+        }
+    }
+
+    /// Send notices to the sink when one is set, else keep them for [`take_notices`].
+    fn emit_notices(&self, notices: Vec<Notice>) {
+        if notices.is_empty() {
+            return;
+        }
+        let sink = lock(&self.notice_sink).clone();
+        if let Some(f) = sink {
+            for n in notices {
+                f(n);
+            }
+        } else if let Some(l) = &self.local {
+            lock(&l.table).notices.extend(notices);
+        }
+    }
+
     /// Load every package. Blocking (compiles components on a cache miss): call it off the
     /// async executor. A package that fails to load is logged and skipped; nothing here can
     /// stop the daemon.
@@ -866,11 +965,34 @@ impl PluginRuntime {
         if let Some(e) = note {
             tracing::warn!(error = %e, "plugin cache unavailable: compiling every start");
         }
+        // K0: the first-party system scopes data package (ADR-0031 SY-3/§2.11.4). Missing,
+        // unpinned, pin-mismatched or unparsable: every application scope stays SS-0/Unknown.
+        let mut system_scopes: Option<Arc<SystemScopes>> = None;
+        if let Some(d) = &opts.first_party_dir {
+            let dir = d.join(SYSTEM_SCOPES_ID);
+            if dir.is_dir() {
+                match load_system_scopes(&dir, pins) {
+                    Ok(s) => system_scopes = Some(Arc::new(s)),
+                    Err(e) => tracing::warn!(
+                        error = %e,
+                        "system scopes package refused: application scopes stay closed"
+                    ),
+                }
+            } else {
+                tracing::warn!("system scopes package missing: application scopes stay closed");
+            }
+        }
         let mut first: Vec<Arc<Entry>> = Vec::new();
         if let Some(d) = &opts.first_party_dir {
             for dir in package_dirs(d) {
-                let (loaded_pkg, digest) =
-                    load_dir_traced(&dir, Source::Installed, false, Perms::empty(), pins);
+                let (loaded_pkg, digest) = load_dir_traced_scoped(
+                    &dir,
+                    Source::Installed,
+                    false,
+                    Perms::empty(),
+                    pins,
+                    system_scopes.as_deref(),
+                );
                 let pkg: Package = match loaded_pkg {
                     Ok(p) => p,
                     Err(e) => {
@@ -878,6 +1000,12 @@ impl PluginRuntime {
                         continue;
                     }
                 };
+                // A K0 data package has no component to compile; the system-scopes data was
+                // loaded above for classification (never an entry, never a scope plugin).
+                if matches!(pkg.manifest.world, World::Data) {
+                    tracing::info!(id = %pkg.manifest.id, tier = ?pkg.tier, "plugin data loaded");
+                    continue;
+                }
                 let loaded = match compiler.link(&pkg.wasm, &pkg.digest) {
                     Ok(l) => l,
                     Err(e) => {
@@ -911,6 +1039,7 @@ impl PluginRuntime {
                     stop: Arc::new(AtomicBool::new(false)),
                     masked_at: Mutex::new(Vec::new()),
                     quarantined: AtomicBool::new(false),
+                    activations: AtomicU64::new(0),
                 }));
             }
         }
@@ -919,6 +1048,7 @@ impl PluginRuntime {
             trust_path: opts.trust_file.clone(),
             compiler: compiler.clone(),
             pins: pins.to_vec(),
+            scopes: system_scopes.clone(),
             reload_lock: Mutex::new(()),
             table: Mutex::new(LocalTable::default()),
         });
@@ -948,6 +1078,8 @@ impl PluginRuntime {
             },
             synthetic: AtomicBool::new(false),
             structure_optin: AtomicBool::new(true),
+            notice_sink: Mutex::new(None),
+            system_scopes,
             placement_shape: opts
                 .placement_variant
                 .map_or_else(Shape::default, Shape::of),
@@ -996,7 +1128,39 @@ impl PluginRuntime {
             sched_log: None,
             synthetic: AtomicBool::new(false),
             structure_optin: AtomicBool::new(true),
+            notice_sink: Mutex::new(None),
+            system_scopes: None,
         }
+    }
+
+    /// The loaded system scopes data (diagnostics and tests): `None` means every application
+    /// scope is SS-0/Unknown.
+    #[must_use]
+    pub fn system_scopes(&self) -> Option<Arc<SystemScopes>> {
+        self.system_scopes.clone()
+    }
+
+    /// The startup residency plan (ADR-0031 RS-1): first-party interactive packages first,
+    /// then trusted interactive packages with a non-zero activation count, within the startup
+    /// budget. A planning/diagnostics view; per-scope actors stay on demand.
+    #[must_use]
+    pub fn residency_plan(&self) -> gorca_plugin_host::residency::Plan {
+        let reg = self.registry();
+        let candidates: Vec<gorca_plugin_host::residency::Candidate> = reg
+            .entries
+            .iter()
+            .filter(|e| matches!(e.manifest.world, World::Site | World::AppModule))
+            .map(|e| gorca_plugin_host::residency::Candidate {
+                id: e.manifest.id.clone(),
+                first_party: e.tier == TrustTier::FirstParty,
+                trusted: e.tier == TrustTier::TrustedThirdParty,
+                interactive: e.manifest.priority == Priority::Interactive,
+                bytes: u64::from(e.manifest.memory_mib) << 20,
+                us: 5_000,
+                activations: e.activations.load(AtomicOrdering::Relaxed),
+            })
+            .collect();
+        gorca_plugin_host::residency::plan_residents(&candidates)
     }
 
     /// The current registry (a cheap clone of an `Arc`).
@@ -1079,8 +1243,9 @@ impl PluginService for PluginRuntime {
 
     fn declares_pass(&self, scope: &ScopeSpec) -> bool {
         let reg = self.registry();
+        let scopes = self.system_scopes();
         reg.candidates(scope).into_iter().any(|e| {
-            e.matches(scope)
+            e.matches(scope, scopes.as_deref())
                 && e.grants.contains(Perms::INPUT_POLICY)
                 && !e.manifest.pass_keys.is_empty()
                 && e.manifest.inputs.iter().any(|r| r.pass_keys.is_some())
@@ -1108,10 +1273,13 @@ impl PluginService for PluginRuntime {
         let mut matched: Vec<Arc<Entry>> = reg
             .candidates(scope)
             .into_iter()
-            .filter(|e| e.matches(scope))
+            .filter(|e| e.matches(scope, self.system_scopes.as_deref()))
             .map(Arc::clone)
             .collect();
         // At most eight third parties per scope, in id order (SC-7).
+        for e in &matched {
+            e.activations.fetch_add(1, AtomicOrdering::Relaxed);
+        }
         let mut third = 0usize;
         let mut over = 0usize;
         matched.retain(|e| {
@@ -2104,6 +2272,19 @@ fn vgroup_decls_with(
     (decls, rows, selectors)
 }
 
+/// A `[[watch]]` matches a row: the web attribute keys plus the additive application keys
+/// `role` (registry name of the observed semantic role) and `accessible-id` (AP-8).
+fn watch_hits(w: &gorca_plugin_host::package::Watch, row: &Row) -> bool {
+    let role = gorca_model::sem::SemRole::from_code(row.role).map(gorca_model::sem::SemRole::name);
+    w.matches_ext(
+        row.tag.as_deref(),
+        row.class.as_deref(),
+        row.aria_role.as_deref(),
+        role,
+        row.dom_id.as_deref(),
+    )
+}
+
 /// The `[[vgroup]]` rows of `row` for plugin `e`: compacted declaration indices.
 fn vgroup_matches(e: &Entry, row: &Row) -> Vec<usize> {
     if !e.grants.contains(Perms::STRUCTURE) || row.secret {
@@ -2124,14 +2305,10 @@ fn vgroup_match_rows(
             continue;
         };
         let hit = match decl.parent {
-            gorca_plugin_host::package::VGroupOn::Watch(id) => manifest.watches.iter().any(|w| {
-                w.id == id
-                    && w.matches(
-                        row.tag.as_deref(),
-                        row.class.as_deref(),
-                        row.aria_role.as_deref(),
-                    )
-            }),
+            gorca_plugin_host::package::VGroupOn::Watch(id) => manifest
+                .watches
+                .iter()
+                .any(|w| w.id == id && watch_hits(w, row)),
             gorca_plugin_host::package::VGroupOn::Selector(id) => {
                 manifest.action_selectors.iter().any(|s| {
                     s.id == id
@@ -2453,14 +2630,10 @@ fn vaction_match_rows(
             continue;
         };
         let hit = match decl.on {
-            gorca_plugin_host::package::VActionOn::Watch(id) => manifest.watches.iter().any(|w| {
-                w.id == id
-                    && w.matches(
-                        row.tag.as_deref(),
-                        row.class.as_deref(),
-                        row.aria_role.as_deref(),
-                    )
-            }),
+            gorca_plugin_host::package::VActionOn::Watch(id) => manifest
+                .watches
+                .iter()
+                .any(|w| w.id == id && watch_hits(w, row)),
             gorca_plugin_host::package::VActionOn::Selector(id) => {
                 manifest.action_selectors.iter().any(|s| {
                     s.id == id
@@ -2682,13 +2855,7 @@ impl ScopeRunner for PluginScope {
                 let used = e.manifest.inputs.iter().any(|r| {
                     matches!(r.on, gorca_plugin_host::package::InputOn::Watch(id) if id == w.id)
                 });
-                if used
-                    && w.matches(
-                        row.tag.as_deref(),
-                        row.class.as_deref(),
-                        row.aria_role.as_deref(),
-                    )
-                {
+                if used && watch_hits(w, row) {
                     out.push((i, w.id));
                 }
             }
@@ -2702,13 +2869,7 @@ impl ScopeRunner for PluginScope {
             return out;
         }
         for (i, p) in self.plugins.iter().enumerate() {
-            if let Some(w) = p.watches.iter().find(|w| {
-                w.matches(
-                    row.tag.as_deref(),
-                    row.class.as_deref(),
-                    row.aria_role.as_deref(),
-                )
-            }) {
+            if let Some(w) = p.watches.iter().find(|w| watch_hits(w, row)) {
                 out.push((i, w.id));
             }
         }
@@ -3392,6 +3553,8 @@ mod tests {
                 tag: None,
                 class: Some("w".into()),
                 aria_role: None,
+                role: None,
+                accessible_id: None,
             }],
         );
         let scope = PluginScope::from_parts(runner, vec![plugin], Arc::new(|| {}));
@@ -3550,6 +3713,8 @@ mod tests {
             tag: None,
             class: Some("w".into()),
             aria_role: None,
+            role: None,
+            accessible_id: None,
         };
         let plugins: Vec<ScopePlugin> = (0..N)
             .map(|i| {
@@ -3783,6 +3948,8 @@ mod tests {
                         tag: None,
                         class: Some("w".into()),
                         aria_role: None,
+                        role: None,
+                        accessible_id: None,
                     }],
                 )
                 .with_priority(*p)

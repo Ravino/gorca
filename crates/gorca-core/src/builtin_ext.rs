@@ -139,6 +139,8 @@ mod tests {
             verified_shell,
             dump_complete: false,
             exe: None,
+            evidence: Box::default(),
+            same_uid: true,
             text_unit: gorca_model::TextUnit::Scalar,
             text_insert_slack: 0,
             edit_quirks: gorca_model::EditQuirks::default(),

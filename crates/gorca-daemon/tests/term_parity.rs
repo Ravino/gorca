@@ -83,6 +83,8 @@ fn term_info() -> AppInfo {
         verified_shell: false,
         dump_complete: false,
         exe: None,
+        evidence: Box::default(),
+        same_uid: true,
         text_unit: TextUnit::Scalar,
         text_insert_slack: 0,
         edit_quirks: gorca_model::EditQuirks::default(),

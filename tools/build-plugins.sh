@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Build the first-party plugins (plugins/*/Cargo.toml, target wasm32-wasip2) into plugins/dist/<id>/
-# (manifest.toml, plugin.wasm, i18n/*.msg) and regenerate plugins/pins.txt, the pin list the
+# Build the first-party plugins (plugins/*/Cargo.toml, target wasm32-wasip2; and data-only
+# plugins/*/manifest.toml without a Cargo.toml, copied with scopes.toml) into plugins/dist/<id>/
+# (manifest.toml, plugin.wasm, scopes.toml, i18n/*.msg) and regenerate plugins/pins.txt, the pin list the
 # daemon compiles in: `<id> <package digest>` (ADR-0031 PD-1: the digest covers the manifest, the
 # component and the catalogs; a first-party package whose digest differs from its pin is refused).
 # Run after changing a plugin, then rebuild the daemon.
@@ -15,7 +16,7 @@ mkdir -p "$dist"
 names=("$@")
 if [ ${#names[@]} -eq 0 ]; then
   for d in "$root"/plugins/*/; do
-    [ -f "$d/Cargo.toml" ] && names+=("$(basename "$d")")
+    [ -f "$d/manifest.toml" ] && names+=("$(basename "$d")")
   done
 fi
 # Reproducible guest bytes: remap the repository, the Rust sysroot (some std source paths
@@ -28,15 +29,22 @@ fi
 for n in "${names[@]}"; do
   src="$root/plugins/$n"
   id="$(sed -n 's/^id *= *"\(.*\)"/\1/p' "$src/manifest.toml" | head -n1)"
-  crate="$(sed -n 's/^name *= *"\(.*\)"/\1/p' "$src/Cargo.toml" | head -n1)"
-  (cd "$src" && CARGO_TARGET_DIR="$tgt" RUSTFLAGS="$remap" \
-     cargo build --release --target wasm32-wasip2 --quiet)
-  mkdir -p "$dist/$id"
-  cp "$tgt/wasm32-wasip2/release/${crate//-/_}.wasm" "$dist/$id/plugin.wasm"
-  cp "$src/manifest.toml" "$dist/$id/manifest.toml"
+  if [ -f "$src/Cargo.toml" ]; then
+    crate="$(sed -n 's/^name *= *"\(.*\)"/\1/p' "$src/Cargo.toml" | head -n1)"
+    (cd "$src" && CARGO_TARGET_DIR="$tgt" RUSTFLAGS="$remap" \
+       cargo build --release --target wasm32-wasip2 --quiet)
+    mkdir -p "$dist/$id"
+    cp "$tgt/wasm32-wasip2/release/${crate//-/_}.wasm" "$dist/$id/plugin.wasm"
+    cp "$src/manifest.toml" "$dist/$id/manifest.toml"
+  else
+    # A K0 data-only package (`world = "data"`): no component, just the manifest and its data.
+    rm -rf "$dist/$id"
+    mkdir -p "$dist/$id"
+    cp "$src/manifest.toml" "$dist/$id/manifest.toml"
+    if [ -f "$src/scopes.toml" ]; then cp "$src/scopes.toml" "$dist/$id/scopes.toml"; fi
+  fi
   # The message catalogs of the plugin's facts (pinned with the rest of the package).
-  rm -rf "$dist/$id/i18n"
-  if [ -d "$src/i18n" ]; then cp -r "$src/i18n" "$dist/$id/i18n"; fi
+  if [ -d "$src/i18n" ]; then rm -rf "$dist/$id/i18n"; cp -r "$src/i18n" "$dist/$id/i18n"; fi
   # The package is installed root-owned and read by the user's daemon: every directory and file
   # must be world-readable (an i18n directory left at 0750 silenced every message of the plugin).
   chmod -R u+rwX,go+rX,go-w "$dist/$id"

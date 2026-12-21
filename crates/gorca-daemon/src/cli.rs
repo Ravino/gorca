@@ -409,6 +409,11 @@ USAGE: gorca [OPTIONS]
        gorca plugin untrust|enable|disable|remove ID
        gorca plugin check ID|DIR   validate the package and check it links against this gorca
        gorca plugin digest DIR     print the package digest
+       gorca plugin sdk --out DIR  write the plugin SDK (WIT, codes, manifest schema)
+       gorca plugin new ID --site URL_PATTERN | --app SELECTOR [--out DIR]
+                                   scaffold a standalone plugin project
+       gorca plugin build [DIR] [--install] [--trust]
+                                   build the component, assemble and check the package
        gorca plugin pins           print the compiled-in first-party plugin pins
        gorca diag [--out PATH] [--no-journal]
                                    write a local, redacted diagnostics bundle
@@ -773,6 +778,10 @@ fn parse_plugin(args: Vec<String>) -> Result<gorca_plugin_host::admin::Cmd, CliE
     let (mut json, mut yes) = (false, false);
     let mut digest: Option<String> = None;
     let mut consent: Vec<String> = Vec::new();
+    let mut site: Option<String> = None;
+    let mut app: Option<String> = None;
+    let mut out_dir: Option<PathBuf> = None;
+    let (mut install, mut trust_flag) = (false, false);
     while let Some(a) = it.next() {
         let (flag, inline) = match a.split_once('=') {
             Some((f, v)) if f.starts_with("--") => (f.to_owned(), Some(v.to_owned())),
@@ -781,6 +790,8 @@ fn parse_plugin(args: Vec<String>) -> Result<gorca_plugin_host::admin::Cmd, CliE
         match flag.as_str() {
             "--json" if inline.is_none() => json = true,
             "--yes" if inline.is_none() => yes = true,
+            "--install" if inline.is_none() => install = true,
+            "--trust" if inline.is_none() => trust_flag = true,
             "--digest" => {
                 digest = Some(
                     inline
@@ -795,6 +806,27 @@ fn parse_plugin(args: Vec<String>) -> Result<gorca_plugin_host::admin::Cmd, CliE
                         .ok_or(CliError::MissingValue("--consent"))?,
                 );
             }
+            "--site" => {
+                site = Some(
+                    inline
+                        .or_else(|| it.next())
+                        .ok_or(CliError::MissingValue("--site"))?,
+                );
+            }
+            "--app" => {
+                app = Some(
+                    inline
+                        .or_else(|| it.next())
+                        .ok_or(CliError::MissingValue("--app"))?,
+                );
+            }
+            "--out" => {
+                out_dir = Some(PathBuf::from(
+                    inline
+                        .or_else(|| it.next())
+                        .ok_or(CliError::MissingValue("--out"))?,
+                ));
+            }
             f if f.starts_with("--") => return Err(CliError::Unknown(a)),
             _ => positional.push(a),
         }
@@ -802,6 +834,18 @@ fn parse_plugin(args: Vec<String>) -> Result<gorca_plugin_host::admin::Cmd, CliE
     let flags_ok = |allowed_json: bool, allowed_trust: bool| {
         (allowed_json || !json)
             && (allowed_trust || (!yes && digest.is_none() && consent.is_empty()))
+            && (site.is_none() && app.is_none() && out_dir.is_none() && !install && !trust_flag)
+    };
+    let sdk_ok = |allowed_out: bool| {
+        !json
+            && !yes
+            && digest.is_none()
+            && consent.is_empty()
+            && site.is_none()
+            && app.is_none()
+            && (!allowed_out || out_dir.is_some())
+            && !install
+            && !trust_flag
     };
     let one = |name: &'static str, p: &[String]| -> Result<String, CliError> {
         match p {
@@ -837,8 +881,44 @@ fn parse_plugin(args: Vec<String>) -> Result<gorca_plugin_host::admin::Cmd, CliE
             "plugin digest",
             &positional,
         )?))),
+        "sdk" if positional.is_empty() && sdk_ok(true) => Ok(Cmd::Sdk {
+            out: out_dir.unwrap_or_default(),
+        }),
+        "new"
+            if !json
+                && !yes
+                && digest.is_none()
+                && consent.is_empty()
+                && !install
+                && !trust_flag
+                && (site.is_some() ^ app.is_some())
+                && positional.len() == 1 =>
+        {
+            Ok(Cmd::New {
+                id: one("plugin new", &positional)?,
+                site,
+                app,
+                out: out_dir,
+            })
+        }
+        "build"
+            if !json
+                && !yes
+                && digest.is_none()
+                && consent.is_empty()
+                && site.is_none()
+                && app.is_none()
+                && out_dir.is_none()
+                && positional.len() <= 1 =>
+        {
+            Ok(Cmd::Build {
+                dir: positional.first().map(PathBuf::from),
+                install,
+                trust: trust_flag,
+            })
+        }
         "list" | "info" | "install" | "trust" | "untrust" | "enable" | "disable" | "remove"
-        | "check" | "digest" => Err(bad()),
+        | "check" | "digest" | "sdk" | "new" | "build" => Err(bad()),
         other => Err(CliError::Unknown(format!("plugin {other}"))),
     }
 }

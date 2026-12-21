@@ -22,7 +22,8 @@ use super::info;
 use super::profiles::Change;
 use super::state::{
     ConfigRequest, ControlMsg, DaemonRequest, DiagNotice, InputNotice, LoadCause, LoadedSettings,
-    PendingInfo, PendingKind, Ring, SaveResult, SettingsMsg, SpeechCtl, StartupNotice,
+    PendingInfo, PendingKind, PluginNotice, Ring, SaveResult, SettingsMsg, SpeechCtl,
+    StartupNotice,
 };
 use super::table::{CoreCmd, planned_cmds};
 use crate::SpeechIntent;
@@ -1253,7 +1254,33 @@ impl Reader {
                 DiagNotice::Failed => self.announce_error(t(M::DiagnosticsFailed), fx),
             },
             ControlMsg::ReaderRestart => self.announce(t(M::Restart), fx),
+            ControlMsg::Plugin(n) => self.on_plugin_notice(n, fx),
             ControlMsg::Control(req) => self.on_control_request(*req, now, fx),
+        }
+    }
+
+    /// Add-on notices (ADR-0031 §2.3.2): each `report.addon_*` field silences its notice; the
+    /// unusable trust file notice is security text and always speaks.
+    fn on_plugin_notice(&mut self, n: PluginNotice, fx: &mut ReaderEffects) {
+        match n {
+            PluginNotice::TrustFileUnusable => {
+                self.announce(t(M::AddonTrustUnusable), fx);
+            }
+            PluginNotice::AddonFound { name } => {
+                if self.cmd.effective.report.addon_found {
+                    self.announce(&msg!(AddonFound, name = name.as_ref()), fx);
+                }
+            }
+            PluginNotice::AddonChanged { name } => {
+                if self.cmd.effective.report.addon_changed {
+                    self.announce(&msg!(AddonChanged, name = name.as_ref()), fx);
+                }
+            }
+            PluginNotice::AddonIncompatible { name } => {
+                if self.cmd.effective.report.addon_incompatible {
+                    self.announce(&msg!(AddonIncompatible, name = name.as_ref()), fx);
+                }
+            }
         }
     }
 

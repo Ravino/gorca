@@ -6,6 +6,8 @@
 //! never repeats for one pid. The process group (field 5) is what the application cap groups by:
 //! a fork attack shares its group, a legitimately launched application does not.
 
+use gorca_model::IdentityEvidence;
+
 /// What `/proc/<pid>/stat` tells about a process.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ProcInfo {
@@ -249,18 +251,13 @@ fn mount_ns(pid: &str) -> Option<std::path::PathBuf> {
 /// `GetHostAppInfo`/`GetAppInfo`) is the backed evidence; until it is read, a flatpak sandbox
 /// stays sandboxed-unverified because `.flatpak-info` can be forged with a user namespace.
 pub fn verified_identity(pid: u32, start: u64) -> Option<String> {
-    if read_proc_info(pid).start != Some(start) {
-        return None;
-    }
-    let found = identity_unchecked(pid);
-    // Re-check after the reads: the pid may have been recycled in between.
-    (read_proc_info(pid).start == Some(start))
-        .then_some(found)
-        .flatten()
+    verified_evidence(pid, start)
+        .as_ref()
+        .and_then(identity_of_evidence)
 }
 
-fn identity_unchecked(pid: u32) -> Option<String> {
-    identity_in(
+fn evidence_unchecked(pid: u32) -> Option<IdentityEvidence> {
+    evidence_in(
         pid,
         mount_ns(&pid.to_string()).as_deref(),
         mount_ns("self").as_deref(),
@@ -268,6 +265,53 @@ fn identity_unchecked(pid: u32) -> Option<String> {
             .ok()
             .as_deref(),
     )
+}
+
+/// The old identity string of evidence (ADR-0026 §2.7: file name, `snap:<name>`,
+/// `flatpak:<id>`, `desktop:<id>`), or `None` for `Unknown`.
+#[must_use]
+pub fn identity_of_evidence(ev: &IdentityEvidence) -> Option<String> {
+    match ev {
+        IdentityEvidence::Unknown => None,
+        IdentityEvidence::Exe { name, .. } => Some(name.to_string()),
+        IdentityEvidence::Snap(n) => Some(format!("snap:{n}")),
+        IdentityEvidence::Flatpak(i) => Some(format!("flatpak:{i}")),
+        IdentityEvidence::Desktop(i) => Some(format!("desktop:{i}")),
+    }
+}
+
+/// Convert an identity string into the evidence class it names (for the helper path, whose
+/// old `ID` reply carries the identity string; a native name has no canonical path there).
+#[must_use]
+pub fn evidence_from_identity(id: &str) -> IdentityEvidence {
+    if let Some(n) = id.strip_prefix("snap:") {
+        IdentityEvidence::Snap(n.into())
+    } else if let Some(i) = id.strip_prefix("flatpak:") {
+        IdentityEvidence::Flatpak(i.into())
+    } else if let Some(i) = id.strip_prefix("desktop:") {
+        IdentityEvidence::Desktop(i.into())
+    } else if !id.is_empty() {
+        IdentityEvidence::Exe {
+            name: id.into(),
+            path: "".into(),
+        }
+    } else {
+        IdentityEvidence::Unknown
+    }
+}
+
+/// True when `/proc/<pid>` belongs to the same uid as this process (SS-0: a peer of another uid
+/// is never `Ordinary`). `false` on any read error (fail closed).
+#[must_use]
+pub fn same_uid(pid: u32) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let (Ok(me), Ok(peer)) = (
+        std::fs::metadata("/proc/self"),
+        std::fs::metadata(format!("/proc/{pid}")),
+    ) else {
+        return false;
+    };
+    me.uid() == peer.uid()
 }
 
 /// True when this process is in a user namespace of its own. Then the kernel refuses the
@@ -281,24 +325,14 @@ pub fn in_private_user_ns() -> bool {
 /// The initial user namespace (`PROC_USER_INIT_INO`): where the session's own processes live.
 const INIT_USER_NS: &str = "user:[4026531837]";
 
-/// [`identity_unchecked`] with the namespaces given: the peer's mount namespace, gorca's own and
+/// [`evidence_unchecked`] with the namespaces given: the peer's mount namespace, gorca's own and
 /// the peer's user namespace.
-///
-/// A peer in gorca's own mount namespace is the plain case. gorca as a hardened systemd unit
-/// (`PrivateTmp=`, `ProtectSystem=`) lives in mount and user namespaces of its own, so every
-/// ordinary desktop application looked foreign (the live bug: no native application was ever
-/// verified, so no URL-scoped plugin opened). An unprivileged process can only get a private
-/// mount namespace through a user namespace of its own, so a peer in a foreign mount namespace
-/// but the **initial user namespace** was placed there by privileged software and is as native
-/// as one in gorca's. A peer in a foreign mount namespace that is not in the initial user
-/// namespace (an `unshare -Ur` impostor, a user-namespace sandbox) needs sandbox evidence.
-/// Either way the executable must be the very file (device, inode) that gorca sees at that path.
-fn identity_in(
+fn evidence_in(
     pid: u32,
     theirs: Option<&std::path::Path>,
     ours: Option<&std::path::Path>,
     peer_user_ns: Option<&std::path::Path>,
-) -> Option<String> {
+) -> Option<IdentityEvidence> {
     let same_ns = theirs.is_some() && theirs == ours;
     let privileged_ns = peer_user_ns == Some(std::path::Path::new(INIT_USER_NS));
     // Snap: the kernel's enforced confinement label, then the executable under /snap/<name>/.
@@ -308,7 +342,7 @@ fn identity_in(
         let target = std::fs::read_link(format!("/proc/{pid}/exe")).ok()?;
         let canon = std::fs::canonicalize(&target).ok()?;
         let under = canon.starts_with(format!("/snap/{name}/"));
-        return (under && exe_is_file(pid, &canon)).then(|| format!("snap:{name}"));
+        return (under && exe_is_file(pid, &canon)).then(|| IdentityEvidence::Snap(name.into()));
     }
     if !same_ns {
         // Another mount namespace without a snap label: a flatpak sandbox, or an impostor, or
@@ -319,7 +353,8 @@ fn identity_in(
                 let scope = std::fs::read_to_string(format!("/proc/{pid}/cgroup"))
                     .ok()
                     .and_then(|s| parse_cgroup(&s));
-                return flatpak_identity(&info, scope.as_deref()).map(|id| format!("flatpak:{id}"));
+                return flatpak_identity(&info, scope.as_deref())
+                    .map(|id| IdentityEvidence::Flatpak(id.into()));
             }
             Err(_) if privileged_ns && theirs.is_some() => {}
             Err(_) => return None,
@@ -333,15 +368,133 @@ fn identity_in(
     if !is_trusted_system_path(&canon) || !exe_is_file(pid, &canon) {
         return None;
     }
-    canon.file_name()?.to_str().map(str::to_owned)
+    let name = canon.file_name()?.to_str()?;
+    Some(IdentityEvidence::Exe {
+        name: name.into(),
+        path: canon.to_string_lossy().into_owned().into(),
+    })
+}
+
+/// The verified identity of process `pid` as evidence (ADR-0031 §2.11.1), or `None`.
+pub fn verified_evidence(pid: u32, start: u64) -> Option<IdentityEvidence> {
+    if read_proc_info(pid).start != Some(start) {
+        return None;
+    }
+    let found = evidence_unchecked(pid);
+    // Re-check after the reads: the pid may have been recycled in between.
+    (read_proc_info(pid).start == Some(start))
+        .then_some(found)
+        .flatten()
+}
+
+/// A root-owned desktop-entry attestation for an interpreter executable (ADR-0031 §2.11.1):
+/// the process scope is `app-<launcher>-<desktop id>-<n>.scope`, `<desktop id>.desktop` exists
+/// in a root-owned `$XDG_DATA_DIRS/applications`, its `Exec=` program resolves to a root-owned
+/// file under `/usr` or `/opt`, and that file appears in the process's argument vector.
+#[allow(dead_code)]
+#[must_use]
+pub fn desktop_attestation(
+    scope: Option<&str>,
+    argv: &[String],
+    desktop_dirs: &[&std::path::Path],
+) -> Option<String> {
+    use std::os::unix::fs::MetadataExt as _;
+
+    let scope = scope?;
+    let rest = scope.strip_prefix("app-")?.strip_suffix(".scope")?;
+    // `app-<launcher>-<desktop id>-<n>`: the launcher may contain dashes; the desktop id is the
+    // last `-<number>` removed and then the component after the last `-gnome-` / launcher dash.
+    let (rest, n) = rest.rsplit_once('-')?;
+    if n.is_empty() || !n.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let candidates: Vec<&str> = {
+        let mut v = vec![rest];
+        // GNOME Shell launches as app-gnome-<id>-<n>.scope: strip known launcher segments only
+        // when the whole rest is not itself a desktop id.
+        if let Some((_, id)) = rest.rsplit_once("-gnome-") {
+            v.push(id);
+        }
+        if let Some((_, id)) = rest.rsplit_once("-kde-") {
+            v.push(id);
+        }
+        v
+    };
+    for id in candidates {
+        if !id.contains('.')
+            || id.is_empty()
+            || id.len() > 200
+            || !id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+        {
+            continue;
+        }
+        for dir in desktop_dirs {
+            let Ok(meta) = std::fs::symlink_metadata(dir) else {
+                continue;
+            };
+            if meta.uid() != 0 || !meta.is_dir() {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(dir.join(format!("{id}.desktop"))) else {
+                continue;
+            };
+            let Some(exec) = desktop_exec(&text) else {
+                continue;
+            };
+            let program = exec.split_ascii_whitespace().next().unwrap_or("");
+            if program.is_empty() || !program.starts_with('/') {
+                continue;
+            }
+            let path = std::path::Path::new(program);
+            if !is_trusted_system_path(path) || !path.is_file() {
+                continue;
+            }
+            let placeholder = format!("{}", path.display());
+            let in_argv = argv.iter().any(|a| a == program || a == &placeholder);
+            if in_argv {
+                return Some(id.to_owned());
+            }
+        }
+    }
+    None
+}
+
+/// The `Exec=` line of a `.desktop` file.
+#[allow(dead_code)]
+fn desktop_exec(text: &str) -> Option<&str> {
+    let mut in_entry = false;
+    for line in text.lines() {
+        let line = line.trim();
+        if line.starts_with('[') {
+            in_entry = line == "[Desktop Entry]";
+        } else if in_entry && let Some(v) = line.strip_prefix("Exec=") {
+            return Some(v.trim());
+        }
+    }
+    None
 }
 
 /// The verified identity off the async executor under a deadline: [`verified_identity`] where
 /// `/proc` is readable, else (gorca in a private user namespace) the identity helper's answer
 /// ([`crate::identity_svc`]).
+#[allow(dead_code)]
 pub async fn exe_of_async(pid: u32, start: u64) -> Option<String> {
     let job = tokio::task::spawn_blocking(move || {
         crate::identity_client::resolve(pid, start, std::time::Duration::from_millis(200))
+    });
+    match tokio::time::timeout(std::time::Duration::from_millis(250), job).await {
+        Ok(Ok(e)) => e,
+        Ok(Err(_)) | Err(_) => None,
+    }
+}
+
+/// Verified identity evidence off the async executor under a deadline (the helper path carries
+/// the identity string; a native name has no canonical path there).
+pub async fn evidence_of_async(pid: u32, start: u64) -> Option<IdentityEvidence> {
+    let job = tokio::task::spawn_blocking(move || {
+        crate::identity_client::resolve_evidence(pid, start, std::time::Duration::from_millis(200))
     });
     match tokio::time::timeout(std::time::Duration::from_millis(250), job).await {
         Ok(Ok(e)) => e,
@@ -413,6 +566,18 @@ pub async fn read_proc_evidence_async(pid: u32) -> ProcInfo {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Old string view of [`evidence_in`] for the existing namespace table tests.
+    fn identity_in(
+        pid: u32,
+        theirs: Option<&std::path::Path>,
+        ours: Option<&std::path::Path>,
+        peer_user_ns: Option<&std::path::Path>,
+    ) -> Option<String> {
+        evidence_in(pid, theirs, ours, peer_user_ns)
+            .as_ref()
+            .and_then(identity_of_evidence)
+    }
 
     const STAT: &str = "1234 (gnome-shell) S 1 1234 1234 0 -1 4194560 1000 0 0 0 10 5 0 0 20 0 12 0 98765 1000000 500 18446744073709551615 0 0 0 0 0 0 0 0 0 0 0 0 17 3 0 0 0 0 0";
 

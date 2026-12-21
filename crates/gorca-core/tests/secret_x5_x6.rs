@@ -100,6 +100,8 @@ fn app_info(name: &str, toolkit: &str, exe: Option<&str>, shell: bool) -> AppInf
         verified_shell: shell,
         dump_complete: true,
         exe: exe.map(Arc::from),
+        evidence: Box::default(),
+        same_uid: true,
         text_unit: TextUnit::Scalar,
         text_insert_slack: 0,
         edit_quirks: EditQuirks::default(),
