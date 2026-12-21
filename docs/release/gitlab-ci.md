@@ -136,8 +136,9 @@ The bundle always includes the first-party plugin packages; they are not optiona
    per tracked first-party plugin, and each package digest is recomputed with the same
    `gorca-plugin-host` `pkg_digest` example that generated the pins. No digests, no bundle.
 4. The staged bundle is verified again: package directories exactly match the tracked ids,
-   no symlinks, `plugin.wasm` non-empty, manifest id equals directory name, and every digest
-   matches `bundle/plugins/pins.txt`.
+   no symlinks, manifest id equals directory name, component packages have a non-empty
+   `plugin.wasm`, data-only packages (`world = "data"`) have a non-empty `scopes.toml` and no
+   `plugin.wasm`, and every digest matches `bundle/plugins/pins.txt`.
 
 `plugins/pins.txt` is compiled into the daemon (`include_str!` in
 `crates/gorca-daemon/src/plugins.rs`), so plugins are built before the daemon and the
@@ -156,8 +157,9 @@ tracked pins.
   linked libxkbcommon 1.7.0 (reads `/usr/share/X11/xkb` at run time);
 - `lib/gorca/extensions/ext-gnome-shell/`, `ext-vte/` — WASM components, `ext.toml`,
   `i18n/{en,ru}.msg`;
-- `plugins/dist/<id>/` — first-party plugin packages (`manifest.toml`, `plugin.wasm`,
-  `i18n/*.msg`), world-readable modes;
+- `plugins/dist/<id>/` — first-party plugin packages (`manifest.toml`, `plugin.wasm` and
+  `i18n/*.msg` for components; `manifest.toml` and `scopes.toml` for the data-only
+  `gorca.system-scopes` package), world-readable modes;
 - `plugins/pins.txt` — the v2 pins the binary was built with;
 - `apps/gorca-settings/` — Python app (`gorca_settings/`, launcher, catalogs,
   `org.gorca.Control1.xml`), desktop entry and icon;
@@ -169,7 +171,7 @@ tracked pins.
   `packaging/sounds/default/*.wav` (71 cue files) + README;
 - `README.md`, `README.ru.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `THIRD-PARTY.md`,
   `LICENSE`, `LICENSE-APACHE`, `LICENSE-EXCEPTION`, `LICENSE-MIT`, `LICENSE-libxkbcommon`,
-  `docs/user-guide/*.md`, `docs/platform/*.md`, `docs/config-reference.md`;
+  `docs/user-guide/*.md`, `docs/platform/*.md`, `docs/guide/*.md`, `docs/config-reference.md`;
 - `MANIFEST.txt` — format, version, target, release profile, commit/commit date, dirty flag,
   built UTC time, rustc/cargo versions, binary version/size/sha256, portability fields
   (`binary_static`, `binary_portable`, `binary_libc`, `binary_upx`, `binary_upx_args`,

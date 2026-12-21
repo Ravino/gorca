@@ -565,6 +565,17 @@ plugin_binary_has_pin() { # BIN ID DIGEST
     "$bin" plugin pins 2>/dev/null | grep -qxF -- "$id $digest"
 }
 
+plugin_package_complete() { # DIR
+    local pkg=$1 world
+    [ -f "$pkg/manifest.toml" ] || return 1
+    world=$(sed -n 's/^[[:space:]]*world[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$pkg/manifest.toml" | head -n1)
+    if [ "$world" = data ]; then
+        [ ! -e "$pkg/plugin.wasm" ] && [ -s "$pkg/scopes.toml" ]
+    else
+        [ -f "$pkg/plugin.wasm" ]
+    fi
+}
+
 validate_plugin_source() { # DIGEST_BIN
     local dbin=$1 i id pin pkg got entry base found
     load_pins
@@ -576,8 +587,8 @@ validate_plugin_source() { # DIGEST_BIN
         pkg="$plugin_src/$id"
         [ -d "$pkg" ] \
             || die "first-party plugin package missing: $pkg (run tools/build-plugins.sh or make release)"
-        [ -f "$pkg/manifest.toml" ] && [ -f "$pkg/plugin.wasm" ] \
-            || die "first-party plugin package incomplete: $pkg (manifest.toml and plugin.wasm required)"
+        plugin_package_complete "$pkg" \
+            || die "first-party plugin package incomplete: $pkg (manifest.toml and plugin.wasm required, or manifest.toml and scopes.toml for a data package)"
         got=$(plugin_digest "$dbin" "$pkg")
         [ "$got" = "$pin" ] \
             || die "first-party plugin $id digest mismatch: source $got, pins.txt $pin; run tools/build-plugins.sh and rebuild gorca (make release)"

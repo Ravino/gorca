@@ -1,10 +1,10 @@
 # gorca status and roadmap
 
-As of 2026-12-21, gorca is at **0.2.0** (early alpha): a working screen reader for GNOME on
-Debian 13. The latest public release, `v0.2.0`, is available from
-[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.2.0) as a portable static Linux
-x86_64 bundle (daemon, extensions, first-party plugin, cue sounds, settings app, Shell helper and
-installer). There is no apt package yet.
+As of 2026-12-21, gorca is at **0.3.0** (early alpha): a working screen reader for GNOME on
+Debian 13. The latest public release, `v0.3.0`, is available from
+[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.3.0) as a portable static Linux
+x86_64 bundle (daemon, extensions, first-party plugin packages, cue sounds, settings app, Shell
+helper and installer). There is no apt package yet.
 
 This page is the user-facing feature board: what works today, what is known to be rough, and how
 the remaining work is grouped into release blocks. Detailed engineering records live in
@@ -12,10 +12,11 @@ the remaining work is grouped into release blocks. Detailed engineering records 
 
 ## How to try it
 
-- Install and verify: follow [`docs/user-guide/install.md`](user-guide/install.md). The 0.2.0
-  distribution is a plain binary at `/usr/local/bin/gorca`. Download
-  `gorca-0.2.0-linux-x86_64.tar.gz` and its `.sha256` from
-  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.2.0), verify the checksum,
+- Install and verify: follow [`docs/user-guide/install.md`](user-guide/install.md). The 0.3.0
+  distribution is a plain binary at `/usr/local/bin/gorca`; the installer also installs and
+  verifies the pinned first-party plugin packages under `/usr/lib/gorca/addons`. Download
+  `gorca-0.3.0-linux-x86_64.tar.gz` and its `.sha256` from
+  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.3.0), verify the checksum,
   extract it and run `./install.sh --system` (preview with `--dry-run`, check with `--verify`);
   from a source checkout, `make release` then `tools/install-dev.sh --system` does the same. There
   is no apt package yet.
@@ -110,7 +111,8 @@ the remaining work is grouped into release blocks. Detailed engineering records 
   Third-party site-scoped and application-scoped plugins can be installed and trusted from the
   CLI; the plugin SDK preview (`gorca plugin sdk`, `new`, `build`, `docs/guide/writing-a-plugin.md`)
   builds standalone packages, application scopes use the pinned `gorca.system-scopes` data
-  package, and a plugin store/signing remain Phase 4.
+  package, schema 7 adds `report.addon_*` add-on notices, and a plugin store/signing remain
+  Phase 4.
 - **Previews:** synthetic structure (plugin-declared virtual containers and buttons, off by
   default); virtual actions (partial: `gorca+Shift+A` action menu, primary actions, Telegram
   "Message menu" and "Reply", virtual buttons as browse/elements/object-navigation stops, popup
@@ -128,15 +130,16 @@ the remaining work is grouped into release blocks. Detailed engineering records 
   (`gorca diag`, `gorca+Ctrl+D`); config migration with a backup.
 - **Fallback:** a separate unit starts plain Orca after a crash loop (never `--replace`), and the
   toggle returns from that handover safely. gorca never stops or kills Orca.
-- **Installer and helper:** `tools/install-dev.sh --system` installs the binary, settings app,
-  sounds, user units, helper extension and keybinding idempotently, with `--dry-run`, `--verify`
+- **Installer and helper:** `tools/install-dev.sh --system` installs the binary, pinned
+  first-party plugin packages, settings app, sounds, user units, helper extension and keybinding
+  idempotently, with `--dry-run`, `--verify`
   and `--uninstall`. It never starts, stops or restarts services, so restart gorca yourself after
   upgrading. A small Shell helper extension provides screen crops, pointer emulation, settings
   activation and clipboard text under an opt-in allow-list.
 - **Identity:** a helper service verifies application identity outside the daemon sandbox for
   plugin scoping, so the main service keeps its systemd sandbox.
 
-## Known limitations (0.2 alpha)
+## Known limitations (0.3 alpha)
 
 - No 8-hour terminal soak or 72-hour soak has been run yet; both are deferred and do not block
   0.1.
@@ -158,11 +161,17 @@ the remaining work is grouped into release blocks. Detailed engineering records 
   `docs/reports/2026-12-21-web-engineer-x10-private-and-browser-fixes.md`.
 - voicego audio cues are silent; speech-dispatcher plays them.
 - Plugins are experimental and may miss pages when a site changes its markup (Telegram Web is the
-  example); the statistical scheduler is available but not the default.
+  example); the statistical scheduler is available but not the default. Third-party application
+  plugins stay off any scope with a terminal node (slice 12h, terminal credential entry, is
+  deferred), the identity helper wire carries no canonical path or desktop class, desktop
+  attestation is not wired to the interpreter list, the flatpak proxy-peer check has only a
+  synthetic test, RS-1 residency is a diagnostics-only planner without startup adoption, and the
+  G-25 keypress latency and G-17 scale numbers were not measured. The plugin warm hook, one
+  extension/plugin ABI, plugin store/signing and default-scheduler decision remain open.
 - The live graph export source and a live browser-bus fact source are not active yet (the core
   fact runtime is wired, but no live source is registered); the combined M-14 admission p99 budget
   under a loaded host is still open, and a full daemon hit-test round trip is still pending.
-- Distribution status: `v0.2.0` is a public source and binary release on GitHub Releases; there is
+- Distribution status: `v0.3.0` is a public source and binary release on GitHub Releases; there is
   no apt repository or other package yet. Settings, file formats and interfaces can still change;
   braille is not implemented.
 
@@ -179,8 +188,8 @@ start from what is actually left.
 | Release | Block | Goal | Main contents |
 |---|---|---|---|
 | **0.1** (released as `v0.1.1`) | Daily driver alpha | A GNOME reader the owner and a small technical cohort can install and use daily | Everything under "What works today", released as a plain binary bundle (portable static x86_64 tarball on GitHub Releases) and installable from source; the limitations above. |
-| **0.2** (current, released as `v0.2.0`) | Block 1: Stability and loose ends | Close what 0.1 started | Fact runtime wired into core/daemon; virtual actions leftovers (virtual-button stops, popup return/origin, pointer geometry, review activation/confirmation); X-10 private/incognito window detection; Shell 22/22 and VTE 21/21 fixes; Block 0.2.0 review fixes; remaining CI/docs follow-ups. Open for later blocks: keys injection/connector menu merging, live fact source and M-14 loaded-host budget, Qt5 (blocked by the a11y-bus registration race) and Electron parity, 8-hour soak. |
-| **0.3** | Block 2: Plugin SDK and app plugins | Let outside developers build reliable plugins | Extension SDK documentation and samples; application-scoped third-party plugins; one consistent extension and plugin interface with the warm hook; plugin distribution and consent beyond the CLI; a decision on the default scheduler. |
+| **0.2** (released as `v0.2.0`) | Block 1: Stability and loose ends | Close what 0.1 started | Fact runtime wired into core/daemon; virtual actions leftovers (virtual-button stops, popup return/origin, pointer geometry, review activation/confirmation); X-10 private/incognito window detection; Shell 22/22 and VTE 21/21 fixes; Block 0.2.0 review fixes; remaining CI/docs follow-ups. Open for later blocks: keys injection/connector menu merging, live fact source and M-14 loaded-host budget, Qt5 (blocked by the a11y-bus registration race) and Electron parity, 8-hour soak. |
+| **0.3** (current, released as `v0.3.0`) | Block 2: Plugin SDK and app plugins (preview) | Let outside developers build reliable plugins | Plugin SDK preview (`sdk`, `new`, `build`, `docs/guide/writing-a-plugin.md`); application-scoped third-party plugins with identity evidence, `[[watch]]` role/accessible-id, document/peer/terminal boundaries and MV-9; pinned `gorca.system-scopes` K0 data package; schema 7 `report.addon_*` notices; RS-1 residency planner diagnostics; review fixes. Open: slice 12h terminal credential entry (deferred), startup residency adoption, helper wire/desktop attestation wiring, one consistent extension and plugin interface with the warm hook, plugin distribution and consent beyond the CLI, and a decision on the default scheduler. |
 | **0.4** | Block 3: Braille | Read by touch | Braille output over brlapi/liblouis; routing keys; braille for focus/change, review, browse and navigation; secret handling; braille settings; testing on a real display. |
 | **0.5** | Block 4: More sources (Newton) | A second accessibility source running side by side | Newton (Wayland-native, AccessKit-based) connector alongside AT-SPI; additional fact sources once the runtime is wired; both sources active on one fused model with no core dependency on a connector. |
 | **0.6** | Block 5: Math and immersive representation (preview) | A research preview of richer reading representations | Experimental preview based on the deferred vision study; timing depends on the dissertation and may slip or be reordered; non-blocking for 1.0. |
@@ -189,8 +198,9 @@ start from what is actually left.
 
 For traceability, each block maps to existing internal records in `docs/plan/phase-3.md` §1.1:
 Block 1 — remaining review acceptance, fact-runtime wiring, virtual-action leftovers, private-window
-detection, terminal and distribution follow-ups, release process and CI; Block 2 — extension SDK
-and application-scoped third-party plugins, warm hook and one interface, scheduler default;
+detection, terminal and distribution follow-ups, release process and CI; Block 2 — plugin SDK
+preview, application-scoped third-party plugins, `gorca.system-scopes`, warm hook and one
+interface, scheduler default;
 Block 3 — braille (braille design record not written yet); Block 4 — Newton connector and future
 fact sources (connector design record not written yet); Block 5 — deferred representation
 research; 0.9 and 1.0 — full distribution, release candidate and general availability (packaging

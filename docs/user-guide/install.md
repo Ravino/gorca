@@ -1,12 +1,13 @@
-# Installing gorca (0.2.0)
+# Installing gorca (0.3.0)
 
-The 0.2.0 release distribution is a **plain binary** with a small set of files under `/usr/local`,
-a settings app, a GNOME Shell helper extension and three user units. There is no apt repository and
-no deep system integration. Download the release bundle `gorca-0.2.0-linux-x86_64.tar.gz` and its
-`.sha256` from <https://github.com/Ravino/gorca/releases/tag/v0.2.0>, verify the checksum, extract
-the tarball and run `./install.sh --system` from the extracted directory (the wrapper forwards to
-the bundled installer). The installer is `tools/install-dev.sh --system`; it supports `--dry-run`
-and `--verify` and can be run with `--prefix DIR` against a scratch directory first (see
+The 0.3.0 release distribution is a **plain binary** with a small set of files under `/usr/local`,
+pinned first-party plugin packages under `/usr/lib/gorca/addons`, a settings app, a GNOME Shell
+helper extension and three user units. There is no apt repository and no deep system integration.
+Download the release bundle `gorca-0.3.0-linux-x86_64.tar.gz` and its `.sha256` from
+<https://github.com/Ravino/gorca/releases/tag/v0.3.0>, verify the checksum, extract the tarball and
+run `./install.sh --system` from the extracted directory (the wrapper forwards to the bundled
+installer). The installer is `tools/install-dev.sh --system`; it supports `--dry-run` and
+`--verify` and can be run with `--prefix DIR` against a scratch directory first (see
 [Testing the installer safely](#testing-the-installer-safely)).
 
 Supervision details, exit codes and the state layout are in
@@ -200,9 +201,13 @@ Both entries require the executable **and** the full systemd cgroup path. For a 
 ## First-party plugins
 
 The installer installs and verifies every first-party plugin package pinned in `plugins/pins.txt`
-(currently `gorca.telegram-web`) into `/usr/lib/gorca/addons/<id>/`. Packages are validated against
-their pins before copying, installed atomically with world-readable modes (0755 directories, 0644
-files, `root:root`), and their installed digests are checked again before the installer exits.
+(currently `gorca.telegram-web` and the data-only `gorca.system-scopes`) into
+`/usr/lib/gorca/addons/<id>/`. The Telegram Web package is a WebAssembly component
+(`manifest.toml`, `plugin.wasm`, catalogs); `gorca.system-scopes` is a K0 data package
+(`manifest.toml`, `scopes.toml`, no component) that the daemon needs for application-scoped
+plugins and the system-scope classifier. Packages are validated against their pins before
+copying, installed atomically with world-readable modes (0755 directories, 0644 files,
+`root:root`), and their installed digests are checked again before the installer exits.
 `--verify` checks that each pinned package exists, its digest matches the pin, the daemon binary
 embeds the pin, the files are readable and not group/world-writable (root-owned under the default
 addons directory), and that the addons directory holds only pinned packages.
@@ -215,10 +220,10 @@ third-party packages in `~/.local/share/gorca/plugins/` are not touched by the i
 First-party packages are read only at daemon startup; after installing or upgrading them, restart
 gorca (Super+Alt+G twice or `systemctl --user restart gorca.service`). Loading still requires
 `[plugins] enabled = true` in `gorca.toml` (off by default). `gorca plugin list --json` shows the
-installed first-party package; a private-session daemon log shows
+installed first-party packages; a private-session daemon log shows
 `plugin loaded id=gorca.telegram-web tier=FirstParty` when it is accepted. `gorca plugin pins`
-prints the compiled-in first-party pin list; the installer uses it to verify UPX-packed
-binaries, whose pin text is not visible to `grep`.
+prints both compiled-in first-party pins; the installer uses it to verify UPX-packed binaries,
+whose pin text is not visible to `grep`.
 
 ## Settings window and live control
 
@@ -371,15 +376,16 @@ without the plugin step.
 `--verify` uses the same options as the install. To test the keybinding without touching the
 desktop, run with a temporary `HOME`/`XDG_CONFIG_HOME` and `GSETTINGS_BACKEND=keyfile`.
 
-## Limitations (0.1 alpha)
+## Limitations (0.3 alpha)
 
-- Plugins are experimental and off by default (`[plugins] enabled = false`). The 0.1 plain-binary
+- Plugins are experimental and off by default (`[plugins] enabled = false`). The plain-binary
   installer **does** install and verify the pinned first-party packages under
   `/usr/lib/gorca/addons`; loading still needs `[plugins] enabled = true` and a gorca restart.
   Third-party packages via `gorca plugin install` (and private packages in
   `~/.local/share/gorca/plugins`) remain a manual step and are never touched by the installer.
-  Extension and settings catalogs (`en`, `ru`) are installed with their components; plugin
-  catalogs ship inside the plugin package.
+  Application-scoped third-party plugins also stay off any scope containing a terminal node
+  (slice 12h is deferred). Extension and settings catalogs (`en`, `ru`) are installed with their
+  components; plugin catalogs ship inside the plugin package.
 - Settings runtime packages are detected, not installed automatically; the helper allow-list is
   printed, not written; the helper extension needs a logout/login before GNOME Shell loads it.
 - The installer never starts, restarts, stops or enables units during install.

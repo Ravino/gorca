@@ -14,7 +14,8 @@
 #   bin/gorca                        portable static-musl x86_64 release daemon (UPX-packed by default,
 #                                    static libxkbcommon 1.7.0; reads /usr/share/X11/xkb at run time)
 #   lib/gorca/extensions/<ext>/      shipped WASM extensions (ext-gnome-shell, ext-vte)
-#   plugins/dist/<id>/               first-party plugin packages (manifest, plugin.wasm, i18n)
+#   plugins/dist/<id>/               first-party plugin packages (manifest, plugin.wasm or
+#                                    scopes.toml for data packages, i18n)
 #   plugins/pins.txt                 the compiled-in v2 pin digests the binary was built with
 #   apps/gorca-settings/             settings app, catalogs, Control1 XML, desktop entry, icon
 #   tools/install-dev.sh, gorca-toggle.sh, gorca-fallback.sh
@@ -22,7 +23,8 @@
 #   contrib/gnome-shell-extension/gorca-helper@gorca/
 #   packaging/udev/70-gorca-cpu-dma-latency.rules (+ README)
 #   packaging/sounds/default/*.wav   default cue theme
-#   docs/, README*.md, CHANGELOG.md, CONTRIBUTING.md, THIRD-PARTY.md, LICENSE*
+#   docs/ (user-guide, platform, guide, config-reference), README*.md, CHANGELOG.md,
+#   CONTRIBUTING.md, THIRD-PARTY.md, LICENSE*
 #   MANIFEST.txt, SHA256SUMS
 #
 # Only tracked first-party plugin source directories under plugins/*/ are built and packaged
@@ -308,7 +310,7 @@ verify_plugins() { # DIST PINS
     [ "$count" -eq "${#allowed_names[@]}" ] \
         || die "pins file has $count entries, expected ${#allowed_names[@]}"
 
-    local e name pid
+    local e name pid world
     while IFS= read -r -d '' e; do
         name=$(basename "$e")
         [ -d "$e" ] || die "unexpected non-directory entry in plugin packages: $e"
@@ -317,7 +319,13 @@ verify_plugins() { # DIST PINS
             || die "unexpected plugin package '$name' in $dist (not a tracked first-party plugin)"
         [ -z "${verified_plugin_digest[$name]:-}" ] || die "duplicate plugin package directory: $name"
         [ -f "$e/manifest.toml" ] || die "plugin package $name has no manifest.toml"
-        [ -s "$e/plugin.wasm" ] || die "plugin package $name has no non-empty plugin.wasm"
+        world=$(sed -n 's/^[[:space:]]*world[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$e/manifest.toml" | head -n1)
+        if [ "$world" = data ]; then
+            [ -s "$e/scopes.toml" ] || die "data plugin package $name has no non-empty scopes.toml"
+            [ ! -e "$e/plugin.wasm" ] || die "data plugin package $name must not contain plugin.wasm"
+        else
+            [ -s "$e/plugin.wasm" ] || die "plugin package $name has no non-empty plugin.wasm"
+        fi
         pid=$(sed -n 's/^[[:space:]]*id[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$e/manifest.toml" | head -n1)
         [ "$pid" = "$name" ] || die "plugin package directory '$name' holds manifest id '$pid'"
         [ -n "${pin_digest[$name]:-}" ] || die "plugin package $name has no pin in $pins"
@@ -703,7 +711,7 @@ mkdir -p "$bundle"/bin "$bundle"/lib/gorca/extensions "$bundle"/plugins/dist \
     "$bundle"/apps/gorca-settings "$bundle"/tools "$bundle"/contrib/systemd \
     "$bundle"/contrib/gnome-shell-extension/gorca-helper@gorca \
     "$bundle"/packaging/udev "$bundle"/packaging/sounds/default \
-    "$bundle"/docs/user-guide "$bundle"/docs/platform
+    "$bundle"/docs/user-guide "$bundle"/docs/platform "$bundle"/docs/guide
 
 install -m 0755 -- "$bin_src" "$bundle/bin/gorca"
 cp -R -- "$ext_src/." "$bundle/lib/gorca/extensions/"
@@ -753,7 +761,7 @@ for f in README.md README.ru.md CHANGELOG.md CONTRIBUTING.md THIRD-PARTY.md \
          LICENSE LICENSE-APACHE LICENSE-EXCEPTION LICENSE-MIT LICENSE-libxkbcommon; do
     install -m 0644 -- "$root/$f" "$bundle/$f"
 done
-for f in "$root"/docs/user-guide/*.md "$root"/docs/platform/*.md; do
+for f in "$root"/docs/user-guide/*.md "$root"/docs/platform/*.md "$root"/docs/guide/*.md; do
     [ -f "$f" ] || continue
     rel=${f#"$root"/}
     mkdir -p "$bundle/$(dirname "$rel")"

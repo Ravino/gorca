@@ -3,14 +3,75 @@
 All notable changes to gorca are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The workspace
-version in `Cargo.toml` is `0.2.0`; release bundles take their version from the release tag
+version in `Cargo.toml` is `0.3.0`; release bundles take their version from the release tag
 (see `docs/release/process.md`). The first public release is `0.1.0` (the first closed alpha:
 Phase 2 close-out, M11 hardening, the packaging slice and the public release preparation); the
-current release is `0.2.0`.
+current release is `0.3.0`.
 The entries below summarise the work since the project started on 2026-10-12. The detailed record
 is `docs/decisions.md`.
 
 ## [Unreleased]
+
+## [0.3.0] - 2026-12-21
+
+### Changes in 0.3.0
+
+Added
+
+- Plugin SDK preview (ADR-0031 slice 12d, M18): `gorca plugin sdk --out DIR` emits the pinned
+  WIT 0.11 package, manifest schema, semantic codes and licenses; `gorca plugin new` scaffolds a
+  standalone site or application plugin project outside the workspace; `gorca plugin build`
+  compiles for `wasm32-wasip2`, assembles the closed package, checks it and can install and trust
+  it; `docs/guide/writing-a-plugin.md` covers scaffolding, manifest, guest, scope/privacy and
+  shipping. The old workspace-only `--ext-dev` dev flag is removed from the guide and scaffold.
+- Application-scoped third-party plugins (ADR-0031 slices 12d–12g): identity evidence (`Exe`
+  canonical path/name, Snap, Flatpak, and a hardened Desktop matcher) and `ScopeSpec` evidence,
+  same-uid and terminal flags; `[[watch]]` gains `role` and `accessible-id` (AT-SPI
+  `AccessibleId` populates `dom_id`); application scopes AS-1..AS-5 activate only on verified
+  `Ordinary` peers; embedded document subtrees are an opaque `Boundary::Document` and foreign
+  peer references are cut by the connector (`Boundary::Peer`); an application scope containing a
+  terminal node fails closed and stops all third-party work; MV-9 rejects a third-party
+  application package naming a system identity or interpreter, and fails closed when system
+  scopes are unavailable.
+- System-scopes K0 data package: `world = "data"` first-party packages and `plugins/system-scopes/`
+  (`gorca.system-scopes`, schema-1 `scopes.toml`) pinned in `plugins/pins.txt`; the daemon loads
+  it at startup for the SS-0..SS-4 classifier (shell, authentication, consent, gorca, uid
+  mismatch, secret nodes, terminals), failing closed if missing, unpinned or unparsable.
+  Installers and release scripts install, package and verify both pinned first-party packages
+  (`gorca.telegram-web` and the data-only `gorca.system-scopes`).
+- Schema 7 config adds `report.addon_found`, `report.addon_changed` and `report.addon_incompatible`
+  (all `true`) for once-per-session local add-on notices; startup notices wait for the loaded
+  report settings.
+- RS-1 residency: `gorca-plugin-host::residency` plans the third-party startup share after
+  first-party packages within the 32 MiB / 50 ms budget using a 24 h half-life activation ledger
+  (saturating cap, persistent across entry reloads); the planner is diagnostics-only for now and
+  startup adoption remains open.
+
+Fixed
+
+- Block 0.3.0 review findings (M1–M3, S1–S7, N2/N4/N6): terminal fail-closed gates cover every
+  third-party admission, scheduling and in-flight reply path and cancel the runner; application
+  `Boundary::Document` hides embedded document subtrees from third parties and retracts facts
+  when a watched row moves under a document; `[[watch]] accessible-id` works for application rows
+  through AT-SPI `AccessibleId`; MV-9 fails closed without system scopes; the input toggle scope
+  carries evidence, same-uid and terminal facts; `--ext-dev` is gone from guide and scaffold;
+  G-21..G-25 synthetic/property tests and AP-2 native-name notes are added; the desktop
+  attestation matcher is hardened; the RS-1 ledger decays/caps and counts only opened entries;
+  startup notices wait for settings.
+- Ext-host Wasm settings capability test made deterministic across pooled extension worker
+  commands (test-only; flaky in the v0.2.0 tag CI).
+- Release documentation bundle includes `docs/guide/` so the SDK guide link in the bundled README
+  resolves offline.
+- Documentation: README/README.ru, status, phase-3 ledger, ADR-0031/ADR-0026 slice tables and
+  decisions updated for the SDK preview and application-scoped plugins; config reference schema 7.
+
+Known limitations in this release: slice 12h (SS-5 credential entry in terminals) remains
+deferred by the owner, so third-party application plugins stay off any scope containing a
+terminal node; the identity helper wire carries no canonical path/desktop class, desktop
+attestation is not wired to the interpreter list, and the flatpak proxy-peer live probe is ignored
+(synthetic test only); RS-1 residency is diagnostics-only (no startup adoption); G-25 keypress
+latency and G-17 scale were not measured; the plugin warm hook, one extension/plugin ABI, plugin
+store/signing and a default-scheduler decision remain open.
 
 ## [0.2.0] - 2026-12-21
 
@@ -757,6 +818,7 @@ Phase 2 (daily-driver reader)
   loop on a vanished session bus).
 
 [Unreleased]: https://github.com/Ravino/gorca/commits/main
+[0.3.0]: https://github.com/Ravino/gorca/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Ravino/gorca/releases/tag/v0.2.0
 [0.1.1]: https://github.com/Ravino/gorca/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Ravino/gorca/releases/tag/v0.1.0

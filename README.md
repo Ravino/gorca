@@ -8,16 +8,17 @@ gorca (Gorca Orchestrates Real-time Concurrent Accessibility) is a screen reader
 meant to be a fast, stable replacement for Orca: it runs on an async event loop with explicit state
 machines and is designed to stay responsive when the desktop or an application misbehaves.
 
-**Status: 0.2.0 early alpha release.** Phase 2 closed on 2026-12-19, and the version ladder (0.1
-alpha to 1.0) is the working plan (see [Status](#status)). The latest public release, [`v0.2.0`],
-ships a portable static Linux x86_64 release bundle with the daemon, extensions, the first-party
-plugin, cue sounds, the settings app, the Shell helper and the installer on
-[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.2.0). It is developed and tested
+**Status: 0.3.0 early alpha release.** Phase 2 closed on 2026-12-19, and the version ladder (0.1
+alpha to 1.0) is the working plan (see [Status](#status)). The latest public release, [`v0.3.0`],
+ships a portable static Linux x86_64 release bundle with the daemon, extensions, first-party
+plugin packages (Telegram Web and the system scopes data package), cue sounds, the settings app,
+the Shell helper and the installer on
+[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.3.0). It is developed and tested
 on a single Debian 13 machine. Expect rough edges, no apt package yet, and settings and interfaces
 that can still change; backward compatibility with older formats and interfaces is not a goal.
 Braille is not implemented yet.
 
-[`v0.2.0`]: https://github.com/Ravino/gorca/releases/tag/v0.2.0
+[`v0.3.0`]: https://github.com/Ravino/gorca/releases/tag/v0.3.0
 
 ## About the name
 
@@ -91,7 +92,7 @@ the first closed alpha; the milestone ledger is in `docs/plan/phase-3.md` §1.1.
   layers, `schema = 1` TOML, live reload, `gorca dict list|check|add|remove|import|export|preview`),
   capital letters announced by pitch, word and/or sound, language, output module and voice
   selection. Speech switches language and voice per segment by document `lang` and by script
-  (Cyrillic/Latin runs) when `speech.auto_switch` is on. Settings schema is version 6.
+  (Cyrillic/Latin runs) when `speech.auto_switch` is on. Settings schema is version 7.
 - Localisation: every spoken string comes from a message catalogue (English and Russian,
   ADR-0010), also for extensions.
 - Terminal review follows its line by content while output streams (ADR-0018), and a terminal
@@ -122,7 +123,7 @@ the first closed alpha; the milestone ledger is in `docs/plan/phase-3.md` §1.1.
   `cargo xtask legacy` (rule 12) fails the build if new code reads the old carriers.
 - Passwords and secrets: a secret mark on a node is sticky, one shared test decides what is
   secret for every spoken or logged output, and browse-mode text reading is secret-aware.
-  Schema 6 adds the user-editable `[security] sensitive_apps` denylist (ADR-0002 X-5, shipped:
+  Schema 6 added the user-editable `[security] sensitive_apps` denylist (ADR-0002 X-5, shipped:
   password managers, pinentry, ssh-askpass, polkit agents) matched on app name, toolkit and
   verified executable; matching applications are marked secret for speech, find, copy, logs,
   speech history and clipboard reads. X-6 marks the subtree of a modal dialog holding a password
@@ -150,8 +151,9 @@ the first closed alpha; the milestone ledger is in `docs/plan/phase-3.md` §1.1.
   `gorca.system-scopes` installed under `/usr/lib/gorca/addons/gorca.system-scopes`; third-party
   plugins never run in system scopes (Shell, authentication, gorca, terminals) and terminal
   credential entry remains deferred. The plugin SDK preview is `gorca plugin sdk --out DIR`,
-  `gorca plugin new` and `gorca plugin build` (see `docs/guide/writing-a-plugin.md`); a plugin
-  store is Phase 4. A
+  `gorca plugin new` and `gorca plugin build` (see `docs/guide/writing-a-plugin.md`); schema 7
+  adds the `report.addon_found`, `report.addon_changed` and `report.addon_incompatible` notice
+  toggles for local add-ons. A plugin store is Phase 4. A
   statistical plugin scheduler (SPS) is available with `[plugins] scheduler = "sps"`;
   the default stays `"labels"` because SPS has not yet met its acceptance gate on every
   measure (`docs/reports/m18a-3-sps.md`). On hybrid-CPU machines `[plugins] placement` steers
@@ -384,18 +386,21 @@ target/release/gorca --help
   unit, `contrib/systemd/gorca-fallback.service`, starts Orca without `--replace` only after a
   crash loop (start limit hit). The units are not enabled at login; `gorca-toggle` toggles
   `gorca.service` with Super+Alt+G.
-- **Install (0.2.0):** download `gorca-0.2.0-linux-x86_64.tar.gz` and its `.sha256` from
-  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.2.0), verify the checksum,
+- **Install (0.3.0):** download `gorca-0.3.0-linux-x86_64.tar.gz` and its `.sha256` from
+  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.3.0), verify the checksum,
   extract the tarball and run `./install.sh --system` (preview with `--dry-run`, check with
   `--verify`) from the extracted directory; or build from source with `make release` and run
   `tools/install-dev.sh --system`. The installer puts the binary at `/usr/local/bin/gorca`, the
   toggle and fallback scripts, the WASM extensions under `/usr/local/lib/gorca/extensions`, the
-  `gorca-settings` app with its desktop entry and icon under `/usr/local`, the cue sounds under
+  pinned first-party plugin packages under `/usr/lib/gorca/addons` (unless `--no-plugins`),
+  the `gorca-settings` app with its desktop entry and icon under `/usr/local`, the cue sounds under
   `/usr/share/gorca/sounds/default`, the three user units in `~/.config/systemd/user`, the GNOME
   Shell helper extension under `~/.local/share/gnome-shell/extensions/gorca-helper@gorca`, the
   udev rule (unless `--no-udev`) and the Super+Alt+G keybinding. It checks the settings Python
   runtime, never starts/stops/restarts gorca or Orca and never enables the units at login;
-  restart a running service yourself after upgrading. Plugins are experimental and not installed.
+  restart a running service yourself after upgrading. Plugins are experimental and off by default;
+  the installer installs and verifies the pinned first-party packages (`gorca.telegram-web` and
+  the data-only `gorca.system-scopes`) and checks their digests against `plugins/pins.txt`.
   See [`docs/user-guide/install.md`](docs/user-guide/install.md) for the checklist, the helper
   allow-list rule (`caps` incl. `activate` and opt-in `clipboard`, `apps` with
   `org.gorca.Settings.desktop`), Orca coexistence rules and uninstall; `tools/install-dev.sh`

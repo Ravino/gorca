@@ -461,8 +461,8 @@ knob for any tier but T2 and T3-dev (a trusted manifest is the only scope source
 | **12d** (implemented) | SDK (AU-1..AU-4), `new`, `build`, developer guide, fixture plugin built from outside the workspace | G-15 |
 | **12e** (implemented: notices and RS-1 plan; startup adoption remains per scope) | `report.addon_*` notices, RS-1 residency share, `CacheDirectory=gorca` | G-16, G-17 |
 | **12f** (implemented) | K0 `world = "data"` for T2, the `gorca.system-scopes` package (`scopes.toml`, §2.11.4), core `sysscope` mechanism for SS-0..SS-4 (process classes, uid rule, fail closed) | G-18..G-20 |
-| **12g** | identity evidence (§2.11.1: `exe:` paths, desktop attestation, interpreters, flatpak proxy peers), application scopes AS-1..AS-5 with `Boundary::{Peer, Document}` (absorbs SC-5), `[[watch]] role / accessible-id`, AP-1..AP-8; T3 app plugins activate on `Ordinary` application scopes **without a terminal node** | G-21..G-25 |
-| **12h** | SS-5 credential entry in terminals (no-echo signal + foreground-program signal, identity helper `FG` request); T3 app plugins then also activate on scopes that contain a terminal node | G-26..G-28 |
+| **12g** (implemented, review fixes 2026-12-21) | identity evidence (§2.11.1: `exe:` paths, desktop attestation, interpreters, flatpak proxy peers), application scopes AS-1..AS-5 with `Boundary::{Peer, Document}` (absorbs SC-5), `[[watch]] role / accessible-id`, AP-1..AP-8; T3 app plugins activate on `Ordinary` application scopes **without a terminal node** | G-21..G-25 |
+| **12h** (deferred by the owner; not in 0.3.0) | SS-5 credential entry in terminals (no-echo signal + foreground-program signal, identity helper `FG` request); T3 app plugins then also activate on scopes that contain a terminal node | G-26..G-28 |
 
 Order: 12a → 12b → 12c (12c's `trust` is needed for the owner's site plugin, so 12b+12c land together for him); 12d
 and 12e in parallel after 12b. App plugins: 12f (may start after 12b, in parallel with 12c..12e) → 12g → 12h. SC-3
@@ -470,7 +470,7 @@ and 12e in parallel after 12b. App plugins: 12f (may start after 12b, in paralle
 documents opaque to T3 (fail closed) and the read lands later. Until 12h, an application scope whose tree contains a
 node with role `terminal` classifies `Unknown` for T3 (fail closed), so 12g never needs SS-5 to be safe.
 
-**Slice status (2026-12-19):**
+**Slice status (2026-12-21):**
 
 | Slice | Status | Notes |
 |---|---|---|
@@ -481,7 +481,7 @@ node with role `terminal` classifies `Unknown` for T3 (fail closed), so 12g neve
 | 12e | Done (planner diagnostics-only) | `report.addon_*` notices, RS-1 decayed activation ledger and residency plan, `CacheDirectory=gorca`; startup adoption still on demand |
 | 12f | Done | `world = "data"` for T2, `gorca.system-scopes` package, core `sysscope` mechanism SS-0..SS-4 |
 | 12g | Done (review fixes 2026-12-21; limits noted) | Identity evidence, application scopes AS-1..AS-5, `Boundary::Document` (app-actor opaque document subtrees) and `Boundary::Peer` (connector foreign-ref cut), AP-1..AP-8, G-21..G-25 synthetic/property tests; limits: helper canonical path/desktop wire, desktop attestation not wired to the interpreters list, flatpak live V-1 probe ignored, G-25 keypress latency not measured, startup adoption not wired |
-| 12h | Deferred | SS-5 credential entry in terminals; the owner parked terminal password handling on 2026-10-27 and third-party plugins stay off terminal apps until a new design (`docs/design-compare/terminal-secrets/`) |
+| 12h | Deferred (not in 0.3.0) | SS-5 credential entry in terminals; the owner parked terminal password handling on 2026-10-27 and third-party plugins stay off terminal apps until a new design (`docs/design-compare/terminal-secrets/`) |
 
 **Gates (CI, no network, temp `XDG_DATA_HOME`/`XDG_CONFIG_HOME`/`XDG_CACHE_HOME` per test):** the fixture is a
 third-party site plugin `example.fixture-site` (source under `tests/fixtures/plugins/fixture-site/`, a standalone

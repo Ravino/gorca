@@ -1,13 +1,15 @@
 # ADR-0026: WASM plugin model on the fused semantic model (M18a)
 
 Status: **Accepted, implemented in part** (Accepted 2026-12-19; r9 pointer to ADR-0032: the one WIT 0.11 bump, slice WIT-11, carries `warmup` with the vactions, structure and input interfaces, 2026-10-27; r8 pointer to ADR-0028 virtual actions, 2026-10-26; r7.1 owner answers QW-1..QW-4 and the warm-hook model numbers folded into §2.4.8, 2026-10-25; r7 warm hook and startup preload §2.4.8, replaces the M18a-4 replay; DP-1 (b) approved by the owner, 2026-10-25; r6.1 SPS implemented behind `[plugins] scheduler`, default `labels`, 2026-10-25; r6, 2026-10-25, SPS scheduling §2.4.7, DP-1 pending owner; r5 implementation notes, 2026-10-25; r4, 2026-10-24; r3 2026-10-24; r2 2026-10-23; r1 2026-10-23). Owner: architect. Changelog: §8.
-**Implementation note (2026-12-19):** the plugin runtime is implemented behind the experimental,
+**Implementation note (2026-12-21):** the plugin runtime is implemented behind the experimental,
 default-off `[plugins] enabled = false` flag: plugin host (`gorca-plugin-host`), SPS
 (`gorca-plugin-sched`, default scheduler `"labels"` until its gate passes), hybrid-CPU placement and
 the DP-1 `/dev/cpu_dma_latency` idle lease (M18a-0..M18a-5), first-party `telegram-web`, and local
-third-party site-scoped plugins through ADR-0031 slices 12a–12c. Still open: application-scoped
-plugins (12d–12h in ADR-0031), the WIT 0.11 bump (slice WIT-11: warm hook, virtual actions,
-input policy, synthetic structure), the `warmup` hook and residency slice R-1 (C-5 A/B pending).
+third-party site- and application-scoped plugins through ADR-0031 slices 12a–12g (plugin SDK
+preview, pinned `gorca.system-scopes` K0 data package, identity evidence and application scopes;
+slice 12h terminal credential entry is deferred by the owner). The WIT 0.11 vocabulary is live at
+`wit/gorca-ext-0.11/` (virtual actions, input policy, synthetic structure); the `warmup` hook and
+residency slice R-1 (C-5 A/B pending) remain open.
 QP-1..QP-5 were confirmed by the owner with defaults unchanged (§6); no QP default remains open.
 Open measurement items: WQ-1..WQ-5, QS-1 (the SPS parameter set is frozen only after PX-6 telemetry),
 the C-4 SPS-vs-LABELS A/B (default stays `labels`) and the C-5 warm-hook A/B.
