@@ -33,3 +33,11 @@ path = "src/bin/b1_walk.rs"
 [dev-dependencies]
 # Contract test: the run directories of the walk driver are evaluated by the real runner code.
 gorca-bench-b1 = { path = "../gorca-bench-b1" }
+# Test-only AccessKit producer/acceptance support (dev-dependencies are outside the production
+# dependency graph; `cargo xtask deps` rules 1/3/14 apply to normal/build edges only).
+gorca-connector-accesskit = { workspace = true }
+gorca-sem-accesskit = { workspace = true }
+gorca-core = { workspace = true }
+gorca-daemon = { path = "../gorca-daemon" }
+tempfile = "3"
+tracing-subscriber = { workspace = true }

@@ -19,6 +19,7 @@
 //! This is a dev-support crate: it may depend on anything in the neutral layer and on tokio's
 //! `test-util`, but never on a transport crate, so conformance runs without a bus.
 
+pub mod accesskit;
 pub mod b1;
 pub mod conformance;
 pub mod cpu;
@@ -31,6 +32,7 @@ mod scripted;
 mod speech_server;
 mod storm;
 
+pub use accesskit::{DecodedFrame, FrameKind, MalformedFrames, SocketProducer};
 pub use fake_connector::{Behavior, FakeConnector, FakeScript};
 pub use fake_doc_source::{FakeDocFactory, ScriptHandle, ScriptedDocSource, Seen, WarmScript};
 pub use fake_source::{FakeDocSource, FakeFactSource, SourceOutput};

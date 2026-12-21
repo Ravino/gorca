@@ -252,3 +252,19 @@ It also emulates Mutter's grab semantics (M1 test support), ported from
   must call `SetKeyGrabs` again. `grabs` dumps the state.
 
 Self-tests: `smoke/test_fake_mutter.py` (run by `run-smoke.sh`).
+
+## AccessKit (M19) harness artifacts
+
+Scripts under `tests/harness/accesskit/` keep every result under a unique run directory following
+the `docs/reports/<date>-<agent>-<slug>-results/` convention; nothing is overwritten and failures
+are kept.
+
+| Script | Run directory | Result |
+|---|---|---|
+| `run_n2.sh` | `docs/reports/<date>-test-engineer-block050-results/n2-<UTC stamp>-XXXXXX/` | `n2-result.json` (per-test PASS/FAIL/SKIP and reasons), `n2.log`, `evidence/present-*.jsonl` presentation logs |
+| `run_fuzz.sh` | `.../fuzz-<UTC stamp>-XXXXXX/` | `fuzz-result.json` (counts, seed, time budget), `fuzz-cargo-result.json`, `fuzz.log`, crash files if any |
+| `run_gates.sh` | `.../gates-<UTC stamp>-XXXXXX/` | `gates-result.json` (M19-1..M19-12 measurements, conditions, manual checks), one log per step, N2/fuzz artifacts |
+
+The N2 tests are `#[ignore]` under plain `cargo test` (a visible marker, never a silent pass);
+`run_n2.sh` runs them with `--ignored` inside `tools/private-session.sh --no-display`. Scripts exit
+0 on PASS, 1 on FAIL and 2 on SKIP/partial; every skip carries a reason in the JSON.

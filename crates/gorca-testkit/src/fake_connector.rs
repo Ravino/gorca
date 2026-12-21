@@ -146,7 +146,12 @@ impl Connector for FakeConnector {
                 let deadline = Deadline::for_class(&ctx.clock, BudgetClass::Startup);
                 let port = ctx
                     .registry
-                    .announce(scope.clone(), info.clone(), deadline)
+                    .announce(
+                        scope.clone(),
+                        info.clone(),
+                        gorca_connector_api::AppIdentity::default(),
+                        deadline,
+                    )
                     .await
                     .map_err(|e| ConnectorError::Startup(e.to_string()))?;
                 for ev in (self.script.events)(port.app) {

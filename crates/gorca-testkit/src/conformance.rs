@@ -100,6 +100,46 @@ pub fn c2_all_within_deadline(outcomes: &[C2Outcome], deadline_ms: u64, slack: D
     outcomes.iter().all(|o| o.elapsed <= limit)
 }
 
+/// The `p`-quantile (0.0..=1.0) of `samples`, nearest-rank on the sorted values. Empty input
+/// returns zero. Used by the M19 latency measurements (push cost and local query p99).
+pub fn percentile(samples: &mut [Duration], p: f64) -> Duration {
+    if samples.is_empty() {
+        return Duration::ZERO;
+    }
+    samples.sort_unstable();
+    let p = p.clamp(0.0, 1.0);
+    #[allow(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss
+    )]
+    let rank = ((samples.len() as f64) * p).ceil() as usize;
+    let idx = rank.saturating_sub(1).min(samples.len() - 1);
+    samples[idx]
+}
+
+/// C-2 p99: the 0.99 quantile of the request latencies collected by
+/// [`c2_requests_are_answered`].
+pub fn c2_p99(outcomes: &[C2Outcome]) -> Duration {
+    let mut times: Vec<Duration> = outcomes.iter().map(|o| o.elapsed).collect();
+    percentile(&mut times, 0.99)
+}
+
+/// C-1 p99: per-push cost measured over `events` and reduced to the 0.99 quantile. This is the
+/// release-build companion to [`c1_push_cost`] (which uses chunk means for robustness to host
+/// preemption); use the minimum of several runs for M19-4.
+pub fn c1_push_cost_p99(port: &AppPort, events: Vec<NodeEvent>) -> Duration {
+    let mut samples: Vec<Duration> = events
+        .into_iter()
+        .map(|ev| {
+            let start = Instant::now();
+            port.push(ev);
+            start.elapsed()
+        })
+        .collect();
+    percentile(&mut samples, 0.99)
+}
+
 /// Convenience: run a future under a deadline in a test.
 pub async fn within<T>(ms: u64, fut: impl std::future::Future<Output = T>) -> Option<T> {
     with_deadline(Deadline(Instant::now() + Duration::from_millis(ms)), fut)
@@ -134,12 +174,25 @@ mod tests {
         let script = FakeScript::single_app("a", behavior);
         tokio::spawn(Box::new(FakeConnector::new(script)).run(ctx));
         let mut table = ScopeRegistry::unbounded();
-        let Some(RegistrarRequest::Announce { scope, reply, .. }) = rx.recv().await else {
+        let Some(RegistrarRequest::Announce {
+            scope,
+            info,
+            identity,
+            reply,
+        }) = rx.recv().await
+        else {
             panic!("connector did not announce");
         };
         let ch = table
-            .register(ConnectorId(9), scope, IngressConfig::default())
-            .unwrap();
+            .register(
+                ConnectorId(9),
+                scope,
+                &info,
+                &identity,
+                IngressConfig::default(),
+            )
+            .unwrap()
+            .channel;
         let AppChannel { port, requests, .. } = ch;
         let _ = reply.send(Ok(port));
         (shutdown, requests)
@@ -218,12 +271,25 @@ mod tests {
         }));
         tokio::spawn(Box::new(FakeConnector::new(script)).run(ctx));
         let mut table = ScopeRegistry::unbounded();
-        let Some(RegistrarRequest::Announce { scope, reply, .. }) = rx.recv().await else {
+        let Some(RegistrarRequest::Announce {
+            scope,
+            info,
+            identity,
+            reply,
+        }) = rx.recv().await
+        else {
             panic!("no announce");
         };
         let ch = table
-            .register(ConnectorId(9), scope, IngressConfig::default())
-            .unwrap();
+            .register(
+                ConnectorId(9),
+                scope,
+                &info,
+                &identity,
+                IngressConfig::default(),
+            )
+            .unwrap()
+            .channel;
         let AppChannel { port, ingress, .. } = ch;
         let _ = reply.send(Ok(port));
         let drained = within(30_000, async {

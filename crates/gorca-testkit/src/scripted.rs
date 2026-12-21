@@ -10,8 +10,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use gorca_connector_api::{
-    AppPort, BackendError, BackendOp, BackendReply, BackendRequest, Connector, ConnectorCtx,
-    ConnectorError, ScopeKey,
+    AppIdentity, AppPort, BackendError, BackendOp, BackendReply, BackendRequest, Connector,
+    ConnectorCtx, ConnectorError, ScopeKey,
 };
 use gorca_model::{
     AppId, AppInfo, AppLifecycle, ConnectorKind, Freshness, LocalId, NodeEvent, NodeKey,
@@ -143,6 +143,8 @@ pub struct ScriptedApp {
 pub struct ScriptedConnector {
     apps: Vec<ScriptedApp>,
     handle: ScriptedHandle,
+    kind: ConnectorKind,
+    identity: AppIdentity,
 }
 
 impl ScriptedConnector {
@@ -152,9 +154,25 @@ impl ScriptedConnector {
             Self {
                 apps,
                 handle: handle.clone(),
+                kind: ConnectorKind::Fake,
+                identity: AppIdentity::default(),
             },
             handle,
         )
+    }
+
+    /// Announce as another connector kind (acceptance tests use `Atspi` as the AT-SPI stand-in).
+    #[must_use]
+    pub fn with_kind(mut self, kind: ConnectorKind) -> Self {
+        self.kind = kind;
+        self
+    }
+
+    /// Carry a verified process identity (C-5b arbitration and policy guards).
+    #[must_use]
+    pub fn with_identity(mut self, identity: AppIdentity) -> Self {
+        self.identity = identity;
+        self
     }
 }
 
@@ -261,7 +279,7 @@ async fn serve(
 
 impl Connector for ScriptedConnector {
     fn kind(&self) -> ConnectorKind {
-        ConnectorKind::Fake
+        self.kind
     }
 
     fn run(self: Box<Self>, ctx: ConnectorCtx) -> BoxFuture<'static, Result<(), ConnectorError>> {
@@ -271,8 +289,8 @@ impl Connector for ScriptedConnector {
                 let info = AppInfo {
                     toolkit: Arc::from("scripted"),
                     app_name: Arc::from(app.scope.as_str()),
-                    pid: None,
-                    connector_kind: ConnectorKind::Fake,
+                    pid: self.identity.process.map(|p| p.pid),
+                    connector_kind: self.kind,
                     verified_shell: false,
                     dump_complete: false,
                     exe: None,
@@ -289,7 +307,12 @@ impl Connector for ScriptedConnector {
                 let deadline = Deadline::for_class(&ctx.clock, BudgetClass::Startup);
                 let mut port = ctx
                     .registry
-                    .announce(ScopeKey(Arc::from(app.scope.as_str())), info, deadline)
+                    .announce(
+                        ScopeKey(Arc::from(app.scope.as_str())),
+                        info,
+                        self.identity,
+                        deadline,
+                    )
                     .await
                     .map_err(|e| ConnectorError::Startup(e.to_string()))?;
                 let (_tx, closed) = mpsc::channel(1);
