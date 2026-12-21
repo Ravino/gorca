@@ -1,0 +1,2 @@
+{"redaction_key":"a80f0af2de3cb8e3eca414067b7b5c49"}
+{"t_ns":37682994316344,"utt_id":1,"epoch":1,"app_bus":"","path":"","key":"2:1:0000000000000002","source":"stale","role":"button","states":["enabled","focusable","focused","sensitive","showing","visible"],"name":"redacted(len=50,h=81bf760a8b5b30a9)","value":null,"may_refine":true,"refines":null}

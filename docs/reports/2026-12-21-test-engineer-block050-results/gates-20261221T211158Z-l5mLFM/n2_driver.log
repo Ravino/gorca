@@ -1,0 +1,81 @@
+N2 run dir: <repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T211158Z-l5mLFM/n2
+N2 command: tools/private-session.sh --no-display --quiet -- cargo test -p gorca-testkit --test accesskit_n2 --release -- --ignored --nocapture --test-threads=1
+   Compiling gorca-i18n v0.4.2 (<repo>/crates/gorca-i18n)
+   Compiling tokio v1.53.2
+   Compiling gorca-cpu v0.4.2 (<repo>/crates/gorca-cpu)
+   Compiling gorca-input-xkb v0.4.2 (<repo>/crates/gorca-input-xkb)
+   Compiling gorca-diag v0.4.2 (<repo>/crates/gorca-diag)
+   Compiling gorca-daemon v0.4.2 (<repo>/crates/gorca-daemon)
+   Compiling gorca-plugin-sched v0.4.2 (<repo>/crates/gorca-plugin-sched)
+   Compiling tempfile v3.27.0
+   Compiling gorca-model v0.4.2 (<repo>/crates/gorca-model)
+   Compiling gorca-ext-api v0.4.2 (<repo>/crates/gorca-ext-api)
+   Compiling gorca-braille v0.4.2 (<repo>/crates/gorca-braille)
+   Compiling gorca-fuse v0.4.2 (<repo>/crates/gorca-fuse)
+   Compiling gorca-graph v0.4.2 (<repo>/crates/gorca-graph)
+   Compiling gorca-text v0.4.2 (<repo>/crates/gorca-text)
+   Compiling gorca-present-ir v0.4.2 (<repo>/crates/gorca-present-ir)
+   Compiling gorca-sem-atspi v0.4.2 (<repo>/crates/gorca-sem-atspi)
+   Compiling gorca-identity v0.4.2 (<repo>/crates/gorca-identity)
+   Compiling gorca-sem-accesskit v0.4.2 (<repo>/crates/gorca-sem-accesskit)
+   Compiling gorca-doc v0.4.2 (<repo>/crates/gorca-doc)
+   Compiling gorca-config v0.4.2 (<repo>/crates/gorca-config)
+   Compiling gorca-present v0.4.2 (<repo>/crates/gorca-present)
+   Compiling tokio-util v0.7.20
+   Compiling zbus v5.19.0
+   Compiling inotify v0.11.5
+   Compiling gorca-rt v0.4.2 (<repo>/crates/gorca-rt)
+   Compiling ext-gnome-shell v0.4.2 (<repo>/extensions/ext-gnome-shell)
+   Compiling ext-vte v0.4.2 (<repo>/extensions/ext-vte)
+   Compiling gorca-ingress v0.4.2 (<repo>/crates/gorca-ingress)
+   Compiling gorca-output-api v0.4.2 (<repo>/crates/gorca-output-api)
+   Compiling gorca-doc-source-api v0.4.2 (<repo>/crates/gorca-doc-source-api)
+   Compiling gorca-input-api v0.4.2 (<repo>/crates/gorca-input-api)
+   Compiling gorca-fact-api v0.4.2 (<repo>/crates/gorca-fact-api)
+   Compiling gorca-speech v0.4.2 (<repo>/crates/gorca-speech)
+   Compiling gorca-connector-api v0.4.2 (<repo>/crates/gorca-connector-api)
+   Compiling gorca-mirror v0.4.2 (<repo>/crates/gorca-mirror)
+   Compiling gorca-plugin-host v0.4.2 (<repo>/crates/gorca-plugin-host)
+   Compiling gorca-testkit v0.4.2 (<repo>/crates/gorca-testkit)
+   Compiling gorca-connector-accesskit v0.4.2 (<repo>/crates/gorca-connector-accesskit)
+   Compiling gorca-speech-ssip v0.4.2 (<repo>/crates/gorca-speech-ssip)
+   Compiling gorca-speech-voicego v0.4.2 (<repo>/crates/gorca-speech-voicego)
+   Compiling gorca-braille-brlapi v0.4.2 (<repo>/crates/gorca-braille-brlapi)
+   Compiling gorca-core v0.4.2 (<repo>/crates/gorca-core)
+   Compiling gorca-dbus v0.4.2 (<repo>/crates/gorca-dbus)
+   Compiling atspi v0.30.0
+   Compiling gorca-doc-source-atspi v0.4.2 (<repo>/crates/gorca-doc-source-atspi)
+   Compiling gorca-shell-helper v0.4.2 (<repo>/crates/gorca-shell-helper)
+   Compiling gorca-bench-b2 v0.4.2 (<repo>/crates/gorca-bench-b2)
+   Compiling gorca-connector-atspi v0.4.2 (<repo>/crates/gorca-connector-atspi)
+   Compiling gorca-input-mutter v0.4.2 (<repo>/crates/gorca-input-mutter)
+   Compiling gorca-bench-b1 v0.4.2 (<repo>/crates/gorca-bench-b1)
+   Compiling gorca-ext-host v0.4.2 (<repo>/crates/gorca-ext-host)
+    Finished `release` profile [optimized + debuginfo] target(s) in 2m 03s
+     Running tests/accesskit_n2.rs (target/release/deps/accesskit_n2-5055556f0d900478)
+
+running 5 tests
+test accesskit_only_app_is_read_normally ... AccessKit-only app: 4/4 focus utterances, owner=AccessKit, button speech="Submit, button", check speech="Subscribe, check box, not checked" (AT-SPI parity)
+ok
+test disabled_connector_creates_no_socket_and_atspi_baseline_is_unchanged ... accesskit=false: no socket created; AT-SPI-only baseline unchanged
+ok
+test n2_dual_exposure_all_preferences_and_orders ... M19-2 N2 prefer=atspi order=atspi pid=1874427 apps=1 moves=20 utterances=20 duplicates=0 owner=Atspi
+M19-2 N2 presentation_log=<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T211158Z-l5mLFM/n2/evidence/present-n2-atspi-atspi.jsonl records=22
+M19-2 N2 prefer=atspi order=accesskit pid=1875178 apps=1 moves=20 utterances=20 duplicates=0 owner=Atspi
+M19-2 N2 presentation_log=<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T211158Z-l5mLFM/n2/evidence/present-n2-atspi-accesskit.jsonl records=22
+M19-2 N2 prefer=accesskit order=atspi pid=1875713 apps=1 moves=20 utterances=20 duplicates=0 owner=AccessKit
+M19-2 N2 presentation_log=<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T211158Z-l5mLFM/n2/evidence/present-n2-accesskit-atspi.jsonl records=22
+M19-2 N2 prefer=accesskit order=accesskit pid=1877664 apps=1 moves=20 utterances=20 duplicates=0 owner=AccessKit
+M19-2 N2 presentation_log=<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T211158Z-l5mLFM/n2/evidence/present-n2-accesskit-accesskit.jsonl records=22
+ok
+test privacy_canary_sweep_and_web_refusal_in_private_session ... privacy password: presented, canary absent from presentation log=<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T211158Z-l5mLFM/n2/evidence/present-privacy-password.jsonl lines=1 redacted
+privacy sensitive: presented, canary absent from presentation log=<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T211158Z-l5mLFM/n2/evidence/present-privacy-sensitive.jsonl lines=1 redacted
+privacy web_refused: gecko AccessKit app refused, 0 app actors
+ok
+test socket_reconnect_disconnect_and_malformed_frames_in_daemon ... socket: reconnect new AppId serial 1 -> 2, malformed session isolated, unlink on shutdown
+ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.24s
+
+RESULT_JSON=<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T211158Z-l5mLFM/n2/n2-result.json
+STATUS=PASS

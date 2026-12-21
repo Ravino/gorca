@@ -165,6 +165,11 @@ tests. The final S-17 run did not commit its key.
 | [2026-12-21-web-engineer-m15-s8.md](2026-12-21-web-engineer-m15-s8.md) | M15 S-8: elements list |
 | [2026-12-21-web-engineer-m21-s12.md](2026-12-21-web-engineer-m21-s12.md) | M21 S-12: document review and document object navigation |
 | [2026-12-21-web-engineer-x10-private-and-browser-fixes.md](2026-12-21-web-engineer-x10-private-and-browser-fixes.md) | X-10 private/incognito browser window detection and browser R4/S-17/R10 residual closure |
+| [2026-12-21-architect-block050.md](2026-12-21-architect-block050.md) | Block 0.5.0 slicing report — More sources (Newton), M19 / ADR-0014 |
+| [2026-12-21-reviewer-block050.md](2026-12-21-reviewer-block050.md) | Reviewer: Block 0.5.0 M19 AccessKit connector and Telegram Web fixes (5 must-fix; re-check all fixed, S-8/S-9 residuals) |
+| [2026-12-21-test-engineer-block050-results/](2026-12-21-test-engineer-block050-results/) | Raw data and logs for the Block 0.5.0 M19 gates and private-session N2 runs (final and earlier runs retained; M19-10 A/B samples). |
+| [2026-12-21-web-engineer-telegram-web-rnd.md](2026-12-21-web-engineer-telegram-web-rnd.md) | Telegram Web A plugin R&D: sanitized DOM/ARIA/AT-SPI findings and fix plan |
+| [2026-12-22-perf-engineer-block050-m19-gates.md](2026-12-22-perf-engineer-block050-m19-gates.md) | Block 0.5.0 M19 AccessKit gate evidence on the final tree (M19-1..M19-12, M19-10 A/B and conditions) |
 | [addon-platform-architecture.md](addon-platform-architecture.md) | Add-on platform architecture: gap analysis and design |
 | [addon-platform-math.md](addon-platform-math.md) | Add-on platform math: composition, latency budgets, versioning, store |
 | [addon-platform-security.md](addon-platform-security.md) | Add-on platform: security and stability review |

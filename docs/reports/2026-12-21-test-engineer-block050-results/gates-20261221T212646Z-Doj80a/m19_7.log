@@ -1,0 +1,9 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.12s
+     Running tests/accesskit_gates.rs (target/release/deps/accesskit_gates-945a3c79b52b03b6)
+
+running 1 test
+test gate_m19_7_storm ... GATE_M19_7 {"elapsed_s":60.000292691,"events_total":30226,"focus_events_received":600,"focus_lost":0,"focus_sent":600,"ingress_announcements_dropped":0,"ingress_coalesced":142758,"ingress_dirtied":0,"ingress_flooded":false,"ingress_focus_sequence":600,"ingress_pushed":172984,"max_send_ms":1.041361,"nodes_live":10000,"other_app_errors":0,"other_app_idle_errors":0,"other_app_idle_max_ms":0.259176,"other_app_idle_p99_ms":0.259176,"other_app_idle_requests":20,"other_app_max_ms":0.33664499999999997,"other_app_p99_delta_ms":-0.026140000000000024,"other_app_p99_ms":0.233036,"other_app_requests":600,"producer_updates":600000,"property_mask_bits":29626,"protocol_errors":0,"rate_updates_per_s":9999.951218404633,"session_panics":0,"snapshot_retries":0,"stale_reads":0,"tree_nodes":10000,"updates_applied":600602,"updates_dropped_stale":0,"updates_invalid":0}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 60.09s
+

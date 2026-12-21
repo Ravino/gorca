@@ -1,0 +1,739 @@
+{
+  "conditions": {
+    "build_profile": "debug",
+    "churn_secs": 5,
+    "fuzz_secs": 2,
+    "git_dirty_files": 197,
+    "git_head": "d756178d7626ba2e65cea88a31139fa2f7f06924",
+    "host": {
+      "cpu_governor": "powersave",
+      "cpus": 16,
+      "loadavg": [
+        3.775,
+        1.913,
+        1.733
+      ],
+      "machine": "x86_64",
+      "mem_available_kb": 24121176,
+      "release": "7.3.4+deb13-amd64",
+      "sysname": "Linux"
+    },
+    "quick": true,
+    "storm_secs": 5
+  },
+  "gates": {
+    "M19-1": {
+      "measurements": {
+        "cargo_lock_accesskit_packages": [],
+        "log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/xtask_tests.log",
+        "xtask_deps_tests": {
+          "deps::tests::accesskit_packages_are_confined_to_the_accesskit_connector_and_core_cannot_reach_them": {
+            "status": "PASS"
+          },
+          "deps::tests::clean_graph_passes": {
+            "status": "PASS"
+          },
+          "deps::tests::core_depending_on_a_connector_is_rejected_with_the_chain": {
+            "status": "PASS"
+          },
+          "deps::tests::extensions_may_only_use_ext_api": {
+            "status": "PASS"
+          },
+          "deps::tests::fusion_crates_are_neutral_and_the_pure_ones_tokio_free": {
+            "status": "PASS"
+          },
+          "deps::tests::only_the_daemon_wires_concrete_implementations": {
+            "status": "PASS"
+          },
+          "deps::tests::the_accesskit_normaliser_is_confined_to_the_accesskit_connector": {
+            "status": "PASS"
+          },
+          "deps::tests::the_core_has_no_path_to_accesskit_or_identity_crates": {
+            "status": "PASS"
+          },
+          "deps::tests::the_real_workspace_satisfies_the_adr_rules": {
+            "status": "PASS"
+          },
+          "deps::tests::the_semantic_normaliser_is_confined_to_the_atspi_crates": {
+            "status": "PASS"
+          },
+          "deps::tests::the_wasm_runtime_is_confined_to_the_host": {
+            "status": "PASS"
+          },
+          "deps::tests::tokio_is_forbidden_in_model_and_doc_even_transitively": {
+            "status": "PASS"
+          },
+          "deps::tests::toml_edit_unbounded_fails_the_build": {
+            "status": "PASS"
+          },
+          "deps::tests::transitive_transport_leak_through_a_neutral_crate_is_caught": {
+            "status": "PASS"
+          },
+          "deps::tests::zbus_and_atspi_are_limited_to_their_crates": {
+            "status": "PASS"
+          }
+        },
+        "xtask_summary": {
+          "binaries": 1,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 73,
+          "result": "ok"
+        }
+      },
+      "status": "pass",
+      "title": "Core dependency isolation"
+    },
+    "M19-10": {
+      "measurements": {
+        "focus_latency_delta_p99_ms": null,
+        "n2_disabled_test": "PASS",
+        "no_socket": true
+      },
+      "reason": "no socket/no connector/AT-SPI baseline verified by N2; interleaved release focus-latency A/B (delta p99 <= 0.1 ms) is not measured here (requires labelled-host perf run)",
+      "status": "partial",
+      "title": "Zero overhead disabled"
+    },
+    "M19-11": {
+      "measurements": {
+        "log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/config_tests.log",
+        "schema_related_tests": {
+          "corrupt_oversize_and_bad_schema_files_degrade_to_defaults": {
+            "status": "PASS"
+          },
+          "future_schema_honours_known_keys_and_refuses_save": {
+            "status": "PASS"
+          },
+          "load::tests::migration_chain_runs_each_step_in_order": {
+            "status": "PASS"
+          },
+          "load::tests::schema_rules": {
+            "status": "PASS"
+          },
+          "load::tests::schema_three_keys_parse_and_reject_bad_values": {
+            "status": "PASS"
+          },
+          "profiles::ext_manifest::tests::global_ext_values_validate_against_installed_schema": {
+            "status": "PASS"
+          },
+          "profiles::ext_manifest::tests::settings_schema_defaults_and_rows_parse": {
+            "status": "PASS"
+          },
+          "profiles::file::tests::ext_schema_holds": {
+            "status": "PASS"
+          },
+          "profiles::file::tests::newer_schema_warns_and_still_reads": {
+            "status": "PASS"
+          },
+          "save::input_profile_write_tests::schema_and_shape_guards": {
+            "status": "PASS"
+          },
+          "v1_migrates_in_memory_and_keeps_comments_unknown_and_obsolete_keys": {
+            "status": "PASS"
+          },
+          "v2_migrates_to_v7_and_keeps_comments": {
+            "status": "PASS"
+          },
+          "v3_migrates_to_v7_and_keeps_comments_unknowns_and_empty_extensions": {
+            "status": "PASS"
+          },
+          "v4_migrates_to_v7_with_the_new_defaults_and_keeps_extensions_disabled": {
+            "status": "PASS"
+          },
+          "v5_migrates_to_v7_keeping_the_new_keys_and_default_denylist": {
+            "status": "PASS"
+          },
+          "v7_migrates_to_v9_preserving_comments_and_keeps_the_denylist": {
+            "status": "PASS"
+          },
+          "v8_migrates_to_v9_preserving_comments_unknowns_and_defaults": {
+            "status": "PASS"
+          }
+        },
+        "summary": {
+          "binaries": 4,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 213,
+          "result": "ok"
+        }
+      },
+      "status": "pass",
+      "title": "Config schema 9"
+    },
+    "M19-12": {
+      "measurements": {
+        "log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/sem_accesskit.log",
+        "mapping_and_identity_tests": {
+          "absent_and_unknown_groups_fuse_to_the_same_default_with_different_known_masks": {
+            "status": "PASS"
+          },
+          "accesskit_profile_tables_load_through_gorca_fuse": {
+            "status": "PASS"
+          },
+          "golden_password_records_keep_the_secret_mark_through_fusion": {
+            "status": "PASS"
+          },
+          "golden_window_fixture_validates_with_expected_identity_bounds_and_stats": {
+            "status": "PASS"
+          },
+          "golden_window_records_fuse_under_the_accesskit_profile": {
+            "status": "PASS"
+          },
+          "identity::tests::pair_ids_are_not_packed_into_bits": {
+            "status": "PASS"
+          },
+          "identity::tests::serials_start_at_one_and_never_reuse_after_remove": {
+            "status": "PASS"
+          },
+          "identity_assignment_is_deterministic_across_fresh_states": {
+            "status": "PASS"
+          },
+          "multi_tree_total_node_and_text_caps_are_enforced": {
+            "status": "PASS"
+          },
+          "n3_text_container_identity_and_caret_anchor_survive_prepended_runs": {
+            "status": "PASS"
+          },
+          "normalise_maps_modal_password_and_the_golden_password_fixture": {
+            "status": "PASS"
+          },
+          "normalise_maps_role_dependent_flags_disabled_readonly_multiline_secret": {
+            "status": "PASS"
+          },
+          "privacy_debug_impls_redact_text_to_counts": {
+            "status": "PASS"
+          },
+          "properties_text_caret_selection_and_announcement_events_are_derived": {
+            "status": "PASS"
+          },
+          "role_table_covers_contract_roles_and_documents_unmapped_roles": {
+            "status": "PASS"
+          },
+          "roles::tests::every_contract_role_is_accounted_for": {
+            "status": "PASS"
+          },
+          "roles::tests::the_tables_are_sorted_unique_and_disjoint": {
+            "status": "PASS"
+          },
+          "state_mapping_helpers_are_role_dependent": {
+            "status": "PASS"
+          },
+          "text::tests::diff_round_trips_scalar_insert_delete_replace": {
+            "status": "PASS"
+          },
+          "text::tests::flatten_mixes_bmp_astral_and_inline_objects": {
+            "status": "PASS"
+          },
+          "text_runs_fixture_is_a_container_with_scalar_offsets_and_clamped_caret": {
+            "status": "PASS"
+          },
+          "unknown_contract_role_keeps_role_unknown_with_raw_hash_and_note": {
+            "status": "PASS"
+          },
+          "v7_text_offsets_are_clamped_and_selections_normalised": {
+            "status": "PASS"
+          },
+          "v8_roles_states_actions_strings_values_and_props": {
+            "status": "PASS"
+          }
+        },
+        "summary": {
+          "binaries": 7,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 49,
+          "result": "ok"
+        }
+      },
+      "status": "pass",
+      "title": "Mapping + text identity"
+    },
+    "M19-2": {
+      "measurements": {
+        "artifacts": [
+          "present-n2-accesskit-accesskit.jsonl",
+          "present-n2-accesskit-atspi.jsonl",
+          "present-n2-atspi-accesskit.jsonl",
+          "present-n2-atspi-atspi.jsonl",
+          "present-privacy-password.jsonl",
+          "present-privacy-sensitive.jsonl"
+        ],
+        "combos": [
+          {
+            "order": "atspi",
+            "owner": "Atspi",
+            "prefer": "atspi"
+          },
+          {
+            "order": "accesskit",
+            "owner": "Atspi",
+            "prefer": "atspi"
+          },
+          {
+            "order": "atspi",
+            "owner": "AccessKit",
+            "prefer": "accesskit"
+          },
+          {
+            "order": "accesskit",
+            "owner": "AccessKit",
+            "prefer": "accesskit"
+          }
+        ],
+        "evidence_dir": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/n2/evidence",
+        "log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/n2/n2.log",
+        "n2_result": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/n2/n2-result.json",
+        "tests": {
+          "accesskit_only_app_is_read_normally": {
+            "status": "PASS"
+          },
+          "disabled_connector_creates_no_socket_and_atspi_baseline_is_unchanged": {
+            "status": "PASS"
+          },
+          "n2_dual_exposure_all_preferences_and_orders": {
+            "status": "PASS"
+          },
+          "privacy_canary_sweep_and_web_refusal_in_private_session": {
+            "status": "PASS"
+          },
+          "socket_reconnect_disconnect_and_malformed_frames_in_daemon": {
+            "status": "PASS"
+          }
+        }
+      },
+      "status": "pass",
+      "title": "N2 dual exposure (private session)"
+    },
+    "M19-3": {
+      "measurements": {
+        "acceptance_tests": {
+          "dual_exposure_is_read_once_in_all_preference_and_order_combinations": {
+            "status": "PASS"
+          },
+          "metrics_counters_explain_labels_and_local_query_latency": {
+            "status": "PASS"
+          },
+          "preemption_retires_the_old_actor_retries_after_retire_and_shutdown_cancels_sessions": {
+            "status": "PASS"
+          },
+          "privacy_canary_sweep_logs_explain_present_log_and_counters": {
+            "status": "PASS"
+          },
+          "socket_reconnect_disconnect_malformed_and_invalid_updates": {
+            "status": "PASS"
+          },
+          "storm_10k_updates_per_second_measurement": {
+            "status": "IGNORED"
+          },
+          "unverified_accesskit_is_refused_default_and_accepted_when_preferred": {
+            "status": "PASS"
+          },
+          "web_app_claims_are_refused_for_accesskit_under_both_preferences": {
+            "status": "PASS"
+          }
+        },
+        "connector_accesskit_summary": {
+          "binaries": 4,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 33,
+          "result": "ok"
+        },
+        "connector_api_summary": {
+          "binaries": 2,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 17,
+          "result": "ok"
+        },
+        "logs": [
+          "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/connector_api.log",
+          "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/connector_accesskit.log",
+          "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/acceptance.log"
+        ]
+      },
+      "status": "pass",
+      "title": "Arbitration table"
+    },
+    "M19-4": {
+      "measurements": {
+        "c1_push_mean_min_chunk_us": 0.237,
+        "c1_push_p99_us": 1.09,
+        "c2_deadline_ms": 50,
+        "c2_errors": 0,
+        "c2_max_ms": 0.200251,
+        "c2_p99_ms": 0.186872,
+        "c2_requests": 200,
+        "c2_within_deadline_plus_5ms": true,
+        "counters": {
+          "nodes_live": 10,
+          "session_panics": 0,
+          "updates_applied": 1
+        },
+        "gates": {
+          "c1_push_p99_us_lt": 1.0,
+          "c2_reply_le_deadline_plus_5ms": true,
+          "local_query_p99_ms_le": 1.0
+        },
+        "local_query_p99_ms": 0.186872,
+        "log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/m19_4.log",
+        "profile": "debug"
+      },
+      "reason": "M19-4 threshold exceeded",
+      "status": "fail",
+      "title": "C-1/C-2 (push, deadlines, local query)"
+    },
+    "M19-5": {
+      "measurements": {
+        "full_10k_apply_ms_max": 52.589844,
+        "full_10k_apply_ms_p99": 52.589844,
+        "full_10k_total_ms_max": 88.149395,
+        "full_10k_total_ms_p99": 88.149395,
+        "full_20k_apply_ms_max": 121.884672,
+        "full_20k_apply_ms_min": 116.45921100000001,
+        "full_20k_nodes": 20000,
+        "full_20k_total_ms_max": 194.10957100000002,
+        "full_20k_total_ms_min": 181.970988,
+        "gates": {
+          "full_20k_ms_le": 100.0,
+          "incremental_p99_ms_le": 2.0
+        },
+        "incremental_apply_ms_max": 0.5377850000000001,
+        "incremental_apply_ms_p99": 0.351868,
+        "incremental_changed": 200,
+        "incremental_total_ms_max": 1.465571,
+        "incremental_total_ms_p99": 1.036519,
+        "json_bytes_10k": 976794,
+        "json_bytes_20k": 1986794,
+        "log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/m19_5.log",
+        "reference_nodes": 10000
+      },
+      "reason": "M19-5 update-apply threshold exceeded",
+      "status": "fail",
+      "title": "Update apply (10k/20k reference)"
+    },
+    "M19-6": {
+      "measurements": {
+        "churn_end_drift_mib": 0.0,
+        "churn_end_rss_kb": 30272,
+        "churn_growth_mib": 0.0,
+        "churn_iters": 1488,
+        "churn_max_rss_kb": 30272,
+        "churn_min_rss_kb": 29832,
+        "churn_secs": 5,
+        "churn_warmup_rss_kb": 30272,
+        "gates": {
+          "churn_growth_mib_le": 8.0,
+          "churn_secs_ge": 60,
+          "rss_delta_mib_le": 32.0
+        },
+        "log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/m19_6.log",
+        "nodes": 10000,
+        "nodes_live": 10000,
+        "rss_after_kb": 29356,
+        "rss_before_kb": 4576,
+        "rss_delta_mib": 24.19921875,
+        "snapshots": 10000,
+        "vmhwm_kb": 39368
+      },
+      "reason": "quick run: churn < 60 s",
+      "status": "partial",
+      "title": "Memory (10k tree + snapshot cache, churn)"
+    },
+    "M19-7": {
+      "measurements": {
+        "elapsed_s": 4.999968238,
+        "events_total": 2204,
+        "focus_events_received": 50,
+        "focus_lost": 0,
+        "focus_sent": 50,
+        "gates": {
+          "focus_lost_eq": 0,
+          "other_app_errors_eq": 0,
+          "rate_updates_per_s_ge": 9900.0,
+          "storm_secs_ge": 60
+        },
+        "log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/m19_7.log",
+        "max_send_ms": 79.099847,
+        "nodes_live": 10000,
+        "other_app_errors": 0,
+        "other_app_max_ms": 1.5755560000000002,
+        "other_app_p99_ms": 1.5755560000000002,
+        "other_app_requests": 50,
+        "producer_updates": 50000,
+        "property_mask_bits": 2154,
+        "protocol_errors": 0,
+        "rate_updates_per_s": 10000.063524403533,
+        "session_panics": 0,
+        "snapshot_retries": 205,
+        "stale_reads": 0,
+        "tree_nodes": 10000,
+        "updates_applied": 50052,
+        "updates_dropped_stale": 0,
+        "updates_invalid": 0
+      },
+      "reason": "quick run: storm < 60 s",
+      "status": "partial",
+      "title": "Event storm (10k updates/s, 60 s)"
+    },
+    "M19-8": {
+      "measurements": {
+        "action_frames_ok": 1825,
+        "cargo_result": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/fuzz/fuzz-cargo-result.json",
+        "close_err": 13849,
+        "close_ok": 1859,
+        "crashes": 0,
+        "elapsed_ms": 2003,
+        "frames": 871442,
+        "fuzz_result": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/fuzz/fuzz-result.json",
+        "generated_utc": 1797887240,
+        "guard_sequences": 100,
+        "header_err": 670793,
+        "header_ok": 200669,
+        "hello_err": 28503,
+        "hello_ok": 1390,
+        "invalid_trees": 1000,
+        "invalid_trees_accepted": 0,
+        "invalid_trees_rejected": 1000,
+        "kind": "gorca-accesskit-fuzz",
+        "log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/fuzz_driver.log",
+        "max_input_bytes": 4096,
+        "panics": 0,
+        "random_frames": 124492,
+        "schema": 1,
+        "seed": 6840134477176373249,
+        "sessions_after_three_invalid": 100,
+        "target_frames": 10000,
+        "testkit_frames_err": 847485,
+        "testkit_frames_ok": 23977,
+        "time_budget_secs": 2,
+        "trees_target": 1000,
+        "update_err": 130551,
+        "update_ok": 9232
+      },
+      "status": "pass",
+      "title": "Malformed/bounds fuzz target"
+    },
+    "M19-9": {
+      "measurements": {
+        "acceptance_log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/acceptance.log",
+        "in_process_canary_test": "PASS",
+        "n2_canary_test": "PASS",
+        "n2_log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/n2/n2.log",
+        "present_logs": [
+          "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/n2/evidence/present-privacy-password.jsonl",
+          "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/n2/evidence/present-privacy-sensitive.jsonl"
+        ]
+      },
+      "status": "pass",
+      "title": "Privacy canaries (X-1/X-5/X-6/X-10)"
+    }
+  },
+  "generated_utc": "2026-12-21T21:07:21Z",
+  "kind": "gorca-block050-m19-gates",
+  "manual_checks": {
+    "telegram_live": {
+      "beyond_replay_fixture": [
+        "Run live Firefox + Telegram Web in a private/labelled session with the real gorca-helper/AT-SPI stack",
+        "Quote/reply: activate jump-to-original and verify scroll/focus reaches the original message in the same chat; private-quote notification stays client behavior",
+        "Message/header menus: real menu wrapper role/name, items reachable and keyboard/pointer activatable; order after message content with inline keyboard",
+        "Selection mode: message Select On/Off states, selection toolbar exposed and actions work; no fake checkboxes",
+        "Header profile: chat info opens profile panel as region; header More menu separate from profile",
+        "Media/mentions/sender links: native click or joined pointer target improves play/transcribe and mention activation without wrong-node clicks",
+        "Confirm X-10/browser refusal still excludes AccessKit web apps and no secret text leaks"
+      ],
+      "status": "not_verified_owner_side"
+    }
+  },
+  "profile": "debug",
+  "quick": true,
+  "schema": 1,
+  "started_utc": "2026-12-21T21:06:11Z",
+  "status": "FAIL",
+  "steps": {
+    "acceptance": {
+      "cmd": [
+        "cargo",
+        "test",
+        "-p",
+        "gorca-testkit",
+        "--test",
+        "accesskit_acceptance",
+        "--",
+        "--nocapture",
+        "--test-threads=1"
+      ],
+      "elapsed_s": 12.849,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/acceptance.log",
+      "name": "acceptance",
+      "timeout": false
+    },
+    "config": {
+      "cmd": [
+        "cargo",
+        "test",
+        "-p",
+        "gorca-config"
+      ],
+      "elapsed_s": 1.268,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/config_tests.log",
+      "name": "config_tests",
+      "timeout": false
+    },
+    "connector_accesskit": {
+      "cmd": [
+        "cargo",
+        "test",
+        "-p",
+        "gorca-connector-accesskit"
+      ],
+      "elapsed_s": 0.666,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/connector_accesskit.log",
+      "name": "connector_accesskit",
+      "timeout": false
+    },
+    "connector_api": {
+      "cmd": [
+        "cargo",
+        "test",
+        "-p",
+        "gorca-connector-api"
+      ],
+      "elapsed_s": 0.165,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/connector_api.log",
+      "name": "connector_api",
+      "timeout": false
+    },
+    "fuzz": {
+      "cmd": [
+        "<repo>/tests/harness/accesskit/run_fuzz.sh"
+      ],
+      "elapsed_s": 10.248,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/fuzz_driver.log",
+      "name": "fuzz_driver",
+      "timeout": false
+    },
+    "m19_4": {
+      "cmd": [
+        "cargo",
+        "test",
+        "-p",
+        "gorca-testkit",
+        "--test",
+        "accesskit_gates",
+        "gate_m19_4",
+        "--",
+        "--ignored",
+        "--nocapture",
+        "--test-threads=1"
+      ],
+      "elapsed_s": 0.87,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/m19_4.log",
+      "name": "m19_4",
+      "timeout": false
+    },
+    "m19_5": {
+      "cmd": [
+        "cargo",
+        "test",
+        "-p",
+        "gorca-testkit",
+        "--test",
+        "accesskit_gates",
+        "gate_m19_5",
+        "--",
+        "--ignored",
+        "--nocapture",
+        "--test-threads=1"
+      ],
+      "elapsed_s": 2.278,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/m19_5.log",
+      "name": "m19_5",
+      "timeout": false
+    },
+    "m19_6": {
+      "cmd": [
+        "cargo",
+        "test",
+        "-p",
+        "gorca-testkit",
+        "--test",
+        "accesskit_gates",
+        "gate_m19_6",
+        "--",
+        "--ignored",
+        "--nocapture",
+        "--test-threads=1"
+      ],
+      "elapsed_s": 6.18,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/m19_6.log",
+      "name": "m19_6",
+      "timeout": false
+    },
+    "m19_7": {
+      "cmd": [
+        "cargo",
+        "test",
+        "-p",
+        "gorca-testkit",
+        "--test",
+        "accesskit_gates",
+        "gate_m19_7",
+        "--",
+        "--ignored",
+        "--nocapture",
+        "--test-threads=1"
+      ],
+      "elapsed_s": 5.379,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/m19_7.log",
+      "name": "m19_7",
+      "timeout": false
+    },
+    "n2": {
+      "cmd": [
+        "<repo>/tests/harness/accesskit/run_n2.sh"
+      ],
+      "elapsed_s": 29.102,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/n2_driver.log",
+      "name": "n2_driver",
+      "timeout": false
+    },
+    "sem_accesskit": {
+      "cmd": [
+        "cargo",
+        "test",
+        "-p",
+        "gorca-sem-accesskit"
+      ],
+      "elapsed_s": 0.165,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/sem_accesskit.log",
+      "name": "sem_accesskit",
+      "timeout": false
+    },
+    "xtask_tests": {
+      "cmd": [
+        "cargo",
+        "test",
+        "-p",
+        "xtask"
+      ],
+      "elapsed_s": 0.616,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/xtask_tests.log",
+      "name": "xtask_tests",
+      "timeout": false
+    }
+  }
+}

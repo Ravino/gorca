@@ -1,0 +1,96 @@
+   Compiling serde_core v1.0.229
+   Compiling gorca-fuse v0.4.2 (<repo>/crates/gorca-fuse)
+   Compiling gorca-sem-accesskit v0.4.2 (<repo>/crates/gorca-sem-accesskit)
+   Compiling serde_json v1.0.154
+    Finished `release` profile [optimized + debuginfo] target(s) in 9.24s
+     Running unittests src/lib.rs (target/release/deps/gorca_sem_accesskit-cc5295b8050cf9f1)
+
+running 6 tests
+test identity::tests::serials_start_at_one_and_never_reuse_after_remove ... ok
+test identity::tests::pair_ids_are_not_packed_into_bits ... ok
+test roles::tests::the_tables_are_sorted_unique_and_disjoint ... ok
+test text::tests::diff_round_trips_scalar_insert_delete_replace ... ok
+test roles::tests::every_contract_role_is_accounted_for ... ok
+test text::tests::flatten_mixes_bmp_astral_and_inline_objects ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/diff.rs (target/release/deps/diff-3f70aeec6177e641)
+
+running 10 tests
+test full_update_emits_tree_added_synthetic_root_and_added_node_changes ... ok
+test focus_only_update_reports_focus_changed_without_property_churn ... ok
+test explicit_removal_tombstones_and_emits_one_children_change ... ok
+test moving_a_node_keeps_local_ids_and_emits_children_and_parent_events ... ok
+test full_update_tombstones_missing_nodes_with_full_replace ... ok
+test multiple_trees_share_the_app_local_serial_space_and_remove_tree_tombstones ... ok
+test removing_the_focused_node_clears_tree_focus ... ok
+test properties_text_caret_selection_and_announcement_events_are_derived ... ok
+test secret_live_regions_are_withheld_fail_closed ... ok
+test validate_does_not_mutate_and_random_malformed_updates_never_panic ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/fuse_acceptance.rs (target/release/deps/fuse_acceptance-88840ef069e78329)
+
+running 4 tests
+test unknown_contract_role_keeps_role_unknown_with_raw_hash_and_note ... ok
+test absent_and_unknown_groups_fuse_to_the_same_default_with_different_known_masks ... ok
+test golden_password_records_keep_the_secret_mark_through_fusion ... ok
+test golden_window_records_fuse_under_the_accesskit_profile ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/identity.rs (target/release/deps/identity-dfba83597a169c1c)
+
+running 5 tests
+test n3_same_node_ids_in_another_tree_or_later_tree_lifetime_are_distinct ... ok
+test n3_removed_pair_readded_gets_a_fresh_serial_and_never_revives ... ok
+test n3_text_container_identity_and_caret_anchor_survive_prepended_runs ... ok
+test identity_assignment_is_deterministic_across_fresh_states ... ok
+test text_runs_fixture_is_a_container_with_scalar_offsets_and_clamped_caret ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/mapping.rs (target/release/deps/mapping-6b6d916342557058)
+
+running 11 tests
+test capabilities_and_toolkit_claims_follow_the_adr ... ok
+test accesskit_profile_tables_load_through_gorca_fuse ... ok
+test normalise_maps_modal_password_and_the_golden_password_fixture ... ok
+test normalise_maps_role_dependent_flags_disabled_readonly_multiline_secret ... ok
+test normalise_maps_semantic_groups_flags_known_mask_and_dom_id ... ok
+test node_snapshot_sets_have_caps_bounds_and_optional_accessible_id ... ok
+test plain_button_and_toggle_button_press_semantics ... ok
+test normalise_maps_values_grid_positions_live_and_property_derived_groups ... ok
+test role_table_covers_contract_roles_and_documents_unmapped_roles ... ok
+test state_mapping_helpers_are_role_dependent ... ok
+test privacy_debug_impls_redact_text_to_counts ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/validate.rs (target/release/deps/validate-d7a2c68dd2b6dc85)
+
+running 13 tests
+test budgeted_apply_aborts_before_commit_and_keeps_previous_state ... ok
+test malformed_fixtures_are_rejected_total ... ok
+test golden_window_fixture_validates_with_expected_identity_bounds_and_stats ... ok
+test v10_session_guard_closes_after_three_invalid_and_resyncs_on_full_or_new_tree ... ok
+test multi_tree_total_node_and_text_caps_are_enforced ... ok
+test v1_limits_frame_update_tree_depth_and_edges ... ok
+test v3_ids_children_parents_and_removals ... ok
+test v2_tree_metadata_and_window_validation ... ok
+test v4_v5_cycles_root_focus_and_implicit_removals ... ok
+test v6_geometry_bounds_and_logical_conversion ... ok
+test v7_text_offsets_are_clamped_and_selections_normalised ... ok
+test v8_roles_states_actions_strings_values_and_props ... ok
+test v9_update_replaces_the_complete_record_and_clears_absent_fields ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gorca_sem_accesskit
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

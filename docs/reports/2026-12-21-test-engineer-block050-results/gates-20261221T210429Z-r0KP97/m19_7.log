@@ -1,0 +1,13 @@
+   Compiling gorca-connector-accesskit v0.4.2 (<repo>/crates/gorca-connector-accesskit)
+   Compiling gorca-connector-atspi v0.4.2 (<repo>/crates/gorca-connector-atspi)
+   Compiling gorca-daemon v0.4.2 (<repo>/crates/gorca-daemon)
+   Compiling gorca-testkit v0.4.2 (<repo>/crates/gorca-testkit)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.71s
+     Running tests/accesskit_gates.rs (target/debug/deps/accesskit_gates-e47e198986ddd088)
+
+running 1 test
+test gate_m19_7_storm ... GATE_M19_7 {"elapsed_s":5.000829889,"events_total":2246,"focus_events_received":50,"focus_lost":0,"focus_sent":50,"max_send_ms":91.996342,"nodes_live":10000,"other_app_errors":0,"other_app_max_ms":0.434385,"other_app_p99_ms":0.434385,"other_app_requests":50,"producer_updates":50000,"property_mask_bits":2196,"protocol_errors":0,"rate_updates_per_s":9998.340497440584,"session_panics":0,"snapshot_retries":154,"stale_reads":0,"tree_nodes":10000,"updates_applied":50052,"updates_dropped_stale":0,"updates_invalid":0}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 5.21s
+

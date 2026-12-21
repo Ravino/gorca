@@ -1,0 +1,10 @@
+    Blocking waiting for file lock on package cache
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.12s
+     Running tests/accesskit_gates.rs (target/release/deps/accesskit_gates-945a3c79b52b03b6)
+
+running 1 test
+test gate_m19_6_memory ... GATE_M19_6 {"churn_elapsed_s":60.00215104,"churn_end_drift_mib":0.25,"churn_end_rss_kb":28084,"churn_growth_mib":0.25,"churn_iters":24441,"churn_max_rss_kb":28084,"churn_min_rss_kb":27452,"churn_secs":60,"churn_warmup_rss_kb":27828,"nodes":10000,"nodes_live":10000,"rss_after_kb":26976,"rss_before_kb":3416,"rss_delta_mib":23.0078125,"snapshots":10000,"vmhwm_kb":36104}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 60.03s
+

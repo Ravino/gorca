@@ -1,0 +1,10 @@
+   Compiling gorca-testkit v0.4.2 (<repo>/crates/gorca-testkit)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.01s
+     Running tests/accesskit_gates.rs (target/debug/deps/accesskit_gates-e47e198986ddd088)
+
+running 1 test
+test gate_m19_6_memory ... GATE_M19_6 {"churn_end_drift_mib":0.0,"churn_end_rss_kb":30272,"churn_growth_mib":0.0,"churn_iters":1488,"churn_max_rss_kb":30272,"churn_min_rss_kb":29832,"churn_secs":5,"churn_warmup_rss_kb":30272,"nodes":10000,"nodes_live":10000,"rss_after_kb":29356,"rss_before_kb":4576,"rss_delta_mib":24.19921875,"snapshots":10000,"vmhwm_kb":39368}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 5.10s
+

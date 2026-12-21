@@ -1,0 +1,62 @@
+{
+  "artifacts": [
+    "present-n2-accesskit-accesskit.jsonl",
+    "present-n2-accesskit-atspi.jsonl",
+    "present-n2-atspi-accesskit.jsonl",
+    "present-n2-atspi-atspi.jsonl",
+    "present-privacy-password.jsonl",
+    "present-privacy-sensitive.jsonl"
+  ],
+  "command": "tools/private-session.sh --no-display --quiet -- cargo test -p gorca-testkit --test accesskit_n2 --release -- --ignored --nocapture --test-threads=1",
+  "evidence_dir": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T212646Z-Doj80a/n2/evidence",
+  "exit_code": 0,
+  "generated_utc": "2026-12-21T21:27:02Z",
+  "host": {
+    "cpu_governor": "powersave",
+    "cpus": 16,
+    "loadavg": [
+      1.598,
+      3.827,
+      3.86
+    ],
+    "machine": "x86_64",
+    "mem_available_kb": 23969676,
+    "release": "7.3.4+deb13-amd64",
+    "sysname": "Linux"
+  },
+  "kind": "gorca-accesskit-result",
+  "log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T212646Z-Doj80a/n2/n2.log",
+  "private_session": true,
+  "profile": "release",
+  "schema": 1,
+  "skip_reasons": [],
+  "status": "PASS",
+  "suite": "accesskit_n2",
+  "summary": {
+    "binaries": 1,
+    "failed": 0,
+    "ignored": 0,
+    "passed": 6,
+    "result": "ok"
+  },
+  "tests": {
+    "accesskit_only_app_is_read_normally": {
+      "status": "PASS"
+    },
+    "disabled_connector_creates_no_socket_and_atspi_baseline_is_unchanged": {
+      "status": "PASS"
+    },
+    "n2_dual_exposure_all_preferences_and_orders": {
+      "status": "PASS"
+    },
+    "privacy_canary_sweep_and_web_refusal_in_private_session": {
+      "status": "PASS"
+    },
+    "safe_mode_starts_no_accesskit_listener": {
+      "status": "PASS"
+    },
+    "socket_reconnect_disconnect_and_malformed_frames_in_daemon": {
+      "status": "PASS"
+    }
+  }
+}

@@ -1,0 +1,29 @@
+Fuzz run dir: <repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210239Z-ChzsCm/fuzz
+Fuzz command: cargo test -p gorca-testkit --test accesskit_fuzz -- --nocapture --test-threads=1 (GORCA_AK_FUZZ_SECS=2)
+    Blocking waiting for file lock on build directory
+   Compiling gorca-connector-accesskit v0.4.2 (<repo>/crates/gorca-connector-accesskit)
+   Compiling gorca-daemon v0.4.2 (<repo>/crates/gorca-daemon)
+   Compiling gorca-testkit v0.4.2 (<repo>/crates/gorca-testkit)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.89s
+     Running tests/accesskit_fuzz.rs (target/debug/deps/accesskit_fuzz-e135cdee354e4df8)
+
+running 1 test
+test fuzz_gak1_decoder_and_tree_state ... 
+thread 'fuzz_gak1_decoder_and_tree_state' (1818101) panicked at crates/gorca-testkit/tests/accesskit_fuzz.rs:261:13:
+assertion failed: decoded.payload.is_object()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'fuzz_gak1_decoder_and_tree_state' (1818101) panicked at crates/gorca-testkit/tests/accesskit_fuzz.rs:557:13:
+AccessKit fuzz panic at seed 6840134477176373249 iteration 780131; input saved
+FAILED
+
+failures:
+
+failures:
+    fuzz_gak1_decoder_and_tree_state
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.79s
+
+error: test failed, to rerun pass `-p gorca-testkit --test accesskit_fuzz`
+RESULT_JSON=<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210239Z-ChzsCm/fuzz/fuzz-cargo-result.json
+STATUS=FAIL

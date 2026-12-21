@@ -1,0 +1,13 @@
+    Blocking waiting for file lock on build directory
+   Compiling gorca-connector-atspi v0.4.2 (<repo>/crates/gorca-connector-atspi)
+   Compiling gorca-daemon v0.4.2 (<repo>/crates/gorca-daemon)
+   Compiling gorca-testkit v0.4.2 (<repo>/crates/gorca-testkit)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 21.10s
+     Running tests/accesskit_gates.rs (target/debug/deps/accesskit_gates-e47e198986ddd088)
+
+running 1 test
+test gate_m19_5_update_apply ... GATE_M19_5 {"full_10k_apply_ms_max":62.113182,"full_10k_apply_ms_p99":62.113182,"full_10k_total_ms_max":95.08637,"full_10k_total_ms_p99":95.08637,"full_20k_apply_ms_max":120.108883,"full_20k_apply_ms_min":109.602507,"full_20k_nodes":20000,"full_20k_total_ms_max":189.19995500000002,"full_20k_total_ms_min":179.40104000000002,"incremental_apply_ms_max":0.5255569999999999,"incremental_apply_ms_p99":0.357906,"incremental_changed":200,"incremental_total_ms_max":1.419668,"incremental_total_ms_p99":1.0479420000000002,"json_bytes_10k":976794,"json_bytes_20k":1986794,"reference_nodes":10000}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 2.11s
+

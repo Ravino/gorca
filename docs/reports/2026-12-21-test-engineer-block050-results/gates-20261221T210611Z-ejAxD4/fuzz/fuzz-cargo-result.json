@@ -1,0 +1,43 @@
+{
+  "artifacts": [
+    "fuzz-result.json",
+    "fuzz.log"
+  ],
+  "command": "cargo test -p gorca-testkit --test accesskit_fuzz -- --nocapture --test-threads=1",
+  "evidence_dir": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/fuzz",
+  "exit_code": 0,
+  "generated_utc": "2026-12-21T21:07:20Z",
+  "host": {
+    "cpu_governor": "powersave",
+    "cpus": 16,
+    "loadavg": [
+      3.775,
+      1.913,
+      1.733
+    ],
+    "machine": "x86_64",
+    "mem_available_kb": 24147464,
+    "release": "7.3.4+deb13-amd64",
+    "sysname": "Linux"
+  },
+  "kind": "gorca-accesskit-result",
+  "log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210611Z-ejAxD4/fuzz/fuzz.log",
+  "private_session": false,
+  "profile": "debug",
+  "schema": 1,
+  "skip_reasons": [],
+  "status": "PASS",
+  "suite": "accesskit_fuzz",
+  "summary": {
+    "binaries": 1,
+    "failed": 0,
+    "ignored": 0,
+    "passed": 1,
+    "result": "ok"
+  },
+  "tests": {
+    "fuzz_gak1_decoder_and_tree_state": {
+      "status": "PASS"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+   Compiling gorca-testkit v0.4.2 (<repo>/crates/gorca-testkit)
+    Finished `release` profile [optimized + debuginfo] target(s) in 2.99s
+     Running tests/accesskit_fuzz.rs (target/release/deps/accesskit_fuzz-93daf242c6347144)
+
+running 1 test
+test fuzz_gak1_decoder_and_tree_state ... M19-8 fuzz seed=6840134477176373249 frames=26573894 trees=1000/rejected=1000 update_ok=283109 testkit_ok=729641 action_ok=55128 elapsed=10000ms panics=0
+M19-8 fuzz_result=<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T211158Z-l5mLFM/fuzz/fuzz-result.json
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.00s
+

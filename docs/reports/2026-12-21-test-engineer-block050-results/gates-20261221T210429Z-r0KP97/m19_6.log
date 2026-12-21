@@ -1,0 +1,14 @@
+    Blocking waiting for file lock on build directory
+   Compiling gorca-sem-accesskit v0.4.2 (<repo>/crates/gorca-sem-accesskit)
+   Compiling gorca-connector-accesskit v0.4.2 (<repo>/crates/gorca-connector-accesskit)
+   Compiling gorca-daemon v0.4.2 (<repo>/crates/gorca-daemon)
+   Compiling gorca-testkit v0.4.2 (<repo>/crates/gorca-testkit)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 22.95s
+     Running tests/accesskit_gates.rs (target/debug/deps/accesskit_gates-e47e198986ddd088)
+
+running 1 test
+test gate_m19_6_memory ... GATE_M19_6 {"churn_end_drift_mib":0.0,"churn_end_rss_kb":29940,"churn_growth_mib":0.0,"churn_iters":1488,"churn_max_rss_kb":29940,"churn_min_rss_kb":29500,"churn_secs":5,"churn_warmup_rss_kb":29940,"nodes":10000,"nodes_live":10000,"rss_after_kb":28960,"rss_before_kb":4348,"rss_delta_mib":24.03515625,"snapshots":10000,"vmhwm_kb":39140}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 5.10s
+

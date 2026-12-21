@@ -1,0 +1,28 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.08s
+     Running tests/accesskit_n2.rs (target/release/deps/accesskit_n2-5055556f0d900478)
+
+running 6 tests
+test accesskit_only_app_is_read_normally ... AccessKit-only app: 4/4 focus utterances, owner=AccessKit, button speech="Submit, button", check speech="Subscribe, check box, not checked" (AT-SPI parity)
+ok
+test disabled_connector_creates_no_socket_and_atspi_baseline_is_unchanged ... accesskit=false: no socket created; AT-SPI-only baseline unchanged
+ok
+test n2_dual_exposure_all_preferences_and_orders ... M19-2 N2 prefer=atspi order=atspi pid=1950277 apps=1 moves=20 utterances=20 duplicates=0 owner=Atspi
+M19-2 N2 presentation_log=<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T212646Z-Doj80a/n2/evidence/present-n2-atspi-atspi.jsonl records=22
+M19-2 N2 prefer=atspi order=accesskit pid=1950449 apps=1 moves=20 utterances=20 duplicates=0 owner=Atspi
+M19-2 N2 presentation_log=<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T212646Z-Doj80a/n2/evidence/present-n2-atspi-accesskit.jsonl records=22
+M19-2 N2 prefer=accesskit order=atspi pid=1950703 apps=1 moves=20 utterances=20 duplicates=0 owner=AccessKit
+M19-2 N2 presentation_log=<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T212646Z-Doj80a/n2/evidence/present-n2-accesskit-atspi.jsonl records=22
+M19-2 N2 prefer=accesskit order=accesskit pid=1950807 apps=1 moves=20 utterances=20 duplicates=0 owner=AccessKit
+M19-2 N2 presentation_log=<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T212646Z-Doj80a/n2/evidence/present-n2-accesskit-accesskit.jsonl records=22
+ok
+test privacy_canary_sweep_and_web_refusal_in_private_session ... privacy password: presented, canary absent from presentation log=<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T212646Z-Doj80a/n2/evidence/present-privacy-password.jsonl lines=1 redacted
+privacy sensitive: presented, canary absent from presentation log=<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T212646Z-Doj80a/n2/evidence/present-privacy-sensitive.jsonl lines=1 redacted
+privacy web_refused: gecko AccessKit app refused, 0 app actors
+ok
+test safe_mode_starts_no_accesskit_listener ... safe_mode=true with sources.accesskit=true: no socket created
+ok
+test socket_reconnect_disconnect_and_malformed_frames_in_daemon ... socket: reconnect new AppId serial 1 -> 2, malformed session isolated, unlink on shutdown
+ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.46s
+

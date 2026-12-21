@@ -8,18 +8,21 @@ gorca (Gorca Orchestrates Real-time Concurrent Accessibility) is a screen reader
 meant to be a fast, stable replacement for Orca: it runs on an async event loop with explicit state
 machines and is designed to stay responsive when the desktop or an application misbehaves.
 
-**Status: 0.4.2 early alpha release.** Phase 2 closed on 2026-12-19, and the version ladder (0.1
-alpha to 1.0) is the working plan (see [Status](#status)). The latest public release, [`v0.4.2`],
+**Status: 0.5.0 early alpha release.** Phase 2 closed on 2026-12-19, and the version ladder (0.1
+alpha to 1.0) is the working plan (see [Status](#status)). The latest public release, [`v0.5.0`],
 ships a portable static Linux x86_64 release bundle with the daemon, the host-glibc braille
 helper sidecar, extensions, first-party plugin packages (Telegram Web and the system scopes data
 package), cue sounds, the settings app, the Shell helper and the installer on
-[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.4.2). It is developed and tested
-on a single Debian 13 machine. Expect rough edges, no apt package yet, and settings and interfaces
-that can still change; backward compatibility with older formats and interfaces is not a goal.
-Braille output over BrlAPI/liblouis is implemented (ADR-0009); it is optional and needs the
-helper sidecar plus optional runtime libraries, and is validated on a virtual display so far.
+[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.5.0). It adds an optional
+second accessibility source, the AccessKit-tree connector, beside AT-SPI (developer/test source,
+off by default; see [sources](docs/user-guide/sources.md)), plus Telegram Web plugin fixes. It
+is developed and tested on a single Debian 13 machine. Expect rough edges, no apt package yet,
+and settings and interfaces that can still change; backward compatibility with older formats and
+interfaces is not a goal. Braille output over BrlAPI/liblouis is implemented (ADR-0009); it is
+optional and needs the helper sidecar plus optional runtime libraries, and is validated on a
+virtual display so far.
 
-[`v0.4.2`]: https://github.com/Ravino/gorca/releases/tag/v0.4.2
+[`v0.5.0`]: https://github.com/Ravino/gorca/releases/tag/v0.5.0
 
 ## About the name
 
@@ -167,11 +170,14 @@ the first closed alpha; the milestone ledger is in `docs/plan/phase-3.md` §1.1.
   list items (so you hear a position such as "3 of 40"), your own messages are described as
   "Your message", the chat title is a level-1 heading, date separators are level-2 headings, and
   the open chat has regions named Messages and Message input (the chat list is only named, not restructured). The words come from the
-  plugin's message catalogue (English and Russian). The message menu is a virtual button at the
-  end of each message (0.4.0); virtual actions also re-resolve when descendants of their host
-  change. The plugin was fixed several times after live
+  plugin's message catalogue (English and Russian). The message menu is a non-primary virtual
+  button after the message content (0.5.0); replies/quotes are blockquotes with a jump action,
+  selection state and the selection toolbar/menus are exposed, the chat profile has an action and
+  region, unnamed transcribe buttons are labelled, and virtual actions re-resolve when
+  descendants of their host change. The plugin was fixed several times after live
   use, is validated mostly in private-session tests, and may still miss pages or break when
-  Telegram changes its markup (`docs/reports/telegram-web-live-diagnosis.md`). To use it, set
+  Telegram changes its markup (`docs/reports/telegram-web-live-diagnosis.md`); the 0.5.0 live
+  checks are still owner-side pending. To use it, set
   `[plugins] enabled = true`, run the identity helper (see Application identity below), and
   install the plugin package root-owned under `/usr/lib/gorca/addons/gorca.telegram-web` with
   every directory and file, including `i18n/`, readable by your user
@@ -251,6 +257,14 @@ the first closed alpha; the milestone ledger is in `docs/plan/phase-3.md` §1.1.
   a short stock icon, a `notification` priority and an output-module allowlist; the queued-cue
   delay measured 1801.6 ms before the fixes and 2.9 ms after (S-1..S-3). voicego cues stay silent
   until it supports the proposed `SOUND_THEME` extension.
+- Accessibility sources (M19 / 0.5.0, ADR-0014 proposed): an optional AccessKit-tree connector
+  runs beside AT-SPI over a same-uid local socket (contract v1, a developer/test source, off by
+  default and zero-cost when disabled: no socket, task or thread). Applications announced by both
+  connectors are deduplicated on the verified process identity `(pid, start)` with
+  `sources.prefer` (`"atspi"` default, deterministic preemption); privacy fails closed (secret
+  roles, modal password subtrees, sensitive apps and secret live announcements are withheld;
+  browser web-engine claims stay on AT-SPI). Schema 9 adds `[sources]`; no live Newton transport,
+  node-level fusion or source report keys yet. See [`docs/user-guide/sources.md`](docs/user-guide/sources.md).
 - Braille output and navigation (M10 / 0.4.0, ADR-0009 accepted): braille for focus, windows,
   changes, the caret line, review and browse lines, the chooser, prompts, "where am I" and
   notices, built from the same presentation as speech and translated client-side with liblouis
@@ -265,7 +279,9 @@ the first closed alpha; the milestone ledger is in `docs/plan/phase-3.md` §1.1.
 
 Planned, not done:
 
-- The Newton connector (M19 timing deferred; may move to 1.x).
+- Live Newton transport (M19 / ADR-0014; the AccessKit-tree connector skeleton is implemented in
+  0.5.0 as a developer/test source; node-level source fusion, private-window detection and the
+  live Newton transport remain open).
 - A plugin warm hook (`gorca:ext` 0.11, ADR-0026 r7.1), which the scheduler would call to
   keep a plugin's code warm, and one ABI for both extensions and plugins (the extension
   interface is 0.5.0 and the plugin package is 0.11 at `wit/gorca-ext-0.11/`).
@@ -311,8 +327,10 @@ See [`docs/status.md`](docs/status.md) for the user-facing feature board and rel
 The core is an API: a backend-agnostic engine with the object model, event bus, state machines,
 speech and braille output and navigation. It never imports the types of an accessibility source.
 
-Text description of the architecture: accessibility sources feed the core. Today the only source
-is the AT-SPI2 connector; a Newton connector is planned and both are meant to run side by side.
+Text description of the architecture: accessibility sources feed the core. Today there are two
+sources: the AT-SPI2 connector (default) and an optional AccessKit-tree connector (a
+developer/test source in 0.5); live Newton transport is planned, and they are meant to run side
+by side.
 The core fuses what the sources report, and what plugins contribute, into one semantic model.
 Every output surface reads that model and builds a presentation record that the reader renders
 as speech, through a speech client that talks to voicego or speech-dispatcher. Extensions plug
@@ -321,13 +339,14 @@ into the core through the `gorca-ext-api` WIT interface, and plugins through the
 ```
 AT-SPI2 connector --\                                  /--> voicego (native protocol)
                      >--> core --> speech client ------<
-Newton connector ---/      ^                           \--> speech-dispatcher (SSIP)
-(planned)                  |
+AccessKit connector /      ^                           \--> speech-dispatcher (SSIP)
+(optional, 0.5)            |
      WASM extensions (gorca-ext-api) and plugins
 ```
 
-- **Connectors** are pluggable accessibility sources. The AT-SPI2 connector is implemented.
-  Newton (Wayland-native, AccessKit-based) is the second planned connector.
+- **Connectors** are pluggable accessibility sources. The AT-SPI2 connector is implemented. An
+  AccessKit-tree connector (contract v1, local socket; a developer/test source in 0.5) runs beside
+  it, and live Newton (Wayland-native, AccessKit-based) transport is planned.
 - **Extensions** carry app-specific behaviour (GNOME Shell, terminal). They are WebAssembly
   components built against the WIT interface in `crates/gorca-ext-api/wit/`; a native build of the
   same source is the fallback if a component is missing.
@@ -408,8 +427,8 @@ target/release/gorca --help
   unit, `contrib/systemd/gorca-fallback.service`, starts Orca without `--replace` only after a
   crash loop (start limit hit). The units are not enabled at login; `gorca-toggle` toggles
   `gorca.service` with Super+Alt+G.
-- **Install (0.4.2):** download `gorca-0.4.2-linux-x86_64.tar.gz` and its `.sha256` from
-  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.4.2), verify the checksum,
+- **Install (0.5.0):** download `gorca-0.5.0-linux-x86_64.tar.gz` and its `.sha256` from
+  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.5.0), verify the checksum,
   extract the tarball and run `./install.sh --system` (preview with `--dry-run`, check with
   `--verify`) from the extracted directory; or build from source with `make release` and run
   `tools/install-dev.sh --system`. The installer puts the binary at `/usr/local/bin/gorca`, the

@@ -1,0 +1,32 @@
+{
+  "artifacts": [],
+  "command": "tools/private-session.sh --no-display --quiet -- cargo test -p gorca-testkit --test accesskit_n2 -- --ignored --nocapture --test-threads=1",
+  "evidence_dir": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210429Z-r0KP97/n2/evidence",
+  "exit_code": 101,
+  "generated_utc": "2026-12-21T21:04:32Z",
+  "host": {
+    "cpu_governor": "powersave",
+    "cpus": 16,
+    "loadavg": [
+      1.247,
+      1.115,
+      1.518
+    ],
+    "machine": "x86_64",
+    "mem_available_kb": 24208580,
+    "release": "7.3.4+deb13-amd64",
+    "sysname": "Linux"
+  },
+  "kind": "gorca-accesskit-result",
+  "log": "<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210429Z-r0KP97/n2/n2.log",
+  "private_session": true,
+  "profile": "debug",
+  "schema": 1,
+  "skip_reasons": [
+    "command exited 101"
+  ],
+  "status": "FAIL",
+  "suite": "accesskit_n2",
+  "summary": null,
+  "tests": {}
+}

@@ -1,0 +1,43 @@
+    Blocking waiting for file lock on build directory
+   Compiling gorca-core v0.4.2 (<repo>/crates/gorca-core)
+   Compiling gorca-connector-accesskit v0.4.2 (<repo>/crates/gorca-connector-accesskit)
+   Compiling ext-vte v0.4.2 (<repo>/extensions/ext-vte)
+error[E0599]: no method named `dispatch_inbound` found for mutable reference `&mut Session` in the current scope
+   --> crates/gorca-connector-accesskit/src/session.rs:791:26
+    |
+791 |                     self.dispatch_inbound(first)
+    |                          ^^^^^^^^^^^^^^^^ method not found in `&mut Session`
+
+error[E0599]: no method named `finish_apply` found for mutable reference `&mut Session` in the current scope
+    --> crates/gorca-connector-accesskit/src/session.rs:831:32
+     |
+ 831 |                     match self.finish_apply(&joined.update, joined.result, &mut emit) {
+     |                                ^^^^^^^^^^^^
+     |
+help: there is a method `finish` with a similar name, but with different arguments
+    --> crates/gorca-connector-accesskit/src/session.rs:1318:5
+     |
+1318 |     async fn finish(mut self, reason: CloseReason) {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `is_large_inbound` found for mutable reference `&mut Session` in the current scope
+   --> crates/gorca-connector-accesskit/src/session.rs:890:29
+    |
+890 |                     if self.is_large_inbound(&first) {
+    |                             ^^^^^^^^^^^^^^^^ method not found in `&mut Session`
+
+error[E0599]: no method named `dispatch_inbound` found for mutable reference `&mut Session` in the current scope
+   --> crates/gorca-connector-accesskit/src/session.rs:891:36
+    |
+891 |                         match self.dispatch_inbound(first) {
+    |                                    ^^^^^^^^^^^^^^^^ method not found in `&mut Session`
+
+error[E0599]: no method named `is_large_inbound` found for mutable reference `&mut Session` in the current scope
+   --> crates/gorca-connector-accesskit/src/session.rs:901:45
+    |
+901 | ...                   if self.is_large_inbound(&next) {
+    |                               ^^^^^^^^^^^^^^^^ method not found in `&mut Session`
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `gorca-connector-accesskit` (lib) due to 5 previous errors
+warning: build failed, waiting for other jobs to finish...

@@ -1,0 +1,9 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s
+     Running tests/accesskit_gates.rs (target/debug/deps/accesskit_gates-e47e198986ddd088)
+
+running 1 test
+test gate_m19_7_storm ... GATE_M19_7 {"elapsed_s":4.999968238,"events_total":2204,"focus_events_received":50,"focus_lost":0,"focus_sent":50,"max_send_ms":79.099847,"nodes_live":10000,"other_app_errors":0,"other_app_max_ms":1.5755560000000002,"other_app_p99_ms":1.5755560000000002,"other_app_requests":50,"producer_updates":50000,"property_mask_bits":2154,"protocol_errors":0,"rate_updates_per_s":10000.063524403533,"session_panics":0,"snapshot_retries":205,"stale_reads":0,"tree_nodes":10000,"updates_applied":50052,"updates_dropped_stale":0,"updates_invalid":0}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 5.19s
+

@@ -1,0 +1,15 @@
+Fuzz run dir: <repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210429Z-r0KP97/fuzz
+Fuzz command: cargo test -p gorca-testkit --test accesskit_fuzz -- --nocapture --test-threads=1 (GORCA_AK_FUZZ_SECS=2)
+   Compiling gorca-testkit v0.4.2 (<repo>/crates/gorca-testkit)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.46s
+     Running tests/accesskit_fuzz.rs (target/debug/deps/accesskit_fuzz-e135cdee354e4df8)
+
+running 1 test
+test fuzz_gak1_decoder_and_tree_state ... M19-8 fuzz seed=6840134477176373249 frames=885271 trees=1000/rejected=1000 update_ok=9357 testkit_ok=24362 action_ok=1858 elapsed=2003ms panics=0
+M19-8 fuzz_result=<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210429Z-r0KP97/fuzz/fuzz-result.json
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.00s
+
+RESULT_JSON=<repo>/docs/reports/2026-12-21-test-engineer-block050-results/gates-20261221T210429Z-r0KP97/fuzz/fuzz-cargo-result.json
+STATUS=PASS

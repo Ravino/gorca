@@ -1,0 +1,58 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (target/debug/deps/gorca_connector_accesskit-cf5ba01166f8a6d1)
+
+running 9 tests
+test protocol::tests::action_frame_round_trip_and_debug_redacts_text ... ok
+test protocol::tests::header_decode_enforces_magic_version_kind_flags_and_len ... ok
+test protocol::tests::hello_payload_is_strict_bounded_and_versioned ... ok
+test identity::tests::only_a_same_uid_peer_is_allowed ... ok
+test identity::tests::unverified_peer_keeps_no_process_identity_or_exe ... ok
+test identity::tests::hello_claims_are_clipped ... ok
+test protocol::tests::unknown_state_names_are_counted_into_apply_stats ... ok
+test protocol::tests::update_json_round_trips_and_rejects_unknown_fields_and_bad_utf8 ... ok
+test protocol::tests::json_precheck_rejects_node_bomb_before_materialising ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/channel.rs (target/debug/deps/channel-6058b6b3617b896b)
+
+running 17 tests
+test missing_hello_closes_the_session_after_the_startup_deadline ... ok
+test pre_hello_update_flood_is_bounded_and_refused ... ok
+test concurrent_sessions_are_capped_and_refusals_counted ... ok
+test subtree_children_siblings_ancestry_cache_dump_collection_and_hittest ... ok
+test tree_info_web_engine_claim_is_refused ... ok
+test text_queries_mapping_clamping_password_and_debug_redaction ... ok
+test malformed_updates_are_counted_resync_after_full_and_close_after_three ... ok
+test reconnect_creates_a_new_app_id_and_disconnect_retires_the_old_one ... ok
+test multiple_trees_full_replacement_and_session_close_retirement ... ok
+test hello_announces_complete_app_info_and_update_pushes_snapshots_and_events ... ok
+test session_isolation_panic_free_and_c2_deadlines_hold_for_hung_producer ... ok
+test preemption_reattaches_with_a_new_app_id_and_resyncs_the_tree ... ok
+test conformance_c1_push_cost_and_c3_busy_throttle_and_action_backpressure ... ok
+test text_run_churn_keeps_the_container_key_and_readd_never_revives_a_local_id ... ok
+test secret_live_region_announcements_are_withheld_fail_closed ... ok
+test update_storm_is_applied_coalesced_and_focus_never_dropped ... ok
+test snapshot_backpressure_retries_until_the_core_drains_the_control_queue ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+     Running tests/unix_socket.rs (target/debug/deps/unix_socket-4c2a8a80a18f9b08)
+
+running 7 tests
+test pre_hello_oversized_update_is_refused_before_decode ... ok
+test bind_refuses_regular_file_and_long_path_and_replaces_own_stale_socket ... ok
+test hello_protocol_mismatch_and_unknown_hello_field_close_before_announce ... ok
+test unix_actions_and_close_over_parent_connection ... ok
+test unix_accepts_same_uid_producer_verifies_peer_pid_and_round_trips_actions ... ok
+test update_before_hello_is_buffered_and_close_without_hello_retires_peer ... ok
+test malformed_truncated_and_oversize_frames_close_only_their_session ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+   Doc-tests gorca_connector_accesskit
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

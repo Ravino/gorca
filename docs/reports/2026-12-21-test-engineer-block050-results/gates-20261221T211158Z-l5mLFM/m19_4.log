@@ -1,0 +1,16 @@
+   Compiling gorca-connector-api v0.4.2 (<repo>/crates/gorca-connector-api)
+   Compiling gorca-core v0.4.2 (<repo>/crates/gorca-core)
+   Compiling gorca-testkit v0.4.2 (<repo>/crates/gorca-testkit)
+   Compiling gorca-connector-accesskit v0.4.2 (<repo>/crates/gorca-connector-accesskit)
+   Compiling gorca-connector-atspi v0.4.2 (<repo>/crates/gorca-connector-atspi)
+   Compiling gorca-ext-host v0.4.2 (<repo>/crates/gorca-ext-host)
+   Compiling gorca-daemon v0.4.2 (<repo>/crates/gorca-daemon)
+    Finished `release` profile [optimized + debuginfo] target(s) in 59.90s
+     Running tests/accesskit_gates.rs (target/release/deps/accesskit_gates-945a3c79b52b03b6)
+
+running 1 test
+test gate_m19_4_c1_c2_local_query ... GATE_M19_4 {"c1_push_mean_min_chunk_us":0.038,"c1_push_p99_us":0.156,"c2_deadline_ms":50,"c2_errors":0,"c2_max_ms":0.891802,"c2_p99_ms":0.027969,"c2_requests":200,"c2_within_deadline_plus_5ms":true,"counters":{"nodes_live":10,"session_panics":0,"updates_applied":1},"local_query_p99_ms":0.027969}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.02s
+

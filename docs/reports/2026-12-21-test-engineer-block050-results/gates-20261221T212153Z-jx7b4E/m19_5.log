@@ -1,0 +1,9 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.08s
+     Running tests/accesskit_gates.rs (target/release/deps/accesskit_gates-945a3c79b52b03b6)
+
+running 1 test
+test gate_m19_5_update_apply ... GATE_M19_5 {"full_10k_apply_ms_max":15.666291,"full_10k_apply_ms_p99":15.666291,"full_10k_total_ms_max":20.553076,"full_10k_total_ms_p99":20.553076,"full_20k_apply_ms_max":20.542135,"full_20k_apply_ms_min":18.068809,"full_20k_nodes":20000,"full_20k_total_ms_max":31.909382,"full_20k_total_ms_min":28.36054,"incremental_apply_ms_max":0.088434,"incremental_apply_ms_p99":0.067642,"incremental_changed":200,"incremental_total_ms_max":0.203904,"incremental_total_ms_p99":0.177078,"json_bytes_10k":976794,"json_bytes_20k":1986794,"reference_nodes":10000}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.37s
+

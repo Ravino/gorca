@@ -1,0 +1,9 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.08s
+     Running tests/accesskit_gates.rs (target/release/deps/accesskit_gates-945a3c79b52b03b6)
+
+running 1 test
+test gate_m19_4_c1_c2_local_query ... GATE_M19_4 {"c1_push_mean_min_chunk_us":0.038,"c1_push_p99_us":0.155,"c2_deadline_ms":50,"c2_errors":0,"c2_max_ms":0.045736,"c2_p99_ms":0.014638,"c2_requests":200,"c2_within_deadline_plus_5ms":true,"counters":{"nodes_live":10,"session_panics":0,"updates_applied":1},"local_query_p99_ms":0.014638}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.01s
+

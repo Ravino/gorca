@@ -1,0 +1,30 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (target/debug/deps/gorca_connector_api-9cb6938d0a1b5107)
+
+running 17 tests
+test call::tests::answered_request_returns_the_reply ... ok
+test call::tests::full_queue_is_busy_and_closed_queue_is_gone ... ok
+test call::tests::dropped_sender_counts_as_timeout ... ok
+test call::tests::silent_connector_times_out_at_the_deadline ... ok
+test port::tests::dropped_core_half_reports_closed ... ok
+test port::tests::control_queue_is_bounded_and_reports_full ... ok
+test registry::tests::announce_to_a_silent_core_times_out ... ok
+test registry::tests::same_preferred_source_same_scope_is_duplicate ... ok
+test port::tests::push_reaches_the_ingress_receiver ... ok
+test registry::tests::preferred_source_announcing_first_stays_owner ... ok
+test registry::tests::preferring_accesskit_preempts_atspi_in_either_order ... ok
+test registry::tests::registered_apps_charge_the_explicit_budget ... ok
+test registry::tests::unverified_apps_only_from_the_preferred_source ... ok
+test registry::tests::web_apps_require_private_window_detection ... ok
+test registry::tests::announce_round_trip ... ok
+test registry::tests::verified_identity_side_by_side_is_deduplicated ... ok
+test registry::tests::scope_registry_never_merges_or_reuses ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gorca_connector_api
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

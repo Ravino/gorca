@@ -1,0 +1,21 @@
+   Compiling gorca-testkit v0.4.2 (<repo>/crates/gorca-testkit)
+    Finished `release` profile [optimized + debuginfo] target(s) in 26.99s
+     Running tests/accesskit_acceptance.rs (target/release/deps/accesskit_acceptance-862dd2eb41cd82f8)
+
+running 8 tests
+test dual_exposure_is_read_once_in_all_preference_and_order_combinations ... M19-2 in-process prefer=atspi order=atspi-first apps=1 moves=20 utterances=20 duplicates=0 owner=Atspi
+M19-2 in-process prefer=atspi order=accesskit-first apps=1 moves=20 utterances=20 duplicates=0 owner=Atspi
+M19-2 in-process prefer=accesskit order=atspi-first apps=1 moves=20 utterances=20 duplicates=0 owner=AccessKit
+M19-2 in-process prefer=accesskit order=accesskit-first apps=1 moves=20 utterances=20 duplicates=0 owner=AccessKit
+ok
+test metrics_counters_explain_labels_and_local_query_latency ... M19 local-query p99=23.838µs (limit 200µs), push p99=159ns, c2 requests=200 deadline=100ms
+ok
+test preemption_retires_the_old_actor_retries_after_retire_and_shutdown_cancels_sessions ... ok
+test privacy_canary_sweep_logs_explain_present_log_and_counters ... ok
+test socket_reconnect_disconnect_malformed_and_invalid_updates ... ok
+test storm_10k_updates_per_second_measurement ... ignored, M19-7 measurement: 10k updates/s for GORCA_AK_STORM_SECS (default 10, gate 60)
+test unverified_accesskit_is_refused_default_and_accepted_when_preferred ... ok
+test web_app_claims_are_refused_for_accesskit_under_both_preferences ... ok
+
+test result: ok. 7 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 8.52s
+
