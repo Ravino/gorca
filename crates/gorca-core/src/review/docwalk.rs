@@ -561,6 +561,11 @@ pub(crate) fn doc_offset_of(d: &WebDoc, node: DocNodeId) -> Option<u32> {
 /// `review.activate` on a doc node: the node's click target, then ancestors (ADR-0035 2.6). The
 /// source refuses a node with no usable action; the review layer does not guess a pointer.
 pub(crate) fn activate_target(d: &WebDoc, node: DocNodeId) -> Option<DocNodeId> {
+    // A synthetic node is never sent to a connector (ADR-0028 VA-6); a virtual button runs
+    // its host's offered action through the core, never a click on the host.
+    if crate::vact::is_synthetic(d, node) {
+        return None;
+    }
     activation_target(d, node)
 }
 
@@ -569,10 +574,11 @@ pub(crate) fn activate_target(d: &WebDoc, node: DocNodeId) -> Option<DocNodeId> 
 /// last resort for a document node.
 pub(crate) fn focus_target(d: &WebDoc, node: DocNodeId) -> Option<DocNodeId> {
     let focusable = |id: DocNodeId| {
-        d.node(id).is_some_and(|v| {
-            v.cats
-                .intersects(Cat::FOCUSABLE | Cat::FORM_FIELD | Cat::LINK)
-        })
+        !crate::vact::is_synthetic(d, id)
+            && d.node(id).is_some_and(|v| {
+                v.cats
+                    .intersects(Cat::FOCUSABLE | Cat::FORM_FIELD | Cat::LINK)
+            })
     };
     if focusable(node) {
         return Some(node);
@@ -600,13 +606,14 @@ pub(crate) fn focus_target(d: &WebDoc, node: DocNodeId) -> Option<DocNodeId> {
         let kids: Vec<DocNodeId> = d.children(n).collect();
         stack.extend(kids.into_iter().rev());
     }
-    if d.root() == Some(node)
-        || d.node(node).is_some_and(|v| {
-            matches!(
-                role_class(v.sem_ref().map_or(v.role, |e| e.sem.role)),
-                RoleClass::Content
-            )
-        })
+    if !crate::vact::is_synthetic(d, node)
+        && (d.root() == Some(node)
+            || d.node(node).is_some_and(|v| {
+                matches!(
+                    role_class(v.sem_ref().map_or(v.role, |e| e.sem.role)),
+                    RoleClass::Content
+                )
+            }))
     {
         return Some(node);
     }

@@ -204,7 +204,24 @@ impl Reader {
 
     /// Validate and run the current item's action; an invalid item keeps the chooser open.
     pub(crate) fn chooser_activate(&mut self, secondary: bool, fx: &mut ReaderEffects) {
-        let event = self.chooser.as_mut().and_then(|c| c.activate(secondary));
+        // VS-8: the first activation (secondary) of a destructive virtual button from the
+        // elements list keeps the chooser open so the same activation confirms it.
+        let keep_open = secondary
+            && self
+                .chooser
+                .as_ref()
+                .and_then(|c| c.current_item())
+                .is_some_and(|item| match item.key {
+                    ItemKey::Doc { doc, node } => self.vact_button_arms_confirmation(doc, node),
+                    ItemKey::Node(_) | ItemKey::Opaque(_) => false,
+                });
+        let event = self.chooser.as_mut().and_then(|c| {
+            if keep_open {
+                c.activate_preview(secondary)
+            } else {
+                c.activate(secondary)
+            }
+        });
         if let Some(ev) = event {
             self.after_chooser_events(vec![ev], fx);
         }
@@ -363,7 +380,15 @@ impl Reader {
         effects: Vec<ChooserEffect>,
         fx: &mut ReaderEffects,
     ) {
-        if matches!(self.mode, Mode::Chooser { .. }) {
+        // VS-8: a destructive virtual button activated from the elements list keeps the chooser
+        // open on its first press so the same gesture (another Enter on the same item) confirms
+        // it; the second press closes the chooser and runs the action.
+        let keep_open = matches!(action, super::ChooserAction::Activate)
+            && match item.key {
+                ItemKey::Doc { doc, node } => self.vact_button_arms_confirmation(doc, node),
+                ItemKey::Node(_) | ItemKey::Opaque(_) => false,
+            };
+        if !keep_open && matches!(self.mode, Mode::Chooser { .. }) {
             self.on_mode(ModeMsg::ChooserActivate { secondary }, fx);
         }
         self.apply_chooser_effects(effects, fx);

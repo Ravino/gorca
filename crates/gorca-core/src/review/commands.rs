@@ -5650,6 +5650,13 @@ impl Reader {
         };
         match stage {
             ActStage::Focus | ActStage::Select => {
+                if h.read.with(|d| crate::vact::is_synthetic(d, node0)) {
+                    // A synthetic node has no connector target (ADR-0028 VA-6): never send it
+                    // (or its host) as a document focus request.
+                    self.review.counters.review_move_focus_unsupported += 1;
+                    self.say(t(M::ReviewCannotMoveFocus), fx);
+                    return Step::Done;
+                }
                 if let Some(n) = h.read.with(|d| focus_target(d, node0)) {
                     fx.push(ReaderEffect::Web(WebEffect::Act {
                         doc,
@@ -5666,6 +5673,27 @@ impl Reader {
                 Step::Done
             }
             ActStage::Activate => {
+                let synthetic = h.read.with(|d| {
+                    (d.is_attached(node0) && crate::vact::is_synthetic(d, node0))
+                        .then(|| crate::vact::vbutton_of(d, node0))
+                });
+                if let Some(button) = synthetic {
+                    if button.is_some() {
+                        // A virtual button runs its host's offered action through the core,
+                        // never a connector request (ADR-0028 VA-6).
+                        if !self.vact_activate_button(
+                            doc,
+                            node0,
+                            crate::vact::ConfirmGesture::ReviewActivate,
+                            fx,
+                        ) {
+                            self.say(t(M::ReviewCannotActivate), fx);
+                        }
+                    } else {
+                        self.say(t(M::ReviewCannotActivate), fx);
+                    }
+                    return Step::Done;
+                }
                 if let Some(n) = h.read.with(|d| activate_target(d, node0)) {
                     self.web_record_action_origin(doc, n);
                     fx.push(ReaderEffect::Web(WebEffect::Act {
@@ -7400,5 +7428,143 @@ mod tests {
         assert_eq!(copy(3, 1), ["ody"]);
         assert_eq!(copy(3, 2), ["dy"]);
         assert_eq!(copy(1, 1), ["o"]);
+    }
+
+    #[test]
+    fn review_activate_on_a_virtual_button_runs_the_offered_action() {
+        use gorca_doc::web::{NodeData, NodeSpec, PropsPatch, SubtreeSpec};
+        use gorca_model::sem::{SemEntry, SemFlags};
+        use gorca_model::{
+            ShowAs, SynthInfo, SynthKey, SynthKind, VActKind, VActOwner, VActStep, VActTarget,
+            VAction, VActs,
+        };
+        use smallvec::SmallVec;
+
+        let mut f = fixture();
+        Arc::make_mut(&mut f.reader.cmd.effective).vactions.enabled = true;
+        let host = f.link;
+        let data = f
+            .docs
+            .get(DocId(1))
+            .expect("doc")
+            .read
+            .with(|d| d.node(host).and_then(|v| v.data.cloned()));
+        let mut nd = data.unwrap_or_default();
+        let owner = VActOwner {
+            id: Arc::from("example.test"),
+            name: Arc::from("Example"),
+            first_party: true,
+            tainted: false,
+        };
+        let act = VAction {
+            owner,
+            id: 1,
+            label: Arc::from("Delete"),
+            kind: VActKind::Delete,
+            primary: false,
+            show: ShowAs::Button,
+            steps: SmallVec::from_vec(vec![VActStep::Focus(VActTarget::Host)]),
+            basis: 1,
+        };
+        nd.vacts = Some(Arc::new(VActs {
+            actions: vec![act],
+            selectors: Vec::new(),
+        }));
+        f.writer
+            .apply(DocOp::SetProps {
+                id: host,
+                patch: PropsPatch {
+                    data: Some(Some(Arc::new(nd))),
+                    ..PropsPatch::default()
+                },
+            })
+            .unwrap();
+        let (parent, before) = {
+            let h = f.docs.get(DocId(1)).expect("doc");
+            h.read
+                .with(|d| (d.parent(host).expect("host parent"), d.next_sibling(host)))
+        };
+        let mut sem = SemEntry::default();
+        sem.sem.role = SemRole::Button;
+        sem.sem.flags |= SemFlags::SYNTHETIC | SemFlags::ROLE_AUTHORED;
+        sem.name = Some(Arc::from("Delete"));
+        let info = SynthInfo {
+            key: SynthKey::new("example.test", host.to_u64(), 1),
+            kind: SynthKind::Button { host, action: 1 },
+            plugin: Arc::from("example.test"),
+            owner: Arc::from("Example"),
+            tainted: false,
+        };
+        let node_data = NodeData {
+            sem: Some(Arc::new(sem)),
+            synth: Some(Arc::new(info)),
+            ..NodeData::default()
+        };
+        let spec = NodeSpec::new(SemRole::Button)
+            .name("Delete")
+            .text("\u{FFFC}")
+            .flags(NodeFlags::BREAK_BEFORE)
+            .data(Arc::new(node_data));
+        let out = f
+            .writer
+            .apply(DocOp::InsertSubtree {
+                parent: Some(parent),
+                before,
+                subtree: Arc::new(SubtreeSpec::leaf(spec)),
+            })
+            .expect("insert virtual button");
+        let button = out.created[0];
+        f.writer.publish();
+
+        // review.activate on the virtual button runs the core action, never a connector request.
+        f.set_review(
+            ReviewNode::Doc {
+                doc: DocId(1),
+                node: button,
+            },
+            ReviewPos::Object {
+                offset: 0,
+                text_line: None,
+            },
+        );
+        let fx = f.cmd(CoreCmd::ReviewActivate);
+        assert!(web_acts(&fx).is_empty(), "first press only warns: {fx:?}");
+        assert!(
+            said(&fx)
+                .iter()
+                .any(|s| s.to_lowercase().contains("press again")),
+            "warning: {:?}",
+            said(&fx)
+        );
+        assert!(matches!(
+            f.reader.vact.run,
+            crate::vact::VactRun::Confirming {
+                gesture: crate::vact::ConfirmGesture::ReviewActivate,
+                ..
+            }
+        ));
+        let fx = f.cmd(CoreCmd::ReviewActivate);
+        assert_eq!(web_acts(&fx), vec![(host, DocAction::Focus)], "{fx:?}");
+        assert!(
+            !fx.iter()
+                .any(|e| matches!(e, ReaderEffect::ReviewAct { .. })),
+            "a virtual button never reaches the connector: {fx:?}"
+        );
+
+        // review.move_focus refuses the synthetic node instead of sending it as DocAction::Focus.
+        let fx = f.cmd(CoreCmd::ReviewMoveFocus);
+        assert!(web_acts(&fx).is_empty(), "{fx:?}");
+        assert!(
+            !fx.iter()
+                .any(|e| matches!(e, ReaderEffect::ReviewAct { .. })),
+            "no connector action: {fx:?}"
+        );
+        assert!(
+            said(&fx)
+                .iter()
+                .any(|s| s.to_lowercase().contains("move focus")),
+            "refusal: {:?}",
+            said(&fx)
+        );
     }
 }

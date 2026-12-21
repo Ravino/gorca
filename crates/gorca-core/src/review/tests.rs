@@ -4417,3 +4417,26 @@ fn r9_m1_screen_line_review_drops_cached_plaintext_after_eviction() {
     assert_eq!(said(&fx), ["blank"]);
     assert!(f.reader.review_state().cur.is_none());
 }
+
+#[test]
+fn terminal_scroll_up_then_plain_rows_do_not_become_secret() {
+    let mut f = term_fixture(None, None);
+    f.focus_terminal("one\ntwo\nthree\nfour\nfive");
+    let _ = f.run(CoreCmd::ReviewCurLine);
+    // A row appears above the matched run (viewport scrolled up one line).
+    f.terminal_output("zero\none\ntwo\nthree\nfour");
+    let _ = f.run(CoreCmd::ReviewCurLine);
+    let model = f.reader.review.cur.as_ref().expect("model").clone();
+    let flags: Vec<bool> = model.secret_lines.as_ref().expect("flags").to_vec();
+    assert_eq!(flags, vec![false; 5], "scroll-up marks plain rows secret");
+    // Scroll back down; the shared run now starts at the new top, state is carried.
+    f.terminal_output("two\nthree\nfour\nfive\nsix");
+    let _ = f.run(CoreCmd::ReviewCurLine);
+    let model2 = f.reader.review.cur.as_ref().unwrap().clone();
+    let flags2: Vec<bool> = model2.secret_lines.as_ref().unwrap().to_vec();
+    assert_eq!(
+        flags2,
+        vec![false; 5],
+        "the fail-closed window persists after scrolling back"
+    );
+}

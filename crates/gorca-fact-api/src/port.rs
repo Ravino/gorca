@@ -9,6 +9,7 @@
 //! queued fact: the map is bounded and the rest is refused, not evicted).
 
 use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::hash::FastMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -171,6 +172,10 @@ impl ScopePort {
         self.stats.throttled += 1;
         self.overload_pending = true;
     }
+
+    fn has_signals(&self) -> bool {
+        self.overload_pending || self.collision_pending != 0
+    }
 }
 
 fn drain_scope(sp: &mut ScopePort, out: &mut Vec<Fact>) {
@@ -193,6 +198,10 @@ struct PortInner {
     pending_order: VecDeque<Scope>,
     dead: VecDeque<DeadMap>,
     orphan_rejected: u64,
+    /// Number of scopes with an unconsumed overload or collision signal.
+    signal_scopes: usize,
+    /// Number of scopes queued in `pending_order` with pending facts.
+    queued_scopes: usize,
 }
 
 /// Producer-facing handle of one (source, writer) port. Cloning shares the port; `offer` is
@@ -200,6 +209,10 @@ struct PortInner {
 #[derive(Clone, Debug)]
 pub struct FactPort {
     inner: Arc<Mutex<PortInner>>,
+    /// Lock-free mirror of whether any scope holds an unconsumed overload or collision signal.
+    signals: Arc<AtomicBool>,
+    /// Lock-free mirror of whether any scope has pending facts.
+    pending_any: Arc<AtomicBool>,
 }
 
 impl FactPort {
@@ -212,7 +225,11 @@ impl FactPort {
                 pending_order: VecDeque::new(),
                 dead: VecDeque::new(),
                 orphan_rejected: 0,
+                signal_scopes: 0,
+                queued_scopes: 0,
             })),
+            signals: Arc::new(AtomicBool::new(false)),
+            pending_any: Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -255,27 +272,46 @@ impl FactPort {
     pub fn close(&self, scope: Scope) {
         let mut inner = self.lock();
         Self::close_locked(&mut inner, scope);
+        self.pending_any
+            .store(inner.queued_scopes != 0, Ordering::Release);
     }
 
     /// Remove one scope from this port (its attachment was purged or forgotten).
     pub fn remove_scope(&self, scope: Scope) {
         let mut inner = self.lock();
+        let had_signals = inner.scopes.get(&scope).is_some_and(ScopePort::has_signals);
         Self::close_locked(&mut inner, scope);
         inner.scopes.remove(&scope);
+        if had_signals {
+            inner.signal_scopes = inner.signal_scopes.saturating_sub(1);
+            self.signals
+                .store(inner.signal_scopes != 0, Ordering::Release);
+        }
+        self.pending_any
+            .store(inner.queued_scopes != 0, Ordering::Release);
     }
 
     fn close_locked(inner: &mut PortInner, scope: Scope) {
-        let Some(sp) = inner.scopes.get_mut(&scope) else {
+        let PortInner {
+            scopes,
+            dead,
+            queued_scopes,
+            ..
+        } = inner;
+        let Some(sp) = scopes.get_mut(&scope) else {
             return;
         };
         sp.open = false;
-        sp.queued = false;
+        if sp.queued {
+            sp.queued = false;
+            *queued_scopes = queued_scopes.saturating_sub(1);
+        }
         if !sp.pending.is_empty() {
             let map = std::mem::take(&mut sp.pending.map);
             let keys = std::mem::take(&mut sp.pending.keys);
             let n = u64::try_from(map.len()).unwrap_or(u64::MAX);
             sp.stats.dropped_on_close = sp.stats.dropped_on_close.saturating_add(n);
-            inner.dead.push_back(DeadMap { map, keys });
+            dead.push_back(DeadMap { map, keys });
         }
     }
 
@@ -297,120 +333,148 @@ impl FactPort {
         suppress_overload: bool,
     ) -> (OfferOutcome, PortSignals) {
         let mut inner = self.lock();
-        let (outcome, _) = Self::offer_locked(&mut inner, scope, fact, now_ms);
-        let signals = inner
-            .scopes
-            .get_mut(&scope)
-            .map_or_else(PortSignals::default, |sp| PortSignals {
-                overloaded: if suppress_overload && outcome == OfferOutcome::Throttled {
-                    sp.overload_pending = false;
-                    false
-                } else {
-                    std::mem::take(&mut sp.overload_pending)
-                },
-                collisions: std::mem::take(&mut sp.collision_pending),
-            });
+        let (outcome, signals) =
+            Self::offer_locked(&mut inner, scope, fact, now_ms, Some(suppress_overload));
+        self.signals
+            .store(inner.signal_scopes != 0, Ordering::Release);
+        self.pending_any
+            .store(inner.queued_scopes != 0, Ordering::Release);
         (outcome, signals)
     }
 
     fn offer_inner(&self, scope: Scope, fact: Fact, now_ms: u64) -> (OfferOutcome, PortSignals) {
         let mut inner = self.lock();
-        let (outcome, signals) = Self::offer_locked(&mut inner, scope, fact, now_ms);
+        let (outcome, signals) = Self::offer_locked(&mut inner, scope, fact, now_ms, None);
+        self.signals
+            .store(inner.signal_scopes != 0, Ordering::Release);
+        self.pending_any
+            .store(inner.queued_scopes != 0, Ordering::Release);
         (outcome, signals)
     }
 
+    /// Apply one offer under the port lock. When `take` is `Some(suppress_overload)`, the
+    /// scope's accumulated signals are consumed and returned in the same borrow (the runtime
+    /// hot path); `None` leaves them pending for a later `take_signals`.
     fn offer_locked(
         inner: &mut PortInner,
         scope: Scope,
         fact: Fact,
         now_ms: u64,
+        take: Option<bool>,
     ) -> (OfferOutcome, PortSignals) {
-        let mut enqueue = false;
-        let out = {
-            let Some(sp) = inner.scopes.get_mut(&scope) else {
-                inner.orphan_rejected = inner.orphan_rejected.saturating_add(1);
-                return (
-                    OfferOutcome::Rejected(RejectReason::PortClosed),
-                    PortSignals::default(),
-                );
-            };
-            sp.stats.offers += 1;
+        let PortInner {
+            scopes,
+            pending_order,
+            orphan_rejected,
+            signal_scopes,
+            queued_scopes,
+            ..
+        } = inner;
+        let Some(sp) = scopes.get_mut(&scope) else {
+            *orphan_rejected = orphan_rejected.saturating_add(1);
+            return (
+                OfferOutcome::Rejected(RejectReason::PortClosed),
+                PortSignals::default(),
+            );
+        };
+        sp.stats.offers += 1;
+        let outcome = 'offer: {
             if !sp.open {
                 sp.stats.rejected_closed += 1;
-                return (
-                    OfferOutcome::Rejected(RejectReason::PortClosed),
-                    PortSignals::default(),
-                );
+                break 'offer OfferOutcome::Rejected(RejectReason::PortClosed);
             }
             if !sp.bucket.try_take(now_ms) {
+                if !sp.has_signals() {
+                    *signal_scopes += 1;
+                }
                 sp.signal_overload();
-                return (OfferOutcome::Throttled, PortSignals::default());
+                break 'offer OfferOutcome::Throttled;
             }
             let key = CoalesceKey::of(&fact);
             if let Some(old) = sp.pending.map.get_mut(&key) {
-                return match fact.seq.cmp(&old.seq) {
+                break 'offer match fact.seq.cmp(&old.seq) {
                     std::cmp::Ordering::Greater => {
                         *old = fact;
                         sp.stats.coalesced += 1;
-                        (OfferOutcome::Coalesced, PortSignals::default())
+                        OfferOutcome::Coalesced
                     }
                     std::cmp::Ordering::Equal => {
                         if old == &fact {
                             sp.stats.duplicates += 1;
                             sp.stats.coalesced += 1;
-                            (OfferOutcome::Coalesced, PortSignals::default())
+                            OfferOutcome::Coalesced
                         } else {
                             sp.stats.seq_collisions += 1;
+                            if !sp.has_signals() {
+                                *signal_scopes += 1;
+                            }
                             sp.collision_pending = sp.collision_pending.saturating_add(1);
-                            (
-                                OfferOutcome::Rejected(RejectReason::SeqCollision),
-                                PortSignals::default(),
-                            )
+                            OfferOutcome::Rejected(RejectReason::SeqCollision)
                         }
                     }
                     std::cmp::Ordering::Less => {
                         sp.stats.superseded += 1;
                         sp.stats.coalesced += 1;
-                        (OfferOutcome::Coalesced, PortSignals::default())
+                        OfferOutcome::Coalesced
                     }
                 };
             }
             let cap = usize::try_from(sp.max_entries).unwrap_or(usize::MAX);
             if sp.pending.len() >= cap {
+                if !sp.has_signals() {
+                    *signal_scopes += 1;
+                }
                 sp.signal_overload();
-                return (OfferOutcome::Throttled, PortSignals::default());
+                break 'offer OfferOutcome::Throttled;
             }
             sp.pending.keys.push(key.clone());
             sp.pending.map.insert(key, fact);
             sp.stats.accepted += 1;
             if !sp.queued {
                 sp.queued = true;
-                enqueue = true;
+                *queued_scopes += 1;
+                pending_order.push_back(scope);
             }
-            (OfferOutcome::Accepted, PortSignals::default())
+            OfferOutcome::Accepted
         };
-        if enqueue {
-            inner.pending_order.push_back(scope);
-        }
-        out
+        let signals = match take {
+            None => PortSignals::default(),
+            Some(suppress_overload) => {
+                let had_signals = sp.has_signals();
+                let signals = PortSignals {
+                    overloaded: if suppress_overload && outcome == OfferOutcome::Throttled {
+                        sp.overload_pending = false;
+                        false
+                    } else {
+                        std::mem::take(&mut sp.overload_pending)
+                    },
+                    collisions: std::mem::take(&mut sp.collision_pending),
+                };
+                if had_signals && !sp.has_signals() {
+                    *signal_scopes = signal_scopes.saturating_sub(1);
+                }
+                signals
+            }
+        };
+        (outcome, signals)
     }
 
     /// True when any scope of this port has an unconsumed overload or collision signal.
     pub(crate) fn has_signals(&self) -> bool {
-        self.lock()
-            .scopes
-            .values()
-            .any(|sp| sp.overload_pending || sp.collision_pending != 0)
+        self.signals.load(Ordering::Acquire)
     }
 
     /// True when any scope has pending facts.
     pub(crate) fn has_pending(&self) -> bool {
-        self.lock().scopes.values().any(|sp| !sp.pending.is_empty())
+        self.pending_any.load(Ordering::Acquire)
     }
 
     /// The next scope in FIFO pending order, without draining it (O(1) amortized; stale
     /// entries from close/remove are discarded lazily).
     pub(crate) fn peek_pending_scope(&self) -> Option<Scope> {
+        if !self.pending_any.load(Ordering::Acquire) {
+            return None;
+        }
         let mut inner = self.lock();
         while let Some(scope) = inner.pending_order.front().copied() {
             let valid = inner
@@ -428,18 +492,37 @@ impl FactPort {
     /// Pop the next pending scope in FIFO order and drain all its facts into `out`.
     pub(crate) fn drain_next_into(&self, out: &mut Vec<Fact>) -> Option<Scope> {
         out.clear();
+        if !self.pending_any.load(Ordering::Acquire) {
+            return None;
+        }
         let mut inner = self.lock();
-        while let Some(scope) = inner.pending_order.pop_front() {
-            let Some(sp) = inner.scopes.get_mut(&scope) else {
+        self.drain_next_locked(&mut inner, out)
+    }
+
+    fn drain_next_locked(&self, inner: &mut PortInner, out: &mut Vec<Fact>) -> Option<Scope> {
+        let PortInner {
+            scopes,
+            pending_order,
+            queued_scopes,
+            ..
+        } = inner;
+        while let Some(scope) = pending_order.pop_front() {
+            let Some(sp) = scopes.get_mut(&scope) else {
                 continue;
             };
-            sp.queued = false;
+            if sp.queued {
+                sp.queued = false;
+                *queued_scopes = queued_scopes.saturating_sub(1);
+            }
             if sp.pending.is_empty() {
                 continue;
             }
             drain_scope(sp, out);
+            let any = *queued_scopes != 0;
+            self.pending_any.store(any, Ordering::Release);
             return Some(scope);
         }
+        self.pending_any.store(false, Ordering::Release);
         None
     }
 
@@ -456,13 +539,24 @@ impl FactPort {
     pub(crate) fn drain_into(&self, scope: Scope, out: &mut Vec<Fact>) {
         out.clear();
         let mut inner = self.lock();
-        if let Some(sp) = inner.scopes.get_mut(&scope) {
-            sp.queued = false;
+        let PortInner {
+            scopes,
+            pending_order,
+            queued_scopes,
+            ..
+        } = &mut *inner;
+        if let Some(sp) = scopes.get_mut(&scope) {
+            if sp.queued {
+                sp.queued = false;
+                *queued_scopes = queued_scopes.saturating_sub(1);
+            }
             if !sp.pending.is_empty() {
                 drain_scope(sp, out);
             }
         }
-        inner.pending_order.retain(|s| *s != scope);
+        pending_order.retain(|s| *s != scope);
+        let any = *queued_scopes != 0;
+        self.pending_any.store(any, Ordering::Release);
     }
 
     /// Pending entries of a scope.
@@ -508,13 +602,24 @@ impl FactPort {
     /// Consume the overload/collision signals of one scope.
     pub fn take_signals(&self, scope: Scope) -> PortSignals {
         let mut inner = self.lock();
-        let Some(sp) = inner.scopes.get_mut(&scope) else {
+        let PortInner {
+            scopes,
+            signal_scopes,
+            ..
+        } = &mut *inner;
+        let Some(sp) = scopes.get_mut(&scope) else {
             return PortSignals::default();
         };
-        PortSignals {
+        let had_signals = sp.has_signals();
+        let signals = PortSignals {
             overloaded: std::mem::take(&mut sp.overload_pending),
             collisions: std::mem::take(&mut sp.collision_pending),
+        };
+        if had_signals && !sp.has_signals() {
+            *signal_scopes = signal_scopes.saturating_sub(1);
         }
+        self.signals.store(*signal_scopes != 0, Ordering::Release);
+        signals
     }
 
     /// Consume signals of every scope that has any.
@@ -523,7 +628,7 @@ impl FactPort {
         let mut inner = self.lock();
         let mut out = Vec::new();
         for (scope, sp) in &mut inner.scopes {
-            if sp.overload_pending || sp.collision_pending != 0 {
+            if sp.has_signals() {
                 out.push((
                     *scope,
                     PortSignals {
@@ -534,6 +639,8 @@ impl FactPort {
             }
         }
         out.sort_by_key(|(s, _)| *s);
+        inner.signal_scopes = 0;
+        self.signals.store(false, Ordering::Release);
         out
     }
 
@@ -653,6 +760,77 @@ mod tests {
     }
 
     #[test]
+    fn pending_mirror_tracks_offer_drain_close_and_multiple_scopes() {
+        let a = scope(1);
+        let b = scope(2);
+        let p = FactPort::new(
+            SourceId {
+                slot: 1,
+                generation: 0,
+            },
+            WriterKey::of(a),
+        );
+        p.configure(a, TokenBucket::new(100, 100), 8);
+        p.configure(b, TokenBucket::new(100, 100), 8);
+        p.open(a);
+        p.open(b);
+        assert!(!p.has_pending());
+        assert_eq!(p.offer(a, fact(1, "a"), 0), OfferOutcome::Accepted);
+        assert!(p.has_pending());
+        assert_eq!(p.offer(b, fact(1, "b"), 0), OfferOutcome::Accepted);
+        let mut out = Vec::new();
+        assert_eq!(p.drain_next_into(&mut out), Some(a));
+        assert_eq!(out.len(), 1);
+        assert!(p.has_pending());
+        assert_eq!(p.drain_next_into(&mut out), Some(b));
+        assert_eq!(out.len(), 1);
+        assert!(!p.has_pending());
+        assert!(p.drain_next_into(&mut out).is_none());
+
+        assert_eq!(p.offer(a, fact(2, "a2"), 0), OfferOutcome::Accepted);
+        assert!(p.has_pending());
+        p.close(a);
+        assert!(!p.has_pending());
+        p.open(a);
+        assert_eq!(p.offer(a, fact(3, "a3"), 0), OfferOutcome::Accepted);
+        assert!(p.has_pending());
+        p.remove_scope(a);
+        assert!(!p.has_pending());
+    }
+
+    #[test]
+    fn signal_mirror_stays_set_while_another_scope_still_has_a_signal() {
+        let a = scope(1);
+        let b = scope(2);
+        let p = FactPort::new(
+            SourceId {
+                slot: 1,
+                generation: 0,
+            },
+            WriterKey::of(a),
+        );
+        p.configure(a, TokenBucket::new(1, 1), 8);
+        p.configure(b, TokenBucket::new(1, 1), 8);
+        p.open(a);
+        p.open(b);
+        assert_eq!(p.offer(a, fact(1, "a"), 0), OfferOutcome::Accepted);
+        assert_eq!(p.offer(b, fact(1, "b"), 0), OfferOutcome::Accepted);
+        assert_eq!(p.offer(a, fact(2, "a2"), 0), OfferOutcome::Throttled);
+        assert_eq!(p.offer(b, fact(2, "b2"), 0), OfferOutcome::Throttled);
+        assert!(p.has_signals());
+        assert!(p.take_signals(a).overloaded);
+        assert!(p.has_signals(), "scope b still holds a signal");
+        assert!(p.take_signals(b).overloaded);
+        assert!(!p.has_signals());
+        // A signal on a scope removed from the port never stays mirrored.
+        assert_eq!(p.offer(a, fact(3, "a3"), 1000), OfferOutcome::Coalesced);
+        assert_eq!(p.offer(a, fact(4, "a4"), 1000), OfferOutcome::Throttled);
+        assert!(p.has_signals());
+        p.remove_scope(a);
+        assert!(!p.has_signals());
+    }
+
+    #[test]
     fn coalesces_to_the_highest_sequence_and_keeps_newest() {
         let s = scope(1);
         let p = port(s, 8);
@@ -680,9 +858,11 @@ mod tests {
             p.offer(s, fact(5, "b"), 0),
             OfferOutcome::Rejected(RejectReason::SeqCollision)
         );
+        assert!(p.has_signals());
         let sig = p.take_signals(s);
         assert!(!sig.overloaded);
         assert_eq!(sig.collisions, 1);
+        assert!(!p.has_signals());
         assert_eq!(p.stats(s).unwrap_or_default().seq_collisions, 1);
         assert!(p.take_signals(s).is_empty());
     }
@@ -707,8 +887,10 @@ mod tests {
         assert_eq!(p.offer(s, fact_for(1, 1, "a"), 0), OfferOutcome::Accepted);
         assert_eq!(p.offer(s, fact_for(2, 1, "b"), 0), OfferOutcome::Accepted);
         assert_eq!(p.offer(s, fact_for(3, 2, "c"), 0), OfferOutcome::Throttled);
+        assert!(p.has_signals());
         let sig = p.take_signals(s);
         assert!(sig.overloaded);
+        assert!(!p.has_signals());
         // At the cap, coalescing an existing key still succeeds.
         assert_eq!(p.offer(s, fact_for(1, 4, "a4"), 0), OfferOutcome::Coalesced);
         assert_eq!(p.drain(s).len(), 2);

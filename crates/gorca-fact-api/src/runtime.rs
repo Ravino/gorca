@@ -238,6 +238,8 @@ struct SourceEntry {
 #[derive(Debug)]
 struct Attachment {
     writer: WriterKey,
+    /// Shared handle to this attachment's port, avoiding a ports-map lookup on every offer.
+    port: FactPort,
     grant: SourceGrant,
     /// Compact handle to this attachment's stable identity in the session book, so the
     /// per-fact liveness check reads the book state in O(1) without hashing identity strings.
@@ -830,6 +832,7 @@ impl SourceRuntime {
             (source, scope),
             Attachment {
                 writer,
+                port: port.clone(),
                 grant,
                 identity_key,
                 last_coarse: None,
@@ -941,8 +944,9 @@ impl SourceRuntime {
     /// The source's (source, writer) port handle for an attached scope.
     #[must_use]
     pub fn port(&self, source: SourceId, scope: Scope) -> Option<FactPort> {
-        let att = self.attachments.get(&(source, scope))?;
-        self.ports.get(&(source, att.writer)).cloned()
+        self.attachments
+            .get(&(source, scope))
+            .map(|att| att.port.clone())
     }
 
     /// The control handle for a running source actor.
@@ -979,12 +983,10 @@ impl SourceRuntime {
         let Some(att) = self.attachments.get(&(source, scope)) else {
             return OfferOutcome::Rejected(RejectReason::PortClosed);
         };
-        let writer = att.writer;
         let already_throttled = att.last_coarse == Some(2);
-        let Some(port) = self.ports.get(&(source, writer)).cloned() else {
-            return OfferOutcome::Rejected(RejectReason::PortClosed);
-        };
-        let (outcome, signals) = port.offer_and_take(scope, fact, now_ms, already_throttled);
+        let (outcome, signals) = att
+            .port
+            .offer_and_take(scope, fact, now_ms, already_throttled);
         self.handle_port_signals(source, scope, signals, now_ms, out);
         outcome
     }
@@ -1943,6 +1945,9 @@ impl SourceRuntime {
     }
 
     fn parked_count(&self, source: SourceId, scope: Scope) -> u16 {
+        if self.parked.is_empty() {
+            return 0;
+        }
         self.parked
             .get(&(source, scope))
             .map_or(0, |v| u16::try_from(v.len()).unwrap_or(u16::MAX))
@@ -2006,33 +2011,66 @@ impl SourceRuntime {
         {
             return Some(p);
         }
-        let cursor = self.pending_cursor.get(&writer).copied();
-        let mut best_after: Option<(SourceId, Scope, FactPort)> = None;
-        let mut best_any: Option<(SourceId, Scope, FactPort)> = None;
+        // A writer usually owns one pending port: drain it directly under one lock, skipping
+        // the peek pass. With several pending ports, keep the round-robin cursor selection.
+        // `has_pending` is a lock-free mirror, so empty ports cost no lock.
+        let mut single: Option<(SourceId, &FactPort)> = None;
+        let mut multiple = false;
         for ((source, w), port) in &self.ports {
-            if *w != writer {
+            if *w != writer || !port.has_pending() {
                 continue;
             }
-            let Some(scope) = port.peek_pending_scope() else {
-                continue;
-            };
-            let key = (*source, scope);
-            let slot = if cursor.is_none_or(|c| key > c) {
-                &mut best_after
-            } else {
-                &mut best_any
-            };
-            if slot.as_ref().is_none_or(|(bs, bsc, _)| key < (*bs, *bsc)) {
-                *slot = Some((*source, scope, port.clone()));
+            if single.is_some() {
+                multiple = true;
+                break;
             }
+            single = Some((*source, port));
         }
-        let (source, _, port) = best_after.or(best_any)?;
         let mut buf = std::mem::take(&mut self.drain_scratch);
-        let Some(scope) = port.drain_next_into(&mut buf) else {
-            self.drain_scratch = buf;
-            return None;
+        let (source, scope, was_multiple) = if multiple {
+            let cursor = self.pending_cursor.get(&writer).copied();
+            let mut best_after: Option<(SourceId, Scope, &FactPort)> = None;
+            let mut best_any: Option<(SourceId, Scope, &FactPort)> = None;
+            for ((source, w), port) in &self.ports {
+                if *w != writer {
+                    continue;
+                }
+                let Some(scope) = port.peek_pending_scope() else {
+                    continue;
+                };
+                let key = (*source, scope);
+                let slot = if cursor.is_none_or(|c| key > c) {
+                    &mut best_after
+                } else {
+                    &mut best_any
+                };
+                if slot.as_ref().is_none_or(|(bs, bsc, _)| key < (*bs, *bsc)) {
+                    *slot = Some((*source, scope, port));
+                }
+            }
+            let Some((source, _, port)) = best_after.or(best_any) else {
+                self.drain_scratch = buf;
+                return None;
+            };
+            let Some(scope) = port.drain_next_into(&mut buf) else {
+                self.drain_scratch = buf;
+                return None;
+            };
+            (source, scope, true)
+        } else {
+            let Some((source, port)) = single else {
+                self.drain_scratch = buf;
+                return None;
+            };
+            let Some(scope) = port.drain_next_into(&mut buf) else {
+                self.drain_scratch = buf;
+                return None;
+            };
+            (source, scope, false)
         };
-        self.pending_cursor.insert(writer, (source, scope));
+        if was_multiple {
+            self.pending_cursor.insert(writer, (source, scope));
+        }
         let first = {
             let mut iter = buf.drain(..);
             let first = iter.next();
@@ -2082,6 +2120,13 @@ impl SourceRuntime {
         now_ms: u64,
         out: &mut Vec<RuntimeEvent>,
     ) {
+        if !self
+            .ports
+            .iter()
+            .any(|((_, w), p)| *w == writer && p.has_signals())
+        {
+            return;
+        }
         let mut ports: Vec<(SourceId, FactPort)> = self
             .ports
             .iter()

@@ -1,0 +1,93 @@
+    Checking wasmtime-internal-unwinder v49.0.3
+    Checking cranelift-frontend v0.136.3
+    Checking cranelift-native v0.136.3
+    Checking gorca-core v0.1.1 (<repo>/crates/gorca-core)
+    Checking gorca-doc-source-atspi v0.1.1 (<repo>/crates/gorca-doc-source-atspi)
+    Checking zbus_xml v5.2.1
+    Checking lazy_static v1.5.1
+   Compiling zbus-lockstep-macros v0.5.2
+    Checking zbus-lockstep v0.5.2
+   Compiling zstd-sys v2.2.0+zstd.1.6.0
+    Checking matchers v0.2.0
+    Checking wasmtime-internal-cranelift v49.0.3
+    Checking sharded-slab v0.1.7
+    Checking thread_local v1.1.10
+    Checking nu-ansi-term v0.50.3
+    Checking static_assertions v1.1.0
+    Checking atspi-common v0.14.0
+    Checking tracing-subscriber v0.3.23
+   Compiling zstd-safe v7.4.2
+   Compiling filetime v0.2.30
+    Checking gorca-speech-voicego v0.1.1 (<repo>/crates/gorca-speech-voicego)
+    Checking gorca-speech-ssip v0.1.1 (<repo>/crates/gorca-speech-ssip)
+    Checking xattr v1.7.0
+   Compiling gorca-diag v0.1.1 (<repo>/crates/gorca-diag)
+    Checking tar v0.4.47
+    Checking wasmtime v49.0.3
+    Checking gorca-shell-helper v0.1.1 (<repo>/crates/gorca-shell-helper)
+    Checking atspi v0.30.0
+    Checking gorca-connector-atspi v0.1.1 (<repo>/crates/gorca-connector-atspi)
+   Compiling gorca-input-xkb v0.1.1 (<repo>/crates/gorca-input-xkb)
+   Compiling inotify-sys v0.1.8
+   Compiling futures-macro v0.3.34
+    Checking futures-task v0.3.34
+    Checking gorca-plugin-sched v0.1.1 (<repo>/crates/gorca-plugin-sched)
+    Checking gorca-input-mutter v0.1.1 (<repo>/crates/gorca-input-mutter)
+    Checking futures-util v0.3.34
+   Compiling gorca-daemon v0.1.1 (<repo>/crates/gorca-daemon)
+   Compiling zerocopy v0.8.62
+   Compiling zerocopy-derive v0.8.62
+   Compiling alloca v0.4.0
+    Checking clap_lex v1.1.1
+    Checking ciborium-io v0.2.2
+    Checking anstyle v1.0.14
+    Checking clap_builder v4.6.7
+    Checking inotify v0.11.5
+    Checking itertools v0.13.0
+    Checking same-file v1.0.6
+    Checking cast v0.3.0
+    Checking walkdir v2.5.0
+    Checking clap v4.6.7
+    Checking ext-test v0.1.1 (<repo>/extensions/ext-test)
+    Checking criterion-plot v0.8.2
+    Checking tinytemplate v1.2.1
+    Checking page_size v0.6.0
+    Checking anes v0.1.6
+    Checking oorandom v11.1.5
+    Checking gorca-bench v0.1.1 (<repo>/crates/gorca-bench)
+    Checking gorca-bench-b1 v0.1.1 (<repo>/crates/gorca-bench-b1)
+    Checking zstd v0.13.6
+error: wildcard match will also match any future added variants
+   --> crates/gorca-core/src/chooser/reader.rs:216:21
+    |
+216 |                     _ => false,
+    |                     ^ help: try: `ItemKey::Node(_) | ItemKey::Opaque(_)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#wildcard_enum_match_arm
+note: the lint level is defined here
+   --> crates/gorca-core/src/lib.rs:28:9
+    |
+ 28 | #![deny(clippy::wildcard_enum_match_arm)]
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: wildcard match will also match any future added variants
+   --> crates/gorca-core/src/chooser/reader.rs:389:17
+    |
+389 |                 _ => false,
+    |                 ^ help: try: `ItemKey::Node(_) | ItemKey::Opaque(_)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#wildcard_enum_match_arm
+
+    Checking b1-fakeapp v0.1.1 (<repo>/tests/harness/b1/fakeapp)
+    Checking cpufeatures v0.3.1
+    Checking chacha20 v0.10.2
+    Checking rand v0.10.3
+    Checking rand_xorshift v0.5.0
+    Checking unarray v0.1.4
+   Compiling parking_lot_core v0.9.12
+    Checking proptest v1.12.0
+    Checking camino v1.2.6
+    Checking gorca-plugin-host v0.1.1 (<repo>/crates/gorca-plugin-host)
+    Checking lock_api v0.4.14
+error: could not compile `gorca-core` (lib) due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...

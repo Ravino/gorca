@@ -1000,7 +1000,7 @@ fn virtual_button_enter_confirms_a_destructive_action_once() {
     assert!(matches!(
         r.reader.vact.run,
         crate::vact::VactRun::Confirming {
-            from_activate: true,
+            gesture: crate::vact::ConfirmGesture::BrowseActivate,
             ..
         }
     ));
@@ -1277,4 +1277,135 @@ fn action_popup_closed_with_meaningful_focus_keeps_the_focus() {
         r.reader.web_mode(),
         WebMode::Focus { node, .. } if node == doc_node(&r, 1014)
     ));
+}
+
+#[test]
+fn action_popup_closed_by_hiding_returns_to_origin() {
+    let mut r = rig();
+    r.focus(1006);
+    let fx = r.key(CoreCmd::BrowseActivate);
+    assert_eq!(web_acts(&fx).len(), 1, "{fx:?}");
+    let deltas = popup_menu(60, 5000, &[(61, 5001, "Reply", 63)]);
+    let fx = apply_doc(&mut r, deltas, 2);
+    assert!(
+        all_said(&fx).contains("message actions"),
+        "{:?}",
+        spoken(&fx)
+    );
+    let menu_id = r.join.get(nk(5000)).expect("menu joined").1;
+    assert!(r.reader.web.as_ref().unwrap().popup_open);
+    // A page closes a menu with display:none / aria-hidden: the node stays attached and its
+    // flags become HIDDEN.
+    let fx = patch_props(
+        &mut r,
+        menu_id,
+        PropsPatch {
+            flags: Some(NodeFlags::HIDDEN),
+            ..PropsPatch::default()
+        },
+        3,
+    );
+    let b = r.reader.web.as_ref().unwrap();
+    let o = b.action_origin.as_ref().expect("origin");
+    let popup = o.popup.as_ref().expect("followed popup");
+    assert!(
+        popup.closed_at.is_some() && o.returned,
+        "hidden popup (still attached) never closes the origin; popup_open={}",
+        b.popup_open
+    );
+    assert!(
+        !b.popup_open,
+        "Escape no longer belongs to the hidden popup"
+    );
+    assert!(
+        b.docs
+            .get(DocId(1))
+            .unwrap()
+            .read
+            .with(|d| d.is_attached(menu_id)),
+        "the popup node stays attached with HIDDEN"
+    );
+    let off = b.last_off;
+    let on_origin = b
+        .docs
+        .get(DocId(1))
+        .unwrap()
+        .read
+        .with(|d| crate::browse::cursor::cursor_at(d, off).is_some_and(|c| c.node == o.node));
+    assert!(
+        on_origin,
+        "cursor {off} not back on origin node {:?}: {fx:?}",
+        o.node
+    );
+}
+
+#[test]
+fn review_activate_and_move_focus_on_a_virtual_button_use_the_core_action() {
+    let mut r = rig();
+    enable(&mut r);
+    let host = doc_node_of_src(&r, 2);
+    let mut act = action(
+        1,
+        "Reply",
+        VActKind::Reply,
+        vec![VActStep::Focus(VActTarget::Host)],
+    );
+    act.show = ShowAs::Button;
+    let _ = set_vacts(&mut r, 1002, vacts(vec![act], Vec::new()), 2);
+    let (button, _) = add_virtual_button(&mut r, 1002, 1, "Reply", 3);
+    let h = r.docs.get(DocId(1)).expect("doc");
+    let (act_t, focus_t) = h.read.with(|d| {
+        (
+            crate::review::docwalk::activate_target(d, button),
+            crate::review::docwalk::focus_target(d, button),
+        )
+    });
+    assert_ne!(
+        act_t,
+        Some(host),
+        "review.activate must not click the virtual button's host"
+    );
+    assert_eq!(act_t, None, "a virtual button has no connector target");
+    assert_ne!(
+        focus_t,
+        Some(button),
+        "review.move_focus must not target the synthetic node"
+    );
+}
+
+#[test]
+fn elements_list_confirms_a_destructive_virtual_button_with_a_second_activation() {
+    let mut r = rig();
+    enable(&mut r);
+    let host = doc_node_of_src(&r, 2);
+    let mut act = action(1, "Delete", VActKind::Delete, delete_steps());
+    act.show = ShowAs::Button;
+    let _ = set_vacts(&mut r, 1002, vacts(vec![act], Vec::new()), 2);
+    let _ = add_virtual_button(&mut r, 1002, 1, "Delete", 3);
+    r.focus(1002);
+    let _ = r.key(CoreCmd::BrowseElementsList);
+    assert!(matches!(r.reader.mode(), Mode::Chooser { .. }));
+    // Navigate to the buttons category (Headings -> Links -> Form fields -> Buttons).
+    for _ in 0..3 {
+        let _ = r.key(CoreCmd::ChooserCategoryNext);
+    }
+    // First activation warns and keeps the list open for the confirming second press.
+    let fx = r.reserved(ReservedKey::AcceptSecondary);
+    assert!(web_acts(&fx).is_empty(), "{fx:?}");
+    assert!(all_said(&fx).contains("press again"), "{:?}", spoken(&fx));
+    assert!(
+        matches!(r.reader.mode(), Mode::Chooser { .. }),
+        "the elements list stays open for the confirmation"
+    );
+    assert!(matches!(
+        r.reader.vact.run,
+        crate::vact::VactRun::Confirming {
+            gesture: crate::vact::ConfirmGesture::ElementsList,
+            ..
+        }
+    ));
+    // Second activation of the same item closes the list and runs the action.
+    let fx = r.reserved(ReservedKey::AcceptSecondary);
+    assert!(matches!(r.reader.mode(), Mode::Browse { .. }));
+    assert_eq!(web_acts(&fx), vec![(host, DocAction::Focus)], "{fx:?}");
 }

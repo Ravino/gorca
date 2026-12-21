@@ -25,6 +25,7 @@ use gorca_doc_source_atspi::source::SourceConfig;
 use gorca_doc_source_atspi::{
     AppConn, AtspiDocSource, AtspiEvent, AttrInterner, EventKind, FetchOpts, PathKey, PathTable,
     Split, StatePolicy, TextPolicy, fetch_document,
+    privacy::{Detection, detect_private_window},
 };
 use gorca_model::{DocDelta, DocId, Role, SrcNodeId};
 use gorca_rt::{CancellationToken, Clock, mpsc};
@@ -44,6 +45,8 @@ struct FNode {
     text: String,
     /// Answer `GetRole` only after this long (a hung page).
     role_delay: Duration,
+    /// Refuse the `Name` property and `Collection.GetTree` with a fast D-Bus error (X-10 probe).
+    refuse: bool,
     /// The target of an `EMBEDS` relation (`GetRelationSet`).
     embeds: Option<u64>,
     /// The default action name (`Action.GetName(0)`); empty: the call is refused.
@@ -152,8 +155,13 @@ impl Acc {
     }
 
     #[zbus(property)]
-    fn name(&self) -> String {
-        self.tree.lock().unwrap().nodes[&self.id].name.clone()
+    fn name(&self) -> zbus::fdo::Result<String> {
+        let t = self.tree.lock().unwrap();
+        let n = &t.nodes[&self.id];
+        if n.refuse {
+            return Err(zbus::fdo::Error::Failed("name refused".into()));
+        }
+        Ok(n.name.clone())
     }
 
     #[zbus(property)]
@@ -246,8 +254,11 @@ type TreeRow = ((String, OwnedObjectPath), HashMap<String, OwnedValue>);
 
 #[zbus::interface(name = "org.a11y.atspi.Collection")]
 impl Coll {
-    fn get_tree(&self, _rule: Rule, _props: Vec<String>) -> Vec<TreeRow> {
+    fn get_tree(&self, _rule: Rule, _props: Vec<String>) -> zbus::fdo::Result<Vec<TreeRow>> {
         let t = self.tree.lock().unwrap();
+        if t.nodes[&self.id].refuse {
+            return Err(zbus::fdo::Error::Failed("tree refused".into()));
+        }
         let mut out = Vec::new();
         let mut stack = vec![self.id];
         while let Some(id) = stack.pop() {
@@ -270,7 +281,7 @@ impl Coll {
                 stack.push(*c);
             }
         }
-        out
+        Ok(out)
     }
 }
 
@@ -396,6 +407,7 @@ impl Fake {
                     children: Vec::new(),
                     text: String::new(),
                     role_delay: Duration::ZERO,
+                    refuse: false,
                     embeds: None,
                     // Every object has some action unless a test says otherwise: a click is
                     // only made on an object the engine gives one.
@@ -494,6 +506,10 @@ impl Fake {
             .get_mut(&id)
             .unwrap()
             .role_delay = delay;
+    }
+
+    fn set_refuse(&self, id: u64, refuse: bool) {
+        self.tree.lock().unwrap().nodes.get_mut(&id).unwrap().refuse = refuse;
     }
 
     /// doc(1) -> ul -> n x li(name "item i", id "item-i")
@@ -3185,6 +3201,101 @@ async fn chromium_normal_window_with_page_parentheses_emits_no_private_hint() {
     let mut b = start_privacy(fake, conn, doc, gorca_model::WebEngine::Blink).await;
     let ds = until_reset(&mut b).await;
     assert!(private_hints(&ds).is_empty(), "{ds:?}");
+    b.shutdown.cancel();
+    let _ = b.task.await;
+}
+
+#[tokio::test]
+async fn chromium_normal_window_with_incognito_page_content_and_tab_emits_no_private_hint() {
+    // B20-M1: a normal Chromium window whose page and tab title mention incognito must not be
+    // classified private.
+    let (fake, conn) = Fake::start(2).await;
+    let app = fake.node(raw::APPLICATION, "Browser", "", None).await;
+    let frame = fake
+        .node(
+            raw::FRAME,
+            "Incognito mode - Wikipedia - Chromium",
+            "body",
+            None,
+        )
+        .await;
+    fake.link(app, frame);
+    let avatar = fake.node(raw::PUSH_BUTTON, "You", "button", None).await;
+    fake.set_attr(avatar, "class", "AvatarToolbarButton");
+    fake.link(frame, avatar);
+    let doc = fake
+        .node(
+            raw::DOCUMENT_WEB,
+            "Incognito mode - Wikipedia",
+            "#document",
+            None,
+        )
+        .await;
+    fake.link(frame, doc);
+    let heading = fake
+        .node(raw::HEADING, "Incognito mode - Wikipedia", "h1", None)
+        .await;
+    fake.link(doc, heading);
+    let tab = fake
+        .node(
+            raw::PAGE_TAB,
+            "Incognito mode - Wikipedia - Memory usage - 22.8 MB",
+            "",
+            None,
+        )
+        .await;
+    fake.set_attr(tab, "class", "Tab");
+    fake.link(frame, tab);
+    let mut b = start_privacy(fake, conn, doc, gorca_model::WebEngine::Blink).await;
+    let ds = until_reset(&mut b).await;
+    assert!(
+        private_hints(&ds).is_empty(),
+        "page content/tab titles mentioning incognito must not mark the window private: {ds:?}"
+    );
+    b.shutdown.cancel();
+    let _ = b.task.await;
+}
+
+#[tokio::test]
+async fn a_fast_privacy_probe_error_is_unknown_and_schedules_a_retry() {
+    // B20-S1: a D-Bus error on both the frame name and the chrome tree is Unknown, not Normal, so
+    // the retry still detects the private window once the browser answers.
+    let (fake, conn) = Fake::start(2).await;
+    let (frame, doc) = browser_rig(&fake, "Page - Chromium (Incognito)").await;
+    fake.set_refuse(frame, true);
+    let conn = Arc::new(conn);
+    let d = detect_private_window(
+        &conn,
+        &path_of(doc),
+        gorca_model::WebEngine::Blink,
+        Duration::from_millis(400),
+    )
+    .await;
+    assert_eq!(
+        d,
+        Detection::Unknown,
+        "fast errors on both name and chrome tree must leave the verdict Unknown"
+    );
+    drop(conn);
+
+    let (fake, conn) = Fake::start(2).await;
+    let (frame, doc) = browser_rig(&fake, "Page - Chromium (Incognito)").await;
+    fake.set_refuse(frame, true);
+    let mut b = start_privacy(fake, conn, doc, gorca_model::WebEngine::Blink).await;
+    let ds = until_reset(&mut b).await;
+    assert!(private_hints(&ds).is_empty(), "{ds:?}");
+    b.fake.set_refuse(frame, false);
+    let hint = tokio::time::timeout(Duration::from_millis(2000), async {
+        loop {
+            let d = b.rx.deltas.recv().await.expect("sink closed");
+            if let DocDelta::Hint(gorca_model::DocHint::PrivateWindow { window }) = d {
+                return window;
+            }
+        }
+    })
+    .await
+    .expect("an Unknown result from a failed probe must schedule a retry");
+    assert_eq!(hint, node_key(frame));
     b.shutdown.cancel();
     let _ = b.task.await;
 }

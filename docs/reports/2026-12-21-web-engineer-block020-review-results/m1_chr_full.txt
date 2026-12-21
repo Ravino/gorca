@@ -1,0 +1,265 @@
+WIN chromium 'Parity Page - Chromium' nodes 264 ms=6.0
+N|0|1||BrowserRootView|||Parity Page - Chromium|
+N|1|2||NonClientView||||
+N|2|6||BrowserFrameViewLinuxNative||||
+N|3|0||ImageButton|view_1||Minimize|
+N|4|0||ImageButton|view_2||Maximize|
+N|5|0||ImageButton|view_3||Restore|
+N|6|0||ImageButton|view_4||Close|
+N|7|0||Label|view_6||Untitled - Chromium|
+N|8|13||BrowserView||||
+N|9|0||MainBackgroundRegionView||||
+N|10|3||TopContainerView||||
+N|11|15||ToolbarView|view_1000|||
+N|12|0||BackForwardButton|view_1001||Back|Press to go back, context menu to see history
+N|13|0||BackForwardButton|view_1002||Forward|Press to go forward, context menu to see history
+N|14|0||ReloadButton|view_1003||Reload|Reload this page
+N|15|0||HomeButton|view_1004||Home|Open the home page
+N|16|0||SplitTabsToolbarButton|||Open tab in split view|
+N|17|26||LocationBarView||||
+N|18|0||PermissionDashboardView||||
+N|19|1||LocationIconView|view_1011||File|
+N|20|0||AXVirtualView||||
+N|21|0||OmniboxViewViews|view_1012||Address and search bar|
+N|22|0||Label||||
+N|23|0||Label||||
+N|24|1||SelectedKeywordView||||
+N|25|0||AXVirtualView||||
+N|26|0||AXVirtualView||||
+N|27|0||AXVirtualView||||
+N|28|0||AXVirtualView||||
+N|29|0||AXVirtualView||||
+N|30|0||AXVirtualView||||
+N|31|0||AXVirtualView||||
+N|32|0||AXVirtualView||||
+N|33|1||ContentSettingImageView||||
+N|34|0||AXVirtualView||||
+N|35|0||AXVirtualView||||
+N|36|0||AXVirtualView||||
+N|37|0||AXVirtualView||||
+N|38|0||AXVirtualView||||
+N|39|0||AXVirtualView||||
+N|40|0||AXVirtualView||||
+N|41|0||AXVirtualView||||
+N|42|0||AXVirtualView||||
+N|43|0||AXVirtualView||||
+N|44|28||PageActionContainerView||||
+N|45|1||PageActionView||||
+N|46|0||AXVirtualView||||
+N|47|1||PageActionView||||
+N|48|0||AXVirtualView||||
+N|49|1||PageActionView||||
+N|50|0||AXVirtualView||||
+N|51|1||PageActionView||||
+N|52|0||AXVirtualView||||
+N|53|1||PageActionView||||
+N|54|0||AXVirtualView||||
+N|55|1||PageActionView||||
+N|56|0||AXVirtualView||||
+N|57|1||PageActionView||||
+N|58|0||AXVirtualView||||
+N|59|1||PageActionView||||
+N|60|0||AXVirtualView||||
+N|61|1||PageActionView||||
+N|62|0||AXVirtualView||||
+N|63|1||PageActionView||||
+N|64|0||AXVirtualView||||
+N|65|1||PageActionView||||
+N|66|0||AXVirtualView||||
+N|67|1||PageActionView||||
+N|68|0||AXVirtualView||||
+N|69|1||PageActionView||||
+N|70|0||AXVirtualView||||
+N|71|1||PageActionView||||
+N|72|0||AXVirtualView||||
+N|73|1||PageActionView||||
+N|74|0||AXVirtualView||||
+N|75|1||PageActionView||||
+N|76|0||AXVirtualView||||
+N|77|1||PageActionView||||
+N|78|0||AXVirtualView||||
+N|79|1||PageActionView||||
+N|80|0||AXVirtualView||||
+N|81|1||PageActionView||||
+N|82|0||AXVirtualView||||
+N|83|1||PageActionView||||
+N|84|0||AXVirtualView||||
+N|85|1||PageActionView||||
+N|86|0||AXVirtualView||||
+N|87|1||PageActionView||||
+N|88|0||AXVirtualView||||
+N|89|1||PageActionView||||
+N|90|0||AXVirtualView||||
+N|91|1||PageActionView||||
+N|92|0||AXVirtualView||||
+N|93|1||PageActionView||||
+N|94|0||AXVirtualView||||
+N|95|1||PageActionView||||
+N|96|0||AXVirtualView||||
+N|97|1||PageActionView||||
+N|98|0||AXVirtualView||||
+N|99|1||PageActionView|||Bookmark this tab|
+N|100|0||AXVirtualView||||
+N|101|0||ImageButton|||Clear input|
+N|102|0||Label||||
+N|103|2||ExtensionsToolbarDesktop||||
+N|104|0||ExtensionsToolbarButton|view_1006||Extensions|
+N|105|0||ToolbarButton|||Close side panel|
+N|106|0||ToolbarDivider||||
+N|107|2||PinnedToolbarActionsContainer||||
+N|108|0||PinnedActionToolbarButton|||Chrome Labs - pinned|Chrome Labs
+N|109|0||ToolbarDivider||||
+N|110|0||BatterySaverButton|||Energy Saver is on|
+N|111|0||PerformanceInterventionButton|||Performance issue alert|
+N|112|0||MediaToolbarButtonView|||Control your music, videos, and more|
+N|113|0||AvatarToolbarButton|view_1018||You|
+N|114|0||OverflowButton|||Hidden toolbar buttons|
+N|115|0||BrowserAppMenuButton|view_1007||Chromium|Customize and control Chromium
+N|116|7||BookmarkBarView|view_1025||Bookmarks|
+N|117|0||ShortcutButton|view_1028||Apps|Show apps
+N|118|0||BookmarkFolderButton|view_1027||Managed bookmarks|
+N|119|1||SavedTabGroupBar|||Saved Tab Groups|
+N|120|0||SavedTabGroupOverflowButton|||Tab groups|
+N|121|0||BookmarkBarView::ButtonSeparatorView|||Separator|
+N|122|0||BookmarkMenuButtonBase|||Menu containing hidden bookmarks|Hidden bookmarks
+N|123|0||BookmarkFolderButton|view_1026||All Bookmarks|
+N|124|0||BookmarkBarView::ButtonSeparatorView|||Separator|
+N|125|0||ContentsSeparator||||
+N|126|10||MultiContentsView||||
+N|127|0||MultiContentsBackgroundView||||
+N|128|14||ContentsContainerView||||
+N|129|1||WebView|view_1034|||
+N|130|0||NativeViewHost||||
+N|131|0||ScrimView||||
+N|132|0||View||||
+N|133|1|#document||||Parity Page|
+N|134|11|main|||main||
+N|135|1|h1||||Parity Heading|
+N|136|0|||||Parity Heading|
+N|137|1|p|||||
+N|138|0|||||First paragraph alpha bravo charlie.|
+N|139|2|p|||||
+N|140|1|label|||||
+N|141|0|||||Name|
+N|142|0|input||name||Name|
+N|143|3|p|||||
+N|144|1|label|||||
+N|145|0|||||Notes|
+N|146|0|||||\n|
+N|147|0|textarea||notes||Notes|
+N|148|2|p|||||
+N|149|1|label|||||
+N|150|0|||||Password|
+N|151|0|input||pw||Password|
+N|152|1|p|||||
+N|153|0|input||sub||Subscribe|
+N|154|1|p|||||
+N|155|0|button||det||Details|
+N|156|3|p|||||
+N|157|1|a||||Alpha|
+N|158|0|||||Alpha|
+N|159|0||||| |
+N|160|1|a||||Beta|
+N|161|0|||||Beta|
+N|162|3|table||||Fruit|
+N|163|1|caption|||||
+N|164|0|||||Fruit|
+N|165|2|tr|||||
+N|166|1|th||||Name|
+N|167|0|||||Name|
+N|168|1|th||||Count|
+N|169|0|||||Count|
+N|170|2|tr|||||
+N|171|1|td||||Apple|
+N|172|0|||||Apple|
+N|173|1|td||||3|
+N|174|0|||||3|
+N|175|1|h2||||Summary|
+N|176|0|||||Summary|
+N|177|1|p|||||
+N|178|0|||||Last paragraph delta echo foxtrot.|
+N|179|0||ContentsSeparator||||
+N|180|1||NewTabFooterWebView||||
+N|181|0||NativeViewHost||||
+N|182|0||DataProtectionOverlayView||||
+N|183|0||ReadAnythingImmersiveOverlayView|view_1036|||
+N|184|0||ScrimView||||
+N|185|0||NativeViewHost||||
+N|186|0||View||||
+N|187|2||MultiContentsViewMiniToolbar||||
+N|188|0||Label|||local or shared file|file://<repo>/tests/parity/fixtures/parity_page.html
+N|189|0||ImageButton|||Close this view|
+N|190|0||ContentsContainerOutline||||
+N|191|0||ContentsCaptureBorderView||||
+N|192|1||MultiContentsResizeArea||||
+N|193|0||MultiContentsResizeHandle|||Split View Resize Handle (draggable)|
+N|194|14||ContentsContainerView||||
+N|195|1||WebView|view_1034|||
+N|196|0||NativeViewHost||||
+N|197|0||ScrimView||||
+N|198|0||View||||
+N|199|1||ContentsWebView|view_1033|||
+N|200|0||NativeViewHost||||
+N|201|0||ContentsSeparator||||
+N|202|1||NewTabFooterWebView||||
+N|203|0||NativeViewHost||||
+N|204|0||DataProtectionOverlayView||||
+N|205|0||ReadAnythingImmersiveOverlayView|view_1036|||
+N|206|0||ScrimView||||
+N|207|0||NativeViewHost||||
+N|208|0||View||||
+N|209|2||MultiContentsViewMiniToolbar||||
+N|210|0||Label||||
+N|211|0||ImageButton|||Close this view|
+N|212|0||ContentsContainerOutline||||
+N|213|0||ContentsCaptureBorderView||||
+N|214|1||MultiContentsDropTargetView||||
+N|215|1||View||||
+N|216|0||Label|||Create split view|
+N|217|0||ContentsSeparator||||
+N|218|0||ContentsSeparator||||
+N|219|0||ContentsSeparator||||
+N|220|0||CustomFloatingCorner||||
+N|221|0||View|view_1035|||
+N|222|1||InfoBarContainerView|view_1039||Infobar Container|
+N|223|0||ContentShadow||||
+N|224|5||ShadowOverlayView||||
+N|225|0||CornerView||||
+N|226|0||CornerView||||
+N|227|0||CornerView||||
+N|228|0||CornerView||||
+N|229|0||ShadowFrameView||||
+N|230|2||SidePanel||||
+N|231|0||ContentParentView||||
+N|232|0||SidePanelResizeArea|||Side Panel Resize Handle (draggable)|
+N|233|4||HorizontalTabStripRegionViewOld||||
+N|234|1||TabStripComboButton||||
+N|235|0||TabStripFlatEdgeButton|||Tab search|
+N|236|2||TabStrip|view_21|||
+N|237|2||TabContainerImpl||||
+N|238|2||Tab|view_20||Parity Page - Memory usage - 22.8 MB|
+N|239|0||AlertIndicatorButton|||Mute tab|
+N|240|0||TabCloseButton|||Close|
+N|241|0||View||||
+N|242|0||TabStrip::TabDragContextImpl||||
+N|243|0||TabStripControlButton|||New Tab|New tab
+N|244|0||FrameGrabHandle||||
+N|245|4||VerticalTabStripRegionView||||
+N|246|2||VerticalTabStripTopContainer||||
+N|247|0||TopContainerButton|||Collapse tabs (Ctrl+Shift+L)|
+N|248|2||TabStripComboButton||||
+N|249|0||TabStripFlatEdgeButton|||Tab groups|
+N|250|0||TabStripFlatEdgeButton|||Tab search|
+N|251|3||FlexLayoutView||||
+N|252|0||FrameSeparator||||
+N|253|1||VerticalTabStripBottomContainer||||
+N|254|0||NewTabButton|||New tab|
+N|255|0||View||||
+N|256|0||ResizeArea|||Vertical Tab Strip Resize Handle (Draggable)|
+N|257|0||ShadowFrameView||||
+N|258|0||CustomFloatingCorner||||
+N|259|0||CustomFloatingCorner||||
+N|260|0||View||||
+N|261|0||ScrimView||||
+N|262|0||ScrimView||||
+N|263|0||TopContainerOverlayView||||

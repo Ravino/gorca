@@ -1,0 +1,144 @@
+   Compiling gorca-doc-source-atspi v0.1.1 (<repo>/crates/gorca-doc-source-atspi)
+    Finished `test` profile [unoptimized] target(s) in 4.81s
+     Running unittests src/lib.rs (/tmp/wab020-target/debug/deps/gorca_doc_source_atspi-bb4482ebbb7acd57)
+
+running 68 tests
+test events::tests::dirty_set_merges_and_ignores_focus ... ok
+test extras::tests::gecko_drops_the_list_marker_from_an_unnamed_item_only ... ok
+test events::tests::settle_deadline_is_capped_by_max_wait ... ok
+test extras::tests::gecko_read_only_is_a_focusable_entry_that_is_not_editable ... ok
+test events::tests::a_move_in_progress_may_wait_longer ... ok
+test extras::tests::only_controls_take_an_error_text ... ok
+test events::tests::system_suffix_and_null_children_are_normalised ... ok
+test factory::tests::the_web_engine_comes_from_the_connectors_row_not_from_the_name ... ok
+test fetch::tests::no_answer_is_decided_by_the_error_name_only ... ok
+test fetch::tests::absorb_keeps_error_targets_and_resolves_the_forks_keys ... ok
+test fetch::tests::rebuild_detects_capped_or_undescended_nodes ... ok
+test fetch::tests::rebuild_dfs_children ... ok
+test fetch::tests::path_table_interns_odd_paths_once ... ok
+test identity::tests::dom_id_beats_everything ... ok
+test fetch::tests::error_targets_map_to_their_fields_and_stay_bounded ... ok
+test identity::tests::different_role_is_not_matched ... ok
+test identity::tests::recreated_nodes_keep_their_logical_ids ... ok
+test identity::tests::duplicates_pair_in_sibling_order ... ok
+test identity::tests::firefox_move_matches_by_full_key_in_any_order ... ok
+test identity::tests::a_path_listed_twice_does_not_loop ... ok
+test identity::tests::edited_recreated_item_keeps_its_slot_between_anchors ... ok
+test identity::tests::resync_follows_content_when_objects_were_reused_for_other_items ... ok
+test identity::tests::resync_keeps_the_object_id_for_a_plain_edit ... ok
+test identity::tests::rewrite_in_place_moves_ids_with_content ... ok
+test identity::tests::resync_does_not_trust_ids_of_objects_that_existed_before ... ok
+test identity::tests::id_collisions_use_synthetic_ids ... ok
+test identity::tests::edited_item_keeps_its_place_via_role_tag_lcs ... ok
+test identity::tests::genuinely_new_and_removed_children ... ok
+test identity::tests::scrolled_window_does_not_hand_leaving_ids_to_entering_rows ... ok
+test identity::tests::stale_dom_id_is_ignored ... ok
+test norm::tests::a_node_read_by_name_is_normalised_with_unknown_vs_absent ... ok
+test norm::tests::interned_keys_map_back_to_toolkit_names ... ok
+test p2p::tests::rejects_foreign_addresses ... ok
+test privacy::tests::chromium_chrome_avatar_label_is_a_localized_fallback ... ok
+test p2p::tests::accepts_a_real_socket_under_the_runtime_dir ... ok
+test privacy::tests::chromium_private_avatar_is_detected_with_page_text_present ... ok
+test privacy::tests::firefox_title_fallback_needs_the_private_suffix_after_the_product ... ok
+test privacy::tests::firefox_private_chrome_markers_are_recognized_and_normal_chrome_is_not ... ok
+test privacy::tests::normal_chromium_page_mentioning_incognito_is_not_private ... ok
+test privacy::tests::normal_firefox_page_with_private_markers_is_not_private ... ok
+test roles::tests::click_candidates_are_generic_blocks_and_rows_only ... ok
+test privacy::tests::chromium_title_shape_is_locale_independent_and_does_not_match_page_parentheses ... ok
+test privacy::tests::firefox_private_chrome_marker_outside_page_is_detected ... ok
+test roles::tests::web_roles_map ... ok
+test roles::tests::only_a_block_that_is_not_certainly_plain_has_its_state_read_for_a_host ... ok
+test runs::tests::an_unchanged_run_is_not_resent_and_an_edit_is_in_place ... ok
+test runs::tests::deleting_all_text_removes_the_runs ... ok
+test roles::tests::stateful_set_is_small ... ok
+test runs::tests::empty_runs_are_omitted_and_ids_are_deterministic ... ok
+test runs::tests::blink_static_children_that_repeat_the_parent_text_are_dropped ... ok
+test runs::tests::hypertext_is_split_at_objects_and_interleaved_with_children ... ok
+test runs::tests::phantoms_are_stripped_and_mismatched_counts_pair_by_position ... ok
+test runs::tests::reset_forgets_everything ... ok
+test source::audit_12bc::a_navigation_reset_does_not_repeat_the_old_url ... ok
+test runs::tests::a_static_child_alone_keeps_its_text_when_the_parent_has_none ... ok
+test source::selection_tests::gecko_names_the_last_child_and_leaves_out_a_space_before_one ... ok
+test wire::tests::path_keys ... ok
+test norm::tests::the_selector_picks_the_engine_tables_from_data ... ok
+test wire::tests::get_tree_roundtrip ... ok
+test wire::tests::state_and_role_parse ... ok
+test wire::tests::truncated_and_hostile_input_is_an_error_not_a_panic ... ok
+test wire::tests::skip_handles_nested_types ... ok
+test wire::tests::relations_are_bounded_in_count_and_targets ... ok
+test wire::tests::a_huge_name_and_description_are_clipped ... ok
+test source::privacy_settle_tests::a_late_positive_privacy_answer_is_kept_after_the_initial_wait ... ok
+test identity::tests::a_hundred_thousand_deep_fresh_subtree_is_cut_without_recursion ... ok
+test identity::tests::a_deep_rebind_is_iterative_and_capped_too ... ok
+test identity::tests::the_node_budget_stops_growth ... ok
+
+test result: ok. 68 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
+     Running tests/fake_peer.rs (/tmp/wab020-target/debug/deps/fake_peer-286e362acdf18513)
+
+running 56 tests
+test a_probe_reads_the_action_of_a_lazy_paragraph_and_pushes_it_before_it_answers ... ok
+test a_click_on_a_live_node_does_one_action_on_that_object ... ok
+test a_click_on_an_object_that_no_longer_says_what_was_spoken_is_refused ... ok
+test a_defunct_document_root_detaches_the_source ... ok
+test a_click_is_made_only_on_an_object_with_a_usable_action ... ok
+test a_click_on_a_replaced_node_follows_its_identity_to_the_live_object ... ok
+test a_wanted_url_is_read_beside_the_block_and_follows_as_a_hint ... ok
+test browse_build_splits_hypertext_into_runs_and_ends_with_settled ... ok
+test a_click_never_lands_on_another_element_when_the_node_is_gone ... ok
+test chromium_chrome_incognito_label_emits_a_private_hint ... ok
+test chromium_localized_private_title_emits_a_private_hint ... ok
+test chromium_normal_window_with_incognito_page_content_and_tab_emits_no_private_hint ... ok
+test chromium_normal_window_with_page_parentheses_emits_no_private_hint ... ok
+test firefox_normal_window_emits_no_private_hint ... ok
+test block_fetch_builds_the_tree_with_roles_states_and_attributes ... ok
+test firefox_private_window_markers_emit_a_private_window_hint_before_content ... ok
+test duplicate_names_are_ambiguous_so_the_click_is_refused_not_shifted ... ok
+test a_heavy_subtree_is_expanded_by_the_next_fetch_so_no_get_tree_covers_it_whole ... ok
+test frontier_split_equals_whole_fetch ... ok
+test a_hung_window_frame_does_not_hold_the_first_content ... ok
+test event_storm_beyond_the_threshold_resyncs_the_document ... ok
+test initial_build_then_children_changed_adds_and_removes ... ok
+test a_guessed_repair_is_answered_by_the_cheap_look_when_nothing_changed ... ok
+test name_edits_keep_ids_but_a_permutation_in_place_moves_them ... ok
+test probe_r2_a_tabindex_block_inside_an_author_textbox_host_keeps_its_role ... ok
+test a_dormant_source_marks_only_and_a_wake_rebuilds_with_ids_kept ... ok
+test a_fast_privacy_probe_error_is_unknown_and_schedules_a_retry ... ok
+test progressive_build_delivers_the_top_of_the_page_first ... ok
+test recreated_items_keep_their_logical_id_in_any_order ... ok
+test revalidate_on_read_finds_a_silent_reorder ... ok
+test growth_without_events_stays_invisible_until_a_repair_finds_it ... ok
+test probe_r3_a_probe_answers_within_its_deadline_even_when_owner_text_hangs ... ok
+test text_tier_is_optional_and_states_can_be_skipped ... ok
+test the_default_action_of_the_candidate_roles_is_read_and_only_theirs ... ok
+test a_slow_url_never_delays_the_first_block_and_arrives_as_a_later_hint ... ok
+test the_parent_walk_finds_the_topmost_document_and_a_search_finds_any ... ok
+test window_document_follows_embeds_to_the_selected_tab ... ok
+test window_document_leaves_the_browsers_own_interface_alone ... ok
+test window_document_refuses_a_second_window_of_the_same_title ... ok
+test routed_core_events_refresh_the_document_and_settle ... ok
+test the_optional_pass_is_conditional_and_an_unfinished_read_is_unknown_not_none ... ok
+test window_document_refuses_two_showing_documents_without_embeds ... ok
+test without_a_url_consumer_the_url_is_never_asked_for_and_the_first_block_is_not_delayed ... ok
+test window_document_without_embeds_takes_the_single_showing_document ... ok
+test without_dom_ids_the_name_tag_rung_still_matches_moves ... ok
+test frame_wake::frame_wake_does_nothing_when_no_node_is_in_view ... ok
+test text_requests_are_served_while_a_repair_fetches ... ok
+test an_unfinished_action_read_is_retried_until_the_page_answers ... ok
+test a_hung_retry_never_delays_a_real_update ... ok
+test a_hung_node_cannot_stall_the_fetch_past_its_deadline ... ok
+test incremental_updates_are_applied_while_a_repair_runs_and_survive_it ... ok
+test frame_wake::frame_wake_never_overrides_a_scroll_the_user_made_meanwhile ... ok
+test frame_wake::frame_wake_restores_the_exact_scroll_offset_on_a_text_only_page ... ok
+test frame_wake::frame_wake_stops_with_the_source ... ok
+test probe_r2_a_never_answering_action_read_is_retried_a_bounded_number_of_times ... ok
+test probe_r2_unread_re_marks_never_trigger_a_full_resync ... ok
+
+test result: ok. 56 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.31s
+
+   Doc-tests gorca_doc_source_atspi
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

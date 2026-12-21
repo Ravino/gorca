@@ -200,6 +200,16 @@ struct AppPlugins {
     open: Option<(PluginBridge, PluginSources)>,
 }
 
+/// One fused engine node: its model key, the engine parent link (once the parent fused) and the
+/// snapshot parent key the source reported. The snapshot parent is kept even while the parent
+/// is unfused, so X-10 private-window ancestry can be walked through fused descendants.
+#[derive(Clone, Copy)]
+struct FusedNode {
+    key: NodeKey,
+    parent: Option<NodeIdx>,
+    snap_parent: Option<NodeKey>,
+}
+
 /// The engine's structure as the plugin snapshot reads it (S0 structure only, PF-2).
 struct IvmTree<'a>(&'a Ivm<QuirkSet, NoPatches>);
 
@@ -234,8 +244,9 @@ pub(super) struct FuseWriter {
     ivm: Ivm<QuirkSet, NoPatches>,
     tables: Option<SemTables>,
     index: HashMap<NodeKey, NodeIdx>,
-    /// Dense, indexed by `NodeIdx`: the key and the parent of every live engine node.
-    nodes: Vec<Option<(NodeKey, Option<NodeIdx>)>>,
+    /// Dense, indexed by `NodeIdx`: the key, engine parent and snapshot parent of every live
+    /// engine node.
+    nodes: Vec<Option<FusedNode>>,
     free: Vec<u32>,
     queue: VecDeque<Queued>,
     awaiting: VecDeque<Awaiting>,
@@ -272,8 +283,10 @@ pub(super) struct FuseWriter {
     /// ADR-0002 X-10: private/incognito browser window frames (NodeKeys) whose whole subtree
     /// is secret, sticky across resets and future snapshots.
     private_windows: HashSet<NodeKey>,
-    /// A private window was added or new nodes were applied: re-run the subtree marking.
+    /// A private window was marked (or the engine rebuilt): rescans the known subtrees.
     private_dirty: bool,
+    /// Private nodes whose existing children appeared before the mark: mark these subtrees.
+    private_dirty_roots: Vec<NodeIdx>,
     /// The application is the verified Shell (its `Appeared` identity said so).
     shell_prompt: bool,
     /// `shell_prompt` changed: re-run X-6 detection over the existing tree on the next step.
@@ -296,7 +309,7 @@ const STANDALONE_APP: AppId = AppId {
 /// The app writer's node-index view for fact admission (`FactNodeIndex` over its dense table).
 struct AppNodeIndex<'a> {
     index: &'a HashMap<NodeKey, NodeIdx>,
-    nodes: &'a [Option<(NodeKey, Option<NodeIdx>)>],
+    nodes: &'a [Option<FusedNode>],
     sensitive: bool,
 }
 
@@ -305,7 +318,7 @@ impl FactNodeIndex for AppNodeIndex<'_> {
         self.nodes
             .get(idx.0 as usize)
             .and_then(Option::as_ref)
-            .map(|(key, _)| *key)
+            .map(|node| node.key)
     }
 
     fn idx_of(&self, key: NodeKey) -> Option<NodeIdx> {
@@ -390,6 +403,7 @@ impl FuseWriter {
             prompt_windows: HashSet::new(),
             private_windows: HashSet::new(),
             private_dirty: false,
+            private_dirty_roots: Vec::new(),
             shell_prompt: false,
             prompt_recheck: false,
             last_seq: 0,
@@ -606,6 +620,7 @@ impl FuseWriter {
         self.prompt_dialogs.clear();
         self.prompt_windows.clear();
         self.private_dirty = !self.private_windows.is_empty();
+        self.private_dirty_roots.clear();
         self.focus_dirty = self.focus.is_some();
     }
 
@@ -680,9 +695,10 @@ impl FuseWriter {
         self.prompt_windows.remove(&idx);
         let i = idx.0 as usize;
         if let Some(slot) = self.nodes.get_mut(i)
-            && let Some((key, _)) = slot.take()
+            && let Some(node) = slot.take()
         {
-            self.index.remove(&key);
+            self.index.remove(&node.key);
+            self.private_dirty_roots.retain(|&r| r != idx);
             self.free.push(idx.0);
             if let Some(b) = self.reg_bytes.get_mut(i) {
                 self.engine_bytes = self.engine_bytes.saturating_sub(*b as usize);
@@ -767,6 +783,7 @@ impl FuseWriter {
             || self.inval_sweep.is_some()
             || self.prompt_recheck
             || self.private_dirty
+            || !self.private_dirty_roots.is_empty()
             || self.fact_pending()
     }
 
@@ -778,6 +795,7 @@ impl FuseWriter {
             + self.inval_sweep.as_ref().map_or(0, |(_, n)| n.len())
             + usize::from(self.prompt_recheck)
             + usize::from(self.private_dirty)
+            + self.private_dirty_roots.len()
             + usize::from(self.fact_pending())
     }
 
@@ -797,8 +815,17 @@ impl FuseWriter {
         self.ivm.entry_view(*self.index.get(&key)?)
     }
 
-    fn alloc(&mut self, key: NodeKey, parent: Option<NodeIdx>) -> Option<NodeIdx> {
+    fn alloc(
+        &mut self,
+        key: NodeKey,
+        parent: Option<NodeIdx>,
+        snap_parent: Option<NodeKey>,
+    ) -> Option<NodeIdx> {
         if let Some(&i) = self.index.get(&key) {
+            // Re-fused node: keep the snapshot parent current for the X-10 ancestry walk.
+            if let Some(node) = self.nodes.get_mut(i.0 as usize).and_then(Option::as_mut) {
+                node.snap_parent = snap_parent;
+            }
             return Some(i);
         }
         let n = match self.free.pop() {
@@ -811,7 +838,11 @@ impl FuseWriter {
         if self.nodes.len() <= slot {
             self.nodes.resize(slot + 1, None);
         }
-        self.nodes[slot] = Some((key, parent));
+        self.nodes[slot] = Some(FusedNode {
+            key,
+            parent,
+            snap_parent,
+        });
         self.index.insert(key, idx);
         self.adopt_orphans(key, idx);
         Some(idx)
@@ -825,9 +856,9 @@ impl FuseWriter {
             return;
         }
         if self.ivm.reparent(child, Some(parent)).is_ok()
-            && let Some(Some((_, p))) = self.nodes.get_mut(child.0 as usize)
+            && let Some(Some(node)) = self.nodes.get_mut(child.0 as usize)
         {
-            *p = Some(parent);
+            node.parent = Some(parent);
             if let Some(b) = self.bridge() {
                 b.touch(parent.0);
             }
@@ -866,8 +897,9 @@ impl FuseWriter {
             return;
         };
         let key = q.snap.key();
-        let parent = q.snap.parent().and_then(|p| self.index.get(&p).copied());
-        let private_node = self.in_private_window(key, parent, q.snap.parent());
+        let snap_parent = q.snap.parent();
+        let parent = snap_parent.and_then(|p| self.index.get(&p).copied());
+        let private_node = self.in_private_window(key, snap_parent);
         let rec = if (self.force_secret || private_node)
             && !rec0.sem.flags.contains(gorca_model::sem::SemFlags::SECRET)
         {
@@ -875,7 +907,7 @@ impl FuseWriter {
         } else {
             Arc::clone(&rec0)
         };
-        let Some(idx) = self.alloc(key, parent) else {
+        let Some(idx) = self.alloc(key, parent, snap_parent) else {
             return;
         };
         self.last_seq = self.last_seq.max(q.seq);
@@ -923,15 +955,18 @@ impl FuseWriter {
         // Existing children whose snapshots arrived before this ancestor became private still
         // need the subtree mark. Nodes that arrive under an already-private ancestor are marked
         // here directly, so a streaming private page does not re-scan its whole subtree per step.
-        if private_node
-            && !self.private_windows.is_empty()
-            && self.ivm.children(idx).iter().any(|&c| {
+        // A private window frame that fuses late always re-walks its existing subtree, even when
+        // its direct children are already secret (a deeper descendant may still be unmarked).
+        if private_node && !self.ivm.children(idx).is_empty() {
+            let is_root = self.private_windows.contains(&key);
+            let has_visible_child = self.ivm.children(idx).iter().any(|&c| {
                 self.ivm
                     .entry_or_provisional(c)
                     .is_none_or(|e| !e.sem.flags.contains(gorca_model::sem::SemFlags::SECRET))
-            })
-        {
-            self.private_dirty = true;
+            });
+            if (is_root || has_visible_child) && !self.private_dirty_roots.contains(&idx) {
+                self.private_dirty_roots.push(idx);
+            }
         }
         inputs.push(Input::Life {
             node: idx,
@@ -1003,60 +1038,81 @@ impl FuseWriter {
         }
     }
 
-    /// Is `key` the private window frame itself or inside one? Walks the engine parent chain
-    /// (and the snapshot's parent key for a node whose parent has not been fused yet).
-    fn in_private_window(
-        &self,
-        key: NodeKey,
-        parent: Option<NodeIdx>,
-        snap_parent: Option<NodeKey>,
-    ) -> bool {
+    /// Is `key` the private window frame itself or inside one? Walks the stored snapshot-parent
+    /// keys through fused nodes, so ancestry is known even when an intermediate parent has not
+    /// fused yet (an unfused ancestor simply ends the walk; the descendant is re-marked when the
+    /// ancestor fuses). Bounded by the engine's maximum depth.
+    fn in_private_window(&self, key: NodeKey, snap_parent: Option<NodeKey>) -> bool {
         if self.private_windows.is_empty() {
             return false;
         }
-        if self.private_windows.contains(&key)
-            || snap_parent.is_some_and(|p| self.private_windows.contains(&p))
-        {
+        if self.private_windows.contains(&key) {
             return true;
         }
         let max_hops =
             usize::try_from(gorca_doc_source_api::limits::MAX_DEPTH).unwrap_or(usize::MAX);
-        let mut cur = parent;
+        let mut cur = snap_parent;
         for _ in 0..max_hops {
-            let Some(i) = cur else { break };
-            let Some(Some((k, p))) = self.nodes.get(i.0 as usize) else {
-                break;
-            };
-            if self.private_windows.contains(k) {
+            let Some(k) = cur else { break };
+            if self.private_windows.contains(&k) {
                 return true;
             }
-            cur = *p;
+            let Some(&idx) = self.index.get(&k) else {
+                break;
+            };
+            let Some(node) = self.nodes.get(idx.0 as usize).and_then(Option::as_ref) else {
+                break;
+            };
+            cur = node.snap_parent;
         }
         false
     }
 
     /// X-10: mark every node of every private window frame subtree SECRET in the engine and mask
     /// plugin rows before the plugins run in this step. Future snapshots are marked in
-    /// [`Self::apply_one`] by their ancestry; this catches existing nodes and late parents.
+    /// [`Self::apply_one`] by their stored snapshot ancestry; this catches existing nodes, late
+    /// marks whose frame is not fused, and subtrees whose children preceded their private
+    /// ancestor.
     fn enforce_private(&mut self) {
-        if !self.private_dirty {
+        if !self.private_dirty && self.private_dirty_roots.is_empty() {
             return;
         }
-        self.private_dirty = false;
+        let full = std::mem::take(&mut self.private_dirty);
+        let dirty_roots = std::mem::take(&mut self.private_dirty_roots);
         if self.force_secret || self.private_windows.is_empty() {
             return;
         }
-        let roots: Vec<NodeKey> = self.private_windows.iter().copied().collect();
+        let mut seeds: Vec<NodeIdx> = Vec::new();
+        if full {
+            for root_key in &self.private_windows {
+                if let Some(&root) = self.index.get(root_key)
+                    && self.ivm.contains(root)
+                {
+                    seeds.push(root);
+                }
+            }
+            // The private frame may never fuse (only the doc hint identified it): any fused node
+            // whose stored snapshot ancestry reaches a private root is still part of the
+            // subtree, even when its engine link was dropped or it is not under a fused root.
+            for i in 0..self.nodes.len() {
+                let Some(node) = self.nodes[i].as_ref() else {
+                    continue;
+                };
+                if self.in_private_window(node.key, node.snap_parent)
+                    && let Ok(idx) = u32::try_from(i)
+                {
+                    seeds.push(NodeIdx(idx));
+                }
+            }
+        }
+        seeds.extend(dirty_roots);
         let mut inputs: Vec<Input> = Vec::new();
         let mut seen: HashSet<NodeIdx> = HashSet::new();
-        for root_key in roots {
-            let Some(&root) = self.index.get(&root_key) else {
-                continue;
-            };
-            if !self.ivm.contains(root) {
+        for seed in seeds {
+            if !self.ivm.contains(seed) {
                 continue;
             }
-            let mut stack = vec![root];
+            let mut stack = vec![seed];
             while let Some(n) = stack.pop() {
                 if !seen.insert(n) || !self.ivm.contains(n) {
                     continue;
@@ -1185,7 +1241,7 @@ impl FuseWriter {
                 .nodes
                 .get(i.0 as usize)
                 .and_then(Option::as_ref)
-                .and_then(|(_, p)| *p);
+                .and_then(|n| n.parent);
         }
         self.ivm.set_focus_chain(&chain);
         chain
@@ -1268,10 +1324,10 @@ impl FuseWriter {
     /// its first entry is [`Self::attach`]'s.)
     fn refresh(&mut self, mirror: &mut MirrorWriter, published: &[NodeIdx]) {
         for &idx in published {
-            let Some(Some((key, _))) = self.nodes.get(idx.0 as usize) else {
+            let Some(Some(node)) = self.nodes.get(idx.0 as usize) else {
                 continue;
             };
-            let key = *key;
+            let key = node.key;
             let Some(entry) = self.ivm.entry_view(idx) else {
                 continue;
             };
@@ -1689,6 +1745,153 @@ mod tests {
         w.enqueue(&nodes, 1);
         run(&mut w, &mut mirror);
         for n in [10, 11, 12] {
+            let e = w.entry_of(key(n)).expect("fused entry");
+            assert!(
+                e.sem.flags.contains(gorca_model::sem::SemFlags::SECRET),
+                "child-first private node {n} must be SECRET"
+            );
+        }
+    }
+
+    /// B20-M3 regression (reviewer probe P3a): the private frame hint arrives before any snapshot
+    /// of the frame itself; a grandchild under a direct child must still be SECRET.
+    #[test]
+    fn x10_private_mark_before_frame_fused_marks_grandchild() {
+        let (mut mirror, _read) = gorca_mirror::mirror();
+        let mut w = FuseWriter::with_app(key(1).app, None);
+        let app = vec![snap(1, None, SemRole::Application, "Browser", None)];
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(app.clone()),
+            ApplyOrigin::Reply { issued_at: 1 },
+        );
+        w.enqueue(&app, 1);
+        run(&mut w, &mut mirror);
+        w.mark_private_window(key(10));
+        run(&mut w, &mut mirror);
+        let later = vec![
+            snap(11, Some(10), SemRole::Button, "Private chrome", None),
+            snap(12, Some(11), SemRole::StaticText, "Private page text", None),
+            snap(
+                13,
+                Some(12),
+                SemRole::StaticText,
+                "Deeper private text",
+                None,
+            ),
+        ];
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(later.clone()),
+            ApplyOrigin::Reply { issued_at: 2 },
+        );
+        w.enqueue(&later, 2);
+        run(&mut w, &mut mirror);
+        for n in [11, 12, 13] {
+            let e = w.entry_of(key(n)).expect("fused entry");
+            assert!(
+                e.sem.flags.contains(gorca_model::sem::SemFlags::SECRET),
+                "descendant {n} under the unfused private frame must be SECRET"
+            );
+        }
+    }
+
+    /// B20-M3 regression (reviewer probe P3b): descendants fused while the private frame was
+    /// unfused stay SECRET when the frame snapshot finally fuses.
+    #[test]
+    fn x10_late_private_frame_snapshot_marks_descendants() {
+        let (mut mirror, _read) = gorca_mirror::mirror();
+        let mut w = FuseWriter::with_app(key(1).app, None);
+        let app = vec![snap(1, None, SemRole::Application, "Browser", None)];
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(app.clone()),
+            ApplyOrigin::Reply { issued_at: 1 },
+        );
+        w.enqueue(&app, 1);
+        run(&mut w, &mut mirror);
+        w.mark_private_window(key(10));
+        run(&mut w, &mut mirror);
+        let later = vec![
+            snap(11, Some(10), SemRole::Button, "Private chrome", None),
+            snap(12, Some(11), SemRole::StaticText, "Private page text", None),
+        ];
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(later.clone()),
+            ApplyOrigin::Reply { issued_at: 2 },
+        );
+        w.enqueue(&later, 2);
+        run(&mut w, &mut mirror);
+        let frame = vec![snap(10, Some(1), SemRole::Window, "Private Window", None)];
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(frame.clone()),
+            ApplyOrigin::Reply { issued_at: 3 },
+        );
+        w.enqueue(&frame, 3);
+        run(&mut w, &mut mirror);
+        for n in [10, 11, 12] {
+            let e = w.entry_of(key(n)).expect("fused entry");
+            assert!(
+                e.sem.flags.contains(gorca_model::sem::SemFlags::SECRET),
+                "node {n} must stay SECRET after the private frame fuses"
+            );
+        }
+    }
+
+    /// A private frame that is never fused still marks descendants already fused by their
+    /// snapshot ancestry, and leaves a sibling normal window visible.
+    #[test]
+    fn x10_private_mark_without_frame_snapshot_marks_existing_descendants() {
+        let (mut mirror, _read) = gorca_mirror::mirror();
+        let mut w = FuseWriter::with_app(key(1).app, None);
+        let nodes = vec![
+            snap(1, None, SemRole::Application, "Browser", None),
+            snap(11, Some(10), SemRole::Button, "Private chrome", None),
+            snap(12, Some(11), SemRole::StaticText, "Private page text", None),
+            snap(20, Some(1), SemRole::Window, "Normal Window", None),
+            snap(21, Some(20), SemRole::Button, "Normal chrome", None),
+        ];
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(nodes.clone()),
+            ApplyOrigin::Reply { issued_at: 1 },
+        );
+        w.enqueue(&nodes, 1);
+        run(&mut w, &mut mirror);
+        // The frame snapshot 10 is never fused: only the doc hint names it.
+        w.mark_private_window(key(10));
+        run(&mut w, &mut mirror);
+        for n in [11, 12] {
+            let e = w.entry_of(key(n)).expect("fused entry");
+            assert!(
+                e.sem.flags.contains(gorca_model::sem::SemFlags::SECRET),
+                "node {n} under an unfused private frame must be SECRET"
+            );
+        }
+        for n in [20, 21] {
+            let e = w.entry_of(key(n)).expect("fused entry");
+            assert!(
+                !e.sem.flags.contains(gorca_model::sem::SemFlags::SECRET),
+                "normal window node {n} must stay visible"
+            );
+        }
+    }
+
+    /// A child-first chain whose private frame never fuses still gets the whole chain marked
+    /// when the node directly under the frame adopts its already-fused descendants.
+    #[test]
+    fn x10_private_mark_child_first_under_unfused_frame_marks_descendants() {
+        let (mut mirror, _read) = gorca_mirror::mirror();
+        let mut w = FuseWriter::with_app(key(1).app, None);
+        w.mark_private_window(key(10));
+        let nodes = vec![
+            snap(13, Some(12), SemRole::StaticText, "deep", None),
+            snap(12, Some(11), SemRole::StaticText, "middle", None),
+            snap(11, Some(10), SemRole::Button, "near", None),
+        ];
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(nodes.clone()),
+            ApplyOrigin::Reply { issued_at: 1 },
+        );
+        w.enqueue(&nodes, 1);
+        run(&mut w, &mut mirror);
+        for n in [11, 12, 13] {
             let e = w.entry_of(key(n)).expect("fused entry");
             assert!(
                 e.sem.flags.contains(gorca_model::sem::SemFlags::SECRET),

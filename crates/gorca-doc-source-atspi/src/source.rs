@@ -923,17 +923,34 @@ impl AtspiDocSource {
         ctx: &DocSourceCtx,
         job: &mut Option<PrivacyJob>,
     ) {
-        let outcome = match job.as_mut() {
-            Some(h) => Some(tokio::time::timeout(PRIVACY_WAIT, &mut *h).await),
-            None => None,
+        let Some(h) = job.as_mut() else {
+            return;
         };
-        if let Some(res) = outcome {
+        if let Ok(res) = tokio::time::timeout(PRIVACY_WAIT, &mut *h).await {
             *job = None;
             let d = match res {
-                Ok(Ok(d)) => d,
-                Ok(Err(_)) | Err(_) => Detection::Unknown,
+                Ok(d) => d,
+                Err(_) => Detection::Unknown,
             };
             Self::on_privacy_result(live, ctx, d);
+        }
+        // Otherwise the probe is still running after the head start: keep the handle so the main
+        // loop awaits it and a late positive answer still marks the document and window secret.
+    }
+
+    /// Start a fresh probe after a navigation if one is wanted and none is running. The flag is
+    /// only consumed when the probe actually starts, so a navigation during an in-flight probe
+    /// (or an exhausted retry budget) is not lost (B20-S1/B20-N3).
+    fn refetch_privacy_if_ready(&self, live: &mut Live, privacy_job: &mut Option<PrivacyJob>) {
+        if live.private.is_some() {
+            live.privacy_refetch = false;
+            return;
+        }
+        if live.privacy_refetch && privacy_job.is_none() {
+            live.privacy_refetch = false;
+            live.privacy_attempts = 0;
+            live.privacy_retry_at = None;
+            *privacy_job = self.start_privacy_job();
         }
     }
 
@@ -1165,6 +1182,7 @@ impl AtspiDocSource {
                     privacy_job = None;
                     let d = pr.unwrap_or(Detection::Unknown);
                     Self::on_privacy_result(&mut live, &ctx, d);
+                    self.refetch_privacy_if_ready(&mut live, &mut privacy_job);
                 }
                 () = async {
                     match live.privacy_retry_at {
@@ -1196,12 +1214,7 @@ impl AtspiDocSource {
                         }
                         url_job = self.start_url_job();
                     }
-                    if std::mem::take(&mut live.privacy_refetch)
-                        && privacy_job.is_none()
-                        && live.private.is_none()
-                    {
-                        privacy_job = self.start_privacy_job();
-                    }
+                    self.refetch_privacy_if_ready(&mut live, &mut privacy_job);
                     if live.root_errors >= ROOT_ERROR_LIMIT {
                         return Err(SourceError::Detached);
                     }
@@ -3202,6 +3215,119 @@ mod audit_12bc {
         assert!(
             urls.is_empty(),
             "the old document's URL was reported for the new one: {urls:?}"
+        );
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod privacy_settle_tests {
+    use super::*;
+    use gorca_rt::CancellationToken;
+
+    fn live_for_test() -> Live {
+        Live {
+            extents_task: None,
+            ident: IdentityMap::new(false),
+            paths: PathTable::default(),
+            dirty: DirtySet::default(),
+            batch: 0,
+            root_errors: 0,
+            root_key: None,
+            out: Pusher {
+                runs: None,
+                batch: 0,
+                url: None,
+                nav: None,
+            },
+            locals: HashMap::new(),
+            activity: Activity::Awake,
+            wake: wake::WakePlan::default(),
+            resync_wanted: false,
+            url_refetch: false,
+            heavy: std::collections::HashSet::new(),
+            flight_active: false,
+            touched: std::collections::HashSet::new(),
+            touched_overflow: false,
+            unread: HashMap::new(),
+            retry_task: None,
+            private: None,
+            privacy_refetch: false,
+            privacy_retry_at: None,
+            privacy_attempts: 0,
+        }
+    }
+
+    fn ctx_for_test() -> (DocSourceCtx, gorca_doc_source_api::DeltaReceiver) {
+        let (sink, rx) = gorca_doc_source_api::delta_channel(16);
+        let (_req_tx, requests) = mpsc::channel(4);
+        let (_ev_tx, events) = mpsc::channel(4);
+        let (join, _j) = gorca_doc_source_api::join_channel(4);
+        (
+            DocSourceCtx {
+                doc: gorca_model::DocId(1),
+                app: gorca_model::AppId {
+                    connector: gorca_model::ConnectorId(1),
+                    serial: 7,
+                },
+                sink,
+                requests,
+                events,
+                join,
+                shutdown: CancellationToken::new(),
+                clock: gorca_rt::Clock::System,
+            },
+            rx,
+        )
+    }
+
+    /// B20-S1: a probe that outlives the first-content head start must not be detached; its
+    /// late positive result still marks the document and emits `DocHint::PrivateWindow`.
+    #[tokio::test]
+    async fn a_late_positive_privacy_answer_is_kept_after_the_initial_wait() {
+        let mut live = live_for_test();
+        let (ctx, mut rx) = ctx_for_test();
+        let path = "/org/a11y/atspi/accessible/4".to_owned();
+        let expected_window = NodeKey {
+            app: ctx.app,
+            local: gorca_dbus::drain::local_id(&path),
+        };
+        let p = path.clone();
+        let delay = PRIVACY_WAIT + Duration::from_millis(50);
+        let mut job: Option<PrivacyJob> = Some(tokio::spawn(async move {
+            tokio::time::sleep(delay).await;
+            Detection::Private(privacy::PrivateWindow {
+                path: p,
+                mark: privacy::PrivateMark::ChromiumTitle,
+            })
+        }));
+        let t0 = Instant::now();
+        AtspiDocSource::settle_privacy_initial(&mut live, &ctx, &mut job).await;
+        assert!(
+            job.is_some(),
+            "the still-running probe handle must be kept, not detached"
+        );
+        assert!(
+            live.private.is_none(),
+            "no verdict before the probe finishes"
+        );
+        assert!(
+            rx.deltas.try_recv().is_err(),
+            "no private hint before the probe answers"
+        );
+        assert!(
+            t0.elapsed() >= PRIVACY_WAIT,
+            "the build waited the bounded head start"
+        );
+
+        // The main loop awaits the kept handle and applies its late positive result.
+        let d = job.take().unwrap().await.unwrap();
+        AtspiDocSource::on_privacy_result(&mut live, &ctx, d);
+        assert_eq!(live.private, Some(expected_window));
+        let delta = rx.deltas.try_recv().unwrap();
+        assert!(
+            matches!(delta, DocDelta::Hint(DocHint::PrivateWindow { window }) if window == expected_window),
+            "a late positive answer emits the private-window hint: {delta:?}"
         );
     }
 }

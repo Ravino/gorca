@@ -1,0 +1,146 @@
+WIN firefox 'Parity Page — Mozilla Firefox' nodes 145 ms=5.4
+N|0|29|body||||Parity Page — Mozilla Firefox|
+N|1|0|menupopup||tabContextMenu|||
+N|2|0|menupopup||open-tab-group-context-menu|||
+N|3|0|menupopup||saved-tab-group-context-menu|||
+N|4|0|menupopup||backForwardMenu|||
+N|5|0|menupopup||new-tab-button-popup|||
+N|6|0|menupopup||sidebar-context-menu|||
+N|7|0|menupopup||sidebar-history-menu|||
+N|8|0|menupopup||sidebar-history-context-menu|||
+N|9|0|menupopup||sidebar-synced-tabs-context-menu|||
+N|10|0|menupopup||sidebar-bookmarks-context-menu|||
+N|11|0|menupopup||split-view-menu|||
+N|12|0|menupopup||toolbar-context-menu|||
+N|13|0|menupopup||blockedPopupOptions|||
+N|14|0|menupopup||contentAreaContextMenu|||
+N|15|0|menupopup||pictureInPictureToggleContextMenu|||
+N|16|0|menupopup||placesContext|||
+N|17|0|menupopup||pageActionContextMenu|||
+N|18|0|menupopup||userContext-indicator-menu|||
+N|19|0|menupopup||SyncedTabsSidebarContext|||
+N|20|0|menupopup|textbox-contextmenu|SyncedTabsSidebarTabsFilterContext|||
+N|21|0|menupopup||unified-extensions-context-menu|||
+N|22|0|menupopup||full-page-translations-panel-settings-menupopup|||
+N|23|0|menupopup||select-translations-panel-settings-menupopup|||
+N|24|2|toolbar|browser-toolbar chromeclass-menubar browser-titlebar customization-target|toolbar-menubar||Menu Bar|
+N|25|7|menubar||main-menubar||Application|
+N|26|0|menu||file-menu||File|
+N|27|0|menu||edit-menu||Edit|
+N|28|0|menu||view-menu||View|
+N|29|0|menu||history-menu||History|
+N|30|0|menu||bookmarksMenu||Bookmarks|
+N|31|0|menu||tools-menu||Tools|
+N|32|0|menu||helpMenu||Help|
+N|33|0|toolbarbutton|titlebar-button titlebar-close|||Close|
+N|34|4|toolbar|browser-toolbar browser-titlebar|TabsToolbar||Browser tabs|
+N|35|0|toolbarbutton|toolbarbutton-1 chromeclass-toolbar-additional|firefox-view-button|button|Firefox View|View recent browsing across windows and devices
+N|36|3|tabs||tabbrowser-tabs|||
+N|37|0|sidebar-pins-promo||drag-to-pin-promo-card|||
+N|38|1|tab|tabbrowser-tab|||Parity Page|
+N|39|0|image|tab-close-button close-icon||button|Close tab|
+N|40|1|toolbarbutton|toolbarbutton-1|tabs-newtab-button||Open a new tab (Ctrl+T)|
+N|41|0|menupopup|new-tab-popup|||New Tab|
+N|42|0|toolbarbutton|toolbarbutton-1 chromeclass-toolbar-additional tabs-alltabs-button|alltabs-button||List all tabs|
+N|43|0|toolbarbutton|titlebar-button titlebar-close|||Close|
+N|44|10|toolbar|browser-toolbar chromeclass-location|nav-bar||Navigation|
+N|45|1|toolbarbutton|toolbarbutton-1 chromeclass-toolbar-additional|back-button||Back|
+N|46|0|menupopup||||Back|
+N|47|1|toolbarbutton|toolbarbutton-1 chromeclass-toolbar-additional|forward-button||Forward|
+N|48|0|menupopup||||Forward|
+N|49|0|toolbarbutton|toolbarbutton-1|reload-button||Reload|
+N|50|0|toolbarspring|chromeclass-toolbar-additional|customizableui-special-spring1|||
+N|51|0|menupopup||urlbarView-context-menu|||
+N|52|2|moz-urlbar|urlbar|urlbar|||
+N|53|0|div|urlbar-background||||
+N|54|4|div|urlbar-input-container||||
+N|55|0|box|secure|trust-icon-container|button|View site information|
+N|56|0|input|urlbar-input textbox-input|urlbar-input|combobox|Search or enter address|
+N|57|0|menupopup|textbox-contextmenu||||
+N|58|0|hbox|urlbar-page-action|star-button-box|button|Bookmark this page (Ctrl+D)|
+N|59|0|toolbarspring|chromeclass-toolbar-additional|customizableui-special-spring2|||
+N|60|0|toolbarbutton|toolbarbutton-1 chromeclass-toolbar-additional subviewbutton-nav|fxa-toolbar-menu-button||Account|
+N|61|0|toolbarbutton|toolbarbutton-1 chromeclass-toolbar-additional|unified-extensions-button||Extensions|
+N|62|0|toolbarbutton|toolbarbutton-1|PanelUI-menu-button||Firefox|Open application menu
+N|63|0|toolbar|browser-toolbar|notifications-toolbar|||
+N|64|2|tabpanels||tabbrowser-tabpanels|||
+N|65|1|hbox|browserSidebarContainer deck-selected|panel-1-1|||
+N|66|1|browser|||||
+N|67|1||||||
+N|68|11|main|||main||
+N|69|0|h1|||||
+N|70|0|p|||||
+N|71|2|p|||||
+N|72|0|label|||||
+N|73|0|input|||||
+N|74|2|p|||||
+N|75|0|label|||||
+N|76|0|textarea|||||
+N|77|2|p|||||
+N|78|0|label|||||
+N|79|0|input|||||
+N|80|1|p|||||
+N|81|1|label|||||
+N|82|0|input|||||
+N|83|1|p|||||
+N|84|0|button|||||
+N|85|2|p|||||
+N|86|0|a|||||
+N|87|0|a|||||
+N|88|3|table|||||
+N|89|0|caption|||||
+N|90|2|tr|||||
+N|91|0|th|||||
+N|92|0|th|||||
+N|93|2|tr|||||
+N|94|0|td|||||
+N|95|0|td|||||
+N|96|0|h2|||||
+N|97|0|p|||||
+N|98|1|hbox|browserSidebarContainer||||
+N|99|1|browser|||||
+N|100|1|body||||New Tab|
+N|101|1|body|||||
+N|102|4|div|||||
+N|103|0|aside|||complementary||
+N|104|0|aside|||complementary||
+N|105|5|main|||main||
+N|106|1|h1||||Mozilla Firefox|
+N|107|0|div|||img|Mozilla Firefox|
+N|108|1|button||||Search the web|
+N|109|0|div|||||
+N|110|1|section|||||
+N|111|5|ul|||group|Shortcuts|
+N|112|2|li|||||
+N|113|1|a||||Wikipedia|
+N|114|0|span|||||
+N|115|0|button||||Open context menu for Wikipedia|Open menu
+N|116|2|li|||||
+N|117|1|a||||YouTube|
+N|118|0|span|||||
+N|119|0|button||||Open context menu for YouTube|Open menu
+N|120|2|li|||||
+N|121|1|a||||Reddit|
+N|122|0|span|||||
+N|123|0|button||||Open context menu for Reddit|Open menu
+N|124|2|li|||||
+N|125|1|a||||Add-ons for Firefox|
+N|126|0|span|||||
+N|127|0|button||||Open context menu for Add-ons for Firefox|Open menu
+N|128|1|li|||||
+N|129|1|a||||Add Shortcut|
+N|130|0|span|||||
+N|131|1|div|||||
+N|132|1|div|||||
+N|133|1|div|||||
+N|134|0|div|||||
+N|135|1|div|||||
+N|136|1|div|||||
+N|137|1|div|||||
+N|138|0|div|||||
+N|139|1|menu|||||
+N|140|1|moz-button|||||
+N|141|1|button|||||
+N|142|1|span|||||
+N|143|0|label|||||
+N|144|0|div||a11y-announcement|alert||

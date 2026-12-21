@@ -131,6 +131,21 @@ pub(crate) struct VactMenu {
     pub confirming: Option<(NodeKey, u16, Instant)>,
 }
 
+/// The user gesture that opened a destructive confirmation (VS-8): only the same gesture
+/// completes the second press.
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub(crate) enum ConfirmGesture {
+    /// Enter on a virtual button in browse mode (`browse.activate`).
+    BrowseActivate,
+    /// `review.activate` on a virtual button.
+    ReviewActivate,
+    /// Activation of a virtual button from the elements list (the list stays open for the
+    /// confirmation, so the same chooser activation completes it).
+    ElementsList,
+    /// `vactions.primary`.
+    Primary,
+}
+
 /// A virtual-action plan in flight (VM-7/VM-8, PA-1..PA-5).
 #[derive(Clone, Debug, Default)]
 pub(crate) enum VactRun {
@@ -143,9 +158,9 @@ pub(crate) enum VactRun {
         action: VAction,
         selectors: Vec<VSelector>,
         until: Instant,
-        /// The gesture that started the confirmation (`BrowseActivate` for a virtual button,
-        /// `VactionsPrimary` otherwise): only the same gesture completes the second press.
-        from_activate: bool,
+        /// The gesture that started the confirmation: only the same gesture completes the
+        /// second press.
+        gesture: ConfirmGesture,
     },
     Stepping {
         run: u64,
@@ -741,14 +756,22 @@ impl Reader {
         // window, so the gesture's own key press must reach the command handler instead of
         // aborting the run first. Every other key still cancels it silently (PA-2).
         let same_gesture = match (&intent.class, &self.vact.run) {
+            (KeyClass::Command(c), VactRun::Confirming { gesture, .. }) => match gesture {
+                ConfirmGesture::BrowseActivate => *c == CoreCmd::BrowseActivate.id(),
+                ConfirmGesture::ReviewActivate => *c == CoreCmd::ReviewActivate.id(),
+                ConfirmGesture::ElementsList => {
+                    *c == CoreCmd::ChooserActivateSecondary.id()
+                        || *c == CoreCmd::BrowseElementsList.id()
+                }
+                ConfirmGesture::Primary => *c == CoreCmd::VactionsPrimary.id(),
+            },
             (
-                KeyClass::Command(c),
+                KeyClass::Reserved(gorca_input_api::ReservedKey::AcceptSecondary),
                 VactRun::Confirming {
-                    from_activate: true,
+                    gesture: ConfirmGesture::ElementsList,
                     ..
                 },
-            ) => *c == CoreCmd::BrowseActivate.id(),
-            (KeyClass::Command(c), _) => *c == CoreCmd::VactionsPrimary.id(),
+            ) => matches!(self.mode, crate::mode::Mode::Chooser { .. }),
             _ => false,
         };
         if self.vact.run.is_active() && intent.kind == PressKind::Press && intent.event.pressed {
@@ -844,7 +867,7 @@ impl Reader {
         let pending_confirmation = matches!(
             &self.vact.run,
             VactRun::Confirming {
-                from_activate: false,
+                gesture: ConfirmGesture::Primary,
                 ..
             }
         );
@@ -893,7 +916,7 @@ impl Reader {
                 action: a,
                 selectors: v.selectors,
                 until: now + CONFIRM_WINDOW,
-                from_activate: false,
+                gesture: ConfirmGesture::Primary,
             };
             fx.push(ReaderEffect::ArmTimer(now + CONFIRM_WINDOW));
             return;
@@ -953,6 +976,7 @@ impl Reader {
         &mut self,
         doc: DocId,
         node: DocNodeId,
+        gesture: ConfirmGesture,
         fx: &mut ReaderEffects,
     ) -> bool {
         let Some((host, action_id)) =
@@ -1000,13 +1024,11 @@ impl Reader {
             self.say_error(t(M::VactionsChanged), fx);
             return true;
         };
-        // The second Enter on the same button completes a pending destructive confirmation.
+        // The second press of the same gesture on the same button completes a pending
+        // destructive confirmation.
         if matches!(
             &self.vact.run,
-            VactRun::Confirming {
-                from_activate: true,
-                ..
-            }
+            VactRun::Confirming { gesture: g, .. } if *g == gesture
         ) && let VactRun::Confirming {
             host: ch,
             action: ca,
@@ -1039,7 +1061,7 @@ impl Reader {
                 action,
                 selectors,
                 until: self.now + CONFIRM_WINDOW,
-                from_activate: true,
+                gesture,
             };
             fx.push(ReaderEffect::ArmTimer(self.now + CONFIRM_WINDOW));
             return true;
@@ -1055,6 +1077,71 @@ impl Reader {
             fx,
         );
         true
+    }
+
+    /// Whether activating the virtual button at `node` now would only arm a destructive
+    /// confirmation (the elements list keeps the chooser open for the confirming second press).
+    pub(crate) fn vact_button_arms_confirmation(&self, doc: DocId, node: DocNodeId) -> bool {
+        if !self.cmd.effective.vactions.enabled {
+            return false;
+        }
+        let Some((host, action_id)) =
+            self.web
+                .as_ref()
+                .and_then(|b| b.docs.get(doc))
+                .and_then(|h| {
+                    h.read.with(|d| {
+                        if !d.is_attached(node) || crate::speakable::secret(d, node) {
+                            return None;
+                        }
+                        vbutton_of(d, node)
+                    })
+                })
+        else {
+            return false;
+        };
+        let Some(host_key) = self.web_key_of(doc, host).ok() else {
+            return false;
+        };
+        let found = self
+            .web
+            .as_ref()
+            .and_then(|b| b.docs.get(doc))
+            .and_then(|h| {
+                h.read.with(|d| {
+                    if crate::speakable::secret(d, host) {
+                        return None;
+                    }
+                    let acts = d.node(host)?.vacts()?;
+                    let a = acts.actions.iter().find(|a| {
+                        a.id == action_id
+                            && a.show == gorca_model::ShowAs::Button
+                            && a.first_party()
+                    })?;
+                    Some(a.clone())
+                })
+            });
+        let Some(action) = found else {
+            return false;
+        };
+        if !action.kind.is_destructive() || !self.action_available(&action) {
+            return false;
+        }
+        let confirmed = matches!(
+            &self.vact.run,
+            VactRun::Confirming {
+                gesture: ConfirmGesture::ElementsList,
+                host: ch,
+                doc: cd,
+                action: ca,
+                until,
+                ..
+            } if *ch == host_key
+                && *cd == Some((doc, host))
+                && ca.id == action.id
+                && self.now <= *until
+        );
+        !confirmed
     }
 
     fn web_key_of(&self, doc: DocId, node: DocNodeId) -> Result<NodeKey, ()> {

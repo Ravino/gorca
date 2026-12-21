@@ -1621,7 +1621,9 @@ fn x6_ancestor_is_secret_with_roots(
 
 /// Is `key` a known X-10 private window frame or inside one? Walks the mirror ancestry bounded;
 /// used to keep private-window secret marks from proving an application-wide secret in the
-/// X-6 incomplete-ancestry fallback.
+/// X-6 incomplete-ancestry fallback. A missing ancestor (`Miss`) in an application that has a
+/// private window root cannot prove the node is outside that window: fail closed (true), bounded
+/// by the engine depth. The same holds when the walk hits the depth bound.
 fn in_private_roots(dir: &MirrorDirectory, key: NodeKey, roots: &[NodeKey]) -> bool {
     if roots.is_empty() {
         return false;
@@ -1629,19 +1631,19 @@ fn in_private_roots(dir: &MirrorDirectory, key: NodeKey, roots: &[NodeKey]) -> b
     let max_hops = usize::try_from(gorca_doc_source_api::limits::MAX_DEPTH).unwrap_or(usize::MAX);
     let mut cur = Some(key);
     for _ in 0..max_hops {
-        let Some(k) = cur else { break };
+        let Some(k) = cur else { return false };
         if k.app != key.app {
-            break;
+            return false;
         }
         if roots.contains(&k) {
             return true;
         }
         let Lookup::Hit(s) = dir.lookup(k) else {
-            break;
+            return true;
         };
         cur = s.parent();
     }
-    false
+    true
 }
 
 /// ADR-0002 X-10 fail-closed direct-fetch answer: `node` is a document node of a private
@@ -1661,8 +1663,12 @@ fn private_window_or_doc_secret(
     snapshot_chain_in_private_roots(&shared.mirrors, node, snap, private_roots)
 }
 
-/// Is `node` (or its ancestor chain starting at `snap.parent()`) a known X-10 private window
-/// frame? Bounded by the engine's maximum depth.
+/// Is `node` (or its ancestor chain starting at the reply's parent, falling back to the cached
+/// snapshot's parent) a known X-10 private window frame? Bounded by the engine's maximum depth.
+/// When the application has a private window root, an incomplete ancestry chain (a missing
+/// ancestor, a cross-application link, or the depth bound) cannot prove the node is outside the
+/// private window: fail closed (secret). It returns false only when a complete chain reaches the
+/// application root without crossing a private root.
 fn snapshot_chain_in_private_roots(
     mirrors: &MirrorDirectory,
     node: NodeKey,
@@ -1676,21 +1682,23 @@ fn snapshot_chain_in_private_roots(
         return true;
     }
     let max_hops = usize::try_from(gorca_doc_source_api::limits::MAX_DEPTH).unwrap_or(usize::MAX);
-    let mut cur = snap.parent();
+    let mut cur = snap
+        .parent()
+        .or_else(|| mirrors.lookup(node).hit().and_then(|s| s.parent()));
     for _ in 0..max_hops {
-        let Some(k) = cur else { break };
+        let Some(k) = cur else { return false };
         if k.app != node.app {
-            break;
+            return true;
         }
         if private_roots.contains(&k) {
             return true;
         }
         let Lookup::Hit(s) = mirrors.lookup(k) else {
-            break;
+            return true;
         };
         cur = s.parent();
     }
-    false
+    true
 }
 
 fn x6_ancestor_is_secret_in(
@@ -3550,6 +3558,99 @@ mod tests {
             !mirror_has_prompt_root(&dir, app, false, &mut scan),
             "a private window's secret marks must not secret a normal window through the X-6 gap fallback"
         );
+    }
+
+    /// B20-M2 regression (reviewer probe P2): a direct fetch of a node whose mirror ancestry is
+    /// incomplete in an application with a private window root must fail closed secret.
+    #[test]
+    fn x10_direct_fetch_under_private_window_with_missing_ancestor_fails_closed() {
+        use gorca_model::sem::{SemFlags, SemRole};
+        let app = AppId {
+            connector: ConnectorId(1),
+            serial: 14,
+        };
+        let (mut writer, read) = gorca_mirror::mirror();
+        let snaps = vec![
+            snap_with(
+                app,
+                1,
+                None,
+                &[3, 9],
+                sem_rec(SemRole::Application, SemFlags::empty()),
+                "Browser",
+            ),
+            snap_with(
+                app,
+                3,
+                Some(1),
+                &[4],
+                sem_rec(SemRole::Window, SemFlags::SECRET),
+                "Private Window",
+            ),
+            snap_with(
+                app,
+                4,
+                Some(3),
+                &[],
+                sem_rec(SemRole::Button, SemFlags::SECRET),
+                "Private chrome",
+            ),
+            // Fetched node 7 has snapshot parent P = 5, which is absent from the mirror.
+            snap_with(
+                app,
+                7,
+                Some(5),
+                &[],
+                sem_rec(SemRole::StaticText, SemFlags::empty()),
+                "secret url",
+            ),
+            snap_with(
+                app,
+                9,
+                Some(1),
+                &[],
+                sem_rec(SemRole::StaticText, SemFlags::empty()),
+                "normal window text",
+            ),
+        ];
+        writer.apply(
+            gorca_model::SnapshotBatch::new(snaps.clone()),
+            gorca_mirror::ApplyOrigin::Push,
+        );
+        let dir = MirrorDirectory::new();
+        dir.insert(app, &read);
+        let key = |id| NodeKey {
+            app,
+            local: gorca_model::LocalId(id),
+        };
+        let roots = [key(3)];
+        let fetched = snaps[3].clone();
+        assert!(!snapshot_sticky_secret(&fetched));
+        assert!(
+            snapshot_chain_in_private_roots(&dir, key(7), &fetched, &roots),
+            "missing mirror ancestor fails closed when the app has a private window"
+        );
+        assert!(
+            in_private_roots(&dir, key(7), &roots),
+            "a deep node whose ancestry hits a missing parent is treated as possibly private"
+        );
+        // Without a private window the same incomplete chain proves nothing.
+        assert!(!snapshot_chain_in_private_roots(
+            &dir,
+            key(7),
+            &fetched,
+            &[]
+        ));
+        // A complete chain that reaches the application root without a private window stays
+        // visible (no over-secreting the normal window of the same browser process).
+        let normal = snaps[4].clone();
+        assert!(!snapshot_chain_in_private_roots(
+            &dir,
+            key(9),
+            &normal,
+            &roots
+        ));
+        assert!(!in_private_roots(&dir, key(9), &roots));
     }
 
     #[test]

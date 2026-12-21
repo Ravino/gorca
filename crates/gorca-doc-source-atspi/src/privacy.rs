@@ -184,9 +184,43 @@ fn attr_value(node: &RawNode, key: gorca_model::AttrKey) -> Option<&str> {
         .map(|(_, v)| &**v)
 }
 
-/// Firefox non-localized chrome markers in a window-frame `GetTree` reply.
+/// A `GetTree` reply is a flat DFS preorder of the subtree with each node's direct child count.
+/// The window frame's reply includes the web page content (Chromium exposes the document web
+/// subtree under the frame; Firefox exposes it under the XUL `browser` content container), so
+/// marker scans must ignore everything at or below a page-content root. Chromium tags a web
+/// document root `#document`; Firefox wraps each tab's document in a node with tag `browser`.
+fn page_content_mask(nodes: &[RawNode]) -> Vec<bool> {
+    let mut mask = vec![false; nodes.len()];
+    // (node index, children still to come, subtree excluded) for the open DFS ancestors.
+    let mut stack: Vec<(usize, i64, bool)> = Vec::new();
+    for (i, node) in nodes.iter().enumerate() {
+        while stack.last().is_some_and(|&(_, left, _)| left <= 0) {
+            stack.pop();
+        }
+        let inside = stack.last().is_some_and(|&(_, _, excluded)| excluded);
+        let root = !inside
+            && attr_value(node, web_attrs::TAG)
+                .is_some_and(|tag| tag == "#document" || tag == "browser");
+        let excluded = inside || root;
+        mask[i] = excluded;
+        if let Some(top) = stack.last_mut() {
+            top.1 -= 1;
+        }
+        let children = i64::from(node.child_count.max(0));
+        if children > 0 {
+            stack.push((i, children, excluded));
+        }
+    }
+    mask
+}
+
+/// Firefox non-localized chrome markers in a window-frame `GetTree` reply, outside page content.
 fn firefox_chrome_marked(tree: &TreeReply) -> bool {
-    for node in &tree.nodes {
+    let page = page_content_mask(&tree.nodes);
+    for (node, &in_page) in tree.nodes.iter().zip(&page) {
+        if in_page {
+            continue;
+        }
         if let Some(id) = attr_value(node, web_attrs::DOM_ID)
             && id == "reset-pbm-toolbar-button"
         {
@@ -203,11 +237,27 @@ fn firefox_chrome_marked(tree: &TreeReply) -> bool {
     false
 }
 
-/// Chromium chrome marker: a chrome node whose accessible name or description is an incognito
-/// label (in practice the avatar toolbar button: name `Incognito`, description `You're
-/// Incognito`, localized).
+/// Chromium profile/avatar button: the only chrome label that reflects the browsing profile.
+/// Gating the localized label match on this structure keeps page titles echoed by tab, bookmark
+/// or history chrome (for example a tab named "Incognito mode - Wikipedia") from marking a
+/// normal window private.
+fn is_avatar_button(node: &RawNode) -> bool {
+    attr_value(node, web_attrs::CLASS).is_some_and(|class| {
+        class
+            .split_ascii_whitespace()
+            .any(|t| t == "AvatarToolbarButton" || t.starts_with("Avatar"))
+    })
+}
+
+/// Chromium chrome marker: a chrome avatar/profile node whose accessible name or description is
+/// an incognito label (in practice the avatar toolbar button: name `Incognito`, description
+/// `You're Incognito`, localized), outside page content.
 fn chromium_chrome_marked(tree: &TreeReply) -> bool {
-    for node in &tree.nodes {
+    let page = page_content_mask(&tree.nodes);
+    for (node, &in_page) in tree.nodes.iter().zip(&page) {
+        if in_page || !is_avatar_button(node) {
+            continue;
+        }
         if node.name.as_deref().is_some_and(is_incognito_label) {
             return true;
         }
@@ -377,11 +427,15 @@ pub async fn detect_private_window(
             .map(str::to_owned)
     });
     let had_name = name.is_some();
+    let tree_readable = tree.as_ref().is_some_and(|t| !t.nodes.is_empty());
     let frame_name = name.or(root_name);
     match classify_window(engine, frame_name.as_deref(), tree.as_ref()) {
         Some(mark) => Detection::Private(PrivateWindow { path: frame, mark }),
         None => {
-            if Instant::now() > dl.0 && tree.is_none() && !had_name {
+            // A fast D-Bus error on both the frame name and the chrome tree proves nothing about
+            // the window: leave the verdict Unknown so a retry still runs. Only an unreadable
+            // window is Unknown; a readable normal frame/name with one side missing is Normal.
+            if !tree_readable && !had_name {
                 Detection::Unknown
             } else {
                 Detection::Normal
@@ -397,6 +451,10 @@ mod tests {
     use super::*;
 
     fn node(name: &str, attrs: &[(&str, &str)]) -> RawNode {
+        node_c(name, 0, attrs)
+    }
+
+    fn node_c(name: &str, child_count: i32, attrs: &[(&str, &str)]) -> RawNode {
         let interner = AttrInterner::default();
         let mut a = smallvec::SmallVec::new();
         for (k, v) in attrs {
@@ -406,7 +464,7 @@ mod tests {
             path: PathKey(0),
             bus: 0,
             name: (!name.is_empty()).then(|| Arc::from(name)),
-            child_count: 0,
+            child_count,
             attrs: a,
             other_path: None,
             aliased: smallvec::SmallVec::new(),
@@ -585,6 +643,150 @@ mod tests {
                 Some(&normal)
             ),
             None
+        );
+    }
+
+    /// A normal Chromium window whose page content and tab title mention incognito/private
+    /// browsing is not private (B20-M1). The frame `GetTree` reply includes the page subtree
+    /// under a `#document` node (as recorded in `chr_normal_full.txt`).
+    #[test]
+    fn normal_chromium_page_mentioning_incognito_is_not_private() {
+        let normal_page = tree(vec![
+            node_c(
+                "Incognito mode - Wikipedia - Chromium",
+                3,
+                &[("class", "BrowserRootView")],
+            ),
+            node_c("You", 0, &[("class", "AvatarToolbarButton")]),
+            node_c("Parity Page", 1, &[("class", "MultiContentsView")]),
+            node_c("Incognito mode - Wikipedia", 1, &[("tag", "#document")]),
+            node_c(
+                "Incognito",
+                3,
+                &[("tag", "h1"), ("class", "AvatarToolbarButton")],
+            ),
+            node_c("Incognito", 0, &[("tag", "span")]),
+            node_c("Private browsing", 0, &[("tag", "p")]),
+            node_c("Link", 0, &[("tag", "a")]),
+            node_c(
+                "Incognito mode - Wikipedia - Memory usage - 22.8 MB",
+                1,
+                &[("class", "Tab")],
+            ),
+            node_c("Close", 0, &[("class", "TabCloseButton")]),
+        ]);
+        assert_eq!(
+            classify_window(
+                WebEngine::Blink,
+                Some("Incognito mode - Wikipedia - Chromium"),
+                Some(&normal_page)
+            ),
+            None,
+            "page content and page-tab titles must not mark a normal window private"
+        );
+    }
+
+    /// The Chromium avatar marker still classifies a private window when the page mentions
+    /// incognito too (B20-M1 positive case).
+    #[test]
+    fn chromium_private_avatar_is_detected_with_page_text_present() {
+        let private = tree(vec![
+            node_c(
+                "Parity Page - Chromium (Incognito)",
+                2,
+                &[("class", "BrowserRootView")],
+            ),
+            node_c(
+                "Incognito",
+                0,
+                &[
+                    ("class", "AvatarToolbarButton"),
+                    ("description", "You're Incognito"),
+                ],
+            ),
+            node_c("Parity Page", 1, &[("class", "MultiContentsView")]),
+            node_c("Parity Page", 0, &[("tag", "#document")]),
+        ]);
+        assert_eq!(
+            classify_window(
+                WebEngine::Blink,
+                Some("Parity Page - Chromium"),
+                Some(&private)
+            ),
+            Some(PrivateMark::ChromiumChrome)
+        );
+    }
+
+    /// A normal Firefox window whose page contains private-browsing-looking DOM markers (or
+    /// words) is not private (B20-M1); the Firefox `GetTree` reply exposes page content under
+    /// the XUL `browser` content container.
+    #[test]
+    fn normal_firefox_page_with_private_markers_is_not_private() {
+        let normal_page = tree(vec![
+            node_c(
+                "Private Browsing Tips — Mozilla Firefox",
+                2,
+                &[("tag", "body")],
+            ),
+            node_c(
+                "Back",
+                1,
+                &[("tag", "toolbar"), ("class", "browser-toolbar")],
+            ),
+            node_c(
+                "Back",
+                0,
+                &[("tag", "toolbarbutton"), ("id", "back-button")],
+            ),
+            node_c("Parity Page", 2, &[("tag", "browser")]),
+            node_c("Parity Page", 2, &[("tag", "body")]),
+            node_c("Private browsing", 1, &[("tag", "h1")]),
+            node_c("private-browsing-indicator-icon", 0, &[("tag", "span")]),
+            node_c(
+                "Clear Private Session",
+                0,
+                &[
+                    ("tag", "button"),
+                    ("id", "reset-pbm-toolbar-button"),
+                    ("class", "private-browsing-indicator-label"),
+                ],
+            ),
+        ]);
+        assert_eq!(
+            classify_window(
+                WebEngine::Gecko,
+                Some("Private Browsing Tips — Mozilla Firefox"),
+                Some(&normal_page)
+            ),
+            None,
+            "page content must not be scanned for Firefox chrome markers"
+        );
+    }
+
+    /// The Firefox chrome marker is still detected outside the page content.
+    #[test]
+    fn firefox_private_chrome_marker_outside_page_is_detected() {
+        let private = tree(vec![
+            node_c(
+                "Parity Page — Mozilla Firefox Private Browsing",
+                2,
+                &[("tag", "body")],
+            ),
+            node_c("Browser tabs", 1, &[("tag", "toolbar")]),
+            node_c(
+                "Private browsing",
+                0,
+                &[
+                    ("tag", "image"),
+                    ("class", "private-browsing-indicator-icon"),
+                ],
+            ),
+            node_c("Parity Page", 1, &[("tag", "browser")]),
+            node_c("Parity Page", 0, &[("tag", "body")]),
+        ]);
+        assert_eq!(
+            classify_window(WebEngine::Gecko, None, Some(&private)),
+            Some(PrivateMark::FirefoxChrome)
         );
     }
 }

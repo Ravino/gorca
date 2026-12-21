@@ -113,7 +113,7 @@ impl Reader {
             });
         if let Some(button) = synthetic {
             if button.is_some() {
-                self.vact_activate_button(doc, node, fx);
+                self.vact_activate_button(doc, node, crate::vact::ConfirmGesture::ElementsList, fx);
             }
             return;
         }

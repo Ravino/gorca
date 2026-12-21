@@ -213,14 +213,23 @@ impl TermSecretTracker {
                 let tail = Self::classify(state, &new_rows, &mut secret, &mut before);
                 (secret, before, tail)
             }
-            Some(_) => {
-                // Rows appeared above the matched run (scroll up or a prepended screen): the
-                // prefix is unknown, so fail closed for the bounded secret window.
+            Some((os, ns, len)) => {
+                // Rows appeared above the matched run (scroll up, a prepended screen or a resize
+                // reflow). Routine scrolling must not re-arm the fail-closed window: the new
+                // prefix rows are classified fresh, the matched run keeps its known flags and
+                // the rows after it continue from the old state after the run.
                 let mut secret = Vec::with_capacity(new_rows.len());
                 let mut before = Vec::with_capacity(new_rows.len());
-                let mut state = crate::find::SecretLines::default();
-                state.force_secret_prefix();
-                let tail = Self::classify(state, &new_rows, &mut secret, &mut before);
+                let prefix_state = crate::find::SecretLines::default();
+                let _ = Self::classify(prefix_state, &new_rows[..ns], &mut secret, &mut before);
+                secret.extend_from_slice(&self.secret[os..os + len]);
+                before.extend(self.before[os..os + len].iter().cloned());
+                let state = if os + len < self.rows.len() {
+                    self.before[os + len].clone()
+                } else {
+                    self.tail.clone()
+                };
+                let tail = Self::classify(state, &new_rows[ns + len..], &mut secret, &mut before);
                 (secret, before, tail)
             }
         };

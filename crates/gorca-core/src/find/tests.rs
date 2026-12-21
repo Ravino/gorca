@@ -758,3 +758,37 @@ fn document_index_cache_is_bounded_by_count_and_scalars() {
 fn doc_id(n: u32) -> DocId {
     DocId(n)
 }
+
+#[test]
+fn a_prompt_inside_a_pending_secret_window_renews_the_window() {
+    // Line 1 (a credential-shaped line) opens a 3-line drop window. The prompt on line 2 is
+    // inside it and must renew the window: prompt + next 3 lines drop, line 6 stays clean.
+    let mut f = SecretLines::default();
+    let lines = [
+        "API_KEY=abcdef",
+        "Password:",
+        "hunter2",
+        "continuation one",
+        "continuation two",
+        "continuation three",
+    ];
+    let flags: Vec<bool> = lines.iter().map(|l| f.is_secret(l)).collect();
+    assert_eq!(flags, vec![true, true, true, true, true, false]);
+}
+
+#[test]
+fn a_credential_line_inside_a_pending_secret_window_renews_the_window() {
+    // A credential-shaped line on line 3 is inside the previous 3-line window; it starts its
+    // own 3-line drop window for lines 4..6.
+    let mut f = SecretLines::default();
+    let lines = [
+        "Password:",
+        "hunter2",
+        "token=abcdef",
+        "after one",
+        "after two",
+        "after three",
+    ];
+    let flags: Vec<bool> = lines.iter().map(|l| f.is_secret(l)).collect();
+    assert_eq!(flags, vec![true, true, true, true, true, true]);
+}

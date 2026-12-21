@@ -364,9 +364,10 @@ pub(crate) const SECRET_STATE_LOOKBACK_LINES: u32 = PEM_FOLLOWING + 1;
 
 impl SecretLines {
     pub(crate) fn is_secret(&mut self, line: &str) -> bool {
+        let mut secret = false;
         if self.prompt_following > 0 {
             self.prompt_following -= 1;
-            return true;
+            secret = true;
         }
         if self.pem_remaining > 0 {
             if line.contains("-----END ") {
@@ -374,27 +375,29 @@ impl SecretLines {
             } else {
                 self.pem_remaining -= 1;
             }
-            return true;
+            secret = true;
         }
+        // Detectors still run inside an active window so a prompt or credential line renews
+        // the window (taking the longer remaining count).
         if crate::terminal::is_secret_prompt(line) {
-            self.prompt_following = PROMPT_FOLLOWING;
-            return true;
+            self.prompt_following = self.prompt_following.max(PROMPT_FOLLOWING);
+            secret = true;
         }
         if line.contains("-----BEGIN ") && line.contains("PRIVATE KEY") {
             if line.contains("-----END ") {
                 self.pem_remaining = 0;
             } else {
-                self.pem_remaining = PEM_FOLLOWING;
+                self.pem_remaining = self.pem_remaining.max(PEM_FOLLOWING);
             }
-            return true;
+            secret = true;
         }
         if line_has_secret_token(line) || line_has_assignment(line) || high_entropy_run(line) {
             // A credential-shaped line may be the head of a prompt whose answer arrives on a
             // following line; drop the next three lines too (X-11 favours recall).
-            self.prompt_following = PROMPT_FOLLOWING;
-            return true;
+            self.prompt_following = self.prompt_following.max(PROMPT_FOLLOWING);
+            secret = true;
         }
-        false
+        secret
     }
 
     /// Fail closed when the preceding context could not be read completely: treat the following

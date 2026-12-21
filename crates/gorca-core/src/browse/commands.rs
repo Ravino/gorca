@@ -963,6 +963,21 @@ fn find_item(d: &WebDoc, id: &str, delta: u32) -> Option<(WebCursor, u32)> {
     cursor::cursor_at(d, off).map(|c| (c, off))
 }
 
+/// True when `node` or one of its ancestors carries `HIDDEN` (a popup closed with
+/// `display:none` / `aria-hidden` / `aria-expanded=false` stays attached with the flag).
+fn hidden_in_tree(d: &WebDoc, node: DocNodeId) -> bool {
+    let mut cur = Some(node);
+    for _ in 0..64 {
+        let Some(n) = cur else { return false };
+        let Some(v) = d.node(n) else { return false };
+        if v.flags.contains(gorca_doc::web::NodeFlags::HIDDEN) {
+            return true;
+        }
+        cur = d.parent(n);
+    }
+    false
+}
+
 /// True when `node` is `root` or lies under it (bounded walk, detached nodes included by id).
 fn is_within(d: &WebDoc, node: DocNodeId, root: DocNodeId) -> bool {
     let mut cur = Some(node);
@@ -1784,12 +1799,15 @@ impl Reader {
             (h, o.clone())
         };
         if let Some(p) = origin.popup.clone() {
-            let attached = h.read.with(|d| d.is_attached(p.root));
-            if attached || p.returned {
+            let visible = h
+                .read
+                .with(|d| d.is_attached(p.root) && !hidden_in_tree(d, p.root));
+            if visible || p.returned {
                 return;
             }
-            // The popup is gone. If focus landed somewhere meaningful (not the document root,
-            // not inside the removed subtree), follow it; otherwise return to the origin.
+            // The popup is gone (removed, or hidden while still attached). If focus landed
+            // somewhere meaningful (not the document root, not inside the removed/hidden
+            // subtree), follow it; otherwise return to the origin.
             let focus_node = self.web.as_ref().and_then(|b| match b.mode {
                 WebMode::Focus { doc: fd, node, .. } if fd == doc => Some(node),
                 WebMode::Inactive
@@ -1798,8 +1816,9 @@ impl Reader {
                 | WebMode::Focus { .. } => None,
             });
             let meaningful = focus_node.is_some_and(|node| {
-                h.read
-                    .with(|d| d.is_attached(node) && d.root() != Some(node))
+                h.read.with(|d| {
+                    d.is_attached(node) && d.root() != Some(node) && !hidden_in_tree(d, node)
+                })
             });
             if meaningful {
                 if let Some(b) = self.web.as_mut() {
@@ -2063,9 +2082,13 @@ impl Reader {
                     WebMode::Browse { doc, cur, .. } => (doc, cur.node),
                     WebMode::Loading { .. } | WebMode::Inactive => return false,
                 };
-                b.docs
-                    .get(doc)
-                    .is_some_and(|h| h.read.with(|d| is_within(d, node, p.root)))
+                b.docs.get(doc).is_some_and(|h| {
+                    h.read.with(|d| {
+                        is_within(d, node, p.root)
+                            && !hidden_in_tree(d, node)
+                            && !hidden_in_tree(d, p.root)
+                    })
+                })
             });
         let open = in_followed
             || match b.mode {
@@ -4312,7 +4335,12 @@ impl Reader {
             });
         if let Some(button) = synthetic {
             if button.is_some() {
-                self.vact_activate_button(doc, cur.node, fx);
+                self.vact_activate_button(
+                    doc,
+                    cur.node,
+                    crate::vact::ConfirmGesture::BrowseActivate,
+                    fx,
+                );
             }
             return;
         }

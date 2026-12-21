@@ -419,6 +419,16 @@ impl Chooser {
     /// Validate and take the current item's action. The engine closes on success; an invalid
     /// item keeps it open and yields [`ChooserEvent::ItemUnavailable`].
     pub fn activate(&mut self, secondary: bool) -> Option<ChooserEvent> {
+        self.activate_inner(secondary, true)
+    }
+
+    /// Validate the current item's action like [`Self::activate`] but keep the chooser open
+    /// (for the first press of a destructive confirmation whose second press confirms it).
+    pub fn activate_preview(&mut self, secondary: bool) -> Option<ChooserEvent> {
+        self.activate_inner(secondary, false)
+    }
+
+    fn activate_inner(&mut self, secondary: bool, close: bool) -> Option<ChooserEvent> {
         if self.phase == ChooserPhase::Closed {
             return None;
         }
@@ -435,9 +445,11 @@ impl Chooser {
         } else {
             actions.first().copied()?
         };
-        self.phase = ChooserPhase::Closed;
-        self.pending = None;
-        self.pending_present = None;
+        if close {
+            self.phase = ChooserPhase::Closed;
+            self.pending = None;
+            self.pending_present = None;
+        }
         let effects = self.source.act(&item, action, secondary);
         Some(ChooserEvent::Action {
             action,
