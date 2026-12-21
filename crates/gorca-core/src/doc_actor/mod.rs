@@ -207,6 +207,10 @@ pub enum DocNotice {
         doc: DocId,
         site: Option<SiteAddress>,
     },
+    /// ADR-0002 X-10: the document belongs to a private/incognito browser window whose
+    /// top-level window frame is `window`. Sent once when the source identifies it; the
+    /// document's nodes have already been marked secret by this actor.
+    PrivateWindow { doc: DocId, window: NodeKey },
     /// A later batch was published.
     Changed { doc: DocId, rev: u64 },
     /// The document ended (tab closed, navigation, source gone).
@@ -537,6 +541,10 @@ struct Actor {
     /// X-5 state of the document: visible, marked secret, or newly marked with the existing
     /// mirror still to re-mark on the next flush.
     sensitivity: Sensitivity,
+    /// ADR-0002 X-10: the private window frame the source reported (sticky for this document).
+    private_window: Option<NodeKey>,
+    /// A private-window notice waiting for the next successful flush.
+    private_notice: Option<NodeKey>,
     /// Live X-5 context shared with the registry (`None`: no live security context).
     security: Option<DocSecurity>,
     /// The site address reported for this document (host and path only, PC-5) and the
@@ -587,7 +595,9 @@ impl Actor {
                 | DocDelta::Children { .. }
                 | DocDelta::Text { .. }
                 | DocDelta::Removed(_)
-                | DocDelta::Hint(DocHint::Scrolled | DocHint::Visited(_))
+                | DocDelta::Hint(
+                    DocHint::Scrolled | DocHint::Visited(_) | DocHint::PrivateWindow { .. },
+                )
                 | DocDelta::Settled { .. } => {}
             }
         }
@@ -618,6 +628,28 @@ impl Actor {
         }
     }
 
+    /// ADR-0002 X-10: the source identified this document as belonging to a private browser
+    /// window. Mark every node secret sticky through the same X-5 path (records, fused entries,
+    /// synthetic nodes, plugins and all later batches); the window frame is reported once.
+    fn note_private_window(&mut self, batch: &[DocDelta]) {
+        let mut window = None;
+        for d in batch {
+            if let DocDelta::Hint(DocHint::PrivateWindow { window: w }) = d {
+                window = Some(*w);
+            }
+        }
+        let Some(window) = window else { return };
+        if self.private_window == Some(window) {
+            return;
+        }
+        self.private_window = Some(window);
+        self.private_notice = Some(window);
+        if self.sensitivity == Sensitivity::Visible {
+            self.sensitivity = Sensitivity::MarkedDirty;
+            self.tr.set_sensitive_app(true);
+        }
+    }
+
     fn flush(&mut self) -> bool {
         self.check_sensitive();
         let batch = std::mem::take(&mut self.batch);
@@ -631,6 +663,7 @@ impl Actor {
             return true;
         }
         self.track_site(&batch);
+        self.note_private_window(&batch);
         self.counters
             .batches
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -691,6 +724,12 @@ impl Actor {
         {
             Ok(out) => {
                 let published = self.writer.publish();
+                if let Some(window) = self.private_notice.take() {
+                    self.notify(DocNotice::PrivateWindow {
+                        doc: self.spec_doc,
+                        window,
+                    });
+                }
                 let flush_ms = t_apply.elapsed().as_secs_f64() * 1000.0;
                 if flush_ms >= 3.0 {
                     tracing::info!(
@@ -1242,6 +1281,8 @@ async fn run(
         } else {
             Sensitivity::Visible
         },
+        private_window: None,
+        private_notice: None,
         security,
         site: None,
         site_nav: None,

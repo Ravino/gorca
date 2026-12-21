@@ -1598,12 +1598,14 @@ impl Reader {
             }
             let limits = self.review.limits;
             let simple = self.review.simple;
+            let buttons = self.vact_avail().buttons;
             let res = self.web_parts().map(|(docs, join)| {
                 WalkCtx {
                     dir: &*self.dir,
                     docs,
                     join,
                     simple,
+                    buttons,
                     limits,
                 }
                 .step(cur.nav, mv)
@@ -2489,6 +2491,12 @@ impl Reader {
                     Some(t) => {
                         let mut held = held_model(model.app, model.surface, &t, now);
                         held.mirror_backed = model.mirror_backed;
+                        if let Some(flag) = old
+                            .and_then(|o| o.secret_lines.as_ref())
+                            .and_then(|flags| flags.get(p.line as usize).copied())
+                        {
+                            held.secret_lines = Some(Box::new([flag]));
+                        }
                         let h = Arc::new(held);
                         let np = pos_at(&h, 0, 0, p.offset);
                         self.review.held = Some(h);
@@ -4356,6 +4364,17 @@ impl Reader {
         Some(u32::try_from(pct.clamp(0, 100)).unwrap_or(0))
     }
 
+    /// Whether `model` belongs to `surface`. A terminal model's `surface` is its terminal node
+    /// (the zones and model identity are the terminal), while marks and copy marks belong to
+    /// the window surface; compare through the resolved surface for it.
+    fn model_on_surface(&self, model: &LineModel, surface: NodeKey) -> bool {
+        if model.source == LineSource::Terminal {
+            self.surface_of(model.surface).unwrap_or(model.surface) == surface
+        } else {
+            model.surface == surface
+        }
+    }
+
     fn doc_pos_for_where(&self, cur: &ReviewCursor, model: &DocModel) -> Option<FlatPos> {
         match cur.pos {
             ReviewPos::Document(Some(p)) | ReviewPos::Screen(Some(p)) if matches!(p.anchor.node, ZoneTarget::Doc { doc, .. } if doc == model.doc) => {
@@ -4471,11 +4490,71 @@ impl Reader {
         Step::Done
     }
 
-    /// `info.caret_where`: the caret's line/column from the tracked text window, or the focus
-    /// object's position in its window from mirror bounds.
+    /// The caret/focus location of a tracked terminal screen: line and column (1-based) from
+    /// its snapshot caret. Returns the sentence and the window surface for the repeat label.
+    fn caret_where_terminal(&self, node: NodeKey) -> Option<(String, NodeKey)> {
+        let snap = self.term_snapshot(node)?;
+        let rows = gorca_ext_api::terminal::Rows::new(&snap.text);
+        let (row, col) = rows.locate(snap.caret);
+        let line = u32::try_from(row).unwrap_or(u32::MAX).saturating_add(1);
+        let column = col.saturating_add(1);
+        let surface = self.surface_of(node).unwrap_or(node);
+        Some((msg!(ReviewWhereLine, line = line, column = column), surface))
+    }
+
+    /// The focus object's vertical percentage in its window, from `obj` bounds (fresh reply)
+    /// or the mirror's snapshot.
+    fn caret_where_percent(
+        &self,
+        node: NodeKey,
+        obj: Option<gorca_model::Rect>,
+    ) -> Option<(String, NodeKey)> {
+        let Lookup::Hit(v) = self.dir.view(node) else {
+            return None;
+        };
+        let obj = obj.or_else(|| v.snap.bounds())?;
+        let surface = self.surface_of(node).unwrap_or(node);
+        let win = if surface == node {
+            obj
+        } else {
+            let Lookup::Hit(sv) = self.dir.view(surface) else {
+                return None;
+            };
+            sv.snap.bounds()?
+        };
+        if win.h == 0 {
+            return None;
+        }
+        let obj_mid = i64::from(obj.y) + i64::from(obj.h) / 2;
+        let rel = obj_mid - i64::from(win.y);
+        let pct = (rel * 100) / i64::from(win.h);
+        let percent = u32::try_from(pct.clamp(0, 100)).unwrap_or(0);
+        Some((msg!(ReviewWhereObject, percent = percent), surface))
+    }
+
+    fn say_caret_where(
+        &mut self,
+        base: String,
+        surface: Option<NodeKey>,
+        rep: u8,
+        fx: &mut ReaderEffects,
+    ) {
+        if rep < 2 {
+            self.say(&base, fx);
+            return;
+        }
+        let mut text = base;
+        if let Some(label) = surface.and_then(|s| self.surface_label(s)) {
+            text.push_str(", ");
+            text.push_str(&label);
+        }
+        self.say(&text, fx);
+    }
+
+    /// `info.caret_where`: the caret's line/column from Text caret offsets or a terminal screen
+    /// caret, or the focus object's position in its window from bounds. Missing focus bounds
+    /// are read once (Interactive extents) and answered on the reply.
     fn exec_caret_where(&mut self, rep: u8, fx: &mut ReaderEffects) -> Step {
-        let mut base: Option<String> = None;
-        let mut surface: Option<NodeKey> = None;
         if let Some(t) = self.text.caret.tracked()
             && let Some(off) = t.caret
         {
@@ -4492,32 +4571,58 @@ impl Reader {
                         col = col.saturating_add(1);
                     }
                 }
-                base = Some(msg!(ReviewWhereLine, line = line, column = col));
-                surface = Some(self.surface_of(t.root).unwrap_or(t.root));
+                let base = msg!(ReviewWhereLine, line = line, column = col);
+                let surface = self.surface_of(t.root).unwrap_or(t.root);
+                self.say_caret_where(base, Some(surface), rep, fx);
+                return Step::Done;
             }
         }
-        if base.is_none()
-            && let Some(node) = self.current_node()
-            && let Some(percent) = self.bounds_percent(node)
-        {
-            base = Some(msg!(ReviewWhereObject, percent = percent));
-            surface = Some(self.surface_of(node).unwrap_or(node));
-        }
-        let Some(base) = base else {
+        let Some(node) = self.current_node() else {
             self.say(t(M::ReviewNoLocation), fx);
             return Step::Done;
         };
-        if rep < 2 {
-            self.say(&base, fx);
+        if let Some((base, surface)) = self.caret_where_terminal(node) {
+            self.say_caret_where(base, Some(surface), rep, fx);
             return Step::Done;
         }
-        let mut text = base;
-        if let Some(label) = surface.and_then(|s| self.surface_label(s)) {
-            text.push_str(", ");
-            text.push_str(&label);
+        if let Some((base, surface)) = self.caret_where_percent(node, None) {
+            self.say_caret_where(base, Some(surface), rep, fx);
+            return Step::Done;
         }
-        self.say(&text, fx);
+        // The focus snapshot often carries no extents (PRESENT excludes BOUNDS); read them
+        // once rather than refusing a location the application can answer.
+        let have_bounds =
+            matches!(self.dir.view(node), Lookup::Hit(v) if v.snap.bounds().is_some());
+        if !have_bounds {
+            self.ask_caret_where_bounds(node, rep, fx);
+            return Step::Done;
+        }
+        self.say(t(M::ReviewNoLocation), fx);
         Step::Done
+    }
+
+    /// Finish `info.caret_where` after the one Interactive bounds reply (or its failure).
+    pub(crate) fn answer_caret_where(
+        &mut self,
+        rep: u8,
+        fresh: Option<&Arc<NodeSnapshot>>,
+        fx: &mut ReaderEffects,
+    ) {
+        let node = fresh.map(|s| s.key()).or_else(|| self.current_node());
+        if let Some(node) = node
+            && let Some((base, surface)) = self.caret_where_terminal(node)
+        {
+            self.say_caret_where(base, Some(surface), rep, fx);
+            return;
+        }
+        if let Some(node) = node
+            && let Some((base, surface)) =
+                self.caret_where_percent(node, fresh.and_then(|s| s.bounds()))
+        {
+            self.say_caret_where(base, Some(surface), rep, fx);
+            return;
+        }
+        self.say(t(M::ReviewNoLocation), fx);
     }
 
     /// `review.start_of_selection` / `end_of_selection` (ADR-0035 2.8): only moves the review
@@ -4812,7 +4917,7 @@ impl Reader {
                                 .review
                                 .cur
                                 .as_ref()
-                                .filter(|m| m.app == nav.app && m.surface == surface)
+                                .filter(|m| m.app == nav.app && self.model_on_surface(m, surface))
                                 .and_then(|m| self.anchor_for_nav(m, cur.nav)),
                         };
                         p.map(|p| marks::CopyMark {
@@ -5068,7 +5173,7 @@ impl Reader {
             ]
             .into_iter()
             .flatten()
-            .find(|m| m.id == p.model && m.surface == mark.surface);
+            .find(|m| m.id == p.model && self.model_on_surface(m, mark.surface));
             if let Some(m) = by_pos {
                 models.push(Arc::clone(m));
             }
@@ -5081,7 +5186,7 @@ impl Reader {
         .into_iter()
         .flatten()
         {
-            if m.surface == mark.surface
+            if self.model_on_surface(m, mark.surface)
                 && m.by_node.contains_key(&mark.target)
                 && !models.iter().any(|x| x.id == m.id)
             {
@@ -5562,6 +5667,7 @@ impl Reader {
             }
             ActStage::Activate => {
                 if let Some(n) = h.read.with(|d| activate_target(d, node0)) {
+                    self.web_record_action_origin(doc, n);
                     fx.push(ReaderEffect::Web(WebEffect::Act {
                         doc,
                         node: n,
@@ -6151,6 +6257,7 @@ impl Reader {
             }
             crate::doc_actor::DocNotice::FirstUseful { .. }
             | crate::doc_actor::DocNotice::Site { .. }
+            | crate::doc_actor::DocNotice::PrivateWindow { .. }
             | crate::doc_actor::DocNotice::Changed { .. }
             | crate::doc_actor::DocNotice::Policy { .. }
             | crate::doc_actor::DocNotice::NoDocument { .. }

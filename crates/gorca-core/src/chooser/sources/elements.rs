@@ -83,16 +83,33 @@ fn is_button(d: &WebDoc, id: DocNodeId) -> bool {
     d.node(id).is_some_and(|v| v.cats.intersects(Cat::BUTTON))
 }
 
+/// A virtual button silenced by `report.virtual_buttons = false` (or the feature gate off): it
+/// stays out of the elements list when `include_virtual` is false.
+fn is_hidden_button(d: &WebDoc, id: DocNodeId, include_virtual: bool) -> bool {
+    !include_virtual && crate::vact::vbutton_of(d, id).is_some()
+}
+
 /// Number of nodes in a category, from the treap's ranked counters. Form fields exclude buttons
 /// (buttons have their own category; every `Cat::BUTTON` node also carries `Cat::FORM_FIELD`).
-fn cat_total(d: &WebDoc, cat: ElementCat) -> usize {
+fn cat_total(d: &WebDoc, cat: ElementCat, include_virtual: bool) -> usize {
     let n = |c: Cat| d.count(c).unwrap_or(0) as usize;
     match cat {
         ElementCat::Headings => n(Cat::HEADING),
         ElementCat::Links => n(Cat::LINK),
         ElementCat::Landmarks => n(Cat::LANDMARK).saturating_add(n(Cat::REGION)),
         ElementCat::FormFields => n(Cat::FORM_FIELD).saturating_sub(n(Cat::BUTTON)),
-        ElementCat::Buttons => n(Cat::BUTTON),
+        ElementCat::Buttons if include_virtual => n(Cat::BUTTON),
+        ElementCat::Buttons => {
+            let mut total = 0usize;
+            let mut cur = d.first_of(Cat::BUTTON);
+            while let Some(id) = cur {
+                if !is_hidden_button(d, id, include_virtual) {
+                    total = total.saturating_add(1);
+                }
+                cur = d.next(id, Cat::BUTTON);
+            }
+            total
+        }
         ElementCat::Tables => n(Cat::TABLE),
     }
 }
@@ -188,9 +205,32 @@ fn kth_form_field(d: &WebDoc, k: usize) -> Option<DocNodeId> {
 }
 
 /// Nodes of `cat` in document order for `[start, end)`: one O(log n) seek, then `next` walking.
-fn collect_range(d: &WebDoc, cat: ElementCat, start: usize, end: usize) -> Vec<DocNodeId> {
+fn collect_range(
+    d: &WebDoc,
+    cat: ElementCat,
+    start: usize,
+    end: usize,
+    include_virtual: bool,
+) -> Vec<DocNodeId> {
     let mut out = Vec::with_capacity(end.saturating_sub(start));
     if start >= end {
+        return out;
+    }
+    if cat == ElementCat::Buttons && !include_virtual {
+        let mut index = 0usize;
+        let mut cur = d.first_of(Cat::BUTTON);
+        while let Some(id) = cur {
+            if !is_hidden_button(d, id, include_virtual) {
+                if index >= start && out.len() < end - start {
+                    out.push(id);
+                }
+                index = index.saturating_add(1);
+                if index >= end {
+                    break;
+                }
+            }
+            cur = d.next(id, Cat::BUTTON);
+        }
         return out;
     }
     let single = match cat {
@@ -262,8 +302,9 @@ fn all_nodes(
     cat: ElementCat,
     generation: u32,
     cancel: Option<&AtomicU32>,
+    include_virtual: bool,
 ) -> Option<Vec<DocNodeId>> {
-    let total = cat_total(d, cat);
+    let total = cat_total(d, cat, include_virtual);
     let mut out = Vec::with_capacity(total);
     let check = |i: usize| -> bool {
         !i.is_multiple_of(FILTER_CHECK_EVERY) || !cancelled(cancel, generation)
@@ -282,7 +323,9 @@ fn all_nodes(
                 if !check(out.len()) {
                     return None;
                 }
-                out.push(id);
+                if !is_hidden_button(d, id, include_virtual) {
+                    out.push(id);
+                }
                 cur = d.next(id, c);
             }
         }
@@ -369,11 +412,17 @@ fn item_of_node(d: &WebDoc, doc: DocId, cat: ElementCat, id: DocNodeId) -> Optio
     Some(item.with_state(item_state(d, id)?))
 }
 
-fn unfiltered_page(d: &WebDoc, doc: DocId, cat: ElementCat, range: Range<usize>) -> Page {
-    let total = cat_total(d, cat);
+fn unfiltered_page(
+    d: &WebDoc,
+    doc: DocId,
+    cat: ElementCat,
+    range: Range<usize>,
+    include_virtual: bool,
+) -> Page {
+    let total = cat_total(d, cat, include_virtual);
     let start = range.start.min(total);
     let end = range.end.min(total).min(start.saturating_add(PAGE_ITEMS));
-    let nodes = collect_range(d, cat, start, end);
+    let nodes = collect_range(d, cat, start, end, include_virtual);
     let items: Vec<ChooserItem> = nodes
         .iter()
         .filter_map(|id| item_of_node(d, doc, cat, *id))
@@ -434,6 +483,7 @@ struct FilterCache {
 struct Shared {
     doc: DocId,
     read: DocRead,
+    include_virtual: bool,
     keys: Mutex<[Option<Arc<CatKeys>>; 6]>,
     filter_cache: Mutex<FilterCache>,
     bg: Arc<FilterBg>,
@@ -448,9 +498,10 @@ fn build_keys_cancellable(
     kind: ElementCat,
     generation: u32,
     cancel: Option<&AtomicU32>,
+    include_virtual: bool,
 ) -> Option<Arc<CatKeys>> {
     let rev = d.revision();
-    let nodes = all_nodes(d, kind, generation, cancel)?;
+    let nodes = all_nodes(d, kind, generation, cancel, include_virtual)?;
     let mut keys = Vec::with_capacity(nodes.len());
     for (i, id) in nodes.iter().enumerate() {
         if i.is_multiple_of(FILTER_CHECK_EVERY) && cancelled(cancel, generation) {
@@ -564,7 +615,8 @@ impl Shared {
         let keys = if let Some(keys) = self.cached_keys(kind, rev) {
             keys
         } else {
-            let built = build_keys_cancellable(doc, kind, generation, cancel)?;
+            let built =
+                build_keys_cancellable(doc, kind, generation, cancel, self.include_virtual)?;
             self.store_keys(kind, rev, built)
         };
         let order = Arc::new(match_keys(&keys.keys, query.as_str(), generation, cancel)?);
@@ -709,9 +761,16 @@ impl ElementsSource {
     /// Open over `doc`'s current snapshot. Empty categories are omitted; if every category is
     /// empty the source has no categories and [`Self::is_empty`] is true.
     pub fn new(doc: DocId, read: DocRead) -> Self {
+        Self::with_virtual_buttons(doc, read, true)
+    }
+
+    /// Like [`Self::new`], with virtual buttons included only when `include_virtual` is true
+    /// (`report.virtual_buttons` and `[vactions] enabled`, ADR-0028 §2.2.1).
+    pub fn with_virtual_buttons(doc: DocId, read: DocRead, include_virtual: bool) -> Self {
         let shared = Arc::new(Shared {
             doc,
             read,
+            include_virtual,
             keys: Mutex::new(std::array::from_fn(|_| None)),
             filter_cache: Mutex::new(FilterCache::default()),
             bg: Arc::new(FilterBg {
@@ -723,7 +782,7 @@ impl ElementsSource {
         let mut categories = Vec::new();
         shared.read.with(|d| {
             for cat in ElementCat::ALL {
-                if cat_total(d, cat) > 0 {
+                if cat_total(d, cat, include_virtual) > 0 {
                     kinds.push(cat);
                     categories.push(Category::new(
                         CatId(u32::try_from(cat.index()).unwrap_or(0)),
@@ -747,7 +806,9 @@ impl ElementsSource {
 
     /// The node count of `cat` in the current snapshot (tests and diagnostics).
     pub fn total(&self, cat: ElementCat) -> usize {
-        self.shared.read.with(|d| cat_total(d, cat))
+        self.shared
+            .read
+            .with(|d| cat_total(d, cat, self.shared.include_virtual))
     }
 
     /// The categories this source offered at open.
@@ -759,9 +820,15 @@ impl ElementsSource {
     pub fn node_at(&self, cat: usize, index: usize) -> Option<DocNodeId> {
         let kind = *self.kinds.get(cat)?;
         self.shared.read.with(|d| {
-            collect_range(d, kind, index, index.saturating_add(1))
-                .into_iter()
-                .next()
+            collect_range(
+                d,
+                kind,
+                index,
+                index.saturating_add(1),
+                self.shared.include_virtual,
+            )
+            .into_iter()
+            .next()
         })
     }
 
@@ -794,7 +861,11 @@ impl ChooserSource for ElementsSource {
         let kind = *self.kinds.get(cat)?;
         let shared = &self.shared;
         if filter.is_empty() {
-            return Some(shared.read.with(|d| cat_total(d, kind)));
+            return Some(
+                shared
+                    .read
+                    .with(|d| cat_total(d, kind, shared.include_virtual)),
+            );
         }
         // A filtered count is served only from a ready result for the current revision: the
         // Reader never scans the key list.
@@ -816,11 +887,9 @@ impl ChooserSource for ElementsSource {
             return PageResult::Ready(Page::new(Vec::new(), Some(0), false));
         };
         if filter.is_empty() {
-            return PageResult::Ready(
-                self.shared
-                    .read
-                    .with(|d| unfiltered_page(d, self.shared.doc, kind, range)),
-            );
+            return PageResult::Ready(self.shared.read.with(|d| {
+                unfiltered_page(d, self.shared.doc, kind, range, self.shared.include_virtual)
+            }));
         }
         // Work from an owned snapshot, never inside the `DocRead` read guard.
         let snapshot = self.shared.read.snapshot();

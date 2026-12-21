@@ -403,6 +403,11 @@ impl SecretLines {
         self.prompt_following = PROMPT_FOLLOWING;
         self.pem_remaining = PEM_FOLLOWING;
     }
+
+    /// Whether the filter is still inside a prompt-following or PEM-secret window.
+    pub(crate) fn is_pending(&self) -> bool {
+        self.prompt_following > 0 || self.pem_remaining > 0
+    }
 }
 
 fn token_prefix(run: &str) -> bool {

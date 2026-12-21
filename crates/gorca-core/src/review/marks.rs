@@ -67,9 +67,10 @@ fn target_secret(dir: &MirrorDirectory, target: &ZoneTarget) -> bool {
 }
 
 /// Project the inclusive reading-order range between `a` and `b` in a fixed line model
-/// (Geometry or Terminal) to secret-free text. A terminal model is only the visible screen;
-/// when a prompt/PEM header scrolled off the top, the state machine starts fresh (fail-closed
-/// lookback is not available in the core for rows it never received).
+/// (Geometry or Terminal) to secret-free text. A terminal model carries the X-11 rows
+/// classified across screen updates (`LineModel::secret_lines`), so a prompt or PEM header
+/// that scrolled off the top still drops its continuation rows; other models classify from
+/// the top of the model.
 pub(crate) fn project_screen(
     model: &LineModel,
     a: &FlatPos,
@@ -83,12 +84,22 @@ pub(crate) fn project_screen(
     if model.lines.is_empty() || start.line > end_line {
         return MarkText::Empty;
     }
-    // X-11 secret lines: classify from the top so a prompt or PEM block earlier is respected.
-    let mut filter = SecretLines::default();
-    let mut secret_line = vec![false; usize::try_from(end_line).unwrap_or(0) + 1];
-    for (i, line) in model.lines.iter().enumerate().take(secret_line.len()) {
-        secret_line[i] = filter.is_secret(&line.text);
-    }
+    // X-11 secret lines: a terminal model carries the lookback classification; other models
+    // classify from the top so an earlier prompt or PEM block is respected.
+    let count = usize::try_from(end_line).unwrap_or(0) + 1;
+    let secret_line: Vec<bool> = if let Some(flags) = &model.secret_lines {
+        (0..count)
+            .map(|i| flags.get(i).copied().unwrap_or(true))
+            .collect()
+    } else {
+        let mut filter = SecretLines::default();
+        model
+            .lines
+            .iter()
+            .take(count)
+            .map(|line| filter.is_secret(&line.text))
+            .collect()
+    };
     let mut out = String::new();
     for line in start.line..=end_line {
         if secret_line.get(line as usize).copied().unwrap_or(false) {

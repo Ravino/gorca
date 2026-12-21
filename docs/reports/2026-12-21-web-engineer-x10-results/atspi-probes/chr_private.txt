@@ -1,0 +1,39 @@
+APPS: 3
+
+=== APP 'gnome-shell' dest :1.2 path /org/a11y/atspi/accessible/root
+/tmp/x10_probe.py:21: Warning: g_variant_get_variant: assertion 'g_variant_is_of_type (value, G_VARIANT_TYPE_VARIANT)' failed
+  return v.get_variant().get_string()
+  app role application attrs {}
+  WINDOW role='window' name='Main stage' desc='' attrs={}
+    [0] role='window' name='Main stage' desc='' attrs={}
+      [1] role='panel' name='' desc='' attrs={}
+      [1] role='panel' name='' desc='' attrs={}
+  walked 1370 nodes; hits 0 docs 0
+
+=== APP 'ibus-extension-gtk3' dest :1.3 path /org/a11y/atspi/accessible/root
+  app role application attrs {}
+
+=== APP 'Chromium' dest :1.5 path /org/a11y/atspi/accessible/root
+  app role application attrs {'explicit-name': 'true', 'name-from': 'attribute'}
+  WINDOW role='frame' name='Parity Page - Chromium (Incognito)' desc='' attrs={'class': 'BrowserRootView', 'explicit-name': 'true', 'name-from': 'attribute'}
+    [0] role='frame' name='Parity Page - Chromium (Incognito)' desc='' attrs={'class': 'BrowserRootView', 'explicit-name': 'true', 'name-from': 'attribute'}  <== HIT
+      [1] role='panel' name='' desc='' attrs={'class': 'NonClientView'}
+                [6] role='document web' name='Parity Page' desc='' attrs={'text-align': 'left', 'explicit-name': 'true', 'name-from': 'related-element', 'tag': '#document'}
+    DOC[6] role='document web' name='Parity Page' acc_attrs={'text-align': 'left', 'explicit-name': 'true', 'name-from': 'related-element', 'tag': '#document'} doc_attrs={'URI': 'file://<repo>/tests/parity/fixtures/parity_page.html', 'Title': 'Parity Page', 'MimeType': 'text/html', 'DocType': 'html'}
+      doc children: [('landmark', '')]
+                [6] role='button' name='Incognito' desc="You're Incognito" attrs=None  <== HIT
+  walked 260 nodes; hits 2 docs 1
+  WINDOW role='frame' name='' desc='' attrs={'class': 'RootView', 'explicit-name': 'true'}
+    [0] role='frame' name='' desc='' attrs={'class': 'RootView', 'explicit-name': 'true'}
+      [1] role='panel' name='' desc='' attrs={'class': 'RoundedOmniboxResultsFrame'}
+            [4] role='document web' name='' desc='' attrs={}
+    DOC[4] role='document web' name='' acc_attrs={} doc_attrs={'URI': '', 'Title': '', 'MimeType': '', 'DocType': ''}
+      doc children: []
+  walked 6 nodes; hits 0 docs 1
+  WINDOW role='frame' name='' desc='' attrs={'class': 'RootView', 'explicit-name': 'true'}
+    [0] role='frame' name='' desc='' attrs={'class': 'RootView', 'explicit-name': 'true'}
+      [1] role='panel' name='' desc='' attrs={'class': 'RoundedOmniboxResultsFrame'}
+            [4] role='document web' name='' desc='' attrs={}
+    DOC[4] role='document web' name='' acc_attrs={} doc_attrs={'URI': '', 'Title': '', 'MimeType': '', 'DocType': ''}
+      doc children: []
+  walked 6 nodes; hits 0 docs 1

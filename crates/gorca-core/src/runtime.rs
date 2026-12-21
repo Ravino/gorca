@@ -19,7 +19,7 @@
 //! back to the Reader as epoch-tagged messages (R3, E-3).
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -204,6 +204,9 @@ struct AppHandle {
     info: Arc<ArcSwap<gorca_model::AppInfo>>,
     /// `Appeared` resolved the real identity; an unresolved placeholder is fail-closed.
     identity_resolved: Arc<AtomicBool>,
+    /// ADR-0002 X-10: private/incognito browser window frames, shared with the fetch dispatcher
+    /// so a direct fetch into one is fail-closed before the app mirror's subtree mark lands.
+    private_windows: Arc<std::sync::Mutex<std::collections::HashSet<NodeKey>>>,
 }
 
 /// Lock-free app table, copy-on-write like the mirror directory.
@@ -895,6 +898,7 @@ fn spawn_app_actor(
             sensitive: Arc::clone(&sensitive),
             info: Arc::clone(&info_cell),
             identity_resolved: Arc::clone(&identity_resolved),
+            private_windows: Arc::new(std::sync::Mutex::new(std::collections::HashSet::new())),
         },
     );
     let links = ReaderLinks {
@@ -1269,8 +1273,15 @@ async fn do_fetch(shared: Arc<Shared>, job: FetchJob) {
     // ancestry so every direct fetch route (focus, revalidate, state, name, info) carries the
     // mark into presentation, the speech history and the presentation log.
     let shell_prompt = info.verified_shell;
+    let private_roots: Vec<NodeKey> = handle
+        .private_windows
+        .lock()
+        .map(|g| g.iter().copied().collect())
+        .unwrap_or_default();
     let intrinsic_secret = result.as_ref().is_ok_and(|n| {
-        snapshot_sticky_secret(n) || x6_ancestor_is_secret(&shared.mirrors, n, shell_prompt)
+        snapshot_sticky_secret(n)
+            || x6_ancestor_is_secret_with_roots(&shared.mirrors, n, shell_prompt, &private_roots)
+            || private_window_or_doc_secret(&shared, job.node, n, &private_roots)
     });
     let result = result.map(|n| {
         if sticky_x5 || intrinsic_secret {
@@ -1403,6 +1414,9 @@ struct X6Scan {
     exhausted: bool,
     subtree: HashMap<NodeKey, bool>,
     shells: HashMap<NodeKey, bool>,
+    /// X-10 private window frames: secret marks inside these subtrees belong to the window
+    /// only and are not an application-wide X-5/X-6 proof in the incomplete-ancestry fallback.
+    private_roots: Vec<NodeKey>,
 }
 
 impl X6Scan {
@@ -1412,6 +1426,7 @@ impl X6Scan {
             exhausted: false,
             subtree: HashMap::new(),
             shells: HashMap::new(),
+            private_roots: Vec::new(),
         }
     }
 
@@ -1544,11 +1559,12 @@ fn mirror_has_prompt_root(
         if !scan.take() {
             return true;
         }
-        if snapshot_app_secret_mark(s) {
+        if snapshot_app_secret_mark(s) && !in_private_roots(dir, k, &scan.private_roots) {
             return true;
         }
-        if snapshot_is_modal_dialog(s)
-            || (shell_prompt && (snapshot_is_dialog(s) || snapshot_is_window(s)))
+        if (snapshot_is_modal_dialog(s)
+            || (shell_prompt && (snapshot_is_dialog(s) || snapshot_is_window(s))))
+            && !in_private_roots(dir, k, &scan.private_roots)
         {
             if candidates.len() < MAX_X6_GAP_CANDIDATES {
                 candidates.push(k);
@@ -1586,8 +1602,95 @@ fn mirror_has_prompt_root(
 /// fetch. When the mirror ancestry is incomplete (a missing or unreadable ancestor) the answer is
 /// fail-closed: the application's live mirror is scanned (bounded) for an X-6 prompt root or a
 /// SECRET snapshot (R4-1).
+#[cfg(test)]
 fn x6_ancestor_is_secret(dir: &MirrorDirectory, snap: &NodeSnapshot, shell_prompt: bool) -> bool {
     x6_ancestor_is_secret_in(dir, snap, shell_prompt, &mut X6Scan::new())
+}
+
+/// [`x6_ancestor_is_secret`] with the X-10 private window frames for the fallback's exclusion.
+fn x6_ancestor_is_secret_with_roots(
+    dir: &MirrorDirectory,
+    snap: &NodeSnapshot,
+    shell_prompt: bool,
+    private_roots: &[NodeKey],
+) -> bool {
+    let mut scan = X6Scan::new();
+    scan.private_roots.extend_from_slice(private_roots);
+    x6_ancestor_is_secret_in(dir, snap, shell_prompt, &mut scan)
+}
+
+/// Is `key` a known X-10 private window frame or inside one? Walks the mirror ancestry bounded;
+/// used to keep private-window secret marks from proving an application-wide secret in the
+/// X-6 incomplete-ancestry fallback.
+fn in_private_roots(dir: &MirrorDirectory, key: NodeKey, roots: &[NodeKey]) -> bool {
+    if roots.is_empty() {
+        return false;
+    }
+    let max_hops = usize::try_from(gorca_doc_source_api::limits::MAX_DEPTH).unwrap_or(usize::MAX);
+    let mut cur = Some(key);
+    for _ in 0..max_hops {
+        let Some(k) = cur else { break };
+        if k.app != key.app {
+            break;
+        }
+        if roots.contains(&k) {
+            return true;
+        }
+        let Lookup::Hit(s) = dir.lookup(k) else {
+            break;
+        };
+        cur = s.parent();
+    }
+    false
+}
+
+/// ADR-0002 X-10 fail-closed direct-fetch answer: `node` is a document node of a private
+/// document (its doc mirror root/ancestry is secret) or inside a known private window frame.
+fn private_window_or_doc_secret(
+    shared: &Shared,
+    node: NodeKey,
+    snap: &NodeSnapshot,
+    private_roots: &[NodeKey],
+) -> bool {
+    if let Some((doc, dnode)) = shared.web.join.get(node)
+        && let Some(h) = shared.web.docs.get(doc)
+        && h.read.with(|d| crate::speakable::secret(d, dnode))
+    {
+        return true;
+    }
+    snapshot_chain_in_private_roots(&shared.mirrors, node, snap, private_roots)
+}
+
+/// Is `node` (or its ancestor chain starting at `snap.parent()`) a known X-10 private window
+/// frame? Bounded by the engine's maximum depth.
+fn snapshot_chain_in_private_roots(
+    mirrors: &MirrorDirectory,
+    node: NodeKey,
+    snap: &NodeSnapshot,
+    private_roots: &[NodeKey],
+) -> bool {
+    if private_roots.is_empty() {
+        return false;
+    }
+    if private_roots.contains(&node) {
+        return true;
+    }
+    let max_hops = usize::try_from(gorca_doc_source_api::limits::MAX_DEPTH).unwrap_or(usize::MAX);
+    let mut cur = snap.parent();
+    for _ in 0..max_hops {
+        let Some(k) = cur else { break };
+        if k.app != node.app {
+            break;
+        }
+        if private_roots.contains(&k) {
+            return true;
+        }
+        let Lookup::Hit(s) = mirrors.lookup(k) else {
+            break;
+        };
+        cur = s.parent();
+    }
+    false
 }
 
 fn x6_ancestor_is_secret_in(
@@ -2173,6 +2276,50 @@ fn spawn_clipboard(
     });
 }
 
+/// Retry slots for X-10 secret-window marks that found a full app fill queue. The mark is a
+/// privacy guarantee, so a rare full queue parks a bounded retry instead of dropping it.
+const MAX_SECRET_WINDOW_RETRIES: usize = 4;
+static SECRET_WINDOW_RETRIES: AtomicUsize = AtomicUsize::new(0);
+
+/// ADR-0002 X-10: record a private browser window on the app handle (direct-fetch guard) and ask
+/// the app actor to mark its mirror subtree sticky secret. If the fill queue is full, retry off
+/// the caller's thread for a bounded time; the mark is never silently dropped.
+fn send_secret_window(shared: &Shared, window: NodeKey) {
+    let Some(h) = shared.apps.get(window.app) else {
+        return;
+    };
+    if let Ok(mut roots) = h.private_windows.lock() {
+        roots.insert(window);
+    } else {
+        tracing::warn!(app = ?window.app, "X-10 private-window set poisoned");
+    }
+    let msg = match h.fill.try_send(FillMsg::SecretWindow { window }) {
+        Ok(()) | Err(mpsc::error::TrySendError::Closed(_)) => return,
+        Err(mpsc::error::TrySendError::Full(msg)) => msg,
+    };
+    if SECRET_WINDOW_RETRIES.fetch_add(1, Ordering::AcqRel) >= MAX_SECRET_WINDOW_RETRIES {
+        SECRET_WINDOW_RETRIES.fetch_sub(1, Ordering::AcqRel);
+        tracing::warn!("X-10 secret-window mark dropped: fill queue full and retries busy");
+        return;
+    }
+    let tx = h.fill.clone();
+    let spawned = tokio::runtime::Handle::try_current().map(|rt| {
+        rt.spawn(async move {
+            let dl =
+                gorca_rt::Deadline(std::time::Instant::now() + std::time::Duration::from_secs(2));
+            let sent = gorca_rt::with_deadline(dl, tx.send(msg)).await;
+            if !matches!(sent, Ok(Ok(()))) {
+                tracing::warn!("X-10 secret-window mark dropped: fill queue stayed full");
+            }
+            SECRET_WINDOW_RETRIES.fetch_sub(1, Ordering::AcqRel);
+        })
+    });
+    if spawned.is_err() {
+        SECRET_WINDOW_RETRIES.fetch_sub(1, Ordering::AcqRel);
+        tracing::warn!("X-10 secret-window mark dropped: fill queue full without a runtime");
+    }
+}
+
 /// Browse-mode effects of the Reader: fire and forget, never awaited (BI-1).
 fn exec_web(shared: &Shared, w: WebEffect) {
     match w {
@@ -2191,6 +2338,7 @@ fn exec_web(shared: &Shared, w: WebEffect) {
                 }
             }
         }
+        WebEffect::SecretWindow { window } => send_secret_window(shared, window),
         WebEffect::Select {
             doc,
             node,
@@ -2412,8 +2560,17 @@ async fn hit_review(
         let Some(io) = pointer_review_io(shared, surface.app) else {
             continue;
         };
-        let Ok(Ok(target)) =
-            gorca_rt::with_deadline(total, build::locate(&io, surface, None, false)).await
+        let Ok(Ok(target)) = gorca_rt::with_deadline(
+            total,
+            build::locate(
+                &io,
+                surface,
+                None,
+                false,
+                gorca_connector_api::LocateAim::Centre,
+            ),
+        )
+        .await
         else {
             continue;
         };
@@ -2728,13 +2885,14 @@ fn spawn_review(set: &mut JoinSet<()>, shared: &Arc<Shared>, e: ReaderEffect) {
                     }
                     // An item outside the window has no location: scroll it into view once and look again.
                     let strict = req.fallback;
-                    let target = match build::locate(&io, req.node, req.offset, strict).await {
+                    let aim = gorca_connector_api::LocateAim::from(req.aim);
+                    let target = match build::locate(&io, req.node, req.offset, strict, aim).await {
                         Err(PointerError::NoLocation) if req.item.is_some() || req.fallback => {
                             let scroll =
                                 gorca_connector_api::ActionReq::ScrollTo { node: req.node };
                             if build::try_item_action(&io, scroll).await? {
                                 tokio::time::sleep(Duration::from_millis(60)).await;
-                                build::locate(&io, req.node, req.offset, strict).await?
+                                build::locate(&io, req.node, req.offset, strict, aim).await?
                             } else {
                                 return Err(PointerError::NoLocation);
                             }
@@ -2746,7 +2904,7 @@ fn spawn_review(set: &mut JoinSet<()>, shared: &Arc<Shared>, e: ReaderEffect) {
                     // only if the point did not move (and the Enter is still current).
                     let target = if req.fallback {
                         tokio::time::sleep(Duration::from_millis(40)).await;
-                        let again = build::locate(&io, req.node, req.offset, strict).await?;
+                        let again = build::locate(&io, req.node, req.offset, strict, aim).await?;
                         if !same_point(&target, &again) || stale(req.not_after) {
                             return Err(PointerError::Stale);
                         }
@@ -3304,6 +3462,96 @@ mod tests {
             "a sibling outside the modal dialog is not secret"
         );
     }
+    #[test]
+    fn x10_private_window_secret_marks_stay_local_and_do_not_over_secret_a_normal_window() {
+        use gorca_model::sem::{SemFlags, SemRole};
+        let app = AppId {
+            connector: ConnectorId(1),
+            serial: 13,
+        };
+        let (mut writer, read) = gorca_mirror::mirror();
+        let snaps = vec![
+            snap_with(
+                app,
+                1,
+                None,
+                &[2, 3],
+                sem_rec(SemRole::Window, SemFlags::empty()),
+                "Normal",
+            ),
+            snap_with(
+                app,
+                2,
+                Some(1),
+                &[],
+                sem_rec(SemRole::Button, SemFlags::empty()),
+                "Normal chrome",
+            ),
+            snap_with(
+                app,
+                3,
+                Some(1),
+                &[4],
+                sem_rec(SemRole::Window, SemFlags::SECRET),
+                "Private Window",
+            ),
+            snap_with(
+                app,
+                4,
+                Some(3),
+                &[],
+                sem_rec(SemRole::Button, SemFlags::SECRET),
+                "Private chrome",
+            ),
+        ];
+        writer.apply(
+            gorca_model::SnapshotBatch::new(snaps.clone()),
+            gorca_mirror::ApplyOrigin::Push,
+        );
+        let dir = MirrorDirectory::new();
+        dir.insert(app, &read);
+        let key = |id| NodeKey {
+            app,
+            local: gorca_model::LocalId(id),
+        };
+        let roots = [key(3)];
+        let normal = snaps[1].clone();
+        let private = snaps[3].clone();
+        assert!(!x6_ancestor_is_secret_with_roots(
+            &dir, &normal, false, &roots
+        ));
+        assert!(x6_ancestor_is_secret_with_roots(
+            &dir, &private, false, &roots
+        ));
+        assert!(snapshot_chain_in_private_roots(
+            &dir,
+            key(4),
+            &private,
+            &roots
+        ));
+        assert!(snapshot_chain_in_private_roots(
+            &dir,
+            key(3),
+            &snaps[2],
+            &roots
+        ));
+        assert!(!snapshot_chain_in_private_roots(
+            &dir,
+            key(2),
+            &normal,
+            &roots
+        ));
+        // Without the roots, the private window's secret marks look application-wide in the
+        // incomplete-ancestry fallback (the reason X-10 passes them to exclude the window).
+        assert!(mirror_has_prompt_root(&dir, app, false, &mut X6Scan::new()));
+        let mut scan = X6Scan::new();
+        scan.private_roots.extend_from_slice(&roots);
+        assert!(
+            !mirror_has_prompt_root(&dir, app, false, &mut scan),
+            "a private window's secret marks must not secret a normal window through the X-6 gap fallback"
+        );
+    }
+
     #[test]
     fn x6_gap_fallback_fails_closed_when_the_live_scan_is_truncated() {
         use gorca_model::sem::{SemFlags, SemRole};
@@ -3865,6 +4113,9 @@ mod tests {
                     sensitive: Arc::new(AtomicBool::new(false)),
                     info,
                     identity_resolved: Arc::new(AtomicBool::new(true)),
+                    private_windows: Arc::new(std::sync::Mutex::new(
+                        std::collections::HashSet::new(),
+                    )),
                 },
             );
             let cfg = Arc::new(std::sync::Mutex::new(BackendCfg::default()));

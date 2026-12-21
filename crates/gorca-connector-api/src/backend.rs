@@ -73,7 +73,8 @@ pub enum BackendOp {
     /// `DoDefault`, `Focus`, `SetCaret`, `Select`, `ScrollTo`, `SetValue`, `Click`, `ContextMenu`.
     Action(ActionReq),
     /// Where a pointer must go to hit `node` (or its character `offset`, a scalar offset in the node's
-    /// text): the pointer resolver of ADR-0025. Answered with `BackendReply::Target`.
+    /// text): the pointer resolver of ADR-0025. `aim` selects the point inside the visible target
+    /// rectangle (ADR-0028 G-2). Answered with `BackendReply::Target`.
     Locate {
         node: NodeKey,
         offset: Option<u32>,
@@ -82,6 +83,7 @@ pub enum BackendOp {
         /// the node or inside it, and a hit test that errors or cannot be asked refuses. The refusals
         /// are `BackendError::Protocol(LOCATE_COVERED | LOCATE_STALE)`.
         strict: bool,
+        aim: LocateAim,
     },
     /// Hit-test `point` (in the AT-SPI coordinate space of `root`, e.g. a surface root or an
     /// application root) and answer the deepest object there (`BackendReply::Hit`). `root` scopes
@@ -94,6 +96,19 @@ pub enum BackendOp {
     /// The cheapest possible liveness check of the app (AT-SPI: `GetRole` on the app root). Used
     /// by the `Hung` probe (I-4); answered with `BackendReply::ActionDone`.
     Probe,
+}
+
+/// Where a `Locate` aims inside the target's visible rectangle (ADR-0028 G-2).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LocateAim {
+    /// The centre of the target's visible rectangle (the default of ADR-0025).
+    Centre,
+    /// A point at `(x, y)` in 1/1000 of the target's visible rectangle (0 = left/top, 1000 =
+    /// right/bottom, clamped to the rectangle interior).
+    At { x: u16, y: u16 },
+    /// A point inside the target's visible rectangle and outside this descendant's visible
+    /// rectangle; the hit test must not land on the excluded node or inside it (G-3).
+    Outside { node: NodeKey },
 }
 
 /// `Locate { strict }` refusal: something else is at the point (an overlay, or a hit test that

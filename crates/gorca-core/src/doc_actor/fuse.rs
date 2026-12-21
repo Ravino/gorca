@@ -1130,7 +1130,9 @@ impl FuseStage {
                 | DocDelta::Children { .. }
                 | DocDelta::Text { .. }
                 | DocDelta::Removed(_)
-                | DocDelta::Hint(DocHint::Scrolled | DocHint::Visited(_))
+                | DocDelta::Hint(
+                    DocHint::Scrolled | DocHint::Visited(_) | DocHint::PrivateWindow { .. },
+                )
                 | DocDelta::Settled { .. } => {}
             }
         }

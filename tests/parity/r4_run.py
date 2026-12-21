@@ -210,6 +210,29 @@ class Rig(W.Rig):
                 missing, bad, errs, detail)), file=sys.stderr, flush=True)
         return rec
 
+    def setup(self, target, row, name, act):
+        """Record an environmental setup action that is not a spoken review command."""
+        try:
+            r = act()
+            ok = isinstance(r, tuple) and bool(r) and r[0] is True
+            detail = "" if ok else repr(r)
+        except Exception as e:  # noqa: BLE001
+            ok, detail = False, "%s: %s" % (type(e).__name__, e)
+        rec = {
+            "target": target, "row": row, "step": name,
+            "spoken": [], "ok": bool(ok),
+            "status": "PASS" if ok else "FAIL",
+            "missing": [], "forbidden": [], "error_words": [],
+            "detail": detail, "at_ms": [], "first_ms": None,
+        }
+        if self.rows and row not in self.rows:
+            return rec
+        self.results.append(rec)
+        print("%-8s %-5s %-34s %s %r %s" % (
+            target, row, name[:34], "PASS" if ok else "FAIL", [], detail),
+            file=sys.stderr, flush=True)
+        return rec
+
     def step_say_all_abort(self, target, row, name, start_act, stop_act=ESC):
         m = self.ssip.mark()
         t0 = time.monotonic()
@@ -785,7 +808,8 @@ def qt_target(rig, target):
 
 
 def shell_target(rig, target):
-    rig.step(target, "R4-00", "shell: hide overview", lambda: rig.eval("Main.overview.hide(); 1"))
+    rig.setup(target, "R4-00", "shell: hide overview",
+              lambda: rig.eval("Main.overview.hide(); 1"))
     time.sleep(1)
     rig.tap(42)
     p1 = rig.spawn(["/usr/bin/python3", os.path.join(ROOT, "tests", "shell", "gtkwin.py"),
@@ -849,6 +873,10 @@ def shell_target(rig, target):
 
 
 def vte_target(rig, target):
+    # The private Shell world starts with the overview visible; hide it before launching, as
+    # shell_target does, so the terminal window maps focused instead of only after the first key.
+    rig.eval("Main.overview.hide(); 1")
+    time.sleep(0.3)
     app_id = "org.gnome.Terminal.Parity"
     env = dict(os.environ, GDK_BACKEND="wayland", LANG="C.UTF-8")
     server = subprocess.Popen(["/usr/libexec/gnome-terminal-server", "--app-id", app_id],
@@ -866,7 +894,7 @@ def vte_target(rig, target):
     client = subprocess.Popen(
         ["gnome-terminal", "--app-id", app_id, "--window", "--title=ParityTerm",
          "--geometry=100x30", "--", "env", "PS1=$ ", "bash", "--norc", "--noprofile", "-c",
-         "printf 'alpha bravo\\ncharlie delta\\necho foxtrot\\n'; sleep 600"],
+         "printf 'alpha bravo\\ncharlie delta\\necho foxtrot'; sleep 600"],
         env=env, stdout=open(os.path.join(rig.out, "vte-client.log"), "wb"),
         stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
     rig.apps.append(client)
@@ -881,6 +909,12 @@ def vte_target(rig, target):
                     break
             time.sleep(2.5)
             rig.settle(longest=8)
+            # The headless Shell takes keyboard focus on the first RemoteDesktop key, so the
+            # focused terminal reaches the reader with that key; wake it with a bare modifier
+            # and let the focus announcement and terminal tracking settle before R4-19.
+            rig.tap(SHIFT)
+            time.sleep(0.5)
+            rig.settle(quiet=1.0, longest=4)
             ok = True
             break
         time.sleep(0.5)
@@ -913,11 +947,13 @@ def vte_target(rig, target):
              expect_any=[("object review",), ("screen review",)])
     rig.step(target, "R4-17", "vte: mode_prev", lambda: rig.kp(1, gorca=True),
              expect_any=[("object review",), ("screen review",)])
+    # Screen review has a positioned terminal cursor here; object navigation to the tab leaves
+    # the line model, where "no location" for a mark is the ADR-0035 outcome.
+    rig.step(target, "R4-38", "vte: copy_mark", lambda: rig.gkey(F9),
+             expect=("copy start mark set",), allow_error=True)
     rig.step(target, "R4-01", "vte: object.current", lambda: rig.kp(5, gorca=True))
     rig.step(target, "R4-02", "vte: object.next", lambda: rig.kp(6, gorca=True))
     rig.step(target, "R4-04", "vte: object.parent", lambda: rig.kp(8, gorca=True))
-    rig.step(target, "R4-38", "vte: copy_mark", lambda: rig.gkey(F9),
-             expect=("copy start mark set",), allow_error=True)
     # Desktop root
     reached = walk_desktop(rig, target)
     if reached:

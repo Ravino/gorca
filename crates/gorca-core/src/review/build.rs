@@ -842,6 +842,7 @@ pub async fn locate(
     node: NodeKey,
     offset: Option<u32>,
     strict: bool,
+    aim: gorca_connector_api::LocateAim,
 ) -> Result<gorca_output_api::PointTarget, gorca_output_api::PointerError> {
     use gorca_output_api::PointerError;
     let r = with_deadline(
@@ -852,6 +853,7 @@ pub async fn locate(
                 node,
                 offset,
                 strict,
+                aim,
             },
         ),
     )

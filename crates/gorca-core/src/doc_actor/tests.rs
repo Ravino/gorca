@@ -1266,6 +1266,177 @@ mod fused {
         r.shutdown.cancel();
         let _ = r.task.await;
     }
+
+    #[tokio::test]
+    async fn x10_private_window_hint_marks_the_document_secret_before_first_content() {
+        let mut r = rig_full_with(
+            super::super::repair::RepairPolicy::ALL,
+            Some(setup()),
+            false,
+        );
+        let window = nk(900);
+        let mut ds = vec![DocDelta::Hint(gorca_model::DocHint::PrivateWindow {
+            window,
+        })];
+        ds.extend(batch());
+        r.script.batches.send(ds).await.unwrap();
+        let mut got_window = false;
+        let mut got_first = false;
+        while !(got_window && got_first) {
+            let n = next_notice(&mut r).await;
+            if let DocNotice::PrivateWindow { doc, window: w } = &n {
+                assert_eq!(*doc, DocId(7));
+                assert_eq!(*w, window);
+                got_window = true;
+            }
+            if matches!(&n, DocNotice::FirstUseful { .. }) {
+                got_first = true;
+            }
+        }
+        for local in [11, 12, 14] {
+            let (_, id) = r.join.get(nk(local)).expect("joined node");
+            r.handle.read.with(|d| {
+                let v = d.node(id).expect("node");
+                let e = v.data.and_then(|m| m.sem.clone()).expect("fused entry");
+                assert!(
+                    e.sem.flags.contains(gorca_model::sem::SemFlags::SECRET),
+                    "local {local} entry must carry SECRET in the first publish"
+                );
+                assert!(
+                    crate::speakable::secret(d, id),
+                    "local {local} must be secret under the shared question"
+                );
+            });
+        }
+        let masked = r.handle.read.with(|d| {
+            let id = d
+                .preorder()
+                .find(|id| d.node(*id).and_then(|v| v.text) == Some("hello "))
+                .expect("text node");
+            let off = d.offset_of(id).expect("offset");
+            crate::speakable::text_in(d, off, off + 5)
+        });
+        assert_eq!(masked, "\u{2022}".repeat(5));
+        // A node arriving after the hint is secret too, and the hint is not reported twice.
+        let mut later = block(src(20, Role::Paragraph, Some(30)));
+        later.name = Some(Arc::from("later-private"));
+        r.script
+            .batches
+            .send(vec![
+                DocDelta::Hint(gorca_model::DocHint::PrivateWindow { window }),
+                DocDelta::Upsert(vec![later]),
+                kids(1, &[2, 20]),
+                DocDelta::Settled { batch: 2 },
+            ])
+            .await
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            let whole = r.handle.read.with(|d| {
+                [11, 12, 14, 30].iter().all(|local| {
+                    let Some((_, id)) = r.join.get(nk(*local)) else {
+                        return false;
+                    };
+                    crate::speakable::secret(d, id)
+                })
+            });
+            if whole {
+                break;
+            }
+            assert!(Instant::now() < deadline, "later node must be secret");
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        let extra = tokio::time::timeout(Duration::from_millis(120), r.notices.recv()).await;
+        assert!(
+            !matches!(extra, Ok(Some(DocNotice::PrivateWindow { .. }))),
+            "the private window notice must not repeat: {extra:?}"
+        );
+        r.shutdown.cancel();
+        let _ = r.task.await;
+    }
+
+    #[tokio::test]
+    async fn x10_a_late_private_window_hint_marks_existing_content_and_future_nodes() {
+        let mut r = rig_full_with(
+            super::super::repair::RepairPolicy::ALL,
+            Some(setup()),
+            false,
+        );
+        r.script.batches.send(batch()).await.unwrap();
+        next_notice(&mut r).await;
+        for local in [11, 12, 14] {
+            let (_, id) = r.join.get(nk(local)).expect("joined node");
+            r.handle
+                .read
+                .with(|d| assert!(!crate::speakable::secret(d, id)));
+        }
+        let window = nk(901);
+        r.script
+            .batches
+            .send(vec![
+                DocDelta::Hint(gorca_model::DocHint::PrivateWindow { window }),
+                DocDelta::Settled { batch: 2 },
+            ])
+            .await
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            let all_secret = r.handle.read.with(|d| {
+                [11, 12, 14].iter().all(|local| {
+                    let Some((_, id)) = r.join.get(nk(*local)) else {
+                        return false;
+                    };
+                    crate::speakable::secret(d, id)
+                })
+            });
+            if all_secret {
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "existing document nodes were not marked secret"
+            );
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        loop {
+            if let DocNotice::PrivateWindow { doc, window: w } = next_notice(&mut r).await {
+                assert_eq!(doc, DocId(7));
+                assert_eq!(w, window);
+                break;
+            }
+        }
+        // Content published after the late hint is secret as well.
+        let mut later = block(src(21, Role::Paragraph, Some(31)));
+        later.name = Some(Arc::from("after-late-private"));
+        r.script
+            .batches
+            .send(vec![
+                DocDelta::Upsert(vec![later]),
+                kids(1, &[2, 21]),
+                DocDelta::Settled { batch: 3 },
+            ])
+            .await
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            let secret = r.handle.read.with(|d| {
+                d.preorder().any(|id| {
+                    d.node(id).and_then(|v| v.name) == Some("after-late-private")
+                        && crate::speakable::secret(d, id)
+                })
+            });
+            if secret {
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "a node arriving after the late hint must be secret"
+            );
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        r.shutdown.cancel();
+        let _ = r.task.await;
+    }
 }
 
 #[tokio::test]

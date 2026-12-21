@@ -26,7 +26,8 @@ use gorca_doc_source_api::{
     JoinKeyCaps, RepairReport, SourceCaps, SourceError, SourceKind, web_attrs,
 };
 use gorca_model::{
-    DocDelta, DocHint, LocalId, NodeEvent, PropMask, Role, SrcNode, SrcNodeId, TextEdit, TextUnit,
+    DocDelta, DocHint, LocalId, NodeEvent, NodeKey, PropMask, Role, SrcNode, SrcNodeId, TextEdit,
+    TextUnit, WebEngine,
 };
 use gorca_rt::{BoxFuture, Deadline, mpsc};
 use smallvec::SmallVec;
@@ -38,6 +39,7 @@ use crate::fetch::{
 };
 use crate::identity::{IdentityMap, MatchStats, SibInfo, Sig};
 use crate::p2p::AppConn;
+use crate::privacy::{self, Detection};
 use crate::roles;
 use crate::runs::RunLayer;
 use crate::wake;
@@ -82,6 +84,9 @@ pub struct SourceConfig {
     pub report_url: bool,
     /// Events that did not fit while dormant, after which a wake rebuilds from scratch anyway.
     pub dormant_marks: usize,
+    /// ADR-0002 X-10: which browser engine's private/incognito window markers to look for on
+    /// the top-level window frame. `WebEngine::None` disables the probe (non-factory sources).
+    pub privacy: WebEngine,
 }
 
 /// The hypertext range Gecko takes for `sp` (Firefox 153 ESR, measured): an end offset that names
@@ -162,6 +167,7 @@ impl Default for SourceConfig {
             quirks: EngineQuirks::default(),
             report_url: false,
             dormant_marks: 100_000,
+            privacy: WebEngine::None,
         }
     }
 }
@@ -613,7 +619,26 @@ struct Live {
     /// The retry of unfinished reads in flight. It reads on a task of its own and the loop applies
     /// the result, so a hung node never holds up a refresh, a request or an event.
     retry_task: Option<tokio::task::JoinHandle<Vec<RetryRead>>>,
+    /// ADR-0002 X-10: the private window already reported (its top-level frame key), if any.
+    private: Option<NodeKey>,
+    /// A navigation/resync asks for the window frame to be classified again.
+    privacy_refetch: bool,
+    /// When the next retry of an Unknown privacy probe is due, and how many ran.
+    privacy_retry_at: Option<Instant>,
+    privacy_attempts: u8,
 }
+
+/// Budget of one privacy probe (walk to the window frame plus its chrome `GetTree`).
+const PRIVACY_BUDGET: Duration = Duration::from_millis(80);
+/// How long the first build waits for the privacy probe before publishing fail-open; the probe
+/// keeps running and a later positive answer still marks the document and its window secret.
+const PRIVACY_WAIT: Duration = Duration::from_millis(100);
+/// Retries after the initial Unknown probe (300/600/1200 ms backoff; a hung or transiently
+/// unavailable browser), so at most four probes run per document build.
+const PRIVACY_RETRIES: u8 = 3;
+
+/// The bounded privacy probe running beside the build and later refreshes.
+type PrivacyJob = tokio::task::JoinHandle<Detection>;
 
 /// Attempts after the first read before an unread node is left alone.
 const MAX_UNREAD_RETRIES: u8 = 3;
@@ -875,6 +900,92 @@ impl AtspiDocSource {
         })
     }
 
+    /// Start the bounded X-10 privacy probe for this document's window frame.
+    fn start_privacy_job(&self) -> Option<PrivacyJob> {
+        if self.config.privacy == WebEngine::None {
+            return None;
+        }
+        let (app, root, engine) = (
+            Arc::clone(&self.app),
+            self.root_path.clone(),
+            self.config.privacy,
+        );
+        Some(tokio::spawn(async move {
+            privacy::detect_private_window(&app, &root, engine, PRIVACY_BUDGET).await
+        }))
+    }
+
+    /// Give the privacy probe a bounded head start before the first content is published, so a
+    /// private window's document is marked secret before anything of it can be spoken. A probe
+    /// still running is not cancelled: its later positive answer still marks the doc and window.
+    async fn settle_privacy_initial(
+        live: &mut Live,
+        ctx: &DocSourceCtx,
+        job: &mut Option<PrivacyJob>,
+    ) {
+        let outcome = match job.as_mut() {
+            Some(h) => Some(tokio::time::timeout(PRIVACY_WAIT, &mut *h).await),
+            None => None,
+        };
+        if let Some(res) = outcome {
+            *job = None;
+            let d = match res {
+                Ok(Ok(d)) => d,
+                Ok(Err(_)) | Err(_) => Detection::Unknown,
+            };
+            Self::on_privacy_result(live, ctx, d);
+        }
+    }
+
+    /// Apply one privacy probe outcome: a positive answer is reported once as a
+    /// `DocHint::PrivateWindow` before any further delta; an Unknown answer schedules a bounded
+    /// retry; a Normal answer ends the probes.
+    fn on_privacy_result(live: &mut Live, ctx: &DocSourceCtx, d: Detection) {
+        match d {
+            Detection::Private(w) => {
+                live.privacy_retry_at = None;
+                live.privacy_attempts = 0;
+                let key = NodeKey {
+                    app: ctx.app,
+                    local: gorca_dbus::drain::local_id(&w.path),
+                };
+                if live.private == Some(key) {
+                    return;
+                }
+                live.private = Some(key);
+                tracing::info!(
+                    target: "gorca_phase",
+                    phase = "private_window",
+                    doc = ctx.doc.0,
+                    mark = ?w.mark,
+                    "browser private window detected"
+                );
+                live.out.emit(
+                    &ctx.sink,
+                    vec![DocDelta::Hint(DocHint::PrivateWindow { window: key })],
+                );
+            }
+            Detection::Normal => {
+                live.privacy_retry_at = None;
+                live.privacy_attempts = 0;
+            }
+            Detection::Unknown => {
+                live.privacy_attempts = live.privacy_attempts.saturating_add(1);
+                tracing::debug!(
+                    doc = ctx.doc.0,
+                    attempts = live.privacy_attempts,
+                    "privacy probe unavailable"
+                );
+                if live.private.is_none() && live.privacy_attempts <= PRIVACY_RETRIES {
+                    let back = Duration::from_millis(300) * (1u32 << (live.privacy_attempts - 1));
+                    live.privacy_retry_at = Some(Instant::now() + back);
+                } else {
+                    live.privacy_retry_at = None;
+                }
+            }
+        }
+    }
+
     async fn run(mut self, mut ctx: DocSourceCtx) -> Result<(), SourceError> {
         let mut live = Live {
             extents_task: None,
@@ -907,11 +1018,16 @@ impl AtspiDocSource {
             touched_overflow: false,
             unread: HashMap::new(),
             retry_task: None,
+            private: None,
+            privacy_refetch: false,
+            privacy_retry_at: None,
+            privacy_attempts: 0,
         };
         let mut flight: Option<Flight> = None;
         // The URL is read beside the build; its answer is reported as a hint when it comes,
         // carrying the navigation id it was read for.
         let mut url_job: Option<UrlJob> = self.start_url_job();
+        let mut privacy_job: Option<PrivacyJob> = self.start_privacy_job();
 
         // Build. A failed block fetch is the one hard error: nothing to mirror.
         let t_attach = Instant::now();
@@ -932,6 +1048,7 @@ impl AtspiDocSource {
                 }
                 Ok((a, _, _)) => {
                     // Everything fitted in the first block.
+                    Self::settle_privacy_initial(&mut live, &ctx, &mut privacy_job).await;
                     self.finish_build(&mut live, &ctx, &[&a], t_attach, true);
                     None
                 }
@@ -947,11 +1064,13 @@ impl AtspiDocSource {
             )
             .await
             .map_err(|e| map_fetch(&e))?;
+            Self::settle_privacy_initial(&mut live, &ctx, &mut privacy_job).await;
             self.finish_build(&mut live, &ctx, &[&doc], t_attach, true);
             None
         };
         if let Some((a, plan, consumed)) = first {
             // Push the top of the document now; fetch the rest while the mirror is already usable.
+            Self::settle_privacy_initial(&mut live, &ctx, &mut privacy_job).await;
             let n_a = a.block.node_count();
             register_locals(&mut live, &a);
             let deltas = a
@@ -1037,6 +1156,27 @@ impl AtspiDocSource {
                         }
                     }
                 }
+                pr = async {
+                    match privacy_job.as_mut() {
+                        Some(h) => h.await,
+                        None => std::future::pending().await,
+                    }
+                }, if privacy_job.is_some() => {
+                    privacy_job = None;
+                    let d = pr.unwrap_or(Detection::Unknown);
+                    Self::on_privacy_result(&mut live, &ctx, d);
+                }
+                () = async {
+                    match live.privacy_retry_at {
+                        Some(t) => tokio::time::sleep_until(tokio::time::Instant::from_std(t)).await,
+                        None => std::future::pending().await,
+                    }
+                }, if live.privacy_retry_at.is_some() && privacy_job.is_none() => {
+                    live.privacy_retry_at = None;
+                    if live.private.is_none() {
+                        privacy_job = self.start_privacy_job();
+                    }
+                }
                 req = ctx.requests.recv() => {
                     let Some(req) = req else { return Ok(()) };
                     self.handle_request(&mut live, &ctx, &mut flight, req).await;
@@ -1055,6 +1195,12 @@ impl AtspiDocSource {
                             h.abort();
                         }
                         url_job = self.start_url_job();
+                    }
+                    if std::mem::take(&mut live.privacy_refetch)
+                        && privacy_job.is_none()
+                        && live.private.is_none()
+                    {
+                        privacy_job = self.start_privacy_job();
                     }
                     if live.root_errors >= ROOT_ERROR_LIMIT {
                         return Err(SourceError::Detached);
@@ -1804,6 +1950,7 @@ impl AtspiDocSource {
             // A new document root is a navigation: the URL is read again before it is reported.
             live.out.url = None;
             live.url_refetch = true;
+            live.privacy_refetch = true;
             deltas.extend(
                 doc.block
                     .clone()

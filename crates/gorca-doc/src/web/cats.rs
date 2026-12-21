@@ -407,11 +407,13 @@ pub struct NodeData {
 /// flags without the source node. `known` is false for nodes built without it (flags are then
 /// left alone by a patch).
 #[allow(clippy::struct_excessive_bools)]
-#[derive(Copy, Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct SrcBasis {
     pub known: bool,
     /// The DOM tag of the source record.
     pub tag: gorca_model::sem::TagName,
+    /// The HTML `class` attribute of the source record, verbatim (ADR-0028 selector tokens).
+    pub class: Option<Arc<str>>,
     /// Hash of the HTML `class` attribute of the source record (ADR-0030 RL-4 list signature).
     pub class_hash: u64,
     pub visible: bool,

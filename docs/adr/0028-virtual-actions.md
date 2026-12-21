@@ -2,10 +2,14 @@
 
 Status: **Accepted** (r4, 2026-10-27, §9: `hover` step, plans without a step or time cap under abort rules
 PA-1..PA-5, `keys` rules KS-1..KS-9 and the helper keyboard backend, third-party `keys`/`hover`; owner answers ADR-0032
-QW-9..QW-13; rationale in ADR-0032 §4). Implementation status 2026-12-19: implemented in part (WIT 0.11
+QW-9..QW-13; rationale in ADR-0032 §4). Implementation status 2026-12-21: implemented in part (WIT 0.11
 `vactions`, manifest v3 `[[selector]]`/`[[vaction]]`, fused side table, actions menu and executor, report fields and
-`telegram-web` VA-TG1 rows; virtual buttons, L3 origin/popup follow, keys injection, `aria-actions` and `actions.perform`
-are open; see `docs/reports/2026-12-19-wasm-engineer-adr0028-vactions.md`). (r3, 2026-10-26: the user-facing model restructured into four layers, §2.0, owner framing;
+`telegram-web` VA-TG1 rows; virtual buttons as browse/elements/object-navigation stops under the feature gate, L3
+`ActionOrigin`/popup follow and return, pointer `Aim::At`/`Aim::Outside` geometry including the Telegram reply row, and
+whole-token class await matching landed 2026-12-21; keys injection, `aria-actions`/AccessKit custom actions, connector
+L1 merging, `actions.perform` and the L4 menu on the chooser engine remain open; see
+`docs/reports/2026-12-19-wasm-engineer-adr0028-vactions.md` and
+`docs/reports/2026-12-21-rust-engineer-block020-vactions-remaining.md`). (r3, 2026-10-26: the user-facing model restructured into four layers, §2.0, owner framing;
 r2, 2026-10-26: owner answers QV-1..QV-7 = the recommendations, plus the verbosity requirement
 §2.2.1; r1 Proposed 2026-10-26). Owner: architect.
 Amends: ADR-0026 r7.1 (the 0.10 `actions` interface, AC-4 and the `pointer` permission row; §2.7 permissions table

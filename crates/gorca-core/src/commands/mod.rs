@@ -39,8 +39,8 @@ pub use input_profile::{DecisionLayer, PrecedenceDecision, PrecedenceFacts, prec
 pub use passkeys::{PassCompiled, PassDrop, PassGrabs, PassIndex};
 pub use pointer_gate::{GateOut, OPEN_AFTER, PointerGate, PointerMsg};
 pub use pointer_req::{
-    AtAct, ItemAction, PointerAtReq, PointerDone, PointerHit, PointerOp, PointerReply, PointerReq,
-    PtrReqId,
+    AtAct, ItemAction, PointerAim, PointerAtReq, PointerDone, PointerHit, PointerOp, PointerReply,
+    PointerReq, PtrReqId,
 };
 pub use profiles::prewarm;
 pub use spec::{Availability, CmdSpec, CommandTable, ContextMask, Milestone, RuntimeGate};

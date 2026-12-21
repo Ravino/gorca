@@ -1,0 +1,57 @@
+APPS: 3
+
+=== APP 'gnome-shell' dest :1.2 path /org/a11y/atspi/accessible/root
+/usr/lib/python3/dist-packages/gi/overrides/GLib.py:404: Warning: g_variant_get_string: assertion 'g_variant_is_of_type (value, G_VARIANT_TYPE_STRING) || g_variant_is_of_type (value, G_VARIANT_TYPE_OBJECT_PATH) || g_variant_is_of_type (value, G_VARIANT_TYPE_SIGNATURE)' failed
+  value, length = GLib.Variant.get_string(self)
+  app role application attrs {}
+  WINDOW role='window' name=None desc=None attrs={}
+    [0] role='window' name=None desc=None attrs={}
+      [1] role='panel' name=None desc=None attrs={}
+      [1] role='panel' name=None desc=None attrs={}
+  walked 1359 nodes; hits 0 docs 0
+
+=== APP 'ibus-extension-gtk3' dest :1.3 path /org/a11y/atspi/accessible/root
+  app role application attrs {}
+
+=== APP 'Firefox' dest :1.5 path /org/a11y/atspi/accessible/root
+  app role application attrs {}
+  WINDOW role='frame' name=None desc=None attrs={'explicit-name': 'true', 'display': 'flex', 'margin-bottom': '0px', 'margin-top': '0px', 'tag': 'body', 'margin-right': '0px', 'text-indent': '0px', 'text-align': 'start', 'margin-left': '0px'}
+    [0] role='frame' name=None desc=None attrs={'explicit-name': 'true', 'display': 'flex', 'margin-bottom': '0px', 'margin-top': '0px', 'tag': 'body', 'margin-right': '0px', 'text-indent': '0px', 'text-align': 'start', 'margin-left': '0px'}
+      [1] role='alert' name=None desc=None attrs={'display': 'block', 'margin-bottom': '0px', 'margin-top': '0px', 'xml-roles': 'alert', 'tag': 'div', 'id': 'a11y-announcement', 'formatting': 'block', 'text-indent': '0px', 'margin-right': '0px', 'text-align': 'start', 'margin-left': '0px'}
+      [1] role='panel' name=None desc=None attrs={'display': 'flex', 'margin-bottom': '0px', 'margin-top': '0px', 'tag': 'tabpanels', 'id': 'tabbrowser-tabpanels', 'text-indent': '0px', 'margin-right': '0px', 'text-align': 'start', 'margin-left': '0px'}
+            [4] role='document web' name=None desc=None attrs={}
+    DOC[4] role='document web' name=None acc_attrs={} doc_attrs={'MimeType': 'text/html', 'DocURL': 'about:privatebrowsing'}
+      doc children: [('section', None), ('button', None), ('section', None), ('heading', None), ('paragraph', None), ('button', None), ('button', None), ('section', None)]
+            [4] role='document web' name=None desc=None attrs={'display': 'block', 'tag': 'body', 'explicit-name': 'true'}
+    DOC[4] role='document web' name=None acc_attrs={'display': 'block', 'tag': 'body', 'explicit-name': 'true'} doc_attrs={'MimeType': 'text/html', 'DocURL': 'file://<repo>/tests/parity/fixtures/parity_page.html'}
+      doc children: [('landmark', None)]
+      [1] role='tool bar' name=None desc=None attrs={'display': 'flex', 'margin-bottom': '0px', 'margin-top': '0px', 'class': 'browser-toolbar', 'tag': 'toolbar', 'id': 'notifications-toolbar', 'text-indent': '0px', 'margin-right': '0px', 'text-align': 'start', 'margin-left': '0px'}
+      [1] role='tool bar' name=None desc=None attrs={'explicit-name': 'true', 'display': 'flex', 'margin-bottom': '0px', 'margin-top': '0px', 'class': 'browser-toolbar chromeclass-location', 'tag': 'toolbar', 'id': 'nav-bar', 'text-indent': '0px', 'margin-right': '0px', 'text-align': 'start', 'margin-left': '0px'}
+      [1] role='tool bar' name=None desc=None attrs={'explicit-name': 'true', 'display': 'flex', 'margin-bottom': '0px', 'margin-top': '0px', 'class': 'browser-toolbar browser-titlebar', 'tag': 'toolbar', 'id': 'TabsToolbar', 'text-indent': '0px', 'margin-right': '0px', 'text-align': 'start', 'margin-left': '0px'}
+        [2] role='label' name=None desc=None attrs={'display': 'block', 'margin-bottom': '1.83333px', 'margin-top': '1.83333px', 'class': 'private-browsing-indicator-label', 'tag': 'label', 'margin-right': '3.66667px', 'formatting': 'block', 'text-indent': '0px', 'text-align': 'start', 'margin-left': '3.66667px'}  <== HIT
+        [2] role='image' name=None desc=None attrs={'explicit-name': 'true', 'display': 'flex', 'margin-bottom': '0px', 'margin-top': '0px', 'class': 'private-browsing-indicator-icon', 'tag': 'image', 'margin-right': '0px', 'text-indent': '0px', 'text-align': 'start', 'margin-left': '0px'}  <== HIT
+      [1] role='tool bar' name=None desc=None attrs={'explicit-name': 'true', 'display': 'flex', 'margin-bottom': '0px', 'margin-top': '0px', 'class': 'browser-toolbar chromeclass-menubar browser-titlebar customization-target', 'tag': 'toolbar', 'id': 'toolbar-menubar', 'text-indent': '0px', 'margin-right': '0px', 'text-align': 'start', 'margin-left': '0px'}
+      [1] role='menu' name=None desc=None attrs={'display': 'flex', 'margin-bottom': '-4px', 'margin-top': '-4px', 'tag': 'menupopup', 'id': 'select-translations-panel-settings-menupopup', 'text-indent': '0px', 'margin-right': '-4px', 'text-align': 'start', 'margin-left': '-4px'}
+      [1] role='menu' name=None desc=None attrs={'display': 'flex', 'margin-bottom': '-4px', 'margin-top': '-4px', 'tag': 'menupopup', 'id': 'full-page-translations-panel-settings-menupopup', 'text-indent': '0px', 'margin-right': '-4px', 'text-align': 'start', 'margin-left': '-4px'}
+      [1] role='menu' name=None desc=None attrs={'display': 'flex', 'margin-bottom': '-4px', 'margin-top': '-4px', 'tag': 'menupopup', 'id': 'unified-extensions-context-menu', 'text-indent': '0px', 'margin-right': '-4px', 'text-align': 'start', 'margin-left': '-4px'}
+      [1] role='menu' name=None desc=None attrs={'display': 'flex', 'margin-bottom': '-4px', 'margin-top': '-4px', 'class': 'textbox-contextmenu', 'tag': 'menupopup', 'id': 'SyncedTabsSidebarTabsFilterContext', 'text-indent': '0px', 'margin-right': '-4px', 'text-align': 'start', 'margin-left': '-4px'}
+      [1] role='menu' name=None desc=None attrs={'display': 'flex', 'margin-bottom': '-4px', 'margin-top': '-4px', 'tag': 'menupopup', 'id': 'SyncedTabsSidebarContext', 'text-indent': '0px', 'margin-right': '-4px', 'text-align': 'start', 'margin-left': '-4px'}
+      [1] role='menu' name=None desc=None attrs={'display': 'flex', 'margin-bottom': '-4px', 'margin-top': '-4px', 'tag': 'menupopup', 'id': 'userContext-indicator-menu', 'text-indent': '0px', 'margin-right': '-4px', 'text-align': 'start', 'margin-left': '-4px'}
+      [1] role='menu' name=None desc=None attrs={'display': 'flex', 'margin-bottom': '-4px', 'margin-top': '-4px', 'tag': 'menupopup', 'id': 'pageActionContextMenu', 'text-indent': '0px', 'margin-right': '-4px', 'text-align': 'start', 'margin-left': '-4px'}
+      [1] role='menu' name=None desc=None attrs={'display': 'flex', 'margin-bottom': '-4px', 'margin-top': '-4px', 'tag': 'menupopup', 'id': 'placesContext', 'text-indent': '0px', 'margin-right': '-4px', 'text-align': 'start', 'margin-left': '-4px'}
+      [1] role='menu' name=None desc=None attrs={'display': 'flex', 'margin-bottom': '-4px', 'margin-top': '-4px', 'tag': 'menupopup', 'id': 'pictureInPictureToggleContextMenu', 'text-indent': '0px', 'margin-right': '-4px', 'text-align': 'start', 'margin-left': '-4px'}
+      [1] role='menu' name=None desc=None attrs={'display': 'flex', 'margin-bottom': '-4px', 'margin-top': '-4px', 'tag': 'menupopup', 'id': 'contentAreaContextMenu', 'text-indent': '0px', 'margin-right': '-4px', 'text-align': 'start', 'margin-left': '-4px'}
+      [1] role='menu' name=None desc=None attrs={'display': 'flex', 'margin-bottom': '-4px', 'margin-top': '-4px', 'tag': 'menupopup', 'id': 'blockedPopupOptions', 'text-indent': '0px', 'margin-right': '-4px', 'text-align': 'start', 'margin-left': '-4px'}
+      [1] role='menu' name=None desc=None attrs={'display': 'flex', 'margin-bottom': '-4px', 'margin-top': '-4px', 'tag': 'menupopup', 'id': 'toolbar-context-menu', 'text-indent': '0px', 'margin-right': '-4px', 'text-align': 'start', 'margin-left': '-4px'}
+      [1] role='menu' name=None desc=None attrs={'display': 'flex', 'margin-bottom': '-4px', 'margin-top': '-4px', 'tag': 'menupopup', 'id': 'split-view-menu', 'text-indent': '0px', 'margin-right': '-4px', 'text-align': 'start', 'margin-left': '-4px'}
+      [1] role='menu' name=None desc=None attrs={'display': 'flex', 'margin-bottom': '-4px', 'margin-top': '-4px', 'tag': 'menupopup', 'id': 'sidebar-bookmarks-context-menu', 'text-indent': '0px', 'margin-right': '-4px', 'text-align': 'start', 'margin-left': '-4px'}
+      [1] role='menu' name=None desc=None attrs={'display': 'flex', 'margin-bottom': '-4px', 'margin-top': '-4px', 'tag': 'menupopup', 'id': 'sidebar-synced-tabs-context-menu', 'text-indent': '0px', 'margin-right': '-4px', 'text-align': 'start', 'margin-left': '-4px'}
+      [1] role='menu' name=None desc=None attrs={'display': 'flex', 'margin-bottom': '-4px', 'margin-top': '-4px', 'tag': 'menupopup', 'id': 'sidebar-history-context-menu', 'text-indent': '0px', 'margin-right': '-4px', 'text-align': 'start', 'margin-left': '-4px'}
+      [1] role='menu' name=None desc=None attrs={'display': 'flex', 'margin-bottom': '-4px', 'margin-top': '-4px', 'tag': 'menupopup', 'id': 'sidebar-history-menu', 'text-indent': '0px', 'margin-right': '-4px', 'text-align': 'start', 'margin-left': '-4px'}
+      [1] role='menu' name=None desc=None attrs={'display': 'flex', 'margin-bottom': '-4px', 'margin-top': '-4px', 'tag': 'menupopup', 'id': 'sidebar-context-menu', 'text-indent': '0px', 'margin-right': '-4px', 'text-align': 'start', 'margin-left': '-4px'}
+      [1] role='menu' name=None desc=None attrs={'display': 'flex', 'margin-bottom': '-4px', 'margin-top': '-4px', 'tag': 'menupopup', 'id': 'new-tab-button-popup', 'text-indent': '0px', 'margin-right': '-4px', 'text-align': 'start', 'margin-left': '-4px'}
+      [1] role='menu' name=None desc=None attrs={'display': 'flex', 'margin-bottom': '-4px', 'margin-top': '-4px', 'tag': 'menupopup', 'id': 'backForwardMenu', 'text-indent': '0px', 'margin-right': '-4px', 'text-align': 'start', 'margin-left': '-4px'}
+      [1] role='menu' name=None desc=None attrs={'display': 'flex', 'margin-bottom': '-4px', 'margin-top': '-4px', 'tag': 'menupopup', 'id': 'saved-tab-group-context-menu', 'text-indent': '0px', 'margin-right': '-4px', 'text-align': 'start', 'margin-left': '-4px'}
+      [1] role='menu' name=None desc=None attrs={'display': 'flex', 'margin-bottom': '-4px', 'margin-top': '-4px', 'tag': 'menupopup', 'id': 'open-tab-group-context-menu', 'text-indent': '0px', 'margin-right': '-4px', 'text-align': 'start', 'margin-left': '-4px'}
+      [1] role='menu' name=None desc=None attrs={'display': 'flex', 'margin-bottom': '-4px', 'margin-top': '-4px', 'tag': 'menupopup', 'id': 'tabContextMenu', 'text-indent': '0px', 'margin-right': '-4px', 'text-align': 'start', 'margin-left': '-4px'}
+  walked 115 nodes; hits 2 docs 2

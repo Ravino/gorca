@@ -225,9 +225,12 @@ fn list_identity(d: &WebDoc, list: DocNodeId, origin: Option<&str>) -> (u64, u64
         let Some(v) = d.node(*id) else { continue };
         let role = d.sem_of(*id).map_or(v.role, |e| e.sem.role);
         h = fnv_hash(h, &role.code().to_le_bytes());
-        let basis = v.data.map(|m| m.basis).unwrap_or_default();
-        h = fnv_hash(h, basis.tag.as_str().as_bytes());
-        h = fnv_hash(h, &basis.class_hash.to_le_bytes());
+        let (tag, class_hash) = v
+            .data
+            .as_ref()
+            .map_or(("", 0), |m| (m.basis.tag.as_str(), m.basis.class_hash));
+        h = fnv_hash(h, tag.as_bytes());
+        h = fnv_hash(h, &class_hash.to_le_bytes());
         h = fnv_hash(h, b"/");
     }
     (oh, h)

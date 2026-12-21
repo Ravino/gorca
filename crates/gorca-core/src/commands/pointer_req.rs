@@ -54,6 +54,27 @@ pub enum ItemAction {
     ContextMenu,
 }
 
+/// Where the pointer aims inside the located node (ADR-0028 G-2).
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub enum PointerAim {
+    /// The centre of the node's visible rectangle.
+    Centre,
+    /// A point in 1/1000 of the node's visible rectangle.
+    At { x: u16, y: u16 },
+    /// Inside the node's visible rectangle and outside this descendant's visible rectangle.
+    Outside { node: NodeKey },
+}
+
+impl From<PointerAim> for gorca_connector_api::LocateAim {
+    fn from(a: PointerAim) -> Self {
+        match a {
+            PointerAim::Centre => Self::Centre,
+            PointerAim::At { x, y } => Self::At { x, y },
+            PointerAim::Outside { node } => Self::Outside { node },
+        }
+    }
+}
+
 /// A node (or one character of its text) to put the pointer on. The runtime asks the node's app for
 /// the target (`BackendOp::Locate`) and then the pointer sink; both calls carry deadlines and the
 /// answer is a [`PointerReply`].
@@ -64,6 +85,7 @@ pub struct PointerAtReq {
     /// A scalar offset in the node's text, for a character target.
     pub offset: Option<u32>,
     pub act: AtAct,
+    pub aim: PointerAim,
     pub if_covered: IfCovered,
     /// Item clicks: try this action in the node's own application first; only when it has none, use the
     /// pointer (`mouse.item_click = action_first`). `None`: the pointer only.

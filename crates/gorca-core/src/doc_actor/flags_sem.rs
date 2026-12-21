@@ -90,6 +90,7 @@ pub fn basis_of(n: &SrcNode) -> gorca_doc::web::SrcBasis {
     gorca_doc::web::SrcBasis {
         known: true,
         tag: n.rec.as_ref().map(|r| r.tag).unwrap_or_default(),
+        class: n.rec.as_ref().and_then(|r| r.class.clone()),
         class_hash,
         visible: n.is_visible(),
         focusable: n.is_focusable(),

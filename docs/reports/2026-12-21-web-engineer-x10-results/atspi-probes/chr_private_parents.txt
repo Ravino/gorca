@@ -1,0 +1,25 @@
+/tmp/x10_parents.py:10: Warning: g_variant_get_variant: assertion 'g_variant_is_of_type (value, G_VARIANT_TYPE_VARIANT)' failed
+  try: return v.get_child_value(0).get_variant().get_string()
+APP Chromium docs 3
+ DOC
+   0 document web '' '' attrs={}
+   1 panel '' '' attrs={'class': 'View'}
+   2 panel '' '' attrs={'class': 'View'}
+   3 panel '' '' attrs={'class': 'RoundedOmniboxResultsFrame'}
+   4 frame '' '' attrs={'class': 'RootView'}
+   5 application 'Chromium' '' attrs={}
+ DOC
+   0 document web '' '' attrs={}
+   1 panel '' '' attrs={'class': 'View'}
+   2 panel '' '' attrs={'class': 'View'}
+   3 panel '' '' attrs={'class': 'RoundedOmniboxResultsFrame'}
+   4 frame '' '' attrs={'class': 'RootView'}
+Traceback (most recent call last):
+  File "/tmp/x10_parents.py", line 57, in <module>
+    role=S(cs(c,None,cur,A,"GetRoleName")); n=prop(c,None,cur,A,"Name"); de=prop(c,None,cur,A,"Description")
+           ~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/x10_parents.py", line 8, in cs
+    def cs(c,d,p,i,m,par=None,t=15000): return c.call_sync(d,p,i,m,par,None,Gio.DBusCallFlags.NONE,t,None)
+                                               ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+gi.repository.GLib.GError: g-dbus-error-quark: GDBus.Error:org.freedesktop.DBus.Error.UnknownMethod: Method "GetRoleName" with signature "" on interface "org.a11y.atspi.Accessible" doesn't exist
+ (19)

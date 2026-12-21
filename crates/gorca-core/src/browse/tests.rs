@@ -2432,6 +2432,7 @@ fn acts(fx: &ReaderEffects) -> Vec<(DocAction, DocNodeId)> {
             WebEffect::Ensure { .. }
             | WebEffect::Activity { .. }
             | WebEffect::ProbeActions { .. }
+            | WebEffect::SecretWindow { .. }
             | WebEffect::Label { .. } => None,
         })
         .collect()
@@ -2655,6 +2656,7 @@ fn last_select_req(fx: &ReaderEffects) -> Option<u32> {
         WebEffect::Ensure { .. }
         | WebEffect::Activity { .. }
         | WebEffect::ProbeActions { .. }
+        | WebEffect::SecretWindow { .. }
         | WebEffect::Label { .. }
         | WebEffect::Act { .. } => None,
     })
@@ -6190,4 +6192,23 @@ fn browse_copy_projects_the_selection_and_native_mode_needs_copy_as_text() {
     let fx = r3.key(CoreCmd::BrowseCopyAsText);
     let (_, text) = clipboard_sets(&fx)[0].clone();
     assert!(text.contains("Welcome"), "{text:?}");
+}
+
+#[test]
+fn private_window_notice_asks_the_owning_app_to_mark_the_window_subtree_secret() {
+    let mut r = rig();
+    let window = nk(9001);
+    let fx = r.reader.handle(
+        ReaderMsg::Doc(DocNotice::PrivateWindow {
+            doc: DocId(1),
+            window,
+        }),
+        r.now,
+    );
+    assert!(
+        effects_web(&fx)
+            .iter()
+            .any(|w| matches!(w, WebEffect::SecretWindow { window: w } if *w == window)),
+        "the notice must reach the owning app actor: {fx:?}"
+    );
 }

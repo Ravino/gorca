@@ -1,0 +1,201 @@
+Qt 5.15.15 (Debian 5.15.15+dfsg-6+deb13u1) a11y registration excerpts
+Files: qtbase/src/gui/accessible/linux/dbusconnection.cpp, bridge.cpp, atspiadaptor.cpp, qtbase/src/dbus/qdbusconnection.cpp
+
+--- dbusconnection.cpp: serviceRegistered/connectA11yBus ---
+
+// We have the a11y registry on the session bus.
+// Subscribe to updates about a11y enabled state.
+// Find out the bus address
+void DBusConnection::serviceRegistered()
+{
+    // listen to enabled changes
+    QDBusConnection c = QDBusConnection::sessionBus();
+    OrgA11yStatusInterface *a11yStatus = new OrgA11yStatusInterface(A11Y_SERVICE, A11Y_PATH, c, this);
+
+    //The variable was introduced because on some embedded platforms there are custom accessibility
+    //clients which don't set Status.ScreenReaderEnabled to true. The variable is also useful for
+    //debugging.
+    static const bool a11yAlwaysOn = qEnvironmentVariableIsSet("QT_LINUX_ACCESSIBILITY_ALWAYS_ON");
+
+    bool enabled = a11yAlwaysOn || a11yStatus->screenReaderEnabled() || a11yStatus->isEnabled();
+
+    if (enabled != m_enabled) {
+        m_enabled = enabled;
+        if (m_a11yConnection.isConnected()) {
+            emit enabledChanged(m_enabled);
+        } else {
+            QDBusConnection c = QDBusConnection::sessionBus();
+            QDBusMessage m = QDBusMessage::createMethodCall(QLatin1String("org.a11y.Bus"),
+                                                            QLatin1String("/org/a11y/bus"),
+                                                            QLatin1String("org.a11y.Bus"), QLatin1String("GetAddress"));
+            c.callWithCallback(m, this, SLOT(connectA11yBus(QString)), SLOT(dbusError(QDBusError)));
+        }
+    }
+
+    //    connect(a11yStatus, ); QtDbus doesn't support notifications for property changes yet
+}
+
+void DBusConnection::serviceUnregistered()
+{
+    emit enabledChanged(false);
+}
+
+void DBusConnection::connectA11yBus(const QString &address)
+{
+    if (address.isEmpty()) {
+        qWarning("Could not find Accessibility DBus address.");
+        return;
+    }
+    m_a11yConnection = QDBusConnection(QDBusConnection::connectToBus(address, QLatin1String("a11y")));
+
+    if (m_enabled)
+        emit enabledChanged(true);
+}
+
+void DBusConnection::dbusError(const QDBusError &error)
+{
+    qWarning() << "Accessibility encountered a DBus error:" << error;
+
+--- bridge.cpp: setup ---
+
+QDBusConnection QSpiAccessibleBridge::dBusConnection() const
+{
+    return dbusConnection->connection();
+}
+
+void QSpiAccessibleBridge::updateStatus()
+{
+    // create the adaptor to handle everything if we are in enabled state
+    if (!dbusAdaptor && isActive()) {
+        qSpiInitializeStructTypes();
+        initializeConstantMappings();
+
+        cache = new QSpiDBusCache(dbusConnection->connection(), this);
+        dec = new DeviceEventControllerAdaptor(this);
+
+        dbusConnection->connection().registerObject(QLatin1String(ATSPI_DBUS_PATH_DEC), this, QDBusConnection::ExportAdaptors);
+
+        dbusAdaptor = new AtSpiAdaptor(dbusConnection, this);
+        dbusConnection->connection().registerVirtualObject(QLatin1String(QSPI_OBJECT_PATH_ACCESSIBLE), dbusAdaptor, QDBusConnection::SubPath);
+        dbusAdaptor->registerApplication();
+    }
+}
+
+void QSpiAccessibleBridge::notifyAccessibilityUpdate(QAccessibleEvent *event)
+{
+    if (!dbusAdaptor)
+        return;
+    if (isActive() && event->accessibleInterface())
+        dbusAdaptor->notify(event);
+}
+
+struct RoleMapping {
+
+--- atspiadaptor.cpp: registerApplication ---
+
+/*!
+  Register this application as accessible on the accessibility DBus.
+  */
+void AtSpiAdaptor::registerApplication()
+{
+    OrgA11yAtspiSocketInterface *registry;
+    registry = new OrgA11yAtspiSocketInterface(QLatin1String(QSPI_REGISTRY_NAME),
+                               QLatin1String(QSPI_OBJECT_PATH_ROOT), m_dbus->connection());
+
+    QDBusPendingReply<QSpiObjectReference> reply;
+    QSpiObjectReference ref = QSpiObjectReference(m_dbus->connection(), QDBusObjectPath(QSPI_OBJECT_PATH_ROOT));
+    reply = registry->Embed(ref);
+    reply.waitForFinished(); // TODO: make this async
+    if (reply.isValid ()) {
+        const QSpiObjectReference &socket = reply.value();
+        accessibilityRegistry = QSpiObjectReference(socket);
+    } else {
+        qCDebug(lcAccessibilityAtspi) << "Error in contacting registry: "
+                   << reply.error().name()
+                   << reply.error().message();
+    }
+    delete registry;
+}
+
+// Accessible
+bool AtSpiAdaptor::accessibleInterface(QAccessibleInterface *interface, const QString &function, const QDBusMessage &message, const QDBusConnection &connection)
+
+--- qdbusconnection.cpp: connectToBus/executeConnectionRequest ---
+QDBusConnectionPrivate *QDBusConnectionManager::connectToBus(const QString &address, const QString &name)
+{
+    ConnectionRequestData data;
+    data.type = ConnectionRequestData::ConnectToBusByAddress;
+    data.busAddress = &address;
+    data.name = &name;
+    data.suspendedDelivery = false;
+
+    emit connectionRequested(&data);
+    return data.result;
+}
+
+QDBusConnectionPrivate *QDBusConnectionManager::connectToPeer(const QString &address, const QString &name)
+{
+    ConnectionRequestData data;
+    data.type = ConnectionRequestData::ConnectToPeerByAddress;
+    data.busAddress = &address;
+    data.name = &name;
+    data.suspendedDelivery = false;
+
+    emit connectionRequested(&data);
+    return data.result;
+}
+
+void QDBusConnectionManager::executeConnectionRequest(QDBusConnectionManager::ConnectionRequestData *data)
+{
+    const auto locker = qt_scoped_lock(mutex);
+    const QString &name = *data->name;
+    QDBusConnectionPrivate *&d = data->result;
+
+    // check if the connection exists by name
+    d = connection(name);
+    if (d || name.isEmpty())
+        return;
+
+    d = new QDBusConnectionPrivate;
+    DBusConnection *c = nullptr;
+    QDBusErrorInternal error;
+    switch (data->type) {
+    case ConnectionRequestData::ConnectToStandardBus:
+        switch (data->busType) {
+        case QDBusConnection::SystemBus:
+            c = q_dbus_bus_get_private(DBUS_BUS_SYSTEM, error);
+            break;
+        case QDBusConnection::SessionBus:
+            c = q_dbus_bus_get_private(DBUS_BUS_SESSION, error);
+            break;
+        case QDBusConnection::ActivationBus:
+            c = q_dbus_bus_get_private(DBUS_BUS_STARTER, error);
+            break;
+        }
+        break;
+
+    case ConnectionRequestData::ConnectToBusByAddress:
+    case ConnectionRequestData::ConnectToPeerByAddress:
+        c = q_dbus_connection_open_private(data->busAddress->toUtf8().constData(), error);
+        if (c && data->type == ConnectionRequestData::ConnectToBusByAddress) {
+            // register on the bus
+            if (!q_dbus_bus_register(c, error)) {
+                q_dbus_connection_unref(c);
+                c = nullptr;
+            }
+        }
+        break;
+    }
+
+    setConnection(name, d);
+    if (data->type == ConnectionRequestData::ConnectToPeerByAddress) {
+        d->setPeer(c, error);
+    } else {
+        // create the bus service
+        // will lock in QDBusConnectionPrivate::connectRelay()
+        d->setConnection(c, error);
+        d->createBusService();
+        if (c && data->suspendedDelivery)
+            d->setDispatchEnabled(false);
+    }
+}

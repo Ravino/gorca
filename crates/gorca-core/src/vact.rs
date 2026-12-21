@@ -11,14 +11,14 @@ use gorca_i18n::{MsgId as M, msg, t};
 use gorca_input_api::{KeyClass, KeyIntent, PressKind};
 use gorca_model::sem::SemRole;
 use gorca_model::{
-    DocAction, DocId, DocNodeId, NodeKey, VActAim, VActButton, VActKind, VActStep, VActTarget,
-    VAction, VActs, VSelector,
+    DocAction, DocId, DocNodeId, NodeKey, SynthKind, VActAim, VActButton, VActKind, VActStep,
+    VActTarget, VAction, VActs, VSelector,
 };
 use gorca_output_api::{Button, CueId, IfCovered, OutcomeKind, PointerError};
 
 use crate::WebEffect;
 use crate::commands::{AtAct, PointerAtReq, PointerDone};
-use crate::commands::{CoreCmd, Pending};
+use crate::commands::{CoreCmd, Pending, PointerAim};
 use crate::reader::{Reader, ReaderEffect, ReaderEffects};
 
 const KEY_UP: u32 = 0xff52;
@@ -39,10 +39,14 @@ const BOUNCE_WINDOW: Duration = Duration::from_millis(300);
 /// the pointer service (helper pointer capability and `[vactions] pointer`) and key injection
 /// (no backend yet, always false). One value threaded through hints, the menu and the executor.
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq)]
+#[allow(clippy::struct_excessive_bools)] // independent capability gates of ADR-0028
 pub(crate) struct VactAvail {
     pub enabled: bool,
     pub pointer: bool,
     pub keys: bool,
+    /// Virtual buttons are presented as a browse / quick-nav / elements / object-nav stop
+    /// (`[vactions] enabled` and `report.virtual_buttons`, ADR-0028 §2.2.1).
+    pub buttons: bool,
 }
 
 impl VactAvail {
@@ -54,6 +58,7 @@ impl VactAvail {
             enabled: true,
             pointer: true,
             keys: true,
+            buttons: true,
         }
     }
 
@@ -65,6 +70,31 @@ impl VactAvail {
 
 /// Host signature captured at run start: a rename or role change cancels the plan (PA-3).
 type HostSig = (SemRole, Option<Arc<str>>);
+
+/// The synthetic virtual button of a document node: `(host mirror node, owner-local action
+/// id)`. `None` for every observed node and synthetic container.
+pub(crate) fn vbutton_of(doc: &gorca_doc::web::WebDoc, id: DocNodeId) -> Option<(DocNodeId, u16)> {
+    match &doc.node(id)?.synth()?.kind {
+        SynthKind::Button { host, action } => Some((*host, *action)),
+        SynthKind::Container { .. } => None,
+    }
+}
+
+/// A synthetic node (container or button) exists only in the published view: it is never sent
+/// to a connector and never matched by a selector (ADR-0028 VA-6, ADR-0029 SN-I1).
+pub(crate) fn is_synthetic(doc: &gorca_doc::web::WebDoc, id: DocNodeId) -> bool {
+    doc.node(id).is_some_and(|v| v.synth().is_some())
+}
+
+/// True when `id` is a virtual button that is not a stop under `avail` (the feature gate off or
+/// `report.virtual_buttons = false`, ADR-0028 §2.2.1).
+pub(crate) fn hidden_vbutton(
+    doc: &gorca_doc::web::WebDoc,
+    id: DocNodeId,
+    avail: VactAvail,
+) -> bool {
+    !avail.buttons && vbutton_of(doc, id).is_some()
+}
 
 /// One row of the L4 actions menu.
 #[derive(Clone, Debug)]
@@ -113,6 +143,9 @@ pub(crate) enum VactRun {
         action: VAction,
         selectors: Vec<VSelector>,
         until: Instant,
+        /// The gesture that started the confirmation (`BrowseActivate` for a virtual button,
+        /// `VactionsPrimary` otherwise): only the same gesture completes the second press.
+        from_activate: bool,
     },
     Stepping {
         run: u64,
@@ -352,6 +385,7 @@ impl Reader {
             enabled,
             pointer,
             keys: false,
+            buttons: enabled && self.cmd.effective.report.virtual_buttons,
         }
     }
 
@@ -637,7 +671,7 @@ impl Reader {
         match item.choice.clone() {
             VactChoice::Native { doc, node } => {
                 if let Some((key, info)) = self.vact_target() {
-                    Self::vact_record_origin(key, Some((info.doc, info.node)));
+                    self.vact_record_origin(key, Some((info.doc, info.node)));
                 }
                 self.vact_close_menu(false, fx);
                 fx.push(ReaderEffect::Web(WebEffect::Act {
@@ -686,7 +720,7 @@ impl Reader {
                         VactChoice::Native { .. } => None,
                     })
                 {
-                    Self::vact_record_origin(host, Some(m));
+                    self.vact_record_origin(host, Some(m));
                 }
                 self.vact_close_menu(false, fx);
                 self.vact_start(host, host_doc, action, selectors, false, now, fx);
@@ -706,8 +740,17 @@ impl Reader {
         // VS-8: a pending destructive confirmation is completed by the SAME gesture within its
         // window, so the gesture's own key press must reach the command handler instead of
         // aborting the run first. Every other key still cancels it silently (PA-2).
-        let same_gesture =
-            matches!(intent.class, KeyClass::Command(c) if c == CoreCmd::VactionsPrimary.id());
+        let same_gesture = match (&intent.class, &self.vact.run) {
+            (
+                KeyClass::Command(c),
+                VactRun::Confirming {
+                    from_activate: true,
+                    ..
+                },
+            ) => *c == CoreCmd::BrowseActivate.id(),
+            (KeyClass::Command(c), _) => *c == CoreCmd::VactionsPrimary.id(),
+            _ => false,
+        };
         if self.vact.run.is_active() && intent.kind == PressKind::Press && intent.event.pressed {
             // PA-2: any user key aborts a run in flight. A pending destructive confirmation is
             // silent on another key; a stepping plan reports its cancellation.
@@ -798,14 +841,22 @@ impl Reader {
         let host = info.key.unwrap_or(key);
         let doc = Some((info.doc, info.node));
         // A pending destructive confirmation is completed by the same gesture.
-        if let VactRun::Confirming {
-            host: ch,
-            action: ca,
-            doc: cd,
-            selectors,
-            until,
-            ..
-        } = self.vact.run.clone()
+        let pending_confirmation = matches!(
+            &self.vact.run,
+            VactRun::Confirming {
+                from_activate: false,
+                ..
+            }
+        );
+        if pending_confirmation
+            && let VactRun::Confirming {
+                host: ch,
+                action: ca,
+                doc: cd,
+                selectors,
+                until,
+                ..
+            } = self.vact.run.clone()
             && ch == host
             && cd == doc
             && now <= until
@@ -834,6 +885,7 @@ impl Reader {
         if a.kind.is_destructive() {
             self.vact_warn(&a, now, fx);
             let run = self.vact_new_run();
+            self.vact_record_origin(host, Some((info.doc, info.node)));
             self.vact.run = VactRun::Confirming {
                 run,
                 host,
@@ -841,10 +893,12 @@ impl Reader {
                 action: a,
                 selectors: v.selectors,
                 until: now + CONFIRM_WINDOW,
+                from_activate: false,
             };
             fx.push(ReaderEffect::ArmTimer(now + CONFIRM_WINDOW));
             return;
         }
+        self.vact_record_origin(host, Some((info.doc, info.node)));
         self.vact_start(host, doc, a, v.selectors, false, now, fx);
     }
 
@@ -878,13 +932,125 @@ impl Reader {
             return false;
         }
         let host = info.key.unwrap_or(key);
-        Self::vact_record_origin(cursor_key(cursor, key), Some((info.doc, info.node)));
+        self.vact_record_origin(cursor_key(cursor, key), Some((info.doc, info.node)));
         self.vact_start(
             host,
             Some((info.doc, info.node)),
             a,
             v.selectors,
             true,
+            self.now,
+            fx,
+        );
+        true
+    }
+
+    /// Enter on a synthetic virtual button (ADR-0028 VA-P1, VA-3): runs the host's offered
+    /// action by id after the same availability, secret and destructive checks as the menu.
+    /// Returns false when `node` is not a virtual button. A synthetic node is never sent to a
+    /// connector (VA-6).
+    pub(crate) fn vact_activate_button(
+        &mut self,
+        doc: DocId,
+        node: DocNodeId,
+        fx: &mut ReaderEffects,
+    ) -> bool {
+        let Some((host, action_id)) =
+            self.web
+                .as_ref()
+                .and_then(|b| b.docs.get(doc))
+                .and_then(|h| {
+                    h.read.with(|d| {
+                        if !d.is_attached(node) || crate::speakable::secret(d, node) {
+                            return None;
+                        }
+                        vbutton_of(d, node)
+                    })
+                })
+        else {
+            return false;
+        };
+        if !self.cmd.effective.vactions.enabled {
+            self.say_error(t(M::VactionsNotAvailable), fx);
+            return true;
+        }
+        let Some(host_key) = self.web_key_of(doc, host).ok() else {
+            self.say_error(t(M::VactionsChanged), fx);
+            return true;
+        };
+        let found = self
+            .web
+            .as_ref()
+            .and_then(|b| b.docs.get(doc))
+            .and_then(|h| {
+                h.read.with(|d| {
+                    if crate::speakable::secret(d, host) {
+                        return None;
+                    }
+                    let acts = d.node(host)?.vacts()?;
+                    let a = acts.actions.iter().find(|a| {
+                        a.id == action_id
+                            && a.show == gorca_model::ShowAs::Button
+                            && a.first_party()
+                    })?;
+                    Some((a.clone(), acts.selectors.clone()))
+                })
+            });
+        let Some((action, selectors)) = found else {
+            self.say_error(t(M::VactionsChanged), fx);
+            return true;
+        };
+        // The second Enter on the same button completes a pending destructive confirmation.
+        if matches!(
+            &self.vact.run,
+            VactRun::Confirming {
+                from_activate: true,
+                ..
+            }
+        ) && let VactRun::Confirming {
+            host: ch,
+            action: ca,
+            doc: cd,
+            selectors,
+            until,
+            ..
+        } = self.vact.run.clone()
+            && ch == host_key
+            && cd == Some((doc, host))
+            && ca.id == action.id
+            && self.now <= until
+        {
+            self.vact_run_destructive(host_key, Some((doc, host)), ca, selectors, self.now, fx);
+            return true;
+        }
+        if !self.action_available(&action) {
+            let reason = self.action_unavailable_reason(&action);
+            self.say_error(reason, fx);
+            return true;
+        }
+        if action.kind.is_destructive() {
+            self.vact_warn(&action, self.now, fx);
+            let run = self.vact_new_run();
+            self.vact_record_origin(host_key, Some((doc, host)));
+            self.vact.run = VactRun::Confirming {
+                run,
+                host: host_key,
+                doc: Some((doc, host)),
+                action,
+                selectors,
+                until: self.now + CONFIRM_WINDOW,
+                from_activate: true,
+            };
+            fx.push(ReaderEffect::ArmTimer(self.now + CONFIRM_WINDOW));
+            return true;
+        }
+        self.vact_record_origin(host_key, Some((doc, host)));
+        self.vact_start(
+            host_key,
+            Some((doc, host)),
+            action,
+            selectors,
+            false,
             self.now,
             fx,
         );
@@ -903,8 +1069,12 @@ impl Reader {
         self.vact.next_run
     }
 
-    fn vact_record_origin(_cursor: NodeKey, _doc: Option<(DocId, DocNodeId)>) {
-        // The origin is kept for L3; the browse layer already tracks cursor_item and cursor_chain.
+    fn vact_record_origin(&mut self, _cursor: NodeKey, doc: Option<(DocId, DocNodeId)>) {
+        // ADR-0028 §2.0.2 L3: record the browse cursor, its item anchor and the mode before the
+        // action runs (the popup follow and return rule reads it).
+        if let Some((d, id)) = doc {
+            self.web_record_action_origin_here(d, id);
+        }
     }
 
     fn vact_speak_t3(&mut self, info: &NodeInfo, a: &VAction, fx: &mut ReaderEffects) {
@@ -1044,6 +1214,34 @@ impl Reader {
                     }
                 }
             };
+            let aim_target = match &step {
+                VActStep::Pointer(p) => match p.aim {
+                    VActAim::Outside(t) => match self.vact_resolve_target(doc, t, await_node) {
+                        Ok(x) => x,
+                        Err(e) => {
+                            self.vact_fail(run, &action, host, e, now, fx);
+                            return;
+                        }
+                    },
+                    VActAim::Centre | VActAim::At { .. } => None,
+                },
+                VActStep::Hover(h) => match h.aim {
+                    VActAim::Outside(t) => match self.vact_resolve_target(doc, t, await_node) {
+                        Ok(x) => x,
+                        Err(e) => {
+                            self.vact_fail(run, &action, host, e, now, fx);
+                            return;
+                        }
+                    },
+                    VActAim::Centre | VActAim::At { .. } => None,
+                },
+                VActStep::Invoke(..)
+                | VActStep::Focus(_)
+                | VActStep::ScrollIntoView(_)
+                | VActStep::Cursor(_)
+                | VActStep::Keys(_)
+                | VActStep::Await(_) => None,
+            };
             let result: Result<(), VactError> = match &step {
                 VActStep::Invoke(_, class) => match (doc, target) {
                     (Some((d, _)), Some(node)) => {
@@ -1096,13 +1294,15 @@ impl Reader {
                     (_, None) => Err(VactError::Changed),
                 },
                 VActStep::Pointer(p) => {
-                    if p.aim != VActAim::Centre {
-                        Err(VactError::NotAvailable)
-                    } else if !self.pointer_ready() {
+                    if !self.pointer_ready() {
                         Err(VactError::MouseUnavailable)
                     } else {
-                        match self.vact_node_key(doc, Ok(target)) {
-                            Ok(Some(node_key)) => {
+                        match self.vact_node_key(doc, Ok(target)).and_then(|k| {
+                            let node_key = k.ok_or(VactError::NoLocation)?;
+                            let aim = self.vact_pointer_aim(doc, p.aim, aim_target)?;
+                            Ok((node_key, aim))
+                        }) {
+                            Ok((node_key, aim)) => {
                                 let id = self.next_ptr_id();
                                 self.cmd.ptr_pending.insert(id, Pending::Vact(run));
                                 let act = match p.clicks {
@@ -1114,6 +1314,7 @@ impl Reader {
                                     node: node_key,
                                     offset: None,
                                     act,
+                                    aim,
                                     if_covered: IfCovered::Refuse,
                                     item: None,
                                     fallback: false,
@@ -1133,19 +1334,20 @@ impl Reader {
                                 fx.push(ReaderEffect::ArmTimer(now + STEP_DEADLINE));
                                 return;
                             }
-                            Ok(None) => Err(VactError::NoLocation),
                             Err(e) => Err(e),
                         }
                     }
                 }
                 VActStep::Hover(h) => {
-                    if h.aim != VActAim::Centre {
-                        Err(VactError::NotAvailable)
-                    } else if !self.pointer_ready() {
+                    if !self.pointer_ready() {
                         Err(VactError::MouseUnavailable)
                     } else {
-                        match self.vact_node_key(doc, Ok(target)) {
-                            Ok(Some(node_key)) => {
+                        match self.vact_node_key(doc, Ok(target)).and_then(|k| {
+                            let node_key = k.ok_or(VactError::NoLocation)?;
+                            let aim = self.vact_pointer_aim(doc, h.aim, aim_target)?;
+                            Ok((node_key, aim))
+                        }) {
+                            Ok((node_key, aim)) => {
                                 let id = self.next_ptr_id();
                                 self.cmd.ptr_pending.insert(id, Pending::Vact(run));
                                 fx.push(ReaderEffect::PointerAt(PointerAtReq {
@@ -1153,6 +1355,7 @@ impl Reader {
                                     node: node_key,
                                     offset: None,
                                     act: AtAct::Hover,
+                                    aim,
                                     if_covered: IfCovered::Refuse,
                                     item: None,
                                     fallback: false,
@@ -1172,7 +1375,6 @@ impl Reader {
                                 fx.push(ReaderEffect::ArmTimer(now + STEP_DEADLINE));
                                 return;
                             }
-                            Ok(None) => Err(VactError::NoLocation),
                             Err(e) => Err(e),
                         }
                     }
@@ -1381,6 +1583,24 @@ impl Reader {
         Ok(self.web.as_ref().and_then(|w| w.join.key_of(d, id)))
     }
 
+    /// Turn a plan aim into the runtime pointer aim: the excluded node is the resolved
+    /// `Outside` target's joined key (a node without one has no location).
+    fn vact_pointer_aim(
+        &self,
+        doc: Option<(DocId, DocNodeId)>,
+        aim: VActAim,
+        aim_target: Option<DocNodeId>,
+    ) -> Result<PointerAim, VactError> {
+        match aim {
+            VActAim::Centre => Ok(PointerAim::Centre),
+            VActAim::At { x, y } => Ok(PointerAim::At { x, y }),
+            VActAim::Outside(_) => match self.vact_node_key(doc, Ok(aim_target))? {
+                Some(node) => Ok(PointerAim::Outside { node }),
+                None => Err(VactError::NoLocation),
+            },
+        }
+    }
+
     fn vact_doc_rev(&self, doc: DocId) -> Option<u64> {
         let b = self.web.as_ref()?;
         let h = b.docs.get(doc)?;
@@ -1416,7 +1636,7 @@ impl Reader {
         };
         h.read.with(|d| {
             // A secret node or a node under a secret ancestor never matches a selector (VS-6).
-            if crate::speakable::secret(d, id) {
+            if crate::speakable::secret(d, id) || is_synthetic(d, id) {
                 return false;
             }
             let Some(v) = d.node(id) else {
@@ -1430,12 +1650,10 @@ impl Reader {
                 .as_deref()
                 .is_none_or(|t| data.basis.tag.as_str() == t);
             let class_ok = sel.class.as_deref().is_none_or(|c| {
-                let mut hsh = 0xcbf2_9ce4_8422_2325u64;
-                for byte in c.bytes() {
-                    hsh ^= u64::from(byte);
-                    hsh = hsh.wrapping_mul(0x0000_0100_0000_01b3);
-                }
-                data.basis.class_hash == hsh
+                data.basis
+                    .class
+                    .as_deref()
+                    .is_some_and(|cl| cl.split_ascii_whitespace().any(|tok| tok == c))
             });
             let role_ok = sel.aria_role.as_deref().is_none_or(|r| {
                 v.sem_ref().is_some_and(|e| e.sem.role.name() == r) || v.role.name() == r
@@ -1721,6 +1939,7 @@ impl Reader {
             },
             crate::doc_actor::DocNotice::FirstUseful { .. }
             | crate::doc_actor::DocNotice::Site { .. }
+            | crate::doc_actor::DocNotice::PrivateWindow { .. }
             | crate::doc_actor::DocNotice::Policy { .. }
             | crate::doc_actor::DocNotice::NoDocument { .. }
             | crate::doc_actor::DocNotice::InDocument { .. }

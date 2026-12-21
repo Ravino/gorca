@@ -1621,19 +1621,40 @@ fn vaction_admission_refuses_unsupported_aim_class_and_unowned_selectors() {
         within_ms: 100,
     });
 
-    // Aim is ignored (SF-1) and non-click invoke classes are unsupported (SF-8): fail closed.
+    // `at` and `outside` aims are admitted (ADR-0028 G-2); non-click invoke classes are
+    // unsupported (SF-8) and fail closed.
     let mut b = decl_bridge(
         &[PluginTier::FirstParty],
         vec![vec![
-            decl("p0", 1, VActKind::Activate, vec![ptr_at]),
-            decl("p0", 2, VActKind::OpenMenu, vec![hover_out]),
+            decl("p0", 1, VActKind::Activate, vec![ptr_at.clone()]),
+            decl("p0", 2, VActKind::OpenMenu, vec![hover_out.clone()]),
             decl("p0", 3, VActKind::Activate, vec![non_click]),
         ]],
         vec![Vec::new()],
     );
     populate(&mut b);
-    assert!(b.vacts_of(1).is_none(), "all three refused");
-    assert_eq!(b.stats().vact_refused, 3);
+    let got = b.vacts_of(1).expect("aims admitted");
+    assert_eq!(got.actions.len(), 2);
+    assert_eq!(b.stats().vact_refused, 1);
+
+    // An aim toward another owner's selector is refused like any other sub-match target.
+    let mut b = decl_bridge(
+        &[PluginTier::FirstParty],
+        vec![vec![decl(
+            "p0",
+            1,
+            VActKind::Reply,
+            vec![VActStep::Pointer(VActPointer {
+                target: host,
+                button: VActButton::Left,
+                clicks: 1,
+                aim: VActAim::Outside(VActTarget::SubMatch(1)),
+            })],
+        )]],
+        vec![vec![sel("p1", 1, "item")]],
+    );
+    populate(&mut b);
+    assert!(b.vacts_of(1).is_none(), "foreign selector in aim refused");
 
     // Selectors are owner-scoped (SF-4): another owner's selector id 1 is not this action's.
     let mut b = decl_bridge(
@@ -1730,6 +1751,44 @@ fn vaction_selectors_resolve_per_owner_on_a_colliding_id() {
     };
     assert_eq!(target("p0"), Some(4), "p0 resolves with its own selector");
     assert_eq!(target("p1"), Some(5), "p1 resolves with its own selector");
+}
+
+#[test]
+fn outside_aim_resolves_its_sub_match_with_the_owner_selector() {
+    use gorca_model::{VActAim, VActButton, VActKind, VActPointer, VActStep, VActTarget};
+    let decls = vec![vec![decl(
+        "p0",
+        1,
+        VActKind::Reply,
+        vec![VActStep::Pointer(VActPointer {
+            target: VActTarget::Host,
+            button: VActButton::Left,
+            clicks: 2,
+            aim: VActAim::Outside(VActTarget::SubMatch(1)),
+        })],
+    )]];
+    let selectors = vec![vec![sel("p0", 1, "bubble")]];
+    let mut b = decl_bridge(&[PluginTier::FirstParty], decls, selectors);
+    b.upsert(0, row("root", ""));
+    b.upsert(1, row("host", "watch"));
+    let mut bubble = row("content", "");
+    bubble.class = Some(Arc::from("bubble extra"));
+    b.upsert(4, bubble);
+    let mut kids = HashMap::new();
+    kids.insert(0, vec![1]);
+    kids.insert(1, vec![4]);
+    let tree = Flat { kids };
+    let resolved = b
+        .vacts_resolved(1, &tree, &|n| Some(u64::from(n)))
+        .expect("resolved");
+    assert_eq!(resolved.actions.len(), 1);
+    match resolved.actions[0].steps.first() {
+        Some(VActStep::Pointer(p)) => {
+            assert_eq!(p.target, VActTarget::Host);
+            assert_eq!(p.aim, VActAim::Outside(VActTarget::Sub(4)));
+        }
+        other => panic!("unexpected step {other:?}"),
+    }
 }
 
 // ---- synthetic containers (ADR-0029) --------------------------------------------------------

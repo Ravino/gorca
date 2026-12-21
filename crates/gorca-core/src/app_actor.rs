@@ -98,6 +98,9 @@ pub enum FillMsg {
         issued_at: u64,
         result: Result<Arc<NodeSnapshot>, BackendError>,
     },
+    /// ADR-0002 X-10: `window` is a private/incognito browser window frame; mark its subtree
+    /// (chrome and the document root) secret, sticky, in the app mirror.
+    SecretWindow { window: NodeKey },
     /// Review fetched nodes (object navigation, model builds, revalidation): apply them to the
     /// mirror through the shared driver (ADR-0006 OB-5), then acknowledge, so the Reader never
     /// reads the mirror before the nodes it was told about are in it.
@@ -1007,6 +1010,9 @@ impl AppActor {
                     &mut self.writer,
                     FillInput::Demand { node, why, outcome },
                 );
+            }
+            FillMsg::SecretWindow { window } => {
+                self.fuse.mark_private_window(window);
             }
             FillMsg::FocusSettled { node } => {
                 if node.app == self.app {

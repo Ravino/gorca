@@ -5,6 +5,7 @@
 
 use gorca_i18n::{MsgId as M, msg, t};
 use smallvec::SmallVec;
+use std::collections::HashSet;
 use std::ops::Range;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -65,6 +66,9 @@ pub enum WebEffect {
         role: gorca_model::sem::SemRole,
         req: u32,
     },
+    /// ADR-0002 X-10: this document belongs to a private/incognito browser window whose
+    /// top-level window frame is `window`; the app actor marks that window's subtree secret.
+    SecretWindow { window: NodeKey },
     /// A page-selection action; its result returns as `DocNotice::SelectionDone { req }`.
     Select {
         doc: DocId,
@@ -794,6 +798,11 @@ pub(crate) fn activation_target(d: &WebDoc, cursor: DocNodeId) -> Option<DocNode
             break;
         }
         let Some(v) = d.node(n) else { break };
+        // A synthetic node is never sent to a connector (ADR-0028 VA-6).
+        if v.synth().is_some() {
+            cur = d.parent(n);
+            continue;
+        }
         if v.cats.intersects(Cat::LINK | Cat::FORM_FIELD)
             || (hops <= FOCUSABLE_HOPS && v.cats.intersects(Cat::FOCUSABLE))
         {
@@ -954,6 +963,116 @@ fn find_item(d: &WebDoc, id: &str, delta: u32) -> Option<(WebCursor, u32)> {
     cursor::cursor_at(d, off).map(|c| (c, off))
 }
 
+/// True when `node` is `root` or lies under it (bounded walk, detached nodes included by id).
+fn is_within(d: &WebDoc, node: DocNodeId, root: DocNodeId) -> bool {
+    let mut cur = Some(node);
+    for _ in 0..64 {
+        match cur {
+            Some(n) if n == root => return true,
+            Some(n) => cur = d.parent(n),
+            None => return false,
+        }
+    }
+    false
+}
+
+/// Whether a subtree root can be the popup an action opened (ADR-0028 §2.0.2): a menu,
+/// listbox, dialog/alertdialog, or a container holding focusable menu items.
+fn is_popup_root(d: &WebDoc, root: DocNodeId) -> bool {
+    let Some(v) = d.node(root) else {
+        return false;
+    };
+    if v.flags.contains(gorca_doc::web::NodeFlags::HIDDEN) || v.synth().is_some() {
+        return false;
+    }
+    let role = v.role;
+    if v.cats.intersects(Cat::DIALOG)
+        || matches!(role, SemRole::Dialog | SemRole::AlertDialog)
+        || v.cats.intersects(Cat::LISTBOX)
+        || role == SemRole::Listbox
+        || matches!(role, SemRole::Menu | SemRole::Menubar)
+    {
+        return true;
+    }
+    d.subtree(root).skip(1).take(256).any(|n| {
+        d.node(n).is_some_and(|x| {
+            matches!(
+                x.role,
+                SemRole::MenuItem | SemRole::MenuItemCheckbox | SemRole::MenuItemRadio
+            ) && x.cats.intersects(Cat::FOCUSABLE)
+                && !x.flags.contains(gorca_doc::web::NodeFlags::HIDDEN)
+        })
+    })
+}
+
+/// The first item inside a followed popup: the first menu item for a menu, the first option for
+/// a listbox, the first focusable/interactive node for a dialog, else the container itself.
+fn first_popup_item(d: &WebDoc, root: DocNodeId) -> DocNodeId {
+    let Some(v) = d.node(root) else {
+        return root;
+    };
+    let hidden = |n: DocNodeId| {
+        d.node(n)
+            .is_none_or(|x| x.flags.contains(gorca_doc::web::NodeFlags::HIDDEN))
+    };
+    let menu = matches!(v.role, SemRole::Menu | SemRole::Menubar)
+        || d.subtree(root).skip(1).take(256).any(|n| {
+            d.node(n).is_some_and(|x| {
+                matches!(
+                    x.role,
+                    SemRole::MenuItem | SemRole::MenuItemCheckbox | SemRole::MenuItemRadio
+                )
+            })
+        });
+    let listbox = v.cats.intersects(Cat::LISTBOX) || v.role == SemRole::Listbox;
+    let found = if menu {
+        d.subtree(root).skip(1).take(4096).find(|n| {
+            !hidden(*n)
+                && d.node(*n).is_some_and(|x| {
+                    matches!(
+                        x.role,
+                        SemRole::MenuItem | SemRole::MenuItemCheckbox | SemRole::MenuItemRadio
+                    )
+                })
+        })
+    } else if listbox {
+        d.subtree(root).skip(1).take(4096).find(|n| {
+            !hidden(*n)
+                && d.node(*n)
+                    .is_some_and(|x| matches!(x.role, SemRole::Option | SemRole::ListItem))
+        })
+    } else {
+        d.subtree(root).skip(1).take(4096).find(|n| {
+            !hidden(*n)
+                && d.node(*n)
+                    .is_some_and(|x| x.cats.intersects(Cat::FOCUSABLE) || x.role.is_interactive())
+        })
+    };
+    found.unwrap_or(root)
+}
+
+/// The words a followed popup leads with: its name (when any) and its role.
+fn popup_lead(d: &WebDoc, root: DocNodeId) -> Vec<Item> {
+    let Some(v) = d.node(root) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    if let Some(name) = v.name.filter(|n| !n.is_empty()) {
+        out.push(Item::Lead(name.to_owned()));
+    }
+    let role = if v.cats.intersects(Cat::DIALOG)
+        || matches!(v.role, SemRole::Dialog | SemRole::AlertDialog)
+    {
+        t(M::RoleDialog)
+    } else if v.cats.intersects(Cat::LISTBOX) || v.role == SemRole::Listbox {
+        t(M::WebListBox)
+    } else {
+        t(M::RoleMenu)
+    };
+    out.push(Item::Lead(role.to_owned()));
+    out
+}
+
 fn title_of(d: &WebDoc) -> Option<String> {
     d.root()
         .and_then(|r| d.node(r))
@@ -990,6 +1109,30 @@ pub(super) fn line_items(
         r.end
     };
     present::describe_with(d, r.start, end, pos, avail)
+}
+
+/// Continue a landed line move past lines that hold only hidden virtual-button markers so a
+/// button silenced by `report.virtual_buttons` is never a stop.
+fn skip_hidden_vbutton_lines(
+    d: &WebDoc,
+    max_line: u16,
+    mut mv: Mv,
+    dir: Dir,
+    avail: crate::vact::VactAvail,
+) -> Mv {
+    for _ in 0..64 {
+        let Mv::Landed { off, speak, .. } = &mv else {
+            return mv;
+        };
+        if !present::hidden_vbutton_line(d, speak, avail) {
+            return mv;
+        }
+        mv = cursor::line(d, max_line, *off, dir);
+    }
+    Mv::Edge(match dir {
+        Dir::Next => Edge::Bottom,
+        Dir::Prev => Edge::Top,
+    })
 }
 
 #[cfg(test)]
@@ -1565,6 +1708,305 @@ impl Reader {
         }
     }
 
+    /// ADR-0028 §2.0.2 L3: record the action's origin, preferring the browse cursor when this
+    /// document is being browsed. Returns the record for callers that need nothing further.
+    pub(crate) fn web_record_action_origin_here(&mut self, doc: DocId, fallback: DocNodeId) {
+        let node = match self.web.as_ref().map(|b| b.mode) {
+            Some(WebMode::Browse { doc: d, cur, .. }) if d == doc => cur.node,
+            _ => fallback,
+        };
+        self.web_record_action_origin(doc, node);
+    }
+
+    /// Record where an L1/L2 action is launched from: the cursor node, its item anchor (DOM id
+    /// and offset), the ancestor chain, the mode and the nodes present before the action (so a
+    /// later `Changed` can recognise a new popup subtree).
+    pub(crate) fn web_record_action_origin(&mut self, doc: DocId, node: DocNodeId) {
+        let now = self.now;
+        let Some(b) = self.web.as_mut() else { return };
+        let mode = b.mode;
+        if mode.doc() != Some(doc) {
+            return;
+        }
+        let last_off = b.last_off;
+        let Some(h) = b.docs.get(doc) else { return };
+        let got = h.read.with(|d| {
+            if !d.is_attached(node) {
+                return None;
+            }
+            let off = if matches!(mode, WebMode::Browse { cur, .. } if cur.node == node) {
+                last_off
+            } else {
+                cursor::content_start(d, node)
+                    .or_else(|| cursor::offset_of(d, WebCursor { node, local: 0 }))
+                    .unwrap_or(0)
+            };
+            let item = item_of(d, node, off);
+            let chain = ancestor_chain(d, node);
+            let before: Arc<[DocNodeId]> = d
+                .preorder()
+                .filter(|n| d.is_attached(*n))
+                .collect::<Vec<_>>()
+                .into();
+            Some((off, item, chain, before))
+        });
+        let Some((off, item, chain, before)) = got else {
+            return;
+        };
+        b.action_origin = Some(super::ActionOrigin {
+            doc,
+            node,
+            off,
+            item,
+            chain,
+            mode,
+            at: now,
+            before,
+            popup: None,
+            closed_at: None,
+            returned: false,
+        });
+    }
+
+    /// ADR-0028 §2.0.2 L3: a document `Changed` may close the popup of the last action or bring
+    /// a new popup subtree without focus (within one second of the action).
+    fn web_origin_changed(&mut self, doc: DocId, fx: &mut ReaderEffects) {
+        let now = self.now;
+        let (h, origin) = {
+            let Some(b) = self.web.as_ref() else { return };
+            let Some(o) = b.action_origin.as_ref() else {
+                return;
+            };
+            if o.doc != doc {
+                return;
+            }
+            let Some(h) = b.docs.get(doc) else { return };
+            (h, o.clone())
+        };
+        if let Some(p) = origin.popup.clone() {
+            let attached = h.read.with(|d| d.is_attached(p.root));
+            if attached || p.returned {
+                return;
+            }
+            // The popup is gone. If focus landed somewhere meaningful (not the document root,
+            // not inside the removed subtree), follow it; otherwise return to the origin.
+            let focus_node = self.web.as_ref().and_then(|b| match b.mode {
+                WebMode::Focus { doc: fd, node, .. } if fd == doc => Some(node),
+                WebMode::Inactive
+                | WebMode::Loading { .. }
+                | WebMode::Browse { .. }
+                | WebMode::Focus { .. } => None,
+            });
+            let meaningful = focus_node.is_some_and(|node| {
+                h.read
+                    .with(|d| d.is_attached(node) && d.root() != Some(node))
+            });
+            if meaningful {
+                if let Some(b) = self.web.as_mut() {
+                    b.action_origin = None;
+                }
+                return;
+            }
+            self.web_origin_return(doc, &h, &origin, fx);
+            return;
+        }
+        // No popup yet: a new subtree within one second of the action, in the same document.
+        if now.saturating_duration_since(origin.at) > super::ORIGIN_POPUP_WINDOW {
+            return;
+        }
+        if !matches!(self.web.as_ref().map(|b| b.mode), Some(WebMode::Browse { doc: d, .. }) if d == doc)
+        {
+            return;
+        }
+        let before: HashSet<DocNodeId> = origin.before.iter().copied().collect();
+        let found = h.read.with(|d| {
+            let root = d.preorder().find(|n| {
+                d.is_attached(*n)
+                    && !before.contains(n)
+                    && d.parent(*n).is_none_or(|p| before.contains(&p))
+                    && is_popup_root(d, *n)
+            })?;
+            let first = first_popup_item(d, root);
+            let lead = popup_lead(d, root);
+            let off = cursor::content_start(d, first)?;
+            let cur = cursor::cursor_at(d, off)?;
+            Some((root, first, lead, cur, off))
+        });
+        let Some((root, first, lead, cur, off)) = found else {
+            return;
+        };
+        // A popup that took the focus is followed by the focus path, not by the generic rule.
+        if let Some((fd, fnode)) = self.web.as_ref().and_then(|b| b.focus_node)
+            && fd == doc
+            && h.read.with(|d| is_within(d, fnode, root))
+        {
+            return;
+        }
+        let avail = self.vact_avail();
+        let items = {
+            let Some(b) = self.web.as_ref() else { return };
+            let pos = pos_lookup(&self.pos_memo, b, doc);
+            h.read.with(|d| {
+                let mut items = lead;
+                if first == root {
+                    items.extend(line_items(d, b.settings.max_line, off, Some(&pos), avail));
+                } else {
+                    items.extend(present::describe_node_from_with(
+                        d,
+                        first,
+                        None,
+                        Some(&pos),
+                        avail,
+                    ));
+                }
+                items
+            })
+        };
+        let chain = h.read.with(|d| ancestor_chain(d, cur.node));
+        let item = h.read.with(|d| item_of(d, cur.node, off));
+        if let Some(b) = self.web.as_mut() {
+            if let Some(o) = b.action_origin.as_mut() {
+                o.popup = Some(super::ActionPopup {
+                    root,
+                    closed_at: None,
+                    returned: false,
+                });
+            }
+            if let WebMode::Browse { cur: c, .. } = &mut b.mode {
+                *c = cur;
+            }
+            b.last_off = off;
+            b.sel = None;
+            b.tab_fallback = false;
+            b.edge_wait = None;
+            b.cursor_chain = chain;
+            b.cursor_item = item;
+            b.cursor_from = CursorFrom::Own;
+            b.scroll_due = Some((now + SCROLL_DEBOUNCE, doc, cur.node, cur.local));
+        }
+        fx.push(ReaderEffect::ArmTimer(now + SCROLL_DEBOUNCE));
+        self.web_speak(&items, fx);
+        self.note_cursor_sig();
+    }
+
+    /// ADR-0028 §2.0.2 L3: re-anchor the browse cursor at the `ActionOrigin` (item anchor first,
+    /// then the ancestor chain) and restore the mode the action was launched from.
+    fn web_origin_return(
+        &mut self,
+        doc: DocId,
+        h: &Arc<crate::doc_actor::DocHandle>,
+        origin: &super::ActionOrigin,
+        fx: &mut ReaderEffects,
+    ) {
+        let now = self.now;
+        let anchor = h.read.with(|d| {
+            if let Some((id, delta)) = &origin.item
+                && let Some(found) = find_item(d, id, *delta)
+            {
+                return Some(found);
+            }
+            if d.is_attached(origin.node)
+                && let Some(off) = cursor::content_start(d, origin.node)
+            {
+                return cursor::cursor_at(d, off).map(|c| (c, off));
+            }
+            if let Some(found) = reanchor(d, &origin.chain) {
+                return Some(found);
+            }
+            let off = origin.off.min(d.text_len().saturating_sub(1));
+            cursor::cursor_at(d, off).map(|c| (c, off))
+        });
+        let Some((cur, off)) = anchor else {
+            if let Some(b) = self.web.as_mut() {
+                b.action_origin = None;
+            }
+            return;
+        };
+        let chain = h.read.with(|d| ancestor_chain(d, cur.node));
+        let item = h.read.with(|d| item_of(d, cur.node, off));
+        let mut restored_browse = false;
+        if let Some(b) = self.web.as_mut() {
+            match origin.mode {
+                WebMode::Focus {
+                    doc: od,
+                    node: on,
+                    cause,
+                    resume,
+                    scope,
+                } if od == doc && h.read.with(|d| d.is_attached(on)) => {
+                    b.mode = WebMode::Focus {
+                        doc: od,
+                        node: on,
+                        cause,
+                        resume,
+                        scope,
+                    };
+                }
+                WebMode::Browse {
+                    doc: od,
+                    scope,
+                    sticky,
+                    ..
+                } if od == doc => {
+                    match &mut b.mode {
+                        WebMode::Browse { cur: c, .. } => *c = cur,
+                        WebMode::Inactive | WebMode::Loading { .. } | WebMode::Focus { .. } => {
+                            b.mode = WebMode::Browse {
+                                doc,
+                                cur,
+                                scope,
+                                sticky,
+                            };
+                        }
+                    }
+                    b.last_off = off;
+                    b.sel = None;
+                    b.tab_fallback = false;
+                    b.cursor_chain = chain;
+                    b.cursor_item = item;
+                    b.cursor_from = CursorFrom::Own;
+                    restored_browse = true;
+                }
+                WebMode::Inactive
+                | WebMode::Loading { .. }
+                | WebMode::Browse { .. }
+                | WebMode::Focus { .. } => {
+                    if matches!(b.mode, WebMode::Browse { doc: d, .. } if d == doc) {
+                        if let WebMode::Browse { cur: c, .. } = &mut b.mode {
+                            *c = cur;
+                        }
+                        b.last_off = off;
+                        b.cursor_chain = chain;
+                        b.cursor_item = item;
+                        restored_browse = true;
+                    }
+                }
+            }
+            if let Some(o) = b.action_origin.as_mut() {
+                o.closed_at = Some(now);
+                o.returned = true;
+                if let Some(p) = o.popup.as_mut() {
+                    p.closed_at = Some(now);
+                    p.returned = true;
+                }
+            }
+        }
+        if restored_browse {
+            self.web_speak_line_here(fx);
+        } else {
+            let avail = self.vact_avail();
+            let items = {
+                let Some(b) = self.web.as_ref() else { return };
+                let pos = pos_lookup(&self.pos_memo, b, doc);
+                h.read
+                    .with(|d| line_items(d, b.settings.max_line, off, Some(&pos), avail))
+            };
+            self.web_speak(&items, fx);
+        }
+        fx.push(ReaderEffect::ArmTimer(now + super::ORIGIN_TTL));
+        self.note_cursor_sig();
+    }
+
     /// ADR-0028 `cursor` step: put the browse cursor on `node` and speak its line.
     pub(crate) fn browse_cursor_to(&mut self, doc: DocId, node: DocNodeId, fx: &mut ReaderEffects) {
         if !matches!(self.web.as_ref().map(|w| w.mode), Some(WebMode::Browse { doc: d, .. }) if d == doc)
@@ -1577,12 +2019,22 @@ impl Reader {
 
     /// Put the cursor on the first line of the page (the line an entry speaks).
     fn web_place_first_line(&mut self, doc: DocId) {
+        let avail = self.vact_avail();
         let Some(b) = self.web.as_mut() else { return };
         let Some(h) = b.docs.get(doc) else { return };
         let max_line = b.settings.max_line;
-        let placed = h.read.with(|d| match cursor::first_line(d, max_line) {
-            Mv::Landed { off, .. } => cursor::cursor_at(d, off).map(|c| (c, off)),
-            Mv::Edge(_) => None,
+        let placed = h.read.with(|d| {
+            let mv = skip_hidden_vbutton_lines(
+                d,
+                max_line,
+                cursor::first_line(d, max_line),
+                Dir::Next,
+                avail,
+            );
+            match mv {
+                Mv::Landed { off, .. } => cursor::cursor_at(d, off).map(|c| (c, off)),
+                Mv::Edge(_) => None,
+            }
         });
         if let Some((cur, off)) = placed {
             b.last_off = off;
@@ -1598,21 +2050,40 @@ impl Reader {
     /// ours only while the field has no popup of its own to close.
     pub(super) fn web_refresh_popup(&mut self, fx: &mut ReaderEffects) {
         let Some(b) = self.web.as_mut() else { return };
-        let open = match b.mode {
-            WebMode::Focus {
-                doc,
-                node,
-                cause: super::FocusCause::Auto,
-                ..
-            } => b.docs.get(doc).is_some_and(|h| {
-                h.read
-                    .with(|d| entry_at(d, node).is_some_and(|e| e.sem.expand == Expand::Expanded))
-            }),
-            WebMode::Focus { .. }
-            | WebMode::Browse { .. }
-            | WebMode::Loading { .. }
-            | WebMode::Inactive => false,
-        };
+        // ADR-0028 §2.0.2 L3: while the cursor or focus is inside a followed popup, Escape
+        // belongs to the page first (it closes the popup), as for an expanded field.
+        let in_followed = b
+            .action_origin
+            .as_ref()
+            .and_then(|o| o.popup.as_ref())
+            .filter(|p| p.closed_at.is_none() && !p.returned)
+            .is_some_and(|p| {
+                let (doc, node) = match b.mode {
+                    WebMode::Focus { doc, node, .. } => (doc, node),
+                    WebMode::Browse { doc, cur, .. } => (doc, cur.node),
+                    WebMode::Loading { .. } | WebMode::Inactive => return false,
+                };
+                b.docs
+                    .get(doc)
+                    .is_some_and(|h| h.read.with(|d| is_within(d, node, p.root)))
+            });
+        let open = in_followed
+            || match b.mode {
+                WebMode::Focus {
+                    doc,
+                    node,
+                    cause: super::FocusCause::Auto,
+                    ..
+                } => b.docs.get(doc).is_some_and(|h| {
+                    h.read.with(|d| {
+                        entry_at(d, node).is_some_and(|e| e.sem.expand == Expand::Expanded)
+                    })
+                }),
+                WebMode::Focus { .. }
+                | WebMode::Browse { .. }
+                | WebMode::Loading { .. }
+                | WebMode::Inactive => false,
+            };
         if open != b.popup_open {
             b.popup_open = open;
             if matches!(self.mode, Mode::Focus) && !self.keys.web_escape.is_empty() {
@@ -2334,6 +2805,9 @@ impl Reader {
                 }
             }
             DocNotice::FirstUseful { doc, app } => self.web_first_useful(doc, app, fx),
+            DocNotice::PrivateWindow { window, .. } => {
+                fx.push(ReaderEffect::Web(WebEffect::SecretWindow { window }));
+            }
             DocNotice::Site { doc, site } => {
                 let latched = self
                     .web
@@ -2549,6 +3023,9 @@ impl Reader {
                 if let Some(b) = self.web.as_mut() {
                     b.displaced = None;
                     b.grace_fallback = None;
+                    if b.action_origin.as_ref().is_some_and(|o| o.doc == doc) {
+                        b.action_origin = None;
+                    }
                     b.saved.remove(&doc);
                     b.doc_sites.remove(&doc);
                     b.doc_defaults.remove(&doc);
@@ -2880,6 +3357,8 @@ impl Reader {
         self.web_refresh_popup(fx);
         self.web_rejoin_after_grace(doc, fx);
         self.web_late_entry(doc, fx);
+        self.web_origin_changed(doc, fx);
+        self.web_refresh_popup(fx);
         let Some(b) = self.web.as_mut() else { return };
         let mut resync_tabs = false;
         match b.mode {
@@ -3046,15 +3525,24 @@ impl Reader {
         let Some(h) = b.docs.get(doc) else { return };
         let max_line = b.settings.max_line;
         let pos = pos_lookup(&self.pos_memo, b, doc);
-        let placed = h.read.with(|dd| match cursor::first_line(dd, max_line) {
-            Mv::Landed { off, speak, .. } => cursor::cursor_at(dd, off).map(|c| {
-                (
-                    c,
-                    off,
-                    present::describe_with(dd, speak.start, speak.end, Some(&pos), avail),
-                )
-            }),
-            Mv::Edge(_) => None,
+        let placed = h.read.with(|dd| {
+            let mv = skip_hidden_vbutton_lines(
+                dd,
+                max_line,
+                cursor::first_line(dd, max_line),
+                Dir::Next,
+                avail,
+            );
+            match mv {
+                Mv::Landed { off, speak, .. } => cursor::cursor_at(dd, off).map(|c| {
+                    (
+                        c,
+                        off,
+                        present::describe_with(dd, speak.start, speak.end, Some(&pos), avail),
+                    )
+                }),
+                Mv::Edge(_) => None,
+            }
         });
         let Some((cur, off, items)) = placed else {
             return;
@@ -3310,6 +3798,32 @@ impl Reader {
             self.web_sync(cur, fx, true);
         }
         self.web_auto_read_timer(fx);
+        // ADR-0028 §2.0.2 L3: an ActionOrigin expires 60 s after its popup closed (or after the
+        // action when no popup came).
+        let origin_due = self.web.as_ref().and_then(|b| {
+            let o = b.action_origin.as_ref()?;
+            let popup_open = o
+                .popup
+                .as_ref()
+                .is_some_and(|p| p.closed_at.is_none() && !p.returned);
+            if popup_open {
+                return None;
+            }
+            let start = o
+                .closed_at
+                .or_else(|| o.popup.as_ref().and_then(|p| p.closed_at))
+                .unwrap_or(o.at);
+            Some(start + super::ORIGIN_TTL)
+        });
+        if let Some(due) = origin_due {
+            if now >= due {
+                if let Some(b) = self.web.as_mut() {
+                    b.action_origin = None;
+                }
+            } else {
+                fx.push(ReaderEffect::ArmTimer(due));
+            }
+        }
         let Some(b) = self.web.as_mut() else { return };
         let mut sync_tabs = false;
         let mut sync_sel = false;
@@ -3687,7 +4201,22 @@ impl Reader {
         };
         let Some(h) = b.docs.get(doc) else { return };
         let (focusable, root) = h.read.with(|d| {
-            let f = cur_node.and_then(|n| up_to(d, n, Cat::FOCUSABLE, 32));
+            let f = cur_node.and_then(|n| {
+                let mut cur = Some(n);
+                for _ in 0..32 {
+                    let x = cur?;
+                    let v = d.node(x)?;
+                    if v.synth().is_some() {
+                        cur = d.parent(x);
+                        continue;
+                    }
+                    if v.cats.intersects(Cat::FOCUSABLE) {
+                        return Some(x);
+                    }
+                    cur = d.parent(x);
+                }
+                None
+            });
             (f, d.root())
         });
         let Some(root) = root else { return };
@@ -3767,6 +4296,24 @@ impl Reader {
                 what = "enter",
                 outcome = "deferred_until_the_focus_is_mirrored",
             );
+            return;
+        }
+        let synthetic = self
+            .web
+            .as_ref()
+            .and_then(|b| b.docs.get(doc))
+            .and_then(|h| {
+                h.read.with(|d| {
+                    if !d.is_attached(cur.node) || !crate::vact::is_synthetic(d, cur.node) {
+                        return None;
+                    }
+                    Some(crate::vact::vbutton_of(d, cur.node))
+                })
+            });
+        if let Some(button) = synthetic {
+            if button.is_some() {
+                self.vact_activate_button(doc, cur.node, fx);
+            }
             return;
         }
         if self.vact_enter_primary(doc, cur.node, fx) {
@@ -3882,6 +4429,7 @@ impl Reader {
             self.web_apply(WebEv::Activate { node, passes }, fx, false);
             self.web_speak(&[], fx);
         } else {
+            self.web_record_action_origin(doc, cur.node);
             if let Some(b) = self.web.as_mut() {
                 b.activated = Some(self.now);
                 b.activated_node = Some(super::ActivatedNode {
@@ -3928,6 +4476,10 @@ impl Reader {
 
     pub(crate) fn web_set_cursor(&mut self, doc: DocId, cur: WebCursor, off: u32, now: Instant) {
         let Some(b) = self.web.as_mut() else { return };
+        // The user moved the cursor by their own command: an action origin expires now.
+        if b.action_origin.as_ref().is_some_and(|o| o.doc == doc) {
+            b.action_origin = None;
+        }
         if let WebMode::Browse { cur: c, .. } = &mut b.mode {
             *c = cur;
         }
@@ -3982,7 +4534,7 @@ impl Reader {
                 Some(_) | None => at,
             };
             let off0 = off;
-            let (mv, kind) = match mv_kind {
+            let (mut mv, kind) = match mv_kind {
                 Move::Line(dir) => (cursor::line(d, max_line, off, dir), Kind::Line),
                 Move::Char(dir) => (cursor::character(d, max_line, off, dir), Kind::Char),
                 Move::Word(dir) => (cursor::word(d, max_line, off, dir), Kind::Word),
@@ -3994,6 +4546,17 @@ impl Reader {
                 Move::Paragraph(dir) => (cursor::paragraph(d, off, dir), Kind::Line),
                 Move::Sentence(dir) => (cursor::sentence(d, off, dir), Kind::Line),
             };
+            let line_dir = match mv_kind {
+                Move::Line(dir) | Move::Page(dir) | Move::Paragraph(dir) | Move::Sentence(dir) => {
+                    Some(dir)
+                }
+                Move::Top => Some(Dir::Next),
+                Move::Bottom => Some(Dir::Prev),
+                Move::Char(_) | Move::Word(_) | Move::LineStart | Move::LineEnd => None,
+            };
+            if let Some(dir) = line_dir {
+                mv = skip_hidden_vbutton_lines(d, max_line, mv, dir, avail);
+            }
             // A modal dialog is a wall for the cursor while it is inside (ADR-0003 11).
             let wall = modal_scope(d, cur.node).and_then(|s| d.subtree_text_range(s));
             match mv {
@@ -4323,7 +4886,8 @@ impl Reader {
                 (Dir::Prev, None) => d.prev(from, Cat::FOCUSABLE),
             }?;
             let skip = Some(n) == root
-                || d.node(n).is_some_and(|v| v.cats.intersects(Cat::FRAME))
+                || d.node(n)
+                    .is_some_and(|v| v.cats.intersects(Cat::FRAME) || v.synth().is_some())
                 || (dir == Dir::Prev && is_ancestor_or_self(d, n, cur.node));
             if !skip {
                 return Some(n);
@@ -4833,13 +5397,28 @@ impl Reader {
             let from = Some(cursor::offset_of(d, cur).unwrap_or_else(|| last.min(d.text_len())));
             // A modal dialog confines the keys while the cursor is inside it (ADR-0003 11).
             let scope = modal_scope(d, cur.node);
-            let target = match (dir, scope) {
+            let mut target = match (dir, scope) {
                 (Dir::Next, None) => d.next(cur.node, cat),
                 (Dir::Next, Some(s)) => d.next_in(cur.node, cat, s),
                 // Inside a match: step out of it, or "previous" would find the one we are in.
                 (Dir::Prev, None) => prev_match(d, cur.node, cat, None),
                 (Dir::Prev, Some(s)) => prev_match(d, cur.node, cat, Some(s)),
             }?;
+            // A hidden virtual button is not a quick-nav stop (`report.virtual_buttons`).
+            for _ in 0..64 {
+                if !crate::vact::hidden_vbutton(d, target, avail) {
+                    break;
+                }
+                target = match (dir, scope) {
+                    (Dir::Next, None) => d.next(target, cat),
+                    (Dir::Next, Some(s)) => d.next_in(target, cat, s),
+                    (Dir::Prev, None) => prev_match(d, target, cat, None),
+                    (Dir::Prev, Some(s)) => prev_match(d, target, cat, Some(s)),
+                }?;
+            }
+            if crate::vact::hidden_vbutton(d, target, avail) {
+                return None;
+            }
             let off = cursor::content_start(d, target)?;
             let cur = cursor::cursor_at(d, off)?;
             Some((

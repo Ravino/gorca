@@ -1181,3 +1181,57 @@ fn the_telegram_manifest_groups_the_chat_header_before_the_message_pane() {
     );
     assert!(!p.tainted);
 }
+
+/// VA-TG1 (ADR-0028 §2.7, r4 G-2): the first-party Telegram manifest's `reply` action aims at
+/// the message row outside its content bubble; admission and resolution keep the `outside`
+/// aim instead of dropping the action, and map `sub-match = 10` to the bubble in the mirror.
+#[test]
+fn the_telegram_manifest_resolves_the_reply_aim_outside_the_message_bubble() {
+    use gorca_model::{VActAim, VActKind, VActStep, VActTarget};
+    let rt = runtime(PluginOptions::default());
+    let mut b = open_bridge(
+        &rt,
+        scope("firefox-esr", "https://web.telegram.org/a/#1", true),
+    )
+    .expect("scope");
+    let nodes: &[N] = &[
+        (0, None, "div", "", ""),
+        (1, Some(0), "div", "messages-layout", ""),
+        (2, Some(1), "div", "MessageList", ""),
+        (3, Some(2), "div", "Message", ""),
+        (4, Some(3), "div", "message-content-wrapper", "hello"),
+    ];
+    let tree = feed(&mut b, nodes);
+    let _ = collect(&mut b, &tree, Duration::from_secs(5));
+    let got = b
+        .vacts_of(3)
+        .expect("the message row carries virtual actions");
+    let reply = got
+        .actions
+        .iter()
+        .find(|a| a.id == 2)
+        .expect("reply action");
+    assert_eq!(reply.kind, VActKind::Reply);
+    match reply.steps.first() {
+        Some(VActStep::Pointer(p)) => {
+            assert_eq!(p.clicks, 2);
+            assert_eq!(p.aim, VActAim::Outside(VActTarget::SubMatch(10)));
+        }
+        other => panic!("unexpected reply step {other:?}"),
+    }
+    let resolved = b
+        .vacts_resolved(3, &tree, &|i| Some(u64::from(i) + 100))
+        .expect("resolved actions");
+    let reply = resolved
+        .actions
+        .iter()
+        .find(|a| a.id == 2)
+        .expect("reply action resolves");
+    match reply.steps.first() {
+        Some(VActStep::Pointer(p)) => {
+            assert_eq!(p.target, VActTarget::Host);
+            assert_eq!(p.aim, VActAim::Outside(VActTarget::Sub(104)));
+        }
+        other => panic!("unexpected resolved reply step {other:?}"),
+    }
+}

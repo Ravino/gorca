@@ -1,0 +1,491 @@
+QFactoryLoader::QFactoryLoader() checking directory path "/usr/lib/x86_64-linux-gnu/qt5/plugins/platforms" ...
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/platforms/libqeglfs.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/platforms/libqeglfs.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPA.QPlatformIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "eglfs"
+        ]
+    },
+    "archreq": 0,
+    "className": "QEglFSIntegrationPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ("eglfs")
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/platforms/libqlinuxfb.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/platforms/libqlinuxfb.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPA.QPlatformIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "linuxfb"
+        ]
+    },
+    "archreq": 0,
+    "className": "QLinuxFbIntegrationPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ("linuxfb")
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/platforms/libqminimal.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/platforms/libqminimal.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPA.QPlatformIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "minimal"
+        ]
+    },
+    "archreq": 0,
+    "className": "QMinimalIntegrationPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ("minimal")
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/platforms/libqminimalegl.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/platforms/libqminimalegl.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPA.QPlatformIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "minimalegl"
+        ]
+    },
+    "archreq": 0,
+    "className": "QMinimalEglIntegrationPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ("minimalegl")
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/platforms/libqoffscreen.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/platforms/libqoffscreen.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPA.QPlatformIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "offscreen"
+        ]
+    },
+    "archreq": 0,
+    "className": "QOffscreenIntegrationPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ("offscreen")
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/platforms/libqvnc.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/platforms/libqvnc.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPA.QPlatformIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "vnc"
+        ]
+    },
+    "archreq": 0,
+    "className": "QVncIntegrationPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ("vnc")
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/platforms/libqwayland-egl.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/platforms/libqwayland-egl.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPA.QPlatformIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "wayland-egl"
+        ]
+    },
+    "archreq": 0,
+    "className": "QWaylandEglPlatformIntegrationPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ("wayland-egl")
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/platforms/libqwayland-generic.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/platforms/libqwayland-generic.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPA.QPlatformIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "wayland"
+        ]
+    },
+    "archreq": 0,
+    "className": "QWaylandIntegrationPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ("wayland")
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/platforms/libqwayland-xcomposite-egl.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/platforms/libqwayland-xcomposite-egl.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPA.QPlatformIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "wayland-xcomposite-egl"
+        ]
+    },
+    "archreq": 0,
+    "className": "QWaylandXCompositeEglPlatformIntegrationPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ("wayland-xcomposite-egl")
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/platforms/libqwayland-xcomposite-glx.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/platforms/libqwayland-xcomposite-glx.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPA.QPlatformIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "wayland-xcomposite-glx"
+        ]
+    },
+    "archreq": 0,
+    "className": "QWaylandXCompositeGlxPlatformIntegrationPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ("wayland-xcomposite-glx")
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/platforms/libqxcb.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/platforms/libqxcb.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPA.QPlatformIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "xcb"
+        ]
+    },
+    "archreq": 0,
+    "className": "QXcbIntegrationPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ("xcb")
+QFactoryLoader::QFactoryLoader() checking directory path "/usr/bin/platforms" ...
+loaded library "/usr/lib/x86_64-linux-gnu/qt5/plugins/platforms/libqwayland-generic.so"
+QFactoryLoader::QFactoryLoader() checking directory path "/usr/lib/x86_64-linux-gnu/qt5/plugins/platforminputcontexts" ...
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/platforminputcontexts/libcomposeplatforminputcontextplugin.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/platforminputcontexts/libcomposeplatforminputcontextplugin.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPlatformInputContextFactoryInterface.5.1",
+    "MetaData": {
+        "Keys": [
+            "compose",
+            "xim"
+        ]
+    },
+    "archreq": 0,
+    "className": "QComposePlatformInputContextPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ("compose", "xim")
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/platforminputcontexts/libibusplatforminputcontextplugin.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/platforminputcontexts/libibusplatforminputcontextplugin.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPlatformInputContextFactoryInterface.5.1",
+    "MetaData": {
+        "Keys": [
+            "ibus"
+        ]
+    },
+    "archreq": 0,
+    "className": "QIbusPlatformInputContextPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ("ibus")
+QFactoryLoader::QFactoryLoader() checking directory path "/usr/bin/platforminputcontexts" ...
+loaded library "/usr/lib/x86_64-linux-gnu/qt5/plugins/platforminputcontexts/libcomposeplatforminputcontextplugin.so"
+QFactoryLoader::QFactoryLoader() checking directory path "/usr/lib/x86_64-linux-gnu/qt5/plugins/platformthemes" ...
+QFactoryLoader::QFactoryLoader() checking directory path "/usr/bin/platformthemes" ...
+QFactoryLoader::QFactoryLoader() checking directory path "/usr/lib/x86_64-linux-gnu/qt5/plugins/styles" ...
+QFactoryLoader::QFactoryLoader() checking directory path "/usr/bin/styles" ...
+qt.accessibility.cache: insert - id: 2147483648  iface: QAccessibleInterface(0x1d2b4c50 name="Parity heading" role=StaticText obj=QLabel(0x1d2b52d0)"invisible")
+QDBusConnectionPrivate(0x7bcad8001430) : connected successfully
+QDBusConnectionPrivate(0x7bcad8001430) got message (signal): QDBusMessage(type=Signal, service="org.freedesktop.DBus", path="/org/freedesktop/DBus", interface="org.freedesktop.DBus", member="NameAcquired", signature="s", contents=(":1.23") )
+QDBusConnectionPrivate(0x7bcad8001430) delivery is suspended
+QDBusConnectionPrivate(0x7bcad8001430) Adding rule: "type='signal',sender='org.freedesktop.DBus',interface='org.freedesktop.DBus',member='NameOwnerChanged',arg0='org.a11y.Bus',arg1=''"
+QDBusConnectionPrivate(0x7bcad8001430) sending message: QDBusMessage(type=MethodCall, service="org.freedesktop.DBus", path="/org/freedesktop/DBus", interface="org.freedesktop.DBus", member="NameHasOwner", signature="", contents=("org.a11y.Bus") )
+QDBusConnectionPrivate(0x7bcad8001430) got message reply: QDBusMessage(type=MethodReturn, service="org.freedesktop.DBus", signature="b", contents=(true) )
+QDBusConnectionPrivate(0x7bcad8001430) Adding rule: "type='signal',sender='org.freedesktop.DBus',interface='org.freedesktop.DBus',member='NameOwnerChanged',arg0='org.a11y.Bus'"
+QDBusConnectionPrivate(0x7bcad8001430) sending message: QDBusMessage(type=MethodCall, service="org.freedesktop.DBus", path="/org/freedesktop/DBus", interface="org.freedesktop.DBus", member="GetNameOwner", signature="", contents=("org.a11y.Bus") )
+QDBusConnectionPrivate(0x7bcad8001430) got message reply: QDBusMessage(type=MethodReturn, service="org.freedesktop.DBus", signature="s", contents=(":1.2") )
+QDBusConnectionPrivate(0x7bcad8001430) sending message: QDBusMessage(type=MethodCall, service="org.a11y.Bus", path="/org/a11y/bus", interface="org.a11y.Bus", member="GetAddress", signature="", contents=() )
+qt.accessibility.cache: insert - id: 2147483649  iface: QAccessibleInterface(0x1d2ba800 name="first visible line" role=StaticText obj=QLabel(0x1d2bb5b0)"invisible")
+QDBusConnectionPrivate(0x7bcad8001430) got message reply: QDBusMessage(type=MethodReturn, service=":1.2", signature="s", contents=("unix:path=/tmp/gorca-h.QvpXDo/run/at-spi/bus,guid=b0c442a22b2e0af89721fac46b2878ac") )
+qt.accessibility.cache: insert - id: 2147483650  iface: QAccessibleInterface(0x1d395ec0 name="Name entry" role=EditableText obj=QLineEdit(0x1d2bc3d0)"focusable|invisible")
+qt.accessibility.cache: insert - id: 2147483651  iface: QAccessibleInterface(0x1d391c20 name="" role=EditableText childc=3 obj=QTextEdit(0x1d3a9ce0)"focusable|invisible")
+qt.accessibility.cache: insert - id: 2147483652  iface: QAccessibleInterface(0x1d319420 name="Activate me" role=Button obj=QPushButton(0x1d32d6b0)"focusable|invisible")
+qt.accessibility.cache: insert - id: 2147483653  iface: QAccessibleInterface(0x1d2ccd20 name="status idle" role=StaticText obj=QLabel(0x1d2c71a0)"invisible")
+qt.accessibility.cache: insert - id: 2147483654  iface: QAccessibleInterface(0x1d2c75a0 name="Option check" role=CheckBox obj=QCheckBox(0x1d353000)"focusable|invisible")
+qt.accessibility.cache: insert - id: 2147483655  iface: QAccessibleInterface(0x1d2c9b60 name="last visible line" role=StaticText obj=QLabel(0x1d2cb1b0)"invisible")
+QFactoryLoader::QFactoryLoader() checking directory path "/usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-graphics-integration-client" ...
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-graphics-integration-client/libdrm-egl-server.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-graphics-integration-client/libdrm-egl-server.so, metadata=
+{
+    "IID": "org.qt-project.Qt.WaylandClient.QWaylandServerBufferIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "drm-egl-server"
+        ]
+    },
+    "archreq": 0,
+    "className": "DrmEglServerBufferPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ()
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-graphics-integration-client/libqt-plugin-wayland-egl.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-graphics-integration-client/libqt-plugin-wayland-egl.so, metadata=
+{
+    "IID": "org.qt-project.Qt.WaylandClient.QWaylandClientBufferIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "wayland-egl"
+        ]
+    },
+    "archreq": 0,
+    "className": "QWaylandEglClientBufferPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ("wayland-egl")
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-graphics-integration-client/libshm-emulation-server.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-graphics-integration-client/libshm-emulation-server.so, metadata=
+{
+    "IID": "org.qt-project.Qt.WaylandClient.QWaylandServerBufferIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "shm-emulation-server"
+        ]
+    },
+    "archreq": 0,
+    "className": "ShmServerBufferPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ()
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-graphics-integration-client/libvulkan-server.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-graphics-integration-client/libvulkan-server.so, metadata=
+{
+    "IID": "org.qt-project.Qt.WaylandClient.QWaylandServerBufferIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "vulkan-server"
+        ]
+    },
+    "archreq": 0,
+    "className": "VulkanServerBufferPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ()
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-graphics-integration-client/libxcomposite-egl.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-graphics-integration-client/libxcomposite-egl.so, metadata=
+{
+    "IID": "org.qt-project.Qt.WaylandClient.QWaylandClientBufferIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "xcomposite-egl"
+        ]
+    },
+    "archreq": 0,
+    "className": "QWaylandXCompositeEglClientBufferPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ("xcomposite-egl")
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-graphics-integration-client/libxcomposite-glx.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-graphics-integration-client/libxcomposite-glx.so, metadata=
+{
+    "IID": "org.qt-project.Qt.WaylandClient.QWaylandClientBufferIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "xcomposite-glx"
+        ]
+    },
+    "archreq": 0,
+    "className": "QWaylandXCompositeGlxClientBufferPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ("xcomposite-glx")
+QFactoryLoader::QFactoryLoader() checking directory path "/usr/bin/wayland-graphics-integration-client" ...
+loaded library "/usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-graphics-integration-client/libqt-plugin-wayland-egl.so"
+MESA: warning: Support for this platform is experimental with Xe KMD, bug reports may be ignored.
+qt.accessibility.cache: insert - id: 2147483656  iface: QAccessibleInterface(0x1d4ccf70 name="" role=Client obj=QWidget(0x1d2cd8f0, name = "qt_scrollarea_viewport")rect=QRect(12,89 496x213))
+QFactoryLoader::QFactoryLoader() checking directory path "/usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-shell-integration" ...
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-shell-integration/libfullscreen-shell-v1.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-shell-integration/libfullscreen-shell-v1.so, metadata=
+{
+    "IID": "org.qt-project.Qt.WaylandClient.QWaylandShellIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "fullscreen-shell-v1"
+        ]
+    },
+    "archreq": 0,
+    "className": "QWaylandFullScreenShellV1IntegrationPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ("fullscreen-shell-v1")
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-shell-integration/libivi-shell.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-shell-integration/libivi-shell.so, metadata=
+{
+    "IID": "org.qt-project.Qt.WaylandClient.QWaylandShellIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "ivi-shell"
+        ]
+    },
+    "archreq": 0,
+    "className": "QWaylandIviShellIntegrationPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ("ivi-shell")
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-shell-integration/libwl-shell.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-shell-integration/libwl-shell.so, metadata=
+{
+    "IID": "org.qt-project.Qt.WaylandClient.QWaylandShellIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "wl-shell"
+        ]
+    },
+    "archreq": 0,
+    "className": "QWaylandWlShellIntegrationPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ("wl-shell")
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-shell-integration/libxdg-shell-v5.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-shell-integration/libxdg-shell-v5.so, metadata=
+{
+    "IID": "org.qt-project.Qt.WaylandClient.QWaylandShellIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "xdg-shell-v5"
+        ]
+    },
+    "archreq": 0,
+    "className": "QWaylandXdgShellV5IntegrationPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ("xdg-shell-v5")
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-shell-integration/libxdg-shell-v6.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-shell-integration/libxdg-shell-v6.so, metadata=
+{
+    "IID": "org.qt-project.Qt.WaylandClient.QWaylandShellIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "xdg-shell-v6"
+        ]
+    },
+    "archreq": 0,
+    "className": "QWaylandXdgShellV6IntegrationPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ("xdg-shell-v6")
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-shell-integration/libxdg-shell.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-shell-integration/libxdg-shell.so, metadata=
+{
+    "IID": "org.qt-project.Qt.WaylandClient.QWaylandShellIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "xdg-shell"
+        ]
+    },
+    "archreq": 0,
+    "className": "QWaylandXdgShellIntegrationPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ("xdg-shell")
+QFactoryLoader::QFactoryLoader() checking directory path "/usr/bin/wayland-shell-integration" ...
+loaded library "/usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-shell-integration/libxdg-shell.so"
+QFactoryLoader::QFactoryLoader() checking directory path "/usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-decoration-client" ...
+QFactoryLoader::QFactoryLoader() looking at "/usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-decoration-client/libbradient.so"
+Found metadata in lib /usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-decoration-client/libbradient.so, metadata=
+{
+    "IID": "org.qt-project.Qt.WaylandClient.QWaylandDecorationFactoryInterface.5.4",
+    "MetaData": {
+        "Keys": [
+            "bradient"
+        ]
+    },
+    "archreq": 0,
+    "className": "QWaylandBradientDecorationPlugin",
+    "debug": false,
+    "version": 331520
+}
+
+
+Got keys from plugin meta data ("bradient")
+QFactoryLoader::QFactoryLoader() checking directory path "/usr/bin/wayland-decoration-client" ...
+loaded library "/usr/lib/x86_64-linux-gnu/qt5/plugins/wayland-decoration-client/libbradient.so"
+qt.accessibility.cache: insert - id: 2147483657  iface: QAccessibleInterface(0x1d4d3bf0 name="Parity Qt5" role=Client childc=8 obj=QWidget(0x1d2b0810)rect=QRect(0,0 520x420))
+QFactoryLoader::QFactoryLoader() checking directory path "/usr/lib/x86_64-linux-gnu/qt5/plugins/accessiblebridge" ...
+QFactoryLoader::QFactoryLoader() checking directory path "/usr/bin/accessiblebridge" ...
+QDBusConnectionPrivate(0x7bcad8001430) dequeueing message QDBusMessage(type=Signal, service="org.freedesktop.DBus", path="/org/freedesktop/DBus", interface="org.freedesktop.DBus", member="NameAcquired", signature="s", contents=(":1.23") )
+qt.accessibility.atspi: Could not query active accessibility event listeners.
+qt.accessibility.atspi: Error in contacting registry:  "org.freedesktop.DBus.Error.Disconnected" "Not connected to D-Bus server"
+QDBusConnectionPrivate(0x7bcad800b970) : connected successfully
+QDBusConnectionPrivate(0x7bcad800b970) got message (signal): QDBusMessage(type=Signal, service="org.freedesktop.DBus", path="/org/freedesktop/DBus", interface="org.freedesktop.DBus", member="NameAcquired", signature="s", contents=(":1.5") )

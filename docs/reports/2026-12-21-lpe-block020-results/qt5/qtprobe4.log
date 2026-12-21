@@ -1,0 +1,13 @@
+qt.accessibility.cache: insert - id: 2147483648  iface: QAccessibleInterface(0x709e510 name="Parity heading" role=StaticText obj=QLabel(0x709e360)"invisible")
+qt.accessibility.cache: insert - id: 2147483649  iface: QAccessibleInterface(0x70a5070 name="first visible line" role=StaticText obj=QLabel(0x70a5ab0)"invisible")
+qt.accessibility.cache: insert - id: 2147483650  iface: QAccessibleInterface(0x717bca0 name="Name entry" role=EditableText obj=QLineEdit(0x70a6b10)"focusable|invisible")
+qt.accessibility.cache: insert - id: 2147483651  iface: QAccessibleInterface(0x70b1c30 name="" role=EditableText childc=3 obj=QTextEdit(0x7195a00)"focusable|invisible")
+qt.accessibility.cache: insert - id: 2147483652  iface: QAccessibleInterface(0x71233f0 name="Activate me" role=Button obj=QPushButton(0x71834e0)"focusable|invisible")
+qt.accessibility.cache: insert - id: 2147483653  iface: QAccessibleInterface(0x71169b0 name="status idle" role=StaticText obj=QLabel(0x71ba480)"invisible")
+qt.accessibility.cache: insert - id: 2147483654  iface: QAccessibleInterface(0x714ba90 name="Option check" role=CheckBox obj=QCheckBox(0x70b0230)"focusable|invisible")
+qt.accessibility.cache: insert - id: 2147483655  iface: QAccessibleInterface(0x7163750 name="last visible line" role=StaticText obj=QLabel(0x714eb20)"invisible")
+MESA: warning: Support for this platform is experimental with Xe KMD, bug reports may be ignored.
+qt.accessibility.cache: insert - id: 2147483656  iface: QAccessibleInterface(0x72baaf0 name="" role=Client obj=QWidget(0x717b6f0, name = "qt_scrollarea_viewport")rect=QRect(12,89 496x213))
+qt.accessibility.cache: insert - id: 2147483657  iface: QAccessibleInterface(0x72bf4a0 name="Parity Qt5" role=Client childc=8 obj=QWidget(0x7099710)rect=QRect(0,0 520x420))
+qt.accessibility.atspi: Could not query active accessibility event listeners.
+qt.accessibility.atspi: Error in contacting registry:  "org.freedesktop.DBus.Error.Disconnected" "Not connected to D-Bus server"

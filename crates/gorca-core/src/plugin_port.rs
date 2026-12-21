@@ -1263,9 +1263,10 @@ impl PluginBridge {
             action.show = gorca_model::ShowAs::Attached;
         }
         // Pointer clicks are first-party only; keys need the key injector (checked at run).
-        // Aims other than centre and non-click `invoke` classes are unsupported: fail closed
-        // (SF-1, SF-8). Third-party await-node only follows invoke, focus or hover (ADR-0032
-        // §4.5). Selectors are owner-scoped (SF-4).
+        // Non-click `invoke` classes are unsupported: fail closed (SF-8). Aims (`centre`, `at`,
+        // `outside`) are carried to the connector resolver (ADR-0028 G-2/G-3). Third-party
+        // await-node only follows invoke, focus or hover (ADR-0032 §4.5). Selectors are
+        // owner-scoped (SF-4).
         let mut after_action = false;
         for step in &action.steps {
             if let gorca_model::VActStep::Pointer(_) = step
@@ -1275,14 +1276,6 @@ impl PluginBridge {
                 return None;
             }
             match step {
-                gorca_model::VActStep::Pointer(p) if p.aim != gorca_model::VActAim::Centre => {
-                    self.stats.vact_refused += 1;
-                    return None;
-                }
-                gorca_model::VActStep::Hover(h) if h.aim != gorca_model::VActAim::Centre => {
-                    self.stats.vact_refused += 1;
-                    return None;
-                }
                 gorca_model::VActStep::Invoke(_, class)
                     if *class != gorca_model::ActionClass::Click =>
                 {
@@ -1454,13 +1447,25 @@ impl PluginBridge {
                     gorca_model::VActStep::Pointer(p) => {
                         resolve_target(p.target, a, &acts.selectors)
                             .map(|x| p.target = x)
-                            .and_then(|()| {
-                                matches!(p.aim, gorca_model::VActAim::Centre).then_some(())
+                            .and_then(|()| match &mut p.aim {
+                                gorca_model::VActAim::Centre | gorca_model::VActAim::At { .. } => {
+                                    Some(())
+                                }
+                                gorca_model::VActAim::Outside(t) => {
+                                    resolve_target(*t, a, &acts.selectors).map(|x| *t = x)
+                                }
                             })
                     }
                     gorca_model::VActStep::Hover(h) => resolve_target(h.target, a, &acts.selectors)
                         .map(|x| h.target = x)
-                        .and_then(|()| matches!(h.aim, gorca_model::VActAim::Centre).then_some(())),
+                        .and_then(|()| match &mut h.aim {
+                            gorca_model::VActAim::Centre | gorca_model::VActAim::At { .. } => {
+                                Some(())
+                            }
+                            gorca_model::VActAim::Outside(t) => {
+                                resolve_target(*t, a, &acts.selectors).map(|x| *t = x)
+                            }
+                        }),
                     gorca_model::VActStep::Keys(_) | gorca_model::VActStep::Await(_) => Some(()),
                 };
                 if r.is_none() {

@@ -65,6 +65,8 @@ pub fn terminal_model(
     }
     let mut lines: Vec<Line> = Vec::with_capacity(rows);
     let mut zones: Vec<Zone> = Vec::with_capacity(rows);
+    let mut secret_flags: Vec<bool> = Vec::with_capacity(rows);
+    let mut secret_filter = crate::find::SecretLines::default();
     let mut start: u32 = 0;
     let mut bytes = 0usize;
     for i in 0..rows {
@@ -74,6 +76,7 @@ pub fn terminal_model(
             completeness = Completeness::Truncated(TruncWhy::TextCap);
             break;
         }
+        secret_flags.push(secret_filter.is_secret(text));
         let n = u32::try_from(text.chars().count()).unwrap_or(u32::MAX);
         let top = i32::try_from(i)
             .unwrap_or(i32::MAX / ROW_H)
@@ -129,6 +132,7 @@ pub fn terminal_model(
         },
         mirror_backed: false,
         focus_line,
+        secret_lines: Some(secret_flags.into_boxed_slice()),
         flat_starts,
     }
 }
@@ -145,6 +149,7 @@ impl Reader {
     ) -> Option<Arc<LineModel>> {
         let snap = self.term_snapshot(nav)?;
         let text_hash = hash_text(&snap.text);
+        let secret_mask = self.term_secret_rows(nav, &snap.text);
         if let Some(m) = self
             .review
             .cur
@@ -169,6 +174,12 @@ impl Reader {
             }
         }
         let mut built = terminal_model(nav.app, nav, &snap, &self.review.limits, now);
+        if let Some(mask) = secret_mask {
+            let mut flags: Vec<bool> = mask.into_iter().take(built.lines.len()).collect();
+            // A missing classification fails closed rather than copying a row.
+            flags.resize(built.lines.len(), true);
+            built.secret_lines = Some(flags.into_boxed_slice());
+        }
         // A tracked terminal node is a mirror node: an evicted screen fails closed (R9-M1).
         built.mirror_backed = true;
         let m = Arc::new(built);

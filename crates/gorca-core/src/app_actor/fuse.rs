@@ -269,6 +269,11 @@ pub(super) struct FuseWriter {
     /// AT-SPI `modal` state (the real Shell polkit/unlock shapes).
     prompt_dialogs: HashSet<NodeIdx>,
     prompt_windows: HashSet<NodeIdx>,
+    /// ADR-0002 X-10: private/incognito browser window frames (NodeKeys) whose whole subtree
+    /// is secret, sticky across resets and future snapshots.
+    private_windows: HashSet<NodeKey>,
+    /// A private window was added or new nodes were applied: re-run the subtree marking.
+    private_dirty: bool,
     /// The application is the verified Shell (its `Appeared` identity said so).
     shell_prompt: bool,
     /// `shell_prompt` changed: re-run X-6 detection over the existing tree on the next step.
@@ -383,6 +388,8 @@ impl FuseWriter {
             modal_roots: HashSet::new(),
             prompt_dialogs: HashSet::new(),
             prompt_windows: HashSet::new(),
+            private_windows: HashSet::new(),
+            private_dirty: false,
             shell_prompt: false,
             prompt_recheck: false,
             last_seq: 0,
@@ -598,6 +605,7 @@ impl FuseWriter {
         self.modal_roots.clear();
         self.prompt_dialogs.clear();
         self.prompt_windows.clear();
+        self.private_dirty = !self.private_windows.is_empty();
         self.focus_dirty = self.focus.is_some();
     }
 
@@ -758,6 +766,7 @@ impl FuseWriter {
             || !self.pending_inval.is_empty()
             || self.inval_sweep.is_some()
             || self.prompt_recheck
+            || self.private_dirty
             || self.fact_pending()
     }
 
@@ -768,6 +777,7 @@ impl FuseWriter {
             + self.pending_inval.len()
             + self.inval_sweep.as_ref().map_or(0, |(_, n)| n.len())
             + usize::from(self.prompt_recheck)
+            + usize::from(self.private_dirty)
             + usize::from(self.fact_pending())
     }
 
@@ -855,14 +865,16 @@ impl FuseWriter {
         let Some(rec0) = q.snap.sem().rec.clone() else {
             return;
         };
-        let rec =
-            if self.force_secret && !rec0.sem.flags.contains(gorca_model::sem::SemFlags::SECRET) {
-                Arc::new(gorca_model::with_secret_record(&rec0))
-            } else {
-                Arc::clone(&rec0)
-            };
         let key = q.snap.key();
         let parent = q.snap.parent().and_then(|p| self.index.get(&p).copied());
+        let private_node = self.in_private_window(key, parent, q.snap.parent());
+        let rec = if (self.force_secret || private_node)
+            && !rec0.sem.flags.contains(gorca_model::sem::SemFlags::SECRET)
+        {
+            Arc::new(gorca_model::with_secret_record(&rec0))
+        } else {
+            Arc::clone(&rec0)
+        };
         let Some(idx) = self.alloc(key, parent) else {
             return;
         };
@@ -907,6 +919,19 @@ impl FuseWriter {
         }
         if let Some(b) = self.bridge() {
             b.upsert(idx.0, row_of(&q.snap, &rec));
+        }
+        // Existing children whose snapshots arrived before this ancestor became private still
+        // need the subtree mark. Nodes that arrive under an already-private ancestor are marked
+        // here directly, so a streaming private page does not re-scan its whole subtree per step.
+        if private_node
+            && !self.private_windows.is_empty()
+            && self.ivm.children(idx).iter().any(|&c| {
+                self.ivm
+                    .entry_or_provisional(c)
+                    .is_none_or(|e| !e.sem.flags.contains(gorca_model::sem::SemFlags::SECRET))
+            })
+        {
+            self.private_dirty = true;
         }
         inputs.push(Input::Life {
             node: idx,
@@ -969,6 +994,106 @@ impl FuseWriter {
             cur = self.ivm.parent(p);
         }
         false
+    }
+
+    /// ADR-0002 X-10: mark a browser private/incognito window frame subtree secret (sticky).
+    pub(super) fn mark_private_window(&mut self, window: NodeKey) {
+        if self.private_windows.insert(window) {
+            self.private_dirty = true;
+        }
+    }
+
+    /// Is `key` the private window frame itself or inside one? Walks the engine parent chain
+    /// (and the snapshot's parent key for a node whose parent has not been fused yet).
+    fn in_private_window(
+        &self,
+        key: NodeKey,
+        parent: Option<NodeIdx>,
+        snap_parent: Option<NodeKey>,
+    ) -> bool {
+        if self.private_windows.is_empty() {
+            return false;
+        }
+        if self.private_windows.contains(&key)
+            || snap_parent.is_some_and(|p| self.private_windows.contains(&p))
+        {
+            return true;
+        }
+        let max_hops =
+            usize::try_from(gorca_doc_source_api::limits::MAX_DEPTH).unwrap_or(usize::MAX);
+        let mut cur = parent;
+        for _ in 0..max_hops {
+            let Some(i) = cur else { break };
+            let Some(Some((k, p))) = self.nodes.get(i.0 as usize) else {
+                break;
+            };
+            if self.private_windows.contains(k) {
+                return true;
+            }
+            cur = *p;
+        }
+        false
+    }
+
+    /// X-10: mark every node of every private window frame subtree SECRET in the engine and mask
+    /// plugin rows before the plugins run in this step. Future snapshots are marked in
+    /// [`Self::apply_one`] by their ancestry; this catches existing nodes and late parents.
+    fn enforce_private(&mut self) {
+        if !self.private_dirty {
+            return;
+        }
+        self.private_dirty = false;
+        if self.force_secret || self.private_windows.is_empty() {
+            return;
+        }
+        let roots: Vec<NodeKey> = self.private_windows.iter().copied().collect();
+        let mut inputs: Vec<Input> = Vec::new();
+        let mut seen: HashSet<NodeIdx> = HashSet::new();
+        for root_key in roots {
+            let Some(&root) = self.index.get(&root_key) else {
+                continue;
+            };
+            if !self.ivm.contains(root) {
+                continue;
+            }
+            let mut stack = vec![root];
+            while let Some(n) = stack.pop() {
+                if !seen.insert(n) || !self.ivm.contains(n) {
+                    continue;
+                }
+                stack.extend_from_slice(self.ivm.children(n));
+                if let Some(e) = self.ivm.entry_or_provisional(n) {
+                    if !e.sem.flags.contains(gorca_model::sem::SemFlags::SECRET) {
+                        inputs.push(Input::Obs {
+                            node: n,
+                            src: PrimarySlot::P0,
+                            seq: self.last_seq,
+                            write: Write::Val(Val::Flags(
+                                e.sem.flags | gorca_model::sem::SemFlags::SECRET,
+                            )),
+                        });
+                    }
+                } else {
+                    inputs.push(Input::Obs {
+                        node: n,
+                        src: PrimarySlot::P0,
+                        seq: self.last_seq,
+                        write: Write::Val(Val::Flags(gorca_model::sem::SemFlags::SECRET)),
+                    });
+                }
+            }
+        }
+        if !inputs.is_empty() {
+            let rep = self.ivm.apply(inputs);
+            for e in rep.errors {
+                tracing::debug!(error = %e, "fuse X-10 input refused");
+            }
+        }
+        for n in seen {
+            if let Some(b) = self.bridge() {
+                b.mask_secret(n.0);
+            }
+        }
     }
 
     /// X-6: mark the subtree of every prompt root containing a password node secret. A root is a
@@ -1100,6 +1225,7 @@ impl FuseWriter {
             tracing::debug!(error = %e, "fuse input refused");
         }
         self.enforce_x6();
+        self.enforce_private();
         self.prompt_recheck = false;
         let mut chain: Vec<NodeIdx> = Vec::new();
         if self.focus_dirty {
@@ -1471,6 +1597,103 @@ mod tests {
                 }
                 _ => unreachable!(),
             }
+        }
+    }
+
+    #[test]
+    fn x10_private_window_subtree_is_secret_sticky_and_does_not_leak_to_a_normal_window() {
+        let (mut mirror, _read) = gorca_mirror::mirror();
+        let mut w = FuseWriter::with_app(key(1).app, None);
+        let nodes = vec![
+            snap(1, None, SemRole::Application, "Browser", None),
+            snap(2, Some(1), SemRole::Window, "Private Page", None),
+            snap(3, Some(2), SemRole::Button, "Private chrome", None),
+            snap(4, Some(3), SemRole::StaticText, "private text", None),
+            snap(5, Some(1), SemRole::Window, "Normal Page", None),
+            snap(6, Some(5), SemRole::Button, "Normal chrome", None),
+        ];
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(nodes.clone()),
+            ApplyOrigin::Reply { issued_at: 1 },
+        );
+        w.enqueue(&nodes, 1);
+        run(&mut w, &mut mirror);
+        for n in [2, 3, 4, 5, 6] {
+            let e = w.entry_of(key(n)).expect("fused entry");
+            assert!(
+                !e.sem.flags.contains(gorca_model::sem::SemFlags::SECRET),
+                "node {n} is visible before the window is known private"
+            );
+        }
+        w.mark_private_window(key(2));
+        run(&mut w, &mut mirror);
+        for n in [2, 3, 4] {
+            let e = w.entry_of(key(n)).expect("fused entry");
+            assert!(
+                e.sem.flags.contains(gorca_model::sem::SemFlags::SECRET),
+                "private window node {n} must be SECRET"
+            );
+        }
+        for n in [5, 6] {
+            let e = w.entry_of(key(n)).expect("fused entry");
+            assert!(
+                !e.sem.flags.contains(gorca_model::sem::SemFlags::SECRET),
+                "normal window node {n} must stay visible"
+            );
+        }
+        // A snapshot arriving later under the private subtree is sticky secret; one under the
+        // normal window is not.
+        let later = vec![
+            snap(7, Some(4), SemRole::StaticText, "later private", None),
+            snap(8, Some(6), SemRole::StaticText, "later normal", None),
+        ];
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(later.clone()),
+            ApplyOrigin::Reply { issued_at: 2 },
+        );
+        w.enqueue(&later, 2);
+        run(&mut w, &mut mirror);
+        assert!(
+            w.entry_of(key(7))
+                .unwrap()
+                .sem
+                .flags
+                .contains(gorca_model::sem::SemFlags::SECRET)
+        );
+        assert!(
+            !w.entry_of(key(8))
+                .unwrap()
+                .sem
+                .flags
+                .contains(gorca_model::sem::SemFlags::SECRET)
+        );
+    }
+
+    #[test]
+    fn x10_private_window_marks_a_subtree_whose_snapshots_arrived_child_first() {
+        let (mut mirror, _read) = gorca_mirror::mirror();
+        let mut w = FuseWriter::with_app(key(1).app, None);
+        let nodes = vec![
+            // Child, intermediate, then the window root: the engine links the orphans when the
+            // root arrives and enforcement must still cover the whole subtree.
+            snap(12, Some(11), SemRole::StaticText, "deep private", None),
+            snap(11, Some(10), SemRole::Button, "middle private", None),
+            snap(10, Some(1), SemRole::Window, "Private Window", None),
+            snap(1, None, SemRole::Application, "Browser", None),
+        ];
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(nodes.clone()),
+            ApplyOrigin::Reply { issued_at: 1 },
+        );
+        w.mark_private_window(key(10));
+        w.enqueue(&nodes, 1);
+        run(&mut w, &mut mirror);
+        for n in [10, 11, 12] {
+            let e = w.entry_of(key(n)).expect("fused entry");
+            assert!(
+                e.sem.flags.contains(gorca_model::sem::SemFlags::SECRET),
+                "child-first private node {n} must be SECRET"
+            );
         }
     }
 

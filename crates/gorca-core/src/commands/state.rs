@@ -463,6 +463,8 @@ pub(crate) enum PendingKind {
     WhereAmI,
     WindowTitle,
     NodeInfo,
+    /// `info.caret_where` needed the focused node's bounds it lacked in the mirror.
+    CaretWhere,
 }
 
 /// Wall-clock access for `info.time_date`; a trait so tests are deterministic.

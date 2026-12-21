@@ -345,6 +345,81 @@ fn x5_sensitive_app_identity_marks_snapshots_and_fused_entries_secret() {
 }
 
 #[test]
+fn x10_private_window_fill_msg_marks_the_window_subtree_secret_sticky() {
+    fn tree_snap(n: u64, parent: Option<u64>, name: &str) -> Arc<NodeSnapshot> {
+        let s = snap_recorded(n, name);
+        Arc::new((*s).clone().with_parent(parent.map(key)))
+    }
+    let (mut r, ftx) = spy_rig(&Spy::default());
+    let nodes = vec![
+        tree_snap(1, None, "Browser"),
+        tree_snap(10, Some(1), "Private Page"),
+        tree_snap(11, Some(10), "Address bar"),
+        tree_snap(12, Some(11), "private-chrome-text"),
+        tree_snap(20, Some(1), "Normal Page"),
+        tree_snap(21, Some(20), "Normal address bar"),
+    ];
+    r.port
+        .push_snapshot(SnapshotBatch {
+            nodes: nodes.clone(),
+            ..Default::default()
+        })
+        .unwrap();
+    drain_fusion(&mut r);
+    for n in [10, 11, 12, 20, 21] {
+        let s = r.read.get(key(n)).hit().expect("mirrored node");
+        assert!(!s.is_sensitive(), "node {n} is visible before detection");
+    }
+    ftx.try_send(FillMsg::SecretWindow { window: key(10) })
+        .unwrap();
+    drain_fusion(&mut r);
+    for n in [10, 11, 12] {
+        let s = r.read.get(key(n)).hit().expect("mirrored node");
+        assert!(
+            s.is_sensitive(),
+            "private window node {n} must be sensitive"
+        );
+        assert!(
+            s.sem()
+                .entry
+                .as_ref()
+                .is_some_and(|e| e.sem.flags.contains(gorca_model::sem::SemFlags::SECRET)),
+            "private window node {n} fused entry must carry SECRET"
+        );
+    }
+    for n in [1, 20, 21] {
+        let s = r.read.get(key(n)).hit().expect("mirrored node");
+        assert!(!s.is_sensitive(), "normal node {n} must stay visible");
+    }
+    // A later snapshot inside the private subtree is marked too; one in the normal window not.
+    let later = vec![
+        tree_snap(13, Some(11), "later-private"),
+        tree_snap(22, Some(20), "later-normal"),
+    ];
+    r.port
+        .push_snapshot(SnapshotBatch {
+            nodes: later,
+            ..Default::default()
+        })
+        .unwrap();
+    drain_fusion(&mut r);
+    assert!(
+        r.read
+            .get(key(13))
+            .hit()
+            .expect("later private")
+            .is_sensitive()
+    );
+    assert!(
+        !r.read
+            .get(key(22))
+            .hit()
+            .expect("later normal")
+            .is_sensitive()
+    );
+}
+
+#[test]
 fn x5_sensitive_app_list_is_configuration_data() {
     // A custom list adds an app and the empty list disables X-5 matching completely.
     let mut custom = gorca_config::Settings::default();

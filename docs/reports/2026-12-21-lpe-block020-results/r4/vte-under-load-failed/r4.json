@@ -1,0 +1,333 @@
+{
+ "target": "vte",
+ "steps": [
+  {
+   "target": "vte",
+   "row": "R4-19",
+   "step": "vte: cur_line",
+   "spoken": [],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [],
+   "first_ms": null
+  },
+  {
+   "target": "vte",
+   "row": "R4-19",
+   "step": "vte: next_line",
+   "spoken": [],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [],
+   "first_ms": null
+  },
+  {
+   "target": "vte",
+   "row": "R4-19",
+   "step": "vte: prev_line",
+   "spoken": [],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [],
+   "first_ms": null
+  },
+  {
+   "target": "vte",
+   "row": "R4-20",
+   "step": "vte: top",
+   "spoken": [],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [],
+   "first_ms": null
+  },
+  {
+   "target": "vte",
+   "row": "R4-20",
+   "step": "vte: bottom",
+   "spoken": [],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [],
+   "first_ms": null
+  },
+  {
+   "target": "vte",
+   "row": "R4-21",
+   "step": "vte: cur_word",
+   "spoken": [],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [],
+   "first_ms": null
+  },
+  {
+   "target": "vte",
+   "row": "R4-21",
+   "step": "vte: next_word",
+   "spoken": [],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [],
+   "first_ms": null
+  },
+  {
+   "target": "vte",
+   "row": "R4-22",
+   "step": "vte: cur_char",
+   "spoken": [],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [],
+   "first_ms": null
+  },
+  {
+   "target": "vte",
+   "row": "R4-22",
+   "step": "vte: next_char",
+   "spoken": [],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [],
+   "first_ms": null
+  },
+  {
+   "target": "vte",
+   "row": "R4-29",
+   "step": "vte: where",
+   "spoken": [],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [],
+   "first_ms": null
+  },
+  {
+   "target": "vte",
+   "row": "R4-30",
+   "step": "vte: caret_where",
+   "spoken": [],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [],
+   "first_ms": null
+  },
+  {
+   "target": "vte",
+   "row": "R4-26",
+   "step": "vte: say_all",
+   "spoken": [],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [],
+   "first_ms": null
+  },
+  {
+   "target": "vte",
+   "row": "R4-26",
+   "step": "vte: say_all abort",
+   "spoken": [
+    "no focus",
+    "no focus"
+   ],
+   "ok": false,
+   "status": "FAIL",
+   "first_ms": null,
+   "after_stop": [
+    "no focus",
+    "no focus"
+   ],
+   "detail": "stop_key=ESC after first chunk; speech after stop+150ms=2"
+  },
+  {
+   "target": "vte",
+   "row": "R4-27",
+   "step": "vte: read_window",
+   "spoken": [
+    "no focus",
+    "Insert stuck, tap Insert"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    6976,
+    7103
+   ],
+   "first_ms": 6976
+  },
+  {
+   "target": "vte",
+   "row": "R4-16",
+   "step": "vte: mode_next",
+   "spoken": [
+    "no focus"
+   ],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    53
+   ],
+   "first_ms": 53
+  },
+  {
+   "target": "vte",
+   "row": "R4-17",
+   "step": "vte: mode_prev",
+   "spoken": [
+    "no focus"
+   ],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    51
+   ],
+   "first_ms": 51
+  },
+  {
+   "target": "vte",
+   "row": "R4-38",
+   "step": "vte: copy_mark",
+   "spoken": [
+    "review is not active"
+   ],
+   "ok": false,
+   "status": "FAIL",
+   "missing": [
+    "copy start mark set"
+   ],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    201
+   ],
+   "first_ms": 201
+  },
+  {
+   "target": "vte",
+   "row": "R4-01",
+   "step": "vte: object.current",
+   "spoken": [
+    "no focus"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    199
+   ],
+   "first_ms": 199
+  },
+  {
+   "target": "vte",
+   "row": "R4-02",
+   "step": "vte: object.next",
+   "spoken": [
+    "no focus"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    1090
+   ],
+   "first_ms": 1090
+  },
+  {
+   "target": "vte",
+   "row": "R4-04",
+   "step": "vte: object.parent",
+   "spoken": [
+    "no focus"
+   ],
+   "ok": true,
+   "status": "PASS",
+   "missing": [],
+   "forbidden": [],
+   "error_words": [],
+   "detail": "",
+   "at_ms": [
+    1124
+   ],
+   "first_ms": 1124
+  },
+  {
+   "target": "vte",
+   "row": "R4-12",
+   "step": "vte: desktop object.current",
+   "spoken": [],
+   "ok": false,
+   "status": "FAIL",
+   "detail": "desktop root not reached (16 parents)"
+  }
+ ],
+ "load": "91.62 91.25 82.70 2/2644 761731",
+ "governor": "powersave",
+ "reader": "/tmp/lpe-b020-target/debug/gorca",
+ "date": "2026-12-21T02:03:10Z"
+}

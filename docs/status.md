@@ -94,7 +94,9 @@ the remaining work is grouped into release blocks. Detailed engineering records 
   find, copy, logs, speech history and clipboard reads.
 - **Modal secrets:** a modal dialog that contains a password node is marked secret as a subtree,
   including GNOME Shell lock and polkit dialogs.
-- **Not detected yet:** private and incognito browser windows.
+- **Private browser windows:** Firefox and Chromium private/incognito windows are detected from
+  the browser window frame and their chrome and document content are marked secret, so speech,
+  find, copy, elements, logs and plugins mask or omit it.
 
 ### Extensions, plugins and previews
 
@@ -107,7 +109,9 @@ the remaining work is grouped into release blocks. Detailed engineering records 
   third-party plugins and a plugin store are not available yet.
 - **Previews:** synthetic structure (plugin-declared virtual containers and buttons, off by
   default); virtual actions (partial: `gorca+Shift+A` action menu, primary actions, Telegram
-  "Message menu" and "Reply"; virtual buttons, key injection and pointer geometry remain);
+  "Message menu" and "Reply", virtual buttons as browse stops, popup follow/return and pointer
+  `at`/`outside` geometry; key injection, `aria-actions`, `actions.perform` and the chooser-based
+  action menu remain);
   read-only graph seams and `gorca debug graph-export` (CLI preview on a fixture source, not yet a
   live source); fact-source runtime (implemented and tested, not yet wired into the daemon).
 
@@ -130,11 +134,21 @@ the remaining work is grouped into release blocks. Detailed engineering records 
 
 - No 8-hour terminal soak or 72-hour soak has been run yet; both are deferred and do not block
   0.1.
-- Qt5 applications are unmeasured because the Debian Qt5 package ships no AT-SPI bridge; Electron
-  is not installed and is unmeasured.
-- GNOME Shell and GNOME Terminal review keep a few pre-existing gaps (caret position and current
-  line at the prompt, copy mark at an empty prompt, a hide-overview harness step).
-- Private and incognito browser windows are not detected.
+- Qt5 applications are unmeasured: Debian Qt 5.15.15 ships the AT-SPI bridge, but in this
+  environment the bridge loses the a11y-bus connection race (`Error in contacting registry:
+  org.freedesktop.DBus.Error.Disconnected` before `QDBusConnectionPrivate ... connected
+  successfully`; no retry), so the app never registers; no Debian package fixes it. Electron is
+  absent from Debian trixie and unmeasured.
+- GNOME Shell and GNOME Terminal review: the pre-0.2.0 R4 gaps are closed in the uncommitted
+  working tree (2026-12-21): Shell 22/22 (including `caret_where` and the `hide overview` setup
+  step), VTE 21/21 (`cur_line`, `caret_where`, `copy_mark`), and terminal copy/search secret
+  lookback fails closed across screen updates. See
+  `docs/reports/2026-12-21-lpe-block020-shell-vte-terminal-fixes.md`.
+- Private/incognito browser detection uses bounded window-frame heuristics (Firefox
+  non-localized chrome markers or English title suffix; Chromium title shape or localized
+  chrome labels). If the browser's chrome tree cannot be read within the budget it fails open
+  and retries on the next navigation; Chromium locale labels outside the shipped phrase list
+  rely on the title shape.
 - voicego audio cues are silent; speech-dispatcher plays them.
 - Plugins are experimental and may miss pages when a site changes its markup (Telegram Web is the
   example); the statistical scheduler is available but not the default.

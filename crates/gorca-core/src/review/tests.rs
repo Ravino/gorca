@@ -3596,7 +3596,7 @@ fn r7_s7_jump_to_validates_surface_offsets_ignores_desktop_offsets_and_stops_say
 }
 
 #[test]
-fn r7_s4_terminal_screen_copy_is_fail_open_when_the_prompt_scrolled_off() {
+fn r7_s4_terminal_screen_copy_respects_scrolled_off_secrets() {
     use super::terminal::terminal_model;
     use gorca_ext_api::terminal::TermSnapshot;
     let now = Instant::now();
@@ -3618,24 +3618,120 @@ fn r7_s4_terminal_screen_copy_is_fail_open_when_the_prompt_scrolled_off() {
         super::marks::MarkText::Text("fifth line".to_owned())
     );
 
-    // R7 S4 residual: a terminal model holds only the visible rows. When the prompt scrolled
-    // off the top, the visible continuation rows start a fresh X-11 filter and are copied
-    // verbatim (fail-open). Terminal copy cannot replay a scrolled-off prefix; this is recorded
-    // as a known residual for owner/ADR acceptance.
-    let snap = TermSnapshot {
-        text: "second line\nthird line\nfourth line".to_owned(),
-        caret: 0,
-        generation: 2,
-    };
-    let model = terminal_model(app(), key(2), &snap, &super::ReviewLimits::default(), now);
+    // S4: the screen scrolls, so the prompt is no longer visible. The core carries the X-11
+    // lookback state across screen updates: the three continuation rows stay secret and only
+    // the clean rows are copied.
+    let mut f = term_fixture(None, None);
+    f.focus_terminal("Password:\nsecond line\nthird line\nfourth line\nfifth line");
+    f.terminal_output("second line\nthird line\nfourth line\nfifth line\nsixth line");
+    let _ = f.run(CoreCmd::ReviewCurLine);
+    let model = f
+        .reader
+        .review
+        .cur
+        .as_ref()
+        .expect("terminal screen model")
+        .clone();
+    assert_eq!(model.source, super::LineSource::Terminal);
+    assert_eq!(
+        model.secret_lines.as_deref(),
+        Some(&[true, true, true, false, false][..])
+    );
     let a = super::flat::pos_at(&model, 0, 0, 0).expect("start");
-    let last = u32::try_from(model.lines[2].text.chars().count().saturating_sub(1)).unwrap_or(0);
-    let b = super::flat::pos_at(&model, 2, 0, last).expect("end");
-    let projected = super::marks::project_screen(&model, &a, &b, &d.reader.dir);
+    let last = u32::try_from(model.lines[4].text.chars().count().saturating_sub(1)).unwrap_or(0);
+    let b = super::flat::pos_at(&model, 4, 0, last).expect("end");
+    let projected = super::marks::project_screen(&model, &a, &b, &f.reader.dir);
     assert_eq!(
         projected,
-        super::marks::MarkText::Text("second line\nthird line\nfourth line".to_owned()),
-        "documented fail-open residual for a scrolled-off prompt"
+        super::marks::MarkText::Text("fifth line\nsixth line".to_owned())
+    );
+
+    // A wholly replaced screen while the prompt window is still open fails closed: the new rows
+    // may continue a secret whose header is unknown.
+    let mut g = term_fixture(None, None);
+    g.focus_terminal("Password:");
+    g.terminal_output("unrelated line");
+    let _ = g.run(CoreCmd::ReviewCurLine);
+    let model = g
+        .reader
+        .review
+        .cur
+        .as_ref()
+        .expect("terminal screen model")
+        .clone();
+    assert_eq!(model.secret_lines.as_deref(), Some(&[true][..]));
+    let a = super::flat::pos_at(&model, 0, 0, 0).expect("start");
+    let last = u32::try_from(model.lines[0].text.chars().count().saturating_sub(1)).unwrap_or(0);
+    let b = super::flat::pos_at(&model, 0, 0, last).expect("end");
+    assert_eq!(
+        super::marks::project_screen(&model, &a, &b, &g.reader.dir),
+        super::marks::MarkText::Empty
+    );
+}
+
+#[test]
+fn s14_terminal_caret_where_reports_the_screen_caret_position() {
+    let mut f = term_fixture(None, None);
+    f.focus_terminal("alpha bravo\ncharlie delta\necho foxtrot");
+    let fx = f.run(CoreCmd::InfoCaretWhere);
+    assert_eq!(said(&fx), ["line 3, column 13"]);
+    let fx = f.run_n(CoreCmd::InfoCaretWhere, 2);
+    assert_eq!(said(&fx), ["line 3, column 13, Terminal"]);
+}
+
+#[test]
+fn s14_caret_where_reads_missing_focus_bounds_once_and_answers_on_the_reply() {
+    let mut f = fixture();
+    let mut nodes = dialog();
+    // The focus snapshot has no extents (PRESENT does not fetch BOUNDS); the window does.
+    nodes[4] = node(5, Role::Button, "Apply", Some(2), &[], None);
+    f.load(nodes);
+    f.focus(5);
+    let fx = f.run(CoreCmd::InfoCaretWhere);
+    assert!(said(&fx).is_empty(), "waits for the extents read");
+    let (fetched_node, mask, epoch) = fx
+        .iter()
+        .find_map(|e| match e {
+            ReaderEffect::Fetch {
+                node,
+                mask,
+                kind: crate::reader::FetchKind::Info,
+                epoch,
+                ..
+            } => Some((*node, *mask, *epoch)),
+            _ => None,
+        })
+        .expect("one Interactive bounds fetch");
+    assert_eq!(fetched_node, key(5));
+    assert_eq!(mask, PropMask::BOUNDS);
+    let fresh = node(5, Role::Button, "Apply", Some(2), &[], rect(10, 50, 80, 24));
+    let fx = f.reader.handle(
+        ReaderMsg::Reply(crate::reader::QueryReply {
+            node: fetched_node,
+            epoch,
+            kind: crate::reader::FetchKind::Info,
+            result: Ok(fresh),
+        }),
+        f.now,
+    );
+    assert_eq!(said(&fx), ["object at 20 percent of the window"]);
+}
+
+#[test]
+fn s14_terminal_screen_copy_mark_projects_through_the_clipboard() {
+    let mut f = term_fixture(None, None);
+    f.focus_terminal("Password:\nsecond line\nthird line\nfourth line\nfifth line\nsixth line");
+    let _ = f.run(CoreCmd::ReviewCurLine);
+    let _ = f.run(CoreCmd::ReviewTop);
+    let fx = f.run(CoreCmd::ReviewCopyMark);
+    assert_eq!(said(&fx), ["copy start mark set"]);
+    let _ = f.run(CoreCmd::ReviewBottom);
+    let _ = f.run(CoreCmd::ReviewEndOfLine);
+    let fx = f.run(CoreCmd::ReviewCopy);
+    assert_eq!(
+        clipboard_writes(&fx),
+        ["fifth line\nsixth line"],
+        "terminal mark belongs to the window surface and X-11 line records survive"
     );
 }
 

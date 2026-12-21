@@ -147,6 +147,14 @@ pub enum DocHint {
     },
     Scrolled,
     Visited(SrcNodeId),
+    /// The document belongs to a browser private/incognito window (ADR-0002 X-10) whose
+    /// top-level window frame is `window`: the document and the window's chrome are secret,
+    /// sticky. Emitted before the first content batch when the probe finishes within its short
+    /// head start, or later when a slow probe still identifies private browsing; a source that
+    /// cannot tell never emits it.
+    PrivateWindow {
+        window: crate::NodeKey,
+    },
 }
 
 #[derive(Clone, Debug)]

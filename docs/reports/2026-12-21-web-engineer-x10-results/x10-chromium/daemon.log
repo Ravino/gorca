@@ -1,0 +1,20 @@
+2026-12-21T04:22:19.192089Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-21T04:22:19.197246Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-21T04:22:19.379880Z  INFO gorca_phase: phase="web_focus" hit=false id=None
+2026-12-21T04:22:19.419840Z  INFO gorca_phase: phase="locate" wall_ms=38.635495999999996
+2026-12-21T04:22:19.420682Z  INFO gorca_phase: phase="create" wall_ms=0.068742
+2026-12-21T04:22:19.483825Z  INFO gorca_phase: browser private window detected phase="private_window" doc=1 mark=ChromiumTitle
+2026-12-21T04:22:19.484062Z  INFO gorca_phase: phase="fetch" total_ms=62.813825 warm_ms=44.206818 frontier_ms=4.76563 get_tree_ms=1.5243769999999999 roles_ms=2.1109229999999997 states_ms=1.380274 state_calls=2 optional_ms=1.0315299999999998 action_calls=0 host_state_calls=1 unread=0 text_ms=1.694372 assemble_ms=0.15340199999999998 heaviest_get_tree_ms=1.258 calls=53 tree_bytes=739 nodes=8
+2026-12-21T04:22:19.486166Z  INFO gorca_phase: phase="fuse" wall_ms=1.47098 nodes=9 pending=0
+2026-12-21T04:22:19.486635Z  INFO gorca_phase: phase="translate" wall_ms=1.942279 nodes=9
+2026-12-21T04:22:21.422348Z  INFO gorca_phase: phase="repair_start" doc=1 reason="young" nodes=9
+2026-12-21T04:22:21.441760Z  INFO gorca_phase: phase="repair_fetch" wall_ms=19.213286999999998 nodes=8 heaviest_get_tree_ms=0.601 heavy_roots=0
+2026-12-21T04:22:21.443376Z  INFO gorca_phase: phase="repair_done" doc=1 nodes=8 deltas=6 took_ms=19.685188 failed=false changed=false quiet=0
+2026-12-21T04:22:25.423246Z  INFO gorca_phase: phase="repair_start" doc=1 reason="young" nodes=9
+2026-12-21T04:22:25.443236Z  INFO gorca_phase: phase="repair_fetch" wall_ms=19.734232000000002 nodes=8 heaviest_get_tree_ms=0.5730000000000001 heavy_roots=0
+2026-12-21T04:22:25.445702Z  INFO gorca_phase: phase="fuse" wall_ms=1.175033 nodes=9 pending=0
+2026-12-21T04:22:25.446063Z  INFO gorca_phase: phase="repair_done" doc=1 nodes=8 deltas=6 took_ms=20.446623 failed=false changed=false quiet=1
+2026-12-21T04:22:27.638942Z  INFO gorca_phase: phase="web_focus" hit=true id=Some(DocNodeId { slot: 0, gen_: 0 })
+2026-12-21T04:22:27.714913Z  INFO gorca_phase: phase="web_focus_root" keep_cursor=true prev_focus_in_doc=false
+2026-12-21T04:22:28.522757Z  INFO gorca_phase: phase="repair_start" doc=1 reason="orphans" nodes=9
+2026-12-21T04:22:28.526503Z  INFO gorca_phase: phase="repair_done" doc=1 nodes=0 deltas=0 took_ms=3.5283670000000003 failed=false changed=false quiet=2

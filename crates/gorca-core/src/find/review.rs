@@ -42,8 +42,14 @@ pub fn build_review_index(
         }
         let text = line.text.as_ref();
         let len = u32::try_from(text.chars().count()).unwrap_or(u32::MAX);
-        // The filter advances on every line, secret or not (prompt context is stateful).
-        let classified = filter.is_secret(text);
+        // The filter advances on every line, secret or not (prompt context is stateful); a
+        // terminal model's carried lookback flags replace the fresh classification.
+        let fresh = filter.is_secret(text);
+        let classified = model
+            .secret_lines
+            .as_ref()
+            .and_then(|flags| flags.get(idx).copied())
+            .unwrap_or(fresh);
         let secret = force_secret || classified;
         line_starts.push(u32::try_from(folded.orig.len()).unwrap_or(u32::MAX));
         orig_lines.push(flat);

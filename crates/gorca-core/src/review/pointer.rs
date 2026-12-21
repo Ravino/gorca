@@ -834,6 +834,7 @@ mod tests {
             },
             mirror_backed: false,
             focus_line: None,
+            secret_lines: None,
             flat_starts: Vec::new().into_boxed_slice(),
         };
         m.flat_starts = super::super::model::flat_line_starts(&m.lines);

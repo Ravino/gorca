@@ -786,6 +786,49 @@ pub enum CursorFrom {
     Focus,
 }
 
+/// A new subtree that appears within this window after an action may be the action's popup
+/// (ADR-0028 §2.0.2).
+pub const ORIGIN_POPUP_WINDOW: std::time::Duration = std::time::Duration::from_secs(1);
+/// How long an `ActionOrigin` stays after its popup closed or the action ran with no popup.
+pub const ORIGIN_TTL: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// A popup the core followed in answer to an action (ADR-0028 §2.0.2 L3).
+#[derive(Clone, Debug)]
+pub struct ActionPopup {
+    /// The new subtree's root (menu, listbox, dialog/alertdialog or focusable menu items).
+    pub root: DocNodeId,
+    /// When the popup was found gone (the origin expires [`ORIGIN_TTL`] later).
+    pub closed_at: Option<Instant>,
+    /// True once the origin rule has run for this popup (no second return).
+    pub returned: bool,
+}
+
+/// Where an L1/L2 action was launched from (ADR-0028 §2.0.2 L3): the cursor node, its item
+/// anchor, the ancestor chain and the mode, recorded before the action runs.
+#[derive(Clone, Debug)]
+pub struct ActionOrigin {
+    pub doc: DocId,
+    pub node: DocNodeId,
+    pub off: u32,
+    /// The item anchor (`cursor_item` at the action): DOM id and offset inside the item.
+    pub item: Option<(Arc<str>, u32)>,
+    /// The ancestor chain for `reanchor` when the origin subtree was removed.
+    pub chain: SmallVec<[(DocNodeId, Option<DocNodeId>); 8]>,
+    /// The mode the action was launched from.
+    pub mode: WebMode,
+    /// When the action ran; a popup must appear within [`ORIGIN_POPUP_WINDOW`].
+    pub at: Instant,
+    /// Nodes present before the action: a popup is a subtree outside this set. Kept as a shared
+    /// slice so cloning the origin does not copy the whole document's node set.
+    pub before: Arc<[DocNodeId]>,
+    /// The popup followed in answer, until it is gone.
+    pub popup: Option<ActionPopup>,
+    /// When the popup was found gone or the origin rule ran without one.
+    pub closed_at: Option<Instant>,
+    /// True after the origin rule ran: a later change does not run it a second time.
+    pub returned: bool,
+}
+
 /// Everything the Reader keeps for browse mode.
 #[derive(Debug)]
 #[allow(clippy::struct_excessive_bools)] // independent one-shot flags of the web layer
@@ -854,6 +897,8 @@ pub struct BrowseState {
     /// The field in focus mode has a popup open (a drop-down, an auto-complete list): Escape
     /// belongs to the page, which closes it; the next Escape leaves focus mode (modes.md 2).
     pub popup_open: bool,
+    /// ADR-0028 §2.0.2 L3: where the last action was launched from, and the popup it opened.
+    pub action_origin: Option<ActionOrigin>,
     /// Live-region speech the Reader admits: a token bucket over all documents (fairness: a
     /// flooding page cannot make the reader talk without end, whatever its documents send).
     pub live_tokens: (f32, Option<Instant>),
@@ -1054,6 +1099,7 @@ impl BrowseState {
             loaded: HashMap::new(),
             auto_read: None,
             popup_open: false,
+            action_origin: None,
             live_tokens: (LIVE_BURST, None),
             suppress_focus: None,
             frame_focus: None,

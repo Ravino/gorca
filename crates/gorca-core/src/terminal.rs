@@ -107,6 +107,134 @@ struct DeferredKey {
     epoch: Epoch,
 }
 
+/// Secret-line state carried across terminal screen snapshots (ADR-0002 X-11, S4): the visible
+/// rows are classified from the top of the stream, not from the top of the screen, so a prompt
+/// or PEM header that scrolled off still marks the continuation rows. Alignment is by content;
+/// an unknown prefix fails closed (forced secret window).
+#[derive(Clone, Debug, Default)]
+pub(crate) struct TermSecretTracker {
+    rows: Vec<String>,
+    secret: Vec<bool>,
+    /// Filter state before each row of `rows`.
+    before: Vec<crate::find::SecretLines>,
+    /// Filter state after the last row.
+    tail: crate::find::SecretLines,
+}
+
+impl TermSecretTracker {
+    fn screen_rows(text: &str) -> Vec<String> {
+        let rows = gorca_ext_api::terminal::Rows::new(text);
+        (0..rows.line_count())
+            .map(|i| rows.line(i).trim_end().to_owned())
+            .collect()
+    }
+
+    /// Longest common contiguous run of rows: `(old_start, new_start, len)`. Ties prefer a run
+    /// reaching the old end and starting at the new top (the normal scroll direction).
+    fn align(old: &[String], new: &[String]) -> Option<(usize, usize, usize)> {
+        if old.is_empty() || new.is_empty() {
+            return None;
+        }
+        if old.len().saturating_mul(new.len()) > 4_000_000 {
+            let max = old.len().min(new.len());
+            for k in (1..=max).rev() {
+                if old[old.len() - k..] == new[..k] {
+                    return Some((old.len() - k, 0, k));
+                }
+            }
+            return None;
+        }
+        let mut prev = vec![0u32; new.len() + 1];
+        let mut cur = vec![0u32; new.len() + 1];
+        let mut best: Option<(usize, bool, bool, usize, usize)> = None;
+        for i in 1..=old.len() {
+            cur[0] = 0;
+            for j in 1..=new.len() {
+                if old[i - 1] == new[j - 1] {
+                    let v = prev[j - 1] + 1;
+                    cur[j] = v;
+                    let len = v as usize;
+                    let cand = (len, i == old.len(), j == len, i - len, j - len);
+                    if best.is_none_or(|b| (cand.0, cand.1, cand.2) > (b.0, b.1, b.2)) {
+                        best = Some(cand);
+                    }
+                } else {
+                    cur[j] = 0;
+                }
+            }
+            std::mem::swap(&mut prev, &mut cur);
+        }
+        best.map(|(len, _, _, os, ns)| (os, ns, len))
+    }
+
+    /// Classify `rows` from `state`, recording each row's prior state.
+    fn classify(
+        mut state: crate::find::SecretLines,
+        rows: &[String],
+        secret: &mut Vec<bool>,
+        before: &mut Vec<crate::find::SecretLines>,
+    ) -> crate::find::SecretLines {
+        for row in rows {
+            before.push(state.clone());
+            secret.push(state.is_secret(row));
+        }
+        state
+    }
+
+    /// Observe a screen text and return one secret flag per visible row.
+    pub(crate) fn observe(&mut self, text: &str) -> Vec<bool> {
+        let new_rows = Self::screen_rows(text);
+        if new_rows.is_empty() {
+            *self = Self::default();
+            return Vec::new();
+        }
+        let aligned = Self::align(&self.rows, &new_rows);
+        let (secret, before, tail) = match aligned {
+            Some((os, 0, len)) if !self.rows.is_empty() && len > 0 => {
+                let mut secret = Vec::with_capacity(new_rows.len());
+                let mut before = Vec::with_capacity(new_rows.len());
+                secret.extend_from_slice(&self.secret[os..os + len]);
+                before.extend(self.before[os..os + len].iter().cloned());
+                let state = if os + len < self.rows.len() {
+                    self.before[os + len].clone()
+                } else {
+                    self.tail.clone()
+                };
+                let tail = Self::classify(state, &new_rows[len..], &mut secret, &mut before);
+                (secret, before, tail)
+            }
+            None => {
+                let mut secret = Vec::with_capacity(new_rows.len());
+                let mut before = Vec::with_capacity(new_rows.len());
+                let mut state = crate::find::SecretLines::default();
+                if !self.rows.is_empty() && self.tail.is_pending() {
+                    state.force_secret_prefix();
+                }
+                let tail = Self::classify(state, &new_rows, &mut secret, &mut before);
+                (secret, before, tail)
+            }
+            Some(_) => {
+                // Rows appeared above the matched run (scroll up or a prepended screen): the
+                // prefix is unknown, so fail closed for the bounded secret window.
+                let mut secret = Vec::with_capacity(new_rows.len());
+                let mut before = Vec::with_capacity(new_rows.len());
+                let mut state = crate::find::SecretLines::default();
+                state.force_secret_prefix();
+                let tail = Self::classify(state, &new_rows, &mut secret, &mut before);
+                (secret, before, tail)
+            }
+        };
+        debug_assert_eq!(secret.len(), new_rows.len());
+        debug_assert_eq!(before.len(), new_rows.len());
+        let mask = secret.clone();
+        self.rows = new_rows;
+        self.secret = secret;
+        self.before = before;
+        self.tail = tail;
+        mask
+    }
+}
+
 #[derive(Debug)]
 struct Tracked {
     node: NodeKey,
@@ -136,6 +264,8 @@ struct Tracked {
     /// The focus input was deferred; when it resolves, a session that is now down or a stand-in
     /// still needs the core's own fallback screen read.
     focus_deferred: bool,
+    /// X-11 lookback state carried across this tracking's screen snapshots.
+    secrets: TermSecretTracker,
 }
 
 fn add(a: TermCounters, b: TermCounters) -> TermCounters {
@@ -344,6 +474,12 @@ impl Reader {
         Some(s)
     }
 
+    /// The secret flags of a terminal screen observed now, updating the lookback tracker.
+    pub(crate) fn term_secret_rows(&mut self, node: NodeKey, text: &str) -> Option<Vec<bool>> {
+        let t = self.text.term.tracked.as_mut().filter(|t| t.node == node)?;
+        Some(t.secrets.observe(text))
+    }
+
     /// The presented snapshot of `node` when it is the focused terminal but not tracked (its
     /// tracking was skipped or lost; review starts it on demand).
     pub(crate) fn term_untracked_focus(&self, node: NodeKey) -> Option<Arc<NodeSnapshot>> {
@@ -480,6 +616,7 @@ impl Reader {
             retry: None,
             deferred: VecDeque::new(),
             focus_deferred: false,
+            secrets: TermSecretTracker::default(),
         });
         self.term_step(TermInput::Focus, fx);
         // The core reads the screen itself when the policy did not ask and cannot answer (it is
@@ -767,10 +904,14 @@ impl Reader {
                 if caret_row_is_secret_prompt(&w.text, w.caret) {
                     self.text.term.secret_hold = true;
                 }
-                TermInput::Screen {
+                {
                     // Application text: never a message reference (ADR-0010).
-                    text: gorca_i18n::ext::sanitize(&w.text).into_owned(),
-                    caret: w.caret,
+                    let text = gorca_i18n::ext::sanitize(&w.text).into_owned();
+                    t.secrets.observe(&text);
+                    TermInput::Screen {
+                        text,
+                        caret: w.caret,
+                    }
                 }
             }
             Ok(Reply::Unit(_) | Reply::Selections(_) | Reply::Format(_) | Reply::Done)

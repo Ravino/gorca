@@ -1,0 +1,55 @@
+    Checking cranelift-native v0.136.3
+    Checking wasmtime-internal-unwinder v49.0.3
+    Checking cranelift-frontend v0.136.3
+    Checking gorca-core v0.1.1 (<repo>/crates/gorca-core)
+    Checking gorca-ext-api v0.1.1 (<repo>/crates/gorca-ext-api)
+    Checking gorca-input-xkb v0.1.1 (<repo>/crates/gorca-input-xkb)
+    Checking gorca-plugin-sched v0.1.1 (<repo>/crates/gorca-plugin-sched)
+    Checking gorca-diag v0.1.1 (<repo>/crates/gorca-diag)
+    Checking gorca-speech v0.1.1 (<repo>/crates/gorca-speech)
+    Checking gorca-speech-ssip v0.1.1 (<repo>/crates/gorca-speech-ssip)
+    Checking gorca-speech-voicego v0.1.1 (<repo>/crates/gorca-speech-voicego)
+    Checking wasmtime-internal-cranelift v49.0.3
+    Checking gorca-sem-atspi v0.1.1 (<repo>/crates/gorca-sem-atspi)
+    Checking ext-vte v0.1.1 (<repo>/extensions/ext-vte)
+    Checking gorca-present v0.1.1 (<repo>/crates/gorca-present)
+    Checking gorca-doc v0.1.1 (<repo>/crates/gorca-doc)
+    Checking gorca-present-ir v0.1.1 (<repo>/crates/gorca-present-ir)
+    Checking gorca-config v0.1.1 (<repo>/crates/gorca-config)
+    Checking gorca-text v0.1.1 (<repo>/crates/gorca-text)
+    Checking gorca-mirror v0.1.1 (<repo>/crates/gorca-mirror)
+    Checking ext-gnome-shell v0.1.1 (<repo>/extensions/ext-gnome-shell)
+    Checking ext-test v0.1.1 (<repo>/extensions/ext-test)
+    Checking gorca-input-inject v0.1.1 (<repo>/crates/gorca-input-inject)
+    Checking gorca-testkit v0.1.1 (<repo>/crates/gorca-testkit)
+    Checking gorca-ingress v0.1.1 (<repo>/crates/gorca-ingress)
+    Checking wasmtime v49.0.3
+    Checking gorca-graph v0.1.1 (<repo>/crates/gorca-graph)
+    Checking gorca-output-api v0.1.1 (<repo>/crates/gorca-output-api)
+    Checking gorca-braille-brlapi v0.1.1 (<repo>/crates/gorca-braille-brlapi)
+    Checking gorca-connector-api v0.1.1 (<repo>/crates/gorca-connector-api)
+    Checking gorca-input-api v0.1.1 (<repo>/crates/gorca-input-api)
+    Checking gorca-fact-api v0.1.1 (<repo>/crates/gorca-fact-api)
+    Checking gorca-fuse v0.1.1 (<repo>/crates/gorca-fuse)
+    Checking gorca-doc-source-api v0.1.1 (<repo>/crates/gorca-doc-source-api)
+    Checking gorca-rt v0.1.1 (<repo>/crates/gorca-rt)
+    Checking gorca-model v0.1.1 (<repo>/crates/gorca-model)
+    Checking gorca-i18n v0.1.1 (<repo>/crates/gorca-i18n)
+    Checking gorca-plugin-host v0.1.1 (<repo>/crates/gorca-plugin-host)
+    Checking gorca-ext-host v0.1.1 (<repo>/crates/gorca-ext-host)
+    Checking gorca-connector-atspi v0.1.1 (<repo>/crates/gorca-connector-atspi)
+    Checking gorca-daemon v0.1.1 (<repo>/crates/gorca-daemon)
+error: wildcard match will also match any future added variants
+    --> crates/gorca-core/src/doc_actor/tests.rs:1293:17
+     |
+1293 |                 _ => {}
+     |                 ^ help: try: `DocNotice::Site { .. } | DocNotice::Changed { .. } | DocNotice::Gone { .. } | DocNotice::Policy { .. } | DocNotice::NoDocument { .. } | DocNotice::InDocument { .. } | DocNotice::WebApp { .. } | DocNotice::Loaded { .. } | DocNotice::FocusFailed { .. } | DocNotice::ActionFailed { .. } | DocNotice::ActionNoAction { .. } | DocNotice::ActionDisplaced { .. } | DocNotice::Live { .. } | DocNotice::Label { .. } | DocNotice::Probed { .. } | DocNotice::SelectionDone { .. }`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#wildcard_enum_match_arm
+note: the lint level is defined here
+    --> crates/gorca-core/src/lib.rs:28:9
+     |
+  28 | #![deny(clippy::wildcard_enum_match_arm)]
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: could not compile `gorca-core` (lib test) due to 1 previous error

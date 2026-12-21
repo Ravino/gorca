@@ -561,6 +561,15 @@ impl DocSourceFactory for AtspiDocSourceFactory {
                 crate::extras::WebQuirks::NONE
             };
             config.report_url = report_url;
+            // X-10: the source probes the window frame for private/incognito markers only for
+            // the engines whose AT-SPI surface is known.
+            config.privacy = if gecko {
+                gorca_model::WebEngine::Gecko
+            } else if blink {
+                gorca_model::WebEngine::Blink
+            } else {
+                gorca_model::WebEngine::None
+            };
             let (source, _metrics) =
                 AtspiDocSource::new(Arc::clone(&entry.conn), path, config, events);
             let source = source

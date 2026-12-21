@@ -67,11 +67,17 @@ pub(crate) struct WalkCtx<'a> {
     pub docs: &'a DocDirectory,
     pub join: &'a WebJoin,
     pub simple: bool,
+    pub buttons: bool,
     pub limits: ReviewLimits,
 }
 
 impl WalkCtx<'_> {
     fn doc_class(&self, d: &WebDoc, id: DocNodeId) -> PresClass {
+        // `report.virtual_buttons = false` (or the feature gate off) hides a virtual button from
+        // object navigation too (ADR-0028 §2.2.1).
+        if !self.buttons && crate::vact::vbutton_of(d, id).is_some() {
+            return PresClass::Unavailable;
+        }
         if self.simple {
             doc_class(d, id)
         } else if d.is_attached(id)
@@ -832,6 +838,7 @@ mod tests {
             docs: &f.docs,
             join: &f.join,
             simple,
+            buttons: true,
             limits: ReviewLimits::default(),
         };
         ctx.step(nav, mv)

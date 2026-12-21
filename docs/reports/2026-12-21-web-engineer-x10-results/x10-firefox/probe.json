@@ -1,0 +1,13 @@
+{
+  "engine": "firefox",
+  "window_ok": true,
+  "title": "\"X10 Private Probe \u2014 Mozilla Firefox Private Browsing\"",
+  "speech": [
+    "no focus",
+    "X 10 Private Probe \u2014 Mozilla Firefox Private Browsing, panel",
+    "X 10 Private Probe, document",
+    "browse mode",
+    "main landmark"
+  ],
+  "canary_in_speech": false
+}

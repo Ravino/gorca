@@ -475,6 +475,27 @@ impl Fake {
             .push_str(name);
     }
 
+    fn set_attr(&self, id: u64, key: &str, value: &str) {
+        let mut t = self.tree.lock().unwrap();
+        let attrs = &mut t.nodes.get_mut(&id).unwrap().attrs;
+        if let Some(slot) = attrs.iter_mut().find(|(k, _)| k == key) {
+            slot.1.clear();
+            slot.1.push_str(value);
+        } else {
+            attrs.push((key.to_owned(), value.to_owned()));
+        }
+    }
+
+    fn hang_role(&self, id: u64, delay: Duration) {
+        self.tree
+            .lock()
+            .unwrap()
+            .nodes
+            .get_mut(&id)
+            .unwrap()
+            .role_delay = delay;
+    }
+
     /// doc(1) -> ul -> n x li(name "item i", id "item-i")
     async fn list(&self, n: usize) -> (u64, u64, Vec<u64>) {
         let doc = self.node(raw::DOCUMENT_WEB, "doc", "body", None).await;
@@ -2987,4 +3008,201 @@ async fn probe_r3_a_probe_answers_within_its_deadline_even_when_owner_text_hangs
         took < Duration::from_millis(1000),
         "a probe with a 500 ms deadline answered after {took:?}"
     );
+}
+
+// ---------------------------------------------------------------------------------------------
+// X-10 private/incognito window detection
+
+async fn start_privacy(
+    fake: Fake,
+    conn: AppConn,
+    doc: u64,
+    engine: gorca_model::WebEngine,
+) -> Browse {
+    let (_unused_tx, ev_rx) = mpsc::channel(8);
+    let mut cfg = SourceConfig::browse(
+        gorca_model::TextUnit::Utf16Bom,
+        engine == gorca_model::WebEngine::Blink,
+    );
+    cfg.privacy = engine;
+    // One block, so the privacy hint and the Reset are easy to order.
+    cfg.first_nodes = 0;
+    cfg.fetch = FetchOpts {
+        text: TextPolicy::All,
+        ..fast_opts(Split::Whole)
+    };
+    cfg.settle = gorca_doc_source_atspi::SettlePolicy {
+        quiet: Duration::from_millis(15),
+        max_wait: Duration::from_millis(60),
+        ..gorca_doc_source_atspi::SettlePolicy::default()
+    };
+    let (source, _metrics) = AtspiDocSource::new(Arc::new(conn), path_of(doc), cfg, ev_rx);
+    let (sink, rx) = delta_channel(1 << 14);
+    let (req_tx, req_rx) = mpsc::channel(8);
+    let (join, _j) = join_channel(8);
+    let (events, core_events) = mpsc::channel(64);
+    let shutdown = CancellationToken::new();
+    let ctx = DocSourceCtx {
+        doc: DocId(1),
+        app: app_id(),
+        sink,
+        requests: req_rx,
+        events: core_events,
+        join,
+        shutdown: shutdown.clone(),
+        clock: Clock::System,
+    };
+    let task = tokio::spawn(Box::new(source).attach(ctx));
+    Browse {
+        fake,
+        rx,
+        events,
+        requests: req_tx,
+        shutdown,
+        task,
+    }
+}
+
+/// Deltas up to and including the first `Reset`, within a bounded wait.
+async fn until_reset(b: &mut Browse) -> Vec<DocDelta> {
+    let end = Instant::now() + Duration::from_secs(4);
+    let mut out = Vec::new();
+    loop {
+        let left = end.saturating_duration_since(Instant::now());
+        let d = tokio::time::timeout(left, b.rx.deltas.recv())
+            .await
+            .unwrap_or_else(|_| panic!("no Reset; deltas {out:?}"))
+            .expect("sink closed");
+        let reset = matches!(d, DocDelta::Reset { .. });
+        out.push(d);
+        if reset {
+            return out;
+        }
+    }
+}
+
+fn private_hints(ds: &[DocDelta]) -> Vec<NodeKey> {
+    ds.iter()
+        .filter_map(|d| match d {
+            DocDelta::Hint(gorca_model::DocHint::PrivateWindow { window }) => Some(*window),
+            _ => None,
+        })
+        .collect()
+}
+
+async fn browser_rig(fake: &Fake, frame_name: &str) -> (u64, u64) {
+    let app = fake.node(raw::APPLICATION, "Browser", "", None).await;
+    let frame = fake.node(raw::FRAME, frame_name, "body", None).await;
+    fake.link(app, frame);
+    let internal = fake.node(28, "", "browser", None).await;
+    fake.link(frame, internal);
+    let doc = fake.node(raw::DOCUMENT_WEB, "Page", "body", None).await;
+    fake.link(internal, doc);
+    let heading = fake.node(raw::HEADING, "Heading", "h1", None).await;
+    fake.link(doc, heading);
+    fake.set_text(heading, "Heading");
+    (frame, doc)
+}
+
+#[tokio::test]
+async fn firefox_private_window_markers_emit_a_private_window_hint_before_content() {
+    let (fake, conn) = Fake::start(2).await;
+    let (frame, doc) = browser_rig(&fake, "Page — Mozilla Firefox Private Browsing").await;
+    let indicator = fake
+        .node(raw::IMAGE, "Private browsing", "image", None)
+        .await;
+    fake.set_attr(indicator, "class", "private-browsing-indicator-icon");
+    fake.link(frame, indicator);
+    let mut b = start_privacy(fake, conn, doc, gorca_model::WebEngine::Gecko).await;
+    let ds = until_reset(&mut b).await;
+    assert_eq!(private_hints(&ds), vec![node_key(frame)]);
+    assert!(
+        ds.iter().any(|d| matches!(d, DocDelta::Reset { .. })),
+        "content reset follows the hint"
+    );
+    // The hint is in its own settled batch before the Reset.
+    let first_settled = ds
+        .iter()
+        .position(|d| matches!(d, DocDelta::Settled { .. }))
+        .unwrap();
+    let reset_at = ds
+        .iter()
+        .position(|d| matches!(d, DocDelta::Reset { .. }))
+        .unwrap();
+    assert!(first_settled < reset_at, "{ds:?}");
+    b.shutdown.cancel();
+    let _ = b.task.await;
+}
+
+#[tokio::test]
+async fn firefox_normal_window_emits_no_private_hint() {
+    let (fake, conn) = Fake::start(2).await;
+    let (frame, doc) = browser_rig(&fake, "Page — Mozilla Firefox").await;
+    let back = fake.node(raw::PUSH_BUTTON, "Back", "button", None).await;
+    fake.set_attr(back, "id", "back-button");
+    fake.link(frame, back);
+    let mut b = start_privacy(fake, conn, doc, gorca_model::WebEngine::Gecko).await;
+    let ds = until_reset(&mut b).await;
+    assert!(private_hints(&ds).is_empty(), "{ds:?}");
+    b.shutdown.cancel();
+    let _ = b.task.await;
+}
+
+#[tokio::test]
+async fn chromium_localized_private_title_emits_a_private_hint() {
+    let (fake, conn) = Fake::start(2).await;
+    let (_frame, doc) = browser_rig(&fake, "Page - Chromium (Navigation privée)").await;
+    let mut b = start_privacy(fake, conn, doc, gorca_model::WebEngine::Blink).await;
+    let ds = until_reset(&mut b).await;
+    assert_eq!(private_hints(&ds).len(), 1, "{ds:?}");
+    b.shutdown.cancel();
+    let _ = b.task.await;
+}
+
+#[tokio::test]
+async fn chromium_chrome_incognito_label_emits_a_private_hint() {
+    let (fake, conn) = Fake::start(2).await;
+    let (frame, doc) = browser_rig(&fake, "Page - Chromium").await;
+    let avatar = fake
+        .node(raw::PUSH_BUTTON, "Incognito", "button", None)
+        .await;
+    fake.set_attr(avatar, "class", "AvatarToolbarButton");
+    fake.link(frame, avatar);
+    let mut b = start_privacy(fake, conn, doc, gorca_model::WebEngine::Blink).await;
+    let ds = until_reset(&mut b).await;
+    assert_eq!(private_hints(&ds).len(), 1, "{ds:?}");
+    b.shutdown.cancel();
+    let _ = b.task.await;
+}
+
+#[tokio::test]
+async fn chromium_normal_window_with_page_parentheses_emits_no_private_hint() {
+    let (fake, conn) = Fake::start(2).await;
+    let (frame, doc) = browser_rig(&fake, "News (2026) - Chromium").await;
+    let avatar = fake.node(raw::PUSH_BUTTON, "You", "button", None).await;
+    fake.set_attr(avatar, "class", "AvatarToolbarButton");
+    fake.link(frame, avatar);
+    let mut b = start_privacy(fake, conn, doc, gorca_model::WebEngine::Blink).await;
+    let ds = until_reset(&mut b).await;
+    assert!(private_hints(&ds).is_empty(), "{ds:?}");
+    b.shutdown.cancel();
+    let _ = b.task.await;
+}
+
+#[tokio::test]
+async fn a_hung_window_frame_does_not_hold_the_first_content() {
+    let (fake, conn) = Fake::start(2).await;
+    let (frame, doc) = browser_rig(&fake, "Page - Chromium (Incognito)").await;
+    fake.hang_role(frame, Duration::from_secs(2));
+    let t0 = Instant::now();
+    let mut b = start_privacy(fake, conn, doc, gorca_model::WebEngine::Blink).await;
+    let ds = until_reset(&mut b).await;
+    let took = t0.elapsed();
+    assert!(private_hints(&ds).is_empty(), "{ds:?}");
+    assert!(
+        took < Duration::from_millis(600),
+        "first content waited {took:?} for a hung window frame"
+    );
+    b.shutdown.cancel();
+    let _ = b.task.await;
 }

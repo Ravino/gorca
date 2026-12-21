@@ -162,6 +162,46 @@ fn has_visible_vacts(doc: &WebDoc, id: DocNodeId, avail: VactAvail) -> bool {
     node_has_available_vacts(doc, id, avail)
 }
 
+/// True when the flat range `r` holds nothing a user would hear except the U+FFFC markers of
+/// virtual buttons hidden under `avail` (`report.virtual_buttons = false` or the feature gate
+/// off). Line movement skips such lines so a hidden button is never a silent stop.
+pub(crate) fn hidden_vbutton_line(
+    doc: &WebDoc,
+    r: &std::ops::Range<u32>,
+    avail: VactAvail,
+) -> bool {
+    if avail.buttons {
+        return false;
+    }
+    let len = doc.text_len();
+    let start = r.start.min(len);
+    let end = r.end.min(len);
+    if start >= end {
+        return false;
+    }
+    let text = crate::speakable::text_in(doc, start, end);
+    let mut at = start;
+    let mut marker = false;
+    for ch in text.chars() {
+        if ch.is_whitespace() {
+            at = at.saturating_add(1);
+            continue;
+        }
+        if ch != '\u{FFFC}' {
+            return false;
+        }
+        let Some((node, _)) = doc.at_offset(at) else {
+            return false;
+        };
+        if !crate::vact::hidden_vbutton(doc, node, avail) {
+            return false;
+        }
+        marker = true;
+        at = at.saturating_add(1);
+    }
+    marker
+}
+
 /// Offset where the node's content starts: after its own line break and the blank breaks of
 /// the blocks that open inside it.
 fn eff_start(doc: &WebDoc, id: DocNodeId) -> Option<u32> {
@@ -631,7 +671,8 @@ fn describe_from_fields(
     }
     for id in chain.into_iter().rev() {
         let Some(v) = doc.node(id) else { continue };
-        if v.flags.contains(NodeFlags::HIDDEN)
+        if crate::vact::hidden_vbutton(doc, id, avail)
+            || v.flags.contains(NodeFlags::HIDDEN)
             || eff_start(doc, id) != Some(a)
             || from.is_some_and(|f| node_holds(doc, id, f))
         {
@@ -673,18 +714,24 @@ fn describe_from_fields(
         }
         let entered = if first { eff == a } else { eff >= a };
         let is_marker = v.text == Some("\u{FFFC}");
+        let skip_vbutton = crate::vact::hidden_vbutton(doc, id, avail);
         // A node of the range is deeper than every ancestor above: the first one wins over them.
-        if entered && !pre_item && v.cats.intersects(Cat::LIST_ITEM) {
+        if entered && !pre_item && v.cats.intersects(Cat::LIST_ITEM) && !skip_vbutton {
             pos_item = Some(id);
             pre_item = true;
         }
-        if entered && !hidden && !is_marker && v.flags.contains(NodeFlags::CLICKABLE) {
+        if entered
+            && !hidden
+            && !is_marker
+            && !skip_vbutton
+            && v.flags.contains(NodeFlags::CLICKABLE)
+        {
             if !in_click && bare_click_owner(doc, id, &v, pos) {
                 out.push(pb::clickable_field());
             }
             in_click = true;
         }
-        if entered && announced_node(doc, id, &v) && !hidden && !is_marker {
+        if entered && announced_node(doc, id, &v) && !hidden && !is_marker && !skip_vbutton {
             if let Some(e) = sem_of(&v) {
                 out.extend(field_name_lead(doc, e, v.name, id));
                 out.extend(pb::enter_fields(e));
@@ -698,7 +745,8 @@ fn describe_from_fields(
         let hi = b.min(off + own);
         if lo < hi {
             if is_marker {
-                if eff >= lo
+                if !skip_vbutton
+                    && eff >= lo
                     && eff < hi
                     && let Some(e) = sem_of(&v)
                 {
@@ -771,6 +819,9 @@ fn describe_node_from_fields(
     let Some(v) = doc.node(id) else {
         return Vec::new();
     };
+    if crate::vact::hidden_vbutton(doc, id, avail) {
+        return Vec::new();
+    }
     let Some(a) = eff_start(doc, id) else {
         return Vec::new();
     };

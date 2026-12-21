@@ -1,0 +1,9 @@
+{
+  "engine": "chromium",
+  "window_ok": true,
+  "title": "\"X10 Private Probe - Chromium\"",
+  "speech": [
+    "main landmark"
+  ],
+  "canary_in_speech": false
+}

@@ -1,0 +1,5 @@
+2026-12-21T00:46:54Z
+ 03:46:54 up 4 days, 13:16,  1 user,  load average: 4.04, 6.37, 12.56
+some avg10=0.09 avg60=0.97 avg300=1.72 total=4379857383
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+powersave

@@ -1,0 +1,278 @@
+/tmp/x10_chr_dump.py:11: Warning: g_variant_get_variant: assertion 'g_variant_is_of_type (value, G_VARIANT_TYPE_VARIANT)' failed
+  try: return v.get_child_value(0).get_variant().get_string()
+APP Chromium
+WINDOW frame 'Parity Page - Chromium (Incognito)'
+ 0 frame 'Parity Page - Chromium (Incognito)' '' {'class': 'BrowserRootView', 'explicit-name': 'true', 'name-from': 'attribute'}
+   1 panel '' '' {'class': 'NonClientView'}
+     2 panel '' '' {'class': 'BrowserFrameViewLinuxNative'}
+       3 button 'Minimize' '' {'id': 'view_1', 'class': 'ImageButton', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+       3 button 'Maximize' '' {'id': 'view_2', 'class': 'ImageButton', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+       3 button 'Restore' '' {'id': 'view_3', 'class': 'ImageButton', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+       3 button 'Close' '' {'id': 'view_4', 'class': 'ImageButton', 'explicit-name': 'true', 'name-from': 'attribute'}
+       3 static 'Untitled - Chromium' '' {'id': 'view_6', 'class': 'Label', 'name-from': 'contents', 'hidden': 'true'}
+       3 panel '' '' {'class': 'BrowserView'}
+         4 panel '' '' {'class': 'MainBackgroundRegionView', 'hidden': 'true'}
+         4 panel '' '' {'class': 'TopContainerView'}
+           5 tool bar '' '' {'id': 'view_1000', 'class': 'ToolbarView'}
+             6 button 'Back' 'Press to go back, context menu to see history' {'id': 'view_1001', 'class': 'BackForwardButton', 'explicit-name': 'true', 'name-from': 'attribute', 'description-from': 'aria-description', 'description': 'Press to go back, context menu to see history'}
+             6 button 'Forward' 'Press to go forward, context menu to see history' {'id': 'view_1002', 'class': 'BackForwardButton', 'explicit-name': 'true', 'name-from': 'attribute', 'description-from': 'aria-description', 'description': 'Press to go forward, context menu to see history'}
+             6 button 'Reload' 'Reload this page' {'id': 'view_1003', 'class': 'ReloadButton', 'explicit-name': 'true', 'name-from': 'attribute', 'description-from': 'aria-description', 'description': 'Reload this page'}
+             6 button 'Home' 'Open the home page' {'id': 'view_1004', 'class': 'HomeButton', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true', 'description-from': 'aria-description', 'description': 'Open the home page'}
+             6 button 'Open tab in split view' '' {'class': 'SplitTabsToolbarButton', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+             6 panel '' '' {'class': 'LocationBarView'}
+               7 button '' '' {'class': 'PermissionDashboardView', 'hidden': 'true'}
+               7 button 'File' '' {'id': 'view_1011', 'class': 'LocationIconView', 'explicit-name': 'true', 'name-from': 'attribute'}
+                 8 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+               7 entry 'Address and search bar' '' {'text-model': 'a1', 'id': 'view_1012', 'class': 'OmniboxViewViews', 'explicit-name': 'true', 'name-from': 'attribute', 'keyshortcuts': 'Ctrl+L', 'autocomplete': 'both', 'placeholder': 'Search DuckDuckGo or type a URL'}
+               7 static '' '' {'class': 'Label', 'hidden': 'true'}
+               7 static '' '' {'class': 'Label', 'hidden': 'true'}
+               7 button '' '' {'class': 'SelectedKeywordView', 'explicit-name': 'true', 'container-relevant': 'additions text', 'container-live': 'polite', 'atomic': 'true', 'relevant': 'additions text', 'live': 'polite', 'hidden': 'true'}
+                 8 notification '' '' {'class': 'AXVirtualView', 'container-relevant': 'additions text', 'container-live': 'polite', 'hidden': 'true'}
+               7 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+               7 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+               7 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+               7 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+               7 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+               7 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+               7 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+               7 button '' '' {'class': 'ContentSettingImageView', 'explicit-name': 'true', 'hidden': 'true'}
+                 8 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+               7 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+               7 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+               7 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+               7 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+               7 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+               7 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+               7 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+               7 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+               7 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+               7 panel '' '' {'class': 'PageActionContainerView'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button '' '' {'class': 'PageActionView', 'hidden': 'true'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+                 8 button 'Bookmark this tab' '' {'class': 'PageActionView', 'explicit-name': 'true', 'name-from': 'attribute'}
+                   9 notification '' '' {'class': 'AXVirtualView', 'hidden': 'true'}
+               7 button 'Clear input' '' {'class': 'ImageButton', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+               7 static '' '' {'class': 'Label', 'hidden': 'true'}
+             6 panel '' '' {'class': 'ExtensionsToolbarDesktop', 'hidden': 'true'}
+               7 button 'Extensions' '' {'id': 'view_1006', 'class': 'ExtensionsToolbarButton', 'haspopup': 'menu', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+               7 button 'Close side panel' '' {'class': 'ToolbarButton', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+             6 panel '' '' {'class': 'ToolbarDivider', 'hidden': 'true'}
+             6 panel '' '' {'class': 'PinnedToolbarActionsContainer', 'hidden': 'true'}
+               7 toggle button 'Chrome Labs - pinned' 'Chrome Labs' {'class': 'PinnedActionToolbarButton', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true', 'description-from': 'aria-description', 'description': 'Chrome Labs'}
+               7 panel '' '' {'class': 'ToolbarDivider', 'hidden': 'true'}
+             6 button 'Energy Saver is on' '' {'class': 'BatterySaverButton', 'haspopup': 'dialog', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+             6 button 'Performance issue alert' '' {'class': 'PerformanceInterventionButton', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+             6 button 'Control your music, videos, and more' '' {'class': 'MediaToolbarButtonView', 'haspopup': 'dialog', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+             6 button 'Incognito' "You're Incognito" {'id': 'view_1018', 'class': 'AvatarToolbarButton', 'haspopup': 'menu', 'explicit-name': 'true', 'name-from': 'attribute', 'description-from': 'aria-description', 'description': "You're Incognito"}
+             6 button 'Hidden toolbar buttons' '' {'class': 'OverflowButton', 'haspopup': 'menu', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+             6 button 'Chromium' 'Customize and control Chromium' {'id': 'view_1007', 'class': 'BrowserAppMenuButton', 'haspopup': 'menu', 'explicit-name': 'true', 'name-from': 'attribute', 'description-from': 'aria-description', 'description': 'Customize and control Chromium'}
+           5 tool bar 'Bookmarks' '' {'id': 'view_1025', 'class': 'BookmarkBarView', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+             6 button 'Apps' 'Show apps' {'id': 'view_1028', 'class': 'ShortcutButton', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true', 'description-from': 'aria-description', 'description': 'Show apps', 'roledescription': 'Bookmark button'}
+             6 button 'Managed bookmarks' '' {'id': 'view_1027', 'class': 'BookmarkFolderButton', 'haspopup': 'menu', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true', 'roledescription': 'Bookmark folder button'}
+             6 button 'Menu containing hidden bookmarks' 'Hidden bookmarks' {'class': 'BookmarkMenuButtonBase', 'haspopup': 'menu', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true', 'description-from': 'aria-description', 'description': 'Hidden bookmarks'}
+             6 button 'All Bookmarks' '' {'id': 'view_1026', 'class': 'BookmarkFolderButton', 'haspopup': 'menu', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true', 'roledescription': 'Bookmark folder button'}
+             6 separator 'Separator' '' {'class': 'BookmarkBarView::ButtonSeparatorView', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+           5 panel '' '' {'class': 'ContentsSeparator', 'hidden': 'true'}
+         4 panel '' '' {'class': 'MultiContentsView'}
+           5 panel '' '' {'class': 'MultiContentsBackgroundView', 'hidden': 'true'}
+           5 panel '' '' {'class': 'ContentsContainerView'}
+             6 panel '' '' {'id': 'view_1034', 'class': 'WebView', 'explicit-name': 'true', 'hidden': 'true'}
+               7 panel '' '' {'class': 'NativeViewHost', 'hidden': 'true'}
+             6 panel '' '' {'class': 'ScrimView', 'hidden': 'true'}
+             6 panel '' '' {'class': 'View'}
+             6 document web 'Parity Page' '' {'text-align': 'left', 'explicit-name': 'true', 'name-from': 'related-element', 'tag': '#document'}
+               7 landmark '' '' {'text-align': 'left', 'xml-roles': 'main', 'tag': 'main', 'display': 'block'}
+                 8 heading 'Parity Heading' '' {'text-align': 'left', 'name-from': 'contents', 'level': '1', 'tag': 'h1', 'display': 'block'}
+                   9 static 'Parity Heading' '' {'name-from': 'contents'}
+                 8 paragraph '' '' {'text-align': 'left', 'tag': 'p', 'display': 'block'}
+                   9 static 'First paragraph alpha bravo charlie.' '' {'name-from': 'contents'}
+                 8 paragraph '' '' {'text-align': 'left', 'tag': 'p', 'display': 'block'}
+                   9 label '' '' {'text-align': 'left', 'tag': 'label', 'display': 'inline'}
+                     10 static 'Name' '' {'name-from': 'contents'}
+                   9 entry 'Name' '' {'text-input-type': 'text', 'text-model': 'a1', 'text-align': 'left', 'id': 'name', 'explicit-name': 'true', 'name-from': 'related-element', 'tag': 'input', 'display': 'inline-block'}
+                 8 paragraph '' '' {'text-align': 'left', 'tag': 'p', 'display': 'block'}
+                   9 label '' '' {'text-align': 'left', 'tag': 'label', 'display': 'inline'}
+                     10 static 'Notes' '' {'name-from': 'contents'}
+                   9 static '\n' '' {'text-align': 'left', 'name-from': 'contents'}
+                   9 entry 'Notes' '' {'text-model': 'a1', 'text-align': 'left', 'id': 'notes', 'explicit-name': 'true', 'name-from': 'related-element', 'tag': 'textarea', 'display': 'inline-block'}
+                 8 paragraph '' '' {'text-align': 'left', 'tag': 'p', 'display': 'block'}
+                   9 label '' '' {'text-align': 'left', 'tag': 'label', 'display': 'inline'}
+                     10 static 'Password' '' {'name-from': 'contents'}
+                   9 password text 'Password' '' {'text-input-type': 'password', 'text-model': 'a1', 'text-align': 'left', 'id': 'pw', 'explicit-name': 'true', 'name-from': 'related-element', 'tag': 'input', 'display': 'inline-block'}
+                 8 paragraph '' '' {'text-align': 'left', 'tag': 'p', 'display': 'block'}
+                   9 check box 'Subscribe' '' {'text-align': 'left', 'id': 'sub', 'explicit-name': 'true', 'name-from': 'related-element', 'checkable': 'true', 'tag': 'input', 'display': 'inline-block'}
+                 8 paragraph '' '' {'text-align': 'left', 'tag': 'p', 'display': 'block'}
+                   9 button 'Details' '' {'text-align': 'center', 'id': 'det', 'name-from': 'contents', 'tag': 'button', 'display': 'inline-block'}
+                 8 paragraph '' '' {'text-align': 'left', 'tag': 'p', 'display': 'block'}
+                   9 link 'Alpha' '' {'text-align': 'left', 'name-from': 'contents', 'tag': 'a', 'display': 'inline'}
+                     10 static 'Alpha' '' {'name-from': 'contents'}
+                   9 static ' ' '' {'name-from': 'contents'}
+                   9 link 'Beta' '' {'text-align': 'left', 'name-from': 'contents', 'tag': 'a', 'display': 'inline'}
+                     10 static 'Beta' '' {'name-from': 'contents'}
+                 8 table 'Fruit' '' {'text-align': 'left', 'explicit-name': 'true', 'name-from': 'caption', 'tag': 'table', 'display': 'table'}
+                   9 caption '' '' {'text-align': 'center', 'tag': 'caption', 'display': 'table-caption'}
+                     10 static 'Fruit' '' {'name-from': 'contents'}
+                   9 table row '' '' {'text-align': 'left', 'tag': 'tr', 'display': 'table-row'}
+                     10 column header 'Name' '' {'text-align': 'center', 'table-cell-index': '0', 'name-from': 'contents', 'tag': 'th', 'display': 'table-cell'}
+                       11 static 'Name' '' {'name-from': 'contents'}
+                     10 column header 'Count' '' {'text-align': 'center', 'table-cell-index': '1', 'name-from': 'contents', 'tag': 'th', 'display': 'table-cell'}
+                       11 static 'Count' '' {'name-from': 'contents'}
+                   9 table row '' '' {'text-align': 'left', 'tag': 'tr', 'display': 'table-row'}
+                     10 table cell 'Apple' '' {'text-align': 'left', 'table-cell-index': '2', 'name-from': 'contents', 'tag': 'td', 'display': 'table-cell'}
+                       11 static 'Apple' '' {'name-from': 'contents'}
+                     10 table cell '3' '' {'text-align': 'left', 'table-cell-index': '3', 'name-from': 'contents', 'tag': 'td', 'display': 'table-cell'}
+                       11 static '3' '' {'name-from': 'contents'}
+                 8 heading 'Summary' '' {'text-align': 'left', 'name-from': 'contents', 'level': '2', 'tag': 'h2', 'display': 'block'}
+                   9 static 'Summary' '' {'name-from': 'contents'}
+                 8 paragraph '' '' {'text-align': 'left', 'tag': 'p', 'display': 'block'}
+                   9 static 'Last paragraph delta echo foxtrot.' '' {'name-from': 'contents'}
+             6 panel '' '' {'class': 'ContentsSeparator', 'hidden': 'true'}
+             6 panel '' '' {'class': 'NewTabFooterWebView', 'explicit-name': 'true', 'hidden': 'true'}
+               7 panel '' '' {'class': 'NativeViewHost', 'hidden': 'true'}
+             6 panel '' '' {'class': 'DataProtectionOverlayView', 'hidden': 'true'}
+             6 panel '' '' {'id': 'view_1036', 'class': 'ReadAnythingImmersiveOverlayView', 'hidden': 'true'}
+             6 panel '' '' {'class': 'ScrimView', 'hidden': 'true'}
+             6 panel '' '' {'class': 'NativeViewHost', 'hidden': 'true'}
+             6 panel '' '' {'class': 'View', 'hidden': 'true'}
+             6 panel '' '' {'class': 'MultiContentsViewMiniToolbar', 'hidden': 'true'}
+               7 static 'local or shared file' 'file://<repo>/tests/parity/fixtures/parity_page.html' {'class': 'Label', 'name-from': 'contents', 'hidden': 'true', 'description-from': 'aria-description', 'description': 'file://<repo>/tests/parity/fixtures/parity_page.html'}
+               7 button 'Close this view' '' {'class': 'ImageButton', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+             6 panel '' '' {'class': 'ContentsContainerOutline', 'hidden': 'true'}
+             6 panel '' '' {'class': 'ContentsCaptureBorderView', 'hidden': 'true'}
+           5 separator '' '' {'class': 'MultiContentsResizeArea', 'hidden': 'true'}
+             6 slider 'Split View Resize Handle (draggable)' '' {'class': 'MultiContentsResizeHandle', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+           5 panel '' '' {'class': 'ContentsContainerView', 'hidden': 'true'}
+             6 panel '' '' {'id': 'view_1034', 'class': 'WebView', 'explicit-name': 'true', 'hidden': 'true'}
+               7 panel '' '' {'class': 'NativeViewHost', 'hidden': 'true'}
+             6 panel '' '' {'class': 'ScrimView', 'hidden': 'true'}
+             6 panel '' '' {'class': 'View', 'hidden': 'true'}
+             6 panel '' '' {'id': 'view_1033', 'class': 'ContentsWebView', 'explicit-name': 'true', 'hidden': 'true'}
+               7 panel '' '' {'class': 'NativeViewHost', 'hidden': 'true'}
+             6 panel '' '' {'class': 'ContentsSeparator', 'hidden': 'true'}
+             6 panel '' '' {'class': 'NewTabFooterWebView', 'explicit-name': 'true', 'hidden': 'true'}
+               7 panel '' '' {'class': 'NativeViewHost', 'hidden': 'true'}
+             6 panel '' '' {'class': 'DataProtectionOverlayView', 'hidden': 'true'}
+             6 panel '' '' {'id': 'view_1036', 'class': 'ReadAnythingImmersiveOverlayView', 'hidden': 'true'}
+             6 panel '' '' {'class': 'ScrimView', 'hidden': 'true'}
+             6 panel '' '' {'class': 'NativeViewHost', 'hidden': 'true'}
+             6 panel '' '' {'class': 'View', 'hidden': 'true'}
+             6 panel '' '' {'class': 'MultiContentsViewMiniToolbar', 'hidden': 'true'}
+               7 static '' '' {'class': 'Label', 'hidden': 'true'}
+               7 button 'Close this view' '' {'class': 'ImageButton', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+             6 panel '' '' {'class': 'ContentsContainerOutline', 'hidden': 'true'}
+             6 panel '' '' {'class': 'ContentsCaptureBorderView', 'hidden': 'true'}
+           5 panel '' '' {'class': 'MultiContentsDropTargetView', 'hidden': 'true'}
+             6 panel '' '' {'class': 'View', 'hidden': 'true'}
+               7 static 'Create split view' '' {'class': 'Label', 'name-from': 'contents', 'hidden': 'true'}
+           5 panel '' '' {'class': 'ContentsSeparator'}
+           5 panel '' '' {'class': 'ContentsSeparator', 'hidden': 'true'}
+           5 panel '' '' {'class': 'ContentsSeparator', 'hidden': 'true'}
+           5 panel '' '' {'class': 'CustomFloatingCorner', 'hidden': 'true'}
+           5 panel '' '' {'id': 'view_1035', 'class': 'View', 'hidden': 'true'}
+         4 panel 'Infobar Container' '' {'id': 'view_1039', 'class': 'InfoBarContainerView', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+           5 panel '' '' {'class': 'ContentShadow', 'hidden': 'true'}
+         4 panel '' '' {'class': 'ShadowOverlayView', 'hidden': 'true'}
+           5 panel '' '' {'class': 'CornerView', 'hidden': 'true'}
+           5 panel '' '' {'class': 'CornerView', 'hidden': 'true'}
+           5 panel '' '' {'class': 'CornerView', 'hidden': 'true'}
+           5 panel '' '' {'class': 'CornerView', 'hidden': 'true'}
+           5 panel '' '' {'class': 'ShadowFrameView', 'hidden': 'true'}
+         4 panel '' '' {'class': 'SidePanel', 'hidden': 'true'}
+           5 panel '' '' {'class': 'ContentParentView', 'hidden': 'true'}
+           5 slider 'Side Panel Resize Handle (draggable)' '' {'class': 'SidePanelResizeArea', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+         4 panel '' '' {'class': 'HorizontalTabStripRegionViewOld'}
+           5 panel '' '' {'class': 'TabStripComboButton'}
+             6 button 'Tab search' '' {'class': 'TabStripFlatEdgeButton', 'haspopup': 'menu', 'explicit-name': 'true', 'name-from': 'attribute'}
+           5 panel '' '' {'id': 'view_21', 'class': 'TabStrip'}
+             6 page tab list '' '' {'class': 'TabContainerImpl'}
+               7 page tab 'Parity Page - Memory usage - 22.8 MB' '' {'id': 'view_20', 'class': 'Tab', 'explicit-name': 'true', 'name-from': 'attribute', 'posinset': '1', 'setsize': '1'}
+                 8 button 'Mute tab' '' {'class': 'AlertIndicatorButton', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+                 8 button 'Close' '' {'class': 'TabCloseButton', 'explicit-name': 'true', 'name-from': 'attribute'}
+               7 panel '' '' {'class': 'View', 'hidden': 'true'}
+             6 panel '' '' {'class': 'TabStrip::TabDragContextImpl'}
+           5 button 'New Tab' 'New tab' {'class': 'TabStripControlButton', 'explicit-name': 'true', 'name-from': 'attribute', 'description-from': 'aria-description', 'description': 'New tab'}
+           5 panel '' '' {'class': 'FrameGrabHandle'}
+         4 page tab list '' '' {'class': 'VerticalTabStripRegionView', 'hidden': 'true'}
+           5 panel '' '' {'class': 'VerticalTabStripTopContainer', 'hidden': 'true'}
+             6 button 'Collapse tabs (Ctrl+Shift+L)' '' {'class': 'TopContainerButton', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+             6 panel '' '' {'class': 'TabStripComboButton', 'hidden': 'true'}
+               7 button 'Tab search' '' {'class': 'TabStripFlatEdgeButton', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+           5 panel '' '' {'class': 'FlexLayoutView', 'hidden': 'true'}
+             6 panel '' '' {'class': 'FrameSeparator', 'hidden': 'true'}
+             6 panel '' '' {'class': 'VerticalTabStripBottomContainer', 'hidden': 'true'}
+               7 button 'New tab' '' {'class': 'NewTabButton', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+             6 panel '' '' {'class': 'View', 'hidden': 'true'}
+           5 slider 'Vertical Tab Strip Resize Handle (Draggable)' '' {'class': 'ResizeArea', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+           5 panel '' '' {'class': 'ShadowFrameView', 'hidden': 'true'}
+         4 panel '' '' {'class': 'CustomFloatingCorner', 'hidden': 'true'}
+         4 panel '' '' {'class': 'CustomFloatingCorner', 'hidden': 'true'}
+         4 panel '' '' {'class': 'View'}
+         4 panel '' '' {'class': 'ScrimView', 'hidden': 'true'}
+         4 panel '' '' {'class': 'ScrimView', 'hidden': 'true'}
+     2 panel '' '' {'class': 'TopContainerOverlayView', 'hidden': 'true'}
+WINDOW frame ''
+ 0 frame '' '' {'class': 'RootView', 'explicit-name': 'true'}
+   1 panel '' '' {'class': 'RoundedOmniboxResultsFrame'}
+     2 panel '' '' {'class': 'View'}
+       3 panel '' '' {'class': 'TopBackgroundView', 'hidden': 'true'}
+       3 panel '' '' {'class': 'View'}
+         4 document web '' '' 
+WINDOW frame ''
+ 0 frame '' '' {'class': 'RootView', 'explicit-name': 'true'}
+   1 panel '' '' {'class': 'RoundedOmniboxResultsFrame'}
+     2 panel '' '' {'class': 'View'}
+       3 panel '' '' {'class': 'TopBackgroundView'}
+       3 panel '' '' {'class': 'View'}
+         4 document web '' '' 

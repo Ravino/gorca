@@ -20,7 +20,8 @@ use gorca_output_api::{Button, ButtonAct, OutcomeKind, PointerAvail, PointerErro
 use super::holds::{Hold, HoldCmd, HoldEvent, ReleaseWhy};
 use super::pointer_gate::{GateOut, PointerMsg};
 use super::pointer_req::{
-    AtAct, ItemAction, PointerAtReq, PointerDone, PointerOp, PointerReply, PointerReq, PtrReqId,
+    AtAct, ItemAction, PointerAim, PointerAtReq, PointerDone, PointerOp, PointerReply, PointerReq,
+    PtrReqId,
 };
 use crate::reader::{Reader, ReaderEffect, ReaderEffects};
 use crate::review::docwalk::activate_target;
@@ -296,6 +297,7 @@ impl Reader {
                         .and_then(|b| b.docs.get(*doc))
                         .and_then(|h| h.read.with(|d| activate_target(d, *node)));
                     if let Some(target) = target {
+                        self.web_record_action_origin(*doc, target);
                         fx.push(ReaderEffect::Web(crate::browse::commands::WebEffect::Act {
                             doc: *doc,
                             node: target,
@@ -322,6 +324,7 @@ impl Reader {
                         node,
                         offset,
                         act: AtAct::Click(b),
+                        aim: PointerAim::Centre,
                         if_covered,
                         item,
                         fallback: false,
@@ -341,6 +344,7 @@ impl Reader {
                         node,
                         offset,
                         act: AtAct::Click(b),
+                        aim: PointerAim::Centre,
                         if_covered,
                         item: None,
                         fallback: false,
@@ -376,6 +380,7 @@ impl Reader {
             // the handler sits on the name only.
             offset: Some(0),
             act: AtAct::Click(Button::Left),
+            aim: PointerAim::Centre,
             // Never a click through an overlay: a node something covers is reported, not clicked.
             if_covered: IfCovered::Refuse,
             item: None,
@@ -399,6 +404,7 @@ impl Reader {
             node,
             offset,
             act: AtAct::Move,
+            aim: PointerAim::Centre,
             // Moving onto something that is covered is harmless; the reply says so.
             if_covered: IfCovered::Proceed,
             item: None,

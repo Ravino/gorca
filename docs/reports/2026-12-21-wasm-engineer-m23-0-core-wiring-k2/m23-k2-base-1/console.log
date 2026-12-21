@@ -1,0 +1,47 @@
+== reader /tmp/gorca-base-bin built from be61c592, tree at be61c592
+== e2e m23-k2-base-1: reader=daemon:/tmp/gorca-base-bin backend=voicego repeats=1 load=5.06 6.71 12.80 2/2528 4143602
+-- round 1/1 K2 (load 5.06 6.71 12.80 2/2528 4143602)
+# e2e m23-k2-base-1
+# utc=2026-12-21T00:46:52Z
+# host=debian
+# kernel=7.3.4+deb13-amd64
+# cpu_model=Intel(R) Core(TM) Ultra 9 285H
+# cpus=16
+# governor=powersave x16
+# loadavg_start=4.31 6.46 12.62 3/2485 4150507
+# git_rev=be61c592
+# git_dirty=true
+# bus_impl=dbus-daemon (private, tests/harness/run-isolated.sh)
+# python=Python 3.13.5
+# build=release
+# topology_arms=lanes-rtx1
+# topology_expected=-
+# label=m23-k2-base-1
+# reader=daemon:/tmp/gorca-base-bin
+# backend=voicego
+# repeats=1
+# samples_per_series=1200
+# l2_trials=400
+# quick=false
+# loadavg_end=4.31 6.46 12.62 3/2484 4150502
+# reader_env=GORCA_M1=1 GORCA_M1_STRICT=1 GORCA_TOPOLOGY_REPORT=<repo>/docs/reports/2026-12-21-wasm-engineer-m23-0-core-wiring-k2/m23-k2-base-1/topology/topology.%p.json
+# gates=L1/L3/L4/K1 p99<=15ms, L2 p99<=5ms, lost==0; median over repeats
+# reader_args=--impersonate-orca
+# ext_dir=none
+# extensions=none
+# note0=k2_ms: first SPEAK between a command key and the next one (1200 spoken for 1200 chords)
+# note1=k2_ms: 0 chords without a SPEAK in their window; reader counters: submitted 1231, spoken 1231, superseded 0, stale 0, inbox 0, received by the server 1231
+
+metric                     bus                median          min          max  n op    threshold  res   note
+K2.k2_ms.n                 daemon/voicego         1200         1200         1200  1                  info   [samples]
+K2.k2_ms.p50               daemon/voicego        0.412        0.412        0.412  1                  info   [ms]
+K2.k2_ms.p95               daemon/voicego        0.701        0.701        0.701  1                  info   [ms]
+K2.k2_ms.p99               daemon/voicego        0.802        0.802        0.802  1 <=            5  PASS   [ms]
+K2.k2_ms.p999              daemon/voicego        1.096        1.096        1.096  1                  info   [ms]
+K2.k2_ms.max               daemon/voicego        1.171        1.171        1.171  1                  info   [ms]
+K2.late                    daemon/voicego            0            0            0  1                  info   [events]
+K2.lost                    daemon/voicego            0            0            0  1 <=            0  PASS  gated on the max over repeats [events]
+K2.not_consumed            daemon/voicego            0            0            0  1 <=            0  PASS  gated on the max over repeats [events]
+K2.superseded              daemon/voicego            0            0            0  1                  info   [events]
+
+== wrote <repo>/docs/reports/2026-12-21-wasm-engineer-m23-0-core-wiring-k2/m23-k2-base-1/20261221T004653Z.{json,txt}

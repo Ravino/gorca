@@ -41,7 +41,8 @@ impl Reader {
             self.say(t(M::WebNotInPage), fx);
             return;
         };
-        let source = ElementsSource::new(doc, h.read.clone());
+        let avail = self.vact_avail();
+        let source = ElementsSource::with_virtual_buttons(doc, h.read.clone(), avail.buttons);
         if source.is_empty() {
             self.say(t(M::ChooserNoElements), fx);
             return;
@@ -98,6 +99,24 @@ impl Reader {
         node: DocNodeId,
         fx: &mut ReaderEffects,
     ) {
+        // A synthetic node is never sent to a connector (ADR-0028 VA-6): a virtual button runs
+        // its host's offered action, a synthetic container does nothing.
+        let synthetic = self
+            .web
+            .as_ref()
+            .and_then(|b| b.docs.get(doc))
+            .and_then(|h| {
+                h.read.with(|d| {
+                    (d.is_attached(node) && crate::vact::is_synthetic(d, node))
+                        .then(|| crate::vact::vbutton_of(d, node))
+                })
+            });
+        if let Some(button) = synthetic {
+            if button.is_some() {
+                self.vact_activate_button(doc, node, fx);
+            }
+            return;
+        }
         let facts = {
             let Some(b) = self.web.as_ref() else { return };
             let Some(h) = b.docs.get(doc) else { return };
@@ -148,6 +167,7 @@ impl Reader {
             b.click_target = checkable.then_some((node, now));
             b.click_pending = Some((node, now));
         }
+        self.web_record_action_origin(doc, cursor);
         fx.push(ReaderEffect::Web(WebEffect::Act {
             doc,
             node,

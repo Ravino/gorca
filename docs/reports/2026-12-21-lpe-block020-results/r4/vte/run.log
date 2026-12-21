@@ -1,0 +1,47 @@
+== private session ==
+GORCA_HARNESS_DIR=/tmp/gorca-h.hbjjZU
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.hbjjZU/run/bus
+DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/gorca-h.hbjjZU/run/system-bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.hbjjZU/run/at-spi/bus,guid=99cee09a49782929e13a513e6b28a1c2
+GORCA_A11Y_BUS_ADDRESS=unix:path=/tmp/gorca-h.hbjjZU/run/at-spi/bus,guid=99cee09a49782929e13a513e6b28a1c2
+XDG_RUNTIME_DIR=/tmp/gorca-h.hbjjZU/run
+HOME=/tmp/gorca-h.hbjjZU/home
+TMPDIR=/tmp/gorca-h.hbjjZU/tmp
+WAYLAND_DISPLAY=gorca-wl-830719-29804
+GORCA_SHELL_PID=830880
+GORCA_SHELL_LOG=/tmp/gorca-h.hbjjZU/log/shell.log
+== private shell world ==
+load=19.98 65.63 102.46 19/2596 832271
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.hbjjZU/run/bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.hbjjZU/run/at-spi/bus,guid=99cee09a49782929e13a513e6b28a1c2
+XDG_RUNTIME_DIR=/tmp/gorca-h.hbjjZU/run
+WAYLAND_DISPLAY=gorca-wl-830719-29804
+GORCA_SHELL_PID=830880
+GORCA_SHELL_LOG=/tmp/gorca-h.hbjjZU/log/shell.log
+GORCA_HARNESS_DIR=/tmp/gorca-h.hbjjZU
+GORCA_M7_CBUS=unix:path=/tmp/gorca-h.hbjjZU/run/bus
+vte      R4-19 vte: cur_line                      PASS ['echo foxtrot'] 
+vte      R4-19 vte: next_line                     PASS ['blank'] 
+vte      R4-19 vte: prev_line                     PASS ['echo foxtrot'] 
+vte      R4-20 vte: top                           PASS ['alpha bravo'] 
+vte      R4-20 vte: bottom                        PASS ['blank'] 
+vte      R4-21 vte: cur_word                      PASS ['blank'] 
+vte      R4-21 vte: next_word                     PASS ['Bottom'] 
+vte      R4-22 vte: cur_char                      PASS ['blank'] 
+vte      R4-22 vte: next_char                     PASS ['Bottom'] 
+vte      R4-29 vte: where                         PASS ['line 30, column 1'] 
+vte      R4-30 vte: caret_where                   PASS ['line 3, column 13'] 
+vte      R4-26 vte: say_all                       PASS ['alpha bravo', 'charlie delta', 'echo foxtrot'] 
+vte      R4-26 vte: say_all abort                 PASS ['alpha bravo'] stop_key=ESC after first chunk; speech after stop+150ms=0
+vte      R4-27 vte: read_window                   PASS ['alpha bravo', 'charlie delta', 'echo foxtrot'] 
+vte      R4-16 vte: mode_next                     PASS ['object review, Terminal, terminal'] 
+vte      R4-17 vte: mode_prev                     PASS ['screen review, alpha bravo'] 
+vte      R4-38 vte: copy_mark                     PASS ['copy start mark set'] 
+vte      R4-01 vte: object.current                PASS ['Terminal, terminal'] 
+vte      R4-02 vte: object.next                   PASS ['scroll bar'] 
+vte      R4-04 vte: object.parent                 PASS ['Terminal, tab, unavailable, selected'] 
+vte      R4-12 parent[0] ['tab list']
+vte      R4-12 parent[1] ['Parity Term, window']
+vte      R4-12 parent[2] ['desktop']
+vte      R4-12 vte: desktop object.current        PASS ['desktop'] 
+R4 vte: 21 steps, 0 failed

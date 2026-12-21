@@ -1,0 +1,13 @@
+== private session ==
+GORCA_HARNESS_DIR=/tmp/gorca-h.EejJKY
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.EejJKY/run/bus
+DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/gorca-h.EejJKY/run/system-bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.EejJKY/run/at-spi/bus,guid=846445b0dc9655c8f4a085b16b28a956
+GORCA_A11Y_BUS_ADDRESS=unix:path=/tmp/gorca-h.EejJKY/run/at-spi/bus,guid=846445b0dc9655c8f4a085b16b28a956
+XDG_RUNTIME_DIR=/tmp/gorca-h.EejJKY/run
+HOME=/tmp/gorca-h.EejJKY/home
+TMPDIR=/tmp/gorca-h.EejJKY/tmp
+WAYLAND_DISPLAY=gorca-wl-1053701-18903
+GORCA_SHELL_PID=1053926
+GORCA_SHELL_LOG=/tmp/gorca-h.EejJKY/log/shell.log
+{"engine": "firefox", "window_ok": true, "title": "\"X10 Private Probe \u2014 Mozilla Firefox Private Browsing\"", "speech": ["no focus", "X 10 Private Probe \u2014 Mozilla Firefox Private Browsing, panel", "X 10 Private Probe, document", "browse mode", "main landmark"], "canary_in_speech": false}

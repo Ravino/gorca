@@ -15,7 +15,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use gorca_connector_api::{BackendError, BackendReply};
+use gorca_connector_api::{BackendError, BackendReply, LocateAim};
 use gorca_model::{NodeKey, Point, Rect};
 use gorca_output_api::{ChildSpace, PointTarget, ToplevelHint};
 use gorca_rt::Deadline;
@@ -29,7 +29,15 @@ const MAX_DEPTH: usize = 64;
 /// The target point of a rectangle: the centre of what is left of it after clipping to every rectangle of `clips`
 /// (the toplevel, when it is in the same space as the object, and the scrolling ancestors), `None` when nothing
 /// is left: the object is scrolled or clipped out of view.
-pub(crate) fn target_point(r: Rect, clips: &[Rect]) -> Option<(f64, f64)> {
+#[derive(Copy, Clone, Debug, PartialEq)]
+struct Visible {
+    x0: f64,
+    y0: f64,
+    x1: f64,
+    y1: f64,
+}
+
+fn visible_rect(r: Rect, clips: &[Rect]) -> Option<Visible> {
     let mut x0 = f64::from(r.x);
     let mut y0 = f64::from(r.y);
     let mut x1 = x0 + f64::from(r.w);
@@ -43,7 +51,68 @@ pub(crate) fn target_point(r: Rect, clips: &[Rect]) -> Option<(f64, f64)> {
     if x1 <= x0 || y1 <= y0 {
         return None;
     }
-    Some((f64::midpoint(x0, x1), f64::midpoint(y0, y1)))
+    Some(Visible { x0, y0, x1, y1 })
+}
+
+pub(crate) fn target_point(r: Rect, clips: &[Rect]) -> Option<(f64, f64)> {
+    let v = visible_rect(r, clips)?;
+    Some((f64::midpoint(v.x0, v.x1), f64::midpoint(v.y0, v.y1)))
+}
+
+/// A point at `(x, y)` in 1/1000 of the visible rectangle, kept strictly inside it (0 and 1000
+/// are the interior points at the edges, 500 the centre).
+pub(crate) fn target_point_at(r: Rect, clips: &[Rect], x: u16, y: u16) -> Option<(f64, f64)> {
+    let v = visible_rect(r, clips)?;
+    let axis = |a: f64, b: f64, m: u16| {
+        let span = b - a;
+        if span <= 1.0 {
+            f64::midpoint(a, b)
+        } else {
+            a + 0.5 + (span - 1.0) * f64::from(m.min(1000)) / 1000.0
+        }
+    };
+    Some((axis(v.x0, v.x1, x), axis(v.y0, v.y1, y)))
+}
+
+/// A point inside `r`'s visible rectangle and outside `excluded`'s visible rectangle; the widest
+/// strip of the target not covered by the excluded rectangle wins. `None` when the excluded
+/// rectangle covers all of the target visible area.
+pub(crate) fn target_point_outside(r: Rect, clips: &[Rect], excluded: Rect) -> Option<(f64, f64)> {
+    let t = visible_rect(r, clips)?;
+    let Some(e) = visible_rect(excluded, clips) else {
+        return Some((f64::midpoint(t.x0, t.x1), f64::midpoint(t.y0, t.y1)));
+    };
+    let ex0 = e.x0.max(t.x0);
+    let ey0 = e.y0.max(t.y0);
+    let ex1 = e.x1.min(t.x1);
+    let ey1 = e.y1.min(t.y1);
+    if ex1 <= ex0 || ey1 <= ey0 {
+        return Some((f64::midpoint(t.x0, t.x1), f64::midpoint(t.y0, t.y1)));
+    }
+    let mut best: Option<(f64, (f64, f64))> = None;
+    let mut consider = |x0: f64, y0: f64, x1: f64, y1: f64| {
+        if x1 <= x0 || y1 <= y0 {
+            return;
+        }
+        let area = (x1 - x0) * (y1 - y0);
+        let p = (f64::midpoint(x0, x1), f64::midpoint(y0, y1));
+        if best.is_none_or(|(a, _)| area > a) {
+            best = Some((area, p));
+        }
+    };
+    consider(t.x0, t.y0, ex0, t.y1);
+    consider(ex1, t.y0, t.x1, t.y1);
+    consider(t.x0, t.y0, t.x1, ey0);
+    consider(t.x0, ey1, t.x1, t.y1);
+    best.map(|(_, p)| p)
+}
+
+/// Where an aimed `Locate` points, with the excluded node already resolved to its path.
+#[derive(Clone, Debug)]
+enum Aim {
+    Centre,
+    At { x: u16, y: u16 },
+    Outside(Arc<str>),
 }
 
 /// `Locate`: see the module docs.
@@ -52,10 +121,22 @@ pub(super) async fn locate(
     node: NodeKey,
     offset: Option<u32>,
     strict: bool,
+    aim: LocateAim,
     dl: Deadline,
 ) -> Result<BackendReply, BackendError> {
     let n = resolve(cx, node)?;
-    let target = locate_path(&cx.caller, &n.path, offset, strict, dl, |bus, path| {
+    let aim = match aim {
+        LocateAim::Centre => Aim::Centre,
+        LocateAim::At { x, y } => Aim::At { x, y },
+        LocateAim::Outside { node: excluded } => {
+            let e = resolve(cx, excluded)?;
+            if e.key.app != cx.app {
+                return Err(BackendError::Unresolved);
+            }
+            Aim::Outside(e.path)
+        }
+    };
+    let target = locate_path(&cx.caller, &n.path, offset, strict, aim, dl, |bus, path| {
         cx.resolve_ref(bus, path).map(|r| r.path)
     })
     .await?;
@@ -114,11 +195,12 @@ pub(super) async fn hit_test(
 
 /// The resolver for one object, independent of the connector's path table: `parent_of` turns the
 /// `(bus, path)` of an ancestor into a path we may call (refusing other bus names).
-pub(crate) async fn locate_path(
+async fn locate_path(
     c: &super::caller::Caller,
     start: &Arc<str>,
     offset: Option<u32>,
     strict: bool,
+    aim: Aim,
     dl: Deadline,
     parent_of: impl Fn(&str, &str) -> Option<Arc<str>>,
 ) -> Result<PointTarget, BackendError> {
@@ -189,7 +271,22 @@ pub(crate) async fn locate_path(
             gorca_connector_api::LOCATE_STALE.to_owned(),
         ));
     }
-    let (x, y) = target_point(rect, &clips).ok_or(BackendError::NotSupported)?;
+    let (x, y) = match &aim {
+        Aim::Centre => target_point(rect, &clips),
+        Aim::At { x, y } => target_point_at(rect, &clips, *x, *y),
+        Aim::Outside(excluded) => {
+            let excl = target_rect(c, excluded, None, dl).await?;
+            target_point_outside(rect, &clips, excl)
+        }
+    }
+    .ok_or(BackendError::NotSupported)?;
+    let hit_aim = match &aim {
+        Aim::Centre => HitAim::Centre,
+        Aim::At { .. } => HitAim::Aimed { excluded: None },
+        Aim::Outside(excluded) => HitAim::Aimed {
+            excluded: Some(excluded.as_ref()),
+        },
+    };
     // Hit test: where the application itself says the point belongs to must be the object or inside it. Not for
     // Chromium/Electron (quirk `blink-hit-test`): their `GetAccessibleAtPoint` answers an object of another branch
     // (measured: an unrelated node of the page for a point on a button), so the document clip and the sink's pick
@@ -197,7 +294,7 @@ pub(crate) async fn locate_path(
     // A strict request asks the hit test in every engine (a page-drawn overlay is not a window, the
     // helper cannot see it) and takes an error or a disagreement as "covered".
     if (!device || strict)
-        && !hit_test_ok(c, &top_path, start, (x, y), strict, dl, &parent_of).await
+        && !hit_test_ok(c, &top_path, start, (x, y), hit_aim, strict, dl, &parent_of).await
     {
         return Err(BackendError::Protocol(if strict {
             gorca_connector_api::LOCATE_COVERED.to_owned()
@@ -277,15 +374,26 @@ async fn target_rect(
     sane_rect(x, y, w, h).ok_or(BackendError::NotSupported)
 }
 
+/// What the hit test must accept for this `Locate` aim (ADR-0028 G-3).
+#[derive(Clone, Copy, Debug)]
+enum HitAim<'a> {
+    /// The centre: the target or inside it, or its ordinary direct parent (pre-existing rule).
+    Centre,
+    /// An aimed point: only the target or a descendant not under the excluded node.
+    Aimed { excluded: Option<&'a str> },
+}
+
 /// Does the application's own hit test agree that `at` is on `start` or inside it? Toolkits answer the direct child
 /// of the asked container (GTK3) or the deepest object (Gecko, Blink), so the question is repeated on every answer
 /// until the object answers itself or nothing. A toolkit with no hit test (an error, a null answer on the toplevel,
 /// an object of another process) agrees: the sink's pick is then the only check.
+#[allow(clippy::too_many_arguments)] // the locate request fields, kept flat like its call sites
 async fn hit_test_ok(
     c: &super::caller::Caller,
     top: &Arc<str>,
     start: &Arc<str>,
     at: (f64, f64),
+    aim: HitAim<'_>,
     strict: bool,
     dl: Deadline,
     parent_of: &impl Fn(&str, &str) -> Option<Arc<str>>,
@@ -309,11 +417,22 @@ async fn hit_test_ok(
             Some(n) => cur = n,
         }
     }
-    // `cur` must be `start` or inside it ...
+    // `cur` must be `start` or inside it ... and, for an aimed step, not the excluded node or
+    // inside it (ADR-0028 G-3).
     let mut path = Arc::clone(&cur);
     for _ in 0..MAX_DEPTH {
+        if let HitAim::Aimed {
+            excluded: Some(excluded),
+        } = aim
+            && path.as_ref() == excluded
+        {
+            return false;
+        }
         if path == *start {
-            return hit_accepts(HitRel::Inside, None);
+            return match aim {
+                HitAim::Centre => hit_accepts(HitRel::Inside, None),
+                HitAim::Aimed { .. } => true,
+            };
         }
         match c.parent_ref(&path, dl).await {
             Ok(Some((b, p))) => match parent_of(&b, &p) {
@@ -324,6 +443,9 @@ async fn hit_test_ok(
             // an object that vanished while asking: no verdict
             Err(_) => return open,
         }
+    }
+    if matches!(aim, HitAim::Aimed { .. }) {
+        return false;
     }
     // ... or the target's direct parent when that is an ordinary container (GTK3 and Gecko report a label or a text leaf as
     // its parent). Any other answer, an ancestor included, says the target is not at the point (stale extents, an
@@ -407,7 +529,7 @@ pub async fn locate_object(
         c.set_children_in_device_pixels(t.children_in_device_pixels());
     }
     let start: Arc<str> = Arc::from(path);
-    locate_path(&c, &start, offset, strict, dl, |b, p| {
+    locate_path(&c, &start, offset, strict, Aim::Centre, dl, |b, p| {
         (b == &*bus && !p.is_empty()).then(|| Arc::from(p))
     })
     .await
@@ -486,6 +608,55 @@ mod tests {
         assert_eq!(p, (475.0, 395.5));
         // below the document's visible rectangle: not visible, although inside the device-pixel window
         assert_eq!(target_point(r(375, 900, 200, 75), &doc), None);
+    }
+
+    #[test]
+    fn a_fraction_aims_inside_the_visible_rectangle_and_500_is_the_centre() {
+        let top = [r(0, 0, 500, 400)];
+        let rect = r(100, 100, 80, 40);
+        assert_eq!(target_point_at(rect, &top, 500, 500), Some((140.0, 120.0)));
+        assert_eq!(target_point_at(rect, &top, 0, 0), Some((100.5, 100.5)));
+        assert_eq!(
+            target_point_at(rect, &top, 1000, 1000),
+            Some((179.5, 139.5))
+        );
+        // Clipped: the fraction is of the visible part, not the off-screen rectangle.
+        let p = target_point_at(r(-60, 10, 80, 20), &top, 500, 500).unwrap();
+        assert_eq!(p, (10.0, 20.0));
+        let p = target_point_at(r(-60, 10, 80, 20), &top, 1000, 0).unwrap();
+        assert_eq!(p, (19.5, 10.5));
+        assert_eq!(target_point_at(r(600, 10, 50, 50), &top, 500, 500), None);
+    }
+
+    #[test]
+    fn outside_aim_picks_a_visible_point_of_the_target_not_covered_by_the_descendant() {
+        let top = [r(0, 0, 500, 400)];
+        // A row 200x60 with the bubble filling its middle 80px: the wider side strip wins.
+        let row = r(100, 100, 200, 60);
+        let bubble = r(160, 100, 80, 60);
+        let (x, y) = target_point_outside(row, &top, bubble).unwrap();
+        assert!(x < 160.0 && x > 100.0, "left strip: {x}");
+        assert!((100.0..160.0).contains(&y), "inside the row: {y}");
+        // A bubble covering the row completely leaves no point.
+        assert_eq!(target_point_outside(row, &top, row), None);
+        assert_eq!(target_point_outside(row, &top, r(90, 90, 220, 80)), None);
+        // A partial overlap leaves the uncovered strips; the chosen point is outside the bubble.
+        let (x, y) = target_point_outside(row, &top, r(150, 110, 100, 30)).unwrap();
+        assert!(
+            x < 150.0 || x > 250.0 || y < 110.0 || y > 140.0,
+            "outside the bubble: {x}, {y}"
+        );
+        // A hidden/outside excluded rectangle does not change the centre.
+        assert_eq!(
+            target_point_outside(row, &top, r(400, 400, 20, 20)),
+            Some((200.0, 130.0))
+        );
+        // The biggest of the strips wins: a tall bubble leaves a top or bottom strip.
+        let tall = r(100, 110, 200, 40);
+        let (x, y) = target_point_outside(row, &top, tall).unwrap();
+        assert!((100.0..300.0).contains(&x));
+        assert!(y < 110.0 && y > 100.0, "top strip: {y}");
+        assert_eq!(target_point_outside(r(600, 10, 50, 50), &top, bubble), None);
     }
 
     #[test]

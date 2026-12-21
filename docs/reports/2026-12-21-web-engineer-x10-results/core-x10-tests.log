@@ -1,0 +1,34 @@
+   Compiling gorca-model v0.1.1 (<repo>/crates/gorca-model)
+   Compiling gorca-rt v0.1.1 (<repo>/crates/gorca-rt)
+   Compiling gorca-fuse v0.1.1 (<repo>/crates/gorca-fuse)
+   Compiling gorca-graph v0.1.1 (<repo>/crates/gorca-graph)
+   Compiling gorca-text v0.1.1 (<repo>/crates/gorca-text)
+   Compiling gorca-sem-atspi v0.1.1 (<repo>/crates/gorca-sem-atspi)
+   Compiling gorca-present-ir v0.1.1 (<repo>/crates/gorca-present-ir)
+   Compiling gorca-doc v0.1.1 (<repo>/crates/gorca-doc)
+   Compiling gorca-present v0.1.1 (<repo>/crates/gorca-present)
+   Compiling gorca-ingress v0.1.1 (<repo>/crates/gorca-ingress)
+   Compiling gorca-output-api v0.1.1 (<repo>/crates/gorca-output-api)
+   Compiling gorca-dbus v0.1.1 (<repo>/crates/gorca-dbus)
+   Compiling gorca-connector-api v0.1.1 (<repo>/crates/gorca-connector-api)
+   Compiling gorca-fact-api v0.1.1 (<repo>/crates/gorca-fact-api)
+   Compiling gorca-doc-source-api v0.1.1 (<repo>/crates/gorca-doc-source-api)
+   Compiling gorca-mirror v0.1.1 (<repo>/crates/gorca-mirror)
+   Compiling gorca-speech v0.1.1 (<repo>/crates/gorca-speech)
+   Compiling gorca-doc-source-atspi v0.1.1 (<repo>/crates/gorca-doc-source-atspi)
+   Compiling gorca-input-api v0.1.1 (<repo>/crates/gorca-input-api)
+   Compiling gorca-testkit v0.1.1 (<repo>/crates/gorca-testkit)
+   Compiling gorca-core v0.1.1 (<repo>/crates/gorca-core)
+    Finished `test` profile [unoptimized] target(s) in 25.13s
+     Running unittests src/lib.rs (/tmp/x10-target/debug/deps/gorca_core-0eea422dccb86b9f)
+
+running 6 tests
+test runtime::tests::x10_private_window_secret_marks_stay_local_and_do_not_over_secret_a_normal_window ... ok
+test app_actor::fuse::tests::x10_private_window_marks_a_subtree_whose_snapshots_arrived_child_first ... ok
+test app_actor::fuse::tests::x10_private_window_subtree_is_secret_sticky_and_does_not_leak_to_a_normal_window ... ok
+test app_actor::tests::x10_private_window_fill_msg_marks_the_window_subtree_secret_sticky ... ok
+test doc_actor::tests::fused::x10_private_window_hint_marks_the_document_secret_before_first_content ... ok
+test doc_actor::tests::fused::x10_a_late_private_window_hint_marks_existing_content_and_future_nodes ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 1686 filtered out; finished in 0.01s
+

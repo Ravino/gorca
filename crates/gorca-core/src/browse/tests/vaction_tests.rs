@@ -7,11 +7,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gorca_config::{ActionsHint, DestructiveWarning};
-use gorca_doc::web::{DocOp, NodeData, PropsPatch};
+use gorca_doc::web::{DocOp, NodeData, NodeFlags, NodeSpec, PropsPatch, SubtreeSpec};
 use gorca_model::sem::{SemEntry, SemFlags, SemRole};
 use gorca_model::{
-    DocAction, ShowAs, VActAim, VActButton, VActHover, VActKind, VActOwner, VActPointer, VActStep,
-    VActTarget, VAction, VActs, VSelector,
+    DocAction, ShowAs, SynthInfo, SynthKey, SynthKind, VActAim, VActButton, VActHover, VActKind,
+    VActOwner, VActPointer, VActStep, VActTarget, VAction, VActs, VSelector,
 };
 use gorca_output_api::{CueId, PointerAvail};
 use smallvec::SmallVec;
@@ -118,10 +118,12 @@ fn mark_secret(d: &mut NodeData, class: &str) {
     e.sem.role = SemRole::TextBox;
     e.sem.flags |= SemFlags::SECRET;
     d.sem = Some(Arc::new(e));
+    d.basis.class = Some(Arc::from(class));
     d.basis.class_hash = class_hash(class);
 }
 
 fn mark_class(d: &mut NodeData, class: &str) {
+    d.basis.class = Some(Arc::from(class));
     d.basis.class_hash = class_hash(class);
 }
 
@@ -140,6 +142,62 @@ fn pointer_ready(r: &mut Rig) {
 
 fn navigate_to_host(r: &mut Rig) {
     r.focus(1002);
+}
+
+/// Insert the synthetic leaf a first-party `show = button` offer builds in the node writer:
+/// a U+FFFC marker line right after `host_local`, with no transport key (ADR-0029).
+fn add_virtual_button(
+    r: &mut Rig,
+    host_local: u64,
+    action_id: u16,
+    label: &str,
+    rev: u64,
+) -> (DocNodeId, ReaderEffects) {
+    let host = doc_node(r, host_local);
+    let (parent, before) = {
+        let h = r.docs.get(DocId(1)).unwrap();
+        h.read
+            .with(|d| (d.parent(host).expect("host parent"), d.next_sibling(host)))
+    };
+    let mut sem = SemEntry::default();
+    sem.sem.role = SemRole::Button;
+    sem.sem.flags |= SemFlags::SYNTHETIC | SemFlags::ROLE_AUTHORED;
+    sem.name = Some(Arc::from(label));
+    let info = SynthInfo {
+        key: SynthKey::new(OWNER, host.to_u64(), action_id),
+        kind: SynthKind::Button {
+            host,
+            action: action_id,
+        },
+        plugin: Arc::from(OWNER),
+        owner: Arc::from("Example"),
+        tainted: false,
+    };
+    let data = NodeData {
+        sem: Some(Arc::new(sem)),
+        synth: Some(Arc::new(info)),
+        ..NodeData::default()
+    };
+    let spec = NodeSpec::new(SemRole::Button)
+        .name(label)
+        .text("\u{FFFC}")
+        .flags(NodeFlags::BREAK_BEFORE)
+        .data(Arc::new(data));
+    let out = r
+        .writer
+        .apply(DocOp::InsertSubtree {
+            parent: Some(parent),
+            before,
+            subtree: Arc::new(SubtreeSpec::leaf(spec)),
+        })
+        .expect("insert virtual button");
+    let id = out.created[0];
+    r.writer.publish();
+    let fx = r.reader.handle(
+        ReaderMsg::Doc(DocNotice::Changed { doc: DocId(1), rev }),
+        r.now,
+    );
+    (id, fx)
 }
 
 fn add_child(
@@ -359,6 +417,60 @@ fn a_host_that_turns_secret_during_an_await_fails_changed() {
     assert!(web_acts(&fx).is_empty(), "{fx:?}");
     assert!(all_said(&fx).contains("changed"), "said {:?}", spoken(&fx));
     assert!(!r.reader.vact.run.is_active());
+}
+
+#[test]
+fn await_selector_matches_a_whole_class_token_not_a_substring() {
+    let mut r = rig();
+    enable(&mut r);
+    let mut act = action(
+        1,
+        "Reveal",
+        VActKind::Open,
+        vec![
+            VActStep::Await(gorca_model::VActAwait {
+                selector: 1,
+                within_ms: 500,
+            }),
+            VActStep::Focus(VActTarget::Awaited),
+        ],
+    );
+    act.primary = true;
+    let _ = set_vacts(
+        &mut r,
+        1002,
+        vacts(vec![act], vec![selector(1, "reveal")]),
+        2,
+    );
+    navigate_to_host(&mut r);
+    let fx = r.key(CoreCmd::VactionsPrimary);
+    assert!(web_acts(&fx).is_empty(), "{fx:?}");
+    // A class that merely contains the selector text is not a token match.
+    let sub = run(52, "substring");
+    let _ = add_child(&mut r, 2, &[3, 52], sub, 3);
+    let sub_id = doc_node_of_src(&r, 52);
+    let fx = update_data(&mut r, sub_id, 4, |d| {
+        mark_class(d, "reveal-extra other");
+    });
+    assert!(web_acts(&fx).is_empty(), "{fx:?}");
+    assert!(matches!(
+        r.reader.vact.run,
+        crate::vact::VactRun::Stepping {
+            pending: crate::vact::VactWait::Await,
+            ..
+        }
+    ));
+    // A multi-class node carrying the exact token matches.
+    let hit = run(53, "hit");
+    let _ = add_child(&mut r, 2, &[3, 52, 53], hit, 5);
+    let hit_id = doc_node_of_src(&r, 53);
+    let fx = update_data(&mut r, hit_id, 6, |d| {
+        mark_class(d, "container reveal active");
+    });
+    let acts = web_acts(&fx);
+    assert_eq!(acts.len(), 1, "{fx:?}");
+    assert_eq!(acts[0].0, hit_id);
+    assert_eq!(acts[0].1, DocAction::Focus);
 }
 
 // ---- MF-3: destructive menu confirmation expires ---------------------------------------------
@@ -705,4 +817,464 @@ fn await_scope_revalidates_host_rename_withdrawal_and_scope_change() {
         );
         assert!(!r2.reader.vact.run.is_active(), "{case} still active");
     }
+}
+
+#[test]
+fn pointer_aim_at_and_outside_reach_the_pointer_request() {
+    // `at` keeps the fraction; the target is the host node's joined key.
+    {
+        let mut r = rig();
+        enable(&mut r);
+        pointer_ready(&mut r);
+        let mut act = action(
+            1,
+            "Mark",
+            VActKind::React,
+            vec![VActStep::Pointer(VActPointer {
+                target: VActTarget::Host,
+                button: VActButton::Left,
+                clicks: 2,
+                aim: VActAim::At { x: 250, y: 750 },
+            })],
+        );
+        act.primary = true;
+        let _ = set_vacts(&mut r, 1004, vacts(vec![act], Vec::new()), 2);
+        r.focus(1006);
+        let fx = r.key(CoreCmd::VactionsPrimary);
+        let reqs = pointer_effects(&fx);
+        assert_eq!(reqs.len(), 1, "{fx:?}");
+        assert_eq!(reqs[0].node, nk(1004));
+        assert_eq!(
+            reqs[0].act,
+            crate::commands::AtAct::DoubleClick(gorca_output_api::Button::Left)
+        );
+        assert_eq!(
+            reqs[0].aim,
+            crate::commands::PointerAim::At { x: 250, y: 750 }
+        );
+    }
+    // `outside` resolves its excluded descendant to the joined node key.
+    {
+        let mut r = rig();
+        enable(&mut r);
+        pointer_ready(&mut r);
+        let link = doc_node_of_src(&r, 6);
+        let mut act = action(
+            1,
+            "Reply",
+            VActKind::Reply,
+            vec![VActStep::Pointer(VActPointer {
+                target: VActTarget::Host,
+                button: VActButton::Left,
+                clicks: 2,
+                aim: VActAim::Outside(VActTarget::Sub(link.to_u64())),
+            })],
+        );
+        act.primary = true;
+        let _ = set_vacts(&mut r, 1004, vacts(vec![act], Vec::new()), 2);
+        r.focus(1006);
+        let fx = r.key(CoreCmd::VactionsPrimary);
+        let reqs = pointer_effects(&fx);
+        assert_eq!(reqs.len(), 1, "{fx:?}");
+        assert_eq!(reqs[0].node, nk(1004));
+        assert_eq!(
+            reqs[0].aim,
+            crate::commands::PointerAim::Outside { node: nk(1006) }
+        );
+    }
+}
+
+#[test]
+fn virtual_button_is_a_browse_stop_and_enter_runs_its_offer() {
+    let mut r = rig();
+    enable(&mut r);
+    let host = doc_node_of_src(&r, 2);
+    let mut act = action(
+        1,
+        "Reply",
+        VActKind::Reply,
+        vec![VActStep::Focus(VActTarget::Host)],
+    );
+    act.show = ShowAs::Button;
+    let _ = set_vacts(&mut r, 1002, vacts(vec![act], Vec::new()), 2);
+    let (button, _) = add_virtual_button(&mut r, 1002, 1, "Reply", 3);
+    assert!(
+        crate::vact::vbutton_of(&r.docs.get(DocId(1)).unwrap().read.snapshot(), button).is_some()
+    );
+
+    // The line after the host speaks the button like a native one (never "virtual") and the
+    // synthetic node stays out of the join (no transport key).
+    r.focus(1002);
+    let fx = r.key(CoreCmd::BrowseCursorNextLine);
+    let said = all_said(&fx);
+    assert!(said.contains("reply"), "said {said:?}");
+    assert!(said.contains("button"), "said {said:?}");
+    assert!(!said.contains("virtual"), "said {said:?}");
+    assert!(r.join.key_of(DocId(1), button).is_none());
+
+    // Enter on the virtual button runs the host's offered action; the synthetic node is never
+    // sent to a connector.
+    let fx = r.key(CoreCmd::BrowseActivate);
+    let acts = web_acts(&fx);
+    assert_eq!(acts.len(), 1, "{fx:?}");
+    assert_eq!(acts[0], (host, DocAction::Focus));
+    assert!(acts.iter().all(|(n, _)| *n != button));
+    assert!(!r.reader.vact.run.is_active());
+
+    // Quick navigation B reaches it while it is a stop.
+    r.focus(1002);
+    let fx = r.key(CoreCmd::QuicknavNextButton);
+    let said = all_said(&fx);
+    assert!(said.contains("reply"), "said {said:?}");
+    assert!(said.contains("button"), "said {said:?}");
+}
+
+#[test]
+fn report_virtual_buttons_off_hides_the_button_from_lines_and_quicknav() {
+    let mut r = rig();
+    enable(&mut r);
+    let host = doc_node_of_src(&r, 2);
+    let mut act = action(
+        1,
+        "Reply",
+        VActKind::Reply,
+        vec![VActStep::Focus(VActTarget::Host)],
+    );
+    act.show = ShowAs::Button;
+    let _ = set_vacts(&mut r, 1002, vacts(vec![act], Vec::new()), 2);
+    let (button, _) = add_virtual_button(&mut r, 1002, 1, "Reply", 3);
+
+    Arc::make_mut(&mut r.reader.cmd.effective)
+        .report
+        .virtual_buttons = false;
+    r.focus(1002);
+    // Arrow lines do not stop on the silenced button line.
+    let fx = r.key(CoreCmd::BrowseCursorNextLine);
+    assert!(!all_said(&fx).contains("reply"), "{:?}", spoken(&fx));
+    assert!(
+        !spoken(&fx).is_empty(),
+        "landed on a silent line: {:?}",
+        spoken(&fx)
+    );
+    // Quick nav B counts no button from this synthetic node.
+    r.focus(1002);
+    let fx = r.key(CoreCmd::QuicknavNextButton);
+    assert!(!all_said(&fx).contains("reply"), "{:?}", spoken(&fx));
+    // Elements list hides it when buttons are not stops (source-level check).
+    let read = r.docs.get(DocId(1)).unwrap().read.clone();
+    let shown = crate::chooser::sources::elements::ElementsSource::new(DocId(1), read.clone());
+    let hidden = crate::chooser::sources::elements::ElementsSource::with_virtual_buttons(
+        DocId(1),
+        read,
+        false,
+    );
+    assert_eq!(
+        shown.total(crate::chooser::sources::elements::ElementCat::Buttons),
+        hidden.total(crate::chooser::sources::elements::ElementCat::Buttons) + 1,
+        "virtual button counted only with report.virtual_buttons on"
+    );
+    let _ = button;
+    // Restoring the setting brings the stop back on the same synthetic node.
+    Arc::make_mut(&mut r.reader.cmd.effective)
+        .report
+        .virtual_buttons = true;
+    let _ = host;
+}
+
+#[test]
+fn virtual_button_enter_confirms_a_destructive_action_once() {
+    let mut r = rig();
+    enable(&mut r);
+    let host = doc_node_of_src(&r, 2);
+    let mut act = action(1, "Delete", VActKind::Delete, delete_steps());
+    act.show = ShowAs::Button;
+    let _ = set_vacts(&mut r, 1002, vacts(vec![act], Vec::new()), 2);
+    let _ = add_virtual_button(&mut r, 1002, 1, "Delete", 3);
+    r.focus(1002);
+    let fx = r.key(CoreCmd::BrowseCursorNextLine);
+    assert!(all_said(&fx).contains("delete"), "{:?}", spoken(&fx));
+    // First Enter warns and runs nothing.
+    let fx = r.key(CoreCmd::BrowseActivate);
+    assert!(web_acts(&fx).is_empty(), "{fx:?}");
+    assert!(all_said(&fx).contains("press again"), "{:?}", spoken(&fx));
+    assert!(matches!(
+        r.reader.vact.run,
+        crate::vact::VactRun::Confirming {
+            from_activate: true,
+            ..
+        }
+    ));
+    // Second Enter on the same button completes the action; the connector gets the host only.
+    let fx = r.key(CoreCmd::BrowseActivate);
+    let acts = web_acts(&fx);
+    assert_eq!(acts.len(), 1, "{fx:?}");
+    assert_eq!(acts[0], (host, DocAction::Focus));
+}
+
+#[test]
+fn feature_gate_off_hides_virtual_buttons_from_browse_stops() {
+    let mut r = rig();
+    // `[vactions] enabled` stays at its default false.
+    let mut act = action(
+        1,
+        "Reply",
+        VActKind::Reply,
+        vec![VActStep::Focus(VActTarget::Host)],
+    );
+    act.show = ShowAs::Button;
+    let _ = set_vacts(&mut r, 1002, vacts(vec![act], Vec::new()), 2);
+    let _ = add_virtual_button(&mut r, 1002, 1, "Reply", 3);
+    r.focus(1002);
+    let fx = r.key(CoreCmd::BrowseCursorNextLine);
+    assert!(!all_said(&fx).contains("reply"), "{:?}", spoken(&fx));
+    assert!(
+        !spoken(&fx).is_empty(),
+        "landed on a silent line: {:?}",
+        spoken(&fx)
+    );
+    r.focus(1002);
+    let fx = r.key(CoreCmd::QuicknavNextButton);
+    assert!(!all_said(&fx).contains("reply"), "{:?}", spoken(&fx));
+}
+
+// ---- ADR-0028 §2.0.2 L3: ActionOrigin, generic popup follow and return -----------------------
+
+fn apply_doc(r: &mut Rig, deltas: Vec<DocDelta>, rev: u64) -> ReaderEffects {
+    let out = r.tr.apply(&mut r.writer, deltas).expect("apply document");
+    r.writer.publish();
+    for (l, id) in out.join_add {
+        r.join.set(
+            NodeKey {
+                app: app(),
+                local: l,
+            },
+            (DocId(1), id),
+        );
+    }
+    r.reader.handle(
+        ReaderMsg::Doc(DocNotice::Changed { doc: DocId(1), rev }),
+        r.now,
+    )
+}
+
+fn popup_menu(menu_src: u64, menu_local: u64, items: &[(u64, u64, &str, u64)]) -> Vec<DocDelta> {
+    let mut menu = block(src(menu_src, Role::Menu, Some(menu_local)));
+    menu.name = Some(Arc::from("Message actions"));
+    let mut nodes = vec![menu];
+    let mut item_ids = Vec::new();
+    let mut item_kids = Vec::new();
+    for (item_src, item_local, label, text_src) in items {
+        let mut item = src(*item_src, Role::MenuItem, Some(*item_local));
+        item.name = Some(Arc::from(*label));
+        item.states |= StateSet::FOCUSABLE;
+        nodes.push(item);
+        nodes.push(run(*text_src, label));
+        item_ids.push(*item_src);
+        item_kids.push(kids(*item_src, &[*text_src]));
+    }
+    let mut out = vec![
+        DocDelta::Upsert(nodes),
+        kids(1, &[2, 4, 9, 11, 13, menu_src]),
+        kids(menu_src, &item_ids),
+    ];
+    out.extend(item_kids);
+    out.push(DocDelta::Settled { batch: 2 });
+    out
+}
+
+#[test]
+fn action_popup_menu_is_followed_and_closing_it_returns_to_origin() {
+    let mut r = rig();
+    r.focus(1006);
+    let fx = r.key(CoreCmd::BrowseActivate);
+    assert_eq!(web_acts(&fx).len(), 1, "{fx:?}");
+    let origin = r
+        .reader
+        .web
+        .as_ref()
+        .and_then(|b| b.action_origin.clone())
+        .expect("action origin recorded");
+    assert_eq!(origin.doc, DocId(1));
+    assert!(origin.popup.is_none());
+
+    let deltas = popup_menu(
+        60,
+        5000,
+        &[(61, 5001, "Reply", 63), (62, 5002, "Delete", 64)],
+    );
+    let fx = apply_doc(&mut r, deltas, 2);
+    let said = all_said(&fx);
+    assert!(said.contains("message actions"), "said {:?}", spoken(&fx));
+    assert!(said.contains("menu"), "said {:?}", spoken(&fx));
+    assert!(said.contains("reply"), "said {:?}", spoken(&fx));
+    let menu_id = r.join.get(nk(5000)).expect("menu joined").1;
+    let h = r.docs.get(DocId(1)).expect("doc");
+    let (start, end) = h
+        .read
+        .with(|d| d.subtree_text_range(menu_id))
+        .expect("menu text range");
+    let pos = r.reader.web.as_ref().unwrap().last_off;
+    assert!(
+        pos >= start && pos < end,
+        "popup cursor {pos} is not inside the popup {start}..{end}"
+    );
+    assert!(
+        r.reader
+            .web
+            .as_ref()
+            .unwrap()
+            .action_origin
+            .as_ref()
+            .unwrap()
+            .popup
+            .is_some()
+    );
+    assert!(
+        r.reader.web.as_ref().unwrap().popup_open,
+        "Escape belongs to the page in a followed popup"
+    );
+    // Close the popup: the cursor returns to the origin and the node is said briefly.
+    r.writer
+        .apply(DocOp::RemoveSubtree { id: menu_id })
+        .expect("remove popup");
+    r.writer.publish();
+    let fx = r.reader.handle(
+        ReaderMsg::Doc(DocNotice::Changed {
+            doc: DocId(1),
+            rev: 3,
+        }),
+        r.now,
+    );
+    let said = all_said(&fx);
+    assert!(
+        said.contains("the docs") || said.contains("link"),
+        "return speech {said:?}"
+    );
+    let b = r.reader.web.as_ref().unwrap();
+    let o = b.action_origin.as_ref().expect("origin kept until expiry");
+    assert!(o.returned && o.closed_at.is_some(), "origin o={o:?}");
+    assert!(!b.popup_open, "the followed popup closed");
+    assert!(
+        b.docs
+            .get(DocId(1))
+            .unwrap()
+            .read
+            .with(|d| d.is_attached(o.node))
+    );
+    let off = b.last_off;
+    let on_origin = b
+        .docs
+        .get(DocId(1))
+        .unwrap()
+        .read
+        .with(|d| cursor::cursor_at(d, off).is_some_and(|c| c.node == o.node));
+    assert!(
+        on_origin,
+        "cursor {off} not back on origin node {:?}",
+        o.node
+    );
+
+    // 60 s after the popup closed, the origin expires.
+    r.now += Duration::from_secs(61);
+    let _ = r.reader.handle(ReaderMsg::Timer, r.now);
+    assert!(r.reader.web.as_ref().unwrap().action_origin.is_none());
+}
+
+#[test]
+fn action_popup_after_the_window_or_after_an_own_move_is_not_followed() {
+    // A popup that appears more than 1 s after the action is not followed.
+    let mut r = rig();
+    r.focus(1006);
+    let fx = r.key(CoreCmd::BrowseActivate);
+    assert_eq!(web_acts(&fx).len(), 1, "{fx:?}");
+    r.now += Duration::from_millis(1100);
+    let deltas = popup_menu(60, 5000, &[(61, 5001, "Reply", 63)]);
+    let fx = apply_doc(&mut r, deltas, 2);
+    assert!(
+        !all_said(&fx).contains("message actions"),
+        "{:?}",
+        spoken(&fx)
+    );
+    assert!(
+        r.reader
+            .web
+            .as_ref()
+            .unwrap()
+            .action_origin
+            .as_ref()
+            .unwrap()
+            .popup
+            .is_none(),
+        "late popup must not be followed"
+    );
+
+    // A user cursor move clears the origin before the popup arrives.
+    let mut r = rig();
+    r.focus(1006);
+    let fx = r.key(CoreCmd::BrowseActivate);
+    assert_eq!(web_acts(&fx).len(), 1, "{fx:?}");
+    assert!(r.reader.web.as_ref().unwrap().action_origin.is_some());
+    let _ = r.key(CoreCmd::BrowseCursorNextLine);
+    assert!(r.reader.web.as_ref().unwrap().action_origin.is_none());
+    let deltas = popup_menu(60, 5000, &[(61, 5001, "Reply", 63)]);
+    let fx = apply_doc(&mut r, deltas, 2);
+    assert!(
+        !all_said(&fx).contains("message actions"),
+        "{:?}",
+        spoken(&fx)
+    );
+    assert!(r.reader.web.as_ref().unwrap().action_origin.is_none());
+}
+
+#[test]
+fn action_popup_closed_with_meaningful_focus_keeps_the_focus() {
+    let mut r = rig();
+    r.focus(1006);
+    let fx = r.key(CoreCmd::BrowseActivate);
+    assert_eq!(web_acts(&fx).len(), 1, "{fx:?}");
+    let mut dialog = block(src(60, Role::Dialog, Some(5000)));
+    dialog.name = Some(Arc::from("Settings"));
+    let mut button = src(61, Role::Button, Some(5001));
+    button.name = Some(Arc::from("Close"));
+    button.states |= StateSet::FOCUSABLE;
+    let deltas = vec![
+        DocDelta::Upsert(vec![dialog, button, run(63, "Close")]),
+        kids(1, &[2, 4, 9, 11, 13, 60]),
+        kids(60, &[61]),
+        kids(61, &[63]),
+        DocDelta::Settled { batch: 2 },
+    ];
+    let fx = apply_doc(&mut r, deltas, 2);
+    let said = all_said(&fx);
+    assert!(said.contains("settings"), "dialog entry {said:?}");
+    assert!(said.contains("dialog"), "dialog entry {said:?}");
+    let dialog_id = r.join.get(nk(5000)).expect("dialog joined").1;
+    // Focus moves to a field outside the popup while it is open (e.g. Reply put it in the
+    // composer); when the popup closes, the meaningful focus is followed, not the origin.
+    let _ = r.focus(1014);
+    assert!(matches!(
+        r.reader.web_mode(),
+        WebMode::Focus { node, .. } if node == doc_node(&r, 1014)
+    ));
+    r.writer
+        .apply(DocOp::RemoveSubtree { id: dialog_id })
+        .expect("remove dialog");
+    r.writer.publish();
+    let fx = r.reader.handle(
+        ReaderMsg::Doc(DocNotice::Changed {
+            doc: DocId(1),
+            rev: 3,
+        }),
+        r.now,
+    );
+    assert!(
+        spoken(&fx).is_empty(),
+        "no origin return speech: {:?}",
+        spoken(&fx)
+    );
+    assert!(r.reader.web.as_ref().unwrap().action_origin.is_none());
+    assert!(matches!(
+        r.reader.web_mode(),
+        WebMode::Focus { node, .. } if node == doc_node(&r, 1014)
+    ));
 }

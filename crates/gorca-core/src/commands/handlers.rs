@@ -931,6 +931,32 @@ impl Reader {
         self.say(&text, fx);
     }
 
+    /// `info.caret_where` on a focused node whose extents the mirror never fetched: one
+    /// Interactive bounds read, answered through the pending-info path (like `info.where_am_i`).
+    pub(crate) fn ask_caret_where_bounds(
+        &mut self,
+        node: NodeKey,
+        repeat: u8,
+        fx: &mut ReaderEffects,
+    ) {
+        let epoch = self.epoch.current();
+        self.cmd.pending = Some(PendingInfo {
+            kind: PendingKind::CaretWhere,
+            node,
+            repeat,
+            epoch,
+            window: false,
+            hops: 0,
+        });
+        fx.push(ReaderEffect::Fetch {
+            node,
+            mask: PropMask::BOUNDS,
+            class: BudgetClass::Interactive,
+            epoch,
+            kind: crate::reader::FetchKind::Info,
+        });
+    }
+
     fn ask_node(&mut self, kind: PendingKind, repeat: u8, fx: &mut ReaderEffects) {
         let Some(node) = self.current_node() else {
             self.say_error(t(M::NoFocus), fx);
@@ -1047,6 +1073,10 @@ impl Reader {
         snap: &Arc<NodeSnapshot>,
         fx: &mut ReaderEffects,
     ) {
+        if kind == PendingKind::CaretWhere {
+            self.answer_caret_where(repeat, Some(snap), fx);
+            return;
+        }
         let chain = info::ancestry(&self.dir, snap);
         let words = self.chain_words(&chain);
         let level = self.cmd.effective.verbosity.level;
@@ -1075,6 +1105,10 @@ impl Reader {
                 }
             }
             PendingKind::NodeInfo => info::node_info(&chain, &words),
+            PendingKind::CaretWhere => {
+                self.answer_caret_where(repeat, Some(snap), fx);
+                return;
+            }
         };
         if error {
             self.say_error(&text, fx);
@@ -1113,6 +1147,9 @@ impl Reader {
                 self.answer_or_refetch(p.kind, p.repeat, p.hops, &snap, fx);
             }
             Some(snap) => self.answer_node(p.kind, p.repeat, &snap, fx),
+            None if p.kind == PendingKind::CaretWhere => {
+                self.answer_caret_where(p.repeat, None, fx);
+            }
             None => {
                 // No snapshot at all: the last title read for this application still beats
                 // "not responding" for a window title.

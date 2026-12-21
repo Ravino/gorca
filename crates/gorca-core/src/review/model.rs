@@ -430,6 +430,10 @@ pub struct LineModel {
     /// The line the caret is on, for a model of a screen that has one (a terminal, LS-1):
     /// where flat review starts.
     pub focus_line: Option<u32>,
+    /// Terminal screen rows classified secret by the X-11 filter carried across screen updates
+    /// (fail-closed lookback, S4). One flag per line; `None` for non-terminal models, where
+    /// projection classifies from the model's own top.
+    pub secret_lines: Option<Box<[bool]>>,
     /// Flat scalar offset where each line's text starts (`line` text followed by one newline):
     /// built once with the model so find origin/validation never walks all earlier lines.
     pub(crate) flat_starts: Box<[u32]>,

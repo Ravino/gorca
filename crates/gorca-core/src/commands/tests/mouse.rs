@@ -840,6 +840,7 @@ fn text_model(
         },
         mirror_backed: false,
         focus_line: None,
+        secret_lines: None,
     })
 }
 

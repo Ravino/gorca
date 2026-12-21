@@ -1,0 +1,12 @@
+APP Chromium win 'Parity Page - Chromium (Incognito)' ifaces ['org.a11y.atspi.Accessible', 'org.a11y.atspi.Action', 'org.a11y.atspi.Component', 'org.a11y.atspi.Text', 'org.a11y.atspi.Hypertext', 'org.a11y.atspi.Collection', 'org.a11y.atspi.Document', 'org.a11y.atspi.Hyperlink']
+ GetTree ok nodes= 260 ms=7.0 bytes= 49314
+   HIT 0 Parity Page - Chromium (Incognito) {'class': 'BrowserRootView', 'explicit-name': 'true', 'name-from': 'attribute'}
+   node 0 'Parity Page - Chromium (Incognito)' 1 {'class': 'BrowserRootView', 'explicit-name': 'true', 'name-from': 'attribute'}
+   node 1 '' 2 {'class': 'NonClientView'}
+   node 2 '' 6 {'class': 'BrowserFrameViewLinuxNative'}
+   node 3 'Minimize' 0 {'id': 'view_1', 'class': 'ImageButton', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+   node 4 'Maximize' 0 {'id': 'view_2', 'class': 'ImageButton', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+   node 5 'Restore' 0 {'id': 'view_3', 'class': 'ImageButton', 'explicit-name': 'true', 'name-from': 'attribute', 'hidden': 'true'}
+   node 6 'Close' 0 {'id': 'view_4', 'class': 'ImageButton', 'explicit-name': 'true', 'name-from': 'attribute'}
+   node 7 'Untitled - Chromium' 0 {'id': 'view_6', 'class': 'Label', 'name-from': 'contents', 'hidden': 'true'}
+   HIT 113 Incognito {'id': 'view_1018', 'class': 'AvatarToolbarButton', 'haspopup': 'menu', 'explicit-name': 'true', 'name-from': 'attribute', 'description-from': 'aria-description', 'description': "You're Incognito"}

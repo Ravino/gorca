@@ -78,7 +78,9 @@ executable; empty disables it) whose documents, snapshots and speech are marked 
 copy, logs and speech history omit their text, while the elements list keeps only exposed names.
 It is a base privacy key, editable in safe mode. Separately from any setting,
 X-6 marks the subtree of a modal dialog holding a password node secret at the core pipeline
-(ADR-0002 §6.2); private/incognito browser windows (X-10) are not detected yet. Schema 5 (M15a
+(ADR-0002 §6.2), and X-10 detects Firefox and Chromium private/incognito browser windows from the
+window frame and marks the window and document subtree secret (sticky). X-10 has no configuration
+key, so the schema stays 6. Schema 5 (M15a
 S-3, ADR-0034/ADR-0035) added the chooser, prompt, find and review keys, all profile-layered like
 other `report.*` keys:
 

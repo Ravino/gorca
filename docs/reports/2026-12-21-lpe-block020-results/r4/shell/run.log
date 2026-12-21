@@ -1,0 +1,47 @@
+== private session ==
+GORCA_HARNESS_DIR=/tmp/gorca-h.cW1AMG
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.cW1AMG/run/bus
+DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/gorca-h.cW1AMG/run/system-bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.cW1AMG/run/at-spi/bus,guid=7957872ad6a265775dc56f846b287e05
+GORCA_A11Y_BUS_ADDRESS=unix:path=/tmp/gorca-h.cW1AMG/run/at-spi/bus,guid=7957872ad6a265775dc56f846b287e05
+XDG_RUNTIME_DIR=/tmp/gorca-h.cW1AMG/run
+HOME=/tmp/gorca-h.cW1AMG/home
+TMPDIR=/tmp/gorca-h.cW1AMG/tmp
+WAYLAND_DISPLAY=gorca-wl-722394-21991
+GORCA_SHELL_PID=722693
+GORCA_SHELL_LOG=/tmp/gorca-h.cW1AMG/log/shell.log
+== private shell world ==
+load=7.65 5.11 5.30 21/2677 724624
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.cW1AMG/run/bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.cW1AMG/run/at-spi/bus,guid=7957872ad6a265775dc56f846b287e05
+XDG_RUNTIME_DIR=/tmp/gorca-h.cW1AMG/run
+WAYLAND_DISPLAY=gorca-wl-722394-21991
+GORCA_SHELL_PID=722693
+GORCA_SHELL_LOG=/tmp/gorca-h.cW1AMG/log/shell.log
+GORCA_HARNESS_DIR=/tmp/gorca-h.cW1AMG
+GORCA_M7_CBUS=unix:path=/tmp/gorca-h.cW1AMG/run/bus
+shell    R4-00 shell: hide overview               PASS [] 
+shell    R4-00 shell: open quick settings         PASS ['Take Screenshot, button'] 
+shell    R4-01 shell: object.current              PASS ['Settings, button'] 
+shell    R4-02 shell: object.next                 PASS ['Power Off Menu, button'] 
+shell    R4-03 shell: object.prev                 PASS ['Settings, button'] 
+shell    R4-04 shell: object.parent               PASS ['Take Screenshot Settings Lock Screen Power Off Menu, button, unavailable'] 
+shell    R4-05 shell: object.first_child          PASS ['Take Screenshot, button'] 
+shell    R4-19 shell: flat cur line               PASS ['panel', 'layout unavailable'] 
+shell    R4-19 shell: flat next line              PASS ['panel'] 
+shell    R4-20 shell: top                         PASS ['edit'] 
+shell    R4-20 shell: bottom                      PASS ['panel'] 
+shell    R4-21 shell: cur word                    PASS ['panel'] 
+shell    R4-22 shell: cur char                    PASS ['p'] 
+shell    R4-29 shell: where                       PASS ['line 26, column 1'] 
+shell    R4-30 shell: caret_where                 PASS ['object at 40 percent of the window'] 
+shell    R4-26 shell: say_all                     PASS ['panel'] 
+shell    R4-27 shell: read_window                 PASS ['edit', 'panel', 'panel', 'panel', 'panel', 'panel', 'panel', 'panel', 'panel', 'panel', 'panel', 'panel', 'panel', 'panel', 'panel', 'panel', 'panel', 'panel', 'panel', 'panel', 'panel', 'panel', 'Feedback group panel', 'panel', 'panel', 'panel'] 
+shell    R4-16 shell: mode_next                   PASS ['object review, panel'] 
+shell    R4-17 shell: mode_prev                   PASS ['screen review, panel'] 
+shell    R4-38 shell: copy_mark                   PASS ['copy start mark set'] 
+shell    R4-12 parent[0] ['Main stage, window']
+shell    R4-12 parent[1] ['desktop']
+shell    R4-12 shell: desktop object.current      PASS ['desktop'] 
+shell    R4-13 shell: desktop first_child         PASS ['gnome-shell, application'] 
+R4 shell: 22 steps, 0 failed

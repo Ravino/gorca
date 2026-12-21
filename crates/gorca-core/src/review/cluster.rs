@@ -642,6 +642,7 @@ pub fn build_line_model(input: &BuildInput, limits: &ReviewLimits) -> LineModel 
         clip: clip_of(input.nodes.first().and_then(|n| n.snap.bounds())),
         mirror_backed: false,
         focus_line: None,
+        secret_lines: None,
         flat_starts,
     }
 }

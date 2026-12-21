@@ -1,0 +1,14 @@
+== private session ==
+GORCA_HARNESS_DIR=/tmp/gorca-h.sACcKM
+DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/gorca-h.sACcKM/run/bus
+DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/gorca-h.sACcKM/run/system-bus
+AT_SPI_BUS_ADDRESS=unix:path=/tmp/gorca-h.sACcKM/run/at-spi/bus,guid=af698e26a1f8ab6e02547bca6b28a972
+GORCA_A11Y_BUS_ADDRESS=unix:path=/tmp/gorca-h.sACcKM/run/at-spi/bus,guid=af698e26a1f8ab6e02547bca6b28a972
+XDG_RUNTIME_DIR=/tmp/gorca-h.sACcKM/run
+HOME=/tmp/gorca-h.sACcKM/home
+TMPDIR=/tmp/gorca-h.sACcKM/tmp
+WAYLAND_DISPLAY=gorca-wl-1066495-1550
+GORCA_SHELL_PID=1066668
+GORCA_SHELL_LOG=/tmp/gorca-h.sACcKM/log/shell.log
+Exception in thread Thread-2 (serve):
+{"engine": "chromium", "window_ok": true, "title": "\"X10 Private Probe - Chromium\"", "speech": ["main landmark"], "canary_in_speech": false}

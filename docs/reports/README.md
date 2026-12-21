@@ -108,6 +108,7 @@ tests. The final S-17 run did not commit its key.
 | [2026-12-20-test-engineer-m15a-s6.md](2026-12-20-test-engineer-m15a-s6.md) | M15a S-6 acceptance: chooser/prompt performance, safety and tests (results in `2026-12-20-test-engineer-m15a-s6-results/`) |
 | [2026-12-20-wasm-engineer-adr0029-synthetic-nodes.md](2026-12-20-wasm-engineer-adr0029-synthetic-nodes.md) | ADR-0029 synthetic nodes: implementation report |
 | [2026-12-20-wasm-engineer-vactions-review-fixes.md](2026-12-20-wasm-engineer-vactions-review-fixes.md) | Block 6 virtual-actions review fixes (ADR-0028) |
+| [2026-12-21-lpe-block020-shell-vte-terminal-fixes.md](2026-12-21-lpe-block020-shell-vte-terminal-fixes.md) | Block 0.2.0 Shell/VTE R4 rows and terminal fail-closed/caret/copy fixes, Qt5/Electron triage (results in `2026-12-21-lpe-block020-results/`) |
 | [2026-12-21-lpe-m15-s9b.md](2026-12-21-lpe-m15-s9b.md) | M15 S-9b: daemon clipboard sink and helper v4 wiring (results in `2026-12-21-lpe-m15-s9b-results/`) |
 | [2026-12-21-lpe-m21-s15.md](2026-12-21-lpe-m21-s15.md) | M21 S-15: pointer integration per review kind and source (results in `2026-12-21-lpe-m21-s15-results/`) |
 | [2026-12-21-lpe-m21-s17-helper-fixes.md](2026-12-21-lpe-m21-s17-helper-fixes.md) | M21 S-17 helper-path fixes (AT-SPI identity retry, pointer surface discovery, browser R4 triage, extension upgrade note; results in `2026-12-21-lpe-m21-s17-results/`) |
@@ -123,6 +124,7 @@ tests. The final S-17 run did not commit its key.
 | [2026-12-21-reviewer-r9.md](2026-12-21-reviewer-r9.md) | Reviewer: R9 focused re-review (`8a3303cd`: M21 S-17 fixes, helper fixes, graph X-11 privacy, parity move; 2 must-fix, 5 should-fix) |
 | [2026-12-21-reviewer-r10.md](2026-12-21-reviewer-r10.md) | Reviewer: R10 focused re-review (`73109d73`, `4cbd3c96`: R9 fixes verification, R9-S3 parity override, final S-17 honesty; 1 must-fix R10-M1, 5 should-fix) |
 | [2026-12-21-rust-engineer-block7-fixes.md](2026-12-21-rust-engineer-block7-fixes.md) | Block 7 review fixes (results in `2026-12-21-rust-engineer-block7-fixes-results/`) |
+| [2026-12-21-rust-engineer-block020-vactions-remaining.md](2026-12-21-rust-engineer-block020-vactions-remaining.md) | Block 0.2.0 remaining ADR-0028 items: virtual-button stops, L3 origin/popup follow, pointer `at`/`outside` geometry, class-token await |
 | [2026-12-21-rust-engineer-block8-fixes.md](2026-12-21-rust-engineer-block8-fixes.md) | Block 8 M15 review fixes (find key release, deep secret ancestry, elements rescan, review find index) |
 | [2026-12-21-rust-engineer-m15-s7.md](2026-12-21-rust-engineer-m15-s7.md) | M15 S-7: folded find index and find flow |
 | [2026-12-21-rust-engineer-m15-s9a.md](2026-12-21-rust-engineer-m15-s9a.md) | M15 S-9a: virtual selection, `CopyProjection` and clipboard queue |
@@ -156,6 +158,7 @@ tests. The final S-17 run did not commit its key.
 | [2026-12-21-wasm-engineer-r8-graph-fixes.md](2026-12-21-wasm-engineer-r8-graph-fixes.md) | R8 graph fixes (`StablePath` X-11 pre-order stream coverage, nameless `name_hash`) |
 | [2026-12-21-web-engineer-m15-s8.md](2026-12-21-web-engineer-m15-s8.md) | M15 S-8: elements list |
 | [2026-12-21-web-engineer-m21-s12.md](2026-12-21-web-engineer-m21-s12.md) | M21 S-12: document review and document object navigation |
+| [2026-12-21-web-engineer-x10-private-and-browser-fixes.md](2026-12-21-web-engineer-x10-private-and-browser-fixes.md) | X-10 private/incognito browser window detection and browser R4/S-17/R10 residual closure |
 | [addon-platform-architecture.md](addon-platform-architecture.md) | Add-on platform architecture: gap analysis and design |
 | [addon-platform-math.md](addon-platform-math.md) | Add-on platform math: composition, latency budgets, versioning, store |
 | [addon-platform-security.md](addon-platform-security.md) | Add-on platform: security and stability review |
