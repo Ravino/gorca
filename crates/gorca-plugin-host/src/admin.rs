@@ -1163,26 +1163,33 @@ fn path_arg(p: &Path) -> String {
     }
 }
 
+/// An existing directory of the output tree must be a real directory, never a symlink (a
+/// symlink below `--out` could redirect the SDK files outside the author's directory).
+fn ensure_real_dir(path: &Path) -> R {
+    match fs::symlink_metadata(path) {
+        Ok(m) if m.is_dir() && !m.file_type().is_symlink() => Ok(()),
+        Ok(_) => Err(format!(
+            "{} is not a directory (symlinks are refused)",
+            path.display()
+        )),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => mkdir_mode(path, 0o755),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
 fn write_tree(base: &Path, files: &[(String, Vec<u8>)], overwrite: bool) -> R {
     for (rel, bytes) in files {
         if rel.starts_with('/') || rel.split('/').any(|c| c == ".." || c.is_empty()) {
             return Err(format!("refused unsafe path `{rel}`"));
         }
         let p = base.join(rel);
-        if let Some(d) = p.parent() {
-            let mut cur = base.to_path_buf();
-            for part in rel
-                .split('/')
-                .take(rel.split('/').count().saturating_sub(1))
-            {
-                cur = cur.join(part);
-                if !cur.exists() {
-                    mkdir_mode(&cur, 0o755)?;
-                }
-            }
-            if !d.exists() {
-                mkdir_mode(d, 0o755)?;
-            }
+        let mut cur = base.to_path_buf();
+        for part in rel
+            .split('/')
+            .take(rel.split('/').count().saturating_sub(1))
+        {
+            cur = cur.join(part);
+            ensure_real_dir(&cur)?;
         }
         if overwrite {
             fs::OpenOptions::new()
@@ -1206,11 +1213,23 @@ fn write_tree(base: &Path, files: &[(String, Vec<u8>)], overwrite: bool) -> R {
 
 fn sdk_cmd(out_dir: &Path, out: &mut dyn Write) -> R {
     let files = crate::sdk::sdk_files();
-    fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o755)
-        .create(out_dir)
-        .map_err(|e| format!("{}: {e}", out_dir.display()))?;
+    match fs::symlink_metadata(out_dir) {
+        Ok(m) if m.is_dir() && !m.file_type().is_symlink() => {}
+        Ok(_) => {
+            return Err(format!(
+                "{} is not a directory (symlinks are refused)",
+                out_dir.display()
+            ));
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o755)
+                .create(out_dir)
+                .map_err(|e| format!("{}: {e}", out_dir.display()))?;
+        }
+        Err(e) => return Err(format!("{}: {e}", out_dir.display())),
+    }
     write_tree(out_dir, &files, true)?;
     let mut t = format!(
         "wrote the gorca plugin SDK (gorca:ext@{} WIT, codes.rs, manifest schema; MIT OR Apache-2.0) to {}\n",

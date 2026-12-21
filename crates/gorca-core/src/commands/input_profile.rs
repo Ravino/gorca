@@ -152,6 +152,7 @@ pub fn precedence(f: PrecedenceFacts) -> PrecedenceDecision {
 
 /// What the focused input profile is keyed by (UP-1) and what the toggle needs.
 #[derive(Clone, Debug)]
+#[allow(clippy::struct_excessive_bools)] // independent focus/identity facts of the scope
 pub(crate) struct ScopeInfo {
     /// The focused web document, when the focus is in one.
     pub doc: Option<DocId>,
@@ -168,6 +169,11 @@ pub(crate) struct ScopeInfo {
     /// The application identity as a plugin scope sees it, and whether it is verified.
     pub plugin_app: Arc<str>,
     pub plugin_verified: bool,
+    /// Verified identity evidence, same-uid and terminal-node facts of the peer (ADR-0031
+    /// §2.11.3): the same inputs the daemon's scope classifier uses for third-party app plugins.
+    pub plugin_evidence: gorca_model::IdentityEvidence,
+    pub plugin_same_uid: bool,
+    pub plugin_has_terminal: bool,
     /// The focus is in a web document (the App profile then covers all its pages).
     pub in_document: bool,
 }
@@ -292,6 +298,9 @@ impl Reader {
             app_display,
             plugin_app,
             plugin_verified,
+            plugin_evidence: self.dir.app_evidence(app),
+            plugin_same_uid: self.dir.app_same_uid(app),
+            plugin_has_terminal: self.dir.app_has_terminal(app),
             in_document: web_doc.is_some(),
         })
     }
@@ -840,9 +849,9 @@ impl Reader {
             verified: info.plugin_verified,
             doc: site,
             generation: 0,
-            evidence: gorca_model::IdentityEvidence::Unknown,
-            same_uid: false,
-            has_terminal: false,
+            evidence: info.plugin_evidence.clone(),
+            same_uid: info.plugin_same_uid,
+            has_terminal: info.plugin_has_terminal,
         };
         service.declares_pass(&scope)
     }

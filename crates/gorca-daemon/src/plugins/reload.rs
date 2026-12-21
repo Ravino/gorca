@@ -12,8 +12,6 @@
 //!   record;
 //! * an unusable trust file stops every third-party package (TR-2).
 
-use std::sync::atomic::AtomicU64;
-
 use gorca_plugin_host::local::Found;
 use gorca_plugin_host::package::PackageError;
 use gorca_plugin_host::package::digest_dir;
@@ -271,7 +269,7 @@ impl PluginRuntime {
             stop: Arc::new(AtomicBool::new(false)),
             masked_at: Mutex::new(Vec::new()),
             quarantined: AtomicBool::new(false),
-            activations: AtomicU64::new(0),
+            activations: Arc::clone(&self.activations),
         }))
     }
 

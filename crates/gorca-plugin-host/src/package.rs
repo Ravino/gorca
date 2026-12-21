@@ -2558,9 +2558,15 @@ fn validate(
     check_reason_text(&manifest, &catalogs)?;
     if tier.is_third_party() {
         check_third_party(&manifest)?;
-        if matches!(manifest.world, World::AppModule)
-            && let Some(scopes) = scopes
-        {
+        if matches!(manifest.world, World::AppModule) {
+            // MV-9 fails closed when the system-scopes data is unavailable: an application
+            // add-on is never accepted without the system identity check (ADR-0031 SY-3).
+            let Some(scopes) = scopes else {
+                return Err(rule(
+                    "MV-9",
+                    "the system-scopes package is unavailable; an application add-on cannot be checked",
+                ));
+            };
             check_mv9(&manifest, scopes)?;
         }
     }

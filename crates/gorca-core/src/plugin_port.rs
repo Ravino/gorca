@@ -543,6 +543,9 @@ pub trait ScopeRunner: Send {
     /// The runner may use it to leave room for that cost inside the next wait (the writer's
     /// delay is bounded by `D` only if what follows the wait fits). Default: ignore.
     fn turn_done(&mut self, _admit_ns: u64, _replies: u32) {}
+    /// Stop every third-party plugin in this scope: a terminal node was seen (AP-3, fail
+    /// closed). Cancel or ignore their in-flight work. First-party plugins are unaffected.
+    fn cancel_third_parties(&mut self) {}
 }
 
 /// The daemon's plugin runtime as the writers see it.
@@ -720,6 +723,8 @@ pub struct BridgeStats {
     pub secret_dropped: u64,
     /// Facts of a third party dropped because their node is behind a frame boundary (SC-3).
     pub opaque_dropped: u64,
+    /// Replies or facts of a third party dropped because the scope holds a terminal node (AP-3).
+    pub terminal_dropped: u64,
     /// Role facts refused because they would turn an interactive node (link, button, field...)
     /// into a role that is not operable (ADR-0022 section 8.7: activation and focus mode rest on
     /// the node's native capabilities).
@@ -933,6 +938,13 @@ impl PluginBridge {
             .map(|m| m.tier != PluginTier::FirstParty)
             .collect();
         let app_has_terminal = scope.has_terminal && !scope.doc;
+        let runner = {
+            let mut r = runner;
+            if app_has_terminal {
+                r.cancel_third_parties();
+            }
+            r
+        };
         Self {
             runner,
             gov,
@@ -1173,7 +1185,7 @@ impl PluginBridge {
                     continue;
                 }
                 let third = self.third_party.get(p).copied().unwrap_or(true);
-                if third && self.opaque.contains(&node) {
+                if third && (self.opaque.contains(&node) || self.app_has_terminal) {
                     continue;
                 }
                 let Some(decl) = self.vact_decls.get(p).and_then(|v| v.get(di)).cloned() else {
@@ -1193,7 +1205,7 @@ impl PluginBridge {
                     continue;
                 }
                 let third = self.third_party.get(p).copied().unwrap_or(true);
-                if third && self.opaque.contains(&node) {
+                if third && (self.opaque.contains(&node) || self.app_has_terminal) {
                     continue;
                 }
                 for mut a in claim.actions {
@@ -1561,7 +1573,8 @@ impl PluginBridge {
                 if self.masked.get(p).copied().unwrap_or(true) {
                     continue;
                 }
-                if self.third_party.get(p).copied().unwrap_or(true) && self.opaque.contains(&parent)
+                if self.third_party.get(p).copied().unwrap_or(true)
+                    && (self.opaque.contains(&parent) || self.app_has_terminal)
                 {
                     continue;
                 }
@@ -1586,7 +1599,8 @@ impl PluginBridge {
                 if self.masked.get(p).copied().unwrap_or(true) {
                     continue;
                 }
-                if self.third_party.get(p).copied().unwrap_or(true) && self.opaque.contains(&parent)
+                if self.third_party.get(p).copied().unwrap_or(true)
+                    && (self.opaque.contains(&parent) || self.app_has_terminal)
                 {
                     continue;
                 }
@@ -1838,7 +1852,10 @@ impl PluginBridge {
         if self.inputs.iter().all(Vec::is_empty) {
             return None;
         }
-        let live = |p: usize| !self.masked.get(p).copied().unwrap_or(true);
+        let live = |p: usize| {
+            !(self.masked.get(p).copied().unwrap_or(true)
+                || self.app_has_terminal && self.third_party.get(p).copied().unwrap_or(true))
+        };
         let by_watch = self
             .in_watched
             .get(&node)
@@ -1875,8 +1892,8 @@ impl PluginBridge {
             return Vec::new();
         }
         let mut m = self.runner.input_watches(row);
-        if self.opaque.contains(&node) {
-            m.retain(|(p, _)| !self.third_party.get(*p).copied().unwrap_or(true));
+        if self.opaque.contains(&node) || self.app_has_terminal {
+            m.retain(|(p, _)| !self.is_third(*p));
         }
         m
     }
@@ -2074,10 +2091,11 @@ impl PluginBridge {
         } else {
             self.runner.vgroup_matches(&row)
         };
-        if self.opaque.contains(&node) || self.app_has_terminal {
-            matches.retain(|(p, _)| !self.third_party.get(*p).copied().unwrap_or(true));
-            vmatches.retain(|(p, _)| !self.third_party.get(*p).copied().unwrap_or(true));
-            gmatches.retain(|(p, _)| !self.third_party.get(*p).copied().unwrap_or(true));
+        let hide_third = self.opaque.contains(&node) || self.app_has_terminal;
+        if hide_third {
+            matches.retain(|(p, _)| !self.is_third(*p));
+            vmatches.retain(|(p, _)| !self.is_third(*p));
+            gmatches.retain(|(p, _)| !self.is_third(*p));
         }
         self.rows[ix(node)] = Some(row);
         self.touch_with(node, !text_only);
@@ -2206,22 +2224,33 @@ impl PluginBridge {
             if row.secret {
                 continue;
             }
-            let matches = self.runner.watches(&row);
-            if matches.is_empty() {
-                continue;
+            let mut matches = self.runner.watches(&row);
+            let mut vm = self.runner.vaction_matches(&row);
+            let mut gm = self.runner.vgroup_matches(&row);
+            if self.app_has_terminal {
+                matches.retain(|(p, _)| !self.is_third(*p));
+                vm.retain(|(p, _)| !self.is_third(*p));
+                gm.retain(|(p, _)| !self.is_third(*p));
             }
-            self.watched.insert(n, matches.clone());
-            let vm = self.runner.vaction_matches(&row);
+            if matches.is_empty() {
+                self.watched.remove(&n);
+            } else {
+                self.watched.insert(n, matches.clone());
+            }
             if vm.is_empty() {
                 self.vact_matches.remove(&n);
             } else {
                 self.vact_matches.insert(n, vm);
             }
-            let gm = self.runner.vgroup_matches(&row);
             if gm.is_empty() {
                 self.vgroup_matches.remove(&n);
             } else {
                 self.vgroup_matches.insert(n, gm);
+            }
+            if matches.is_empty() {
+                self.refresh_vacts(n);
+                self.refresh_policy(n);
+                continue;
             }
             if self.guest_groups.contains_key(&n) || self.vgroup_matches.contains_key(&n) {
                 self.note_structure_dirty(n);
@@ -2342,12 +2371,36 @@ impl PluginBridge {
         for w in self.watched.values_mut() {
             w.retain(|(p, _)| !is_third(*p));
         }
+        self.watched.retain(|_, w| !w.is_empty());
         for m in self.vact_matches.values_mut() {
             m.retain(|(p, _)| !is_third(*p));
         }
+        self.vact_matches.retain(|_, m| !m.is_empty());
         for m in self.vgroup_matches.values_mut() {
             m.retain(|(p, _)| !is_third(*p));
         }
+        self.vgroup_matches.retain(|_, m| !m.is_empty());
+        for m in self.guest_vacts.values_mut() {
+            m.retain(|p, _| !is_third(*p));
+        }
+        self.guest_vacts.retain(|_, m| !m.is_empty());
+        for m in self.guest_groups.values_mut() {
+            m.retain(|p, _| !is_third(*p));
+        }
+        self.guest_groups.retain(|_, m| !m.is_empty());
+        let mut ext_dirty: Vec<u32> = Vec::new();
+        for (node, m) in &mut self.extent_claims {
+            let before = m.len();
+            m.retain(|p, _| !is_third(*p));
+            if m.len() != before {
+                ext_dirty.push(*node);
+            }
+        }
+        self.extent_claims.retain(|_, m| !m.is_empty());
+        for n in ext_dirty {
+            self.refresh_extent(n);
+        }
+        self.runner.cancel_third_parties();
     }
 
     /// The node left the engine.
@@ -2381,7 +2434,20 @@ impl PluginBridge {
         self.inflight.retain(|(_, t), _| *t != node);
     }
 
+    /// A plugin is a third party as the bridge sees it (unknown tiers fail closed).
+    fn is_third(&self, plugin: usize) -> bool {
+        self.third_party.get(plugin).copied().unwrap_or(true)
+    }
+
+    /// A third party may see and touch `node` only inside the scope and off a terminal scope.
+    fn third_sees(&self, plugin: usize, node: u32) -> bool {
+        !self.is_third(plugin) || (!self.app_has_terminal && !self.opaque.contains(&node))
+    }
+
     fn mark_dirty(&mut self, plugin: usize, node: u32, watch: u16, c: u8) {
+        if !self.third_sees(plugin, node) {
+            return;
+        }
         let Some(p) = self.pending.get_mut(plugin) else {
             return;
         };
@@ -2550,6 +2616,14 @@ impl PluginBridge {
     }
 
     fn jobs_for(&mut self, per_plugin: Vec<Vec<Dirty>>, tree: &dyn Tree) -> Vec<Job> {
+        let per_plugin: Vec<Vec<Dirty>> = per_plugin
+            .into_iter()
+            .enumerate()
+            .map(|(p, mut v)| {
+                v.retain(|d| self.third_sees(p, d.node));
+                v
+            })
+            .collect();
         let targets: Vec<u32> = per_plugin
             .iter()
             .flat_map(|v| v.iter().map(|d| d.node))
@@ -2609,7 +2683,10 @@ impl PluginBridge {
                 continue;
             };
             for (p, watch) in w {
-                if self.masked.get(p).copied().unwrap_or(true) || self.live.contains_key(&(p, n)) {
+                if self.masked.get(p).copied().unwrap_or(true)
+                    || self.live.contains_key(&(p, n))
+                    || !self.third_sees(p, n)
+                {
                     continue;
                 }
                 // Already asked about this very view: its reply will do.
@@ -2675,7 +2752,9 @@ impl PluginBridge {
                 let Some((node, (watch, c))) = pend.pop_first() else {
                     break;
                 };
-                if self.live.contains_key(&(p, node)) {
+                let third = self.third_party.get(p).copied().unwrap_or(true);
+                let sees = !third || (!self.app_has_terminal && !self.opaque.contains(&node));
+                if self.live.contains_key(&(p, node)) || !sees {
                     continue;
                 }
                 per[p].push(Dirty {
@@ -2734,6 +2813,10 @@ impl PluginBridge {
             if self.inflight.get(&(r.plugin, *tgt)) == Some(&r.t) {
                 self.inflight.remove(&(r.plugin, *tgt));
             }
+        }
+        if self.app_has_terminal && self.is_third(r.plugin) {
+            self.stats.terminal_dropped += 1;
+            return;
         }
         match r.body {
             ReplyBody::Masked => {
@@ -2869,6 +2952,37 @@ impl PluginBridge {
         if self.masked.get(plugin).copied().unwrap_or(true) {
             return;
         }
+        let is_third = self.is_third(plugin);
+        if is_third && self.app_has_terminal {
+            self.stats.terminal_dropped += 1;
+            return;
+        }
+        // A third party's reply is admitted only for targets it still watches and may see: one
+        // that left the watch set (secret, removed, opaque, terminal) is dropped. First-party
+        // replies keep their existing target rules (they may target unwatched nodes).
+        let targets: Vec<u32> = if is_third {
+            targets
+                .iter()
+                .copied()
+                .filter(|tgt| {
+                    self.third_sees(plugin, *tgt)
+                        && self
+                            .watched
+                            .get(tgt)
+                            .is_some_and(|w| w.iter().any(|(p, _)| *p == plugin))
+                })
+                .collect()
+        } else {
+            targets.to_vec()
+        };
+        if is_third && targets.is_empty() {
+            self.stats.stale_dropped += 1;
+            return;
+        }
+        let targets = targets.as_slice();
+        if is_third {
+            reads.retain(|r| !self.opaque.contains(r));
+        }
         // PF-7: stale iff a node the call read changed after the snapshot turn (the targets are
         // part of R). Zero false accepts; false rejects only by over-approximation.
         for tgt in targets {
@@ -2928,9 +3042,7 @@ impl PluginBridge {
                     self.stats.secret_dropped += 1;
                     continue;
                 }
-                if self.opaque.contains(&e.node)
-                    && self.third_party.get(plugin).copied().unwrap_or(true)
-                {
+                if self.opaque.contains(&e.node) && is_third {
                     self.stats.opaque_dropped += 1;
                     continue;
                 }
@@ -3051,7 +3163,7 @@ impl PluginBridge {
         // dropped the previous tokens (and with them their old claims), and recorded on the
         // owning token so invalidation or a mask retracts them like facts. The same ownership
         // filter as facts applies: a reply claims a list it targeted or read.
-        let third = self.third_party.get(plugin).copied().unwrap_or(true);
+        let third = is_third;
         for ex in extents {
             let Some(owner_target) = targets
                 .iter()

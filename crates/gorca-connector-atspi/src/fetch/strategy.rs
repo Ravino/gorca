@@ -20,7 +20,9 @@ use super::{
     CallCx, Caller, MAX_ANCESTRY_DEPTH, MAX_CHILD_RANGE, MAX_SUBTREE_NODES, RawBatch, Resolved,
     backend_error, label_may_be_read, wants_entry_text,
 };
-use crate::decode::{MAX_TEXT_BYTES, RawNode, RawValue, clip, clip_child_count};
+use crate::decode::{
+    MAX_ATTR_VALUE_BYTES, MAX_TEXT_BYTES, RawNode, RawValue, clip, clip_child_count,
+};
 use gorca_connector_api::BackendError;
 
 const NULL_PATH: &str = "/org/a11y/atspi/null";
@@ -90,15 +92,20 @@ async fn fetch_node(
     let (required_done, required_rx) = tokio::sync::oneshot::channel::<()>();
     let attrs_fut = async {
         if !want.contains(PropMask::ATTRS) {
-            return Ok(None);
+            return (None, None);
         }
         let grace = async {
             let _ = required_rx.await;
             tokio::time::sleep(ATTRS_GRACE).await;
         };
         tokio::select! {
-            r = c.attributes_of(path, dl) => r.map(Some),
-            () = grace => Ok(None),
+            (attrs, accessible_id) = async {
+                tokio::join!(
+                    async { c.attributes_of(path, dl).await.ok() },
+                    async { c.accessible_id_of(path, dl).await.ok().flatten() }
+                )
+            } => (attrs, accessible_id),
+            () = grace => (None, None),
         }
     };
     let required_fut = async {
@@ -114,7 +121,7 @@ async fn fetch_node(
         r
     };
     // Boxed: unboxed, the seven calls and the select make `fetch_node` a 20 KB future.
-    let ((role, state, name, desc, parent, count), attrs) =
+    let ((role, state, name, desc, parent, count), (attrs, accessible_id)) =
         tokio::join!(Box::pin(required_fut), Box::pin(attrs_fut));
     // Role and state are required; a failed name only costs the name.
     let role = role.map_err(|e| backend_error(&e))?;
@@ -137,12 +144,14 @@ async fn fetch_node(
         have |= PropMask::DESCRIPTION;
     }
     // A failed or timed-out call leaves the node poorer (no `ATTRS` in `have`): it is asked again.
-    if let Ok(Some(pairs)) = attrs {
+    if let Some(pairs) = attrs {
         raw.attrs = crate::decode::keep_attrs(pairs.iter().map(|(k, v)| (k.as_str(), v.as_str())));
         raw.sem_attrs =
             crate::decode::keep_sem_attrs(pairs.iter().map(|(k, v)| (k.as_str(), v.as_str())));
         have |= PropMask::ATTRS;
     }
+    // The AccessibleId property (AP-8) keeps its id even when GetAttributes failed.
+    raw.accessible_id = accessible_id.map(|s| clip(&s, MAX_ATTR_VALUE_BYTES).to_owned());
     let mut parent_ref = None;
     if let Some(p) = known_parent {
         raw.parent = Some(p);

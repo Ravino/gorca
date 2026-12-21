@@ -1,6 +1,70 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The startup residency share (ADR-0031 RS-1, ADR-0026 §2.4.8.7): which plugins may be
 //! instantiated at startup within the 32 MiB / 50 ms budget.
+//!
+//! The planner is a diagnostics/planning view: per-scope actors are created on demand and the
+//! daemon does not yet adopt residents at startup.
+
+use std::time::{Duration, Instant};
+
+/// Half-life of the RS-1 activation count: recent scopes weigh more than a package used last
+/// week, while a repeatedly used package stays resident.
+pub const ACTIVATION_HALF_LIFE: Duration = Duration::from_hours(24);
+
+/// Saturation cap of the activation count (a package opened in every window still has a finite
+/// score; the tie-break is the id).
+pub const ACTIVATION_CAP: u64 = 1024;
+
+/// A decayed activation counter of one package (RS-1): one note per opened scope, halving
+/// every [`ACTIVATION_HALF_LIFE`].
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ActivationCounter {
+    count: f64,
+    at: Option<Instant>,
+}
+
+impl ActivationCounter {
+    /// Record one activation at `now`, after decaying the earlier count to `now`.
+    pub fn note(&mut self, now: Instant) {
+        self.decay(now);
+        self.count = (self.count + 1.0).min(f64_from(ACTIVATION_CAP));
+        self.at = Some(now);
+    }
+
+    /// The decayed count at `now`, rounded to the nearest integer (`0`: never or long ago).
+    #[must_use]
+    pub fn decayed(&self, now: Instant) -> u64 {
+        let c = self.decayed_f(now);
+        if c < 0.5 {
+            0
+        } else {
+            // Bounded by ACTIVATION_CAP and non-negative.
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let n = c.round() as u64;
+            n.min(ACTIVATION_CAP)
+        }
+    }
+
+    fn decayed_f(&self, now: Instant) -> f64 {
+        let Some(at) = self.at else {
+            return 0.0;
+        };
+        let elapsed = now.saturating_duration_since(at).as_secs_f64();
+        let half = ACTIVATION_HALF_LIFE.as_secs_f64();
+        self.count * 0.5_f64.powf(elapsed / half)
+    }
+
+    fn decay(&mut self, now: Instant) {
+        self.count = self.decayed_f(now);
+        self.at = Some(now);
+    }
+}
+
+fn f64_from(n: u64) -> f64 {
+    #[allow(clippy::cast_precision_loss)]
+    let v = n as f64;
+    v
+}
 
 /// Startup residency memory budget (32 MiB, ADR-0026 TBD-W8).
 pub const STARTUP_BUDGET_BYTES: u64 = 32 << 20;
@@ -154,5 +218,30 @@ mod tests {
             plan_residents(&tie).resident,
             vec!["example.a", "example.b"]
         );
+    }
+
+    #[test]
+    fn rs1_activation_counter_decays_caps_and_orders() {
+        let base = Instant::now();
+        let mut c = ActivationCounter::default();
+        assert_eq!(c.decayed(base), 0);
+        for _ in 0..2000 {
+            c.note(base);
+        }
+        assert_eq!(c.decayed(base), ACTIVATION_CAP, "saturation cap");
+        let mut a = ActivationCounter::default();
+        a.note(base);
+        a.note(base);
+        assert_eq!(a.decayed(base), 2);
+        assert_eq!(a.decayed(base + ACTIVATION_HALF_LIFE), 1);
+        assert_eq!(a.decayed(base + ACTIVATION_HALF_LIFE * 3), 0);
+        // A new note decays first: one old activation is 0.5 after a half-life, plus one.
+        let mut b = ActivationCounter::default();
+        b.note(base);
+        let later = base + ACTIVATION_HALF_LIFE;
+        b.note(later);
+        assert_eq!(b.decayed(later), 2);
+        // Time never goes backwards for a monotonic counter.
+        assert_eq!(b.decayed(base), 2);
     }
 }

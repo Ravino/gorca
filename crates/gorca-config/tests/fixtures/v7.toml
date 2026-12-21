@@ -1,4 +1,4 @@
-# a schema 6 file with the sensitive-app deny list and comments
+# a schema 7 file with the sensitive-app deny list and comments
 schema = 7
 
 [security]

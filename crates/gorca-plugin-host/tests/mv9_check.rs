@@ -86,6 +86,33 @@ fn run_cmd(cmd: &Cmd, env: &Env, input: &str) -> (bool, String) {
     (ok, String::from_utf8_lossy(&out).into_owned())
 }
 
+/// S1 / MV-9 fail-closed: without the `gorca.system-scopes` package an application add-on is
+/// refused at `check` and at `trust`, never passed on a green check.
+#[test]
+fn mv9_missing_system_scopes_refuse_an_app_package() {
+    let tmp = tempfile::tempdir().unwrap();
+    let e = env(tmp.path());
+    let dir = app_package(&e.user_dir, "\"gedit\"");
+    let (ok, text) = run_cmd(&Cmd::Check(dir.display().to_string()), &e, "");
+    assert!(!ok, "check passed without system scopes: {text}");
+    assert!(text.contains("MV-9"), "{text}");
+    let digest = gorca_plugin_host::package::digest_dir(&dir)
+        .unwrap()
+        .to_hex();
+    let (ok, text) = run_cmd(
+        &Cmd::Trust {
+            id: "example.app".into(),
+            digest: Some(digest),
+            yes: true,
+            consent: vec![],
+        },
+        &e,
+        "",
+    );
+    assert!(!ok, "trust passed without system scopes: {text}");
+    assert!(text.contains("MV-9"), "{text}");
+}
+
 #[test]
 fn g20_a_system_identity_or_interpreter_is_refused_at_check_and_trust() {
     let tmp = tempfile::tempdir().unwrap();

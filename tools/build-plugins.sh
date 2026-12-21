@@ -44,7 +44,8 @@ for n in "${names[@]}"; do
     if [ -f "$src/scopes.toml" ]; then cp "$src/scopes.toml" "$dist/$id/scopes.toml"; fi
   fi
   # The message catalogs of the plugin's facts (pinned with the rest of the package).
-  if [ -d "$src/i18n" ]; then rm -rf "$dist/$id/i18n"; cp -r "$src/i18n" "$dist/$id/i18n"; fi
+  rm -rf "$dist/$id/i18n"
+  if [ -d "$src/i18n" ]; then cp -r "$src/i18n" "$dist/$id/i18n"; fi
   # The package is installed root-owned and read by the user's daemon: every directory and file
   # must be world-readable (an i18n directory left at 0750 silenced every message of the plugin).
   chmod -R u+rwX,go+rX,go-w "$dist/$id"

@@ -102,6 +102,10 @@ string changes the digest and requires a re-trust (the review shows a diff).
   matching `[[watch]]` id and cause) and asserts or retracts facts. It reads the **observed**
   rows only (`model::name`, `model::text`, `model::attr`, ...): a plugin never sees another
   plugin's facts. Its result must be a function of those rows and its static manifest data.
+  Application rows are native content: their text lives in `model::name` (and attributes such as
+  `accessible-id` in `model::attr`), and `model::text` / row text is empty there. Document rows
+  carry `model::text` as well. A text-only change on a row never triggers a third-party derive
+  (AP-2), so an application plugin is re-derived when a row's name, role or attributes change.
 * `commands` and `reactor`: reader-lane commands and replies/timers.
 * `warmup`: required; leave `warm` empty unless you want to warm caches. It carries no data,
   and every import behaves as if there were no permission.
@@ -132,9 +136,9 @@ Message facts reference a key of the plugin's `i18n/<lang>.msg` catalogs
 * The **host enforces the scope.** A site plugin receives rows only from documents whose
   top-level origin matches its manifest, and only for the document generation it matched.
   Nested frames are opaque to third parties. An application plugin sees only the application
-  process it matched; embedded web documents are opaque; system scopes (the desktop Shell,
-  authentication prompters, consent dialogs, gorca itself) are never available to a third
-  party.
+  process it matched; embedded web documents (`DocumentWeb` / `Iframe` subtrees) are opaque;
+  system scopes (the desktop Shell, authentication prompters, consent dialogs, gorca itself) and
+  any scope containing a terminal node are never available to a third party.
 * **No unsolicited speech.** A plugin contributes facts; it does not choose words for the
   user. `diagnostics` logs and the host logs never contain page URLs, hosts, node text or
   fact values for third-party plugins.
@@ -144,10 +148,10 @@ Message facts reference a key of the plugin's `i18n/<lang>.msg` catalogs
 
 ## 5. Development loop
 
-* `gorca --ext-dev DIR` loads a package from `DIR` as `dev.<id>` for this session only and
-  reloads on change; it is the inner loop and needs no trust record.
-* `gorca plugin build --install --trust` is the outer loop: it exercises the real package
-  layout, digest and trust review.
+* `gorca plugin build --install --trust` is the loop: it exercises the real package layout,
+  digest and trust review. To keep your real trust record untouched while iterating, point the
+  XDG directories at temporary ones:
+  `XDG_DATA_HOME=$(mktemp -d) XDG_CONFIG_HOME=$(mktemp -d) gorca plugin build --install --trust`.
 * `gorca plugin check DIR` validates the package and reports the component's imported ABI
   against the running binary. Before 1.0 there is no compatibility path between minor
   versions: a plugin built against an older `gorca:ext` is incompatible until rebuilt, which

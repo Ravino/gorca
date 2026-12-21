@@ -139,6 +139,12 @@ fn fetch_asks_for_attributes_only_when_wanted() {
             .unwrap();
         assert!(raw.have.contains(PropMask::ATTRS));
         assert!(raw.attrs.is_empty(), "`id` is dropped: {:?}", raw.attrs);
+        // AP-8 / M3: the AT-SPI AccessibleId property is read as the row's dom_id.
+        assert_eq!(raw.accessible_id.as_deref(), Some("fake-5"));
+        assert_eq!(
+            crate::decode::source_record(&raw).dom_id.as_deref(),
+            Some("fake-5")
+        );
         let raw = strategy::fetch(&r.cx, &n, PropMask::PRESENT, dl())
             .await
             .unwrap();

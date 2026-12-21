@@ -375,7 +375,10 @@ Local packages map onto ADR-0026 tiers without a new tier:
 - **RS-1 Residency share.** Third-party residency draws from the startup budget (32 MiB, 50 ms) **after** every
   first-party resident plugin, ordered by decayed activation count (a package never activated is never resident),
   then id. Beyond the budget a trusted `interactive` package is on-demand. Hundreds of trusted packages therefore
-  cost startup nothing beyond manifest reads (LS-2).
+  cost startup nothing beyond manifest reads (LS-2). As implemented (2026-12-21): the count is noted once per
+  opened scope (after the T3 cap of 8 and a successful actor start), decays with a 24 h half-life, saturates at
+  1024 and is kept per id across entry reloads; the planner remains a diagnostics view until startup adoption is
+  wired (per-scope actors stay on demand).
 - **SY-1 System scopes for site plugins.** No third-party code ever matches, reads, targets, binds or speaks in
   SS-1..SS-5 (§2.11.3). Site plugins (12b) need **no** `system-scopes` package, because:
   a document scope of a verified browser is never SS-1, SS-2, SS-4 or SS-5 (those are Shell, prompter, consent, gorca and terminal
@@ -475,9 +478,9 @@ node with role `terminal` classifies `Unknown` for T3 (fail closed), so 12g neve
 | 12b | Done | Trust store, `LocalState`, hot reload (inotify), host-side origin generation binding, fail-closed opaque frames (SC-3 fail-closed variant), fresh instance per call; types for both scope kinds |
 | 12c | Done | `gorca plugin` CLI (list, info, install, trust, untrust, enable, disable, remove, check, digest) |
 | 12d | Done | SDK, `new`, `build`, developer guide, fixture plugin outside the workspace |
-| 12e | Done | `report.addon_*` notices, RS-1 residency share/plan, `CacheDirectory=gorca` |
+| 12e | Done (planner diagnostics-only) | `report.addon_*` notices, RS-1 decayed activation ledger and residency plan, `CacheDirectory=gorca`; startup adoption still on demand |
 | 12f | Done | `world = "data"` for T2, `gorca.system-scopes` package, core `sysscope` mechanism SS-0..SS-4 |
-| 12g | Done (limits noted) | Identity evidence, application scopes AS-1..AS-5, `Boundary::{Peer, Document}`, AP-1..AP-8; helper canonical path/desktop wire and per-peer boundary enforcement pass-through noted in the block report |
+| 12g | Done (review fixes 2026-12-21; limits noted) | Identity evidence, application scopes AS-1..AS-5, `Boundary::Document` (app-actor opaque document subtrees) and `Boundary::Peer` (connector foreign-ref cut), AP-1..AP-8, G-21..G-25 synthetic/property tests; limits: helper canonical path/desktop wire, desktop attestation not wired to the interpreters list, flatpak live V-1 probe ignored, G-25 keypress latency not measured, startup adoption not wired |
 | 12h | Deferred | SS-5 credential entry in terminals; the owner parked terminal password handling on 2026-10-27 and third-party plugins stay off terminal apps until a new design (`docs/design-compare/terminal-secrets/`) |
 
 **Gates (CI, no network, temp `XDG_DATA_HOME`/`XDG_CONFIG_HOME`/`XDG_CACHE_HOME` per test):** the fixture is a
@@ -537,7 +540,7 @@ outside the sandbox. r2 names the evidence classes and what each may be used for
 | `Exe` | `/proc/<pid>/exe` canonical, live, under `/usr` or `/opt`, every component root-owned and not writable by others, same device and inode in gorca's mount namespace, process in gorca's mount namespace (unchanged) | executable file name, and its canonical path | yes, **unless the file name is on the `interpreters` list** (§2.11.4): `python3`, `gjs-console`, `perl`, `node`, `java`, ... host many applications and identify none |
 | `Snap` | AppArmor label `snap.<name>.<app> (enforce)` + inode check (unchanged) | `snap:<name>` | yes |
 | `Flatpak` | `.flatpak-info` through `/proc/<pid>/root` agrees with the systemd scope `app-flatpak-<id>-<n>.scope` (unchanged), and `<id>` is an installed flatpak application (system `/var/lib/flatpak/app/<id>` or user `~/.local/share/flatpak/app/<id>`) | `flatpak:<id>` | **yes (r2, QL-10)** |
-| `Desktop` (new) | for an `Exe` on the `interpreters` list: the process's systemd scope is `app-<launcher>-<desktop id>-<n>.scope` (`app-gnome-...` when the Shell launched it), `<desktop id>.desktop` exists in a **root-owned** `$XDG_DATA_DIRS/applications` (never `~/.local/share`), its `Exec=` program resolves to a root-owned file under `/usr` or `/opt`, and that file appears in the process's argument vector | `desktop:<desktop id>` | **yes (r2, QL-11)** |
+| `Desktop` (new) | for an `Exe` on the `interpreters` list: the process's systemd scope is `app-<launcher>-<desktop id>-<n>.scope` (`app-gnome-...` when the Shell launched it), `<desktop id>.desktop` exists in a **root-owned** `$XDG_DATA_DIRS/applications` (never `~/.local/share`), its `Exec=` program resolves to a root-owned file under `/usr` or `/opt`, and the parsed `Exec=` pattern (quoted arguments and field codes) matches the process's full argument vector with `argv[0]` being that program | `desktop:<desktop id>` | **yes (r2, QL-11)**; matcher hardened 2026-12-21, not yet wired into `verified_evidence` (the connector lacks the `interpreters` list) |
 | self-reported | AT-SPI application name, toolkit name and version, D-Bus name, Wayland `app_id`, `comm`, `cmdline` alone | — | **never**: display only |
 
 *Threat-model consequence (amends ADR-0026 §2.7 "Consequence").* ADR-0026 served sandboxed-unverified (flatpak)
@@ -694,7 +697,9 @@ signal around it.
 - **AP-2 Storms.** A T3 `derive` is never triggered by a text-change event alone (structure, name, state and
   attribute changes of watched nodes trigger it); text is read on demand within the ADR-0026 caps. Per-plugin queue
   ≤ 64, coalesced per node, background-class worker (§2.5). This keeps a terminal or log view at 10 k events/s from
-  reaching third-party code at that rate.
+  reaching third-party code at that rate. Application rows are native: their content lives in `name` and
+  attributes, row `text` is empty, so AP-2's text-only path covers document scopes and native name changes do
+  trigger a derive (as written above).
 - **AP-3 Focus-mode applications.** For KB-3, a node with role `terminal` counts as editable: no T3 binding is active
   while focus is on it. T3 commands remain reachable through the core's actions menu and command list (ADR-0028 L4),
   opened by core chords that work in focus mode.

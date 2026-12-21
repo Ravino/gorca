@@ -245,17 +245,34 @@ pub fn normalise(raw: &RawNode<'_>) -> SrcRecord {
         }
     }
 
+    // The neutral `id`/`accessible-id` attribute: the document source hands over every
+    // attribute it holds, `id` among them (the HTML id wins); an application node carries the
+    // AT-SPI `AccessibleId` as `accessible-id` (AP-8), even when other groups were not fetched.
+    let html_id = if have_attrs {
+        raw.attrs.iter().find(|(k, _)| *k == "id").map(|(_, v)| *v)
+    } else {
+        None
+    };
+    let accessible_id = raw
+        .attrs
+        .iter()
+        .find(|(k, _)| *k == "accessible-id")
+        .map(|(_, v)| *v);
+    let id = html_id.or(accessible_id);
+    if id.is_some() {
+        let mut cut = false;
+        rec.dom_id = arc_capped(id, &mut cut);
+        if cut {
+            notes.add(Notes::TRUNCATED);
+        }
+    }
     if have_attrs {
-        // The HTML `id` is not in `WANTED_ATTRS` (the app connector keeps only what the groups
-        // read); the document source hands over every attribute it holds, `id` among them.
-        let id = raw.attrs.iter().find(|(k, _)| *k == "id").map(|(_, v)| *v);
         let class = raw
             .attrs
             .iter()
             .find(|(k, _)| *k == "class")
             .map(|(_, v)| *v);
         let mut cut = false;
-        rec.dom_id = arc_capped(id, &mut cut);
         rec.class = arc_capped(class, &mut cut);
         rec.aria_role = arc_capped(a.xml_roles, &mut cut);
         if cut {
@@ -1129,6 +1146,23 @@ mod tests {
             Some(crate::attrs::PAGE_STRING_CAP)
         );
         assert!(r.notes.contains(Notes::TRUNCATED));
+    }
+
+    /// AP-8 / G-23: an application row's AT-SPI `AccessibleId` arrives as the neutral
+    /// `accessible-id` attribute; it sets `dom_id` even without ATTRS, and the document `id`
+    /// wins when both are present.
+    #[test]
+    fn accessible_id_is_kept_as_dom_id_and_html_id_wins() {
+        let a = [("accessible-id", "send")];
+        let r = normalise(&node(PropMask::ROLE | PropMask::NAME, 62, StateBits(0), &a));
+        assert_eq!(r.dom_id.as_deref(), Some("send"));
+        let both = [("id", "html-id"), ("accessible-id", "atspi-id")];
+        let r = normalise(&node(all(), 62, StateBits(0), &both));
+        assert_eq!(r.dom_id.as_deref(), Some("html-id"));
+        assert_eq!(
+            normalise(&node(all(), 62, StateBits(0), &[("accessible-id", "")])).dom_id,
+            None
+        );
     }
 
     #[test]

@@ -19,6 +19,7 @@ struct Shared {
     jobs: Vec<(bool, Job)>,
     replies: Vec<Reply>,
     waits: Vec<bool>,
+    cancel_calls: u32,
 }
 
 struct Fake {
@@ -116,6 +117,9 @@ impl ScopeRunner for Fake {
     }
     fn outstanding(&self) -> bool {
         false
+    }
+    fn cancel_third_parties(&mut self) {
+        self.sh.lock().unwrap().cancel_calls += 1;
     }
 }
 
@@ -2329,6 +2333,120 @@ fn ap2_a_text_only_change_does_not_trigger_a_third_party() {
     r.text = Some(Arc::from("b"));
     f.upsert(1, r);
     assert_eq!(f.pending_len(), 1);
+}
+
+/// AP-3 / 12g review M1: a reply for a job already in flight when a terminal node arrives is
+/// dropped: no fact, no live token, no later job; the runner is told to cancel third parties.
+#[test]
+fn ap3_an_in_flight_third_party_reply_is_dropped_after_a_terminal() {
+    let (mut b, sh) = bridge(&[PluginTier::TrustedThirdParty]);
+    b.upsert(0, row("root", ""));
+    b.upsert(1, row("Alice", "watch"));
+    b.background(&tree());
+    let (_, job) = sh.lock().unwrap().jobs[0].clone();
+    // The terminal row arrives while the job is still in the runner.
+    let mut term = row("Terminal", "");
+    term.role = SemRole::Terminal.code();
+    b.upsert(2, term);
+    assert_eq!(b.live_len(), 0);
+    assert_eq!(
+        sh.lock().unwrap().cancel_calls,
+        1,
+        "the runner is told to end third parties"
+    );
+    // The late reply is admitted as nothing.
+    sh.lock().unwrap().replies.push(done(
+        0,
+        job.t,
+        1,
+        vec![name_effect(1, "LEAKED FROM TERMINAL", true)],
+        vec![1],
+    ));
+    b.drain();
+    let ops = b.take_ops();
+    assert!(
+        !ops.iter().any(|o| matches!(o, FactOp::Patch { .. })),
+        "no fact from a terminal scope: {ops:?}"
+    );
+    assert_eq!(b.live_len(), 0, "no live token is recreated");
+    assert!(b.stats().terminal_dropped >= 1);
+    // A later attribute change does not schedule the third party again.
+    let mut r = row("Alice", "watch changed");
+    r.class = Some(Arc::from("watch changed"));
+    b.upsert(1, r);
+    assert_eq!(b.pending_len(), 0);
+    b.background(&tree());
+    assert_eq!(
+        sh.lock().unwrap().jobs.len(),
+        1,
+        "no job after the terminal"
+    );
+}
+
+/// M1: a reply for a target that became opaque while the job was in flight is dropped too.
+#[test]
+fn a_reply_for_a_target_behind_a_new_boundary_is_dropped() {
+    let (mut b, sh) = bridge(&[PluginTier::TrustedThirdParty]);
+    b.upsert(0, row("root", ""));
+    b.upsert(1, row("Alice", "watch"));
+    b.background(&tree());
+    let (_, job) = sh.lock().unwrap().jobs[0].clone();
+    let mut opaque = FastSet::default();
+    opaque.insert(1);
+    b.set_opaque(opaque);
+    sh.lock().unwrap().replies.push(done(
+        0,
+        job.t,
+        1,
+        vec![name_effect(1, "LEAKED", true)],
+        vec![1],
+    ));
+    b.drain();
+    assert!(
+        !b.take_ops()
+            .iter()
+            .any(|o| matches!(o, FactOp::Patch { .. })),
+        "no fact across the boundary"
+    );
+    assert_eq!(b.live_len(), 0);
+}
+
+/// M1 / G-25: a storm of terminal-like updates (10k upserts) schedules no third-party job,
+/// and a boundary that leaves the opaque set later does not re-open third-party watches after
+/// a terminal.
+#[test]
+fn g25_a_terminal_storm_never_schedules_a_third_party() {
+    let (mut b, sh) = bridge(&[PluginTier::TrustedThirdParty]);
+    b.upsert(0, row("root", ""));
+    b.upsert(1, row("Alice", "watch"));
+    b.background(&tree());
+    assert_eq!(sh.lock().unwrap().jobs.len(), 1, "pre-terminal derive");
+    let mut term = row("Terminal", "watch");
+    term.role = SemRole::Terminal.code();
+    b.upsert(2, term.clone());
+    b.background(&tree());
+    let jobs_after_terminal = sh.lock().unwrap().jobs.len();
+    // An opaque boundary entering and leaving around the terminal is inert for the third
+    // party: the terminal gate still hides its matches.
+    let mut opaque = FastSet::default();
+    opaque.insert(1);
+    b.set_opaque(opaque);
+    b.set_opaque(FastSet::default());
+    for i in 0..10_000u32 {
+        let mut r = term.clone();
+        r.name = Some(Arc::from(format!("Terminal {i}")));
+        r.text = Some(Arc::from(i.to_string()));
+        b.upsert(2, r);
+    }
+    b.upsert(1, row("Alice", "watch changed"));
+    assert_eq!(b.pending_len(), 0, "no pending third-party work");
+    b.background(&tree());
+    assert_eq!(
+        sh.lock().unwrap().jobs.len(),
+        jobs_after_terminal,
+        "0 derive calls caused by the terminal storm"
+    );
+    assert_eq!(b.live_len(), 0, "no live third-party token");
 }
 
 /// AP-3 / 12g: an application scope that contains a terminal node runs no third-party plugin.

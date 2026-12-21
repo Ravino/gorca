@@ -180,10 +180,11 @@ pub fn parse_flatpak_info(text: &str) -> Option<String> {
 pub fn flatpak_identity(info: &str, cgroup_scope: Option<&str>) -> Option<String> {
     let id = parse_flatpak_info(info)?;
     let scope = cgroup_scope?;
-    scope
-        .strip_prefix("app-flatpak-")
-        .is_some_and(|rest| rest.starts_with(&format!("{id}-")))
-        .then_some(id)
+    let rest = scope.strip_prefix("app-flatpak-")?;
+    let n = rest
+        .strip_prefix(&format!("{id}-"))?
+        .strip_suffix(".scope")?;
+    (!n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())).then_some(id)
 }
 
 /// The snap name in an AppArmor label (`snap.<name>.<app> (enforce)`). Only an **enforced**
@@ -389,8 +390,14 @@ pub fn verified_evidence(pid: u32, start: u64) -> Option<IdentityEvidence> {
 
 /// A root-owned desktop-entry attestation for an interpreter executable (ADR-0031 §2.11.1):
 /// the process scope is `app-<launcher>-<desktop id>-<n>.scope`, `<desktop id>.desktop` exists
-/// in a root-owned `$XDG_DATA_DIRS/applications`, its `Exec=` program resolves to a root-owned
-/// file under `/usr` or `/opt`, and that file appears in the process's argument vector.
+/// as a root-owned file in a root-owned `$XDG_DATA_DIRS/applications` directory (never a
+/// user-writable one), its `Exec=` program resolves to a root-owned file under `/usr` or `/opt`,
+/// and the process's full argument vector matches the parsed `Exec=` pattern: `argv[0]` is the
+/// program itself and any fixed script/arguments of an interpreter are present in order.
+///
+/// Not wired into [`verified_evidence`] yet: the connector does not hold the `interpreters` list
+/// of `gorca.system-scopes`, so an `Exe` on that list stays unverified until the helper/wire
+/// carries the attested `Desktop` evidence. Kept hardened and tested for that wiring.
 #[allow(dead_code)]
 #[must_use]
 pub fn desktop_attestation(
@@ -398,62 +405,38 @@ pub fn desktop_attestation(
     argv: &[String],
     desktop_dirs: &[&std::path::Path],
 ) -> Option<String> {
-    use std::os::unix::fs::MetadataExt as _;
-
     let scope = scope?;
-    let rest = scope.strip_prefix("app-")?.strip_suffix(".scope")?;
-    // `app-<launcher>-<desktop id>-<n>`: the launcher may contain dashes; the desktop id is the
-    // last `-<number>` removed and then the component after the last `-gnome-` / launcher dash.
-    let (rest, n) = rest.rsplit_once('-')?;
-    if n.is_empty() || !n.bytes().all(|b| b.is_ascii_digit()) {
+    let (rest, _n) = parse_app_scope(scope)?;
+    if argv.is_empty() {
         return None;
     }
-    let candidates: Vec<&str> = {
-        let mut v = vec![rest];
-        // GNOME Shell launches as app-gnome-<id>-<n>.scope: strip known launcher segments only
-        // when the whole rest is not itself a desktop id.
-        if let Some((_, id)) = rest.rsplit_once("-gnome-") {
-            v.push(id);
+    let mut ids: Vec<&str> = vec![rest];
+    for prefix in ["gnome-", "kde-"] {
+        if let Some(id) = rest.strip_prefix(prefix) {
+            ids.push(id);
         }
-        if let Some((_, id)) = rest.rsplit_once("-kde-") {
-            v.push(id);
+    }
+    for marker in ["-gnome-", "-kde-"] {
+        if let Some((_, id)) = rest.rsplit_once(marker) {
+            ids.push(id);
         }
-        v
-    };
-    for id in candidates {
-        if !id.contains('.')
-            || id.is_empty()
-            || id.len() > 200
-            || !id
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
-        {
+    }
+    ids.dedup();
+    for id in ids {
+        if !valid_desktop_id(id) {
             continue;
         }
         for dir in desktop_dirs {
-            let Ok(meta) = std::fs::symlink_metadata(dir) else {
-                continue;
-            };
-            if meta.uid() != 0 || !meta.is_dir() {
+            if !trusted_root_dir(dir) {
                 continue;
             }
-            let Ok(text) = std::fs::read_to_string(dir.join(format!("{id}.desktop"))) else {
+            let path = dir.join(format!("{id}.desktop"));
+            let Some(text) = read_trusted_desktop(&path) else {
                 continue;
             };
-            let Some(exec) = desktop_exec(&text) else {
-                continue;
-            };
-            let program = exec.split_ascii_whitespace().next().unwrap_or("");
-            if program.is_empty() || !program.starts_with('/') {
-                continue;
-            }
-            let path = std::path::Path::new(program);
-            if !is_trusted_system_path(path) || !path.is_file() {
-                continue;
-            }
-            let placeholder = format!("{}", path.display());
-            let in_argv = argv.iter().any(|a| a == program || a == &placeholder);
-            if in_argv {
+            if let Some(tokens) = desktop_exec(&text)
+                && desktop_exec_matches(&tokens, argv)
+            {
                 return Some(id.to_owned());
             }
         }
@@ -461,19 +444,199 @@ pub fn desktop_attestation(
     None
 }
 
-/// The `Exec=` line of a `.desktop` file.
-#[allow(dead_code)]
-fn desktop_exec(text: &str) -> Option<&str> {
+/// `app-<launcher>-<desktop id>-<n>.scope` → (the part before `-<n>`, number).
+fn parse_app_scope(scope: &str) -> Option<(&str, &str)> {
+    let rest = scope.strip_prefix("app-")?.strip_suffix(".scope")?;
+    let (rest, n) = rest.rsplit_once('-')?;
+    if n.is_empty() || !n.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    Some((rest, n))
+}
+
+fn valid_desktop_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 200
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+}
+
+/// Every component from `/` to `dir` is a real, root-owned directory nobody else can change.
+fn trusted_root_dir(dir: &std::path::Path) -> bool {
+    use std::os::unix::fs::MetadataExt as _;
+    if !dir.is_absolute() {
+        return false;
+    }
+    let root_only = |m: &std::fs::Metadata| {
+        m.uid() == 0 && m.mode() & 0o022 == 0 && !m.file_type().is_symlink()
+    };
+    let Ok(meta) = std::fs::symlink_metadata(dir) else {
+        return false;
+    };
+    if !meta.is_dir() || !root_only(&meta) {
+        return false;
+    }
+    dir.ancestors()
+        .skip(1)
+        .filter(|a| !a.as_os_str().is_empty())
+        .all(|a| std::fs::symlink_metadata(a).is_ok_and(|m| m.is_dir() && root_only(&m)))
+}
+
+/// A root-owned, non-group/world-writable regular `.desktop` file, bounded in size.
+fn read_trusted_desktop(path: &std::path::Path) -> Option<String> {
+    use std::os::unix::fs::MetadataExt as _;
+    let meta = std::fs::symlink_metadata(path).ok()?;
+    if !meta.is_file() || meta.uid() != 0 || meta.mode() & 0o022 != 0 || meta.len() > (1 << 20) {
+        return None;
+    }
+    std::fs::read_to_string(path).ok()
+}
+
+/// One parsed `Exec=` token: a literal argument or a field-code placeholder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum ExecPart {
+    Lit(String),
+    /// `%f %u %d %D %n %N %c %k`: zero or one argument.
+    Opt,
+    /// `%F %U`: any number of arguments.
+    Many,
+    /// `%i`: nothing or `--icon <name>` (two arguments).
+    Icon,
+}
+
+/// The parsed arguments of an `Exec=` line (desktop-entry quoting: whitespace separates, double
+/// or single quotes group, backslash escapes the next character; an unclosed quote is refused).
+/// Field codes are kept by the matcher; unknown `%` sequences make the line unusable.
+fn parse_exec(value: &str) -> Option<Vec<ExecPart>> {
+    let mut raw: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
+    let mut had = false;
+    for c in value.chars() {
+        if escaped {
+            cur.push(c);
+            escaped = false;
+            had = true;
+        } else if c == '\\' {
+            escaped = true;
+            had = true;
+        } else if let Some(q) = quote {
+            if c == q {
+                quote = None;
+            } else {
+                cur.push(c);
+            }
+            had = true;
+        } else if c == '"' || c == '\'' {
+            quote = Some(c);
+            had = true;
+        } else if c.is_whitespace() {
+            if had {
+                raw.push(std::mem::take(&mut cur));
+                had = false;
+            }
+        } else {
+            cur.push(c);
+            had = true;
+        }
+    }
+    if escaped || quote.is_some() {
+        return None;
+    }
+    if had {
+        raw.push(cur);
+    }
+    if raw.is_empty() {
+        return None;
+    }
+    let mut out = Vec::with_capacity(raw.len());
+    for token in raw {
+        let part = match token.as_str() {
+            "%f" | "%u" | "%d" | "%D" | "%n" | "%N" | "%c" | "%k" | "%v" | "%m" => ExecPart::Opt,
+            "%F" | "%U" => ExecPart::Many,
+            "%i" => ExecPart::Icon,
+            _ if token.contains('%') => {
+                // Only a literal `%%` is allowed inside an argument; every other field code must
+                // be a token of its own or the pattern is refused (fail closed).
+                if token.contains("%%") {
+                    ExecPart::Lit(token.replace("%%", "%"))
+                } else {
+                    return None;
+                }
+            }
+            _ => ExecPart::Lit(token),
+        };
+        out.push(part);
+    }
+    Some(out)
+}
+
+/// The `Exec=` argument pattern of a `.desktop` file.
+fn desktop_exec(text: &str) -> Option<Vec<ExecPart>> {
     let mut in_entry = false;
     for line in text.lines() {
         let line = line.trim();
         if line.starts_with('[') {
             in_entry = line == "[Desktop Entry]";
         } else if in_entry && let Some(v) = line.strip_prefix("Exec=") {
-            return Some(v.trim());
+            return parse_exec(v.trim());
         }
     }
     None
+}
+
+/// Full argument-vector match: `argv[0]` must be the trusted `Exec=` program, and the rest of
+/// the vector must match the fixed arguments and field-code placeholders completely. An
+/// interpreter launched with an arbitrary script (`-c`, a different file) therefore never
+/// matches unless that exact script is in the desktop entry.
+fn desktop_exec_matches(tokens: &[ExecPart], argv: &[String]) -> bool {
+    let Some(ExecPart::Lit(program)) = tokens.first() else {
+        return false;
+    };
+    if !program.starts_with('/') || !is_trusted_system_path(std::path::Path::new(program)) {
+        return false;
+    }
+    if argv.first().map(String::as_str) != Some(program.as_str()) {
+        return false;
+    }
+    let rest = &argv[1..];
+    let pat = &tokens[1..];
+    if pat
+        .iter()
+        .all(|p| !matches!(p, ExecPart::Many | ExecPart::Opt | ExecPart::Icon))
+    {
+        // No placeholder: the argument list must match exactly (fail closed).
+        return pat.len() == rest.len()
+            && pat
+                .iter()
+                .zip(rest)
+                .all(|(p, a)| matches!(p, ExecPart::Lit(s) if s == a));
+    }
+    exec_pattern_matches(pat, rest)
+}
+
+fn exec_pattern_matches(pat: &[ExecPart], argv: &[String]) -> bool {
+    let Some((first, tail)) = pat.split_first() else {
+        return argv.is_empty();
+    };
+    match first {
+        ExecPart::Lit(s) => {
+            argv.first().is_some_and(|a| a == s) && exec_pattern_matches(tail, &argv[1..])
+        }
+        ExecPart::Opt => {
+            exec_pattern_matches(tail, argv)
+                || (!argv.is_empty() && exec_pattern_matches(tail, &argv[1..]))
+        }
+        ExecPart::Icon => {
+            exec_pattern_matches(tail, argv)
+                || (argv.len() >= 2
+                    && argv[0] == "--icon"
+                    && exec_pattern_matches(tail, &argv[2..]))
+        }
+        ExecPart::Many => (0..=argv.len()).any(|k| exec_pattern_matches(tail, &argv[k..])),
+    }
 }
 
 /// The verified identity off the async executor under a deadline: [`verified_identity`] where
@@ -582,6 +745,7 @@ mod tests {
     const STAT: &str = "1234 (gnome-shell) S 1 1234 1234 0 -1 4194560 1000 0 0 0 10 5 0 0 20 0 12 0 98765 1000000 500 18446744073709551615 0 0 0 0 0 0 0 0 0 0 0 0 17 3 0 0 0 0 0";
 
     use std::os::unix::fs::PermissionsExt as _;
+    use std::os::unix::process::CommandExt as _;
     use std::process::{Child, Command, Stdio};
 
     fn spawn(path: &str) -> Child {
@@ -635,6 +799,79 @@ mod tests {
         )));
         let sleep = std::fs::canonicalize("/usr/bin/sleep").expect("canonical sleep");
         assert!(is_trusted_system_path(&sleep));
+    }
+
+    /// G-21: a binary copy, a spoofed argv[0]/comm/cmdline and a mismatched `app-gnome-*`
+    /// scope are not evidence; the genuine system binary yields `Exe` with its canonical path.
+    #[test]
+    fn g21_identity_matrix_rejects_spoofs_and_keeps_the_canonical_exe_path() {
+        let dir = tempfile::tempdir_in("/var/tmp").expect("tmp");
+        let copy = dir.path().join("firefox-esr");
+        std::fs::copy("/usr/bin/sleep", &copy).expect("copy");
+        std::fs::set_permissions(&copy, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        let mut spoof = std::process::Command::new(&copy)
+            .arg0("gnome-shell")
+            .arg("30")
+            .stdout(Stdio::null())
+            .spawn()
+            .expect("spawn");
+        let sid = start_of(&spoof);
+        assert_eq!(verified_identity(spoof.id(), sid), None);
+        assert_eq!(verified_evidence(spoof.id(), sid), None);
+        let _ = spoof.kill();
+        let _ = spoof.wait();
+        let mut genuine = spawn("/usr/bin/sleep");
+        let ev = verified_evidence(genuine.id(), start_of(&genuine));
+        let _ = genuine.kill();
+        let _ = genuine.wait();
+        let canon = std::fs::canonicalize("/usr/bin/sleep").expect("canonical sleep");
+        assert_eq!(
+            ev,
+            Some(IdentityEvidence::Exe {
+                name: "sleep".into(),
+                path: canon.to_string_lossy().into_owned().into(),
+            })
+        );
+    }
+
+    /// G-24 (AS-4): a flatpak proxy peer is attested by `.flatpak-info` and the shared scope,
+    /// never by the process name or argv; a different id or scope is refused.
+    #[test]
+    fn g24_flatpak_proxy_peer_uses_info_and_scope_not_program_name() {
+        let info = "[Application]\nname=org.mozilla.firefox\nruntime=runtime/x\n";
+        let scope = Some("app-flatpak-org.mozilla.firefox-9.scope");
+        assert_eq!(
+            flatpak_identity(info, scope).as_deref(),
+            Some("org.mozilla.firefox"),
+            "the proxy process in the app's scope carries the same .flatpak-info"
+        );
+        assert_eq!(
+            flatpak_identity("[Application]\nname=org.evil.proxy\n", scope),
+            None,
+            "the program name never substitutes for the info file"
+        );
+        assert_eq!(
+            flatpak_identity(info, Some("app-flatpak-org.mozilla.firefox-9.scope/extra")),
+            None
+        );
+    }
+
+    /// Live V-1 probe (ignored; never part of the test run): `GORCA_FLATPAK_PID=<pid>` prints
+    /// the evidence gorca verifies for a real flatpak application/proxy process.
+    #[test]
+    #[ignore = "needs a live flatpak pid"]
+    fn live_flatpak_proxy_probe() {
+        let Some(pid) = std::env::var("GORCA_FLATPAK_PID")
+            .ok()
+            .and_then(|p| p.parse::<u32>().ok())
+        else {
+            return;
+        };
+        let start = read_proc_info(pid).start.unwrap_or(0);
+        println!(
+            "flatpak evidence of {pid}: {:?}",
+            verified_evidence(pid, start)
+        );
     }
 
     #[test]
@@ -789,6 +1026,171 @@ mod tests {
         assert_eq!(snap_identity("snap.chromium.chromium"), None);
         assert_eq!(snap_identity("unconfined"), None);
         assert_eq!(snap_identity("snap..x"), None);
+    }
+
+    fn argv(args: &[&str]) -> Vec<String> {
+        args.iter().map(|a| (*a).to_owned()).collect()
+    }
+
+    fn minimal_argv(parts: &[ExecPart]) -> Option<Vec<String>> {
+        let Some(ExecPart::Lit(program)) = parts.first() else {
+            return None;
+        };
+        let mut out = vec![program.clone()];
+        for p in &parts[1..] {
+            match p {
+                ExecPart::Lit(s) => out.push(s.clone()),
+                ExecPart::Opt | ExecPart::Many | ExecPart::Icon => {}
+            }
+        }
+        Some(out)
+    }
+
+    /// G-21 (ADR-0031 §2.11.1): Exec parsing honours quoting and field codes; the matcher
+    /// requires argv[0] to be the trusted program and the fixed arguments in order, so a program
+    /// merely appearing later in an argument vector (or an interpreter running another script)
+    /// is not attested.
+    #[test]
+    fn desktop_exec_matches_only_the_attested_program_and_arguments() {
+        let p = parse_exec(r"/usr/bin/sleep 30 %U").unwrap();
+        assert!(desktop_exec_matches(&p, &argv(&["/usr/bin/sleep", "30"])));
+        assert!(desktop_exec_matches(
+            &p,
+            &argv(&["/usr/bin/sleep", "30", "a", "b"])
+        ));
+        assert!(!desktop_exec_matches(
+            &p,
+            &argv(&["/usr/bin/env", "/usr/bin/sleep", "30"])
+        ));
+        assert!(!desktop_exec_matches(
+            &p,
+            &argv(&["/usr/bin/sleep", "/usr/bin/sleep", "30"])
+        ));
+        assert!(!desktop_exec_matches(&p, &argv(&["/usr/bin/sleep", "31"])));
+        // No placeholder: extra arguments are refused (an interpreter's `-c` never matches).
+        let exact = parse_exec("/usr/bin/sleep 30").unwrap();
+        assert!(desktop_exec_matches(
+            &exact,
+            &argv(&["/usr/bin/sleep", "30"])
+        ));
+        assert!(!desktop_exec_matches(
+            &exact,
+            &argv(&["/usr/bin/sleep", "30", "-c", "x"])
+        ));
+        // An interpreter desktop entry fixes its script argument.
+        let script = parse_exec(r#"/usr/bin/sleep "/opt/my app/run.py" %U"#).unwrap();
+        assert!(desktop_exec_matches(
+            &script,
+            &argv(&["/usr/bin/sleep", "/opt/my app/run.py", "x"])
+        ));
+        assert!(!desktop_exec_matches(
+            &script,
+            &argv(&["/usr/bin/sleep", "-c", "print(1)"])
+        ));
+        // `%i` expands to `--icon <name>` or nothing; `%%` is a literal percent.
+        let icon = parse_exec("/usr/bin/sleep %i").unwrap();
+        assert!(desktop_exec_matches(&icon, &argv(&["/usr/bin/sleep"])));
+        assert!(desktop_exec_matches(
+            &icon,
+            &argv(&["/usr/bin/sleep", "--icon", "sleep"])
+        ));
+        let pct = parse_exec("/usr/bin/sleep 100%%").unwrap();
+        assert!(desktop_exec_matches(
+            &pct,
+            &argv(&["/usr/bin/sleep", "100%"])
+        ));
+        // Unclosed quotes and unknown field codes are refused.
+        assert!(parse_exec("/usr/bin/sleep \"unclosed").is_none());
+        assert!(parse_exec("/usr/bin/sleep %Z").is_none());
+        assert!(desktop_exec("[Desktop Entry]\nExec=/usr/bin/sleep %U\n").is_some());
+        assert!(desktop_exec("[Other]\nExec=/usr/bin/sleep\n").is_none());
+    }
+
+    /// G-21: the desktop directory and file must be root-owned (never `~/.local/share` or a
+    /// user-writable temp directory), the scope must name an existing system desktop entry, and
+    /// a spoofed argv or scope without such an entry is refused.
+    #[test]
+    fn desktop_attestation_requires_root_owned_entries_and_matching_argv() {
+        let entries = std::path::Path::new("/usr/share/applications");
+        // A user-writable desktop directory is never trusted, even with a look-alike entry.
+        let tmp = tempfile::tempdir().unwrap();
+        let text = "[Desktop Entry]\nExec=/usr/bin/sleep %U\n";
+        std::fs::write(tmp.path().join("firefox-esr.desktop"), text).unwrap();
+        assert_eq!(
+            desktop_attestation(
+                Some("app-gnome-firefox-esr-12.scope"),
+                &argv(&["/usr/bin/sleep"]),
+                &[tmp.path()],
+            ),
+            None,
+            "a user-writable applications directory never attests"
+        );
+        let dirs = [entries];
+        // No system entry for the spoofed scope, malformed scope, or argv[0] mismatch.
+        assert_eq!(
+            desktop_attestation(
+                Some("app-gnome-org.evil.not-installed-1.scope"),
+                &argv(&["/usr/bin/sleep"]),
+                &dirs,
+            ),
+            None
+        );
+        assert_eq!(
+            desktop_attestation(
+                Some("app-gnome-firefox-esr-1"),
+                &argv(&["/usr/bin/sleep"]),
+                &dirs,
+            ),
+            None
+        );
+        // Find an installed entry with an absolute trusted program and exercise the genuine
+        // path plus the spoofed `argv[0]`/command-line variants.
+        let Ok(rd) = std::fs::read_dir(entries) else {
+            return;
+        };
+        for e in rd.filter_map(Result::ok) {
+            let name = e.file_name();
+            let Some(id) = name.to_str().and_then(|n| n.strip_suffix(".desktop")) else {
+                continue;
+            };
+            let Ok(text) = std::fs::read_to_string(e.path()) else {
+                continue;
+            };
+            let Some(pattern) = desktop_exec(&text) else {
+                continue;
+            };
+            let Some(prog) = minimal_argv(&pattern) else {
+                continue;
+            };
+            if !is_trusted_system_path(std::path::Path::new(&prog[0])) {
+                continue;
+            }
+            let scope = format!("app-gnome-{id}-42.scope");
+            assert_eq!(
+                desktop_attestation(Some(&scope), &prog, &dirs).as_deref(),
+                Some(id),
+                "genuine {id}"
+            );
+            let mut spoof = vec!["/usr/bin/env".to_owned()];
+            spoof.extend(prog.iter().cloned());
+            assert_eq!(
+                desktop_attestation(Some(&scope), &spoof, &dirs),
+                None,
+                "{id}: the program merely appearing in argv is not attested"
+            );
+            // A system entry exists for `id`, but its `Exec=` program is not this one.
+            let other = if prog[0] == "/usr/bin/sleep" {
+                "/usr/bin/true"
+            } else {
+                "/usr/bin/sleep"
+            };
+            assert_eq!(
+                desktop_attestation(Some(&scope), &argv(&[other]), &dirs),
+                None,
+                "{id}: another trusted program is not attested"
+            );
+            return;
+        }
     }
 
     #[test]

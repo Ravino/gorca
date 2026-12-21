@@ -86,6 +86,9 @@ pub struct RawNode {
     /// to [`MAX_ATTR_VALUE_BYTES`], at most [`MAX_ATTRS`] (first occurrence of a name wins).
     /// Filled together with `attrs`; see [`keep_sem_attrs`].
     pub sem_attrs: Vec<(Box<str>, Box<str>)>,
+    /// The AT-SPI `AccessibleId` property (`org.a11y.atspi.Accessible`, AP-8), clipped like an
+    /// attribute value; the neutral `id`/`accessible-id` attribute of application rows.
+    pub accessible_id: Option<String>,
     /// Fields this node actually carries.
     pub have: PropMask,
 }
@@ -167,8 +170,13 @@ pub fn keep_sem_attrs<'a>(
 
 /// What the normaliser makes of one raw node (the dual-carried source record, M22a-C1b). Pure.
 pub fn source_record(raw: &RawNode) -> SrcRecord {
-    let pairs: SmallVec<[(&str, &str); 16]> =
+    let mut pairs: SmallVec<[(&str, &str); 17]> =
         raw.sem_attrs.iter().map(|(k, v)| (&**k, &**v)).collect();
+    if let Some(id) = raw.accessible_id.as_deref()
+        && !pairs.iter().any(|(k, _)| *k == "accessible-id")
+    {
+        pairs.push(("accessible-id", id));
+    }
     let lo = raw.state_words.first().copied().unwrap_or(0);
     let hi = raw.state_words.get(1).copied().unwrap_or(0);
     let mut rec = gorca_sem_atspi::normalise(&gorca_sem_atspi::RawNode {
@@ -485,6 +493,25 @@ mod tests {
                 .and_then(|t| t.error_text.as_deref()),
             Some("bad")
         );
+    }
+
+    #[test]
+    fn source_record_carries_accessible_id_into_dom_id() {
+        let raw = RawNode {
+            role: atspi::Role::Button as u32,
+            name: Some("Send".to_owned()),
+            have: PropMask::ROLE | PropMask::NAME,
+            accessible_id: Some("send".to_owned()),
+            ..RawNode::default()
+        };
+        assert_eq!(source_record(&raw).dom_id.as_deref(), Some("send"));
+        // An attribute pair carrying the same key is not duplicated; first wins.
+        let raw = RawNode {
+            sem_attrs: vec![(Box::from("accessible-id"), Box::from("attr-id"))],
+            accessible_id: Some("property-id".to_owned()),
+            ..raw
+        };
+        assert_eq!(source_record(&raw).dom_id.as_deref(), Some("attr-id"));
     }
 
     #[test]

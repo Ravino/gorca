@@ -68,12 +68,15 @@ pub struct ParsedAttrs<'a> {
     pub default_action: Option<&'a str>,
     /// `true`: an ancestor is an editing host (set by the document source). Synthetic.
     pub editable_inside: Option<&'a str>,
+    /// AT-SPI `AccessibleId` / toolkit `accessible-id` attribute (AP-8): the neutral `id`
+    /// attribute of application rows.
+    pub accessible_id: Option<&'a str>,
 }
 
 /// Every attribute name [`ParsedAttrs::parse`] reads. A connector keeps only these from a
 /// `GetAttributes` reply (the app's attribute map is untrusted and can be large); a test checks
 /// that the list and the parser agree.
-pub const WANTED_ATTRS: [&str; 42] = [
+pub const WANTED_ATTRS: [&str; 43] = [
     "xml-roles",
     "tag",
     "toolkit",
@@ -116,6 +119,7 @@ pub const WANTED_ATTRS: [&str; 42] = [
     "pressed",
     "default-action",
     "editable-inside",
+    "accessible-id",
 ];
 
 /// True when the normaliser reads the attribute `name` ([`WANTED_ATTRS`]).
@@ -171,6 +175,7 @@ impl<'a> ParsedAttrs<'a> {
                 "pressed" => &mut a.pressed,
                 "default-action" => &mut a.default_action,
                 "editable-inside" => &mut a.editable_inside,
+                "accessible-id" => &mut a.accessible_id,
                 _ => continue,
             };
             if slot.is_none() {

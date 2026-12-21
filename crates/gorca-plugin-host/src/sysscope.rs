@@ -604,6 +604,29 @@ mod tests {
         assert!(IdSelector::parse(&"a".repeat(MAX_SELECTOR_LEN + 1)).is_err());
     }
 
+    /// G-21: every genuine evidence class matches its selector form (bare name, `exe:` path,
+    /// `snap:`, `flatpak:`, `desktop:`) and never a different one.
+    #[test]
+    fn g21_identity_evidence_matches_its_selector_forms() {
+        let exe = IdEvidence::Exe {
+            name: "gedit".into(),
+            path: "/usr/bin/gedit".into(),
+        };
+        assert!(exe.matches(&IdSelector::parse("gedit").unwrap()));
+        assert!(exe.matches(&IdSelector::parse("exe:/usr/bin/gedit").unwrap()));
+        assert!(!exe.matches(&IdSelector::parse("exe:/usr/bin/other").unwrap()));
+        assert!(!exe.matches(&IdSelector::parse("snap:gedit").unwrap()));
+        let snap = IdEvidence::Snap("chromium".into());
+        assert!(snap.matches(&IdSelector::parse("snap:chromium").unwrap()));
+        assert!(!snap.matches(&IdSelector::parse("desktop:chromium").unwrap()));
+        let flatpak = IdEvidence::Flatpak("org.mozilla.firefox".into());
+        assert!(flatpak.matches(&IdSelector::parse("flatpak:org.mozilla.firefox").unwrap()));
+        assert!(!flatpak.matches(&IdSelector::parse("desktop:org.mozilla.firefox").unwrap()));
+        let desktop = IdEvidence::Desktop("org.gnome.Gedit".into());
+        assert!(desktop.matches(&IdSelector::parse("desktop:org.gnome.Gedit").unwrap()));
+        assert!(!desktop.matches(&IdSelector::parse("flatpak:org.gnome.Gedit").unwrap()));
+    }
+
     #[test]
     fn the_classifier_fails_closed() {
         let doc = |origin: &str| ScopeKey::Document {

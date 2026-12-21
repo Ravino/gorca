@@ -6,7 +6,9 @@ use std::sync::Arc;
 
 use arc_swap::ArcSwap;
 use gorca_mirror::{MirrorHandle, MirrorRead};
-use gorca_model::{AppId, EditQuirks, Lookup, NodeKey, NodeSnapshot, NodeView, TextUnit};
+use gorca_model::{
+    AppId, EditQuirks, IdentityEvidence, Lookup, NodeKey, NodeSnapshot, NodeView, TextUnit,
+};
 
 /// Who is behind an application connection, for budgets that a misbehaving local app must not
 /// escape by reconnecting, taking a new bus name or opening more connections: the process id the
@@ -55,6 +57,13 @@ pub struct MirrorDirectory {
     /// Application roots in the deterministic order they appeared (the desktop root's surface
     /// stacking order, ADR-0035 2.1).
     surface_order: ArcSwap<Vec<AppId>>,
+    /// Verified identity evidence of each application peer (ADR-0031 §2.11.1); absent means
+    /// `Unknown` (fail closed).
+    evidence: ArcSwap<HashMap<AppId, IdentityEvidence>>,
+    /// Applications whose peer shares gorca's uid (SS-0).
+    same_uid: ArcSwap<HashSet<AppId>>,
+    /// Applications whose tree contains a terminal node (AP-3: third parties stay off).
+    terminal: ArcSwap<HashSet<AppId>>,
 }
 
 impl MirrorDirectory {
@@ -287,6 +296,64 @@ impl MirrorDirectory {
         self.exes.load().get(&app).cloned()
     }
 
+    /// Record the verified identity evidence of `app` (`Unknown` clears it).
+    pub fn set_app_evidence(&self, app: AppId, evidence: &IdentityEvidence) {
+        self.evidence.rcu(|cur| {
+            let mut next = HashMap::clone(cur);
+            if *evidence == IdentityEvidence::Unknown {
+                next.remove(&app);
+            } else {
+                next.insert(app, evidence.clone());
+            }
+            next
+        });
+    }
+
+    /// The verified identity evidence of `app` (Unknown when absent, fail closed).
+    pub fn app_evidence(&self, app: AppId) -> IdentityEvidence {
+        self.evidence
+            .load()
+            .get(&app)
+            .cloned()
+            .unwrap_or(IdentityEvidence::Unknown)
+    }
+
+    /// Record whether `app`'s peer shares gorca's uid.
+    pub fn set_app_same_uid(&self, app: AppId, same: bool) {
+        self.same_uid.rcu(|cur| {
+            let mut next = HashSet::clone(cur);
+            if same {
+                next.insert(app);
+            } else {
+                next.remove(&app);
+            }
+            next
+        });
+    }
+
+    /// Whether `app`'s peer shares gorca's uid (false when unknown, fail closed).
+    pub fn app_same_uid(&self, app: AppId) -> bool {
+        self.same_uid.load().contains(&app)
+    }
+
+    /// Record that `app`'s tree contains a terminal node (AP-3).
+    pub fn set_app_has_terminal(&self, app: AppId, on: bool) {
+        self.terminal.rcu(|cur| {
+            let mut next = HashSet::clone(cur);
+            if on {
+                next.insert(app);
+            } else {
+                next.remove(&app);
+            }
+            next
+        });
+    }
+
+    /// Whether `app`'s tree contains a terminal node (false when unknown).
+    pub fn app_has_terminal(&self, app: AppId) -> bool {
+        self.terminal.load().contains(&app)
+    }
+
     /// Mark whether `app` is presented through the installed policy.
     pub fn set_policy(&self, app: AppId, on: bool) {
         self.policy.rcu(|cur| {
@@ -316,6 +383,9 @@ impl MirrorDirectory {
         self.set_pid(app, None);
         self.set_app_name(app, None);
         self.set_app_exe(app, None);
+        self.set_app_evidence(app, &IdentityEvidence::Unknown);
+        self.set_app_same_uid(app, false);
+        self.set_app_has_terminal(app, false);
         self.set_root(app, None);
         self.set_policy(app, false);
         self.set_text_unit(app, TextUnit::Scalar);

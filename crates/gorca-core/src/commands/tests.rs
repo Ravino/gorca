@@ -1746,6 +1746,48 @@ fn addon_notices_respect_their_report_fields() {
     );
 }
 
+/// S7: add-on notices that arrive before the startup settings snapshot wait for it, so
+/// `report.addon_*` is already loaded (never spoken from defaults).
+#[test]
+fn startup_addon_notices_wait_for_the_settings_snapshot() {
+    let name: std::sync::Arc<str> = "Helpdesk".into();
+    let notice = PluginNotice::AddonFound { name };
+    let mut f = fixture();
+    let fx = f.control(ControlMsg::Plugin(notice.clone()));
+    assert!(spoken(&fx).is_empty(), "queued before settings");
+    let fx = f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+        "[report]\naddon_found = false\n",
+        LoadCause::Startup,
+    ))));
+    assert!(
+        spoken(&fx).is_empty(),
+        "the loaded field off silences the queued notice: {:?}",
+        spoken(&fx)
+    );
+    let mut f = fixture();
+    let fx = f.control(ControlMsg::Plugin(notice));
+    assert!(spoken(&fx).is_empty(), "queued before settings");
+    let fx = f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+        "",
+        LoadCause::Startup,
+    ))));
+    assert_eq!(
+        spoken(&fx),
+        ["New add-on Helpdesk found, not trusted. Use gorca plugin trust to enable it."]
+    );
+    let mut f = fixture();
+    let fx = f.control(ControlMsg::Plugin(PluginNotice::TrustFileUnusable));
+    assert!(spoken(&fx).is_empty(), "queued before settings");
+    let fx = f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+        "",
+        LoadCause::Startup,
+    ))));
+    assert_eq!(
+        spoken(&fx),
+        ["The add-on trust file is unusable; third-party add-ons are off."]
+    );
+}
+
 #[test]
 fn startup_safe_mode_notice_respects_report_safe_mode() {
     let mut f = fixture_with_notices(vec![StartupNotice::SafeMode]);

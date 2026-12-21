@@ -1262,6 +1262,14 @@ impl Reader {
     /// Add-on notices (ADR-0031 §2.3.2): each `report.addon_*` field silences its notice; the
     /// unusable trust file notice is security text and always speaks.
     fn on_plugin_notice(&mut self, n: PluginNotice, fx: &mut ReaderEffects) {
+        if !self.startup_notices_done {
+            self.startup_plugin_notices.push(n);
+            return;
+        }
+        self.speak_plugin_notice(n, fx);
+    }
+
+    fn speak_plugin_notice(&mut self, n: PluginNotice, fx: &mut ReaderEffects) {
         match n {
             PluginNotice::TrustFileUnusable => {
                 self.announce(t(M::AddonTrustUnusable), fx);
@@ -1575,6 +1583,9 @@ impl Reader {
                     }
                 }
             }
+        }
+        for notice in std::mem::take(&mut self.startup_plugin_notices) {
+            self.speak_plugin_notice(notice, fx);
         }
     }
 

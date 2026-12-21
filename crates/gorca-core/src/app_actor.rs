@@ -862,6 +862,7 @@ impl AppActor {
         // mirror. The bounded step below is the usual work; the end-of-pump step handles the
         // events' invalidations and focus chain.
         self.fuse.step(&mut self.writer, fuse::STEP_BUDGET);
+        self.publish_terminal_evidence();
 
         if let Some(node) = self.pending_focus.take() {
             if self.send_focus(FocusLaneMsg::FocusChanged { node }) {
@@ -950,7 +951,19 @@ impl AppActor {
         route.issued = self.driver.take_issued();
         // Last, after the events are routed: the fusion of what this pump applied (bounded).
         self.fuse.step(&mut self.writer, fuse::STEP_BUDGET);
+        self.publish_terminal_evidence();
         route
+    }
+
+    /// Publish the terminal-node evidence the fusion writer latched (AP-3): the Reader's input
+    /// policy classifier and the residency/declares-pass checks see the same fact.
+    fn publish_terminal_evidence(&self) {
+        if let Some(d) = &self.directory
+            && self.fuse.has_terminal()
+            && !d.app_has_terminal(self.app)
+        {
+            d.set_app_has_terminal(self.app, true);
+        }
     }
 
     fn run_policy(&mut self, events: &[NodeEvent], dirty: Option<&DirtySet>, now: Instant) {
@@ -1163,6 +1176,7 @@ impl AppActor {
                                 &info.app_name,
                                 info.exe.as_ref(),
                             );
+                            let has_terminal = self.fuse.has_terminal();
                             self.fuse.set_plugins(
                                 Arc::clone(svc),
                                 crate::plugin_port::ScopeSpec {
@@ -1174,7 +1188,7 @@ impl AppActor {
                                     generation: 0,
                                     evidence: (*info.evidence).clone(),
                                     same_uid: info.same_uid,
-                                    has_terminal: false,
+                                    has_terminal,
                                 },
                             );
                         }
@@ -1189,6 +1203,9 @@ impl AppActor {
                             d.set_pid(self.app, info.pid);
                             d.set_app_name(self.app, Some(&info.app_name));
                             d.set_app_exe(self.app, info.exe.as_ref());
+                            d.set_app_evidence(self.app, &info.evidence);
+                            d.set_app_same_uid(self.app, info.same_uid);
+                            d.set_app_has_terminal(self.app, self.fuse.has_terminal());
                             d.set_root(self.app, info.root);
                             d.set_policy(self.app, self.profile.policy);
                         }

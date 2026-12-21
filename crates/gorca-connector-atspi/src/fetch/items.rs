@@ -182,6 +182,7 @@ fn build(items: Vec<Item>, app: AppId, app_bus: &str, max_nodes: usize) -> Decod
             interfaces,
             attrs: Vec::new(),
             sem_attrs: Vec::new(),
+            accessible_id: None,
             have: PropMask::CACHE_ITEM,
         };
         index_of.insert(key, out.nodes.len());

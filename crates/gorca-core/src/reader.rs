@@ -522,6 +522,9 @@ pub struct Reader {
     /// Supervisor notices waiting for the startup settings snapshot.
     pub(crate) startup_notices: Vec<crate::commands::StartupNotice>,
     pub(crate) startup_notices_done: bool,
+    /// Add-on notices that arrived before the first settings snapshot (ADR-0031 §2.3.2): they
+    /// wait like the startup notices so `report.addon_*` is already loaded.
+    pub(crate) startup_plugin_notices: Vec<crate::commands::PluginNotice>,
     /// In-memory presentation ring sink for the diagnostics bundle, when installed.
     pub(crate) presentation: Option<Arc<dyn crate::present::PresentationSink>>,
     /// The plugin runtime (ADR-0032 UP-3: does an add-on declare a pass set in this scope?).
@@ -635,6 +638,7 @@ impl Reader {
             term_provider: None,
             startup_notices: Vec::new(),
             startup_notices_done: false,
+            startup_plugin_notices: Vec::new(),
             presentation: None,
             plugins: None,
             cues: crate::feedback::CueSlot::default(),

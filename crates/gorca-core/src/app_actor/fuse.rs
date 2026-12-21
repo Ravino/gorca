@@ -29,7 +29,7 @@ use gorca_fuse::{
 use gorca_mirror::MirrorWriter;
 #[cfg(test)]
 use gorca_model::sem::SemEntry;
-use gorca_model::sem::{Group, SemText, SrcRecord};
+use gorca_model::sem::{Group, SemRole, SemText, SrcRecord};
 use gorca_model::{AppId, ConnectorId, NodeKey, NodeSnapshot, SemTables};
 
 use crate::fact_runtime::{FactNodeIndex, FactRuntime, WriterLookup, app_scope};
@@ -283,6 +283,12 @@ pub(super) struct FuseWriter {
     /// ADR-0002 X-10: private/incognito browser window frames (NodeKeys) whose whole subtree
     /// is secret, sticky across resets and future snapshots.
     private_windows: HashSet<NodeKey>,
+    /// ADR-0031 SC-5 / AS-3: embedded web document roots (DocumentWeb, Iframe) in this
+    /// application tree; their subtrees are Boundary::Document, opaque to third parties.
+    document_boundaries: HashSet<NodeIdx>,
+    /// A terminal node was seen in this application: sticky, no third-party plugin runs here
+    /// (AP-3, SS-5 deferred).
+    terminal_seen: bool,
     /// A private window was marked (or the engine rebuilt): rescans the known subtrees.
     private_dirty: bool,
     /// Private nodes whose existing children appeared before the mark: mark these subtrees.
@@ -402,6 +408,8 @@ impl FuseWriter {
             prompt_dialogs: HashSet::new(),
             prompt_windows: HashSet::new(),
             private_windows: HashSet::new(),
+            document_boundaries: HashSet::new(),
+            terminal_seen: false,
             private_dirty: false,
             private_dirty_roots: Vec::new(),
             shell_prompt: false,
@@ -463,6 +471,8 @@ impl FuseWriter {
         // A re-announced identity replaces the open scope: its facts and computed patches leave
         // before the new set derives over the same engine.
         self.release_open_plugins(true);
+        let mut scope = scope;
+        scope.has_terminal |= self.terminal_seen;
         self.plugins = Some(AppPlugins {
             service,
             scope,
@@ -490,6 +500,7 @@ impl FuseWriter {
     /// (Re)open the plugin scope over the current engine; nodes are re-fed as their snapshots
     /// arrive. Each plugin gets an ADR-0024 source from its runtime grant.
     fn reopen_plugins(&mut self) {
+        let opaque = self.opaque_set();
         let Some(pl) = self.plugins.as_mut() else {
             return;
         };
@@ -499,6 +510,7 @@ impl FuseWriter {
         if pl.service.wants_url() && pl.scope.url.is_none() {
             // Manifests with URL globs match documents (the document actor's scope), not apps.
         }
+        pl.scope.has_terminal |= self.terminal_seen;
         let Some(runner) = pl.service.open(&pl.scope, Arc::new(|| {})) else {
             return;
         };
@@ -506,9 +518,51 @@ impl FuseWriter {
         let specs = runner.fact_sources(self.facts.engine.grant_policy());
         let scope = self.facts.scope;
         let engine = self.facts.engine.clone();
-        let bridge = PluginBridge::new(runner, pl.service.governor(), pl.scope.clone());
+        let mut bridge = PluginBridge::new(runner, pl.service.governor(), pl.scope.clone());
+        bridge.set_opaque(opaque);
         let sources = PluginSources::register(&engine, scope, &metas, specs);
         pl.open = Some((bridge, sources));
+    }
+
+    /// The nodes behind the application tree's document boundaries (SC-5, AS-3): every
+    /// embedded DocumentWeb/Iframe root and its subtree.
+    fn opaque_set(&self) -> crate::plugin_port::FastSet<u32> {
+        let mut set = crate::plugin_port::FastSet::default();
+        let mut stack: Vec<NodeIdx> = self
+            .document_boundaries
+            .iter()
+            .copied()
+            .filter(|b| self.ivm.contains(*b))
+            .collect();
+        while let Some(n) = stack.pop() {
+            if set.insert(n.0) {
+                stack.extend_from_slice(self.ivm.children(n));
+            }
+        }
+        set
+    }
+
+    /// Recompute the opaque set and hand it to the bridge (like the document actor's frames).
+    fn sync_opaque(&mut self) {
+        let needed = self
+            .plugins
+            .as_ref()
+            .and_then(|p| p.open.as_ref())
+            .is_some_and(|(bridge, _)| {
+                !self.document_boundaries.is_empty() || bridge.opaque_len() != 0
+            });
+        if !needed {
+            return;
+        }
+        let set = self.opaque_set();
+        if let Some((bridge, _)) = self.plugins.as_mut().and_then(|p| p.open.as_mut()) {
+            bridge.set_opaque(set);
+        }
+    }
+
+    /// True once a terminal node appeared in this application (AP-3; sticky).
+    pub(super) fn has_terminal(&self) -> bool {
+        self.terminal_seen
     }
 
     fn bridge(&mut self) -> Option<&mut PluginBridge> {
@@ -614,6 +668,7 @@ impl FuseWriter {
         self.awaiting_bytes = 0;
         self.free.clear();
         self.awaiting.clear();
+        self.document_boundaries.clear();
         self.password_nodes.clear();
         self.modal_dialogs.clear();
         self.modal_roots.clear();
@@ -688,6 +743,7 @@ impl FuseWriter {
     }
 
     fn release(&mut self, idx: NodeIdx) {
+        self.document_boundaries.remove(&idx);
         self.password_nodes.remove(&idx);
         self.modal_dialogs.remove(&idx);
         self.modal_roots.remove(&idx);
@@ -913,6 +969,17 @@ impl FuseWriter {
         self.last_seq = self.last_seq.max(q.seq);
         let role = rec.sem.role;
         let flags = rec.sem.flags;
+        if matches!(role, SemRole::DocumentWeb | SemRole::Iframe) {
+            self.document_boundaries.insert(idx);
+        } else {
+            self.document_boundaries.remove(&idx);
+        }
+        if role == SemRole::Terminal {
+            self.terminal_seen = true;
+            if let Some(pl) = &mut self.plugins {
+                pl.scope.has_terminal = true;
+            }
+        }
         let is_password =
             role == gorca_model::sem::SemRole::PasswordBox || q.snap.native_password();
         if is_password {
@@ -1282,6 +1349,7 @@ impl FuseWriter {
         }
         self.enforce_x6();
         self.enforce_private();
+        self.sync_opaque();
         self.prompt_recheck = false;
         let mut chain: Vec<NodeIdx> = Vec::new();
         if self.focus_dirty {
@@ -1407,7 +1475,8 @@ pub fn fuse_snapshots(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::plugin_port::testing::svc;
+    use crate::plugin_port::PluginTier;
+    use crate::plugin_port::testing::{svc, svc_full};
     use gorca_mirror::ApplyOrigin;
     use gorca_model::sem::{Group, SemRole};
     use gorca_model::{AppId, ConnectorId, Freshness, LocalId, Role, StateSet};
@@ -1496,6 +1565,175 @@ mod tests {
         run(&mut w, &mut mirror);
         assert_eq!(name(&w, 2).as_deref(), Some("Bob!"));
         assert_eq!(*jobs.lock().unwrap(), 2);
+    }
+
+    /// M2 / G-23 (ADR-0031 SC-5, AS-3): an application scope's embedded web documents
+    /// (DocumentWeb / Iframe subtrees) are opaque to a third party: absent from its snapshots
+    /// and never watched; the first party still sees them; a watched row moved under the
+    /// document later loses its fact.
+    #[test]
+    fn a_third_party_app_plugin_never_sees_an_embedded_document_subtree() {
+        for (tier, sees_inner) in [
+            (PluginTier::TrustedThirdParty, false),
+            (PluginTier::FirstParty, true),
+        ] {
+            let (service, _jobs, probe) = svc_full(false, false, tier, None);
+            let (mut mirror, _read) = gorca_mirror::mirror();
+            let mut w = FuseWriter::with_app(key(1).app, None);
+            w.set_plugins(
+                service,
+                ScopeSpec {
+                    app: Arc::from("somebrowser"),
+                    ..ScopeSpec::default()
+                },
+            );
+            let nodes = vec![
+                snap(1, None, SemRole::Generic, "root", None),
+                snap(2, Some(1), SemRole::Window, "Browser", None),
+                snap(3, Some(2), SemRole::Button, "Outer", Some("watch")),
+                snap(4, Some(3), SemRole::StaticText, "o", None),
+                snap(5, Some(2), SemRole::DocumentWeb, "Page", None),
+                snap(6, Some(5), SemRole::Button, "Inner", Some("watch")),
+                snap(7, Some(6), SemRole::StaticText, "i", None),
+            ];
+            mirror.apply(
+                gorca_model::SnapshotBatch::new(nodes.clone()),
+                ApplyOrigin::Reply { issued_at: 1 },
+            );
+            w.enqueue(&nodes, 1);
+            run(&mut w, &mut mirror);
+            assert_eq!(
+                name(&w, 3).as_deref(),
+                Some("o!"),
+                "{tier:?}: outside the document"
+            );
+            assert_eq!(
+                name(&w, 6).as_deref(),
+                Some(if sees_inner { "i!" } else { "Inner" }),
+                "{tier:?}: inside the document"
+            );
+            let seen: Vec<u32> = probe
+                .rows
+                .lock()
+                .unwrap()
+                .iter()
+                .flat_map(|(_, rows)| rows.iter().copied())
+                .collect();
+            if sees_inner {
+                assert!(seen.contains(&5), "the first party sees the document");
+            } else {
+                // Node indices in insertion order: 5, 6 and 7 are the document subtree.
+                assert!(
+                    seen.iter().all(|n| *n < 4),
+                    "snapshots carried the document subtree: {seen:?}"
+                );
+            }
+            if !sees_inner {
+                // The watched row moves under the document: its fact is retracted.
+                let moved = snap(3, Some(5), SemRole::Button, "Outer", Some("watch"));
+                mirror.apply(
+                    gorca_model::SnapshotBatch::new(vec![Arc::clone(&moved)]),
+                    ApplyOrigin::Reply { issued_at: 2 },
+                );
+                w.enqueue(&[moved], 2);
+                run(&mut w, &mut mirror);
+                assert_eq!(
+                    name(&w, 3).as_deref(),
+                    Some("Outer"),
+                    "retracted behind the document"
+                );
+                assert_eq!(name(&w, 6).as_deref(), Some("Inner"));
+            }
+        }
+    }
+
+    /// M1 / AP-3: a terminal node in the application ends third-party work: facts are
+    /// retracted, no later change schedules a job, and a scope opened afterwards carries
+    /// `has_terminal` so the daemon's classifier keeps third parties off (G-28).
+    #[test]
+    fn a_terminal_node_ends_third_party_work_and_is_reported_in_the_scope() {
+        let (service, jobs, probe) = svc_full(false, false, PluginTier::TrustedThirdParty, None);
+        let (mut mirror, _read) = gorca_mirror::mirror();
+        let mut w = FuseWriter::with_app(key(1).app, None);
+        w.set_plugins(
+            service,
+            ScopeSpec {
+                app: Arc::from("terminal-app"),
+                ..ScopeSpec::default()
+            },
+        );
+        let nodes = vec![
+            snap(1, None, SemRole::Generic, "root", None),
+            snap(2, Some(1), SemRole::Button, "Run", Some("watch")),
+            snap(3, Some(2), SemRole::StaticText, "go", None),
+        ];
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(nodes.clone()),
+            ApplyOrigin::Reply { issued_at: 1 },
+        );
+        w.enqueue(&nodes, 1);
+        run(&mut w, &mut mirror);
+        assert_eq!(name(&w, 2).as_deref(), Some("go!"));
+        let before = *jobs.lock().unwrap();
+        assert!(before >= 1);
+        let term = vec![
+            snap(4, Some(1), SemRole::Terminal, "Terminal", None),
+            snap(5, Some(4), SemRole::StaticText, "prompt", None),
+        ];
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(term.clone()),
+            ApplyOrigin::Reply { issued_at: 2 },
+        );
+        w.enqueue(&term, 2);
+        run(&mut w, &mut mirror);
+        assert_eq!(
+            name(&w, 2).as_deref(),
+            Some("Run"),
+            "third-party fact retracted"
+        );
+        let after_terminal = *jobs.lock().unwrap();
+        // A later change of the watched row schedules no job.
+        let changed = snap(
+            2,
+            Some(1),
+            SemRole::Button,
+            "Run Again",
+            Some("watch changed"),
+        );
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(vec![Arc::clone(&changed)]),
+            ApplyOrigin::Reply { issued_at: 3 },
+        );
+        w.enqueue(&[changed], 3);
+        run(&mut w, &mut mirror);
+        assert_eq!(
+            *jobs.lock().unwrap(),
+            after_terminal,
+            "no job after the terminal"
+        );
+        assert!(w.has_terminal());
+
+        // A scope opened after the terminal row was fused knows it at open (G-28).
+        let (service2, jobs2, probe2) = svc_full(false, false, PluginTier::TrustedThirdParty, None);
+        let (mut m2, _r2) = gorca_mirror::mirror();
+        let mut w2 = FuseWriter::with_app(key(1).app, None);
+        mirror.apply(
+            gorca_model::SnapshotBatch::new(term.clone()),
+            ApplyOrigin::Reply { issued_at: 1 },
+        );
+        let _ = &mut m2;
+        w2.enqueue(&term, 1);
+        run(&mut w2, &mut m2);
+        w2.set_plugins(
+            service2,
+            ScopeSpec {
+                app: Arc::from("terminal-app"),
+                ..ScopeSpec::default()
+            },
+        );
+        assert!(probe2.opened.lock().unwrap().iter().any(|s| s.has_terminal));
+        let _ = probe;
+        let _ = jobs2;
     }
 
     use crate::fact_runtime::{

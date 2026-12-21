@@ -455,10 +455,8 @@ fn project_readme(id: &str, world: &str, target_label: &str, target: &str) -> St
          ```sh\n\
          gorca plugin build --install --trust\n\
          ```\n\n\
-         Without gorca's plugin runtime enabled, use the dev loop:\n\n\
-         ```sh\n\
-         gorca --ext-dev <this directory>\n\
-         ```\n\n\
+         To iterate without touching your real trust record, point `XDG_DATA_HOME` and\n\
+         `XDG_CONFIG_HOME` at temporary directories before `gorca plugin build --install --trust`.\n\n\
          Requires the Rust target `wasm32-wasip2` (`rustup target add wasm32-wasip2`). The\n\
          manifest schema is `manifest.schema.json`, the WIT package `wit/{WIT_PACKAGE}/`, and the\n\
          registry constants `src/codes.rs`.\n"

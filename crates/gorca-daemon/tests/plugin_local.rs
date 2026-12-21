@@ -17,7 +17,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::sync::Arc;
 use std::time::Duration;
 
-use gorca_core::plugin_port::FactOp;
+use gorca_core::plugin_port::{FactOp, PluginService};
 use gorca_daemon::plugins::{Notice, PluginOptions, PluginRuntime, parse_pins};
 use gorca_plugin_host::local::LocalState;
 use gorca_plugin_host::package::Pin;
@@ -778,4 +778,282 @@ fn g13_a_component_that_does_not_link_is_incompatible_with_no_strike() {
     assert_eq!(state(&rt), LocalState::Incompatible);
     assert!(rt.ids().is_empty());
     assert!(open_bridge(&rt, scope("firefox", URL, true)).is_none());
+}
+
+/// M3 / AP-8: an application row's AT-SPI `AccessibleId` (read by the connector into
+/// `dom_id`) matches `[[watch]] accessible-id`; the plugin derives on the right row only.
+#[test]
+fn g23_watch_accessible_id_matches_an_application_row() {
+    let x = xdg();
+    install(&fixture_src(), &x.user_dir, "example.app", |m| {
+        m.replace("example.fixture-site", "example.app")
+            .replace("world = \"site\"", "world = \"app-module\"")
+            .replace("urls = [\"http://127.0.0.1/*\"]", "apps = [\"gedit\"]")
+            .replace("class = \"ticket-row\"", "accessible-id = \"ticket-1\"")
+    });
+    trust(&x, "example.app");
+    let mut o = opts(&x);
+    o.first_party_dir = Some(dist());
+    let rt = load(&o);
+    assert_eq!(
+        rt.local_state("example.app"),
+        Some(LocalState::Active {
+            digest: digest_of(&x, "example.app"),
+        })
+    );
+    let mut app_scope = scope("gedit", URL, true);
+    app_scope.doc = false;
+    app_scope.url = None;
+    let mut b = open_bridge(&rt, app_scope).expect("the app plugin opens on gedit");
+    use gorca_core::plugin_port::Row;
+    use gorca_model::sem::SemRole;
+    let root = Row {
+        role: SemRole::Generic.code(),
+        ..Row::default()
+    };
+    let matched = Row {
+        role: SemRole::Button.code(),
+        name: Some(Arc::from("Alice")),
+        dom_id: Some(Arc::from("ticket-1")),
+        ..Row::default()
+    };
+    let other = Row {
+        role: SemRole::Button.code(),
+        name: Some(Arc::from("Bob")),
+        dom_id: Some(Arc::from("ticket-2")),
+        ..Row::default()
+    };
+    feed(&mut b, vec![(0, root), (1, matched), (2, other)]);
+    assert_eq!(
+        b.row(1).and_then(|r| r.attr("accessible-id")),
+        Some("ticket-1")
+    );
+    let kids = Flat(
+        [(0, vec![1, 2])]
+            .into_iter()
+            .collect::<std::collections::HashMap<_, _>>(),
+    );
+    let ops = collect(&mut b, &kids, Duration::from_secs(5));
+    assert_eq!(names(&ops), vec![(1, "Alice#1".to_owned())]);
+}
+
+/// S2 / ADR-0032 UP-3: a trusted T3 application plugin declaring `input-policy` and a pass set
+/// is seen by the daemon's `declares_pass` on an Ordinary verified scope — the toggle writes
+/// `addon-keys-off` — and not on a terminal or unverified scope.
+#[test]
+fn s2_declares_pass_sees_a_third_party_application_plugin() {
+    let x = xdg();
+    let dir = install(&fixture_src(), &x.user_dir, "example.app", |m| {
+        m.replace("example.fixture-site", "example.app")
+            .replace("manifest-version = 2", "manifest-version = 3")
+            .replace("world = \"site\"", "world = \"app-module\"")
+            .replace("urls = [\"http://127.0.0.1/*\"]", "apps = [\"gedit\"]")
+            .replace(
+                "grants = [\"read-names\", \"contribute-facts\"]",
+                "grants = [\"read-names\", \"contribute-facts\", \"input-policy\"]",
+            )
+            .replace(
+                "contribute-facts = \"reason-facts\"",
+                "contribute-facts = \"reason-facts\"\ninput-policy = \"reason-input-policy\"",
+            )
+            + "\n[[pass-keys]]\nid = 1\nchords = [\"up\", \"down\"]\n\
+               [[input]]\non = \"page\"\npass-keys = 1\n"
+    });
+    let en = dir.join("i18n/en.msg");
+    let mut text = std::fs::read_to_string(&en).unwrap();
+    text.push_str("\nreason-input-policy = Keeps the page's arrow keys.\n");
+    put(&en, text.as_bytes());
+    trust(&x, "example.app");
+    let mut o = opts(&x);
+    o.first_party_dir = Some(dist());
+    let rt = load(&o);
+    assert_eq!(
+        rt.local_state("example.app"),
+        Some(LocalState::Active {
+            digest: digest_of(&x, "example.app"),
+        })
+    );
+    let mut app_scope = scope("gedit", URL, true);
+    app_scope.doc = false;
+    app_scope.url = None;
+    assert!(rt.declares_pass(&app_scope), "Ordinary verified app plugin");
+    let mut terminal = app_scope.clone();
+    terminal.has_terminal = true;
+    assert!(
+        !rt.declares_pass(&terminal),
+        "SS-5/AP-3: terminal is Unknown"
+    );
+    let mut unverified = app_scope;
+    unverified.evidence = gorca_model::IdentityEvidence::Unknown;
+    unverified.same_uid = false;
+    assert!(
+        !rt.declares_pass(&unverified),
+        "unverified identity is Unknown"
+    );
+}
+
+/// S6 / RS-1: only entries that actually opened are counted (never over the per-scope cap of
+/// 8), and the decayed activation history survives a reload that recreates the entry.
+#[test]
+fn s6_rs1_counts_only_opened_entries_and_survives_a_reload() {
+    let x = xdg();
+    for i in 0..10 {
+        let id = format!("example.many{i}");
+        let name = id.clone();
+        install(&fixture_src(), &x.user_dir, &id, move |m| {
+            m.replace("example.fixture-site", &name).replace(
+                "min-gorca = \"0.12.0\"",
+                "memory-mib = 1\nmin-gorca = \"0.12.0\"",
+            )
+        });
+        trust(&x, &id);
+    }
+    let rt = load(&opts(&x));
+    let before = rt.residency_plan();
+    assert!(before.resident.is_empty(), "never activated: on demand");
+    assert_eq!(before.on_demand.len(), 10);
+    let b = open_bridge(&rt, scope("firefox", URL, true)).expect("scope");
+    assert_eq!(b.metas().len(), 8, "SC-7 cap");
+    let after = rt.residency_plan();
+    assert_eq!(
+        after.resident,
+        (0..8)
+            .map(|i| format!("example.many{i}"))
+            .collect::<Vec<_>>(),
+        "the eight opened entries are counted and ordered before the over-cap two"
+    );
+    assert_eq!(
+        after.on_demand,
+        vec!["example.many8".to_owned(), "example.many9".to_owned()],
+        "over-cap entries never opened and are never resident"
+    );
+    // Recreate the entries: untrust all and reload (entries gone), then trust again and reload.
+    for i in 0..10 {
+        trust_store::update(&x.trust_file, |s| {
+            s.records.remove(&format!("example.many{i}"));
+        })
+        .unwrap();
+    }
+    rt.reload_now();
+    assert!(!rt.ids().iter().any(|id| id.starts_with("example.many")));
+    for i in 0..10 {
+        trust(&x, &format!("example.many{i}"));
+    }
+    rt.reload_now();
+    let reloaded = rt.residency_plan();
+    assert_eq!(
+        reloaded.resident,
+        (0..8)
+            .map(|i| format!("example.many{i}"))
+            .collect::<Vec<_>>(),
+        "decayed activation history is kept across entry reloads"
+    );
+    assert_eq!(
+        reloaded.on_demand,
+        vec!["example.many8".to_owned(), "example.many9".to_owned()],
+        "the over-cap entries stay unused"
+    );
+}
+
+/// G-22 (AS-1/AS-2, synthetic per-peer scopes): a plugin naming one executable receives only
+/// that peer's scope; naming both yields two independent scopes, one per peer.
+#[test]
+fn g22_each_application_peer_gets_its_own_scope() {
+    let x = xdg();
+    for (id, apps) in [
+        ("example.first", "\"gedit\""),
+        ("example.both", "\"gedit\", \"gedit-helper\""),
+    ] {
+        install(&fixture_src(), &x.user_dir, id, move |m| {
+            m.replace("example.fixture-site", id)
+                .replace("world = \"site\"", "world = \"app-module\"")
+                .replace(
+                    "urls = [\"http://127.0.0.1/*\"]",
+                    &format!("apps = [{apps}]"),
+                )
+        });
+        trust(&x, id);
+    }
+    let mut o = opts(&x);
+    o.first_party_dir = Some(dist());
+    let rt = load(&o);
+    let peer_scope = |name: &str| {
+        let mut s = scope(name, URL, true);
+        s.doc = false;
+        s.url = None;
+        s
+    };
+    let first = open_bridge(&rt, peer_scope("gedit")).expect("the first peer matches");
+    let names: Vec<String> = first.metas().iter().map(|m| m.name.to_string()).collect();
+    assert_eq!(names, vec!["example.both", "example.first"]);
+    // The second peer is a different executable: only the plugin naming both receives it,
+    // through its own scope/runner (not the first peer's).
+    let second = open_bridge(&rt, peer_scope("gedit-helper")).expect("the second peer matches");
+    let names2: Vec<String> = second.metas().iter().map(|m| m.name.to_string()).collect();
+    assert_eq!(names2, vec!["example.both"]);
+    // No cross-peer rows: the first plugin's scope is the gedit peer only.
+    assert!(open_bridge(&rt, peer_scope("other-app")).is_none());
+}
+
+/// G-28 / AP-3 / M1 in the real runtime: a terminal scope never opens a third-party app
+/// plugin, and an in-flight job is dropped when the terminal row arrives; a later change
+/// schedules no third-party work.
+#[test]
+fn g28_a_terminal_application_scope_keeps_third_party_plugins_off() {
+    let x = xdg();
+    install(&fixture_src(), &x.user_dir, "example.app", |m| {
+        m.replace("example.fixture-site", "example.app")
+            .replace("world = \"site\"", "world = \"app-module\"")
+            .replace("urls = [\"http://127.0.0.1/*\"]", "apps = [\"gedit\"]")
+    });
+    trust(&x, "example.app");
+    let mut o = opts(&x);
+    o.first_party_dir = Some(dist());
+    let rt = load(&o);
+    let mut app_scope = scope("gedit", URL, true);
+    app_scope.doc = false;
+    app_scope.url = None;
+    let mut terminal_scope = app_scope.clone();
+    terminal_scope.has_terminal = true;
+    assert!(
+        open_bridge(&rt, terminal_scope).is_none(),
+        "G-28: a scope with a terminal classifies Unknown for T3"
+    );
+    let mut b = open_bridge(&rt, app_scope).expect("the app scope opens");
+    use gorca_core::plugin_port::Row;
+    use gorca_model::sem::SemRole;
+    let root = Row {
+        role: SemRole::Generic.code(),
+        ..Row::default()
+    };
+    let watched = Row {
+        role: SemRole::Button.code(),
+        name: Some(Arc::from("Alice")),
+        class: Some(Arc::from("ticket-row")),
+        ..Row::default()
+    };
+    let tree = Flat([(0, vec![1])].into_iter().collect());
+    feed(&mut b, vec![(0, root), (1, watched.clone())]);
+    b.begin_turn();
+    b.background(&tree);
+    let terminal = Row {
+        role: SemRole::Terminal.code(),
+        name: Some(Arc::from("Terminal")),
+        ..Row::default()
+    };
+    b.upsert(2, terminal);
+    let ops = collect(&mut b, &tree, Duration::from_secs(5));
+    assert!(
+        !ops.iter().any(|o| matches!(o, FactOp::Patch { .. })),
+        "no third-party fact from the terminal scope: {ops:?}"
+    );
+    let mut changed = watched;
+    changed.class = Some(Arc::from("ticket-row changed"));
+    b.upsert(1, changed);
+    let ops = collect(&mut b, &tree, Duration::from_secs(5));
+    assert!(
+        !ops.iter().any(|o| matches!(o, FactOp::Patch { .. })),
+        "no third-party fact after the terminal: {ops:?}"
+    );
+    assert_eq!(b.live_len(), 0);
 }

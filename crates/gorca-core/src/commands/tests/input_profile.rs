@@ -9,7 +9,9 @@ use gorca_config::InputProfileEdit;
 use gorca_config::input_profile::{InputMode, InputProfiles, ProfileKey};
 use gorca_input_api::{Chord, ModeKind, Modifiers};
 use gorca_mirror::ApplyOrigin;
-use gorca_model::{Freshness, NodeSnapshot, PropMask, Role, SnapshotBatch, StateSet};
+use gorca_model::{
+    Freshness, IdentityEvidence, NodeSnapshot, PropMask, Role, SnapshotBatch, StateSet,
+};
 
 use super::*;
 use crate::commands::input_profile::INPUT_PROFILE_SAVE_TIMEOUT;
@@ -128,6 +130,78 @@ impl PluginService for FakePlugins {
     fn declares_pass(&self, _scope: &ScopeSpec) -> bool {
         self.0
     }
+}
+
+/// A fake service that records the scope passed to `declares_pass`.
+#[derive(Debug)]
+struct CapturePlugins(std::sync::Mutex<Option<ScopeSpec>>);
+
+impl PluginService for CapturePlugins {
+    fn wants_url(&self) -> bool {
+        false
+    }
+    fn open(
+        &self,
+        _scope: &ScopeSpec,
+        _wake: Arc<dyn Fn() + Send + Sync>,
+    ) -> Option<Box<dyn ScopeRunner>> {
+        None
+    }
+    fn governor(&self) -> Arc<Governor> {
+        Arc::new(Governor::default())
+    }
+    fn scope_holds(&self, _open: &ScopeSpec, _url: &str) -> bool {
+        true
+    }
+    fn declares_pass(&self, scope: &ScopeSpec) -> bool {
+        *self.0.lock().unwrap() = Some(scope.clone());
+        true
+    }
+}
+
+/// S2 / ADR-0032 UP-3: the toggle's `declares_pass` scope carries the application's verified
+/// evidence, same-uid and terminal facts (the inputs the daemon's classifier uses), so a T3
+/// application plugin declaring pass keys is seen and writes `addon-keys-off`.
+#[test]
+fn the_toggle_scope_carries_the_third_party_application_evidence() {
+    let mut f = native("gedit", "");
+    f.reader
+        .dir
+        .set_app_exe(app(), Some(&Arc::<str>::from("gedit")));
+    let ev = IdentityEvidence::Exe {
+        name: "gedit".into(),
+        path: "/usr/bin/gedit".into(),
+    };
+    f.reader.dir.set_app_evidence(app(), &ev);
+    f.reader.dir.set_app_same_uid(app(), true);
+    f.reader.dir.set_app_has_terminal(app(), true);
+    let seen = Arc::new(CapturePlugins(std::sync::Mutex::new(None)));
+    f.reader.plugins = Some(Arc::clone(&seen) as Arc<dyn PluginService>);
+    let fx = f.run(CoreCmd::InputProfileToggle, 1);
+    let (id, edit) = save_req(&fx);
+    assert!(matches!(
+        edit,
+        InputProfileEdit::Set(_, InputMode::AddonKeysOff)
+    ));
+    let scope = seen
+        .0
+        .lock()
+        .unwrap()
+        .clone()
+        .expect("declares_pass called");
+    assert!(!scope.doc);
+    assert_eq!(scope.evidence, ev);
+    assert!(scope.same_uid);
+    assert!(
+        scope.has_terminal,
+        "the terminal latch reaches the classifier"
+    );
+    let _ = answer(
+        &mut f,
+        id,
+        InputProfileOutcome::Written,
+        Some(profile_map(&[])),
+    );
 }
 
 #[test]

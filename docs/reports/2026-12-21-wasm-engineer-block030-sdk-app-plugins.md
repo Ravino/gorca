@@ -2,6 +2,9 @@
 
 Date: 2026-12-21. Owner: wasm-engineer. Scope: ADR-0031 slices 12d, 12e, 12f, 12g and the
 M18 plugin SDK preview; slice 12h remains deferred by the owner decision of 2026-10-27.
+**Amended 2026-12-21 after the block review:** the M1–M3 and S1–S7 findings and nits N2/N4/N6
+were fixed; see `docs/reports/2026-12-21-wasm-engineer-block030-review-fixes.md`. The lines below
+that describe the original commit are kept, with the corrected state marked.
 
 ## Landed
 
@@ -16,8 +19,9 @@ M18 plugin SDK preview; slice 12h remains deferred by the owner decision of 2026
   notice once per `(id, digest)` per session and delivers live notices through a sink.
   `gorca-plugin-host::residency` plans the RS-1 startup share (first-party first, then trusted
   interactive packages with decayed activation count > 0 inside 32 MiB / 50 ms, id tie-break);
-  the daemon keeps activation counts and exposes `residency_plan()`. `CacheDirectory=gorca` was
-  already present in `contrib/systemd/gorca.service`.
+  the daemon keeps a per-id activation ledger (noted only for opened entries after the T3 cap,
+  half-life 24 h, cap 1024, persistent across entry reloads) and exposes the diagnostics-only
+  `residency_plan()`. `CacheDirectory=gorca` was already present in `contrib/systemd/gorca.service`.
 - **12f system scopes**: `world = "data"` K0 package support (no component, `scopes.toml` only for
   `[provides] system-scopes`, pinned first-party only), `plugins/system-scopes/` with the closed
   schema-1 data, deterministic pin in `plugins/pins.txt`, build script support for data packages,
@@ -27,11 +31,18 @@ M18 plugin SDK preview; slice 12h remains deferred by the owner decision of 2026
   model and connector (`proc::verified_evidence`, `fetch`, JSON/AppInfo), `ScopeSpec` carries
   evidence, same-uid and terminal flags; daemon matches app selectors against evidence,
   activates trusted app-module packages on `Ordinary` scopes without terminal/secret/system
-  classes; `[[watch]]` gains additive `role` and `accessible-id`; AP-2 text-only changes never
-  trigger third-party derives; a terminal node in an app scope ends all third-party jobs and
-  retracts their live facts (fail closed until 12h). Admin `check`/`trust` load the scopes data
-  for MV-9; new tests: `sysscope` G-19/loader table, `mv9_check` G-20 admin, `plugin_local`
-  G-18 and activation G-20, core AP-2/AP-3, watch parser, SDK tests.
+  classes; `[[watch]]` gains additive `role` and `accessible-id` (the connector reads AT-SPI
+  `AccessibleId` into `dom_id`); AP-2 text-only changes never trigger third-party derives on
+  document rows (native app rows carry content in `name`); a terminal node in an app scope ends
+  all third-party jobs and retracts their live facts; every third-party admission/schedule path
+  is gated on it, including in-flight replies, and the runner cancels third parties; app-actor
+  `DocumentWeb`/`Iframe` subtrees are opaque to third parties (Document boundary); foreign peer
+  references are cut by the connector (Peer boundary). Admin `check`/`trust` load the scopes data
+  for MV-9 and fail closed when it is unavailable; the input toggle carries app evidence,
+  same-uid and terminal facts; new tests: `sysscope` G-19/loader table, `mv9_check` G-20 admin,
+  `plugin_local`
+  G-18 and activation G-20, core AP-2/AP-3, watch parser, SDK tests; review fixes add M1/M2/M3,
+  G-21..G-25 synthetic/property and S1/S2/S6/S7 regressions.
 - Docs/config: config-reference schema 7 and addon keys; README/README.ru, status, phase-3 ledger,
   ADR-0031 slice table and decisions updated.
 
@@ -51,14 +62,21 @@ M18 plugin SDK preview; slice 12h remains deferred by the owner decision of 2026
 ## Known limits / follow-ups
 
 - 12h SS-5 credential entry remains deferred; terminal-containing application scopes fail closed
-  (`Unknown` / third parties ended).
+  (`Unknown`; third-party watches, pending work, in-flight replies and live facts end when a
+  `terminal` row appears).
 - The helper wire still uses the old `ID`/`OK <identity>` reply: class is inferred from the
   identity prefix and a native helper-verified executable has no canonical path on that wire.
-  `proc::desktop_attestation` is implemented and pure-tested-ready but not wired into the helper
-  request path; flatpak proxy-peer verification (AS-4 / V-1) is not separately probed live.
-- RS-1 is a residency planner and activation counter; the runtime still instantiates per scope
-  at attach (no persistent startup `.cwasm` instance adoption/warm(0) yet).
-- Per-peer opaque boundaries (AS-3) reuse the existing frame/opaque mechanisms for document
-  scopes; full cross-peer boundary enumeration for application trees was not added in this round.
-- G-17 scale (1000+200 manifests, p99 <= 5 us) was not benchmarked; the host/identity indexes are
-  the same O(1) lookups as 12b.
+  `proc::desktop_attestation` is hardened (root-owned directories/files, quoted `Exec=` parsing,
+  field codes, full argv pattern with `argv[0]` program, exact scope suffix) and unit-tested,
+  but still not wired into `verified_evidence` because the connector lacks the `interpreters`
+  list; flatpak proxy-peer has a synthetic unit test (G-24) and an ignored live probe (V-1).
+- RS-1 now has a decayed persistent activation ledger and counts only opened entries; the
+  planner remains diagnostics-only: the runtime still instantiates per scope at attach (no
+  startup adoption/warm(0) yet).
+- `Boundary::Document` is implemented for application trees (DocumentWeb/Iframe subtrees opaque
+  to third parties through the bridge opaque set). `Boundary::Peer` relies on the connector
+  dropping foreign-bus GetItems/parent references (`fetch/items.rs` tests); there is no
+  separate per-peer registry in the app actor beyond one actor/scope per AT-SPI peer.
+- G-25's 10k terminal-storm property and AP-2 tests are synthetic bridge/fuse tests; the
+  keypress ΔP99 ≤ 0.3 ms measurement and a live flatpak probe were not run. G-17 scale
+  (1000+200 manifests, p99 <= 5 us) was not benchmarked.

@@ -170,6 +170,36 @@ impl Caller {
         Ok(map.into_iter().collect())
     }
 
+    /// The AT-SPI `AccessibleId` property of `path` (AP-8), empty as `None`. An error reply
+    /// (an older toolkit without the property) is an answer; only a timeout or dead connection
+    /// is an error. Values are clipped by the caller like attributes.
+    pub(super) async fn accessible_id_of(
+        &self,
+        path: &str,
+        deadline: Deadline,
+    ) -> Result<Option<String>, DbusError> {
+        let m = match self
+            .call(
+                &self.bus_name,
+                deadline,
+                path,
+                PROPS,
+                "Get",
+                &(ACCESSIBLE, "AccessibleId"),
+            )
+            .await
+        {
+            Ok(m) => m,
+            Err(DbusError::Zbus(zbus::Error::MethodError(..))) => return Ok(None),
+            Err(e) => return Err(e),
+        };
+        let v = m
+            .body()
+            .deserialize::<OwnedValue>()
+            .map_err(DbusError::Zbus)?;
+        Ok(String::try_from(v).ok().filter(|s: &String| !s.is_empty()))
+    }
+
     pub(super) async fn prop(
         &self,
         dest: &str,

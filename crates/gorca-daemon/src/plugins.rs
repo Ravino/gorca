@@ -22,7 +22,7 @@ mod reload;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering as AtomicOrdering};
+use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, RwLock};
 use std::time::{Duration, Instant};
 
@@ -520,8 +520,27 @@ struct Entry {
     /// When the plugin was masked in a scope (ADR-0019 §2.5 escalation to `Quarantined`).
     masked_at: Mutex<Vec<Instant>>,
     quarantined: AtomicBool,
-    /// Decayed activation count for the residency share (RS-1); 0 = never activated.
-    activations: AtomicU64,
+    /// The decayed activation ledger shared by every generation of the entry (RS-1).
+    activations: Arc<ActivationLedger>,
+}
+
+/// RS-1 activation history kept by plugin id for the life of the process: a reload or a new
+/// package generation does not reset what the user actually used.
+#[derive(Debug, Default)]
+struct ActivationLedger {
+    counters: Mutex<HashMap<String, gorca_plugin_host::residency::ActivationCounter>>,
+}
+
+impl ActivationLedger {
+    fn note(&self, id: &str) {
+        let mut g = lock(&self.counters);
+        g.entry(id.to_owned()).or_default().note(Instant::now());
+    }
+
+    fn decayed(&self, id: &str) -> u64 {
+        let g = lock(&self.counters);
+        g.get(id).map_or(0, |c| c.decayed(Instant::now()))
+    }
 }
 
 /// Masked in this many scopes within [`QUARANTINE_WINDOW`] is quarantined.
@@ -818,6 +837,8 @@ pub struct PluginRuntime {
     notice_sink: Mutex<Option<NoticeSink>>,
     /// The loaded `gorca.system-scopes` data (ADR-0031 SY-3); `None` fails closed.
     system_scopes: Option<Arc<SystemScopes>>,
+    /// RS-1 activation history, shared across entry reloads.
+    activations: Arc<ActivationLedger>,
 }
 
 impl std::fmt::Debug for PluginRuntime {
@@ -982,6 +1003,7 @@ impl PluginRuntime {
                 tracing::warn!("system scopes package missing: application scopes stay closed");
             }
         }
+        let activations = Arc::new(ActivationLedger::default());
         let mut first: Vec<Arc<Entry>> = Vec::new();
         if let Some(d) = &opts.first_party_dir {
             for dir in package_dirs(d) {
@@ -1039,7 +1061,7 @@ impl PluginRuntime {
                     stop: Arc::new(AtomicBool::new(false)),
                     masked_at: Mutex::new(Vec::new()),
                     quarantined: AtomicBool::new(false),
-                    activations: AtomicU64::new(0),
+                    activations: Arc::clone(&activations),
                 }));
             }
         }
@@ -1080,6 +1102,7 @@ impl PluginRuntime {
             structure_optin: AtomicBool::new(true),
             notice_sink: Mutex::new(None),
             system_scopes,
+            activations: Arc::clone(&activations),
             placement_shape: opts
                 .placement_variant
                 .map_or_else(Shape::default, Shape::of),
@@ -1130,6 +1153,7 @@ impl PluginRuntime {
             structure_optin: AtomicBool::new(true),
             notice_sink: Mutex::new(None),
             system_scopes: None,
+            activations: Arc::new(ActivationLedger::default()),
         }
     }
 
@@ -1141,8 +1165,9 @@ impl PluginRuntime {
     }
 
     /// The startup residency plan (ADR-0031 RS-1): first-party interactive packages first,
-    /// then trusted interactive packages with a non-zero activation count, within the startup
-    /// budget. A planning/diagnostics view; per-scope actors stay on demand.
+    /// then trusted interactive packages ordered by their decayed activation count, within the
+    /// startup budget. A planning/diagnostics view only: startup adoption is not wired, so
+    /// per-scope actors stay on demand.
     #[must_use]
     pub fn residency_plan(&self) -> gorca_plugin_host::residency::Plan {
         let reg = self.registry();
@@ -1157,7 +1182,7 @@ impl PluginRuntime {
                 interactive: e.manifest.priority == Priority::Interactive,
                 bytes: u64::from(e.manifest.memory_mib) << 20,
                 us: 5_000,
-                activations: e.activations.load(AtomicOrdering::Relaxed),
+                activations: e.activations.decayed(&e.manifest.id),
             })
             .collect();
         gorca_plugin_host::residency::plan_residents(&candidates)
@@ -1277,9 +1302,6 @@ impl PluginService for PluginRuntime {
             .map(Arc::clone)
             .collect();
         // At most eight third parties per scope, in id order (SC-7).
-        for e in &matched {
-            e.activations.fetch_add(1, AtomicOrdering::Relaxed);
-        }
         let mut third = 0usize;
         let mut over = 0usize;
         matched.retain(|e| {
@@ -1331,6 +1353,10 @@ impl PluginService for PluginRuntime {
                 return None;
             }
         };
+        // RS-1 counts only entries that actually opened (after the T3 cap and the actor start).
+        for e in &matched {
+            e.activations.note(&e.manifest.id);
+        }
         let plugins: Vec<ScopePlugin> = matched
             .iter()
             .map(|e| {
@@ -1524,6 +1550,8 @@ struct ScopePlugin {
     exec_ewma: f64,
     /// The loaded entry: its stop flag ends the plugin in this scope (ADR-0031 §2.3.3).
     entry: Option<Arc<Entry>>,
+    /// A third-party plugin ended by a terminal node in this scope (AP-3, fail closed).
+    ended: bool,
 }
 
 impl ScopePlugin {
@@ -1535,6 +1563,10 @@ impl ScopePlugin {
     /// The plugin must stop (untrusted, disabled, changed, removed, quarantined).
     fn stopped(&self) -> bool {
         self.entry.as_ref().is_some_and(|e| e.stopped())
+    }
+
+    fn is_third_party(&self) -> bool {
+        self.entry.as_ref().is_some_and(|e| e.third_party())
     }
 
     fn with_priority(mut self, p: Priority) -> Self {
@@ -1554,6 +1586,7 @@ impl ScopePlugin {
             masked: false,
             exec_ewma: B2_INTERACTIVE.as_secs_f64() / 4.0,
             entry: None,
+            ended: false,
         }
     }
 }
@@ -1707,6 +1740,11 @@ impl PluginScope {
         let p = self.plugins.get_mut(plugin)?;
         let targets: Vec<u32> = job.nodes.iter().map(|d| d.node).collect();
         // A stopped plugin gets no more work; the nodes are not retried (it is being masked).
+        // An ended third party (terminal node) gets nothing new: the core has already dropped
+        // its watches and facts (AP-3).
+        if p.ended {
+            return None;
+        }
         if p.stopped() {
             self.synthetic.push(Reply {
                 plugin,
@@ -2795,6 +2833,9 @@ impl ScopeRunner for PluginScope {
             return out;
         }
         for (i, p) in self.plugins.iter().enumerate() {
+            if p.ended {
+                continue;
+            }
             let Some(e) = p.entry.as_ref() else { continue };
             for idx in vaction_matches(e, row) {
                 out.push((i, idx));
@@ -2833,6 +2874,9 @@ impl ScopeRunner for PluginScope {
             return out;
         }
         for (i, p) in self.plugins.iter().enumerate() {
+            if p.ended {
+                continue;
+            }
             let Some(e) = p.entry.as_ref() else { continue };
             for idx in vgroup_matches(e, row) {
                 out.push((i, idx));
@@ -2847,6 +2891,9 @@ impl ScopeRunner for PluginScope {
             return out;
         }
         for (i, p) in self.plugins.iter().enumerate() {
+            if p.ended {
+                continue;
+            }
             let Some(e) = p.entry.as_ref() else { continue };
             if !e.grants.contains(Perms::INPUT_POLICY) {
                 continue;
@@ -2869,6 +2916,9 @@ impl ScopeRunner for PluginScope {
             return out;
         }
         for (i, p) in self.plugins.iter().enumerate() {
+            if p.ended {
+                continue;
+            }
             if let Some(w) = p.watches.iter().find(|w| watch_hits(w, row)) {
                 out.push((i, w.id));
             }
@@ -2957,6 +3007,48 @@ impl ScopeRunner for PluginScope {
         }
     }
 
+    fn cancel_third_parties(&mut self) {
+        let ended: Vec<usize> = self
+            .plugins
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| p.is_third_party() && !p.ended)
+            .map(|(i, _)| i)
+            .collect();
+        if ended.is_empty() {
+            return;
+        }
+        let ended_flags: Vec<bool> = self
+            .plugins
+            .iter()
+            .map(ScopePlugin::is_third_party)
+            .collect();
+        for (i, p) in self.plugins.iter_mut().enumerate() {
+            if ended_flags[i] {
+                p.ended = true;
+                p.masked = true;
+            }
+        }
+        let ids: Vec<(usize, JobId)> = self
+            .jobs
+            .iter()
+            .filter(|(_, info)| ended_flags[info.plugin])
+            .map(|(id, info)| (info.plugin, *id))
+            .collect();
+        for (plugin, id) in ids {
+            self.jobs.remove(&id);
+            self.runner
+                .cancel(u32::try_from(plugin).unwrap_or(u32::MAX), id);
+        }
+        self.synthetic
+            .retain(|r| !ended_flags.get(r.plugin).copied().unwrap_or(false));
+        for p in &ended {
+            self.runner
+                .set_warm(u32::try_from(*p).unwrap_or(u32::MAX), false);
+            tracing::info!(plugin = %self.plugins[*p].meta.name, "third-party plugin ended by terminal node");
+        }
+    }
+
     fn poll(&mut self, out: &mut Vec<Reply>) {
         self.poll_inner(out, false);
     }
@@ -2984,11 +3076,14 @@ impl ScopeRunner for PluginScope {
         // keeps it until the mask has been reported.
         !self.jobs.is_empty()
             || !self.synthetic.is_empty()
-            || self.plugins.iter().any(|p| p.stopped() && !p.masked)
             || self
                 .plugins
                 .iter()
-                .any(|p| matches!(p.slot.state(), SlotState::Backoff { .. }))
+                .any(|p| !p.ended && p.stopped() && !p.masked)
+            || self
+                .plugins
+                .iter()
+                .any(|p| !p.ended && matches!(p.slot.state(), SlotState::Backoff { .. }))
     }
 }
 
@@ -2997,11 +3092,19 @@ impl PluginScope {
     /// last handoff waited for; the others stay in the mailbox and the writer is woken again to
     /// take them in a later turn.
     fn poll_inner(&mut self, out: &mut Vec<Reply>, waited_only: bool) {
-        out.append(&mut self.synthetic);
+        let synthetic = std::mem::take(&mut self.synthetic);
+        out.extend(
+            synthetic
+                .into_iter()
+                .filter(|r| !self.plugins.get(r.plugin).is_some_and(|p| p.ended)),
+        );
         let now = self.now();
         // A plugin that was stopped is masked at once: its facts leave the model and nothing
         // lifts the mask again in this scope.
         for (i, p) in self.plugins.iter_mut().enumerate() {
+            if p.ended {
+                continue;
+            }
             if p.stopped() && !p.masked {
                 p.masked = true;
                 tracing::info!(plugin = %p.meta.name, "plugin stopped in this scope");
@@ -3015,6 +3118,9 @@ impl PluginScope {
         }
         // A backoff that has run out lifts the mask; the core re-derives everything watched.
         for (i, p) in self.plugins.iter_mut().enumerate() {
+            if p.ended {
+                continue;
+            }
             if let SlotState::Backoff { until } = p.slot.state()
                 && now >= until
             {
@@ -3050,6 +3156,7 @@ impl PluginScope {
                     ..
                 } = r
                     && let Some(p) = self.plugins.get_mut(plugin as usize)
+                    && !p.ended
                 {
                     let was_masked = p.masked;
                     let _ = p.slot.on_reply(slot_epoch, Event::Fault(kind), now);
