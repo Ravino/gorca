@@ -3,14 +3,51 @@
 All notable changes to gorca are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The workspace
-version in `Cargo.toml` is `0.3.0`; release bundles take their version from the release tag
+version in `Cargo.toml` is `0.3.1`; release bundles take their version from the release tag
 (see `docs/release/process.md`). The first public release is `0.1.0` (the first closed alpha:
 Phase 2 close-out, M11 hardening, the packaging slice and the public release preparation); the
-current release is `0.3.0`.
+current release is `0.3.1`.
 The entries below summarise the work since the project started on 2026-10-12. The detailed record
 is `docs/decisions.md`.
 
 ## [Unreleased]
+
+## [0.3.1] - 2026-12-21
+
+### Changes in 0.3.1
+
+Fixed
+
+- Block 0.3.0 r2 review fixes (ADR-0031 12d–12g): application-scope `Boundary::Document` now
+  treats `SemRole::Document`, `DocumentWeb` and `Iframe` as opaque boundaries in core fusion and
+  connector ancestry/subtree traversal; `FuseWriter` computes node opacity before upsert so
+  children arriving before their non-document ancestry resolves fail closed, and ancestry keeps
+  the boundary row while truncating; `AccessibleId` is fetched independently of `PropMask::ATTRS`
+  across fetch, ancestry, subtree, sibling/child snapshots and bounded cache dumps, with the real
+  connector path exercised by G-23; optional `GetAttributes` and `AccessibleId` calls race
+  against independent graces; partial LIGHT replies preserve attribute-derived row fields
+  (`tag`, `class`, `aria_role`, `dom_id`); desktop `Exec=` placeholder matching is polynomial; app-scope
+  `[[input]]`/`[[pass-keys]]` policies are inert (document scopes only), peer isolation and
+  incremental opacity/reset behavior are tested, and evidence/terminal directory publication is
+  covered.
+- CI: Ubuntu runner apt setup disables/removes third-party Microsoft sources before
+  `apt-get update` (with retries) in both check and release jobs; connector desktop-attestation
+  tests discover trusted system fixtures dynamically instead of hard-coding one distro layout and
+  emit a visible `SKIP:` only when the host lacks such a fixture; the tag release workflow keeps
+  an already published release's verified assets instead of clobbering them; the flaky ext-host
+  Wasm settings capability ordering test is deterministic across pooled worker commands.
+
+Known limitations in this release: slice 12h (SS-5 credential entry in terminals) remains
+deferred by the owner, so third-party application plugins stay off any scope containing a
+terminal node. The pre-terminal T3 window (probe D) remains until 12h/SS-5: a pre-terminal
+watched row can run one third-party job before the first Terminal row fuses, after which the
+fact is retracted and later changes schedule nothing (documented and tested; no reliable
+pre-terminal terminal detection exists in core without 12h/SS-5). Desktop attestation is still
+unwired (`verified_evidence` does not call it; wiring needs kernel-verified `/proc/<pid>/exe`
+identity with same device/inode and off-executor filesystem checks), the identity helper wire
+carries no canonical path or desktop class, G-21/G-22/G-24/G-25 remain partial/synthetic, and
+RS-1 residency is a diagnostics-only planner without startup adoption; the plugin warm hook, one
+extension/plugin ABI, plugin store/signing and default-scheduler decision remain open.
 
 ## [0.3.0] - 2026-12-21
 
@@ -818,6 +855,7 @@ Phase 2 (daily-driver reader)
   loop on a vanished session bus).
 
 [Unreleased]: https://github.com/Ravino/gorca/commits/main
+[0.3.1]: https://github.com/Ravino/gorca/releases/tag/v0.3.1
 [0.3.0]: https://github.com/Ravino/gorca/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Ravino/gorca/releases/tag/v0.2.0
 [0.1.1]: https://github.com/Ravino/gorca/releases/tag/v0.1.1

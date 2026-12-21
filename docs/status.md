@@ -1,8 +1,8 @@
 # gorca status and roadmap
 
-As of 2026-12-21, gorca is at **0.3.0** (early alpha): a working screen reader for GNOME on
-Debian 13. The latest public release, `v0.3.0`, is available from
-[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.3.0) as a portable static Linux
+As of 2026-12-21, gorca is at **0.3.1** (early alpha): a working screen reader for GNOME on
+Debian 13. The latest public release, `v0.3.1`, is available from
+[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.3.1) as a portable static Linux
 x86_64 bundle (daemon, extensions, first-party plugin packages, cue sounds, settings app, Shell
 helper and installer). There is no apt package yet.
 
@@ -12,11 +12,11 @@ the remaining work is grouped into release blocks. Detailed engineering records 
 
 ## How to try it
 
-- Install and verify: follow [`docs/user-guide/install.md`](user-guide/install.md). The 0.3.0
+- Install and verify: follow [`docs/user-guide/install.md`](user-guide/install.md). The 0.3.1
   distribution is a plain binary at `/usr/local/bin/gorca`; the installer also installs and
   verifies the pinned first-party plugin packages under `/usr/lib/gorca/addons`. Download
-  `gorca-0.3.0-linux-x86_64.tar.gz` and its `.sha256` from
-  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.3.0), verify the checksum,
+  `gorca-0.3.1-linux-x86_64.tar.gz` and its `.sha256` from
+  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.3.1), verify the checksum,
   extract it and run `./install.sh --system` (preview with `--dry-run`, check with `--verify`);
   from a source checkout, `make release` then `tools/install-dev.sh --system` does the same. There
   is no apt package yet.
@@ -163,15 +163,17 @@ the remaining work is grouped into release blocks. Detailed engineering records 
 - Plugins are experimental and may miss pages when a site changes its markup (Telegram Web is the
   example); the statistical scheduler is available but not the default. Third-party application
   plugins stay off any scope with a terminal node (slice 12h, terminal credential entry, is
-  deferred), the identity helper wire carries no canonical path or desktop class, desktop
-  attestation is not wired to the interpreter list, the flatpak proxy-peer check has only a
-  synthetic test, RS-1 residency is a diagnostics-only planner without startup adoption, and the
-  G-25 keypress latency and G-17 scale numbers were not measured. The plugin warm hook, one
-  extension/plugin ABI, plugin store/signing and default-scheduler decision remain open.
+  deferred); a pre-terminal watched row can still run one third-party job before the first
+  Terminal row fuses and is retracted afterwards (probe D residual until 12h/SS-5). The identity
+  helper wire carries no canonical path or desktop class, desktop attestation is not wired to the
+  interpreter list, the flatpak proxy-peer check has only a synthetic test, RS-1 residency is a
+  diagnostics-only planner without startup adoption, and the G-25 keypress latency and G-17 scale
+  numbers were not measured. The plugin warm hook, one extension/plugin ABI, plugin
+  store/signing and default-scheduler decision remain open.
 - The live graph export source and a live browser-bus fact source are not active yet (the core
   fact runtime is wired, but no live source is registered); the combined M-14 admission p99 budget
   under a loaded host is still open, and a full daemon hit-test round trip is still pending.
-- Distribution status: `v0.3.0` is a public source and binary release on GitHub Releases; there is
+- Distribution status: `v0.3.1` is a public source and binary release on GitHub Releases; there is
   no apt repository or other package yet. Settings, file formats and interfaces can still change;
   braille is not implemented.
 
@@ -189,7 +191,7 @@ start from what is actually left.
 |---|---|---|---|
 | **0.1** (released as `v0.1.1`) | Daily driver alpha | A GNOME reader the owner and a small technical cohort can install and use daily | Everything under "What works today", released as a plain binary bundle (portable static x86_64 tarball on GitHub Releases) and installable from source; the limitations above. |
 | **0.2** (released as `v0.2.0`) | Block 1: Stability and loose ends | Close what 0.1 started | Fact runtime wired into core/daemon; virtual actions leftovers (virtual-button stops, popup return/origin, pointer geometry, review activation/confirmation); X-10 private/incognito window detection; Shell 22/22 and VTE 21/21 fixes; Block 0.2.0 review fixes; remaining CI/docs follow-ups. Open for later blocks: keys injection/connector menu merging, live fact source and M-14 loaded-host budget, Qt5 (blocked by the a11y-bus registration race) and Electron parity, 8-hour soak. |
-| **0.3** (current, released as `v0.3.0`) | Block 2: Plugin SDK and app plugins (preview) | Let outside developers build reliable plugins | Plugin SDK preview (`sdk`, `new`, `build`, `docs/guide/writing-a-plugin.md`); application-scoped third-party plugins with identity evidence, `[[watch]]` role/accessible-id, document/peer/terminal boundaries and MV-9; pinned `gorca.system-scopes` K0 data package; schema 7 `report.addon_*` notices; RS-1 residency planner diagnostics; review fixes. Open: slice 12h terminal credential entry (deferred), startup residency adoption, helper wire/desktop attestation wiring, one consistent extension and plugin interface with the warm hook, plugin distribution and consent beyond the CLI, and a decision on the default scheduler. |
+| **0.3** (current, released as `v0.3.1`) | Block 2: Plugin SDK and app plugins (preview) | Let outside developers build reliable plugins | Plugin SDK preview (`sdk`, `new`, `build`, `docs/guide/writing-a-plugin.md`); application-scoped third-party plugins with identity evidence, `[[watch]]` role/accessible-id, document/peer/terminal boundaries and MV-9; pinned `gorca.system-scopes` K0 data package; schema 7 `report.addon_*` notices; RS-1 residency planner diagnostics; r1/r2 review fixes (opaque Document/DocumentWeb/Iframe boundaries, fail-closed pre-upsert opacity, AccessibleId across all fetch paths/cache dumps, independent graces, partial LIGHT row-attr preservation); CI fixes. Open: slice 12h terminal credential entry (deferred; pre-terminal T3 window remains), startup residency adoption, helper wire/desktop attestation wiring, one consistent extension and plugin interface with the warm hook, plugin distribution and consent beyond the CLI, and a decision on the default scheduler. |
 | **0.4** | Block 3: Braille | Read by touch | Braille output over brlapi/liblouis; routing keys; braille for focus/change, review, browse and navigation; secret handling; braille settings; testing on a real display. |
 | **0.5** | Block 4: More sources (Newton) | A second accessibility source running side by side | Newton (Wayland-native, AccessKit-based) connector alongside AT-SPI; additional fact sources once the runtime is wired; both sources active on one fused model with no core dependency on a connector. |
 | **0.6** | Block 5: Math and immersive representation (preview) | A research preview of richer reading representations | Experimental preview based on the deferred vision study; timing depends on the dissertation and may slip or be reordered; non-blocking for 1.0. |
