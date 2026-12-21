@@ -80,8 +80,11 @@ impl ChordMods {
 pub struct ChordSpec {
     /// A gorca modifier is held.
     pub gorca: bool,
+    /// A braille display key chord (`brl+<name>`): only `key` is set, never modifiers/presses.
+    pub braille: bool,
     pub mods: ChordMods,
-    /// XKB keysym name, lower-cased (`t`, `f12`, `kp_home`, `prior`).
+    /// XKB keysym name, lower-cased (`t`, `f12`, `kp_home`, `prior`); for a braille chord the
+    /// canonical braille key name (`pan_left`).
     pub key: String,
     /// 1 to 3: the press that triggers it.
     pub presses: u8,
@@ -89,6 +92,10 @@ pub struct ChordSpec {
 
 impl fmt::Display for ChordSpec {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.braille {
+            f.write_str("brl+")?;
+            return f.write_str(&self.key);
+        }
         if self.gorca {
             f.write_str("gorca+")?;
         }
@@ -136,7 +143,10 @@ impl ChordSpec {
     /// function; every other refusal depends on the user's keymap or on where the set is
     /// attached.
     pub fn never_passed(&self) -> bool {
-        self.gorca || self.presses != 1 || matches!(self.key.as_str(), "tab" | "iso_left_tab")
+        self.braille
+            || self.gorca
+            || self.presses != 1
+            || matches!(self.key.as_str(), "tab" | "iso_left_tab")
     }
 
     /// Parse and normalise. The error is a short reason for the diagnostic.
@@ -144,6 +154,28 @@ impl ChordSpec {
         let s = s.trim();
         if s.is_empty() {
             return Err("empty chord");
+        }
+        if let Some(prefix) = s.get(..4)
+            && prefix.eq_ignore_ascii_case("brl+")
+        {
+            let rest = s.get(4..).unwrap_or("");
+            if rest.is_empty() {
+                return Err("missing braille key");
+            }
+            if rest.contains('*') {
+                return Err("a braille chord cannot take a press count");
+            }
+            if rest.contains('+') {
+                return Err("a braille chord has no other modifiers");
+            }
+            let key = gorca_braille::keys::parse(rest).map_err(|_| "unknown braille key name")?;
+            return Ok(ChordSpec {
+                gorca: false,
+                braille: true,
+                mods: ChordMods::default(),
+                key: key.as_str().to_owned(),
+                presses: 1,
+            });
         }
         let (body, presses) = match s.rsplit_once('*') {
             Some((b, n)) if !b.is_empty() => match n.trim() {
@@ -163,6 +195,7 @@ impl ChordSpec {
         }
         let mut spec = ChordSpec {
             gorca: false,
+            braille: false,
             mods: ChordMods::default(),
             key: normalise_key(key),
             presses,
@@ -212,7 +245,8 @@ impl ChordSpec {
 
     /// KC-5: may this chord, which has no gorca modifier, be bound in `ctx`?
     pub fn allowed_without_gorca(&self, ctx: ContextName) -> bool {
-        if self.gorca {
+        if self.gorca || self.braille {
+            // ADR-0009 §10.2: braille chords never reach the keyboard (KC-5 is exempt).
             return true;
         }
         match ctx {
@@ -230,7 +264,10 @@ impl ChordSpec {
 
     /// Single letters and digits without any modifier would break typing outside browse/review.
     pub fn is_plain_text_key(&self) -> bool {
-        !self.gorca && self.mods == ChordMods::default() && self.is_single_letter_or_digit()
+        !self.gorca
+            && !self.braille
+            && self.mods == ChordMods::default()
+            && self.is_single_letter_or_digit()
     }
 
     /// ADR-0034 §2.2: Escape, Return, KP_Enter and Shift+Return are fixed in `Chooser` and
@@ -239,7 +276,13 @@ impl ChordSpec {
         if !matches!(ctx, ContextName::Chooser | ContextName::Prompt) {
             return false;
         }
-        if self.gorca || self.presses != 1 || self.mods.ctrl || self.mods.alt || self.mods.super_ {
+        if self.braille
+            || self.gorca
+            || self.presses != 1
+            || self.mods.ctrl
+            || self.mods.alt
+            || self.mods.super_
+        {
             return false;
         }
         matches!(self.key.as_str(), "escape" | "return" | "kp_enter")
@@ -257,11 +300,27 @@ pub type Binding = Option<String>;
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ResolvedKeymap {
     pub contexts: BTreeMap<ContextName, BTreeMap<ChordSpec, Binding>>,
+    /// Per-display-driver layers (`[keymap."brl:<driver>".<context>]`), keyed by lower-case
+    /// driver code (ADR-0009 §10.3).
+    pub drivers: BTreeMap<Box<str>, BTreeMap<ContextName, BTreeMap<ChordSpec, Binding>>>,
+    /// User general layer before merging (`user_contexts` is the user file only).
+    pub user_contexts: BTreeMap<ContextName, BTreeMap<ChordSpec, Binding>>,
+    /// Shipped preset general layer (keyboard preset plus braille preset).
+    pub preset_contexts: BTreeMap<ContextName, BTreeMap<ChordSpec, Binding>>,
 }
 
 impl ResolvedKeymap {
     pub fn table(&self, ctx: ContextName) -> Option<&BTreeMap<ChordSpec, Binding>> {
         self.contexts.get(&ctx)
+    }
+
+    /// One driver layer's table for `ctx`.
+    pub fn driver_table(
+        &self,
+        driver: &str,
+        ctx: ContextName,
+    ) -> Option<&BTreeMap<ChordSpec, Binding>> {
+        self.drivers.get(driver)?.get(&ctx)
     }
 
     /// Every `(context, chord, command)` triple that binds a command.
@@ -292,6 +351,8 @@ pub(crate) struct LayerEntry {
     pub chord_text: String,
     pub command: String,
     pub span: Option<(u32, u32)>,
+    /// `Some(driver)`: a `[keymap."brl:<driver>".<ctx>]` entry (only `brl+` chords allowed).
+    pub driver: Option<Box<str>>,
 }
 
 /// Merge one layer into `map` with KC-1 (later entry wins within a layer, with a diagnostic),
@@ -302,9 +363,13 @@ pub(crate) fn merge_layer(
     layer_name: &str,
     diags: &mut Vec<Diag>,
 ) {
-    let mut seen: BTreeSet<(ContextName, ChordSpec)> = BTreeSet::new();
+    let mut seen: BTreeSet<(Option<Box<str>>, ContextName, ChordSpec)> = BTreeSet::new();
     for e in entries {
-        let path = format!("keymap.{}.{}", e.ctx.name(), quote_if_needed(&e.chord_text));
+        let ctx_name = match &e.driver {
+            Some(driver) => format!("brl:{driver}.{}", e.ctx.name()),
+            None => e.ctx.name().to_owned(),
+        };
+        let path = format!("keymap.{ctx_name}.{}", quote_if_needed(&e.chord_text));
         let chord = match ChordSpec::parse(&e.chord_text) {
             Ok(c) => c,
             Err(reason) => {
@@ -319,6 +384,17 @@ pub(crate) fn merge_layer(
                 continue;
             }
         };
+        if e.driver.is_some() && !chord.braille {
+            diags.push(Diag::error(
+                path,
+                e.span,
+                DiagMsg::BadChord {
+                    chord: e.chord_text,
+                    reason: "a braille driver table accepts only brl+ chords",
+                },
+            ));
+            continue;
+        }
         if !chord.allowed_without_gorca(e.ctx) {
             diags.push(Diag::error(
                 path,
@@ -354,7 +430,7 @@ pub(crate) fn merge_layer(
             ));
             continue;
         }
-        if !seen.insert((e.ctx, chord.clone())) {
+        if !seen.insert((e.driver.clone(), e.ctx, chord.clone())) {
             diags.push(Diag::warning(
                 path,
                 e.span,
@@ -363,16 +439,30 @@ pub(crate) fn merge_layer(
                 },
             ));
         }
-        let _ = layer_name;
         let binding = if e.command == "none" {
             None
         } else {
             Some(e.command)
         };
-        map.contexts
-            .entry(e.ctx)
-            .or_default()
-            .insert(chord, binding);
+        if let Some(driver) = e.driver {
+            map.drivers
+                .entry(driver)
+                .or_default()
+                .entry(e.ctx)
+                .or_default()
+                .insert(chord, binding);
+        } else {
+            map.contexts
+                .entry(e.ctx)
+                .or_default()
+                .insert(chord.clone(), binding.clone());
+            let layer = if layer_name == "user" {
+                &mut map.user_contexts
+            } else {
+                &mut map.preset_contexts
+            };
+            layer.entry(e.ctx).or_default().insert(chord, binding);
+        }
     }
 }
 
@@ -438,7 +528,110 @@ mod tests {
             chord_text: chord.to_owned(),
             command: cmd.to_owned(),
             span: None,
+            driver: None,
         }
+    }
+
+    fn driver_entry(ctx: ContextName, driver: &str, chord: &str, cmd: &str) -> LayerEntry {
+        LayerEntry {
+            driver: Some(Box::from(driver)),
+            ..entry(ctx, chord, cmd)
+        }
+    }
+
+    #[test]
+    fn braille_chords_parse_display_and_reject_bad_forms() {
+        let c = p("brl+pan_left");
+        assert!(c.braille && !c.gorca);
+        assert_eq!(c.key, "pan_left");
+        assert_eq!(c.presses, 1);
+        assert_eq!(c.to_string(), "brl+pan_left");
+        assert_eq!(p("BRL+cell_right").to_string(), "brl+cell_right");
+        assert_eq!(p("brl+fn12").to_string(), "brl+fn12");
+        for bad in [
+            "brl+",
+            "brl+pan_left*2",
+            "brl+ctrl+pan_left",
+            "brl+bogus",
+            "brl+PAN_LEFT",
+            "brl+pan_left+",
+        ] {
+            assert!(ChordSpec::parse(bad).is_err(), "{bad}");
+        }
+        // KC-5 exemption: braille chords are allowed in global/focus, never passed to pages.
+        assert!(p("brl+pan_left").allowed_without_gorca(ContextName::Global));
+        assert!(p("brl+pan_left").never_passed());
+        assert!(!p("brl+pan_left").is_plain_text_key());
+    }
+
+    #[test]
+    fn braille_driver_layers_accept_only_brl_chords_and_tombstones() {
+        let mut m = ResolvedKeymap::default();
+        let mut d = Vec::new();
+        merge_layer(
+            &mut m,
+            vec![
+                driver_entry(
+                    ContextName::Global,
+                    "vr",
+                    "brl+pan_left",
+                    "braille.pan_left",
+                ),
+                driver_entry(ContextName::Global, "vr", "brl+top", "none"),
+                driver_entry(ContextName::Global, "vr", "gorca+t", "info.window_title"),
+                entry(ContextName::Global, "brl+pan_right", "braille.pan_right"),
+            ],
+            "preset",
+            &mut d,
+        );
+        assert_eq!(d.len(), 1, "{d:?}");
+        assert!(matches!(d[0].msg, DiagMsg::BadChord { .. }));
+        let vr = m.driver_table("vr", ContextName::Global).unwrap();
+        assert_eq!(vr[&p("brl+pan_left")].as_deref(), Some("braille.pan_left"));
+        assert_eq!(vr[&p("brl+top")], None);
+        assert!(!vr.contains_key(&p("gorca+t")));
+        let g = m.table(ContextName::Global).unwrap();
+        assert_eq!(g[&p("brl+pan_right")].as_deref(), Some("braille.pan_right"));
+        assert!(!g.contains_key(&p("brl+top")));
+        // The layer split for braille precedence.
+        assert!(m.preset_contexts[&ContextName::Global].contains_key(&p("brl+pan_right")));
+        assert!(m.user_contexts.is_empty());
+    }
+
+    #[test]
+    fn user_braille_layer_overrides_preset_and_supports_tombstones() {
+        let mut m = ResolvedKeymap::default();
+        let mut d = Vec::new();
+        merge_layer(
+            &mut m,
+            vec![entry(
+                ContextName::Global,
+                "brl+pan_left",
+                "braille.pan_left",
+            )],
+            "preset",
+            &mut d,
+        );
+        merge_layer(
+            &mut m,
+            vec![
+                entry(ContextName::Global, "brl+pan_left", "none"),
+                entry(ContextName::Browse, "brl+top", "browse.cursor_top"),
+            ],
+            "user",
+            &mut d,
+        );
+        assert!(d.is_empty(), "{d:?}");
+        assert_eq!(
+            m.table(ContextName::Global).unwrap()[&p("brl+pan_left")],
+            None
+        );
+        assert!(m.preset_contexts[&ContextName::Global].contains_key(&p("brl+pan_left")));
+        assert_eq!(
+            m.user_contexts[&ContextName::Global][&p("brl+pan_left")],
+            None
+        );
+        assert!(m.user_contexts[&ContextName::Browse].contains_key(&p("brl+top")));
     }
 
     #[test]

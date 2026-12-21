@@ -102,6 +102,11 @@ pub fn enum_options(def: &SettingDef) -> Option<&'static [&'static str]> {
         ("verbosity", "level") => &["brief", "normal", "verbose"],
         ("verbosity", "confirmations") => &["full", "brief"],
         ("sounds", "mode" | "error" | "lock_keys") => &["speech", "both", "cue", "off"],
+        ("braille", "computer_braille") => &["auto", "always", "never"],
+        ("braille", "dots") => &["auto", "6", "8"],
+        ("braille", "cursor") => &["dots78", "dot7", "dot8", "blink", "off"],
+        ("braille", "status_cells") => &["off", "left", "right", "both"],
+        ("braille", "verbosity") => &["brief", "full"],
         _ => return None,
     };
     Some(opts)

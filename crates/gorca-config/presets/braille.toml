@@ -1,0 +1,45 @@
+# Shipped braille keymap (ADR-0009 section 10.2): shared by every keyboard preset and merged
+# after the selected keyboard preset, before the user file.
+
+[keymap.global]
+"brl+pan_left" = "braille.pan_left"
+"brl+pan_right" = "braille.pan_right"
+"brl+pan_left_half" = "braille.pan_left_half"
+"brl+pan_right_half" = "braille.pan_right_half"
+"brl+cell_left" = "braille.pan_left_cell"
+"brl+cell_right" = "braille.pan_right_cell"
+"brl+refresh" = "braille.refresh"
+"brl+line_up" = "review.above"
+"brl+line_down" = "review.below"
+"brl+win_up" = "review.prev_page"
+"brl+win_down" = "review.next_page"
+"brl+top" = "review.top"
+"brl+bottom" = "review.bottom"
+"brl+line_start" = "review.start_of_line"
+"brl+line_end" = "review.end_of_line"
+
+[keymap.browse]
+"brl+line_up" = "browse.cursor_prev_line"
+"brl+line_down" = "browse.cursor_next_line"
+"brl+win_up" = "browse.cursor_page_up"
+"brl+win_down" = "browse.cursor_page_down"
+"brl+top" = "browse.cursor_top"
+"brl+bottom" = "browse.cursor_bottom"
+"brl+line_start" = "browse.cursor_line_start"
+"brl+line_end" = "browse.cursor_line_end"
+
+[keymap.chooser]
+"brl+line_up" = "chooser.prev"
+"brl+line_down" = "chooser.next"
+"brl+win_up" = "chooser.page_up"
+"brl+win_down" = "chooser.page_down"
+"brl+top" = "chooser.first"
+"brl+bottom" = "chooser.last"
+
+[keymap.prompt]
+"brl+cell_left" = "prompt.cursor_left"
+"brl+cell_right" = "prompt.cursor_right"
+"brl+line_start" = "prompt.cursor_home"
+"brl+line_end" = "prompt.cursor_end"
+"brl+line_up" = "prompt.history_prev"
+"brl+line_down" = "prompt.history_next"

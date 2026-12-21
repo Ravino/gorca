@@ -6,8 +6,8 @@
 
 use std::fmt::Write as _;
 
-/// Current schema version (ADR-0005 7.3).
-pub const SCHEMA: u32 = 7;
+/// Current schema version (ADR-0005 7.3, ADR-0009 section 9).
+pub const SCHEMA: u32 = 8;
 
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
 pub enum Preset {
@@ -1197,6 +1197,8 @@ pub struct ReportSettings {
     pub addon_changed: bool,
     /// Announce that an add-on needs a rebuild for this gorca version.
     pub addon_incompatible: bool,
+    /// Speak braille notices once: display lost/restored, unavailable, table fallback.
+    pub braille: bool,
 }
 
 impl Default for ReportSettings {
@@ -1225,6 +1227,7 @@ impl Default for ReportSettings {
             addon_found: true,
             addon_changed: true,
             addon_incompatible: true,
+            braille: true,
         }
     }
 }
@@ -1311,6 +1314,90 @@ pub struct Settings {
     pub sounds: SoundSettings,
     pub extensions: ExtensionsSettings,
     pub security: SecuritySettings,
+    pub braille: BrailleSettings,
+}
+
+/// `[braille]` (ADR-0009 section 9, schema 8): display, tables, cursor and reporting settings.
+/// Every key is Live; the Reader-only fields (`focus`, `change`, `verbosity`, `flash`) are
+/// consumed in core, the rest are sent to the braille service.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[allow(clippy::struct_excessive_bools)]
+pub struct BrailleSettings {
+    /// Master switch; false stops the helper and clears the display.
+    pub enabled: bool,
+    /// Logical columns; 0 = hardware columns.
+    pub display_size: u16,
+    /// `"auto"` or a `lang=table` list.
+    pub table: String,
+    /// When to use a computer braille table.
+    pub computer_braille: gorca_braille::ComputerBraille,
+    /// Effective cell dots policy.
+    pub dots: gorca_braille::DotsPolicy,
+    /// Cursor indicator style.
+    pub cursor: gorca_braille::CursorStyle,
+    /// Gorca-rendered status cells reserved from the content width.
+    pub status_cells: gorca_braille::StatusCells,
+    /// Accept routing keys.
+    pub routing_keys: bool,
+    /// Show focus presentations.
+    pub focus: bool,
+    /// Show change presentations of the focused node.
+    pub change: bool,
+    /// Accept function and extended display keys.
+    pub extended_keys: bool,
+    /// Role/state word verbosity.
+    pub verbosity: gorca_braille::BrailleVerbosity,
+    /// Show notices and confirmations as flash messages.
+    pub flash: bool,
+}
+
+impl Default for BrailleSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            display_size: 0,
+            table: "auto".to_owned(),
+            computer_braille: gorca_braille::ComputerBraille::Auto,
+            dots: gorca_braille::DotsPolicy::Auto,
+            cursor: gorca_braille::CursorStyle::Dots78,
+            status_cells: gorca_braille::StatusCells::Off,
+            routing_keys: true,
+            focus: true,
+            change: true,
+            extended_keys: false,
+            verbosity: gorca_braille::BrailleVerbosity::Brief,
+            flash: true,
+        }
+    }
+}
+
+impl BrailleSettings {
+    /// Build the service configuration plus the table-override syntax diagnostics for `ui_lang`.
+    #[must_use]
+    pub fn to_config(
+        &self,
+        ui_lang: &str,
+    ) -> (
+        gorca_braille::BrailleConfig,
+        Vec<gorca_braille::tables::OverrideIssue>,
+    ) {
+        let lang = gorca_braille::LangTag::from_tag(ui_lang);
+        let (table, issues) = gorca_braille::tables::TableOverride::parse(&self.table, &lang);
+        let mut cfg = gorca_braille::BrailleConfig {
+            enabled: self.enabled,
+            display_size: self.display_size,
+            table,
+            computer_braille: self.computer_braille,
+            dots: self.dots,
+            cursor: self.cursor,
+            status_cells: self.status_cells,
+            routing_keys: self.routing_keys,
+            extended_keys: self.extended_keys,
+            ui_lang: lang,
+        };
+        cfg.sanitize();
+        (cfg, issues.into_vec())
+    }
 }
 
 /// `[security]` (ADR-0002 X-5, schema 6): the sensitive-app denylist. A `Base`, privacy key:
@@ -1891,6 +1978,19 @@ const fn classify(section: &str, key: &str) -> (KeyScope, bool, bool) {
     } else if same(section, "security") {
         // ADR-0002 X-5: the denylist is the user's privacy decision for the whole process.
         (KeyScope::Base, false, true)
+    } else if same(section, "braille") {
+        if same(key, "enabled")
+            || same(key, "display_size")
+            || same(key, "dots")
+            || same(key, "status_cells")
+            || same(key, "routing_keys")
+            || same(key, "extended_keys")
+        {
+            (KeyScope::Base, false, false)
+        } else {
+            // table, computer_braille, cursor, focus, change, verbosity, flash.
+            (KeyScope::Focus, true, false)
+        }
     } else if same(section, "text")
         || same(section, "verbosity")
         || same(section, "report")
@@ -2183,6 +2283,7 @@ pub static SETTINGS: &[SettingDef] = &[
     row_since("report", "addon_found", SettingType::Bool, "true", 7),
     row_since("report", "addon_changed", SettingType::Bool, "true", 7),
     row_since("report", "addon_incompatible", SettingType::Bool, "true", 7),
+    row_since("report", "braille", SettingType::Bool, "true", 8),
     row_since("review", "focus_follows", SettingType::Bool, "true", 5),
     row_since("review", "caret_follows", SettingType::Bool, "true", 5),
     row_since("review", "simple", SettingType::Bool, "true", 5),
@@ -2286,6 +2387,55 @@ pub static SETTINGS: &[SettingDef] = &[
         "[\"*keepassxc*\", \"*bitwarden*\", \"*seahorse*\", \"*gcr-prompter*\", \"pinentry*\", \"*ssh-askpass*\", \"polkit-*authentication-agent*\"]",
         6,
     ),
+    row_since("braille", "enabled", SettingType::Bool, "true", 8),
+    row_since(
+        "braille",
+        "display_size",
+        SettingType::Int { min: 0, max: 120 },
+        "0",
+        8,
+    ),
+    row_since("braille", "table", SettingType::Str, "\"auto\"", 8),
+    row_since(
+        "braille",
+        "computer_braille",
+        SettingType::Enum("\"auto\", \"always\" or \"never\""),
+        "\"auto\"",
+        8,
+    ),
+    row_since(
+        "braille",
+        "dots",
+        SettingType::Enum("\"auto\", \"6\" or \"8\""),
+        "\"auto\"",
+        8,
+    ),
+    row_since(
+        "braille",
+        "cursor",
+        SettingType::Enum("\"dots78\", \"dot7\", \"dot8\", \"blink\" or \"off\""),
+        "\"dots78\"",
+        8,
+    ),
+    row_since(
+        "braille",
+        "status_cells",
+        SettingType::Enum("\"off\", \"left\", \"right\" or \"both\""),
+        "\"off\"",
+        8,
+    ),
+    row_since("braille", "routing_keys", SettingType::Bool, "true", 8),
+    row_since("braille", "focus", SettingType::Bool, "true", 8),
+    row_since("braille", "change", SettingType::Bool, "true", 8),
+    row_since("braille", "extended_keys", SettingType::Bool, "false", 8),
+    row_since(
+        "braille",
+        "verbosity",
+        SettingType::Enum("\"brief\" or \"full\""),
+        "\"brief\"",
+        8,
+    ),
+    row_since("braille", "flash", SettingType::Bool, "true", 8),
 ];
 
 /// Section names of the schema, for unknown-section detection.
@@ -2438,6 +2588,48 @@ mod tests {
         assert!(!s.echo.typed_words);
         assert_eq!(s.keyboard.modifiers, ["Insert", "KP_Insert", "Caps_Lock"]);
         assert_eq!(s.keyboard.multi_press_ms, 500);
+        let b = &s.braille;
+        assert!(b.enabled);
+        assert_eq!(b.display_size, 0);
+        assert_eq!(b.table, "auto");
+        assert_eq!(b.computer_braille, gorca_braille::ComputerBraille::Auto);
+        assert_eq!(b.dots, gorca_braille::DotsPolicy::Auto);
+        assert_eq!(b.cursor, gorca_braille::CursorStyle::Dots78);
+        assert_eq!(b.status_cells, gorca_braille::StatusCells::Off);
+        assert!(b.routing_keys);
+        assert!(b.focus);
+        assert!(b.change);
+        assert!(!b.extended_keys);
+        assert_eq!(b.verbosity, gorca_braille::BrailleVerbosity::Brief);
+        assert!(b.flash);
+        assert!(s.report.braille);
+    }
+
+    #[test]
+    fn braille_settings_build_the_service_config() {
+        let b = BrailleSettings {
+            table: "en=en-us-g2.ctb, ru-litbrl.ctb".to_owned(),
+            display_size: 999,
+            ..Default::default()
+        };
+        let (cfg, issues) = b.to_config("ru");
+        assert!(issues.is_empty());
+        assert_eq!(cfg.ui_lang.as_str(), "ru");
+        assert_eq!(
+            cfg.table.entries().get("en").map(String::as_str),
+            Some("en-us-g2.ctb")
+        );
+        assert_eq!(
+            cfg.table.entries().get("ru").map(String::as_str),
+            Some("ru-litbrl.ctb")
+        );
+        assert_eq!(cfg.display_size, gorca_braille::config::MAX_DISPLAY_SIZE);
+        let (_, issues) = BrailleSettings {
+            table: "en=../etc/passwd".to_owned(),
+            ..BrailleSettings::default()
+        }
+        .to_config("en");
+        assert_eq!(issues.len(), 1);
     }
 
     #[test]
@@ -2486,6 +2678,7 @@ mod tests {
             "sounds",
             "extensions",
             "security",
+            "braille",
         ];
         assert_eq!(sections().collect::<Vec<_>>(), known);
         for d in SETTINGS {
@@ -2531,11 +2724,40 @@ mod tests {
             classify("text", "tab_width"),
             (KeyScope::Focus, true, false)
         );
-        for key in ["indentation", "progress"] {
+        for key in ["indentation", "progress", "braille"] {
             assert_eq!(
                 classify("report", key),
                 (KeyScope::Focus, true, false),
                 "report.{key}"
+            );
+        }
+        for key in [
+            "enabled",
+            "display_size",
+            "dots",
+            "status_cells",
+            "routing_keys",
+            "extended_keys",
+        ] {
+            assert_eq!(
+                classify("braille", key),
+                (KeyScope::Base, false, false),
+                "braille.{key}"
+            );
+        }
+        for key in [
+            "table",
+            "computer_braille",
+            "cursor",
+            "focus",
+            "change",
+            "verbosity",
+            "flash",
+        ] {
+            assert_eq!(
+                classify("braille", key),
+                (KeyScope::Focus, true, false),
+                "braille.{key}"
             );
         }
     }
@@ -2563,11 +2785,12 @@ mod tests {
                 "profiles",
                 "sounds",
                 "extensions",
-                "security"
+                "security",
+                "braille"
             ]
         );
         let text = defaults_toml();
-        assert!(text.starts_with("schema = 7\n"));
+        assert!(text.starts_with("schema = 8\n"));
         assert!(text.contains("[speech]\nrate = 50\n"));
     }
 

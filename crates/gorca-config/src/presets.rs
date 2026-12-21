@@ -8,6 +8,7 @@ const NVDA_DESKTOP: &str = include_str!("../presets/nvda-desktop.toml");
 const NVDA_LAPTOP: &str = include_str!("../presets/nvda-laptop.toml");
 const ORCA_DESKTOP: &str = include_str!("../presets/orca-desktop.toml");
 const ORCA_LAPTOP: &str = include_str!("../presets/orca-laptop.toml");
+const BRAILLE: &str = include_str!("../presets/braille.toml");
 
 /// The preset texts `load` layers under the user's keymap. Tests can substitute their own.
 #[derive(Copy, Clone, Debug)]
@@ -16,6 +17,8 @@ pub struct Presets {
     pub nvda_laptop: &'static str,
     pub orca_desktop: &'static str,
     pub orca_laptop: &'static str,
+    /// Shared braille keymap, merged after the selected keyboard preset and before the user file.
+    pub braille: &'static str,
 }
 
 impl Presets {
@@ -25,6 +28,7 @@ impl Presets {
             nvda_laptop: NVDA_LAPTOP,
             orca_desktop: ORCA_DESKTOP,
             orca_laptop: ORCA_LAPTOP,
+            braille: BRAILLE,
         }
     }
 

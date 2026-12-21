@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 use gorca_rt::EpochCell;
 use smallvec::SmallVec;
 
+use crate::braille::BrailleInput;
 use crate::event::{
     CmdId, EntryKey, KeyClass, KeyEvent, KeyIntent, Modifiers, PressKind, ReservedKey,
 };
@@ -86,6 +87,8 @@ pub struct LaneStats {
     pub band_forks: u64,
     /// Identical copies of an event Mutter delivered twice, dropped before classification.
     pub mirrored: u64,
+    /// Braille routing-key hits dropped in learn mode (ADR-0009 §6.4).
+    pub braille_routes_dropped_in_help: u64,
 }
 
 /// What [`InputLane::on_key`] produced.
@@ -185,6 +188,37 @@ impl InputLane {
         self.seen = (view.committed_gen, view.wanted_gen);
     }
 
+    /// Account for one intent handed to the Reader. Every intent (keyboard or braille) bumps
+    /// the shared `reader_ack` when handled, so `sent` must count every lane output, not only
+    /// modal answer keys (MF-1). Modal answer keys also record their send time for stall checks.
+    fn advance_send(&mut self, at: Instant, modal_answer: bool) {
+        let ack = self.links.reader_ack.load(Ordering::Acquire);
+        self.prune_acked(ack);
+        self.sent = self.sent.saturating_add(1);
+        if modal_answer {
+            if self.unacked.len() >= MAX_UNACKED_SENDS {
+                self.unacked.pop_front();
+            }
+            self.unacked.push_back((self.sent, at));
+        }
+    }
+
+    /// The daemon could not enqueue the most recent intent (Reader queue full): undo its send
+    /// sequence so later acknowledgements stay aligned with `sent`.
+    pub fn on_send_failed(&mut self) {
+        if self.sent == 0 {
+            return;
+        }
+        if self
+            .unacked
+            .back()
+            .is_some_and(|&(seq, _)| seq == self.sent)
+        {
+            self.unacked.pop_back();
+        }
+        self.sent -= 1;
+    }
+
     /// Reconcile the worlds with the grab sets the source reports (ADR-0005 4.3).
     fn sync(&mut self, view: &GrabView) {
         let now = (view.committed_gen, view.wanted_gen);
@@ -246,6 +280,7 @@ impl InputLane {
         }
         if self.is_mirrored(&ev, at) {
             self.stats.mirrored += 1;
+            self.advance_send(at, false);
             return LaneOut {
                 intent: KeyIntent {
                     event: ev,
@@ -346,21 +381,13 @@ impl InputLane {
                 | KeyClass::Reserved(_)
                 | KeyClass::Entry(_)
         );
-        if matches!(
+        let modal_answer = matches!(
             ctx.mode,
             ModeKind::InputHelp | ModeKind::Chooser | ModeKind::Prompt
-        ) && reader_answer
-        {
-            // The stall reference is the send time of the oldest unanswered key, so a late ack
-            // of an earlier key never leaves a fresh key with the predecessor's deadline (SF-2).
-            let ack = self.links.reader_ack.load(Ordering::Acquire);
-            self.prune_acked(ack);
-            self.sent += 1;
-            if self.unacked.len() >= MAX_UNACKED_SENDS {
-                self.unacked.pop_front();
-            }
-            self.unacked.push_back((self.sent, at));
-        }
+        ) && reader_answer;
+        // The stall reference is the send time of the oldest unanswered modal key, so a late
+        // ack of an earlier key never leaves a fresh key with the predecessor's deadline.
+        self.advance_send(at, modal_answer);
         let advanced = self.advance_epoch(kind, class, bound, is_mod_key, &settings);
         let repeat = match class {
             KeyClass::Command(_) | KeyClass::Described(_) => {
@@ -373,7 +400,8 @@ impl InputLane {
             | KeyClass::Ambiguous { .. }
             | KeyClass::Reserved(_)
             | KeyClass::Entry(_)
-            | KeyClass::Injected => 1,
+            | KeyClass::Injected
+            | KeyClass::BrailleRoute(_) => 1,
         };
         LaneOut {
             intent: KeyIntent {
@@ -387,6 +415,114 @@ impl InputLane {
             },
             epoch_advanced: advanced,
             stale_modifier,
+        }
+    }
+
+    /// Classify one braille input: a display key (`brl+<key>`) or a routing-key hit
+    /// (ADR-0009 §10.2, §6.4). `None` when a route is dropped in learn mode.
+    pub fn on_braille(&mut self, input: BrailleInput) -> Option<LaneOut> {
+        match input {
+            BrailleInput::Key { key, driver, at } => {
+                self.last_key_at = at;
+                let keymap = self.links.keymap.load_full();
+                let view = self.links.view.load_full();
+                let settings = self.links.settings.load_full();
+                let ctx = view.committed.ctx;
+                let chord = ChordKey {
+                    mods: Modifiers::BRAILLE,
+                    key: KeyRef::Brl(key),
+                };
+                let drv = driver.as_deref();
+                let (class, bound) = if ctx.mode == ModeKind::InputHelp {
+                    match keymap.lookup_braille(ctx.resume, chord, 1, drv) {
+                        Some(b) if b.bypass.contains(Bypass::INPUT_HELP) && b.active => {
+                            (KeyClass::Command(b.cmd), Some(b))
+                        }
+                        Some(b) => (KeyClass::Described(Some(b.cmd)), Some(b)),
+                        None => (KeyClass::Described(None), None),
+                    }
+                } else if modal_table(ctx.mode).is_some() {
+                    match keymap.probe_braille(ctx.mode, chord, 1, drv) {
+                        Some(None) => (KeyClass::Swallowed, None),
+                        Some(Some(b)) => {
+                            let class = if b.active {
+                                KeyClass::Command(b.cmd)
+                            } else {
+                                KeyClass::Swallowed
+                            };
+                            (class, Some(b))
+                        }
+                        None => match keymap.lookup_braille_bypass(ctx.mode, chord, 1, drv) {
+                            Some(b) if b.active => (KeyClass::Command(b.cmd), Some(b)),
+                            _ => (KeyClass::Swallowed, None),
+                        },
+                    }
+                } else {
+                    match keymap.lookup_braille(ctx.mode, chord, 1, drv) {
+                        Some(b) if b.active => (KeyClass::Command(b.cmd), Some(b)),
+                        Some(b) => (KeyClass::Swallowed, Some(b)),
+                        None => (KeyClass::Swallowed, None),
+                    }
+                };
+                let kind = PressKind::Press;
+                let reader_answer = matches!(class, KeyClass::Command(_) | KeyClass::Described(_));
+                let modal_answer = matches!(
+                    ctx.mode,
+                    ModeKind::InputHelp | ModeKind::Chooser | ModeKind::Prompt
+                ) && reader_answer;
+                self.advance_send(at, modal_answer);
+                let advanced = self.advance_epoch(kind, class, bound, false, &settings);
+                let ev = KeyEvent {
+                    keycode: 0,
+                    keysym: 0,
+                    unichar: 0,
+                    modifiers: Modifiers::empty(),
+                    pressed: true,
+                };
+                Some(LaneOut {
+                    intent: KeyIntent {
+                        event: ev,
+                        kind,
+                        class,
+                        repeat: 1,
+                        chord: Some(chord),
+                        epoch: self.epoch.current(),
+                        at,
+                    },
+                    epoch_advanced: advanced,
+                    stale_modifier: None,
+                })
+            }
+            BrailleInput::Route(route) => {
+                self.last_key_at = route.at;
+                let view = self.links.view.load_full();
+                if view.committed.ctx.mode == ModeKind::InputHelp {
+                    self.stats.braille_routes_dropped_in_help += 1;
+                    return None;
+                }
+                self.advance_send(route.at, false);
+                self.epoch.advance();
+                let ev = KeyEvent {
+                    keycode: 0,
+                    keysym: 0,
+                    unichar: 0,
+                    modifiers: Modifiers::empty(),
+                    pressed: true,
+                };
+                Some(LaneOut {
+                    intent: KeyIntent {
+                        event: ev,
+                        kind: PressKind::Press,
+                        class: KeyClass::BrailleRoute(route),
+                        repeat: 1,
+                        chord: None,
+                        epoch: self.epoch.current(),
+                        at: route.at,
+                    },
+                    epoch_advanced: true,
+                    stale_modifier: None,
+                })
+            }
         }
     }
 
@@ -745,6 +881,7 @@ impl InputLane {
             | KeyClass::Ambiguous { .. }
             | KeyClass::Reserved(_)
             | KeyClass::Entry(_) => !is_mod_key && settings.interrupt_on_keys,
+            KeyClass::BrailleRoute(_) => true,
             KeyClass::ModifierPassThrough | KeyClass::Injected => false,
         };
         if advance {
@@ -906,6 +1043,7 @@ fn dedupe(worlds: &mut SmallVec<[World; 4]>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::braille::{BrailleKey, BrailleRouteEvent};
     use crate::grab::GrabSet;
     use crate::keymap::TableKind;
 
@@ -992,6 +1130,189 @@ mod tests {
                 .intent
                 .class
         }
+    }
+
+    fn braille_lane(mode: ModeKind, user: bool) -> Rig {
+        let links = LaneLinks::new();
+        let mut km = CompiledKeymap::new(vec![INS]);
+        let pan = ChordKey {
+            mods: Modifiers::BRAILLE,
+            key: KeyRef::Brl(BrailleKey::PanLeft),
+        };
+        let refresh = ChordKey {
+            mods: Modifiers::BRAILLE,
+            key: KeyRef::Brl(BrailleKey::Refresh),
+        };
+        let b = |n: u32, bypass: Bypass| {
+            Some(Bound {
+                cmd: CmdId(n),
+                active: true,
+                repeatable: false,
+                max_press: 1,
+                bypass,
+                interrupts: false,
+            })
+        };
+        let insert = |km: &mut CompiledKeymap| {
+            if user {
+                km.insert_braille_user(TableKind::Global, pan, 1, b(40, Bypass::empty()));
+            } else {
+                km.insert_braille_preset(TableKind::Global, pan, 1, b(41, Bypass::empty()));
+            }
+            km.insert_braille_preset(
+                TableKind::Global,
+                refresh,
+                1,
+                b(42, Bypass::CHOOSER | Bypass::PROMPT),
+            );
+            km.insert_braille_user(TableKind::Global, refresh, 1, None);
+        };
+        insert(&mut km);
+        km.insert_driver("vr", TableKind::Global, pan, 1, b(43, Bypass::empty()));
+        km.learn_toggle = Some(CmdId(102));
+        links.keymap.store(Arc::new(km));
+        let g = GrabSet {
+            ctx: InputContext::of(mode),
+            ..Default::default()
+        };
+        links.view.store(Arc::new(GrabView {
+            committed_gen: 1,
+            committed: Arc::new(g),
+            wanted_gen: None,
+            wanted: None,
+        }));
+        let epoch = Arc::new(EpochCell::new());
+        let t0 = Instant::now();
+        Rig {
+            lane: InputLane::new(Arc::clone(&links), Arc::clone(&epoch), t0),
+            links,
+            epoch,
+            t0,
+        }
+    }
+
+    #[test]
+    fn braille_keys_look_up_the_brl_chord_and_driver_layer() {
+        let mut r = braille_lane(ModeKind::Focus, false);
+        let before = r.epoch.current();
+        let out = r
+            .lane
+            .on_braille(BrailleInput::Key {
+                key: BrailleKey::PanLeft,
+                driver: None,
+                at: r.t0 + Duration::from_millis(10),
+            })
+            .expect("intent");
+        assert_eq!(out.intent.class, KeyClass::Command(CmdId(41)));
+        assert_eq!(
+            out.intent.chord,
+            Some(ChordKey {
+                mods: Modifiers::BRAILLE,
+                key: KeyRef::Brl(BrailleKey::PanLeft)
+            })
+        );
+        assert_eq!(out.intent.event.keycode, 0);
+        assert_eq!(out.intent.event.keysym, 0);
+        assert!(out.intent.event.pressed);
+        // `interrupts: false` on the braille command: the epoch does not advance.
+        assert!(!out.epoch_advanced);
+        assert_eq!(r.epoch.current(), before);
+        // The driver layer wins over the general preset.
+        let out = r
+            .lane
+            .on_braille(BrailleInput::Key {
+                key: BrailleKey::PanLeft,
+                driver: Some(Arc::from("vr")),
+                at: r.t0 + Duration::from_millis(20),
+            })
+            .expect("intent");
+        assert_eq!(out.intent.class, KeyClass::Command(CmdId(43)));
+        // The user tombstone blocks the preset bypass and is swallowed.
+        let out = r
+            .lane
+            .on_braille(BrailleInput::Key {
+                key: BrailleKey::Refresh,
+                driver: None,
+                at: r.t0 + Duration::from_millis(30),
+            })
+            .expect("intent");
+        assert_eq!(out.intent.class, KeyClass::Swallowed);
+        // An unbound key is swallowed.
+        let out = r
+            .lane
+            .on_braille(BrailleInput::Key {
+                key: BrailleKey::Top,
+                driver: None,
+                at: r.t0 + Duration::from_millis(40),
+            })
+            .expect("intent");
+        assert_eq!(out.intent.class, KeyClass::Swallowed);
+    }
+
+    #[test]
+    fn braille_learn_mode_describes_and_drops_routes() {
+        let mut r = braille_lane(ModeKind::InputHelp, false);
+        let out = r
+            .lane
+            .on_braille(BrailleInput::Key {
+                key: BrailleKey::PanLeft,
+                driver: None,
+                at: r.t0 + Duration::from_millis(10),
+            })
+            .expect("intent");
+        assert_eq!(out.intent.class, KeyClass::Described(Some(CmdId(41))));
+        let out = r
+            .lane
+            .on_braille(BrailleInput::Key {
+                key: BrailleKey::Top,
+                driver: None,
+                at: r.t0 + Duration::from_millis(20),
+            })
+            .expect("intent");
+        assert_eq!(out.intent.class, KeyClass::Described(None));
+        let route = BrailleInput::Route(BrailleRouteEvent {
+            present: gorca_braille::PresentId(1),
+            hit: gorca_braille::CellRoute::None,
+            at: r.t0 + Duration::from_millis(30),
+        });
+        assert!(r.lane.on_braille(route).is_none());
+        assert_eq!(r.lane.stats().braille_routes_dropped_in_help, 1);
+    }
+
+    #[test]
+    fn braille_routing_advances_the_epoch_and_emits_braille_route() {
+        let mut r = braille_lane(ModeKind::Focus, false);
+        let before = r.epoch.current();
+        let at = r.t0 + Duration::from_millis(15);
+        let hit = gorca_braille::CellRoute::Fixed {
+            node: gorca_model::NodeKey {
+                app: gorca_model::AppId {
+                    connector: gorca_model::ConnectorId(1),
+                    serial: 1,
+                },
+                local: gorca_model::LocalId(7),
+            },
+            offset: 3,
+        };
+        let out = r
+            .lane
+            .on_braille(BrailleInput::Route(BrailleRouteEvent {
+                present: gorca_braille::PresentId(9),
+                hit,
+                at,
+            }))
+            .expect("intent");
+        assert_eq!(
+            out.intent.class,
+            KeyClass::BrailleRoute(BrailleRouteEvent {
+                present: gorca_braille::PresentId(9),
+                hit,
+                at
+            })
+        );
+        assert!(out.epoch_advanced);
+        assert!(r.epoch.current() > before);
+        assert_eq!(out.intent.at, at);
     }
 
     #[test]
@@ -1902,5 +2223,101 @@ mod tests {
         c.class(KC_INS, INS, true, 200);
         let o = raw_key(&mut c, a_code, 0x61, 0x61, true, 250, none);
         assert_eq!(o.intent.class, KeyClass::Swallowed);
+    }
+
+    #[test]
+    fn braille_keys_share_the_ack_sequence_and_modal_timers_with_the_keyboard_lane() {
+        // MF-1: one lane handles both sources. A Focus key was handled by the Reader (ack=1);
+        // a later braille key in Chooser must still be tracked as sent=2 and stall if unanswered.
+        let mut r = braille_lane(ModeKind::Focus, false);
+        let mut km = (*r.links.keymap.load_full()).clone();
+        km.insert_braille_preset(
+            TableKind::Chooser,
+            ChordKey {
+                mods: Modifiers::BRAILLE,
+                key: KeyRef::Brl(BrailleKey::PanLeft),
+            },
+            1,
+            Some(Bound {
+                cmd: CmdId(41),
+                active: true,
+                repeatable: false,
+                max_press: 1,
+                bypass: Bypass::empty(),
+                interrupts: false,
+            }),
+        );
+        r.links.keymap.store(Arc::new(km));
+        let out = r.lane.on_key(
+            KeyEvent {
+                keycode: KC_A,
+                keysym: A,
+                unichar: A,
+                modifiers: Modifiers::empty(),
+                pressed: true,
+            },
+            r.t0 + Duration::from_millis(10),
+        );
+        assert_eq!(out.intent.class, KeyClass::PassToApp);
+        r.links.reader_ack.store(1, Ordering::Release);
+
+        let chooser = GrabSet {
+            grab_all: true,
+            modifiers: [INS].into_iter().collect(),
+            ctx: InputContext::modal(ModeKind::Chooser, ModeKind::Focus, 7),
+            ..GrabSet::default()
+        };
+        r.links.view.store(Arc::new(GrabView {
+            committed_gen: 2,
+            committed: Arc::new(chooser),
+            wanted_gen: None,
+            wanted: None,
+        }));
+        let key_at = r.t0 + Duration::from_millis(100);
+        let out = r
+            .lane
+            .on_braille(BrailleInput::Key {
+                key: BrailleKey::PanLeft,
+                driver: None,
+                at: key_at,
+            })
+            .expect("intent");
+        assert_eq!(out.intent.class, KeyClass::Command(CmdId(41)));
+        assert_eq!(
+            r.lane.next_deadline(),
+            Some(key_at + MODE_STALL),
+            "the braille key is unanswered since the shared ack is 1"
+        );
+        assert_eq!(r.lane.tick(key_at + Duration::from_millis(500)), None);
+        assert_eq!(
+            r.lane.tick(key_at + MODE_STALL),
+            Some(LaneAlert::ModeStall {
+                mode: ModeKind::Chooser,
+                id: 7
+            })
+        );
+    }
+
+    #[test]
+    fn a_braille_key_refreshes_the_modal_idle_clock() {
+        // MF-1: braille input is activity, not a static lane construction time.
+        let mut r = braille_lane(ModeKind::InputHelp, false);
+        let key_at = r.t0 + Duration::from_secs(30);
+        let out = r
+            .lane
+            .on_braille(BrailleInput::Key {
+                key: BrailleKey::PanLeft,
+                driver: None,
+                at: key_at,
+            })
+            .expect("intent");
+        assert!(matches!(out.intent.class, KeyClass::Described(Some(_))));
+        r.links.reader_ack.store(1, Ordering::Release);
+        assert_eq!(
+            r.lane.next_deadline(),
+            Some(key_at + HELP_IDLE),
+            "idle counts from the braille key, not from lane construction"
+        );
+        assert_eq!(r.lane.tick(key_at + HELP_IDLE), Some(LaneAlert::HelpIdle));
     }
 }

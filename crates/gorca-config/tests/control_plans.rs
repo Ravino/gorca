@@ -1068,7 +1068,7 @@ fn set_reset_save_removals_and_revert_algebra() {
 
 #[test]
 fn keymap_plans_bind_unbind_validate_and_report_user_commands() {
-    let base = "# user settings\nschema = 7\n[speech]\nrate = 55\n";
+    let base = "# user settings\nschema = 8\n[speech]\nrate = 55\n";
     let p = ctl::plan_keymap_bind(base, "global", "gorca+ctrl+s", "settings.save").unwrap();
     assert_eq!(p.upgraded_from, None);
     assert!(p.text.contains("[keymap.global]"));
@@ -1111,6 +1111,17 @@ fn keymap_plans_bind_unbind_validate_and_report_user_commands() {
         Err(ControlRefusal::BadChord)
     );
     assert!(ctl::plan_keymap_bind("", "browse", "t", "cmd").is_ok());
+    // Braille chords go through the same parser and KC-5 exemption.
+    let brl = ctl::plan_keymap_bind(base, "global", "brl+pan_left", "braille.pan_left").unwrap();
+    assert!(brl.text.contains("\"brl+pan_left\" = \"braille.pan_left\""));
+    assert_eq!(
+        ctl::plan_keymap_bind("", "global", "brl+bogus", "cmd").map(|_| ()),
+        Err(ControlRefusal::BadChord)
+    );
+    assert_eq!(
+        ctl::plan_keymap_bind("", "global", "brl+pan_left*2", "cmd").map(|_| ()),
+        Err(ControlRefusal::BadChord)
+    );
     assert_eq!(
         ctl::plan_keymap_bind("", "global", "gorca+Hyper+t", "cmd").map(|_| ()),
         Err(ControlRefusal::BadChord)
@@ -1148,7 +1159,7 @@ fn keymap_plans_bind_unbind_validate_and_report_user_commands() {
     )
     .unwrap();
     assert_eq!(old.upgraded_from, Some(3));
-    assert!(old.text.contains("schema = 7"));
+    assert!(old.text.contains("schema = 8"));
 
     // Commands.List overridden: user [keymap.<ctx>] commands except none, unknown contexts skipped.
     let text = "schema = 5\n[keymap.global]\n\"gorca+ctrl+s\" = \"settings.save\"\n\"gorca+ctrl+x\" = \"none\"\n[keymap.browse]\nt = \"mode.focus\"\n[keymap.\"app:firefox\".global]\n\"gorca+q\" = \"ignored\"\n";

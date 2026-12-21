@@ -21,6 +21,9 @@ bitflags! {
         /// Virtual bit: a gorca modifier is held (the input lane's `ModLatch`). Part of the
         /// chord identity ([`crate::ChordKey`]); never sent to Mutter.
         const GORCA     = 1 << 24;
+        /// Virtual bit: a braille display key chord (ADR-0009 §10.2). Part of the chord
+        /// identity; never sent to Mutter and never grabbed (K-12).
+        const BRAILLE   = 1 << 25;
     }
 }
 
@@ -33,10 +36,10 @@ impl Modifiers {
         self.difference(Modifiers::LOCKS)
     }
 
-    /// The bits Mutter knows: the virtual `GORCA` bit removed.
+    /// The bits Mutter knows: the virtual `GORCA` and `BRAILLE` bits removed.
     #[must_use]
     pub fn to_wire(self) -> Modifiers {
-        self.difference(Modifiers::GORCA)
+        self.difference(Modifiers::GORCA | Modifiers::BRAILLE)
     }
 }
 
@@ -115,6 +118,8 @@ pub enum KeyClass {
     Entry(EntryKey),
     /// Matches the injection expectation table: self-feedback, ignored.
     Injected,
+    /// A braille routing-key hit (ADR-0009 §6.4): positional, not a command and has no chord.
+    BrailleRoute(crate::braille::BrailleRouteEvent),
 }
 
 /// What the input lane hands to the Reader.

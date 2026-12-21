@@ -120,6 +120,7 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
     migrate_4_to_5,
     migrate_5_to_6,
     migrate_6_to_7,
+    migrate_7_to_8,
 ];
 
 /// Schema 1 to 2 (ADR-0013 section 2.8): stamps the new schema; no key was renamed. New keys
@@ -159,6 +160,12 @@ fn migrate_5_to_6(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
 /// defaults (on).
 fn migrate_6_to_7(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
     doc["schema"] = toml_edit::value(7i64);
+}
+
+/// Schema 7 to 8 (ADR-0009 section 9): stamps the new schema; no key was renamed. The
+/// `[braille]` keys and `report.braille` keep their defaults.
+fn migrate_7_to_8(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
+    doc["schema"] = toml_edit::value(8i64);
 }
 
 /// Run the chain on a saved document: returns the schema it was upgraded from, if it declared
@@ -450,6 +457,27 @@ pub(crate) fn parse_value(
         ));
     };
     match (def.section, def.key, def.ty) {
+        ("braille", "table", _) => {
+            let Some(text) = v.as_str() else {
+                wrong("a string", diags);
+                return None;
+            };
+            let (_, issues) = gorca_braille::tables::TableOverride::parse(
+                text,
+                &gorca_braille::LangTag::default(),
+            );
+            if !issues.is_empty() {
+                for issue in issues {
+                    diags.push(Diag::error(
+                        path,
+                        span_of(v),
+                        DiagMsg::Other(issue.to_string()),
+                    ));
+                }
+                return None;
+            }
+            Some(Value::Str(text.to_owned()))
+        }
         ("keyboard", "modifiers", _) => read_modifiers(v, path, diags).map(Value::StrList),
         ("speech", "caps", _) => read_caps(v, path, diags)
             .map(|c| Value::StrList(c.names().into_iter().map(str::to_owned).collect())),
@@ -788,6 +816,10 @@ fn read_keymap_section(
             }
             continue;
         }
+        if let Some(driver) = key.strip_prefix("brl:") {
+            read_driver_section(driver, v, &mut entries, diags, quiet);
+            continue;
+        }
         let Some(ctx) = ContextName::parse(key) else {
             if !quiet {
                 diags.push(Diag::warning(
@@ -805,6 +837,92 @@ fn read_keymap_section(
         collect_context(ctx, v, &mut entries, diags);
     }
     entries
+}
+
+/// `[keymap."brl:<driver>".<context>]`: a per-display-driver braille layer (ADR-0009 §10.3).
+fn read_driver_section(
+    driver: &str,
+    v: &Item,
+    entries: &mut Vec<LayerEntry>,
+    diags: &mut Vec<Diag>,
+    quiet: bool,
+) {
+    let lower = driver.to_ascii_lowercase();
+    let valid = !lower.is_empty()
+        && lower.len() <= 32
+        && lower
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'_' | b'-'));
+    if !valid {
+        if !quiet {
+            diags.push(Diag::warning(
+                format!("keymap.{driver}"),
+                span_of(v),
+                DiagMsg::Other("invalid braille driver code, ignored".to_owned()),
+            ));
+        }
+        return;
+    }
+    let Some(t) = v.as_table_like() else {
+        diags.push(Diag::error(
+            format!("keymap.brl:{lower}"),
+            span_of(v),
+            DiagMsg::WrongType {
+                expected: "a table",
+            },
+        ));
+        return;
+    };
+    for (key, ctx_item) in t.iter() {
+        let Some(ctx) = ContextName::parse(key) else {
+            if !quiet {
+                diags.push(Diag::warning(
+                    format!("keymap.brl:{lower}.{key}"),
+                    span_of(ctx_item),
+                    DiagMsg::UnknownContext,
+                ));
+            }
+            continue;
+        };
+        collect_context_driver(ctx, &lower, ctx_item, entries, diags);
+    }
+}
+
+fn collect_context_driver(
+    ctx: ContextName,
+    driver: &str,
+    v: &Item,
+    entries: &mut Vec<LayerEntry>,
+    diags: &mut Vec<Diag>,
+) {
+    let Some(t) = v.as_table_like() else {
+        diags.push(Diag::error(
+            format!("keymap.brl:{driver}.{}", ctx.name()),
+            span_of(v),
+            DiagMsg::WrongType {
+                expected: "a table",
+            },
+        ));
+        return;
+    };
+    for (chord, cmd) in t.iter() {
+        match cmd.as_str() {
+            Some(c) => entries.push(LayerEntry {
+                ctx,
+                chord_text: chord.to_owned(),
+                command: c.to_owned(),
+                span: span_of(cmd),
+                driver: Some(Box::from(driver)),
+            }),
+            None => diags.push(Diag::error(
+                format!("keymap.brl:{driver}.{}.\"{chord}\"", ctx.name()),
+                span_of(cmd),
+                DiagMsg::WrongType {
+                    expected: "a command name",
+                },
+            )),
+        }
+    }
 }
 
 fn collect_context(
@@ -830,6 +948,7 @@ fn collect_context(
                 chord_text: chord.to_owned(),
                 command: c.to_owned(),
                 span: span_of(cmd),
+                driver: None,
             }),
             None => diags.push(Diag::error(
                 format!("keymap.{}.\"{chord}\"", ctx.name()),
@@ -851,25 +970,30 @@ fn build_keymap(
 ) {
     let mut map = ResolvedKeymap::default();
     if !out.settings.keyboard.replace_preset {
-        let text = presets.get(out.settings.keyboard.preset, out.settings.keyboard.layout);
-        let mut preset_diags = Vec::new();
-        match Document::parse(text) {
-            Ok(doc) => {
-                let entries = preset_entries(&doc, &mut preset_diags);
-                merge_layer(&mut map, entries, "preset", &mut preset_diags);
+        let texts = [
+            presets.get(out.settings.keyboard.preset, out.settings.keyboard.layout),
+            presets.braille,
+        ];
+        for text in texts {
+            let mut preset_diags = Vec::new();
+            match Document::parse(text) {
+                Ok(doc) => {
+                    let entries = preset_entries(&doc, &mut preset_diags);
+                    merge_layer(&mut map, entries, "preset", &mut preset_diags);
+                }
+                Err(e) => preset_diags.push(Diag::error(
+                    "preset",
+                    None,
+                    DiagMsg::Syntax(format!("built-in preset is invalid: {}", e.message())),
+                )),
             }
-            Err(e) => preset_diags.push(Diag::error(
-                "preset",
-                None,
-                DiagMsg::Syntax(format!("built-in preset is invalid: {}", e.message())),
-            )),
-        }
-        // A diagnostic here is a bug in a shipped file: the test suite keeps this list empty. At
-        // runtime the preset diagnostics are still reported, never hidden.
-        for mut d in preset_diags {
-            d.span = None;
-            d.path = format!("preset.{}", d.path);
-            diags.push(d);
+            // A diagnostic here is a bug in a shipped file: the test suite keeps this list empty.
+            // At runtime the preset diagnostics are still reported, never hidden.
+            for mut d in preset_diags {
+                d.span = None;
+                d.path = format!("preset.{}", d.path);
+                diags.push(d);
+            }
         }
     }
     merge_layer(&mut map, user_entries, "user", diags);
@@ -882,7 +1006,9 @@ fn preset_entries(doc: &Document<&str>, diags: &mut Vec<Diag>) -> Vec<LayerEntry
         return entries;
     };
     for (key, v) in km.iter() {
-        if let Some(ctx) = ContextName::parse(key) {
+        if let Some(driver) = key.strip_prefix("brl:") {
+            read_driver_section(driver, v, &mut entries, diags, false);
+        } else if let Some(ctx) = ContextName::parse(key) {
             collect_context(ctx, v, &mut entries, diags);
         }
     }
@@ -1055,6 +1181,86 @@ mod tests {
     }
 
     #[test]
+    fn braille_preset_is_loaded_and_user_rows_layer_over_it() {
+        let l = load_text("");
+        let g = l.keymap.table(ContextName::Global).unwrap();
+        let pan = crate::ChordSpec::parse("brl+pan_left").unwrap();
+        assert_eq!(g[&pan].as_deref(), Some("braille.pan_left"));
+        let line_up = crate::ChordSpec::parse("brl+line_up").unwrap();
+        assert_eq!(g[&line_up].as_deref(), Some("review.above"));
+        let b = l.keymap.table(ContextName::Browse).unwrap();
+        assert_eq!(b[&line_up].as_deref(), Some("browse.cursor_prev_line"));
+        assert!(l.diags.is_empty(), "{:?}", l.diags);
+        let l = load_text(
+            "[keymap.global]\n\"brl+pan_left\" = \"none\"\n[keymap.browse]\n\"brl+pan_right\" = \"braille.pan_right\"\n",
+        );
+        assert!(l.diags.is_empty(), "{:?}", l.diags);
+        assert_eq!(
+            l.keymap.table(ContextName::Global).unwrap()[&pan],
+            None,
+            "a user tombstone overrides the braille preset"
+        );
+        let pan_right = crate::ChordSpec::parse("brl+pan_right").unwrap();
+        assert_eq!(
+            l.keymap.table(ContextName::Browse).unwrap()[&pan_right].as_deref(),
+            Some("braille.pan_right")
+        );
+    }
+
+    #[test]
+    fn braille_driver_tables_parse_and_validate() {
+        let l = load_text(
+            "[keymap.\"brl:vr\".global]\n\"brl+top\" = \"review.top\"\n\"gorca+t\" = \"info.window_title\"\n",
+        );
+        assert_eq!(l.diags.len(), 1, "{:?}", l.diags);
+        assert_eq!(l.diags[0].severity, Severity::Error);
+        let top = crate::ChordSpec::parse("brl+top").unwrap();
+        assert_eq!(
+            l.keymap.driver_table("vr", ContextName::Global).unwrap()[&top].as_deref(),
+            Some("review.top")
+        );
+        assert!(
+            !l.keymap
+                .driver_table("vr", ContextName::Global)
+                .unwrap()
+                .contains_key(&crate::ChordSpec::parse("gorca+t").unwrap())
+        );
+        // Driver codes normalise to lower case; a bad one is ignored.
+        let l = load_text("[keymap.\"brl:FS\".global]\n\"brl+top\" = \"review.top\"\n");
+        assert!(l.diags.is_empty(), "{:?}", l.diags);
+        assert!(l.keymap.driver_table("fs", ContextName::Global).is_some());
+        let l = load_text("[keymap.\"brl:bad driver\".global]\n\"brl+top\" = \"review.top\"\n");
+        assert_eq!(l.diags.len(), 1, "{:?}", l.diags);
+        assert!(l.diags[0].to_string().contains("driver"));
+        assert!(l.keymap.drivers.is_empty());
+    }
+
+    #[test]
+    fn braille_settings_reject_bad_values_and_malformed_tables() {
+        let l = load_text(
+            "[braille]\ndisplay_size=200\ncursor=\"nope\"\ndots=\"7\"\ntable=\"en=../passwd\"\n",
+        );
+        assert_eq!(l.diags.len(), 4, "{:?}", l.diags);
+        assert_eq!(
+            l.settings.braille.display_size,
+            gorca_braille::config::MAX_DISPLAY_SIZE
+        );
+        assert_eq!(
+            l.settings.braille.cursor,
+            gorca_braille::CursorStyle::Dots78
+        );
+        assert_eq!(l.settings.braille.dots, gorca_braille::DotsPolicy::Auto);
+        assert_eq!(l.settings.braille.table, "auto");
+        let l = load_text("[braille]\ncursor=\"blink\"\nstatus_cells=\"left\"\n");
+        assert!(l.diags.is_empty(), "{:?}", l.diags);
+        assert_eq!(l.settings.braille.cursor, gorca_braille::CursorStyle::Blink);
+        assert_eq!(
+            l.settings.braille.status_cells,
+            gorca_braille::StatusCells::Left
+        );
+    }
+
+    #[test]
     fn caps_reads_a_list_of_independent_options() {
         let c = |t: &str| load_text(t);
         let l = c("[speech]\ncaps = [\"pitch\", \"sound\", \"word\"]\n");
@@ -1198,8 +1404,8 @@ mod tests {
 multi_press_ms=300\ndouble_tap_guard_ms=20\ninterrupt=\"never\"\nstop_speech_on_control=false\npause_speech_on_shift=false\n\
 [keymap]\nreplace_preset=true\n[speech]\nrate=10\npitch=11\nvolume=12\nrate_step=7\nvoice=\"x\"\nlanguage=\"ru\"\noutput_module=\"rhvoice\"\nbackend=\"ssip\"\npunctuation=\"all\"\ncaps=[\"word\"]\ncaps_pitch_change=10\nauto_switch=false\nvoices=[\"en=en-us\"]\ndictionaries=false\n\
 [echo]\ntyped_characters=false\ntyped_words=true\ncommand_keys=true\ninserted_text=false\n\
-[editing]\nannounce_clipboard=false\nboundary=[\"cue\",\"say\"]\nword=\"coarse\"\n[text]\nsay_all_moves_caret=false\ncaret_edge_ms=50\ncaret_late_ms=300\ntab_width=4\n[browse]\nsay_all_on_load=false\ndescription_pause=false\nhedge_inferred=true\naddon_input=false\nselection_model=\"native\"\n[report]\nclickable=false\naddon_keys=\"word\"\nposition=\"always\"\nlist_item_count=false\nindentation=\"both\"\nprogress=\"tone\"\nactions_hint=\"cue\"\nvirtual_buttons=false\ndestructive_warning=\"brief\"\nsynthetic_structure=true\nchooser_status=false\nchooser_timeout=false\nfind_wrap=false\nfind_count=false\nreview_follows=false\nreview_marks=false\naddon_found=false\naddon_changed=false\naddon_incompatible=false\n[review]\nfocus_follows=false\ncaret_follows=false\nsimple=false\nmouse_follows=true\n\
-[terminal]\nsettle_ms=40\nburst_lines=20\nprompt_markers=[\"> \"]\nprompt_regex=\"^x\"\nsecret_regex=\"y$\"\n[mouse]\nenabled=false\nitem_click=\"pointer\"\nif_covered=\"click\"\nannounce_move=false\n[plugins]\nscheduler=\"sps\"\nplacement=\"off\"\nidle_lease=\"off\"\nsynthetic=true\n[vactions]\nenabled=true\npointer=false\n[sounds]\nenabled=false\nmode=\"cue\"\nerror=\"both\"\nlock_keys=\"off\"\n[verbosity]\nlevel=\"brief\"\nconfirmations=\"brief\"\n[security]\nsensitive_apps=[\"custom*\"]\n";
+[editing]\nannounce_clipboard=false\nboundary=[\"cue\",\"say\"]\nword=\"coarse\"\n[text]\nsay_all_moves_caret=false\ncaret_edge_ms=50\ncaret_late_ms=300\ntab_width=4\n[browse]\nsay_all_on_load=false\ndescription_pause=false\nhedge_inferred=true\naddon_input=false\nselection_model=\"native\"\n[report]\nclickable=false\naddon_keys=\"word\"\nposition=\"always\"\nlist_item_count=false\nindentation=\"both\"\nprogress=\"tone\"\nactions_hint=\"cue\"\nvirtual_buttons=false\ndestructive_warning=\"brief\"\nsynthetic_structure=true\nchooser_status=false\nchooser_timeout=false\nfind_wrap=false\nfind_count=false\nreview_follows=false\nreview_marks=false\naddon_found=false\naddon_changed=false\naddon_incompatible=false\nbraille=false\n[review]\nfocus_follows=false\ncaret_follows=false\nsimple=false\nmouse_follows=true\n\
+[terminal]\nsettle_ms=40\nburst_lines=20\nprompt_markers=[\"> \"]\nprompt_regex=\"^x\"\nsecret_regex=\"y$\"\n[mouse]\nenabled=false\nitem_click=\"pointer\"\nif_covered=\"click\"\nannounce_move=false\n[plugins]\nscheduler=\"sps\"\nplacement=\"off\"\nidle_lease=\"off\"\nsynthetic=true\n[vactions]\nenabled=true\npointer=false\n[sounds]\nenabled=false\nmode=\"cue\"\nerror=\"both\"\nlock_keys=\"off\"\n[verbosity]\nlevel=\"brief\"\nconfirmations=\"brief\"\n[security]\nsensitive_apps=[\"custom*\"]\n[braille]\nenabled=false\ndisplay_size=40\ntable=\"en=en-us-g2.ctb\"\ncomputer_braille=\"always\"\ndots=\"6\"\ncursor=\"blink\"\nstatus_cells=\"both\"\nrouting_keys=false\nfocus=false\nchange=false\nextended_keys=true\nverbosity=\"full\"\nflash=false\n";
         let l = load_text(text);
         assert!(l.diags.is_empty(), "{:?}", l.diags);
         let d = Settings::default();
@@ -1288,7 +1494,31 @@ multi_press_ms=300\ndouble_tap_guard_ms=20\ninterrupt=\"never\"\nstop_speech_on_
         assert_eq!(l.settings.sounds.error, crate::SoundMode::Both);
         assert_eq!(l.settings.sounds.lock_keys, crate::SoundMode::Off);
         assert_eq!(l.settings.security.sensitive_apps, ["custom*"]);
-        assert_eq!(SETTINGS.len(), 94);
+        assert_ne!(l.settings.braille, d.braille);
+        assert!(!l.settings.braille.enabled && d.braille.enabled);
+        assert_eq!(l.settings.braille.display_size, 40);
+        assert_eq!(l.settings.braille.table, "en=en-us-g2.ctb");
+        assert_eq!(
+            l.settings.braille.computer_braille,
+            gorca_braille::ComputerBraille::Always
+        );
+        assert_eq!(l.settings.braille.dots, gorca_braille::DotsPolicy::Six);
+        assert_eq!(l.settings.braille.cursor, gorca_braille::CursorStyle::Blink);
+        assert_eq!(
+            l.settings.braille.status_cells,
+            gorca_braille::StatusCells::Both
+        );
+        assert!(!l.settings.braille.routing_keys && d.braille.routing_keys);
+        assert!(!l.settings.braille.focus && d.braille.focus);
+        assert!(!l.settings.braille.change && d.braille.change);
+        assert!(l.settings.braille.extended_keys && !d.braille.extended_keys);
+        assert_eq!(
+            l.settings.braille.verbosity,
+            gorca_braille::BrailleVerbosity::Full
+        );
+        assert!(!l.settings.braille.flash && d.braille.flash);
+        assert!(!l.settings.report.braille && d.report.braille);
+        assert_eq!(SETTINGS.len(), 108);
         let l = load_text("[extensions]\ndisabled = [\"demo\"]\n");
         assert_eq!(l.settings.extensions.disabled, ["demo"]);
     }

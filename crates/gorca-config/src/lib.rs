@@ -38,10 +38,10 @@ pub use presets::Presets;
 pub use save::{InputProfileEdit, SaveError, SaveResult, edit_input_profiles, save};
 pub use sensitive::{DEFAULT_SENSITIVE_APPS, SensitiveMatcher};
 pub use settings::{
-    ActionsHint, AddonKeysReport, Apply, Backend, BoundaryMode, Caps, Confirmations,
-    DestructiveWarning, EchoSettings, EditingSettings, IfCoveredPolicy, IndentationReport,
-    InputProfileReport, InterruptPolicy, ItemClick, KeyScope, KeyboardSettings, Layout,
-    ModeDefault, MouseSettings, Overlay, PluginIdleLease, PluginPlacement, PluginScheduler,
+    ActionsHint, AddonKeysReport, Apply, Backend, BoundaryMode, BrailleSettings, Caps,
+    Confirmations, DestructiveWarning, EchoSettings, EditingSettings, IfCoveredPolicy,
+    IndentationReport, InputProfileReport, InterruptPolicy, ItemClick, KeyScope, KeyboardSettings,
+    Layout, ModeDefault, MouseSettings, Overlay, PluginIdleLease, PluginPlacement, PluginScheduler,
     PluginsSettings, PositionReport, Preset, ProfilesSettings, ProgressReport, Punct,
     ReportSettings, RestartReport, ReviewSettings, SCHEMA, SETTINGS, SecuritySettings,
     SelectionModel, SettingDef, SettingType, Settings, SoundMode, SoundSettings, SpeechSettings,

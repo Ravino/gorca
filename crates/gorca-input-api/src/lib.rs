@@ -16,6 +16,7 @@
 //! Allowed dependencies: `gorca-model`, `gorca-rt`, `bitflags`, `thiserror`. Never `zbus`: the
 //! Mutter client lives in `gorca-input-mutter`, the injector in `gorca-input-inject`.
 
+pub mod braille;
 mod event;
 mod grab;
 mod keymap;
@@ -25,6 +26,7 @@ mod mutter_model;
 mod text_key;
 mod traits;
 
+pub use braille::{BRAILLE_QUEUE, BrailleInput, BrailleKey, BrailleRouteEvent, braille_channel};
 pub use event::{
     CmdId, EntryKey, KeyClass, KeyEvent, KeyIntent, Modifiers, PressKind, ReservedKey,
 };

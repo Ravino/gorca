@@ -9,3 +9,7 @@ addon-found = Найдено новое дополнение {name}, ему не
 addon-changed = Дополнение {name} изменилось после подтверждения доверия и было остановлено.
 addon-incompatible = Дополнение {name} нужно пересобрать для этой версии gorca.
 addon-trust-unusable = Файл доверия дополнений непригоден; сторонние дополнения отключены.
+notice-braille-lost = Брайлевский дисплей потерян
+notice-braille-connected = Брайлевский дисплей подключён
+notice-braille-unavailable = Брайлевский дисплей недоступен
+notice-braille-table-fallback = Брайлевская таблица {table} непригодна, используется {fallback}

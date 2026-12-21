@@ -287,6 +287,64 @@ mod tests {
     }
 
     #[test]
+    fn braille_keys_and_abbreviations_exist_in_both_languages() {
+        for key in [
+            "braille-hidden",
+            "braille-key-unbound",
+            "cmd-braille-pan-left",
+            "notice-braille-table-fallback",
+            "settings-section-braille",
+            "settings-key-braille-cursor-label",
+            "settings-key-report-braille-help",
+            "settings-opt-braille-cursor-blink",
+        ] {
+            let id = MsgId::from_key(key).unwrap_or_else(|| panic!("missing {key}"));
+            for l in Lang::ALL {
+                assert!(catalog(l).template(id).is_some(), "{l:?} lacks {key}");
+            }
+        }
+        assert_eq!(t_in(Lang::En, MsgId::BrailleHidden), "hidden");
+        assert_eq!(t_in(Lang::Ru, MsgId::BrailleHidden), "скрыто");
+        assert_eq!(
+            t_in(Lang::En, MsgId::BrailleKeyUnbound),
+            "unbound braille key"
+        );
+        assert_eq!(
+            tf_in(
+                Lang::En,
+                MsgId::NoticeBrailleTableFallback,
+                &[
+                    ("table", Arg::from("bad.ctb")),
+                    ("fallback", Arg::from("en-us-g1.ctb"))
+                ]
+            ),
+            "Braille table bad.ctb is not usable, using en-us-g1.ctb"
+        );
+        assert_eq!(
+            MsgId::RoleButton.braille_abbrev(),
+            Some(MsgId::BrRoleButton)
+        );
+        assert_eq!(
+            MsgId::StateChecked.braille_abbrev(),
+            Some(MsgId::BrStateChecked)
+        );
+        assert_eq!(t_in(Lang::Ru, MsgId::BrRoleButton), "кнп");
+        // A base word without a `br-` entry has no abbreviation.
+        assert_eq!(MsgId::RoleUnknown.braille_abbrev(), None);
+        assert_eq!(
+            MsgId::RoleParagraph.braille_abbrev(),
+            Some(MsgId::BrRoleParagraph)
+        );
+        // Every `br-` key is anchored to an existing base and round-trips from the base.
+        for id in MsgId::ALL {
+            if let Some(base) = id.key().strip_prefix("br-") {
+                let base_id = MsgId::from_key(base).expect("base key exists");
+                assert_eq!(base_id.braille_abbrev(), Some(*id), "{}", id.key());
+            }
+        }
+    }
+
+    #[test]
     fn a_duplicate_and_a_bad_line_are_reported() {
         let (items, errs) = parse_catalog("a = 1\nb\na = 2\nc = {x\n");
         assert_eq!(items.len(), 1);

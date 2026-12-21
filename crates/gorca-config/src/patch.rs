@@ -7,6 +7,8 @@
 
 use std::collections::BTreeMap;
 
+use gorca_braille::{BrailleVerbosity, ComputerBraille, CursorStyle, DotsPolicy, StatusCells};
+
 use crate::settings::{
     ActionsHint, AddonKeysReport, Backend, BoundaryMode, Caps, Confirmations, DestructiveWarning,
     IfCoveredPolicy, IndentationReport, InputProfileReport, InterruptPolicy, ItemClick, Layout,
@@ -100,6 +102,13 @@ fn int_u32(v: &Value) -> Option<u32> {
     }
 }
 
+fn int_u16(v: &Value) -> Option<u16> {
+    match v {
+        Value::Int(n) => u16::try_from(*n).ok(),
+        Value::Bool(_) | Value::Str(_) | Value::StrList(_) | Value::Map(_) => None,
+    }
+}
+
 fn boolean(v: &Value) -> Option<bool> {
     match v {
         Value::Bool(b) => Some(*b),
@@ -153,6 +162,17 @@ pub(crate) fn enum_name(key: KeyId, text: &str) -> Option<&'static str> {
         ("sounds", "mode" | "error" | "lock_keys") => SoundMode::parse(text).map(SoundMode::name),
         ("verbosity", "level") => Verbosity::parse(text).map(Verbosity::name),
         ("verbosity", "confirmations") => Confirmations::parse(text).map(Confirmations::name),
+        ("braille", "computer_braille") => text
+            .parse::<ComputerBraille>()
+            .ok()
+            .map(ComputerBraille::as_str),
+        ("braille", "dots") => text.parse::<DotsPolicy>().ok().map(DotsPolicy::as_str),
+        ("braille", "cursor") => text.parse::<CursorStyle>().ok().map(CursorStyle::as_str),
+        ("braille", "status_cells") => text.parse::<StatusCells>().ok().map(StatusCells::as_str),
+        ("braille", "verbosity") => text
+            .parse::<BrailleVerbosity>()
+            .ok()
+            .map(BrailleVerbosity::as_str),
         _ => None,
     }
 }
@@ -267,6 +287,22 @@ pub fn get_value(s: &Settings, key: KeyId) -> Value {
         ("sounds", "lock_keys") => Value::Str(s.sounds.lock_keys.name().to_owned()),
         ("extensions", "disabled") => Value::StrList(s.extensions.disabled.clone()),
         ("security", "sensitive_apps") => Value::StrList(s.security.sensitive_apps.clone()),
+        ("report", "braille") => Value::Bool(s.report.braille),
+        ("braille", "enabled") => Value::Bool(s.braille.enabled),
+        ("braille", "display_size") => Value::Int(i64::from(s.braille.display_size)),
+        ("braille", "table") => Value::Str(s.braille.table.clone()),
+        ("braille", "computer_braille") => {
+            Value::Str(s.braille.computer_braille.as_str().to_owned())
+        }
+        ("braille", "dots") => Value::Str(s.braille.dots.as_str().to_owned()),
+        ("braille", "cursor") => Value::Str(s.braille.cursor.as_str().to_owned()),
+        ("braille", "status_cells") => Value::Str(s.braille.status_cells.as_str().to_owned()),
+        ("braille", "routing_keys") => Value::Bool(s.braille.routing_keys),
+        ("braille", "focus") => Value::Bool(s.braille.focus),
+        ("braille", "change") => Value::Bool(s.braille.change),
+        ("braille", "extended_keys") => Value::Bool(s.braille.extended_keys),
+        ("braille", "verbosity") => Value::Str(s.braille.verbosity.as_str().to_owned()),
+        ("braille", "flash") => Value::Bool(s.braille.flash),
         // A schema row without an arm is caught by `every_row_round_trips`.
         _ => Value::Bool(false),
     }
@@ -463,6 +499,35 @@ pub fn set_value(s: &mut Settings, key: KeyId, v: &Value) -> bool {
         ("security", "sensitive_apps") => {
             put!(s.security.sensitive_apps, list(v).map(<[String]>::to_vec))
         }
+        ("report", "braille") => put!(s.report.braille, boolean(v)),
+        ("braille", "enabled") => put!(s.braille.enabled, boolean(v)),
+        ("braille", "display_size") => put!(s.braille.display_size, int_u16(v)),
+        ("braille", "table") => put!(s.braille.table, text(v).map(str::to_owned)),
+        ("braille", "computer_braille") => put!(
+            s.braille.computer_braille,
+            text(v).and_then(|t| t.parse::<ComputerBraille>().ok())
+        ),
+        ("braille", "dots") => put!(
+            s.braille.dots,
+            text(v).and_then(|t| t.parse::<DotsPolicy>().ok())
+        ),
+        ("braille", "cursor") => put!(
+            s.braille.cursor,
+            text(v).and_then(|t| t.parse::<CursorStyle>().ok())
+        ),
+        ("braille", "status_cells") => put!(
+            s.braille.status_cells,
+            text(v).and_then(|t| t.parse::<StatusCells>().ok())
+        ),
+        ("braille", "routing_keys") => put!(s.braille.routing_keys, boolean(v)),
+        ("braille", "focus") => put!(s.braille.focus, boolean(v)),
+        ("braille", "change") => put!(s.braille.change, boolean(v)),
+        ("braille", "extended_keys") => put!(s.braille.extended_keys, boolean(v)),
+        ("braille", "verbosity") => put!(
+            s.braille.verbosity,
+            text(v).and_then(|t| t.parse::<BrailleVerbosity>().ok())
+        ),
+        ("braille", "flash") => put!(s.braille.flash, boolean(v)),
         _ => false,
     }
 }
@@ -697,6 +762,11 @@ mod tests {
                     ("sounds", "mode" | "error" | "lock_keys") => &["cue", "speech"],
                     ("verbosity", "level") => &["brief", "normal"],
                     ("verbosity", "confirmations") => &["brief", "full"],
+                    ("braille", "computer_braille") => &["always", "auto"],
+                    ("braille", "dots") => &["8", "auto"],
+                    ("braille", "cursor") => &["blink", "dots78"],
+                    ("braille", "status_cells") => &["both", "off"],
+                    ("braille", "verbosity") => &["full", "brief"],
                     _ => &[],
                 };
                 let pick = candidates

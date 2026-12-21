@@ -9,3 +9,7 @@ addon-found = New add-on {name} found, not trusted. Use gorca plugin trust to en
 addon-changed = Add-on {name} changed since you trusted it and was stopped.
 addon-incompatible = Add-on {name} needs a rebuild for this gorca version.
 addon-trust-unusable = The add-on trust file is unusable; third-party add-ons are off.
+notice-braille-lost = Braille display lost
+notice-braille-connected = Braille display connected
+notice-braille-unavailable = Braille display unavailable
+notice-braille-table-fallback = Braille table {table} is not usable, using {fallback}

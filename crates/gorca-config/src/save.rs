@@ -494,7 +494,7 @@ mod tests {
             out.contains("# faster please\nrate = 65 # old\npitch = 40"),
             "{out}"
         );
-        assert!(out.contains("schema = 7"), "{out}");
+        assert!(out.contains("schema = 8"), "{out}");
         assert!(out.contains("[keymap.global]\n\"gorca+w\" = \"info.window_title\""));
         let l = load(Some(&out), &Presets::builtin());
         assert!(l.diags.is_empty(), "{:?}", l.diags);
@@ -513,7 +513,7 @@ mod tests {
         let r = save("", &o).unwrap();
         assert_eq!(r.upgraded_from, None, "a new file is not an upgrade");
         let out = r.text;
-        assert!(out.contains("schema = 7"));
+        assert!(out.contains("schema = 8"));
         assert_eq!(
             load(Some(&out), &Presets::builtin()).settings.speech.volume,
             80
@@ -523,8 +523,8 @@ mod tests {
     #[test]
     fn newer_files_and_broken_files_are_refused() {
         assert_eq!(
-            save("schema = 8\n", &Overlay::default()),
-            Err(SaveError::NewerSchema(8))
+            save("schema = 9\n", &Overlay::default()),
+            Err(SaveError::NewerSchema(9))
         );
         // Older files upgrade; a current file triggers no upgrade backup.
         assert_eq!(
@@ -558,10 +558,16 @@ mod tests {
             Some(5)
         );
         assert_eq!(
-            save("schema = 7\n", &Overlay::default())
+            save("schema = 8\n", &Overlay::default())
                 .unwrap()
                 .upgraded_from,
             None
+        );
+        assert_eq!(
+            save("schema = 7\n", &Overlay::default())
+                .unwrap()
+                .upgraded_from,
+            Some(7)
         );
         assert_eq!(
             save("schema = 6\n", &Overlay::default())
@@ -613,7 +619,7 @@ mod input_profile_write_tests {
     use crate::input_profile::{InputMode, ProfileKey};
     use crate::load::load;
 
-    const BASE: &str = "# my settings\nschema = 7\n\n[speech]\n# keep me\nrate = 60\n\n[keymap.global]\n\"gorca+w\" = \"info.window_title\"\n";
+    const BASE: &str = "# my settings\nschema = 8\n\n[speech]\n# keep me\nrate = 60\n\n[keymap.global]\n\"gorca+w\" = \"info.window_title\"\n";
 
     fn site(s: &str) -> ProfileKey {
         ProfileKey::site(s).unwrap()
@@ -635,7 +641,7 @@ mod input_profile_write_tests {
         )
         .unwrap();
         assert!(
-            added.text.starts_with("# my settings\nschema = 7\n"),
+            added.text.starts_with("# my settings\nschema = 8\n"),
             "{}",
             added.text
         );
@@ -761,7 +767,7 @@ mod input_profile_write_tests {
             InputMode::PinFocus
         );
         let cleared = edit_input_profiles(orig, &InputProfileEdit::Clear).unwrap();
-        assert_eq!(cleared.text, "schema = 7\n");
+        assert_eq!(cleared.text, "schema = 8\n");
         assert_eq!(
             edit_input_profiles("", &InputProfileEdit::Clear)
                 .unwrap()
@@ -820,7 +826,7 @@ mod input_profile_write_tests {
             edit_input_profiles("[input\n", &InputProfileEdit::Clear),
             Err(SaveError::Syntax(_))
         ));
-        let orig = "schema = 7\n[[input.profile]]\nsite = \"bad\"\nmode = \"pin-focus\"\n";
+        let orig = "schema = 8\n[[input.profile]]\nsite = \"bad\"\nmode = \"pin-focus\"\n";
         let out = edit_input_profiles(orig, &InputProfileEdit::Remove(site("https://a.example")))
             .unwrap();
         assert_eq!(out.text, orig);

@@ -12,6 +12,7 @@ toml_edit = { workspace = true }
 thiserror = { workspace = true }
 arc-swap = { workspace = true }
 gorca-i18n = { workspace = true }
+gorca-braille = { workspace = true }
 
 [lints]
 workspace = true

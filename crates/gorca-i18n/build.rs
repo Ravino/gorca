@@ -114,6 +114,22 @@ pub enum MsgId {\n",
     for k in &keys {
         let _ = writeln!(gen_src, "    {},", camel(k));
     }
+    // Braille brief abbreviations (ADR-0009 section 11): a key `br-<base>` maps the base MsgId
+    // to its abbreviation. Every base key must exist as a catalog key.
+    let key_set: std::collections::BTreeSet<&str> = keys.iter().map(String::as_str).collect();
+    let mut abbrevs: Vec<(String, String)> = Vec::new();
+    for k in &keys {
+        if let Some(base) = k.strip_prefix("br-") {
+            if !key_set.contains(base) {
+                fail(&format!(
+                    "braille abbreviation `{k}` has no base catalog key `{base}`"
+                ));
+            }
+            abbrevs.push((camel(base), camel(k)));
+        }
+    }
+    abbrevs.sort();
+
     gen_src.push_str(
         "}\n\nimpl MsgId {\n    /// Every message, in catalog order.\n    pub const ALL: &'static [MsgId] = &[\n",
     );
@@ -131,6 +147,13 @@ pub enum MsgId {\n",
     );
     for k in &keys {
         let _ = writeln!(gen_src, "            {k:?} => MsgId::{},", camel(k));
+    }
+    gen_src.push_str("            _ => return None,\n        })\n    }\n\n");
+    gen_src.push_str(
+        "    /// The braille brief abbreviation for this catalog word (`br-<key>`), when one exists\n    /// (ADR-0009 section 11). At full verbosity callers use the base message instead.\n    pub fn braille_abbrev(self) -> Option<MsgId> {\n        Some(match self {\n",
+    );
+    for (base, abbr) in &abbrevs {
+        let _ = writeln!(gen_src, "            MsgId::{base} => MsgId::{abbr},");
     }
     gen_src.push_str("            _ => return None,\n        })\n    }\n}\n");
     if let Err(e) = std::fs::write(out.join("msg_id.rs"), gen_src) {
