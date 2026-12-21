@@ -219,8 +219,9 @@ jobs:
             *-alpha*|*-beta*|*-rc*) prerelease="--prerelease" ;;
           esac
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
-            gh release upload "${GITHUB_REF_NAME}" \
-              dist/*.tar.gz dist/*.tar.gz.sha256 --clobber
+            # A manually published release carries the verified bundle plus MANIFEST.txt
+            # and SHA256SUMS; never replace those assets with a fresh CI build.
+            echo "Release ${GITHUB_REF_NAME} already exists; keeping published assets."
           else
             gh release create "${GITHUB_REF_NAME}" \
               dist/*.tar.gz dist/*.tar.gz.sha256 \
