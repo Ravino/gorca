@@ -383,10 +383,16 @@ mod tests {
         }
     }
 
+    /// Drop everything queued so far. Call before triggering the next change: a settle is sent
+    /// by the watcher thread right after the change callback, so draining after the change can
+    /// discard the very settle the test is about to wait for.
+    fn drain<T>(rx: &mpsc::Receiver<T>) {
+        while rx.try_recv().is_ok() {}
+    }
+
+    /// Wait for the settle of a change triggered just before the call (queued settles included).
     fn wait(rx: &mpsc::Receiver<()>, what: &str) {
         let end = Instant::now() + Duration::from_secs(5);
-        // Drain what is already queued, then wait for one more settle.
-        while rx.try_recv().is_ok() {}
         rx.recv_timeout(end.saturating_duration_since(Instant::now()))
             .unwrap_or_else(|_| panic!("timed out waiting for {what}"));
     }
@@ -417,21 +423,31 @@ mod tests {
         )
         .expect("watcher");
         // The trust file: only its own name counts, and it settles at once.
+        drain(&rx);
+        drain(&srx);
         std::fs::write(cfg.join("other.txt"), "x").expect("w");
         std::fs::write(cfg.join("plugin-trust.toml"), "version = 1\n").expect("w");
         wait_for(&rx, &Change::Trust);
         wait(&srx, "trust settle");
         // A file in a package, and in its i18n directory.
+        drain(&rx);
+        drain(&srx);
         std::fs::write(user.join("example.a/manifest.toml"), "x").expect("w");
         wait_for(&rx, &Change::Package("example.a".into()));
         wait(&srx, "package settle");
+        drain(&rx);
+        drain(&srx);
         std::fs::write(user.join("example.a/i18n/en.msg"), "x").expect("w");
         wait_for(&rx, &Change::Package("example.a".into()));
         wait(&srx, "i18n settle");
         // A new package directory, then a file in it (the watch was added after the settle).
+        drain(&rx);
+        drain(&srx);
         std::fs::create_dir(user.join("example.b")).expect("mkdir");
         wait_for(&rx, &Change::Layout);
         wait(&srx, "layout settle");
+        drain(&rx);
+        drain(&srx);
         std::fs::write(user.join("example.b/plugin.wasm"), "x").expect("w");
         wait_for(&rx, &Change::Package("example.b".into()));
         // Staging directories are ignored.
