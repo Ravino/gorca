@@ -8,18 +8,18 @@ gorca (Gorca Orchestrates Real-time Concurrent Accessibility) is a screen reader
 meant to be a fast, stable replacement for Orca: it runs on an async event loop with explicit state
 machines and is designed to stay responsive when the desktop or an application misbehaves.
 
-**Status: 0.4.1 early alpha release.** Phase 2 closed on 2026-12-19, and the version ladder (0.1
-alpha to 1.0) is the working plan (see [Status](#status)). The latest public release, [`v0.4.1`],
+**Status: 0.4.2 early alpha release.** Phase 2 closed on 2026-12-19, and the version ladder (0.1
+alpha to 1.0) is the working plan (see [Status](#status)). The latest public release, [`v0.4.2`],
 ships a portable static Linux x86_64 release bundle with the daemon, the host-glibc braille
 helper sidecar, extensions, first-party plugin packages (Telegram Web and the system scopes data
 package), cue sounds, the settings app, the Shell helper and the installer on
-[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.4.1). It is developed and tested
+[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.4.2). It is developed and tested
 on a single Debian 13 machine. Expect rough edges, no apt package yet, and settings and interfaces
 that can still change; backward compatibility with older formats and interfaces is not a goal.
 Braille output over BrlAPI/liblouis is implemented (ADR-0009); it is optional and needs the
 helper sidecar plus optional runtime libraries, and is validated on a virtual display so far.
 
-[`v0.4.1`]: https://github.com/Ravino/gorca/releases/tag/v0.4.1
+[`v0.4.2`]: https://github.com/Ravino/gorca/releases/tag/v0.4.2
 
 ## About the name
 
@@ -408,8 +408,8 @@ target/release/gorca --help
   unit, `contrib/systemd/gorca-fallback.service`, starts Orca without `--replace` only after a
   crash loop (start limit hit). The units are not enabled at login; `gorca-toggle` toggles
   `gorca.service` with Super+Alt+G.
-- **Install (0.4.1):** download `gorca-0.4.1-linux-x86_64.tar.gz` and its `.sha256` from
-  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.4.1), verify the checksum,
+- **Install (0.4.2):** download `gorca-0.4.2-linux-x86_64.tar.gz` and its `.sha256` from
+  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.4.2), verify the checksum,
   extract the tarball and run `./install.sh --system` (preview with `--dry-run`, check with
   `--verify`) from the extracted directory; or build from source with `make release` and run
   `tools/install-dev.sh --system`. The installer puts the binary at `/usr/local/bin/gorca`, the
