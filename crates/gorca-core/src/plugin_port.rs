@@ -2119,29 +2119,13 @@ impl PluginBridge {
             gmatches.retain(|(p, _)| !self.is_third(*p));
         }
         self.rows[ix(node)] = Some(row);
-        self.touch_with(node, !text_only);
-        if secret {
-            self.forget_target(node);
-        }
+        // Update the watch maps before invalidating live tokens: a token that read `node`
+        // re-derives its target only when `node` is still watched (R3-S1/R3-S6: a row whose
+        // class/accessible-id no longer matches must not queue one more job on the old watch).
         if matches.is_empty() {
             self.watched.remove(&node);
         } else {
             self.watched.insert(node, matches.clone());
-            let first = !self.live.keys().any(|(_, t)| *t == node);
-            for (p, w) in matches {
-                if text_only && self.third_party.get(p).copied().unwrap_or(true) {
-                    continue;
-                }
-                if self.app_has_terminal && self.third_party.get(p).copied().unwrap_or(true) {
-                    continue;
-                }
-                self.mark_dirty(
-                    p,
-                    node,
-                    w,
-                    if first { cause::ATTACH } else { cause::CHANGED },
-                );
-            }
         }
         if vmatches.is_empty() {
             self.vact_matches.remove(&node);
@@ -2152,6 +2136,25 @@ impl PluginBridge {
             self.vgroup_matches.remove(&node);
         } else {
             self.vgroup_matches.insert(node, gmatches);
+        }
+        self.touch_with(node, !text_only);
+        if secret {
+            self.forget_target(node);
+        }
+        for (p, w) in matches {
+            if text_only && self.third_party.get(p).copied().unwrap_or(true) {
+                continue;
+            }
+            if self.app_has_terminal && self.third_party.get(p).copied().unwrap_or(true) {
+                continue;
+            }
+            let first = !self.live.keys().any(|(_, t)| *t == node);
+            self.mark_dirty(
+                p,
+                node,
+                w,
+                if first { cause::ATTACH } else { cause::CHANGED },
+            );
         }
         // A row change on a declared parent (its class, id, children) can change any resolved
         // container; the writer re-resolves on the next pass.

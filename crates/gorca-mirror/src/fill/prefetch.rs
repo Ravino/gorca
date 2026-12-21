@@ -91,10 +91,12 @@ const DIRTY_CAP: usize = 4;
 const RING_CAP: usize = 8;
 
 /// What a prefetched node must carry to serve a focus presentation (the Reader's fields).
+/// `PARENT` keeps the snapshot ancestry known across prefetch refreshes (M2-2 / R3-M1).
 const LIGHT: PropMask = PropMask::NAME
     .union(PropMask::VALUE)
     .union(PropMask::ROLE)
-    .union(PropMask::STATES);
+    .union(PropMask::STATES)
+    .union(PropMask::PARENT);
 /// Ancestors also carry their child count (where-am-I).
 const ANCESTORS: PropMask = LIGHT.union(PropMask::CHILDREN);
 

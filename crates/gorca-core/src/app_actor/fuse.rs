@@ -30,7 +30,7 @@ use gorca_mirror::MirrorWriter;
 #[cfg(test)]
 use gorca_model::sem::SemEntry;
 use gorca_model::sem::{Group, SemRole, SemText, SrcRecord};
-use gorca_model::{AppId, ConnectorId, NodeKey, NodeSnapshot, SemTables};
+use gorca_model::{AppId, ConnectorId, NodeKey, NodeSnapshot, PropMask, SemTables};
 
 use crate::fact_runtime::{FactNodeIndex, FactRuntime, WriterLookup, app_scope};
 use crate::plugin_port::{
@@ -203,11 +203,15 @@ struct AppPlugins {
 /// One fused engine node: its model key, the engine parent link (once the parent fused) and the
 /// snapshot parent key the source reported. The snapshot parent is kept even while the parent
 /// is unfused, so X-10 private-window ancestry can be walked through fused descendants.
+/// `parent_known` records that some snapshot of this node carried `PropMask::PARENT`: a reply
+/// without it (a focus or `LIGHT` fetch never asked for the parent) must not erase the known
+/// parent, and a node whose ancestry was never resolved stays opaque to third parties (M2-2).
 #[derive(Clone, Copy)]
 struct FusedNode {
     key: NodeKey,
     parent: Option<NodeIdx>,
     snap_parent: Option<NodeKey>,
+    parent_known: bool,
 }
 
 /// The engine's structure as the plugin snapshot reads it (S0 structure only, PF-2).
@@ -235,6 +239,9 @@ struct RowAttrs {
     class: Option<Arc<str>>,
     aria_role: Option<Arc<str>>,
     dom_id: Option<Arc<str>>,
+    /// Sequence of the reply that wrote these fields; an invalidation at a newer sequence
+    /// clears the fields it names (R3-S1).
+    seq: u64,
 }
 
 /// Is `role` an embedded-document boundary (ADR-0031 SC-5, AS-3)? `Document` covers the
@@ -272,7 +279,7 @@ pub(super) struct FuseWriter {
     orphan_count: usize,
     /// Property-event invalidations waiting to be written (newest sequence per node), and the
     /// sweep of a whole-application invalidation: `(seq, nodes still to mark)`.
-    pending_inval: HashMap<NodeKey, u64>,
+    pending_inval: HashMap<NodeKey, (u64, PropMask)>,
     inval_sweep: Option<(u64, Vec<NodeIdx>)>,
     focus: Option<NodeKey>,
     focus_dirty: bool,
@@ -293,6 +300,9 @@ pub(super) struct FuseWriter {
     /// ADR-0002 X-10: private/incognito browser window frames (NodeKeys) whose whole subtree
     /// is secret, sticky across resets and future snapshots.
     private_windows: HashSet<NodeKey>,
+    /// The application root announced by `AppInfo.root`: only this node may be treated as
+    /// parentless without a `PropMask::PARENT`-carrying snapshot (M2-2 fail closed).
+    app_root: Option<NodeKey>,
     /// ADR-0031 SC-5 / AS-3: embedded document roots (Document, DocumentWeb, Iframe) in this
     /// application tree; their subtrees are Boundary::Document, opaque to third parties.
     document_boundaries: HashSet<NodeIdx>,
@@ -428,6 +438,7 @@ impl FuseWriter {
             prompt_dialogs: HashSet::new(),
             prompt_windows: HashSet::new(),
             private_windows: HashSet::new(),
+            app_root: None,
             document_boundaries: HashSet::new(),
             opaque_nodes: HashSet::new(),
             opaque_added: crate::plugin_port::FastSet::default(),
@@ -487,6 +498,21 @@ impl FuseWriter {
         if self.shell_prompt != on {
             self.shell_prompt = on;
             self.prompt_recheck = true;
+        }
+    }
+
+    /// The application root key from `AppInfo.root`. A node with no `PARENT`-carrying snapshot
+    /// is opaque to third parties unless it is this known root (M2-2 fail closed).
+    pub(super) fn set_app_root(&mut self, root: Option<NodeKey>) {
+        if self.app_root == root {
+            return;
+        }
+        self.app_root = root;
+        // If the root already fused, its own and its descendants' opacity may change now.
+        if let Some(key) = root
+            && let Some(&idx) = self.index.get(&key)
+        {
+            self.refresh_opaque_subtree(idx);
         }
     }
 
@@ -551,21 +577,29 @@ impl FuseWriter {
 
     /// Is `idx` opaque to third parties? True for a document boundary itself, for any
     /// descendant whose snapshot ancestry reaches a boundary, and — fail closed — for a node
-    /// whose snapshot parent chain is not resolved in the fused engine yet (M2-2). The chain is
-    /// walked through snapshot parent keys, so it is known even when an intermediate parent has
-    /// not fused; a cycle or a chain deeper than the model limit is opaque.
+    /// whose snapshot ancestry is not resolved yet (M2-2): a snapshot without `PropMask::PARENT`
+    /// says nothing about the parent, so the node stays opaque until a `PARENT`-carrying reply
+    /// resolves it or it is the known application root. The chain is walked through snapshot
+    /// parent keys, so it is known even when an intermediate parent has not fused; a cycle or a
+    /// chain deeper than the model limit is opaque.
     fn node_third_opaque(&self, idx: NodeIdx) -> bool {
         if self.document_boundaries.contains(&idx) {
             return true;
         }
-        let Some(Some(node)) = self.nodes.get(idx.0 as usize) else {
+        let Some(node) = self.nodes.get(idx.0 as usize).and_then(Option::as_ref) else {
             return true;
         };
+        let mut node = *node;
         let max_hops =
             usize::try_from(gorca_doc_source_api::limits::MAX_DEPTH).unwrap_or(usize::MAX);
-        let mut parent = node.snap_parent;
         for _ in 0..max_hops {
-            let Some(pk) = parent else {
+            if !node.parent_known {
+                // No PARENT-carrying snapshot resolved this node: fail closed unless it is the
+                // announced application root.
+                return self.app_root != Some(node.key);
+            }
+            let Some(pk) = node.snap_parent else {
+                // Parent read and absent: the node is a top of its own tree.
                 return false;
             };
             let Some(&pi) = self.index.get(&pk) else {
@@ -577,7 +611,7 @@ impl FuseWriter {
             let Some(Some(pnode)) = self.nodes.get(pi.0 as usize) else {
                 return true;
             };
-            parent = pnode.snap_parent;
+            node = *pnode;
         }
         true
     }
@@ -608,8 +642,10 @@ impl FuseWriter {
             if seen >= MAX_NODES {
                 continue;
             }
-            let kids: Vec<NodeIdx> = self.ivm.children(n).to_vec();
-            stack.extend(kids);
+            if self.ivm.children(n).is_empty() {
+                continue;
+            }
+            stack.extend_from_slice(self.ivm.children(n));
         }
     }
 
@@ -850,12 +886,15 @@ impl FuseWriter {
         }
     }
 
-    /// A property event marked fields of `key` untrustworthy at mirror sequence `seq` (W-6): the
-    /// registers older than it read stale, and the entry the mirror carries is refreshed.
-    pub(super) fn invalidate(&mut self, key: NodeKey, seq: u64) {
-        if !self.index.contains_key(&key) {
+    /// A property event marked `mask` fields of `key` untrustworthy at mirror sequence `seq`
+    /// (W-6): the registers older than it read stale, the entry the mirror carries is refreshed,
+    /// and the preserved row attributes the event names are dropped (R3-S1: a `LIGHT` reply
+    /// after an `ATTRS`/`AccessibleId` change must not restore the stale class or dom_id).
+    pub(super) fn invalidate(&mut self, key: NodeKey, seq: u64, mask: PropMask) {
+        let Some(&idx) = self.index.get(&key) else {
             return;
-        }
+        };
+        self.clear_row_attrs(idx, seq, mask);
         if self.pending_inval.len() >= INVAL_CAP && !self.pending_inval.contains_key(&key) {
             // Drop an arbitrary waiting entry: they are all equally old to within a pump.
             if let Some(k) = self.pending_inval.keys().next().copied() {
@@ -863,12 +902,24 @@ impl FuseWriter {
             }
             bump(&self.stats.inval_dropped, 1);
         }
-        let e = self.pending_inval.entry(key).or_insert(seq);
-        *e = (*e).max(seq);
+        let e = self
+            .pending_inval
+            .entry(key)
+            .or_insert((seq, PropMask::empty()));
+        e.0 = e.0.max(seq);
+        e.1 |= mask;
     }
 
-    /// Every node of the application is untrustworthy at `seq` (flood resync, dirty-all).
+    /// Every node of the application is untrustworthy at `seq` (flood resync, dirty-all): all
+    /// preserved row attributes are dropped too (R3-S1).
     pub(super) fn invalidate_all(&mut self, seq: u64) {
+        for slot in &mut self.row_attrs {
+            if let Some(a) = slot
+                && a.seq < seq
+            {
+                *slot = None;
+            }
+        }
         let nodes: Vec<NodeIdx> = self
             .nodes
             .iter()
@@ -879,27 +930,53 @@ impl FuseWriter {
         self.inval_sweep = Some((seq, nodes));
     }
 
+    /// Drop the preserved row attribute fields an invalidation at `seq` names.
+    fn clear_row_attrs(&mut self, idx: NodeIdx, seq: u64, mask: PropMask) {
+        let Some(Some(a)) = self.row_attrs.get_mut(idx.0 as usize) else {
+            return;
+        };
+        if a.seq >= seq {
+            return;
+        }
+        if mask.contains(PropMask::ATTRS) {
+            a.tag = None;
+            a.class = None;
+            a.aria_role = None;
+        }
+        if mask.intersects(PropMask::ATTRS | PropMask::ACCESSIBLE_ID) {
+            a.dom_id = None;
+        }
+        a.seq = seq;
+    }
+
     /// Write the waiting invalidations into the engine (a bounded part of a sweep per step).
     fn apply_invalidations(&mut self, inputs: &mut Vec<Input>) {
-        for (key, seq) in self.pending_inval.drain() {
+        let pending: Vec<(NodeKey, (u64, PropMask))> = self.pending_inval.drain().collect();
+        for (key, (seq, mask)) in pending {
             if let Some(&node) = self.index.get(&key) {
+                self.clear_row_attrs(node, seq, mask);
+                if mask.intersects(super::FUSED_FIELDS) {
+                    inputs.push(Input::Inval {
+                        node,
+                        src: PrimarySlot::P0,
+                        seq,
+                    });
+                }
+            }
+        }
+        if let Some((seq, mut nodes)) = self.inval_sweep.take() {
+            let take = nodes.len().min(INVAL_SWEEP_CHUNK);
+            let start = nodes.len() - take;
+            for node in nodes.drain(start..) {
+                self.clear_row_attrs(node, seq, PropMask::ALL);
                 inputs.push(Input::Inval {
                     node,
                     src: PrimarySlot::P0,
                     seq,
                 });
             }
-        }
-        if let Some((seq, nodes)) = self.inval_sweep.as_mut() {
-            let take = nodes.len().min(INVAL_SWEEP_CHUNK);
-            let start = nodes.len() - take;
-            inputs.extend(nodes.drain(start..).map(|node| Input::Inval {
-                node,
-                src: PrimarySlot::P0,
-                seq: *seq,
-            }));
-            if nodes.is_empty() {
-                self.inval_sweep = None;
+            if !nodes.is_empty() {
+                self.inval_sweep = Some((seq, nodes));
             }
         }
     }
@@ -952,7 +1029,7 @@ impl FuseWriter {
 
     /// The S0 row last handed to the bridge for `key` (test observation).
     #[cfg(test)]
-    fn plugin_row_of(&self, key: NodeKey) -> Option<crate::plugin_port::Row> {
+    pub(super) fn plugin_row_of(&self, key: NodeKey) -> Option<crate::plugin_port::Row> {
         let &idx = self.index.get(&key)?;
         let (bridge, _) = self.plugins.as_ref()?.open.as_ref()?;
         bridge.row(idx.0).cloned()
@@ -963,11 +1040,13 @@ impl FuseWriter {
         key: NodeKey,
         parent: Option<NodeIdx>,
         snap_parent: Option<NodeKey>,
+        parent_known: bool,
     ) -> Option<NodeIdx> {
         if let Some(&i) = self.index.get(&key) {
             // Re-fused node: keep the snapshot parent current for the X-10 ancestry walk.
             if let Some(node) = self.nodes.get_mut(i.0 as usize).and_then(Option::as_mut) {
                 node.snap_parent = snap_parent;
+                node.parent_known = parent_known;
             }
             return Some(i);
         }
@@ -985,6 +1064,7 @@ impl FuseWriter {
             key,
             parent,
             snap_parent,
+            parent_known,
         });
         self.index.insert(key, idx);
         self.adopt_orphans(key, idx);
@@ -1040,15 +1120,30 @@ impl FuseWriter {
             return;
         };
         let key = q.snap.key();
-        let snap_parent = q.snap.parent();
-        let parent = snap_parent.and_then(|p| self.index.get(&p).copied());
         let existing = self.index.get(&key).copied();
-        let old_parent = existing.and_then(|i| {
+        let old_node = existing.and_then(|i| {
             self.nodes
                 .get(i.0 as usize)
                 .and_then(Option::as_ref)
-                .and_then(|n| n.snap_parent)
+                .copied()
         });
+        let old_parent = old_node.and_then(|n| n.snap_parent);
+        let old_known = old_node.map(|n| n.parent_known);
+        // A reply without `PropMask::PARENT` (a focus/LIGHT fetch that did not ask for the
+        // parent, M2-2/R3-M1) says nothing about the ancestry: keep the known snapshot parent
+        // instead of overwriting it with `None`. A brand-new node stays unresolved (opaque to
+        // third parties) unless it is the announced application root.
+        let have_parent = q.snap.have().contains(PropMask::PARENT);
+        let (snap_parent, parent_known) = if have_parent {
+            (q.snap.parent(), true)
+        } else if let Some(old) = old_node {
+            (old.snap_parent, old.parent_known)
+        } else if self.app_root == Some(key) {
+            (None, true)
+        } else {
+            (None, false)
+        };
+        let parent = snap_parent.and_then(|p| self.index.get(&p).copied());
         let old_boundary = existing.is_some_and(|i| self.document_boundaries.contains(&i));
         let old_opaque = existing.is_some_and(|i| self.opaque_nodes.contains(&i));
         let private_node = self.in_private_window(key, snap_parent);
@@ -1059,7 +1154,7 @@ impl FuseWriter {
         } else {
             Arc::clone(&rec0)
         };
-        let Some(idx) = self.alloc(key, parent, snap_parent) else {
+        let Some(idx) = self.alloc(key, parent, snap_parent, parent_known) else {
             return;
         };
         self.last_seq = self.last_seq.max(q.seq);
@@ -1107,11 +1202,13 @@ impl FuseWriter {
         } else {
             self.prompt_windows.remove(&idx);
         }
-        match (q.snap.parent(), parent) {
+        match (snap_parent, parent) {
             // The parent is known now but was not when the node was first added.
             (Some(_), Some(p)) => self.link(idx, p),
-            (Some(pk), None) => self.remember_orphan(pk, key),
-            (None, _) => {}
+            (Some(pk), None) if have_parent || old_node.is_some() => {
+                self.remember_orphan(pk, key);
+            }
+            (Some(_), None) | (None, _) => {}
         }
         // Third-party opacity (M2-1, M2-2): document boundaries are Document/DocumentWeb/Iframe
         // and a node is opaque until its snapshot ancestry is known to be outside them. A new
@@ -1120,6 +1217,7 @@ impl FuseWriter {
         let node_opaque = self.node_third_opaque(idx);
         let structural = existing.is_none()
             || old_parent != snap_parent
+            || old_known != Some(parent_known)
             || old_boundary != boundary
             || old_opaque != node_opaque;
         if structural {
@@ -1130,13 +1228,14 @@ impl FuseWriter {
         // The S0 row, keeping the attribute-derived fields of the previous row when this reply
         // omitted ATTRS (a LIGHT prefetch refresh) or the AccessibleId property (M3-3).
         let mut row = row_of(&q.snap, &rec);
+        let have = q.snap.have();
         if let Some(prev) = self
             .row_attrs
             .get(idx.0 as usize)
             .and_then(Option::as_ref)
             .cloned()
         {
-            if !q.snap.have().contains(gorca_model::PropMask::ATTRS) {
+            if !have.contains(PropMask::ATTRS) {
                 if row.tag.is_none() {
                     row.tag = prev.tag;
                 }
@@ -1147,7 +1246,9 @@ impl FuseWriter {
                     row.aria_role = prev.aria_role;
                 }
             }
-            if row.dom_id.is_none() {
+            // A reply that read `AccessibleId` (even empty) is authoritative for `dom_id`; one
+            // that timed out or met an unsupported property keeps the previous id (R3-S1).
+            if !have.contains(PropMask::ACCESSIBLE_ID) && row.dom_id.is_none() {
                 row.dom_id = prev.dom_id;
             }
         }
@@ -1159,6 +1260,7 @@ impl FuseWriter {
             class: row.class.clone(),
             aria_role: row.aria_role.clone(),
             dom_id: row.dom_id.clone(),
+            seq: q.seq,
         });
         self.sync_opaque();
         if let Some(b) = self.bridge() {
@@ -1649,11 +1751,13 @@ mod tests {
         rec.known.set(Group::Role, true);
         rec.known.set(Group::Name, true);
         rec.class = class.map(Arc::from);
+        // A real connector reply with a parent carries `PropMask::PARENT` (M2-2 / R3-M1):
+        // a reply without it says nothing about ancestry.
         Arc::new(
             NodeSnapshot::new(key(n), Freshness::Fresh { at: Instant::now() })
                 .with_name(Some(Arc::from(name)))
                 .with_parent(parent.map(key))
-                .with_have(gorca_model::PropMask::PRESENT)
+                .with_have(gorca_model::PropMask::PRESENT | gorca_model::PropMask::PARENT)
                 .with_sem(gorca_model::NodeSem {
                     rec: Some(Arc::new(rec)),
                     entry: None,
@@ -1691,9 +1795,11 @@ mod tests {
         rec.class = class.map(Arc::from);
         rec.dom_id = dom_id.map(Arc::from);
         let have = if have_attrs {
-            gorca_model::PropMask::PRESENT | gorca_model::PropMask::ATTRS
-        } else {
             gorca_model::PropMask::PRESENT
+                | gorca_model::PropMask::ATTRS
+                | gorca_model::PropMask::PARENT
+        } else {
+            gorca_model::PropMask::PRESENT | gorca_model::PropMask::PARENT
         };
         Arc::new(
             NodeSnapshot::new(key(n), Freshness::Fresh { at: Instant::now() })

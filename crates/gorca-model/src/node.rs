@@ -86,6 +86,10 @@ bitflags! {
         /// Hint on `PropertiesChanged` only: the node just became visible
         /// (`state-changed:showing(1)`, M4b notifications). Never part of a fetch mask.
         const SHOWING_NOW = 1 << 11;
+        /// The node's `AccessibleId` property was read and answered (even when empty, AP-8 /
+        /// M3): an authoritative answer for the row's `dom_id`; a timeout or an unsupported
+        /// property leaves it out, so the last known id is kept.
+        const ACCESSIBLE_ID = 1 << 12;
     }
 }
 
@@ -108,7 +112,8 @@ impl PropMask {
         .union(PropMask::ATTRS)
         .union(PropMask::RELATIONS)
         .union(PropMask::CHILDREN)
-        .union(PropMask::PARENT);
+        .union(PropMask::PARENT)
+        .union(PropMask::ACCESSIBLE_ID);
 
     /// What a `Cache.GetItems` row carries (B-1 F-6): name, description, role, states, child
     /// count and parent. No value, relations, attributes or bounds.

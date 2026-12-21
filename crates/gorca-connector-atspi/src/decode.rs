@@ -45,7 +45,10 @@ const SWITCH_ROLE: u32 = 130;
 
 /// True when raw AT-SPI role `raw` is an embedded-document boundary (ADR-0031 SC-5, AS-3):
 /// `Document` (`DocumentFrame`, `DocumentText`, ...), `DocumentWeb` and `Iframe`
-/// (`InternalFrame`). The same semantic set the app fusion treats as `Boundary::Document`.
+/// (`InternalFrame`). The same semantic set the app fusion treats as `Boundary::Document`, by
+/// raw role: an author `xml-roles` override is not read here (ancestry/subtree do not fetch
+/// attributes), so a raw document stops the walk conservatively while the core's semantic
+/// opacity is the enforcement both ways (R3-S4).
 pub fn is_document_boundary(raw: u32) -> bool {
     matches!(
         gorca_sem_atspi::roles::engine_role(raw),

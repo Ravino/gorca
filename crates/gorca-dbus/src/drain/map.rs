@@ -341,6 +341,7 @@ pub fn map_signal(
                 "accessible-description" => PropMask::DESCRIPTION,
                 "accessible-role" => PropMask::ROLE,
                 "accessible-value" => PropMask::VALUE,
+                "accessible-id" => PropMask::ACCESSIBLE_ID,
                 _ => PropMask::ATTRS,
             };
             out.push(NodeEvent::PropertiesChanged { node, mask });

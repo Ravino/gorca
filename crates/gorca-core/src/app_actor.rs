@@ -62,7 +62,8 @@ const EVENTED: PropMask = PropMask::NAME
     .union(PropMask::ROLE)
     .union(PropMask::STATES)
     .union(PropMask::ATTRS)
-    .union(PropMask::BOUNDS);
+    .union(PropMask::BOUNDS)
+    .union(PropMask::ACCESSIBLE_ID);
 /// The fields the fused entry is made of: a property event on one of them invalidates the
 /// fusion engine's registers too (M22a review W-6).
 const FUSED_FIELDS: PropMask = PropMask::NAME
@@ -397,6 +398,7 @@ impl AppActor {
         initial: &gorca_model::AppInfo,
     ) -> Self {
         self.identity = Some(initial.clone());
+        self.fuse.set_app_root(initial.root);
         self.writer
             .set_graph_meta(gorca_graph::GraphMeta::from_app_info(initial, false));
         self.shared_info = Some(info);
@@ -1151,6 +1153,7 @@ impl AppActor {
                         self.identity = Some(info.clone());
                         self.info_generation = self.info_generation.wrapping_add(1);
                         self.fuse.set_shell_prompt(info.verified_shell);
+                        self.fuse.set_app_root(info.root);
                         self.refresh_sensitive();
                         self.writer
                             .set_graph_meta(gorca_graph::GraphMeta::from_app_info(
@@ -1266,8 +1269,8 @@ impl AppActor {
     /// reply issued after it (same or newer sequence) is fresh again and one issued before it is not.
     fn invalidate_node(&mut self, k: NodeKey, mask: PropMask, now: Instant) {
         self.writer.invalidate(k, mask, now);
-        if mask.intersects(FUSED_FIELDS) {
-            self.fuse.invalidate(k, self.writer.seq());
+        if mask.intersects(FUSED_FIELDS | PropMask::ACCESSIBLE_ID) {
+            self.fuse.invalidate(k, self.writer.seq(), mask);
         }
     }
 

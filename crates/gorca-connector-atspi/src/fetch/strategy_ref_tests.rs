@@ -266,7 +266,11 @@ fn cache_dump_decodes_the_whole_app_and_records_paths() {
             .iter()
             .find(|(_, n)| n.name.as_deref() == Some("node-13"))
             .unwrap();
-        assert_eq!(leaf.1.have, PropMask::CACHE_ITEM);
+        assert_eq!(
+            leaf.1.have,
+            PropMask::CACHE_ITEM | PropMask::ACCESSIBLE_ID,
+            "decoded item plus the authoritative AccessibleId read"
+        );
         assert!(leaf.1.parent.is_some());
         assert_eq!(
             r.cx.paths.get(leaf.0).as_deref(),
@@ -675,5 +679,126 @@ fn an_editable_entry_lends_no_text_to_a_name() {
         let b = add(&mut r, 1, BUTTON, "", "");
         add(&mut r, b, ENTRY, "", ",\"text\":\"private note\"");
         assert!(name_of(&r, b).await.is_none_or(|n| n.is_empty()));
+    });
+}
+
+/// R3-M1: a fetch that asks for `PARENT` reports the parent link and the `PARENT` bit on both
+/// an ordinary child and the application root (whose parent is the desktop on another bus); a
+/// foreign parent ref is dropped without `PARENT`, so the core keeps that node opaque.
+#[test]
+fn fetch_reports_parent_ancestry_and_leaves_foreign_parents_unresolved() {
+    run(async {
+        let Some(r) = rig(TREE).await else { return };
+        let root = resolved(&r.cx, 0);
+        let raw = strategy::fetch(&r.cx, &root, PropMask::PRESENT | PropMask::PARENT, dl())
+            .await
+            .unwrap();
+        assert!(
+            raw.have.contains(PropMask::PARENT),
+            "root parent read answered"
+        );
+        assert!(
+            raw.parent.is_none(),
+            "the application root has no in-app parent"
+        );
+        let n = resolved(&r.cx, 5);
+        let raw = strategy::fetch(&r.cx, &n, PropMask::PRESENT | PropMask::PARENT, dl())
+            .await
+            .unwrap();
+        assert!(raw.have.contains(PropMask::PARENT));
+        assert_eq!(
+            raw.parent,
+            Some(NodeKey {
+                app: r.cx.app,
+                local: local_id(&node_path(1))
+            })
+        );
+
+        // Corrupted (foreign) parent refs: the node stays parentless WITHOUT the PARENT bit.
+        let Some(r) = rig(&[
+            "--scenario",
+            "tree",
+            "--nodes",
+            "40",
+            "--fanout",
+            "3",
+            "--malformed",
+            "bad_refs",
+        ])
+        .await
+        else {
+            return;
+        };
+        let mut foreign_seen = 0;
+        for i in 1..=30u64 {
+            let raw = strategy::fetch(
+                &r.cx,
+                &resolved(&r.cx, i),
+                PropMask::PRESENT | PropMask::PARENT,
+                dl(),
+            )
+            .await
+            .unwrap();
+            if raw.parent.is_none() && !raw.have.contains(PropMask::PARENT) {
+                foreign_seen += 1;
+            }
+            if raw.parent.is_none() {
+                assert!(
+                    !raw.have.contains(PropMask::PARENT),
+                    "a foreign parent must not claim resolved ancestry (node {i})"
+                );
+            }
+        }
+        assert!(
+            foreign_seen > 0,
+            "the corrupted refs produced foreign parents"
+        );
+    });
+}
+
+/// R3-S2: `cache_dump` AccessibleId enrichment is capped at 512 items and bounded by its own
+/// short budget: a 600-item dump enriches only the first 512, and a toolkit that hangs on
+/// `AccessibleId` cannot stall the dump to the deadline.
+#[test]
+fn cache_dump_enrichment_is_bounded_by_count_and_its_own_budget() {
+    run(async {
+        let big = ["--scenario", "tree", "--nodes", "600", "--fanout", "3"];
+        let Some(r) = rig(&big).await else { return };
+        let b = strategy::cache_dump(&r.cx, 1000, dl()).await.unwrap();
+        assert_eq!(b.nodes.len(), 600);
+        let enriched = b
+            .nodes
+            .iter()
+            .filter(|(_, n)| n.have.contains(PropMask::ACCESSIBLE_ID))
+            .count();
+        assert!(
+            enriched <= 512,
+            "the documented cap bounds the lookup count: {enriched}"
+        );
+        assert!(
+            b.nodes.iter().skip(512).all(
+                |(_, n)| n.accessible_id.is_none() && !n.have.contains(PropMask::ACCESSIBLE_ID)
+            ),
+            "items after the 512th are never enriched"
+        );
+
+        let Some(mut r) = rig(&big).await else { return };
+        r.app
+            .cmd(r#""cmd":"hang","mode":"delay","ms":100,"methods":["Get:AccessibleId"]"#)
+            .expect("configure the delay");
+        let t = std::time::Instant::now();
+        let b = strategy::cache_dump(&r.cx, 1000, dl()).await.unwrap();
+        let took = t.elapsed();
+        assert_eq!(b.nodes.len(), 600);
+        assert!(
+            took < Duration::from_millis(600),
+            "dump stalled on a hanging property: {took:?}"
+        );
+        assert!(
+            b.nodes
+                .iter()
+                .all(|(_, n)| !n.have.contains(PropMask::ACCESSIBLE_ID)),
+            "lookups past the enrichment budget leave items without an id"
+        );
     });
 }

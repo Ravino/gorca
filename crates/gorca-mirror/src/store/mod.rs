@@ -837,7 +837,9 @@ fn merge_source_attrs(
     old_stale: PropMask,
     new_had_attrs: bool,
 ) {
-    if old_stale.intersects(PropMask::ATTRS) {
+    let attrs_stale = old_stale.intersects(PropMask::ATTRS);
+    let id_stale = old_stale.intersects(PropMask::ACCESSIBLE_ID);
+    if attrs_stale && id_stale {
         return;
     }
     let Some(old_rec) = old.sem().rec.as_deref() else {
@@ -848,7 +850,7 @@ fn merge_source_attrs(
     };
     let mut rec = new_rec.clone();
     let mut changed = false;
-    if !new_had_attrs {
+    if !attrs_stale && !new_had_attrs {
         if rec.tag.is_empty() && !old_rec.tag.is_empty() {
             rec.tag = old_rec.tag;
             changed = true;
@@ -871,9 +873,12 @@ fn merge_source_attrs(
             changed = true;
         }
     }
-    // `AccessibleId` is a property independent of `ATTRS`; keep a known id when this reply did
-    // not carry one (a timed-out or unsupported property must not detach a watch).
-    if rec.dom_id.is_none() && old_rec.dom_id.is_some() {
+    // `AccessibleId` is a property independent of `ATTRS`: keep a known id when this reply did
+    // not carry one (a timed-out or unsupported property must not detach a watch). A reply that
+    // did read the property (`PropMask::ACCESSIBLE_ID`, even an empty or failed property answer)
+    // is authoritative and may clear a removed id (R3-S1).
+    let id_read = new.have().contains(PropMask::ACCESSIBLE_ID);
+    if !id_stale && !id_read && rec.dom_id.is_none() && old_rec.dom_id.is_some() {
         rec.dom_id.clone_from(&old_rec.dom_id);
         changed = true;
     }

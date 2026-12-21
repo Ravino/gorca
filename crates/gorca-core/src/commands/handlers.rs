@@ -991,7 +991,7 @@ impl Reader {
                 });
                 fx.push(ReaderEffect::Fetch {
                     node,
-                    mask: PropMask::PRESENT,
+                    mask: PropMask::PRESENT | PropMask::PARENT,
                     class: BudgetClass::Interactive,
                     epoch,
                     kind: crate::reader::FetchKind::Info,
@@ -1031,7 +1031,7 @@ impl Reader {
                 });
                 fx.push(ReaderEffect::Fetch {
                     node,
-                    mask: PropMask::PRESENT,
+                    mask: PropMask::PRESENT | PropMask::PARENT,
                     class: BudgetClass::Interactive,
                     epoch,
                     kind: crate::reader::FetchKind::Info,

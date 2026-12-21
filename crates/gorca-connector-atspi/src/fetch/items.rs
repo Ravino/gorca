@@ -148,11 +148,11 @@ fn build(items: Vec<Item>, app: AppId, app_bus: &str, max_nodes: usize) -> Decod
             continue;
         }
         let (pbus, Obj(ppath)) = it.parent;
-        let parent = if ppath.is_empty() || ppath == NULL_PATH || pbus.is_empty() {
-            None
+        let (parent, parent_known) = if ppath.is_empty() || ppath == NULL_PATH || pbus.is_empty() {
+            (None, true)
         } else if pbus != app_bus || ppath.len() > MAX_ITEM_PATH_BYTES {
             out.stats.foreign_parents += 1;
-            None
+            (None, false)
         } else {
             let pk = NodeKey {
                 app,
@@ -160,10 +160,15 @@ fn build(items: Vec<Item>, app: AppId, app_bus: &str, max_nodes: usize) -> Decod
             };
             if pk == key {
                 out.stats.cyclic_parents += 1;
-                None
+                (None, false)
             } else {
-                Some(pk)
+                (Some(pk), true)
             }
+        };
+        let have = if parent_known {
+            PropMask::CACHE_ITEM
+        } else {
+            PropMask::CACHE_ITEM.difference(PropMask::PARENT)
         };
         let interfaces = it
             .interfaces
@@ -183,7 +188,7 @@ fn build(items: Vec<Item>, app: AppId, app_bus: &str, max_nodes: usize) -> Decod
             attrs: Vec::new(),
             sem_attrs: Vec::new(),
             accessible_id: None,
-            have: PropMask::CACHE_ITEM,
+            have,
         };
         index_of.insert(key, out.nodes.len());
         order.push((key, u32::try_from(it.index).unwrap_or(u32::MAX)));
@@ -216,8 +221,10 @@ fn cut_cycles(out: &mut Decoded, index_of: &HashMap<NodeKey, usize>) {
                 None => break,
                 Some(n) if state[n] == 2 => break,
                 Some(n) if state[n] == 1 => {
-                    // `cur -> n` closes a loop: cut the edge.
+                    // `cur -> n` closes a loop: cut the edge and leave the parent unresolved
+                    // (`PARENT` out of `have`), so the core keeps the node fail-closed opaque.
                     out.nodes[cur].2.parent = None;
+                    out.nodes[cur].2.have.remove(PropMask::PARENT);
                     out.stats.cyclic_parents += 1;
                     break;
                 }

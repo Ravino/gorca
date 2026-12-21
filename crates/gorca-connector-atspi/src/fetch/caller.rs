@@ -170,15 +170,16 @@ impl Caller {
         Ok(map.into_iter().collect())
     }
 
-    /// The AT-SPI `AccessibleId` property of `path` (AP-8), empty as `None`. An error reply
-    /// (an older toolkit without the property) is an answer; only a timeout or dead connection
-    /// is an error. Values are clipped by the caller like attributes.
+    /// The AT-SPI `AccessibleId` property of `path` (AP-8), empty as `None`. `Ok(None)` is an
+    /// authoritative answer that the property is empty; an error reply (a toolkit without the
+    /// property) or a timeout is an error, so the caller keeps the last known id (R3-S1). Values
+    /// are clipped by the caller like attributes.
     pub(super) async fn accessible_id_of(
         &self,
         path: &str,
         deadline: Deadline,
     ) -> Result<Option<String>, DbusError> {
-        let m = match self
+        let m = self
             .call(
                 &self.bus_name,
                 deadline,
@@ -187,12 +188,7 @@ impl Caller {
                 "Get",
                 &(ACCESSIBLE, "AccessibleId"),
             )
-            .await
-        {
-            Ok(m) => m,
-            Err(DbusError::Zbus(zbus::Error::MethodError(..))) => return Ok(None),
-            Err(e) => return Err(e),
-        };
+            .await?;
         let v = m
             .body()
             .deserialize::<OwnedValue>()

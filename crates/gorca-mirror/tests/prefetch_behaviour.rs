@@ -21,7 +21,8 @@ use gorca_rt::BudgetClass;
 const LIGHT: PropMask = PropMask::NAME
     .union(PropMask::VALUE)
     .union(PropMask::ROLE)
-    .union(PropMask::STATES);
+    .union(PropMask::STATES)
+    .union(PropMask::PARENT);
 
 fn app() -> AppId {
     AppId {

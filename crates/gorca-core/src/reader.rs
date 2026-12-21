@@ -1041,7 +1041,11 @@ mod tests {
         Arc::new(
             NodeSnapshot::new(key(n), Freshness::Fresh { at: Instant::now() })
                 .with_name(Some(Arc::from(name)))
-                .with_have(gorca_model::PropMask::PRESENT | gorca_model::PropMask::ATTRS)
+                .with_have(
+                    gorca_model::PropMask::PRESENT
+                        | gorca_model::PropMask::ATTRS
+                        | gorca_model::PropMask::PARENT,
+                )
                 .with_test_source(role, StateSet::empty()),
         )
     }

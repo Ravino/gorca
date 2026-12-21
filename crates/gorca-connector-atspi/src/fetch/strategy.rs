@@ -14,6 +14,7 @@ use std::sync::Arc;
 use gorca_model::{NodeKey, PropMask, Role, StateSet};
 use gorca_rt::Deadline;
 use smallvec::SmallVec;
+use std::time::{Duration, Instant};
 
 use super::items::{self, Decoded, MAX_DUMP_BYTES};
 use super::{
@@ -27,9 +28,15 @@ use gorca_connector_api::BackendError;
 
 const NULL_PATH: &str = "/org/a11y/atspi/null";
 /// `Cache.GetItems` has no `AccessibleId`: enrich at most this many decoded items, and read the
-/// property with at most this concurrency (M3-1, bounded cost on a huge dump).
+/// property with at most this concurrency (M3-1, bounded cost on a huge dump). Items after the
+/// 512th are left without `dom_id`; a later fetch of such a row reads the property again
+/// (documented limit, ADR-0031 12g).
 const MAX_DUMP_ID_LOOKUPS: usize = 512;
 const DUMP_ID_CONCURRENCY: usize = 8;
+/// Enrichment of a `Cache.GetItems` dump gets its own short overall budget (R3-S2): a toolkit
+/// that answers `GetItems` but hangs on `AccessibleId` must not stall the dump to the full
+/// `Background` deadline. Items not read in time simply lack their id.
+const DUMP_ID_BUDGET: Duration = Duration::from_millis(50);
 
 /// Name, role, state and what `want` asks on top of one object. The base calls run
 /// concurrently; all share one deadline. Failures of the optional parts are not errors: the
@@ -112,8 +119,10 @@ async fn fetch_node(
     };
     // The AccessibleId property is requested on every fetch, independent of `ATTRS`: rows
     // delivered by prefetch, subtree walks or a focused fetch all carry their `dom_id` for
-    // application `[[watch]] accessible-id` (M3-1). A slow or missing property only leaves
-    // this reply without the id.
+    // application `[[watch]] accessible-id` (M3-1). A slow, failed or unsupported property
+    // leaves this reply without the id and without `PropMask::ACCESSIBLE_ID`, so the last known
+    // id survives (R3-S1); a successful read, even an empty one, marks the bit and is
+    // authoritative.
     let accessible_id_fut = async {
         let mut done = required_rx.clone();
         let grace = async move {
@@ -121,7 +130,7 @@ async fn fetch_node(
             tokio::time::sleep(ATTRS_GRACE).await;
         };
         tokio::select! {
-            id = c.accessible_id_of(path, dl) => id.ok().flatten(),
+            id = c.accessible_id_of(path, dl) => id.ok(),
             () = grace => None,
         }
     };
@@ -170,15 +179,25 @@ async fn fetch_node(
         have |= PropMask::ATTRS;
     }
     // The AccessibleId property (AP-8) keeps its id even when GetAttributes failed.
-    raw.accessible_id = accessible_id.map(|s| clip(&s, MAX_ATTR_VALUE_BYTES).to_owned());
+    if let Some(accessible_id) = accessible_id {
+        raw.accessible_id = accessible_id.map(|s| clip(&s, MAX_ATTR_VALUE_BYTES).to_owned());
+        have |= PropMask::ACCESSIBLE_ID;
+    }
     let mut parent_ref = None;
     if let Some(p) = known_parent {
         raw.parent = Some(p);
         have |= PropMask::PARENT;
     } else if let Ok(Some(parent)) = parent {
-        raw.parent = parent.as_ref().and_then(|(bus, p)| cx.key_of_ref(bus, p));
+        let key = parent.as_ref().and_then(|(bus, p)| cx.key_of_ref(bus, p));
+        raw.parent = key;
+        // A foreign or absent parent ref on a non-root node is not a resolved ancestry: leave
+        // `PARENT` out so the core keeps the node fail-closed opaque to third parties (M2-2).
+        // Only the application root may be parentless: its parent is the desktop on another
+        // bus name (or absent), which is a known top.
+        if key.is_some() || core_role == Role::Application {
+            have |= PropMask::PARENT;
+        }
         parent_ref = parent;
-        have |= PropMask::PARENT;
     }
     if let Ok(Some(n)) = count {
         raw.child_count = Some(clip_child_count(i64::from(n)));
@@ -802,6 +821,25 @@ pub(crate) async fn subtree(
     Ok(batch)
 }
 
+/// The first [`MAX_DUMP_ID_LOOKUPS`] decoded dump items, with their indices, whose
+/// `AccessibleId` is read for enrichment; the rest stay without an id (documented cap).
+fn dump_id_lookups(nodes: &[(gorca_model::NodeKey, Box<str>, RawNode)]) -> Vec<(usize, Resolved)> {
+    nodes
+        .iter()
+        .take(MAX_DUMP_ID_LOOKUPS)
+        .enumerate()
+        .map(|(i, (key, path, _))| {
+            (
+                i,
+                Resolved {
+                    key: *key,
+                    path: Arc::from(&**path),
+                },
+            )
+        })
+        .collect()
+}
+
 /// `Cache.GetItems`, decoded off the I/O threads.
 pub(crate) async fn cache_dump(
     cx: &CallCx,
@@ -850,39 +888,32 @@ pub(crate) async fn cache_dump(
         truncated,
         ..
     } = decoded;
-    // `GetItems` does not carry `AccessibleId`; read it for the decoded items, bounded in count
-    // and concurrency, so a row delivered by a cache dump also matches an application
-    // `[[watch]] accessible-id` (AP-8 / M3). A slow, failing or expired lookup only leaves that
-    // item without its id (a later fetch asks again).
-    let lookups: Vec<(usize, Resolved)> = nodes
-        .iter()
-        .take(MAX_DUMP_ID_LOOKUPS)
-        .enumerate()
-        .map(|(i, (key, path, _))| {
-            (
-                i,
-                Resolved {
-                    key: *key,
-                    path: Arc::from(&**path),
-                },
-            )
-        })
-        .collect();
-    if !lookups.is_empty() && !dl.expired(std::time::Instant::now()) {
+    // `GetItems` does not carry `AccessibleId`; read it for the first `MAX_DUMP_ID_LOOKUPS`
+    // decoded items, bounded in count and concurrency, so a row delivered by a cache dump also
+    // matches an application `[[watch]] accessible-id` (AP-8 / M3). Enrichment has its own
+    // short overall budget ([`DUMP_ID_BUDGET`], R3-S2): a slow, failing or expired lookup only
+    // leaves that item without its id and without `PropMask::ACCESSIBLE_ID` (a later fetch asks
+    // again), and a hanging property cannot stall the dump to the full deadline.
+    let now = Instant::now();
+    let cap = Deadline(now + DUMP_ID_BUDGET);
+    let id_dl = if dl.0 <= cap.0 { dl } else { cap };
+    let lookups = dump_id_lookups(&nodes);
+    if !lookups.is_empty() && !id_dl.expired(now) {
         let caller = cx.caller.clone();
         let ids = map_concurrent(lookups, DUMP_ID_CONCURRENCY, move |(i, node)| {
             let caller = caller.clone();
             async move {
-                (
-                    i,
-                    caller.accessible_id_of(&node.path, dl).await.ok().flatten(),
-                )
+                if id_dl.expired(Instant::now()) {
+                    return (i, None);
+                }
+                (i, caller.accessible_id_of(&node.path, id_dl).await.ok())
             }
         })
         .await;
         for (i, id) in ids.into_iter().flatten() {
-            if let Some((_, _, raw)) = nodes.get_mut(i) {
+            if let (Some((_, _, raw)), Some(id)) = (nodes.get_mut(i), id) {
                 raw.accessible_id = id.map(|s| clip(&s, MAX_ATTR_VALUE_BYTES).to_owned());
+                raw.have |= PropMask::ACCESSIBLE_ID;
             }
         }
     }

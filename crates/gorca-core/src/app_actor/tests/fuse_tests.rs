@@ -51,7 +51,13 @@ fn snap_of(n: u64, parent: Option<u64>, name: &str) -> Arc<NodeSnapshot> {
         NodeSnapshot::new(key(n), Freshness::Fresh { at: Instant::now() })
             .with_name((!name.is_empty()).then(|| Arc::from(name)))
             .with_parent(parent.map(key))
-            .with_have(PropMask::ROLE | PropMask::STATES | PropMask::NAME | PropMask::DESCRIPTION)
+            .with_have(
+                PropMask::ROLE
+                    | PropMask::STATES
+                    | PropMask::NAME
+                    | PropMask::DESCRIPTION
+                    | PropMask::PARENT,
+            )
             .with_sem(NodeSem {
                 rec: Some(Arc::new(button_rec(name))),
                 entry: None,
@@ -372,7 +378,7 @@ fn snap_custom(
         NodeSnapshot::new(key(n), Freshness::Fresh { at: Instant::now() })
             .with_name((!name.is_empty()).then(|| Arc::from(name)))
             .with_parent(parent.map(key))
-            .with_have(PropMask::ROLE | PropMask::STATES | PropMask::NAME)
+            .with_have(PropMask::ROLE | PropMask::STATES | PropMask::NAME | PropMask::PARENT)
             .with_sem(NodeSem {
                 rec: Some(Arc::new(rec)),
                 entry: None,
@@ -446,7 +452,7 @@ fn a_property_event_marks_the_entry_stale_and_a_newer_reply_makes_it_fresh() {
     assert!(!fresh.stale.has(Group::Name));
     // The event: the mirror marks the snapshot, the writer the registers (same sequence).
     mirror.invalidate(key(1), PropMask::NAME, Instant::now());
-    w.invalidate(key(1), mirror.seq());
+    w.invalidate(key(1), mirror.seq(), PropMask::NAME);
     while w.step(&mut mirror, Duration::from_millis(20)) {}
     let e = read.get(key(1)).hit().unwrap().sem().entry.clone().unwrap();
     assert!(e.stale.has(Group::Name), "the entry no longer reads fresh");
@@ -764,4 +770,191 @@ fn x6_shell_flag_arriving_after_the_tree_rechecks_existing_nodes() {
         !read.get(key(1)).hit().expect("outer window").is_sensitive(),
         "the outer Shell window remains visible"
     );
+}
+
+/// A row snapshot for the R3-S1 tests with explicit attribute-derived fields and `have` bits.
+#[allow(clippy::too_many_arguments)]
+fn row_snap(
+    n: u64,
+    parent: Option<u64>,
+    name: &str,
+    class: Option<&str>,
+    dom_id: Option<&str>,
+    have: PropMask,
+) -> Arc<NodeSnapshot> {
+    let mut rec = SrcRecord::default();
+    rec.sem.role = SemRole::Button;
+    rec.name = Some(Arc::from(name));
+    let mut known = GroupMask::EMPTY;
+    known.set(Group::Role, true);
+    known.set(Group::Name, true);
+    rec.known = known;
+    rec.class = class.map(Arc::from);
+    rec.dom_id = dom_id.map(Arc::from);
+    Arc::new(
+        NodeSnapshot::new(key(n), Freshness::Fresh { at: Instant::now() })
+            .with_name(Some(Arc::from(name)))
+            .with_parent(parent.map(key))
+            .with_have(have | PropMask::PARENT)
+            .with_sem(NodeSem {
+                rec: Some(Arc::new(rec)),
+                entry: None,
+            })
+            .with_source(Role::Unknown, StateSet::empty()),
+    )
+}
+
+/// R3-S1: an `ATTRS` invalidation drops the preserved class/dom_id, so the next partial LIGHT
+/// reply cannot re-attach a stale class watch; a full reply with the new class re-attaches it.
+#[test]
+fn invalidation_drops_stale_class_and_dom_id_until_a_full_reply_returns() {
+    use crate::plugin_port::PluginTier;
+    use crate::plugin_port::testing::svc_accessible_id;
+    use gorca_mirror::ApplyOrigin;
+
+    let (service, jobs, _probe) = svc_accessible_id("ticket-1", PluginTier::TrustedThirdParty);
+    let (mut mirror, _read) = gorca_mirror::mirror();
+    let mut w = FuseWriter::with_app(key(1).app, None);
+    w.set_plugins(
+        service,
+        crate::plugin_port::ScopeSpec {
+            app: Arc::from("someapp"),
+            ..crate::plugin_port::ScopeSpec::default()
+        },
+    );
+    let root = snap_of(1, None, "root");
+    let full = row_snap(
+        2,
+        Some(1),
+        "Ticket",
+        Some("watch"),
+        Some("ticket-1"),
+        PropMask::PRESENT | PropMask::ATTRS,
+    );
+    let at1 = mirror.next_seq();
+    mirror.apply(
+        SnapshotBatch::new(vec![Arc::clone(&root), Arc::clone(&full)]),
+        ApplyOrigin::Reply { issued_at: at1 },
+    );
+    w.enqueue(&[root, full], at1);
+    while w.step(&mut mirror, Duration::from_millis(50)) {}
+    let first = *jobs.lock().unwrap();
+    assert!(first >= 1, "accessible-id watch derived");
+    let before = w.plugin_row_of(key(2)).expect("row");
+    assert_eq!(before.class.as_deref(), Some("watch"));
+    assert_eq!(before.dom_id.as_deref(), Some("ticket-1"));
+
+    // An ATTRS property event: the mirror and the writer both drop the attribute fields.
+    mirror.invalidate(key(2), PropMask::ATTRS, Instant::now());
+    w.invalidate(key(2), mirror.seq(), PropMask::ATTRS);
+    let light = row_snap(2, Some(1), "Ticket 2", None, None, PropMask::PRESENT);
+    let at2 = mirror.next_seq();
+    mirror.apply(
+        SnapshotBatch::new(vec![Arc::clone(&light)]),
+        ApplyOrigin::Reply { issued_at: at2 },
+    );
+    w.enqueue(&[light], at2);
+    while w.step(&mut mirror, Duration::from_millis(50)) {}
+    let after = w.plugin_row_of(key(2)).expect("row");
+    assert_eq!(after.name.as_deref(), Some("Ticket 2"));
+    assert!(after.class.is_none(), "stale class not restored");
+    assert!(after.dom_id.is_none(), "stale dom_id not restored");
+    assert_eq!(*jobs.lock().unwrap(), first, "watch is gone, no new job");
+
+    // A full reply with the new class/dom_id attaches the watch again.
+    let full2 = row_snap(
+        2,
+        Some(1),
+        "Ticket 3",
+        Some("watch"),
+        Some("ticket-1"),
+        PropMask::PRESENT | PropMask::ATTRS,
+    );
+    let at3 = mirror.next_seq();
+    mirror.apply(
+        SnapshotBatch::new(vec![Arc::clone(&full2)]),
+        ApplyOrigin::Reply { issued_at: at3 },
+    );
+    w.enqueue(&[full2], at3);
+    while w.step(&mut mirror, Duration::from_millis(50)) {}
+    assert_eq!(
+        *jobs.lock().unwrap(),
+        first + 1,
+        "re-attached watch derives"
+    );
+}
+
+/// R3-S1: a reply that successfully read `AccessibleId` (even empty) clears `dom_id` while
+/// keeping the class; a reply without the `ACCESSIBLE_ID` bit (timeout/unsupported) keeps it.
+#[test]
+fn accessible_id_read_clears_dom_id_and_absent_read_preserves_it() {
+    use crate::plugin_port::PluginTier;
+    use crate::plugin_port::testing::svc_accessible_id;
+    use gorca_mirror::ApplyOrigin;
+
+    let (service, jobs, _probe) = svc_accessible_id("ticket-1", PluginTier::TrustedThirdParty);
+    let (mut mirror, _read) = gorca_mirror::mirror();
+    let mut w = FuseWriter::with_app(key(1).app, None);
+    w.set_plugins(
+        service,
+        crate::plugin_port::ScopeSpec {
+            app: Arc::from("someapp"),
+            ..crate::plugin_port::ScopeSpec::default()
+        },
+    );
+    let root = snap_of(1, None, "root");
+    let full = row_snap(
+        2,
+        Some(1),
+        "Ticket",
+        Some("row"),
+        Some("ticket-1"),
+        PropMask::PRESENT | PropMask::ATTRS,
+    );
+    let at1 = mirror.next_seq();
+    mirror.apply(
+        SnapshotBatch::new(vec![Arc::clone(&root), Arc::clone(&full)]),
+        ApplyOrigin::Reply { issued_at: at1 },
+    );
+    w.enqueue(&[root, full], at1);
+    while w.step(&mut mirror, Duration::from_millis(50)) {}
+    let first = *jobs.lock().unwrap();
+    assert!(first >= 1);
+
+    // An authoritative empty AccessibleId read (no ATTRS, so the class survives).
+    let empty = row_snap(
+        2,
+        Some(1),
+        "Ticket 2",
+        None,
+        None,
+        PropMask::PRESENT | PropMask::ACCESSIBLE_ID,
+    );
+    let at2 = mirror.next_seq();
+    mirror.apply(
+        SnapshotBatch::new(vec![Arc::clone(&empty)]),
+        ApplyOrigin::Reply { issued_at: at2 },
+    );
+    w.enqueue(&[empty], at2);
+    while w.step(&mut mirror, Duration::from_millis(50)) {}
+    let row = w.plugin_row_of(key(2)).expect("row");
+    assert!(
+        row.dom_id.is_none(),
+        "authoritative empty id cleared dom_id"
+    );
+    assert_eq!(row.class.as_deref(), Some("row"), "class preserved");
+    assert_eq!(*jobs.lock().unwrap(), first, "accessible-id watch detached");
+
+    // A reply that did not read the property cannot bring the cleared id back from row_attrs.
+    let absent = row_snap(2, Some(1), "Ticket 3", None, None, PropMask::PRESENT);
+    let at3 = mirror.next_seq();
+    mirror.apply(
+        SnapshotBatch::new(vec![Arc::clone(&absent)]),
+        ApplyOrigin::Reply { issued_at: at3 },
+    );
+    w.enqueue(&[absent], at3);
+    while w.step(&mut mirror, Duration::from_millis(50)) {}
+    let row = w.plugin_row_of(key(2)).expect("row");
+    assert!(row.dom_id.is_none());
+    assert_eq!(row.class.as_deref(), Some("row"));
 }

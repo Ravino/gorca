@@ -1002,3 +1002,88 @@ fn force_secret_all_marks_live_nodes_and_keeps_the_accounting_exact() {
     assert!(r.revision() > 0);
     w.check_invariants().unwrap();
 }
+
+/// R3-S1: a successful AccessibleId read (`PropMask::ACCESSIBLE_ID`) is authoritative even when
+/// empty and clears `dom_id`; a reply without the bit keeps the previous id; an invalidation of
+/// the attributes no longer drops an independently fresh `dom_id`.
+#[test]
+fn a_partial_reply_clears_dom_id_only_on_an_authoritative_accessibility_id_read() {
+    use gorca_model::NodeSem;
+    use gorca_model::sem::SrcRecord;
+    let (mut w, r) = mirror();
+    let rec = |dom_id: Option<&str>, class: Option<&str>| SrcRecord {
+        dom_id: dom_id.map(Arc::from),
+        class: class.map(Arc::from),
+        ..SrcRecord::default()
+    };
+    let mut full = (*node(1, "ticket")).clone();
+    full.set_have(PropMask::PRESENT | PropMask::ATTRS | PropMask::ACCESSIBLE_ID);
+    full.set_sem(NodeSem {
+        rec: Some(Arc::new(rec(Some("ticket-1"), Some("ticket-row")))),
+        entry: None,
+    });
+    w.apply(batch(vec![Arc::new(full)]), reply_at(&w));
+    // A timeout/unsupported reply (no ACCESSIBLE_ID bit) keeps the id.
+    let mut stale = (*node(1, "ticket")).clone();
+    stale.set_have(PropMask::PRESENT);
+    stale.set_sem(NodeSem {
+        rec: Some(Arc::new(rec(None, None))),
+        entry: None,
+    });
+    w.apply(batch(vec![Arc::new(stale)]), reply_at(&w));
+    let kept = r.view(key(1)).hit().unwrap().snap;
+    assert_eq!(
+        kept.sem().rec.as_deref().and_then(|x| x.dom_id.as_deref()),
+        Some("ticket-1")
+    );
+    assert!(
+        kept.sem()
+            .rec
+            .as_deref()
+            .is_some_and(|x| x.class.as_deref() == Some("ticket-row"))
+    );
+    // An authoritative empty read clears dom_id while an un-stale ATTRS field is carried.
+    let mut empty = (*node(1, "ticket")).clone();
+    empty.set_have(PropMask::PRESENT | PropMask::ACCESSIBLE_ID);
+    empty.set_sem(NodeSem {
+        rec: Some(Arc::new(rec(None, None))),
+        entry: None,
+    });
+    w.apply(batch(vec![Arc::new(empty)]), reply_at(&w));
+    let snap = r.view(key(1)).hit().unwrap().snap;
+    let got = snap.sem().rec.as_deref().expect("record");
+    assert!(got.dom_id.is_none(), "empty authoritative id clears dom_id");
+    assert_eq!(got.class.as_deref(), Some("ticket-row"));
+    // An ATTRS invalidation clears class but not an id whose read was not invalidated.
+    let mut again = (*node(1, "ticket")).clone();
+    again.set_have(PropMask::PRESENT | PropMask::ATTRS | PropMask::ACCESSIBLE_ID);
+    again.set_sem(NodeSem {
+        rec: Some(Arc::new(rec(Some("ticket-2"), Some("row-2")))),
+        entry: None,
+    });
+    w.apply(batch(vec![Arc::new(again)]), reply_at(&w));
+    w.invalidate(key(1), PropMask::ATTRS, Instant::now());
+    let mut light = (*node(1, "ticket")).clone();
+    light.set_have(PropMask::PRESENT);
+    light.set_sem(NodeSem {
+        rec: Some(Arc::new(rec(None, None))),
+        entry: None,
+    });
+    w.apply(batch(vec![Arc::new(light)]), reply_at(&w));
+    let got = r
+        .view(key(1))
+        .hit()
+        .unwrap()
+        .snap
+        .sem()
+        .rec
+        .clone()
+        .expect("record");
+    assert!(got.class.is_none(), "stale ATTRS dropped");
+    assert_eq!(
+        got.dom_id.as_deref(),
+        Some("ticket-2"),
+        "dom_id is independent of the ATTRS invalidation"
+    );
+    w.check_invariants().unwrap();
+}

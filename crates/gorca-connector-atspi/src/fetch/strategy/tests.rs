@@ -328,3 +328,31 @@ fn a_huge_parent_costs_the_same_by_index_and_is_refused_when_listed() {
         );
     });
 }
+
+/// R3-S2: the dump enricher selects at most 512 items for `AccessibleId` lookups.
+#[test]
+fn dump_id_lookups_are_capped_at_512_items() {
+    use crate::decode::RawNode;
+    use crate::fetch::strategy::dump_id_lookups;
+    use gorca_model::{AppId, ConnectorId, LocalId, NodeKey};
+    let app = AppId {
+        connector: ConnectorId(1),
+        serial: 1,
+    };
+    let nodes: Vec<(NodeKey, Box<str>, RawNode)> = (0..600u64)
+        .map(|i| {
+            (
+                NodeKey {
+                    app,
+                    local: LocalId(i),
+                },
+                Box::<str>::from(format!("/p/{i}")),
+                RawNode::default(),
+            )
+        })
+        .collect();
+    let lookups = dump_id_lookups(&nodes);
+    assert_eq!(lookups.len(), 512);
+    assert_eq!(lookups.first().map(|(i, _)| *i), Some(0));
+    assert_eq!(lookups.last().map(|(i, _)| *i), Some(511));
+}

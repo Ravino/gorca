@@ -125,7 +125,13 @@ fn snap_of(app: AppId, n: &TestNode) -> Arc<NodeSnapshot> {
         NodeSnapshot::new(key, Freshness::Fresh { at: Instant::now() })
             .with_name(Some(Arc::from(n.name.as_str())))
             .with_parent(parent)
-            .with_have(PropMask::PRESENT | PropMask::NAME | PropMask::ROLE | PropMask::STATES)
+            .with_have(
+                PropMask::PRESENT
+                    | PropMask::NAME
+                    | PropMask::ROLE
+                    | PropMask::STATES
+                    | PropMask::PARENT,
+            )
             .with_test_source(n.role, n.states | StateSet::SHOWING | StateSet::VISIBLE),
     )
 }
@@ -402,6 +408,24 @@ impl Rig {
         }
     }
 
+    /// Wait for a speech submission: `PresentationSink::record` runs inside `Reader::handle`
+    /// before the runtime loop submits the utterance, so reading `speech.texts()` right after
+    /// `wait_presented` can observe the record first (test race, not a product ordering).
+    async fn wait_speech(&self, needle: &str) -> Vec<String> {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            let said = self.speech.texts();
+            if said.iter().any(|t| t.contains(needle)) {
+                return said;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "timed out waiting for speech of {needle:?}: {said:?}"
+            );
+            tokio::time::sleep(Duration::from_millis(2)).await;
+        }
+    }
+
     async fn wait_presented(&self, needle: &str, want_secret: bool) -> Vec<(String, bool)> {
         let deadline = Instant::now() + Duration::from_secs(5);
         loop {
@@ -499,7 +523,7 @@ async fn x6_cold_direct_focus_fetch_inside_modal_prompt_is_secret() {
     rig.handle.focus("x6-fetch-app", 4);
     let seen = rig.wait_presented("x6-fetch-canary-91ab2f", true).await;
     assert_presented_secret(&seen, CANARY);
-    let said = rig.speech.texts();
+    let said = rig.wait_speech("x6-fetch-canary-91ab2f").await;
     assert!(
         said.iter().any(|t| t.contains("x6-fetch-canary-91ab2f")),
         "speech still presents the exposed text (PR-0): {said:?}"

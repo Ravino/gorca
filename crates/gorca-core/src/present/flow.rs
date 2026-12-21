@@ -118,16 +118,21 @@ pub struct Presented {
 
 /// The fields a focus presentation reads and a Reader fetch asks for: `PRESENT` without
 /// `DESCRIPTION`, which no presenter speaks yet, plus `ATTRS` (M22a C1a: the semantic model's
-/// attribute facts, one more call pipelined in the same batch, guarded by M-6b). Asking for
-/// `DESCRIPTION` would add a call to the cold path for nothing.
+/// attribute facts, one more call pipelined in the same batch, guarded by M-6b) and `PARENT`
+/// (M2-2 / R3-M1: the fused app tree needs the snapshot parent to keep embedded-document
+/// opacity and X-10 ancestry correct across focus/prefetch refreshes). Asking for `DESCRIPTION`
+/// would add a call to the cold path for nothing.
 ///
 /// The M-6b fallback switch is [`focus_fields_for`].
 pub const FOCUS_FIELDS: PropMask = PropMask::PRESENT
     .difference(PropMask::DESCRIPTION)
-    .union(PropMask::ATTRS);
+    .union(PropMask::ATTRS)
+    .union(PropMask::PARENT);
 
 /// [`FOCUS_FIELDS`] without `ATTRS`: what the cold focus fetch asked for before M22a.
-pub const FOCUS_FIELDS_LAZY: PropMask = PropMask::PRESENT.difference(PropMask::DESCRIPTION);
+pub const FOCUS_FIELDS_LAZY: PropMask = PropMask::PRESENT
+    .difference(PropMask::DESCRIPTION)
+    .union(PropMask::PARENT);
 
 /// The focus fetch mask for a switch position: [`FOCUS_FIELDS`], or [`FOCUS_FIELDS_LAZY`] when
 /// the M-6b fallback is on. Pure; the Reader holds the position (`CoreConfig::lazy_attrs`).
@@ -1422,7 +1427,8 @@ impl Reader {
 const STATE_READ: PropMask = PropMask::ROLE
     .union(PropMask::STATES)
     .union(PropMask::VALUE)
-    .union(PropMask::NAME);
+    .union(PropMask::NAME)
+    .union(PropMask::PARENT);
 
 /// Whether a context does not speak `selected`, so its change is not a correction.
 pub(super) fn skip_selected(ctx: PresentContext) -> bool {

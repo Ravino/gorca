@@ -266,9 +266,11 @@ fn snap_recorded(n: u64, name: &str) -> Arc<NodeSnapshot> {
         known,
         ..SrcRecord::default()
     };
+    // A real connector snapshot carries its parent reference (`PARENT`) when parented.
     Arc::new(
         (*snap(n))
             .clone()
+            .with_have(PropMask::PRESENT | PropMask::PARENT)
             .with_name(Some(Arc::from(name)))
             .with_sem(gorca_model::NodeSem {
                 rec: Some(Arc::new(rec)),
@@ -1426,4 +1428,218 @@ fn app_actor_publishes_evidence_and_terminal_to_directory_and_scope() {
         );
     }
     assert!(dir.app_has_terminal(app()), "directory fact is sticky");
+}
+
+/// R3-M1 (M2-2 residual, reviewer probe): a reply snapshot that does not carry `PARENT` (the
+/// normal connector shape of a focus/LIGHT fetch whose mask omitted it before the fix) must not
+/// erase the known snapshot parent, must not clear opacity under a fused `DocumentWeb`, and a
+/// child arriving before its root without `PARENT` stays opaque (fail closed) until a
+/// `PARENT`-carrying reply resolves an ordinary chrome ancestry.
+#[test]
+fn parent_absent_replies_keep_document_opacity_and_unresolved_children_opaque() {
+    use crate::directory::MirrorDirectory;
+    use crate::plugin_port::PluginTier;
+    use gorca_connector_api::BackendReply;
+    use gorca_mirror::fill::FillReqId;
+    use gorca_model::sem::{Group, GroupMask, SemRole, SrcRecord};
+
+    fn fused_snap(
+        n: u64,
+        parent: Option<u64>,
+        have_parent: bool,
+        role: SemRole,
+        name: &str,
+        class: Option<&str>,
+        attrs: bool,
+    ) -> Arc<NodeSnapshot> {
+        let mut rec = SrcRecord::default();
+        rec.sem.role = role;
+        rec.name = Some(Arc::from(name));
+        let mut known = GroupMask::EMPTY;
+        known.set(Group::Role, true);
+        known.set(Group::Name, true);
+        rec.known = known;
+        rec.class = class.map(Arc::from);
+        let mut have = PropMask::PRESENT;
+        if attrs {
+            have |= PropMask::ATTRS;
+        }
+        if have_parent {
+            have |= PropMask::PARENT;
+        }
+        Arc::new(
+            NodeSnapshot::new(key(n), Freshness::Fresh { at: Instant::now() })
+                .with_name(Some(Arc::from(name)))
+                .with_parent(parent.map(key))
+                .with_have(have)
+                .with_sem(gorca_model::NodeSem {
+                    rec: Some(Arc::new(rec)),
+                    entry: None,
+                })
+                .with_source(Role::Unknown, StateSet::empty()),
+        )
+    }
+
+    struct Probe {
+        jobs: Arc<std::sync::Mutex<u32>>,
+    }
+    fn rig_plugin() -> (Rig, Probe) {
+        let (service, jobs, _p) = crate::plugin_port::testing::svc_full(
+            false,
+            false,
+            PluginTier::TrustedThirdParty,
+            None,
+        );
+        let dir = Arc::new(MirrorDirectory::new());
+        let mut r = rig_with_plugins(service, dir);
+        let mut info = app_info("firefox-esr", "gtk", Some("firefox-esr"));
+        info.root = Some(key(1));
+        r.port.lifecycle(AppLifecycle::Appeared(info)).unwrap();
+        drain_fusion(&mut r);
+        (r, Probe { jobs })
+    }
+    fn push(r: &mut Rig, nodes: Vec<Arc<NodeSnapshot>>) {
+        r.port
+            .push_snapshot(SnapshotBatch {
+                nodes,
+                ..Default::default()
+            })
+            .unwrap();
+        drain_fusion(r);
+    }
+    fn reply(r: &mut Rig, s: Arc<NodeSnapshot>, seq: u64) {
+        r.actor.on_fill_reply(
+            FillReqId(seq),
+            seq,
+            Ok(BackendReply::Node(s)),
+            Instant::now(),
+        );
+        drain_fusion(r);
+    }
+    fn jobs(p: &Probe) -> u32 {
+        *p.jobs.lock().unwrap()
+    }
+
+    // Scenario A/B: an existing page row under a fused DocumentWeb keeps its opacity when a
+    // focus/LIGHT-shaped reply (no PARENT, parent None) arrives, with or without ATTRS.
+    for attrs in [true, false] {
+        let (mut r, p) = rig_plugin();
+        push(
+            &mut r,
+            vec![
+                fused_snap(1, None, true, SemRole::Application, "Firefox", None, false),
+                fused_snap(2, Some(1), true, SemRole::Window, "Win", None, false),
+                fused_snap(3, Some(2), true, SemRole::DocumentWeb, "Page", None, false),
+            ],
+        );
+        push(
+            &mut r,
+            vec![fused_snap(
+                4,
+                Some(3),
+                true,
+                SemRole::Button,
+                "Row",
+                Some("watch"),
+                true,
+            )],
+        );
+        assert_eq!(jobs(&p), 0, "row under DocumentWeb is opaque");
+        reply(
+            &mut r,
+            fused_snap(
+                4,
+                None,
+                false,
+                SemRole::Button,
+                "Row 2",
+                if attrs { Some("watch") } else { None },
+                attrs,
+            ),
+            10,
+        );
+        assert_eq!(
+            jobs(&p),
+            0,
+            "a parent-absent reply (attrs={attrs}) must not clear opacity"
+        );
+    }
+
+    // Scenario 2: child before root with no PARENT on the first reply stays opaque.
+    let (mut r, p) = rig_plugin();
+    push(
+        &mut r,
+        vec![fused_snap(
+            1,
+            None,
+            true,
+            SemRole::Application,
+            "Firefox",
+            None,
+            false,
+        )],
+    );
+    reply(
+        &mut r,
+        fused_snap(4, None, false, SemRole::Button, "Row", Some("watch"), true),
+        10,
+    );
+    assert_eq!(jobs(&p), 0, "unresolved child fails closed");
+
+    // Control: a PARENT-carrying reply resolving ordinary chrome ancestry makes it visible.
+    let (mut r2, p2) = rig_plugin();
+    push(
+        &mut r2,
+        vec![
+            fused_snap(1, None, true, SemRole::Application, "App", None, false),
+            fused_snap(2, Some(1), true, SemRole::Window, "Win", None, false),
+        ],
+    );
+    reply(
+        &mut r2,
+        fused_snap(
+            5,
+            None,
+            false,
+            SemRole::Button,
+            "Chrome",
+            Some("watch"),
+            true,
+        ),
+        10,
+    );
+    assert_eq!(jobs(&p2), 0, "without PARENT the chrome row is unresolved");
+    reply(
+        &mut r2,
+        fused_snap(
+            5,
+            Some(2),
+            true,
+            SemRole::Button,
+            "Chrome",
+            Some("watch"),
+            true,
+        ),
+        11,
+    );
+    assert_eq!(jobs(&p2), 1, "resolved chrome row derives");
+    // A later parent-absent reply keeps the resolved ancestry (no re-opaque flip).
+    reply(
+        &mut r2,
+        fused_snap(
+            5,
+            None,
+            false,
+            SemRole::Button,
+            "Chrome 2",
+            Some("watch"),
+            true,
+        ),
+        12,
+    );
+    assert_eq!(
+        jobs(&p2),
+        2,
+        "known parent survives the parent-absent refresh"
+    );
 }
