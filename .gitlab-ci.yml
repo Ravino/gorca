@@ -14,14 +14,20 @@
 #     (Debian: dbus) for the Control1/real-bus tests. The build also compiles the host-glibc
 #     `gorca-braille-helper` natively (x86_64-unknown-linux-gnu); it dlopens
 #     libbrlapi/liblouis at runtime and links no -dev libraries at build time, so no
-#     libbrlapi-dev/liblouis-dev packages are needed. gorca-diag compiles vendored static
-#     zstd, so pkg-config and libzstd-dev are no longer needed. Optional dbus-broker +
+#     libbrlapi-dev/liblouis-dev packages are needed; the runtime packages
+#     `libbrlapi0.8`, `liblouis20` and `liblouis-data` are required on the runner for the
+#     braille protocol and golden-liblouis tests (which report explicit SKIP when absent).
+#     gorca-diag compiles vendored static zstd, so pkg-config and libzstd-dev are no longer
+#     needed. Optional dbus-broker +
 #     systemd-socket-activate enable the dbus-broker fixture; without them those tests skip.
 #   - x86_64 Linux with a glibc host Rust toolchain (x86_64-unknown-linux-gnu); the bundle's
 #     static-musl daemon cannot dlopen glibc libbrlapi/liblouis, so the helper sidecar is the
 #     host-glibc build.
 #   - Debian packages: build-essential binutils clang lld musl-tools upx-ucl meson
-#     ninja-build bison curl git dbus tar gzip coreutils ca-certificates. Python 3 and the
+#     ninja-build bison curl git dbus tar gzip coreutils ca-certificates, plus
+#     libbrlapi0.8 liblouis20 liblouis-data for the braille tests (brltty is optional; the
+#     protocol tests use a closed local port and the harness skips if brltty is absent).
+#     Python 3 and the
 #     GTK/libadwaita/PyGObject/dbus packages are runtime dependencies of the settings app on
 #     the target, not build dependencies.
 #   - The runner may use a shell or docker executor; the job workspace needs room for the
