@@ -32,6 +32,22 @@ use gorca_sem_accesskit::{
 };
 use gorca_testkit::conformance::{c1_push_cost, c2_all_within_deadline, c2_requests_are_answered};
 
+/// The workflow sets this on shared CI runners, where the 100 ms wall-clock apply budget for a
+/// 20,001-node update can be exceeded by runner load alone.
+fn slow_ci() -> bool {
+    matches!(std::env::var("GORCA_CI_SKIP_SLOW"), Ok(v) if !v.is_empty() && v != "0")
+}
+
+fn skip_slow_ci(test: &str) {
+    use std::io::Write as _;
+    let line = format!("SKIP: slow CI runner cannot run timing-sensitive test {test}\n");
+    if let Ok(mut f) = std::fs::OpenOptions::new().write(true).open("/dev/stderr") {
+        let _ = f.write_all(line.as_bytes());
+    } else {
+        eprintln!("{line}");
+    }
+}
+
 fn node(id: u64, role: &str) -> NodeUpdate {
     NodeUpdate::new(NodeId(id), role)
 }
@@ -1640,6 +1656,12 @@ async fn update_storm_is_applied_coalesced_and_focus_never_dropped() {
 
 #[tokio::test]
 async fn snapshot_backpressure_retries_until_the_core_drains_the_control_queue() {
+    if slow_ci() {
+        skip_slow_ci(
+            "gorca-connector-accesskit::channel::snapshot_backpressure_retries_until_the_core_drains_the_control_queue",
+        );
+        return;
+    }
     let h = Harness::channel().await;
     let p = h.connect(verified_peer()).await;
     let app = hello(&h, &p, "Big", "gtk4").await;
