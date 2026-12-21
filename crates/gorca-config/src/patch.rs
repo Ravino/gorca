@@ -14,7 +14,7 @@ use crate::settings::{
     IfCoveredPolicy, IndentationReport, InputProfileReport, InterruptPolicy, ItemClick, Layout,
     ModeDefault, PluginIdleLease, PluginPlacement, PluginScheduler, PositionReport, Preset,
     ProgressReport, Punct, RestartReport, SETTINGS, SelectionModel, SettingDef, SettingType,
-    Settings, SoundMode, Verbosity, WordLevel,
+    Settings, SoundMode, SourcePreference, Verbosity, WordLevel, socket_path_problem,
 };
 
 /// Index of a row of [`SETTINGS`]: the dense key id every resolver uses.
@@ -173,6 +173,7 @@ pub(crate) fn enum_name(key: KeyId, text: &str) -> Option<&'static str> {
             .parse::<BrailleVerbosity>()
             .ok()
             .map(BrailleVerbosity::as_str),
+        ("sources", "prefer") => SourcePreference::parse(text).map(SourcePreference::name),
         _ => None,
     }
 }
@@ -303,6 +304,9 @@ pub fn get_value(s: &Settings, key: KeyId) -> Value {
         ("braille", "extended_keys") => Value::Bool(s.braille.extended_keys),
         ("braille", "verbosity") => Value::Str(s.braille.verbosity.as_str().to_owned()),
         ("braille", "flash") => Value::Bool(s.braille.flash),
+        ("sources", "accesskit") => Value::Bool(s.sources.accesskit),
+        ("sources", "accesskit_socket") => Value::Str(s.sources.accesskit_socket.clone()),
+        ("sources", "prefer") => Value::Str(s.sources.prefer.name().to_owned()),
         // A schema row without an arm is caught by `every_row_round_trips`.
         _ => Value::Bool(false),
     }
@@ -528,6 +532,14 @@ pub fn set_value(s: &mut Settings, key: KeyId, v: &Value) -> bool {
             text(v).and_then(|t| t.parse::<BrailleVerbosity>().ok())
         ),
         ("braille", "flash") => put!(s.braille.flash, boolean(v)),
+        ("sources", "accesskit") => put!(s.sources.accesskit, boolean(v)),
+        ("sources", "accesskit_socket") => put!(
+            s.sources.accesskit_socket,
+            text(v)
+                .filter(|t| socket_path_problem(t).is_none())
+                .map(str::to_owned)
+        ),
+        ("sources", "prefer") => put!(s.sources.prefer, text(v).and_then(SourcePreference::parse)),
         _ => false,
     }
 }
@@ -767,6 +779,7 @@ mod tests {
                     ("braille", "cursor") => &["blink", "dots78"],
                     ("braille", "status_cells") => &["both", "off"],
                     ("braille", "verbosity") => &["full", "brief"],
+                    ("sources", "prefer") => &["accesskit", "atspi"],
                     _ => &[],
                 };
                 let pick = candidates
@@ -776,7 +789,13 @@ mod tests {
                     .unwrap_or("");
                 Value::Str(pick.to_owned())
             }
-            (SettingType::Str, _) => Value::Str("x".to_owned()),
+            (SettingType::Str, _) => {
+                Value::Str(if (d.section, d.key) == ("sources", "accesskit_socket") {
+                    "/tmp/gorca-ak.sock".to_owned()
+                } else {
+                    "x".to_owned()
+                })
+            }
             (SettingType::StrList, _) => match (d.section, d.key) {
                 ("keyboard", "modifiers") => Value::StrList(vec!["Insert".to_owned()]),
                 ("speech", "caps") => Value::StrList(vec!["word".to_owned()]),

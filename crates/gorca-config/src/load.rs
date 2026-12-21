@@ -11,7 +11,9 @@ use crate::input_profile::{InputMode, InputProfiles, ProfileKey, parse_origin};
 use crate::keymap::{ContextName, LayerEntry, ResolvedKeymap, merge_layer};
 use crate::patch::{KeyId, SettingsPatch, Value, enum_name, parse_lang_voice, set_value};
 use crate::presets::Presets;
-use crate::settings::{BoundaryMode, Caps, SCHEMA, SETTINGS, SettingType, Settings, sections};
+use crate::settings::{
+    BoundaryMode, Caps, SCHEMA, SETTINGS, SettingType, Settings, sections, socket_path_problem,
+};
 
 /// Files larger than this are ignored (ADR-0005 7.4).
 pub const MAX_FILE_BYTES: usize = 1024 * 1024;
@@ -121,6 +123,7 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
     migrate_5_to_6,
     migrate_6_to_7,
     migrate_7_to_8,
+    migrate_8_to_9,
 ];
 
 /// Schema 1 to 2 (ADR-0013 section 2.8): stamps the new schema; no key was renamed. New keys
@@ -166,6 +169,13 @@ fn migrate_6_to_7(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
 /// `[braille]` keys and `report.braille` keep their defaults.
 fn migrate_7_to_8(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
     doc["schema"] = toml_edit::value(8i64);
+}
+
+/// Schema 8 to 9 (ADR-0014 section 10): stamps the new schema; no key was renamed. The new
+/// `[sources]` keys (`accesskit`, `accesskit_socket`, `prefer`) keep their defaults (off, empty,
+/// `"atspi"`).
+fn migrate_8_to_9(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
+    doc["schema"] = toml_edit::value(9i64);
 }
 
 /// Run the chain on a saved document: returns the schema it was upgraded from, if it declared
@@ -484,6 +494,21 @@ pub(crate) fn parse_value(
         ("speech", "voices", _) => read_lang_voices(v, path, diags).map(Value::StrList),
         ("editing", "boundary", _) => read_boundary(v, path, diags)
             .map(|m| Value::StrList(m.names().into_iter().map(str::to_owned).collect())),
+        ("sources", "accesskit_socket", _) => {
+            let Some(text) = v.as_str() else {
+                wrong("a string", diags);
+                return None;
+            };
+            if let Some(problem) = socket_path_problem(text) {
+                diags.push(Diag::error(
+                    path,
+                    span_of(v),
+                    DiagMsg::Other(format!("invalid socket path: {problem}")),
+                ));
+                return None;
+            }
+            Some(Value::Str(text.to_owned()))
+        }
         (_, _, SettingType::Bool) => {
             let b = v.as_bool();
             if b.is_none() {
@@ -1117,13 +1142,13 @@ mod tests {
         // SV-1: absent is current.
         assert_eq!(load_text("").schema, SCHEMA);
         // SV-3: newer: known keys honoured, unknown ignored with one diagnostic.
-        let l = load_text("schema = 9\n[speech]\nrate = 61\nfuture = 1\n[future]\nx = 1\n");
+        let l = load_text("schema = 10\n[speech]\nrate = 61\nfuture = 1\n[future]\nx = 1\n");
         assert!(l.newer_schema);
         assert_eq!(l.settings.speech.rate, 61);
         assert_eq!(l.diags.len(), 1, "{:?}", l.diags);
         assert!(matches!(
             l.diags[0].msg,
-            DiagMsg::NewerSchema { found: 9, .. }
+            DiagMsg::NewerSchema { found: 10, .. }
         ));
         // Nonsense schema values are reported and treated as current.
         let l = load_text("schema = 0\n");
@@ -1518,7 +1543,7 @@ multi_press_ms=300\ndouble_tap_guard_ms=20\ninterrupt=\"never\"\nstop_speech_on_
         );
         assert!(!l.settings.braille.flash && d.braille.flash);
         assert!(!l.settings.report.braille && d.report.braille);
-        assert_eq!(SETTINGS.len(), 108);
+        assert_eq!(SETTINGS.len(), 111);
         let l = load_text("[extensions]\ndisabled = [\"demo\"]\n");
         assert_eq!(l.settings.extensions.disabled, ["demo"]);
     }

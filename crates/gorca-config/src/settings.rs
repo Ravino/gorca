@@ -7,7 +7,7 @@
 use std::fmt::Write as _;
 
 /// Current schema version (ADR-0005 7.3, ADR-0009 section 9).
-pub const SCHEMA: u32 = 8;
+pub const SCHEMA: u32 = 9;
 
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
 pub enum Preset {
@@ -270,6 +270,64 @@ impl WordLevel {
             WordLevel::Medium => "medium",
             WordLevel::Coarse => "coarse",
         }
+    }
+}
+
+/// Which accessibility source owns an identified application when both connectors report it
+/// (`[sources] prefer`, ADR-0014 section 8.1).
+#[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
+pub enum SourcePreference {
+    #[default]
+    Atspi,
+    AccessKit,
+}
+
+impl SourcePreference {
+    pub const NAMES: &'static str = "\"atspi\" or \"accesskit\"";
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "atspi" => Some(SourcePreference::Atspi),
+            "accesskit" => Some(SourcePreference::AccessKit),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            SourcePreference::Atspi => "atspi",
+            SourcePreference::AccessKit => "accesskit",
+        }
+    }
+}
+
+/// The longest AF_UNIX socket path accepted by the kernel (including a trailing NUL).
+pub const MAX_SOCKET_PATH_BYTES: usize = 107;
+
+/// Validate a `sources.accesskit_socket` value: empty (the default path) or an absolute path of
+/// at most 107 bytes with no NUL and a parent (the parent must be creatable). Returns a reason
+/// suitable for a diagnostic.
+pub fn socket_path_problem(s: &str) -> Option<&'static str> {
+    if s.is_empty() {
+        return None;
+    }
+    if s.len() > MAX_SOCKET_PATH_BYTES {
+        return Some("path is longer than 107 bytes");
+    }
+    if s.contains('\0') {
+        return Some("path contains a NUL byte");
+    }
+    let path = std::path::Path::new(s);
+    if !path.is_absolute() {
+        return Some("path must be absolute");
+    }
+    if path.file_name().is_none() {
+        return Some("path has no file name");
+    }
+    match path.parent() {
+        Some(parent) if parent.as_os_str().is_empty() => Some("path has no parent directory"),
+        None => Some("path has no parent directory"),
+        Some(_) => None,
     }
 }
 
@@ -1315,6 +1373,7 @@ pub struct Settings {
     pub extensions: ExtensionsSettings,
     pub security: SecuritySettings,
     pub braille: BrailleSettings,
+    pub sources: SourcesSettings,
 }
 
 /// `[braille]` (ADR-0009 section 9, schema 8): display, tables, cursor and reporting settings.
@@ -1397,6 +1456,28 @@ impl BrailleSettings {
         };
         cfg.sanitize();
         (cfg, issues.into_vec())
+    }
+}
+
+/// `[sources]` (ADR-0014 section 10, schema 9): the optional AccessKit connector and the
+/// cross-source owner preference. Every key is a Base privacy restart key read once at startup.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SourcesSettings {
+    /// Enable the AccessKit-tree connector (off: no socket, no task, no cost).
+    pub accesskit: bool,
+    /// Absolute producer socket path; empty means `$XDG_RUNTIME_DIR/gorca/accesskit.sock`.
+    pub accesskit_socket: String,
+    /// Cross-connector owner preference for verified same-process apps.
+    pub prefer: SourcePreference,
+}
+
+impl Default for SourcesSettings {
+    fn default() -> Self {
+        Self {
+            accesskit: false,
+            accesskit_socket: String::new(),
+            prefer: SourcePreference::Atspi,
+        }
     }
 }
 
@@ -1978,6 +2059,9 @@ const fn classify(section: &str, key: &str) -> (KeyScope, bool, bool) {
     } else if same(section, "security") {
         // ADR-0002 X-5: the denylist is the user's privacy decision for the whole process.
         (KeyScope::Base, false, true)
+    } else if same(section, "sources") {
+        // ADR-0014 section 10: process-wide connector lifecycle and ownership preference.
+        (KeyScope::Base, false, true)
     } else if same(section, "braille") {
         if same(key, "enabled")
             || same(key, "display_size")
@@ -2436,6 +2520,15 @@ pub static SETTINGS: &[SettingDef] = &[
         8,
     ),
     row_since("braille", "flash", SettingType::Bool, "true", 8),
+    row_restart("sources", "accesskit", SettingType::Bool, "false", 9),
+    row_restart("sources", "accesskit_socket", SettingType::Str, "\"\"", 9),
+    row_restart(
+        "sources",
+        "prefer",
+        SettingType::Enum(SourcePreference::NAMES),
+        "\"atspi\"",
+        9,
+    ),
 ];
 
 /// Section names of the schema, for unknown-section detection.
@@ -2603,6 +2696,9 @@ mod tests {
         assert_eq!(b.verbosity, gorca_braille::BrailleVerbosity::Brief);
         assert!(b.flash);
         assert!(s.report.braille);
+        assert!(!s.sources.accesskit);
+        assert_eq!(s.sources.accesskit_socket, "");
+        assert_eq!(s.sources.prefer, SourcePreference::Atspi);
     }
 
     #[test]
@@ -2679,6 +2775,7 @@ mod tests {
             "extensions",
             "security",
             "braille",
+            "sources",
         ];
         assert_eq!(sections().collect::<Vec<_>>(), known);
         for d in SETTINGS {
@@ -2786,11 +2883,12 @@ mod tests {
                 "sounds",
                 "extensions",
                 "security",
-                "braille"
+                "braille",
+                "sources"
             ]
         );
         let text = defaults_toml();
-        assert!(text.starts_with("schema = 8\n"));
+        assert!(text.starts_with("schema = 9\n"));
         assert!(text.contains("[speech]\nrate = 50\n"));
     }
 

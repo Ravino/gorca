@@ -778,6 +778,18 @@ pub async fn startup_backend(path: &Path) -> Option<gorca_config::Backend> {
     )
 }
 
+/// `[sources]` from the settings file, read once at startup (connector lifecycle and ownership
+/// preference are fixed for the process lifetime, ADR-0014 section 10). A missing or unreadable
+/// file is the default: AccessKit off, default socket, AT-SPI preferred.
+pub async fn startup_sources(path: &Path) -> gorca_config::SourcesSettings {
+    let Ok(Some(text)) = read_file(path).await else {
+        return gorca_config::SourcesSettings::default();
+    };
+    gorca_config::load(Some(&text), &Presets::builtin())
+        .settings
+        .sources
+}
+
 /// `[plugins]` and `report.synthetic_structure` from the settings file, read once at startup
 /// (the plugin runtime is built then). A missing or unreadable file is the default: off.
 pub async fn startup_plugins(path: &Path) -> (gorca_config::PluginsSettings, bool) {
@@ -3374,7 +3386,7 @@ mod tests {
             "the original schema-1 text is kept as .bak-v1"
         );
         let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.contains("schema = 8"), "{text}");
+        assert!(text.contains("schema = 9"), "{text}");
         assert!(
             text.contains("rate = 40") && text.contains("pitch = 33"),
             "{text}"
@@ -3660,7 +3672,7 @@ ext.ext-test.level = 7
         );
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(
-            text.starts_with("# mine\nschema = 8\n[speech]\nrate = 40\n"),
+            text.starts_with("# mine\nschema = 9\n[speech]\nrate = 40\n"),
             "only the input array is added: {text}"
         );
         assert!(
@@ -3762,7 +3774,7 @@ ext.ext-test.level = 7
             original.as_bytes()
         );
         let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.starts_with("# keep\nschema = 8\n"), "{text}");
+        assert!(text.starts_with("# keep\nschema = 9\n"), "{text}");
         assert!(
             text.contains("site = \"https://term.example.org\""),
             "{text}"

@@ -17,16 +17,17 @@ const V4: &str = include_str!("fixtures/v4.toml");
 const V5: &str = include_str!("fixtures/v5.toml");
 const V6: &str = include_str!("fixtures/v6.toml");
 const V7: &str = include_str!("fixtures/v7.toml");
+const V8: &str = include_str!("fixtures/v8.toml");
 const FUTURE: &str = include_str!("fixtures/future.toml");
 const SCHEMA_ZERO: &str = include_str!("fixtures/schema-zero.toml");
 const BROKEN: &str = include_str!("fixtures/broken.toml");
 
 #[test]
 fn v1_migrates_in_memory_and_keeps_comments_unknown_and_obsolete_keys() {
-    assert_eq!(SCHEMA, 8);
+    assert_eq!(SCHEMA, 9);
     let l = load(Some(V1), &Presets::builtin());
     assert!(l.file_ok);
-    assert_eq!(l.schema, 8);
+    assert_eq!(l.schema, 9);
     assert_eq!(l.settings.speech.rate, 61);
     assert_eq!(l.settings.speech.pitch, 42);
     assert!(!l.settings.report.clickable);
@@ -47,12 +48,12 @@ fn v1_save_upgrades_to_v7_keeping_comments_and_unknown_keys() {
         "{}",
         out.text
     );
-    assert!(out.text.contains("schema = 8"));
+    assert!(out.text.contains("schema = 9"));
     assert!(out.text.contains("rate = 61 # trailing comment"));
     assert!(out.text.contains("future_unknown_key = \"kept\""));
     assert!(out.text.contains("[old_section]\nkept = 1"));
     let l = load(Some(&out.text), &Presets::builtin());
-    assert_eq!(l.schema, 8);
+    assert_eq!(l.schema, 9);
     assert_eq!(l.settings.speech.rate, 61);
 }
 
@@ -60,7 +61,7 @@ fn v1_save_upgrades_to_v7_keeping_comments_and_unknown_keys() {
 fn v2_migrates_to_v7_and_keeps_comments() {
     let l = load(Some(V2), &Presets::builtin());
     assert!(l.diags.is_empty(), "{:?}", l.diags);
-    assert_eq!(l.schema, 8);
+    assert_eq!(l.schema, 9);
     assert_eq!(l.settings.report.restart, RestartReport::Always);
     assert!(!l.settings.report.safe_mode);
     assert!(!l.settings.report.diagnostics);
@@ -70,7 +71,7 @@ fn v2_migrates_to_v7_and_keeps_comments() {
         out.text
             .contains("# a schema 2 file: the migration only stamps the schema")
     );
-    assert!(out.text.contains("schema = 8"));
+    assert!(out.text.contains("schema = 9"));
     let l = load(Some(&out.text), &Presets::builtin());
     assert_eq!(l.settings.report.restart, RestartReport::Always);
     assert!(l.diags.is_empty(), "{:?}", l.diags);
@@ -79,7 +80,7 @@ fn v2_migrates_to_v7_and_keeps_comments() {
 #[test]
 fn v3_migrates_to_v7_and_keeps_comments_unknowns_and_empty_extensions() {
     let l = load(Some(V3), &Presets::builtin());
-    assert_eq!(l.schema, 8);
+    assert_eq!(l.schema, 9);
     assert_eq!(l.settings.speech.rate, 55);
     assert_eq!(l.settings.sounds.mode, gorca_config::SoundMode::Both);
     assert!(l.settings.extensions.disabled.is_empty());
@@ -92,7 +93,7 @@ fn v3_migrates_to_v7_and_keeps_comments_unknowns_and_empty_extensions() {
     assert_eq!(out.upgraded_from, Some(3));
     assert!(out.text.contains("# keep the rate comment"));
     assert!(out.text.contains("rate = 55 # trailing"));
-    assert!(out.text.contains("schema = 8"));
+    assert!(out.text.contains("schema = 9"));
     assert!(out.text.contains("[unknown_section]\nkept = \"yes\""));
     let l = load(Some(&out.text), &Presets::builtin());
     assert_eq!(l.settings.speech.rate, 55);
@@ -106,7 +107,7 @@ fn v3_migrates_to_v7_and_keeps_comments_unknowns_and_empty_extensions() {
 #[test]
 fn v4_migrates_to_v7_with_the_new_defaults_and_keeps_extensions_disabled() {
     let l = load(Some(V4), &Presets::builtin());
-    assert_eq!(l.schema, 8);
+    assert_eq!(l.schema, 9);
     assert_eq!(l.settings.speech.rate, 55);
     assert_eq!(l.settings.extensions.disabled, ["demo"]);
     // New schema-5 keys keep their defaults on migration.
@@ -126,7 +127,7 @@ fn v4_migrates_to_v7_with_the_new_defaults_and_keeps_extensions_disabled() {
     );
     let out = save(V4, &Overlay::default()).expect("save");
     assert_eq!(out.upgraded_from, Some(4));
-    assert!(out.text.contains("schema = 8"));
+    assert!(out.text.contains("schema = 9"));
     assert!(out.text.contains("# keep the rate comment"));
     assert!(out.text.contains("disabled = [\"demo\"]"));
     let l = load(Some(&out.text), &Presets::builtin());
@@ -141,7 +142,7 @@ fn v4_migrates_to_v7_with_the_new_defaults_and_keeps_extensions_disabled() {
 #[test]
 fn v5_migrates_to_v7_keeping_the_new_keys_and_default_denylist() {
     let l = load(Some(V5), &Presets::builtin());
-    assert_eq!(l.schema, 8);
+    assert_eq!(l.schema, 9);
     assert_eq!(l.settings.speech.rate, 55);
     assert_eq!(l.settings.extensions.disabled, ["demo"]);
     assert!(!l.settings.report.chooser_status);
@@ -167,7 +168,7 @@ fn v5_migrates_to_v7_keeping_the_new_keys_and_default_denylist() {
     assert!(out.text.contains("# keep the rate comment"));
     assert!(out.text.contains("chooser_status = false"));
     assert!(out.text.contains("selection_model = \"native\""));
-    assert!(out.text.contains("schema = 8"));
+    assert!(out.text.contains("schema = 9"));
     let l = load(Some(&out.text), &Presets::builtin());
     assert_eq!(l.settings, load(Some(V5), &Presets::builtin()).settings);
     assert!(
@@ -180,7 +181,7 @@ fn v5_migrates_to_v7_keeping_the_new_keys_and_default_denylist() {
 #[test]
 fn v6_upgrades_to_v7_with_the_addon_notice_defaults() {
     let l = load(Some(V6), &Presets::builtin());
-    assert_eq!(l.schema, 8);
+    assert_eq!(l.schema, 9);
     assert_eq!(
         l.settings.security.sensitive_apps,
         ["custom-vault*", "my-pinentry"]
@@ -192,7 +193,7 @@ fn v6_upgrades_to_v7_with_the_addon_notice_defaults() {
     assert!(l.file_ok && l.diags.is_empty(), "{:?}", l.diags);
     let out = save(V6, &Overlay::default()).expect("save");
     assert_eq!(out.upgraded_from, Some(6));
-    assert!(out.text.contains("schema = 8"));
+    assert!(out.text.contains("schema = 9"));
     assert!(out.text.contains("# user-edited denylist"));
     assert!(
         out.text
@@ -206,9 +207,9 @@ fn v6_upgrades_to_v7_with_the_addon_notice_defaults() {
 }
 
 #[test]
-fn v7_migrates_to_v8_preserving_comments_and_keeps_the_denylist() {
+fn v7_migrates_to_v9_preserving_comments_and_keeps_the_denylist() {
     let l = load(Some(V7), &Presets::builtin());
-    assert_eq!(l.schema, 8);
+    assert_eq!(l.schema, 9);
     assert_eq!(
         l.settings.security.sensitive_apps,
         ["custom-vault*", "my-pinentry"]
@@ -228,7 +229,7 @@ fn v7_migrates_to_v8_preserving_comments_and_keeps_the_denylist() {
     assert!(l.file_ok && l.diags.is_empty(), "{:?}", l.diags);
     let out = save(V7, &Overlay::default()).expect("save");
     assert_eq!(out.upgraded_from, Some(7));
-    assert!(out.text.contains("schema = 8"));
+    assert!(out.text.contains("schema = 9"));
     assert!(out.text.contains("# user-edited denylist"));
     assert!(out.text.contains("# a schema 7 file"));
     assert!(
@@ -236,11 +237,108 @@ fn v7_migrates_to_v8_preserving_comments_and_keeps_the_denylist() {
             .contains("sensitive_apps = [\"custom-vault*\", \"my-pinentry\"]")
     );
     let l = load(Some(&out.text), &Presets::builtin());
-    assert_eq!(l.schema, 8);
+    assert_eq!(l.schema, 9);
     assert_eq!(
         l.settings.security.sensitive_apps,
         ["custom-vault*", "my-pinentry"]
     );
+}
+
+#[test]
+fn v8_migrates_to_v9_preserving_comments_unknowns_and_defaults() {
+    let l = load(Some(V8), &Presets::builtin());
+    assert!(l.file_ok);
+    assert_eq!(l.schema, 9);
+    assert_eq!(l.settings.speech.rate, 55);
+    assert!(!l.settings.braille.enabled);
+    assert_eq!(l.settings.braille.cursor, gorca_braille::CursorStyle::Blink);
+    assert_eq!(
+        l.settings.security.sensitive_apps,
+        ["custom-vault*", "my-pinentry"]
+    );
+    // Schema 9 keys keep their defaults on migration.
+    assert!(!l.settings.sources.accesskit);
+    assert_eq!(l.settings.sources.accesskit_socket, "");
+    assert_eq!(
+        l.settings.sources.prefer,
+        gorca_config::SourcePreference::Atspi
+    );
+    let out = save(V8, &Overlay::default()).expect("save");
+    assert_eq!(out.upgraded_from, Some(8));
+    assert!(out.text.contains("schema = 9"));
+    assert!(out.text.contains(
+        "# a schema 8 file: braille settings and comments survive the schema 9 migration"
+    ));
+    assert!(out.text.contains("rate = 55 # trailing comment"));
+    assert!(out.text.contains("# user-edited denylist"));
+    assert!(
+        out.text
+            .contains("sensitive_apps = [\"custom-vault*\", \"my-pinentry\"]")
+    );
+    let l = load(Some(&out.text), &Presets::builtin());
+    assert!(l.file_ok && l.diags.is_empty(), "{:?}", l.diags);
+    assert!(!l.settings.sources.accesskit);
+}
+
+#[test]
+fn sources_keys_load_validate_and_mark_restart() {
+    let l = load(
+        Some(
+            "schema = 9\n[sources]\naccesskit = true\naccesskit_socket = \"/run/user/1000/gorca/ak.sock\"\nprefer = \"accesskit\"\n",
+        ),
+        &Presets::builtin(),
+    );
+    assert!(l.diags.is_empty(), "{:?}", l.diags);
+    assert!(l.settings.sources.accesskit);
+    assert_eq!(
+        l.settings.sources.accesskit_socket,
+        "/run/user/1000/gorca/ak.sock"
+    );
+    assert_eq!(
+        l.settings.sources.prefer,
+        gorca_config::SourcePreference::AccessKit
+    );
+    for key in [
+        "sources.accesskit",
+        "sources.accesskit_socket",
+        "sources.prefer",
+    ] {
+        let id = gorca_config::KeyId::parse(key).expect(key);
+        let def = id.def();
+        assert_eq!(def.scope, gorca_config::KeyScope::Base, "{key}");
+        assert!(!def.vendor && def.privacy, "{key}");
+        assert_eq!(def.apply, gorca_config::Apply::Restart, "{key}");
+        assert_eq!(def.since, 9, "{key}");
+    }
+    let bad = "schema = 9\n[sources]\naccesskit = true\naccesskit_socket = \"relative.sock\"\nprefer = \"bogus\"\n";
+    let l = load(Some(bad), &Presets::builtin());
+    assert!(l.settings.sources.accesskit);
+    assert_eq!(l.settings.sources.accesskit_socket, "");
+    assert_eq!(
+        l.settings.sources.prefer,
+        gorca_config::SourcePreference::Atspi
+    );
+    assert!(
+        l.diags
+            .iter()
+            .any(|d| d.to_string().contains("sources.accesskit_socket")),
+        "{:?}",
+        l.diags
+    );
+    assert!(
+        l.diags
+            .iter()
+            .any(|d| d.to_string().contains("sources.prefer")),
+        "{:?}",
+        l.diags
+    );
+    let long = format!(
+        "schema = 9\n[sources]\naccesskit_socket = \"/{}\"\n",
+        "x".repeat(108)
+    );
+    let l = load(Some(&long), &Presets::builtin());
+    assert_eq!(l.settings.sources.accesskit_socket, "");
+    assert!(l.diags.iter().any(|d| d.to_string().contains("107")));
 }
 
 #[test]

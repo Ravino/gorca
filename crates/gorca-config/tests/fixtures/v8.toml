@@ -1,0 +1,13 @@
+# a schema 8 file: braille settings and comments survive the schema 9 migration
+schema = 8
+
+[speech]
+rate = 55 # trailing comment
+
+[braille]
+enabled = false
+cursor = "blink"
+
+[security]
+# user-edited denylist
+sensitive_apps = ["custom-vault*", "my-pinentry"]

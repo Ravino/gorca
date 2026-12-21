@@ -44,7 +44,7 @@ pub use settings::{
     Layout, ModeDefault, MouseSettings, Overlay, PluginIdleLease, PluginPlacement, PluginScheduler,
     PluginsSettings, PositionReport, Preset, ProfilesSettings, ProgressReport, Punct,
     ReportSettings, RestartReport, ReviewSettings, SCHEMA, SETTINGS, SecuritySettings,
-    SelectionModel, SettingDef, SettingType, Settings, SoundMode, SoundSettings, SpeechSettings,
-    TextSettings, Verbosity, VerbositySettings, WordLevel, defaults_toml, defaults_toml_commented,
-    resolve_language, sections,
+    SelectionModel, SettingDef, SettingType, Settings, SoundMode, SoundSettings, SourcePreference,
+    SourcesSettings, SpeechSettings, TextSettings, Verbosity, VerbositySettings, WordLevel,
+    defaults_toml, defaults_toml_commented, resolve_language, sections, socket_path_problem,
 };
