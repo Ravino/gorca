@@ -136,6 +136,7 @@ impl Reader {
         if matches!(self.mode, Mode::Prompt { id: current, .. } if current == id) {
             self.prompt = Some(prompt);
             self.say(t(prompt_title(kind)), fx);
+            self.braille_prompt(fx);
         }
     }
 
@@ -282,7 +283,7 @@ impl Reader {
         }
     }
 
-    fn list_report(&self) -> ListReport {
+    pub(crate) fn list_report(&self) -> ListReport {
         let r = &self.cmd.effective.report;
         ListReport {
             position: !matches!(r.position, PositionReport::Off),
@@ -370,6 +371,7 @@ impl Reader {
         }
         let utterance = presentation.utterance(id, self.epoch.current());
         fx.push(ReaderEffect::Speak(crate::SpeechIntent { utterance }));
+        self.braille_chooser(&presentation.ir, item.state.secret_stripped, fx);
     }
 
     fn finish_chooser_action(
@@ -585,6 +587,7 @@ impl Reader {
     }
 
     fn after_prompt_edit(&mut self, edit: PromptEdit, fx: &mut ReaderEffects) {
+        self.braille_prompt(fx);
         if let Some(line) = edit.recalled {
             // History recall speaks the whole line, not a per-character echo.
             self.say(&line, fx);

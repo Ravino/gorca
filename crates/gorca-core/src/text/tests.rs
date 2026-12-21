@@ -5,7 +5,7 @@
 
 #![allow(clippy::wildcard_enum_match_arm)]
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use crate::SpeechIntent;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -16,6 +16,7 @@ use gorca_model::{
     AppId, ConnectorId, Epoch, Freshness, LocalId, NodeKey, NodeSnapshot, Prio, PropMask, Role,
     StateSet, TextGranularity, TextSelections, TextUnitAt, TextWindowFill,
 };
+use gorca_output_api::{BrailleConfig, BrailleControl, BrailleLink, BrailleOut, ReadyInfo};
 use gorca_rt::EpochCell;
 
 use super::caret::Reply;
@@ -46,6 +47,34 @@ fn snap(role: Role, states: StateSet) -> Arc<NodeSnapshot> {
     )
 }
 
+#[derive(Default)]
+struct BrailleSink {
+    link: Mutex<Option<BrailleLink>>,
+}
+
+impl BrailleSink {
+    fn ready() -> Arc<Self> {
+        let sink = BrailleSink::default();
+        *sink.link.lock().unwrap() = Some(BrailleLink::Ready(Arc::new(ReadyInfo::new(
+            40, 1, 8, "vr", "Virtual",
+        ))));
+        Arc::new(sink)
+    }
+}
+
+impl BrailleOut for BrailleSink {
+    fn show(&self, _presentation: Arc<gorca_braille::BraillePresentation>) {}
+    fn configure(&self, _config: Arc<BrailleConfig>) {}
+    fn control(&self, _cmd: BrailleControl) {}
+    fn link(&self) -> BrailleLink {
+        self.link
+            .lock()
+            .unwrap()
+            .clone()
+            .unwrap_or(BrailleLink::Waiting)
+    }
+}
+
 struct Rig {
     r: Reader,
     epoch: Arc<EpochCell>,
@@ -55,12 +84,15 @@ struct Rig {
     dropped: Arc<AtomicU64>,
 }
 
-fn rig() -> Rig {
+fn make_rig(braille: Option<&Arc<BrailleSink>>) -> Rig {
     let epoch = Arc::new(EpochCell::new());
     let dir = Arc::new(MirrorDirectory::new());
     let dropped = Arc::new(AtomicU64::new(0));
-    let r = Reader::new(Arc::clone(&epoch), dir, ModeKeys::default())
+    let mut r = Reader::new(Arc::clone(&epoch), dir, ModeKeys::default())
         .with_text_dropped(Arc::clone(&dropped));
+    if let Some(sink) = braille {
+        r = r.with_braille_out(Arc::clone(sink) as Arc<dyn BrailleOut>);
+    }
     Rig {
         r,
         epoch,
@@ -68,6 +100,15 @@ fn rig() -> Rig {
         at: 0,
         dropped,
     }
+}
+
+fn rig() -> Rig {
+    make_rig(None)
+}
+
+fn rig_braille() -> Rig {
+    let sink = BrailleSink::ready();
+    make_rig(Some(&sink))
 }
 
 fn intent_of(e: &ReaderEffect) -> Option<&SpeechIntent> {
@@ -88,6 +129,15 @@ fn spoken(fx: &ReaderEffects) -> Vec<String> {
                 .map(|g| g.text.to_string())
                 .collect::<Vec<_>>()
                 .join(" ")
+        })
+        .collect()
+}
+
+fn braille_shows(fx: &ReaderEffects) -> Vec<Arc<gorca_braille::BraillePresentation>> {
+    fx.iter()
+        .filter_map(|e| match e {
+            ReaderEffect::Braille(crate::reader::BrailleEffect::Show(p)) => Some(Arc::clone(p)),
+            _ => None,
         })
         .collect()
 }
@@ -3830,4 +3880,356 @@ fn direct_boundary_cues_follow_sounds_enabled_and_safe_mode() {
     g.advance(150);
     let fx = g.tick(0);
     assert!(cues(&fx).is_empty(), "safe mode silences the boundary cue");
+}
+
+#[test]
+fn a_held_caret_renders_braille_immediately_without_moving_speech_state() {
+    let mut g = rig_braille();
+    g.entry("hello big world", 0);
+    let baseline = g.r.braille_counters().shows;
+    // Past the 2 ms braille coalescing window, still before any speech hold timer.
+    g.advance(5);
+    let fx = g.caret(1);
+    assert!(spoken(&fx).is_empty(), "speech is still held by HOLD");
+    let shows = braille_shows(&fx);
+    assert_eq!(
+        shows.len(),
+        1,
+        "braille renders the incoming offset at once"
+    );
+    assert_eq!(shows[0].regions[0].text.as_ref(), "hello big world");
+    assert_eq!(
+        shows[0].cursor,
+        Some(gorca_braille::Anchor {
+            region: 0,
+            offset: 1
+        })
+    );
+    let t = g.r.text.caret.tracked().expect("tracked");
+    assert_eq!(t.caret, Some(0), "speech t.caret is not mutated");
+    assert_eq!(t.held_offset(), Some(1), "incoming offset stays held");
+    assert_eq!(g.r.braille_counters().shows, baseline + 1);
+
+    // The speech hold expires: speech is unchanged and no duplicate Show is emitted.
+    let fx = g.tick(6);
+    assert_eq!(spoken(&fx), ["e"]);
+    assert!(
+        braille_shows(&fx).is_empty(),
+        "hold expiry must not emit a duplicate Show"
+    );
+    let t = g.r.text.caret.tracked().expect("tracked");
+    assert_eq!(t.caret, Some(1));
+    assert_eq!(t.held_offset(), None);
+    assert_eq!(g.r.braille_counters().shows, baseline + 1);
+}
+
+#[test]
+fn a_key_correlated_caret_renders_braille_and_keeps_key_correlation() {
+    let mut g = rig_braille();
+    g.entry("hello", 0);
+    g.advance(5);
+    let key_fx = g.key(RIGHT, 0, NONE);
+    assert!(
+        braille_shows(&key_fx).is_empty(),
+        "a key with no visual change must not render the old caret"
+    );
+    let fx = g.caret(1);
+    assert_eq!(spoken(&fx), ["e"], "key correlation is unchanged");
+    let shows = braille_shows(&fx);
+    assert_eq!(shows.len(), 1);
+    assert_eq!(
+        shows[0].cursor,
+        Some(gorca_braille::Anchor {
+            region: 0,
+            offset: 1
+        })
+    );
+    let t = g.r.text.caret.tracked().expect("tracked");
+    assert_eq!(t.caret, Some(1));
+    assert_eq!(t.held_offset(), None);
+    assert_eq!(g.r.text_counters().caret_correlated, 1);
+}
+
+#[test]
+fn caret_storm_coalesces_to_latest_frame_within_the_two_ms_window() {
+    let mut g = rig_braille();
+    g.entry("abcdefghij", 0);
+    g.advance(5);
+    let first = g.caret(1);
+    let shows = braille_shows(&first);
+    assert_eq!(shows.len(), 1);
+    assert_eq!(
+        shows[0].cursor,
+        Some(gorca_braille::Anchor {
+            region: 0,
+            offset: 1
+        })
+    );
+    let baseline = g.r.braille_counters().shows;
+    for off in 2..=10 {
+        let fx = g.caret(off);
+        assert!(
+            braille_shows(&fx).is_empty(),
+            "inside the window offsets coalesce: off {off}"
+        );
+    }
+    assert_eq!(
+        g.r.braille_counters().shows,
+        baseline,
+        "no build per event inside the window"
+    );
+    // Advancing to the absolute 2 ms deadline renders only the latest offset once.
+    let fx = g.tick(2);
+    let shows = braille_shows(&fx);
+    assert_eq!(shows.len(), 1, "one trailing build");
+    assert_eq!(
+        shows[0].cursor,
+        Some(gorca_braille::Anchor {
+            region: 0,
+            offset: 10
+        })
+    );
+    assert_eq!(shows[0].regions[0].text.as_ref(), "abcdefghij");
+    assert_eq!(g.r.braille_counters().shows, baseline + 1);
+    // A stale/duplicate timer after the flush emits nothing.
+    let _ = g.tick(2);
+    let later = g.tick(0);
+    assert!(braille_shows(&later).is_empty());
+}
+
+#[test]
+fn invalid_caret_offsets_are_ignored_and_valid_end_offsets_clamp() {
+    let mut g = rig_braille();
+    g.entry("hi", 0);
+    g.advance(5);
+    let fx = g.caret(99);
+    assert!(spoken(&fx).is_empty(), "speech hold proceeds normally");
+    assert!(
+        braille_shows(&fx).is_empty(),
+        "out-of-range caret must not render or fall back to the old caret"
+    );
+    assert_eq!(
+        g.r.text.caret.tracked().and_then(|t| t.caret),
+        Some(0),
+        "speech tracked caret unchanged"
+    );
+    assert_eq!(
+        g.r.text
+            .caret
+            .tracked()
+            .and_then(super::caret::Tracked::held_offset),
+        Some(99)
+    );
+
+    g.advance(5);
+    let fx = g.caret(2);
+    let shows = braille_shows(&fx);
+    assert_eq!(shows.len(), 1);
+    assert_eq!(
+        shows[0].cursor,
+        Some(gorca_braille::Anchor {
+            region: 0,
+            offset: 2
+        })
+    );
+    assert_eq!(shows[0].regions[0].text.as_ref(), "hi");
+}
+
+#[test]
+fn secret_caret_braille_is_withheld_and_never_leaks_text() {
+    let mut g = rig_braille();
+    g.track(
+        Role::PasswordEntry,
+        StateSet::EDITABLE | StateSet::FOCUSED,
+        "hunter2x",
+        0,
+    );
+    let first = g.r.braille.last.clone().expect("initial withheld frame");
+    assert!(first.withheld);
+    assert!(!first.regions.iter().any(|r| r.text.contains("hunter")));
+    g.advance(5);
+    let fx = g.caret(3);
+    assert!(
+        spoken(&fx).is_empty(),
+        "speech still held for a secret field"
+    );
+    for p in braille_shows(&fx) {
+        assert!(p.withheld, "secret caret frame must be withheld");
+        assert!(p.cursor.is_none() && p.selection.is_none());
+        assert!(p.regions.iter().all(|r| r.route.spans().is_empty()));
+        assert!(!p.regions.iter().any(|r| r.text.contains("hunter")));
+    }
+    let last = g.r.braille.last.clone().expect("frame");
+    assert!(last.withheld);
+    assert!(!last.regions.iter().any(|r| r.text.contains("hunter")));
+    let t = g.r.text.caret.tracked().expect("tracked");
+    assert_eq!(t.caret, Some(0));
+    assert_eq!(t.held_offset(), Some(3));
+}
+
+#[test]
+fn a_superseded_caret_timer_cannot_emit_the_older_offset() {
+    let mut g = rig_braille();
+    g.entry("abcdefghij", 0);
+    g.advance(5);
+    let fx = g.caret(1);
+    assert_eq!(braille_shows(&fx).len(), 1);
+    // Hidden offset arrives inside the 2 ms window: pending on the shared slot.
+    let fx = g.caret(2);
+    assert!(braille_shows(&fx).is_empty());
+    // A newer offset arrives after the window elapsed: leading edge replaces the pending one.
+    g.advance(3);
+    let fx = g.caret(3);
+    let shows = braille_shows(&fx);
+    assert_eq!(shows.len(), 1);
+    assert_eq!(
+        shows[0].cursor,
+        Some(gorca_braille::Anchor {
+            region: 0,
+            offset: 3
+        })
+    );
+    // The old window timer now has no pending slot and emits nothing; speech is still held.
+    let fx = g.msg(ReaderMsg::Timer);
+    assert!(braille_shows(&fx).is_empty());
+    assert!(spoken(&fx).is_empty());
+}
+
+#[test]
+fn a_stale_text_reply_cannot_emit_braille_or_replace_the_pending_caret() {
+    let mut g = rig_braille();
+    g.entry("abcdef", 0);
+    g.advance(5);
+    let fx = g.caret(1);
+    assert_eq!(braille_shows(&fx).len(), 1);
+    // Offset 2 is pending on the shared slot inside the 2 ms window.
+    let fx = g.caret(2);
+    assert!(braille_shows(&fx).is_empty());
+
+    // An old/unknown fetch reply changes no visual state and must not emit or clobber pending.
+    let fx = g.reply(
+        TextReqId(9999),
+        Reply::Window(TextWindowFill {
+            base: 0,
+            text: Arc::from("zzz"),
+            len: 3,
+            caret: Some(0),
+        }),
+    );
+    assert!(braille_shows(&fx).is_empty());
+    assert!(spoken(&fx).is_empty());
+
+    let fx = g.tick(2);
+    let shows = braille_shows(&fx);
+    assert_eq!(shows.len(), 1, "only the latest pending caret renders");
+    assert_eq!(
+        shows[0].cursor,
+        Some(gorca_braille::Anchor {
+            region: 0,
+            offset: 2
+        })
+    );
+    assert_eq!(shows[0].regions[0].text.as_ref(), "abcdef");
+}
+
+#[test]
+fn a_caret_that_beats_its_key_still_renders_its_pending_braille_with_the_current_epoch() {
+    let mut g = rig_braille();
+    g.entry("abc", 0);
+    g.advance(5);
+    let first = g.caret(1);
+    assert_eq!(braille_shows(&first).len(), 1);
+    // Inside the 2 ms window: offset 2 waits on the shared slot.
+    let pending = g.caret(2);
+    assert!(braille_shows(&pending).is_empty());
+    // The movement key arrives late and claims the held offset (correlated speech).
+    let key_fx = g.key(RIGHT, 0, NONE);
+    assert!(braille_shows(&key_fx).is_empty());
+    let fx = g.tick(2);
+    let shows = braille_shows(&fx);
+    assert_eq!(shows.len(), 1, "the accepted visual offset still renders");
+    assert_eq!(
+        shows[0].cursor,
+        Some(gorca_braille::Anchor {
+            region: 0,
+            offset: 2
+        })
+    );
+    assert_eq!(shows[0].epoch, g.epoch.current(), "current epoch");
+    assert_eq!(g.r.text.caret.tracked().and_then(|t| t.caret), Some(2));
+}
+
+#[test]
+fn a_notice_or_info_show_inside_the_window_preserves_a_pending_caret() {
+    fn check(kind: gorca_braille::PresentKind) {
+        let mut g = rig_braille();
+        g.entry("hello", 0);
+        g.advance(5);
+        let first = g.caret(1);
+        assert_eq!(braille_shows(&first).len(), 1);
+        let pending = g.caret(2);
+        assert!(braille_shows(&pending).is_empty());
+        let old_deadline = g.r.braille.pending_deadline.expect("pending deadline");
+        g.advance(1);
+        let commit_at = g.now();
+        g.r.now = commit_at;
+        let mut flash = ReaderEffects::new();
+        match kind {
+            gorca_braille::PresentKind::Notice => {
+                g.r.braille_notice_text("Notice", &mut flash);
+            }
+            gorca_braille::PresentKind::Info => {
+                g.r.braille_info_text("12:00", &mut flash);
+            }
+            _ => unreachable!("only notice and info"),
+        }
+        let shown = braille_shows(&flash);
+        assert_eq!(shown.len(), 1, "the notice/info frame is shown");
+        assert_eq!(shown[0].kind, kind);
+        assert!(
+            matches!(
+                g.r.braille.pending,
+                Some(crate::present::braille::BraillePending::Caret { .. })
+            ),
+            "the notice/info Show must leave the queued caret in place"
+        );
+        let new_deadline = commit_at + crate::present::braille::BRAILLE_COALESCE;
+        assert_eq!(g.r.braille.pending_deadline, Some(new_deadline));
+        assert!(new_deadline > old_deadline);
+        assert!(
+            flash
+                .iter()
+                .any(|e| matches!(e, ReaderEffect::ArmTimer(at) if *at == new_deadline)),
+            "the preserved pending caret is rescheduled from the flash Show"
+        );
+        let early = g.tick(1);
+        assert!(
+            braille_shows(&early).is_empty(),
+            "the old deadline cannot render before the new deadline"
+        );
+        assert!(
+            early
+                .iter()
+                .any(|e| matches!(e, ReaderEffect::ArmTimer(at) if *at == new_deadline))
+        );
+        let rendered = g.tick(1);
+        let shows = braille_shows(&rendered);
+        assert_eq!(
+            shows.len(),
+            1,
+            "the preserved caret renders at its deadline"
+        );
+        assert_eq!(shows[0].kind, gorca_braille::PresentKind::Focus);
+        assert_eq!(
+            shows[0].cursor,
+            Some(gorca_braille::Anchor {
+                region: 0,
+                offset: 2
+            })
+        );
+        assert_eq!(shows[0].regions[0].text.as_ref(), "hello");
+        assert_eq!(shows[0].epoch, g.epoch.current());
+    }
+    check(gorca_braille::PresentKind::Notice);
+    check(gorca_braille::PresentKind::Info);
 }

@@ -493,6 +493,31 @@ impl Reader {
             gorca_config::WordLevel::Coarse => gorca_model::WordLevel::Coarse,
         };
         let epoch_now = self.epoch.current();
+        // ADR-0009 section 6.6: braille observes the newest accepted caret/line visual state
+        // without waiting for the speech hold. Keys and timers change no visual state here (a
+        // held caret was already rendered from its incoming offset; the hold timer only updates
+        // speech state), so they never emit a duplicate or stale frame.
+        let braille_on =
+            self.text_active() && self.braille_ready() && self.text.caret.tracked().is_some();
+        let braille_step = !matches!(&input, In::Key { .. } | In::Timer);
+        let caret_override = match &input {
+            In::Caret { offset } => Some(*offset),
+            In::Track { .. }
+            | In::Untrack
+            | In::Key { .. }
+            | In::Edit(_)
+            | In::Selection
+            | In::Say { .. }
+            | In::Fetched { .. }
+            | In::Timer
+            | In::Dirty
+            | In::Retarget { .. } => None,
+        };
+        let braille_before = if braille_on && braille_step {
+            self.braille_text_visual_sig(None)
+        } else {
+            None
+        };
         let mut out = std::mem::take(&mut self.text.out);
         out.clear();
         let state = std::mem::take(&mut self.text.caret);
@@ -562,6 +587,12 @@ impl Reader {
             }
         }
         self.text.out = out;
+        if braille_on && braille_step {
+            let after = self.braille_text_visual_sig(caret_override);
+            if after.is_some() && after != braille_before {
+                self.braille_text_request(caret_override, fx);
+            }
+        }
         if let Some(d) = self.text.caret.deadline() {
             fx.push(ReaderEffect::ArmTimer(d));
         }

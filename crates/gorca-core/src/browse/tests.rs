@@ -619,6 +619,15 @@ fn rig_build(
     eng: WebEngine,
     listener: Option<Arc<dyn crate::find::FindListener>>,
 ) -> Rig {
+    rig_build_with(page, eng, listener, None)
+}
+
+fn rig_build_with(
+    page: Vec<DocDelta>,
+    eng: WebEngine,
+    listener: Option<Arc<dyn crate::find::FindListener>>,
+    braille: Option<Arc<dyn gorca_output_api::BrailleOut>>,
+) -> Rig {
     let epoch = Arc::new(EpochCell::new());
     let dir = Arc::new(MirrorDirectory::new());
     let (mut mw, handle) = mirror();
@@ -679,6 +688,9 @@ fn rig_build(
     if let Some(listener) = listener {
         reader = reader.with_find_listener(listener);
     }
+    if let Some(out) = braille {
+        reader = reader.with_braille_out(out);
+    }
     // The M7a scenarios read line by line; page auto-read has its own tests below.
     Arc::make_mut(&mut reader.cmd.effective)
         .browse
@@ -696,6 +708,82 @@ fn rig_build(
         ctl,
         now,
     }
+}
+
+struct BrailleRecord {
+    link: gorca_output_api::BrailleLink,
+    shown: std::sync::Mutex<Vec<Arc<gorca_output_api::BraillePresentation>>>,
+}
+
+impl gorca_output_api::BrailleOut for BrailleRecord {
+    fn show(&self, presentation: Arc<gorca_output_api::BraillePresentation>) {
+        self.shown.lock().unwrap().push(presentation);
+    }
+    fn configure(&self, _config: Arc<gorca_output_api::BrailleConfig>) {}
+    fn control(&self, _cmd: gorca_output_api::BrailleControl) {}
+    fn link(&self) -> gorca_output_api::BrailleLink {
+        self.link.clone()
+    }
+}
+
+fn rig_with_braille() -> (Rig, Arc<BrailleRecord>) {
+    let record = Arc::new(BrailleRecord {
+        link: gorca_output_api::BrailleLink::Ready(Arc::new(gorca_output_api::ReadyInfo::new(
+            40, 1, 8, "vr", "Virtual",
+        ))),
+        shown: std::sync::Mutex::new(Vec::new()),
+    });
+    let rig = rig_build_with(
+        page(),
+        WebEngine::None,
+        None,
+        Some(Arc::clone(&record) as Arc<dyn gorca_output_api::BrailleOut>),
+    );
+    (rig, record)
+}
+
+fn braille_shows(fx: &ReaderEffects) -> Vec<Arc<gorca_output_api::BraillePresentation>> {
+    fx.iter()
+        .filter_map(|e| {
+            if let ReaderEffect::Braille(crate::reader::BrailleEffect::Show(p)) = e {
+                Some(Arc::clone(p))
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+fn braille_route(
+    r: &mut Rig,
+    present: gorca_output_api::PresentId,
+    hit: gorca_output_api::CellRoute,
+) -> ReaderEffects {
+    r.now += Duration::from_millis(50);
+    let epoch = r.epoch.advance();
+    let ev = KeyEvent {
+        keycode: 0,
+        keysym: 0,
+        unichar: 0,
+        modifiers: Modifiers::empty(),
+        pressed: true,
+    };
+    r.reader.handle(
+        ReaderMsg::Key(KeyIntent {
+            event: ev,
+            class: KeyClass::BrailleRoute(gorca_input_api::BrailleRouteEvent {
+                present,
+                hit,
+                at: r.now,
+            }),
+            kind: PressKind::Press,
+            repeat: 1,
+            chord: None,
+            at: r.now,
+            epoch,
+        }),
+        r.now,
+    )
 }
 
 fn spoken(fx: &ReaderEffects) -> Vec<String> {
@@ -6211,4 +6299,62 @@ fn private_window_notice_asks_the_owning_app_to_mark_the_window_subtree_secret()
             .any(|w| matches!(w, WebEffect::SecretWindow { window: w } if *w == window)),
         "the notice must reach the owning app actor: {fx:?}"
     );
+}
+
+#[test]
+fn braille_route_on_a_displayed_browse_line_switches_back_to_browse() {
+    let (mut r, _record) = rig_with_braille();
+    let _ = r.focus(1006);
+    let fx = r.key(CoreCmd::BrowseCursorNextChar);
+    let shows = braille_shows(&fx);
+    let last = shows.last().cloned().expect("browse braille");
+    assert_eq!(last.kind, gorca_output_api::PresentKind::Browse);
+    let span = last.regions[0]
+        .route
+        .spans()
+        .first()
+        .cloned()
+        .expect("browse route span");
+    assert!(
+        matches!(
+            span.dest,
+            gorca_braille::RouteDest::Browse { doc } if doc == DocId(1)
+        ),
+        "{:?}",
+        span.dest
+    );
+    let scalar = span.src.end.saturating_sub(1);
+    let hit = span.route_at(scalar);
+    let old_off = cursor_off(&r);
+
+    let fx = r.key(CoreCmd::BrowseToggle);
+    assert!(
+        matches!(r.mode(), WebMode::Focus { .. }),
+        "{:?} {:?}",
+        r.mode(),
+        spoken(&fx)
+    );
+    assert_eq!(r.reader.mode(), Mode::Focus);
+
+    let fx = braille_route(&mut r, last.id, hit);
+    assert!(matches!(r.mode(), WebMode::Browse { .. }), "{:?}", r.mode());
+    assert!(matches!(r.reader.mode(), Mode::Browse { .. }));
+    let new_off = cursor_off(&r);
+    assert_ne!(new_off, old_off, "the browse cursor moved to the hit");
+    let shown = braille_shows(&fx);
+    let fresh = shown.last().cloned().expect("re-brailled after route");
+    assert_eq!(fresh.kind, gorca_output_api::PresentKind::Browse);
+    assert_ne!(fresh.id, last.id);
+    assert!(fresh.cursor.is_some());
+    assert!(matches!(
+        fresh.regions[0].route.spans()[0].dest,
+        gorca_braille::RouteDest::Browse { doc: DocId(1) }
+    ));
+    assert!(
+        !effects_web(&fx)
+            .iter()
+            .any(|w| matches!(w, WebEffect::Act { .. })),
+        "routing never activates a link"
+    );
+    assert_eq!(r.reader.braille.route_denied, 0);
 }

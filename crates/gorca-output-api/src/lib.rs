@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Output boundary: speech and braille backends (ADR-0001 section 8).
+//! Output boundary: speech and braille backends (ADR-0001 section 8, ADR-0009 section 3.3).
 //!
 //! Also the pointer boundary of ADR-0025 (`PointerSink`, `PointTarget`, `PointerAvail`).
 //!
 //! Responsibility (section 11): `SpeechClient`, `SpeechCmd`, `SpeechEvent`, `SpeechCaps`,
-//! `Verbalized`, `BrailleBackend`.
+//! `Verbalized`, `BrailleOut`.
 //!
 //! > "gorca owns the utterance queue, epochs and cancellation. It talks to the server through
 //! > `SpeechClient`, with backends voicego-native (primary) and SSIP (compatibility). No
@@ -23,7 +23,12 @@ pub mod queue;
 mod speech;
 pub mod track;
 
-pub use braille::{BrailleBackend, BrailleCaps, BrailleError, BrailleRegion};
+pub use braille::{
+    Anchor, BrailleConfig, BrailleControl, BrailleKey, BrailleLink, BrailleNotice, BrailleOut,
+    BraillePresentation, BrailleVerbosity, Cell, CellRoute, ComputerBraille, CursorStyle,
+    DotsPolicy, HIDDEN_KEY, Join, LangTag, PanDir, PanStep, PresentId, PresentKind, ReadyInfo,
+    Region, RouteDest, RouteMap, RouteSpan, Selection, StatusCells, StyleHint, UnavailableReason,
+};
 pub use cue::{CueCaps, CueError, CueId, CueSink, CueSupport, NullCueSink};
 pub use pointer::{
     Button, ButtonAct, ChildSpace, ClickCount, ClickOpts, IfCovered, OutcomeKind, PointTarget,

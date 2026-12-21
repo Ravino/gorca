@@ -58,6 +58,7 @@ impl Reader {
         let mut u = message(text, id, self.epoch.current());
         u.prio = Prio::Message;
         fx.push(ReaderEffect::Speak(SpeechIntent { utterance: u }));
+        self.braille_notice_text(text, fx);
     }
 
     /// Speak text that holds what an application said (a window title, a node description):
@@ -78,6 +79,7 @@ impl Reader {
         let mut u = message(text, id, self.epoch.current());
         u.survives_focus_change = true;
         fx.push(ReaderEffect::Speak(SpeechIntent { utterance: u }));
+        self.braille_notice_text(text, fx);
     }
 
     fn brief(&self) -> bool {
@@ -88,6 +90,7 @@ impl Reader {
     fn confirm(&mut self, full: &str, brief: &str, fx: &mut ReaderEffects) {
         let text = if self.brief() { brief } else { full };
         self.say(text, fx);
+        self.braille_notice_text(text, fx);
     }
 
     /// A confirmation that also says where the change went ("for Firefox"), when it is worth
@@ -102,9 +105,11 @@ impl Reader {
         let text = if self.brief() { brief } else { full };
         if note.is_empty() {
             self.say(text, fx);
+            self.braille_notice_text(text, fx);
         } else {
             let both = msg!(ConfirmNoted, text = text, note = note);
             self.say(&both, fx);
+            self.braille_notice_text(&both, fx);
         }
     }
 
@@ -239,6 +244,7 @@ impl Reader {
                     info::time_text(t, self.cmd.clock_24h)
                 };
                 self.say(&text, fx);
+                self.braille_info_text(&text, fx);
             }
             CoreCmd::EchoTypedCharsToggle => {
                 let v = !self.cmd.effective.echo.typed_characters;
@@ -803,12 +809,61 @@ impl Reader {
                     );
                 }
             }
+            CoreCmd::BraillePanLeft => self.braille_ctl(
+                gorca_braille::BrailleControl::Pan {
+                    dir: gorca_braille::PanDir::Left,
+                    step: gorca_braille::PanStep::Page,
+                },
+                fx,
+            ),
+            CoreCmd::BraillePanRight => self.braille_ctl(
+                gorca_braille::BrailleControl::Pan {
+                    dir: gorca_braille::PanDir::Right,
+                    step: gorca_braille::PanStep::Page,
+                },
+                fx,
+            ),
+            CoreCmd::BraillePanLeftHalf => self.braille_ctl(
+                gorca_braille::BrailleControl::Pan {
+                    dir: gorca_braille::PanDir::Left,
+                    step: gorca_braille::PanStep::Half,
+                },
+                fx,
+            ),
+            CoreCmd::BraillePanRightHalf => self.braille_ctl(
+                gorca_braille::BrailleControl::Pan {
+                    dir: gorca_braille::PanDir::Right,
+                    step: gorca_braille::PanStep::Half,
+                },
+                fx,
+            ),
+            CoreCmd::BraillePanLeftCell => self.braille_ctl(
+                gorca_braille::BrailleControl::Pan {
+                    dir: gorca_braille::PanDir::Left,
+                    step: gorca_braille::PanStep::Cell,
+                },
+                fx,
+            ),
+            CoreCmd::BraillePanRightCell => self.braille_ctl(
+                gorca_braille::BrailleControl::Pan {
+                    dir: gorca_braille::PanDir::Right,
+                    step: gorca_braille::PanStep::Cell,
+                },
+                fx,
+            ),
+            CoreCmd::BrailleRefresh => self.braille_ctl(gorca_braille::BrailleControl::Refresh, fx),
             planned_cmds!() => {
                 // Declared but not implemented: the keymap never routes these (inert), so this
                 // is only reachable through a stale table. Say so instead of staying silent.
                 self.say_error(t(M::CommandNotAvailable), fx);
             }
         }
+    }
+
+    /// Emit a braille control effect (ADR-0009 §10.1). Never stops speech and never advances the
+    /// epoch; silent (no-op) when no display is Ready.
+    fn braille_ctl(&mut self, ctl: gorca_braille::BrailleControl, fx: &mut ReaderEffects) {
+        self.braille_control(ctl, fx);
     }
 
     fn toggled(&mut self, on_msg: M, off_msg: M, on: bool, note: &str, fx: &mut ReaderEffects) {
@@ -1115,6 +1170,7 @@ impl Reader {
             self.say_error(&text, fx);
         } else {
             self.say_app(&text, fx);
+            self.braille_info_text(&text, fx);
         }
     }
 
@@ -1177,6 +1233,10 @@ impl Reader {
         fx: &mut ReaderEffects,
     ) {
         let key = key_description(intent);
+        let braille = intent.chord.is_some_and(|c| {
+            c.mods.contains(gorca_input_api::Modifiers::BRAILLE)
+                && matches!(c.key, gorca_input_api::KeyRef::Brl(_))
+        });
         let ext_help = cmd
             .and_then(|c| crate::ExtCommands::installed().and_then(|e| e.get(c)))
             .map(|s| {
@@ -1207,6 +1267,7 @@ impl Reader {
                     }
                 }
             }
+            None if braille => t(M::BrailleKeyUnbound).to_owned(),
             None => t(M::InputHelpUnbound).to_owned(),
         };
         self.say(
@@ -1403,6 +1464,7 @@ impl Reader {
         gorca_i18n::set_language(gorca_i18n::Lang::from_code(
             &self.cmd.effective.speech.language,
         ));
+        self.braille_on_settings(fx);
         // `browse.selection_model` seeds each browse run until the user toggled the model in it
         // (ADR-0034 §2.6 QS-1/QS-2).
         let model_changed = self.sync_selection_model_from_settings(fx);
@@ -1621,7 +1683,12 @@ impl Reader {
 
 /// "gorca control T": the modifiers, then the key.
 pub(crate) fn key_description(intent: &KeyIntent) -> String {
-    use gorca_input_api::Modifiers;
+    use gorca_input_api::{KeyRef, Modifiers};
+    if let Some(c) = intent.chord
+        && let KeyRef::Brl(key) = c.key
+    {
+        return key.chord();
+    }
     let mut parts: Vec<String> = Vec::new();
     let m = intent.chord.map_or(intent.event.modifiers, |c| c.mods);
     if m.contains(Modifiers::GORCA) {
@@ -1680,6 +1747,20 @@ mod tests {
             "gorca control shift T"
         );
         assert_eq!(key_description(&intent(0xffc9, Modifiers::empty())), "f 12");
+    }
+
+    #[test]
+    fn braille_chords_are_described_with_the_brl_prefix() {
+        let mut i = intent(0, Modifiers::empty());
+        i.event.keysym = 0;
+        i.event.unichar = 0;
+        i.chord = Some(ChordKey {
+            mods: Modifiers::BRAILLE,
+            key: KeyRef::Brl(gorca_braille::BrailleKey::PanLeft),
+        });
+        assert_eq!(key_description(&i), "brl+pan_left");
+        let _ru = gorca_i18n::scoped(gorca_i18n::Lang::Ru);
+        assert_eq!(key_description(&i), "brl+pan_left");
     }
 
     #[test]

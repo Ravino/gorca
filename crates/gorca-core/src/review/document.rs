@@ -783,7 +783,7 @@ fn current_unit(model: &DocModel, pos: &FlatPos, units: &dyn TextUnits, unit: Un
 }
 
 /// The column of `pos` in its document line (zones joined by one space).
-fn doc_column_of(model: &DocModel, pos: &FlatPos, line: u32) -> u32 {
+pub(crate) fn doc_column_of(model: &DocModel, pos: &FlatPos, line: u32) -> u32 {
     let Some(l) = model.line_data(line) else {
         return pos.offset;
     };
@@ -1453,5 +1453,32 @@ mod tests {
         // A model holds no snapshot: the live document is read per call.
         assert!(m.is_valid());
         assert!(!m.with_doc(|d| d.text_len() == 0));
+    }
+
+    #[test]
+    fn doc_column_of_counts_every_zone_boundary() {
+        let (_w, read) = doc_of(body());
+        let m = model_of(read);
+        // The paragraph "Read the docs now." has three zones: text, link, text.
+        let line = (0..u32::try_from(m.line_count()).unwrap())
+            .find(|&i| {
+                m.line_data(i)
+                    .is_some_and(|l| l.zones.len() >= 3 && l.text.contains("the docs"))
+            })
+            .expect("three-zone paragraph line");
+        let l = m.line_data(line).unwrap();
+        let z = &l.zones[2];
+        let pos = m.pos_at(line, 2, 1).expect("pos in third zone");
+        let expected = l
+            .zones
+            .iter()
+            .take(3)
+            .enumerate()
+            .map(|(i, zone)| u32::try_from(zone.text.chars().count()).unwrap() + u32::from(i < 2))
+            .sum::<u32>()
+            - u32::try_from(z.text.chars().count()).unwrap()
+            + 1;
+        assert_eq!(doc_column_of(&m, &pos, line), expected);
+        assert!(expected > 1, "third zone column includes both separators");
     }
 }

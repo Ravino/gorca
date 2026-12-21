@@ -731,7 +731,7 @@ impl Reader {
 
     // ---- cursor helpers ---------------------------------------------------------------------
 
-    pub(super) fn cursor(&self) -> Option<ReviewCursor> {
+    pub(crate) fn cursor(&self) -> Option<ReviewCursor> {
         match self.mode {
             Mode::Review { cursor, .. } => Some(cursor),
             Mode::Focus
@@ -1166,7 +1166,7 @@ impl Reader {
 
     /// Compose and speak review items through the one presentation pipeline (PresIr rendering,
     /// `report.*` filters, `browse.description_pause`, verbaliser).
-    fn speak_review_items(&mut self, items: &[Item], fx: &mut ReaderEffects) {
+    fn speak_review_items(&mut self, items: &[Item], secret: bool, fx: &mut ReaderEffects) {
         let shown = self.report_items(items);
         let id = self.utt_id();
         let mut u = crate::present::message("", id, self.epoch.current());
@@ -1181,6 +1181,7 @@ impl Reader {
             crate::browse::present::strip_pause(&mut u);
         }
         fx.push(ReaderEffect::Speak(SpeechIntent { utterance: u }));
+        self.braille_review_items(&shown, secret, fx);
     }
 
     /// Speak one document node in object review (fused doc semantics, secret text never read).
@@ -1208,12 +1209,13 @@ impl Reader {
             }
             return Step::Done;
         }
+        let secret = h.read.with(|d| crate::speakable::secret(d, node));
         let items = h.read.with(|d| review_node_from(d, node));
         if items.is_empty() {
             self.say(t(M::ReviewObjectGone), fx);
             return Step::Done;
         }
-        self.speak_review_items(&items, fx);
+        self.speak_review_items(&items, secret, fx);
         Step::Done
     }
 
@@ -1233,6 +1235,7 @@ impl Reader {
             return self.doc_lost(cur, fx);
         };
         let text = h.read.with(|d| doc_node_text(d, node));
+        let secret = h.read.with(|d| crate::speakable::secret(d, node));
         let units = SimpleUnits;
         let (new_offset, said, boundary) = match mv {
             FlatMove::CurLine => (offset, text.clone(), false),
@@ -1330,6 +1333,11 @@ impl Reader {
                 text_line: None,
             },
         });
+        if secret {
+            self.braille_review_items(&[], true, fx);
+        } else {
+            self.braille_review_items(&[Item::Text(said.clone())], false, fx);
+        }
         Step::Done
     }
 
@@ -1393,6 +1401,7 @@ impl Reader {
             },
         };
         self.set_cursor(ReviewCursor { nav, pos });
+        self.braille_review_current(fx);
         Step::Done
     }
 
@@ -1562,6 +1571,8 @@ impl Reader {
                 let mut u = u;
                 u.may_refine |= v.aged || !v.stale.is_empty();
                 fx.push(ReaderEffect::Speak(SpeechIntent { utterance: u }));
+                let snap = Arc::clone(&v.snap);
+                self.braille_review_object_snap(&snap, k, fx);
                 fx.push(ReaderEffect::Demand {
                     node: k,
                     why: gorca_mirror::fill::DemandWhy::NavStep,
@@ -2089,6 +2100,7 @@ impl Reader {
                 pos: ReviewPos::Screen(Some(out.pos)),
             });
         }
+        self.braille_review_current(fx);
         // RR-1: geometry changes without events (scroll, resize) are caught after the fact.
         self.maybe_revalidate(&model, &out.pos, is_cur, now, fx);
         if speak_first && let Some(l) = model.lines.get(out.pos.line as usize) {
@@ -2148,6 +2160,13 @@ impl Reader {
                     nav: cur.nav,
                     pos: ReviewPos::Screen(Some(out.pos)),
                 });
+                self.braille_review_model_line(
+                    held,
+                    out.pos.line,
+                    Reader::flat_cursor_scalar(held, &out.pos),
+                    None,
+                    fx,
+                );
                 return;
             }
         }
@@ -2192,6 +2211,13 @@ impl Reader {
             nav: cur.nav,
             pos: ReviewPos::Screen(Some(pos)),
         });
+        self.braille_review_model_line(
+            screen,
+            pos.line,
+            Reader::flat_cursor_scalar(screen, &pos),
+            None,
+            fx,
+        );
     }
 
     fn background_refresh(
@@ -2748,6 +2774,13 @@ impl Reader {
                 text_line: None,
             },
         });
+        let secret = snap.is_sensitive()
+            || crate::present::node::is_secret(&crate::present::entry_of(snap), snap);
+        if secret {
+            self.braille_review_items(&[], true, fx);
+        } else {
+            self.braille_review_items(&[Item::Text(said.clone())], false, fx);
+        }
         Step::Done
     }
 
@@ -2859,6 +2892,7 @@ impl Reader {
                 text_line: line,
             },
         });
+        self.braille_review_current(fx);
         Step::Done
     }
 
@@ -3349,7 +3383,7 @@ impl Reader {
     /// Whether a cached line of a mirror-built screen model carries plaintext of a node that
     /// became secret or left the mirror. Synthetic/unmirrored models keep the BUG-C rule (a
     /// never-mirrored zone carries no secret evidence).
-    fn line_secret_or_gone_now(&self, model: &LineModel, line: usize) -> bool {
+    pub(crate) fn line_secret_or_gone_now(&self, model: &LineModel, line: usize) -> bool {
         if !model.mirror_backed {
             return model
                 .line_zones(line)
@@ -4471,6 +4505,7 @@ impl Reader {
         };
         if rep < 2 {
             self.say(&base, fx);
+            self.braille_info_text(&base, fx);
             return Step::Done;
         }
         let mut parts = vec![base];
@@ -4487,6 +4522,7 @@ impl Reader {
         }
         let text = parts.join(", ");
         self.say(&text, fx);
+        self.braille_info_text(&text, fx);
         Step::Done
     }
 
@@ -4541,6 +4577,7 @@ impl Reader {
     ) {
         if rep < 2 {
             self.say(&base, fx);
+            self.braille_info_text(&base, fx);
             return;
         }
         let mut text = base;
@@ -4549,6 +4586,7 @@ impl Reader {
             text.push_str(&label);
         }
         self.say(&text, fx);
+        self.braille_info_text(&text, fx);
     }
 
     /// `info.caret_where`: the caret's line/column from Text caret offsets or a terminal screen

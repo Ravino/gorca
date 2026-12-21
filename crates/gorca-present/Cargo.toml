@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 gorca-model = { workspace = true }
+gorca-braille = { workspace = true }
 gorca-present-ir = { workspace = true, features = ["host"] }
 gorca-i18n = { workspace = true }
 smallvec = { workspace = true }

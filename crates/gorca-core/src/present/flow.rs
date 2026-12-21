@@ -250,7 +250,7 @@ impl Reader {
     /// another node held the focus an instant before, the menu is not the focus: the other node is
     /// focused again and carries the menu's words as its lead (`menu_lead`). True when `snap` was
     /// folded this way and must not be spoken as a focus of its own.
-    fn menu_start_redirect(&mut self, snap: &Arc<NodeSnapshot>, fx: &mut ReaderEffects) -> bool {
+    pub(crate) fn menu_start_redirect_applies(&self, snap: &NodeSnapshot) -> bool {
         if !matches!(role_of(snap), SemRole::Menu | SemRole::Menubar)
             || self.selection_node.is_some()
             || !self.snap_is_web(snap)
@@ -260,12 +260,18 @@ impl Reader {
         let (Some((prev, prev_at)), Some((cur, cur_at))) = (self.menu_prev, self.last_focus) else {
             return false;
         };
-        if cur != snap.key()
-            || prev.app != snap.key().app
-            || cur_at.saturating_duration_since(prev_at) >= MENU_START_WINDOW
-        {
+        cur == snap.key()
+            && prev.app == snap.key().app
+            && cur_at.saturating_duration_since(prev_at) < MENU_START_WINDOW
+    }
+
+    fn menu_start_redirect(&mut self, snap: &Arc<NodeSnapshot>, fx: &mut ReaderEffects) -> bool {
+        if !self.menu_start_redirect_applies(snap) {
             return false;
         }
+        let Some((prev, _)) = self.menu_prev else {
+            return false;
+        };
         self.menu_lead_snap = Some((prev, Arc::clone(snap)));
         self.menu_prev = None;
         self.last_focus = None;
@@ -302,14 +308,17 @@ impl Reader {
 
     /// A web menu item the document mirror does not know yet (a menu the page has just inserted)
     /// cannot tell which menu it opens: its presentation waits one flap delay for the mirror, once.
+    pub(crate) fn menu_wait_for_mirror_applies(&self, snap: &NodeSnapshot) -> bool {
+        role_of(snap) == SemRole::MenuItem
+            && self.selection_node.is_none()
+            && self.menu_waited != Some(snap.key())
+            && self.menu_lead_snap.is_none()
+            && self.snap_is_web(snap)
+            && !self.web_knows(snap.key())
+    }
+
     fn menu_wait_for_mirror(&mut self, snap: &NodeSnapshot, fx: &mut ReaderEffects) -> bool {
-        if role_of(snap) != SemRole::MenuItem
-            || self.selection_node.is_some()
-            || self.menu_waited == Some(snap.key())
-            || self.menu_lead_snap.is_some()
-            || !self.snap_is_web(snap)
-            || self.web_knows(snap.key())
-        {
+        if !self.menu_wait_for_mirror_applies(snap) {
             return false;
         }
         self.menu_waited = Some(snap.key());
@@ -340,6 +349,7 @@ impl Reader {
             return;
         }
         self.menu_prev = previous.filter(|(p, _)| *p != node);
+        self.braille.cached_focus = None;
         self.last_focus = Some((node, now));
         self.reconfirm = Reconfirm::Idle;
         self.timeout_charged = false;
@@ -351,17 +361,29 @@ impl Reader {
         self.focus_seq = self.dir.bump_seq(node.app);
         // The epoch advances first, so stale speech cancels now, not after δ (E-2).
         let epoch = self.epoch.advance();
-        let cached = self.dir.lookup(node).hit();
-        let role = cached.as_ref().map(|n| role_of(n));
+        let view = self.dir.view(node).hit();
+        let role = view.as_ref().map(|v| role_of(&v.snap));
         let rapid = previous.is_some_and(|(_, at)| now.saturating_duration_since(at) < RAPID_FOCUS);
-        // Hits do not bypass the coalescer: in a storm they wait like a flapping role does.
-        let hold = if cached.is_some() && rapid {
+        // Hits do not bypass the speech coalescer: in a storm they wait like a flapping role
+        // does. Braille is a latest-wins visual observer (ADR-0009 section 6.6): a cached hit
+        // whose delay is only STORM_HOLD renders its cached focus immediately, without changing
+        // speech state or bypassing role settle_delay, gates, secrets or the cache/fetch rule.
+        let hold = if view.is_some() && rapid {
             STORM_HOLD
         } else {
             Duration::ZERO
         };
-        let until = now + settle_delay(role).max(hold);
+        let settle = settle_delay(role);
+        let until = now + settle.max(hold);
         self.apply_focus(FocusMsg::FocusChanged { node, epoch, until }, fx);
+        if hold > Duration::ZERO
+            && settle.is_zero()
+            && matches!(self.mode, crate::mode::Mode::Focus)
+            && let Some(v) = &view
+            && self.focus_cached_presentable(v)
+        {
+            self.braille_request_cached_focus(&v.snap, epoch, fx);
+        }
         if let FocusState::Settling { until, .. } = self.focus {
             if until <= now {
                 self.apply_focus(FocusMsg::TimerElapsed { now }, fx);
@@ -532,6 +554,24 @@ impl Reader {
             class: BudgetClass::Interactive,
             epoch,
             kind,
+        }
+    }
+
+    /// Is a cached hit complete enough for the normal focus presentation without a NAME/ROLE
+    /// fetch (the cache/fetch rule of `begin_present`)?
+    fn focus_cached_presentable(&self, v: &NodeView) -> bool {
+        let need = focus_need(&v.snap, self.lazy_attrs);
+        let missing = need & !v.snap.have();
+        let stale = v.stale & need;
+        !(missing | stale).intersects(PropMask::NAME | PropMask::ROLE)
+    }
+
+    /// Is `node` the current focus or the focus candidate still settling?
+    fn focus_is_current(&self, node: NodeKey) -> bool {
+        match self.focus {
+            FocusState::Settling { candidate, .. } => candidate == node,
+            FocusState::Focused { node: n, .. } => n == node,
+            FocusState::NoFocus | FocusState::Orphaned { .. } => false,
         }
     }
 
@@ -712,10 +752,22 @@ impl Reader {
                 } else {
                     PresentContext::Focus
                 };
+                let built = if let Some(c) = self.braille.cached_focus.take()
+                    && c.node == snap.key()
+                    && c.epoch == epoch
+                    && c.ctx == ctx
+                    && c.policy
+                    && c.snap.as_ref() == snap.as_ref()
+                {
+                    self.build_focus_from_ir(&c.ir, c.silent, id, epoch)
+                } else {
+                    self.build_focus(ctx, snap, id, epoch, true)
+                };
                 let super::node::Built {
                     utterance: mut u,
                     silent,
-                } = self.build_focus(ctx, snap, id, epoch, true);
+                    ir,
+                } = built;
                 self.mark_secret_utt(id, snap);
                 if ctx == PresentContext::Focus
                     && let Some(lead) = self.menu_lead(snap, id, epoch)
@@ -779,6 +831,10 @@ impl Reader {
                         }
                         self.web_label_arm(snap, fx);
                     }
+                }
+                if !silent && self.focus_is_current(snap.key()) {
+                    let braille_epoch = self.epoch.current();
+                    self.braille_focus(&ir, snap, braille_epoch, fx);
                 }
                 fx.push(ReaderEffect::FocusSettled { node: snap.key() });
                 self.name_retry_arm(snap, epoch, fx);
@@ -953,7 +1009,7 @@ impl Reader {
 
     /// The snapshot as it is spoken: with its fused entry attached (the document's entry for a
     /// web node, M22b1 cut-over).
-    fn spoken_snapshot(&self, snap: &Arc<NodeSnapshot>) -> Arc<NodeSnapshot> {
+    pub(crate) fn spoken_snapshot(&self, snap: &Arc<NodeSnapshot>) -> Arc<NodeSnapshot> {
         self.with_fused_entry(snap)
     }
 
@@ -1018,7 +1074,8 @@ impl Reader {
         merged.set_name(Some(name.into()));
         self.with_entry_name(&mut merged, &Arc::from(name));
         let merged = Arc::new(merged);
-        let Some(mut u) = self.build_change(&p.snap, &merged, p.ctx, self.epoch.current(), None)
+        let Some((mut u, ir)) =
+            self.build_change_ir(&p.snap, &merged, p.ctx, self.epoch.current(), None)
         else {
             return;
         };
@@ -1026,6 +1083,7 @@ impl Reader {
         let id = u.id;
         self.mark_secret_utt(id, &merged);
         self.log_presentation(&u, &merged, PresentSource::StateChange, None);
+        self.braille_change(&ir, &merged, self.epoch.current(), fx);
         self.presented = Some(Presented {
             node: p.node,
             snap: merged,
@@ -1086,22 +1144,25 @@ impl Reader {
         }
         let epoch = self.epoch.current();
         let refine = self.now.saturating_duration_since(p.at) < REFINE_WINDOW;
-        let (mut u, source) = if refine {
+        let (mut u, source, ir) = if refine {
             let id = self.utt_id();
-            let mut u = self.build_focus(p.ctx, &merged, id, epoch, false).utterance;
+            let built = self.build_focus(p.ctx, &merged, id, epoch, false);
+            let mut u = built.utterance;
             u.refines = Some(p.utt);
             if let Some((_, word, tail)) = self.web_extra.as_ref().filter(|e| e.0 == p.utt) {
                 apply_web_extra(&mut u, *word, tail, &self.verbalize_opts());
             }
             self.counters.refined += 1;
-            (u, PresentSource::Refine)
+            (u, PresentSource::Refine, built.ir)
         } else {
-            let Some(mut u) = self.build_change(&p.snap, &merged, p.ctx, epoch, Some(p.utt)) else {
+            let Some((mut u, ir)) =
+                self.build_change_ir(&p.snap, &merged, p.ctx, epoch, Some(p.utt))
+            else {
                 return;
             };
             u.id = self.utt_id();
             self.counters.followups += 1;
-            (u, PresentSource::Followup)
+            (u, PresentSource::Followup, ir)
         };
         u.may_refine = false;
         let id = u.id;
@@ -1109,12 +1170,17 @@ impl Reader {
         self.log_presentation(&u, &merged, source, Some(p.utt));
         self.presented = Some(Presented {
             node: p.node,
-            snap: merged,
+            snap: Arc::clone(&merged),
             utt: id,
             epoch,
             at: self.now,
             ctx: p.ctx,
         });
+        if source == PresentSource::Refine {
+            self.braille_focus(&ir, &merged, epoch, fx);
+        } else {
+            self.braille_change(&ir, &merged, epoch, fx);
+        }
         fx.push(ReaderEffect::Speak(SpeechIntent { utterance: u }));
     }
 
@@ -1202,7 +1268,7 @@ impl Reader {
         {
             let after = self.with_entry_after(&p.snap, new);
             if self
-                .build_change(&p.snap, &after, p.ctx, self.epoch.current(), None)
+                .build_change_ir(&p.snap, &after, p.ctx, self.epoch.current(), None)
                 .is_none()
             {
                 self.counters.revalidations_agreed += 1;
@@ -1217,7 +1283,8 @@ impl Reader {
             }
             Ok(new) => {
                 let new = &self.with_entry_after(&p.snap, new);
-                let Some(change) = self.build_change(&p.snap, new, p.ctx, r.epoch, Some(p.utt))
+                let Some((change, change_ir)) =
+                    self.build_change_ir(&p.snap, new, p.ctx, r.epoch, Some(p.utt))
                 else {
                     self.counters.revalidations_agreed += 1;
                     return;
@@ -1225,21 +1292,22 @@ impl Reader {
                 let id = self.utt_id();
                 let refine = self.now.saturating_duration_since(p.at) < REFINE_WINDOW
                     && r.epoch == self.epoch.current();
-                let (mut u, source) = if refine {
+                let (mut u, source, ir) = if refine {
                     // Replace: the whole node again, interrupting the earlier utterance.
-                    let mut u = self.build_focus(p.ctx, new, id, r.epoch, false).utterance;
+                    let built = self.build_focus(p.ctx, new, id, r.epoch, false);
+                    let mut u = built.utterance;
                     u.refines = Some(p.utt);
                     if let Some((_, word, tail)) = self.web_extra.as_ref().filter(|e| e.0 == p.utt)
                     {
                         apply_web_extra(&mut u, *word, tail, &self.verbalize_opts());
                     }
                     self.counters.refined += 1;
-                    (u, PresentSource::Refine)
+                    (u, PresentSource::Refine, built.ir)
                 } else {
                     self.counters.followups += 1;
                     let mut u = change;
                     u.id = id;
-                    (u, PresentSource::Followup)
+                    (u, PresentSource::Followup, change_ir)
                 };
                 u.may_refine = false;
                 self.mark_secret_utt(id, new);
@@ -1252,6 +1320,12 @@ impl Reader {
                     at: self.now,
                     ctx: p.ctx,
                 });
+                let braille_epoch = self.epoch.current();
+                if refine {
+                    self.braille_focus(&ir, new, braille_epoch, fx);
+                } else {
+                    self.braille_change(&ir, new, braille_epoch, fx);
+                }
                 fx.push(ReaderEffect::Speak(SpeechIntent { utterance: u }));
             }
             // The node vanished between presenting and checking: the focus machine decides.
@@ -1331,6 +1405,10 @@ impl Reader {
         if p.node != r.node {
             return;
         }
+        let epoch = self.epoch.current();
+        if r.epoch != epoch || !self.focus_is_current(p.node) {
+            return;
+        }
         let new = match &r.result {
             Ok(n) if n.struct_state().is_defunct() => {
                 self.progress.forget(r.node);
@@ -1400,7 +1478,7 @@ impl Reader {
                 self.progress_observe(r.node, text);
             }
         }
-        let Some(mut u) = self.build_change(&p.snap, new, p.ctx, self.epoch.current(), None) else {
+        let Some((mut u, ir)) = self.build_change_ir(&p.snap, new, p.ctx, epoch, None) else {
             return;
         };
         u.id = self.utt_id();
@@ -1416,6 +1494,7 @@ impl Reader {
             at: self.now,
             ctx: p.ctx,
         });
+        self.braille_change(&ir, new, epoch, fx);
         fx.push(ReaderEffect::Speak(SpeechIntent { utterance: u }));
     }
 }

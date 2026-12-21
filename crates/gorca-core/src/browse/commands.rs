@@ -3241,15 +3241,9 @@ impl Reader {
         let word = ann.and_then(|a| a.word);
         let cue = ann.and_then(|a| a.cue);
         let id = self.utt_id();
-        let mut u = self
-            .build_focus(
-                crate::PresentContext::Focus,
-                &p.snap,
-                id,
-                self.epoch.current(),
-                false,
-            )
-            .utterance;
+        let e = self.epoch.current();
+        let built = self.build_focus(crate::PresentContext::Focus, &p.snap, id, e, false);
+        let mut u = built.utterance;
         u.prio = Prio::Interrupt;
         u.may_refine = true;
         let mut front: Vec<Arc<str>> = word.into_iter().map(Arc::<str>::from).collect();
@@ -3263,6 +3257,7 @@ impl Reader {
             && self.node_has_vacts(p.node))
         .then_some(gorca_output_api::CueId::Actions);
         fx.push(ReaderEffect::Speak(SpeechIntent { utterance: u }));
+        self.braille_focus(&built.ir, &p.snap, e, fx);
         if let Some(c) =
             crate::feedback::coalesce_cue(cue.into_iter().chain(cap).chain(actions_cue))
         {
@@ -4045,6 +4040,9 @@ impl Reader {
             && items.iter().any(|i| matches!(i, Item::Actions(_))))
         .then_some(gorca_output_api::CueId::Actions);
         let shown = self.report_items(items);
+        if matches!(self.mode, crate::mode::Mode::Browse { .. }) {
+            self.braille_browse_items(&shown, fx);
+        }
         let has_speech = !shown.is_empty() || word.is_some() || phrase.is_some();
         if !has_speech {
             // Cue-only mode word and/or indentation tone: one cue per step (AC1).
@@ -4500,6 +4498,34 @@ impl Reader {
                 toggles,
             })
         })
+    }
+
+    /// A braille routing hit on a browse line: move the virtual cursor to the flat offset in
+    /// the active document and speak/re-braille the line; links are never activated and the
+    /// application caret is never moved (ADR-0009 §6.4).
+    pub(crate) fn browse_route_offset(&mut self, doc: DocId, offset: u32, fx: &mut ReaderEffects) {
+        let Some(b) = self.web.as_ref() else {
+            return;
+        };
+        if !matches!(b.mode, WebMode::Browse { doc: d, .. } if d == doc) {
+            return;
+        }
+        let Some(h) = b.docs.get(doc) else {
+            return;
+        };
+        let placed = h.read.with(|d| {
+            cursor::cursor_at(d, offset).map(|c| (c, offset.min(d.text_len().saturating_sub(1))))
+        });
+        let Some((cur_web, off)) = placed else {
+            return;
+        };
+        let now = self.now;
+        if let Some(b) = self.web.as_mut() {
+            b.sel = None;
+        }
+        self.web_set_cursor(doc, cur_web, off, now);
+        self.web_speak_line_here(fx);
+        self.note_cursor_sig();
     }
 
     pub(crate) fn web_set_cursor(&mut self, doc: DocId, cur: WebCursor, off: u32, now: Instant) {

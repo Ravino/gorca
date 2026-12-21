@@ -265,7 +265,16 @@ impl Reader {
             return;
         };
         self.notice.announcements_spoken += 1;
+        let said = u
+            .segments
+            .iter()
+            .map(|s| s.text.as_ref())
+            .collect::<Vec<_>>()
+            .join(" ");
         self.notice_speak(app, u, fx);
+        if !said.is_empty() {
+            self.braille_notice_text(&said, fx);
+        }
     }
 
     /// A node of `app` became visible (`state-changed:showing`): read it if it is a notice.
@@ -382,6 +391,9 @@ impl Reader {
         let id = self.utt_id();
         let u = super::window::follow_up(segs, id, self.epoch.current());
         self.notice_speak(snap.key().app, u, fx);
+        if !text.is_empty() {
+            self.braille_notice_text(&text, fx);
+        }
     }
 
     /// The application answered a notice read.
@@ -393,9 +405,14 @@ impl Reader {
             return;
         }
         // Only the role word: an empty notification says nothing worth speaking.
-        let Some(segs) = self.notice_words(snap, &info.texts) else {
+        let Some(ir) = self.notice_ir(snap, &info.texts) else {
             return;
         };
+        let segs: smallvec::SmallVec<[gorca_model::Segment; 6]> = self.segments_of(&ir);
+        let redacted = ir.redacted();
+        let withheld = snap.is_sensitive()
+            || crate::present::node::is_secret(&self.fused_entry(snap), snap)
+            || redacted.ir().flags.contains(gorca_present::IrFlags::SECRET);
         self.capture_notice(info, snap);
         let id = self.utt_id();
         let mut u = super::window::follow_up(segs, id, self.epoch.current());
@@ -404,6 +421,7 @@ impl Reader {
         u.survives_focus_change = true;
         self.notice.notices_spoken += 1;
         self.notice_speak(info.window.app, u, fx);
+        self.braille_notice_ir(&redacted, snap.key(), withheld, fx);
     }
 }
 

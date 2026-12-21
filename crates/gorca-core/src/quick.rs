@@ -374,6 +374,7 @@ impl Reader {
         }
         let text = battery_text(lang(self), info);
         self.say(&text, fx);
+        self.braille_notice_text(&text, fx);
     }
 
     // ---- after every message --------------------------------------------------------------
@@ -412,7 +413,7 @@ impl Reader {
             fx.retain(|e| match e {
                 ReaderEffect::Speak(s) => Some(s.utterance.id) == pass,
                 ReaderEffect::PreviewVoice { intent, .. } => Some(intent.utterance.id) == pass,
-                ReaderEffect::SayAllChunk { .. } => false,
+                ReaderEffect::SayAllChunk { .. } | ReaderEffect::Braille(_) => false,
                 ReaderEffect::Cue(_)
                 | ReaderEffect::Fetch { .. }
                 | ReaderEffect::Demand { .. }

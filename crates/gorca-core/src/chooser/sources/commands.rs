@@ -53,6 +53,14 @@ fn chord_label(ck: ChordKey, presses: u8) -> String {
             || gorca_i18n::msg!(KeyUnknown, code = i64::from(code)),
             |sym| spoken_key_name(sym, sym),
         ),
+        KeyRef::Brl(key) => {
+            let mut text = key.chord();
+            if presses > 1 {
+                text.push(' ');
+                text.push_str(gorca_i18n::t(M::KeyAgain));
+            }
+            return text;
+        }
     };
     parts.push(key);
     let mut text = parts.join(" ");
@@ -84,7 +92,11 @@ impl CommandListSource {
         let (mode, ctx) = context_of(base);
         let mut chords: HashMap<CmdId, (u8, ChordKey, String)> = HashMap::new();
         if let Some(km) = keymap {
-            for (ck, presses, bound) in km.active_chords(mode) {
+            let chords_iter = km
+                .active_chords(mode)
+                .into_iter()
+                .chain(km.active_braille_chords(mode));
+            for (ck, presses, bound) in chords_iter {
                 let label = chord_label(ck, presses);
                 let candidate = (presses, ck, label);
                 match chords.get(&bound.cmd) {

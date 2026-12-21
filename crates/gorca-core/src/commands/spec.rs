@@ -349,7 +349,15 @@ mod tests {
         assert!(impl_names.contains(&"browse.copy_as_text"));
         assert!(impl_names.contains(&"info.clipboard"));
         assert!(impl_names.contains(&"speech.copy_last"));
-        assert_eq!(impl_names.len(), 277 + usize::from(cfg!(debug_assertions)));
+        // ADR-0009 M10: the seven braille commands.
+        assert!(impl_names.contains(&"braille.pan_left"));
+        assert!(impl_names.contains(&"braille.pan_right"));
+        assert!(impl_names.contains(&"braille.pan_left_half"));
+        assert!(impl_names.contains(&"braille.pan_right_half"));
+        assert!(impl_names.contains(&"braille.pan_left_cell"));
+        assert!(impl_names.contains(&"braille.pan_right_cell"));
+        assert!(impl_names.contains(&"braille.refresh"));
+        assert_eq!(impl_names.len(), 284 + usize::from(cfg!(debug_assertions)));
     }
 
     #[test]

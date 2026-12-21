@@ -121,6 +121,13 @@ fn table_kind(ctx: ContextName) -> TableKind {
 }
 
 pub(super) fn chord_key(spec: &ChordSpec, resolver: &dyn KeyResolver) -> Option<ChordKey> {
+    if spec.braille {
+        let key = spec.key.parse::<gorca_braille::BrailleKey>().ok()?;
+        return Some(ChordKey {
+            mods: Modifiers::BRAILLE,
+            key: KeyRef::Brl(key),
+        });
+    }
     let key = resolver.resolve(&spec.key)?;
     let mut mods = Modifiers::empty();
     if spec.gorca {
@@ -151,6 +158,38 @@ fn bound_of(cmd: CoreCmd) -> Bound {
         bypass: s.bypass,
         interrupts: s.interrupts,
     }
+}
+
+/// A command name that does not resolve to a usable binding in `ctx`.
+enum BindingError {
+    Unknown { suggestion: Option<String> },
+    WrongContext,
+}
+
+/// Resolve a command name to its bound entry (shared by every keymap layer).
+fn lookup_binding(
+    name: &str,
+    ctx: ContextName,
+    table: &CommandTable,
+    ext: Option<&ExtCommands>,
+) -> Result<Bound, BindingError> {
+    let resolved = match table.by_name(name) {
+        Some(cmd) => Some((cmd.spec().contexts, bound_of(cmd))),
+        None => ext
+            .and_then(|e| e.by_name(name))
+            .map(|(id, s)| (s.contexts, ext_bound(id, s))),
+    };
+    let Some((contexts, bound)) = resolved else {
+        let mut candidates: Vec<&str> = table.names().collect();
+        candidates.extend(ext.into_iter().flat_map(ExtCommands::names));
+        return Err(BindingError::Unknown {
+            suggestion: did_you_mean(name, candidates),
+        });
+    };
+    if !contexts.allows(ctx) {
+        return Err(BindingError::WrongContext);
+    }
+    Ok(bound)
 }
 
 fn ext_bound(id: CmdId, s: &ExtCmdSpec) -> Bound {
@@ -237,27 +276,20 @@ pub fn compile_with(
             };
             let bound = match binding {
                 None => None,
-                Some(name) => {
-                    let resolved = match table.by_name(name) {
-                        Some(cmd) => Some((cmd.spec().contexts, bound_of(cmd))),
-                        None => ext
-                            .and_then(|e| e.by_name(name))
-                            .map(|(id, s)| (s.contexts, ext_bound(id, s))),
-                    };
-                    let Some((contexts, bound)) = resolved else {
-                        let mut candidates: Vec<&str> = table.names().collect();
-                        candidates.extend(ext.into_iter().flat_map(ExtCommands::names));
+                Some(name) => match lookup_binding(name, *ctx, table, ext) {
+                    Ok(bound) => Some(bound),
+                    Err(BindingError::Unknown { suggestion }) => {
                         diags.push(Diag::error(
                             path,
                             None,
                             DiagMsg::UnknownCommand {
                                 command: name.clone(),
-                                suggestion: did_you_mean(name, candidates),
+                                suggestion,
                             },
                         ));
                         continue;
-                    };
-                    if !contexts.allows(*ctx) {
+                    }
+                    Err(BindingError::WrongContext) => {
                         diags.push(Diag::error(
                             path,
                             None,
@@ -268,8 +300,7 @@ pub fn compile_with(
                         ));
                         continue;
                     }
-                    Some(bound)
-                }
+                },
             };
             if let Some(b) = &bound {
                 mentioned.reserve_presses(spec, b.max_press, resolver);
@@ -277,10 +308,111 @@ pub fn compile_with(
             km.insert(table_kind(*ctx), key, spec.presses, bound);
         }
     }
+    // Braille general layers for `lookup_braille`: user file and shipped presets separately,
+    // so the cross-layer precedence of ADR-0009 §10.3 is preserved. Validation already happened
+    // in the merged pass above.
+    for (user, contexts) in [
+        (true, &loaded.keymap.user_contexts),
+        (false, &loaded.keymap.preset_contexts),
+    ] {
+        for (ctx, chords) in contexts {
+            for (spec, binding) in chords {
+                if !spec.braille {
+                    continue;
+                }
+                let Some(key) = chord_key(spec, resolver) else {
+                    continue;
+                };
+                let bound = match binding {
+                    None => None,
+                    Some(name) => match lookup_binding(name, *ctx, table, ext) {
+                        Ok(b) => Some(b),
+                        Err(_) => continue,
+                    },
+                };
+                if user {
+                    km.insert_braille_user(table_kind(*ctx), key, spec.presses, bound);
+                } else {
+                    km.insert_braille_preset(table_kind(*ctx), key, spec.presses, bound);
+                }
+            }
+        }
+    }
+    // Per-display-driver braille tables (`[keymap."brl:<driver>".<context>]`, ADR-0009 §10.3).
+    for (driver, contexts) in &loaded.keymap.drivers {
+        for (ctx, chords) in contexts {
+            let ctx_path = format!("brl:{driver}.{}", ctx.name());
+            for (spec, binding) in chords {
+                let path = format!("keymap.{ctx_path}.\"{spec}\"");
+                if !spec.braille {
+                    diags.push(Diag::error(
+                        path,
+                        None,
+                        DiagMsg::BadChord {
+                            chord: spec.to_string(),
+                            reason: "a braille driver table accepts only brl+ chords",
+                        },
+                    ));
+                    continue;
+                }
+                let Some(key) = chord_key(spec, resolver) else {
+                    diags.push(Diag::error(
+                        path,
+                        None,
+                        DiagMsg::BadChord {
+                            chord: spec.to_string(),
+                            reason: "unknown braille key name",
+                        },
+                    ));
+                    continue;
+                };
+                let bound = match binding {
+                    None => None,
+                    Some(name) => match lookup_binding(name, *ctx, table, ext) {
+                        Ok(bound) => Some(bound),
+                        Err(BindingError::Unknown { suggestion }) => {
+                            diags.push(Diag::error(
+                                path,
+                                None,
+                                DiagMsg::UnknownCommand {
+                                    command: name.clone(),
+                                    suggestion,
+                                },
+                            ));
+                            continue;
+                        }
+                        Err(BindingError::WrongContext) => {
+                            diags.push(Diag::error(
+                                path,
+                                None,
+                                DiagMsg::WrongContext {
+                                    command: name.clone(),
+                                    context: ctx.name(),
+                                },
+                            ));
+                            continue;
+                        }
+                    },
+                };
+                km.insert_driver(driver, table_kind(*ctx), key, spec.presses, bound);
+            }
+        }
+    }
     // Extension default chords (ADR-0001 section 10): never over a chord the preset or the user
     // mentioned, tombstones included.
     if let Some(ext) = ext {
         for (ctx, chord, id, spec) in ext.default_bindings() {
+            if chord.braille {
+                diags.push(Diag::error(
+                    format!("extension `{}` default chord `{chord}`", spec.ext),
+                    None,
+                    DiagMsg::BadChord {
+                        chord: chord.to_string(),
+                        reason: "braille chords are core and user bindings only",
+                    },
+                ));
+                continue;
+            }
             if !mentioned.insert(chord, resolver) {
                 // Taken by the preset, the user (a tombstone counts) or an earlier extension.
                 tracing::warn!(
@@ -481,7 +613,7 @@ pub(super) fn bound_keys(
         .filter(|(ck, _, b)| !ck.mods.contains(Modifiers::GORCA) && keep(b))
         .filter_map(|(ck, _, _)| match ck.key {
             KeyRef::Code(c) => Some((c, ck.mods.without_locks().contains(Modifiers::SHIFT))),
-            KeyRef::Sym(_) => None,
+            KeyRef::Sym(_) | KeyRef::Brl(_) => None,
         })
         .collect()
 }
@@ -506,6 +638,7 @@ pub(super) fn entry_grabs(
     let (code, code_sym, sym_direct) = match ck.key {
         KeyRef::Code(code) => (Some(code), keysym_of_code(code), None),
         KeyRef::Sym(s) => (None, None, Some(s)),
+        KeyRef::Brl(_) => return out,
     };
     if let Some(s) = sym_direct {
         for keysym in std::iter::once(s).chain(table.case_partner(s)) {
@@ -1771,7 +1904,7 @@ mod tests {
                 .find(|(ck, p, b)| ck.mods == Modifiers::GORCA && *p == 1 && b.cmd == cmd.id())
                 .and_then(|(ck, p, b)| match ck.key {
                     KeyRef::Code(code) => Some((code, p, b)),
-                    KeyRef::Sym(_) => None,
+                    KeyRef::Sym(_) | KeyRef::Brl(_) => None,
                 })?;
             let (plain, exact) = chord_grabs(&c.keymap, ModeKind::Focus, &KeysymTable::us());
             let keys = crate::mode::ModeKeys {
@@ -2514,5 +2647,106 @@ mod sm7_tests {
                 }
             }
         }
+    }
+
+    fn brl_key(name: &str) -> ChordKey {
+        ChordKey {
+            mods: Modifiers::BRAILLE,
+            key: KeyRef::Brl(name.parse().expect("braille key")),
+        }
+    }
+
+    #[test]
+    fn braille_preset_compiles_without_diagnostics_and_never_grabbed() {
+        for text in ["", "[keyboard]\npreset=\"orca\"\n"] {
+            let c = compiled(text);
+            assert!(c.diags.is_empty(), "{text:?}: {:?}", c.diags);
+            let pan = brl_key("pan_left");
+            let b = c
+                .keymap
+                .lookup_braille(ModeKind::Focus, pan, 1, None)
+                .expect("braille.pan_left bound");
+            assert_eq!(b.cmd, CoreCmd::BraillePanLeft.id());
+            assert!(!b.interrupts);
+            assert!(b.bypass.contains(gorca_input_api::Bypass::CHOOSER));
+            // Browse binds line_down to the browse cursor command.
+            let line_down = brl_key("line_down");
+            assert_eq!(
+                c.keymap
+                    .lookup_braille(ModeKind::Browse, line_down, 1, None)
+                    .map(|b| b.cmd),
+                Some(CoreCmd::BrowseCursorNextLine.id())
+            );
+            // Chooser is modal: the braille preset binds chooser.next there.
+            assert_eq!(
+                c.keymap
+                    .lookup_braille(ModeKind::Chooser, line_down, 1, None)
+                    .map(|b| b.cmd),
+                Some(CoreCmd::ChooserNext.id())
+            );
+            assert_eq!(
+                c.keymap
+                    .lookup_braille_bypass(ModeKind::Chooser, pan, 1, None)
+                    .map(|b| b.cmd),
+                Some(CoreCmd::BraillePanLeft.id())
+            );
+            // K-12: no braille chord appears in any grab set.
+            let table = KeysymTable::us();
+            for mode in [ModeKind::Focus, ModeKind::Browse, ModeKind::Review] {
+                let (plain, exact) = chord_grabs(&c.keymap, mode, &table);
+                assert!(
+                    plain.is_empty()
+                        || plain
+                            .iter()
+                            .all(|ch| !ch.modifiers.contains(Modifiers::BRAILLE)),
+                    "{text:?} {mode:?}"
+                );
+                assert!(
+                    exact
+                        .iter()
+                        .all(|ch| !ch.modifiers.contains(Modifiers::BRAILLE))
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn braille_driver_layer_precedence_tombstones_and_extension_refusal() {
+        let text = "[keymap.\"brl:vr\".global]\n\"brl+top\" = \"review.bottom\"\n\
+                    [keymap.global]\n\"brl+pan_left\" = \"none\"\n\
+                    \"brl+line_up\" = \"review.prev_line\"\n";
+        let c = compiled(text);
+        assert!(c.diags.is_empty(), "{:?}", c.diags);
+        let top = brl_key("top");
+        assert_eq!(
+            c.keymap
+                .lookup_braille(ModeKind::Focus, top, 1, Some("vr"))
+                .map(|b| b.cmd),
+            Some(CoreCmd::ReviewBottom.id())
+        );
+        assert_eq!(
+            c.keymap
+                .lookup_braille(ModeKind::Focus, top, 1, Some("bm"))
+                .map(|b| b.cmd),
+            Some(CoreCmd::ReviewTop.id())
+        );
+        // A user general binding beats a preset browse binding (ADR-0009 §10.3 order).
+        let line_up = brl_key("line_up");
+        assert_eq!(
+            c.keymap
+                .lookup_braille(ModeKind::Browse, line_up, 1, None)
+                .map(|b| b.cmd),
+            Some(CoreCmd::ReviewPrevLine.id())
+        );
+        // A user tombstone stops fall-through to the preset for the general layer.
+        let pan = brl_key("pan_left");
+        assert!(
+            c.keymap
+                .lookup_braille(ModeKind::Focus, pan, 1, None)
+                .is_none()
+        );
+        let bad = compiled("[keymap.\"brl:vr\".global]\n\"brl+pan_left\" = \"no.such\"\n");
+        assert_eq!(bad.diags.len(), 1, "{:?}", bad.diags);
+        assert!(matches!(bad.diags[0].msg, DiagMsg::UnknownCommand { .. }));
     }
 }

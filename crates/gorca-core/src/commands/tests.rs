@@ -164,6 +164,7 @@ fn spoken(fx: &ReaderEffects) -> Vec<String> {
             | ReaderEffect::Web(_)
             | ReaderEffect::Desktop(_)
             | ReaderEffect::Clipboard(_)
+            | ReaderEffect::Braille(_)
             | ReaderEffect::TextFetch { .. }
             | ReaderEffect::SayAllChunk { .. } => None,
         })
@@ -195,6 +196,7 @@ fn ctls(fx: &ReaderEffects) -> Vec<SpeechCtl> {
             | ReaderEffect::Web(_)
             | ReaderEffect::Desktop(_)
             | ReaderEffect::Clipboard(_)
+            | ReaderEffect::Braille(_)
             | ReaderEffect::TextFetch { .. }
             | ReaderEffect::SayAllChunk { .. } => None,
         })
@@ -242,6 +244,13 @@ fn every_implemented_command_does_something() {
                 | CoreCmd::SpeechPauseToggle
                 | CoreCmd::SettingsReload
                 | CoreCmd::SessionSafeModeOff
+                | CoreCmd::BraillePanLeft
+                | CoreCmd::BraillePanRight
+                | CoreCmd::BraillePanLeftHalf
+                | CoreCmd::BraillePanRightHalf
+                | CoreCmd::BraillePanLeftCell
+                | CoreCmd::BraillePanRightCell
+                | CoreCmd::BrailleRefresh
         );
         // S-1 declares the chooser/prompt and history-list commands; S-2 gives them handlers.
         let s2_pending = matches!(

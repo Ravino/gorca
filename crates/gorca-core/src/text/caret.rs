@@ -520,6 +520,26 @@ impl std::fmt::Debug for Tracked {
 }
 
 impl Tracked {
+    /// The first non-empty selection range in scalar offsets, if any.
+    pub(crate) fn selection(&self) -> Option<(u32, u32)> {
+        self.sel
+            .first()
+            .and_then(|(r, _)| (r.end > r.start).then_some((r.start, r.end)))
+    }
+
+    /// The incoming caret offset held for speech key correlation, if any (braille reads it to
+    /// render the newest visual state early without changing speech state).
+    pub(crate) fn held_offset(&self) -> Option<u32> {
+        self.held.map(|h| h.off)
+    }
+
+    /// Optimistically move the caret after a braille routing hit and collapse the selection.
+    pub(crate) fn route_caret(&mut self, offset: u32) {
+        self.caret = Some(offset);
+        self.word_from = None;
+        self.sel.clear();
+    }
+
     pub fn new(node: NodeKey, kind: Kind) -> Self {
         Self {
             node,

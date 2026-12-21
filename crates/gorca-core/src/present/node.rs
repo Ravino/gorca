@@ -59,6 +59,8 @@ pub(crate) struct Built {
     pub utterance: gorca_model::Utterance,
     /// The application policy says nothing for this node.
     pub silent: bool,
+    /// The redacted IR the utterance was rendered from (the braille input).
+    pub(crate) ir: gorca_present::Redacted,
 }
 
 /// What the application policy did to a focus utterance.
@@ -203,18 +205,17 @@ impl Reader {
         }
     }
 
-    /// The focus utterance of `snap` in `ctx`: the extension's words if its application has any,
-    /// else `compose` over the fused entry; then the edits; then `render`. `snap` has its entry
-    /// attached ([`Self::with_fused_entry`]). `policy` asks the application policy (only the
-    /// first presentation of a focus does).
-    pub(crate) fn build_focus(
+    /// The focus PresIr of `snap` in `ctx` and whether the application policy silences it: the
+    /// extension's words if its application has any, else `compose` over the fused entry; then
+    /// the edits; then the position. Shared by the speech utterance and immediate braille so both
+    /// render the same IR fields.
+    pub(crate) fn compose_focus_ir(
         &self,
         ctx: PresentContext,
         snap: &NodeSnapshot,
-        id: UttId,
         epoch: Epoch,
         policy: bool,
-    ) -> Built {
+    ) -> (PresIr, bool) {
         let may_refine = !matches!(snap.fresh(), Freshness::Fresh { .. });
         let mut ir: PresIr = if let Some(segs) = self.presenters.ext_segments(
             ctx,
@@ -269,14 +270,48 @@ impl Reader {
             ir.fields.push(f);
         }
         ir.may_refine = may_refine;
+        (ir, silent)
+    }
+
+    /// The focus utterance of `snap` in `ctx`: the extension's words if its application has any,
+    /// else `compose` over the fused entry; then the edits; then `render`. `snap` has its entry
+    /// attached ([`Self::with_fused_entry`]). `policy` asks the application policy (only the
+    /// first presentation of a focus does).
+    pub(crate) fn build_focus(
+        &self,
+        ctx: PresentContext,
+        snap: &NodeSnapshot,
+        id: UttId,
+        epoch: Epoch,
+        policy: bool,
+    ) -> Built {
+        let (ir, silent) = self.compose_focus_ir(ctx, snap, epoch, policy);
+        self.finish_focus(&ir, silent, id, epoch)
+    }
+
+    /// Finish a focus presentation from an already composed IR (the cached immediate-braille IR
+    /// reused at settle so extension `present` and policy hooks run once per focus).
+    pub(crate) fn build_focus_from_ir(
+        &self,
+        ir: &PresIr,
+        silent: bool,
+        id: UttId,
+        epoch: Epoch,
+    ) -> Built {
+        self.finish_focus(ir, silent, id, epoch)
+    }
+
+    fn finish_focus(&self, ir: &PresIr, silent: bool, id: UttId, epoch: Epoch) -> Built {
         // `explain` lists the origins of what is spoken: the IR after the extension and policy.
+        let redacted = ir.redacted();
         *self
             .last_ir
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some((id, ir.redacted()));
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some((id, redacted.clone()));
         Built {
-            utterance: self.utterance_of(&ir, id, epoch, Prio::Interrupt, None),
+            utterance: self.utterance_of(ir, id, epoch, Prio::Interrupt, None),
             silent,
+            ir: redacted,
         }
     }
 
@@ -345,21 +380,23 @@ impl Reader {
         }
     }
 
-    /// What a notice says (`Reason::Notice`, M22b4): the role word, the name, the description and
-    /// the static text inside. `None` when it has nothing to say beyond its role word.
-    pub(crate) fn notice_words(
+    /// The redacted PresIr of a notice (braille input, same words as speech).
+    pub(crate) fn notice_ir(
         &self,
         snap: &NodeSnapshot,
         lines: &[Arc<str>],
-    ) -> Option<SmallVec<[Segment; 6]>> {
+    ) -> Option<gorca_present::PresIr> {
         let entry = self.fused_entry(snap);
         let cctx = self.compose_ctx(snap.key(), false, false);
         let ir = gorca_present::compose_notice(&entry, snap.key(), cctx, lines);
-        gorca_present::notice_has_words(&ir).then(|| self.segments_of(&ir))
+        gorca_present::notice_has_words(&ir).then_some(ir)
     }
 
     /// The speech segments `render` makes of `ir`.
-    fn segments_of<A: smallvec::Array<Item = Segment>>(&self, ir: &PresIr) -> SmallVec<A> {
+    pub(crate) fn segments_of<A: smallvec::Array<Item = Segment>>(
+        &self,
+        ir: &PresIr,
+    ) -> SmallVec<A> {
         render(ir, self.render_opts())
             .iter()
             .map(|t| Segment::new(Arc::from(t.text.as_str()), t.kind).with_lang(t.lang.as_deref()))
@@ -395,13 +432,18 @@ impl Reader {
             return;
         }
         u.survives_focus_change = !interrupt;
+        let redacted = ir.redacted();
         *self
             .last_ir
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some((id, ir.redacted()));
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some((id, redacted.clone()));
         fx.push(crate::reader::ReaderEffect::Speak(
             crate::present::SpeechIntent { utterance: u },
         ));
+        if !interrupt {
+            let withheld = redacted.ir().flags.contains(gorca_present::IrFlags::SECRET);
+            self.braille_notice_ir(&redacted, ir.node, withheld, fx);
+        }
     }
 
     /// Render `ir` into the utterance the speech lane takes.
@@ -452,16 +494,15 @@ impl Reader {
         Arc::new(c)
     }
 
-    /// The change utterance of the focused node: what differs between the entry that was spoken
-    /// and the one now. `None` when nothing speakable changed.
-    pub(crate) fn build_change(
+    /// Like [`Self::build_change`], also returning the redacted IR for braille.
+    pub(crate) fn build_change_ir(
         &self,
         old: &NodeSnapshot,
         new: &NodeSnapshot,
         ctx: PresentContext,
         epoch: Epoch,
         refines: Option<UttId>,
-    ) -> Option<gorca_model::Utterance> {
+    ) -> Option<(gorca_model::Utterance, gorca_present::Redacted)> {
         let skip = super::flow::skip_selected(ctx);
         let cctx = self.compose_ctx(new.key(), false, skip);
         let ir = compose_change(
@@ -473,8 +514,12 @@ impl Reader {
         if ir.fields.is_empty() {
             return None;
         }
+        let redacted = ir.redacted();
         // The caller numbers the utterance when it speaks it.
-        Some(self.utterance_of(&ir, UttId(0), epoch, Prio::Message, refines))
+        Some((
+            self.utterance_of(&ir, UttId(0), epoch, Prio::Message, refines),
+            redacted,
+        ))
     }
 }
 

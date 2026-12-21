@@ -12,6 +12,7 @@
 //!
 //! Everything here is pure and synchronous (no runtime).
 
+pub mod braille;
 pub mod browse;
 pub mod change;
 pub mod compose;
@@ -27,6 +28,7 @@ pub mod roles;
 mod web;
 pub mod zone;
 
+pub use braille::{BrailleRenderCtx, BrailleRendered, hidden_marker, render_braille};
 pub use change::{changed_groups, compose_change};
 pub use compose::{
     ComposeCtx, ComposeError, LABEL_CAP, ReportFlags, compose, is_secret_entry, is_secret_role,

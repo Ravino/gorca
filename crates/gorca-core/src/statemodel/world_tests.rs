@@ -515,7 +515,8 @@ impl Sim {
             | ReaderEffect::Daemon(_)
             | ReaderEffect::Web(_)
             | ReaderEffect::Desktop(_)
-            | ReaderEffect::Clipboard(_) => vec![],
+            | ReaderEffect::Clipboard(_)
+            | ReaderEffect::Braille(_) => vec![],
         }
     }
 

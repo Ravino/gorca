@@ -330,6 +330,13 @@ pub enum CoreCmd {
     ReviewNextSurface,
     ReviewPrevSurface,
     InfoCaretWhere,
+    BraillePanLeft,
+    BraillePanRight,
+    BraillePanLeftHalf,
+    BraillePanRightHalf,
+    BraillePanLeftCell,
+    BraillePanRightCell,
+    BrailleRefresh,
 }
 
 /// Pattern matching every command that is declared but not implemented yet.
@@ -378,7 +385,7 @@ macro_rules! planned_cmds {
 pub(crate) use planned_cmds;
 
 /// Number of commands.
-pub const COUNT: usize = 316;
+pub const COUNT: usize = 323;
 
 impl CoreCmd {
     /// Every command, in discriminant order.
@@ -699,6 +706,13 @@ impl CoreCmd {
         CoreCmd::ReviewNextSurface,
         CoreCmd::ReviewPrevSurface,
         CoreCmd::InfoCaretWhere,
+        CoreCmd::BraillePanLeft,
+        CoreCmd::BraillePanRight,
+        CoreCmd::BraillePanLeftHalf,
+        CoreCmd::BraillePanRightHalf,
+        CoreCmd::BraillePanLeftCell,
+        CoreCmd::BraillePanRightCell,
+        CoreCmd::BrailleRefresh,
     ];
 }
 
@@ -4498,6 +4512,90 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
         interrupts: true,
         bypass: Bypass::empty(),
         help: M::CmdInfoCaretWhere,
+        gate: None,
+        hatch: false,
+    },
+    CmdSpec {
+        cmd: CoreCmd::BraillePanLeft,
+        name: "braille.pan_left",
+        available: Availability::Implemented,
+        contexts: ContextMask::ANY,
+        max_press: 1,
+        interrupts: false,
+        bypass: Bypass::CHOOSER.union(Bypass::PROMPT),
+        help: M::CmdBraillePanLeft,
+        gate: None,
+        hatch: false,
+    },
+    CmdSpec {
+        cmd: CoreCmd::BraillePanRight,
+        name: "braille.pan_right",
+        available: Availability::Implemented,
+        contexts: ContextMask::ANY,
+        max_press: 1,
+        interrupts: false,
+        bypass: Bypass::CHOOSER.union(Bypass::PROMPT),
+        help: M::CmdBraillePanRight,
+        gate: None,
+        hatch: false,
+    },
+    CmdSpec {
+        cmd: CoreCmd::BraillePanLeftHalf,
+        name: "braille.pan_left_half",
+        available: Availability::Implemented,
+        contexts: ContextMask::ANY,
+        max_press: 1,
+        interrupts: false,
+        bypass: Bypass::CHOOSER.union(Bypass::PROMPT),
+        help: M::CmdBraillePanLeftHalf,
+        gate: None,
+        hatch: false,
+    },
+    CmdSpec {
+        cmd: CoreCmd::BraillePanRightHalf,
+        name: "braille.pan_right_half",
+        available: Availability::Implemented,
+        contexts: ContextMask::ANY,
+        max_press: 1,
+        interrupts: false,
+        bypass: Bypass::CHOOSER.union(Bypass::PROMPT),
+        help: M::CmdBraillePanRightHalf,
+        gate: None,
+        hatch: false,
+    },
+    CmdSpec {
+        cmd: CoreCmd::BraillePanLeftCell,
+        name: "braille.pan_left_cell",
+        available: Availability::Implemented,
+        contexts: ContextMask::ANY,
+        max_press: 1,
+        interrupts: false,
+        bypass: Bypass::CHOOSER.union(Bypass::PROMPT),
+        help: M::CmdBraillePanLeftCell,
+        gate: None,
+        hatch: false,
+    },
+    CmdSpec {
+        cmd: CoreCmd::BraillePanRightCell,
+        name: "braille.pan_right_cell",
+        available: Availability::Implemented,
+        contexts: ContextMask::ANY,
+        max_press: 1,
+        interrupts: false,
+        bypass: Bypass::CHOOSER.union(Bypass::PROMPT),
+        help: M::CmdBraillePanRightCell,
+        gate: None,
+        hatch: false,
+    },
+    CmdSpec {
+        cmd: CoreCmd::BrailleRefresh,
+        name: "braille.refresh",
+        available: Availability::Implemented,
+        contexts: ContextMask::ANY,
+        max_press: 1,
+        interrupts: false,
+        bypass: Bypass::CHOOSER.union(Bypass::PROMPT),
+        help: M::CmdBrailleRefresh,
         gate: None,
         hatch: false,
     },

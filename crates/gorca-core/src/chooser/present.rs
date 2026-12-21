@@ -9,7 +9,6 @@ use std::sync::Arc;
 
 use gorca_i18n::MsgId as M;
 use gorca_model::{AppId, ConnectorId, Epoch, LocalId, NodeKey, Prio, Segment, UttId, Utterance};
-use gorca_output_api::BrailleRegion;
 use gorca_present::ir::FieldFlags;
 use gorca_present::{
     Arg, Content, Field, FieldKind, IrFlags, LangTags, Origin, PresIr, Reason, RenderOpts, Token,
@@ -218,17 +217,6 @@ impl ListPresentation {
         }
     }
 
-    /// The braille regions from the same rendered tokens (IH-5).
-    pub fn braille_regions(&self) -> Vec<BrailleRegion> {
-        self.tokens
-            .iter()
-            .map(|t| BrailleRegion {
-                text: Arc::from(t.text.as_str()),
-                cursor: None,
-            })
-            .collect()
-    }
-
     /// The concatenated text of the tokens (diagnostics and tests).
     pub fn text(&self) -> String {
         self.tokens
@@ -258,29 +246,10 @@ impl ListPresentation {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Mutex;
-
     use super::*;
     use crate::chooser::types::{ItemKey, ItemState};
-    use gorca_output_api::{BrailleBackend, BrailleCaps, BrailleError};
-
-    struct VirtualBraille {
-        shown: Mutex<Vec<(Vec<BrailleRegion>, Epoch)>>,
-    }
-
-    impl BrailleBackend for VirtualBraille {
-        fn caps(&self) -> BrailleCaps {
-            BrailleCaps { cells: 40 }
-        }
-
-        fn show(&self, regions: &[BrailleRegion], epoch: Epoch) -> Result<(), BrailleError> {
-            self.shown
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .push((regions.to_vec(), epoch));
-            Ok(())
-        }
-    }
+    use gorca_braille::{BrailleVerbosity, StyleHint};
+    use gorca_present::{BrailleRenderCtx, render_braille};
 
     fn item() -> ChooserItem {
         let state = ItemState {
@@ -293,6 +262,24 @@ mod tests {
             .with_lang("en")
             .with_level(2)
             .with_state(state)
+    }
+
+    fn render_chooser(
+        p: &ListPresentation,
+        lang: gorca_i18n::Lang,
+    ) -> gorca_present::BrailleRendered {
+        let red = p.ir.redacted();
+        render_braille(
+            &red,
+            &BrailleRenderCtx {
+                ui_lang: lang.code(),
+                verbosity: BrailleVerbosity::Full,
+                node: p.ir.node,
+                style: StyleHint::Auto,
+                caret: None,
+                selection: None,
+            },
+        )
     }
 
     #[test]
@@ -329,23 +316,14 @@ mod tests {
             false,
         );
         let u = p.utterance(UttId(9), Epoch(3));
-        let regions = p.braille_regions();
-        let backend = VirtualBraille {
-            shown: Mutex::new(Vec::new()),
-        };
-        assert!(backend.show(&regions, Epoch(3)).is_ok());
-        let shown = backend
-            .shown
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone();
-        assert_eq!(shown.len(), 1);
-        let (shown_regions, shown_epoch) = &shown[0];
-        assert_eq!(*shown_epoch, Epoch(3));
+        let rendered = render_chooser(&p, gorca_i18n::Lang::En);
+        assert!(!rendered.withheld);
+        assert!(rendered.cursor.is_none());
+        assert!(rendered.selection.is_none());
         let speech: Vec<&str> = u.segments.iter().map(|s| s.text.as_ref()).collect();
-        let braille: Vec<&str> = shown_regions.iter().map(|r| r.text.as_ref()).collect();
+        let braille: Vec<&str> = rendered.regions.iter().map(|r| r.text.as_ref()).collect();
         assert_eq!(speech, braille);
-        assert_eq!(shown_regions, &regions);
+        assert!(rendered.regions.iter().all(|r| r.route.is_empty()));
     }
 
     #[test]
@@ -366,5 +344,13 @@ mod tests {
         assert!(p.ir.flags.contains(IrFlags::SECRET));
         let red = p.ir.redacted();
         assert!(red.of_kind(FieldKind::NAME).all(Field::is_secret));
+        let rendered = render_chooser(&p, gorca_i18n::Lang::En);
+        assert!(rendered.withheld);
+        assert_eq!(rendered.regions.len(), 1);
+        assert_eq!(
+            rendered.regions[0].text.as_ref(),
+            gorca_i18n::t_in(gorca_i18n::Lang::En, M::BrailleHidden)
+        );
+        assert!(rendered.regions.iter().all(|r| r.route.is_empty()));
     }
 }

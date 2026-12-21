@@ -47,6 +47,8 @@ const TEXT_IO_QUEUE: usize = 64;
 /// Asynchronous chooser page answers (one in flight per open chooser, a few for stale ones).
 const CHOOSER_QUEUE: usize = 16;
 const FIND_QUEUE: usize = 8;
+/// Braille state/notice channel bound (ADR-0009 §6.1).
+pub const BRAILLE_QUEUE: usize = 64;
 /// At most this many messages per [`Reader::drain`] call, so one call stays bounded.
 const MAX_BATCH: usize = 256;
 /// A second focus event for the node that just got focus, within this window, is the same
@@ -178,6 +180,26 @@ pub enum BackgroundMsg {
     Clipboard(crate::clipboard::ClipboardMsg),
 }
 
+/// A braille output effect produced by the Reader (ADR-0009 §6.1).
+#[derive(Clone, Debug)]
+pub enum BrailleEffect {
+    /// Latest presentation wins; never blocks.
+    Show(std::sync::Arc<gorca_braille::BraillePresentation>),
+    /// Latest configuration wins; never blocks.
+    Configure(std::sync::Arc<gorca_braille::BrailleConfig>),
+    /// Pan or refresh; never blocks and never advances the epoch.
+    Ctl(gorca_braille::BrailleControl),
+}
+
+/// A braille service event delivered to the Reader (ADR-0009 §6.1).
+#[derive(Clone, Debug)]
+pub enum BrailleMsg {
+    /// Display link transition (Disabled/Waiting/Ready/Lost/Unavailable).
+    State(gorca_output_api::BrailleLink),
+    /// Display/service notice to speak when `report.braille` is on.
+    Notice(gorca_output_api::BrailleNotice),
+}
+
 #[derive(Debug)]
 pub enum ReaderMsg {
     Key(KeyIntent),
@@ -195,6 +217,8 @@ pub enum ReaderMsg {
     ChooserPage(crate::chooser::ChooserPageMsg),
     /// A background find answer (ADR-0034 §2.5).
     Find(crate::find::FindDone),
+    /// A braille service state or notice event (ADR-0009 §6.1).
+    Braille(BrailleMsg),
     Timer,
 }
 
@@ -289,6 +313,8 @@ pub enum ReaderEffect {
     Daemon(crate::commands::DaemonRequest),
     /// A clipboard write or read through the one queue (ADR-0021, ADR-0034 §2.6).
     Clipboard(crate::clipboard::ClipboardEffect),
+    /// A braille presentation, configuration or pan/refresh request (ADR-0009 §6.1).
+    Braille(BrailleEffect),
 }
 
 pub type ReaderEffects = SmallVec<[ReaderEffect; 4]>;
@@ -314,6 +340,8 @@ pub struct ReaderSenders {
     pub chooser: mpsc::Sender<crate::chooser::ChooserPageMsg>,
     /// Asynchronous find answers.
     pub find: mpsc::Sender<crate::find::FindDone>,
+    /// Braille service states and notices (bounded, checked after key/control).
+    pub braille: mpsc::Sender<BrailleMsg>,
 }
 
 #[derive(Debug)]
@@ -329,6 +357,7 @@ pub struct ReaderInbox {
     text_io: mpsc::Receiver<TextMsg>,
     chooser: mpsc::Receiver<crate::chooser::ChooserPageMsg>,
     find: mpsc::Receiver<crate::find::FindDone>,
+    braille: mpsc::Receiver<BrailleMsg>,
 }
 
 pub fn reader_channels() -> (ReaderSenders, ReaderInbox) {
@@ -343,6 +372,7 @@ pub fn reader_channels() -> (ReaderSenders, ReaderInbox) {
     let (text_io_tx, text_io) = mpsc::channel(TEXT_IO_QUEUE);
     let (chooser_tx, chooser) = mpsc::channel(CHOOSER_QUEUE);
     let (find_tx, find) = mpsc::channel(FIND_QUEUE);
+    let (braille_tx, braille) = mpsc::channel(BRAILLE_QUEUE);
     (
         ReaderSenders {
             key: key_tx,
@@ -356,6 +386,7 @@ pub fn reader_channels() -> (ReaderSenders, ReaderInbox) {
             text_io: text_io_tx,
             chooser: chooser_tx,
             find: find_tx,
+            braille: braille_tx,
         },
         ReaderInbox {
             key,
@@ -369,6 +400,7 @@ pub fn reader_channels() -> (ReaderSenders, ReaderInbox) {
             text_io,
             chooser,
             find,
+            braille,
         },
     )
 }
@@ -381,6 +413,7 @@ impl ReaderInbox {
             biased;
             Some(k) = self.key.recv() => Some(ReaderMsg::Key(k)),
             Some(c) = self.control.recv() => Some(ReaderMsg::Control(c)),
+            Some(b) = self.braille.recv() => Some(ReaderMsg::Braille(b)),
             Some(p) = self.chooser.recv() => Some(ReaderMsg::ChooserPage(p)),
             Some(d) = self.find.recv() => Some(ReaderMsg::Find(d)),
             Some(f) = self.focus.recv() => Some(ReaderMsg::Focus(f)),
@@ -401,6 +434,9 @@ impl ReaderInbox {
         }
         if let Ok(c) = self.control.try_recv() {
             return Some(ReaderMsg::Control(c));
+        }
+        if let Ok(b) = self.braille.try_recv() {
+            return Some(ReaderMsg::Braille(b));
         }
         if let Ok(p) = self.chooser.try_recv() {
             return Some(ReaderMsg::ChooserPage(p));
@@ -557,6 +593,8 @@ pub struct Reader {
     pub(crate) batch_depth: u32,
     /// The clipboard queue and the native copy window (ADR-0021).
     pub(crate) clipboard: crate::clipboard::ClipboardState,
+    /// Reader-side braille state and presentations (ADR-0009 §6.1).
+    pub(crate) braille: crate::present::BrailleState,
 }
 
 /// Revalidation and correction counters (B-1 M-6).
@@ -655,6 +693,7 @@ impl Reader {
             last_find_query: None,
             batch_depth: 0,
             clipboard: crate::clipboard::ClipboardState::default(),
+            braille: crate::present::BrailleState::new(),
         }
     }
 
@@ -905,6 +944,7 @@ impl Reader {
             | ReaderMsg::Doc(_)
             | ReaderMsg::ChooserPage(_)
             | ReaderMsg::Find(_)
+            | ReaderMsg::Braille(_)
             | ReaderMsg::Timer => true,
         };
         self.now = now;
@@ -950,6 +990,7 @@ impl Reader {
             ReaderMsg::Doc(n) => self.on_doc(n, &mut fx),
             ReaderMsg::ChooserPage(p) => self.on_chooser_page(p, &mut fx),
             ReaderMsg::Find(d) => self.find_on_done(d, &mut fx),
+            ReaderMsg::Braille(m) => self.on_braille_msg(m, &mut fx),
             ReaderMsg::Timer => {
                 // N1: the timer may fire for another subsystem's deadline. What is not due yet
                 // is armed again, so no pending deadline is ever lost.
@@ -972,6 +1013,7 @@ impl Reader {
                 self.level_timer(&mut fx);
                 self.clipboard_timer(now, &mut fx);
                 self.input_profile_timer(&mut fx);
+                self.braille_timer(now, &mut fx);
             }
         }
         self.review_text_after(now, &mut fx);
@@ -1107,6 +1149,7 @@ mod tests {
                 | ReaderEffect::Web(_)
                 | ReaderEffect::Desktop(_)
                 | ReaderEffect::Clipboard(_)
+                | ReaderEffect::Braille(_)
                 | ReaderEffect::TextFetch { .. }
                 | ReaderEffect::SayAllChunk { .. } => None,
             })
@@ -2514,6 +2557,7 @@ mod tests {
                 ReaderMsg::Review(_) => "review",
                 ReaderMsg::Text(_) => "text",
                 ReaderMsg::Doc(_) => "doc",
+                ReaderMsg::Braille(_) => "braille",
                 ReaderMsg::Timer => "timer",
             })
             .collect();
@@ -2582,6 +2626,7 @@ mod tests {
                 ReaderEffect::Web(_) => "web",
                 ReaderEffect::Desktop(_) => "desktop",
                 ReaderEffect::Clipboard(_) => "clipboard",
+                ReaderEffect::Braille(_) => "braille",
                 ReaderEffect::Cue(_) => "cue",
                 ReaderEffect::TextFetch { .. } => "text-fetch",
                 ReaderEffect::SayAllChunk { .. } => "say-all-chunk",
@@ -2614,6 +2659,7 @@ mod tests {
                 | ReaderEffect::Web(_)
                 | ReaderEffect::Desktop(_)
                 | ReaderEffect::Clipboard(_)
+                | ReaderEffect::Braille(_)
                 | ReaderEffect::TextFetch { .. }
                 | ReaderEffect::SayAllChunk { .. } => None,
             })
@@ -3581,6 +3627,7 @@ mod tests {
                     | ReaderEffect::Web(_)
                     | ReaderEffect::Desktop(_)
                     | ReaderEffect::Clipboard(_)
+                    | ReaderEffect::Braille(_)
                     | ReaderEffect::TextFetch { .. }
                     | ReaderEffect::SayAllChunk { .. } => None,
                 })

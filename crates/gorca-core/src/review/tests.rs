@@ -4440,3 +4440,130 @@ fn terminal_scroll_up_then_plain_rows_do_not_become_secret() {
         "the fail-closed window persists after scrolling back"
     );
 }
+
+struct BrailleRecord {
+    link: gorca_output_api::BrailleLink,
+    shown: std::sync::Mutex<Vec<Arc<gorca_output_api::BraillePresentation>>>,
+}
+
+impl gorca_output_api::BrailleOut for BrailleRecord {
+    fn show(&self, presentation: Arc<gorca_output_api::BraillePresentation>) {
+        self.shown.lock().unwrap().push(presentation);
+    }
+    fn configure(&self, _config: Arc<gorca_output_api::BrailleConfig>) {}
+    fn control(&self, _cmd: gorca_output_api::BrailleControl) {}
+    fn link(&self) -> gorca_output_api::BrailleLink {
+        self.link.clone()
+    }
+}
+
+fn fixture_with_braille() -> (Fx, Arc<BrailleRecord>) {
+    let epoch = Arc::new(EpochCell::new());
+    let dir = Arc::new(MirrorDirectory::new());
+    let (writer, handle) = mirror();
+    dir.insert(app(), &handle);
+    let record = Arc::new(BrailleRecord {
+        link: gorca_output_api::BrailleLink::Ready(Arc::new(gorca_output_api::ReadyInfo::new(
+            40, 1, 8, "vr", "Virtual",
+        ))),
+        shown: std::sync::Mutex::new(Vec::new()),
+    });
+    let reader = Reader::new(Arc::clone(&epoch), dir, ModeKeys::default())
+        .with_term_provider(Arc::new(crate::terminal::tests::NativeTerm))
+        .with_braille_out(record.clone());
+    (
+        Fx {
+            reader,
+            writer,
+            epoch,
+            now: Instant::now(),
+        },
+        record,
+    )
+}
+
+fn braille_route(
+    f: &mut Fx,
+    present: gorca_output_api::PresentId,
+    hit: gorca_output_api::CellRoute,
+) -> ReaderEffects {
+    let epoch = f.epoch.advance();
+    f.reader.handle(
+        ReaderMsg::Key(KeyIntent {
+            event: KeyEvent {
+                keycode: 0,
+                keysym: 0,
+                unichar: 0,
+                modifiers: Modifiers::empty(),
+                pressed: true,
+            },
+            kind: PressKind::Press,
+            class: KeyClass::BrailleRoute(gorca_input_api::BrailleRouteEvent {
+                present,
+                hit,
+                at: f.now,
+            }),
+            repeat: 1,
+            chord: None,
+            epoch: Epoch(epoch.0),
+            at: f.now,
+        }),
+        f.now,
+    )
+}
+
+fn braille_shows(fx: &ReaderEffects) -> Vec<Arc<gorca_output_api::BraillePresentation>> {
+    fx.iter()
+        .filter_map(|e| match e {
+            ReaderEffect::Braille(crate::reader::BrailleEffect::Show(p)) => Some(Arc::clone(p)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn braille_route_on_a_displayed_review_line_switches_back_to_review() {
+    let (mut f, record) = fixture_with_braille();
+    f.load(dialog());
+    f.focus(4);
+    let fx = f.run(CoreCmd::ReviewNextLine);
+    let build = built_request(&fx).expect("build request");
+    let model = f.model(1);
+    let fx = f.review(ReviewMsg::Built {
+        build,
+        result: Ok(model),
+    });
+    let shows = braille_shows(&fx);
+    let last = shows.last().cloned().expect("review braille");
+    assert_eq!(last.kind, gorca_output_api::PresentKind::Review);
+    let span = &last.regions[0].route.spans()[0];
+    assert!(matches!(
+        span.dest,
+        gorca_braille::RouteDest::ReviewLine { .. }
+    ));
+    let _ = record;
+
+    let fx = f.run(CoreCmd::ReviewToggle);
+    assert!(matches!(f.reader.mode(), Mode::Focus), "{fx:?}");
+    let fx = braille_route(
+        &mut f,
+        last.id,
+        gorca_output_api::CellRoute::Review { line: 1, offset: 4 },
+    );
+    assert!(
+        matches!(f.reader.mode(), Mode::Review { .. }),
+        "route on review presentation switches back: {:?}",
+        f.reader.mode()
+    );
+    let shown = braille_shows(&fx);
+    assert!(!shown.is_empty(), "re-brailled after route: {fx:?}");
+    let fresh = shown.last().unwrap();
+    assert_eq!(fresh.kind, gorca_output_api::PresentKind::Review);
+    assert_ne!(fresh.id, last.id);
+    assert!(fresh.cursor.is_some());
+    assert!(matches!(
+        fresh.regions[0].route.spans()[0].dest,
+        gorca_braille::RouteDest::ReviewLine { line: 1 }
+    ));
+    assert_eq!(f.reader.braille.route_denied, 0);
+}

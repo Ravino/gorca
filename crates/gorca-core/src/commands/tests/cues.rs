@@ -52,6 +52,7 @@ fn cues(fx: &ReaderEffects) -> Vec<CueId> {
             | ReaderEffect::Web(_)
             | ReaderEffect::Desktop(_)
             | ReaderEffect::Clipboard(_)
+            | ReaderEffect::Braille(_)
             | ReaderEffect::TextFetch { .. }
             | ReaderEffect::SayAllChunk { .. } => None,
         })

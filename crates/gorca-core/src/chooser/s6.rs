@@ -180,6 +180,7 @@ fn speech_intent(e: &ReaderEffect) -> Option<&crate::present::SpeechIntent> {
         | ReaderEffect::Desktop(_)
         | ReaderEffect::Clipboard(_)
         | ReaderEffect::SayAllChunk { .. }
+        | ReaderEffect::Braille(_)
         | ReaderEffect::TextFetch { .. }
         | ReaderEffect::Daemon(_) => None,
     }
@@ -2626,24 +2627,6 @@ fn ch4_secret_canary_is_never_spoken_or_logged() {
 
 #[test]
 fn braille_virtual_presenter_matches_speech_for_chooser_items() {
-    use gorca_output_api::{BrailleBackend, BrailleCaps, BrailleError, BrailleRegion};
-    use std::sync::Mutex as StdMutex;
-
-    struct VirtualBraille {
-        shown: StdMutex<Vec<(Vec<BrailleRegion>, Epoch)>>,
-    }
-    impl BrailleBackend for VirtualBraille {
-        fn caps(&self) -> BrailleCaps {
-            BrailleCaps { cells: 40 }
-        }
-        fn show(&self, regions: &[BrailleRegion], epoch: Epoch) -> Result<(), BrailleError> {
-            self.shown
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .push((regions.to_vec(), epoch));
-            Ok(())
-        }
-    }
     let state = ItemState {
         visited: true,
         checked: true,
@@ -2681,26 +2664,25 @@ fn braille_virtual_presenter_matches_speech_for_chooser_items() {
         assert!(p.uses_only_existing_kinds());
         assert_eq!(gorca_present::PRES_IR_VERSION, 1);
         let utterance = p.utterance(UttId(11), Epoch(5));
-        let regions = p.braille_regions();
-        let backend = VirtualBraille {
-            shown: StdMutex::new(Vec::new()),
-        };
-        backend.show(&regions, Epoch(5)).expect("virtual braille");
-        let shown = backend
-            .shown
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
-        assert_eq!(shown.len(), 1);
-        let (shown_regions, shown_epoch) = &shown[0];
-        assert_eq!(*shown_epoch, Epoch(5));
+        let rendered = gorca_present::render_braille(
+            &p.ir.redacted(),
+            &gorca_present::BrailleRenderCtx {
+                ui_lang: lang.code(),
+                verbosity: gorca_braille::BrailleVerbosity::Full,
+                node: p.ir.node,
+                style: gorca_braille::StyleHint::Auto,
+                caret: None,
+                selection: None,
+            },
+        );
+        assert!(!rendered.withheld);
         let speech: Vec<&str> = utterance.segments.iter().map(|s| s.text.as_ref()).collect();
-        let braille: Vec<&str> = shown_regions.iter().map(|r| r.text.as_ref()).collect();
+        let braille: Vec<&str> = rendered.regions.iter().map(|r| r.text.as_ref()).collect();
         assert_eq!(
             speech, braille,
             "{lang:?}: speech and braille tokens differ"
         );
-        assert_eq!(shown_regions, &regions);
+        assert!(rendered.regions.iter().all(|r| r.route.is_empty()));
     }
     metric(
         "BRAILLE_VIRTUAL_EQUALITY",

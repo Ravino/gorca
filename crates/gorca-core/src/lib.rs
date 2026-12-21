@@ -137,8 +137,9 @@ pub use quick::{
     BATTERY_DEADLINE, BatteryState, HISTORY_CAP, PowerInfo, PowerSource, install_power_source,
 };
 pub use reader::{
-    BackgroundMsg, DUPLICATE_FOCUS_WINDOW, FetchKind, FocusLaneMsg, QueryReply, Reader,
-    ReaderCounters, ReaderEffect, ReaderInbox, ReaderMsg, ReaderSenders, reader_channels,
+    BRAILLE_QUEUE, BackgroundMsg, BrailleEffect, BrailleMsg, DUPLICATE_FOCUS_WINDOW, FetchKind,
+    FocusLaneMsg, QueryReply, Reader, ReaderCounters, ReaderEffect, ReaderInbox, ReaderMsg,
+    ReaderSenders, reader_channels,
 };
 #[doc(hidden)]
 pub use review::replay as review_replay;

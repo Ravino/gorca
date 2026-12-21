@@ -26,7 +26,13 @@ impl Reader {
             // The input lane watches this counter while learn mode holds the keyboard (LM-3).
             l.reader_ack.fetch_add(1, Ordering::AcqRel);
         }
-        self.observe_locks(&intent, fx);
+        let braille_intent = matches!(intent.class, KeyClass::BrailleRoute(_))
+            || intent
+                .chord
+                .is_some_and(|c| matches!(c.key, gorca_input_api::KeyRef::Brl(_)));
+        if !braille_intent {
+            self.observe_locks(&intent, fx);
+        }
         // ADR-0028: an open actions menu owns the keyboard; a running plan aborts on any key.
         if self.vact_on_key(&intent, now, fx) {
             return;
@@ -120,8 +126,20 @@ impl Reader {
             }
             KeyClass::Reserved(r) => self.reserved_key(r, fx),
             KeyClass::Entry(key) => self.on_entry(key, fx),
+            KeyClass::BrailleRoute(route) => self.on_braille_route(route, &intent, fx),
             KeyClass::Swallowed | KeyClass::Injected => {}
         }
+    }
+
+    /// A positional braille routing-key hit (ADR-0009 §6.4): focus, review and browse routing
+    /// in the Reader braille state.
+    pub(crate) fn on_braille_route(
+        &mut self,
+        route: gorca_input_api::BrailleRouteEvent,
+        _intent: &KeyIntent,
+        fx: &mut ReaderEffects,
+    ) {
+        self.on_braille_route_impl(route, fx);
     }
 
     /// Escape, Return, KP_Enter and Shift+Return in Chooser and Prompt (ADR-0034 §2.2). The lane
@@ -253,6 +271,7 @@ fn trace_web_key(r: &Reader, intent: &KeyIntent) {
         KeyClass::Swallowed => ("swallowed", None),
         KeyClass::Reserved(_) => ("reserved_modal_key", None),
         KeyClass::Entry(_) => ("entry_text", None),
+        KeyClass::BrailleRoute(_) => ("braille_route", None),
         KeyClass::Injected => ("injected", None),
     };
     tracing::debug!(

@@ -6,6 +6,7 @@
 //! > `cpu`, and the results go straight to the speech lane with their epoch, without passing
 //! > back through the Reader."
 
+pub(crate) mod braille;
 mod echo;
 mod fair;
 mod flow;
@@ -18,6 +19,7 @@ pub(crate) mod position;
 mod utterance;
 mod window;
 
+pub(crate) use braille::BrailleState;
 pub use echo::{key_echo, key_echo_is_action, key_echo_spoken, key_echo_text, message};
 pub use flow::{
     FOCUS_FIELDS, FOCUS_FIELDS_LAZY, FocusBackoff, NameRetry, Presented, RAPID_FOCUS,

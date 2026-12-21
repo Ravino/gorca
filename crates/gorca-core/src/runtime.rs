@@ -321,6 +321,8 @@ struct Shared {
     pointer: Option<Arc<dyn gorca_output_api::PointerSink>>,
     /// The clipboard output (ADR-0021, ADR-0034 §2.6): the daemon's Shell helper sink, when wired.
     clipboard: Option<Arc<dyn crate::ClipboardSink>>,
+    /// Braille output (ADR-0009 §6.1), when the daemon wires the braille service.
+    braille: Option<Arc<dyn gorca_output_api::BrailleOut>>,
 }
 
 /// The document side of the core: the focus join, the directory of documents, the registry's
@@ -418,6 +420,7 @@ impl Core {
                 term_provider: None,
                 pointer: None,
                 clipboard: None,
+                braille: None,
             }),
             inbox,
             registrars: Vec::new(),
@@ -525,6 +528,15 @@ impl Core {
     pub fn with_cues(mut self, cues: Arc<dyn gorca_output_api::CueSink>) -> Self {
         if let Some(sh) = Arc::get_mut(&mut self.shared) {
             sh.cues = cues;
+        }
+        self
+    }
+
+    /// Route braille presentations to `out` (ADR-0009 §6.1). Call before [`Core::run`].
+    #[must_use]
+    pub fn with_braille(mut self, out: Arc<dyn gorca_output_api::BrailleOut>) -> Self {
+        if let Some(sh) = Arc::get_mut(&mut self.shared) {
+            sh.braille = Some(out);
         }
         self
     }
@@ -1850,6 +1862,9 @@ async fn reader_loop(
     if let Some(plugins) = &shared.web.plugins {
         reader = reader.with_plugins(Arc::clone(plugins));
     }
+    if let Some(out) = &shared.braille {
+        reader = reader.with_braille_out(Arc::clone(out));
+    }
     if let Some(sink) = &shared.presentation {
         reader = reader.with_presentation_sink(Arc::clone(sink));
     }
@@ -1915,6 +1930,7 @@ async fn reader_loop(
             () = token.cancelled() => {
                 tracing::info!(text = ?reader.text_counters(), "reader text counters");
                 tracing::info!(terminal = ?reader.terminal_counters(), reads = ?reader.terminal_reads(), "reader terminal counters");
+                tracing::info!(braille = ?reader.braille_counters(), "reader braille counters");
                 return;
             }
             () = async {
@@ -1964,6 +1980,7 @@ async fn reader_loop(
             | ReaderMsg::Review(_)
             | ReaderMsg::Text(_)
             | ReaderMsg::Doc(_)
+            | ReaderMsg::Braille(_)
             | ReaderMsg::Timer => {}
         }
         let before = shared.epoch.current();
@@ -2075,6 +2092,15 @@ async fn reader_loop(
                 | ReaderEffect::PointerAt(_)) => spawn_review(&mut review_tasks, shared, e),
                 ReaderEffect::Desktop(d) => spawn_desktop(&mut desktop_tasks, shared, d),
                 ReaderEffect::Clipboard(e) => spawn_clipboard(&mut clipboard_tasks, shared, e),
+                ReaderEffect::Braille(e) => {
+                    if let Some(out) = &shared.braille {
+                        match e {
+                            crate::reader::BrailleEffect::Show(p) => out.show(p),
+                            crate::reader::BrailleEffect::Configure(c) => out.configure(c),
+                            crate::reader::BrailleEffect::Ctl(c) => out.control(c),
+                        }
+                    }
+                }
             }
         }
     }
@@ -2735,7 +2761,8 @@ fn spawn_review(set: &mut JoinSet<()>, shared: &Arc<Shared>, e: ReaderEffect) {
         | ReaderEffect::Daemon(_)
         | ReaderEffect::Desktop(_)
         | ReaderEffect::Clipboard(_)
-        | ReaderEffect::Web(_) => return,
+        | ReaderEffect::Web(_)
+        | ReaderEffect::Braille(_) => return,
     };
     let tx = shared.senders.review.clone();
     let io = match (shared.apps.get(app), shared.mirrors.handle(app)) {
@@ -2985,7 +3012,8 @@ fn spawn_review(set: &mut JoinSet<()>, shared: &Arc<Shared>, e: ReaderEffect) {
         | ReaderEffect::Daemon(_)
         | ReaderEffect::Desktop(_)
         | ReaderEffect::Clipboard(_)
-        | ReaderEffect::Web(_) => {}
+        | ReaderEffect::Web(_)
+        | ReaderEffect::Braille(_) => {}
     }
 }
 

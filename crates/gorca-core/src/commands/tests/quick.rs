@@ -115,6 +115,7 @@ fn kinds(fx: &ReaderEffects) -> Vec<SegmentKind> {
             | ReaderEffect::Web(_)
             | ReaderEffect::Desktop(_)
             | ReaderEffect::Clipboard(_)
+            | ReaderEffect::Braille(_)
             | ReaderEffect::TextFetch { .. }
             | ReaderEffect::SayAllChunk { .. } => None,
         })
