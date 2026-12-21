@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Build the portable Linux x86_64 gorca daemon: a static musl (static-pie) ELF, packed with
-# UPX by default, and write a metadata sidecar beside it.
+# UPX by default, and write a metadata sidecar beside it. Also builds the host-glibc
+# `gorca-braille-helper` sidecar (it dlopens libbrlapi/liblouis at runtime; the static musl
+# daemon cannot load glibc shared libraries) unless --no-braille-helper is passed.
 #
 # Shared by humans, tools/release/build-bundle.sh and CI:
 #   tools/release/build-portable.sh [options]
@@ -14,8 +16,11 @@
 # the unpacked static binary.
 #
 # Requirements:
-#   - Rust 1.99+ with the x86_64-unknown-linux-musl target
+#   - Rust 1.99+ with the x86_64-unknown-linux-musl target and the x86_64-unknown-linux-gnu
+#     host target (default host toolchain) for the host-glibc braille helper; no
+#     libbrlapi-dev/liblouis-dev packages are needed (the helper dlopens them at runtime)
 #       rustup target add x86_64-unknown-linux-musl
+#   - readelf or ldd to verify the helper is a dynamic glibc ELF (not static musl)
 #   - a musl C compiler for wasmtime's C helpers, zstd-sys and libxkbcommon:
 #       x86_64-linux-musl-gcc or musl-gcc (Debian/Ubuntu: musl-tools)
 #   - meson, ninja and bison to build static libxkbcommon 1.7.0 (Debian/Ubuntu: meson
@@ -27,9 +32,14 @@
 # Outputs:
 #   FILE                         packed (or --no-upx unpacked) static musl gorca binary
 #   FILE.portable.env            key=value metadata: target, libc, static, upx, sizes/sha256
+#   gorca-braille-helper         host-glibc sidecar beside FILE (built for the host glibc
+#                                target, never musl; no libbrlapi/liblouis dev packages needed)
 #
 # Options:
 #   --out FILE          output binary path (default: <target-dir>/portable/gorca)
+#   --braille-helper-out FILE  host-glibc gorca-braille-helper output path
+#                                (default: gorca-braille-helper beside FILE)
+#   --no-braille-helper  do not build the host-glibc braille helper sidecar
 #   --target-dir DIR    CARGO_TARGET_DIR for cargo (default: $CARGO_TARGET_DIR or <repo>/target)
 #   --jobs N            cargo build jobs (CARGO_BUILD_JOBS)
 #   --xkbcommon-tarball FILE  use this libxkbcommon 1.7.0 source tarball instead of downloading
@@ -75,6 +85,8 @@ target_opt=""
 out_opt=""
 jobs_opt=""
 xkb_tarball_opt=""
+braille_helper_out_opt=""
+no_braille_helper=0
 no_upx=0
 keep_unpacked=0
 
@@ -82,6 +94,9 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --out) shift; [ $# -gt 0 ] || die "--out needs FILE"; out_opt=$(abspath "$1") ;;
         --out=*) out_opt=$(abspath "${1#*=}") ;;
+        --braille-helper-out) shift; [ $# -gt 0 ] || die "--braille-helper-out needs FILE"; braille_helper_out_opt=$(abspath "$1") ;;
+        --braille-helper-out=*) braille_helper_out_opt=$(abspath "${1#*=}") ;;
+        --no-braille-helper) no_braille_helper=1 ;;
         --target-dir) shift; [ $# -gt 0 ] || die "--target-dir needs DIR"; target_opt=$(abspath "$1") ;;
         --target-dir=*) target_opt=$(abspath "${1#*=}") ;;
         --jobs) shift; [ $# -gt 0 ] || die "--jobs needs N"; jobs_opt=$1 ;;
@@ -116,7 +131,7 @@ elif [ -d "${HOME:-/nonexistent}/.cargo/bin" ]; then
     export PATH
 fi
 
-for cmd in mkdir mktemp install cp rm mv chmod stat sha256sum head awk sed cat printf tar grep; do
+for cmd in mkdir mktemp install cp rm mv chmod stat sha256sum head od tr awk sed cat printf tar grep; do
     need_cmd "$cmd"
 done
 need_cmd cargo "Rust 1.99+ toolchain (project-local .toolchain or rustup)"
@@ -129,6 +144,15 @@ fi
 target_dir=${target_opt:-${CARGO_TARGET_DIR:-$root/target}}
 target_dir=$(abspath "$target_dir")
 out=$(abspath "$out_opt")
+if [ "$no_braille_helper" -eq 0 ]; then
+    if [ -z "$braille_helper_out_opt" ]; then
+        braille_helper_out_opt="$(dirname "$out")/gorca-braille-helper"
+    fi
+    braille_helper_out=$(abspath "$braille_helper_out_opt")
+    [ "$braille_helper_out" != "$out" ] || die "--braille-helper-out must not overwrite the gorca binary $out"
+else
+    braille_helper_out=""
+fi
 
 target=x86_64-unknown-linux-musl
 
@@ -174,10 +198,14 @@ unpacked="$target_dir/$target/release/gorca"
 mkdir -p "$(dirname "$out")"
 
 tmp_out="$out.gorca-tmp.$$"
+helper_tmp_out=""
 xkb_cleanup_work=""
 cleanup() {
     if [ -n "$tmp_out" ]; then
         rm -f -- "$tmp_out"
+    fi
+    if [ -n "$helper_tmp_out" ]; then
+        rm -f -- "$helper_tmp_out"
     fi
     if [ -n "$xkb_cleanup_work" ]; then
         rm -rf -- "$xkb_cleanup_work"
@@ -321,6 +349,52 @@ is_static_binary() { # FILE
 }
 is_static_binary "$unpacked" || die "built binary is not statically linked: $unpacked"
 
+is_glibc_helper() { # FILE
+    local bin=$1 magic dyn
+    [ -f "$bin" ] || return 1
+    magic=$(head -c 4 -- "$bin" | od -An -tx1 | tr -d ' \n')
+    [ "$magic" = "7f454c46" ] || return 1
+    if command -v readelf >/dev/null 2>&1; then
+        readelf -l "$bin" 2>/dev/null | grep -q 'INTERP' || return 1
+        readelf -d "$bin" 2>/dev/null | grep -Eq 'NEEDED.*libc\.so\.6' || return 1
+        return 0
+    fi
+    if command -v ldd >/dev/null 2>&1; then
+        dyn=$(ldd "$bin" 2>&1 || true)
+        case "$dyn" in
+            *'libc.so.6'*) return 0 ;;
+        esac
+    fi
+    return 1
+}
+
+if [ "$no_braille_helper" -eq 0 ]; then
+    case "$(uname -m)" in
+        x86_64) ;;
+        *) die "host architecture '$(uname -m)' does not match the x86_64 bundle; the host-glibc braille helper must match the daemon" ;;
+    esac
+    host_triple=$(rustc -vV | sed -n 's/^host: //p')
+    [ "$host_triple" = "x86_64-unknown-linux-gnu" ] \
+        || die "host toolchain target '$host_triple' is not x86_64-unknown-linux-gnu; the braille helper must be built for the host glibc target, not musl"
+    mkdir -p "$(dirname "$braille_helper_out")"
+    say "building host-glibc gorca-braille-helper ($host_triple)"
+    (
+        cd "$root"
+        unset CARGO_BUILD_TARGET
+        CARGO_TARGET_DIR="$target_dir" CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_INCREMENTAL=0 \
+            cargo build --release --locked -p gorca-braille-brlapi --bin gorca-braille-helper
+    ) || die "host-glibc braille helper build failed"
+    built_helper="$target_dir/release/gorca-braille-helper"
+    [ -x "$built_helper" ] || die "cargo did not produce $built_helper"
+    is_glibc_helper "$built_helper" \
+        || die "built braille helper is not a host-glibc dynamic ELF (must not be static musl): $built_helper"
+    helper_tmp_out="$braille_helper_out.gorca-tmp.$$"
+    install -m 0755 -- "$built_helper" "$helper_tmp_out"
+    mv -f -- "$helper_tmp_out" "$braille_helper_out"
+    helper_tmp_out=""
+    say "braille helper: $braille_helper_out (host glibc, dlopens libbrlapi/liblouis at runtime)"
+fi
+
 upx_version="none"
 upx_args_field="none"
 if [ "$no_upx" -eq 0 ]; then
@@ -378,3 +452,8 @@ say "portable binary: $out ($packed_version)"
 say "size: $unpacked_size -> $out_size bytes (${ratio}% of unpacked, upx=$upx_version)"
 say "sha256: $out_sha"
 say "metadata: $meta"
+if [ "$no_braille_helper" -eq 0 ]; then
+    say "braille helper: $braille_helper_out (host-glibc sidecar)"
+else
+    say "braille helper: skipped (--no-braille-helper)"
+fi

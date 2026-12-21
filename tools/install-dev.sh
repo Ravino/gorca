@@ -9,6 +9,8 @@
 #         PREFIX/bin/gorca-fallback              crash-loop handover script (unit entry point)
 #         PREFIX/bin/gorca-fallback.sh           alias of the same script under its source name
 #         PREFIX/bin/gorca-settings              settings window launcher (system /usr/bin/python3)
+#         PREFIX/libexec/gorca/gorca-braille-helper  host-glibc braille sidecar (dlopens
+#                                                libbrlapi/liblouis at runtime; optional)
 #         PREFIX/lib/gorca/extensions/           WASM extensions (ext-gnome-shell, ext-vte)
 #         /usr/lib/gorca/addons/<id>/            first-party plugin packages pinned in plugins/pins.txt
 #         PREFIX/lib/gorca/settings/             gorca-settings app, catalogs, Control1 XML
@@ -30,12 +32,17 @@
 #       ~/.local/bin, settings app in ~/.local/lib/gorca/settings, launcher/desktop/icon under
 #       ~/.local, cue sounds under ~/.local/share/gorca/sounds/default, the three user units in
 #       ~/.config/systemd/user with ExecStart=GORCA_BIN (default <repo>/target/release/gorca),
-#       the GNOME Shell helper extension and the Super+Alt+G keybinding.
+#       the GNOME Shell helper extension and the Super+Alt+G keybinding. The host-glibc
+#       gorca-braille-helper is built for the host glibc target (never static musl) and placed
+#       beside GORCA_BIN unless --braille-helper PATH is given.
 #
 # Options:
 #   --system              0.1 alpha plain-binary install layout (see above)
 #   --prefix DIR          prefix for --system (default /usr/local)
 #   --bin PATH            gorca executable to install (default $GORCA_BIN or target/release/gorca)
+#   --braille-helper PATH host-glibc gorca-braille-helper to install (default: build it for the
+#                         host glibc target from the tree, or the sibling of --bin)
+#   --no-braille-helper   do not install the braille helper sidecar
 #   --ext-src DIR         extensions source (default $GORCA_EXT_SRC or target/release/extensions)
 #   --plugin-src DIR      first-party plugin packages source (default $GORCA_PLUGIN_SRC or plugins/dist)
 #   --addons-dir DIR      first-party addons install directory (default /usr/lib/gorca/addons; dev: none)
@@ -61,8 +68,12 @@
 #                         only: gorca.service, gorca-identity.service, gorca-fallback.service)
 #   -h, --help
 #
-# Environment: GORCA_BIN, GORCA_EXT_SRC, GORCA_PLUGIN_SRC, GORCA_PYTHON (default /usr/bin/python3
-# for the gorca-settings runtime dependency check).
+# Environment: GORCA_BIN, GORCA_EXT_SRC, GORCA_PLUGIN_SRC, GORCA_BRAILLE_HELPER_BIN (installer
+# source override; the daemon's runtime override stays GORCA_BRAILLE_HELPER), GORCA_PYTHON
+# (default /usr/bin/python3 for the gorca-settings runtime dependency check).
+# The braille helper dlopens libbrlapi and liblouis at runtime; on Debian/Ubuntu the optional
+# runtime packages are libbrlapi0.8 (or brltty), liblouis20 and liblouis-data. Without them
+# braille reports Unavailable and everything else keeps working.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -91,6 +102,8 @@ ADDONS_DIR_OPT=""
 PLUGIN_SRC_OPT=""
 NO_PLUGINS=0
 BUILD_PLUGINS=0
+BRAILLE_HELPER_OPT=""
+NO_BRAILLE_HELPER=0
 
 usage() { sed -n '2,/^set -euo pipefail$/p' "$0" | sed '$d;s/^# \{0,1\}//'; }
 
@@ -115,6 +128,9 @@ while [ $# -gt 0 ]; do
         --addons-dir=*) ADDONS_DIR_OPT=${1#*=} ;;
         --build-plugins) BUILD_PLUGINS=1 ;;
         --no-plugins) NO_PLUGINS=1 ;;
+        --braille-helper) shift; [ $# -gt 0 ] || usage_error "--braille-helper needs PATH"; BRAILLE_HELPER_OPT=$1 ;;
+        --braille-helper=*) BRAILLE_HELPER_OPT=${1#*=} ;;
+        --no-braille-helper) NO_BRAILLE_HELPER=1 ;;
         --bin-dir) shift; [ $# -gt 0 ] || usage_error "--bin-dir needs DIR"; BIN_DIR=$1 ;;
         --bin-dir=*) BIN_DIR=${1#*=} ;;
         --lib-dir) shift; [ $# -gt 0 ] || usage_error "--lib-dir needs DIR"; LIB_DIR=$1 ;;
@@ -199,6 +215,46 @@ EXTENSION_DIR=$(abs_path "$EXTENSION_DIR")
 bin=$(abs_path "$bin")
 [ -n "$ext_src" ] && ext_src=$(abs_path "$ext_src")
 plugin_src=$(abs_path "$plugin_src")
+if [ -n "$BRAILLE_HELPER_OPT" ]; then
+    BRAILLE_HELPER_OPT=$(abs_path "$BRAILLE_HELPER_OPT")
+fi
+braille_helper_env_opt="${GORCA_BRAILLE_HELPER_BIN:-}"
+[ -n "$braille_helper_env_opt" ] && braille_helper_env_opt=$(abs_path "$braille_helper_env_opt")
+
+# The daemon resolves the helper via GORCA_BRAILLE_HELPER, then <exe dir>/gorca-braille-helper,
+# then <exe dir>/../libexec/gorca/gorca-braille-helper. A --system install uses the second form
+# (PREFIX/libexec/gorca/); the dev layout keeps the binary in the build tree, so the helper is
+# its sibling.
+braille_helper_build_src="$root/${CARGO_TARGET_DIR:-target}/release/gorca-braille-helper"
+if [ -n "${CARGO_TARGET_DIR:-}" ]; then
+    case "$CARGO_TARGET_DIR" in
+        /*) braille_helper_build_src="$CARGO_TARGET_DIR/release/gorca-braille-helper" ;;
+        *) braille_helper_build_src="$root/$CARGO_TARGET_DIR/release/gorca-braille-helper" ;;
+    esac
+fi
+braille_helper_source_crate="$root/crates/gorca-braille-brlapi/src/bin/gorca-braille-helper.rs"
+braille_helper_will_build=0
+if [ "$NO_BRAILLE_HELPER" = 1 ]; then
+    braille_helper_src=""
+elif [ -n "$BRAILLE_HELPER_OPT" ]; then
+    braille_helper_src="$BRAILLE_HELPER_OPT"
+elif [ -n "$braille_helper_env_opt" ]; then
+    braille_helper_src="$braille_helper_env_opt"
+elif [ -f "$braille_helper_source_crate" ]; then
+    braille_helper_src="$braille_helper_build_src"
+    braille_helper_will_build=1
+elif [ -f "$(dirname "$bin")/gorca-braille-helper" ]; then
+    braille_helper_src="$(dirname "$bin")/gorca-braille-helper"
+elif [ -f "$(dirname "$bin")/../libexec/gorca/gorca-braille-helper" ]; then
+    braille_helper_src="$(abs_path "$(dirname "$bin")/../libexec/gorca/gorca-braille-helper")"
+else
+    braille_helper_src="$(dirname "$bin")/gorca-braille-helper"
+fi
+if [ "$MODE" = system ]; then
+    braille_helper_dst="$PREFIX/libexec/gorca/gorca-braille-helper"
+else
+    braille_helper_dst="$(dirname "$bin")/gorca-braille-helper"
+fi
 
 PLUGINS_ACTIVE=1
 if [ "$NO_PLUGINS" = 1 ] || [ -z "$ADDONS_DIR" ]; then
@@ -319,6 +375,81 @@ cleanup_dirs() { # START STOP
         fi
         d=$(dirname "$d")
     done
+}
+
+# ---- braille helper (host glibc sidecar) -----------------------------------------------
+
+# The helper is a host-glibc dynamic ELF that dlopens libbrlapi/liblouis at runtime; the
+# static-musl gorca binary cannot load glibc shared libraries, so the helper must never be
+# built for musl.
+helper_is_glibc_elf() {
+    local f=$1 magic
+    [ -f "$f" ] || return 1
+    magic=$(head -c 4 -- "$f" 2>/dev/null | od -An -tx1 | tr -d ' \n')
+    [ "$magic" = "7f454c46" ] || return 1
+    if command -v readelf >/dev/null 2>&1; then
+        readelf -l "$f" 2>/dev/null | grep -q 'INTERP' || return 1
+        readelf -d "$f" 2>/dev/null | grep -Eq 'NEEDED.*libc\.so\.6' || return 1
+        return 0
+    fi
+    if command -v ldd >/dev/null 2>&1; then
+        case "$(ldd "$f" 2>&1 || true)" in
+            *'libc.so.6'*) return 0 ;;
+        esac
+    fi
+    return 1
+}
+
+build_braille_helper() {
+    [ "$NO_BRAILLE_HELPER" = 1 ] && return 0
+    [ "$braille_helper_will_build" = 1 ] || return 0
+    if [ "$DRY_RUN" = 1 ]; then
+        say "would build host-glibc braille helper: cargo build --release --locked -p gorca-braille-brlapi --bin gorca-braille-helper"
+        return 0
+    fi
+    (
+        cd "$root"
+        if [ -f "$root/env.sh" ] && [ -x "$root/.toolchain/cargo/bin/cargo" ] \
+            && [ "${CARGO_HOME:-}" != "$root/.toolchain/cargo" ]; then
+            # shellcheck disable=SC1091
+            . "$root/env.sh"
+        fi
+        command -v cargo >/dev/null 2>&1 \
+            || { echo "install-dev: cargo is required to build gorca-braille-helper (or pass --braille-helper PATH / --no-braille-helper)" >&2; exit 1; }
+        host=$(rustc -vV 2>/dev/null | sed -n 's/^host: //p')
+        case "$host" in
+            *-linux-gnu) ;;
+            *) echo "install-dev: host toolchain target '${host:-unknown}' is not Linux glibc; build gorca-braille-helper for the host glibc target and pass --braille-helper PATH" >&2; exit 1 ;;
+        esac
+        echo "== building host-glibc braille helper ($host, $(uname -m))"
+        unset CARGO_BUILD_TARGET
+        CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_INCREMENTAL=0 \
+            cargo build --release --locked -p gorca-braille-brlapi --bin gorca-braille-helper
+    ) || die "failed to build host-glibc gorca-braille-helper"
+    [ -x "$braille_helper_src" ] || die "braille helper build did not produce $braille_helper_src"
+    helper_is_glibc_elf "$braille_helper_src" \
+        || die "built braille helper is not a host-glibc dynamic ELF: $braille_helper_src"
+}
+
+install_braille_helper() {
+    if [ "$NO_BRAILLE_HELPER" = 1 ]; then
+        say "skipping braille helper (--no-braille-helper)"
+        return 0
+    fi
+    if [ "$DRY_RUN" = 1 ]; then
+        if [ "$braille_helper_src" != "$braille_helper_dst" ]; then
+            say "would install: $braille_helper_dst (mode 0755)"
+        else
+            say "braille helper: $braille_helper_dst (mode 0755)"
+        fi
+        return 0
+    fi
+    if [ "$braille_helper_src" = "$braille_helper_dst" ]; then
+        say "braille helper: $braille_helper_dst"
+    else
+        install_file "$braille_helper_src" "$braille_helper_dst" 0755
+        say "installed braille helper: $braille_helper_dst"
+    fi
 }
 
 # Remove empty directories for a path that may live under BOUNDARY; otherwise remove just the
@@ -983,6 +1114,17 @@ validate_install_inputs() {
             [ -f "$extension_src/$f" ] || die "GNOME Shell helper extension file missing: $extension_src/$f"
         done
     fi
+    if [ "$NO_BRAILLE_HELPER" = 0 ]; then
+        if [ "$DRY_RUN" = 1 ] && [ "$braille_helper_will_build" = 1 ]; then
+            :
+        else
+            [ -f "$braille_helper_src" ] \
+                || die "braille helper missing: $braille_helper_src (build it with cargo build --release --locked -p gorca-braille-brlapi --bin gorca-braille-helper, pass --braille-helper PATH, or --no-braille-helper)"
+            [ -x "$braille_helper_src" ] || die "braille helper is not executable: $braille_helper_src"
+            helper_is_glibc_elf "$braille_helper_src" \
+                || die "braille helper is not a host-glibc dynamic ELF (must be built for the host glibc target, not static musl): $braille_helper_src"
+        fi
+    fi
     if [ "$MODE" = system ]; then
         [ -x "$bin" ] || die "--system: binary $bin is not executable (build with 'make release' or use --bin / GORCA_BIN)"
         [ -d "$ext_src" ] || die "--system: extensions dir $ext_src not found (build with 'make ext' or use --ext-src / GORCA_EXT_SRC)"
@@ -1025,6 +1167,23 @@ verify_exec() { # PATH DESC
     m=$(stat -c '%04a' -- "$p" 2>/dev/null || echo '????')
     if [ "$m" != "0755" ]; then check_fail "$desc: mode $m, expected 0755: $p"; return; fi
     check_ok "$desc: $p (mode 0755)"
+}
+
+verify_braille_helper() { # PATH DESC
+    local p=$1 desc=$2 m
+    if [ ! -f "$p" ]; then check_fail "$desc: missing $p"; return; fi
+    if [ ! -x "$p" ]; then check_fail "$desc: not executable: $p"; return; fi
+    m=$(stat -c '%04a' -- "$p" 2>/dev/null || echo '????')
+    if [ "$m" != "0755" ]; then
+        check_fail "$desc: mode $m, expected 0755: $p"
+    else
+        check_ok "$desc: $p (mode 0755)"
+    fi
+    if helper_is_glibc_elf "$p"; then
+        check_ok "$desc: host-glibc dynamic ELF (dlopens libbrlapi/liblouis at runtime)"
+    else
+        check_fail "$desc: not a host-glibc dynamic ELF: $p"
+    fi
 }
 
 verify_xkb_data() {
@@ -1105,6 +1264,9 @@ run_verify() {
     say "verifying gorca installation ($MODE layout)"
     if [ "$MODE" = system ]; then
         verify_exec "$BIN_DIR/gorca" "gorca binary"
+    fi
+    if [ "$NO_BRAILLE_HELPER" = 0 ]; then
+        verify_braille_helper "$braille_helper_dst" "braille helper (host glibc sidecar)"
     fi
     verify_exec "$toggle_dst" "gorca-toggle"
     verify_exec "$fallback_dst" "gorca-fallback"
@@ -1261,6 +1423,15 @@ note: first-party plugins installed under $ADDONS_DIR (${#PIN_IDS[@]} pinned pac
       restart it (Super+Alt+G twice or systemctl --user restart gorca.service) to load them.
 NOTE
     fi
+    if [ "$NO_BRAILLE_HELPER" = 0 ]; then
+        cat >&2 <<NOTE
+note: braille helper installed at $braille_helper_dst (host glibc sidecar that dlopens
+      libbrlapi and liblouis at runtime). Optional runtime packages on Debian/Ubuntu:
+      libbrlapi0.8 (or brltty), liblouis20, liblouis-data. Without them braille reports
+      Unavailable; speech and everything else keep working. The daemon finds it next to
+      gorca or in PREFIX/libexec/gorca/; GORCA_BRAILLE_HELPER overrides the path.
+NOTE
+    fi
     if [ "$NO_EXTENSION" = 0 ]; then
         cat >&2 <<NOTE
 note: GNOME Shell helper extension installed at $EXTENSION_DIR (ShellHelper v4: capture, pointer,
@@ -1306,6 +1477,9 @@ if [ "$UNINSTALL" = 1 ]; then
     uninstall_extension
     if [ "$MODE" = system ]; then
         remove_file "$BIN_DIR/gorca"
+        if [ "$NO_BRAILLE_HELPER" = 0 ]; then
+            remove_file "$braille_helper_dst"
+        fi
         remove_tree "$LIB_DIR"
         uninstall_udev
     fi
@@ -1316,6 +1490,9 @@ if [ "$UNINSTALL" = 1 ]; then
     # Remove empty directories (bottom-up, only known install paths; never non-empty dirs).
     if [ "$MODE" = system ]; then
         cleanup_path "$BIN_DIR" "$PREFIX"
+        if [ "$NO_BRAILLE_HELPER" = 0 ]; then
+            cleanup_dirs "$(dirname "$braille_helper_dst")" "$PREFIX"
+        fi
         cleanup_dirs "$LIB_DIR" "$PREFIX"
         cleanup_path "$SETTINGS_LIB" "$PREFIX"
         cleanup_path "$DESKTOP_DIR" "$PREFIX"
@@ -1344,6 +1521,7 @@ if [ "$UNINSTALL" = 1 ]; then
 fi
 
 build_plugins
+build_braille_helper
 validate_install_inputs
 
 if [ "$MODE" = system ]; then
@@ -1360,6 +1538,7 @@ else
     install_file "$toggle_src" "$toggle_dst" 0755
     install_file "$fallback_src" "$fallback_dst" 0755
 fi
+install_braille_helper
 
 install_plugins
 if [ "$DRY_RUN" = 0 ]; then

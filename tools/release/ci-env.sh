@@ -5,9 +5,13 @@
 # It does not install packages and does not fetch a toolchain (the runner must provide Rust
 # 1.99+ with the wasm32-wasip2 and x86_64-unknown-linux-musl targets, clang + lld, a musl C
 # compiler (musl-tools), meson + ninja + bison (static libxkbcommon for the portable release
-# build), curl or wget, upx (upx-ucl) for the portable release build, and dbus-daemon for the
-# workspace tests; Debian package list in docs/release/gitlab-ci.md). gorca-diag compiles
-# vendored static zstd, so pkg-config/libzstd-dev are no longer build requirements.
+# build), curl or wget, upx (upx-ucl) for the portable release build, readelf/ldd (binutils) to
+# verify the host-glibc braille helper, and dbus-daemon for the workspace tests; Debian package
+# list in docs/release/gitlab-ci.md). The release also builds the host-glibc
+# gorca-braille-helper sidecar natively (x86_64-unknown-linux-gnu); it links no
+# libbrlapi/liblouis at build time (runtime dlopen), so no -dev packages are needed.
+# gorca-diag compiles vendored static zstd, so pkg-config/libzstd-dev are no longer build
+# requirements.
 #
 # Toolchain selection:
 #   - project-local `.toolchain/` (sourced through env.sh) when present, as on developer hosts;
@@ -56,6 +60,7 @@ need_cmd rustfmt "rustup component add rustfmt"
 need_cmd cargo-clippy "rustup component add clippy"
 need_cmd clang "clang (Debian: clang); .cargo/config.toml uses clang + lld"
 need_cmd ld.lld "lld (Debian: lld); .cargo/config.toml links with -fuse-ld=lld"
+need_cmd readelf "readelf (binutils) verifies the host-glibc braille helper is a dynamic glibc ELF"
 need_cmd dbus-daemon "dbus-daemon (Debian: dbus); workspace tests start private test buses"
 need_cmd upx "UPX 4.x (Debian/Ubuntu: upx-ucl) for the portable UPX-packed release binary"
 need_cmd meson "meson (Debian/Ubuntu: meson) builds static libxkbcommon for the portable release binary"
@@ -113,6 +118,15 @@ if [ ! -d "$sysroot/lib/rustlib/x86_64-unknown-linux-musl" ]; then
     else
         die "Rust target x86_64-unknown-linux-musl is not installed (run: rustup target add x86_64-unknown-linux-musl)"
     fi
+fi
+
+# The portable bundle's braille helper is the host-glibc sidecar, built natively beside the
+# static-musl daemon; the runner must be x86_64 Linux with a glibc host toolchain.
+host_triple=$(rustc -vV 2>/dev/null | sed -n 's/^host: //p')
+[ "$host_triple" = "x86_64-unknown-linux-gnu" ] \
+    || die "host toolchain target must be x86_64-unknown-linux-gnu (host-glibc gorca-braille-helper for the x86_64 bundle), found: ${host_triple:-unknown}"
+if [ "$(uname -m)" != "x86_64" ]; then
+    die "host architecture must be x86_64 for the release bundle, found: $(uname -m)"
 fi
 
 clang_version=$(clang --version 2>/dev/null | sed -n '1p')

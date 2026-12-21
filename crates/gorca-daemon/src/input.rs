@@ -12,7 +12,9 @@ use std::time::{Duration, Instant};
 use gorca_core::{
     AbortReason, ChooserId, ControlMsg, InputNotice, ModeId, ModeMsg, PromptId, ReaderSenders,
 };
-use gorca_input_api::{GrabSet, InputContext, InputLane, KeyItem, LaneAlert, LaneLinks, ModeKind};
+use gorca_input_api::{
+    BrailleInput, GrabSet, InputContext, InputLane, KeyItem, LaneAlert, LaneLinks, ModeKind,
+};
 use gorca_input_mutter::Notice;
 use gorca_rt::{CancellationToken, EpochCell, ProbeLane, mpsc, watch};
 use gorca_speech::SpeechHandle;
@@ -21,10 +23,13 @@ const TICK: Duration = Duration::from_secs(1);
 /// Log the lane statistics every this many ticks (when they changed).
 const STATS_EVERY: u64 = 60;
 
-/// Run the pump until the key channel closes or `shutdown`.
+/// Run the single input pump until both input channels close or `shutdown`. Keyboard events and
+/// braille display input share one [`InputLane`], so modal idle time, the stall ACK sequence and
+/// epoch state are common to both sources (MF-1).
 #[allow(clippy::too_many_arguments)] // wiring: one handle per lane the pump feeds
-pub async fn pump_keys(
-    mut keys: mpsc::Receiver<KeyItem>,
+pub async fn pump_input(
+    keys: Option<mpsc::Receiver<KeyItem>>,
+    braille: mpsc::Receiver<BrailleInput>,
     senders: ReaderSenders,
     links: Arc<LaneLinks>,
     epoch: Arc<EpochCell>,
@@ -34,14 +39,45 @@ pub async fn pump_keys(
     probe: Option<ProbeLane>,
     shutdown: CancellationToken,
 ) {
+    let lane = InputLane::new(Arc::clone(&links), epoch, Instant::now());
+    pump_input_lane(
+        lane,
+        keys,
+        Some(braille),
+        senders,
+        links,
+        speech,
+        grabs,
+        prewake,
+        probe,
+        shutdown,
+    )
+    .await;
+}
+
+#[allow(clippy::too_many_arguments)] // shared with pump_input
+async fn pump_input_lane(
+    mut lane: InputLane,
+    mut keys: Option<mpsc::Receiver<KeyItem>>,
+    mut braille: Option<mpsc::Receiver<BrailleInput>>,
+    senders: ReaderSenders,
+    links: Arc<LaneLinks>,
+    speech: SpeechHandle,
+    grabs: Arc<watch::Sender<GrabSet>>,
+    prewake: Arc<crate::plugins::Prewake>,
+    probe: Option<ProbeLane>,
+    shutdown: CancellationToken,
+) {
     if let Some(p) = &probe {
         p.check_test_panic();
     }
-    let mut lane = InputLane::new(Arc::clone(&links), epoch, Instant::now());
     let (mut ticks, mut last_stats) = (0u64, lane.stats());
     let mut tick = tokio::time::interval(TICK);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
+        if keys.is_none() && braille.is_none() {
+            return;
+        }
         // Arm the modal stall/idle cut-off precisely (ADR-0034 §2.2, CH3), not on the 1 s
         // statistics grid: the committed view decides the mode, and a view change wakes this
         // loop at once so a chooser/prompt opened by the last key starts its deadline there.
@@ -51,7 +87,7 @@ pub async fn pump_keys(
         let deadline_sleep = async {
             match deadline {
                 Some(at) => tokio::time::sleep_until(tokio::time::Instant::from_std(at)).await,
-                None => std::future::pending::<()>().await,
+                None => std::future::pending().await,
             }
         };
         tokio::pin!(deadline_sleep);
@@ -60,7 +96,7 @@ pub async fn pump_keys(
             () = async {
                 match &probe {
                     Some(p) => p.wait().await,
-                    None => std::future::pending::<()>().await,
+                    None => std::future::pending().await,
                 }
             } => {
                 if let Some(p) = &probe {
@@ -68,35 +104,71 @@ pub async fn pump_keys(
                 }
             }
             () = shutdown.cancelled() => return,
-            ev = keys.recv() => {
-                let Some(item) = ev else { return };
-                if item.resync {
-                    // Events were lost just before this one: forget at the gap, then go on.
-                    lane.resync();
+            ev = async {
+                match keys.as_mut() {
+                    Some(rx) => rx.recv().await,
+                    None => std::future::pending::<Option<KeyItem>>().await,
                 }
-                // The plugin workers start running now, ahead of the focus change this key may
-                // cause (a rate-limited, non-blocking atomic store and a futex wake).
-                prewake.key_event(&item.event);
-                let out = lane.on_key(item.event, Instant::now());
-                if out.epoch_advanced {
-                    speech.notify_epoch();
+            } => match ev {
+                None => {
+                    keys = None;
                 }
-                if let Some(keysym) = out.stale_modifier {
-                    // Mutter 48.7 swallows every key until the modifier is tapped. No heal
-                    // without input injection exists (docs/reports/live-keys-swallowed.md).
-                    tracing::warn!(keysym, "grabbed modifier predicted stuck in Mutter; keys are swallowed");
-                    if senders
-                        .control
-                        .try_send(ControlMsg::Input(InputNotice::ModifierStuck(keysym)))
-                        .is_err()
-                    {
-                        tracing::warn!("reader control lane full; stuck-modifier hint not delivered");
+                Some(item) => {
+                    if item.resync {
+                        // Events were lost just before this one: forget at the gap, then go on.
+                        lane.resync();
+                    }
+                    // The plugin workers start running now, ahead of the focus change this key may
+                    // cause (a rate-limited, non-blocking atomic store and a futex wake).
+                    prewake.key_event(&item.event);
+                    let out = lane.on_key(item.event, Instant::now());
+                    if out.epoch_advanced {
+                        speech.notify_epoch();
+                    }
+                    if let Some(keysym) = out.stale_modifier {
+                        // Mutter 48.7 swallows every key until the modifier is tapped. No heal
+                        // without input injection exists (docs/reports/live-keys-swallowed.md).
+                        tracing::warn!(keysym, "grabbed modifier predicted stuck in Mutter; keys are swallowed");
+                        if senders
+                            .control
+                            .try_send(ControlMsg::Input(InputNotice::ModifierStuck(keysym)))
+                            .is_err()
+                        {
+                            tracing::warn!("reader control lane full; stuck-modifier hint not delivered");
+                        }
+                    }
+                    if senders.key.try_send(out.intent).is_err() {
+                        lane.on_send_failed();
+                        tracing::warn!("reader key lane full; dropped a key");
                     }
                 }
-                if senders.key.try_send(out.intent).is_err() {
-                    tracing::warn!("reader key lane full; dropped a key");
+            },
+            ev = async {
+                match braille.as_mut() {
+                    Some(rx) => rx.recv().await,
+                    None => std::future::pending::<Option<BrailleInput>>().await,
                 }
-            }
+            } => match ev {
+                None => {
+                    braille = None;
+                }
+                Some(ev) => {
+                    let Some(out) = lane.on_braille(ev) else { continue };
+                    if out.epoch_advanced {
+                        speech.notify_epoch();
+                    }
+                    if let Some(keysym) = out.stale_modifier {
+                        tracing::warn!(keysym, "braille input predicted a stuck modifier");
+                        let _ = senders.control.try_send(ControlMsg::Input(
+                            InputNotice::ModifierStuck(keysym),
+                        ));
+                    }
+                    if senders.key.try_send(out.intent).is_err() {
+                        lane.on_send_failed();
+                        tracing::warn!("reader key lane full; dropped a braille intent");
+                    }
+                }
+            },
             () = &mut deadline_sleep => {
                 if let Some(alert) = lane.tick(Instant::now()) {
                     handle_alert(alert, &links, &senders, &grabs);
@@ -154,7 +226,7 @@ fn alert_abort(alert: LaneAlert) -> Option<ModeMsg> {
 
 /// LM-3 and ADR-0034 §2.2: the lane gives the keyboard back by itself; the Reader catches up
 /// when it can.
-fn handle_alert(
+pub(crate) fn handle_alert(
     alert: LaneAlert,
     links: &LaneLinks,
     senders: &ReaderSenders,
@@ -203,7 +275,8 @@ mod tests {
     use super::*;
     use gorca_core::ReaderMsg;
     use gorca_input_api::{
-        CompiledKeymap, GrabView, KeyClass, KeyEvent, LaneLinks, Modifiers, PressKind, sym,
+        Bound, BrailleKey, Bypass, ChordKey, CmdId, CompiledKeymap, GrabView, KeyClass, KeyEvent,
+        KeyRef, LaneLinks, Modifiers, PressKind, TableKind, sym,
     };
     use std::sync::atomic::Ordering;
 
@@ -479,9 +552,11 @@ mod tests {
             LaneConfig::default(),
         );
         let (sink, key_rx) = gorca_input_api::key_channel();
+        let (_braille_tx, braille_rx) = gorca_input_api::braille_channel();
         let shutdown = CancellationToken::new();
-        let pump = tokio::spawn(pump_keys(
-            key_rx,
+        let pump = tokio::spawn(pump_input(
+            Some(key_rx),
+            braille_rx,
             senders,
             Arc::clone(&links),
             Arc::clone(&epoch),
@@ -587,5 +662,147 @@ mod tests {
                 reason: AbortReason::Idle
             })
         ));
+    }
+
+    #[tokio::test]
+    async fn merged_pump_shares_modal_stall_state_between_keyboard_and_braille_inputs() {
+        use gorca_output_api::{
+            ClientHealth, SpeechCaps, SpeechClient, SpeechCmd, SpeechEvent, SubmitError,
+        };
+        use gorca_rt::TaskSet;
+        use gorca_speech::{LaneConfig, SpeechLane};
+
+        struct Stub {
+            caps: SpeechCaps,
+            events: mpsc::Receiver<SpeechEvent>,
+        }
+        impl SpeechClient for Stub {
+            fn caps(&self) -> &SpeechCaps {
+                &self.caps
+            }
+            fn submit(&self, _cmd: SpeechCmd) -> Result<(), SubmitError> {
+                Ok(())
+            }
+            fn events(&mut self) -> &mut mpsc::Receiver<SpeechEvent> {
+                &mut self.events
+            }
+            fn health(&self) -> ClientHealth {
+                ClientHealth::Ready
+            }
+        }
+
+        let (links, senders, mut inbox, grabs_tx) = rig();
+        let mut km = (*links.keymap.load_full()).clone();
+        km.insert_braille_preset(
+            TableKind::Chooser,
+            ChordKey {
+                mods: Modifiers::BRAILLE,
+                key: KeyRef::Brl(BrailleKey::PanLeft),
+            },
+            1,
+            Some(Bound {
+                cmd: CmdId(77),
+                active: true,
+                repeatable: false,
+                max_press: 1,
+                bypass: Bypass::empty(),
+                interrupts: false,
+            }),
+        );
+        links.keymap.store(Arc::new(km));
+        let grabs = Arc::new(grabs_tx);
+        let epoch = Arc::new(EpochCell::new());
+        let (_ev_tx, ev_rx) = mpsc::channel(1);
+        let mut tasks = TaskSet::new(CancellationToken::new());
+        let speech = SpeechLane::spawn(
+            &mut tasks,
+            Arc::clone(&epoch),
+            Box::new(Stub {
+                caps: SpeechCaps::default(),
+                events: ev_rx,
+            }),
+            LaneConfig::default(),
+        );
+        let (sink, key_rx) = gorca_input_api::key_channel();
+        let (braille_tx, braille_rx) = gorca_input_api::braille_channel();
+        let shutdown = CancellationToken::new();
+        let pump = tokio::spawn(pump_input(
+            Some(key_rx),
+            braille_rx,
+            senders,
+            Arc::clone(&links),
+            Arc::clone(&epoch),
+            speech,
+            Arc::clone(&grabs),
+            Arc::new(crate::plugins::Prewake::default()),
+            None,
+            shutdown.clone(),
+        ));
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        // One Focus key goes through the shared lane and is acknowledged by the test acting as
+        // the Reader: the global ack is now 1.
+        assert!(sink.push(KeyEvent {
+            keycode: 38,
+            keysym: 0x61,
+            unichar: 0x61,
+            modifiers: Modifiers::empty(),
+            pressed: true,
+        }));
+        let got = tokio::time::timeout(Duration::from_secs(1), inbox.next())
+            .await
+            .expect("key intent")
+            .expect("reader inbox");
+        assert!(matches!(got, ReaderMsg::Key(_)));
+        links.reader_ack.store(1, Ordering::Release);
+        // A Chooser is committed; a braille key goes to the Reader and is never acknowledged.
+        let modal = GrabSet {
+            grab_all: true,
+            modifiers: [sym::INSERT, sym::KP_INSERT].into_iter().collect(),
+            ctx: InputContext::modal(ModeKind::Chooser, ModeKind::Focus, 42),
+            ..GrabSet::default()
+        };
+        links.view.store(Arc::new(GrabView {
+            committed_gen: 2,
+            committed: Arc::new(modal.clone()),
+            wanted_gen: None,
+            wanted: None,
+        }));
+        links.view_notify.notify_one();
+        grabs.send_replace(modal);
+        let pressed_at = Instant::now();
+        assert!(
+            braille_tx
+                .try_send(BrailleInput::Key {
+                    key: BrailleKey::PanLeft,
+                    driver: None,
+                    at: pressed_at,
+                })
+                .is_ok()
+        );
+        tokio::time::timeout(Duration::from_secs(3), async {
+            while grabs.borrow().grab_all {
+                tokio::time::sleep(Duration::from_millis(2)).await;
+            }
+        })
+        .await
+        .expect("the shared lane releases the safe Focus grab after the braille key stalls");
+        let elapsed = pressed_at.elapsed();
+        assert!(
+            elapsed >= Duration::from_millis(950),
+            "stalled too early: {elapsed:?}"
+        );
+        assert!(
+            matches!(
+                next_control(&mut inbox),
+                ControlMsg::Mode(ModeMsg::Abort {
+                    id: ModeId::Chooser(ChooserId(42)),
+                    reason: AbortReason::Stall
+                })
+            ),
+            "chooser aborted after a braille input stall"
+        );
+        shutdown.cancel();
+        let _ = pump.await;
+        let _ = &mut tasks;
     }
 }

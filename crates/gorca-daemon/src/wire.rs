@@ -5,21 +5,28 @@
 //! need. `run_with` only calls them in order, so a milestone adds a function and one call site
 //! without editing the others.
 
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Instant;
 
 use arc_swap::ArcSwap;
 
+use gorca_braille_brlapi::{BrailleEventSink, BrailleService};
 use gorca_connector_api::AppRegistrar;
 use gorca_connector_atspi::{AtspiOptions, AtspiState};
-use gorca_core::{ConfigRequest, ControlMsg, ReaderSenders};
-use gorca_input_api::{GrabSet, KeySource, KeySourceCtx, LaneLinks, key_channel};
+use gorca_core::{BrailleMsg, ConfigRequest, ControlMsg, ReaderSenders};
+use gorca_input_api::{
+    BrailleInput, BrailleRouteEvent, GrabSet, KeySource, KeySourceCtx, LaneLinks, braille_channel,
+    key_channel,
+};
 use gorca_input_mutter::MutterKeySource;
+use gorca_output_api::{BrailleKey, BrailleLink, BrailleNotice, BrailleOut, CellRoute, PresentId};
 use gorca_rt::{CancellationToken, Clock, EpochCell, FocusedApp, ProbeLane, TaskSet, mpsc, watch};
 use gorca_speech::{FailoverClient, FailoverConfig, LaneConfig, SpeechHandle, SpeechLane};
 
 use crate::config_task::{ConfigSource, ConfigTask, ExtStateSource};
 use crate::control::{ChangedNotifier, ControlReadView};
-use crate::input::{forward_notices, pump_keys};
+use crate::input::{forward_notices, pump_input};
 use crate::{Options, announce_notices, speech_plan, supervise_connector};
 use gorca_core::Core;
 
@@ -74,6 +81,96 @@ pub(crate) fn wire_text(
                 tokio::time::timeout(std::time::Duration::from_secs(1), text_io.send(msg)).await;
         }
     });
+}
+
+/// Resolve `gorca-braille-helper` (ADR-0009 §8.2): `GORCA_BRAILLE_HELPER`, then the sibling of
+/// `current_exe()`, then `<prefix>/libexec/gorca/gorca-braille-helper`.
+#[must_use]
+pub(crate) fn resolve_braille_helper_from(
+    env: Option<&Path>,
+    exe: Option<&Path>,
+) -> Option<PathBuf> {
+    if let Some(p) = env {
+        return Some(p.to_path_buf());
+    }
+    let exe = exe?;
+    let dir = exe.parent()?;
+    let sibling = dir.join("gorca-braille-helper");
+    if sibling.is_file() {
+        return Some(sibling);
+    }
+    let prefix = dir.parent()?;
+    let libexec = prefix.join("libexec/gorca/gorca-braille-helper");
+    libexec.is_file().then_some(libexec)
+}
+
+/// Resolve the helper path from the configured `GORCA_BRAILLE_HELPER` value and executable
+/// location.
+#[must_use]
+pub(crate) fn resolve_braille_helper(env: Option<&Path>) -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok();
+    resolve_braille_helper_from(env, exe.as_deref())
+}
+
+/// The daemon-side event sink: helper keys and routes enter the braille input channel for the
+/// input lane; link states and notices enter the Reader's bounded braille channel.
+struct DaemonBrailleSink {
+    input: mpsc::Sender<BrailleInput>,
+    reader: mpsc::Sender<BrailleMsg>,
+}
+
+impl BrailleEventSink for DaemonBrailleSink {
+    fn key(&self, key: BrailleKey, driver: Option<Arc<str>>) -> bool {
+        self.input
+            .try_send(BrailleInput::Key {
+                key,
+                driver,
+                at: Instant::now(),
+            })
+            .is_ok()
+    }
+
+    fn route(&self, present: PresentId, hit: CellRoute) -> bool {
+        self.input
+            .try_send(BrailleInput::Route(BrailleRouteEvent {
+                present,
+                hit,
+                at: Instant::now(),
+            }))
+            .is_ok()
+    }
+
+    fn link(&self, link: BrailleLink) -> bool {
+        self.reader.try_send(BrailleMsg::State(link)).is_ok()
+    }
+
+    fn notice(&self, notice: BrailleNotice) -> bool {
+        self.reader.try_send(BrailleMsg::Notice(notice)).is_ok()
+    }
+}
+
+/// Braille (ADR-0009 §6, §8): build the daemon-side `BrailleService`, route the Reader's
+/// presentations to it and spawn its supervising driver on the shared task set. Returns the core
+/// with the sink installed and the bounded input channel fed to [`wire_input`]. Call before
+/// anything clones the core's shared state.
+pub(crate) fn wire_braille(
+    core: Core,
+    tasks: &mut TaskSet,
+    shutdown: &CancellationToken,
+    reader_braille: mpsc::Sender<BrailleMsg>,
+    braille_helper: Option<&Path>,
+) -> (Core, mpsc::Receiver<BrailleInput>) {
+    let (input_tx, input_rx) = braille_channel();
+    let sink: Arc<dyn BrailleEventSink> = Arc::new(DaemonBrailleSink {
+        input: input_tx,
+        reader: reader_braille,
+    });
+    let (service, driver) = BrailleService::new(resolve_braille_helper(braille_helper), sink);
+    // Graceful: on shutdown the driver closes the recorded helper child's stdin and kills only
+    // that child after the grace period.
+    tasks.spawn_graceful("braille", driver.run(shutdown.child_token()));
+    let out: Arc<dyn BrailleOut> = service;
+    (core.with_braille(out), input_rx)
 }
 
 /// Settings (ADR-0005 7): load `gorca.toml`, publish the keymap and lane settings, tell the
@@ -177,7 +274,7 @@ pub(crate) async fn wire_pointer(
 /// Keyboard monitoring: the Mutter key source, the input lane's pump into the Reader, and the
 /// notices to the user. Stays off unless the daemon impersonates Orca (ID-1) and knows the
 /// session bus.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments)] // wiring: one handle per input source and sink
 pub(crate) fn wire_input(
     tasks: &mut TaskSet,
     opts: &Options,
@@ -190,7 +287,9 @@ pub(crate) fn wire_input(
     grab_control: Arc<watch::Sender<GrabSet>>,
     prewake: Arc<crate::plugins::Prewake>,
     probe: Option<ProbeLane>,
+    braille: mpsc::Receiver<BrailleInput>,
 ) {
+    let mut keys = None;
     if opts.no_keyboard {
         tracing::info!("keyboard monitoring disabled (--no-keyboard)");
     } else if opts.impersonate_orca && opts.session_address.is_none() {
@@ -200,7 +299,7 @@ pub(crate) fn wire_input(
     {
         // ID-1: Mutter only authorises the owner of org.gnome.Orca.KeyboardMonitor. The name is
         // requested without queueing, so a running Orca is never displaced.
-        let (sink, keys) = key_channel();
+        let (sink, key_rx) = key_channel();
         let (notice_tx, notice_rx) = mpsc::channel(8);
         let source = Box::new(
             MutterKeySource::new(session_address)
@@ -218,23 +317,10 @@ pub(crate) fn wire_input(
                 tracing::warn!(error = %e, "keyboard source ended");
             }
         });
-        tasks.spawn(
-            "key-pump",
-            pump_keys(
-                keys,
-                senders.clone(),
-                links,
-                Arc::clone(epoch),
-                speech,
-                grab_control,
-                prewake,
-                probe,
-                shutdown.child_token(),
-            ),
-        );
+        keys = Some(key_rx);
         tasks.spawn(
             "key-notices",
-            forward_notices(notice_rx, senders, shutdown.child_token()),
+            forward_notices(notice_rx, senders.clone(), shutdown.child_token()),
         );
     } else {
         tracing::info!(
@@ -242,6 +328,23 @@ pub(crate) fn wire_input(
              requested with --impersonate-orca"
         );
     }
+    // Braille input always runs, even without keyboard monitoring: both sources share this one
+    // lane (modal idle/stall timers and the ACK sequence; MF-1).
+    tasks.spawn(
+        "input-pump",
+        pump_input(
+            keys,
+            braille,
+            senders,
+            links,
+            Arc::clone(epoch),
+            speech,
+            grab_control,
+            prewake,
+            probe,
+            shutdown.child_token(),
+        ),
+    );
 }
 
 /// The AT-SPI connector, supervised: restarted with backoff while the rest keeps running.
@@ -454,5 +557,101 @@ impl gorca_core::NodeLabel for PathLabels {
         self.0
             .lookup(key)
             .map(|(bus, path)| (bus.to_string(), path.to_string()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gorca_model::{AppId, ConnectorId, LocalId, NodeKey};
+
+    fn temp_dir(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("gorca-wire-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn helper_resolution_prefers_env_then_sibling_then_libexec() {
+        let dir = temp_dir("resolve");
+        let bin = dir.join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let exe = bin.join("gorca");
+        let env_path = dir.join("custom-helper");
+        assert_eq!(
+            resolve_braille_helper_from(Some(&env_path), Some(&exe)),
+            Some(env_path)
+        );
+        assert_eq!(resolve_braille_helper_from(None, Some(&exe)), None);
+
+        let sibling = bin.join("gorca-braille-helper");
+        std::fs::write(&sibling, b"").unwrap();
+        assert_eq!(resolve_braille_helper_from(None, Some(&exe)), Some(sibling));
+
+        std::fs::remove_file(bin.join("gorca-braille-helper")).unwrap();
+        let libexec = dir.join("libexec/gorca/gorca-braille-helper");
+        std::fs::create_dir_all(libexec.parent().unwrap()).unwrap();
+        std::fs::write(&libexec, b"").unwrap();
+        assert_eq!(resolve_braille_helper_from(None, Some(&exe)), Some(libexec));
+        assert_eq!(resolve_braille_helper_from(None, None), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn daemon_sink_forwards_keys_routes_link_notice_and_reports_full() {
+        let (itx, mut irx) = mpsc::channel::<BrailleInput>(4);
+        let (rtx, mut rrx) = mpsc::channel::<BrailleMsg>(4);
+        let sink = DaemonBrailleSink {
+            input: itx,
+            reader: rtx,
+        };
+        assert!(sink.key(BrailleKey::Refresh, Some(Arc::from("vr"))));
+        assert!(sink.route(
+            PresentId(3),
+            CellRoute::Caret {
+                node: NodeKey {
+                    app: AppId {
+                        connector: ConnectorId(1),
+                        serial: 1,
+                    },
+                    local: LocalId(9),
+                },
+                offset: 4,
+            }
+        ));
+        match irx.try_recv().unwrap() {
+            BrailleInput::Key { key, driver, .. } => {
+                assert_eq!(key, BrailleKey::Refresh);
+                assert_eq!(driver.as_deref(), Some("vr"));
+            }
+            BrailleInput::Route(route) => panic!("expected key: {route:?}"),
+        }
+        assert!(matches!(
+            irx.try_recv().unwrap(),
+            BrailleInput::Route(BrailleRouteEvent { present, .. }) if present == PresentId(3)
+        ));
+        assert!(sink.link(BrailleLink::Waiting));
+        assert!(sink.notice(BrailleNotice::DisplayLost));
+        assert!(matches!(
+            rrx.try_recv().unwrap(),
+            BrailleMsg::State(BrailleLink::Waiting)
+        ));
+        assert!(matches!(
+            rrx.try_recv().unwrap(),
+            BrailleMsg::Notice(BrailleNotice::DisplayLost)
+        ));
+
+        let (itx, _irx) = mpsc::channel::<BrailleInput>(1);
+        let (rtx, _rrx) = mpsc::channel::<BrailleMsg>(1);
+        let full = DaemonBrailleSink {
+            input: itx,
+            reader: rtx,
+        };
+        assert!(full.key(BrailleKey::Home, None));
+        assert!(!full.key(BrailleKey::Home, None));
+        assert!(full.link(BrailleLink::Lost));
+        assert!(!full.link(BrailleLink::Lost));
+        assert!(!full.notice(BrailleNotice::Unavailable));
     }
 }

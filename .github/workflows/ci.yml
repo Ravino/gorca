@@ -11,11 +11,14 @@
 #     target.
 #   - clang + lld (`.cargo/config.toml` links with clang and -fuse-ld=lld), musl-tools,
 #     meson, ninja-build, bison and curl (static libxkbcommon 1.7.0 from pinned source for the
-#     portable release binary) and upx-ucl (UPX), dbus-daemon (Debian/Ubuntu package `dbus`)
-#     for the private test buses, git, tar, gzip, coreutils. gorca-diag compiles vendored
-#     static zstd, so pkg-config/libzstd-dev are not needed. `tools/release/ci-env.sh`
-#     verifies these before any job runs and unsets desktop/bus variables so no test can reach
-#     a live session.
+#     portable release binary) and upx-ucl (UPX), binutils (`readelf` verifies the host-glibc
+#     gorca-braille-helper sidecar), dbus-daemon (Debian/Ubuntu package `dbus`)
+#     for the private test buses, git, tar, gzip, coreutils. The portable bundle also builds
+#     the host-glibc `gorca-braille-helper` natively (x86_64-unknown-linux-gnu); it links no
+#     libbrlapi/liblouis at build time (runtime dlopen), so no -dev packages are needed.
+#     gorca-diag compiles vendored static zstd, so pkg-config/libzstd-dev are not needed.
+#     `tools/release/ci-env.sh` verifies these before any job runs and unsets desktop/bus
+#     variables so no test can reach a live session.
 #   - The workspace tests start their own private dbus-daemon/socket fixtures; no live
 #     desktop, GNOME Shell, speech-dispatcher, PipeWire or a11y bus is needed.
 #   - `GIT_DEPTH: "0"` / `fetch-depth: 0`: full history is needed for version stamping and
@@ -79,7 +82,7 @@ jobs:
           fi
           sudo apt-get -o Acquire::Retries=3 update -qq
           sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
-            build-essential clang lld musl-tools upx-ucl \
+            build-essential binutils clang lld musl-tools upx-ucl \
             meson ninja-build bison curl \
             git dbus tar gzip coreutils ca-certificates
 
@@ -161,7 +164,7 @@ jobs:
           fi
           sudo apt-get -o Acquire::Retries=3 update -qq
           sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
-            build-essential clang lld musl-tools upx-ucl \
+            build-essential binutils clang lld musl-tools upx-ucl \
             meson ninja-build bison curl \
             git dbus tar gzip coreutils ca-certificates
 
@@ -189,7 +192,8 @@ jobs:
           . tools/release/ci-env.sh
           rm -rf build-out dist
           # Defaults to the portable static-musl gorca binary packed with UPX; build-out
-          # carries gorca + gorca.portable.env, extensions and pinned plugin packages.
+          # carries gorca + gorca.portable.env, the host-glibc gorca-braille-helper sidecar,
+          # extensions and pinned plugin packages.
           tools/release/build-bundle.sh --build-only build-out
           tools/release/build-bundle.sh --no-build \
             --bin build-out/gorca \

@@ -9,12 +9,19 @@
 #   - clang + lld (`.cargo/config.toml` links with clang + `-fuse-ld=lld`), musl-tools (musl
 #     C compiler for wasmtime helpers/zstd-sys/libxkbcommon), meson + ninja + bison and curl
 #     or wget (static libxkbcommon 1.7.0 from pinned source), and upx-ucl (the portable
-#     static-musl binary is packed with UPX), git, tar/gzip/coreutils, and dbus-daemon
-#     (Debian: dbus) for the Control1/real-bus tests. gorca-diag compiles vendored static
+#     static-musl binary is packed with UPX), binutils (`readelf` verifies the host-glibc
+#     gorca-braille-helper sidecar), git, tar/gzip/coreutils, and dbus-daemon
+#     (Debian: dbus) for the Control1/real-bus tests. The build also compiles the host-glibc
+#     `gorca-braille-helper` natively (x86_64-unknown-linux-gnu); it dlopens
+#     libbrlapi/liblouis at runtime and links no -dev libraries at build time, so no
+#     libbrlapi-dev/liblouis-dev packages are needed. gorca-diag compiles vendored static
 #     zstd, so pkg-config and libzstd-dev are no longer needed. Optional dbus-broker +
 #     systemd-socket-activate enable the dbus-broker fixture; without them those tests skip.
-#   - Debian packages: build-essential clang lld musl-tools upx-ucl meson ninja-build bison
-#     curl git dbus tar gzip coreutils ca-certificates. Python 3 and the
+#   - x86_64 Linux with a glibc host Rust toolchain (x86_64-unknown-linux-gnu); the bundle's
+#     static-musl daemon cannot dlopen glibc libbrlapi/liblouis, so the helper sidecar is the
+#     host-glibc build.
+#   - Debian packages: build-essential binutils clang lld musl-tools upx-ucl meson
+#     ninja-build bison curl git dbus tar gzip coreutils ca-certificates. Python 3 and the
 #     GTK/libadwaita/PyGObject/dbus packages are runtime dependencies of the settings app on
 #     the target, not build dependencies.
 #   - The runner may use a shell or docker executor; the job workspace needs room for the
@@ -149,9 +156,9 @@ build:
   script:
     # Builds first-party plugins first (so plugins/pins.txt and the plugins/pins.txt compiled
     # into the daemon agree), then the WASM extensions, then the portable static-musl daemon
-    # packed with UPX (CARGO_PROFILE_RELEASE_DEBUG=0) plus gorca.portable.env. Verifies package
-    # digests against pins and refuses a changed pins.txt or a private/local-only plugin
-    # directory.
+    # packed with UPX (CARGO_PROFILE_RELEASE_DEBUG=0) plus gorca.portable.env, and the
+    # host-glibc gorca-braille-helper sidecar beside it. Verifies package digests against pins
+    # and refuses a changed pins.txt or a private/local-only plugin directory.
     - rm -rf build-out
     - tools/release/build-bundle.sh --build-only build-out
   artifacts:
@@ -220,9 +227,10 @@ release:
       Source commit: $CI_COMMIT_SHA
       SHA-256: $GORCA_BUNDLE_SHA256
 
-      Contents: gorca daemon, WASM extensions (ext-gnome-shell, ext-vte), first-party plugin
-      packages pinned by plugins/pins.txt, settings app, cue sounds, user units, Shell helper
-      extension, udev rule, docs and licences, install.sh, MANIFEST.txt and SHA256SUMS.
+      Contents: gorca daemon, host-glibc gorca-braille-helper sidecar, WASM extensions
+      (ext-gnome-shell, ext-vte), first-party plugin packages pinned by plugins/pins.txt,
+      settings app, cue sounds, user units, Shell helper extension, udev rule, docs and
+      licences, install.sh, MANIFEST.txt and SHA256SUMS.
     assets:
       links:
         - name: 'gorca $CI_COMMIT_TAG linux-x86_64.tar.gz'

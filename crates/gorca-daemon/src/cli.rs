@@ -138,6 +138,8 @@ pub struct Options {
     pub test_no_liveness: bool,
     /// `GORCA_SETTINGS_BIN` (tests): the settings launcher binary override resolved in `with_env`.
     pub settings_bin: Option<PathBuf>,
+    /// `GORCA_BRAILLE_HELPER`: explicit `gorca-braille-helper` path resolved in `with_env`.
+    pub braille_helper: Option<PathBuf>,
     /// `sd_notify` destination and watchdog settings resolved in `with_env`.
     pub notify: NotifyConfig,
 }
@@ -629,6 +631,11 @@ impl Options {
         }
         if o.settings_bin.is_none() {
             o.settings_bin = get("GORCA_SETTINGS_BIN")
+                .filter(|s| !s.is_empty())
+                .map(PathBuf::from);
+        }
+        if o.braille_helper.is_none() {
+            o.braille_helper = get("GORCA_BRAILLE_HELPER")
                 .filter(|s| !s.is_empty())
                 .map(PathBuf::from);
         }
@@ -2126,5 +2133,17 @@ mod tests {
         ] {
             assert!(p(&bad).is_err(), "{bad:?}");
         }
+    }
+    #[test]
+    fn braille_helper_override_comes_from_the_environment() {
+        let o = Options::default()
+            .with_env(|k| (k == "GORCA_BRAILLE_HELPER").then(|| "/opt/gorca/helper".to_owned()));
+        assert_eq!(
+            o.braille_helper.as_deref(),
+            Some(std::path::Path::new("/opt/gorca/helper"))
+        );
+        let empty =
+            Options::default().with_env(|k| (k == "GORCA_BRAILLE_HELPER").then(String::new));
+        assert!(empty.braille_helper.is_none());
     }
 }

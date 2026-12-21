@@ -169,6 +169,34 @@ audit_bundle() {
     specials=$(find "$dir" ! -type f ! -type d ! -type l -print 2>/dev/null | awk 'NR<=12' || true)
     fail "bundle: regular files/directories only" "$(printf '%s' "$specials" | count_lines)" "$specials"
 
+    # Host-glibc braille helper sidecar: the static-musl gorca cannot dlopen glibc
+    # libbrlapi/liblouis, so the bundle must carry a dynamic glibc helper at the path the
+    # daemon resolves (bin/../libexec/gorca/gorca-braille-helper).
+    local helper glibc_ok=0
+    helper="$dir/libexec/gorca/gorca-braille-helper"
+    if [ ! -f "$helper" ]; then
+        fail "bundle: braille helper sidecar present and executable" 1 "missing libexec/gorca/gorca-braille-helper"
+    elif [ ! -x "$helper" ]; then
+        fail "bundle: braille helper sidecar present and executable" 1 "not executable: libexec/gorca/gorca-braille-helper"
+    else
+        fail "bundle: braille helper sidecar present and executable" 0
+        if command -v readelf >/dev/null 2>&1; then
+            if readelf -l "$helper" 2>/dev/null | grep -q 'INTERP' \
+                && readelf -d "$helper" 2>/dev/null | grep -Eq 'NEEDED.*libc\.so\.6'; then
+                glibc_ok=1
+            fi
+        elif command -v ldd >/dev/null 2>&1; then
+            case "$(ldd "$helper" 2>&1 || true)" in
+                *'libc.so.6'*) glibc_ok=1 ;;
+            esac
+        fi
+        if [ "$glibc_ok" -eq 1 ]; then
+            fail "bundle: braille helper is a host-glibc dynamic ELF (not static musl)" 0
+        else
+            fail "bundle: braille helper is a host-glibc dynamic ELF (not static musl)" 1 "libexec/gorca/gorca-braille-helper"
+        fi
+    fi
+
     audit_bundle_content "$dir" "bundle"
     audit_sha_file "$dir"
 

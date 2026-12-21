@@ -981,6 +981,13 @@ async fn run_inner(
         let keyboard_wired =
             !opts.no_keyboard && opts.impersonate_orca && opts.session_address.is_some();
         let input_probe = keyboard_wired.then(|| liveness.lane(liveness::LaneId::Input));
+        let (core, braille_in) = wire::wire_braille(
+            core,
+            &mut tasks,
+            &shutdown,
+            senders.braille.clone(),
+            opts.braille_helper.as_deref(),
+        );
         let (grabs, grab_control) = (core.grab_requests(), core.grab_sender());
         tasks.placed_on(lanes.input(), |t| {
             wire::wire_input(
@@ -995,6 +1002,7 @@ async fn run_inner(
                 grab_control,
                 Arc::clone(&prewake),
                 input_probe,
+                braille_in,
             );
         });
         core

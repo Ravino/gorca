@@ -13,6 +13,10 @@
 #   install.sh                       wrapper for tools/install-dev.sh --system
 #   bin/gorca                        portable static-musl x86_64 release daemon (UPX-packed by default,
 #                                    static libxkbcommon 1.7.0; reads /usr/share/X11/xkb at run time)
+#   libexec/gorca/gorca-braille-helper  host-glibc braille sidecar built from the same tree
+#                                    (dlopens libbrlapi/liblouis at runtime; found by the daemon
+#                                    as ../libexec/gorca/gorca-braille-helper or after install
+#                                    as PREFIX/libexec/gorca/gorca-braille-helper)
 #   lib/gorca/extensions/<ext>/      shipped WASM extensions (ext-gnome-shell, ext-vte)
 #   plugins/dist/<id>/               first-party plugin packages (manifest, plugin.wasm or
 #                                    scopes.toml for data packages, i18n)
@@ -39,6 +43,8 @@
 #   --version VERSION    bundle version (default: GORCA_VERSION, exact release tag at HEAD,
 #                        Cargo workspace version if not 0.0.0, git describe, or 0.0.0-dev+g<sha>)
 #   --bin PATH           prebuilt gorca release binary (skips the daemon build)
+#   --braille-helper PATH  prebuilt host-glibc gorca-braille-helper (skips the helper build;
+#                        default with --no-build / --bin: $(dirname --bin)/gorca-braille-helper)
 #   --ext-src DIR        prebuilt extensions directory (skips the extension build)
 #   --plugins-src DIR    prebuilt plugin packages directory (skips the plugin build)
 #   --pins FILE          pins file for --plugins-src (default: pins.txt beside --plugins-src)
@@ -49,8 +55,9 @@
 #   --portable           build the portable static musl binary (default when building)
 #   --no-portable        build the native glibc release binary instead (previous behaviour)
 #   --no-upx             keep the portable binary unpacked (skip UPX --best --lzma)
-#   --build-only DIR     build gorca, extensions and plugins into DIR and exit (CI build job);
-#                        writes DIR/gorca (portable + DIR/gorca.portable.env unless --no-portable),
+#   --build-only DIR     build gorca, the host-glibc braille helper, extensions and plugins
+#                        into DIR and exit (CI build job); writes DIR/gorca (portable +
+#                        DIR/gorca.portable.env unless --no-portable), DIR/gorca-braille-helper,
 #                        DIR/extensions/, DIR/plugins/dist/, DIR/plugins/pins.txt
 #   --keep-stage         keep the temporary staging directory under --out (debugging)
 #   -h, --help
@@ -58,6 +65,9 @@
 # The default build is static musl (x86_64-unknown-linux-musl) packed with UPX; it needs the
 # Rust musl target, a musl C compiler (musl-tools), meson + ninja + bison + curl-or-wget
 # (static libxkbcommon from pinned source) and upx (upx-ucl), see build-portable.sh.
+# The braille helper is built for the host glibc target (x86_64-unknown-linux-gnu) on the
+# build host: it links no libbrlapi/liblouis at build time (runtime dlopen), so no -dev
+# packages are needed; readelf or ldd verifies it is a dynamic glibc ELF, never static musl.
 # The gnu build's system libzstd is no longer needed: gorca-diag compiles vendored static zstd.
 #
 # Environment: GORCA_VERSION, CARGO_TARGET_DIR, CARGO_BUILD_JOBS, SOURCE_DATE_EPOCH,
@@ -97,6 +107,7 @@ need_cmd realpath "coreutils"
 out_dir="$root/dist"
 version_opt=""
 bin_opt=""
+braille_helper_opt=""
 ext_opt=""
 plugins_opt=""
 pins_opt=""
@@ -116,6 +127,8 @@ while [ $# -gt 0 ]; do
         --version=*) version_opt=${1#*=} ;;
         --bin) shift; [ $# -gt 0 ] || die "--bin needs PATH"; bin_opt=$(abspath "$1") ;;
         --bin=*) bin_opt=$(abspath "${1#*=}") ;;
+        --braille-helper) shift; [ $# -gt 0 ] || die "--braille-helper needs PATH"; braille_helper_opt=$(abspath "$1") ;;
+        --braille-helper=*) braille_helper_opt=$(abspath "${1#*=}") ;;
         --ext-src) shift; [ $# -gt 0 ] || die "--ext-src needs DIR"; ext_opt=$(abspath "$1") ;;
         --ext-src=*) ext_opt=$(abspath "${1#*=}") ;;
         --plugins-src) shift; [ $# -gt 0 ] || die "--plugins-src needs DIR"; plugins_opt=$(abspath "$1") ;;
@@ -160,7 +173,7 @@ elif [ -d "${HOME:-/nonexistent}/.cargo/bin" ]; then
     export PATH
 fi
 
-for cmd in mkdir mktemp install cp rm mv find sed awk sort xargs sha256sum tar gzip chmod date cmp head od tr cat printf; do
+for cmd in mkdir mktemp install cp rm mv find sed awk sort xargs sha256sum tar gzip chmod date cmp head od tr cat printf uname; do
     need_cmd "$cmd"
 done
 need_cmd cargo "Rust 1.99+ toolchain (project-local .toolchain or rustup)"
@@ -403,6 +416,52 @@ build_extensions() { # DEST
     verify_extensions "$dest"
 }
 
+verify_braille_helper() { # FILE
+    local f=$1 magic dyn
+    [ -f "$f" ] || die "braille helper not found: $f"
+    [ -x "$f" ] || die "braille helper is not executable: $f"
+    magic=$(head -c 4 -- "$f" | od -An -tx1 | tr -d ' \n')
+    [ "$magic" = "7f454c46" ] || die "braille helper is not an ELF executable: $f"
+    if command -v readelf >/dev/null 2>&1; then
+        readelf -l "$f" 2>/dev/null | grep -q 'INTERP' \
+            || die "braille helper is not dynamically linked (static musl?): $f"
+        readelf -d "$f" 2>/dev/null | grep -Eq 'NEEDED.*libc\.so\.6' \
+            || die "braille helper is not linked against glibc (must be the host glibc target, not musl): $f"
+    elif command -v ldd >/dev/null 2>&1; then
+        dyn=$(ldd "$f" 2>&1 || true)
+        case "$dyn" in
+            *'libc.so.6'*) ;;
+            *) die "braille helper is not a host-glibc dynamic ELF: $f" ;;
+        esac
+    else
+        die "readelf or ldd is required to verify the braille helper: $f"
+    fi
+}
+
+build_braille_helper() { # OUT
+    local out=$1 host_triple built_helper
+    case "$(uname -m)" in
+        x86_64) ;;
+        *) die "host architecture '$(uname -m)' does not match the x86_64 bundle; the host-glibc braille helper must match the daemon" ;;
+    esac
+    host_triple=$(rustc -vV | sed -n 's/^host: //p')
+    [ "$host_triple" = "x86_64-unknown-linux-gnu" ] \
+        || die "host toolchain target '$host_triple' is not x86_64-unknown-linux-gnu; the braille helper must be built for the host glibc target, not musl"
+    say "building host-glibc gorca-braille-helper ($host_triple) -> $out"
+    (
+        cd "$root"
+        unset CARGO_BUILD_TARGET
+        CARGO_TARGET_DIR="$target_dir" CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_INCREMENTAL=0 \
+            cargo build --release --locked -p gorca-braille-brlapi --bin gorca-braille-helper
+    ) || die "host-glibc braille helper build failed"
+    built_helper="$target_dir/release/gorca-braille-helper"
+    [ -x "$built_helper" ] || die "braille helper build did not produce $built_helper"
+    verify_braille_helper "$built_helper"
+    mkdir -p "$(dirname "$out")"
+    install -m 0755 -- "$built_helper" "$out.gorca-tmp.$$"
+    mv -f -- "$out.gorca-tmp.$$" "$out"
+}
+
 build_daemon() { # -> sets built_bin (native glibc binary)
     say "building gorca-daemon release"
     (cd "$root" && CARGO_TARGET_DIR="$target_dir" CARGO_PROFILE_RELEASE_DEBUG=0 \
@@ -411,7 +470,7 @@ build_daemon() { # -> sets built_bin (native glibc binary)
     [ -x "$built_bin" ] || die "release build did not produce $built_bin"
 }
 
-build_portable_daemon() { # OUT -> sets built_bin (static musl, UPX-packed unless --no-upx)
+build_portable_daemon() { # OUT -> sets built_bin (static musl) and built_helper (host glibc)
     local out=$1
     local -a args=(--target-dir "$target_dir" --out "$out")
     say "building portable static musl gorca-daemon -> $out"
@@ -421,12 +480,22 @@ build_portable_daemon() { # OUT -> sets built_bin (static musl, UPX-packed unles
     if [ "$no_upx" -eq 1 ]; then
         args+=(--no-upx)
     fi
+    built_helper=""
+    if [ -n "$braille_helper_opt" ]; then
+        args+=(--no-braille-helper)
+    else
+        built_helper="$(dirname "$out")/gorca-braille-helper"
+        args+=(--braille-helper-out "$built_helper")
+    fi
     (cd "$root" && tools/release/build-portable.sh "${args[@]}") \
         || die "portable build failed"
     built_bin=$out
     [ -x "$built_bin" ] || die "portable build did not produce $built_bin"
     [ -f "$built_bin.portable.env" ] \
         || die "portable build did not write metadata beside $built_bin"
+    if [ -n "$built_helper" ]; then
+        verify_braille_helper "$built_helper"
+    fi
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -473,7 +542,7 @@ resolve_version() {
 # ---------------------------------------------------------------------------------------------
 # Build-only mode for the CI build job
 if [ -n "$build_only" ]; then
-    if [ "$no_build" -eq 1 ] || [ -n "$bin_opt" ] || [ -n "$ext_opt" ] || [ -n "$plugins_opt" ] || [ -n "$pins_opt" ]; then
+    if [ "$no_build" -eq 1 ] || [ -n "$bin_opt" ] || [ -n "$braille_helper_opt" ] || [ -n "$ext_opt" ] || [ -n "$plugins_opt" ] || [ -n "$pins_opt" ]; then
         die "--build-only cannot be combined with prebuilt artifact options or --no-build"
     fi
     [ -f "$root/plugins/pins.txt" ] || die "missing plugins/pins.txt"
@@ -497,6 +566,7 @@ if [ -n "$build_only" ]; then
         install -m 0755 -- "$built_bin" "$build_only/gorca.tmp"
         mv -f -- "$build_only/gorca.tmp" "$build_only/gorca"
         rm -f -- "$build_only/gorca.portable.env"
+        build_braille_helper "$build_only/gorca-braille-helper"
     else
         build_portable_daemon "$build_only/gorca"
     fi
@@ -516,14 +586,20 @@ fi
 build_plugins_flag=0
 build_ext_flag=0
 build_daemon_flag=0
+helper_src=""
 if [ "$no_build" -eq 1 ]; then
     bin_src=${bin_opt:-$root/target/release/gorca}
+    helper_src=${braille_helper_opt:-$(dirname "$bin_src")/gorca-braille-helper}
     ext_src=${ext_opt:-$root/target/release/extensions}
     plugins_src=${plugins_opt:-$root/plugins/dist}
     pins_file=${pins_opt:-$(dirname "$plugins_src")/pins.txt}
 else
     if [ -n "$bin_opt" ]; then
         bin_src=$bin_opt
+        helper_src=${braille_helper_opt:-$(dirname "$bin_src")/gorca-braille-helper}
+    elif [ -n "$braille_helper_opt" ]; then
+        helper_src=$braille_helper_opt
+        build_daemon_flag=1
     else
         build_daemon_flag=1
     fi
@@ -581,13 +657,23 @@ fi
 if [ "$build_daemon_flag" -eq 1 ]; then
     if [ "$portable_opt" = no ]; then
         build_daemon
+        if [ -z "$helper_src" ]; then
+            helper_src="$work/gorca-braille-helper"
+            build_braille_helper "$helper_src"
+        fi
     else
         build_portable_daemon "$target_dir/portable/gorca"
+        if [ -z "$helper_src" ]; then
+            helper_src=$built_helper
+        fi
     fi
     bin_src=$built_bin
 fi
 
 collect_plugin_sources
+[ -n "$helper_src" ] || die "internal: braille helper source was not resolved"
+helper_src=$(abspath "$helper_src")
+verify_braille_helper "$helper_src"
 [ -d "$bin_src" ] && die "--bin must be a file: $bin_src"
 [ -f "$bin_src" ] || die "gorca binary not found: $bin_src"
 [ -x "$bin_src" ] || die "gorca binary is not executable: $bin_src"
@@ -707,13 +793,14 @@ resolve_version
 # Stage the bundle
 bundle_name="gorca-${version}-linux-x86_64"
 bundle="$work/$bundle_name"
-mkdir -p "$bundle"/bin "$bundle"/lib/gorca/extensions "$bundle"/plugins/dist \
+mkdir -p "$bundle"/bin "$bundle"/libexec/gorca "$bundle"/lib/gorca/extensions "$bundle"/plugins/dist \
     "$bundle"/apps/gorca-settings "$bundle"/tools "$bundle"/contrib/systemd \
     "$bundle"/contrib/gnome-shell-extension/gorca-helper@gorca \
     "$bundle"/packaging/udev "$bundle"/packaging/sounds/default \
     "$bundle"/docs/user-guide "$bundle"/docs/platform "$bundle"/docs/guide
 
 install -m 0755 -- "$bin_src" "$bundle/bin/gorca"
+install -m 0755 -- "$helper_src" "$bundle/libexec/gorca/gorca-braille-helper"
 cp -R -- "$ext_src/." "$bundle/lib/gorca/extensions/"
 cp -R -- "$plugins_src/." "$bundle/plugins/dist/"
 install -m 0644 -- "$pins_file" "$bundle/plugins/pins.txt"
@@ -772,9 +859,9 @@ install -m 0644 -- "$root/docs/config-reference.md" "$bundle/docs/config-referen
 cat > "$bundle/install.sh" <<'INSTALL_SH'
 #!/usr/bin/env bash
 # Install this gorca release bundle (0.1 plain-binary layout). The script is a thin wrapper
-# around tools/install-dev.sh --system with the bundled binary, extensions and (when the
-# installer supports it) first-party plugin packages. It supports --dry-run, --verify,
-# --prefix DIR, --uninstall and the other tools/install-dev.sh options.
+# around tools/install-dev.sh --system with the bundled binary, host-glibc braille helper,
+# extensions and (when the installer supports it) first-party plugin packages. It supports
+# --dry-run, --verify, --prefix DIR, --uninstall and the other tools/install-dev.sh options.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 help=$("$here/tools/install-dev.sh" --help 2>&1 || true)
@@ -785,9 +872,18 @@ for flag in --addons-src --addon-src --plugins-src --plugin-src --first-party-sr
         *" $flag="*) plugin_args=("$flag=$here/plugins/dist"); break ;;
     esac
 done
+braille_args=()
+helper="$here/libexec/gorca/gorca-braille-helper"
+if [ -f "$helper" ]; then
+    case "$help" in
+        *" --braille-helper "*) braille_args=(--braille-helper "$helper") ;;
+        *" --braille-helper="*) braille_args=("--braille-helper=$helper") ;;
+    esac
+fi
 exec "$here/tools/install-dev.sh" --system \
     --bin "$here/bin/gorca" \
     --ext-src "$here/lib/gorca/extensions" \
+    "${braille_args[@]}" \
     "${plugin_args[@]}" \
     "$@"
 INSTALL_SH
@@ -799,6 +895,7 @@ find "$bundle" -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
 find "$bundle" -type d -exec chmod 0755 {} +
 find "$bundle" -type f -exec chmod 0644 {} +
 chmod 0755 -- "$bundle/install.sh" "$bundle/bin/gorca" \
+    "$bundle/libexec/gorca/gorca-braille-helper" \
     "$bundle/tools/install-dev.sh" "$bundle/tools/gorca-toggle.sh" "$bundle/tools/gorca-fallback.sh" \
     "$bundle/apps/gorca-settings/gorca-settings"
 
@@ -865,6 +962,9 @@ esac
 built_at=$(date -u -d "@$epoch" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u +%Y-%m-%dT%H:%M:%SZ)
 bin_sha=$(sha256sum -- "$bundle/bin/gorca" | awk '{print $1}')
 bin_size=$(stat -c %s -- "$bundle/bin/gorca")
+verify_braille_helper "$bundle/libexec/gorca/gorca-braille-helper"
+helper_sha=$(sha256sum -- "$bundle/libexec/gorca/gorca-braille-helper" | awk '{print $1}')
+helper_size=$(stat -c %s -- "$bundle/libexec/gorca/gorca-braille-helper")
 sound_count=${#wavs[@]}
 {
     echo "format=gorca-bundle/1"
@@ -889,6 +989,12 @@ sound_count=${#wavs[@]}
     echo "binary_upx_args=$bin_upx_args"
     echo "binary_unpacked_size=$bin_unpacked_size"
     echo "binary_unpacked_sha256=$bin_unpacked_sha256"
+    echo "braille_helper_path=libexec/gorca/gorca-braille-helper"
+    echo "braille_helper_size=$helper_size"
+    echo "braille_helper_sha256=$helper_sha"
+    echo "braille_helper_libc=glibc"
+    echo "braille_helper_static=no"
+    echo "braille_helper_runtime_libs=libbrlapi.so.0.8,libbrlapi.so.0,liblouis.so.20,liblouis.so"
     printf '%s' "$ext_lines"
     printf '%s' "$plugin_lines"
     echo "plugins.pins=plugins/pins.txt"
@@ -947,4 +1053,5 @@ say "bundle ready: $out_dir/$tar_name"
 say "version=$version sha256=$bundle_sha size=$(stat -c %s -- "$out_dir/$tar_name")"
 say "plugins: ${verified_plugin_ids[*]} (pins verified)"
 say "binary: $bin_version portable=$bin_portable libc=$bin_libc upx=$bin_upx"
+say "braille helper: libexec/gorca/gorca-braille-helper (host glibc, sha256=$helper_sha)"
 say "checksums: $out_dir/$tar_name.sha256 (and SHA256SUMS inside)"
