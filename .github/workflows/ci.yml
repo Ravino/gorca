@@ -18,7 +18,11 @@
 #     libbrlapi/liblouis at build time (runtime dlopen), so no -dev packages are needed, but
 #     the Check job installs the runtime packages `libbrlapi0.8`, `liblouis20` and
 #     `liblouis-data` so the braille helper protocol and golden-liblouis tests run instead
-#     of skipping on the runner (brltty is not needed: tests use a closed local port).
+#     of skipping on the runner (brltty is not needed: tests use a closed local port). Because
+#     ubuntu-latest (26.04) ships liblouis 3.36 while the golden corpus fixture is pinned to
+#     Debian 13's 3.33.0 (ADR-0009 section 14.2), the Check job also extracts the Debian trixie
+#     liblouis20/liblouis-data 3.33.0-1 debs into a job-local prefix and points
+#     LD_LIBRARY_PATH/LOUIS_TABLEPATH at it for the workspace tests.
 #     gorca-diag compiles vendored static zstd, so pkg-config/libzstd-dev are not needed.
 #     `tools/release/ci-env.sh` verifies these before any job runs and unsets desktop/bus
 #     variables so no test can reach a live session.
@@ -90,6 +94,24 @@ jobs:
             libbrlapi0.8 liblouis20 liblouis-data \
             git dbus tar gzip coreutils ca-certificates
 
+      - name: Install pinned liblouis 3.33.0 for braille golden tests
+        run: |
+          set -euo pipefail
+          prefix="$RUNNER_TEMP/liblouis-3.33.0"
+          mkdir -p "$prefix/debs" "$prefix/root"
+          base=https://deb.debian.org/debian/pool/main/libl/liblouis
+          curl -fsSL -o "$prefix/debs/liblouis20.deb" \
+            "$base/liblouis20_3.33.0-1_amd64.deb"
+          curl -fsSL -o "$prefix/debs/liblouis-data.deb" \
+            "$base/liblouis-data_3.33.0-1_all.deb"
+          echo "8784e6782e82f2cf5ccfd1277c5c2d30352f382acde726aa4348d6896dff8c34  $prefix/debs/liblouis20.deb" | sha256sum -c -
+          echo "244f96c92ea9eddee53494dbd916dfddbe3f9e665bc79b58873bfdc94caf0b30  $prefix/debs/liblouis-data.deb" | sha256sum -c -
+          dpkg-deb -x "$prefix/debs/liblouis20.deb" "$prefix/root"
+          dpkg-deb -x "$prefix/debs/liblouis-data.deb" "$prefix/root"
+          test -e "$prefix/root/usr/lib/x86_64-linux-gnu/liblouis.so.20"
+          test -f "$prefix/root/usr/share/liblouis/tables/en-us-g1.ctb"
+          test -f "$prefix/root/usr/share/liblouis/tables/ru-litbrl.ctb"
+
       - name: Install Rust toolchain
         run: |
           rustup toolchain install 1.99.1 --profile minimal
@@ -129,6 +151,10 @@ jobs:
           cargo run --quiet --locked -p xtask -- legacy
 
       - name: Workspace tests
+        env:
+          # Pinned liblouis 3.33.0 for the golden corpus (Ubuntu 26.04 ships 3.36).
+          LD_LIBRARY_PATH: ${{ runner.temp }}/liblouis-3.33.0/root/usr/lib/x86_64-linux-gnu
+          LOUIS_TABLEPATH: ${{ runner.temp }}/liblouis-3.33.0/root/usr/share/liblouis/tables
         run: |
           . tools/release/ci-env.sh
           cargo test --workspace --locked

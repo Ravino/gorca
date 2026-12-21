@@ -15,8 +15,10 @@
 #     `gorca-braille-helper` natively (x86_64-unknown-linux-gnu); it dlopens
 #     libbrlapi/liblouis at runtime and links no -dev libraries at build time, so no
 #     libbrlapi-dev/liblouis-dev packages are needed; the runtime packages
-#     `libbrlapi0.8`, `liblouis20` and `liblouis-data` are required on the runner for the
-#     braille protocol and golden-liblouis tests (which report explicit SKIP when absent).
+#     `libbrlapi0.8`, `liblouis20` and `liblouis-data` 3.33.0 are required on the runner (or a
+#     pinned 3.33.0 prefix via LD_LIBRARY_PATH/LOUIS_TABLEPATH) for the braille protocol and
+#     golden-liblouis tests (which report explicit SKIP when absent); the golden fixture is
+#     pinned to liblouis 3.33.0 (ADR-0009 section 14.2).
 #     gorca-diag compiles vendored static zstd, so pkg-config and libzstd-dev are no longer
 #     needed. Optional dbus-broker +
 #     systemd-socket-activate enable the dbus-broker fixture; without them those tests skip.
@@ -25,8 +27,8 @@
 #     host-glibc build.
 #   - Debian packages: build-essential binutils clang lld musl-tools upx-ucl meson
 #     ninja-build bison curl git dbus tar gzip coreutils ca-certificates, plus
-#     libbrlapi0.8 liblouis20 liblouis-data for the braille tests (brltty is optional; the
-#     protocol tests use a closed local port and the harness skips if brltty is absent).
+#     libbrlapi0.8 liblouis20 liblouis-data 3.33.0 for the braille tests (brltty is optional;
+#     the protocol tests use a closed local port and the harness skips if brltty is absent).
 #     Python 3 and the
 #     GTK/libadwaita/PyGObject/dbus packages are runtime dependencies of the settings app on
 #     the target, not build dependencies.
