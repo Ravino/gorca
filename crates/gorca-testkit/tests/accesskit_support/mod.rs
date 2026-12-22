@@ -29,14 +29,16 @@ use gorca_connector_api::{
     Connector, ConnectorCaps, ConnectorCtx, ConnectorError, ProcessIdentity, RegistrarRequest,
     SourcePreference, request,
 };
+use gorca_core::representation::{ReprRequest, RepresentationRuntime};
 use gorca_core::{
     Core, CoreConfig, CoreError, CoreStats, MirrorDirectory, PresentLog, PresentationSink,
-    SpeechOut,
+    ReaderSenders, SpeechOut,
 };
 use gorca_model::{
     AppId, AppInfo, ConnectorId, ConnectorKind, EditQuirks, Lookup, NodeEvent, NodeKey,
     NodeSnapshot, ReqId, TextUnit, Utterance, WebEngine,
 };
+use gorca_rt::mpsc as rt_mpsc;
 use gorca_rt::{BudgetClass, CancellationToken, Clock, Deadline, mpsc};
 use gorca_sem_accesskit::{Limits, TreeUpdate};
 use serde_json::Value;
@@ -109,6 +111,7 @@ impl InProcessProducer {
 pub struct RecordingSpeech {
     utterances: Mutex<Vec<Utterance>>,
     texts: Mutex<Vec<String>>,
+    events: Mutex<Vec<(Instant, String)>>,
 }
 
 impl RecordingSpeech {
@@ -121,6 +124,13 @@ impl RecordingSpeech {
 
     pub fn utterances(&self) -> Vec<Utterance> {
         self.utterances
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    pub fn events(&self) -> Vec<(Instant, String)> {
+        self.events
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
@@ -138,7 +148,11 @@ impl SpeechOut for RecordingSpeech {
         self.texts
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .push(text);
+            .push(text.clone());
+        self.events
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push((Instant::now(), text));
         self.utterances
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -184,6 +198,8 @@ pub struct CoreRig {
     pub reg_ak: AppRegistrar,
     pub core: tokio::task::JoinHandle<Result<(), CoreError>>,
     pub connector: Option<tokio::task::JoinHandle<Result<(), ConnectorError>>>,
+    pub senders: ReaderSenders,
+    pub settings: Arc<arc_swap::ArcSwap<gorca_config::Settings>>,
 }
 
 impl CoreRig {
@@ -191,6 +207,38 @@ impl CoreRig {
         preference: SourcePreference,
         accesskit_source: bool,
         present_log: Option<Arc<PresentLog>>,
+    ) -> Self {
+        Self::build(preference, accesskit_source, present_log, None, None)
+    }
+
+    /// Core rig with the representation runtime (and its worker rx) wired before `Core::run`,
+    /// optionally routing braille through `braille`.
+    pub fn new_with_representation(
+        preference: SourcePreference,
+        accesskit_source: bool,
+        present_log: Option<Arc<PresentLog>>,
+        representation: RepresentationRuntime,
+        repr_rx: Option<rt_mpsc::Receiver<ReprRequest>>,
+        braille: Option<Arc<dyn gorca_output_api::BrailleOut>>,
+    ) -> Self {
+        Self::build(
+            preference,
+            accesskit_source,
+            present_log,
+            Some((representation, repr_rx)),
+            braille,
+        )
+    }
+
+    fn build(
+        preference: SourcePreference,
+        accesskit_source: bool,
+        present_log: Option<Arc<PresentLog>>,
+        representation: Option<(
+            RepresentationRuntime,
+            Option<rt_mpsc::Receiver<ReprRequest>>,
+        )>,
+        braille: Option<Arc<dyn gorca_output_api::BrailleOut>>,
     ) -> Self {
         let speech = Arc::new(RecordingSpeech::default());
         let presented = Arc::new(RecordingPresentation::default());
@@ -201,6 +249,12 @@ impl CoreRig {
         .with_speech(Arc::clone(&speech) as Arc<dyn SpeechOut>)
         .with_presentation_sink(Arc::clone(&presented) as Arc<dyn PresentationSink>)
         .with_sources(gorca_core::SourceDirectory::with_sources(accesskit_source));
+        if let Some((runtime, rx)) = representation {
+            core = core.with_representation(runtime, rx);
+        }
+        if let Some(out) = braille {
+            core = core.with_braille(out);
+        }
         if let Some(log) = present_log {
             core = core.with_present_log(log);
         }
@@ -208,6 +262,8 @@ impl CoreRig {
         let reg_ak = core.connector_registrar(ConnectorId(2));
         let stats = core.stats();
         let mirrors = core.mirrors();
+        let senders = core.reader_senders();
+        let settings = core.settings_cell();
         let shutdown = CancellationToken::new();
         let core = tokio::spawn(core.run(shutdown.clone()));
         Self {
@@ -220,6 +276,8 @@ impl CoreRig {
             reg_ak,
             core,
             connector: None,
+            senders,
+            settings,
         }
     }
 

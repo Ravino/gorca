@@ -40,3 +40,6 @@ pub use gorca_rt::VirtualClock;
 pub use scripted::{ScriptedApp, ScriptedConnector, ScriptedHandle, ScriptedNode};
 pub use speech_server::{MockProto, MockSoundTheme, MockSpeechServer, SpeechTap, Spoken};
 pub use storm::{StormGen, storm};
+
+/// Labelled ru+en related-quality fixture corpus (ADR-0036 §8.1, slice 0.6c).
+pub const RELATED_QUALITY_CORPUS: &str = include_str!("../fixtures/related_quality.json");

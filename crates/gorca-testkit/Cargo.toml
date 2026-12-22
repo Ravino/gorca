@@ -40,4 +40,12 @@ gorca-sem-accesskit = { workspace = true }
 gorca-core = { workspace = true }
 gorca-daemon = { path = "../gorca-daemon" }
 tempfile = "3"
+arc-swap = { workspace = true }
+gorca-config = { workspace = true }
+gorca-doc = { workspace = true }
+gorca-features = { workspace = true }
+gorca-graph = { workspace = true }
+gorca-input-api = { workspace = true }
+gorca-represent = { workspace = true }
+gorca-vector = { workspace = true }
 tracing-subscriber = { workspace = true }
