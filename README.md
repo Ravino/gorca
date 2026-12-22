@@ -8,21 +8,24 @@ gorca (Gorca Orchestrates Real-time Concurrent Accessibility) is a screen reader
 meant to be a fast, stable replacement for Orca: it runs on an async event loop with explicit state
 machines and is designed to stay responsive when the desktop or an application misbehaves.
 
-**Status: 0.5.0 early alpha release.** Phase 2 closed on 2026-12-19, and the version ladder (0.1
-alpha to 1.0) is the working plan (see [Status](#status)). The latest public release, [`v0.5.0`],
+**Status: 0.5.1 early alpha release.** Phase 2 closed on 2026-12-19, and the version ladder (0.1
+alpha to 1.0) is the working plan (see [Status](#status)). The latest public release, [`v0.5.1`],
 ships a portable static Linux x86_64 release bundle with the daemon, the host-glibc braille
 helper sidecar, extensions, first-party plugin packages (Telegram Web and the system scopes data
 package), cue sounds, the settings app, the Shell helper and the installer on
-[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.5.0). It adds an optional
-second accessibility source, the AccessKit-tree connector, beside AT-SPI (developer/test source,
-off by default; see [sources](docs/user-guide/sources.md)), plus Telegram Web plugin fixes. It
+[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.5.1). On top of 0.5.0's optional
+second accessibility source, the AccessKit-tree connector beside AT-SPI (developer/test source,
+off by default; see [sources](docs/user-guide/sources.md)), 0.5.1 adds Telegram Web round-2
+fixes: selection-mode select action and count status, menu/mention locate, non-occluded locate
+sampling, direct-node `actions_hint` defaulting to `off` (the `verbose` preset sets `word`) and
+selectable list-item speech/activation. It
 is developed and tested on a single Debian 13 machine. Expect rough edges, no apt package yet,
 and settings and interfaces that can still change; backward compatibility with older formats and
 interfaces is not a goal. Braille output over BrlAPI/liblouis is implemented (ADR-0009); it is
 optional and needs the helper sidecar plus optional runtime libraries, and is validated on a
 virtual display so far.
 
-[`v0.5.0`]: https://github.com/Ravino/gorca/releases/tag/v0.5.0
+[`v0.5.1`]: https://github.com/Ravino/gorca/releases/tag/v0.5.1
 
 ## About the name
 
@@ -172,11 +175,13 @@ the first closed alpha; the milestone ledger is in `docs/plan/phase-3.md` §1.1.
   the open chat has regions named Messages and Message input (the chat list is only named, not restructured). The words come from the
   plugin's message catalogue (English and Russian). The message menu is a non-primary virtual
   button after the message content (0.5.0); replies/quotes are blockquotes with a jump action,
-  selection state and the selection toolbar/menus are exposed, the chat profile has an action and
-  region, unnamed transcribe buttons are labelled, and virtual actions re-resolve when
-  descendants of their host change. The plugin was fixed several times after live
+  selection mode exposes a select action on rows and the selection count as a status (0.5.1),
+  the selection toolbar/menus are named, the chat profile has an action and region, unnamed
+  transcribe buttons are labelled, and virtual actions re-resolve when descendants of their host
+  change. href-less anchors (`@mentions`, sender titles) remain unfixed in 0.5.1 (no action or
+  extents from Gecko; no connector DOM-click capability). The plugin was fixed several times after live
   use, is validated mostly in private-session tests, and may still miss pages or break when
-  Telegram changes its markup (`docs/reports/telegram-web-live-diagnosis.md`); the 0.5.0 live
+  Telegram changes its markup (`docs/reports/telegram-web-live-diagnosis.md`); the 0.5.0/0.5.1 live
   checks are still owner-side pending. To use it, set
   `[plugins] enabled = true`, run the identity helper (see Application identity below), and
   install the plugin package root-owned under `/usr/lib/gorca/addons/gorca.telegram-web` with
@@ -257,7 +262,7 @@ the first closed alpha; the milestone ledger is in `docs/plan/phase-3.md` §1.1.
   a short stock icon, a `notification` priority and an output-module allowlist; the queued-cue
   delay measured 1801.6 ms before the fixes and 2.9 ms after (S-1..S-3). voicego cues stay silent
   until it supports the proposed `SOUND_THEME` extension.
-- Accessibility sources (M19 / 0.5.0, ADR-0014 proposed): an optional AccessKit-tree connector
+- Accessibility sources (M19 / 0.5.0, ADR-0014 accepted): an optional AccessKit-tree connector
   runs beside AT-SPI over a same-uid local socket (contract v1, a developer/test source, off by
   default and zero-cost when disabled: no socket, task or thread). Applications announced by both
   connectors are deduplicated on the verified process identity `(pid, start)` with
@@ -427,8 +432,8 @@ target/release/gorca --help
   unit, `contrib/systemd/gorca-fallback.service`, starts Orca without `--replace` only after a
   crash loop (start limit hit). The units are not enabled at login; `gorca-toggle` toggles
   `gorca.service` with Super+Alt+G.
-- **Install (0.5.0):** download `gorca-0.5.0-linux-x86_64.tar.gz` and its `.sha256` from
-  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.5.0), verify the checksum,
+- **Install (0.5.1):** download `gorca-0.5.1-linux-x86_64.tar.gz` and its `.sha256` from
+  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.5.1), verify the checksum,
   extract the tarball and run `./install.sh --system` (preview with `--dry-run`, check with
   `--verify`) from the extracted directory; or build from source with `make release` and run
   `tools/install-dev.sh --system`. The installer puts the binary at `/usr/local/bin/gorca`, the

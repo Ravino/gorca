@@ -1,8 +1,8 @@
 # gorca status and roadmap
 
-As of 2026-12-22, gorca is at **0.5.0** (early alpha): a working screen reader for GNOME on
-Debian 13. The latest public release, `v0.5.0`, is available from
-[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.5.0) as a portable static Linux
+As of 2026-12-22, gorca is at **0.5.1** (early alpha): a working screen reader for GNOME on
+Debian 13. The latest public release, `v0.5.1`, is available from
+[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.5.1) as a portable static Linux
 x86_64 bundle (daemon, host-glibc braille helper sidecar, extensions, first-party plugin
 packages, cue sounds, settings app, Shell helper and installer). There is no apt package yet.
 
@@ -12,12 +12,12 @@ the remaining work is grouped into release blocks. Detailed engineering records 
 
 ## How to try it
 
-- Install and verify: follow [`docs/user-guide/install.md`](user-guide/install.md). The 0.5.0
+- Install and verify: follow [`docs/user-guide/install.md`](user-guide/install.md). The 0.5.1
   distribution is a plain binary at `/usr/local/bin/gorca`; the installer also installs the
   host-glibc braille helper at `/usr/local/libexec/gorca/gorca-braille-helper` and verifies the
   pinned first-party plugin packages under `/usr/lib/gorca/addons`. Download
-  `gorca-0.5.0-linux-x86_64.tar.gz` and its `.sha256` from
-  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.5.0), verify the checksum,
+  `gorca-0.5.1-linux-x86_64.tar.gz` and its `.sha256` from
+  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.5.1), verify the checksum,
   extract it and run `./install.sh --system` (preview with `--dry-run`, check with `--verify`);
   from a source checkout, `make release` then `tools/install-dev.sh --system` does the same. There
   is no apt package yet.
@@ -148,6 +148,7 @@ the remaining work is grouped into release blocks. Detailed engineering records 
   plugin, **Telegram Web**, names chat rows, structures an open chat in Firefox and Chromium,
   exposes the message menu as a non-primary virtual button after the message content, marks
   replies/quotes as blockquotes with a jump action, names the selection toolbar and menus,
+  offers a selection-toggle action and live count status in selection mode,
   exposes selection state and the chat profile region, labels unnamed transcribe buttons and
   fixes virtual-action target joining and Gecko text-extents fallback. Third-party site-scoped and
   application-scoped plugins can be installed and trusted from the CLI; the plugin SDK preview
@@ -209,10 +210,12 @@ the remaining work is grouped into release blocks. Detailed engineering records 
   AT-SPI) and no node-level fusion of two primaries. Skipped so far: S-8 (socket
   directory/bind→chmod race inside the 0700 directory) and S-9 (handshake decode outside the
   per-frame panic guard); both are non-blocking.
-- Telegram Web live verification (quote jump, menu items, selection toolbar, header profile,
-  transcribe button) is owner-side unverified: it needs the owner's authenticated Telegram Web
-  session; automated tests use the sanitized fixture/replay and do not prove live AT-SPI
-  geometry/action/pointer behaviour.
+- Telegram Web live verification (quote jump, menu items, selection toolbar, selection action and
+  count status, header profile, transcribe button, menu/mention locate) is owner-side unverified:
+  it needs the owner's authenticated Telegram Web session; automated tests use the sanitized
+  fixture/replay and mock hit tests and do not prove live AT-SPI geometry/action/pointer
+  behaviour. href-less anchors (`@mentions`, sender titles) stay unfixed in 0.5.1: Gecko exposes
+  no action or usable extents and no connector DOM-click capability exists.
 - Plugins are experimental and may miss pages when a site changes its markup (Telegram Web is the
   example); the statistical scheduler is available but not the default. Third-party application
   plugins stay off any scope with a terminal node (slice 12h, terminal credential entry, is
@@ -229,7 +232,7 @@ the remaining work is grouped into release blocks. Detailed engineering records 
 - Braille has been validated on a virtual BrlAPI display (`brltty` virtual `vr` driver), the
   liblouis golden corpus and private-session measurements, not yet on physical braille hardware;
   the real-display checklist (`docs/plan/checklists/braille.md`) remains the M20 hardware gate.
-  Routing in chooser and prompt is not implemented in 0.5.0 (ignored); B2 routing matrices were
+  Routing in chooser and prompt is not implemented in 0.5.1 (ignored); B2 routing matrices were
   measured on the fake text form and helper routing, not in real Text Editor, Terminal or
   Firefox; zero-display overhead, hot-reload latency and a braille secret-canary sweep are not
   yet measured. R-1 (non-blocking, visual-only): a pending caret frame for a node can survive a
@@ -239,7 +242,7 @@ the remaining work is grouped into release blocks. Detailed engineering records 
 - Braille is optional and depends on runtime packages the installer does not install:
   `libbrlapi0.8` (or `brltty`), `liblouis20` and `liblouis-data`. Without the helper or these
   libraries braille reports Unavailable; speech and the rest of gorca are unaffected.
-- Distribution status: `v0.5.0` (and `v0.4.2`/`v0.4.0`/`v0.4.1` and older) is a public source and binary release on
+- Distribution status: `v0.5.1` (and `v0.5.0`/`v0.4.2`/`v0.4.0`/`v0.4.1` and older) is a public source and binary release on
   GitHub Releases; there is no apt repository or other package yet. Settings, file formats and interfaces can still change.
 
 ## Release blocks
@@ -258,7 +261,7 @@ start from what is actually left.
 | **0.2** (released as `v0.2.0`) | Block 1: Stability and loose ends | Close what 0.1 started | Fact runtime wired into core/daemon; virtual actions leftovers (virtual-button stops, popup return/origin, pointer geometry, review activation/confirmation); X-10 private/incognito window detection; Shell 22/22 and VTE 21/21 fixes; Block 0.2.0 review fixes; remaining CI/docs follow-ups. Open for later blocks: keys injection/connector menu merging, live fact source and M-14 loaded-host budget, Qt5 (blocked by the a11y-bus registration race) and Electron parity, 8-hour soak. |
 | **0.3** (released as `v0.3.2`) | Block 2: Plugin SDK and app plugins (preview) | Let outside developers build reliable plugins | Plugin SDK preview (`sdk`, `new`, `build`, `docs/guide/writing-a-plugin.md`); application-scoped third-party plugins with identity evidence, `[[watch]]` role/accessible-id, document/peer/terminal boundaries and MV-9; pinned `gorca.system-scopes` K0 data package; schema 7 `report.addon_*` notices; RS-1 residency planner diagnostics; r1–r3 review fixes (opaque Document/DocumentWeb/Iframe boundaries, fail-closed pre-upsert opacity and parent-absent replies, AccessibleId across all fetch paths/cache dumps with bounded dump enrichment, independent graces, partial LIGHT row-attr preservation and stale row-attribute/`dom_id` invalidation); test reliability and CI fixes. Open: slice 12h terminal credential entry (deferred; pre-terminal T3 window remains), startup residency adoption, helper wire/desktop attestation wiring, one consistent extension and plugin interface with the warm hook, plugin distribution and consent beyond the CLI, and a decision on the default scheduler. |
 | **0.4** (released as `v0.4.2`) | Block 3: Braille (M10) | Read by touch | Braille output over BrlAPI with client-side liblouis translation and a host-glibc helper sidecar; focus, window, change, caret line, review/browse lines, chooser, prompt, where-am-I and notices; cursor/selection indicators, status cells, panning and routing keys; seven `braille.*` commands, `brl+` display-key chords with per-driver layers; schema 8 `[braille]` settings and `report.braille`; secret content fails closed to a hidden marker; virtual-display harness and golden corpus, B1/B2/B3 gates passed, ADR-0009 Accepted (see [Braille](adr/0009-braille.md)); Telegram Web virtual-action fixes. The 0.4.1/0.4.2 patches install braille runtime packages in CI, pin liblouis 3.33.0 for the golden corpus and make missing-library tests emit explicit SKIP lines (0.4.0/0.4.1 tags/assets unchanged). Open: real-display hardware checklist (M20 gate), chooser/prompt routing, B2 routing matrices in real apps and extra §14.5 measurements, residual visual-only R-1, owner answers Q-B1..Q-B10. |
-| **0.5** (current, released as `v0.5.0`) | Block 4: More sources | A second accessibility source running side by side | AccessKit-tree connector beside AT-SPI (ADR-0014, M19, released in 0.5.0): opt-in `[sources] accesskit` over a same-uid local socket with contract v1 (GAK1 JSON frames), verified process-identity dedupe with `sources.prefer` (`"atspi"` default, deterministic preemption), fail-closed privacy (browser applications stay on AT-SPI until private-window detection exists), `explain` label `accesskit`, schema 9 `[sources]`, testkit producer and private-session N2 tests; M19-1..M19-12 gates pass. Telegram Web plugin fixes (non-primary message button, reply/quote action, selection state and toolbar, menus, profile region, transcribe label) with core virtual-action join, Gecko extents and hide-fact fixes. No upstream AccessKit dependency; live Newton transport (Wayland/D-Bus) remains out of scope; no node-level fusion of two primaries; additional fact sources stay future milestones. Open: Telegram live owner-side verification, residual S-8/S-9 notes, M19-10 conditions recorded. See the [sources guide](user-guide/sources.md). |
+| **0.5** (current, released as `v0.5.1`) | Block 4: More sources | A second accessibility source running side by side | AccessKit-tree connector beside AT-SPI (ADR-0014 Accepted, M19, released in 0.5.0): opt-in `[sources] accesskit` over a same-uid local socket with contract v1 (GAK1 JSON frames), verified process-identity dedupe with `sources.prefer` (`"atspi"` default, deterministic preemption), fail-closed privacy (browser applications stay on AT-SPI until private-window detection exists), `explain` label `accesskit`, schema 9 `[sources]`, testkit producer and private-session N2 tests; M19-1..M19-12 gates pass. Telegram Web plugin fixes (non-primary message button, reply/quote action, selection state and toolbar, menus, profile region, transcribe label) with core virtual-action join, Gecko extents and hide-fact fixes. The 0.5.1 patch adds Telegram Web round-2 fixes: selection-mode select action and live count status (pin `da84f633…`), doc-source path bridge for menu/mention locate, non-occluded fail-closed locate sampling, direct-node `actions_hint` defaulting to `off` with the `verbose` preset setting `word`, selectable `ListItem` stay-browse/Selected speech and Enter resolution; href-less anchors/@mentions remain unfixed (no connector DOM-click capability). No upstream AccessKit dependency; live Newton transport (Wayland/D-Bus) remains out of scope; no node-level fusion of two primaries; additional fact sources stay future milestones. Open: Telegram live owner-side verification, residual S-8/S-9 notes, M19-10 conditions recorded. See the [sources guide](user-guide/sources.md). |
 | **0.6** | Block 5: Math and immersive representation (preview) | A research preview of richer reading representations | Experimental preview based on the deferred vision study; timing depends on the dissertation and may slip or be reordered; non-blocking for 1.0. |
 | **0.9** | Release candidate | An installable, supported product for a wider closed cohort | Debian packages and apt repository; reproducible and signed builds; GNOME screen-reader switch takeover with reversible Orca handover; Orca settings import; first-run tutorial; command reference and user guide; 72-hour soak; security and licence audit. |
 | **1.0** | General availability | Public release for any Debian 13 / GNOME 48 user | Stabilise 0.9; blind testers other than the developer complete onboarding and one week of use; no open crash, silence or security bug; extension interface frozen and documented; upgrade and uninstall verified. |
