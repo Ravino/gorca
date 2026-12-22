@@ -868,10 +868,21 @@ pub async fn locate(
         Ok(Err(BackendError::Protocol(why))) if why == gorca_connector_api::LOCATE_STALE => {
             Err(PointerError::Stale)
         }
+        Ok(Err(BackendError::Unresolved)) => {
+            // Safe diagnostics: internal key ids only, never an object path, name or text.
+            tracing::debug!(
+                target: "gorca_core::review",
+                app = ?node.app,
+                local = node.local.0,
+                offset,
+                strict,
+                "locate target path unresolved"
+            );
+            Err(PointerError::NoLocation)
+        }
         Ok(Err(
             BackendError::Gone
             | BackendError::NotSupported
-            | BackendError::Unresolved
             | BackendError::Busy
             | BackendError::Protocol(_),
         )) => Err(PointerError::NoLocation),

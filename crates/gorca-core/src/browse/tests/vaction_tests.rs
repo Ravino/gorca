@@ -568,9 +568,12 @@ fn unknown_kind_69_requires_confirmation_and_is_never_primary() {
 // ---- MF-16 / MF-9: hints respect capabilities and report modes --------------------------------
 
 #[test]
-fn hint_availability_covers_pointer_keys_secret_and_host_ancestors() {
+fn hint_availability_is_direct_node_only_and_respects_secret() {
     let mut r = rig();
     enable(&mut r);
+    Arc::make_mut(&mut r.reader.cmd.effective)
+        .report
+        .actions_hint = ActionsHint::Word;
     let pointer_action = action(
         1,
         "Pointer",
@@ -605,14 +608,19 @@ fn hint_availability_covers_pointer_keys_secret_and_host_ancestors() {
     let _ = set_vacts(&mut r, 1002, vacts(vec![keys_action], Vec::new()), 3);
     assert!(!r.reader.node_has_vacts(nk(1002)));
 
-    // A child under a host ancestor inherits the hint; a secret node under a host does not.
+    // Only the node itself reports the hint: a child under a host ancestor does not inherit it.
     let focus_action = action(3, "Go", VActKind::Open, delete_steps());
     let _ = set_vacts(&mut r, 1004, vacts(vec![focus_action], Vec::new()), 4);
-    assert!(r.reader.node_has_vacts(nk(1006)), "link under host");
-    let link = doc_node(&r, 1006);
-    let _ = update_data(&mut r, link, 5, |d| mark_secret(d, "x"));
+    assert!(r.reader.node_has_vacts(nk(1004)), "the host itself hints");
     assert!(
         !r.reader.node_has_vacts(nk(1006)),
+        "a descendant does not inherit the ancestor's hint"
+    );
+    // A secret host never hints (no secret subtree leak).
+    let host = doc_node(&r, 1004);
+    let _ = update_data(&mut r, host, 5, |d| mark_secret(d, "x"));
+    assert!(
+        !r.reader.node_has_vacts(nk(1004)),
         "secret node never hints"
     );
 }
@@ -623,7 +631,10 @@ fn actions_hint_report_modes_are_word_cue_and_off() {
     enable(&mut r);
     let act = action(1, "Ready", VActKind::Open, delete_steps());
     let _ = set_vacts(&mut r, 1002, vacts(vec![act], Vec::new()), 2);
-    // word (default)
+    Arc::make_mut(&mut r.reader.cmd.effective)
+        .report
+        .actions_hint = ActionsHint::Word;
+    // word
     let fx = r.focus(1002);
     assert!(all_said(&fx).contains("has actions"), "{:?}", spoken(&fx));
     assert!(!cues(&fx).contains(&CueId::Actions));
@@ -647,6 +658,31 @@ fn actions_hint_report_modes_are_word_cue_and_off() {
     let fx = r.focus(1002);
     assert!(!cues(&fx).contains(&CueId::Actions), "{fx:?}");
     assert!(!all_said(&fx).contains("has actions"), "{:?}", spoken(&fx));
+}
+
+#[test]
+fn default_actions_hint_is_off_and_word_is_localised_in_english_and_russian() {
+    let mut r = rig();
+    enable(&mut r);
+    let act = action(1, "Ready", VActKind::Open, delete_steps());
+    let _ = set_vacts(&mut r, 1002, vacts(vec![act], Vec::new()), 2);
+    // Default effective settings: no word and no earcon.
+    let fx = r.focus(1002);
+    assert!(!all_said(&fx).contains("has actions"), "{:?}", spoken(&fx));
+    assert!(!cues(&fx).contains(&CueId::Actions), "{fx:?}");
+    // The word is still available at higher detail (explicit word here).
+    Arc::make_mut(&mut r.reader.cmd.effective)
+        .report
+        .actions_hint = ActionsHint::Word;
+    let _ = r.focus(1004);
+    let fx = r.focus(1002);
+    assert!(all_said(&fx).contains("has actions"), "{:?}", spoken(&fx));
+    {
+        let _ru = gorca_i18n::scoped(gorca_i18n::Lang::Ru);
+        let _ = r.focus(1004);
+        let fx = r.focus(1002);
+        assert!(all_said(&fx).contains("есть действия"), "{:?}", spoken(&fx));
+    }
 }
 
 #[test]
@@ -1461,6 +1497,111 @@ fn enter_inside_a_native_button_does_not_run_the_host_primary_action() {
     let acts = web_acts(&fx);
     assert_eq!(acts.len(), 1, "{fx:?}");
     assert_eq!(acts[0], (doc_node_of_src(&r, 2), DocAction::Focus));
+}
+
+#[test]
+fn a_selectable_list_item_stays_browse_and_enter_runs_its_selection_action() {
+    use gorca_model::sem::{Select, SemEntry};
+    let mut r = rig_with(telegram_message_page());
+    enable(&mut r);
+    pointer_ready(&mut r);
+    let host = doc_node(&r, 1002);
+    let mut sem = SemEntry::default();
+    sem.sem.role = SemRole::ListItem;
+    sem.sem.select = Select::Off;
+    let _ = update_data(&mut r, host, 2, |d| d.sem = Some(Arc::new(sem)));
+    let wrapper = doc_node_of_src(&r, 5);
+    let mut act = action(
+        3,
+        "Select",
+        VActKind::Select,
+        vec![VActStep::Pointer(VActPointer {
+            target: VActTarget::Sub(wrapper.to_u64()),
+            button: VActButton::Left,
+            clicks: 1,
+            aim: VActAim::Centre,
+        })],
+    );
+    act.primary = true;
+    let _ = set_vacts(&mut r, 1002, vacts(vec![act], Vec::new()), 3);
+    // A focus event on a selectable list item must not switch to focus mode: selection is its
+    // content state, and Enter in browse mode still has to activate the row.
+    let _ = r.focus(1002);
+    assert!(
+        matches!(r.mode(), WebMode::Browse { .. }),
+        "selectable list item kept browse mode: {:?}",
+        r.mode()
+    );
+    // Put the browse cursor on the unjoined text leaf under the host: the primary action
+    // still resolves its joined host and target through the document walk.
+    let run_id = doc_node_of_src(&r, 6);
+    assert!(r.join.key_of(DocId(1), run_id).is_none());
+    if let Some(b) = r.reader.web.as_mut() {
+        b.mode = WebMode::Browse {
+            doc: DocId(1),
+            cur: WebCursor {
+                node: run_id,
+                local: 0,
+            },
+            scope: Scope::Document,
+            sticky: false,
+        };
+    }
+    let fx = r.key(CoreCmd::BrowseActivate);
+    let reqs = pointer_effects(&fx);
+    assert_eq!(reqs.len(), 1, "{fx:?}");
+    assert_eq!(reqs[0].node, nk(2003));
+    assert_eq!(
+        reqs[0].act,
+        crate::commands::AtAct::Click(gorca_output_api::Button::Left)
+    );
+}
+
+#[test]
+fn an_unjoined_host_with_an_unjoined_cursor_leaf_refuses_the_action() {
+    use gorca_model::sem::{Select, SemEntry};
+    let mut r = rig_with(telegram_message_page());
+    enable(&mut r);
+    pointer_ready(&mut r);
+    let host = doc_node(&r, 1002);
+    let mut sem = SemEntry::default();
+    sem.sem.role = SemRole::ListItem;
+    sem.sem.select = Select::Off;
+    let _ = update_data(&mut r, host, 2, |d| d.sem = Some(Arc::new(sem)));
+    let wrapper = doc_node_of_src(&r, 5);
+    let mut act = action(
+        3,
+        "Select",
+        VActKind::Select,
+        vec![VActStep::Pointer(VActPointer {
+            target: VActTarget::Sub(wrapper.to_u64()),
+            button: VActButton::Left,
+            clicks: 1,
+            aim: VActAim::Centre,
+        })],
+    );
+    act.primary = true;
+    let _ = set_vacts(&mut r, 1002, vacts(vec![act], Vec::new()), 3);
+    let _ = r.focus(1002);
+    let run_id = doc_node_of_src(&r, 6);
+    assert!(r.join.key_of(DocId(1), run_id).is_none());
+    // The host lost its join entry: with no joined host key (and an unjoined cursor leaf)
+    // the primary action has no target and must not run.
+    r.join.remove(nk(1002), DocId(1));
+    if let Some(b) = r.reader.web.as_mut() {
+        b.mode = WebMode::Browse {
+            doc: DocId(1),
+            cur: WebCursor {
+                node: run_id,
+                local: 0,
+            },
+            scope: Scope::Document,
+            sticky: false,
+        };
+    }
+    let mut fx = ReaderEffects::default();
+    assert!(!r.reader.vact_enter_primary(DocId(1), run_id, &mut fx));
+    assert!(pointer_effects(&fx).is_empty(), "{fx:?}");
 }
 
 /// Telegram Web A's message shape: one message host in a group, a real wrapper containing

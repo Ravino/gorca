@@ -56,9 +56,9 @@ pub fn passes_through(role: SemRole, facts: PassFacts, reason: Reason) -> bool {
                 && !facts.read_only
                 && !matches!(role, SemRole::Document | SemRole::DocumentWeb);
             // D-1 (NVDA `SWITCH_TO_PASS_THROUGH_ON_FOCUS_ROLES`, `ALWAYS_SWITCH...` grid cells):
-            // a focus event on a radio button, tab, menu or list item, or on a focusable cell of
-            // an interactive grid enters focus mode so the arrows drive the widget. Activation
-            // (Enter in browse mode) keeps the browse rules.
+            // a focus event on a radio button, tab, menu item or focusable list item, option or
+            // cell of an interactive grid enters focus mode so the arrows drive the widget.
+            // Activation (Enter in browse mode) keeps the browse rules.
             let focus_widget = reason == Reason::Focus
                 && match role {
                     // The node is the target of a focus event: these roles are widgets whatever
@@ -66,12 +66,17 @@ pub fn passes_through(role: SemRole, facts: PassFacts, reason: Reason) -> bool {
                     SemRole::Radio | SemRole::MenuItemRadio | SemRole::Tab | SemRole::MenuItem => {
                         true
                     }
-                    SemRole::ListItem | SemRole::Option => facts.focusable || facts.selectable,
-                    SemRole::Cell
+                    // A selectable list item (a selectable message row) stays in browse mode:
+                    // selection is its content state, and the row's primary action still needs
+                    // Enter in browse mode. A focusable row, and a selectable option, are
+                    // widgets and enter focus mode.
+                    SemRole::ListItem
+                    | SemRole::Cell
                     | SemRole::GridCell
                     | SemRole::Row
                     | SemRole::ColumnHeader
                     | SemRole::RowHeader => facts.focusable,
+                    SemRole::Option => facts.focusable || facts.selectable,
                     SemRole::Unknown
                     | SemRole::Generic
                     | SemRole::Alert
@@ -487,6 +492,24 @@ mod tests {
         // a plain table cell or list item (not focusable) stays document text
         assert!(!passes_through(SemRole::Cell, PLAIN, Reason::Focus));
         assert!(!passes_through(SemRole::ListItem, PLAIN, Reason::Focus));
+        // A selectable list item is a row, not a focus widget: its selection state is spoken
+        // and its primary action stays reachable in browse mode. A focusable one is a widget;
+        // an option of a listbox still enters focus mode on a focus event.
+        let selectable = PassFacts {
+            selectable: true,
+            ..PLAIN
+        };
+        assert!(!passes_through(
+            SemRole::ListItem,
+            selectable,
+            Reason::Focus
+        ));
+        assert!(!passes_through(
+            SemRole::ListItem,
+            selectable,
+            Reason::Activate
+        ));
+        assert!(passes_through(SemRole::Option, selectable, Reason::Focus));
     }
 
     #[test]

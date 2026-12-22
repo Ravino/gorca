@@ -326,8 +326,11 @@ pub(crate) fn host_vacts(
     Ok(None)
 }
 
-/// Hint check shared by the focus presenter and browse lines: does `id` (or its host ancestor)
-/// carry at least one action available under `avail`? Secret nodes and subtrees never do.
+/// Hint check shared by the focus presenter and browse lines: does `id` itself carry at least
+/// one action available under `avail`? Ancestor hosts are deliberately not consulted here: a
+/// message row's actions belong to that row, not to every text/run descendant, or the hint
+/// would be spoken everywhere (M-1/M-3 owner feedback). Functional actions (`vact_node_info`)
+/// still resolve the nearest host. Secret nodes and subtrees never hint.
 pub(crate) fn node_has_available_vacts(
     doc: &gorca_doc::web::WebDoc,
     id: DocNodeId,
@@ -336,7 +339,15 @@ pub(crate) fn node_has_available_vacts(
     if !avail.enabled {
         return false;
     }
-    matches!(host_vacts(doc, id), Ok(Some((_, acts))) if avail.any(&acts))
+    let Some(v) = doc.node(id) else {
+        return false;
+    };
+    if crate::speakable::secret(doc, id) {
+        return false;
+    }
+    v.data
+        .and_then(|m| m.vacts.as_deref())
+        .is_some_and(|acts| avail.any(acts))
 }
 
 impl Reader {
@@ -348,6 +359,18 @@ impl Reader {
     fn vact_node_info(&self, key: NodeKey) -> Option<NodeInfo> {
         let b = self.web.as_ref()?;
         let (doc, id) = b.join.get(key)?;
+        self.vact_info_at(doc, id, Some(key))
+    }
+
+    /// The same for a document node that need not have a join entry of its own (a run leaf of a
+    /// selectable row): the virtual-action host is found by walking the document tree.
+    fn vact_info_at(
+        &self,
+        doc: DocId,
+        id: DocNodeId,
+        fallback_key: Option<NodeKey>,
+    ) -> Option<NodeInfo> {
+        let b = self.web.as_ref()?;
         let h = b.docs.get(doc)?;
         h.read.with(|d| {
             let v = d.node(id)?;
@@ -380,9 +403,9 @@ impl Reader {
                 Ok(None) => (id, None),
                 Err(()) => return None,
             };
-            let host_key = b.join.key_of(doc, host_id).unwrap_or(key);
+            let host_key = b.join.key_of(doc, host_id).or(fallback_key);
             Some(NodeInfo {
-                key: Some(host_key),
+                key: host_key,
                 doc,
                 node: host_id,
                 name,
@@ -950,10 +973,7 @@ impl Reader {
         if !self.cmd.effective.vactions.enabled {
             return false;
         }
-        let Ok(key) = self.web_key_of(doc, cursor) else {
-            return false;
-        };
-        let Some(info) = self.vact_node_info(key) else {
+        let Some(info) = self.vact_info_at(doc, cursor, None) else {
             return false;
         };
         if info.native_activatable {
@@ -986,8 +1006,10 @@ impl Reader {
         if !self.action_available(&a) {
             return false;
         }
-        let host = info.key.unwrap_or(key);
-        self.vact_record_origin(cursor_key(cursor, key), Some((info.doc, info.node)));
+        let Some(host) = info.key else {
+            return false;
+        };
+        self.vact_record_origin(host, Some((info.doc, info.node)));
         self.vact_start(
             host,
             Some((info.doc, info.node)),
@@ -2285,8 +2307,4 @@ fn step_target(step: &VActStep) -> VActTarget {
         VActStep::Hover(h) => h.target,
         VActStep::Keys(_) | VActStep::Await(_) => VActTarget::Host,
     }
-}
-
-fn cursor_key(_node: DocNodeId, key: NodeKey) -> NodeKey {
-    key
 }

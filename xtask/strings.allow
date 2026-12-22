@@ -321,3 +321,4 @@ crates/gorca-daemon/src/clipboard.rs | clipboard: no session bus address; virtua
 crates/gorca-daemon/src/clipboard.rs | clipboard: cannot connect to the session bus; virtual copy and clipboard reads are unavailable
 crates/gorca-daemon/src/clipboard.rs | clipboard: the session bus did not answer; virtual copy and clipboard reads are unavailable
 crates/gorca-daemon/src/plugins.rs | system scopes package refused: application scopes stay closed
+crates/gorca-core/src/review/build.rs | locate target path unresolved
