@@ -122,13 +122,18 @@ cannot be rebound.
 ## Virtual actions
 
 `[report] actions_hint` controls the "has actions" hint announced on a node that offers virtual
-actions (ADR-0028): `"word"` (default) speaks it, `"cue"` plays the actions earcon instead, and
-`"off"` silences it without changing what Enter or the actions menu does. `virtual_buttons`
+actions (ADR-0028): `"off"` (default) silences it without changing what Enter or the actions menu
+does, `"word"` speaks it, and `"cue"` plays the actions earcon instead. The hint is reported only
+for the node itself that carries the actions, never for every descendant. `virtual_buttons`
 (default `true`) makes first-party virtual buttons navigation stops. `destructive_warning`
 (`"full"`, `"brief"` or `"cue"`; never off) chooses how a destructive action warns before its
-second press. The `verbosity.level` presets set them as a bundle (`brief` gives `"cue"`, `true`,
-`"brief"`); an explicit `report.*` value wins. `report.actions_hint_cycle` and
-`report.virtual_buttons_toggle` change the session value; `gorca+Shift+A` opens the actions menu
+second press. The `verbosity.level` presets set them as a bundle (`brief` gives
+`destructive_warning = "brief"`; `brief` and `normal` keep `actions_hint = "off"`; `verbose`
+gives `actions_hint = "word"`); an explicit `report.*` value wins.
+`report.actions_hint_cycle` and
+`report.virtual_buttons_toggle` change the session value; an explicit global `report.actions_hint`,
+`report.destructive_warning` or `report.virtual_buttons` value wins over the preset even when it equals the static
+default (for example `actions_hint = "off"` under `verbosity.level = "verbose"`). `gorca+Shift+A` opens the actions menu
 (`vactions.menu`) in the desktop presets and `orca-laptop`, while `nvda-laptop` keeps that chord for
 `review.say_all`, binds `gorca+Ctrl+Shift+A` to the menu, and leaves the hint cycle unbound.
 
@@ -605,7 +610,7 @@ indentation = "off"
 # How progress bars are reported: off, speech, tone or both. (one of "off", "speech", "tone" or "both")
 progress = "off"
 # How a node with offered virtual actions announces them: word, cue or off. (one of "word", "cue" or "off")
-actions_hint = "word"
+actions_hint = "off"
 # Offer virtual buttons of first-party actions as a navigation stop. (true or false)
 virtual_buttons = true
 # How a destructive virtual action warns before its second press: full, brief or cue. (one of "full", "brief" or "cue")

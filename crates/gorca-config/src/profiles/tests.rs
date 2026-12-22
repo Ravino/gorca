@@ -176,6 +176,99 @@ fn m15a_report_review_and_selection_model_layer_through_profiles() {
 }
 
 #[test]
+fn actions_hint_defaults_off_and_follows_the_verbosity_preset() {
+    use crate::ActionsHint;
+    let hint = |global: &str| {
+        let s = snapshot(Vec::new(), Vec::new(), Some(global));
+        s.resolve_for(&app("other")).settings.report.actions_hint
+    };
+    assert_eq!(hint(""), ActionsHint::Off);
+    assert_eq!(hint("[verbosity]\nlevel = \"brief\"\n"), ActionsHint::Off);
+    assert_eq!(hint("[verbosity]\nlevel = \"normal\"\n"), ActionsHint::Off);
+    assert_eq!(
+        hint("[verbosity]\nlevel = \"verbose\"\n"),
+        ActionsHint::Word
+    );
+    // An explicit report value wins over the preset even when it equals the static default: the
+    // verbosity-preset keys are the UB-1 exception (MF-3).
+    assert_eq!(
+        hint("[verbosity]\nlevel = \"verbose\"\n[report]\nactions_hint = \"off\"\n"),
+        ActionsHint::Off
+    );
+    assert_eq!(
+        hint("[verbosity]\nlevel = \"verbose\"\n[report]\nactions_hint = \"cue\"\n"),
+        ActionsHint::Cue
+    );
+    assert_eq!(
+        hint("[verbosity]\nlevel = \"normal\"\n[report]\nactions_hint = \"word\"\n"),
+        ActionsHint::Word
+    );
+    assert_eq!(
+        hint("[verbosity]\nlevel = \"normal\"\n[report]\nactions_hint = \"cue\"\n"),
+        ActionsHint::Cue
+    );
+    // `destructive_warning` has the same explicit-default precedence: `full` blocks `brief`.
+    let destructive = |global: &str| {
+        let s = snapshot(Vec::new(), Vec::new(), Some(global));
+        s.resolve_for(&app("other"))
+            .settings
+            .report
+            .destructive_warning
+    };
+    assert_eq!(
+        destructive("[verbosity]\nlevel = \"brief\"\n"),
+        crate::DestructiveWarning::Brief
+    );
+    assert_eq!(
+        destructive("[verbosity]\nlevel = \"brief\"\n[report]\ndestructive_warning = \"full\"\n"),
+        crate::DestructiveWarning::Full
+    );
+}
+
+#[test]
+fn explicit_actions_hint_off_survives_save_and_reload_under_verbose() {
+    use crate::ActionsHint;
+    use crate::control::{ControlTarget, plan_control_set};
+    let global = "[verbosity]\nlevel = \"verbose\"\n";
+    let s = snapshot(Vec::new(), Vec::new(), Some(global));
+    assert_eq!(
+        s.resolve_for(&app("x")).settings.report.actions_hint,
+        ActionsHint::Word
+    );
+    let s = plan_control_set(
+        &s,
+        &ControlTarget::Global,
+        &KeyRef::Core(k("report.actions_hint")),
+        Value::Str("off".to_owned()),
+    )
+    .unwrap();
+    assert_eq!(
+        s.resolve_for(&app("x")).settings.report.actions_hint,
+        ActionsHint::Off
+    );
+    let plan = s.plan_save(&disk_of(Some(global), &[])).unwrap();
+    let saved = plan
+        .steps
+        .iter()
+        .find(|st| st.file == FileId::Global)
+        .expect("global step")
+        .text
+        .clone();
+    let done = s.complete(&plan, plan.steps.len());
+    assert_eq!(
+        done.resolve_for(&app("x")).settings.report.actions_hint,
+        ActionsHint::Off,
+        "saved edit keeps the explicit off"
+    );
+    let reloaded = snapshot(Vec::new(), Vec::new(), Some(&saved));
+    assert_eq!(
+        reloaded.resolve_for(&app("x")).settings.report.actions_hint,
+        ActionsHint::Off,
+        "reloading the saved file keeps the explicit off under verbose"
+    );
+}
+
+#[test]
 fn layer_order_and_origins() {
     let names = vec![Glob::new("firefox*").unwrap()];
     let row_text = |v: &str| {
@@ -867,19 +960,22 @@ fn oracle(s: &ProfileSnapshot, facts: &FocusFacts<'_>) -> BTreeMap<String, Value
         out.insert(key.def().path(), v);
     }
     // ADR-0028 2.2.1: the verbosity preset bundle applies to report keys left at Default.
-    if out.get("verbosity.level") == Some(&Value::Str("brief".to_owned())) {
-        if !explicit["report.actions_hint"] {
-            out.insert(
-                "report.actions_hint".to_owned(),
-                Value::Str("cue".to_owned()),
-            );
-        }
-        if !explicit["report.destructive_warning"] {
-            out.insert(
-                "report.destructive_warning".to_owned(),
-                Value::Str("brief".to_owned()),
-            );
-        }
+    // `actions_hint` is off at brief and normal (the default) and becomes `word` at verbose.
+    if out.get("verbosity.level") == Some(&Value::Str("brief".to_owned()))
+        && !explicit["report.destructive_warning"]
+    {
+        out.insert(
+            "report.destructive_warning".to_owned(),
+            Value::Str("brief".to_owned()),
+        );
+    }
+    if out.get("verbosity.level") == Some(&Value::Str("verbose".to_owned()))
+        && !explicit["report.actions_hint"]
+    {
+        out.insert(
+            "report.actions_hint".to_owned(),
+            Value::Str("word".to_owned()),
+        );
     }
     out
 }

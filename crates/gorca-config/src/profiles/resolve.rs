@@ -218,6 +218,18 @@ struct Fold {
     ub1: Vec<KeyRef>,
 }
 
+/// Keys the verbosity preset bundle owns when no explicit value is set (ADR-0028 §2.2.1).
+fn verbosity_preset_key(k: KeyId) -> bool {
+    let d = k.def();
+    matches!(
+        (d.section, d.key),
+        (
+            "report",
+            "actions_hint" | "destructive_warning" | "virtual_buttons"
+        )
+    )
+}
+
 impl ProfileSnapshot {
     /// The effective `profiles.rows` map: the global file with the unsaved edit on top.
     pub(crate) fn rows_map(&self) -> BTreeMap<String, bool> {
@@ -416,11 +428,15 @@ impl ProfileSnapshot {
             layer(&mut cx, &p.values, &p.ext, &lref, true, None);
         }
         // L5 user base: the file, skipping entries equal to the default (UB-1), then its delta.
+        // The verbosity-preset-controlled `report.*` keys are the exception: an explicit file
+        // value (even one equal to the static default, such as `actions_hint = "off"`) is an
+        // explicit choice and must beat the preset, as the settings cycle, save/reload and
+        // docs say (MF-3). Only keys absent from the file follow `verbosity.level`.
         for (k, v) in base.user.file.iter() {
             if self.deltas.base.removed.contains(&KeyRef::Core(k)) {
                 continue;
             }
-            if !k.def().privacy && is_default(&base.defaults, k, v) {
+            if !k.def().privacy && !verbosity_preset_key(k) && is_default(&base.defaults, k, v) {
                 if cx.origin[k.index()] != LayerRef::Default {
                     cx.ub1.push(KeyRef::Core(k));
                 }
@@ -505,17 +521,21 @@ impl ProfileSnapshot {
         }
         // The verbosity preset bundle (ADR-0028 §2.2.1): an explicit `report.*` key beats the
         // preset, so only report keys still at their origin Default follow `verbosity.level`.
-        let brief = cx.settings.verbosity.level == crate::settings::Verbosity::Brief;
+        let level = cx.settings.verbosity.level;
+        let brief = level == crate::settings::Verbosity::Brief;
+        let verbose = level == crate::settings::Verbosity::Verbose;
         for (i, def) in SETTINGS.iter().enumerate() {
             if cx.origin.get(i) != Some(&LayerRef::Default) {
                 continue;
             }
             match (def.section, def.key) {
                 ("report", "actions_hint") => {
-                    cx.settings.report.actions_hint = if brief {
-                        crate::settings::ActionsHint::Cue
-                    } else {
+                    // Off by default (brief and normal); the explicit setting or the verbose
+                    // preset brings the spoken hint back.
+                    cx.settings.report.actions_hint = if verbose {
                         crate::settings::ActionsHint::Word
+                    } else {
+                        crate::settings::ActionsHint::Off
                     };
                 }
                 ("report", "destructive_warning") => {

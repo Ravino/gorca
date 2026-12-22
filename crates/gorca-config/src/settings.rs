@@ -1130,12 +1130,12 @@ impl RestartReport {
 }
 
 /// How the "has actions" hint of a node with virtual actions is presented (`report.actions_hint`,
-/// ADR-0028 §2.2.1).
+/// ADR-0028 §2.2.1). Off by default; the verbosity preset enables the word at `verbose`.
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
 pub enum ActionsHint {
-    #[default]
     Word,
     Cue,
+    #[default]
     Off,
 }
 
@@ -1272,7 +1272,7 @@ impl Default for ReportSettings {
             diagnostics: true,
             indentation: IndentationReport::Off,
             progress: ProgressReport::Off,
-            actions_hint: ActionsHint::Word,
+            actions_hint: ActionsHint::Off,
             virtual_buttons: true,
             destructive_warning: DestructiveWarning::Full,
             synthetic_structure: false,
@@ -2348,7 +2348,7 @@ pub static SETTINGS: &[SettingDef] = &[
         "report",
         "actions_hint",
         SettingType::Enum(ActionsHint::NAMES),
-        "\"word\"",
+        "\"off\"",
     ),
     row("report", "virtual_buttons", SettingType::Bool, "true"),
     row(

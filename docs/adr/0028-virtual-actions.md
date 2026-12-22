@@ -251,15 +251,16 @@ key exists and both values are 0; M22d was to introduce them. VA-1 therefore add
 
 | Key | Values (default) | Bits | Silences | Never silenced |
 |---|---|---|---|---|
-| `report.actions_hint` | `word` \| `cue` \| `off` (`word`) | 2 | the "has actions" field (`cue` = the core `actions` earcon, no words) | Enter rule VA-P1, `vactions.menu`, `vactions.primary` |
+| `report.actions_hint` | `word` \| `cue` \| `off` (`off`) | 2 | the "has actions" field (`cue` = the core `actions` earcon, no words) | Enter rule VA-P1, `vactions.menu`, `vactions.primary` |
 | `report.virtual_buttons` | `true` \| `false` (`true`) | 1 | the virtual button as a browse / object-nav / quick-nav stop | the action itself (list, Enter primary) |
 | `report.destructive_warning` | `full` \| `brief` \| `cue` (`full`) | 2 | the confirmation wording: `full` "{label}: this cannot be undone. Press again to confirm", `brief` "Again: {label}", `cue` the core `confirm` earcon only | the second press itself (VS-8). There is no `off`: a silently pending confirmation makes the first press sound like a failure |
 
 - **Scope and layering.** `report.*` are Focus-scope keys (ADR-0016 §2.3 table): settable globally, per profile,
   per app and per site, with the usual origin explain. Not privacy keys.
-- **Presets.** The verbosity presets (owner QA-2) set them as one bundle: `verbosity.level = normal` → `word` /
-  `true` / `full`; `brief` → `cue` / `true` / `brief`. An explicit `report.*` key beats the preset; `verbosity.cycle`
-  therefore also switches the hint.
+- **Presets.** The verbosity presets (owner QA-2) set them as one bundle: `verbosity.level = normal` → `off` /
+  `true` / `full`; `brief` → `off` / `true` / `brief`; `verbose` → `word` / `true` / `full`. An explicit `report.*`
+  key beats the preset (including a file value equal to the static default, such as `actions_hint = "off"`: the
+  preset-controlled report keys are the UB-1 exception); `verbosity.cycle` therefore also switches the hint.
 - **Quick toggle.** Command `report.actions_hint_cycle` (word → cue → off → word, speaks the new value; context ANY,
   `max_press` 1), default chord `gorca+Ctrl+Shift+A` in the desktop presets and `orca-laptop` (unbound in
   `nvda-laptop`, where that chord opens the actions menu, ADR-0032 QW-12), and
