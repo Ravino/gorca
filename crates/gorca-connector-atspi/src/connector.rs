@@ -170,6 +170,14 @@ impl AtspiLabels {
     pub fn path_of(&self, key: NodeKey) -> Option<Arc<str>> {
         self.paths.get(key)
     }
+
+    /// Remember paths fetched by an attached document source (M-1), so `Locate` resolves joined
+    /// document nodes through the same reverse table as connector fetches and events.
+    pub fn remember_paths(&self, nodes: &[(NodeKey, String)]) {
+        for (key, path) in nodes {
+            self.paths.insert_doc(*key, path);
+        }
+    }
 }
 
 /// State that outlives one run of the connector (the daemon restarts it with backoff): the path

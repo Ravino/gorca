@@ -57,9 +57,62 @@ fn visible_rect(r: Rect, clips: &[Rect]) -> Option<Visible> {
     Some(Visible { x0, y0, x1, y1 })
 }
 
+#[cfg(test)]
 pub(crate) fn target_point(r: Rect, clips: &[Rect]) -> Option<(f64, f64)> {
     let v = visible_rect(r, clips)?;
     Some((f64::midpoint(v.x0, v.x1), f64::midpoint(v.y0, v.y1)))
+}
+
+/// Candidate points for an aim, the preferred point first. A centre aim samples the visible
+/// rectangle: the centre first, then edge and corner interiors so a floating composer, selection
+/// toolbar or page overlay covering one part does not hide the rest (probe7 overlay hazard); the
+/// primary point uses the legacy hit-test policy and every fallback sample must match the target
+/// fail closed without hitting an interactive descendant, so a covered target with no safe point
+/// refuses the click. An explicit `At` point stays exact; an `Outside` aim keeps its strip point
+/// first and adds samples that are outside the excluded rectangle.
+fn target_points(r: Rect, clips: &[Rect], aim: &Aim, excluded: Option<Rect>) -> Vec<(f64, f64)> {
+    const SAMPLES: [(u16, u16); 9] = [
+        (500, 500),
+        (500, 50),
+        (500, 950),
+        (50, 500),
+        (950, 500),
+        (50, 50),
+        (950, 50),
+        (50, 950),
+        (950, 950),
+    ];
+    let mut out = Vec::with_capacity(SAMPLES.len());
+    let push = |p: Option<(f64, f64)>, out: &mut Vec<(f64, f64)>| {
+        if let Some(p) = p
+            && !out.contains(&p)
+        {
+            out.push(p);
+        }
+    };
+    match aim {
+        Aim::Centre => {
+            for (x, y) in SAMPLES {
+                push(target_point_at(r, clips, x, y), &mut out);
+            }
+        }
+        Aim::At { x, y } => push(target_point_at(r, clips, *x, *y), &mut out),
+        Aim::Outside(_) => {
+            if let Some(e) = excluded {
+                push(target_point_outside(r, clips, e), &mut out);
+            }
+            let visible_excluded = excluded.and_then(|e| visible_rect(e, clips));
+            for (sx, sy) in SAMPLES {
+                if let Some(p) = target_point_at(r, clips, sx, sy)
+                    && visible_excluded
+                        .is_none_or(|e| p.0 < e.x0 || p.0 > e.x1 || p.1 < e.y0 || p.1 > e.y1)
+                {
+                    push(Some(p), &mut out);
+                }
+            }
+        }
+    }
+    out
 }
 
 /// A point at `(x, y)` in 1/1000 of the visible rectangle, kept strictly inside it (0 and 1000
@@ -281,15 +334,14 @@ async fn locate_path(
             gorca_connector_api::LOCATE_STALE.to_owned(),
         ));
     }
-    let (x, y) = match &aim {
-        Aim::Centre => target_point(rect, &clips),
-        Aim::At { x, y } => target_point_at(rect, &clips, *x, *y),
-        Aim::Outside(excluded) => {
-            let excl = target_rect(c, excluded, None, None, dl).await?.rect;
-            target_point_outside(rect, &clips, excl)
-        }
-    }
-    .ok_or(BackendError::NotSupported)?;
+    let excluded_rect = match &aim {
+        Aim::Outside(excluded) => Some(target_rect(c, excluded, None, None, dl).await?.rect),
+        Aim::Centre | Aim::At { .. } => None,
+    };
+    let points = target_points(rect, &clips, &aim, excluded_rect);
+    let Some(&primary) = points.first() else {
+        return Err(BackendError::NotSupported);
+    };
     let hit_aim = match &aim {
         Aim::Centre => HitAim::Centre,
         Aim::At { .. } => HitAim::Aimed { excluded: None },
@@ -305,25 +357,33 @@ async fn locate_path(
     // helper cannot see it) and takes an error or a disagreement as "covered". A char-extents
     // fallback also asks it in every engine and fails closed on an error, an empty answer or a
     // disagreement (M-4 / ADR-0028 G-3): an unverified fallback is never clicked.
-    if (!device || must_verify)
-        && !hit_test_ok(
+    let (x, y) = if !device || must_verify {
+        // Try the centre, then edge and corner interiors of the visible target: a floating
+        // composer or overlay may cover one point while the target itself is exposed at
+        // another. Every candidate goes through the same target/inside/direct-parent check; if
+        // none verifies, the click is refused (probe7 overlay hazard, M-4).
+        let Some(point) = first_verified_point(
             c,
             &top_path,
             start,
-            (x, y),
+            &points,
             hit_aim,
             must_verify,
             dl,
             &parent_of,
         )
         .await
-    {
-        return Err(BackendError::Protocol(if strict {
-            gorca_connector_api::LOCATE_COVERED.to_owned()
-        } else {
-            "hit test disagrees".to_owned()
-        }));
-    }
+        else {
+            return Err(BackendError::Protocol(if strict {
+                gorca_connector_api::LOCATE_COVERED.to_owned()
+            } else {
+                "hit test disagrees".to_owned()
+            }));
+        };
+        point
+    } else {
+        primary
+    };
     Ok(PointTarget::Window {
         top: ToplevelHint {
             pid,
@@ -520,12 +580,77 @@ impl HitCalls for super::caller::Caller {
     }
 }
 
+/// How one candidate point is judged by [`hit_test_ok`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum HitPolicy {
+    /// The preferred point of a request: an unreadable hit test keeps the legacy fail-open
+    /// verdict for a non-strict, non-fallback mouse command; strict requests fail closed.
+    Primary { verified: bool },
+    /// A fallback sample tried after the preferred point was covered: always fail closed and
+    /// never accept an interactive descendant or the target's direct parent.
+    Fallback,
+}
+
+/// The first candidate point whose application hit test verifies the target. Only the primary
+/// point may use the legacy fail-open verdict; every later sample is verified fail closed (MF-1)
+/// and rejects interactive descendants and direct-parent answers (MF-2). A covered target with no
+/// safe exposed point yields `None` (never a guessed click).
+#[allow(clippy::too_many_arguments)]
+async fn first_verified_point<C: HitCalls + ?Sized>(
+    c: &C,
+    top: &Arc<str>,
+    start: &Arc<str>,
+    points: &[(f64, f64)],
+    aim: HitAim<'_>,
+    verified: bool,
+    dl: Deadline,
+    parent_of: &impl Fn(&str, &str) -> Option<Arc<str>>,
+) -> Option<(f64, f64)> {
+    let mut iter = points.iter();
+    let &first = iter.next()?;
+    if hit_test_ok(
+        c,
+        top,
+        start,
+        first,
+        aim,
+        HitPolicy::Primary { verified },
+        dl,
+        parent_of,
+    )
+    .await
+    {
+        return Some(first);
+    }
+    for &(x, y) in iter {
+        if dl.expired(Instant::now()) {
+            break;
+        }
+        if hit_test_ok(
+            c,
+            top,
+            start,
+            (x, y),
+            aim,
+            HitPolicy::Fallback,
+            dl,
+            parent_of,
+        )
+        .await
+        {
+            return Some((x, y));
+        }
+    }
+    None
+}
+
 /// Does the application's own hit test agree that `at` is on `start` or inside it? Toolkits answer the direct child
 /// of the asked container (GTK3) or the deepest object (Gecko, Blink), so the question is repeated on every answer
 /// until the object answers itself or nothing. For an explicit mouse command on a confirmed SHOWING target a toolkit
 /// with no hit test (an error, a null answer on the toplevel, an object of another process) agrees: the sink's pick
-/// is then the only check. A strict request or a fallback target (`verified`) fails closed on any unreadable or
-/// disagreeing answer (M-4 / ADR-0028 G-3): no click without a verified application hit.
+/// is then the only check. A strict request, a fallback target (`verified`), or a fallback candidate (`Fallback`)
+/// fails closed on any unreadable or disagreeing answer (M-4 / ADR-0028 G-3): no click without a verified
+/// application hit. Fallback candidates also reject interactive descendants and direct-parent answers (MF-2).
 #[allow(clippy::too_many_arguments)] // the locate request fields, kept flat like its call sites
 async fn hit_test_ok<C: HitCalls + ?Sized>(
     c: &C,
@@ -533,13 +658,18 @@ async fn hit_test_ok<C: HitCalls + ?Sized>(
     start: &Arc<str>,
     at: (f64, f64),
     aim: HitAim<'_>,
-    verified: bool,
+    policy: HitPolicy,
     dl: Deadline,
     parent_of: &impl Fn(&str, &str) -> Option<Arc<str>>,
 ) -> bool {
+    let fallback = policy == HitPolicy::Fallback;
+    let verified = match policy {
+        HitPolicy::Primary { verified } => verified,
+        HitPolicy::Fallback => true,
+    };
     // The fail-open verdict of an unreadable answer: agree only for an explicit mouse command on
-    // a normal target (the sink's pick is then the only check); strict and fallback requests fail
-    // closed.
+    // a normal target (the sink's pick is then the only check); strict, fallback targets and
+    // fallback samples fail closed.
     let open = !verified;
     #[allow(clippy::cast_possible_truncation)] // coordinates are below COORD_LIMIT
     let (x, y) = (at.0.round() as i32, at.1.round() as i32);
@@ -574,6 +704,14 @@ async fn hit_test_ok<C: HitCalls + ?Sized>(
                 HitAim::Aimed { .. } => true,
             };
         }
+        if fallback {
+            // MF-2: a fallback point inside an interactive descendant would run that child's
+            // handler, not the target's. An unreadable role of a descendant also fails closed.
+            match c.role(&path, dl).await {
+                Ok(raw) if !interactive_descendant_role(raw) => {}
+                Ok(_) | Err(_) => return false,
+            }
+        }
         match c.parent_ref(&path, dl).await {
             Ok(Some((b, p))) => match parent_of(&b, &p) {
                 Some(next) => path = next,
@@ -584,7 +722,7 @@ async fn hit_test_ok<C: HitCalls + ?Sized>(
             Err(_) => return open,
         }
     }
-    if matches!(aim, HitAim::Aimed { .. }) {
+    if fallback || matches!(aim, HitAim::Aimed { .. }) {
         return false;
     }
     // ... or the target's direct parent when that is an ordinary container (GTK3 and Gecko report a label or a text leaf as
@@ -601,6 +739,40 @@ async fn hit_test_ok<C: HitCalls + ?Sized>(
     match c.role(&cur, dl).await {
         Ok(raw) => hit_accepts(HitRel::DirectParent, Some(raw)),
         Err(_) => open,
+    }
+}
+
+/// Roles a fallback sample must not land inside: a click at that point would activate the
+/// descendant (a link, inline button, quote/jump section, form control) instead of the target.
+/// Unknown or invalid roles fail closed too, as does an unreadable role in [`hit_test_ok`].
+fn interactive_descendant_role(raw: u32) -> bool {
+    use atspi::Role;
+    match Role::try_from(raw) {
+        Ok(
+            Role::Button
+            | Role::PushButtonMenu
+            | Role::ToggleButton
+            | Role::Link
+            | Role::MenuItem
+            | Role::CheckMenuItem
+            | Role::RadioMenuItem
+            | Role::CheckBox
+            | Role::RadioButton
+            | Role::PageTab
+            | Role::ComboBox
+            | Role::Slider
+            | Role::SpinButton
+            | Role::Entry
+            | Role::PasswordText
+            | Role::Section
+            | Role::BlockQuote
+            | Role::Embedded
+            | Role::Unknown
+            | Role::Extended
+            | Role::Invalid,
+        )
+        | Err(_) => true,
+        Ok(_) => false,
     }
 }
 
@@ -1046,7 +1218,7 @@ mod tests {
                 &start,
                 (10.0, 20.0),
                 HitAim::Centre,
-                true,
+                HitPolicy::Primary { verified: true },
                 dl(),
                 &map_parent,
             )
@@ -1062,7 +1234,7 @@ mod tests {
                 &start,
                 (10.0, 20.0),
                 HitAim::Centre,
-                false,
+                HitPolicy::Primary { verified: false },
                 dl(),
                 &map_parent,
             )
@@ -1078,7 +1250,7 @@ mod tests {
                 &start,
                 (10.0, 20.0),
                 HitAim::Centre,
-                true,
+                HitPolicy::Primary { verified: true },
                 dl(),
                 &map_parent,
             )
@@ -1095,11 +1267,349 @@ mod tests {
                 &start,
                 (10.0, 20.0),
                 HitAim::Centre,
+                HitPolicy::Primary { verified: true },
+                dl(),
+                &map_parent,
+            )
+            .await
+        );
+    }
+
+    /// Probe7 overlay hazard: a tall message wrapper's visible centre lies under the floating
+    /// composer. The locator must choose another verified point inside the target; when the
+    /// overlay covers every candidate it refuses instead of clicking the overlay.
+    struct OverlayHit {
+        cover_from_y: i32,
+    }
+
+    impl HitCalls for OverlayHit {
+        fn accessible_at_point<'a>(
+            &'a self,
+            path: &'a str,
+            _x: i32,
+            y: i32,
+            _dl: Deadline,
+        ) -> BoxFuture<'a, Result<Option<(String, String)>, DbusError>> {
+            let r = if path != "/top" {
+                Ok(None)
+            } else if y >= self.cover_from_y {
+                Ok(Some(("app".to_owned(), "/composer".to_owned())))
+            } else {
+                Ok(Some(("app".to_owned(), "/start".to_owned())))
+            };
+            Box::pin(std::future::ready(r))
+        }
+
+        fn parent_ref<'a>(
+            &'a self,
+            path: &'a str,
+            _dl: Deadline,
+        ) -> BoxFuture<'a, Result<Option<(String, String)>, DbusError>> {
+            let r = match path {
+                "/composer" | "/start" => Ok(Some(("app".to_owned(), "/top".to_owned()))),
+                _ => Ok(None),
+            };
+            Box::pin(std::future::ready(r))
+        }
+
+        fn role<'a>(
+            &'a self,
+            _path: &'a str,
+            _dl: Deadline,
+        ) -> BoxFuture<'a, Result<u32, DbusError>> {
+            Box::pin(std::future::ready(Ok(atspi::Role::Button as u32)))
+        }
+    }
+
+    #[tokio::test]
+    async fn an_overlay_covering_the_centre_chooses_an_exposed_point_or_refuses() {
+        let top: Arc<str> = Arc::from("/top");
+        let start: Arc<str> = Arc::from("/start");
+        let target = r(100, 100, 300, 600);
+        let clips = [r(0, 0, 500, 700)];
+        // The visible centre is (250, 400), under the composer at y >= 300.
+        let points = target_points(target, &clips, &Aim::Centre, None);
+        assert_eq!(points.len(), 9);
+        let hit = OverlayHit { cover_from_y: 300 };
+        assert!(
+            !hit_test_ok(
+                &hit,
+                &top,
+                &start,
+                points[0],
+                HitAim::Centre,
+                HitPolicy::Primary { verified: true },
+                dl(),
+                &map_parent,
+            )
+            .await,
+            "the centre is covered"
+        );
+        let chosen = first_verified_point(
+            &hit,
+            &top,
+            &start,
+            &points,
+            HitAim::Centre,
+            true,
+            dl(),
+            &map_parent,
+        )
+        .await
+        .expect("an exposed point inside the target");
+        assert_ne!(chosen, points[0]);
+        assert!(chosen.0 >= 100.0 && chosen.0 <= 400.0);
+        assert!(chosen.1 >= 100.0 && chosen.1 <= 300.0, "chosen {chosen:?}");
+        // If the overlay covers the whole target, no point verifies: fail closed.
+        let hit = OverlayHit { cover_from_y: 0 };
+        assert!(
+            first_verified_point(
+                &hit,
+                &top,
+                &start,
+                &points,
+                HitAim::Centre,
                 true,
                 dl(),
                 &map_parent,
             )
             .await
+            .is_none(),
+            "a fully covered target is never clicked"
+        );
+    }
+
+    /// MF-1: after the primary point is covered cleanly, a fallback sample whose hit test is
+    /// unreadable must fail closed (never inherit the primary's legacy fail-open verdict).
+    struct FallbackErrorHit;
+
+    impl HitCalls for FallbackErrorHit {
+        fn accessible_at_point<'a>(
+            &'a self,
+            path: &'a str,
+            _x: i32,
+            y: i32,
+            _dl: Deadline,
+        ) -> BoxFuture<'a, Result<Option<(String, String)>, DbusError>> {
+            let r = if path != "/top" {
+                Ok(None)
+            } else if y >= 300 {
+                Ok(Some(("app".to_owned(), "/composer".to_owned())))
+            } else {
+                Err(mock_err())
+            };
+            Box::pin(std::future::ready(r))
+        }
+
+        fn parent_ref<'a>(
+            &'a self,
+            path: &'a str,
+            _dl: Deadline,
+        ) -> BoxFuture<'a, Result<Option<(String, String)>, DbusError>> {
+            let r = match path {
+                "/composer" | "/start" => Ok(Some(("app".to_owned(), "/top".to_owned()))),
+                _ => Ok(None),
+            };
+            Box::pin(std::future::ready(r))
+        }
+
+        fn role<'a>(
+            &'a self,
+            _path: &'a str,
+            _dl: Deadline,
+        ) -> BoxFuture<'a, Result<u32, DbusError>> {
+            Box::pin(std::future::ready(Ok(atspi::Role::Panel as u32)))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_fallback_sample_with_an_unreadable_hit_test_is_refused_after_a_covered_centre() {
+        let top: Arc<str> = Arc::from("/top");
+        let start: Arc<str> = Arc::from("/start");
+        let target = r(100, 100, 300, 600);
+        let clips = [r(0, 0, 500, 700)];
+        let points = target_points(target, &clips, &Aim::Centre, None);
+        assert!(
+            first_verified_point(
+                &FallbackErrorHit,
+                &top,
+                &start,
+                &points,
+                HitAim::Centre,
+                false,
+                dl(),
+                &map_parent,
+            )
+            .await
+            .is_none(),
+            "MF-1: fallback candidates must fail closed even for a non-strict request"
+        );
+        // The primary point itself still keeps the legacy fail-open verdict for a non-strict
+        // request when its own hit test cannot be read.
+        assert_eq!(
+            first_verified_point(
+                &FallbackErrorHit,
+                &top,
+                &start,
+                &[(200.0, 100.0)],
+                HitAim::Centre,
+                false,
+                dl(),
+                &map_parent,
+            )
+            .await,
+            Some((200.0, 100.0)),
+            "only the preferred point may fail open"
+        );
+    }
+
+    /// MF-2 fixture shape: the target wrapper contains an interactive quote/button/link. A
+    /// fallback sample landing on that child must be refused, and a non-interactive text leaf is
+    /// still accepted.
+    struct ChildHit {
+        child_role: u32,
+    }
+
+    impl HitCalls for ChildHit {
+        fn accessible_at_point<'a>(
+            &'a self,
+            path: &'a str,
+            _x: i32,
+            y: i32,
+            _dl: Deadline,
+        ) -> BoxFuture<'a, Result<Option<(String, String)>, DbusError>> {
+            let r = if path != "/top" {
+                Ok(None)
+            } else if y >= 300 {
+                Ok(Some(("app".to_owned(), "/composer".to_owned())))
+            } else {
+                Ok(Some(("app".to_owned(), "/child".to_owned())))
+            };
+            Box::pin(std::future::ready(r))
+        }
+
+        fn parent_ref<'a>(
+            &'a self,
+            path: &'a str,
+            _dl: Deadline,
+        ) -> BoxFuture<'a, Result<Option<(String, String)>, DbusError>> {
+            let r = match path {
+                "/composer" | "/start" => Ok(Some(("app".to_owned(), "/top".to_owned()))),
+                "/child" => Ok(Some(("app".to_owned(), "/start".to_owned()))),
+                _ => Ok(None),
+            };
+            Box::pin(std::future::ready(r))
+        }
+
+        fn role<'a>(
+            &'a self,
+            path: &'a str,
+            _dl: Deadline,
+        ) -> BoxFuture<'a, Result<u32, DbusError>> {
+            let role = if path == "/child" {
+                self.child_role
+            } else {
+                atspi::Role::Panel as u32
+            };
+            Box::pin(std::future::ready(Ok(role)))
+        }
+    }
+
+    #[tokio::test]
+    async fn fallback_samples_reject_interactive_descendants_and_direct_parents() {
+        let top: Arc<str> = Arc::from("/top");
+        let start: Arc<str> = Arc::from("/start");
+        let target = r(100, 100, 300, 600);
+        let clips = [r(0, 0, 500, 700)];
+        let points = target_points(target, &clips, &Aim::Centre, None);
+        for role in [
+            atspi::Role::Button,
+            atspi::Role::Link,
+            atspi::Role::Section,
+            atspi::Role::BlockQuote,
+            atspi::Role::CheckBox,
+            atspi::Role::RadioButton,
+            atspi::Role::MenuItem,
+            atspi::Role::CheckMenuItem,
+            atspi::Role::RadioMenuItem,
+            atspi::Role::ComboBox,
+            atspi::Role::PageTab,
+            atspi::Role::Slider,
+            atspi::Role::Entry,
+            atspi::Role::ToggleButton,
+            atspi::Role::PushButtonMenu,
+            atspi::Role::Embedded,
+            atspi::Role::Unknown,
+        ] {
+            let hit = ChildHit {
+                child_role: role as u32,
+            };
+            assert!(
+                first_verified_point(
+                    &hit,
+                    &top,
+                    &start,
+                    &points,
+                    HitAim::Centre,
+                    false,
+                    dl(),
+                    &map_parent,
+                )
+                .await
+                .is_none(),
+                "MF-2: fallback must not click a {role:?} descendant"
+            );
+        }
+        let text = ChildHit {
+            child_role: atspi::Role::Static as u32,
+        };
+        let chosen = first_verified_point(
+            &text,
+            &top,
+            &start,
+            &points,
+            HitAim::Centre,
+            false,
+            dl(),
+            &map_parent,
+        )
+        .await
+        .expect("a non-interactive text descendant is safe");
+        assert_ne!(chosen, points[0]);
+        // Direct-parent acceptance is only for the primary point, never for fallback samples.
+        let mut hit = MockHit::default();
+        hit.answer("/top", Some("/container"));
+        hit.answer("/container", None);
+        hit.parent("/container", Some("/top"));
+        hit.parent("/start", Some("/container"));
+        hit.roles
+            .insert("/container".to_owned(), atspi::Role::Panel as u32);
+        assert!(
+            hit_test_ok(
+                &hit,
+                &top,
+                &start,
+                (10.0, 20.0),
+                HitAim::Centre,
+                HitPolicy::Primary { verified: true },
+                dl(),
+                &map_parent,
+            )
+            .await
+        );
+        assert!(
+            !hit_test_ok(
+                &hit,
+                &top,
+                &start,
+                (10.0, 20.0),
+                HitAim::Centre,
+                HitPolicy::Fallback,
+                dl(),
+                &map_parent,
+            )
+            .await,
+            "MF-2: a fallback sample must not accept the direct parent"
         );
     }
 
@@ -1120,7 +1630,7 @@ mod tests {
                 &start,
                 (10.0, 20.0),
                 HitAim::Centre,
-                true,
+                HitPolicy::Primary { verified: true },
                 dl(),
                 &map_parent,
             )
@@ -1143,7 +1653,7 @@ mod tests {
                 &start,
                 (10.0, 20.0),
                 HitAim::Centre,
-                true,
+                HitPolicy::Primary { verified: true },
                 dl(),
                 &map_parent,
             )
@@ -1162,7 +1672,7 @@ mod tests {
                 &start,
                 (10.0, 20.0),
                 HitAim::Centre,
-                true,
+                HitPolicy::Primary { verified: true },
                 dl(),
                 &map_parent,
             )
@@ -1184,11 +1694,135 @@ mod tests {
                 &start,
                 (10.0, 20.0),
                 HitAim::Centre,
-                true,
+                HitPolicy::Primary { verified: true },
                 dl(),
                 &map_parent,
             )
             .await
         );
+    }
+    #[test]
+    fn outside_aim_samples_stay_outside_the_excluded_rectangle() {
+        let clips = [r(0, 0, 500, 400)];
+        let row = r(100, 100, 200, 60);
+        let bubble = r(150, 110, 100, 30);
+        let points = target_points(
+            row,
+            &clips,
+            &Aim::Outside(Arc::from("/bubble")),
+            Some(bubble),
+        );
+        assert!(!points.is_empty());
+        for (x, y) in points {
+            assert!(
+                x < 150.0 || x > 250.0 || y < 110.0 || y > 140.0,
+                "sample ({x}, {y}) lies inside the excluded bubble"
+            );
+        }
+    }
+
+    /// MF-2 fixture shape: the Telegram `.message-content-wrapper` target is covered over its
+    /// lower part by the floating composer; its exposed upper samples hit a sender link, an
+    /// embedded message and an inline button. None of those may run a child action; only when
+    /// an exposed sample hits plain text may the locator choose it.
+    struct TelegramWrapperHit {
+        static_right: bool,
+    }
+
+    impl HitCalls for TelegramWrapperHit {
+        fn accessible_at_point<'a>(
+            &'a self,
+            path: &'a str,
+            x: i32,
+            y: i32,
+            _dl: Deadline,
+        ) -> BoxFuture<'a, Result<Option<(String, String)>, DbusError>> {
+            let child = if path != "/top" {
+                None
+            } else if y >= 300 {
+                Some("/composer")
+            } else if x < 200 {
+                Some("/embedded")
+            } else if x > 300 {
+                Some(if self.static_right {
+                    "/static"
+                } else {
+                    "/inline-button"
+                })
+            } else {
+                Some("/sender-link")
+            };
+            let r = Ok(child.map(|c| ("app".to_owned(), c.to_owned())));
+            Box::pin(std::future::ready(r))
+        }
+
+        fn parent_ref<'a>(
+            &'a self,
+            path: &'a str,
+            _dl: Deadline,
+        ) -> BoxFuture<'a, Result<Option<(String, String)>, DbusError>> {
+            let parent = match path {
+                "/composer" | "/start" => Some("/top"),
+                "/sender-link" | "/embedded" | "/inline-button" | "/static" => Some("/start"),
+                _ => None,
+            };
+            let r = Ok(parent.map(|p| ("app".to_owned(), p.to_owned())));
+            Box::pin(std::future::ready(r))
+        }
+
+        fn role<'a>(
+            &'a self,
+            path: &'a str,
+            _dl: Deadline,
+        ) -> BoxFuture<'a, Result<u32, DbusError>> {
+            let role = match path {
+                "/composer" | "/inline-button" => atspi::Role::Button as u32,
+                "/sender-link" => atspi::Role::Link as u32,
+                "/embedded" => atspi::Role::Embedded as u32,
+                "/static" => atspi::Role::Static as u32,
+                _ => atspi::Role::Panel as u32,
+            };
+            Box::pin(std::future::ready(Ok(role)))
+        }
+    }
+
+    #[tokio::test]
+    async fn telegram_wrapper_edge_samples_never_click_interactive_children() {
+        let top: Arc<str> = Arc::from("/top");
+        let start: Arc<str> = Arc::from("/start");
+        let target = r(100, 100, 300, 600);
+        let clips = [r(0, 0, 500, 700)];
+        let points = target_points(target, &clips, &Aim::Centre, None);
+        assert!(
+            first_verified_point(
+                &TelegramWrapperHit {
+                    static_right: false
+                },
+                &top,
+                &start,
+                &points,
+                HitAim::Centre,
+                false,
+                dl(),
+                &map_parent,
+            )
+            .await
+            .is_none(),
+            "link/embedded/inline-button exposed samples must all fail closed"
+        );
+        let chosen = first_verified_point(
+            &TelegramWrapperHit { static_right: true },
+            &top,
+            &start,
+            &points,
+            HitAim::Centre,
+            false,
+            dl(),
+            &map_parent,
+        )
+        .await
+        .expect("the plain-text exposed sample is safe");
+        assert_ne!(chosen, points[0]);
+        assert!(chosen.0 > 300.0 && chosen.1 < 300.0, "chosen {chosen:?}");
     }
 }

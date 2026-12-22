@@ -722,6 +722,9 @@ pub(crate) fn class_admitted(
 /// A key the path table no longer holds is `Unresolved`, never `Gone`: the object may well
 /// exist (PW-7).
 fn resolve(cx: &CallCx, key: NodeKey) -> Result<Resolved, BackendError> {
+    if key.app != cx.app {
+        return Err(BackendError::Unresolved);
+    }
     cx.paths
         .get(key)
         .map(|path| Resolved { key, path })

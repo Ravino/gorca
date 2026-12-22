@@ -433,6 +433,10 @@ impl gorca_doc_source_atspi::PathResolver for AtspiResolver {
         self.labels.path_of(key)
     }
 
+    fn remember_paths(&self, _app: gorca_model::AppId, nodes: &[(gorca_model::NodeKey, String)]) {
+        self.labels.remember_paths(nodes);
+    }
+
     fn a11y_address(&self) -> Option<String> {
         self.state.a11y_address()
     }
@@ -587,6 +591,41 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn doc_source_paths_bridge_into_the_connector_locate_table() {
+        let state = gorca_connector_atspi::AtspiState::default();
+        let resolver = AtspiResolver {
+            labels: state.labels(),
+            state: state.clone(),
+        };
+        let app = AppId {
+            connector: ConnectorId(1),
+            serial: 9,
+        };
+        let path = "/org/a11y/atspi/accessible/4242";
+        let key = NodeKey {
+            app,
+            local: gorca_dbus::drain::local_id(path),
+        };
+        gorca_doc_source_atspi::PathResolver::remember_paths(
+            &resolver,
+            app,
+            &[(key, path.to_owned())],
+        );
+        assert_eq!(
+            state.path_table().get(key).as_deref(),
+            Some(path),
+            "a doc-source node key resolves in the connector Locate table"
+        );
+        assert_eq!(
+            gorca_doc_source_atspi::PathResolver::path_of(&resolver, key).as_deref(),
+            Some(path),
+            "Locate resolves the doc-source key through the same path lookup"
+        );
+        state.path_table().forget_app(app);
+        assert!(state.path_table().get(key).is_none());
     }
 
     #[test]

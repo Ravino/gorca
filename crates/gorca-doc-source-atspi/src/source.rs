@@ -26,13 +26,14 @@ use gorca_doc_source_api::{
     JoinKeyCaps, RepairReport, SourceCaps, SourceError, SourceKind, web_attrs,
 };
 use gorca_model::{
-    DocDelta, DocHint, LocalId, NodeEvent, NodeKey, PropMask, Role, SrcNode, SrcNodeId, TextEdit,
-    TextUnit, WebEngine,
+    AppId, DocDelta, DocHint, LocalId, NodeEvent, NodeKey, PropMask, Role, SrcNode, SrcNodeId,
+    TextEdit, TextUnit, WebEngine,
 };
 use gorca_rt::{BoxFuture, Deadline, mpsc};
 use smallvec::SmallVec;
 
 use crate::events::{AtspiEvent, Dirty, DirtySet, EventKind, SettlePolicy};
+use crate::factory::PathResolver;
 use crate::fetch::{
     FetchError, FetchOpts, FetchTimings, FetchedDoc, PathTable, TextPolicy, fetch_document,
     fetch_first_block, fetch_forest,
@@ -256,6 +257,21 @@ pub struct AtspiDocSource {
     metrics: SourceMetrics,
     /// The engine's fusion tables for the document actor (`None`: no fused semantics).
     fuse: Option<gorca_doc_source_api::FuseSetup>,
+    /// Connector path-table bridge for `Locate` (M-1).
+    path_bridge: Option<PathBridge>,
+}
+
+struct PathBridge {
+    app: AppId,
+    resolver: Arc<dyn PathResolver>,
+}
+
+impl std::fmt::Debug for PathBridge {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PathBridge")
+            .field("app", &self.app)
+            .finish_non_exhaustive()
+    }
 }
 
 impl std::fmt::Debug for AtspiDocSource {
@@ -285,6 +301,7 @@ impl AtspiDocSource {
                 events,
                 metrics: metrics.clone(),
                 fuse: None,
+                path_bridge: None,
             },
             metrics,
         )
@@ -294,6 +311,14 @@ impl AtspiDocSource {
     #[must_use]
     pub fn with_fuse_setup(mut self, setup: Option<gorca_doc_source_api::FuseSetup>) -> Self {
         self.fuse = setup;
+        self
+    }
+
+    /// Hand fetched node paths to the connector's reverse table so `Locate` resolves the joined
+    /// document keys (factory sources; tests and tools without a connector leave it unset).
+    #[must_use]
+    pub fn with_path_bridge(mut self, app: AppId, resolver: Arc<dyn PathResolver>) -> Self {
+        self.path_bridge = Some(PathBridge { app, resolver });
         self
     }
 
@@ -626,6 +651,8 @@ struct Live {
     /// When the next retry of an Unknown privacy probe is due, and how many ran.
     privacy_retry_at: Option<Instant>,
     privacy_attempts: u8,
+    /// Connector path-table bridge for fetched node paths (M-1).
+    path_bridge: Option<PathBridge>,
 }
 
 /// Budget of one privacy probe (walk to the window frame plus its chrome `GetTree`).
@@ -731,10 +758,27 @@ fn upserts_batch(nodes: Vec<SrcNode>) -> Vec<DocDelta> {
 
 /// Remember the transport keys of a fetched document for event routing.
 fn register_locals(live: &mut Live, doc: &FetchedDoc) {
+    let mut learned: Vec<(NodeKey, String)> = Vec::new();
     for (n, k) in doc.block.nodes.iter().zip(&doc.keys) {
         if let Some(l) = n.local {
             live.locals.insert(l, *k);
+            if let Some(bridge) = &live.path_bridge
+                && let Some(p) = live.paths.path_of(*k)
+            {
+                learned.push((
+                    NodeKey {
+                        app: bridge.app,
+                        local: l,
+                    },
+                    p,
+                ));
+            }
         }
+    }
+    if let Some(bridge) = &live.path_bridge
+        && !learned.is_empty()
+    {
+        bridge.resolver.remember_paths(bridge.app, &learned);
     }
     // A node whose optional reads did not finish is unknown, not "no action": it is re-read like
     // any node whose read failed (the dirty set drives the next refresh).
@@ -1039,6 +1083,7 @@ impl AtspiDocSource {
             privacy_refetch: false,
             privacy_retry_at: None,
             privacy_attempts: 0,
+            path_bridge: self.path_bridge.take(),
         };
         let mut flight: Option<Flight> = None;
         // The URL is read beside the build; its answer is reported as a hint when it comes,
@@ -3255,6 +3300,7 @@ mod privacy_settle_tests {
             privacy_refetch: false,
             privacy_retry_at: None,
             privacy_attempts: 0,
+            path_bridge: None,
         }
     }
 
@@ -3279,6 +3325,71 @@ mod privacy_settle_tests {
             },
             rx,
         )
+    }
+
+    #[derive(Default)]
+    struct RecordingResolver {
+        seen: Mutex<Vec<(NodeKey, String)>>,
+    }
+
+    impl PathResolver for RecordingResolver {
+        fn bus_of(&self, _app: AppId) -> Option<Arc<str>> {
+            None
+        }
+
+        fn path_of(&self, _key: NodeKey) -> Option<Arc<str>> {
+            None
+        }
+
+        fn remember_paths(&self, _app: AppId, nodes: &[(NodeKey, String)]) {
+            self.seen.lock().unwrap().extend(nodes.iter().cloned());
+        }
+
+        fn a11y_address(&self) -> Option<String> {
+            None
+        }
+    }
+
+    #[test]
+    fn a_fetched_document_node_path_is_handed_to_the_connector_bridge() {
+        let mut live = live_for_test();
+        let rec = Arc::new(RecordingResolver::default());
+        let app = AppId {
+            connector: gorca_model::ConnectorId(1),
+            serial: 7,
+        };
+        live.path_bridge = Some(PathBridge {
+            app,
+            resolver: rec.clone() as Arc<dyn PathResolver>,
+        });
+        let path = "/org/a11y/atspi/accessible/42";
+        let pk = live.paths.intern(path);
+        let local = gorca_dbus::drain::local_id(path);
+        let mut node = SrcNode::placeholder(SrcNodeId(pk.0));
+        node.local = Some(local);
+        let doc = FetchedDoc {
+            block: gorca_doc_source_api::TreeBlock {
+                root: node.id,
+                completeness: gorca_doc_source_api::Completeness::Roles,
+                nodes: vec![node],
+                children: Vec::new(),
+            },
+            keys: vec![pk],
+            raw_roles: vec![0],
+            child_counts: vec![0],
+            roots: vec![0],
+            timings: FetchTimings::default(),
+            incomplete: false,
+            unread: Vec::new(),
+        };
+        register_locals(&mut live, &doc);
+        let seen = rec.seen.lock().unwrap();
+        assert_eq!(
+            seen.as_slice(),
+            &[(NodeKey { app, local }, path.to_owned())],
+            "the source's fetched node is remembered under the same key Locate will receive"
+        );
+        assert_eq!(live.locals.get(&local).copied(), Some(pk));
     }
 
     /// B20-S1: a probe that outlives the first-content head start must not be detached; its

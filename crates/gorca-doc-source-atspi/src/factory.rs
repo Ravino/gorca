@@ -43,6 +43,11 @@ pub trait PathResolver: Send + Sync + 'static {
     fn bus_of(&self, app: AppId) -> Option<Arc<str>>;
     /// The object path of a node the connector has seen.
     fn path_of(&self, key: NodeKey) -> Option<Arc<str>>;
+    /// Remember paths the document source fetched so the connector's `Locate` can resolve the
+    /// same `NodeKey` (M-1: the doc source and connector share the FNV path identity, but the
+    /// connector's reverse table is not populated by document fetches). A sink that is not the
+    /// connector (tests, tools) ignores them.
+    fn remember_paths(&self, _app: AppId, _nodes: &[(NodeKey, String)]) {}
     /// The a11y bus address, once the connector resolved it.
     fn a11y_address(&self) -> Option<String>;
 }
@@ -436,6 +441,8 @@ impl Inner {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .insert(key, path.to_owned());
+        self.resolver
+            .remember_paths(key.app, &[(key, path.to_owned())]);
     }
 
     fn root_path(&self, key: NodeKey) -> Option<String> {
@@ -574,7 +581,8 @@ impl DocSourceFactory for AtspiDocSourceFactory {
                 AtspiDocSource::new(Arc::clone(&entry.conn), path, config, events);
             let source = source
                 .with_interner(Arc::clone(&entry.interner))
-                .with_fuse_setup(fuse);
+                .with_fuse_setup(fuse)
+                .with_path_bridge(app, Arc::clone(&me.resolver));
             Ok(Box::new(source) as Box<dyn DocSource>)
         })
     }
@@ -625,5 +633,83 @@ mod tests {
         assert!(!is_gecko(&n) && !is_blink(&n));
         // A name alone says nothing: the connector's classification is the one source.
         assert!(!is_blink(&info("gtk", "chromium")));
+    }
+    #[derive(Default)]
+    struct RecordingResolver {
+        known: Mutex<HashMap<NodeKey, Arc<str>>>,
+        remembered: Mutex<Vec<(AppId, NodeKey, String)>>,
+    }
+
+    impl PathResolver for RecordingResolver {
+        fn bus_of(&self, _app: AppId) -> Option<Arc<str>> {
+            None
+        }
+
+        fn path_of(&self, key: NodeKey) -> Option<Arc<str>> {
+            self.known
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .get(&key)
+                .cloned()
+        }
+
+        fn remember_paths(&self, app: AppId, nodes: &[(NodeKey, String)]) {
+            self.remembered
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .extend(nodes.iter().map(|(k, p)| (app, *k, p.clone())));
+        }
+
+        fn a11y_address(&self) -> Option<String> {
+            None
+        }
+    }
+
+    #[test]
+    fn remember_root_hands_the_document_root_to_the_connector_bridge() {
+        let rec = Arc::new(RecordingResolver::default());
+        let inner = Inner {
+            resolver: rec.clone() as Arc<dyn PathResolver>,
+            runtime_dir: PathBuf::new(),
+            bus: tokio::sync::OnceCell::new(),
+            apps: tokio::sync::Mutex::new(HashMap::new()),
+            roots: Mutex::new(HashMap::new()),
+            report_url: std::sync::atomic::AtomicBool::new(false),
+        };
+        let app = AppId {
+            connector: gorca_model::ConnectorId(1),
+            serial: 7,
+        };
+        let path = "/org/a11y/atspi/accessible/42";
+        let key = NodeKey {
+            app,
+            local: gorca_dbus::drain::local_id(path),
+        };
+        inner.remember_root(key, path);
+        assert_eq!(inner.root_path(key).as_deref(), Some(path));
+        let seen = rec
+            .remembered
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        assert_eq!(seen.len(), 1);
+        assert_eq!(seen[0].0, app, "the doc source's app reaches the bridge");
+        assert_eq!(seen[0].1, key);
+        assert_eq!(seen[0].2, path);
+
+        // A root the factory did not remember itself resolves through the connector's path
+        // table too (Locate/create started from a connector-observed node).
+        let other = NodeKey {
+            app,
+            local: gorca_dbus::drain::local_id("/org/a11y/atspi/accessible/77"),
+        };
+        rec.known
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(other, Arc::from("/org/a11y/atspi/accessible/77"));
+        assert_eq!(
+            inner.root_path(other).as_deref(),
+            Some("/org/a11y/atspi/accessible/77")
+        );
     }
 }

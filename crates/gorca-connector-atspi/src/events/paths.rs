@@ -25,7 +25,7 @@
 //!   replaced, not `clear`ed, because `HashMap::clear` keeps capacity), buckets of owners that
 //!   no bound application references are dropped, and `forget_app` shrinks what it leaves.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use gorca_model::{AppId, LocalId, NodeKey};
@@ -33,6 +33,10 @@ use gorca_model::{AppId, LocalId, NodeKey};
 /// Entries one owner (process) may keep. Past it, that owner's bucket is cleared and refilled by
 /// its next focus events; no other owner is touched.
 pub const MAX_PATHS_PER_OWNER: usize = 65_536;
+/// Document-source paths one owner may keep (M-1 bridge): browsable documents can be larger than
+/// the application mirror, and these paths have their own FIFO budget so a large page never
+/// clears the event/focus paths. The global byte cap still bounds total memory.
+pub const MAX_DOC_PATHS_PER_OWNER: usize = 2 * MAX_PATHS_PER_OWNER;
 /// Entries of a connection with unknown credentials.
 pub const MAX_PATHS_UNKNOWN_OWNER: usize = 4_096;
 /// Longest object path kept. Real AT-SPI paths are under 64 bytes.
@@ -41,6 +45,8 @@ pub const MAX_PATH_BYTES: usize = 256;
 pub const GLOBAL_BYTE_CAP: usize = 64 * 1024 * 1024;
 /// Accounting overhead of one entry (map slot, `Arc` header, key).
 pub const ENTRY_OVERHEAD: usize = 64;
+/// Extra accounting overhead of a document entry: its second map slot and FIFO order slot.
+pub const DOC_ORDER_OVERHEAD: usize = 24;
 
 /// Quota holder: a process id, or a per-connection stand-in when the bus cannot say.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
@@ -57,12 +63,24 @@ impl Owner {
             Owner::Unknown(_) => MAX_PATHS_UNKNOWN_OWNER,
         }
     }
+
+    fn doc_quota(self) -> usize {
+        match self {
+            Owner::Pid(_) => MAX_DOC_PATHS_PER_OWNER,
+            Owner::Unknown(_) => MAX_PATHS_UNKNOWN_OWNER,
+        }
+    }
 }
 
 #[derive(Debug, Default)]
 struct Bucket {
     map: HashMap<(AppId, LocalId), Arc<str>>,
+    /// Total bytes of event and document paths (kept equal to `bytes + doc_bytes`).
     bytes: usize,
+    doc_bytes: usize,
+    /// Paths learned from document sources, with a FIFO order of their own (M-1 bridge).
+    doc: HashMap<(AppId, LocalId), Arc<str>>,
+    doc_order: VecDeque<(AppId, LocalId)>,
     /// The most recently recorded entry; survives every eviction.
     newest: Option<(AppId, LocalId)>,
 }
@@ -71,16 +89,65 @@ fn cost(path: &str) -> usize {
     path.len() + ENTRY_OVERHEAD
 }
 
+/// Accounted bytes of a document-source path (the map entry plus its FIFO order slot).
+fn doc_cost(path: &str) -> usize {
+    path.len() + ENTRY_OVERHEAD + DOC_ORDER_OVERHEAD
+}
+
 #[derive(Debug, Default)]
 struct Inner {
     owners: HashMap<Owner, Bucket>,
     app_owner: HashMap<AppId, Owner>,
     /// Applications whose hint events record paths.
     hint_apps: std::collections::HashSet<AppId>,
+    /// Applications that left the bus; late inserts for them are ignored until a new bind.
+    forgotten: std::collections::HashSet<AppId>,
     total_bytes: usize,
 }
 
 impl Inner {
+    /// Move an unbound application's entries from `Owner::Unknown(app)` to its bound owner.
+    /// The unknown bucket only ever holds this application's keys; if that invariant is ever
+    /// violated the bucket is put back untouched (never silently lose another key).
+    fn migrate_unknown(&mut self, app: AppId, target: Owner) {
+        let old_owner = Owner::Unknown(app);
+        let Some(ob) = self.owners.remove(&old_owner) else {
+            return;
+        };
+        let all_ours =
+            ob.map.keys().all(|(a, _)| *a == app) && ob.doc.keys().all(|(a, _)| *a == app);
+        if !all_ours {
+            self.owners.insert(old_owner, ob);
+            return;
+        }
+        let b = self.owners.entry(target).or_default();
+        let mut replaced = 0usize;
+        let mut replaced_doc = 0usize;
+        for (k, path) in ob.map {
+            if let Some(prev) = b.map.insert(k, path) {
+                replaced += cost(&prev);
+            }
+        }
+        for (k, path) in ob.doc {
+            if let Some(prev) = b.doc.insert(k, path) {
+                replaced_doc += doc_cost(&prev);
+            }
+        }
+        b.doc_order.extend(ob.doc_order);
+        if b.newest.is_none() {
+            b.newest = ob.newest;
+        }
+        b.bytes = b
+            .bytes
+            .saturating_add(ob.bytes)
+            .saturating_sub(replaced + replaced_doc);
+        b.doc_bytes = b
+            .doc_bytes
+            .saturating_add(ob.doc_bytes)
+            .saturating_sub(replaced_doc);
+        self.total_bytes = self.total_bytes.saturating_sub(replaced + replaced_doc);
+    }
+
     /// Evict everything of `owner` except its newest entry, handing the memory back. An owner
     /// no bound application refers to loses its bucket altogether.
     fn clear_bucket(&mut self, owner: Owner) {
@@ -94,7 +161,10 @@ impl Inner {
         self.total_bytes = self.total_bytes.saturating_sub(b.bytes);
         // A fresh map: `HashMap::clear` would keep the whole table allocated (RSS gap).
         b.map = HashMap::new();
+        b.doc = HashMap::new();
+        b.doc_order = VecDeque::new();
         b.bytes = 0;
+        b.doc_bytes = 0;
         b.newest = None;
         if let Some((k, path)) = kept {
             b.bytes = cost(&path);
@@ -106,20 +176,69 @@ impl Inner {
         }
     }
 
-    /// Evict the largest evictable bucket until the table fits its cap again. A bucket holding
-    /// nothing but its newest entry has nothing left to give.
+    /// Clear only the event paths of `owner`, keeping its document paths and newest entry: a
+    /// flood of events must not erase a page's locatable node paths.
+    fn clear_event_bucket(&mut self, owner: Owner) {
+        let Some(b) = self.owners.get_mut(&owner) else {
+            return;
+        };
+        let kept = b
+            .newest
+            .and_then(|k| b.map.remove(&k).map(|path| (k, path)));
+        let old_bytes = b.bytes;
+        b.map = HashMap::new();
+        b.newest = None;
+        let mut new_bytes = b.doc_bytes;
+        if let Some((k, path)) = kept {
+            new_bytes += cost(&path);
+            b.map.insert(k, path);
+            b.newest = Some(k);
+        }
+        b.bytes = new_bytes;
+        self.total_bytes = self
+            .total_bytes
+            .saturating_sub(old_bytes)
+            .saturating_add(new_bytes);
+    }
+
+    /// Evict the oldest document-source path of `owner`, returning whether one was removed.
+    fn evict_oldest_doc(&mut self, owner: Owner) -> bool {
+        let Some(b) = self.owners.get_mut(&owner) else {
+            return false;
+        };
+        while let Some(key) = b.doc_order.pop_front() {
+            if let Some(path) = b.doc.remove(&key) {
+                let freed = doc_cost(&path);
+                b.doc_bytes = b.doc_bytes.saturating_sub(freed);
+                b.bytes = b.bytes.saturating_sub(freed);
+                self.total_bytes = self.total_bytes.saturating_sub(freed);
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Evict the largest evictable bucket until the table fits its cap again. Document-source
+    /// paths leave first, in FIFO order, so cap pressure does not wipe an owner's event/focus
+    /// paths while it still has disposable document paths. A bucket holding nothing but its
+    /// newest event entry has nothing left to give.
     fn enforce_cap(&mut self, cap: usize, protect: Owner) {
         while self.total_bytes > cap {
             let Some((&owner, _)) = self
                 .owners
                 .iter()
-                .filter(|(_, b)| b.map.len() > 1)
+                .filter(|(_, b)| b.map.len() > 1 || !b.doc.is_empty())
                 .max_by_key(|(_, b)| b.bytes)
             else {
                 break;
             };
             let before = self.total_bytes;
-            self.clear_bucket(owner);
+            let has_docs = self.owners.get(&owner).is_some_and(|b| !b.doc.is_empty());
+            if has_docs {
+                self.evict_oldest_doc(owner);
+            } else {
+                self.clear_bucket(owner);
+            }
             if self.total_bytes == before {
                 break;
             }
@@ -131,12 +250,20 @@ impl Inner {
             let Some((&owner, _)) = self
                 .owners
                 .iter()
-                .filter(|(o, b)| **o != protect && !b.map.is_empty())
+                .filter(|(o, b)| **o != protect && (!b.map.is_empty() || !b.doc.is_empty()))
                 .max_by_key(|(_, b)| b.bytes)
             else {
                 break;
             };
+            let before = self.total_bytes;
             let referenced = self.app_owner.values().any(|o| *o == owner);
+            if self.owners.get(&owner).is_some_and(|b| !b.doc.is_empty()) {
+                self.evict_oldest_doc(owner);
+                if self.total_bytes == before {
+                    break;
+                }
+                continue;
+            }
             if let Some(b) = self.owners.get_mut(&owner) {
                 self.total_bytes = self.total_bytes.saturating_sub(b.bytes);
                 *b = Bucket::default();
@@ -191,11 +318,20 @@ impl PathTable {
         }
     }
 
-    /// Assign `app` to `owner`. Call once, when the application is published.
+    /// Assign `app` to `owner`. Call once, when the application is published. Entries the app
+    /// had recorded under `Owner::Unknown(app)` before binding move to the bound owner, so the
+    /// document/root bridge can insert paths before the router binds the application.
     pub fn bind_app(&self, app: AppId, owner: Owner) {
         let mut g = self.lock();
-        g.app_owner.insert(app, owner);
+        g.forgotten.remove(&app);
+        let old = g.app_owner.insert(app, owner);
         g.owners.entry(owner).or_default();
+        if let Some(old) = old
+            && old != owner
+            && old == Owner::Unknown(app)
+        {
+            g.migrate_unknown(app, owner);
+        }
     }
 
     /// Record `path` for `node`. Allocates only when the node is new. Oversized paths are
@@ -205,6 +341,9 @@ impl PathTable {
             return;
         }
         let mut g = self.lock();
+        if g.forgotten.contains(&node.app) {
+            return;
+        }
         let owner = if let Some(o) = g.app_owner.get(&node.app) {
             *o
         } else {
@@ -220,7 +359,7 @@ impl PathTable {
         }
         let replacing = bucket.map.contains_key(&key);
         if !replacing && bucket.map.len() >= owner.quota() {
-            g.clear_bucket(owner);
+            g.clear_event_bucket(owner);
         }
         let bucket = g.owners.entry(owner).or_default();
         let old = bucket.map.insert(key, Arc::from(path));
@@ -232,13 +371,60 @@ impl PathTable {
         g.enforce_cap(cap, owner);
     }
 
+    /// Record a document-source node path (M-1 bridge): the doc source hashes object paths into
+    /// `LocalId` exactly like the drain, so a joined document node can now resolve in `Locate`.
+    /// These entries have their own bounded FIFO bucket and never clear the event/focus paths.
+    pub fn insert_doc(&self, node: NodeKey, path: &str) {
+        if path.len() > MAX_PATH_BYTES {
+            return;
+        }
+        let mut g = self.lock();
+        if g.forgotten.contains(&node.app) {
+            return;
+        }
+        let owner = if let Some(o) = g.app_owner.get(&node.app) {
+            *o
+        } else {
+            let o = Owner::Unknown(node.app);
+            g.app_owner.insert(node.app, o);
+            o
+        };
+        let key = (node.app, node.local);
+        let bucket = g.owners.entry(owner).or_default();
+        if bucket.doc.get(&key).is_some_and(|p| &**p == path) {
+            return;
+        }
+        let replacing = bucket.doc.contains_key(&key);
+        let mut removed_cost = 0usize;
+        if !replacing {
+            while bucket.doc.len() >= owner.doc_quota() {
+                let Some(old_key) = bucket.doc_order.pop_front() else {
+                    break;
+                };
+                if let Some(old) = bucket.doc.remove(&old_key) {
+                    removed_cost += doc_cost(&old);
+                }
+            }
+            bucket.doc_order.push_back(key);
+        }
+        let old = bucket.doc.insert(key, Arc::from(path));
+        let old_cost = old.map_or(0, |p| doc_cost(&p));
+        let freed = if replacing { old_cost } else { removed_cost };
+        let added = doc_cost(path);
+        bucket.doc_bytes = bucket.doc_bytes.saturating_sub(freed).saturating_add(added);
+        bucket.bytes = bucket.bytes.saturating_sub(freed).saturating_add(added);
+        g.total_bytes = g.total_bytes.saturating_sub(freed).saturating_add(added);
+        let cap = self.cap;
+        g.enforce_cap(cap, owner);
+    }
+
     pub fn get(&self, node: NodeKey) -> Option<Arc<str>> {
         let g = self.lock();
         let owner = g.app_owner.get(&node.app)?;
-        g.owners
-            .get(owner)?
-            .map
+        let b = g.owners.get(owner)?;
+        b.map
             .get(&(node.app, node.local))
+            .or_else(|| b.doc.get(&(node.app, node.local)))
             .cloned()
     }
 
@@ -246,10 +432,12 @@ impl PathTable {
     pub fn forget_app(&self, app: AppId) {
         let mut g = self.lock();
         g.hint_apps.remove(&app);
+        g.forgotten.insert(app);
         let Some(owner) = g.app_owner.remove(&app) else {
             return;
         };
         let mut freed = 0;
+        let mut doc_freed = 0;
         let mut empty = false;
         if let Some(b) = g.owners.get_mut(&owner) {
             b.map.retain(|(a, _), p| {
@@ -259,8 +447,18 @@ impl PathTable {
                 }
                 keep
             });
-            b.bytes = b.bytes.saturating_sub(freed);
-            empty = b.map.is_empty();
+            b.doc.retain(|(a, _), p| {
+                let keep = *a != app;
+                if !keep {
+                    doc_freed += doc_cost(p);
+                }
+                keep
+            });
+            b.doc_order.retain(|(a, _)| *a != app);
+            b.doc_bytes = b.doc_bytes.saturating_sub(doc_freed);
+            b.bytes = b.bytes.saturating_sub(freed + doc_freed);
+            freed += doc_freed;
+            empty = b.map.is_empty() && b.doc.is_empty();
             if b.newest.is_some_and(|(a, _)| a == app) {
                 b.newest = None;
             }
@@ -268,6 +466,10 @@ impl PathTable {
             if b.map.capacity() > 4 * b.map.len().max(4) {
                 b.map.shrink_to_fit();
             }
+            if b.doc.capacity() > 4 * b.doc.len().max(4) {
+                b.doc.shrink_to_fit();
+            }
+            b.doc_order.shrink_to_fit();
         }
         g.total_bytes = g.total_bytes.saturating_sub(freed);
         if empty && !g.app_owner.values().any(|o| *o == owner) {
@@ -277,7 +479,11 @@ impl PathTable {
 
     /// Entries held in total.
     pub fn len(&self) -> usize {
-        self.lock().owners.values().map(|b| b.map.len()).sum()
+        self.lock()
+            .owners
+            .values()
+            .map(|b| b.map.len() + b.doc.len())
+            .sum()
     }
 
     /// Entries held by the owner of `app`.
@@ -286,7 +492,7 @@ impl PathTable {
         g.app_owner
             .get(&app)
             .and_then(|o| g.owners.get(o))
-            .map_or(0, |b| b.map.len())
+            .map_or(0, |b| b.map.len() + b.doc.len())
     }
 
     pub fn bytes(&self) -> usize {
@@ -496,6 +702,128 @@ mod tests {
             t.insert(key(pid, 1), &long);
         }
         assert!(t.bytes() <= 512 * (MAX_PATH_BYTES + ENTRY_OVERHEAD));
+    }
+
+    #[test]
+    fn document_paths_resolve_through_the_same_table_and_never_clear_event_paths() {
+        let t = PathTable::new();
+        // Unbound application: the small unknown-owner bucket, 4096 doc entries.
+        let a = app(1);
+        let event = key(1, 999_999);
+        t.insert(event, "/focus/keep");
+        let quota = MAX_PATHS_UNKNOWN_OWNER;
+        let mut first = None;
+        let mut last = None;
+        for i in 0..u32::try_from(quota).unwrap() {
+            let path = format!("/org/a11y/atspi/accessible/{i}");
+            let k = NodeKey {
+                app: a,
+                local: gorca_dbus::drain::local_id(&path),
+            };
+            if i == 0 {
+                first = Some((k, path.clone()));
+            }
+            last = Some((k, path.clone()));
+            t.insert_doc(k, &path);
+        }
+        let (first_k, _first_p) = first.unwrap();
+        let (last_k, last_p) = last.unwrap();
+        assert_eq!(t.get(last_k).as_deref(), Some(last_p.as_str()));
+        // The event/focus path survives all document inserts.
+        assert_eq!(t.get(event).as_deref(), Some("/focus/keep"));
+        // One more document path evicts the oldest document path, not the event path.
+        let extra_path = "/org/a11y/atspi/accessible/extra";
+        let extra = NodeKey {
+            app: a,
+            local: gorca_dbus::drain::local_id(extra_path),
+        };
+        t.insert_doc(extra, extra_path);
+        assert_eq!(t.get(extra).as_deref(), Some(extra_path));
+        assert!(t.get(first_k).is_none(), "oldest document path expired");
+        assert_eq!(t.get(first_k).as_deref(), None);
+        assert_eq!(t.get(event).as_deref(), Some("/focus/keep"));
+
+        // Replacing a document path for the same key updates the value.
+        let fixed = key(1, 7);
+        t.insert_doc(fixed, "/doc/a");
+        t.insert_doc(fixed, "/doc/bb");
+        assert_eq!(t.get(fixed).as_deref(), Some("/doc/bb"));
+        // The application leaving frees its document paths too.
+        t.forget_app(a);
+        assert!(t.get(fixed).is_none());
+        assert!(t.get(extra).is_none());
+        assert!(t.is_empty());
+        assert_eq!(t.bytes(), 0);
+    }
+
+    #[test]
+    fn document_path_bytes_sit_in_the_cap_without_clearing_event_paths() {
+        let t = PathTable::with_byte_cap(4_096);
+        let a = app(1);
+        t.bind_app(a, Owner::Pid(1));
+        for i in 0..20u64 {
+            t.insert(key(1, i), &format!("/event/{i}"));
+        }
+        for i in 0..40u64 {
+            let path = format!("/doc/{i}/{}", "x".repeat(200));
+            let k = NodeKey {
+                app: a,
+                local: LocalId(1_000 + i),
+            };
+            t.insert_doc(k, &path);
+            assert!(t.bytes() <= 4_096, "{} bytes", t.bytes());
+        }
+        for i in 0..20u64 {
+            assert!(
+                t.get(key(1, i)).is_some(),
+                "cap pressure wiped event path {i}"
+            );
+        }
+        assert!(
+            (0..40u64).any(|i| t
+                .get(NodeKey {
+                    app: a,
+                    local: LocalId(1_000 + i),
+                })
+                .is_some()),
+            "the newest document paths stay locatable"
+        );
+
+        let t = PathTable::new();
+        t.bind_app(a, Owner::Pid(1));
+        t.insert_doc(key(1, 1), "/doc/a");
+        assert_eq!(t.bytes(), doc_cost("/doc/a"));
+    }
+
+    #[test]
+    fn binding_an_app_migrates_paths_recorded_before_bind_and_ignores_late_inserts() {
+        let t = PathTable::new();
+        let a = app(1);
+        t.insert_doc(key(1, 1), "/doc/before-bind");
+        t.insert(key(1, 2), "/event/before-bind");
+        assert_eq!(t.owner_len(a), 2);
+        t.bind_app(a, Owner::Pid(7));
+        assert_eq!(
+            t.get(key(1, 1)).as_deref(),
+            Some("/doc/before-bind"),
+            "doc path recorded before bind stays reachable"
+        );
+        assert_eq!(t.get(key(1, 2)).as_deref(), Some("/event/before-bind"));
+        assert_eq!(t.owner_len(a), 2);
+        assert_eq!(
+            t.bytes(),
+            doc_cost("/doc/before-bind") + cost("/event/before-bind")
+        );
+        // A departed app's late inserts are ignored instead of recreating an Unknown bucket.
+        t.forget_app(a);
+        t.insert_doc(key(1, 3), "/late/doc");
+        t.insert(key(1, 4), "/late/event");
+        assert!(t.is_empty());
+        assert_eq!(t.bytes(), 0);
+        // Binding the application again accepts fresh paths.
+        t.bind_app(a, Owner::Pid(7));
+        t.insert_doc(key(1, 5), "/fresh/doc");
+        assert_eq!(t.get(key(1, 5)).as_deref(), Some("/fresh/doc"));
     }
 
     #[test]

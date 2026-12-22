@@ -466,14 +466,29 @@ fn a_dead_node_is_gone_and_an_unknown_key_is_unresolved() {
             matches!(e, Err(BackendError::Gone | BackendError::Protocol(_))),
             "{e:?}"
         );
-        // The path table, not the app, decides `Unresolved`.
+        // An unknown key of this app is `Unresolved`.
         let key = NodeKey {
             app: r.cx.app,
             local: local_id("/never/seen"),
         };
-        assert!(super::resolve(&r.cx, key).is_err());
         assert!(matches!(
             super::resolve(&r.cx, key),
+            Err(BackendError::Unresolved)
+        ));
+        // Even a key present in the shared table for another app is refused: the connection
+        // belongs to `cx.app`, so a foreign key must never reach it (SF-2).
+        let foreign_app = AppId {
+            connector: r.cx.app.connector,
+            serial: r.cx.app.serial.saturating_add(1),
+        };
+        let foreign = NodeKey {
+            app: foreign_app,
+            local: key.local,
+        };
+        r.cx.paths.insert(foreign, "/never/seen");
+        assert!(r.cx.paths.get(foreign).is_some());
+        assert!(matches!(
+            super::resolve(&r.cx, foreign),
             Err(BackendError::Unresolved)
         ));
         let _ = BudgetClass::Interactive;
