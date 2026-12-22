@@ -3,14 +3,76 @@
 All notable changes to gorca are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The workspace
-version in `Cargo.toml` is `0.5.0`; release bundles take their version from the release tag
+version in `Cargo.toml` is `0.5.1`; release bundles take their version from the release tag
 (see `docs/release/process.md`). The first public release is `0.1.0` (the first closed alpha:
 Phase 2 close-out, M11 hardening, the packaging slice and the public release preparation); the
-current release is `0.5.0`.
+current release is `0.5.1`.
 The entries below summarise the work since the project started on 2026-10-12. The detailed record
 is `docs/decisions.md`.
 
 ## [Unreleased]
+
+## [0.5.1] - 2026-12-22
+
+### Changes in 0.5.1
+
+Added
+
+- Telegram Web plugin: in selection mode each message row offers a primary `select` virtual
+  action ("Select message"/"Deselect message", with English and Russian catalog entries) backed
+  by the row's real click; the selection toolbar count span (`MessageSelectToolbar-count`, the
+  only selection-toolbar node Gecko exposes) becomes a live status, and manifest watch 25 plus
+  permission `select` are added (the toolbar watch stays for Chromium/future Gecko trees). Plugin
+  pin updated to `da84f633…`. Host tests load the sanitized `tests/web/telegram/rnd-fixture.json`
+  and cover the derived R&D rules, selection-mode transitions, toolbar visibility/count
+  transitions and manifest watches.
+
+Changed
+
+- `report.actions_hint` now defaults to `off`; the `verbose` verbosity preset sets `word`
+  (`brief` and `normal` keep `off`; `brief` still sets `destructive_warning = "brief"`). An
+  explicit file value for the preset-controlled `report.*` keys beats the preset even when equal
+  to the static default (ADR-0028 UB-1 exception); ADR-0028 and `docs/config-reference.md`
+  updated.
+- The "has actions" hint is reported only for the node that itself carries the actions, never
+  for descendants; functional action lookup still resolves the nearest host.
+- A selectable `ListItem` stays in browse mode on focus (selection is its content state, not a
+  widget), speaks Selected/NotSelected in focus and browse, and Enter runs its primary action;
+  ordinary list items stay silent and `Option`/`TreeItem` keep the previous rules.
+- Enter's primary virtual action resolves an unjoined cursor leaf through the document tree and
+  refuses when the host is unjoined (no wrong-node click).
+- ADR-0014 is marked Accepted.
+
+Fixed
+
+- Locate for joined document nodes: `gorca-doc-source-atspi` hands fetched node paths to the
+  connector's reverse path table through a bounded per-owner document bucket (FIFO eviction,
+  separate from event/focus paths, late-insert guard, app bind migration), so Telegram
+  menu/mention pointer actions resolve joined document keys.
+- Non-occluded locate: centre and outside aims sample up to nine interior points of the visible
+  target rectangle; the primary point keeps the legacy hit-test policy, every fallback sample is
+  fail-closed and rejects interactive descendants and the target's direct parent; a covered
+  target with no safe exposed point refuses the click. `Locate` logs unresolved targets by
+  internal ids only.
+- `fetch` rejects virtual-action targets from another application; the document path table is
+  bounded and cleared safely on app departure.
+- Block 0.5.1 review must-fixes MF-1..MF-3 fixed and re-checked (fail-closed fallback samples,
+  interactive descendant/direct-parent rejection, explicit report key versus verbosity preset).
+
+Known limitations in this release:
+
+- href-less anchors (`@mentions`, sender titles) remain unfixed: Gecko exposes no action and often
+  no component or Text extents, the plugin patches only role `Link`, and no connector/DOM-click
+  capability exists; pointer fallback still returns no location when extents are missing.
+- Telegram live owner-side verification remains pending; the round-2 fixes are validated by
+  fixture, unit and mock hit-test tests, not by a live Telegram Web session (Gecko DOM nesting,
+  hit-test answers and mention char extents remain unverified live).
+- Residual non-blocking notes: the batch path-insertion performance follow-up remains; the
+  profiles test oracle filter does not yet model the preset-key exception for the global file
+  (latent because the focus keys omit the three report keys); the braille R-1 visual-only
+  residual from 0.4.0 remains.
+
+The 0.5.0 and older releases, tags and assets are unchanged.
 
 ## [0.5.0] - 2026-12-22
 
@@ -1113,6 +1175,7 @@ Phase 2 (daily-driver reader)
   loop on a vanished session bus).
 
 [Unreleased]: https://github.com/Ravino/gorca/commits/main
+[0.5.1]: https://github.com/Ravino/gorca/releases/tag/v0.5.1
 [0.5.0]: https://github.com/Ravino/gorca/releases/tag/v0.5.0
 [0.4.2]: https://github.com/Ravino/gorca/releases/tag/v0.4.2
 [0.4.1]: https://github.com/Ravino/gorca/releases/tag/v0.4.1
