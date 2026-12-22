@@ -30,6 +30,9 @@
 //!     limit (80 levels) is what bounds a hostile plugin manifest on any thread stack
 //!     (ADR-0031 12a review R2-1), so a feature unified in by any crate fails the build.
 //!
+//! 15. Pure representation layer (ADR-0036 section 5.1): `gorca-represent` may depend only on
+//!     `gorca-model` and `gorca-graph`; no transport, connector, hot-path or external crate.
+//!
 //! Rules 6 and 7 (lints, release profile) are enforced by `Cargo.toml` and clippy.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -66,6 +69,11 @@ const NEUTRAL: &[&str] = &[
     "gorca-ext-api",
     // GV-1..GV-5 graph seams (ADR-0035 2.10): pure data and hashing, no transport, no runtime.
     "gorca-graph",
+    // Presentation-field math (ADR-0036): pure deterministic fixed-point math, no runtime.
+    "gorca-represent",
+    // Mini vectors and content-keyed features (ADR-0036 0.6c): pure RAM-only arithmetic.
+    "gorca-vector",
+    "gorca-features",
 ];
 const MAY_USE_ZBUS: &[&str] = &[
     "gorca-dbus",
@@ -94,10 +102,29 @@ const TOKIO_FREE: &[&str] = &[
     "gorca-identity",
     "gorca-present-ir",
     "gorca-graph",
+    "gorca-represent",
+    "gorca-vector",
+    "gorca-features",
     "gorca-braille",
 ];
 /// Pure seam crates may depend only on the model (never on a hot-path or runtime crate).
 const MODEL_ONLY: &[&str] = &["gorca-graph"];
+/// Rule 15 (ADR-0036 §5.1): pure representation-layer dependency allowlists.
+const REPRESENT_ALLOWED: &[(&str, &[&str])] = &[
+    ("gorca-represent", &["gorca-model", "gorca-graph"]),
+    ("gorca-vector", &["smallvec"]),
+    (
+        "gorca-features",
+        &[
+            "gorca-model",
+            "gorca-vector",
+            "smallvec",
+            "sha2",
+            "unicode-normalization",
+            "thiserror",
+        ],
+    ),
+];
 /// The only crates that may depend directly on the AT-SPI semantic normaliser (rule 10, H-7).
 const MAY_USE_SEM_ATSPI: &[&str] = &["gorca-connector-atspi", "gorca-doc-source-atspi"];
 /// The only crates that may depend directly on the AccessKit normaliser (rule 14, ADR-0014).
@@ -320,6 +347,19 @@ pub fn check(g: &Graph) -> Vec<Violation> {
                     report(
                         13,
                         format!("`{name}` may depend only on `gorca-model`, not `{d}`"),
+                    );
+                }
+            }
+        }
+    }
+    // Rule 15 (ADR-0036 §5.1): pure representation layer dependency allowlist.
+    for (name, allowed) in REPRESENT_ALLOWED {
+        if let Some(p) = g.pkgs.get(*name) {
+            for d in &p.deps {
+                if !allowed.contains(&d.as_str()) {
+                    report(
+                        15,
+                        format!("`{name}` may depend only on {allowed:?}, not `{d}`"),
                     );
                 }
             }
@@ -769,6 +809,23 @@ mod tests {
         assert!(r.contains(&2), "{v:?}");
         assert!(r.contains(&3), "{v:?}");
         assert!(r.contains(&4), "{v:?}");
+    }
+
+    #[test]
+    fn the_representation_layer_has_a_strict_dependency_allowlist() {
+        let ok = graph(&[
+            ("gorca-represent", true, &["gorca-model", "gorca-graph"]),
+            ("gorca-graph", true, &["gorca-model"]),
+            ("gorca-model", true, &[]),
+        ]);
+        assert_eq!(check(&ok), vec![]);
+        let bad = graph(&[
+            ("gorca-represent", true, &["gorca-core", "serde_json"]),
+            ("gorca-core", true, &[]),
+            ("serde_json", false, &[]),
+        ]);
+        let v = check(&bad);
+        assert_eq!(rules(&v), vec![15, 15]);
     }
 
     #[test]

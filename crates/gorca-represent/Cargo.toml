@@ -1,0 +1,18 @@
+[package]
+name = "gorca-represent"
+description = "Pure deterministic presentation-field math (ADR-0036): fixed-point phi/psi, versioned requirement/weight tables, exact small-set channel diagnostic, nearest covered alternative, D(A) evaluation and JSONL export. No tokio, no transport, no floats in field math."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+gorca-graph = { workspace = true }
+gorca-model = { workspace = true }
+
+[dev-dependencies]
+serde_json = "1"
+
+[lints]
+workspace = true

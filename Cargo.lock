@@ -1247,6 +1247,7 @@ dependencies = [
  "gorca-doc-source-atspi",
  "gorca-ext-api",
  "gorca-fact-api",
+ "gorca-features",
  "gorca-fuse",
  "gorca-graph",
  "gorca-i18n",
@@ -1256,10 +1257,12 @@ dependencies = [
  "gorca-model",
  "gorca-output-api",
  "gorca-present",
+ "gorca-represent",
  "gorca-rt",
  "gorca-speech",
  "gorca-testkit",
  "gorca-text",
+ "gorca-vector",
  "memchr",
  "scc",
  "serde_json",
@@ -1315,6 +1318,7 @@ dependencies = [
  "gorca-output-api",
  "gorca-plugin-host",
  "gorca-plugin-sched",
+ "gorca-represent",
  "gorca-rt",
  "gorca-shell-helper",
  "gorca-speech",
@@ -1450,6 +1454,18 @@ dependencies = [
  "gorca-rt",
  "thiserror",
  "tokio",
+]
+
+[[package]]
+name = "gorca-features"
+version = "0.5.1"
+dependencies = [
+ "gorca-model",
+ "gorca-vector",
+ "sha2",
+ "smallvec",
+ "thiserror",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -1632,6 +1648,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "gorca-represent"
+version = "0.5.1"
+dependencies = [
+ "gorca-graph",
+ "gorca-model",
+ "serde_json",
+]
+
+[[package]]
 name = "gorca-rt"
 version = "0.5.1"
 dependencies = [
@@ -1730,19 +1755,27 @@ dependencies = [
 name = "gorca-testkit"
 version = "0.5.1"
 dependencies = [
+ "arc-swap",
  "gorca-bench-b1",
+ "gorca-config",
  "gorca-connector-accesskit",
  "gorca-connector-api",
  "gorca-core",
  "gorca-daemon",
+ "gorca-doc",
  "gorca-doc-source-api",
  "gorca-fact-api",
+ "gorca-features",
+ "gorca-graph",
  "gorca-i18n",
  "gorca-ingress",
+ "gorca-input-api",
  "gorca-model",
  "gorca-output-api",
+ "gorca-represent",
  "gorca-rt",
  "gorca-sem-accesskit",
+ "gorca-vector",
  "libc",
  "serde",
  "serde_json",
@@ -1763,6 +1796,13 @@ dependencies = [
  "smallvec",
  "unicode-normalization",
  "unicode-segmentation",
+]
+
+[[package]]
+name = "gorca-vector"
+version = "0.5.1"
+dependencies = [
+ "smallvec",
 ]
 
 [[package]]
