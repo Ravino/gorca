@@ -2733,7 +2733,7 @@ mod tests {
         assert_eq!(m.vaction_rows.len(), 4);
         assert_eq!(m.vgroup_rows.len(), 1);
         assert_eq!(m.structure_roles, vec![1]);
-        assert_eq!(m.offer_kinds, vec![2, 3, 4, 1]);
+        assert_eq!(m.offer_kinds, vec![2, 3, 4, 1, 11]);
         // The message menu is an explicit button after the message, never the message's Enter
         // primary: non-native message content (text, voice controls, quotes) must not right-click.
         let menu = m

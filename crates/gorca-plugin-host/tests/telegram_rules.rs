@@ -16,9 +16,13 @@ use std::time::Instant;
 
 use gorca_plugin_host::cache::CwasmCache;
 use gorca_plugin_host::call::{DeriveJob, Exec, PluginExec, PluginReply};
-use gorca_plugin_host::host::{Effect, VStep, VTarget, Value};
+use gorca_plugin_host::host::{Effect, VActionData, VStep, VTarget, Value};
 use gorca_plugin_host::instance::{DirtyNode, EngineOptions, Loaded, build_engine};
 use gorca_plugin_host::limits::{B1_BACKGROUND, KAPPA_PROVISIONAL};
+use gorca_plugin_host::package::{
+    AimRow, AwaitRow, ButtonRow, PointerRow, ShowRow, VActionOn, VStepRow, VTargetRow,
+    parse_manifest,
+};
 use gorca_plugin_host::trust::{Perms, TrustTier};
 use gorca_plugin_host::view::ModelView;
 use sha2::{Digest, Sha256};
@@ -49,7 +53,7 @@ fn env() -> (wasmtime::Engine, Loaded, tempfile::TempDir) {
     (engine, loaded, dir)
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Node {
     role: u16,
     name: Option<String>,
@@ -60,39 +64,27 @@ struct Node {
     children: Vec<u32>,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Fixture {
     nodes: Vec<Node>,
 }
 
 impl Fixture {
-    fn add(&mut self, parent: Option<u32>, role: u16, tag: &str, class: &str, name: &str) -> u32 {
-        self.add_with_id(parent, role, tag, class, name, "")
+    fn by_class_exact(&self, class: &str) -> u32 {
+        let found: Vec<u32> = self
+            .nodes
+            .iter()
+            .enumerate()
+            .filter(|(_, n)| n.class.as_deref() == Some(class))
+            .map(|(i, _)| u32::try_from(i).unwrap())
+            .collect();
+        assert_eq!(found.len(), 1, "fixture class {class:?}");
+        found[0]
     }
 
-    fn add_with_id(
-        &mut self,
-        parent: Option<u32>,
-        role: u16,
-        tag: &str,
-        class: &str,
-        name: &str,
-        dom_id: &str,
-    ) -> u32 {
-        let id = u32::try_from(self.nodes.len()).unwrap();
-        self.nodes.push(Node {
-            role,
-            name: (!name.is_empty()).then(|| name.to_owned()),
-            tag: (!tag.is_empty()).then(|| tag.to_owned()),
-            class: (!class.is_empty()).then(|| class.to_owned()),
-            dom_id: (!dom_id.is_empty()).then(|| dom_id.to_owned()),
-            parent,
-            children: Vec::new(),
-        });
-        if let Some(p) = parent {
-            self.nodes[usize::try_from(p).unwrap()].children.push(id);
-        }
-        id
+    fn set_class(&mut self, index: u32, class: &str) {
+        self.nodes[usize::try_from(index).unwrap()].class =
+            (!class.is_empty()).then(|| class.to_owned());
     }
 }
 
@@ -149,132 +141,183 @@ impl ModelView for Fixture {
     }
 }
 
-/// The sanitized Web A tree, with contiguous indices: a group of two messages (one with a quote
-/// and a title leaf, one voice message with play/canvas/transcribe/duration), two rows in
-/// selection mode, the shown and hidden selection toolbar, the menu containers, the chat header
-/// info and the RightColumn profile panel.
-fn fixture() -> Fixture {
+/// The small JSON reader for the fixture's flat `{i,p,role,tag,class,name,text,id}` objects. The
+/// host crate has no JSON dependency, and the fixture is a test input: parse only its schema.
+struct Json<'a> {
+    bytes: &'a [u8],
+    pos: usize,
+}
+
+impl<'a> Json<'a> {
+    fn new(text: &'a str) -> Self {
+        Self {
+            bytes: text.as_bytes(),
+            pos: 0,
+        }
+    }
+
+    fn skip_ws(&mut self) {
+        while let Some(b) = self.bytes.get(self.pos) {
+            if !b.is_ascii_whitespace() {
+                break;
+            }
+            self.pos += 1;
+        }
+    }
+
+    fn peek(&mut self) -> Option<u8> {
+        self.skip_ws();
+        self.bytes.get(self.pos).copied()
+    }
+
+    fn take(&mut self) -> Option<u8> {
+        let b = *self.bytes.get(self.pos)?;
+        self.pos += 1;
+        Some(b)
+    }
+
+    fn expect(&mut self, want: u8) {
+        self.skip_ws();
+        assert_eq!(self.take(), Some(want), "fixture JSON at byte {}", self.pos);
+    }
+
+    fn string(&mut self) -> String {
+        self.expect(b'"');
+        let mut out = Vec::new();
+        loop {
+            match self.take().expect("unterminated fixture string") {
+                b'"' => break,
+                b'\\' => match self.take().expect("escaped fixture character") {
+                    b'"' => out.push(b'"'),
+                    b'\\' => out.push(b'\\'),
+                    b'/' => out.push(b'/'),
+                    b'n' => out.push(b'\n'),
+                    b'r' => out.push(b'\r'),
+                    b't' => out.push(b'\t'),
+                    other => panic!("unsupported fixture escape \\{}", char::from(other)),
+                },
+                b => out.push(b),
+            }
+        }
+        String::from_utf8(out).expect("fixture string UTF-8")
+    }
+
+    fn integer(&mut self) -> i64 {
+        self.skip_ws();
+        let start = self.pos;
+        if self.bytes.get(self.pos) == Some(&b'-') {
+            self.pos += 1;
+        }
+        while self.bytes.get(self.pos).is_some_and(|b| b.is_ascii_digit()) {
+            self.pos += 1;
+        }
+        std::str::from_utf8(&self.bytes[start..self.pos])
+            .expect("fixture number")
+            .parse()
+            .expect("fixture integer")
+    }
+}
+
+fn nonempty(s: String) -> Option<String> {
+    (!s.is_empty()).then_some(s)
+}
+
+#[derive(Default)]
+struct RawNode {
+    i: u32,
+    p: Option<u32>,
+    role: u16,
+    tag: Option<String>,
+    class: Option<String>,
+    name: Option<String>,
+    dom_id: Option<String>,
+}
+
+/// Loads `tests/web/telegram/rnd-fixture.json`, the sanitized Web A tree with contiguous indices:
+/// a group of two messages (one with a quote and a title leaf, one voice message with
+/// play/canvas/transcribe/duration), two rows in selection mode, shown and hidden selection
+/// toolbars, menus, header info/profile, and the live Gecko shapes (static @mention anchor,
+/// pruned Audio wrapper, count span). The tests also mutate this loaded tree to drive transitions.
+fn parse_fixture(text: &str) -> Fixture {
+    let mut json = Json::new(text);
+    let mut raw = Vec::new();
+    json.expect(b'[');
+    loop {
+        match json.peek().expect("fixture array") {
+            b']' => {
+                json.expect(b']');
+                break;
+            }
+            b'{' => {
+                json.expect(b'{');
+                let mut node = RawNode::default();
+                let mut parent = -1i64;
+                loop {
+                    let key = json.string();
+                    json.expect(b':');
+                    match key.as_str() {
+                        "i" => {
+                            node.i = u32::try_from(json.integer()).expect("fixture node index");
+                        }
+                        "p" => parent = json.integer(),
+                        "role" => {
+                            node.role = u16::try_from(json.integer()).expect("fixture role");
+                        }
+                        "tag" => node.tag = nonempty(json.string()),
+                        "class" => node.class = nonempty(json.string()),
+                        "name" => node.name = nonempty(json.string()),
+                        "text" => {
+                            let _ = json.string();
+                        }
+                        "id" => node.dom_id = nonempty(json.string()),
+                        other => panic!("unknown fixture key {other}"),
+                    }
+                    match json.peek().expect("fixture object") {
+                        b',' => json.expect(b','),
+                        b'}' => {
+                            json.expect(b'}');
+                            break;
+                        }
+                        other => panic!("unexpected fixture token {other}"),
+                    }
+                }
+                node.p = (parent >= 0).then(|| u32::try_from(parent).expect("fixture parent"));
+                raw.push(node);
+            }
+            other => panic!("unexpected fixture token {other}"),
+        }
+        match json.peek().expect("fixture array") {
+            b',' => json.expect(b','),
+            b']' => {
+                json.expect(b']');
+                break;
+            }
+            other => panic!("unexpected fixture token {other}"),
+        }
+    }
     let mut f = Fixture::default();
-    let root = f.add(None, 1, "div", "", "");
-    let group = f.add(Some(root), 1, "div", "sender-group-container", "");
-    let m1 = f.add(
-        Some(group),
-        1,
-        "div",
-        "Message message-list-item first-in-group has-reply",
-        "",
-    );
-    let w1 = f.add(
-        Some(m1),
-        1,
-        "div",
-        "message-content-wrapper can-select-text",
-        "",
-    );
-    let quote = f.add(Some(w1), 1, "div", "EmbeddedMessage no-selection", "");
-    let qtext = f.add(Some(quote), 1, "div", "message-text", "");
-    let qtitle = f.add(Some(qtext), 1, "div", "message-title", "");
-    let qsender = f.add(Some(qtitle), 1, "span", "embedded-sender-wrapper", "");
-    let qsender2 = f.add(Some(qsender), 1, "span", "embedded-sender", "");
-    f.add(Some(qsender2), 81, "", "", "Alice Example");
-    f.add(Some(qtext), 81, "", "", "quoted text");
-    let body = f.add(Some(w1), 1, "div", "text-content clearfix with-meta", "");
-    f.add(Some(body), 81, "", "", "reply text");
-    // A real message title leaf outside the quote is still the sender link.
-    f.add(Some(w1), 1, "div", "message-title", "Alice");
-    let m2 = f.add(
-        Some(group),
-        1,
-        "div",
-        "Message message-list-item last-in-group",
-        "",
-    );
-    let w2 = f.add(
-        Some(m2),
-        1,
-        "div",
-        "message-content-wrapper can-select-text",
-        "",
-    );
-    let inner = f.add(Some(w2), 1, "div", "content-inner", "");
-    let audio = f.add(Some(inner), 1, "div", "Audio", "");
-    let play = f.add(
-        Some(audio),
-        8,
-        "button",
-        "Button toggle-play smaller primary round has-ripple",
-        "Play",
-    );
-    let morph = f.add(Some(play), 1, "div", "play-pause-morph kEWAvOoF", "");
-    f.add(Some(morph), 29, "canvas", "tlottie-canvas", "");
-    f.add(Some(audio), 29, "canvas", "", "");
-    let transcribe = f.add(Some(audio), 8, "button", "Button default primary", "");
-    f.add(Some(audio), 81, "", "", "0:42");
-    let sel_on = f.add(
-        Some(root),
-        1,
-        "div",
-        "Message message-list-item is-in-selection-mode is-selected",
-        "",
-    );
-    let sel_off = f.add(
-        Some(root),
-        1,
-        "div",
-        "Message message-list-item is-in-selection-mode",
-        "",
-    );
-    let toolbar = f.add(
-        Some(root),
-        1,
-        "div",
-        "MessageSelectToolbar with-composer shown",
-        "",
-    );
-    f.add(
-        Some(toolbar),
-        8,
-        "div",
-        "Button HtxjjRCC default secondary round",
-        "Delete",
-    );
-    f.add(
-        Some(toolbar),
-        8,
-        "div",
-        "Button HtxjjRCC default secondary round",
-        "Copy",
-    );
-    let toolbar_hidden = f.add(
-        Some(root),
-        1,
-        "div",
-        "MessageSelectToolbar with-composer hidden",
-        "",
-    );
-    let header_menu = f.add(Some(root), 1, "div", "HeaderMenuContainer", "");
-    f.add(Some(header_menu), 42, "div", "MenuItem", "Select messages");
-    let context = f.add(Some(root), 1, "div", "MessageContextMenu", "");
-    f.add(Some(context), 42, "div", "MenuItem", "Select");
-    f.add(
-        Some(root),
-        1,
-        "div",
-        "Menu compact AttachMenu--menu fluid",
-        "",
-    );
-    let chat_info = f.add(Some(root), 1, "div", "chat-info-wrapper", "");
-    f.add(
-        Some(chat_info),
-        8,
-        "h3",
-        "fullName _8IVW0azL",
-        "Alice Example",
-    );
-    f.add_with_id(Some(root), 1, "div", "RightColumn", "", "RightColumn");
-    // The watch is keyed by class, so the hidden toolbar has a distinct name for selection.
-    let _ = (play, transcribe, sel_on, sel_off, toolbar_hidden);
+    for raw in raw {
+        let idx = u32::try_from(f.nodes.len()).expect("fixture length");
+        assert_eq!(raw.i, idx, "fixture node indices must be contiguous");
+        if let Some(parent) = raw.p {
+            assert!(parent < idx, "fixture parent {parent} of {idx}");
+            f.nodes[usize::try_from(parent).unwrap()].children.push(idx);
+        }
+        f.nodes.push(Node {
+            role: raw.role,
+            name: raw.name,
+            tag: raw.tag,
+            class: raw.class,
+            dom_id: raw.dom_id,
+            parent: raw.p,
+            children: Vec::new(),
+        });
+    }
     f
+}
+
+fn fixture() -> Fixture {
+    parse_fixture(include_str!("../../../tests/web/telegram/rnd-fixture.json"))
 }
 
 fn assert_on(ops: &[Effect], node: u32, group: u16) -> Option<Value> {
@@ -296,17 +339,70 @@ fn assert_msg(ops: &[Effect], node: u32, group: u16, key: &str) -> bool {
     )
 }
 
-#[test]
-fn the_telegram_guest_derives_the_rnd_rules_from_the_sanitized_tree() {
-    let (_engine, loaded, _dir) = env();
-    let perms = Perms::READ_NAMES
+fn telegram_perms() -> Perms {
+    Perms::READ_NAMES
         | Perms::READ_ATTRIBUTES
         | Perms::CONTRIBUTE_FACTS
         | Perms::STRUCTURE
         | Perms::OFFER_ACTIONS
         | Perms::ACT
-        | Perms::POINTER;
-    let mut x = PluginExec::new(loaded, perms, TrustTier::FirstParty, 16);
+        | Perms::POINTER
+}
+
+fn derive_effects(
+    x: &mut PluginExec,
+    fixture: &Fixture,
+    epoch: u64,
+    batches: &[(u32, u16)],
+) -> Vec<Effect> {
+    let nodes: Vec<DirtyNode> = batches
+        .iter()
+        .map(|&(index, watch)| DirtyNode {
+            index,
+            watch,
+            cause: 0,
+        })
+        .collect();
+    let job = DeriveJob {
+        plugin: 0,
+        job: 1,
+        slot_epoch: 0,
+        interactive: false,
+        epoch,
+        nodes,
+        view: Arc::new(fixture.clone()),
+        grant: gorca_plugin_host::limits::FuelGrant::for_time(B1_BACKGROUND, KAPPA_PROVISIONAL),
+        queued_at: Instant::now(),
+    };
+    match x.run(&job) {
+        PluginReply::Done { effects, .. } => effects,
+        reply => panic!("derive did not finish: {reply:?}"),
+    }
+}
+
+fn select_offer(ops: &[Effect], node: u32) -> Option<&VActionData> {
+    ops.iter().find_map(|e| match e {
+        Effect::VActionOffer { node: n, action } if *n == node && action.id == 3 => Some(action),
+        _ => None,
+    })
+}
+
+fn selection_retracted(ops: &[Effect], node: u32) -> bool {
+    ops.iter().any(|e| {
+        matches!(
+            e,
+            Effect::Retract {
+                target: gorca_plugin_host::host::Target::Node(n),
+                group: 6,
+            } if *n == node
+        )
+    })
+}
+
+#[test]
+fn the_telegram_guest_derives_the_rnd_rules_from_the_sanitized_tree() {
+    let (_engine, loaded, _dir) = env();
+    let mut x = PluginExec::new(loaded, telegram_perms(), TrustTier::FirstParty, 16);
     let f = fixture();
     let batches: &[(u32, u16)] = &[
         (2, 3),   // quote message row
@@ -324,35 +420,23 @@ fn the_telegram_guest_derives_the_rnd_rules_from_the_sanitized_tree() {
         (34, 21), // portal menu
         (35, 22), // chat header info
         (37, 23), // RightColumn profile
+        (38, 13), // @mention anchor (static text, no href)
+        (39, 3),  // live voice message row (pruned Audio wrapper)
+        (44, 24), // live transcribe button under content-inner
+        (45, 25), // selection toolbar count span
     ];
-    let nodes: Vec<DirtyNode> = batches
-        .iter()
-        .map(|&(index, watch)| DirtyNode {
-            index,
-            watch,
-            cause: 0,
-        })
-        .collect();
-    let job = DeriveJob {
-        plugin: 0,
-        job: 1,
-        slot_epoch: 0,
-        interactive: false,
-        epoch: 1,
-        nodes,
-        view: Arc::new(f),
-        grant: gorca_plugin_host::limits::FuelGrant::for_time(B1_BACKGROUND, KAPPA_PROVISIONAL),
-        queued_at: Instant::now(),
-    };
-    let reply = x.run(&job);
-    let PluginReply::Done { effects, .. } = reply else {
-        panic!("derive did not finish: {reply:?}");
-    };
+    let effects = derive_effects(&mut x, &f, 1, batches);
 
     // 1. Message menu is not primary; messages keep ListItem; selection state is Select On/Off.
     assert_eq!(assert_on(&effects, 2, 0), Some(Value::Code(34)));
     assert_eq!(assert_on(&effects, 24, 6), Some(Value::Code(2)));
     assert_eq!(assert_on(&effects, 25, 6), Some(Value::Code(1)));
+    assert!(
+        effects
+            .iter()
+            .all(|e| !matches!(e, Effect::VActionOffer { node, .. } if *node == 2)),
+        "plain message content must not offer a primary action"
+    );
 
     // 2. Voice message: audio action offered on the Audio container with the play button Sub;
     // transcribe button named.
@@ -390,4 +474,262 @@ fn the_telegram_guest_derives_the_rnd_rules_from_the_sanitized_tree() {
     assert!(assert_msg(&effects, 35, 1, "chat-info"));
     assert_eq!(assert_on(&effects, 37, 0), Some(Value::Code(15)));
     assert!(assert_msg(&effects, 37, 1, "chat-profile"));
+
+    // 6. Selection mode: each row keeps Select On/Off and offers a select toggle backed by a real
+    // left click on the message wrapper; the label follows the real state.
+    let selected = select_offer(&effects, 24).expect("selected row toggle");
+    assert_eq!(selected.kind, 11);
+    assert_eq!(selected.label_id, "vact-unselect");
+    assert!(selected.primary);
+    assert!(!selected.show_button);
+    assert_eq!(
+        selected.steps,
+        vec![VStep::Pointer(gorca_plugin_host::host::VPointer {
+            target: VTarget::SubMatch(10),
+            button: gorca_plugin_host::host::VButton::Left,
+            clicks: 1,
+            aim: gorca_plugin_host::host::VAim::Centre,
+        })]
+    );
+    let unselected = select_offer(&effects, 25).expect("unselected row toggle");
+    assert_eq!(unselected.label_id, "vact-select");
+    assert!(
+        select_offer(&effects, 2).is_none(),
+        "no selection action outside selection mode"
+    );
+
+    // The count span Gecko exposes in place of the pruned toolbar container is a live status and
+    // keeps the client's own localized count name.
+    assert_eq!(assert_on(&effects, 45, 0), Some(Value::Code(63)));
+    assert_eq!(assert_on(&effects, 45, 1), None);
+
+    // 7. Live Gecko shapes: the @mention static anchor becomes a link; the voice message offers
+    // play on content-inner (the pruned Audio wrapper's live host) and names the transcribe button.
+    assert_eq!(assert_on(&effects, 38, 0), Some(Value::Code(31)));
+    let live_audio = effects
+        .iter()
+        .find_map(|e| match e {
+            Effect::VActionOffer { node, action } if *node == 41 => Some(action),
+            _ => None,
+        })
+        .expect("live audio vaction on content-inner");
+    assert_eq!(live_audio.label_id, "vact-play-audio");
+    assert_eq!(live_audio.steps, vec![VStep::Invoke(VTarget::Sub(42), 0)]);
+    assert!(assert_msg(&effects, 44, 1, "transcribe-voice"));
+}
+
+#[test]
+fn selection_mode_transitions_toggle_offers_and_retract() {
+    let (_engine, loaded, _dir) = env();
+    let mut x = PluginExec::new(loaded, telegram_perms(), TrustTier::FirstParty, 16);
+    let mut f = fixture();
+    let selected = f.by_class_exact("Message message-list-item is-in-selection-mode is-selected");
+    let plain = f.by_class_exact("Message message-list-item first-in-group has-reply");
+    let click_step = vec![VStep::Pointer(gorca_plugin_host::host::VPointer {
+        target: VTarget::SubMatch(10),
+        button: gorca_plugin_host::host::VButton::Left,
+        clicks: 1,
+        aim: gorca_plugin_host::host::VAim::Centre,
+    })];
+
+    // Selected row in selection mode: Select On and the "deselect" click action.
+    let ops = derive_effects(&mut x, &f, 1, &[(selected, 3)]);
+    assert_eq!(assert_on(&ops, selected, 6), Some(Value::Code(2)));
+    let action = select_offer(&ops, selected).expect("selected row toggle");
+    assert_eq!(action.kind, 11);
+    assert_eq!(action.label_id, "vact-unselect");
+    assert!(action.primary);
+    assert!(!action.show_button);
+    assert_eq!(action.steps, click_step);
+
+    // Toggle selected -> unselected: the real row class changes and the label follows; the
+    // action still clicks the same real message wrapper.
+    f.set_class(selected, "Message message-list-item is-in-selection-mode");
+    let ops = derive_effects(&mut x, &f, 2, &[(selected, 3)]);
+    assert_eq!(assert_on(&ops, selected, 6), Some(Value::Code(1)));
+    assert!(!selection_retracted(&ops, selected));
+    let action = select_offer(&ops, selected).expect("unselected row toggle");
+    assert_eq!(action.label_id, "vact-select");
+    assert!(action.primary);
+    assert_eq!(action.steps, click_step);
+
+    // Toggle unselected -> selected again.
+    f.set_class(
+        selected,
+        "Message message-list-item is-in-selection-mode is-selected",
+    );
+    let ops = derive_effects(&mut x, &f, 3, &[(selected, 3)]);
+    assert_eq!(assert_on(&ops, selected, 6), Some(Value::Code(2)));
+    assert_eq!(
+        select_offer(&ops, selected)
+            .expect("selected row toggle")
+            .label_id,
+        "vact-unselect"
+    );
+
+    // Exit selection mode: retract Select and do not offer a stale select action. The core drops
+    // the previous token's vaction when the re-derive no longer offers it.
+    f.set_class(selected, "Message message-list-item");
+    let ops = derive_effects(&mut x, &f, 4, &[(selected, 3)]);
+    assert_eq!(assert_on(&ops, selected, 6), None);
+    assert!(
+        selection_retracted(&ops, selected),
+        "exit must retract Select"
+    );
+    assert!(select_offer(&ops, selected).is_none());
+    assert_eq!(assert_on(&ops, selected, 0), Some(Value::Code(34)));
+
+    // Enter and leave selection mode through an ancestor class while the row's own class is
+    // unchanged: the row is selectable and offers the click action only while the ancestor says so.
+    f.set_class(0, "is-in-selection-mode");
+    let ops = derive_effects(&mut x, &f, 5, &[(plain, 3)]);
+    assert_eq!(assert_on(&ops, plain, 6), Some(Value::Code(1)));
+    assert_eq!(
+        select_offer(&ops, plain)
+            .expect("ancestor mode select")
+            .label_id,
+        "vact-select"
+    );
+    f.set_class(0, "");
+    let ops = derive_effects(&mut x, &f, 6, &[(plain, 3)]);
+    assert!(selection_retracted(&ops, plain));
+    assert!(select_offer(&ops, plain).is_none());
+}
+
+#[test]
+fn toolbar_visibility_and_count_transitions_update_derived_state() {
+    let (_engine, loaded, _dir) = env();
+    let mut x = PluginExec::new(loaded, telegram_perms(), TrustTier::FirstParty, 16);
+    let mut f = fixture();
+    let toolbar = f.by_class_exact("MessageSelectToolbar with-composer shown");
+
+    // Shown: named toolbar.
+    let ops = derive_effects(&mut x, &f, 1, &[(toolbar, 19)]);
+    assert_eq!(assert_on(&ops, toolbar, 0), Some(Value::Code(73)));
+    assert!(assert_msg(&ops, toolbar, 1, "selection-toolbar"));
+
+    // Hidden: presentation, no name assertion (the token replacement retracts the old name).
+    f.set_class(toolbar, "MessageSelectToolbar with-composer hidden");
+    let ops = derive_effects(&mut x, &f, 2, &[(toolbar, 19)]);
+    assert_eq!(assert_on(&ops, toolbar, 0), Some(Value::Code(93)));
+    assert_eq!(assert_on(&ops, toolbar, 1), None);
+
+    // Shown again: the toolbar role and name return.
+    f.set_class(toolbar, "MessageSelectToolbar with-composer shown");
+    let ops = derive_effects(&mut x, &f, 3, &[(toolbar, 19)]);
+    assert_eq!(assert_on(&ops, toolbar, 0), Some(Value::Code(73)));
+    assert!(assert_msg(&ops, toolbar, 1, "selection-toolbar"));
+
+    // The real count span stays a live status when its localized count text changes; the plugin
+    // does not overwrite the client's name.
+    let count = f.by_class_exact("MessageSelectToolbar-count");
+    let ops = derive_effects(&mut x, &f, 4, &[(count, 25)]);
+    assert_eq!(assert_on(&ops, count, 0), Some(Value::Code(63)));
+    assert_eq!(assert_on(&ops, count, 1), None);
+    f.nodes[usize::try_from(count).unwrap()].name = Some("2 messages selected".to_owned());
+    let ops = derive_effects(&mut x, &f, 5, &[(count, 25)]);
+    assert_eq!(assert_on(&ops, count, 0), Some(Value::Code(63)));
+    assert_eq!(assert_on(&ops, count, 1), None);
+}
+
+#[test]
+fn telegram_manifest_keeps_action_button_quote_jump_and_menu_watches() {
+    let manifest = parse_manifest(include_str!("../../../plugins/telegram-web/manifest.toml"))
+        .expect("telegram manifest");
+    assert!(manifest.offer_kinds.contains(&11), "select action kind");
+
+    // The message menu is an explicit virtual button after the message content, never the
+    // message's Enter primary; it targets the real wrapper and awaits the real menu item.
+    let message_watch = manifest
+        .watches
+        .iter()
+        .find(|w| w.id == 3)
+        .expect("message watch");
+    assert!(message_watch.matches(Some("div"), Some("Message message-list-item"), None));
+    let menu_action = manifest
+        .vaction_rows
+        .iter()
+        .find(|r| r.on == VActionOn::Watch(3) && r.id == 1)
+        .expect("message menu action");
+    assert_eq!(menu_action.kind, 2);
+    assert!(!menu_action.primary);
+    assert_eq!(menu_action.show, ShowRow::Button);
+    assert_eq!(
+        menu_action.steps,
+        vec![
+            VStepRow::Pointer(PointerRow {
+                target: VTargetRow::SubMatch(10),
+                button: ButtonRow::Right,
+                clicks: 1,
+                aim: AimRow::Centre,
+            }),
+            VStepRow::Await(AwaitRow {
+                selector: 11,
+                within_ms: 800,
+            }),
+            VStepRow::Focus(VTargetRow::Awaited),
+        ]
+    );
+
+    // The reply/quote block is a primary action invoking the host's real `click` action.
+    let quote_watch = manifest
+        .watches
+        .iter()
+        .find(|w| w.id == 18)
+        .expect("quote watch");
+    assert_eq!(quote_watch.class.as_deref(), Some("EmbeddedMessage"));
+    assert!(quote_watch.matches(Some("div"), Some("EmbeddedMessage no-selection"), None));
+    let jump = manifest
+        .vaction_rows
+        .iter()
+        .find(|r| r.on == VActionOn::Watch(18) && r.id == 1)
+        .expect("quote jump action");
+    assert_eq!(jump.kind, 4);
+    assert!(jump.primary);
+    assert_eq!(jump.steps, vec![VStepRow::Invoke(VTargetRow::Host, 0)]);
+
+    // Menus are mapped while their real container is in the client tree. Closing a popup
+    // unmounts it, so no derive call is made for a closed menu; the open watches are distinct
+    // from the portal `Menu` watch and from the pruned count-span watch.
+    let context_watch = manifest
+        .watches
+        .iter()
+        .find(|w| w.id == 17)
+        .expect("context menu watch");
+    assert!(context_watch.matches(Some("div"), Some("MessageContextMenu"), None));
+    assert!(!context_watch.matches(Some("div"), Some("MessageContextMenuClosed"), None));
+    assert!(!context_watch.matches(Some("div"), Some(""), None));
+    let header_watch = manifest
+        .watches
+        .iter()
+        .find(|w| w.id == 20)
+        .expect("header menu watch");
+    assert!(header_watch.matches(Some("div"), Some("HeaderMenuContainer"), None));
+    let portal_watch = manifest
+        .watches
+        .iter()
+        .find(|w| w.id == 21)
+        .expect("portal menu watch");
+    assert!(portal_watch.matches(
+        Some("div"),
+        Some("Menu compact AttachMenu--menu fluid"),
+        None
+    ));
+    let toolbar_watch = manifest
+        .watches
+        .iter()
+        .find(|w| w.id == 19)
+        .expect("toolbar watch");
+    assert!(toolbar_watch.matches(
+        Some("div"),
+        Some("MessageSelectToolbar with-composer shown"),
+        None
+    ));
+    assert!(!toolbar_watch.matches(Some("span"), Some("MessageSelectToolbar-count"), None));
+    let count_watch = manifest
+        .watches
+        .iter()
+        .find(|w| w.id == 25)
+        .expect("count watch");
+    assert!(count_watch.matches(Some("span"), Some("MessageSelectToolbar-count"), None));
 }
