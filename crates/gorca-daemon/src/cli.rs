@@ -379,6 +379,8 @@ pub enum Parsed {
     Settings(Option<String>),
     /// `gorca debug graph-export ...`: read-only graph snapshot export (GV-3).
     Debug(crate::graph_export::GraphExportCmd),
+    /// `gorca debug field-export ...`: read-only presentation-field JSONL export (ADR-0036 §4.4).
+    FieldExport(crate::field_export::FieldExportCmd),
     Help,
 }
 
@@ -438,6 +440,11 @@ USAGE: gorca [OPTIONS]
                                    write a read-only graph snapshot as JSONL (GV-3); JSONL
                                    hashes use a per-run key derived deterministically from the
                                    state-dir key, so the same input and state dir are byte-equal
+       gorca debug field-export [--scope surface:<c>:<s>:<l>|doc:<id>|desktop]
+                                [--format jsonl] [--out PATH] [--fixture PATH]
+                                [--max-nodes N] [--state-dir DIR]
+                                   write a read-only, text-free presentation field
+                                   (gorca.field.v1) as deterministic JSONL (ADR-0036 §4.4)
 
 OPTIONS:
     --speech=voicego|ssip|auto   speech backend (default: auto = voicego, then speech-dispatcher)
@@ -1252,6 +1259,9 @@ pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Parsed, CliError
         it.next();
         return match it.next().as_deref() {
             Some("graph-export") => crate::graph_export::parse_debug_args(it).map(Parsed::Debug),
+            Some("field-export") => {
+                crate::field_export::parse_debug_args(it).map(Parsed::FieldExport)
+            }
             Some(other) => Err(CliError::Unknown(format!("debug {other}"))),
             None => Err(CliError::MissingValue("debug")),
         };
@@ -1475,7 +1485,8 @@ mod tests {
             | Parsed::Dict(_)
             | Parsed::Ctl(_)
             | Parsed::Settings(_)
-            | Parsed::Debug(_) => {
+            | Parsed::Debug(_)
+            | Parsed::FieldExport(_) => {
                 panic!("unexpected help, config, plugin, input, diag, safe-mode or dict")
             }
         }

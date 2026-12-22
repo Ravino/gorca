@@ -38,6 +38,7 @@ mod diag;
 mod dict_cli;
 mod dict_files;
 mod dict_load;
+pub mod field_export;
 pub mod graph_export;
 mod input;
 mod input_file;
@@ -950,6 +951,34 @@ async fn run_inner(
             "sources.accesskit is on but there is no runtime directory or socket path; connector is off"
         );
     }
+    // `[experimental]` is read once at startup (ADR-0036 §4.3): all four keys are Base and
+    // Apply::Restart. Safe mode forces every effective value off while the global file stays
+    // readable/editable.
+    let experimental = match opts.config_path.clone() {
+        Some(path) => config_task::startup_experimental(&path).await,
+        None => gorca_config::ExperimentalSettings::default(),
+    };
+    let experimental = if safe_mode {
+        if experimental.representation
+            || experimental.related
+            || experimental.summaries
+            || experimental.map_surface
+        {
+            tracing::info!("safe mode: experimental representation preview is off");
+        }
+        experimental.safe_off()
+    } else {
+        experimental
+    };
+    let (representation, repr_rx) =
+        gorca_core::representation::RepresentationRuntime::from_experimental(
+            &experimental,
+            gorca_graph::GraphKeys::process_keys(),
+        );
+    if safe_mode {
+        representation.note_safe_off();
+    }
+    let repr_counters = representation.clone();
     let accesskit_enabled = accesskit_socket.is_some();
     let source_preference = if accesskit_enabled {
         match source_settings.prefer {
@@ -973,7 +1002,8 @@ async fn run_inner(
     })
     .with_startup_notices(startup_notices)
     .with_reader_probe(reader_probe)
-    .with_fact_safe_mode(safe_mode);
+    .with_fact_safe_mode(safe_mode)
+    .with_representation(representation, repr_rx);
     // Clipboard (ADR-0021, ADR-0034 section 2.6): install the Shell helper sink before anything
     // clones the core's shared state. Without a helper every copy and read answers Unavailable.
     let mut core = clipboard::wire_clipboard(core, &opts).await;
@@ -1171,16 +1201,18 @@ async fn run_inner(
         let ext = ext_stats.clone();
         let facts = fact_engine.clone();
         let ak = accesskit_state.clone();
+        let repr = repr_counters.clone();
         Arc::new(move || {
             let speech = sh.as_ref().map(SpeechHandle::stats);
             format!(
-                "core={:?} speech={:?} lanes={} ext={} facts={} accesskit={}",
+                "core={:?} speech={:?} lanes={} ext={} facts={} accesskit={} repr={}",
                 cs.snapshot(),
                 speech.unwrap_or_default(),
                 v.text(),
                 ext_counters_extra(ext.as_ref()).replace('\n', " "),
                 facts.counters_extra().replace('\n', " "),
-                accesskit_counters_extra(ak.as_ref()).replace('\n', " ")
+                accesskit_counters_extra(ak.as_ref()).replace('\n', " "),
+                repr.counters_extra().replace('\n', " ")
             )
         })
     };
@@ -1192,11 +1224,13 @@ async fn run_inner(
         let ext = ext_stats.clone();
         let facts = fact_engine.clone();
         let ak = accesskit_state.clone();
+        let repr = repr_counters.clone();
         Arc::new(move || {
             let speech = sh.as_ref().map(SpeechHandle::stats).unwrap_or_default();
             let mut extra = ext_counters_extra(ext.as_ref());
             extra.push_str(&facts.counters_extra());
             extra.push_str(&accesskit_counters_extra(ak.as_ref()));
+            extra.push_str(&repr.counters_extra());
             counters::render(
                 state::now_unix_ms(),
                 &cs.snapshot(),

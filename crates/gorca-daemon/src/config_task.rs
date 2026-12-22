@@ -216,6 +216,7 @@ pub fn build(text: Option<&str>, facts: &PlatformFacts, cause: LoadCause) -> Bui
             for mode in [
                 gorca_input_api::ModeKind::Focus,
                 gorca_input_api::ModeKind::Browse,
+                gorca_input_api::ModeKind::Review,
             ] {
                 let (found, found_exact) =
                     gorca_core::gated_chord_grabs(&c.keymap, mode, keysyms, *gate);
@@ -776,6 +777,17 @@ pub async fn startup_backend(path: &Path) -> Option<gorca_config::Backend> {
             .speech
             .backend,
     )
+}
+
+/// `[experimental]` from the settings file, read once at startup (all four keys are
+/// `Apply::Restart`, ADR-0036 §4.3). A missing or unreadable file is the default: all off.
+pub async fn startup_experimental(path: &Path) -> gorca_config::ExperimentalSettings {
+    let Ok(Some(text)) = read_file(path).await else {
+        return gorca_config::ExperimentalSettings::default();
+    };
+    gorca_config::load(Some(&text), &Presets::builtin())
+        .settings
+        .experimental
 }
 
 /// `[sources]` from the settings file, read once at startup (connector lifecycle and ownership
@@ -3386,7 +3398,7 @@ mod tests {
             "the original schema-1 text is kept as .bak-v1"
         );
         let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.contains("schema = 9"), "{text}");
+        assert!(text.contains("schema = 10"), "{text}");
         assert!(
             text.contains("rate = 40") && text.contains("pitch = 33"),
             "{text}"
@@ -3672,7 +3684,7 @@ ext.ext-test.level = 7
         );
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(
-            text.starts_with("# mine\nschema = 9\n[speech]\nrate = 40\n"),
+            text.starts_with("# mine\nschema = 10\n[speech]\nrate = 40\n"),
             "only the input array is added: {text}"
         );
         assert!(
@@ -3774,7 +3786,7 @@ ext.ext-test.level = 7
             original.as_bytes()
         );
         let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.starts_with("# keep\nschema = 9\n"), "{text}");
+        assert!(text.starts_with("# keep\nschema = 10\n"), "{text}");
         assert!(
             text.contains("site = \"https://term.example.org\""),
             "{text}"
@@ -4381,6 +4393,33 @@ ext.ext-test.level = 7
         write_trust(true);
         let (exts, _) = read_ext_dir(&ext_dir, &source).unwrap();
         assert_eq!(exts[0].state, ExtState::Faulted);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn startup_experimental_reads_defaults_and_safe_mode_forces_off() {
+        let dir = tmpdir("experimental");
+        let path = dir.join("gorca.toml");
+        let missing = startup_experimental(&path).await;
+        assert_eq!(missing, gorca_config::ExperimentalSettings::default());
+        assert!(
+            !missing.representation
+                && !missing.related
+                && !missing.summaries
+                && !missing.map_surface
+        );
+        std::fs::write(
+            &path,
+            "schema = 10\n[experimental]\nrepresentation = true\nrelated = true\nsummaries = true\nmap_surface = true\n",
+        )
+        .unwrap();
+        let loaded = startup_experimental(&path).await;
+        assert!(loaded.representation && loaded.related && loaded.summaries && loaded.map_surface);
+        let safe = loaded.safe_off();
+        assert!(!safe.representation && !safe.related && !safe.summaries && !safe.map_surface);
+        // Safe mode leaves the file untouched.
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("representation = true"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

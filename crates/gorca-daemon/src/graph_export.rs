@@ -375,9 +375,31 @@ pub fn execute(cmd: &GraphExportCmd, fallback_state_dir: Option<&Path>) -> Resul
     Ok(())
 }
 
+/// Load a fixture file and build its GV snapshot (shared by graph-export and field-export).
+pub(crate) fn load_fixture_snapshot(
+    fixture: &Path,
+    scope: Option<&str>,
+    max_nodes: usize,
+    keys: GraphKeys,
+) -> Result<GraphSnapshot> {
+    let text = std::fs::read_to_string(fixture)
+        .with_context(|| format!("reading fixture {}", fixture.display()))?;
+    let val: Value = serde_json::from_str(&text).context("parsing fixture JSON")?;
+    snapshot_from_fixture_parts(&val, scope, max_nodes, keys)
+}
+
 fn snapshot_from_fixture(
     v: &Value,
     cmd: &GraphExportCmd,
+    keys: GraphKeys,
+) -> Result<GraphSnapshot> {
+    snapshot_from_fixture_parts(v, cmd.scope.as_deref(), cmd.max_nodes, keys)
+}
+
+fn snapshot_from_fixture_parts(
+    v: &Value,
+    scope: Option<&str>,
+    max_nodes: usize,
     keys: GraphKeys,
 ) -> Result<GraphSnapshot> {
     let obj = v
@@ -388,7 +410,7 @@ fn snapshot_from_fixture(
         .and_then(Value::as_str)
         .ok_or_else(|| anyhow!("fixture needs a string `scope`"))?;
     let fscope = parse_scope(fixture_scope)?;
-    if let Some(s) = &cmd.scope {
+    if let Some(s) = scope {
         let requested = parse_scope(s)?;
         if requested != fscope {
             bail!("--scope does not match the fixture scope");
@@ -510,7 +532,7 @@ fn snapshot_from_fixture(
         &provider,
         fscope,
         GraphLimits {
-            max_nodes: cmd.max_nodes,
+            max_nodes,
             include_geometry: true,
         },
         keys,

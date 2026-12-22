@@ -28,6 +28,8 @@ crates/gorca-daemon/src/control/wire.rs | *
 crates/gorca-daemon/src/dict_cli.rs | *
 # Developer-facing `debug graph-export` diagnostics and its fixture literals (not speech).
 crates/gorca-daemon/src/graph_export.rs | *
+# Developer-facing `debug field-export` diagnostics and its fixture literals (not speech).
+crates/gorca-daemon/src/field_export.rs | *
 crates/gorca-daemon/src/ctl_cli.rs | *
 crates/gorca-daemon/src/dict_files.rs | *
 crates/gorca-daemon/src/dict_load.rs | *
@@ -227,7 +229,7 @@ crates/gorca-daemon/src/lib.rs | the reader lane died after repeated panics
 crates/gorca-daemon/src/lib.rs | core lane could not start
 crates/gorca-ext-host/src/kv.rs | extension settings file has an unsupported version; ignored
 crates/gorca-daemon/src/lib.rs | systemctl --user reset-failed gorca.service failed
-crates/gorca-daemon/src/lib.rs | core={:?} speech={:?} lanes={} ext={} facts={} accesskit={}
+crates/gorca-daemon/src/lib.rs | core={:?} speech={:?} lanes={} ext={} facts={} accesskit={} repr={}
 crates/gorca-daemon/src/lib.rs | AccessKit connector failed; retrying
 crates/gorca-daemon/src/lib.rs | accesskit_connections = {}\naccesskit_active_sessions = {}\naccesskit_updates_applied = {}\naccesskit_updates_invalid = {}\naccesskit_updates_dropped_stale = {}\naccesskit_nodes_live = {}\naccesskit_actions_sent = {}\naccesskit_stale_reads = {}\naccesskit_session_panics = {}\naccesskit_protocol_errors = {}\naccesskit_bytes_in = {}\naccesskit_snapshot_retries = {}\naccesskit_announce_retries = {}\n
 crates/gorca-daemon/src/lib.rs | sources.accesskit is on but there is no runtime directory or socket path; connector is off
@@ -322,3 +324,5 @@ crates/gorca-daemon/src/clipboard.rs | clipboard: cannot connect to the session 
 crates/gorca-daemon/src/clipboard.rs | clipboard: the session bus did not answer; virtual copy and clipboard reads are unavailable
 crates/gorca-daemon/src/plugins.rs | system scopes package refused: application scopes stay closed
 crates/gorca-core/src/review/build.rs | locate target path unresolved
+# M0.6b experimental representation: diagnostics counters format (counts and bytes only).
+crates/gorca-core/src/representation/mod.rs | repr_field_builds = {}\nrepr_field_hits = {}\nrepr_field_misses = {}\nrepr_field_failures = {}\nrepr_field_stale_drops = {}\nrepr_field_evictions = {}\nrepr_field_nodes = {}\nrepr_field_edges = {}\nrepr_field_bytes = {}\nrepr_field_ms_p99 = {}\nrepr_safe_off = {}\nrepr_related_builds = {}\nrepr_related_queries = {}\nrepr_related_failures = {}\nrepr_vector_entries = {}\nrepr_vector_bytes = {}\nrepr_encode_failures = {}\nrepr_keys_blocked = {}\nrepr_revocations = {}\n

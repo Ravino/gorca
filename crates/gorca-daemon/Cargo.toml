@@ -16,6 +16,7 @@ gorca-cpu = { workspace = true }
 gorca-core = { workspace = true }
 gorca-diag = { workspace = true }
 gorca-graph = { workspace = true }
+gorca-represent = { workspace = true }
 ext-gnome-shell = { path = "../../extensions/ext-gnome-shell" }
 ext-vte = { workspace = true }
 gorca-ext-api = { workspace = true }
