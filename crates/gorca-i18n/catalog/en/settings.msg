@@ -405,3 +405,14 @@ settings-key-sources-accesskit-socket-label = AccessKit socket path
 settings-key-sources-prefer-label = Preferred accessibility source
 settings-opt-sources-prefer-atspi = AT-SPI
 settings-opt-sources-prefer-accesskit = AccessKit
+
+settings-section-experimental = Experimental
+settings-diag-experimental-dependency = experimental.{key} has no effect without experimental.{needs}
+settings-key-experimental-representation-label = Representation preview
+settings-key-experimental-representation-help = Master switch for the experimental presentation field, coverage summary, coverage chooser and nearest covered alternative. Off by default; requires restart.
+settings-key-experimental-related-label = Related content
+settings-key-experimental-related-help = Experimental related content index and chooser. Effective only with experimental.representation; requires restart.
+settings-key-experimental-summaries-label = Extractive summaries
+settings-key-experimental-summaries-help = Experimental extractive gist output. Reserved; effective only with experimental.representation and experimental.related; requires restart.
+settings-key-experimental-map-surface-label = Map surface
+settings-key-experimental-map-surface-help = Reserved future map surface feature. Accepted with no effect in 0.6.0.

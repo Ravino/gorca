@@ -39,12 +39,13 @@ pub use save::{InputProfileEdit, SaveError, SaveResult, edit_input_profiles, sav
 pub use sensitive::{DEFAULT_SENSITIVE_APPS, SensitiveMatcher};
 pub use settings::{
     ActionsHint, AddonKeysReport, Apply, Backend, BoundaryMode, BrailleSettings, Caps,
-    Confirmations, DestructiveWarning, EchoSettings, EditingSettings, IfCoveredPolicy,
-    IndentationReport, InputProfileReport, InterruptPolicy, ItemClick, KeyScope, KeyboardSettings,
-    Layout, ModeDefault, MouseSettings, Overlay, PluginIdleLease, PluginPlacement, PluginScheduler,
-    PluginsSettings, PositionReport, Preset, ProfilesSettings, ProgressReport, Punct,
-    ReportSettings, RestartReport, ReviewSettings, SCHEMA, SETTINGS, SecuritySettings,
-    SelectionModel, SettingDef, SettingType, Settings, SoundMode, SoundSettings, SourcePreference,
-    SourcesSettings, SpeechSettings, TextSettings, Verbosity, VerbositySettings, WordLevel,
-    defaults_toml, defaults_toml_commented, resolve_language, sections, socket_path_problem,
+    Confirmations, DestructiveWarning, EchoSettings, EditingSettings, ExperimentalSettings,
+    IfCoveredPolicy, IndentationReport, InputProfileReport, InterruptPolicy, ItemClick, KeyScope,
+    KeyboardSettings, Layout, ModeDefault, MouseSettings, Overlay, PluginIdleLease,
+    PluginPlacement, PluginScheduler, PluginsSettings, PositionReport, Preset, ProfilesSettings,
+    ProgressReport, Punct, ReportSettings, RestartReport, ReviewSettings, SCHEMA, SETTINGS,
+    SecuritySettings, SelectionModel, SettingDef, SettingType, Settings, SoundMode, SoundSettings,
+    SourcePreference, SourcesSettings, SpeechSettings, TextSettings, Verbosity, VerbositySettings,
+    WordLevel, defaults_toml, defaults_toml_commented, resolve_language, sections,
+    socket_path_problem,
 };

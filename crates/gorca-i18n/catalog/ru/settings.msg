@@ -405,3 +405,14 @@ settings-key-sources-accesskit-socket-label = Путь к сокету AccessKit
 settings-key-sources-prefer-label = Предпочитаемый источник доступности
 settings-opt-sources-prefer-atspi = AT-SPI
 settings-opt-sources-prefer-accesskit = AccessKit
+
+settings-section-experimental = Экспериментальное
+settings-diag-experimental-dependency = experimental.{key} не действует без experimental.{needs}
+settings-key-experimental-representation-label = Предпросмотр представления
+settings-key-experimental-representation-help = Главный переключатель экспериментального поля представления, сводки покрытия, списка покрытия и ближайшей покрытой альтернативы. По умолчанию выключено; нужен перезапуск.
+settings-key-experimental-related-label = Связанное содержимое
+settings-key-experimental-related-help = Экспериментальный индекс связанного содержимого и его список. Действует только с experimental.representation; нужен перезапуск.
+settings-key-experimental-summaries-label = Краткие содержания
+settings-key-experimental-summaries-help = Экспериментальное извлечение краткого содержания. Зарезервировано; действует только с experimental.representation и experimental.related; нужен перезапуск.
+settings-key-experimental-map-surface-label = Поверхность карты
+settings-key-experimental-map-surface-help = Зарезервированная будущая функция карты. Принимается без эффекта в 0.6.0.

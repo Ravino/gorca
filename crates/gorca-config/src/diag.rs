@@ -94,6 +94,12 @@ pub enum DiagMsg {
     /// ADR-0016 PC-0: the file does not parse, the last good version is kept.
     #[error("{0}; the last good version of this profile stays in effect")]
     KeptLastGood(String),
+    /// ADR-0036 §4.3: a reserved experimental key is set without its parent; effective off.
+    #[error("experimental.{key} has no effect without experimental.{needs}")]
+    ExperimentalDependency {
+        key: &'static str,
+        needs: &'static str,
+    },
     #[error("{0}")]
     Other(String),
 }
@@ -128,6 +134,7 @@ impl DiagMsg {
             DiagMsg::ProfileLimit { .. } => "profile-limit",
             DiagMsg::SameTrigger { .. } => "same-trigger",
             DiagMsg::KeptLastGood(_) => "kept-last-good",
+            DiagMsg::ExperimentalDependency { .. } => "experimental-dependency",
             DiagMsg::Other(_) => "other",
         }
     }
@@ -258,6 +265,14 @@ impl DiagMsg {
                 lang,
                 &key,
                 &[("what", Arg::from(*what)), ("limit", Arg::from(*limit))],
+            ),
+            DiagMsg::ExperimentalDependency {
+                key: exp_key,
+                needs,
+            } => fmt_key(
+                lang,
+                &key,
+                &[("key", Arg::from(*exp_key)), ("needs", Arg::from(*needs))],
             ),
             DiagMsg::SameTrigger { other } => {
                 fmt_key(lang, &key, &[("other", Arg::from(other.as_str()))])

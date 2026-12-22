@@ -333,3 +333,9 @@ cmd-braille-pan-right-half = прокрутить брайлевский дис�
 cmd-braille-pan-left-cell = прокрутить брайлевский дисплей на одну ячейку влево
 cmd-braille-pan-right-cell = прокрутить брайлевский дисплей на одну ячейку вправо
 cmd-braille-refresh = обновить и переподключить брайлевский дисплей
+
+cmd-info-coverage = сообщить покрытие текущей области; дважды: классы требований и ближайшую покрытую альтернативу (нужно experimental.representation)
+cmd-browse-coverage-list = показать непокрытые, частично покрытые, неизвестные и покрытые узлы текущей области (нужно experimental.representation)
+cmd-browse-coverage-alternative = перейти к ближайшей покрытой альтернативе текущего узла (нужно experimental.representation)
+cmd-browse-related = показать связанное содержимое текущего узла (нужны experimental.representation и experimental.related)
+cmd-browse-gist = сообщить краткое содержание текущей области (нужны experimental.representation, experimental.related и experimental.summaries)

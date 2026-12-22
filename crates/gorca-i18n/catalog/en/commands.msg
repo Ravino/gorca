@@ -333,3 +333,9 @@ cmd-braille-pan-right-half = pan the braille display half a page right
 cmd-braille-pan-left-cell = pan the braille display one cell left
 cmd-braille-pan-right-cell = pan the braille display one cell right
 cmd-braille-refresh = refresh and reconnect the braille display
+
+cmd-info-coverage = report coverage of the current scope; twice for role classes and the nearest covered alternative (requires experimental.representation)
+cmd-browse-coverage-list = list uncovered, partial, unknown and covered nodes in the current scope (requires experimental.representation)
+cmd-browse-coverage-alternative = jump to the nearest covered alternative of the current node (requires experimental.representation)
+cmd-browse-related = list content related to the current node (requires experimental.representation and experimental.related)
+cmd-browse-gist = report a gist of the current scope (requires experimental.representation, experimental.related and experimental.summaries)

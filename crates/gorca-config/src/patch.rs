@@ -307,6 +307,10 @@ pub fn get_value(s: &Settings, key: KeyId) -> Value {
         ("sources", "accesskit") => Value::Bool(s.sources.accesskit),
         ("sources", "accesskit_socket") => Value::Str(s.sources.accesskit_socket.clone()),
         ("sources", "prefer") => Value::Str(s.sources.prefer.name().to_owned()),
+        ("experimental", "representation") => Value::Bool(s.experimental.representation),
+        ("experimental", "related") => Value::Bool(s.experimental.related),
+        ("experimental", "summaries") => Value::Bool(s.experimental.summaries),
+        ("experimental", "map_surface") => Value::Bool(s.experimental.map_surface),
         // A schema row without an arm is caught by `every_row_round_trips`.
         _ => Value::Bool(false),
     }
@@ -540,6 +544,10 @@ pub fn set_value(s: &mut Settings, key: KeyId, v: &Value) -> bool {
                 .map(str::to_owned)
         ),
         ("sources", "prefer") => put!(s.sources.prefer, text(v).and_then(SourcePreference::parse)),
+        ("experimental", "representation") => put!(s.experimental.representation, boolean(v)),
+        ("experimental", "related") => put!(s.experimental.related, boolean(v)),
+        ("experimental", "summaries") => put!(s.experimental.summaries, boolean(v)),
+        ("experimental", "map_surface") => put!(s.experimental.map_surface, boolean(v)),
         _ => false,
     }
 }

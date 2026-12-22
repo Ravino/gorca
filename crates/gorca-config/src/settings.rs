@@ -7,7 +7,7 @@
 use std::fmt::Write as _;
 
 /// Current schema version (ADR-0005 7.3, ADR-0009 section 9).
-pub const SCHEMA: u32 = 9;
+pub const SCHEMA: u32 = 10;
 
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
 pub enum Preset {
@@ -1374,6 +1374,7 @@ pub struct Settings {
     pub security: SecuritySettings,
     pub braille: BrailleSettings,
     pub sources: SourcesSettings,
+    pub experimental: ExperimentalSettings,
 }
 
 /// `[braille]` (ADR-0009 section 9, schema 8): display, tables, cursor and reporting settings.
@@ -1477,6 +1478,47 @@ impl Default for SourcesSettings {
             accesskit: false,
             accesskit_socket: String::new(),
             prefer: SourcePreference::Atspi,
+        }
+    }
+}
+
+/// `[experimental]` (ADR-0036 §4.3, schema 10): opt-in preview features. Every key is a Base
+/// privacy restart key read once at startup; safe mode forces the effective values false while
+/// the global file stays editable.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[allow(clippy::struct_excessive_bools)]
+pub struct ExperimentalSettings {
+    /// Master switch for the R1/R2 presentation field, coverage and alternative (off by default).
+    pub representation: bool,
+    /// R3/R4a related index and chooser; effective only when `representation` is on.
+    pub related: bool,
+    /// Reserved extractive summaries; effective only when `related` is on (stretch).
+    pub summaries: bool,
+    /// Reserved map surface feature (ADR-0002 Phase 4); accepted, no effect in 0.6.0.
+    pub map_surface: bool,
+}
+
+impl ExperimentalSettings {
+    /// Effective related feature: `representation && related`.
+    #[must_use]
+    pub const fn related_effective(&self) -> bool {
+        self.representation && self.related
+    }
+
+    /// Effective summaries: `representation && related && summaries` (reserved).
+    #[must_use]
+    pub const fn summaries_effective(&self) -> bool {
+        self.representation && self.related && self.summaries
+    }
+
+    /// Safe mode: all four effective values forced false; the file is unchanged.
+    #[must_use]
+    pub const fn safe_off(&self) -> Self {
+        Self {
+            representation: false,
+            related: false,
+            summaries: false,
+            map_surface: false,
         }
     }
 }
@@ -2062,6 +2104,9 @@ const fn classify(section: &str, key: &str) -> (KeyScope, bool, bool) {
     } else if same(section, "sources") {
         // ADR-0014 section 10: process-wide connector lifecycle and ownership preference.
         (KeyScope::Base, false, true)
+    } else if same(section, "experimental") {
+        // ADR-0036 §4.3: process-wide opt-in preview switches, user base file only.
+        (KeyScope::Base, false, true)
     } else if same(section, "braille") {
         if same(key, "enabled")
             || same(key, "display_size")
@@ -2529,6 +2574,22 @@ pub static SETTINGS: &[SettingDef] = &[
         "\"atspi\"",
         9,
     ),
+    row_restart(
+        "experimental",
+        "representation",
+        SettingType::Bool,
+        "false",
+        10,
+    ),
+    row_restart("experimental", "related", SettingType::Bool, "false", 10),
+    row_restart("experimental", "summaries", SettingType::Bool, "false", 10),
+    row_restart(
+        "experimental",
+        "map_surface",
+        SettingType::Bool,
+        "false",
+        10,
+    ),
 ];
 
 /// Section names of the schema, for unknown-section detection.
@@ -2776,6 +2837,7 @@ mod tests {
             "security",
             "braille",
             "sources",
+            "experimental",
         ];
         assert_eq!(sections().collect::<Vec<_>>(), known);
         for d in SETTINGS {
@@ -2884,11 +2946,12 @@ mod tests {
                 "extensions",
                 "security",
                 "braille",
-                "sources"
+                "sources",
+                "experimental"
             ]
         );
         let text = defaults_toml();
-        assert!(text.starts_with("schema = 9\n"));
+        assert!(text.starts_with("schema = 10\n"));
         assert!(text.contains("[speech]\nrate = 50\n"));
     }
 

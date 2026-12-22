@@ -1,0 +1,14 @@
+# a schema 9 file: comments and unknown keys survive the schema 10 migration
+schema = 9
+
+[speech]
+rate = 57 # trailing comment
+
+[sources]
+accesskit = true
+
+[experimental]
+representation = true
+
+[keep_me]
+unknown_key = "kept"

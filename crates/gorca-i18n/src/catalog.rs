@@ -280,6 +280,36 @@ mod tests {
     }
 
     #[test]
+    fn related_preview_messages_exist_in_both_languages() {
+        for (id, en, ru) in [
+            (
+                MsgId::ChooserTitleRelated,
+                "related here",
+                "связанное здесь",
+            ),
+            (MsgId::ChooserCategoryRelated, "related", "связанное"),
+            (
+                MsgId::RelatedNoContent,
+                "no related content",
+                "связанного содержимого нет",
+            ),
+            (
+                MsgId::RelatedIndexPartial,
+                "related index partial",
+                "индекс связанного неполон",
+            ),
+            (
+                MsgId::RelatedUnavailable,
+                "related unavailable",
+                "связанное недоступно",
+            ),
+        ] {
+            assert_eq!(t_in(Lang::En, id), en);
+            assert_eq!(t_in(Lang::Ru, id), ru);
+        }
+    }
+
+    #[test]
     fn ids_round_trip_through_keys() {
         for id in MsgId::ALL {
             assert_eq!(MsgId::from_key(id.key()), Some(*id));

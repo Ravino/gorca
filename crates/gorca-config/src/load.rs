@@ -93,9 +93,35 @@ pub fn load(text: Option<&str>, presets: &Presets) -> Loaded {
             }
         }
     }
+    experimental_dependency_warnings(&out.settings, &mut diags);
     build_keymap(&mut out, user_entries, presets, &mut diags);
     out.diags = diags;
     out
+}
+
+/// ADR-0036 §4.3: diagnostic (never fatal) for reserve keys enabled without their parent.
+fn experimental_dependency_warnings(settings: &crate::Settings, diags: &mut Vec<Diag>) {
+    let exp = &settings.experimental;
+    if exp.related && !exp.representation {
+        diags.push(Diag::warning(
+            "experimental.related",
+            None,
+            DiagMsg::ExperimentalDependency {
+                key: "related",
+                needs: "representation",
+            },
+        ));
+    }
+    if exp.summaries && !(exp.representation && exp.related) {
+        diags.push(Diag::warning(
+            "experimental.summaries",
+            None,
+            DiagMsg::ExperimentalDependency {
+                key: "summaries",
+                needs: "related",
+            },
+        ));
+    }
 }
 
 fn clamp_u32(n: usize) -> u32 {
@@ -124,6 +150,7 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
     migrate_6_to_7,
     migrate_7_to_8,
     migrate_8_to_9,
+    migrate_9_to_10,
 ];
 
 /// Schema 1 to 2 (ADR-0013 section 2.8): stamps the new schema; no key was renamed. New keys
@@ -176,6 +203,13 @@ fn migrate_7_to_8(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
 /// `"atspi"`).
 fn migrate_8_to_9(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
     doc["schema"] = toml_edit::value(9i64);
+}
+
+/// Schema 9 to 10 (ADR-0036 §4.3): stamps the new schema; no key was renamed. The new
+/// `[experimental]` keys (`representation`, `related`, `summaries`, `map_surface`) keep their
+/// false defaults.
+fn migrate_9_to_10(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
+    doc["schema"] = toml_edit::value(10i64);
 }
 
 /// Run the chain on a saved document: returns the schema it was upgraded from, if it declared
@@ -1142,13 +1176,13 @@ mod tests {
         // SV-1: absent is current.
         assert_eq!(load_text("").schema, SCHEMA);
         // SV-3: newer: known keys honoured, unknown ignored with one diagnostic.
-        let l = load_text("schema = 10\n[speech]\nrate = 61\nfuture = 1\n[future]\nx = 1\n");
+        let l = load_text("schema = 11\n[speech]\nrate = 61\nfuture = 1\n[future]\nx = 1\n");
         assert!(l.newer_schema);
         assert_eq!(l.settings.speech.rate, 61);
         assert_eq!(l.diags.len(), 1, "{:?}", l.diags);
         assert!(matches!(
             l.diags[0].msg,
-            DiagMsg::NewerSchema { found: 10, .. }
+            DiagMsg::NewerSchema { found: 11, .. }
         ));
         // Nonsense schema values are reported and treated as current.
         let l = load_text("schema = 0\n");
@@ -1543,7 +1577,7 @@ multi_press_ms=300\ndouble_tap_guard_ms=20\ninterrupt=\"never\"\nstop_speech_on_
         );
         assert!(!l.settings.braille.flash && d.braille.flash);
         assert!(!l.settings.report.braille && d.report.braille);
-        assert_eq!(SETTINGS.len(), 111);
+        assert_eq!(SETTINGS.len(), 115);
         let l = load_text("[extensions]\ndisabled = [\"demo\"]\n");
         assert_eq!(l.settings.extensions.disabled, ["demo"]);
     }
