@@ -170,6 +170,7 @@ tests. The final S-17 run did not commit its key.
 | [2026-12-21-test-engineer-block050-results/](2026-12-21-test-engineer-block050-results/) | Raw data and logs for the Block 0.5.0 M19 gates and private-session N2 runs (final and earlier runs retained; M19-10 A/B samples). |
 | [2026-12-21-web-engineer-telegram-web-rnd.md](2026-12-21-web-engineer-telegram-web-rnd.md) | Telegram Web A plugin R&D: sanitized DOM/ARIA/AT-SPI findings and fix plan |
 | [2026-12-22-perf-engineer-block050-m19-gates.md](2026-12-22-perf-engineer-block050-m19-gates.md) | Block 0.5.0 M19 AccessKit gate evidence on the final tree (M19-1..M19-12, M19-10 A/B and conditions) |
+| [2026-12-22-reviewer-block051.md](2026-12-22-reviewer-block051.md) | Reviewer: Block 0.5.1 Telegram Web round-2 fixes (3 must-fix fixed and re-checked; href-less anchor limitation; no blockers) |
 | [addon-platform-architecture.md](addon-platform-architecture.md) | Add-on platform architecture: gap analysis and design |
 | [addon-platform-math.md](addon-platform-math.md) | Add-on platform math: composition, latency budgets, versioning, store |
 | [addon-platform-security.md](addon-platform-security.md) | Add-on platform: security and stability review |

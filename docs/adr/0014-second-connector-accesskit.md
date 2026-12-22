@@ -1,6 +1,6 @@
 # ADR-0014: Second connector and Newton readiness — an AccessKit-tree connector and cross-source dedupe
 
-- **Status:** Proposed (r1, 2026-12-21).
+- **Status:** Accepted (r1, 2026-12-21; accepted 2026-12-22 after Block 0.5.0 implementation and review fixes).
 - **Date:** 2026-12-21
 - **Deciders:** architect; owner for §20 (Q-1..Q-5)
 - **Amends:** ADR-0001 §4.1 (connector-neutral identity: add `ConnectorKind::AccessKit`), §5.1
@@ -35,6 +35,7 @@
 - 2026-12-21: r1, proposed. Block 0.5.0 (M19) design: crates, internal tree-update contract v1,
   identity mapping, model mapping, ADR-0024 conformance, N-4 dedupe in the core registrar, privacy
   fail-closed rules, `[sources]` schema 9, tests, slices 0.5a–0.5d. No code change.
+- 2026-12-22: Accepted after Block 0.5.0 implementation, M19 gates and the 0.5.0 review fixes.
 
 ## 1. Context
 
