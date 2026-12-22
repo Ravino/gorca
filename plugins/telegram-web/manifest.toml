@@ -37,7 +37,7 @@ roles = ["region"]
 # `primary`: Enter on non-native message content (text, voice controls, quotes) must not run
 # the menu pointer action. The quoted reply and the chat header info carry their own actions.
 [permissions.offer-actions]
-kinds = ["open-menu", "reply", "open", "activate"]
+kinds = ["open-menu", "reply", "open", "activate", "select"]
 effects = ["pointer", "await-node", "focus", "invoke"]
 
 [match]
@@ -138,10 +138,18 @@ id = 18
 class = "EmbeddedMessage"
 
 # A: the selection-mode action toolbar (`div.MessageSelectToolbar`, shown at the bottom of the
-# message column while selection mode is on; its buttons are real role=button items).
+# message column while selection mode is on; its buttons are real role=button items). Gecko prunes
+# this container from AT-SPI and exposes the count span below plus the buttons directly, so this
+# watch is kept for Chromium and future Gecko trees.
 [[watch]]
 id = 19
 class = "MessageSelectToolbar"
+
+# A: the selection toolbar's count span (`span.MessageSelectToolbar-count`, the only selection
+# toolbar node Gecko exposes): a live status whose name is the client's localized count.
+[[watch]]
+id = 25
+class = "MessageSelectToolbar-count"
 
 # A: the chat header "More" menu container (`HeaderMenuContainer`); its `MenuItem` rows are
 # already menuitems.

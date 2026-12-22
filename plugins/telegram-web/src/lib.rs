@@ -28,7 +28,7 @@ mod guest {
     /// Registry codes (`gorca-model`): groups `role` 0, `name` 1, `description` 2, `select` 6,
     /// `level` 12; roles `blockquote` 7, `button` 8, `complementary` 15, `heading` 28,
     /// `link` 31, `list` 32, `listitem` 34, `menu` 40, `region` 53, `toolbar` 73,
-    /// `presentation` 93.
+    /// `presentation` 93, `status` 63.
     const GROUP_ROLE: u16 = 0;
     const GROUP_NAME: u16 = 1;
     const GROUP_DESCRIPTION: u16 = 2;
@@ -43,6 +43,7 @@ mod guest {
     const ROLE_LISTITEM: u16 = 34;
     const ROLE_MENU: u16 = 40;
     const ROLE_REGION: u16 = 53;
+    const ROLE_STATUS: u16 = 63;
     const ROLE_TOOLBAR: u16 = 73;
     const ROLE_PRESENTATION: u16 = 93;
 
@@ -50,6 +51,10 @@ mod guest {
     const ACTION_CLICK: u16 = 0;
     /// `VActKind::Activate` (registry code 1).
     const VACT_ACTIVATE: u8 = 1;
+    /// `VActKind::Select` (registry code 11).
+    const VACT_SELECT: u8 = 11;
+    /// Manifest selector 10: the message content wrapper inside `div.Message`.
+    const SELECTOR_MESSAGE_WRAPPER: u16 = 10;
 
     const WATCH_CHAT_A: u16 = 1;
     const WATCH_CHAT_K: u16 = 2;
@@ -73,6 +78,7 @@ mod guest {
     const WATCH_CHAT_INFO_A: u16 = 22;
     const WATCH_RIGHT_COLUMN_A: u16 = 23;
     const WATCH_BUTTON_A: u16 = 24;
+    const WATCH_SELECT_COUNT_A: u16 = 25;
 
     struct Plugin;
 
@@ -248,9 +254,39 @@ mod guest {
         );
     }
 
+    /// In selection mode a click on the message bubble toggles the row's real selected state
+    /// (`is-selected`); Telegram Web A has no per-message checkbox/radio object (the
+    /// `message-select-control` div is decorative, pointer-events: none and pruned by Gecko).
+    /// Offer that real click as a select action so Enter/Space and the actions menu can toggle the
+    /// row; the label follows the real state. Outside selection mode no action is offered.
+    fn offer_selection_action(n: u64, selected: bool) {
+        let label = if selected {
+            "vact-unselect"
+        } else {
+            "vact-select"
+        };
+        vactions::offer(
+            facts::FactTarget::Node(n),
+            &vtypes::Vaction {
+                id: 3,
+                label: msg_ref(label),
+                kind: VACT_SELECT,
+                primary: true,
+                show: vtypes::ShowAs::Attached,
+                steps: vec![vtypes::Step::Pointer(vtypes::PointerStep {
+                    target: vtypes::StepTarget::SubMatch(SELECTOR_MESSAGE_WRAPPER),
+                    button: vtypes::Button::Left,
+                    clicks: 1,
+                    aim: vtypes::Aim::Centre,
+                })],
+            },
+        );
+    }
+
     /// A message of the open chat is an item of the message list; an outgoing one (`own`) says so
     /// in its description, from the catalog. In selection mode the real selection state is the
-    /// `Select` fact (On/Off); outside it the plugin's `Select` fact is retracted.
+    /// `Select` fact (On/Off) plus a select action backed by the row's real click; outside it the
+    /// plugin's `Select` fact is retracted.
     fn message_row(n: u64) {
         let class = class_of(n);
         assert_node(n, GROUP_ROLE, types::PropValue::Code(ROLE_LISTITEM));
@@ -258,7 +294,10 @@ mod guest {
             assert_message(n, GROUP_DESCRIPTION, "own-message");
         }
         match tg_rules::selection_code(&class, ancestor_in_selection_mode(n)) {
-            Some(code) => assert_node(n, GROUP_SELECT, types::PropValue::Code(code)),
+            Some(code) => {
+                assert_node(n, GROUP_SELECT, types::PropValue::Code(code));
+                offer_selection_action(n, code == tg_rules::SELECT_ON);
+            }
             None => facts::retract(
                 facts::FactTarget::Node(n),
                 GROUP_SELECT,
@@ -330,6 +369,13 @@ mod guest {
         }
     }
 
+    /// The selection count of the selection toolbar. Gecko prunes the toolbar container from
+    /// AT-SPI and exposes only this span (a generic section whose name is the client's own
+    /// localized count); make it a status so count changes are announced as a live status.
+    fn selection_count(n: u64) {
+        assert_node(n, GROUP_ROLE, types::PropValue::Code(ROLE_STATUS));
+    }
+
     /// The chat header info opens the chat profile side panel: a button with a readable name.
     fn chat_info(n: u64) {
         assert_node(n, GROUP_ROLE, types::PropValue::Code(ROLE_BUTTON));
@@ -383,6 +429,7 @@ mod guest {
                     WATCH_CHAT_INFO_A => chat_info(d.node),
                     WATCH_RIGHT_COLUMN_A => landmark(d.node, ROLE_COMPLEMENTARY, "chat-profile"),
                     WATCH_BUTTON_A => transcribe_button(d.node),
+                    WATCH_SELECT_COUNT_A => selection_count(d.node),
                     _ => {}
                 }
             }
