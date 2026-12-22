@@ -1,0 +1,97 @@
+{
+  "start": {
+    "timestamp_utc": "2026-12-22T11:57:51.653759+00:00",
+    "kernel": "7.3.4+deb13-amd64",
+    "arch": "x86_64",
+    "logical_cpus": 16,
+    "loadavg_1_5_15": [
+      "1.37",
+      "2.65",
+      "2.91"
+    ],
+    "governors": [
+      "powersave"
+    ],
+    "mem_total_kib": 32343376,
+    "mem_available_kib": 21220768,
+    "swap_total_kib": 24257276,
+    "swap_free_kib": 21372272,
+    "pressure": {
+      "cpu": "some avg10=0.00 avg60=0.07 avg300=0.41 total=811730366 full avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+      "memory": "some avg10=0.00 avg60=0.00 avg300=0.00 total=72919667 full avg10=0.00 avg60=0.00 avg300=0.00 total=52332247",
+      "io": "some avg10=0.00 avg60=0.00 avg300=0.09 total=457353709 full avg10=0.00 avg60=0.00 avg300=0.05 total=407268818"
+    },
+    "quiet_host_script": "<repo>/bench/b1/quiet-host.sh",
+    "quiet_host_present": false,
+    "quiet_host_used": false,
+    "cargo_concurrency_check": "",
+    "git_head": "20331c548f1d467b5ca29c3f5bd60a9b4f166f58",
+    "git_status_short_count": 205
+  },
+  "harness": {
+    "test_source": "crates/gorca-testkit/tests/representation_perf.rs",
+    "test_source_sha256": "f2ae132921ba7cf5475cce2a74925e73348396b7505a24c1be5ce3645f34ca80",
+    "runner": "tests/harness/representation/perf/run_perf.py",
+    "runner_sha256": "9f1808ac273940a4888e79abed61ad54f165427bcb982b53884655afa97ff888",
+    "profile": "release",
+    "test_command": [
+      "cargo",
+      "test",
+      "--release",
+      "-p",
+      "gorca-testkit",
+      "--test",
+      "representation_perf",
+      "--",
+      "--ignored",
+      "--exact",
+      "--nocapture",
+      "--test-threads=1",
+      "<test>"
+    ],
+    "note": "in-process tests only; no live desktop/bus/session interaction; each test in its own process"
+  },
+  "build": {
+    "command": [
+      "<repo>/.toolchain/cargo/bin/cargo",
+      "test",
+      "--release",
+      "-p",
+      "gorca-testkit",
+      "--test",
+      "representation_perf",
+      "--no-run"
+    ],
+    "returncode": 0,
+    "elapsed_s": 28.891
+  },
+  "end": {
+    "timestamp_utc": "2026-12-22T11:58:38.624785+00:00",
+    "kernel": "7.3.4+deb13-amd64",
+    "arch": "x86_64",
+    "logical_cpus": 16,
+    "loadavg_1_5_15": [
+      "1.41",
+      "2.49",
+      "2.84"
+    ],
+    "governors": [
+      "powersave"
+    ],
+    "mem_total_kib": 32343376,
+    "mem_available_kib": 21165096,
+    "swap_total_kib": 24257276,
+    "swap_free_kib": 21372412,
+    "pressure": {
+      "cpu": "some avg10=0.01 avg60=0.11 avg300=0.37 total=812058208 full avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+      "memory": "some avg10=0.00 avg60=0.00 avg300=0.00 total=72919667 full avg10=0.00 avg60=0.00 avg300=0.00 total=52332247",
+      "io": "some avg10=0.01 avg60=0.01 avg300=0.07 total=457401710 full avg10=0.01 avg60=0.01 avg300=0.05 total=407313936"
+    },
+    "quiet_host_script": "<repo>/bench/b1/quiet-host.sh",
+    "quiet_host_present": false,
+    "quiet_host_used": false,
+    "cargo_concurrency_check": "",
+    "git_head": "20331c548f1d467b5ca29c3f5bd60a9b4f166f58",
+    "git_status_short_count": 205
+  }
+}

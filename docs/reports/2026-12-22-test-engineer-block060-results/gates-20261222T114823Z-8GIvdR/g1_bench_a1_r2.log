@@ -1,0 +1,4 @@
+    Finished `bench` profile [optimized + debuginfo] target(s) in 0.05s
+     Running benches/graph_snapshot.rs (target/release/deps/graph_snapshot-9f237e745fccfc61)
+n=10000 nodes=10000 edges=20974 best=1.522ms median=1.837ms p99=2.070ms
+n=100000 nodes=100000 edges=200974 best=12.360ms median=12.589ms p99=13.335ms

@@ -1,0 +1,32 @@
+{
+  "alternative_speech_sample": "nearest child alternative: Garden item 01, label",
+  "braille_ready": false,
+  "cold_chooser_deadline_ms": 0.252132,
+  "cold_chooser_speech": "scope coverage image uncovered 1 of 1 Uncovered, 1 item",
+  "coverage_alternative": {
+    "max_ms": 0.07925,
+    "n": 30,
+    "p50_ms": 0.022476999999999997,
+    "p95_ms": 0.042635,
+    "p99_ms": 0.07925
+  },
+  "coverage_alternative_p99_ms": 0.07925,
+  "coverage_list_open": {
+    "max_ms": 0.07081900000000001,
+    "n": 50,
+    "p50_ms": 0.034504,
+    "p95_ms": 0.060184,
+    "p99_ms": 0.07081900000000001
+  },
+  "coverage_list_open_p99_ms": 0.07081900000000001,
+  "first_open_speech": "scope coverage image uncovered 1 of 1 Uncovered, 1 item",
+  "info_coverage": {
+    "max_ms": 0.046685,
+    "n": 50,
+    "p50_ms": 0.025761999999999997,
+    "p95_ms": 0.033462,
+    "p99_ms": 0.046685
+  },
+  "info_coverage_p99_ms": 0.046685,
+  "sleep_note": "latency is measured from key send to RecordingSpeech::submit timestamp; polling detects the event"
+}

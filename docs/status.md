@@ -1,8 +1,8 @@
 # gorca status and roadmap
 
-As of 2026-12-22, gorca is at **0.5.1** (early alpha): a working screen reader for GNOME on
-Debian 13. The latest public release, `v0.5.1`, is available from
-[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.5.1) as a portable static Linux
+As of 2026-12-22, gorca is at **0.6.0** (early alpha): a working screen reader for GNOME on
+Debian 13. The latest public release, `v0.6.0`, is available from
+[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.6.0) as a portable static Linux
 x86_64 bundle (daemon, host-glibc braille helper sidecar, extensions, first-party plugin
 packages, cue sounds, settings app, Shell helper and installer). There is no apt package yet.
 
@@ -12,12 +12,12 @@ the remaining work is grouped into release blocks. Detailed engineering records 
 
 ## How to try it
 
-- Install and verify: follow [`docs/user-guide/install.md`](user-guide/install.md). The 0.5.1
+- Install and verify: follow [`docs/user-guide/install.md`](user-guide/install.md). The 0.6.0
   distribution is a plain binary at `/usr/local/bin/gorca`; the installer also installs the
   host-glibc braille helper at `/usr/local/libexec/gorca/gorca-braille-helper` and verifies the
   pinned first-party plugin packages under `/usr/lib/gorca/addons`. Download
-  `gorca-0.5.1-linux-x86_64.tar.gz` and its `.sha256` from
-  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.5.1), verify the checksum,
+  `gorca-0.6.0-linux-x86_64.tar.gz` and its `.sha256` from
+  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.6.0), verify the checksum,
   extract it and run `./install.sh --system` (preview with `--dry-run`, check with `--verify`);
   from a source checkout, `make release` then `tools/install-dev.sh --system` does the same. There
   is no apt package yet.
@@ -166,6 +166,23 @@ the remaining work is grouped into release blocks. Detailed engineering records 
   not yet a live source); fact-source runtime (wired into core/daemon in 0.2.0, with per-writer
   `FactRuntime` scopes, epochs/TTL/revocation/quarantine/release, plugin S4 admission and daemon
   `fact_grant`/safe-mode mapping; no live browser-bus fact source yet).
+- **Representation preview (released in 0.6.0, off by default):** schema 10 `[experimental]`
+  `representation` unlocks `info.coverage`, the "Scope coverage" chooser and
+  `browse.coverage_alternative`; `related` adds the RAM-only content-keyed related index and
+  `browse.related`. The field math is exact integer fixed-point over a text-free graph snapshot,
+  with corrected fixed-denominator coverage, heuristic requirement/weight tables and a
+  diagnostic-only channel optimisation. Related vectors are deterministic hashed n-grams with
+  HMAC-SHA-256 session keys, RAM-only (96 MiB logical store accounting), no persistence, model,
+  sidecar or network; sources and secret content fail closed. No default key bindings, no
+  automatic announcements, no channel toggles; safe mode forces it off and changes need a
+  restart. `browse.gist` and `experimental.map_surface` are reserved. Preview gate measured on
+  the ru+en fixture corpus: hashed MRR@10 0.9477 and P@5 0.6267 vs lexical 0.8684/0.5533
+  (Russian P@5 0.5733 under the 0.55 regression floor and below the 0.60 target, an accepted
+  preview risk). `gorca debug field-export` is fixture-only in 0.6.0. See the
+  [representation guide](user-guide/representation.md) and the
+  [acceptance checklist](plan/checklists/representation.md). ADR-0036 is Accepted (r1.2) with
+  as-built notes and accepted conditions in §12; the blind-user study and default-on are
+  deferred.
 
 ### Reliability and installation
 
@@ -229,6 +246,24 @@ the remaining work is grouped into release blocks. Detailed engineering records 
 - The live graph export source and a live browser-bus fact source are not active yet (the core
   fact runtime is wired, but no live source is registered); the combined M-14 admission p99 budget
   under a loaded host is still open, and a full daemon hit-test round trip is still pending.
+- Representation preview (released in 0.6.0, off by default): requirement/weight tables are
+  heuristic and uncalibrated; related vectors are lexical hashed n-grams (aggregate quality
+  gate passes at MRR@10 0.9477 / P@5 0.6267; Russian P@5 0.5733 is under the accepted per-language
+  floor 0.55 and below the 0.60 target, English 0.6800); candidates are exact blocks with no
+  section grouping or ANN; the nearest covered alternative is Partial-only (ADR-0036 r1.1), so
+  Uncovered nodes answer "no covered alternative" and a scored fallback is deferred to 0.6.x;
+  R-8 is PARTIAL: the 96 MiB cap is logical store accounting, not RSS (measured RSS/VmHWM
+  ~124.3–124.5 MiB at the logical cap with glibc retaining ~124.5 MiB after drop, bounded soak
+  and flag-off zero PASS), and the 50 000-node snapshot cap means a live related index reaches
+  at most 50 000 entries (54.8 MB store / 64.8 MB accounted, full cap verified directly on the
+  store); related builds exceed the 800 ms production deadline on large scopes (30k measured
+  935–944 ms, 50k 1,556 ms with the deadline extended, so oversized scopes fail closed with
+  "related unavailable"; cold 2k p95 65.7 ms passes); R-9 scan 100k measured 6.07 ms p99 under
+  shared-host loadavg ~1.4–2.8 but 14.948 ms p99 in an earlier heavier-load run, so the budget
+  is load-sensitive; R-7 process-level SIGSTOP/10×-slow/kill and R-10 real-GTK daemon checks
+  remain manual/not-externally-measured; `gorca debug field-export` and `browse.gist` are
+  fixture-only/planned; there is no blind-user study yet and default-on is not planned for
+  0.6.0. See [`docs/user-guide/representation.md`](user-guide/representation.md).
 - Braille has been validated on a virtual BrlAPI display (`brltty` virtual `vr` driver), the
   liblouis golden corpus and private-session measurements, not yet on physical braille hardware;
   the real-display checklist (`docs/plan/checklists/braille.md`) remains the M20 hardware gate.
@@ -242,7 +277,7 @@ the remaining work is grouped into release blocks. Detailed engineering records 
 - Braille is optional and depends on runtime packages the installer does not install:
   `libbrlapi0.8` (or `brltty`), `liblouis20` and `liblouis-data`. Without the helper or these
   libraries braille reports Unavailable; speech and the rest of gorca are unaffected.
-- Distribution status: `v0.5.1` (and `v0.5.0`/`v0.4.2`/`v0.4.0`/`v0.4.1` and older) is a public source and binary release on
+- Distribution status: `v0.6.0` (and `v0.5.1`/`v0.5.0`/`v0.4.2`/`v0.4.0`/`v0.4.1` and older) is a public source and binary release on
   GitHub Releases; there is no apt repository or other package yet. Settings, file formats and interfaces can still change.
 
 ## Release blocks
@@ -261,8 +296,8 @@ start from what is actually left.
 | **0.2** (released as `v0.2.0`) | Block 1: Stability and loose ends | Close what 0.1 started | Fact runtime wired into core/daemon; virtual actions leftovers (virtual-button stops, popup return/origin, pointer geometry, review activation/confirmation); X-10 private/incognito window detection; Shell 22/22 and VTE 21/21 fixes; Block 0.2.0 review fixes; remaining CI/docs follow-ups. Open for later blocks: keys injection/connector menu merging, live fact source and M-14 loaded-host budget, Qt5 (blocked by the a11y-bus registration race) and Electron parity, 8-hour soak. |
 | **0.3** (released as `v0.3.2`) | Block 2: Plugin SDK and app plugins (preview) | Let outside developers build reliable plugins | Plugin SDK preview (`sdk`, `new`, `build`, `docs/guide/writing-a-plugin.md`); application-scoped third-party plugins with identity evidence, `[[watch]]` role/accessible-id, document/peer/terminal boundaries and MV-9; pinned `gorca.system-scopes` K0 data package; schema 7 `report.addon_*` notices; RS-1 residency planner diagnostics; r1–r3 review fixes (opaque Document/DocumentWeb/Iframe boundaries, fail-closed pre-upsert opacity and parent-absent replies, AccessibleId across all fetch paths/cache dumps with bounded dump enrichment, independent graces, partial LIGHT row-attr preservation and stale row-attribute/`dom_id` invalidation); test reliability and CI fixes. Open: slice 12h terminal credential entry (deferred; pre-terminal T3 window remains), startup residency adoption, helper wire/desktop attestation wiring, one consistent extension and plugin interface with the warm hook, plugin distribution and consent beyond the CLI, and a decision on the default scheduler. |
 | **0.4** (released as `v0.4.2`) | Block 3: Braille (M10) | Read by touch | Braille output over BrlAPI with client-side liblouis translation and a host-glibc helper sidecar; focus, window, change, caret line, review/browse lines, chooser, prompt, where-am-I and notices; cursor/selection indicators, status cells, panning and routing keys; seven `braille.*` commands, `brl+` display-key chords with per-driver layers; schema 8 `[braille]` settings and `report.braille`; secret content fails closed to a hidden marker; virtual-display harness and golden corpus, B1/B2/B3 gates passed, ADR-0009 Accepted (see [Braille](adr/0009-braille.md)); Telegram Web virtual-action fixes. The 0.4.1/0.4.2 patches install braille runtime packages in CI, pin liblouis 3.33.0 for the golden corpus and make missing-library tests emit explicit SKIP lines (0.4.0/0.4.1 tags/assets unchanged). Open: real-display hardware checklist (M20 gate), chooser/prompt routing, B2 routing matrices in real apps and extra §14.5 measurements, residual visual-only R-1, owner answers Q-B1..Q-B10. |
-| **0.5** (current, released as `v0.5.1`) | Block 4: More sources | A second accessibility source running side by side | AccessKit-tree connector beside AT-SPI (ADR-0014 Accepted, M19, released in 0.5.0): opt-in `[sources] accesskit` over a same-uid local socket with contract v1 (GAK1 JSON frames), verified process-identity dedupe with `sources.prefer` (`"atspi"` default, deterministic preemption), fail-closed privacy (browser applications stay on AT-SPI until private-window detection exists), `explain` label `accesskit`, schema 9 `[sources]`, testkit producer and private-session N2 tests; M19-1..M19-12 gates pass. Telegram Web plugin fixes (non-primary message button, reply/quote action, selection state and toolbar, menus, profile region, transcribe label) with core virtual-action join, Gecko extents and hide-fact fixes. The 0.5.1 patch adds Telegram Web round-2 fixes: selection-mode select action and live count status (pin `da84f633…`), doc-source path bridge for menu/mention locate, non-occluded fail-closed locate sampling, direct-node `actions_hint` defaulting to `off` with the `verbose` preset setting `word`, selectable `ListItem` stay-browse/Selected speech and Enter resolution; href-less anchors/@mentions remain unfixed (no connector DOM-click capability). No upstream AccessKit dependency; live Newton transport (Wayland/D-Bus) remains out of scope; no node-level fusion of two primaries; additional fact sources stay future milestones. Open: Telegram live owner-side verification, residual S-8/S-9 notes, M19-10 conditions recorded. See the [sources guide](user-guide/sources.md). |
-| **0.6** | Block 5: Math and immersive representation (preview) | A research preview of richer reading representations | Experimental preview based on the deferred vision study; timing depends on the dissertation and may slip or be reordered; non-blocking for 1.0. |
+| **0.5** (released as `v0.5.1`) | Block 4: More sources | A second accessibility source running side by side | AccessKit-tree connector beside AT-SPI (ADR-0014 Accepted, M19, released in 0.5.0): opt-in `[sources] accesskit` over a same-uid local socket with contract v1 (GAK1 JSON frames), verified process-identity dedupe with `sources.prefer` (`"atspi"` default, deterministic preemption), fail-closed privacy (browser applications stay on AT-SPI until private-window detection exists), `explain` label `accesskit`, schema 9 `[sources]`, testkit producer and private-session N2 tests; M19-1..M19-12 gates pass. Telegram Web plugin fixes (non-primary message button, reply/quote action, selection state and toolbar, menus, profile region, transcribe label) with core virtual-action join, Gecko extents and hide-fact fixes. The 0.5.1 patch adds Telegram Web round-2 fixes: selection-mode select action and live count status (pin `da84f633…`), doc-source path bridge for menu/mention locate, non-occluded fail-closed locate sampling, direct-node `actions_hint` defaulting to `off` with the `verbose` preset setting `word`, selectable `ListItem` stay-browse/Selected speech and Enter resolution; href-less anchors/@mentions remain unfixed (no connector DOM-click capability). No upstream AccessKit dependency; live Newton transport (Wayland/D-Bus) remains out of scope; no node-level fusion of two primaries; additional fact sources stay future milestones. Open: Telegram live owner-side verification, residual S-8/S-9 notes, M19-10 conditions recorded. See the [sources guide](user-guide/sources.md). |
+| **0.6** (current, released as `v0.6.0`) | Block 5: Math and immersive representation (preview) | A research preview of richer reading representations | Released as a research preview, off by default (0.6a–0.6d). Schema 10 `[experimental]`: `representation` gives the exact integer presentation field, coverage summary (`info.coverage`), coverage chooser (`browse.coverage_list`) and nearest covered alternative (`browse.coverage_alternative`, Partial-only per ADR-0036 r1.1); `related` adds the RAM-only content-keyed hashed-ngram index and `browse.related` with chooser JumpTo. Fixed-denominator coverage, per-mille/Frac16 math, versioned heuristic `req.v1`/`wt.v1` tables, no default bindings, safe mode off, restart required, no persistence/model/sidecar/network, privacy fail-closed; `gorca debug field-export --fixture` deterministic `gorca.field.v1` JSONL. Gates R-1..R-5, R-6, R-7, R-9, R-10 and config/xtask PASS; R-8 PARTIAL (logical 96 MiB cap PASS; RSS/VmHWM ~124.5 MiB and retention; 50 000-node snapshot cap; full cap verified directly on the store). Related quality on the 60-query ru+en corpus: MRR@10 0.9477 / P@5 0.6267 vs lexical 0.8684 / 0.5533; ru P@5 0.5733 under the accepted 0.55 floor and below 0.60 target. Related builds meet the 800 ms deadline at 2k (p95 65.7 ms) but 30k–50k builds take 935–1,556 ms with an extended deadline and fail closed under production deadlines; R-9 100k scan is load-sensitive (6.07 ms p99 normal, 14.948 ms p99 under heavier load). `browse.gist` and `experimental.map_surface` reserved; ONNX/sidecar/SOM/HNSW and the blind-user study are deferred. Open: live field-export scope, Uncovered structural fallback, R4b gist, blind-user study/default-on. See the [representation guide](user-guide/representation.md) and [checklist](plan/checklists/representation.md); ADR-0036 Accepted (r1.2). |
 | **0.9** | Release candidate | An installable, supported product for a wider closed cohort | Debian packages and apt repository; reproducible and signed builds; GNOME screen-reader switch takeover with reversible Orca handover; Orca settings import; first-run tutorial; command reference and user guide; 72-hour soak; security and licence audit. |
 | **1.0** | General availability | Public release for any Debian 13 / GNOME 48 user | Stabilise 0.9; blind testers other than the developer complete onboarding and one week of use; no open crash, silence or security bug; extension interface frozen and documented; upgrade and uninstall verified. |
 
@@ -274,6 +309,7 @@ interface, scheduler default;
 Block 3 — braille (ADR-0009 Accepted 2026-12-21, implemented in 0.4.0; real-display hardware
 check listed for M20); Block 4 — AccessKit-tree connector and cross-source dedupe (ADR-0014,
 M19, implemented and released in 0.5.0) and future fact sources
-(later milestones); Block 5 — deferred representation research; 0.9 and 1.0 — full
-distribution, release candidate and general availability (packaging and release-process design
-records not written yet).
+(later milestones); Block 5 — math and immersive representation research preview (ADR-0036
+Accepted r1.2; 0.6a–0.6d implemented and released in 0.6.0; preview off by default); 0.9 and
+1.0 — full distribution, release candidate and general availability (packaging and
+release-process design records not written yet).

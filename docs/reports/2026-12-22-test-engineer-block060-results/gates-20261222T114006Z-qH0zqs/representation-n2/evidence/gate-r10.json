@@ -1,0 +1,22 @@
+{
+  "braille_chooser_delivered": true,
+  "braille_reconfigured": false,
+  "braille_summary_delivered": true,
+  "canaries_absent": true,
+  "categories": [
+    "Uncovered",
+    "Partial",
+    "Covered"
+  ],
+  "cold_reader_preview_commands": [
+    "info.coverage",
+    "browse.coverage_list",
+    "browse.coverage_alternative"
+  ],
+  "filter_matched": "Formula garden",
+  "flag_off_counters_zero": true,
+  "flag_off_preview_disabled": true,
+  "jump_speech": "Formula garden",
+  "page_down_advanced": true,
+  "settings_unchanged": true
+}

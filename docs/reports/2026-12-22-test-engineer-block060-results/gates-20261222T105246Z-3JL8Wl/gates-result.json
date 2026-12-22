@@ -1,0 +1,1322 @@
+{
+  "conditions": {
+    "build_profile": "release",
+    "git_dirty_files": 203,
+    "git_head": "20331c548f1d467b5ca29c3f5bd60a9b4f166f58",
+    "gorca_binary": "<repo>/target/release/gorca",
+    "host": {
+      "cpu_governor": "powersave",
+      "cpus": 16,
+      "loadavg": [
+        4.037,
+        3.912,
+        3.03
+      ],
+      "machine": "x86_64",
+      "mem_available_kb": 23033804,
+      "release": "7.3.4+deb13-amd64",
+      "sysname": "Linux"
+    },
+    "quick": false
+  },
+  "gates": {
+    "R-1": {
+      "measurements": {
+        "golden_tests": {
+          "config_goldens_match_python_reference": {
+            "status": "PASS"
+          },
+          "da_goldens_match_python_reference": {
+            "status": "PASS"
+          },
+          "phi_goldens_match_python_reference": {
+            "status": "PASS"
+          },
+          "printed_eq4_negative_values_are_frozen": {
+            "status": "PASS"
+          },
+          "psi_and_weight_goldens_match_python_reference": {
+            "status": "PASS"
+          },
+          "requirement_table_goldens_match_python_reference": {
+            "status": "PASS"
+          },
+          "tests::config_golden_diagnostics_and_no_presentable": {
+            "status": "PASS"
+          },
+          "tests::config_property_a1_bruteforce_and_a2_agreement": {
+            "status": "PASS"
+          },
+          "tests::jsonl_golden_deterministic_and_text_free": {
+            "status": "PASS"
+          },
+          "tests::phi_property_bounds_monotonicity_and_endpoints": {
+            "status": "PASS"
+          },
+          "tests::weight_table_goldens_and_redaction": {
+            "status": "PASS"
+          }
+        },
+        "logs": [
+          "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/represent_tests.log",
+          "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/python_reference.log"
+        ],
+        "python_reference": {
+          "byte_equal": true,
+          "exit_code": 0,
+          "produced_bytes": 33886,
+          "produced_sha256": "2b60e61cc095864848c81e77dfc63f8a486a5e17f14a9f24d5a0c26b5f0fad2c",
+          "tracked_bytes": 33886,
+          "tracked_sha256": "2b60e61cc095864848c81e77dfc63f8a486a5e17f14a9f24d5a0c26b5f0fad2c"
+        },
+        "represent_summary": {
+          "binaries": 3,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 33,
+          "result": "ok"
+        }
+      },
+      "status": "pass",
+      "title": "Math goldens/properties/negative + Python reference"
+    },
+    "R-10": {
+      "measurements": {
+        "core_preview_summary": {
+          "binaries": 1,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 23,
+          "result": "ok"
+        },
+        "core_preview_tests": {
+          "commands::tests::preview::app_gone_drops_that_apps_cached_fields": {
+            "status": "PASS"
+          },
+          "commands::tests::preview::cold_coverage_chooser_retries_pending_page_on_worker_reply": {
+            "status": "PASS"
+          },
+          "commands::tests::preview::cold_coverage_warms_worker_and_reply_never_speaks_automatically": {
+            "status": "PASS"
+          },
+          "commands::tests::preview::cold_related_chooser_retries_build_ranks_and_jumps_to_first_related_block": {
+            "status": "PASS"
+          },
+          "commands::tests::preview::config_load_clears_cache_and_restart_only_preview_flags_keep_runtime": {
+            "status": "PASS"
+          },
+          "commands::tests::preview::coverage_alternative_jumps_and_speaks_destination": {
+            "status": "PASS"
+          },
+          "commands::tests::preview::coverage_alternative_never_leaks_a_secret_target": {
+            "status": "PASS"
+          },
+          "commands::tests::preview::coverage_chooser_items_use_represent_tags_and_move_effect": {
+            "status": "PASS"
+          },
+          "commands::tests::preview::coverage_chooser_lists_categories_filters_and_jumps_to_covered_node": {
+            "status": "PASS"
+          },
+          "commands::tests::preview::learn_mode_shows_preview_disabled_note_and_planned_commands_are_not_available": {
+            "status": "PASS"
+          },
+          "commands::tests::preview::preview_chooser_timer_turns_stuck_building_into_boundary_and_closes": {
+            "status": "PASS"
+          },
+          "commands::tests::preview::preview_commands_are_gated_off_by_default": {
+            "status": "PASS"
+          },
+          "commands::tests::preview::preview_commands_handle_no_scope_and_no_items": {
+            "status": "PASS"
+          },
+          "commands::tests::preview::private_window_drops_all_cached_fields": {
+            "status": "PASS"
+          },
+          "commands::tests::preview::private_window_drops_the_related_index_and_updates_gauges": {
+            "status": "PASS"
+          },
+          "commands::tests::preview::related_build_failure_reports_unavailable_and_closes_chooser": {
+            "status": "PASS"
+          },
+          "commands::tests::preview::related_chooser_discloses_partial_index_on_cold_and_warm_use": {
+            "status": "PASS"
+          },
+          "commands::tests::preview::related_chooser_timer_turns_stuck_building_into_boundary_and_closes": {
+            "status": "PASS"
+          },
+          "commands::tests::preview::related_command_is_gated_and_offers_boundaries_without_scope_or_when_related_off": {
+            "status": "PASS"
+          },
+          "commands::tests::preview::sensitive_app_produces_an_empty_related_index_and_no_content": {
+            "status": "PASS"
+          },
+          "commands::tests::preview::uncovered_node_beside_covered_has_no_alternative_boundary": {
+            "status": "PASS"
+          },
+          "commands::tests::preview::warm_coverage_summary_reports_counts_classes_and_alternative": {
+            "status": "PASS"
+          },
+          "commands::tests::preview::warm_related_index_says_no_related_content_for_a_secret_or_unindexed_current_block": {
+            "status": "PASS"
+          }
+        },
+        "logs": [
+          "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/core_preview.log"
+        ],
+        "n2_log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/representation_n2.log",
+        "n2_result": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/representation-n2/n2-result.json",
+        "n2_skip_reasons": [],
+        "n2_status": "PASS",
+        "n2_tests": {
+          "r10_private_session_chooser_filter_paging_jumpto_speech_braille_flag_off": {
+            "status": "PASS"
+          },
+          "r5_chooser_command_latency": {
+            "status": "PASS"
+          }
+        },
+        "r10_measurements": {
+          "braille_chooser_delivered": true,
+          "braille_reconfigured": false,
+          "braille_summary_delivered": true,
+          "canaries_absent": true,
+          "categories": [
+            "Uncovered",
+            "Partial",
+            "Covered"
+          ],
+          "cold_reader_preview_commands": [
+            "info.coverage",
+            "browse.coverage_list",
+            "browse.coverage_alternative"
+          ],
+          "filter_matched": "Formula garden",
+          "flag_off_counters_zero": true,
+          "flag_off_preview_disabled": true,
+          "jump_speech": "Formula garden",
+          "page_down_advanced": true,
+          "settings_unchanged": true
+        },
+        "r10_test": {
+          "status": "PASS"
+        },
+        "r5_test": {
+          "status": "PASS"
+        }
+      },
+      "status": "pass",
+      "title": "Chooser/JumpTo/speech/braille, no setting changes, flag-off, xtask"
+    },
+    "R-2": {
+      "measurements": {
+        "commands": [
+          {
+            "cmd": [
+              "<repo>/target/release/gorca",
+              "debug",
+              "field-export",
+              "--fixture",
+              "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/fixtures/privacy.json",
+              "--scope",
+              "doc:4",
+              "--format",
+              "jsonl",
+              "--out",
+              "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/exports/field-privacy-1.jsonl",
+              "--state-dir",
+              "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/export-state"
+            ],
+            "name": "field_export_1",
+            "step": {
+              "cmd": [
+                "<repo>/target/release/gorca",
+                "debug",
+                "field-export",
+                "--fixture",
+                "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/fixtures/privacy.json",
+                "--scope",
+                "doc:4",
+                "--format",
+                "jsonl",
+                "--out",
+                "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/exports/field-privacy-1.jsonl",
+                "--state-dir",
+                "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/export-state"
+              ],
+              "elapsed_s": 0.004,
+              "exit_code": 0,
+              "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/field_export_1.log",
+              "name": "field_export_1",
+              "timeout": false
+            }
+          },
+          {
+            "cmd": [
+              "<repo>/target/release/gorca",
+              "debug",
+              "field-export",
+              "--fixture",
+              "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/fixtures/privacy.json",
+              "--scope",
+              "doc:4",
+              "--format",
+              "jsonl",
+              "--out",
+              "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/exports/field-privacy-2.jsonl",
+              "--state-dir",
+              "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/export-state"
+            ],
+            "name": "field_export_2",
+            "step": {
+              "cmd": [
+                "<repo>/target/release/gorca",
+                "debug",
+                "field-export",
+                "--fixture",
+                "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/fixtures/privacy.json",
+                "--scope",
+                "doc:4",
+                "--format",
+                "jsonl",
+                "--out",
+                "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/exports/field-privacy-2.jsonl",
+                "--state-dir",
+                "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/export-state"
+              ],
+              "elapsed_s": 0.004,
+              "exit_code": 0,
+              "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/field_export_2.log",
+              "name": "field_export_2",
+              "timeout": false
+            }
+          },
+          {
+            "cmd": [
+              "<repo>/target/release/gorca",
+              "debug",
+              "field-export",
+              "--fixture",
+              "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/fixtures/privacy.json",
+              "--scope",
+              "doc:4",
+              "--format",
+              "jsonl",
+              "--max-nodes",
+              "2",
+              "--out",
+              "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/exports/field-trunc.jsonl"
+            ],
+            "name": "field_export_trunc",
+            "step": {
+              "cmd": [
+                "<repo>/target/release/gorca",
+                "debug",
+                "field-export",
+                "--fixture",
+                "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/fixtures/privacy.json",
+                "--scope",
+                "doc:4",
+                "--format",
+                "jsonl",
+                "--max-nodes",
+                "2",
+                "--out",
+                "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/exports/field-trunc.jsonl"
+              ],
+              "elapsed_s": 0.001,
+              "exit_code": 0,
+              "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/field_export_trunc.log",
+              "name": "field_export_trunc",
+              "timeout": false
+            }
+          },
+          {
+            "cmd": [
+              "<repo>/target/release/gorca",
+              "debug",
+              "field-export",
+              "--format",
+              "jsonl"
+            ],
+            "name": "field_export_no_fixture",
+            "step": {
+              "cmd": [
+                "<repo>/target/release/gorca",
+                "debug",
+                "field-export",
+                "--format",
+                "jsonl"
+              ],
+              "elapsed_s": 0.001,
+              "exit_code": 1,
+              "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/field_export_no_fixture.log",
+              "name": "field_export_no_fixture",
+              "timeout": false
+            }
+          },
+          {
+            "cmd": [
+              "<repo>/target/release/gorca",
+              "debug",
+              "field-export",
+              "--fixture",
+              "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/fixtures/sensitive.json",
+              "--scope",
+              "doc:4",
+              "--format",
+              "jsonl",
+              "--out",
+              "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/exports/field-sensitive.jsonl"
+            ],
+            "name": "field_export_sensitive",
+            "step": {
+              "cmd": [
+                "<repo>/target/release/gorca",
+                "debug",
+                "field-export",
+                "--fixture",
+                "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/fixtures/sensitive.json",
+                "--scope",
+                "doc:4",
+                "--format",
+                "jsonl",
+                "--out",
+                "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/exports/field-sensitive.jsonl"
+              ],
+              "elapsed_s": 0.001,
+              "exit_code": 0,
+              "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/field_export_sensitive.log",
+              "name": "field_export_sensitive",
+              "timeout": false
+            }
+          },
+          {
+            "cmd": [
+              "<repo>/target/release/gorca",
+              "debug",
+              "field-export",
+              "--fixture",
+              "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/fixtures/privacy.json",
+              "--scope",
+              "doc:99",
+              "--format",
+              "jsonl"
+            ],
+            "name": "field_export_scope_mismatch",
+            "step": {
+              "cmd": [
+                "<repo>/target/release/gorca",
+                "debug",
+                "field-export",
+                "--fixture",
+                "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/fixtures/privacy.json",
+                "--scope",
+                "doc:99",
+                "--format",
+                "jsonl"
+              ],
+              "elapsed_s": 0.001,
+              "exit_code": 1,
+              "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/field_export_scope_mismatch.log",
+              "name": "field_export_scope_mismatch",
+              "timeout": false
+            }
+          },
+          {
+            "cmd": [
+              "<repo>/target/release/gorca",
+              "debug",
+              "graph-export",
+              "--fixture",
+              "<repo>/tests/parity/fixtures/graph-doc-canary.json",
+              "--scope",
+              "doc:4",
+              "--format",
+              "jsonl",
+              "--state-dir",
+              "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/exports/g3-state",
+              "--out",
+              "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/exports/g3-1.jsonl"
+            ],
+            "name": "graph_export_1",
+            "step": {
+              "cmd": [
+                "<repo>/target/release/gorca",
+                "debug",
+                "graph-export",
+                "--fixture",
+                "<repo>/tests/parity/fixtures/graph-doc-canary.json",
+                "--scope",
+                "doc:4",
+                "--format",
+                "jsonl",
+                "--state-dir",
+                "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/exports/g3-state",
+                "--out",
+                "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/exports/g3-1.jsonl"
+              ],
+              "elapsed_s": 0.007,
+              "exit_code": 0,
+              "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/graph_export_1.log",
+              "name": "graph_export_1",
+              "timeout": false
+            }
+          },
+          {
+            "cmd": [
+              "<repo>/target/release/gorca",
+              "debug",
+              "graph-export",
+              "--fixture",
+              "<repo>/tests/parity/fixtures/graph-doc-canary.json",
+              "--scope",
+              "doc:4",
+              "--format",
+              "jsonl",
+              "--state-dir",
+              "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/exports/g3-state",
+              "--out",
+              "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/exports/g3-2.jsonl"
+            ],
+            "name": "graph_export_2",
+            "step": {
+              "cmd": [
+                "<repo>/target/release/gorca",
+                "debug",
+                "graph-export",
+                "--fixture",
+                "<repo>/tests/parity/fixtures/graph-doc-canary.json",
+                "--scope",
+                "doc:4",
+                "--format",
+                "jsonl",
+                "--state-dir",
+                "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/exports/g3-state",
+                "--out",
+                "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/exports/g3-2.jsonl"
+              ],
+              "elapsed_s": 0.001,
+              "exit_code": 0,
+              "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/graph_export_2.log",
+              "name": "graph_export_2",
+              "timeout": false
+            }
+          }
+        ],
+        "exports_dir": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/exports",
+        "fixtures_dir": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/fixtures",
+        "g3": {
+          "byte_equal": true,
+          "bytes": 2601,
+          "exit_codes": [
+            0,
+            0
+          ],
+          "expected_bytes": 2601,
+          "sha256": "e71518f5de7b269a90b29c73bc0348af343436cb2471e9160eb8e282aef63b76"
+        },
+        "no_fixture": {
+          "exit_code": 1,
+          "mentions_fixture": true,
+          "output": "gorca debug: no live field source is attached to the short-lived CLI; pass --fixture PATH (a snapshot fixture)\n"
+        },
+        "privacy_byte_equal": true,
+        "privacy_bytes": 1949,
+        "privacy_canaries": [],
+        "privacy_has_redacted": true,
+        "privacy_header": {
+          "availability": [
+            1000,
+            1000,
+            0
+          ],
+          "channels": "speech+braille",
+          "context": [
+            1000,
+            1000,
+            1000
+          ],
+          "epoch": 0,
+          "kind": "field",
+          "params": {
+            "field_version": "field.v1",
+            "include_geometry": true,
+            "lambda_milli": 150,
+            "max_hops": 2,
+            "max_nodes": 50000,
+            "max_scalars": 4096,
+            "requirement_table": "req.v1",
+            "rrf_k": 60,
+            "rrf_weights_milli": [
+              1000,
+              500,
+              250
+            ],
+            "theta_q16": 32768,
+            "weight_table": "wt.v1"
+          },
+          "revision": 9,
+          "schema": "gorca.field.v1",
+          "scope": {
+            "id": 4,
+            "kind": "document"
+          },
+          "truncated": false
+        },
+        "privacy_mode": 384,
+        "scope_mismatch_exit": 1,
+        "sensitive": {
+          "all_redacted": true,
+          "all_status_redacted": true,
+          "canaries": [],
+          "exit_code": 0,
+          "node_records": 2
+        },
+        "truncation": {
+          "canaries": [],
+          "exit_code": 0,
+          "node_records": 2,
+          "truncated_flag": true
+        }
+      },
+      "status": "pass",
+      "title": "Field JSONL determinism/format/privacy + GV G3 unchanged"
+    },
+    "R-3": {
+      "measurements": {
+        "core_representation_summary": {
+          "binaries": 1,
+          "failed": 1,
+          "ignored": 0,
+          "passed": 31,
+          "result": "FAILED"
+        },
+        "core_secret_tests": {
+          "representation::related_tests::privacy_canaries_get_no_vectors_and_stay_out_of_rankings_and_diagnostics": {
+            "status": "PASS"
+          },
+          "representation::tests::cache_hit_miss_key_invalidation_and_privacy_epoch": {
+            "status": "PASS"
+          }
+        },
+        "export_canaries": [],
+        "export_sensitive_canaries": [],
+        "feature_privacy_test": {
+          "status": "PASS"
+        },
+        "logs": [
+          "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/core_representation.log",
+          "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/testkit_gates.log"
+        ]
+      },
+      "reason": "privacy canary tests or export scan failed",
+      "status": "fail",
+      "title": "Privacy canaries (field/export/features/related/chooser/explain)"
+    },
+    "R-4": {
+      "measurements": {
+        "field": {
+          "cold_100k_median_ms": 19.21,
+          "cold_100k_p95_ms": 20.005,
+          "cold_10k_median_ms": 1.855,
+          "cold_10k_p95_ms": 1.871,
+          "edges_100k": 199998,
+          "edges_10k": 19998,
+          "estimated_bytes_100k": 9399966,
+          "estimated_bytes_10k": 939966,
+          "field_cache_budget_bytes": 33554432,
+          "heap_array_bytes_100k": 6199974,
+          "heap_array_bytes_10k": 619974,
+          "heap_bytes_per_edge_100k": 31.0,
+          "heap_bytes_per_edge_10k": 31.0,
+          "heap_bytes_per_node_100k": 62.0,
+          "heap_bytes_per_node_10k": 62.0,
+          "node_field_struct_bytes_100k": 16,
+          "node_field_struct_bytes_10k": 16,
+          "node_identity_struct_bytes_100k": 4,
+          "node_identity_struct_bytes_10k": 4,
+          "nodes_100k": 100000,
+          "nodes_10k": 10000,
+          "overlay_100k_median_ms": 4.93,
+          "overlay_100k_p99_ms": 5.456,
+          "overlay_10k_median_ms": 0.572,
+          "overlay_10k_p99_ms": 0.611,
+          "profile": "release",
+          "related_cache_budget_bytes": 100663296
+        },
+        "g1_baseline": {
+          "10000": {
+            "median_ms": 2.404,
+            "p99_ms": 3.115
+          },
+          "100000": {
+            "median_ms": 22.465,
+            "p99_ms": 23.511
+          }
+        },
+        "g1_bench": {
+          "10000": {
+            "best_ms": 1.338,
+            "edges": 20974,
+            "median_ms": 1.852,
+            "nodes": 10000,
+            "p99_ms": 2.052
+          },
+          "100000": {
+            "best_ms": 12.533,
+            "edges": 200974,
+            "median_ms": 12.854,
+            "nodes": 100000,
+            "p99_ms": 13.58
+          }
+        },
+        "g1_log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/g1_bench.log",
+        "g1_within_25pct": true,
+        "gates": {
+          "cold_100k_p95_ms_le": 200.0,
+          "cold_10k_p95_ms_le": 50.0,
+          "overlay_100k_p99_ms_le": 10.0,
+          "overlay_10k_p99_ms_le": 1.0
+        },
+        "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/testkit_gates.log"
+      },
+      "status": "pass",
+      "title": "Field overlay/cold build + G1 baseline"
+    },
+    "R-5": {
+      "measurements": {
+        "gates": {
+          "cold_chooser_deadline_ms_le": 255.0,
+          "coverage_alternative_p99_ms_le": 5.0,
+          "coverage_list_open_p99_ms_le": 15.0,
+          "info_coverage_p99_ms_le": 5.0
+        },
+        "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/representation_n2.log",
+        "measurements": {
+          "alternative_speech_sample": "nearest child alternative: Garden item 01, label",
+          "braille_ready": false,
+          "cold_chooser_deadline_ms": 0.252132,
+          "cold_chooser_speech": "scope coverage image uncovered 1 of 1 Uncovered, 1 item",
+          "coverage_alternative": {
+            "max_ms": 0.07925,
+            "n": 30,
+            "p50_ms": 0.022476999999999997,
+            "p95_ms": 0.042635,
+            "p99_ms": 0.07925
+          },
+          "coverage_alternative_p99_ms": 0.07925,
+          "coverage_list_open": {
+            "max_ms": 0.07081900000000001,
+            "n": 50,
+            "p50_ms": 0.034504,
+            "p95_ms": 0.060184,
+            "p99_ms": 0.07081900000000001
+          },
+          "coverage_list_open_p99_ms": 0.07081900000000001,
+          "first_open_speech": "scope coverage image uncovered 1 of 1 Uncovered, 1 item",
+          "info_coverage": {
+            "max_ms": 0.046685,
+            "n": 50,
+            "p50_ms": 0.025761999999999997,
+            "p95_ms": 0.033462,
+            "p99_ms": 0.046685
+          },
+          "info_coverage_p99_ms": 0.046685,
+          "sleep_note": "latency is measured from key send to RecordingSpeech::submit timestamp; polling detects the event"
+        },
+        "n2_status": "PASS",
+        "test": {
+          "status": "PASS"
+        }
+      },
+      "status": "pass",
+      "title": "Chooser/command latency"
+    },
+    "R-6": {
+      "measurements": {
+        "delta_p99_ms": null,
+        "key_to_speech_p99_ms": null
+      },
+      "reason": "requires a labelled-host A/B key->speech measurement with background builds; not measured by this evidence runner (see perf-engineer evidence)",
+      "status": "partial",
+      "title": "Hot-path non-interference (key -> speech p99)"
+    },
+    "R-7": {
+      "measurements": {
+        "external_conditions": {
+          "dead_worker_fails_closed": true,
+          "expired_reply_timeout": true,
+          "heavy_timeout_deadline_plus_slop": true,
+          "lookup_after_expiry_failed_timeout": true,
+          "queue_bounded": true,
+          "retry_queued": true
+        },
+        "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/testkit_gates.log",
+        "measurements": {
+          "dead_worker_lookup": "Failed(Unavailable)",
+          "deadline_ms": 40,
+          "expired_reply": "Timeout",
+          "expired_reply_elapsed_ms": 0.0,
+          "heavy_deadline_ms": 1,
+          "heavy_reply": "Timeout",
+          "heavy_reply_elapsed_ms": 2.0,
+          "lookup_after_expiry": "Failed(Timeout)",
+          "profile": "release",
+          "queue_accepted": 16,
+          "queue_capacity": 16,
+          "queue_first_failure": "Unavailable",
+          "queue_rejected": 4,
+          "retry_after_expiry": "Pending",
+          "retry_queued": true
+        },
+        "not_externally_measured": [
+          "process SIGSTOP/10x-slow/kill of the live worker task (no public fault-injection hook in gorca-core)",
+          "no core stall/missed focus/alerts during the fault (requires private-session/Reader instrumentation)"
+        ],
+        "restart_related_tests": {
+          "representation::tests::outer_worker_supervisor_restarts_after_supervisor_exit": {
+            "status": "PASS"
+          },
+          "representation::tests::reader_side_deadlines_expire_stuck_field_buildings_and_allow_retry": {
+            "status": "PASS"
+          },
+          "representation::tests::reader_side_deadlines_expire_stuck_related_build_and_query_requests": {
+            "status": "PASS"
+          }
+        }
+      },
+      "status": "pass",
+      "title": "Fault/deadline, queued-job expiry, bounded channel, worker restart"
+    },
+    "R-8": {
+      "measurements": {
+        "core_cache_tests": {
+          "app_actor::tests::x5_latch_notifies_open_documents_and_revokes_representation_cache": {
+            "status": "PASS"
+          },
+          "representation::related_tests::related_runtime_cache_cold_build_query_revocation_and_counters": {
+            "status": "PASS"
+          },
+          "representation::related_tests::related_store_cap_marks_index_partial_and_never_exceeds_budget": {
+            "status": "PASS"
+          },
+          "representation::tests::cache_budget_evicts_lru_and_counts_evictions": {
+            "status": "PASS"
+          },
+          "representation::tests::cache_hit_miss_key_invalidation_and_privacy_epoch": {
+            "status": "PASS"
+          },
+          "representation::tests::failed_build_is_cached_and_retried_on_next_request": {
+            "status": "PASS"
+          },
+          "representation::tests::full_background_lane_marks_reply_in_shared_cache_instead_of_wedging": {
+            "status": "PASS"
+          },
+          "representation::tests::off_runtime_has_no_worker_channel_or_cache_and_commands_see_disabled": {
+            "status": "PASS"
+          }
+        },
+        "field": {
+          "cold_100k_median_ms": 19.21,
+          "cold_100k_p95_ms": 20.005,
+          "cold_10k_median_ms": 1.855,
+          "cold_10k_p95_ms": 1.871,
+          "edges_100k": 199998,
+          "edges_10k": 19998,
+          "estimated_bytes_100k": 9399966,
+          "estimated_bytes_10k": 939966,
+          "field_cache_budget_bytes": 33554432,
+          "heap_array_bytes_100k": 6199974,
+          "heap_array_bytes_10k": 619974,
+          "heap_bytes_per_edge_100k": 31.0,
+          "heap_bytes_per_edge_10k": 31.0,
+          "heap_bytes_per_node_100k": 62.0,
+          "heap_bytes_per_node_10k": 62.0,
+          "node_field_struct_bytes_100k": 16,
+          "node_field_struct_bytes_10k": 16,
+          "node_identity_struct_bytes_100k": 4,
+          "node_identity_struct_bytes_10k": 4,
+          "nodes_100k": 100000,
+          "nodes_10k": 10000,
+          "overlay_100k_median_ms": 4.93,
+          "overlay_100k_p99_ms": 5.456,
+          "overlay_10k_median_ms": 0.572,
+          "overlay_10k_p99_ms": 0.611,
+          "profile": "release",
+          "related_cache_budget_bytes": 100663296
+        },
+        "logs": [
+          "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/testkit_gates.log",
+          "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/core_representation.log"
+        ],
+        "not_measured": [
+          "RSS during a 96 MiB related build and a rebuild while a warm index exists",
+          "long soak growth under repeated preview/related builds",
+          "SF-4 side-table/Building RAM accounting"
+        ],
+        "related_bytes_in_r9": 2592488,
+        "store": {
+          "bytes_after_inserts": 3276,
+          "clear_resets": true,
+          "debug_has_canary": false,
+          "default_store_budget_bytes": 100663296,
+          "drop_key_releases_bytes": true,
+          "inserted_before_reject": 3,
+          "partial": true,
+          "profile": "release",
+          "rejected_or_partial": 13,
+          "small_budget_bytes": 4096
+        }
+      },
+      "reason": "field bytes, 32/96 MiB constants, small-cap accounting and core cache-eviction tests measured; full 96 MiB RSS peak/soak and ~2x rebuild peak (SF-4) are not measured here",
+      "status": "partial",
+      "title": "Memory: field snapshot, 32 MiB cache, 96 MiB feature store, soak/off"
+    },
+    "R-9": {
+      "measurements": {
+        "gates": {
+          "cold_2k_p95_ms_le": 400.0,
+          "encode_text_p99_us_le": 50.0,
+          "quality_overall_mrr_ge_lexical": true,
+          "quality_overall_p5_ge": 0.6,
+          "scan_100k_p99_ms_le": 10.0,
+          "scan_10k_p99_ms_le": 1.0,
+          "warm_query_p99_ms_le": 30.0
+        },
+        "logs": [
+          "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/testkit_gates.log",
+          "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/related_quality.log"
+        ],
+        "per_language_disclosure": {
+          "note": "overall P@5 gate passes; per-language ru P@5 is disclosed separately (known risk)",
+          "ru_below_0_60": true,
+          "ru_p5": 0.5733
+        },
+        "quality_by_language": {
+          "en": {
+            "hashed_mrr10": 0.9833,
+            "hashed_p5": 0.68,
+            "lexical_mrr10": 0.8986,
+            "lexical_p5": 0.62,
+            "n": 30
+          },
+          "ru": {
+            "hashed_mrr10": 0.912,
+            "hashed_p5": 0.5733,
+            "lexical_mrr10": 0.8381,
+            "lexical_p5": 0.4867,
+            "n": 30
+          }
+        },
+        "quality_overall": {
+          "hashed_mrr10": 0.9477,
+          "hashed_p5": 0.6267,
+          "lexical_mrr10": 0.8684,
+          "lexical_p5": 0.5533,
+          "n": 60
+        },
+        "quality_test_exit": 0,
+        "related": {
+          "cold_2k_p95_ms": 63.188,
+          "cold_2k_runs": 12,
+          "deterministic": true,
+          "encode_text_p99_us": 7.475,
+          "profile": "release",
+          "ranking_indices": 1999,
+          "related_index_bytes": 2592488,
+          "related_index_entries": 2001,
+          "related_index_partial": false,
+          "scan_100k_p99_ms": 14.948,
+          "scan_10k_p99_ms": 1.687,
+          "scan_dim": 256,
+          "warm_query_p99_ms": 0.443,
+          "warm_query_runs": 100
+        }
+      },
+      "reason": "R-9 latency/determinism/quality threshold failed",
+      "status": "fail",
+      "title": "Related exact scan/query/cold/encode + quality gate"
+    },
+    "config": {
+      "measurements": {
+        "cli_checks": {
+          "related_only": {
+            "exit_code": 1,
+            "has_dependency_warning": true,
+            "output_tail": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/fixtures/cfg-related-only.toml: experimental.related: experimental.related has no effect without experimental.representation\n"
+          },
+          "summaries_without_related": {
+            "exit_code": 1,
+            "has_dependency_warning": true,
+            "map_surface_accepted": true,
+            "output_tail": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/fixtures/cfg-summaries.toml: experimental.summaries: experimental.summaries has no effect without experimental.related\n"
+          }
+        },
+        "config_summary": {
+          "binaries": 4,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 216,
+          "result": "ok"
+        },
+        "logs": [
+          "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/config_tests.log",
+          "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/core_representation.log"
+        ],
+        "migration_tests": {
+          "corrupt_oversize_and_bad_schema_files_degrade_to_defaults": {
+            "status": "PASS"
+          },
+          "future_schema_honours_known_keys_and_refuses_save": {
+            "status": "PASS"
+          },
+          "load::tests::migration_chain_runs_each_step_in_order": {
+            "status": "PASS"
+          },
+          "load::tests::schema_rules": {
+            "status": "PASS"
+          },
+          "load::tests::schema_three_keys_parse_and_reject_bad_values": {
+            "status": "PASS"
+          },
+          "profiles::build::tests::parity_holds_in_safe_mode_and_under_suspend": {
+            "status": "PASS"
+          },
+          "profiles::ext_manifest::tests::global_ext_values_validate_against_installed_schema": {
+            "status": "PASS"
+          },
+          "profiles::ext_manifest::tests::settings_schema_defaults_and_rows_parse": {
+            "status": "PASS"
+          },
+          "profiles::file::tests::ext_schema_holds": {
+            "status": "PASS"
+          },
+          "profiles::file::tests::newer_schema_warns_and_still_reads": {
+            "status": "PASS"
+          },
+          "profiles::naming::tests::hostile_names_become_safe_ids": {
+            "status": "PASS"
+          },
+          "profiles::tests::pe6_hostile_names_make_safe_ids_and_literal_triggers": {
+            "status": "PASS"
+          },
+          "save::input_profile_write_tests::schema_and_shape_guards": {
+            "status": "PASS"
+          },
+          "schema9_migrates_to_schema10_stamp_only_preserving_comments_and_unknowns": {
+            "status": "PASS"
+          },
+          "v1_migrates_in_memory_and_keeps_comments_unknown_and_obsolete_keys": {
+            "status": "PASS"
+          },
+          "v2_migrates_to_v7_and_keeps_comments": {
+            "status": "PASS"
+          },
+          "v3_migrates_to_v7_and_keeps_comments_unknowns_and_empty_extensions": {
+            "status": "PASS"
+          },
+          "v4_migrates_to_v7_with_the_new_defaults_and_keeps_extensions_disabled": {
+            "status": "PASS"
+          },
+          "v5_migrates_to_v7_keeping_the_new_keys_and_default_denylist": {
+            "status": "PASS"
+          },
+          "v7_migrates_to_v9_preserving_comments_and_keeps_the_denylist": {
+            "status": "PASS"
+          },
+          "v8_migrates_to_v9_preserving_comments_unknowns_and_defaults": {
+            "status": "PASS"
+          }
+        },
+        "safe_mode_core_test": {
+          "status": "PASS"
+        }
+      },
+      "status": "pass",
+      "title": "Schema 9 to 10 migration, off defaults, dependency/safe-mode"
+    },
+    "xtask": {
+      "measurements": {
+        "steps": {
+          "deps": {
+            "cmd": [
+              "cargo",
+              "run",
+              "--release",
+              "-p",
+              "xtask",
+              "--",
+              "deps"
+            ],
+            "elapsed_s": 7.788,
+            "exit_code": 0,
+            "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/xtask_deps.log",
+            "name": "xtask_deps",
+            "timeout": false
+          },
+          "legacy": {
+            "cmd": [
+              "cargo",
+              "run",
+              "--release",
+              "-p",
+              "xtask",
+              "--",
+              "legacy"
+            ],
+            "elapsed_s": 0.315,
+            "exit_code": 0,
+            "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/xtask_legacy.log",
+            "name": "xtask_legacy",
+            "timeout": false
+          },
+          "strings": {
+            "cmd": [
+              "cargo",
+              "run",
+              "--release",
+              "-p",
+              "xtask",
+              "--",
+              "strings"
+            ],
+            "elapsed_s": 0.165,
+            "exit_code": 0,
+            "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/xtask_strings.log",
+            "name": "xtask_strings",
+            "timeout": false
+          }
+        }
+      },
+      "status": "pass",
+      "title": "xtask deps/strings/legacy"
+    }
+  },
+  "generated_utc": "2026-12-22T11:00:08Z",
+  "kind": "gorca-block060-representation-gates",
+  "manual_checks": {
+    "R-10_live_gtk_daemon": {
+      "reason": "private-session integration uses the real Core + in-process AccessKit fixture app under tools/private-session.sh; a real GTK3/GTK4 daemon + key injection transcript is not part of this runner",
+      "status": "see_gate"
+    },
+    "R-6_hot_path": {
+      "reason": "labelled-host key->speech A/B with background builds belongs to the perf-engineer run",
+      "status": "not_measured"
+    },
+    "R-8_full_96mib_rss": {
+      "reason": "requires a peak-RSS measurement of a full 96 MiB related build/rebuild; small-cap store logic and constants are measured",
+      "status": "not_measured"
+    }
+  },
+  "profile": "release",
+  "quick": false,
+  "schema": 1,
+  "started_utc": "2026-12-22T10:52:46Z",
+  "status": "FAIL",
+  "steps": {
+    "build_gorca": {
+      "cmd": [
+        "cargo",
+        "build",
+        "--release",
+        "-p",
+        "gorca-daemon",
+        "--bin",
+        "gorca"
+      ],
+      "elapsed_s": 117.483,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/build_gorca.log",
+      "name": "build_gorca",
+      "timeout": false
+    },
+    "config": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-config"
+      ],
+      "elapsed_s": 19.072,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/config_tests.log",
+      "name": "config_tests",
+      "timeout": false
+    },
+    "core_preview": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-core",
+        "--lib",
+        "commands::tests::preview"
+      ],
+      "elapsed_s": 0.165,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/core_preview.log",
+      "name": "core_preview",
+      "timeout": false
+    },
+    "core_representation": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-core",
+        "--lib",
+        "representation"
+      ],
+      "elapsed_s": 154.438,
+      "exit_code": 101,
+      "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/core_representation.log",
+      "name": "core_representation",
+      "timeout": false
+    },
+    "field_export": {
+      "artifacts": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/exports",
+      "exit_code": 0
+    },
+    "g1_bench": {
+      "cmd": [
+        "cargo",
+        "bench",
+        "-p",
+        "gorca-graph",
+        "--bench",
+        "graph_snapshot"
+      ],
+      "elapsed_s": 1.868,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/g1_bench.log",
+      "name": "g1_bench",
+      "timeout": false
+    },
+    "python_reference": {
+      "cmd": [
+        "<repo>/.toolchain/venv/bin/python3",
+        "reference.py"
+      ],
+      "elapsed_s": 0.032,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/python_reference.log",
+      "name": "python_reference",
+      "timeout": false
+    },
+    "related_quality": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-core",
+        "--test",
+        "related_quality",
+        "--",
+        "--nocapture"
+      ],
+      "elapsed_s": 38.965,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/related_quality.log",
+      "name": "related_quality",
+      "timeout": false
+    },
+    "represent_tests": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-represent"
+      ],
+      "elapsed_s": 5.876,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/represent_tests.log",
+      "name": "represent_tests",
+      "timeout": false
+    },
+    "representation_n2": {
+      "cmd": [
+        "<repo>/tests/harness/representation/run_n2.sh"
+      ],
+      "elapsed_s": 29.083,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/representation_n2.log",
+      "name": "representation_n2",
+      "timeout": false
+    },
+    "testkit_gates": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-testkit",
+        "--test",
+        "representation_gates",
+        "--",
+        "--include-ignored",
+        "--nocapture",
+        "--test-threads=1"
+      ],
+      "elapsed_s": 66.305,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/testkit_gates.log",
+      "name": "testkit_gates",
+      "timeout": false
+    },
+    "xtask": {
+      "deps": {
+        "cmd": [
+          "cargo",
+          "run",
+          "--release",
+          "-p",
+          "xtask",
+          "--",
+          "deps"
+        ],
+        "elapsed_s": 7.788,
+        "exit_code": 0,
+        "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/xtask_deps.log",
+        "name": "xtask_deps",
+        "timeout": false
+      },
+      "legacy": {
+        "cmd": [
+          "cargo",
+          "run",
+          "--release",
+          "-p",
+          "xtask",
+          "--",
+          "legacy"
+        ],
+        "elapsed_s": 0.315,
+        "exit_code": 0,
+        "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/xtask_legacy.log",
+        "name": "xtask_legacy",
+        "timeout": false
+      },
+      "strings": {
+        "cmd": [
+          "cargo",
+          "run",
+          "--release",
+          "-p",
+          "xtask",
+          "--",
+          "strings"
+        ],
+        "elapsed_s": 0.165,
+        "exit_code": 0,
+        "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/xtask_strings.log",
+        "name": "xtask_strings",
+        "timeout": false
+      }
+    }
+  }
+}

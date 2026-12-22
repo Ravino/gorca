@@ -1,0 +1,26 @@
+{
+  "scope": "doc:4",
+  "revision": 1,
+  "meta": {
+    "app": "vault.desktop",
+    "toolkit": "gtk",
+    "app_sensitive": true
+  },
+  "nodes": [
+    {
+      "id": 1,
+      "parent": null,
+      "role": 49,
+      "name": "CANARY-APP",
+      "text": "CANARY-SECRET"
+    },
+    {
+      "id": 2,
+      "parent": 1,
+      "role": 49,
+      "name": "CANARY-NAME",
+      "text": "CANARY-TEXT"
+    }
+  ],
+  "relations": []
+}

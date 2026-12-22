@@ -1,0 +1,5 @@
+   Compiling gorca-graph v0.5.1 (<repo>/crates/gorca-graph)
+    Finished `bench` profile [optimized + debuginfo] target(s) in 1.58s
+     Running benches/graph_snapshot.rs (target/release/deps/graph_snapshot-9f237e745fccfc61)
+n=10000 nodes=10000 edges=20974 best=1.338ms median=1.852ms p99=2.052ms
+n=100000 nodes=100000 edges=200974 best=12.533ms median=12.854ms p99=13.580ms

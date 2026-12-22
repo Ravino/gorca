@@ -1,0 +1,104 @@
+   Compiling serde_core v1.0.229
+   Compiling serde v1.0.229
+   Compiling hashbrown v0.17.1
+   Compiling syn v2.0.119
+   Compiling gorca-model v0.5.1 (<repo>/crates/gorca-model)
+   Compiling rustix v1.1.6
+   Compiling fastrand v2.5.0
+   Compiling regex-automata v0.4.18
+   Compiling uuid v1.28.0
+   Compiling serde_json v1.0.154
+   Compiling gorca-vector v0.5.1 (<repo>/crates/gorca-vector)
+   Compiling futures-lite v2.6.1
+   Compiling zvariant_utils v4.2.0
+   Compiling zcheapstr v1.1.0
+   Compiling indexmap v2.14.2
+   Compiling gorca-braille v0.5.1 (<repo>/crates/gorca-braille)
+   Compiling gorca-graph v0.5.1 (<repo>/crates/gorca-graph)
+   Compiling gorca-fuse v0.5.1 (<repo>/crates/gorca-fuse)
+   Compiling gorca-sem-atspi v0.5.1 (<repo>/crates/gorca-sem-atspi)
+   Compiling gorca-present-ir v0.5.1 (<repo>/crates/gorca-present-ir)
+   Compiling gorca-features v0.5.1 (<repo>/crates/gorca-features)
+   Compiling toml_edit v0.25.17+spec-1.1.0
+   Compiling regex v1.13.1
+   Compiling gorca-config v0.5.1 (<repo>/crates/gorca-config)
+   Compiling proc-macro-crate v3.5.0
+   Compiling gorca-represent v0.5.1 (<repo>/crates/gorca-represent)
+   Compiling gorca-present v0.5.1 (<repo>/crates/gorca-present)
+   Compiling zvariant_derive v5.15.0
+   Compiling tracing-attributes v0.1.31
+   Compiling enumflags2_derive v0.7.12
+   Compiling enumflags2 v0.7.12
+   Compiling zvariant v5.15.0
+   Compiling tracing v0.1.44
+   Compiling gorca-rt v0.5.1 (<repo>/crates/gorca-rt)
+   Compiling gorca-cpu v0.5.1 (<repo>/crates/gorca-cpu)
+   Compiling gorca-text v0.5.1 (<repo>/crates/gorca-text)
+   Compiling gorca-ingress v0.5.1 (<repo>/crates/gorca-ingress)
+   Compiling gorca-output-api v0.5.1 (<repo>/crates/gorca-output-api)
+   Compiling gorca-doc-source-api v0.5.1 (<repo>/crates/gorca-doc-source-api)
+   Compiling gorca-fact-api v0.5.1 (<repo>/crates/gorca-fact-api)
+   Compiling gorca-input-api v0.5.1 (<repo>/crates/gorca-input-api)
+   Compiling gorca-doc v0.5.1 (<repo>/crates/gorca-doc)
+   Compiling ext-vte v0.5.1 (<repo>/extensions/ext-vte)
+   Compiling zbus_names v4.3.4
+   Compiling gorca-connector-api v0.5.1 (<repo>/crates/gorca-connector-api)
+   Compiling gorca-mirror v0.5.1 (<repo>/crates/gorca-mirror)
+   Compiling gorca-speech v0.5.1 (<repo>/crates/gorca-speech)
+   Compiling gorca-testkit v0.5.1 (<repo>/crates/gorca-testkit)
+   Compiling zbus_macros v5.19.0
+   Compiling zbus v5.19.0
+   Compiling gorca-dbus v0.5.1 (<repo>/crates/gorca-dbus)
+   Compiling gorca-doc-source-atspi v0.5.1 (<repo>/crates/gorca-doc-source-atspi)
+   Compiling gorca-core v0.5.1 (<repo>/crates/gorca-core)
+    Finished `release` profile [optimized + debuginfo] target(s) in 2m 34s
+     Running unittests src/lib.rs (target/release/deps/gorca_core-5f7efc4cff543a76)
+
+running 32 tests
+test representation::related::tests::rank_reports_partial_and_absent_and_never_exposes_keys_or_text ... ok
+test representation::related::tests::rank_expands_duplicate_postings_and_excludes_every_query_key_duplicate ... ok
+test representation::related::tests::rank_fuses_text_structure_proximity_by_weighted_rrf_in_fixed_order ... ok
+test representation::related_tests::raw_fields_x11_and_structure_tokens_cover_core_adapter ... ok
+test app_actor::tests::x5_latch_notifies_open_documents_and_revokes_representation_cache ... ok
+test representation::related_tests::document_x5_meta_redacts_unmarked_nodes_and_blocks_keys_vectors ... ok
+test representation::related_tests::related_key_includes_availability_and_context ... ok
+test representation::related_tests::privacy_canaries_get_no_vectors_and_stay_out_of_rankings_and_diagnostics ... ok
+test representation::tests::cache_hit_miss_key_invalidation_and_privacy_epoch ... ok
+test representation::related_tests::related_store_cap_marks_index_partial_and_never_exceeds_budget ... ok
+test representation::related_tests::related_runtime_cache_cold_build_query_revocation_and_counters ... ok
+test representation::related_tests::document_related_index_ranks_text_struct_and_proximity_and_excludes_duplicate_key ... ok
+test representation::tests::drop_app_drops_only_that_apps_surfaces_and_counters_extra_is_content_free ... ok
+test representation::tests::failed_build_is_cached_and_retried_on_next_request ... ok
+test representation::tests::fixture_build_is_deterministic_and_status_counts_are_private ... ok
+test representation::related_tests::related_source_can_validate_and_jump_and_skip_sec_retargets ... ok
+test representation::tests::key_mismatch_and_cancel_fail_closed ... ok
+test representation::tests::off_runtime_has_no_worker_channel_or_cache_and_commands_see_disabled ... ok
+test representation::tests::experimental_flags_respect_dependencies_and_safe_mode ... ok
+test representation::tests::lookup_or_request_requires_completion_and_stale_replies_are_dropped ... ok
+test representation::tests::reader_side_deadlines_expire_stuck_related_build_and_query_requests ... ok
+test representation::tests::request_queue_is_bounded_under_a_storm ... ok
+test representation::tests::reader_side_deadlines_expire_stuck_field_buildings_and_allow_retry ... ok
+test representation::tests::worker_stops_on_cancellation_even_when_idle ... ok
+test representation::tests::cache_budget_evicts_lru_and_counts_evictions ... ok
+test representation::tests::deadline_exceeded_returns_timeout_without_blocking ... ok
+test representation::tests::outer_worker_supervisor_restarts_after_supervisor_exit ... ok
+test representation::tests::full_background_lane_marks_reply_in_shared_cache_instead_of_wedging ... ok
+test representation::tests::supervised_worker_recovers_after_panicked_and_stalled_worker_tasks ... ok
+test representation::related_tests::related_build_checks_cancel_revision_and_worker_deadlines ... FAILED
+test representation::tests::worker_coalesces_latest_request_per_scope ... ok
+test representation::tests::queued_request_deadline_is_absolute_while_a_stalled_job_runs ... ok
+
+failures:
+
+---- representation::related_tests::related_build_checks_cancel_revision_and_worker_deadlines stdout ----
+
+thread 'representation::related_tests::related_build_checks_cancel_revision_and_worker_deadlines' (3885567) panicked at crates/gorca-core/src/representation/related_tests.rs:494:5:
+expected query timeout, got RelatedQueried { job: 2, key: FieldKey { scope: Document(DocId(27)), revision: 1, epoch: Epoch(1), avail_mask: 1, availability: [1000, 0, 0], context: [1000, 1000, 1000], params_version: "field.v1" }, node: 2, ranking: RelatedRanking { indices: [4, 8, 20, 12, 14, 16, 18, 6, 10, 196, 454, 50, 46, 66, 32, 1050, 84, 1380, 26, 108, 52, 1368, 36, 60, 116, 76, 40, 122, 42, 536, 44, 134, 48, 82, 142, 768, 54, 92, 798, 166, 62, 90, 64, 144, 1118, 68, 188, 120, 502, 70, 1394, 74, 22, 616, 1606, 80, 24, 1630, 86, 164, 94, 34, 98, 190, 38, 100, 104, 106, 110, 112, 56, 58, 126, 128, 130, 132, 136, 72, 138, 146, 148, 152, 2112, 88, 154, 156, 2486, 78, 158, 160, 162, 102, 168, 170, 172, 114, 96, 174, 118, 176, 178, 124, 180, 182, 184, 140, 198, 200, 150, 186, 194, 192, 318, 308, 316, 28, 30, 518, 290, 298, 304, 658, 2740, 516, 520, 312, 2872, 314, 2880, 320, 786, 344, 622, 816, 660, 914, 1188, 214, 788, 2008, 2010, 844, 514, 460, 1266, 462, 906, 646, 464, 910, 2934, 650, 916, 918, 250, 504, 506, 510, 1032, 512, 1890, 1076, 824, 566, 1284, 586, 922, 296, 938, 1366, 1390, 1070, 1510, 668, 676, 682, 1646, 690, 1684, 1246, 202, 1752, 204, 728, 208, 366, 1884, 212, 374, 790, 216, 1544, 796, 382, 218, 802, 388, 804, 220, 808, 248, 1734, 814, 820, 842, 1922, 260, 852, 860, 432, 242, 244, 446, 904, 246, 908, 450, 912, 252, 920, 256, 258, 294, 484, 1012, 496, 1060, 274, 310, 276, 1090, 522, 282, 534, 322, 284, 1164, 1182, 1186, 334, 1190, 336, 1194, 1198, 300, 340, 302, 1218, 600, 1260, 612, 1276, 614, 1290, 1310, 638, 642, 644, 1364, 378, 648, 652, 1416, 654, 1422, 656, 342, 1424, 664, 1426, 348, 206, 1432, 1434, 352, 684, 1436, 210, 1438, 1440, 360, 362, 1460, 364, 722, 1466, 1476, 730, 370, 734, 372, 1528, 442, 222, 746, 224, 384, 226, 766, 386, 1660, 776, 1674, 392, 1690, 394, 232, 1698, 234, 476, 398, 1736, 402, 826, 404, 1738, 238, 832, 834, 1758, 240, 408, 836, 1782, 412, 840, 1794, 846, 416, 848, 418, 1826, 850, 420, 422, 1860, 858, 424, 862, 1876, 866, 1882, 254, 1886, 230, 434, 1888, 436, 1892, 1894, 1898, 262, 448, 1900, 264, 944, 1914, 452, 266, 1930, 458, 972, 588, 270, 1970, 1974, 988, 466, 468, 470, 1020, 472, 1036, 480, 1046, 482, 486, 1058, 286, 488, 1062, 1064, 492, 1066, 494, 1068, 708, 292, 498, 1072, 1074, 1080, 508, 1084, 268, 272, 1116, 228, 524, 526, 528, 278, 530, 1178, 280, 1180, 540, 236, 554, 324, 326, 1312, 810, 1316, 812, 1322, 332, 818, 1328, 582, 584, 1334, 1338, 838, 338, 590, 1344, 592, 594, 596, 1386, 598, 346, 1388, 876, 602, 1396, 604, 350, 890, 608, 354, 1446, 618, 1448, 356, 620, 1450, 358, 1452, 626, 1472, 632, 634, 328, 636, 966, 1516, 368, 330, 640, 1522, 1534, 1554, 376, 1566, 662, 666, 1586, 672, 1616, 1624, 1626, 390, 686, 288, 1636, 688, 1638, 692, 1640, 1122, 694, 1126, 1650, 698, 400, 700, 1134, 1692, 406, 1714, 714, 1166, 1716, 716, 410, 1722, 1184, 724, 1742, 1192, 1196, 1756, 736, 306, 1764, 738, 1766, 740, 742, 1788, 744, 426, 1250, 1790, 748, 750, 430, 754, 1846, 756, 1850, 758, 760, 438, 762, 440, 1916, 770, 1928, 772, 444, 1934, 774, 1946, 780, 782, 1966, 784, 1430, 1968, 792, 1988, 794, 800, 1490, 474, 830, 854, 856, 864, 868, 872, 500, 1810, 880, 884, 900, 1896, 456, 924, 928, 930, 932, 936, 532, 538, 962, 380, 478, 964, 542, 968, 544, 970, 546, 548, 978, 550, 982, 984, 556, 994, 996, 560, 998, 562, 1000, 396, 564, 1002, 1008, 568, 570, 1016, 572, 1018, 574, 1022, 576, 1024, 1026, 578, 580, 1030, 1038, 1040, 1042, 414, 1048, 1052, 1054, 1056, 1082, 610, 1086, 1088, 428, 1092, 1094, 552, 1096, 624, 1100, 1104, 558, 1108, 1112, 1114, 1120, 1132, 1142, 1144, 1148, 1150, 1152, 1156, 1158, 1160, 670, 1170, 674, 1172, 1174, 1176, 606, 1202, 1204, 696, 1208, 1212, 1214, 1220, 706, 1222, 1224, 710, 1226, 712, 630, 1232, 1234, 1236, 720, 490, 1240, 1244, 726, 1248, 1252, 1254, 1256, 1258, 1262, 1264, 1270, 1272, 752, 1280, 1282, 1286, 1288, 764, 1294, 678, 1298, 1300, 1304, 778, 1306, 1308, 1314, 1318, 1320, 1324, 1326, 1332, 704, 1336, 1340, 1342, 702, 1346, 1348, 718, 1352, 1354, 1356, 1358, 1360, 1370, 732, 1372, 1374, 1376, 1378, 1382, 1384, 1392, 1398, 870, 1404, 1406, 874, 1408, 1412, 882, 1418, 886, 888, 1442, 892, 1444, 894, 1454, 898, 1456, 806, 1458, 1462, 1464, 1468, 1470, 1474, 1480, 926, 1500, 1506, 940, 1508, 942, 1512, 946, 1514, 948, 1518, 950, 1520, 1524, 954, 1526, 956, 958, 1530, 960, 1532, 1538, 1542, 1546, 1548, 976, 1552, 980, 1558, 628, 1562, 986, 1564, 990, 1568, 992, 1574, 878, 902, 1576, 1578, 1580, 1006, 1584, 1588, 1010, 1590, 1014, 896, 1592, 1594, 1596, 1598, 1600, 1602, 1034, 1608, 1612, 1614, 1044, 1618, 1620, 1622, 1632, 1634, 1642, 1644, 1652, 1078, 680, 1654, 952, 1656, 1658, 1662, 1664, 1666, 1098, 1668, 1672, 1682, 1686, 1688, 1124, 1694, 1128, 1700, 1130, 1706, 1708, 1136, 1710, 1004, 1138, 1712, 1140, 1718, 1720, 1146, 1724, 1726, 1154, 1730, 1732, 1162, 1740, 1168, 1744, 1746, 1750, 1754, 1760, 1770, 1772, 1774, 1778, 1206, 1780, 1210, 1784, 1786, 1216, 1792, 1796, 1798, 1230, 1800, 1802, 1804, 1102, 1808, 1242, 1812, 1106, 1814, 1816, 1818, 1820, 1822, 1268, 1824, 1832, 1274, 1834, 1278, 1836, 1842, 1852, 1292, 1854, 1296, 1856, 1200, 1302, 1862, 1864, 1866, 1868, 1870, 1872, 1874, 1330, 1924, 1926, 822, 1362, 1932, 1936, 1938, 1940, 1942, 828, 1944, 1948, 1950, 1952, 1400, 1954, 1402, 1238, 1956, 1958, 1410, 1960, 1962, 1414, 1964, 1420, 1976, 1978, 1980, 1982, 1986, 1990, 1992, 1994, 1998, 1482, 1484, 1486, 1488, 1492, 1494, 1498, 1502, 1504, 1536, 1540, 1556, 1560, 1570, 1572, 1582, 1496, 934, 1604, 1610, 1478, 1648, 1670, 1680, 974, 1696, 1702, 1728, 1676, 1748, 1768, 1776, 1806, 1028, 1838, 1840, 1678, 1844, 1848, 1858, 1830, 1880, 1762, 1904, 1908, 1910, 1918, 1902, 1972, 1984, 2000, 1878, 1110, 1906, 1920, 1912, 2026, 2050, 2076, 2036, 2118, 2046, 2124, 2138, 2080, 1228, 2084, 2090, 2094, 2116, 2126, 2128, 2130, 2132, 2136, 2140, 2148, 2166, 2178, 2002, 2004, 2184, 2188, 2012, 2014, 2194, 2018, 2020, 2022, 2024, 2034, 2040, 2042, 2044, 2048, 2052, 2464, 2054, 2466, 2056, 2058, 2476, 2062, 2064, 2070, 2072, 2334, 1350, 2510, 2074, 2086, 2088, 2098, 2100, 2566, 2102, 2104, 2106, 2108, 2110, 2114, 2446, 2120, 2450, 2460, 2462, 2142, 2144, 2468, 2146, 2470, 1428, 2472, 2152, 2156, 2480, 2158, 2484, 2162, 2164, 2168, 2170, 2512, 2172, 2516, 2174, 2520, 2176, 2522, 2180, 2182, 2534, 2190, 2192, 2844, 2554, 2196, 2198, 2956, 2200, 2214, 2942, 2242, 2944, 2246, 2946, 2248, 2950, 2250, 2954, 2958, 2960, 2966, 2284, 2306, 2316, 2336, 2814, 2824, 1550, 2834, 2366, 2842, 2032, 2846, 2378, 2852, 2388, 2860, 2864, 2402, 2060, 2404, 2006, 2884, 2412, 2068, 2890, 2414, 2892, 2416, 2898, 2418, 2420, 2422, 2424, 2038, 2922, 2432, 1628, 2438, 2948, 2442, 2952, 2444, 2066, 2962, 2448, 2964, 2452, 2968, 2454, 2970, 2458, 2972, 2976, 2092, 2978, 2474, 2096, 2988, 2482, 2488, 3000, 2494, 2498, 2504, 2506, 2514, 2518, 2154, 1704, 2524, 2160, 2526, 2528, 2530, 2536, 2540, 2186, 2548, 2550, 2290, 2202, 2560, 2204, 2296, 2562, 2208, 2298, 2564, 2212, 2568, 2260, 2570, 2218, 2264, 2572, 2220, 2574, 2576, 2226, 2276, 2578, 2230, 2580, 2232, 2582, 2234, 2236, 2238, 2602, 2240, 2244, 2612, 2614, 2254, 2256, 2262, 2638, 2646, 2650, 2282, 2286, 2288, 2674, 2300, 1828, 2308, 2700, 2310, 2312, 2708, 2490, 2314, 2318, 2496, 2722, 2320, 2322, 2734, 2324, 2326, 2328, 2746, 2332, 2338, 2766, 2340, 2342, 2344, 2784, 2346, 2348, 2788, 2350, 2794, 2586, 2352, 2798, 2358, 2802, 2596, 2360, 2804, 2362, 2808, 2364, 2078, 2676, 2370, 2820, 2622, 2826, 2380, 2836, 2386, 2838, 2390, 2840, 2392, 2658, 2394, 2660, 2848, 2396, 2850, 1996, 2398, 2854, 2400, 2856, 2754, 2858, 2406, 2690, 2862, 2408, 2410, 2866, 2868, 2150, 2874, 2426, 2882, 2430, 2886, 2434, 2888, 2436, 2894, 2900, 2916, 2786, 2016, 2918, 2876, 2206, 2478, 2210, 2030, 2816, 2216, 2818, 2500, 2028, 2502, 2982, 2508, 2984, 2990, 2992, 2994, 2996, 2538, 2082, 2542, 2266, 2544, 2268, 2270, 2914, 2552, 2274, 2122, 2556, 2558, 2280, 2134, 2292, 2294, 2584, 2588, 2302, 2980, 2590, 2592, 2594, 2600, 2604, 2330, 2608, 2616, 2618, 2620, 2354, 2626, 2356, 2272, 2632, 2634, 2368, 2636, 2372, 2640, 2278, 2374, 2642, 2376, 2652, 2654, 2656, 2224, 2662, 2222, 2664, 2670, 2672, 2680, 2682, 2228, 2684, 2258, 2440, 2686, 2688, 2384, 2692, 2694, 2252, 2698, 2712, 2714, 2716, 2724, 2304, 2726, 2728, 2730, 2738, 2456, 2742, 2532, 2744, 2748, 2750, 2756, 2760, 2762, 2764, 2768, 2382, 2770, 2772, 2774, 2598, 2776, 2780, 2606, 2782, 2610, 2790, 2796, 2624, 2800, 2806, 2428, 2810, 2644, 2812, 2648, 2830, 2832, 2666, 2668, 2870, 2630, 2492, 2704, 2710, 2896, 2718, 2678, 2720, 2904, 2906, 2908, 2910, 2736, 2912, 2546, 2920, 2696, 2752, 2924, 2702, 2758, 2930, 2732, 2932, 2938, 2940, 2792, 2986, 2778, 2628, 2902, 2706, 2878, 2926, 2928, 2936, 2822, 2828, 2974, 2998], partial: false, absent: false } }
+
+
+failures:
+    representation::related_tests::related_build_checks_cancel_revision_and_worker_deadlines
+
+test result: FAILED. 31 passed; 1 failed; 0 ignored; 0 measured; 1824 filtered out; finished in 0.13s
+
+error: test failed, to rerun pass `-p gorca-core --lib`

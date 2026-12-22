@@ -1,0 +1,18 @@
+{
+  "after_jump_summary": "window: 74 nodes, 70 covered, 3 partial, 1 uncovered, 0 unknown",
+  "braille_configs_unchanged": true,
+  "braille_open_speech": "scope coverage image uncovered 1 of 1 Uncovered, 1 item",
+  "braille_texts_tail": [
+    "window: 74 nodes, 73 covered, 0 partial, 1 uncovered, 0 unknown",
+    "coverage not ready yet"
+  ],
+  "canaries_absent": true,
+  "category_speech": "scope coverage Garden item 01 label, covered 1 of 70 Covered, 70 items",
+  "filter_speech": "Formula garden object, partial 1 of 1 1 match",
+  "jump_speech": "Formula garden",
+  "open_speech": "scope coverage image uncovered 1 of 1 Uncovered, 1 item",
+  "page_speech": "Garden item 65 label, covered 65 of 70",
+  "partial_speech": "scope coverage Formula base object, partial 1 of 3 Partial, 3 items",
+  "reopen_speech": "scope coverage image uncovered 1 of 1 Uncovered, 1 item",
+  "settings_unchanged": true
+}

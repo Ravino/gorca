@@ -1,0 +1,53 @@
+{
+  "scope": "doc:4",
+  "revision": 9,
+  "meta": {
+    "app": "firefox.desktop",
+    "toolkit": "gecko",
+    "app_sensitive": false
+  },
+  "nodes": [
+    {
+      "id": 1,
+      "parent": null,
+      "role": 21,
+      "name": "Page"
+    },
+    {
+      "id": 2,
+      "parent": 1,
+      "role": 49,
+      "name": "CANARY-NAME",
+      "text": "CANARY-TEXT"
+    },
+    {
+      "id": 3,
+      "parent": 1,
+      "role": 39,
+      "name": "Formula CANARY-NAME"
+    },
+    {
+      "id": 4,
+      "parent": 1,
+      "role": 70,
+      "name": "CANARY-PASSWORD",
+      "text": "CANARY-SECRET",
+      "secret": true
+    },
+    {
+      "id": 5,
+      "parent": 1,
+      "role": 81,
+      "name": "Password: CANARY-X11",
+      "text": "CANARY-TOKEN\nAuthorization: Bearer eyJhbGciOiJIUzI1NiJ9"
+    },
+    {
+      "id": 6,
+      "parent": 1,
+      "role": 78,
+      "name": "CANARY-TERM",
+      "text": "CANARY-TERM line"
+    }
+  ],
+  "relations": []
+}

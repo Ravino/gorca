@@ -1,0 +1,5 @@
+{"kind":"field","schema":"gorca.field.v1","scope":{"kind":"document","id":4},"revision":1,"epoch":0,"truncated":false,"params":{"field_version":"field.v1","requirement_table":"req.v1","weight_table":"wt.v1","theta_q16":32768,"lambda_milli":150,"max_hops":2,"max_nodes":50000,"include_geometry":true,"max_scalars":4096,"rrf_k":60,"rrf_weights_milli":[1000,500,250]},"channels":"speech+braille","availability":[1000,1000,0],"context":[1000,1000,1000]}
+{"kind":"node","i":0,"role":49,"depth":0,"redacted":true,"req":[0,0,0],"phi":0,"status":"redacted","class":"none","alt":null}
+{"kind":"node","i":1,"role":49,"depth":1,"redacted":true,"req":[0,0,0],"phi":0,"status":"redacted","class":"none","alt":null}
+{"kind":"edge","from":0,"to":1,"edge":"child","weight":0,"psi":0}
+{"kind":"edge","from":0,"to":1,"edge":"flow_next","weight":0,"psi":0}

@@ -1,0 +1,57 @@
+   Compiling gorca-model v0.5.1 (<repo>/crates/gorca-model)
+   Compiling ext-vte v0.5.1 (<repo>/extensions/ext-vte)
+   Compiling gorca-rt v0.5.1 (<repo>/crates/gorca-rt)
+   Compiling gorca-braille v0.5.1 (<repo>/crates/gorca-braille)
+   Compiling gorca-fuse v0.5.1 (<repo>/crates/gorca-fuse)
+   Compiling gorca-graph v0.5.1 (<repo>/crates/gorca-graph)
+   Compiling gorca-text v0.5.1 (<repo>/crates/gorca-text)
+   Compiling gorca-present-ir v0.5.1 (<repo>/crates/gorca-present-ir)
+   Compiling gorca-features v0.5.1 (<repo>/crates/gorca-features)
+   Compiling gorca-sem-atspi v0.5.1 (<repo>/crates/gorca-sem-atspi)
+   Compiling gorca-identity v0.5.1 (<repo>/crates/gorca-identity)
+   Compiling gorca-sem-accesskit v0.5.1 (<repo>/crates/gorca-sem-accesskit)
+   Compiling gorca-doc v0.5.1 (<repo>/crates/gorca-doc)
+   Compiling gorca-represent v0.5.1 (<repo>/crates/gorca-represent)
+   Compiling gorca-config v0.5.1 (<repo>/crates/gorca-config)
+   Compiling gorca-ingress v0.5.1 (<repo>/crates/gorca-ingress)
+   Compiling gorca-output-api v0.5.1 (<repo>/crates/gorca-output-api)
+   Compiling gorca-input-api v0.5.1 (<repo>/crates/gorca-input-api)
+   Compiling gorca-connector-api v0.5.1 (<repo>/crates/gorca-connector-api)
+   Compiling gorca-doc-source-api v0.5.1 (<repo>/crates/gorca-doc-source-api)
+   Compiling gorca-dbus v0.5.1 (<repo>/crates/gorca-dbus)
+   Compiling gorca-fact-api v0.5.1 (<repo>/crates/gorca-fact-api)
+   Compiling gorca-speech v0.5.1 (<repo>/crates/gorca-speech)
+   Compiling gorca-mirror v0.5.1 (<repo>/crates/gorca-mirror)
+   Compiling gorca-present v0.5.1 (<repo>/crates/gorca-present)
+   Compiling gorca-input-mutter v0.5.1 (<repo>/crates/gorca-input-mutter)
+   Compiling gorca-shell-helper v0.5.1 (<repo>/crates/gorca-shell-helper)
+   Compiling gorca-doc-source-atspi v0.5.1 (<repo>/crates/gorca-doc-source-atspi)
+   Compiling gorca-connector-atspi v0.5.1 (<repo>/crates/gorca-connector-atspi)
+   Compiling gorca-testkit v0.5.1 (<repo>/crates/gorca-testkit)
+   Compiling gorca-plugin-host v0.5.1 (<repo>/crates/gorca-plugin-host)
+   Compiling gorca-core v0.5.1 (<repo>/crates/gorca-core)
+   Compiling gorca-bench-b2 v0.5.1 (<repo>/crates/gorca-bench-b2)
+   Compiling gorca-input-xkb v0.5.1 (<repo>/crates/gorca-input-xkb)
+   Compiling gorca-connector-accesskit v0.5.1 (<repo>/crates/gorca-connector-accesskit)
+   Compiling gorca-speech-ssip v0.5.1 (<repo>/crates/gorca-speech-ssip)
+   Compiling gorca-speech-voicego v0.5.1 (<repo>/crates/gorca-speech-voicego)
+   Compiling gorca-braille-brlapi v0.5.1 (<repo>/crates/gorca-braille-brlapi)
+   Compiling gorca-bench-b1 v0.5.1 (<repo>/crates/gorca-bench-b1)
+   Compiling gorca-ext-host v0.5.1 (<repo>/crates/gorca-ext-host)
+   Compiling gorca-daemon v0.5.1 (<repo>/crates/gorca-daemon)
+    Finished `release` profile [optimized + debuginfo] target(s) in 1m 03s
+     Running tests/representation_gates.rs (target/release/deps/representation_gates-74b90068bb36aa7b)
+
+running 5 tests
+test feature_privacy_policy_excludes_before_keys_and_vectors_and_hides_text ... ok
+test r4_overlay_and_cold_field_build ... GATE_R4 {"cold_100k_median_ms":19.21,"cold_100k_p95_ms":20.005,"cold_10k_median_ms":1.855,"cold_10k_p95_ms":1.871,"edges_100k":199998,"edges_10k":19998,"estimated_bytes_100k":9399966,"estimated_bytes_10k":939966,"field_cache_budget_bytes":33554432,"heap_array_bytes_100k":6199974,"heap_array_bytes_10k":619974,"heap_bytes_per_edge_100k":31.0,"heap_bytes_per_edge_10k":31.0,"heap_bytes_per_node_100k":62.0,"heap_bytes_per_node_10k":62.0,"node_field_struct_bytes_100k":16,"node_field_struct_bytes_10k":16,"node_identity_struct_bytes_100k":4,"node_identity_struct_bytes_10k":4,"nodes_100k":100000,"nodes_10k":10000,"overlay_100k_median_ms":4.93,"overlay_100k_p99_ms":5.456,"overlay_10k_median_ms":0.572,"overlay_10k_p99_ms":0.611,"profile":"release","related_cache_budget_bytes":100663296}
+ok
+test r7_absolute_deadline_expiry_retry_and_bounded_queue ... GATE_R7 {"dead_worker_lookup":"Failed(Unavailable)","deadline_ms":40,"expired_reply":"Timeout","expired_reply_elapsed_ms":0.0,"heavy_deadline_ms":1,"heavy_reply":"Timeout","heavy_reply_elapsed_ms":2.0,"lookup_after_expiry":"Failed(Timeout)","profile":"release","queue_accepted":16,"queue_capacity":16,"queue_first_failure":"Unavailable","queue_rejected":4,"retry_after_expiry":"Pending","retry_queued":true}
+ok
+test r8_feature_store_cap_and_accounting ... GATE_R8_STORE {"bytes_after_inserts":3276,"clear_resets":true,"debug_has_canary":false,"default_store_budget_bytes":100663296,"drop_key_releases_bytes":true,"inserted_before_reject":3,"partial":true,"profile":"release","rejected_or_partial":13,"small_budget_bytes":4096}
+ok
+test r9_related_scan_query_cold_and_encode ... GATE_R9 {"cold_2k_p95_ms":63.188,"cold_2k_runs":12,"deterministic":true,"encode_text_p99_us":7.475,"profile":"release","ranking_indices":1999,"related_index_bytes":2592488,"related_index_entries":2001,"related_index_partial":false,"scan_100k_p99_ms":14.948,"scan_10k_p99_ms":1.687,"scan_dim":256,"warm_query_p99_ms":0.443,"warm_query_runs":100}
+ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.30s
+

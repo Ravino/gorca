@@ -1,0 +1,12 @@
+   Compiling gorca-testkit v0.5.1 (<repo>/crates/gorca-testkit)
+    Finished `release` profile [optimized + debuginfo] target(s) in 28.07s
+     Running tests/representation_core.rs (target/release/deps/representation_core-6118c9c40b61a326)
+
+running 2 tests
+test r10_private_session_chooser_filter_paging_jumpto_speech_braille_flag_off ... GATE_R10 {"braille_chooser_delivered":true,"braille_reconfigured":false,"braille_summary_delivered":true,"canaries_absent":true,"categories":["Uncovered","Partial","Covered"],"cold_reader_preview_commands":["info.coverage","browse.coverage_list","browse.coverage_alternative"],"filter_matched":"Formula garden","flag_off_counters_zero":true,"flag_off_preview_disabled":true,"jump_speech":"Formula garden","page_down_advanced":true,"settings_unchanged":true}
+ok
+test r5_chooser_command_latency ... GATE_R5 {"alternative_speech_sample":"nearest child alternative: Garden item 01, label","braille_ready":false,"cold_chooser_deadline_ms":0.262667,"cold_chooser_speech":"scope coverage image uncovered 1 of 1 Uncovered, 1 item","coverage_alternative":{"max_ms":0.075707,"n":30,"p50_ms":0.030329000000000002,"p95_ms":0.050269,"p99_ms":0.075707},"coverage_alternative_p99_ms":0.075707,"coverage_list_open":{"max_ms":0.13090700000000002,"n":50,"p50_ms":0.02291,"p95_ms":0.057031000000000005,"p99_ms":0.13090700000000002},"coverage_list_open_p99_ms":0.13090700000000002,"first_open_speech":"scope coverage image uncovered 1 of 1 Uncovered, 1 item","info_coverage":{"max_ms":0.038377999999999995,"n":50,"p50_ms":0.025973,"p95_ms":0.037017999999999995,"p99_ms":0.038377999999999995},"info_coverage_p99_ms":0.038377999999999995,"sleep_note":"latency is measured from key send to RecordingSpeech::submit timestamp; polling detects the event"}
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+

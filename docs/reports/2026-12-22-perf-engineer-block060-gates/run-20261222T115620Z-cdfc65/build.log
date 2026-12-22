@@ -1,0 +1,3 @@
+   Compiling gorca-testkit v0.5.1 (<repo>/crates/gorca-testkit)
+    Finished `release` profile [optimized + debuginfo] target(s) in 29.06s
+  Executable tests/representation_perf.rs (target/release/deps/representation_perf-c5ad0bf3cb73901b)

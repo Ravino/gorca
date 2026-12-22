@@ -1,0 +1,9 @@
+
+running 1 test
+test r8_related_full_cap ... PERF_R8_RELATED_FULL {"default_max_nodes":50000,"fixture_build_ms":28.392844,"full_build_ms":1562.579299,"full_cached_ready":true,"full_complete_accepted":true,"full_corpus_blocks":60000,"full_counters":{"related_builds":1,"related_failures":0,"vector_bytes":54799224,"vector_entries":50000},"full_counters_extra_has_canary":false,"full_hwm_delta_mib":84.32,"full_index":{"accounted_bytes":64802008,"accounted_within_96mib":true,"debug_has_canary":false,"partial":true,"store_bytes":54799224,"store_within_96mib":true,"vector_entries":50000},"full_rss_delta_mib":84.32,"hwm_after_fixture_mib":40.36,"hwm_after_full_mib":124.68,"privacy":{"canary_absent_from_debug_and_counters":true,"fd_after":10,"fd_before":10,"new_fds":[],"xdg_after_entries":0,"xdg_before_entries":0},"profile":"release","rss_after_fixture_mib":40.36,"rss_after_full_clear_mib":74.67,"rss_after_full_mib":124.67,"session_key_debug":"SessionKey(..)"}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 1.65s
+
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.08s
+     Running tests/representation_perf.rs (target/release/deps/representation_perf-c5ad0bf3cb73901b)

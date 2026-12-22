@@ -1,0 +1,9 @@
+
+running 1 test
+test r6_chooser_command_latency ... PERF_R6_CHOOSER {"alternative_samples":20,"chooser_open_samples":40,"cold_chooser_deadline_ms":0.49624999999999997,"cold_chooser_speech":"scope coverage image uncovered 1 of 1 Uncovered, 1 item","coverage_alternative_p99_ms":0.036560999999999996,"coverage_alternative_summary":{"max_ms":0.036560999999999996,"mean_ms":0.027595749999999995,"min_ms":0.022919,"n":20,"p50_ms":0.02632,"p95_ms":0.035410000000000004,"p99_ms":0.036560999999999996},"coverage_list_open_p99_ms":0.08073599999999999,"coverage_list_open_summary":{"max_ms":0.08073599999999999,"mean_ms":0.025405200000000006,"min_ms":0.008422,"n":40,"p50_ms":0.024646,"p95_ms":0.034811,"p99_ms":0.08073599999999999},"info_coverage_p99_ms":0.126634,"info_coverage_summary":{"max_ms":0.126634,"mean_ms":0.04552962499999999,"min_ms":0.008713,"n":40,"p50_ms":0.027687,"p95_ms":0.111784,"p99_ms":0.126634},"info_samples":40,"profile":"release"}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.18s
+
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.08s
+     Running tests/representation_perf.rs (target/release/deps/representation_perf-c5ad0bf3cb73901b)

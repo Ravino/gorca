@@ -169,8 +169,13 @@ tests. The final S-17 run did not commit its key.
 | [2026-12-21-reviewer-block050.md](2026-12-21-reviewer-block050.md) | Reviewer: Block 0.5.0 M19 AccessKit connector and Telegram Web fixes (5 must-fix; re-check all fixed, S-8/S-9 residuals) |
 | [2026-12-21-test-engineer-block050-results/](2026-12-21-test-engineer-block050-results/) | Raw data and logs for the Block 0.5.0 M19 gates and private-session N2 runs (final and earlier runs retained; M19-10 A/B samples). |
 | [2026-12-21-web-engineer-telegram-web-rnd.md](2026-12-21-web-engineer-telegram-web-rnd.md) | Telegram Web A plugin R&D: sanitized DOM/ARIA/AT-SPI findings and fix plan |
+| [2026-12-22-architect-block060.md](2026-12-22-architect-block060.md) | Block 0.6.0 design notes: math and immersive representation preview |
+| [2026-12-22-math-researcher-dissertation-060.md](2026-12-22-math-researcher-dissertation-060.md) | Dissertation analysis for Block 0.6: typed weighted-graph accessibility model, corrected coverage, evaluation |
 | [2026-12-22-perf-engineer-block050-m19-gates.md](2026-12-22-perf-engineer-block050-m19-gates.md) | Block 0.5.0 M19 AccessKit gate evidence on the final tree (M19-1..M19-12, M19-10 A/B and conditions) |
+| [2026-12-22-perf-engineer-block060-gates.md](2026-12-22-perf-engineer-block060-gates.md) | Block 0.6.0 performance evidence: R-6 PASS, R-8 PARTIAL (logical 96 MiB cap; measured RSS/VmHWM and retention; 50k node cap); raw runs in `2026-12-22-perf-engineer-block060-gates/` (earlier failing/loaded runs retained) |
 | [2026-12-22-reviewer-block051.md](2026-12-22-reviewer-block051.md) | Reviewer: Block 0.5.1 Telegram Web round-2 fixes (3 must-fix fixed and re-checked; href-less anchor limitation; no blockers) |
+| [2026-12-22-reviewer-block060.md](2026-12-22-reviewer-block060.md) | Reviewer: Block 0.6.0 representation preview (initial must-fix round and re-check: no code must-fix blockers; R-8/related-deadline/R-9/ru-P@5 conditions for acceptance) |
+| [2026-12-22-test-engineer-block060-results/](2026-12-22-test-engineer-block060-results/) | Raw data and logs for the Block 0.6.0 representation gates and N2 private-session runs (three runs retained; gates result PARTIAL with R-8 only) |
 | [addon-platform-architecture.md](addon-platform-architecture.md) | Add-on platform architecture: gap analysis and design |
 | [addon-platform-math.md](addon-platform-math.md) | Add-on platform math: composition, latency budgets, versioning, store |
 | [addon-platform-security.md](addon-platform-security.md) | Add-on platform: security and stability review |

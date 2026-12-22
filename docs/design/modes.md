@@ -399,3 +399,29 @@ ADR-0025's canonical ones and are extended to the new nodes/sources with the act
 Graph/vector seams are read-only core APIs, not commands: `StablePath`, `NodeFeatures`,
 `GraphSnapshot` (`MirrorRead::graph_snapshot`, `WebDoc::graph_snapshot`), `ReviewMsg::JumpTo` and
 `gorca debug graph-export --format jsonl`. No semantic or vector navigation exists in Phase 3.
+
+## 9. Experimental representation preview commands (ADR-0036; Block 0.6)
+
+Normative for Block 0.6.0; no new mode is added. Coverage and Related are ordinary
+`Mode::Chooser` sources (ADR-0034) and Enter emits the additive `ChooserEffect::JumpTo { target }`
+for the existing `ReviewMsg::JumpTo` path; `ItemKey::Opaque` gets tag `TAG_REPRESENT = 4`
+(existing tags unchanged).
+
+| Command | Contexts | Presses | Runtime gate | Status |
+|---|---|---|---|---|
+| `info.coverage` | Focus, Browse, Review | ×2 (second adds role classes and nearest covered alternative) | `Preview` | Implemented (0.6b) |
+| `browse.coverage_list` | Focus, Browse, Review | single | `Preview` | Implemented (0.6b) |
+| `browse.coverage_alternative` | Focus, Browse, Review | single | `Preview` | Implemented (0.6b) |
+| `browse.related` | Focus, Browse, Review | single | `Related` | Implemented (0.6c) |
+| `browse.gist` | Focus, Browse, Review | ×2 | `Summaries` | Planned (Later, stretch) |
+
+All five are unbound in the four presets (listed in the command list and learn mode). A
+user-bound non-gorca chord enters the gate's grab set and is grabbed only while the gate is open:
+`Preview = effective representation`, `Related = representation && related`,
+`Summaries = representation && related && summaries`; while closed the chord reaches the
+application. A user-bound gorca chord is answered with "preview disabled" and does no work.
+Outputs are explicit command results through the existing PresIr/renderer (append-only
+`Reason::Preview`), never automatic announcements; no `report.*` key is added. The preview never
+changes speech or braille settings or reformats channels. Settings are `[experimental]`
+(schema 10, Base privacy, restart, safe mode forced off); details and limitations are in
+[`docs/user-guide/representation.md`](../user-guide/representation.md).

@@ -1,0 +1,47 @@
+{
+  "artifacts": [
+    "gate-r10.json",
+    "gate-r5.json",
+    "r10-transcript.json"
+  ],
+  "command": "tools/private-session.sh --no-display --quiet -- cargo test -p gorca-testkit --test representation_core --release -- --ignored --nocapture --test-threads=1",
+  "evidence_dir": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/representation-n2/evidence",
+  "exit_code": 0,
+  "generated_utc": "2026-12-22T10:59:01Z",
+  "host": {
+    "cpu_governor": "powersave",
+    "cpus": 16,
+    "loadavg": [
+      3.938,
+      3.915,
+      2.963
+    ],
+    "machine": "x86_64",
+    "mem_available_kb": 22946040,
+    "release": "7.3.4+deb13-amd64",
+    "sysname": "Linux"
+  },
+  "kind": "gorca-representation-result",
+  "log": "<repo>/docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T105246Z-3JL8Wl/representation-n2/representation-n2.log",
+  "private_session": true,
+  "profile": "release",
+  "schema": 1,
+  "skip_reasons": [],
+  "status": "PASS",
+  "suite": "representation_core",
+  "summary": {
+    "binaries": 1,
+    "failed": 0,
+    "ignored": 0,
+    "passed": 2,
+    "result": "ok"
+  },
+  "tests": {
+    "r10_private_session_chooser_filter_paging_jumpto_speech_braille_flag_off": {
+      "status": "PASS"
+    },
+    "r5_chooser_command_latency": {
+      "status": "PASS"
+    }
+  }
+}
