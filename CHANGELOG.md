@@ -3,14 +3,117 @@
 All notable changes to gorca are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The workspace
-version in `Cargo.toml` is `0.5.1`; release bundles take their version from the release tag
+version in `Cargo.toml` is `0.6.0`; release bundles take their version from the release tag
 (see `docs/release/process.md`). The first public release is `0.1.0` (the first closed alpha:
 Phase 2 close-out, M11 hardening, the packaging slice and the public release preparation); the
-current release is `0.5.1`.
+current release is `0.6.0`.
 The entries below summarise the work since the project started on 2026-10-12. The detailed record
 is `docs/decisions.md`.
 
 ## [Unreleased]
+
+## [0.6.0] - 2026-12-22
+
+### Changes in 0.6.0
+
+Research preview of math and immersive representation (Block 5, ADR-0036 Accepted r1.2), off by
+default, opt-in and restart-scoped with no default key bindings. Nothing changes normal speech,
+braille, focus, browse or review output.
+
+Added
+
+- `gorca-represent` (pure fixed-point presentation field): fixed-denominator coverage `phi`,
+  per-mille/Frac16 exact integer math, statuses (`Covered`/`Partial`/`Uncovered`/`Unknown`/
+  `Redacted`/`ExcludedStructural`), versioned heuristic `req.v1`/`wt.v1`/`field.v1` tables,
+  exact channel-optimisation diagnostics (A1/A2) kept diagnostic-only, nearest covered
+  alternative precompute (ADR-0036 r1.1: `Partial` nodes only; `Uncovered` answers "no covered
+  alternative" and a scored structural fallback is deferred to 0.6.x), `D(A)` evaluation helper
+  and deterministic text-free `gorca.field.v1` JSONL. Python reference and golden vectors in
+  `tools/research/representation/`; property, golden and frozen printed-Eq.-(4) negative tests.
+- `gorca-vector` (`ExactF32`) and `gorca-features`: keyed HMAC-SHA-256 over existing `sha2`
+  as the Q-3 fallback (`blake3` is not in the lock/cache), 32-byte per-process session key
+  zeroised on drop, eligibility checked before any normalisation/key/hash, `HashNgramV1` text
+  (D=256) and structure (D=64) encoders, RAM-only `FeatureStore` with 96 MiB logical cap, LRU
+  eviction, postings and diagnostics counters. No files, sockets, models, network or logs of
+  keys/vectors/text; secret lines, sensitive apps, private windows, terminal content and
+  unfetched or redacted nodes excluded.
+- Schema 10 `[experimental]` (`representation`, `related`, `summaries`, `map_surface`): all
+  default `false`, Base privacy keys with `Apply::Restart`, safe mode forces all effective values
+  off, `gorca config check` diagnostics for dependent keys, stamp-only 9→10 migration preserving
+  comments/unknown keys/values; generated default config and `docs/config-reference.md` updated.
+- Preview commands (no default bindings, discoverable in the command list/learn mode):
+  `info.coverage` (second press adds role-class counts and the nearest covered alternative for
+  `Partial` nodes), `browse.coverage_list` ("Scope coverage" chooser), `browse.coverage_alternative`
+  (jump + normal destination speech) and `browse.related` ("Related here" chooser, requires
+  `representation` and `related`); `browse.gist` reports "not available yet". Coverage and
+  Related are chooser sources with additive `ChooserEffect::JumpTo` and `TAG_REPRESENT`; preview
+  output uses the existing PresIr/speech/braille pipeline and append-only `Reason::Preview`, with
+  English/Russian catalog entries and `repr_*` diagnostics counters.
+- `gorca debug field-export --fixture PATH` writes deterministic, text-free `gorca.field.v1`
+  JSONL (fixture-only in 0.6.0; without `--fixture` it fails closed).
+- Evidence reports: `docs/reports/2026-12-22-{architect-block060.md,
+  math-researcher-dissertation-060.md, reviewer-block060.md, perf-engineer-block060-gates.md,
+  test-engineer-block060-results/, perf-engineer-block060-gates/}` (all runs kept, including
+  earlier loaded/failing runs).
+
+Changed
+
+- Core representation worker/cache: absolute per-request deadlines, Reader-side expiry at
+  deadline +5 ms for stuck `Building`/query states with boundary answers and retry, supervised
+  worker restart after panic/stall plus outer supervisor, blocking-background fallback, bounded
+  request queue (latest-wins), 32 MiB field cache LRU; app-actor/fetch privacy latch updates open
+  documents, bumps the representation epoch, clears caches and closes an open preview chooser;
+  `RelatedKey` includes availability/context.
+- Review graph snapshot gained an id-parallel builder; web/mirror/x5 privacy notifications feed
+  the representation epoch; `xtask deps` adds the neutral pure-crate rules (55 workspace crates,
+  337 packages). No connector types in the pure crates.
+- ADR-0036 marked Accepted (r1.2) with as-built notes and accepted conditions; docs updated:
+  `docs/user-guide/representation.md`, `docs/adr/0036-math-representation-preview.md`,
+  `docs/plan/checklists/representation.md`, `docs/config-reference.md` (schema 10),
+  `docs/design/modes.md`, `docs/status.md`, `docs/plan/phase-3.md`, `docs/decisions.md`.
+
+Evidence (2026-12-22, shared host, powersave governor): gates R-1..R-5, R-6, R-7, R-9, R-10 and
+config/xtask PASS; R-8 PARTIAL. Field overlay 10k/100k p99 0.656/6.057 ms; cold 10k/100k p95
+1.952/19.940 ms; warm `info.coverage` 0.127 ms, `browse.coverage_alternative` 0.037 ms,
+`browse.coverage_list` 0.081 ms p99; cold chooser page 0.496 ms; related scan 10k/100k
+0.818/6.070 ms p99, warm query 0.432 ms p99, cold 2k p95 65.7 ms, encode p99 7.55 us;
+key->speech delta p99 +0.0257 ms (target <= 0.2 ms, ceiling <= 0.5 ms); R-10 private-session
+chooser/filter/paging/JumpTo/speech/braille PASS. Related quality on the 60-query ru+en corpus:
+hashed MRR@10 0.9477, P@5 0.6267 vs lexical 0.8684/0.5533; English P@5 0.6800, Russian P@5
+0.5733 (per-language regression floors en 0.60 / ru 0.55 accepted).
+
+Known limitations in this release:
+
+- R-8 is PARTIAL: the 96 MiB cap is logical `FeatureStore` accounting (enforced at
+  100,662,744 B <= 100,663,296 B deterministically; LRU soak and flag-off zero PASS), not
+  process RSS. Measured RSS/VmHWM at the logical cap is ~124.3–124.5 MiB (+~28.5 MiB allocator/
+  `Arc`/posting-map overhead) and glibc retains ~124.5 MiB after drop (soak end ~130.7 MiB,
+  bounded growth); the 50 000-node graph snapshot cap means a live related index holds at most
+  50 000 entries (54.8 MB store / 64.8 MB accounted), with full-cap behaviour verified directly
+  on the store.
+- Related build deadline scope limit: the production related build deadline is 800 ms; cold 2k
+  meets the target (p95 65.7 ms), but 30k builds measured 935–944 ms and 50k 1,556 ms with the
+  deadline extended to 120 s, so oversized live scopes fail closed ("related unavailable").
+- R-9 load sensitivity: the 100k exact scan measured 6.07 ms p99 at shared-host loadavg
+  ~1.4–2.8 (PASS <= 10 ms), while an earlier loaded gates run measured 14.948 ms p99 (FAIL);
+  both runs are kept and the budget is not guaranteed on an arbitrary loaded desktop.
+- Russian related P@5 is 0.5733: under the accepted 0.55 per-language regression floor but
+  below the 0.60 target (English 0.6800), accepted as a risk for the preview. Requirement/weight
+  tables are heuristic and uncalibrated; related vectors are lexical hashed n-grams; candidates
+  are exact blocks with no section grouping or ANN; 4096-scalar text truncation.
+- Nearest covered alternative is `Partial`-only (ADR-0036 r1.1); `Uncovered` nodes answer "no
+  covered alternative". `gorca debug field-export` is fixture-only; `browse.gist`/`summaries`
+  and `map_surface` are reserved; live field-export scope, ONNX/sidecar, SOM, HNSW, persistence
+  and the blind-user study/default-on are deferred; the preview stays off by default.
+- Evidence scope: R-7 covers in-process deadlines/stuck-state expiry/dropped replies/supervised
+  and outer worker restart, while process-level SIGSTOP/10x-slow/kill and missed-focus/alert
+  measurement are recorded not externally measured; R-10 N2 uses the real Core with an
+  in-process AccessKit fixture (real GTK daemon + key injection remains a manual check).
+- Residual non-blocking hardening noted by review: session-key `/dev/urandom` deterministic
+  fallback if the OS read fails; `try_send` privacy revocation delivery under a full background
+  lane; exact-limit snapshot truncation wording.
+
+The 0.5.1 and older releases, tags and assets are unchanged.
 
 ## [0.5.1] - 2026-12-22
 
@@ -1175,6 +1278,7 @@ Phase 2 (daily-driver reader)
   loop on a vanished session bus).
 
 [Unreleased]: https://github.com/Ravino/gorca/commits/main
+[0.6.0]: https://github.com/Ravino/gorca/releases/tag/v0.6.0
 [0.5.1]: https://github.com/Ravino/gorca/releases/tag/v0.5.1
 [0.5.0]: https://github.com/Ravino/gorca/releases/tag/v0.5.0
 [0.4.2]: https://github.com/Ravino/gorca/releases/tag/v0.4.2
