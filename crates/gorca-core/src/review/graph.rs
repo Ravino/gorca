@@ -7,8 +7,11 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use gorca_graph::{EdgeKind, GraphKeys, GraphLimits, GraphScope, GraphSnapshot};
+use gorca_mirror::MirrorRead;
+use gorca_model::NodeKey;
 
 use super::Reader;
+use super::cursor::ReviewNode;
 use super::desktop::surfaces;
 use crate::directory::MirrorDirectory;
 
@@ -20,7 +23,48 @@ pub(crate) fn desktop_snapshot(
     keys: GraphKeys,
     epoch: gorca_model::Epoch,
 ) -> GraphSnapshot {
-    let list = surfaces(dir);
+    desktop_snapshot_with_ids(dir, limits, keys, epoch).0
+}
+
+/// [`desktop_snapshot`] plus the native node aligned with each snapshot node.
+pub(crate) fn desktop_snapshot_with_ids(
+    dir: &MirrorDirectory,
+    limits: GraphLimits,
+    keys: GraphKeys,
+    epoch: gorca_model::Epoch,
+) -> (GraphSnapshot, Arc<[ReviewNode]>) {
+    let parts = desktop_parts(dir);
+    let (snapshot, refs) = desktop_snapshot_from_parts(&parts, limits, keys, epoch);
+    (
+        snapshot,
+        refs.into_iter()
+            .map(|(_, node)| node)
+            .collect::<Vec<_>>()
+            .into(),
+    )
+}
+
+/// Current surfaces with their mirror handles in deterministic desktop order (bounded by
+/// [`surfaces`]).
+pub(crate) fn desktop_parts(dir: &MirrorDirectory) -> Vec<(NodeKey, gorca_mirror::MirrorHandle)> {
+    let mut out = Vec::new();
+    for surface in surfaces(dir) {
+        if let Some(handle) = dir.handle(surface.app) {
+            out.push((surface, handle));
+        }
+    }
+    out
+}
+
+/// Join the supplied surface handles into a Desktop snapshot. Returns per-node `(surface root,
+/// ReviewNode::Node(node))` aligned with `snapshot.nodes`.
+pub(crate) fn desktop_snapshot_from_parts(
+    parts: &[(gorca_model::NodeKey, gorca_mirror::MirrorHandle)],
+    limits: GraphLimits,
+    keys: GraphKeys,
+    epoch: gorca_model::Epoch,
+) -> (GraphSnapshot, Vec<(gorca_model::NodeKey, ReviewNode)>) {
+    let mut node_refs: Vec<(gorca_model::NodeKey, ReviewNode)> = Vec::new();
     let mut nodes: Vec<gorca_graph::NodeFeatures> = Vec::new();
     let mut edges: Vec<(u32, u32, EdgeKind)> = Vec::new();
     let mut truncated = false;
@@ -28,18 +72,16 @@ pub(crate) fn desktop_snapshot(
     let mut prev_last: Option<u32> = None;
     let max_nodes = limits.max_nodes;
     let mut remaining = max_nodes;
-    let mut idx = 0usize;
-    while idx < list.len() {
-        let surface = list[idx];
+    for (surface, handle) in parts {
+        let surface = *surface;
+        if !matches!(handle.get(surface), gorca_model::Lookup::Hit(_)) {
+            continue;
+        }
         if remaining == 0 {
             truncated = true;
             break;
         }
-        let Some(handle) = dir.handle(surface.app) else {
-            idx += 1;
-            continue;
-        };
-        let sub = handle.graph_snapshot_with(
+        let (sub, sub_ids) = handle.graph_snapshot_with_ids(
             surface,
             GraphLimits {
                 max_nodes: remaining,
@@ -50,13 +92,17 @@ pub(crate) fn desktop_snapshot(
             epoch,
         );
         if sub.node_count() == 0 {
-            idx += 1;
             continue;
         }
         let base = u32::try_from(nodes.len()).unwrap_or(u32::MAX - 1);
         revision = revision.max(sub.revision);
-        for &n in sub.nodes.iter() {
+        for (i, &n) in sub.nodes.iter().enumerate() {
             nodes.push(n);
+            if let Some(&id) = sub_ids.get(i) {
+                node_refs.push((surface, ReviewNode::Node(id)));
+            } else {
+                node_refs.push((surface, ReviewNode::Desktop));
+            }
         }
         let first = base;
         if let Some(prev) = prev_last {
@@ -71,31 +117,25 @@ pub(crate) fn desktop_snapshot(
         prev_last = Some(base + u32::try_from(sub.node_count() - 1).unwrap_or(0));
         if sub.truncated {
             truncated = true;
-            idx += 1;
-            if idx < list.len() {
-                truncated = true;
-            }
             break;
         }
         remaining = remaining.saturating_sub(sub.node_count());
-        idx += 1;
-        if remaining == 0 && idx < list.len() {
-            truncated = true;
-            break;
-        }
     }
     let (edge_offsets, edge_targets, edge_kinds) = csr(&nodes, edges);
-    GraphSnapshot {
-        scope: GraphScope::Desktop,
-        built_at: Instant::now(),
-        epoch,
-        revision,
-        nodes: Arc::from(nodes),
-        edge_offsets: Arc::from(edge_offsets),
-        edge_targets: Arc::from(edge_targets),
-        edge_kinds: Arc::from(edge_kinds),
-        truncated,
-    }
+    (
+        GraphSnapshot {
+            scope: GraphScope::Desktop,
+            built_at: Instant::now(),
+            epoch,
+            revision,
+            nodes: Arc::from(nodes),
+            edge_offsets: Arc::from(edge_offsets),
+            edge_targets: Arc::from(edge_targets),
+            edge_kinds: Arc::from(edge_kinds),
+            truncated,
+        },
+        node_refs,
+    )
 }
 
 fn csr(
@@ -366,6 +406,17 @@ mod tests {
         assert_eq!(t1.node_count(), 3);
         assert!(t1.truncated);
         assert!(t1.same_content(&t2));
+        // An exact-limit snapshot that consumed every live surface is complete, not truncated.
+        let exact = reader.graph_snapshot_with_keys(
+            GraphScope::Desktop,
+            GraphLimits {
+                max_nodes: 4,
+                include_geometry: false,
+            },
+            keys,
+        );
+        assert_eq!(exact.node_count(), 4);
+        assert!(!exact.truncated);
         // Empty unknown surface/document are empty but tagged.
         let empty = reader.graph_snapshot_with_keys(
             GraphScope::Surface(key(99)),

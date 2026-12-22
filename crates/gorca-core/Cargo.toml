@@ -15,6 +15,9 @@ gorca-rt = { workspace = true }
 gorca-ingress = { workspace = true }
 gorca-mirror = { workspace = true }
 gorca-graph = { workspace = true }
+gorca-represent = { workspace = true }
+gorca-vector = { workspace = true }
+gorca-features = { workspace = true }
 gorca-fuse = { workspace = true }
 gorca-fact-api = { workspace = true }
 gorca-present = { workspace = true }

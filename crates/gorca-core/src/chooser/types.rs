@@ -187,6 +187,8 @@ pub const TAG_COMMAND: u64 = 0;
 pub const TAG_SPEECH_HISTORY: u64 = 1;
 pub const TAG_FIND_HISTORY: u64 = 2;
 pub const TAG_NOTIFICATION: u64 = 3;
+/// Scope-coverage chooser: the opaque id is the node index in the immutable scope field.
+pub const TAG_REPRESENT: u64 = 4;
 
 /// Data effects an extension or native source returns after a validated action (ADR-0034 section
 /// 2.3, section 2.9). The Reader executes them; no source code runs on the Reader.
@@ -201,6 +203,9 @@ pub enum ChooserEffect {
     CopyText(Arc<str>),
     /// Say plain text.
     Speak(Arc<str>),
+    /// Jump the review cursor to a validated graph/coverage target (ADR-0036 §4.1). The Reader
+    /// revalidates the target and speaks the destination through normal review presentation.
+    JumpTo { target: crate::review::JumpTarget },
 }
 
 /// Encode a source tag and a small id into an opaque key.

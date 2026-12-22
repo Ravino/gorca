@@ -1125,6 +1125,13 @@ mod tests {
                     // M21: surface stepping ships unbound in every preset (command list).
                     "review.next_surface",
                     "review.prev_surface",
+                    // ADR-0036 §4.1: experimental preview commands ship unbound in every preset
+                    // so a user who never enables preview sees no new grabs or swallowed keys.
+                    "info.coverage",
+                    "browse.coverage_list",
+                    "browse.coverage_alternative",
+                    "browse.related",
+                    "browse.gist",
                 ];
                 if by_design.contains(&cmd.name()) || mouse_unbound.contains(&cmd.name()) {
                     continue;
@@ -1464,6 +1471,16 @@ mod tests {
                 Some(RuntimeGate::VirtualCopy) => {
                     assert_eq!(c.name(), "browse.copy");
                     assert!(c.is_implemented());
+                }
+                Some(RuntimeGate::Preview) => {
+                    assert!(
+                        c.name().starts_with("info.coverage")
+                            || c.name().starts_with("browse.coverage")
+                    );
+                    assert!(c.is_implemented());
+                }
+                Some(RuntimeGate::Related | RuntimeGate::Summaries) => {
+                    assert!(matches!(c.name(), "browse.related" | "browse.gist"));
                 }
                 None => {}
             }

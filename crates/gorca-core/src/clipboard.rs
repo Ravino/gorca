@@ -533,7 +533,22 @@ impl Reader {
         } else {
             0
         };
-        self.keys.open_gates = pointer | virtual_copy;
+        let preview = if self.representation.is_enabled() {
+            crate::commands::RuntimeGate::Preview.bit()
+        } else {
+            0
+        };
+        let related = if self.representation.related_enabled() {
+            crate::commands::RuntimeGate::Related.bit()
+        } else {
+            0
+        };
+        let summaries = if self.representation.summaries_enabled() {
+            crate::commands::RuntimeGate::Summaries.bit()
+        } else {
+            0
+        };
+        self.keys.open_gates = pointer | virtual_copy | preview | related | summaries;
     }
 
     /// A clipboard answer arrived from the runtime (`BackgroundMsg::Clipboard`).

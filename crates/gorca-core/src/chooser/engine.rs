@@ -272,6 +272,50 @@ impl Chooser {
         self.pending.as_ref().map(|p| (p.generation, p.req))
     }
 
+    /// A cold source refreshed its categories (for example a pending presentation field became
+    /// ready). Re-sync categories by stable CatId, drop the pending page for the old layout and
+    /// request the current category's first page again. The caller invokes this on the Reader
+    /// loop after a worker reply; the source may now answer synchronously or reply asynchronously
+    /// through the installed listener.
+    pub fn retry_pending(&mut self) -> Vec<ChooserEvent> {
+        if self.phase == ChooserPhase::Closed {
+            return Vec::new();
+        }
+        let old_id = self.categories.get(self.cat).map(|c| c.id);
+        let old: Vec<CatId> = self.categories.iter().map(|c| c.id).collect();
+        let refreshed = self.source.categories();
+        let same = refreshed.len() == old.len()
+            && refreshed.iter().zip(old.iter()).all(|(c, id)| c.id == *id);
+        let had_pending = self.pending.is_some();
+        if !had_pending && same && self.phase == ChooserPhase::Ready {
+            return Vec::new();
+        }
+        self.categories = refreshed;
+        if self.categories.is_empty() {
+            self.phase = ChooserPhase::Closed;
+            self.pending = None;
+            return vec![ChooserEvent::NoMatches];
+        }
+        let mapped = old_id.and_then(|id| self.categories.iter().position(|c| c.id == id));
+        let start = mapped.unwrap_or(self.cat.min(self.categories.len() - 1));
+        let Some(cat) = self.next_nonempty(start, 1, true) else {
+            self.phase = ChooserPhase::Closed;
+            self.pending = None;
+            return vec![ChooserEvent::NoMatches];
+        };
+        self.cat = cat;
+        self.cursor = 0;
+        self.pages.clear();
+        self.pending = None;
+        self.deferred_target = None;
+        self.pending_present = None;
+        self.generation = self.generation.wrapping_add(1);
+        self.total = self.source.count(self.cat, &self.folded);
+        self.phase = ChooserPhase::Opening;
+        let filtered = !self.folded.is_empty();
+        self.request_page(0, Some(ChooserPhase::Loading), true, false, filtered)
+    }
+
     /// Close the mode: no action is applied by the engine itself.
     pub fn close(&mut self) {
         self.phase = ChooserPhase::Closed;

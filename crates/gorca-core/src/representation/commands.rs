@@ -1,0 +1,797 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Preview commands and Reader-side field cache glue (ADR-0036 §4.1–4.2, §5.2–5.3).
+
+use std::sync::Arc;
+use std::time::Instant;
+
+use gorca_doc::web::DocRead;
+use gorca_graph::{GraphMeta, GraphScope};
+use gorca_i18n::{MsgId as M, t};
+use gorca_model::{DocId, Lookup};
+use gorca_present::{Arg, Content};
+use gorca_represent::tables::ReqClass;
+use gorca_represent::units::{Availability, Milli};
+use gorca_represent::{CoverageStatus, FieldSnapshot};
+
+use super::{CacheLookup, DEFAULT_CONTEXT, ReprReply, ScopeField, ScopeSource};
+use crate::browse::WebMode;
+use crate::browse::present::element_label;
+use crate::chooser::ChooserSource;
+use crate::chooser::sources::coverage::{CoverageSource, class_title, relation_title};
+use crate::chooser::sources::related::RelatedSource;
+use crate::mode::Mode;
+use crate::present::entry_of;
+use crate::present::node::is_secret;
+use crate::reader::{Reader, ReaderEffect, ReaderEffects};
+use crate::review::JumpReason;
+use crate::review::cursor::ReviewNode;
+use crate::review::desktop;
+use crate::speakable;
+
+/// Deterministic summary of one field used by `info.coverage` and tests.
+#[derive(Copy, Clone, Debug, Default, Eq, PartialEq)]
+pub struct CoverageReport {
+    /// Counted content nodes: Covered + Partial + Uncovered + Unknown (redacted and structural
+    /// nodes are excluded, ADR-0036 §3.4).
+    pub total: u32,
+    pub covered: u32,
+    pub partial: u32,
+    pub uncovered: u32,
+    pub unknown: u32,
+    pub excluded_structural: u32,
+    pub redacted: u32,
+    pub truncated: bool,
+}
+
+/// Report of the nearest covered alternative to a node.
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub struct CoverageAlternativeReport {
+    pub index: u32,
+    pub distance: u32,
+}
+
+impl CoverageReport {
+    #[must_use]
+    pub fn from_snapshot(field: &FieldSnapshot) -> Self {
+        let c = field.summary.counts_by_status;
+        Self {
+            total: c[0]
+                .saturating_add(c[1])
+                .saturating_add(c[2])
+                .saturating_add(c[5]),
+            covered: c[0],
+            partial: c[1],
+            uncovered: c[2],
+            excluded_structural: c[3],
+            redacted: c[4],
+            unknown: c[5],
+            truncated: field.truncated(),
+        }
+    }
+}
+
+#[must_use]
+pub fn coverage_alternative_report(
+    field: &FieldSnapshot,
+    index: u32,
+) -> Option<CoverageAlternativeReport> {
+    field.alternative(index).map(|a| CoverageAlternativeReport {
+        index: a.target,
+        distance: u32::from(a.hops),
+    })
+}
+
+/// Resolved live context of a preview command: the cheap source the worker may read, the
+/// document handle when the scope is a document, and the current review node when one exists.
+pub(crate) struct CoverageContext {
+    pub source: ScopeSource,
+    pub doc: Option<(DocId, DocRead)>,
+    pub current: Option<ReviewNode>,
+}
+
+impl Reader {
+    /// Availability vector for the field key: speech is active when on and not paused; braille
+    /// when enabled and its sink link is Ready; layout is never active in 0.6.0.
+    pub(crate) fn representation_availability(&self) -> Availability {
+        let speech = if self.cmd.speech_on && !self.cmd.paused {
+            Milli::ONE
+        } else {
+            Milli::ZERO
+        };
+        let braille = if self.braille_ready() {
+            Milli::ONE
+        } else {
+            Milli::ZERO
+        };
+        [speech, braille, Milli::ZERO]
+    }
+
+    /// Real application metadata for a document scope (X-5 latch, stable app id and toolkit),
+    /// mirroring `review/graph.rs` and including the directory's immediate sensitive latch.
+    fn document_graph_meta(&self, app: gorca_model::AppId) -> GraphMeta {
+        let mut meta = self
+            .dir
+            .handle(app)
+            .map(|h| h.graph_meta())
+            .unwrap_or_default();
+        if self.dir.app_sensitive(app) {
+            meta.app_sensitive = true;
+        }
+        meta
+    }
+
+    /// Resolve the scope selected by the current mode (ADR-0036 §4.1). `None` means no scope is
+    /// available and the command says "no coverage available".
+    pub(crate) fn coverage_context(&self) -> Option<CoverageContext> {
+        match self.mode {
+            Mode::Review { cursor, .. } => match cursor.nav {
+                ReviewNode::Doc { doc, node } => {
+                    let web = self.web.as_ref()?;
+                    let h = web.docs.get(doc)?;
+                    let meta = self.document_graph_meta(h.app);
+                    Some(CoverageContext {
+                        source: ScopeSource::Document(doc, h.read.clone(), meta),
+                        doc: Some((doc, h.read.clone())),
+                        current: Some(ReviewNode::Doc { doc, node }),
+                    })
+                }
+                ReviewNode::Node(k) => {
+                    let surface = desktop::surface_containing(&self.dir, k)?;
+                    let handle = self.dir.handle(surface.app)?;
+                    Some(CoverageContext {
+                        source: ScopeSource::Surface(surface, handle),
+                        doc: None,
+                        current: Some(ReviewNode::Node(k)),
+                    })
+                }
+                ReviewNode::Desktop => {
+                    let parts = crate::review::graph::desktop_parts(&self.dir);
+                    if parts.is_empty() {
+                        return None;
+                    }
+                    Some(CoverageContext {
+                        source: ScopeSource::Desktop(parts),
+                        doc: None,
+                        current: Some(ReviewNode::Desktop),
+                    })
+                }
+            },
+            Mode::Browse { .. } => {
+                let (doc, current) = match self.web_mode() {
+                    WebMode::Browse { doc, cur, .. } => (
+                        doc,
+                        Some(ReviewNode::Doc {
+                            doc,
+                            node: cur.node,
+                        }),
+                    ),
+                    WebMode::Focus { doc, node, .. } => (doc, Some(ReviewNode::Doc { doc, node })),
+                    WebMode::Loading { doc: Some(doc), .. } => (doc, None),
+                    WebMode::Loading { doc: None, .. } | WebMode::Inactive => return None,
+                };
+                let web = self.web.as_ref()?;
+                let h = web.docs.get(doc)?;
+                let meta = self.document_graph_meta(h.app);
+                Some(CoverageContext {
+                    source: ScopeSource::Document(doc, h.read.clone(), meta),
+                    doc: Some((doc, h.read.clone())),
+                    current,
+                })
+            }
+            Mode::Focus => {
+                let current = self.current_node();
+                if let Some(k) = current
+                    && let Some(surface) = desktop::surface_containing(&self.dir, k)
+                    && let Some(handle) = self.dir.handle(surface.app)
+                {
+                    return Some(CoverageContext {
+                        source: ScopeSource::Surface(surface, handle),
+                        doc: None,
+                        current: Some(ReviewNode::Node(k)),
+                    });
+                }
+                let parts = crate::review::graph::desktop_parts(&self.dir);
+                if parts.is_empty() {
+                    return None;
+                }
+                Some(CoverageContext {
+                    source: ScopeSource::Desktop(parts),
+                    doc: None,
+                    current: current.map(ReviewNode::Node),
+                })
+            }
+            Mode::PassThrough { .. }
+            | Mode::InputHelp { .. }
+            | Mode::Chooser { .. }
+            | Mode::Prompt { .. } => None,
+        }
+    }
+
+    /// Speak one preview boundary sentence (primary command outcome, exempt from report.*).
+    pub(crate) fn say_preview_boundary(&mut self, id: M, fx: &mut ReaderEffects) {
+        self.preview_word(id, fx);
+    }
+
+    fn preview_word(&mut self, id: M, fx: &mut ReaderEffects) {
+        let ir = Self::preview_ir([Content::word(id)]);
+        self.say_preview_ir(&ir, fx);
+    }
+
+    /// The Preview gate is open exactly when the effective representation flag is on.
+    pub(crate) fn preview_gate_open(&self) -> bool {
+        self.representation.is_enabled()
+    }
+
+    /// Why a preview command cannot run (for learn-mode notes): closed, or planned.
+    pub(crate) fn preview_gate_note(&self, gate: crate::commands::RuntimeGate) -> bool {
+        match gate {
+            crate::commands::RuntimeGate::Preview => self.representation.is_enabled(),
+            crate::commands::RuntimeGate::Related => self.representation.related_enabled(),
+            crate::commands::RuntimeGate::Summaries => self.representation.summaries_enabled(),
+            crate::commands::RuntimeGate::Pointer | crate::commands::RuntimeGate::VirtualCopy => {
+                true
+            }
+        }
+    }
+
+    /// `info.coverage` (ADR-0036 §4.1): compact orientation summary; ×2 adds role classes and
+    /// the current node's nearest covered alternative. Cold cache warms and returns at once.
+    pub(crate) fn cmd_info_coverage(&mut self, repeat: u8, fx: &mut ReaderEffects) {
+        if !self.preview_gate_open() {
+            self.preview_word(M::PreviewDisabled, fx);
+            return;
+        }
+        let Some(ctx) = self.coverage_context() else {
+            self.preview_word(M::CoverageNoScope, fx);
+            return;
+        };
+        let availability = self.representation_availability();
+        let context = DEFAULT_CONTEXT;
+        let epoch = self.representation.epoch();
+        let field = match self
+            .representation
+            .lookup(&ctx.source, epoch, &availability, &context)
+        {
+            CacheLookup::Ready(field) => field,
+            CacheLookup::Pending => {
+                self.preview_word(M::CoverageNotReady, fx);
+                return;
+            }
+            CacheLookup::Failed(_) => {
+                // Boundary first; the next explicit command retries the expired/failed state.
+                let _ = self.representation.lookup_or_request(
+                    ctx.source.clone(),
+                    epoch,
+                    &availability,
+                    &context,
+                );
+                self.preview_word(M::CoverageUnavailable, fx);
+                return;
+            }
+            CacheLookup::Disabled => {
+                self.preview_word(M::PreviewDisabled, fx);
+                return;
+            }
+            CacheLookup::Missing => {
+                match self.representation.lookup_or_request(
+                    ctx.source.clone(),
+                    epoch,
+                    &availability,
+                    &context,
+                ) {
+                    CacheLookup::Failed(_) => self.preview_word(M::CoverageUnavailable, fx),
+                    CacheLookup::Ready(_)
+                    | CacheLookup::Pending
+                    | CacheLookup::Missing
+                    | CacheLookup::Disabled => self.preview_word(M::CoverageNotReady, fx),
+                }
+                return;
+            }
+        };
+        if field.snapshot.node_count() == 0 {
+            self.preview_word(M::CoverageNoScope, fx);
+            return;
+        }
+        let contents = self.coverage_summary_contents(&field, &ctx, repeat >= 2);
+        let ir = Self::preview_ir(contents);
+        self.say_preview_ir(&ir, fx);
+    }
+
+    fn coverage_summary_contents(
+        &self,
+        field: &ScopeField,
+        ctx: &CoverageContext,
+        detailed: bool,
+    ) -> Vec<Content> {
+        let snapshot = &field.snapshot;
+        let summary = &snapshot.summary;
+        let scope = match ctx.source.scope() {
+            GraphScope::Document(_) => t(M::CoverageScopeDocument),
+            GraphScope::Surface(_) => t(M::CoverageScopeWindow),
+            GraphScope::Desktop => t(M::CoverageScopeDesktop),
+        };
+        let count = |status: CoverageStatus| -> i64 {
+            i64::from(
+                summary
+                    .counts_by_status
+                    .get(status.code() as usize)
+                    .copied()
+                    .unwrap_or(0),
+            )
+        };
+        let content_nodes = count(CoverageStatus::Covered)
+            .saturating_add(count(CoverageStatus::Partial))
+            .saturating_add(count(CoverageStatus::Uncovered))
+            .saturating_add(count(CoverageStatus::Unknown));
+        let mut out = vec![Content::msg(
+            M::CoverageSummary,
+            vec![
+                Arg::text("scope", scope),
+                Arg::num("nodes", content_nodes),
+                Arg::num("covered", count(CoverageStatus::Covered)),
+                Arg::num("partial", count(CoverageStatus::Partial)),
+                Arg::num("uncovered", count(CoverageStatus::Uncovered)),
+                Arg::num("unknown", count(CoverageStatus::Unknown)),
+            ],
+        )];
+        if snapshot.truncated() {
+            out.push(Content::word(M::CoverageTruncated));
+        }
+        if snapshot.channels_mask() == 0 {
+            out.push(Content::word(M::CoverageNoChannel));
+        }
+        if detailed {
+            for class in ReqClass::ALL {
+                let n = summary
+                    .counts_by_class
+                    .get(class.code() as usize)
+                    .copied()
+                    .unwrap_or(0);
+                if n == 0 {
+                    continue;
+                }
+                out.push(Content::msg(
+                    M::CoverageClassCount,
+                    vec![
+                        Arg::text("class", t(class_title(class))),
+                        Arg::num("n", i64::from(n)),
+                    ],
+                ));
+            }
+            let current = ctx.current.and_then(|node| {
+                let index = field.index_of(node)?;
+                let nf = snapshot.node(index)?;
+                let status = nf.status_enum()?;
+                Some((index, nf, status))
+            });
+            let alt = current.and_then(|(index, nf, status)| {
+                if status != CoverageStatus::Partial {
+                    return None;
+                }
+                let _ = index;
+                let alt = nf.alternative()?;
+                self.alternative_contents(ctx, field, alt.target, alt.kind)
+            });
+            match alt {
+                Some(content) => out.push(content),
+                None => out.push(Content::word(M::CoverageNoAlternative)),
+            }
+        }
+        out
+    }
+
+    fn live_target_label(
+        &self,
+        ctx: &CoverageContext,
+        field: &ScopeField,
+        index: u32,
+    ) -> Option<(String, String)> {
+        let target = field.target(index)?;
+        match target.node {
+            ReviewNode::Doc { doc, node } => {
+                let (source_doc, read) = ctx.doc.as_ref()?;
+                if *source_doc != doc {
+                    return None;
+                }
+                read.with(|d| {
+                    let view = d.node(node)?;
+                    if speakable::secret(d, node) || speakable::node_is_secret(&view) {
+                        return None;
+                    }
+                    let label = element_label(d, node);
+                    let label = if label.trim().is_empty() {
+                        t(M::WordObject).to_owned()
+                    } else {
+                        label.to_string()
+                    };
+                    let role = view
+                        .sem_ref()
+                        .and_then(|e| gorca_present::role_word_of(e, true))
+                        .map_or_else(|| t(M::WordObject), t)
+                        .to_owned();
+                    Some((label, role))
+                })
+            }
+            ReviewNode::Node(k) => {
+                let Lookup::Hit(v) = self.dir.view(k) else {
+                    return None;
+                };
+                let entry = entry_of(&v.snap);
+                if is_secret(&entry, &v.snap) {
+                    return None;
+                }
+                let role = crate::review::zone::role_word(&v.snap, false).to_owned();
+                let name = entry.name.as_deref().unwrap_or("").trim();
+                let label = if name.is_empty() {
+                    role.clone()
+                } else {
+                    name.to_owned()
+                };
+                Some((label, role))
+            }
+            ReviewNode::Desktop => None,
+        }
+    }
+
+    fn alternative_contents(
+        &self,
+        ctx: &CoverageContext,
+        field: &ScopeField,
+        target: u32,
+        kind: gorca_graph::EdgeKind,
+    ) -> Option<Content> {
+        let (label, role) = self.live_target_label(ctx, field, target)?;
+        Some(Content::msg(
+            M::CoverageAlternativeFound,
+            vec![
+                Arg::text("relation", t(relation_title(kind))),
+                Arg::text("label", &label),
+                Arg::text("role", &role),
+            ],
+        ))
+    }
+
+    fn alternative_for_current(
+        &self,
+        ctx: &CoverageContext,
+        field: &ScopeField,
+    ) -> Option<(u32, gorca_graph::EdgeKind)> {
+        let current = ctx.current?;
+        let index = field.index_of(current)?;
+        let nf = field.snapshot.node(index)?;
+        if nf.status_enum() != Some(CoverageStatus::Partial) {
+            return None;
+        }
+        let alt = nf.alternative()?;
+        self.live_target_label(ctx, field, alt.target)?;
+        Some((alt.target, alt.kind))
+    }
+
+    /// `browse.coverage_alternative` (ADR-0036 §4.1): jump to the precomputed nearest covered
+    /// alternative and speak it through the normal review presentation.
+    pub(crate) fn cmd_browse_coverage_alternative(&mut self, fx: &mut ReaderEffects) {
+        if !self.preview_gate_open() {
+            self.preview_word(M::PreviewDisabled, fx);
+            return;
+        }
+        let Some(ctx) = self.coverage_context() else {
+            self.preview_word(M::CoverageNoScope, fx);
+            return;
+        };
+        let availability = self.representation_availability();
+        let context = DEFAULT_CONTEXT;
+        let epoch = self.representation.epoch();
+        let field = match self
+            .representation
+            .lookup(&ctx.source, epoch, &availability, &context)
+        {
+            CacheLookup::Ready(field) => field,
+            CacheLookup::Pending => {
+                self.preview_word(M::CoverageNotReady, fx);
+                return;
+            }
+            CacheLookup::Failed(_) => {
+                let _ = self.representation.lookup_or_request(
+                    ctx.source.clone(),
+                    epoch,
+                    &availability,
+                    &context,
+                );
+                self.preview_word(M::CoverageUnavailable, fx);
+                return;
+            }
+            CacheLookup::Disabled => {
+                self.preview_word(M::PreviewDisabled, fx);
+                return;
+            }
+            CacheLookup::Missing => {
+                match self.representation.lookup_or_request(
+                    ctx.source.clone(),
+                    epoch,
+                    &availability,
+                    &context,
+                ) {
+                    CacheLookup::Failed(_) => self.preview_word(M::CoverageUnavailable, fx),
+                    CacheLookup::Ready(_)
+                    | CacheLookup::Pending
+                    | CacheLookup::Missing
+                    | CacheLookup::Disabled => self.preview_word(M::CoverageNotReady, fx),
+                }
+                return;
+            }
+        };
+        let Some((target, kind)) = self.alternative_for_current(&ctx, &field) else {
+            self.preview_word(M::CoverageNoAlternative, fx);
+            return;
+        };
+        let Some(target_ref) = field.target(target) else {
+            self.preview_word(M::CoverageNoAlternative, fx);
+            return;
+        };
+        let relation_content = self.alternative_contents(&ctx, &field, target, kind);
+        if self.review_jump_to(target_ref.jump_target(), JumpReason::Graph, fx) {
+            if let Some(content) = relation_content {
+                let ir = Self::preview_ir(vec![content]);
+                self.say_preview_ir(&ir, fx);
+            } else {
+                self.speak_jump_destination(target_ref.node, fx);
+            }
+        } else {
+            self.preview_word(M::CoverageUnavailable, fx);
+        }
+    }
+
+    /// `browse.coverage_list` (ADR-0036 §4.1): open the "Scope coverage" chooser; cold cache
+    /// opens pending and the worker reply retries the first page.
+    pub(crate) fn cmd_browse_coverage_list(&mut self, fx: &mut ReaderEffects) {
+        if !self.preview_gate_open() {
+            self.preview_word(M::PreviewDisabled, fx);
+            return;
+        }
+        let Some(ctx) = self.coverage_context() else {
+            self.preview_word(M::CoverageNoScope, fx);
+            return;
+        };
+        let availability = self.representation_availability();
+        let context = DEFAULT_CONTEXT;
+        let epoch = self.representation.epoch();
+        if let CacheLookup::Ready(field) =
+            self.representation
+                .peek(&ctx.source, epoch, &availability, &context)
+            && field.snapshot.node_count() == 0
+        {
+            self.preview_word(M::CoverageNoItems, fx);
+            return;
+        }
+        let source = CoverageSource::new(
+            self.representation.clone(),
+            ctx.source.clone(),
+            epoch,
+            availability,
+            context,
+            Arc::clone(&self.dir),
+            ctx.doc.clone(),
+            ctx.current,
+        );
+        if source.categories().is_empty() {
+            self.preview_word(M::CoverageNoItems, fx);
+            return;
+        }
+        self.open_coverage_chooser(Box::new(source), fx);
+    }
+
+    /// `browse.related` (ADR-0036 §4.1, §5.2): open the "Related here" chooser for the current
+    /// node/block. Cold builds/queries open pending and the worker reply retries the first page.
+    /// A partial index is disclosed before the list; no eligible/current vector says
+    /// "no related content"; a failed worker shows "related unavailable".
+    pub(crate) fn cmd_browse_related(&mut self, fx: &mut ReaderEffects) {
+        if !self.preview_gate_open() || !self.representation.related_enabled() {
+            self.preview_word(M::PreviewDisabled, fx);
+            return;
+        }
+        if !self.representation.related_available() {
+            self.preview_word(M::RelatedUnavailable, fx);
+            return;
+        }
+        let Some(ctx) = self.coverage_context() else {
+            self.preview_word(M::RelatedUnavailable, fx);
+            return;
+        };
+        let current = ctx.current;
+        if matches!(current, None | Some(ReviewNode::Desktop)) {
+            self.preview_word(M::RelatedNoContent, fx);
+            return;
+        }
+        let availability = self.representation_availability();
+        let context = DEFAULT_CONTEXT;
+        let epoch = self.representation.epoch();
+        match self
+            .representation
+            .related_lookup(&ctx.source, epoch, &availability, &context)
+        {
+            super::RelatedLookup::Ready(index) => {
+                let Some(current) = current else {
+                    self.preview_word(M::RelatedNoContent, fx);
+                    return;
+                };
+                let Some(node_index) = index.index_of(current) else {
+                    self.preview_word(M::RelatedNoContent, fx);
+                    return;
+                };
+                if !index.has_text(node_index) {
+                    self.preview_word(M::RelatedNoContent, fx);
+                    return;
+                }
+                if index.is_partial() {
+                    self.say_preview_boundary(M::RelatedIndexPartial, fx);
+                }
+            }
+            super::RelatedLookup::Failed(_) => {
+                let _ = self.representation.related_lookup_or_request(
+                    ctx.source.clone(),
+                    epoch,
+                    &availability,
+                    &context,
+                    current,
+                );
+                self.preview_word(M::RelatedUnavailable, fx);
+                return;
+            }
+            super::RelatedLookup::Disabled => {
+                self.preview_word(M::RelatedUnavailable, fx);
+                return;
+            }
+            super::RelatedLookup::Pending | super::RelatedLookup::Missing => {
+                match self.representation.related_lookup_or_request(
+                    ctx.source.clone(),
+                    epoch,
+                    &availability,
+                    &context,
+                    current,
+                ) {
+                    super::RelatedLookup::Pending | super::RelatedLookup::Ready(_) => {}
+                    super::RelatedLookup::Failed(_)
+                    | super::RelatedLookup::Disabled
+                    | super::RelatedLookup::Missing => {
+                        self.preview_word(M::RelatedUnavailable, fx);
+                        return;
+                    }
+                }
+            }
+        }
+        let source = RelatedSource::new(
+            self.representation.clone(),
+            ctx.source.clone(),
+            epoch,
+            availability,
+            context,
+            Arc::clone(&self.dir),
+            ctx.doc.clone(),
+            current,
+        );
+        self.open_related_chooser(Box::new(source), fx);
+    }
+
+    fn retry_chooser_page(&mut self, id: crate::mode::ChooserId, fx: &mut ReaderEffects) {
+        let events = self
+            .chooser
+            .as_mut()
+            .filter(|c| c.id() == id)
+            .map(crate::chooser::Chooser::retry_pending)
+            .unwrap_or_default();
+        if !events.is_empty() {
+            self.after_chooser_events(events, fx);
+        }
+    }
+
+    /// Apply a completed worker reply to the cache; if a preview chooser is waiting, retry its
+    /// pending page. Never speaks on its own except the explicit related partial disclosure or
+    /// failure boundary for an open related chooser.
+    pub(crate) fn on_repr_reply(&mut self, reply: &ReprReply, fx: &mut ReaderEffects) {
+        let accepted = self.representation.complete(reply);
+        if !accepted {
+            return;
+        }
+        let related_id = self
+            .related_chooser
+            .filter(|id| self.chooser.as_ref().is_some_and(|c| c.id() == *id));
+        if let Some(id) = related_id {
+            match reply {
+                ReprReply::RelatedBuilt { index, .. } if index.is_partial() => {
+                    self.say_preview_boundary(M::RelatedIndexPartial, fx);
+                }
+                ReprReply::RelatedBuildFailed { .. } | ReprReply::RelatedQueryFailed { .. } => {
+                    self.say_preview_boundary(M::RelatedUnavailable, fx);
+                    self.close_related_chooser(fx);
+                    return;
+                }
+                ReprReply::RelatedBuilt { .. } | ReprReply::RelatedQueried { .. } => {}
+                ReprReply::Built { .. } | ReprReply::Failed { .. } => return,
+            }
+            self.retry_chooser_page(id, fx);
+            self.arm_preview_deadline(fx);
+            return;
+        }
+        let Some(coverage_id) = self.coverage_chooser else {
+            return;
+        };
+        self.retry_chooser_page(coverage_id, fx);
+        self.arm_preview_deadline(fx);
+    }
+
+    /// Drop every cached field (privacy epoch bump, masking or config load).
+    pub(crate) fn clear_representation_cache(&mut self) {
+        let _ = self.representation.bump_epoch();
+    }
+
+    /// Arm the Reader timer for the earliest pending preview deadline (+5 ms), so a dead or
+    /// stalled worker resolves an open chooser with a boundary instead of hanging in Pending.
+    pub(crate) fn arm_preview_deadline(&mut self, fx: &mut ReaderEffects) {
+        if matches!(self.mode, Mode::Chooser { .. })
+            && let Some(deadline) = self.representation.next_deadline()
+        {
+            fx.push(ReaderEffect::ArmTimer(
+                deadline + crate::representation::READER_DEADLINE_GRACE,
+            ));
+        }
+    }
+
+    /// Reader timer hook for pending preview builds/queries (R-7): expire due states and either
+    /// close the open preview chooser with its failure boundary or retry a page that became ready.
+    pub(crate) fn preview_timer(&mut self, now: Instant, fx: &mut ReaderEffects) {
+        if !matches!(self.mode, Mode::Chooser { .. }) {
+            return;
+        }
+        let Some(id) = self.coverage_chooser.or(self.related_chooser) else {
+            return;
+        };
+        if self.chooser.as_ref().is_none_or(|c| c.id() != id) {
+            return;
+        }
+        let expired = self.representation.expire_deadlines(now);
+        if expired > 0 {
+            if self.related_chooser == Some(id) {
+                self.say_preview_boundary(M::RelatedUnavailable, fx);
+                self.close_related_chooser(fx);
+            } else {
+                self.say_preview_boundary(M::CoverageUnavailable, fx);
+                self.close_coverage_chooser(fx);
+            }
+            return;
+        }
+        self.retry_chooser_page(id, fx);
+        self.arm_preview_deadline(fx);
+    }
+
+    /// Privacy revocation (X-5 latch/X-10 window): drop every derived field/index and close an
+    /// open preview chooser whose source still points at the revoked scope.
+    pub(crate) fn on_privacy_revoked(&mut self, fx: &mut ReaderEffects) {
+        self.clear_representation_cache();
+        let open_preview = self
+            .coverage_chooser
+            .or(self.related_chooser)
+            .filter(|id| matches!(self.mode, Mode::Chooser { id: current, .. } if current == *id));
+        if open_preview.is_some() {
+            self.coverage_chooser = None;
+            self.related_chooser = None;
+            self.on_mode(crate::mode::ModeMsg::ChooserClose, fx);
+        }
+    }
+
+    /// Drop the cached field of one document (document close) or every surface of an app.
+    pub(crate) fn drop_representation_document(&mut self, doc: DocId) {
+        self.representation.drop_scope(GraphScope::Document(doc));
+        // A desktop join may include surfaces of the same browser; drop it conservatively.
+        self.representation.drop_scope(GraphScope::Desktop);
+    }
+
+    pub(crate) fn drop_representation_app(&mut self, app: gorca_model::AppId) {
+        self.representation.drop_app(app);
+        self.representation.drop_scope(GraphScope::Desktop);
+    }
+
+    pub(crate) fn drop_representation_surface(&mut self, surface: gorca_model::NodeKey) {
+        self.representation.drop_scope(GraphScope::Surface(surface));
+        self.representation.drop_scope(GraphScope::Desktop);
+    }
+}

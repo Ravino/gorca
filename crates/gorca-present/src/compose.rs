@@ -401,6 +401,7 @@ pub fn compose(
         | Reason::Change { .. }
         | Reason::ListEntry
         | Reason::Ext
+        | Reason::Preview
         | Reason::Unknown { .. } => Err(ComposeError::Unsupported(reason.code())),
     }
 }

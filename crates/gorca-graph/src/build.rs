@@ -95,20 +95,50 @@ pub fn build_snapshot_at<P: ?Sized + NodeProvider>(
     epoch: Epoch,
     built_at: Instant,
 ) -> GraphSnapshot {
+    build_snapshot_at_with_ids(provider, scope, limits, keys, epoch, built_at).0
+}
+
+/// Build a snapshot and return the provider ids aligned with `snapshot.nodes` (ADR-0036
+/// §5.1): same deterministic pre-order traversal and byte-identical snapshot content as
+/// [`build_snapshot`]. The id slice is empty when the snapshot is empty.
+pub fn build_snapshot_with_ids<P: ?Sized + NodeProvider>(
+    provider: &P,
+    scope: GraphScope,
+    limits: GraphLimits,
+    keys: GraphKeys,
+    epoch: Epoch,
+) -> (GraphSnapshot, Arc<[P::Id]>) {
+    build_snapshot_at_with_ids(provider, scope, limits, keys, epoch, Instant::now())
+}
+
+/// Build a snapshot with explicit `built_at`, returning provider ids aligned with nodes.
+pub fn build_snapshot_at_with_ids<P: ?Sized + NodeProvider>(
+    provider: &P,
+    scope: GraphScope,
+    limits: GraphLimits,
+    keys: GraphKeys,
+    epoch: Epoch,
+    built_at: Instant,
+) -> (GraphSnapshot, Arc<[P::Id]>) {
     let max_nodes = limits
         .max_nodes
         .min(usize::try_from(u32::MAX).unwrap_or(usize::MAX));
     let revision = provider.revision();
-    let empty = |truncated: bool| GraphSnapshot {
-        scope,
-        built_at,
-        epoch,
-        revision,
-        nodes: Arc::from(Vec::<NodeFeatures>::new()),
-        edge_offsets: Arc::from(vec![0u32]),
-        edge_targets: Arc::from(Vec::<u32>::new()),
-        edge_kinds: Arc::from(Vec::<EdgeKind>::new()),
-        truncated,
+    let empty = |truncated: bool| {
+        (
+            GraphSnapshot {
+                scope,
+                built_at,
+                epoch,
+                revision,
+                nodes: Arc::from(Vec::<NodeFeatures>::new()),
+                edge_offsets: Arc::from(vec![0u32]),
+                edge_targets: Arc::from(Vec::<u32>::new()),
+                edge_kinds: Arc::from(Vec::<EdgeKind>::new()),
+                truncated,
+            },
+            Arc::from(Vec::<P::Id>::new()),
+        )
     };
     let Some(root_id) = provider.root() else {
         return empty(false);
@@ -293,17 +323,20 @@ pub fn build_snapshot_at<P: ?Sized + NodeProvider>(
         }
     }
     edge_offsets.push(u32::try_from(edge_targets.len()).unwrap_or(u32::MAX));
-    GraphSnapshot {
-        scope,
-        built_at,
-        epoch,
-        revision,
-        nodes: Arc::from(nodes),
-        edge_offsets: Arc::from(edge_offsets),
-        edge_targets: Arc::from(edge_targets),
-        edge_kinds: Arc::from(edge_kinds),
-        truncated,
-    }
+    (
+        GraphSnapshot {
+            scope,
+            built_at,
+            epoch,
+            revision,
+            nodes: Arc::from(nodes),
+            edge_offsets: Arc::from(edge_offsets),
+            edge_targets: Arc::from(edge_targets),
+            edge_kinds: Arc::from(edge_kinds),
+            truncated,
+        },
+        Arc::from(ids),
+    )
 }
 
 fn app_class(per_run: &crate::hash::Key, app: crate::types::AppStableId) -> u32 {

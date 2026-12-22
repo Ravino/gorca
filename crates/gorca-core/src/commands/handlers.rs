@@ -852,6 +852,10 @@ impl Reader {
                 fx,
             ),
             CoreCmd::BrailleRefresh => self.braille_ctl(gorca_braille::BrailleControl::Refresh, fx),
+            CoreCmd::InfoCoverage => self.cmd_info_coverage(rep, fx),
+            CoreCmd::BrowseCoverageList => self.cmd_browse_coverage_list(fx),
+            CoreCmd::BrowseCoverageAlternative => self.cmd_browse_coverage_alternative(fx),
+            CoreCmd::BrowseRelated => self.cmd_browse_related(fx),
             planned_cmds!() => {
                 // Declared but not implemented: the keymap never routes these (inert), so this
                 // is only reachable through a stale table. Say so instead of staying silent.
@@ -1271,8 +1275,18 @@ impl Reader {
                             format!("{h}, {}", t(M::MouseNotAvailableNow))
                         }
                         Some(
+                            gate @ (super::spec::RuntimeGate::Preview
+                            | super::spec::RuntimeGate::Related
+                            | super::spec::RuntimeGate::Summaries),
+                        ) if !self.preview_gate_note(gate) => {
+                            msg!(InputHelpPreviewDisabled, help = h)
+                        }
+                        Some(
                             super::spec::RuntimeGate::VirtualCopy
-                            | super::spec::RuntimeGate::Pointer,
+                            | super::spec::RuntimeGate::Pointer
+                            | super::spec::RuntimeGate::Preview
+                            | super::spec::RuntimeGate::Related
+                            | super::spec::RuntimeGate::Summaries,
                         )
                         | None => h.to_owned(),
                     }
@@ -1482,6 +1496,8 @@ impl Reader {
         // The grab set follows the keymap (HR-1): re-sent only when the keys changed, and
         // always once at startup, which is when the source learns what to grab.
         self.keys = l.mode_keys.clone();
+        // A configuration load drops every derived preview field (ADR-0036 §5.3).
+        self.clear_representation_cache();
         self.refresh_open_gates();
         // `mouse.enabled` (a Base key) drives the pointer gate; only a change moves it.
         if self.cmd.pointer.enabled() != l.settings.mouse.enabled {

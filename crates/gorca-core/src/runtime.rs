@@ -376,6 +376,8 @@ struct Shared {
     clipboard: Option<Arc<dyn crate::ClipboardSink>>,
     /// Braille output (ADR-0009 §6.1), when the daemon wires the braille service.
     braille: Option<Arc<dyn gorca_output_api::BrailleOut>>,
+    /// Experimental presentation-field runtime (ADR-0036). Off unless wired by the daemon.
+    representation: crate::representation::RepresentationRuntime,
 }
 
 /// The document side of the core: the focus join, the directory of documents, the registry's
@@ -405,6 +407,7 @@ pub struct Core {
     config_rx: Option<mpsc::Receiver<ConfigRequest>>,
     daemon_rx: Option<mpsc::Receiver<DaemonRequest>>,
     hub_rx: Option<mpsc::Receiver<HubMsg>>,
+    repr_rx: Option<mpsc::Receiver<crate::representation::ReprRequest>>,
 }
 
 impl std::fmt::Debug for Core {
@@ -474,6 +477,7 @@ impl Core {
                 pointer: None,
                 clipboard: None,
                 braille: None,
+                representation: crate::representation::RepresentationRuntime::off(),
             }),
             inbox,
             registrars: Vec::new(),
@@ -481,7 +485,23 @@ impl Core {
             config_rx: Some(config_rx),
             daemon_rx: Some(daemon_rx),
             hub_rx: Some(hub_rx),
+            repr_rx: None,
         }
+    }
+
+    /// Wire the experimental presentation-field runtime (ADR-0036). When representation is
+    /// effective on, `rx` is the single worker channel; off/safe mode passes `off()` and `None`.
+    #[must_use]
+    pub fn with_representation(
+        mut self,
+        runtime: crate::representation::RepresentationRuntime,
+        rx: Option<mpsc::Receiver<crate::representation::ReprRequest>>,
+    ) -> Self {
+        if let Some(sh) = Arc::get_mut(&mut self.shared) {
+            sh.representation = runtime;
+        }
+        self.repr_rx = rx;
+        self
     }
 
     /// Install the presentation policy of the applications whose profile asks for one (the
@@ -792,6 +812,7 @@ impl Core {
             config_rx: _,
             daemon_rx: _,
             hub_rx,
+            repr_rx,
         } = self;
         let mut tasks = TaskSet::new(shutdown.child_token());
         let (fetch_tx, fetch_rx) = mpsc::channel::<FetchJob>(FETCH_QUEUE);
@@ -804,6 +825,19 @@ impl Core {
             "fact-runtime",
             fact_runtime_tick(shared.facts.clone(), tasks.token()),
         );
+        if shared.representation.is_enabled()
+            && let Some(rx) = repr_rx
+        {
+            tasks.spawn(
+                "representation-worker",
+                crate::representation::run_worker_supervised(
+                    rx,
+                    shared.senders.background.clone(),
+                    tasks.token(),
+                    shared.representation.clone(),
+                ),
+            );
+        }
         if let (Some(factory), Some(rx)) = (shared.web.factory.clone(), hub_rx) {
             let cfg = HubCfg {
                 factory,
@@ -1132,7 +1166,8 @@ fn spawn_app_actor(
             tx: shared.senders.text.clone(),
             dropped: Arc::clone(&shared.text_dropped),
         })
-        .with_retired(retired);
+        .with_retired(retired)
+        .with_representation(shared.representation.clone());
     let actor = match &shared.web.plugins {
         Some(svc) => actor.with_plugins(Arc::clone(svc)),
         None => actor,
@@ -1467,6 +1502,7 @@ async fn do_fetch(shared: Arc<Shared>, job: FetchJob) {
         let settings = shared.settings.load();
         if app_is_sensitive(&settings, &info) {
             handle.sensitive.store(true, Ordering::Release);
+            note_x5_sensitive(&shared, job.node.app);
             sticky_x5 = true;
         } else if !resolved && info_is_placeholder(&info) {
             provisional_x5 = true;
@@ -2064,7 +2100,8 @@ async fn reader_loop(
     .with_find_listener(Arc::new(crate::find::ChannelFindListener::new(
         shared.senders.find.clone(),
     )))
-    .with_startup_notices(shared.startup_notices.clone());
+    .with_startup_notices(shared.startup_notices.clone())
+    .with_representation(shared.representation.clone());
     if let Some(plugins) = &shared.web.plugins {
         reader = reader.with_plugins(Arc::clone(plugins));
     }
@@ -2521,6 +2558,24 @@ fn spawn_clipboard(
 const MAX_SECRET_WINDOW_RETRIES: usize = 4;
 static SECRET_WINDOW_RETRIES: AtomicUsize = AtomicUsize::new(0);
 
+/// Fail-closed X-5 latch notification from the fetch dispatcher: update the directory and the
+/// live mirror graph metadata, notify open documents, and revoke every derived preview cache
+/// immediately (ADR-0002 X-5, ADR-0036 §5.3–5.4).
+fn note_x5_sensitive(shared: &Shared, app: AppId) {
+    shared.mirrors.mark_app_sensitive(app);
+    if let Some(handle) = shared.mirrors.handle(app) {
+        handle.mark_app_sensitive();
+    }
+    let _ = shared.web.docs.notify_sensitive(app);
+    if shared.representation.is_enabled() {
+        let _ = shared.representation.bump_epoch();
+        let _ = shared
+            .senders
+            .background
+            .try_send(crate::reader::BackgroundMsg::PrivacyRevoked);
+    }
+}
+
 /// ADR-0002 X-10: record a private browser window on the app handle (direct-fetch guard) and ask
 /// the app actor to mark its mirror subtree sticky secret. If the fill queue is full, retry off
 /// the caller's thread for a bounded time; the mark is never silently dropped.
@@ -2534,6 +2589,13 @@ fn send_secret_window(shared: &Shared, window: NodeKey) {
         tracing::warn!(app = ?window.app, "X-10 private-window set poisoned");
     }
     shared.mirrors.mark_private_window(window);
+    if shared.representation.is_enabled() {
+        let _ = shared.representation.bump_epoch();
+        let _ = shared
+            .senders
+            .background
+            .try_send(crate::reader::BackgroundMsg::PrivacyRevoked);
+    }
     let msg = match h.fill.try_send(FillMsg::SecretWindow { window }) {
         Ok(()) | Err(mpsc::error::TrySendError::Closed(_)) => return,
         Err(mpsc::error::TrySendError::Full(msg)) => msg,

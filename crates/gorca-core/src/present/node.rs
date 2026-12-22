@@ -446,6 +446,55 @@ impl Reader {
         }
     }
 
+    /// Explicit experimental-preview output (ADR-0036 §4.2): catalog messages enter the
+    /// existing PresIr pipeline with `Reason::Preview`, never `report.*` and never an automatic
+    /// announcement. Braille shows the same redacted IR only when braille is already active.
+    pub(crate) fn say_preview_ir(
+        &mut self,
+        ir: &gorca_present::PresIr,
+        fx: &mut crate::reader::ReaderEffects,
+    ) {
+        let id = self.utt_id();
+        let mut u = self.utterance_of(ir, id, self.epoch.current(), Prio::Interrupt, None);
+        if u.segments.is_empty() {
+            return;
+        }
+        u.survives_focus_change = false;
+        let redacted = ir.redacted();
+        *self
+            .last_ir
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some((id, redacted.clone()));
+        fx.push(crate::reader::ReaderEffect::Speak(
+            crate::present::SpeechIntent { utterance: u },
+        ));
+        self.braille_info_ir(&redacted, fx);
+    }
+
+    /// Build the `Reason::Preview` IR for catalog messages.
+    pub(crate) fn preview_ir(
+        fields: impl IntoIterator<Item = gorca_present::Content>,
+    ) -> gorca_present::PresIr {
+        let key = gorca_model::NodeKey {
+            app: gorca_model::AppId {
+                connector: gorca_model::ConnectorId(0),
+                serial: 0,
+            },
+            local: gorca_model::LocalId(0),
+        };
+        let fields: smallvec::SmallVec<[gorca_present::Field; 6]> = fields
+            .into_iter()
+            .map(|content| {
+                gorca_present::Field::new(
+                    gorca_present::FieldKind::TEXT,
+                    content,
+                    gorca_present::Origin::default(),
+                )
+            })
+            .collect();
+        gorca_present::PresIr::new(gorca_present::Reason::Preview, key, 0, fields)
+    }
+
     /// Render `ir` into the utterance the speech lane takes.
     fn utterance_of(
         &self,

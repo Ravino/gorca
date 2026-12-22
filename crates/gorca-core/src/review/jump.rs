@@ -51,9 +51,9 @@ impl Reader {
         target: JumpTarget,
         _why: JumpReason,
         fx: &mut ReaderEffects,
-    ) {
+    ) -> bool {
         let Some(prepared) = self.prepare_jump(&target) else {
-            return;
+            return false;
         };
         if let Some((doc, node, off)) = prepared.browse {
             let now = self.now;
@@ -101,6 +101,7 @@ impl Reader {
             | crate::mode::Mode::Chooser { .. }
             | crate::mode::Mode::Prompt { .. } => {}
         }
+        true
     }
 
     fn prepare_jump(&mut self, target: &JumpTarget) -> Option<Prepared> {

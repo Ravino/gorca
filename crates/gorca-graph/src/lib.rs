@@ -19,7 +19,9 @@ pub mod privacy;
 pub mod stable;
 pub mod types;
 
-pub use build::{build_snapshot, build_snapshot_at};
+pub use build::{
+    build_snapshot, build_snapshot_at, build_snapshot_at_with_ids, build_snapshot_with_ids,
+};
 pub use export::{to_jsonl, write_jsonl};
 pub use hash::{Key, Keyed};
 pub use keys::{GraphKeys, key_from_hex, key_to_hex, process_keys, random_key, set_process_keys};

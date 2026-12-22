@@ -1,0 +1,1042 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Experimental representation preview integration (ADR-0036 §4.1–4.2): gates, summary,
+//! alternative jump, coverage chooser, cold worker completion and privacy canaries.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::too_many_lines,
+    clippy::cast_possible_truncation,
+    clippy::wildcard_enum_match_arm,
+    clippy::match_wildcard_for_single_variants,
+    clippy::items_after_statements,
+    clippy::manual_assert_eq
+)]
+
+use std::sync::Arc;
+use std::time::Instant;
+
+use gorca_graph::types::EdgeKind;
+use gorca_graph::{GraphKeys, GraphScope, GraphSnapshot, NodeFeatures, TOOLKIT_GTK, pack_flags};
+use gorca_mirror::{ApplyOrigin, MirrorRead};
+use gorca_model::sem::{SemEntry, SemFlags, SemRole, Semantics};
+use gorca_model::{ChildList, DocId, NodeSem, NodeSnapshot, PropMask, SnapshotBatch};
+use gorca_represent::units::{Availability, Milli};
+
+use super::chooser_prompt::type_text;
+use super::*;
+use crate::chooser::{ChooserPhase, TAG_REPRESENT, key_tag};
+use crate::focus::FocusState;
+use crate::reader::BackgroundMsg;
+use crate::representation::{
+    DEFAULT_CONTEXT, FieldKey, ReprError, ReprReply, ReprRequestKind, RepresentationRuntime,
+    ScopeField, ScopeNodeRef, fixture_key,
+};
+use crate::review::cursor::ReviewNode;
+
+const CANARY: &str = "hunter2-canary";
+const REDACTED_CANARY: &str = "redacted-canary";
+
+fn sem_snap(
+    n: u64,
+    role: SemRole,
+    name: &str,
+    parent: Option<u64>,
+    kids: &[u64],
+    secret: bool,
+) -> Arc<NodeSnapshot> {
+    let entry = Arc::new(SemEntry {
+        sem: Semantics {
+            role,
+            flags: if secret {
+                SemFlags::SECRET
+            } else {
+                SemFlags::empty()
+            },
+            ..Default::default()
+        },
+        name: (!name.is_empty()).then(|| Arc::from(name)),
+        ..Default::default()
+    });
+    Arc::new(
+        NodeSnapshot::new(key(n), Freshness::Fresh { at: Instant::now() })
+            .with_name((!name.is_empty()).then(|| Arc::from(name)))
+            .with_parent(parent.map(key))
+            .with_children(ChildList::Known(kids.iter().map(|k| key(*k)).collect()))
+            .with_have(PropMask::PRESENT | PropMask::CHILDREN | PropMask::PARENT)
+            .with_sem(NodeSem {
+                rec: None,
+                entry: Some(entry),
+            }),
+    )
+}
+
+/// Focus fixture with an application root, one window (2) and five children:
+/// 4 Alpha (text), 5 Formula (math, focused), 6 Diagram (figure), 7 secret canary,
+/// 8 redacted canary.
+fn preview_setup(rt: RepresentationRuntime) -> Fx {
+    let mut f = fixture_with_representation(rt);
+    f.reader.dir.set_root(app(), Some(key(1)));
+    f.writer.set_graph_meta(gorca_graph::GraphMeta::new(
+        gorca_graph::AppStableId::from_name("org.example.Preview"),
+        TOOLKIT_GTK,
+        false,
+    ));
+    f.writer.apply(
+        SnapshotBatch {
+            nodes: vec![
+                sem_snap(1, SemRole::Application, "Preview", None, &[2], false),
+                sem_snap(
+                    2,
+                    SemRole::Window,
+                    "Preview window",
+                    Some(1),
+                    &[4, 5, 6, 7, 8],
+                    false,
+                ),
+                sem_snap(4, SemRole::StaticText, "Alpha", Some(2), &[], false),
+                sem_snap(5, SemRole::Math, "Formula", Some(2), &[], false),
+                sem_snap(6, SemRole::Img, "Diagram", Some(2), &[], false),
+                sem_snap(7, SemRole::Paragraph, CANARY, Some(2), &[], true),
+                sem_snap(8, SemRole::Paragraph, REDACTED_CANARY, Some(2), &[], false),
+            ],
+            ..Default::default()
+        },
+        ApplyOrigin::Push,
+    );
+    let fx = f.reader.handle(
+        ReaderMsg::Focus(crate::FocusLaneMsg::FocusChanged { node: key(5) }),
+        f.now,
+    );
+    drop(fx);
+    f
+}
+
+fn avail_warm() -> Availability {
+    [Milli::ONE, Milli::ZERO, Milli::ZERO]
+}
+
+fn preview_node(role: SemRole, name_len: u16, text_len: u32, redacted: bool) -> NodeFeatures {
+    NodeFeatures {
+        role: role as u16,
+        flags: pack_flags(0, true, 0),
+        redacted,
+        name_len,
+        text_len,
+        ..NodeFeatures::default()
+    }
+}
+
+/// Build and insert a warm ready field for the focused surface (window key 2), aligned with
+/// the live mirror targets. `secret_alt` points the partial node's alternative at the secret
+/// target instead of Alpha.
+fn insert_field(f: &mut Fx, rt: &RepresentationRuntime, secret_alt: bool) -> FieldKey {
+    let surface = key(2);
+    let handle = f.reader.dir.handle(app()).expect("mirror handle");
+    let revision = MirrorRead::revision(&handle);
+    let scope = GraphScope::Surface(surface);
+    let nodes = vec![
+        preview_node(SemRole::Paragraph, 5, 10, false),
+        preview_node(SemRole::Math, 7, 0, false),
+        preview_node(SemRole::Img, 0, 0, false),
+        preview_node(SemRole::Paragraph, CANARY.len() as u16, 10, false),
+        preview_node(SemRole::Paragraph, 0, 0, true),
+        preview_node(SemRole::Window, 14, 0, false),
+    ];
+    let graph = GraphSnapshot {
+        scope,
+        built_at: Instant::now(),
+        epoch: rt.epoch(),
+        revision,
+        nodes: nodes.into(),
+        // Node 1 (Partial Math) has Child to Covered 0; node 2 (Uncovered Img) has
+        // DescribedBy to the same Covered node (psi=0, and Uncovered never stores an alt).
+        edge_offsets: vec![0, 0, 1, 2, 2, 2, 2].into(),
+        edge_targets: vec![0, 0].into(),
+        edge_kinds: vec![EdgeKind::Child, EdgeKind::DescribedBy].into(),
+        truncated: false,
+    };
+    let availability = avail_warm();
+    let context = DEFAULT_CONTEXT;
+    let snapshot = Arc::new(gorca_represent::build_field(
+        &graph,
+        availability,
+        context,
+        rt.params(),
+    ));
+    assert!(
+        snapshot.node(1).unwrap().alternative().is_some(),
+        "partial node has an alternative"
+    );
+    let field_key = FieldKey::new(
+        scope,
+        revision,
+        rt.epoch(),
+        &availability,
+        &context,
+        rt.params(),
+    );
+    let targets: Vec<ScopeNodeRef> = [4u64, 5, 6, 7, 8, 2]
+        .into_iter()
+        .map(|n| ScopeNodeRef {
+            scope,
+            node: ReviewNode::Node(key(n)),
+        })
+        .collect();
+    let snapshot = if secret_alt {
+        // Point the alternative at the secret target index 3 instead of Alpha (index 0).
+        let mut nodes2 = (*snapshot).clone();
+        let node_fields = Arc::make_mut(&mut nodes2.nodes);
+        node_fields[1].alt_target = 3;
+        Arc::new(nodes2)
+    } else {
+        snapshot
+    };
+    let field = Arc::new(ScopeField {
+        key: field_key,
+        snapshot,
+        targets: targets.into(),
+        rev: revision,
+        epoch: rt.epoch(),
+    });
+    assert_eq!(rt.insert_ready(field), 0);
+    field_key
+}
+
+fn spoken_text(fx: &ReaderEffects) -> String {
+    spoken(fx).join(" ")
+}
+
+fn braille_effects(fx: &ReaderEffects) -> usize {
+    fx.iter()
+        .filter(|e| matches!(e, ReaderEffect::Braille(_)))
+        .count()
+}
+
+#[test]
+fn preview_commands_are_gated_off_by_default() {
+    let mut f = fixture();
+    for cmd in [
+        CoreCmd::InfoCoverage,
+        CoreCmd::BrowseCoverageList,
+        CoreCmd::BrowseCoverageAlternative,
+    ] {
+        let fx = f.run(cmd, 1);
+        assert_eq!(spoken_text(&fx), "preview disabled", "{}", cmd.name());
+    }
+    // Planned 0.6c/stretch commands are gated by their flags too and never crash.
+    for cmd in [CoreCmd::BrowseRelated, CoreCmd::BrowseGist] {
+        let fx = f.run(cmd, 1);
+        assert!(!fx.is_empty(), "{} has a note", cmd.name());
+    }
+    f.reader.refresh_open_gates();
+    assert_eq!(
+        f.reader.keys.open_gates & crate::commands::RuntimeGate::Preview.bit(),
+        0
+    );
+
+    let rt = RepresentationRuntime::cache_only(true, true);
+    let mut f = fixture_with_representation(rt);
+    f.reader.refresh_open_gates();
+    let gates = f.reader.keys.open_gates;
+    assert_ne!(gates & crate::commands::RuntimeGate::Preview.bit(), 0);
+    assert_ne!(gates & crate::commands::RuntimeGate::Related.bit(), 0);
+    assert_ne!(gates & crate::commands::RuntimeGate::Summaries.bit(), 0);
+}
+
+#[test]
+fn warm_coverage_summary_reports_counts_classes_and_alternative() {
+    let rt = RepresentationRuntime::cache_only(false, false);
+    let mut f = preview_setup(rt.clone());
+    let _key = insert_field(&mut f, &rt, false);
+
+    let fx = f.run(CoreCmd::InfoCoverage, 1);
+    let said = spoken_text(&fx);
+    assert!(said.contains("window:"), "{said:?}");
+    assert!(said.contains("2 covered"), "{said:?}");
+    assert!(said.contains("1 partial"), "{said:?}");
+    assert!(said.contains("1 uncovered"), "{said:?}");
+    assert!(said.contains("0 unknown"), "{said:?}");
+    assert!(
+        said.contains("4 nodes"),
+        "redacted and structural nodes are excluded from the counted total: {said:?}"
+    );
+    assert!(
+        !said.contains("text content"),
+        "single press is the compact summary"
+    );
+    assert!(!said.contains(CANARY));
+
+    let fx = f.run(CoreCmd::InfoCoverage, 2);
+    let said = spoken_text(&fx);
+    assert!(said.contains("text content"), "{said:?}");
+    assert!(said.contains("math"), "{said:?}");
+    assert!(said.contains("nearest child alternative"), "{said:?}");
+    assert!(said.contains("Alpha"), "{said:?}");
+    assert!(
+        !said.contains(CANARY),
+        "secret label must never be spoken: {said:?}"
+    );
+    // Braille is not active in this fixture: preview speech never emits a braille show.
+    assert_eq!(braille_effects(&fx), 0);
+    // The preview uses the explicit Preview reason in its IR and records it for explain.
+    assert!(matches!(f.reader.mode(), Mode::Focus));
+    let last = f.reader.last_ir.lock().unwrap();
+    let (_, ir) = last.as_ref().expect("preview IR recorded");
+    assert_eq!(ir.ir().reason, gorca_present::Reason::Preview);
+    assert!(!format!("{:?}", ir.ir()).contains(CANARY));
+    drop(last);
+    let fx = f.run(CoreCmd::DebugExplainLast, 1);
+    assert!(!spoken_text(&fx).contains(CANARY));
+}
+
+#[test]
+fn coverage_alternative_jumps_and_speaks_destination() {
+    let rt = RepresentationRuntime::cache_only(false, false);
+    let mut f = preview_setup(rt.clone());
+    insert_field(&mut f, &rt, false);
+    let fx = f.run(CoreCmd::BrowseCoverageAlternative, 1);
+    let said = spoken_text(&fx);
+    assert!(said.contains("nearest child alternative"), "{said:?}");
+    assert!(said.contains("Alpha"), "{said:?}");
+    assert!(
+        matches!(f.reader.mode(), Mode::Review { .. }),
+        "jump enters review"
+    );
+    let node = match f.reader.mode() {
+        Mode::Review { cursor, .. } => cursor.nav,
+        _ => panic!("review mode expected"),
+    };
+    assert_eq!(node, ReviewNode::Node(key(4)));
+}
+
+#[test]
+fn coverage_alternative_never_leaks_a_secret_target() {
+    let rt = RepresentationRuntime::cache_only(false, false);
+    let mut f = preview_setup(rt.clone());
+    insert_field(&mut f, &rt, true);
+    let fx = f.run(CoreCmd::BrowseCoverageAlternative, 1);
+    assert_eq!(spoken_text(&fx), "no covered alternative");
+    assert!(matches!(f.reader.mode(), Mode::Focus));
+    let fx = f.run(CoreCmd::InfoCoverage, 2);
+    let said = spoken_text(&fx);
+    assert!(said.contains("no covered alternative"), "{said:?}");
+    assert!(!said.contains(CANARY), "{said:?}");
+}
+
+#[test]
+fn coverage_chooser_lists_categories_filters_and_jumps_to_covered_node() {
+    let rt = RepresentationRuntime::cache_only(false, false);
+    let mut f = preview_setup(rt.clone());
+    insert_field(&mut f, &rt, false);
+
+    let fx = f.run(CoreCmd::BrowseCoverageList, 1);
+    assert!(matches!(f.reader.mode(), Mode::Chooser { .. }));
+    let said = spoken_text(&fx);
+    assert!(said.contains("scope coverage"), "{said:?}");
+    assert!(said.contains("Uncovered"), "{said:?}");
+    assert!(said.contains("Diagram"), "{said:?}");
+    assert!(!said.contains(CANARY));
+    assert!(!said.contains(REDACTED_CANARY));
+
+    // Categories are ordered Uncovered, Partial, Covered (Unknown omitted when empty).
+    let fx = f.run(CoreCmd::ChooserCategoryNext, 1);
+    let said = spoken_text(&fx);
+    assert!(said.contains("Partial"), "{said:?}");
+    assert!(said.contains("Formula"), "{said:?}");
+    let fx = f.run(CoreCmd::ChooserCategoryNext, 1);
+    let said = spoken_text(&fx);
+    assert!(said.contains("Covered"), "{said:?}");
+    assert!(said.contains("Alpha"), "{said:?}");
+    assert!(!said.contains(CANARY), "secret item skipped: {said:?}");
+    assert!(!said.contains(REDACTED_CANARY));
+
+    // Filtering by the secret canary yields no matches (coverage closes) and never shows it.
+    let fxs = type_text(&mut f, "hunter2");
+    for out in &fxs {
+        assert!(!spoken_text(out).contains(CANARY));
+    }
+    assert!(
+        fxs.iter()
+            .any(|out| spoken_text(out).contains("no coverage items")),
+        "the secret canary matches no visible item: {:?}",
+        fxs.iter().map(spoken_text).collect::<Vec<_>>()
+    );
+    assert!(
+        f.reader.chooser.is_none(),
+        "no matches closes the coverage chooser"
+    );
+    // Reopen, return to Covered and activate (Move -> JumpTo Alpha).
+    let _ = f.run(CoreCmd::BrowseCoverageList, 1);
+    let _ = f.run(CoreCmd::ChooserCategoryNext, 1);
+    let _ = f.run(CoreCmd::ChooserCategoryNext, 1);
+    let fx = f.run(CoreCmd::ChooserActivate, 1);
+    let said = spoken_text(&fx);
+    assert!(said.contains("Alpha"), "{said:?}");
+    assert!(!said.contains(CANARY));
+    assert!(f.reader.chooser.is_none(), "chooser closed on activation");
+    assert!(matches!(f.reader.mode(), Mode::Review { .. }));
+    match f.reader.mode() {
+        Mode::Review { cursor, .. } => assert_eq!(cursor.nav, ReviewNode::Node(key(4))),
+        _ => panic!("review mode expected"),
+    }
+}
+
+#[test]
+fn coverage_chooser_items_use_represent_tags_and_move_effect() {
+    let rt = RepresentationRuntime::cache_only(false, false);
+    let mut f = preview_setup(rt.clone());
+    insert_field(&mut f, &rt, false);
+    let source = {
+        let ctx = f
+            .reader
+            .coverage_context()
+            .expect("focus has a coverage scope");
+        crate::chooser::sources::coverage::CoverageSource::new(
+            rt.clone(),
+            ctx.source.clone(),
+            rt.epoch(),
+            avail_warm(),
+            DEFAULT_CONTEXT,
+            Arc::clone(&f.reader.dir),
+            ctx.doc.clone(),
+            ctx.current,
+        )
+    };
+    use crate::chooser::ChooserSource;
+    let cats = source.categories();
+    assert_eq!(cats.len(), 3);
+    assert_eq!(
+        cats[0].title,
+        crate::chooser::ChooserTitle::Catalog(gorca_i18n::MsgId::CoverageCategoryUncovered)
+    );
+    let mut source = source;
+    let mut fx = ReaderEffects::new();
+    // Use a direct page call through the chooser out without a listener.
+    let out = crate::chooser::ChooserOut::new(crate::mode::ChooserId(0), 0, None);
+    let page = match source.page(0, 0..64, crate::chooser::FoldedFilter::default(), 1, &out) {
+        crate::chooser::PageResult::Ready(page) => page,
+        other => panic!("warm page must be ready: {other:?}"),
+    };
+    assert_eq!(page.total, Some(1));
+    assert_eq!(page.items.len(), 1);
+    let item = &page.items[0];
+    let Some((tag, raw)) = key_tag(item.key) else {
+        panic!("represent tag expected");
+    };
+    assert_eq!(tag, TAG_REPRESENT);
+    assert_eq!(raw, 2);
+    assert_eq!(source.actions(item).iter().collect::<Vec<_>>().len(), 1);
+    assert!(source.validate(item));
+    let effects = source.act(item, crate::chooser::ChooserAction::Move, false);
+    assert!(
+        matches!(effects.as_slice(), [crate::chooser::ChooserEffect::JumpTo { target }] if target.node == ReviewNode::Node(key(6)))
+    );
+    drop(fx);
+    fx = ReaderEffects::new();
+    drop(fx);
+}
+
+#[test]
+fn cold_coverage_warms_worker_and_reply_never_speaks_automatically() {
+    let (rt, rx) = RepresentationRuntime::enabled(
+        false,
+        false,
+        GraphKeys::process_keys(),
+        crate::representation::FIELD_DEADLINE,
+    );
+    let mut rx = rx.expect("enabled runtime has a queue");
+    let mut f = preview_setup(rt.clone());
+    let fx = f.run(CoreCmd::InfoCoverage, 1);
+    assert_eq!(spoken_text(&fx), "coverage not ready yet");
+    let req = rx.try_recv().expect("cold info.coverage queues a build");
+    assert_eq!(req.key.scope, GraphScope::Surface(key(2)));
+    let reply = rt.run_job_now(req);
+    assert!(matches!(
+        reply,
+        crate::representation::ReprReply::Built { .. }
+    ));
+    let fx = f.reader.handle(
+        ReaderMsg::Background(BackgroundMsg::Representation(Box::new(reply))),
+        f.now,
+    );
+    assert!(
+        fx.is_empty(),
+        "a field reply is silent without a waiting chooser"
+    );
+    assert_eq!(rt.cached_entries(), 1);
+    // The next explicit command reads the warm field.
+    let fx = f.run(CoreCmd::InfoCoverage, 1);
+    let said = spoken_text(&fx);
+    assert!(said.contains("window:"), "{said:?}");
+    assert!(said.contains("covered"), "{said:?}");
+}
+
+#[test]
+fn cold_coverage_chooser_retries_pending_page_on_worker_reply() {
+    let (rt, rx) = RepresentationRuntime::enabled(
+        false,
+        false,
+        GraphKeys::process_keys(),
+        crate::representation::FIELD_DEADLINE,
+    );
+    let mut rx = rx.expect("enabled runtime has a queue");
+    let mut f = preview_setup(rt.clone());
+    let fx = f.run(CoreCmd::BrowseCoverageList, 1);
+    assert!(matches!(f.reader.mode(), Mode::Chooser { .. }));
+    assert!(matches!(
+        f.reader
+            .chooser
+            .as_ref()
+            .map(crate::chooser::Chooser::phase),
+        Some(ChooserPhase::Opening | ChooserPhase::Loading)
+    ));
+    assert!(spoken(&fx).is_empty(), "pending cold page has no items yet");
+    let req = rx.try_recv().expect("cold chooser page queues a build");
+    let reply = rt.run_job_now(req);
+    assert!(matches!(
+        reply,
+        crate::representation::ReprReply::Built { .. }
+    ));
+    let fx = f.reader.handle(
+        ReaderMsg::Background(BackgroundMsg::Representation(Box::new(reply))),
+        f.now,
+    );
+    let said = spoken_text(&fx);
+    assert!(said.contains("scope coverage"), "{said:?}");
+    assert!(!said.contains(CANARY));
+    // The chooser stays open and now serves ready pages.
+    assert!(matches!(f.reader.mode(), Mode::Chooser { .. }));
+}
+
+#[test]
+fn preview_commands_handle_no_scope_and_no_items() {
+    let rt = RepresentationRuntime::cache_only(false, false);
+    let mut f = preview_setup(rt.clone());
+    // Remove the focus so there is no scope in Focus mode.
+    f.reader.focus = FocusState::NoFocus;
+    let fx = f.run(CoreCmd::InfoCoverage, 1);
+    assert!(!spoken_text(&fx).is_empty());
+
+    let rt = RepresentationRuntime::cache_only(false, false);
+    let mut f = preview_setup(rt.clone());
+    // Empty field -> no coverage scope / no items.
+    let surface = key(2);
+    let revision = MirrorRead::revision(&f.reader.dir.handle(app()).unwrap());
+    let scope = GraphScope::Surface(surface);
+    let graph = GraphSnapshot {
+        scope,
+        built_at: Instant::now(),
+        epoch: rt.epoch(),
+        revision,
+        nodes: Vec::new().into(),
+        edge_offsets: vec![0].into(),
+        edge_targets: Vec::new().into(),
+        edge_kinds: Vec::new().into(),
+        truncated: false,
+    };
+    let key = fixture_key(&graph, rt.epoch(), &avail_warm(), &DEFAULT_CONTEXT);
+    let field = Arc::new(ScopeField {
+        key,
+        snapshot: Arc::new(gorca_represent::build_field(
+            &graph,
+            avail_warm(),
+            DEFAULT_CONTEXT,
+            rt.params(),
+        )),
+        targets: Vec::new().into(),
+        rev: revision,
+        epoch: rt.epoch(),
+    });
+    rt.insert_ready(field);
+    let fx = f.run(CoreCmd::BrowseCoverageList, 1);
+    assert_eq!(spoken_text(&fx), "no coverage items");
+    let fx = f.run(CoreCmd::InfoCoverage, 1);
+    assert_eq!(spoken_text(&fx), "no coverage available");
+}
+
+#[test]
+fn learn_mode_shows_preview_disabled_note_and_planned_commands_are_not_available() {
+    let mut f = fixture();
+    let fx = f.run(CoreCmd::BrowseCoverageList, 2);
+    let said = spoken_text(&fx);
+    assert!(said.contains("preview disabled"), "{said:?}");
+    let _ = fx;
+    let fx = f.run(CoreCmd::BrowseRelated, 1);
+    let said = spoken_text(&fx);
+    assert_eq!(said, "preview disabled");
+    let fx = f.run(CoreCmd::BrowseGist, 1);
+    let said = spoken_text(&fx);
+    assert!(said.contains("not available yet"), "{said:?}");
+}
+
+#[test]
+fn config_load_clears_cache_and_restart_only_preview_flags_keep_runtime() {
+    let rt = RepresentationRuntime::cache_only(false, false);
+    let mut f = preview_setup(rt.clone());
+    insert_field(&mut f, &rt, false);
+    assert_eq!(rt.cached_entries(), 1);
+    let fx = f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+        "[experimental]\nrepresentation = false\nrelated = false\nsummaries = false\nmap_surface = false\n",
+        LoadCause::FileChanged,
+    ))));
+    drop(fx);
+    assert_eq!(
+        rt.cached_entries(),
+        0,
+        "config load drops fields and bumps the epoch"
+    );
+    // Experimental keys are Apply::Restart: the running runtime keeps its startup values.
+    assert!(
+        rt.is_enabled(),
+        "hot reload cannot toggle the preview runtime"
+    );
+    f.reader.refresh_open_gates();
+    assert_ne!(
+        f.reader.keys.open_gates & crate::commands::RuntimeGate::Preview.bit(),
+        0
+    );
+    let _ = f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+        "[experimental]\nrepresentation = true\nrelated = true\nsummaries = true\n",
+        LoadCause::FileChanged,
+    ))));
+    assert!(!rt.related_enabled());
+    assert!(!rt.summaries_enabled());
+    assert_eq!(
+        f.reader.keys.open_gates & crate::commands::RuntimeGate::Related.bit(),
+        0
+    );
+}
+
+#[test]
+fn app_gone_drops_that_apps_cached_fields() {
+    let rt = RepresentationRuntime::cache_only(false, false);
+    let mut f = preview_setup(rt.clone());
+    insert_field(&mut f, &rt, false);
+    assert_eq!(rt.cached_entries(), 1);
+    let fx = f
+        .reader
+        .handle(ReaderMsg::Focus(crate::FocusLaneMsg::AppGone(app())), f.now);
+    drop(fx);
+    assert_eq!(rt.cached_entries(), 0);
+}
+
+#[test]
+fn private_window_drops_all_cached_fields() {
+    let rt = RepresentationRuntime::cache_only(false, false);
+    let mut f = preview_setup(rt.clone());
+    insert_field(&mut f, &rt, false);
+    assert_eq!(rt.cached_entries(), 1);
+    let fx = f.reader.handle(
+        ReaderMsg::Doc(crate::doc_actor::DocNotice::PrivateWindow {
+            doc: DocId(1),
+            window: key(2),
+        }),
+        f.now,
+    );
+    drop(fx);
+    assert_eq!(rt.cached_entries(), 0);
+}
+
+fn snap_named(
+    n: u64,
+    role: SemRole,
+    name: &str,
+    parent: Option<u64>,
+    kids: &[u64],
+) -> Arc<NodeSnapshot> {
+    sem_snap(n, role, name, parent, kids, false)
+}
+
+/// Focus fixture for the related chooser: app root and window with five blocks, one secret.
+/// The focused block (5) shares garden/watering terms with blocks 4 and 6; blocks 7 and 8 are
+/// unrelated; block 9 is secret and must never enter the index or the list.
+fn related_setup(rt: RepresentationRuntime) -> Fx {
+    related_setup_with(rt, false)
+}
+
+fn related_setup_with(rt: RepresentationRuntime, sensitive_app: bool) -> Fx {
+    let mut f = fixture_with_representation(rt);
+    f.reader.dir.set_root(app(), Some(key(1)));
+    f.writer.set_graph_meta(gorca_graph::GraphMeta::new(
+        gorca_graph::AppStableId::from_name("org.example.Related"),
+        TOOLKIT_GTK,
+        sensitive_app,
+    ));
+    f.writer.apply(
+        SnapshotBatch {
+            nodes: vec![
+                snap_named(1, SemRole::Application, "", None, &[2]),
+                snap_named(2, SemRole::Window, "", Some(1), &[4, 5, 6, 7, 8, 9]),
+                snap_named(
+                    4,
+                    SemRole::StaticText,
+                    "Garden watering schedule for plants",
+                    Some(2),
+                    &[],
+                ),
+                snap_named(
+                    5,
+                    SemRole::StaticText,
+                    "Garden watering guide for summer plants",
+                    Some(2),
+                    &[],
+                ),
+                snap_named(
+                    6,
+                    SemRole::StaticText,
+                    "Garden watering tips for soil moisture",
+                    Some(2),
+                    &[],
+                ),
+                snap_named(
+                    7,
+                    SemRole::StaticText,
+                    "Weather forecast with rain and wind",
+                    Some(2),
+                    &[],
+                ),
+                snap_named(
+                    8,
+                    SemRole::StaticText,
+                    "Printer paper jam and ink cartridge",
+                    Some(2),
+                    &[],
+                ),
+                sem_snap(9, SemRole::StaticText, CANARY, Some(2), &[], true),
+            ],
+            ..Default::default()
+        },
+        ApplyOrigin::Push,
+    );
+    let fx = f.reader.handle(
+        ReaderMsg::Focus(crate::FocusLaneMsg::FocusChanged { node: key(5) }),
+        f.now,
+    );
+    drop(fx);
+    f
+}
+
+#[test]
+fn related_command_is_gated_and_offers_boundaries_without_scope_or_when_related_off() {
+    let mut f = fixture();
+    let fx = f.run(CoreCmd::BrowseRelated, 1);
+    assert_eq!(spoken_text(&fx), "preview disabled");
+
+    let rt = RepresentationRuntime::cache_only(false, false);
+    let mut f = preview_setup(rt);
+    let fx = f.run(CoreCmd::BrowseRelated, 1);
+    assert_eq!(spoken_text(&fx), "preview disabled");
+
+    let rt = RepresentationRuntime::cache_only(true, false);
+    let mut f = related_setup(rt);
+    f.reader.focus = FocusState::NoFocus;
+    // Focus mode falls back to the desktop scope, whose current node is absent: no block.
+    let fx = f.run(CoreCmd::BrowseRelated, 1);
+    assert_eq!(spoken_text(&fx), "no related content");
+}
+
+#[test]
+fn cold_related_chooser_retries_build_ranks_and_jumps_to_first_related_block() {
+    let (rt, rx) = RepresentationRuntime::enabled(
+        true,
+        false,
+        GraphKeys::process_keys(),
+        crate::representation::FIELD_DEADLINE,
+    );
+    let mut rx = rx.expect("queue");
+    let mut f = related_setup(rt.clone());
+    let fx = f.run(CoreCmd::BrowseRelated, 1);
+    assert!(matches!(f.reader.mode(), Mode::Chooser { .. }));
+    assert!(spoken(&fx).is_empty(), "pending cold page has no items yet");
+    let req = rx.try_recv().expect("cold related chooser queues a build");
+    assert!(matches!(req.kind, ReprRequestKind::RelatedBuild { .. }));
+    let reply = rt.run_job_now(req);
+    let expected = match &reply {
+        ReprReply::RelatedBuilt { index, query, .. } => {
+            assert!(!index.is_partial());
+            let (_, ranking) = query.as_ref().expect("precomputed ranking");
+            assert!(!ranking.absent);
+            let first = ranking.indices[0];
+            index.target(first).expect("ranked target").node
+        }
+        other => panic!("expected related index, got {other:?}"),
+    };
+    let fx = f.reader.handle(
+        ReaderMsg::Background(BackgroundMsg::Representation(Box::new(reply))),
+        f.now,
+    );
+    let said = spoken_text(&fx);
+    assert!(said.contains("related here"), "{said:?}");
+    assert!(
+        said.contains("Garden watering schedule for plants"),
+        "{said:?}"
+    );
+    assert!(
+        !said.contains(CANARY),
+        "secret must not enter the list: {said:?}"
+    );
+    assert!(matches!(f.reader.mode(), Mode::Chooser { .. }));
+
+    // Filtering inside the related chooser narrows to the matching weather block.
+    let fxs = type_text(&mut f, "weather");
+    assert!(
+        fxs.iter()
+            .any(|out| spoken_text(out).contains("Weather forecast")),
+        "filtered related item expected: {:?}",
+        fxs.iter().map(spoken_text).collect::<Vec<_>>()
+    );
+    for out in &fxs {
+        assert!(!spoken_text(out).contains(CANARY));
+    }
+    let _ = f.run(CoreCmd::ChooserClearFilter, 1);
+    let _ = f.run(CoreCmd::ChooserFirst, 1);
+
+    let fx = f.run(CoreCmd::ChooserActivate, 1);
+    let said = spoken_text(&fx);
+    assert!(matches!(f.reader.mode(), Mode::Review { .. }), "{said:?}");
+    let navigated = match f.reader.mode() {
+        Mode::Review { cursor, .. } => cursor.nav,
+        _ => panic!("review expected"),
+    };
+    assert_eq!(navigated, expected);
+    assert!(said.contains("Garden watering"));
+    assert!(!said.contains(CANARY));
+    assert!(f.reader.chooser.is_none());
+}
+
+#[test]
+fn related_chooser_discloses_partial_index_on_cold_and_warm_use() {
+    let (rt, rx) = RepresentationRuntime::enabled(
+        true,
+        false,
+        GraphKeys::process_keys(),
+        crate::representation::FIELD_DEADLINE,
+    );
+    let mut rx = rx.expect("queue");
+    rt.set_related_store_budget(2_600);
+    let mut f = related_setup(rt.clone());
+    // Focus node 4: first eligible block in graph order; node 5 is the only other block with text
+    // before the small budget fills, so the partial ranking still contains one related item.
+    let fx = f.reader.handle(
+        ReaderMsg::Focus(crate::FocusLaneMsg::FocusChanged { node: key(4) }),
+        f.now,
+    );
+    drop(fx);
+    let _ = f.run(CoreCmd::BrowseRelated, 1);
+    let req = rx.try_recv().expect("build request");
+    let reply = rt.run_job_now(req);
+    assert!(matches!(
+        &reply,
+        ReprReply::RelatedBuilt { index, .. } if index.is_partial()
+    ));
+    let fx = f.reader.handle(
+        ReaderMsg::Background(BackgroundMsg::Representation(Box::new(reply))),
+        f.now,
+    );
+    let said = spoken_text(&fx);
+    assert!(said.contains("related index partial"), "{said:?}");
+    assert!(!said.contains(CANARY));
+    assert!(matches!(f.reader.mode(), Mode::Chooser { .. }));
+
+    // A second explicit command uses the warm partial index: it discloses partial again and
+    // opens the chooser without queueing another build.
+    let mut close = ReaderEffects::new();
+    f.reader.chooser_cancel(&mut close);
+    let fx = f.run(CoreCmd::BrowseRelated, 1);
+    let said = spoken_text(&fx);
+    assert!(said.contains("related index partial"), "{said:?}");
+    assert!(rx.try_recv().is_err(), "the warm index needs no rebuild");
+    assert!(matches!(f.reader.mode(), Mode::Chooser { .. }));
+}
+
+#[test]
+fn warm_related_index_says_no_related_content_for_a_secret_or_unindexed_current_block() {
+    let (rt, rx) = RepresentationRuntime::enabled(
+        true,
+        false,
+        GraphKeys::process_keys(),
+        crate::representation::FIELD_DEADLINE,
+    );
+    let mut rx = rx.expect("queue");
+    let mut f = related_setup(rt.clone());
+    let _ = f.run(CoreCmd::BrowseRelated, 1);
+    let req = rx.try_recv().expect("build request");
+    let reply = rt.run_job_now(req);
+    let fx = f.reader.handle(
+        ReaderMsg::Background(BackgroundMsg::Representation(Box::new(reply))),
+        f.now,
+    );
+    drop(fx);
+    let mut close = ReaderEffects::new();
+    f.reader.chooser_cancel(&mut close);
+    let _ = f.reader.handle(
+        ReaderMsg::Focus(crate::FocusLaneMsg::FocusChanged { node: key(9) }),
+        f.now,
+    );
+    let fx = f.run(CoreCmd::BrowseRelated, 1);
+    assert_eq!(spoken_text(&fx), "no related content");
+    assert!(
+        rx.try_recv().is_err(),
+        "a warm index with an ineligible current block must not rebuild"
+    );
+    assert!(matches!(f.reader.mode(), Mode::Focus));
+}
+
+#[test]
+fn related_build_failure_reports_unavailable_and_closes_chooser() {
+    let (rt, rx) = RepresentationRuntime::enabled(
+        true,
+        false,
+        GraphKeys::process_keys(),
+        crate::representation::FIELD_DEADLINE,
+    );
+    let mut rx = rx.expect("queue");
+    let mut f = related_setup(rt.clone());
+    let _ = f.run(CoreCmd::BrowseRelated, 1);
+    let req = rx.try_recv().expect("build request");
+    let failed = ReprReply::RelatedBuildFailed {
+        job: req.job,
+        key: req.key,
+        err: ReprError::Timeout,
+    };
+    let fx = f.reader.handle(
+        ReaderMsg::Background(BackgroundMsg::Representation(Box::new(failed))),
+        f.now,
+    );
+    assert_eq!(spoken_text(&fx), "related unavailable");
+    assert!(f.reader.chooser.is_none());
+    assert!(matches!(f.reader.mode(), Mode::Focus));
+    assert_eq!(rt.counters().snapshot().related_failures, 1);
+}
+
+#[test]
+fn sensitive_app_produces_an_empty_related_index_and_no_content() {
+    let (rt, rx) = RepresentationRuntime::enabled(
+        true,
+        false,
+        GraphKeys::process_keys(),
+        crate::representation::FIELD_DEADLINE,
+    );
+    let mut rx = rx.expect("queue");
+    let mut f = related_setup_with(rt.clone(), true);
+    let _ = f.run(CoreCmd::BrowseRelated, 1);
+    let req = rx.try_recv().expect("build request");
+    let reply = rt.run_job_now(req);
+    match &reply {
+        ReprReply::RelatedBuilt { index, query, .. } => {
+            assert_eq!(index.vector_entries(), 0, "X-5 redacts every node");
+            assert!(index.text_keys.is_empty());
+            assert!(query.as_ref().is_some_and(|(_, r)| r.absent));
+        }
+        other => panic!("expected built empty index, got {other:?}"),
+    }
+    let fx = f.reader.handle(
+        ReaderMsg::Background(BackgroundMsg::Representation(Box::new(reply))),
+        f.now,
+    );
+    assert_eq!(spoken_text(&fx), "no related content");
+    assert!(!spoken_text(&fx).contains(CANARY));
+    assert!(f.reader.chooser.is_none());
+}
+
+#[test]
+fn private_window_drops_the_related_index_and_updates_gauges() {
+    let (rt, rx) = RepresentationRuntime::enabled(
+        true,
+        false,
+        GraphKeys::process_keys(),
+        crate::representation::FIELD_DEADLINE,
+    );
+    let mut rx = rx.expect("queue");
+    let mut f = related_setup(rt.clone());
+    let _ = f.run(CoreCmd::BrowseRelated, 1);
+    let req = rx.try_recv().expect("build request");
+    let reply = rt.run_job_now(req);
+    let fx = f.reader.handle(
+        ReaderMsg::Background(BackgroundMsg::Representation(Box::new(reply))),
+        f.now,
+    );
+    drop(fx);
+    assert!(rt.counters().snapshot().vector_entries > 0);
+    let _ = f.reader.handle(
+        ReaderMsg::Doc(crate::doc_actor::DocNotice::PrivateWindow {
+            doc: DocId(1),
+            window: key(2),
+        }),
+        f.now,
+    );
+    let snap = rt.counters().snapshot();
+    assert_eq!(snap.vector_entries, 0);
+    assert_eq!(snap.vector_bytes, 0);
+    assert!(snap.revocations > 0);
+}
+
+#[test]
+fn uncovered_node_beside_covered_has_no_alternative_boundary() {
+    let rt = RepresentationRuntime::cache_only(false, false);
+    let mut f = preview_setup(rt.clone());
+    insert_field(&mut f, &rt, false);
+    // Focus the Uncovered Diagram (key 6); its field node has a DescribedBy edge to the
+    // Covered Alpha (key 4), but ADR-0036 r1.1 keeps psi=0 and only Partial alternates.
+    let _ = f.reader.handle(
+        ReaderMsg::Focus(crate::FocusLaneMsg::FocusChanged { node: key(6) }),
+        f.now,
+    );
+    let fx = f.run(CoreCmd::BrowseCoverageAlternative, 1);
+    assert_eq!(spoken_text(&fx), "no covered alternative");
+    assert!(matches!(f.reader.mode(), Mode::Focus));
+    let fx = f.run(CoreCmd::InfoCoverage, 2);
+    let said = spoken_text(&fx);
+    assert!(said.contains("no covered alternative"), "{said:?}");
+    assert!(!said.contains("nearest"), "{said:?}");
+}
+
+#[test]
+fn preview_chooser_timer_turns_stuck_building_into_boundary_and_closes() {
+    let (rt, rx) = RepresentationRuntime::enabled(
+        false,
+        false,
+        GraphKeys::process_keys(),
+        crate::representation::FIELD_DEADLINE,
+    );
+    let mut rx = rx.expect("queue");
+    let mut f = preview_setup(rt.clone());
+    let fx = f.run(CoreCmd::BrowseCoverageList, 1);
+    assert!(matches!(f.reader.mode(), Mode::Chooser { .. }));
+    assert!(
+        fx.iter().any(|e| matches!(e, ReaderEffect::ArmTimer(_))),
+        "pending chooser arms its deadline timer"
+    );
+    assert!(rx.try_recv().is_ok(), "coverage build queued");
+    rt.force_deadlines_past();
+    let fx = f
+        .reader
+        .handle(ReaderMsg::Timer, f.now + std::time::Duration::from_secs(1));
+    assert_eq!(spoken_text(&fx), "coverage unavailable");
+    assert!(f.reader.chooser.is_none());
+    assert!(matches!(f.reader.mode(), Mode::Focus));
+}
+
+#[test]
+fn related_chooser_timer_turns_stuck_building_into_boundary_and_closes() {
+    let (rt, rx) = RepresentationRuntime::enabled(
+        true,
+        false,
+        GraphKeys::process_keys(),
+        crate::representation::FIELD_DEADLINE,
+    );
+    let mut rx = rx.expect("queue");
+    let mut f = related_setup(rt.clone());
+    let _ = f.run(CoreCmd::BrowseRelated, 1);
+    assert!(matches!(f.reader.mode(), Mode::Chooser { .. }));
+    assert!(rx.try_recv().is_ok(), "related build queued");
+    rt.force_deadlines_past();
+    let fx = f
+        .reader
+        .handle(ReaderMsg::Timer, f.now + std::time::Duration::from_secs(1));
+    assert_eq!(spoken_text(&fx), "related unavailable");
+    assert!(f.reader.chooser.is_none());
+    assert!(matches!(f.reader.mode(), Mode::Focus));
+}

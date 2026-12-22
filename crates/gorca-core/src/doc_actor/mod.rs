@@ -364,6 +364,19 @@ impl DocDirectory {
         self.docs.load().values().cloned().collect()
     }
 
+    /// Notify every open document of `app` that the app became X-5 sensitive (sticky latches).
+    /// Returns how many control messages were queued; a full queue is harmless because the
+    /// document's shared latch and the representation metadata also carry the mark.
+    pub fn notify_sensitive(&self, app: AppId) -> usize {
+        let mut sent = 0usize;
+        for h in self.all() {
+            if h.app == app && h.ctl.try_send(DocCtl::SensitiveChanged).is_ok() {
+                sent += 1;
+            }
+        }
+        sent
+    }
+
     pub fn len(&self) -> usize {
         self.docs.load().len()
     }

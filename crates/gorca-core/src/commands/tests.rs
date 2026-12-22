@@ -20,6 +20,7 @@ mod clipboard;
 mod cues;
 mod input_profile;
 mod mouse;
+mod preview;
 mod profiles;
 mod quick;
 use crate::directory::MirrorDirectory;
@@ -74,11 +75,16 @@ struct Fx {
 }
 
 fn fixture() -> Fx {
+    fixture_with_representation(crate::representation::RepresentationRuntime::off())
+}
+
+fn fixture_with_representation(representation: crate::representation::RepresentationRuntime) -> Fx {
     let epoch = Arc::new(EpochCell::new());
     let dir = Arc::new(MirrorDirectory::new());
     let (writer, handle) = mirror();
     dir.insert(app(), &handle);
     let reader = Reader::new(Arc::clone(&epoch), dir, ModeKeys::default())
+        .with_representation(representation)
         .with_wall_clock(Arc::new(FixedClock));
     Fx {
         reader,

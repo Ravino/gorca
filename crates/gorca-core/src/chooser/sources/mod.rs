@@ -2,8 +2,10 @@
 //! Built-in chooser sources: command list, speech history and find history (M15a; ADR-0034 §2.3).
 
 pub mod commands;
+pub mod coverage;
 pub mod elements;
 pub mod history;
+pub mod related;
 
 use std::collections::HashMap;
 use std::ops::Range;

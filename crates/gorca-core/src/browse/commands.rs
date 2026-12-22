@@ -2819,6 +2819,13 @@ impl Reader {
         if let DocNotice::Changed { doc, .. } | DocNotice::Gone { doc } = &n {
             self.find_invalidate_doc(*doc);
         }
+        if let DocNotice::Gone { doc } = &n {
+            self.drop_representation_document(*doc);
+        }
+        if let DocNotice::PrivateWindow { doc, .. } = &n {
+            self.drop_representation_document(*doc);
+            self.clear_representation_cache();
+        }
         self.vact_on_doc(&n, fx);
         self.review_on_doc(&n, fx);
         match n {

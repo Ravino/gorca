@@ -40,6 +40,11 @@ pub(super) struct DocRouter {
 }
 
 impl DocRouter {
+    /// Tell every open document of this app to re-check the X-5 sensitive latch at once.
+    pub fn notify_sensitive(&self) {
+        let _ = self.link.docs.notify_sensitive(self.app);
+    }
+
     pub fn new(app: AppId, link: WebLink) -> Self {
         Self {
             app,

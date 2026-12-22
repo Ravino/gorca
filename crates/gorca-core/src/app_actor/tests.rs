@@ -1432,7 +1432,9 @@ fn on_event_verdicts_decide_what_the_reader_hears() {
                     | BackgroundMsg::Battery { .. }
                     | BackgroundMsg::Clipboard(_)
                     | BackgroundMsg::ResyncNeeded(_)
-                    | BackgroundMsg::ChooserEffects(_) => None,
+                    | BackgroundMsg::ChooserEffects(_)
+                    | BackgroundMsg::Representation(_)
+                    | BackgroundMsg::PrivacyRevoked => None,
                 }
             } else {
                 None
@@ -1854,4 +1856,57 @@ fn parent_absent_replies_keep_document_opacity_and_unresolved_children_opaque() 
         2,
         "known parent survives the parent-absent refresh"
     );
+}
+
+#[test]
+fn x5_latch_notifies_open_documents_and_revokes_representation_cache() {
+    let rt = crate::representation::RepresentationRuntime::cache_only(false, false);
+    let epoch_before = rt.epoch();
+    let docs = Arc::new(crate::doc_actor::DocDirectory::new());
+    let (ctl_tx, mut ctl_rx) = mpsc::channel(4);
+    let (ev_tx, _ev_rx) = mpsc::channel(4);
+    let (_doc_writer, doc_read) = gorca_doc::web::channel_from(gorca_doc::web::WebDoc::new(3));
+    docs.insert(crate::doc_actor::DocHandle {
+        doc: gorca_model::DocId(1),
+        app: app(),
+        root: key(1),
+        engine: gorca_model::WebEngine::None,
+        read: doc_read,
+        ctl: ctl_tx,
+        events: ev_tx,
+        orphans: Arc::new(crate::doc_actor::repair::Orphans::default()),
+        repair_flag: Arc::new(std::sync::atomic::AtomicU8::new(0)),
+        timeline: Arc::new(std::sync::atomic::AtomicU64::new(0)),
+    });
+    let (hub_tx, _hub_rx) = crate::doc_registry::hub_channel();
+    let ch = app_channel(app(), IngressConfig::default());
+    let (writer, read) = mirror();
+    let (tx, mut inbox) = reader_channels();
+    let links = ReaderLinks {
+        focus: tx.focus,
+        background: tx.background,
+    };
+    let mut actor = AppActor::new(app(), writer, ch.ingress, ch.control, links)
+        .with_settings(Arc::new(arc_swap::ArcSwap::from_pointee(
+            gorca_config::Settings::default(),
+        )))
+        .with_representation(rt.clone())
+        .with_web(WebLink {
+            hub: hub_tx,
+            join: Arc::new(crate::doc_actor::WebJoin::new()),
+            docs,
+        });
+    actor.mark_sensitive();
+    assert_eq!(rt.epoch().0, epoch_before.0 + 1);
+    assert!(matches!(
+        ctl_rx.try_recv(),
+        Ok(crate::doc_actor::DocCtl::SensitiveChanged)
+    ));
+    assert!(matches!(
+        inbox.poll(),
+        Some(crate::reader::ReaderMsg::Background(
+            BackgroundMsg::PrivacyRevoked
+        ))
+    ));
+    assert!(matches!(read.get(key(1)), Lookup::Miss));
 }

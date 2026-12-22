@@ -50,6 +50,7 @@ mod progress;
 pub mod prompt;
 mod quick;
 mod reader;
+pub mod representation;
 mod review;
 mod runtime;
 mod speakable;

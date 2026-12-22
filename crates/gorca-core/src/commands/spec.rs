@@ -53,16 +53,39 @@ pub enum RuntimeGate {
     /// Virtual copy: `mode == Browse`, the selection model is `Virtual` and the focus is the
     /// browse document (ADR-0021 SM-7, ADR-0034 §2.6). Only Ctrl+C (`browse.copy`) uses it.
     VirtualCopy,
+    /// Experimental preview coverage commands: effective `experimental.representation` on.
+    Preview,
+    /// Reserved related index (0.6c): `representation && related`.
+    Related,
+    /// Reserved summaries: `representation && related && summaries`.
+    Summaries,
 }
 
 impl RuntimeGate {
-    pub const ALL: [RuntimeGate; 2] = [RuntimeGate::Pointer, RuntimeGate::VirtualCopy];
+    pub const ALL: [RuntimeGate; 5] = [
+        RuntimeGate::Pointer,
+        RuntimeGate::VirtualCopy,
+        RuntimeGate::Preview,
+        RuntimeGate::Related,
+        RuntimeGate::Summaries,
+    ];
 
     pub const fn bit(self) -> u8 {
         match self {
             RuntimeGate::Pointer => 0b1,
             RuntimeGate::VirtualCopy => 0b10,
+            RuntimeGate::Preview => 0b100,
+            RuntimeGate::Related => 0b1000,
+            RuntimeGate::Summaries => 0b10000,
         }
+    }
+
+    /// Whether this gate is a preview gate (its closed sentence is "preview disabled").
+    pub const fn is_preview(self) -> bool {
+        matches!(
+            self,
+            RuntimeGate::Preview | RuntimeGate::Related | RuntimeGate::Summaries
+        )
     }
 }
 
@@ -74,6 +97,8 @@ pub struct ContextMask(u16);
 impl ContextMask {
     pub const ANY: ContextMask = ContextMask(0b11_1111);
     pub const BROWSE_ONLY: ContextMask = ContextMask(0b00_0100);
+    /// Focus, Browse and Review (ADR-0036 §4.1): preview commands, never Chooser/Prompt.
+    pub const FOCUS_BROWSE_REVIEW: ContextMask = ContextMask(0b00_1110);
     pub const CHOOSER_ONLY: ContextMask = ContextMask(0b01_0000);
     pub const PROMPT_ONLY: ContextMask = ContextMask(0b10_0000);
 
@@ -357,7 +382,7 @@ mod tests {
         assert!(impl_names.contains(&"braille.pan_left_cell"));
         assert!(impl_names.contains(&"braille.pan_right_cell"));
         assert!(impl_names.contains(&"braille.refresh"));
-        assert_eq!(impl_names.len(), 284 + usize::from(cfg!(debug_assertions)));
+        assert_eq!(impl_names.len(), 288 + usize::from(cfg!(debug_assertions)));
     }
 
     #[test]

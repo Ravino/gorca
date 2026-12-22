@@ -226,12 +226,14 @@ impl Reader {
             FocusLaneMsg::NodeRemoved(n) => {
                 self.progress.reset();
                 self.indent.reset();
+                self.drop_representation_surface(n);
                 self.text_node_gone(Some(n), None);
                 self.apply_focus(FocusMsg::NodeRemoved(n), fx);
             }
             FocusLaneMsg::AppGone(a) => {
                 self.progress.reset();
                 self.indent.reset();
+                self.drop_representation_app(a);
                 self.text_node_gone(None, Some(a));
                 self.review_app_gone(a, fx);
                 if let Some(f) = &self.focused_app {

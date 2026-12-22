@@ -182,6 +182,11 @@ pub enum BackgroundMsg {
     },
     /// A clipboard answer or owner change (ADR-0034 §2.6).
     Clipboard(crate::clipboard::ClipboardMsg),
+    /// A presentation-field build reply from the single representation worker (ADR-0036 §5.2).
+    Representation(Box<crate::representation::ReprReply>),
+    /// A privacy latch (X-5/X-10) changed: drop every derived preview cache and close pending
+    /// preview choosers at once (ADR-0036 §5.3).
+    PrivacyRevoked,
 }
 
 /// A braille output effect produced by the Reader (ADR-0009 §6.1).
@@ -599,6 +604,12 @@ pub struct Reader {
     pub(crate) clipboard: crate::clipboard::ClipboardState,
     /// Reader-side braille state and presentations (ADR-0009 §6.1).
     pub(crate) braille: crate::present::BrailleState,
+    /// Experimental presentation-field runtime and immutable cache (ADR-0036, off by default).
+    pub(crate) representation: crate::representation::RepresentationRuntime,
+    /// The open coverage chooser id, when the chooser belongs to `representation`.
+    pub(crate) coverage_chooser: Option<crate::mode::ChooserId>,
+    /// The open related chooser id, when the chooser belongs to the related index.
+    pub(crate) related_chooser: Option<crate::mode::ChooserId>,
 }
 
 /// Revalidation and correction counters (B-1 M-6).
@@ -698,7 +709,21 @@ impl Reader {
             batch_depth: 0,
             clipboard: crate::clipboard::ClipboardState::default(),
             braille: crate::present::BrailleState::new(),
+            representation: crate::representation::RepresentationRuntime::off(),
+            coverage_chooser: None,
+            related_chooser: None,
         }
+    }
+
+    /// Install the experimental representation runtime (ADR-0036). Off by default: no worker,
+    /// channel, cache or key grabs.
+    #[must_use]
+    pub fn with_representation(
+        mut self,
+        representation: crate::representation::RepresentationRuntime,
+    ) -> Self {
+        self.representation = representation;
+        self
     }
 
     /// Install the cue sink (ADR-0033). Without it cues fall back to words (CU-4).
@@ -979,6 +1004,12 @@ impl Reader {
                 }
                 BackgroundMsg::Battery { info, epoch } => self.on_battery(info, epoch, &mut fx),
                 BackgroundMsg::Clipboard(m) => self.on_clipboard_msg(m, &mut fx),
+                BackgroundMsg::Representation(reply) => {
+                    self.on_repr_reply(&reply, &mut fx);
+                }
+                BackgroundMsg::PrivacyRevoked => {
+                    self.on_privacy_revoked(&mut fx);
+                }
                 BackgroundMsg::ResyncNeeded(_) => {
                     // TBD: live-region policy lives in gorca-doc; resync scheduling in the app actor.
                 }
@@ -1005,6 +1036,7 @@ impl Reader {
                 {
                     fx.push(ReaderEffect::ArmTimer(until));
                 }
+                self.preview_timer(now, &mut fx);
                 self.apply_focus(FocusMsg::TimerElapsed { now }, &mut fx);
                 self.pass_timer(now, &mut fx);
                 self.pointer_timer(now, &mut fx);
@@ -1046,6 +1078,10 @@ impl Reader {
         }
         if self.batch_depth == 0 {
             self.flush_chooser_pending(&mut fx);
+        }
+        if !matches!(self.mode, Mode::Chooser { .. }) {
+            self.coverage_chooser = None;
+            self.related_chooser = None;
         }
         self.remember_spoken(is_key, &fx);
         self.after_message(record, &mut fx);

@@ -1548,6 +1548,23 @@ impl Reader {
     }
 
     /// Speak the object `k` as focus does; suspend when the mirror cannot give it.
+    /// Speak a review destination after a validated `JumpTo` (ADR-0036 §4.1): the same wording
+    /// as moving the review cursor there. Used by `browse.coverage_alternative` and the coverage
+    /// chooser's `ChooserEffect::JumpTo`.
+    pub(crate) fn speak_jump_destination(&mut self, node: ReviewNode, fx: &mut ReaderEffects) {
+        match node {
+            ReviewNode::Desktop => {
+                self.say(t(M::ReviewDesktop), fx);
+            }
+            ReviewNode::Doc { doc, node } => {
+                let _ = self.speak_doc_node(doc, node, 1, fx);
+            }
+            ReviewNode::Node(k) => {
+                let _ = self.speak_object(k, 1, 1, fx);
+            }
+        }
+    }
+
     fn speak_object(&mut self, k: NodeKey, rep: u8, attempts: u8, fx: &mut ReaderEffects) -> Step {
         match self.dir.view(k) {
             Lookup::Hit(v) => {

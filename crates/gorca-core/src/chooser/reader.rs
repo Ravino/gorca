@@ -25,6 +25,13 @@ use crate::present::{key_echo, key_echo_spoken};
 use crate::prompt::{PROMPT_HISTORY_CAP, PromptEdit, PromptState, prompt_title};
 use crate::reader::{Reader, ReaderEffect, ReaderEffects};
 
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+enum ChooserTag {
+    None,
+    Coverage,
+    Related,
+}
+
 impl Reader {
     /// Where asynchronous chooser pages are delivered (the runtime's channel).
     #[must_use]
@@ -50,6 +57,17 @@ impl Reader {
         source: Box<dyn ChooserSource>,
         fx: &mut ReaderEffects,
     ) {
+        self.open_chooser_tagged(source, fx, ChooserTag::None);
+    }
+
+    fn open_chooser_tagged(
+        &mut self,
+        source: Box<dyn ChooserSource>,
+        fx: &mut ReaderEffects,
+        tag: ChooserTag,
+    ) {
+        self.coverage_chooser = None;
+        self.related_chooser = None;
         if matches!(self.mode, Mode::PassThrough { .. }) {
             return;
         }
@@ -67,10 +85,38 @@ impl Reader {
         }
         let closed_empty = engine.phase() == ChooserPhase::Closed;
         self.chooser = Some(engine);
+        // Tag before the initial events so an immediately empty coverage/related chooser says
+        // its own boundary ("no coverage items"/"no related content"), not generic "no matches".
+        match tag {
+            ChooserTag::None => {}
+            ChooserTag::Coverage => self.coverage_chooser = Some(id),
+            ChooserTag::Related => self.related_chooser = Some(id),
+        }
         self.after_chooser_events(events, fx);
         if closed_empty && matches!(self.mode, Mode::Chooser { .. }) {
             self.on_mode(ModeMsg::ChooserClose, fx);
+        } else if !matches!(tag, ChooserTag::None) {
+            self.arm_preview_deadline(fx);
         }
+    }
+
+    /// Open the scope-coverage chooser and remember its id so a worker reply can retry its
+    /// pending first page and its boundary errors get coverage wording.
+    pub(crate) fn open_coverage_chooser(
+        &mut self,
+        source: Box<dyn ChooserSource>,
+        fx: &mut ReaderEffects,
+    ) {
+        self.open_chooser_tagged(source, fx, ChooserTag::Coverage);
+    }
+
+    /// Open the related chooser and remember its id for pending-page retries and disclosures.
+    pub(crate) fn open_related_chooser(
+        &mut self,
+        source: Box<dyn ChooserSource>,
+        fx: &mut ReaderEffects,
+    ) {
+        self.open_chooser_tagged(source, fx, ChooserTag::Related);
     }
 
     /// Register a named chooser source factory (native extensions and the extension port).
@@ -229,6 +275,8 @@ impl Reader {
     }
 
     pub(crate) fn chooser_cancel(&mut self, fx: &mut ReaderEffects) {
+        self.coverage_chooser = None;
+        self.related_chooser = None;
         if let Some(c) = self.chooser.as_mut() {
             c.close();
         }
@@ -238,6 +286,22 @@ impl Reader {
     }
 
     /// An asynchronous page answer (the Reader only sees this message shape).
+    /// Close the coverage chooser mode if it is still open.
+    pub(crate) fn close_coverage_chooser(&mut self, fx: &mut ReaderEffects) {
+        self.coverage_chooser = None;
+        if matches!(self.mode, Mode::Chooser { .. }) {
+            self.on_mode(ModeMsg::ChooserClose, fx);
+        }
+    }
+
+    /// Close the related chooser mode if it is still open.
+    pub(crate) fn close_related_chooser(&mut self, fx: &mut ReaderEffects) {
+        self.related_chooser = None;
+        if matches!(self.mode, Mode::Chooser { .. }) {
+            self.on_mode(ModeMsg::ChooserClose, fx);
+        }
+    }
+
     pub(crate) fn on_chooser_page(&mut self, msg: ChooserPageMsg, fx: &mut ReaderEffects) {
         let events = self
             .chooser
@@ -258,7 +322,27 @@ impl Reader {
         }
     }
 
-    fn after_chooser_events(&mut self, events: Vec<ChooserEvent>, fx: &mut ReaderEffects) {
+    pub(crate) fn after_chooser_events(
+        &mut self,
+        events: Vec<ChooserEvent>,
+        fx: &mut ReaderEffects,
+    ) {
+        let coverage = self
+            .coverage_chooser
+            .is_some_and(|id| self.chooser.as_ref().is_some_and(|c| c.id() == id))
+            || (self.coverage_chooser.is_some()
+                && self
+                    .chooser
+                    .as_ref()
+                    .is_some_and(|c| c.phase() == ChooserPhase::Closed));
+        let related = self
+            .related_chooser
+            .is_some_and(|id| self.chooser.as_ref().is_some_and(|c| c.id() == id))
+            || (self.related_chooser.is_some()
+                && self
+                    .chooser
+                    .as_ref()
+                    .is_some_and(|c| c.phase() == ChooserPhase::Closed));
         for ev in events {
             match ev {
                 ChooserEvent::Present {
@@ -266,9 +350,27 @@ impl Reader {
                     refined,
                     status,
                 } => self.emit_chooser_present(title, refined, status, fx),
-                ChooserEvent::NoMatches => self.say(t(M::ChooserNoMatches), fx),
+                ChooserEvent::NoMatches => {
+                    if related {
+                        self.say_preview_boundary(gorca_i18n::MsgId::RelatedNoContent, fx);
+                        self.close_related_chooser(fx);
+                    } else if coverage {
+                        self.say_preview_boundary(gorca_i18n::MsgId::CoverageNoItems, fx);
+                        self.close_coverage_chooser(fx);
+                    } else {
+                        self.say(t(M::ChooserNoMatches), fx);
+                    }
+                }
                 ChooserEvent::SourceUnavailable(_) => {
-                    self.say(t(M::ChooserSourceUnavailable), fx);
+                    if related {
+                        self.say_preview_boundary(gorca_i18n::MsgId::RelatedUnavailable, fx);
+                        self.close_related_chooser(fx);
+                    } else if coverage {
+                        self.say_preview_boundary(gorca_i18n::MsgId::CoverageUnavailable, fx);
+                        self.close_coverage_chooser(fx);
+                    } else {
+                        self.say(t(M::ChooserSourceUnavailable), fx);
+                    }
                 }
                 ChooserEvent::ItemUnavailable => {
                     self.say(t(M::ChooserItemUnavailable), fx);
@@ -391,6 +493,8 @@ impl Reader {
                 ItemKey::Node(_) | ItemKey::Opaque(_) => false,
             };
         if !keep_open && matches!(self.mode, Mode::Chooser { .. }) {
+            self.coverage_chooser = None;
+            self.related_chooser = None;
             self.on_mode(ModeMsg::ChooserActivate { secondary }, fx);
         }
         self.apply_chooser_effects(effects, fx);
@@ -476,6 +580,11 @@ impl Reader {
                     self.copy_text_to_clipboard(&text, fx);
                 }
                 ChooserEffect::Speak(text) => self.say(&text, fx),
+                ChooserEffect::JumpTo { target } => {
+                    if self.review_jump_to(target, crate::review::JumpReason::Graph, fx) {
+                        self.speak_jump_destination(target.node, fx);
+                    }
+                }
             }
         }
     }

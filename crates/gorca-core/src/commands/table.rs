@@ -337,6 +337,11 @@ pub enum CoreCmd {
     BraillePanLeftCell,
     BraillePanRightCell,
     BrailleRefresh,
+    InfoCoverage,
+    BrowseCoverageList,
+    BrowseCoverageAlternative,
+    BrowseRelated,
+    BrowseGist,
 }
 
 /// Pattern matching every command that is declared but not implemented yet.
@@ -380,12 +385,13 @@ macro_rules! planned_cmds {
             | CoreCmd::QuicknavPrevDifferentStyle
             | CoreCmd::QuicknavNextReference
             | CoreCmd::QuicknavPrevReference
+            | CoreCmd::BrowseGist
     };
 }
 pub(crate) use planned_cmds;
 
 /// Number of commands.
-pub const COUNT: usize = 323;
+pub const COUNT: usize = 328;
 
 impl CoreCmd {
     /// Every command, in discriminant order.
@@ -713,6 +719,11 @@ impl CoreCmd {
         CoreCmd::BraillePanLeftCell,
         CoreCmd::BraillePanRightCell,
         CoreCmd::BrailleRefresh,
+        CoreCmd::InfoCoverage,
+        CoreCmd::BrowseCoverageList,
+        CoreCmd::BrowseCoverageAlternative,
+        CoreCmd::BrowseRelated,
+        CoreCmd::BrowseGist,
     ];
 }
 
@@ -4597,6 +4608,66 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
         bypass: Bypass::CHOOSER.union(Bypass::PROMPT),
         help: M::CmdBrailleRefresh,
         gate: None,
+        hatch: false,
+    },
+    CmdSpec {
+        cmd: CoreCmd::InfoCoverage,
+        name: "info.coverage",
+        available: Availability::Implemented,
+        contexts: ContextMask::FOCUS_BROWSE_REVIEW,
+        max_press: 2,
+        interrupts: true,
+        bypass: Bypass::empty(),
+        help: M::CmdInfoCoverage,
+        gate: Some(RuntimeGate::Preview),
+        hatch: false,
+    },
+    CmdSpec {
+        cmd: CoreCmd::BrowseCoverageList,
+        name: "browse.coverage_list",
+        available: Availability::Implemented,
+        contexts: ContextMask::FOCUS_BROWSE_REVIEW,
+        max_press: 1,
+        interrupts: true,
+        bypass: Bypass::empty(),
+        help: M::CmdBrowseCoverageList,
+        gate: Some(RuntimeGate::Preview),
+        hatch: false,
+    },
+    CmdSpec {
+        cmd: CoreCmd::BrowseCoverageAlternative,
+        name: "browse.coverage_alternative",
+        available: Availability::Implemented,
+        contexts: ContextMask::FOCUS_BROWSE_REVIEW,
+        max_press: 1,
+        interrupts: true,
+        bypass: Bypass::empty(),
+        help: M::CmdBrowseCoverageAlternative,
+        gate: Some(RuntimeGate::Preview),
+        hatch: false,
+    },
+    CmdSpec {
+        cmd: CoreCmd::BrowseRelated,
+        name: "browse.related",
+        available: Availability::Implemented,
+        contexts: ContextMask::FOCUS_BROWSE_REVIEW,
+        max_press: 1,
+        interrupts: true,
+        bypass: Bypass::empty(),
+        help: M::CmdBrowseRelated,
+        gate: Some(RuntimeGate::Related),
+        hatch: false,
+    },
+    CmdSpec {
+        cmd: CoreCmd::BrowseGist,
+        name: "browse.gist",
+        available: Availability::Planned(Milestone::Later),
+        contexts: ContextMask::FOCUS_BROWSE_REVIEW,
+        max_press: 2,
+        interrupts: true,
+        bypass: Bypass::empty(),
+        help: M::CmdBrowseGist,
+        gate: Some(RuntimeGate::Summaries),
         hatch: false,
     },
 ];

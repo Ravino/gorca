@@ -60,7 +60,7 @@ fn reserved_key(key: ReservedKey) -> ReaderMsg {
     })
 }
 
-fn type_text(f: &mut Fx, text: &str) -> Vec<ReaderEffects> {
+pub(super) fn type_text(f: &mut Fx, text: &str) -> Vec<ReaderEffects> {
     text.chars()
         .map(|c| f.reader.handle(entry_key(c), f.now))
         .collect()
@@ -86,7 +86,7 @@ fn command_list_opens_from_focus_filters_and_runs_a_command() {
     assert!(said.contains("stop speech"), "{said:?}");
     // The S-2 list, the S-7 find commands, browse.elements_list and the S-9a copy commands;
     // `debug.explain_last` is implemented in debug builds only (KC-10).
-    let items = 150 + usize::from(cfg!(debug_assertions));
+    let items = 154 + usize::from(cfg!(debug_assertions));
     assert!(said.contains(&format!("{items} items")), "{said:?}");
     // Filtering narrows to the time/date command.
     let fxs = type_text(&mut f, "date");

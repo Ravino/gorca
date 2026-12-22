@@ -4,7 +4,7 @@
 
 use gorca_graph::{
     EdgeKind, GraphKeys, GraphLimits, GraphMeta, GraphScope, GraphSnapshot, NodeInfo, NodeProvider,
-    Privacy, StablePath, build_snapshot,
+    Privacy, StablePath, build_snapshot, build_snapshot_with_ids,
 };
 use gorca_model::redact::{coded_entry_is_secret, entry_is_secret};
 use gorca_model::sem::SemEntry;
@@ -133,6 +133,20 @@ impl WebDoc {
     ) -> GraphSnapshot {
         let provider = DocProvider { doc: self, meta };
         build_snapshot(&provider, GraphScope::Document(doc), limits, keys, epoch)
+    }
+
+    /// [`WebDoc::graph_snapshot_for`] plus the [`DocNodeId`] aligned with each node
+    /// (ADR-0036 §5.1).
+    pub fn graph_snapshot_for_with_ids(
+        &self,
+        doc: DocId,
+        meta: GraphMeta,
+        limits: GraphLimits,
+        keys: GraphKeys,
+        epoch: Epoch,
+    ) -> (GraphSnapshot, Arc<[DocNodeId]>) {
+        let provider = DocProvider { doc: self, meta };
+        build_snapshot_with_ids(&provider, GraphScope::Document(doc), limits, keys, epoch)
     }
 
     /// GV-1 stable path of `id` with explicit keys and application metadata.

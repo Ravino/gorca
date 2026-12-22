@@ -290,6 +290,9 @@ pub struct AppActor {
     /// Set by the runtime when this actor is retired (preempted or removed): a retired actor
     /// must not write its old application's directory entries or emit Reader events (S-1).
     retired: Option<Arc<AtomicBool>>,
+    /// Shared preview runtime: an X-5 latch bump revokes every cached representation field and
+    /// related index immediately (ADR-0036 §5.3).
+    representation: Option<crate::representation::RepresentationRuntime>,
 }
 
 /// `showing` events forwarded per [`SHOWING_WINDOW`]: a banner is one event, an overview maps
@@ -376,6 +379,7 @@ impl AppActor {
             settings_info_gen: 0,
             info_generation: 0,
             retired: None,
+            representation: None,
         }
     }
 
@@ -397,6 +401,16 @@ impl AppActor {
     #[must_use]
     pub fn with_retired(mut self, retired: Arc<AtomicBool>) -> Self {
         self.retired = Some(retired);
+        self
+    }
+
+    /// Share the preview runtime so an X-5 latch revokes its caches immediately.
+    #[must_use]
+    pub fn with_representation(
+        mut self,
+        representation: crate::representation::RepresentationRuntime,
+    ) -> Self {
+        self.representation = Some(representation);
         self
     }
 
@@ -443,6 +457,18 @@ impl AppActor {
                 .set_graph_meta(gorca_graph::GraphMeta::from_app_info(info, true));
         }
         let marked = self.writer.force_secret_all();
+        if let Some(web) = &self.web {
+            web.notify_sensitive();
+        }
+        if let Some(rt) = &self.representation
+            && rt.is_enabled()
+        {
+            let _ = rt.bump_epoch();
+            let _ = self
+                .links
+                .background
+                .try_send(BackgroundMsg::PrivacyRevoked);
+        }
         tracing::debug!(app = ?self.app, marked, "application is X-5 sensitive");
     }
 

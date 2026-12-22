@@ -654,6 +654,17 @@ impl MirrorHandle {
         *self.shared.graph_meta.load_full()
     }
 
+    /// Mark this application's attached graph metadata X-5 sensitive immediately. Used by the
+    /// fail-closed fetch latch so a representation build started before the next app-actor pump
+    /// still sees the real sensitive flag (ADR-0002 X-5, ADR-0036 §5.4).
+    pub fn mark_app_sensitive(&self) {
+        let mut meta = self.graph_meta_value();
+        if !meta.app_sensitive {
+            meta.app_sensitive = true;
+            self.shared.graph_meta.store(Arc::new(meta));
+        }
+    }
+
     /// Visit up to `limit` live snapshots of this mirror, stopping early when `f` returns true.
     /// Returns `(hit, truncated)`: `hit` when `f` stopped the scan, `truncated` when at least
     /// one live snapshot was left unvisited (the limit or remaining budget was reached), so

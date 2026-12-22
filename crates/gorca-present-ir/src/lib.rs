@@ -72,8 +72,11 @@ pub enum Reason {
     /// rewrite, an "extension disabled" notice (M22b4). The producer is in `Origin::via`; there
     /// is no fused entry behind it.
     Ext,
+    /// An explicit experimental-preview output (ADR-0036 §4.2): `info.coverage` summaries and
+    /// preview boundary sentences. Append-only code 12.
+    Preview,
     /// A reason of a newer host: edits must leave the IR unedited. The code is never a registered
-    /// one (`0..=11`): [`UnknownReason`] has a private field and is made only by
+    /// one (`0..=12`): [`UnknownReason`] has a private field and is made only by
     /// [`Reason::unknown`] or [`Reason::from_code`], which map a registered code to its own
     /// variant.
     Unknown(UnknownReason),
@@ -107,6 +110,7 @@ impl Reason {
             Reason::Window => 9,
             Reason::Notice => 10,
             Reason::Ext => 11,
+            Reason::Preview => 12,
             Reason::Unknown(u) => u.0,
         }
     }
@@ -129,6 +133,7 @@ impl Reason {
             9 => Reason::Window,
             10 => Reason::Notice,
             11 => Reason::Ext,
+            12 => Reason::Preview,
             c => Reason::Unknown(UnknownReason(c)),
         }
     }
@@ -777,9 +782,10 @@ mod tests {
             Reason::Window,
             Reason::Notice,
             Reason::Ext,
+            Reason::Preview,
         ];
         let codes: Vec<u16> = all.iter().map(|r| r.code()).collect();
-        assert_eq!(codes, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+        assert_eq!(codes, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
         for r in all {
             assert_eq!(Reason::from_code(r.code(), true, 0b101), r);
         }
@@ -1030,6 +1036,7 @@ mod tests {
             | Reason::Window
             | Reason::Notice
             | Reason::Ext
+            | Reason::Preview
             | Reason::Unknown(_) => (),
         };
         let _ = |a: ArgVal| match a {

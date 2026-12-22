@@ -4,7 +4,7 @@
 
 use gorca_graph::{
     AppStableId, EdgeKind, GraphKeys, GraphLimits, GraphMeta, GraphScope, GraphSnapshot, NodeInfo,
-    NodeProvider, Privacy, StablePath, build_snapshot,
+    NodeProvider, Privacy, StablePath, build_snapshot, build_snapshot_with_ids,
 };
 use gorca_model::sem::SemEntry;
 use gorca_model::{ChildList, Epoch, Lookup, NodeKey, NodeSnapshot, RelationKind, Value};
@@ -31,6 +31,23 @@ pub fn snapshot(
     build_snapshot(&provider, GraphScope::Surface(surface), limits, keys, epoch)
 }
 
+/// [`snapshot`] plus the [`NodeKey`] aligned with each snapshot node (ADR-0036 §5.1).
+pub fn snapshot_with_ids(
+    handle: &MirrorHandle,
+    surface: NodeKey,
+    limits: GraphLimits,
+    keys: GraphKeys,
+    meta: GraphMeta,
+    epoch: Epoch,
+) -> (GraphSnapshot, Arc<[NodeKey]>) {
+    let provider = MirrorProvider {
+        handle,
+        surface,
+        meta,
+    };
+    build_snapshot_with_ids(&provider, GraphScope::Surface(surface), limits, keys, epoch)
+}
+
 impl MirrorHandle {
     /// The application-level graph metadata attached by the app actor ([`GraphMeta::default`]
     /// until set).
@@ -48,6 +65,18 @@ impl MirrorHandle {
         epoch: Epoch,
     ) -> GraphSnapshot {
         snapshot(self, surface, limits, keys, meta, epoch)
+    }
+
+    /// GV-3 snapshot plus the surface's [`NodeKey`] per node (ADR-0036 §5.1).
+    pub fn graph_snapshot_with_ids(
+        &self,
+        surface: NodeKey,
+        limits: GraphLimits,
+        keys: GraphKeys,
+        meta: GraphMeta,
+        epoch: Epoch,
+    ) -> (GraphSnapshot, Arc<[NodeKey]>) {
+        snapshot_with_ids(self, surface, limits, keys, meta, epoch)
     }
 
     /// GV-1 stable path of `node` within the `surface` tree, with explicit keys.

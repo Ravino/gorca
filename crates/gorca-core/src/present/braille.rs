@@ -625,6 +625,27 @@ impl Reader {
         self.say_queued(&text, fx);
     }
 
+    /// Preview answers (`info.coverage`, boundaries): same redacted IR as speech, only when
+    /// braille is already active and never touching its settings or flash gate.
+    pub(crate) fn braille_info_ir(&mut self, ir: &Redacted, fx: &mut ReaderEffects) {
+        if !self.braille_ready() {
+            return;
+        }
+        let epoch = self.epoch.current();
+        self.braille_show_ir_full(
+            PresentKind::Info,
+            epoch,
+            ir,
+            ir.node,
+            StyleHint::Auto,
+            None,
+            None,
+            false,
+            false,
+            fx,
+        );
+    }
+
     /// Info answers (`info.time_date`, `info.where_am_i`, ...): same words as speech, non-flash.
     pub(crate) fn braille_info_text(&mut self, text: &str, fx: &mut ReaderEffects) {
         if !self.braille_ready() {
