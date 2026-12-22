@@ -158,8 +158,12 @@ fn current_word(c: Current) -> Option<M> {
 }
 
 /// The state words of web content in NVDA's `State` order (some sort after required/invalid).
-/// `focus` is true when the node just took the focus: an unselected list or tree item then says
-/// "not selected" (NVDA's `OutputReason.FOCUS`); browse mode never does.
+/// `focus` is true when the node just took the focus: an unselected option or tree item then
+/// says "not selected" (NVDA's `OutputReason.FOCUS`); browse mode never does. A selectable list
+/// item (for example a selectable message row) speaks its selection state in both modes: the
+/// semantic layer explicitly marks it selectable (`Select::On`/`Select::Off`) instead of
+/// `Select::NotSelectable`, so that is the content's own selection context; ordinary list items
+/// stay silent.
 pub(crate) fn web_state_fields(entry: &SemEntry, focus: bool, fields: &mut SmallVec<[Field; 6]>) {
     let sem = &entry.sem;
     let role = sem.role;
@@ -168,24 +172,22 @@ pub(crate) fn web_state_fields(entry: &SemEntry, focus: bool, fields: &mut Small
         role,
         SemRole::MenuItem | SemRole::MenuItemCheckbox | SemRole::MenuItemRadio
     );
-    let quiet_selected = menu_item
-        || matches!(
-            role,
-            SemRole::ListItem | SemRole::Option | SemRole::TreeItem
-        );
+    let quiet_selected = menu_item || matches!(role, SemRole::Option | SemRole::TreeItem);
     let selectable = sem.select != Select::NotSelectable;
+    let selectable_list_item = role == SemRole::ListItem && selectable;
     if sem.avail == Avail::Disabled && !never_disabled(role) {
         fields.push(word(FieldKind::STATE, M::StateUnavailable, Group::Avail));
     }
     if sem.select == Select::On && !(quiet_selected && selectable) {
         fields.push(word(FieldKind::STATE, M::StateSelected, Group::Select));
-    } else if quiet_selected
-        && !menu_item
+    } else if !menu_item
         && sem.select == Select::Off
-        && focus
-        && sem.flags.contains(SemFlags::FOCUSABLE)
+        && (selectable_list_item
+            || (quiet_selected && focus && sem.flags.contains(SemFlags::FOCUSABLE)))
     {
-        // NVDA says what is not selected only when the node takes the focus.
+        // NVDA says what is not selected only when the node takes the focus; an explicitly
+        // selectable list item carries selection as its content state, so it says it in browse
+        // mode too (ordinary `NotSelectable` list items never reach this branch).
         fields.push(word(FieldKind::STATE, M::StateNotSelected, Group::Select));
     }
     if sem.flags.contains(SemFlags::BUSY) {

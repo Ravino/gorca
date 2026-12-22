@@ -573,7 +573,8 @@ mod tests {
         use gorca_model::sem::{Avail, Invalid, Popup, Select};
         let mut web = CTX;
         web.web = true;
-        // A disabled, selected list item: a web focus keeps quiet about both, the question does not.
+        // A disabled, selected list item: web focus keeps quiet about the disabled state (it is
+        // not meaningful on a list item) and speaks the selection; the question says both.
         let mut e = entry(SemRole::ListItem, "Pro");
         e.sem.avail = Avail::Disabled;
         e.sem.select = Select::On;
@@ -585,7 +586,8 @@ mod tests {
                 .iter()
                 .any(|f| matches!(&f.content, Content::Msg { id: m, .. } if *m == id))
         };
-        assert!(!says(&focus, M::StateSelected));
+        assert!(says(&focus, M::StateSelected));
+        assert!(!says(&focus, M::StateUnavailable));
         assert!(says(&ask, M::StateSelected) && says(&ask, M::StateUnavailable));
         // A popup and a validity the focus rows keep quiet about are kept by the question.
         let mut f = entry(SemRole::Button, "Menu");
@@ -601,6 +603,61 @@ mod tests {
         let run = entry(SemRole::Unknown, "");
         let ir = compose(&run, key(), Reason::WhereAmI, web).expect("where am i");
         assert!(says(&ir, M::RoleStaticText));
+    }
+
+    #[test]
+    fn selectable_web_list_items_speak_selected_and_not_selected_in_focus_and_browse() {
+        use gorca_model::sem::Select;
+        let mut web = CTX;
+        web.web = true;
+        let mut e = entry(SemRole::ListItem, "Alice, 10:42");
+        let says = |ir: &PresIr, id: M| {
+            ir.fields
+                .iter()
+                .any(|f| matches!(&f.content, Content::Msg { id: m, .. } if *m == id))
+        };
+        e.sem.select = Select::On;
+        let focus = compose(&e, key(), Reason::Focus, web).expect("focus");
+        assert!(says(&focus, M::StateSelected));
+        let browse = crate::browse::marker_fields(&e, false);
+        assert!(
+            browse
+                .iter()
+                .any(|f| f.content == Content::word(M::StateSelected))
+        );
+        e.sem.select = Select::Off;
+        let focus = compose(&e, key(), Reason::Focus, web).expect("focus");
+        assert!(says(&focus, M::StateNotSelected));
+        let browse = crate::browse::marker_fields(&e, false);
+        assert!(
+            browse
+                .iter()
+                .any(|f| f.content == Content::word(M::StateNotSelected))
+        );
+        // A non-selectable list item says neither, in focus or in browse mode.
+        e.sem.select = Select::NotSelectable;
+        let focus = compose(&e, key(), Reason::Focus, web).expect("focus");
+        assert!(!says(&focus, M::StateSelected) && !says(&focus, M::StateNotSelected));
+        let browse = crate::browse::marker_fields(&e, false);
+        assert!(!browse.iter().any(|f| {
+            f.content == Content::word(M::StateNotSelected)
+                || f.content == Content::word(M::StateSelected)
+        }));
+        // Options and tree items keep NVDA's focus-only "not selected" and quiet selection.
+        for role in [SemRole::Option, SemRole::TreeItem] {
+            let mut o = entry(role, "One");
+            o.sem.select = Select::On;
+            let focus = compose(&o, key(), Reason::Focus, web).expect("focus");
+            assert!(!says(&focus, M::StateSelected), "{role:?}");
+            o.sem.select = Select::Off;
+            let browse = crate::browse::marker_fields(&o, false);
+            assert!(
+                !browse
+                    .iter()
+                    .any(|f| f.content == Content::word(M::StateNotSelected)),
+                "{role:?}"
+            );
+        }
     }
 
     #[test]
