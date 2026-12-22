@@ -8,24 +8,25 @@ gorca (Gorca Orchestrates Real-time Concurrent Accessibility) is a screen reader
 meant to be a fast, stable replacement for Orca: it runs on an async event loop with explicit state
 machines and is designed to stay responsive when the desktop or an application misbehaves.
 
-**Status: 0.5.1 early alpha release.** Phase 2 closed on 2026-12-19, and the version ladder (0.1
-alpha to 1.0) is the working plan (see [Status](#status)). The latest public release, [`v0.5.1`],
+**Status: 0.6.0 early alpha release.** Phase 2 closed on 2026-12-19, and the version ladder (0.1
+alpha to 1.0) is the working plan (see [Status](#status)). The latest public release, [`v0.6.0`],
 ships a portable static Linux x86_64 release bundle with the daemon, the host-glibc braille
 helper sidecar, extensions, first-party plugin packages (Telegram Web and the system scopes data
 package), cue sounds, the settings app, the Shell helper and the installer on
-[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.5.1). On top of 0.5.0's optional
-second accessibility source, the AccessKit-tree connector beside AT-SPI (developer/test source,
-off by default; see [sources](docs/user-guide/sources.md)), 0.5.1 adds Telegram Web round-2
-fixes: selection-mode select action and count status, menu/mention locate, non-occluded locate
-sampling, direct-node `actions_hint` defaulting to `off` (the `verbose` preset sets `word`) and
-selectable list-item speech/activation. It
+[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.6.0). On top of 0.5.1's
+Telegram Web round-2 fixes and the 0.5.0 AccessKit-tree connector beside AT-SPI, 0.6.0 is a
+research preview of math and immersive representation (ADR-0036 Accepted): schema 10
+`[experimental]` with `representation` / `related` flags off by default, exact integer
+presentation field, `info.coverage` / `browse.coverage_list` / `browse.coverage_alternative`
+(Partial-only alternative) and a RAM-only content-keyed `browse.related` chooser; no default key
+bindings, no automatic output or channel toggles. It
 is developed and tested on a single Debian 13 machine. Expect rough edges, no apt package yet,
 and settings and interfaces that can still change; backward compatibility with older formats and
 interfaces is not a goal. Braille output over BrlAPI/liblouis is implemented (ADR-0009); it is
 optional and needs the helper sidecar plus optional runtime libraries, and is validated on a
 virtual display so far.
 
-[`v0.5.1`]: https://github.com/Ravino/gorca/releases/tag/v0.5.1
+[`v0.6.0`]: https://github.com/Ravino/gorca/releases/tag/v0.6.0
 
 ## About the name
 
@@ -281,6 +282,17 @@ the first closed alpha; the milestone ledger is in `docs/plan/phase-3.md` §1.1.
   daemon is static musl, a host-glibc `gorca-braille-helper` sidecar (`libexec/gorca/`) `dlopen`s
   `libbrlapi` and `liblouis`; if the helper or libraries are missing, braille reports Unavailable
   and the rest of gorca keeps working. See [`docs/user-guide/braille.md`](docs/user-guide/braille.md).
+- Representation preview (0.6.0, Block 5 / ADR-0036 accepted, off by default): schema 10
+  `[experimental]` `representation` unlocks `info.coverage`, the "Scope coverage" chooser
+  (`browse.coverage_list`) and `browse.coverage_alternative` (nearest covered alternative for
+  `Partial` nodes); `related` adds a RAM-only content-keyed hashed-ngram index and the "Related
+  here" chooser (`browse.related`). Exact integer field math, heuristic versioned tables,
+  no default bindings, safe mode off, restart required, privacy fail-closed, no persistence,
+  model, sidecar or network; `gorca debug field-export --fixture` writes deterministic text-free
+  JSONL. Evidence is PARTIAL only on R-8 memory (logical 96 MiB store cap passes; measured RSS
+  ~124.5 MiB with retention and the 50 000-node snapshot cap; related builds >800 ms at 30k–50k
+  fail closed; R-9 scan is load-sensitive; Russian P@5 0.5733 under the accepted 0.55 floor).
+  See [`docs/user-guide/representation.md`](docs/user-guide/representation.md).
 
 Planned, not done:
 
@@ -320,9 +332,9 @@ Planned, not done:
   menu merging and chooser action menu (ADR-0028), voicego `SOUND_THEME` (ADR-0033), terminal
   TUI items (M16), an installed `ext-vte` 0.4.0 component rebuild for 0.5.0, the deferred host
   soaks and GPU execution for the perception layer.
-- Forward-looking research: the math vision for immersive screen-reading representations is
-  recorded in `docs/reports/2026-12-19-math-researcher-immersive-representation-vision.md` and
-  deferred.
+- Forward-looking research: the 0.6.0 representation preview is opt-in; live field-export scope,
+  the Uncovered structural alternative, R4b gist, ONNX/`gorca-perceive` sidecar, SOM, HNSW/ANN,
+  persistence and the blind-user study/default-on remain deferred (ADR-0036 §8.3/§8.4).
 
 See [`docs/status.md`](docs/status.md) for the user-facing feature board and release blocks,
 `docs/plan/phase-3.md` for the plan and its milestone ledger, and `CHANGELOG.md` for the detail.
@@ -432,8 +444,8 @@ target/release/gorca --help
   unit, `contrib/systemd/gorca-fallback.service`, starts Orca without `--replace` only after a
   crash loop (start limit hit). The units are not enabled at login; `gorca-toggle` toggles
   `gorca.service` with Super+Alt+G.
-- **Install (0.5.1):** download `gorca-0.5.1-linux-x86_64.tar.gz` and its `.sha256` from
-  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.5.1), verify the checksum,
+- **Install (0.6.0):** download `gorca-0.6.0-linux-x86_64.tar.gz` and its `.sha256` from
+  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.6.0), verify the checksum,
   extract the tarball and run `./install.sh --system` (preview with `--dry-run`, check with
   `--verify`) from the extracted directory; or build from source with `make release` and run
   `tools/install-dev.sh --system`. The installer puts the binary at `/usr/local/bin/gorca`, the
