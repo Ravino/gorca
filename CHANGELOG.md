@@ -3,14 +3,120 @@
 All notable changes to gorca are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The workspace
-version in `Cargo.toml` is `0.6.0`; release bundles take their version from the release tag
+version in `Cargo.toml` is `0.7.0`; release bundles take their version from the release tag
 (see `docs/release/process.md`). The first public release is `0.1.0` (the first closed alpha:
 Phase 2 close-out, M11 hardening, the packaging slice and the public release preparation); the
-current release is `0.6.0`.
+current release is `0.7.0`.
 The entries below summarise the work since the project started on 2026-10-12. The detailed record
 is `docs/decisions.md`.
 
 ## [Unreleased]
+
+## [0.7.0] - 2026-12-23
+
+### Changes in 0.7.0
+
+Research preview of the model-free content backend (Block 0.7.0, ADR-0037 Accepted r2), on top
+of the 0.6.0 presentation field, off by default, opt-in and restart-scoped with no new commands,
+modes or default key bindings. The 0.6 presentation field (`phi`, `psi`, statuses, `M*`,
+`gorca.field.v1`, GV snapshots) and the Text/Struct encoders and keys are unchanged; nothing
+changes normal speech, braille, focus, browse or review output when the flags are off.
+
+Added
+
+- `gorca-content` (pure deterministic content-backend math, neutral and tokio-free; depends only
+  on `gorca-vector` and `smallvec`): 5-view availability masks (`Text`, `Struct`, `Layout`,
+  `Code`, reserved `Ocr`), explicit-mask block fusion `fusion.v1` into a common D=512 space with
+  uniform per-mille priors renormalised over present views (`sum w = 1`, empty mask -> `None`, no
+  finite-shift fallback), per-space calibrated `similarity.v2` thresholds (text `19661`/0.30,
+  struct/layout/code/fusion `58982`/0.90, `kmax = 16`, directed; `tau = 0.6` rejected for the
+  text encoder) with the mask-ceiling scaled fused predicate for cross-mask pairs, closed-form
+  one-step enrichment `enrich.v1` (`beta_milli = [250,250,250,250,0]`, `inferred_mask`
+  provenance), weighted-RRF `related.v2` ranking (fused 1.0/text 0.5/struct 0.3/layout 0.3/code
+  0.3/graph 0.25, K = 60), `semantic_alt.v1` helper for `Uncovered`, offline evaluation helpers
+  (IR metrics, `L_mask`/`L_cls`/`L_con`, label-leak diagnostic, cross-modal F1, recovery cosine),
+  `channels.v1` crosswalk, full structured `explain`, and deterministic text-free
+  `gorca.content.v1` export. Python reference `tools/research/representation/backend_reference.py`
+  and goldens `content_vectors.json`; properties, goldens and negative tests.
+- `gorca-features` views: text-free Layout encoder (`HashLayout`, D=64; role/selected flags/depth/
+  children/coarse bounds shape/size only; no names, descriptions, text lengths, hashes, app
+  class, raw coordinates or pixels) and symbol-preserving Code encoder (`HashCode`, D=64; only
+  non-empty, eligible, non-editable `Code`/`Math` code text after privacy/X-11 filtering; names
+  and descriptions never synthesize a Code view), Ocr reserved, multi-view pipeline; policy
+  exclusions drop all views before key derivation.
+- Schema 11 `[experimental]` adds `semantic_graph` and `semantic_alternative` (both `false`,
+  Base privacy keys, `Apply::Restart`, safe mode forces all six experimental keys off). Effective
+  rules: `semantic_graph_eff = representation && semantic_graph`,
+  `related_v2_eff = related && semantic_graph_eff`,
+  `semantic_alt_eff = representation && semantic_graph && semantic_alternative`; stamp-only
+  comment-preserving 10→11 migration with fixture; `gorca config check` warns for missing parent
+  keys; generated default config and `docs/config-reference.md` updated (schema 11).
+- Core runtime integration: content worker/index with `node_views` prebuilt once, lazy per-query
+  fused kNN (no scope-wide fused index, no runtime content graph; `repr_graph_edges = 0` by
+  design), bounded 16 MiB content overlay with all-state `SemanticAltCache` expiry/eviction and
+  public `semantic_alt_cache_bytes`/`semantic_alt_cache_entries` gauges, two-scope build
+  reservation within the 96 MiB logical store, worker abort/revocation cancellation, semantic-alt
+  job independent of Related readiness. `browse.related` upgrades in place to Related v2
+  (degraded/partial-view queries, inferred-view disclosure, "related index partial"/"related
+  unavailable", no scores spoken); `info.coverage` second press appends warm content-view counts;
+  `browse.coverage_alternative` adds the separately scored `Uncovered` semantic alternative
+  (`ContentSimilar` one-hop or `StructuralRelated` ≤2 UI hops ignoring `psi`; distinct wording,
+  never a typed relation or description; `Partial` and `psi` unchanged). New `repr_*` content
+  counters; fixture-only `gorca debug content-export --fixture` (deterministic byte-equal
+  `gorca.content.v1` JSONL, optional text-free `--include-eval` metrics, symlink-safe `--out`,
+  mode 0600); en/ru catalog entries.
+- Folded 0.6.x fix: `gorca ctl commands bind` validates the command name and its context against
+  the core command table and installed extension commands (`validate_bind_target`); unknown or
+  context-disallowed commands are refused with localized diagnostics before any config edit, and
+  the user-guide example now uses `focus`.
+- Evidence: `docs/reports/2026-12-23-{math-researcher-degtyar-070.md, review-block070.md}`,
+  `docs/reports/2026-12-23-test-engineer-block070-results/` (all run directories retained,
+  including earlier failing/loaded runs), final gate run `gates-20261223T100330Z-u3BRYc`
+  (release, powersave, 16 CPUs, loadavg 2.407/2.862/3.188, head `e75a05dd`): CB-1..CB-6 and
+  CB-8..CB-10 PASS on fixtures; **CB-7 PARTIAL** (store cap/partial, flag-off zero, runtime index
+  bytes and direct semantic-alt overlay 168 B/1 entry pass; allocation profiler for flag-off zero
+  and snapshot-level repeated-rebuild soak unmeasured; RSS/VmHWM 48,504 KiB synthetic); CB-6
+  key→speech A/B is the 0.6 Reader test under background Related v1 builds (baseline 0.202 ms /
+  loaded 0.229 ms p99, Δp99 0.027 ms; v2 content-worker load not separately measured); CB-8 full
+  GTK daemon partial (real Core + AccessKit in-process harness). Reviewer re-check verified all
+  seven must-fix findings fixed with no residual blocker.
+
+Changed
+
+- Calibration `similarity.v2`: `tau_q16` per space (text 0.30; struct/layout/code/fusion 0.90)
+  with mask-ceiling scaled fused threshold; `kmax = 16`, directed; uncalibrated
+  spaces fail closed. Related v2 on the existing 60-query ru+en corpus: pooled MRR@10 0.9477 /
+  P@5 0.6267 (en 0.9833 / 0.6800, ru 0.9120 / 0.5733 under the accepted 0.55 floor and below the
+  0.60 target); multimodal `related_quality_multiview.json` ablations show fused+enrichment
+  MRR@10 0.9792 / P@5 0.8417 with gains on textless/mixed/degraded subsets and no text-rich
+  regression (synthetic corpus; code ablation row 0.0 due to duplicate-key exclusion, not
+  asserted).
+- Performance (final gate run, release build, powersave, shared host loadavg
+  2.407/2.862/3.188, synthetic fixtures): fused lazy scan p99 1.886 ms at 10k / 13.276 ms at
+  100k (limits 3/20 ms); warm semantic-alt p99 1.290 ms at 10k (limit 50 ms); warm content
+  query p99 3.164 ms at 2k / 15.083 ms at 10k (limit 30 ms); cold content build p95 86.4 ms at
+  2k / 403.6 ms at 10k (targets 150/800 ms); v1 scan 0.570/6.227 ms and field overlay
+  0.789/5.661 ms p99; key→speech Δp99 0.027 ms.
+- Docs: `docs/user-guide/content-backend.md`, `docs/user-guide/representation.md`,
+  `docs/config-reference.md` (schema 11), `docs/plan/checklists/content-backend.md`,
+  `docs/adr/0037-content-backend-070.md` (Accepted r2, §13 as-built), `docs/status.md`,
+  `docs/plan/phase-3.md`, `docs/decisions.md`, `docs/reports/README.md`.
+
+Known limitations in 0.7.0
+
+- All four views are lexical deterministic hashed n-grams (no semantic model; learned encoders,
+  projections, weight packs and an optional local sidecar remain conditional 0.8.0 roadmap items
+  behind the owner model/licence/budget gate). ru P@5 0.5733 stays below the 0.60 target.
+- Non-text thresholds (struct/layout/code/fusion at 0.90) were calibrated on synthetic/small
+  fixtures; they are calibrated heuristics, not user-validated defaults.
+- CB-7 remains partial: no allocation profiler measurement for flag-off zero (verified
+  behaviourally) and no snapshot-level soak over repeated content rebuilds; CB-6 key→speech was
+  measured under Related v1 background builds; CB-8 full GTK3/GTK4 daemon transcript is partial.
+- Related stays one flat list (structural section grouping, Louvain/SOM, 2-hop content
+  similarity, HNSW/ANN deferred); runtime has no scope-wide content graph or fused index; the
+  50 000-node snapshot cap and the 800 ms related build limit still bound very large scopes.
+- Preview remains off by default and not default-on (no blind-user study); `gorca debug
+  content-export` and `field-export` are fixture-only; no live-scope export yet.
 
 ## [0.6.0] - 2026-12-22
 
@@ -1278,6 +1384,7 @@ Phase 2 (daily-driver reader)
   loop on a vanished session bus).
 
 [Unreleased]: https://github.com/Ravino/gorca/commits/main
+[0.7.0]: https://github.com/Ravino/gorca/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Ravino/gorca/releases/tag/v0.6.0
 [0.5.1]: https://github.com/Ravino/gorca/releases/tag/v0.5.1
 [0.5.0]: https://github.com/Ravino/gorca/releases/tag/v0.5.0
