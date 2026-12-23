@@ -26,6 +26,11 @@ use gorca_model::{AppId, AppInfo, ConnectorId, ConnectorKind, LocalId, NodeKey};
 
 const MANIFEST: &str = include_str!("../../../extensions/ext-gnome-shell/ext.toml");
 
+/// The native case builds its host while the WASM case compiles the component; the heavy
+/// compile can deschedule the native `list_sources` call past its 2 ms hook limit and leave
+/// the chooser source list empty (v0.8.0 tag CI). Serialize the two tests.
+static SERIAL: Mutex<()> = Mutex::new(());
+
 fn info() -> AppInfo {
     AppInfo {
         toolkit: Arc::from("clutter"),
@@ -204,6 +209,7 @@ fn run_case(host: &ExtHost) {
 
 #[test]
 fn the_native_shell_extension_registers_notifications_and_serves_pages_and_actions() {
+    let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
     let mut b = ExtHost::builder(Arc::new(MirrorDirectory::new()));
     let manifest = Manifest::parse(&MANIFEST.replace("backend = \"wasm\"", "backend = \"native\""))
         .expect("manifest");
@@ -250,6 +256,7 @@ fn shell_wasm_bytes() -> Vec<u8> {
 
 #[test]
 fn the_wasm_shell_extension_registers_notifications_and_serves_pages_and_actions() {
+    let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
     let manifest = Manifest::parse(MANIFEST).expect("manifest");
     let mut b = ExtHost::builder(Arc::new(MirrorDirectory::new()));
     b.add_wasm(manifest, &shell_wasm_bytes())

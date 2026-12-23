@@ -501,7 +501,7 @@ pub fn write_checkpoint_file(
             sync_dir(dir)?;
         }
         #[cfg(test)]
-        if FAIL_FINAL_RENAME.swap(false, std::sync::atomic::Ordering::SeqCst) {
+        if FAIL_FINAL_RENAME.with(|flag| flag.replace(false)) {
             return Err(ExpError::Io(std::io::Error::other(
                 "injected final rename failure",
             )));
@@ -524,7 +524,9 @@ pub fn write_checkpoint_file(
 }
 
 #[cfg(test)]
-static FAIL_FINAL_RENAME: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+thread_local! {
+    static FAIL_FINAL_RENAME: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
 
 fn sync_dir(dir: &Path) -> Result<(), ExpError> {
     let dirf = File::open(dir)?;
@@ -1030,7 +1032,7 @@ mod tests {
         assert_eq!(read_checkpoint_file(&path).expect("read gen1"), bytes1);
 
         // Final rename failure after rotation restores the old generation.
-        FAIL_FINAL_RENAME.store(true, std::sync::atomic::Ordering::SeqCst);
+        FAIL_FINAL_RENAME.with(|flag| flag.set(true));
         assert!(write_checkpoint_file(&dir, scope, &bytes2).is_err());
         assert_eq!(
             read_checkpoint_file(&path).expect("read old after rename fail"),
