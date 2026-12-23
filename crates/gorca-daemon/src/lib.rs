@@ -30,6 +30,7 @@ mod cli;
 mod clipboard;
 mod config_task;
 mod content;
+pub mod content_export;
 pub mod control;
 mod counters;
 mod crash;
@@ -951,18 +952,21 @@ async fn run_inner(
             "sources.accesskit is on but there is no runtime directory or socket path; connector is off"
         );
     }
-    // `[experimental]` is read once at startup (ADR-0036 §4.3): all four keys are Base and
-    // Apply::Restart. Safe mode forces every effective value off while the global file stays
+    // `[experimental]` is read once at startup (ADR-0036 §4.3, ADR-0037 §4.1): every key is Base
+    // and Apply::Restart. Safe mode forces every effective value off while the global file stays
     // readable/editable.
     let experimental = match opts.config_path.clone() {
         Some(path) => config_task::startup_experimental(&path).await,
         None => gorca_config::ExperimentalSettings::default(),
     };
+    let content_wanted = experimental.representation && experimental.semantic_graph;
     let experimental = if safe_mode {
         if experimental.representation
             || experimental.related
             || experimental.summaries
             || experimental.map_surface
+            || experimental.semantic_graph
+            || experimental.semantic_alternative
         {
             tracing::info!("safe mode: experimental representation preview is off");
         }
@@ -977,6 +981,9 @@ async fn run_inner(
         );
     if safe_mode {
         representation.note_safe_off();
+        if content_wanted {
+            representation.note_content_safe_off();
+        }
     }
     let repr_counters = representation.clone();
     let accesskit_enabled = accesskit_socket.is_some();

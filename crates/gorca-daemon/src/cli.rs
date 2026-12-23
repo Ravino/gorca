@@ -381,6 +381,8 @@ pub enum Parsed {
     Debug(crate::graph_export::GraphExportCmd),
     /// `gorca debug field-export ...`: read-only presentation-field JSONL export (ADR-0036 §4.4).
     FieldExport(crate::field_export::FieldExportCmd),
+    /// `gorca debug content-export ...`: fixture-only content JSONL export (ADR-0037 §4.4).
+    ContentExport(crate::content_export::ContentExportCmd),
     Help,
 }
 
@@ -445,6 +447,10 @@ USAGE: gorca [OPTIONS]
                                 [--max-nodes N] [--state-dir DIR]
                                    write a read-only, text-free presentation field
                                    (gorca.field.v1) as deterministic JSONL (ADR-0036 §4.4)
+       gorca debug content-export --fixture PATH [--scope ...] [--format jsonl]
+                                [--out PATH] [--max-nodes N] [--state-dir DIR] [--include-eval]
+                                   write a fixture-only, text-free content export
+                                   (gorca.content.v1) as deterministic JSONL (ADR-0037 §4.4)
 
 OPTIONS:
     --speech=voicego|ssip|auto   speech backend (default: auto = voicego, then speech-dispatcher)
@@ -1262,6 +1268,9 @@ pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Parsed, CliError
             Some("field-export") => {
                 crate::field_export::parse_debug_args(it).map(Parsed::FieldExport)
             }
+            Some("content-export") => {
+                crate::content_export::parse_debug_args(it).map(Parsed::ContentExport)
+            }
             Some(other) => Err(CliError::Unknown(format!("debug {other}"))),
             None => Err(CliError::MissingValue("debug")),
         };
@@ -1486,7 +1495,8 @@ mod tests {
             | Parsed::Ctl(_)
             | Parsed::Settings(_)
             | Parsed::Debug(_)
-            | Parsed::FieldExport(_) => {
+            | Parsed::FieldExport(_)
+            | Parsed::ContentExport(_) => {
                 panic!("unexpected help, config, plugin, input, diag, safe-mode or dict")
             }
         }

@@ -195,6 +195,20 @@ fn main() -> Result<ExitCode> {
             }
             return Ok(ExitCode::SUCCESS);
         }
+        Ok(Parsed::ContentExport(cmd)) => {
+            let mut o = gorca_daemon::Options::default().with_env(|k| std::env::var(k).ok());
+            if let Some(sd) = &cmd.state_dir {
+                o.layout = gorca_daemon::StateLayout::resolve(Some(sd), &|k| std::env::var(k).ok());
+            }
+            match gorca_daemon::content_export::execute(&cmd, o.layout.state_dir.as_deref()) {
+                Ok(()) => {}
+                Err(e) => {
+                    eprintln!("gorca debug: {e}");
+                    return Ok(ExitCode::FAILURE);
+                }
+            }
+            return Ok(ExitCode::SUCCESS);
+        }
         Ok(Parsed::Diag(cli)) => {
             let o = gorca_daemon::Options::default().with_env(|k| std::env::var(k).ok());
             let (text, ok) = gorca_daemon::run_diag_cli(&cli, &o.layout, o.home.as_deref(), &|k| {

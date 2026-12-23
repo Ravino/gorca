@@ -19,9 +19,11 @@ use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow, bail};
+#[cfg(test)]
+use gorca_graph::build_snapshot;
 use gorca_graph::{
     AppStableId, EdgeKind, GraphKeys, GraphLimits, GraphMeta, GraphScope, GraphSnapshot, Key,
-    NodeInfo, NodeProvider, Privacy, build_snapshot, key_from_hex, key_to_hex, random_key,
+    NodeInfo, NodeProvider, Privacy, build_snapshot_with_ids, key_from_hex, key_to_hex, random_key,
 };
 use gorca_model::{ConnectorId, DocId, Epoch, LocalId, NodeKey};
 use serde_json::Value;
@@ -375,6 +377,15 @@ pub fn execute(cmd: &GraphExportCmd, fallback_state_dir: Option<&Path>) -> Resul
     Ok(())
 }
 
+/// Raw fixture fields of one node, aligned with the built snapshot (content export only).
+#[derive(Clone, Debug)]
+pub(crate) struct FixtureRaw {
+    pub name: Option<String>,
+    pub description: Option<String>,
+    pub text: Option<String>,
+    pub secret: bool,
+}
+
 /// Load a fixture file and build its GV snapshot (shared by graph-export and field-export).
 pub(crate) fn load_fixture_snapshot(
     fixture: &Path,
@@ -386,6 +397,21 @@ pub(crate) fn load_fixture_snapshot(
         .with_context(|| format!("reading fixture {}", fixture.display()))?;
     let val: Value = serde_json::from_str(&text).context("parsing fixture JSON")?;
     snapshot_from_fixture_parts(&val, scope, max_nodes, keys)
+}
+
+/// Load a fixture snapshot together with the raw fields aligned to snapshot node order and the
+/// fixture's application privacy metadata (fixture-only content export).
+pub(crate) fn load_fixture_with_raw(
+    fixture: &Path,
+    scope: Option<&str>,
+    max_nodes: usize,
+    keys: GraphKeys,
+) -> Result<(GraphSnapshot, Vec<FixtureRaw>, GraphMeta)> {
+    let text = std::fs::read_to_string(fixture)
+        .with_context(|| format!("reading fixture {}", fixture.display()))?;
+    let val: Value = serde_json::from_str(&text).context("parsing fixture JSON")?;
+    let (snap, raw, meta) = fixture_parts_with_raw(&val, scope, max_nodes, keys)?;
+    Ok((snap, raw, meta))
 }
 
 fn snapshot_from_fixture(
@@ -402,6 +428,16 @@ fn snapshot_from_fixture_parts(
     max_nodes: usize,
     keys: GraphKeys,
 ) -> Result<GraphSnapshot> {
+    let (snap, _, _) = fixture_parts_with_raw(v, scope, max_nodes, keys)?;
+    Ok(snap)
+}
+
+fn fixture_parts_with_raw(
+    v: &Value,
+    scope: Option<&str>,
+    max_nodes: usize,
+    keys: GraphKeys,
+) -> Result<(GraphSnapshot, Vec<FixtureRaw>, GraphMeta)> {
     let obj = v
         .as_object()
         .ok_or_else(|| anyhow!("fixture must be a JSON object"))?;
@@ -527,8 +563,22 @@ fn snapshot_from_fixture_parts(
             relations.entry(from).or_default().push((kind, to));
         }
     }
+    let raw_by_id: HashMap<u64, FixtureRaw> = nodes
+        .iter()
+        .map(|n| {
+            (
+                n.id,
+                FixtureRaw {
+                    name: n.name.clone(),
+                    description: n.description.clone(),
+                    text: n.text.clone(),
+                    secret: n.secret,
+                },
+            )
+        })
+        .collect();
     let provider = FixtureProvider::new(nodes, relations, meta, revision)?;
-    Ok(build_snapshot(
+    let (snap, ids) = build_snapshot_with_ids(
         &provider,
         fscope,
         GraphLimits {
@@ -537,7 +587,19 @@ fn snapshot_from_fixture_parts(
         },
         keys,
         epoch,
-    ))
+    );
+    let raw = ids
+        .iter()
+        .map(|id| {
+            raw_by_id.get(id).cloned().unwrap_or(FixtureRaw {
+                name: None,
+                description: None,
+                text: None,
+                secret: false,
+            })
+        })
+        .collect();
+    Ok((snap, raw, meta))
 }
 
 #[derive(Clone, Debug)]

@@ -3398,7 +3398,7 @@ mod tests {
             "the original schema-1 text is kept as .bak-v1"
         );
         let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.contains("schema = 10"), "{text}");
+        assert!(text.contains("schema = 11"), "{text}");
         assert!(
             text.contains("rate = 40") && text.contains("pitch = 33"),
             "{text}"
@@ -3684,7 +3684,7 @@ ext.ext-test.level = 7
         );
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(
-            text.starts_with("# mine\nschema = 10\n[speech]\nrate = 40\n"),
+            text.starts_with("# mine\nschema = 11\n[speech]\nrate = 40\n"),
             "only the input array is added: {text}"
         );
         assert!(
@@ -3786,7 +3786,7 @@ ext.ext-test.level = 7
             original.as_bytes()
         );
         let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.starts_with("# keep\nschema = 10\n"), "{text}");
+        assert!(text.starts_with("# keep\nschema = 11\n"), "{text}");
         assert!(
             text.contains("site = \"https://term.example.org\""),
             "{text}"
@@ -4407,16 +4407,36 @@ ext.ext-test.level = 7
                 && !missing.related
                 && !missing.summaries
                 && !missing.map_surface
+                && !missing.semantic_graph
+                && !missing.semantic_alternative
         );
         std::fs::write(
             &path,
-            "schema = 10\n[experimental]\nrepresentation = true\nrelated = true\nsummaries = true\nmap_surface = true\n",
+            "schema = 11\n[experimental]\nrepresentation = true\nrelated = true\nsummaries = true\nmap_surface = true\nsemantic_graph = true\nsemantic_alternative = true\n",
         )
         .unwrap();
         let loaded = startup_experimental(&path).await;
-        assert!(loaded.representation && loaded.related && loaded.summaries && loaded.map_surface);
+        assert!(
+            loaded.representation
+                && loaded.related
+                && loaded.summaries
+                && loaded.map_surface
+                && loaded.semantic_graph
+                && loaded.semantic_alternative
+        );
+        assert!(loaded.related_v2_effective());
+        assert!(loaded.semantic_alternative_effective());
         let safe = loaded.safe_off();
-        assert!(!safe.representation && !safe.related && !safe.summaries && !safe.map_surface);
+        assert!(
+            !safe.representation
+                && !safe.related
+                && !safe.summaries
+                && !safe.map_surface
+                && !safe.semantic_graph
+                && !safe.semantic_alternative
+        );
+        assert!(!safe.related_v2_effective());
+        assert!(!safe.semantic_alternative_effective());
         // Safe mode leaves the file untouched.
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.contains("representation = true"));
