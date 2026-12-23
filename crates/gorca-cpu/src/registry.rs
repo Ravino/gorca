@@ -2,6 +2,7 @@
 //! Kernel specifications: the portable function (the specification), the faster implementations
 //! in preference order, and the resolution rule (ADR-0027 section 2.3).
 
+use crate::class::KernelClass;
 use crate::enabled::Enabled;
 use crate::feature::FeatureSet;
 
@@ -40,6 +41,8 @@ pub struct KernelSpec<F: 'static> {
     pub impls: &'static [Impl<F>],
     /// Inputs shorter than this use the portable function inline (CD-2). Set from the benchmark.
     pub min_len: usize,
+    /// Numeric class (ADR-0038 section 2.1).
+    pub class: KernelClass,
 }
 
 /// What resolution picked for one kernel.
@@ -101,16 +104,18 @@ impl<F: Copy> KernelSpec<F> {
         KernelInfo {
             id: self.id,
             min_len: self.min_len,
+            class: self.class,
             impls: self.impls.iter().map(|i| (i.name, i.requires)).collect(),
         }
     }
 }
 
 /// A kernel without its function type.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct KernelInfo {
     pub id: &'static str,
     pub min_len: usize,
+    pub class: KernelClass,
     /// Preference order, best first.
     pub impls: Vec<(&'static str, FeatureSet)>,
 }
@@ -119,19 +124,22 @@ pub struct KernelInfo {
 ///
 /// ```ignore
 /// kernel_spec!(pub static SPEC: fn(&str) -> usize = {
-///     id: "utf8-scalar-count", portable: portable, min_len: 64, impls: IMPLS,
+///     id: "utf8-scalar-count", portable: portable, min_len: 64,
+///     class: KernelClass::Exact, impls: IMPLS,
 /// });
 /// ```
 #[macro_export]
 macro_rules! kernel_spec {
     ($vis:vis static $name:ident : $fty:ty = {
-        id: $id:literal, portable: $portable:path, min_len: $min:expr, impls: $impls:expr $(,)?
+        id: $id:literal, portable: $portable:path, min_len: $min:expr,
+        class: $class:expr, impls: $impls:expr $(,)?
     }) => {
         $vis static $name: $crate::KernelSpec<$fty> = $crate::KernelSpec {
             id: $id,
             portable: $portable,
             impls: $impls,
             min_len: $min,
+            class: $class,
         };
     };
 }
@@ -228,6 +236,7 @@ mod tests {
         portable: p,
         impls: &IMPLS,
         min_len: 0,
+        class: KernelClass::Exact,
     };
 
     #[test]

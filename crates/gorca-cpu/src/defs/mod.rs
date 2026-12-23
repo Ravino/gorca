@@ -4,6 +4,14 @@
 //! the equivalence tests. No `unsafe` here.
 
 pub(crate) mod common_prefix;
+pub(crate) mod f32_axpy;
+pub(crate) mod f32_dot;
+pub(crate) mod f32_elem;
+pub(crate) mod f32_gemm_small;
+pub(crate) mod f32_l2sq;
+pub(crate) mod f32_matvec;
+pub(crate) mod f32_softmax;
+pub(crate) mod f32_topk;
 pub(crate) mod utf8_extend;
 pub(crate) mod utf8_scalar_count;
 

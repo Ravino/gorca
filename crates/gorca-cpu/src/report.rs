@@ -183,6 +183,7 @@ mod tests {
         KernelInfo {
             id,
             min_len: 0,
+            class: crate::class::KernelClass::Exact,
             impls: impls.iter().map(|(n, f)| (*n, FeatureSet::of(f))).collect(),
         }
     }

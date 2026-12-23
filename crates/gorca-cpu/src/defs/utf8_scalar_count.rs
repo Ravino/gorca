@@ -5,6 +5,7 @@
 //! caret and splice reply). Spec: the standard library's `chars().count()`.
 
 use crate::Impl;
+use crate::class::KernelClass;
 use crate::kernel_spec;
 
 /// Specification: the standard library (already word-at-a-time on the baseline).
@@ -19,6 +20,7 @@ kernel_spec!(pub static SPEC: CountFn = {
     id: "utf8-scalar-count",
     portable: utf8_scalar_count_portable,
     min_len: 128,
+    class: KernelClass::Exact,
     impls: IMPLS,
 });
 

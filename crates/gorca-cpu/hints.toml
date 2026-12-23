@@ -1,11 +1,59 @@
-# Measured speed-up of each implementation over the portable function (ADR-0027 section 4).
-# Written from `cargo bench -p gorca-cpu --bench kernels` on the reference machine; see
-# docs/reports/adr-0027-impl.md for the run. An absent entry means "not measured": the log
-# line then omits the "~Nx faster" clause. Format: `kernel-id/impl = factor`.
+# Measured speed-up of each implementation over the portable function (ADR-0027 section 4,
+# ADR-0038 section 2.3). Written from `cargo bench -p gorca-cpu --bench kernels` on the
+# reference machine; see docs/reports/adr-0027-impl.md and
+# docs/reports/2026-12-23-asm-simd-engineer-block08b.md for the runs. An absent entry means
+# "not measured": the log line then omits the "~Nx faster" clause. Format:
+# `kernel-id/impl = factor`.
 
-# Reference machine: Intel Core Ultra 9 285H, pinned to cpu 2, release profile; min of 3 runs,
-# host under load (see docs/reports/adr-0027-impl.md). Factors are over the portable function at
-# 1-4 KiB, rounded down to a stable value.
+# Text kernels (ADR-0027; reference machine: Intel Core Ultra 9 285H, pinned to cpu 2, release
+# profile; factors over the portable function at 1-4 KiB, rounded down).
 utf8-scalar-count/avx2 = 4.5
 common-prefix-chars/avx2 = 1.7
 utf8-extend-chars/avx2 = 4.0
+
+# f32 kernels (ADR-0038 0.8b1). Reference machine: Intel Core Ultra 9 285H (AVX2+FMA, no
+# AVX-512), Debian 13, release profile, pinned to cpu 2 with taskset, criteria sample 10-30;
+# host load recorded in the 0.8b1 report. Factors are rounded down from the measured median at
+# the kernel's reference input (dot/axpy/elem/l2sq/softmax: 1024 floats; matvec: 64x384;
+# matvec-t: 64x64; gemm-small: 64x64x64; topk: 10k scores). axpy is memory-bound and its
+# portable body autovectorises at the baseline, so no stable >= 1.2x factor was measured and
+# the entries are omitted (the log clause stays off). Softmax fallback tiers (avx/sse41) run
+# the shared tier-2 body at ~1.0x and are omitted for the same reason.
+f32-dot-fast/avx2_fma = 14.9
+f32-dot-fast/avx2 = 9.9
+f32-dot-fast/avx = 9.8
+f32-dot-fast/sse41 = 7.1
+f32-matvec/matvec_avx2_fma = 6.8
+f32-matvec/matvec_avx2 = 6.6
+f32-matvec/matvec_avx = 6.6
+f32-matvec/matvec_sse41 = 6.1
+f32-matvec-t/matvec_t_avx2_fma = 2.0
+f32-matvec-t/matvec_t_avx2 = 2.0
+f32-matvec-t/matvec_t_avx = 2.0
+f32-matvec-t/matvec_t_sse41 = 1.4
+f32-gemm-small/gemm_avx2_fma = 4.8
+f32-gemm-small/gemm_avx2 = 4.8
+f32-gemm-small/gemm_avx = 4.4
+f32-gemm-small/gemm_sse41 = 1.2
+f32-exp/exp_avx2_fma = 1.9
+f32-exp/exp_avx2 = 1.7
+f32-exp/exp_avx = 1.8
+f32-exp/exp_sse41 = 1.6
+f32-tanh/tanh_avx2_fma = 3.9
+f32-tanh/tanh_avx2 = 3.8
+f32-tanh/tanh_avx = 3.8
+f32-tanh/tanh_sse41 = 2.8
+f32-sigmoid/sigmoid_avx2_fma = 2.0
+f32-sigmoid/sigmoid_avx2 = 2.0
+f32-sigmoid/sigmoid_avx = 1.9
+f32-sigmoid/sigmoid_sse41 = 1.8
+f32-softmax-masked/avx2_fma = 5.8
+f32-softmax-masked/avx2 = 5.8
+f32-topk/avx2_fma = 4.9
+f32-topk/avx2 = 4.9
+f32-topk/avx = 4.6
+f32-topk/sse41 = 3.5
+f32-l2sq/avx2_fma = 5.0
+f32-l2sq/avx2 = 5.0
+f32-l2sq/avx = 4.7
+f32-l2sq/sse41 = 3.2

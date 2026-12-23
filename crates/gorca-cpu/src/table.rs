@@ -50,6 +50,30 @@ declare_kernels! {
     common_prefix_chars: fn(&[char], &[char]) -> usize = defs::common_prefix::SPEC,
     /// Append the scalars of a UTF-8 string to a `Vec<char>`.
     utf8_extend_chars: fn(&str, &mut Vec<char>) = defs::utf8_extend::SPEC,
+    /// Dot product of two `f32` slices.
+    f32_dot_fast: fn(&[f32], &[f32]) -> f32 = defs::f32_dot::SPEC,
+    /// `y += a * x` elementwise.
+    f32_axpy: fn(&mut [f32], f32, &[f32]) = defs::f32_axpy::SPEC,
+    /// Row-major matrix-vector product `y = A x`.
+    f32_matvec: fn(&[f32], &[f32], &mut [f32], usize, usize) = defs::f32_matvec::MATVEC_SPEC,
+    /// Row-major transposed product `x = A^T y`.
+    f32_matvec_t: fn(&[f32], &[f32], &mut [f32], usize, usize) =
+        defs::f32_matvec::MATVEC_T_SPEC,
+    /// Small dense matrix multiply `C = A B`.
+    f32_gemm_small: fn(&[f32], &[f32], &mut [f32], usize, usize, usize) =
+        defs::f32_gemm_small::SPEC,
+    /// In-place deterministic exponential.
+    f32_exp: fn(&mut [f32]) = defs::f32_elem::EXP_SPEC,
+    /// In-place deterministic tanh.
+    f32_tanh: fn(&mut [f32]) = defs::f32_elem::TANH_SPEC,
+    /// In-place deterministic sigmoid.
+    f32_sigmoid: fn(&mut [f32]) = defs::f32_elem::SIGMOID_SPEC,
+    /// Stable masked softmax in place.
+    f32_softmax_masked: fn(&mut [f32], &[bool]) = defs::f32_softmax::SPEC,
+    /// Top-k selection, score descending, tie index ascending.
+    f32_topk: fn(&[f32], usize, &mut [(u32, f32)]) -> usize = defs::f32_topk::SPEC,
+    /// Squared L2 norm accumulated in `f64`.
+    f32_l2sq: fn(&[f32]) -> f64 = defs::f32_l2sq::SPEC,
 }
 
 /// Why the table was built.
@@ -143,8 +167,13 @@ impl Active {
                 Source::Lazy => "lazy (init was late or never called)",
             }
         );
+        let infos = kernel_infos();
         for c in &self.choices {
-            let _ = writeln!(s, "kernel {}: {}", c.kernel, c.name);
+            let class = infos
+                .iter()
+                .find(|k| k.id == c.kernel)
+                .map_or_else(|| "?".to_owned(), |k| k.class.to_string());
+            let _ = writeln!(s, "kernel {}: {} [{class}]", c.kernel, c.name);
         }
         s
     }
@@ -239,6 +268,7 @@ mod tests {
             assert!(text.contains(&format!("kernel {}:", k.id)), "{text}");
         }
         assert!(text.contains("features in use:"));
+        assert!(text.contains("[exact]"), "{text}");
     }
 
     /// CD-T5: over all 2^k subsets of the features a kernel uses, the resolver never installs

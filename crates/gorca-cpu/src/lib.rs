@@ -21,6 +21,7 @@
 //! `unsafe` exists only in `arch/` (CD-9).
 
 mod cap;
+pub mod class;
 pub mod detect;
 pub mod disable;
 mod enabled;
@@ -31,9 +32,15 @@ mod table;
 
 mod arch;
 mod defs;
+pub mod elem;
+pub mod matrix;
 pub mod text;
+pub mod topk;
+pub mod vector;
 
+pub use arch::mem::AlignedF32;
 pub use cap::Cap;
+pub use class::KernelClass;
 pub use detect::{CpuInfo, RawIsa, cpu_info, detect, raw_isa};
 pub use disable::DisableList;
 pub use enabled::Enabled;
@@ -47,6 +54,21 @@ pub use table::{
 #[doc(hidden)]
 pub mod specs {
     pub use crate::defs::common_prefix::{SPEC as COMMON_PREFIX, common_prefix_portable};
+    pub use crate::defs::f32_axpy::{SPEC as F32_AXPY, axpy_portable};
+    pub use crate::defs::f32_dot::{SPEC as F32_DOT, dot_portable};
+    pub use crate::defs::f32_elem::{
+        EXP_SPEC as F32_EXP, SIGMOID_SPEC as F32_SIGMOID, TANH_SPEC as F32_TANH, exp_portable,
+        exp_slice_portable, sigmoid_portable, sigmoid_slice_portable, tanh_portable,
+        tanh_slice_portable,
+    };
+    pub use crate::defs::f32_gemm_small::{SPEC as F32_GEMM_SMALL, gemm_small_portable};
+    pub use crate::defs::f32_l2sq::{SPEC as F32_L2SQ, l2sq_portable};
+    pub use crate::defs::f32_matvec::{
+        MATVEC_SPEC as F32_MATVEC, MATVEC_T_SPEC as F32_MATVEC_T, matvec_portable,
+        matvec_t_portable,
+    };
+    pub use crate::defs::f32_softmax::{SPEC as F32_SOFTMAX_MASKED, softmax_masked_portable};
+    pub use crate::defs::f32_topk::{SPEC as F32_TOPK, topk_portable};
     pub use crate::defs::utf8_extend::{SPEC as UTF8_EXTEND, utf8_extend_portable};
     pub use crate::defs::utf8_scalar_count::{
         SPEC as UTF8_SCALAR_COUNT, utf8_scalar_count_portable,

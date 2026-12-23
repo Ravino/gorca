@@ -5,6 +5,7 @@
 //! `text.chars().collect::<Vec<_>>()` in the native text layer).
 
 use crate::Impl;
+use crate::class::KernelClass;
 use crate::kernel_spec;
 
 /// Specification: the standard library iterator.
@@ -46,6 +47,7 @@ kernel_spec!(pub static SPEC: ExtendFn = {
     id: "utf8-extend-chars",
     portable: utf8_extend_portable,
     min_len: 64,
+    class: KernelClass::Exact,
     impls: IMPLS,
 });
 

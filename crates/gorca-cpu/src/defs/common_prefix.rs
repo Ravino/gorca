@@ -5,6 +5,7 @@
 //! inserted or erased by scanning the common prefix of the old and new text).
 
 use crate::Impl;
+use crate::class::KernelClass;
 use crate::kernel_spec;
 
 /// Elements compared per step of the shared body.
@@ -52,6 +53,7 @@ kernel_spec!(pub static SPEC: PrefixFn = {
     id: "common-prefix-chars",
     portable: common_prefix_portable,
     min_len: 64,
+    class: KernelClass::Exact,
     impls: IMPLS,
 });
 
