@@ -8,25 +8,25 @@ gorca (Gorca Orchestrates Real-time Concurrent Accessibility) is a screen reader
 meant to be a fast, stable replacement for Orca: it runs on an async event loop with explicit state
 machines and is designed to stay responsive when the desktop or an application misbehaves.
 
-**Status: 0.6.0 early alpha release.** Phase 2 closed on 2026-12-19, and the version ladder (0.1
-alpha to 1.0) is the working plan (see [Status](#status)). The latest public release, [`v0.6.0`],
+**Status: 0.7.0 early alpha release.** Phase 2 closed on 2026-12-19, and the version ladder (0.1
+alpha to 1.0) is the working plan (see [Status](#status)). The latest public release, [`v0.7.0`],
 ships a portable static Linux x86_64 release bundle with the daemon, the host-glibc braille
 helper sidecar, extensions, first-party plugin packages (Telegram Web and the system scopes data
 package), cue sounds, the settings app, the Shell helper and the installer on
-[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.6.0). On top of 0.5.1's
-Telegram Web round-2 fixes and the 0.5.0 AccessKit-tree connector beside AT-SPI, 0.6.0 is a
-research preview of math and immersive representation (ADR-0036 Accepted): schema 10
-`[experimental]` with `representation` / `related` flags off by default, exact integer
-presentation field, `info.coverage` / `browse.coverage_list` / `browse.coverage_alternative`
-(Partial-only alternative) and a RAM-only content-keyed `browse.related` chooser; no default key
-bindings, no automatic output or channel toggles. It
+[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.7.0). On top of 0.6.0's
+representation preview (ADR-0036 Accepted), 0.7.0 is a research preview of the model-free
+content backend (ADR-0037 Accepted): schema 11 `[experimental]` with `semantic_graph` /
+`semantic_alternative` off by default, multi-view Text/Struct/Layout/Code vectors, calibrated
+`similarity.v2` with a mask-ceiling fused threshold, Related v2, a separately scored `Uncovered`
+semantic alternative and fixture-only `gorca debug content-export`; no default key bindings, no
+automatic output or channel toggles. It
 is developed and tested on a single Debian 13 machine. Expect rough edges, no apt package yet,
 and settings and interfaces that can still change; backward compatibility with older formats and
 interfaces is not a goal. Braille output over BrlAPI/liblouis is implemented (ADR-0009); it is
 optional and needs the helper sidecar plus optional runtime libraries, and is validated on a
 virtual display so far.
 
-[`v0.6.0`]: https://github.com/Ravino/gorca/releases/tag/v0.6.0
+[`v0.7.0`]: https://github.com/Ravino/gorca/releases/tag/v0.7.0
 
 ## About the name
 
@@ -293,6 +293,19 @@ the first closed alpha; the milestone ledger is in `docs/plan/phase-3.md` §1.1.
   ~124.5 MiB with retention and the 50 000-node snapshot cap; related builds >800 ms at 30k–50k
   fail closed; R-9 scan is load-sensitive; Russian P@5 0.5733 under the accepted 0.55 floor).
   See [`docs/user-guide/representation.md`](docs/user-guide/representation.md).
+- Content backend preview (0.7.0, Block 0.7.0 / ADR-0037 accepted, off by default): schema 11
+  `[experimental]` `semantic_graph` adds model-free multi-view content vectors (Text, Struct,
+  text-free Layout, symbol-preserving Code; Ocr reserved), explicit-mask `fusion.v1`, calibrated
+  `similarity.v2`, lazy content kNN, one-step enrichment, Related v2 in `browse.related` with
+  inferred-view disclosure, warm content-view counts in `info.coverage`, fixture-only
+  `gorca debug content-export` and `repr_*` content counters; `semantic_alternative` adds the
+  separately scored `Uncovered` alternative (`ContentSimilar` or `StructuralRelated`). No new
+  commands, modes or default bindings; safe mode off, restart required, RAM only, no
+  model/network/persistence. Final gate run is PARTIAL only on CB-7 (allocation profiler and
+  repeated-rebuild soak unmeasured; store cap, flag-off zero, direct semantic-alt overlay and
+  runtime index bytes pass), with v2-content-worker key→speech load and full GTK3/GTK4 daemon
+  transcripts disclosed; `gorca ctl commands bind` validates command name and context. See
+  [`docs/user-guide/content-backend.md`](docs/user-guide/content-backend.md).
 
 Planned, not done:
 
@@ -332,9 +345,11 @@ Planned, not done:
   menu merging and chooser action menu (ADR-0028), voicego `SOUND_THEME` (ADR-0033), terminal
   TUI items (M16), an installed `ext-vte` 0.4.0 component rebuild for 0.5.0, the deferred host
   soaks and GPU execution for the perception layer.
-- Forward-looking research: the 0.6.0 representation preview is opt-in; live field-export scope,
-  the Uncovered structural alternative, R4b gist, ONNX/`gorca-perceive` sidecar, SOM, HNSW/ANN,
-  persistence and the blind-user study/default-on remain deferred (ADR-0036 §8.3/§8.4).
+- Forward-looking research: the 0.6.0/0.7.0 previews are opt-in; live field/content export
+  scope, grouped Related categories, 2-hop content similarity, R4b gist, learned
+  encoders/projections and an optional local model sidecar with explicit model fetch, OCR/visual
+  views, SOM, HNSW/ANN, persistence and the blind-user study/default-on remain deferred
+  (ADR-0036 §8.3/§8.4; ADR-0037 §10, 0.8.0 conditional).
 
 See [`docs/status.md`](docs/status.md) for the user-facing feature board and release blocks,
 `docs/plan/phase-3.md` for the plan and its milestone ledger, and `CHANGELOG.md` for the detail.
@@ -444,8 +459,8 @@ target/release/gorca --help
   unit, `contrib/systemd/gorca-fallback.service`, starts Orca without `--replace` only after a
   crash loop (start limit hit). The units are not enabled at login; `gorca-toggle` toggles
   `gorca.service` with Super+Alt+G.
-- **Install (0.6.0):** download `gorca-0.6.0-linux-x86_64.tar.gz` and its `.sha256` from
-  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.6.0), verify the checksum,
+- **Install (0.7.0):** download `gorca-0.7.0-linux-x86_64.tar.gz` and its `.sha256` from
+  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.7.0), verify the checksum,
   extract the tarball and run `./install.sh --system` (preview with `--dry-run`, check with
   `--verify`) from the extracted directory; or build from source with `make release` and run
   `tools/install-dev.sh --system`. The installer puts the binary at `/usr/local/bin/gorca`, the
