@@ -216,6 +216,8 @@ jobs:
       - name: Install Rust toolchain
         run: |
           rustup toolchain install 1.99.1 --profile minimal
+          rustup component add --toolchain 1.99.1 rustfmt clippy
+          rustup target add --toolchain 1.99.1 wasm32-wasip2 x86_64-unknown-linux-musl
           rustup default 1.99.1
       - name: Cache cargo registry and target
         uses: actions/cache@v4
@@ -265,6 +267,8 @@ jobs:
       - name: Install Rust toolchain
         run: |
           rustup toolchain install 1.99.1 --profile minimal
+          rustup component add --toolchain 1.99.1 rustfmt clippy
+          rustup target add --toolchain 1.99.1 wasm32-wasip2 x86_64-unknown-linux-musl
           rustup default 1.99.1
       - name: Run equivalence tests under emulated CPUs (-nhm, -hsw, -skx, -icx)
         env:
@@ -313,7 +317,8 @@ jobs:
       - name: Install Rust toolchain
         run: |
           rustup toolchain install 1.99.1 --profile minimal
-          rustup target add --toolchain 1.99.1 aarch64-unknown-linux-gnu
+          rustup component add --toolchain 1.99.1 rustfmt clippy
+          rustup target add --toolchain 1.99.1 wasm32-wasip2 x86_64-unknown-linux-musl aarch64-unknown-linux-gnu
           rustup default 1.99.1
       - name: Run gorca-cpu tests under qemu-aarch64
         env:
