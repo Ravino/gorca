@@ -222,7 +222,9 @@ impl EvidenceValue {
                 | EvidenceKind::HintSrcName
                 | EvidenceKind::HintTitleAttr
                 | EvidenceKind::VisualOcrText
-                | EvidenceKind::VisualLabelGuess,
+                | EvidenceKind::VisualLabelGuess
+                | EvidenceKind::NavQuicknavHint
+                | EvidenceKind::NavLandmarkHint,
                 EvidenceValue::Text(_),
             )
             | (EvidenceKind::LayoutBox, EvidenceValue::Box(_))
@@ -234,7 +236,9 @@ impl EvidenceValue {
                 | EvidenceKind::VisualOcrText
                 | EvidenceKind::VisualLabelGuess
                 | EvidenceKind::LayoutBox
-                | EvidenceKind::LayoutCssHidden,
+                | EvidenceKind::LayoutCssHidden
+                | EvidenceKind::NavQuicknavHint
+                | EvidenceKind::NavLandmarkHint,
                 EvidenceValue::Text(_) | EvidenceValue::Box(_) | EvidenceValue::Flag(_),
             ) => false,
         }
@@ -391,7 +395,9 @@ mod tests {
                 | EvidenceKind::HintSrcName
                 | EvidenceKind::HintTitleAttr
                 | EvidenceKind::VisualOcrText
-                | EvidenceKind::VisualLabelGuess => (text(), [flag(), boxed()]),
+                | EvidenceKind::VisualLabelGuess
+                | EvidenceKind::NavQuicknavHint
+                | EvidenceKind::NavLandmarkHint => (text(), [flag(), boxed()]),
             };
             assert!(good.matches(k.group_code()), "{k:?}");
             for b in bad {

@@ -34,14 +34,20 @@ fn rows(r: Vec<Row>) -> BTreeMap<String, u64> {
 }
 
 /// Registered groups with no oracle row, in code order.
-const APPENDED_GROUPS: [&str; 6] = [
+const APPENDED_GROUPS: [&str; 8] = [
     "roledescription",
     "placeholder",
     "keyshortcuts",
     "valuetext",
     "namefrom",
     "errortext",
+    "content.description_annotation",
+    "content.image_alt_annotation",
 ];
+
+/// Evidence kinds appended after the corpus was generated (block 0.8.0 navigation hints):
+/// registered for the ext-api/model tables, absent from the FUSE oracle.
+const APPENDED_EVIDENCE: [&str; 2] = ["nav.quicknav_hint", "nav.landmark_hint"];
 
 #[test]
 fn x32_header_tables_equal_the_rust_registries() {
@@ -60,6 +66,12 @@ fn x32_header_tables_equal_the_rust_registries() {
         assert!(code >= 18, "{name}: appended codes follow the oracle's 18");
     }
     groups.extend(rows(registry::evidence()));
+    for name in APPENDED_EVIDENCE {
+        let code = groups
+            .remove(name)
+            .unwrap_or_else(|| panic!("{name} is not registered"));
+        assert!(code >= 0x8000, "{name}: appended evidence code");
+    }
     assert_eq!(table(t, "group_codes"), groups, "group_codes");
     // `Provisional` (PV-1, M22b1 slice 4) was appended after the corpus was generated: the oracle
     // never produces it (it is made by `Ivm::entry_or_provisional`, outside FUSE).

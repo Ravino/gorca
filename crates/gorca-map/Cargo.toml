@@ -1,0 +1,17 @@
+[package]
+name = "gorca-map"
+description = "Deterministic Kohonen SOM content/experience map engine and gorca.map.v1 contracts (ADR-0039 §5). Neutral, tokio-free, RAM-only."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+gorca-cpu = { workspace = true }
+gorca-vector = { workspace = true }
+smallvec = { workspace = true }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,0 +1,20 @@
+[package]
+name = "gorca-exp"
+description = "Deterministic local experience heuristics and gorca.exp.v1 checkpoint codec (ADR-0039 §4.2, §4.4). Neutral, tokio-free, text-free integer state."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+gorca-layer = { workspace = true }
+sha2 = { workspace = true }
+smallvec = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+serde_json = "1"
+
+[lints]
+workspace = true

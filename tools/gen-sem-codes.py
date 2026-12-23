@@ -18,7 +18,7 @@ def enum_rows(path, name):
     m = re.search(r'pub enum ' + name + r': \w+ \{(.*?)\n    \}', src, re.S)
     if not m:
         sys.exit(f'enum {name} not found in {path}')
-    return [(t, int(c)) for _, c, t in re.findall(r'(\w+) = (\d+) => "([^"]+)"', m.group(1))]
+    return [(t, int(c, 0)) for _, c, t in re.findall(r'(\w+) = (0x[0-9a-fA-F]+|\d+) => "([^"]+)"', m.group(1))]
 
 
 def flag_rows(path, name):
@@ -38,8 +38,12 @@ for _k, _v in _appended:
     if _v in _oracle_groups.values():
         sys.exit(f'appended group {_k} reuses code {_v}')
 reg['groups'] = sorted(list(_oracle_groups.items()) + _appended, key=lambda x: x[1])
-reg['evidence'] = sorted(((k, v) for k, v in fx['group_codes'].items() if v >= 0x8000), key=lambda x: x[1])
-reg['prov'] = sorted(fx['prov_codes'].items(), key=lambda x: x[1])
+_oracle_evidence = {k: v for k, v in fx['group_codes'].items() if v >= 0x8000}
+_appended_evidence = [(k, v) for k, v in enum_rows(model + 'codes.rs', 'EvidenceKind') if k not in _oracle_evidence]
+reg['evidence'] = sorted(list(_oracle_evidence.items()) + _appended_evidence, key=lambda x: x[1])
+_oracle_prov = dict(fx['prov_codes'])
+_prov_appended = [(k, v) for k, v in enum_rows(model + 'codes.rs', 'ProvCode') if k not in _oracle_prov]
+reg['prov'] = sorted(list(_oracle_prov.items()) + _prov_appended, key=lambda x: x[1])
 reg['conf'] = sorted(fx['conf_codes'].items(), key=lambda x: x[1])
 reg['bind'] = sorted(fx['bind_quality'].items(), key=lambda x: x[1])
 reg['source_class'] = sorted(fx['class_codes'].items(), key=lambda x: x[1])
@@ -95,7 +99,8 @@ for k, n in names.items():
     out.append('/// ' + docs[k])
     out.append(f'pub const {n}: &[Row] = &[')
     for a, b in reg[k]:
-        out.append(f'    ("{a}", {b}),')
+        code_text = f'{b:_}' if b >= 10_000 else str(b)
+        out.append(f'    ("{a}", {code_text}),')
     out.append('];')
     out.append('')
 out.append('/// Every registry as `(registry, rows)`, in snapshot order.')

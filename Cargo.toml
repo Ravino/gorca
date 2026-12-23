@@ -60,6 +60,9 @@ gorca-fuse = { path = "crates/gorca-fuse" }
 gorca-present = { path = "crates/gorca-present" }
 gorca-present-ir = { path = "crates/gorca-present-ir" }
 gorca-fact-api = { path = "crates/gorca-fact-api" }
+gorca-layer = { path = "crates/gorca-layer" }
+gorca-exp = { path = "crates/gorca-exp" }
+gorca-map = { path = "crates/gorca-map" }
 gorca-sem-atspi = { path = "crates/gorca-sem-atspi" }
 gorca-sem-accesskit = { path = "crates/gorca-sem-accesskit" }
 gorca-identity = { path = "crates/gorca-identity" }

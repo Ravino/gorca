@@ -1,0 +1,19 @@
+[package]
+name = "gorca-layer"
+description = "Layer contract crate (ADR-0039): typed envelopes, layer descriptors/states, pipeline contracts, plugin augmentation groups, text-free experience event and checkpoint metadata, truth separation. Pure; no tokio, no transport."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+gorca-model = { workspace = true }
+serde = { workspace = true, features = ["derive", "std"] }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+serde_json = "1"
+
+[lints]
+workspace = true

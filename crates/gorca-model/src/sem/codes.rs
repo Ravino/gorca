@@ -54,6 +54,10 @@ coded_enum! {
         // The error message of an invalid node (`aria-errormessage` target text): a rare text
         // register like the others, primary-only.
         ErrorText = 23 => "errortext",
+        // Plugin/extension annotation registers (ADR-0039 §3.7): append-only after the observed
+        // semantic groups; no primary fact shape exists in 0.8 (plugin hint runtime is 0.8.1).
+        ContentDescriptionAnnotation = 24 => "content.description_annotation",
+        ContentImageAltAnnotation = 25 => "content.image_alt_annotation",
     }
 }
 
@@ -67,6 +71,8 @@ coded_enum! {
         VisualLabelGuess = 0x8004 => "visual.label_guess",
         LayoutBox = 0x8005 => "layout.box",
         LayoutCssHidden = 0x8006 => "layout.css_hidden",
+        NavQuicknavHint = 0x8007 => "nav.quicknav_hint",
+        NavLandmarkHint = 0x8008 => "nav.landmark_hint",
     }
 }
 
@@ -84,6 +90,8 @@ impl Group {
                 | Group::ValueText
                 | Group::NameFrom
                 | Group::ErrorText
+                | Group::ContentDescriptionAnnotation
+                | Group::ContentImageAltAnnotation
         )
     }
 
@@ -399,7 +407,7 @@ mod tests {
 
     #[test]
     fn groups_are_dense_in_slot_order() {
-        assert_eq!(GROUP_COUNT, 24);
+        assert_eq!(GROUP_COUNT, 26);
         for (i, g) in Group::ALL.iter().enumerate() {
             assert_eq!(usize::from(g.slot()), i);
             assert_eq!(g.group_code().classify(), GroupClass::Semantic(*g));
@@ -408,7 +416,9 @@ mod tests {
         assert_eq!(Group::Sort.code(), 17);
         assert_eq!(Group::NameFrom.code(), 22);
         assert_eq!(Group::ErrorText.code(), 23);
-        assert_eq!(Group::ALL.iter().filter(|g| g.is_primary_only()).count(), 6);
+        assert_eq!(Group::ContentDescriptionAnnotation.code(), 24);
+        assert_eq!(Group::ContentImageAltAnnotation.code(), 25);
+        assert_eq!(Group::ALL.iter().filter(|g| g.is_primary_only()).count(), 8);
     }
 
     #[test]
@@ -419,9 +429,17 @@ mod tests {
             assert_eq!(k.group_code().slot(), None);
         }
         assert!(GroupCode(0x8007).is_evidence());
-        assert!(!GroupCode(0x8007).is_registered());
+        assert!(GroupCode(0x8007).is_registered());
+        assert_eq!(
+            GroupCode(0x8007).classify(),
+            GroupClass::Evidence(EvidenceKind::NavQuicknavHint)
+        );
+        assert_eq!(
+            GroupCode(24).classify(),
+            GroupClass::Semantic(Group::ContentDescriptionAnnotation)
+        );
         assert!(GroupCode(23).is_registered());
-        assert!(!GroupCode(24).is_registered());
+        assert!(GroupCode(24).is_registered());
         assert!(!GroupCode(0x0100).is_registered());
     }
 

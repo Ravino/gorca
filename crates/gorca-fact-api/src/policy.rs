@@ -292,8 +292,8 @@ pub const fn extension_tier(first_party: bool) -> TrustTier {
 }
 
 /// Every evidence kind fits the default request; keeps the mask complete if a kind is appended.
-const _: () = assert!(EvidenceMask::ALL.0 == 0x7f);
-const _: () = assert!(EvidenceKind::ALL.len() == 7);
+const _: () = assert!(EvidenceMask::ALL.0 == 0x1ff);
+const _: () = assert!(EvidenceKind::ALL.len() == 9);
 
 /// A grant for a first-party test source (used by fixtures and M23-0 tests).
 #[must_use]

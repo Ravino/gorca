@@ -1235,9 +1235,13 @@ dependencies = [
 name = "gorca-content"
 version = "0.7.0"
 dependencies = [
+ "criterion",
+ "gorca-cpu",
  "gorca-vector",
  "serde_json",
+ "sha2",
  "smallvec",
+ "thiserror",
 ]
 
 [[package]]
@@ -1255,6 +1259,7 @@ dependencies = [
  "gorca-doc",
  "gorca-doc-source-api",
  "gorca-doc-source-atspi",
+ "gorca-exp",
  "gorca-ext-api",
  "gorca-fact-api",
  "gorca-features",
@@ -1263,6 +1268,8 @@ dependencies = [
  "gorca-i18n",
  "gorca-ingress",
  "gorca-input-api",
+ "gorca-layer",
+ "gorca-map",
  "gorca-mirror",
  "gorca-model",
  "gorca-output-api",
@@ -1423,6 +1430,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "gorca-exp"
+version = "0.7.0"
+dependencies = [
+ "gorca-layer",
+ "serde_json",
+ "sha2",
+ "smallvec",
+ "thiserror",
+]
+
+[[package]]
 name = "gorca-ext-api"
 version = "0.7.0"
 dependencies = [
@@ -1472,6 +1490,7 @@ dependencies = [
 name = "gorca-features"
 version = "0.7.0"
 dependencies = [
+ "criterion",
  "gorca-model",
  "gorca-vector",
  "serde_json",
@@ -1574,6 +1593,26 @@ dependencies = [
  "gorca-input-api",
  "libc",
  "tracing",
+]
+
+[[package]]
+name = "gorca-layer"
+version = "0.7.0"
+dependencies = [
+ "gorca-model",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "gorca-map"
+version = "0.7.0"
+dependencies = [
+ "gorca-cpu",
+ "gorca-vector",
+ "smallvec",
+ "thiserror",
 ]
 
 [[package]]
@@ -1778,12 +1817,15 @@ dependencies = [
  "gorca-daemon",
  "gorca-doc",
  "gorca-doc-source-api",
+ "gorca-exp",
  "gorca-fact-api",
  "gorca-features",
  "gorca-graph",
  "gorca-i18n",
  "gorca-ingress",
  "gorca-input-api",
+ "gorca-layer",
+ "gorca-map",
  "gorca-model",
  "gorca-output-api",
  "gorca-represent",
@@ -1816,6 +1858,8 @@ dependencies = [
 name = "gorca-vector"
 version = "0.7.0"
 dependencies = [
+ "criterion",
+ "gorca-cpu",
  "smallvec",
 ]
 

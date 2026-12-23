@@ -306,6 +306,9 @@ pub fn rebuild_slot(e: &SemEntry, g: Group) -> Slot {
             s.text.as_deref().and_then(|t| t.error_text.as_deref()),
         )),
         Group::NameFrom => Val::NameFrom(s.name_from),
+        Group::ContentDescriptionAnnotation | Group::ContentImageAltAnnotation => {
+            return Slot::Absent;
+        }
     })
 }
 
@@ -855,7 +858,9 @@ pub fn default_slot(g: Group, default_role: SemRole) -> Slot {
         | Group::Level
         | Group::SetPos
         | Group::Grid
-        | Group::Live => Slot::Absent,
+        | Group::Live
+        | Group::ContentDescriptionAnnotation
+        | Group::ContentImageAltAnnotation => Slot::Absent,
     }
 }
 

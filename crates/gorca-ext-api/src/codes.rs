@@ -34,17 +34,21 @@ pub const GROUPS: &[Row] = &[
     ("valuetext", 21),
     ("namefrom", 22),
     ("errortext", 23),
+    ("content.description_annotation", 24),
+    ("content.image_alt_annotation", 25),
 ];
 
 /// Evidence kinds (bit 15 set).
 pub const EVIDENCE: &[Row] = &[
-    ("hint.icon_class", 32768),
-    ("hint.src_name", 32769),
-    ("hint.title_attr", 32770),
-    ("visual.ocr_text", 32771),
-    ("visual.label_guess", 32772),
-    ("layout.box", 32773),
-    ("layout.css_hidden", 32774),
+    ("hint.icon_class", 32_768),
+    ("hint.src_name", 32_769),
+    ("hint.title_attr", 32_770),
+    ("visual.ocr_text", 32_771),
+    ("visual.label_guess", 32_772),
+    ("layout.box", 32_773),
+    ("layout.css_hidden", 32_774),
+    ("nav.quicknav_hint", 32_775),
+    ("nav.landmark_hint", 32_776),
 ];
 
 /// Provenance codes (4 bits in a provenance tag; no `Fallback`).
@@ -263,9 +267,9 @@ pub const SEM_FLAGS: &[Row] = &[
     ("ACTIVE_DESCENDANT_HOST", 2048),
     ("ATOMIC_PRESENTATION", 4096),
     ("LAYOUT_TABLE", 8192),
-    ("SELECTION_FOLLOWS_FOCUS", 16384),
-    ("SYNTHETIC", 32768),
-    ("ROLE_AUTHORED", 65536),
+    ("SELECTION_FOLLOWS_FOCUS", 16_384),
+    ("SYNTHETIC", 32_768),
+    ("ROLE_AUTHORED", 65_536),
     ("LIVE_OFF", 262_144),
     ("DISPLAY_BLOCK", 524_288),
     ("DISPLAY_INLINE", 1_048_576),

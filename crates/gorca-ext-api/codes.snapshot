@@ -227,3 +227,7 @@ sem_flags SECRET 2097152
 sem_flags CLICKABLE 4194304
 sem_flags ACTION_UNKNOWN 8388608
 sem_flags HIDDEN 16777216
+groups content.description_annotation 24
+groups content.image_alt_annotation 25
+evidence nav.quicknav_hint 32775
+evidence nav.landmark_hint 32776

@@ -72,7 +72,9 @@ fn writes_of(rec: &SrcRecord) -> Vec<Write> {
             | Group::KeyShortcuts
             | Group::ValueText
             | Group::ErrorText
-            | Group::NameFrom => rare_write(s, *g).unwrap_or(Write::Absent(*g)),
+            | Group::NameFrom
+            | Group::ContentDescriptionAnnotation
+            | Group::ContentImageAltAnnotation => rare_write(s, *g).unwrap_or(Write::Absent(*g)),
         })
         .collect()
 }

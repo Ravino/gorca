@@ -227,10 +227,10 @@ impl Val {
     }
 }
 
-/// The register write of one of the groups that read a single field of `sem` and nothing else
-/// (the rare text and the name source): an empty or missing string is `Absent`. `None` for any
-/// other group (the writers own those). One definition for every writer, so a new rare group is
-/// added here and nowhere else.
+/// The register write of one of the primary-only groups (the rare text and the name source):
+/// an empty or missing string is `Absent`; the annotation groups have no register in 0.8 and
+/// are also `Absent`. `None` for any other group (the writers own those). One definition for
+/// every writer, so a new rare group is added here and nowhere else.
 pub fn rare_write(sem: &gorca_model::sem::Semantics, g: Group) -> Option<Write> {
     fn text(g: Group, s: Option<&str>, f: impl FnOnce(Arc<str>) -> Val) -> Write {
         match s {
@@ -254,6 +254,7 @@ pub fn rare_write(sem: &gorca_model::sem::Semantics, g: Group) -> Option<Write> 
         Group::ValueText => text(g, t.and_then(|t| t.value_text.as_deref()), Val::ValueText),
         Group::ErrorText => text(g, t.and_then(|t| t.error_text.as_deref()), Val::ErrorText),
         Group::NameFrom => Write::Val(Val::NameFrom(sem.name_from)),
+        Group::ContentDescriptionAnnotation | Group::ContentImageAltAnnotation => Write::Absent(g),
         Group::Role
         | Group::Name
         | Group::Description
@@ -348,6 +349,7 @@ pub fn write_default(entry: &mut SemEntry, g: Group, default_role: SemRole) {
         Group::ValueText => set_text(entry, TextField::ValueText, None),
         Group::ErrorText => set_text(entry, TextField::ErrorText, None),
         Group::NameFrom => entry.sem.name_from = NameFrom::default(),
+        Group::ContentDescriptionAnnotation | Group::ContentImageAltAnnotation => {}
     }
 }
 

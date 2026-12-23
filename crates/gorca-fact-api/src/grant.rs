@@ -49,7 +49,9 @@ impl GroupBindClass {
                 | EvidenceKind::HintSrcName
                 | EvidenceKind::HintTitleAttr
                 | EvidenceKind::LayoutBox
-                | EvidenceKind::LayoutCssHidden => GroupBindClass::Evidence,
+                | EvidenceKind::LayoutCssHidden
+                | EvidenceKind::NavQuicknavHint
+                | EvidenceKind::NavLandmarkHint => GroupBindClass::Evidence,
             }),
             GroupClass::Unregistered(_) => None,
         }
@@ -62,7 +64,7 @@ pub struct EvidenceMask(pub u16);
 
 impl EvidenceMask {
     pub const EMPTY: EvidenceMask = EvidenceMask(0);
-    pub const ALL: EvidenceMask = EvidenceMask(0x7f);
+    pub const ALL: EvidenceMask = EvidenceMask(0x1ff);
 
     const fn bit(k: EvidenceKind) -> u16 {
         1 << (k.code() & 0x7fff)
