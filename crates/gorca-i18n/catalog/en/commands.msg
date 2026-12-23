@@ -339,3 +339,15 @@ cmd-browse-coverage-list = list uncovered, partial, unknown and covered nodes in
 cmd-browse-coverage-alternative = jump to the nearest covered alternative of the current node (requires experimental.representation)
 cmd-browse-related = list content related to the current node (requires experimental.representation and experimental.related)
 cmd-browse-gist = report a gist of the current scope (requires experimental.representation, experimental.related and experimental.summaries)
+
+cmd-info-suggestions = show context navigation suggestions
+cmd-browse-map = show content map cells
+cmd-browse-experience-map = show experience map cells
+cmd-experience-reset = reset local experience data
+
+cmd-report-suggestions-adaptive-toggle = toggle adaptive suggestions announcement
+cmd-report-map-fallback-toggle = toggle map fallback announcement
+cmd-report-map-partial-toggle = toggle partial map announcement
+cmd-report-experience-reset-toggle = toggle experience reset confirmation
+cmd-report-experience-unavailable-toggle = toggle experience unavailable announcement
+cmd-report-map-cell-toggle = toggle map cell member announcement

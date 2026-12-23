@@ -189,6 +189,10 @@ pub const TAG_FIND_HISTORY: u64 = 2;
 pub const TAG_NOTIFICATION: u64 = 3;
 /// Scope-coverage chooser: the opaque id is the node index in the immutable scope field.
 pub const TAG_REPRESENT: u64 = 4;
+/// Experience reset chooser: the opaque id is 0 (this scope) or 1 (all scopes).
+pub const TAG_EXPERIENCE_RESET: u64 = 5;
+/// Map cell item key tag (`browse.map`); the low bits are the cell ordinal.
+pub const TAG_MAP: u64 = 6;
 
 /// Data effects an extension or native source returns after a validated action (ADR-0034 section
 /// 2.3, section 2.9). The Reader executes them; no source code runs on the Reader.
@@ -206,6 +210,9 @@ pub enum ChooserEffect {
     /// Jump the review cursor to a validated graph/coverage target (ADR-0036 §4.1). The Reader
     /// revalidates the target and speaks the destination through normal review presentation.
     JumpTo { target: crate::review::JumpTarget },
+    /// Run one explicit core command after command-table and context validation (ADR-0039 §3.3,
+    /// L6): the suggestion chooser's validated Enter path.
+    RunCommand { command: gorca_input_api::CmdId },
 }
 
 /// Encode a source tag and a small id into an opaque key.

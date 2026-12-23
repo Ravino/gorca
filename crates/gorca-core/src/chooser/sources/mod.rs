@@ -5,7 +5,9 @@ pub mod commands;
 pub mod coverage;
 pub mod elements;
 pub mod history;
+pub mod map;
 pub mod related;
+pub mod suggestions;
 
 use std::collections::HashMap;
 use std::ops::Range;

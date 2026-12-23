@@ -32,6 +32,9 @@ gorca-output-api = { workspace = true }
 gorca-input-api = { workspace = true }
 gorca-speech = { workspace = true }
 gorca-config = { workspace = true }
+gorca-exp = { workspace = true }
+gorca-layer = { workspace = true }
+gorca-map = { workspace = true }
 gorca-braille = { workspace = true }
 chrono = { workspace = true }
 smallvec = { workspace = true }

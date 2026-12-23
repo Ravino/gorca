@@ -222,6 +222,7 @@ fn experimental_flags_respect_dependencies_and_safe_mode() {
         map_surface: true,
         semantic_graph: false,
         semantic_alternative: false,
+        ..ExperimentalSettings::default()
     };
     let (rt, rx) = RepresentationRuntime::from_experimental(&all_on, GraphKeys::process_keys());
     assert!(rt.is_enabled());
@@ -237,6 +238,7 @@ fn experimental_flags_respect_dependencies_and_safe_mode() {
         map_surface: false,
         semantic_graph: false,
         semantic_alternative: false,
+        ..ExperimentalSettings::default()
     };
     let (rt, rx) =
         RepresentationRuntime::from_experimental(&related_off, GraphKeys::process_keys());

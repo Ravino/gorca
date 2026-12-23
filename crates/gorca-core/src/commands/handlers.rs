@@ -147,6 +147,7 @@ impl Reader {
         if self.sleeping_now() && !matches!(c, CoreCmd::InputSleepToggle | CoreCmd::GorcaQuit) {
             return;
         }
+        let experience_event = self.experience_prepare(c, intent, now);
         match c {
             CoreCmd::SpeechStop => {
                 // The input lane advanced the epoch on the Control press: speech is already
@@ -809,6 +810,66 @@ impl Reader {
                     );
                 }
             }
+            CoreCmd::ReportSuggestionsAdaptiveToggle => {
+                let v = !self.cmd.effective.report.suggestions_adaptive;
+                if let Some(note) = self.apply_change(&Change::ReportSuggestionsAdaptive(v), fx) {
+                    self.toggled(
+                        M::ReportSuggestionsAdaptiveOn,
+                        M::ReportSuggestionsAdaptiveOff,
+                        v,
+                        &note,
+                        fx,
+                    );
+                }
+            }
+            CoreCmd::ReportMapFallbackToggle => {
+                let v = !self.cmd.effective.report.map_fallback;
+                if let Some(note) = self.apply_change(&Change::ReportMapFallback(v), fx) {
+                    self.toggled(
+                        M::ReportMapFallbackOn,
+                        M::ReportMapFallbackOff,
+                        v,
+                        &note,
+                        fx,
+                    );
+                }
+            }
+            CoreCmd::ReportMapPartialToggle => {
+                let v = !self.cmd.effective.report.map_partial;
+                if let Some(note) = self.apply_change(&Change::ReportMapPartial(v), fx) {
+                    self.toggled(M::ReportMapPartialOn, M::ReportMapPartialOff, v, &note, fx);
+                }
+            }
+            CoreCmd::ReportExperienceResetToggle => {
+                let v = !self.cmd.effective.report.experience_reset;
+                if let Some(note) = self.apply_change(&Change::ReportExperienceReset(v), fx) {
+                    self.toggled(
+                        M::ReportExperienceResetOn,
+                        M::ReportExperienceResetOff,
+                        v,
+                        &note,
+                        fx,
+                    );
+                }
+            }
+            CoreCmd::ReportExperienceUnavailableToggle => {
+                let v = !self.cmd.effective.report.experience_unavailable;
+                if let Some(note) = self.apply_change(&Change::ReportExperienceUnavailable(v), fx) {
+                    self.toggled(
+                        M::ReportExperienceUnavailableOn,
+                        M::ReportExperienceUnavailableOff,
+                        v,
+                        &note,
+                        fx,
+                    );
+                }
+            }
+            CoreCmd::ReportMapCellToggle => {
+                let v = !self.cmd.effective.report.map_cell;
+                if let Some(note) = self.apply_change(&Change::ReportMapCell(v), fx) {
+                    self.toggled(M::ReportMapCellOn, M::ReportMapCellOff, v, &note, fx);
+                }
+            }
             CoreCmd::BraillePanLeft => self.braille_ctl(
                 gorca_braille::BrailleControl::Pan {
                     dir: gorca_braille::PanDir::Left,
@@ -856,12 +917,17 @@ impl Reader {
             CoreCmd::BrowseCoverageList => self.cmd_browse_coverage_list(fx),
             CoreCmd::BrowseCoverageAlternative => self.cmd_browse_coverage_alternative(fx),
             CoreCmd::BrowseRelated => self.cmd_browse_related(fx),
+            CoreCmd::InfoSuggestions => self.cmd_info_suggestions(rep, fx),
+            CoreCmd::BrowseMap => self.cmd_browse_map(fx),
+            CoreCmd::BrowseExperienceMap => self.cmd_browse_experience_map(fx),
+            CoreCmd::ExperienceReset => self.cmd_experience_reset(fx),
             planned_cmds!() => {
                 // Declared but not implemented: the keymap never routes these (inert), so this
                 // is only reachable through a stale table. Say so instead of staying silent.
                 self.say_error(t(M::CommandNotAvailable), fx);
             }
         }
+        self.experience_commit(experience_event, now);
     }
 
     /// Emit a braille control effect (ADR-0009 §10.1). Never stops speech and never advances the
@@ -1277,7 +1343,9 @@ impl Reader {
                         Some(
                             gate @ (super::spec::RuntimeGate::Preview
                             | super::spec::RuntimeGate::Related
-                            | super::spec::RuntimeGate::Summaries),
+                            | super::spec::RuntimeGate::Summaries
+                            | super::spec::RuntimeGate::ExperienceMap
+                            | super::spec::RuntimeGate::Map),
                         ) if !self.preview_gate_note(gate) => {
                             msg!(InputHelpPreviewDisabled, help = h)
                         }
@@ -1286,7 +1354,9 @@ impl Reader {
                             | super::spec::RuntimeGate::Pointer
                             | super::spec::RuntimeGate::Preview
                             | super::spec::RuntimeGate::Related
-                            | super::spec::RuntimeGate::Summaries,
+                            | super::spec::RuntimeGate::Summaries
+                            | super::spec::RuntimeGate::ExperienceMap
+                            | super::spec::RuntimeGate::Map,
                         )
                         | None => h.to_owned(),
                     }

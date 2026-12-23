@@ -563,6 +563,12 @@ pub(crate) enum Change {
     SyntheticStructure(bool),
     ReportChooserStatus(bool),
     ReportChooserTimeout(bool),
+    ReportSuggestionsAdaptive(bool),
+    ReportMapFallback(bool),
+    ReportMapPartial(bool),
+    ReportExperienceReset(bool),
+    ReportExperienceUnavailable(bool),
+    ReportMapCell(bool),
     FindWrap(bool),
     FindCount(bool),
     ReviewFollows(bool),
@@ -596,6 +602,12 @@ impl Change {
             Change::SyntheticStructure(_) => ("report", "synthetic_structure"),
             Change::ReportChooserStatus(_) => ("report", "chooser_status"),
             Change::ReportChooserTimeout(_) => ("report", "chooser_timeout"),
+            Change::ReportSuggestionsAdaptive(_) => ("report", "suggestions_adaptive"),
+            Change::ReportMapFallback(_) => ("report", "map_fallback"),
+            Change::ReportMapPartial(_) => ("report", "map_partial"),
+            Change::ReportExperienceReset(_) => ("report", "experience_reset"),
+            Change::ReportExperienceUnavailable(_) => ("report", "experience_unavailable"),
+            Change::ReportMapCell(_) => ("report", "map_cell"),
             Change::FindWrap(_) => ("report", "find_wrap"),
             Change::FindCount(_) => ("report", "find_count"),
             Change::ReviewFollows(_) => ("report", "review_follows"),
@@ -620,6 +632,12 @@ impl Change {
             | Change::SyntheticStructure(b)
             | Change::ReportChooserStatus(b)
             | Change::ReportChooserTimeout(b)
+            | Change::ReportSuggestionsAdaptive(b)
+            | Change::ReportMapFallback(b)
+            | Change::ReportMapPartial(b)
+            | Change::ReportExperienceReset(b)
+            | Change::ReportExperienceUnavailable(b)
+            | Change::ReportMapCell(b)
             | Change::FindWrap(b)
             | Change::FindCount(b)
             | Change::ReviewFollows(b)
@@ -661,6 +679,12 @@ impl Change {
             Change::SyntheticStructure(b) => o.synthetic_structure = Some(*b),
             Change::ReportChooserStatus(b) => o.chooser_status = Some(*b),
             Change::ReportChooserTimeout(b) => o.chooser_timeout = Some(*b),
+            Change::ReportSuggestionsAdaptive(b) => o.suggestions_adaptive = Some(*b),
+            Change::ReportMapFallback(b) => o.map_fallback = Some(*b),
+            Change::ReportMapPartial(b) => o.map_partial = Some(*b),
+            Change::ReportExperienceReset(b) => o.experience_reset = Some(*b),
+            Change::ReportExperienceUnavailable(b) => o.experience_unavailable = Some(*b),
+            Change::ReportMapCell(b) => o.map_cell = Some(*b),
             Change::FindWrap(b) => o.find_wrap = Some(*b),
             Change::FindCount(b) => o.find_count = Some(*b),
             Change::ReviewFollows(b) => o.review_follows = Some(*b),

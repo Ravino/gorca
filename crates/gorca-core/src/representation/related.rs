@@ -11,11 +11,12 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gorca_content::{
-    EnrichParams, FuseParams, RelatedQuery as ContentQuery, RelatedV2Params, SIMILARITY_V2,
-    ViewSet, rank_related_v2,
+    EnrichParams, FuseParams, LEARNED_RANK_VERSION, LearnedOperators, ProjectedViewSet,
+    RelatedQuery as ContentQuery, RelatedV2Params, SIMILARITY_V2, View, ViewSet, rank_related_v2,
+    rank_related_v2_learned,
 };
 use gorca_features::{
     CandidateOutcome, DefaultPrivacyPolicy, EncodedVector, EncodedViews, Exclusion, FeatureStore,
@@ -40,8 +41,17 @@ pub const RELATED_BUILD_DEADLINE: Duration = Duration::from_millis(800);
 
 /// Parameter version of the Related v2 content index (ADR-0037 §3.6).
 pub const CONTENT_INDEX_VERSION: &str = "content.v1+fusion.v1+similarity.v2+related.v2+enrich.v1";
+/// Parameter version of the learned content index (`learned.v1`, ADR-0039 §6.1).
+pub const CONTENT_INDEX_VERSION_LEARNED: &str =
+    "content.v1+fusion.v1+similarity.v3+related.v2+learned.v1+enrich.v1";
 /// Parameter version echoed by Related v1 rankings.
 pub const RELATED_V1_VERSION: &str = "related.v1";
+/// Deterministic per-build projection work cap (MACs, D=512; ~500M ≈ 2.2k four-view nodes).
+/// Larger scopes stay on the closed-form path with an explicit fallback counter instead of
+/// overrunning the build deadline or cache budget.
+pub(crate) const LEARNED_PROJECTION_MAX_MACS: usize = 500_000_000;
+/// Leave this much of the build deadline for the closed-form finish before falling back.
+const LEARNED_PROJECTION_DEADLINE_MARGIN: Duration = Duration::from_millis(50);
 
 // Test-only per-thread count of prebuilt node views, proving warm queries never rebuild them
 // without cross-test interference.
@@ -98,6 +108,15 @@ impl RelatedKey {
             ..Self::from_field(key)
         }
     }
+
+    /// Derive the learned content-backend index key from a field key (ADR-0039 §6.1).
+    #[must_use]
+    pub fn for_content_learned(key: &FieldKey) -> Self {
+        Self {
+            params_version: CONTENT_INDEX_VERSION_LEARNED,
+            ..Self::from_field(key)
+        }
+    }
 }
 
 /// Query result of one current block: ranked candidate node indexes (no scores).
@@ -138,6 +157,10 @@ pub struct RelatedIndex {
     /// Prebuilt immutable query/candidate views for the content backend, constructed once from
     /// the shared unit vectors (no per-query copies or re-normalisation).
     node_views: Arc<[Option<ViewSet>]>,
+    /// Learned operator bundle when the index was built with a verified pack (`learned.v1`).
+    learned: Option<Arc<LearnedOperators>>,
+    /// Prebuilt learned-space views aligned with `node_views`; empty on the closed-form path.
+    projected_views: Arc<[Option<ProjectedViewSet>]>,
     proximity: Arc<[Vec<(u32, u16)>]>,
     content: bool,
     partial: bool,
@@ -156,6 +179,14 @@ impl std::fmt::Debug for RelatedIndex {
             .field("layout_keys", &self.layout_keys.len())
             .field("code_keys", &self.code_keys.len())
             .field("content", &self.content)
+            .field("learned", &self.learned.is_some())
+            .field(
+                "learned_pack",
+                &self
+                    .learned
+                    .as_ref()
+                    .map(|ops| (ops.pack_id(), ops.pack_version())),
+            )
             .field("bytes", &self.accounted_bytes)
             .field("partial", &self.partial)
             .finish_non_exhaustive()
@@ -218,10 +249,45 @@ impl RelatedIndex {
         self.content
     }
 
+    /// Whether this content index was built with a verified learned weights pack.
+    #[must_use]
+    pub const fn is_learned(&self) -> bool {
+        self.learned.is_some()
+    }
+
+    /// Verified learned operators carried by this index, if any.
+    #[must_use]
+    pub fn learned_operators(&self) -> Option<&LearnedOperators> {
+        self.learned.as_deref()
+    }
+
     /// Read-only prebuilt per-node content views (aligned with graph node indices).
     #[must_use]
     pub fn content_views(&self) -> &[Option<ViewSet>] {
         &self.node_views
+    }
+
+    /// Read-only prebuilt learned-space views (empty on the closed-form path).
+    #[must_use]
+    pub fn projected_views(&self) -> &[Option<ProjectedViewSet>] {
+        &self.projected_views
+    }
+
+    /// Whether the learned projection cache is complete and can serve learned rankings.
+    fn learned_rank_ready(&self) -> bool {
+        self.learned.is_some()
+            && !self.nodes.is_empty()
+            && self.projected_views.len() == self.nodes.len()
+    }
+
+    /// Parameter version of rankings produced by this index.
+    #[must_use]
+    pub fn ranking_version(&self) -> &'static str {
+        if self.learned_rank_ready() {
+            LEARNED_RANK_VERSION
+        } else {
+            gorca_content::RELATED_V2_VERSION
+        }
     }
 
     /// Whether the query block has any available content view (v1: Text).
@@ -291,12 +357,13 @@ impl RelatedIndex {
         }
         let n = self.nodes.len();
         let partial = self.partial;
+        let absent_version = self.ranking_version();
         let absent = || RelatedRanking {
             indices: Vec::new(),
             partial,
             absent: true,
             inferred_mask: 0,
-            params_version: gorca_content::RELATED_V2_VERSION,
+            params_version: absent_version,
         };
         let Some(current_usize) = usize::try_from(current).ok().filter(|&i| i < n) else {
             return Ok(absent());
@@ -383,35 +450,45 @@ impl RelatedIndex {
             Vec::new()
         };
         let cancel_fn = || cancelled();
-        let ranked = rank_related_v2(
-            &ContentQuery {
-                query_index: Some(current),
-                query: q_view,
-                candidates,
-                excluded: &excluded,
-                graph_order: &graph_order,
+        let ranked = if self.learned_rank_ready()
+            && let Some(op) = self.learned.as_deref()
+        {
+            let Some(q_projected) = self
+                .projected_views
+                .get(current_usize)
+                .and_then(|v| v.as_ref())
+            else {
+                return Ok(absent());
+            };
+            let projected: &[Option<ProjectedViewSet>] = &self.projected_views;
+            rank_related_v2_learned(
+                op,
+                Some(current),
+                q_projected,
+                projected,
+                &excluded,
+                &graph_order,
                 partial,
-            },
-            &SIMILARITY_V2,
-            &FuseParams::v1(),
-            &EnrichParams::v1(),
-            &RelatedV2Params::v2(),
-            &cancel_fn,
-        )
-        .map_err(|err| match err {
-            gorca_content::ContentError::Cancelled => ReprError::Canceled,
-            gorca_content::ContentError::InvalidMask
-            | gorca_content::ContentError::InvalidVector(_)
-            | gorca_content::ContentError::NonFiniteVector
-            | gorca_content::ContentError::InvalidPriors
-            | gorca_content::ContentError::InvalidParams
-            | gorca_content::ContentError::Uncalibrated(_)
-            | gorca_content::ContentError::TooManyNodes
-            | gorca_content::ContentError::InvalidEnrich
-            | gorca_content::ContentError::UnsupportedHops
-            | gorca_content::ContentError::InvalidRanking
-            | gorca_content::ContentError::Export => ReprError::Internal,
-        })?;
+                &cancel_fn,
+            )
+        } else {
+            rank_related_v2(
+                &ContentQuery {
+                    query_index: Some(current),
+                    query: q_view,
+                    candidates,
+                    excluded: &excluded,
+                    graph_order: &graph_order,
+                    partial,
+                },
+                &SIMILARITY_V2,
+                &FuseParams::v1(),
+                &EnrichParams::v1(),
+                &RelatedV2Params::v2(),
+                &cancel_fn,
+            )
+        }
+        .map_err(|err| content_error_to_repr(&err))?;
         Ok(RelatedRanking {
             indices: ranked.indices,
             partial: ranked.partial,
@@ -683,6 +760,24 @@ impl RelatedIndex {
     }
 }
 
+/// Map a pure content error onto the representation error vocabulary.
+pub(super) fn content_error_to_repr(err: &gorca_content::ContentError) -> ReprError {
+    match err {
+        gorca_content::ContentError::Cancelled => ReprError::Canceled,
+        gorca_content::ContentError::InvalidMask
+        | gorca_content::ContentError::InvalidVector(_)
+        | gorca_content::ContentError::NonFiniteVector
+        | gorca_content::ContentError::InvalidPriors
+        | gorca_content::ContentError::InvalidParams
+        | gorca_content::ContentError::Uncalibrated(_)
+        | gorca_content::ContentError::TooManyNodes
+        | gorca_content::ContentError::InvalidEnrich
+        | gorca_content::ContentError::UnsupportedHops
+        | gorca_content::ContentError::InvalidRanking
+        | gorca_content::ContentError::Export => ReprError::Internal,
+    }
+}
+
 /// Build one related index from a live source on the calling blocking thread with an explicit
 /// feature-store byte budget (tests exercise the partial-index path with a small budget;
 /// production always uses the 96 MiB hard cap). Checks cancellation every 256 nodes and
@@ -709,11 +804,15 @@ pub(crate) fn build_related_index_with_budget(
         counters,
         current,
         store_budget,
+        0,
         false,
+        None,
+        None,
     )
 }
 
 /// Build one Related v2 multi-view content index (ADR-0037 §3.6). Same deadlines/budget as v1.
+#[cfg(test)]
 #[allow(clippy::too_many_arguments, clippy::needless_range_loop)]
 pub(crate) fn build_content_index_with_budget(
     source: &ScopeSource,
@@ -726,6 +825,41 @@ pub(crate) fn build_content_index_with_budget(
     current: Option<ReviewNode>,
     store_budget: usize,
 ) -> Result<(RelatedIndex, Option<(u32, RelatedRanking)>), ReprError> {
+    build_content_index_with_learned(
+        source,
+        key,
+        params,
+        keys,
+        session,
+        cancel,
+        counters,
+        current,
+        store_budget,
+        None,
+        store_budget,
+        None,
+    )
+}
+
+/// Build one learned Related v2 content index (`similarity.v3`, learned operators) when a
+/// verified pack is installed; `None` is identical to [`build_content_index_with_budget`].
+/// `projection_budget` caps the learned projection cache within the caller's cache reservation
+/// and `deadline` enables deadline-aware fallback to the closed-form path.
+#[allow(clippy::too_many_arguments, clippy::needless_range_loop)]
+pub(crate) fn build_content_index_with_learned(
+    source: &ScopeSource,
+    key: &FieldKey,
+    params: &FieldParams,
+    keys: GraphKeys,
+    session: &SessionKey,
+    cancel: &AtomicBool,
+    counters: &ReprCounters,
+    current: Option<ReviewNode>,
+    store_budget: usize,
+    learned: Option<Arc<LearnedOperators>>,
+    projection_budget: usize,
+    deadline: Option<Instant>,
+) -> Result<(RelatedIndex, Option<(u32, RelatedRanking)>), ReprError> {
     build_related_index_mode(
         source,
         key,
@@ -736,8 +870,52 @@ pub(crate) fn build_content_index_with_budget(
         counters,
         current,
         store_budget,
+        projection_budget,
         true,
+        learned,
+        deadline,
     )
+}
+
+fn projected_plan_bytes_and_macs(views: &[Option<ViewSet>]) -> (usize, usize) {
+    let mut payload = 0usize;
+    let mut macs = 0usize;
+    for set in views.iter().flatten() {
+        let mask = set.mask();
+        if mask & View::Ocr.bit() != 0 {
+            continue;
+        }
+        let mut active = 0usize;
+        for view in [View::Text, View::Struct, View::Layout, View::Code] {
+            if mask & view.bit() != 0 {
+                active += 1;
+                macs = macs.saturating_add(gorca_content::COMMON_DIM.saturating_mul(view.dim()));
+            }
+        }
+        if active == 0 {
+            continue;
+        }
+        payload = payload.saturating_add(
+            active
+                .saturating_add(1)
+                .saturating_mul(gorca_content::COMMON_DIM)
+                .saturating_mul(std::mem::size_of::<f32>()),
+        );
+    }
+    (payload, macs)
+}
+
+fn projected_payload_bytes(views: &[Option<ProjectedViewSet>]) -> usize {
+    views.iter().flatten().fold(0usize, |acc, views| {
+        let vectors = usize::try_from(views.mask().count_ones())
+            .unwrap_or(0)
+            .saturating_add(usize::from(views.fused().is_some()));
+        acc.saturating_add(
+            vectors
+                .saturating_mul(gorca_content::COMMON_DIM)
+                .saturating_mul(std::mem::size_of::<f32>()),
+        )
+    })
 }
 
 #[allow(clippy::too_many_arguments, clippy::needless_range_loop)]
@@ -751,7 +929,10 @@ fn build_related_index_mode(
     counters: &ReprCounters,
     current: Option<ReviewNode>,
     store_budget: usize,
+    projection_budget: usize,
     content: bool,
+    learned: Option<Arc<LearnedOperators>>,
+    deadline: Option<Instant>,
 ) -> Result<(RelatedIndex, Option<(u32, RelatedRanking)>), ReprError> {
     let (graph, targets) = build_graph_from_source(source, key, params, keys, cancel)?;
     if cancel.load(Ordering::Relaxed) {
@@ -966,8 +1147,10 @@ fn build_related_index_mode(
     let partial = builder.partial || builder.store.partial();
     let store_bytes = builder.store.bytes();
     let store_len = builder.store.len();
+    let learned = if content { learned } else { None };
+    let learned_active = learned.is_some();
     let proximity: Arc<[Vec<(u32, u16)>]> = adjacency.into();
-    let accounted_bytes = store_bytes
+    let base_accounted_bytes = store_bytes
         .saturating_add(
             targets
                 .len()
@@ -1007,8 +1190,61 @@ fn build_related_index_mode(
                     .saturating_mul(std::mem::size_of::<(u32, u16)>()),
             )
         }));
+    let projection_table_bytes = builder
+        .node_views
+        .len()
+        .saturating_mul(std::mem::size_of::<Option<ProjectedViewSet>>());
+    let mut projected_views: Arc<[Option<ProjectedViewSet>]> = Vec::new().into();
+    if let Some(op) = learned.as_deref() {
+        let (payload_estimate, macs) = projected_plan_bytes_and_macs(&builder.node_views);
+        let projected_estimate = projection_table_bytes.saturating_add(payload_estimate);
+        let soft_deadline =
+            deadline.and_then(|d| d.checked_sub(LEARNED_PROJECTION_DEADLINE_MARGIN));
+        let feasible = base_accounted_bytes.saturating_add(projected_estimate) <= projection_budget
+            && macs <= LEARNED_PROJECTION_MAX_MACS
+            && soft_deadline.is_none_or(|d| Instant::now() < d);
+        let mut fallback = !feasible;
+        if feasible {
+            let mut out = Vec::with_capacity(builder.node_views.len());
+            let mut aborted = false;
+            for view in &builder.node_views {
+                if cancel.load(Ordering::Relaxed) {
+                    return Err(ReprError::Canceled);
+                }
+                if soft_deadline.is_some_and(|d| Instant::now() >= d) {
+                    aborted = true;
+                    break;
+                }
+                out.push(view.as_ref().and_then(|views| op.project_viewset(views)));
+            }
+            if !aborted {
+                let actual_projected =
+                    projection_table_bytes.saturating_add(projected_payload_bytes(&out));
+                if base_accounted_bytes.saturating_add(actual_projected) <= projection_budget {
+                    projected_views = out.into();
+                } else {
+                    aborted = true;
+                }
+            }
+            if aborted {
+                fallback = true;
+            }
+        }
+        if fallback {
+            counters.learned_fallbacks.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+    let accounted_bytes = base_accounted_bytes
+        .saturating_add(
+            projected_views
+                .len()
+                .saturating_mul(std::mem::size_of::<Option<ProjectedViewSet>>()),
+        )
+        .saturating_add(projected_payload_bytes(&projected_views));
     let index = RelatedIndex {
-        key: if content {
+        key: if content && learned_active {
+            RelatedKey::for_content_learned(key)
+        } else if content {
             RelatedKey::for_content(key)
         } else {
             RelatedKey::from_field(key)
@@ -1023,6 +1259,8 @@ fn build_related_index_mode(
         struct_index: builder.struct_index,
         store: builder.store,
         node_views: builder.node_views.into(),
+        learned,
+        projected_views,
         proximity,
         content,
         partial,
@@ -1341,11 +1579,43 @@ pub(crate) fn test_synthetic_content_index(node_views: Vec<Option<ViewSet>>) -> 
         struct_index: ExactF32::new(64),
         store: FeatureStore::new_metadata_only(1),
         node_views: node_views.into(),
+        learned: None,
+        projected_views: Vec::new().into(),
         proximity: Vec::new().into(),
         content: true,
         partial: false,
         accounted_bytes: 0,
     }
+}
+
+/// Test-only synthetic learned content index around prebuilt node views.
+#[cfg(test)]
+pub(crate) fn test_synthetic_learned_content_index(
+    node_views: Vec<Option<ViewSet>>,
+    ops: Arc<LearnedOperators>,
+) -> RelatedIndex {
+    let projected: Vec<Option<ProjectedViewSet>> = node_views
+        .iter()
+        .map(|view| view.as_ref().and_then(|set| ops.project_viewset(set)))
+        .collect();
+    let mut index = test_synthetic_content_index(node_views);
+    index.learned = Some(ops);
+    index.projected_views = projected.into();
+    index.key.params_version = CONTENT_INDEX_VERSION_LEARNED;
+    index
+}
+
+/// Test-only synthetic content index with aligned targets and an explicit cache key.
+#[cfg(test)]
+pub(crate) fn test_synthetic_content_index_with_targets(
+    node_views: Vec<Option<ViewSet>>,
+    targets: Vec<super::ScopeNodeRef>,
+    key: RelatedKey,
+) -> RelatedIndex {
+    let mut index = test_synthetic_content_index(node_views);
+    index.targets = targets.into();
+    index.key = key;
+    index
 }
 
 /// Rank a warm related index (worker entry point).
@@ -1496,6 +1766,8 @@ mod tests {
                 struct_index: self.struct_index,
                 store: self.store,
                 node_views,
+                learned: None,
+                projected_views: Vec::new().into(),
                 proximity: proximity.into(),
                 content: false,
                 partial,

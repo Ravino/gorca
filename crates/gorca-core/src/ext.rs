@@ -183,7 +183,9 @@ impl ExtNode {
             | Group::KeyShortcuts
             | Group::ValueText
             | Group::NameFrom
-            | Group::ErrorText => return None,
+            | Group::ErrorText
+            | Group::ContentDescriptionAnnotation
+            | Group::ContentImageAltAnnotation => return None,
         })
     }
 }

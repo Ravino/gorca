@@ -14,7 +14,7 @@ use gorca_rt::CancellationToken;
 use gorca_rt::mpsc;
 
 use super::related::{
-    build_content_index_with_budget, build_related_index_with_budget, rank_index,
+    build_content_index_with_learned, build_related_index_with_budget, rank_index,
     rank_index_cancelled,
 };
 use super::semantic_alt::compute_semantic_alt;
@@ -321,7 +321,10 @@ async fn run_worker_job_inner_with_cancel(
                 }
             }
         }
-        ReprRequestKind::RelatedBuild { current } => {
+        ReprRequestKind::RelatedBuild {
+            current,
+            budget_bytes,
+        } => {
             let Some(session) = runtime.session_key() else {
                 return ReprReply::RelatedBuildFailed {
                     job,
@@ -334,10 +337,11 @@ async fn run_worker_job_inner_with_cancel(
             let cancel_task = Arc::clone(&cancel);
             let rt = runtime.clone();
             let content = rt.content_active();
+            let learned = rt.learned_operators();
             let task = tokio::task::spawn_blocking(move || {
                 let res = std::panic::catch_unwind(AssertUnwindSafe(|| {
                     if content {
-                        build_content_index_with_budget(
+                        build_content_index_with_learned(
                             &source,
                             &key,
                             &params,
@@ -347,6 +351,9 @@ async fn run_worker_job_inner_with_cancel(
                             rt.counters(),
                             current,
                             rt.related_store_budget(),
+                            learned,
+                            budget_bytes,
+                            Some(deadline),
                         )
                     } else {
                         build_related_index_with_budget(
@@ -507,7 +514,7 @@ pub fn run_single_job(request: ReprRequest, runtime: &RepresentationRuntime) -> 
         key,
         source,
         kind,
-        deadline: _,
+        deadline,
     } = request;
     match kind {
         ReprRequestKind::Field => {
@@ -529,7 +536,10 @@ pub fn run_single_job(request: ReprRequest, runtime: &RepresentationRuntime) -> 
                 },
             }
         }
-        ReprRequestKind::RelatedBuild { current } => {
+        ReprRequestKind::RelatedBuild {
+            current,
+            budget_bytes,
+        } => {
             let Some(session) = runtime.session_key() else {
                 return ReprReply::RelatedBuildFailed {
                     job,
@@ -540,7 +550,7 @@ pub fn run_single_job(request: ReprRequest, runtime: &RepresentationRuntime) -> 
             let cancel = AtomicBool::new(false);
             let res = std::panic::catch_unwind(AssertUnwindSafe(|| {
                 if runtime.content_active() {
-                    build_content_index_with_budget(
+                    build_content_index_with_learned(
                         &source,
                         &key,
                         runtime.params(),
@@ -550,6 +560,9 @@ pub fn run_single_job(request: ReprRequest, runtime: &RepresentationRuntime) -> 
                         runtime.counters(),
                         current,
                         runtime.related_store_budget(),
+                        runtime.learned_operators(),
+                        budget_bytes,
+                        Some(deadline),
                     )
                 } else {
                     build_related_index_with_budget(

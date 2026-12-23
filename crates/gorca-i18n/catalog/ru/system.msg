@@ -329,3 +329,45 @@ related-inferred = при ранжировании недостающие пре
 coverage-content-views = представления содержимого: текст {text}, структура {structure}, вёрстка {layout}, код {code}
 coverage-content-not-ready = представления содержимого ещё не готовы
 coverage-content-unavailable = представления содержимого недоступны
+
+# Layered experience/map preview (0.8e).
+chooser-title-suggestions = подсказки
+chooser-title-suggestions-adaptive = подсказки, упорядоченные по опыту
+chooser-category-suggestions = команды навигации
+suggest-reason-frequent = часто выбирается в похожих контекстах
+suggest-reason-recent = недавно выбиралось в похожих контекстах
+suggest-reason-transition = часто выбирается после предыдущей команды
+suggest-reason-outcome = обычно приводит к продвижению
+experience-reset-title = сброс данных опыта
+experience-reset-category = выберите, что сбросить
+experience-reset-scope = сбросить данные опыта для этой области
+experience-reset-all = сбросить все данные опыта
+experience-reset-done = данные опыта сброшены
+experience-reset-done-all = все данные опыта сброшены
+experience-reset-failed = не удалось сбросить данные опыта
+experience-unavailable = данные опыта не включены
+experience-map-unavailable = карта опыта пока недоступна
+map-disabled = карта содержимого не включена
+map-fallback = карта содержимого недоступна; показан список элементов
+suggestions-empty = подсказки недоступны
+
+# ADR-0039 report toggles (0.8e).
+report-suggestions-adaptive-on = сообщение об адаптивных подсказках включено
+report-suggestions-adaptive-off = сообщение об адаптивных подсказках выключено
+report-map-fallback-on = сообщение о замене карты включено
+report-map-fallback-off = сообщение о замене карты выключено
+report-map-partial-on = сообщение о неполной карте включено
+report-map-partial-off = сообщение о неполной карте выключено
+report-experience-reset-on = подтверждение сброса опыта включено
+report-experience-reset-off = подтверждение сброса опыта выключено
+report-experience-unavailable-on = сообщение о недоступности опыта включено
+report-experience-unavailable-off = сообщение о недоступности опыта выключено
+report-map-cell-on = сообщение о сводке ячейки карты включено
+report-map-cell-off = сообщение о сводке ячейки карты выключено
+
+# ADR-0039 §5.3 content map chooser (0.8c).
+chooser-title-map = карта содержимого
+chooser-category-map = ячейки карты
+map-cell-label = {terms}, {n} элемент{n#|а|ов}, в основном {role}
+map-cell-label-role = {n} элемент{n#|а|ов}, в основном {role}
+map-not-useful = карта не полезна для этой области, показан список элементов

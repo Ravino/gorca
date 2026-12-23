@@ -187,6 +187,11 @@ pub enum BackgroundMsg {
     /// A privacy latch (X-5/X-10) changed: drop every derived preview cache and close pending
     /// preview choosers at once (ADR-0036 §5.3).
     PrivacyRevoked,
+    /// Confirmed outcome of an `experience.reset` checkpoint purge from the experience worker.
+    ExperienceReset {
+        all: bool,
+        outcome: crate::experience::ResetOutcome,
+    },
 }
 
 /// A braille output effect produced by the Reader (ADR-0009 §6.1).
@@ -606,10 +611,24 @@ pub struct Reader {
     pub(crate) braille: crate::present::BrailleState,
     /// Experimental presentation-field runtime and immutable cache (ADR-0036, off by default).
     pub(crate) representation: crate::representation::RepresentationRuntime,
+    /// Local experience runtime (ADR-0039, off by default): no ring/worker/file when off.
+    pub(crate) experience: crate::experience::ExperienceRuntime,
+    /// Content map runtime (ADR-0039 §5.3, off by default): RAM-only SOM snapshot cache.
+    pub(crate) map: crate::map::MapRuntime,
+    /// Last eligible navigation event's command id and receipt time (coarse dwell only).
+    pub(crate) experience_last: Option<(u16, Instant)>,
+    /// Last sequence number assigned to an experience event.
+    pub(crate) experience_seq: u64,
+    /// Channel override for a command dispatched from the chooser (ADR-0039).
+    pub(crate) experience_channel: Option<u8>,
+    /// Rank of the chooser item that dispatched this command (0-based, 0..=8).
+    pub(crate) experience_chooser_rank: Option<u8>,
     /// The open coverage chooser id, when the chooser belongs to `representation`.
     pub(crate) coverage_chooser: Option<crate::mode::ChooserId>,
     /// The open related chooser id, when the chooser belongs to the related index.
     pub(crate) related_chooser: Option<crate::mode::ChooserId>,
+    /// The open content-map chooser id, when the chooser belongs to the content map.
+    pub(crate) map_chooser: Option<crate::mode::ChooserId>,
 }
 
 /// Revalidation and correction counters (B-1 M-6).
@@ -710,8 +729,15 @@ impl Reader {
             clipboard: crate::clipboard::ClipboardState::default(),
             braille: crate::present::BrailleState::new(),
             representation: crate::representation::RepresentationRuntime::off(),
+            experience: crate::experience::ExperienceRuntime::off(),
+            map: crate::map::MapRuntime::off(),
+            experience_last: None,
+            experience_seq: 0,
+            experience_channel: None,
+            experience_chooser_rank: None,
             coverage_chooser: None,
             related_chooser: None,
+            map_chooser: None,
         }
     }
 
@@ -723,6 +749,22 @@ impl Reader {
         representation: crate::representation::RepresentationRuntime,
     ) -> Self {
         self.representation = representation;
+        self
+    }
+
+    /// Install the local experience runtime (ADR-0039). Off by default: no ring, worker,
+    /// channel, key, file or cache allocation and byte-identical reading behavior.
+    #[must_use]
+    pub fn with_experience(mut self, experience: crate::experience::ExperienceRuntime) -> Self {
+        self.experience = experience;
+        self
+    }
+
+    /// Install the content map runtime (ADR-0039 §5.3). Off by default: no cache, worker or
+    /// channel allocation and byte-identical reading behavior.
+    #[must_use]
+    pub fn with_map(mut self, map: crate::map::MapRuntime) -> Self {
+        self.map = map;
         self
     }
 
@@ -1009,6 +1051,9 @@ impl Reader {
                 }
                 BackgroundMsg::PrivacyRevoked => {
                     self.on_privacy_revoked(&mut fx);
+                }
+                BackgroundMsg::ExperienceReset { all, outcome } => {
+                    self.on_experience_reset(outcome, all, &mut fx);
                 }
                 BackgroundMsg::ResyncNeeded(_) => {
                     // TBD: live-region policy lives in gorca-doc; resync scheduling in the app actor.

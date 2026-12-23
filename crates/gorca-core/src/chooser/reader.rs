@@ -16,7 +16,7 @@ use super::sources::commands::CommandListSource;
 use super::sources::history::{FindHistorySource, SpeechHistorySource, record_query};
 use super::types::{
     ChooserEffect, ChooserListenerHandle, ChooserPageListener, ChooserPageMsg, ItemKey,
-    TAG_COMMAND, TAG_FIND_HISTORY, TAG_SPEECH_HISTORY, key_tag,
+    TAG_COMMAND, TAG_EXPERIENCE_RESET, TAG_FIND_HISTORY, TAG_SPEECH_HISTORY, key_tag,
 };
 use super::{Chooser, ChooserEvent, ChooserNav, ChooserPhase, ChooserSource};
 use crate::commands::CoreCmd;
@@ -30,6 +30,7 @@ enum ChooserTag {
     None,
     Coverage,
     Related,
+    Map,
 }
 
 impl Reader {
@@ -68,6 +69,7 @@ impl Reader {
     ) {
         self.coverage_chooser = None;
         self.related_chooser = None;
+        self.map_chooser = None;
         if matches!(self.mode, Mode::PassThrough { .. }) {
             return;
         }
@@ -91,6 +93,7 @@ impl Reader {
             ChooserTag::None => {}
             ChooserTag::Coverage => self.coverage_chooser = Some(id),
             ChooserTag::Related => self.related_chooser = Some(id),
+            ChooserTag::Map => self.map_chooser = Some(id),
         }
         self.after_chooser_events(events, fx);
         if closed_empty && matches!(self.mode, Mode::Chooser { .. }) {
@@ -117,6 +120,15 @@ impl Reader {
         fx: &mut ReaderEffects,
     ) {
         self.open_chooser_tagged(source, fx, ChooserTag::Related);
+    }
+
+    /// Open the content-map chooser and remember its id so privacy revocation can close it.
+    pub(crate) fn open_map_chooser(
+        &mut self,
+        source: Box<dyn ChooserSource>,
+        fx: &mut ReaderEffects,
+    ) {
+        self.open_chooser_tagged(source, fx, ChooserTag::Map);
     }
 
     /// Register a named chooser source factory (native extensions and the extension port).
@@ -277,6 +289,7 @@ impl Reader {
     pub(crate) fn chooser_cancel(&mut self, fx: &mut ReaderEffects) {
         self.coverage_chooser = None;
         self.related_chooser = None;
+        self.map_chooser = None;
         if let Some(c) = self.chooser.as_mut() {
             c.close();
         }
@@ -484,6 +497,18 @@ impl Reader {
         effects: Vec<ChooserEffect>,
         fx: &mut ReaderEffects,
     ) {
+        let chooser_rank = self
+            .chooser
+            .as_ref()
+            .and_then(|c| c.position().0)
+            .map(|at| u8::try_from(at.saturating_sub(1)).unwrap_or(u8::MAX));
+        let effect_runs_command = effects
+            .iter()
+            .any(|e| matches!(e, ChooserEffect::RunCommand { .. }));
+        if matches!(action, super::ChooserAction::RunCommand) || effect_runs_command {
+            self.experience_channel = Some(gorca_layer::ChannelCode::Chooser.code());
+            self.experience_chooser_rank = chooser_rank;
+        }
         // VS-8: a destructive virtual button activated from the elements list keeps the chooser
         // open on its first press so the same gesture (another Enter on the same item) confirms
         // it; the second press closes the chooser and runs the action.
@@ -495,6 +520,7 @@ impl Reader {
         if !keep_open && matches!(self.mode, Mode::Chooser { .. }) {
             self.coverage_chooser = None;
             self.related_chooser = None;
+            self.map_chooser = None;
             self.on_mode(ModeMsg::ChooserActivate { secondary }, fx);
         }
         self.apply_chooser_effects(effects, fx);
@@ -514,8 +540,13 @@ impl Reader {
                 };
                 if secondary {
                     self.say(cmd.spec().help_text(), fx);
-                } else {
+                } else if effect_runs_command {
+                    // The suggestion source already ran the validated command through
+                    // `ChooserEffect::RunCommand`; do not run it twice.
+                } else if self.chooser_command_allowed(cmd) {
                     self.dispatch_command(cmd, fx);
+                } else {
+                    self.say(t(M::ChooserItemUnavailable), fx);
                 }
             }
             super::ChooserAction::Activate => {
@@ -523,7 +554,7 @@ impl Reader {
                     self.elements_activate(doc, node, fx);
                     return;
                 }
-                let Some((tag, _)) = key_tag(item.key) else {
+                let Some((tag, id)) = key_tag(item.key) else {
                     return;
                 };
                 match tag {
@@ -536,6 +567,9 @@ impl Reader {
                         let query = item.label.to_string();
                         self.last_find_query = Some(query.clone());
                         self.find_start(query, crate::find::FindDir::Forward, true, fx);
+                    }
+                    TAG_EXPERIENCE_RESET => {
+                        self.apply_experience_reset(id == 1, fx);
                     }
                     _ => {}
                 }
@@ -580,6 +614,15 @@ impl Reader {
                     self.copy_text_to_clipboard(&text, fx);
                 }
                 ChooserEffect::Speak(text) => self.say(&text, fx),
+                ChooserEffect::RunCommand { command } => {
+                    if let Some(cmd) = CoreCmd::from_id(command)
+                        && self.chooser_command_allowed(cmd)
+                    {
+                        self.dispatch_command(cmd, fx);
+                    } else {
+                        self.say(t(M::ChooserItemUnavailable), fx);
+                    }
+                }
                 ChooserEffect::JumpTo { target } => {
                     if self.review_jump_to(target, crate::review::JumpReason::Graph, fx) {
                         self.speak_jump_destination(target.node, fx);
@@ -587,6 +630,13 @@ impl Reader {
                 }
             }
         }
+    }
+
+    /// A chooser command runs only when the closed table says it is implemented and allowed in
+    /// the resume context (ADR-0039 §7 command-table/context validation).
+    fn chooser_command_allowed(&self, cmd: CoreCmd) -> bool {
+        let context = crate::experience::context_name_of_base(self.mode.resume_base());
+        cmd.is_implemented() && cmd.spec().contexts.allows(context)
     }
 
     fn dispatch_command(&mut self, cmd: CoreCmd, fx: &mut ReaderEffects) {

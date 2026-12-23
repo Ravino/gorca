@@ -1132,6 +1132,18 @@ mod tests {
                     "browse.coverage_alternative",
                     "browse.related",
                     "browse.gist",
+                    // ADR-0039 §7: experience/map commands ship unbound by default.
+                    "info.suggestions",
+                    "browse.map",
+                    "browse.experience_map",
+                    "experience.reset",
+                    // ADR-0039 §7 report quick toggles ship unbound by default.
+                    "report.suggestions_adaptive_toggle",
+                    "report.map_fallback_toggle",
+                    "report.map_partial_toggle",
+                    "report.experience_reset_toggle",
+                    "report.experience_unavailable_toggle",
+                    "report.map_cell_toggle",
                 ];
                 if by_design.contains(&cmd.name()) || mouse_unbound.contains(&cmd.name()) {
                     continue;
@@ -1481,6 +1493,12 @@ mod tests {
                 }
                 Some(RuntimeGate::Related | RuntimeGate::Summaries) => {
                     assert!(matches!(c.name(), "browse.related" | "browse.gist"));
+                }
+                Some(RuntimeGate::ExperienceMap) => {
+                    assert_eq!(c.name(), "browse.experience_map");
+                }
+                Some(RuntimeGate::Map) => {
+                    assert_eq!(c.name(), "browse.map");
                 }
                 None => {}
             }

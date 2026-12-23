@@ -332,3 +332,45 @@ related-inferred = ranking inferred missing content views from related blocks
 coverage-content-views = content views: {text} text, {structure} structure, {layout} layout, {code} code
 coverage-content-not-ready = content views not ready yet
 coverage-content-unavailable = content views unavailable
+
+# Layered experience/map preview (0.8e).
+chooser-title-suggestions = suggestions
+chooser-title-suggestions-adaptive = suggestions, ordered by experience
+chooser-category-suggestions = navigation commands
+suggest-reason-frequent = chosen often in similar contexts
+suggest-reason-recent = chosen recently in similar contexts
+suggest-reason-transition = often chosen after the previous command
+suggest-reason-outcome = usually leads to progress
+experience-reset-title = reset experience data
+experience-reset-category = choose what to reset
+experience-reset-scope = reset experience data for this scope
+experience-reset-all = reset all experience data
+experience-reset-done = experience data reset
+experience-reset-done-all = all experience data reset
+experience-reset-failed = experience data could not be reset
+experience-unavailable = experience data is not enabled
+experience-map-unavailable = experience map is not available yet
+map-disabled = content map is not enabled
+map-fallback = content map is not available; showing the elements list
+suggestions-empty = no suggestions available
+
+# ADR-0039 report toggles (0.8e).
+report-suggestions-adaptive-on = adaptive suggestions announcement on
+report-suggestions-adaptive-off = adaptive suggestions announcement off
+report-map-fallback-on = map fallback announcement on
+report-map-fallback-off = map fallback announcement off
+report-map-partial-on = partial map announcement on
+report-map-partial-off = partial map announcement off
+report-experience-reset-on = experience reset confirmation on
+report-experience-reset-off = experience reset confirmation off
+report-experience-unavailable-on = experience unavailable announcement on
+report-experience-unavailable-off = experience unavailable announcement off
+report-map-cell-on = map cell member announcement on
+report-map-cell-off = map cell member announcement off
+
+# ADR-0039 §5.3 content map chooser (0.8c).
+chooser-title-map = content map
+chooser-category-map = map cells
+map-cell-label = {terms}, {n} item{n#|s}, mostly {role}
+map-cell-label-role = {n} item{n#|s}, mostly {role}
+map-not-useful = map not useful for this scope, showing the elements list

@@ -240,6 +240,8 @@ impl Reader {
             crate::commands::RuntimeGate::Preview => self.representation.is_enabled(),
             crate::commands::RuntimeGate::Related => self.representation.related_enabled(),
             crate::commands::RuntimeGate::Summaries => self.representation.summaries_enabled(),
+            crate::commands::RuntimeGate::ExperienceMap => self.experience.experience_map_enabled(),
+            crate::commands::RuntimeGate::Map => self.representation.map_surface_enabled(),
             crate::commands::RuntimeGate::Pointer | crate::commands::RuntimeGate::VirtualCopy => {
                 true
             }
@@ -910,6 +912,12 @@ impl Reader {
         if !accepted {
             return;
         }
+        if self.map.is_enabled()
+            && let ReprReply::RelatedBuilt { index, .. } = reply
+            && index.is_content()
+        {
+            let _ = self.map.request(index.key, Arc::clone(index));
+        }
         let related_id = self
             .related_chooser
             .filter(|id| self.chooser.as_ref().is_some_and(|c| c.id() == *id));
@@ -958,6 +966,7 @@ impl Reader {
     /// Drop every cached field (privacy epoch bump, masking or config load).
     pub(crate) fn clear_representation_cache(&mut self) {
         let _ = self.representation.bump_epoch();
+        self.map.clear();
     }
 
     /// Arm the Reader timer for the earliest pending preview deadline (+5 ms), so a dead or
@@ -1003,13 +1012,17 @@ impl Reader {
     /// open preview chooser whose source still points at the revoked scope.
     pub(crate) fn on_privacy_revoked(&mut self, fx: &mut ReaderEffects) {
         self.clear_representation_cache();
+        self.experience_on_privacy_revoked();
+        self.map.revoked();
         let open_preview = self
             .coverage_chooser
             .or(self.related_chooser)
+            .or(self.map_chooser)
             .filter(|id| matches!(self.mode, Mode::Chooser { id: current, .. } if current == *id));
         if open_preview.is_some() {
             self.coverage_chooser = None;
             self.related_chooser = None;
+            self.map_chooser = None;
             self.on_mode(crate::mode::ModeMsg::ChooserClose, fx);
         }
     }
@@ -1017,17 +1030,23 @@ impl Reader {
     /// Drop the cached field of one document (document close) or every surface of an app.
     pub(crate) fn drop_representation_document(&mut self, doc: DocId) {
         self.representation.drop_scope(GraphScope::Document(doc));
+        self.map.drop_scope(GraphScope::Document(doc));
         // A desktop join may include surfaces of the same browser; drop it conservatively.
         self.representation.drop_scope(GraphScope::Desktop);
+        self.map.drop_scope(GraphScope::Desktop);
     }
 
     pub(crate) fn drop_representation_app(&mut self, app: gorca_model::AppId) {
         self.representation.drop_app(app);
         self.representation.drop_scope(GraphScope::Desktop);
+        // Surfaces of the gone app cannot be mapped to scopes cheaply; drop conservatively.
+        self.map.clear();
     }
 
     pub(crate) fn drop_representation_surface(&mut self, surface: gorca_model::NodeKey) {
         self.representation.drop_scope(GraphScope::Surface(surface));
+        self.map.drop_scope(GraphScope::Surface(surface));
         self.representation.drop_scope(GraphScope::Desktop);
+        self.map.drop_scope(GraphScope::Desktop);
     }
 }

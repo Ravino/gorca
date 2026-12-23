@@ -548,7 +548,18 @@ impl Reader {
         } else {
             0
         };
-        self.keys.open_gates = pointer | virtual_copy | preview | related | summaries;
+        let experience_map = if self.experience.experience_map_enabled() {
+            crate::commands::RuntimeGate::ExperienceMap.bit()
+        } else {
+            0
+        };
+        let map = if self.representation.map_surface_enabled() {
+            crate::commands::RuntimeGate::Map.bit()
+        } else {
+            0
+        };
+        self.keys.open_gates =
+            pointer | virtual_copy | preview | related | summaries | experience_map | map;
     }
 
     /// A clipboard answer arrived from the runtime (`BackgroundMsg::Clipboard`).

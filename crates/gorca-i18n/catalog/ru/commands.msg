@@ -339,3 +339,15 @@ cmd-browse-coverage-list = показать непокрытые, частичн
 cmd-browse-coverage-alternative = перейти к ближайшей покрытой альтернативе текущего узла (нужно experimental.representation)
 cmd-browse-related = показать связанное содержимое текущего узла (нужны experimental.representation и experimental.related)
 cmd-browse-gist = сообщить краткое содержание текущей области (нужны experimental.representation, experimental.related и experimental.summaries)
+
+cmd-info-suggestions = показать подсказки навигации для текущего контекста
+cmd-browse-map = показать ячейки карты содержимого
+cmd-browse-experience-map = показать ячейки карты опыта
+cmd-experience-reset = сбросить локальные данные опыта
+
+cmd-report-suggestions-adaptive-toggle = переключить сообщение об адаптивных подсказках
+cmd-report-map-fallback-toggle = переключить сообщение о замене карты
+cmd-report-map-partial-toggle = переключить сообщение о неполной карте
+cmd-report-experience-reset-toggle = переключить подтверждение сброса опыта
+cmd-report-experience-unavailable-toggle = переключить сообщение о недоступности опыта
+cmd-report-map-cell-toggle = переключить сообщение о сводке ячейки карты

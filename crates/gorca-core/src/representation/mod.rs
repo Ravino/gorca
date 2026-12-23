@@ -22,8 +22,12 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use arc_swap::ArcSwapOption;
 use gorca_config::ExperimentalSettings;
-use gorca_content::{SEMANTIC_ALT_VERSION, SemanticAlt};
+use gorca_content::{
+    LEARNED_RANK_VERSION, LearnedOperators, PackSummary, SEMANTIC_ALT_VERSION, SemanticAlt,
+    WeightPack, WeightsError,
+};
 use gorca_doc::web::DocRead;
 use gorca_features::{DEFAULT_STORE_BUDGET, SessionKey};
 use gorca_graph::{GraphKeys, GraphMeta, GraphScope, GraphSnapshot};
@@ -40,8 +44,9 @@ use crate::review::jump::JumpTarget;
 pub use commands::{CoverageReport, coverage_alternative_report};
 pub use gorca_content::{SemanticAltKind, SemanticAltParams};
 pub use related::{
-    CONTENT_INDEX_VERSION, RELATED_BUILD_DEADLINE, RELATED_QUERY_DEADLINE, RELATED_V1_VERSION,
-    RelatedIndex, RelatedKey, RelatedNode, RelatedRanking,
+    CONTENT_INDEX_VERSION, CONTENT_INDEX_VERSION_LEARNED, RELATED_BUILD_DEADLINE,
+    RELATED_QUERY_DEADLINE, RELATED_V1_VERSION, RelatedIndex, RelatedKey, RelatedNode,
+    RelatedRanking,
 };
 pub use worker::{run_worker, run_worker_job, run_worker_supervised};
 
@@ -50,6 +55,15 @@ pub(crate) fn test_synthetic_content_index(
     views: Vec<Option<gorca_content::ViewSet>>,
 ) -> RelatedIndex {
     related::test_synthetic_content_index(views)
+}
+
+#[cfg(test)]
+pub(crate) fn test_synthetic_content_index_with_targets(
+    views: Vec<Option<gorca_content::ViewSet>>,
+    targets: Vec<ScopeNodeRef>,
+    key: RelatedKey,
+) -> RelatedIndex {
+    related::test_synthetic_content_index_with_targets(views, targets, key)
 }
 
 /// Field cache budget (ADR-0036 §5.3): 32 MiB.
@@ -200,7 +214,11 @@ pub enum ReprRequestKind {
     /// Build the presentation field for the scope.
     Field,
     /// Build the related index for the scope and optionally rank `current`.
-    RelatedBuild { current: Option<ReviewNode> },
+    RelatedBuild {
+        current: Option<ReviewNode>,
+        /// Cache headroom reserved for this build (caps the learned projection cache).
+        budget_bytes: usize,
+    },
     /// Rank one block against an already built warm related index.
     RelatedQuery {
         index: Arc<RelatedIndex>,
@@ -711,6 +729,10 @@ pub struct ReprCounters {
     pub semantic_alt_hits: AtomicU64,
     pub content_evictions: AtomicU64,
     pub content_safe_off: AtomicU64,
+    /// Learned weights counters (ADR-0039 §6/§7); zero when `learned_weights` is off.
+    pub learned_pack_failures: AtomicU64,
+    pub learned_queries: AtomicU64,
+    pub learned_fallbacks: AtomicU64,
 }
 
 /// Snapshot of [`ReprCounters`] for diagnostics/status.
@@ -753,6 +775,9 @@ pub struct ReprCountersSnapshot {
     pub semantic_alt_hits: u64,
     pub content_evictions: u64,
     pub content_safe_off: u64,
+    pub learned_pack_failures: u64,
+    pub learned_queries: u64,
+    pub learned_fallbacks: u64,
 }
 
 impl ReprCounters {
@@ -796,6 +821,9 @@ impl ReprCounters {
             semantic_alt_hits: g(&self.semantic_alt_hits),
             content_evictions: g(&self.content_evictions),
             content_safe_off: g(&self.content_safe_off),
+            learned_pack_failures: g(&self.learned_pack_failures),
+            learned_queries: g(&self.learned_queries),
+            learned_fallbacks: g(&self.learned_fallbacks),
         }
     }
 }
@@ -1251,6 +1279,14 @@ struct ReprShared {
     summaries: bool,
     semantic_graph: bool,
     semantic_alternative: bool,
+    map_surface: bool,
+    /// `experimental.learned_weights` requested on the content backend.
+    learned_weights: bool,
+    /// Explicit `install_learned_pack` allowed to activate without the config flag (test
+    /// helpers); production sets it only when the config flag is on.
+    learned_install_allowed: bool,
+    /// Verified learned operators (`learned.v1`), absent until a pack is installed.
+    learned: ArcSwapOption<LearnedOperators>,
     cache: Mutex<FieldCache>,
     related_cache: Mutex<RelatedCache>,
     semantic_alt_cache: Mutex<SemanticAltCache>,
@@ -1292,6 +1328,7 @@ impl std::fmt::Debug for RepresentationRuntime {
             .field("summaries", &self.shared.summaries)
             .field("semantic_graph", &self.shared.semantic_graph)
             .field("semantic_alternative", &self.shared.semantic_alternative)
+            .field("learned_weights", &self.shared.learned_weights)
             .finish_non_exhaustive()
     }
 }
@@ -1313,6 +1350,10 @@ impl RepresentationRuntime {
                 summaries: false,
                 semantic_graph: false,
                 semantic_alternative: false,
+                map_surface: false,
+                learned_weights: false,
+                learned_install_allowed: false,
+                learned: ArcSwapOption::from(None),
                 cache: Mutex::new(FieldCache::default()),
                 related_cache: Mutex::new(RelatedCache::default()),
                 semantic_alt_cache: Mutex::new(SemanticAltCache::default()),
@@ -1351,6 +1392,9 @@ impl RepresentationRuntime {
             settings.summaries_effective(),
             settings.semantic_graph_effective(),
             settings.semantic_alternative_effective(),
+            settings.map_surface_effective(),
+            settings.learned_weights,
+            false,
             keys,
             FIELD_DEADLINE,
             (settings.related || settings.semantic_graph).then(SessionKey::generate),
@@ -1365,7 +1409,9 @@ impl RepresentationRuntime {
         deadline: Duration,
     ) -> (Self, Option<mpsc::Receiver<ReprRequest>>) {
         let session = related.then(SessionKey::generate);
-        Self::enabled_full(related, summaries, false, false, keys, deadline, session)
+        Self::enabled_full(
+            related, summaries, false, false, false, false, false, keys, deadline, session,
+        )
     }
 
     /// Enabled runtime with the content backend flag and an explicit session key (tests).
@@ -1383,6 +1429,9 @@ impl RepresentationRuntime {
             summaries,
             semantic_graph,
             false,
+            false,
+            false,
+            semantic_graph,
             keys,
             deadline,
             Some(session),
@@ -1406,6 +1455,9 @@ impl RepresentationRuntime {
             summaries,
             semantic_graph,
             semantic_alternative,
+            false,
+            false,
+            semantic_graph,
             keys,
             deadline,
             Some(session),
@@ -1419,15 +1471,20 @@ impl RepresentationRuntime {
         deadline: Duration,
         session: Option<SessionKey>,
     ) -> (Self, Option<mpsc::Receiver<ReprRequest>>) {
-        Self::enabled_full(related, summaries, false, false, keys, deadline, session)
+        Self::enabled_full(
+            related, summaries, false, false, false, false, false, keys, deadline, session,
+        )
     }
 
-    #[allow(clippy::fn_params_excessive_bools)]
+    #[allow(clippy::fn_params_excessive_bools, clippy::too_many_arguments)]
     fn enabled_full(
         related: bool,
         summaries: bool,
         semantic_graph: bool,
         semantic_alternative: bool,
+        map_surface: bool,
+        learned_weights: bool,
+        learned_install_allowed: bool,
         keys: GraphKeys,
         deadline: Duration,
         session: Option<SessionKey>,
@@ -1446,6 +1503,10 @@ impl RepresentationRuntime {
                 summaries,
                 semantic_graph,
                 semantic_alternative,
+                map_surface,
+                learned_weights: learned_weights && semantic_graph,
+                learned_install_allowed: learned_install_allowed && semantic_graph,
+                learned: ArcSwapOption::from(None),
                 cache: Mutex::new(FieldCache::default()),
                 related_cache: Mutex::new(RelatedCache::default()),
                 semantic_alt_cache: Mutex::new(SemanticAltCache::default()),
@@ -1494,6 +1555,10 @@ impl RepresentationRuntime {
                 summaries,
                 semantic_graph: false,
                 semantic_alternative: false,
+                map_surface: false,
+                learned_weights: false,
+                learned_install_allowed: false,
+                learned: ArcSwapOption::from(None),
                 cache: Mutex::new(FieldCache::default()),
                 related_cache: Mutex::new(RelatedCache::default()),
                 semantic_alt_cache: Mutex::new(SemanticAltCache::default()),
@@ -1595,6 +1660,11 @@ impl RepresentationRuntime {
         self.shared.enabled && self.shared.semantic_graph
     }
 
+    /// Effective `representation && semantic_graph && map_surface` (reserved content map).
+    pub fn map_surface_enabled(&self) -> bool {
+        self.shared.enabled && self.shared.map_surface
+    }
+
     /// Effective `representation && semantic_graph && semantic_alternative` (active in 0.7c).
     pub fn semantic_alternative_enabled(&self) -> bool {
         self.shared.enabled && self.shared.semantic_graph && self.shared.semantic_alternative
@@ -1627,6 +1697,118 @@ impl RepresentationRuntime {
 
     pub(crate) fn related_store_budget(&self) -> usize {
         self.shared.related_store_budget.load(Ordering::Relaxed)
+    }
+
+    /// Whether `experimental.learned_weights` is configured on an active content backend.
+    #[must_use]
+    pub fn learned_requested(&self) -> bool {
+        self.shared.enabled && self.shared.semantic_graph && self.shared.learned_weights
+    }
+
+    /// Effective learned mode: requested (or an explicit test-pack install) and a verified pack
+    /// is installed (`learned.v1`).
+    #[must_use]
+    pub fn learned_active(&self) -> bool {
+        self.shared.enabled
+            && self.shared.semantic_graph
+            && (self.shared.learned_weights || self.shared.learned_install_allowed)
+            && self.shared.learned.load().is_some()
+    }
+
+    /// Effective `semantic_graph && learned_weights && verified pack loaded` (ADR-0039 §7).
+    #[must_use]
+    pub fn learned_weights_effective(&self) -> bool {
+        self.learned_active()
+    }
+
+    /// Installed learned operator bundle, if any.
+    #[must_use]
+    pub fn learned_operators(&self) -> Option<Arc<LearnedOperators>> {
+        self.shared.learned.load_full()
+    }
+
+    /// Metadata-only summary of the installed verified weights pack.
+    #[must_use]
+    pub fn learned_pack_summary(&self) -> Option<PackSummary> {
+        self.learned_operators().map(|ops| ops.summary())
+    }
+
+    /// Whether a verified weights pack is loaded and effective (`weights_loaded`).
+    #[must_use]
+    pub fn weights_loaded(&self) -> bool {
+        self.learned_active()
+    }
+
+    /// Installed pack id, if effective (metadata only).
+    #[must_use]
+    pub fn weights_id(&self) -> Option<String> {
+        self.learned_active()
+            .then(|| self.learned_pack_summary())
+            .flatten()
+            .map(|summary| summary.header.pack_id)
+    }
+
+    /// Installed pack version, if effective (metadata only).
+    #[must_use]
+    pub fn weights_version(&self) -> Option<String> {
+        self.learned_active()
+            .then(|| self.learned_pack_summary())
+            .flatten()
+            .map(|summary| summary.header.pack_version)
+    }
+
+    /// Validate, verify and install one `gorca.weights.v1` pack from bytes (RAM only). Any
+    /// failure clears the active learned bundle, increments the failure/fallback counters and
+    /// leaves the runtime on the closed-form hashed baseline.
+    ///
+    /// # Errors
+    /// Any codec, checksum, version, layout, licence or operator validation failure.
+    pub fn install_learned_pack(&self, bytes: &[u8]) -> Result<PackSummary, WeightsError> {
+        let packed =
+            WeightPack::parse(bytes).and_then(|pack| LearnedOperators::from_pack(Arc::new(pack)));
+        match packed {
+            Ok(ops) => {
+                let ops = Arc::new(ops);
+                let summary = ops.summary();
+                self.shared.learned.store(Some(ops));
+                self.clear();
+                Ok(summary)
+            }
+            Err(err) => {
+                self.shared.learned.store(None);
+                let c = &self.shared.counters;
+                c.learned_pack_failures.fetch_add(1, Ordering::Relaxed);
+                c.learned_fallbacks.fetch_add(1, Ordering::Relaxed);
+                self.clear();
+                Err(err)
+            }
+        }
+    }
+
+    /// Record a missing/unreadable configured pack and stay on the closed-form baseline.
+    pub fn note_learned_pack_failure(&self) {
+        self.shared.learned.store(None);
+        let c = &self.shared.counters;
+        c.learned_pack_failures.fetch_add(1, Ordering::Relaxed);
+        c.learned_fallbacks.fetch_add(1, Ordering::Relaxed);
+        self.clear();
+    }
+
+    fn note_learned_fallback(&self) {
+        if self.learned_requested() && !self.learned_active() {
+            self.shared
+                .counters
+                .learned_fallbacks
+                .fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    fn content_index_version(&self) -> &'static str {
+        if self.learned_active() {
+            CONTENT_INDEX_VERSION_LEARNED
+        } else {
+            CONTENT_INDEX_VERSION
+        }
     }
 
     /// Test hook: inject one fault into the next supervised worker job (1 panic, 2 stall).
@@ -1775,6 +1957,56 @@ impl RepresentationRuntime {
                 c.semantic_alt_hits,
                 c.content_evictions,
                 c.content_safe_off,
+            );
+        }
+        let learned_requested =
+            (self.shared.learned_weights || self.learned_active()) && self.shared.semantic_graph;
+        let learned = self.shared.learned.load();
+        if learned_requested
+            || c.learned_pack_failures > 0
+            || c.learned_queries > 0
+            || c.learned_fallbacks > 0
+        {
+            use std::fmt::Write as _;
+            let diag_token = |value: &str| -> String {
+                if value.is_empty() {
+                    return "-".to_owned();
+                }
+                value
+                    .chars()
+                    .take(128)
+                    .map(|ch| {
+                        if ch.is_control() || ch.is_whitespace() {
+                            '_'
+                        } else {
+                            ch
+                        }
+                    })
+                    .collect()
+            };
+            let (bytes, id, version, sha) = learned.as_ref().map_or_else(
+                || (0usize, "-".to_owned(), "-".to_owned(), "-".to_owned()),
+                |ops| {
+                    let summary = ops.summary();
+                    (
+                        summary.bytes,
+                        diag_token(&summary.header.pack_id),
+                        diag_token(&summary.header.pack_version),
+                        summary.sha256,
+                    )
+                },
+            );
+            let _ = write!(
+                out,
+                "repr_learned_pack_failures = {}\nrepr_learned_queries = {}\nrepr_learned_fallbacks = {}\nrepr_weights_loaded = {}\nrepr_weights_bytes = {}\nrepr_weights_id = {}\nrepr_weights_version = {}\nrepr_weights_sha256 = {}\n",
+                c.learned_pack_failures,
+                c.learned_queries,
+                c.learned_fallbacks,
+                u8::from(learned.is_some()),
+                bytes,
+                id,
+                version,
+                diag_token(&sha),
             );
         }
         out
@@ -1990,15 +2222,34 @@ impl RepresentationRuntime {
             &self.shared.params,
         );
         if self.shared.semantic_graph {
-            RelatedKey::for_content(&field_key)
+            if self.learned_active() {
+                RelatedKey::for_content_learned(&field_key)
+            } else {
+                RelatedKey::for_content(&field_key)
+            }
         } else {
             RelatedKey::from_field(&field_key)
         }
     }
 
+    /// Cache key of the content index for a source/epoch/availability/context (map worker).
+    pub(crate) fn content_key(
+        &self,
+        source: &ScopeSource,
+        epoch: Epoch,
+        availability: Availability,
+        context: Context,
+    ) -> RelatedKey {
+        self.related_key(source, epoch, availability, context)
+    }
+
     fn related_key_for_field(&self, field_key: &FieldKey) -> RelatedKey {
         if self.shared.semantic_graph {
-            RelatedKey::for_content(field_key)
+            if self.learned_active() {
+                RelatedKey::for_content_learned(field_key)
+            } else {
+                RelatedKey::for_content(field_key)
+            }
         } else {
             RelatedKey::from_field(field_key)
         }
@@ -2025,7 +2276,7 @@ impl RepresentationRuntime {
             field,
             node,
             params_version: SEMANTIC_ALT_VERSION,
-            content_version: CONTENT_INDEX_VERSION,
+            content_version: self.content_index_version(),
         }
     }
 
@@ -2184,6 +2435,9 @@ impl RepresentationRuntime {
                 .fetch_add(1, Ordering::Relaxed);
             return RelatedLookup::Failed(ReprError::Unavailable);
         }
+        if self.shared.semantic_graph && self.learned_requested() && !self.learned_active() {
+            self.note_learned_fallback();
+        }
         let scope = source.scope();
         let revision = source.revision();
         let field_key = FieldKey::new(
@@ -2220,27 +2474,10 @@ impl RepresentationRuntime {
                 .fetch_add(1, Ordering::Relaxed);
             return RelatedLookup::Failed(ReprError::Unavailable);
         };
-        let job = self.shared.next_job.fetch_add(1, Ordering::Relaxed);
-        let deadline = now + RELATED_BUILD_DEADLINE;
-        let request = ReprRequest {
-            job,
-            key: field_key,
-            source,
-            kind: ReprRequestKind::RelatedBuild { current },
-            deadline,
-        };
-        if tx.try_send(request).is_err() {
-            self.shared
-                .counters
-                .related_failures
-                .fetch_add(1, Ordering::Relaxed);
-            return RelatedLookup::Failed(ReprError::Unavailable);
-        }
-        cache.tick = cache.tick.saturating_add(1);
-        let tick = cache.tick;
         // Reserve the store budget capped by the remaining cache headroom after other scopes,
         // so a pending build neither claims the full 96 MiB beside warm indexes nor lets two
-        // concurrent builds account above RELATED_CACHE_BUDGET.
+        // concurrent builds account above RELATED_CACHE_BUDGET. The same reservation caps the
+        // learned projection cache allocated by this build before it becomes Ready.
         let other_bytes = cache
             .entries
             .iter()
@@ -2257,6 +2494,27 @@ impl RepresentationRuntime {
             .related_store_budget
             .load(Ordering::Relaxed)
             .min(headroom);
+        let job = self.shared.next_job.fetch_add(1, Ordering::Relaxed);
+        let deadline = now + RELATED_BUILD_DEADLINE;
+        let request = ReprRequest {
+            job,
+            key: field_key,
+            source,
+            kind: ReprRequestKind::RelatedBuild {
+                current,
+                budget_bytes: reserved_bytes,
+            },
+            deadline,
+        };
+        if tx.try_send(request).is_err() {
+            self.shared
+                .counters
+                .related_failures
+                .fetch_add(1, Ordering::Relaxed);
+            return RelatedLookup::Failed(ReprError::Unavailable);
+        }
+        cache.tick = cache.tick.saturating_add(1);
+        let tick = cache.tick;
         cache.entries.insert(
             scope,
             RelatedEntry {
@@ -2497,6 +2755,7 @@ impl RepresentationRuntime {
         if !self.semantic_alternative_enabled() {
             return SemanticAltLookup::Disabled;
         }
+        self.note_learned_fallback();
         let key = self.semantic_alt_key(source, epoch, availability, context, field_node);
         let now = Instant::now();
         let mut cache = self
@@ -2598,7 +2857,7 @@ impl RepresentationRuntime {
             field: key_field,
             node,
             params_version: SEMANTIC_ALT_VERSION,
-            content_version: CONTENT_INDEX_VERSION,
+            content_version: self.content_index_version(),
         };
         let mut cache = self
             .shared
@@ -2765,19 +3024,26 @@ impl RepresentationRuntime {
                     state: QueryState::Ready(Arc::new(ranking.clone())),
                 });
                 entry.tick = tick;
-                if index.is_content()
-                    && let Some((_, ranking)) = query
-                    && ranking.params_version == gorca_content::RELATED_V2_VERSION
-                {
-                    self.shared
-                        .counters
-                        .enrich_queries
-                        .fetch_add(1, Ordering::Relaxed);
-                    if ranking.inferred_mask != 0 {
+                if let Some((_, ranking)) = query {
+                    let learned = ranking.params_version == LEARNED_RANK_VERSION;
+                    let v2 = ranking.params_version == gorca_content::RELATED_V2_VERSION;
+                    if learned {
                         self.shared
                             .counters
-                            .enrich_inferred
+                            .learned_queries
                             .fetch_add(1, Ordering::Relaxed);
+                    }
+                    if index.is_content() && (v2 || learned) {
+                        self.shared
+                            .counters
+                            .enrich_queries
+                            .fetch_add(1, Ordering::Relaxed);
+                        if ranking.inferred_mask != 0 {
+                            self.shared
+                                .counters
+                                .enrich_inferred
+                                .fetch_add(1, Ordering::Relaxed);
+                        }
                     }
                 }
                 cache.bytes = RelatedCache::recompute_bytes(&cache.entries);
@@ -2816,7 +3082,15 @@ impl RepresentationRuntime {
                 }
                 query.state = QueryState::Ready(Arc::new(ranking.clone()));
                 entry.tick = tick;
-                if ranking.params_version == gorca_content::RELATED_V2_VERSION {
+                let learned = ranking.params_version == LEARNED_RANK_VERSION;
+                let v2 = ranking.params_version == gorca_content::RELATED_V2_VERSION;
+                if learned {
+                    self.shared
+                        .counters
+                        .learned_queries
+                        .fetch_add(1, Ordering::Relaxed);
+                }
+                if v2 || learned {
                     self.shared
                         .counters
                         .enrich_queries

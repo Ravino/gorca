@@ -1434,7 +1434,8 @@ fn on_event_verdicts_decide_what_the_reader_hears() {
                     | BackgroundMsg::ResyncNeeded(_)
                     | BackgroundMsg::ChooserEffects(_)
                     | BackgroundMsg::Representation(_)
-                    | BackgroundMsg::PrivacyRevoked => None,
+                    | BackgroundMsg::PrivacyRevoked
+                    | BackgroundMsg::ExperienceReset { .. } => None,
                 }
             } else {
                 None

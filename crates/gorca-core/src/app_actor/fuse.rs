@@ -175,6 +175,9 @@ pub fn writes_of(rec: &SrcRecord) -> impl Iterator<Item = Write> + '_ {
             | Group::ValueText
             | Group::ErrorText
             | Group::NameFrom => gorca_fuse::rare_write(s, *g).unwrap_or(Write::Absent(*g)),
+            Group::ContentDescriptionAnnotation | Group::ContentImageAltAnnotation => {
+                Write::Absent(*g)
+            }
         })
 }
 

@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use gorca_content::{
     EnrichParams, FuseParams, SIMILARITY_V2, SemanticAlt, SemanticAltKind, SemanticAltParams,
-    semantic_alternative,
+    semantic_alternative, semantic_alternative_learned,
 };
 use gorca_graph::types::EdgeKind;
 use gorca_represent::CoverageStatus;
@@ -216,31 +216,31 @@ pub(crate) fn compute_semantic_alt(
                 .map_or(0, |node| node.phi)
         };
         let cancelled = || cancel.load(Ordering::Relaxed);
-        let content = semantic_alternative(
-            related_node,
-            views,
-            &eligible,
-            &phi_q16,
-            &params,
-            &SIMILARITY_V2,
-            &FuseParams::v1(),
-            &EnrichParams::v1(),
-            &cancelled,
-        )
-        .map_err(|err| match err {
-            gorca_content::ContentError::Cancelled => ReprError::Canceled,
-            gorca_content::ContentError::InvalidMask
-            | gorca_content::ContentError::InvalidVector(_)
-            | gorca_content::ContentError::NonFiniteVector
-            | gorca_content::ContentError::InvalidPriors
-            | gorca_content::ContentError::InvalidParams
-            | gorca_content::ContentError::Uncalibrated(_)
-            | gorca_content::ContentError::TooManyNodes
-            | gorca_content::ContentError::InvalidEnrich
-            | gorca_content::ContentError::UnsupportedHops
-            | gorca_content::ContentError::InvalidRanking
-            | gorca_content::ContentError::Export => ReprError::Internal,
-        })?;
+        let content = if let Some(op) = index.learned_operators()
+            && index.projected_views().len() == index.nodes.len()
+        {
+            semantic_alternative_learned(
+                op,
+                related_node,
+                index.projected_views(),
+                &eligible,
+                &phi_q16,
+                &cancelled,
+            )
+        } else {
+            semantic_alternative(
+                related_node,
+                views,
+                &eligible,
+                &phi_q16,
+                &params,
+                &SIMILARITY_V2,
+                &FuseParams::v1(),
+                &EnrichParams::v1(),
+                &cancelled,
+            )
+        }
+        .map_err(|err| super::related::content_error_to_repr(&err))?;
         if let Some(alt) = content {
             // Content candidates always win over structural candidates.
             return Ok(Some(alt));

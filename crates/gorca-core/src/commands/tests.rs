@@ -18,7 +18,9 @@ use super::*;
 mod chooser_prompt;
 mod clipboard;
 mod cues;
+mod experience;
 mod input_profile;
+mod map;
 mod mouse;
 mod preview;
 mod profiles;
@@ -445,6 +447,56 @@ fn the_new_report_toggles_flip_settings_and_confirm() {
             && r.find_count
             && r.review_follows
             && r.review_marks
+    );
+}
+
+#[test]
+fn the_experience_report_toggles_flip_settings_and_confirm() {
+    let mut f = fixture();
+    let cases: [(CoreCmd, &str, &str); 6] = [
+        (
+            CoreCmd::ReportSuggestionsAdaptiveToggle,
+            "adaptive suggestions announcement off",
+            "adaptive suggestions announcement on",
+        ),
+        (
+            CoreCmd::ReportMapFallbackToggle,
+            "map fallback announcement off",
+            "map fallback announcement on",
+        ),
+        (
+            CoreCmd::ReportMapPartialToggle,
+            "partial map announcement off",
+            "partial map announcement on",
+        ),
+        (
+            CoreCmd::ReportExperienceResetToggle,
+            "experience reset confirmation off",
+            "experience reset confirmation on",
+        ),
+        (
+            CoreCmd::ReportExperienceUnavailableToggle,
+            "experience unavailable announcement off",
+            "experience unavailable announcement on",
+        ),
+        (
+            CoreCmd::ReportMapCellToggle,
+            "map cell member announcement off",
+            "map cell member announcement on",
+        ),
+    ];
+    for (cmd, off, on) in cases {
+        assert_eq!(spoken(&f.run(cmd, 1)), [off]);
+        assert_eq!(spoken(&f.run(cmd, 1)), [on]);
+    }
+    let r = &f.reader.settings().report;
+    assert!(
+        r.suggestions_adaptive
+            && r.map_fallback
+            && r.map_partial
+            && r.experience_reset
+            && r.experience_unavailable
+            && r.map_cell
     );
 }
 

@@ -59,15 +59,21 @@ pub enum RuntimeGate {
     Related,
     /// Reserved summaries: `representation && related && summaries`.
     Summaries,
+    /// Reserved experience map: `experience && experience_map`.
+    ExperienceMap,
+    /// Reserved content map: `representation && semantic_graph && map_surface`.
+    Map,
 }
 
 impl RuntimeGate {
-    pub const ALL: [RuntimeGate; 5] = [
+    pub const ALL: [RuntimeGate; 7] = [
         RuntimeGate::Pointer,
         RuntimeGate::VirtualCopy,
         RuntimeGate::Preview,
         RuntimeGate::Related,
         RuntimeGate::Summaries,
+        RuntimeGate::ExperienceMap,
+        RuntimeGate::Map,
     ];
 
     pub const fn bit(self) -> u8 {
@@ -77,6 +83,8 @@ impl RuntimeGate {
             RuntimeGate::Preview => 0b100,
             RuntimeGate::Related => 0b1000,
             RuntimeGate::Summaries => 0b10000,
+            RuntimeGate::ExperienceMap => 0b10_0000,
+            RuntimeGate::Map => 0b100_0000,
         }
     }
 
@@ -84,7 +92,11 @@ impl RuntimeGate {
     pub const fn is_preview(self) -> bool {
         matches!(
             self,
-            RuntimeGate::Preview | RuntimeGate::Related | RuntimeGate::Summaries
+            RuntimeGate::Preview
+                | RuntimeGate::Related
+                | RuntimeGate::Summaries
+                | RuntimeGate::ExperienceMap
+                | RuntimeGate::Map
         )
     }
 }
@@ -97,6 +109,8 @@ pub struct ContextMask(u16);
 impl ContextMask {
     pub const ANY: ContextMask = ContextMask(0b11_1111);
     pub const BROWSE_ONLY: ContextMask = ContextMask(0b00_0100);
+    /// Browse and Review (ADR-0039 §7): map commands, never Focus/Chooser/Prompt.
+    pub const BROWSE_REVIEW: ContextMask = ContextMask(0b00_1100);
     /// Focus, Browse and Review (ADR-0036 §4.1): preview commands, never Chooser/Prompt.
     pub const FOCUS_BROWSE_REVIEW: ContextMask = ContextMask(0b00_1110);
     pub const CHOOSER_ONLY: ContextMask = ContextMask(0b01_0000);
@@ -482,6 +496,11 @@ mod tests {
         // S-9a: `browse.copy`, `browse.copy_as_text`, `info.clipboard` and `speech.copy_last`.
         assert!(impl_names.contains(&"browse.copy"));
         assert!(impl_names.contains(&"browse.copy_as_text"));
+        // ADR-0039 §7: explicit experience and map commands.
+        assert!(impl_names.contains(&"info.suggestions"));
+        assert!(impl_names.contains(&"browse.map"));
+        assert!(impl_names.contains(&"browse.experience_map"));
+        assert!(impl_names.contains(&"experience.reset"));
         assert!(impl_names.contains(&"info.clipboard"));
         assert!(impl_names.contains(&"speech.copy_last"));
         // ADR-0009 M10: the seven braille commands.
@@ -492,7 +511,7 @@ mod tests {
         assert!(impl_names.contains(&"braille.pan_left_cell"));
         assert!(impl_names.contains(&"braille.pan_right_cell"));
         assert!(impl_names.contains(&"braille.refresh"));
-        assert_eq!(impl_names.len(), 288 + usize::from(cfg!(debug_assertions)));
+        assert_eq!(impl_names.len(), 298 + usize::from(cfg!(debug_assertions)));
     }
 
     #[test]

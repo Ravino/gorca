@@ -438,7 +438,10 @@ async fn related_build_checks_cancel_revision_and_worker_deadlines() {
         job,
         key: fk,
         source: src.clone(),
-        kind: ReprRequestKind::RelatedBuild { current: None },
+        kind: ReprRequestKind::RelatedBuild {
+            current: None,
+            budget_bytes: DEFAULT_STORE_BUDGET,
+        },
         deadline: Instant::now(),
     };
     let reply = run_worker_job_inner(request, &rt2).await;
@@ -779,6 +782,257 @@ fn related_key_includes_availability_and_context() {
     );
 }
 
+fn weights_fixture_bytes() -> Vec<u8> {
+    std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../gorca-testkit/fixtures/gorca_weights_v1.gwgt"
+    ))
+    .expect("weights fixture")
+}
+
+#[test]
+fn learned_weights_pack_activates_related_v3_and_falls_back_closed_form() {
+    use gorca_config::ExperimentalSettings;
+    use gorca_content::{PackKind, WeightPack};
+
+    let (rt, rx) = RepresentationRuntime::enabled_content_with_session(
+        true,
+        false,
+        true,
+        GraphKeys::process_keys(),
+        FIELD_DEADLINE,
+        SessionKey::from_bytes(SESSION),
+    );
+    let mut rx = rx.expect("queue");
+    let doc = DocId(46);
+    let query_text = "Garden watering schedule for summer plants and soil moisture";
+    let fixture = doc_fixture(vec![
+        para(vec![leaf(query_text)]),
+        para(vec![leaf(
+            "Weather forecast rain tonight and tomorrow morning",
+        )]),
+        para(vec![leaf(
+            "Garden watering guide for summer flowers and vegetables",
+        )]),
+        leaf_sem(
+            "CANARY_SECRET_WEIGHT_PACK",
+            SemRole::StaticText,
+            SemFlags::SECRET,
+        ),
+    ]);
+    let query_id = fixture.id(query_text);
+    let query_target = ReviewNode::Doc {
+        doc,
+        node: query_id,
+    };
+    let src = ScopeSource::Document(doc, fixture.read.clone(), GraphMeta::default());
+    assert!(matches!(
+        rt.related_lookup_or_request(
+            src.clone(),
+            rt.epoch(),
+            &avail(),
+            &DEFAULT_CONTEXT,
+            Some(query_target),
+        ),
+        RelatedLookup::Pending
+    ));
+    let req = rx.try_recv().expect("baseline build");
+    let reply = rt.run_job_now(req);
+    assert!(matches!(reply, ReprReply::RelatedBuilt { .. }));
+    assert!(rt.complete(&reply));
+    let RelatedLookup::Ready(base_index) =
+        rt.related_lookup(&src, rt.epoch(), &avail(), &DEFAULT_CONTEXT)
+    else {
+        panic!("baseline index ready");
+    };
+    assert!(!base_index.is_learned());
+    assert_eq!(base_index.key.params_version, CONTENT_INDEX_VERSION);
+    let base_q = base_index.index_of(query_target).expect("query node");
+    assert_eq!(
+        base_index.rank(base_q).params_version,
+        gorca_content::RELATED_V2_VERSION
+    );
+    assert!(!rt.learned_active());
+    assert!(!rt.counters_extra().contains("repr_learned"));
+    assert!(!rt.counters_extra().contains("repr_weights"));
+
+    let bytes = weights_fixture_bytes();
+    let summary = rt.install_learned_pack(&bytes).expect("valid pack");
+    assert_eq!(summary.header.pack_id, "gorca-own-weights-v1");
+    assert_eq!(summary.header.pack_version, "1.0.0");
+    assert_eq!(summary.header.kind, PackKind::Own);
+    assert_eq!(summary.header.similarity_version, "similarity.v3");
+    assert_eq!(summary.bytes, 944_864);
+    assert_eq!(
+        summary.sha256,
+        "d3ef28f4729e372a4dcacc5933df27f85e39e0e832c8873202638c6a6fbaf64a"
+    );
+    assert_eq!(summary.tensor_count, 19);
+    assert_eq!(rt.learned_pack_summary().expect("summary"), summary);
+    assert!(rt.learned_active());
+    assert!(rt.learned_weights_effective());
+    assert!(matches!(
+        rt.related_lookup(&src, rt.epoch(), &avail(), &DEFAULT_CONTEXT),
+        RelatedLookup::Missing
+    ));
+
+    assert!(matches!(
+        rt.related_lookup_or_request(
+            src.clone(),
+            rt.epoch(),
+            &avail(),
+            &DEFAULT_CONTEXT,
+            Some(query_target),
+        ),
+        RelatedLookup::Pending
+    ));
+    let req = rx.try_recv().expect("learned build");
+    let reply = rt.run_job_now(req);
+    assert!(matches!(reply, ReprReply::RelatedBuilt { .. }));
+    assert!(rt.complete(&reply));
+    let RelatedLookup::Ready(learned_index) =
+        rt.related_lookup(&src, rt.epoch(), &avail(), &DEFAULT_CONTEXT)
+    else {
+        panic!("learned index ready");
+    };
+    assert!(learned_index.is_learned());
+    assert!(learned_index.learned_operators().is_some());
+    assert_eq!(
+        learned_index.key.params_version,
+        CONTENT_INDEX_VERSION_LEARNED
+    );
+    assert_eq!(
+        learned_index.projected_views().len(),
+        learned_index.nodes.len()
+    );
+    let q_idx = learned_index.index_of(query_target).expect("query node");
+    let ranking = learned_index.rank(q_idx);
+    assert!(!ranking.absent);
+    assert_eq!(ranking.params_version, LEARNED_RANK_VERSION);
+    assert_eq!(ranking, learned_index.rank(q_idx));
+    let RelatedQueryLookup::Ready(precomputed) =
+        rt.related_query(&src, rt.epoch(), &avail(), &DEFAULT_CONTEXT, q_idx)
+    else {
+        panic!("precomputed learned ranking");
+    };
+    assert_eq!(precomputed.params_version, LEARNED_RANK_VERSION);
+    let snap = rt.counters().snapshot();
+    assert!(snap.learned_queries >= 1);
+    assert!(snap.enrich_queries >= 1);
+    let extra = rt.counters_extra();
+    assert!(extra.contains("repr_weights_loaded = 1"), "{extra}");
+    assert!(
+        extra.contains("repr_weights_id = gorca-own-weights-v1"),
+        "{extra}"
+    );
+    assert!(extra.contains("repr_weights_version = 1.0.0"), "{extra}");
+    assert!(
+        extra.contains(
+            "repr_weights_sha256 = d3ef28f4729e372a4dcacc5933df27f85e39e0e832c8873202638c6a6fbaf64a"
+        ),
+        "{extra}"
+    );
+    assert!(!extra.contains("CANARY") && !extra.contains("Garden"));
+    let debug = format!("{learned_index:?}");
+    assert!(debug.contains("learned: true"));
+    assert!(!debug.contains("CANARY") && !debug.contains("Garden"));
+
+    // A truncated pack fails closed, clears the learned index and falls back to hashed v2.
+    let err = rt
+        .install_learned_pack(&bytes[..bytes.len() / 2])
+        .expect_err("truncated pack");
+    assert!(!err.to_string().is_empty());
+    assert!(!rt.learned_active());
+    let snap = rt.counters().snapshot();
+    assert_eq!(snap.learned_pack_failures, 1);
+    assert!(snap.learned_fallbacks >= 1);
+    assert!(matches!(
+        rt.related_lookup(&src, rt.epoch(), &avail(), &DEFAULT_CONTEXT),
+        RelatedLookup::Missing
+    ));
+    assert!(matches!(
+        rt.related_lookup_or_request(
+            src.clone(),
+            rt.epoch(),
+            &avail(),
+            &DEFAULT_CONTEXT,
+            Some(query_target),
+        ),
+        RelatedLookup::Pending
+    ));
+    let req = rx.try_recv().expect("fallback build");
+    let reply = rt.run_job_now(req);
+    assert!(matches!(reply, ReprReply::RelatedBuilt { .. }));
+    assert!(rt.complete(&reply));
+    let RelatedLookup::Ready(fallback_index) =
+        rt.related_lookup(&src, rt.epoch(), &avail(), &DEFAULT_CONTEXT)
+    else {
+        panic!("fallback index ready");
+    };
+    assert!(!fallback_index.is_learned());
+    assert_eq!(fallback_index.key.params_version, CONTENT_INDEX_VERSION);
+    assert_eq!(
+        fallback_index.rank(base_q).params_version,
+        gorca_content::RELATED_V2_VERSION
+    );
+    let extra = rt.counters_extra();
+    assert!(extra.contains("repr_weights_loaded = 0"), "{extra}");
+    assert!(extra.contains("repr_learned_pack_failures = 1"), "{extra}");
+    assert!(rt.counters().snapshot().learned_fallbacks >= 1);
+
+    // Version/checksum mismatch and malformed bytes also fail closed with diagnostics.
+    let mut tampered = bytes.clone();
+    let last = tampered.len() - 1;
+    tampered[last] ^= 0xff;
+    assert!(rt.install_learned_pack(&tampered).is_err());
+    let mut wrong_version = bytes.clone();
+    wrong_version[4] = 2;
+    assert!(rt.install_learned_pack(&wrong_version).is_err());
+    assert!(rt.install_learned_pack(b"not a pack").is_err());
+    assert_eq!(rt.counters().snapshot().learned_pack_failures, 4);
+
+    // Flag-off runtime never activates an installed pack and keeps the closed-form key.
+    let off = ExperimentalSettings {
+        representation: true,
+        related: true,
+        semantic_graph: true,
+        learned_weights: false,
+        ..ExperimentalSettings::default()
+    };
+    let (off_rt, _off_rx) =
+        RepresentationRuntime::from_experimental(&off, GraphKeys::process_keys());
+    assert!(off_rt.install_learned_pack(&bytes).is_ok());
+    assert!(!off_rt.learned_active());
+    assert!(!off_rt.learned_weights_effective());
+    assert!(!off_rt.counters_extra().contains("repr_learned"));
+    assert!(!off_rt.counters_extra().contains("repr_weights"));
+
+    // Missing pack note is explicit and leaves the baseline active.
+    let (missing_rt, _missing_rx) = RepresentationRuntime::from_experimental(
+        &ExperimentalSettings {
+            representation: true,
+            related: true,
+            semantic_graph: true,
+            learned_weights: true,
+            ..ExperimentalSettings::default()
+        },
+        GraphKeys::process_keys(),
+    );
+    missing_rt.note_learned_pack_failure();
+    assert!(!missing_rt.learned_active());
+    let missing_snap = missing_rt.counters().snapshot();
+    assert_eq!(missing_snap.learned_pack_failures, 1);
+    assert_eq!(missing_snap.learned_fallbacks, 1);
+    assert!(
+        missing_rt
+            .counters_extra()
+            .contains("repr_weights_loaded = 0")
+    );
+    // Raw codec access stays metadata-only.
+    let pack = WeightPack::parse(&bytes).expect("pack");
+    assert!(!format!("{pack:?}").contains("CANARY"));
+}
+
 fn content_runtime() -> RepresentationRuntime {
     RepresentationRuntime::enabled_content_with_session(
         true,
@@ -1084,7 +1338,10 @@ async fn content_query_deadline_and_runtime_counters_and_gauges() {
         job: rt.shared.next_job.fetch_add(1, Ordering::Relaxed),
         key: field_key,
         source: src.clone(),
-        kind: ReprRequestKind::RelatedBuild { current: None },
+        kind: ReprRequestKind::RelatedBuild {
+            current: None,
+            budget_bytes: DEFAULT_STORE_BUDGET,
+        },
         deadline: Instant::now(),
     };
     let reply = run_worker_job_inner(past, &rt).await;
@@ -1296,6 +1553,36 @@ fn semantic_alt_core_content_similar_structural_secret_exclusion_and_determinism
         .expect("content similar");
     assert_eq!(content, again);
 
+    // Learned pack path: projected views + similarity.v3 produce the same target class.
+    let pack = gorca_content::WeightPack::parse(&weights_fixture_bytes()).expect("pack");
+    let ops =
+        Arc::new(gorca_content::LearnedOperators::from_pack(Arc::new(pack)).expect("operators"));
+    let mut learned_index = super::related::test_synthetic_learned_content_index(
+        vec![
+            Some(test_unit_viewset(0x0f)),
+            Some(test_unit_viewset(0x04)),
+            None,
+        ],
+        ops,
+    );
+    learned_index.targets = field.targets.clone();
+    let learned =
+        super::semantic_alt::test_compute_semantic_alt(&field, Some(&learned_index), 1, Some(1))
+            .expect("compute")
+            .expect("learned content similar");
+    assert_eq!(learned.kind, gorca_content::SemanticAltKind::ContentSimilar);
+    assert_eq!(learned.target, 0);
+    assert_eq!(learned.hops, 1);
+    assert_ne!(
+        learned.inferred_mask, 0,
+        "learned enrichment infers missing views"
+    );
+    let learned_again =
+        super::semantic_alt::test_compute_semantic_alt(&field, Some(&learned_index), 1, Some(1))
+            .expect("compute")
+            .expect("learned content similar");
+    assert_eq!(learned, learned_again);
+
     // No content index -> structural fallback skips the redacted DescribedBy target 2 even
     // though its kind priority is better, and picks Covered target 0 with score 0.
     let structural = super::semantic_alt::test_compute_semantic_alt(&field, None, 1, None)
@@ -1314,6 +1601,101 @@ fn semantic_alt_core_content_similar_structural_secret_exclusion_and_determinism
         super::semantic_alt::test_compute_semantic_alt(&field, None, 0, None).expect("compute"),
         None
     );
+}
+
+#[test]
+fn learned_10k_build_stays_within_budget_and_falls_back_closed_form() {
+    use gorca_content::{LearnedOperators, WeightPack};
+
+    let rt = content_runtime();
+    let doc = DocId(77);
+    let children: Vec<SubtreeSpec> = (0..10_000)
+        .map(|i| {
+            let text = format!("learned node {i} unique garden watering content");
+            leaf(&text)
+        })
+        .collect();
+    let fixture = doc_fixture(children);
+    let key = field_key(&rt, doc, &fixture.read);
+    let session = rt.session_key().expect("session");
+    let cancel = AtomicBool::new(false);
+    let pack = WeightPack::parse(&weights_fixture_bytes()).expect("pack");
+    let ops = LearnedOperators::from_pack(Arc::new(pack)).expect("operators");
+    let started = Instant::now();
+    let (index, _) = super::related::build_content_index_with_learned(
+        &ScopeSource::Document(doc, fixture.read.clone(), GraphMeta::default()),
+        &key,
+        rt.params(),
+        rt.keys(),
+        &session,
+        &cancel,
+        rt.counters(),
+        None,
+        DEFAULT_STORE_BUDGET,
+        Some(Arc::new(ops)),
+        RELATED_CACHE_BUDGET,
+        Some(started + Duration::from_secs(30)),
+    )
+    .expect("learned 10k build");
+    assert!(
+        index.bytes() <= RELATED_CACHE_BUDGET,
+        "10k learned index accounted {} bytes > {RELATED_CACHE_BUDGET}",
+        index.bytes()
+    );
+    assert!(index.learned_operators().is_some());
+    assert!(index.projected_views().is_empty());
+    assert_eq!(
+        index.key.params_version,
+        super::related::CONTENT_INDEX_VERSION_LEARNED
+    );
+    assert_eq!(
+        index.ranking_version(),
+        gorca_content::RELATED_V2_VERSION,
+        "budget/work-capped scopes rank on the closed-form path"
+    );
+    assert!(rt.counters().snapshot().learned_fallbacks >= 1);
+    let query = (0..index.nodes.len())
+        .find(|&i| index.has_query(u32::try_from(i).unwrap_or(u32::MAX)))
+        .expect("content node");
+    let ranking = index.rank(u32::try_from(query).unwrap_or(0));
+    assert!(!ranking.absent);
+    assert_eq!(ranking.params_version, gorca_content::RELATED_V2_VERSION);
+}
+
+#[test]
+fn learned_projection_deadline_falls_back_closed_form_before_timeout() {
+    use gorca_content::{LearnedOperators, WeightPack};
+
+    let rt = content_runtime();
+    let doc = DocId(78);
+    let fixture = doc_fixture(vec![
+        para(vec![leaf("learned projection deadline one")]),
+        para(vec![leaf("learned projection deadline two")]),
+    ]);
+    let key = field_key(&rt, doc, &fixture.read);
+    let session = rt.session_key().expect("session");
+    let cancel = AtomicBool::new(false);
+    let pack = WeightPack::parse(&weights_fixture_bytes()).expect("pack");
+    let ops = LearnedOperators::from_pack(Arc::new(pack)).expect("operators");
+    let (index, _) = super::related::build_content_index_with_learned(
+        &ScopeSource::Document(doc, fixture.read.clone(), GraphMeta::default()),
+        &key,
+        rt.params(),
+        rt.keys(),
+        &session,
+        &cancel,
+        rt.counters(),
+        None,
+        DEFAULT_STORE_BUDGET,
+        Some(Arc::new(ops)),
+        RELATED_CACHE_BUDGET,
+        Some(Instant::now()),
+    )
+    .expect("deadline fallback build");
+    assert!(index.learned_operators().is_some());
+    assert!(index.projected_views().is_empty());
+    assert_eq!(index.ranking_version(), gorca_content::RELATED_V2_VERSION);
+    assert!(rt.counters().snapshot().learned_fallbacks >= 1);
 }
 
 #[test]

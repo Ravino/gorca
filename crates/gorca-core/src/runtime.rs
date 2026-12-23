@@ -378,6 +378,10 @@ struct Shared {
     braille: Option<Arc<dyn gorca_output_api::BrailleOut>>,
     /// Experimental presentation-field runtime (ADR-0036). Off unless wired by the daemon.
     representation: crate::representation::RepresentationRuntime,
+    /// Local experience runtime (ADR-0039). Off unless wired by the daemon.
+    experience: crate::experience::ExperienceRuntime,
+    /// Content map runtime (ADR-0039 §5.3). Off unless wired by the daemon.
+    map: crate::map::MapRuntime,
 }
 
 /// The document side of the core: the focus join, the directory of documents, the registry's
@@ -408,6 +412,8 @@ pub struct Core {
     daemon_rx: Option<mpsc::Receiver<DaemonRequest>>,
     hub_rx: Option<mpsc::Receiver<HubMsg>>,
     repr_rx: Option<mpsc::Receiver<crate::representation::ReprRequest>>,
+    experience_rx: Option<mpsc::Receiver<crate::experience::ExperienceRequest>>,
+    map_rx: Option<mpsc::Receiver<crate::map::MapRequest>>,
 }
 
 impl std::fmt::Debug for Core {
@@ -478,6 +484,8 @@ impl Core {
                 clipboard: None,
                 braille: None,
                 representation: crate::representation::RepresentationRuntime::off(),
+                experience: crate::experience::ExperienceRuntime::off(),
+                map: crate::map::MapRuntime::off(),
             }),
             inbox,
             registrars: Vec::new(),
@@ -486,6 +494,8 @@ impl Core {
             daemon_rx: Some(daemon_rx),
             hub_rx: Some(hub_rx),
             repr_rx: None,
+            experience_rx: None,
+            map_rx: None,
         }
     }
 
@@ -501,6 +511,36 @@ impl Core {
             sh.representation = runtime;
         }
         self.repr_rx = rx;
+        self
+    }
+
+    /// Wire the local experience runtime (ADR-0039). When effective on, `rx` is the single
+    /// supervised worker channel; off/safe mode passes `off()` and `None`.
+    #[must_use]
+    pub fn with_experience(
+        mut self,
+        runtime: crate::experience::ExperienceRuntime,
+        rx: Option<mpsc::Receiver<crate::experience::ExperienceRequest>>,
+    ) -> Self {
+        if let Some(sh) = Arc::get_mut(&mut self.shared) {
+            sh.experience = runtime;
+        }
+        self.experience_rx = rx;
+        self
+    }
+
+    /// Wire the content map runtime (ADR-0039 §5.3). When effective on, `rx` is the single
+    /// supervised worker channel; off/safe mode passes `off()` and `None`.
+    #[must_use]
+    pub fn with_map(
+        mut self,
+        runtime: crate::map::MapRuntime,
+        rx: Option<mpsc::Receiver<crate::map::MapRequest>>,
+    ) -> Self {
+        if let Some(sh) = Arc::get_mut(&mut self.shared) {
+            sh.map = runtime;
+        }
+        self.map_rx = rx;
         self
     }
 
@@ -813,8 +853,13 @@ impl Core {
             daemon_rx: _,
             hub_rx,
             repr_rx,
+            experience_rx,
+            map_rx,
         } = self;
         let mut tasks = TaskSet::new(shutdown.child_token());
+        shared
+            .experience
+            .set_background_sender(Some(shared.senders.background.clone()));
         let (fetch_tx, fetch_rx) = mpsc::channel::<FetchJob>(FETCH_QUEUE);
 
         tasks.spawn(
@@ -836,6 +881,26 @@ impl Core {
                     tasks.token(),
                     shared.representation.clone(),
                 ),
+            );
+        }
+        if shared.experience.is_enabled()
+            && let Some(rx) = experience_rx
+        {
+            tasks.spawn(
+                "experience-worker",
+                crate::experience::run_worker_supervised(
+                    shared.experience.clone(),
+                    rx,
+                    tasks.token(),
+                ),
+            );
+        }
+        if shared.map.is_enabled()
+            && let Some(rx) = map_rx
+        {
+            tasks.spawn(
+                "map-worker",
+                crate::map::run_worker_supervised(shared.map.clone(), rx, tasks.token()),
             );
         }
         if let (Some(factory), Some(rx)) = (shared.web.factory.clone(), hub_rx) {
@@ -2101,7 +2166,9 @@ async fn reader_loop(
         shared.senders.find.clone(),
     )))
     .with_startup_notices(shared.startup_notices.clone())
-    .with_representation(shared.representation.clone());
+    .with_representation(shared.representation.clone())
+    .with_experience(shared.experience.clone())
+    .with_map(shared.map.clone());
     if let Some(plugins) = &shared.web.plugins {
         reader = reader.with_plugins(Arc::clone(plugins));
     }

@@ -231,7 +231,7 @@ crates/gorca-daemon/src/lib.rs | the reader lane died after repeated panics
 crates/gorca-daemon/src/lib.rs | core lane could not start
 crates/gorca-ext-host/src/kv.rs | extension settings file has an unsupported version; ignored
 crates/gorca-daemon/src/lib.rs | systemctl --user reset-failed gorca.service failed
-crates/gorca-daemon/src/lib.rs | core={:?} speech={:?} lanes={} ext={} facts={} accesskit={} repr={}
+crates/gorca-daemon/src/lib.rs | core={:?} speech={:?} lanes={} ext={} facts={} accesskit={} repr={} exp={}
 crates/gorca-daemon/src/lib.rs | AccessKit connector failed; retrying
 crates/gorca-daemon/src/lib.rs | accesskit_connections = {}\naccesskit_active_sessions = {}\naccesskit_updates_applied = {}\naccesskit_updates_invalid = {}\naccesskit_updates_dropped_stale = {}\naccesskit_nodes_live = {}\naccesskit_actions_sent = {}\naccesskit_stale_reads = {}\naccesskit_session_panics = {}\naccesskit_protocol_errors = {}\naccesskit_bytes_in = {}\naccesskit_snapshot_retries = {}\naccesskit_announce_retries = {}\n
 crates/gorca-daemon/src/lib.rs | sources.accesskit is on but there is no runtime directory or socket path; connector is off
@@ -329,3 +329,25 @@ crates/gorca-core/src/review/build.rs | locate target path unresolved
 # M0.6b experimental representation: diagnostics counters format (counts and bytes only).
 crates/gorca-core/src/representation/mod.rs | repr_field_builds = {}\nrepr_field_hits = {}\nrepr_field_misses = {}\nrepr_field_failures = {}\nrepr_field_stale_drops = {}\nrepr_field_evictions = {}\nrepr_field_nodes = {}\nrepr_field_edges = {}\nrepr_field_bytes = {}\nrepr_field_ms_p99 = {}\nrepr_safe_off = {}\nrepr_related_builds = {}\nrepr_related_queries = {}\nrepr_related_failures = {}\nrepr_vector_entries = {}\nrepr_vector_bytes = {}\nrepr_encode_failures = {}\nrepr_keys_blocked = {}\nrepr_revocations = {}\n
 crates/gorca-core/src/representation/mod.rs | repr_views_text_entries = {}\nrepr_views_text_bytes = {}\nrepr_views_struct_entries = {}\nrepr_views_struct_bytes = {}\nrepr_views_layout_entries = {}\nrepr_views_layout_bytes = {}\nrepr_views_code_entries = {}\nrepr_views_code_bytes = {}\nrepr_content_builds = {}\nrepr_content_queries = {}\nrepr_content_failures = {}\nrepr_enrich_queries = {}\nrepr_enrich_inferred = {}\nrepr_graph_edges = {}\nrepr_semantic_alt_queries = {}\nrepr_semantic_alt_hits = {}\nrepr_content_evictions = {}\nrepr_content_safe_off = {}\n
+# ADR-0039 experience/map preview: diagnostics counters format (counts and bytes only).
+crates/gorca-core/src/experience/runtime.rs | exp_events = {}\nexp_events_dropped = {}\nexp_heuristic_updates = {}\nexp_model_steps = {}\nexp_model_rollbacks = {}\nexp_checkpoint_saves = {}\nexp_checkpoint_loads = {}\nexp_checkpoint_failures = {}\nexp_checkpoint_bytes = {}\nexp_predict_queries = {}\nmap_builds = {}\nmap_updates = {}\nmap_failures = {}\nmap_bytes = {}\n
+crates/gorca-core/src/experience/worker.rs | experience worker fault; restarting
+# ADR-0039 §5.1 map cell label term filter: stop words, never user-facing text.
+crates/gorca-core/src/chooser/sources/map.rs | это
+crates/gorca-core/src/chooser/sources/map.rs | для
+crates/gorca-core/src/chooser/sources/map.rs | как
+crates/gorca-core/src/chooser/sources/map.rs | что
+crates/gorca-core/src/chooser/sources/map.rs | при
+crates/gorca-core/src/chooser/sources/map.rs | или
+crates/gorca-core/src/chooser/sources/map.rs | его
+crates/gorca-core/src/chooser/sources/map.rs | она
+crates/gorca-core/src/chooser/sources/map.rs | они
+crates/gorca-core/src/chooser/sources/map.rs | все
+# ADR-0039 0.8f learned weights: diagnostics counters format (counts/bytes/versions only).
+crates/gorca-core/src/representation/mod.rs | repr_learned_pack_failures = {}\nrepr_learned_queries = {}\nrepr_learned_fallbacks = {}\nrepr_weights_loaded = {}\nrepr_weights_bytes = {}\nrepr_weights_id = {}\nrepr_weights_version = {}\nrepr_weights_sha256 = {}\n
+# Learned weights pack load logs and metadata-only verifier (developer-facing, not speech).
+crates/gorca-daemon/src/lib.rs | learned weights pack loaded
+crates/gorca-daemon/src/lib.rs | learned weights pack rejected; using closed-form baseline
+crates/gorca-daemon/src/lib.rs | learned weights pack unavailable; using closed-form baseline
+crates/gorca-daemon/src/lib.rs | experimental.learned_weights is on but no weights pack path is configured; using closed-form baseline
+crates/gorca-daemon/src/weights.rs | *
