@@ -74,6 +74,8 @@ const NEUTRAL: &[&str] = &[
     // Mini vectors and content-keyed features (ADR-0036 0.6c): pure RAM-only arithmetic.
     "gorca-vector",
     "gorca-features",
+    // Content-backend math (ADR-0037): pure deterministic model-free arithmetic.
+    "gorca-content",
 ];
 const MAY_USE_ZBUS: &[&str] = &[
     "gorca-dbus",
@@ -105,6 +107,7 @@ const TOKIO_FREE: &[&str] = &[
     "gorca-represent",
     "gorca-vector",
     "gorca-features",
+    "gorca-content",
     "gorca-braille",
 ];
 /// Pure seam crates may depend only on the model (never on a hot-path or runtime crate).
@@ -113,6 +116,7 @@ const MODEL_ONLY: &[&str] = &["gorca-graph"];
 const REPRESENT_ALLOWED: &[(&str, &[&str])] = &[
     ("gorca-represent", &["gorca-model", "gorca-graph"]),
     ("gorca-vector", &["smallvec"]),
+    ("gorca-content", &["gorca-vector", "smallvec"]),
     (
         "gorca-features",
         &[

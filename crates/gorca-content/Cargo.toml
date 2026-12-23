@@ -1,0 +1,18 @@
+[package]
+name = "gorca-content"
+description = "Pure deterministic model-free content backend math (ADR-0037): explicit-mask block fusion, calibrated similarity graph, one-step enrichment, degraded-query ranking, IR metrics and content export. Neutral, tokio-free, no I/O."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+gorca-vector = { workspace = true }
+smallvec = { workspace = true }
+
+[dev-dependencies]
+serde_json = "1"
+
+[lints]
+workspace = true

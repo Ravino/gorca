@@ -1232,6 +1232,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "gorca-content"
+version = "0.6.0"
+dependencies = [
+ "gorca-vector",
+ "serde_json",
+ "smallvec",
+]
+
+[[package]]
 name = "gorca-core"
 version = "0.6.0"
 dependencies = [
@@ -1241,6 +1250,7 @@ dependencies = [
  "gorca-braille",
  "gorca-config",
  "gorca-connector-api",
+ "gorca-content",
  "gorca-cpu",
  "gorca-doc",
  "gorca-doc-source-api",
@@ -1299,6 +1309,7 @@ dependencies = [
  "gorca-connector-accesskit",
  "gorca-connector-api",
  "gorca-connector-atspi",
+ "gorca-content",
  "gorca-core",
  "gorca-cpu",
  "gorca-dbus",
@@ -1307,6 +1318,7 @@ dependencies = [
  "gorca-doc-source-atspi",
  "gorca-ext-api",
  "gorca-ext-host",
+ "gorca-features",
  "gorca-fuse",
  "gorca-graph",
  "gorca-i18n",
@@ -1462,6 +1474,7 @@ version = "0.6.0"
 dependencies = [
  "gorca-model",
  "gorca-vector",
+ "serde_json",
  "sha2",
  "smallvec",
  "thiserror",
@@ -1760,6 +1773,7 @@ dependencies = [
  "gorca-config",
  "gorca-connector-accesskit",
  "gorca-connector-api",
+ "gorca-content",
  "gorca-core",
  "gorca-daemon",
  "gorca-doc",

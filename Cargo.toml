@@ -68,6 +68,7 @@ gorca-graph = { path = "crates/gorca-graph" }
 gorca-represent = { path = "crates/gorca-represent" }
 gorca-vector = { path = "crates/gorca-vector" }
 gorca-features = { path = "crates/gorca-features" }
+gorca-content = { path = "crates/gorca-content" }
 
 # Async runtime and plumbing.
 tokio = { version = "1.53", default-features = false, features = ["rt", "rt-multi-thread", "sync", "time", "macros", "signal"] }
