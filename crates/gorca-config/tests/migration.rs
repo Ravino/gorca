@@ -24,10 +24,10 @@ const BROKEN: &str = include_str!("fixtures/broken.toml");
 
 #[test]
 fn v1_migrates_in_memory_and_keeps_comments_unknown_and_obsolete_keys() {
-    assert_eq!(SCHEMA, 11);
+    assert_eq!(SCHEMA, 12);
     let l = load(Some(V1), &Presets::builtin());
     assert!(l.file_ok);
-    assert_eq!(l.schema, 11);
+    assert_eq!(l.schema, 12);
     assert_eq!(l.settings.speech.rate, 61);
     assert_eq!(l.settings.speech.pitch, 42);
     assert!(!l.settings.report.clickable);
@@ -48,12 +48,12 @@ fn v1_save_upgrades_to_v7_keeping_comments_and_unknown_keys() {
         "{}",
         out.text
     );
-    assert!(out.text.contains("schema = 11"));
+    assert!(out.text.contains("schema = 12"));
     assert!(out.text.contains("rate = 61 # trailing comment"));
     assert!(out.text.contains("future_unknown_key = \"kept\""));
     assert!(out.text.contains("[old_section]\nkept = 1"));
     let l = load(Some(&out.text), &Presets::builtin());
-    assert_eq!(l.schema, 11);
+    assert_eq!(l.schema, 12);
     assert_eq!(l.settings.speech.rate, 61);
 }
 
@@ -61,7 +61,7 @@ fn v1_save_upgrades_to_v7_keeping_comments_and_unknown_keys() {
 fn v2_migrates_to_v7_and_keeps_comments() {
     let l = load(Some(V2), &Presets::builtin());
     assert!(l.diags.is_empty(), "{:?}", l.diags);
-    assert_eq!(l.schema, 11);
+    assert_eq!(l.schema, 12);
     assert_eq!(l.settings.report.restart, RestartReport::Always);
     assert!(!l.settings.report.safe_mode);
     assert!(!l.settings.report.diagnostics);
@@ -71,7 +71,7 @@ fn v2_migrates_to_v7_and_keeps_comments() {
         out.text
             .contains("# a schema 2 file: the migration only stamps the schema")
     );
-    assert!(out.text.contains("schema = 11"));
+    assert!(out.text.contains("schema = 12"));
     let l = load(Some(&out.text), &Presets::builtin());
     assert_eq!(l.settings.report.restart, RestartReport::Always);
     assert!(l.diags.is_empty(), "{:?}", l.diags);
@@ -80,7 +80,7 @@ fn v2_migrates_to_v7_and_keeps_comments() {
 #[test]
 fn v3_migrates_to_v7_and_keeps_comments_unknowns_and_empty_extensions() {
     let l = load(Some(V3), &Presets::builtin());
-    assert_eq!(l.schema, 11);
+    assert_eq!(l.schema, 12);
     assert_eq!(l.settings.speech.rate, 55);
     assert_eq!(l.settings.sounds.mode, gorca_config::SoundMode::Both);
     assert!(l.settings.extensions.disabled.is_empty());
@@ -93,7 +93,7 @@ fn v3_migrates_to_v7_and_keeps_comments_unknowns_and_empty_extensions() {
     assert_eq!(out.upgraded_from, Some(3));
     assert!(out.text.contains("# keep the rate comment"));
     assert!(out.text.contains("rate = 55 # trailing"));
-    assert!(out.text.contains("schema = 11"));
+    assert!(out.text.contains("schema = 12"));
     assert!(out.text.contains("[unknown_section]\nkept = \"yes\""));
     let l = load(Some(&out.text), &Presets::builtin());
     assert_eq!(l.settings.speech.rate, 55);
@@ -107,7 +107,7 @@ fn v3_migrates_to_v7_and_keeps_comments_unknowns_and_empty_extensions() {
 #[test]
 fn v4_migrates_to_v7_with_the_new_defaults_and_keeps_extensions_disabled() {
     let l = load(Some(V4), &Presets::builtin());
-    assert_eq!(l.schema, 11);
+    assert_eq!(l.schema, 12);
     assert_eq!(l.settings.speech.rate, 55);
     assert_eq!(l.settings.extensions.disabled, ["demo"]);
     // New schema-5 keys keep their defaults on migration.
@@ -127,7 +127,7 @@ fn v4_migrates_to_v7_with_the_new_defaults_and_keeps_extensions_disabled() {
     );
     let out = save(V4, &Overlay::default()).expect("save");
     assert_eq!(out.upgraded_from, Some(4));
-    assert!(out.text.contains("schema = 11"));
+    assert!(out.text.contains("schema = 12"));
     assert!(out.text.contains("# keep the rate comment"));
     assert!(out.text.contains("disabled = [\"demo\"]"));
     let l = load(Some(&out.text), &Presets::builtin());
@@ -142,7 +142,7 @@ fn v4_migrates_to_v7_with_the_new_defaults_and_keeps_extensions_disabled() {
 #[test]
 fn v5_migrates_to_v7_keeping_the_new_keys_and_default_denylist() {
     let l = load(Some(V5), &Presets::builtin());
-    assert_eq!(l.schema, 11);
+    assert_eq!(l.schema, 12);
     assert_eq!(l.settings.speech.rate, 55);
     assert_eq!(l.settings.extensions.disabled, ["demo"]);
     assert!(!l.settings.report.chooser_status);
@@ -168,7 +168,7 @@ fn v5_migrates_to_v7_keeping_the_new_keys_and_default_denylist() {
     assert!(out.text.contains("# keep the rate comment"));
     assert!(out.text.contains("chooser_status = false"));
     assert!(out.text.contains("selection_model = \"native\""));
-    assert!(out.text.contains("schema = 11"));
+    assert!(out.text.contains("schema = 12"));
     let l = load(Some(&out.text), &Presets::builtin());
     assert_eq!(l.settings, load(Some(V5), &Presets::builtin()).settings);
     assert!(
@@ -181,7 +181,7 @@ fn v5_migrates_to_v7_keeping_the_new_keys_and_default_denylist() {
 #[test]
 fn v6_upgrades_to_v7_with_the_addon_notice_defaults() {
     let l = load(Some(V6), &Presets::builtin());
-    assert_eq!(l.schema, 11);
+    assert_eq!(l.schema, 12);
     assert_eq!(
         l.settings.security.sensitive_apps,
         ["custom-vault*", "my-pinentry"]
@@ -193,7 +193,7 @@ fn v6_upgrades_to_v7_with_the_addon_notice_defaults() {
     assert!(l.file_ok && l.diags.is_empty(), "{:?}", l.diags);
     let out = save(V6, &Overlay::default()).expect("save");
     assert_eq!(out.upgraded_from, Some(6));
-    assert!(out.text.contains("schema = 11"));
+    assert!(out.text.contains("schema = 12"));
     assert!(out.text.contains("# user-edited denylist"));
     assert!(
         out.text
@@ -209,7 +209,7 @@ fn v6_upgrades_to_v7_with_the_addon_notice_defaults() {
 #[test]
 fn v7_migrates_to_v9_preserving_comments_and_keeps_the_denylist() {
     let l = load(Some(V7), &Presets::builtin());
-    assert_eq!(l.schema, 11);
+    assert_eq!(l.schema, 12);
     assert_eq!(
         l.settings.security.sensitive_apps,
         ["custom-vault*", "my-pinentry"]
@@ -229,7 +229,7 @@ fn v7_migrates_to_v9_preserving_comments_and_keeps_the_denylist() {
     assert!(l.file_ok && l.diags.is_empty(), "{:?}", l.diags);
     let out = save(V7, &Overlay::default()).expect("save");
     assert_eq!(out.upgraded_from, Some(7));
-    assert!(out.text.contains("schema = 11"));
+    assert!(out.text.contains("schema = 12"));
     assert!(out.text.contains("# user-edited denylist"));
     assert!(out.text.contains("# a schema 7 file"));
     assert!(
@@ -237,7 +237,7 @@ fn v7_migrates_to_v9_preserving_comments_and_keeps_the_denylist() {
             .contains("sensitive_apps = [\"custom-vault*\", \"my-pinentry\"]")
     );
     let l = load(Some(&out.text), &Presets::builtin());
-    assert_eq!(l.schema, 11);
+    assert_eq!(l.schema, 12);
     assert_eq!(
         l.settings.security.sensitive_apps,
         ["custom-vault*", "my-pinentry"]
@@ -248,7 +248,7 @@ fn v7_migrates_to_v9_preserving_comments_and_keeps_the_denylist() {
 fn v8_migrates_to_v9_preserving_comments_unknowns_and_defaults() {
     let l = load(Some(V8), &Presets::builtin());
     assert!(l.file_ok);
-    assert_eq!(l.schema, 11);
+    assert_eq!(l.schema, 12);
     assert_eq!(l.settings.speech.rate, 55);
     assert!(!l.settings.braille.enabled);
     assert_eq!(l.settings.braille.cursor, gorca_braille::CursorStyle::Blink);
@@ -265,7 +265,7 @@ fn v8_migrates_to_v9_preserving_comments_unknowns_and_defaults() {
     );
     let out = save(V8, &Overlay::default()).expect("save");
     assert_eq!(out.upgraded_from, Some(8));
-    assert!(out.text.contains("schema = 11"));
+    assert!(out.text.contains("schema = 12"));
     assert!(out.text.contains(
         "# a schema 8 file: braille settings and comments survive the schema 9 migration"
     ));
@@ -394,7 +394,7 @@ fn schema9_migrates_to_schema10_stamp_only_preserving_comments_and_unknowns() {
     const V9: &str = include_str!("fixtures/schema9.toml");
     let l = load(Some(V9), &Presets::builtin());
     assert!(l.file_ok, "{:?}", l.diags);
-    assert_eq!(l.schema, 11);
+    assert_eq!(l.schema, 12);
     assert_eq!(l.settings.speech.rate, 57);
     assert!(l.settings.sources.accesskit);
     assert!(l.settings.experimental.representation);
@@ -416,18 +416,18 @@ fn schema9_migrates_to_schema10_stamp_only_preserving_comments_and_unknowns() {
             "# a schema 9 file: comments and unknown keys survive the schema 10 migration"
         )
     );
-    assert!(out.text.contains("schema = 11"));
+    assert!(out.text.contains("schema = 12"));
     assert!(out.text.contains("rate = 57 # trailing comment"));
     assert!(out.text.contains("[keep_me]\nunknown_key = \"kept\""));
     assert!(out.text.contains("[experimental]\nrepresentation = true"));
 }
 
 #[test]
-fn schema10_migrates_to_schema11_stamp_only_preserving_comments_and_unknowns() {
+fn schema10_migrates_to_schema12_stamp_only_preserving_comments_and_unknowns() {
     const V10: &str = include_str!("fixtures/schema10.toml");
     let l = load(Some(V10), &Presets::builtin());
     assert!(l.file_ok, "{:?}", l.diags);
-    assert_eq!(l.schema, 11);
+    assert_eq!(l.schema, 12);
     assert_eq!(l.settings.speech.rate, 58);
     assert!(l.settings.experimental.representation);
     assert!(!l.settings.experimental.semantic_graph);
@@ -436,13 +436,160 @@ fn schema10_migrates_to_schema11_stamp_only_preserving_comments_and_unknowns() {
     assert_eq!(out.upgraded_from, Some(10));
     assert!(
         out.text.contains(
-            "# a schema 10 file: comments and unknown keys survive the schema 11 migration"
+            "# a schema 10 file: comments and unknown keys survive the schema 12 migration"
         )
     );
-    assert!(out.text.contains("schema = 11"));
+    assert!(out.text.contains("schema = 12"));
     assert!(out.text.contains("rate = 58 # trailing comment"));
     assert!(out.text.contains("[keep_me]\nunknown_key = \"kept\""));
     assert!(out.text.contains("[experimental]\nrepresentation = true"));
+}
+
+#[test]
+fn schema11_migrates_to_schema12_stamp_only_preserving_comments_and_unknowns() {
+    const V11: &str = include_str!("fixtures/schema11.toml");
+    let l = load(Some(V11), &Presets::builtin());
+    assert!(l.file_ok, "{:?}", l.diags);
+    assert_eq!(l.schema, 12);
+    assert_eq!(l.settings.speech.rate, 59);
+    assert!(l.settings.experimental.semantic_graph);
+    assert!(!l.settings.experimental.experience);
+    assert!(!l.settings.experimental.experience_heuristics);
+    assert!(!l.settings.experimental.experience_model);
+    assert!(!l.settings.experimental.experience_map);
+    assert!(!l.settings.experimental.learned_weights);
+    let out = save(V11, &Overlay::default()).expect("save");
+    assert_eq!(out.upgraded_from, Some(11));
+    assert!(
+        out.text.contains(
+            "# a schema 11 file: comments and unknown keys survive the schema 12 migration"
+        )
+    );
+    assert!(out.text.contains("schema = 12"));
+    assert!(out.text.contains("rate = 59 # trailing comment"));
+    assert!(out.text.contains("[keep_me]\nunknown_key = \"kept\""));
+    assert!(out.text.contains("[experimental]\nsemantic_graph = true"));
+}
+
+#[test]
+fn schema12_flags_default_off_and_effective_rules_hold() {
+    let l = load(Some("schema = 12\n"), &Presets::builtin());
+    assert!(l.file_ok, "{:?}", l.diags);
+    let e = &l.settings.experimental;
+    assert!(
+        !e.representation
+            && !e.related
+            && !e.summaries
+            && !e.map_surface
+            && !e.semantic_graph
+            && !e.semantic_alternative
+            && !e.experience
+            && !e.experience_heuristics
+            && !e.experience_model
+            && !e.experience_map
+            && !e.learned_weights
+    );
+    assert!(!e.map_surface_effective());
+    assert!(!e.experience_effective());
+    assert!(!e.experience_heuristics_effective());
+    assert!(!e.experience_model_effective());
+    assert!(!e.experience_map_effective());
+    assert!(!e.learned_weights_effective(true));
+    let mut all = e.clone();
+    all.representation = true;
+    all.semantic_graph = true;
+    all.map_surface = true;
+    assert!(all.map_surface_effective());
+    all.experience = true;
+    all.experience_heuristics = true;
+    all.experience_model = true;
+    all.experience_map = true;
+    all.learned_weights = true;
+    assert!(all.experience_effective());
+    assert!(all.experience_heuristics_effective());
+    assert!(all.experience_model_effective());
+    assert!(all.experience_map_effective());
+    assert!(all.learned_weights_effective(true));
+    assert!(!all.learned_weights_effective(false));
+    // Children stay off without the experience master.
+    let mut no_master = all.clone();
+    no_master.experience = false;
+    assert!(!no_master.experience_effective());
+    assert!(!no_master.experience_heuristics_effective());
+    assert!(!no_master.experience_model_effective());
+    assert!(!no_master.experience_map_effective());
+    // Safe mode forces everything off while leaving the file model intact for the caller.
+    let safe = all.safe_off();
+    assert!(!safe.representation && !safe.experience && !safe.learned_weights);
+    assert!(!safe.experience_heuristics_effective());
+    assert!(all.experience);
+}
+
+#[test]
+fn schema12_warnings_cover_experience_children_map_and_learned_weights() {
+    let l = load(
+        Some(
+            "schema = 12\n[experimental]\nmap_surface = true\nexperience_heuristics = true\nexperience_model = true\nexperience_map = true\nlearned_weights = true\nsemantic_graph = false\n",
+        ),
+        &Presets::builtin(),
+    );
+    assert!(l.file_ok, "{:?}", l.diags);
+    assert!(!l.settings.experimental.experience_heuristics_effective());
+    assert!(!l.settings.experimental.experience_model_effective());
+    assert!(!l.settings.experimental.experience_map_effective());
+    assert!(!l.settings.experimental.map_surface_effective());
+    assert!(!l.settings.experimental.learned_weights_effective(true));
+    for (key, needs) in [
+        ("experience_heuristics", "experience"),
+        ("experience_model", "experience"),
+        ("experience_map", "experience"),
+        ("map_surface", "representation"),
+        ("learned_weights", "semantic_graph"),
+    ] {
+        assert!(
+            l.diags.iter().any(|d| matches!(
+                &d.msg,
+                gorca_config::DiagMsg::ExperimentalDependency { key: k, needs: n }
+                    if *k == key && *n == needs
+            )),
+            "missing warning {key} -> {needs}: {:?}",
+            l.diags
+        );
+    }
+    assert!(l.diags.iter().any(|d| matches!(
+        &d.msg,
+        gorca_config::DiagMsg::ExperimentalNoVerifiedPack {
+            key: "learned_weights"
+        }
+    )));
+    // Map surface with representation on but semantic graph off names semantic_graph.
+    let l = load(
+        Some(
+            "schema = 12\n[experimental]\nrepresentation = true\nsemantic_graph = true\nmap_surface = true\nexperience = true\nexperience_heuristics = true\n",
+        ),
+        &Presets::builtin(),
+    );
+    assert!(l.settings.experimental.map_surface_effective());
+    assert!(l.settings.experimental.experience_heuristics_effective());
+    assert!(
+        !l.diags
+            .iter()
+            .any(|d| matches!(&d.msg, gorca_config::DiagMsg::ExperimentalDependency { .. }))
+    );
+    for key in [
+        "experience",
+        "experience_heuristics",
+        "experience_model",
+        "experience_map",
+        "learned_weights",
+    ] {
+        let id = gorca_config::KeyId::parse(&format!("experimental.{key}")).expect(key);
+        let def = id.def();
+        assert_eq!(def.scope, gorca_config::KeyScope::Base, "{key}");
+        assert!(!def.vendor && def.privacy, "{key}");
+        assert_eq!(def.apply, gorca_config::Apply::Restart, "{key}");
+        assert_eq!(def.since, 12, "{key}");
+    }
 }
 
 #[test]

@@ -1,0 +1,11 @@
+# a schema 11 file: comments and unknown keys survive the schema 12 migration
+schema = 11
+
+[speech]
+rate = 59 # trailing comment
+
+[experimental]
+semantic_graph = true
+
+[keep_me]
+unknown_key = "kept"

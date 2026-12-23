@@ -100,6 +100,12 @@ pub enum DiagMsg {
         key: &'static str,
         needs: &'static str,
     },
+    /// ADR-0039 §7: config check cannot verify a pack; the runtime warns and falls back if
+    /// none is installed.
+    #[error(
+        "experimental.{key} cannot be verified by config check; runtime warns and falls back if no verified weight pack is installed"
+    )]
+    ExperimentalNoVerifiedPack { key: &'static str },
     #[error("{0}")]
     Other(String),
 }
@@ -135,6 +141,7 @@ impl DiagMsg {
             DiagMsg::SameTrigger { .. } => "same-trigger",
             DiagMsg::KeptLastGood(_) => "kept-last-good",
             DiagMsg::ExperimentalDependency { .. } => "experimental-dependency",
+            DiagMsg::ExperimentalNoVerifiedPack { .. } => "experimental-no-verified-pack",
             DiagMsg::Other(_) => "other",
         }
     }
@@ -266,6 +273,9 @@ impl DiagMsg {
                 &key,
                 &[("what", Arg::from(*what)), ("limit", Arg::from(*limit))],
             ),
+            DiagMsg::ExperimentalNoVerifiedPack { key: exp_key } => {
+                fmt_key(lang, &key, &[("key", Arg::from(*exp_key))])
+            }
             DiagMsg::ExperimentalDependency {
                 key: exp_key,
                 needs,

@@ -1,4 +1,4 @@
-# a schema 10 file: comments and unknown keys survive the schema 11 migration
+# a schema 10 file: comments and unknown keys survive the schema 12 migration
 schema = 10
 
 [speech]

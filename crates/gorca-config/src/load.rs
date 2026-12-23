@@ -151,6 +151,72 @@ fn experimental_dependency_warnings(settings: &crate::Settings, diags: &mut Vec<
             ));
         }
     }
+    for (key, on) in [
+        ("experience_heuristics", exp.experience_heuristics),
+        ("experience_model", exp.experience_model),
+        ("experience_map", exp.experience_map),
+    ] {
+        if on && !exp.experience {
+            diags.push(Diag::warning(
+                format!("experimental.{key}"),
+                None,
+                DiagMsg::ExperimentalDependency {
+                    key,
+                    needs: "experience",
+                },
+            ));
+        }
+    }
+    if exp.map_surface {
+        let needs = if !exp.representation {
+            "representation"
+        } else if !exp.semantic_graph {
+            "semantic_graph"
+        } else {
+            ""
+        };
+        if !needs.is_empty() {
+            diags.push(Diag::warning(
+                "experimental.map_surface",
+                None,
+                DiagMsg::ExperimentalDependency {
+                    key: "map_surface",
+                    needs,
+                },
+            ));
+        }
+    }
+    if exp.learned_weights {
+        if !exp.semantic_graph {
+            diags.push(Diag::warning(
+                "experimental.learned_weights",
+                None,
+                DiagMsg::ExperimentalDependency {
+                    key: "learned_weights",
+                    needs: "semantic_graph",
+                },
+            ));
+        }
+        if !exp.representation {
+            diags.push(Diag::warning(
+                "experimental.learned_weights",
+                None,
+                DiagMsg::ExperimentalDependency {
+                    key: "learned_weights",
+                    needs: "representation",
+                },
+            ));
+        }
+        // Config check cannot read/verify a pack; the daemon verifies at startup and falls
+        // back to the closed-form path with a runtime warning if it is missing or invalid.
+        diags.push(Diag::warning(
+            "experimental.learned_weights",
+            None,
+            DiagMsg::ExperimentalNoVerifiedPack {
+                key: "learned_weights",
+            },
+        ));
+    }
 }
 
 fn clamp_u32(n: usize) -> u32 {
@@ -181,6 +247,7 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
     migrate_8_to_9,
     migrate_9_to_10,
     migrate_10_to_11,
+    migrate_11_to_12,
 ];
 
 /// Schema 1 to 2 (ADR-0013 section 2.8): stamps the new schema; no key was renamed. New keys
@@ -246,6 +313,13 @@ fn migrate_9_to_10(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
 /// `[experimental]` keys (`semantic_graph`, `semantic_alternative`) keep their false defaults.
 fn migrate_10_to_11(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
     doc["schema"] = toml_edit::value(11i64);
+}
+
+/// Schema 11 to 12 (ADR-0039 §7): stamps the new schema; no key was renamed. The new
+/// `[experimental]` keys (`experience`, `experience_heuristics`, `experience_model`,
+/// `experience_map`, `learned_weights`) keep their false defaults.
+fn migrate_11_to_12(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
+    doc["schema"] = toml_edit::value(12i64);
 }
 
 /// Run the chain on a saved document: returns the schema it was upgraded from, if it declared
@@ -1212,13 +1286,13 @@ mod tests {
         // SV-1: absent is current.
         assert_eq!(load_text("").schema, SCHEMA);
         // SV-3: newer: known keys honoured, unknown ignored with one diagnostic.
-        let l = load_text("schema = 12\n[speech]\nrate = 61\nfuture = 1\n[future]\nx = 1\n");
+        let l = load_text("schema = 13\n[speech]\nrate = 61\nfuture = 1\n[future]\nx = 1\n");
         assert!(l.newer_schema);
         assert_eq!(l.settings.speech.rate, 61);
         assert_eq!(l.diags.len(), 1, "{:?}", l.diags);
         assert!(matches!(
             l.diags[0].msg,
-            DiagMsg::NewerSchema { found: 12, .. }
+            DiagMsg::NewerSchema { found: 13, .. }
         ));
         // Nonsense schema values are reported and treated as current.
         let l = load_text("schema = 0\n");
@@ -1613,7 +1687,7 @@ multi_press_ms=300\ndouble_tap_guard_ms=20\ninterrupt=\"never\"\nstop_speech_on_
         );
         assert!(!l.settings.braille.flash && d.braille.flash);
         assert!(!l.settings.report.braille && d.report.braille);
-        assert_eq!(SETTINGS.len(), 117);
+        assert_eq!(SETTINGS.len(), 128);
         let l = load_text("[extensions]\ndisabled = [\"demo\"]\n");
         assert_eq!(l.settings.extensions.disabled, ["demo"]);
     }

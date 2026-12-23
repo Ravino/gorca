@@ -1473,7 +1473,7 @@ mod tests {
 
     #[test]
     fn newer_schema_warns_and_still_reads() {
-        let r = user(&format!("schema = 12\n{APP}[speech]\nrate = 30\n"));
+        let r = user(&format!("schema = 13\n{APP}[speech]\nrate = 30\n"));
         assert!(
             r.diags
                 .iter()

@@ -270,6 +270,12 @@ pub fn get_value(s: &Settings, key: KeyId) -> Value {
         ("report", "addon_found") => Value::Bool(s.report.addon_found),
         ("report", "addon_changed") => Value::Bool(s.report.addon_changed),
         ("report", "addon_incompatible") => Value::Bool(s.report.addon_incompatible),
+        ("report", "suggestions_adaptive") => Value::Bool(s.report.suggestions_adaptive),
+        ("report", "map_fallback") => Value::Bool(s.report.map_fallback),
+        ("report", "map_partial") => Value::Bool(s.report.map_partial),
+        ("report", "experience_reset") => Value::Bool(s.report.experience_reset),
+        ("report", "experience_unavailable") => Value::Bool(s.report.experience_unavailable),
+        ("report", "map_cell") => Value::Bool(s.report.map_cell),
         ("review", "focus_follows") => Value::Bool(s.review.focus_follows),
         ("review", "caret_follows") => Value::Bool(s.review.caret_follows),
         ("review", "simple") => Value::Bool(s.review.simple),
@@ -315,6 +321,13 @@ pub fn get_value(s: &Settings, key: KeyId) -> Value {
         ("experimental", "semantic_alternative") => {
             Value::Bool(s.experimental.semantic_alternative)
         }
+        ("experimental", "experience") => Value::Bool(s.experimental.experience),
+        ("experimental", "experience_heuristics") => {
+            Value::Bool(s.experimental.experience_heuristics)
+        }
+        ("experimental", "experience_model") => Value::Bool(s.experimental.experience_model),
+        ("experimental", "experience_map") => Value::Bool(s.experimental.experience_map),
+        ("experimental", "learned_weights") => Value::Bool(s.experimental.learned_weights),
         // A schema row without an arm is caught by `every_row_round_trips`.
         _ => Value::Bool(false),
     }
@@ -476,6 +489,12 @@ pub fn set_value(s: &mut Settings, key: KeyId, v: &Value) -> bool {
         ("report", "addon_found") => put!(s.report.addon_found, boolean(v)),
         ("report", "addon_changed") => put!(s.report.addon_changed, boolean(v)),
         ("report", "addon_incompatible") => put!(s.report.addon_incompatible, boolean(v)),
+        ("report", "suggestions_adaptive") => put!(s.report.suggestions_adaptive, boolean(v)),
+        ("report", "map_fallback") => put!(s.report.map_fallback, boolean(v)),
+        ("report", "map_partial") => put!(s.report.map_partial, boolean(v)),
+        ("report", "experience_reset") => put!(s.report.experience_reset, boolean(v)),
+        ("report", "experience_unavailable") => put!(s.report.experience_unavailable, boolean(v)),
+        ("report", "map_cell") => put!(s.report.map_cell, boolean(v)),
         ("review", "focus_follows") => put!(s.review.focus_follows, boolean(v)),
         ("review", "caret_follows") => put!(s.review.caret_follows, boolean(v)),
         ("review", "simple") => put!(s.review.simple, boolean(v)),
@@ -556,6 +575,15 @@ pub fn set_value(s: &mut Settings, key: KeyId, v: &Value) -> bool {
         ("experimental", "semantic_alternative") => {
             put!(s.experimental.semantic_alternative, boolean(v))
         }
+        ("experimental", "experience") => put!(s.experimental.experience, boolean(v)),
+        ("experimental", "experience_heuristics") => {
+            put!(s.experimental.experience_heuristics, boolean(v))
+        }
+        ("experimental", "experience_model") => {
+            put!(s.experimental.experience_model, boolean(v))
+        }
+        ("experimental", "experience_map") => put!(s.experimental.experience_map, boolean(v)),
+        ("experimental", "learned_weights") => put!(s.experimental.learned_weights, boolean(v)),
         _ => false,
     }
 }
@@ -749,6 +777,24 @@ impl From<&crate::Overlay> for SettingsPatch {
         }
         if let Some(v) = o.synthetic_structure {
             put("report.synthetic_structure", Value::Bool(v));
+        }
+        if let Some(v) = o.suggestions_adaptive {
+            put("report.suggestions_adaptive", Value::Bool(v));
+        }
+        if let Some(v) = o.map_fallback {
+            put("report.map_fallback", Value::Bool(v));
+        }
+        if let Some(v) = o.map_partial {
+            put("report.map_partial", Value::Bool(v));
+        }
+        if let Some(v) = o.experience_reset {
+            put("report.experience_reset", Value::Bool(v));
+        }
+        if let Some(v) = o.experience_unavailable {
+            put("report.experience_unavailable", Value::Bool(v));
+        }
+        if let Some(v) = o.map_cell {
+            put("report.map_cell", Value::Bool(v));
         }
         p
     }

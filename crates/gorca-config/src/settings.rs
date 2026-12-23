@@ -7,7 +7,7 @@
 use std::fmt::Write as _;
 
 /// Current schema version (ADR-0005 7.3, ADR-0009 section 9).
-pub const SCHEMA: u32 = 11;
+pub const SCHEMA: u32 = 12;
 
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
 pub enum Preset {
@@ -1257,6 +1257,18 @@ pub struct ReportSettings {
     pub addon_incompatible: bool,
     /// Speak braille notices once: display lost/restored, unavailable, table fallback.
     pub braille: bool,
+    /// Announce that suggestions are ordered by local experience (ADR-0039 §7).
+    pub suggestions_adaptive: bool,
+    /// Announce that the content map fell back to the elements list.
+    pub map_fallback: bool,
+    /// Announce that a map result is partial because of a deadline or scope.
+    pub map_partial: bool,
+    /// Confirm an explicit experience reset.
+    pub experience_reset: bool,
+    /// Announce that experience data is unavailable.
+    pub experience_unavailable: bool,
+    /// Announce an extra map cell member summary.
+    pub map_cell: bool,
 }
 
 impl Default for ReportSettings {
@@ -1286,6 +1298,12 @@ impl Default for ReportSettings {
             addon_changed: true,
             addon_incompatible: true,
             braille: true,
+            suggestions_adaptive: true,
+            map_fallback: true,
+            map_partial: true,
+            experience_reset: true,
+            experience_unavailable: true,
+            map_cell: true,
         }
     }
 }
@@ -1482,9 +1500,9 @@ impl Default for SourcesSettings {
     }
 }
 
-/// `[experimental]` (ADR-0036 §4.3, ADR-0037 §4.3, schema 11): opt-in preview features. Every key
-/// is a Base privacy restart key read once at startup; safe mode forces the effective values
-/// false while the global file stays editable.
+/// `[experimental]` (ADR-0036 §4.3, ADR-0037 §4.3, ADR-0039 §7, schema 12): opt-in preview
+/// features. Every key is a Base privacy restart key read once at startup; safe mode forces the
+/// effective values false while the global file stays editable.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 #[allow(clippy::struct_excessive_bools)]
 pub struct ExperimentalSettings {
@@ -1494,12 +1512,25 @@ pub struct ExperimentalSettings {
     pub related: bool,
     /// Reserved extractive summaries; effective only when `related` is on (stretch).
     pub summaries: bool,
-    /// Reserved map surface feature (ADR-0002 Phase 4); accepted, no effect in 0.6.0.
+    /// Reserved map surface feature (ADR-0002 Phase 4); effective only with representation
+    /// and semantic_graph from schema 12.
     pub map_surface: bool,
     /// Content backend multi-view pipeline and Related v2 (ADR-0037 §4.3).
     pub semantic_graph: bool,
     /// Separately scored `Uncovered` semantic alternative; reserved in 0.7b.
     pub semantic_alternative: bool,
+    /// Master switch for the local experience layer (schema 12, ADR-0039 §7). Off means no
+    /// collector, no worker, no files and no allocation.
+    pub experience: bool,
+    /// Deterministic local heuristics `exp.heur.v1`; effective only with `experience`.
+    pub experience_heuristics: bool,
+    /// Reserved online recurrent experience model (0.9); effective only with `experience`.
+    pub experience_model: bool,
+    /// Reserved experience-map SOM (0.9); effective only with `experience`.
+    pub experience_map: bool,
+    /// Reserved learned weight packs (0.8f); effective only with semantic_graph and a
+    /// verified pack.
+    pub learned_weights: bool,
 }
 
 impl ExperimentalSettings {
@@ -1534,7 +1565,45 @@ impl ExperimentalSettings {
         self.representation && self.semantic_graph && self.semantic_alternative
     }
 
-    /// Safe mode: all six effective values forced false; the file is unchanged.
+    /// Effective content map surface (schema 12):
+    /// `representation && semantic_graph && map_surface`.
+    #[must_use]
+    pub const fn map_surface_effective(&self) -> bool {
+        self.representation && self.semantic_graph && self.map_surface
+    }
+
+    /// Effective experience master switch: off implies no collector/worker/files.
+    #[must_use]
+    pub const fn experience_effective(&self) -> bool {
+        self.experience
+    }
+
+    /// Effective deterministic heuristics: `experience && experience_heuristics`.
+    #[must_use]
+    pub const fn experience_heuristics_effective(&self) -> bool {
+        self.experience && self.experience_heuristics
+    }
+
+    /// Effective recurrent model (reserved): `experience && experience_model`.
+    #[must_use]
+    pub const fn experience_model_effective(&self) -> bool {
+        self.experience && self.experience_model
+    }
+
+    /// Effective experience map (reserved): `experience && experience_map`.
+    #[must_use]
+    pub const fn experience_map_effective(&self) -> bool {
+        self.experience && self.experience_map
+    }
+
+    /// Effective learned weights (reserved): `representation && semantic_graph &&
+    /// learned_weights` and a verified pack loaded.
+    #[must_use]
+    pub const fn learned_weights_effective(&self, verified_pack: bool) -> bool {
+        self.representation && self.semantic_graph && self.learned_weights && verified_pack
+    }
+
+    /// Safe mode: every `[experimental]` effective value forced false; the file is unchanged.
     #[must_use]
     pub const fn safe_off(&self) -> Self {
         Self {
@@ -1544,6 +1613,11 @@ impl ExperimentalSettings {
             map_surface: false,
             semantic_graph: false,
             semantic_alternative: false,
+            experience: false,
+            experience_heuristics: false,
+            experience_model: false,
+            experience_map: false,
+            learned_weights: false,
         }
     }
 }
@@ -1747,6 +1821,12 @@ pub struct Overlay {
     pub addon_incompatible: Option<bool>,
     pub review_focus_follows: Option<bool>,
     pub review_caret_follows: Option<bool>,
+    pub suggestions_adaptive: Option<bool>,
+    pub map_fallback: Option<bool>,
+    pub map_partial: Option<bool>,
+    pub experience_reset: Option<bool>,
+    pub experience_unavailable: Option<bool>,
+    pub map_cell: Option<bool>,
 }
 
 impl Overlay {
@@ -1850,6 +1930,24 @@ impl Overlay {
         }
         if let Some(v) = self.review_caret_follows {
             s.review.caret_follows = v;
+        }
+        if let Some(v) = self.suggestions_adaptive {
+            s.report.suggestions_adaptive = v;
+        }
+        if let Some(v) = self.map_fallback {
+            s.report.map_fallback = v;
+        }
+        if let Some(v) = self.map_partial {
+            s.report.map_partial = v;
+        }
+        if let Some(v) = self.experience_reset {
+            s.report.experience_reset = v;
+        }
+        if let Some(v) = self.experience_unavailable {
+            s.report.experience_unavailable = v;
+        }
+        if let Some(v) = self.map_cell {
+            s.report.map_cell = v;
         }
         s
     }
@@ -1990,6 +2088,36 @@ impl Overlay {
             &mut self.addon_incompatible,
             &old.report.addon_incompatible,
             &new.report.addon_incompatible,
+        );
+        keep(
+            &mut self.suggestions_adaptive,
+            &old.report.suggestions_adaptive,
+            &new.report.suggestions_adaptive,
+        );
+        keep(
+            &mut self.map_fallback,
+            &old.report.map_fallback,
+            &new.report.map_fallback,
+        );
+        keep(
+            &mut self.map_partial,
+            &old.report.map_partial,
+            &new.report.map_partial,
+        );
+        keep(
+            &mut self.experience_reset,
+            &old.report.experience_reset,
+            &new.report.experience_reset,
+        );
+        keep(
+            &mut self.experience_unavailable,
+            &old.report.experience_unavailable,
+            &new.report.experience_unavailable,
+        );
+        keep(
+            &mut self.map_cell,
+            &old.report.map_cell,
+            &new.report.map_cell,
         );
     }
 }
@@ -2438,6 +2566,24 @@ pub static SETTINGS: &[SettingDef] = &[
     row_since("report", "addon_changed", SettingType::Bool, "true", 7),
     row_since("report", "addon_incompatible", SettingType::Bool, "true", 7),
     row_since("report", "braille", SettingType::Bool, "true", 8),
+    row_since(
+        "report",
+        "suggestions_adaptive",
+        SettingType::Bool,
+        "true",
+        12,
+    ),
+    row_since("report", "map_fallback", SettingType::Bool, "true", 12),
+    row_since("report", "map_partial", SettingType::Bool, "true", 12),
+    row_since("report", "experience_reset", SettingType::Bool, "true", 12),
+    row_since(
+        "report",
+        "experience_unavailable",
+        SettingType::Bool,
+        "true",
+        12,
+    ),
+    row_since("report", "map_cell", SettingType::Bool, "true", 12),
     row_since("review", "focus_follows", SettingType::Bool, "true", 5),
     row_since("review", "caret_follows", SettingType::Bool, "true", 5),
     row_since("review", "simple", SettingType::Bool, "true", 5),
@@ -2628,6 +2774,35 @@ pub static SETTINGS: &[SettingDef] = &[
         SettingType::Bool,
         "false",
         11,
+    ),
+    row_restart("experimental", "experience", SettingType::Bool, "false", 12),
+    row_restart(
+        "experimental",
+        "experience_heuristics",
+        SettingType::Bool,
+        "false",
+        12,
+    ),
+    row_restart(
+        "experimental",
+        "experience_model",
+        SettingType::Bool,
+        "false",
+        12,
+    ),
+    row_restart(
+        "experimental",
+        "experience_map",
+        SettingType::Bool,
+        "false",
+        12,
+    ),
+    row_restart(
+        "experimental",
+        "learned_weights",
+        SettingType::Bool,
+        "false",
+        12,
     ),
 ];
 
@@ -2990,7 +3165,7 @@ mod tests {
             ]
         );
         let text = defaults_toml();
-        assert!(text.starts_with("schema = 11\n"));
+        assert!(text.starts_with("schema = 12\n"));
         assert!(text.contains("[speech]\nrate = 50\n"));
     }
 
