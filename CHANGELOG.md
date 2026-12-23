@@ -3,14 +3,129 @@
 All notable changes to gorca are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The workspace
-version in `Cargo.toml` is `0.7.0`; release bundles take their version from the release tag
+version in `Cargo.toml` is `0.8.0`; release bundles take their version from the release tag
 (see `docs/release/process.md`). The first public release is `0.1.0` (the first closed alpha:
 Phase 2 close-out, M11 hardening, the packaging slice and the public release preparation); the
-current release is `0.7.0`.
+current release is `0.8.0`.
 The entries below summarise the work since the project started on 2026-10-12. The detailed record
 is `docs/decisions.md`.
 
 ## [Unreleased]
+
+## [0.8.0] - 2026-12-23
+
+### Changes in 0.8.0
+
+Research preview of the Block 0.8.0 layered contracts, completed compute layer, local adaptive
+experience heuristics, content map and own weights pack (ADR-0038 and ADR-0039 Accepted r1), off
+by default, opt-in and restart-scoped with schema 12 `[experimental]` keys and no default key
+bindings. Nothing changes normal speech, braille, focus, browse, review, the presentation field
+(`phi`, `psi`, statuses, `M*`, `gorca.field.v1`) or GV snapshots when the preview flags are off.
+
+Added
+
+- `gorca-layer` (pure contract crate): typed `Fact`/`Intent`/`Feedback`/`Output` envelopes,
+  contract-version registry, L0–L7 layer dependency DAG, descriptors/states, 14 `DegradeCode`s,
+  truth-separation helpers, augmentation groups and schema-12 flag descriptors; no hot-path calls.
+- `gorca-cpu` compute layer completion: `KernelClass` (`Exact`/`ExactOrder`/`Bounded`), safe f32
+  `vector`/`matrix`/`elem`/`topk` modules and `AlignedF32`; dot, axpy, matvec/matvec-t, small
+  GEMM, deterministic in-crate `exp`/`tanh`/`sigmoid`, masked softmax and top-k/l2sq; x86
+  SSE4.1/AVX/AVX2/AVX2+FMA tiers and aarch64 NEON code (unverified locally); `GORCA_CPU_DISABLE`/
+  `--cpu-disable`; exact-preserving screening in `gorca-vector` (`knn_screen_exact`, blocked-SoA
+  `ExactF32`) and `gorca-content` (`knn_fused`, semantic alternative) with bit-identical
+  canonical results and 10^5 fuzz cases per wrapper; `xtask` rule 18; CI `cpu-matrix`, workspace
+  disable-all and manual SDE/qemu jobs.
+- `gorca-exp`: deterministic integer `exp.heur.v1` heuristics (prior/freq/recency/transition/
+  outcome, bounded tables, 4096 contexts, 256 KiB aggregate cap) and `gorca.exp.v1` checkpoint
+  codec (`GEXP`, 56-byte header, SHA-256, fail-closed decode, 4 MiB cap), atomic `0600` writer
+  with `0600` directory and `.exp.1` rollback, HMAC-SHA-256 scope tag from a `0600` per-install
+  key; `experience.reset` removes checkpoints/caches.
+- `gorca-map`: deterministic batch SOM (`map.v1`: PCA fixed-sign init, 30 iterations, bounded
+  grid, BMU tie by cell index), anchored incremental update with sufficient statistics and
+  hysteresis, fallback reasons (`empty`, `small-data`, `degenerate`, `few-cells`), QE/TE/empty/
+  load metrics and `trust@10`, bounded snapshots (≤ 2 MiB, ≤ 65,536 items, D ≤ 512); core
+  RAM-only content-map worker with 8 MiB / 4-scope cache, 500 ms debounce, 2 s build and 200 ms
+  update deadlines, revocation purge and `browse.map` chooser (live labels, filter/paging,
+  `JumpTo`, explicit elements-list fallback).
+- Core integration: supervised experience and map workers; experience collector with privacy gate
+  before keys/events, integer-only events, excluded secret/private/sensitive/editable/terminal
+  contexts, 256-slot drop-oldest ring, 16-entry worker queue, 300 s saves, 750 ms I/O deadline and
+  fail-closed corrupt/newer checkpoints; commands `info.suggestions` (baseline or adaptive
+  ordering, Enter through `ChooserEffect::RunCommand`), `browse.map`, reserved
+  `browse.experience_map` and `experience.reset` (confirmation); six `report.*` toggles;
+  `exp_*`/`map_*`/`exp_layer_*`/`repr_weights_*` counters; en/ru catalogs.
+- Schema 12 `[experimental]` adds `experience`, `experience_heuristics`, `experience_model`,
+  `experience_map`, `learned_weights` and activates `map_surface`; all five default `false`,
+  Base privacy, restart-scoped and forced off in safe mode; effective rules and config-check
+  warnings for missing parents/unverified pack; comment-preserving stamp-only 11→12 migration
+  with fixture.
+- Own weights pack `gorca.weights.v1` (`GWGT` format 1): sorted-header JSON, 64-byte aligned f32
+  tensors, trailing SHA-256, hard 64 MiB / own 16 MiB caps, licence/provenance validation;
+  deterministic Python training/evaluation pipeline `tools/research/weights/train_weights.py`
+  with `eval_report.json`; `learned.v1` projection/fusion/enrichment/ranking operators with a
+  500M MAC / 50 ms budget and closed-form fallback; `similarity.v3` (text 42598, struct/layout
+  58982, code 62258, fusion 45875, `kmax = 16`); daemon startup pack loading behind
+  `representation && semantic_graph && learned_weights` with closed-form fallback;
+  `gorca weights verify --weights-pack=PATH [--json]` metadata-only CLI; repository synthetic
+  fixture/provenance pack `crates/gorca-testkit/fixtures/gorca_weights_v1.gwgt` (944,864 bytes,
+  SHA-256 `d3ef28f4…af64a`, `learned.v1`, GPL-3.0-or-later, 19 tensors, byte-identical repro).
+- Docs: `docs/user-guide/adaptive-layers.md`, `docs/plan/checklists/adaptive-layers.md`,
+  `docs/design/cpu-kernels.md`, `docs/adr/0038-compute-layer-completion.md` and
+  `docs/adr/0039-layered-contracts-adaptive-experience-and-map.md` (Accepted r1 with §7/§15
+  as-built), `docs/config-reference.md` schema 12 defaults, README/status/phase-3/decisions.
+
+Changed
+
+- Performance (final gate run `gates-20261223T184002Z-TAZPkX`, release, powersave, 16 CPUs,
+  loadavg 4.798/5.489/6.095): caller bench host vs `GORCA_CPU_DISABLE=all`: fused scan 10k p99
+  0.670 vs 1.261 ms, 100k 9.375 vs 12.762 ms, semantic alternative 10k 0.700 vs 1.269 ms, warm
+  Related rank 10k 4.709 vs 5.053 ms; direct CB-6 gate host fused 10k 1.078 ms / 100k 10.353 ms
+  pass, portable 10k 2.484 ms pass, **portable 100k 21.062 ms > 20 ms limit** (mean 14.656,
+  p50 12.725 ms; isolated rerun 13.49 ms pass; disclosed; earlier run retained); runtime warm
+  content query 10k host 12.508 vs portable 17.205 ms; cold build 10k p95 host 431.3 vs portable
+  426.8 ms. D=512 SOM: build 2k p95 58.75 ms / 10k 363.13 ms, update 8.20/43.64 ms, `trust@10`
+  0.9700, predict p99 0.109 µs, checkpoint 168 B `0600`/`0700`, canary 0. key→speech A/B
+  (0.6 v1-background test): baseline 0.135 / loaded 0.121 ms p99, Δp99 0.014 ms.
+- CI: `cpu-matrix` job over `""`, `all`, `avx2`, `avx2,fma`, `avx2,fma,sse4.1`, workspace tests
+  under `GORCA_CPU_DISABLE=all`, and manual SDE/qemu jobs.
+- Docs typo fix: the 0.7.0 CHANGELOG evidence link now points to
+  `docs/reports/2026-12-23-reviewer-block070.md` (`review-block070.md` was a typo).
+
+Evidence and known limitations in 0.8.0
+
+- Evidence: `docs/reports/2026-12-23-architect-block080-plan.md`,
+  `docs/reports/2026-12-23-asm-simd-engineer-block08b.md`, `-block08b2.md`,
+  `docs/reports/2026-12-23-reviewer-block080.md` and
+  `docs/reports/2026-12-23-test-engineer-block080-results/` (all ten run directories retained,
+  including earlier failing/loaded runs). Final run `gates-20261223T184002Z-TAZPkX` (release,
+  powersave, 16 CPUs, loadavg 4.798/5.489/6.095, 0 FAIL steps) is **PARTIAL**: PASS
+  LC-G1/G2/G3/G10, CD-T1/T2/T8, SCHEMA-12, N2, X5-X6-X10, COUNTERS-HEALTH; PARTIAL LC-G4
+  (key→speech Δ0.014 ms; full suggestion-query and checkpoint reader-stall unmeasured), LC-G5
+  (no offline replay), LC-G6 (no 2026-10-12 SOM baseline), LC-G7, LC-G8 (SIGSTOP/SIGKILL/
+  disk-full not injected), LC-G9 (no single learned semantic-alt explain record), CD-B1/bench
+  (portable CB-6 100k over budget disclosed) and nested CB-7 (allocation profiler and
+  repeated-rebuild soak unmeasured); CD-P open. Reviewer re-check: must-fix M1/M3/M4/M5/M6 fixed;
+  M2/M7 resolved in release staging; R2-1 fixed (weights gate exits 0 with
+  `GATE_W1_PACK_NOT_QUALIFIED`); R2-2 disclosed.
+- **LC-G7 held-out quality gate is NOT met:** `in_sample_met = true`,
+  `held_out_structural_met = true`, `held_out_met = false`, `no_enrich_gate_met = false`,
+  `pack_gate_qualified = false`; held-out degraded MRR@10 delta vs no-enrichment mean −0.01111,
+  95% CI [−0.03196, +0.00974], n = 12. The bundled pack is a synthetic fixture/provenance
+  example only and **must not be shipped or enabled as a production pack**; `learned_weights`
+  stays off by default and production use requires an own corpus and held-out validation with
+  `tools/research/weights/train_weights.py`.
+- Preview stays off by default: all schema-12 experimental flags are `false`; the block shipped
+  as an opt-in preview (no blind-user study/default-on). `experience_model`/`experience_map`
+  register as `Degraded { reason: Unsupported }`, `browse.experience_map` answers unavailable and
+  `Mode::Map`/GRU/`gorca.exp.v2`/plugin hint runtime/grouped Related/checkpoint encryption are
+  deferred to 0.8.1/0.9. Only the global experience scope is implemented; `report.map_partial`
+  and `report.map_cell` have no emitting path; `docs/design/layers.md` is not written.
+- Compute/CD-B1: CD-P open; full PX-7 v3-vs-default measurement open; `axpy`/`matvec-t` below the
+  2× gate at some sizes; `f32-gemm-small` deferred; no AVX-512/AVX10.1 kernels; dedicated
+  `cpu_f32_equiv` target absent; SDE/qemu jobs manual and unverified; NEON not compiled locally.
+  `degtyar_adapter` kind has no adapter validation path or shipped pack.
+- Carried 0.7 residuals: nested CB-7 partial; CB-6 key→speech uses the 0.6 v1-background test;
+  CB-8 full GTK3/GTK4 daemon transcript partial.
 
 ## [0.7.0] - 2026-12-23
 
@@ -69,7 +184,7 @@ Added
   the core command table and installed extension commands (`validate_bind_target`); unknown or
   context-disallowed commands are refused with localized diagnostics before any config edit, and
   the user-guide example now uses `focus`.
-- Evidence: `docs/reports/2026-12-23-{math-researcher-degtyar-070.md, review-block070.md}`,
+- Evidence: `docs/reports/2026-12-23-{math-researcher-degtyar-070.md, reviewer-block070.md}`,
   `docs/reports/2026-12-23-test-engineer-block070-results/` (all run directories retained,
   including earlier failing/loaded runs), final gate run `gates-20261223T100330Z-u3BRYc`
   (release, powersave, 16 CPUs, loadavg 2.407/2.862/3.188, head `e75a05dd`): CB-1..CB-6 and
@@ -1384,6 +1499,7 @@ Phase 2 (daily-driver reader)
   loop on a vanished session bus).
 
 [Unreleased]: https://github.com/Ravino/gorca/commits/main
+[0.8.0]: https://github.com/Ravino/gorca/releases/tag/v0.8.0
 [0.7.0]: https://github.com/Ravino/gorca/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Ravino/gorca/releases/tag/v0.6.0
 [0.5.1]: https://github.com/Ravino/gorca/releases/tag/v0.5.1
