@@ -7,7 +7,7 @@
 use std::fmt::Write as _;
 
 /// Current schema version (ADR-0005 7.3, ADR-0009 section 9).
-pub const SCHEMA: u32 = 10;
+pub const SCHEMA: u32 = 11;
 
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
 pub enum Preset {
@@ -1482,9 +1482,9 @@ impl Default for SourcesSettings {
     }
 }
 
-/// `[experimental]` (ADR-0036 §4.3, schema 10): opt-in preview features. Every key is a Base
-/// privacy restart key read once at startup; safe mode forces the effective values false while
-/// the global file stays editable.
+/// `[experimental]` (ADR-0036 §4.3, ADR-0037 §4.3, schema 11): opt-in preview features. Every key
+/// is a Base privacy restart key read once at startup; safe mode forces the effective values
+/// false while the global file stays editable.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 #[allow(clippy::struct_excessive_bools)]
 pub struct ExperimentalSettings {
@@ -1496,6 +1496,10 @@ pub struct ExperimentalSettings {
     pub summaries: bool,
     /// Reserved map surface feature (ADR-0002 Phase 4); accepted, no effect in 0.6.0.
     pub map_surface: bool,
+    /// Content backend multi-view pipeline and Related v2 (ADR-0037 §4.3).
+    pub semantic_graph: bool,
+    /// Separately scored `Uncovered` semantic alternative; reserved in 0.7b.
+    pub semantic_alternative: bool,
 }
 
 impl ExperimentalSettings {
@@ -1511,7 +1515,26 @@ impl ExperimentalSettings {
         self.representation && self.related && self.summaries
     }
 
-    /// Safe mode: all four effective values forced false; the file is unchanged.
+    /// Effective content backend: `representation && semantic_graph`.
+    #[must_use]
+    pub const fn semantic_graph_effective(&self) -> bool {
+        self.representation && self.semantic_graph
+    }
+
+    /// Effective Related v2: `representation && related && semantic_graph`.
+    #[must_use]
+    pub const fn related_v2_effective(&self) -> bool {
+        self.representation && self.related && self.semantic_graph
+    }
+
+    /// Effective semantic alternative (reserved in 0.7b):
+    /// `representation && semantic_graph && semantic_alternative`.
+    #[must_use]
+    pub const fn semantic_alternative_effective(&self) -> bool {
+        self.representation && self.semantic_graph && self.semantic_alternative
+    }
+
+    /// Safe mode: all six effective values forced false; the file is unchanged.
     #[must_use]
     pub const fn safe_off(&self) -> Self {
         Self {
@@ -1519,6 +1542,8 @@ impl ExperimentalSettings {
             related: false,
             summaries: false,
             map_surface: false,
+            semantic_graph: false,
+            semantic_alternative: false,
         }
     }
 }
@@ -2590,6 +2615,20 @@ pub static SETTINGS: &[SettingDef] = &[
         "false",
         10,
     ),
+    row_restart(
+        "experimental",
+        "semantic_graph",
+        SettingType::Bool,
+        "false",
+        11,
+    ),
+    row_restart(
+        "experimental",
+        "semantic_alternative",
+        SettingType::Bool,
+        "false",
+        11,
+    ),
 ];
 
 /// Section names of the schema, for unknown-section detection.
@@ -2951,7 +2990,7 @@ mod tests {
             ]
         );
         let text = defaults_toml();
-        assert!(text.starts_with("schema = 10\n"));
+        assert!(text.starts_with("schema = 11\n"));
         assert!(text.contains("[speech]\nrate = 50\n"));
     }
 

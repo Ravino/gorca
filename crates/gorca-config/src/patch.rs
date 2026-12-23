@@ -311,6 +311,10 @@ pub fn get_value(s: &Settings, key: KeyId) -> Value {
         ("experimental", "related") => Value::Bool(s.experimental.related),
         ("experimental", "summaries") => Value::Bool(s.experimental.summaries),
         ("experimental", "map_surface") => Value::Bool(s.experimental.map_surface),
+        ("experimental", "semantic_graph") => Value::Bool(s.experimental.semantic_graph),
+        ("experimental", "semantic_alternative") => {
+            Value::Bool(s.experimental.semantic_alternative)
+        }
         // A schema row without an arm is caught by `every_row_round_trips`.
         _ => Value::Bool(false),
     }
@@ -548,6 +552,10 @@ pub fn set_value(s: &mut Settings, key: KeyId, v: &Value) -> bool {
         ("experimental", "related") => put!(s.experimental.related, boolean(v)),
         ("experimental", "summaries") => put!(s.experimental.summaries, boolean(v)),
         ("experimental", "map_surface") => put!(s.experimental.map_surface, boolean(v)),
+        ("experimental", "semantic_graph") => put!(s.experimental.semantic_graph, boolean(v)),
+        ("experimental", "semantic_alternative") => {
+            put!(s.experimental.semantic_alternative, boolean(v))
+        }
         _ => false,
     }
 }

@@ -122,6 +122,35 @@ fn experimental_dependency_warnings(settings: &crate::Settings, diags: &mut Vec<
             },
         ));
     }
+    if exp.semantic_graph && !exp.representation {
+        diags.push(Diag::warning(
+            "experimental.semantic_graph",
+            None,
+            DiagMsg::ExperimentalDependency {
+                key: "semantic_graph",
+                needs: "representation",
+            },
+        ));
+    }
+    if exp.semantic_alternative {
+        let needs = if !exp.semantic_graph {
+            "semantic_graph"
+        } else if !exp.representation {
+            "representation"
+        } else {
+            ""
+        };
+        if !needs.is_empty() {
+            diags.push(Diag::warning(
+                "experimental.semantic_alternative",
+                None,
+                DiagMsg::ExperimentalDependency {
+                    key: "semantic_alternative",
+                    needs,
+                },
+            ));
+        }
+    }
 }
 
 fn clamp_u32(n: usize) -> u32 {
@@ -151,6 +180,7 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
     migrate_7_to_8,
     migrate_8_to_9,
     migrate_9_to_10,
+    migrate_10_to_11,
 ];
 
 /// Schema 1 to 2 (ADR-0013 section 2.8): stamps the new schema; no key was renamed. New keys
@@ -210,6 +240,12 @@ fn migrate_8_to_9(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
 /// false defaults.
 fn migrate_9_to_10(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
     doc["schema"] = toml_edit::value(10i64);
+}
+
+/// Schema 10 to 11 (ADR-0037 §4.3): stamps the new schema; no key was renamed. The new
+/// `[experimental]` keys (`semantic_graph`, `semantic_alternative`) keep their false defaults.
+fn migrate_10_to_11(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
+    doc["schema"] = toml_edit::value(11i64);
 }
 
 /// Run the chain on a saved document: returns the schema it was upgraded from, if it declared
@@ -1176,13 +1212,13 @@ mod tests {
         // SV-1: absent is current.
         assert_eq!(load_text("").schema, SCHEMA);
         // SV-3: newer: known keys honoured, unknown ignored with one diagnostic.
-        let l = load_text("schema = 11\n[speech]\nrate = 61\nfuture = 1\n[future]\nx = 1\n");
+        let l = load_text("schema = 12\n[speech]\nrate = 61\nfuture = 1\n[future]\nx = 1\n");
         assert!(l.newer_schema);
         assert_eq!(l.settings.speech.rate, 61);
         assert_eq!(l.diags.len(), 1, "{:?}", l.diags);
         assert!(matches!(
             l.diags[0].msg,
-            DiagMsg::NewerSchema { found: 11, .. }
+            DiagMsg::NewerSchema { found: 12, .. }
         ));
         // Nonsense schema values are reported and treated as current.
         let l = load_text("schema = 0\n");
@@ -1577,7 +1613,7 @@ multi_press_ms=300\ndouble_tap_guard_ms=20\ninterrupt=\"never\"\nstop_speech_on_
         );
         assert!(!l.settings.braille.flash && d.braille.flash);
         assert!(!l.settings.report.braille && d.report.braille);
-        assert_eq!(SETTINGS.len(), 115);
+        assert_eq!(SETTINGS.len(), 117);
         let l = load_text("[extensions]\ndisabled = [\"demo\"]\n");
         assert_eq!(l.settings.extensions.disabled, ["demo"]);
     }
