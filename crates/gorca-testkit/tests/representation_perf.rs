@@ -298,7 +298,10 @@ fn related_request(
         job,
         key,
         source,
-        kind: ReprRequestKind::RelatedBuild { current: None },
+        kind: ReprRequestKind::RelatedBuild {
+            current: None,
+            budget_bytes: DEFAULT_STORE_BUDGET,
+        },
         deadline,
     }
 }
@@ -933,7 +936,10 @@ async fn r6_reader_occupancy_alerts_stop() {
                     job: u64::from(i) + 1,
                     key,
                     source,
-                    kind: ReprRequestKind::RelatedBuild { current: None },
+                    kind: ReprRequestKind::RelatedBuild {
+                        current: None,
+                        budget_bytes: DEFAULT_STORE_BUDGET,
+                    },
                     deadline: Instant::now() + Duration::from_secs(30),
                 };
                 started.fetch_add(1, Ordering::Relaxed);

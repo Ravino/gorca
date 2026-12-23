@@ -33,6 +33,14 @@
 //! 15. Pure representation layer (ADR-0036 section 5.1): `gorca-represent` may depend only on
 //!     `gorca-model` and `gorca-graph`; no transport, connector, hot-path or external crate.
 //!
+//! 16. Layer contract crate (ADR-0039 section 3.3): `gorca-layer` is neutral and tokio-free and
+//!     may depend only on `gorca-model`, `serde` and `thiserror`; no runtime/transport crate.
+//!
+//! 17. Pure experience heuristics (ADR-0039 section 4): `gorca-exp` is neutral and tokio-free
+//!     and may depend only on `gorca-layer`, `sha2`, `smallvec` and `thiserror`.
+//! 18. Pure SOM map engine (ADR-0039 section 5): `gorca-map` is neutral and tokio-free and may
+//!     depend only on `gorca-vector`, `gorca-cpu`, `smallvec` and `thiserror`.
+//!
 //! Rules 6 and 7 (lints, release profile) are enforced by `Cargo.toml` and clippy.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -76,6 +84,12 @@ const NEUTRAL: &[&str] = &[
     "gorca-features",
     // Content-backend math (ADR-0037): pure deterministic model-free arithmetic.
     "gorca-content",
+    // Layer contracts and experience heuristics (ADR-0039): pure, no runtime.
+    "gorca-layer",
+    "gorca-exp",
+    "gorca-map",
+    // Runtime CPU dispatch (ADR-0027, ADR-0038): detection and kernels only.
+    "gorca-cpu",
 ];
 const MAY_USE_ZBUS: &[&str] = &[
     "gorca-dbus",
@@ -109,14 +123,30 @@ const TOKIO_FREE: &[&str] = &[
     "gorca-features",
     "gorca-content",
     "gorca-braille",
+    "gorca-layer",
+    "gorca-exp",
+    "gorca-map",
+    "gorca-cpu",
 ];
 /// Pure seam crates may depend only on the model (never on a hot-path or runtime crate).
 const MODEL_ONLY: &[&str] = &["gorca-graph"];
 /// Rule 15 (ADR-0036 §5.1): pure representation-layer dependency allowlists.
 const REPRESENT_ALLOWED: &[(&str, &[&str])] = &[
     ("gorca-represent", &["gorca-model", "gorca-graph"]),
-    ("gorca-vector", &["smallvec"]),
-    ("gorca-content", &["gorca-vector", "smallvec"]),
+    ("gorca-vector", &["smallvec", "gorca-cpu"]),
+    (
+        "gorca-content",
+        &[
+            "gorca-vector",
+            "smallvec",
+            "gorca-cpu",
+            "serde_json",
+            "sha2",
+            "thiserror",
+        ],
+    ),
+    // ADR-0038 section 2.3: gorca-cpu stays dependency-light (tracing only).
+    ("gorca-cpu", &["tracing"]),
     (
         "gorca-features",
         &[
@@ -129,6 +159,19 @@ const REPRESENT_ALLOWED: &[(&str, &[&str])] = &[
         ],
     ),
 ];
+/// Rule 16 (ADR-0039 section 3.3): pure layer contract crate dependency allowlist.
+const LAYER_ALLOWED: &[(&str, &[&str])] =
+    &[("gorca-layer", &["gorca-model", "serde", "thiserror"])];
+/// Rule 17 (ADR-0039 section 4): pure experience heuristics dependency allowlist.
+const EXP_ALLOWED: &[(&str, &[&str])] = &[(
+    "gorca-exp",
+    &["gorca-layer", "sha2", "smallvec", "thiserror"],
+)];
+/// Rule 18 (ADR-0039 section 5): pure SOM map engine dependency allowlist.
+const MAP_ALLOWED: &[(&str, &[&str])] = &[(
+    "gorca-map",
+    &["gorca-vector", "gorca-cpu", "smallvec", "thiserror"],
+)];
 /// The only crates that may depend directly on the AT-SPI semantic normaliser (rule 10, H-7).
 const MAY_USE_SEM_ATSPI: &[&str] = &["gorca-connector-atspi", "gorca-doc-source-atspi"];
 /// The only crates that may depend directly on the AccessKit normaliser (rule 14, ADR-0014).
@@ -363,6 +406,45 @@ pub fn check(g: &Graph) -> Vec<Violation> {
                 if !allowed.contains(&d.as_str()) {
                     report(
                         15,
+                        format!("`{name}` may depend only on {allowed:?}, not `{d}`"),
+                    );
+                }
+            }
+        }
+    }
+    // Rule 16 (ADR-0039 §3.3): the layer contract crate stays pure.
+    for (name, allowed) in LAYER_ALLOWED {
+        if let Some(p) = g.pkgs.get(*name) {
+            for d in &p.deps {
+                if !allowed.contains(&d.as_str()) {
+                    report(
+                        16,
+                        format!("`{name}` may depend only on {allowed:?}, not `{d}`"),
+                    );
+                }
+            }
+        }
+    }
+    // Rule 17 (ADR-0039 §4): the pure experience crate stays neutral/tokio-free.
+    for (name, allowed) in EXP_ALLOWED {
+        if let Some(p) = g.pkgs.get(*name) {
+            for d in &p.deps {
+                if !allowed.contains(&d.as_str()) {
+                    report(
+                        17,
+                        format!("`{name}` may depend only on {allowed:?}, not `{d}`"),
+                    );
+                }
+            }
+        }
+    }
+    // Rule 18 (ADR-0039 §5): the pure SOM map crate stays neutral/tokio-free.
+    for (name, allowed) in MAP_ALLOWED {
+        if let Some(p) = g.pkgs.get(*name) {
+            for d in &p.deps {
+                if !allowed.contains(&d.as_str()) {
+                    report(
+                        18,
                         format!("`{name}` may depend only on {allowed:?}, not `{d}`"),
                     );
                 }
@@ -830,6 +912,110 @@ mod tests {
         ]);
         let v = check(&bad);
         assert_eq!(rules(&v), vec![15, 15]);
+    }
+
+    #[test]
+    #[allow(clippy::naive_bytecount)] // rule numbers are u8; `bytecount` is not a dependency
+    fn the_layer_contract_crate_is_neutral_tokio_free_and_allowlisted() {
+        let ok = graph(&[
+            ("gorca-layer", true, &["gorca-model", "serde", "thiserror"]),
+            ("gorca-model", true, &[]),
+            ("serde", false, &[]),
+            ("thiserror", false, &[]),
+        ]);
+        assert_eq!(check(&ok), vec![]);
+        let bad = graph(&[
+            ("gorca-layer", true, &["gorca-core", "serde_json"]),
+            ("gorca-core", true, &["gorca-rt"]),
+            ("gorca-rt", true, &["tokio"]),
+            ("tokio", false, &[]),
+            ("serde_json", false, &[]),
+        ]);
+        let v = check(&bad);
+        let r = rules(&v);
+        assert!(r.contains(&4), "{v:?}");
+        assert_eq!(r.iter().filter(|&&x| x == 16).count(), 2, "{v:?}");
+    }
+
+    #[test]
+    #[allow(clippy::naive_bytecount)] // rule numbers are u8; `bytecount` is not a dependency
+    fn the_experience_heuristics_crate_is_allowlisted_and_tokio_free() {
+        let ok = graph(&[
+            (
+                "gorca-exp",
+                true,
+                &["gorca-layer", "sha2", "smallvec", "thiserror"],
+            ),
+            ("gorca-layer", true, &["gorca-model", "serde", "thiserror"]),
+            ("gorca-model", true, &[]),
+            ("sha2", false, &[]),
+            ("smallvec", false, &[]),
+            ("serde", false, &[]),
+            ("thiserror", false, &[]),
+        ]);
+        assert_eq!(check(&ok), vec![]);
+        let bad = graph(&[
+            ("gorca-exp", true, &["gorca-core", "serde_json"]),
+            ("gorca-core", true, &["gorca-rt"]),
+            ("gorca-rt", true, &["tokio"]),
+            ("tokio", false, &[]),
+            ("serde_json", false, &[]),
+        ]);
+        let v = check(&bad);
+        let r = rules(&v);
+        assert!(r.contains(&4), "{v:?}");
+        assert_eq!(r.iter().filter(|&&x| x == 17).count(), 2, "{v:?}");
+    }
+
+    #[test]
+    #[allow(clippy::naive_bytecount)] // rule numbers are u8; `bytecount` is not a dependency
+    fn the_som_map_crate_is_allowlisted_and_tokio_free() {
+        let ok = graph(&[
+            (
+                "gorca-map",
+                true,
+                &["gorca-vector", "gorca-cpu", "smallvec", "thiserror"],
+            ),
+            ("gorca-vector", true, &["smallvec", "gorca-cpu"]),
+            ("gorca-cpu", true, &["tracing"]),
+            ("smallvec", false, &[]),
+            ("thiserror", false, &[]),
+            ("tracing", false, &[]),
+        ]);
+        assert_eq!(check(&ok), vec![]);
+        let bad = graph(&[
+            ("gorca-map", true, &["gorca-core", "gorca-content"]),
+            ("gorca-core", true, &["gorca-rt"]),
+            ("gorca-rt", true, &["tokio"]),
+            ("gorca-content", true, &["gorca-vector"]),
+            ("tokio", false, &[]),
+        ]);
+        let v = check(&bad);
+        let r = rules(&v);
+        assert!(r.contains(&4), "{v:?}");
+        assert!(r.contains(&18), "{v:?}");
+    }
+
+    #[test]
+    #[allow(clippy::naive_bytecount)] // rule numbers are u8; `bytecount` is not a dependency
+    fn gorca_cpu_stays_dependency_light_and_neutral() {
+        let ok = graph(&[
+            ("gorca-cpu", true, &["tracing"]),
+            ("gorca-vector", true, &["smallvec", "gorca-cpu"]),
+            ("tracing", false, &[]),
+            ("smallvec", false, &[]),
+        ]);
+        assert_eq!(check(&ok), vec![]);
+        let bad = graph(&[
+            ("gorca-cpu", true, &["tokio", "zbus"]),
+            ("tokio", false, &[]),
+            ("zbus", false, &[]),
+        ]);
+        let v = check(&bad);
+        let r = rules(&v);
+        assert!(r.contains(&1), "{v:?}");
+        assert!(r.contains(&4), "{v:?}");
+        assert_eq!(r.iter().filter(|&&x| x == 15).count(), 2, "{v:?}");
     }
 
     #[test]

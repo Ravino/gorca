@@ -41,6 +41,16 @@ on:
     branches: [main]
     tags: ["v*"]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      cpu_sde:
+        description: "Run the manual Intel SDE CPU-emulation job (requires sde64 on the runner)"
+        type: boolean
+        default: false
+      cpu_qemu:
+        description: "Run the manual qemu-aarch64 NEON job (requires cross gcc and qemu-user)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -160,8 +170,110 @@ jobs:
           cargo test --workspace --locked
           git diff --exit-code -- plugins/pins.txt
 
+      - name: Workspace tests with all CPU extensions disabled (CD-T2)
+        env:
+          GORCA_CPU_DISABLE: all
+          LD_LIBRARY_PATH: ${{ runner.temp }}/liblouis-3.33.0/root/usr/lib/x86_64-linux-gnu
+          LOUIS_TABLEPATH: ${{ runner.temp }}/liblouis-3.33.0/root/usr/share/liblouis/tables
+        run: |
+          . tools/release/ci-env.sh
+          cargo test --workspace --locked
+
       - name: Tree hygiene audit
         run: tools/release/pre-publish-audit.sh --quiet --no-history --no-gates
+
+  cpu-matrix:
+    name: CPU kernel matrix (${{ matrix.disable || 'native' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # ADR-0038 section 2.7: portable, then each intermediate tier of the x86_64 hosts.
+        # The tests pin the resolved active() table for each profile, so a job that does not
+        # exercise the tier it names fails.
+        disable: ["", "all", "avx2", "avx2,fma", "avx2,fma,sse4.1"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal
+          rustup default 1.99.1
+      - name: Cache cargo registry and target
+        uses: actions/cache@v4
+        with:
+          path: |
+            .ci-cache/cargo/registry
+            .ci-cache/cargo/git
+            .ci-cache/target
+          key: ${{ runner.os }}-cargo-cpu-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-cpu-
+      - name: Environment check
+        run: . tools/release/ci-env.sh
+      - name: gorca-cpu tests under GORCA_CPU_DISABLE
+        env:
+          GORCA_CPU_DISABLE: ${{ matrix.disable }}
+        run: |
+          . tools/release/ci-env.sh
+          cargo test -p gorca-cpu --locked
+
+  cpu-sde:
+    name: CPU equivalence under Intel SDE (manual)
+    # ADR-0038 Q-C4: only run on a runner that has Intel SDE installed (SDE64, default sde64).
+    # Not part of the default push/PR path; never claim coverage when it did not run.
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.cpu_sde == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal
+          rustup default 1.99.1
+      - name: Run equivalence tests under emulated CPUs (-nhm, -hsw, -skx, -icx)
+        env:
+          SDE64: ${{ vars.SDE64 || 'sde64' }}
+        run: |
+          set -euo pipefail
+          if ! command -v "${SDE64%% *}" >/dev/null 2>&1; then
+            echo "Intel SDE is not installed on this runner (manual job; ADR-0038 Q-C4)." >&2
+            echo "Install Intel SDE and set the repository variable SDE64." >&2
+            exit 1
+          fi
+          . tools/release/ci-env.sh
+          for cpu in nhm hsw skx icx; do
+            echo "--- SDE -$cpu ---"
+            CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="$SDE64 -$cpu --" \
+              cargo test -p gorca-cpu --locked
+          done
+
+  cpu-qemu-aarch64:
+    name: CPU NEON equivalence under qemu-aarch64 (manual)
+    # ADR-0038 Q-C4: cross-compiles gorca-cpu for aarch64 and runs the tests under qemu-user.
+    # Not part of the default push/PR path; never claim coverage when it did not run.
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.cpu_qemu == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cross toolchain and emulator
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+            gcc-aarch64-linux-gnu qemu-user
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal
+          rustup target add --toolchain 1.99.1 aarch64-unknown-linux-gnu
+          rustup default 1.99.1
+      - name: Run gorca-cpu tests under qemu-aarch64
+        env:
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER: qemu-aarch64 -L /usr/aarch64-linux-gnu
+        run: |
+          . tools/release/ci-env.sh
+          cargo test -p gorca-cpu --target aarch64-unknown-linux-gnu --locked
 
   release:
     name: Tagged release bundle

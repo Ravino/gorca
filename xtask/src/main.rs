@@ -2,6 +2,7 @@
 //! Repository automation. `cargo xtask deps` enforces the ADR-0001 section 11 dependency rules
 //! over `cargo metadata`; see [`deps`].
 
+mod archrule;
 mod cutover;
 mod deps;
 mod entryrule;
@@ -20,6 +21,7 @@ fn main() -> ExitCode {
         Some("deps") => {
             let results = [
                 deps::run(),
+                archrule::run(),
                 envrule::run(),
                 entryrule::run(),
                 strings::run(false),

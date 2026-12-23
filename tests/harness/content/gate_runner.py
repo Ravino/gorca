@@ -289,7 +289,7 @@ def scan_source_no_unwrap():
     src = ROOT / "crates/gorca-content/src"
     pat = re.compile(r"\.unwrap\(|\.expect\(")
     for path in sorted(src.glob("*.rs")):
-        if path.name == "tests.rs":
+        if path.name == "tests.rs" or path.name.endswith("_tests.rs"):
             continue
         for i, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
             code = line.split("//", 1)[0]
@@ -1111,19 +1111,19 @@ def main():
     # ------------------------------------------------------------------ exports & CLI
     exports = content_export_checks() if bin_ok else {"pass": False, "reason": "binary missing"}
 
-    # config check CLI warnings (schema 11 dependency rules)
+    # config check CLI warnings (schema 12 dependency rules)
     cfg_cli = {}
     if bin_ok:
         cfgdir = RUN_DIR / "config-cli"
         cfgdir.mkdir(exist_ok=True)
         dep_cfg = cfgdir / "deps.toml"
         dep_cfg.write_text(
-            "schema = 11\n[experimental]\nsemantic_graph = true\nsemantic_alternative = true\n",
+            "schema = 12\n[experimental]\nsemantic_graph = true\nsemantic_alternative = true\n",
             encoding="utf-8",
         )
         alt_cfg = cfgdir / "alt.toml"
         alt_cfg.write_text(
-            "schema = 11\n[experimental]\nrepresentation = true\nrelated = true\n"
+            "schema = 12\n[experimental]\nrepresentation = true\nrelated = true\n"
             "semantic_alternative = true\n",
             encoding="utf-8",
         )
@@ -1697,8 +1697,11 @@ def main():
     }
 
     # ================================================================== CB-8
-    schema11_tests_ok, schema11_test_map = all_tests_pass(config_tests, [
-        "schema10_migrates_to_schema11_stamp_only_preserving_comments_and_unknowns",
+    schema12_tests_ok, schema12_test_map = all_tests_pass(config_tests, [
+        "schema10_migrates_to_schema12_stamp_only_preserving_comments_and_unknowns",
+        "schema11_migrates_to_schema12_stamp_only_preserving_comments_and_unknowns",
+        "schema12_flags_default_off_and_effective_rules_hold",
+        "schema12_warnings_cover_experience_children_map_and_learned_weights",
         "semantic_flags_daemon_notice_at_startup_succeed_and_warn_dependencies",
     ])
     safe_ok, safe_map = all_tests_pass(core_repr_tests, [
@@ -1730,12 +1733,12 @@ def main():
     )
     cb8_ok = (
         cb8_private_ok
-        and schema11_tests_ok and safe_ok and bind_core_ok and bind_daemon_ok
+        and schema12_tests_ok and safe_ok and bind_core_ok and bind_daemon_ok
         and cfg_cli_ok
         and xtask_ok
     )
     gates["CB-8"] = {
-        "title": "Private session/UI en/ru + schema 10->11 + bind validation + xtask",
+        "title": "Private session/UI en/ru + schema 10/11->12 + bind validation + xtask",
         **gate(
             "pass" if cb8_ok else "fail",
             None if cb8_ok else "private-session content UI, schema/safe-mode, config CLI, bind validation, or xtask failed",
@@ -1743,7 +1746,7 @@ def main():
                 "private_session": cb8,
                 "off_flag_transcript": off_transcript,
                 "private_session_log": steps["content_n2"]["log"],
-                "config_schema11_tests": schema11_test_map,
+                "config_schema12_tests": schema12_test_map,
                 "safe_mode_test": safe_map,
                 "config_cli": cfg_cli,
                 "bind_core": bind_core_map,
