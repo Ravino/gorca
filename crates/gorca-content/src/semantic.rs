@@ -11,8 +11,8 @@
 use crate::enrich::{EnrichParams, enrich};
 use crate::error::ContentError;
 use crate::fusion::{
-    FuseParams, PreparedFusedQuery, PreparedMaterializedQuery, effective_tau_q16, fuse,
-    materialized_fused_cos_q16,
+    FuseParams, PreparedFusedQuery, PreparedMaterializedQuery, Q16_STEP, effective_tau_q16,
+    fast_dot_accelerated, fuse, materialized_fused_cos_q16, select_screened, threshold_min_cos,
 };
 use crate::similarity::{SimilarityTable, SpaceId};
 use crate::views::ViewSet;
@@ -158,26 +158,95 @@ pub fn semantic_alternative(
     let prepared = PreparedFusedQuery::new(q_view, fuse_params);
     let query_index_usize = query_index as usize;
     let mut admitted: Vec<(u32, u16, u16)> = Vec::new();
-    for (i, candidate) in views.iter().enumerate() {
-        check_cancel(&mut scanned)?;
-        if i == query_index_usize || !eligible(i) {
-            continue;
+    if let Some(prepared) = &prepared {
+        if fast_dot_accelerated() {
+            // Exact-preserving screening (ADR-0038 NC-3): fast scores reject candidates below
+            // the threshold and select the top `kmax` (or top 1 when `kmax == 0`) plus near-band
+            // candidates; only those are rescored canonically and rechecked against the
+            // threshold.
+            let margin = prepared.screen_margin;
+            let k_sel = usize::from(sim.kmax).max(1);
+            let mut retained: Vec<(usize, f32)> = Vec::new();
+            for (i, candidate) in views.iter().enumerate() {
+                check_cancel(&mut scanned)?;
+                if i == query_index_usize || !eligible(i) {
+                    continue;
+                }
+                let Some(candidate) = candidate.as_ref() else {
+                    continue;
+                };
+                let Some(eff) = thresholds[usize::from(candidate.mask())] else {
+                    continue;
+                };
+                let Some(fast) = prepared.score_fast_f64(candidate) else {
+                    continue;
+                };
+                if fast + margin < threshold_min_cos(eff) {
+                    continue;
+                }
+                #[allow(clippy::cast_possible_truncation)] // selection score is bounded by [-1, 1]
+                retained.push((i, fast as f32));
+            }
+            let selected = select_screened(&retained, k_sel, 2.0 * margin + Q16_STEP);
+            for i in selected {
+                let Some(candidate) = views.get(i).and_then(Option::as_ref) else {
+                    continue;
+                };
+                let Some(eff) = thresholds[usize::from(candidate.mask())] else {
+                    continue;
+                };
+                let Some(score) = prepared.score_q16(candidate) else {
+                    continue;
+                };
+                if score < eff {
+                    continue;
+                }
+                let idx = u32::try_from(i).map_err(|_| ContentError::TooManyNodes)?;
+                admitted.push((idx, score, phi_q16(i)));
+            }
+        } else {
+            // Canonical scan on portable/non-SIMD hosts and `GORCA_CPU_DISABLE=all`.
+            for (i, candidate) in views.iter().enumerate() {
+                check_cancel(&mut scanned)?;
+                if i == query_index_usize || !eligible(i) {
+                    continue;
+                }
+                let Some(candidate) = candidate.as_ref() else {
+                    continue;
+                };
+                let Some(eff) = thresholds[usize::from(candidate.mask())] else {
+                    continue;
+                };
+                let Some(score) = prepared.score_q16(candidate) else {
+                    continue;
+                };
+                if score < eff {
+                    continue;
+                }
+                let idx = u32::try_from(i).map_err(|_| ContentError::TooManyNodes)?;
+                admitted.push((idx, score, phi_q16(i)));
+            }
         }
-        let Some(candidate) = candidate.as_ref() else {
-            continue;
-        };
-        let Some(eff) = thresholds[usize::from(candidate.mask())] else {
-            continue;
-        };
-        let score = prepared
-            .as_ref()
-            .and_then(|p| p.score_q16(candidate))
-            .unwrap_or(0);
-        if score < eff {
-            continue;
+    } else {
+        // Original canonical path when query-side preparation failed closed.
+        for (i, candidate) in views.iter().enumerate() {
+            check_cancel(&mut scanned)?;
+            if i == query_index_usize || !eligible(i) {
+                continue;
+            }
+            let Some(candidate) = candidate.as_ref() else {
+                continue;
+            };
+            let Some(eff) = thresholds[usize::from(candidate.mask())] else {
+                continue;
+            };
+            let score = 0u16;
+            if score < eff {
+                continue;
+            }
+            let idx = u32::try_from(i).map_err(|_| ContentError::TooManyNodes)?;
+            admitted.push((idx, score, phi_q16(i)));
         }
-        let idx = u32::try_from(i).map_err(|_| ContentError::TooManyNodes)?;
-        admitted.push((idx, score, phi_q16(i)));
     }
     if admitted.is_empty() {
         return Ok(None);
@@ -207,31 +276,96 @@ pub fn semantic_alternative(
     let (target_index, best_score): (u32, u16) = if let Some(qa) = q_aug.as_deref() {
         // Enriched query: score every eligible candidate with the augmented fused vector and
         // the original query/candidate mask-scaled threshold. The normalized query and mask
-        // scales are prepared once; each candidate fuses into stack buffers.
+        // scales are prepared once; screening selects the best fast candidate plus near-band
+        // candidates and rescoring them canonically preserves the exact Q16/phi/index winner.
         let prepared_aug = PreparedMaterializedQuery::new(qa, fuse_params);
         let mut best: Option<(u32, u16, u16)> = None;
-        for (i, candidate) in views.iter().enumerate() {
-            check_cancel(&mut scanned)?;
-            if i == query_index_usize || !eligible(i) {
-                continue;
+        if let Some(prepared_aug) = &prepared_aug {
+            if fast_dot_accelerated() {
+                let margin = prepared_aug.screen_margin;
+                let mut retained: Vec<(usize, f32)> = Vec::new();
+                for (i, candidate) in views.iter().enumerate() {
+                    check_cancel(&mut scanned)?;
+                    if i == query_index_usize || !eligible(i) {
+                        continue;
+                    }
+                    let Some(candidate) = candidate.as_ref() else {
+                        continue;
+                    };
+                    let Some(eff) = thresholds[usize::from(candidate.mask())] else {
+                        continue;
+                    };
+                    let Some(fast) = prepared_aug.score_fast_f64(candidate) else {
+                        continue;
+                    };
+                    if fast + margin < threshold_min_cos(eff) {
+                        continue;
+                    }
+                    #[allow(clippy::cast_possible_truncation)] // selection is bounded by [-1, 1]
+                    retained.push((i, fast as f32));
+                }
+                let selected = select_screened(&retained, 1, 2.0 * margin + Q16_STEP);
+                for i in selected {
+                    let Some(candidate) = views.get(i).and_then(Option::as_ref) else {
+                        continue;
+                    };
+                    let Some(eff) = thresholds[usize::from(candidate.mask())] else {
+                        continue;
+                    };
+                    let score = prepared_aug.score_q16(candidate).unwrap_or(0);
+                    if score < eff {
+                        continue;
+                    }
+                    let idx = u32::try_from(i).map_err(|_| ContentError::TooManyNodes)?;
+                    let candidate_best = (idx, score, phi_q16(i));
+                    if best.is_none_or(|cur| better(candidate_best, cur)) {
+                        best = Some(candidate_best);
+                    }
+                }
+            } else {
+                for (i, candidate) in views.iter().enumerate() {
+                    check_cancel(&mut scanned)?;
+                    if i == query_index_usize || !eligible(i) {
+                        continue;
+                    }
+                    let Some(candidate) = candidate.as_ref() else {
+                        continue;
+                    };
+                    let Some(eff) = thresholds[usize::from(candidate.mask())] else {
+                        continue;
+                    };
+                    let score = prepared_aug.score_q16(candidate).unwrap_or(0);
+                    if score < eff {
+                        continue;
+                    }
+                    let idx = u32::try_from(i).map_err(|_| ContentError::TooManyNodes)?;
+                    let candidate_best = (idx, score, phi_q16(i));
+                    if best.is_none_or(|cur| better(candidate_best, cur)) {
+                        best = Some(candidate_best);
+                    }
+                }
             }
-            let Some(candidate) = candidate.as_ref() else {
-                continue;
-            };
-            let Some(eff) = thresholds[usize::from(candidate.mask())] else {
-                continue;
-            };
-            let score = prepared_aug.as_ref().map_or_else(
-                || materialized_fused_cos_q16(qa, candidate, fuse_params).unwrap_or(0),
-                |p| p.score_q16(candidate).unwrap_or(0),
-            );
-            if score < eff {
-                continue;
-            }
-            let idx = u32::try_from(i).map_err(|_| ContentError::TooManyNodes)?;
-            let candidate_best = (idx, score, phi_q16(i));
-            if best.is_none_or(|cur| better(candidate_best, cur)) {
-                best = Some(candidate_best);
+        } else {
+            for (i, candidate) in views.iter().enumerate() {
+                check_cancel(&mut scanned)?;
+                if i == query_index_usize || !eligible(i) {
+                    continue;
+                }
+                let Some(candidate) = candidate.as_ref() else {
+                    continue;
+                };
+                let Some(eff) = thresholds[usize::from(candidate.mask())] else {
+                    continue;
+                };
+                let score = materialized_fused_cos_q16(qa, candidate, fuse_params).unwrap_or(0);
+                if score < eff {
+                    continue;
+                }
+                let idx = u32::try_from(i).map_err(|_| ContentError::TooManyNodes)?;
+                let candidate_best = (idx, score, phi_q16(i));
+                if best.is_none_or(|cur| better(candidate_best, cur)) {
+                    best = Some(candidate_best);
+                }
             }
         }
         let Some(best) = best else {

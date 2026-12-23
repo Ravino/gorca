@@ -7,7 +7,10 @@
 //! The fused vector is `unit_f32([sqrt(w_m) * h_m]_m)` in fixed view order with zero blocks for
 //! absent views, giving `cos(q_i, q_j) = sum_m sqrt(w_i,m w_j,m) cos(h_i,m, h_j,m)`.
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
+
+use gorca_cpu::topk::topk as cpu_topk;
+use gorca_cpu::vector::dot as cpu_dot;
 
 use crate::views::{BLOCK, COMMON_DIM, VIEW_COUNT, View, ViewSet};
 
@@ -15,6 +18,114 @@ use crate::views::{BLOCK, COMMON_DIM, VIEW_COUNT, View, ViewSet};
 pub const FUSION_VERSION: &str = "fusion.v1";
 /// Uniform per-mille priors over the five views.
 pub const DEFAULT_PRIORS_MILLI: [u16; VIEW_COUNT] = [1000; VIEW_COUNT];
+
+/// Extra candidates kept in the fast top-m set beyond `k` (ADR-0038 NC-3 `k + slack`).
+pub(crate) const SCREEN_SLACK: usize = 8;
+/// Width of one Q16 bucket in cosine space; exact screening of Q16 output order must keep
+/// candidates that could tie a bucket and win the index tie-break.
+pub(crate) const Q16_STEP: f64 = 1.0 / 65_535.0;
+
+/// Whether the resolved `f32-dot-fast` kernel is an accelerated (non-portable) choice. Callers
+/// only take the screening fast path when it is, so `GORCA_CPU_DISABLE=all` and non-SIMD hosts
+/// keep the canonical scan with no screening overhead.
+pub(crate) fn fast_dot_accelerated() -> bool {
+    static ACCELERATED: OnceLock<bool> = OnceLock::new();
+    *ACCELERATED.get_or_init(|| {
+        gorca_cpu::active()
+            .choice("f32-dot-fast")
+            .is_some_and(|choice| !choice.is_portable())
+    })
+}
+
+/// Conservative absolute error bound for [`PreparedFusedQuery::score_fast_f64`] against the
+/// canonical score (ADR-0038 NC-3). Derived from the declared `f32-dot-fast` class bound, the
+/// stored-norm lower bound `1 - 1e-3`, canonical component-normalisation rounding, and one
+/// `f32` rounding of the fast score used for selection.
+#[must_use]
+#[allow(clippy::cast_precision_loss)] // view dimensions are bounded by COMMON_DIM
+pub(crate) fn fused_screen_margin() -> f64 {
+    let dim = BLOCK[0].1;
+    gorca_cpu::vector::dot_error_bound(dim) / 0.999
+        + (dim as f64 + 2.0) * f64::from(f32::EPSILON) * 1.001
+        + f64::from(f32::EPSILON)
+}
+
+/// Conservative absolute error bound for
+/// [`PreparedMaterializedQuery::score_fast_f64`] against the canonical materialized score.
+/// The selected fast dot terms are weighted by `sqrt(cw_v) / norm`; their absolute weights
+/// sum to at most `sqrt(VIEW_COUNT)`. Added canonical fusion and `f32` accumulation rounding.
+#[must_use]
+#[allow(clippy::cast_precision_loss)] // view dimensions are bounded by COMMON_DIM
+pub(crate) fn materialized_screen_margin() -> f64 {
+    let dim = BLOCK[0].1;
+    let view_weight = (VIEW_COUNT as f64).sqrt();
+    gorca_cpu::vector::dot_error_bound(dim) * view_weight / 0.999
+        + (COMMON_DIM as f64 + 4.0) * f64::from(f32::EPSILON) * 2.0
+        + f64::from(f32::EPSILON)
+}
+
+/// Smallest cosine that quantises to `eff` under [`q16_from_cosine`]; `NEG_INFINITY` for
+/// `eff == 0` (every canonical cosine passes). Used to reject candidates whose fast score
+/// plus margin cannot reach the threshold.
+#[must_use]
+pub(crate) fn threshold_min_cos(eff: u16) -> f64 {
+    if eff == 0 {
+        f64::NEG_INFINITY
+    } else {
+        (f64::from(eff) - 0.5) / 65_535.0
+    }
+}
+
+/// NC-3 selection over retained `(candidate_index, fast_q16_domain_score)` pairs: keep the top
+/// `k + slack` fast scores plus every candidate within `band` of the k-th fast score. Returns
+/// the unique candidate indices to rescore canonically, in ascending order. `band` is
+/// `2 * err_bound + Q16_STEP` for Q16 outputs.
+pub(crate) fn select_screened(retained: &[(usize, f32)], k: usize, band: f64) -> Vec<usize> {
+    if retained.is_empty() || k == 0 {
+        return Vec::new();
+    }
+    let m = k.saturating_add(SCREEN_SLACK).min(retained.len());
+    if m == retained.len() {
+        return retained.iter().map(|&(pos, _)| pos).collect();
+    }
+    let scores: Vec<f32> = retained.iter().map(|&(_, score)| score).collect();
+    let mut top = vec![(u32::MAX, f32::NAN); m];
+    let got = cpu_topk(&scores, m, &mut top);
+    let mut chosen = vec![false; retained.len()];
+    let mut out: Vec<usize> = Vec::with_capacity(m);
+    for &(pos, _) in &top[..got] {
+        let Ok(pos) = usize::try_from(pos) else {
+            continue;
+        };
+        if pos < retained.len() && !chosen[pos] {
+            chosen[pos] = true;
+            out.push(pos);
+        }
+    }
+    let kth = if got >= k {
+        top.get(k - 1)
+            .map_or(f64::NEG_INFINITY, |&(_, score)| f64::from(score))
+    } else {
+        f64::NEG_INFINITY
+    };
+    // Near zero, Q16 clamps every non-positive cosine to bucket 0 and the tie-break (index or
+    // phi) can admit any candidate regardless of the score difference; rescore everything in
+    // that band. Above it, a strict `> Q16_STEP` score gap proves a strictly higher bucket.
+    if kth <= band {
+        return retained.iter().map(|&(candidate, _)| candidate).collect();
+    }
+    let cutoff = kth - band;
+    for (pos, &(_, score)) in retained.iter().enumerate() {
+        if !chosen[pos] && f64::from(score) >= cutoff {
+            chosen[pos] = true;
+            out.push(pos);
+        }
+    }
+    out.sort_unstable();
+    out.into_iter()
+        .filter_map(|pos| retained.get(pos).map(|&(candidate, _)| candidate))
+        .collect()
+}
 
 /// Fusion parameters. `prior_milli` entries are `1..=1000` for present views; zero is allowed
 /// only for a view absent from every node sharing the parameter set.
@@ -294,6 +405,8 @@ pub(crate) struct PreparedFusedQuery {
     q_unit: [f32; COMMON_DIM],
     valid_masks: [bool; 32],
     scales: [[f64; VIEW_COUNT]; 32],
+    /// Base screening error bound (ADR-0038 NC-3); see [`fused_screen_margin`].
+    pub(crate) screen_margin: f64,
 }
 
 impl PreparedFusedQuery {
@@ -326,6 +439,7 @@ impl PreparedFusedQuery {
             q_unit,
             valid_masks,
             scales,
+            screen_margin: fused_screen_margin(),
         })
     }
 
@@ -468,6 +582,38 @@ impl PreparedFusedQuery {
         Some(sum)
     }
 
+    /// Fast screening score in fused-cosine space (bounded `f32-dot-fast` per view divided by
+    /// the stored norm). Within [`Self::screen_margin`] of [`Self::score_f64`] on unit-domain
+    /// vectors; callers must rescore retained candidates canonically before any output
+    /// (ADR-0038 NC-1/NC-3).
+    pub(crate) fn score_fast_f64(&self, b: &ViewSet) -> Option<f64> {
+        let mask = b.mask();
+        let slot = usize::from(mask);
+        if slot == 0 || !self.valid_masks[slot] || self.mask & mask == 0 {
+            return None;
+        }
+        let shared = self.mask & mask;
+        let mut sum = 0.0f64;
+        for view in View::ALL {
+            if shared & view.bit() == 0 {
+                continue;
+            }
+            let (vb, nb) = b.slot(view)?;
+            if nb == 0.0 || !nb.is_finite() {
+                continue;
+            }
+            let (off, dim) = BLOCK[view.index()];
+            let n = dim.min(vb.len());
+            if n == 0 {
+                continue;
+            }
+            let q = self.q_unit.get(off..off + n)?;
+            let fast_dot = cpu_dot(q, &vb[..n]);
+            sum += self.scales[slot][view.index()] * (f64::from(fast_dot) / nb);
+        }
+        Some(sum)
+    }
+
     /// Convenience scalar quantised score.
     pub(crate) fn score_q16(&self, b: &ViewSet) -> Option<u16> {
         self.score_f64(b).map(q16_from_cosine)
@@ -520,6 +666,8 @@ pub(crate) struct PreparedMaterializedQuery {
     q_len: usize,
     valid_masks: [bool; 32],
     scales: [[f64; VIEW_COUNT]; 32],
+    /// Base screening error bound (ADR-0038 NC-3); see [`materialized_screen_margin`].
+    pub(crate) screen_margin: f64,
 }
 
 impl PreparedMaterializedQuery {
@@ -548,7 +696,57 @@ impl PreparedMaterializedQuery {
             q_len: q_aug.len(),
             valid_masks,
             scales,
+            screen_margin: materialized_screen_margin(),
         })
+    }
+
+    /// Fast screening score in cosine space for the materialized fused query: the candidate's
+    /// weighted view norms give its fusion norm, and each overlapping view contributes a
+    /// bounded `f32-dot-fast` term. Within [`Self::screen_margin`] of [`Self::score_q16`] before
+    /// Q16 quantisation on unit-domain vectors; retained candidates are rescored canonically.
+    pub(crate) fn score_fast_f64(&self, candidate: &ViewSet) -> Option<f64> {
+        let mask = candidate.mask();
+        let slot = usize::from(mask);
+        if slot == 0 || !self.valid_masks[slot] {
+            return None;
+        }
+        let scales = &self.scales[slot];
+        let mut norm_sq = 0.0f64;
+        for view in View::ALL {
+            if mask & view.bit() == 0 {
+                continue;
+            }
+            let scale = scales[view.index()];
+            if !scale.is_finite() {
+                return None;
+            }
+            let (slice, nb) = candidate.slot(view)?;
+            let (_, dim) = BLOCK[view.index()];
+            if slice.len() != dim {
+                return None;
+            }
+            norm_sq += scale * scale * nb * nb;
+        }
+        let norm = norm_sq.sqrt();
+        if norm == 0.0 || !norm.is_finite() {
+            return None;
+        }
+        let mut sum = 0.0f64;
+        for view in View::ALL {
+            if mask & view.bit() == 0 {
+                continue;
+            }
+            let (slice, _) = candidate.slot(view)?;
+            let (off, dim) = BLOCK[view.index()];
+            let upto = dim.min(slice.len()).min(self.q_len.saturating_sub(off));
+            if upto == 0 {
+                continue;
+            }
+            let q = self.q_unit.get(off..off + upto)?;
+            let fast_dot = cpu_dot(q, &slice[..upto]);
+            sum += (scales[view.index()] / norm) * f64::from(fast_dot);
+        }
+        Some(sum)
     }
 
     /// Materialized fused cosine against `candidate`, or `None` on invalid mask/weights.

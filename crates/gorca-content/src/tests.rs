@@ -2338,3 +2338,485 @@ fn prepared_fused_scans_match_dense_reference_bit_for_bit() {
         }
     }
 }
+
+fn screen_rng(state: &mut u64) -> f32 {
+    *state ^= *state << 13;
+    *state ^= *state >> 7;
+    *state ^= *state << 17;
+    let v = ((*state >> 11) as f32) / ((1u64 << 53) as f32);
+    v * 2.0 - 1.0
+}
+
+fn dense_screen_view(mask: u8, seed: u64) -> Option<ViewSet> {
+    let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15).wrapping_add(1);
+    let mut vectors: [Option<Arc<[f32]>>; VIEW_COUNT] = Default::default();
+    let mut actual = 0u8;
+    for view in [View::Text, View::Struct, View::Layout, View::Code] {
+        if mask & view.bit() == 0 {
+            continue;
+        }
+        let dim = view.dim();
+        let scale = 0.5 + ((seed % 7) as f32) * 0.25;
+        let mut raw: Vec<f32> = (0..dim).map(|_| screen_rng(&mut state) * scale).collect();
+        if raw.iter().all(|&x| x == 0.0) {
+            raw[0] = 3.0;
+        }
+        vectors[view.index()] = Some(raw.into());
+        actual |= view.bit();
+    }
+    (actual != 0).then(|| ViewSet::new(actual, vectors).expect("dense viewset"))
+}
+
+fn near_screen_view(query: &ViewSet, mask: u8, seed: u64, amp: f32) -> Option<ViewSet> {
+    let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15).wrapping_add(1);
+    let mut vectors: [Option<Arc<[f32]>>; VIEW_COUNT] = Default::default();
+    let mut actual = 0u8;
+    for view in [View::Text, View::Struct, View::Layout, View::Code] {
+        if mask & view.bit() == 0 {
+            continue;
+        }
+        let base = query.get(view)?;
+        let mut raw: Vec<f32> = base
+            .iter()
+            .map(|&x| x + amp * screen_rng(&mut state))
+            .collect();
+        if raw.iter().all(|&x| x == 0.0) {
+            raw[0] = 1.0;
+        }
+        vectors[view.index()] = Some(raw.into());
+        actual |= view.bit();
+    }
+    (actual != 0).then(|| ViewSet::new(actual, vectors).expect("near viewset"))
+}
+
+#[test]
+fn screening_fast_scores_stay_within_declared_margins() {
+    use crate::fusion::{PreparedFusedQuery, PreparedMaterializedQuery};
+    let p = FuseParams::v1();
+    let masks = [
+        0x01u8, 0x02, 0x04, 0x08, 0x03, 0x05, 0x06, 0x07, 0x0b, 0x0d, 0x0e, 0x0f,
+    ];
+    let mut dense = Vec::new();
+    for (i, &mask) in masks.iter().enumerate() {
+        dense.push(dense_screen_view(mask, 300 + i as u64).expect("mask"));
+    }
+    for (qi, &qm) in masks.iter().enumerate() {
+        let q = dense_screen_view(qm, 100 + qi as u64).expect("query");
+        let prepared = PreparedFusedQuery::new(&q, &p).expect("prepared");
+        for (bi, &bm) in masks.iter().enumerate() {
+            let b = &dense[bi];
+            match (prepared.score_f64(b), prepared.score_fast_f64(b)) {
+                (Some(canonical), Some(fast)) => {
+                    assert!(
+                        (fast - canonical).abs() <= prepared.screen_margin,
+                        "fused q={qm:#x} b={bm:#x} fast={fast} canonical={canonical} margin={}",
+                        prepared.screen_margin
+                    );
+                }
+                (None, None) => {}
+                (canonical, fast) => {
+                    panic!("fused option mismatch q={qm:#x} b={bm:#x}: {canonical:?} vs {fast:?}");
+                }
+            }
+        }
+    }
+    // Materialized fused cosine: compare the fast cosine (before Q16 quantisation) with the
+    // canonical pre-quantisation cosine and with the Q16 bucket relation.
+    let mut qa: Vec<f32> = (0..COMMON_DIM)
+        .map(|i| screen_rng(&mut (0x1234_5678u64 + i as u64 * 977)))
+        .collect();
+    qa[7] += 0.125;
+    for q_len in [COMMON_DIM, 300] {
+        let prepared = PreparedMaterializedQuery::new(&qa[..q_len], &p).expect("prepared aug");
+        for (bi, &bm) in masks.iter().enumerate() {
+            let b = &dense[bi];
+            let fused_b = fuse(b, &p).expect("fuse");
+            let canonical_pre = f64::from(gorca_vector::cosine(&qa[..q_len], &fused_b));
+            match (prepared.score_fast_f64(b), prepared.score_q16(b)) {
+                (Some(fast), Some(q16)) => {
+                    assert!(
+                        (fast - canonical_pre).abs() <= prepared.screen_margin,
+                        "materialized len={q_len} b={bm:#x} fast={fast} canonical={canonical_pre} margin={}",
+                        prepared.screen_margin
+                    );
+                    let half_bucket = 0.5 / 65_535.0;
+                    if q16 == 0 {
+                        assert!(fast <= prepared.screen_margin + half_bucket + 1e-12);
+                    } else if q16 == 65_535 {
+                        assert!(fast >= 65_534.5 / 65_535.0 - prepared.screen_margin - 1e-12);
+                    } else {
+                        let c = f64::from(q16) / 65_535.0;
+                        assert!(
+                            (fast - c).abs() <= prepared.screen_margin + half_bucket + 1e-12,
+                            "materialized bucket len={q_len} b={bm:#x} fast={fast} q16={q16}"
+                        );
+                    }
+                }
+                (None, None) => {}
+                (fast, q16) => {
+                    panic!("materialized option mismatch b={bm:#x}: {fast:?} vs {q16:?}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn knn_fused_screening_matches_canonical_scan_bit_for_bit() {
+    use crate::fusion::{PreparedFusedQuery, effective_tau_q16};
+    let p = FuseParams::v1();
+    let query = dense_screen_view(0x0f, 123).expect("query");
+    let masks = [0x0f, 0x07, 0x03, 0x0b, 0x06, 0x01];
+    let mut candidates: Vec<Option<ViewSet>> = Vec::new();
+    for i in 0..240u64 {
+        if i % 37 == 13 {
+            candidates.push(None);
+            continue;
+        }
+        let mask = masks[(i as usize) % masks.len()];
+        let candidate = if i % 5 == 0 && mask == 0x0f {
+            Some(query.clone())
+        } else if i % 4 == 0 {
+            // Unrelated vector exercises scores near zero and the Q16 zero-clamp band.
+            dense_screen_view(mask, 800 + i)
+        } else {
+            near_screen_view(&query, mask, 555 + i, 0.05 + ((i % 9) as f32) * 0.08)
+        };
+        candidates.push(candidate);
+    }
+    let filters: [&dyn Fn(usize) -> bool; 3] =
+        [&|_| true, &|i| i.is_multiple_of(2), &|i| i % 7 != 3];
+    let reference = |k: usize, tau: u16, filter: &dyn Fn(usize) -> bool| -> Vec<(u32, u16)> {
+        let thresholds: [Option<u16>; 32] = std::array::from_fn(|m| {
+            u8::try_from(m)
+                .ok()
+                .and_then(|mask| effective_tau_q16(tau, query.mask(), mask, &p))
+        });
+        let prepared = PreparedFusedQuery::new(&query, &p).expect("prepared");
+        let mut scored: Vec<(u32, u16)> = Vec::new();
+        for (i, candidate) in candidates.iter().enumerate() {
+            let Some(c) = candidate.as_ref() else {
+                continue;
+            };
+            if !filter(i) {
+                continue;
+            }
+            let Some(eff) = thresholds[usize::from(c.mask())] else {
+                continue;
+            };
+            let Some(score) = prepared.score_q16(c) else {
+                continue;
+            };
+            if score < eff {
+                continue;
+            }
+            scored.push((u32::try_from(i).expect("index"), score));
+        }
+        scored.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        scored.truncate(k);
+        scored
+    };
+    for tau in [0u16, 30_000, 58_982, 65_535] {
+        for k in [1usize, 5, 16, 50, 240] {
+            for filter in filters {
+                let want = reference(k, tau, filter);
+                let got = knn_fused(&query, &candidates, k, tau, &p, filter, &|| false)
+                    .expect("knn fused");
+                assert_eq!(got.as_slice(), want.as_slice(), "tau={tau} k={k}");
+            }
+        }
+    }
+    assert_eq!(
+        knn_fused(&query, &candidates, 16, 58_982, &p, &|_| true, &|| true).unwrap_err(),
+        ContentError::Cancelled
+    );
+}
+
+#[allow(clippy::many_single_char_names, clippy::too_many_arguments)]
+fn semantic_reference(
+    query_index: u32,
+    views: &[Option<ViewSet>],
+    eligible: &dyn Fn(usize) -> bool,
+    phi: &dyn Fn(usize) -> u16,
+    params: &SemanticAltParams,
+    table: &SimilarityTable,
+    fuse_params: &FuseParams,
+    enrich_params: &EnrichParams,
+) -> Option<SemanticAlt> {
+    use crate::enrich::enrich;
+    use crate::fusion::{
+        PreparedFusedQuery, PreparedMaterializedQuery, effective_tau_q16, fuse,
+        materialized_fused_cos_q16,
+    };
+    use crate::similarity::SpaceId;
+    let sim = table.params(SpaceId::Fusion)?;
+    let query_index_usize = usize::try_from(query_index).ok()?;
+    let q_view = views.get(query_index_usize)?.as_ref()?;
+    let thresholds: [Option<u16>; 32] = std::array::from_fn(|m| {
+        u8::try_from(m)
+            .ok()
+            .and_then(|mask| effective_tau_q16(params.tau_q16, q_view.mask(), mask, fuse_params))
+    });
+    let prepared = PreparedFusedQuery::new(q_view, fuse_params);
+    let mut admitted: Vec<(u32, u16, u16)> = Vec::new();
+    for (i, candidate) in views.iter().enumerate() {
+        if i == query_index_usize || !eligible(i) {
+            continue;
+        }
+        let Some(candidate) = candidate.as_ref() else {
+            continue;
+        };
+        let Some(eff) = thresholds[usize::from(candidate.mask())] else {
+            continue;
+        };
+        let score = prepared
+            .as_ref()
+            .and_then(|p| p.score_q16(candidate))
+            .unwrap_or(0);
+        if score < eff {
+            continue;
+        }
+        admitted.push((u32::try_from(i).expect("index"), score, phi(i)));
+    }
+    if admitted.is_empty() {
+        return None;
+    }
+    let mut inferred_mask = 0u8;
+    let mut q_aug: Option<Arc<[f32]>> = None;
+    admitted.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let kmax = usize::from(sim.kmax);
+    if let Some(fused_q) = fuse(q_view, fuse_params) {
+        let mut refs: Vec<(u32, &ViewSet, u16)> = Vec::with_capacity(kmax.min(admitted.len()));
+        for &(idx, score, _) in admitted.iter().take(kmax) {
+            if let Some(Some(candidate)) = views.get(idx as usize) {
+                refs.push((idx, candidate, score));
+            }
+        }
+        if !refs.is_empty() {
+            let enriched =
+                enrich(Some(query_index), q_view, &fused_q, &refs, enrich_params).expect("enrich");
+            inferred_mask = enriched.inferred_mask();
+            if inferred_mask != 0 {
+                q_aug = Some(enriched.vector_arc());
+            }
+        }
+    }
+    let better = |candidate: (u32, u16, u16), current: (u32, u16, u16)| {
+        candidate.1 > current.1
+            || (candidate.1 == current.1
+                && (candidate.2 > current.2
+                    || (candidate.2 == current.2 && candidate.0 < current.0)))
+    };
+    let (target_index, best_score) = if let Some(qa) = q_aug.as_deref() {
+        let prepared_aug = PreparedMaterializedQuery::new(qa, fuse_params);
+        let mut best: Option<(u32, u16, u16)> = None;
+        for (i, candidate) in views.iter().enumerate() {
+            if i == query_index_usize || !eligible(i) {
+                continue;
+            }
+            let Some(candidate) = candidate.as_ref() else {
+                continue;
+            };
+            let Some(eff) = thresholds[usize::from(candidate.mask())] else {
+                continue;
+            };
+            let score = prepared_aug.as_ref().map_or_else(
+                || materialized_fused_cos_q16(qa, candidate, fuse_params).unwrap_or(0),
+                |p| p.score_q16(candidate).unwrap_or(0),
+            );
+            if score < eff {
+                continue;
+            }
+            let idx = u32::try_from(i).expect("index");
+            let candidate_best = (idx, score, phi(i));
+            if best.is_none_or(|cur| better(candidate_best, cur)) {
+                best = Some(candidate_best);
+            }
+        }
+        let best = best?;
+        (best.0, best.1)
+    } else {
+        let mut best = admitted[0];
+        for &candidate in &admitted[1..] {
+            if better(candidate, best) {
+                best = candidate;
+            }
+        }
+        (best.0, best.1)
+    };
+    Some(SemanticAlt {
+        target: target_index,
+        kind: SemanticAltKind::ContentSimilar,
+        hops: 1,
+        score_q16: best_score,
+        inferred_mask,
+    })
+}
+
+#[test]
+fn semantic_alternative_screening_matches_canonical_reference() {
+    let p = FuseParams::v1();
+    let enrich = EnrichParams::v1();
+    let query = dense_screen_view(0x0f, 77).expect("query");
+    let mut views = vec![Some(query.clone())];
+    for i in 1..180u64 {
+        if i % 41 == 0 {
+            views.push(None);
+            continue;
+        }
+        let mask = [0x0f, 0x07, 0x0f, 0x06][(i as usize) % 4];
+        let candidate = if i % 6 == 0 {
+            Some(query.clone())
+        } else if i % 5 == 0 {
+            dense_screen_view(mask, 1200 + i)
+        } else {
+            near_screen_view(&query, mask, 1000 + i, 0.08 + ((i % 7) as f32) * 0.07)
+        };
+        views.push(candidate);
+    }
+    let eligible = |i: usize| i != 0 && i % 7 != 3;
+    let phi = |i: usize| u16::try_from((i * 997) % 300).unwrap_or(0);
+    let zero_beta = EnrichParams {
+        beta_milli: [0; VIEW_COUNT],
+        ..enrich
+    };
+    for enrich_params in [&enrich, &zero_beta] {
+        for params in [
+            SemanticAltParams::v1(),
+            SemanticAltParams {
+                tau_q16: 30_000,
+                ..SemanticAltParams::v1()
+            },
+            SemanticAltParams {
+                tau_q16: 0,
+                ..SemanticAltParams::v1()
+            },
+        ] {
+            let got = semantic_alternative(
+                0,
+                &views,
+                &eligible,
+                &phi,
+                &params,
+                &SIMILARITY_V2,
+                &p,
+                enrich_params,
+                &|| false,
+            )
+            .expect("semantic");
+            let want = semantic_reference(
+                0,
+                &views,
+                &eligible,
+                &phi,
+                &params,
+                &SIMILARITY_V2,
+                &p,
+                enrich_params,
+            );
+            assert_eq!(got, want, "tau={}", params.tau_q16);
+        }
+    }
+    assert_eq!(
+        semantic_alternative(
+            0,
+            &views,
+            &eligible,
+            &phi,
+            &SemanticAltParams::v1(),
+            &SIMILARITY_V2,
+            &p,
+            &enrich,
+            &|| true,
+        )
+        .unwrap_err(),
+        ContentError::Cancelled
+    );
+}
+
+#[test]
+#[ignore = "CD-T8 10^5 fused-scan screening fuzz (run with --release --ignored)"]
+fn fused_scan_screening_fuzz_100k_cases_match_canonical() {
+    use crate::fusion::{PreparedFusedQuery, effective_tau_q16};
+    let p = FuseParams::v1();
+    let queries: Vec<ViewSet> = (0..4)
+        .map(|qi| dense_screen_view(0x0f, 4000 + qi).expect("query"))
+        .collect();
+    let masks = [0x0f, 0x07, 0x03, 0x0b, 0x06, 0x01];
+    let mut pools: Vec<Vec<Option<ViewSet>>> = Vec::new();
+    for (qi, q) in queries.iter().enumerate() {
+        let mut pool: Vec<Option<ViewSet>> = Vec::new();
+        for i in 0..24u64 {
+            if i % 13 == 11 {
+                pool.push(None);
+                continue;
+            }
+            let mask = masks[(i as usize) % masks.len()];
+            let candidate = if i < 12 {
+                near_screen_view(
+                    q,
+                    mask,
+                    9000 + qi as u64 * 100 + i,
+                    0.01 + (i as f32) * 0.01,
+                )
+            } else if i % 3 == 0 {
+                Some(q.clone())
+            } else {
+                dense_screen_view(mask, 9500 + qi as u64 * 100 + i)
+            };
+            pool.push(candidate);
+        }
+        pools.push(pool);
+    }
+    let prepared_queries: Vec<PreparedFusedQuery> = queries
+        .iter()
+        .map(|q| PreparedFusedQuery::new(q, &p).expect("prepared"))
+        .collect();
+    let mut state = 0x1122_3344_5566_7788u64;
+    for case in 0..100_000u64 {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        let qi = usize::try_from(case % 4).unwrap();
+        let q = &queries[qi];
+        let pool = &pools[qi];
+        let tau = match case % 7 {
+            0 => 0,
+            1 => 65_535,
+            2 => 58_982,
+            _ => u16::try_from(state & 0xffff).unwrap_or(0),
+        };
+        let k = 1 + usize::try_from((state >> 16) % 12).unwrap();
+        let bits = (state >> 24).wrapping_mul(0x9e37_79b9) | 1;
+        let filter = |i: usize| (bits >> (i % 32)) & 1 == 1;
+        let thresholds: [Option<u16>; 32] = std::array::from_fn(|m| {
+            u8::try_from(m)
+                .ok()
+                .and_then(|mask| effective_tau_q16(tau, q.mask(), mask, &p))
+        });
+        let prepared = &prepared_queries[qi];
+        let mut scored: Vec<(u32, u16)> = Vec::new();
+        for (i, candidate) in pool.iter().enumerate() {
+            let Some(c) = candidate.as_ref() else {
+                continue;
+            };
+            if !filter(i) {
+                continue;
+            }
+            let Some(eff) = thresholds[usize::from(c.mask())] else {
+                continue;
+            };
+            let Some(score) = prepared.score_q16(c) else {
+                continue;
+            };
+            if score < eff {
+                continue;
+            }
+            scored.push((u32::try_from(i).unwrap(), score));
+        }
+        scored.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        scored.truncate(k);
+        let got = knn_fused(q, pool, k, tau, &p, &filter, &|| false).expect("knn fused");
+        assert_eq!(got.as_slice(), scored.as_slice(), "fused fuzz case {case}");
+    }
+}

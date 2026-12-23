@@ -15,13 +15,16 @@ use smallvec::SmallVec;
 
 use crate::error::ContentError;
 use crate::fusion::{
-    FuseParams, PreparedFusedQuery, cos_q16 as noalloc_cos_q16, effective_tau_q16, fused_cos_q16,
-    q16_from_cosine, weights,
+    FuseParams, PreparedFusedQuery, Q16_STEP, cos_q16 as noalloc_cos_q16, effective_tau_q16,
+    fast_dot_accelerated, fused_cos_q16, q16_from_cosine, select_screened, threshold_min_cos,
+    weights,
 };
 use crate::views::{View, ViewSet};
 
 /// Version of the calibrated similarity table and graph rules.
 pub const SIMILARITY_VERSION: &str = "similarity.v2";
+/// Version of the learned-weight calibrated similarity table (ADR-0039 §6.1).
+pub const SIMILARITY_V3_VERSION: &str = "similarity.v3";
 /// Bounded degree cap accepted by the graph builder and kNN.
 pub const MAX_KMAX: u16 = 1024;
 /// Bounded node cap for the offline/fixture full all-pairs graph (the snapshot limit).
@@ -161,6 +164,49 @@ pub const SIMILARITY_V2: SimilarityTable = SimilarityTable {
     entries: &SIMILARITY_V2_ENTRIES,
 };
 
+/// Frozen `similarity.v3` calibration values measured by `tools/research/weights/train_weights.py`
+/// for the shipped own pack (`crates/gorca-testkit/fixtures/gorca_weights_v1.gwgt`). Learned
+/// operators use the rows carried in the verified pack; this table mirrors them for callers that
+/// need the calibrated constants without opening a pack.
+pub const SIMILARITY_V3_ENTRIES: [CalibratedSpace; 5] = [
+    CalibratedSpace {
+        space: SpaceId::View(View::Text),
+        tau_q16: 42_598,
+        kmax: 16,
+        mode: SymMode::Directed,
+    },
+    CalibratedSpace {
+        space: SpaceId::View(View::Struct),
+        tau_q16: 58_982,
+        kmax: 16,
+        mode: SymMode::Directed,
+    },
+    CalibratedSpace {
+        space: SpaceId::View(View::Layout),
+        tau_q16: 58_982,
+        kmax: 16,
+        mode: SymMode::Directed,
+    },
+    CalibratedSpace {
+        space: SpaceId::View(View::Code),
+        tau_q16: 62_258,
+        kmax: 16,
+        mode: SymMode::Directed,
+    },
+    CalibratedSpace {
+        space: SpaceId::Fusion,
+        tau_q16: 45_875,
+        kmax: 16,
+        mode: SymMode::Directed,
+    },
+];
+
+/// The frozen `similarity.v3` table mirroring the shipped own pack's calibration.
+pub const SIMILARITY_V3: SimilarityTable = SimilarityTable {
+    version: SIMILARITY_V3_VERSION,
+    entries: &SIMILARITY_V3_ENTRIES,
+};
+
 const fn str_eq(a: &str, b: &str) -> bool {
     let ab = a.as_bytes();
     let bb = b.as_bytes();
@@ -182,7 +228,10 @@ impl SimilarityTable {
     /// table with an empty/non-`similarity.v2` version.
     #[must_use]
     pub const fn params(&self, space: SpaceId) -> Option<SimilarityParams> {
-        if self.version.is_empty() || !str_eq(self.version, SIMILARITY_VERSION) {
+        if self.version.is_empty()
+            || (!str_eq(self.version, SIMILARITY_VERSION)
+                && !str_eq(self.version, SIMILARITY_V3_VERSION))
+        {
             return None;
         }
         let mut i = 0;
@@ -477,32 +526,80 @@ pub fn knn_fused(
             .and_then(|mask| effective_tau_q16(tau_q16, q.mask(), mask, fuse))
     });
     // Query-side normalization, weights and per-mask scales are computed once; candidates use
-    // their precomputed stored norms. Scores are bit-identical to `fused_cos_q16`.
+    // their precomputed stored norms. Exact-preserving screening (ADR-0038 NC-3): a bounded
+    // per-view fast score rejects candidates below the mask threshold and selects the top-m
+    // plus near-band candidates; only those are rescored canonically, so output Q16 scores and
+    // order are bit-identical to a full canonical scan.
     let Some(prepared) = PreparedFusedQuery::new(q, fuse) else {
         return Ok(SmallVec::new());
     };
     let mut scored: Vec<(u32, u16)> = Vec::new();
-    for (i, candidate) in candidates.iter().enumerate() {
-        if i % 128 == 0 && cancel() {
-            return Err(ContentError::Cancelled);
+    if fast_dot_accelerated() {
+        let margin = prepared.screen_margin;
+        let mut retained: Vec<(usize, f32)> = Vec::new();
+        for (i, candidate) in candidates.iter().enumerate() {
+            if i % 128 == 0 && cancel() {
+                return Err(ContentError::Cancelled);
+            }
+            let Some(c) = candidate.as_ref() else {
+                continue;
+            };
+            if !filter(i) {
+                continue;
+            }
+            let Some(eff) = thresholds[usize::from(c.mask())] else {
+                continue;
+            };
+            let Some(fast) = prepared.score_fast_f64(c) else {
+                continue;
+            };
+            if fast + margin < threshold_min_cos(eff) {
+                continue;
+            }
+            #[allow(clippy::cast_possible_truncation)] // selection score is bounded by [-1, 1]
+            retained.push((i, fast as f32));
         }
-        let Some(c) = candidate.as_ref() else {
-            continue;
-        };
-        if !filter(i) {
-            continue;
+        let selected = select_screened(&retained, k, 2.0 * margin + Q16_STEP);
+        for i in selected {
+            let Some(c) = candidates.get(i).and_then(Option::as_ref) else {
+                continue;
+            };
+            let Some(eff) = thresholds[usize::from(c.mask())] else {
+                continue;
+            };
+            let Some(score) = prepared.score_q16(c) else {
+                continue;
+            };
+            if score < eff {
+                continue;
+            }
+            let i32 = u32::try_from(i).map_err(|_| ContentError::TooManyNodes)?;
+            scored.push((i32, score));
         }
-        let Some(eff) = thresholds[usize::from(c.mask())] else {
-            continue;
-        };
-        let Some(score) = prepared.score_q16(c) else {
-            continue;
-        };
-        if score < eff {
-            continue;
+    } else {
+        // Canonical scan on portable/non-SIMD hosts and `GORCA_CPU_DISABLE=all`.
+        for (i, c) in candidates.iter().enumerate() {
+            if i % 128 == 0 && cancel() {
+                return Err(ContentError::Cancelled);
+            }
+            let Some(c) = c.as_ref() else {
+                continue;
+            };
+            if !filter(i) {
+                continue;
+            }
+            let Some(eff) = thresholds[usize::from(c.mask())] else {
+                continue;
+            };
+            let Some(score) = prepared.score_q16(c) else {
+                continue;
+            };
+            if score < eff {
+                continue;
+            }
+            let i32 = u32::try_from(i).map_err(|_| ContentError::TooManyNodes)?;
+            scored.push((i32, score));
         }
-        let i32 = u32::try_from(i).map_err(|_| ContentError::TooManyNodes)?;
-        scored.push((i32, score));
     }
     scored.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     scored.truncate(k);

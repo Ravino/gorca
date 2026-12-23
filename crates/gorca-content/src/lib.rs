@@ -32,14 +32,20 @@ pub mod eval;
 pub mod explain;
 pub mod export;
 pub mod fusion;
+pub mod learned;
 pub mod rank;
 pub mod semantic;
 pub mod separation;
 pub mod similarity;
 pub mod views;
+pub mod weights;
 
 #[cfg(test)]
+mod learned_tests;
+#[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod weights_tests;
 
 pub use channels::{
     CHANNELS_V1, CHANNELS_VERSION, ChannelCrosswalk, ChannelStatus, OutputChannel, channel_for,
@@ -65,6 +71,12 @@ pub use fusion::{
     finite_shift_defect_example, fuse, fused_cos_q16, mask_ceiling, materialized_fused_cos_q16,
     q16_from_cosine, weights,
 };
+pub use learned::{
+    LEARNED_OPERATOR_VERSION, LEARNED_RANK_VERSION, LearnedEnriched, LearnedOperators,
+    ProjectedViewSet, fixed_matrix_attention, fixed_projection, learned_effective_tau_q16,
+    learned_fuse, learned_mask_ceiling, masked_softmax, rank_related_v2_learned,
+    semantic_alternative_learned,
+};
 pub use rank::{
     RELATED_V2_VERSION, RELATED_V2_WEIGHTS_MILLI, RRF_K, RelatedQuery, RelatedRanking,
     RelatedV2Params, rank_related_v2,
@@ -79,11 +91,18 @@ pub use separation::{
 pub use similarity::{
     BASE_TAU_GRID_COS, CalibratedSpace, CalibrationStats, ContentEdge, ContentGraph,
     EXTENDED_TAU_GRID_COS, KMAX_GRID, MAX_GRAPH_NODES, MAX_KMAX, SIMILARITY_V2,
-    SIMILARITY_V2_ENTRIES, SIMILARITY_VERSION, SimilarityParams, SimilarityTable, SpaceId, SymMode,
+    SIMILARITY_V2_ENTRIES, SIMILARITY_V3, SIMILARITY_V3_ENTRIES, SIMILARITY_V3_VERSION,
+    SIMILARITY_VERSION, SimilarityParams, SimilarityTable, SpaceId, SymMode,
     build_calibrated_graph, build_content_graph, calibrate_space, calibration_stats,
     edge_weight_milli, knn_fused, knn_fused_calibrated, tau_grid_q16,
 };
 pub use views::{
     ACTIVE_VIEWS_MASK, ALL_VIEWS_MASK, BLOCK, BLOCK_DIMS, COMMON_DIM, VIEW_COUNT, View, ViewMask,
     ViewSet,
+};
+pub use weights::{
+    ALIGN, AlignedF32, MAX_HEADER_BYTES, MAX_OWN_PACK_BYTES, MAX_PACK_BYTES, MAX_TENSOR_DIM,
+    MAX_TENSOR_DIMS, MAX_TENSORS, PackHeader, PackKind, PackSummary, SimilarityRow, TensorSpec,
+    WEIGHTS_FORMAT_VERSION, WEIGHTS_MAGIC, WEIGHTS_OPERATOR_VERSION, WEIGHTS_SIMILARITY_VERSION,
+    WEIGHTS_VERSION, WeightPack, WeightsError, encode_pack, verify_weights_bytes,
 };
