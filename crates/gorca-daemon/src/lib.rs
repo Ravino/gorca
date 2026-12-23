@@ -55,6 +55,7 @@ mod state;
 mod state_launch;
 mod terminal_policy;
 mod topology;
+pub mod weights;
 mod wire;
 mod wire_sources;
 
@@ -104,7 +105,7 @@ use tracing_subscriber::EnvFilter;
 pub use cli::{
     CliError, ConfigCmd, DictAdd, DictCheck, DictCmd, DictExport, DictFormat, DictImport, DictList,
     DictPreview, DictRemove, FillChoice, InputAction, InputCmd, Options, Parsed, ShellPolicyMode,
-    SpeechMode, USAGE, cpu_disable_arg, default_ext_dirs, parse,
+    SpeechMode, USAGE, WeightsCmd, cpu_disable_arg, default_ext_dirs, parse,
 };
 pub use config_task::{
     Built, ConfigSource, ConfigTask, ExtStateSource, build as build_settings, run_config_cmd,
@@ -112,6 +113,7 @@ pub use config_task::{
 pub use ctl_cli::CtlCmd;
 pub use dict_cli::{DictOutput, run_dict_cmd};
 pub use platform::{PlatformOverrides, probe as probe_platform};
+pub use weights::run_weights_cmd;
 
 /// Time given to tasks to finish after shutdown is requested.
 pub const SHUTDOWN_GRACE: Duration = Duration::from_secs(2);
@@ -970,6 +972,14 @@ async fn run_inner(
         {
             tracing::info!("safe mode: experimental representation preview is off");
         }
+        if experimental.experience
+            || experimental.experience_heuristics
+            || experimental.experience_model
+            || experimental.experience_map
+            || experimental.learned_weights
+        {
+            tracing::info!("safe mode: experimental experience preview is off");
+        }
         experimental.safe_off()
     } else {
         experimental
@@ -985,7 +995,53 @@ async fn run_inner(
             representation.note_content_safe_off();
         }
     }
+    if representation.learned_requested() {
+        if let Some(path) = opts.weights_pack.as_deref() {
+            match weights::read_pack_file(path) {
+                Ok(bytes) => match representation.install_learned_pack(&bytes) {
+                    Ok(summary) => tracing::info!(
+                        pack_id = %summary.header.pack_id,
+                        pack_version = %summary.header.pack_version,
+                        kind = summary.header.kind.name(),
+                        sha256 = %summary.sha256,
+                        bytes = summary.bytes,
+                        "learned weights pack loaded"
+                    ),
+                    Err(err) => tracing::warn!(
+                        error = %err,
+                        path = %path.display(),
+                        "learned weights pack rejected; using closed-form baseline"
+                    ),
+                },
+                Err(err) => {
+                    representation.note_learned_pack_failure();
+                    tracing::warn!(
+                        error = %err,
+                        path = %path.display(),
+                        "learned weights pack unavailable; using closed-form baseline"
+                    );
+                }
+            }
+        } else {
+            representation.note_learned_pack_failure();
+            tracing::warn!(
+                "experimental.learned_weights is on but no weights pack path is configured; using closed-form baseline"
+            );
+        }
+    }
     let repr_counters = representation.clone();
+    let experience_state = if safe_mode {
+        None
+    } else {
+        state_dir.as_ref().map(|d| d.join("experience"))
+    };
+    let (experience, experience_rx) = gorca_core::experience::ExperienceRuntime::from_experimental(
+        &experimental,
+        experience_state,
+    );
+    let exp_counters = experience.clone();
+    let (map_runtime, map_rx) =
+        gorca_core::map::MapRuntime::from_experimental(&experimental, experience.clone());
     let accesskit_enabled = accesskit_socket.is_some();
     let source_preference = if accesskit_enabled {
         match source_settings.prefer {
@@ -1010,7 +1066,9 @@ async fn run_inner(
     .with_startup_notices(startup_notices)
     .with_reader_probe(reader_probe)
     .with_fact_safe_mode(safe_mode)
-    .with_representation(representation, repr_rx);
+    .with_representation(representation, repr_rx)
+    .with_experience(experience, experience_rx)
+    .with_map(map_runtime, map_rx);
     // Clipboard (ADR-0021, ADR-0034 section 2.6): install the Shell helper sink before anything
     // clones the core's shared state. Without a helper every copy and read answers Unavailable.
     let mut core = clipboard::wire_clipboard(core, &opts).await;
@@ -1209,17 +1267,19 @@ async fn run_inner(
         let facts = fact_engine.clone();
         let ak = accesskit_state.clone();
         let repr = repr_counters.clone();
+        let exp = exp_counters.clone();
         Arc::new(move || {
             let speech = sh.as_ref().map(SpeechHandle::stats);
             format!(
-                "core={:?} speech={:?} lanes={} ext={} facts={} accesskit={} repr={}",
+                "core={:?} speech={:?} lanes={} ext={} facts={} accesskit={} repr={} exp={}",
                 cs.snapshot(),
                 speech.unwrap_or_default(),
                 v.text(),
                 ext_counters_extra(ext.as_ref()).replace('\n', " "),
                 facts.counters_extra().replace('\n', " "),
                 accesskit_counters_extra(ak.as_ref()).replace('\n', " "),
-                repr.counters_extra().replace('\n', " ")
+                repr.counters_extra().replace('\n', " "),
+                exp.counters_extra().replace('\n', " ")
             )
         })
     };
@@ -1232,12 +1292,14 @@ async fn run_inner(
         let facts = fact_engine.clone();
         let ak = accesskit_state.clone();
         let repr = repr_counters.clone();
+        let exp = exp_counters.clone();
         Arc::new(move || {
             let speech = sh.as_ref().map(SpeechHandle::stats).unwrap_or_default();
             let mut extra = ext_counters_extra(ext.as_ref());
             extra.push_str(&facts.counters_extra());
             extra.push_str(&accesskit_counters_extra(ak.as_ref()));
             extra.push_str(&repr.counters_extra());
+            extra.push_str(&exp.counters_extra());
             counters::render(
                 state::now_unix_ms(),
                 &cs.snapshot(),

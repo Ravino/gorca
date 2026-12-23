@@ -209,6 +209,16 @@ fn main() -> Result<ExitCode> {
             }
             return Ok(ExitCode::SUCCESS);
         }
+        Ok(Parsed::Weights(cmd)) => {
+            let o = gorca_daemon::Options::default().with_env(|k| std::env::var(k).ok());
+            let (text, ok) = gorca_daemon::run_weights_cmd(&cmd, o.weights_pack.as_deref());
+            print!("{text}");
+            return Ok(if ok {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            });
+        }
         Ok(Parsed::Diag(cli)) => {
             let o = gorca_daemon::Options::default().with_env(|k| std::env::var(k).ok());
             let (text, ok) = gorca_daemon::run_diag_cli(&cli, &o.layout, o.home.as_deref(), &|k| {

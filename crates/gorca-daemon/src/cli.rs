@@ -73,6 +73,10 @@ pub struct Options {
     pub speech_peer_uids: Vec<u32>,
     /// The settings file. `None`: built-in defaults, nothing is read, watched or saved.
     pub config_path: Option<PathBuf>,
+    /// `--weights-pack=PATH` / `GORCA_WEIGHTS_PACK` / user weights directory: `gorca.weights.v1`
+    /// pack loaded only when `experimental.learned_weights` is on (ADR-0039 §6). Resolved in
+    /// `with_env`; the file is read under the hard 64 MiB cap and is never fetched at runtime.
+    pub weights_pack: Option<PathBuf>,
     /// Do not run `gsettings` to learn the desktop's repeat delay, XKB options and clock format.
     pub no_probe: bool,
     /// Desktop facts given from outside (flags and environment), replacing the probe.
@@ -354,6 +358,18 @@ pub enum DictCmd {
     Preview(DictPreview),
 }
 
+/// `gorca weights ...` arguments.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum WeightsCmd {
+    /// `gorca weights verify [PATH] [--json]`: verify and print metadata only.
+    Verify {
+        /// Pack path; default is the resolved user weights pack.
+        path: Option<PathBuf>,
+        /// Emit one JSON object instead of `key = value` lines.
+        json: bool,
+    },
+}
+
 // `Options` is parsed once at startup; boxing it would only add an allocation and a deref.
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug, PartialEq)]
@@ -383,6 +399,8 @@ pub enum Parsed {
     FieldExport(crate::field_export::FieldExportCmd),
     /// `gorca debug content-export ...`: fixture-only content JSONL export (ADR-0037 §4.4).
     ContentExport(crate::content_export::ContentExportCmd),
+    /// `gorca weights verify ...`: weights pack metadata check (ADR-0039 §6.2).
+    Weights(WeightsCmd),
     Help,
 }
 
@@ -436,6 +454,8 @@ USAGE: gorca [OPTIONS]
                                    TARGET: default | voice:<id> | profile:<id> | symbols:<tag>
        gorca safe-mode status|on|off
                                    show or set the safe-mode marker
+       gorca weights verify [PATH] [--json]
+                                   verify a gorca.weights.v1 pack and print metadata only
        gorca debug graph-export [--scope surface:<c>:<s>:<l>|doc:<id>|desktop]
                                 [--format jsonl] [--out PATH] [--fixture PATH]
                                 [--max-nodes N] [--state-dir DIR]
@@ -473,6 +493,8 @@ OPTIONS:
     --no-enable                  do not set org.a11y.Status IsEnabled (gorca never writes
                                  ScreenReaderEnabled: that would make GNOME autostart Orca)
     --config=PATH                settings file (default: $XDG_CONFIG_HOME/gorca/gorca.toml)
+    --weights-pack=PATH          learned weights pack (default: $GORCA_WEIGHTS_PACK or
+                                 $XDG_DATA_HOME/gorca/weights/gorca-weights-v1.gwgt)
     --no-probe                   do not ask gsettings about the keyboard and clock
     --bench-present-log=PATH     benchmarks only: write the presentation log (absolute PATH, mode
                                  0600, created anew; secret text is redacted)
@@ -654,6 +676,25 @@ impl Options {
         }
         o.layout = StateLayout::resolve(o.state_dir.as_deref(), &get);
         o.home = get("HOME").filter(|s| !s.is_empty()).map(PathBuf::from);
+        if o.weights_pack.is_none() {
+            o.weights_pack = get("GORCA_WEIGHTS_PACK")
+                .filter(|s| !s.is_empty())
+                .map(PathBuf::from)
+                .or_else(|| {
+                    get("XDG_DATA_HOME")
+                        .filter(|s| !s.is_empty())
+                        .map(PathBuf::from)
+                        .or_else(|| {
+                            get("HOME")
+                                .filter(|s| !s.is_empty())
+                                .map(|h| PathBuf::from(h).join(".local/share"))
+                        })
+                        .map(|d| {
+                            d.join("gorca/weights")
+                                .join(crate::weights::DEFAULT_WEIGHTS_FILE)
+                        })
+                });
+        }
         if get("GORCA_SAFE_MODE").is_some_and(|v| v == "1") {
             o.safe_mode = true;
         }
@@ -1258,9 +1299,55 @@ fn parse_dict(args: Vec<String>) -> Result<DictCmd, CliError> {
     }
 }
 
+fn parse_weights(args: Vec<String>) -> Result<WeightsCmd, CliError> {
+    let mut it = args.into_iter();
+    let sub = it.next().ok_or(CliError::MissingValue("weights"))?;
+    if sub != "verify" {
+        return Err(CliError::Unknown(format!("weights {sub}")));
+    }
+    let mut path = None;
+    let mut json = false;
+    while let Some(arg) = it.next() {
+        match arg.as_str() {
+            "--json" => json = true,
+            "--weights-pack" => {
+                let Some(value) = it.next() else {
+                    return Err(CliError::MissingValue("--weights-pack"));
+                };
+                if path.is_some() {
+                    return Err(CliError::Unknown(value));
+                }
+                path = Some(PathBuf::from(value));
+            }
+            a if a.starts_with("--weights-pack=") => {
+                let value = &a["--weights-pack=".len()..];
+                if value.is_empty() {
+                    return Err(CliError::MissingValue("--weights-pack"));
+                }
+                if path.is_some() {
+                    return Err(CliError::Unknown(arg));
+                }
+                path = Some(PathBuf::from(value));
+            }
+            a if a.starts_with('-') => return Err(CliError::Unknown(arg)),
+            a => {
+                if path.is_some() {
+                    return Err(CliError::Unknown(arg));
+                }
+                path = Some(PathBuf::from(a));
+            }
+        }
+    }
+    Ok(WeightsCmd::Verify { path, json })
+}
+
 pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Parsed, CliError> {
     let mut opts = Options::default();
     let mut it = args.into_iter().peekable();
+    if it.peek().is_some_and(|a| a == "weights") {
+        it.next();
+        return parse_weights(it.collect()).map(Parsed::Weights);
+    }
     if it.peek().is_some_and(|a| a == "debug") {
         it.next();
         return match it.next().as_deref() {
@@ -1372,6 +1459,9 @@ pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Parsed, CliError
             "--no-enable" => opts.no_enable = true,
             "--no-probe" => opts.no_probe = true,
             "--config" => opts.config_path = Some(PathBuf::from(value("--config")?)),
+            "--weights-pack" => {
+                opts.weights_pack = Some(PathBuf::from(value("--weights-pack")?));
+            }
             "--state-dir" => opts.state_dir = Some(PathBuf::from(value("--state-dir")?)),
             "--safe-mode" => opts.safe_mode = true,
             "--speech" => {
@@ -1496,7 +1586,8 @@ mod tests {
             | Parsed::Settings(_)
             | Parsed::Debug(_)
             | Parsed::FieldExport(_)
-            | Parsed::ContentExport(_) => {
+            | Parsed::ContentExport(_)
+            | Parsed::Weights(_) => {
                 panic!("unexpected help, config, plugin, input, diag, safe-mode or dict")
             }
         }
@@ -2155,6 +2246,66 @@ mod tests {
             assert!(p(&bad).is_err(), "{bad:?}");
         }
     }
+    #[test]
+    fn weights_verify_parses_and_pack_path_resolves() {
+        assert_eq!(
+            p(&["weights", "verify", "/w.gwgt"]),
+            Ok(Parsed::Weights(WeightsCmd::Verify {
+                path: Some(PathBuf::from("/w.gwgt")),
+                json: false,
+            }))
+        );
+        assert_eq!(
+            p(&["weights", "verify", "--json"]),
+            Ok(Parsed::Weights(WeightsCmd::Verify {
+                path: None,
+                json: true,
+            }))
+        );
+        assert_eq!(
+            p(&["weights", "verify", "--weights-pack=/w.gwgt"]),
+            Ok(Parsed::Weights(WeightsCmd::Verify {
+                path: Some(PathBuf::from("/w.gwgt")),
+                json: false,
+            }))
+        );
+        for bad in [
+            vec!["weights"],
+            vec!["weights", "bogus"],
+            vec!["weights", "verify", "a", "b"],
+            vec!["weights", "verify", "--bogus"],
+        ] {
+            assert!(p(&bad).is_err(), "{bad:?}");
+        }
+        let from_flag = opts(&["--weights-pack", "/flag.gwgt"]);
+        assert_eq!(
+            from_flag.weights_pack.as_deref(),
+            Some(std::path::Path::new("/flag.gwgt"))
+        );
+        let from_env = Options::default()
+            .with_env(|k| (k == "GORCA_WEIGHTS_PACK").then(|| "/env.gwgt".to_owned()));
+        assert_eq!(
+            from_env.weights_pack.as_deref(),
+            Some(std::path::Path::new("/env.gwgt"))
+        );
+        let from_xdg =
+            Options::default().with_env(|k| (k == "XDG_DATA_HOME").then(|| "/data".to_owned()));
+        assert_eq!(
+            from_xdg.weights_pack.as_deref(),
+            Some(std::path::Path::new(
+                "/data/gorca/weights/gorca-weights-v1.gwgt"
+            ))
+        );
+        let from_home =
+            Options::default().with_env(|k| (k == "HOME").then(|| "/home/u".to_owned()));
+        assert_eq!(
+            from_home.weights_pack.as_deref(),
+            Some(std::path::Path::new(
+                "/home/u/.local/share/gorca/weights/gorca-weights-v1.gwgt"
+            ))
+        );
+    }
+
     #[test]
     fn braille_helper_override_comes_from_the_environment() {
         let o = Options::default()

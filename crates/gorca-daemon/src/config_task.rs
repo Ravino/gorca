@@ -3398,7 +3398,7 @@ mod tests {
             "the original schema-1 text is kept as .bak-v1"
         );
         let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.contains("schema = 11"), "{text}");
+        assert!(text.contains("schema = 12"), "{text}");
         assert!(
             text.contains("rate = 40") && text.contains("pitch = 33"),
             "{text}"
@@ -3684,7 +3684,7 @@ ext.ext-test.level = 7
         );
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(
-            text.starts_with("# mine\nschema = 11\n[speech]\nrate = 40\n"),
+            text.starts_with("# mine\nschema = 12\n[speech]\nrate = 40\n"),
             "only the input array is added: {text}"
         );
         assert!(
@@ -3786,7 +3786,7 @@ ext.ext-test.level = 7
             original.as_bytes()
         );
         let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.starts_with("# keep\nschema = 11\n"), "{text}");
+        assert!(text.starts_with("# keep\nschema = 12\n"), "{text}");
         assert!(
             text.contains("site = \"https://term.example.org\""),
             "{text}"
@@ -4409,10 +4409,15 @@ ext.ext-test.level = 7
                 && !missing.map_surface
                 && !missing.semantic_graph
                 && !missing.semantic_alternative
+                && !missing.experience
+                && !missing.experience_heuristics
+                && !missing.experience_model
+                && !missing.experience_map
+                && !missing.learned_weights
         );
         std::fs::write(
             &path,
-            "schema = 11\n[experimental]\nrepresentation = true\nrelated = true\nsummaries = true\nmap_surface = true\nsemantic_graph = true\nsemantic_alternative = true\n",
+            "schema = 12\n[experimental]\nrepresentation = true\nrelated = true\nsummaries = true\nmap_surface = true\nsemantic_graph = true\nsemantic_alternative = true\nexperience = true\nexperience_heuristics = true\nexperience_model = true\nexperience_map = true\nlearned_weights = true\n",
         )
         .unwrap();
         let loaded = startup_experimental(&path).await;
@@ -4423,9 +4428,19 @@ ext.ext-test.level = 7
                 && loaded.map_surface
                 && loaded.semantic_graph
                 && loaded.semantic_alternative
+                && loaded.experience
+                && loaded.experience_heuristics
+                && loaded.experience_model
+                && loaded.experience_map
+                && loaded.learned_weights
         );
         assert!(loaded.related_v2_effective());
         assert!(loaded.semantic_alternative_effective());
+        assert!(loaded.map_surface_effective());
+        assert!(loaded.experience_effective());
+        assert!(loaded.experience_heuristics_effective());
+        assert!(loaded.experience_model_effective());
+        assert!(loaded.experience_map_effective());
         let safe = loaded.safe_off();
         assert!(
             !safe.representation
@@ -4434,9 +4449,19 @@ ext.ext-test.level = 7
                 && !safe.map_surface
                 && !safe.semantic_graph
                 && !safe.semantic_alternative
+                && !safe.experience
+                && !safe.experience_heuristics
+                && !safe.experience_model
+                && !safe.experience_map
+                && !safe.learned_weights
         );
         assert!(!safe.related_v2_effective());
         assert!(!safe.semantic_alternative_effective());
+        assert!(!safe.map_surface_effective());
+        assert!(!safe.experience_effective());
+        assert!(!safe.experience_heuristics_effective());
+        assert!(!safe.experience_model_effective());
+        assert!(!safe.experience_map_effective());
         // Safe mode leaves the file untouched.
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.contains("representation = true"));

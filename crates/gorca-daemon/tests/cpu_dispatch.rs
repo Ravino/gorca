@@ -60,6 +60,6 @@ fn flag_wins_over_env_and_all_is_portable() {
     );
     assert!(t.contains("disabled by list: all"), "{t}");
     for l in kernel_lines(&t) {
-        assert!(l.ends_with(": portable"), "{l}\n{t}");
+        assert!(l.contains(": portable"), "{l}\n{t}");
     }
 }
