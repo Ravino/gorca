@@ -1,0 +1,21 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.06s
+     Running unittests src/lib.rs (target/release/deps/gorca_vector-cef944a02e2c77d4)
+
+running 8 tests
+test tests::cosine_helpers_are_symmetric_bounded_and_zero_safe ... ok
+test tests::exact_scan_matches_naive_oracle_with_filter_and_ties ... ok
+test tests::filter_runs_before_ranking_and_upsert_remove_semantics ... ok
+test tests::screening_fuzz_100k_cases_match_canonical ... ignored, CD-T8 10^5 screening fuzz (run with --release --ignored)
+test tests::shared_unit_insert_matches_canonical_index_and_zero_vector_is_safe ... ok
+test tests::results_are_deterministic_across_runs_threads_and_insertion_orders ... ok
+test tests::batched_topk_matches_full_sort_scores_bits_ties_and_filters ... ok
+test tests::screened_scan_and_free_wrapper_match_canonical_with_near_ties ... ok
+
+test result: ok. 7 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests gorca_vector
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

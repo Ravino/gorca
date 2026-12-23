@@ -1,0 +1,21 @@
+    Finished `bench` profile [optimized + debuginfo] target(s) in 0.05s
+     Running benches/knn_scan.rs (target/release/deps/knn_scan-df0f0e3d9a08e1db)
+Benchmarking v1-scan/exactf32-k10/10000
+Benchmarking v1-scan/exactf32-k10/10000: Warming up for 200.00 ms
+Benchmarking v1-scan/exactf32-k10/10000: Collecting 10 samples in estimated 505.10 ms (2035 iterations)
+Benchmarking v1-scan/exactf32-k10/10000: Analyzing
+v1-scan/exactf32-k10/10000
+                        time:   [245.52 µs 248.08 µs 250.00 µs]
+                        change: [+4.1566% +5.7430% +7.1191%] (p = 0.00 < 0.05)
+                        Performance has regressed.
+Benchmarking v1-scan/exactf32-k10/100000
+Benchmarking v1-scan/exactf32-k10/100000: Warming up for 200.00 ms
+Benchmarking v1-scan/exactf32-k10/100000: Collecting 10 samples in estimated 600.55 ms (110 iterations)
+Benchmarking v1-scan/exactf32-k10/100000: Analyzing
+v1-scan/exactf32-k10/100000
+                        time:   [5.4098 ms 5.4830 ms 5.5695 ms]
+                        change: [−6.4201% −5.3186% −3.9790%] (p = 0.00 < 0.05)
+                        Performance has improved.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high mild
+

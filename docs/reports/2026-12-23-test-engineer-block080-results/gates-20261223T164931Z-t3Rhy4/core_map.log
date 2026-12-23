@@ -1,0 +1,16 @@
+    Blocking waiting for file lock on package cache
+    Finished `release` profile [optimized + debuginfo] target(s) in 1.09s
+     Running unittests src/lib.rs (target/release/deps/gorca_core-a67e736417d22263)
+
+running 8 tests
+test commands::tests::map::disabled_map_is_stable_and_missing_map_falls_back_explicitly ... ok
+test commands::tests::map::map_chooser_closes_and_cache_clears_on_privacy_revocation ... ok
+test commands::tests::map::ready_map_chooser_uses_live_labels_skips_secrets_filters_and_jumps ... ok
+test map::tests::small_data_returns_explicit_fallback_with_zero_map_bytes ... ok
+test map::tests::anchored_update_reports_moved_kept_inserted_removed ... ok
+test map::tests::update_deadline_timeout_keeps_serving_snapshot_at_d512 ... ok
+test map::tests::worker_builds_within_budget_tracks_layer_drops_and_recovers_from_panic_and_timeout ... ok
+test map::tests::debounced_updates_coalesce_latest_wins_and_keep_serving_snapshot ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 1899 filtered out; finished in 0.71s
+

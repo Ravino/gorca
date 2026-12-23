@@ -1,0 +1,67 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (target/release/deps/gorca_content-7ecf71dfc75f8c98)
+
+running 54 tests
+test channels::tests::channels_v1_matches_adr_table ... ok
+test learned_tests::similarity_v2_is_unchanged_and_v3_table_fails_closed_when_uncalibrated ... ok
+test learned_tests::learned_mask_ceiling_and_effective_threshold_are_bounded ... ok
+test tests::content_export_is_deterministic_and_text_free ... ok
+test tests::degraded_ranking_graph_only_candidate_and_asymmetry ... ok
+test tests::constants_masks_and_blocks_match_the_adr ... ok
+test tests::finite_shift_defect_is_frozen_but_never_production ... ok
+test tests::fused_graph_and_knn_use_explicit_masks_and_ties ... ok
+test tests::fused_scan_screening_fuzz_100k_cases_match_canonical ... ignored, CD-T8 10^5 fused-scan screening fuzz (run with --release --ignored)
+test learned_tests::learned_rank_and_semantic_alt_are_deterministic_and_fail_closed ... ok
+test tests::explain_contains_thresholds_neighbours_lists_and_params ... ok
+test learned_tests::learned_operator_validation_rejects_missing_tensors_and_bad_values ... ok
+test tests::enrichment_renormalises_missing_neighbour_modality ... ok
+test learned_tests::fixture_pack_builds_learned_operators_and_projects_deterministically ... ok
+test learned_tests::learned_enrichment_rejects_invalid_query_and_handles_missing_views ... ok
+test learned_tests::fixed_matrix_goldens_match_python_reference ... ok
+test tests::channels_v1_matches_python_golden ... ok
+test tests::calibration_tie_break_matches_python_golden ... ok
+test tests::cross_mask_graph_knn_and_ranking_are_reachable_under_v2 ... ok
+test tests::materialized_fused_cosine_matches_fuse_plus_canonical_cosine ... ok
+test tests::mask_ceiling_reference_cases_and_invalid_inputs_fail_closed ... ok
+test tests::fusion_prior_edge_cases_and_cosine_formula ... ok
+test tests::ir_metrics_match_python_goldens_and_loss_mask_edges ... ok
+test tests::semantic_alternative_content_similar_cross_mask_enrichment_and_order ... ok
+test tests::screening_fast_scores_stay_within_declared_margins ... ok
+test tests::prepared_fused_scans_match_dense_reference_bit_for_bit ... ok
+test tests::ranking_explain_matches_python_goldens ... ok
+test tests::truth_separation_proposition_a_helper ... ok
+test tests::viewset_validation_normalisation_and_fail_closed ... ok
+test weights_tests::aligned_tensor_validates_offset_and_finiteness ... ok
+test tests::q16_reference_values_and_monotonicity ... ok
+test tests::graph_fixture_goldens_self_tie_duplicate_modes_and_cancellation ... ok
+test tests::semantic_alternative_screening_matches_canonical_reference ... ok
+test tests::semantic_alternative_matches_python_golden ... ok
+test weights_tests::pack_rejects_magic_version_kind_flags_and_header_length ... ok
+test weights_tests::pack_rejects_nonfinite_tensor_even_with_valid_checksum ... ok
+test weights_tests::pack_header_validation_is_fail_closed ... ok
+test tests::similarity_table_matches_python_and_fails_closed_uncalibrated ... ok
+test weights_tests::pack_rejects_nonzero_padding_and_misaligned_or_overlapping_tensors ... ok
+test weights_tests::pack_rejects_tampered_tensor_and_trailer_checksum_mismatch ... ok
+test weights_tests::pack_roundtrip_deterministic_layout_and_checksum ... ok
+test tests::fusion_matches_python_goldens_and_weights_are_valid ... ok
+test tests::degraded_ranking_matches_python_goldens_and_handles_uncalibrated ... ok
+test weights_tests::pack_tensor_table_rejects_unknown_shapes_and_duplicates ... ok
+test weights_tests::pack_similarity_table_rejects_uncalibrated_and_wrong_version ... ok
+test tests::enrichment_matches_python_goldens_and_is_identity_when_disabled ... ok
+test tests::loss_recovery_and_extra_metrics_match_python_goldens ... ok
+test weights_tests::pack_rejects_truncation_at_every_prefix_and_extra_trailing_bytes ... ok
+test tests::label_leak_diagnostic_matches_python_golden ... ok
+test weights_tests::pack_parse_does_not_hold_payload_arcs_or_execute_code ... ok
+test tests::knn_fused_screening_matches_canonical_scan_bit_for_bit ... ok
+test weights_tests::pack_rejects_oversize_and_own_cap ... ok
+test weights_tests::fixture_pack_is_valid_golden_and_contains_no_user_data_canary ... ok
+test tests::hashngram_text_corpus_reproduces_calibration_and_rejects_tau_06 ... ok
+
+test result: ok. 53 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+   Doc-tests gorca_content
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

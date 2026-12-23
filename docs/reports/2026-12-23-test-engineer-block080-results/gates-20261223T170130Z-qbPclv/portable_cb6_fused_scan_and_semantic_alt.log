@@ -1,0 +1,9 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.09s
+     Running tests/content_perf.rs (target/release/deps/content_perf-8e185dbbf517ed26)
+
+running 1 test
+test cb6_fused_scan_and_semantic_alt ... GATE_CB6_SCAN {"fused_lazy_scan":{"100k":{"candidates":100000,"limit_ms":20.0,"p99_ms":13.190525,"pass":true,"summary":{"max_ms":13.190525,"mean_ms":12.60738475,"min_ms":12.381196000000001,"n":20,"p50_ms":12.539629999999999,"p95_ms":13.083794,"p99_ms":13.190525}},"10k":{"candidates":10000,"limit_ms":3.0,"p99_ms":2.224441,"pass":true,"summary":{"max_ms":2.224441,"mean_ms":1.4867785399999998,"min_ms":1.184825,"n":50,"p50_ms":1.4005750000000001,"p95_ms":2.0760370000000004,"p99_ms":2.224441}}},"profile":"release","semantic_alt_10k":{"candidates":10000,"limit_ms":50.0,"p99_ms":1.905261,"pass":true,"summary":{"max_ms":1.905261,"mean_ms":1.45179728,"min_ms":1.2834809999999999,"n":50,"p50_ms":1.445143,"p95_ms":1.601983,"p99_ms":1.905261}},"table_fusion":{"kmax":16,"tau_q16":58982,"version":"similarity.v2"}}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.55s
+

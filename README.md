@@ -8,25 +8,25 @@ gorca (Gorca Orchestrates Real-time Concurrent Accessibility) is a screen reader
 meant to be a fast, stable replacement for Orca: it runs on an async event loop with explicit state
 machines and is designed to stay responsive when the desktop or an application misbehaves.
 
-**Status: 0.7.0 early alpha release.** Phase 2 closed on 2026-12-19, and the version ladder (0.1
-alpha to 1.0) is the working plan (see [Status](#status)). The latest public release, [`v0.7.0`],
+**Status: 0.8.0 early alpha release.** Phase 2 closed on 2026-12-19, and the version ladder (0.1
+alpha to 1.0) is the working plan (see [Status](#status)). The latest public release, [`v0.8.0`],
 ships a portable static Linux x86_64 release bundle with the daemon, the host-glibc braille
 helper sidecar, extensions, first-party plugin packages (Telegram Web and the system scopes data
 package), cue sounds, the settings app, the Shell helper and the installer on
-[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.7.0). On top of 0.6.0's
-representation preview (ADR-0036 Accepted), 0.7.0 is a research preview of the model-free
-content backend (ADR-0037 Accepted): schema 11 `[experimental]` with `semantic_graph` /
-`semantic_alternative` off by default, multi-view Text/Struct/Layout/Code vectors, calibrated
-`similarity.v2` with a mask-ceiling fused threshold, Related v2, a separately scored `Uncovered`
-semantic alternative and fixture-only `gorca debug content-export`; no default key bindings, no
-automatic output or channel toggles. It
+[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.8.0). On top of 0.7.0's
+model-free content backend preview (ADR-0037 Accepted), 0.8.0 adds layered contracts, the
+completed compute layer, local adaptive experience heuristics, a RAM-only content map and an
+optional own weights pack (ADR-0038 and ADR-0039 Accepted, schema 12 `[experimental]` keys
+off by default): `info.suggestions`, `browse.map`, `experience.reset`, `gorca weights verify`
+and exact-preserving faster kernels; no default key bindings, no automatic output or channel
+toggles. It
 is developed and tested on a single Debian 13 machine. Expect rough edges, no apt package yet,
 and settings and interfaces that can still change; backward compatibility with older formats and
 interfaces is not a goal. Braille output over BrlAPI/liblouis is implemented (ADR-0009); it is
 optional and needs the helper sidecar plus optional runtime libraries, and is validated on a
 virtual display so far.
 
-[`v0.7.0`]: https://github.com/Ravino/gorca/releases/tag/v0.7.0
+[`v0.8.0`]: https://github.com/Ravino/gorca/releases/tag/v0.8.0
 
 ## About the name
 
@@ -306,6 +306,21 @@ the first closed alpha; the milestone ledger is in `docs/plan/phase-3.md` §1.1.
   runtime index bytes pass), with v2-content-worker key→speech load and full GTK3/GTK4 daemon
   transcripts disclosed; `gorca ctl commands bind` validates command name and context. See
   [`docs/user-guide/content-backend.md`](docs/user-guide/content-backend.md).
+- Layers, experience, map and compute preview (0.8.0, Block 0.8.0 / ADR-0038 and ADR-0039
+  accepted, off by default): schema 12 `[experimental]` `experience`, `experience_heuristics`,
+  `experience_model`, `experience_map`, `learned_weights` and active `map_surface` (all off by
+  default, restart, safe-mode off, stamp-only 11→12 migration); new `gorca-layer` contracts,
+  `gorca-exp` integer `exp.heur.v1` heuristics and `gorca.exp.v1` checkpoints, `gorca-map`
+  deterministic SOM with anchored updates; explicit commands `info.suggestions`, `browse.map`,
+  `browse.experience_map` (reserved) and `experience.reset`; completed `gorca-cpu` f32/matrix
+  kernels, deterministic elementary functions, exact-preserving screening and runtime x86/NEON
+  dispatch; `gorca.weights.v1` codec/verifier, deterministic Python training/eval pipeline,
+  `learned.v1` operators, `similarity.v3` and `gorca weights verify --weights-pack=PATH`. Final
+  gate run `gates-20261223T184002Z-TAZPkX` is PARTIAL (LC-G7 held-out quality gate not met: the
+  bundled pack is a synthetic fixture/provenance example, `pack_gate_qualified = false`, must
+  not ship/enable in production and `learned_weights` stays off; portable CB-6 100k 21.06 ms
+  > 20 ms limit disclosed, isolated rerun 13.49 ms pass; LC-G4..G9, CD-B1/bench and nested CB-7
+  partial; CD-P open). See [`docs/user-guide/adaptive-layers.md`](docs/user-guide/adaptive-layers.md).
 
 Planned, not done:
 
@@ -345,11 +360,12 @@ Planned, not done:
   menu merging and chooser action menu (ADR-0028), voicego `SOUND_THEME` (ADR-0033), terminal
   TUI items (M16), an installed `ext-vte` 0.4.0 component rebuild for 0.5.0, the deferred host
   soaks and GPU execution for the perception layer.
-- Forward-looking research: the 0.6.0/0.7.0 previews are opt-in; live field/content export
+- Forward-looking research: the 0.6.0/0.7.0/0.8.0 previews are opt-in; live field/content export
   scope, grouped Related categories, 2-hop content similarity, R4b gist, learned
   encoders/projections and an optional local model sidecar with explicit model fetch, OCR/visual
-  views, SOM, HNSW/ANN, persistence and the blind-user study/default-on remain deferred
-  (ADR-0036 §8.3/§8.4; ADR-0037 §10, 0.8.0 conditional).
+  views, HNSW/ANN, experience map/GRU model, plugin hint runtime, checkpoint encryption,
+  persistence and the blind-user study/default-on remain deferred
+  (ADR-0036 §8.3/§8.4; ADR-0037 §10; ADR-0038 §7; ADR-0039 §15).
 
 See [`docs/status.md`](docs/status.md) for the user-facing feature board and release blocks,
 `docs/plan/phase-3.md` for the plan and its milestone ledger, and `CHANGELOG.md` for the detail.
@@ -459,8 +475,8 @@ target/release/gorca --help
   unit, `contrib/systemd/gorca-fallback.service`, starts Orca without `--replace` only after a
   crash loop (start limit hit). The units are not enabled at login; `gorca-toggle` toggles
   `gorca.service` with Super+Alt+G.
-- **Install (0.7.0):** download `gorca-0.7.0-linux-x86_64.tar.gz` and its `.sha256` from
-  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.7.0), verify the checksum,
+- **Install (0.8.0):** download `gorca-0.8.0-linux-x86_64.tar.gz` and its `.sha256` from
+  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.8.0), verify the checksum,
   extract the tarball and run `./install.sh --system` (preview with `--dry-run`, check with
   `--verify`) from the extracted directory; or build from source with `make release` and run
   `tools/install-dev.sh --system`. The installer puts the binary at `/usr/local/bin/gorca`, the

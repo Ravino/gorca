@@ -1,0 +1,35 @@
+   Compiling gorca-exp v0.7.0 (<repo>/crates/gorca-exp)
+    Finished `release` profile [optimized + debuginfo] target(s) in 3.37s
+     Running unittests src/lib.rs (target/release/deps/gorca_exp-eb97cb36501c611a)
+
+running 21 tests
+test codec::tests::checkpoint_metadata_matches_layer_validation_and_keeps_bounds ... ok
+test context::tests::context_key_is_deterministic_and_distinguishes_fields ... ok
+test codec::tests::corrupt_and_malicious_checkpoints_fail_closed ... ok
+test codec::tests::scope_hmac_is_keyed_deterministic_and_never_contains_raw_scope ... ok
+test codec::tests::private_file_writer_uses_0600_and_keeps_previous_generation ... ok
+test codec::tests::key_file_rejects_broad_permissions_zero_and_symlink ... ok
+test context::tests::buckets_are_bounded ... ok
+test codec::tests::trailing_bytes_and_schema_mismatch_are_rejected ... ok
+test codec::tests::v1_round_trip_is_deterministic_and_text_free ... ok
+test codec::tests::checkpoint_rotation_is_crash_safe_and_keeps_previous_generation ... ok
+test codec::tests::purge_continues_past_errors_and_reports_partial_failure ... ok
+test heuristics::tests::cold_start_preserves_baseline_order_and_is_deterministic ... ok
+test heuristics::tests::frequency_recency_transition_and_outcome_reorder_candidates ... ok
+test context::tests::folds_ignore_dropped_fields ... ok
+test heuristics::tests::explain_is_ranked_and_never_contains_text_fields ... ok
+test heuristics::tests::invalid_event_is_rejected_fail_closed ... ok
+test heuristics::tests::recency_decays_with_half_life_and_caps ... ok
+test heuristics::tests::reset_clears_aggregates_and_dropped_counts_saturate ... ok
+test heuristics::tests::ties_resolve_by_command_id_ascending ... ok
+test heuristics::tests::byte_budget_is_enforced_for_dense_contexts ... ok
+test heuristics::tests::context_overflow_folds_to_coarse_then_mode_and_stays_bounded ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+   Doc-tests gorca_exp
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

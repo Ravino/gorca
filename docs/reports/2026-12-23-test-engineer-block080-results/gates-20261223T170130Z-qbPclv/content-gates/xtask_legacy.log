@@ -1,0 +1,5 @@
+    Blocking waiting for file lock on package cache
+    Finished `release` profile [optimized + debuginfo] target(s) in 1.11s
+     Running `target/release/xtask legacy`
+legacy rule: ok (no use of a legacy API; no allowlist)
+host feature rule: ok (only gorca-present may enable `gorca-present-ir/host`)

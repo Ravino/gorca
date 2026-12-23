@@ -1,0 +1,20 @@
+    Blocking waiting for file lock on build directory
+    Finished `bench` profile [optimized + debuginfo] target(s) in 20.21s
+     Running benches/knn_scan.rs (target/release/deps/knn_scan-df0f0e3d9a08e1db)
+Benchmarking v1-scan/exactf32-k10/10000
+Benchmarking v1-scan/exactf32-k10/10000: Warming up for 200.00 ms
+Benchmarking v1-scan/exactf32-k10/10000: Collecting 10 samples in estimated 509.38 ms (1595 iterations)
+Benchmarking v1-scan/exactf32-k10/10000: Analyzing
+v1-scan/exactf32-k10/10000
+                        time:   [308.26 µs 314.89 µs 322.28 µs]
+                        change: [+31.533% +36.154% +40.482%] (p = 0.00 < 0.05)
+                        Performance has regressed.
+Benchmarking v1-scan/exactf32-k10/100000
+Benchmarking v1-scan/exactf32-k10/100000: Warming up for 200.00 ms
+Benchmarking v1-scan/exactf32-k10/100000: Collecting 10 samples in estimated 704.01 ms (110 iterations)
+Benchmarking v1-scan/exactf32-k10/100000: Analyzing
+v1-scan/exactf32-k10/100000
+                        time:   [6.2189 ms 6.2641 ms 6.3033 ms]
+                        change: [+4.4025% +8.3510% +12.044%] (p = 0.00 < 0.05)
+                        Performance has regressed.
+

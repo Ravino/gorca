@@ -1,0 +1,5724 @@
+{
+  "adr": "ADR-0037",
+  "conditions": {
+    "build_profile": "release",
+    "canary_log_leaks": {},
+    "git_dirty_files": 286,
+    "git_head": "8d27efc2e9322cd32bf7561364c2dc56f586231f",
+    "gorca_binary": "<repo>/target/release/gorca",
+    "host": {
+      "cpu_governor": "powersave",
+      "cpus": 16,
+      "loadavg": [
+        4.87,
+        5.406,
+        6.407
+      ],
+      "machine": "x86_64",
+      "mem_available_kb": 18680380,
+      "release": "7.3.4+deb13-amd64",
+      "sysname": "Linux"
+    },
+    "quick": false
+  },
+  "gates": {
+    "CB-1": {
+      "measurements": {
+        "content_summary": {
+          "binaries": 2,
+          "failed": 0,
+          "ignored": 1,
+          "passed": 53,
+          "result": "ok"
+        },
+        "features_summary": {
+          "binaries": 2,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 21,
+          "result": "ok"
+        },
+        "golden_tests": {
+          "learned_tests::fixed_matrix_goldens_match_python_reference": {
+            "status": "PASS"
+          },
+          "learned_tests::learned_enrichment_rejects_invalid_query_and_handles_missing_views": {
+            "status": "PASS"
+          },
+          "learned_tests::learned_mask_ceiling_and_effective_threshold_are_bounded": {
+            "status": "PASS"
+          },
+          "learned_tests::learned_rank_and_semantic_alt_are_deterministic_and_fail_closed": {
+            "status": "PASS"
+          },
+          "tests::calibration_tie_break_matches_python_golden": {
+            "status": "PASS"
+          },
+          "tests::channels_v1_matches_python_golden": {
+            "status": "PASS"
+          },
+          "tests::constants_masks_and_blocks_match_the_adr": {
+            "status": "PASS"
+          },
+          "tests::cross_mask_graph_knn_and_ranking_are_reachable_under_v2": {
+            "status": "PASS"
+          },
+          "tests::degraded_ranking_graph_only_candidate_and_asymmetry": {
+            "status": "PASS"
+          },
+          "tests::degraded_ranking_matches_python_goldens_and_handles_uncalibrated": {
+            "status": "PASS"
+          },
+          "tests::enrichment_matches_python_goldens_and_is_identity_when_disabled": {
+            "status": "PASS"
+          },
+          "tests::enrichment_renormalises_missing_neighbour_modality": {
+            "status": "PASS"
+          },
+          "tests::finite_shift_defect_is_frozen_but_never_production": {
+            "status": "PASS"
+          },
+          "tests::fused_graph_and_knn_use_explicit_masks_and_ties": {
+            "status": "PASS"
+          },
+          "tests::fusion_matches_python_goldens_and_weights_are_valid": {
+            "status": "PASS"
+          },
+          "tests::fusion_prior_edge_cases_and_cosine_formula": {
+            "status": "PASS"
+          },
+          "tests::graph_fixture_goldens_self_tie_duplicate_modes_and_cancellation": {
+            "status": "PASS"
+          },
+          "tests::hashngram_text_corpus_reproduces_calibration_and_rejects_tau_06": {
+            "status": "PASS"
+          },
+          "tests::ir_metrics_match_python_goldens_and_loss_mask_edges": {
+            "status": "PASS"
+          },
+          "tests::label_leak_diagnostic_matches_python_golden": {
+            "status": "PASS"
+          },
+          "tests::loss_recovery_and_extra_metrics_match_python_goldens": {
+            "status": "PASS"
+          },
+          "tests::mask_ceiling_reference_cases_and_invalid_inputs_fail_closed": {
+            "status": "PASS"
+          },
+          "tests::q16_reference_values_and_monotonicity": {
+            "status": "PASS"
+          },
+          "tests::ranking_explain_matches_python_goldens": {
+            "status": "PASS"
+          },
+          "tests::semantic_alternative_content_similar_cross_mask_enrichment_and_order": {
+            "status": "PASS"
+          },
+          "tests::semantic_alternative_matches_python_golden": {
+            "status": "PASS"
+          },
+          "tests::semantic_alternative_screening_matches_canonical_reference": {
+            "status": "PASS"
+          },
+          "tests::truth_separation_proposition_a_helper": {
+            "status": "PASS"
+          },
+          "weights_tests::aligned_tensor_validates_offset_and_finiteness": {
+            "status": "PASS"
+          },
+          "weights_tests::fixture_pack_is_valid_golden_and_contains_no_user_data_canary": {
+            "status": "PASS"
+          },
+          "weights_tests::pack_rejects_nonfinite_tensor_even_with_valid_checksum": {
+            "status": "PASS"
+          }
+        },
+        "logs": [
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/content_tests.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/features_tests.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/represent_tests.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/python_content_reference.log"
+        ],
+        "no_unwrap_violations": [],
+        "python_reference": {
+          "content": {
+            "byte_equal": true,
+            "produced_bytes": 265787,
+            "produced_sha256": "5b9cb53ad1d1956d201862c1e50e3927289f632d5c944c484e34b9c868f0d364",
+            "stdout_tail": ", \"edges\": 0, \"density_milli\": 0, \"isolated\": 60, \"nodes\": 60, \"degree_median\": 0, \"degree_p95\": 0, \"degree_max\": 0, \"hub_concentration_milli\": 0, \"edge_precision_milli\": 0, \"edge_recall_milli\": 0, \"edge_f1_milli\": 0}\n  {\"space\": \"text\", \"tau_q16\": 55705, \"kmax\": 16, \"edges\": 0, \"density_milli\": 0, \"isolated\": 60, \"nodes\": 60, \"degree_median\": 0, \"degree_p95\": 0, \"degree_max\": 0, \"hub_concentration_milli\": 0, \"edge_precision_milli\": 0, \"edge_recall_milli\": 0, \"edge_f1_milli\": 0}\n  {\"space\": \"text\", \"tau_q16\": 58982, \"kmax\": 16, \"edges\": 0, \"density_milli\": 0, \"isolated\": 60, \"nodes\": 60, \"degree_median\": 0, \"degree_p95\": 0, \"degree_max\": 0, \"hub_concentration_milli\": 0, \"edge_precision_milli\": 0, \"edge_recall_milli\": 0, \"edge_f1_milli\": 0}\n  {\"space\": \"text\", \"tau_q16\": 62258, \"kmax\": 16, \"edges\": 0, \"density_milli\": 0, \"isolated\": 60, \"nodes\": 60, \"degree_median\": 0, \"degree_p95\": 0, \"degree_max\": 0, \"hub_concentration_milli\": 0, \"edge_precision_milli\": 0, \"edge_recall_milli\": 0, \"edge_f1_milli\": 0}\nwrote <repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/reference-content/tools/research/representation/content_vectors.json\n",
+            "step": {
+              "cmd": [
+                "<repo>/.toolchain/venv/bin/python3",
+                "tools/research/representation/backend_reference.py"
+              ],
+              "elapsed_s": 8.035,
+              "exit_code": 0,
+              "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/python_content_reference.log",
+              "name": "python_content_reference",
+              "timeout": false
+            },
+            "tracked_bytes": 265787,
+            "tracked_sha256": "5b9cb53ad1d1956d201862c1e50e3927289f632d5c944c484e34b9c868f0d364"
+          },
+          "old_0_6": {
+            "byte_equal": true,
+            "produced_sha256": "2b60e61cc095864848c81e77dfc63f8a486a5e17f14a9f24d5a0c26b5f0fad2c",
+            "step": {
+              "cmd": [
+                "<repo>/.toolchain/venv/bin/python3",
+                "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/reference-old/reference.py"
+              ],
+              "elapsed_s": 0.032,
+              "exit_code": 0,
+              "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/python_old_reference.log",
+              "name": "python_old_reference",
+              "timeout": false
+            },
+            "tracked_sha256": "2b60e61cc095864848c81e77dfc63f8a486a5e17f14a9f24d5a0c26b5f0fad2c"
+          }
+        },
+        "represent_summary": {
+          "binaries": 3,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 33,
+          "result": "ok"
+        }
+      },
+      "status": "pass",
+      "title": "Math/property/goldens: Rust + Python, negative cases, no unwrap"
+    },
+    "CB-10": {
+      "measurements": {
+        "attribution_hits": [],
+        "bind_core": {
+          "bind_target_validation_accepts_only_known_commands_in_allowed_contexts": {
+            "matched": [
+              "commands::spec::tests::bind_target_validation_accepts_only_known_commands_in_allowed_contexts"
+            ],
+            "status": "PASS"
+          }
+        },
+        "bind_daemon": {
+          "refused_bind_returns_a_localized_diag_and_never_touches_gorca_toml": {
+            "matched": [
+              "control::tests::refused_bind_returns_a_localized_diag_and_never_touches_gorca_toml"
+            ],
+            "status": "PASS"
+          }
+        },
+        "config_summary": {
+          "binaries": 4,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 221,
+          "result": "ok"
+        },
+        "core_preview_summary": {
+          "binaries": 1,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 34,
+          "result": "ok"
+        },
+        "core_representation_summary": {
+          "binaries": 1,
+          "failed": 0,
+          "ignored": 1,
+          "passed": 45,
+          "result": "ok"
+        },
+        "existing_quality_no_regression": true,
+        "features_summary": {
+          "binaries": 2,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 21,
+          "result": "ok"
+        },
+        "gv_g3": {
+          "byte_equal": true,
+          "bytes": 2597,
+          "edges": 18,
+          "expected_bytes": 2597,
+          "expected_sha256": "b3b91dd68eb3608a86b1b7b92e8c33e7cec27d08db3fbd382474f9e5504b5de5",
+          "nodes": 6,
+          "note": "0.6 fixed-key G3 golden per docs/reports/2026-12-22-test-engineer-block060-results; ADR table mentions the earlier random-key 2601 B size",
+          "pass": true,
+          "sha256": "b3b91dd68eb3608a86b1b7b92e8c33e7cec27d08db3fbd382474f9e5504b5de5",
+          "valid_jsonl": true
+        },
+        "logs": [
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/core_representation.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/core_preview.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/daemon_control_tests.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/related_quality.log"
+        ],
+        "manuals": {
+          "docs_bind_example": "docs are owned by tech-writer and not edited/checked by this runner",
+          "old_0_6_full_gate_runner": "not rerun as a whole; 0.6 goldens (represent/features/GV G3), quality corpus, preview/chooser, secret X-5/X-6 and bind tests were rerun in this runner; previous 0.6 evidence remains at docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T114823Z-8GIvdR/"
+        },
+        "represent_summary": {
+          "binaries": 3,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 33,
+          "result": "ok"
+        },
+        "secret_x5_x6_summary": {
+          "binaries": 1,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 10,
+          "result": "ok"
+        },
+        "testkit_content_gates_summary": {
+          "binaries": 1,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 3,
+          "result": "ok"
+        },
+        "xtask": {
+          "deps": {
+            "cmd": [
+              "cargo",
+              "run",
+              "--release",
+              "-p",
+              "xtask",
+              "--",
+              "deps"
+            ],
+            "elapsed_s": 2.521,
+            "exit_code": 0,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/xtask_deps.log",
+            "name": "xtask_deps",
+            "timeout": false
+          },
+          "legacy": {
+            "cmd": [
+              "cargo",
+              "run",
+              "--release",
+              "-p",
+              "xtask",
+              "--",
+              "legacy"
+            ],
+            "elapsed_s": 0.365,
+            "exit_code": 0,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/xtask_legacy.log",
+            "name": "xtask_legacy",
+            "timeout": false
+          },
+          "strings": {
+            "cmd": [
+              "cargo",
+              "run",
+              "--release",
+              "-p",
+              "xtask",
+              "--",
+              "strings"
+            ],
+            "elapsed_s": 0.165,
+            "exit_code": 0,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/xtask_strings.log",
+            "name": "xtask_strings",
+            "timeout": false
+          }
+        }
+      },
+      "status": "pass",
+      "title": "Regression/folded fixes: 0.6 goldens/quality unchanged, bind validation, no new deps/default keys, no AI attribution"
+    },
+    "CB-2": {
+      "measurements": {
+        "daemon_content_export_tests": {
+          "content_export::tests::content_export_args_parse": {
+            "status": "PASS"
+          },
+          "content_export::tests::content_export_include_eval_is_optional_text_free_and_deterministic": {
+            "status": "PASS"
+          },
+          "content_export::tests::content_export_is_deterministic_text_free_and_marks_views": {
+            "status": "PASS"
+          },
+          "content_export::tests::content_export_out_is_mode_600_and_errors_are_explicit": {
+            "status": "PASS"
+          }
+        },
+        "export_checks": {
+          "canary_and_sensitive": {
+            "canary": {
+              "bytes": 5562,
+              "created_files_in_iso": [],
+              "created_sockets_in_iso": [],
+              "edges": 30,
+              "evaluation": {
+                "edges": 30,
+                "failures": [],
+                "leaks": [],
+                "nodes": 13,
+                "pass": true
+              },
+              "exit_code": 0,
+              "mode": 384,
+              "node_records": [
+                {
+                  "class": "none",
+                  "depth": 0,
+                  "i": 0,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": false,
+                  "role": 21,
+                  "status": "structural",
+                  "view_mask": 7
+                },
+                {
+                  "class": "text",
+                  "depth": 1,
+                  "i": 1,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": false,
+                  "role": 49,
+                  "status": "covered",
+                  "view_mask": 7
+                },
+                {
+                  "class": "figure_name_only",
+                  "depth": 1,
+                  "i": 2,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": false,
+                  "role": 23,
+                  "status": "covered",
+                  "view_mask": 7
+                },
+                {
+                  "class": "code",
+                  "depth": 1,
+                  "i": 3,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": false,
+                  "role": 12,
+                  "status": "covered",
+                  "view_mask": 15
+                },
+                {
+                  "class": "text",
+                  "depth": 1,
+                  "i": 4,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": false,
+                  "role": 70,
+                  "status": "covered",
+                  "view_mask": 6
+                },
+                {
+                  "class": "text",
+                  "depth": 2,
+                  "i": 5,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": false,
+                  "role": 49,
+                  "status": "covered",
+                  "view_mask": 6
+                },
+                {
+                  "class": "code",
+                  "depth": 1,
+                  "i": 6,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": false,
+                  "role": 12,
+                  "status": "covered",
+                  "view_mask": 6
+                },
+                {
+                  "class": "text",
+                  "depth": 1,
+                  "i": 7,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": false,
+                  "role": 49,
+                  "status": "covered",
+                  "view_mask": 7
+                },
+                {
+                  "class": "none",
+                  "depth": 1,
+                  "i": 8,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": true,
+                  "role": 71,
+                  "status": "redacted",
+                  "view_mask": 0
+                },
+                {
+                  "class": "none",
+                  "depth": 1,
+                  "i": 9,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": true,
+                  "role": 49,
+                  "status": "redacted",
+                  "view_mask": 0
+                },
+                {
+                  "class": "none",
+                  "depth": 1,
+                  "i": 10,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": true,
+                  "role": 78,
+                  "status": "redacted",
+                  "view_mask": 0
+                },
+                {
+                  "class": "none",
+                  "depth": 1,
+                  "i": 11,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": true,
+                  "role": 12,
+                  "status": "redacted",
+                  "view_mask": 0
+                },
+                {
+                  "class": "none",
+                  "depth": 1,
+                  "i": 12,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": true,
+                  "role": 49,
+                  "status": "redacted",
+                  "view_mask": 0
+                }
+              ],
+              "nodes": 13,
+              "redacted_nodes": 5,
+              "zero_mask_nodes": 5
+            },
+            "negative_controls": {
+              "code_redacted_missing": {
+                "detected": true,
+                "failures": [
+                  "node3_redacted:True!=False",
+                  "node3_missing_mask_bits:8"
+                ]
+              },
+              "code_view_missing": {
+                "detected": true,
+                "failures": [
+                  "node3_missing_mask_bits:8"
+                ]
+              },
+              "code_x11_unredacted": {
+                "detected": true,
+                "failures": [
+                  "node11_redacted:False!=True",
+                  "node11_mask:15!=0"
+                ]
+              },
+              "editable_child_text_leak": {
+                "detected": true,
+                "failures": [
+                  "node5_mask:7!=6"
+                ]
+              },
+              "editable_code_view_leak": {
+                "detected": true,
+                "failures": [
+                  "node6_mask:15!=6"
+                ]
+              },
+              "editable_text_leak": {
+                "detected": true,
+                "failures": [
+                  "node4_mask:7!=6"
+                ]
+              },
+              "password_unredacted": {
+                "detected": true,
+                "failures": [
+                  "node8_redacted:False!=True",
+                  "node8_mask:7!=0"
+                ]
+              },
+              "raw_token_leak": {
+                "detected": true,
+                "failures": [
+                  "canary_leak:CODE-CANARY-TEXT-6,CODE-CANARY"
+                ]
+              },
+              "secret_unredacted": {
+                "detected": true,
+                "failures": [
+                  "node9_redacted:False!=True",
+                  "node9_mask:7!=0"
+                ]
+              },
+              "sensitive_node_unredacted": {
+                "detected": true,
+                "failures": [
+                  "node0_not_redacted",
+                  "node0_mask:1!=0"
+                ]
+              },
+              "sensitive_stem_leak": {
+                "detected": true,
+                "failures": [
+                  "canary_leak:SENSITIVE-CANARY"
+                ]
+              },
+              "stem_leak": {
+                "detected": true,
+                "failures": [
+                  "canary_leak:EDITABLE-CANARY"
+                ]
+              },
+              "terminal_unredacted": {
+                "detected": true,
+                "failures": [
+                  "node10_redacted:False!=True",
+                  "node10_mask:7!=0"
+                ]
+              },
+              "x11_prompt_unredacted": {
+                "detected": true,
+                "failures": [
+                  "node12_redacted:False!=True",
+                  "node12_mask:7!=0"
+                ]
+              }
+            },
+            "negative_controls_all_detected": true,
+            "pass": true,
+            "sensitive": {
+              "created_files_in_iso": [],
+              "edges": 0,
+              "evaluation": {
+                "edges": 0,
+                "failures": [],
+                "leaks": [],
+                "nodes": 5,
+                "pass": true
+              },
+              "exit_code": 0,
+              "node_records": [
+                {
+                  "class": "none",
+                  "depth": 0,
+                  "i": 0,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": true,
+                  "role": 21,
+                  "status": "redacted",
+                  "view_mask": 0
+                },
+                {
+                  "class": "none",
+                  "depth": 1,
+                  "i": 1,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": true,
+                  "role": 49,
+                  "status": "redacted",
+                  "view_mask": 0
+                },
+                {
+                  "class": "none",
+                  "depth": 1,
+                  "i": 2,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": true,
+                  "role": 12,
+                  "status": "redacted",
+                  "view_mask": 0
+                },
+                {
+                  "class": "none",
+                  "depth": 1,
+                  "i": 3,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": true,
+                  "role": 70,
+                  "status": "redacted",
+                  "view_mask": 0
+                },
+                {
+                  "class": "none",
+                  "depth": 1,
+                  "i": 4,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": true,
+                  "role": 78,
+                  "status": "redacted",
+                  "view_mask": 0
+                }
+              ],
+              "nodes": 5
+            }
+          },
+          "determinism_format_privacy": {
+            "byte_equal": true,
+            "bytes": 2565,
+            "created_files_in_iso": [],
+            "created_sockets_in_iso": [],
+            "edges": 2,
+            "edges_sorted": true,
+            "forbidden_fields": false,
+            "header": {
+              "counts": {
+                "edges": 2,
+                "nodes": 12
+              },
+              "epoch": 2,
+              "kind": "content",
+              "params": {
+                "beta_milli": [
+                  250,
+                  250,
+                  250,
+                  250,
+                  0
+                ],
+                "content_dim": 512,
+                "directed": true,
+                "encoders": "hash-ngram.v1:256,hash-ngram.v1:64,hash-layout.v1:64,hash-code.v1:64,ocr:none",
+                "enrich_version": "enrich.v1",
+                "fusion_prior_milli": [
+                  1000,
+                  1000,
+                  1000,
+                  1000,
+                  1000
+                ],
+                "fusion_version": "fusion.v1",
+                "kmax": 16,
+                "semantic_alt_version": "semantic_alt.v1",
+                "similarity_version": "similarity.v2",
+                "symmetric_mode": "directed",
+                "tau_q16_per_space": [
+                  {
+                    "kmax": 16,
+                    "space": "text",
+                    "tau_q16": 19661
+                  },
+                  {
+                    "kmax": 16,
+                    "space": "struct",
+                    "tau_q16": 58982
+                  },
+                  {
+                    "kmax": 16,
+                    "space": "layout",
+                    "tau_q16": 58982
+                  },
+                  {
+                    "kmax": 16,
+                    "space": "code",
+                    "tau_q16": 58982
+                  },
+                  {
+                    "kmax": 16,
+                    "space": "fusion",
+                    "tau_q16": 58982
+                  }
+                ],
+                "views": "text,struct,layout,code,ocr"
+              },
+              "revision": 4,
+              "schema": "gorca.content.v1",
+              "scope": {
+                "id": 7,
+                "kind": "document"
+              },
+              "truncated": false
+            },
+            "leaked_words": [],
+            "mode": 384,
+            "nodes": 12,
+            "nodes_sorted": true,
+            "pass": true,
+            "sha256": "a227c46c579c317d1a7b0411686c51a6f926a4bace7bdced75ee301fdf90bca1"
+          },
+          "errors_truncation": {
+            "bad_format": {
+              "exit": 1,
+              "output_tail": "gorca debug: unsupported export format `yaml` (only jsonl)\n"
+            },
+            "bad_scope": {
+              "exit": 1,
+              "output_tail": "gorca debug: --scope does not match the fixture scope\n"
+            },
+            "created_files_in_iso": [],
+            "no_fixture": {
+              "exit": 1,
+              "mentions_fixture": true,
+              "output_tail": "gorca debug: no live content source is attached to the short-lived CLI; pass --fixture PATH (a snapshot fixture)\n"
+            },
+            "pass": true,
+            "truncation": {
+              "exit": 0,
+              "nodes": 2,
+              "truncated": true
+            }
+          },
+          "field_export_unchanged": {
+            "byte_equal": true,
+            "bytes": 3935,
+            "header": {
+              "availability": [
+                1000,
+                1000,
+                0
+              ],
+              "channels": "speech+braille",
+              "context": [
+                1000,
+                1000,
+                1000
+              ],
+              "epoch": 1,
+              "kind": "field",
+              "params": {
+                "field_version": "field.v1",
+                "include_geometry": true,
+                "lambda_milli": 150,
+                "max_hops": 2,
+                "max_nodes": 50000,
+                "max_scalars": 4096,
+                "requirement_table": "req.v1",
+                "rrf_k": 60,
+                "rrf_weights_milli": [
+                  1000,
+                  500,
+                  250
+                ],
+                "theta_q16": 32768,
+                "weight_table": "wt.v1"
+              },
+              "revision": 1,
+              "schema": "gorca.field.v1",
+              "scope": {
+                "id": 9,
+                "kind": "document"
+              },
+              "truncated": false
+            },
+            "leaks": [],
+            "pass": true,
+            "sha256": "9612bf2fc9e86a397819386ab7a62c5b6d403482ed54586000ed9a2561e2c76b"
+          },
+          "gv_g3_unchanged": {
+            "byte_equal": true,
+            "bytes": 2597,
+            "edges": 18,
+            "expected_bytes": 2597,
+            "expected_sha256": "b3b91dd68eb3608a86b1b7b92e8c33e7cec27d08db3fbd382474f9e5504b5de5",
+            "nodes": 6,
+            "note": "0.6 fixed-key G3 golden per docs/reports/2026-12-22-test-engineer-block060-results; ADR table mentions the earlier random-key 2601 B size",
+            "pass": true,
+            "sha256": "b3b91dd68eb3608a86b1b7b92e8c33e7cec27d08db3fbd382474f9e5504b5de5",
+            "valid_jsonl": true
+          },
+          "include_eval": {
+            "byte_equal": true,
+            "bytes": 3394,
+            "created_files_in_iso": [],
+            "eval_lines": 1,
+            "pass": true
+          }
+        },
+        "features_summary": {
+          "binaries": 2,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 21,
+          "result": "ok"
+        },
+        "logs": [
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/represent_tests.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/daemon_content_export.log"
+        ],
+        "python_old_0_6": {
+          "byte_equal": true,
+          "produced_sha256": "2b60e61cc095864848c81e77dfc63f8a486a5e17f14a9f24d5a0c26b5f0fad2c",
+          "step": {
+            "cmd": [
+              "<repo>/.toolchain/venv/bin/python3",
+              "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/reference-old/reference.py"
+            ],
+            "elapsed_s": 0.032,
+            "exit_code": 0,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/python_old_reference.log",
+            "name": "python_old_reference",
+            "timeout": false
+          },
+          "tracked_sha256": "2b60e61cc095864848c81e77dfc63f8a486a5e17f14a9f24d5a0c26b5f0fad2c"
+        },
+        "represent_summary": {
+          "binaries": 3,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 33,
+          "result": "ok"
+        }
+      },
+      "status": "pass",
+      "title": "Determinism/format: gorca.content.v1 byte-equal, text/keys/vectors-free; 0.6 field/GV/features unchanged"
+    },
+    "CB-3": {
+      "measurements": {
+        "content_tests": {
+          "content_export_is_deterministic_and_text_free": {
+            "matched": [
+              "tests::content_export_is_deterministic_and_text_free"
+            ],
+            "status": "PASS"
+          }
+        },
+        "core_preview_tests": {
+          "private_window_drops_all_cached_fields": {
+            "matched": [
+              "commands::tests::preview::private_window_drops_all_cached_fields"
+            ],
+            "status": "PASS"
+          },
+          "private_window_drops_the_related_index_and_updates_gauges": {
+            "matched": [
+              "commands::tests::preview::private_window_drops_the_related_index_and_updates_gauges"
+            ],
+            "status": "PASS"
+          },
+          "semantic_alternative_fails_closed_when_target_becomes_secret_before_activation": {
+            "matched": [
+              "commands::tests::preview::semantic_alternative_fails_closed_when_target_becomes_secret_before_activation"
+            ],
+            "status": "PASS"
+          },
+          "sensitive_app_produces_an_empty_related_index_and_no_content": {
+            "matched": [
+              "commands::tests::preview::sensitive_app_produces_an_empty_related_index_and_no_content"
+            ],
+            "status": "PASS"
+          }
+        },
+        "core_representation_tests": {
+          "content_cross_mask_enrichment_and_lazy_knn_counters_at_runtime": {
+            "matched": [
+              "representation::related_tests::content_cross_mask_enrichment_and_lazy_knn_counters_at_runtime"
+            ],
+            "status": "PASS"
+          },
+          "content_index_builds_layout_code_and_ranks_degraded_textless_query": {
+            "matched": [
+              "representation::related_tests::content_index_builds_layout_code_and_ranks_degraded_textless_query"
+            ],
+            "status": "PASS"
+          },
+          "document_x5_meta_redacts_unmarked_nodes_and_blocks_keys_vectors": {
+            "matched": [
+              "representation::related_tests::document_x5_meta_redacts_unmarked_nodes_and_blocks_keys_vectors"
+            ],
+            "status": "PASS"
+          },
+          "privacy_canaries": {
+            "matched": [
+              "representation::related_tests::privacy_canaries_get_no_vectors_and_stay_out_of_rankings_and_diagnostics"
+            ],
+            "status": "PASS"
+          },
+          "semantic_alt_core_content_similar_structural_secret_exclusion_and_determinism": {
+            "matched": [
+              "representation::related_tests::semantic_alt_core_content_similar_structural_secret_exclusion_and_determinism"
+            ],
+            "status": "PASS"
+          }
+        },
+        "export_canary_sensitive": {
+          "canary": {
+            "bytes": 5562,
+            "created_files_in_iso": [],
+            "created_sockets_in_iso": [],
+            "edges": 30,
+            "evaluation": {
+              "edges": 30,
+              "failures": [],
+              "leaks": [],
+              "nodes": 13,
+              "pass": true
+            },
+            "exit_code": 0,
+            "mode": 384,
+            "node_records": [
+              {
+                "class": "none",
+                "depth": 0,
+                "i": 0,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": false,
+                "role": 21,
+                "status": "structural",
+                "view_mask": 7
+              },
+              {
+                "class": "text",
+                "depth": 1,
+                "i": 1,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": false,
+                "role": 49,
+                "status": "covered",
+                "view_mask": 7
+              },
+              {
+                "class": "figure_name_only",
+                "depth": 1,
+                "i": 2,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": false,
+                "role": 23,
+                "status": "covered",
+                "view_mask": 7
+              },
+              {
+                "class": "code",
+                "depth": 1,
+                "i": 3,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": false,
+                "role": 12,
+                "status": "covered",
+                "view_mask": 15
+              },
+              {
+                "class": "text",
+                "depth": 1,
+                "i": 4,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": false,
+                "role": 70,
+                "status": "covered",
+                "view_mask": 6
+              },
+              {
+                "class": "text",
+                "depth": 2,
+                "i": 5,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": false,
+                "role": 49,
+                "status": "covered",
+                "view_mask": 6
+              },
+              {
+                "class": "code",
+                "depth": 1,
+                "i": 6,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": false,
+                "role": 12,
+                "status": "covered",
+                "view_mask": 6
+              },
+              {
+                "class": "text",
+                "depth": 1,
+                "i": 7,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": false,
+                "role": 49,
+                "status": "covered",
+                "view_mask": 7
+              },
+              {
+                "class": "none",
+                "depth": 1,
+                "i": 8,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": true,
+                "role": 71,
+                "status": "redacted",
+                "view_mask": 0
+              },
+              {
+                "class": "none",
+                "depth": 1,
+                "i": 9,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": true,
+                "role": 49,
+                "status": "redacted",
+                "view_mask": 0
+              },
+              {
+                "class": "none",
+                "depth": 1,
+                "i": 10,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": true,
+                "role": 78,
+                "status": "redacted",
+                "view_mask": 0
+              },
+              {
+                "class": "none",
+                "depth": 1,
+                "i": 11,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": true,
+                "role": 12,
+                "status": "redacted",
+                "view_mask": 0
+              },
+              {
+                "class": "none",
+                "depth": 1,
+                "i": 12,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": true,
+                "role": 49,
+                "status": "redacted",
+                "view_mask": 0
+              }
+            ],
+            "nodes": 13,
+            "redacted_nodes": 5,
+            "zero_mask_nodes": 5
+          },
+          "negative_controls": {
+            "code_redacted_missing": {
+              "detected": true,
+              "failures": [
+                "node3_redacted:True!=False",
+                "node3_missing_mask_bits:8"
+              ]
+            },
+            "code_view_missing": {
+              "detected": true,
+              "failures": [
+                "node3_missing_mask_bits:8"
+              ]
+            },
+            "code_x11_unredacted": {
+              "detected": true,
+              "failures": [
+                "node11_redacted:False!=True",
+                "node11_mask:15!=0"
+              ]
+            },
+            "editable_child_text_leak": {
+              "detected": true,
+              "failures": [
+                "node5_mask:7!=6"
+              ]
+            },
+            "editable_code_view_leak": {
+              "detected": true,
+              "failures": [
+                "node6_mask:15!=6"
+              ]
+            },
+            "editable_text_leak": {
+              "detected": true,
+              "failures": [
+                "node4_mask:7!=6"
+              ]
+            },
+            "password_unredacted": {
+              "detected": true,
+              "failures": [
+                "node8_redacted:False!=True",
+                "node8_mask:7!=0"
+              ]
+            },
+            "raw_token_leak": {
+              "detected": true,
+              "failures": [
+                "canary_leak:CODE-CANARY-TEXT-6,CODE-CANARY"
+              ]
+            },
+            "secret_unredacted": {
+              "detected": true,
+              "failures": [
+                "node9_redacted:False!=True",
+                "node9_mask:7!=0"
+              ]
+            },
+            "sensitive_node_unredacted": {
+              "detected": true,
+              "failures": [
+                "node0_not_redacted",
+                "node0_mask:1!=0"
+              ]
+            },
+            "sensitive_stem_leak": {
+              "detected": true,
+              "failures": [
+                "canary_leak:SENSITIVE-CANARY"
+              ]
+            },
+            "stem_leak": {
+              "detected": true,
+              "failures": [
+                "canary_leak:EDITABLE-CANARY"
+              ]
+            },
+            "terminal_unredacted": {
+              "detected": true,
+              "failures": [
+                "node10_redacted:False!=True",
+                "node10_mask:7!=0"
+              ]
+            },
+            "x11_prompt_unredacted": {
+              "detected": true,
+              "failures": [
+                "node12_redacted:False!=True",
+                "node12_mask:7!=0"
+              ]
+            }
+          },
+          "negative_controls_all_detected": true,
+          "pass": true,
+          "sensitive": {
+            "created_files_in_iso": [],
+            "edges": 0,
+            "evaluation": {
+              "edges": 0,
+              "failures": [],
+              "leaks": [],
+              "nodes": 5,
+              "pass": true
+            },
+            "exit_code": 0,
+            "node_records": [
+              {
+                "class": "none",
+                "depth": 0,
+                "i": 0,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": true,
+                "role": 21,
+                "status": "redacted",
+                "view_mask": 0
+              },
+              {
+                "class": "none",
+                "depth": 1,
+                "i": 1,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": true,
+                "role": 49,
+                "status": "redacted",
+                "view_mask": 0
+              },
+              {
+                "class": "none",
+                "depth": 1,
+                "i": 2,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": true,
+                "role": 12,
+                "status": "redacted",
+                "view_mask": 0
+              },
+              {
+                "class": "none",
+                "depth": 1,
+                "i": 3,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": true,
+                "role": 70,
+                "status": "redacted",
+                "view_mask": 0
+              },
+              {
+                "class": "none",
+                "depth": 1,
+                "i": 4,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": true,
+                "role": 78,
+                "status": "redacted",
+                "view_mask": 0
+              }
+            ],
+            "nodes": 5
+          }
+        },
+        "export_determinism_privacy": {
+          "byte_equal": true,
+          "bytes": 2565,
+          "created_files_in_iso": [],
+          "created_sockets_in_iso": [],
+          "edges": 2,
+          "edges_sorted": true,
+          "forbidden_fields": false,
+          "header": {
+            "counts": {
+              "edges": 2,
+              "nodes": 12
+            },
+            "epoch": 2,
+            "kind": "content",
+            "params": {
+              "beta_milli": [
+                250,
+                250,
+                250,
+                250,
+                0
+              ],
+              "content_dim": 512,
+              "directed": true,
+              "encoders": "hash-ngram.v1:256,hash-ngram.v1:64,hash-layout.v1:64,hash-code.v1:64,ocr:none",
+              "enrich_version": "enrich.v1",
+              "fusion_prior_milli": [
+                1000,
+                1000,
+                1000,
+                1000,
+                1000
+              ],
+              "fusion_version": "fusion.v1",
+              "kmax": 16,
+              "semantic_alt_version": "semantic_alt.v1",
+              "similarity_version": "similarity.v2",
+              "symmetric_mode": "directed",
+              "tau_q16_per_space": [
+                {
+                  "kmax": 16,
+                  "space": "text",
+                  "tau_q16": 19661
+                },
+                {
+                  "kmax": 16,
+                  "space": "struct",
+                  "tau_q16": 58982
+                },
+                {
+                  "kmax": 16,
+                  "space": "layout",
+                  "tau_q16": 58982
+                },
+                {
+                  "kmax": 16,
+                  "space": "code",
+                  "tau_q16": 58982
+                },
+                {
+                  "kmax": 16,
+                  "space": "fusion",
+                  "tau_q16": 58982
+                }
+              ],
+              "views": "text,struct,layout,code,ocr"
+            },
+            "revision": 4,
+            "schema": "gorca.content.v1",
+            "scope": {
+              "id": 7,
+              "kind": "document"
+            },
+            "truncated": false
+          },
+          "leaked_words": [],
+          "mode": 384,
+          "nodes": 12,
+          "nodes_sorted": true,
+          "pass": true,
+          "sha256": "a227c46c579c317d1a7b0411686c51a6f926a4bace7bdced75ee301fdf90bca1"
+        },
+        "feature_tests": {
+          "editable_and_empty_text_keep_layout_but_drop_text_canary": {
+            "matched": [
+              "views_tests::editable_and_empty_text_keep_layout_but_drop_text_canary"
+            ],
+            "status": "PASS"
+          },
+          "layout_view_is_text_free_invariant_and_geometry_bucketed": {
+            "matched": [
+              "views_tests::layout_view_is_text_free_invariant_and_geometry_bucketed"
+            ],
+            "status": "PASS"
+          },
+          "multi_view_result_debug_has_no_text_or_vectors": {
+            "matched": [
+              "views_tests::multi_view_result_debug_has_no_text_or_vectors"
+            ],
+            "status": "PASS"
+          },
+          "policy_exclusions_run_before_any_key_or_hash_for_all_views": {
+            "matched": [
+              "views_tests::policy_exclusions_run_before_any_key_or_hash_for_all_views"
+            ],
+            "status": "PASS"
+          },
+          "privacy_policy_excludes_every_canary_rule_before_any_hash_or_key": {
+            "matched": [
+              "tests::privacy_policy_excludes_every_canary_rule_before_any_hash_or_key"
+            ],
+            "status": "PASS"
+          }
+        },
+        "log_canary_leaks": {},
+        "logs": [
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/core_representation.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/core_preview.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/core_secret_x5_x6.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/features_tests.log"
+        ],
+        "negative_controls_all_detected": true,
+        "secret_x5_x6_checks": {
+          "x5_live_denylist_reload_marks_running_app_tree_and_fetches": {
+            "matched": [
+              "x5_live_denylist_reload_marks_running_app_tree_and_fetches"
+            ],
+            "status": "PASS"
+          },
+          "x5_provisional_marks_are_released_after_ordinary_appeared": {
+            "matched": [
+              "x5_provisional_marks_are_released_after_ordinary_appeared"
+            ],
+            "status": "PASS"
+          },
+          "x5_provisional_marks_stay_sticky_for_a_sensitive_appeared": {
+            "matched": [
+              "x5_provisional_marks_stay_sticky_for_a_sensitive_appeared"
+            ],
+            "status": "PASS"
+          },
+          "x5_provisional_marks_survive_empty_and_placeholder_appeared": {
+            "matched": [
+              "x5_provisional_marks_survive_empty_and_placeholder_appeared"
+            ],
+            "status": "PASS"
+          },
+          "x5_unresolved_placeholder_fetch_reply_is_fail_closed_before_appeared": {
+            "matched": [
+              "x5_unresolved_placeholder_fetch_reply_is_fail_closed_before_appeared"
+            ],
+            "status": "PASS"
+          },
+          "x6_cold_direct_focus_fetch_inside_modal_prompt_is_secret": {
+            "matched": [
+              "x6_cold_direct_focus_fetch_inside_modal_prompt_is_secret"
+            ],
+            "status": "PASS"
+          },
+          "x6_fetch_with_an_ordinary_app_gap_stays_visible": {
+            "matched": [
+              "x6_fetch_with_an_ordinary_app_gap_stays_visible"
+            ],
+            "status": "PASS"
+          },
+          "x6_fetch_with_an_ordinary_password_in_app_gap_stays_visible": {
+            "matched": [
+              "x6_fetch_with_an_ordinary_password_in_app_gap_stays_visible"
+            ],
+            "status": "PASS"
+          },
+          "x6_fetch_with_missing_intermediate_parent_fails_closed": {
+            "matched": [
+              "x6_fetch_with_missing_intermediate_parent_fails_closed"
+            ],
+            "status": "PASS"
+          },
+          "x6_verified_shell_lock_prompt_shape_is_secret_at_core_pipeline": {
+            "matched": [
+              "x6_verified_shell_lock_prompt_shape_is_secret_at_core_pipeline"
+            ],
+            "status": "PASS"
+          }
+        },
+        "secret_x5_x6_summary": {
+          "binaries": 1,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 10,
+          "result": "ok"
+        },
+        "secret_x5_x6_tests": {
+          "x5_live_denylist_reload_marks_running_app_tree_and_fetches": {
+            "status": "PASS"
+          },
+          "x5_provisional_marks_are_released_after_ordinary_appeared": {
+            "status": "PASS"
+          },
+          "x5_provisional_marks_stay_sticky_for_a_sensitive_appeared": {
+            "status": "PASS"
+          },
+          "x5_provisional_marks_survive_empty_and_placeholder_appeared": {
+            "status": "PASS"
+          },
+          "x5_unresolved_placeholder_fetch_reply_is_fail_closed_before_appeared": {
+            "status": "PASS"
+          },
+          "x6_cold_direct_focus_fetch_inside_modal_prompt_is_secret": {
+            "status": "PASS"
+          },
+          "x6_fetch_with_an_ordinary_app_gap_stays_visible": {
+            "status": "PASS"
+          },
+          "x6_fetch_with_an_ordinary_password_in_app_gap_stays_visible": {
+            "status": "PASS"
+          },
+          "x6_fetch_with_missing_intermediate_parent_fails_closed": {
+            "status": "PASS"
+          },
+          "x6_verified_shell_lock_prompt_shape_is_secret_at_core_pipeline": {
+            "status": "PASS"
+          }
+        }
+      },
+      "status": "pass",
+      "title": "Privacy canary: Layout/Code text-free, secrets/X-5/X-6/X-10/private excluded, revocation/masking, flag off/safe mode, zero files/sockets"
+    },
+    "CB-4": {
+      "measurements": {
+        "calibrated": {
+          "code": {
+            "kmax": 16,
+            "tau_cos": 0.9000076295109484,
+            "tau_q16": 58982
+          },
+          "fusion": {
+            "kmax": 16,
+            "tau_cos": 0.9000076295109484,
+            "tau_q16": 58982
+          },
+          "layout": {
+            "kmax": 16,
+            "tau_cos": 0.9000076295109484,
+            "tau_q16": 58982
+          },
+          "struct": {
+            "kmax": 16,
+            "tau_cos": 0.9000076295109484,
+            "tau_q16": 58982
+          },
+          "text": {
+            "kmax": 16,
+            "tau_cos": 0.30000762951094834,
+            "tau_q16": 19661
+          }
+        },
+        "calibration_summary": {
+          "code": {
+            "degree_max": 16,
+            "degree_median": 16,
+            "degree_p95": 16,
+            "density_milli": 314,
+            "edge_f1_milli": 862,
+            "edge_precision_milli": 1000,
+            "edge_recall_milli": 758,
+            "edges": 832,
+            "hub_concentration_milli": 19,
+            "isolated": 0,
+            "kmax": 16,
+            "nodes": 52,
+            "space": "code",
+            "tau_q16": 58982
+          },
+          "fusion": {
+            "degree_max": 16,
+            "degree_median": 16,
+            "degree_p95": 16,
+            "density_milli": 80,
+            "edge_f1_milli": 845,
+            "edge_precision_milli": 1000,
+            "edge_recall_milli": 731,
+            "edges": 2250,
+            "hub_concentration_milli": 14,
+            "isolated": 0,
+            "kmax": 16,
+            "nodes": 168,
+            "space": "fusion",
+            "tau_q16": 58982
+          },
+          "layout": {
+            "degree_max": 16,
+            "degree_median": 16,
+            "degree_p95": 16,
+            "density_milli": 80,
+            "edge_f1_milli": 813,
+            "edge_precision_milli": 951,
+            "edge_recall_milli": 710,
+            "edges": 2254,
+            "hub_concentration_milli": 14,
+            "isolated": 0,
+            "kmax": 16,
+            "nodes": 168,
+            "space": "layout",
+            "tau_q16": 58982
+          },
+          "struct": {
+            "degree_max": 16,
+            "degree_median": 16,
+            "degree_p95": 16,
+            "density_milli": 82,
+            "edge_f1_milli": 849,
+            "edge_precision_milli": 973,
+            "edge_recall_milli": 753,
+            "edges": 2313,
+            "hub_concentration_milli": 14,
+            "isolated": 0,
+            "kmax": 16,
+            "nodes": 168,
+            "space": "struct",
+            "tau_q16": 58982
+          },
+          "text": {
+            "degree_max": 10,
+            "degree_median": 3,
+            "degree_p95": 7,
+            "density_milli": 54,
+            "edge_f1_milli": 676,
+            "edge_precision_milli": 760,
+            "edge_recall_milli": 608,
+            "edges": 192,
+            "hub_concentration_milli": 52,
+            "isolated": 6,
+            "kmax": 16,
+            "nodes": 60,
+            "space": "text",
+            "tau_q16": 19661
+          }
+        },
+        "constants": {
+          "beta_milli": [
+            250,
+            250,
+            250,
+            250,
+            0
+          ],
+          "enrich_version": "enrich.v1",
+          "fusion_version": "fusion.v1",
+          "kmax": 16,
+          "related_version": "related.v2",
+          "related_weights_milli": [
+            1000,
+            500,
+            300,
+            300,
+            300,
+            250
+          ],
+          "semantic_alt_version": "semantic_alt.v1",
+          "similarity_version": "similarity.v2"
+        },
+        "logs": [
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/content_tests.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/python_content_reference.log"
+        ],
+        "tests": {
+          "cross_mask_graph_knn_and_ranking_are_reachable_under_v2": {
+            "matched": [
+              "tests::cross_mask_graph_knn_and_ranking_are_reachable_under_v2"
+            ],
+            "status": "PASS"
+          },
+          "fused_graph_and_knn_use_explicit_masks_and_ties": {
+            "matched": [
+              "tests::fused_graph_and_knn_use_explicit_masks_and_ties"
+            ],
+            "status": "PASS"
+          },
+          "graph_fixture_goldens_self_tie_duplicate_modes_and_cancellation": {
+            "matched": [
+              "tests::graph_fixture_goldens_self_tie_duplicate_modes_and_cancellation"
+            ],
+            "status": "PASS"
+          },
+          "hashngram_text_corpus_reproduces_calibration_and_rejects_tau_06": {
+            "matched": [
+              "tests::hashngram_text_corpus_reproduces_calibration_and_rejects_tau_06"
+            ],
+            "status": "PASS"
+          },
+          "mask_ceiling_reference_cases_and_invalid_inputs_fail_closed": {
+            "matched": [
+              "tests::mask_ceiling_reference_cases_and_invalid_inputs_fail_closed"
+            ],
+            "status": "PASS"
+          },
+          "similarity_table_matches_python_and_fails_closed_uncalibrated": {
+            "matched": [
+              "tests::similarity_table_matches_python_and_fails_closed_uncalibrated"
+            ],
+            "status": "PASS"
+          }
+        },
+        "text_tau06": {
+          "degree_max": 1,
+          "degree_median": 0,
+          "degree_p95": 0,
+          "density_milli": 1,
+          "edge_f1_milli": 16,
+          "edge_precision_milli": 1000,
+          "edge_recall_milli": 8,
+          "edges": 2,
+          "hub_concentration_milli": 500,
+          "isolated": 58,
+          "kmax": 16,
+          "nodes": 60,
+          "space": "text",
+          "tau_q16": 39321
+        }
+      },
+      "status": "pass",
+      "title": "Threshold/calibration: per-space frozen (tau_q16,kmax), report, no tau=0.6 default"
+    },
+    "CB-5": {
+      "measurements": {
+        "existing_corpus": {
+          "old_0_6_hashed_reference": {
+            "languages": {
+              "en": {
+                "hashed_mrr10": 0.9833,
+                "hashed_p5": 0.68,
+                "lexical_mrr10": 0.8986,
+                "lexical_p5": 0.62,
+                "n": 30
+              },
+              "ru": {
+                "hashed_mrr10": 0.912,
+                "hashed_p5": 0.5733,
+                "lexical_mrr10": 0.8381,
+                "lexical_p5": 0.4867,
+                "n": 30
+              }
+            },
+            "note": "kept for 0.6 regression (CB-10); not the CB-5 Related v2 measurement",
+            "pooled": {
+              "hashed_mrr10": 0.9477,
+              "hashed_p5": 0.6267,
+              "lexical_mrr10": 0.8684,
+              "lexical_p5": 0.5533,
+              "n": 60
+            },
+            "test_exit": 0
+          },
+          "related_v2": {
+            "disclosure": "Related v2 rank_related_v2 over Text-only views of the existing labelled ru+en 60-query corpus; the 0.6 hashed-text test remains separately in gorca-core related_quality for CB-10 regression",
+            "floors": {
+              "en_p5_floor": 0.6,
+              "pooled_mrr10_target": 0.9477,
+              "pooled_p5_hard": 0.6,
+              "pooled_p5_target": 0.6267,
+              "ru_p5_floor": 0.55
+            },
+            "languages": {
+              "en": {
+                "mrr10": 0.9833333333333333,
+                "n": 30,
+                "p10": 0.3733333333333336,
+                "p5": 0.6800000000000003
+              },
+              "ru": {
+                "mrr10": 0.912037037037037,
+                "n": 30,
+                "p10": 0.3333333333333334,
+                "p5": 0.5733333333333334
+              }
+            },
+            "params": {
+              "enrich": "enrich.v1",
+              "rrf_k": 60,
+              "similarity_version": "similarity.v2",
+              "views": "Text only (unchanged 60-query ru+en corpus has text blocks; no synthetic layout/code views are invented)",
+              "weights_milli": [
+                1000,
+                500,
+                300,
+                300,
+                300,
+                250
+              ]
+            },
+            "pooled": {
+              "mrr10": 0.9476851851851852,
+              "n": 60,
+              "p10": 0.3533333333333334,
+              "p5": 0.626666666666667
+            },
+            "profile": "release",
+            "schema": "related_v2_existing_corpus.v1"
+          },
+          "targets": {
+            "no_worse_than_0_6_target": true,
+            "related_v2_en_p5_floor_0_60": true,
+            "related_v2_pooled_mrr10_exact": 0.9476851851851852,
+            "related_v2_pooled_mrr10_rounded4": 0.9477,
+            "related_v2_pooled_mrr10_target_0_9477": true,
+            "related_v2_pooled_p5_exact": 0.626666666666667,
+            "related_v2_pooled_p5_hard_0_60": true,
+            "related_v2_pooled_p5_rounded4": 0.6267,
+            "related_v2_pooled_p5_target_0_6267": true,
+            "related_v2_ru_p5_floor_0_55": true
+          }
+        },
+        "logs": [
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/related_quality.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/testkit_content_gates.log"
+        ],
+        "multimodal": {
+          "checks": {
+            "degraded_gain": true,
+            "duplicate_exclusion": true,
+            "duplicate_indices": [
+              48,
+              49
+            ],
+            "mixed_gain": true,
+            "per_language_non_empty": true,
+            "text_rich_no_regression": true,
+            "text_rich_no_regression_base_fused": true,
+            "text_rich_no_regression_mrr": true,
+            "text_rich_no_regression_p5": true,
+            "textless_gain": true
+          },
+          "clusters": 8,
+          "disclosure": "synthetic 48-node (6/cluster, 4 en + 4 ru clusters) multimodal corpus with realistic candidate masks (Text+Struct+Layout, Struct+Layout for textless, Code where code-eligible) and degraded query masks (textless Struct+Layout, mixed Text+Code, text-only); 95% CI is normal-approximation over per-query paired deltas; v1 RRF row uses related.v2 engine with v1 weights [0,1000,500,0,0,250] over Text/Struct cosines and a synthetic equal-bounds geometry proximity list (not field psi); no thesis numbers used as targets",
+          "fixture_nodes": 50,
+          "languages": {
+            "en": {
+              "fused_with_enrich": {
+                "inferred_queries": 12,
+                "mrr10": 0.9791666666666666,
+                "p10": 0.45,
+                "p5": 0.8416666666666667
+              },
+              "n": 24,
+              "related_v2_with_enrich": {
+                "inferred_queries": 12,
+                "mrr10": 0.7493055555555554,
+                "p10": 0.38333333333333336,
+                "p5": 0.5666666666666667
+              }
+            },
+            "ru": {
+              "fused_with_enrich": {
+                "inferred_queries": 13,
+                "mrr10": 0.9791666666666666,
+                "p10": 0.4583333333333334,
+                "p5": 0.8416666666666667
+              },
+              "n": 24,
+              "related_v2_with_enrich": {
+                "inferred_queries": 13,
+                "mrr10": 0.7403769841269842,
+                "p10": 0.38333333333333336,
+                "p5": 0.5583333333333332
+              }
+            }
+          },
+          "profile": "release",
+          "quality_nodes": 48,
+          "schema": "related_quality_multiview.v1",
+          "subsets": {
+            "all": {
+              "ablations": {
+                "code": {
+                  "mrr10": 0.0,
+                  "n": 16,
+                  "p5": 0.0
+                },
+                "fused": {
+                  "base_no_enrich": {
+                    "inferred_queries": 0,
+                    "mrr10": 0.8731150793650794,
+                    "n": 48,
+                    "p5": 0.7250000000000002
+                  },
+                  "with_enrich": {
+                    "inferred_queries": 25,
+                    "mrr10": 0.9791666666666666,
+                    "n": 48,
+                    "p5": 0.8416666666666669
+                  }
+                },
+                "layout": {
+                  "mrr10": 0.9722222222222222,
+                  "n": 48,
+                  "p5": 0.9083333333333332
+                },
+                "related_v2": {
+                  "base_no_enrich": {
+                    "inferred_queries": 0,
+                    "mrr10": 0.7135912698412697,
+                    "n": 48,
+                    "p5": 0.5458333333333335
+                  },
+                  "with_enrich": {
+                    "inferred_queries": 25,
+                    "mrr10": 0.7448412698412697,
+                    "n": 48,
+                    "p5": 0.5625000000000001
+                  }
+                },
+                "struct": {
+                  "mrr10": 0.9166666666666669,
+                  "n": 48,
+                  "p5": 0.7833333333333338
+                },
+                "text": {
+                  "mrr10": 1.0,
+                  "n": 40,
+                  "p5": 0.7200000000000004
+                },
+                "v1_rrf_text_struct_graph": {
+                  "inferred_queries": 0,
+                  "mrr10": 1.0,
+                  "n": 48,
+                  "p10": 0.38333333333333347,
+                  "p5": 0.7666666666666669
+                },
+                "v2_fused_only_no_enrich": {
+                  "inferred_queries": 0,
+                  "mrr10": 0.8731150793650794,
+                  "n": 48,
+                  "p10": 0.4208333333333334,
+                  "p5": 0.7250000000000002
+                },
+                "v2_fused_plus_per_view_no_enrich": {
+                  "inferred_queries": 0,
+                  "mrr10": 0.7135912698412697,
+                  "n": 48,
+                  "p10": 0.36875000000000013,
+                  "p5": 0.5458333333333335
+                },
+                "v2_fused_plus_per_view_plus_enrich": {
+                  "inferred_queries": 25,
+                  "mrr10": 0.7448412698412697,
+                  "n": 48,
+                  "p10": 0.38333333333333347,
+                  "p5": 0.5625000000000001
+                },
+                "v2_related_plus_graph_proximity": {
+                  "inferred_queries": 25,
+                  "mrr10": 0.9375,
+                  "n": 48,
+                  "p10": 0.39791666666666675,
+                  "p5": 0.7625000000000002
+                }
+              },
+              "fused_enrichment_delta": {
+                "mrr10": {
+                  "ci95_high": 0.17866219885286697,
+                  "ci95_low": 0.03344097575030766,
+                  "mean": 0.10605158730158731,
+                  "n": 48
+                },
+                "p5": {
+                  "ci95_high": 0.19399886253952747,
+                  "ci95_low": 0.03933447079380582,
+                  "mean": 0.11666666666666665,
+                  "n": 48
+                },
+                "strict_gain": true
+              },
+              "n": 48,
+              "per_query_fused_base_mrr10": [
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.3333333333333333,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.25,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.25,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.2,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.2,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.3333333333333333,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.14285714285714285,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.2,
+                1.0
+              ],
+              "per_query_fused_base_p5": [
+                0.6,
+                1.0,
+                1.0,
+                0.8,
+                0.2,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.2,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.2,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.2,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                0.8,
+                0.2,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.4,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.2,
+                0.6
+              ],
+              "per_query_fused_enrich_mrr10": [
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.5,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.5,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "per_query_fused_enrich_p5": [
+                0.6,
+                1.0,
+                1.0,
+                0.8,
+                0.6,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                0.8,
+                0.6,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.6
+              ]
+            },
+            "degraded": {
+              "ablations": {
+                "code": {
+                  "mrr10": 0.0,
+                  "n": 8,
+                  "p5": 0.0
+                },
+                "fused": {
+                  "base_no_enrich": {
+                    "inferred_queries": 0,
+                    "mrr10": 0.4128968253968253,
+                    "n": 24,
+                    "p5": 0.3333333333333333
+                  },
+                  "with_enrich": {
+                    "inferred_queries": 22,
+                    "mrr10": 0.625,
+                    "n": 24,
+                    "p5": 0.5666666666666668
+                  }
+                },
+                "layout": {
+                  "mrr10": 0.9583333333333334,
+                  "n": 16,
+                  "p5": 0.8875000000000001
+                },
+                "related_v2": {
+                  "base_no_enrich": {
+                    "inferred_queries": 0,
+                    "mrr10": 0.6041666666666666,
+                    "n": 24,
+                    "p5": 0.42500000000000004
+                  },
+                  "with_enrich": {
+                    "inferred_queries": 22,
+                    "mrr10": 0.6666666666666666,
+                    "n": 24,
+                    "p5": 0.48333333333333334
+                  }
+                },
+                "struct": {
+                  "mrr10": 1.0,
+                  "n": 8,
+                  "p5": 0.8499999999999999
+                },
+                "text": {
+                  "mrr10": 1.0,
+                  "n": 8,
+                  "p5": 0.7999999999999999
+                },
+                "v1_rrf_text_struct_graph": {
+                  "inferred_queries": 0,
+                  "mrr10": 1.0,
+                  "n": 24,
+                  "p10": 0.4333333333333334,
+                  "p5": 0.8666666666666668
+                },
+                "v2_fused_only_no_enrich": {
+                  "inferred_queries": 0,
+                  "mrr10": 0.4128968253968253,
+                  "n": 24,
+                  "p10": 0.2333333333333333,
+                  "p5": 0.3333333333333333
+                },
+                "v2_fused_plus_per_view_no_enrich": {
+                  "inferred_queries": 0,
+                  "mrr10": 0.6041666666666666,
+                  "n": 24,
+                  "p10": 0.2708333333333334,
+                  "p5": 0.42500000000000004
+                },
+                "v2_fused_plus_per_view_plus_enrich": {
+                  "inferred_queries": 22,
+                  "mrr10": 0.6666666666666666,
+                  "n": 24,
+                  "p10": 0.30000000000000004,
+                  "p5": 0.48333333333333334
+                },
+                "v2_related_plus_graph_proximity": {
+                  "inferred_queries": 22,
+                  "mrr10": 0.7548611111111111,
+                  "n": 24,
+                  "p10": 0.3916666666666668,
+                  "p5": 0.7000000000000002
+                }
+              },
+              "fused_enrichment_delta": {
+                "mrr10": {
+                  "ci95_high": 0.3443479609403852,
+                  "ci95_low": 0.07985838826596403,
+                  "mean": 0.21210317460317463,
+                  "n": 24
+                },
+                "p5": {
+                  "ci95_high": 0.37320364363435365,
+                  "ci95_low": 0.09346302303231299,
+                  "mean": 0.2333333333333333,
+                  "n": 24
+                },
+                "strict_gain": true
+              },
+              "n": 24,
+              "per_query_fused_base_mrr10": [
+                1.0,
+                0.3333333333333333,
+                0.0,
+                1.0,
+                0.25,
+                0.0,
+                1.0,
+                0.25,
+                0.0,
+                1.0,
+                0.2,
+                0.0,
+                1.0,
+                0.2,
+                0.0,
+                1.0,
+                0.3333333333333333,
+                0.0,
+                1.0,
+                0.14285714285714285,
+                0.0,
+                1.0,
+                0.2,
+                0.0
+              ],
+              "per_query_fused_base_p5": [
+                0.8,
+                0.2,
+                0.0,
+                0.8,
+                0.2,
+                0.0,
+                0.8,
+                0.2,
+                0.0,
+                0.8,
+                0.2,
+                0.0,
+                0.8,
+                0.2,
+                0.0,
+                0.8,
+                0.4,
+                0.0,
+                0.8,
+                0.0,
+                0.0,
+                0.8,
+                0.2,
+                0.0
+              ],
+              "per_query_fused_enrich_mrr10": [
+                1.0,
+                0.5,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                1.0,
+                0.5,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0
+              ],
+              "per_query_fused_enrich_p5": [
+                0.8,
+                0.6,
+                0.0,
+                0.8,
+                1.0,
+                0.0,
+                0.8,
+                1.0,
+                0.0,
+                0.8,
+                1.0,
+                0.0,
+                0.8,
+                0.6,
+                0.0,
+                0.8,
+                1.0,
+                0.0,
+                0.8,
+                1.0,
+                0.0,
+                0.8,
+                1.0,
+                0.0
+              ]
+            },
+            "mixed": {
+              "ablations": {
+                "code": {
+                  "mrr10": 0.0,
+                  "n": 8,
+                  "p5": 0.0
+                },
+                "fused": {
+                  "base_no_enrich": {
+                    "inferred_queries": 0,
+                    "mrr10": 0.15297619047619046,
+                    "n": 8,
+                    "p5": 0.025
+                  },
+                  "with_enrich": {
+                    "inferred_queries": 6,
+                    "mrr10": 0.6607142857142857,
+                    "n": 8,
+                    "p5": 0.325
+                  }
+                },
+                "layout": {
+                  "mrr10": 0.0,
+                  "n": 0,
+                  "p5": 0.0
+                },
+                "related_v2": {
+                  "base_no_enrich": {
+                    "inferred_queries": 0,
+                    "mrr10": 0.0,
+                    "n": 8,
+                    "p5": 0.0
+                  },
+                  "with_enrich": {
+                    "inferred_queries": 6,
+                    "mrr10": 0.3333333333333333,
+                    "n": 8,
+                    "p5": 0.27499999999999997
+                  }
+                },
+                "struct": {
+                  "mrr10": 0.0,
+                  "n": 0,
+                  "p5": 0.0
+                },
+                "text": {
+                  "mrr10": 1.0,
+                  "n": 8,
+                  "p5": 0.6
+                },
+                "v1_rrf_text_struct_graph": {
+                  "inferred_queries": 0,
+                  "mrr10": 1.0,
+                  "n": 8,
+                  "p10": 0.3,
+                  "p5": 0.6
+                },
+                "v2_fused_only_no_enrich": {
+                  "inferred_queries": 0,
+                  "mrr10": 0.15297619047619046,
+                  "n": 8,
+                  "p10": 0.2125,
+                  "p5": 0.025
+                },
+                "v2_fused_plus_per_view_no_enrich": {
+                  "inferred_queries": 0,
+                  "mrr10": 0.0,
+                  "n": 8,
+                  "p10": 0.0,
+                  "p5": 0.0
+                },
+                "v2_fused_plus_per_view_plus_enrich": {
+                  "inferred_queries": 6,
+                  "mrr10": 0.3333333333333333,
+                  "n": 8,
+                  "p10": 0.1875,
+                  "p5": 0.27499999999999997
+                },
+                "v2_related_plus_graph_proximity": {
+                  "inferred_queries": 6,
+                  "mrr10": 0.7375,
+                  "n": 8,
+                  "p10": 0.27499999999999997,
+                  "p5": 0.5
+                }
+              },
+              "fused_enrichment_delta": {
+                "mrr10": {
+                  "ci95_high": 0.7523151607455181,
+                  "ci95_low": 0.26316102973067235,
+                  "mean": 0.5077380952380952,
+                  "n": 8
+                },
+                "p5": {
+                  "ci95_high": 0.4200249973963757,
+                  "ci95_low": 0.17997500260362426,
+                  "mean": 0.3,
+                  "n": 8
+                },
+                "strict_gain": true
+              },
+              "n": 8,
+              "per_query_fused_base_mrr10": [
+                0.14285714285714285,
+                0.14285714285714285,
+                0.14285714285714285,
+                0.14285714285714285,
+                0.14285714285714285,
+                0.2,
+                0.14285714285714285,
+                0.16666666666666666
+              ],
+              "per_query_fused_base_p5": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.2,
+                0.0,
+                0.0
+              ],
+              "per_query_fused_enrich_mrr10": [
+                1.0,
+                1.0,
+                0.5,
+                0.5,
+                0.14285714285714285,
+                1.0,
+                0.14285714285714285,
+                1.0
+              ],
+              "per_query_fused_enrich_p5": [
+                0.4,
+                0.4,
+                0.4,
+                0.4,
+                0.0,
+                0.6,
+                0.0,
+                0.4
+              ]
+            },
+            "text_rich": {
+              "ablations": {
+                "code": {
+                  "mrr10": 0.0,
+                  "n": 16,
+                  "p5": 0.0
+                },
+                "fused": {
+                  "base_no_enrich": {
+                    "inferred_queries": 0,
+                    "mrr10": 1.0,
+                    "n": 40,
+                    "p5": 0.8300000000000003
+                  },
+                  "with_enrich": {
+                    "inferred_queries": 17,
+                    "mrr10": 1.0,
+                    "n": 40,
+                    "p5": 0.8300000000000003
+                  }
+                },
+                "layout": {
+                  "mrr10": 0.9666666666666666,
+                  "n": 40,
+                  "p5": 0.8900000000000002
+                },
+                "related_v2": {
+                  "base_no_enrich": {
+                    "inferred_queries": 0,
+                    "mrr10": 0.6938095238095238,
+                    "n": 40,
+                    "p5": 0.5600000000000002
+                  },
+                  "with_enrich": {
+                    "inferred_queries": 17,
+                    "mrr10": 0.6938095238095238,
+                    "n": 40,
+                    "p5": 0.5000000000000001
+                  }
+                },
+                "struct": {
+                  "mrr10": 0.9,
+                  "n": 40,
+                  "p5": 0.7700000000000007
+                },
+                "text": {
+                  "mrr10": 1.0,
+                  "n": 40,
+                  "p5": 0.7200000000000004
+                },
+                "v1_rrf_text_struct_graph": {
+                  "inferred_queries": 0,
+                  "mrr10": 1.0,
+                  "n": 40,
+                  "p10": 0.3600000000000002,
+                  "p5": 0.7200000000000004
+                },
+                "v2_fused_only_no_enrich": {
+                  "inferred_queries": 0,
+                  "mrr10": 1.0,
+                  "n": 40,
+                  "p10": 0.4450000000000001,
+                  "p5": 0.8300000000000003
+                },
+                "v2_fused_plus_per_view_no_enrich": {
+                  "inferred_queries": 0,
+                  "mrr10": 0.6938095238095238,
+                  "n": 40,
+                  "p10": 0.3600000000000002,
+                  "p5": 0.5600000000000002
+                },
+                "v2_fused_plus_per_view_plus_enrich": {
+                  "inferred_queries": 17,
+                  "mrr10": 0.6938095238095238,
+                  "n": 40,
+                  "p10": 0.3600000000000002,
+                  "p5": 0.5000000000000001
+                },
+                "v2_related_plus_graph_proximity": {
+                  "inferred_queries": 17,
+                  "mrr10": 0.925,
+                  "n": 40,
+                  "p10": 0.3775000000000002,
+                  "p5": 0.7200000000000004
+                }
+              },
+              "fused_enrichment_delta": {
+                "mrr10": {
+                  "ci95_high": 0.0,
+                  "ci95_low": 0.0,
+                  "mean": 0.0,
+                  "n": 40
+                },
+                "p5": {
+                  "ci95_high": 0.0,
+                  "ci95_low": 0.0,
+                  "mean": 0.0,
+                  "n": 40
+                },
+                "strict_gain": false
+              },
+              "n": 40,
+              "per_query_fused_base_mrr10": [
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "per_query_fused_base_p5": [
+                0.6,
+                1.0,
+                1.0,
+                0.8,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                0.8,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6
+              ],
+              "per_query_fused_enrich_mrr10": [
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "per_query_fused_enrich_p5": [
+                0.6,
+                1.0,
+                1.0,
+                0.8,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                0.8,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6
+              ]
+            },
+            "textless": {
+              "ablations": {
+                "code": {
+                  "mrr10": 0.0,
+                  "n": 0,
+                  "p5": 0.0
+                },
+                "fused": {
+                  "base_no_enrich": {
+                    "inferred_queries": 0,
+                    "mrr10": 0.23869047619047615,
+                    "n": 8,
+                    "p5": 0.19999999999999998
+                  },
+                  "with_enrich": {
+                    "inferred_queries": 8,
+                    "mrr10": 0.875,
+                    "n": 8,
+                    "p5": 0.9
+                  }
+                },
+                "layout": {
+                  "mrr10": 1.0,
+                  "n": 8,
+                  "p5": 1.0
+                },
+                "related_v2": {
+                  "base_no_enrich": {
+                    "inferred_queries": 0,
+                    "mrr10": 0.8125,
+                    "n": 8,
+                    "p5": 0.475
+                  },
+                  "with_enrich": {
+                    "inferred_queries": 8,
+                    "mrr10": 1.0,
+                    "n": 8,
+                    "p5": 0.875
+                  }
+                },
+                "struct": {
+                  "mrr10": 1.0,
+                  "n": 8,
+                  "p5": 0.8499999999999999
+                },
+                "text": {
+                  "mrr10": 0.0,
+                  "n": 0,
+                  "p5": 0.0
+                },
+                "v1_rrf_text_struct_graph": {
+                  "inferred_queries": 0,
+                  "mrr10": 1.0,
+                  "n": 8,
+                  "p10": 0.5,
+                  "p5": 1.0
+                },
+                "v2_fused_only_no_enrich": {
+                  "inferred_queries": 0,
+                  "mrr10": 0.23869047619047615,
+                  "n": 8,
+                  "p10": 0.3,
+                  "p5": 0.19999999999999998
+                },
+                "v2_fused_plus_per_view_no_enrich": {
+                  "inferred_queries": 0,
+                  "mrr10": 0.8125,
+                  "n": 8,
+                  "p10": 0.4124999999999999,
+                  "p5": 0.475
+                },
+                "v2_fused_plus_per_view_plus_enrich": {
+                  "inferred_queries": 8,
+                  "mrr10": 1.0,
+                  "n": 8,
+                  "p10": 0.5,
+                  "p5": 0.875
+                },
+                "v2_related_plus_graph_proximity": {
+                  "inferred_queries": 8,
+                  "mrr10": 1.0,
+                  "n": 8,
+                  "p10": 0.5,
+                  "p5": 0.975
+                }
+              },
+              "fused_enrichment_delta": {
+                "mrr10": {
+                  "ci95_high": 0.8029811383194138,
+                  "ci95_low": 0.469637909299634,
+                  "mean": 0.6363095238095239,
+                  "n": 8
+                },
+                "p5": {
+                  "ci95_high": 0.8385929291125633,
+                  "ci95_low": 0.5614070708874366,
+                  "mean": 0.7,
+                  "n": 8
+                },
+                "strict_gain": true
+              },
+              "n": 8,
+              "per_query_fused_base_mrr10": [
+                0.3333333333333333,
+                0.25,
+                0.25,
+                0.2,
+                0.2,
+                0.3333333333333333,
+                0.14285714285714285,
+                0.2
+              ],
+              "per_query_fused_base_p5": [
+                0.2,
+                0.2,
+                0.2,
+                0.2,
+                0.2,
+                0.4,
+                0.0,
+                0.2
+              ],
+              "per_query_fused_enrich_mrr10": [
+                0.5,
+                1.0,
+                1.0,
+                1.0,
+                0.5,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "per_query_fused_enrich_p5": [
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                1.0,
+                1.0,
+                1.0
+              ]
+            }
+          },
+          "text_baseline_text_rich": {
+            "mrr10": 1.0,
+            "n": 40,
+            "p5": 0.7200000000000004
+          }
+        },
+        "testkit_gates_exit": 0
+      },
+      "status": "pass",
+      "title": "Related v2 quality/ablations: existing 60-query ru+en corpus via Related v2 ranks + new multimodal per-language corpus/ablations"
+    },
+    "CB-6": {
+      "measurements": {
+        "core_warm_10k_gate": {
+          "exit": 0,
+          "tests": {
+            "representation::related_tests::content_warm_query_10k_p99_gate": {
+              "status": "PASS"
+            }
+          }
+        },
+        "fused_scan_semantic_alt": {
+          "fused_lazy_scan": {
+            "100k": {
+              "candidates": 100000,
+              "limit_ms": 20.0,
+              "p99_ms": 10.210317,
+              "pass": true,
+              "summary": {
+                "max_ms": 10.210317,
+                "mean_ms": 9.3304521,
+                "min_ms": 9.033999,
+                "n": 20,
+                "p50_ms": 9.183017999999999,
+                "p95_ms": 9.805327,
+                "p99_ms": 10.210317
+              }
+            },
+            "10k": {
+              "candidates": 10000,
+              "limit_ms": 3.0,
+              "p99_ms": 1.051688,
+              "pass": true,
+              "summary": {
+                "max_ms": 1.051688,
+                "mean_ms": 0.7878851399999998,
+                "min_ms": 0.651236,
+                "n": 50,
+                "p50_ms": 0.783902,
+                "p95_ms": 0.923303,
+                "p99_ms": 1.051688
+              }
+            }
+          },
+          "profile": "release",
+          "semantic_alt_10k": {
+            "candidates": 10000,
+            "limit_ms": 50.0,
+            "p99_ms": 1.18079,
+            "pass": true,
+            "summary": {
+              "max_ms": 1.18079,
+              "mean_ms": 0.74011548,
+              "min_ms": 0.5809190000000001,
+              "n": 50,
+              "p50_ms": 0.698651,
+              "p95_ms": 0.984247,
+              "p99_ms": 1.18079
+            }
+          },
+          "table_fusion": {
+            "kmax": 16,
+            "tau_q16": 58982,
+            "version": "similarity.v2"
+          }
+        },
+        "key_to_speech_ab": {
+          "abs_delta_p99_ms": 0.0013639999999999763,
+          "background_build_active": true,
+          "baseline_key_to_speech_p99_ms": 0.240043,
+          "checks": {
+            "abs_delta_p99_target_0.2ms": true,
+            "abs_delta_p99_under_ceiling_0.5ms": true,
+            "announcement_alert_speaks": true,
+            "background_build_active": true,
+            "baseline_p99_under_15ms": true,
+            "input_alert_speaks": true,
+            "loaded_p99_under_15ms": true,
+            "post_stop_key_speaks": true,
+            "stop_has_no_speech": true,
+            "stop_notifies_epoch": true
+          },
+          "delta_p99_ms": 0.0013639999999999763,
+          "loaded_key_to_speech_p99_ms": 0.24140699999999998,
+          "metric": "Core ReaderSenders.key send -> SpeechOut::submit (gorca-side key -> speech), in-process",
+          "note": "0.6 Reader key->speech A/B with background related (v1) builds; v2 content-worker load not exercised by this test",
+          "pass": true,
+          "rounds": 3,
+          "samples_per_arm": 750,
+          "samples_per_arm_per_round": 250,
+          "target_met_0.2ms": true
+        },
+        "key_to_speech_ab_raw": {
+          "abs_delta_p99_ms": 0.0013639999999999763,
+          "adr_abs_p99_ms": 15.0,
+          "adr_ceiling_delta_ms": 0.5,
+          "adr_target_delta_ms": 0.2,
+          "alerts_and_stop": {
+            "input_alert_latency_ms": 0.12453499999999999,
+            "input_alert_text": "Insert stuck, tap Insert",
+            "latency_ms": 0.046374,
+            "text": "PERF ALERT: build in progress"
+          },
+          "background_build_active": true,
+          "baseline": {
+            "max_ms": 0.27889800000000003,
+            "mean_ms": 0.09174600000000008,
+            "min_ms": 0.005639,
+            "n": 750,
+            "p50_ms": 0.075377,
+            "p95_ms": 0.216641,
+            "p99_ms": 0.240043
+          },
+          "baseline_key_to_speech_p99_ms": 0.240043,
+          "delta_p99_ms": 0.0013639999999999763,
+          "errors": 0,
+          "interleaving": "alternating arm order per round",
+          "load_runs": [
+            {
+              "completed_after": 10,
+              "completed_before": 0,
+              "failed_total": 0,
+              "related_builds_delta": 10,
+              "round": 0,
+              "submitted_after": 11,
+              "submitted_before": 1,
+              "vector_bytes_end": 32883200,
+              "vector_entries_end": 30010
+            },
+            {
+              "completed_after": 10,
+              "completed_before": 0,
+              "failed_total": 0,
+              "related_builds_delta": 10,
+              "round": 1,
+              "submitted_after": 11,
+              "submitted_before": 1,
+              "vector_bytes_end": 72343040,
+              "vector_entries_end": 66022
+            },
+            {
+              "completed_after": 11,
+              "completed_before": 0,
+              "failed_total": 0,
+              "related_builds_delta": 11,
+              "round": 2,
+              "submitted_after": 12,
+              "submitted_before": 1,
+              "vector_bytes_end": 75631360,
+              "vector_entries_end": 69023
+            }
+          ],
+          "loaded": {
+            "max_ms": 1.0822019999999999,
+            "mean_ms": 0.0815497266666667,
+            "min_ms": 0.0065899999999999995,
+            "n": 750,
+            "p50_ms": 0.068113,
+            "p95_ms": 0.21393700000000002,
+            "p99_ms": 0.24140699999999998
+          },
+          "loaded_key_to_speech_p99_ms": 0.24140699999999998,
+          "metric": "Core ReaderSenders.key send -> SpeechOut::submit (gorca-side key -> speech), in-process",
+          "pacing_ms": 2,
+          "profile": "release",
+          "rounds": 3,
+          "rounds_detail": [
+            {
+              "arm": "baseline",
+              "round": 0,
+              "samples_ms": [
+                0.13139599999999999,
+                0.159515,
+                0.062148,
+                0.138832,
+                0.058688,
+                0.018859,
+                0.138409,
+                0.15474400000000002,
+                0.10843,
+                0.067955,
+                0.06900099999999999,
+                0.066127,
+                0.240549,
+                0.215732,
+                0.216893,
+                0.091389,
+                0.135684,
+                0.136245,
+                0.141877,
+                0.136759,
+                0.221979,
+                0.19707,
+                0.203841,
+                0.19989,
+                0.18564,
+                0.225621,
+                0.21446,
+                0.13844700000000001,
+                0.145315,
+                0.13988699999999998,
+                0.152968,
+                0.032539,
+                0.227056,
+                0.14691500000000002,
+                0.133748,
+                0.139381,
+                0.07195,
+                0.067897,
+                0.143437,
+                0.215811,
+                0.204343,
+                0.25310099999999996,
+                0.105417,
+                0.067891,
+                0.144324,
+                0.14109,
+                0.149532,
+                0.138766,
+                0.13351,
+                0.146154,
+                0.21163,
+                0.206728,
+                0.214901,
+                0.176622,
+                0.173944,
+                0.139967,
+                0.176711,
+                0.204467,
+                0.214732,
+                0.208036,
+                0.196138,
+                0.210845,
+                0.208671,
+                0.143697,
+                0.15144600000000003,
+                0.143886,
+                0.27212,
+                0.203107,
+                0.209206,
+                0.211204,
+                0.154566,
+                0.082741,
+                0.136571,
+                0.157374,
+                0.14949700000000002,
+                0.20952199999999999,
+                0.14183800000000002,
+                0.149007,
+                0.145349,
+                0.21604099999999998,
+                0.206567,
+                0.14596800000000001,
+                0.140796,
+                0.151044,
+                0.164975,
+                0.146251,
+                0.220901,
+                0.18691000000000002,
+                0.109117,
+                0.08195,
+                0.076988,
+                0.034572,
+                0.079581,
+                0.040432,
+                0.087599,
+                0.17671,
+                0.179997,
+                0.076832,
+                0.142781,
+                0.119408,
+                0.077574,
+                0.074959,
+                0.068049,
+                0.07324499999999999,
+                0.110655,
+                0.15693900000000002,
+                0.12765500000000002,
+                0.144365,
+                0.163929,
+                0.143936,
+                0.07862100000000001,
+                0.07228899999999999,
+                0.046122,
+                0.111108,
+                0.147038,
+                0.08673199999999999,
+                0.14156,
+                0.096384,
+                0.092143,
+                0.110815,
+                0.10785099999999999,
+                0.134607,
+                0.09539199999999999,
+                0.058172,
+                0.055084,
+                0.094262,
+                0.13195099999999998,
+                0.06769,
+                0.034341,
+                0.033068,
+                0.037393,
+                0.04036,
+                0.049725000000000005,
+                0.032759,
+                0.034205,
+                0.034366999999999995,
+                0.076407,
+                0.032596,
+                0.035817,
+                0.089816,
+                0.034407,
+                0.034022000000000004,
+                0.034515,
+                0.035926999999999994,
+                0.036782,
+                0.036805,
+                0.056288,
+                0.09182399999999999,
+                0.052619,
+                0.054271,
+                0.069757,
+                0.05346,
+                0.054641,
+                0.053211,
+                0.05429,
+                0.052753999999999995,
+                0.032138,
+                0.06707400000000001,
+                0.034632,
+                0.03234,
+                0.036007000000000004,
+                0.040506999999999994,
+                0.033077999999999996,
+                0.034968,
+                0.033462,
+                0.08608700000000001,
+                0.033866,
+                0.036912999999999994,
+                0.036173000000000004,
+                0.032950999999999994,
+                0.033547,
+                0.077229,
+                0.090228,
+                0.089333,
+                0.07669999999999999,
+                0.025009,
+                0.057344,
+                0.052873,
+                0.052474,
+                0.041217000000000004,
+                0.052367000000000004,
+                0.057874999999999996,
+                0.0709,
+                0.056955,
+                0.054845,
+                0.078206,
+                0.044109,
+                0.047908000000000006,
+                0.020671,
+                0.043151,
+                0.020927,
+                0.06316300000000001,
+                0.021977,
+                0.021043000000000003,
+                0.094393,
+                0.056597,
+                0.073482,
+                0.00834,
+                0.00583,
+                0.005639,
+                0.005699999999999999,
+                0.005652,
+                0.0056749999999999995,
+                0.005701,
+                0.0058189999999999995,
+                0.005712,
+                0.0077209999999999996,
+                0.0057150000000000005,
+                0.005778,
+                0.007436,
+                0.005844,
+                0.005755,
+                0.005964,
+                0.011368,
+                0.0057599999999999995,
+                0.005738999999999999,
+                0.0057989999999999995,
+                0.012299000000000001,
+                0.0059370000000000004,
+                0.005830999999999999,
+                0.022548000000000002,
+                0.032524000000000004,
+                0.009470000000000001,
+                0.17593799999999998,
+                0.134859,
+                0.157171,
+                0.209327,
+                0.225016,
+                0.212398,
+                0.228023,
+                0.232509,
+                0.221068,
+                0.14194199999999998,
+                0.17941800000000002,
+                0.154409,
+                0.241094,
+                0.26616900000000004,
+                0.219188,
+                0.15767,
+                0.14821800000000002,
+                0.145184,
+                0.146047,
+                0.149999,
+                0.232376,
+                0.16496300000000003,
+                0.161915,
+                0.14664100000000002,
+                0.121557,
+                0.162937,
+                0.153824
+              ],
+              "summary_ms": {
+                "max_ms": 0.27212,
+                "mean_ms": 0.10609137599999995,
+                "min_ms": 0.005639,
+                "n": 250,
+                "p50_ms": 0.092143,
+                "p95_ms": 0.221068,
+                "p99_ms": 0.25310099999999996
+              }
+            },
+            {
+              "arm": "loaded",
+              "round": 0,
+              "samples_ms": [
+                0.138064,
+                0.143013,
+                0.140405,
+                0.129124,
+                0.223446,
+                0.214376,
+                0.217748,
+                0.165053,
+                0.121721,
+                0.160935,
+                0.21274,
+                0.149229,
+                0.185688,
+                0.131761,
+                0.16478299999999999,
+                0.151981,
+                0.24140699999999998,
+                0.168772,
+                0.150423,
+                0.165577,
+                0.123488,
+                0.172788,
+                0.199031,
+                0.228778,
+                0.148951,
+                0.147672,
+                0.143516,
+                0.143457,
+                0.205185,
+                0.038966,
+                0.036331999999999996,
+                0.036738,
+                0.112115,
+                0.03576,
+                0.035048,
+                0.038704,
+                0.034709000000000004,
+                0.035439,
+                0.03579,
+                0.034442,
+                0.034831,
+                0.036579,
+                0.034932,
+                0.03362,
+                0.022988,
+                0.056743,
+                0.008787000000000001,
+                0.007219,
+                0.00718,
+                0.006973999999999999,
+                0.008307,
+                0.010345,
+                0.007068,
+                0.008509,
+                0.007221999999999999,
+                0.00679,
+                0.008354,
+                0.007437,
+                0.008116,
+                0.007097999999999999,
+                0.02899,
+                0.036874,
+                0.02234,
+                0.034903,
+                0.08335000000000001,
+                0.035151,
+                0.034533,
+                0.036021,
+                0.08179800000000001,
+                0.037424,
+                0.007903,
+                0.0065899999999999995,
+                0.031538000000000004,
+                0.061729000000000006,
+                0.056117,
+                0.070311,
+                0.055336,
+                0.036105,
+                0.156721,
+                0.059385,
+                0.036225,
+                0.040704000000000004,
+                0.036199999999999996,
+                0.036496,
+                0.035482,
+                0.034888999999999996,
+                0.036862,
+                0.034969,
+                0.03604,
+                0.010368,
+                0.09903,
+                0.082605,
+                0.048898,
+                0.070091,
+                0.11053800000000001,
+                0.028155,
+                0.106849,
+                0.023424,
+                0.083382,
+                0.021887,
+                0.08752,
+                0.09278800000000001,
+                0.034255,
+                0.018907,
+                0.018769,
+                0.016886,
+                0.016474,
+                0.016781,
+                0.024755,
+                0.035483,
+                0.040538,
+                0.129128,
+                0.009485,
+                0.07794899999999999,
+                0.168797,
+                0.031473,
+                0.119975,
+                0.133598,
+                0.116635,
+                0.071808,
+                0.140468,
+                0.163428,
+                0.17175,
+                0.12052600000000001,
+                0.15040499999999998,
+                0.137051,
+                0.16014299999999998,
+                0.035167,
+                0.17474,
+                0.147428,
+                0.107989,
+                0.117311,
+                0.032598999999999996,
+                0.011909000000000001,
+                0.149188,
+                0.147006,
+                0.212388,
+                0.171649,
+                0.145262,
+                0.155902,
+                0.106669,
+                0.206524,
+                0.023666,
+                0.155197,
+                0.111513,
+                0.143209,
+                0.025158,
+                0.130259,
+                0.015416,
+                0.114985,
+                0.161437,
+                0.137081,
+                0.12364900000000001,
+                0.10087299999999999,
+                0.015581,
+                0.013238,
+                0.12135699999999999,
+                0.015027,
+                0.17084000000000002,
+                0.174579,
+                0.089262,
+                0.097215,
+                0.174897,
+                0.049883000000000004,
+                0.106419,
+                0.093983,
+                0.013593000000000001,
+                0.014202000000000001,
+                0.139673,
+                0.106683,
+                0.104211,
+                0.11151,
+                0.141202,
+                0.015081,
+                0.11926500000000001,
+                0.167359,
+                0.015167,
+                0.111882,
+                0.01475,
+                0.08974099999999999,
+                0.091843,
+                0.119732,
+                0.13751,
+                0.09463500000000001,
+                0.146178,
+                0.14044,
+                0.013674,
+                0.101661,
+                0.119109,
+                0.095544,
+                0.091707,
+                0.011481,
+                0.161473,
+                0.162082,
+                0.025565,
+                0.106723,
+                0.125103,
+                0.029405,
+                0.13356300000000002,
+                0.099924,
+                0.114092,
+                0.092174,
+                0.093223,
+                0.12131600000000001,
+                0.134648,
+                0.101316,
+                0.11747200000000001,
+                0.011233,
+                0.012295,
+                0.147692,
+                0.012253,
+                0.032265999999999996,
+                0.017018,
+                0.13705499999999998,
+                0.013666,
+                0.01431,
+                0.157294,
+                0.128469,
+                0.095567,
+                0.106278,
+                0.092644,
+                0.088785,
+                0.132875,
+                0.130078,
+                0.163546,
+                0.01455,
+                0.013656999999999999,
+                0.01617,
+                0.012565000000000002,
+                0.026998,
+                0.11773900000000001,
+                0.024189000000000002,
+                0.10296100000000001,
+                0.09451,
+                0.026095,
+                0.014207,
+                0.157275,
+                0.026268,
+                0.12281600000000001,
+                0.159361,
+                0.166779,
+                0.143757,
+                0.11466,
+                0.039165000000000005,
+                0.011347,
+                0.012147000000000002,
+                0.011752,
+                0.050508,
+                0.010923,
+                0.011245
+              ],
+              "summary_ms": {
+                "max_ms": 0.24140699999999998,
+                "mean_ms": 0.084846308,
+                "min_ms": 0.0065899999999999995,
+                "n": 250,
+                "p50_ms": 0.08974099999999999,
+                "p95_ms": 0.17474,
+                "p99_ms": 0.223446
+              }
+            },
+            {
+              "arm": "loaded",
+              "round": 1,
+              "samples_ms": [
+                0.012849,
+                0.01202,
+                0.017946,
+                0.010474,
+                0.013842,
+                0.040546,
+                0.013138,
+                0.013371,
+                0.013482000000000001,
+                0.012983,
+                0.013009,
+                0.013008,
+                0.013040000000000001,
+                0.013121,
+                0.013106,
+                0.013447,
+                0.016588000000000002,
+                0.04096,
+                0.013455,
+                0.013483,
+                0.012969999999999999,
+                0.013781,
+                0.025972000000000002,
+                0.015789,
+                0.014735,
+                0.013493,
+                0.013458999999999999,
+                0.013423000000000001,
+                0.013092,
+                0.015205999999999999,
+                0.013997,
+                0.013135,
+                0.013238,
+                0.040278999999999995,
+                0.014246,
+                0.014422,
+                0.013717,
+                0.023999,
+                0.012289,
+                0.014433000000000001,
+                0.037184999999999996,
+                0.024204,
+                0.014163,
+                0.0123,
+                0.026321999999999998,
+                0.0849,
+                0.019525999999999998,
+                0.013725,
+                0.018609,
+                0.01424,
+                0.016908000000000003,
+                0.144699,
+                0.163055,
+                0.129312,
+                0.119992,
+                0.16173,
+                0.10392599999999999,
+                0.096975,
+                0.13090500000000002,
+                0.127927,
+                0.12958499999999998,
+                0.16718899999999998,
+                0.186311,
+                0.134022,
+                0.161867,
+                0.12376299999999998,
+                0.040244999999999996,
+                0.093998,
+                0.124705,
+                0.015649,
+                0.129996,
+                0.11412399999999999,
+                0.13033899999999998,
+                0.121327,
+                0.026326,
+                0.024726,
+                0.029012,
+                0.043195000000000004,
+                0.040332,
+                0.019034000000000002,
+                0.030979000000000003,
+                0.038352000000000004,
+                0.015721000000000002,
+                0.15593200000000002,
+                0.013262,
+                0.019850000000000003,
+                0.016339,
+                0.016066,
+                0.029127,
+                0.14739000000000002,
+                0.072097,
+                0.072592,
+                0.069943,
+                0.014153,
+                0.058995,
+                0.103959,
+                0.14122200000000001,
+                0.125887,
+                0.014674000000000001,
+                0.013914,
+                0.013616,
+                0.013589,
+                0.01401,
+                0.016120000000000002,
+                0.014028,
+                0.013819999999999999,
+                0.013406,
+                0.01342,
+                0.016181,
+                0.013493999999999999,
+                0.015283,
+                0.014222,
+                0.01452,
+                0.013731,
+                0.014897,
+                0.013396,
+                0.014129,
+                0.013747,
+                0.014506,
+                0.01449,
+                0.014169,
+                0.019089,
+                0.017654,
+                0.015365,
+                0.030129,
+                0.054407000000000004,
+                0.01602,
+                0.016661,
+                0.016390000000000002,
+                0.016246,
+                0.016803000000000002,
+                0.016937,
+                0.017671,
+                0.016607,
+                0.040952999999999996,
+                0.016995,
+                0.017467,
+                0.016458999999999998,
+                0.016742999999999997,
+                0.016479,
+                0.016463000000000002,
+                0.030486,
+                0.016004,
+                0.016363,
+                0.051235,
+                0.01896,
+                0.016991,
+                0.01753,
+                0.017123,
+                0.016022,
+                0.016996,
+                0.016255,
+                0.016424,
+                0.016517,
+                0.049595,
+                0.042828,
+                0.029318,
+                0.04236,
+                0.021842,
+                0.040699,
+                0.041479,
+                0.07540799999999999,
+                0.063653,
+                0.081561,
+                0.095543,
+                0.076348,
+                0.07763900000000001,
+                0.025558,
+                0.067734,
+                0.060723,
+                0.06261900000000001,
+                0.098597,
+                0.064266,
+                0.090108,
+                0.061368,
+                0.061097,
+                0.041118,
+                0.06300800000000001,
+                0.062096,
+                0.092999,
+                0.187915,
+                0.18601800000000002,
+                0.143061,
+                0.160977,
+                0.148681,
+                0.154734,
+                0.228717,
+                0.230328,
+                0.21123299999999998,
+                0.27585899999999997,
+                0.218778,
+                0.086506,
+                0.063193,
+                0.246096,
+                0.15487800000000002,
+                0.060331,
+                0.060548,
+                0.060782,
+                0.06759699999999999,
+                0.060274,
+                0.065039,
+                0.026348,
+                0.06555699999999999,
+                0.065936,
+                0.098087,
+                0.028175000000000002,
+                0.050918000000000005,
+                0.064593,
+                0.03438,
+                0.080409,
+                0.076994,
+                0.08770700000000001,
+                0.050157,
+                0.071136,
+                0.11681899999999999,
+                0.06503500000000001,
+                0.071495,
+                0.078083,
+                0.067454,
+                0.095578,
+                0.053668999999999994,
+                0.025723,
+                0.024508,
+                0.035951000000000004,
+                0.019704,
+                0.017669999999999998,
+                0.018768,
+                0.01727,
+                0.03762,
+                0.016944,
+                0.020685,
+                0.04791,
+                0.018459,
+                0.021692,
+                0.026385,
+                0.01946,
+                0.01603,
+                0.019896,
+                0.024236,
+                0.018382000000000003,
+                0.021551,
+                0.019910999999999998,
+                0.020856000000000003,
+                0.020571,
+                0.02,
+                0.020846999999999997,
+                0.019601,
+                0.022141,
+                0.022359999999999998,
+                0.022281
+              ],
+              "summary_ms": {
+                "max_ms": 0.27585899999999997,
+                "mean_ms": 0.051122456000000024,
+                "min_ms": 0.010474,
+                "n": 250,
+                "p50_ms": 0.023999,
+                "p95_ms": 0.16173,
+                "p99_ms": 0.230328
+              }
+            },
+            {
+              "arm": "baseline",
+              "round": 1,
+              "samples_ms": [
+                0.075626,
+                0.075362,
+                0.067055,
+                0.063123,
+                0.06321399999999999,
+                0.063815,
+                0.063365,
+                0.09052099999999999,
+                0.055929,
+                0.043616999999999996,
+                0.047231999999999996,
+                0.04413,
+                0.043284,
+                0.017261,
+                0.043782999999999996,
+                0.043644999999999996,
+                0.081013,
+                0.0717,
+                0.10268300000000001,
+                0.044697999999999995,
+                0.124149,
+                0.042337,
+                0.043514,
+                0.043872999999999995,
+                0.04269,
+                0.062064999999999995,
+                0.042607,
+                0.040956,
+                0.09499200000000001,
+                0.114318,
+                0.038924999999999994,
+                0.016673,
+                0.017654,
+                0.017817,
+                0.018009,
+                0.018098,
+                0.018144,
+                0.018263,
+                0.018029,
+                0.018115,
+                0.018102,
+                0.018039000000000003,
+                0.018157,
+                0.019364,
+                0.02198,
+                0.019201000000000003,
+                0.028933,
+                0.018556999999999997,
+                0.018911,
+                0.018388,
+                0.018099999999999998,
+                0.018144,
+                0.018262,
+                0.018615,
+                0.018471,
+                0.018668,
+                0.018511,
+                0.018531,
+                0.027805,
+                0.030059000000000002,
+                0.018649,
+                0.018561,
+                0.01874,
+                0.01859,
+                0.018417,
+                0.01823,
+                0.018269999999999998,
+                0.018803,
+                0.01863,
+                0.018723,
+                0.018991,
+                0.0196,
+                0.018776,
+                0.018726,
+                0.019336,
+                0.055179,
+                0.052247,
+                0.056280000000000004,
+                0.059484999999999996,
+                0.058577,
+                0.055164000000000005,
+                0.053761,
+                0.057331,
+                0.065962,
+                0.053801,
+                0.059049000000000004,
+                0.049099,
+                0.053983,
+                0.053911,
+                0.052228000000000004,
+                0.064387,
+                0.062443,
+                0.023459999999999998,
+                0.0192,
+                0.018749,
+                0.019052999999999997,
+                0.018873,
+                0.022924,
+                0.12346199999999999,
+                0.137273,
+                0.198245,
+                0.200788,
+                0.155545,
+                0.198763,
+                0.15820900000000002,
+                0.14749199999999998,
+                0.15556399999999998,
+                0.22705499999999998,
+                0.23141899999999999,
+                0.228648,
+                0.216641,
+                0.154955,
+                0.158338,
+                0.156212,
+                0.236905,
+                0.240043,
+                0.233439,
+                0.232013,
+                0.165377,
+                0.157361,
+                0.152185,
+                0.228754,
+                0.185322,
+                0.14431200000000002,
+                0.148087,
+                0.159081,
+                0.235615,
+                0.23533199999999999,
+                0.27889800000000003,
+                0.06555699999999999,
+                0.079396,
+                0.06299500000000001,
+                0.07572,
+                0.021742,
+                0.020038,
+                0.019615,
+                0.019665,
+                0.020037000000000003,
+                0.019922,
+                0.020024999999999998,
+                0.020082,
+                0.020117,
+                0.020071000000000002,
+                0.035471,
+                0.019781,
+                0.006142,
+                0.019925,
+                0.020026000000000002,
+                0.020191,
+                0.019862,
+                0.019916,
+                0.019882,
+                0.019868999999999998,
+                0.020027999999999997,
+                0.020299,
+                0.020194,
+                0.020886,
+                0.022133999999999997,
+                0.020055,
+                0.019985,
+                0.020055,
+                0.020374,
+                0.020706000000000002,
+                0.028919,
+                0.020567000000000002,
+                0.023278999999999998,
+                0.022337,
+                0.020611,
+                0.024558,
+                0.026572,
+                0.152228,
+                0.10092899999999999,
+                0.09272000000000001,
+                0.16241699999999998,
+                0.12738300000000002,
+                0.187648,
+                0.13199,
+                0.17414700000000002,
+                0.17231000000000002,
+                0.170494,
+                0.172225,
+                0.168879,
+                0.168512,
+                0.149591,
+                0.175675,
+                0.108695,
+                0.170815,
+                0.118456,
+                0.18598,
+                0.196956,
+                0.117532,
+                0.04532,
+                0.045250000000000005,
+                0.044538,
+                0.044669,
+                0.046795,
+                0.047605,
+                0.044051,
+                0.043955,
+                0.045195,
+                0.046372000000000003,
+                0.045148999999999995,
+                0.044385,
+                0.044761,
+                0.045409,
+                0.101265,
+                0.178102,
+                0.176535,
+                0.046916,
+                0.162082,
+                0.124015,
+                0.183599,
+                0.161011,
+                0.236986,
+                0.154014,
+                0.162495,
+                0.149295,
+                0.232833,
+                0.231747,
+                0.233225,
+                0.218968,
+                0.16271,
+                0.15154900000000002,
+                0.229924,
+                0.159715,
+                0.161022,
+                0.15878699999999998,
+                0.173032,
+                0.17071999999999998,
+                0.17476,
+                0.155076,
+                0.163435,
+                0.227385,
+                0.271461,
+                0.203909,
+                0.22824999999999998,
+                0.234052,
+                0.15085700000000002,
+                0.161235,
+                0.148949,
+                0.15688,
+                0.156436,
+                0.15409199999999998,
+                0.15212,
+                0.152588,
+                0.15306999999999998,
+                0.17962499999999998,
+                0.151889,
+                0.161884,
+                0.16995000000000002
+              ],
+              "summary_ms": {
+                "max_ms": 0.27889800000000003,
+                "mean_ms": 0.08971877999999996,
+                "min_ms": 0.006142,
+                "n": 250,
+                "p50_ms": 0.055164000000000005,
+                "p95_ms": 0.231747,
+                "p99_ms": 0.240043
+              }
+            },
+            {
+              "arm": "baseline",
+              "round": 2,
+              "samples_ms": [
+                0.16079500000000002,
+                0.06614900000000001,
+                0.051136,
+                0.052895,
+                0.053093,
+                0.048618,
+                0.047175,
+                0.062918,
+                0.048220000000000006,
+                0.050827,
+                0.051962,
+                0.051764000000000004,
+                0.049976,
+                0.048884000000000004,
+                0.050515,
+                0.103514,
+                0.124008,
+                0.114838,
+                0.126885,
+                0.114821,
+                0.062104,
+                0.158409,
+                0.179036,
+                0.130045,
+                0.115935,
+                0.18375999999999998,
+                0.172239,
+                0.185364,
+                0.11624,
+                0.119336,
+                0.15448,
+                0.114255,
+                0.11446200000000001,
+                0.116872,
+                0.209536,
+                0.066214,
+                0.061978,
+                0.16855900000000001,
+                0.172499,
+                0.112845,
+                0.086928,
+                0.17309000000000002,
+                0.083928,
+                0.059143,
+                0.085953,
+                0.066367,
+                0.110654,
+                0.051247,
+                0.065025,
+                0.151392,
+                0.063948,
+                0.161619,
+                0.153606,
+                0.159219,
+                0.154341,
+                0.13161499999999998,
+                0.146358,
+                0.175869,
+                0.086949,
+                0.112405,
+                0.081863,
+                0.12487,
+                0.08337499999999999,
+                0.152553,
+                0.143792,
+                0.095986,
+                0.036671,
+                0.098752,
+                0.08529,
+                0.024072,
+                0.030259,
+                0.033706,
+                0.029511,
+                0.026535,
+                0.157821,
+                0.08155799999999999,
+                0.191082,
+                0.099316,
+                0.036435,
+                0.129989,
+                0.09810100000000001,
+                0.12493399999999999,
+                0.092143,
+                0.12003899999999999,
+                0.102787,
+                0.076171,
+                0.09476599999999999,
+                0.1111,
+                0.107093,
+                0.023964999999999997,
+                0.14957499999999999,
+                0.027866000000000002,
+                0.026196,
+                0.106342,
+                0.105085,
+                0.129548,
+                0.11768200000000001,
+                0.17844200000000002,
+                0.148211,
+                0.15787900000000002,
+                0.111765,
+                0.031485,
+                0.029086,
+                0.031245000000000002,
+                0.09662899999999999,
+                0.024474,
+                0.023804000000000002,
+                0.110545,
+                0.02567,
+                0.023802,
+                0.022551,
+                0.022223,
+                0.022589,
+                0.023479999999999997,
+                0.023207,
+                0.022748,
+                0.022598,
+                0.024773,
+                0.02319,
+                0.022517000000000002,
+                0.022695,
+                0.022873,
+                0.022717,
+                0.023438,
+                0.022746,
+                0.022972,
+                0.02339,
+                0.023,
+                0.022929,
+                0.022682,
+                0.023394,
+                0.023613,
+                0.022738,
+                0.022968000000000002,
+                0.022522,
+                0.022587,
+                0.022687000000000002,
+                0.022689,
+                0.023347,
+                0.022868,
+                0.022836,
+                0.023784,
+                0.023608,
+                0.023547,
+                0.023011999999999998,
+                0.022885,
+                0.023076,
+                0.023637000000000002,
+                0.101055,
+                0.078057,
+                0.072419,
+                0.068149,
+                0.025553,
+                0.025167000000000002,
+                0.025479,
+                0.024362,
+                0.067328,
+                0.06928100000000001,
+                0.07235599999999999,
+                0.075159,
+                0.074794,
+                0.073366,
+                0.06855800000000001,
+                0.060224,
+                0.061521,
+                0.071058,
+                0.06577200000000001,
+                0.052366,
+                0.052454,
+                0.053359000000000004,
+                0.051813,
+                0.077958,
+                0.089182,
+                0.075733,
+                0.075256,
+                0.069764,
+                0.083921,
+                0.075796,
+                0.077052,
+                0.06966,
+                0.120955,
+                0.108739,
+                0.10514,
+                0.126086,
+                0.102395,
+                0.107665,
+                0.10147,
+                0.110134,
+                0.098873,
+                0.106174,
+                0.077918,
+                0.077185,
+                0.06834900000000001,
+                0.08863499999999999,
+                0.094503,
+                0.116927,
+                0.13336399999999998,
+                0.072207,
+                0.088727,
+                0.08632999999999999,
+                0.075595,
+                0.071092,
+                0.081693,
+                0.079731,
+                0.141925,
+                0.12053399999999999,
+                0.075271,
+                0.10457499999999999,
+                0.09061200000000001,
+                0.079965,
+                0.092964,
+                0.074101,
+                0.08344499999999999,
+                0.109089,
+                0.088068,
+                0.069292,
+                0.13858800000000002,
+                0.075377,
+                0.070481,
+                0.069594,
+                0.07249,
+                0.073158,
+                0.087311,
+                0.118451,
+                0.108386,
+                0.099252,
+                0.10648300000000001,
+                0.030303,
+                0.026366,
+                0.029567,
+                0.029465,
+                0.061327000000000007,
+                0.073851,
+                0.072375,
+                0.083053,
+                0.07745,
+                0.076683,
+                0.079212,
+                0.08021099999999999,
+                0.07769,
+                0.066235,
+                0.06644699999999999,
+                0.06538999999999999,
+                0.064998,
+                0.069998,
+                0.065696,
+                0.077036,
+                0.078516,
+                0.085095,
+                0.188927
+              ],
+              "summary_ms": {
+                "max_ms": 0.209536,
+                "mean_ms": 0.07942784399999997,
+                "min_ms": 0.022223,
+                "n": 250,
+                "p50_ms": 0.075377,
+                "p95_ms": 0.161619,
+                "p99_ms": 0.188927
+              }
+            },
+            {
+              "arm": "loaded",
+              "round": 2,
+              "samples_ms": [
+                0.14230399999999999,
+                0.022921,
+                0.025464,
+                0.025337000000000002,
+                0.074806,
+                0.07416099999999999,
+                0.075975,
+                0.077572,
+                0.07923,
+                0.176911,
+                0.10539699999999999,
+                0.072628,
+                0.08790500000000001,
+                0.07881,
+                0.22426600000000002,
+                0.105798,
+                0.106577,
+                0.08752,
+                0.096907,
+                0.08257,
+                0.079465,
+                0.093304,
+                0.277401,
+                0.10263900000000001,
+                0.090434,
+                0.039102,
+                0.089174,
+                0.062702,
+                0.064196,
+                0.08951200000000001,
+                0.02547,
+                0.09944599999999999,
+                0.035061999999999996,
+                0.080794,
+                0.110556,
+                0.09631100000000001,
+                0.116523,
+                0.09850300000000001,
+                0.109411,
+                0.100117,
+                0.09829500000000001,
+                1.0822019999999999,
+                0.166055,
+                0.112526,
+                0.085786,
+                0.100335,
+                0.112668,
+                0.091285,
+                0.12301599999999999,
+                0.07768,
+                0.119674,
+                0.100239,
+                0.092859,
+                0.076734,
+                0.08508,
+                0.031583,
+                0.027805,
+                0.032902,
+                0.026737,
+                0.02978,
+                0.07947800000000001,
+                0.120877,
+                0.07966000000000001,
+                0.055008,
+                0.07585499999999999,
+                0.09757,
+                0.09492500000000001,
+                0.067177,
+                0.059918,
+                0.053949000000000004,
+                0.078871,
+                0.07342599999999999,
+                0.08537700000000001,
+                0.08310000000000001,
+                0.049259,
+                0.096969,
+                0.067439,
+                0.06640700000000001,
+                0.068317,
+                0.048981,
+                0.08990899999999999,
+                0.12786,
+                0.040438999999999996,
+                0.051615,
+                0.050714999999999996,
+                0.051085000000000005,
+                0.050776999999999996,
+                0.098541,
+                0.086598,
+                0.086931,
+                0.08155,
+                0.08345599999999999,
+                0.08665600000000001,
+                0.091802,
+                0.031693000000000006,
+                0.084244,
+                0.088392,
+                0.09339499999999999,
+                0.087018,
+                0.09801099999999999,
+                0.090549,
+                0.053887000000000004,
+                0.09333,
+                0.133532,
+                0.082051,
+                0.100855,
+                0.09300499999999999,
+                0.070647,
+                0.023275,
+                0.07791100000000001,
+                0.047222,
+                0.025085,
+                0.03353,
+                0.02637,
+                0.12504,
+                0.083573,
+                0.087979,
+                0.092653,
+                0.180064,
+                0.196689,
+                0.146537,
+                0.14371699999999998,
+                0.15135300000000002,
+                0.15162699999999998,
+                0.149201,
+                0.167932,
+                0.171213,
+                0.141892,
+                0.14682,
+                0.140843,
+                0.147084,
+                0.204597,
+                0.196985,
+                0.216164,
+                0.22839099999999998,
+                0.227631,
+                0.226247,
+                0.117828,
+                0.028430999999999998,
+                0.035996,
+                0.027097000000000003,
+                0.031264,
+                0.030738,
+                0.030408,
+                0.029807,
+                0.029921,
+                0.034193999999999995,
+                0.033714,
+                0.035914999999999996,
+                0.0353,
+                0.026126999999999997,
+                0.029419999999999998,
+                0.029293,
+                0.029348000000000003,
+                0.038105999999999994,
+                0.033479,
+                0.10256599999999999,
+                0.033863,
+                0.225643,
+                0.224186,
+                0.227585,
+                0.229965,
+                0.22966699999999998,
+                0.223782,
+                0.226476,
+                0.14037000000000002,
+                0.172902,
+                0.15083300000000002,
+                0.22999699999999998,
+                0.215147,
+                0.243539,
+                0.21393700000000002,
+                0.14003600000000002,
+                0.14633,
+                0.146868,
+                0.228187,
+                0.225985,
+                0.228685,
+                0.234651,
+                0.420703,
+                0.140879,
+                0.09220199999999999,
+                0.08446899999999999,
+                0.084532,
+                0.074254,
+                0.07234299999999999,
+                0.07053100000000001,
+                0.071828,
+                0.0694,
+                0.07181799999999999,
+                0.06973900000000001,
+                0.07330600000000001,
+                0.071046,
+                0.8326899999999999,
+                0.071204,
+                0.081622,
+                0.10241299999999999,
+                0.19352,
+                0.227474,
+                0.22343,
+                0.113553,
+                0.216977,
+                0.222576,
+                0.15731900000000001,
+                0.20726699999999998,
+                0.12655000000000002,
+                0.035313,
+                0.048198000000000005,
+                0.056846,
+                0.134287,
+                0.181798,
+                0.140039,
+                0.13095700000000002,
+                0.191604,
+                0.170085,
+                0.060993,
+                0.14576699999999998,
+                0.071949,
+                0.07283099999999999,
+                0.068113,
+                0.06681000000000001,
+                0.069105,
+                0.070434,
+                0.067208,
+                0.077259,
+                0.071579,
+                0.072672,
+                0.066364,
+                0.078165,
+                0.064434,
+                0.032308,
+                0.031082,
+                0.03164,
+                0.032664,
+                0.031595,
+                0.034879,
+                0.033102,
+                0.05308,
+                0.033643000000000006,
+                0.049508,
+                0.133496,
+                0.17718899999999999,
+                0.026629,
+                0.208151,
+                0.105603,
+                0.10959999999999999,
+                0.103735,
+                0.113479,
+                0.109774,
+                0.039753
+              ],
+              "summary_ms": {
+                "max_ms": 1.0822019999999999,
+                "mean_ms": 0.10868041600000002,
+                "min_ms": 0.022921,
+                "n": 250,
+                "p50_ms": 0.08665600000000001,
+                "p95_ms": 0.227631,
+                "p99_ms": 0.420703
+              }
+            }
+          ],
+          "samples_per_arm": 750,
+          "samples_per_arm_per_round": 250,
+          "stop": {
+            "epoch_notify_latency_ms": 0.10446,
+            "epoch_notify_present": true,
+            "no_speech_after_stop": true,
+            "post_stop_key_speaks": true
+          }
+        },
+        "key_to_speech_scope": "existing 0.6 r6_hot_path_non_interference: Reader key->speech A/B with background related (v1) builds; not a v2 content-worker load test",
+        "logs": [
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/cb6_fused_scan_and_semantic_alt.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/cb6_content_runtime_build_and_warm_query.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/core_warm_10k_gate.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/core_representation.log"
+        ],
+        "old_reader_occupancy": {
+          "background_builds_completed_after": 11,
+          "background_builds_started_after": 12,
+          "baseline_p99_us": 48.293,
+          "checks": {
+            "announcement_speaks_info": true,
+            "background_build_active": true,
+            "baseline_reader_p99_under_100us": true,
+            "input_alert_speaks_all": true,
+            "loaded_reader_p99_under_100us": true,
+            "reader_p99_delta_us": true,
+            "stop_silent_all": true
+          },
+          "delta_p99_us": -0.0519999999999996,
+          "loaded_p99_us": 48.241,
+          "metric": "Reader::handle thread CPU time (per message, us)",
+          "pass": true
+        },
+        "old_reader_occupancy_raw": {
+          "background_build_active": true,
+          "background_builds_completed_after": 11,
+          "background_builds_completed_before": 0,
+          "background_builds_failed": 0,
+          "background_builds_started_after": 12,
+          "background_builds_started_before": 1,
+          "baseline": {
+            "announcement": {
+              "speaks": 3,
+              "summary_us": {
+                "max_us": 26.938,
+                "mean_us": 2.766102000000002,
+                "min_us": 0.5640000000000001,
+                "n": 500,
+                "p50_us": 1.647,
+                "p95_us": 11.113,
+                "p99_us": 22.317999999999998
+              }
+            },
+            "input_alert": {
+              "speaks": 500,
+              "summary_us": {
+                "max_us": 10.24,
+                "mean_us": 1.380272,
+                "min_us": 0.324,
+                "n": 500,
+                "p50_us": 0.923,
+                "p95_us": 4.688,
+                "p99_us": 9.202
+              }
+            },
+            "key": {
+              "speaks": 500,
+              "summary_us": {
+                "max_us": 86.235,
+                "mean_us": 5.045031999999999,
+                "min_us": 0.637,
+                "n": 500,
+                "p50_us": 2.6350000000000002,
+                "p95_us": 23.967,
+                "p99_us": 48.293
+              }
+            },
+            "n": 500,
+            "stop": {
+              "silent": 500,
+              "summary_us": {
+                "max_us": 7.8420000000000005,
+                "mean_us": 0.5935800000000003,
+                "min_us": 0.205,
+                "n": 500,
+                "p50_us": 0.523,
+                "p95_us": 1.252,
+                "p99_us": 2.045
+              }
+            }
+          },
+          "loaded": {
+            "announcement": {
+              "speaks": 3,
+              "summary_us": {
+                "max_us": 24.306,
+                "mean_us": 2.779507999999999,
+                "min_us": 0.5549999999999999,
+                "n": 500,
+                "p50_us": 1.643,
+                "p95_us": 10.891,
+                "p99_us": 22.951999999999998
+              }
+            },
+            "input_alert": {
+              "speaks": 500,
+              "summary_us": {
+                "max_us": 33.464999999999996,
+                "mean_us": 1.4003579999999995,
+                "min_us": 0.308,
+                "n": 500,
+                "p50_us": 0.877,
+                "p95_us": 4.752000000000001,
+                "p99_us": 8.645
+              }
+            },
+            "key": {
+              "speaks": 500,
+              "summary_us": {
+                "max_us": 50.492,
+                "mean_us": 5.138573999999993,
+                "min_us": 0.941,
+                "n": 500,
+                "p50_us": 2.898,
+                "p95_us": 22.07,
+                "p99_us": 48.241
+              }
+            },
+            "n": 500,
+            "stop": {
+              "silent": 500,
+              "summary_us": {
+                "max_us": 4.786,
+                "mean_us": 0.5206500000000004,
+                "min_us": 0.189,
+                "n": 500,
+                "p50_us": 0.373,
+                "p95_us": 1.356,
+                "p99_us": 2.4650000000000003
+              }
+            }
+          },
+          "metric": "Reader::handle thread CPU time (per message, us)",
+          "profile": "release"
+        },
+        "old_v1_scan_field": {
+          "100k": {
+            "limit_ms": 10.0,
+            "p99_ms": 5.984763,
+            "pass": true
+          },
+          "10k": {
+            "limit_ms": 1.0,
+            "p99_ms": 0.5185120000000001,
+            "pass": true
+          },
+          "field_overlay_100k_p99_ms": 6.346931,
+          "field_overlay_10k_p99_ms": 0.750422,
+          "step_exit": 0
+        },
+        "runtime_build_warm_query": {
+          "cold_content_build": {
+            "10k": {
+              "failures": 0,
+              "limit_ms": 800.0,
+              "nodes": 10000,
+              "p95_ms": 416.177886,
+              "pass": true,
+              "repetitions": 3,
+              "summary": {
+                "max_ms": 416.177886,
+                "mean_ms": 414.32868899999994,
+                "min_ms": 412.883104,
+                "n": 3,
+                "p50_ms": 413.925077,
+                "p95_ms": 416.177886,
+                "p99_ms": 416.177886
+              }
+            },
+            "2k": {
+              "failures": 0,
+              "limit_ms": 150.0,
+              "nodes": 2000,
+              "p95_ms": 87.35654,
+              "pass": true,
+              "repetitions": 5,
+              "summary": {
+                "max_ms": 87.35654,
+                "mean_ms": 81.5968834,
+                "min_ms": 78.431435,
+                "n": 5,
+                "p50_ms": 80.52390600000001,
+                "p95_ms": 87.35654,
+                "p99_ms": 87.35654
+              }
+            }
+          },
+          "process_memory_kib": {
+            "rss": 48080,
+            "vmhwm": 48080
+          },
+          "profile": "release",
+          "runtime_graph_edges_expected_zero": 0,
+          "warm_content_query": {
+            "10k": {
+              "index_bytes": 13881592,
+              "is_content": true,
+              "limit_ms": 30.0,
+              "nodes": 10000,
+              "p99_ms": 11.578662,
+              "partial": false,
+              "pass": true,
+              "query_node": 1,
+              "samples": 60,
+              "store_bytes": 11001288,
+              "summary": {
+                "max_ms": 11.578662,
+                "mean_ms": 10.58915736666667,
+                "min_ms": 10.240407,
+                "n": 60,
+                "p50_ms": 10.491102,
+                "p95_ms": 11.292226000000001,
+                "p99_ms": 11.578662
+              },
+              "view_counts": {
+                "code": 0,
+                "layout": 10001,
+                "structure": 10001,
+                "text": 10000
+              }
+            },
+            "2k": {
+              "index_bytes": 2777592,
+              "is_content": true,
+              "limit_ms": 30.0,
+              "nodes": 2000,
+              "p99_ms": 2.2710909999999997,
+              "partial": false,
+              "pass": true,
+              "query_node": 1,
+              "samples": 100,
+              "store_bytes": 2201288,
+              "summary": {
+                "max_ms": 2.8722790000000002,
+                "mean_ms": 1.9431494699999996,
+                "min_ms": 1.8725770000000002,
+                "n": 100,
+                "p50_ms": 1.923672,
+                "p95_ms": 1.9752129999999999,
+                "p99_ms": 2.2710909999999997
+              },
+              "view_counts": {
+                "code": 0,
+                "layout": 2001,
+                "structure": 2001,
+                "text": 2000
+              }
+            }
+          }
+        },
+        "targets": {
+          "build_deadline_ms": 800,
+          "cold_content_10k_p95_ms": 800.0,
+          "cold_content_2k_p95_ms": 150.0,
+          "fused_scan_100k_p99_ms": 20.0,
+          "fused_scan_10k_p99_ms": 3.0,
+          "semantic_alt_10k_p99_ms": 50.0,
+          "v1_scan_100k_p99_ms": 10.0,
+          "v1_scan_10k_p99_ms": 1.0,
+          "warm_content_query_p99_ms": 30.0
+        },
+        "unmeasured": [],
+        "worker_fault_tests": {
+          "content_build_is_deterministic_partial_and_respects_cancel_and_deadlines": {
+            "matched": [
+              "representation::related_tests::content_build_is_deterministic_partial_and_respects_cancel_and_deadlines"
+            ],
+            "status": "PASS"
+          },
+          "outer_worker_supervisor_restarts_after_supervisor_exit": {
+            "matched": [
+              "representation::tests::outer_worker_supervisor_restarts_after_supervisor_exit"
+            ],
+            "status": "PASS"
+          },
+          "related_build_checks_cancel_revision_and_worker_deadlines": {
+            "matched": [
+              "representation::related_tests::related_build_checks_cancel_revision_and_worker_deadlines"
+            ],
+            "status": "PASS"
+          },
+          "supervised_worker_recovers_after_panicked_and_stalled_worker_tasks": {
+            "matched": [
+              "representation::tests::supervised_worker_recovers_after_panicked_and_stalled_worker_tasks"
+            ],
+            "status": "PASS"
+          }
+        }
+      },
+      "status": "pass",
+      "title": "Latency/hot path/fault: fused lazy scan, warm query, cold build, semantic alt, worker deadlines, field/v1 unchanged"
+    },
+    "CB-7": {
+      "measurements": {
+        "feature_store_tests": {
+          "feature_store_enforces_cap_lru_postings_and_drops_without_leaking": {
+            "matched": [
+              "tests::feature_store_enforces_cap_lru_postings_and_drops_without_leaking"
+            ],
+            "status": "PASS"
+          },
+          "metadata_only_store_accounts_vectors_without_retaining_them": {
+            "matched": [
+              "tests::metadata_only_store_accounts_vectors_without_retaining_them"
+            ],
+            "status": "PASS"
+          }
+        },
+        "flag_off_tests": {
+          "off_runtime_has_no_worker_channel_or_cache_and_commands_see_disabled": {
+            "matched": [
+              "representation::tests::off_runtime_has_no_worker_channel_or_cache_and_commands_see_disabled"
+            ],
+            "status": "PASS"
+          }
+        },
+        "logs": [
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/testkit_content_gates.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/core_representation.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/features_tests.log"
+        ],
+        "process_memory_kib": {
+          "rss": 48080,
+          "vmhwm": 48080
+        },
+        "runtime_index_memory": {
+          "10k": {
+            "index_bytes": 13881592,
+            "partial": false,
+            "store_bytes": 11001288
+          },
+          "2k": {
+            "index_bytes": 2777592,
+            "partial": false,
+            "store_bytes": 2201288
+          }
+        },
+        "semantic_alt_overlay_direct": {
+          "budget_bytes": 16777216,
+          "bytes": 168,
+          "entries": 1,
+          "within_budget": true
+        },
+        "store_cap_partial": {
+          "budget_bytes": 2097152,
+          "bytes": 2097152,
+          "content_overlay_budget_bytes": 16777216,
+          "content_overlay_budget_is_16mib": true,
+          "default_budget_bytes": 100663296,
+          "entries": 3640,
+          "evictions": 0,
+          "expected_default_budget_96mib": 100663296,
+          "inserted_nodes": 1214,
+          "partial": true,
+          "partial_at_node": 1213,
+          "unique_keys": 3642,
+          "within_cap": true
+        },
+        "unmeasured": [
+          "flag-off zero allocations are verified behaviourally (no worker channel/cache, zero counters) rather than with an allocation profiler",
+          "snapshot-level soak growth over repeated content rebuilds is not separately measured (core store/cache LRU tests cover eviction; 10k VmHWM reported separately from logical bytes)"
+        ],
+        "worker_fault_tests": {
+          "content_build_is_deterministic_partial_and_respects_cancel_and_deadlines": {
+            "matched": [
+              "representation::related_tests::content_build_is_deterministic_partial_and_respects_cancel_and_deadlines"
+            ],
+            "status": "PASS"
+          },
+          "outer_worker_supervisor_restarts_after_supervisor_exit": {
+            "matched": [
+              "representation::tests::outer_worker_supervisor_restarts_after_supervisor_exit"
+            ],
+            "status": "PASS"
+          },
+          "related_store_cap_marks_index_partial_and_never_exceeds_budget": {
+            "matched": [
+              "representation::related_tests::related_store_cap_marks_index_partial_and_never_exceeds_budget"
+            ],
+            "status": "PASS"
+          },
+          "supervised_worker_recovers_after_panicked_and_stalled_worker_tasks": {
+            "matched": [
+              "representation::tests::supervised_worker_recovers_after_panicked_and_stalled_worker_tasks"
+            ],
+            "status": "PASS"
+          }
+        }
+      },
+      "reason": "flag-off zero allocations are verified behaviourally (no worker channel/cache, zero counters) rather than with an allocation profiler; snapshot-level soak growth over repeated content rebuilds is not separately measured (core store/cache LRU tests cover eviction; 10k VmHWM reported separately from logical bytes)",
+      "status": "partial",
+      "title": "Memory/fault isolation: store <=96 MiB 4-view cap/partial, semantic-alt overlay measured <=16 MiB, flag-off zero work, RSS/VmHWM, worker isolation"
+    },
+    "CB-8": {
+      "measurements": {
+        "bind_core": {
+          "bind_target_validation_accepts_only_known_commands_in_allowed_contexts": {
+            "matched": [
+              "commands::spec::tests::bind_target_validation_accepts_only_known_commands_in_allowed_contexts"
+            ],
+            "status": "PASS"
+          }
+        },
+        "bind_daemon": {
+          "refused_bind_returns_a_localized_diag_and_never_touches_gorca_toml": {
+            "matched": [
+              "control::tests::refused_bind_returns_a_localized_diag_and_never_touches_gorca_toml"
+            ],
+            "status": "PASS"
+          }
+        },
+        "config_cli": {
+          "alt_only": {
+            "exit": 1,
+            "output_tail": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/config-cli/alt.toml: experimental.semantic_alternative: experimental.semantic_alternative has no effect without experimental.semantic_graph\n",
+            "warns_alternative_graph": true
+          },
+          "deps": {
+            "exit": 1,
+            "output_tail": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/config-cli/deps.toml: experimental.semantic_graph: experimental.semantic_graph has no effect without experimental.representation\n<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/config-cli/deps.toml: experimental.semantic_alternative: experimental.semantic_alternative has no effect without experimental.representation\n",
+            "warns_alternative_representation": true,
+            "warns_semantic_graph_representation": true
+          }
+        },
+        "config_schema12_tests": {
+          "schema10_migrates_to_schema12_stamp_only_preserving_comments_and_unknowns": {
+            "matched": [
+              "schema10_migrates_to_schema12_stamp_only_preserving_comments_and_unknowns"
+            ],
+            "status": "PASS"
+          },
+          "schema11_migrates_to_schema12_stamp_only_preserving_comments_and_unknowns": {
+            "matched": [
+              "schema11_migrates_to_schema12_stamp_only_preserving_comments_and_unknowns"
+            ],
+            "status": "PASS"
+          },
+          "schema12_flags_default_off_and_effective_rules_hold": {
+            "matched": [
+              "schema12_flags_default_off_and_effective_rules_hold"
+            ],
+            "status": "PASS"
+          },
+          "schema12_warnings_cover_experience_children_map_and_learned_weights": {
+            "matched": [
+              "schema12_warnings_cover_experience_children_map_and_learned_weights"
+            ],
+            "status": "PASS"
+          },
+          "semantic_flags_daemon_notice_at_startup_succeed_and_warn_dependencies": {
+            "matched": [
+              "semantic_flags_daemon_notice_at_startup_succeed_and_warn_dependencies"
+            ],
+            "status": "PASS"
+          }
+        },
+        "logs": [
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/config_tests.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/content_n2.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/core_bind_spec.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/daemon_control_tests.log"
+        ],
+        "off_flag_transcript": {
+          "counters_zero": true,
+          "info_coverage": "preview disabled",
+          "transcript": [
+            "image",
+            "review on",
+            "preview disabled"
+          ]
+        },
+        "private_session": {
+          "braille_unchanged": true,
+          "canaries_absent": true,
+          "content_views_en": "window: 7 nodes, 4 covered, 2 partial, 1 uncovered, 0 unknown text content: 2 code: 1 math: 2 described figure: 1 undescribed figure: 1 no requirement: 3 no covered alternative content views: 8 text, 9 structure, 9 layout, 1 code",
+          "content_views_ru": "\u043e\u043a\u043d\u043e: \u0443\u0437\u043b\u043e\u0432 7, \u043f\u043e\u043a\u0440\u044b\u0442\u043e 4, \u0447\u0430\u0441\u0442\u0438\u0447\u043d\u043e 2, \u043d\u0435 \u043f\u043e\u043a\u0440\u044b\u0442\u043e 1, \u043d\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043d\u043e 0 \u0442\u0435\u043a\u0441\u0442\u043e\u0432\u043e\u0435 \u0441\u043e\u0434\u0435\u0440\u0436\u0438\u043c\u043e\u0435: 2 \u043a\u043e\u0434: 1 \u043c\u0430\u0442\u0435\u043c\u0430\u0442\u0438\u043a\u0430: 2 \u0440\u0438\u0441\u0443\u043d\u043e\u043a \u0441 \u043e\u043f\u0438\u0441\u0430\u043d\u0438\u0435\u043c: 1 \u0440\u0438\u0441\u0443\u043d\u043e\u043a \u0431\u0435\u0437 \u043e\u043f\u0438\u0441\u0430\u043d\u0438\u044f: 1 \u0431\u0435\u0437 \u0442\u0440\u0435\u0431\u043e\u0432\u0430\u043d\u0438\u044f: 3 \u043f\u043e\u043a\u0440\u044b\u0442\u043e\u0439 \u0430\u043b\u044c\u0442\u0435\u0440\u043d\u0430\u0442\u0438\u0432\u044b \u043d\u0435\u0442 \u043f\u0440\u0435\u0434\u0441\u0442\u0430\u0432\u043b\u0435\u043d\u0438\u044f \u0441\u043e\u0434\u0435\u0440\u0436\u0438\u043c\u043e\u0433\u043e: \u0442\u0435\u043a\u0441\u0442 8, \u0441\u0442\u0440\u0443\u043a\u0442\u0443\u0440\u0430 9, \u0432\u0451\u0440\u0441\u0442\u043a\u0430 9, \u043a\u043e\u0434 1",
+          "counters": {
+            "content_builds": 1,
+            "content_queries": 1,
+            "enrich_inferred": 1,
+            "enrich_queries": 1,
+            "graph_edges": 0,
+            "semantic_alt_hits": 1,
+            "semantic_alt_queries": 1
+          },
+          "flags": {
+            "related_v2_enabled": true,
+            "semantic_alternative_enabled": true,
+            "semantic_graph_enabled": true
+          },
+          "graph_edges_zero": true,
+          "related_disclosed_inferred": true,
+          "related_first_speech": "ranking inferred missing content views from related blocks",
+          "related_item_present": true,
+          "related_summary_speech": "related here Code sample object 1 of 8 related, 8 items",
+          "semantic_alt_overlay": {
+            "budget_bytes": 16777216,
+            "bytes": 168,
+            "entries": 1,
+            "within_budget": true
+          },
+          "semantic_alt_speech": "similar covered content, inferred from related blocks: Garden diagram, image",
+          "settings_unchanged": true
+        },
+        "private_session_log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/content_n2.log",
+        "safe_mode_test": {
+          "experimental_flags_respect_dependencies_and_safe_mode": {
+            "matched": [
+              "representation::tests::experimental_flags_respect_dependencies_and_safe_mode"
+            ],
+            "status": "PASS"
+          }
+        },
+        "xtask": {
+          "deps": {
+            "cmd": [
+              "cargo",
+              "run",
+              "--release",
+              "-p",
+              "xtask",
+              "--",
+              "deps"
+            ],
+            "elapsed_s": 2.521,
+            "exit_code": 0,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/xtask_deps.log",
+            "name": "xtask_deps",
+            "timeout": false
+          },
+          "legacy": {
+            "cmd": [
+              "cargo",
+              "run",
+              "--release",
+              "-p",
+              "xtask",
+              "--",
+              "legacy"
+            ],
+            "elapsed_s": 0.365,
+            "exit_code": 0,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/xtask_legacy.log",
+            "name": "xtask_legacy",
+            "timeout": false
+          },
+          "strings": {
+            "cmd": [
+              "cargo",
+              "run",
+              "--release",
+              "-p",
+              "xtask",
+              "--",
+              "strings"
+            ],
+            "elapsed_s": 0.165,
+            "exit_code": 0,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/xtask_strings.log",
+            "name": "xtask_strings",
+            "timeout": false
+          }
+        }
+      },
+      "status": "pass",
+      "title": "Private session/UI en/ru + schema 10/11->12 + bind validation + xtask"
+    },
+    "CB-9": {
+      "measurements": {
+        "content_tests": {
+          "semantic_alternative_content_similar_cross_mask_enrichment_and_order": {
+            "matched": [
+              "tests::semantic_alternative_content_similar_cross_mask_enrichment_and_order"
+            ],
+            "status": "PASS"
+          },
+          "semantic_alternative_matches_python_golden": {
+            "matched": [
+              "tests::semantic_alternative_matches_python_golden"
+            ],
+            "status": "PASS"
+          }
+        },
+        "core_rep_tests": {
+          "semantic_alt_core_content_similar_structural_secret_exclusion_and_determinism": {
+            "matched": [
+              "representation::related_tests::semantic_alt_core_content_similar_structural_secret_exclusion_and_determinism"
+            ],
+            "status": "PASS"
+          }
+        },
+        "field_goldens_represent_summary": {
+          "binaries": 3,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 33,
+          "result": "ok"
+        },
+        "logs": [
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/content_tests.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/core_preview.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/core_representation.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/content_n2.log"
+        ],
+        "preview_tests": {
+          "info_coverage_second_press_keeps_partial_and_uncovered_0_6_wording_with_semantic_flags": {
+            "matched": [
+              "commands::tests::preview::info_coverage_second_press_keeps_partial_and_uncovered_0_6_wording_with_semantic_flags"
+            ],
+            "status": "PASS"
+          },
+          "semantic_alternative_disabled_or_partial_keeps_exact_0_6_behavior": {
+            "matched": [
+              "commands::tests::preview::semantic_alternative_disabled_or_partial_keeps_exact_0_6_behavior"
+            ],
+            "status": "PASS"
+          },
+          "semantic_alternative_fails_closed_when_target_becomes_secret_before_activation": {
+            "matched": [
+              "commands::tests::preview::semantic_alternative_fails_closed_when_target_becomes_secret_before_activation"
+            ],
+            "status": "PASS"
+          },
+          "uncovered_semantic_alternative_content_similar_discloses_inferred_views": {
+            "matched": [
+              "commands::tests::preview::uncovered_semantic_alternative_content_similar_discloses_inferred_views"
+            ],
+            "status": "PASS"
+          },
+          "uncovered_semantic_alternative_structural_is_lazy_then_jumps_with_distinct_wording": {
+            "matched": [
+              "commands::tests::preview::uncovered_semantic_alternative_structural_is_lazy_then_jumps_with_distinct_wording"
+            ],
+            "status": "PASS"
+          }
+        },
+        "private_session_semantic_speech": "similar covered content, inferred from related blocks: Garden diagram, image",
+        "warm_semantic_alt_10k": {
+          "candidates": 10000,
+          "limit_ms": 50.0,
+          "p99_ms": 1.18079,
+          "pass": true,
+          "summary": {
+            "max_ms": 1.18079,
+            "mean_ms": 0.74011548,
+            "min_ms": 0.5809190000000001,
+            "n": 50,
+            "p50_ms": 0.698651,
+            "p95_ms": 0.984247,
+            "p99_ms": 1.18079
+          }
+        }
+      },
+      "status": "pass",
+      "title": "Semantic alternative 0.7c: Uncovered only, separate ContentSimilar/StructuralRelated, distinct wording, off exact 0.6, privacy, <=50 ms"
+    }
+  },
+  "generated_utc": "2026-12-23T17:57:31Z",
+  "kind": "gorca-block070-content-gates",
+  "manual_checks": {
+    "full_private_gtk_daemon": {
+      "reason": "private session uses real Core + real AccessKit connector over an in-process channel under tools/private-session.sh; a GTK3/GTK4 daemon + key injection transcript is not part of this runner",
+      "status": "partial"
+    },
+    "key_to_speech_AB": {
+      "measurement": {
+        "abs_delta_p99_ms": 0.0013639999999999763,
+        "background_build_active": true,
+        "baseline_key_to_speech_p99_ms": 0.240043,
+        "checks": {
+          "abs_delta_p99_target_0.2ms": true,
+          "abs_delta_p99_under_ceiling_0.5ms": true,
+          "announcement_alert_speaks": true,
+          "background_build_active": true,
+          "baseline_p99_under_15ms": true,
+          "input_alert_speaks": true,
+          "loaded_p99_under_15ms": true,
+          "post_stop_key_speaks": true,
+          "stop_has_no_speech": true,
+          "stop_notifies_epoch": true
+        },
+        "delta_p99_ms": 0.0013639999999999763,
+        "loaded_key_to_speech_p99_ms": 0.24140699999999998,
+        "metric": "Core ReaderSenders.key send -> SpeechOut::submit (gorca-side key -> speech), in-process",
+        "note": "0.6 Reader key->speech A/B with background related (v1) builds; v2 content-worker load not exercised by this test",
+        "pass": true,
+        "rounds": 3,
+        "samples_per_arm": 750,
+        "samples_per_arm_per_round": 250,
+        "target_met_0.2ms": true
+      },
+      "reason": "Reader key->speech A/B with background related (v1) builds, 0.6 r6_hot_path_non_interference; v2 content-worker key->speech load is not a separate test",
+      "source": "old_perf_r6_hot_path_non_interference",
+      "status": "measured_pass"
+    },
+    "semantic_alt_overlay_direct_bytes": {
+      "measurement": {
+        "budget_bytes": 16777216,
+        "bytes": 168,
+        "entries": 1,
+        "within_budget": true
+      },
+      "reason": "RepresentationRuntime::semantic_alt_cache_bytes after the live Uncovered semantic-alternative hit (private session), compared with CONTENT_OVERLAY_BUDGET",
+      "status": "measured"
+    }
+  },
+  "profile": "release",
+  "quick": false,
+  "schema": 1,
+  "started_utc": "2026-12-23T17:44:57Z",
+  "status": "PARTIAL",
+  "steps": {
+    "build_gorca": {
+      "cmd": [
+        "cargo",
+        "build",
+        "--release",
+        "-p",
+        "gorca-daemon",
+        "--bin",
+        "gorca"
+      ],
+      "elapsed_s": 111.884,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/build_gorca.log",
+      "name": "build_gorca",
+      "timeout": false
+    },
+    "config_tests": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-config"
+      ],
+      "elapsed_s": 0.666,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/config_tests.log",
+      "name": "config_tests",
+      "timeout": false
+    },
+    "content_n2": {
+      "cmd": [
+        "tools/private-session.sh",
+        "--no-display",
+        "--quiet",
+        "--",
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-testkit",
+        "--test",
+        "content_core",
+        "--",
+        "--ignored",
+        "--exact",
+        "--nocapture",
+        "--test-threads=1",
+        "cb8_content_private_session_ui_en_ru_flag_off"
+      ],
+      "elapsed_s": 33.031,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/content_n2.log",
+      "name": "content_n2",
+      "timeout": false
+    },
+    "content_tests": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-content"
+      ],
+      "elapsed_s": 0.416,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/content_tests.log",
+      "name": "content_tests",
+      "timeout": false
+    },
+    "core_bind_spec": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-core",
+        "--lib",
+        "bind_target_validation"
+      ],
+      "elapsed_s": 0.164,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/core_bind_spec.log",
+      "name": "core_bind_spec",
+      "timeout": false
+    },
+    "core_preview": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-core",
+        "--lib",
+        "commands::tests::preview"
+      ],
+      "elapsed_s": 0.165,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/core_preview.log",
+      "name": "core_preview",
+      "timeout": false
+    },
+    "core_representation": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-core",
+        "--lib",
+        "representation"
+      ],
+      "elapsed_s": 152.289,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/core_representation.log",
+      "name": "core_representation",
+      "timeout": false
+    },
+    "core_secret_x5_x6": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-core",
+        "--test",
+        "secret_x5_x6"
+      ],
+      "elapsed_s": 34.766,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/core_secret_x5_x6.log",
+      "name": "core_secret_x5_x6",
+      "timeout": false
+    },
+    "core_warm_10k_gate": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-core",
+        "--lib",
+        "representation::related_tests::content_warm_query_10k_p99_gate",
+        "--",
+        "--ignored",
+        "--exact",
+        "--nocapture",
+        "--test-threads=1"
+      ],
+      "elapsed_s": 149.894,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/core_warm_10k_gate.log",
+      "name": "core_warm_10k_gate",
+      "timeout": false
+    },
+    "daemon_content_export": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-daemon",
+        "--lib",
+        "content_export"
+      ],
+      "elapsed_s": 106.063,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/daemon_content_export.log",
+      "name": "daemon_content_export",
+      "timeout": false
+    },
+    "daemon_control_tests": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-daemon",
+        "--lib",
+        "control"
+      ],
+      "elapsed_s": 0.517,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/daemon_control_tests.log",
+      "name": "daemon_control_tests",
+      "timeout": false
+    },
+    "features_tests": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-features"
+      ],
+      "elapsed_s": 0.215,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/features_tests.log",
+      "name": "features_tests",
+      "timeout": false
+    },
+    "related_quality": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-core",
+        "--test",
+        "related_quality",
+        "--",
+        "--nocapture"
+      ],
+      "elapsed_s": 2.874,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/related_quality.log",
+      "name": "related_quality",
+      "timeout": false
+    },
+    "represent_tests": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-represent"
+      ],
+      "elapsed_s": 0.215,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/represent_tests.log",
+      "name": "represent_tests",
+      "timeout": false
+    },
+    "testkit_content_gates": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-testkit",
+        "--test",
+        "content_gates",
+        "--",
+        "--nocapture",
+        "--test-threads=1"
+      ],
+      "elapsed_s": 51.065,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/testkit_content_gates.log",
+      "name": "testkit_content_gates",
+      "timeout": false
+    },
+    "xtask": {
+      "deps": {
+        "cmd": [
+          "cargo",
+          "run",
+          "--release",
+          "-p",
+          "xtask",
+          "--",
+          "deps"
+        ],
+        "elapsed_s": 2.521,
+        "exit_code": 0,
+        "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/xtask_deps.log",
+        "name": "xtask_deps",
+        "timeout": false
+      },
+      "legacy": {
+        "cmd": [
+          "cargo",
+          "run",
+          "--release",
+          "-p",
+          "xtask",
+          "--",
+          "legacy"
+        ],
+        "elapsed_s": 0.365,
+        "exit_code": 0,
+        "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/xtask_legacy.log",
+        "name": "xtask_legacy",
+        "timeout": false
+      },
+      "strings": {
+        "cmd": [
+          "cargo",
+          "run",
+          "--release",
+          "-p",
+          "xtask",
+          "--",
+          "strings"
+        ],
+        "elapsed_s": 0.165,
+        "exit_code": 0,
+        "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T174457Z-3HF7c0/content-gates/xtask_strings.log",
+        "name": "xtask_strings",
+        "timeout": false
+      }
+    }
+  }
+}

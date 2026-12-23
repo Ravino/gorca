@@ -1,0 +1,10 @@
+   Compiling ext-vte v0.7.0 (<repo>/extensions/ext-vte)
+   Compiling gorca-core v0.7.0 (<repo>/crates/gorca-core)
+    Finished `release` profile [optimized + debuginfo] target(s) in 2m 35s
+     Running unittests src/lib.rs (target/release/deps/gorca_core-a67e736417d22263)
+
+running 1 test
+test representation::related_tests::content_warm_query_10k_p99_gate ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1906 filtered out; finished in 0.79s
+

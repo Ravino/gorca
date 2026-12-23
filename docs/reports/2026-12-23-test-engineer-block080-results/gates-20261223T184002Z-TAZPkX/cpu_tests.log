@@ -1,0 +1,114 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (target/release/deps/gorca_cpu-190b70ee5d4c15aa)
+
+running 71 tests
+test arch::mem::tests::alignment_and_zero_init ... ok
+test arch::mem::tests::from_slice_clone_and_empty ... ok
+test class::tests::absolute_bound_derives_from_declared_class ... ok
+test cap::tests::cap_follows_the_enabled_set ... ok
+test class::tests::bound_accepts_within_and_rejects_outside ... ok
+test class::tests::formatting_and_helpers ... ok
+test defs::f32_dot::tests::canonical_portable_is_fixed_order ... ok
+test defs::f32_gemm_small::tests::special_values ... ok
+test defs::f32_elem::tests::specials_and_golden_bits ... ok
+test defs::f32_gemm_small::tests::shapes_tails_and_fail_closed ... ok
+test defs::f32_elem::tests::slice_lengths_and_alignments ... ok
+test defs::f32_matvec::tests::shapes_tails_and_alignments ... ok
+test defs::f32_matvec::tests::special_values ... ok
+test defs::f32_gemm_small::tests::random_small ... ok
+test defs::f32_softmax::tests::masks_lengths_and_specials ... ok
+test defs::f32_topk::tests::lengths_and_alignments ... ok
+test defs::f32_matvec::tests::random_matrices ... ok
+test defs::f32_softmax::tests::random_scores_and_masks ... ok
+test defs::f32_topk::tests::ties_nan_and_edges ... ok
+test defs::f32_l2sq::tests::random_vectors ... ok
+test defs::f32_topk::tests::near_ties ... ok
+test defs::f32_dot::tests::edge_lengths_alignments_and_specials ... ok
+test defs::f32_l2sq::tests::lengths_alignments_and_specials ... ok
+test defs::common_prefix::tests::all_alignments_and_huge_sparse_difference ... ok
+test defs::f32_axpy::tests::edge_lengths_alignments_and_specials ... ok
+test detect::tests::detection_is_stable_and_consistent ... ok
+test detect::tests::raw_isa_matches_std_for_avx2 ... ok
+test disable::tests::apply_removes_features ... ok
+test disable::tests::disabling_a_feature_disables_what_depends_on_it ... ok
+test disable::tests::parses_lists ... ok
+test disable::tests::unknown_names_are_collected_once ... ok
+test elem::tests::scalar_and_slice_paths_agree ... ok
+test defs::common_prefix::tests::one_difference_at_every_position ... ok
+test elem::tests::softmax_wrapper_rules ... ok
+test feature::tests::at_most_64_features_and_names_are_unique ... ok
+test feature::tests::parse_accepts_spellings ... ok
+test feature::tests::same_name_is_exact ... ok
+test feature::tests::set_algebra ... ok
+test matrix::tests::gemm_matches_matvec ... ok
+test matrix::tests::matvec_and_transpose_round_trip ... ok
+test matrix::tests::matvec_t_bound_covers_measured_block_drift ... ok
+test registry::tests::first_fitting_impl_wins ... ok
+test report::tests::all_collapses_to_one_line_and_unknown_names_are_reported ... ok
+test report::tests::different_hints_are_listed_each ... ok
+test report::tests::disabled_by_list_says_so_and_singular_pronoun ... ok
+test report::tests::factor_formatting ... ok
+test report::tests::hints_file_parses_and_names_real_kernels ... ok
+test report::tests::no_measurement_omits_the_clause ... ok
+test report::tests::nothing_missing_no_line ... ok
+test report::tests::one_missing_feature_one_line_with_aggregate_hint ... ok
+test report::tests::partial_fallback_reports_the_missing_better_tier_only ... ok
+test table::tests::choices_match_infos ... ok
+test table::tests::describe_lists_every_kernel ... ok
+test table::tests::disabling_everything_gives_portable_choices ... ok
+test table::tests::resolver_over_all_feature_masks ... ok
+test topk::tests::wrapper_matches_portable_and_ties_are_stable ... ok
+test vector::tests::disable_all_keeps_results_within_bound ... ok
+test vector::tests::error_bound_covers_measured_dot_drift ... ok
+test vector::tests::wrappers_match_portable_on_both_sides_of_min_len ... ok
+test defs::f32_elem::tests::random_slices ... ok
+test defs::utf8_scalar_count::tests::every_length_and_offset_around_vector_widths ... ok
+test defs::f32_topk::tests::random_scores ... ok
+test defs::utf8_extend::tests::every_length_and_offset_around_the_probe_width ... ok
+test defs::f32_axpy::tests::random_vectors ... ok
+test defs::f32_dot::tests::random_unit_vectors ... ok
+test defs::f32_elem::tests::grid_accuracy_against_f64 ... ok
+test defs::common_prefix::tests::random_pairs ... ok
+test defs::utf8_scalar_count::tests::random_strings ... ok
+test defs::utf8_extend::tests::random_strings ... ok
+test defs::utf8_extend::tests::mostly_ascii ... ok
+test defs::utf8_scalar_count::tests::mostly_ascii ... ok
+
+test result: ok. 71 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.87s
+
+     Running tests/audit_review.rs (target/release/deps/audit_review-26448e372e8400fb)
+
+running 4 tests
+test disabling_avx_also_disables_avx2_kernels ... ok
+test safe_resolve_cannot_select_what_the_process_may_not_run ... ok
+test exhaustive_common_prefix ... ok
+test exhaustive_scalar_count_and_extend ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/f32_api.rs (target/release/deps/f32_api-b5a33d0fc97f5ab2)
+
+running 4 tests
+test canonical_profile_bytes_are_independent_of_disable_list ... ok
+test profile_invariants_hold ... ok
+test public_modules_work_for_a_consumer ... ok
+test every_tier_matches_the_portable_specification ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/symmetry.rs (target/release/deps/symmetry-a50030c33f5ed88b)
+
+running 1 test
+test every_cpu_reports_the_same_isa ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gorca_cpu
+
+running 2 tests
+test crates/gorca-cpu/src/registry.rs - registry::kernel_impl (line 149) ... ignored
+test crates/gorca-cpu/src/registry.rs - registry::kernel_spec (line 125) ... ignored
+
+test result: ok. 0 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+all doctests ran in 0.53s; merged doctests compilation took 0.53s

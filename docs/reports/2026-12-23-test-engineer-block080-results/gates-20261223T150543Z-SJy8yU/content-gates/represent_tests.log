@@ -1,0 +1,52 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (target/release/deps/gorca_represent-db1d2880881bdf49)
+
+running 27 tests
+test tests::alternatives_are_partial_only_and_uncovered_stays_no_alternative_beside_covered ... ok
+test tests::build_field_empty_and_malformed_graphs ... ok
+test tests::build_field_edges_weights_psi_and_redaction ... ok
+test tests::build_field_truncated_flag_and_out_of_range_inputs ... ok
+test tests::build_field_summary_and_chooser_lists ... ok
+test tests::bignat_arithmetic_matches_exact_identities ... ok
+test tests::classify_statuses_and_no_channels ... ok
+test tests::build_field_is_deterministic_across_repeated_calls ... ok
+test tests::alternative_key_comparator_and_kind_priorities ... ok
+test tests::alternatives_direct_tier_psi_and_max_hops ... ok
+test tests::alternatives_never_target_redacted_or_unknown ... ok
+test tests::config_golden_diagnostics_and_no_presentable ... ok
+test tests::config_mean_vs_raw_replication_tie_breaking_and_exact_a2 ... ok
+test tests::explain_structs_expose_scope_and_node_diagnostics ... ok
+test tests::eval_da_bounds_errors_and_out_of_range ... ok
+test tests::hard_limits_and_param_sanitization ... ok
+test tests::jsonl_alternative_scope_and_redacted_serialization ... ok
+test tests::jsonl_golden_deterministic_and_text_free ... ok
+test tests::phi_p4_no_overflow_and_limits ... ok
+test tests::phi_rejects_printed_eq4_and_freezes_nonmonotonicity ... ok
+test tests::phi_worked_examples_and_constants ... ok
+test tests::psi_properties_bounds_and_rounding ... ok
+test tests::requirement_table_classes_and_precedence ... ok
+test tests::weight_table_goldens_and_redaction ... ok
+test tests::seams_accept_real_gv_snapshot_from_provider ... ok
+test tests::phi_property_bounds_monotonicity_and_endpoints ... ok
+test tests::config_property_a1_bruteforce_and_a2_agreement ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/vectors.rs (target/release/deps/vectors-42d55516f229f462)
+
+running 6 tests
+test printed_eq4_negative_values_are_frozen ... ok
+test psi_and_weight_goldens_match_python_reference ... ok
+test requirement_table_goldens_match_python_reference ... ok
+test phi_goldens_match_python_reference ... ok
+test da_goldens_match_python_reference ... ok
+test config_goldens_match_python_reference ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gorca_represent
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

@@ -1,0 +1,13 @@
+    Blocking waiting for file lock on build directory
+   Compiling ext-vte v0.7.0 (<repo>/extensions/ext-vte)
+   Compiling gorca-daemon v0.7.0 (<repo>/crates/gorca-daemon)
+   Compiling gorca-testkit v0.7.0 (<repo>/crates/gorca-testkit)
+    Finished `release` profile [optimized + debuginfo] target(s) in 1m 06s
+     Running tests/content_perf.rs (target/release/deps/content_perf-8e185dbbf517ed26)
+
+running 1 test
+test cb6_fused_scan_and_semantic_alt ... GATE_CB6_SCAN {"fused_lazy_scan":{"100k":{"candidates":100000,"limit_ms":20.0,"p99_ms":10.056255,"pass":true,"summary":{"max_ms":10.056255,"mean_ms":9.526126099999999,"min_ms":9.22015,"n":20,"p50_ms":9.460909,"p95_ms":9.808877,"p99_ms":10.056255}},"10k":{"candidates":10000,"limit_ms":3.0,"p99_ms":1.0457,"pass":true,"summary":{"max_ms":1.0457,"mean_ms":0.78424982,"min_ms":0.6396569999999999,"n":50,"p50_ms":0.748745,"p95_ms":0.9550960000000001,"p99_ms":1.0457}}},"profile":"release","semantic_alt_10k":{"candidates":10000,"limit_ms":50.0,"p99_ms":0.8546400000000001,"pass":true,"summary":{"max_ms":0.8546400000000001,"mean_ms":0.6526675200000001,"min_ms":0.5584140000000001,"n":50,"p50_ms":0.626416,"p95_ms":0.809833,"p99_ms":0.8546400000000001}},"table_fusion":{"kmax":16,"tau_q16":58982,"version":"similarity.v2"}}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.42s
+

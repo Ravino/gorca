@@ -1,0 +1,4 @@
+    Blocking waiting for file lock on build directory
+   Compiling ext-vte v0.7.0 (<repo>/extensions/ext-vte)
+   Compiling gorca-daemon v0.7.0 (<repo>/crates/gorca-daemon)
+    Finished `release` profile [optimized + debuginfo] target(s) in 2m 25s

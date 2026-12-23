@@ -1,0 +1,43 @@
+    Finished `bench` profile [optimized + debuginfo] target(s) in 0.06s
+     Running benches/scan.rs (target/release/deps/scan-f98a924329ca0e6c)
+Benchmarking fused-scan/knn-fused/10k
+Benchmarking fused-scan/knn-fused/10k: Warming up for 200.00 ms
+Benchmarking fused-scan/knn-fused/10k: Collecting 10 samples in estimated 501.97 ms (770 iterations)
+Benchmarking fused-scan/knn-fused/10k: Analyzing
+fused-scan/knn-fused/10k
+                        time:   [626.20 µs 639.88 µs 660.12 µs]
+                        change: [−51.756% −49.455% −47.183%] (p = 0.00 < 0.05)
+                        Performance has improved.
+Benchmarking fused-scan/knn-fused/100k
+Benchmarking fused-scan/knn-fused/100k: Warming up for 200.00 ms
+
+Warning: Unable to complete 10 samples in 500.0ms. You may wish to increase target time to 521.9ms or enable flat sampling.
+Benchmarking fused-scan/knn-fused/100k: Collecting 10 samples in estimated 521.89 ms (55 iterations)
+Benchmarking fused-scan/knn-fused/100k: Analyzing
+fused-scan/knn-fused/100k
+                        time:   [9.5235 ms 9.5830 ms 9.6837 ms]
+                        change: [−24.100% −23.331% −22.354%] (p = 0.00 < 0.05)
+                        Performance has improved.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high mild
+
+Benchmarking semantic-alt/content-similar/10k
+Benchmarking semantic-alt/content-similar/10k: Warming up for 200.00 ms
+Benchmarking semantic-alt/content-similar/10k: Collecting 10 samples in estimated 508.48 ms (825 iterations)
+Benchmarking semantic-alt/content-similar/10k: Analyzing
+semantic-alt/content-similar/10k
+                        time:   [595.16 µs 609.25 µs 624.09 µs]
+                        change: [−52.232% −51.237% −50.081%] (p = 0.00 < 0.05)
+                        Performance has improved.
+
+Benchmarking warm-rank/related-v2/10k
+Benchmarking warm-rank/related-v2/10k: Warming up for 200.00 ms
+Benchmarking warm-rank/related-v2/10k: Collecting 10 samples in estimated 747.05 ms (165 iterations)
+Benchmarking warm-rank/related-v2/10k: Analyzing
+warm-rank/related-v2/10k
+                        time:   [4.4326 ms 4.5910 ms 4.8292 ms]
+                        change: [−16.570% −13.379% −9.8582%] (p = 0.00 < 0.05)
+                        Performance has improved.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high mild
+

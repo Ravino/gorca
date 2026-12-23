@@ -1,0 +1,22 @@
+   Compiling ext-vte v0.7.0 (<repo>/extensions/ext-vte)
+   Compiling gorca-core v0.7.0 (<repo>/crates/gorca-core)
+    Finished `release` profile [optimized + debuginfo] target(s) in 2m 19s
+     Running unittests src/lib.rs (target/release/deps/gorca_core-a67e736417d22263)
+
+running 13 tests
+test experience::worker::tests::bounded_ring_drops_oldest_and_counts_drops ... ok
+test experience::worker::tests::corrupt_checkpoint_fails_closed_to_baseline_without_overwriting ... ok
+test experience::worker::tests::checkpoint_round_trips_and_reset_all_removes_scopes ... ok
+test commands::tests::experience::suggestion_source_validates_command_table_and_context ... ok
+test commands::tests::experience::experience_reset_and_maps_say_unavailable_when_folder_flags_allow ... ok
+test commands::tests::experience::suggestions_enter_runs_command_through_chooser_effect_and_records_chooser_event ... ok
+test commands::tests::experience::experience_reset_chooser_resets_scope_and_announces_with_report_flag ... ok
+test commands::tests::the_experience_report_toggles_flip_settings_and_confirm ... ok
+test commands::tests::experience::map_fallback_uses_elements_list_and_respects_report_flag ... ok
+test commands::tests::experience::flag_off_and_enabled_cold_start_navigation_outputs_are_identical ... ok
+test commands::tests::experience::experience_collects_nothing_when_off_and_gates_private_or_secret_nodes ... ok
+test commands::tests::experience::suggestions_are_baseline_when_off_or_cold_and_adaptive_with_explain_when_data_exists ... ok
+test experience::worker::tests::worker_drains_events_updates_policy_and_restarts_after_fault ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 1885 filtered out; finished in 0.18s
+

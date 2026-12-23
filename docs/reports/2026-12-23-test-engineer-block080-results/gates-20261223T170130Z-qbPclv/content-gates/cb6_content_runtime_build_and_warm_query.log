@@ -1,0 +1,10 @@
+    Blocking waiting for file lock on build directory
+    Finished `release` profile [optimized + debuginfo] target(s) in 2.27s
+     Running tests/content_perf.rs (target/release/deps/content_perf-8e185dbbf517ed26)
+
+running 1 test
+test cb6_content_runtime_build_and_warm_query ... GATE_CB6_RUNTIME {"cold_content_build":{"10k":{"failures":0,"limit_ms":800.0,"nodes":10000,"p95_ms":500.562663,"pass":true,"repetitions":3,"summary":{"max_ms":500.562663,"mean_ms":460.65014533333334,"min_ms":424.10127800000004,"n":3,"p50_ms":457.286495,"p95_ms":500.562663,"p99_ms":500.562663}},"2k":{"failures":0,"limit_ms":150.0,"nodes":2000,"p95_ms":86.902069,"pass":true,"repetitions":5,"summary":{"max_ms":86.902069,"mean_ms":81.35035500000001,"min_ms":78.799616,"n":5,"p50_ms":79.879265,"p95_ms":86.902069,"p99_ms":86.902069}}},"process_memory_kib":{"rss":48648,"vmhwm":48648},"profile":"release","runtime_graph_edges_expected_zero":0,"warm_content_query":{"10k":{"index_bytes":13881592,"is_content":true,"limit_ms":30.0,"nodes":10000,"p99_ms":13.638207,"partial":false,"pass":true,"query_node":1,"samples":60,"store_bytes":11001288,"summary":{"max_ms":13.638207,"mean_ms":11.73444038333333,"min_ms":10.596519,"n":60,"p50_ms":11.791113000000001,"p95_ms":12.565458999999999,"p99_ms":13.638207},"view_counts":{"code":0,"layout":10001,"structure":10001,"text":10000}},"2k":{"index_bytes":2777592,"is_content":true,"limit_ms":30.0,"nodes":2000,"p99_ms":2.239652,"partial":false,"pass":true,"query_node":1,"samples":100,"store_bytes":2201288,"summary":{"max_ms":2.41419,"mean_ms":1.8554961099999994,"min_ms":1.814362,"n":100,"p50_ms":1.8330760000000001,"p95_ms":1.9058339999999998,"p99_ms":2.239652},"view_counts":{"code":0,"layout":2001,"structure":2001,"text":2000}}}}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 2.76s
+

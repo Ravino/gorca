@@ -1,0 +1,4926 @@
+{
+  "adr": [
+    "ADR-0038",
+    "ADR-0039"
+  ],
+  "artifacts": {
+    "logs": {
+      "build_gorca": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/build_gorca.log",
+      "content_runner": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content_runner.log",
+      "content_tests_all": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content_tests_all.log",
+      "core_experience": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/core_experience.log",
+      "core_map": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/core_map.log",
+      "cpu_tests": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/cpu_tests.log",
+      "daemon_weights_tests": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/daemon_weights_tests.log",
+      "exp_tests": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/exp_tests.log",
+      "layer_gates": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/layer_gates.log",
+      "layer_tests": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/layer_tests.log",
+      "map_tests": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/map_tests.log",
+      "vector_tests": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/vector_tests.log",
+      "vector_tests_all": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/vector_tests_all.log",
+      "weights_gates": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/weights_gates.log"
+    },
+    "result_json": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/gates-result.json",
+    "run_dir": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4"
+  },
+  "conditions": {
+    "binary_exists": true,
+    "git_dirty_lines": 200,
+    "git_head": "8d27efc2",
+    "gorca_binary": "<repo>/target/release/gorca",
+    "host": {
+      "cpu_governor": "powersave",
+      "cpus": 16,
+      "loadavg": [
+        9.279,
+        9.805,
+        8.415
+      ],
+      "machine": "x86_64",
+      "mem_available_kb": 19087356,
+      "release": "7.3.4+deb13-amd64",
+      "sysname": "Linux"
+    },
+    "nested_content_result": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/gates-result.json"
+  },
+  "gates": {
+    "CD-B1/bench": {
+      "measurements": {
+        "asm_report": "<repo>/docs/reports/2026-12-23-asm-simd-engineer-block08b2.md",
+        "benches": {
+          "bench_content_all": {
+            "step": {
+              "cmd": [
+                "cargo",
+                "bench",
+                "-p",
+                "gorca-content",
+                "--bench",
+                "scan",
+                "--",
+                "--sample-size",
+                "10",
+                "--warm-up-time",
+                "0.2",
+                "--measurement-time",
+                "0.5"
+              ],
+              "elapsed_s": 4.573,
+              "exit_code": 0,
+              "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/bench_content_all.log",
+              "name": "bench_content_all",
+              "timeout": false
+            },
+            "times": {
+              "fused-scan/knn-fused/100k": "14.345 ms 14.415 ms 14.479 ms",
+              "fused-scan/knn-fused/10k": "1.5176 ms 1.5353 ms 1.5463 ms",
+              "semantic-alt/content-similar/10k": "1.4640 ms 1.5070 ms 1.5369 ms",
+              "warm-rank/related-v2/10k": "5.7854 ms 5.8688 ms 5.9426 ms"
+            }
+          },
+          "bench_content_host": {
+            "step": {
+              "cmd": [
+                "cargo",
+                "bench",
+                "-p",
+                "gorca-content",
+                "--bench",
+                "scan",
+                "--",
+                "--sample-size",
+                "10",
+                "--warm-up-time",
+                "0.2",
+                "--measurement-time",
+                "0.5"
+              ],
+              "elapsed_s": 10.345,
+              "exit_code": 0,
+              "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/bench_content_host.log",
+              "name": "bench_content_host",
+              "timeout": false
+            },
+            "times": {
+              "fused-scan/knn-fused/100k": "10.074 ms 10.118 ms 10.169 ms",
+              "fused-scan/knn-fused/10k": "730.93 \u00b5s 743.35 \u00b5s 758.87 \u00b5s",
+              "semantic-alt/content-similar/10k": "876.68 \u00b5s 909.18 \u00b5s 925.97 \u00b5s",
+              "warm-rank/related-v2/10k": "5.9111 ms 5.9839 ms 6.0864 ms"
+            }
+          },
+          "bench_cpu": {
+            "step": {
+              "cmd": [
+                "cargo",
+                "bench",
+                "-p",
+                "gorca-cpu",
+                "--bench",
+                "kernels",
+                "--",
+                "--sample-size",
+                "10",
+                "--warm-up-time",
+                "0.2",
+                "--measurement-time",
+                "0.5",
+                "f32-dot-fast|f32-matvec|f32-topk|f32-l2sq"
+              ],
+              "elapsed_s": 201.735,
+              "exit_code": 0,
+              "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/bench_cpu.log",
+              "name": "bench_cpu",
+              "timeout": false
+            },
+            "times": {
+              "f32-dot-fast/avx/1024": "47.669 ns 48.052 ns 48.395 ns",
+              "f32-dot-fast/avx/256": "10.652 ns 10.718 ns 10.795 ns",
+              "f32-dot-fast/avx/32": "2.5367 ns 2.5517 ns 2.5663 ns",
+              "f32-dot-fast/avx/4096": "225.46 ns 227.17 ns 228.80 ns",
+              "f32-dot-fast/avx/512": "21.097 ns 21.288 ns 21.611 ns",
+              "f32-dot-fast/avx/64": "3.4972 ns 3.5110 ns 3.5214 ns",
+              "f32-dot-fast/avx2/1024": "47.989 ns 48.424 ns 49.081 ns",
+              "f32-dot-fast/avx2/256": "10.448 ns 10.480 ns 10.528 ns",
+              "f32-dot-fast/avx2/32": "2.5433 ns 2.5613 ns 2.5820 ns",
+              "f32-dot-fast/avx2/4096": "227.32 ns 228.82 ns 230.94 ns",
+              "f32-dot-fast/avx2/512": "20.802 ns 21.016 ns 21.227 ns",
+              "f32-dot-fast/avx2/64": "3.4916 ns 3.5142 ns 3.5282 ns",
+              "f32-dot-fast/avx2_fma/1024": "32.118 ns 32.531 ns 32.835 ns",
+              "f32-dot-fast/avx2_fma/256": "10.570 ns 10.607 ns 10.658 ns",
+              "f32-dot-fast/avx2_fma/32": "2.5673 ns 2.5857 ns 2.5948 ns",
+              "f32-dot-fast/avx2_fma/4096": "126.23 ns 126.55 ns 126.91 ns",
+              "f32-dot-fast/avx2_fma/512": "18.081 ns 18.195 ns 18.426 ns",
+              "f32-dot-fast/avx2_fma/64": "3.4256 ns 3.4547 ns 3.4768 ns",
+              "f32-dot-fast/portable/1024": "429.38 ns 432.83 ns 438.39 ns",
+              "f32-dot-fast/portable/256": "96.699 ns 99.447 ns 101.83 ns",
+              "f32-dot-fast/portable/32": "7.3402 ns 7.3841 ns 7.4314 ns",
+              "f32-dot-fast/portable/4096": "1.8415 \u00b5s 1.8486 \u00b5s 1.8574 \u00b5s",
+              "f32-dot-fast/portable/512": "240.58 ns 247.13 ns 252.16 ns",
+              "f32-dot-fast/portable/64": "15.124 ns 15.222 ns 15.397 ns",
+              "f32-dot-fast/sse41/1024": "61.550 ns 62.983 ns 65.162 ns",
+              "f32-dot-fast/sse41/256": "15.399 ns 16.218 ns 17.124 ns",
+              "f32-dot-fast/sse41/32": "2.9909 ns 3.0018 ns 3.0194 ns",
+              "f32-dot-fast/sse41/4096": "236.23 ns 237.15 ns 238.48 ns",
+              "f32-dot-fast/sse41/512": "27.792 ns 27.992 ns 28.150 ns",
+              "f32-dot-fast/sse41/64": "4.8696 ns 4.8981 ns 4.9258 ns",
+              "f32-dot-fast/wrapper/1024": "31.616 ns 31.758 ns 31.843 ns",
+              "f32-dot-fast/wrapper/256": "9.2096 ns 9.2598 ns 9.2966 ns",
+              "f32-dot-fast/wrapper/32": "3.1167 ns 3.1303 ns 3.1473 ns",
+              "f32-dot-fast/wrapper/4096": "125.67 ns 126.44 ns 126.98 ns",
+              "f32-dot-fast/wrapper/512": "16.399 ns 16.633 ns 16.787 ns",
+              "f32-dot-fast/wrapper/64": "3.8409 ns 3.8540 ns 3.8671 ns",
+              "f32-l2sq/avx/1024": "96.841 ns 97.800 ns 99.205 ns",
+              "f32-l2sq/avx/256": "17.714 ns 17.815 ns 17.906 ns",
+              "f32-l2sq/avx/32": "2.3266 ns 2.3664 ns 2.4054 ns",
+              "f32-l2sq/avx/4096": "468.67 ns 470.68 ns 473.77 ns",
+              "f32-l2sq/avx/64": "4.2702 ns 4.3058 ns 4.3390 ns",
+              "f32-l2sq/avx2/1024": "96.202 ns 96.607 ns 96.990 ns",
+              "f32-l2sq/avx2/256": "17.319 ns 17.544 ns 17.937 ns",
+              "f32-l2sq/avx2/32": "2.3022 ns 2.3383 ns 2.3622 ns",
+              "f32-l2sq/avx2/4096": "493.60 ns 497.97 ns 503.03 ns",
+              "f32-l2sq/avx2/64": "4.3501 ns 4.4224 ns 4.5553 ns",
+              "f32-l2sq/avx2_fma/1024": "96.245 ns 96.959 ns 97.749 ns",
+              "f32-l2sq/avx2_fma/256": "18.422 ns 19.285 ns 20.142 ns",
+              "f32-l2sq/avx2_fma/32": "2.2850 ns 2.2993 ns 2.3224 ns",
+              "f32-l2sq/avx2_fma/4096": "547.25 ns 590.09 ns 668.36 ns",
+              "f32-l2sq/avx2_fma/64": "4.2394 ns 4.2525 ns 4.2646 ns",
+              "f32-l2sq/portable/1024": "517.34 ns 522.22 ns 528.06 ns",
+              "f32-l2sq/portable/256": "114.73 ns 120.57 ns 126.99 ns",
+              "f32-l2sq/portable/32": "9.8249 ns 9.8791 ns 9.9165 ns",
+              "f32-l2sq/portable/4096": "3.0648 \u00b5s 7.1213 \u00b5s 14.604 \u00b5s",
+              "f32-l2sq/portable/64": "20.857 ns 21.015 ns 21.172 ns",
+              "f32-l2sq/sse41/1024": "134.67 ns 135.28 ns 135.69 ns",
+              "f32-l2sq/sse41/256": "32.970 ns 33.547 ns 33.953 ns",
+              "f32-l2sq/sse41/32": "4.0721 ns 4.0926 ns 4.1131 ns",
+              "f32-l2sq/sse41/4096": "511.81 ns 514.17 ns 516.35 ns",
+              "f32-l2sq/sse41/64": "7.9781 ns 8.0575 ns 8.1381 ns",
+              "f32-matvec/matvec_avx/1x512/0": "44.987 ns 51.615 ns 59.660 ns",
+              "f32-matvec/matvec_avx/32x32/0": "83.319 ns 85.039 ns 85.932 ns",
+              "f32-matvec/matvec_avx/64x384/0": "1.3812 \u00b5s 1.3888 \u00b5s 1.4034 \u00b5s",
+              "f32-matvec/matvec_avx/64x64/0": "198.26 ns 199.86 ns 200.82 ns",
+              "f32-matvec/matvec_avx/8x512/0": "161.19 ns 164.82 ns 166.80 ns",
+              "f32-matvec/matvec_avx2/1x512/0": "47.473 ns 54.236 ns 63.934 ns",
+              "f32-matvec/matvec_avx2/32x32/0": "84.465 ns 85.938 ns 86.657 ns",
+              "f32-matvec/matvec_avx2/64x384/0": "1.4123 \u00b5s 1.4194 \u00b5s 1.4315 \u00b5s",
+              "f32-matvec/matvec_avx2/64x64/0": "194.34 ns 195.74 ns 196.46 ns",
+              "f32-matvec/matvec_avx2/8x512/0": "164.64 ns 166.63 ns 169.39 ns",
+              "f32-matvec/matvec_avx2_fma/1x512/0": "39.823 ns 40.866 ns 41.880 ns",
+              "f32-matvec/matvec_avx2_fma/32x32/0": "80.985 ns 82.511 ns 83.278 ns",
+              "f32-matvec/matvec_avx2_fma/64x384/0": "1.3861 \u00b5s 1.3967 \u00b5s 1.4041 \u00b5s",
+              "f32-matvec/matvec_avx2_fma/64x64/0": "183.34 ns 184.53 ns 185.94 ns",
+              "f32-matvec/matvec_avx2_fma/8x512/0": "129.74 ns 132.44 ns 135.07 ns",
+              "f32-matvec/matvec_sse41/1x512/0": "46.036 ns 49.740 ns 54.872 ns",
+              "f32-matvec/matvec_sse41/32x32/0": "93.716 ns 95.047 ns 95.862 ns",
+              "f32-matvec/matvec_sse41/64x384/0": "1.5588 \u00b5s 1.5739 \u00b5s 1.5908 \u00b5s",
+              "f32-matvec/matvec_sse41/64x64/0": "252.05 ns 255.01 ns 256.32 ns",
+              "f32-matvec/matvec_sse41/8x512/0": "213.92 ns 215.55 ns 216.99 ns",
+              "f32-matvec/portable/1x512/0": "258.43 ns 262.27 ns 267.58 ns",
+              "f32-matvec/portable/32x32/0": "213.20 ns 216.21 ns 217.91 ns",
+              "f32-matvec/portable/64x384/0": "8.6856 \u00b5s 8.7965 \u00b5s 8.9843 \u00b5s",
+              "f32-matvec/portable/64x64/0": "884.19 ns 887.58 ns 891.78 ns",
+              "f32-matvec/portable/8x512/0": "1.6038 \u00b5s 1.6167 \u00b5s 1.6345 \u00b5s",
+              "f32-matvec/t/matvec_t_avx/1x512/0": "337.33 ns 394.22 ns 440.10 ns",
+              "f32-matvec/t/matvec_t_avx/32x32/0": "45.845 ns 47.116 ns 47.846 ns",
+              "f32-matvec/t/matvec_t_avx/64x384/0": "1.0482 \u00b5s 1.0580 \u00b5s 1.0633 \u00b5s",
+              "f32-matvec/t/matvec_t_avx/64x64/0": "119.40 ns 120.90 ns 121.83 ns",
+              "f32-matvec/t/matvec_t_avx/8x512/0": "274.41 ns 282.28 ns 288.12 ns",
+              "f32-matvec/t/matvec_t_avx2/1x512/0": "249.28 ns 386.97 ns 463.11 ns",
+              "f32-matvec/t/matvec_t_avx2/32x32/0": "47.571 ns 48.401 ns 48.905 ns",
+              "f32-matvec/t/matvec_t_avx2/64x384/0": "1.0401 \u00b5s 1.0545 \u00b5s 1.0615 \u00b5s",
+              "f32-matvec/t/matvec_t_avx2/64x64/0": "119.34 ns 120.35 ns 121.24 ns",
+              "f32-matvec/t/matvec_t_avx2/8x512/0": "340.63 ns 354.58 ns 362.07 ns",
+              "f32-matvec/t/matvec_t_avx2_fma/1x512/0": "219.88 ns 242.21 ns 272.46 ns",
+              "f32-matvec/t/matvec_t_avx2_fma/32x32/0": "49.331 ns 52.257 ns 54.358 ns",
+              "f32-matvec/t/matvec_t_avx2_fma/64x384/0": "996.99 ns 1.0154 \u00b5s 1.0280 \u00b5s",
+              "f32-matvec/t/matvec_t_avx2_fma/64x64/0": "124.34 ns 126.04 ns 127.32 ns",
+              "f32-matvec/t/matvec_t_avx2_fma/8x512/0": "290.78 ns 362.51 ns 431.10 ns",
+              "f32-matvec/t/matvec_t_sse41/1x512/0": "340.64 ns 421.63 ns 530.59 ns",
+              "f32-matvec/t/matvec_t_sse41/32x32/0": "56.954 ns 58.298 ns 58.999 ns",
+              "f32-matvec/t/matvec_t_sse41/64x384/0": "1.1144 \u00b5s 1.1342 \u00b5s 1.1538 \u00b5s",
+              "f32-matvec/t/matvec_t_sse41/64x64/0": "161.85 ns 164.54 ns 166.48 ns",
+              "f32-matvec/t/matvec_t_sse41/8x512/0": "308.29 ns 364.85 ns 422.48 ns",
+              "f32-matvec/t/portable/1x512/0": "222.32 ns 237.82 ns 246.71 ns",
+              "f32-matvec/t/portable/32x32/0": "84.798 ns 86.552 ns 87.322 ns",
+              "f32-matvec/t/portable/64x384/0": "1.4769 \u00b5s 1.4856 \u00b5s 1.4939 \u00b5s",
+              "f32-matvec/t/portable/64x64/0": "249.58 ns 252.83 ns 254.62 ns",
+              "f32-matvec/t/portable/8x512/0": "321.34 ns 345.62 ns 357.28 ns",
+              "f32-topk/avx/k8/10000": "2.4924 \u00b5s 2.7906 \u00b5s 2.9410 \u00b5s",
+              "f32-topk/avx/k8/1024": "591.03 ns 738.80 ns 854.42 ns",
+              "f32-topk/avx/k8/256": "377.90 ns 409.48 ns 490.89 ns",
+              "f32-topk/avx2/k8/10000": "1.9172 \u00b5s 2.3092 \u00b5s 2.7148 \u00b5s",
+              "f32-topk/avx2/k8/1024": "614.42 ns 699.67 ns 815.48 ns",
+              "f32-topk/avx2/k8/256": "384.42 ns 455.69 ns 591.30 ns",
+              "f32-topk/avx2_fma/k8/10000": "2.0998 \u00b5s 2.1892 \u00b5s 2.3323 \u00b5s",
+              "f32-topk/avx2_fma/k8/1024": "599.49 ns 688.04 ns 761.78 ns",
+              "f32-topk/avx2_fma/k8/256": "341.06 ns 346.24 ns 350.89 ns",
+              "f32-topk/portable/k8/10000": "8.7872 \u00b5s 8.8714 \u00b5s 9.0153 \u00b5s",
+              "f32-topk/portable/k8/1024": "1.0969 \u00b5s 1.2627 \u00b5s 1.4675 \u00b5s",
+              "f32-topk/portable/k8/256": "491.19 ns 517.94 ns 553.00 ns",
+              "f32-topk/sse41/k8/10000": "2.4470 \u00b5s 2.4856 \u00b5s 2.5715 \u00b5s",
+              "f32-topk/sse41/k8/1024": "730.08 ns 959.44 ns 1.2893 \u00b5s",
+              "f32-topk/sse41/k8/256": "294.03 ns 297.56 ns 301.55 ns"
+            }
+          },
+          "bench_vector_all": {
+            "step": {
+              "cmd": [
+                "cargo",
+                "bench",
+                "-p",
+                "gorca-vector",
+                "--bench",
+                "knn_scan",
+                "--",
+                "--sample-size",
+                "10",
+                "--warm-up-time",
+                "0.2",
+                "--measurement-time",
+                "0.5"
+              ],
+              "elapsed_s": 2.619,
+              "exit_code": 0,
+              "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/bench_vector_all.log",
+              "name": "bench_vector_all",
+              "timeout": false
+            },
+            "times": {
+              "v1-scan/exactf32-k10/10000": "314.46 \u00b5s 317.14 \u00b5s 320.13 \u00b5s",
+              "v1-scan/exactf32-k10/100000": "6.2371 ms 7.7848 ms 8.9414 ms"
+            }
+          },
+          "bench_vector_host": {
+            "step": {
+              "cmd": [
+                "cargo",
+                "bench",
+                "-p",
+                "gorca-vector",
+                "--bench",
+                "knn_scan",
+                "--",
+                "--sample-size",
+                "10",
+                "--warm-up-time",
+                "0.2",
+                "--measurement-time",
+                "0.5"
+              ],
+              "elapsed_s": 22.735,
+              "exit_code": 0,
+              "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/bench_vector_host.log",
+              "name": "bench_vector_host",
+              "timeout": false
+            },
+            "times": {
+              "v1-scan/exactf32-k10/10000": "308.26 \u00b5s 314.89 \u00b5s 322.28 \u00b5s",
+              "v1-scan/exactf32-k10/100000": "6.2189 ms 6.2641 ms 6.3033 ms"
+            }
+          },
+          "skipped": false
+        },
+        "block08b1_report": "<repo>/docs/reports/2026-12-23-asm-simd-engineer-block08b.md",
+        "cb6_host": {
+          "fused_lazy_scan": {
+            "100k": {
+              "candidates": 100000,
+              "limit_ms": 20.0,
+              "p99_ms": 10.350813,
+              "pass": true,
+              "summary": {
+                "max_ms": 10.350813,
+                "mean_ms": 9.768569750000001,
+                "min_ms": 9.320908,
+                "n": 20,
+                "p50_ms": 9.718641,
+                "p95_ms": 10.331802,
+                "p99_ms": 10.350813
+              }
+            },
+            "10k": {
+              "candidates": 10000,
+              "limit_ms": 3.0,
+              "p99_ms": 1.6269500000000001,
+              "pass": true,
+              "summary": {
+                "max_ms": 1.6269500000000001,
+                "mean_ms": 0.6753401000000001,
+                "min_ms": 0.541266,
+                "n": 50,
+                "p50_ms": 0.579268,
+                "p95_ms": 1.440485,
+                "p99_ms": 1.6269500000000001
+              }
+            }
+          },
+          "profile": "release",
+          "semantic_alt_10k": {
+            "candidates": 10000,
+            "limit_ms": 50.0,
+            "p99_ms": 1.1364299999999998,
+            "pass": true,
+            "summary": {
+              "max_ms": 1.1364299999999998,
+              "mean_ms": 0.5169158599999999,
+              "min_ms": 0.426498,
+              "n": 50,
+              "p50_ms": 0.48842,
+              "p95_ms": 0.676679,
+              "p99_ms": 1.1364299999999998
+            }
+          },
+          "table_fusion": {
+            "kmax": 16,
+            "tau_q16": 58982,
+            "version": "similarity.v2"
+          }
+        },
+        "cb6_portable": {
+          "fused_lazy_scan": {
+            "100k": {
+              "candidates": 100000,
+              "limit_ms": 20.0,
+              "p99_ms": 15.292194,
+              "pass": true,
+              "summary": {
+                "max_ms": 15.292194,
+                "mean_ms": 14.5620022,
+                "min_ms": 14.229847,
+                "n": 20,
+                "p50_ms": 14.4845,
+                "p95_ms": 15.095716,
+                "p99_ms": 15.292194
+              }
+            },
+            "10k": {
+              "candidates": 10000,
+              "limit_ms": 3.0,
+              "p99_ms": 2.635362,
+              "pass": true,
+              "summary": {
+                "max_ms": 2.635362,
+                "mean_ms": 1.9835432599999994,
+                "min_ms": 1.462455,
+                "n": 50,
+                "p50_ms": 1.6774170000000002,
+                "p95_ms": 2.618852,
+                "p99_ms": 2.635362
+              }
+            }
+          },
+          "profile": "release",
+          "semantic_alt_10k": {
+            "candidates": 10000,
+            "limit_ms": 50.0,
+            "p99_ms": 2.308371,
+            "pass": true,
+            "summary": {
+              "max_ms": 2.308371,
+              "mean_ms": 1.6261168199999998,
+              "min_ms": 1.464638,
+              "n": 50,
+              "p50_ms": 1.569387,
+              "p95_ms": 2.080648,
+              "p99_ms": 2.308371
+            }
+          },
+          "table_fusion": {
+            "kmax": 16,
+            "tau_q16": 58982,
+            "version": "similarity.v2"
+          }
+        },
+        "cb6_runtime_host": {
+          "cold_content_build": {
+            "10k": {
+              "failures": 0,
+              "limit_ms": 800.0,
+              "nodes": 10000,
+              "p95_ms": 408.085417,
+              "pass": true,
+              "repetitions": 3,
+              "summary": {
+                "max_ms": 408.085417,
+                "mean_ms": 404.6668066666667,
+                "min_ms": 402.193717,
+                "n": 3,
+                "p50_ms": 403.721286,
+                "p95_ms": 408.085417,
+                "p99_ms": 408.085417
+              }
+            },
+            "2k": {
+              "failures": 0,
+              "limit_ms": 150.0,
+              "nodes": 2000,
+              "p95_ms": 85.730504,
+              "pass": true,
+              "repetitions": 5,
+              "summary": {
+                "max_ms": 85.730504,
+                "mean_ms": 81.1225896,
+                "min_ms": 78.795102,
+                "n": 5,
+                "p50_ms": 80.013584,
+                "p95_ms": 85.730504,
+                "p99_ms": 85.730504
+              }
+            }
+          },
+          "process_memory_kib": {
+            "rss": 48384,
+            "vmhwm": 48384
+          },
+          "profile": "release",
+          "runtime_graph_edges_expected_zero": 0,
+          "warm_content_query": {
+            "10k": {
+              "index_bytes": 13881592,
+              "is_content": true,
+              "limit_ms": 30.0,
+              "nodes": 10000,
+              "p99_ms": 11.588016,
+              "partial": false,
+              "pass": true,
+              "query_node": 1,
+              "samples": 60,
+              "store_bytes": 11001288,
+              "summary": {
+                "max_ms": 11.588016,
+                "mean_ms": 10.680927133333334,
+                "min_ms": 10.154335,
+                "n": 60,
+                "p50_ms": 10.671467,
+                "p95_ms": 11.256051,
+                "p99_ms": 11.588016
+              },
+              "view_counts": {
+                "code": 0,
+                "layout": 10001,
+                "structure": 10001,
+                "text": 10000
+              }
+            },
+            "2k": {
+              "index_bytes": 2777592,
+              "is_content": true,
+              "limit_ms": 30.0,
+              "nodes": 2000,
+              "p99_ms": 1.942368,
+              "partial": false,
+              "pass": true,
+              "query_node": 1,
+              "samples": 100,
+              "store_bytes": 2201288,
+              "summary": {
+                "max_ms": 2.354743,
+                "mean_ms": 1.8889202400000003,
+                "min_ms": 1.8709,
+                "n": 100,
+                "p50_ms": 1.8819450000000002,
+                "p95_ms": 1.898197,
+                "p99_ms": 1.942368
+              },
+              "view_counts": {
+                "code": 0,
+                "layout": 2001,
+                "structure": 2001,
+                "text": 2000
+              }
+            }
+          }
+        },
+        "cb6_runtime_portable": {
+          "cold_content_build": {
+            "10k": {
+              "failures": 0,
+              "limit_ms": 800.0,
+              "nodes": 10000,
+              "p95_ms": 500.82274000000007,
+              "pass": true,
+              "repetitions": 3,
+              "summary": {
+                "max_ms": 500.82274000000007,
+                "mean_ms": 497.107292,
+                "min_ms": 489.94276399999995,
+                "n": 3,
+                "p50_ms": 500.556372,
+                "p95_ms": 500.82274000000007,
+                "p99_ms": 500.82274000000007
+              }
+            },
+            "2k": {
+              "failures": 0,
+              "limit_ms": 150.0,
+              "nodes": 2000,
+              "p95_ms": 106.636049,
+              "pass": true,
+              "repetitions": 5,
+              "summary": {
+                "max_ms": 106.636049,
+                "mean_ms": 98.90448920000001,
+                "min_ms": 96.005752,
+                "n": 5,
+                "p50_ms": 97.24504300000001,
+                "p95_ms": 106.636049,
+                "p99_ms": 106.636049
+              }
+            }
+          },
+          "process_memory_kib": {
+            "rss": 48324,
+            "vmhwm": 48324
+          },
+          "profile": "release",
+          "runtime_graph_edges_expected_zero": 0,
+          "warm_content_query": {
+            "10k": {
+              "index_bytes": 13881592,
+              "is_content": true,
+              "limit_ms": 30.0,
+              "nodes": 10000,
+              "p99_ms": 19.295491000000002,
+              "partial": false,
+              "pass": true,
+              "query_node": 1,
+              "samples": 60,
+              "store_bytes": 11001288,
+              "summary": {
+                "max_ms": 19.295491000000002,
+                "mean_ms": 18.431225583333333,
+                "min_ms": 17.715954999999997,
+                "n": 60,
+                "p50_ms": 18.411029999999997,
+                "p95_ms": 19.137237000000002,
+                "p99_ms": 19.295491000000002
+              },
+              "view_counts": {
+                "code": 0,
+                "layout": 10001,
+                "structure": 10001,
+                "text": 10000
+              }
+            },
+            "2k": {
+              "index_bytes": 2777592,
+              "is_content": true,
+              "limit_ms": 30.0,
+              "nodes": 2000,
+              "p99_ms": 4.1440019999999995,
+              "partial": false,
+              "pass": true,
+              "query_node": 1,
+              "samples": 100,
+              "store_bytes": 2201288,
+              "summary": {
+                "max_ms": 4.148454,
+                "mean_ms": 3.619590909999999,
+                "min_ms": 3.515834,
+                "n": 100,
+                "p50_ms": 3.614655,
+                "p95_ms": 3.723061,
+                "p99_ms": 4.1440019999999995
+              },
+              "view_counts": {
+                "code": 0,
+                "layout": 2001,
+                "structure": 2001,
+                "text": 2000
+              }
+            }
+          }
+        },
+        "cd_b1": "partial (caller benches only in 0.8b2 report; full PX-7 storm/key->speech open)",
+        "cd_p": "open"
+      },
+      "reason": "CD-P (full PX-7 storm/typing-echo/browse profile) and full CD-B1 (x86-64-v3 vs default on PX-7 storm+key->speech) remain open; this run records caller/kernel bench numbers and portable-vs-host CB-6 A/B only",
+      "status": "partial",
+      "title": "Kernel/caller bench numbers and CD-P/CD-B1 status"
+    },
+    "CD-T1/T2/T8": {
+      "measurements": {
+        "content_all_summary": {
+          "binaries": 2,
+          "failed": 0,
+          "ignored": 1,
+          "passed": 53,
+          "result": "ok"
+        },
+        "cpu_summary": {
+          "binaries": 5,
+          "failed": 0,
+          "ignored": 2,
+          "passed": 80,
+          "result": "ok"
+        },
+        "cpu_tests_log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/cpu_tests.log",
+        "fuzz": {
+          "fuzz_content_all": {
+            "exit_code": 0,
+            "summary": {
+              "binaries": 1,
+              "failed": 0,
+              "ignored": 0,
+              "passed": 1,
+              "result": "ok"
+            },
+            "tests": {
+              "tests::fused_scan_screening_fuzz_100k_cases_match_canonical": {
+                "status": "PASS"
+              }
+            }
+          },
+          "fuzz_content_host": {
+            "exit_code": 0,
+            "summary": {
+              "binaries": 1,
+              "failed": 0,
+              "ignored": 0,
+              "passed": 1,
+              "result": "ok"
+            },
+            "tests": {
+              "tests::fused_scan_screening_fuzz_100k_cases_match_canonical": {
+                "status": "PASS"
+              }
+            }
+          },
+          "fuzz_vector_all": {
+            "exit_code": 0,
+            "summary": {
+              "binaries": 1,
+              "failed": 0,
+              "ignored": 0,
+              "passed": 1,
+              "result": "ok"
+            },
+            "tests": {
+              "tests::screening_fuzz_100k_cases_match_canonical": {
+                "status": "PASS"
+              }
+            }
+          },
+          "fuzz_vector_host": {
+            "exit_code": 0,
+            "summary": {
+              "binaries": 1,
+              "failed": 0,
+              "ignored": 0,
+              "passed": 1,
+              "result": "ok"
+            },
+            "tests": {
+              "tests::screening_fuzz_100k_cases_match_canonical": {
+                "status": "PASS"
+              }
+            }
+          }
+        },
+        "profiles": {
+          "all": {
+            "step": {
+              "cmd": [
+                "cargo",
+                "test",
+                "--release",
+                "-p",
+                "gorca-cpu",
+                "--test",
+                "f32_api",
+                "--",
+                "--nocapture"
+              ],
+              "elapsed_s": 0.115,
+              "exit_code": 0,
+              "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/cpu_profile_all.log",
+              "name": "cpu_profile_all",
+              "timeout": false
+            },
+            "summary": {
+              "binaries": 1,
+              "failed": 0,
+              "ignored": 0,
+              "passed": 4,
+              "result": "ok"
+            },
+            "tests": {
+              "canonical_profile_bytes_are_independent_of_disable_list": {
+                "status": "PASS"
+              },
+              "every_tier_matches_the_portable_specification": {
+                "status": "PASS"
+              },
+              "profile_invariants_hold": {
+                "status": "PASS"
+              },
+              "public_modules_work_for_a_consumer": {
+                "status": "PASS"
+              }
+            }
+          },
+          "avx2": {
+            "step": {
+              "cmd": [
+                "cargo",
+                "test",
+                "--release",
+                "-p",
+                "gorca-cpu",
+                "--test",
+                "f32_api",
+                "--",
+                "--nocapture"
+              ],
+              "elapsed_s": 0.115,
+              "exit_code": 0,
+              "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/cpu_profile_avx2.log",
+              "name": "cpu_profile_avx2",
+              "timeout": false
+            },
+            "summary": {
+              "binaries": 1,
+              "failed": 0,
+              "ignored": 0,
+              "passed": 4,
+              "result": "ok"
+            },
+            "tests": {
+              "canonical_profile_bytes_are_independent_of_disable_list": {
+                "status": "PASS"
+              },
+              "every_tier_matches_the_portable_specification": {
+                "status": "PASS"
+              },
+              "profile_invariants_hold": {
+                "status": "PASS"
+              },
+              "public_modules_work_for_a_consumer": {
+                "status": "PASS"
+              }
+            }
+          },
+          "avx2,fma": {
+            "step": {
+              "cmd": [
+                "cargo",
+                "test",
+                "--release",
+                "-p",
+                "gorca-cpu",
+                "--test",
+                "f32_api",
+                "--",
+                "--nocapture"
+              ],
+              "elapsed_s": 0.115,
+              "exit_code": 0,
+              "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/cpu_profile_avx2_fma.log",
+              "name": "cpu_profile_avx2_fma",
+              "timeout": false
+            },
+            "summary": {
+              "binaries": 1,
+              "failed": 0,
+              "ignored": 0,
+              "passed": 4,
+              "result": "ok"
+            },
+            "tests": {
+              "canonical_profile_bytes_are_independent_of_disable_list": {
+                "status": "PASS"
+              },
+              "every_tier_matches_the_portable_specification": {
+                "status": "PASS"
+              },
+              "profile_invariants_hold": {
+                "status": "PASS"
+              },
+              "public_modules_work_for_a_consumer": {
+                "status": "PASS"
+              }
+            }
+          },
+          "avx2,fma,sse4.1": {
+            "step": {
+              "cmd": [
+                "cargo",
+                "test",
+                "--release",
+                "-p",
+                "gorca-cpu",
+                "--test",
+                "f32_api",
+                "--",
+                "--nocapture"
+              ],
+              "elapsed_s": 0.115,
+              "exit_code": 0,
+              "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/cpu_profile_avx2_fma_sse41.log",
+              "name": "cpu_profile_avx2_fma_sse41",
+              "timeout": false
+            },
+            "summary": {
+              "binaries": 1,
+              "failed": 0,
+              "ignored": 0,
+              "passed": 4,
+              "result": "ok"
+            },
+            "tests": {
+              "canonical_profile_bytes_are_independent_of_disable_list": {
+                "status": "PASS"
+              },
+              "every_tier_matches_the_portable_specification": {
+                "status": "PASS"
+              },
+              "profile_invariants_hold": {
+                "status": "PASS"
+              },
+              "public_modules_work_for_a_consumer": {
+                "status": "PASS"
+              }
+            }
+          }
+        },
+        "vector_all_summary": {
+          "binaries": 2,
+          "failed": 0,
+          "ignored": 1,
+          "passed": 7,
+          "result": "ok"
+        }
+      },
+      "status": "pass",
+      "title": "Compute kernels equivalence across disable profiles and 10^5 screening fuzz"
+    },
+    "COUNTERS-HEALTH": {
+      "measurements": {
+        "experience": {
+          "bounded_ring_drops_oldest_and_counts_drops": {
+            "matched": [
+              "experience::worker::tests::bounded_ring_drops_oldest_and_counts_drops"
+            ],
+            "status": "PASS"
+          },
+          "checkpoint_round_trips_and_reset_all_removes_scopes": {
+            "matched": [
+              "experience::worker::tests::checkpoint_round_trips_and_reset_all_removes_scopes"
+            ],
+            "status": "PASS"
+          },
+          "worker_drains_events_updates_policy_and_restarts_after_fault": {
+            "matched": [
+              "experience::worker::tests::worker_drains_events_updates_policy_and_restarts_after_fault"
+            ],
+            "status": "PASS"
+          }
+        },
+        "layer": {
+          "health_validation_catches_unsorted_and_duplicate": {
+            "matched": [
+              "layer::tests::health_validation_catches_unsorted_and_duplicate"
+            ],
+            "status": "PASS"
+          },
+          "registry_order_state_counters_and_swap": {
+            "matched": [
+              "layer::tests::registry_order_state_counters_and_swap"
+            ],
+            "status": "PASS"
+          }
+        },
+        "map": {
+          "small_data_returns_explicit_fallback_with_zero_map_bytes": {
+            "matched": [
+              "map::tests::small_data_returns_explicit_fallback_with_zero_map_bytes"
+            ],
+            "status": "PASS"
+          },
+          "worker_builds_within_budget_tracks_layer_drops_and_recovers_from_panic_and_timeout": {
+            "matched": [
+              "map::tests::worker_builds_within_budget_tracks_layer_drops_and_recovers_from_panic_and_timeout"
+            ],
+            "status": "PASS"
+          }
+        },
+        "representation": {
+          "content_query_deadline_and_runtime_counters_and_gauges": {
+            "matched": [
+              "representation::related_tests::content_query_deadline_and_runtime_counters_and_gauges"
+            ],
+            "status": "PASS"
+          },
+          "related_runtime_cache_cold_build_query_revocation_and_counters": {
+            "matched": [
+              "representation::related_tests::related_runtime_cache_cold_build_query_revocation_and_counters"
+            ],
+            "status": "PASS"
+          }
+        }
+      },
+      "status": "pass",
+      "title": "Experience/map/content counters, diagnostics and layer health"
+    },
+    "LC-G1": {
+      "measurements": {
+        "layer_evidence": {
+          "augmentation::tests::append_only_rejects_removal_reorder_and_bad_append": {
+            "status": "PASS"
+          },
+          "augmentation::tests::group_codes_continue_the_model_registry_append_only": {
+            "status": "PASS"
+          },
+          "augmentation::tests::hints_and_annotations_roundtrip_and_validate": {
+            "status": "PASS"
+          },
+          "augmentation::tests::malformed_json_is_rejected_on_deserialize": {
+            "status": "PASS"
+          },
+          "augmentation::tests::payload_shape_must_match_group_class_and_bounds": {
+            "status": "PASS"
+          },
+          "augmentation::tests::plugin_cannot_assert_observed_or_over_cap_confidence": {
+            "status": "PASS"
+          },
+          "codes::tests::mirror_codes_match_the_model_registry": {
+            "status": "PASS"
+          },
+          "config::tests::defaults_are_off_and_json_rejects_unknown_keys": {
+            "status": "PASS"
+          },
+          "config::tests::effective_rules_follow_the_adr_table": {
+            "status": "PASS"
+          },
+          "config::tests::warnings_are_deterministic_and_non_fatal": {
+            "status": "PASS"
+          },
+          "dag::tests::dependency_table_matches_the_adr_samples": {
+            "status": "PASS"
+          },
+          "dag::tests::empty_duplicate_and_too_many_layers_are_rejected": {
+            "status": "PASS"
+          },
+          "dag::tests::missing_layers_and_missing_required_kinds_are_rejected": {
+            "status": "PASS"
+          },
+          "dag::tests::self_edges_and_cycles_are_rejected_cycle_before_direction": {
+            "status": "PASS"
+          },
+          "dag::tests::standard_l0_l7_chain_validates_and_orders_deterministically": {
+            "status": "PASS"
+          },
+          "dag::tests::upward_and_forbidden_edges_are_rejected": {
+            "status": "PASS"
+          },
+          "envelope::tests::fact_augmentation_groups_accept_their_wire_shapes": {
+            "status": "PASS"
+          },
+          "envelope::tests::fact_body_bounds_group_and_change_validation": {
+            "status": "PASS"
+          },
+          "envelope::tests::fact_group_codes_known": {
+            "status": "PASS"
+          },
+          "envelope::tests::feedback_privacy_and_origin_are_fail_closed": {
+            "status": "PASS"
+          },
+          "envelope::tests::four_families_roundtrip_with_deny_unknown_fields": {
+            "status": "PASS"
+          },
+          "envelope::tests::intent_channel_body_deadline_and_cancellation_validation": {
+            "status": "PASS"
+          },
+          "envelope::tests::missing_privacy_marker_is_rejected_never_defaulted": {
+            "status": "PASS"
+          },
+          "envelope::tests::output_bounds_and_privacy": {
+            "status": "PASS"
+          },
+          "envelope::tests::version_and_contract_mismatch_fail_on_deserialize": {
+            "status": "PASS"
+          },
+          "experience::tests::aggregate_and_model_metadata_validate": {
+            "status": "PASS"
+          },
+          "experience::tests::checkpoint_meta_rejects_mismatched_format_contract_magic_and_limits": {
+            "status": "PASS"
+          },
+          "experience::tests::checkpoint_meta_roundtrip_v1_and_v2": {
+            "status": "PASS"
+          },
+          "experience::tests::checkpoint_table_names_are_frozen": {
+            "status": "PASS"
+          },
+          "experience::tests::debug_does_not_dump_event_fields": {
+            "status": "PASS"
+          },
+          "experience::tests::event_json_has_no_string_values_and_no_unknown_fields": {
+            "status": "PASS"
+          },
+          "experience::tests::event_json_roundtrip": {
+            "status": "PASS"
+          },
+          "experience::tests::event_rejects_out_of_range_codes_and_bounds": {
+            "status": "PASS"
+          },
+          "experience::tests::feedback_privacy_gate_is_fail_closed": {
+            "status": "PASS"
+          },
+          "layer::tests::budgets_match_the_adr_defaults_and_validate_bounds": {
+            "status": "PASS"
+          },
+          "layer::tests::descriptor_roundtrip_and_validation": {
+            "status": "PASS"
+          },
+          "layer::tests::generation_and_recovery_edge_cases": {
+            "status": "PASS"
+          },
+          "layer::tests::health_validation_catches_unsorted_and_duplicate": {
+            "status": "PASS"
+          },
+          "layer::tests::layer_id_validation_and_serde": {
+            "status": "PASS"
+          },
+          "layer::tests::layer_kinds_cover_the_dag_levels": {
+            "status": "PASS"
+          },
+          "layer::tests::registry_order_state_counters_and_swap": {
+            "status": "PASS"
+          },
+          "layer::tests::state_json_roundtrip_and_unknown_fields": {
+            "status": "PASS"
+          },
+          "layer::tests::state_machine_matches_the_adr_table_exhaustively": {
+            "status": "PASS"
+          },
+          "pipeline::tests::cancellation_and_stale_tagging": {
+            "status": "PASS"
+          },
+          "pipeline::tests::contract_and_family_sets_are_deterministic_and_bounded": {
+            "status": "PASS"
+          },
+          "pipeline::tests::envelope_grants_and_privacy_gate_on_admission": {
+            "status": "PASS"
+          },
+          "pipeline::tests::fault_policies_backpressure_and_fallback_validate": {
+            "status": "PASS"
+          },
+          "pipeline::tests::kind_allowlists_are_disjoint_where_required": {
+            "status": "PASS"
+          },
+          "pipeline::tests::optional_layers_cannot_run_on_the_key_path_and_stride_is_bounded": {
+            "status": "PASS"
+          },
+          "pipeline::tests::spec_json_roundtrip_of_io_and_policy": {
+            "status": "PASS"
+          },
+          "pipeline::tests::valid_specs_validate_and_bad_io_is_rejected": {
+            "status": "PASS"
+          },
+          "privacy::tests::classes_fail_closed_to_secret": {
+            "status": "PASS"
+          },
+          "privacy::tests::combine_never_weakens_a_marker": {
+            "status": "PASS"
+          },
+          "privacy::tests::downgrade_is_refused": {
+            "status": "PASS"
+          },
+          "privacy::tests::eligibility_gate_excludes_every_sensitive_context": {
+            "status": "PASS"
+          },
+          "privacy::tests::eligibility_input_rejects_unknown_fields": {
+            "status": "PASS"
+          },
+          "privacy::tests::marked_map_preserves_the_marker": {
+            "status": "PASS"
+          },
+          "privacy::tests::only_normal_and_restricted_with_grant_are_optional_eligible": {
+            "status": "PASS"
+          },
+          "privacy::tests::redaction_keeps_the_sensitive_marker_and_never_leaks_the_value": {
+            "status": "PASS"
+          },
+          "privacy::tests::scope_key_file_component_is_hex_and_text_free": {
+            "status": "PASS"
+          },
+          "truth::tests::advisory_origin_checks_every_family": {
+            "status": "PASS"
+          },
+          "truth::tests::no_advisory_output_feeds_truth": {
+            "status": "PASS"
+          },
+          "truth::tests::only_owning_truth_layers_write_truth_surfaces": {
+            "status": "PASS"
+          },
+          "version::tests::contract_table_is_complete_unique_and_sorted": {
+            "status": "PASS"
+          },
+          "version::tests::frozen_versions_match_the_adr": {
+            "status": "PASS"
+          },
+          "version::tests::unknown_contract_version_is_rejected_by_validate": {
+            "status": "PASS"
+          },
+          "version::tests::version_json_roundtrip_and_validation": {
+            "status": "PASS"
+          }
+        },
+        "layer_summary": {
+          "binaries": 2,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 67,
+          "result": "ok"
+        },
+        "tests": {
+          "advisory_origin_checks_every_family": {
+            "matched": [
+              "truth::tests::advisory_origin_checks_every_family"
+            ],
+            "status": "PASS"
+          },
+          "contract_table_is_complete_unique_and_sorted": {
+            "matched": [
+              "version::tests::contract_table_is_complete_unique_and_sorted"
+            ],
+            "status": "PASS"
+          },
+          "defaults_are_off_and_json_rejects_unknown_keys": {
+            "matched": [
+              "config::tests::defaults_are_off_and_json_rejects_unknown_keys"
+            ],
+            "status": "PASS"
+          },
+          "dependency_table_matches_the_adr_samples": {
+            "matched": [
+              "dag::tests::dependency_table_matches_the_adr_samples"
+            ],
+            "status": "PASS"
+          },
+          "effective_rules_follow_the_adr_table": {
+            "matched": [
+              "config::tests::effective_rules_follow_the_adr_table"
+            ],
+            "status": "PASS"
+          },
+          "empty_duplicate_and_too_many_layers_are_rejected": {
+            "matched": [
+              "dag::tests::empty_duplicate_and_too_many_layers_are_rejected"
+            ],
+            "status": "PASS"
+          },
+          "frozen_versions_match_the_adr": {
+            "matched": [
+              "version::tests::frozen_versions_match_the_adr"
+            ],
+            "status": "PASS"
+          },
+          "missing_layers_and_missing_required_kinds_are_rejected": {
+            "matched": [
+              "dag::tests::missing_layers_and_missing_required_kinds_are_rejected"
+            ],
+            "status": "PASS"
+          },
+          "no_advisory_output_feeds_truth": {
+            "matched": [
+              "truth::tests::no_advisory_output_feeds_truth"
+            ],
+            "status": "PASS"
+          },
+          "only_owning_truth_layers_write_truth_surfaces": {
+            "matched": [
+              "truth::tests::only_owning_truth_layers_write_truth_surfaces"
+            ],
+            "status": "PASS"
+          },
+          "registry_order_state_counters_and_swap": {
+            "matched": [
+              "layer::tests::registry_order_state_counters_and_swap"
+            ],
+            "status": "PASS"
+          },
+          "self_edges_and_cycles_are_rejected_cycle_before_direction": {
+            "matched": [
+              "dag::tests::self_edges_and_cycles_are_rejected_cycle_before_direction"
+            ],
+            "status": "PASS"
+          },
+          "standard_l0_l7_chain_validates_and_orders_deterministically": {
+            "matched": [
+              "dag::tests::standard_l0_l7_chain_validates_and_orders_deterministically"
+            ],
+            "status": "PASS"
+          },
+          "state_machine_matches_the_adr_table_exhaustively": {
+            "matched": [
+              "layer::tests::state_machine_matches_the_adr_table_exhaustively"
+            ],
+            "status": "PASS"
+          },
+          "upward_and_forbidden_edges_are_rejected": {
+            "matched": [
+              "dag::tests::upward_and_forbidden_edges_are_rejected"
+            ],
+            "status": "PASS"
+          }
+        },
+        "xtask": {
+          "deps": {
+            "cmd": [
+              "cargo",
+              "run",
+              "--release",
+              "-p",
+              "xtask",
+              "--",
+              "deps"
+            ],
+            "elapsed_s": 37.22,
+            "exit_code": 0,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/xtask_deps.log",
+            "name": "xtask_deps",
+            "timeout": false
+          },
+          "legacy": {
+            "cmd": [
+              "cargo",
+              "run",
+              "--release",
+              "-p",
+              "xtask",
+              "--",
+              "legacy"
+            ],
+            "elapsed_s": 53.37,
+            "exit_code": 0,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/xtask_legacy.log",
+            "name": "xtask_legacy",
+            "timeout": false
+          },
+          "strings": {
+            "cmd": [
+              "cargo",
+              "run",
+              "--release",
+              "-p",
+              "xtask",
+              "--",
+              "strings"
+            ],
+            "elapsed_s": 1.976,
+            "exit_code": 0,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/xtask_strings.log",
+            "name": "xtask_strings",
+            "timeout": false
+          }
+        }
+      },
+      "status": "pass",
+      "title": "Layer contracts/DAG conformance, registry/swap and xtask rules"
+    },
+    "LC-G10": {
+      "measurements": {
+        "config_safe_mode": {
+          "schema12_flags_default_off_and_effective_rules_hold": {
+            "matched": [
+              "schema12_flags_default_off_and_effective_rules_hold"
+            ],
+            "status": "PASS"
+          }
+        },
+        "content_CB8": {
+          "off_flag_transcript": {
+            "counters_zero": true,
+            "info_coverage": "preview disabled",
+            "transcript": [
+              "image",
+              "review on",
+              "preview disabled"
+            ]
+          },
+          "status": "pass"
+        },
+        "core_flag_off": {
+          "flag_off_and_enabled_cold_start_navigation_outputs_are_identical": {
+            "matched": [
+              "commands::tests::experience::flag_off_and_enabled_cold_start_navigation_outputs_are_identical"
+            ],
+            "status": "PASS"
+          },
+          "suggestions_are_baseline_when_off_or_cold_and_adaptive_with_explain_when_data_exists": {
+            "matched": [
+              "commands::tests::experience::suggestions_are_baseline_when_off_or_cold_and_adaptive_with_explain_when_data_exists"
+            ],
+            "status": "PASS"
+          }
+        },
+        "core_safe_mode": {
+          "experimental_flags_respect_dependencies_and_safe_mode": {
+            "matched": [
+              "representation::tests::experimental_flags_respect_dependencies_and_safe_mode"
+            ],
+            "status": "PASS"
+          }
+        },
+        "note": "cold-start suggestion baseline title/first item and cold navigation spoken output are compared; full item-list byte equality is not separately asserted by the existing test"
+      },
+      "status": "pass",
+      "title": "Output neutrality: flag-off identical, cold suggestion baseline, safe mode, no default auto speech"
+    },
+    "LC-G2": {
+      "measurements": {
+        "content_gate_CB2": {
+          "measurements": {
+            "daemon_content_export_tests": {
+              "content_export::tests::content_export_args_parse": {
+                "status": "PASS"
+              },
+              "content_export::tests::content_export_include_eval_is_optional_text_free_and_deterministic": {
+                "status": "PASS"
+              },
+              "content_export::tests::content_export_is_deterministic_text_free_and_marks_views": {
+                "status": "PASS"
+              },
+              "content_export::tests::content_export_out_is_mode_600_and_errors_are_explicit": {
+                "status": "PASS"
+              }
+            },
+            "export_checks": {
+              "canary_and_sensitive": {
+                "canary": {
+                  "bytes": 5562,
+                  "created_files_in_iso": [],
+                  "created_sockets_in_iso": [],
+                  "edges": 30,
+                  "evaluation": {
+                    "edges": 30,
+                    "failures": [],
+                    "leaks": [],
+                    "nodes": 13,
+                    "pass": true
+                  },
+                  "exit_code": 0,
+                  "mode": 384,
+                  "node_records": [
+                    {
+                      "class": "none",
+                      "depth": 0,
+                      "i": 0,
+                      "inferred_mask": 0,
+                      "kind": "node",
+                      "redacted": false,
+                      "role": 21,
+                      "status": "structural",
+                      "view_mask": 7
+                    },
+                    {
+                      "class": "text",
+                      "depth": 1,
+                      "i": 1,
+                      "inferred_mask": 0,
+                      "kind": "node",
+                      "redacted": false,
+                      "role": 49,
+                      "status": "covered",
+                      "view_mask": 7
+                    },
+                    {
+                      "class": "figure_name_only",
+                      "depth": 1,
+                      "i": 2,
+                      "inferred_mask": 0,
+                      "kind": "node",
+                      "redacted": false,
+                      "role": 23,
+                      "status": "covered",
+                      "view_mask": 7
+                    },
+                    {
+                      "class": "code",
+                      "depth": 1,
+                      "i": 3,
+                      "inferred_mask": 0,
+                      "kind": "node",
+                      "redacted": false,
+                      "role": 12,
+                      "status": "covered",
+                      "view_mask": 15
+                    },
+                    {
+                      "class": "text",
+                      "depth": 1,
+                      "i": 4,
+                      "inferred_mask": 0,
+                      "kind": "node",
+                      "redacted": false,
+                      "role": 70,
+                      "status": "covered",
+                      "view_mask": 6
+                    },
+                    {
+                      "class": "text",
+                      "depth": 2,
+                      "i": 5,
+                      "inferred_mask": 0,
+                      "kind": "node",
+                      "redacted": false,
+                      "role": 49,
+                      "status": "covered",
+                      "view_mask": 6
+                    },
+                    {
+                      "class": "code",
+                      "depth": 1,
+                      "i": 6,
+                      "inferred_mask": 0,
+                      "kind": "node",
+                      "redacted": false,
+                      "role": 12,
+                      "status": "covered",
+                      "view_mask": 6
+                    },
+                    {
+                      "class": "text",
+                      "depth": 1,
+                      "i": 7,
+                      "inferred_mask": 0,
+                      "kind": "node",
+                      "redacted": false,
+                      "role": 49,
+                      "status": "covered",
+                      "view_mask": 7
+                    },
+                    {
+                      "class": "none",
+                      "depth": 1,
+                      "i": 8,
+                      "inferred_mask": 0,
+                      "kind": "node",
+                      "redacted": true,
+                      "role": 71,
+                      "status": "redacted",
+                      "view_mask": 0
+                    },
+                    {
+                      "class": "none",
+                      "depth": 1,
+                      "i": 9,
+                      "inferred_mask": 0,
+                      "kind": "node",
+                      "redacted": true,
+                      "role": 49,
+                      "status": "redacted",
+                      "view_mask": 0
+                    },
+                    {
+                      "class": "none",
+                      "depth": 1,
+                      "i": 10,
+                      "inferred_mask": 0,
+                      "kind": "node",
+                      "redacted": true,
+                      "role": 78,
+                      "status": "redacted",
+                      "view_mask": 0
+                    },
+                    {
+                      "class": "none",
+                      "depth": 1,
+                      "i": 11,
+                      "inferred_mask": 0,
+                      "kind": "node",
+                      "redacted": true,
+                      "role": 12,
+                      "status": "redacted",
+                      "view_mask": 0
+                    },
+                    {
+                      "class": "none",
+                      "depth": 1,
+                      "i": 12,
+                      "inferred_mask": 0,
+                      "kind": "node",
+                      "redacted": true,
+                      "role": 49,
+                      "status": "redacted",
+                      "view_mask": 0
+                    }
+                  ],
+                  "nodes": 13,
+                  "redacted_nodes": 5,
+                  "zero_mask_nodes": 5
+                },
+                "negative_controls": {
+                  "code_redacted_missing": {
+                    "detected": true,
+                    "failures": [
+                      "node3_redacted:True!=False",
+                      "node3_missing_mask_bits:8"
+                    ]
+                  },
+                  "code_view_missing": {
+                    "detected": true,
+                    "failures": [
+                      "node3_missing_mask_bits:8"
+                    ]
+                  },
+                  "code_x11_unredacted": {
+                    "detected": true,
+                    "failures": [
+                      "node11_redacted:False!=True",
+                      "node11_mask:15!=0"
+                    ]
+                  },
+                  "editable_child_text_leak": {
+                    "detected": true,
+                    "failures": [
+                      "node5_mask:7!=6"
+                    ]
+                  },
+                  "editable_code_view_leak": {
+                    "detected": true,
+                    "failures": [
+                      "node6_mask:15!=6"
+                    ]
+                  },
+                  "editable_text_leak": {
+                    "detected": true,
+                    "failures": [
+                      "node4_mask:7!=6"
+                    ]
+                  },
+                  "password_unredacted": {
+                    "detected": true,
+                    "failures": [
+                      "node8_redacted:False!=True",
+                      "node8_mask:7!=0"
+                    ]
+                  },
+                  "raw_token_leak": {
+                    "detected": true,
+                    "failures": [
+                      "canary_leak:CODE-CANARY-TEXT-6,CODE-CANARY"
+                    ]
+                  },
+                  "secret_unredacted": {
+                    "detected": true,
+                    "failures": [
+                      "node9_redacted:False!=True",
+                      "node9_mask:7!=0"
+                    ]
+                  },
+                  "sensitive_node_unredacted": {
+                    "detected": true,
+                    "failures": [
+                      "node0_not_redacted",
+                      "node0_mask:1!=0"
+                    ]
+                  },
+                  "sensitive_stem_leak": {
+                    "detected": true,
+                    "failures": [
+                      "canary_leak:SENSITIVE-CANARY"
+                    ]
+                  },
+                  "stem_leak": {
+                    "detected": true,
+                    "failures": [
+                      "canary_leak:EDITABLE-CANARY"
+                    ]
+                  },
+                  "terminal_unredacted": {
+                    "detected": true,
+                    "failures": [
+                      "node10_redacted:False!=True",
+                      "node10_mask:7!=0"
+                    ]
+                  },
+                  "x11_prompt_unredacted": {
+                    "detected": true,
+                    "failures": [
+                      "node12_redacted:False!=True",
+                      "node12_mask:7!=0"
+                    ]
+                  }
+                },
+                "negative_controls_all_detected": true,
+                "pass": true,
+                "sensitive": {
+                  "created_files_in_iso": [],
+                  "edges": 0,
+                  "evaluation": {
+                    "edges": 0,
+                    "failures": [],
+                    "leaks": [],
+                    "nodes": 5,
+                    "pass": true
+                  },
+                  "exit_code": 0,
+                  "node_records": [
+                    {
+                      "class": "none",
+                      "depth": 0,
+                      "i": 0,
+                      "inferred_mask": 0,
+                      "kind": "node",
+                      "redacted": true,
+                      "role": 21,
+                      "status": "redacted",
+                      "view_mask": 0
+                    },
+                    {
+                      "class": "none",
+                      "depth": 1,
+                      "i": 1,
+                      "inferred_mask": 0,
+                      "kind": "node",
+                      "redacted": true,
+                      "role": 49,
+                      "status": "redacted",
+                      "view_mask": 0
+                    },
+                    {
+                      "class": "none",
+                      "depth": 1,
+                      "i": 2,
+                      "inferred_mask": 0,
+                      "kind": "node",
+                      "redacted": true,
+                      "role": 12,
+                      "status": "redacted",
+                      "view_mask": 0
+                    },
+                    {
+                      "class": "none",
+                      "depth": 1,
+                      "i": 3,
+                      "inferred_mask": 0,
+                      "kind": "node",
+                      "redacted": true,
+                      "role": 70,
+                      "status": "redacted",
+                      "view_mask": 0
+                    },
+                    {
+                      "class": "none",
+                      "depth": 1,
+                      "i": 4,
+                      "inferred_mask": 0,
+                      "kind": "node",
+                      "redacted": true,
+                      "role": 78,
+                      "status": "redacted",
+                      "view_mask": 0
+                    }
+                  ],
+                  "nodes": 5
+                }
+              },
+              "determinism_format_privacy": {
+                "byte_equal": true,
+                "bytes": 2565,
+                "created_files_in_iso": [],
+                "created_sockets_in_iso": [],
+                "edges": 2,
+                "edges_sorted": true,
+                "forbidden_fields": false,
+                "header": {
+                  "counts": {
+                    "edges": 2,
+                    "nodes": 12
+                  },
+                  "epoch": 2,
+                  "kind": "content",
+                  "params": {
+                    "beta_milli": [
+                      250,
+                      250,
+                      250,
+                      250,
+                      0
+                    ],
+                    "content_dim": 512,
+                    "directed": true,
+                    "encoders": "hash-ngram.v1:256,hash-ngram.v1:64,hash-layout.v1:64,hash-code.v1:64,ocr:none",
+                    "enrich_version": "enrich.v1",
+                    "fusion_prior_milli": [
+                      1000,
+                      1000,
+                      1000,
+                      1000,
+                      1000
+                    ],
+                    "fusion_version": "fusion.v1",
+                    "kmax": 16,
+                    "semantic_alt_version": "semantic_alt.v1",
+                    "similarity_version": "similarity.v2",
+                    "symmetric_mode": "directed",
+                    "tau_q16_per_space": [
+                      {
+                        "kmax": 16,
+                        "space": "text",
+                        "tau_q16": 19661
+                      },
+                      {
+                        "kmax": 16,
+                        "space": "struct",
+                        "tau_q16": 58982
+                      },
+                      {
+                        "kmax": 16,
+                        "space": "layout",
+                        "tau_q16": 58982
+                      },
+                      {
+                        "kmax": 16,
+                        "space": "code",
+                        "tau_q16": 58982
+                      },
+                      {
+                        "kmax": 16,
+                        "space": "fusion",
+                        "tau_q16": 58982
+                      }
+                    ],
+                    "views": "text,struct,layout,code,ocr"
+                  },
+                  "revision": 4,
+                  "schema": "gorca.content.v1",
+                  "scope": {
+                    "id": 7,
+                    "kind": "document"
+                  },
+                  "truncated": false
+                },
+                "leaked_words": [],
+                "mode": 384,
+                "nodes": 12,
+                "nodes_sorted": true,
+                "pass": true,
+                "sha256": "a227c46c579c317d1a7b0411686c51a6f926a4bace7bdced75ee301fdf90bca1"
+              },
+              "errors_truncation": {
+                "bad_format": {
+                  "exit": 1,
+                  "output_tail": "gorca debug: unsupported export format `yaml` (only jsonl)\n"
+                },
+                "bad_scope": {
+                  "exit": 1,
+                  "output_tail": "gorca debug: --scope does not match the fixture scope\n"
+                },
+                "created_files_in_iso": [],
+                "no_fixture": {
+                  "exit": 1,
+                  "mentions_fixture": true,
+                  "output_tail": "gorca debug: no live content source is attached to the short-lived CLI; pass --fixture PATH (a snapshot fixture)\n"
+                },
+                "pass": true,
+                "truncation": {
+                  "exit": 0,
+                  "nodes": 2,
+                  "truncated": true
+                }
+              },
+              "field_export_unchanged": {
+                "byte_equal": true,
+                "bytes": 3935,
+                "header": {
+                  "availability": [
+                    1000,
+                    1000,
+                    0
+                  ],
+                  "channels": "speech+braille",
+                  "context": [
+                    1000,
+                    1000,
+                    1000
+                  ],
+                  "epoch": 1,
+                  "kind": "field",
+                  "params": {
+                    "field_version": "field.v1",
+                    "include_geometry": true,
+                    "lambda_milli": 150,
+                    "max_hops": 2,
+                    "max_nodes": 50000,
+                    "max_scalars": 4096,
+                    "requirement_table": "req.v1",
+                    "rrf_k": 60,
+                    "rrf_weights_milli": [
+                      1000,
+                      500,
+                      250
+                    ],
+                    "theta_q16": 32768,
+                    "weight_table": "wt.v1"
+                  },
+                  "revision": 1,
+                  "schema": "gorca.field.v1",
+                  "scope": {
+                    "id": 9,
+                    "kind": "document"
+                  },
+                  "truncated": false
+                },
+                "leaks": [],
+                "pass": true,
+                "sha256": "9612bf2fc9e86a397819386ab7a62c5b6d403482ed54586000ed9a2561e2c76b"
+              },
+              "gv_g3_unchanged": {
+                "byte_equal": true,
+                "bytes": 2597,
+                "edges": 18,
+                "expected_bytes": 2597,
+                "expected_sha256": "b3b91dd68eb3608a86b1b7b92e8c33e7cec27d08db3fbd382474f9e5504b5de5",
+                "nodes": 6,
+                "note": "0.6 fixed-key G3 golden per docs/reports/2026-12-22-test-engineer-block060-results; ADR table mentions the earlier random-key 2601 B size",
+                "pass": true,
+                "sha256": "b3b91dd68eb3608a86b1b7b92e8c33e7cec27d08db3fbd382474f9e5504b5de5",
+                "valid_jsonl": true
+              },
+              "include_eval": {
+                "byte_equal": true,
+                "bytes": 3394,
+                "created_files_in_iso": [],
+                "eval_lines": 1,
+                "pass": true
+              }
+            },
+            "features_summary": {
+              "binaries": 2,
+              "failed": 0,
+              "ignored": 0,
+              "passed": 21,
+              "result": "ok"
+            },
+            "logs": [
+              "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/represent_tests.log",
+              "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/daemon_content_export.log"
+            ],
+            "python_old_0_6": {
+              "byte_equal": true,
+              "produced_sha256": "2b60e61cc095864848c81e77dfc63f8a486a5e17f14a9f24d5a0c26b5f0fad2c",
+              "step": {
+                "cmd": [
+                  "<repo>/.toolchain/venv/bin/python3",
+                  "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/reference-old/reference.py"
+                ],
+                "elapsed_s": 0.032,
+                "exit_code": 0,
+                "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/python_old_reference.log",
+                "name": "python_old_reference",
+                "timeout": false
+              },
+              "tracked_sha256": "2b60e61cc095864848c81e77dfc63f8a486a5e17f14a9f24d5a0c26b5f0fad2c"
+            },
+            "represent_summary": {
+              "binaries": 3,
+              "failed": 0,
+              "ignored": 0,
+              "passed": 33,
+              "result": "ok"
+            }
+          },
+          "status": "pass"
+        },
+        "nested_result": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/gates-result.json",
+        "represent_summary": {
+          "binaries": 3,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 33,
+          "result": "ok"
+        },
+        "truth_tests": {
+          "advisory_origin_checks_every_family": {
+            "matched": [
+              "truth::tests::advisory_origin_checks_every_family"
+            ],
+            "status": "PASS"
+          },
+          "no_advisory_output_feeds_truth": {
+            "matched": [
+              "truth::tests::no_advisory_output_feeds_truth"
+            ],
+            "status": "PASS"
+          },
+          "only_owning_truth_layers_write_truth_surfaces": {
+            "matched": [
+              "truth::tests::only_owning_truth_layers_write_truth_surfaces"
+            ],
+            "status": "PASS"
+          }
+        }
+      },
+      "status": "pass",
+      "title": "Truth separation and 0.6/0.7 golden/export invariance"
+    },
+    "LC-G3": {
+      "measurements": {
+        "canary_sweep": {
+          "nested_content_log_leaks": {},
+          "step_log_leaks": {},
+          "weights_eval_report": {
+            "bytes": 36158,
+            "hits": [],
+            "path": "<repo>/tools/research/weights/eval_report.json"
+          },
+          "weights_fixture": {
+            "bytes": 944864,
+            "hits": [],
+            "path": "<repo>/crates/gorca-testkit/fixtures/gorca_weights_v1.gwgt"
+          },
+          "weights_repro_pack": {
+            "bytes": 944864,
+            "hits": []
+          }
+        },
+        "content_CB3": {
+          "reason": null,
+          "status": "pass"
+        },
+        "core_experience_privacy": {
+          "bounded_ring_drops_oldest_and_counts_drops": {
+            "matched": [
+              "experience::worker::tests::bounded_ring_drops_oldest_and_counts_drops"
+            ],
+            "status": "PASS"
+          },
+          "checkpoint_round_trips_and_reset_all_removes_scopes": {
+            "matched": [
+              "experience::worker::tests::checkpoint_round_trips_and_reset_all_removes_scopes"
+            ],
+            "status": "PASS"
+          },
+          "experience_collects_nothing_when_off_and_gates_private_or_secret_nodes": {
+            "matched": [
+              "commands::tests::experience::experience_collects_nothing_when_off_and_gates_private_or_secret_nodes"
+            ],
+            "status": "PASS"
+          }
+        },
+        "core_representation_privacy": {
+          "document_x5_meta_redacts_unmarked_nodes_and_blocks_keys_vectors": {
+            "matched": [
+              "representation::related_tests::document_x5_meta_redacts_unmarked_nodes_and_blocks_keys_vectors"
+            ],
+            "status": "PASS"
+          },
+          "learned_weights_pack_activates_related_v3_and_falls_back_closed_form": {
+            "matched": [
+              "representation::related_tests::learned_weights_pack_activates_related_v3_and_falls_back_closed_form"
+            ],
+            "status": "PASS"
+          },
+          "privacy_canaries_get_no_vectors_and_stay_out_of_rankings_and_diagnostics": {
+            "matched": [
+              "representation::related_tests::privacy_canaries_get_no_vectors_and_stay_out_of_rankings_and_diagnostics"
+            ],
+            "status": "PASS"
+          }
+        },
+        "exp_privacy": {
+          "explain_is_ranked_and_never_contains_text_fields": {
+            "matched": [
+              "heuristics::tests::explain_is_ranked_and_never_contains_text_fields"
+            ],
+            "status": "PASS"
+          },
+          "private_file_writer_uses_0600_and_keeps_previous_generation": {
+            "matched": [
+              "codec::tests::private_file_writer_uses_0600_and_keeps_previous_generation"
+            ],
+            "status": "PASS"
+          },
+          "reset_clears_aggregates_and_dropped_counts_saturate": {
+            "matched": [
+              "heuristics::tests::reset_clears_aggregates_and_dropped_counts_saturate"
+            ],
+            "status": "PASS"
+          },
+          "scope_hmac_is_keyed_deterministic_and_never_contains_raw_scope": {
+            "matched": [
+              "codec::tests::scope_hmac_is_keyed_deterministic_and_never_contains_raw_scope"
+            ],
+            "status": "PASS"
+          },
+          "v1_round_trip_is_deterministic_and_text_free": {
+            "matched": [
+              "codec::tests::v1_round_trip_is_deterministic_and_text_free"
+            ],
+            "status": "PASS"
+          }
+        },
+        "gate_layer_privacy": {
+          "checkpoint_bytes": 168,
+          "checkpoint_canary_hits": 0,
+          "checkpoint_dir_mode": "700",
+          "checkpoint_file_mode": "600",
+          "cold_start_baseline": true,
+          "explain_text_free": true,
+          "hashed_scope_in_filename": "2634fb2ffaeeec6d.exp",
+          "predict_ok": true,
+          "predict_p99_us": 0.13,
+          "predict_target_us": 100.0,
+          "reset_removed_checkpoint": true,
+          "store_bytes": 168,
+          "store_limit_bytes": 262144,
+          "weights_bytes": 944864,
+          "weights_canary_hits": 0
+        },
+        "layer_privacy": {
+          "classes_fail_closed_to_secret": {
+            "matched": [
+              "privacy::tests::classes_fail_closed_to_secret"
+            ],
+            "status": "PASS"
+          },
+          "eligibility_gate_excludes_every_sensitive_context": {
+            "matched": [
+              "privacy::tests::eligibility_gate_excludes_every_sensitive_context"
+            ],
+            "status": "PASS"
+          },
+          "only_normal_and_restricted_with_grant_are_optional_eligible": {
+            "matched": [
+              "privacy::tests::only_normal_and_restricted_with_grant_are_optional_eligible"
+            ],
+            "status": "PASS"
+          },
+          "redaction_keeps_the_sensitive_marker_and_never_leaks_the_value": {
+            "matched": [
+              "privacy::tests::redaction_keeps_the_sensitive_marker_and_never_leaks_the_value"
+            ],
+            "status": "PASS"
+          },
+          "scope_key_file_component_is_hex_and_text_free": {
+            "matched": [
+              "privacy::tests::scope_key_file_component_is_hex_and_text_free"
+            ],
+            "status": "PASS"
+          }
+        },
+        "layer_tests_log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/layer_tests.log",
+        "map_privacy": {
+          "bounds_nonfinite_and_cancellation_fail_closed": {
+            "matched": [
+              "tests::bounds_nonfinite_and_cancellation_fail_closed"
+            ],
+            "status": "PASS"
+          }
+        },
+        "safe_mode_config": {
+          "schema12_flags_default_off_and_effective_rules_hold": {
+            "matched": [
+              "schema12_flags_default_off_and_effective_rules_hold"
+            ],
+            "status": "PASS"
+          }
+        },
+        "safe_mode_core": {
+          "experimental_flags_respect_dependencies_and_safe_mode": {
+            "matched": [
+              "representation::tests::experimental_flags_respect_dependencies_and_safe_mode"
+            ],
+            "status": "PASS"
+          }
+        },
+        "weights_privacy": {
+          "fixture_pack_is_valid_golden_and_contains_no_user_data_canary": {
+            "matched": [
+              "weights_tests::fixture_pack_is_valid_golden_and_contains_no_user_data_canary"
+            ],
+            "status": "PASS"
+          },
+          "pack_parse_does_not_hold_payload_arcs_or_execute_code": {
+            "matched": [
+              "weights_tests::pack_parse_does_not_hold_payload_arcs_or_execute_code"
+            ],
+            "status": "PASS"
+          }
+        }
+      },
+      "status": "pass",
+      "title": "Privacy canaries, excluded contexts, flag-off/off state, safe mode, reset, 0600 checkpoint"
+    },
+    "LC-G4": {
+      "measurements": {
+        "content_CB6": {
+          "reason": null,
+          "status": "pass"
+        },
+        "key_to_speech_AB": {
+          "abs_delta_p99_ms": 0.006888000000000005,
+          "background_build_active": true,
+          "baseline_key_to_speech_p99_ms": 0.20285999999999998,
+          "checks": {
+            "abs_delta_p99_target_0.2ms": true,
+            "abs_delta_p99_under_ceiling_0.5ms": true,
+            "announcement_alert_speaks": true,
+            "background_build_active": true,
+            "baseline_p99_under_15ms": true,
+            "input_alert_speaks": true,
+            "loaded_p99_under_15ms": true,
+            "post_stop_key_speaks": true,
+            "stop_has_no_speech": true,
+            "stop_notifies_epoch": true
+          },
+          "delta_p99_ms": 0.006888000000000005,
+          "loaded_key_to_speech_p99_ms": 0.209748,
+          "metric": "Core ReaderSenders.key send -> SpeechOut::submit (gorca-side key -> speech), in-process",
+          "note": "0.6 Reader key->speech A/B with background related (v1) builds; v2 content-worker load not exercised by this test",
+          "pass": true,
+          "rounds": 3,
+          "samples_per_arm": 750,
+          "samples_per_arm_per_round": 250,
+          "target_met_0.2ms": true
+        },
+        "predict_marker": {
+          "checkpoint_bytes": 168,
+          "checkpoint_canary_hits": 0,
+          "checkpoint_dir_mode": "700",
+          "checkpoint_file_mode": "600",
+          "cold_start_baseline": true,
+          "explain_text_free": true,
+          "hashed_scope_in_filename": "2634fb2ffaeeec6d.exp",
+          "predict_ok": true,
+          "predict_p99_us": 0.13,
+          "predict_target_us": 100.0,
+          "reset_removed_checkpoint": true,
+          "store_bytes": 168,
+          "store_limit_bytes": 262144,
+          "weights_bytes": 944864,
+          "weights_canary_hits": 0
+        },
+        "som_map_marker": {
+          "build_10k_ok": true,
+          "build_10k_p95_ms": 357.90196299999997,
+          "build_10k_target_ms": 500.0,
+          "build_2k_ok": false,
+          "build_2k_p95_ms": 129.819777,
+          "build_2k_target_ms": 100.0,
+          "build_ok": false,
+          "build_runs_10k": 5,
+          "build_runs_2k": 20,
+          "cells": 64,
+          "cells_10k": 64,
+          "debug_canary_hits": 0,
+          "dim": 512,
+          "empty_fraction": 0.640625,
+          "filled_cells": 23,
+          "filled_cells_10k": 22,
+          "items": 2000,
+          "items_10k": 10000,
+          "max_load_ratio": 9.568,
+          "max_map_bytes": 2097152,
+          "qe": 17.703397103813685,
+          "topographic_error": 0.0,
+          "trust_at_10": 0.9700372385991434,
+          "update_10k_ok": true,
+          "update_10k_p95_ms": 43.24300100000001,
+          "update_10k_target_ms": 200.0,
+          "update_2k_ok": true,
+          "update_2k_p95_ms": 8.758159,
+          "update_2k_target_ms": 200.0,
+          "update_kept_10k": 10000,
+          "update_kept_after_tiny_perturbation": 2000,
+          "update_ok": true,
+          "update_p95_ms": 8.758159,
+          "update_runs_10k": 5,
+          "update_runs_2k": 20
+        },
+        "unmeasured": [
+          "full chooser suggestion query p99 (warm <=10 ms, 50 ms deadline) is not separately measured; heuristic rank p99 is measured",
+          "checkpoint save reader-stall latency is not separately measured (blocking-thread tests only)"
+        ]
+      },
+      "reason": "a measured latency budget failed or was missing: SOM D=512 build 2k p95 129.819777 ms over target 100.0 ms",
+      "status": "fail",
+      "title": "Latency/budgets: key->speech, suggestion/predict, SOM D=512 2k/10k build/update, content deadlines"
+    },
+    "LC-G5": {
+      "measurements": {
+        "core_exp_summary": {
+          "binaries": 1,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 17,
+          "result": "ok"
+        },
+        "core_experience_tests": {
+          "flag_off_and_enabled_cold_start_navigation_outputs_are_identical": {
+            "matched": [
+              "commands::tests::experience::flag_off_and_enabled_cold_start_navigation_outputs_are_identical"
+            ],
+            "status": "PASS"
+          },
+          "suggestion_source_validates_command_table_and_context": {
+            "matched": [
+              "commands::tests::experience::suggestion_source_validates_command_table_and_context"
+            ],
+            "status": "PASS"
+          },
+          "suggestions_are_baseline_when_off_or_cold_and_adaptive_with_explain_when_data_exists": {
+            "matched": [
+              "commands::tests::experience::suggestions_are_baseline_when_off_or_cold_and_adaptive_with_explain_when_data_exists"
+            ],
+            "status": "PASS"
+          },
+          "suggestions_enter_runs_command_through_chooser_effect_and_records_chooser_event": {
+            "matched": [
+              "commands::tests::experience::suggestions_enter_runs_command_through_chooser_effect_and_records_chooser_event"
+            ],
+            "status": "PASS"
+          }
+        },
+        "exp_summary": {
+          "binaries": 2,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 21,
+          "result": "ok"
+        },
+        "exp_tests": {
+          "byte_budget_is_enforced_for_dense_contexts": {
+            "matched": [
+              "heuristics::tests::byte_budget_is_enforced_for_dense_contexts"
+            ],
+            "status": "PASS"
+          },
+          "cold_start_preserves_baseline_order_and_is_deterministic": {
+            "matched": [
+              "heuristics::tests::cold_start_preserves_baseline_order_and_is_deterministic"
+            ],
+            "status": "PASS"
+          },
+          "context_overflow_folds_to_coarse_then_mode_and_stays_bounded": {
+            "matched": [
+              "heuristics::tests::context_overflow_folds_to_coarse_then_mode_and_stays_bounded"
+            ],
+            "status": "PASS"
+          },
+          "explain_is_ranked_and_never_contains_text_fields": {
+            "matched": [
+              "heuristics::tests::explain_is_ranked_and_never_contains_text_fields"
+            ],
+            "status": "PASS"
+          },
+          "frequency_recency_transition_and_outcome_reorder_candidates": {
+            "matched": [
+              "heuristics::tests::frequency_recency_transition_and_outcome_reorder_candidates"
+            ],
+            "status": "PASS"
+          },
+          "invalid_event_is_rejected_fail_closed": {
+            "matched": [
+              "heuristics::tests::invalid_event_is_rejected_fail_closed"
+            ],
+            "status": "PASS"
+          },
+          "recency_decays_with_half_life_and_caps": {
+            "matched": [
+              "heuristics::tests::recency_decays_with_half_life_and_caps"
+            ],
+            "status": "PASS"
+          },
+          "ties_resolve_by_command_id_ascending": {
+            "matched": [
+              "heuristics::tests::ties_resolve_by_command_id_ascending"
+            ],
+            "status": "PASS"
+          }
+        },
+        "unmeasured": [
+          "offline held-out replay top-1/top-3/MRR with 95% bootstrap CI vs static baseline is not present in 0.8.0 (no replay corpus/helper in gorca-exp/tools); model-vs-heuristic comparison is deferred with the 0.9a model"
+        ]
+      },
+      "reason": "offline held-out replay top-1/top-3/MRR with 95% bootstrap CI vs static baseline is not present in 0.8.0 (no replay corpus/helper in gorca-exp/tools); model-vs-heuristic comparison is deferred with the 0.9a model",
+      "status": "partial",
+      "title": "Experience heuristics determinism, cold start, explain, and replay quality status"
+    },
+    "LC-G6": {
+      "measurements": {
+        "core_map_summary": {
+          "binaries": 1,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 8,
+          "result": "ok"
+        },
+        "core_map_tests": {
+          "disabled_map_is_stable_and_missing_map_falls_back_explicitly": {
+            "matched": [
+              "commands::tests::map::disabled_map_is_stable_and_missing_map_falls_back_explicitly"
+            ],
+            "status": "PASS"
+          },
+          "map_chooser_closes_and_cache_clears_on_privacy_revocation": {
+            "matched": [
+              "commands::tests::map::map_chooser_closes_and_cache_clears_on_privacy_revocation"
+            ],
+            "status": "PASS"
+          },
+          "ready_map_chooser_uses_live_labels_skips_secrets_filters_and_jumps": {
+            "matched": [
+              "commands::tests::map::ready_map_chooser_uses_live_labels_skips_secrets_filters_and_jumps"
+            ],
+            "status": "PASS"
+          },
+          "small_data_returns_explicit_fallback_with_zero_map_bytes": {
+            "matched": [
+              "map::tests::small_data_returns_explicit_fallback_with_zero_map_bytes"
+            ],
+            "status": "PASS"
+          },
+          "worker_builds_within_budget_tracks_layer_drops_and_recovers_from_panic_and_timeout": {
+            "matched": [
+              "map::tests::worker_builds_within_budget_tracks_layer_drops_and_recovers_from_panic_and_timeout"
+            ],
+            "status": "PASS"
+          }
+        },
+        "gate_layer_map": {
+          "build_10k_ok": true,
+          "build_10k_p95_ms": 357.90196299999997,
+          "build_10k_target_ms": 500.0,
+          "build_2k_ok": false,
+          "build_2k_p95_ms": 129.819777,
+          "build_2k_target_ms": 100.0,
+          "build_ok": false,
+          "build_runs_10k": 5,
+          "build_runs_2k": 20,
+          "cells": 64,
+          "cells_10k": 64,
+          "debug_canary_hits": 0,
+          "dim": 512,
+          "empty_fraction": 0.640625,
+          "filled_cells": 23,
+          "filled_cells_10k": 22,
+          "items": 2000,
+          "items_10k": 10000,
+          "max_load_ratio": 9.568,
+          "max_map_bytes": 2097152,
+          "qe": 17.703397103813685,
+          "topographic_error": 0.0,
+          "trust_at_10": 0.9700372385991434,
+          "update_10k_ok": true,
+          "update_10k_p95_ms": 43.24300100000001,
+          "update_10k_target_ms": 200.0,
+          "update_2k_ok": true,
+          "update_2k_p95_ms": 8.758159,
+          "update_2k_target_ms": 200.0,
+          "update_kept_10k": 10000,
+          "update_kept_after_tiny_perturbation": 2000,
+          "update_ok": true,
+          "update_p95_ms": 8.758159,
+          "update_runs_10k": 5,
+          "update_runs_2k": 20
+        },
+        "map_summary": {
+          "binaries": 2,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 7,
+          "result": "ok"
+        },
+        "map_tests": {
+          "anchored_update_keeps_cells_within_hysteresis_and_counts_mutations": {
+            "matched": [
+              "tests::anchored_update_keeps_cells_within_hysteresis_and_counts_mutations"
+            ],
+            "status": "PASS"
+          },
+          "bounds_nonfinite_and_cancellation_fail_closed": {
+            "matched": [
+              "tests::bounds_nonfinite_and_cancellation_fail_closed"
+            ],
+            "status": "PASS"
+          },
+          "build_is_deterministic_and_golden_on_small_fixture": {
+            "matched": [
+              "tests::build_is_deterministic_and_golden_on_small_fixture"
+            ],
+            "status": "PASS"
+          },
+          "cold_start_empty_small_and_degenerate_fall_back": {
+            "matched": [
+              "tests::cold_start_empty_small_and_degenerate_fall_back"
+            ],
+            "status": "PASS"
+          },
+          "grid_navigation_skips_empty_cells_and_stops_at_edges": {
+            "matched": [
+              "tests::grid_navigation_skips_empty_cells_and_stops_at_edges"
+            ],
+            "status": "PASS"
+          },
+          "grid_side_rule_is_exact_and_bounded": {
+            "matched": [
+              "tests::grid_side_rule_is_exact_and_bounded"
+            ],
+            "status": "PASS"
+          },
+          "metrics_trust_and_convergence_properties": {
+            "matched": [
+              "tests::metrics_trust_and_convergence_properties"
+            ],
+            "status": "PASS"
+          }
+        },
+        "unmeasured": [
+          "quality metrics are measured and properties asserted, but no comparison against the 2026-10-12 QE/TE/trust baseline fixture (and no public Python SOM reference file) is available"
+        ]
+      },
+      "reason": "SOM D=512 budget check failed: SOM D=512 build 2k p95 129.819777 ms over target 100.0 ms",
+      "status": "fail",
+      "title": "SOM goldens/determinism, anchored hysteresis, fallbacks, nav, privacy, D=512 2k/10k build/update budgets, worker deadlines"
+    },
+    "LC-G7": {
+      "measurements": {
+        "canary_sweep": {
+          "nested_content_log_leaks": {},
+          "step_log_leaks": {},
+          "weights_eval_report": {
+            "bytes": 36158,
+            "hits": [],
+            "path": "<repo>/tools/research/weights/eval_report.json"
+          },
+          "weights_fixture": {
+            "bytes": 944864,
+            "hits": [],
+            "path": "<repo>/crates/gorca-testkit/fixtures/gorca_weights_v1.gwgt"
+          },
+          "weights_repro_pack": {
+            "bytes": 944864,
+            "hits": []
+          }
+        },
+        "cli": {
+          "invalid": {
+            "cmd": [
+              "<repo>/target/release/gorca",
+              "weights",
+              "verify",
+              "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/weights-cli/invalid.gwgt"
+            ],
+            "elapsed_s": 0.004,
+            "exit_code": 1,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/weights_verify_invalid.log",
+            "name": "weights_verify_invalid",
+            "timeout": false
+          },
+          "missing": {
+            "cmd": [
+              "<repo>/target/release/gorca",
+              "weights",
+              "verify",
+              "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/weights-cli/missing.gwgt"
+            ],
+            "elapsed_s": 0.004,
+            "exit_code": 1,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/weights_verify_missing.log",
+            "name": "weights_verify_missing",
+            "timeout": false
+          },
+          "parsed": {
+            "bytes": 944864,
+            "contracts": {
+              "enrich": "enrich.v1",
+              "fusion": "fusion.v1",
+              "related": "related.v2",
+              "similarity": "similarity.v3"
+            },
+            "corpus_id": "gorca.fixture.related_quality_multiview.v1",
+            "corpus_sha256": "caae3f6094f628385232f992d78494f7ff2d55f28aa101966be304744ca61f33",
+            "encoders": {
+              "code": "HashCode",
+              "layout": "HashLayout",
+              "struct": "HashNgramV1",
+              "text": "HashNgramV1"
+            },
+            "feature_schema": "gorca.features.hash.v1:text=HashNgramV1/256,struct=HashNgramV1/64,layout=HashLayout/64,code=HashCode/64",
+            "format": "gorca.weights.v1",
+            "git_id": "12eabee0",
+            "kind": "own",
+            "licence": "GPL-3.0-or-later",
+            "operator_version": "learned.v1",
+            "pack_id": "gorca-own-weights-v1",
+            "pack_version": "1.0.0",
+            "provenance_note": "clean-room synthetic fixture training; block-embedding projections with identity LayerNorm affine; fusion logits, enrichment beta and RRF weights selected by deterministic search; no user data, no external weights, no runtime network",
+            "script": "tools/research/weights/train_weights.py",
+            "seed": 20261223,
+            "sha256": "d3ef28f4729e372a4dcacc5933df27f85e39e0e832c8873202638c6a6fbaf64a",
+            "similarity": [
+              {
+                "kmax": 16,
+                "space": "text",
+                "tau_q16": 42598
+              },
+              {
+                "kmax": 16,
+                "space": "struct",
+                "tau_q16": 58982
+              },
+              {
+                "kmax": 16,
+                "space": "layout",
+                "tau_q16": 58982
+              },
+              {
+                "kmax": 16,
+                "space": "code",
+                "tau_q16": 62258
+              },
+              {
+                "kmax": 16,
+                "space": "fusion",
+                "tau_q16": 45875
+              }
+            ],
+            "similarity_version": "similarity.v3",
+            "tensors": [
+              {
+                "dims": [
+                  5
+                ],
+                "id": "enrich.beta_milli",
+                "offset": 0
+              },
+              {
+                "dims": [
+                  5
+                ],
+                "id": "fusion.logits",
+                "offset": 64
+              },
+              {
+                "dims": [
+                  512
+                ],
+                "id": "layernorm.beta.code",
+                "offset": 128
+              },
+              {
+                "dims": [
+                  512
+                ],
+                "id": "layernorm.beta.layout",
+                "offset": 2176
+              },
+              {
+                "dims": [
+                  512
+                ],
+                "id": "layernorm.beta.struct",
+                "offset": 4224
+              },
+              {
+                "dims": [
+                  512
+                ],
+                "id": "layernorm.beta.text",
+                "offset": 6272
+              },
+              {
+                "dims": [
+                  512
+                ],
+                "id": "layernorm.gamma.code",
+                "offset": 8320
+              },
+              {
+                "dims": [
+                  512
+                ],
+                "id": "layernorm.gamma.layout",
+                "offset": 10368
+              },
+              {
+                "dims": [
+                  512
+                ],
+                "id": "layernorm.gamma.struct",
+                "offset": 12416
+              },
+              {
+                "dims": [
+                  512
+                ],
+                "id": "layernorm.gamma.text",
+                "offset": 14464
+              },
+              {
+                "dims": [
+                  512,
+                  64
+                ],
+                "id": "projection.W.code",
+                "offset": 16512
+              },
+              {
+                "dims": [
+                  512,
+                  64
+                ],
+                "id": "projection.W.layout",
+                "offset": 147584
+              },
+              {
+                "dims": [
+                  512,
+                  64
+                ],
+                "id": "projection.W.struct",
+                "offset": 278656
+              },
+              {
+                "dims": [
+                  512,
+                  256
+                ],
+                "id": "projection.W.text",
+                "offset": 409728
+              },
+              {
+                "dims": [
+                  512
+                ],
+                "id": "projection.b.code",
+                "offset": 934016
+              },
+              {
+                "dims": [
+                  512
+                ],
+                "id": "projection.b.layout",
+                "offset": 936064
+              },
+              {
+                "dims": [
+                  512
+                ],
+                "id": "projection.b.struct",
+                "offset": 938112
+              },
+              {
+                "dims": [
+                  512
+                ],
+                "id": "projection.b.text",
+                "offset": 940160
+              },
+              {
+                "dims": [
+                  6
+                ],
+                "id": "rank.rrf_weights",
+                "offset": 942208
+              }
+            ]
+          },
+          "tampered": {
+            "cmd": [
+              "<repo>/target/release/gorca",
+              "weights",
+              "verify",
+              "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/weights-cli/tampered.gwgt"
+            ],
+            "elapsed_s": 0.004,
+            "exit_code": 1,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/weights_verify_tampered.log",
+            "name": "weights_verify_tampered",
+            "timeout": false
+          },
+          "verify_json": {
+            "cmd": [
+              "<repo>/target/release/gorca",
+              "weights",
+              "verify",
+              "<repo>/crates/gorca-testkit/fixtures/gorca_weights_v1.gwgt",
+              "--json"
+            ],
+            "elapsed_s": 0.008,
+            "exit_code": 0,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/weights_verify_json.log",
+            "name": "weights_verify_json",
+            "timeout": false
+          },
+          "verify_text": {
+            "cmd": [
+              "<repo>/target/release/gorca",
+              "weights",
+              "verify",
+              "<repo>/crates/gorca-testkit/fixtures/gorca_weights_v1.gwgt"
+            ],
+            "elapsed_s": 0.008,
+            "exit_code": 0,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/weights_verify_text.log",
+            "name": "weights_verify_text",
+            "timeout": false
+          }
+        },
+        "daemon_weights_tests": {
+          "verify_fails_closed_on_missing_invalid_and_no_path": {
+            "matched": [
+              "weights::tests::verify_fails_closed_on_missing_invalid_and_no_path"
+            ],
+            "status": "PASS"
+          },
+          "verify_json_and_default_path_are_metadata_only": {
+            "matched": [
+              "weights::tests::verify_json_and_default_path_are_metadata_only"
+            ],
+            "status": "PASS"
+          },
+          "verify_prints_metadata_only": {
+            "matched": [
+              "weights::tests::verify_prints_metadata_only"
+            ],
+            "status": "PASS"
+          }
+        },
+        "fixture": {
+          "bytes": 944864,
+          "sha256": "d3ef28f4729e372a4dcacc5933df27f85e39e0e832c8873202638c6a6fbaf64a"
+        },
+        "gate_w1": {
+          "evaluation_split": {
+            "heldout_clusters": [
+              1,
+              3,
+              5,
+              7
+            ],
+            "note": "in_sample metrics are training-selected; held_out metrics plus the no-enrichment ablation CI are gate evidence",
+            "query_rule": "queries filtered to split clusters; candidates span all fixture nodes, exactly as tools/research/weights/train_weights.py evaluate()",
+            "train_clusters": [
+              0,
+              2,
+              4,
+              6
+            ]
+          },
+          "held_out": {
+            "checks": {
+              "no_enrichment_degraded_mrr10_ci_low_gt_zero": false,
+              "no_enrichment_degraded_mrr10_delta": {
+                "ci95_high": 0.009739523680026917,
+                "ci95_low": -0.03196174590224913,
+                "mean": -0.011111111111111108,
+                "n": 12
+              },
+              "structural_checks": {
+                "degraded_gain_ci_excludes_zero": true,
+                "degraded_n_at_least_minimum": true,
+                "en_mrr10_no_regression": true,
+                "en_p5_floor_0.6": true,
+                "en_p5_no_regression": true,
+                "mixed_mrr10_gain_ci_excludes_zero": true,
+                "ru_mrr10_no_regression": true,
+                "ru_p5_floor_0.55": true,
+                "ru_p5_no_regression": true,
+                "text_rich_mrr10_no_regression": true,
+                "text_rich_p5_floor_0_60": true,
+                "text_rich_p5_no_regression": true
+              },
+              "structural_checks_met": true
+            },
+            "met": false,
+            "metrics": {
+              "languages": {
+                "en": {
+                  "mrr10_delta": {
+                    "ci95_high": 0.45766529597317973,
+                    "ci95_low": 0.05066803736015357,
+                    "mean": 0.25416666666666665,
+                    "n": 12
+                  },
+                  "p5_delta": {
+                    "ci95_high": 0.42950139610001437,
+                    "ci95_low": 0.23716527056665226,
+                    "mean": 0.3333333333333333,
+                    "n": 12
+                  },
+                  "v2": {
+                    "inferred_queries": 6,
+                    "mrr10": 0.7458333333333332,
+                    "n": 12,
+                    "p10": 0.38333333333333325,
+                    "p5": 0.5666666666666667,
+                    "recall10": 0.7666666666666665
+                  },
+                  "v3": {
+                    "inferred_queries": 8,
+                    "mrr10": 1.0,
+                    "n": 12,
+                    "p10": 0.4666666666666666,
+                    "p5": 0.8999999999999999,
+                    "recall10": 0.9333333333333332
+                  }
+                },
+                "ru": {
+                  "mrr10_delta": {
+                    "ci95_high": 0.4652043120902674,
+                    "ci95_low": 0.051462354576399305,
+                    "mean": 0.25833333333333336,
+                    "n": 12
+                  },
+                  "p5_delta": {
+                    "ci95_high": 0.4584371420801615,
+                    "ci95_low": 0.20822952458650512,
+                    "mean": 0.3333333333333333,
+                    "n": 12
+                  },
+                  "v2": {
+                    "inferred_queries": 7,
+                    "mrr10": 0.7416666666666667,
+                    "n": 12,
+                    "p10": 0.38333333333333325,
+                    "p5": 0.6,
+                    "recall10": 0.7666666666666665
+                  },
+                  "v3": {
+                    "inferred_queries": 8,
+                    "mrr10": 1.0,
+                    "n": 12,
+                    "p10": 0.4666666666666666,
+                    "p5": 0.9333333333333332,
+                    "recall10": 0.9333333333333332
+                  }
+                }
+              },
+              "one_nn": {
+                "v2": {
+                  "accuracy": 0.8333333333333334,
+                  "hits": 20,
+                  "n": 24
+                },
+                "v3": {
+                  "accuracy": 1.0,
+                  "hits": 24,
+                  "n": 24
+                }
+              },
+              "subsets": {
+                "all": {
+                  "mrr10_delta": {
+                    "ci95_high": 0.4013448594167507,
+                    "ci95_low": 0.11115514058324924,
+                    "mean": 0.25625,
+                    "n": 24
+                  },
+                  "p5_delta": {
+                    "ci95_high": 0.41223082895147595,
+                    "ci95_low": 0.2544358377151909,
+                    "mean": 0.3333333333333334,
+                    "n": 24
+                  },
+                  "v2": {
+                    "inferred_queries": 13,
+                    "mrr10": 0.7437499999999999,
+                    "n": 24,
+                    "p10": 0.38333333333333336,
+                    "p5": 0.5833333333333333,
+                    "recall10": 0.7666666666666667
+                  },
+                  "v3": {
+                    "inferred_queries": 16,
+                    "mrr10": 1.0,
+                    "n": 24,
+                    "p10": 0.46666666666666673,
+                    "p5": 0.9166666666666666,
+                    "recall10": 0.9333333333333335
+                  }
+                },
+                "degraded": {
+                  "mrr10_delta": {
+                    "ci95_high": 0.16327416111585485,
+                    "ci95_low": 0.014503616661922916,
+                    "mean": 0.08888888888888889,
+                    "n": 12
+                  },
+                  "p5_delta": {
+                    "ci95_high": 0.25576695556520596,
+                    "ci95_low": 0.11089971110146074,
+                    "mean": 0.18333333333333335,
+                    "n": 12
+                  },
+                  "v2": {
+                    "inferred_queries": 12,
+                    "mrr10": 0.6666666666666666,
+                    "n": 12,
+                    "p10": 0.3,
+                    "p5": 0.4833333333333334,
+                    "recall10": 0.6
+                  },
+                  "v3": {
+                    "inferred_queries": 12,
+                    "mrr10": 0.7555555555555555,
+                    "n": 12,
+                    "p10": 0.3583333333333332,
+                    "p5": 0.6666666666666666,
+                    "recall10": 0.7166666666666665
+                  }
+                },
+                "mixed": {
+                  "mrr10_delta": {
+                    "ci95_high": 0.8174025471959849,
+                    "ci95_low": 0.22426411947068187,
+                    "mean": 0.5208333333333334,
+                    "n": 4
+                  },
+                  "p5_delta": {
+                    "ci95_high": 0.23487048957087492,
+                    "ci95_low": 0.065129510429125,
+                    "mean": 0.14999999999999997,
+                    "n": 4
+                  },
+                  "v2": {
+                    "inferred_queries": 4,
+                    "mrr10": 0.47916666666666663,
+                    "n": 4,
+                    "p10": 0.275,
+                    "p5": 0.4,
+                    "recall10": 0.55
+                  },
+                  "v3": {
+                    "inferred_queries": 4,
+                    "mrr10": 1.0,
+                    "n": 4,
+                    "p10": 0.3,
+                    "p5": 0.55,
+                    "recall10": 0.6
+                  }
+                },
+                "text_rich": {
+                  "mrr10_delta": {
+                    "ci95_high": 0.47269251042344507,
+                    "ci95_low": 0.14230748957655495,
+                    "mean": 0.3075,
+                    "n": 20
+                  },
+                  "p5_delta": {
+                    "ci95_high": 0.45281076843434653,
+                    "ci95_low": 0.3071892315656538,
+                    "mean": 0.38000000000000017,
+                    "n": 20
+                  },
+                  "v2": {
+                    "inferred_queries": 9,
+                    "mrr10": 0.6925,
+                    "n": 20,
+                    "p10": 0.36000000000000004,
+                    "p5": 0.5199999999999999,
+                    "recall10": 0.7200000000000001
+                  },
+                  "v3": {
+                    "inferred_queries": 12,
+                    "mrr10": 1.0,
+                    "n": 20,
+                    "p10": 0.4600000000000001,
+                    "p5": 0.9000000000000001,
+                    "recall10": 0.9200000000000002
+                  }
+                },
+                "textless": {
+                  "mrr10_delta": {
+                    "ci95_high": 0.0,
+                    "ci95_low": 0.0,
+                    "mean": 0.0,
+                    "n": 4
+                  },
+                  "p5_delta": {
+                    "ci95_high": 0.26974097914175,
+                    "ci95_low": -0.06974097914174998,
+                    "mean": 0.1,
+                    "n": 4
+                  },
+                  "v2": {
+                    "inferred_queries": 4,
+                    "mrr10": 1.0,
+                    "n": 4,
+                    "p10": 0.5,
+                    "p5": 0.9,
+                    "recall10": 1.0
+                  },
+                  "v3": {
+                    "inferred_queries": 4,
+                    "mrr10": 1.0,
+                    "n": 4,
+                    "p10": 0.5,
+                    "p5": 1.0,
+                    "recall10": 1.0
+                  }
+                }
+              }
+            },
+            "no_enrich_gate_met": false,
+            "report_heldout_degraded_mrr10_delta_vs_no_enrich": {
+              "ci95_high": 0.009739523680026917,
+              "ci95_low": -0.03196174590224913,
+              "mean": -0.011111111111111108,
+              "n": 12
+            },
+            "structural_checks_met": true
+          },
+          "in_sample": {
+            "checks": {
+              "degraded_gain_ci_excludes_zero": true,
+              "degraded_n_at_least_minimum": true,
+              "en_mrr10_no_regression": true,
+              "en_p5_floor_0.6": true,
+              "en_p5_no_regression": true,
+              "mixed_mrr10_gain_ci_excludes_zero": true,
+              "ru_mrr10_no_regression": true,
+              "ru_p5_floor_0.55": true,
+              "ru_p5_no_regression": true,
+              "text_rich_mrr10_no_regression": true,
+              "text_rich_p5_floor_0_60": true,
+              "text_rich_p5_no_regression": true
+            },
+            "met": true,
+            "metrics": {
+              "languages": {
+                "en": {
+                  "mrr10_delta": {
+                    "ci95_high": 0.4456583430090433,
+                    "ci95_low": 0.04878610143540121,
+                    "mean": 0.24722222222222223,
+                    "n": 12
+                  },
+                  "p5_delta": {
+                    "ci95_high": 0.3557669555652059,
+                    "ci95_low": 0.21089971110146066,
+                    "mean": 0.28333333333333327,
+                    "n": 12
+                  },
+                  "v2": {
+                    "inferred_queries": 6,
+                    "mrr10": 0.7527777777777778,
+                    "n": 12,
+                    "p10": 0.38333333333333325,
+                    "p5": 0.5666666666666667,
+                    "recall10": 0.7666666666666665
+                  },
+                  "v3": {
+                    "inferred_queries": 8,
+                    "mrr10": 1.0,
+                    "n": 12,
+                    "p10": 0.4666666666666666,
+                    "p5": 0.85,
+                    "recall10": 0.9333333333333332
+                  }
+                },
+                "ru": {
+                  "mrr10_delta": {
+                    "ci95_high": 0.47131665231298153,
+                    "ci95_low": 0.05050874451241533,
+                    "mean": 0.26091269841269843,
+                    "n": 12
+                  },
+                  "p5_delta": {
+                    "ci95_high": 0.44959485207767425,
+                    "ci95_low": 0.21707181458899238,
+                    "mean": 0.3333333333333333,
+                    "n": 12
+                  },
+                  "v2": {
+                    "inferred_queries": 6,
+                    "mrr10": 0.7390873015873015,
+                    "n": 12,
+                    "p10": 0.38333333333333325,
+                    "p5": 0.5166666666666667,
+                    "recall10": 0.7666666666666665
+                  },
+                  "v3": {
+                    "inferred_queries": 8,
+                    "mrr10": 1.0,
+                    "n": 12,
+                    "p10": 0.4666666666666666,
+                    "p5": 0.85,
+                    "recall10": 0.9333333333333332
+                  }
+                }
+              },
+              "one_nn": {
+                "v2": {
+                  "accuracy": 0.8333333333333334,
+                  "hits": 20,
+                  "n": 24
+                },
+                "v3": {
+                  "accuracy": 0.875,
+                  "hits": 21,
+                  "n": 24
+                }
+              },
+              "subsets": {
+                "all": {
+                  "mrr10_delta": {
+                    "ci95_high": 0.39870210261245276,
+                    "ci95_low": 0.10943281802246796,
+                    "mean": 0.25406746031746036,
+                    "n": 24
+                  },
+                  "p5_delta": {
+                    "ci95_high": 0.3775495471799406,
+                    "ci95_low": 0.2391171194867262,
+                    "mean": 0.3083333333333334,
+                    "n": 24
+                  },
+                  "v2": {
+                    "inferred_queries": 12,
+                    "mrr10": 0.7459325396825395,
+                    "n": 24,
+                    "p10": 0.38333333333333336,
+                    "p5": 0.5416666666666666,
+                    "recall10": 0.7666666666666667
+                  },
+                  "v3": {
+                    "inferred_queries": 16,
+                    "mrr10": 1.0,
+                    "n": 24,
+                    "p10": 0.46666666666666673,
+                    "p5": 0.85,
+                    "recall10": 0.9333333333333335
+                  }
+                },
+                "degraded": {
+                  "mrr10_delta": {
+                    "ci95_high": 0.10709082295782571,
+                    "ci95_low": 0.011163145296142554,
+                    "mean": 0.05912698412698413,
+                    "n": 12
+                  },
+                  "p5_delta": {
+                    "ci95_high": 0.21421190783236413,
+                    "ci95_low": 0.019121425500969236,
+                    "mean": 0.11666666666666668,
+                    "n": 12
+                  },
+                  "v2": {
+                    "inferred_queries": 10,
+                    "mrr10": 0.6666666666666666,
+                    "n": 12,
+                    "p10": 0.3,
+                    "p5": 0.48333333333333334,
+                    "recall10": 0.6
+                  },
+                  "v3": {
+                    "inferred_queries": 12,
+                    "mrr10": 0.7257936507936509,
+                    "n": 12,
+                    "p10": 0.3333333333333333,
+                    "p5": 0.6,
+                    "recall10": 0.6666666666666666
+                  }
+                },
+                "mixed": {
+                  "mrr10_delta": {
+                    "ci95_high": 1.0156432684092682,
+                    "ci95_low": 0.6093567315907318,
+                    "mean": 0.8125,
+                    "n": 4
+                  },
+                  "p5_delta": {
+                    "ci95_high": 0.6046114687126249,
+                    "ci95_low": 0.09538853128737507,
+                    "mean": 0.35,
+                    "n": 4
+                  },
+                  "v2": {
+                    "inferred_queries": 2,
+                    "mrr10": 0.1875,
+                    "n": 4,
+                    "p10": 0.1,
+                    "p5": 0.15000000000000002,
+                    "recall10": 0.2
+                  },
+                  "v3": {
+                    "inferred_queries": 4,
+                    "mrr10": 1.0,
+                    "n": 4,
+                    "p10": 0.3,
+                    "p5": 0.5,
+                    "recall10": 0.6
+                  }
+                },
+                "text_rich": {
+                  "mrr10_delta": {
+                    "ci95_high": 0.46964715896875164,
+                    "ci95_low": 0.1401147457931532,
+                    "mean": 0.3048809523809524,
+                    "n": 20
+                  },
+                  "p5_delta": {
+                    "ci95_high": 0.41259231883079517,
+                    "ci95_low": 0.307407681169205,
+                    "mean": 0.3600000000000001,
+                    "n": 20
+                  },
+                  "v2": {
+                    "inferred_queries": 8,
+                    "mrr10": 0.6951190476190476,
+                    "n": 20,
+                    "p10": 0.36000000000000004,
+                    "p5": 0.48,
+                    "recall10": 0.7200000000000001
+                  },
+                  "v3": {
+                    "inferred_queries": 12,
+                    "mrr10": 1.0,
+                    "n": 20,
+                    "p10": 0.4600000000000001,
+                    "p5": 0.8400000000000001,
+                    "recall10": 0.9200000000000002
+                  }
+                },
+                "textless": {
+                  "mrr10_delta": {
+                    "ci95_high": 0.0,
+                    "ci95_low": 0.0,
+                    "mean": 0.0,
+                    "n": 4
+                  },
+                  "p5_delta": {
+                    "ci95_high": 0.2125146147274146,
+                    "ci95_low": -0.11251461472741456,
+                    "mean": 0.05000000000000002,
+                    "n": 4
+                  },
+                  "v2": {
+                    "inferred_queries": 4,
+                    "mrr10": 1.0,
+                    "n": 4,
+                    "p10": 0.5,
+                    "p5": 0.8500000000000001,
+                    "recall10": 1.0
+                  },
+                  "v3": {
+                    "inferred_queries": 4,
+                    "mrr10": 1.0,
+                    "n": 4,
+                    "p10": 0.5,
+                    "p5": 0.9,
+                    "recall10": 1.0
+                  }
+                }
+              }
+            }
+          },
+          "pack_gate_qualified": false,
+          "pack_id": "gorca-own-weights-v1",
+          "pack_sha256": "d3ef28f4729e372a4dcacc5933df27f85e39e0e832c8873202638c6a6fbaf64a",
+          "schema": "gorca.weights.gate.v2"
+        },
+        "learned_tests": {
+          "fixed_matrix_goldens_match_python_reference": {
+            "matched": [
+              "learned_tests::fixed_matrix_goldens_match_python_reference"
+            ],
+            "status": "PASS"
+          },
+          "fixture_pack_builds_learned_operators_and_projects_deterministically": {
+            "matched": [
+              "learned_tests::fixture_pack_builds_learned_operators_and_projects_deterministically"
+            ],
+            "status": "PASS"
+          },
+          "learned_enrichment_rejects_invalid_query_and_handles_missing_views": {
+            "matched": [
+              "learned_tests::learned_enrichment_rejects_invalid_query_and_handles_missing_views"
+            ],
+            "status": "PASS"
+          },
+          "learned_mask_ceiling_and_effective_threshold_are_bounded": {
+            "matched": [
+              "learned_tests::learned_mask_ceiling_and_effective_threshold_are_bounded"
+            ],
+            "status": "PASS"
+          },
+          "learned_operator_validation_rejects_missing_tensors_and_bad_values": {
+            "matched": [
+              "learned_tests::learned_operator_validation_rejects_missing_tensors_and_bad_values"
+            ],
+            "status": "PASS"
+          },
+          "learned_rank_and_semantic_alt_are_deterministic_and_fail_closed": {
+            "matched": [
+              "learned_tests::learned_rank_and_semantic_alt_are_deterministic_and_fail_closed"
+            ],
+            "status": "PASS"
+          }
+        },
+        "quality_gate": {
+          "gate_met": false,
+          "held_out_degraded_mrr10_delta_vs_no_enrich": {
+            "ci95_high": 0.009739523680026917,
+            "ci95_low": -0.03196174590224913,
+            "mean": -0.011111111111111108,
+            "n": 12
+          },
+          "held_out_met": false,
+          "held_out_no_enrich_gate_met": false,
+          "held_out_structural_checks_met": true,
+          "in_sample_met": true,
+          "note": "in-sample (train clusters 0,2,4,6) metrics are training-selected and cannot qualify the pack; only held-out metrics plus the no-enrichment degraded CI qualify LC-G7",
+          "pack_gate_qualified": false,
+          "schema": "gorca.weights.gate.v2",
+          "weights_gates_step": {
+            "cmd": [
+              "cargo",
+              "test",
+              "--release",
+              "-p",
+              "gorca-testkit",
+              "--test",
+              "weights_gates",
+              "--",
+              "--nocapture",
+              "--test-threads=1"
+            ],
+            "elapsed_s": 34.84,
+            "exit_code": 101,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/weights_gates.log",
+            "name": "weights_gates",
+            "timeout": false
+          },
+          "weights_gates_summary": {
+            "binaries": 1,
+            "failed": 1,
+            "ignored": 0,
+            "passed": 0,
+            "result": "FAILED"
+          }
+        },
+        "reproducibility": {
+          "byte_identical": true,
+          "bytes": 944864,
+          "report_bytes": 944864,
+          "report_pack_sha256": "d3ef28f4729e372a4dcacc5933df27f85e39e0e832c8873202638c6a6fbaf64a",
+          "sha256": "d3ef28f4729e372a4dcacc5933df27f85e39e0e832c8873202638c6a6fbaf64a",
+          "sha_matches_fixture": true,
+          "skipped": false,
+          "step": {
+            "cmd": [
+              "<repo>/.toolchain/venv/bin/python3",
+              "<repo>/tools/research/weights/train_weights.py",
+              "--out-pack",
+              "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/weights-repro/gorca_weights_v1.gwgt",
+              "--out-report",
+              "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/weights-repro/eval_report.json"
+            ],
+            "elapsed_s": 147.899,
+            "exit_code": 0,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/train_weights_repro.log",
+            "name": "train_weights_repro",
+            "timeout": false
+          }
+        },
+        "unmeasured": [],
+        "weights_codec_tests": {
+          "fixture_pack_is_valid_golden_and_contains_no_user_data_canary": {
+            "matched": [
+              "weights_tests::fixture_pack_is_valid_golden_and_contains_no_user_data_canary"
+            ],
+            "status": "PASS"
+          },
+          "pack_header_validation_is_fail_closed": {
+            "matched": [
+              "weights_tests::pack_header_validation_is_fail_closed"
+            ],
+            "status": "PASS"
+          },
+          "pack_rejects_magic_version_kind_flags_and_header_length": {
+            "matched": [
+              "weights_tests::pack_rejects_magic_version_kind_flags_and_header_length"
+            ],
+            "status": "PASS"
+          },
+          "pack_rejects_nonfinite_tensor_even_with_valid_checksum": {
+            "matched": [
+              "weights_tests::pack_rejects_nonfinite_tensor_even_with_valid_checksum"
+            ],
+            "status": "PASS"
+          },
+          "pack_rejects_nonzero_padding_and_misaligned_or_overlapping_tensors": {
+            "matched": [
+              "weights_tests::pack_rejects_nonzero_padding_and_misaligned_or_overlapping_tensors"
+            ],
+            "status": "PASS"
+          },
+          "pack_rejects_oversize_and_own_cap": {
+            "matched": [
+              "weights_tests::pack_rejects_oversize_and_own_cap"
+            ],
+            "status": "PASS"
+          },
+          "pack_rejects_tampered_tensor_and_trailer_checksum_mismatch": {
+            "matched": [
+              "weights_tests::pack_rejects_tampered_tensor_and_trailer_checksum_mismatch"
+            ],
+            "status": "PASS"
+          },
+          "pack_rejects_truncation_at_every_prefix_and_extra_trailing_bytes": {
+            "matched": [
+              "weights_tests::pack_rejects_truncation_at_every_prefix_and_extra_trailing_bytes"
+            ],
+            "status": "PASS"
+          },
+          "pack_roundtrip_deterministic_layout_and_checksum": {
+            "matched": [
+              "weights_tests::pack_roundtrip_deterministic_layout_and_checksum"
+            ],
+            "status": "PASS"
+          },
+          "pack_similarity_table_rejects_uncalibrated_and_wrong_version": {
+            "matched": [
+              "weights_tests::pack_similarity_table_rejects_uncalibrated_and_wrong_version"
+            ],
+            "status": "PASS"
+          },
+          "pack_tensor_table_rejects_unknown_shapes_and_duplicates": {
+            "matched": [
+              "weights_tests::pack_tensor_table_rejects_unknown_shapes_and_duplicates"
+            ],
+            "status": "PASS"
+          },
+          "similarity_v2_is_unchanged_and_v3_table_fails_closed_when_uncalibrated": {
+            "matched": [
+              "learned_tests::similarity_v2_is_unchanged_and_v3_table_fails_closed_when_uncalibrated"
+            ],
+            "status": "PASS"
+          }
+        }
+      },
+      "reason": "held-out quality gate not met (pack must not ship/enable): in_sample_met=True held_out_structural_met=True held_out_met=False no_enrich_gate_met=False pack_gate_qualified=False; held-out degraded MRR@10 delta vs no-enrichment mean=-0.011111111111111108 95% CI [-0.03196174590224913, 0.009739523680026917] n=12",
+      "status": "partial",
+      "title": "Weights pack codec/checksum, reproducibility, fallback, held-out vs in-sample v2/v3 quality metrics"
+    },
+    "LC-G8": {
+      "measurements": {
+        "tests": {
+          "experience_worker_fault": {
+            "bounded_ring_drops_oldest_and_counts_drops": {
+              "matched": [
+                "experience::worker::tests::bounded_ring_drops_oldest_and_counts_drops"
+              ],
+              "status": "PASS"
+            },
+            "checkpoint_round_trips_and_reset_all_removes_scopes": {
+              "matched": [
+                "experience::worker::tests::checkpoint_round_trips_and_reset_all_removes_scopes"
+              ],
+              "status": "PASS"
+            },
+            "corrupt_checkpoint_fails_closed_to_baseline_without_overwriting": {
+              "matched": [
+                "experience::worker::tests::corrupt_checkpoint_fails_closed_to_baseline_without_overwriting"
+              ],
+              "status": "PASS"
+            },
+            "worker_drains_events_updates_policy_and_restarts_after_fault": {
+              "matched": [
+                "experience::worker::tests::worker_drains_events_updates_policy_and_restarts_after_fault"
+              ],
+              "status": "PASS"
+            }
+          },
+          "map_worker_deadline_panic": {
+            "small_data_returns_explicit_fallback_with_zero_map_bytes": {
+              "matched": [
+                "map::tests::small_data_returns_explicit_fallback_with_zero_map_bytes"
+              ],
+              "status": "PASS"
+            },
+            "worker_builds_within_budget_tracks_layer_drops_and_recovers_from_panic_and_timeout": {
+              "matched": [
+                "map::tests::worker_builds_within_budget_tracks_layer_drops_and_recovers_from_panic_and_timeout"
+              ],
+              "status": "PASS"
+            }
+          },
+          "representation_deadlines_fault": {
+            "content_build_is_deterministic_partial_and_respects_cancel_and_deadlines": {
+              "matched": [
+                "representation::related_tests::content_build_is_deterministic_partial_and_respects_cancel_and_deadlines"
+              ],
+              "status": "PASS"
+            },
+            "content_query_deadline_and_runtime_counters_and_gauges": {
+              "matched": [
+                "representation::related_tests::content_query_deadline_and_runtime_counters_and_gauges"
+              ],
+              "status": "PASS"
+            },
+            "outer_worker_supervisor_restarts_after_supervisor_exit": {
+              "matched": [
+                "representation::tests::outer_worker_supervisor_restarts_after_supervisor_exit"
+              ],
+              "status": "PASS"
+            },
+            "related_build_checks_cancel_revision_and_worker_deadlines": {
+              "matched": [
+                "representation::related_tests::related_build_checks_cancel_revision_and_worker_deadlines"
+              ],
+              "status": "PASS"
+            },
+            "revocation_cancels_active_and_pending_jobs_and_observes_detached_blocking_stop": {
+              "matched": [
+                "representation::tests::revocation_cancels_active_and_pending_jobs_and_observes_detached_blocking_stop"
+              ],
+              "status": "PASS"
+            },
+            "supervised_worker_recovers_after_panicked_and_stalled_worker_tasks": {
+              "matched": [
+                "representation::tests::supervised_worker_recovers_after_panicked_and_stalled_worker_tasks"
+              ],
+              "status": "PASS"
+            }
+          },
+          "weights_fallback": {
+            "learned_weights_pack_activates_related_v3_and_falls_back_closed_form": {
+              "matched": [
+                "representation::related_tests::learned_weights_pack_activates_related_v3_and_falls_back_closed_form"
+              ],
+              "status": "PASS"
+            }
+          }
+        },
+        "unmeasured": [
+          "SIGSTOP/SIGKILL of a subprocess and disk-full checkpoint write are not injected by the 0.8 evidence suite; worker panic/abort, expired deadlines, corrupt/truncated/future checkpoints, revocation and bounded queues are covered",
+          "NaN training/divergence rollback is a 0.9a model item (no recurrent model in 0.8.0)"
+        ]
+      },
+      "reason": "SIGSTOP/SIGKILL of a subprocess and disk-full checkpoint write are not injected by the 0.8 evidence suite; worker panic/abort, expired deadlines, corrupt/truncated/future checkpoints, revocation and bounded queues are covered; NaN training/divergence rollback is a 0.9a model item (no recurrent model in 0.8.0)",
+      "status": "partial",
+      "title": "Fault injection, backpressure, cancellation and fallback"
+    },
+    "LC-G9": {
+      "measurements": {
+        "core_explain": {
+          "suggestions_are_baseline_when_off_or_cold_and_adaptive_with_explain_when_data_exists": {
+            "matched": [
+              "commands::tests::experience::suggestions_are_baseline_when_off_or_cold_and_adaptive_with_explain_when_data_exists"
+            ],
+            "status": "PASS"
+          }
+        },
+        "exp_explain": {
+          "explain_is_ranked_and_never_contains_text_fields": {
+            "matched": [
+              "heuristics::tests::explain_is_ranked_and_never_contains_text_fields"
+            ],
+            "status": "PASS"
+          }
+        },
+        "map_explain": {
+          "bounds_nonfinite_and_cancellation_fail_closed": {
+            "matched": [
+              "tests::bounds_nonfinite_and_cancellation_fail_closed"
+            ],
+            "status": "PASS"
+          },
+          "grid_navigation_skips_empty_cells_and_stops_at_edges": {
+            "matched": [
+              "tests::grid_navigation_skips_empty_cells_and_stops_at_edges"
+            ],
+            "status": "PASS"
+          }
+        },
+        "privacy_marker": {
+          "checkpoint_bytes": 168,
+          "checkpoint_canary_hits": 0,
+          "checkpoint_dir_mode": "700",
+          "checkpoint_file_mode": "600",
+          "cold_start_baseline": true,
+          "explain_text_free": true,
+          "hashed_scope_in_filename": "2634fb2ffaeeec6d.exp",
+          "predict_ok": true,
+          "predict_p99_us": 0.13,
+          "predict_target_us": 100.0,
+          "reset_removed_checkpoint": true,
+          "store_bytes": 168,
+          "store_limit_bytes": 262144,
+          "weights_bytes": 944864,
+          "weights_canary_hits": 0
+        },
+        "unmeasured": [
+          "no single per-result explain record for learned weights semantic-alt is verified; pack id/version/sha diagnostics and ranking params_version are covered instead"
+        ]
+      },
+      "reason": "no single per-result explain record for learned weights semantic-alt is verified; pack id/version/sha diagnostics and ranking params_version are covered instead",
+      "status": "partial",
+      "title": "Explainability records and no raw content/scores spoken"
+    },
+    "N2": {
+      "measurements": {
+        "CB8": {
+          "measurements": {
+            "bind_core": {
+              "bind_target_validation_accepts_only_known_commands_in_allowed_contexts": {
+                "matched": [
+                  "commands::spec::tests::bind_target_validation_accepts_only_known_commands_in_allowed_contexts"
+                ],
+                "status": "PASS"
+              }
+            },
+            "bind_daemon": {
+              "refused_bind_returns_a_localized_diag_and_never_touches_gorca_toml": {
+                "matched": [
+                  "control::tests::refused_bind_returns_a_localized_diag_and_never_touches_gorca_toml"
+                ],
+                "status": "PASS"
+              }
+            },
+            "config_cli": {
+              "alt_only": {
+                "exit": 1,
+                "output_tail": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/config-cli/alt.toml: experimental.semantic_alternative: experimental.semantic_alternative has no effect without experimental.semantic_graph\n",
+                "warns_alternative_graph": true
+              },
+              "deps": {
+                "exit": 1,
+                "output_tail": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/config-cli/deps.toml: experimental.semantic_graph: experimental.semantic_graph has no effect without experimental.representation\n<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/config-cli/deps.toml: experimental.semantic_alternative: experimental.semantic_alternative has no effect without experimental.representation\n",
+                "warns_alternative_representation": true,
+                "warns_semantic_graph_representation": true
+              }
+            },
+            "config_schema12_tests": {
+              "schema10_migrates_to_schema12_stamp_only_preserving_comments_and_unknowns": {
+                "matched": [
+                  "schema10_migrates_to_schema12_stamp_only_preserving_comments_and_unknowns"
+                ],
+                "status": "PASS"
+              },
+              "schema11_migrates_to_schema12_stamp_only_preserving_comments_and_unknowns": {
+                "matched": [
+                  "schema11_migrates_to_schema12_stamp_only_preserving_comments_and_unknowns"
+                ],
+                "status": "PASS"
+              },
+              "schema12_flags_default_off_and_effective_rules_hold": {
+                "matched": [
+                  "schema12_flags_default_off_and_effective_rules_hold"
+                ],
+                "status": "PASS"
+              },
+              "schema12_warnings_cover_experience_children_map_and_learned_weights": {
+                "matched": [
+                  "schema12_warnings_cover_experience_children_map_and_learned_weights"
+                ],
+                "status": "PASS"
+              },
+              "semantic_flags_daemon_notice_at_startup_succeed_and_warn_dependencies": {
+                "matched": [
+                  "semantic_flags_daemon_notice_at_startup_succeed_and_warn_dependencies"
+                ],
+                "status": "PASS"
+              }
+            },
+            "logs": [
+              "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/config_tests.log",
+              "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/content_n2.log",
+              "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/core_bind_spec.log",
+              "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/daemon_control_tests.log"
+            ],
+            "off_flag_transcript": {
+              "counters_zero": true,
+              "info_coverage": "preview disabled",
+              "transcript": [
+                "image",
+                "review on",
+                "preview disabled"
+              ]
+            },
+            "private_session": {
+              "braille_unchanged": true,
+              "canaries_absent": true,
+              "content_views_en": "window: 7 nodes, 4 covered, 2 partial, 1 uncovered, 0 unknown text content: 2 code: 1 math: 2 described figure: 1 undescribed figure: 1 no requirement: 3 no covered alternative content views: 8 text, 9 structure, 9 layout, 1 code",
+              "content_views_ru": "\u043e\u043a\u043d\u043e: \u0443\u0437\u043b\u043e\u0432 7, \u043f\u043e\u043a\u0440\u044b\u0442\u043e 4, \u0447\u0430\u0441\u0442\u0438\u0447\u043d\u043e 2, \u043d\u0435 \u043f\u043e\u043a\u0440\u044b\u0442\u043e 1, \u043d\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043d\u043e 0 \u0442\u0435\u043a\u0441\u0442\u043e\u0432\u043e\u0435 \u0441\u043e\u0434\u0435\u0440\u0436\u0438\u043c\u043e\u0435: 2 \u043a\u043e\u0434: 1 \u043c\u0430\u0442\u0435\u043c\u0430\u0442\u0438\u043a\u0430: 2 \u0440\u0438\u0441\u0443\u043d\u043e\u043a \u0441 \u043e\u043f\u0438\u0441\u0430\u043d\u0438\u0435\u043c: 1 \u0440\u0438\u0441\u0443\u043d\u043e\u043a \u0431\u0435\u0437 \u043e\u043f\u0438\u0441\u0430\u043d\u0438\u044f: 1 \u0431\u0435\u0437 \u0442\u0440\u0435\u0431\u043e\u0432\u0430\u043d\u0438\u044f: 3 \u043f\u043e\u043a\u0440\u044b\u0442\u043e\u0439 \u0430\u043b\u044c\u0442\u0435\u0440\u043d\u0430\u0442\u0438\u0432\u044b \u043d\u0435\u0442 \u043f\u0440\u0435\u0434\u0441\u0442\u0430\u0432\u043b\u0435\u043d\u0438\u044f \u0441\u043e\u0434\u0435\u0440\u0436\u0438\u043c\u043e\u0433\u043e: \u0442\u0435\u043a\u0441\u0442 8, \u0441\u0442\u0440\u0443\u043a\u0442\u0443\u0440\u0430 9, \u0432\u0451\u0440\u0441\u0442\u043a\u0430 9, \u043a\u043e\u0434 1",
+              "counters": {
+                "content_builds": 1,
+                "content_queries": 1,
+                "enrich_inferred": 1,
+                "enrich_queries": 1,
+                "graph_edges": 0,
+                "semantic_alt_hits": 1,
+                "semantic_alt_queries": 1
+              },
+              "flags": {
+                "related_v2_enabled": true,
+                "semantic_alternative_enabled": true,
+                "semantic_graph_enabled": true
+              },
+              "graph_edges_zero": true,
+              "related_disclosed_inferred": true,
+              "related_first_speech": "ranking inferred missing content views from related blocks",
+              "related_item_present": true,
+              "related_summary_speech": "related here Code sample object 1 of 8 related, 8 items",
+              "semantic_alt_overlay": {
+                "budget_bytes": 16777216,
+                "bytes": 168,
+                "entries": 1,
+                "within_budget": true
+              },
+              "semantic_alt_speech": "similar covered content, inferred from related blocks: Garden diagram, image",
+              "settings_unchanged": true
+            },
+            "private_session_log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/content_n2.log",
+            "safe_mode_test": {
+              "experimental_flags_respect_dependencies_and_safe_mode": {
+                "matched": [
+                  "representation::tests::experimental_flags_respect_dependencies_and_safe_mode"
+                ],
+                "status": "PASS"
+              }
+            },
+            "xtask": {
+              "deps": {
+                "cmd": [
+                  "cargo",
+                  "run",
+                  "--release",
+                  "-p",
+                  "xtask",
+                  "--",
+                  "deps"
+                ],
+                "elapsed_s": 37.22,
+                "exit_code": 0,
+                "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/xtask_deps.log",
+                "name": "xtask_deps",
+                "timeout": false
+              },
+              "legacy": {
+                "cmd": [
+                  "cargo",
+                  "run",
+                  "--release",
+                  "-p",
+                  "xtask",
+                  "--",
+                  "legacy"
+                ],
+                "elapsed_s": 53.37,
+                "exit_code": 0,
+                "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/xtask_legacy.log",
+                "name": "xtask_legacy",
+                "timeout": false
+              },
+              "strings": {
+                "cmd": [
+                  "cargo",
+                  "run",
+                  "--release",
+                  "-p",
+                  "xtask",
+                  "--",
+                  "strings"
+                ],
+                "elapsed_s": 1.976,
+                "exit_code": 0,
+                "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/xtask_strings.log",
+                "name": "xtask_strings",
+                "timeout": false
+              }
+            }
+          },
+          "status": "pass"
+        },
+        "content_n2": {
+          "cmd": [
+            "tools/private-session.sh",
+            "--no-display",
+            "--quiet",
+            "--",
+            "cargo",
+            "test",
+            "--release",
+            "-p",
+            "gorca-testkit",
+            "--test",
+            "content_core",
+            "--",
+            "--ignored",
+            "--exact",
+            "--nocapture",
+            "--test-threads=1",
+            "cb8_content_private_session_ui_en_ru_flag_off"
+          ],
+          "elapsed_s": 140.298,
+          "exit_code": 0,
+          "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/content_n2.log",
+          "name": "content_n2",
+          "timeout": false
+        },
+        "nested_result": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/gates-result.json"
+      },
+      "status": "pass",
+      "title": "Private-session N2 content/UI en/ru, canaries absent, flag-off transcript"
+    },
+    "SCHEMA-12": {
+      "measurements": {
+        "config_cli": {
+          "clean": {
+            "cmd": [
+              "<repo>/target/release/gorca",
+              "config",
+              "check",
+              "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/config-cli/clean.toml"
+            ],
+            "elapsed_s": 0.008,
+            "exit_code": 0,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/config_check_clean.log",
+            "name": "config_check_clean",
+            "timeout": false
+          },
+          "clean_exit": 0,
+          "warning_checks": {
+            "experience_heuristics_needs_experience": true,
+            "experience_map_needs_experience": true,
+            "experience_model_needs_experience": true,
+            "learned_weights_needs_verified_pack": false,
+            "map_surface_needs_representation": true
+          },
+          "warnings": {
+            "cmd": [
+              "<repo>/target/release/gorca",
+              "config",
+              "check",
+              "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/config-cli/layer-warnings.toml"
+            ],
+            "elapsed_s": 0.016,
+            "exit_code": 1,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/config_check_layer_warnings.log",
+            "name": "config_check_layer_warnings",
+            "timeout": false
+          },
+          "warnings_exit": 1
+        },
+        "config_summary": {
+          "binaries": 4,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 221,
+          "result": "ok"
+        },
+        "config_tests": {
+          "schema10_migrates_to_schema12_stamp_only_preserving_comments_and_unknowns": {
+            "matched": [
+              "schema10_migrates_to_schema12_stamp_only_preserving_comments_and_unknowns"
+            ],
+            "status": "PASS"
+          },
+          "schema11_migrates_to_schema12_stamp_only_preserving_comments_and_unknowns": {
+            "matched": [
+              "schema11_migrates_to_schema12_stamp_only_preserving_comments_and_unknowns"
+            ],
+            "status": "PASS"
+          },
+          "schema12_flags_default_off_and_effective_rules_hold": {
+            "matched": [
+              "schema12_flags_default_off_and_effective_rules_hold"
+            ],
+            "status": "PASS"
+          },
+          "schema12_warnings_cover_experience_children_map_and_learned_weights": {
+            "matched": [
+              "schema12_warnings_cover_experience_children_map_and_learned_weights"
+            ],
+            "status": "PASS"
+          },
+          "semantic_flags_daemon_notice_at_startup_succeed_and_warn_dependencies": {
+            "matched": [
+              "semantic_flags_daemon_notice_at_startup_succeed_and_warn_dependencies"
+            ],
+            "status": "PASS"
+          }
+        },
+        "nested_result": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/gates-result.json"
+      },
+      "reason": "schema 12 migration/effective/warning test or config CLI check failed",
+      "status": "fail",
+      "title": "Schema 12 migration (10/11->12), flags default off/effective/safe mode, config check warnings"
+    },
+    "X5-X6-X10": {
+      "measurements": {
+        "canary_sweep": {
+          "nested_content_log_leaks": {},
+          "step_log_leaks": {},
+          "weights_eval_report": {
+            "bytes": 36158,
+            "hits": [],
+            "path": "<repo>/tools/research/weights/eval_report.json"
+          },
+          "weights_fixture": {
+            "bytes": 944864,
+            "hits": [],
+            "path": "<repo>/crates/gorca-testkit/fixtures/gorca_weights_v1.gwgt"
+          },
+          "weights_repro_pack": {
+            "bytes": 944864,
+            "hits": []
+          }
+        },
+        "content_CB3": {
+          "measurements": {
+            "content_tests": {
+              "content_export_is_deterministic_and_text_free": {
+                "matched": [
+                  "tests::content_export_is_deterministic_and_text_free"
+                ],
+                "status": "PASS"
+              }
+            },
+            "core_preview_tests": {
+              "private_window_drops_all_cached_fields": {
+                "matched": [
+                  "commands::tests::preview::private_window_drops_all_cached_fields"
+                ],
+                "status": "PASS"
+              },
+              "private_window_drops_the_related_index_and_updates_gauges": {
+                "matched": [
+                  "commands::tests::preview::private_window_drops_the_related_index_and_updates_gauges"
+                ],
+                "status": "PASS"
+              },
+              "semantic_alternative_fails_closed_when_target_becomes_secret_before_activation": {
+                "matched": [
+                  "commands::tests::preview::semantic_alternative_fails_closed_when_target_becomes_secret_before_activation"
+                ],
+                "status": "PASS"
+              },
+              "sensitive_app_produces_an_empty_related_index_and_no_content": {
+                "matched": [
+                  "commands::tests::preview::sensitive_app_produces_an_empty_related_index_and_no_content"
+                ],
+                "status": "PASS"
+              }
+            },
+            "core_representation_tests": {
+              "content_cross_mask_enrichment_and_lazy_knn_counters_at_runtime": {
+                "matched": [
+                  "representation::related_tests::content_cross_mask_enrichment_and_lazy_knn_counters_at_runtime"
+                ],
+                "status": "PASS"
+              },
+              "content_index_builds_layout_code_and_ranks_degraded_textless_query": {
+                "matched": [
+                  "representation::related_tests::content_index_builds_layout_code_and_ranks_degraded_textless_query"
+                ],
+                "status": "PASS"
+              },
+              "document_x5_meta_redacts_unmarked_nodes_and_blocks_keys_vectors": {
+                "matched": [
+                  "representation::related_tests::document_x5_meta_redacts_unmarked_nodes_and_blocks_keys_vectors"
+                ],
+                "status": "PASS"
+              },
+              "privacy_canaries": {
+                "matched": [
+                  "representation::related_tests::privacy_canaries_get_no_vectors_and_stay_out_of_rankings_and_diagnostics"
+                ],
+                "status": "PASS"
+              },
+              "semantic_alt_core_content_similar_structural_secret_exclusion_and_determinism": {
+                "matched": [
+                  "representation::related_tests::semantic_alt_core_content_similar_structural_secret_exclusion_and_determinism"
+                ],
+                "status": "PASS"
+              }
+            },
+            "export_canary_sensitive": {
+              "canary": {
+                "bytes": 5562,
+                "created_files_in_iso": [],
+                "created_sockets_in_iso": [],
+                "edges": 30,
+                "evaluation": {
+                  "edges": 30,
+                  "failures": [],
+                  "leaks": [],
+                  "nodes": 13,
+                  "pass": true
+                },
+                "exit_code": 0,
+                "mode": 384,
+                "node_records": [
+                  {
+                    "class": "none",
+                    "depth": 0,
+                    "i": 0,
+                    "inferred_mask": 0,
+                    "kind": "node",
+                    "redacted": false,
+                    "role": 21,
+                    "status": "structural",
+                    "view_mask": 7
+                  },
+                  {
+                    "class": "text",
+                    "depth": 1,
+                    "i": 1,
+                    "inferred_mask": 0,
+                    "kind": "node",
+                    "redacted": false,
+                    "role": 49,
+                    "status": "covered",
+                    "view_mask": 7
+                  },
+                  {
+                    "class": "figure_name_only",
+                    "depth": 1,
+                    "i": 2,
+                    "inferred_mask": 0,
+                    "kind": "node",
+                    "redacted": false,
+                    "role": 23,
+                    "status": "covered",
+                    "view_mask": 7
+                  },
+                  {
+                    "class": "code",
+                    "depth": 1,
+                    "i": 3,
+                    "inferred_mask": 0,
+                    "kind": "node",
+                    "redacted": false,
+                    "role": 12,
+                    "status": "covered",
+                    "view_mask": 15
+                  },
+                  {
+                    "class": "text",
+                    "depth": 1,
+                    "i": 4,
+                    "inferred_mask": 0,
+                    "kind": "node",
+                    "redacted": false,
+                    "role": 70,
+                    "status": "covered",
+                    "view_mask": 6
+                  },
+                  {
+                    "class": "text",
+                    "depth": 2,
+                    "i": 5,
+                    "inferred_mask": 0,
+                    "kind": "node",
+                    "redacted": false,
+                    "role": 49,
+                    "status": "covered",
+                    "view_mask": 6
+                  },
+                  {
+                    "class": "code",
+                    "depth": 1,
+                    "i": 6,
+                    "inferred_mask": 0,
+                    "kind": "node",
+                    "redacted": false,
+                    "role": 12,
+                    "status": "covered",
+                    "view_mask": 6
+                  },
+                  {
+                    "class": "text",
+                    "depth": 1,
+                    "i": 7,
+                    "inferred_mask": 0,
+                    "kind": "node",
+                    "redacted": false,
+                    "role": 49,
+                    "status": "covered",
+                    "view_mask": 7
+                  },
+                  {
+                    "class": "none",
+                    "depth": 1,
+                    "i": 8,
+                    "inferred_mask": 0,
+                    "kind": "node",
+                    "redacted": true,
+                    "role": 71,
+                    "status": "redacted",
+                    "view_mask": 0
+                  },
+                  {
+                    "class": "none",
+                    "depth": 1,
+                    "i": 9,
+                    "inferred_mask": 0,
+                    "kind": "node",
+                    "redacted": true,
+                    "role": 49,
+                    "status": "redacted",
+                    "view_mask": 0
+                  },
+                  {
+                    "class": "none",
+                    "depth": 1,
+                    "i": 10,
+                    "inferred_mask": 0,
+                    "kind": "node",
+                    "redacted": true,
+                    "role": 78,
+                    "status": "redacted",
+                    "view_mask": 0
+                  },
+                  {
+                    "class": "none",
+                    "depth": 1,
+                    "i": 11,
+                    "inferred_mask": 0,
+                    "kind": "node",
+                    "redacted": true,
+                    "role": 12,
+                    "status": "redacted",
+                    "view_mask": 0
+                  },
+                  {
+                    "class": "none",
+                    "depth": 1,
+                    "i": 12,
+                    "inferred_mask": 0,
+                    "kind": "node",
+                    "redacted": true,
+                    "role": 49,
+                    "status": "redacted",
+                    "view_mask": 0
+                  }
+                ],
+                "nodes": 13,
+                "redacted_nodes": 5,
+                "zero_mask_nodes": 5
+              },
+              "negative_controls": {
+                "code_redacted_missing": {
+                  "detected": true,
+                  "failures": [
+                    "node3_redacted:True!=False",
+                    "node3_missing_mask_bits:8"
+                  ]
+                },
+                "code_view_missing": {
+                  "detected": true,
+                  "failures": [
+                    "node3_missing_mask_bits:8"
+                  ]
+                },
+                "code_x11_unredacted": {
+                  "detected": true,
+                  "failures": [
+                    "node11_redacted:False!=True",
+                    "node11_mask:15!=0"
+                  ]
+                },
+                "editable_child_text_leak": {
+                  "detected": true,
+                  "failures": [
+                    "node5_mask:7!=6"
+                  ]
+                },
+                "editable_code_view_leak": {
+                  "detected": true,
+                  "failures": [
+                    "node6_mask:15!=6"
+                  ]
+                },
+                "editable_text_leak": {
+                  "detected": true,
+                  "failures": [
+                    "node4_mask:7!=6"
+                  ]
+                },
+                "password_unredacted": {
+                  "detected": true,
+                  "failures": [
+                    "node8_redacted:False!=True",
+                    "node8_mask:7!=0"
+                  ]
+                },
+                "raw_token_leak": {
+                  "detected": true,
+                  "failures": [
+                    "canary_leak:CODE-CANARY-TEXT-6,CODE-CANARY"
+                  ]
+                },
+                "secret_unredacted": {
+                  "detected": true,
+                  "failures": [
+                    "node9_redacted:False!=True",
+                    "node9_mask:7!=0"
+                  ]
+                },
+                "sensitive_node_unredacted": {
+                  "detected": true,
+                  "failures": [
+                    "node0_not_redacted",
+                    "node0_mask:1!=0"
+                  ]
+                },
+                "sensitive_stem_leak": {
+                  "detected": true,
+                  "failures": [
+                    "canary_leak:SENSITIVE-CANARY"
+                  ]
+                },
+                "stem_leak": {
+                  "detected": true,
+                  "failures": [
+                    "canary_leak:EDITABLE-CANARY"
+                  ]
+                },
+                "terminal_unredacted": {
+                  "detected": true,
+                  "failures": [
+                    "node10_redacted:False!=True",
+                    "node10_mask:7!=0"
+                  ]
+                },
+                "x11_prompt_unredacted": {
+                  "detected": true,
+                  "failures": [
+                    "node12_redacted:False!=True",
+                    "node12_mask:7!=0"
+                  ]
+                }
+              },
+              "negative_controls_all_detected": true,
+              "pass": true,
+              "sensitive": {
+                "created_files_in_iso": [],
+                "edges": 0,
+                "evaluation": {
+                  "edges": 0,
+                  "failures": [],
+                  "leaks": [],
+                  "nodes": 5,
+                  "pass": true
+                },
+                "exit_code": 0,
+                "node_records": [
+                  {
+                    "class": "none",
+                    "depth": 0,
+                    "i": 0,
+                    "inferred_mask": 0,
+                    "kind": "node",
+                    "redacted": true,
+                    "role": 21,
+                    "status": "redacted",
+                    "view_mask": 0
+                  },
+                  {
+                    "class": "none",
+                    "depth": 1,
+                    "i": 1,
+                    "inferred_mask": 0,
+                    "kind": "node",
+                    "redacted": true,
+                    "role": 49,
+                    "status": "redacted",
+                    "view_mask": 0
+                  },
+                  {
+                    "class": "none",
+                    "depth": 1,
+                    "i": 2,
+                    "inferred_mask": 0,
+                    "kind": "node",
+                    "redacted": true,
+                    "role": 12,
+                    "status": "redacted",
+                    "view_mask": 0
+                  },
+                  {
+                    "class": "none",
+                    "depth": 1,
+                    "i": 3,
+                    "inferred_mask": 0,
+                    "kind": "node",
+                    "redacted": true,
+                    "role": 70,
+                    "status": "redacted",
+                    "view_mask": 0
+                  },
+                  {
+                    "class": "none",
+                    "depth": 1,
+                    "i": 4,
+                    "inferred_mask": 0,
+                    "kind": "node",
+                    "redacted": true,
+                    "role": 78,
+                    "status": "redacted",
+                    "view_mask": 0
+                  }
+                ],
+                "nodes": 5
+              }
+            },
+            "export_determinism_privacy": {
+              "byte_equal": true,
+              "bytes": 2565,
+              "created_files_in_iso": [],
+              "created_sockets_in_iso": [],
+              "edges": 2,
+              "edges_sorted": true,
+              "forbidden_fields": false,
+              "header": {
+                "counts": {
+                  "edges": 2,
+                  "nodes": 12
+                },
+                "epoch": 2,
+                "kind": "content",
+                "params": {
+                  "beta_milli": [
+                    250,
+                    250,
+                    250,
+                    250,
+                    0
+                  ],
+                  "content_dim": 512,
+                  "directed": true,
+                  "encoders": "hash-ngram.v1:256,hash-ngram.v1:64,hash-layout.v1:64,hash-code.v1:64,ocr:none",
+                  "enrich_version": "enrich.v1",
+                  "fusion_prior_milli": [
+                    1000,
+                    1000,
+                    1000,
+                    1000,
+                    1000
+                  ],
+                  "fusion_version": "fusion.v1",
+                  "kmax": 16,
+                  "semantic_alt_version": "semantic_alt.v1",
+                  "similarity_version": "similarity.v2",
+                  "symmetric_mode": "directed",
+                  "tau_q16_per_space": [
+                    {
+                      "kmax": 16,
+                      "space": "text",
+                      "tau_q16": 19661
+                    },
+                    {
+                      "kmax": 16,
+                      "space": "struct",
+                      "tau_q16": 58982
+                    },
+                    {
+                      "kmax": 16,
+                      "space": "layout",
+                      "tau_q16": 58982
+                    },
+                    {
+                      "kmax": 16,
+                      "space": "code",
+                      "tau_q16": 58982
+                    },
+                    {
+                      "kmax": 16,
+                      "space": "fusion",
+                      "tau_q16": 58982
+                    }
+                  ],
+                  "views": "text,struct,layout,code,ocr"
+                },
+                "revision": 4,
+                "schema": "gorca.content.v1",
+                "scope": {
+                  "id": 7,
+                  "kind": "document"
+                },
+                "truncated": false
+              },
+              "leaked_words": [],
+              "mode": 384,
+              "nodes": 12,
+              "nodes_sorted": true,
+              "pass": true,
+              "sha256": "a227c46c579c317d1a7b0411686c51a6f926a4bace7bdced75ee301fdf90bca1"
+            },
+            "feature_tests": {
+              "editable_and_empty_text_keep_layout_but_drop_text_canary": {
+                "matched": [
+                  "views_tests::editable_and_empty_text_keep_layout_but_drop_text_canary"
+                ],
+                "status": "PASS"
+              },
+              "layout_view_is_text_free_invariant_and_geometry_bucketed": {
+                "matched": [
+                  "views_tests::layout_view_is_text_free_invariant_and_geometry_bucketed"
+                ],
+                "status": "PASS"
+              },
+              "multi_view_result_debug_has_no_text_or_vectors": {
+                "matched": [
+                  "views_tests::multi_view_result_debug_has_no_text_or_vectors"
+                ],
+                "status": "PASS"
+              },
+              "policy_exclusions_run_before_any_key_or_hash_for_all_views": {
+                "matched": [
+                  "views_tests::policy_exclusions_run_before_any_key_or_hash_for_all_views"
+                ],
+                "status": "PASS"
+              },
+              "privacy_policy_excludes_every_canary_rule_before_any_hash_or_key": {
+                "matched": [
+                  "tests::privacy_policy_excludes_every_canary_rule_before_any_hash_or_key"
+                ],
+                "status": "PASS"
+              }
+            },
+            "log_canary_leaks": {},
+            "logs": [
+              "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/core_representation.log",
+              "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/core_preview.log",
+              "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/core_secret_x5_x6.log",
+              "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates/features_tests.log"
+            ],
+            "negative_controls_all_detected": true,
+            "secret_x5_x6_checks": {
+              "x5_live_denylist_reload_marks_running_app_tree_and_fetches": {
+                "matched": [
+                  "x5_live_denylist_reload_marks_running_app_tree_and_fetches"
+                ],
+                "status": "PASS"
+              },
+              "x5_provisional_marks_are_released_after_ordinary_appeared": {
+                "matched": [
+                  "x5_provisional_marks_are_released_after_ordinary_appeared"
+                ],
+                "status": "PASS"
+              },
+              "x5_provisional_marks_stay_sticky_for_a_sensitive_appeared": {
+                "matched": [
+                  "x5_provisional_marks_stay_sticky_for_a_sensitive_appeared"
+                ],
+                "status": "PASS"
+              },
+              "x5_provisional_marks_survive_empty_and_placeholder_appeared": {
+                "matched": [
+                  "x5_provisional_marks_survive_empty_and_placeholder_appeared"
+                ],
+                "status": "PASS"
+              },
+              "x5_unresolved_placeholder_fetch_reply_is_fail_closed_before_appeared": {
+                "matched": [
+                  "x5_unresolved_placeholder_fetch_reply_is_fail_closed_before_appeared"
+                ],
+                "status": "PASS"
+              },
+              "x6_cold_direct_focus_fetch_inside_modal_prompt_is_secret": {
+                "matched": [
+                  "x6_cold_direct_focus_fetch_inside_modal_prompt_is_secret"
+                ],
+                "status": "PASS"
+              },
+              "x6_fetch_with_an_ordinary_app_gap_stays_visible": {
+                "matched": [
+                  "x6_fetch_with_an_ordinary_app_gap_stays_visible"
+                ],
+                "status": "PASS"
+              },
+              "x6_fetch_with_an_ordinary_password_in_app_gap_stays_visible": {
+                "matched": [
+                  "x6_fetch_with_an_ordinary_password_in_app_gap_stays_visible"
+                ],
+                "status": "PASS"
+              },
+              "x6_fetch_with_missing_intermediate_parent_fails_closed": {
+                "matched": [
+                  "x6_fetch_with_missing_intermediate_parent_fails_closed"
+                ],
+                "status": "PASS"
+              },
+              "x6_verified_shell_lock_prompt_shape_is_secret_at_core_pipeline": {
+                "matched": [
+                  "x6_verified_shell_lock_prompt_shape_is_secret_at_core_pipeline"
+                ],
+                "status": "PASS"
+              }
+            },
+            "secret_x5_x6_summary": {
+              "binaries": 1,
+              "failed": 0,
+              "ignored": 0,
+              "passed": 10,
+              "result": "ok"
+            },
+            "secret_x5_x6_tests": {
+              "x5_live_denylist_reload_marks_running_app_tree_and_fetches": {
+                "status": "PASS"
+              },
+              "x5_provisional_marks_are_released_after_ordinary_appeared": {
+                "status": "PASS"
+              },
+              "x5_provisional_marks_stay_sticky_for_a_sensitive_appeared": {
+                "status": "PASS"
+              },
+              "x5_provisional_marks_survive_empty_and_placeholder_appeared": {
+                "status": "PASS"
+              },
+              "x5_unresolved_placeholder_fetch_reply_is_fail_closed_before_appeared": {
+                "status": "PASS"
+              },
+              "x6_cold_direct_focus_fetch_inside_modal_prompt_is_secret": {
+                "status": "PASS"
+              },
+              "x6_fetch_with_an_ordinary_app_gap_stays_visible": {
+                "status": "PASS"
+              },
+              "x6_fetch_with_an_ordinary_password_in_app_gap_stays_visible": {
+                "status": "PASS"
+              },
+              "x6_fetch_with_missing_intermediate_parent_fails_closed": {
+                "status": "PASS"
+              },
+              "x6_verified_shell_lock_prompt_shape_is_secret_at_core_pipeline": {
+                "status": "PASS"
+              }
+            }
+          },
+          "status": "pass"
+        },
+        "secret_summary": {
+          "binaries": 1,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 10,
+          "result": "ok"
+        },
+        "x10": {
+          "document_x5_meta_redacts_unmarked_nodes_and_blocks_keys_vectors": {
+            "matched": [
+              "representation::related_tests::document_x5_meta_redacts_unmarked_nodes_and_blocks_keys_vectors"
+            ],
+            "status": "PASS"
+          },
+          "privacy_canaries_get_no_vectors_and_stay_out_of_rankings_and_diagnostics": {
+            "matched": [
+              "representation::related_tests::privacy_canaries_get_no_vectors_and_stay_out_of_rankings_and_diagnostics"
+            ],
+            "status": "PASS"
+          }
+        },
+        "x5_x6": {
+          "x5_live_denylist_reload_marks_running_app_tree_and_fetches": {
+            "matched": [
+              "x5_live_denylist_reload_marks_running_app_tree_and_fetches"
+            ],
+            "status": "PASS"
+          },
+          "x5_provisional_marks_are_released_after_ordinary_appeared": {
+            "matched": [
+              "x5_provisional_marks_are_released_after_ordinary_appeared"
+            ],
+            "status": "PASS"
+          },
+          "x5_provisional_marks_stay_sticky_for_a_sensitive_appeared": {
+            "matched": [
+              "x5_provisional_marks_stay_sticky_for_a_sensitive_appeared"
+            ],
+            "status": "PASS"
+          },
+          "x5_provisional_marks_survive_empty_and_placeholder_appeared": {
+            "matched": [
+              "x5_provisional_marks_survive_empty_and_placeholder_appeared"
+            ],
+            "status": "PASS"
+          },
+          "x5_unresolved_placeholder_fetch_reply_is_fail_closed_before_appeared": {
+            "matched": [
+              "x5_unresolved_placeholder_fetch_reply_is_fail_closed_before_appeared"
+            ],
+            "status": "PASS"
+          },
+          "x6_cold_direct_focus_fetch_inside_modal_prompt_is_secret": {
+            "matched": [
+              "x6_cold_direct_focus_fetch_inside_modal_prompt_is_secret"
+            ],
+            "status": "PASS"
+          },
+          "x6_fetch_with_an_ordinary_app_gap_stays_visible": {
+            "matched": [
+              "x6_fetch_with_an_ordinary_app_gap_stays_visible"
+            ],
+            "status": "PASS"
+          },
+          "x6_fetch_with_an_ordinary_password_in_app_gap_stays_visible": {
+            "matched": [
+              "x6_fetch_with_an_ordinary_password_in_app_gap_stays_visible"
+            ],
+            "status": "PASS"
+          },
+          "x6_fetch_with_missing_intermediate_parent_fails_closed": {
+            "matched": [
+              "x6_fetch_with_missing_intermediate_parent_fails_closed"
+            ],
+            "status": "PASS"
+          },
+          "x6_verified_shell_lock_prompt_shape_is_secret_at_core_pipeline": {
+            "matched": [
+              "x6_verified_shell_lock_prompt_shape_is_secret_at_core_pipeline"
+            ],
+            "status": "PASS"
+          }
+        }
+      },
+      "status": "pass",
+      "title": "Secret-privacy X-5/X-6/X-10 canary sweep across core/content/representation"
+    }
+  },
+  "generated_utc": "2026-12-23T17:41:43Z",
+  "kind": "gorca-block080-layers-gates",
+  "manual_checks": {
+    "cd_b1": {
+      "reason": "caller bench portable-vs-host A/B recorded; full PX-7/storm/key->speech v3 build open",
+      "status": "partial"
+    },
+    "cd_p": {
+      "reason": "no full PX-7 storm/typing-echo/browse profile in this run",
+      "status": "open"
+    },
+    "checkpoint_reader_stall": {
+      "status": "unmeasured"
+    },
+    "full_private_gtk_daemon": {
+      "reason": "0.8 runner uses private-session content N2 and in-process core tests; no new D-Bus/GTK surface is added by map/experience/weights",
+      "status": "partial"
+    },
+    "suggestion_query_p99": {
+      "reason": "heuristic rank p99 measured; full chooser suggestion query path not separately timed",
+      "status": "unmeasured"
+    }
+  },
+  "profile": "release",
+  "quick": false,
+  "schema": 1,
+  "started_utc": "2026-12-23T16:49:31Z",
+  "status": "FAIL",
+  "steps": {
+    "build_gorca": {
+      "cmd": [
+        "cargo",
+        "build",
+        "--release",
+        "-p",
+        "gorca-daemon",
+        "--bin",
+        "gorca"
+      ],
+      "elapsed_s": 123.673,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/build_gorca.log",
+      "name": "build_gorca",
+      "timeout": false
+    },
+    "content_runner": {
+      "cmd": [
+        "<repo>/.toolchain/venv/bin/python3",
+        "<repo>/tests/harness/content/gate_runner.py",
+        "--run-dir",
+        "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content-gates",
+        "--profile",
+        "release"
+      ],
+      "elapsed_s": 1824.67,
+      "exit_code": 2,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content_runner.log",
+      "name": "content_runner",
+      "timeout": false
+    },
+    "content_tests_all": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-content"
+      ],
+      "elapsed_s": 0.415,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/content_tests_all.log",
+      "name": "content_tests_all",
+      "timeout": false
+    },
+    "core_experience": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-core",
+        "--lib",
+        "experience"
+      ],
+      "elapsed_s": 150.501,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/core_experience.log",
+      "name": "core_experience",
+      "timeout": false
+    },
+    "core_map": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-core",
+        "--lib",
+        "map::"
+      ],
+      "elapsed_s": 1.868,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/core_map.log",
+      "name": "core_map",
+      "timeout": false
+    },
+    "cpu_tests": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-cpu"
+      ],
+      "elapsed_s": 34.206,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/cpu_tests.log",
+      "name": "cpu_tests",
+      "timeout": false
+    },
+    "daemon_weights_tests": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-daemon",
+        "--lib",
+        "weights"
+      ],
+      "elapsed_s": 257.96,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/daemon_weights_tests.log",
+      "name": "daemon_weights_tests",
+      "timeout": false
+    },
+    "exp_tests": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-exp"
+      ],
+      "elapsed_s": 3.473,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/exp_tests.log",
+      "name": "exp_tests",
+      "timeout": false
+    },
+    "layer_gates": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-testkit",
+        "--test",
+        "layer_gates",
+        "--",
+        "--nocapture",
+        "--test-threads=1"
+      ],
+      "elapsed_s": 7.992,
+      "exit_code": 101,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/layer_gates.log",
+      "name": "layer_gates",
+      "timeout": false
+    },
+    "layer_tests": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-layer"
+      ],
+      "elapsed_s": 178.689,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/layer_tests.log",
+      "name": "layer_tests",
+      "timeout": false
+    },
+    "map_tests": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-map"
+      ],
+      "elapsed_s": 54.21,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/map_tests.log",
+      "name": "map_tests",
+      "timeout": false
+    },
+    "vector_tests": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-vector"
+      ],
+      "elapsed_s": 0.165,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/vector_tests.log",
+      "name": "vector_tests",
+      "timeout": false
+    },
+    "vector_tests_all": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-vector"
+      ],
+      "elapsed_s": 0.165,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/vector_tests_all.log",
+      "name": "vector_tests_all",
+      "timeout": false
+    },
+    "weights_gates": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-testkit",
+        "--test",
+        "weights_gates",
+        "--",
+        "--nocapture",
+        "--test-threads=1"
+      ],
+      "elapsed_s": 34.84,
+      "exit_code": 101,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/weights_gates.log",
+      "name": "weights_gates",
+      "timeout": false
+    }
+  }
+}

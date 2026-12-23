@@ -1,0 +1,80 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (target/release/deps/gorca_layer-d4e79e46561279dd)
+
+running 67 tests
+test augmentation::tests::group_codes_continue_the_model_registry_append_only ... ok
+test augmentation::tests::append_only_rejects_removal_reorder_and_bad_append ... ok
+test augmentation::tests::hints_and_annotations_roundtrip_and_validate ... ok
+test augmentation::tests::payload_shape_must_match_group_class_and_bounds ... ok
+test augmentation::tests::plugin_cannot_assert_observed_or_over_cap_confidence ... ok
+test augmentation::tests::malformed_json_is_rejected_on_deserialize ... ok
+test codes::tests::mirror_codes_match_the_model_registry ... ok
+test config::tests::defaults_are_off_and_json_rejects_unknown_keys ... ok
+test config::tests::effective_rules_follow_the_adr_table ... ok
+test config::tests::warnings_are_deterministic_and_non_fatal ... ok
+test dag::tests::dependency_table_matches_the_adr_samples ... ok
+test dag::tests::empty_duplicate_and_too_many_layers_are_rejected ... ok
+test dag::tests::missing_layers_and_missing_required_kinds_are_rejected ... ok
+test dag::tests::self_edges_and_cycles_are_rejected_cycle_before_direction ... ok
+test dag::tests::standard_l0_l7_chain_validates_and_orders_deterministically ... ok
+test dag::tests::upward_and_forbidden_edges_are_rejected ... ok
+test envelope::tests::fact_augmentation_groups_accept_their_wire_shapes ... ok
+test envelope::tests::fact_body_bounds_group_and_change_validation ... ok
+test envelope::tests::fact_group_codes_known ... ok
+test envelope::tests::feedback_privacy_and_origin_are_fail_closed ... ok
+test envelope::tests::intent_channel_body_deadline_and_cancellation_validation ... ok
+test envelope::tests::four_families_roundtrip_with_deny_unknown_fields ... ok
+test envelope::tests::output_bounds_and_privacy ... ok
+test envelope::tests::missing_privacy_marker_is_rejected_never_defaulted ... ok
+test experience::tests::aggregate_and_model_metadata_validate ... ok
+test envelope::tests::version_and_contract_mismatch_fail_on_deserialize ... ok
+test experience::tests::checkpoint_meta_roundtrip_v1_and_v2 ... ok
+test experience::tests::checkpoint_table_names_are_frozen ... ok
+test experience::tests::checkpoint_meta_rejects_mismatched_format_contract_magic_and_limits ... ok
+test experience::tests::debug_does_not_dump_event_fields ... ok
+test experience::tests::event_json_has_no_string_values_and_no_unknown_fields ... ok
+test experience::tests::event_json_roundtrip ... ok
+test experience::tests::event_rejects_out_of_range_codes_and_bounds ... ok
+test experience::tests::feedback_privacy_gate_is_fail_closed ... ok
+test layer::tests::budgets_match_the_adr_defaults_and_validate_bounds ... ok
+test layer::tests::descriptor_roundtrip_and_validation ... ok
+test layer::tests::generation_and_recovery_edge_cases ... ok
+test layer::tests::health_validation_catches_unsorted_and_duplicate ... ok
+test layer::tests::layer_id_validation_and_serde ... ok
+test layer::tests::layer_kinds_cover_the_dag_levels ... ok
+test layer::tests::registry_order_state_counters_and_swap ... ok
+test layer::tests::state_json_roundtrip_and_unknown_fields ... ok
+test layer::tests::state_machine_matches_the_adr_table_exhaustively ... ok
+test pipeline::tests::cancellation_and_stale_tagging ... ok
+test pipeline::tests::contract_and_family_sets_are_deterministic_and_bounded ... ok
+test pipeline::tests::envelope_grants_and_privacy_gate_on_admission ... ok
+test pipeline::tests::fault_policies_backpressure_and_fallback_validate ... ok
+test pipeline::tests::kind_allowlists_are_disjoint_where_required ... ok
+test pipeline::tests::optional_layers_cannot_run_on_the_key_path_and_stride_is_bounded ... ok
+test pipeline::tests::spec_json_roundtrip_of_io_and_policy ... ok
+test pipeline::tests::valid_specs_validate_and_bad_io_is_rejected ... ok
+test privacy::tests::classes_fail_closed_to_secret ... ok
+test privacy::tests::combine_never_weakens_a_marker ... ok
+test privacy::tests::downgrade_is_refused ... ok
+test privacy::tests::eligibility_gate_excludes_every_sensitive_context ... ok
+test privacy::tests::eligibility_input_rejects_unknown_fields ... ok
+test privacy::tests::marked_map_preserves_the_marker ... ok
+test privacy::tests::only_normal_and_restricted_with_grant_are_optional_eligible ... ok
+test privacy::tests::redaction_keeps_the_sensitive_marker_and_never_leaks_the_value ... ok
+test privacy::tests::scope_key_file_component_is_hex_and_text_free ... ok
+test truth::tests::advisory_origin_checks_every_family ... ok
+test truth::tests::no_advisory_output_feeds_truth ... ok
+test truth::tests::only_owning_truth_layers_write_truth_surfaces ... ok
+test version::tests::contract_table_is_complete_unique_and_sorted ... ok
+test version::tests::frozen_versions_match_the_adr ... ok
+test version::tests::unknown_contract_version_is_rejected_by_validate ... ok
+test version::tests::version_json_roundtrip_and_validation ... ok
+
+test result: ok. 67 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gorca_layer
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

@@ -1,0 +1,12 @@
+   Compiling gorca-testkit v0.7.0 (<repo>/crates/gorca-testkit)
+    Finished `release` profile [optimized + debuginfo] target(s) in 3.62s
+     Running tests/layer_gates.rs (target/release/deps/layer_gates-0126ed4992f9eeb0)
+
+running 2 tests
+test experience_predict_p99_privacy_canary_and_checkpoint_contract ... GATE_LAYER_PRIVACY {"checkpoint_bytes":168,"checkpoint_canary_hits":0,"checkpoint_dir_mode":"700","checkpoint_file_mode":"600","cold_start_baseline":true,"explain_text_free":true,"hashed_scope_in_filename":"2634fb2ffaeeec6d.exp","predict_ok":true,"predict_p99_us":0.141,"predict_target_us":100.0,"reset_removed_checkpoint":true,"store_bytes":168,"store_limit_bytes":262144,"weights_bytes":944864,"weights_canary_hits":0}
+ok
+test som_d512_build_and_update_budgets_with_quality_metrics ... GATE_LAYER_MAP {"build_10k_ok":true,"build_10k_p95_ms":403.107718,"build_10k_target_ms":500.0,"build_2k_ok":true,"build_2k_p95_ms":89.040225,"build_2k_target_ms":100.0,"build_ok":true,"build_runs_10k":5,"build_runs_2k":20,"cells":64,"cells_10k":64,"debug_canary_hits":0,"dim":512,"empty_fraction":0.640625,"filled_cells":23,"filled_cells_10k":22,"items":2000,"items_10k":10000,"max_load_ratio":9.568,"max_map_bytes":2097152,"qe":17.703397103813685,"topographic_error":0.0,"trust_at_10":0.9700372385991434,"update_10k_ok":true,"update_10k_p95_ms":44.718410999999996,"update_10k_target_ms":200.0,"update_2k_ok":true,"update_2k_p95_ms":9.532623000000001,"update_2k_target_ms":200.0,"update_kept_10k":10000,"update_kept_after_tiny_perturbation":2000,"update_ok":true,"update_p95_ms":9.532623000000001,"update_runs_10k":5,"update_runs_2k":20}
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.98s
+

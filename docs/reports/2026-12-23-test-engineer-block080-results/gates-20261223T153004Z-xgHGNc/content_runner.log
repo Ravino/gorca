@@ -1,0 +1,53 @@
+[content-gates] build_gorca: exit=0 elapsed=96.53s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/build_gorca.log
+[content-gates] content_tests: exit=0 elapsed=0.37s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/content_tests.log
+[content-gates] features_tests: exit=0 elapsed=0.16s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/features_tests.log
+[content-gates] represent_tests: exit=0 elapsed=0.26s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/represent_tests.log
+[content-gates] config_tests: exit=0 elapsed=0.47s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/config_tests.log
+[content-gates] core_representation: exit=0 elapsed=139.78s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/core_representation.log
+[content-gates] core_preview: exit=0 elapsed=0.16s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/core_preview.log
+[content-gates] core_bind_spec: exit=0 elapsed=0.11s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/core_bind_spec.log
+[content-gates] daemon_content_export: exit=0 elapsed=93.39s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/daemon_content_export.log
+[content-gates] daemon_control_tests: exit=0 elapsed=0.52s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/daemon_control_tests.log
+[content-gates] core_secret_x5_x6: exit=0 elapsed=30.60s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/core_secret_x5_x6.log
+[content-gates] related_quality: exit=0 elapsed=2.52s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/related_quality.log
+[content-gates] testkit_content_gates: exit=0 elapsed=46.85s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/testkit_content_gates.log
+[content-gates] python_content_reference: exit=0 elapsed=6.88s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/python_content_reference.log
+[content-gates] python_old_reference: exit=0 elapsed=0.03s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/python_old_reference.log
+[content-gates] core_warm_10k_gate: exit=0 elapsed=138.12s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/core_warm_10k_gate.log
+[content-gates] cb6_fused_scan_and_semantic_alt: exit=0 elapsed=47.25s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/cb6_fused_scan_and_semantic_alt.log
+[content-gates] cb6_content_runtime_build_and_warm_query: exit=0 elapsed=2.72s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/cb6_content_runtime_build_and_warm_query.log
+[content-gates] old_perf_r6_latency_budgets: exit=0 elapsed=32.48s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/old_perf_r6_latency_budgets.log
+[content-gates] old_perf_r6_reader_occupancy_alerts_stop: exit=0 elapsed=2.37s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/old_perf_r6_reader_occupancy_alerts_stop.log
+[content-gates] old_perf_r6_hot_path_non_interference: exit=0 elapsed=6.62s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/old_perf_r6_hot_path_non_interference.log
+[content-gates] content_export_1: exit=0 elapsed=0.00s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/content_export_1.log
+[content-gates] content_export_2: exit=0 elapsed=0.00s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/content_export_2.log
+[content-gates] content_export_eval_1: exit=0 elapsed=0.00s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/content_export_eval_1.log
+[content-gates] content_export_eval_2: exit=0 elapsed=0.00s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/content_export_eval_2.log
+[content-gates] content_export_canary: exit=0 elapsed=0.00s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/content_export_canary.log
+[content-gates] content_export_sensitive: exit=0 elapsed=0.00s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/content_export_sensitive.log
+[content-gates] content_export_no_fixture: exit=1 elapsed=0.00s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/content_export_no_fixture.log
+[content-gates] content_export_bad_format: exit=1 elapsed=0.00s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/content_export_bad_format.log
+[content-gates] content_export_bad_scope: exit=1 elapsed=0.00s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/content_export_bad_scope.log
+[content-gates] content_export_trunc: exit=0 elapsed=0.00s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/content_export_trunc.log
+[content-gates] field_export_1: exit=0 elapsed=0.00s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/field_export_1.log
+[content-gates] field_export_2: exit=0 elapsed=0.00s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/field_export_2.log
+[content-gates] gv_export_1: exit=0 elapsed=0.01s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/gv_export_1.log
+[content-gates] gv_export_2: exit=0 elapsed=0.00s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/gv_export_2.log
+[content-gates] config_check_deps: exit=1 elapsed=0.01s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/config_check_deps.log
+[content-gates] config_check_alt: exit=1 elapsed=0.01s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/config_check_alt.log
+[content-gates] content_n2: exit=0 elapsed=30.64s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/content_n2.log
+[content-gates] xtask_deps: exit=0 elapsed=0.77s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/xtask_deps.log
+[content-gates] xtask_strings: exit=0 elapsed=0.16s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/xtask_strings.log
+[content-gates] xtask_legacy: exit=0 elapsed=0.37s log=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/xtask_legacy.log
+GATES_RESULT_JSON=<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T153004Z-xgHGNc/content-gates/gates-result.json
+STATUS=PARTIAL
+  CB-1: pass
+  CB-10: pass
+  CB-2: pass
+  CB-3: pass
+  CB-4: pass
+  CB-5: pass
+  CB-6: pass
+  CB-7: partial (flag-off zero allocations are verified behaviourally (no worker channel/cache, zero counters) rather than with an allocation profiler; snapshot-level soak growth over repeated content rebuilds is not separately measured (core store/cache LRU tests cover eviction; 10k VmHWM reported separately from logical bytes))
+  CB-8: pass
+  CB-9: pass

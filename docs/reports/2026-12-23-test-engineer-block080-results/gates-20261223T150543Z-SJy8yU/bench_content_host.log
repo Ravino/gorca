@@ -1,0 +1,44 @@
+   Compiling gorca-content v0.7.0 (<repo>/crates/gorca-content)
+    Finished `bench` profile [optimized + debuginfo] target(s) in 4.08s
+     Running benches/scan.rs (target/release/deps/scan-f98a924329ca0e6c)
+Benchmarking fused-scan/knn-fused/10k
+Benchmarking fused-scan/knn-fused/10k: Warming up for 200.00 ms
+Benchmarking fused-scan/knn-fused/10k: Collecting 10 samples in estimated 509.22 ms (1210 iterations)
+Benchmarking fused-scan/knn-fused/10k: Analyzing
+fused-scan/knn-fused/10k
+                        time:   [410.88 µs 415.89 µs 420.87 µs]
+                        change: [−61.883% −60.697% −59.516%] (p = 0.00 < 0.05)
+                        Performance has improved.
+Benchmarking fused-scan/knn-fused/100k
+Benchmarking fused-scan/knn-fused/100k: Warming up for 200.00 ms
+
+Warning: Unable to complete 10 samples in 500.0ms. You may wish to increase target time to 505.3ms or enable flat sampling.
+Benchmarking fused-scan/knn-fused/100k: Collecting 10 samples in estimated 505.34 ms (55 iterations)
+Benchmarking fused-scan/knn-fused/100k: Analyzing
+fused-scan/knn-fused/100k
+                        time:   [8.9968 ms 9.0314 ms 9.0637 ms]
+                        change: [−29.112% −28.161% −27.410%] (p = 0.00 < 0.05)
+                        Performance has improved.
+
+Benchmarking semantic-alt/content-similar/10k
+Benchmarking semantic-alt/content-similar/10k: Warming up for 200.00 ms
+Benchmarking semantic-alt/content-similar/10k: Collecting 10 samples in estimated 521.40 ms (1155 iterations)
+Benchmarking semantic-alt/content-similar/10k: Analyzing
+semantic-alt/content-similar/10k
+                        time:   [420.32 µs 430.28 µs 445.30 µs]
+                        change: [−60.263% −58.962% −57.523%] (p = 0.00 < 0.05)
+                        Performance has improved.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high mild
+
+Benchmarking warm-rank/related-v2/10k
+Benchmarking warm-rank/related-v2/10k: Warming up for 200.00 ms
+Benchmarking warm-rank/related-v2/10k: Collecting 10 samples in estimated 584.75 ms (165 iterations)
+Benchmarking warm-rank/related-v2/10k: Analyzing
+warm-rank/related-v2/10k
+                        time:   [3.4951 ms 3.5422 ms 3.6351 ms]
+                        change: [−32.713% −24.731% −17.530%] (p = 0.00 < 0.05)
+                        Performance has improved.
+Found 2 outliers among 10 measurements (20.00%)
+  2 (20.00%) high severe
+

@@ -1,0 +1,20 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.27s
+     Running unittests src/lib.rs (target/release/deps/gorca_map-6624bc17505d0f35)
+
+running 7 tests
+test tests::cold_start_empty_small_and_degenerate_fall_back ... ok
+test tests::grid_side_rule_is_exact_and_bounded ... ok
+test tests::grid_navigation_skips_empty_cells_and_stops_at_edges ... ok
+test tests::metrics_trust_and_convergence_properties ... ok
+test tests::anchored_update_keeps_cells_within_hysteresis_and_counts_mutations ... ok
+test tests::bounds_nonfinite_and_cancellation_fail_closed ... ok
+test tests::build_is_deterministic_and_golden_on_small_fixture ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gorca_map
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

@@ -1,0 +1,1476 @@
+    Blocking waiting for file lock on build directory
+    Finished `bench` profile [optimized + debuginfo] target(s) in 1m 32s
+     Running benches/kernels.rs (target/release/deps/kernels-9195e42f1d35dd2b)
+Benchmarking f32-dot-fast/portable/32
+Benchmarking f32-dot-fast/portable/32: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/portable/32: Collecting 10 samples in estimated 500.00 ms (66M iterations)
+Benchmarking f32-dot-fast/portable/32: Analyzing
+f32-dot-fast/portable/32
+                        time:   [7.3402 ns 7.3841 ns 7.4314 ns]
+                        thrpt:  [4.3060 Gelem/s 4.3336 Gelem/s 4.3596 Gelem/s]
+                 change:
+                        time:   [+9.3749% +10.414% +11.642%] (p = 0.00 < 0.05)
+                        thrpt:  [−10.428% −9.4317% −8.5713%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high mild
+Benchmarking f32-dot-fast/avx2_fma/32
+Benchmarking f32-dot-fast/avx2_fma/32: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/avx2_fma/32: Collecting 10 samples in estimated 500.00 ms (209M iterations)
+Benchmarking f32-dot-fast/avx2_fma/32: Analyzing
+f32-dot-fast/avx2_fma/32
+                        time:   [2.5673 ns 2.5857 ns 2.5948 ns]
+                        thrpt:  [12.333 Gelem/s 12.376 Gelem/s 12.464 Gelem/s]
+                 change:
+                        time:   [+15.632% +16.624% +17.632%] (p = 0.00 < 0.05)
+                        thrpt:  [−14.989% −14.255% −13.519%]
+                        Performance has regressed.
+Benchmarking f32-dot-fast/avx2/32
+Benchmarking f32-dot-fast/avx2/32: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/avx2/32: Collecting 10 samples in estimated 500.00 ms (196M iterations)
+Benchmarking f32-dot-fast/avx2/32: Analyzing
+f32-dot-fast/avx2/32    time:   [2.5433 ns 2.5613 ns 2.5820 ns]
+                        thrpt:  [12.394 Gelem/s 12.494 Gelem/s 12.582 Gelem/s]
+                 change:
+                        time:   [+21.237% +22.248% +23.357%] (p = 0.00 < 0.05)
+                        thrpt:  [−18.935% −18.199% −17.517%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high severe
+Benchmarking f32-dot-fast/avx/32
+Benchmarking f32-dot-fast/avx/32: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/avx/32: Collecting 10 samples in estimated 500.00 ms (194M iterations)
+Benchmarking f32-dot-fast/avx/32: Analyzing
+f32-dot-fast/avx/32     time:   [2.5367 ns 2.5517 ns 2.5663 ns]
+                        thrpt:  [12.469 Gelem/s 12.540 Gelem/s 12.615 Gelem/s]
+                 change:
+                        time:   [+19.575% +20.827% +22.373%] (p = 0.00 < 0.05)
+                        thrpt:  [−18.283% −17.237% −16.370%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high severe
+Benchmarking f32-dot-fast/sse41/32
+Benchmarking f32-dot-fast/sse41/32: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/sse41/32: Collecting 10 samples in estimated 500.00 ms (166M iterations)
+Benchmarking f32-dot-fast/sse41/32: Analyzing
+f32-dot-fast/sse41/32   time:   [2.9909 ns 3.0018 ns 3.0194 ns]
+                        thrpt:  [10.598 Gelem/s 10.660 Gelem/s 10.699 Gelem/s]
+                 change:
+                        time:   [+19.853% +20.652% +21.591%] (p = 0.00 < 0.05)
+                        thrpt:  [−17.757% −17.117% −16.564%]
+                        Performance has regressed.
+Found 2 outliers among 10 measurements (20.00%)
+  2 (20.00%) high severe
+Benchmarking f32-dot-fast/wrapper/32
+Benchmarking f32-dot-fast/wrapper/32: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/wrapper/32: Collecting 10 samples in estimated 500.00 ms (160M iterations)
+Benchmarking f32-dot-fast/wrapper/32: Analyzing
+f32-dot-fast/wrapper/32 time:   [3.1167 ns 3.1303 ns 3.1473 ns]
+                        thrpt:  [10.167 Gelem/s 10.223 Gelem/s 10.267 Gelem/s]
+                 change:
+                        time:   [+19.206% +20.101% +21.051%] (p = 0.00 < 0.05)
+                        thrpt:  [−17.390% −16.737% −16.112%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high severe
+Benchmarking f32-dot-fast/portable/64
+Benchmarking f32-dot-fast/portable/64: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/portable/64: Collecting 10 samples in estimated 500.00 ms (31M iterations)
+Benchmarking f32-dot-fast/portable/64: Analyzing
+f32-dot-fast/portable/64
+                        time:   [15.124 ns 15.222 ns 15.397 ns]
+                        thrpt:  [4.1567 Gelem/s 4.2046 Gelem/s 4.2317 Gelem/s]
+                 change:
+                        time:   [+12.472% +13.771% +14.790%] (p = 0.00 < 0.05)
+                        thrpt:  [−12.885% −12.104% −11.089%]
+                        Performance has regressed.
+Benchmarking f32-dot-fast/avx2_fma/64
+Benchmarking f32-dot-fast/avx2_fma/64: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/avx2_fma/64: Collecting 10 samples in estimated 500.00 ms (148M iterations)
+Benchmarking f32-dot-fast/avx2_fma/64: Analyzing
+f32-dot-fast/avx2_fma/64
+                        time:   [3.4256 ns 3.4547 ns 3.4768 ns]
+                        thrpt:  [18.408 Gelem/s 18.526 Gelem/s 18.683 Gelem/s]
+                 change:
+                        time:   [+12.260% +12.950% +13.691%] (p = 0.00 < 0.05)
+                        thrpt:  [−12.042% −11.466% −10.921%]
+                        Performance has regressed.
+Benchmarking f32-dot-fast/avx2/64
+Benchmarking f32-dot-fast/avx2/64: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/avx2/64: Collecting 10 samples in estimated 500.00 ms (146M iterations)
+Benchmarking f32-dot-fast/avx2/64: Analyzing
+f32-dot-fast/avx2/64    time:   [3.4916 ns 3.5142 ns 3.5282 ns]
+                        thrpt:  [18.139 Gelem/s 18.212 Gelem/s 18.330 Gelem/s]
+                 change:
+                        time:   [+18.225% +19.413% +20.564%] (p = 0.00 < 0.05)
+                        thrpt:  [−17.056% −16.257% −15.415%]
+                        Performance has regressed.
+Benchmarking f32-dot-fast/avx/64
+Benchmarking f32-dot-fast/avx/64: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/avx/64: Collecting 10 samples in estimated 500.00 ms (145M iterations)
+Benchmarking f32-dot-fast/avx/64: Analyzing
+f32-dot-fast/avx/64     time:   [3.4972 ns 3.5110 ns 3.5214 ns]
+                        thrpt:  [18.175 Gelem/s 18.228 Gelem/s 18.301 Gelem/s]
+                 change:
+                        time:   [+18.429% +19.520% +20.446%] (p = 0.00 < 0.05)
+                        thrpt:  [−16.975% −16.332% −15.561%]
+                        Performance has regressed.
+Found 2 outliers among 10 measurements (20.00%)
+  2 (20.00%) low mild
+Benchmarking f32-dot-fast/sse41/64
+Benchmarking f32-dot-fast/sse41/64: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/sse41/64: Collecting 10 samples in estimated 500.00 ms (101M iterations)
+Benchmarking f32-dot-fast/sse41/64: Analyzing
+f32-dot-fast/sse41/64   time:   [4.8696 ns 4.8981 ns 4.9258 ns]
+                        thrpt:  [12.993 Gelem/s 13.066 Gelem/s 13.143 Gelem/s]
+                 change:
+                        time:   [+18.665% +19.584% +20.757%] (p = 0.00 < 0.05)
+                        thrpt:  [−17.189% −16.377% −15.729%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high mild
+Benchmarking f32-dot-fast/wrapper/64
+Benchmarking f32-dot-fast/wrapper/64: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/wrapper/64: Collecting 10 samples in estimated 500.00 ms (131M iterations)
+Benchmarking f32-dot-fast/wrapper/64: Analyzing
+f32-dot-fast/wrapper/64 time:   [3.8409 ns 3.8540 ns 3.8671 ns]
+                        thrpt:  [16.550 Gelem/s 16.606 Gelem/s 16.663 Gelem/s]
+                 change:
+                        time:   [+15.434% +16.442% +17.430%] (p = 0.00 < 0.05)
+                        thrpt:  [−14.843% −14.120% −13.371%]
+                        Performance has regressed.
+Benchmarking f32-dot-fast/portable/256
+Benchmarking f32-dot-fast/portable/256: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/portable/256: Collecting 10 samples in estimated 500.00 ms (5.0M iterations)
+Benchmarking f32-dot-fast/portable/256: Analyzing
+f32-dot-fast/portable/256
+                        time:   [96.699 ns 99.447 ns 101.83 ns]
+                        thrpt:  [2.5140 Gelem/s 2.5742 Gelem/s 2.6474 Gelem/s]
+                 change:
+                        time:   [−5.5878% −1.3011% +4.2836%] (p = 0.64 > 0.05)
+                        thrpt:  [−4.1076% +1.3183% +5.9186%]
+                        No change in performance detected.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high mild
+Benchmarking f32-dot-fast/avx2_fma/256
+Benchmarking f32-dot-fast/avx2_fma/256: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/avx2_fma/256: Collecting 10 samples in estimated 500.00 ms (48M iterations)
+Benchmarking f32-dot-fast/avx2_fma/256: Analyzing
+f32-dot-fast/avx2_fma/256
+                        time:   [10.570 ns 10.607 ns 10.658 ns]
+                        thrpt:  [24.021 Gelem/s 24.136 Gelem/s 24.219 Gelem/s]
+                 change:
+                        time:   [+20.353% +20.975% +21.608%] (p = 0.00 < 0.05)
+                        thrpt:  [−17.769% −17.338% −16.911%]
+                        Performance has regressed.
+Found 3 outliers among 10 measurements (30.00%)
+  1 (10.00%) low mild
+  2 (20.00%) high severe
+Benchmarking f32-dot-fast/avx2/256
+Benchmarking f32-dot-fast/avx2/256: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/avx2/256: Collecting 10 samples in estimated 500.00 ms (48M iterations)
+Benchmarking f32-dot-fast/avx2/256: Analyzing
+f32-dot-fast/avx2/256   time:   [10.448 ns 10.480 ns 10.528 ns]
+                        thrpt:  [24.315 Gelem/s 24.427 Gelem/s 24.501 Gelem/s]
+                 change:
+                        time:   [+17.761% +18.498% +19.361%] (p = 0.00 < 0.05)
+                        thrpt:  [−16.220% −15.610% −15.082%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high mild
+Benchmarking f32-dot-fast/avx/256
+Benchmarking f32-dot-fast/avx/256: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/avx/256: Collecting 10 samples in estimated 500.00 ms (48M iterations)
+Benchmarking f32-dot-fast/avx/256: Analyzing
+f32-dot-fast/avx/256    time:   [10.652 ns 10.718 ns 10.795 ns]
+                        thrpt:  [23.715 Gelem/s 23.885 Gelem/s 24.032 Gelem/s]
+                 change:
+                        time:   [+19.742% +20.939% +22.141%] (p = 0.00 < 0.05)
+                        thrpt:  [−18.127% −17.314% −16.487%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high mild
+Benchmarking f32-dot-fast/sse41/256
+Benchmarking f32-dot-fast/sse41/256: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/sse41/256: Collecting 10 samples in estimated 500.00 ms (35M iterations)
+Benchmarking f32-dot-fast/sse41/256: Analyzing
+f32-dot-fast/sse41/256  time:   [15.399 ns 16.218 ns 17.124 ns]
+                        thrpt:  [14.950 Gelem/s 15.785 Gelem/s 16.625 Gelem/s]
+                 change:
+                        time:   [+26.135% +34.487% +43.429%] (p = 0.00 < 0.05)
+                        thrpt:  [−30.279% −25.643% −20.720%]
+                        Performance has regressed.
+Benchmarking f32-dot-fast/wrapper/256
+Benchmarking f32-dot-fast/wrapper/256: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/wrapper/256: Collecting 10 samples in estimated 500.00 ms (54M iterations)
+Benchmarking f32-dot-fast/wrapper/256: Analyzing
+f32-dot-fast/wrapper/256
+                        time:   [9.2096 ns 9.2598 ns 9.2966 ns]
+                        thrpt:  [27.537 Gelem/s 27.646 Gelem/s 27.797 Gelem/s]
+                 change:
+                        time:   [+21.548% +22.395% +23.277%] (p = 0.00 < 0.05)
+                        thrpt:  [−18.882% −18.297% −17.728%]
+                        Performance has regressed.
+Benchmarking f32-dot-fast/portable/512
+Benchmarking f32-dot-fast/portable/512: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/portable/512: Collecting 10 samples in estimated 500.01 ms (2.0M iterations)
+Benchmarking f32-dot-fast/portable/512: Analyzing
+f32-dot-fast/portable/512
+                        time:   [240.58 ns 247.13 ns 252.16 ns]
+                        thrpt:  [2.0304 Gelem/s 2.0718 Gelem/s 2.1282 Gelem/s]
+                 change:
+                        time:   [+21.426% +24.063% +26.532%] (p = 0.00 < 0.05)
+                        thrpt:  [−20.969% −19.396% −17.645%]
+                        Performance has regressed.
+Found 3 outliers among 10 measurements (30.00%)
+  2 (20.00%) low severe
+  1 (10.00%) high mild
+Benchmarking f32-dot-fast/avx2_fma/512
+Benchmarking f32-dot-fast/avx2_fma/512: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/avx2_fma/512: Collecting 10 samples in estimated 500.00 ms (27M iterations)
+Benchmarking f32-dot-fast/avx2_fma/512: Analyzing
+f32-dot-fast/avx2_fma/512
+                        time:   [18.081 ns 18.195 ns 18.426 ns]
+                        thrpt:  [27.787 Gelem/s 28.140 Gelem/s 28.317 Gelem/s]
+                 change:
+                        time:   [+19.033% +20.656% +22.227%] (p = 0.00 < 0.05)
+                        thrpt:  [−18.185% −17.120% −15.990%]
+                        Performance has regressed.
+Benchmarking f32-dot-fast/avx2/512
+Benchmarking f32-dot-fast/avx2/512: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/avx2/512: Collecting 10 samples in estimated 500.00 ms (24M iterations)
+Benchmarking f32-dot-fast/avx2/512: Analyzing
+f32-dot-fast/avx2/512   time:   [20.802 ns 21.016 ns 21.227 ns]
+                        thrpt:  [24.121 Gelem/s 24.362 Gelem/s 24.614 Gelem/s]
+                 change:
+                        time:   [+15.641% +16.461% +17.391%] (p = 0.00 < 0.05)
+                        thrpt:  [−14.815% −14.134% −13.525%]
+                        Performance has regressed.
+Found 4 outliers among 10 measurements (40.00%)
+  1 (10.00%) low severe
+  1 (10.00%) low mild
+  2 (20.00%) high severe
+Benchmarking f32-dot-fast/avx/512
+Benchmarking f32-dot-fast/avx/512: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/avx/512: Collecting 10 samples in estimated 500.00 ms (23M iterations)
+Benchmarking f32-dot-fast/avx/512: Analyzing
+f32-dot-fast/avx/512    time:   [21.097 ns 21.288 ns 21.611 ns]
+                        thrpt:  [23.692 Gelem/s 24.051 Gelem/s 24.269 Gelem/s]
+                 change:
+                        time:   [+17.430% +18.681% +19.836%] (p = 0.00 < 0.05)
+                        thrpt:  [−16.553% −15.740% −14.843%]
+                        Performance has regressed.
+Benchmarking f32-dot-fast/sse41/512
+Benchmarking f32-dot-fast/sse41/512: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/sse41/512: Collecting 10 samples in estimated 500.00 ms (18M iterations)
+Benchmarking f32-dot-fast/sse41/512: Analyzing
+f32-dot-fast/sse41/512  time:   [27.792 ns 27.992 ns 28.150 ns]
+                        thrpt:  [18.188 Gelem/s 18.291 Gelem/s 18.423 Gelem/s]
+                 change:
+                        time:   [+14.192% +15.437% +16.713%] (p = 0.00 < 0.05)
+                        thrpt:  [−14.320% −13.373% −12.429%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high mild
+Benchmarking f32-dot-fast/wrapper/512
+Benchmarking f32-dot-fast/wrapper/512: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/wrapper/512: Collecting 10 samples in estimated 500.00 ms (30M iterations)
+Benchmarking f32-dot-fast/wrapper/512: Analyzing
+f32-dot-fast/wrapper/512
+                        time:   [16.399 ns 16.633 ns 16.787 ns]
+                        thrpt:  [30.500 Gelem/s 30.782 Gelem/s 31.221 Gelem/s]
+                 change:
+                        time:   [+15.932% +17.039% +18.173%] (p = 0.00 < 0.05)
+                        thrpt:  [−15.378% −14.558% −13.743%]
+                        Performance has regressed.
+Benchmarking f32-dot-fast/portable/1024
+Benchmarking f32-dot-fast/portable/1024: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/portable/1024: Collecting 10 samples in estimated 500.01 ms (1.0M iterations)
+Benchmarking f32-dot-fast/portable/1024: Analyzing
+f32-dot-fast/portable/1024
+                        time:   [429.38 ns 432.83 ns 438.39 ns]
+                        thrpt:  [2.3358 Gelem/s 2.3658 Gelem/s 2.3848 Gelem/s]
+                 change:
+                        time:   [+5.8673% +8.1676% +10.687%] (p = 0.00 < 0.05)
+                        thrpt:  [−9.6554% −7.5508% −5.5422%]
+                        Performance has regressed.
+Benchmarking f32-dot-fast/avx2_fma/1024
+Benchmarking f32-dot-fast/avx2_fma/1024: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/avx2_fma/1024: Collecting 10 samples in estimated 500.00 ms (16M iterations)
+Benchmarking f32-dot-fast/avx2_fma/1024: Analyzing
+f32-dot-fast/avx2_fma/1024
+                        time:   [32.118 ns 32.531 ns 32.835 ns]
+                        thrpt:  [31.186 Gelem/s 31.478 Gelem/s 31.882 Gelem/s]
+                 change:
+                        time:   [−4.9473% −3.8160% −2.8096%] (p = 0.00 < 0.05)
+                        thrpt:  [+2.8908% +3.9674% +5.2048%]
+                        Performance has improved.
+Benchmarking f32-dot-fast/avx2/1024
+Benchmarking f32-dot-fast/avx2/1024: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/avx2/1024: Collecting 10 samples in estimated 500.00 ms (10M iterations)
+Benchmarking f32-dot-fast/avx2/1024: Analyzing
+f32-dot-fast/avx2/1024  time:   [47.989 ns 48.424 ns 49.081 ns]
+                        thrpt:  [20.863 Gelem/s 21.146 Gelem/s 21.338 Gelem/s]
+                 change:
+                        time:   [+13.839% +15.881% +17.870%] (p = 0.00 < 0.05)
+                        thrpt:  [−15.161% −13.705% −12.157%]
+                        Performance has regressed.
+Found 2 outliers among 10 measurements (20.00%)
+  2 (20.00%) high mild
+Benchmarking f32-dot-fast/avx/1024
+Benchmarking f32-dot-fast/avx/1024: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/avx/1024: Collecting 10 samples in estimated 500.00 ms (10M iterations)
+Benchmarking f32-dot-fast/avx/1024: Analyzing
+f32-dot-fast/avx/1024   time:   [47.669 ns 48.052 ns 48.395 ns]
+                        thrpt:  [21.159 Gelem/s 21.310 Gelem/s 21.481 Gelem/s]
+                 change:
+                        time:   [+14.606% +15.297% +15.970%] (p = 0.00 < 0.05)
+                        thrpt:  [−13.771% −13.268% −12.745%]
+                        Performance has regressed.
+Benchmarking f32-dot-fast/sse41/1024
+Benchmarking f32-dot-fast/sse41/1024: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/sse41/1024: Collecting 10 samples in estimated 500.00 ms (7.7M iterations)
+Benchmarking f32-dot-fast/sse41/1024: Analyzing
+f32-dot-fast/sse41/1024 time:   [61.550 ns 62.983 ns 65.162 ns]
+                        thrpt:  [15.715 Gelem/s 16.258 Gelem/s 16.637 Gelem/s]
+                 change:
+                        time:   [+21.110% +25.244% +31.241%] (p = 0.00 < 0.05)
+                        thrpt:  [−23.804% −20.156% −17.430%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high severe
+Benchmarking f32-dot-fast/wrapper/1024
+Benchmarking f32-dot-fast/wrapper/1024: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/wrapper/1024: Collecting 10 samples in estimated 500.00 ms (16M iterations)
+Benchmarking f32-dot-fast/wrapper/1024: Analyzing
+f32-dot-fast/wrapper/1024
+                        time:   [31.616 ns 31.758 ns 31.843 ns]
+                        thrpt:  [32.158 Gelem/s 32.244 Gelem/s 32.389 Gelem/s]
+                 change:
+                        time:   [−4.3170% −3.3861% −2.5027%] (p = 0.00 < 0.05)
+                        thrpt:  [+2.5670% +3.5048% +4.5118%]
+                        Performance has improved.
+Found 2 outliers among 10 measurements (20.00%)
+  2 (20.00%) low mild
+Benchmarking f32-dot-fast/portable/4096
+Benchmarking f32-dot-fast/portable/4096: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/portable/4096: Collecting 10 samples in estimated 500.05 ms (261k iterations)
+Benchmarking f32-dot-fast/portable/4096: Analyzing
+f32-dot-fast/portable/4096
+                        time:   [1.8415 µs 1.8486 µs 1.8574 µs]
+                        thrpt:  [2.2052 Gelem/s 2.2157 Gelem/s 2.2243 Gelem/s]
+                 change:
+                        time:   [+15.705% +16.997% +18.296%] (p = 0.00 < 0.05)
+                        thrpt:  [−15.466% −14.528% −13.573%]
+                        Performance has regressed.
+Benchmarking f32-dot-fast/avx2_fma/4096
+Benchmarking f32-dot-fast/avx2_fma/4096: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/avx2_fma/4096: Collecting 10 samples in estimated 500.00 ms (4.0M iterations)
+Benchmarking f32-dot-fast/avx2_fma/4096: Analyzing
+f32-dot-fast/avx2_fma/4096
+                        time:   [126.23 ns 126.55 ns 126.91 ns]
+                        thrpt:  [32.276 Gelem/s 32.366 Gelem/s 32.448 Gelem/s]
+                 change:
+                        time:   [+16.999% +17.682% +18.550%] (p = 0.00 < 0.05)
+                        thrpt:  [−15.647% −15.026% −14.529%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high severe
+Benchmarking f32-dot-fast/avx2/4096
+Benchmarking f32-dot-fast/avx2/4096: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/avx2/4096: Collecting 10 samples in estimated 500.00 ms (2.2M iterations)
+Benchmarking f32-dot-fast/avx2/4096: Analyzing
+f32-dot-fast/avx2/4096  time:   [227.32 ns 228.82 ns 230.94 ns]
+                        thrpt:  [17.736 Gelem/s 17.900 Gelem/s 18.018 Gelem/s]
+                 change:
+                        time:   [+9.9383% +13.948% +17.609%] (p = 0.00 < 0.05)
+                        thrpt:  [−14.972% −12.241% −9.0399%]
+                        Performance has regressed.
+Found 3 outliers among 10 measurements (30.00%)
+  1 (10.00%) low severe
+  1 (10.00%) high mild
+  1 (10.00%) high severe
+Benchmarking f32-dot-fast/avx/4096
+Benchmarking f32-dot-fast/avx/4096: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/avx/4096: Collecting 10 samples in estimated 500.00 ms (2.2M iterations)
+Benchmarking f32-dot-fast/avx/4096: Analyzing
+f32-dot-fast/avx/4096   time:   [225.46 ns 227.17 ns 228.80 ns]
+                        thrpt:  [17.902 Gelem/s 18.031 Gelem/s 18.167 Gelem/s]
+                 change:
+                        time:   [+12.979% +13.751% +14.502%] (p = 0.00 < 0.05)
+                        thrpt:  [−12.665% −12.089% −11.488%]
+                        Performance has regressed.
+Benchmarking f32-dot-fast/sse41/4096
+Benchmarking f32-dot-fast/sse41/4096: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/sse41/4096: Collecting 10 samples in estimated 500.01 ms (2.1M iterations)
+Benchmarking f32-dot-fast/sse41/4096: Analyzing
+f32-dot-fast/sse41/4096 time:   [236.23 ns 237.15 ns 238.48 ns]
+                        thrpt:  [17.175 Gelem/s 17.272 Gelem/s 17.339 Gelem/s]
+                 change:
+                        time:   [+14.798% +15.458% +16.294%] (p = 0.00 < 0.05)
+                        thrpt:  [−14.011% −13.388% −12.890%]
+                        Performance has regressed.
+Found 2 outliers among 10 measurements (20.00%)
+  2 (20.00%) high mild
+Benchmarking f32-dot-fast/wrapper/4096
+Benchmarking f32-dot-fast/wrapper/4096: Warming up for 200.00 ms
+Benchmarking f32-dot-fast/wrapper/4096: Collecting 10 samples in estimated 500.00 ms (4.0M iterations)
+Benchmarking f32-dot-fast/wrapper/4096: Analyzing
+f32-dot-fast/wrapper/4096
+                        time:   [125.67 ns 126.44 ns 126.98 ns]
+                        thrpt:  [32.258 Gelem/s 32.396 Gelem/s 32.592 Gelem/s]
+                 change:
+                        time:   [+16.578% +17.646% +18.586%] (p = 0.00 < 0.05)
+                        thrpt:  [−15.673% −14.999% −14.221%]
+                        Performance has regressed.
+
+Benchmarking f32-matvec/portable/32x32/0
+Benchmarking f32-matvec/portable/32x32/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/portable/32x32/0: Collecting 10 samples in estimated 500.01 ms (1.8M iterations)
+Benchmarking f32-matvec/portable/32x32/0: Analyzing
+f32-matvec/portable/32x32/0
+                        time:   [213.20 ns 216.21 ns 217.91 ns]
+                        thrpt:  [4.6992 Gelem/s 4.7361 Gelem/s 4.8029 Gelem/s]
+                 change:
+                        time:   [+15.540% +17.416% +19.284%] (p = 0.00 < 0.05)
+                        thrpt:  [−16.167% −14.833% −13.450%]
+                        Performance has regressed.
+Benchmarking f32-matvec/matvec_avx2_fma/32x32/0
+Benchmarking f32-matvec/matvec_avx2_fma/32x32/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/matvec_avx2_fma/32x32/0: Collecting 10 samples in estimated 500.01 ms (3.4M iterations)
+Benchmarking f32-matvec/matvec_avx2_fma/32x32/0: Analyzing
+f32-matvec/matvec_avx2_fma/32x32/0
+                        time:   [80.985 ns 82.511 ns 83.278 ns]
+                        thrpt:  [12.296 Gelem/s 12.410 Gelem/s 12.644 Gelem/s]
+                 change:
+                        time:   [+9.5988% +12.983% +16.542%] (p = 0.00 < 0.05)
+                        thrpt:  [−14.194% −11.491% −8.7581%]
+                        Performance has regressed.
+Benchmarking f32-matvec/matvec_avx2/32x32/0
+Benchmarking f32-matvec/matvec_avx2/32x32/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/matvec_avx2/32x32/0: Collecting 10 samples in estimated 500.01 ms (3.3M iterations)
+Benchmarking f32-matvec/matvec_avx2/32x32/0: Analyzing
+f32-matvec/matvec_avx2/32x32/0
+                        time:   [84.465 ns 85.938 ns 86.657 ns]
+                        thrpt:  [11.817 Gelem/s 11.916 Gelem/s 12.123 Gelem/s]
+                 change:
+                        time:   [+9.2991% +12.642% +15.996%] (p = 0.00 < 0.05)
+                        thrpt:  [−13.790% −11.223% −8.5079%]
+                        Performance has regressed.
+Benchmarking f32-matvec/matvec_avx/32x32/0
+Benchmarking f32-matvec/matvec_avx/32x32/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/matvec_avx/32x32/0: Collecting 10 samples in estimated 500.01 ms (3.3M iterations)
+Benchmarking f32-matvec/matvec_avx/32x32/0: Analyzing
+f32-matvec/matvec_avx/32x32/0
+                        time:   [83.319 ns 85.039 ns 85.932 ns]
+                        thrpt:  [11.916 Gelem/s 12.042 Gelem/s 12.290 Gelem/s]
+                 change:
+                        time:   [+7.2642% +10.790% +14.555%] (p = 0.00 < 0.05)
+                        thrpt:  [−12.705% −9.7394% −6.7723%]
+                        Performance has regressed.
+Benchmarking f32-matvec/matvec_sse41/32x32/0
+Benchmarking f32-matvec/matvec_sse41/32x32/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/matvec_sse41/32x32/0: Collecting 10 samples in estimated 500.01 ms (3.1M iterations)
+Benchmarking f32-matvec/matvec_sse41/32x32/0: Analyzing
+f32-matvec/matvec_sse41/32x32/0
+                        time:   [93.716 ns 95.047 ns 95.862 ns]
+                        thrpt:  [10.682 Gelem/s 10.774 Gelem/s 10.927 Gelem/s]
+                 change:
+                        time:   [+12.269% +15.070% +17.958%] (p = 0.00 < 0.05)
+                        thrpt:  [−15.224% −13.096% −10.928%]
+                        Performance has regressed.
+Benchmarking f32-matvec/t/portable/32x32/0
+Benchmarking f32-matvec/t/portable/32x32/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/t/portable/32x32/0: Collecting 10 samples in estimated 500.00 ms (3.3M iterations)
+Benchmarking f32-matvec/t/portable/32x32/0: Analyzing
+f32-matvec/t/portable/32x32/0
+                        time:   [84.798 ns 86.552 ns 87.322 ns]
+                        thrpt:  [11.727 Gelem/s 11.831 Gelem/s 12.076 Gelem/s]
+                 change:
+                        time:   [+12.253% +16.794% +21.330%] (p = 0.00 < 0.05)
+                        thrpt:  [−17.580% −14.379% −10.915%]
+                        Performance has regressed.
+Benchmarking f32-matvec/t/matvec_t_avx2_fma/32x32/0
+Benchmarking f32-matvec/t/matvec_t_avx2_fma/32x32/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/t/matvec_t_avx2_fma/32x32/0: Collecting 10 samples in estimated 500.00 ms (4.6M iterations)
+Benchmarking f32-matvec/t/matvec_t_avx2_fma/32x32/0: Analyzing
+f32-matvec/t/matvec_t_avx2_fma/32x32/0
+                        time:   [49.331 ns 52.257 ns 54.358 ns]
+                        thrpt:  [18.838 Gelem/s 19.596 Gelem/s 20.758 Gelem/s]
+                 change:
+                        time:   [+5.4418% +12.005% +19.104%] (p = 0.00 < 0.05)
+                        thrpt:  [−16.040% −10.718% −5.1609%]
+                        Performance has regressed.
+Benchmarking f32-matvec/t/matvec_t_avx2/32x32/0
+Benchmarking f32-matvec/t/matvec_t_avx2/32x32/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/t/matvec_t_avx2/32x32/0: Collecting 10 samples in estimated 500.00 ms (3.9M iterations)
+Benchmarking f32-matvec/t/matvec_t_avx2/32x32/0: Analyzing
+f32-matvec/t/matvec_t_avx2/32x32/0
+                        time:   [47.571 ns 48.401 ns 48.905 ns]
+                        thrpt:  [20.939 Gelem/s 21.157 Gelem/s 21.526 Gelem/s]
+                 change:
+                        time:   [+10.754% +18.078% +25.727%] (p = 0.00 < 0.05)
+                        thrpt:  [−20.463% −15.310% −9.7094%]
+                        Performance has regressed.
+Benchmarking f32-matvec/t/matvec_t_avx/32x32/0
+Benchmarking f32-matvec/t/matvec_t_avx/32x32/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/t/matvec_t_avx/32x32/0: Collecting 10 samples in estimated 500.00 ms (4.6M iterations)
+Benchmarking f32-matvec/t/matvec_t_avx/32x32/0: Analyzing
+f32-matvec/t/matvec_t_avx/32x32/0
+                        time:   [45.845 ns 47.116 ns 47.846 ns]
+                        thrpt:  [21.402 Gelem/s 21.733 Gelem/s 22.336 Gelem/s]
+                 change:
+                        time:   [+6.9712% +14.327% +21.667%] (p = 0.00 < 0.05)
+                        thrpt:  [−17.809% −12.531% −6.5169%]
+                        Performance has regressed.
+Benchmarking f32-matvec/t/matvec_t_sse41/32x32/0
+Benchmarking f32-matvec/t/matvec_t_sse41/32x32/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/t/matvec_t_sse41/32x32/0: Collecting 10 samples in estimated 500.00 ms (4.1M iterations)
+Benchmarking f32-matvec/t/matvec_t_sse41/32x32/0: Analyzing
+f32-matvec/t/matvec_t_sse41/32x32/0
+                        time:   [56.954 ns 58.298 ns 58.999 ns]
+                        thrpt:  [17.356 Gelem/s 17.565 Gelem/s 17.979 Gelem/s]
+                 change:
+                        time:   [+15.078% +21.501% +27.919%] (p = 0.00 < 0.05)
+                        thrpt:  [−21.826% −17.696% −13.102%]
+                        Performance has regressed.
+Benchmarking f32-matvec/portable/64x64/0
+Benchmarking f32-matvec/portable/64x64/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/portable/64x64/0: Collecting 10 samples in estimated 500.00 ms (522k iterations)
+Benchmarking f32-matvec/portable/64x64/0: Analyzing
+f32-matvec/portable/64x64/0
+                        time:   [884.19 ns 887.58 ns 891.78 ns]
+                        thrpt:  [4.5930 Gelem/s 4.6148 Gelem/s 4.6325 Gelem/s]
+                 change:
+                        time:   [+10.495% +10.983% +11.458%] (p = 0.00 < 0.05)
+                        thrpt:  [−10.280% −9.8957% −9.4986%]
+                        Performance has regressed.
+Benchmarking f32-matvec/matvec_avx2_fma/64x64/0
+Benchmarking f32-matvec/matvec_avx2_fma/64x64/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/matvec_avx2_fma/64x64/0: Collecting 10 samples in estimated 500.00 ms (1.8M iterations)
+Benchmarking f32-matvec/matvec_avx2_fma/64x64/0: Analyzing
+f32-matvec/matvec_avx2_fma/64x64/0
+                        time:   [183.34 ns 184.53 ns 185.94 ns]
+                        thrpt:  [22.028 Gelem/s 22.197 Gelem/s 22.341 Gelem/s]
+                 change:
+                        time:   [+9.8573% +11.567% +13.366%] (p = 0.00 < 0.05)
+                        thrpt:  [−11.790% −10.368% −8.9728%]
+                        Performance has regressed.
+Benchmarking f32-matvec/matvec_avx2/64x64/0
+Benchmarking f32-matvec/matvec_avx2/64x64/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/matvec_avx2/64x64/0: Collecting 10 samples in estimated 500.01 ms (1.7M iterations)
+Benchmarking f32-matvec/matvec_avx2/64x64/0: Analyzing
+f32-matvec/matvec_avx2/64x64/0
+                        time:   [194.34 ns 195.74 ns 196.46 ns]
+                        thrpt:  [20.849 Gelem/s 20.926 Gelem/s 21.076 Gelem/s]
+                 change:
+                        time:   [+7.3867% +8.8926% +10.296%] (p = 0.00 < 0.05)
+                        thrpt:  [−9.3347% −8.1664% −6.8786%]
+                        Performance has regressed.
+Benchmarking f32-matvec/matvec_avx/64x64/0
+Benchmarking f32-matvec/matvec_avx/64x64/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/matvec_avx/64x64/0: Collecting 10 samples in estimated 500.00 ms (1.8M iterations)
+Benchmarking f32-matvec/matvec_avx/64x64/0: Analyzing
+f32-matvec/matvec_avx/64x64/0
+                        time:   [198.26 ns 199.86 ns 200.82 ns]
+                        thrpt:  [20.397 Gelem/s 20.494 Gelem/s 20.660 Gelem/s]
+                 change:
+                        time:   [+9.5552% +11.400% +13.057%] (p = 0.00 < 0.05)
+                        thrpt:  [−11.549% −10.233% −8.7219%]
+                        Performance has regressed.
+Found 2 outliers among 10 measurements (20.00%)
+  2 (20.00%) low mild
+Benchmarking f32-matvec/matvec_sse41/64x64/0
+Benchmarking f32-matvec/matvec_sse41/64x64/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/matvec_sse41/64x64/0: Collecting 10 samples in estimated 500.01 ms (1.4M iterations)
+Benchmarking f32-matvec/matvec_sse41/64x64/0: Analyzing
+f32-matvec/matvec_sse41/64x64/0
+                        time:   [252.05 ns 255.01 ns 256.32 ns]
+                        thrpt:  [15.980 Gelem/s 16.062 Gelem/s 16.251 Gelem/s]
+                 change:
+                        time:   [+12.577% +14.106% +15.663%] (p = 0.00 < 0.05)
+                        thrpt:  [−13.542% −12.362% −11.172%]
+                        Performance has regressed.
+Benchmarking f32-matvec/t/portable/64x64/0
+Benchmarking f32-matvec/t/portable/64x64/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/t/portable/64x64/0: Collecting 10 samples in estimated 500.02 ms (1.4M iterations)
+Benchmarking f32-matvec/t/portable/64x64/0: Analyzing
+f32-matvec/t/portable/64x64/0
+                        time:   [249.58 ns 252.83 ns 254.62 ns]
+                        thrpt:  [16.087 Gelem/s 16.200 Gelem/s 16.412 Gelem/s]
+                 change:
+                        time:   [+14.090% +15.741% +17.274%] (p = 0.00 < 0.05)
+                        thrpt:  [−14.730% −13.601% −12.350%]
+                        Performance has regressed.
+Benchmarking f32-matvec/t/matvec_t_avx2_fma/64x64/0
+Benchmarking f32-matvec/t/matvec_t_avx2_fma/64x64/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/t/matvec_t_avx2_fma/64x64/0: Collecting 10 samples in estimated 500.01 ms (2.3M iterations)
+Benchmarking f32-matvec/t/matvec_t_avx2_fma/64x64/0: Analyzing
+f32-matvec/t/matvec_t_avx2_fma/64x64/0
+                        time:   [124.34 ns 126.04 ns 127.32 ns]
+                        thrpt:  [32.171 Gelem/s 32.499 Gelem/s 32.942 Gelem/s]
+                 change:
+                        time:   [−0.4628% +1.9298% +4.1217%] (p = 0.14 > 0.05)
+                        thrpt:  [−3.9585% −1.8932% +0.4649%]
+                        No change in performance detected.
+Found 2 outliers among 10 measurements (20.00%)
+  2 (20.00%) low severe
+Benchmarking f32-matvec/t/matvec_t_avx2/64x64/0
+Benchmarking f32-matvec/t/matvec_t_avx2/64x64/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/t/matvec_t_avx2/64x64/0: Collecting 10 samples in estimated 500.01 ms (2.3M iterations)
+Benchmarking f32-matvec/t/matvec_t_avx2/64x64/0: Analyzing
+f32-matvec/t/matvec_t_avx2/64x64/0
+                        time:   [119.34 ns 120.35 ns 121.24 ns]
+                        thrpt:  [33.785 Gelem/s 34.034 Gelem/s 34.322 Gelem/s]
+                 change:
+                        time:   [+1.3490% +2.9816% +4.6296%] (p = 0.00 < 0.05)
+                        thrpt:  [−4.4247% −2.8952% −1.3310%]
+                        Performance has regressed.
+Benchmarking f32-matvec/t/matvec_t_avx/64x64/0
+Benchmarking f32-matvec/t/matvec_t_avx/64x64/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/t/matvec_t_avx/64x64/0: Collecting 10 samples in estimated 500.01 ms (2.4M iterations)
+Benchmarking f32-matvec/t/matvec_t_avx/64x64/0: Analyzing
+f32-matvec/t/matvec_t_avx/64x64/0
+                        time:   [119.40 ns 120.90 ns 121.83 ns]
+                        thrpt:  [33.621 Gelem/s 33.879 Gelem/s 34.304 Gelem/s]
+                 change:
+                        time:   [−0.8853% +1.5540% +3.8599%] (p = 0.25 > 0.05)
+                        thrpt:  [−3.7165% −1.5302% +0.8932%]
+                        No change in performance detected.
+Found 3 outliers among 10 measurements (30.00%)
+  2 (20.00%) low mild
+  1 (10.00%) high mild
+Benchmarking f32-matvec/t/matvec_t_sse41/64x64/0
+Benchmarking f32-matvec/t/matvec_t_sse41/64x64/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/t/matvec_t_sse41/64x64/0: Collecting 10 samples in estimated 500.01 ms (2.0M iterations)
+Benchmarking f32-matvec/t/matvec_t_sse41/64x64/0: Analyzing
+f32-matvec/t/matvec_t_sse41/64x64/0
+                        time:   [161.85 ns 164.54 ns 166.48 ns]
+                        thrpt:  [24.603 Gelem/s 24.893 Gelem/s 25.307 Gelem/s]
+                 change:
+                        time:   [+10.269% +12.732% +15.201%] (p = 0.00 < 0.05)
+                        thrpt:  [−13.195% −11.294% −9.3124%]
+                        Performance has regressed.
+Benchmarking f32-matvec/portable/64x384/0
+Benchmarking f32-matvec/portable/64x384/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/portable/64x384/0: Collecting 10 samples in estimated 500.17 ms (54k iterations)
+Benchmarking f32-matvec/portable/64x384/0: Analyzing
+f32-matvec/portable/64x384/0
+                        time:   [8.6856 µs 8.7965 µs 8.9843 µs]
+                        thrpt:  [2.7354 Gelem/s 2.7939 Gelem/s 2.8295 Gelem/s]
+                 change:
+                        time:   [+9.9653% +12.058% +13.908%] (p = 0.00 < 0.05)
+                        thrpt:  [−12.210% −10.761% −9.0622%]
+                        Performance has regressed.
+Benchmarking f32-matvec/matvec_avx2_fma/64x384/0
+Benchmarking f32-matvec/matvec_avx2_fma/64x384/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/matvec_avx2_fma/64x384/0: Collecting 10 samples in estimated 500.04 ms (366k iterations)
+Benchmarking f32-matvec/matvec_avx2_fma/64x384/0: Analyzing
+f32-matvec/matvec_avx2_fma/64x384/0
+                        time:   [1.3861 µs 1.3967 µs 1.4041 µs]
+                        thrpt:  [17.502 Gelem/s 17.596 Gelem/s 17.730 Gelem/s]
+                 change:
+                        time:   [+12.346% +13.336% +14.267%] (p = 0.00 < 0.05)
+                        thrpt:  [−12.486% −11.767% −10.990%]
+                        Performance has regressed.
+Benchmarking f32-matvec/matvec_avx2/64x384/0
+Benchmarking f32-matvec/matvec_avx2/64x384/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/matvec_avx2/64x384/0: Collecting 10 samples in estimated 500.05 ms (340k iterations)
+Benchmarking f32-matvec/matvec_avx2/64x384/0: Analyzing
+f32-matvec/matvec_avx2/64x384/0
+                        time:   [1.4123 µs 1.4194 µs 1.4315 µs]
+                        thrpt:  [17.169 Gelem/s 17.314 Gelem/s 17.402 Gelem/s]
+                 change:
+                        time:   [+12.678% +13.833% +14.922%] (p = 0.00 < 0.05)
+                        thrpt:  [−12.984% −12.152% −11.252%]
+                        Performance has regressed.
+Benchmarking f32-matvec/matvec_avx/64x384/0
+Benchmarking f32-matvec/matvec_avx/64x384/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/matvec_avx/64x384/0: Collecting 10 samples in estimated 500.07 ms (347k iterations)
+Benchmarking f32-matvec/matvec_avx/64x384/0: Analyzing
+f32-matvec/matvec_avx/64x384/0
+                        time:   [1.3812 µs 1.3888 µs 1.4034 µs]
+                        thrpt:  [17.512 Gelem/s 17.696 Gelem/s 17.794 Gelem/s]
+                 change:
+                        time:   [+11.114% +12.075% +13.044%] (p = 0.00 < 0.05)
+                        thrpt:  [−11.539% −10.774% −10.002%]
+                        Performance has regressed.
+Benchmarking f32-matvec/matvec_sse41/64x384/0
+Benchmarking f32-matvec/matvec_sse41/64x384/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/matvec_sse41/64x384/0: Collecting 10 samples in estimated 500.04 ms (322k iterations)
+Benchmarking f32-matvec/matvec_sse41/64x384/0: Analyzing
+f32-matvec/matvec_sse41/64x384/0
+                        time:   [1.5588 µs 1.5739 µs 1.5908 µs]
+                        thrpt:  [15.449 Gelem/s 15.614 Gelem/s 15.766 Gelem/s]
+                 change:
+                        time:   [+19.440% +20.457% +21.502%] (p = 0.00 < 0.05)
+                        thrpt:  [−17.697% −16.983% −16.276%]
+                        Performance has regressed.
+Found 2 outliers among 10 measurements (20.00%)
+  1 (10.00%) low mild
+  1 (10.00%) high mild
+Benchmarking f32-matvec/t/portable/64x384/0
+Benchmarking f32-matvec/t/portable/64x384/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/t/portable/64x384/0: Collecting 10 samples in estimated 500.02 ms (252k iterations)
+Benchmarking f32-matvec/t/portable/64x384/0: Analyzing
+f32-matvec/t/portable/64x384/0
+                        time:   [1.4769 µs 1.4856 µs 1.4939 µs]
+                        thrpt:  [16.451 Gelem/s 16.543 Gelem/s 16.641 Gelem/s]
+                 change:
+                        time:   [+10.313% +11.335% +12.296%] (p = 0.00 < 0.05)
+                        thrpt:  [−10.949% −10.181% −9.3486%]
+                        Performance has regressed.
+Found 2 outliers among 10 measurements (20.00%)
+  1 (10.00%) low mild
+  1 (10.00%) high mild
+Benchmarking f32-matvec/t/matvec_t_avx2_fma/64x384/0
+Benchmarking f32-matvec/t/matvec_t_avx2_fma/64x384/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/t/matvec_t_avx2_fma/64x384/0: Collecting 10 samples in estimated 500.08 ms (329k iterations)
+Benchmarking f32-matvec/t/matvec_t_avx2_fma/64x384/0: Analyzing
+f32-matvec/t/matvec_t_avx2_fma/64x384/0
+                        time:   [996.99 ns 1.0154 µs 1.0280 µs]
+                        thrpt:  [23.908 Gelem/s 24.204 Gelem/s 24.650 Gelem/s]
+                 change:
+                        time:   [+5.3720% +6.8243% +8.2870%] (p = 0.00 < 0.05)
+                        thrpt:  [−7.6528% −6.3883% −5.0982%]
+                        Performance has regressed.
+Benchmarking f32-matvec/t/matvec_t_avx2/64x384/0
+Benchmarking f32-matvec/t/matvec_t_avx2/64x384/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/t/matvec_t_avx2/64x384/0: Collecting 10 samples in estimated 500.07 ms (328k iterations)
+Benchmarking f32-matvec/t/matvec_t_avx2/64x384/0: Analyzing
+f32-matvec/t/matvec_t_avx2/64x384/0
+                        time:   [1.0401 µs 1.0545 µs 1.0615 µs]
+                        thrpt:  [23.153 Gelem/s 23.306 Gelem/s 23.628 Gelem/s]
+                 change:
+                        time:   [+7.5101% +9.1289% +10.851%] (p = 0.00 < 0.05)
+                        thrpt:  [−9.7892% −8.3653% −6.9855%]
+                        Performance has regressed.
+Benchmarking f32-matvec/t/matvec_t_avx/64x384/0
+Benchmarking f32-matvec/t/matvec_t_avx/64x384/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/t/matvec_t_avx/64x384/0: Collecting 10 samples in estimated 500.08 ms (317k iterations)
+Benchmarking f32-matvec/t/matvec_t_avx/64x384/0: Analyzing
+f32-matvec/t/matvec_t_avx/64x384/0
+                        time:   [1.0482 µs 1.0580 µs 1.0633 µs]
+                        thrpt:  [23.112 Gelem/s 23.230 Gelem/s 23.446 Gelem/s]
+                 change:
+                        time:   [+8.4680% +10.065% +11.617%] (p = 0.00 < 0.05)
+                        thrpt:  [−10.408% −9.1442% −7.8069%]
+                        Performance has regressed.
+Benchmarking f32-matvec/t/matvec_t_sse41/64x384/0
+Benchmarking f32-matvec/t/matvec_t_sse41/64x384/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/t/matvec_t_sse41/64x384/0: Collecting 10 samples in estimated 500.06 ms (313k iterations)
+Benchmarking f32-matvec/t/matvec_t_sse41/64x384/0: Analyzing
+f32-matvec/t/matvec_t_sse41/64x384/0
+                        time:   [1.1144 µs 1.1342 µs 1.1538 µs]
+                        thrpt:  [21.300 Gelem/s 21.669 Gelem/s 22.053 Gelem/s]
+                 change:
+                        time:   [+12.980% +15.490% +17.854%] (p = 0.00 < 0.05)
+                        thrpt:  [−15.150% −13.412% −11.489%]
+                        Performance has regressed.
+Benchmarking f32-matvec/portable/8x512/0
+Benchmarking f32-matvec/portable/8x512/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/portable/8x512/0: Collecting 10 samples in estimated 500.02 ms (300k iterations)
+Benchmarking f32-matvec/portable/8x512/0: Analyzing
+f32-matvec/portable/8x512/0
+                        time:   [1.6038 µs 1.6167 µs 1.6345 µs]
+                        thrpt:  [2.5060 Gelem/s 2.5336 Gelem/s 2.5539 Gelem/s]
+                 change:
+                        time:   [+13.156% +14.700% +16.293%] (p = 0.00 < 0.05)
+                        thrpt:  [−14.010% −12.816% −11.626%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high mild
+Benchmarking f32-matvec/matvec_avx2_fma/8x512/0
+Benchmarking f32-matvec/matvec_avx2_fma/8x512/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/matvec_avx2_fma/8x512/0: Collecting 10 samples in estimated 500.01 ms (3.1M iterations)
+Benchmarking f32-matvec/matvec_avx2_fma/8x512/0: Analyzing
+f32-matvec/matvec_avx2_fma/8x512/0
+                        time:   [129.74 ns 132.44 ns 135.07 ns]
+                        thrpt:  [30.325 Gelem/s 30.927 Gelem/s 31.571 Gelem/s]
+                 change:
+                        time:   [−2.5709% −1.2998% +0.3131%] (p = 0.10 > 0.05)
+                        thrpt:  [−0.3122% +1.3170% +2.6388%]
+                        No change in performance detected.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high mild
+Benchmarking f32-matvec/matvec_avx2/8x512/0
+Benchmarking f32-matvec/matvec_avx2/8x512/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/matvec_avx2/8x512/0: Collecting 10 samples in estimated 500.01 ms (2.5M iterations)
+Benchmarking f32-matvec/matvec_avx2/8x512/0: Analyzing
+f32-matvec/matvec_avx2/8x512/0
+                        time:   [164.64 ns 166.63 ns 169.39 ns]
+                        thrpt:  [24.181 Gelem/s 24.581 Gelem/s 24.879 Gelem/s]
+                 change:
+                        time:   [+9.3684% +10.748% +11.964%] (p = 0.00 < 0.05)
+                        thrpt:  [−10.686% −9.7051% −8.5659%]
+                        Performance has regressed.
+Benchmarking f32-matvec/matvec_avx/8x512/0
+Benchmarking f32-matvec/matvec_avx/8x512/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/matvec_avx/8x512/0: Collecting 10 samples in estimated 500.01 ms (2.6M iterations)
+Benchmarking f32-matvec/matvec_avx/8x512/0: Analyzing
+f32-matvec/matvec_avx/8x512/0
+                        time:   [161.19 ns 164.82 ns 166.80 ns]
+                        thrpt:  [24.557 Gelem/s 24.851 Gelem/s 25.412 Gelem/s]
+                 change:
+                        time:   [+3.6157% +5.4645% +7.1860%] (p = 0.00 < 0.05)
+                        thrpt:  [−6.7042% −5.1813% −3.4895%]
+                        Performance has regressed.
+Benchmarking f32-matvec/matvec_sse41/8x512/0
+Benchmarking f32-matvec/matvec_sse41/8x512/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/matvec_sse41/8x512/0: Collecting 10 samples in estimated 500.01 ms (2.0M iterations)
+Benchmarking f32-matvec/matvec_sse41/8x512/0: Analyzing
+f32-matvec/matvec_sse41/8x512/0
+                        time:   [213.92 ns 215.55 ns 216.99 ns]
+                        thrpt:  [18.877 Gelem/s 19.003 Gelem/s 19.148 Gelem/s]
+                 change:
+                        time:   [+10.585% +11.515% +12.425%] (p = 0.00 < 0.05)
+                        thrpt:  [−11.052% −10.326% −9.5718%]
+                        Performance has regressed.
+Benchmarking f32-matvec/t/portable/8x512/0
+Benchmarking f32-matvec/t/portable/8x512/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/t/portable/8x512/0: Collecting 10 samples in estimated 500.05 ms (493k iterations)
+Benchmarking f32-matvec/t/portable/8x512/0: Analyzing
+f32-matvec/t/portable/8x512/0
+                        time:   [321.34 ns 345.62 ns 357.28 ns]
+                        thrpt:  [11.464 Gelem/s 11.851 Gelem/s 12.747 Gelem/s]
+                 change:
+                        time:   [+7.4492% +18.825% +31.730%] (p = 0.01 < 0.05)
+                        thrpt:  [−24.087% −15.843% −6.9328%]
+                        Performance has regressed.
+Benchmarking f32-matvec/t/matvec_t_avx2_fma/8x512/0
+Benchmarking f32-matvec/t/matvec_t_avx2_fma/8x512/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/t/matvec_t_avx2_fma/8x512/0: Collecting 10 samples in estimated 500.02 ms (557k iterations)
+Benchmarking f32-matvec/t/matvec_t_avx2_fma/8x512/0: Analyzing
+f32-matvec/t/matvec_t_avx2_fma/8x512/0
+                        time:   [290.78 ns 362.51 ns 431.10 ns]
+                        thrpt:  [9.5013 Gelem/s 11.299 Gelem/s 14.086 Gelem/s]
+                 change:
+                        time:   [+54.575% +107.99% +169.71%] (p = 0.00 < 0.05)
+                        thrpt:  [−62.924% −51.920% −35.307%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high mild
+Benchmarking f32-matvec/t/matvec_t_avx2/8x512/0
+Benchmarking f32-matvec/t/matvec_t_avx2/8x512/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/t/matvec_t_avx2/8x512/0: Collecting 10 samples in estimated 500.05 ms (442k iterations)
+Benchmarking f32-matvec/t/matvec_t_avx2/8x512/0: Analyzing
+f32-matvec/t/matvec_t_avx2/8x512/0
+                        time:   [340.63 ns 354.58 ns 362.07 ns]
+                        thrpt:  [11.313 Gelem/s 11.552 Gelem/s 12.025 Gelem/s]
+                 change:
+                        time:   [+76.757% +115.42% +154.78%] (p = 0.00 < 0.05)
+                        thrpt:  [−60.751% −53.579% −43.425%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) low mild
+Benchmarking f32-matvec/t/matvec_t_avx/8x512/0
+Benchmarking f32-matvec/t/matvec_t_avx/8x512/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/t/matvec_t_avx/8x512/0: Collecting 10 samples in estimated 500.01 ms (377k iterations)
+Benchmarking f32-matvec/t/matvec_t_avx/8x512/0: Analyzing
+f32-matvec/t/matvec_t_avx/8x512/0
+                        time:   [274.41 ns 282.28 ns 288.12 ns]
+                        thrpt:  [14.216 Gelem/s 14.510 Gelem/s 14.927 Gelem/s]
+                 change:
+                        time:   [+51.657% +73.854% +100.68%] (p = 0.00 < 0.05)
+                        thrpt:  [−50.170% −42.480% −34.062%]
+                        Performance has regressed.
+Benchmarking f32-matvec/t/matvec_t_sse41/8x512/0
+Benchmarking f32-matvec/t/matvec_t_sse41/8x512/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/t/matvec_t_sse41/8x512/0: Collecting 10 samples in estimated 500.04 ms (367k iterations)
+Benchmarking f32-matvec/t/matvec_t_sse41/8x512/0: Analyzing
+f32-matvec/t/matvec_t_sse41/8x512/0
+                        time:   [308.29 ns 364.85 ns 422.48 ns]
+                        thrpt:  [9.6952 Gelem/s 11.226 Gelem/s 13.286 Gelem/s]
+                 change:
+                        time:   [+50.426% +77.990% +111.24%] (p = 0.00 < 0.05)
+                        thrpt:  [−52.660% −43.817% −33.522%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high mild
+Benchmarking f32-matvec/portable/1x512/0
+Benchmarking f32-matvec/portable/1x512/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/portable/1x512/0: Collecting 10 samples in estimated 500.01 ms (1.7M iterations)
+Benchmarking f32-matvec/portable/1x512/0: Analyzing
+f32-matvec/portable/1x512/0
+                        time:   [258.43 ns 262.27 ns 267.58 ns]
+                        thrpt:  [1.9134 Gelem/s 1.9522 Gelem/s 1.9812 Gelem/s]
+                 change:
+                        time:   [+41.856% +43.953% +46.159%] (p = 0.00 < 0.05)
+                        thrpt:  [−31.581% −30.533% −29.506%]
+                        Performance has regressed.
+Benchmarking f32-matvec/matvec_avx2_fma/1x512/0
+Benchmarking f32-matvec/matvec_avx2_fma/1x512/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/matvec_avx2_fma/1x512/0: Collecting 10 samples in estimated 500.00 ms (6.0M iterations)
+Benchmarking f32-matvec/matvec_avx2_fma/1x512/0: Analyzing
+f32-matvec/matvec_avx2_fma/1x512/0
+                        time:   [39.823 ns 40.866 ns 41.880 ns]
+                        thrpt:  [12.225 Gelem/s 12.529 Gelem/s 12.857 Gelem/s]
+                 change:
+                        time:   [+82.952% +87.799% +92.996%] (p = 0.00 < 0.05)
+                        thrpt:  [−48.186% −46.752% −45.341%]
+                        Performance has regressed.
+Found 2 outliers among 10 measurements (20.00%)
+  1 (10.00%) low mild
+  1 (10.00%) high mild
+Benchmarking f32-matvec/matvec_avx2/1x512/0
+Benchmarking f32-matvec/matvec_avx2/1x512/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/matvec_avx2/1x512/0: Collecting 10 samples in estimated 500.00 ms (5.4M iterations)
+Benchmarking f32-matvec/matvec_avx2/1x512/0: Analyzing
+f32-matvec/matvec_avx2/1x512/0
+                        time:   [47.473 ns 54.236 ns 63.934 ns]
+                        thrpt:  [8.0082 Gelem/s 9.4402 Gelem/s 10.785 Gelem/s]
+                 change:
+                        time:   [+94.792% +111.47% +136.35%] (p = 0.00 < 0.05)
+                        thrpt:  [−57.691% −52.712% −48.663%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high severe
+Benchmarking f32-matvec/matvec_avx/1x512/0
+Benchmarking f32-matvec/matvec_avx/1x512/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/matvec_avx/1x512/0: Collecting 10 samples in estimated 500.00 ms (5.4M iterations)
+Benchmarking f32-matvec/matvec_avx/1x512/0: Analyzing
+f32-matvec/matvec_avx/1x512/0
+                        time:   [44.987 ns 51.615 ns 59.660 ns]
+                        thrpt:  [8.5819 Gelem/s 9.9196 Gelem/s 11.381 Gelem/s]
+                 change:
+                        time:   [+88.260% +101.93% +123.46%] (p = 0.00 < 0.05)
+                        thrpt:  [−55.248% −50.478% −46.882%]
+                        Performance has regressed.
+Found 2 outliers among 10 measurements (20.00%)
+  2 (20.00%) high severe
+Benchmarking f32-matvec/matvec_sse41/1x512/0
+Benchmarking f32-matvec/matvec_sse41/1x512/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/matvec_sse41/1x512/0: Collecting 10 samples in estimated 500.00 ms (5.1M iterations)
+Benchmarking f32-matvec/matvec_sse41/1x512/0: Analyzing
+f32-matvec/matvec_sse41/1x512/0
+                        time:   [46.036 ns 49.740 ns 54.872 ns]
+                        thrpt:  [9.3307 Gelem/s 10.293 Gelem/s 11.122 Gelem/s]
+                 change:
+                        time:   [+66.371% +73.201% +83.637%] (p = 0.00 < 0.05)
+                        thrpt:  [−45.545% −42.263% −39.893%]
+                        Performance has regressed.
+Found 2 outliers among 10 measurements (20.00%)
+  2 (20.00%) high severe
+Benchmarking f32-matvec/t/portable/1x512/0
+Benchmarking f32-matvec/t/portable/1x512/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/t/portable/1x512/0: Collecting 10 samples in estimated 500.05 ms (464k iterations)
+Benchmarking f32-matvec/t/portable/1x512/0: Analyzing
+f32-matvec/t/portable/1x512/0
+                        time:   [222.32 ns 237.82 ns 246.71 ns]
+                        thrpt:  [2.0753 Gelem/s 2.1529 Gelem/s 2.3029 Gelem/s]
+                 change:
+                        time:   [+43.945% +95.509% +167.62%] (p = 0.00 < 0.05)
+                        thrpt:  [−62.633% −48.851% −30.529%]
+                        Performance has regressed.
+Benchmarking f32-matvec/t/matvec_t_avx2_fma/1x512/0
+Benchmarking f32-matvec/t/matvec_t_avx2_fma/1x512/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/t/matvec_t_avx2_fma/1x512/0: Collecting 10 samples in estimated 500.00 ms (461k iterations)
+Benchmarking f32-matvec/t/matvec_t_avx2_fma/1x512/0: Analyzing
+f32-matvec/t/matvec_t_avx2_fma/1x512/0
+                        time:   [219.88 ns 242.21 ns 272.46 ns]
+                        thrpt:  [1.8791 Gelem/s 2.1139 Gelem/s 2.3285 Gelem/s]
+                 change:
+                        time:   [+64.693% +123.32% +195.78%] (p = 0.00 < 0.05)
+                        thrpt:  [−66.192% −55.221% −39.281%]
+                        Performance has regressed.
+Benchmarking f32-matvec/t/matvec_t_avx2/1x512/0
+Benchmarking f32-matvec/t/matvec_t_avx2/1x512/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/t/matvec_t_avx2/1x512/0: Collecting 10 samples in estimated 500.07 ms (327k iterations)
+Benchmarking f32-matvec/t/matvec_t_avx2/1x512/0: Analyzing
+f32-matvec/t/matvec_t_avx2/1x512/0
+                        time:   [249.28 ns 386.97 ns 463.11 ns]
+                        thrpt:  [1.1056 Gelem/s 1.3231 Gelem/s 2.0539 Gelem/s]
+                 change:
+                        time:   [+112.23% +220.44% +370.71%] (p = 0.00 < 0.05)
+                        thrpt:  [−78.756% −68.793% −52.882%]
+                        Performance has regressed.
+Benchmarking f32-matvec/t/matvec_t_avx/1x512/0
+Benchmarking f32-matvec/t/matvec_t_avx/1x512/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/t/matvec_t_avx/1x512/0: Collecting 10 samples in estimated 500.04 ms (320k iterations)
+Benchmarking f32-matvec/t/matvec_t_avx/1x512/0: Analyzing
+f32-matvec/t/matvec_t_avx/1x512/0
+                        time:   [337.33 ns 394.22 ns 440.10 ns]
+                        thrpt:  [1.1634 Gelem/s 1.2988 Gelem/s 1.5178 Gelem/s]
+                 change:
+                        time:   [+239.61% +320.93% +430.95%] (p = 0.00 < 0.05)
+                        thrpt:  [−81.166% −76.243% −70.554%]
+                        Performance has regressed.
+Found 3 outliers among 10 measurements (30.00%)
+  2 (20.00%) low severe
+  1 (10.00%) high mild
+Benchmarking f32-matvec/t/matvec_t_sse41/1x512/0
+Benchmarking f32-matvec/t/matvec_t_sse41/1x512/0: Warming up for 200.00 ms
+Benchmarking f32-matvec/t/matvec_t_sse41/1x512/0: Collecting 10 samples in estimated 500.02 ms (322k iterations)
+Benchmarking f32-matvec/t/matvec_t_sse41/1x512/0: Analyzing
+f32-matvec/t/matvec_t_sse41/1x512/0
+                        time:   [340.64 ns 421.63 ns 530.59 ns]
+                        thrpt:  [964.97 Melem/s 1.2143 Gelem/s 1.5030 Gelem/s]
+                 change:
+                        time:   [+154.96% +257.04% +392.22%] (p = 0.00 < 0.05)
+                        thrpt:  [−79.684% −71.992% −60.778%]
+                        Performance has regressed.
+Found 2 outliers among 10 measurements (20.00%)
+  1 (10.00%) low mild
+  1 (10.00%) high severe
+
+Benchmarking f32-topk/portable/k8/256
+Benchmarking f32-topk/portable/k8/256: Warming up for 200.00 ms
+Benchmarking f32-topk/portable/k8/256: Collecting 10 samples in estimated 500.03 ms (995k iterations)
+Benchmarking f32-topk/portable/k8/256: Analyzing
+f32-topk/portable/k8/256
+                        time:   [491.19 ns 517.94 ns 553.00 ns]
+                        thrpt:  [462.93 Melem/s 494.26 Melem/s 521.18 Melem/s]
+                 change:
+                        time:   [+63.829% +76.334% +91.635%] (p = 0.00 < 0.05)
+                        thrpt:  [−47.817% −43.289% −38.961%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high severe
+Benchmarking f32-topk/avx2_fma/k8/256
+Benchmarking f32-topk/avx2_fma/k8/256: Warming up for 200.00 ms
+Benchmarking f32-topk/avx2_fma/k8/256: Collecting 10 samples in estimated 500.02 ms (741k iterations)
+Benchmarking f32-topk/avx2_fma/k8/256: Analyzing
+f32-topk/avx2_fma/k8/256
+                        time:   [341.06 ns 346.24 ns 350.89 ns]
+                        thrpt:  [729.57 Melem/s 739.36 Melem/s 750.60 Melem/s]
+                 change:
+                        time:   [+40.759% +42.686% +44.780%] (p = 0.00 < 0.05)
+                        thrpt:  [−30.930% −29.916% −28.956%]
+                        Performance has regressed.
+Benchmarking f32-topk/avx2/k8/256
+Benchmarking f32-topk/avx2/k8/256: Warming up for 200.00 ms
+Benchmarking f32-topk/avx2/k8/256: Collecting 10 samples in estimated 500.01 ms (1.1M iterations)
+Benchmarking f32-topk/avx2/k8/256: Analyzing
+f32-topk/avx2/k8/256    time:   [384.42 ns 455.69 ns 591.30 ns]
+                        thrpt:  [432.95 Melem/s 561.78 Melem/s 665.93 Melem/s]
+                 change:
+                        time:   [+79.057% +108.66% +139.25%] (p = 0.00 < 0.05)
+                        thrpt:  [−58.203% −52.075% −44.152%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high mild
+Benchmarking f32-topk/avx/k8/256
+Benchmarking f32-topk/avx/k8/256: Warming up for 200.00 ms
+Benchmarking f32-topk/avx/k8/256: Collecting 10 samples in estimated 500.01 ms (672k iterations)
+Benchmarking f32-topk/avx/k8/256: Analyzing
+f32-topk/avx/k8/256     time:   [377.90 ns 409.48 ns 490.89 ns]
+                        thrpt:  [521.51 Melem/s 625.18 Melem/s 677.42 Melem/s]
+                 change:
+                        time:   [+69.181% +113.11% +161.68%] (p = 0.00 < 0.05)
+                        thrpt:  [−61.786% −53.076% −40.892%]
+                        Performance has regressed.
+Benchmarking f32-topk/sse41/k8/256
+Benchmarking f32-topk/sse41/k8/256: Warming up for 200.00 ms
+Benchmarking f32-topk/sse41/k8/256: Collecting 10 samples in estimated 500.02 ms (607k iterations)
+Benchmarking f32-topk/sse41/k8/256: Analyzing
+f32-topk/sse41/k8/256   time:   [294.03 ns 297.56 ns 301.55 ns]
+                        thrpt:  [848.95 Melem/s 860.33 Melem/s 870.66 Melem/s]
+                 change:
+                        time:   [+23.366% +24.966% +26.693%] (p = 0.00 < 0.05)
+                        thrpt:  [−21.069% −19.978% −18.941%]
+                        Performance has regressed.
+Found 3 outliers among 10 measurements (30.00%)
+  2 (20.00%) low mild
+  1 (10.00%) high mild
+Benchmarking f32-topk/portable/k8/1024
+Benchmarking f32-topk/portable/k8/1024: Warming up for 200.00 ms
+Benchmarking f32-topk/portable/k8/1024: Collecting 10 samples in estimated 500.02 ms (392k iterations)
+Benchmarking f32-topk/portable/k8/1024: Analyzing
+f32-topk/portable/k8/1024
+                        time:   [1.0969 µs 1.2627 µs 1.4675 µs]
+                        thrpt:  [697.79 Melem/s 810.98 Melem/s 933.51 Melem/s]
+                 change:
+                        time:   [+39.641% +63.843% +91.260%] (p = 0.00 < 0.05)
+                        thrpt:  [−47.715% −38.966% −28.388%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high mild
+Benchmarking f32-topk/avx2_fma/k8/1024
+Benchmarking f32-topk/avx2_fma/k8/1024: Warming up for 200.00 ms
+Benchmarking f32-topk/avx2_fma/k8/1024: Collecting 10 samples in estimated 500.03 ms (704k iterations)
+Benchmarking f32-topk/avx2_fma/k8/1024: Analyzing
+f32-topk/avx2_fma/k8/1024
+                        time:   [599.49 ns 688.04 ns 761.78 ns]
+                        thrpt:  [1.3442 Gelem/s 1.4883 Gelem/s 1.7081 Gelem/s]
+                 change:
+                        time:   [+51.878% +67.990% +86.194%] (p = 0.00 < 0.05)
+                        thrpt:  [−46.293% −40.473% −34.158%]
+                        Performance has regressed.
+Benchmarking f32-topk/avx2/k8/1024
+Benchmarking f32-topk/avx2/k8/1024: Warming up for 200.00 ms
+Benchmarking f32-topk/avx2/k8/1024: Collecting 10 samples in estimated 500.03 ms (733k iterations)
+Benchmarking f32-topk/avx2/k8/1024: Analyzing
+f32-topk/avx2/k8/1024   time:   [614.42 ns 699.67 ns 815.48 ns]
+                        thrpt:  [1.2557 Gelem/s 1.4636 Gelem/s 1.6666 Gelem/s]
+                 change:
+                        time:   [+56.888% +67.678% +85.080%] (p = 0.00 < 0.05)
+                        thrpt:  [−45.969% −40.362% −36.260%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high severe
+Benchmarking f32-topk/avx/k8/1024
+Benchmarking f32-topk/avx/k8/1024: Warming up for 200.00 ms
+Benchmarking f32-topk/avx/k8/1024: Collecting 10 samples in estimated 500.01 ms (692k iterations)
+Benchmarking f32-topk/avx/k8/1024: Analyzing
+f32-topk/avx/k8/1024    time:   [591.03 ns 738.80 ns 854.42 ns]
+                        thrpt:  [1.1985 Gelem/s 1.3860 Gelem/s 1.7326 Gelem/s]
+                 change:
+                        time:   [+46.288% +63.449% +85.181%] (p = 0.00 < 0.05)
+                        thrpt:  [−45.999% −38.819% −31.642%]
+                        Performance has regressed.
+Found 2 outliers among 10 measurements (20.00%)
+  1 (10.00%) high mild
+  1 (10.00%) high severe
+Benchmarking f32-topk/sse41/k8/1024
+Benchmarking f32-topk/sse41/k8/1024: Warming up for 200.00 ms
+Benchmarking f32-topk/sse41/k8/1024: Collecting 10 samples in estimated 500.04 ms (487k iterations)
+Benchmarking f32-topk/sse41/k8/1024: Analyzing
+f32-topk/sse41/k8/1024  time:   [730.08 ns 959.44 ns 1.2893 µs]
+                        thrpt:  [794.23 Melem/s 1.0673 Gelem/s 1.4026 Gelem/s]
+                 change:
+                        time:   [+107.74% +152.24% +191.42%] (p = 0.00 < 0.05)
+                        thrpt:  [−65.686% −60.356% −51.863%]
+                        Performance has regressed.
+Benchmarking f32-topk/portable/k8/10000
+Benchmarking f32-topk/portable/k8/10000: Warming up for 200.00 ms
+Benchmarking f32-topk/portable/k8/10000: Collecting 10 samples in estimated 500.33 ms (56k iterations)
+Benchmarking f32-topk/portable/k8/10000: Analyzing
+f32-topk/portable/k8/10000
+                        time:   [8.7872 µs 8.8714 µs 9.0153 µs]
+                        thrpt:  [1.1092 Gelem/s 1.1272 Gelem/s 1.1380 Gelem/s]
+                 change:
+                        time:   [+39.721% +42.005% +44.541%] (p = 0.00 < 0.05)
+                        thrpt:  [−30.816% −29.580% −28.429%]
+                        Performance has regressed.
+Benchmarking f32-topk/avx2_fma/k8/10000
+Benchmarking f32-topk/avx2_fma/k8/10000: Warming up for 200.00 ms
+Benchmarking f32-topk/avx2_fma/k8/10000: Collecting 10 samples in estimated 500.09 ms (223k iterations)
+Benchmarking f32-topk/avx2_fma/k8/10000: Analyzing
+f32-topk/avx2_fma/k8/10000
+                        time:   [2.0998 µs 2.1892 µs 2.3323 µs]
+                        thrpt:  [4.2876 Gelem/s 4.5680 Gelem/s 4.7624 Gelem/s]
+                 change:
+                        time:   [+73.424% +84.750% +96.672%] (p = 0.00 < 0.05)
+                        thrpt:  [−49.154% −45.873% −42.338%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high mild
+Benchmarking f32-topk/avx2/k8/10000
+Benchmarking f32-topk/avx2/k8/10000: Warming up for 200.00 ms
+Benchmarking f32-topk/avx2/k8/10000: Collecting 10 samples in estimated 500.10 ms (252k iterations)
+Benchmarking f32-topk/avx2/k8/10000: Analyzing
+f32-topk/avx2/k8/10000  time:   [1.9172 µs 2.3092 µs 2.7148 µs]
+                        thrpt:  [3.6835 Gelem/s 4.3304 Gelem/s 5.2158 Gelem/s]
+                 change:
+                        time:   [+44.955% +60.161% +85.412%] (p = 0.00 < 0.05)
+                        thrpt:  [−46.066% −37.563% −31.013%]
+                        Performance has regressed.
+Found 2 outliers among 10 measurements (20.00%)
+  1 (10.00%) high mild
+  1 (10.00%) high severe
+Benchmarking f32-topk/avx/k8/10000
+Benchmarking f32-topk/avx/k8/10000: Warming up for 200.00 ms
+Benchmarking f32-topk/avx/k8/10000: Collecting 10 samples in estimated 500.05 ms (205k iterations)
+Benchmarking f32-topk/avx/k8/10000: Analyzing
+f32-topk/avx/k8/10000   time:   [2.4924 µs 2.7906 µs 2.9410 µs]
+                        thrpt:  [3.4002 Gelem/s 3.5835 Gelem/s 4.0121 Gelem/s]
+                 change:
+                        time:   [+78.998% +91.276% +106.52%] (p = 0.00 < 0.05)
+                        thrpt:  [−51.579% −47.719% −44.133%]
+                        Performance has regressed.
+Benchmarking f32-topk/sse41/k8/10000
+Benchmarking f32-topk/sse41/k8/10000: Warming up for 200.00 ms
+Benchmarking f32-topk/sse41/k8/10000: Collecting 10 samples in estimated 500.04 ms (138k iterations)
+Benchmarking f32-topk/sse41/k8/10000: Analyzing
+f32-topk/sse41/k8/10000 time:   [2.4470 µs 2.4856 µs 2.5715 µs]
+                        thrpt:  [3.8887 Gelem/s 4.0232 Gelem/s 4.0867 Gelem/s]
+                 change:
+                        time:   [+38.222% +58.265% +91.173%] (p = 0.00 < 0.05)
+                        thrpt:  [−47.691% −36.815% −27.653%]
+                        Performance has regressed.
+Found 2 outliers among 10 measurements (20.00%)
+  2 (20.00%) high severe
+
+Benchmarking f32-l2sq/portable/32
+Benchmarking f32-l2sq/portable/32: Warming up for 200.00 ms
+Benchmarking f32-l2sq/portable/32: Collecting 10 samples in estimated 500.00 ms (49M iterations)
+Benchmarking f32-l2sq/portable/32: Analyzing
+f32-l2sq/portable/32    time:   [9.8249 ns 9.8791 ns 9.9165 ns]
+                        thrpt:  [3.2269 Gelem/s 3.2392 Gelem/s 3.2570 Gelem/s]
+                 change:
+                        time:   [+33.925% +34.941% +36.017%] (p = 0.00 < 0.05)
+                        thrpt:  [−26.480% −25.893% −25.332%]
+                        Performance has regressed.
+Benchmarking f32-l2sq/avx2_fma/32
+Benchmarking f32-l2sq/avx2_fma/32: Warming up for 200.00 ms
+Benchmarking f32-l2sq/avx2_fma/32: Collecting 10 samples in estimated 500.00 ms (199M iterations)
+Benchmarking f32-l2sq/avx2_fma/32: Analyzing
+f32-l2sq/avx2_fma/32    time:   [2.2850 ns 2.2993 ns 2.3224 ns]
+                        thrpt:  [13.779 Gelem/s 13.917 Gelem/s 14.004 Gelem/s]
+                 change:
+                        time:   [+28.825% +30.576% +32.758%] (p = 0.00 < 0.05)
+                        thrpt:  [−24.675% −23.416% −22.375%]
+                        Performance has regressed.
+Benchmarking f32-l2sq/avx2/32
+Benchmarking f32-l2sq/avx2/32: Warming up for 200.00 ms
+Benchmarking f32-l2sq/avx2/32: Collecting 10 samples in estimated 500.00 ms (219M iterations)
+Benchmarking f32-l2sq/avx2/32: Analyzing
+f32-l2sq/avx2/32        time:   [2.3022 ns 2.3383 ns 2.3622 ns]
+                        thrpt:  [13.547 Gelem/s 13.685 Gelem/s 13.900 Gelem/s]
+                 change:
+                        time:   [+28.773% +30.725% +32.913%] (p = 0.00 < 0.05)
+                        thrpt:  [−24.763% −23.504% −22.344%]
+                        Performance has regressed.
+Benchmarking f32-l2sq/avx/32
+Benchmarking f32-l2sq/avx/32: Warming up for 200.00 ms
+Benchmarking f32-l2sq/avx/32: Collecting 10 samples in estimated 500.00 ms (212M iterations)
+Benchmarking f32-l2sq/avx/32: Analyzing
+f32-l2sq/avx/32         time:   [2.3266 ns 2.3664 ns 2.4054 ns]
+                        thrpt:  [13.303 Gelem/s 13.523 Gelem/s 13.754 Gelem/s]
+                 change:
+                        time:   [+31.788% +33.383% +34.868%] (p = 0.00 < 0.05)
+                        thrpt:  [−25.854% −25.028% −24.120%]
+                        Performance has regressed.
+Benchmarking f32-l2sq/sse41/32
+Benchmarking f32-l2sq/sse41/32: Warming up for 200.00 ms
+Benchmarking f32-l2sq/sse41/32: Collecting 10 samples in estimated 500.00 ms (121M iterations)
+Benchmarking f32-l2sq/sse41/32: Analyzing
+f32-l2sq/sse41/32       time:   [4.0721 ns 4.0926 ns 4.1131 ns]
+                        thrpt:  [7.7801 Gelem/s 7.8190 Gelem/s 7.8583 Gelem/s]
+                 change:
+                        time:   [+23.926% +25.430% +26.492%] (p = 0.00 < 0.05)
+                        thrpt:  [−20.944% −20.274% −19.307%]
+                        Performance has regressed.
+Benchmarking f32-l2sq/portable/64
+Benchmarking f32-l2sq/portable/64: Warming up for 200.00 ms
+Benchmarking f32-l2sq/portable/64: Collecting 10 samples in estimated 500.00 ms (24M iterations)
+Benchmarking f32-l2sq/portable/64: Analyzing
+f32-l2sq/portable/64    time:   [20.857 ns 21.015 ns 21.172 ns]
+                        thrpt:  [3.0229 Gelem/s 3.0455 Gelem/s 3.0685 Gelem/s]
+                 change:
+                        time:   [+25.784% +26.631% +27.455%] (p = 0.00 < 0.05)
+                        thrpt:  [−21.541% −21.031% −20.499%]
+                        Performance has regressed.
+Found 2 outliers among 10 measurements (20.00%)
+  1 (10.00%) low mild
+  1 (10.00%) high mild
+Benchmarking f32-l2sq/avx2_fma/64
+Benchmarking f32-l2sq/avx2_fma/64: Warming up for 200.00 ms
+Benchmarking f32-l2sq/avx2_fma/64: Collecting 10 samples in estimated 500.00 ms (120M iterations)
+Benchmarking f32-l2sq/avx2_fma/64: Analyzing
+f32-l2sq/avx2_fma/64    time:   [4.2394 ns 4.2525 ns 4.2646 ns]
+                        thrpt:  [15.007 Gelem/s 15.050 Gelem/s 15.096 Gelem/s]
+                 change:
+                        time:   [+28.523% +29.777% +31.474%] (p = 0.00 < 0.05)
+                        thrpt:  [−23.939% −22.945% −22.193%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high severe
+Benchmarking f32-l2sq/avx2/64
+Benchmarking f32-l2sq/avx2/64: Warming up for 200.00 ms
+Benchmarking f32-l2sq/avx2/64: Collecting 10 samples in estimated 500.00 ms (111M iterations)
+Benchmarking f32-l2sq/avx2/64: Analyzing
+f32-l2sq/avx2/64        time:   [4.3501 ns 4.4224 ns 4.5553 ns]
+                        thrpt:  [14.049 Gelem/s 14.472 Gelem/s 14.712 Gelem/s]
+                 change:
+                        time:   [+33.710% +35.663% +37.910%] (p = 0.00 < 0.05)
+                        thrpt:  [−27.489% −26.288% −25.211%]
+                        Performance has regressed.
+Found 2 outliers among 10 measurements (20.00%)
+  1 (10.00%) high mild
+  1 (10.00%) high severe
+Benchmarking f32-l2sq/avx/64
+Benchmarking f32-l2sq/avx/64: Warming up for 200.00 ms
+Benchmarking f32-l2sq/avx/64: Collecting 10 samples in estimated 500.00 ms (114M iterations)
+Benchmarking f32-l2sq/avx/64: Analyzing
+f32-l2sq/avx/64         time:   [4.2702 ns 4.3058 ns 4.3390 ns]
+                        thrpt:  [14.750 Gelem/s 14.864 Gelem/s 14.988 Gelem/s]
+                 change:
+                        time:   [+29.359% +30.629% +32.055%] (p = 0.00 < 0.05)
+                        thrpt:  [−24.274% −23.447% −22.695%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high mild
+Benchmarking f32-l2sq/sse41/64
+Benchmarking f32-l2sq/sse41/64: Warming up for 200.00 ms
+Benchmarking f32-l2sq/sse41/64: Collecting 10 samples in estimated 500.00 ms (60M iterations)
+Benchmarking f32-l2sq/sse41/64: Analyzing
+f32-l2sq/sse41/64       time:   [7.9781 ns 8.0575 ns 8.1381 ns]
+                        thrpt:  [7.8643 Gelem/s 7.9429 Gelem/s 8.0220 Gelem/s]
+                 change:
+                        time:   [+24.695% +27.784% +32.525%] (p = 0.00 < 0.05)
+                        thrpt:  [−24.543% −21.743% −19.805%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high severe
+Benchmarking f32-l2sq/portable/256
+Benchmarking f32-l2sq/portable/256: Warming up for 200.00 ms
+Benchmarking f32-l2sq/portable/256: Collecting 10 samples in estimated 500.01 ms (4.2M iterations)
+Benchmarking f32-l2sq/portable/256: Analyzing
+f32-l2sq/portable/256   time:   [114.73 ns 120.57 ns 126.99 ns]
+                        thrpt:  [2.0158 Gelem/s 2.1232 Gelem/s 2.2314 Gelem/s]
+                 change:
+                        time:   [+30.136% +42.424% +58.416%] (p = 0.00 < 0.05)
+                        thrpt:  [−36.875% −29.787% −23.157%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high mild
+Benchmarking f32-l2sq/avx2_fma/256
+Benchmarking f32-l2sq/avx2_fma/256: Warming up for 200.00 ms
+Benchmarking f32-l2sq/avx2_fma/256: Collecting 10 samples in estimated 500.00 ms (29M iterations)
+Benchmarking f32-l2sq/avx2_fma/256: Analyzing
+f32-l2sq/avx2_fma/256   time:   [18.422 ns 19.285 ns 20.142 ns]
+                        thrpt:  [12.710 Gelem/s 13.274 Gelem/s 13.897 Gelem/s]
+                 change:
+                        time:   [+32.972% +37.531% +42.352%] (p = 0.00 < 0.05)
+                        thrpt:  [−29.752% −27.289% −24.796%]
+                        Performance has regressed.
+Benchmarking f32-l2sq/avx2/256
+Benchmarking f32-l2sq/avx2/256: Warming up for 200.00 ms
+Benchmarking f32-l2sq/avx2/256: Collecting 10 samples in estimated 500.00 ms (28M iterations)
+Benchmarking f32-l2sq/avx2/256: Analyzing
+f32-l2sq/avx2/256       time:   [17.319 ns 17.544 ns 17.937 ns]
+                        thrpt:  [14.272 Gelem/s 14.592 Gelem/s 14.782 Gelem/s]
+                 change:
+                        time:   [+29.379% +31.452% +33.283%] (p = 0.00 < 0.05)
+                        thrpt:  [−24.972% −23.926% −22.708%]
+                        Performance has regressed.
+Benchmarking f32-l2sq/avx/256
+Benchmarking f32-l2sq/avx/256: Warming up for 200.00 ms
+Benchmarking f32-l2sq/avx/256: Collecting 10 samples in estimated 500.00 ms (28M iterations)
+Benchmarking f32-l2sq/avx/256: Analyzing
+f32-l2sq/avx/256        time:   [17.714 ns 17.815 ns 17.906 ns]
+                        thrpt:  [14.297 Gelem/s 14.370 Gelem/s 14.452 Gelem/s]
+                 change:
+                        time:   [+30.251% +31.308% +32.455%] (p = 0.00 < 0.05)
+                        thrpt:  [−24.503% −23.843% −23.225%]
+                        Performance has regressed.
+Benchmarking f32-l2sq/sse41/256
+Benchmarking f32-l2sq/sse41/256: Warming up for 200.00 ms
+Benchmarking f32-l2sq/sse41/256: Collecting 10 samples in estimated 500.00 ms (15M iterations)
+Benchmarking f32-l2sq/sse41/256: Analyzing
+f32-l2sq/sse41/256      time:   [32.970 ns 33.547 ns 33.953 ns]
+                        thrpt:  [7.5398 Gelem/s 7.6311 Gelem/s 7.7646 Gelem/s]
+                 change:
+                        time:   [+27.135% +28.735% +30.298%] (p = 0.00 < 0.05)
+                        thrpt:  [−23.253% −22.321% −21.344%]
+                        Performance has regressed.
+Benchmarking f32-l2sq/portable/1024
+Benchmarking f32-l2sq/portable/1024: Warming up for 200.00 ms
+Benchmarking f32-l2sq/portable/1024: Collecting 10 samples in estimated 500.00 ms (946k iterations)
+Benchmarking f32-l2sq/portable/1024: Analyzing
+f32-l2sq/portable/1024  time:   [517.34 ns 522.22 ns 528.06 ns]
+                        thrpt:  [1.9392 Gelem/s 1.9608 Gelem/s 1.9794 Gelem/s]
+                 change:
+                        time:   [+36.792% +38.153% +39.726%] (p = 0.00 < 0.05)
+                        thrpt:  [−28.431% −27.616% −26.896%]
+                        Performance has regressed.
+Found 3 outliers among 10 measurements (30.00%)
+  2 (20.00%) low mild
+  1 (10.00%) high severe
+Benchmarking f32-l2sq/avx2_fma/1024
+Benchmarking f32-l2sq/avx2_fma/1024: Warming up for 200.00 ms
+Benchmarking f32-l2sq/avx2_fma/1024: Collecting 10 samples in estimated 500.00 ms (5.2M iterations)
+Benchmarking f32-l2sq/avx2_fma/1024: Analyzing
+f32-l2sq/avx2_fma/1024  time:   [96.245 ns 96.959 ns 97.749 ns]
+                        thrpt:  [10.476 Gelem/s 10.561 Gelem/s 10.640 Gelem/s]
+                 change:
+                        time:   [+33.167% +34.203% +35.355%] (p = 0.00 < 0.05)
+                        thrpt:  [−26.120% −25.486% −24.906%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high mild
+Benchmarking f32-l2sq/avx2/1024
+Benchmarking f32-l2sq/avx2/1024: Warming up for 200.00 ms
+Benchmarking f32-l2sq/avx2/1024: Collecting 10 samples in estimated 500.00 ms (5.3M iterations)
+Benchmarking f32-l2sq/avx2/1024: Analyzing
+f32-l2sq/avx2/1024      time:   [96.202 ns 96.607 ns 96.990 ns]
+                        thrpt:  [10.558 Gelem/s 10.600 Gelem/s 10.644 Gelem/s]
+                 change:
+                        time:   [+32.543% +33.402% +34.225%] (p = 0.00 < 0.05)
+                        thrpt:  [−25.498% −25.038% −24.553%]
+                        Performance has regressed.
+Benchmarking f32-l2sq/avx/1024
+Benchmarking f32-l2sq/avx/1024: Warming up for 200.00 ms
+Benchmarking f32-l2sq/avx/1024: Collecting 10 samples in estimated 500.00 ms (5.1M iterations)
+Benchmarking f32-l2sq/avx/1024: Analyzing
+f32-l2sq/avx/1024       time:   [96.841 ns 97.800 ns 99.205 ns]
+                        thrpt:  [10.322 Gelem/s 10.470 Gelem/s 10.574 Gelem/s]
+                 change:
+                        time:   [+34.460% +35.822% +37.223%] (p = 0.00 < 0.05)
+                        thrpt:  [−27.126% −26.374% −25.628%]
+                        Performance has regressed.
+Found 3 outliers among 10 measurements (30.00%)
+  2 (20.00%) low severe
+  1 (10.00%) high mild
+Benchmarking f32-l2sq/sse41/1024
+Benchmarking f32-l2sq/sse41/1024: Warming up for 200.00 ms
+Benchmarking f32-l2sq/sse41/1024: Collecting 10 samples in estimated 500.00 ms (3.7M iterations)
+Benchmarking f32-l2sq/sse41/1024: Analyzing
+f32-l2sq/sse41/1024     time:   [134.67 ns 135.28 ns 135.69 ns]
+                        thrpt:  [7.5469 Gelem/s 7.5698 Gelem/s 7.6039 Gelem/s]
+                 change:
+                        time:   [+30.525% +31.703% +32.876%] (p = 0.00 < 0.05)
+                        thrpt:  [−24.742% −24.072% −23.387%]
+                        Performance has regressed.
+Benchmarking f32-l2sq/portable/4096
+Benchmarking f32-l2sq/portable/4096: Warming up for 200.00 ms
+Benchmarking f32-l2sq/portable/4096: Collecting 10 samples in estimated 500.06 ms (235k iterations)
+Benchmarking f32-l2sq/portable/4096: Analyzing
+f32-l2sq/portable/4096  time:   [3.0648 µs 7.1213 µs 14.604 µs]
+                        thrpt:  [280.47 Melem/s 575.17 Melem/s 1.3365 Gelem/s]
+                 change:
+                        time:   [+60.710% +280.32% +625.02%] (p = 0.04 < 0.05)
+                        thrpt:  [−86.207% −73.707% −37.776%]
+                        Performance has regressed.
+Found 2 outliers among 10 measurements (20.00%)
+  2 (20.00%) high severe
+Benchmarking f32-l2sq/avx2_fma/4096
+Benchmarking f32-l2sq/avx2_fma/4096: Warming up for 200.00 ms
+Benchmarking f32-l2sq/avx2_fma/4096: Collecting 10 samples in estimated 500.02 ms (589k iterations)
+Benchmarking f32-l2sq/avx2_fma/4096: Analyzing
+f32-l2sq/avx2_fma/4096  time:   [547.25 ns 590.09 ns 668.36 ns]
+                        thrpt:  [6.1284 Gelem/s 6.9413 Gelem/s 7.4848 Gelem/s]
+                 change:
+                        time:   [+57.140% +89.997% +142.54%] (p = 0.00 < 0.05)
+                        thrpt:  [−58.769% −47.368% −36.363%]
+                        Performance has regressed.
+Found 3 outliers among 10 measurements (30.00%)
+  2 (20.00%) low severe
+  1 (10.00%) high severe
+Benchmarking f32-l2sq/avx2/4096
+Benchmarking f32-l2sq/avx2/4096: Warming up for 200.00 ms
+Benchmarking f32-l2sq/avx2/4096: Collecting 10 samples in estimated 500.00 ms (989k iterations)
+Benchmarking f32-l2sq/avx2/4096: Analyzing
+f32-l2sq/avx2/4096      time:   [493.60 ns 497.97 ns 503.03 ns]
+                        thrpt:  [8.1426 Gelem/s 8.2253 Gelem/s 8.2982 Gelem/s]
+                 change:
+                        time:   [+32.481% +34.190% +35.835%] (p = 0.00 < 0.05)
+                        thrpt:  [−26.381% −25.479% −24.518%]
+                        Performance has regressed.
+Benchmarking f32-l2sq/avx/4096
+Benchmarking f32-l2sq/avx/4096: Warming up for 200.00 ms
+Benchmarking f32-l2sq/avx/4096: Collecting 10 samples in estimated 500.00 ms (1.0M iterations)
+Benchmarking f32-l2sq/avx/4096: Analyzing
+f32-l2sq/avx/4096       time:   [468.67 ns 470.68 ns 473.77 ns]
+                        thrpt:  [8.6456 Gelem/s 8.7023 Gelem/s 8.7396 Gelem/s]
+                 change:
+                        time:   [+27.571% +29.097% +30.659%] (p = 0.00 < 0.05)
+                        thrpt:  [−23.465% −22.539% −21.612%]
+                        Performance has regressed.
+Found 2 outliers among 10 measurements (20.00%)
+  1 (10.00%) low mild
+  1 (10.00%) high severe
+Benchmarking f32-l2sq/sse41/4096
+Benchmarking f32-l2sq/sse41/4096: Warming up for 200.00 ms
+Benchmarking f32-l2sq/sse41/4096: Collecting 10 samples in estimated 500.02 ms (978k iterations)
+Benchmarking f32-l2sq/sse41/4096: Analyzing
+f32-l2sq/sse41/4096     time:   [511.81 ns 514.17 ns 516.35 ns]
+                        thrpt:  [7.9326 Gelem/s 7.9662 Gelem/s 8.0030 Gelem/s]
+                 change:
+                        time:   [+25.944% +27.208% +28.687%] (p = 0.00 < 0.05)
+                        thrpt:  [−22.292% −21.389% −20.600%]
+                        Performance has regressed.
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high severe
+

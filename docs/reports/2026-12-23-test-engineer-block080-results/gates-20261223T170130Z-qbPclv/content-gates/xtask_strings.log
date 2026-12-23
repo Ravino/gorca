@@ -1,0 +1,4 @@
+    Blocking waiting for file lock on build directory
+    Finished `release` profile [optimized + debuginfo] target(s) in 2m 29s
+     Running `target/release/xtask strings`
+xtask strings: ok (1316 literals, 285 allowed)

@@ -1,0 +1,3 @@
+   Compiling gorca-core v0.7.0 (<repo>/crates/gorca-core)
+   Compiling gorca-ext-host v0.7.0 (<repo>/crates/gorca-ext-host)
+   Compiling gorca-daemon v0.7.0 (<repo>/crates/gorca-daemon)

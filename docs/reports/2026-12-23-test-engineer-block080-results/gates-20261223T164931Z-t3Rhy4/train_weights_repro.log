@@ -1,0 +1,67 @@
+{
+  "config": {
+    "beta": [
+      375,
+      375,
+      375,
+      375,
+      0
+    ],
+    "logits": [
+      0.0,
+      0.0,
+      0.5,
+      0.0,
+      0.0
+    ],
+    "search_candidates": 6,
+    "weights": [
+      1000,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "heldout_all_mrr10": 1.0,
+  "heldout_all_p5": 0.9166666666666666,
+  "heldout_degraded_mrr10": 0.7555555555555555,
+  "heldout_degraded_mrr10_delta": {
+    "ci95_high": 0.009739523680026915,
+    "ci95_low": -0.03196174590224913,
+    "mean": -0.011111111111111108,
+    "n": 12
+  },
+  "heldout_degraded_p5": 0.6666666666666666,
+  "pack": "<repo>/docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T164931Z-t3Rhy4/weights-repro/gorca_weights_v1.gwgt",
+  "pack_bytes": 944864,
+  "pack_sha256": "d3ef28f4729e372a4dcacc5933df27f85e39e0e832c8873202638c6a6fbaf64a",
+  "similarity_v3": [
+    {
+      "kmax": 16,
+      "space": "text",
+      "tau_q16": 42598
+    },
+    {
+      "kmax": 16,
+      "space": "struct",
+      "tau_q16": 58982
+    },
+    {
+      "kmax": 16,
+      "space": "layout",
+      "tau_q16": 58982
+    },
+    {
+      "kmax": 16,
+      "space": "code",
+      "tau_q16": 62258
+    },
+    {
+      "kmax": 16,
+      "space": "fusion",
+      "tau_q16": 45875
+    }
+  ]
+}

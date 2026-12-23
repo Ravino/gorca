@@ -1,0 +1,11 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.05s
+     Running tests/f32_api.rs (target/release/deps/f32_api-b5a33d0fc97f5ab2)
+
+running 4 tests
+test profile_invariants_hold ... ok
+test canonical_profile_bytes_are_independent_of_disable_list ... ok
+test public_modules_work_for_a_consumer ... ok
+test every_tier_matches_the_portable_specification ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

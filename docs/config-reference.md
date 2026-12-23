@@ -488,33 +488,49 @@ diagnostics counters and the `explain` label for this source are described in th
 Schema 10 (ADR-0036) added `[experimental]` for the 0.6.0 research preview of math and immersive
 representation: `representation` (default `false`, the master switch), `related` (`false`),
 `summaries` (`false`) and `map_surface` (`false`). Schema 11 (ADR-0037) adds two keys for the
-Block 0.7.0 model-free content backend: `semantic_graph` and `semantic_alternative`. All six keys
-stay off by default. The user guides are
-[`docs/user-guide/representation.md`](user-guide/representation.md) and
-[`docs/user-guide/content-backend.md`](user-guide/content-backend.md); the acceptance checklists
-are [`docs/plan/checklists/representation.md`](plan/checklists/representation.md) and
-[`docs/plan/checklists/content-backend.md`](plan/checklists/content-backend.md).
+Block 0.7.0 model-free content backend: `semantic_graph` and `semantic_alternative`. Schema 12
+(ADR-0039) adds `experience`, `experience_heuristics`, `experience_model`, `experience_map` and
+`learned_weights` for the Block 0.8.0 layered experience/map/weights preview and makes
+`map_surface` active for the content map. All eleven keys stay off by default. The user guides are
+[`docs/user-guide/representation.md`](user-guide/representation.md),
+[`docs/user-guide/content-backend.md`](user-guide/content-backend.md) and
+[`docs/user-guide/adaptive-layers.md`](user-guide/adaptive-layers.md); the acceptance checklists
+are [`docs/plan/checklists/representation.md`](plan/checklists/representation.md),
+[`docs/plan/checklists/content-backend.md`](plan/checklists/content-backend.md) and
+[`docs/plan/checklists/adaptive-layers.md`](plan/checklists/adaptive-layers.md).
 
 | Key | Default | Effect | Notes |
 |---|---|---|---|
 | `experimental.representation` | `false` | Master switch for the presentation field, coverage summary, coverage chooser and nearest covered alternative (R1/R2) | Off by default; requires restart; safe mode forces it off. |
 | `experimental.related` | `false` | Enables the RAM-only content-keyed related index and the Related chooser (R3/R4a) | Effective only when `experimental.representation` is also true; requires restart. |
-| `experimental.summaries` | `false` | Reserved extractive gist output (R4b) | Effective only with `representation` and `related`; reserved, no effect in 0.6.0/0.7.0; requires restart. |
-| `experimental.map_surface` | `false` | Reserved future map surface | Accepted with no effect in 0.6.0/0.7.0. |
+| `experimental.summaries` | `false` | Reserved extractive gist output (R4b) | Effective only with `representation` and `related`; reserved, no effect in 0.6.0–0.8.0; requires restart. |
+| `experimental.map_surface` | `false` | Content map chooser (`browse.map`) over a RAM-only Kohonen SOM of content-backend fused vectors | Effective only when `representation` and `semantic_graph` are also true (`representation && semantic_graph && map_surface`); active from schema 12 (accepted with no effect in 0.6.0/0.7.0); requires restart. |
 | `experimental.semantic_graph` | `false` | Enables the Block 0.7.0 content backend: Layout/Code views, masked fusion, calibrated `similarity.v2` thresholds, lazy content kNN/enrichment and Related v2 (also needs `related`) | Effective only when `experimental.representation` is also true (`semantic_graph_eff = representation && semantic_graph`; `related_v2_eff = representation && related && semantic_graph`); requires restart. |
 | `experimental.semantic_alternative` | `false` | Enables the separately scored `Uncovered` semantic alternative in `browse.coverage_alternative` | Effective only when `experimental.representation` and `experimental.semantic_graph` are also true (`semantic_alt_eff = representation && semantic_graph && semantic_alternative`); requires restart. |
+| `experimental.experience` | `false` | Master switch for the local, opt-in experience layer (ADR-0039 §4, §7) | Off means no collector, worker, ring, cache, key or checkpoint file. Enabling it without any effective child (`experience_heuristics`, `experience_model`, `experience_map`) also starts no experience worker; requires restart. |
+| `experimental.experience_heuristics` | `false` | Deterministic `exp.heur.v1` local heuristics and adaptive ordering in `info.suggestions` | Effective only with `experimental.experience` (`experience && experience_heuristics`); requires restart. |
+| `experimental.experience_model` | `false` | Reserved online recurrent experience model (0.9.0) | Effective only with `experimental.experience`; in 0.8.0 the layer registers as `Degraded { reason: Unsupported }` and trains/loads no model; requires restart. |
+| `experimental.experience_map` | `false` | Reserved experience map surface (0.9.0) | Effective only with `experimental.experience`; in 0.8.0 the layer registers as `Degraded { reason: Unsupported }`; requires restart. |
+| `experimental.learned_weights` | `false` | Optional verified `gorca.weights.v1` pack (learned projection/fusion/enrichment/ranking, `similarity.v3`) | Effective only when `semantic_graph` is on and a verified pack is loaded at startup (`semantic_graph && learned_weights && verified pack loaded`); without one the closed-form 0.7 path is used; requires restart. Off by default. The bundled pack is a synthetic fixture/provenance example, not quality-qualified (its held-out quality gate failed), and must not be shipped or enabled as a production pack; production use needs training and held-out validation on an own corpus with `tools/research/weights/train_weights.py`. |
 
-All six keys are `Base` privacy keys with `Apply::Restart`: they are read once at startup, a
+All eleven keys are `Base` privacy keys with `Apply::Restart`: they are read once at startup, a
 hot reload does not change the running preview runtime, and changing them needs a gorca restart.
-`gorca config check` emits a diagnostic (not an error) when a dependent key is set without its
-parent: `related` without `representation`, `summaries` without `related`, `semantic_graph`
-without `representation`, and `semantic_alternative` without `semantic_graph` (or
-`representation`). Startup never fails on these settings; the dependent feature is simply
-ineffective. Safe mode forces every effective value of all six keys off while the configuration
-file stays unchanged and editable, and logs one info line; no preview worker or cache starts.
-Each schema bump is a stamp-only migration that preserves comments, unknown keys and values:
-schema 9 files migrate to schema 10, and schema 10 files migrate to schema 11 (`schema = 11`,
-stamp-only, both new keys default `false`).
+`gorca config check` emits a warning diagnostic when a dependent key is set without its parent:
+`related` without `representation`, `summaries` without `related`, `semantic_graph` without
+`representation`, `semantic_alternative` without `semantic_graph` (or `representation`),
+`experience_heuristics`/`experience_model`/`experience_map` without `experience`, `map_surface`
+without `representation` then `semantic_graph`, and `learned_weights` without `semantic_graph`;
+it also warns when `learned_weights` is set without a verified pack (the check cannot inspect a
+pack, so it always emits that warning for `learned_weights = true`; the bundled fixture pack is
+not quality-qualified and must not be used as a production pack). `gorca config check` exits
+non-zero when it reports any problem; startup never fails on these settings, and the dependent
+feature is simply ineffective. Safe mode forces every effective value of all eleven keys off
+while the configuration file stays unchanged and editable, and logs one info line for the
+representation group and one for the experience group; no preview/experience worker, cache, key
+or file starts. Each schema bump is a stamp-only migration that preserves comments, unknown keys
+and values: schema 9 files migrate to schema 10, schema 10 files migrate to schema 11, and schema
+11 files migrate to schema 12 (`schema = 12`, stamp-only, all five new keys default `false`,
+`map_surface` keeps its value; fixture `crates/gorca-config/tests/fixtures/schema11.toml`).
 
 With `representation = true` the commands `info.coverage`, `browse.coverage_list` and
 `browse.coverage_alternative` unlock; a second press of `info.coverage` adds role-class counts and
@@ -529,8 +545,29 @@ Related v2; with `semantic_alternative = true` as well, `browse.coverage_alterna
 bindings are shipped for these commands; bind them in `[keymap.*]` or with `gorca ctl commands
 bind`, in a context the command allows. With the switch off the commands answer "preview
 disabled" and no worker, cache, channel or key grab exists. Preview commands are explicit command
-outputs through the existing presentation pipeline (no new `report.*` key, no automatic
-announcement), and the preview never turns speech or braille on, off or reformats them.
+outputs through the existing presentation pipeline, and the preview never turns speech or braille
+on, off or reformats them.
+
+Schema 12 adds four commands, with no default bindings: `info.suggestions` (focus, browse,
+review; explicit chooser of context navigation commands in baseline order, or adaptively ordered
+with localized reasons when `experience` and `experience_heuristics` are effective and local
+data exists; Enter runs the validated command through `ChooserEffect::RunCommand`, Shift+Enter
+speaks its help), `browse.map` (browse, review; chooser of non-empty content-map cells in
+row-major order with live labels, filter/paging and Enter `JumpTo` to the first live member;
+requires `representation && semantic_graph && map_surface`, falls back explicitly to the elements
+list when cold/pending/failed/degenerate), `browse.experience_map` (focus, browse, review;
+reserved for 0.9 and answers "experience map is not available yet" in 0.8.0) and
+`experience.reset` (any; confirmation chooser to reset the current scope or all scopes,
+cancelling work and deleting checkpoints; says "experience data is not enabled" when off).
+`info.suggestions` remains available as a baseline list even when the experience layer is off.
+The schema-12 `report.*` keys (all default `true`, live toggles with `*_toggle` commands) are
+`report.suggestions_adaptive` (adaptive suggestions title), `report.map_fallback` (map fell back
+to the elements list or is not useful), `report.map_partial` and `report.map_cell` (reserved; no
+emitting path in 0.8.0), `report.experience_reset` (reset confirmation) and
+`report.experience_unavailable` (experience/unavailable notice). Toggle commands:
+`report.suggestions_adaptive_toggle`, `report.map_fallback_toggle`,
+`report.map_partial_toggle`, `report.experience_reset_toggle`,
+`report.experience_unavailable_toggle`, `report.map_cell_toggle`.
 
 **Content backend (schema 11, ADR-0037).** The 0.7.0 content backend is model-free, deterministic
 and separate from the presentation field: its view masks, fusion weights and content similarity
@@ -637,12 +674,216 @@ gauges for the bounded (16 MiB) semantic-alternative side cache, including Ready
 Failed entries. The preview is not default-on: a blind-user study is deferred, and the
 `[experimental]` keys remain opt-in.
 
+## Layer, experience and map preview
+
+**Layered contracts (schema 12, ADR-0039).** The pure, tokio-free `gorca-layer` crate defines the
+layer architecture: L0 sources/channels → L1 ingestion/normalisation → L2 model/snapshot → L3
+content backend → L4 presentation field → L5 adaptation/experience → L5b map surface → L6
+presentation/chooser → L7 outputs. Every contributor emits one of four typed envelopes: **Fact**
+(ADR-0024, unchanged), **Intent** (input, commands, virtual actions, plugin requests), **Feedback
+signal** (text-free integer `ExpEvent`, produced only by the core) and **Output intent** (`PresIr`
+and output commands; backends return capability status). Frozen contract versions are
+`gorca.fact.v1`, `gorca.intent.v1`, `gorca.gv.v1`, `gorca.content.v1`, `gorca.field.v1`,
+`gorca.exp.v1`, `gorca.exp.v2` (reserved), `gorca.map.v1`, `gorca.weights.v1`, `gorca.pres.v1`,
+`gorca.output.v1` and `gorca.layer.v1`, plus table versions `fusion.v1`, `similarity.v2`,
+`enrich.v1` and `related.v2`. Each optional layer has a descriptor (`LayerId`, `LayerKind`,
+implementation version, contracts, capabilities, privacy class, budgets) and the state machine
+`Disabled → Starting → Ready { gen } → Degraded { reason, serving } / Failed / Stopped`, with
+degrade codes `Disabled`, `DisabledBySafeMode`, `Unavailable`, `Timeout`, `RevisionStale`,
+`ScopeGone`, `Revoked`, `Quota`, `UnverifiedPack`, `CheckpointCorrupt`, `CheckpointVersion`,
+`ModelDiverged`, `Unsupported`, `CpuPortableFallback`. Registered optional layer ids in 0.8.0:
+`experience.heuristics`, `experience.model` (reserved; `Unsupported` when flagged on),
+`map.content`, `map.experience` (reserved; `Unsupported` when flagged on). Truth separation is
+enforced by `gorca-layer::truth` helpers: no L3/L5/L5b/weights output writes facts, `phi`, `psi`,
+status, `M*`, `gorca.field.v1`, graph snapshots or automatic output. `ChooserEffect::RunCommand`
+executes a validated command from an explicit chooser item. `gorca-layer` also defines the
+append-only navigation-augmentation fact groups (`nav.quicknav_hint`, `nav.landmark_hint`,
+`content.description_annotation`, `content.image_alt_annotation`); their runtime consumption in
+chooser/elements with provenance is deferred to 0.8.1, and WIT stays at 0.11 in 0.8.0.
+
+**Experience heuristics (schema 12, ADR-0039 §4, §7).** `experience` is the master switch; when
+off (or when no child is effective) there is no collector, worker, ring, cache, key derivation or
+file. `experience_heuristics` enables the deterministic integer policy `exp.heur.v1` (prior,
+frequency, recency with a 14-day half-life capped at 60 days, previous-command transition and
+outcome, weights 4/2/3/2, shrinkage constants 8/4/4; bounded to 4096 contexts, 16 commands per
+context, 4096 transition pairs and a 256 KiB aggregate estimate). `experience_model` and
+`experience_map` are reserved for 0.9.0 and register as degraded `Unsupported`. Events are created
+only after the fail-closed privacy gate, only for explicit navigation commands in focus/browse/
+review on eligible nodes; private windows, sensitive apps, applications with a terminal node,
+the held terminal-secret state, secret/sensitive nodes, editable fields and the roles `TextBox`,
+`PasswordBox`, `SearchBox`, `SpinButton`, `Combobox` and `Terminal` produce no event. Events hold
+integer codes only (sequence, coarse day bucket, HMAC scope tag, mode, channel, command id,
+previous command id, coarse `NodeClass`, outcome, coarse dwell bucket, chooser rank bucket, item
+class); no text, names, URLs, titles, keystrokes, clipboard, speech content/duration, raw
+timestamps or raw node ids. The event ring holds 256 slots (drop-oldest, counted); the worker
+drains it asynchronously with a 16-entry command queue, saves checkpoints at most every 300 s
+while dirty, on save request and at clean shutdown, and runs checkpoint I/O on a blocking thread
+with a 750 ms deadline.
+
+**State files and checkpoint format.** With `experience` and an effective child, the state
+directory is `--state-dir` / `STATE_DIRECTORY` / `$XDG_STATE_HOME/gorca` joined with `experience/`
+(created `0700`; default `$XDG_STATE_HOME/gorca/experience`). It holds `install.key` (32 random
+bytes, mode `0600`, created atomically) and per-scope checkpoint files named
+`<16-hex-scope-tag>.exp` plus the previous generation `<tag>.exp.1` for rollback (load reads only
+`<tag>.exp`). The scope tag is the first 8 bytes (big-endian) of HMAC-SHA-256 with domain
+`gorca.exp.scope.v1` over the scope string, using the install key; 0.8.0 uses the single global
+scope (`"global"`). Nothing else is stored: no text, event trace, node ids, URLs, raw scope names
+or raw timestamps. Format `gorca.exp.v1` (magic `GEXP`, format version 1, contract `gorca.exp.v1`,
+feature schema 1, little-endian, flags with the heuristics bit, created/updated coarse day buckets,
+scope tag, event/dropped counts, context/transition counts, bounded tables and a trailing SHA-256;
+56-byte header plus tables). The model section (`gorca.exp.v2`: hidden size 32/64, input dim,
+parameter/moment counts, replay bytes, trainer, validation checks) is defined in `gorca-layer` and
+reserved for 0.9.0. Writes are atomic: temp file `0600` in the same directory, `fsync`, rename;
+a failed or cancelled write leaves the previous file and removes the temp file. Limits: 4 MiB
+per file (hard cap; encoding fails closed above it) and a declared 16 MiB total budget across
+scope files (a constant in `gorca-layer`; with one global scope it is not reached). A missing,
+corrupt, truncated, oversized, newer-version or scope-mismatched checkpoint fails closed to
+heuristics/baseline, keeps the file untouched, records `exp_checkpoint_failures` and marks the
+heuristic layer degraded. `experience.reset` (explicit command) opens a confirmation chooser for
+the current scope or all scopes, cancels pending work, clears aggregates and deletes the
+checkpoint(s) including `.exp.1`; it leaves `install.key` in place. Checkpoint encryption is
+deferred: protection is `0600`/`0700` permissions and the absence of text. There is no network
+path, export or cross-device sharing.
+
+**Content map (schema 12, ADR-0039 §5, §7).** `representation && semantic_graph && map_surface`
+enables the RAM-only content-map runtime (`map.content`): a deterministic batch SOM (`map.v1`)
+over eligible fused content vectors from the existing content `node_views` (D=512, active 448).
+Grid `side = clamp(round(sqrt(N / 24)), 4, 8)` (maximum 8×8), deterministic PCA initialisation
+(power iteration, fixed sign, no RNG), 30 batch iterations, Gaussian neighbourhood on grid
+Euclidean distance from `side/2` to `0.5`, BMU tie by cell index ascending, at most 65,536 items.
+Anchored updates use sufficient statistics, `λ = 0.1 · N / K` and hysteresis
+`ε = 0.25 · median(QE²)`, with 500 ms debounce, latest-wins, the previous generation served
+while updating, build deadline 2 s and update deadline 200 ms. One map is at most 2 MiB accounted;
+the cache holds at most 4 scopes / 8 MiB; maps are RAM-only and dropped on scope close, privacy
+epoch bump or revocation (which also closes the chooser). `browse.map` lists non-empty cells in
+row-major order with labels resolved live from the current snapshot (up to 4 eligible terms,
+member count, dominant role; secrets/redacted/vanished nodes excluded; cells without a valid live
+member omitted); Enter `JumpTo`s the first live member. Cold/pending/failed/fallback maps queue a
+bounded build and open the elements list instead, with `report.map_fallback`; small/degenerate
+scopes (`< 12` items, `< 2` filled cells, zero variance/rank below two axes, empty) give a
+structural fallback reason and "map not useful for this scope, showing the elements list".
+`experience_map` / `browse.experience_map` are reserved for 0.9.0.
+
+**Own weights pack (`gorca.weights.v1`, ADR-0039 §6).** Offline training is
+`tools/research/weights/train_weights.py` (standard library only, deterministic seed, synthetic
+`related_quality_multiview.json` corpus, no network/user data) writing a byte-deterministic pack
+and report. The shipped fixture pack `crates/gorca-testkit/fixtures/gorca_weights_v1.gwgt` is
+944,864 bytes, SHA-256 `d3ef28f4729e372a4dcacc5933df27f85e39e0e832c8873202638c6a6fbaf64a`, pack id
+`gorca-own-weights-v1`, version `1.0.0`, operator `learned.v1`, licence `GPL-3.0-or-later` (the
+codec rejects a non-GPL-3.0 licence), 19 tensors, calibration `similarity.v3` (text `42598`,
+struct `58982`, layout `58982`, code `62258`, fusion `45875`; `kmax = 16`; directed). The pack is
+a fixture and provenance example, **not quality-qualified**: the recorded Rust quality gate
+(`gate_w1`) has `pack_gate_qualified = false`, `held_out_met = false`,
+`no_enrich_gate_met = false`, `in_sample_met = true`, `held_out_structural_met = true`, with
+held-out degraded MRR@10 delta mean −0.01111, 95% CI [−0.03196, +0.00974], n = 12. It must not
+be shipped or enabled as a production pack; production use requires training and held-out
+validation on an own corpus with the included pipeline. Binary
+layout: magic `GWGT`, u16 format `1`, kind byte (`0` own, `1` `degtyar_adapter`), flags `0`, u32
+header length, deterministic sorted-key JSON header, 64-byte padding, 64-byte-aligned
+little-endian finite f32 tensors in sorted id order, zero padding, trailing SHA-256 over every
+preceding byte. Required tensors: `projection.W.<view>`, `projection.b.<view>`,
+`layernorm.gamma.<view>`, `layernorm.beta.<view>` for text/struct/layout/code;
+`fusion.logits`; `enrich.beta_milli`; `rank.rrf_weights`; optional paired
+`attention.W.<view>`/`attention.a.<view>`. Limits: 64 tensors, at most 2 dims and 2^20 per axis,
+256 KiB header, hard cap 64 MiB, own-pack cap 16 MiB. The loader validates magic, version, kind,
+flags, header schema, tensor ids/dims/offsets/alignment/overlap/finiteness, zero padding,
+checksum, licence and contract compatibility; any failure is typed and the runtime stays on the
+closed-form 0.7 path. `gorca weights verify --weights-pack=PATH [--json]` (a positional `PATH`
+and `--weights-pack PATH` are also accepted) runs standalone, reads at most the
+hard cap, verifies one pack and prints metadata only (never tensor values or packet bodies):
+`weights_verified = 1`, `format`, `kind`, `pack_id`, `pack_version`, `operator_version`,
+`feature_schema`, `encoder.*`, `contract.*`, `corpus_id`, `corpus_sha256`, `seed`, `script`,
+`git_id`, `licence`, `provenance_note`, `bytes`, `sha256`, `tensors`, `similarity_version`,
+`similarity.<space>.tau_q16`/`.kmax` and `tensor.<id>.dims`/`.offset`. Without a path it uses
+`$GORCA_WEIGHTS_PACK`, then
+`$XDG_DATA_HOME/gorca/weights/gorca-weights-v1.gwgt` (`$HOME/.local/share/...` fallback). The
+daemon loads the configured pack at startup only when `representation`, `semantic_graph` and
+`learned_weights` are effective; a pack failure logs a warning, increments
+`repr_learned_pack_failures`/`repr_learned_fallbacks` and keeps the closed-form baseline. The
+`degtyar_adapter` kind is accepted by the codec but has no shipped pack or validation path; no
+pack is ever fetched or redistributed.
+
+**Diagnostics and counters.** `gorca ctl status` and `counters.toml [extra]` include:
+`exp_events`, `exp_events_dropped`, `exp_heuristic_updates`, `exp_model_steps`,
+`exp_model_rollbacks`, `exp_checkpoint_saves`, `exp_checkpoint_loads`,
+`exp_checkpoint_failures`, `exp_checkpoint_bytes`, `exp_predict_queries`, `map_builds`,
+`map_updates`, `map_failures`, `map_bytes`, `exp_layer_experience_heuristics`,
+`exp_layer_content_map`; and, with the content backend active, `repr_learned_pack_failures`,
+`repr_learned_queries`, `repr_learned_fallbacks`, `repr_weights_loaded`, `repr_weights_bytes`,
+`repr_weights_id`, `repr_weights_version` and `repr_weights_sha256`. They carry counts, bytes,
+versions and opaque ids/tags only, never content, keys, tensor values or checkpoint bodies. There
+is no `gorca doctor` command; the full layer registry is a Rust API, and per-item explain reasons
+are shown in the `info.suggestions` chooser as localized wording (no scores spoken). The full
+user-facing behaviour and limitations are in
+[`docs/user-guide/adaptive-layers.md`](user-guide/adaptive-layers.md).
+
+Latest evidence is the final 0.8.0 gate run
+`docs/reports/2026-12-23-test-engineer-block080-results/gates-20261223T184002Z-TAZPkX/`
+(release, `powersave`, load ~4.8–6.1, 0 failed steps), overall **PARTIAL**: LC-G1/G2/G3/G10,
+CD-T1/T2/T8, SCHEMA-12, N2, X5-X6-X10 and COUNTERS-HEALTH pass; LC-G4 (key→speech Δp99
+0.014 ms; full suggestion-query and checkpoint reader-stall timings unmeasured), LC-G5, LC-G6,
+LC-G7 (held-out quality gate not met), LC-G8, LC-G9, CD-B1/bench and nested CB-7 are partial;
+CD-P remains open. Map fixtures (D=512): build 2k p95 58.75 ms and 10k p95 363.13 ms, update p95
+8.20/43.64 ms, `trust@10` 0.9700; checkpoint 168 bytes (`0600` file, `0700` dir), canary 0;
+training repro SHA-256 `d3ef28f4…af64a`.
+
+## Compute layer and CPU overrides
+
+`gorca-cpu` detects the CPU once at process start (`init` is the first statement of the daemon's
+`main`) and resolves the kernel table before argument or config parsing. Two equivalent
+diagnostic overrides force extensions off transitively: `--cpu-disable=LIST` (a minimal argv scan
+that runs no kernel) and the environment variable `GORCA_CPU_DISABLE=LIST` (`--cpu-disable` wins).
+`LIST` is a comma-separated feature list such as `avx2,bmi2`, or `all`/`portable` to disable every
+tier. No new environment variable is added. The list is printed in the active report; one INFO log
+line is emitted per missing/disabled feature and unknown names are reported once. `gorca --version
+--verbose` prints the CPU fingerprint, detected/disabled/in-use features, resolver source and one
+`kernel <id>: <impl> [<class>]` line per kernel. The same report is in crash reports.
+
+Every kernel declares a numeric class: `Exact` (bit-identical to the portable specification; the
+text kernels `utf8-scalar-count`, `common-prefix-chars`, `utf8-extend-chars`), `ExactOrder`
+(`f32-topk`) or `Bounded { max_ulp, max_abs }` (`f32-dot-fast` 32 ulp/1e-4, `f32-axpy` 4 ulp/4e-7,
+`f32-matvec`/`f32-matvec-t`/`f32-gemm-small` 64 ulp/1e-3, `f32-exp`/`f32-tanh`/`f32-sigmoid`
+16 ulp/1e-6, `f32-softmax-masked` 64 ulp/1e-5 with exact argmax, `f32-l2sq` 1e-9 absolute).
+`Bounded` kernels are used only by advisory layers (SOM, future model) or inside exact-preserving
+screening (below). Safe modules `gorca_cpu::{vector,matrix,elem,topk}` and `AlignedF32` are the
+only public surface; all `unsafe` and `#[target_feature]` code stays in `gorca-cpu/src/arch/`
+(and the pre-existing `gorca-input-xkb`), enforced by `xtask deps` rule 18. Tiers: x86_64
+portable/SSE2 → SSE4.1 → AVX → AVX2 → AVX2+FMA (preferred; FMA is a separate requirement);
+aarch64 baseline NEON through the same table; AVX-512 and AVX10.1 are detected but have no kernel
+implementation. Deterministic `exp`/`tanh`/`sigmoid` use in-crate polynomial/rational
+approximations with golden bits and no libm; canonical arithmetic is portable, inference may use
+dispatched kernels. `f32-gemm-small` is implemented/tested but deferred by ADR-0038 Q-C5.
+
+Content/vector screening is exact-preserving: `gorca-vector::knn_screen_exact` and the blocked-SoA
+`ExactF32` screen (fast `f32-dot-fast`/`f32-matvec-t` scores, band `2 × error bound`, canonical
+rescore and canonical `(score desc, id asc)` order) and the `gorca-content` `knn_fused`/
+semantic-alternative screens (per-view fast dots, mask-scaled margins, Q16 near-zero guard) only
+propose candidates; every retained candidate is rescored canonically, so outputs stay bit-identical
+to the scalar scan under every disable profile. With `GORCA_CPU_DISABLE=all` the canonical scan
+runs unchanged. `rank_related_v2` full lists stay canonical; `gorca-features` hashing stays scalar.
+Latest measured summary (0.8b1/0.8b2 host, shared load): dot 14.9×, matvec ~7.5×, softmax ~5.8×,
+topk ~5.5× at 10k, tanh ~4.0×; `axpy` and `matvec-t` are memory-bound (1.0–2.2×, not meeting the
+2× gate at every size). Final run `gates-20261223T184002Z-TAZPkX` caller bench host vs
+`GORCA_CPU_DISABLE=all`: fused scan 10k p99 0.670 vs 1.261 ms (earlier 0.640/1.226 and
+0.913/1.769 ms; 0.8b2 0.954/1.628 ms), 100k 9.375 vs 12.762 ms, semantic alternative 10k 0.700
+vs 1.269 ms, warm Related rank 10k 4.709 vs 5.053 ms; direct CB-6 gate host fused 10k 1.078 ms /
+100k 10.353 ms (pass) and portable 10k 2.484 ms (pass), but portable 100k 21.062 ms > 20 ms
+limit (fail; mean 14.656, p50 12.725 ms; isolated rerun 13.49 ms pass), semantic alternative
+10k host 0.714 vs portable 1.877 ms; runtime warm content query 10k host 12.508 vs portable
+17.205 ms; cold build 10k p95 host 431.3 vs portable 426.8 ms; host RSS/VmHWM 48,696 KiB;
+dispatch overhead ≤ 2.28 ns through the table (gate ≤ 3 ns). CI runs the full workspace
+under `GORCA_CPU_DISABLE=all` and a `cpu-matrix` job over `""`, `all`, `avx2`, `avx2,fma`,
+`avx2,fma,sse4.1`; the Intel SDE (`-nhm`, `-hsw`, `-skx`, `-icx`) and `qemu-aarch64` jobs are
+manual and unverified. ADR-0038 CD-P (profile), full CD-B1 (PX-7 v3-vs-default; `CD-B1/bench`
+partial in the final run) and the `cpu_f32_equiv` fuzz target remain open. Design, recipe, kernel
+table and measured numbers: [`docs/design/cpu-kernels.md`](design/cpu-kernels.md).
+
 ## Default configuration
 
 ```toml
 # gorca settings: every key at its default. Delete what you do not change.
 # Keymap overrides go in [keymap.<context>] tables (see docs/config-reference.md).
-schema = 11
+schema = 12
 
 [keyboard]
 # Key bindings preset. (one of "nvda" or "orca")
@@ -791,6 +1032,18 @@ addon_changed = true
 addon_incompatible = true
 # Speak once when the braille display is lost or restored, unavailable, or a table falls back. (true or false)
 braille = true
+# Announce when the suggestions list is ordered by local experience. (true or false)
+suggestions_adaptive = true
+# Announce when the content map falls back to the elements list. (true or false)
+map_fallback = true
+# Announce when a map result is partial. (true or false)
+map_partial = true
+# Confirm when local experience data is reset. (true or false)
+experience_reset = true
+# Announce when experience data is not available. (true or false)
+experience_unavailable = true
+# Announce an extra map cell member summary. (true or false)
+map_cell = true
 
 [review]
 # Moving into focus mode moves the review cursor to the focused object. (true or false)
@@ -913,10 +1166,20 @@ representation = false
 related = false
 # Experimental extractive gist output. Reserved; effective only with experimental.representation and experimental.related; requires restart. (true or false)
 summaries = false
-# Reserved future map surface feature. Accepted with no effect in 0.6.0. (true or false)
+# Reserved content map surface. Effective only with experimental.representation and experimental.semantic_graph; requires restart. (true or false)
 map_surface = false
 # Experimental multi-view content pipeline, calibrated similarity and related-content ranking. Effective only with experimental.representation; requires restart. (true or false)
 semantic_graph = false
 # Separately scored semantic alternative for uncovered content (similar or nearby covered content). Effective only with experimental.representation and experimental.semantic_graph; requires restart. (true or false)
 semantic_alternative = false
+# Master switch for the local, opt-in experience layer. When off, no event collector, worker, cache or checkpoint file exists. Requires restart. (true or false)
+experience = false
+# Deterministic local navigation habits and suggestion ordering. Effective only with experimental.experience; requires restart. (true or false)
+experience_heuristics = false
+# Reserved online recurrent experience model. Effective only with experimental.experience; requires restart. (true or false)
+experience_model = false
+# Reserved experience map surface. Effective only with experimental.experience; requires restart. (true or false)
+experience_map = false
+# Reserved verified learned weight packs. Effective only with experimental.semantic_graph and a verified pack; requires restart. (true or false)
+learned_weights = false
 ```

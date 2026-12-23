@@ -1,0 +1,12 @@
+   Compiling ext-vte v0.7.0 (<repo>/extensions/ext-vte)
+   Compiling gorca-daemon v0.7.0 (<repo>/crates/gorca-daemon)
+   Compiling gorca-testkit v0.7.0 (<repo>/crates/gorca-testkit)
+    Finished `release` profile [optimized + debuginfo] target(s) in 48.26s
+     Running tests/content_perf.rs (target/release/deps/content_perf-8e185dbbf517ed26)
+
+running 1 test
+test cb6_fused_scan_and_semantic_alt ... GATE_CB6_SCAN {"fused_lazy_scan":{"100k":{"candidates":100000,"limit_ms":20.0,"p99_ms":9.994219000000001,"pass":true,"summary":{"max_ms":9.994219000000001,"mean_ms":9.355522950000001,"min_ms":8.938394,"n":20,"p50_ms":9.32101,"p95_ms":9.787016000000001,"p99_ms":9.994219000000001}},"10k":{"candidates":10000,"limit_ms":3.0,"p99_ms":0.943472,"pass":true,"summary":{"max_ms":0.943472,"mean_ms":0.5499831399999999,"min_ms":0.509766,"n":50,"p50_ms":0.52796,"p95_ms":0.684697,"p99_ms":0.943472}}},"profile":"release","semantic_alt_10k":{"candidates":10000,"limit_ms":50.0,"p99_ms":0.5531349999999999,"pass":true,"summary":{"max_ms":0.5531349999999999,"mean_ms":0.41906903999999995,"min_ms":0.394151,"n":50,"p50_ms":0.401144,"p95_ms":0.501431,"p99_ms":0.5531349999999999}},"table_fusion":{"kmax":16,"tau_q16":58982,"version":"similarity.v2"}}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.39s
+

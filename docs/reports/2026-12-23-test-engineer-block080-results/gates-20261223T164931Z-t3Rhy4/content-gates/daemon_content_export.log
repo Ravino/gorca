@@ -1,0 +1,52 @@
+   Compiling gorca-model v0.7.0 (<repo>/crates/gorca-model)
+   Compiling ext-vte v0.7.0 (<repo>/extensions/ext-vte)
+   Compiling gorca-rt v0.7.0 (<repo>/crates/gorca-rt)
+   Compiling gorca-braille v0.7.0 (<repo>/crates/gorca-braille)
+   Compiling gorca-fuse v0.7.0 (<repo>/crates/gorca-fuse)
+   Compiling gorca-graph v0.7.0 (<repo>/crates/gorca-graph)
+   Compiling gorca-text v0.7.0 (<repo>/crates/gorca-text)
+   Compiling gorca-layer v0.7.0 (<repo>/crates/gorca-layer)
+   Compiling gorca-present-ir v0.7.0 (<repo>/crates/gorca-present-ir)
+   Compiling gorca-sem-atspi v0.7.0 (<repo>/crates/gorca-sem-atspi)
+   Compiling gorca-features v0.7.0 (<repo>/crates/gorca-features)
+   Compiling gorca-identity v0.7.0 (<repo>/crates/gorca-identity)
+   Compiling gorca-sem-accesskit v0.7.0 (<repo>/crates/gorca-sem-accesskit)
+   Compiling gorca-doc v0.7.0 (<repo>/crates/gorca-doc)
+   Compiling gorca-config v0.7.0 (<repo>/crates/gorca-config)
+   Compiling gorca-ingress v0.7.0 (<repo>/crates/gorca-ingress)
+   Compiling gorca-output-api v0.7.0 (<repo>/crates/gorca-output-api)
+   Compiling gorca-input-api v0.7.0 (<repo>/crates/gorca-input-api)
+   Compiling gorca-dbus v0.7.0 (<repo>/crates/gorca-dbus)
+   Compiling gorca-connector-api v0.7.0 (<repo>/crates/gorca-connector-api)
+   Compiling gorca-fact-api v0.7.0 (<repo>/crates/gorca-fact-api)
+   Compiling gorca-doc-source-api v0.7.0 (<repo>/crates/gorca-doc-source-api)
+   Compiling gorca-speech v0.7.0 (<repo>/crates/gorca-speech)
+   Compiling gorca-mirror v0.7.0 (<repo>/crates/gorca-mirror)
+   Compiling gorca-exp v0.7.0 (<repo>/crates/gorca-exp)
+   Compiling gorca-present v0.7.0 (<repo>/crates/gorca-present)
+   Compiling gorca-represent v0.7.0 (<repo>/crates/gorca-represent)
+   Compiling gorca-testkit v0.7.0 (<repo>/crates/gorca-testkit)
+   Compiling gorca-shell-helper v0.7.0 (<repo>/crates/gorca-shell-helper)
+   Compiling gorca-doc-source-atspi v0.7.0 (<repo>/crates/gorca-doc-source-atspi)
+   Compiling gorca-input-mutter v0.7.0 (<repo>/crates/gorca-input-mutter)
+   Compiling gorca-core v0.7.0 (<repo>/crates/gorca-core)
+   Compiling gorca-plugin-host v0.7.0 (<repo>/crates/gorca-plugin-host)
+   Compiling gorca-connector-atspi v0.7.0 (<repo>/crates/gorca-connector-atspi)
+   Compiling gorca-connector-accesskit v0.7.0 (<repo>/crates/gorca-connector-accesskit)
+   Compiling gorca-input-xkb v0.7.0 (<repo>/crates/gorca-input-xkb)
+   Compiling gorca-braille-brlapi v0.7.0 (<repo>/crates/gorca-braille-brlapi)
+   Compiling gorca-speech-ssip v0.7.0 (<repo>/crates/gorca-speech-ssip)
+   Compiling gorca-speech-voicego v0.7.0 (<repo>/crates/gorca-speech-voicego)
+   Compiling gorca-ext-host v0.7.0 (<repo>/crates/gorca-ext-host)
+   Compiling gorca-daemon v0.7.0 (<repo>/crates/gorca-daemon)
+    Finished `release` profile [optimized + debuginfo] target(s) in 2m 28s
+     Running unittests src/lib.rs (target/release/deps/gorca_daemon-298e0523f8e884b8)
+
+running 4 tests
+test content_export::tests::content_export_args_parse ... ok
+test content_export::tests::content_export_is_deterministic_text_free_and_marks_views ... ok
+test content_export::tests::content_export_out_is_mode_600_and_errors_are_explicit ... ok
+test content_export::tests::content_export_include_eval_is_optional_text_free_and_deterministic ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 226 filtered out; finished in 0.00s
+

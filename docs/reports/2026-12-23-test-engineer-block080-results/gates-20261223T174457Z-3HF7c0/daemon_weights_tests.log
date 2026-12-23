@@ -1,0 +1,13 @@
+   Compiling ext-vte v0.7.0 (<repo>/extensions/ext-vte)
+   Compiling gorca-daemon v0.7.0 (<repo>/crates/gorca-daemon)
+    Finished `release` profile [optimized + debuginfo] target(s) in 1m 46s
+     Running unittests src/lib.rs (target/release/deps/gorca_daemon-298e0523f8e884b8)
+
+running 4 tests
+test cli::tests::weights_verify_parses_and_pack_path_resolves ... ok
+test weights::tests::verify_fails_closed_on_missing_invalid_and_no_path ... ok
+test weights::tests::verify_prints_metadata_only ... ok
+test weights::tests::verify_json_and_default_path_are_metadata_only ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 226 filtered out; finished in 0.00s
+

@@ -1,0 +1,42 @@
+    Finished `bench` profile [optimized + debuginfo] target(s) in 0.05s
+     Running benches/scan.rs (target/release/deps/scan-f98a924329ca0e6c)
+Benchmarking fused-scan/knn-fused/10k
+Benchmarking fused-scan/knn-fused/10k: Warming up for 200.00 ms
+Benchmarking fused-scan/knn-fused/10k: Collecting 10 samples in estimated 503.02 ms (495 iterations)
+Benchmarking fused-scan/knn-fused/10k: Analyzing
+fused-scan/knn-fused/10k
+                        time:   [1.0126 ms 1.0267 ms 1.0392 ms]
+                        change: [+123.00% +130.28% +137.31%] (p = 0.00 < 0.05)
+                        Performance has regressed.
+Benchmarking fused-scan/knn-fused/100k
+Benchmarking fused-scan/knn-fused/100k: Warming up for 200.00 ms
+
+Warning: Unable to complete 10 samples in 500.0ms. You may wish to increase target time to 700.8ms or enable flat sampling.
+Benchmarking fused-scan/knn-fused/100k: Collecting 10 samples in estimated 700.81 ms (55 iterations)
+Benchmarking fused-scan/knn-fused/100k: Analyzing
+fused-scan/knn-fused/100k
+                        time:   [12.551 ms 12.706 ms 12.884 ms]
+                        change: [+26.952% +30.468% +33.954%] (p = 0.00 < 0.05)
+                        Performance has regressed.
+
+Benchmarking semantic-alt/content-similar/10k
+Benchmarking semantic-alt/content-similar/10k: Warming up for 200.00 ms
+Benchmarking semantic-alt/content-similar/10k: Collecting 10 samples in estimated 525.34 ms (495 iterations)
+Benchmarking semantic-alt/content-similar/10k: Analyzing
+semantic-alt/content-similar/10k
+                        time:   [1.0221 ms 1.0316 ms 1.0416 ms]
+                        change: [+104.02% +113.60% +122.19%] (p = 0.00 < 0.05)
+                        Performance has regressed.
+
+Benchmarking warm-rank/related-v2/10k
+Benchmarking warm-rank/related-v2/10k: Warming up for 200.00 ms
+Benchmarking warm-rank/related-v2/10k: Collecting 10 samples in estimated 666.15 ms (165 iterations)
+Benchmarking warm-rank/related-v2/10k: Analyzing
+warm-rank/related-v2/10k
+                        time:   [3.9855 ms 4.0395 ms 4.1139 ms]
+                        change: [+3.3042% +9.9619% +16.022%] (p = 0.01 < 0.05)
+                        Performance has regressed.
+Found 2 outliers among 10 measurements (20.00%)
+  1 (10.00%) high mild
+  1 (10.00%) high severe
+

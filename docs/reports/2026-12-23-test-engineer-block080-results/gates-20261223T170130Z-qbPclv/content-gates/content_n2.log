@@ -1,0 +1,10 @@
+   Compiling gorca-testkit v0.7.0 (<repo>/crates/gorca-testkit)
+    Finished `release` profile [optimized + debuginfo] target(s) in 35.60s
+     Running tests/content_core.rs (target/release/deps/content_core-f99547d44ca2673e)
+
+running 1 test
+test cb8_content_private_session_ui_en_ru_flag_off ... GATE_CB8 {"braille_unchanged":true,"canaries_absent":true,"content_views_en":"window: 7 nodes, 4 covered, 2 partial, 1 uncovered, 0 unknown text content: 2 code: 1 math: 2 described figure: 1 undescribed figure: 1 no requirement: 3 no covered alternative content views: 8 text, 9 structure, 9 layout, 1 code","content_views_ru":"окно: узлов 7, покрыто 4, частично 2, не покрыто 1, неизвестно 0 текстовое содержимое: 2 код: 1 математика: 2 рисунок с описанием: 1 рисунок без описания: 1 без требования: 3 покрытой альтернативы нет представления содержимого: текст 8, структура 9, вёрстка 9, код 1","counters":{"content_builds":1,"content_queries":1,"enrich_inferred":1,"enrich_queries":1,"graph_edges":0,"semantic_alt_hits":1,"semantic_alt_queries":1},"flags":{"related_v2_enabled":true,"semantic_alternative_enabled":true,"semantic_graph_enabled":true},"graph_edges_zero":true,"related_disclosed_inferred":true,"related_first_speech":"ranking inferred missing content views from related blocks","related_item_present":true,"related_summary_speech":"related here Code sample object 1 of 8 related, 8 items","semantic_alt_overlay":{"budget_bytes":16777216,"bytes":168,"entries":1,"within_budget":true},"semantic_alt_speech":"similar covered content, inferred from related blocks: Garden diagram, image","settings_unchanged":true}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+

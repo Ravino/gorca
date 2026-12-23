@@ -1,0 +1,11 @@
+    Blocking waiting for file lock on build directory
+    Finished `release` profile [optimized + debuginfo] target(s) in 2.18s
+     Running `target/release/xtask deps`
+dependency rules: ok (59 workspace crates, 341 packages)
+architecture rule: ok (std::arch/target_feature only in gorca-cpu/src/arch/ and gorca-input-xkb; no target-cpu=native build settings)
+environment rule: ok (only gorca-daemon/src/main.rs reads the environment)
+entry rule: ok (only gorca-fuse uses `entry_unmasked`)
+xtask strings: ok (1316 literals, 285 allowed)
+legacy rule: ok (no use of a legacy API; no allowlist)
+host feature rule: ok (only gorca-present may enable `gorca-present-ir/host`)
+secret rule: ok (secrecy is asked through NodeSnapshot::is_sensitive / is_secret_entry only)
