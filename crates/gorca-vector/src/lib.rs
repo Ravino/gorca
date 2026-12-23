@@ -1,18 +1,52 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Exact f32 vector index and canonical scalar cosine (ADR-0002 §5.2, ADR-0036 §3.8).
 //!
-//! `ExactF32` is the only implementation in 0.6.0: a deterministic scalar scan with the
-//! filter applied before ranking, ties broken by [`ItemId`] ascending and a fixed scalar
-//! dot-product accumulation order. No SIMD, no ANN, no tokio, no transport.
+//! `ExactF32` is the only implementation in 0.6.0: a deterministic scan with the filter applied
+//! before ranking, ties broken by [`ItemId`] ascending and a fixed scalar dot-product
+//! accumulation order. The canonical [`dot`]/[`cosine`] path stays inline scalar (ADR-0038
+//! NC-2); the blocked scan can use a bounded `gorca-cpu` kernel only inside the exact-preserving
+//! [`knn_screen_exact`] wrapper (NC-3), which always rescores retained candidates canonically.
+//! No ANN, no tokio, no transport.
 
 use std::cmp::Ordering;
 use std::sync::Arc;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 
+use gorca_cpu::matrix::matvec_t as cpu_matvec_t;
+use gorca_cpu::topk::topk as cpu_topk;
+use gorca_cpu::vector::dot as cpu_dot;
 use smallvec::SmallVec;
 
 #[cfg(test)]
 mod tests;
+
+/// Minimum vector length for the blocked-SoA screened scan: below it the portable
+/// `f32-matvec-t` wrapper is the canonical scalar scan and screening cannot pay for its
+/// selection pass. Chosen from `benches/knn_scan.rs` (ADR-0038 NC-3).
+pub const MIN_SCAN: usize = 128;
+/// Extra candidates kept in the fast top-m set beyond `k` (ADR-0038 NC-3 `k + slack`).
+const SCREEN_SLACK: usize = 8;
+
+/// Whether `f32-matvec-t` resolved to an accelerated implementation.
+fn matvec_t_accelerated() -> bool {
+    static ACCELERATED: OnceLock<bool> = OnceLock::new();
+    *ACCELERATED.get_or_init(|| {
+        gorca_cpu::active()
+            .choice("f32-matvec-t")
+            .is_some_and(|choice| !choice.is_portable())
+    })
+}
+
+/// Whether `f32-dot-fast` resolved to an accelerated implementation.
+fn dot_accelerated() -> bool {
+    static ACCELERATED: OnceLock<bool> = OnceLock::new();
+    *ACCELERATED.get_or_init(|| {
+        gorca_cpu::active()
+            .choice("f32-dot-fast")
+            .is_some_and(|choice| !choice.is_portable())
+    })
+}
 
 /// Stable item identity inside one [`VectorIndex`] (a unique content key's local slot).
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash, Ord, PartialOrd)]
@@ -129,6 +163,125 @@ fn unit_small(v: &[f32]) -> SmallVec<[f32; 256]> {
         out.push((f64::from(x) / norm) as f32);
     }
     out
+}
+
+/// Outcome of the blocked screening pass.
+enum ScreenOutcome {
+    /// Screening completed with exact canonical rescores.
+    Done(SmallVec<[(ItemId, f32); 16]>),
+    /// Cancellation was observed; the caller reports `None`.
+    Cancelled,
+    /// Inputs outside the screening domain (non-finite/large `upsert_shared` values or a
+    /// dimension above the kernel domain); fall back to the canonical scan.
+    Unsupported,
+}
+
+/// NC-3 selection over retained `(position, fast_score)` pairs: keep the top `k + slack` fast
+/// scores and every candidate within `band` of the k-th fast score, returning the unique
+/// positions to rescore canonically. `band` is `2 * err_bound` (plus the Q16 bucket for Q16
+/// outputs). Uses the ExactOrder `f32-topk` kernel for the fast top-m selection.
+fn select_screened_indices(retained: &[(usize, f32)], k: usize, band: f64) -> Vec<usize> {
+    if retained.is_empty() || k == 0 {
+        return Vec::new();
+    }
+    let m = k.saturating_add(SCREEN_SLACK).min(retained.len());
+    if m == retained.len() {
+        return retained.iter().map(|&(pos, _)| pos).collect();
+    }
+    let scores: Vec<f32> = retained.iter().map(|&(_, score)| score).collect();
+    let mut top = vec![(u32::MAX, f32::NAN); m];
+    let got = cpu_topk(&scores, m, &mut top);
+    let mut chosen = vec![false; retained.len()];
+    let mut out: Vec<usize> = Vec::with_capacity(m);
+    for &(pos, _) in &top[..got] {
+        let Ok(pos) = usize::try_from(pos) else {
+            continue;
+        };
+        if pos < retained.len() && !chosen[pos] {
+            chosen[pos] = true;
+            out.push(pos);
+        }
+    }
+    let kth = if got >= k {
+        top.get(k - 1)
+            .map_or(f64::NEG_INFINITY, |&(_, score)| f64::from(score))
+    } else {
+        f64::NEG_INFINITY
+    };
+    let cutoff = kth - band;
+    for (pos, &(_, score)) in retained.iter().enumerate() {
+        if !chosen[pos] && f64::from(score) >= cutoff {
+            chosen[pos] = true;
+            out.push(pos);
+        }
+    }
+    out.sort_unstable();
+    out.into_iter()
+        .filter_map(|pos| retained.get(pos).map(|&(p, _)| p))
+        .collect()
+}
+
+/// Exact-preserving kNN screening over plain candidate vectors (ADR-0038 NC-3).
+///
+/// Fast scores come from the bounded `f32-dot-fast` kernel via [`gorca_cpu::vector::dot`];
+/// the top `k + slack` and every candidate within `2 * err_bound` of the k-th fast score are
+/// rescored with the canonical scalar [`dot`] and sorted by `(score desc, ItemId asc)`. The
+/// result is bit-identical to a full canonical scan over the same filter. Candidates are
+/// unit-normalised with the same fixed-order rule as [`cosine`]; dimensions above 4096 use the
+/// canonical path directly.
+#[must_use]
+pub fn knn_screen_exact(
+    q: &[f32],
+    candidates: &[(ItemId, &[f32])],
+    k: usize,
+    filter: &dyn Fn(ItemId) -> bool,
+) -> SmallVec<[(ItemId, f32); 16]> {
+    if k == 0 || candidates.is_empty() {
+        return SmallVec::new();
+    }
+    let max_dim = candidates
+        .iter()
+        .map(|(_, vector)| vector.len())
+        .max()
+        .unwrap_or(0)
+        .max(q.len());
+    if max_dim > 4096 || q.len() > 4096 || !dot_accelerated() {
+        let qn = unit_small(q);
+        let mut hits: SmallVec<[(ItemId, f32); 16]> = SmallVec::new();
+        for &(id, vector) in candidates {
+            if !filter(id) {
+                continue;
+            }
+            let cn = unit_small(vector);
+            offer(&mut hits, k, id, dot(&qn, &cn));
+        }
+        return hits;
+    }
+    let qn = unit_small(q);
+    let margin = gorca_cpu::vector::dot_error_bound(max_dim);
+    let mut retained: Vec<(usize, f32)> = Vec::new();
+    for (pos, &(id, vector)) in candidates.iter().enumerate() {
+        if !filter(id) {
+            continue;
+        }
+        let cn = unit_small(vector);
+        let common = qn.len().min(cn.len());
+        let fast = cpu_dot(&qn[..common], &cn[..common]);
+        retained.push((pos, fast));
+    }
+    let band = 2.0 * margin;
+    let selected = select_screened_indices(&retained, k, band);
+    let mut hits: SmallVec<[(ItemId, f32); 16]> = SmallVec::new();
+    for pos in selected {
+        let Some(&(id, vector)) = candidates.get(pos) else {
+            continue;
+        };
+        let cn = unit_small(vector);
+        hits.push((id, dot(&qn, &cn)));
+    }
+    hits.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    hits.truncate(k);
+    hits
 }
 
 /// One block of eight candidates in dimension-major (structure-of-arrays) layout:
@@ -265,6 +418,20 @@ impl ExactF32 {
         )
     }
 
+    /// Exact-preserving screened scan (ADR-0038 NC-3). Identical result to the canonical
+    /// [`Self::knn`] scan; uses the bounded blocked-SoA kernel for candidate screening when the
+    /// dimension is at least [`MIN_SCAN`] and `k` is small relative to the index, otherwise
+    /// the canonical scan.
+    #[must_use]
+    pub fn knn_screen_exact(
+        &self,
+        q: &[f32],
+        k: usize,
+        filter: &dyn Fn(ItemId) -> bool,
+    ) -> SmallVec<[(ItemId, f32); 16]> {
+        self.knn_cancelled(q, k, filter, None).unwrap_or_default()
+    }
+
     /// Exact scan with an optional cooperative cancellation flag. Returns `None` when the flag
     /// was observed set before a result was produced (the caller reports a typed timeout).
     #[must_use]
@@ -282,6 +449,19 @@ impl ExactF32 {
         let qn = unit_small(q);
         let n = self.ids.len();
         let blocks = n.div_ceil(8);
+        // NC-3 blocking top-k screen when k is small relative to the index and the SoA block is
+        // above the measured threshold; large-k ranking keeps the canonical scan below.
+        if (MIN_SCAN..=4096).contains(&dim)
+            && matvec_t_accelerated()
+            && n > k.saturating_add(SCREEN_SLACK)
+            && !(k >= 64 && k.saturating_mul(4) >= n)
+        {
+            match self.screen_scan(&qn, dim, k, filter, cancel) {
+                ScreenOutcome::Done(hits) => return Some(hits),
+                ScreenOutcome::Cancelled => return None,
+                ScreenOutcome::Unsupported => {}
+            }
+        }
         // Ranking requests every unique key as k. A bounded top-k list would be quadratic there;
         // collect and sort once instead whenever k is a meaningful fraction of the index.
         if k >= 64 && k.saturating_mul(4) >= n {
@@ -316,6 +496,100 @@ impl ExactF32 {
             }
         }
         Some(hits)
+    }
+
+    /// Canonical fixed-order dot of one stored lane (identical order to [`Self::scan_block`]).
+    fn exact_dot_lane(&self, pos: usize, dim: usize, qn: &[f32]) -> f32 {
+        let block = pos / 8;
+        let lane = pos % 8;
+        let base = block * dim * 8;
+        let mut sum = 0.0f32;
+        for d in 0..dim {
+            let i = base + d * 8 + lane;
+            if let (Some(&value), Some(&q)) = (self.data.get(i), qn.get(d)) {
+                sum += q * value;
+            }
+        }
+        sum
+    }
+
+    /// Blocked-SoA NC-3 screening: a `dim x 8` block is exactly the `f32-matvec-t` shape
+    /// `A^T q`, so each block's eight candidate fast scores come from the bounded kernel.
+    /// Only retained candidates are rescored with [`Self::exact_dot_lane`].
+    fn screen_scan(
+        &self,
+        qn: &[f32],
+        dim: usize,
+        k: usize,
+        filter: &dyn Fn(ItemId) -> bool,
+        cancel: Option<&AtomicBool>,
+    ) -> ScreenOutcome {
+        let n = self.ids.len();
+        let blocks = n.div_ceil(8);
+        let margin = gorca_cpu::matrix::matvec_t_error_bound(dim);
+        let mut scores = vec![f32::NAN; n];
+        let mut allowed = 0usize;
+        for block in 0..blocks {
+            if let Some(cancel) = cancel
+                && block.is_multiple_of(128)
+                && cancel.load(AtomicOrdering::Relaxed)
+            {
+                return ScreenOutcome::Cancelled;
+            }
+            let base_pos = block * 8;
+            let valid = (n - base_pos).min(8);
+            let mut lane_allowed = [false; 8];
+            let mut any = false;
+            for (lane, allowed_lane) in lane_allowed.iter_mut().enumerate().take(valid) {
+                if let Some(id) = self.ids.get(base_pos + lane)
+                    && filter(*id)
+                {
+                    *allowed_lane = true;
+                    any = true;
+                }
+            }
+            if !any {
+                continue;
+            }
+            let data_base = block * dim * 8;
+            let Some(end) = data_base.checked_add(dim.saturating_mul(8)) else {
+                return ScreenOutcome::Unsupported;
+            };
+            let Some(block_data) = self.data.get(data_base..end) else {
+                return ScreenOutcome::Unsupported;
+            };
+            let mut fast = [0.0f32; 8];
+            cpu_matvec_t(block_data, qn, &mut fast, dim, 8);
+            for lane in 0..valid {
+                if !lane_allowed[lane] {
+                    continue;
+                }
+                let score = fast[lane];
+                if !score.is_finite() || score.abs() > 4.0 {
+                    return ScreenOutcome::Unsupported;
+                }
+                scores[base_pos + lane] = score;
+                allowed += 1;
+            }
+        }
+        if allowed == 0 {
+            return ScreenOutcome::Done(SmallVec::new());
+        }
+        let retained: Vec<(usize, f32)> = scores
+            .iter()
+            .enumerate()
+            .filter_map(|(pos, &score)| (!score.is_nan()).then_some((pos, score)))
+            .collect();
+        let selected = select_screened_indices(&retained, k, 2.0 * margin);
+        let mut hits: SmallVec<[(ItemId, f32); 16]> = SmallVec::new();
+        for pos in selected {
+            if let Some(&id) = self.ids.get(pos) {
+                hits.push((id, self.exact_dot_lane(pos, dim, qn)));
+            }
+        }
+        hits.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        hits.truncate(k);
+        ScreenOutcome::Done(hits)
     }
 
     /// Score the valid, filter-accepted lanes of one block (`None` for padded/filtered lanes).

@@ -234,3 +234,223 @@ fn batched_topk_matches_full_sort_scores_bits_ties_and_filters() {
         idx.knn(&q, 10, &|_| true)
     );
 }
+
+#[test]
+fn screened_scan_and_free_wrapper_match_canonical_with_near_ties() {
+    // Dimensions above MIN_SCAN exercise the blocked-SoA screening path when an accelerated
+    // matvec-t is resolved; the same assertions hold on the canonical path under
+    // GORCA_CPU_DISABLE=all. Near-tie candidates cluster at cosine ~1 so the screening band
+    // must retain them and the canonical rescore fixes exact scores and tie order.
+    for dim in [128usize, 256, 512] {
+        let n = 173u32;
+        let q = f32s(dim, 900 + dim as u64);
+        let qn = unit_arc(&q);
+        let mut idx = ExactF32::new(dim as u16);
+        let mut raw: Vec<(ItemId, Vec<f32>)> = Vec::new();
+        for id in 0..n {
+            let mut v = if id < 40 {
+                // Near-identical candidates: q plus tiny per-id noise.
+                let noise = f32s(dim, 2000 + u64::from(id));
+                q.iter().zip(noise).map(|(&a, b)| a + b * 1e-3).collect()
+            } else if id % 17 == 0 {
+                q.clone()
+            } else {
+                f32s(dim, 3000 + u64::from(id))
+            };
+            if id == 73 {
+                // Exact duplicate of candidate 0 forces a score tie across ids.
+                v = raw[0].1.clone();
+            }
+            let stored: Arc<[f32]> = unit_arc(&v);
+            idx.upsert_shared(ItemId(id), Arc::clone(&stored));
+            raw.push((ItemId(id), v));
+        }
+        let filters: [&dyn Fn(ItemId) -> bool; 3] =
+            [&|_| true, &|id| id.0.is_multiple_of(2), &|id| {
+                id.0 % 5 != 0 && id.0 != 77
+            }];
+        for k in [1usize, 10, 30] {
+            for filter in filters {
+                let mut expected: Vec<(ItemId, f32)> = (0..n)
+                    .map(ItemId)
+                    .filter(|&id| filter(id))
+                    .map(|id| {
+                        let stored = idx.vector(id).expect("stored");
+                        let mut sum = 0.0f32;
+                        for i in 0..dim {
+                            sum += qn[i] * stored[i];
+                        }
+                        (id, sum)
+                    })
+                    .collect();
+                expected.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+                expected.truncate(k);
+                for got in [idx.knn(&q, k, filter), idx.knn_screen_exact(&q, k, filter)] {
+                    assert_eq!(got.len(), expected.len(), "dim={dim} k={k}");
+                    for (g, e) in got.iter().zip(&expected) {
+                        assert_eq!(g.0, e.0, "tie order dim={dim} k={k}");
+                        assert_eq!(
+                            g.1.to_bits(),
+                            e.1.to_bits(),
+                            "canonical bits dim={dim} k={k}"
+                        );
+                    }
+                }
+                // Free screening wrapper over plain candidate slices: canonical normalisation
+                // and scalar dot, same filter/k, bit-identical.
+                let candidates: Vec<(ItemId, &[f32])> = raw
+                    .iter()
+                    .map(|(id, vector)| (*id, vector.as_slice()))
+                    .collect();
+                let free_q = unit_small(&q);
+                let mut free_expected: Vec<(ItemId, f32)> = raw
+                    .iter()
+                    .filter(|(id, _)| filter(*id))
+                    .map(|(id, vector)| {
+                        let cn = unit_small(vector);
+                        let common = free_q.len().min(cn.len());
+                        let mut sum = 0.0f32;
+                        for i in 0..common {
+                            sum += free_q[i] * cn[i];
+                        }
+                        (*id, sum)
+                    })
+                    .collect();
+                free_expected.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+                free_expected.truncate(k);
+                let free_got = knn_screen_exact(&q, &candidates, k, filter);
+                assert_eq!(free_got.len(), free_expected.len(), "free dim={dim} k={k}");
+                for (g, e) in free_got.iter().zip(&free_expected) {
+                    assert_eq!(g.0, e.0, "free tie order dim={dim} k={k}");
+                    assert_eq!(
+                        g.1.to_bits(),
+                        e.1.to_bits(),
+                        "free canonical bits dim={dim} k={k}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "CD-T8 10^5 screening fuzz (run with --release --ignored)"]
+fn screening_fuzz_100k_cases_match_canonical() {
+    // Free exact-preserving wrapper: 10^5 cases with clustered near-ties and duplicates.
+    let dim = 32usize;
+    let n = 24usize;
+    let q0 = f32s(dim, 4242);
+    let mut raw: Vec<(ItemId, Vec<f32>)> = Vec::new();
+    for i in 0..n {
+        let v = if i < 12 {
+            let noise = f32s(dim, 100 + i as u64);
+            q0.iter().zip(noise).map(|(&a, b)| a + b * 0.02).collect()
+        } else if i % 5 == 0 {
+            q0.clone()
+        } else {
+            f32s(dim, 200 + i as u64)
+        };
+        raw.push((ItemId(u32::try_from(i).unwrap()), v));
+    }
+    let candidates: Vec<(ItemId, &[f32])> = raw.iter().map(|(id, v)| (*id, v.as_slice())).collect();
+    let mut state = 0xfeed_face_dead_beefu64;
+    for case in 0..100_000u64 {
+        let mut s = state;
+        let q: Vec<f32> = q0
+            .iter()
+            .map(|&x| {
+                s ^= s << 13;
+                s ^= s >> 7;
+                s ^= s << 17;
+                let r = ((s >> 40) as f32 / 16_777_216.0) - 0.5;
+                x + 0.02 * r
+            })
+            .collect();
+        state = s.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+        let k = 1 + usize::try_from(case % 9).unwrap();
+        let bits = state | 1;
+        let filt = |id: ItemId| (bits >> (id.0 % 64)) & 1 == 1;
+        let free_q = unit_small(&q);
+        let mut expected: Vec<(ItemId, f32)> = raw
+            .iter()
+            .filter(|(id, _)| filt(*id))
+            .map(|(id, v)| {
+                let cn = unit_small(v);
+                let common = free_q.len().min(cn.len());
+                let mut sum = 0.0f32;
+                for j in 0..common {
+                    sum += free_q[j] * cn[j];
+                }
+                (*id, sum)
+            })
+            .collect();
+        expected.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        expected.truncate(k);
+        let got = knn_screen_exact(&q, &candidates, k, &filt);
+        assert_eq!(got.len(), expected.len(), "free case {case}");
+        for (g, e) in got.iter().zip(&expected) {
+            assert_eq!(g.0, e.0, "free case {case}");
+            assert_eq!(g.1.to_bits(), e.1.to_bits(), "free case {case}");
+        }
+    }
+    // ExactF32 blocked-SoA screening: 10^5 cases at D=128 above MIN_SCAN.
+    let dim = 128usize;
+    let n = 24u32;
+    let q0 = f32s(dim, 9999);
+    let mut idx = ExactF32::new(dim as u16);
+    let mut stored: Vec<(ItemId, Arc<[f32]>)> = Vec::new();
+    for i in 0..n {
+        let v = if i < 12 {
+            let noise = f32s(dim, 500 + u64::from(i));
+            q0.iter().zip(noise).map(|(&a, b)| a + b * 0.02).collect()
+        } else if i % 5 == 0 {
+            q0.clone()
+        } else {
+            f32s(dim, 700 + u64::from(i))
+        };
+        let vector: Arc<[f32]> = unit_arc(&v);
+        idx.upsert_shared(ItemId(i), Arc::clone(&vector));
+        stored.push((ItemId(i), vector));
+    }
+    let mut state = 0x0bad_f00d_cafe_babeu64;
+    for case in 0..100_000u64 {
+        let mut s = state;
+        let q: Vec<f32> = q0
+            .iter()
+            .map(|&x| {
+                s ^= s << 13;
+                s ^= s >> 7;
+                s ^= s << 17;
+                let r = ((s >> 40) as f32 / 16_777_216.0) - 0.5;
+                x + 0.02 * r
+            })
+            .collect();
+        state = s
+            .wrapping_mul(2_862_933_555_777_941_757)
+            .wrapping_add(3_037_000_493);
+        let k = 1 + usize::try_from(case % 9).unwrap();
+        let bits = state | 1;
+        let filt = |id: ItemId| (bits >> (id.0 % 64)) & 1 == 1;
+        let qn = unit_small(&q);
+        let mut expected: Vec<(ItemId, f32)> = stored
+            .iter()
+            .filter(|(id, _)| filt(*id))
+            .map(|(id, vector)| {
+                let mut sum = 0.0f32;
+                for j in 0..dim {
+                    sum += qn[j] * vector[j];
+                }
+                (*id, sum)
+            })
+            .collect();
+        expected.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        expected.truncate(k);
+        for got in [idx.knn(&q, k, &filt), idx.knn_screen_exact(&q, k, &filt)] {
+            assert_eq!(got.len(), expected.len(), "exact case {case}");
+            for (g, e) in got.iter().zip(&expected) {
+                assert_eq!(g.0, e.0, "exact case {case}");
+                assert_eq!(g.1.to_bits(), e.1.to_bits(), "exact case {case}");
+            }
+        }
+    }
+}

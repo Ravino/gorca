@@ -9,6 +9,14 @@ publish.workspace = true
 
 [dependencies]
 smallvec = { workspace = true }
+gorca-cpu = { workspace = true }
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+criterion = { workspace = true }
+
+[[bench]]
+name = "knn_scan"
+harness = false
