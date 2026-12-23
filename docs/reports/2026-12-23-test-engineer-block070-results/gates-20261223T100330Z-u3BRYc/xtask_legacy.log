@@ -1,0 +1,4 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.05s
+     Running `target/release/xtask legacy`
+legacy rule: ok (no use of a legacy API; no allowlist)
+host feature rule: ok (only gorca-present may enable `gorca-present-ir/host`)

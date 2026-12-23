@@ -1,0 +1,13 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on build directory
+    Finished `release` profile [optimized + debuginfo] target(s) in 47.94s
+     Running tests/content_perf.rs (target/release/deps/content_perf-dced171485dcd71f)
+
+running 1 test
+test cb6_fused_scan_and_semantic_alt ... GATE_CB6_SCAN {"fused_lazy_scan":{"100k":{"candidates":100000,"limit_ms":20.0,"p99_ms":15.588398,"pass":true,"summary":{"max_ms":15.588398,"mean_ms":14.08471225,"min_ms":12.773672999999999,"n":20,"p50_ms":13.912834,"p95_ms":15.195027999999999,"p99_ms":15.588398}},"10k":{"candidates":10000,"limit_ms":3.0,"p99_ms":2.453389,"pass":true,"summary":{"max_ms":2.453389,"mean_ms":1.7323476,"min_ms":1.010951,"n":50,"p50_ms":1.582409,"p95_ms":2.3646309999999997,"p99_ms":2.453389}}},"profile":"release","semantic_alt_10k":{"candidates":10000,"limit_ms":50.0,"p99_ms":1.663298,"pass":true,"summary":{"max_ms":1.663298,"mean_ms":1.3619534999999998,"min_ms":0.997228,"n":50,"p50_ms":1.4566189999999999,"p95_ms":1.6143830000000001,"p99_ms":1.663298}},"table_fusion":{"kmax":16,"tau_q16":58982,"version":"similarity.v2"}}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.61s
+

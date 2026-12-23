@@ -1,0 +1,43 @@
+{
+  "artifacts": [
+    "cb8-off-transcript.json",
+    "gate-cb8.json"
+  ],
+  "command": "tools/private-session.sh --no-display --quiet -- cargo test -p gorca-testkit --test content_core --release -- --ignored --nocapture --test-threads=1",
+  "evidence_dir": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/content-n2-20261223T095136Z-wbzlh5/evidence",
+  "exit_code": 0,
+  "generated_utc": "2026-12-23T09:53:40Z",
+  "host": {
+    "cpu_governor": "powersave",
+    "cpus": 16,
+    "loadavg": [
+      7.661,
+      5.498,
+      3.956
+    ],
+    "machine": "x86_64",
+    "mem_available_kb": 19955400,
+    "release": "7.3.4+deb13-amd64",
+    "sysname": "Linux"
+  },
+  "kind": "gorca-representation-result",
+  "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/content-n2-20261223T095136Z-wbzlh5/content-n2.log",
+  "private_session": true,
+  "profile": "release",
+  "schema": 1,
+  "skip_reasons": [],
+  "status": "PASS",
+  "suite": "content_core",
+  "summary": {
+    "binaries": 1,
+    "failed": 0,
+    "ignored": 0,
+    "passed": 1,
+    "result": "ok"
+  },
+  "tests": {
+    "cb8_content_private_session_ui_en_ru_flag_off": {
+      "status": "PASS"
+    }
+  }
+}

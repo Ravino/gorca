@@ -1,0 +1,20 @@
+   Compiling ext-vte v0.6.0 (<repo>/extensions/ext-vte)
+   Compiling gorca-core v0.6.0 (<repo>/crates/gorca-core)
+    Finished `release` profile [optimized + debuginfo] target(s) in 2m 11s
+     Running unittests src/lib.rs (target/release/deps/gorca_core-b555ebd0e3baa592)
+
+running 1 test
+test representation::related_tests::content_warm_query_10k_p99_gate ... 
+thread 'representation::related_tests::content_warm_query_10k_p99_gate' (666804) panicked at crates/gorca-core/src/representation/related_tests.rs:1343:5:
+10k warm content query p99 40.988996ms exceeds target 30ms
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    representation::related_tests::content_warm_query_10k_p99_gate
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1869 filtered out; finished in 1.65s
+
+error: test failed, to rerun pass `-p gorca-core --lib`

@@ -1,0 +1,6 @@
+    Blocking waiting for file lock on build directory
+   Compiling gorca-content v0.6.0 (<repo>/crates/gorca-content)
+   Compiling gorca-core v0.6.0 (<repo>/crates/gorca-core)
+   Compiling gorca-ext-host v0.6.0 (<repo>/crates/gorca-ext-host)
+   Compiling gorca-daemon v0.6.0 (<repo>/crates/gorca-daemon)
+    Finished `release` profile [optimized + debuginfo] target(s) in 2m 51s

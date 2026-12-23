@@ -84,7 +84,9 @@ fixes, M11, M13 arms A–C, M14 S-0..S-7, M15a S-1..S-6, M15 S-7..S-10, M21 S-11
 harness move to `tests/parity`, M23-0 fact runtime, X-5/X-6 secrets, M16 corpus, M17 install slice,
 ADR-0029 implementation, Block 0.3.0–0.3.2 plugin SDK preview and application scopes, M10 braille
 0.4.0–0.4.2, M19 AccessKit connector 0.5.0–0.5.1, Block 0.6 representation preview 0.6a–0.6d
-released in 0.6.0 with ADR-0036 Accepted (r1.2); commits
+released in 0.6.0 with ADR-0036 Accepted (r1.2), Block 0.7 content backend 0.7a–0.7c/0.7e
+released in 0.7.0 (ADR-0037 Accepted r2, reviewer re-check all must-fix fixed, CB-7 partial);
+commits
 `a17ab7b4`, `dc8b628d`, `b075f934`, `07312045`, `5f8ceb23`, `d013332b`, `9247eec6`, `962d411a`,
 `c510dc9f`, `464852a3`, `06584128`, `42404f17`, `d9f348e8`, `8a3303cd`, `73109d73`, `4cbd3c96`,
 `c90a5cee`, `98c6b270`, `0024a7ad`):
@@ -130,6 +132,7 @@ released in 0.6.0 with ADR-0036 Accepted (r1.2); commits
 | ADR-0024 fact runtime (M23-0) | Implementation landed; wired into core/daemon in `52ab413d`/`f76d9637` (ADR-0024 Proposed) | `gorca-fact-api` runtime: per-writer `FactPort` coalescing/token bucket/caps, scope router, `SourceRuntime` with epoch join, admission slices ≤ 50 µs, priority pump, parked anchors, TTL wheel, grant policy, redacted metrics, `ScriptedSource` fixture and plugin-host grant bridge; unit/integration/fault tests and M-14..M-16 `m23_bench`; R2/R3 fixes wide quarantine per stable identity, fail-closed `process_fact`, bounded tombstones. Core wiring (`gorca-core/src/fact_runtime.rs`): shared `FactEngine`/per-writer `FactRuntime`, app/doc writer pumps and `RuntimeEvent` apply (TTL/epoch/revoke/quarantine/detach/release), writer rebuild restore, reset/close/shutdown cleanup, plugin S4 facts via `FactPort` (S1 computed direct), daemon effective `fact_grant` mapping/safe mode and diagnostics counters; core/fact-api tests and fault injection. Combined runtime B-FUSE and release K2 A/B are in `docs/reports/2026-12-21-wasm-engineer-m23-0-core-wiring.md`. Open: combined M-14 p99 budget under loaded host (offer+slice/admitted 3.22 µs p99; slice wall p99 6.09 µs), quiet-host B-FUSE/M-14 rerun, M-16 100k equivalence, sustained-flood quiet-window behaviour, M23 browser-bus registration. Reports: `docs/reports/2026-12-21-wasm-engineer-m23-0-fact-runtime.md`, `-r2-fixes.md`, `-r3-tombstone.md`, `2026-12-21-wasm-engineer-m23-0-core-wiring.md` |
 | ADR-0034 / ADR-0035 | Proposed (design complete; M15a + M15 + M21 S-11..S-17 implemented) | ADR-0034 r1.1 (chooser WIT export shipped; M15 S-7..S-10 landed and M15 closure stands; owner QS-1..QS-3/QF-5 pending); ADR-0035 r1 (S-11..S-17 landed, S-17 fixes and graph privacy in `d9f348e8`/`8a3303cd`; S-18 acceptance and owner StablePath key split pending; cross-node X-11 semantics pending architect confirmation); Block 7 plan `docs/reports/2026-12-20-architect-m15-m21-plan.md` |
 | Block 0.6 representation preview (ADR-0036) | Implemented and released in 0.6.0 (0.6a–0.6d); ADR-0036 Accepted (r1.2) with as-built notes | 0.6a `gorca-represent` pure fixed-point field math (fixed-denominator φ, per-mille/Frac16, `req.v1`/`wt.v1`/`field.v1`, A1 enumeration + A2 oracle, alternative precompute, `D(A)`, deterministic `gorca.field.v1` JSONL) with Python reference and goldens; 0.6b core representation worker/cache (absolute deadlines, supervised restart, 32 MiB LRU), `info.coverage`/`browse.coverage_list`/`browse.coverage_alternative`, `ChooserEffect::JumpTo` + `TAG_REPRESENT`, `RuntimeGate::{Preview,Related,Summaries}`, schema 10 `[experimental]` (`representation`/`related`/`summaries`/`map_surface`, Base privacy restart, safe mode off, stamp-only 9→10 migration), no default bindings, `gorca debug field-export --fixture`; 0.6c `gorca-vector` (`ExactF32`) + `gorca-features` (keyed HMAC-SHA-256 fallback for Q-3 because `blake3` is absent from the lock/cache, RAM session key, `HashNgramV1` text D=256/structure D=64, 96 MiB logical LRU store, eligibility before key) and `browse.related`; 0.6d docs and evidence. R-1..R-5, R-6, R-7, R-9, R-10 and config/xtask gates PASS; R-8 PARTIAL (logical 96 MiB cap PASS, measured RSS/VmHWM ~124.5 MiB with glibc retention, 50 000-node snapshot cap means a live related index cannot fill the store; full cap verified directly on `FeatureStore`). Related quality on the 60-query ru+en corpus: MRR@10 0.9477 / P@5 0.6267 vs lexical 0.8684 / 0.5533; ru P@5 0.5733 under the accepted 0.55 floor and below 0.60 target. Related builds exceed 800 ms at 30k–50k (935–944 / 1,556 ms with extended deadline) and fail closed for oversized scopes; R-9 100k scan is load-sensitive (6.07 ms p99 normal, 14.948 ms p99 under heavier load). Open: live-scope field export, Uncovered structural fallback (Partial-only per r1.1), R4b gist stretch, blind-user study/default-on. Preview off by default; docs `docs/user-guide/representation.md`, `docs/plan/checklists/representation.md` |
+| Block 0.7 content backend (ADR-0037) | Implemented and released in 0.7.0 (0.7a–0.7c, 0.7e; 0.7d docs); must-fix round landed and reviewer re-check cleared (all seven fixed, no residual blocker); ADR-0037 Accepted (r2) with §13 as-built; CB-7 partial | 0.7a pure `gorca-content` (5-view masks, explicit-mask `fusion.v1` D=512, `similarity.v2` per-space calibration with R-1 mask-ceiling fused threshold, `enrich.v1` one-step enrichment with `inferred_mask`, `related.v2` weighted-RRF ranker, `semantic_alt.v1` helper, `eval`, `explain`, `gorca.content.v1` export) + `gorca-features` text-free Layout (D=64) and symbol-preserving Code (D=64) views, Ocr reserved, multi-view pipeline, existing text/struct keys/goldens unchanged; Python reference `tools/research/representation/backend_reference.py` and `content_vectors.json`; 0.7b core content worker/index (`node_views` prebuilt once, lazy fused kNN, no scope-wide fused index/graph; `repr_graph_edges = 0` runtime by design), Related v2 in `browse.related` with inferred-view disclosure, `info.coverage` ×2 warm content-view counts, schema 11 `[experimental]` `semantic_graph` + `semantic_alternative` (Base privacy restart, safe mode off, stamp-only 10→11 migration, config-check parent warnings), `gorca debug content-export --fixture` deterministic text-free JSONL, content counters; 0.7c `Uncovered` semantic alternative (`ContentSimilar` one-hop mask-scaled fused scan + `StructuralRelated` ≤2-hop undirected UI BFS ignoring `psi`, distinct "similar/nearby covered content" wording, `Partial` and field goldens unchanged); 0.7e `gorca ctl commands bind` `validate_bind_target` command/context refusal and guide example fixed to `focus`; 0.7d docs (`docs/user-guide/content-backend.md`, `representation.md`, `config-reference.md` schema 11 defaults, `docs/plan/checklists/content-backend.md`, status/phase ledger). Off by default, no new commands/modes/default bindings, no model/network/sidecar/persistence. As-built after must-fix: eval losses/label-leak/cross-modal/recovery + `channels.v1` + full `explain`; semantic-alt cold path independent of Related readiness; worker abort/revocation cancellation; `SemanticAltCache` all-state eviction/expiry + public `semantic_alt_cache_bytes`/`semantic_alt_cache_entries` gauges; Code view only non-empty eligible non-editable `Code`/`Math` code text; `thiserror` removed; Rust/Python calibration tie matched; export symlink refusal + 0600 on existing files; two-scope build reservation. Latest complete gate run `gates-20261223T100330Z-u3BRYc` PARTIAL (CB-1..CB-6, CB-8..CB-10 pass on fixtures; CB-7 partial: semantic-alt overlay direct 168 B/1 entry and RSS/VmHWM 48,504 KiB pass, allocation profiler/repeated-rebuild soak unmeasured; CB-6 key→speech A/B uses 0.6 v1-background test, Δp99 0.027 ms; CB-8 full GTK daemon partial). Released in 0.7.0; open: archived calibration report; grouped Related categories, 2-hop content semantic alt and learned sidecar deferred to 0.8.0 |
 
 Known gaps after the 2026-12-21/22 work: M15 closure stands (S-6 CH1 sync 10k p99 2.653 ms is
 above the 2 ms target under the 5 ms ceiling on a loaded host; W6 passed at the private-Shell sink
@@ -202,6 +205,39 @@ R-10 real-GTK daemon remain manual/not-externally-measured; exact block scan wit
 grouping or ANN; `browse.gist`/`summaries` and `map_surface` reserved; ONNX/sidecar, SOM, HNSW,
 persistence and the blind-user study deferred. Tests/checklist:
 `docs/plan/checklists/representation.md`; user guide `docs/user-guide/representation.md`.
+
+Block 0.7 content backend (ADR-0037 Accepted r2, schema 11): 0.7a (pure `gorca-content` math,
+Layout/Code/Ocr views, Python reference/goldens), 0.7b (content worker/index, Related v2,
+schema 11 keys/migration, content-view counts, fixture-only `gorca debug content-export`,
+counters), 0.7c (`Uncovered` semantic alternative: `ContentSimilar`/`StructuralRelated`) and
+0.7e (`gorca ctl commands bind` command/context validation) are implemented and released in 0.7.0;
+0.7d docs update the config reference, user guides and acceptance checklist
+(`docs/plan/checklists/content-backend.md`, CB-1..CB-10). The preview stays off by default
+(`semantic_graph = false`, `semantic_alternative = false`, safe mode off, restart required, no
+default key bindings, no new commands/modes, no model/network/sidecar/persistence); the 0.6
+presentation-field math, `phi`/`psi`, `gorca.field.v1`, GV fixtures and text/structure
+encoders are unchanged. Frozen `similarity.v2` values: text `19661` (0.30),
+struct/layout/code/fusion `58982` (0.90) with the mask-ceiling scaled fused predicate,
+`kmax = 16`; `related.v2` RRF weights fused 1.0/text 0.5/struct 0.3/layout 0.3/code 0.3/graph
+0.25 (K = 60); `enrich.v1` beta `[250,250,250,250,0]`; `semantic_alt.v1` base `58982` with the
+same scaling. Deadline/budget targets: content query ≤30 ms p99 (50 ms deadline), build 800 ms
+unchanged, semantic alternative ≤50 ms p99 warm (250 ms deadline), 96 MiB logical store + 16 MiB
+content overlay, lazy per-query kNN with no runtime content graph or fused index
+(`repr_graph_edges = 0` by design). Must-fix round landed (eval losses/label-leak/cross-modal/
+recovery + `channels.v1` + full `explain`; semantic-alt cold path independent of Related;
+worker supervisor cancellation; all-state semantic-alt cache eviction/expiry and public byte/
+entry gauges; Code view only non-empty eligible non-editable `Code`/`Math` code text;
+`thiserror` removed; calibration tie parity; export symlink/0600 safety; two-scope build
+reservation). Latest complete gate run `gates-20261223T100330Z-u3BRYc` is PARTIAL: CB-1..CB-6 and
+CB-8..CB-10 pass on fixtures (multimodal `related_quality_multiview.json` ablations present),
+CB-7 partial (store cap/partial, flag-off zero, runtime index bytes and direct semantic-alt
+overlay 168 B/1 entry pass; allocation profiler and repeated-rebuild soak unmeasured; RSS/VmHWM
+48,504 KiB), CB-6 key→speech A/B uses 0.6 v1-background builds (Δp99 0.027 ms), CB-8 full GTK
+daemon partial; no archived calibration report under `docs/reports/` (values in code and
+`content_vectors.json`). Reviewer re-check cleared all seven must-fix findings; released in
+0.7.0. Deferred: grouped
+Related categories, 2-hop content similarity, Louvain/SOM, learned encoders/sidecar (0.8.0
+conditional roadmap), live-scope content export, blind-user study/default-on.
 
 Missing ADRs that Phase 3 references: 0012 (distribution),
 0020 (packaging/signing/store). ADR-0009 (M10 braille) is Accepted (2026-12-21) and implemented in
@@ -877,7 +913,11 @@ Owner answers recorded 2026-12-19 (`docs/decisions.md`):
 - **Immersive representation (research preview and deferred stack)**: the 0.6.0 research preview is
   specified by ADR-0036 (`docs/adr/0036-math-representation-preview.md`), with the math vision in
   `docs/reports/2026-12-19-math-researcher-immersive-representation-vision.md` and the dissertation
-  analysis in `docs/reports/2026-12-22-math-researcher-dissertation-060.md`. The deferred stack
+  analysis in `docs/reports/2026-12-22-math-researcher-dissertation-060.md`; the Block 0.7.0
+  model-free content backend is specified by ADR-0037
+  (`docs/adr/0037-content-backend-070.md`) with the Degtyar analysis in
+  `docs/reports/2026-12-23-math-researcher-degtyar-070.md`, and its conditional 0.8.0 learned
+  sidecar/weight-pack roadmap is not yet approved. The deferred stack
   (ONNX/`gorca-perceive` sidecar and e5 semantic find, OCR/SigLIP/pixels, MapSurface/SOM,
   HNSW/ANN, label memory/persistence, RDF/OWL/SHACL, FLF/DLF output switching, abstractive
   summaries, personalization, blind-user study/default-on) remains for later phases; the preview

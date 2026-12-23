@@ -1,0 +1,3 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.05s
+     Running `target/release/xtask strings`
+xtask strings: ok (1285 literals, 268 allowed)

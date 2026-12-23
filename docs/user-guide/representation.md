@@ -1,10 +1,11 @@
 # Math and immersive representation (research preview)
 
-gorca 0.6.0 includes an opt-in research preview of richer reading representations based on the
-deferred representation study and the typed weighted-graph accessibility model (ADR-0036). It is
-not a new reading mode and it does not change normal speech, braille, focus, browse or review
-output. It adds explicit commands that (a) tell you what the current scope contains and what your
-currently enabled output channels can and cannot convey, (b) let you jump to the nearest covered
+gorca 0.6.0 introduced an opt-in research preview of richer reading representations based on the
+deferred representation study and the typed weighted-graph accessibility model (ADR-0036); 0.7.0
+extends it with the model-free content backend (ADR-0037, schema 11). It is not a new reading
+mode and it does not change normal speech, braille, focus, browse or review output. It adds
+explicit commands that (a) tell you what the current scope contains and what your currently
+enabled output channels can and cannot convey, (b) let you jump to the nearest covered
 alternative through the existing review and chooser interface, and (c) optionally open a RAM-only
 list of related content blocks.
 
@@ -14,48 +15,59 @@ its tables and lexical in its related vectors. The preview never turns speech or
 or into a different format, and it adds no automatic announcements.
 
 - Settings reference: [`docs/config-reference.md`](../config-reference.md#experimental-representation-preview)
-- Design record: [`docs/adr/0036-math-representation-preview.md`](../adr/0036-math-representation-preview.md)
-- Acceptance checklist: [`docs/plan/checklists/representation.md`](../plan/checklists/representation.md)
+- Design records: [`docs/adr/0036-math-representation-preview.md`](../adr/0036-math-representation-preview.md) (presentation field) and [`docs/adr/0037-content-backend-070.md`](../adr/0037-content-backend-070.md) (content backend)
+- Acceptance checklists: [`docs/plan/checklists/representation.md`](../plan/checklists/representation.md) (Block 0.6.0) and [`docs/plan/checklists/content-backend.md`](../plan/checklists/content-backend.md) (Block 0.7.0)
+- Content backend and Related v2 guide: [`docs/user-guide/content-backend.md`](content-backend.md)
 
 ## Enable the preview
 
-The preview lives in schema 10 under `[experimental]`:
+The preview lives in schema 10/11 under `[experimental]` (schema 11 adds the two content-backend
+keys; defaults are off in both):
 
 ```toml
 [experimental]
-representation = true   # coverage summary, coverage chooser, nearest covered alternative
-related = true          # optional; RAM-only related index and Related chooser
-# summaries = false     # reserved for a later extractive gist (R4b)
-# map_surface = false   # reserved; accepted with no effect in 0.6.0
+representation = true         # coverage summary, coverage chooser, nearest covered alternative
+related = true                # optional; RAM-only related index and Related chooser
+semantic_graph = true         # optional (schema 11); content backend, Related v2, content-view counts
+semantic_alternative = true   # optional (schema 11); semantic alternative for Uncovered nodes
+# summaries = false           # reserved for a later extractive gist (R4b)
+# map_surface = false         # reserved; accepted with no effect in 0.6.0/0.7.0
 ```
 
 Each key is a `Base` privacy setting with restart semantics: edit the global file and restart
 gorca (the settings app and `gorca ctl` show the keys; a live change does not take effect until
-restart). `related` only works when `representation` is also true. `gorca config check` warns
-when a dependent key is set without its parent, but never fails startup. In safe mode
-(`--safe-mode` or the automatic safe-mode marker) all four effective values are forced off while
-the configuration file stays editable; gorca logs one info line and starts no preview worker. A
-schema 9 configuration migrates to schema 10 as a stamp-only edit that keeps comments, unknown
-keys and values.
+restart). `related` only works when `representation` is also true; `semantic_graph` needs
+`representation` (Related v2 also needs `related`); `semantic_alternative` needs
+`representation` and `semantic_graph`. `gorca config check` warns when a dependent key is set
+without its parent, but never fails startup. In safe mode (`--safe-mode` or the automatic
+safe-mode marker) all six effective values are forced off while the configuration file stays
+editable; gorca logs one info line and starts no preview worker. A schema 9 configuration
+migrates to schema 10 and a schema 10 configuration migrates to schema 11 as a stamp-only edit
+that keeps comments, unknown keys and values. The schema 11 content backend (views, calibrated
+similarity, Related v2 and the `Uncovered` semantic alternative) is described in
+[`docs/user-guide/content-backend.md`](content-backend.md); with `semantic_graph` and
+`semantic_alternative` off everything below behaves exactly as in 0.6.0.
 
 The preview commands have **no default key bindings**. Find them in the command list
 (`input.command_list`, or learn mode) and bind them yourself in `[keymap.<context>]` or with
 `gorca ctl`, for example:
 
 ```sh
-gorca ctl commands bind global "gorca+alt+c" info.coverage
+gorca ctl commands bind focus "gorca+alt+c" info.coverage
 ```
 
-Pick an unused chord: a user-bound non-gorca chord is grabbed only while the corresponding
-preview flag is open, and while it is closed the key reaches the application. Invoking a preview
+Pick the command's allowed context (the preview commands are bound in `focus`, `browse` or
+`review`; bindings outside a command's contexts are refused), and pick an unused chord: a
+user-bound non-gorca chord is grabbed only while the corresponding preview flag is open, and
+while it is closed the key reaches the application. Invoking a preview
 command while its flag is off answers "preview disabled" and does nothing.
 
 | Command | What it does | Contexts |
 |---|---|---|
-| `info.coverage` | Speak the orientation summary of the current scope; press twice for role-class counts and the nearest covered alternative of the current node. | Focus, Browse, Review |
+| `info.coverage` | Speak the orientation summary of the current scope; press twice for role-class counts and the nearest covered alternative of the current node (plus content-view counts when `semantic_graph` is effective). | Focus, Browse, Review |
 | `browse.coverage_list` | Open the "Scope coverage" chooser over the current scope. | Focus, Browse, Review |
-| `browse.coverage_alternative` | Jump to the current node's nearest covered alternative and speak the destination through the normal review presentation. | Focus, Browse, Review |
-| `browse.related` | Open the "Related here" chooser for the current node or block (needs `representation` and `related`). | Focus, Browse, Review |
+| `browse.coverage_alternative` | Jump to the current node's nearest covered alternative (a separately scored content or nearby target for `Uncovered` when `semantic_alternative` is effective) and speak the destination through the normal review presentation. | Focus, Browse, Review |
+| `browse.related` | Open the "Related here" chooser for the current node or block (needs `representation` and `related`; uses Related v2 when `semantic_graph` is also effective). | Focus, Browse, Review |
 | `browse.gist` | Planned extractive gist; reports "not available yet". | Focus, Browse, Review |
 
 ## Coverage summary and orientation
@@ -92,7 +104,11 @@ A second press of `info.coverage` adds role-class counts (text content, code, ta
 math, described figure, figure with name only, undescribed figure, fallback text) and, when the
 current node is Partial, its nearest covered alternative as a relation word, label and role (for
 example "nearest described by alternative: ..."); otherwise it says "no covered alternative"
-(ADR-0036 r1.1 defines the nearest covered alternative for Partial nodes only).
+(ADR-0036 r1.1 defines the nearest covered alternative for Partial nodes only). When
+`semantic_graph` is effective, the second press also appends one localized content-view count
+line ("content views: N text, N structure, N layout, N code") from a warm content index, or
+requests a build and says "content views not ready yet" / "content views unavailable" without
+late speech (see the [content backend guide](content-backend.md)).
 
 The first request for a scope builds the derived field on a background worker. If it is not
 ready yet, the command says "coverage not ready yet" and warms the cache; it never speaks the
@@ -117,7 +133,13 @@ described-by, labelled-by and controls over containment and sequence/geometry). 
 explicit command: the destination is spoken through the normal review presentation, with no new
 wording or score. It answers "no covered alternative" when the node is already Covered,
 Uncovered, redacted, unknown or structural, or has no precomputed alternative; cold or failed
-scopes answer "coverage not ready yet" or "coverage unavailable".
+scopes answer "coverage not ready yet" or "coverage unavailable". With `semantic_alternative`
+effective, an `Uncovered` node instead gets a separately scored `ContentSimilar` (one content
+hop) or `StructuralRelated` (up to two UI hops) covered target, worded "similar covered content"
+or "nearby covered content" — never a typed relation and never `psi`; the alternative job starts
+independently of the Related index, so the structural fallback works even when Related is cold,
+pending, failed or disabled; see
+[`docs/user-guide/content-backend.md`](content-backend.md).
 
 The field math is exact integer arithmetic: requirements and channel availability are per-mille
 integers, coverage is fixed-point with 0 and 1 exact, and rounding is round-half-up. The
@@ -143,6 +165,15 @@ unavailable" when the worker failed or the related feature is unusable.
 The related index is built on demand for the active scope: eligible nodes get a deterministic
 hashed n-gram text vector (256 dimensions) and structure vector (64 dimensions) after
 eligibility is checked. There is no model, no network, no sidecar and no pretrained vocabulary.
+
+With `semantic_graph` also effective, `browse.related` ranks with **Related v2** (ADR-0037):
+eligible nodes additionally get text-free Layout (64 dimensions) and symbol-preserving Code (64
+dimensions, `Code`/`Math` roles only) views, the query may have any non-empty subset of views,
+ranking fuses a mask-scaled fused multi-view list and per-view lists with UI-graph proximity,
+and one-step neighbour enrichment can supply missing query views with an explicit
+"ranking inferred missing content views from related blocks" disclosure. The chooser title,
+filter, paging, JumpTo, boundary messages and no-score rule are unchanged. Details, calibrated
+thresholds and limitations are in [`docs/user-guide/content-backend.md`](content-backend.md).
 
 ## What is spoken and brailled
 
@@ -183,6 +214,18 @@ review and browse output are untouched whether the flags are off or on.
   privacy epoch bump or revocation. Nothing is written to disk, no sockets or models are opened,
   no network call is made, and no text, key or vector is logged; diagnostics expose counts and
   byte sizes only.
+- **Content backend (schema 11):** the same eligibility-before-key rules apply to all four
+  encoding views; policy-level exclusions exclude the node from every view. Code views use
+  only non-empty eligible non-editable `Code`/`Math` code text (names/descriptions never create
+  a Code view). Layout vectors are text-free (role, selected flags, depth/children buckets and coarse bounds shape/size only — no
+  names, descriptions, text lengths, hashes, app class, raw coordinates or pixels). Views stay
+  in the same RAM-only 96 MiB logical store (two-scope build reservations stay within it) and
+  session-key scheme; an additional content overlay of query/top-k and semantic-alternative
+  side caches is capped at 16 MiB, and the semantic-alt cache expires/evicts Ready, Pending and
+  Failed entries within budget with public `semantic_alt_cache_bytes`/`semantic_alt_cache_entries`
+  gauges. Revocation and worker abort signal cancellation; inferred views are ephemeral per
+  query and never written back to the store; the semantic alternative uses no field bits and
+  never relaxes `psi`. See [`docs/user-guide/content-backend.md`](content-backend.md).
 - **Field export:** the JSONL export is text-free and never contains keys or hashes. It is a
   local file you ask for explicitly; the `--out` file is created with mode 600. Redacted nodes
   keep role and structure with zero requirement/coverage and `status: "redacted"`.
@@ -193,7 +236,28 @@ With the preview enabled, diagnostics counters appear as `repr_*` in `gorca ctl 
 `counters.toml` (and the diagnostics bundle): field builds/hits/misses/failures/stale drops/
 evictions, node/edge/byte counts, build p99 in milliseconds, `repr_safe_off`, and the related
 counters (builds, queries, failures, vector entries and bytes, encode failures, keys blocked,
-revocations). They carry no content, text, keys or vector values.
+revocations). With `semantic_graph` effective, content counters are added: per-view entries and
+bytes (`repr_views_{text,struct,layout,code}_{entries,bytes}`), content builds/queries/failures,
+enrichment queries and inferred ones, `repr_graph_edges` (0 in the daemon runtime by design —
+lazy kNN; a full graph is fixture/offline only), semantic-alternative queries/hits, content
+evictions and `repr_content_safe_off`. They carry no content, text, keys or vector values.
+
+The offline **content** dump is:
+
+```sh
+gorca debug content-export --fixture PATH [--scope surface:<c>:<s>:<l>|doc:<id>|desktop] \
+  [--format jsonl] [--out PATH] [--max-nodes N] [--state-dir DIR] [--include-eval]
+```
+
+It reads the same fixture format, builds the multi-view encodings and the calibrated fused
+similarity graph in a short-lived process, and writes deterministic, text-free `gorca.content.v1`
+JSONL (header parameters/calibrated thresholds/counts, node view masks, similarity edges;
+`--out` mode 0600 with existing files forced to 0600 and symlink paths refused; `--include-eval`
+adds a text-free `metrics` object on labelled fixtures). It is fixture-only and fails closed
+naming `--fixture` when omitted. The pure crate also exposes full `explain` (weights,
+thresholds, kNN, enrichment provenance, rank traces), `channels.v1` and offline loss/label-leak/
+cross-modal/recovery evaluation helpers. There is no live content export and no user-facing
+explain command. See the [content backend guide](content-backend.md).
 
 The offline field dump is:
 
@@ -255,26 +319,39 @@ class/alternative) for tests and tooling. There is no separate user-facing `expl
 - **Uncovered alternatives.** ADR-0036 r1.1 rules that under the literal edge-accessibility
   formula (`psi = 0` on any edge incident to an `Uncovered` node with `phi = 0`) the precomputed
   nearest covered alternative is defined for `Partial` nodes only (including paths through
-  transparent structural containers); `Uncovered` nodes answer "no covered alternative" in
-  0.6.0, and a separately scored structural fallback for them is deferred to 0.6.x.
-- **Field export is fixture-only**; a live-scope source is not wired (the same open item as
-  `gorca debug graph-export`). `browse.gist` and `experimental.summaries` are reserved and
-  planned; `experimental.map_surface` has no effect in 0.6.0.
+  transparent structural containers); `Uncovered` nodes answer "no covered alternative" unless
+  the separate schema 11 `semantic_alternative` flag is effective, which adds a separately scored
+  `ContentSimilar` (one content hop) or `StructuralRelated` (up to two UI hops) alternative
+  without changing `psi` or the field (see [`docs/user-guide/content-backend.md`](content-backend.md)).
+- **Content backend limits (0.7.0).** The content backend uses the same lexical hashed vectors
+  (surface spelling/structure, not meaning), calibrates non-text thresholds on synthetic
+  fixtures, keeps Related as one flat list (structural section grouping, Louvain/SOM, 2-hop
+  content similarity and HNSW/ANN are deferred), and stays off by default. Latest complete
+  gate evidence is PARTIAL: CB-7 (allocation profiler for flag-off zero and repeated-rebuild
+  soak unmeasured; direct semantic-alt overlay 168 B/1 entry and RSS/VmHWM 48,504 KiB measured),
+  CB-6 key→speech A/B under v1 Related background builds and full GTK daemon CB-8 remain
+  partial/disclosed. See the [content backend guide](content-backend.md#known-limitations) for
+  the full list.
+- **Field and content exports are fixture-only**; live-scope sources are not wired (the same
+  open item as `gorca debug graph-export`). `browse.gist` and `experimental.summaries` are
+  reserved and planned; `experimental.map_surface` has no effect in 0.6.0/0.7.0.
 - **No automatic channel changes.** The preview reports what the current channels can convey;
   it never switches channels or changes speech/braille settings, and its optimisation diagnostic
   is never applied.
-- **Deferred work.** ONNX/`gorca-perceive` sidecar and e5 semantic find, OCR/SigLIP/pixel
-  capture, SOM/MapSurface, HNSW/ANN, label memory/persistence, RDF/OWL/SHACL, FLF/DLF output
-  switching, extractive gist (R4b), personalisation and a blind-user study for default-on are
-  all outside 0.6.0. Preview stays opt-in until a proper study is done.
+- **Deferred work.** ONNX/`gorca-perceive` sidecar and e5 semantic find, learned content
+  encoders/weight packs (conditional 0.8.0, ADR-0037 §10), OCR/SigLIP/pixel capture,
+  SOM/MapSurface, HNSW/ANN, label memory/persistence, RDF/OWL/SHACL, FLF/DLF output switching,
+  extractive gist (R4b), personalisation and a blind-user study for default-on are all outside
+  0.6.0/0.7.0. Preview stays opt-in until a proper study is done.
 
 ## Where the code lives
 
 The pure math and field tables are in `crates/gorca-represent` (with a Python reference under
-`tools/research/representation/`); the related vectors and RAM store are in
-`crates/gorca-vector` and `crates/gorca-features`; the core worker, cache, commands and chooser
-sources are in `crates/gorca-core/src/representation/` and
-`crates/gorca-core/src/chooser/sources/{coverage,related}.rs`; the offline export is
-`crates/gorca-daemon/src/field_export.rs`. Tests are in the crates and in
+`tools/research/representation/`); the content backend math is in `crates/gorca-content`; the
+related/content vectors and RAM store are in `crates/gorca-vector` and `crates/gorca-features`;
+the core worker, cache, commands and chooser sources are in
+`crates/gorca-core/src/representation/` (including `related.rs` and `semantic_alt.rs`) and
+`crates/gorca-core/src/chooser/sources/{coverage,related}.rs`; the offline exports are
+`crates/gorca-daemon/src/{field_export,content_export}.rs`. Tests are in the crates and in
 `crates/gorca-core/tests/related_quality.rs`; the quality corpus is
 `crates/gorca-testkit/fixtures/related_quality.json`.

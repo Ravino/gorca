@@ -1,0 +1,35 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.09s
+     Running unittests src/lib.rs (target/release/deps/gorca_content-cd8aab11ddeb26d3)
+
+running 22 tests
+test tests::content_export_is_deterministic_and_text_free ... ok
+test tests::constants_masks_and_blocks_match_the_adr ... ok
+test tests::degraded_ranking_graph_only_candidate_and_asymmetry ... ok
+test tests::enrichment_renormalises_missing_neighbour_modality ... ok
+test tests::finite_shift_defect_is_frozen_but_never_production ... ok
+test tests::fused_graph_and_knn_use_explicit_masks_and_ties ... ok
+test tests::mask_ceiling_reference_cases_and_invalid_inputs_fail_closed ... ok
+test tests::semantic_alternative_matches_python_golden ... ok
+test tests::similarity_table_matches_python_and_fails_closed_uncalibrated ... ok
+test tests::degraded_ranking_matches_python_goldens_and_handles_uncalibrated ... ok
+test tests::semantic_alternative_content_similar_cross_mask_enrichment_and_order ... ok
+test tests::viewset_validation_normalisation_and_fail_closed ... ok
+test tests::truth_separation_proposition_a_helper ... ok
+test tests::enrichment_matches_python_goldens_and_is_identity_when_disabled ... ok
+test tests::cross_mask_graph_knn_and_ranking_are_reachable_under_v2 ... ok
+test tests::fusion_matches_python_goldens_and_weights_are_valid ... ok
+test tests::ir_metrics_match_python_goldens_and_loss_mask_edges ... ok
+test tests::q16_reference_values_and_monotonicity ... ok
+test tests::fusion_prior_edge_cases_and_cosine_formula ... ok
+test tests::materialized_fused_cosine_matches_fuse_plus_canonical_cosine ... ok
+test tests::graph_fixture_goldens_self_tie_duplicate_modes_and_cancellation ... ok
+test tests::hashngram_text_corpus_reproduces_calibration_and_rejects_tau_06 ... ok
+
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+   Doc-tests gorca_content
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

@@ -1,0 +1,5665 @@
+{
+  "adr": "ADR-0037",
+  "conditions": {
+    "build_profile": "release",
+    "canary_log_leaks": {},
+    "git_dirty_files": 192,
+    "git_head": "e75a05dde3cc1311d842a22d7a7b75775d7aa769",
+    "gorca_binary": "<repo>/target/release/gorca",
+    "host": {
+      "cpu_governor": "powersave",
+      "cpus": 16,
+      "loadavg": [
+        4.238,
+        3.329,
+        3.079
+      ],
+      "machine": "x86_64",
+      "mem_available_kb": 20421784,
+      "release": "7.3.4+deb13-amd64",
+      "sysname": "Linux"
+    },
+    "quick": false
+  },
+  "gates": {
+    "CB-1": {
+      "measurements": {
+        "content_summary": {
+          "binaries": 2,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 30,
+          "result": "ok"
+        },
+        "features_summary": {
+          "binaries": 2,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 21,
+          "result": "ok"
+        },
+        "golden_tests": {
+          "tests::calibration_tie_break_matches_python_golden": {
+            "status": "PASS"
+          },
+          "tests::channels_v1_matches_python_golden": {
+            "status": "PASS"
+          },
+          "tests::constants_masks_and_blocks_match_the_adr": {
+            "status": "PASS"
+          },
+          "tests::cross_mask_graph_knn_and_ranking_are_reachable_under_v2": {
+            "status": "PASS"
+          },
+          "tests::degraded_ranking_graph_only_candidate_and_asymmetry": {
+            "status": "PASS"
+          },
+          "tests::degraded_ranking_matches_python_goldens_and_handles_uncalibrated": {
+            "status": "PASS"
+          },
+          "tests::enrichment_matches_python_goldens_and_is_identity_when_disabled": {
+            "status": "PASS"
+          },
+          "tests::enrichment_renormalises_missing_neighbour_modality": {
+            "status": "PASS"
+          },
+          "tests::finite_shift_defect_is_frozen_but_never_production": {
+            "status": "PASS"
+          },
+          "tests::fused_graph_and_knn_use_explicit_masks_and_ties": {
+            "status": "PASS"
+          },
+          "tests::fusion_matches_python_goldens_and_weights_are_valid": {
+            "status": "PASS"
+          },
+          "tests::fusion_prior_edge_cases_and_cosine_formula": {
+            "status": "PASS"
+          },
+          "tests::graph_fixture_goldens_self_tie_duplicate_modes_and_cancellation": {
+            "status": "PASS"
+          },
+          "tests::hashngram_text_corpus_reproduces_calibration_and_rejects_tau_06": {
+            "status": "PASS"
+          },
+          "tests::ir_metrics_match_python_goldens_and_loss_mask_edges": {
+            "status": "PASS"
+          },
+          "tests::label_leak_diagnostic_matches_python_golden": {
+            "status": "PASS"
+          },
+          "tests::loss_recovery_and_extra_metrics_match_python_goldens": {
+            "status": "PASS"
+          },
+          "tests::mask_ceiling_reference_cases_and_invalid_inputs_fail_closed": {
+            "status": "PASS"
+          },
+          "tests::q16_reference_values_and_monotonicity": {
+            "status": "PASS"
+          },
+          "tests::ranking_explain_matches_python_goldens": {
+            "status": "PASS"
+          },
+          "tests::semantic_alternative_content_similar_cross_mask_enrichment_and_order": {
+            "status": "PASS"
+          },
+          "tests::semantic_alternative_matches_python_golden": {
+            "status": "PASS"
+          },
+          "tests::truth_separation_proposition_a_helper": {
+            "status": "PASS"
+          }
+        },
+        "logs": [
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/content_tests.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/features_tests.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/represent_tests.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/python_content_reference.log"
+        ],
+        "no_unwrap_violations": [],
+        "python_reference": {
+          "content": {
+            "byte_equal": true,
+            "produced_bytes": 265787,
+            "produced_sha256": "5b9cb53ad1d1956d201862c1e50e3927289f632d5c944c484e34b9c868f0d364",
+            "stdout_tail": "28, \"kmax\": 16, \"edges\": 0, \"density_milli\": 0, \"isolated\": 60, \"nodes\": 60, \"degree_median\": 0, \"degree_p95\": 0, \"degree_max\": 0, \"hub_concentration_milli\": 0, \"edge_precision_milli\": 0, \"edge_recall_milli\": 0, \"edge_f1_milli\": 0}\n  {\"space\": \"text\", \"tau_q16\": 55705, \"kmax\": 16, \"edges\": 0, \"density_milli\": 0, \"isolated\": 60, \"nodes\": 60, \"degree_median\": 0, \"degree_p95\": 0, \"degree_max\": 0, \"hub_concentration_milli\": 0, \"edge_precision_milli\": 0, \"edge_recall_milli\": 0, \"edge_f1_milli\": 0}\n  {\"space\": \"text\", \"tau_q16\": 58982, \"kmax\": 16, \"edges\": 0, \"density_milli\": 0, \"isolated\": 60, \"nodes\": 60, \"degree_median\": 0, \"degree_p95\": 0, \"degree_max\": 0, \"hub_concentration_milli\": 0, \"edge_precision_milli\": 0, \"edge_recall_milli\": 0, \"edge_f1_milli\": 0}\n  {\"space\": \"text\", \"tau_q16\": 62258, \"kmax\": 16, \"edges\": 0, \"density_milli\": 0, \"isolated\": 60, \"nodes\": 60, \"degree_median\": 0, \"degree_p95\": 0, \"degree_max\": 0, \"hub_concentration_milli\": 0, \"edge_precision_milli\": 0, \"edge_recall_milli\": 0, \"edge_f1_milli\": 0}\nwrote <repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/reference-content/tools/research/representation/content_vectors.json\n",
+            "step": {
+              "cmd": [
+                "<repo>/.toolchain/venv/bin/python3",
+                "tools/research/representation/backend_reference.py"
+              ],
+              "elapsed_s": 6.876,
+              "exit_code": 0,
+              "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/python_content_reference.log",
+              "name": "python_content_reference",
+              "timeout": false
+            },
+            "tracked_bytes": 265787,
+            "tracked_sha256": "5b9cb53ad1d1956d201862c1e50e3927289f632d5c944c484e34b9c868f0d364"
+          },
+          "old_0_6": {
+            "byte_equal": true,
+            "produced_sha256": "2b60e61cc095864848c81e77dfc63f8a486a5e17f14a9f24d5a0c26b5f0fad2c",
+            "step": {
+              "cmd": [
+                "<repo>/.toolchain/venv/bin/python3",
+                "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/reference-old/reference.py"
+              ],
+              "elapsed_s": 0.032,
+              "exit_code": 0,
+              "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/python_old_reference.log",
+              "name": "python_old_reference",
+              "timeout": false
+            },
+            "tracked_sha256": "2b60e61cc095864848c81e77dfc63f8a486a5e17f14a9f24d5a0c26b5f0fad2c"
+          }
+        },
+        "represent_summary": {
+          "binaries": 3,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 33,
+          "result": "ok"
+        }
+      },
+      "status": "pass",
+      "title": "Math/property/goldens: Rust + Python, negative cases, no unwrap"
+    },
+    "CB-10": {
+      "measurements": {
+        "attribution_hits": [],
+        "bind_core": {
+          "bind_target_validation_accepts_only_known_commands_in_allowed_contexts": {
+            "matched": [
+              "commands::spec::tests::bind_target_validation_accepts_only_known_commands_in_allowed_contexts"
+            ],
+            "status": "PASS"
+          }
+        },
+        "bind_daemon": {
+          "refused_bind_returns_a_localized_diag_and_never_touches_gorca_toml": {
+            "matched": [
+              "control::tests::refused_bind_returns_a_localized_diag_and_never_touches_gorca_toml"
+            ],
+            "status": "PASS"
+          }
+        },
+        "config_summary": {
+          "binaries": 4,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 218,
+          "result": "ok"
+        },
+        "core_preview_summary": {
+          "binaries": 1,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 34,
+          "result": "ok"
+        },
+        "core_representation_summary": {
+          "binaries": 1,
+          "failed": 0,
+          "ignored": 1,
+          "passed": 42,
+          "result": "ok"
+        },
+        "existing_quality_no_regression": true,
+        "features_summary": {
+          "binaries": 2,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 21,
+          "result": "ok"
+        },
+        "gv_g3": {
+          "byte_equal": true,
+          "bytes": 2597,
+          "edges": 18,
+          "expected_bytes": 2597,
+          "expected_sha256": "b3b91dd68eb3608a86b1b7b92e8c33e7cec27d08db3fbd382474f9e5504b5de5",
+          "nodes": 6,
+          "note": "0.6 fixed-key G3 golden per docs/reports/2026-12-22-test-engineer-block060-results; ADR table mentions the earlier random-key 2601 B size",
+          "pass": true,
+          "sha256": "b3b91dd68eb3608a86b1b7b92e8c33e7cec27d08db3fbd382474f9e5504b5de5",
+          "valid_jsonl": true
+        },
+        "logs": [
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/core_representation.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/core_preview.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/daemon_control_tests.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/related_quality.log"
+        ],
+        "manuals": {
+          "docs_bind_example": "docs are owned by tech-writer and not edited/checked by this runner",
+          "old_0_6_full_gate_runner": "not rerun as a whole; 0.6 goldens (represent/features/GV G3), quality corpus, preview/chooser, secret X-5/X-6 and bind tests were rerun in this runner; previous 0.6 evidence remains at docs/reports/2026-12-22-test-engineer-block060-results/gates-20261222T114823Z-8GIvdR/"
+        },
+        "represent_summary": {
+          "binaries": 3,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 33,
+          "result": "ok"
+        },
+        "secret_x5_x6_summary": {
+          "binaries": 1,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 10,
+          "result": "ok"
+        },
+        "testkit_content_gates_summary": {
+          "binaries": 1,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 3,
+          "result": "ok"
+        },
+        "xtask": {
+          "deps": {
+            "cmd": [
+              "cargo",
+              "run",
+              "--release",
+              "-p",
+              "xtask",
+              "--",
+              "deps"
+            ],
+            "elapsed_s": 0.716,
+            "exit_code": 0,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/xtask_deps.log",
+            "name": "xtask_deps",
+            "timeout": false
+          },
+          "legacy": {
+            "cmd": [
+              "cargo",
+              "run",
+              "--release",
+              "-p",
+              "xtask",
+              "--",
+              "legacy"
+            ],
+            "elapsed_s": 0.315,
+            "exit_code": 0,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/xtask_legacy.log",
+            "name": "xtask_legacy",
+            "timeout": false
+          },
+          "strings": {
+            "cmd": [
+              "cargo",
+              "run",
+              "--release",
+              "-p",
+              "xtask",
+              "--",
+              "strings"
+            ],
+            "elapsed_s": 0.165,
+            "exit_code": 0,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/xtask_strings.log",
+            "name": "xtask_strings",
+            "timeout": false
+          }
+        }
+      },
+      "status": "pass",
+      "title": "Regression/folded fixes: 0.6 goldens/quality unchanged, bind validation, no new deps/default keys, no AI attribution"
+    },
+    "CB-2": {
+      "measurements": {
+        "daemon_content_export_tests": {
+          "content_export::tests::content_export_args_parse": {
+            "status": "PASS"
+          },
+          "content_export::tests::content_export_include_eval_is_optional_text_free_and_deterministic": {
+            "status": "PASS"
+          },
+          "content_export::tests::content_export_is_deterministic_text_free_and_marks_views": {
+            "status": "PASS"
+          },
+          "content_export::tests::content_export_out_is_mode_600_and_errors_are_explicit": {
+            "status": "PASS"
+          }
+        },
+        "export_checks": {
+          "canary_and_sensitive": {
+            "canary": {
+              "bytes": 5562,
+              "created_files_in_iso": [],
+              "created_sockets_in_iso": [],
+              "edges": 30,
+              "evaluation": {
+                "edges": 30,
+                "failures": [],
+                "leaks": [],
+                "nodes": 13,
+                "pass": true
+              },
+              "exit_code": 0,
+              "mode": 384,
+              "node_records": [
+                {
+                  "class": "none",
+                  "depth": 0,
+                  "i": 0,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": false,
+                  "role": 21,
+                  "status": "structural",
+                  "view_mask": 7
+                },
+                {
+                  "class": "text",
+                  "depth": 1,
+                  "i": 1,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": false,
+                  "role": 49,
+                  "status": "covered",
+                  "view_mask": 7
+                },
+                {
+                  "class": "figure_name_only",
+                  "depth": 1,
+                  "i": 2,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": false,
+                  "role": 23,
+                  "status": "covered",
+                  "view_mask": 7
+                },
+                {
+                  "class": "code",
+                  "depth": 1,
+                  "i": 3,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": false,
+                  "role": 12,
+                  "status": "covered",
+                  "view_mask": 15
+                },
+                {
+                  "class": "text",
+                  "depth": 1,
+                  "i": 4,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": false,
+                  "role": 70,
+                  "status": "covered",
+                  "view_mask": 6
+                },
+                {
+                  "class": "text",
+                  "depth": 2,
+                  "i": 5,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": false,
+                  "role": 49,
+                  "status": "covered",
+                  "view_mask": 6
+                },
+                {
+                  "class": "code",
+                  "depth": 1,
+                  "i": 6,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": false,
+                  "role": 12,
+                  "status": "covered",
+                  "view_mask": 6
+                },
+                {
+                  "class": "text",
+                  "depth": 1,
+                  "i": 7,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": false,
+                  "role": 49,
+                  "status": "covered",
+                  "view_mask": 7
+                },
+                {
+                  "class": "none",
+                  "depth": 1,
+                  "i": 8,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": true,
+                  "role": 71,
+                  "status": "redacted",
+                  "view_mask": 0
+                },
+                {
+                  "class": "none",
+                  "depth": 1,
+                  "i": 9,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": true,
+                  "role": 49,
+                  "status": "redacted",
+                  "view_mask": 0
+                },
+                {
+                  "class": "none",
+                  "depth": 1,
+                  "i": 10,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": true,
+                  "role": 78,
+                  "status": "redacted",
+                  "view_mask": 0
+                },
+                {
+                  "class": "none",
+                  "depth": 1,
+                  "i": 11,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": true,
+                  "role": 12,
+                  "status": "redacted",
+                  "view_mask": 0
+                },
+                {
+                  "class": "none",
+                  "depth": 1,
+                  "i": 12,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": true,
+                  "role": 49,
+                  "status": "redacted",
+                  "view_mask": 0
+                }
+              ],
+              "nodes": 13,
+              "redacted_nodes": 5,
+              "zero_mask_nodes": 5
+            },
+            "negative_controls": {
+              "code_redacted_missing": {
+                "detected": true,
+                "failures": [
+                  "node3_redacted:True!=False",
+                  "node3_missing_mask_bits:8"
+                ]
+              },
+              "code_view_missing": {
+                "detected": true,
+                "failures": [
+                  "node3_missing_mask_bits:8"
+                ]
+              },
+              "code_x11_unredacted": {
+                "detected": true,
+                "failures": [
+                  "node11_redacted:False!=True",
+                  "node11_mask:15!=0"
+                ]
+              },
+              "editable_child_text_leak": {
+                "detected": true,
+                "failures": [
+                  "node5_mask:7!=6"
+                ]
+              },
+              "editable_code_view_leak": {
+                "detected": true,
+                "failures": [
+                  "node6_mask:15!=6"
+                ]
+              },
+              "editable_text_leak": {
+                "detected": true,
+                "failures": [
+                  "node4_mask:7!=6"
+                ]
+              },
+              "password_unredacted": {
+                "detected": true,
+                "failures": [
+                  "node8_redacted:False!=True",
+                  "node8_mask:7!=0"
+                ]
+              },
+              "raw_token_leak": {
+                "detected": true,
+                "failures": [
+                  "canary_leak:CODE-CANARY-TEXT-6,CODE-CANARY"
+                ]
+              },
+              "secret_unredacted": {
+                "detected": true,
+                "failures": [
+                  "node9_redacted:False!=True",
+                  "node9_mask:7!=0"
+                ]
+              },
+              "sensitive_node_unredacted": {
+                "detected": true,
+                "failures": [
+                  "node0_not_redacted",
+                  "node0_mask:1!=0"
+                ]
+              },
+              "sensitive_stem_leak": {
+                "detected": true,
+                "failures": [
+                  "canary_leak:SENSITIVE-CANARY"
+                ]
+              },
+              "stem_leak": {
+                "detected": true,
+                "failures": [
+                  "canary_leak:EDITABLE-CANARY"
+                ]
+              },
+              "terminal_unredacted": {
+                "detected": true,
+                "failures": [
+                  "node10_redacted:False!=True",
+                  "node10_mask:7!=0"
+                ]
+              },
+              "x11_prompt_unredacted": {
+                "detected": true,
+                "failures": [
+                  "node12_redacted:False!=True",
+                  "node12_mask:7!=0"
+                ]
+              }
+            },
+            "negative_controls_all_detected": true,
+            "pass": true,
+            "sensitive": {
+              "created_files_in_iso": [],
+              "edges": 0,
+              "evaluation": {
+                "edges": 0,
+                "failures": [],
+                "leaks": [],
+                "nodes": 5,
+                "pass": true
+              },
+              "exit_code": 0,
+              "node_records": [
+                {
+                  "class": "none",
+                  "depth": 0,
+                  "i": 0,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": true,
+                  "role": 21,
+                  "status": "redacted",
+                  "view_mask": 0
+                },
+                {
+                  "class": "none",
+                  "depth": 1,
+                  "i": 1,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": true,
+                  "role": 49,
+                  "status": "redacted",
+                  "view_mask": 0
+                },
+                {
+                  "class": "none",
+                  "depth": 1,
+                  "i": 2,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": true,
+                  "role": 12,
+                  "status": "redacted",
+                  "view_mask": 0
+                },
+                {
+                  "class": "none",
+                  "depth": 1,
+                  "i": 3,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": true,
+                  "role": 70,
+                  "status": "redacted",
+                  "view_mask": 0
+                },
+                {
+                  "class": "none",
+                  "depth": 1,
+                  "i": 4,
+                  "inferred_mask": 0,
+                  "kind": "node",
+                  "redacted": true,
+                  "role": 78,
+                  "status": "redacted",
+                  "view_mask": 0
+                }
+              ],
+              "nodes": 5
+            }
+          },
+          "determinism_format_privacy": {
+            "byte_equal": true,
+            "bytes": 2565,
+            "created_files_in_iso": [],
+            "created_sockets_in_iso": [],
+            "edges": 2,
+            "edges_sorted": true,
+            "forbidden_fields": false,
+            "header": {
+              "counts": {
+                "edges": 2,
+                "nodes": 12
+              },
+              "epoch": 2,
+              "kind": "content",
+              "params": {
+                "beta_milli": [
+                  250,
+                  250,
+                  250,
+                  250,
+                  0
+                ],
+                "content_dim": 512,
+                "directed": true,
+                "encoders": "hash-ngram.v1:256,hash-ngram.v1:64,hash-layout.v1:64,hash-code.v1:64,ocr:none",
+                "enrich_version": "enrich.v1",
+                "fusion_prior_milli": [
+                  1000,
+                  1000,
+                  1000,
+                  1000,
+                  1000
+                ],
+                "fusion_version": "fusion.v1",
+                "kmax": 16,
+                "semantic_alt_version": "semantic_alt.v1",
+                "similarity_version": "similarity.v2",
+                "symmetric_mode": "directed",
+                "tau_q16_per_space": [
+                  {
+                    "kmax": 16,
+                    "space": "text",
+                    "tau_q16": 19661
+                  },
+                  {
+                    "kmax": 16,
+                    "space": "struct",
+                    "tau_q16": 58982
+                  },
+                  {
+                    "kmax": 16,
+                    "space": "layout",
+                    "tau_q16": 58982
+                  },
+                  {
+                    "kmax": 16,
+                    "space": "code",
+                    "tau_q16": 58982
+                  },
+                  {
+                    "kmax": 16,
+                    "space": "fusion",
+                    "tau_q16": 58982
+                  }
+                ],
+                "views": "text,struct,layout,code,ocr"
+              },
+              "revision": 4,
+              "schema": "gorca.content.v1",
+              "scope": {
+                "id": 7,
+                "kind": "document"
+              },
+              "truncated": false
+            },
+            "leaked_words": [],
+            "mode": 384,
+            "nodes": 12,
+            "nodes_sorted": true,
+            "pass": true,
+            "sha256": "a227c46c579c317d1a7b0411686c51a6f926a4bace7bdced75ee301fdf90bca1"
+          },
+          "errors_truncation": {
+            "bad_format": {
+              "exit": 1,
+              "output_tail": "gorca debug: unsupported export format `yaml` (only jsonl)\n"
+            },
+            "bad_scope": {
+              "exit": 1,
+              "output_tail": "gorca debug: --scope does not match the fixture scope\n"
+            },
+            "created_files_in_iso": [],
+            "no_fixture": {
+              "exit": 1,
+              "mentions_fixture": true,
+              "output_tail": "gorca debug: no live content source is attached to the short-lived CLI; pass --fixture PATH (a snapshot fixture)\n"
+            },
+            "pass": true,
+            "truncation": {
+              "exit": 0,
+              "nodes": 2,
+              "truncated": true
+            }
+          },
+          "field_export_unchanged": {
+            "byte_equal": true,
+            "bytes": 3935,
+            "header": {
+              "availability": [
+                1000,
+                1000,
+                0
+              ],
+              "channels": "speech+braille",
+              "context": [
+                1000,
+                1000,
+                1000
+              ],
+              "epoch": 1,
+              "kind": "field",
+              "params": {
+                "field_version": "field.v1",
+                "include_geometry": true,
+                "lambda_milli": 150,
+                "max_hops": 2,
+                "max_nodes": 50000,
+                "max_scalars": 4096,
+                "requirement_table": "req.v1",
+                "rrf_k": 60,
+                "rrf_weights_milli": [
+                  1000,
+                  500,
+                  250
+                ],
+                "theta_q16": 32768,
+                "weight_table": "wt.v1"
+              },
+              "revision": 1,
+              "schema": "gorca.field.v1",
+              "scope": {
+                "id": 9,
+                "kind": "document"
+              },
+              "truncated": false
+            },
+            "leaks": [],
+            "pass": true,
+            "sha256": "9612bf2fc9e86a397819386ab7a62c5b6d403482ed54586000ed9a2561e2c76b"
+          },
+          "gv_g3_unchanged": {
+            "byte_equal": true,
+            "bytes": 2597,
+            "edges": 18,
+            "expected_bytes": 2597,
+            "expected_sha256": "b3b91dd68eb3608a86b1b7b92e8c33e7cec27d08db3fbd382474f9e5504b5de5",
+            "nodes": 6,
+            "note": "0.6 fixed-key G3 golden per docs/reports/2026-12-22-test-engineer-block060-results; ADR table mentions the earlier random-key 2601 B size",
+            "pass": true,
+            "sha256": "b3b91dd68eb3608a86b1b7b92e8c33e7cec27d08db3fbd382474f9e5504b5de5",
+            "valid_jsonl": true
+          },
+          "include_eval": {
+            "byte_equal": true,
+            "bytes": 3394,
+            "created_files_in_iso": [],
+            "eval_lines": 1,
+            "pass": true
+          }
+        },
+        "features_summary": {
+          "binaries": 2,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 21,
+          "result": "ok"
+        },
+        "logs": [
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/represent_tests.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/daemon_content_export.log"
+        ],
+        "python_old_0_6": {
+          "byte_equal": true,
+          "produced_sha256": "2b60e61cc095864848c81e77dfc63f8a486a5e17f14a9f24d5a0c26b5f0fad2c",
+          "step": {
+            "cmd": [
+              "<repo>/.toolchain/venv/bin/python3",
+              "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/reference-old/reference.py"
+            ],
+            "elapsed_s": 0.032,
+            "exit_code": 0,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/python_old_reference.log",
+            "name": "python_old_reference",
+            "timeout": false
+          },
+          "tracked_sha256": "2b60e61cc095864848c81e77dfc63f8a486a5e17f14a9f24d5a0c26b5f0fad2c"
+        },
+        "represent_summary": {
+          "binaries": 3,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 33,
+          "result": "ok"
+        }
+      },
+      "status": "pass",
+      "title": "Determinism/format: gorca.content.v1 byte-equal, text/keys/vectors-free; 0.6 field/GV/features unchanged"
+    },
+    "CB-3": {
+      "measurements": {
+        "content_tests": {
+          "content_export_is_deterministic_and_text_free": {
+            "matched": [
+              "tests::content_export_is_deterministic_and_text_free"
+            ],
+            "status": "PASS"
+          }
+        },
+        "core_preview_tests": {
+          "private_window_drops_all_cached_fields": {
+            "matched": [
+              "commands::tests::preview::private_window_drops_all_cached_fields"
+            ],
+            "status": "PASS"
+          },
+          "private_window_drops_the_related_index_and_updates_gauges": {
+            "matched": [
+              "commands::tests::preview::private_window_drops_the_related_index_and_updates_gauges"
+            ],
+            "status": "PASS"
+          },
+          "semantic_alternative_fails_closed_when_target_becomes_secret_before_activation": {
+            "matched": [
+              "commands::tests::preview::semantic_alternative_fails_closed_when_target_becomes_secret_before_activation"
+            ],
+            "status": "PASS"
+          },
+          "sensitive_app_produces_an_empty_related_index_and_no_content": {
+            "matched": [
+              "commands::tests::preview::sensitive_app_produces_an_empty_related_index_and_no_content"
+            ],
+            "status": "PASS"
+          }
+        },
+        "core_representation_tests": {
+          "content_cross_mask_enrichment_and_lazy_knn_counters_at_runtime": {
+            "matched": [
+              "representation::related_tests::content_cross_mask_enrichment_and_lazy_knn_counters_at_runtime"
+            ],
+            "status": "PASS"
+          },
+          "content_index_builds_layout_code_and_ranks_degraded_textless_query": {
+            "matched": [
+              "representation::related_tests::content_index_builds_layout_code_and_ranks_degraded_textless_query"
+            ],
+            "status": "PASS"
+          },
+          "document_x5_meta_redacts_unmarked_nodes_and_blocks_keys_vectors": {
+            "matched": [
+              "representation::related_tests::document_x5_meta_redacts_unmarked_nodes_and_blocks_keys_vectors"
+            ],
+            "status": "PASS"
+          },
+          "privacy_canaries": {
+            "matched": [
+              "representation::related_tests::privacy_canaries_get_no_vectors_and_stay_out_of_rankings_and_diagnostics"
+            ],
+            "status": "PASS"
+          },
+          "semantic_alt_core_content_similar_structural_secret_exclusion_and_determinism": {
+            "matched": [
+              "representation::related_tests::semantic_alt_core_content_similar_structural_secret_exclusion_and_determinism"
+            ],
+            "status": "PASS"
+          }
+        },
+        "export_canary_sensitive": {
+          "canary": {
+            "bytes": 5562,
+            "created_files_in_iso": [],
+            "created_sockets_in_iso": [],
+            "edges": 30,
+            "evaluation": {
+              "edges": 30,
+              "failures": [],
+              "leaks": [],
+              "nodes": 13,
+              "pass": true
+            },
+            "exit_code": 0,
+            "mode": 384,
+            "node_records": [
+              {
+                "class": "none",
+                "depth": 0,
+                "i": 0,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": false,
+                "role": 21,
+                "status": "structural",
+                "view_mask": 7
+              },
+              {
+                "class": "text",
+                "depth": 1,
+                "i": 1,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": false,
+                "role": 49,
+                "status": "covered",
+                "view_mask": 7
+              },
+              {
+                "class": "figure_name_only",
+                "depth": 1,
+                "i": 2,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": false,
+                "role": 23,
+                "status": "covered",
+                "view_mask": 7
+              },
+              {
+                "class": "code",
+                "depth": 1,
+                "i": 3,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": false,
+                "role": 12,
+                "status": "covered",
+                "view_mask": 15
+              },
+              {
+                "class": "text",
+                "depth": 1,
+                "i": 4,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": false,
+                "role": 70,
+                "status": "covered",
+                "view_mask": 6
+              },
+              {
+                "class": "text",
+                "depth": 2,
+                "i": 5,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": false,
+                "role": 49,
+                "status": "covered",
+                "view_mask": 6
+              },
+              {
+                "class": "code",
+                "depth": 1,
+                "i": 6,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": false,
+                "role": 12,
+                "status": "covered",
+                "view_mask": 6
+              },
+              {
+                "class": "text",
+                "depth": 1,
+                "i": 7,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": false,
+                "role": 49,
+                "status": "covered",
+                "view_mask": 7
+              },
+              {
+                "class": "none",
+                "depth": 1,
+                "i": 8,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": true,
+                "role": 71,
+                "status": "redacted",
+                "view_mask": 0
+              },
+              {
+                "class": "none",
+                "depth": 1,
+                "i": 9,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": true,
+                "role": 49,
+                "status": "redacted",
+                "view_mask": 0
+              },
+              {
+                "class": "none",
+                "depth": 1,
+                "i": 10,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": true,
+                "role": 78,
+                "status": "redacted",
+                "view_mask": 0
+              },
+              {
+                "class": "none",
+                "depth": 1,
+                "i": 11,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": true,
+                "role": 12,
+                "status": "redacted",
+                "view_mask": 0
+              },
+              {
+                "class": "none",
+                "depth": 1,
+                "i": 12,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": true,
+                "role": 49,
+                "status": "redacted",
+                "view_mask": 0
+              }
+            ],
+            "nodes": 13,
+            "redacted_nodes": 5,
+            "zero_mask_nodes": 5
+          },
+          "negative_controls": {
+            "code_redacted_missing": {
+              "detected": true,
+              "failures": [
+                "node3_redacted:True!=False",
+                "node3_missing_mask_bits:8"
+              ]
+            },
+            "code_view_missing": {
+              "detected": true,
+              "failures": [
+                "node3_missing_mask_bits:8"
+              ]
+            },
+            "code_x11_unredacted": {
+              "detected": true,
+              "failures": [
+                "node11_redacted:False!=True",
+                "node11_mask:15!=0"
+              ]
+            },
+            "editable_child_text_leak": {
+              "detected": true,
+              "failures": [
+                "node5_mask:7!=6"
+              ]
+            },
+            "editable_code_view_leak": {
+              "detected": true,
+              "failures": [
+                "node6_mask:15!=6"
+              ]
+            },
+            "editable_text_leak": {
+              "detected": true,
+              "failures": [
+                "node4_mask:7!=6"
+              ]
+            },
+            "password_unredacted": {
+              "detected": true,
+              "failures": [
+                "node8_redacted:False!=True",
+                "node8_mask:7!=0"
+              ]
+            },
+            "raw_token_leak": {
+              "detected": true,
+              "failures": [
+                "canary_leak:CODE-CANARY-TEXT-6,CODE-CANARY"
+              ]
+            },
+            "secret_unredacted": {
+              "detected": true,
+              "failures": [
+                "node9_redacted:False!=True",
+                "node9_mask:7!=0"
+              ]
+            },
+            "sensitive_node_unredacted": {
+              "detected": true,
+              "failures": [
+                "node0_not_redacted",
+                "node0_mask:1!=0"
+              ]
+            },
+            "sensitive_stem_leak": {
+              "detected": true,
+              "failures": [
+                "canary_leak:SENSITIVE-CANARY"
+              ]
+            },
+            "stem_leak": {
+              "detected": true,
+              "failures": [
+                "canary_leak:EDITABLE-CANARY"
+              ]
+            },
+            "terminal_unredacted": {
+              "detected": true,
+              "failures": [
+                "node10_redacted:False!=True",
+                "node10_mask:7!=0"
+              ]
+            },
+            "x11_prompt_unredacted": {
+              "detected": true,
+              "failures": [
+                "node12_redacted:False!=True",
+                "node12_mask:7!=0"
+              ]
+            }
+          },
+          "negative_controls_all_detected": true,
+          "pass": true,
+          "sensitive": {
+            "created_files_in_iso": [],
+            "edges": 0,
+            "evaluation": {
+              "edges": 0,
+              "failures": [],
+              "leaks": [],
+              "nodes": 5,
+              "pass": true
+            },
+            "exit_code": 0,
+            "node_records": [
+              {
+                "class": "none",
+                "depth": 0,
+                "i": 0,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": true,
+                "role": 21,
+                "status": "redacted",
+                "view_mask": 0
+              },
+              {
+                "class": "none",
+                "depth": 1,
+                "i": 1,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": true,
+                "role": 49,
+                "status": "redacted",
+                "view_mask": 0
+              },
+              {
+                "class": "none",
+                "depth": 1,
+                "i": 2,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": true,
+                "role": 12,
+                "status": "redacted",
+                "view_mask": 0
+              },
+              {
+                "class": "none",
+                "depth": 1,
+                "i": 3,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": true,
+                "role": 70,
+                "status": "redacted",
+                "view_mask": 0
+              },
+              {
+                "class": "none",
+                "depth": 1,
+                "i": 4,
+                "inferred_mask": 0,
+                "kind": "node",
+                "redacted": true,
+                "role": 78,
+                "status": "redacted",
+                "view_mask": 0
+              }
+            ],
+            "nodes": 5
+          }
+        },
+        "export_determinism_privacy": {
+          "byte_equal": true,
+          "bytes": 2565,
+          "created_files_in_iso": [],
+          "created_sockets_in_iso": [],
+          "edges": 2,
+          "edges_sorted": true,
+          "forbidden_fields": false,
+          "header": {
+            "counts": {
+              "edges": 2,
+              "nodes": 12
+            },
+            "epoch": 2,
+            "kind": "content",
+            "params": {
+              "beta_milli": [
+                250,
+                250,
+                250,
+                250,
+                0
+              ],
+              "content_dim": 512,
+              "directed": true,
+              "encoders": "hash-ngram.v1:256,hash-ngram.v1:64,hash-layout.v1:64,hash-code.v1:64,ocr:none",
+              "enrich_version": "enrich.v1",
+              "fusion_prior_milli": [
+                1000,
+                1000,
+                1000,
+                1000,
+                1000
+              ],
+              "fusion_version": "fusion.v1",
+              "kmax": 16,
+              "semantic_alt_version": "semantic_alt.v1",
+              "similarity_version": "similarity.v2",
+              "symmetric_mode": "directed",
+              "tau_q16_per_space": [
+                {
+                  "kmax": 16,
+                  "space": "text",
+                  "tau_q16": 19661
+                },
+                {
+                  "kmax": 16,
+                  "space": "struct",
+                  "tau_q16": 58982
+                },
+                {
+                  "kmax": 16,
+                  "space": "layout",
+                  "tau_q16": 58982
+                },
+                {
+                  "kmax": 16,
+                  "space": "code",
+                  "tau_q16": 58982
+                },
+                {
+                  "kmax": 16,
+                  "space": "fusion",
+                  "tau_q16": 58982
+                }
+              ],
+              "views": "text,struct,layout,code,ocr"
+            },
+            "revision": 4,
+            "schema": "gorca.content.v1",
+            "scope": {
+              "id": 7,
+              "kind": "document"
+            },
+            "truncated": false
+          },
+          "leaked_words": [],
+          "mode": 384,
+          "nodes": 12,
+          "nodes_sorted": true,
+          "pass": true,
+          "sha256": "a227c46c579c317d1a7b0411686c51a6f926a4bace7bdced75ee301fdf90bca1"
+        },
+        "feature_tests": {
+          "editable_and_empty_text_keep_layout_but_drop_text_canary": {
+            "matched": [
+              "views_tests::editable_and_empty_text_keep_layout_but_drop_text_canary"
+            ],
+            "status": "PASS"
+          },
+          "layout_view_is_text_free_invariant_and_geometry_bucketed": {
+            "matched": [
+              "views_tests::layout_view_is_text_free_invariant_and_geometry_bucketed"
+            ],
+            "status": "PASS"
+          },
+          "multi_view_result_debug_has_no_text_or_vectors": {
+            "matched": [
+              "views_tests::multi_view_result_debug_has_no_text_or_vectors"
+            ],
+            "status": "PASS"
+          },
+          "policy_exclusions_run_before_any_key_or_hash_for_all_views": {
+            "matched": [
+              "views_tests::policy_exclusions_run_before_any_key_or_hash_for_all_views"
+            ],
+            "status": "PASS"
+          },
+          "privacy_policy_excludes_every_canary_rule_before_any_hash_or_key": {
+            "matched": [
+              "tests::privacy_policy_excludes_every_canary_rule_before_any_hash_or_key"
+            ],
+            "status": "PASS"
+          }
+        },
+        "log_canary_leaks": {},
+        "logs": [
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/core_representation.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/core_preview.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/core_secret_x5_x6.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/features_tests.log"
+        ],
+        "negative_controls_all_detected": true,
+        "secret_x5_x6_checks": {
+          "x5_live_denylist_reload_marks_running_app_tree_and_fetches": {
+            "matched": [
+              "x5_live_denylist_reload_marks_running_app_tree_and_fetches"
+            ],
+            "status": "PASS"
+          },
+          "x5_provisional_marks_are_released_after_ordinary_appeared": {
+            "matched": [
+              "x5_provisional_marks_are_released_after_ordinary_appeared"
+            ],
+            "status": "PASS"
+          },
+          "x5_provisional_marks_stay_sticky_for_a_sensitive_appeared": {
+            "matched": [
+              "x5_provisional_marks_stay_sticky_for_a_sensitive_appeared"
+            ],
+            "status": "PASS"
+          },
+          "x5_provisional_marks_survive_empty_and_placeholder_appeared": {
+            "matched": [
+              "x5_provisional_marks_survive_empty_and_placeholder_appeared"
+            ],
+            "status": "PASS"
+          },
+          "x5_unresolved_placeholder_fetch_reply_is_fail_closed_before_appeared": {
+            "matched": [
+              "x5_unresolved_placeholder_fetch_reply_is_fail_closed_before_appeared"
+            ],
+            "status": "PASS"
+          },
+          "x6_cold_direct_focus_fetch_inside_modal_prompt_is_secret": {
+            "matched": [
+              "x6_cold_direct_focus_fetch_inside_modal_prompt_is_secret"
+            ],
+            "status": "PASS"
+          },
+          "x6_fetch_with_an_ordinary_app_gap_stays_visible": {
+            "matched": [
+              "x6_fetch_with_an_ordinary_app_gap_stays_visible"
+            ],
+            "status": "PASS"
+          },
+          "x6_fetch_with_an_ordinary_password_in_app_gap_stays_visible": {
+            "matched": [
+              "x6_fetch_with_an_ordinary_password_in_app_gap_stays_visible"
+            ],
+            "status": "PASS"
+          },
+          "x6_fetch_with_missing_intermediate_parent_fails_closed": {
+            "matched": [
+              "x6_fetch_with_missing_intermediate_parent_fails_closed"
+            ],
+            "status": "PASS"
+          },
+          "x6_verified_shell_lock_prompt_shape_is_secret_at_core_pipeline": {
+            "matched": [
+              "x6_verified_shell_lock_prompt_shape_is_secret_at_core_pipeline"
+            ],
+            "status": "PASS"
+          }
+        },
+        "secret_x5_x6_summary": {
+          "binaries": 1,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 10,
+          "result": "ok"
+        },
+        "secret_x5_x6_tests": {
+          "x5_live_denylist_reload_marks_running_app_tree_and_fetches": {
+            "status": "PASS"
+          },
+          "x5_provisional_marks_are_released_after_ordinary_appeared": {
+            "status": "PASS"
+          },
+          "x5_provisional_marks_stay_sticky_for_a_sensitive_appeared": {
+            "status": "PASS"
+          },
+          "x5_provisional_marks_survive_empty_and_placeholder_appeared": {
+            "status": "PASS"
+          },
+          "x5_unresolved_placeholder_fetch_reply_is_fail_closed_before_appeared": {
+            "status": "PASS"
+          },
+          "x6_cold_direct_focus_fetch_inside_modal_prompt_is_secret": {
+            "status": "PASS"
+          },
+          "x6_fetch_with_an_ordinary_app_gap_stays_visible": {
+            "status": "PASS"
+          },
+          "x6_fetch_with_an_ordinary_password_in_app_gap_stays_visible": {
+            "status": "PASS"
+          },
+          "x6_fetch_with_missing_intermediate_parent_fails_closed": {
+            "status": "PASS"
+          },
+          "x6_verified_shell_lock_prompt_shape_is_secret_at_core_pipeline": {
+            "status": "PASS"
+          }
+        }
+      },
+      "status": "pass",
+      "title": "Privacy canary: Layout/Code text-free, secrets/X-5/X-6/X-10/private excluded, revocation/masking, flag off/safe mode, zero files/sockets"
+    },
+    "CB-4": {
+      "measurements": {
+        "calibrated": {
+          "code": {
+            "kmax": 16,
+            "tau_cos": 0.9000076295109484,
+            "tau_q16": 58982
+          },
+          "fusion": {
+            "kmax": 16,
+            "tau_cos": 0.9000076295109484,
+            "tau_q16": 58982
+          },
+          "layout": {
+            "kmax": 16,
+            "tau_cos": 0.9000076295109484,
+            "tau_q16": 58982
+          },
+          "struct": {
+            "kmax": 16,
+            "tau_cos": 0.9000076295109484,
+            "tau_q16": 58982
+          },
+          "text": {
+            "kmax": 16,
+            "tau_cos": 0.30000762951094834,
+            "tau_q16": 19661
+          }
+        },
+        "calibration_summary": {
+          "code": {
+            "degree_max": 16,
+            "degree_median": 16,
+            "degree_p95": 16,
+            "density_milli": 314,
+            "edge_f1_milli": 862,
+            "edge_precision_milli": 1000,
+            "edge_recall_milli": 758,
+            "edges": 832,
+            "hub_concentration_milli": 19,
+            "isolated": 0,
+            "kmax": 16,
+            "nodes": 52,
+            "space": "code",
+            "tau_q16": 58982
+          },
+          "fusion": {
+            "degree_max": 16,
+            "degree_median": 16,
+            "degree_p95": 16,
+            "density_milli": 80,
+            "edge_f1_milli": 845,
+            "edge_precision_milli": 1000,
+            "edge_recall_milli": 731,
+            "edges": 2250,
+            "hub_concentration_milli": 14,
+            "isolated": 0,
+            "kmax": 16,
+            "nodes": 168,
+            "space": "fusion",
+            "tau_q16": 58982
+          },
+          "layout": {
+            "degree_max": 16,
+            "degree_median": 16,
+            "degree_p95": 16,
+            "density_milli": 80,
+            "edge_f1_milli": 813,
+            "edge_precision_milli": 951,
+            "edge_recall_milli": 710,
+            "edges": 2254,
+            "hub_concentration_milli": 14,
+            "isolated": 0,
+            "kmax": 16,
+            "nodes": 168,
+            "space": "layout",
+            "tau_q16": 58982
+          },
+          "struct": {
+            "degree_max": 16,
+            "degree_median": 16,
+            "degree_p95": 16,
+            "density_milli": 82,
+            "edge_f1_milli": 849,
+            "edge_precision_milli": 973,
+            "edge_recall_milli": 753,
+            "edges": 2313,
+            "hub_concentration_milli": 14,
+            "isolated": 0,
+            "kmax": 16,
+            "nodes": 168,
+            "space": "struct",
+            "tau_q16": 58982
+          },
+          "text": {
+            "degree_max": 10,
+            "degree_median": 3,
+            "degree_p95": 7,
+            "density_milli": 54,
+            "edge_f1_milli": 676,
+            "edge_precision_milli": 760,
+            "edge_recall_milli": 608,
+            "edges": 192,
+            "hub_concentration_milli": 52,
+            "isolated": 6,
+            "kmax": 16,
+            "nodes": 60,
+            "space": "text",
+            "tau_q16": 19661
+          }
+        },
+        "constants": {
+          "beta_milli": [
+            250,
+            250,
+            250,
+            250,
+            0
+          ],
+          "enrich_version": "enrich.v1",
+          "fusion_version": "fusion.v1",
+          "kmax": 16,
+          "related_version": "related.v2",
+          "related_weights_milli": [
+            1000,
+            500,
+            300,
+            300,
+            300,
+            250
+          ],
+          "semantic_alt_version": "semantic_alt.v1",
+          "similarity_version": "similarity.v2"
+        },
+        "logs": [
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/content_tests.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/python_content_reference.log"
+        ],
+        "tests": {
+          "cross_mask_graph_knn_and_ranking_are_reachable_under_v2": {
+            "matched": [
+              "tests::cross_mask_graph_knn_and_ranking_are_reachable_under_v2"
+            ],
+            "status": "PASS"
+          },
+          "fused_graph_and_knn_use_explicit_masks_and_ties": {
+            "matched": [
+              "tests::fused_graph_and_knn_use_explicit_masks_and_ties"
+            ],
+            "status": "PASS"
+          },
+          "graph_fixture_goldens_self_tie_duplicate_modes_and_cancellation": {
+            "matched": [
+              "tests::graph_fixture_goldens_self_tie_duplicate_modes_and_cancellation"
+            ],
+            "status": "PASS"
+          },
+          "hashngram_text_corpus_reproduces_calibration_and_rejects_tau_06": {
+            "matched": [
+              "tests::hashngram_text_corpus_reproduces_calibration_and_rejects_tau_06"
+            ],
+            "status": "PASS"
+          },
+          "mask_ceiling_reference_cases_and_invalid_inputs_fail_closed": {
+            "matched": [
+              "tests::mask_ceiling_reference_cases_and_invalid_inputs_fail_closed"
+            ],
+            "status": "PASS"
+          },
+          "similarity_table_matches_python_and_fails_closed_uncalibrated": {
+            "matched": [
+              "tests::similarity_table_matches_python_and_fails_closed_uncalibrated"
+            ],
+            "status": "PASS"
+          }
+        },
+        "text_tau06": {
+          "degree_max": 1,
+          "degree_median": 0,
+          "degree_p95": 0,
+          "density_milli": 1,
+          "edge_f1_milli": 16,
+          "edge_precision_milli": 1000,
+          "edge_recall_milli": 8,
+          "edges": 2,
+          "hub_concentration_milli": 500,
+          "isolated": 58,
+          "kmax": 16,
+          "nodes": 60,
+          "space": "text",
+          "tau_q16": 39321
+        }
+      },
+      "status": "pass",
+      "title": "Threshold/calibration: per-space frozen (tau_q16,kmax), report, no tau=0.6 default"
+    },
+    "CB-5": {
+      "measurements": {
+        "existing_corpus": {
+          "old_0_6_hashed_reference": {
+            "languages": {
+              "en": {
+                "hashed_mrr10": 0.9833,
+                "hashed_p5": 0.68,
+                "lexical_mrr10": 0.8986,
+                "lexical_p5": 0.62,
+                "n": 30
+              },
+              "ru": {
+                "hashed_mrr10": 0.912,
+                "hashed_p5": 0.5733,
+                "lexical_mrr10": 0.8381,
+                "lexical_p5": 0.4867,
+                "n": 30
+              }
+            },
+            "note": "kept for 0.6 regression (CB-10); not the CB-5 Related v2 measurement",
+            "pooled": {
+              "hashed_mrr10": 0.9477,
+              "hashed_p5": 0.6267,
+              "lexical_mrr10": 0.8684,
+              "lexical_p5": 0.5533,
+              "n": 60
+            },
+            "test_exit": 0
+          },
+          "related_v2": {
+            "disclosure": "Related v2 rank_related_v2 over Text-only views of the existing labelled ru+en 60-query corpus; the 0.6 hashed-text test remains separately in gorca-core related_quality for CB-10 regression",
+            "floors": {
+              "en_p5_floor": 0.6,
+              "pooled_mrr10_target": 0.9477,
+              "pooled_p5_hard": 0.6,
+              "pooled_p5_target": 0.6267,
+              "ru_p5_floor": 0.55
+            },
+            "languages": {
+              "en": {
+                "mrr10": 0.9833333333333333,
+                "n": 30,
+                "p10": 0.3733333333333336,
+                "p5": 0.6800000000000003
+              },
+              "ru": {
+                "mrr10": 0.912037037037037,
+                "n": 30,
+                "p10": 0.3333333333333334,
+                "p5": 0.5733333333333334
+              }
+            },
+            "params": {
+              "enrich": "enrich.v1",
+              "rrf_k": 60,
+              "similarity_version": "similarity.v2",
+              "views": "Text only (unchanged 60-query ru+en corpus has text blocks; no synthetic layout/code views are invented)",
+              "weights_milli": [
+                1000,
+                500,
+                300,
+                300,
+                300,
+                250
+              ]
+            },
+            "pooled": {
+              "mrr10": 0.9476851851851852,
+              "n": 60,
+              "p10": 0.3533333333333334,
+              "p5": 0.626666666666667
+            },
+            "profile": "release",
+            "schema": "related_v2_existing_corpus.v1"
+          },
+          "targets": {
+            "no_worse_than_0_6_target": true,
+            "related_v2_en_p5_floor_0_60": true,
+            "related_v2_pooled_mrr10_exact": 0.9476851851851852,
+            "related_v2_pooled_mrr10_rounded4": 0.9477,
+            "related_v2_pooled_mrr10_target_0_9477": true,
+            "related_v2_pooled_p5_exact": 0.626666666666667,
+            "related_v2_pooled_p5_hard_0_60": true,
+            "related_v2_pooled_p5_rounded4": 0.6267,
+            "related_v2_pooled_p5_target_0_6267": true,
+            "related_v2_ru_p5_floor_0_55": true
+          }
+        },
+        "logs": [
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/related_quality.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/testkit_content_gates.log"
+        ],
+        "multimodal": {
+          "checks": {
+            "degraded_gain": true,
+            "duplicate_exclusion": true,
+            "duplicate_indices": [
+              48,
+              49
+            ],
+            "mixed_gain": true,
+            "per_language_non_empty": true,
+            "text_rich_no_regression": true,
+            "text_rich_no_regression_base_fused": true,
+            "text_rich_no_regression_mrr": true,
+            "text_rich_no_regression_p5": true,
+            "textless_gain": true
+          },
+          "clusters": 8,
+          "disclosure": "synthetic 48-node (6/cluster, 4 en + 4 ru clusters) multimodal corpus with realistic candidate masks (Text+Struct+Layout, Struct+Layout for textless, Code where code-eligible) and degraded query masks (textless Struct+Layout, mixed Text+Code, text-only); 95% CI is normal-approximation over per-query paired deltas; v1 RRF row uses related.v2 engine with v1 weights [0,1000,500,0,0,250] over Text/Struct cosines and a synthetic equal-bounds geometry proximity list (not field psi); no thesis numbers used as targets",
+          "fixture_nodes": 50,
+          "languages": {
+            "en": {
+              "fused_with_enrich": {
+                "inferred_queries": 12,
+                "mrr10": 0.9791666666666666,
+                "p10": 0.45,
+                "p5": 0.8416666666666667
+              },
+              "n": 24,
+              "related_v2_with_enrich": {
+                "inferred_queries": 12,
+                "mrr10": 0.7493055555555554,
+                "p10": 0.38333333333333336,
+                "p5": 0.5666666666666667
+              }
+            },
+            "ru": {
+              "fused_with_enrich": {
+                "inferred_queries": 13,
+                "mrr10": 0.9791666666666666,
+                "p10": 0.4583333333333334,
+                "p5": 0.8416666666666667
+              },
+              "n": 24,
+              "related_v2_with_enrich": {
+                "inferred_queries": 13,
+                "mrr10": 0.7403769841269842,
+                "p10": 0.38333333333333336,
+                "p5": 0.5583333333333332
+              }
+            }
+          },
+          "profile": "release",
+          "quality_nodes": 48,
+          "schema": "related_quality_multiview.v1",
+          "subsets": {
+            "all": {
+              "ablations": {
+                "code": {
+                  "mrr10": 0.0,
+                  "n": 16,
+                  "p5": 0.0
+                },
+                "fused": {
+                  "base_no_enrich": {
+                    "inferred_queries": 0,
+                    "mrr10": 0.8731150793650794,
+                    "n": 48,
+                    "p5": 0.7250000000000002
+                  },
+                  "with_enrich": {
+                    "inferred_queries": 25,
+                    "mrr10": 0.9791666666666666,
+                    "n": 48,
+                    "p5": 0.8416666666666669
+                  }
+                },
+                "layout": {
+                  "mrr10": 0.9722222222222222,
+                  "n": 48,
+                  "p5": 0.9083333333333332
+                },
+                "related_v2": {
+                  "base_no_enrich": {
+                    "inferred_queries": 0,
+                    "mrr10": 0.7135912698412697,
+                    "n": 48,
+                    "p5": 0.5458333333333335
+                  },
+                  "with_enrich": {
+                    "inferred_queries": 25,
+                    "mrr10": 0.7448412698412697,
+                    "n": 48,
+                    "p5": 0.5625000000000001
+                  }
+                },
+                "struct": {
+                  "mrr10": 0.9166666666666669,
+                  "n": 48,
+                  "p5": 0.7833333333333338
+                },
+                "text": {
+                  "mrr10": 1.0,
+                  "n": 40,
+                  "p5": 0.7200000000000004
+                },
+                "v1_rrf_text_struct_graph": {
+                  "inferred_queries": 0,
+                  "mrr10": 1.0,
+                  "n": 48,
+                  "p10": 0.38333333333333347,
+                  "p5": 0.7666666666666669
+                },
+                "v2_fused_only_no_enrich": {
+                  "inferred_queries": 0,
+                  "mrr10": 0.8731150793650794,
+                  "n": 48,
+                  "p10": 0.4208333333333334,
+                  "p5": 0.7250000000000002
+                },
+                "v2_fused_plus_per_view_no_enrich": {
+                  "inferred_queries": 0,
+                  "mrr10": 0.7135912698412697,
+                  "n": 48,
+                  "p10": 0.36875000000000013,
+                  "p5": 0.5458333333333335
+                },
+                "v2_fused_plus_per_view_plus_enrich": {
+                  "inferred_queries": 25,
+                  "mrr10": 0.7448412698412697,
+                  "n": 48,
+                  "p10": 0.38333333333333347,
+                  "p5": 0.5625000000000001
+                },
+                "v2_related_plus_graph_proximity": {
+                  "inferred_queries": 25,
+                  "mrr10": 0.9375,
+                  "n": 48,
+                  "p10": 0.39791666666666675,
+                  "p5": 0.7625000000000002
+                }
+              },
+              "fused_enrichment_delta": {
+                "mrr10": {
+                  "ci95_high": 0.17866219885286697,
+                  "ci95_low": 0.03344097575030766,
+                  "mean": 0.10605158730158731,
+                  "n": 48
+                },
+                "p5": {
+                  "ci95_high": 0.19399886253952747,
+                  "ci95_low": 0.03933447079380582,
+                  "mean": 0.11666666666666665,
+                  "n": 48
+                },
+                "strict_gain": true
+              },
+              "n": 48,
+              "per_query_fused_base_mrr10": [
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.3333333333333333,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.25,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.25,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.2,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.2,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.3333333333333333,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.14285714285714285,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.2,
+                1.0
+              ],
+              "per_query_fused_base_p5": [
+                0.6,
+                1.0,
+                1.0,
+                0.8,
+                0.2,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.2,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.2,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.2,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                0.8,
+                0.2,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.4,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.2,
+                0.6
+              ],
+              "per_query_fused_enrich_mrr10": [
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.5,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.5,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "per_query_fused_enrich_p5": [
+                0.6,
+                1.0,
+                1.0,
+                0.8,
+                0.6,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                0.8,
+                0.6,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0.6
+              ]
+            },
+            "degraded": {
+              "ablations": {
+                "code": {
+                  "mrr10": 0.0,
+                  "n": 8,
+                  "p5": 0.0
+                },
+                "fused": {
+                  "base_no_enrich": {
+                    "inferred_queries": 0,
+                    "mrr10": 0.4128968253968253,
+                    "n": 24,
+                    "p5": 0.3333333333333333
+                  },
+                  "with_enrich": {
+                    "inferred_queries": 22,
+                    "mrr10": 0.625,
+                    "n": 24,
+                    "p5": 0.5666666666666668
+                  }
+                },
+                "layout": {
+                  "mrr10": 0.9583333333333334,
+                  "n": 16,
+                  "p5": 0.8875000000000001
+                },
+                "related_v2": {
+                  "base_no_enrich": {
+                    "inferred_queries": 0,
+                    "mrr10": 0.6041666666666666,
+                    "n": 24,
+                    "p5": 0.42500000000000004
+                  },
+                  "with_enrich": {
+                    "inferred_queries": 22,
+                    "mrr10": 0.6666666666666666,
+                    "n": 24,
+                    "p5": 0.48333333333333334
+                  }
+                },
+                "struct": {
+                  "mrr10": 1.0,
+                  "n": 8,
+                  "p5": 0.8499999999999999
+                },
+                "text": {
+                  "mrr10": 1.0,
+                  "n": 8,
+                  "p5": 0.7999999999999999
+                },
+                "v1_rrf_text_struct_graph": {
+                  "inferred_queries": 0,
+                  "mrr10": 1.0,
+                  "n": 24,
+                  "p10": 0.4333333333333334,
+                  "p5": 0.8666666666666668
+                },
+                "v2_fused_only_no_enrich": {
+                  "inferred_queries": 0,
+                  "mrr10": 0.4128968253968253,
+                  "n": 24,
+                  "p10": 0.2333333333333333,
+                  "p5": 0.3333333333333333
+                },
+                "v2_fused_plus_per_view_no_enrich": {
+                  "inferred_queries": 0,
+                  "mrr10": 0.6041666666666666,
+                  "n": 24,
+                  "p10": 0.2708333333333334,
+                  "p5": 0.42500000000000004
+                },
+                "v2_fused_plus_per_view_plus_enrich": {
+                  "inferred_queries": 22,
+                  "mrr10": 0.6666666666666666,
+                  "n": 24,
+                  "p10": 0.30000000000000004,
+                  "p5": 0.48333333333333334
+                },
+                "v2_related_plus_graph_proximity": {
+                  "inferred_queries": 22,
+                  "mrr10": 0.7548611111111111,
+                  "n": 24,
+                  "p10": 0.3916666666666668,
+                  "p5": 0.7000000000000002
+                }
+              },
+              "fused_enrichment_delta": {
+                "mrr10": {
+                  "ci95_high": 0.3443479609403852,
+                  "ci95_low": 0.07985838826596403,
+                  "mean": 0.21210317460317463,
+                  "n": 24
+                },
+                "p5": {
+                  "ci95_high": 0.37320364363435365,
+                  "ci95_low": 0.09346302303231299,
+                  "mean": 0.2333333333333333,
+                  "n": 24
+                },
+                "strict_gain": true
+              },
+              "n": 24,
+              "per_query_fused_base_mrr10": [
+                1.0,
+                0.3333333333333333,
+                0.0,
+                1.0,
+                0.25,
+                0.0,
+                1.0,
+                0.25,
+                0.0,
+                1.0,
+                0.2,
+                0.0,
+                1.0,
+                0.2,
+                0.0,
+                1.0,
+                0.3333333333333333,
+                0.0,
+                1.0,
+                0.14285714285714285,
+                0.0,
+                1.0,
+                0.2,
+                0.0
+              ],
+              "per_query_fused_base_p5": [
+                0.8,
+                0.2,
+                0.0,
+                0.8,
+                0.2,
+                0.0,
+                0.8,
+                0.2,
+                0.0,
+                0.8,
+                0.2,
+                0.0,
+                0.8,
+                0.2,
+                0.0,
+                0.8,
+                0.4,
+                0.0,
+                0.8,
+                0.0,
+                0.0,
+                0.8,
+                0.2,
+                0.0
+              ],
+              "per_query_fused_enrich_mrr10": [
+                1.0,
+                0.5,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                1.0,
+                0.5,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0
+              ],
+              "per_query_fused_enrich_p5": [
+                0.8,
+                0.6,
+                0.0,
+                0.8,
+                1.0,
+                0.0,
+                0.8,
+                1.0,
+                0.0,
+                0.8,
+                1.0,
+                0.0,
+                0.8,
+                0.6,
+                0.0,
+                0.8,
+                1.0,
+                0.0,
+                0.8,
+                1.0,
+                0.0,
+                0.8,
+                1.0,
+                0.0
+              ]
+            },
+            "mixed": {
+              "ablations": {
+                "code": {
+                  "mrr10": 0.0,
+                  "n": 8,
+                  "p5": 0.0
+                },
+                "fused": {
+                  "base_no_enrich": {
+                    "inferred_queries": 0,
+                    "mrr10": 0.15297619047619046,
+                    "n": 8,
+                    "p5": 0.025
+                  },
+                  "with_enrich": {
+                    "inferred_queries": 6,
+                    "mrr10": 0.6607142857142857,
+                    "n": 8,
+                    "p5": 0.325
+                  }
+                },
+                "layout": {
+                  "mrr10": 0.0,
+                  "n": 0,
+                  "p5": 0.0
+                },
+                "related_v2": {
+                  "base_no_enrich": {
+                    "inferred_queries": 0,
+                    "mrr10": 0.0,
+                    "n": 8,
+                    "p5": 0.0
+                  },
+                  "with_enrich": {
+                    "inferred_queries": 6,
+                    "mrr10": 0.3333333333333333,
+                    "n": 8,
+                    "p5": 0.27499999999999997
+                  }
+                },
+                "struct": {
+                  "mrr10": 0.0,
+                  "n": 0,
+                  "p5": 0.0
+                },
+                "text": {
+                  "mrr10": 1.0,
+                  "n": 8,
+                  "p5": 0.6
+                },
+                "v1_rrf_text_struct_graph": {
+                  "inferred_queries": 0,
+                  "mrr10": 1.0,
+                  "n": 8,
+                  "p10": 0.3,
+                  "p5": 0.6
+                },
+                "v2_fused_only_no_enrich": {
+                  "inferred_queries": 0,
+                  "mrr10": 0.15297619047619046,
+                  "n": 8,
+                  "p10": 0.2125,
+                  "p5": 0.025
+                },
+                "v2_fused_plus_per_view_no_enrich": {
+                  "inferred_queries": 0,
+                  "mrr10": 0.0,
+                  "n": 8,
+                  "p10": 0.0,
+                  "p5": 0.0
+                },
+                "v2_fused_plus_per_view_plus_enrich": {
+                  "inferred_queries": 6,
+                  "mrr10": 0.3333333333333333,
+                  "n": 8,
+                  "p10": 0.1875,
+                  "p5": 0.27499999999999997
+                },
+                "v2_related_plus_graph_proximity": {
+                  "inferred_queries": 6,
+                  "mrr10": 0.7375,
+                  "n": 8,
+                  "p10": 0.27499999999999997,
+                  "p5": 0.5
+                }
+              },
+              "fused_enrichment_delta": {
+                "mrr10": {
+                  "ci95_high": 0.7523151607455181,
+                  "ci95_low": 0.26316102973067235,
+                  "mean": 0.5077380952380952,
+                  "n": 8
+                },
+                "p5": {
+                  "ci95_high": 0.4200249973963757,
+                  "ci95_low": 0.17997500260362426,
+                  "mean": 0.3,
+                  "n": 8
+                },
+                "strict_gain": true
+              },
+              "n": 8,
+              "per_query_fused_base_mrr10": [
+                0.14285714285714285,
+                0.14285714285714285,
+                0.14285714285714285,
+                0.14285714285714285,
+                0.14285714285714285,
+                0.2,
+                0.14285714285714285,
+                0.16666666666666666
+              ],
+              "per_query_fused_base_p5": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.2,
+                0.0,
+                0.0
+              ],
+              "per_query_fused_enrich_mrr10": [
+                1.0,
+                1.0,
+                0.5,
+                0.5,
+                0.14285714285714285,
+                1.0,
+                0.14285714285714285,
+                1.0
+              ],
+              "per_query_fused_enrich_p5": [
+                0.4,
+                0.4,
+                0.4,
+                0.4,
+                0.0,
+                0.6,
+                0.0,
+                0.4
+              ]
+            },
+            "text_rich": {
+              "ablations": {
+                "code": {
+                  "mrr10": 0.0,
+                  "n": 16,
+                  "p5": 0.0
+                },
+                "fused": {
+                  "base_no_enrich": {
+                    "inferred_queries": 0,
+                    "mrr10": 1.0,
+                    "n": 40,
+                    "p5": 0.8300000000000003
+                  },
+                  "with_enrich": {
+                    "inferred_queries": 17,
+                    "mrr10": 1.0,
+                    "n": 40,
+                    "p5": 0.8300000000000003
+                  }
+                },
+                "layout": {
+                  "mrr10": 0.9666666666666666,
+                  "n": 40,
+                  "p5": 0.8900000000000002
+                },
+                "related_v2": {
+                  "base_no_enrich": {
+                    "inferred_queries": 0,
+                    "mrr10": 0.6938095238095238,
+                    "n": 40,
+                    "p5": 0.5600000000000002
+                  },
+                  "with_enrich": {
+                    "inferred_queries": 17,
+                    "mrr10": 0.6938095238095238,
+                    "n": 40,
+                    "p5": 0.5000000000000001
+                  }
+                },
+                "struct": {
+                  "mrr10": 0.9,
+                  "n": 40,
+                  "p5": 0.7700000000000007
+                },
+                "text": {
+                  "mrr10": 1.0,
+                  "n": 40,
+                  "p5": 0.7200000000000004
+                },
+                "v1_rrf_text_struct_graph": {
+                  "inferred_queries": 0,
+                  "mrr10": 1.0,
+                  "n": 40,
+                  "p10": 0.3600000000000002,
+                  "p5": 0.7200000000000004
+                },
+                "v2_fused_only_no_enrich": {
+                  "inferred_queries": 0,
+                  "mrr10": 1.0,
+                  "n": 40,
+                  "p10": 0.4450000000000001,
+                  "p5": 0.8300000000000003
+                },
+                "v2_fused_plus_per_view_no_enrich": {
+                  "inferred_queries": 0,
+                  "mrr10": 0.6938095238095238,
+                  "n": 40,
+                  "p10": 0.3600000000000002,
+                  "p5": 0.5600000000000002
+                },
+                "v2_fused_plus_per_view_plus_enrich": {
+                  "inferred_queries": 17,
+                  "mrr10": 0.6938095238095238,
+                  "n": 40,
+                  "p10": 0.3600000000000002,
+                  "p5": 0.5000000000000001
+                },
+                "v2_related_plus_graph_proximity": {
+                  "inferred_queries": 17,
+                  "mrr10": 0.925,
+                  "n": 40,
+                  "p10": 0.3775000000000002,
+                  "p5": 0.7200000000000004
+                }
+              },
+              "fused_enrichment_delta": {
+                "mrr10": {
+                  "ci95_high": 0.0,
+                  "ci95_low": 0.0,
+                  "mean": 0.0,
+                  "n": 40
+                },
+                "p5": {
+                  "ci95_high": 0.0,
+                  "ci95_low": 0.0,
+                  "mean": 0.0,
+                  "n": 40
+                },
+                "strict_gain": false
+              },
+              "n": 40,
+              "per_query_fused_base_mrr10": [
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "per_query_fused_base_p5": [
+                0.6,
+                1.0,
+                1.0,
+                0.8,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                0.8,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6
+              ],
+              "per_query_fused_enrich_mrr10": [
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "per_query_fused_enrich_p5": [
+                0.6,
+                1.0,
+                1.0,
+                0.8,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                0.8,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6
+              ]
+            },
+            "textless": {
+              "ablations": {
+                "code": {
+                  "mrr10": 0.0,
+                  "n": 0,
+                  "p5": 0.0
+                },
+                "fused": {
+                  "base_no_enrich": {
+                    "inferred_queries": 0,
+                    "mrr10": 0.23869047619047615,
+                    "n": 8,
+                    "p5": 0.19999999999999998
+                  },
+                  "with_enrich": {
+                    "inferred_queries": 8,
+                    "mrr10": 0.875,
+                    "n": 8,
+                    "p5": 0.9
+                  }
+                },
+                "layout": {
+                  "mrr10": 1.0,
+                  "n": 8,
+                  "p5": 1.0
+                },
+                "related_v2": {
+                  "base_no_enrich": {
+                    "inferred_queries": 0,
+                    "mrr10": 0.8125,
+                    "n": 8,
+                    "p5": 0.475
+                  },
+                  "with_enrich": {
+                    "inferred_queries": 8,
+                    "mrr10": 1.0,
+                    "n": 8,
+                    "p5": 0.875
+                  }
+                },
+                "struct": {
+                  "mrr10": 1.0,
+                  "n": 8,
+                  "p5": 0.8499999999999999
+                },
+                "text": {
+                  "mrr10": 0.0,
+                  "n": 0,
+                  "p5": 0.0
+                },
+                "v1_rrf_text_struct_graph": {
+                  "inferred_queries": 0,
+                  "mrr10": 1.0,
+                  "n": 8,
+                  "p10": 0.5,
+                  "p5": 1.0
+                },
+                "v2_fused_only_no_enrich": {
+                  "inferred_queries": 0,
+                  "mrr10": 0.23869047619047615,
+                  "n": 8,
+                  "p10": 0.3,
+                  "p5": 0.19999999999999998
+                },
+                "v2_fused_plus_per_view_no_enrich": {
+                  "inferred_queries": 0,
+                  "mrr10": 0.8125,
+                  "n": 8,
+                  "p10": 0.4124999999999999,
+                  "p5": 0.475
+                },
+                "v2_fused_plus_per_view_plus_enrich": {
+                  "inferred_queries": 8,
+                  "mrr10": 1.0,
+                  "n": 8,
+                  "p10": 0.5,
+                  "p5": 0.875
+                },
+                "v2_related_plus_graph_proximity": {
+                  "inferred_queries": 8,
+                  "mrr10": 1.0,
+                  "n": 8,
+                  "p10": 0.5,
+                  "p5": 0.975
+                }
+              },
+              "fused_enrichment_delta": {
+                "mrr10": {
+                  "ci95_high": 0.8029811383194138,
+                  "ci95_low": 0.469637909299634,
+                  "mean": 0.6363095238095239,
+                  "n": 8
+                },
+                "p5": {
+                  "ci95_high": 0.8385929291125633,
+                  "ci95_low": 0.5614070708874366,
+                  "mean": 0.7,
+                  "n": 8
+                },
+                "strict_gain": true
+              },
+              "n": 8,
+              "per_query_fused_base_mrr10": [
+                0.3333333333333333,
+                0.25,
+                0.25,
+                0.2,
+                0.2,
+                0.3333333333333333,
+                0.14285714285714285,
+                0.2
+              ],
+              "per_query_fused_base_p5": [
+                0.2,
+                0.2,
+                0.2,
+                0.2,
+                0.2,
+                0.4,
+                0.0,
+                0.2
+              ],
+              "per_query_fused_enrich_mrr10": [
+                0.5,
+                1.0,
+                1.0,
+                1.0,
+                0.5,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "per_query_fused_enrich_p5": [
+                0.6,
+                1.0,
+                1.0,
+                1.0,
+                0.6,
+                1.0,
+                1.0,
+                1.0
+              ]
+            }
+          },
+          "text_baseline_text_rich": {
+            "mrr10": 1.0,
+            "n": 40,
+            "p5": 0.7200000000000004
+          }
+        },
+        "testkit_gates_exit": 0
+      },
+      "status": "pass",
+      "title": "Related v2 quality/ablations: existing 60-query ru+en corpus via Related v2 ranks + new multimodal per-language corpus/ablations"
+    },
+    "CB-6": {
+      "measurements": {
+        "core_warm_10k_gate": {
+          "exit": 0,
+          "tests": {
+            "representation::related_tests::content_warm_query_10k_p99_gate": {
+              "status": "PASS"
+            }
+          }
+        },
+        "fused_scan_semantic_alt": {
+          "fused_lazy_scan": {
+            "100k": {
+              "candidates": 100000,
+              "limit_ms": 20.0,
+              "p99_ms": 14.581225,
+              "pass": true,
+              "summary": {
+                "max_ms": 14.581225,
+                "mean_ms": 13.80186845,
+                "min_ms": 13.400215,
+                "n": 20,
+                "p50_ms": 13.658261999999999,
+                "p95_ms": 14.254173999999999,
+                "p99_ms": 14.581225
+              }
+            },
+            "10k": {
+              "candidates": 10000,
+              "limit_ms": 3.0,
+              "p99_ms": 2.396694,
+              "pass": true,
+              "summary": {
+                "max_ms": 2.396694,
+                "mean_ms": 1.7612846000000002,
+                "min_ms": 1.134466,
+                "n": 50,
+                "p50_ms": 1.5731810000000002,
+                "p95_ms": 2.303511,
+                "p99_ms": 2.396694
+              }
+            }
+          },
+          "profile": "release",
+          "semantic_alt_10k": {
+            "candidates": 10000,
+            "limit_ms": 50.0,
+            "p99_ms": 1.611591,
+            "pass": true,
+            "summary": {
+              "max_ms": 1.611591,
+              "mean_ms": 1.3850234399999999,
+              "min_ms": 1.0633249999999999,
+              "n": 50,
+              "p50_ms": 1.519476,
+              "p95_ms": 1.576395,
+              "p99_ms": 1.611591
+            }
+          },
+          "table_fusion": {
+            "kmax": 16,
+            "tau_q16": 58982,
+            "version": "similarity.v2"
+          }
+        },
+        "key_to_speech_ab": {
+          "abs_delta_p99_ms": 0.022409000000000012,
+          "background_build_active": true,
+          "baseline_key_to_speech_p99_ms": 0.19273099999999999,
+          "checks": {
+            "abs_delta_p99_target_0.2ms": true,
+            "abs_delta_p99_under_ceiling_0.5ms": true,
+            "announcement_alert_speaks": true,
+            "background_build_active": true,
+            "baseline_p99_under_15ms": true,
+            "input_alert_speaks": true,
+            "loaded_p99_under_15ms": true,
+            "post_stop_key_speaks": true,
+            "stop_has_no_speech": true,
+            "stop_notifies_epoch": true
+          },
+          "delta_p99_ms": 0.022409000000000012,
+          "loaded_key_to_speech_p99_ms": 0.21514,
+          "metric": "Core ReaderSenders.key send -> SpeechOut::submit (gorca-side key -> speech), in-process",
+          "note": "0.6 Reader key->speech A/B with background related (v1) builds; v2 content-worker load not exercised by this test",
+          "pass": true,
+          "rounds": 3,
+          "samples_per_arm": 750,
+          "samples_per_arm_per_round": 250,
+          "target_met_0.2ms": true
+        },
+        "key_to_speech_ab_raw": {
+          "abs_delta_p99_ms": 0.022409000000000012,
+          "adr_abs_p99_ms": 15.0,
+          "adr_ceiling_delta_ms": 0.5,
+          "adr_target_delta_ms": 0.2,
+          "alerts_and_stop": {
+            "input_alert_latency_ms": 0.090936,
+            "input_alert_text": "Insert stuck, tap Insert",
+            "latency_ms": 0.11927299999999999,
+            "text": "PERF ALERT: build in progress"
+          },
+          "background_build_active": true,
+          "baseline": {
+            "max_ms": 0.263403,
+            "mean_ms": 0.06202144266666671,
+            "min_ms": 0.005519,
+            "n": 750,
+            "p50_ms": 0.043795,
+            "p95_ms": 0.16270400000000002,
+            "p99_ms": 0.19273099999999999
+          },
+          "baseline_key_to_speech_p99_ms": 0.19273099999999999,
+          "delta_p99_ms": 0.022409000000000012,
+          "errors": 0,
+          "interleaving": "alternating arm order per round",
+          "load_runs": [
+            {
+              "completed_after": 11,
+              "completed_before": 0,
+              "failed_total": 0,
+              "related_builds_delta": 11,
+              "round": 0,
+              "submitted_after": 12,
+              "submitted_before": 1,
+              "vector_bytes_end": 36171520,
+              "vector_entries_end": 33011
+            },
+            {
+              "completed_after": 10,
+              "completed_before": 0,
+              "failed_total": 0,
+              "related_builds_delta": 10,
+              "round": 1,
+              "submitted_after": 11,
+              "submitted_before": 1,
+              "vector_bytes_end": 72343040,
+              "vector_entries_end": 66022
+            },
+            {
+              "completed_after": 11,
+              "completed_before": 0,
+              "failed_total": 0,
+              "related_builds_delta": 11,
+              "round": 2,
+              "submitted_after": 12,
+              "submitted_before": 1,
+              "vector_bytes_end": 75631360,
+              "vector_entries_end": 69023
+            }
+          ],
+          "loaded": {
+            "max_ms": 0.507306,
+            "mean_ms": 0.0635185306666667,
+            "min_ms": 0.0067020000000000005,
+            "n": 750,
+            "p50_ms": 0.034237,
+            "p95_ms": 0.15804400000000002,
+            "p99_ms": 0.21514
+          },
+          "loaded_key_to_speech_p99_ms": 0.21514,
+          "metric": "Core ReaderSenders.key send -> SpeechOut::submit (gorca-side key -> speech), in-process",
+          "pacing_ms": 2,
+          "profile": "release",
+          "rounds": 3,
+          "rounds_detail": [
+            {
+              "arm": "baseline",
+              "round": 0,
+              "samples_ms": [
+                0.009085000000000001,
+                0.014419999999999999,
+                0.010596,
+                0.014204,
+                0.024364,
+                0.027481,
+                0.018078,
+                0.043253,
+                0.027915,
+                0.03558,
+                0.042935,
+                0.029925,
+                0.182555,
+                0.125065,
+                0.147085,
+                0.100455,
+                0.026948999999999997,
+                0.13455699999999998,
+                0.029606,
+                0.018789,
+                0.014684000000000001,
+                0.14336500000000002,
+                0.038600999999999996,
+                0.034218,
+                0.026295000000000002,
+                0.015274,
+                0.027610000000000003,
+                0.013284,
+                0.018903,
+                0.005519,
+                0.263403,
+                0.171769,
+                0.019266000000000002,
+                0.187452,
+                0.01254,
+                0.17608500000000002,
+                0.013649999999999999,
+                0.164013,
+                0.192589,
+                0.032161,
+                0.020191,
+                0.186725,
+                0.142096,
+                0.136091,
+                0.158437,
+                0.15059399999999998,
+                0.110166,
+                0.179365,
+                0.138345,
+                0.157167,
+                0.179707,
+                0.153614,
+                0.12303999999999998,
+                0.169106,
+                0.168107,
+                0.100658,
+                0.131492,
+                0.026036,
+                0.020698,
+                0.108015,
+                0.155444,
+                0.014311,
+                0.020172,
+                0.180639,
+                0.136014,
+                0.149646,
+                0.15520599999999998,
+                0.141924,
+                0.158387,
+                0.18310200000000001,
+                0.015365,
+                0.141923,
+                0.178088,
+                0.15602,
+                0.12465499999999999,
+                0.11965500000000001,
+                0.152372,
+                0.09357399999999999,
+                0.16672900000000002,
+                0.12343900000000001,
+                0.149317,
+                0.151927,
+                0.214279,
+                0.012898999999999999,
+                0.014961,
+                0.015624,
+                0.037632,
+                0.029034,
+                0.024644,
+                0.008099,
+                0.014406,
+                0.020508000000000002,
+                0.017973,
+                0.030917000000000004,
+                0.026488,
+                0.016901,
+                0.024832,
+                0.027869,
+                0.014005,
+                0.10361000000000001,
+                0.10433100000000001,
+                0.042117999999999996,
+                0.100696,
+                0.088032,
+                0.019754999999999998,
+                0.020622,
+                0.128397,
+                0.116061,
+                0.140588,
+                0.183967,
+                0.11176299999999999,
+                0.039463,
+                0.009226999999999999,
+                0.00613,
+                0.023982,
+                0.013075999999999999,
+                0.022602,
+                0.048475,
+                0.012584,
+                0.012454,
+                0.018155,
+                0.038474,
+                0.023015,
+                0.047715,
+                0.024076,
+                0.021396,
+                0.030889999999999997,
+                0.049951,
+                0.025031,
+                0.039446999999999996,
+                0.054771,
+                0.025646000000000002,
+                0.018219,
+                0.026551,
+                0.01618,
+                0.010364,
+                0.101186,
+                0.018303,
+                0.014462,
+                0.033974,
+                0.019887000000000002,
+                0.027583,
+                0.013543999999999999,
+                0.024184,
+                0.016596,
+                0.015554,
+                0.027534,
+                0.017999,
+                0.024304,
+                0.028808,
+                0.017272,
+                0.028618,
+                0.015389000000000002,
+                0.014615,
+                0.017283,
+                0.01634,
+                0.016555,
+                0.022918,
+                0.037033,
+                0.01474,
+                0.020584,
+                0.014995,
+                0.018782,
+                0.016453,
+                0.022269999999999998,
+                0.023699,
+                0.021457,
+                0.016832,
+                0.02855,
+                0.028048999999999998,
+                0.027446,
+                0.013186,
+                0.013241000000000001,
+                0.016979,
+                0.029821,
+                0.01456,
+                0.015709,
+                0.014565,
+                0.017056,
+                0.034322,
+                0.022949999999999998,
+                0.018893,
+                0.013779,
+                0.014686,
+                0.016,
+                0.014586,
+                0.015437000000000001,
+                0.017394999999999997,
+                0.010502999999999998,
+                0.017411999999999997,
+                0.016673,
+                0.015384,
+                0.017479,
+                0.013492,
+                0.018307,
+                0.019859,
+                0.017312,
+                0.033245,
+                0.026115,
+                0.020605000000000002,
+                0.014124999999999999,
+                0.013281000000000001,
+                0.018419,
+                0.022022,
+                0.019573,
+                0.019781,
+                0.018754,
+                0.019786,
+                0.017851,
+                0.018532,
+                0.023805999999999997,
+                0.018088999999999997,
+                0.020281,
+                0.024349,
+                0.02064,
+                0.015648,
+                0.022599,
+                0.020608,
+                0.018352999999999998,
+                0.019066,
+                0.027358,
+                0.022171000000000003,
+                0.023415,
+                0.020559,
+                0.026523,
+                0.02145,
+                0.020206,
+                0.021355000000000002,
+                0.012572,
+                0.016446000000000002,
+                0.13303199999999998,
+                0.194436,
+                0.098585,
+                0.122486,
+                0.146206,
+                0.177945,
+                0.144394,
+                0.196138,
+                0.112352,
+                0.136157,
+                0.13153,
+                0.147173,
+                0.011023,
+                0.014758,
+                0.139489,
+                0.15062699999999998,
+                0.16270400000000002,
+                0.105442,
+                0.164005,
+                0.12074700000000001
+              ],
+              "summary_ms": {
+                "max_ms": 0.263403,
+                "mean_ms": 0.05996087199999997,
+                "min_ms": 0.005519,
+                "n": 250,
+                "p50_ms": 0.024364,
+                "p95_ms": 0.179365,
+                "p99_ms": 0.196138
+              }
+            },
+            {
+              "arm": "loaded",
+              "round": 0,
+              "samples_ms": [
+                0.11435200000000001,
+                0.017034999999999998,
+                0.040522,
+                0.031339,
+                0.013446,
+                0.0067020000000000005,
+                0.013165,
+                0.012894000000000001,
+                0.014889,
+                0.04018,
+                0.008956,
+                0.014711,
+                0.032758,
+                0.020339999999999997,
+                0.033331000000000006,
+                0.028992999999999998,
+                0.032968,
+                0.027992,
+                0.024317000000000002,
+                0.028151,
+                0.028089000000000003,
+                0.02736,
+                0.022793,
+                0.020511,
+                0.007284,
+                0.021313000000000002,
+                0.016424,
+                0.032746000000000004,
+                0.086917,
+                0.14765399999999998,
+                0.110075,
+                0.109782,
+                0.095944,
+                0.117451,
+                0.10809,
+                0.21054299999999998,
+                0.115448,
+                0.11801199999999999,
+                0.11603,
+                0.111234,
+                0.16239299999999998,
+                0.091223,
+                0.09393199999999999,
+                0.039105,
+                0.062286999999999995,
+                0.12298800000000001,
+                0.110003,
+                0.091529,
+                0.12726600000000002,
+                0.114178,
+                0.11562599999999999,
+                0.132193,
+                0.194548,
+                0.043930000000000004,
+                0.113748,
+                0.202585,
+                0.031392,
+                0.027378,
+                0.030229000000000002,
+                0.013991,
+                0.01325,
+                0.088347,
+                0.14284899999999998,
+                0.107612,
+                0.116759,
+                0.077994,
+                0.09885799999999999,
+                0.091176,
+                0.09865800000000001,
+                0.083842,
+                0.119935,
+                0.099539,
+                0.11387699999999999,
+                0.133741,
+                0.098595,
+                0.100022,
+                0.11033599999999999,
+                0.010129,
+                0.030182,
+                0.09691799999999999,
+                0.11100600000000001,
+                0.104283,
+                0.024755,
+                0.136488,
+                0.095061,
+                0.12082399999999999,
+                0.11182,
+                0.117326,
+                0.112942,
+                0.031448000000000004,
+                0.11445999999999999,
+                0.129043,
+                0.08694,
+                0.055306999999999995,
+                0.09722599999999999,
+                0.12275799999999999,
+                0.119383,
+                0.11198599999999999,
+                0.09300499999999999,
+                0.127033,
+                0.108355,
+                0.026466999999999997,
+                0.028316,
+                0.019986,
+                0.028739,
+                0.024095,
+                0.080762,
+                0.12284099999999999,
+                0.109579,
+                0.143752,
+                0.13990699999999998,
+                0.108127,
+                0.13777599999999998,
+                0.174933,
+                0.13258599999999998,
+                0.015976,
+                0.024888,
+                0.010105000000000001,
+                0.01,
+                0.010065,
+                0.027243,
+                0.03625,
+                0.030386,
+                0.017479,
+                0.025522,
+                0.102505,
+                0.103793,
+                0.090339,
+                0.095008,
+                0.105476,
+                0.133663,
+                0.139722,
+                0.12215699999999999,
+                0.134265,
+                0.100971,
+                0.110317,
+                0.105653,
+                0.151898,
+                0.12468900000000001,
+                0.15024400000000002,
+                0.13929,
+                0.156434,
+                0.019384,
+                0.031986,
+                0.014744,
+                0.038232999999999996,
+                0.014029000000000002,
+                0.066949,
+                0.034869000000000004,
+                0.026477,
+                0.018681999999999997,
+                0.010414999999999999,
+                0.017683,
+                0.017549000000000002,
+                0.017407000000000002,
+                0.016101999999999998,
+                0.029057,
+                0.021318,
+                0.037422000000000004,
+                0.031798,
+                0.031431,
+                0.025462000000000002,
+                0.008881,
+                0.041075,
+                0.029051,
+                0.07466400000000001,
+                0.036238,
+                0.019965,
+                0.039553,
+                0.02836,
+                0.020466,
+                0.022524,
+                0.019001999999999998,
+                0.029547,
+                0.027497,
+                0.034357000000000006,
+                0.029625,
+                0.020662999999999997,
+                0.030902000000000002,
+                0.02194,
+                0.029802,
+                0.020495,
+                0.10919999999999999,
+                0.042968,
+                0.028473,
+                0.019554,
+                0.019558000000000002,
+                0.019253,
+                0.024044,
+                0.020651,
+                0.023365999999999998,
+                0.020995,
+                0.046713,
+                0.044796,
+                0.039846,
+                0.035844,
+                0.019937,
+                0.025910000000000002,
+                0.047289,
+                0.032223,
+                0.037176,
+                0.030744999999999998,
+                0.021398999999999998,
+                0.037783,
+                0.025019,
+                0.033195,
+                0.021849,
+                0.031862,
+                0.023202,
+                0.028442,
+                0.02061,
+                0.02731,
+                0.023007,
+                0.021781000000000002,
+                0.029961,
+                0.038321,
+                0.018615,
+                0.032075,
+                0.030377,
+                0.039305,
+                0.022206999999999998,
+                0.041679,
+                0.010789,
+                0.01083,
+                0.010978,
+                0.024102000000000002,
+                0.012688,
+                0.010747999999999999,
+                0.026542,
+                0.033191,
+                0.011353,
+                0.009916,
+                0.038970000000000005,
+                0.009656,
+                0.009935999999999999,
+                0.008734,
+                0.010435,
+                0.023525,
+                0.008988,
+                0.029509,
+                0.012872,
+                0.013364,
+                0.023451999999999997,
+                0.034068,
+                0.015686,
+                0.037249000000000004,
+                0.018307,
+                0.018039000000000003,
+                0.017651,
+                0.017193999999999997
+              ],
+              "summary_ms": {
+                "max_ms": 0.21054299999999998,
+                "mean_ms": 0.05795381200000002,
+                "min_ms": 0.0067020000000000005,
+                "n": 250,
+                "p50_ms": 0.032075,
+                "p95_ms": 0.139722,
+                "p99_ms": 0.194548
+              }
+            },
+            {
+              "arm": "loaded",
+              "round": 1,
+              "samples_ms": [
+                0.014099,
+                0.009356,
+                0.038979,
+                0.011342999999999999,
+                0.026284000000000002,
+                0.017678,
+                0.011965,
+                0.13367500000000002,
+                0.040027,
+                0.045985,
+                0.031758999999999996,
+                0.010434,
+                0.044233999999999996,
+                0.021331,
+                0.022319000000000002,
+                0.013158,
+                0.014566,
+                0.046277,
+                0.023830999999999998,
+                0.040957,
+                0.010474,
+                0.0212,
+                0.030747999999999998,
+                0.012055000000000001,
+                0.011479,
+                0.014786,
+                0.013446,
+                0.042297,
+                0.011262,
+                0.038666,
+                0.069621,
+                0.106795,
+                0.102422,
+                0.088099,
+                0.11265700000000001,
+                0.087171,
+                0.088245,
+                0.114037,
+                0.086771,
+                0.112906,
+                0.073846,
+                0.091108,
+                0.018074999999999997,
+                0.090355,
+                0.109213,
+                0.094707,
+                0.101654,
+                0.126777,
+                0.075418,
+                0.023755,
+                0.012922,
+                0.018021,
+                0.036435,
+                0.027905000000000003,
+                0.013064000000000001,
+                0.013974,
+                0.043547,
+                0.027487,
+                0.037402,
+                0.061128,
+                0.060268,
+                0.025028,
+                0.041485,
+                0.034152,
+                0.023107000000000003,
+                0.029265,
+                0.157694,
+                0.10997799999999999,
+                0.021678000000000003,
+                0.033693,
+                0.019587,
+                0.02916,
+                0.014635,
+                0.012561000000000001,
+                0.014216000000000001,
+                0.045758,
+                0.025706,
+                0.042067,
+                0.015543999999999999,
+                0.050297,
+                0.041543,
+                0.045706,
+                0.033502,
+                0.116869,
+                0.11441499999999999,
+                0.109498,
+                0.08939,
+                0.083105,
+                0.023125,
+                0.025931,
+                0.040372,
+                0.022456,
+                0.023033,
+                0.021411,
+                0.017929999999999998,
+                0.018689,
+                0.018437,
+                0.01893,
+                0.018795,
+                0.019715,
+                0.021991,
+                0.023526000000000002,
+                0.024745,
+                0.028501000000000002,
+                0.016880000000000003,
+                0.023645000000000003,
+                0.014351000000000001,
+                0.01857,
+                0.034934,
+                0.027474000000000002,
+                0.01934,
+                0.159679,
+                0.076677,
+                0.117674,
+                0.13370100000000001,
+                0.119876,
+                0.11265900000000001,
+                0.124477,
+                0.025049000000000002,
+                0.090057,
+                0.110886,
+                0.103672,
+                0.10076199999999999,
+                0.11946399999999999,
+                0.146317,
+                0.133546,
+                0.096375,
+                0.13496,
+                0.082425,
+                0.106028,
+                0.16773800000000003,
+                0.084649,
+                0.119152,
+                0.12243399999999999,
+                0.130651,
+                0.117194,
+                0.141881,
+                0.094497,
+                0.032952,
+                0.047747000000000005,
+                0.048334999999999996,
+                0.038733000000000004,
+                0.01524,
+                0.014283,
+                0.035533,
+                0.053002,
+                0.044266,
+                0.09079000000000001,
+                0.019041,
+                0.098136,
+                0.075825,
+                0.083206,
+                0.06478300000000001,
+                0.085444,
+                0.091524,
+                0.06351799999999999,
+                0.110653,
+                0.044952,
+                0.035012999999999996,
+                0.023343,
+                0.015638,
+                0.157417,
+                0.13193999999999997,
+                0.22258,
+                0.206801,
+                0.15074700000000002,
+                0.140264,
+                0.065293,
+                0.020034000000000003,
+                0.019846,
+                0.157775,
+                0.15202600000000002,
+                0.160686,
+                0.091801,
+                0.089561,
+                0.083199,
+                0.07664900000000001,
+                0.081757,
+                0.084746,
+                0.085302,
+                0.086893,
+                0.037394000000000004,
+                0.028776,
+                0.014628,
+                0.015517000000000001,
+                0.042409,
+                0.026106,
+                0.027878,
+                0.015259,
+                0.015059,
+                0.046288,
+                0.19383599999999998,
+                0.15876900000000002,
+                0.205319,
+                0.229154,
+                0.20488,
+                0.103694,
+                0.166294,
+                0.15564299999999998,
+                0.146755,
+                0.14327299999999998,
+                0.110279,
+                0.150907,
+                0.12918000000000002,
+                0.111833,
+                0.01935,
+                0.15487800000000002,
+                0.21514,
+                0.080898,
+                0.15370299999999998,
+                0.14721800000000002,
+                0.183821,
+                0.160032,
+                0.21282399999999999,
+                0.217122,
+                0.22378099999999998,
+                0.207033,
+                0.171485,
+                0.159445,
+                0.20566399999999999,
+                0.15804400000000002,
+                0.15038900000000002,
+                0.157467,
+                0.16066100000000003,
+                0.155203,
+                0.084439,
+                0.115049,
+                0.048865,
+                0.037356,
+                0.018655,
+                0.023746,
+                0.022011,
+                0.03919,
+                0.026098999999999997,
+                0.022412,
+                0.01665,
+                0.036478,
+                0.054807,
+                0.025318999999999998,
+                0.035412,
+                0.02308,
+                0.07381800000000001,
+                0.049607,
+                0.019734,
+                0.01734,
+                0.022113,
+                0.023581,
+                0.021744,
+                0.019232000000000003,
+                0.020432
+              ],
+              "summary_ms": {
+                "max_ms": 0.229154,
+                "mean_ms": 0.07237234399999998,
+                "min_ms": 0.009356,
+                "n": 250,
+                "p50_ms": 0.046277,
+                "p95_ms": 0.183821,
+                "p99_ms": 0.22258
+              }
+            },
+            {
+              "arm": "baseline",
+              "round": 1,
+              "samples_ms": [
+                0.019066,
+                0.019904,
+                0.025879,
+                0.025343,
+                0.02094,
+                0.02892,
+                0.016656999999999998,
+                0.020132999999999998,
+                0.015274,
+                0.032594,
+                0.044248,
+                0.032202,
+                0.021764,
+                0.045736,
+                0.040049,
+                0.021743,
+                0.0384,
+                0.028012,
+                0.031956,
+                0.022244,
+                0.028163,
+                0.028527999999999998,
+                0.023294000000000002,
+                0.023136,
+                0.026459,
+                0.024408,
+                0.053464000000000005,
+                0.026187,
+                0.034811,
+                0.020483,
+                0.021431,
+                0.02466,
+                0.020516000000000003,
+                0.022703,
+                0.022871,
+                0.023671,
+                0.028484,
+                0.018983,
+                0.022826000000000003,
+                0.025487,
+                0.027202,
+                0.024902999999999998,
+                0.031417,
+                0.030111,
+                0.024145,
+                0.025636,
+                0.033825,
+                0.041353999999999995,
+                0.043301,
+                0.041687,
+                0.023751,
+                0.02548,
+                0.044344,
+                0.029775,
+                0.026078,
+                0.024484000000000002,
+                0.030602999999999998,
+                0.02421,
+                0.02505,
+                0.025293999999999997,
+                0.053851,
+                0.025584000000000003,
+                0.031362999999999995,
+                0.027017,
+                0.026261000000000003,
+                0.033287000000000004,
+                0.027070999999999998,
+                0.034503,
+                0.024786,
+                0.03143,
+                0.024408,
+                0.03013,
+                0.031638,
+                0.025839,
+                0.024757,
+                0.056746000000000005,
+                0.023030000000000002,
+                0.20949700000000002,
+                0.143423,
+                0.140278,
+                0.148252,
+                0.118284,
+                0.21158200000000002,
+                0.10513600000000001,
+                0.098554,
+                0.019803,
+                0.019406,
+                0.166515,
+                0.09112400000000001,
+                0.090664,
+                0.17691500000000002,
+                0.14924900000000002,
+                0.158541,
+                0.129997,
+                0.130102,
+                0.122429,
+                0.162962,
+                0.12383699999999999,
+                0.133242,
+                0.115953,
+                0.123518,
+                0.139442,
+                0.115164,
+                0.15158000000000002,
+                0.033912000000000005,
+                0.027968,
+                0.029235,
+                0.15947899999999998,
+                0.162639,
+                0.02376,
+                0.020893000000000002,
+                0.031059000000000003,
+                0.032585,
+                0.029025000000000002,
+                0.157417,
+                0.040137,
+                0.111655,
+                0.023544,
+                0.137628,
+                0.11767799999999999,
+                0.191203,
+                0.10362,
+                0.12132,
+                0.172889,
+                0.19273099999999999,
+                0.105506,
+                0.17466700000000002,
+                0.101024,
+                0.02551,
+                0.023974000000000002,
+                0.064052,
+                0.027266,
+                0.029609,
+                0.10874600000000001,
+                0.157173,
+                0.09736299999999999,
+                0.10014,
+                0.034242999999999996,
+                0.16244299999999998,
+                0.136621,
+                0.156288,
+                0.163279,
+                0.081992,
+                0.103713,
+                0.089031,
+                0.150922,
+                0.11316699999999999,
+                0.104694,
+                0.06635100000000001,
+                0.020589,
+                0.02079,
+                0.02174,
+                0.027838,
+                0.02001,
+                0.019751,
+                0.019081,
+                0.020530000000000003,
+                0.020208,
+                0.038387,
+                0.031474999999999996,
+                0.020716,
+                0.020177999999999998,
+                0.029193,
+                0.031872000000000004,
+                0.096779,
+                0.077212,
+                0.11705900000000001,
+                0.085513,
+                0.13044599999999998,
+                0.080967,
+                0.09023500000000001,
+                0.030159000000000002,
+                0.021498999999999997,
+                0.09359,
+                0.055216999999999995,
+                0.029774,
+                0.036634,
+                0.020897,
+                0.023006,
+                0.029112,
+                0.025383,
+                0.040394,
+                0.021525000000000002,
+                0.09567200000000001,
+                0.10334499999999999,
+                0.106698,
+                0.10648300000000001,
+                0.107071,
+                0.07393000000000001,
+                0.20554,
+                0.02618,
+                0.078927,
+                0.019603,
+                0.019917,
+                0.019636,
+                0.020984000000000003,
+                0.034488,
+                0.019303,
+                0.019327999999999998,
+                0.019444,
+                0.019261999999999998,
+                0.019257,
+                0.019153,
+                0.076456,
+                0.07681199999999999,
+                0.019507,
+                0.084033,
+                0.077266,
+                0.069283,
+                0.115359,
+                0.028166,
+                0.088523,
+                0.020165000000000002,
+                0.09064399999999999,
+                0.079795,
+                0.087591,
+                0.087128,
+                0.09048,
+                0.066176,
+                0.019851,
+                0.066661,
+                0.064068,
+                0.064839,
+                0.063897,
+                0.06525399999999999,
+                0.021381,
+                0.021893,
+                0.02126,
+                0.021036,
+                0.153343,
+                0.051018,
+                0.065019,
+                0.046853,
+                0.047988,
+                0.128971,
+                0.049766,
+                0.067993,
+                0.06391100000000001,
+                0.049135000000000005,
+                0.048025000000000005,
+                0.048947,
+                0.049071,
+                0.064114,
+                0.049160999999999996,
+                0.050073,
+                0.06494,
+                0.048479,
+                0.065887,
+                0.050335,
+                0.06579099999999999
+              ],
+              "summary_ms": {
+                "max_ms": 0.21158200000000002,
+                "mean_ms": 0.062071615999999975,
+                "min_ms": 0.015274,
+                "n": 250,
+                "p50_ms": 0.036634,
+                "p95_ms": 0.16244299999999998,
+                "p99_ms": 0.20554
+              }
+            },
+            {
+              "arm": "baseline",
+              "round": 2,
+              "samples_ms": [
+                0.055556999999999995,
+                0.050477,
+                0.049577,
+                0.049233,
+                0.049042999999999996,
+                0.048915999999999994,
+                0.07072200000000001,
+                0.07233500000000001,
+                0.083712,
+                0.049811,
+                0.04881,
+                0.049505,
+                0.04948,
+                0.04791,
+                0.04938,
+                0.09956999999999999,
+                0.08774599999999999,
+                0.048816,
+                0.047639,
+                0.066536,
+                0.048301,
+                0.08001,
+                0.049689,
+                0.048569,
+                0.04741,
+                0.046896,
+                0.106737,
+                0.14119800000000002,
+                0.096488,
+                0.137732,
+                0.044871,
+                0.020593,
+                0.021642,
+                0.021857,
+                0.027955,
+                0.020503,
+                0.020837,
+                0.025043,
+                0.025664,
+                0.020975,
+                0.020607,
+                0.027957,
+                0.022436,
+                0.028081000000000002,
+                0.030141,
+                0.021132,
+                0.02052,
+                0.020835999999999997,
+                0.021668999999999997,
+                0.021788,
+                0.033374999999999995,
+                0.026426,
+                0.076129,
+                0.026162,
+                0.103654,
+                0.083688,
+                0.100462,
+                0.133432,
+                0.037094,
+                0.15714599999999998,
+                0.098607,
+                0.105161,
+                0.097189,
+                0.109547,
+                0.078019,
+                0.075683,
+                0.08366799999999999,
+                0.076467,
+                0.08888199999999999,
+                0.021202000000000002,
+                0.024207,
+                0.023412,
+                0.02521,
+                0.023597,
+                0.024635,
+                0.057550000000000004,
+                0.022445,
+                0.0252,
+                0.030105,
+                0.023643,
+                0.024884,
+                0.0237,
+                0.021522000000000003,
+                0.02916,
+                0.021559000000000002,
+                0.039366000000000005,
+                0.026774000000000003,
+                0.026677,
+                0.028992999999999998,
+                0.022312,
+                0.02158,
+                0.021966,
+                0.021386000000000002,
+                0.06565499999999999,
+                0.055984,
+                0.04836,
+                0.057111999999999996,
+                0.054079999999999996,
+                0.053081,
+                0.05463,
+                0.057857,
+                0.052766,
+                0.05317,
+                0.050879,
+                0.052422,
+                0.064114,
+                0.08078500000000001,
+                0.070999,
+                0.052701000000000005,
+                0.053559,
+                0.054653,
+                0.055398,
+                0.056106,
+                0.054842,
+                0.056741,
+                0.050561,
+                0.054487,
+                0.05754,
+                0.059996,
+                0.058137,
+                0.063457,
+                0.064043,
+                0.06613699999999999,
+                0.067685,
+                0.076822,
+                0.06138999999999999,
+                0.057701,
+                0.066104,
+                0.07398500000000001,
+                0.07109499999999999,
+                0.06758,
+                0.067482,
+                0.06594900000000001,
+                0.073488,
+                0.06287300000000001,
+                0.069148,
+                0.066209,
+                0.075093,
+                0.07269400000000001,
+                0.08118500000000001,
+                0.071054,
+                0.161689,
+                0.076913,
+                0.06458799999999999,
+                0.06318299999999999,
+                0.059067,
+                0.058528,
+                0.074689,
+                0.069378,
+                0.076455,
+                0.078906,
+                0.058533999999999996,
+                0.057529,
+                0.069084,
+                0.091074,
+                0.12340300000000001,
+                0.121085,
+                0.073626,
+                0.138352,
+                0.144203,
+                0.10646599999999999,
+                0.139913,
+                0.106545,
+                0.11917399999999999,
+                0.118618,
+                0.116345,
+                0.115838,
+                0.076877,
+                0.11144,
+                0.058899,
+                0.052086,
+                0.07427199999999999,
+                0.058424000000000004,
+                0.059775,
+                0.06427000000000001,
+                0.061118000000000006,
+                0.060688,
+                0.062525,
+                0.07828800000000001,
+                0.068982,
+                0.057556,
+                0.059365,
+                0.05681,
+                0.052058999999999994,
+                0.054247,
+                0.072025,
+                0.053683,
+                0.05096,
+                0.060497,
+                0.054737999999999995,
+                0.058461,
+                0.033957,
+                0.046893,
+                0.055985,
+                0.051706999999999996,
+                0.074574,
+                0.076406,
+                0.062955,
+                0.06657400000000001,
+                0.181489,
+                0.09226100000000001,
+                0.024724,
+                0.048486999999999995,
+                0.177519,
+                0.043874,
+                0.138744,
+                0.127119,
+                0.032734,
+                0.11009400000000001,
+                0.11938,
+                0.12800999999999998,
+                0.116862,
+                0.04192,
+                0.088087,
+                0.153051,
+                0.096955,
+                0.11508399999999999,
+                0.043795,
+                0.035397,
+                0.026412,
+                0.023606000000000002,
+                0.027447,
+                0.031702999999999995,
+                0.024202,
+                0.024307,
+                0.024351,
+                0.026718000000000002,
+                0.025615000000000002,
+                0.025638,
+                0.025816000000000002,
+                0.024736,
+                0.043664,
+                0.029632,
+                0.025998,
+                0.033888,
+                0.11654600000000001,
+                0.10351,
+                0.158831,
+                0.077956,
+                0.11026899999999999,
+                0.180182,
+                0.030812999999999997,
+                0.034671,
+                0.179545,
+                0.10557799999999999,
+                0.032128000000000004,
+                0.034545,
+                0.034734,
+                0.160881,
+                0.155594
+              ],
+              "summary_ms": {
+                "max_ms": 0.181489,
+                "mean_ms": 0.06403184,
+                "min_ms": 0.020503,
+                "n": 250,
+                "p50_ms": 0.057529,
+                "p95_ms": 0.139913,
+                "p99_ms": 0.179545
+              }
+            },
+            {
+              "arm": "loaded",
+              "round": 2,
+              "samples_ms": [
+                0.116366,
+                0.09171299999999999,
+                0.151858,
+                0.133806,
+                0.124805,
+                0.083172,
+                0.07800800000000001,
+                0.119929,
+                0.088837,
+                0.148231,
+                0.088879,
+                0.082136,
+                0.073299,
+                0.08098,
+                0.12612199999999998,
+                0.14296999999999999,
+                0.09974100000000001,
+                0.088206,
+                0.026125000000000002,
+                0.024675,
+                0.025766,
+                0.024339,
+                0.027222,
+                0.024796000000000002,
+                0.024869,
+                0.02461,
+                0.025161,
+                0.024228,
+                0.024574,
+                0.02324,
+                0.024078,
+                0.023275,
+                0.023379,
+                0.023175,
+                0.023565,
+                0.025113000000000003,
+                0.024139999999999998,
+                0.032325,
+                0.114591,
+                0.102429,
+                0.107707,
+                0.09945999999999999,
+                0.315658,
+                0.139481,
+                0.176997,
+                0.02767,
+                0.102302,
+                0.025557,
+                0.02957,
+                0.1512,
+                0.079065,
+                0.11489,
+                0.114553,
+                0.110031,
+                0.0507,
+                0.155,
+                0.097738,
+                0.17228600000000002,
+                0.157476,
+                0.07114,
+                0.142108,
+                0.136324,
+                0.169704,
+                0.12452500000000001,
+                0.035204,
+                0.118423,
+                0.302089,
+                0.132741,
+                0.168116,
+                0.11854200000000001,
+                0.14302299999999998,
+                0.097687,
+                0.118695,
+                0.11934,
+                0.13320300000000002,
+                0.18862800000000002,
+                0.111765,
+                0.170483,
+                0.115072,
+                0.033216999999999997,
+                0.034092,
+                0.03338,
+                0.029056000000000002,
+                0.03753,
+                0.026812,
+                0.030672,
+                0.033095,
+                0.025883,
+                0.027703,
+                0.02598,
+                0.029625,
+                0.025037,
+                0.035344,
+                0.025681,
+                0.025892,
+                0.027377,
+                0.025365,
+                0.031143000000000004,
+                0.031762,
+                0.026883999999999998,
+                0.025857,
+                0.09509999999999999,
+                0.030697000000000002,
+                0.027809,
+                0.024521,
+                0.024548,
+                0.032773,
+                0.032852000000000006,
+                0.029051999999999998,
+                0.026986,
+                0.15687099999999998,
+                0.10116800000000001,
+                0.08089400000000001,
+                0.103908,
+                0.15013,
+                0.083273,
+                0.09154699999999999,
+                0.026777000000000002,
+                0.024815,
+                0.108922,
+                0.031202999999999998,
+                0.034641000000000005,
+                0.035668,
+                0.03421,
+                0.026103,
+                0.035255,
+                0.036025,
+                0.033554,
+                0.040003000000000004,
+                0.035339999999999996,
+                0.025564,
+                0.025013,
+                0.038733000000000004,
+                0.02914,
+                0.025515,
+                0.034012,
+                0.033144,
+                0.03635,
+                0.029969,
+                0.025902,
+                0.028281,
+                0.032845,
+                0.07048199999999999,
+                0.029349,
+                0.029878000000000002,
+                0.031114,
+                0.047821999999999996,
+                0.036536,
+                0.026573000000000003,
+                0.04146,
+                0.033096,
+                0.030015,
+                0.030898000000000002,
+                0.028772000000000002,
+                0.033554,
+                0.029137,
+                0.033064,
+                0.031313,
+                0.027122,
+                0.118164,
+                0.027922000000000002,
+                0.034697,
+                0.027039999999999998,
+                0.034109999999999994,
+                0.033524,
+                0.033340999999999996,
+                0.029479,
+                0.032671,
+                0.030988,
+                0.029051,
+                0.034687,
+                0.032839,
+                0.034063,
+                0.02987,
+                0.027722,
+                0.025315,
+                0.02722,
+                0.026701,
+                0.035462,
+                0.060759,
+                0.025835,
+                0.025769999999999998,
+                0.025921000000000003,
+                0.088655,
+                0.028368,
+                0.026654,
+                0.025542,
+                0.025962,
+                0.025535,
+                0.025772999999999997,
+                0.025841,
+                0.025782000000000003,
+                0.025919,
+                0.025573000000000002,
+                0.025991,
+                0.026441,
+                0.507306,
+                0.029287,
+                0.07828600000000001,
+                0.03422,
+                0.029164,
+                0.032905,
+                0.03127,
+                0.036062000000000004,
+                0.035323,
+                0.048963,
+                0.033145999999999995,
+                0.030715,
+                0.031471,
+                0.035138,
+                0.027298,
+                0.026413,
+                0.026848,
+                0.027212999999999998,
+                0.027032,
+                0.026491999999999998,
+                0.027216,
+                0.026485,
+                0.026750999999999997,
+                0.026351,
+                0.026746000000000002,
+                0.026543999999999998,
+                0.027416999999999997,
+                0.026316,
+                0.027458,
+                0.027445,
+                0.026529,
+                0.026861,
+                0.026619999999999998,
+                0.027408,
+                0.02726,
+                0.027216,
+                0.026814,
+                0.114692,
+                0.09294100000000001,
+                0.08929,
+                0.034237,
+                0.027090999999999997,
+                0.027214000000000002,
+                0.030333,
+                0.09699,
+                0.169479,
+                0.082704,
+                0.083285,
+                0.095009,
+                0.089711,
+                0.11858199999999999,
+                0.084487,
+                0.087462,
+                0.101105
+              ],
+              "summary_ms": {
+                "max_ms": 0.507306,
+                "mean_ms": 0.06022943600000001,
+                "min_ms": 0.023175,
+                "n": 250,
+                "p50_ms": 0.032839,
+                "p95_ms": 0.155,
+                "p99_ms": 0.302089
+              }
+            }
+          ],
+          "samples_per_arm": 750,
+          "samples_per_arm_per_round": 250,
+          "stop": {
+            "epoch_notify_latency_ms": 0.076893,
+            "epoch_notify_present": true,
+            "no_speech_after_stop": true,
+            "post_stop_key_speaks": true
+          }
+        },
+        "key_to_speech_scope": "existing 0.6 r6_hot_path_non_interference: Reader key->speech A/B with background related (v1) builds; not a v2 content-worker load test",
+        "logs": [
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/cb6_fused_scan_and_semantic_alt.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/cb6_content_runtime_build_and_warm_query.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/core_warm_10k_gate.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/core_representation.log"
+        ],
+        "old_reader_occupancy": {
+          "background_builds_completed_after": 11,
+          "background_builds_started_after": 12,
+          "baseline_p99_us": 27.517,
+          "checks": {
+            "announcement_speaks_info": true,
+            "background_build_active": true,
+            "baseline_reader_p99_under_100us": true,
+            "input_alert_speaks_all": true,
+            "loaded_reader_p99_under_100us": true,
+            "reader_p99_delta_us": true,
+            "stop_silent_all": true
+          },
+          "delta_p99_us": -7.9140000000000015,
+          "loaded_p99_us": 19.602999999999998,
+          "metric": "Reader::handle thread CPU time (per message, us)",
+          "pass": true
+        },
+        "old_reader_occupancy_raw": {
+          "background_build_active": true,
+          "background_builds_completed_after": 11,
+          "background_builds_completed_before": 0,
+          "background_builds_failed": 0,
+          "background_builds_started_after": 12,
+          "background_builds_started_before": 1,
+          "baseline": {
+            "announcement": {
+              "speaks": 3,
+              "summary_us": {
+                "max_us": 17.601999999999997,
+                "mean_us": 3.321896000000002,
+                "min_us": 0.514,
+                "n": 500,
+                "p50_us": 2.115,
+                "p95_us": 9.466000000000001,
+                "p99_us": 12.832
+              }
+            },
+            "input_alert": {
+              "speaks": 500,
+              "summary_us": {
+                "max_us": 7.379,
+                "mean_us": 1.8261100000000001,
+                "min_us": 0.27899999999999997,
+                "n": 500,
+                "p50_us": 1.319,
+                "p95_us": 4.432,
+                "p99_us": 5.976
+              }
+            },
+            "key": {
+              "speaks": 500,
+              "summary_us": {
+                "max_us": 29.587999999999997,
+                "mean_us": 5.644269999999999,
+                "min_us": 0.509,
+                "n": 500,
+                "p50_us": 3.574,
+                "p95_us": 17.637999999999998,
+                "p99_us": 27.517
+              }
+            },
+            "n": 500,
+            "stop": {
+              "silent": 500,
+              "summary_us": {
+                "max_us": 2.942,
+                "mean_us": 0.7232780000000004,
+                "min_us": 0.16899999999999998,
+                "n": 500,
+                "p50_us": 0.674,
+                "p95_us": 1.365,
+                "p99_us": 1.768
+              }
+            }
+          },
+          "loaded": {
+            "announcement": {
+              "speaks": 3,
+              "summary_us": {
+                "max_us": 17.102999999999998,
+                "mean_us": 2.8743300000000014,
+                "min_us": 0.49399999999999994,
+                "n": 500,
+                "p50_us": 2.279,
+                "p95_us": 6.7139999999999995,
+                "p99_us": 10.223
+              }
+            },
+            "input_alert": {
+              "speaks": 500,
+              "summary_us": {
+                "max_us": 5.522,
+                "mean_us": 1.4079620000000008,
+                "min_us": 0.238,
+                "n": 500,
+                "p50_us": 1.193,
+                "p95_us": 3.11,
+                "p99_us": 4.057
+              }
+            },
+            "key": {
+              "speaks": 500,
+              "summary_us": {
+                "max_us": 42.582,
+                "mean_us": 4.360311999999995,
+                "min_us": 0.623,
+                "n": 500,
+                "p50_us": 3.09,
+                "p95_us": 11.033,
+                "p99_us": 19.602999999999998
+              }
+            },
+            "n": 500,
+            "stop": {
+              "silent": 500,
+              "summary_us": {
+                "max_us": 4.848,
+                "mean_us": 0.653368,
+                "min_us": 0.154,
+                "n": 500,
+                "p50_us": 0.5910000000000001,
+                "p95_us": 1.2109999999999999,
+                "p99_us": 1.625
+              }
+            }
+          },
+          "metric": "Reader::handle thread CPU time (per message, us)",
+          "profile": "release"
+        },
+        "old_v1_scan_field": {
+          "100k": {
+            "limit_ms": 10.0,
+            "p99_ms": 7.003295,
+            "pass": true
+          },
+          "10k": {
+            "limit_ms": 1.0,
+            "p99_ms": 0.853862,
+            "pass": true
+          },
+          "field_overlay_100k_p99_ms": 6.786552,
+          "field_overlay_10k_p99_ms": 0.6215240000000001,
+          "step_exit": 0
+        },
+        "runtime_build_warm_query": {
+          "cold_content_build": {
+            "10k": {
+              "failures": 0,
+              "limit_ms": 800.0,
+              "nodes": 10000,
+              "p95_ms": 397.05276,
+              "pass": true,
+              "repetitions": 3,
+              "summary": {
+                "max_ms": 397.05276,
+                "mean_ms": 393.48486533333335,
+                "min_ms": 391.38327400000003,
+                "n": 3,
+                "p50_ms": 392.01856200000003,
+                "p95_ms": 397.05276,
+                "p99_ms": 397.05276
+              }
+            },
+            "2k": {
+              "failures": 0,
+              "limit_ms": 150.0,
+              "nodes": 2000,
+              "p95_ms": 84.803798,
+              "pass": true,
+              "repetitions": 5,
+              "summary": {
+                "max_ms": 84.803798,
+                "mean_ms": 79.7756534,
+                "min_ms": 77.13434600000001,
+                "n": 5,
+                "p50_ms": 78.552664,
+                "p95_ms": 84.803798,
+                "p99_ms": 84.803798
+              }
+            }
+          },
+          "process_memory_kib": {
+            "rss": 48624,
+            "vmhwm": 48624
+          },
+          "profile": "release",
+          "runtime_graph_edges_expected_zero": 0,
+          "warm_content_query": {
+            "10k": {
+              "index_bytes": 13881592,
+              "is_content": true,
+              "limit_ms": 30.0,
+              "nodes": 10000,
+              "p99_ms": 16.168689,
+              "partial": false,
+              "pass": true,
+              "query_node": 1,
+              "samples": 60,
+              "store_bytes": 11001288,
+              "summary": {
+                "max_ms": 16.168689,
+                "mean_ms": 15.40132091666666,
+                "min_ms": 15.108417000000001,
+                "n": 60,
+                "p50_ms": 15.311383,
+                "p95_ms": 16.047075,
+                "p99_ms": 16.168689
+              },
+              "view_counts": {
+                "code": 0,
+                "layout": 10001,
+                "structure": 10001,
+                "text": 10000
+              }
+            },
+            "2k": {
+              "index_bytes": 2777592,
+              "is_content": true,
+              "limit_ms": 30.0,
+              "nodes": 2000,
+              "p99_ms": 3.381711,
+              "partial": false,
+              "pass": true,
+              "query_node": 1,
+              "samples": 100,
+              "store_bytes": 2201288,
+              "summary": {
+                "max_ms": 3.421058,
+                "mean_ms": 2.91376226,
+                "min_ms": 2.842709,
+                "n": 100,
+                "p50_ms": 2.895553,
+                "p95_ms": 2.987727,
+                "p99_ms": 3.381711
+              },
+              "view_counts": {
+                "code": 0,
+                "layout": 2001,
+                "structure": 2001,
+                "text": 2000
+              }
+            }
+          }
+        },
+        "targets": {
+          "build_deadline_ms": 800,
+          "cold_content_10k_p95_ms": 800.0,
+          "cold_content_2k_p95_ms": 150.0,
+          "fused_scan_100k_p99_ms": 20.0,
+          "fused_scan_10k_p99_ms": 3.0,
+          "semantic_alt_10k_p99_ms": 50.0,
+          "v1_scan_100k_p99_ms": 10.0,
+          "v1_scan_10k_p99_ms": 1.0,
+          "warm_content_query_p99_ms": 30.0
+        },
+        "unmeasured": [],
+        "worker_fault_tests": {
+          "content_build_is_deterministic_partial_and_respects_cancel_and_deadlines": {
+            "matched": [
+              "representation::related_tests::content_build_is_deterministic_partial_and_respects_cancel_and_deadlines"
+            ],
+            "status": "PASS"
+          },
+          "outer_worker_supervisor_restarts_after_supervisor_exit": {
+            "matched": [
+              "representation::tests::outer_worker_supervisor_restarts_after_supervisor_exit"
+            ],
+            "status": "PASS"
+          },
+          "related_build_checks_cancel_revision_and_worker_deadlines": {
+            "matched": [
+              "representation::related_tests::related_build_checks_cancel_revision_and_worker_deadlines"
+            ],
+            "status": "PASS"
+          },
+          "supervised_worker_recovers_after_panicked_and_stalled_worker_tasks": {
+            "matched": [
+              "representation::tests::supervised_worker_recovers_after_panicked_and_stalled_worker_tasks"
+            ],
+            "status": "PASS"
+          }
+        }
+      },
+      "status": "pass",
+      "title": "Latency/hot path/fault: fused lazy scan, warm query, cold build, semantic alt, worker deadlines, field/v1 unchanged"
+    },
+    "CB-7": {
+      "measurements": {
+        "feature_store_tests": {
+          "feature_store_enforces_cap_lru_postings_and_drops_without_leaking": {
+            "matched": [
+              "tests::feature_store_enforces_cap_lru_postings_and_drops_without_leaking"
+            ],
+            "status": "PASS"
+          },
+          "metadata_only_store_accounts_vectors_without_retaining_them": {
+            "matched": [
+              "tests::metadata_only_store_accounts_vectors_without_retaining_them"
+            ],
+            "status": "PASS"
+          }
+        },
+        "flag_off_tests": {
+          "off_runtime_has_no_worker_channel_or_cache_and_commands_see_disabled": {
+            "matched": [
+              "representation::tests::off_runtime_has_no_worker_channel_or_cache_and_commands_see_disabled"
+            ],
+            "status": "PASS"
+          }
+        },
+        "logs": [
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/testkit_content_gates.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/core_representation.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/features_tests.log"
+        ],
+        "process_memory_kib": {
+          "rss": 48624,
+          "vmhwm": 48624
+        },
+        "runtime_index_memory": {
+          "10k": {
+            "index_bytes": 13881592,
+            "partial": false,
+            "store_bytes": 11001288
+          },
+          "2k": {
+            "index_bytes": 2777592,
+            "partial": false,
+            "store_bytes": 2201288
+          }
+        },
+        "store_cap_partial": {
+          "budget_bytes": 2097152,
+          "bytes": 2097152,
+          "content_overlay_budget_bytes": 16777216,
+          "content_overlay_budget_is_16mib": true,
+          "default_budget_bytes": 100663296,
+          "entries": 3640,
+          "evictions": 0,
+          "expected_default_budget_96mib": 100663296,
+          "inserted_nodes": 1214,
+          "partial": true,
+          "partial_at_node": 1213,
+          "unique_keys": 3642,
+          "within_cap": true
+        },
+        "unmeasured": [
+          "content-overlay semantic-alt/query cache residency is bounded by CONTENT_OVERLAY_BUDGET (16 MiB) in code but has no public cache-size gauge; direct external accounting requires a test-only accessor",
+          "flag-off zero allocations are verified behaviourally (no worker channel/cache, zero counters) rather than with an allocation profiler",
+          "snapshot-level soak growth over repeated content rebuilds is not separately measured (core store/cache LRU tests cover eviction; 10k VmHWM reported separately from logical bytes)"
+        ],
+        "worker_fault_tests": {
+          "content_build_is_deterministic_partial_and_respects_cancel_and_deadlines": {
+            "matched": [
+              "representation::related_tests::content_build_is_deterministic_partial_and_respects_cancel_and_deadlines"
+            ],
+            "status": "PASS"
+          },
+          "outer_worker_supervisor_restarts_after_supervisor_exit": {
+            "matched": [
+              "representation::tests::outer_worker_supervisor_restarts_after_supervisor_exit"
+            ],
+            "status": "PASS"
+          },
+          "related_store_cap_marks_index_partial_and_never_exceeds_budget": {
+            "matched": [
+              "representation::related_tests::related_store_cap_marks_index_partial_and_never_exceeds_budget"
+            ],
+            "status": "PASS"
+          },
+          "supervised_worker_recovers_after_panicked_and_stalled_worker_tasks": {
+            "matched": [
+              "representation::tests::supervised_worker_recovers_after_panicked_and_stalled_worker_tasks"
+            ],
+            "status": "PASS"
+          }
+        }
+      },
+      "reason": "content-overlay semantic-alt/query cache residency is bounded by CONTENT_OVERLAY_BUDGET (16 MiB) in code but has no public cache-size gauge; direct external accounting requires a test-only accessor; flag-off zero allocations are verified behaviourally (no worker channel/cache, zero counters) rather than with an allocation profiler; snapshot-level soak growth over repeated content rebuilds is not separately measured (core store/cache LRU tests cover eviction; 10k VmHWM reported separately from logical bytes)",
+      "status": "partial",
+      "title": "Memory/fault isolation: store <=96 MiB 4-view cap/partial, overlay <=16 MiB, flag-off zero work, RSS/VmHWM, worker isolation"
+    },
+    "CB-8": {
+      "measurements": {
+        "bind_core": {
+          "bind_target_validation_accepts_only_known_commands_in_allowed_contexts": {
+            "matched": [
+              "commands::spec::tests::bind_target_validation_accepts_only_known_commands_in_allowed_contexts"
+            ],
+            "status": "PASS"
+          }
+        },
+        "bind_daemon": {
+          "refused_bind_returns_a_localized_diag_and_never_touches_gorca_toml": {
+            "matched": [
+              "control::tests::refused_bind_returns_a_localized_diag_and_never_touches_gorca_toml"
+            ],
+            "status": "PASS"
+          }
+        },
+        "config_cli": {
+          "alt_only": {
+            "exit": 1,
+            "output_tail": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/config-cli/alt.toml: experimental.semantic_alternative: experimental.semantic_alternative has no effect without experimental.semantic_graph\n",
+            "warns_alternative_graph": true
+          },
+          "deps": {
+            "exit": 1,
+            "output_tail": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/config-cli/deps.toml: experimental.semantic_graph: experimental.semantic_graph has no effect without experimental.representation\n<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/config-cli/deps.toml: experimental.semantic_alternative: experimental.semantic_alternative has no effect without experimental.representation\n",
+            "warns_alternative_representation": true,
+            "warns_semantic_graph_representation": true
+          }
+        },
+        "config_schema11_tests": {
+          "schema10_migrates_to_schema11_stamp_only_preserving_comments_and_unknowns": {
+            "matched": [
+              "schema10_migrates_to_schema11_stamp_only_preserving_comments_and_unknowns"
+            ],
+            "status": "PASS"
+          },
+          "semantic_flags_daemon_notice_at_startup_succeed_and_warn_dependencies": {
+            "matched": [
+              "semantic_flags_daemon_notice_at_startup_succeed_and_warn_dependencies"
+            ],
+            "status": "PASS"
+          }
+        },
+        "logs": [
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/config_tests.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/content_n2.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/core_bind_spec.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/daemon_control_tests.log"
+        ],
+        "off_flag_transcript": {
+          "counters_zero": true,
+          "info_coverage": "preview disabled",
+          "transcript": [
+            "image",
+            "review on",
+            "preview disabled"
+          ]
+        },
+        "private_session": {
+          "braille_unchanged": true,
+          "canaries_absent": true,
+          "content_views_en": "window: 7 nodes, 4 covered, 2 partial, 1 uncovered, 0 unknown text content: 2 code: 1 math: 2 described figure: 1 undescribed figure: 1 no requirement: 3 no covered alternative content views: 8 text, 9 structure, 9 layout, 1 code",
+          "content_views_ru": "\u043e\u043a\u043d\u043e: \u0443\u0437\u043b\u043e\u0432 7, \u043f\u043e\u043a\u0440\u044b\u0442\u043e 4, \u0447\u0430\u0441\u0442\u0438\u0447\u043d\u043e 2, \u043d\u0435 \u043f\u043e\u043a\u0440\u044b\u0442\u043e 1, \u043d\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043d\u043e 0 \u0442\u0435\u043a\u0441\u0442\u043e\u0432\u043e\u0435 \u0441\u043e\u0434\u0435\u0440\u0436\u0438\u043c\u043e\u0435: 2 \u043a\u043e\u0434: 1 \u043c\u0430\u0442\u0435\u043c\u0430\u0442\u0438\u043a\u0430: 2 \u0440\u0438\u0441\u0443\u043d\u043e\u043a \u0441 \u043e\u043f\u0438\u0441\u0430\u043d\u0438\u0435\u043c: 1 \u0440\u0438\u0441\u0443\u043d\u043e\u043a \u0431\u0435\u0437 \u043e\u043f\u0438\u0441\u0430\u043d\u0438\u044f: 1 \u0431\u0435\u0437 \u0442\u0440\u0435\u0431\u043e\u0432\u0430\u043d\u0438\u044f: 3 \u043f\u043e\u043a\u0440\u044b\u0442\u043e\u0439 \u0430\u043b\u044c\u0442\u0435\u0440\u043d\u0430\u0442\u0438\u0432\u044b \u043d\u0435\u0442 \u043f\u0440\u0435\u0434\u0441\u0442\u0430\u0432\u043b\u0435\u043d\u0438\u044f \u0441\u043e\u0434\u0435\u0440\u0436\u0438\u043c\u043e\u0433\u043e: \u0442\u0435\u043a\u0441\u0442 8, \u0441\u0442\u0440\u0443\u043a\u0442\u0443\u0440\u0430 9, \u0432\u0451\u0440\u0441\u0442\u043a\u0430 9, \u043a\u043e\u0434 1",
+          "counters": {
+            "content_builds": 1,
+            "content_queries": 1,
+            "enrich_inferred": 1,
+            "enrich_queries": 1,
+            "graph_edges": 0,
+            "semantic_alt_hits": 1,
+            "semantic_alt_queries": 1
+          },
+          "flags": {
+            "related_v2_enabled": true,
+            "semantic_alternative_enabled": true,
+            "semantic_graph_enabled": true
+          },
+          "graph_edges_zero": true,
+          "related_disclosed_inferred": true,
+          "related_first_speech": "ranking inferred missing content views from related blocks",
+          "related_item_present": true,
+          "related_summary_speech": "related here Code sample object 1 of 8 related, 8 items",
+          "semantic_alt_speech": "similar covered content, inferred from related blocks: Garden diagram, image",
+          "settings_unchanged": true
+        },
+        "private_session_log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/content_n2.log",
+        "safe_mode_test": {
+          "experimental_flags_respect_dependencies_and_safe_mode": {
+            "matched": [
+              "representation::tests::experimental_flags_respect_dependencies_and_safe_mode"
+            ],
+            "status": "PASS"
+          }
+        },
+        "xtask": {
+          "deps": {
+            "cmd": [
+              "cargo",
+              "run",
+              "--release",
+              "-p",
+              "xtask",
+              "--",
+              "deps"
+            ],
+            "elapsed_s": 0.716,
+            "exit_code": 0,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/xtask_deps.log",
+            "name": "xtask_deps",
+            "timeout": false
+          },
+          "legacy": {
+            "cmd": [
+              "cargo",
+              "run",
+              "--release",
+              "-p",
+              "xtask",
+              "--",
+              "legacy"
+            ],
+            "elapsed_s": 0.315,
+            "exit_code": 0,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/xtask_legacy.log",
+            "name": "xtask_legacy",
+            "timeout": false
+          },
+          "strings": {
+            "cmd": [
+              "cargo",
+              "run",
+              "--release",
+              "-p",
+              "xtask",
+              "--",
+              "strings"
+            ],
+            "elapsed_s": 0.165,
+            "exit_code": 0,
+            "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/xtask_strings.log",
+            "name": "xtask_strings",
+            "timeout": false
+          }
+        }
+      },
+      "status": "pass",
+      "title": "Private session/UI en/ru + schema 10->11 + bind validation + xtask"
+    },
+    "CB-9": {
+      "measurements": {
+        "content_tests": {
+          "semantic_alternative_content_similar_cross_mask_enrichment_and_order": {
+            "matched": [
+              "tests::semantic_alternative_content_similar_cross_mask_enrichment_and_order"
+            ],
+            "status": "PASS"
+          },
+          "semantic_alternative_matches_python_golden": {
+            "matched": [
+              "tests::semantic_alternative_matches_python_golden"
+            ],
+            "status": "PASS"
+          }
+        },
+        "core_rep_tests": {
+          "semantic_alt_core_content_similar_structural_secret_exclusion_and_determinism": {
+            "matched": [
+              "representation::related_tests::semantic_alt_core_content_similar_structural_secret_exclusion_and_determinism"
+            ],
+            "status": "PASS"
+          }
+        },
+        "field_goldens_represent_summary": {
+          "binaries": 3,
+          "failed": 0,
+          "ignored": 0,
+          "passed": 33,
+          "result": "ok"
+        },
+        "logs": [
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/content_tests.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/core_preview.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/core_representation.log",
+          "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/content_n2.log"
+        ],
+        "preview_tests": {
+          "info_coverage_second_press_keeps_partial_and_uncovered_0_6_wording_with_semantic_flags": {
+            "matched": [
+              "commands::tests::preview::info_coverage_second_press_keeps_partial_and_uncovered_0_6_wording_with_semantic_flags"
+            ],
+            "status": "PASS"
+          },
+          "semantic_alternative_disabled_or_partial_keeps_exact_0_6_behavior": {
+            "matched": [
+              "commands::tests::preview::semantic_alternative_disabled_or_partial_keeps_exact_0_6_behavior"
+            ],
+            "status": "PASS"
+          },
+          "semantic_alternative_fails_closed_when_target_becomes_secret_before_activation": {
+            "matched": [
+              "commands::tests::preview::semantic_alternative_fails_closed_when_target_becomes_secret_before_activation"
+            ],
+            "status": "PASS"
+          },
+          "uncovered_semantic_alternative_content_similar_discloses_inferred_views": {
+            "matched": [
+              "commands::tests::preview::uncovered_semantic_alternative_content_similar_discloses_inferred_views"
+            ],
+            "status": "PASS"
+          },
+          "uncovered_semantic_alternative_structural_is_lazy_then_jumps_with_distinct_wording": {
+            "matched": [
+              "commands::tests::preview::uncovered_semantic_alternative_structural_is_lazy_then_jumps_with_distinct_wording"
+            ],
+            "status": "PASS"
+          }
+        },
+        "private_session_semantic_speech": "similar covered content, inferred from related blocks: Garden diagram, image",
+        "warm_semantic_alt_10k": {
+          "candidates": 10000,
+          "limit_ms": 50.0,
+          "p99_ms": 1.611591,
+          "pass": true,
+          "summary": {
+            "max_ms": 1.611591,
+            "mean_ms": 1.3850234399999999,
+            "min_ms": 1.0633249999999999,
+            "n": 50,
+            "p50_ms": 1.519476,
+            "p95_ms": 1.576395,
+            "p99_ms": 1.611591
+          }
+        }
+      },
+      "status": "pass",
+      "title": "Semantic alternative 0.7c: Uncovered only, separate ContentSimilar/StructuralRelated, distinct wording, off exact 0.6, privacy, <=50 ms"
+    }
+  },
+  "generated_utc": "2026-12-23T09:50:51Z",
+  "kind": "gorca-block070-content-gates",
+  "manual_checks": {
+    "full_private_gtk_daemon": {
+      "reason": "private session uses real Core + real AccessKit connector over an in-process channel under tools/private-session.sh; a GTK3/GTK4 daemon + key injection transcript is not part of this runner",
+      "status": "partial"
+    },
+    "key_to_speech_AB": {
+      "measurement": {
+        "abs_delta_p99_ms": 0.022409000000000012,
+        "background_build_active": true,
+        "baseline_key_to_speech_p99_ms": 0.19273099999999999,
+        "checks": {
+          "abs_delta_p99_target_0.2ms": true,
+          "abs_delta_p99_under_ceiling_0.5ms": true,
+          "announcement_alert_speaks": true,
+          "background_build_active": true,
+          "baseline_p99_under_15ms": true,
+          "input_alert_speaks": true,
+          "loaded_p99_under_15ms": true,
+          "post_stop_key_speaks": true,
+          "stop_has_no_speech": true,
+          "stop_notifies_epoch": true
+        },
+        "delta_p99_ms": 0.022409000000000012,
+        "loaded_key_to_speech_p99_ms": 0.21514,
+        "metric": "Core ReaderSenders.key send -> SpeechOut::submit (gorca-side key -> speech), in-process",
+        "note": "0.6 Reader key->speech A/B with background related (v1) builds; v2 content-worker load not exercised by this test",
+        "pass": true,
+        "rounds": 3,
+        "samples_per_arm": 750,
+        "samples_per_arm_per_round": 250,
+        "target_met_0.2ms": true
+      },
+      "reason": "Reader key->speech A/B with background related (v1) builds, 0.6 r6_hot_path_non_interference; v2 content-worker key->speech load is not a separate test",
+      "source": "old_perf_r6_hot_path_non_interference",
+      "status": "measured_pass"
+    },
+    "semantic_alt_overlay_direct_bytes": {
+      "reason": "no public semantic-alt cache size gauge; budget constant 16 MiB is checked and eviction logic is in core source",
+      "status": "not_measured"
+    }
+  },
+  "profile": "release",
+  "quick": false,
+  "schema": 1,
+  "started_utc": "2026-12-23T09:38:17Z",
+  "status": "PARTIAL",
+  "steps": {
+    "build_gorca": {
+      "cmd": [
+        "cargo",
+        "build",
+        "--release",
+        "-p",
+        "gorca-daemon",
+        "--bin",
+        "gorca"
+      ],
+      "elapsed_s": 102.776,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/build_gorca.log",
+      "name": "build_gorca",
+      "timeout": false
+    },
+    "config_tests": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-config"
+      ],
+      "elapsed_s": 0.466,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/config_tests.log",
+      "name": "config_tests",
+      "timeout": false
+    },
+    "content_n2": {
+      "cmd": [
+        "tools/private-session.sh",
+        "--no-display",
+        "--quiet",
+        "--",
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-testkit",
+        "--test",
+        "content_core",
+        "--",
+        "--ignored",
+        "--exact",
+        "--nocapture",
+        "--test-threads=1",
+        "cb8_content_private_session_ui_en_ru_flag_off"
+      ],
+      "elapsed_s": 29.147,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/content_n2.log",
+      "name": "content_n2",
+      "timeout": false
+    },
+    "content_tests": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-content"
+      ],
+      "elapsed_s": 5.581,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/content_tests.log",
+      "name": "content_tests",
+      "timeout": false
+    },
+    "core_bind_spec": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-core",
+        "--lib",
+        "bind_target_validation"
+      ],
+      "elapsed_s": 0.164,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/core_bind_spec.log",
+      "name": "core_bind_spec",
+      "timeout": false
+    },
+    "core_preview": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-core",
+        "--lib",
+        "commands::tests::preview"
+      ],
+      "elapsed_s": 0.215,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/core_preview.log",
+      "name": "core_preview",
+      "timeout": false
+    },
+    "core_representation": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-core",
+        "--lib",
+        "representation"
+      ],
+      "elapsed_s": 133.72,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/core_representation.log",
+      "name": "core_representation",
+      "timeout": false
+    },
+    "core_secret_x5_x6": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-core",
+        "--test",
+        "secret_x5_x6"
+      ],
+      "elapsed_s": 64.549,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/core_secret_x5_x6.log",
+      "name": "core_secret_x5_x6",
+      "timeout": false
+    },
+    "core_warm_10k_gate": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-core",
+        "--lib",
+        "representation::related_tests::content_warm_query_10k_p99_gate",
+        "--",
+        "--ignored",
+        "--exact",
+        "--nocapture",
+        "--test-threads=1"
+      ],
+      "elapsed_s": 135.731,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/core_warm_10k_gate.log",
+      "name": "core_warm_10k_gate",
+      "timeout": false
+    },
+    "daemon_content_export": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-daemon",
+        "--lib",
+        "content_export"
+      ],
+      "elapsed_s": 129.332,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/daemon_content_export.log",
+      "name": "daemon_content_export",
+      "timeout": false
+    },
+    "daemon_control_tests": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-daemon",
+        "--lib",
+        "control"
+      ],
+      "elapsed_s": 0.565,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/daemon_control_tests.log",
+      "name": "daemon_control_tests",
+      "timeout": false
+    },
+    "features_tests": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-features"
+      ],
+      "elapsed_s": 0.215,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/features_tests.log",
+      "name": "features_tests",
+      "timeout": false
+    },
+    "related_quality": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-core",
+        "--test",
+        "related_quality",
+        "--",
+        "--nocapture"
+      ],
+      "elapsed_s": 2.518,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/related_quality.log",
+      "name": "related_quality",
+      "timeout": false
+    },
+    "represent_tests": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-represent"
+      ],
+      "elapsed_s": 0.165,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/represent_tests.log",
+      "name": "represent_tests",
+      "timeout": false
+    },
+    "testkit_content_gates": {
+      "cmd": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "gorca-testkit",
+        "--test",
+        "content_gates",
+        "--",
+        "--nocapture",
+        "--test-threads=1"
+      ],
+      "elapsed_s": 47.924,
+      "exit_code": 0,
+      "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/testkit_content_gates.log",
+      "name": "testkit_content_gates",
+      "timeout": false
+    },
+    "xtask": {
+      "deps": {
+        "cmd": [
+          "cargo",
+          "run",
+          "--release",
+          "-p",
+          "xtask",
+          "--",
+          "deps"
+        ],
+        "elapsed_s": 0.716,
+        "exit_code": 0,
+        "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/xtask_deps.log",
+        "name": "xtask_deps",
+        "timeout": false
+      },
+      "legacy": {
+        "cmd": [
+          "cargo",
+          "run",
+          "--release",
+          "-p",
+          "xtask",
+          "--",
+          "legacy"
+        ],
+        "elapsed_s": 0.315,
+        "exit_code": 0,
+        "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/xtask_legacy.log",
+        "name": "xtask_legacy",
+        "timeout": false
+      },
+      "strings": {
+        "cmd": [
+          "cargo",
+          "run",
+          "--release",
+          "-p",
+          "xtask",
+          "--",
+          "strings"
+        ],
+        "elapsed_s": 0.165,
+        "exit_code": 0,
+        "log": "<repo>/docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T093817Z-gNOdLl/xtask_strings.log",
+        "name": "xtask_strings",
+        "timeout": false
+      }
+    }
+  }
+}

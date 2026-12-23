@@ -1,0 +1,968 @@
+{
+  "version": 1,
+  "session_key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "blocks": [
+    {
+      "id": "en-security-1",
+      "lang": "en",
+      "text": "Change your account password from the security settings page after signing in."
+    },
+    {
+      "id": "en-security-2",
+      "lang": "en",
+      "text": "Use a strong unique password and enable two-factor authentication for account security."
+    },
+    {
+      "id": "en-security-3",
+      "lang": "en",
+      "text": "If you forgot the account password, request a secure password reset link by email."
+    },
+    {
+      "id": "en-security-4",
+      "lang": "en",
+      "text": "Account security alerts warn you about suspicious sign in attempts and password changes."
+    },
+    {
+      "id": "en-security-5",
+      "lang": "en",
+      "text": "Review saved password settings and sign out other devices to protect your account."
+    },
+    {
+      "id": "en-printer-1",
+      "lang": "en",
+      "text": "Install the printer driver and connect the printer to the office network."
+    },
+    {
+      "id": "en-printer-2",
+      "lang": "en",
+      "text": "Open the printer queue to check pending print jobs and resume paused printing."
+    },
+    {
+      "id": "en-printer-3",
+      "lang": "en",
+      "text": "Clear a paper jam in the printer and reload paper before printing again."
+    },
+    {
+      "id": "en-printer-4",
+      "lang": "en",
+      "text": "Check printer ink levels and replace an empty cartridge when print quality drops."
+    },
+    {
+      "id": "en-printer-5",
+      "lang": "en",
+      "text": "Set the default printer and test printing a sample page from printer settings."
+    },
+    {
+      "id": "en-weather-1",
+      "lang": "en",
+      "text": "Today's weather forecast predicts rain and cooler temperatures in the evening."
+    },
+    {
+      "id": "en-weather-2",
+      "lang": "en",
+      "text": "The weekly forecast shows strong wind tomorrow and sunny weather at the weekend."
+    },
+    {
+      "id": "en-weather-3",
+      "lang": "en",
+      "text": "Morning fog will clear as the temperature rises during the afternoon forecast."
+    },
+    {
+      "id": "en-weather-4",
+      "lang": "en",
+      "text": "Weather warnings mention heavy rain, flooding and gusty wind overnight."
+    },
+    {
+      "id": "en-weather-5",
+      "lang": "en",
+      "text": "Check hourly temperature and rain chances in the local weather forecast."
+    },
+    {
+      "id": "en-train-1",
+      "lang": "en",
+      "text": "Buy a train ticket for the morning departure and reserve a window seat."
+    },
+    {
+      "id": "en-train-2",
+      "lang": "en",
+      "text": "The train timetable lists platform changes and departure times for each station."
+    },
+    {
+      "id": "en-train-3",
+      "lang": "en",
+      "text": "A delayed train may miss the connection, so check the departure board before boarding."
+    },
+    {
+      "id": "en-train-4",
+      "lang": "en",
+      "text": "Validate the train ticket before boarding and keep it ready for the inspector."
+    },
+    {
+      "id": "en-train-5",
+      "lang": "en",
+      "text": "Railway station announcements give the train platform and departure delay."
+    },
+    {
+      "id": "en-garden-1",
+      "lang": "en",
+      "text": "Water the garden plants early in the morning to reduce evaporation from the soil."
+    },
+    {
+      "id": "en-garden-2",
+      "lang": "en",
+      "text": "Check soil moisture before watering potted plants and young garden flowers."
+    },
+    {
+      "id": "en-garden-3",
+      "lang": "en",
+      "text": "The garden watering schedule adjusts for rainfall and summer heat."
+    },
+    {
+      "id": "en-garden-4",
+      "lang": "en",
+      "text": "Mulch around garden plants keeps soil moisture steady and reduces watering needs."
+    },
+    {
+      "id": "en-garden-5",
+      "lang": "en",
+      "text": "Use a watering can for delicate garden seedlings and water the roots gently."
+    },
+    {
+      "id": "en-backup-1",
+      "lang": "en",
+      "text": "Create a regular backup of important files on an external storage drive."
+    },
+    {
+      "id": "en-backup-2",
+      "lang": "en",
+      "text": "The backup settings schedule automatic file backups every evening."
+    },
+    {
+      "id": "en-backup-3",
+      "lang": "en",
+      "text": "Restore deleted files from the latest backup if storage recovery is needed."
+    },
+    {
+      "id": "en-backup-4",
+      "lang": "en",
+      "text": "Verify the backup archive opens correctly and contains all important files."
+    },
+    {
+      "id": "en-backup-5",
+      "lang": "en",
+      "text": "Encrypt the backup storage so private files stay protected if the drive is lost."
+    },
+    {
+      "id": "ru-security-1",
+      "lang": "ru",
+      "text": "Измените пароль учётной записи на странице безопасности после входа в систему."
+    },
+    {
+      "id": "ru-security-2",
+      "lang": "ru",
+      "text": "Используйте надёжный уникальный пароль и включите двухфакторную защиту учётной записи."
+    },
+    {
+      "id": "ru-security-3",
+      "lang": "ru",
+      "text": "Если забыли пароль учётной записи, запросите безопасную ссылку для сброса пароля по почте."
+    },
+    {
+      "id": "ru-security-4",
+      "lang": "ru",
+      "text": "Уведомления безопасности предупреждают о подозрительном входе и смене пароля учётной записи."
+    },
+    {
+      "id": "ru-security-5",
+      "lang": "ru",
+      "text": "Проверьте сохранённые пароли в настройках и выйдите из системы на других устройствах."
+    },
+    {
+      "id": "ru-printer-1",
+      "lang": "ru",
+      "text": "Установите драйвер принтера и подключите принтер к офисной сети."
+    },
+    {
+      "id": "ru-printer-2",
+      "lang": "ru",
+      "text": "Откройте очередь печати, чтобы проверить задания принтера и возобновить печать."
+    },
+    {
+      "id": "ru-printer-3",
+      "lang": "ru",
+      "text": "Устраните замятие бумаги в принтере и загрузите бумагу перед новой печатью."
+    },
+    {
+      "id": "ru-printer-4",
+      "lang": "ru",
+      "text": "Проверьте уровень чернил в принтере и замените пустой картридж, если качество печати упало."
+    },
+    {
+      "id": "ru-printer-5",
+      "lang": "ru",
+      "text": "Выберите принтер по умолчанию и напечатайте пробную страницу в настройках принтера."
+    },
+    {
+      "id": "ru-weather-1",
+      "lang": "ru",
+      "text": "Прогноз погоды на сегодня обещает дождь и похолодание вечером."
+    },
+    {
+      "id": "ru-weather-2",
+      "lang": "ru",
+      "text": "Недельный прогноз погоды показывает сильный ветер завтра и солнечную погоду в выходные."
+    },
+    {
+      "id": "ru-weather-3",
+      "lang": "ru",
+      "text": "Утренний туман рассеется, когда температура воздуха поднимется к обеду."
+    },
+    {
+      "id": "ru-weather-4",
+      "lang": "ru",
+      "text": "Предупреждение о погоде сообщает о сильном дожде, ливне и порывистом ветре ночью."
+    },
+    {
+      "id": "ru-weather-5",
+      "lang": "ru",
+      "text": "Проверьте почасовую температуру и вероятность дождя в местном прогнозе погоды."
+    },
+    {
+      "id": "ru-train-1",
+      "lang": "ru",
+      "text": "Купите билет на поезд на утреннее отправление и забронируйте место у окна."
+    },
+    {
+      "id": "ru-train-2",
+      "lang": "ru",
+      "text": "Расписание поездов указывает платформу и время отправления для каждой станции."
+    },
+    {
+      "id": "ru-train-3",
+      "lang": "ru",
+      "text": "Задержанный поезд может опоздать на пересадку, проверьте табло отправления перед посадкой."
+    },
+    {
+      "id": "ru-train-4",
+      "lang": "ru",
+      "text": "Активируйте билет на поезд перед посадкой и держите его готовым для контролёра."
+    },
+    {
+      "id": "ru-train-5",
+      "lang": "ru",
+      "text": "Объявления на вокзале сообщают платформу поезда и задержку отправления."
+    },
+    {
+      "id": "ru-garden-1",
+      "lang": "ru",
+      "text": "Поливайте растения сада ранним утром, чтобы уменьшить испарение влаги из почвы."
+    },
+    {
+      "id": "ru-garden-2",
+      "lang": "ru",
+      "text": "Проверьте влажность почвы перед поливом комнатных растений и молодых цветов сада."
+    },
+    {
+      "id": "ru-garden-3",
+      "lang": "ru",
+      "text": "График полива сада учитывает дождь и летнюю жару."
+    },
+    {
+      "id": "ru-garden-4",
+      "lang": "ru",
+      "text": "Мульча вокруг растений сада сохраняет влажность почвы и сокращает полив."
+    },
+    {
+      "id": "ru-garden-5",
+      "lang": "ru",
+      "text": "Лейка подходит для нежных ростков сада, поливайте корни растений аккуратно."
+    },
+    {
+      "id": "ru-backup-1",
+      "lang": "ru",
+      "text": "Создайте регулярную резервную копию важных файлов на внешнем накопителе."
+    },
+    {
+      "id": "ru-backup-2",
+      "lang": "ru",
+      "text": "Настройки резервного копирования запускают автоматическое сохранение файлов каждый вечер."
+    },
+    {
+      "id": "ru-backup-3",
+      "lang": "ru",
+      "text": "Восстановите удалённые файлы из последней резервной копии, если нужна защита данных."
+    },
+    {
+      "id": "ru-backup-4",
+      "lang": "ru",
+      "text": "Проверьте, что архив резервной копии открывается и содержит все важные файлы."
+    },
+    {
+      "id": "ru-backup-5",
+      "lang": "ru",
+      "text": "Зашифруйте носитель резервной копии, чтобы личные файлы остались защищены при потере диска."
+    }
+  ],
+  "queries": [
+    {
+      "id": "q-en-security-1",
+      "lang": "en",
+      "block": "en-security-1",
+      "relevant": [
+        "en-security-2",
+        "en-security-3",
+        "en-security-4",
+        "en-security-5"
+      ]
+    },
+    {
+      "id": "q-en-security-2",
+      "lang": "en",
+      "block": "en-security-2",
+      "relevant": [
+        "en-security-1",
+        "en-security-3",
+        "en-security-4",
+        "en-security-5"
+      ]
+    },
+    {
+      "id": "q-en-security-3",
+      "lang": "en",
+      "block": "en-security-3",
+      "relevant": [
+        "en-security-1",
+        "en-security-2",
+        "en-security-4",
+        "en-security-5"
+      ]
+    },
+    {
+      "id": "q-en-security-4",
+      "lang": "en",
+      "block": "en-security-4",
+      "relevant": [
+        "en-security-1",
+        "en-security-2",
+        "en-security-3",
+        "en-security-5"
+      ]
+    },
+    {
+      "id": "q-en-security-5",
+      "lang": "en",
+      "block": "en-security-5",
+      "relevant": [
+        "en-security-1",
+        "en-security-2",
+        "en-security-3",
+        "en-security-4"
+      ]
+    },
+    {
+      "id": "q-en-printer-1",
+      "lang": "en",
+      "block": "en-printer-1",
+      "relevant": [
+        "en-printer-2",
+        "en-printer-3",
+        "en-printer-4",
+        "en-printer-5"
+      ]
+    },
+    {
+      "id": "q-en-printer-2",
+      "lang": "en",
+      "block": "en-printer-2",
+      "relevant": [
+        "en-printer-1",
+        "en-printer-3",
+        "en-printer-4",
+        "en-printer-5"
+      ]
+    },
+    {
+      "id": "q-en-printer-3",
+      "lang": "en",
+      "block": "en-printer-3",
+      "relevant": [
+        "en-printer-1",
+        "en-printer-2",
+        "en-printer-4",
+        "en-printer-5"
+      ]
+    },
+    {
+      "id": "q-en-printer-4",
+      "lang": "en",
+      "block": "en-printer-4",
+      "relevant": [
+        "en-printer-1",
+        "en-printer-2",
+        "en-printer-3",
+        "en-printer-5"
+      ]
+    },
+    {
+      "id": "q-en-printer-5",
+      "lang": "en",
+      "block": "en-printer-5",
+      "relevant": [
+        "en-printer-1",
+        "en-printer-2",
+        "en-printer-3",
+        "en-printer-4"
+      ]
+    },
+    {
+      "id": "q-en-weather-1",
+      "lang": "en",
+      "block": "en-weather-1",
+      "relevant": [
+        "en-weather-2",
+        "en-weather-3",
+        "en-weather-4",
+        "en-weather-5"
+      ]
+    },
+    {
+      "id": "q-en-weather-2",
+      "lang": "en",
+      "block": "en-weather-2",
+      "relevant": [
+        "en-weather-1",
+        "en-weather-3",
+        "en-weather-4",
+        "en-weather-5"
+      ]
+    },
+    {
+      "id": "q-en-weather-3",
+      "lang": "en",
+      "block": "en-weather-3",
+      "relevant": [
+        "en-weather-1",
+        "en-weather-2",
+        "en-weather-4",
+        "en-weather-5"
+      ]
+    },
+    {
+      "id": "q-en-weather-4",
+      "lang": "en",
+      "block": "en-weather-4",
+      "relevant": [
+        "en-weather-1",
+        "en-weather-2",
+        "en-weather-3",
+        "en-weather-5"
+      ]
+    },
+    {
+      "id": "q-en-weather-5",
+      "lang": "en",
+      "block": "en-weather-5",
+      "relevant": [
+        "en-weather-1",
+        "en-weather-2",
+        "en-weather-3",
+        "en-weather-4"
+      ]
+    },
+    {
+      "id": "q-en-train-1",
+      "lang": "en",
+      "block": "en-train-1",
+      "relevant": [
+        "en-train-2",
+        "en-train-3",
+        "en-train-4",
+        "en-train-5"
+      ]
+    },
+    {
+      "id": "q-en-train-2",
+      "lang": "en",
+      "block": "en-train-2",
+      "relevant": [
+        "en-train-1",
+        "en-train-3",
+        "en-train-4",
+        "en-train-5"
+      ]
+    },
+    {
+      "id": "q-en-train-3",
+      "lang": "en",
+      "block": "en-train-3",
+      "relevant": [
+        "en-train-1",
+        "en-train-2",
+        "en-train-4",
+        "en-train-5"
+      ]
+    },
+    {
+      "id": "q-en-train-4",
+      "lang": "en",
+      "block": "en-train-4",
+      "relevant": [
+        "en-train-1",
+        "en-train-2",
+        "en-train-3",
+        "en-train-5"
+      ]
+    },
+    {
+      "id": "q-en-train-5",
+      "lang": "en",
+      "block": "en-train-5",
+      "relevant": [
+        "en-train-1",
+        "en-train-2",
+        "en-train-3",
+        "en-train-4"
+      ]
+    },
+    {
+      "id": "q-en-garden-1",
+      "lang": "en",
+      "block": "en-garden-1",
+      "relevant": [
+        "en-garden-2",
+        "en-garden-3",
+        "en-garden-4",
+        "en-garden-5"
+      ]
+    },
+    {
+      "id": "q-en-garden-2",
+      "lang": "en",
+      "block": "en-garden-2",
+      "relevant": [
+        "en-garden-1",
+        "en-garden-3",
+        "en-garden-4",
+        "en-garden-5"
+      ]
+    },
+    {
+      "id": "q-en-garden-3",
+      "lang": "en",
+      "block": "en-garden-3",
+      "relevant": [
+        "en-garden-1",
+        "en-garden-2",
+        "en-garden-4",
+        "en-garden-5"
+      ]
+    },
+    {
+      "id": "q-en-garden-4",
+      "lang": "en",
+      "block": "en-garden-4",
+      "relevant": [
+        "en-garden-1",
+        "en-garden-2",
+        "en-garden-3",
+        "en-garden-5"
+      ]
+    },
+    {
+      "id": "q-en-garden-5",
+      "lang": "en",
+      "block": "en-garden-5",
+      "relevant": [
+        "en-garden-1",
+        "en-garden-2",
+        "en-garden-3",
+        "en-garden-4"
+      ]
+    },
+    {
+      "id": "q-en-backup-1",
+      "lang": "en",
+      "block": "en-backup-1",
+      "relevant": [
+        "en-backup-2",
+        "en-backup-3",
+        "en-backup-4",
+        "en-backup-5"
+      ]
+    },
+    {
+      "id": "q-en-backup-2",
+      "lang": "en",
+      "block": "en-backup-2",
+      "relevant": [
+        "en-backup-1",
+        "en-backup-3",
+        "en-backup-4",
+        "en-backup-5"
+      ]
+    },
+    {
+      "id": "q-en-backup-3",
+      "lang": "en",
+      "block": "en-backup-3",
+      "relevant": [
+        "en-backup-1",
+        "en-backup-2",
+        "en-backup-4",
+        "en-backup-5"
+      ]
+    },
+    {
+      "id": "q-en-backup-4",
+      "lang": "en",
+      "block": "en-backup-4",
+      "relevant": [
+        "en-backup-1",
+        "en-backup-2",
+        "en-backup-3",
+        "en-backup-5"
+      ]
+    },
+    {
+      "id": "q-en-backup-5",
+      "lang": "en",
+      "block": "en-backup-5",
+      "relevant": [
+        "en-backup-1",
+        "en-backup-2",
+        "en-backup-3",
+        "en-backup-4"
+      ]
+    },
+    {
+      "id": "q-ru-security-1",
+      "lang": "ru",
+      "block": "ru-security-1",
+      "relevant": [
+        "ru-security-2",
+        "ru-security-3",
+        "ru-security-4",
+        "ru-security-5"
+      ]
+    },
+    {
+      "id": "q-ru-security-2",
+      "lang": "ru",
+      "block": "ru-security-2",
+      "relevant": [
+        "ru-security-1",
+        "ru-security-3",
+        "ru-security-4",
+        "ru-security-5"
+      ]
+    },
+    {
+      "id": "q-ru-security-3",
+      "lang": "ru",
+      "block": "ru-security-3",
+      "relevant": [
+        "ru-security-1",
+        "ru-security-2",
+        "ru-security-4",
+        "ru-security-5"
+      ]
+    },
+    {
+      "id": "q-ru-security-4",
+      "lang": "ru",
+      "block": "ru-security-4",
+      "relevant": [
+        "ru-security-1",
+        "ru-security-2",
+        "ru-security-3",
+        "ru-security-5"
+      ]
+    },
+    {
+      "id": "q-ru-security-5",
+      "lang": "ru",
+      "block": "ru-security-5",
+      "relevant": [
+        "ru-security-1",
+        "ru-security-2",
+        "ru-security-3",
+        "ru-security-4"
+      ]
+    },
+    {
+      "id": "q-ru-printer-1",
+      "lang": "ru",
+      "block": "ru-printer-1",
+      "relevant": [
+        "ru-printer-2",
+        "ru-printer-3",
+        "ru-printer-4",
+        "ru-printer-5"
+      ]
+    },
+    {
+      "id": "q-ru-printer-2",
+      "lang": "ru",
+      "block": "ru-printer-2",
+      "relevant": [
+        "ru-printer-1",
+        "ru-printer-3",
+        "ru-printer-4",
+        "ru-printer-5"
+      ]
+    },
+    {
+      "id": "q-ru-printer-3",
+      "lang": "ru",
+      "block": "ru-printer-3",
+      "relevant": [
+        "ru-printer-1",
+        "ru-printer-2",
+        "ru-printer-4",
+        "ru-printer-5"
+      ]
+    },
+    {
+      "id": "q-ru-printer-4",
+      "lang": "ru",
+      "block": "ru-printer-4",
+      "relevant": [
+        "ru-printer-1",
+        "ru-printer-2",
+        "ru-printer-3",
+        "ru-printer-5"
+      ]
+    },
+    {
+      "id": "q-ru-printer-5",
+      "lang": "ru",
+      "block": "ru-printer-5",
+      "relevant": [
+        "ru-printer-1",
+        "ru-printer-2",
+        "ru-printer-3",
+        "ru-printer-4"
+      ]
+    },
+    {
+      "id": "q-ru-weather-1",
+      "lang": "ru",
+      "block": "ru-weather-1",
+      "relevant": [
+        "ru-weather-2",
+        "ru-weather-3",
+        "ru-weather-4",
+        "ru-weather-5"
+      ]
+    },
+    {
+      "id": "q-ru-weather-2",
+      "lang": "ru",
+      "block": "ru-weather-2",
+      "relevant": [
+        "ru-weather-1",
+        "ru-weather-3",
+        "ru-weather-4",
+        "ru-weather-5"
+      ]
+    },
+    {
+      "id": "q-ru-weather-3",
+      "lang": "ru",
+      "block": "ru-weather-3",
+      "relevant": [
+        "ru-weather-1",
+        "ru-weather-2",
+        "ru-weather-4",
+        "ru-weather-5"
+      ]
+    },
+    {
+      "id": "q-ru-weather-4",
+      "lang": "ru",
+      "block": "ru-weather-4",
+      "relevant": [
+        "ru-weather-1",
+        "ru-weather-2",
+        "ru-weather-3",
+        "ru-weather-5"
+      ]
+    },
+    {
+      "id": "q-ru-weather-5",
+      "lang": "ru",
+      "block": "ru-weather-5",
+      "relevant": [
+        "ru-weather-1",
+        "ru-weather-2",
+        "ru-weather-3",
+        "ru-weather-4"
+      ]
+    },
+    {
+      "id": "q-ru-train-1",
+      "lang": "ru",
+      "block": "ru-train-1",
+      "relevant": [
+        "ru-train-2",
+        "ru-train-3",
+        "ru-train-4",
+        "ru-train-5"
+      ]
+    },
+    {
+      "id": "q-ru-train-2",
+      "lang": "ru",
+      "block": "ru-train-2",
+      "relevant": [
+        "ru-train-1",
+        "ru-train-3",
+        "ru-train-4",
+        "ru-train-5"
+      ]
+    },
+    {
+      "id": "q-ru-train-3",
+      "lang": "ru",
+      "block": "ru-train-3",
+      "relevant": [
+        "ru-train-1",
+        "ru-train-2",
+        "ru-train-4",
+        "ru-train-5"
+      ]
+    },
+    {
+      "id": "q-ru-train-4",
+      "lang": "ru",
+      "block": "ru-train-4",
+      "relevant": [
+        "ru-train-1",
+        "ru-train-2",
+        "ru-train-3",
+        "ru-train-5"
+      ]
+    },
+    {
+      "id": "q-ru-train-5",
+      "lang": "ru",
+      "block": "ru-train-5",
+      "relevant": [
+        "ru-train-1",
+        "ru-train-2",
+        "ru-train-3",
+        "ru-train-4"
+      ]
+    },
+    {
+      "id": "q-ru-garden-1",
+      "lang": "ru",
+      "block": "ru-garden-1",
+      "relevant": [
+        "ru-garden-2",
+        "ru-garden-3",
+        "ru-garden-4",
+        "ru-garden-5"
+      ]
+    },
+    {
+      "id": "q-ru-garden-2",
+      "lang": "ru",
+      "block": "ru-garden-2",
+      "relevant": [
+        "ru-garden-1",
+        "ru-garden-3",
+        "ru-garden-4",
+        "ru-garden-5"
+      ]
+    },
+    {
+      "id": "q-ru-garden-3",
+      "lang": "ru",
+      "block": "ru-garden-3",
+      "relevant": [
+        "ru-garden-1",
+        "ru-garden-2",
+        "ru-garden-4",
+        "ru-garden-5"
+      ]
+    },
+    {
+      "id": "q-ru-garden-4",
+      "lang": "ru",
+      "block": "ru-garden-4",
+      "relevant": [
+        "ru-garden-1",
+        "ru-garden-2",
+        "ru-garden-3",
+        "ru-garden-5"
+      ]
+    },
+    {
+      "id": "q-ru-garden-5",
+      "lang": "ru",
+      "block": "ru-garden-5",
+      "relevant": [
+        "ru-garden-1",
+        "ru-garden-2",
+        "ru-garden-3",
+        "ru-garden-4"
+      ]
+    },
+    {
+      "id": "q-ru-backup-1",
+      "lang": "ru",
+      "block": "ru-backup-1",
+      "relevant": [
+        "ru-backup-2",
+        "ru-backup-3",
+        "ru-backup-4",
+        "ru-backup-5"
+      ]
+    },
+    {
+      "id": "q-ru-backup-2",
+      "lang": "ru",
+      "block": "ru-backup-2",
+      "relevant": [
+        "ru-backup-1",
+        "ru-backup-3",
+        "ru-backup-4",
+        "ru-backup-5"
+      ]
+    },
+    {
+      "id": "q-ru-backup-3",
+      "lang": "ru",
+      "block": "ru-backup-3",
+      "relevant": [
+        "ru-backup-1",
+        "ru-backup-2",
+        "ru-backup-4",
+        "ru-backup-5"
+      ]
+    },
+    {
+      "id": "q-ru-backup-4",
+      "lang": "ru",
+      "block": "ru-backup-4",
+      "relevant": [
+        "ru-backup-1",
+        "ru-backup-2",
+        "ru-backup-3",
+        "ru-backup-5"
+      ]
+    },
+    {
+      "id": "q-ru-backup-5",
+      "lang": "ru",
+      "block": "ru-backup-5",
+      "relevant": [
+        "ru-backup-1",
+        "ru-backup-2",
+        "ru-backup-3",
+        "ru-backup-4"
+      ]
+    }
+  ]
+}

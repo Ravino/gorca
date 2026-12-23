@@ -1,0 +1,52 @@
+   Compiling ext-vte v0.6.0 (<repo>/extensions/ext-vte)
+   Compiling gorca-core v0.6.0 (<repo>/crates/gorca-core)
+    Finished `release` profile [optimized + debuginfo] target(s) in 2m 12s
+     Running unittests src/lib.rs (target/release/deps/gorca_core-c9d8b758b2d6b04d)
+
+running 43 tests
+test representation::related_tests::content_warm_query_10k_p99_gate ... ignored, perf gate: run with cargo test -p gorca-core --release --lib content_warm_query_10k_p99_gate -- --ignored
+test representation::related::tests::rank_expands_duplicate_postings_and_excludes_every_query_key_duplicate ... ok
+test representation::related::tests::rank_reports_partial_and_absent_and_never_exposes_keys_or_text ... ok
+test representation::related_tests::content_cross_mask_enrichment_and_lazy_knn_counters_at_runtime ... ok
+test representation::related::tests::rank_fuses_text_structure_proximity_by_weighted_rrf_in_fixed_order ... ok
+test app_actor::tests::x5_latch_notifies_open_documents_and_revokes_representation_cache ... ok
+test representation::related_tests::document_x5_meta_redacts_unmarked_nodes_and_blocks_keys_vectors ... ok
+test representation::related_tests::content_query_deadline_and_runtime_counters_and_gauges ... ok
+test representation::related_tests::privacy_canaries_get_no_vectors_and_stay_out_of_rankings_and_diagnostics ... ok
+test representation::related_tests::raw_fields_x11_and_structure_tokens_cover_core_adapter ... ok
+test representation::tests::cache_hit_miss_key_invalidation_and_privacy_epoch ... ok
+test representation::related_tests::related_key_includes_availability_and_context ... ok
+test representation::related_tests::related_runtime_cache_cold_build_query_revocation_and_counters ... ok
+test representation::related_tests::content_build_is_deterministic_partial_and_respects_cancel_and_deadlines ... ok
+test representation::related_tests::document_related_index_ranks_text_struct_and_proximity_and_excludes_duplicate_key ... ok
+test representation::related_tests::content_index_builds_layout_code_and_ranks_degraded_textless_query ... ok
+test representation::tests::drop_app_drops_only_that_apps_surfaces_and_counters_extra_is_content_free ... ok
+test representation::tests::failed_build_is_cached_and_retried_on_next_request ... ok
+test representation::related_tests::semantic_alt_core_content_similar_structural_secret_exclusion_and_determinism ... ok
+test representation::tests::key_mismatch_and_cancel_fail_closed ... ok
+test representation::tests::experimental_flags_respect_dependencies_and_safe_mode ... ok
+test representation::tests::cache_budget_evicts_lru_and_counts_evictions ... ok
+test representation::related_tests::related_store_cap_marks_index_partial_and_never_exceeds_budget ... ok
+test representation::tests::lookup_or_request_requires_completion_and_stale_replies_are_dropped ... ok
+test representation::tests::fixture_build_is_deterministic_and_status_counts_are_private ... ok
+test representation::tests::off_runtime_has_no_worker_channel_or_cache_and_commands_see_disabled ... ok
+test representation::related_tests::related_source_can_validate_and_jump_and_skip_sec_retargets ... ok
+test representation::tests::related_cache_building_reservations_are_capped_and_keep_warm_ready ... ok
+test representation::tests::reader_side_deadlines_expire_stuck_field_buildings_and_allow_retry ... ok
+test representation::tests::reader_side_deadlines_expire_stuck_related_build_and_query_requests ... ok
+test representation::tests::request_queue_is_bounded_under_a_storm ... ok
+test representation::tests::semantic_alt_cache_eviction_expiry_and_gauge_cover_all_states ... ok
+test representation::tests::worker_stops_on_cancellation_even_when_idle ... ok
+test representation::vectors::tests::raw_fields_debug_reports_presence_not_text ... ok
+test representation::tests::deadline_exceeded_returns_timeout_without_blocking ... ok
+test representation::tests::outer_worker_supervisor_restarts_after_supervisor_exit ... ok
+test representation::tests::full_background_lane_marks_reply_in_shared_cache_instead_of_wedging ... ok
+test representation::tests::revocation_cancels_active_and_pending_jobs_and_observes_detached_blocking_stop ... ok
+test representation::related_tests::related_build_checks_cancel_revision_and_worker_deadlines ... ok
+test representation::tests::supervisor_abort_and_token_cancel_signal_detached_blocking_job ... ok
+test representation::tests::supervised_worker_recovers_after_panicked_and_stalled_worker_tasks ... ok
+test representation::tests::worker_coalesces_latest_request_per_scope ... ok
+test representation::tests::queued_request_deadline_is_absolute_while_a_stalled_job_runs ... ok
+
+test result: ok. 42 passed; 0 failed; 1 ignored; 0 measured; 1836 filtered out; finished in 0.13s
+

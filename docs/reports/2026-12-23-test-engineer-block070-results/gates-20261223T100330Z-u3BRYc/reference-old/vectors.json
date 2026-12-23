@@ -1,0 +1,1928 @@
+{
+  "configs": [
+    {
+      "a2_best": 1,
+      "availability": [
+        1000,
+        1000,
+        0
+      ],
+      "benefits": [
+        {
+          "a_milli": 909,
+          "a_q32": 3904515724,
+          "active": true,
+          "channel": 0,
+          "exceeds_lambda": true,
+          "margin_milli": 759
+        },
+        {
+          "a_milli": 91,
+          "a_q32": 390451572,
+          "active": true,
+          "channel": 1,
+          "exceeds_lambda": false,
+          "margin_milli": -59
+        },
+        {
+          "a_milli": null,
+          "a_q32": null,
+          "active": false,
+          "channel": 2,
+          "exceeds_lambda": null,
+          "margin_milli": null
+        }
+      ],
+      "best": 1,
+      "context": [
+        1000,
+        1000,
+        1000
+      ],
+      "diag": "computed",
+      "lambda_milli": 150,
+      "name": "diagnostic_example",
+      "presentable": [
+        0
+      ],
+      "raw_best": 1,
+      "reqs": [
+        [
+          1000,
+          100,
+          0
+        ]
+      ],
+      "subsets": [
+        {
+          "channels": 1,
+          "mask": 1,
+          "mean_phi": 59577,
+          "raw_score": 49746750,
+          "score": 49746750,
+          "sum_phi_q16": 59577
+        },
+        {
+          "channels": 1,
+          "mask": 2,
+          "mean_phi": 5958,
+          "raw_score": -3872250,
+          "score": -3872250,
+          "sum_phi_q16": 5958
+        },
+        {
+          "channels": 2,
+          "mask": 3,
+          "mean_phi": 65535,
+          "raw_score": 45874500,
+          "score": 45874500,
+          "sum_phi_q16": 65535
+        }
+      ],
+      "theta": 32768
+    },
+    {
+      "a2_best": 1,
+      "availability": [
+        1000,
+        1000,
+        0
+      ],
+      "benefits": [
+        {
+          "a_milli": 909,
+          "a_q32": 3904515724,
+          "active": true,
+          "channel": 0,
+          "exceeds_lambda": true,
+          "margin_milli": 759
+        },
+        {
+          "a_milli": 91,
+          "a_q32": 390451572,
+          "active": true,
+          "channel": 1,
+          "exceeds_lambda": false,
+          "margin_milli": -59
+        },
+        {
+          "a_milli": null,
+          "a_q32": null,
+          "active": false,
+          "channel": 2,
+          "exceeds_lambda": null,
+          "margin_milli": null
+        }
+      ],
+      "best": 1,
+      "context": [
+        1000,
+        1000,
+        1000
+      ],
+      "diag": "computed",
+      "lambda_milli": 150,
+      "name": "replicated_once",
+      "presentable": [
+        0
+      ],
+      "raw_best": 1,
+      "reqs": [
+        [
+          1000,
+          100,
+          0
+        ]
+      ],
+      "subsets": [
+        {
+          "channels": 1,
+          "mask": 1,
+          "mean_phi": 59577,
+          "raw_score": 49746750,
+          "score": 49746750,
+          "sum_phi_q16": 59577
+        },
+        {
+          "channels": 1,
+          "mask": 2,
+          "mean_phi": 5958,
+          "raw_score": -3872250,
+          "score": -3872250,
+          "sum_phi_q16": 5958
+        },
+        {
+          "channels": 2,
+          "mask": 3,
+          "mean_phi": 65535,
+          "raw_score": 45874500,
+          "score": 45874500,
+          "sum_phi_q16": 65535
+        }
+      ],
+      "theta": 32768
+    },
+    {
+      "a2_best": 1,
+      "availability": [
+        1000,
+        1000,
+        0
+      ],
+      "benefits": [
+        {
+          "a_milli": 909,
+          "a_q32": 3904515724,
+          "active": true,
+          "channel": 0,
+          "exceeds_lambda": true,
+          "margin_milli": 759
+        },
+        {
+          "a_milli": 91,
+          "a_q32": 390451572,
+          "active": true,
+          "channel": 1,
+          "exceeds_lambda": false,
+          "margin_milli": -59
+        },
+        {
+          "a_milli": null,
+          "a_q32": null,
+          "active": false,
+          "channel": 2,
+          "exceeds_lambda": null,
+          "margin_milli": null
+        }
+      ],
+      "best": 1,
+      "context": [
+        1000,
+        1000,
+        1000
+      ],
+      "diag": "computed",
+      "lambda_milli": 150,
+      "name": "replicated_four",
+      "presentable": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "raw_best": 3,
+      "reqs": [
+        [
+          1000,
+          100,
+          0
+        ],
+        [
+          1000,
+          100,
+          0
+        ],
+        [
+          1000,
+          100,
+          0
+        ],
+        [
+          1000,
+          100,
+          0
+        ]
+      ],
+      "subsets": [
+        {
+          "channels": 1,
+          "mask": 1,
+          "mean_phi": 59577,
+          "raw_score": 228477750,
+          "score": 198987000,
+          "sum_phi_q16": 238308
+        },
+        {
+          "channels": 1,
+          "mask": 2,
+          "mean_phi": 5958,
+          "raw_score": 14001750,
+          "score": -15489000,
+          "sum_phi_q16": 23832
+        },
+        {
+          "channels": 2,
+          "mask": 3,
+          "mean_phi": 65535,
+          "raw_score": 242479500,
+          "score": 183498000,
+          "sum_phi_q16": 262140
+        }
+      ],
+      "theta": 32768
+    },
+    {
+      "a2_best": 2,
+      "availability": [
+        1000,
+        1000,
+        0
+      ],
+      "benefits": [
+        {
+          "a_milli": 333,
+          "a_q32": 1431655765,
+          "active": true,
+          "channel": 0,
+          "exceeds_lambda": false,
+          "margin_milli": -167
+        },
+        {
+          "a_milli": 667,
+          "a_q32": 2863311531,
+          "active": true,
+          "channel": 1,
+          "exceeds_lambda": true,
+          "margin_milli": 167
+        },
+        {
+          "a_milli": null,
+          "a_q32": null,
+          "active": false,
+          "channel": 2,
+          "exceeds_lambda": null,
+          "margin_milli": null
+        }
+      ],
+      "best": 2,
+      "context": [
+        1000,
+        1000,
+        1000
+      ],
+      "diag": "computed",
+      "lambda_milli": 500,
+      "name": "exact_one_third_two_thirds",
+      "presentable": [
+        0
+      ],
+      "raw_best": 2,
+      "reqs": [
+        [
+          85,
+          170,
+          0
+        ]
+      ],
+      "subsets": [
+        {
+          "channels": 1,
+          "mask": 1,
+          "mean_phi": 21845,
+          "raw_score": -10922500,
+          "score": -10922500,
+          "sum_phi_q16": 21845
+        },
+        {
+          "channels": 1,
+          "mask": 2,
+          "mean_phi": 43690,
+          "raw_score": 10922500,
+          "score": 10922500,
+          "sum_phi_q16": 43690
+        },
+        {
+          "channels": 2,
+          "mask": 3,
+          "mean_phi": 65535,
+          "raw_score": 0,
+          "score": 0,
+          "sum_phi_q16": 65535
+        }
+      ],
+      "theta": 32768
+    },
+    {
+      "a2_best": 1,
+      "availability": [
+        1000,
+        1000,
+        1000
+      ],
+      "benefits": [
+        {
+          "a_milli": 500,
+          "a_q32": 2147483648,
+          "active": true,
+          "channel": 0,
+          "exceeds_lambda": false,
+          "margin_milli": -500
+        },
+        {
+          "a_milli": 500,
+          "a_q32": 2147483648,
+          "active": true,
+          "channel": 1,
+          "exceeds_lambda": false,
+          "margin_milli": -500
+        },
+        {
+          "a_milli": 0,
+          "a_q32": 0,
+          "active": true,
+          "channel": 2,
+          "exceeds_lambda": false,
+          "margin_milli": -1000
+        }
+      ],
+      "best": 1,
+      "context": [
+        1000,
+        1000,
+        1000
+      ],
+      "diag": "computed",
+      "lambda_milli": 1000,
+      "name": "tie_equal_singletons",
+      "presentable": [
+        0
+      ],
+      "raw_best": 1,
+      "reqs": [
+        [
+          500,
+          500,
+          0
+        ]
+      ],
+      "subsets": [
+        {
+          "channels": 1,
+          "mask": 1,
+          "mean_phi": 32768,
+          "raw_score": -32767000,
+          "score": -32767000,
+          "sum_phi_q16": 32768
+        },
+        {
+          "channels": 1,
+          "mask": 2,
+          "mean_phi": 32768,
+          "raw_score": -32767000,
+          "score": -32767000,
+          "sum_phi_q16": 32768
+        },
+        {
+          "channels": 2,
+          "mask": 3,
+          "mean_phi": 65535,
+          "raw_score": -65535000,
+          "score": -65535000,
+          "sum_phi_q16": 65535
+        },
+        {
+          "channels": 1,
+          "mask": 4,
+          "mean_phi": 0,
+          "raw_score": -65535000,
+          "score": -65535000,
+          "sum_phi_q16": 0
+        },
+        {
+          "channels": 2,
+          "mask": 5,
+          "mean_phi": 32768,
+          "raw_score": -98302000,
+          "score": -98302000,
+          "sum_phi_q16": 32768
+        },
+        {
+          "channels": 2,
+          "mask": 6,
+          "mean_phi": 32768,
+          "raw_score": -98302000,
+          "score": -98302000,
+          "sum_phi_q16": 32768
+        },
+        {
+          "channels": 3,
+          "mask": 7,
+          "mean_phi": 65535,
+          "raw_score": -131070000,
+          "score": -131070000,
+          "sum_phi_q16": 65535
+        }
+      ],
+      "theta": 32768
+    },
+    {
+      "a2_best": 1,
+      "availability": [
+        1000,
+        1000,
+        1000
+      ],
+      "benefits": [
+        {
+          "a_milli": 1000,
+          "a_q32": 4294967296,
+          "active": true,
+          "channel": 0,
+          "exceeds_lambda": true,
+          "margin_milli": 1000
+        },
+        {
+          "a_milli": 0,
+          "a_q32": 0,
+          "active": true,
+          "channel": 1,
+          "exceeds_lambda": false,
+          "margin_milli": 0
+        },
+        {
+          "a_milli": 0,
+          "a_q32": 0,
+          "active": true,
+          "channel": 2,
+          "exceeds_lambda": false,
+          "margin_milli": 0
+        }
+      ],
+      "best": 1,
+      "context": [
+        1000,
+        1000,
+        1000
+      ],
+      "diag": "computed",
+      "lambda_milli": 0,
+      "name": "tie_zero_penalty",
+      "presentable": [
+        0
+      ],
+      "raw_best": 1,
+      "reqs": [
+        [
+          1000,
+          0,
+          0
+        ]
+      ],
+      "subsets": [
+        {
+          "channels": 1,
+          "mask": 1,
+          "mean_phi": 65535,
+          "raw_score": 65535000,
+          "score": 65535000,
+          "sum_phi_q16": 65535
+        },
+        {
+          "channels": 1,
+          "mask": 2,
+          "mean_phi": 0,
+          "raw_score": 0,
+          "score": 0,
+          "sum_phi_q16": 0
+        },
+        {
+          "channels": 2,
+          "mask": 3,
+          "mean_phi": 65535,
+          "raw_score": 65535000,
+          "score": 65535000,
+          "sum_phi_q16": 65535
+        },
+        {
+          "channels": 1,
+          "mask": 4,
+          "mean_phi": 0,
+          "raw_score": 0,
+          "score": 0,
+          "sum_phi_q16": 0
+        },
+        {
+          "channels": 2,
+          "mask": 5,
+          "mean_phi": 65535,
+          "raw_score": 65535000,
+          "score": 65535000,
+          "sum_phi_q16": 65535
+        },
+        {
+          "channels": 2,
+          "mask": 6,
+          "mean_phi": 0,
+          "raw_score": 0,
+          "score": 0,
+          "sum_phi_q16": 0
+        },
+        {
+          "channels": 3,
+          "mask": 7,
+          "mean_phi": 65535,
+          "raw_score": 65535000,
+          "score": 65535000,
+          "sum_phi_q16": 65535
+        }
+      ],
+      "theta": 32768
+    },
+    {
+      "availability": [
+        0,
+        0,
+        0
+      ],
+      "context": [
+        1000,
+        1000,
+        1000
+      ],
+      "diag": "no_channels",
+      "lambda_milli": 150,
+      "name": "no_channels",
+      "reqs": [
+        [
+          1000,
+          100,
+          0
+        ]
+      ],
+      "theta": 32768
+    },
+    {
+      "availability": [
+        1000,
+        0,
+        0
+      ],
+      "context": [
+        1000,
+        1000,
+        1000
+      ],
+      "diag": "no_presentable",
+      "lambda_milli": 150,
+      "name": "no_presentable",
+      "reqs": [
+        [
+          0,
+          0,
+          1000
+        ]
+      ],
+      "theta": 32768
+    }
+  ],
+  "constants": {
+    "milli": 1000,
+    "one16": 65535
+  },
+  "eval": [
+    {
+      "boundaries": [
+        [
+          0,
+          8.4,
+          14.2
+        ],
+        [
+          1,
+          12.1,
+          23.7
+        ],
+        [
+          2,
+          0.84,
+          0.62
+        ],
+        [
+          3,
+          0.79,
+          0.58
+        ],
+        [
+          4,
+          0.71,
+          0.53
+        ]
+      ],
+      "d": 0.0,
+      "metrics": [
+        8.4,
+        12.1,
+        0.84,
+        0.79,
+        0.71
+      ],
+      "name": "all_best",
+      "out_of_range": false,
+      "terms": [
+        {
+          "deviation": 0.0,
+          "metric": 0,
+          "out_of_range": false,
+          "value": 8.4,
+          "weight": 0.2
+        },
+        {
+          "deviation": 0.0,
+          "metric": 1,
+          "out_of_range": false,
+          "value": 12.1,
+          "weight": 0.2
+        },
+        {
+          "deviation": -0.0,
+          "metric": 2,
+          "out_of_range": false,
+          "value": 0.84,
+          "weight": 0.2
+        },
+        {
+          "deviation": -0.0,
+          "metric": 3,
+          "out_of_range": false,
+          "value": 0.79,
+          "weight": 0.2
+        },
+        {
+          "deviation": -0.0,
+          "metric": 4,
+          "out_of_range": false,
+          "value": 0.71,
+          "weight": 0.2
+        }
+      ],
+      "weights": [
+        0.2,
+        0.2,
+        0.2,
+        0.2,
+        0.2
+      ]
+    },
+    {
+      "boundaries": [
+        [
+          0,
+          8.4,
+          14.2
+        ],
+        [
+          1,
+          12.1,
+          23.7
+        ],
+        [
+          2,
+          0.84,
+          0.62
+        ],
+        [
+          3,
+          0.79,
+          0.58
+        ],
+        [
+          4,
+          0.71,
+          0.53
+        ]
+      ],
+      "d": 1.0,
+      "metrics": [
+        14.2,
+        23.7,
+        0.62,
+        0.58,
+        0.53
+      ],
+      "name": "all_boundary",
+      "out_of_range": false,
+      "terms": [
+        {
+          "deviation": 1.0,
+          "metric": 0,
+          "out_of_range": false,
+          "value": 14.2,
+          "weight": 0.2
+        },
+        {
+          "deviation": 1.0,
+          "metric": 1,
+          "out_of_range": false,
+          "value": 23.7,
+          "weight": 0.2
+        },
+        {
+          "deviation": 1.0,
+          "metric": 2,
+          "out_of_range": false,
+          "value": 0.62,
+          "weight": 0.2
+        },
+        {
+          "deviation": 1.0,
+          "metric": 3,
+          "out_of_range": false,
+          "value": 0.58,
+          "weight": 0.2
+        },
+        {
+          "deviation": 1.0,
+          "metric": 4,
+          "out_of_range": false,
+          "value": 0.53,
+          "weight": 0.2
+        }
+      ],
+      "weights": [
+        0.2,
+        0.2,
+        0.2,
+        0.2,
+        0.2
+      ]
+    },
+    {
+      "boundaries": [
+        [
+          0,
+          8.4,
+          14.2
+        ],
+        [
+          1,
+          12.1,
+          23.7
+        ],
+        [
+          2,
+          0.84,
+          0.62
+        ],
+        [
+          3,
+          0.79,
+          0.58
+        ],
+        [
+          4,
+          0.71,
+          0.53
+        ]
+      ],
+      "d": 0.4472135954999579,
+      "metrics": [
+        14.2,
+        12.1,
+        0.84,
+        0.79,
+        0.71
+      ],
+      "name": "one_boundary",
+      "out_of_range": false,
+      "terms": [
+        {
+          "deviation": 1.0,
+          "metric": 0,
+          "out_of_range": false,
+          "value": 14.2,
+          "weight": 0.2
+        },
+        {
+          "deviation": 0.0,
+          "metric": 1,
+          "out_of_range": false,
+          "value": 12.1,
+          "weight": 0.2
+        },
+        {
+          "deviation": -0.0,
+          "metric": 2,
+          "out_of_range": false,
+          "value": 0.84,
+          "weight": 0.2
+        },
+        {
+          "deviation": -0.0,
+          "metric": 3,
+          "out_of_range": false,
+          "value": 0.79,
+          "weight": 0.2
+        },
+        {
+          "deviation": -0.0,
+          "metric": 4,
+          "out_of_range": false,
+          "value": 0.71,
+          "weight": 0.2
+        }
+      ],
+      "weights": [
+        0.2,
+        0.2,
+        0.2,
+        0.2,
+        0.2
+      ]
+    },
+    {
+      "boundaries": [
+        [
+          0,
+          8.4,
+          14.2
+        ],
+        [
+          1,
+          12.1,
+          23.7
+        ],
+        [
+          2,
+          0.84,
+          0.62
+        ],
+        [
+          3,
+          0.79,
+          0.58
+        ],
+        [
+          4,
+          0.71,
+          0.53
+        ]
+      ],
+      "d": 1.6654851142757057,
+      "metrics": [
+        30.0,
+        12.1,
+        0.84,
+        0.79,
+        0.71
+      ],
+      "name": "worse_than_boundary",
+      "out_of_range": true,
+      "terms": [
+        {
+          "deviation": 3.7241379310344835,
+          "metric": 0,
+          "out_of_range": true,
+          "value": 30.0,
+          "weight": 0.2
+        },
+        {
+          "deviation": 0.0,
+          "metric": 1,
+          "out_of_range": false,
+          "value": 12.1,
+          "weight": 0.2
+        },
+        {
+          "deviation": -0.0,
+          "metric": 2,
+          "out_of_range": false,
+          "value": 0.84,
+          "weight": 0.2
+        },
+        {
+          "deviation": -0.0,
+          "metric": 3,
+          "out_of_range": false,
+          "value": 0.79,
+          "weight": 0.2
+        },
+        {
+          "deviation": -0.0,
+          "metric": 4,
+          "out_of_range": false,
+          "value": 0.71,
+          "weight": 0.2
+        }
+      ],
+      "weights": [
+        0.2,
+        0.2,
+        0.2,
+        0.2,
+        0.2
+      ]
+    },
+    {
+      "boundaries": [
+        [
+          0,
+          8.4,
+          14.2
+        ],
+        [
+          1,
+          12.1,
+          23.7
+        ],
+        [
+          2,
+          0.84,
+          0.62
+        ],
+        [
+          3,
+          0.79,
+          0.58
+        ],
+        [
+          4,
+          0.71,
+          0.53
+        ]
+      ],
+      "d": 0.26215969391376853,
+      "metrics": [
+        5.0,
+        12.1,
+        0.84,
+        0.79,
+        0.71
+      ],
+      "name": "better_than_best",
+      "out_of_range": true,
+      "terms": [
+        {
+          "deviation": -0.5862068965517243,
+          "metric": 0,
+          "out_of_range": true,
+          "value": 5.0,
+          "weight": 0.2
+        },
+        {
+          "deviation": 0.0,
+          "metric": 1,
+          "out_of_range": false,
+          "value": 12.1,
+          "weight": 0.2
+        },
+        {
+          "deviation": -0.0,
+          "metric": 2,
+          "out_of_range": false,
+          "value": 0.84,
+          "weight": 0.2
+        },
+        {
+          "deviation": -0.0,
+          "metric": 3,
+          "out_of_range": false,
+          "value": 0.79,
+          "weight": 0.2
+        },
+        {
+          "deviation": -0.0,
+          "metric": 4,
+          "out_of_range": false,
+          "value": 0.71,
+          "weight": 0.2
+        }
+      ],
+      "weights": [
+        0.2,
+        0.2,
+        0.2,
+        0.2,
+        0.2
+      ]
+    }
+  ],
+  "phi": [
+    {
+      "exact": "1",
+      "k": [
+        1000,
+        1000,
+        1000
+      ],
+      "mask": 7,
+      "name": "worked_control_all",
+      "q16": 65535,
+      "r": [
+        300,
+        700,
+        1000
+      ],
+      "u": [
+        1000,
+        1000,
+        1000
+      ]
+    },
+    {
+      "exact": "3/4",
+      "k": [
+        1000,
+        1000,
+        1000
+      ],
+      "mask": 7,
+      "name": "worked_partial_vision_all",
+      "q16": 49151,
+      "r": [
+        300,
+        700,
+        1000
+      ],
+      "u": [
+        1000,
+        1000,
+        500
+      ]
+    },
+    {
+      "exact": "1/2",
+      "k": [
+        1000,
+        1000,
+        1000
+      ],
+      "mask": 7,
+      "name": "worked_blind_all",
+      "q16": 32768,
+      "r": [
+        300,
+        700,
+        1000
+      ],
+      "u": [
+        1000,
+        1000,
+        0
+      ]
+    },
+    {
+      "exact": "3/20",
+      "k": [
+        1000,
+        1000,
+        1000
+      ],
+      "mask": 1,
+      "name": "fixed_speech",
+      "q16": 9830,
+      "r": [
+        300,
+        700,
+        1000
+      ],
+      "u": [
+        1000,
+        1000,
+        0
+      ]
+    },
+    {
+      "exact": "7/20",
+      "k": [
+        1000,
+        1000,
+        1000
+      ],
+      "mask": 2,
+      "name": "fixed_braille",
+      "q16": 22937,
+      "r": [
+        300,
+        700,
+        1000
+      ],
+      "u": [
+        1000,
+        1000,
+        0
+      ]
+    },
+    {
+      "exact": "1/2",
+      "k": [
+        1000,
+        1000,
+        1000
+      ],
+      "mask": 3,
+      "name": "fixed_speech_braille",
+      "q16": 32768,
+      "r": [
+        300,
+        700,
+        1000
+      ],
+      "u": [
+        1000,
+        1000,
+        0
+      ]
+    },
+    {
+      "exact": "8/17",
+      "k": [
+        1000,
+        1000,
+        1000
+      ],
+      "mask": 7,
+      "name": "formula_vertex",
+      "q16": 30840,
+      "r": [
+        500,
+        300,
+        900
+      ],
+      "u": [
+        1000,
+        1000,
+        0
+      ]
+    },
+    {
+      "exact": null,
+      "k": [
+        1000,
+        1000,
+        1000
+      ],
+      "mask": 1,
+      "name": "constant_0_5",
+      "q16": 32768,
+      "r": [
+        1,
+        1,
+        0
+      ],
+      "u": [
+        1000,
+        1000,
+        1000
+      ]
+    },
+    {
+      "exact": null,
+      "k": [
+        1000,
+        1000,
+        1000
+      ],
+      "mask": 1,
+      "name": "constant_0_75",
+      "q16": 49151,
+      "r": [
+        3,
+        1,
+        0
+      ],
+      "u": [
+        1000,
+        1000,
+        1000
+      ]
+    },
+    {
+      "exact": null,
+      "k": [
+        1000,
+        1000,
+        1000
+      ],
+      "mask": 1,
+      "name": "constant_0_9",
+      "q16": 58982,
+      "r": [
+        9,
+        1,
+        0
+      ],
+      "u": [
+        1000,
+        1000,
+        1000
+      ]
+    },
+    {
+      "exact": "1/2",
+      "k": [
+        0,
+        1000,
+        1000
+      ],
+      "mask": 4,
+      "name": "fixed_nonmonotone_layout",
+      "q16": 32768,
+      "r": [
+        1000,
+        0,
+        1000
+      ],
+      "u": [
+        1000,
+        1000,
+        1000
+      ]
+    },
+    {
+      "exact": "1/2",
+      "k": [
+        0,
+        1000,
+        1000
+      ],
+      "mask": 5,
+      "name": "fixed_nonmonotone_layout_speech",
+      "q16": 32768,
+      "r": [
+        1000,
+        0,
+        1000
+      ],
+      "u": [
+        1000,
+        1000,
+        1000
+      ]
+    }
+  ],
+  "printed_eq4": [
+    {
+      "k": [
+        1000,
+        1000,
+        1000
+      ],
+      "mask": 1,
+      "name": "printed_blind_speech",
+      "q16": 65535,
+      "r": [
+        300,
+        700,
+        1000
+      ],
+      "u": [
+        1000,
+        1000,
+        0
+      ]
+    },
+    {
+      "k": [
+        1000,
+        1000,
+        1000
+      ],
+      "mask": 2,
+      "name": "printed_blind_braille",
+      "q16": 65535,
+      "r": [
+        300,
+        700,
+        1000
+      ],
+      "u": [
+        1000,
+        1000,
+        0
+      ]
+    },
+    {
+      "k": [
+        1000,
+        1000,
+        1000
+      ],
+      "mask": 3,
+      "name": "printed_blind_speech_braille",
+      "q16": 65535,
+      "r": [
+        300,
+        700,
+        1000
+      ],
+      "u": [
+        1000,
+        1000,
+        0
+      ]
+    },
+    {
+      "k": [
+        1000,
+        1000,
+        1000
+      ],
+      "mask": 7,
+      "name": "printed_blind_all",
+      "q16": 32768,
+      "r": [
+        300,
+        700,
+        1000
+      ],
+      "u": [
+        1000,
+        1000,
+        0
+      ]
+    },
+    {
+      "k": [
+        0,
+        1000,
+        1000
+      ],
+      "mask": 4,
+      "name": "printed_nonmonotone_layout",
+      "q16": 65535,
+      "r": [
+        1000,
+        0,
+        1000
+      ],
+      "u": [
+        1000,
+        1000,
+        1000
+      ]
+    },
+    {
+      "k": [
+        0,
+        1000,
+        1000
+      ],
+      "mask": 5,
+      "name": "printed_nonmonotone_layout_speech",
+      "q16": 32768,
+      "r": [
+        1000,
+        0,
+        1000
+      ],
+      "u": [
+        1000,
+        1000,
+        1000
+      ]
+    }
+  ],
+  "psi": [
+    {
+      "ci": 30840,
+      "cj": 32768,
+      "name": "formula_edge_w09",
+      "q16": 27756,
+      "weight": 900
+    },
+    {
+      "ci": 30840,
+      "cj": 30840,
+      "name": "formula_edge_w09_min_same",
+      "q16": 27756,
+      "weight": 900
+    },
+    {
+      "ci": 65535,
+      "cj": 65535,
+      "name": "zero_weight",
+      "q16": 0,
+      "weight": 0
+    },
+    {
+      "ci": 0,
+      "cj": 65535,
+      "name": "zero_endpoint",
+      "q16": 0,
+      "weight": 900
+    },
+    {
+      "ci": 65535,
+      "cj": 65535,
+      "name": "full",
+      "q16": 65535,
+      "weight": 1000
+    },
+    {
+      "ci": 65535,
+      "cj": 65535,
+      "name": "child_w075_fraction",
+      "q16": 44236,
+      "weight": 675
+    }
+  ],
+  "schema": "gorca.represent.vectors.v1",
+  "tables": [
+    {
+      "class": "text_content",
+      "decision": "scored",
+      "desc_len": 0,
+      "name": "paragraph",
+      "name_len": 5,
+      "redacted": false,
+      "req": [
+        1000,
+        100,
+        0
+      ],
+      "role": 49,
+      "struct_known": true,
+      "text_len": 0
+    },
+    {
+      "class": "text_content",
+      "decision": "scored",
+      "desc_len": 0,
+      "name": "heading",
+      "name_len": 0,
+      "redacted": false,
+      "req": [
+        1000,
+        100,
+        0
+      ],
+      "role": 28,
+      "struct_known": true,
+      "text_len": 10
+    },
+    {
+      "class": "text_content",
+      "decision": "scored",
+      "desc_len": 0,
+      "name": "statictext",
+      "name_len": 3,
+      "redacted": false,
+      "req": [
+        1000,
+        100,
+        0
+      ],
+      "role": 81,
+      "struct_known": true,
+      "text_len": 0
+    },
+    {
+      "class": null,
+      "decision": "excluded",
+      "desc_len": 0,
+      "name": "paragraph_empty",
+      "name_len": 0,
+      "redacted": false,
+      "req": [
+        0,
+        0,
+        0
+      ],
+      "role": 49,
+      "struct_known": true,
+      "text_len": 0
+    },
+    {
+      "class": "code",
+      "decision": "scored",
+      "desc_len": 0,
+      "name": "code",
+      "name_len": 3,
+      "redacted": false,
+      "req": [
+        1000,
+        300,
+        0
+      ],
+      "role": 12,
+      "struct_known": true,
+      "text_len": 0
+    },
+    {
+      "class": null,
+      "decision": "excluded",
+      "desc_len": 0,
+      "name": "code_empty",
+      "name_len": 0,
+      "redacted": false,
+      "req": [
+        0,
+        0,
+        0
+      ],
+      "role": 12,
+      "struct_known": true,
+      "text_len": 0
+    },
+    {
+      "class": "table_structure",
+      "decision": "scored",
+      "desc_len": 0,
+      "name": "table",
+      "name_len": 1,
+      "redacted": false,
+      "req": [
+        700,
+        600,
+        200
+      ],
+      "role": 66,
+      "struct_known": true,
+      "text_len": 0
+    },
+    {
+      "class": "table_structure",
+      "decision": "scored",
+      "desc_len": 0,
+      "name": "gridcell",
+      "name_len": 0,
+      "redacted": false,
+      "req": [
+        700,
+        600,
+        200
+      ],
+      "role": 26,
+      "struct_known": true,
+      "text_len": 2
+    },
+    {
+      "class": "math",
+      "decision": "scored",
+      "desc_len": 0,
+      "name": "math",
+      "name_len": 0,
+      "redacted": false,
+      "req": [
+        500,
+        800,
+        200
+      ],
+      "role": 39,
+      "struct_known": true,
+      "text_len": 4
+    },
+    {
+      "class": "figure_described",
+      "decision": "scored",
+      "desc_len": 10,
+      "name": "figure_desc",
+      "name_len": 0,
+      "redacted": false,
+      "req": [
+        800,
+        200,
+        0
+      ],
+      "role": 23,
+      "struct_known": true,
+      "text_len": 0
+    },
+    {
+      "class": "figure_name_only",
+      "decision": "scored",
+      "desc_len": 0,
+      "name": "figure_name_only",
+      "name_len": 5,
+      "redacted": false,
+      "req": [
+        800,
+        200,
+        200
+      ],
+      "role": 29,
+      "struct_known": true,
+      "text_len": 0
+    },
+    {
+      "class": "figure_undescribed",
+      "decision": "scored",
+      "desc_len": 0,
+      "name": "figure_none",
+      "name_len": 0,
+      "redacted": false,
+      "req": [
+        0,
+        0,
+        1000
+      ],
+      "role": 23,
+      "struct_known": true,
+      "text_len": 0
+    },
+    {
+      "class": "fallback_text",
+      "decision": "scored",
+      "desc_len": 0,
+      "name": "fallback_content",
+      "name_len": 1,
+      "redacted": false,
+      "req": [
+        1000,
+        100,
+        0
+      ],
+      "role": 200,
+      "struct_known": true,
+      "text_len": 0
+    },
+    {
+      "class": null,
+      "decision": "excluded",
+      "desc_len": 0,
+      "name": "fallback_empty",
+      "name_len": 0,
+      "redacted": false,
+      "req": [
+        0,
+        0,
+        0
+      ],
+      "role": 200,
+      "struct_known": true,
+      "text_len": 0
+    },
+    {
+      "class": null,
+      "decision": "excluded",
+      "desc_len": 0,
+      "name": "unknown_role_empty",
+      "name_len": 0,
+      "redacted": false,
+      "req": [
+        0,
+        0,
+        0
+      ],
+      "role": 0,
+      "struct_known": true,
+      "text_len": 0
+    },
+    {
+      "class": "fallback_text",
+      "decision": "scored",
+      "desc_len": 0,
+      "name": "unknown_role_content",
+      "name_len": 1,
+      "redacted": false,
+      "req": [
+        1000,
+        100,
+        0
+      ],
+      "role": 0,
+      "struct_known": true,
+      "text_len": 0
+    },
+    {
+      "class": null,
+      "decision": "excluded",
+      "desc_len": 2,
+      "name": "structural_generic",
+      "name_len": 3,
+      "redacted": false,
+      "req": [
+        0,
+        0,
+        0
+      ],
+      "role": 1,
+      "struct_known": true,
+      "text_len": 1
+    },
+    {
+      "class": null,
+      "decision": "unknown",
+      "desc_len": 0,
+      "name": "unknown_states",
+      "name_len": 5,
+      "redacted": false,
+      "req": [
+        0,
+        0,
+        0
+      ],
+      "role": 49,
+      "struct_known": false,
+      "text_len": 0
+    },
+    {
+      "class": null,
+      "decision": "redacted",
+      "desc_len": 10,
+      "name": "redacted_figure",
+      "name_len": 0,
+      "redacted": true,
+      "req": [
+        0,
+        0,
+        0
+      ],
+      "role": 23,
+      "struct_known": true,
+      "text_len": 0
+    },
+    {
+      "class": null,
+      "decision": "redacted",
+      "desc_len": 10,
+      "name": "redacted_unknown_states",
+      "name_len": 0,
+      "redacted": true,
+      "req": [
+        0,
+        0,
+        0
+      ],
+      "role": 23,
+      "struct_known": false,
+      "text_len": 0
+    }
+  ],
+  "weights": [
+    {
+      "c_struct": 1000,
+      "kind": 0,
+      "name": "child",
+      "prior": 900,
+      "priority": 4,
+      "tier": 1,
+      "weight": 900
+    },
+    {
+      "c_struct": 750,
+      "kind": 0,
+      "name": "child",
+      "prior": 900,
+      "priority": 4,
+      "tier": 1,
+      "weight": 675
+    },
+    {
+      "c_struct": 1000,
+      "kind": 1,
+      "name": "flow_next",
+      "prior": 800,
+      "priority": 5,
+      "tier": 2,
+      "weight": 800
+    },
+    {
+      "c_struct": 750,
+      "kind": 1,
+      "name": "flow_next",
+      "prior": 800,
+      "priority": 5,
+      "tier": 2,
+      "weight": 600
+    },
+    {
+      "c_struct": 1000,
+      "kind": 2,
+      "name": "labelled_by",
+      "prior": 950,
+      "priority": 1,
+      "tier": 0,
+      "weight": 950
+    },
+    {
+      "c_struct": 750,
+      "kind": 2,
+      "name": "labelled_by",
+      "prior": 950,
+      "priority": 1,
+      "tier": 0,
+      "weight": 713
+    },
+    {
+      "c_struct": 1000,
+      "kind": 3,
+      "name": "described_by",
+      "prior": 900,
+      "priority": 0,
+      "tier": 0,
+      "weight": 900
+    },
+    {
+      "c_struct": 750,
+      "kind": 3,
+      "name": "described_by",
+      "prior": 900,
+      "priority": 0,
+      "tier": 0,
+      "weight": 675
+    },
+    {
+      "c_struct": 1000,
+      "kind": 4,
+      "name": "controls",
+      "prior": 850,
+      "priority": 2,
+      "tier": 0,
+      "weight": 850
+    },
+    {
+      "c_struct": 750,
+      "kind": 4,
+      "name": "controls",
+      "prior": 850,
+      "priority": 2,
+      "tier": 0,
+      "weight": 638
+    },
+    {
+      "c_struct": 1000,
+      "kind": 5,
+      "name": "flows_to",
+      "prior": 800,
+      "priority": 3,
+      "tier": 0,
+      "weight": 800
+    },
+    {
+      "c_struct": 750,
+      "kind": 5,
+      "name": "flows_to",
+      "prior": 800,
+      "priority": 3,
+      "tier": 0,
+      "weight": 600
+    },
+    {
+      "c_struct": 1000,
+      "kind": 6,
+      "name": "geom_below",
+      "prior": 500,
+      "priority": 6,
+      "tier": 2,
+      "weight": 500
+    },
+    {
+      "c_struct": 750,
+      "kind": 6,
+      "name": "geom_below",
+      "prior": 500,
+      "priority": 6,
+      "tier": 2,
+      "weight": 375
+    },
+    {
+      "c_struct": 1000,
+      "kind": 7,
+      "name": "geom_right_of",
+      "prior": 500,
+      "priority": 7,
+      "tier": 2,
+      "weight": 500
+    },
+    {
+      "c_struct": 750,
+      "kind": 7,
+      "name": "geom_right_of",
+      "prior": 500,
+      "priority": 7,
+      "tier": 2,
+      "weight": 375
+    }
+  ]
+}

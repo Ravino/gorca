@@ -1,0 +1,9 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.08s
+     Running tests/content_perf.rs (target/release/deps/content_perf-e425042e8ca7928e)
+
+running 1 test
+test cb6_content_runtime_build_and_warm_query ... GATE_CB6_RUNTIME {"cold_content_build":{"10k":{"failures":0,"limit_ms":800.0,"nodes":10000,"p95_ms":404.904822,"pass":true,"repetitions":3,"summary":{"max_ms":404.904822,"mean_ms":402.92914833333333,"min_ms":401.157162,"n":3,"p50_ms":402.725461,"p95_ms":404.904822,"p99_ms":404.904822}},"2k":{"failures":0,"limit_ms":150.0,"nodes":2000,"p95_ms":87.03934100000001,"pass":true,"repetitions":5,"summary":{"max_ms":87.03934100000001,"mean_ms":80.04629220000001,"min_ms":76.824402,"n":5,"p50_ms":78.950978,"p95_ms":87.03934100000001,"p99_ms":87.03934100000001}}},"process_memory_kib":{"rss":47164,"vmhwm":47164},"profile":"release","runtime_graph_edges_expected_zero":0,"warm_content_query":{"10k":{"index_bytes":13481552,"is_content":true,"limit_ms":30.0,"nodes":10000,"p99_ms":30.320784,"partial":false,"pass":false,"query_node":1,"samples":60,"store_bytes":11001288,"summary":{"max_ms":30.320784,"mean_ms":29.10417918333334,"min_ms":28.544748000000002,"n":60,"p50_ms":28.893756,"p95_ms":29.951739,"p99_ms":30.320784},"view_counts":{"code":0,"layout":10001,"structure":10001,"text":10000}},"2k":{"index_bytes":2697552,"is_content":true,"limit_ms":30.0,"nodes":2000,"p99_ms":6.470231,"partial":false,"pass":true,"query_node":1,"samples":100,"store_bytes":2201288,"summary":{"max_ms":6.614934,"mean_ms":5.709242649999998,"min_ms":5.518744,"n":100,"p50_ms":5.673363,"p95_ms":5.945221,"p99_ms":6.470231},"view_counts":{"code":0,"layout":2001,"structure":2001,"text":2000}}}}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 4.11s
+

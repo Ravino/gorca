@@ -1,0 +1,16 @@
+   Compiling gorca-content v0.6.0 (<repo>/crates/gorca-content)
+   Compiling ext-vte v0.6.0 (<repo>/extensions/ext-vte)
+   Compiling gorca-core v0.6.0 (<repo>/crates/gorca-core)
+   Compiling gorca-ext-host v0.6.0 (<repo>/crates/gorca-ext-host)
+   Compiling gorca-daemon v0.6.0 (<repo>/crates/gorca-daemon)
+    Finished `release` profile [optimized + debuginfo] target(s) in 2m 15s
+     Running unittests src/lib.rs (target/release/deps/gorca_daemon-838715c8b5daff2d)
+
+running 4 tests
+test content_export::tests::content_export_args_parse ... ok
+test content_export::tests::content_export_is_deterministic_text_free_and_marks_views ... ok
+test content_export::tests::content_export_out_is_mode_600_and_errors_are_explicit ... ok
+test content_export::tests::content_export_include_eval_is_optional_text_free_and_deterministic ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 222 filtered out; finished in 0.00s
+

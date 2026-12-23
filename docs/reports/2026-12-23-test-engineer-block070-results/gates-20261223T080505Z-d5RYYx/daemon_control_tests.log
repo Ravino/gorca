@@ -1,0 +1,33 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.10s
+     Running unittests src/lib.rs (target/release/deps/gorca_daemon-7437f9f27ab8e3ab)
+
+running 26 tests
+test control::limits::tests::a_bucket_exhausts_then_refills ... ok
+test control::auth::tests::cache_is_bounded_and_invalidates_by_name ... ok
+test control::auth::tests::fdinfo_pid_of_a_pidfd_is_this_process ... ok
+test control::limits::tests::caller_map_is_bounded ... ok
+test control::limits::tests::classes_have_separate_buckets_and_the_all_bucket_always_counts ... ok
+test control::limits::tests::the_lookup_bucket_is_global ... ok
+test control::tests::changed_kinds_render_in_canonical_order ... ok
+test control::tests::control_is_off_in_shadow_mode_and_without_a_session_address ... ok
+test control::tests::ctx_and_caps_helpers_enforce_wire_limits ... ok
+test control::tests::notifier_unions_and_clears ... ok
+test control::tests::value_wire_round_trips_and_rejects_wrong_variants ... ok
+test control::tests::trigger_wire_encoding_round_trips_every_kind_and_rejects_bad_shapes ... ok
+test control::viewer::tests::speak_lines_are_json_and_short ... ok
+test control::wire::tests::pipe_bytes_are_read_up_to_the_limit ... ok
+test control::viewer::tests::long_text_is_truncated_on_a_scalar_boundary ... ok
+test control::viewer::tests::gate_drops_private_ids_and_fans_out_speak_stop_cue ... ok
+test control::viewer::tests::stop_and_cue_lines_carry_no_text ... ok
+test control::tests::effective_layer_reads_and_dirty_flags ... ok
+test control::tests::dictionaries_preview_applies_the_layers_of_the_requested_app ... ok
+test control::tests::cue_ids_are_unique_and_named_in_the_catalog ... ok
+test control::tests::profiles_commands_cues_voices_extensions_and_content_lists ... ok
+test control::tests::schema_lists_core_and_ext_keys_with_bounds_options_and_localized_labels ... ok
+test control::wire::tests::a_never_ready_pipe_times_out_and_closes_its_fd ... ok
+test control::viewer::tests::at_most_four_viewers_and_slow_overflow_closes_only_that_viewer ... ok
+test control::tests::refused_bind_returns_a_localized_diag_and_never_touches_gorca_toml ... ok
+test control::viewer::tests::idle_between_utterances_keeps_the_viewer_stream_open ... ok
+
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 200 filtered out; finished in 0.35s
+

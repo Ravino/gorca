@@ -485,81 +485,164 @@ diagnostics counters and the `explain` label for this source are described in th
 
 ## Experimental representation preview
 
-Schema 10 (ADR-0036) adds `[experimental]`: `representation` (default `false`, the master
-switch), `related` (`false`), `summaries` (`false`) and `map_surface` (`false`). This is the
-0.6.0 research preview of math and immersive representation; the user guide is
-[`docs/user-guide/representation.md`](user-guide/representation.md) and the acceptance checklist
-is [`docs/plan/checklists/representation.md`](plan/checklists/representation.md).
+Schema 10 (ADR-0036) added `[experimental]` for the 0.6.0 research preview of math and immersive
+representation: `representation` (default `false`, the master switch), `related` (`false`),
+`summaries` (`false`) and `map_surface` (`false`). Schema 11 (ADR-0037) adds two keys for the
+Block 0.7.0 model-free content backend: `semantic_graph` and `semantic_alternative`. All six keys
+stay off by default. The user guides are
+[`docs/user-guide/representation.md`](user-guide/representation.md) and
+[`docs/user-guide/content-backend.md`](user-guide/content-backend.md); the acceptance checklists
+are [`docs/plan/checklists/representation.md`](plan/checklists/representation.md) and
+[`docs/plan/checklists/content-backend.md`](plan/checklists/content-backend.md).
 
 | Key | Default | Effect | Notes |
 |---|---|---|---|
 | `experimental.representation` | `false` | Master switch for the presentation field, coverage summary, coverage chooser and nearest covered alternative (R1/R2) | Off by default; requires restart; safe mode forces it off. |
 | `experimental.related` | `false` | Enables the RAM-only content-keyed related index and the Related chooser (R3/R4a) | Effective only when `experimental.representation` is also true; requires restart. |
-| `experimental.summaries` | `false` | Reserved extractive gist output (R4b) | Effective only with `representation` and `related`; reserved, no effect in 0.6.0; requires restart. |
-| `experimental.map_surface` | `false` | Reserved future map surface | Accepted with no effect in 0.6.0. |
+| `experimental.summaries` | `false` | Reserved extractive gist output (R4b) | Effective only with `representation` and `related`; reserved, no effect in 0.6.0/0.7.0; requires restart. |
+| `experimental.map_surface` | `false` | Reserved future map surface | Accepted with no effect in 0.6.0/0.7.0. |
+| `experimental.semantic_graph` | `false` | Enables the Block 0.7.0 content backend: Layout/Code views, masked fusion, calibrated `similarity.v2` thresholds, lazy content kNN/enrichment and Related v2 (also needs `related`) | Effective only when `experimental.representation` is also true (`semantic_graph_eff = representation && semantic_graph`; `related_v2_eff = representation && related && semantic_graph`); requires restart. |
+| `experimental.semantic_alternative` | `false` | Enables the separately scored `Uncovered` semantic alternative in `browse.coverage_alternative` | Effective only when `experimental.representation` and `experimental.semantic_graph` are also true (`semantic_alt_eff = representation && semantic_graph && semantic_alternative`); requires restart. |
 
-All four keys are `Base` privacy keys with `Apply::Restart`: they are read once at startup, a
+All six keys are `Base` privacy keys with `Apply::Restart`: they are read once at startup, a
 hot reload does not change the running preview runtime, and changing them needs a gorca restart.
-`gorca config check` emits a diagnostic (not an error) when `related = true` without
-`representation`, or `summaries = true` without `related`; startup never fails on these settings.
-Safe mode forces every effective value off while the configuration file stays unchanged and
-editable, and logs one info line; no preview worker or cache starts. A schema 9 file migrates to
-schema 10 as a stamp-only edit that preserves comments, unknown keys and values.
+`gorca config check` emits a diagnostic (not an error) when a dependent key is set without its
+parent: `related` without `representation`, `summaries` without `related`, `semantic_graph`
+without `representation`, and `semantic_alternative` without `semantic_graph` (or
+`representation`). Startup never fails on these settings; the dependent feature is simply
+ineffective. Safe mode forces every effective value of all six keys off while the configuration
+file stays unchanged and editable, and logs one info line; no preview worker or cache starts.
+Each schema bump is a stamp-only migration that preserves comments, unknown keys and values:
+schema 9 files migrate to schema 10, and schema 10 files migrate to schema 11 (`schema = 11`,
+stamp-only, both new keys default `false`).
 
 With `representation = true` the commands `info.coverage`, `browse.coverage_list` and
 `browse.coverage_alternative` unlock; a second press of `info.coverage` adds role-class counts and
 the nearest covered alternative for the current node when it is `Partial` (ADR-0036 r1.1:
-`Uncovered` nodes answer "no covered alternative"). With `related = true` as well,
-`browse.related` opens the "Related here" chooser over the RAM-only related index; `browse.gist`
-is planned (`Planned(Later)`) and reports "not available yet". No default key bindings are shipped
-for these commands; bind them in `[keymap.*]` or with `gorca ctl commands bind` if wanted. With
-the switch off the commands answer "preview disabled" and no worker, cache, channel or key grab
-exists. Preview commands are explicit command outputs through the existing presentation pipeline
-(no new `report.*` key, no automatic announcement), and the preview never turns speech or braille
-on, off or reformats them.
+without the semantic-alternative flag `Uncovered` nodes still answer "no covered alternative").
+With `related = true` as well, `browse.related` opens the "Related here" chooser over the RAM-only
+related index; `browse.gist` is planned (`Planned(Later)`) and reports "not available yet". With
+`semantic_graph = true` the backend adds a second `info.coverage` line with warm content-view
+counts ("content views: N text, N structure, N layout, N code") and upgrades `browse.related` to
+Related v2; with `semantic_alternative = true` as well, `browse.coverage_alternative` answers an
+`Uncovered` node with a separately scored content or nearby covered target. No default key
+bindings are shipped for these commands; bind them in `[keymap.*]` or with `gorca ctl commands
+bind`, in a context the command allows. With the switch off the commands answer "preview
+disabled" and no worker, cache, channel or key grab exists. Preview commands are explicit command
+outputs through the existing presentation pipeline (no new `report.*` key, no automatic
+announcement), and the preview never turns speech or braille on, off or reformats them.
+
+**Content backend (schema 11, ADR-0037).** The 0.7.0 content backend is model-free, deterministic
+and separate from the presentation field: its view masks, fusion weights and content similarity
+never feed `phi`, `psi`, status, `M*`, `gorca.field.v1` or facts. Five views in fixed order
+`Text, Struct, Layout, Code, Ocr` (5-bit mask; `Ocr` reserved with no vector in 0.7.0) use
+deterministic hashed n-gram encoders keyed by the same session key: `HashNgramV1` text (D=256)
+and structure (D=64), unchanged from 0.6.0, plus new `HashLayout` (D=64, text-free tokens from
+role/flags/depth/children/coarse shape and size buckets) and `HashCode` (D=64, eligible
+`Code`/`Math` text with a symbol-preserving tokenizer). Masked fusion (`fusion.v1`) uses uniform
+per-mille priors over present views and square-root block scaling into a 512-d space (448 active
+dimensions); an empty mask yields no vector instead of a zero-vector. The content similarity
+table `similarity.v2` is calibrated per space: text `tau_q16 = 19661` (cosine 0.30),
+struct/layout/code/fusion `tau_q16 = 58982` (cosine 0.90), `kmax = 16`, directed top-k with
+self-exclusion and duplicate-key exclusion. In the fusion space the base threshold is scaled by
+the mask ceiling (`effective_tau_q16 = round_half_up(tau_base * mcap(A,B))`, where `mcap` is the
+maximum fused cosine two masks can reach), so cross-mask pairs stay reachable; an uncalibrated
+space fails closed (no edges, no inferred views) and never guesses a threshold. One-step
+enrichment (`enrich.v1`, `beta_milli = [250,250,250,250,0]`) infers only missing target views
+from top-k fused neighbours and records `inferred_mask` as provenance. Related v2 (`related.v2`)
+fuses a fused multi-view list, per-view lists and 0.6 UI-graph proximity (≤2 hops over `psi > 0`)
+with weighted RRF (fused 1.0, text 0.5, struct 0.3, layout 0.3, code 0.3, graph 0.25; K = 60);
+queries may have any non-empty view subset. The `Uncovered` semantic alternative (`semantic_alt.v1`)
+is a direct one-content-hop `ContentSimilar` scan using the same mask-scaled fused threshold, with
+a `StructuralRelated` fallback of ≤2 undirected UI hops that ignores `psi` and never claims a typed
+relation. Deadlines are unchanged or added as: field build 250 ms, content/related build 800 ms,
+interactive content query 50 ms (target ≤30 ms p99), semantic alternative 250 ms (target ≤50 ms
+p99 warm). Runtime uses lazy per-query kNN with no scope-wide fused index and no full content
+graph (the all-pairs graph is fixture/offline only). The content overlay is capped at 16 MiB on
+top of the 32 MiB field cache and the 96 MiB logical feature store. This is still the lexical
+hashed-vector layer: non-text thresholds were calibrated on synthetic fixtures, and the learned
+encoder/weight-pack sidecar is deferred to 0.8.0. See the
+[content backend guide](user-guide/content-backend.md) for the full behaviour, wording and
+limitations.
 
 **Data and privacy.** The field is derived from the text-free graph snapshot; redacted and
 structural nodes never enter chooser lists (in the JSONL export a redacted node keeps only role
 and structure with zero requirement/coverage and `status: "redacted"`), secrets and sensitive
-content are masked fail-closed, and privacy changes clear the field and related caches. The related index keeps vectors only in RAM: a random 32-byte session
-key per process (zeroised on drop), eligibility checked before any key is derived (password
-roles, editable content, sensitive apps, private windows, terminal content in 0.6.0 and X-11
-secret lines excluded), a 96 MiB logical store cap with LRU eviction, and no files, sockets,
-models, network calls or logs of keys, vectors or text. The 96 MiB cap is store accounting, not
-process RSS: measured RSS/VmHWM at the logical cap is ~124.5 MiB with glibc retaining ~124.5 MiB
-after drop, and the 50 000-node snapshot cap means a live related index holds at most 50 000
-entries (the full cap is verified directly on the store). The production related build deadline
-is 800 ms; cold 2k passes (p95 65.7 ms), while 30k–50k builds take 935–1,556 ms with an extended
-deadline and fail closed ("related unavailable") on oversized scopes. The 100k exact scan is
-load-sensitive (6.07 ms p99 normal, 14.948 ms p99 under heavier load; gate <= 10 ms). The
-ADR-0002 keyed hash contract uses keyed
-HMAC-SHA-256 (`sha2`, already in the lock) as the Q-3 fallback because `blake3` is not in the
-workspace lock/cache; keys are session-only, so the domain string and truncated 128-bit output
-are the contract that matters. The 0.6.0 quality gate on the 60-query ru+en fixture corpus
-passes: hashed MRR@10 0.9477 and P@5 0.6267 against lexical 0.8684 and 0.5533. Russian alone has
-P@5 0.5733 (under the accepted per-language floor 0.55 and below the 0.60 target; English
-0.6800), accepted as a risk for the preview before any default-on decision. See the
-[user guide](user-guide/representation.md) Known limitations for the full list.
+content are masked fail-closed, and privacy changes clear the field, related and content caches.
+The related and content indices keep vectors only in RAM: a random 32-byte session key per
+process (zeroised on drop), eligibility checked before any key is derived (password roles,
+editable content, sensitive apps, private windows, terminal content and X-11 secret lines
+excluded; policy-level exclusions drop all views), a 96 MiB logical store cap with LRU eviction,
+and no files, sockets, models, network calls or logs of keys, vectors or text. Layout vectors are
+text-free (role, selected flags, depth/children buckets and coarse bounds shape/size only; no
+names, descriptions, text lengths, hashes, app class, raw coordinates or pixels); Code vectors
+cover only non-empty, eligible, non-editable `Code`/`Math` code text after the same privacy and
+X-11 filtering (names/descriptions never create a Code vector). The 96 MiB cap is store
+accounting, not process RSS: the 0.6.0 baseline measured RSS/VmHWM ~124.3–124.5 MiB at the
+logical cap with glibc retaining ~124.5 MiB after drop, and four-view content entries add
+per-view payload; the 50 000-node snapshot cap still bounds live scopes (the full store cap is
+verified directly on the store). The production related build deadline is 800 ms; the 0.7.0
+content worker measures cold build p95 86.4 ms at 2k and 403.6 ms at 10k on the synthetic
+fixture, while oversized 30k–50k scopes from the 0.6.0 baseline (935–1,556 ms with an extended
+deadline, fail closed "related unavailable" under production deadlines) remain a scope limit.
+The 0.6.0 100k exact scan was load-sensitive (6.07 ms p99 normal, 14.948 ms p99 under heavier
+load; gate <= 10 ms); the 0.7.0 fused lazy scan measured 1.886 ms at 10k and 13.276 ms p99 at
+100k (limits 3/20 ms), semantic-alt 1.290 ms p99 at 10k (limit 50 ms), cold content build p95
+86.4 ms at 2k / 403.6 ms at 10k and warm content query p99 3.164 ms at 2k / 15.083 ms at
+10k on synthetic fixtures; the 0.6.0 v1 scan measured 0.570/6.227 ms and the field overlay
+0.789/5.661 ms p99 in the same run (see the evidence directory). The ADR-0002 keyed hash contract uses
+keyed HMAC-SHA-256 (`sha2`, already in the lock) as the Q-3 fallback because `blake3` is not in
+the workspace lock/cache; keys are session-only, so the domain string and truncated 128-bit
+output are the contract that matters. The 0.6.0 quality gate on the 60-query ru+en fixture
+corpus passes: hashed MRR@10 0.9477 and P@5 0.6267 against lexical 0.8684 and 0.5533; Related v2
+on the same corpus gives the same pooled 0.9477/0.6267 (en P@5 0.6800, ru P@5 0.5733 under the
+accepted 0.55 floor and below the 0.60 target). The 0.7.0 CB-5 multimodal ablations pass on
+`related_quality_multiview.json`. **CB-7 remains PARTIAL**: store cap/partial, flag-off zero,
+runtime index bytes and direct semantic-alt overlay bytes pass (168 B / 1 entry of the 16 MiB
+budget; synthetic fixture RSS/VmHWM 48,504 KiB), while an allocation profiler for flag-off zero
+allocations and a snapshot-level soak over repeated content rebuilds remain unmeasured (flag-off
+is verified behaviourally); CB-6 key→speech is the 0.6 Reader A/B under background Related v1
+builds (baseline 0.202 ms / loaded 0.229 ms p99, Δp99 0.027 ms; v2 content-worker load is not
+separately measured). Latest complete run is
+`docs/reports/2026-12-23-test-engineer-block070-results/gates-20261223T100330Z-u3BRYc/`; the
+content-backend checklist records the gates and conditions, and the user guides' Known
+limitations list the rest.
 
 **Diagnostics and export.** Counters appear as `repr_*` in `gorca ctl status` and `counters.toml`
 (counts and bytes only: `repr_field_builds`, `repr_field_hits`, `repr_field_misses`,
 `repr_field_failures`, `repr_field_stale_drops`, `repr_field_evictions`, `repr_field_nodes`,
-`repr_field_edges`, `repr_field_bytes`, `repr_field_ms_p99`, `repr_safe_off`, and the related
+`repr_field_edges`, `repr_field_bytes`, `repr_field_ms_p99`, `repr_safe_off`; the related
 counters `repr_related_builds`, `repr_related_queries`, `repr_related_failures`,
 `repr_vector_entries`, `repr_vector_bytes`, `repr_encode_failures`, `repr_keys_blocked`,
-`repr_revocations`). `gorca debug field-export --fixture PATH` writes the deterministic,
-text-free `gorca.field.v1` JSONL offline; it is fixture-only in 0.6.0 (the live-scope request
-seam is not attached, and without `--fixture` it fails closed and names the flag). The pure
-`gorca-represent` crate also exposes structured `explain`/`explain_node` diagnostics for tests
-and tools; scores and channel diagnostics are never spoken. The preview is not default-on: a
-blind-user study is deferred, and the `[experimental]` keys remain opt-in.
+`repr_revocations`; and the schema 11 content counters `repr_views_text_entries`/`_bytes`,
+`repr_views_struct_entries`/`_bytes`, `repr_views_layout_entries`/`_bytes`,
+`repr_views_code_entries`/`_bytes`, `repr_content_builds`, `repr_content_queries`,
+`repr_content_failures`, `repr_enrich_queries`, `repr_enrich_inferred`, `repr_graph_edges`,
+`repr_semantic_alt_queries`, `repr_semantic_alt_hits`, `repr_content_evictions` and
+`repr_content_safe_off`). `repr_graph_edges` counts fixture/offline full-graph builds and is 0 in
+the daemon runtime by design: runtime uses lazy per-query kNN and never builds a scope-wide
+content graph. `gorca debug field-export --fixture PATH` writes the deterministic, text-free
+`gorca.field.v1` JSONL offline; `gorca debug content-export --fixture PATH [--scope ...] [--format
+jsonl] [--out PATH] [--max-nodes N] [--state-dir DIR] [--include-eval]` writes the deterministic,
+text-free `gorca.content.v1` JSONL with header parameters, node view masks and calibrated
+similarity-graph edges (optional `--include-eval` adds a text-free `metrics` object with IR
+metrics on labelled fixtures). Both exports are fixture-only (the live-scope request seams are
+not attached, and without `--fixture` they fail closed and name the flag); `--out` files are
+created with mode 0600, an existing file is forced to 0600, and `content-export` refuses a
+symlink `--out` path. The pure `gorca-represent` and `gorca-content` crates also expose
+structured `explain` diagnostics for tests and tools (fusion weights, thresholds, lazy kNN
+top-k, enrichment provenance, rank traces); scores and channel diagnostics are never spoken.
+The content runtime exposes logical `semantic_alt_cache_bytes`/`semantic_alt_cache_entries`
+gauges for the bounded (16 MiB) semantic-alternative side cache, including Ready, Pending and
+Failed entries. The preview is not default-on: a blind-user study is deferred, and the
+`[experimental]` keys remain opt-in.
 
 ## Default configuration
 
 ```toml
 # gorca settings: every key at its default. Delete what you do not change.
 # Keymap overrides go in [keymap.<context>] tables (see docs/config-reference.md).
-schema = 10
+schema = 11
 
 [keyboard]
 # Key bindings preset. (one of "nvda" or "orca")
@@ -832,4 +915,8 @@ related = false
 summaries = false
 # Reserved future map surface feature. Accepted with no effect in 0.6.0. (true or false)
 map_surface = false
+# Experimental multi-view content pipeline, calibrated similarity and related-content ranking. Effective only with experimental.representation; requires restart. (true or false)
+semantic_graph = false
+# Separately scored semantic alternative for uncovered content (similar or nearby covered content). Effective only with experimental.representation and experimental.semantic_graph; requires restart. (true or false)
+semantic_alternative = false
 ```

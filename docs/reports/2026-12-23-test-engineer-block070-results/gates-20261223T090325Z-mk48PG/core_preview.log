@@ -1,0 +1,50 @@
+   Compiling gorca-core v0.6.0 (<repo>/crates/gorca-core)
+warning: method `test_blocking_cancelled` is never used
+    --> crates/gorca-core/src/representation/mod.rs:1655:19
+     |
+1302 | impl RepresentationRuntime {
+     | -------------------------- method in this implementation
+...
+1655 |     pub(crate) fn test_blocking_cancelled(&self) -> u64 {
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `gorca-core` (lib test) generated 1 warning
+    Finished `release` profile [optimized + debuginfo] target(s) in 2m 14s
+     Running unittests src/lib.rs (target/release/deps/gorca_core-c9d8b758b2d6b04d)
+
+running 30 tests
+test commands::tests::preview::app_gone_drops_that_apps_cached_fields ... ok
+test commands::tests::preview::coverage_chooser_items_use_represent_tags_and_move_effect ... ok
+test commands::tests::preview::coverage_alternative_never_leaks_a_secret_target ... ok
+test commands::tests::preview::learn_mode_shows_preview_disabled_note_and_planned_commands_are_not_available ... ok
+test commands::tests::preview::coverage_chooser_lists_categories_filters_and_jumps_to_covered_node ... ok
+test commands::tests::preview::coverage_alternative_jumps_and_speaks_destination ... ok
+test commands::tests::preview::cold_coverage_warms_worker_and_reply_never_speaks_automatically ... ok
+test commands::tests::preview::cold_coverage_chooser_retries_pending_page_on_worker_reply ... ok
+test commands::tests::preview::cold_related_chooser_retries_build_ranks_and_jumps_to_first_related_block ... ok
+test commands::tests::preview::preview_chooser_timer_turns_stuck_building_into_boundary_and_closes ... ok
+test commands::tests::preview::preview_commands_are_gated_off_by_default ... ok
+test commands::tests::preview::coverage_content_views_are_cold_then_warm_without_late_speech ... ok
+test commands::tests::preview::private_window_drops_all_cached_fields ... ok
+test commands::tests::preview::preview_commands_handle_no_scope_and_no_items ... ok
+test commands::tests::preview::info_coverage_second_press_keeps_partial_and_uncovered_0_6_wording_with_semantic_flags ... ok
+test commands::tests::preview::related_build_failure_reports_unavailable_and_closes_chooser ... ok
+test commands::tests::preview::related_chooser_timer_turns_stuck_building_into_boundary_and_closes ... ok
+test commands::tests::preview::related_chooser_discloses_partial_index_on_cold_and_warm_use ... ok
+test commands::tests::preview::private_window_drops_the_related_index_and_updates_gauges ... ok
+test commands::tests::preview::related_command_is_gated_and_offers_boundaries_without_scope_or_when_related_off ... ok
+test commands::tests::preview::semantic_alternative_fails_closed_when_target_becomes_secret_before_activation ... ok
+test commands::tests::preview::config_load_clears_cache_and_restart_only_preview_flags_keep_runtime ... ok
+test commands::tests::preview::uncovered_semantic_alternative_content_similar_discloses_inferred_views ... ok
+test commands::tests::preview::sensitive_app_produces_an_empty_related_index_and_no_content ... ok
+test commands::tests::preview::uncovered_node_beside_covered_has_no_alternative_boundary ... ok
+test commands::tests::preview::uncovered_semantic_alternative_structural_is_lazy_then_jumps_with_distinct_wording ... ok
+test commands::tests::preview::related_chooser_uses_the_content_index_and_discloses_partial_v2 ... ok
+test commands::tests::preview::warm_coverage_summary_reports_counts_classes_and_alternative ... ok
+test commands::tests::preview::semantic_alternative_disabled_or_partial_keeps_exact_0_6_behavior ... ok
+test commands::tests::preview::warm_related_index_says_no_related_content_for_a_secret_or_unindexed_current_block ... ok
+
+test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 1840 filtered out; finished in 0.00s
+

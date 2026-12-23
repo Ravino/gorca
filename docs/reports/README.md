@@ -176,6 +176,9 @@ tests. The final S-17 run did not commit its key.
 | [2026-12-22-reviewer-block051.md](2026-12-22-reviewer-block051.md) | Reviewer: Block 0.5.1 Telegram Web round-2 fixes (3 must-fix fixed and re-checked; href-less anchor limitation; no blockers) |
 | [2026-12-22-reviewer-block060.md](2026-12-22-reviewer-block060.md) | Reviewer: Block 0.6.0 representation preview (initial must-fix round and re-check: no code must-fix blockers; R-8/related-deadline/R-9/ru-P@5 conditions for acceptance) |
 | [2026-12-22-test-engineer-block060-results/](2026-12-22-test-engineer-block060-results/) | Raw data and logs for the Block 0.6.0 representation gates and N2 private-session runs (three runs retained; gates result PARTIAL with R-8 only) |
+| [2026-12-23-math-researcher-degtyar-070.md](2026-12-23-math-researcher-degtyar-070.md) | Degtyar backend dissertation analysis, synthesis with the Nekrasov presentation model and gorca 0.7/0.8 integration plan (DEGTYAR-070) |
+| [2026-12-23-reviewer-block070.md](2026-12-23-reviewer-block070.md) | Reviewer: Block 0.7.0 content backend (seven must-fix findings; second-pass re-check: all fixed, no residual blocker; CB-7 conditions disclosed) |
+| [2026-12-23-test-engineer-block070-results/](2026-12-23-test-engineer-block070-results/) | Raw data and logs for the Block 0.7.0 content-backend gates and private-session runs (final run `gates-20261223T100330Z-u3BRYc`: CB-1..CB-6, CB-8..CB-10 PASS; CB-7 PARTIAL; earlier failing/loaded runs retained) |
 | [addon-platform-architecture.md](addon-platform-architecture.md) | Add-on platform architecture: gap analysis and design |
 | [addon-platform-math.md](addon-platform-math.md) | Add-on platform math: composition, latency budgets, versioning, store |
 | [addon-platform-security.md](addon-platform-security.md) | Add-on platform: security and stability review |

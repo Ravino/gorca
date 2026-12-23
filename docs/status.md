@@ -1,8 +1,11 @@
 # gorca status and roadmap
 
-As of 2026-12-22, gorca is at **0.6.0** (early alpha): a working screen reader for GNOME on
-Debian 13. The latest public release, `v0.6.0`, is available from
-[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.6.0) as a portable static Linux
+As of 2026-12-23, gorca is at **0.7.0** (early alpha): a working screen reader for GNOME on
+Debian 13. Block 0.7.0 (model-free content backend preview, ADR-0037, Accepted r2) is
+implemented and released in 0.7.0 (0.7a–0.7c, 0.7e, including the must-fix round and reviewer
+re-check); CB-7 remains partial with its conditions disclosed. The latest public release,
+`v0.7.0`, is available from
+[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.7.0) as a portable static Linux
 x86_64 bundle (daemon, host-glibc braille helper sidecar, extensions, first-party plugin
 packages, cue sounds, settings app, Shell helper and installer). There is no apt package yet.
 
@@ -12,12 +15,12 @@ the remaining work is grouped into release blocks. Detailed engineering records 
 
 ## How to try it
 
-- Install and verify: follow [`docs/user-guide/install.md`](user-guide/install.md). The 0.6.0
+- Install and verify: follow [`docs/user-guide/install.md`](user-guide/install.md). The 0.7.0
   distribution is a plain binary at `/usr/local/bin/gorca`; the installer also installs the
   host-glibc braille helper at `/usr/local/libexec/gorca/gorca-braille-helper` and verifies the
   pinned first-party plugin packages under `/usr/lib/gorca/addons`. Download
-  `gorca-0.6.0-linux-x86_64.tar.gz` and its `.sha256` from
-  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.6.0), verify the checksum,
+  `gorca-0.7.0-linux-x86_64.tar.gz` and its `.sha256` from
+  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.7.0), verify the checksum,
   extract it and run `./install.sh --system` (preview with `--dry-run`, check with `--verify`);
   from a source checkout, `make release` then `tools/install-dev.sh --system` does the same. There
   is no apt package yet.
@@ -183,6 +186,37 @@ the remaining work is grouped into release blocks. Detailed engineering records 
   [acceptance checklist](plan/checklists/representation.md). ADR-0036 is Accepted (r1.2) with
   as-built notes and accepted conditions in §12; the blind-user study and default-on are
   deferred.
+- **Content backend preview (released in 0.7.0, off by default):** schema 11 adds
+  `experimental.semantic_graph` and
+  `experimental.semantic_alternative` (Base privacy keys, restart, safe mode off, stamp-only
+  10→11 migration, config-check warnings for missing parents). The pure `gorca-content` crate
+  implements mask-aware multi-view fusion (`fusion.v1`, D=512), per-space calibrated content
+  similarity (`similarity.v2`; R-1 mask-ceiling scaling for the fused space), one-step
+  enrichment (`enrich.v1`, `inferred_mask` provenance), weighted-RRF Related v2 (`related.v2`,
+  degraded queries, no scores spoken), the separately scored `Uncovered` semantic alternative
+  (`semantic_alt.v1`: one-hop `ContentSimilar` or ≤2-hop `StructuralRelated`, distinct wording,
+  never `psi` or a typed relation; the semantic-alt job is queued independently of Related
+  readiness so the structural fallback works on a cold/failed Related cache), offline IR metrics
+  plus loss/label-leak/cross-modal/recovery evaluation, `channels.v1`, full `explain`
+  (weights/thresholds/kNN/enrichment/rank traces) and `gorca.content.v1` export with a real
+  text-free metrics object (`--include-eval`), symlink-safe `--out` and 0600 enforcement.
+  `gorca-features` adds text-free Layout and symbol-preserving Code views (non-empty eligible
+  non-editable `Code`/`Math` code text only; Ocr reserved); text and structure keys/goldens,
+  `phi`/`psi`, field export and GV fixtures are unchanged. `info.coverage` ×2 appends warm
+  content-view counts, `browse.related` upgrades in place, `gorca debug content-export
+  --fixture` is fixture-only, and `gorca ctl commands bind` now validates command name and
+  context. Model-free, lexical hashed vectors, RAM-only (96 MiB logical store with two-scope
+  build reservation + 16 MiB content overlay; `SemanticAltCache` evicts/expires all states and
+  exposes `semantic_alt_cache_bytes`/`semantic_alt_cache_entries` gauges; `repr_graph_edges =
+  0` runtime by design — lazy kNN; worker supervisor abort/revocation cancels in-flight jobs).
+  ADR-0037 is Accepted (r2) with as-built notes in §13; the reviewer re-check cleared all seven
+  must-fix findings. Latest complete gate run (`gates-20261223T100330Z-u3BRYc`) is PARTIAL:
+  CB-1..CB-6 and CB-8..CB-10 pass on fixtures; CB-7 partial (store cap/partial, flag-off zero,
+  runtime index bytes and direct semantic-alt overlay 168 B/1 entry pass; allocation
+  profiler/repeated-rebuild soak unmeasured; RSS/VmHWM 48,504 KiB synthetic), CB-6 key→speech
+  A/B is the 0.6 v1-background test (Δp99 0.027 ms), CB-8 full GTK daemon partial. See the
+  [content backend guide](user-guide/content-backend.md) and
+  [checklist](plan/checklists/content-backend.md).
 
 ### Reliability and installation
 
@@ -264,6 +298,22 @@ the remaining work is grouped into release blocks. Detailed engineering records 
   remain manual/not-externally-measured; `gorca debug field-export` and `browse.gist` are
   fixture-only/planned; there is no blind-user study yet and default-on is not planned for
   0.6.0. See [`docs/user-guide/representation.md`](user-guide/representation.md).
+- Content backend preview (released in 0.7.0, off by default): the same lexical hashed
+  vectors apply to all four views (no semantic model; learned sidecar deferred to 0.8.0);
+  non-text similarity thresholds (struct/layout/code/fusion at 0.90) were calibrated on
+  synthetic fixtures; Related v2 stays one flat list (structural section grouping, Louvain/SOM,
+  2-hop content similarity and ANN deferred); runtime builds no scope-wide content graph or
+  fused index (lazy per-query kNN, `repr_graph_edges = 0` by design) and keeps the 96 MiB
+  logical store plus a 16 MiB content overlay (physical RSS reported separately; 0.6.0 baseline
+  ~124.3–124.5 MiB at the logical cap, four-view content adds payload); the semantic alternative
+  covers `Uncovered` with a separate content/structural score
+  only when `semantic_alternative` is enabled, and is not a typed relation or description.
+  Latest recorded gates: CB-1..CB-6 and CB-8..CB-10 pass on fixtures; CB-7 is partial
+  (store cap/partial, flag-off zero, runtime index bytes and direct semantic-alt overlay 168 B/
+  1 entry pass; allocation profiler for flag-off zero and repeated-rebuild soak unmeasured; RSS/
+  VmHWM 48,504 KiB synthetic), CB-6 key→speech A/B uses background Related v1 builds (Δp99
+  0.027 ms), CB-8 full GTK daemon is partial. See
+  [`docs/user-guide/content-backend.md`](user-guide/content-backend.md).
 - Braille has been validated on a virtual BrlAPI display (`brltty` virtual `vr` driver), the
   liblouis golden corpus and private-session measurements, not yet on physical braille hardware;
   the real-display checklist (`docs/plan/checklists/braille.md`) remains the M20 hardware gate.
@@ -277,7 +327,7 @@ the remaining work is grouped into release blocks. Detailed engineering records 
 - Braille is optional and depends on runtime packages the installer does not install:
   `libbrlapi0.8` (or `brltty`), `liblouis20` and `liblouis-data`. Without the helper or these
   libraries braille reports Unavailable; speech and the rest of gorca are unaffected.
-- Distribution status: `v0.6.0` (and `v0.5.1`/`v0.5.0`/`v0.4.2`/`v0.4.0`/`v0.4.1` and older) is a public source and binary release on
+- Distribution status: `v0.7.0` (and `v0.6.0`/`v0.5.1`/`v0.5.0`/`v0.4.2`/`v0.4.0`/`v0.4.1` and older) is a public source and binary release on
   GitHub Releases; there is no apt repository or other package yet. Settings, file formats and interfaces can still change.
 
 ## Release blocks
@@ -297,7 +347,8 @@ start from what is actually left.
 | **0.3** (released as `v0.3.2`) | Block 2: Plugin SDK and app plugins (preview) | Let outside developers build reliable plugins | Plugin SDK preview (`sdk`, `new`, `build`, `docs/guide/writing-a-plugin.md`); application-scoped third-party plugins with identity evidence, `[[watch]]` role/accessible-id, document/peer/terminal boundaries and MV-9; pinned `gorca.system-scopes` K0 data package; schema 7 `report.addon_*` notices; RS-1 residency planner diagnostics; r1–r3 review fixes (opaque Document/DocumentWeb/Iframe boundaries, fail-closed pre-upsert opacity and parent-absent replies, AccessibleId across all fetch paths/cache dumps with bounded dump enrichment, independent graces, partial LIGHT row-attr preservation and stale row-attribute/`dom_id` invalidation); test reliability and CI fixes. Open: slice 12h terminal credential entry (deferred; pre-terminal T3 window remains), startup residency adoption, helper wire/desktop attestation wiring, one consistent extension and plugin interface with the warm hook, plugin distribution and consent beyond the CLI, and a decision on the default scheduler. |
 | **0.4** (released as `v0.4.2`) | Block 3: Braille (M10) | Read by touch | Braille output over BrlAPI with client-side liblouis translation and a host-glibc helper sidecar; focus, window, change, caret line, review/browse lines, chooser, prompt, where-am-I and notices; cursor/selection indicators, status cells, panning and routing keys; seven `braille.*` commands, `brl+` display-key chords with per-driver layers; schema 8 `[braille]` settings and `report.braille`; secret content fails closed to a hidden marker; virtual-display harness and golden corpus, B1/B2/B3 gates passed, ADR-0009 Accepted (see [Braille](adr/0009-braille.md)); Telegram Web virtual-action fixes. The 0.4.1/0.4.2 patches install braille runtime packages in CI, pin liblouis 3.33.0 for the golden corpus and make missing-library tests emit explicit SKIP lines (0.4.0/0.4.1 tags/assets unchanged). Open: real-display hardware checklist (M20 gate), chooser/prompt routing, B2 routing matrices in real apps and extra §14.5 measurements, residual visual-only R-1, owner answers Q-B1..Q-B10. |
 | **0.5** (released as `v0.5.1`) | Block 4: More sources | A second accessibility source running side by side | AccessKit-tree connector beside AT-SPI (ADR-0014 Accepted, M19, released in 0.5.0): opt-in `[sources] accesskit` over a same-uid local socket with contract v1 (GAK1 JSON frames), verified process-identity dedupe with `sources.prefer` (`"atspi"` default, deterministic preemption), fail-closed privacy (browser applications stay on AT-SPI until private-window detection exists), `explain` label `accesskit`, schema 9 `[sources]`, testkit producer and private-session N2 tests; M19-1..M19-12 gates pass. Telegram Web plugin fixes (non-primary message button, reply/quote action, selection state and toolbar, menus, profile region, transcribe label) with core virtual-action join, Gecko extents and hide-fact fixes. The 0.5.1 patch adds Telegram Web round-2 fixes: selection-mode select action and live count status (pin `da84f633…`), doc-source path bridge for menu/mention locate, non-occluded fail-closed locate sampling, direct-node `actions_hint` defaulting to `off` with the `verbose` preset setting `word`, selectable `ListItem` stay-browse/Selected speech and Enter resolution; href-less anchors/@mentions remain unfixed (no connector DOM-click capability). No upstream AccessKit dependency; live Newton transport (Wayland/D-Bus) remains out of scope; no node-level fusion of two primaries; additional fact sources stay future milestones. Open: Telegram live owner-side verification, residual S-8/S-9 notes, M19-10 conditions recorded. See the [sources guide](user-guide/sources.md). |
-| **0.6** (current, released as `v0.6.0`) | Block 5: Math and immersive representation (preview) | A research preview of richer reading representations | Released as a research preview, off by default (0.6a–0.6d). Schema 10 `[experimental]`: `representation` gives the exact integer presentation field, coverage summary (`info.coverage`), coverage chooser (`browse.coverage_list`) and nearest covered alternative (`browse.coverage_alternative`, Partial-only per ADR-0036 r1.1); `related` adds the RAM-only content-keyed hashed-ngram index and `browse.related` with chooser JumpTo. Fixed-denominator coverage, per-mille/Frac16 math, versioned heuristic `req.v1`/`wt.v1` tables, no default bindings, safe mode off, restart required, no persistence/model/sidecar/network, privacy fail-closed; `gorca debug field-export --fixture` deterministic `gorca.field.v1` JSONL. Gates R-1..R-5, R-6, R-7, R-9, R-10 and config/xtask PASS; R-8 PARTIAL (logical 96 MiB cap PASS; RSS/VmHWM ~124.5 MiB and retention; 50 000-node snapshot cap; full cap verified directly on the store). Related quality on the 60-query ru+en corpus: MRR@10 0.9477 / P@5 0.6267 vs lexical 0.8684 / 0.5533; ru P@5 0.5733 under the accepted 0.55 floor and below 0.60 target. Related builds meet the 800 ms deadline at 2k (p95 65.7 ms) but 30k–50k builds take 935–1,556 ms with an extended deadline and fail closed under production deadlines; R-9 100k scan is load-sensitive (6.07 ms p99 normal, 14.948 ms p99 under heavier load). `browse.gist` and `experimental.map_surface` reserved; ONNX/sidecar/SOM/HNSW and the blind-user study are deferred. Open: live field-export scope, Uncovered structural fallback, R4b gist, blind-user study/default-on. See the [representation guide](user-guide/representation.md) and [checklist](plan/checklists/representation.md); ADR-0036 Accepted (r1.2). |
+| **0.6** (released as `v0.6.0`) | Block 5: Math and immersive representation (preview) | A research preview of richer reading representations | Released as a research preview, off by default (0.6a–0.6d). Schema 10 `[experimental]`: `representation` gives the exact integer presentation field, coverage summary (`info.coverage`), coverage chooser (`browse.coverage_list`) and nearest covered alternative (`browse.coverage_alternative`, Partial-only per ADR-0036 r1.1); `related` adds the RAM-only content-keyed hashed-ngram index and `browse.related` with chooser JumpTo. Fixed-denominator coverage, per-mille/Frac16 math, versioned heuristic `req.v1`/`wt.v1` tables, no default bindings, safe mode off, restart required, no persistence/model/sidecar/network, privacy fail-closed; `gorca debug field-export --fixture` deterministic `gorca.field.v1` JSONL. Gates R-1..R-5, R-6, R-7, R-9, R-10 and config/xtask PASS; R-8 PARTIAL (logical 96 MiB cap PASS; RSS/VmHWM ~124.5 MiB and retention; 50 000-node snapshot cap; full cap verified directly on the store). Related quality on the 60-query ru+en corpus: MRR@10 0.9477 / P@5 0.6267 vs lexical 0.8684 / 0.5533; ru P@5 0.5733 under the accepted 0.55 floor and below 0.60 target. Related builds meet the 800 ms deadline at 2k (p95 65.7 ms) but 30k–50k builds take 935–1,556 ms with an extended deadline and fail closed under production deadlines; R-9 100k scan is load-sensitive (6.07 ms p99 normal, 14.948 ms p99 under heavier load). `browse.gist` and `experimental.map_surface` reserved; ONNX/sidecar/SOM/HNSW and the blind-user study are deferred. Open: live field-export scope, Uncovered structural fallback, R4b gist, blind-user study/default-on. See the [representation guide](user-guide/representation.md) and [checklist](plan/checklists/representation.md); ADR-0036 Accepted (r1.2). |
+| **0.7** (current, released as `v0.7.0`) | Block 0.7.0: Content backend (preview) | Model-free deterministic content similarity on top of the presentation field | Released as a research preview, off by default (0.7a–0.7c, 0.7e). Schema 11 `experimental.semantic_graph` (multi-view Text/Struct/Layout/Code views, mask-aware `fusion.v1`, calibrated `similarity.v2` with mask-ceiling fused threshold, lazy content kNN and one-step enrichment, Related v2 with inference disclosure and degraded queries, warm content-view counts in `info.coverage`) and `experimental.semantic_alternative` (separately scored `Uncovered` alternative: `ContentSimilar` or `StructuralRelated`, distinct wording, never `psi`). Pure `gorca-content` crate, Python reference/goldens, fixture-only `gorca debug content-export`, new `repr_*` content counters, folded `gorca ctl commands bind` command/context validation and guide example fix; off by default, safe mode off, restart, stamp-only 10→11 migration, no new commands/default bindings/modes, no model/network/persistence. ADR-0037 Accepted (r2) after the must-fix round; reviewer re-check cleared all seven must-fix findings. Final gate run `gates-20261223T100330Z-u3BRYc` PARTIAL: CB-1..CB-6 and CB-8..CB-10 pass on fixtures; CB-7 partial (allocation profiler/repeated-rebuild soak unmeasured; direct semantic-alt overlay 168 B/1 entry and RSS/VmHWM 48,504 KiB pass), CB-6 key→speech Δp99 0.027 ms under v1 Related background builds, CB-8 full GTK daemon partial. Calibration `similarity.v2`: text 0.30 (`19661`), struct/layout/code/fusion 0.90 (`58982`), `kmax = 16`; Related v2 60-query corpus MRR@10 0.9477 / P@5 0.6267 (ru P@5 0.5733). Grounded grouping/2-hop content/learned sidecar deferred (0.8.0 conditional). See the [content backend guide](user-guide/content-backend.md) and [checklist](plan/checklists/content-backend.md). |
 | **0.9** | Release candidate | An installable, supported product for a wider closed cohort | Debian packages and apt repository; reproducible and signed builds; GNOME screen-reader switch takeover with reversible Orca handover; Orca settings import; first-run tutorial; command reference and user guide; 72-hour soak; security and licence audit. |
 | **1.0** | General availability | Public release for any Debian 13 / GNOME 48 user | Stabilise 0.9; blind testers other than the developer complete onboarding and one week of use; no open crash, silence or security bug; extension interface frozen and documented; upgrade and uninstall verified. |
 
@@ -310,6 +361,8 @@ Block 3 — braille (ADR-0009 Accepted 2026-12-21, implemented in 0.4.0; real-di
 check listed for M20); Block 4 — AccessKit-tree connector and cross-source dedupe (ADR-0014,
 M19, implemented and released in 0.5.0) and future fact sources
 (later milestones); Block 5 — math and immersive representation research preview (ADR-0036
-Accepted r1.2; 0.6a–0.6d implemented and released in 0.6.0; preview off by default); 0.9 and
+Accepted r1.2; 0.6a–0.6d implemented and released in 0.6.0; preview off by default); Block 0.7.0 —
+model-free content backend preview (ADR-0037 Accepted r2; 0.7a–0.7c and 0.7e implemented and
+released in 0.7.0, CB-7 partial; off by default); 0.9 and
 1.0 — full distribution, release candidate and general availability (packaging and
 release-process design records not written yet).

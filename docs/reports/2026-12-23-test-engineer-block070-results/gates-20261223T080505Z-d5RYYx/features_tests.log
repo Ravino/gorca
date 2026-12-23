@@ -1,0 +1,33 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (target/release/deps/gorca_features-5355937b8dbe8745)
+
+running 20 tests
+test tests::content_key_matches_independent_reference_goldens ... ok
+test tests::feature_store_posting_cap_and_default_budget ... ok
+test tests::feature_store_enforces_cap_lru_postings_and_drops_without_leaking ... ok
+test tests::hash_ngram_goldens_match_independent_reference ... ok
+test tests::hmac_sha256_matches_rfc4231_case_2 ... ok
+test tests::metadata_only_store_accounts_vectors_without_retaining_them ... ok
+test tests::hash_ngram_is_deterministic_key_dependent_and_cosine_sane ... ok
+test tests::privacy_policy_excludes_every_canary_rule_before_any_hash_or_key ... ok
+test tests::session_key_is_random_debug_redacted_and_stable_from_bytes ... ok
+test tests::structure_tokens_are_deterministic_bucketed_and_selected_flags_only ... ok
+test tests::normalise_text_is_nfc_whitespace_collapsed_case_preserved_and_truncated ... ok
+test views_tests::modality_tags_and_encoder_ids_extend_without_changing_existing ... ok
+test views_tests::code_goldens_match_python_byte_exactly ... ok
+test views_tests::multi_view_result_debug_has_no_text_or_vectors ... ok
+test views_tests::policy_exclusions_run_before_any_key_or_hash_for_all_views ... ok
+test views_tests::layout_view_is_text_free_invariant_and_geometry_bucketed ... ok
+test views_tests::encode_views_multi_mask_empty_text_and_role_rules ... ok
+test views_tests::editable_and_empty_text_keep_layout_but_drop_text_canary ... ok
+test views_tests::layout_goldens_match_python_byte_exactly ... ok
+test views_tests::text_struct_goldens_from_python_and_0_6_pipeline_are_byte_identical ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gorca_features
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
