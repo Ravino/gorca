@@ -10,20 +10,26 @@ use std::fmt;
 
 use unicode_normalization::UnicodeNormalization;
 
-/// Modality of one view. `Text` is `text/v1`; `Struct` is `struct/v1`.
+/// Modality of one content view: `Text`, `Struct`, `Layout`, `Code`, `Ocr` (reserved in 0.7).
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
 pub enum Modality {
     Text,
     Struct,
+    Layout,
+    Code,
+    Ocr,
 }
 
 impl Modality {
-    /// Domain modality tag of content keys (ADR-0002 §7.1).
+    /// Domain modality tag of content keys (ADR-0002 §7.1, ADR-0037 §3.2).
     #[must_use]
     pub const fn tag(self) -> &'static [u8] {
         match self {
             Modality::Text => b"text/v1",
             Modality::Struct => b"struct/v1",
+            Modality::Layout => b"layout/v1",
+            Modality::Code => b"code/v1",
+            Modality::Ocr => b"ocr/v1",
         }
     }
 }
@@ -51,6 +57,8 @@ pub enum Exclusion {
     Unknown,
     /// No allowed text content remains after the policy.
     Empty,
+    /// Reserved view (Ocr) never produced in 0.7.
+    Reserved,
 }
 
 /// Result of eligibility: either normalised input ready for the encoder, or an exclusion.
@@ -61,15 +69,24 @@ pub enum Eligibility {
 }
 
 /// Normalised view ready to be hashed and encoded.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Eq, PartialEq)]
 pub struct NormalisedInput {
     pub modality: Modality,
     pub text: String,
 }
 
+impl fmt::Debug for NormalisedInput {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("NormalisedInput")
+            .field("modality", &self.modality)
+            .field("text_len", &self.text.len())
+            .finish()
+    }
+}
+
 /// Neutral candidate view supplied by the core adapter (ADR-0036 §5.2). Raw text is borrowed
 /// for the duration of eligibility/encoding only and never stored.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Default)]
 #[allow(clippy::struct_excessive_bools)] // independent X-1..X-11 policy marks from the core adapter
 pub struct Candidate<'a> {
     // NodeFeatures fields used by the structure view.
@@ -78,10 +95,14 @@ pub struct Candidate<'a> {
     pub depth: u8,
     pub children: u16,
     pub app_class: u32,
+    /// Surface-relative `[x, y, w, h]` for the text-free Layout view.
+    pub bounds: Option<[i16; 4]>,
     // Text fields, already passed through the core secret/X-11 line filter.
     pub name: Option<&'a str>,
     pub desc: Option<&'a str>,
     pub text: Option<&'a str>,
+    /// Eligible Code/Math text for the Code view (only roles 12/39); never stored beyond encode.
+    pub code: Option<&'a str>,
     // Policy marks from the existing X-1..X-11 decisions.
     pub secret: bool,
     pub password_role: bool,
@@ -98,6 +119,34 @@ pub struct Candidate<'a> {
     pub terminal: bool,
     /// Fields could not be fetched or validated (fail closed).
     pub unknown: bool,
+}
+
+impl fmt::Debug for Candidate<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let present = |v: Option<&str>| v.map(str::len);
+        f.debug_struct("Candidate")
+            .field("role", &self.role)
+            .field("flags", &self.flags)
+            .field("depth", &self.depth)
+            .field("children", &self.children)
+            .field("app_class", &self.app_class)
+            .field("bounds", &self.bounds)
+            .field("name_len", &present(self.name))
+            .field("desc_len", &present(self.desc))
+            .field("text_len", &present(self.text))
+            .field("code_len", &present(self.code))
+            .field("secret", &self.secret)
+            .field("password_role", &self.password_role)
+            .field("inside_password", &self.inside_password)
+            .field("sensitive_app", &self.sensitive_app)
+            .field("system_prompt", &self.system_prompt)
+            .field("redacted", &self.redacted)
+            .field("editable", &self.editable)
+            .field("editable_ancestor", &self.editable_ancestor)
+            .field("terminal", &self.terminal)
+            .field("unknown", &self.unknown)
+            .finish()
+    }
 }
 
 /// Pure eligibility policy. Runs before normalisation/hash/key (PR-1).
@@ -242,6 +291,45 @@ impl DefaultPrivacyPolicy {
             text: structure_tokens(c.role, c.flags, c.depth, c.children, c.app_class),
         })
     }
+
+    fn layout_view(c: &Candidate<'_>) -> Eligibility {
+        // Empty text or editable text does not exclude the text-free layout view; policy-level
+        // exclusions are handled before this match.
+        let features = crate::views::LayoutFeatures {
+            role: c.role,
+            flags: c.flags,
+            depth: c.depth,
+            children: c.children,
+            bounds: c.bounds,
+        };
+        Eligibility::Allowed(NormalisedInput {
+            modality: Modality::Layout,
+            text: crate::views::layout_tokens(&features),
+        })
+    }
+
+    fn code_view(c: &Candidate<'_>) -> Eligibility {
+        // ADR-0037 §3.2: the Code view is built only from eligible Code/Math code text; names
+        // and descriptions never synthesize a Code vector, editable fields and empty code text
+        // produce no Code view.
+        if c.role != 12 && c.role != 39 {
+            return Eligibility::Excluded(Exclusion::Empty);
+        }
+        if c.editable_ancestor || c.editable {
+            return Eligibility::Excluded(Exclusion::EditableContent);
+        }
+        let Some(code) = c.code else {
+            return Eligibility::Excluded(Exclusion::Empty);
+        };
+        let text = normalise_text(code);
+        if text.is_empty() {
+            return Eligibility::Excluded(Exclusion::Empty);
+        }
+        Eligibility::Allowed(NormalisedInput {
+            modality: Modality::Code,
+            text,
+        })
+    }
 }
 
 impl PrivacyPolicy for DefaultPrivacyPolicy {
@@ -273,6 +361,9 @@ impl PrivacyPolicy for DefaultPrivacyPolicy {
         match modality {
             Modality::Text => Self::text_view(candidate),
             Modality::Struct => Self::structure_view(candidate),
+            Modality::Layout => Self::layout_view(candidate),
+            Modality::Code => Self::code_view(candidate),
+            Modality::Ocr => Eligibility::Excluded(Exclusion::Reserved),
         }
     }
 }
@@ -290,6 +381,7 @@ impl fmt::Display for Exclusion {
             Exclusion::Redacted => "redacted",
             Exclusion::Unknown => "unknown",
             Exclusion::Empty => "empty",
+            Exclusion::Reserved => "reserved",
         })
     }
 }

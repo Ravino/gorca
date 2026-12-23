@@ -17,13 +17,18 @@ mod encoder;
 mod hash;
 mod privacy;
 mod store;
+mod views;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod views_tests;
 
 pub use encoder::{
-    CandidateOutcome, EncodeError, EncodedVector, EncodedViews, EncoderId, EncoderKind,
-    HASH_NGRAM_STRUCT, HASH_NGRAM_TEXT, HashNgramV1, encode_candidate, encode_hash_ngram,
+    CandidateOutcome, EncodeError, EncodedMultiViews, EncodedVector, EncodedViews, EncoderId,
+    EncoderKind, HASH_CODE, HASH_LAYOUT, HASH_NGRAM_STRUCT, HASH_NGRAM_TEXT, HashNgramV1,
+    ViewsOutcome, encode_candidate, encode_code, encode_hash_ngram, encode_layout,
+    encode_layout_tokens, encode_views,
 };
 pub use hash::{
     CONTENT_KEY_DOMAIN, HmacSha256, KeyedHash, NGRAM_DOMAIN, SessionKey, VIEW_VERSION, content_key,
@@ -33,3 +38,7 @@ pub use privacy::{
     PrivacyPolicy, normalise_text, structure_tokens,
 };
 pub use store::{DEFAULT_STORE_BUDGET, ENTRY_OVERHEAD, FeatureStore, VectorEntry};
+pub use views::{
+    LayoutFeatures, VIEW_MASK_CODE, VIEW_MASK_LAYOUT, VIEW_MASK_OCR, VIEW_MASK_STRUCT,
+    VIEW_MASK_TEXT, code_tokens, layout_tokens,
+};

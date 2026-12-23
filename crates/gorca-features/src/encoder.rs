@@ -9,6 +9,7 @@
 //! no network, no quantisation.
 
 use std::collections::BTreeMap;
+use std::fmt;
 use std::sync::Arc;
 
 use gorca_model::fact::ContentKey;
@@ -16,11 +17,17 @@ use unicode_normalization::UnicodeNormalization;
 
 use crate::hash::{KeyedHash, NGRAM_DOMAIN, SessionKey, content_key};
 use crate::privacy::{Eligibility, Exclusion, Modality, PrivacyPolicy};
+use crate::views::{
+    LayoutFeatures, VIEW_MASK_CODE, VIEW_MASK_LAYOUT, VIEW_MASK_STRUCT, VIEW_MASK_TEXT,
+    code_tokens, layout_tokens,
+};
 
 /// Encoder family (ADR-0002 §7.1: the encoder is not in the key).
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
 pub enum EncoderKind {
     HashNgram,
+    HashLayout,
+    HashCode,
 }
 
 /// Encoder identity stored next to every vector. The version is bumped on any algorithm change.
@@ -45,27 +52,65 @@ pub const HASH_NGRAM_STRUCT: EncoderId = EncoderId {
     dim: 64,
 };
 
+/// Layout-view encoder: `HashLayout`, version 1, D=64.
+pub const HASH_LAYOUT: EncoderId = EncoderId {
+    kind: EncoderKind::HashLayout,
+    version: 1,
+    dim: 64,
+};
+
+/// Code-view encoder: `HashCode`, version 1, D=64.
+pub const HASH_CODE: EncoderId = EncoderId {
+    kind: EncoderKind::HashCode,
+    version: 1,
+    dim: 64,
+};
+
 impl EncoderId {
     /// Whether this id is one of the 0.6.0 `HashNgramV1` encoders this crate implements.
     #[must_use]
     pub const fn is_supported(self) -> bool {
-        matches!(self.kind, EncoderKind::HashNgram)
-            && self.version == 1
-            && (self.dim == HASH_NGRAM_TEXT.dim || self.dim == HASH_NGRAM_STRUCT.dim)
+        if self.version != 1 {
+            return false;
+        }
+        match self.kind {
+            EncoderKind::HashNgram => {
+                self.dim == HASH_NGRAM_TEXT.dim || self.dim == HASH_NGRAM_STRUCT.dim
+            }
+            EncoderKind::HashLayout | EncoderKind::HashCode => self.dim == 64,
+        }
     }
 
     /// Modality of one supported encoder id.
     #[must_use]
     pub const fn modality(self) -> Option<Modality> {
-        if self.version != 1 || !matches!(self.kind, EncoderKind::HashNgram) {
+        if self.version != 1 {
             return None;
         }
-        if self.dim == HASH_NGRAM_TEXT.dim {
-            Some(Modality::Text)
-        } else if self.dim == HASH_NGRAM_STRUCT.dim {
-            Some(Modality::Struct)
-        } else {
-            None
+        match self.kind {
+            EncoderKind::HashNgram => {
+                if self.dim == HASH_NGRAM_TEXT.dim {
+                    Some(Modality::Text)
+                } else if self.dim == HASH_NGRAM_STRUCT.dim {
+                    Some(Modality::Struct)
+                } else {
+                    None
+                }
+            }
+            EncoderKind::HashLayout => {
+                if self.dim == 64 {
+                    Some(Modality::Layout)
+                } else {
+                    None
+                }
+            }
+            EncoderKind::HashCode => {
+                if self.dim == 64 {
+                    Some(Modality::Code)
+                } else {
+                    None
+                }
+            }
         }
     }
 }
@@ -87,13 +132,6 @@ pub struct EncodedVector {
     pub key: ContentKey,
     pub encoder: EncoderId,
     pub vector: Arc<[f32]>,
-}
-
-/// Both views of one eligible candidate.
-#[derive(Clone, Debug)]
-pub struct EncodedViews {
-    pub text: EncodedVector,
-    pub structure: EncodedVector,
 }
 
 /// Outcome of the privacy-first candidate pipeline.
@@ -177,7 +215,6 @@ fn sublinear(tf: u32) -> i64 {
 /// # Errors
 /// [`EncodeError`] when the encoder id is unsupported, no token exists or every bucket
 /// cancelled to zero.
-#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
 pub fn encode_hash_ngram(
     hasher: &dyn KeyedHash,
     session: &SessionKey,
@@ -187,14 +224,26 @@ pub fn encode_hash_ngram(
     if !encoder.is_supported() || encoder.kind != EncoderKind::HashNgram {
         return Err(EncodeError::UnsupportedEncoder);
     }
-    let counts = token_counts(input);
+    encode_counts(hasher, session, encoder, &token_counts(input))
+}
+
+#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+fn encode_counts(
+    hasher: &dyn KeyedHash,
+    session: &SessionKey,
+    encoder: EncoderId,
+    counts: &BTreeMap<String, u32>,
+) -> Result<Arc<[f32]>, EncodeError> {
     if counts.is_empty() {
         return Err(EncodeError::EmptyInput);
     }
     let dim = usize::from(encoder.dim);
+    if dim == 0 {
+        return Err(EncodeError::UnsupportedEncoder);
+    }
     let mut buckets = vec![0i64; dim];
     // `BTreeMap` iteration is lexicographic token order, independent of hash-map iteration.
-    for (token, tf) in &counts {
+    for (token, tf) in counts {
         let digest = hasher.keyed_hash(session, NGRAM_DOMAIN, &[token.as_bytes()]);
         let mut first = [0u8; 8];
         first.copy_from_slice(&digest[..8]);
@@ -220,6 +269,208 @@ pub fn encode_hash_ngram(
     let norm = sum_sq.sqrt();
     let out: Vec<f32> = buckets.iter().map(|&b| (b as f64 / norm) as f32).collect();
     Ok(out.into())
+}
+
+/// Encode a Layout token string with `HashLayout` (`HASH_LAYOUT`, D=64).
+///
+/// # Errors
+/// [`EncodeError`] when the token string is empty or cancels to a zero vector.
+pub fn encode_layout_tokens(
+    hasher: &dyn KeyedHash,
+    session: &SessionKey,
+    tokens: &str,
+) -> Result<Arc<[f32]>, EncodeError> {
+    encode_counts(hasher, session, HASH_LAYOUT, &token_counts(tokens))
+}
+
+/// Encode text-free layout features with `HashLayout` v1 (D=64).
+///
+/// # Errors
+/// [`EncodeError`] when the token string is empty or cancels to a zero vector.
+pub fn encode_layout(
+    hasher: &dyn KeyedHash,
+    session: &SessionKey,
+    features: &LayoutFeatures,
+) -> Result<Arc<[f32]>, EncodeError> {
+    encode_layout_tokens(hasher, session, &layout_tokens(features))
+}
+
+fn token_list_counts(tokens: &[String]) -> BTreeMap<String, u32> {
+    let mut counts: BTreeMap<String, u32> = BTreeMap::new();
+    for token in tokens {
+        *counts.entry(token.clone()).or_insert(0) += 1;
+    }
+    counts
+}
+
+/// Encode Code text with the symbol-preserving tokenizer and `HashCode` v1 (D=64).
+///
+/// # Errors
+/// [`EncodeError`] when no token exists or cancels to a zero vector.
+pub fn encode_code(
+    hasher: &dyn KeyedHash,
+    session: &SessionKey,
+    input: &str,
+) -> Result<Arc<[f32]>, EncodeError> {
+    encode_counts(
+        hasher,
+        session,
+        HASH_CODE,
+        &token_list_counts(&code_tokens(input)),
+    )
+}
+
+/// Both views of one eligible candidate (0.6 path, unchanged).
+#[derive(Clone, Debug)]
+pub struct EncodedViews {
+    pub text: EncodedVector,
+    pub structure: EncodedVector,
+}
+
+/// Multi-view encoding result (0.7): one optional encoded view per active content view.
+#[derive(Clone)]
+pub struct EncodedMultiViews {
+    pub text: Option<EncodedVector>,
+    pub structure: Option<EncodedVector>,
+    pub layout: Option<EncodedVector>,
+    pub code: Option<EncodedVector>,
+}
+
+impl fmt::Debug for EncodedMultiViews {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("EncodedMultiViews")
+            .field("text", &self.text.is_some())
+            .field("structure", &self.structure.is_some())
+            .field("layout", &self.layout.is_some())
+            .field("code", &self.code.is_some())
+            .finish()
+    }
+}
+
+impl EncodedMultiViews {
+    /// 5-bit view mask of the present encoded views (Ocr is never set in 0.7).
+    #[must_use]
+    pub fn mask(&self) -> u8 {
+        let mut mask = 0u8;
+        if self.text.is_some() {
+            mask |= VIEW_MASK_TEXT;
+        }
+        if self.structure.is_some() {
+            mask |= VIEW_MASK_STRUCT;
+        }
+        if self.layout.is_some() {
+            mask |= VIEW_MASK_LAYOUT;
+        }
+        if self.code.is_some() {
+            mask |= VIEW_MASK_CODE;
+        }
+        mask
+    }
+
+    /// Whether no view is present.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.mask() == 0
+    }
+}
+
+/// Outcome of the privacy-first multi-view pipeline.
+#[derive(Clone, Debug)]
+pub enum ViewsOutcome {
+    Views(EncodedMultiViews),
+    Excluded(Exclusion),
+    Failed(EncodeError),
+}
+
+fn is_policy_level_exclusion(e: Exclusion) -> bool {
+    matches!(
+        e,
+        Exclusion::PasswordRole
+            | Exclusion::InsidePassword
+            | Exclusion::SensitiveApp
+            | Exclusion::SystemPrompt
+            | Exclusion::TerminalContent
+            | Exclusion::SecretPattern
+            | Exclusion::Redacted
+            | Exclusion::Unknown
+    )
+}
+
+/// Multi-view privacy-first pipeline: evaluate the policy for Text, Struct, Layout and Code
+/// before any key/hash. Policy-level exclusions exclude the node from all views; an empty or
+/// editable-only text field drops only the Text bit (Struct/Layout remain available). Ocr is
+/// reserved and never produced. Existing text/struct keys and vectors are byte-identical to
+/// [`encode_candidate`] when both are present.
+pub fn encode_views(
+    hasher: &dyn KeyedHash,
+    session: &SessionKey,
+    policy: &dyn PrivacyPolicy,
+    candidate: &crate::privacy::Candidate<'_>,
+) -> ViewsOutcome {
+    let modalities = [
+        Modality::Text,
+        Modality::Struct,
+        Modality::Layout,
+        Modality::Code,
+    ];
+    let mut allowed: [Option<crate::privacy::NormalisedInput>; 4] = Default::default();
+    for (slot, modality) in modalities.into_iter().enumerate() {
+        match policy.eligibility(candidate, modality) {
+            Eligibility::Allowed(input) => allowed[slot] = Some(input),
+            Eligibility::Excluded(exclusion) => {
+                if is_policy_level_exclusion(exclusion) {
+                    return ViewsOutcome::Excluded(exclusion);
+                }
+            }
+        }
+    }
+    let mut out = EncodedMultiViews {
+        text: None,
+        structure: None,
+        layout: None,
+        code: None,
+    };
+    for (slot, modality) in modalities.into_iter().enumerate() {
+        let Some(input) = allowed[slot].take() else {
+            continue;
+        };
+        let vector = match modality {
+            Modality::Text => encode_hash_ngram(hasher, session, HASH_NGRAM_TEXT, &input.text),
+            Modality::Struct => encode_hash_ngram(hasher, session, HASH_NGRAM_STRUCT, &input.text),
+            Modality::Layout => encode_layout_tokens(hasher, session, &input.text),
+            Modality::Code => encode_counts(
+                hasher,
+                session,
+                HASH_CODE,
+                &token_list_counts(&code_tokens(&input.text)),
+            ),
+            Modality::Ocr => continue,
+        };
+        let vector = match vector {
+            Ok(v) => v,
+            Err(err) => return ViewsOutcome::Failed(err),
+        };
+        let key = content_key(hasher, session, modality, &input.text);
+        let encoded = EncodedVector {
+            key,
+            encoder: match modality {
+                Modality::Text => HASH_NGRAM_TEXT,
+                Modality::Struct => HASH_NGRAM_STRUCT,
+                Modality::Layout => HASH_LAYOUT,
+                Modality::Code => HASH_CODE,
+                Modality::Ocr => continue,
+            },
+            vector,
+        };
+        match modality {
+            Modality::Text => out.text = Some(encoded),
+            Modality::Struct => out.structure = Some(encoded),
+            Modality::Layout => out.layout = Some(encoded),
+            Modality::Code => out.code = Some(encoded),
+            Modality::Ocr => {}
+        }
+    }
+    ViewsOutcome::Views(out)
 }
 
 /// Privacy-first candidate pipeline: evaluate eligibility for both views (before any key or

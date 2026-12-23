@@ -480,12 +480,14 @@ fn feature_privacy_policy_excludes_before_keys_and_vectors_and_hides_text() {
         depth: 1,
         children: 0,
         app_class: 1,
+        bounds: None,
         name: None,
         desc: None,
         text: Some(concat!(
             "garden-canary secret PEM -----BEGIN ",
             "PRIVATE KEY-----"
         )),
+        code: None,
         secret: false,
         password_role: false,
         inside_password: false,
