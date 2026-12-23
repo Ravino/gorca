@@ -77,19 +77,20 @@ pub use clipboard::{
     MAX_CLIP_BYTES, NATIVE_COPY_WINDOW, READ_DEADLINE, READ_FULL_SCALARS, WRITE_DEADLINE,
 };
 pub use commands::{
-    ACCESSKIT_SOURCE, ATSPI_SOURCE, AtAct, Availability, CapitalLevels, CmdSpec, CommandTable,
-    Compiled, ConfigRequest, ContextMask, ControlMsg, ControlOp, ControlReply, ControlRequest,
-    ControlWireDiag, CoreCmd, DaemonRequest, DecisionLayer, DiagNotice, ExplainReport, GateOut,
-    InputNotice, InputProfileOutcome, InputProfileSaved, ItemAction, LoadCause, LoadedSettings,
-    LocalTime, Milestone, OPEN_AFTER, PASS_TIMEOUT, PassCompiled, PassDrop, PassGrabs, PassIndex,
-    PlatformFacts, PluginNotice, PointerAtReq, PointerDone, PointerGate, PointerHit, PointerMsg,
-    PointerOp, PointerReply, PointerReq, PrecedenceDecision, PrecedenceFacts, PrewarmEntries,
-    PrewarmRequest, ProfileFocus, ProfileSaveOutcome, ProfilesSaved, PtrReqId, RuntimeGate,
-    SaveInputProfile, SaveKind, SaveProfiles, SaveResult, SegLine, SettingsMsg, SourceDirectory,
-    SourceEntry, SpeechCtl, StartupNotice, SystemWallClock, VoiceLevels, WallClock, browse_grabs,
-    chord_grabs, command_id, compile, compile_with, escape_grabs, explain_utterance,
-    explain_utterance_for, gated_chord_grabs, gorca_modifiers, grab_collisions, hatch_grabs,
-    lane_settings, letter_grabs, precedence, prewarm, set_explain_text, tab_grabs,
+    ACCESSKIT_SOURCE, ATSPI_SOURCE, AtAct, Availability, BindTargetError, CapitalLevels, CmdSpec,
+    CommandTable, Compiled, ConfigRequest, ContextMask, ControlMsg, ControlOp, ControlReply,
+    ControlRequest, ControlWireDiag, CoreCmd, DaemonRequest, DecisionLayer, DiagNotice,
+    ExplainReport, GateOut, InputNotice, InputProfileOutcome, InputProfileSaved, ItemAction,
+    LoadCause, LoadedSettings, LocalTime, Milestone, OPEN_AFTER, PASS_TIMEOUT, PassCompiled,
+    PassDrop, PassGrabs, PassIndex, PlatformFacts, PluginNotice, PointerAtReq, PointerDone,
+    PointerGate, PointerHit, PointerMsg, PointerOp, PointerReply, PointerReq, PrecedenceDecision,
+    PrecedenceFacts, PrewarmEntries, PrewarmRequest, ProfileFocus, ProfileSaveOutcome,
+    ProfilesSaved, PtrReqId, RuntimeGate, SaveInputProfile, SaveKind, SaveProfiles, SaveResult,
+    SegLine, SettingsMsg, SourceDirectory, SourceEntry, SpeechCtl, StartupNotice, SystemWallClock,
+    VoiceLevels, WallClock, browse_grabs, chord_grabs, command_id, compile, compile_with,
+    escape_grabs, explain_utterance, explain_utterance_for, gated_chord_grabs, gorca_modifiers,
+    grab_collisions, hatch_grabs, lane_settings, letter_grabs, precedence, prewarm,
+    set_explain_text, tab_grabs, validate_bind_target,
 };
 pub use directory::{MirrorDirectory, Owner};
 pub use doc_actor::{

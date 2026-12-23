@@ -1697,12 +1697,46 @@ fn keymap_save_pending(st: &ControlState, lang: Lang, chord: &str) -> Option<Vec
     }
 }
 
-fn validate_bind(ctx: &str, chord: &str, cmd: &str) -> Result<(), ControlRefusal> {
+pub(super) fn validate_bind(ctx: &str, chord: &str, cmd: &str) -> Result<(), ControlRefusal> {
     let Some(c) = ContextName::parse(ctx) else {
         return Err(ControlRefusal::BadChord);
     };
     ChordSpec::parse(chord).map_err(|_| ControlRefusal::BadChord)?;
-    ctl::plan_keymap_bind("", c.name(), chord, cmd).map(|_| ())
+    ctl::plan_keymap_bind("", c.name(), chord, cmd).map_err(|r| match r {
+        ControlRefusal::Parse => ControlRefusal::Parse,
+        ControlRefusal::BadChord => ControlRefusal::BadChord,
+        other => other,
+    })?;
+    gorca_core::validate_bind_target(cmd, c).map_err(|e| match e {
+        gorca_core::BindTargetError::UnknownCommand(_) => ControlRefusal::UnknownCommand,
+        gorca_core::BindTargetError::ContextNotAllowed => ControlRefusal::WrongContext,
+    })
+}
+
+/// Validate and submit one `Commands.Bind`. Refusals are returned before any content edit is
+/// queued, so `gorca.toml` is never touched for an unknown command or a disallowed context.
+pub(super) async fn bind_command(
+    st: &ControlState,
+    ctx: &str,
+    chord: &str,
+    cmd: &str,
+) -> Result<Vec<DiagWire>, ControlError> {
+    let lang = st.lang("");
+    if let Err(r) = validate_bind(ctx, chord, cmd) {
+        return Ok(err_diags(lang, &r, chord));
+    }
+    if let Some(diags) = keymap_save_pending(st, lang, chord) {
+        return Ok(diags);
+    }
+    let res = st
+        .content(|reply| crate::content::ContentEdit::Keymap {
+            ctx: ctx.to_owned(),
+            chord: chord.to_owned(),
+            cmd: Some(cmd.to_owned()),
+            reply,
+        })
+        .await?;
+    Ok(content_diags(lang, res, chord))
 }
 
 #[zbus::interface(name = "org.gorca.Control1.Commands")]
@@ -1739,22 +1773,7 @@ impl CommandsIface {
                 check_bytes(&ctx, 32, "context")?;
                 check_bytes(&chord, MAX_CHORD_CMD_BYTES, "chord")?;
                 check_bytes(&cmd, MAX_CHORD_CMD_BYTES, "command")?;
-                let lang = st.lang("");
-                if let Err(r) = validate_bind(&ctx, &chord, &cmd) {
-                    return Ok(err_diags(lang, &r, &chord));
-                }
-                if let Some(diags) = keymap_save_pending(&st, lang, &chord) {
-                    return Ok(diags);
-                }
-                let res = st
-                    .content(|reply| crate::content::ContentEdit::Keymap {
-                        ctx: ctx.clone(),
-                        chord: chord.clone(),
-                        cmd: Some(cmd.clone()),
-                        reply,
-                    })
-                    .await?;
-                Ok(content_diags(lang, res, &chord))
+                bind_command(&st, &ctx, &chord, &cmd).await
             })
             .await
     }

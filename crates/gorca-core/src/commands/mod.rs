@@ -43,7 +43,10 @@ pub use pointer_req::{
     PointerReq, PtrReqId,
 };
 pub use profiles::prewarm;
-pub use spec::{Availability, CmdSpec, CommandTable, ContextMask, Milestone, RuntimeGate};
+pub use spec::{
+    Availability, BindTargetError, CmdSpec, CommandTable, ContextMask, Milestone, RuntimeGate,
+    validate_bind_target,
+};
 pub(crate) use state::CmdState;
 pub use state::{
     CapitalLevels, ConfigRequest, ControlMsg, ControlOp, ControlReply, ControlRequest,

@@ -244,6 +244,60 @@ impl CoreCmd {
     }
 }
 
+/// Why a command name cannot be bound in a keymap context (ADR-0037 §4.5).
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
+pub enum BindTargetError {
+    /// No core or installed extension command has this name.
+    #[error("unknown command `{0}`")]
+    UnknownCommand(String),
+    /// The resolved command is not allowed in the requested context.
+    #[error("command is not allowed in this context")]
+    ContextNotAllowed,
+}
+
+fn bind_target_mask(
+    name: &str,
+    table: &CommandTable,
+    ext: Option<&crate::ext::ExtCommands>,
+) -> Option<ContextMask> {
+    if let Some(cmd) = table.by_name(name) {
+        return Some(cmd.spec().contexts);
+    }
+    ext.and_then(|e| e.by_name(name))
+        .map(|(_, spec)| spec.contexts)
+}
+
+fn validate_bind_target_in(
+    name: &str,
+    ctx: ContextName,
+    table: &CommandTable,
+    ext: Option<&crate::ext::ExtCommands>,
+) -> Result<(), BindTargetError> {
+    let Some(mask) = bind_target_mask(name, table, ext) else {
+        return Err(BindTargetError::UnknownCommand(name.to_owned()));
+    };
+    if mask.allows(ctx) {
+        Ok(())
+    } else {
+        Err(BindTargetError::ContextNotAllowed)
+    }
+}
+
+/// Resolve `name` against the core command table and the installed extension commands and check
+/// that it may be bound in `ctx`. Unknown names and disallowed contexts are refused before any
+/// config edit is planned or written (ADR-0037 §4.5).
+///
+/// # Errors
+/// [`BindTargetError::UnknownCommand`] or [`BindTargetError::ContextNotAllowed`].
+pub fn validate_bind_target(name: &str, ctx: ContextName) -> Result<(), BindTargetError> {
+    validate_bind_target_in(
+        name,
+        ctx,
+        CommandTable::get(),
+        crate::ext::ExtCommands::installed(),
+    )
+}
+
 /// Name lookup. Built once; commands never change at run time in M1 (extensions add theirs in M5).
 #[derive(Debug)]
 pub struct CommandTable {
@@ -296,6 +350,62 @@ mod tests {
         }
         assert_eq!(CommandTable::get().len(), CoreCmd::ALL.len());
         assert_eq!(CoreCmd::from_id(CmdId(u32::MAX)), None);
+    }
+
+    #[test]
+    fn bind_target_validation_accepts_only_known_commands_in_allowed_contexts() {
+        let table = CommandTable::get();
+        assert_eq!(
+            bind_target_mask("info.coverage", table, None).map(|m| m.allows(ContextName::Focus)),
+            Some(true)
+        );
+        assert_eq!(
+            bind_target_mask("info.coverage", table, None).map(|m| m.allows(ContextName::Global)),
+            Some(false)
+        );
+        assert!(bind_target_mask("no.such.command", table, None).is_none());
+        let mut ext = crate::ext::ExtCommands::new();
+        ext.register(crate::ext::ExtCmdSpec {
+            name: "ext.demo.choose".to_owned(),
+            ext: "demo".to_owned(),
+            local: 1,
+            help: "demo".to_owned(),
+            contexts: ContextMask::CHOOSER_ONLY,
+            max_press: 1,
+            interrupts: true,
+        })
+        .expect("register");
+        let ext_mask = bind_target_mask("ext.demo.choose", table, Some(&ext)).expect("ext");
+        assert!(ext_mask.allows(ContextName::Chooser));
+        assert!(!ext_mask.allows(ContextName::Global));
+        assert_eq!(
+            validate_bind_target("info.coverage", ContextName::Focus),
+            Ok(())
+        );
+        assert_eq!(
+            validate_bind_target("info.coverage", ContextName::Global),
+            Err(BindTargetError::ContextNotAllowed)
+        );
+        assert_eq!(
+            validate_bind_target("no.such.command", ContextName::Focus),
+            Err(BindTargetError::UnknownCommand(
+                "no.such.command".to_owned()
+            ))
+        );
+        assert_eq!(
+            validate_bind_target_in("ext.demo.choose", ContextName::Chooser, table, Some(&ext)),
+            Ok(())
+        );
+        assert_eq!(
+            validate_bind_target_in("ext.demo.choose", ContextName::Global, table, Some(&ext)),
+            Err(BindTargetError::ContextNotAllowed)
+        );
+        assert_eq!(
+            validate_bind_target_in("ext.demo.choose", ContextName::Focus, table, None),
+            Err(BindTargetError::UnknownCommand(
+                "ext.demo.choose".to_owned()
+            ))
+        );
     }
 
     #[test]

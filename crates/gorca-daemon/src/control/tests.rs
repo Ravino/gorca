@@ -769,6 +769,102 @@ fn cue_ids_are_unique_and_named_in_the_catalog() {
     assert_eq!(ContextName::parse("global"), Some(ContextName::Global));
 }
 
+#[tokio::test]
+async fn refused_bind_returns_a_localized_diag_and_never_touches_gorca_toml() {
+    use crate::config_task::{ConfigSource, ConfigTask, ExtStateSource};
+    let dir = std::env::temp_dir().join(format!(
+        "gorca-bind-refusal-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos())
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("gorca.toml");
+    let original = "# keep\nschema = 11\n[speech]\nrate = 40\n";
+    std::fs::write(&path, original).unwrap();
+    let (ctl_tx, mut ctl_rx) = mpsc::channel(32);
+    let (_req_tx, req_rx) = mpsc::channel(8);
+    let (content_tx, content_rx) = mpsc::channel(8);
+    let task = ConfigTask {
+        source: ConfigSource {
+            path: Some(path.clone()),
+            ext_dir: None,
+            ext_states: ExtStateSource::default(),
+            overrides: crate::platform::PlatformOverrides::default(),
+            no_probe: true,
+            safe_mode: false,
+        },
+        links: gorca_input_api::LaneLinks::new(),
+        control: ctl_tx,
+        requests: req_rx,
+        speech: None,
+        env_language: String::new(),
+        read_view: Arc::new(ArcSwap::from_pointee(ControlReadView::default())),
+        changed: ChangedNotifier::new(),
+        content: Some(content_rx),
+    };
+    let stop = CancellationToken::new();
+    let handle = tokio::spawn(task.run(stop.clone()));
+    let loaded = loop {
+        let msg = tokio::time::timeout(std::time::Duration::from_secs(5), ctl_rx.recv())
+            .await
+            .expect("config task start")
+            .expect("control channel");
+        if let crate::ControlMsg::Settings(gorca_core::SettingsMsg::Loaded(l)) = msg {
+            break l;
+        }
+    };
+    assert_eq!(loaded.settings.speech.rate, 40);
+
+    let mut st = state();
+    Arc::get_mut(&mut st).unwrap().content = Some(content_tx);
+    let refused = super::wire::bind_command(&st, "global", "gorca+alt+c", "info.coverage")
+        .await
+        .unwrap();
+    assert_eq!(refused.len(), 1);
+    assert_eq!(refused[0].code, "wrong-context");
+    assert_eq!(refused[0].path, "gorca+alt+c");
+    assert_eq!(
+        refused[0].message,
+        "the command cannot be bound in this context"
+    );
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
+
+    let refused = super::wire::bind_command(&st, "chooser", "gorca+alt+r", "browse.related")
+        .await
+        .unwrap();
+    assert_eq!(refused[0].code, "wrong-context");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
+
+    let refused = super::wire::bind_command(&st, "focus", "gorca+alt+x", "no.such.command")
+        .await
+        .unwrap();
+    assert_eq!(refused[0].code, "unknown-command");
+    assert_eq!(refused[0].message, "unknown command");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
+
+    let refused = super::wire::bind_command(&st, "focus", "not a chord", "info.coverage")
+        .await
+        .unwrap();
+    assert_eq!(refused[0].code, "bad-chord");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
+
+    let accepted = super::wire::bind_command(&st, "focus", "gorca+alt+c", "info.coverage")
+        .await
+        .unwrap();
+    assert!(accepted.is_empty(), "{accepted:?}");
+    let after = std::fs::read_to_string(&path).unwrap();
+    assert!(after.contains("# keep"), "{after}");
+    assert!(
+        after.contains("\"gorca+alt+c\" = \"info.coverage\""),
+        "{after}"
+    );
+    stop.cancel();
+    let _ = handle.await;
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn dictionaries_preview_applies_the_layers_of_the_requested_app() {
     use gorca_speech::dict::{CompiledLayer, Limits, Rule, RuleKind, compile_rules};

@@ -425,6 +425,8 @@ pub enum ControlRefusal {
     NewerSchema,
     Parse,
     NotFound,
+    UnknownCommand,
+    WrongContext,
 }
 
 impl ControlRefusal {
@@ -444,6 +446,8 @@ impl ControlRefusal {
             ControlRefusal::NewerSchema => "newer-schema",
             ControlRefusal::Parse => "parse",
             ControlRefusal::NotFound => "not-found",
+            ControlRefusal::UnknownCommand => "unknown-command",
+            ControlRefusal::WrongContext => "wrong-context",
         }
     }
 
