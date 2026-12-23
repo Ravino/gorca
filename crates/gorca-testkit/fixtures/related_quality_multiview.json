@@ -1,0 +1,1619 @@
+{
+  "schema": "related_quality_multiview.v1",
+  "description": "Synthetic multimodal Related v2 quality corpus: 8 clusters x (anchor full, two text-rich blocks, described figure, textless figure, code block) plus a duplicate TextKey pair. Candidate masks are the realistic pipeline masks (Text+Struct+Layout, Struct+Layout for textless, Code only when code-eligible); degraded query masks (layout/struct textless, code+layout mixed, text-only) are applied by content_gates.rs. Synthetic vocabulary only; no real corpus text or secrets.",
+  "queries": [
+    "all non-duplicate nodes; subsets defined in content_gates.rs"
+  ],
+  "nodes": [
+    {
+      "id": 0,
+      "cluster": 0,
+      "kind": "anchor",
+      "modalities": [
+        "text",
+        "structure",
+        "layout",
+        "code"
+      ],
+      "role": 12,
+      "flags": 0,
+      "depth": 0,
+      "children": 0,
+      "bounds": [
+        10,
+        20,
+        120,
+        40
+      ],
+      "app_class": 7,
+      "name": "garden section 0",
+      "desc": null,
+      "text": "garden watering plants soil moisture flowers vegetables note 0 describes garden workflow",
+      "code": "fn garden_handler_0(input: &str) -> Result<u32, Error> { let v = input.parse()?; if v > 0 { return Ok(v); } Err(Error::new(\"garden\")) }",
+      "lang": "en"
+    },
+    {
+      "id": 1,
+      "cluster": 0,
+      "kind": "text_rich",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 49,
+      "flags": 0,
+      "depth": 0,
+      "children": 0,
+      "bounds": [
+        10,
+        20,
+        120,
+        40
+      ],
+      "app_class": 7,
+      "name": "garden section 1",
+      "desc": null,
+      "text": "garden watering plants soil moisture flowers vegetables note 1 describes garden workflow",
+      "code": null,
+      "lang": "en"
+    },
+    {
+      "id": 2,
+      "cluster": 0,
+      "kind": "text_rich2",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 49,
+      "flags": 0,
+      "depth": 0,
+      "children": 0,
+      "bounds": [
+        10,
+        20,
+        120,
+        40
+      ],
+      "app_class": 7,
+      "name": "garden section 2",
+      "desc": null,
+      "text": "garden watering plants soil moisture flowers vegetables note 2 describes garden workflow",
+      "code": null,
+      "lang": "en"
+    },
+    {
+      "id": 3,
+      "cluster": 0,
+      "kind": "described",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 23,
+      "flags": 0,
+      "depth": 0,
+      "children": 0,
+      "bounds": [
+        10,
+        20,
+        120,
+        40
+      ],
+      "app_class": 7,
+      "name": "garden figure diagram",
+      "desc": "garden watering plants soil moisture flowers vegetables illustration",
+      "text": null,
+      "code": null,
+      "lang": "en"
+    },
+    {
+      "id": 4,
+      "cluster": 0,
+      "kind": "textless",
+      "modalities": [
+        "structure",
+        "layout"
+      ],
+      "role": 23,
+      "flags": 0,
+      "depth": 0,
+      "children": 0,
+      "bounds": [
+        10,
+        20,
+        120,
+        40
+      ],
+      "app_class": 7,
+      "name": null,
+      "desc": null,
+      "text": null,
+      "code": null,
+      "lang": "en"
+    },
+    {
+      "id": 5,
+      "cluster": 0,
+      "kind": "code",
+      "modalities": [
+        "text",
+        "structure",
+        "layout",
+        "code"
+      ],
+      "role": 12,
+      "flags": 0,
+      "depth": 0,
+      "children": 0,
+      "bounds": [
+        10,
+        20,
+        120,
+        40
+      ],
+      "app_class": 7,
+      "name": "garden section 5",
+      "desc": null,
+      "text": "garden watering plants soil moisture flowers vegetables note 5 describes garden workflow",
+      "code": "fn garden_handler_0(input: &str) -> Result<u32, Error> { let v = input.parse()?; if v > 0 { return Ok(v); } Err(Error::new(\"garden\")) }",
+      "lang": "en"
+    },
+    {
+      "id": 6,
+      "cluster": 1,
+      "kind": "anchor",
+      "modalities": [
+        "text",
+        "structure",
+        "layout",
+        "code"
+      ],
+      "role": 12,
+      "flags": 128,
+      "depth": 1,
+      "children": 1,
+      "bounds": [
+        11,
+        21,
+        40,
+        120
+      ],
+      "app_class": 7,
+      "name": "printer section 0",
+      "desc": null,
+      "text": "printer toner paper tray jam ink cartridge replacement note 0 describes printer workflow",
+      "code": "fn printer_handler_1(input: &str) -> Result<u32, Error> { let v = input.parse()?; if v > 1 { return Ok(v); } Err(Error::new(\"printer\")) }",
+      "lang": "en"
+    },
+    {
+      "id": 7,
+      "cluster": 1,
+      "kind": "text_rich",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 49,
+      "flags": 128,
+      "depth": 1,
+      "children": 1,
+      "bounds": [
+        11,
+        21,
+        40,
+        120
+      ],
+      "app_class": 7,
+      "name": "printer section 1",
+      "desc": null,
+      "text": "printer toner paper tray jam ink cartridge replacement note 1 describes printer workflow",
+      "code": null,
+      "lang": "en"
+    },
+    {
+      "id": 8,
+      "cluster": 1,
+      "kind": "text_rich2",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 49,
+      "flags": 128,
+      "depth": 1,
+      "children": 1,
+      "bounds": [
+        11,
+        21,
+        40,
+        120
+      ],
+      "app_class": 7,
+      "name": "printer section 2",
+      "desc": null,
+      "text": "printer toner paper tray jam ink cartridge replacement note 2 describes printer workflow",
+      "code": null,
+      "lang": "en"
+    },
+    {
+      "id": 9,
+      "cluster": 1,
+      "kind": "described",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 23,
+      "flags": 128,
+      "depth": 1,
+      "children": 1,
+      "bounds": [
+        11,
+        21,
+        40,
+        120
+      ],
+      "app_class": 7,
+      "name": "printer figure diagram",
+      "desc": "printer toner paper tray jam ink cartridge replacement illustration",
+      "text": null,
+      "code": null,
+      "lang": "en"
+    },
+    {
+      "id": 10,
+      "cluster": 1,
+      "kind": "textless",
+      "modalities": [
+        "structure",
+        "layout"
+      ],
+      "role": 23,
+      "flags": 128,
+      "depth": 1,
+      "children": 1,
+      "bounds": [
+        11,
+        21,
+        40,
+        120
+      ],
+      "app_class": 7,
+      "name": null,
+      "desc": null,
+      "text": null,
+      "code": null,
+      "lang": "en"
+    },
+    {
+      "id": 11,
+      "cluster": 1,
+      "kind": "code",
+      "modalities": [
+        "text",
+        "structure",
+        "layout",
+        "code"
+      ],
+      "role": 12,
+      "flags": 128,
+      "depth": 1,
+      "children": 1,
+      "bounds": [
+        11,
+        21,
+        40,
+        120
+      ],
+      "app_class": 7,
+      "name": "printer section 5",
+      "desc": null,
+      "text": "printer toner paper tray jam ink cartridge replacement note 5 describes printer workflow",
+      "code": "fn printer_handler_1(input: &str) -> Result<u32, Error> { let v = input.parse()?; if v > 1 { return Ok(v); } Err(Error::new(\"printer\")) }",
+      "lang": "en"
+    },
+    {
+      "id": 12,
+      "cluster": 2,
+      "kind": "anchor",
+      "modalities": [
+        "text",
+        "structure",
+        "layout",
+        "code"
+      ],
+      "role": 12,
+      "flags": 256,
+      "depth": 2,
+      "children": 2,
+      "bounds": [
+        12,
+        22,
+        80,
+        60
+      ],
+      "app_class": 7,
+      "name": "weather section 0",
+      "desc": null,
+      "text": "weather forecast rain wind temperature storm warning note 0 describes weather workflow",
+      "code": "fn weather_handler_2(input: &str) -> Result<u32, Error> { let v = input.parse()?; if v > 2 { return Ok(v); } Err(Error::new(\"weather\")) }",
+      "lang": "en"
+    },
+    {
+      "id": 13,
+      "cluster": 2,
+      "kind": "text_rich",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 49,
+      "flags": 256,
+      "depth": 2,
+      "children": 2,
+      "bounds": [
+        12,
+        22,
+        80,
+        60
+      ],
+      "app_class": 7,
+      "name": "weather section 1",
+      "desc": null,
+      "text": "weather forecast rain wind temperature storm warning note 1 describes weather workflow",
+      "code": null,
+      "lang": "en"
+    },
+    {
+      "id": 14,
+      "cluster": 2,
+      "kind": "text_rich2",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 49,
+      "flags": 256,
+      "depth": 2,
+      "children": 2,
+      "bounds": [
+        12,
+        22,
+        80,
+        60
+      ],
+      "app_class": 7,
+      "name": "weather section 2",
+      "desc": null,
+      "text": "weather forecast rain wind temperature storm warning note 2 describes weather workflow",
+      "code": null,
+      "lang": "en"
+    },
+    {
+      "id": 15,
+      "cluster": 2,
+      "kind": "described",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 23,
+      "flags": 256,
+      "depth": 2,
+      "children": 2,
+      "bounds": [
+        12,
+        22,
+        80,
+        60
+      ],
+      "app_class": 7,
+      "name": "weather figure diagram",
+      "desc": "weather forecast rain wind temperature storm warning illustration",
+      "text": null,
+      "code": null,
+      "lang": "en"
+    },
+    {
+      "id": 16,
+      "cluster": 2,
+      "kind": "textless",
+      "modalities": [
+        "structure",
+        "layout"
+      ],
+      "role": 23,
+      "flags": 256,
+      "depth": 2,
+      "children": 2,
+      "bounds": [
+        12,
+        22,
+        80,
+        60
+      ],
+      "app_class": 7,
+      "name": null,
+      "desc": null,
+      "text": null,
+      "code": null,
+      "lang": "en"
+    },
+    {
+      "id": 17,
+      "cluster": 2,
+      "kind": "code",
+      "modalities": [
+        "text",
+        "structure",
+        "layout",
+        "code"
+      ],
+      "role": 12,
+      "flags": 256,
+      "depth": 2,
+      "children": 2,
+      "bounds": [
+        12,
+        22,
+        80,
+        60
+      ],
+      "app_class": 7,
+      "name": "weather section 5",
+      "desc": null,
+      "text": "weather forecast rain wind temperature storm warning note 5 describes weather workflow",
+      "code": "fn weather_handler_2(input: &str) -> Result<u32, Error> { let v = input.parse()?; if v > 2 { return Ok(v); } Err(Error::new(\"weather\")) }",
+      "lang": "en"
+    },
+    {
+      "id": 18,
+      "cluster": 3,
+      "kind": "anchor",
+      "modalities": [
+        "text",
+        "structure",
+        "layout",
+        "code"
+      ],
+      "role": 12,
+      "flags": 384,
+      "depth": 3,
+      "children": 4,
+      "bounds": [
+        13,
+        23,
+        64,
+        64
+      ],
+      "app_class": 7,
+      "name": "backup section 0",
+      "desc": null,
+      "text": "backup snapshot archive restore disk volume retention note 0 describes backup workflow",
+      "code": "fn backup_handler_3(input: &str) -> Result<u32, Error> { let v = input.parse()?; if v > 3 { return Ok(v); } Err(Error::new(\"backup\")) }",
+      "lang": "en"
+    },
+    {
+      "id": 19,
+      "cluster": 3,
+      "kind": "text_rich",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 49,
+      "flags": 384,
+      "depth": 3,
+      "children": 4,
+      "bounds": [
+        13,
+        23,
+        64,
+        64
+      ],
+      "app_class": 7,
+      "name": "backup section 1",
+      "desc": null,
+      "text": "backup snapshot archive restore disk volume retention note 1 describes backup workflow",
+      "code": null,
+      "lang": "en"
+    },
+    {
+      "id": 20,
+      "cluster": 3,
+      "kind": "text_rich2",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 49,
+      "flags": 384,
+      "depth": 3,
+      "children": 4,
+      "bounds": [
+        13,
+        23,
+        64,
+        64
+      ],
+      "app_class": 7,
+      "name": "backup section 2",
+      "desc": null,
+      "text": "backup snapshot archive restore disk volume retention note 2 describes backup workflow",
+      "code": null,
+      "lang": "en"
+    },
+    {
+      "id": 21,
+      "cluster": 3,
+      "kind": "described",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 23,
+      "flags": 384,
+      "depth": 3,
+      "children": 4,
+      "bounds": [
+        13,
+        23,
+        64,
+        64
+      ],
+      "app_class": 7,
+      "name": "backup figure diagram",
+      "desc": "backup snapshot archive restore disk volume retention illustration",
+      "text": null,
+      "code": null,
+      "lang": "en"
+    },
+    {
+      "id": 22,
+      "cluster": 3,
+      "kind": "textless",
+      "modalities": [
+        "structure",
+        "layout"
+      ],
+      "role": 23,
+      "flags": 384,
+      "depth": 3,
+      "children": 4,
+      "bounds": [
+        13,
+        23,
+        64,
+        64
+      ],
+      "app_class": 7,
+      "name": null,
+      "desc": null,
+      "text": null,
+      "code": null,
+      "lang": "en"
+    },
+    {
+      "id": 23,
+      "cluster": 3,
+      "kind": "code",
+      "modalities": [
+        "text",
+        "structure",
+        "layout",
+        "code"
+      ],
+      "role": 12,
+      "flags": 384,
+      "depth": 3,
+      "children": 4,
+      "bounds": [
+        13,
+        23,
+        64,
+        64
+      ],
+      "app_class": 7,
+      "name": "backup section 5",
+      "desc": null,
+      "text": "backup snapshot archive restore disk volume retention note 5 describes backup workflow",
+      "code": "fn backup_handler_3(input: &str) -> Result<u32, Error> { let v = input.parse()?; if v > 3 { return Ok(v); } Err(Error::new(\"backup\")) }",
+      "lang": "en"
+    },
+    {
+      "id": 24,
+      "cluster": 4,
+      "kind": "anchor",
+      "modalities": [
+        "text",
+        "structure",
+        "layout",
+        "code"
+      ],
+      "role": 12,
+      "flags": 512,
+      "depth": 0,
+      "children": 8,
+      "bounds": [
+        14,
+        24,
+        200,
+        100
+      ],
+      "app_class": 7,
+      "name": "музыка раздел 24",
+      "desc": null,
+      "text": "музыка плейлист темп гармония мелодия инструмент ритм заметка 24 описывает сценарий",
+      "code": "fn music_handler_4(input: &str) -> Result<u32, Error> { let v = input.parse()?; if v > 4 { return Ok(v); } Err(Error::new(\"music\")) }",
+      "lang": "ru"
+    },
+    {
+      "id": 25,
+      "cluster": 4,
+      "kind": "text_rich",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 49,
+      "flags": 512,
+      "depth": 0,
+      "children": 8,
+      "bounds": [
+        14,
+        24,
+        200,
+        100
+      ],
+      "app_class": 7,
+      "name": "музыка раздел 25",
+      "desc": null,
+      "text": "музыка плейлист темп гармония мелодия инструмент ритм заметка 25 описывает сценарий",
+      "code": null,
+      "lang": "ru"
+    },
+    {
+      "id": 26,
+      "cluster": 4,
+      "kind": "text_rich2",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 49,
+      "flags": 512,
+      "depth": 0,
+      "children": 8,
+      "bounds": [
+        14,
+        24,
+        200,
+        100
+      ],
+      "app_class": 7,
+      "name": "музыка раздел 26",
+      "desc": null,
+      "text": "музыка плейлист темп гармония мелодия инструмент ритм заметка 26 описывает сценарий",
+      "code": null,
+      "lang": "ru"
+    },
+    {
+      "id": 27,
+      "cluster": 4,
+      "kind": "described",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 23,
+      "flags": 512,
+      "depth": 0,
+      "children": 8,
+      "bounds": [
+        14,
+        24,
+        200,
+        100
+      ],
+      "app_class": 7,
+      "name": "музыка раздел 27",
+      "desc": "музыка плейлист темп гармония мелодия инструмент ритм иллюстрация",
+      "text": null,
+      "code": null,
+      "lang": "ru"
+    },
+    {
+      "id": 28,
+      "cluster": 4,
+      "kind": "textless",
+      "modalities": [
+        "structure",
+        "layout"
+      ],
+      "role": 23,
+      "flags": 512,
+      "depth": 0,
+      "children": 8,
+      "bounds": [
+        14,
+        24,
+        200,
+        100
+      ],
+      "app_class": 7,
+      "name": null,
+      "desc": null,
+      "text": null,
+      "code": null,
+      "lang": "ru"
+    },
+    {
+      "id": 29,
+      "cluster": 4,
+      "kind": "code",
+      "modalities": [
+        "text",
+        "structure",
+        "layout",
+        "code"
+      ],
+      "role": 12,
+      "flags": 512,
+      "depth": 0,
+      "children": 8,
+      "bounds": [
+        14,
+        24,
+        200,
+        100
+      ],
+      "app_class": 7,
+      "name": "музыка раздел 29",
+      "desc": null,
+      "text": "музыка плейлист темп гармония мелодия инструмент ритм заметка 29 описывает сценарий",
+      "code": "fn music_handler_4(input: &str) -> Result<u32, Error> { let v = input.parse()?; if v > 4 { return Ok(v); } Err(Error::new(\"music\")) }",
+      "lang": "ru"
+    },
+    {
+      "id": 30,
+      "cluster": 5,
+      "kind": "anchor",
+      "modalities": [
+        "text",
+        "structure",
+        "layout",
+        "code"
+      ],
+      "role": 12,
+      "flags": 640,
+      "depth": 1,
+      "children": 3,
+      "bounds": [
+        15,
+        25,
+        20,
+        20
+      ],
+      "app_class": 7,
+      "name": "путешествие раздел 30",
+      "desc": null,
+      "text": "путешествие поезд станция билет платформа расписание отправление заметка 30 описывает сценарий",
+      "code": "fn travel_handler_5(input: &str) -> Result<u32, Error> { let v = input.parse()?; if v > 5 { return Ok(v); } Err(Error::new(\"travel\")) }",
+      "lang": "ru"
+    },
+    {
+      "id": 31,
+      "cluster": 5,
+      "kind": "text_rich",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 49,
+      "flags": 640,
+      "depth": 1,
+      "children": 3,
+      "bounds": [
+        15,
+        25,
+        20,
+        20
+      ],
+      "app_class": 7,
+      "name": "путешествие раздел 31",
+      "desc": null,
+      "text": "путешествие поезд станция билет платформа расписание отправление заметка 31 описывает сценарий",
+      "code": null,
+      "lang": "ru"
+    },
+    {
+      "id": 32,
+      "cluster": 5,
+      "kind": "text_rich2",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 49,
+      "flags": 640,
+      "depth": 1,
+      "children": 3,
+      "bounds": [
+        15,
+        25,
+        20,
+        20
+      ],
+      "app_class": 7,
+      "name": "путешествие раздел 32",
+      "desc": null,
+      "text": "путешествие поезд станция билет платформа расписание отправление заметка 32 описывает сценарий",
+      "code": null,
+      "lang": "ru"
+    },
+    {
+      "id": 33,
+      "cluster": 5,
+      "kind": "described",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 23,
+      "flags": 640,
+      "depth": 1,
+      "children": 3,
+      "bounds": [
+        15,
+        25,
+        20,
+        20
+      ],
+      "app_class": 7,
+      "name": "путешествие раздел 33",
+      "desc": "путешествие поезд станция билет платформа расписание отправление иллюстрация",
+      "text": null,
+      "code": null,
+      "lang": "ru"
+    },
+    {
+      "id": 34,
+      "cluster": 5,
+      "kind": "textless",
+      "modalities": [
+        "structure",
+        "layout"
+      ],
+      "role": 23,
+      "flags": 640,
+      "depth": 1,
+      "children": 3,
+      "bounds": [
+        15,
+        25,
+        20,
+        20
+      ],
+      "app_class": 7,
+      "name": null,
+      "desc": null,
+      "text": null,
+      "code": null,
+      "lang": "ru"
+    },
+    {
+      "id": 35,
+      "cluster": 5,
+      "kind": "code",
+      "modalities": [
+        "text",
+        "structure",
+        "layout",
+        "code"
+      ],
+      "role": 12,
+      "flags": 640,
+      "depth": 1,
+      "children": 3,
+      "bounds": [
+        15,
+        25,
+        20,
+        20
+      ],
+      "app_class": 7,
+      "name": "путешествие раздел 35",
+      "desc": null,
+      "text": "путешествие поезд станция билет платформа расписание отправление заметка 35 описывает сценарий",
+      "code": "fn travel_handler_5(input: &str) -> Result<u32, Error> { let v = input.parse()?; if v > 5 { return Ok(v); } Err(Error::new(\"travel\")) }",
+      "lang": "ru"
+    },
+    {
+      "id": 36,
+      "cluster": 6,
+      "kind": "anchor",
+      "modalities": [
+        "text",
+        "structure",
+        "layout",
+        "code"
+      ],
+      "role": 12,
+      "flags": 768,
+      "depth": 2,
+      "children": 5,
+      "bounds": [
+        16,
+        26,
+        100,
+        30
+      ],
+      "app_class": 7,
+      "name": "сеть раздел 36",
+      "desc": null,
+      "text": "сеть маршрутизатор брандмауэр кабель пакет шлюз адрес заметка 36 описывает сеть",
+      "code": "fn network_handler_6(input: &str) -> Result<u32, Error> { let v = input.parse()?; if v > 6 { return Ok(v); } Err(Error::new(\"network\")) }",
+      "lang": "ru"
+    },
+    {
+      "id": 37,
+      "cluster": 6,
+      "kind": "text_rich",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 49,
+      "flags": 768,
+      "depth": 2,
+      "children": 5,
+      "bounds": [
+        16,
+        26,
+        100,
+        30
+      ],
+      "app_class": 7,
+      "name": "сеть раздел 37",
+      "desc": null,
+      "text": "сеть маршрутизатор брандмауэр кабель пакет шлюз адрес заметка 37 описывает сеть",
+      "code": null,
+      "lang": "ru"
+    },
+    {
+      "id": 38,
+      "cluster": 6,
+      "kind": "text_rich2",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 49,
+      "flags": 768,
+      "depth": 2,
+      "children": 5,
+      "bounds": [
+        16,
+        26,
+        100,
+        30
+      ],
+      "app_class": 7,
+      "name": "сеть раздел 38",
+      "desc": null,
+      "text": "сеть маршрутизатор брандмауэр кабель пакет шлюз адрес заметка 38 описывает сеть",
+      "code": null,
+      "lang": "ru"
+    },
+    {
+      "id": 39,
+      "cluster": 6,
+      "kind": "described",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 23,
+      "flags": 768,
+      "depth": 2,
+      "children": 5,
+      "bounds": [
+        16,
+        26,
+        100,
+        30
+      ],
+      "app_class": 7,
+      "name": "сеть раздел 39",
+      "desc": "сеть маршрутизатор брандмауэр кабель пакет шлюз адрес иллюстрация",
+      "text": null,
+      "code": null,
+      "lang": "ru"
+    },
+    {
+      "id": 40,
+      "cluster": 6,
+      "kind": "textless",
+      "modalities": [
+        "structure",
+        "layout"
+      ],
+      "role": 23,
+      "flags": 768,
+      "depth": 2,
+      "children": 5,
+      "bounds": [
+        16,
+        26,
+        100,
+        30
+      ],
+      "app_class": 7,
+      "name": null,
+      "desc": null,
+      "text": null,
+      "code": null,
+      "lang": "ru"
+    },
+    {
+      "id": 41,
+      "cluster": 6,
+      "kind": "code",
+      "modalities": [
+        "text",
+        "structure",
+        "layout",
+        "code"
+      ],
+      "role": 12,
+      "flags": 768,
+      "depth": 2,
+      "children": 5,
+      "bounds": [
+        16,
+        26,
+        100,
+        30
+      ],
+      "app_class": 7,
+      "name": "сеть раздел 41",
+      "desc": null,
+      "text": "сеть маршрутизатор брандмауэр кабель пакет шлюз адрес заметка 41 описывает сеть",
+      "code": "fn network_handler_6(input: &str) -> Result<u32, Error> { let v = input.parse()?; if v > 6 { return Ok(v); } Err(Error::new(\"network\")) }",
+      "lang": "ru"
+    },
+    {
+      "id": 42,
+      "cluster": 7,
+      "kind": "anchor",
+      "modalities": [
+        "text",
+        "structure",
+        "layout",
+        "code"
+      ],
+      "role": 12,
+      "flags": 896,
+      "depth": 3,
+      "children": 9,
+      "bounds": [
+        17,
+        27,
+        30,
+        100
+      ],
+      "app_class": 7,
+      "name": "кухня раздел 42",
+      "desc": null,
+      "text": "кухня рецепт духовка выпечка тесто специя томление соус заметка 42 описывает кухню",
+      "code": "fn kitchen_handler_7(input: &str) -> Result<u32, Error> { let v = input.parse()?; if v > 7 { return Ok(v); } Err(Error::new(\"kitchen\")) }",
+      "lang": "ru"
+    },
+    {
+      "id": 43,
+      "cluster": 7,
+      "kind": "text_rich",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 49,
+      "flags": 896,
+      "depth": 3,
+      "children": 9,
+      "bounds": [
+        17,
+        27,
+        30,
+        100
+      ],
+      "app_class": 7,
+      "name": "кухня раздел 43",
+      "desc": null,
+      "text": "кухня рецепт духовка выпечка тесто специя томление соус заметка 43 описывает кухню",
+      "code": null,
+      "lang": "ru"
+    },
+    {
+      "id": 44,
+      "cluster": 7,
+      "kind": "text_rich2",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 49,
+      "flags": 896,
+      "depth": 3,
+      "children": 9,
+      "bounds": [
+        17,
+        27,
+        30,
+        100
+      ],
+      "app_class": 7,
+      "name": "кухня раздел 44",
+      "desc": null,
+      "text": "кухня рецепт духовка выпечка тесто специя томление соус заметка 44 описывает кухню",
+      "code": null,
+      "lang": "ru"
+    },
+    {
+      "id": 45,
+      "cluster": 7,
+      "kind": "described",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 23,
+      "flags": 896,
+      "depth": 3,
+      "children": 9,
+      "bounds": [
+        17,
+        27,
+        30,
+        100
+      ],
+      "app_class": 7,
+      "name": "кухня раздел 45",
+      "desc": "кухня рецепт духовка выпечка тесто специя томление соус иллюстрация",
+      "text": null,
+      "code": null,
+      "lang": "ru"
+    },
+    {
+      "id": 46,
+      "cluster": 7,
+      "kind": "textless",
+      "modalities": [
+        "structure",
+        "layout"
+      ],
+      "role": 23,
+      "flags": 896,
+      "depth": 3,
+      "children": 9,
+      "bounds": [
+        17,
+        27,
+        30,
+        100
+      ],
+      "app_class": 7,
+      "name": null,
+      "desc": null,
+      "text": null,
+      "code": null,
+      "lang": "ru"
+    },
+    {
+      "id": 47,
+      "cluster": 7,
+      "kind": "code",
+      "modalities": [
+        "text",
+        "structure",
+        "layout",
+        "code"
+      ],
+      "role": 12,
+      "flags": 896,
+      "depth": 3,
+      "children": 9,
+      "bounds": [
+        17,
+        27,
+        30,
+        100
+      ],
+      "app_class": 7,
+      "name": "кухня раздел 47",
+      "desc": null,
+      "text": "кухня рецепт духовка выпечка тесто специя томление соус заметка 47 описывает кухню",
+      "code": "fn kitchen_handler_7(input: &str) -> Result<u32, Error> { let v = input.parse()?; if v > 7 { return Ok(v); } Err(Error::new(\"kitchen\")) }",
+      "lang": "ru"
+    },
+    {
+      "id": 48,
+      "cluster": 0,
+      "kind": "duplicate",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 12,
+      "flags": 0,
+      "depth": 0,
+      "children": 0,
+      "bounds": [
+        10,
+        20,
+        120,
+        40
+      ],
+      "app_class": 7,
+      "name": "garden section 0",
+      "desc": null,
+      "text": "garden watering plants soil moisture flowers vegetables note 0 describes garden workflow",
+      "code": null,
+      "lang": "en"
+    },
+    {
+      "id": 49,
+      "cluster": 0,
+      "kind": "duplicate",
+      "modalities": [
+        "text",
+        "structure",
+        "layout"
+      ],
+      "role": 12,
+      "flags": 0,
+      "depth": 0,
+      "children": 0,
+      "bounds": [
+        10,
+        20,
+        120,
+        40
+      ],
+      "app_class": 7,
+      "name": "garden section 0",
+      "desc": null,
+      "text": "garden watering plants soil moisture flowers vegetables note 0 describes garden workflow",
+      "code": null,
+      "lang": "en"
+    }
+  ],
+  "labels": [
+    {
+      "id": 0,
+      "cluster": 0,
+      "kind": "anchor",
+      "lang": "en"
+    },
+    {
+      "id": 1,
+      "cluster": 0,
+      "kind": "text_rich",
+      "lang": "en"
+    },
+    {
+      "id": 2,
+      "cluster": 0,
+      "kind": "text_rich2",
+      "lang": "en"
+    },
+    {
+      "id": 3,
+      "cluster": 0,
+      "kind": "described",
+      "lang": "en"
+    },
+    {
+      "id": 4,
+      "cluster": 0,
+      "kind": "textless",
+      "lang": "en"
+    },
+    {
+      "id": 5,
+      "cluster": 0,
+      "kind": "code",
+      "lang": "en"
+    },
+    {
+      "id": 6,
+      "cluster": 1,
+      "kind": "anchor",
+      "lang": "en"
+    },
+    {
+      "id": 7,
+      "cluster": 1,
+      "kind": "text_rich",
+      "lang": "en"
+    },
+    {
+      "id": 8,
+      "cluster": 1,
+      "kind": "text_rich2",
+      "lang": "en"
+    },
+    {
+      "id": 9,
+      "cluster": 1,
+      "kind": "described",
+      "lang": "en"
+    },
+    {
+      "id": 10,
+      "cluster": 1,
+      "kind": "textless",
+      "lang": "en"
+    },
+    {
+      "id": 11,
+      "cluster": 1,
+      "kind": "code",
+      "lang": "en"
+    },
+    {
+      "id": 12,
+      "cluster": 2,
+      "kind": "anchor",
+      "lang": "en"
+    },
+    {
+      "id": 13,
+      "cluster": 2,
+      "kind": "text_rich",
+      "lang": "en"
+    },
+    {
+      "id": 14,
+      "cluster": 2,
+      "kind": "text_rich2",
+      "lang": "en"
+    },
+    {
+      "id": 15,
+      "cluster": 2,
+      "kind": "described",
+      "lang": "en"
+    },
+    {
+      "id": 16,
+      "cluster": 2,
+      "kind": "textless",
+      "lang": "en"
+    },
+    {
+      "id": 17,
+      "cluster": 2,
+      "kind": "code",
+      "lang": "en"
+    },
+    {
+      "id": 18,
+      "cluster": 3,
+      "kind": "anchor",
+      "lang": "en"
+    },
+    {
+      "id": 19,
+      "cluster": 3,
+      "kind": "text_rich",
+      "lang": "en"
+    },
+    {
+      "id": 20,
+      "cluster": 3,
+      "kind": "text_rich2",
+      "lang": "en"
+    },
+    {
+      "id": 21,
+      "cluster": 3,
+      "kind": "described",
+      "lang": "en"
+    },
+    {
+      "id": 22,
+      "cluster": 3,
+      "kind": "textless",
+      "lang": "en"
+    },
+    {
+      "id": 23,
+      "cluster": 3,
+      "kind": "code",
+      "lang": "en"
+    },
+    {
+      "id": 24,
+      "cluster": 4,
+      "kind": "anchor",
+      "lang": "ru"
+    },
+    {
+      "id": 25,
+      "cluster": 4,
+      "kind": "text_rich",
+      "lang": "ru"
+    },
+    {
+      "id": 26,
+      "cluster": 4,
+      "kind": "text_rich2",
+      "lang": "ru"
+    },
+    {
+      "id": 27,
+      "cluster": 4,
+      "kind": "described",
+      "lang": "ru"
+    },
+    {
+      "id": 28,
+      "cluster": 4,
+      "kind": "textless",
+      "lang": "ru"
+    },
+    {
+      "id": 29,
+      "cluster": 4,
+      "kind": "code",
+      "lang": "ru"
+    },
+    {
+      "id": 30,
+      "cluster": 5,
+      "kind": "anchor",
+      "lang": "ru"
+    },
+    {
+      "id": 31,
+      "cluster": 5,
+      "kind": "text_rich",
+      "lang": "ru"
+    },
+    {
+      "id": 32,
+      "cluster": 5,
+      "kind": "text_rich2",
+      "lang": "ru"
+    },
+    {
+      "id": 33,
+      "cluster": 5,
+      "kind": "described",
+      "lang": "ru"
+    },
+    {
+      "id": 34,
+      "cluster": 5,
+      "kind": "textless",
+      "lang": "ru"
+    },
+    {
+      "id": 35,
+      "cluster": 5,
+      "kind": "code",
+      "lang": "ru"
+    },
+    {
+      "id": 36,
+      "cluster": 6,
+      "kind": "anchor",
+      "lang": "ru"
+    },
+    {
+      "id": 37,
+      "cluster": 6,
+      "kind": "text_rich",
+      "lang": "ru"
+    },
+    {
+      "id": 38,
+      "cluster": 6,
+      "kind": "text_rich2",
+      "lang": "ru"
+    },
+    {
+      "id": 39,
+      "cluster": 6,
+      "kind": "described",
+      "lang": "ru"
+    },
+    {
+      "id": 40,
+      "cluster": 6,
+      "kind": "textless",
+      "lang": "ru"
+    },
+    {
+      "id": 41,
+      "cluster": 6,
+      "kind": "code",
+      "lang": "ru"
+    },
+    {
+      "id": 42,
+      "cluster": 7,
+      "kind": "anchor",
+      "lang": "ru"
+    },
+    {
+      "id": 43,
+      "cluster": 7,
+      "kind": "text_rich",
+      "lang": "ru"
+    },
+    {
+      "id": 44,
+      "cluster": 7,
+      "kind": "text_rich2",
+      "lang": "ru"
+    },
+    {
+      "id": 45,
+      "cluster": 7,
+      "kind": "described",
+      "lang": "ru"
+    },
+    {
+      "id": 46,
+      "cluster": 7,
+      "kind": "textless",
+      "lang": "ru"
+    },
+    {
+      "id": 47,
+      "cluster": 7,
+      "kind": "code",
+      "lang": "ru"
+    },
+    {
+      "id": 48,
+      "cluster": 0,
+      "kind": "duplicate",
+      "lang": "en"
+    },
+    {
+      "id": 49,
+      "cluster": 0,
+      "kind": "duplicate",
+      "lang": "en"
+    }
+  ]
+}

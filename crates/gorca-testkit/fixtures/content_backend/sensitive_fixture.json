@@ -1,0 +1,48 @@
+{
+  "scope": "doc:10",
+  "revision": 1,
+  "epoch": 1,
+  "meta": {
+    "app": "vault.desktop",
+    "toolkit": "gtk",
+    "app_sensitive": true
+  },
+  "nodes": [
+    {
+      "id": 1,
+      "parent": null,
+      "role": 21,
+      "name": "Sensitive Demo"
+    },
+    {
+      "id": 2,
+      "parent": 1,
+      "role": 49,
+      "name": "SENSITIVE-CANARY-NAME-16",
+      "text": "SENSITIVE-CANARY-TEXT-17"
+    },
+    {
+      "id": 3,
+      "parent": 1,
+      "role": 12,
+      "name": "SENSITIVE-CODE-CANARY-NAME-18",
+      "text": "SENSITIVE-CODE-CANARY-TEXT-19 let value = 1;"
+    },
+    {
+      "id": 4,
+      "parent": 1,
+      "role": 70,
+      "text": "SENSITIVE-EDITABLE-CANARY-TEXT-20",
+      "sem_flags": 256
+    },
+    {
+      "id": 5,
+      "parent": 1,
+      "role": 78,
+      "name": "SENSITIVE-TERMINAL-CANARY-NAME-21",
+      "text": "SENSITIVE-TERMINAL-CANARY-TEXT-22"
+    }
+  ],
+  "relations": [],
+  "labels": []
+}

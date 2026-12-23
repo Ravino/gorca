@@ -42,6 +42,7 @@ gorca-daemon = { path = "../gorca-daemon" }
 tempfile = "3"
 arc-swap = { workspace = true }
 gorca-config = { workspace = true }
+gorca-content = { workspace = true }
 gorca-doc = { workspace = true }
 gorca-features = { workspace = true }
 gorca-graph = { workspace = true }

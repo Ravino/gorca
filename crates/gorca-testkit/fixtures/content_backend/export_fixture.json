@@ -1,0 +1,225 @@
+{
+  "scope": "doc:7",
+  "revision": 4,
+  "epoch": 2,
+  "meta": {
+    "app": "firefox.desktop",
+    "toolkit": "gecko",
+    "app_sensitive": false
+  },
+  "nodes": [
+    {
+      "id": 1,
+      "parent": null,
+      "role": 21,
+      "name": "Content Export Demo",
+      "children": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ]
+    },
+    {
+      "id": 2,
+      "parent": 1,
+      "role": 49,
+      "name": "Garden paragraph",
+      "description": "watering notes",
+      "text": "garden watering schedule for summer plants and soil moisture",
+      "bounds": [
+        10,
+        20,
+        120,
+        40
+      ],
+      "children": []
+    },
+    {
+      "id": 3,
+      "parent": 1,
+      "role": 49,
+      "name": "Garden paragraph twin",
+      "text": "garden watering schedule for summer plants and soil moisture",
+      "bounds": [
+        10,
+        20,
+        120,
+        40
+      ],
+      "children": []
+    },
+    {
+      "id": 4,
+      "parent": 1,
+      "role": 49,
+      "name": "Garden flowers",
+      "text": "garden watering guide for summer flowers and vegetables",
+      "bounds": [
+        10,
+        20,
+        120,
+        40
+      ],
+      "children": []
+    },
+    {
+      "id": 5,
+      "parent": 1,
+      "role": 23,
+      "name": "Figure described",
+      "description": "diagram of a watering can",
+      "bounds": [
+        10,
+        20,
+        120,
+        160
+      ],
+      "children": []
+    },
+    {
+      "id": 6,
+      "parent": 1,
+      "role": 23,
+      "name": "Figure undescribed",
+      "bounds": [
+        10,
+        20,
+        120,
+        160
+      ],
+      "children": []
+    },
+    {
+      "id": 7,
+      "parent": 1,
+      "role": 12,
+      "name": "Rust handler",
+      "text": "fn garden_water(input: &str) -> Result<u32, Error> { let n = input.parse()?; Ok(n + 1) }",
+      "bounds": [
+        10,
+        20,
+        120,
+        40
+      ],
+      "children": []
+    },
+    {
+      "id": 8,
+      "parent": 1,
+      "role": 12,
+      "name": "Rust handler duplicate",
+      "text": "fn garden_water(input: &str) -> Result<u32, Error> { let n = input.parse()?; Ok(n + 1) }",
+      "bounds": [
+        10,
+        20,
+        120,
+        40
+      ],
+      "children": []
+    },
+    {
+      "id": 9,
+      "parent": 1,
+      "role": 39,
+      "name": "Equation",
+      "text": "x^2 + y^2 = r^2; sum_{i=1}^{n} i = n(n+1)/2",
+      "bounds": [
+        10,
+        20,
+        120,
+        40
+      ],
+      "children": []
+    },
+    {
+      "id": 10,
+      "parent": 1,
+      "role": 70,
+      "name": "Editable field",
+      "text": "editable draft text",
+      "bounds": [
+        10,
+        20,
+        120,
+        40
+      ],
+      "children": []
+    },
+    {
+      "id": 11,
+      "parent": 1,
+      "role": 71,
+      "name": "Password field",
+      "text": "REPR-CANARY-PASSWORD-7c1f",
+      "bounds": [
+        10,
+        20,
+        120,
+        40
+      ],
+      "children": []
+    },
+    {
+      "id": 12,
+      "parent": 1,
+      "role": 49,
+      "name": "Secret note",
+      "text": "REPR-CANARY-SECRET-5e2d",
+      "secret": true,
+      "bounds": [
+        10,
+        20,
+        120,
+        40
+      ],
+      "children": []
+    }
+  ],
+  "relations": [
+    [
+      2,
+      "labelled_by",
+      4
+    ],
+    [
+      4,
+      "described_by",
+      5
+    ],
+    [
+      5,
+      "flows_to",
+      6
+    ]
+  ],
+  "labels": [
+    {
+      "id": 2,
+      "cluster": 0
+    },
+    {
+      "id": 3,
+      "cluster": 0
+    },
+    {
+      "id": 4,
+      "cluster": 0
+    },
+    {
+      "id": 7,
+      "cluster": 1
+    },
+    {
+      "id": 9,
+      "cluster": 1
+    }
+  ]
+}
