@@ -18,12 +18,13 @@ use crate::find::SecretLines;
 use crate::speakable;
 
 /// Owned text fields of one non-redacted node, already passed through the X-11 line filter.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 #[allow(clippy::struct_excessive_bools)] // independent X-1..X-11 policy marks for one node
 pub(crate) struct RawFields {
     pub name: Option<String>,
     pub desc: Option<String>,
     pub text: Option<String>,
+    pub code: Option<String>,
     pub secret: bool,
     pub password_role: bool,
     pub inside_password: bool,
@@ -31,6 +32,28 @@ pub(crate) struct RawFields {
     pub system_prompt: bool,
     pub terminal: bool,
     pub editable: bool,
+}
+
+impl std::fmt::Debug for RawFields {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let presence = |v: &Option<String>| {
+            v.as_ref()
+                .map_or("none", |s| if s.is_empty() { "empty" } else { "present" })
+        };
+        f.debug_struct("RawFields")
+            .field("name", &presence(&self.name))
+            .field("desc", &presence(&self.desc))
+            .field("text", &presence(&self.text))
+            .field("code", &presence(&self.code))
+            .field("secret", &self.secret)
+            .field("password_role", &self.password_role)
+            .field("inside_password", &self.inside_password)
+            .field("sensitive_app", &self.sensitive_app)
+            .field("system_prompt", &self.system_prompt)
+            .field("terminal", &self.terminal)
+            .field("editable", &self.editable)
+            .finish()
+    }
 }
 
 /// Filter one field line by line with the core X-11 stateful filter (ADR-0002 X-11, ADR-0034
@@ -139,10 +162,16 @@ pub(crate) fn raw_doc_node(
     } else {
         None
     };
+    let code = if matches!(role, SemRole::Code | SemRole::Math) {
+        view.text.or(value_text).or(sem_text)
+    } else {
+        None
+    };
     Some(RawFields {
         name: clean_opt(name),
         desc: clean_opt(desc),
         text: clean_opt(text),
+        code: clean_opt(code),
         secret,
         password_role,
         inside_password,
@@ -252,10 +281,16 @@ pub(crate) fn raw_mirror_node(
         .as_deref()
         .and_then(|t| t.value_text.as_deref());
     let text = if leaf { value_text.or(sem_text) } else { None };
+    let code = if matches!(role, SemRole::Code | SemRole::Math) {
+        value_text.or(sem_text)
+    } else {
+        None
+    };
     Some(RawFields {
         name: clean_opt(name),
         desc: clean_opt(desc),
         text: clean_opt(text),
+        code: clean_opt(code),
         secret,
         password_role,
         inside_password,
@@ -281,9 +316,11 @@ pub(crate) fn candidate_view<'a>(
         depth: features.depth,
         children: features.child_count,
         app_class: features.app_class,
+        bounds: features.bounds,
         name: raw.and_then(|r| r.name.as_deref()),
         desc: raw.and_then(|r| r.desc.as_deref()),
         text: raw.and_then(|r| r.text.as_deref()),
+        code: raw.and_then(|r| r.code.as_deref()),
         secret: raw.is_some_and(|r| r.secret) || features.redacted,
         password_role: raw.is_some_and(|r| r.password_role),
         inside_password: raw.is_some_and(|r| r.inside_password),
@@ -294,5 +331,33 @@ pub(crate) fn candidate_view<'a>(
         editable_ancestor,
         terminal: raw.is_some_and(|r| r.terminal),
         unknown: raw.is_none(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn raw_fields_debug_reports_presence_not_text() {
+        let raw = RawFields {
+            name: Some("name-canary".to_owned()),
+            desc: Some("desc-canary".to_owned()),
+            text: Some("text-canary".to_owned()),
+            code: Some("code-canary".to_owned()),
+            secret: true,
+            password_role: false,
+            inside_password: false,
+            sensitive_app: false,
+            system_prompt: false,
+            terminal: false,
+            editable: true,
+        };
+        let debug = format!("{raw:?}");
+        assert!(debug.contains("RawFields"));
+        assert!(debug.contains("present"));
+        for canary in ["name-canary", "desc-canary", "text-canary", "code-canary"] {
+            assert!(!debug.contains(canary), "Debug leaked {canary}: {debug}");
+        }
     }
 }

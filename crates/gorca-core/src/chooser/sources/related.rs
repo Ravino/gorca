@@ -411,7 +411,7 @@ impl ChooserSource for RelatedSource {
         let Some(node_index) = index.index_of(current) else {
             return PageResult::Ready(Page::new(Vec::new(), Some(0), false));
         };
-        if !index.has_text(node_index) {
+        if !index.has_query(node_index) {
             return PageResult::Ready(Page::new(Vec::new(), Some(0), false));
         }
         let ranking = match self.acquire_ranking(node_index, out, generation) {

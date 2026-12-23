@@ -11,17 +11,19 @@ mod commands;
 mod related;
 #[cfg(test)]
 mod related_tests;
+mod semantic_alt;
 #[cfg(test)]
 mod tests;
 mod vectors;
 mod worker;
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use gorca_config::ExperimentalSettings;
+use gorca_content::{SEMANTIC_ALT_VERSION, SemanticAlt};
 use gorca_doc::web::DocRead;
 use gorca_features::{DEFAULT_STORE_BUDGET, SessionKey};
 use gorca_graph::{GraphKeys, GraphMeta, GraphScope, GraphSnapshot};
@@ -36,11 +38,19 @@ use crate::review::cursor::ReviewNode;
 use crate::review::jump::JumpTarget;
 
 pub use commands::{CoverageReport, coverage_alternative_report};
+pub use gorca_content::{SemanticAltKind, SemanticAltParams};
 pub use related::{
-    RELATED_BUILD_DEADLINE, RELATED_QUERY_DEADLINE, RelatedIndex, RelatedKey, RelatedNode,
-    RelatedRanking,
+    CONTENT_INDEX_VERSION, RELATED_BUILD_DEADLINE, RELATED_QUERY_DEADLINE, RELATED_V1_VERSION,
+    RelatedIndex, RelatedKey, RelatedNode, RelatedRanking,
 };
 pub use worker::{run_worker, run_worker_job, run_worker_supervised};
+
+#[cfg(test)]
+pub(crate) fn test_synthetic_content_index(
+    views: Vec<Option<gorca_content::ViewSet>>,
+) -> RelatedIndex {
+    related::test_synthetic_content_index(views)
+}
 
 /// Field cache budget (ADR-0036 §5.3): 32 MiB.
 pub const FIELD_CACHE_BUDGET: usize = 32 * 1024 * 1024;
@@ -50,6 +60,12 @@ pub const FIELD_DEADLINE: Duration = Duration::from_millis(250);
 pub const REPR_REQUEST_QUEUE: usize = 16;
 /// Related-store budget across cached scopes (ADR-0036 §3.8): 96 MiB.
 pub const RELATED_CACHE_BUDGET: usize = DEFAULT_STORE_BUDGET;
+/// Content-overlay side-cache budget (ADR-0037 §3.11): 16 MiB.
+pub const CONTENT_OVERLAY_BUDGET: usize = 16 * 1024 * 1024;
+/// Interactive deadline of one semantic-alternative job (ADR-0037 §3.7): 250 ms.
+pub const SEMANTIC_ALT_DEADLINE: Duration = Duration::from_millis(250);
+/// Retention of failed semantic-alternative cache entries before lazy expiry/retry.
+const SEMANTIC_ALT_FAILED_RETENTION: Duration = Duration::from_secs(30);
 /// Reader-side grace after an absolute request deadline before a stuck build/query is turned
 /// into a typed timeout failure (ADR-0036 §5.3 R-7: deadline + 5 ms).
 pub(crate) const READER_DEADLINE_GRACE: Duration = Duration::from_millis(5);
@@ -190,6 +206,13 @@ pub enum ReprRequestKind {
         index: Arc<RelatedIndex>,
         current: u32,
     },
+    /// Compute the separately scored semantic alternative for one Uncovered node.
+    SemanticAlternative {
+        field: Arc<ScopeField>,
+        index: Option<Arc<RelatedIndex>>,
+        field_node: u32,
+        related_node: Option<u32>,
+    },
 }
 
 /// One worker request (bounded channel).
@@ -240,6 +263,18 @@ pub enum ReprReply {
         node: u32,
         err: ReprError,
     },
+    SemanticAltDone {
+        job: u64,
+        key: FieldKey,
+        node: u32,
+        alt: Option<SemanticAlt>,
+    },
+    SemanticAltFailed {
+        job: u64,
+        key: FieldKey,
+        node: u32,
+        err: ReprError,
+    },
 }
 
 impl ReprReply {
@@ -250,7 +285,9 @@ impl ReprReply {
             | Self::RelatedBuilt { key, .. }
             | Self::RelatedQueried { key, .. }
             | Self::RelatedBuildFailed { key, .. }
-            | Self::RelatedQueryFailed { key, .. } => *key,
+            | Self::RelatedQueryFailed { key, .. }
+            | Self::SemanticAltDone { key, .. }
+            | Self::SemanticAltFailed { key, .. } => *key,
         }
     }
     pub fn job(&self) -> u64 {
@@ -260,7 +297,9 @@ impl ReprReply {
             | Self::RelatedBuilt { job, .. }
             | Self::RelatedQueried { job, .. }
             | Self::RelatedBuildFailed { job, .. }
-            | Self::RelatedQueryFailed { job, .. } => *job,
+            | Self::RelatedQueryFailed { job, .. }
+            | Self::SemanticAltDone { job, .. }
+            | Self::SemanticAltFailed { job, .. } => *job,
         }
     }
     pub fn is_related(&self) -> bool {
@@ -270,6 +309,14 @@ impl ReprReply {
                 | Self::RelatedQueried { .. }
                 | Self::RelatedBuildFailed { .. }
                 | Self::RelatedQueryFailed { .. }
+        )
+    }
+
+    /// Whether this reply belongs to the semantic-alternative side cache.
+    pub fn is_semantic_alt(&self) -> bool {
+        matches!(
+            self,
+            Self::SemanticAltDone { .. } | Self::SemanticAltFailed { .. }
         )
     }
 }
@@ -543,7 +590,9 @@ impl FieldCache {
             ReprReply::RelatedBuilt { .. }
             | ReprReply::RelatedQueried { .. }
             | ReprReply::RelatedBuildFailed { .. }
-            | ReprReply::RelatedQueryFailed { .. } => return (false, true),
+            | ReprReply::RelatedQueryFailed { .. }
+            | ReprReply::SemanticAltDone { .. }
+            | ReprReply::SemanticAltFailed { .. } => return (false, true),
         };
         let bytes = built.unwrap_or(0);
         match reply {
@@ -561,7 +610,9 @@ impl FieldCache {
             ReprReply::RelatedBuilt { .. }
             | ReprReply::RelatedQueried { .. }
             | ReprReply::RelatedBuildFailed { .. }
-            | ReprReply::RelatedQueryFailed { .. } => {}
+            | ReprReply::RelatedQueryFailed { .. }
+            | ReprReply::SemanticAltDone { .. }
+            | ReprReply::SemanticAltFailed { .. } => {}
         }
         entry.tick = old_tick;
         let tick = self.tick_after(old_tick);
@@ -608,6 +659,15 @@ impl FieldCache {
     }
 }
 
+/// Eligible-node counts per content view for `info.coverage` (ADR-0037 §4.1).
+#[derive(Copy, Clone, Debug, Default, Eq, PartialEq)]
+pub struct ContentViewCounts {
+    pub text: u32,
+    pub structure: u32,
+    pub layout: u32,
+    pub code: u32,
+}
+
 /// Counters exposed to `gorca ctl status` / `counters.toml [extra]`: counts and bytes only,
 /// never content, keys or vectors (ADR-0036 §4.4).
 #[derive(Debug, Default)]
@@ -632,6 +692,25 @@ pub struct ReprCounters {
     pub encode_failures: AtomicU64,
     pub keys_blocked: AtomicU64,
     pub revocations: AtomicU64,
+    /// Content backend counters (ADR-0037 §4.4); all zero when semantic_graph is off.
+    pub views_text_entries: AtomicU64,
+    pub views_text_bytes: AtomicU64,
+    pub views_struct_entries: AtomicU64,
+    pub views_struct_bytes: AtomicU64,
+    pub views_layout_entries: AtomicU64,
+    pub views_layout_bytes: AtomicU64,
+    pub views_code_entries: AtomicU64,
+    pub views_code_bytes: AtomicU64,
+    pub content_builds: AtomicU64,
+    pub content_queries: AtomicU64,
+    pub content_failures: AtomicU64,
+    pub enrich_queries: AtomicU64,
+    pub enrich_inferred: AtomicU64,
+    pub graph_edges: AtomicU64,
+    pub semantic_alt_queries: AtomicU64,
+    pub semantic_alt_hits: AtomicU64,
+    pub content_evictions: AtomicU64,
+    pub content_safe_off: AtomicU64,
 }
 
 /// Snapshot of [`ReprCounters`] for diagnostics/status.
@@ -656,6 +735,24 @@ pub struct ReprCountersSnapshot {
     pub encode_failures: u64,
     pub keys_blocked: u64,
     pub revocations: u64,
+    pub views_text_entries: u64,
+    pub views_text_bytes: u64,
+    pub views_struct_entries: u64,
+    pub views_struct_bytes: u64,
+    pub views_layout_entries: u64,
+    pub views_layout_bytes: u64,
+    pub views_code_entries: u64,
+    pub views_code_bytes: u64,
+    pub content_builds: u64,
+    pub content_queries: u64,
+    pub content_failures: u64,
+    pub enrich_queries: u64,
+    pub enrich_inferred: u64,
+    pub graph_edges: u64,
+    pub semantic_alt_queries: u64,
+    pub semantic_alt_hits: u64,
+    pub content_evictions: u64,
+    pub content_safe_off: u64,
 }
 
 impl ReprCounters {
@@ -681,6 +778,24 @@ impl ReprCounters {
             encode_failures: g(&self.encode_failures),
             keys_blocked: g(&self.keys_blocked),
             revocations: g(&self.revocations),
+            views_text_entries: g(&self.views_text_entries),
+            views_text_bytes: g(&self.views_text_bytes),
+            views_struct_entries: g(&self.views_struct_entries),
+            views_struct_bytes: g(&self.views_struct_bytes),
+            views_layout_entries: g(&self.views_layout_entries),
+            views_layout_bytes: g(&self.views_layout_bytes),
+            views_code_entries: g(&self.views_code_entries),
+            views_code_bytes: g(&self.views_code_bytes),
+            content_builds: g(&self.content_builds),
+            content_queries: g(&self.content_queries),
+            content_failures: g(&self.content_failures),
+            enrich_queries: g(&self.enrich_queries),
+            enrich_inferred: g(&self.enrich_inferred),
+            graph_edges: g(&self.graph_edges),
+            semantic_alt_queries: g(&self.semantic_alt_queries),
+            semantic_alt_hits: g(&self.semantic_alt_hits),
+            content_evictions: g(&self.content_evictions),
+            content_safe_off: g(&self.content_safe_off),
         }
     }
 }
@@ -845,8 +960,9 @@ impl RelatedCache {
             .fold(0usize, usize::saturating_add)
     }
 
-    fn evict_to_budget(&mut self, budget: usize, keep: Option<GraphScope>) -> usize {
+    fn evict_to_budget(&mut self, budget: usize, keep: Option<GraphScope>) -> (usize, usize) {
         let mut evicted = 0usize;
+        let mut content_evicted = 0usize;
         while self.bytes > budget {
             let victim = self
                 .entries
@@ -864,10 +980,13 @@ impl RelatedCache {
             {
                 self.bytes = self.bytes.saturating_sub(index.bytes());
                 evicted = evicted.saturating_add(1);
+                if index.is_content() {
+                    content_evicted = content_evicted.saturating_add(1);
+                }
             }
         }
         self.bytes = Self::recompute_bytes(&self.entries);
-        evicted
+        (evicted, content_evicted)
     }
 
     fn remove_scope(&mut self, scope: GraphScope) -> Option<RelatedEntry> {
@@ -907,13 +1026,234 @@ impl RelatedCache {
     }
 }
 
+/// Result of a semantic-alternative side-cache lookup.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum SemanticAltLookup {
+    Ready(Option<SemanticAlt>),
+    Pending,
+    Failed(ReprError),
+    Missing,
+    Disabled,
+}
+
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
+struct SemanticAltKey {
+    field: FieldKey,
+    node: u32,
+    params_version: &'static str,
+    content_version: &'static str,
+}
+
+#[derive(Clone, Debug)]
+enum SemanticAltState {
+    Pending { job: u64, deadline: Instant },
+    Ready(Option<SemanticAlt>),
+    Failed { err: ReprError, at: Instant },
+}
+
+#[derive(Clone, Debug)]
+struct SemanticAltEntry {
+    state: SemanticAltState,
+    tick: u64,
+}
+
+#[derive(Default)]
+struct SemanticAltCache {
+    entries: HashMap<SemanticAltKey, SemanticAltEntry>,
+    bytes: usize,
+    tick: u64,
+}
+
+impl SemanticAltCache {
+    fn entry_bytes() -> usize {
+        std::mem::size_of::<SemanticAltKey>() + std::mem::size_of::<SemanticAltEntry>() + 16
+    }
+
+    fn recompute_bytes(&self) -> usize {
+        self.entries.len().saturating_mul(Self::entry_bytes())
+    }
+
+    fn expire_pending(entry: &mut SemanticAltEntry, now: Instant) -> bool {
+        let SemanticAltState::Pending { deadline, .. } = entry.state else {
+            return false;
+        };
+        if now >= deadline + READER_DEADLINE_GRACE {
+            entry.state = SemanticAltState::Failed {
+                err: ReprError::Timeout,
+                at: now,
+            };
+            true
+        } else {
+            false
+        }
+    }
+
+    fn failed_expired(entry: &SemanticAltEntry, now: Instant) -> bool {
+        match entry.state {
+            SemanticAltState::Failed { at, .. } => now >= at + SEMANTIC_ALT_FAILED_RETENTION,
+            SemanticAltState::Pending { .. } | SemanticAltState::Ready(_) => false,
+        }
+    }
+
+    fn lookup(&mut self, key: &SemanticAltKey, now: Instant) -> (SemanticAltLookup, bool) {
+        let Some(entry) = self.entries.get_mut(key) else {
+            return (SemanticAltLookup::Missing, false);
+        };
+        if Self::expire_pending(entry, now) {
+            self.bytes = self.recompute_bytes();
+            return (SemanticAltLookup::Failed(ReprError::Timeout), true);
+        }
+        if Self::failed_expired(entry, now) {
+            self.entries.remove(key);
+            self.bytes = self.recompute_bytes();
+            return (SemanticAltLookup::Missing, true);
+        }
+        let found = match &entry.state {
+            SemanticAltState::Pending { .. } => SemanticAltLookup::Pending,
+            SemanticAltState::Ready(alt) => SemanticAltLookup::Ready(*alt),
+            SemanticAltState::Failed { err, .. } => SemanticAltLookup::Failed(*err),
+        };
+        if matches!(found, SemanticAltLookup::Ready(_)) {
+            let tick = self.tick.saturating_add(1);
+            self.tick = tick;
+            entry.tick = tick;
+        }
+        (found, false)
+    }
+
+    fn insert_pending(&mut self, key: SemanticAltKey, job: u64, deadline: Instant) {
+        let tick = self.tick.saturating_add(1);
+        self.tick = tick;
+        self.entries.insert(
+            key,
+            SemanticAltEntry {
+                state: SemanticAltState::Pending { job, deadline },
+                tick,
+            },
+        );
+        self.bytes = self.recompute_bytes();
+    }
+
+    fn evict_to_budget(&mut self, budget: usize, keep: Option<SemanticAltKey>) {
+        while self.bytes > budget {
+            // Failed and Pending entries are retired before Ready values; oldest tick first.
+            // If the budget is smaller than one entry, even `keep` is dropped so the logical
+            // cap holds over every state.
+            let mut best: Option<(u8, u64, SemanticAltKey)> = None;
+            for (key, entry) in &self.entries {
+                if Some(*key) == keep {
+                    continue;
+                }
+                let rank = match entry.state {
+                    SemanticAltState::Failed { .. } => 0u8,
+                    SemanticAltState::Pending { .. } => 1,
+                    SemanticAltState::Ready(_) => 2,
+                };
+                if best.is_none_or(|(r, tick, _)| (rank, entry.tick) < (r, tick)) {
+                    best = Some((rank, entry.tick, *key));
+                }
+            }
+            let victim = best.map(|(_, _, key)| key).or_else(|| {
+                self.entries
+                    .iter()
+                    .min_by_key(|(_, entry)| {
+                        let rank = match entry.state {
+                            SemanticAltState::Failed { .. } => 0u8,
+                            SemanticAltState::Pending { .. } => 1,
+                            SemanticAltState::Ready(_) => 2,
+                        };
+                        (rank, entry.tick)
+                    })
+                    .map(|(key, _)| *key)
+            });
+            let Some(key) = victim else {
+                break;
+            };
+            self.entries.remove(&key);
+            self.bytes = self.recompute_bytes();
+        }
+    }
+
+    fn expire_due(&mut self, now: Instant) -> usize {
+        let mut expired = 0usize;
+        let mut remove: Vec<SemanticAltKey> = Vec::new();
+        for (key, entry) in &mut self.entries {
+            if Self::expire_pending(entry, now) {
+                expired = expired.saturating_add(1);
+            }
+            if Self::failed_expired(entry, now) {
+                remove.push(*key);
+            }
+        }
+        for key in remove {
+            self.entries.remove(&key);
+            expired = expired.saturating_add(1);
+        }
+        if expired > 0 {
+            self.bytes = self.recompute_bytes();
+        }
+        expired
+    }
+
+    fn next_deadline(&self) -> Option<Instant> {
+        self.entries
+            .values()
+            .filter_map(|entry| match entry.state {
+                SemanticAltState::Pending { deadline, .. } => Some(deadline),
+                SemanticAltState::Failed { at, .. } => Some(at + SEMANTIC_ALT_FAILED_RETENTION),
+                SemanticAltState::Ready(_) => None,
+            })
+            .min()
+    }
+
+    fn remove_scope(&mut self, scope: GraphScope) -> usize {
+        let before = self.entries.len();
+        self.entries.retain(|key, _| key.field.scope != scope);
+        let removed = before.saturating_sub(self.entries.len());
+        if removed > 0 {
+            self.bytes = self.recompute_bytes();
+        }
+        removed
+    }
+
+    fn clear(&mut self) -> usize {
+        let dropped = self.entries.len();
+        self.entries.clear();
+        self.bytes = 0;
+        self.tick = 0;
+        dropped
+    }
+
+    fn fail_in_flight(&mut self, err: ReprError) -> usize {
+        let now = Instant::now();
+        let mut failed = 0usize;
+        for entry in self.entries.values_mut() {
+            if matches!(entry.state, SemanticAltState::Pending { .. }) {
+                entry.state = SemanticAltState::Failed { err, at: now };
+                failed = failed.saturating_add(1);
+            }
+        }
+        failed
+    }
+}
+
+struct ActiveJob {
+    job: u64,
+    scope: GraphScope,
+    cancel: Arc<AtomicBool>,
+}
+
+#[allow(clippy::struct_excessive_bools)]
 struct ReprShared {
     enabled: bool,
     epoch: AtomicU64,
     related: bool,
     summaries: bool,
+    semantic_graph: bool,
+    semantic_alternative: bool,
     cache: Mutex<FieldCache>,
     related_cache: Mutex<RelatedCache>,
+    semantic_alt_cache: Mutex<SemanticAltCache>,
     related_store_budget: AtomicUsize,
     session_key: Option<Arc<SessionKey>>,
     tx: Mutex<Option<mpsc::Sender<ReprRequest>>>,
@@ -923,9 +1263,19 @@ struct ReprShared {
     keys: GraphKeys,
     deadline: Duration,
     in_flight: AtomicUsize,
-    /// Test-only fault injection for the supervised worker (0 none, 1 panic, 2 stall).
+    active_job: Mutex<Option<ActiveJob>>,
+    /// Wakes the supervisor so revoked pending/active requests are cancelled promptly.
+    revocation_notify: tokio::sync::Notify,
+    /// True after any scope drop or global clear (used to distinguish uncached direct test
+    /// requests from runtime-tracked requests whose cache entry was revoked).
+    has_revocation: AtomicBool,
+    /// Test-only fault injection for the supervised worker (0 none, 1 panic, 2 stall, 4 detached
+    /// blocking wait observing cancellation).
     #[cfg(test)]
     worker_fault: std::sync::atomic::AtomicU8,
+    /// Test-only count of detached blocking jobs that observed cancellation.
+    #[cfg(test)]
+    test_blocking_cancelled: AtomicU64,
 }
 
 /// Cloneable handle shared by the Reader, the chooser sources and the worker.
@@ -940,6 +1290,8 @@ impl std::fmt::Debug for RepresentationRuntime {
             .field("enabled", &self.shared.enabled)
             .field("related", &self.shared.related)
             .field("summaries", &self.shared.summaries)
+            .field("semantic_graph", &self.shared.semantic_graph)
+            .field("semantic_alternative", &self.shared.semantic_alternative)
             .finish_non_exhaustive()
     }
 }
@@ -959,8 +1311,11 @@ impl RepresentationRuntime {
                 epoch: AtomicU64::new(1),
                 related: false,
                 summaries: false,
+                semantic_graph: false,
+                semantic_alternative: false,
                 cache: Mutex::new(FieldCache::default()),
                 related_cache: Mutex::new(RelatedCache::default()),
+                semantic_alt_cache: Mutex::new(SemanticAltCache::default()),
                 related_store_budget: AtomicUsize::new(DEFAULT_STORE_BUDGET),
                 session_key: None,
                 tx: Mutex::new(None),
@@ -970,8 +1325,13 @@ impl RepresentationRuntime {
                 keys: GraphKeys::process_keys(),
                 deadline: FIELD_DEADLINE,
                 in_flight: AtomicUsize::new(0),
+                active_job: Mutex::new(None),
+                revocation_notify: tokio::sync::Notify::new(),
+                has_revocation: AtomicBool::new(false),
                 #[cfg(test)]
                 worker_fault: std::sync::atomic::AtomicU8::new(0),
+                #[cfg(test)]
+                test_blocking_cancelled: AtomicU64::new(0),
             }),
         }
     }
@@ -986,11 +1346,14 @@ impl RepresentationRuntime {
         if !settings.representation {
             return (Self::off(), None);
         }
-        Self::enabled(
+        Self::enabled_full(
             settings.related_effective(),
             settings.summaries_effective(),
+            settings.semantic_graph_effective(),
+            settings.semantic_alternative_effective(),
             keys,
             FIELD_DEADLINE,
+            (settings.related || settings.semantic_graph).then(SessionKey::generate),
         )
     }
 
@@ -1002,7 +1365,51 @@ impl RepresentationRuntime {
         deadline: Duration,
     ) -> (Self, Option<mpsc::Receiver<ReprRequest>>) {
         let session = related.then(SessionKey::generate);
-        Self::enabled_inner(related, summaries, keys, deadline, session)
+        Self::enabled_full(related, summaries, false, false, keys, deadline, session)
+    }
+
+    /// Enabled runtime with the content backend flag and an explicit session key (tests).
+    #[doc(hidden)]
+    pub fn enabled_content_with_session(
+        related: bool,
+        summaries: bool,
+        semantic_graph: bool,
+        keys: GraphKeys,
+        deadline: Duration,
+        session: SessionKey,
+    ) -> (Self, Option<mpsc::Receiver<ReprRequest>>) {
+        Self::enabled_full(
+            related,
+            summaries,
+            semantic_graph,
+            false,
+            keys,
+            deadline,
+            Some(session),
+        )
+    }
+
+    /// Enabled runtime with the semantic backend flags and an explicit session key (tests).
+    #[doc(hidden)]
+    #[allow(clippy::fn_params_excessive_bools)]
+    pub fn enabled_semantic_with_session(
+        related: bool,
+        summaries: bool,
+        semantic_graph: bool,
+        semantic_alternative: bool,
+        keys: GraphKeys,
+        deadline: Duration,
+        session: SessionKey,
+    ) -> (Self, Option<mpsc::Receiver<ReprRequest>>) {
+        Self::enabled_full(
+            related,
+            summaries,
+            semantic_graph,
+            semantic_alternative,
+            keys,
+            deadline,
+            Some(session),
+        )
     }
 
     fn enabled_inner(
@@ -1012,16 +1419,36 @@ impl RepresentationRuntime {
         deadline: Duration,
         session: Option<SessionKey>,
     ) -> (Self, Option<mpsc::Receiver<ReprRequest>>) {
+        Self::enabled_full(related, summaries, false, false, keys, deadline, session)
+    }
+
+    #[allow(clippy::fn_params_excessive_bools)]
+    fn enabled_full(
+        related: bool,
+        summaries: bool,
+        semantic_graph: bool,
+        semantic_alternative: bool,
+        keys: GraphKeys,
+        deadline: Duration,
+        session: Option<SessionKey>,
+    ) -> (Self, Option<mpsc::Receiver<ReprRequest>>) {
         let (tx, rx) = mpsc::channel(REPR_REQUEST_QUEUE);
-        let session_key = if related { session.map(Arc::new) } else { None };
+        let session_key = if related || semantic_graph {
+            session.map(Arc::new)
+        } else {
+            None
+        };
         let rt = Self {
             shared: Arc::new(ReprShared {
                 enabled: true,
                 epoch: AtomicU64::new(1),
                 related,
                 summaries,
+                semantic_graph,
+                semantic_alternative,
                 cache: Mutex::new(FieldCache::default()),
                 related_cache: Mutex::new(RelatedCache::default()),
+                semantic_alt_cache: Mutex::new(SemanticAltCache::default()),
                 related_store_budget: AtomicUsize::new(DEFAULT_STORE_BUDGET),
                 session_key,
                 tx: Mutex::new(Some(tx)),
@@ -1031,8 +1458,13 @@ impl RepresentationRuntime {
                 keys,
                 deadline,
                 in_flight: AtomicUsize::new(0),
+                active_job: Mutex::new(None),
+                revocation_notify: tokio::sync::Notify::new(),
+                has_revocation: AtomicBool::new(false),
                 #[cfg(test)]
                 worker_fault: std::sync::atomic::AtomicU8::new(0),
+                #[cfg(test)]
+                test_blocking_cancelled: AtomicU64::new(0),
             }),
         };
         (rt, Some(rx))
@@ -1060,8 +1492,11 @@ impl RepresentationRuntime {
                 epoch: AtomicU64::new(1),
                 related,
                 summaries,
+                semantic_graph: false,
+                semantic_alternative: false,
                 cache: Mutex::new(FieldCache::default()),
                 related_cache: Mutex::new(RelatedCache::default()),
+                semantic_alt_cache: Mutex::new(SemanticAltCache::default()),
                 related_store_budget: AtomicUsize::new(DEFAULT_STORE_BUDGET),
                 session_key: related.then(|| Arc::new(SessionKey::generate())),
                 tx: Mutex::new(None),
@@ -1071,8 +1506,13 @@ impl RepresentationRuntime {
                 keys: GraphKeys::process_keys(),
                 deadline: FIELD_DEADLINE,
                 in_flight: AtomicUsize::new(0),
+                active_job: Mutex::new(None),
+                revocation_notify: tokio::sync::Notify::new(),
+                has_revocation: AtomicBool::new(false),
                 #[cfg(test)]
                 worker_fault: std::sync::atomic::AtomicU8::new(0),
+                #[cfg(test)]
+                test_blocking_cancelled: AtomicU64::new(0),
             }),
         }
     }
@@ -1116,6 +1556,23 @@ impl RepresentationRuntime {
                 }
             }
         }
+        {
+            let cache = self
+                .shared
+                .semantic_alt_cache
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            for scope in cache
+                .entries
+                .keys()
+                .map(|key| key.field.scope)
+                .filter(matches_app)
+            {
+                if !scopes.contains(&scope) {
+                    scopes.push(scope);
+                }
+            }
+        }
         for scope in scopes {
             self.drop_scope(scope);
         }
@@ -1131,6 +1588,25 @@ impl RepresentationRuntime {
 
     pub fn summaries_enabled(&self) -> bool {
         self.shared.summaries
+    }
+
+    /// Effective `representation && semantic_graph` (ADR-0037 §4.3).
+    pub fn semantic_graph_enabled(&self) -> bool {
+        self.shared.enabled && self.shared.semantic_graph
+    }
+
+    /// Effective `representation && semantic_graph && semantic_alternative` (active in 0.7c).
+    pub fn semantic_alternative_enabled(&self) -> bool {
+        self.shared.enabled && self.shared.semantic_graph && self.shared.semantic_alternative
+    }
+
+    /// Effective Related v2 (`related && semantic_graph_effective`).
+    pub fn related_v2_enabled(&self) -> bool {
+        self.shared.enabled && self.shared.related && self.shared.semantic_graph
+    }
+
+    pub(crate) fn content_active(&self) -> bool {
+        self.shared.enabled && self.shared.semantic_graph
     }
 
     pub fn counters(&self) -> &ReprCounters {
@@ -1170,6 +1646,20 @@ impl RepresentationRuntime {
             .worker_fault
             .compare_exchange(expected, 0, Ordering::Relaxed, Ordering::Relaxed)
             .is_ok()
+    }
+
+    /// Test hook: record that a detached blocking closure observed its cancel flag.
+    #[cfg(test)]
+    pub(crate) fn note_test_blocking_cancelled(&self) {
+        self.shared
+            .test_blocking_cancelled
+            .fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// Test hook: number of detached blocking closures that observed cancellation.
+    #[cfg(test)]
+    pub(crate) fn test_blocking_cancelled(&self) -> u64 {
+        self.shared.test_blocking_cancelled.load(Ordering::Relaxed)
     }
 
     /// Test hook: move every Building/query deadline into the past so the Reader-side expiry
@@ -1227,12 +1717,20 @@ impl RepresentationRuntime {
             .fetch_add(1, Ordering::Relaxed);
     }
 
+    /// Record that safe mode withheld a configured content backend (ADR-0037 §4.4).
+    pub fn note_content_safe_off(&self) {
+        self.shared
+            .counters
+            .content_safe_off
+            .fetch_add(1, Ordering::Relaxed);
+    }
+
     /// Diagnostics lines for `gorca ctl status` and `counters.toml [extra]`: counts and bytes
     /// only, never content, keys or vectors (ADR-0036 §4.4).
     #[must_use]
     pub fn counters_extra(&self) -> String {
         let c = self.counters().snapshot();
-        format!(
+        let mut out = format!(
             "repr_field_builds = {}\nrepr_field_hits = {}\nrepr_field_misses = {}\nrepr_field_failures = {}\nrepr_field_stale_drops = {}\nrepr_field_evictions = {}\nrepr_field_nodes = {}\nrepr_field_edges = {}\nrepr_field_bytes = {}\nrepr_field_ms_p99 = {}\nrepr_safe_off = {}\nrepr_related_builds = {}\nrepr_related_queries = {}\nrepr_related_failures = {}\nrepr_vector_entries = {}\nrepr_vector_bytes = {}\nrepr_encode_failures = {}\nrepr_keys_blocked = {}\nrepr_revocations = {}\n",
             c.field_builds,
             c.field_hits,
@@ -1253,7 +1751,33 @@ impl RepresentationRuntime {
             c.encode_failures,
             c.keys_blocked,
             c.revocations,
-        )
+        );
+        if self.shared.semantic_graph || c.content_safe_off > 0 {
+            use std::fmt::Write as _;
+            let _ = write!(
+                out,
+                "repr_views_text_entries = {}\nrepr_views_text_bytes = {}\nrepr_views_struct_entries = {}\nrepr_views_struct_bytes = {}\nrepr_views_layout_entries = {}\nrepr_views_layout_bytes = {}\nrepr_views_code_entries = {}\nrepr_views_code_bytes = {}\nrepr_content_builds = {}\nrepr_content_queries = {}\nrepr_content_failures = {}\nrepr_enrich_queries = {}\nrepr_enrich_inferred = {}\nrepr_graph_edges = {}\nrepr_semantic_alt_queries = {}\nrepr_semantic_alt_hits = {}\nrepr_content_evictions = {}\nrepr_content_safe_off = {}\n",
+                c.views_text_entries,
+                c.views_text_bytes,
+                c.views_struct_entries,
+                c.views_struct_bytes,
+                c.views_layout_entries,
+                c.views_layout_bytes,
+                c.views_code_entries,
+                c.views_code_bytes,
+                c.content_builds,
+                c.content_queries,
+                c.content_failures,
+                c.enrich_queries,
+                c.enrich_inferred,
+                c.graph_edges,
+                c.semantic_alt_queries,
+                c.semantic_alt_hits,
+                c.content_evictions,
+                c.content_safe_off,
+            );
+        }
+        out
     }
 
     /// Look up a cached field without changing counters or LRU order (chooser counts/pages).
@@ -1465,18 +1989,63 @@ impl RepresentationRuntime {
             &context,
             &self.shared.params,
         );
-        RelatedKey::from_field(&field_key)
+        if self.shared.semantic_graph {
+            RelatedKey::for_content(&field_key)
+        } else {
+            RelatedKey::from_field(&field_key)
+        }
+    }
+
+    fn related_key_for_field(&self, field_key: &FieldKey) -> RelatedKey {
+        if self.shared.semantic_graph {
+            RelatedKey::for_content(field_key)
+        } else {
+            RelatedKey::from_field(field_key)
+        }
+    }
+
+    #[allow(clippy::trivially_copy_pass_by_ref)]
+    fn semantic_alt_key(
+        &self,
+        source: &ScopeSource,
+        epoch: Epoch,
+        availability: &Availability,
+        context: &Context,
+        node: u32,
+    ) -> SemanticAltKey {
+        let field = FieldKey::new(
+            source.scope(),
+            source.revision(),
+            epoch,
+            availability,
+            context,
+            &self.shared.params,
+        );
+        SemanticAltKey {
+            field,
+            node,
+            params_version: SEMANTIC_ALT_VERSION,
+            content_version: CONTENT_INDEX_VERSION,
+        }
     }
 
     fn refresh_vector_gauges(&self, cache: &RelatedCache) {
         let mut entries = 0u64;
         let mut bytes = 0u64;
+        let mut views = [[0u64; 2]; 4];
         for entry in cache.entries.values() {
             if let RelatedState::Ready { index, .. } = &entry.state {
                 entries = entries
                     .saturating_add(u64::try_from(index.vector_entries()).unwrap_or(u64::MAX));
                 bytes =
                     bytes.saturating_add(u64::try_from(index.store_bytes()).unwrap_or(u64::MAX));
+                if index.is_content() {
+                    for (slot, acc) in views.iter_mut().enumerate() {
+                        let (e, b) = index.view_stats(slot);
+                        acc[0] = acc[0].saturating_add(e);
+                        acc[1] = acc[1].saturating_add(b);
+                    }
+                }
             }
         }
         self.shared
@@ -1487,6 +2056,56 @@ impl RepresentationRuntime {
             .counters
             .vector_bytes
             .store(bytes, Ordering::Relaxed);
+        let c = &self.shared.counters;
+        c.views_text_entries.store(views[0][0], Ordering::Relaxed);
+        c.views_text_bytes.store(views[0][1], Ordering::Relaxed);
+        c.views_struct_entries.store(views[1][0], Ordering::Relaxed);
+        c.views_struct_bytes.store(views[1][1], Ordering::Relaxed);
+        c.views_layout_entries.store(views[2][0], Ordering::Relaxed);
+        c.views_layout_bytes.store(views[2][1], Ordering::Relaxed);
+        c.views_code_entries.store(views[3][0], Ordering::Relaxed);
+        c.views_code_bytes.store(views[3][1], Ordering::Relaxed);
+    }
+
+    /// Test-only: install a ready related index directly in the cache.
+    #[cfg(test)]
+    #[allow(clippy::trivially_copy_pass_by_ref)]
+    pub(crate) fn test_install_related(
+        &self,
+        source: &ScopeSource,
+        epoch: Epoch,
+        availability: &Availability,
+        context: &Context,
+        index: Arc<RelatedIndex>,
+    ) {
+        let field_key = FieldKey::new(
+            source.scope(),
+            source.revision(),
+            epoch,
+            availability,
+            context,
+            &self.shared.params,
+        );
+        let key = self.related_key_for_field(&field_key);
+        let mut cache = self
+            .shared
+            .related_cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        cache.entries.insert(
+            source.scope(),
+            RelatedEntry {
+                key,
+                field_key,
+                state: RelatedState::Ready {
+                    rev: field_key.revision,
+                    index,
+                },
+                tick: 0,
+                query: None,
+            },
+        );
+        cache.bytes = RelatedCache::recompute_bytes(&cache.entries);
     }
 
     /// Peek a warm related index without touching counters or LRU order.
@@ -1497,7 +2116,7 @@ impl RepresentationRuntime {
         availability: &Availability,
         context: &Context,
     ) -> RelatedLookup {
-        if !self.shared.enabled || !self.shared.related {
+        if !self.shared.enabled || !(self.shared.related || self.shared.semantic_graph) {
             return RelatedLookup::Disabled;
         }
         let key = self.related_key(source, epoch, *availability, *context);
@@ -1525,7 +2144,7 @@ impl RepresentationRuntime {
         availability: &Availability,
         context: &Context,
     ) -> RelatedLookup {
-        if !self.shared.enabled || !self.shared.related {
+        if !self.shared.enabled || !(self.shared.related || self.shared.semantic_graph) {
             return RelatedLookup::Disabled;
         }
         let key = self.related_key(source, epoch, *availability, *context);
@@ -1555,7 +2174,7 @@ impl RepresentationRuntime {
         context: &Context,
         current: Option<ReviewNode>,
     ) -> RelatedLookup {
-        if !self.shared.enabled || !self.shared.related {
+        if !self.shared.enabled || !(self.shared.related || self.shared.semantic_graph) {
             return RelatedLookup::Disabled;
         }
         if self.shared.session_key.is_none() {
@@ -1575,7 +2194,7 @@ impl RepresentationRuntime {
             context,
             &self.shared.params,
         );
-        let key = RelatedKey::from_field(&field_key);
+        let key = self.related_key_for_field(&field_key);
         let now = Instant::now();
         let mut cache = self
             .shared
@@ -1619,7 +2238,25 @@ impl RepresentationRuntime {
         }
         cache.tick = cache.tick.saturating_add(1);
         let tick = cache.tick;
-        let reserved_bytes = self.shared.related_store_budget.load(Ordering::Relaxed);
+        // Reserve the store budget capped by the remaining cache headroom after other scopes,
+        // so a pending build neither claims the full 96 MiB beside warm indexes nor lets two
+        // concurrent builds account above RELATED_CACHE_BUDGET.
+        let other_bytes = cache
+            .entries
+            .iter()
+            .filter(|(entry_scope, _)| **entry_scope != scope)
+            .map(|(_, entry)| match &entry.state {
+                RelatedState::Ready { index, .. } => index.bytes(),
+                RelatedState::Building { reserved_bytes, .. } => *reserved_bytes,
+                RelatedState::Off | RelatedState::Absent | RelatedState::Failed { .. } => 0,
+            })
+            .fold(0usize, usize::saturating_add);
+        let headroom = RELATED_CACHE_BUDGET.saturating_sub(other_bytes);
+        let reserved_bytes = self
+            .shared
+            .related_store_budget
+            .load(Ordering::Relaxed)
+            .min(headroom);
         cache.entries.insert(
             scope,
             RelatedEntry {
@@ -1635,12 +2272,24 @@ impl RepresentationRuntime {
             },
         );
         cache.bytes = RelatedCache::recompute_bytes(&cache.entries);
-        let _ = cache.evict_to_budget(RELATED_CACHE_BUDGET, None);
+        let (_, content_evicted) = cache.evict_to_budget(RELATED_CACHE_BUDGET, None);
+        if content_evicted > 0 {
+            self.shared.counters.content_evictions.fetch_add(
+                u64::try_from(content_evicted).unwrap_or(u64::MAX),
+                Ordering::Relaxed,
+            );
+        }
         self.refresh_vector_gauges(&cache);
         self.shared
             .counters
             .related_builds
             .fetch_add(1, Ordering::Relaxed);
+        if self.content_active() {
+            self.shared
+                .counters
+                .content_builds
+                .fetch_add(1, Ordering::Relaxed);
+        }
         RelatedLookup::Pending
     }
 
@@ -1653,7 +2302,7 @@ impl RepresentationRuntime {
         context: &Context,
         node_index: u32,
     ) -> RelatedQueryLookup {
-        if !self.shared.enabled || !self.shared.related {
+        if !self.shared.enabled || !(self.shared.related || self.shared.semantic_graph) {
             return RelatedQueryLookup::Disabled;
         }
         let key = self.related_key(source, epoch, *availability, *context);
@@ -1707,7 +2356,7 @@ impl RepresentationRuntime {
         context: &Context,
         node_index: u32,
     ) -> RelatedQueryLookup {
-        if !self.shared.enabled || !self.shared.related {
+        if !self.shared.enabled || !(self.shared.related || self.shared.semantic_graph) {
             return RelatedQueryLookup::Disabled;
         }
         let key = self.related_key(source, epoch, *availability, *context);
@@ -1793,7 +2442,214 @@ impl RepresentationRuntime {
             .counters
             .related_queries
             .fetch_add(1, Ordering::Relaxed);
+        if self.content_active() {
+            self.shared
+                .counters
+                .content_queries
+                .fetch_add(1, Ordering::Relaxed);
+        }
         RelatedQueryLookup::Pending
+    }
+
+    /// Look up a cached semantic-alternative result without requesting work.
+    #[allow(clippy::trivially_copy_pass_by_ref)]
+    pub fn semantic_alt_lookup(
+        &self,
+        source: &ScopeSource,
+        epoch: Epoch,
+        availability: &Availability,
+        context: &Context,
+        node: u32,
+    ) -> SemanticAltLookup {
+        if !self.semantic_alternative_enabled() {
+            return SemanticAltLookup::Disabled;
+        }
+        let key = self.semantic_alt_key(source, epoch, availability, context, node);
+        let now = Instant::now();
+        let (found, expired) = self
+            .shared
+            .semantic_alt_cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .lookup(&key, now);
+        if expired {
+            self.shared
+                .counters
+                .related_failures
+                .fetch_add(1, Ordering::Relaxed);
+        }
+        found
+    }
+
+    /// Look up a cached semantic-alternative result or queue one 250 ms worker job.
+    #[allow(clippy::too_many_arguments, clippy::trivially_copy_pass_by_ref)]
+    pub fn semantic_alt_or_request(
+        &self,
+        source: &ScopeSource,
+        epoch: Epoch,
+        availability: &Availability,
+        context: &Context,
+        field: Arc<ScopeField>,
+        index: Option<Arc<RelatedIndex>>,
+        field_node: u32,
+        related_node: Option<u32>,
+    ) -> SemanticAltLookup {
+        if !self.semantic_alternative_enabled() {
+            return SemanticAltLookup::Disabled;
+        }
+        let key = self.semantic_alt_key(source, epoch, availability, context, field_node);
+        let now = Instant::now();
+        let mut cache = self
+            .shared
+            .semantic_alt_cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let (found, expired) = cache.lookup(&key, now);
+        if expired {
+            self.shared
+                .counters
+                .related_failures
+                .fetch_add(1, Ordering::Relaxed);
+        }
+        match found {
+            SemanticAltLookup::Ready(alt) => return SemanticAltLookup::Ready(alt),
+            SemanticAltLookup::Pending => return SemanticAltLookup::Pending,
+            SemanticAltLookup::Failed(_)
+            | SemanticAltLookup::Missing
+            | SemanticAltLookup::Disabled => {}
+        }
+        let Some(tx) = self.sender() else {
+            self.shared
+                .counters
+                .related_failures
+                .fetch_add(1, Ordering::Relaxed);
+            return SemanticAltLookup::Failed(ReprError::Unavailable);
+        };
+        let job = self.shared.next_job.fetch_add(1, Ordering::Relaxed);
+        let deadline = now + SEMANTIC_ALT_DEADLINE;
+        let request = ReprRequest {
+            job,
+            key: key.field,
+            source: source.clone(),
+            kind: ReprRequestKind::SemanticAlternative {
+                field,
+                index,
+                field_node,
+                related_node,
+            },
+            deadline,
+        };
+        if tx.try_send(request).is_err() {
+            self.shared
+                .counters
+                .related_failures
+                .fetch_add(1, Ordering::Relaxed);
+            return SemanticAltLookup::Failed(ReprError::Unavailable);
+        }
+        cache.insert_pending(key, job, deadline);
+        cache.evict_to_budget(CONTENT_OVERLAY_BUDGET, Some(key));
+        SemanticAltLookup::Pending
+    }
+
+    /// Logical bytes charged to the semantic-alternative side cache (bounded by
+    /// [`CONTENT_OVERLAY_BUDGET`]).
+    #[must_use]
+    pub fn semantic_alt_cache_bytes(&self) -> usize {
+        self.shared
+            .semantic_alt_cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .bytes
+    }
+
+    /// Number of semantic-alternative side-cache entries (Ready, Pending and Failed).
+    #[must_use]
+    pub fn semantic_alt_cache_entries(&self) -> usize {
+        self.shared
+            .semantic_alt_cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .entries
+            .len()
+    }
+
+    fn complete_semantic_alt(&self, reply: &ReprReply) -> bool {
+        let (job, key_field, node, alt, err) = match reply {
+            ReprReply::SemanticAltDone {
+                job,
+                key,
+                node,
+                alt,
+            } => (*job, *key, *node, Some(*alt), None),
+            ReprReply::SemanticAltFailed {
+                job,
+                key,
+                node,
+                err,
+            } => (*job, *key, *node, None, Some(*err)),
+            ReprReply::Built { .. }
+            | ReprReply::Failed { .. }
+            | ReprReply::RelatedBuilt { .. }
+            | ReprReply::RelatedQueried { .. }
+            | ReprReply::RelatedBuildFailed { .. }
+            | ReprReply::RelatedQueryFailed { .. } => return false,
+        };
+        let key = SemanticAltKey {
+            field: key_field,
+            node,
+            params_version: SEMANTIC_ALT_VERSION,
+            content_version: CONTENT_INDEX_VERSION,
+        };
+        let mut cache = self
+            .shared
+            .semantic_alt_cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let accepted = if let Some(entry) = cache.entries.get_mut(&key) {
+            if matches!(entry.state, SemanticAltState::Pending { job: j, .. } if j == job) {
+                match (alt, err) {
+                    (Some(found), _) => {
+                        entry.state = SemanticAltState::Ready(found);
+                        self.shared
+                            .counters
+                            .semantic_alt_queries
+                            .fetch_add(1, Ordering::Relaxed);
+                        if found.is_some() {
+                            self.shared
+                                .counters
+                                .semantic_alt_hits
+                                .fetch_add(1, Ordering::Relaxed);
+                        }
+                    }
+                    (None, Some(err)) => {
+                        entry.state = SemanticAltState::Failed {
+                            err,
+                            at: Instant::now(),
+                        };
+                        self.shared
+                            .counters
+                            .related_failures
+                            .fetch_add(1, Ordering::Relaxed);
+                    }
+                    (None, None) => return false,
+                }
+                true
+            } else {
+                false
+            }
+        } else {
+            false
+        };
+        if accepted {
+            let tick = cache.tick.saturating_add(1);
+            cache.tick = tick;
+            if let Some(entry) = cache.entries.get_mut(&key) {
+                entry.tick = tick;
+            }
+            cache.bytes = cache.recompute_bytes();
+            cache.evict_to_budget(CONTENT_OVERLAY_BUDGET, Some(key));
+        }
+        accepted
     }
 
     /// Transition every expired Building/query entry to a typed timeout failure; returns how
@@ -1831,6 +2687,22 @@ impl RepresentationRuntime {
                 expired = expired.saturating_add(n);
             }
         }
+        {
+            let mut cache = self
+                .shared
+                .semantic_alt_cache
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            let n = cache.expire_due(now);
+            cache.evict_to_budget(CONTENT_OVERLAY_BUDGET, None);
+            if n > 0 {
+                self.shared
+                    .counters
+                    .related_failures
+                    .fetch_add(u64::try_from(n).unwrap_or(u64::MAX), Ordering::Relaxed);
+                expired = expired.saturating_add(n);
+            }
+        }
         expired
     }
 
@@ -1848,17 +2720,18 @@ impl RepresentationRuntime {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .next_deadline();
-        match (field, related) {
-            (Some(a), Some(b)) => Some(a.min(b)),
-            (Some(a), None) => Some(a),
-            (None, Some(b)) => Some(b),
-            (None, None) => None,
-        }
+        let semantic = self
+            .shared
+            .semantic_alt_cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .next_deadline();
+        [field, related, semantic].into_iter().flatten().min()
     }
 
     fn complete_related(&self, reply: &ReprReply) -> bool {
         let field_key = reply.key();
-        let rkey = RelatedKey::from_field(&field_key);
+        let rkey = self.related_key_for_field(&field_key);
         let scope = field_key.scope;
         let mut cache = self
             .shared
@@ -1892,8 +2765,29 @@ impl RepresentationRuntime {
                     state: QueryState::Ready(Arc::new(ranking.clone())),
                 });
                 entry.tick = tick;
+                if index.is_content()
+                    && let Some((_, ranking)) = query
+                    && ranking.params_version == gorca_content::RELATED_V2_VERSION
+                {
+                    self.shared
+                        .counters
+                        .enrich_queries
+                        .fetch_add(1, Ordering::Relaxed);
+                    if ranking.inferred_mask != 0 {
+                        self.shared
+                            .counters
+                            .enrich_inferred
+                            .fetch_add(1, Ordering::Relaxed);
+                    }
+                }
                 cache.bytes = RelatedCache::recompute_bytes(&cache.entries);
-                let _ = cache.evict_to_budget(RELATED_CACHE_BUDGET, None);
+                let (_, content_evicted) = cache.evict_to_budget(RELATED_CACHE_BUDGET, None);
+                if content_evicted > 0 {
+                    self.shared.counters.content_evictions.fetch_add(
+                        u64::try_from(content_evicted).unwrap_or(u64::MAX),
+                        Ordering::Relaxed,
+                    );
+                }
                 self.refresh_vector_gauges(&cache);
                 true
             }
@@ -1922,6 +2816,18 @@ impl RepresentationRuntime {
                 }
                 query.state = QueryState::Ready(Arc::new(ranking.clone()));
                 entry.tick = tick;
+                if ranking.params_version == gorca_content::RELATED_V2_VERSION {
+                    self.shared
+                        .counters
+                        .enrich_queries
+                        .fetch_add(1, Ordering::Relaxed);
+                    if ranking.inferred_mask != 0 {
+                        self.shared
+                            .counters
+                            .enrich_inferred
+                            .fetch_add(1, Ordering::Relaxed);
+                    }
+                }
                 true
             }
             ReprReply::RelatedBuildFailed { job, key, err } => {
@@ -1943,6 +2849,12 @@ impl RepresentationRuntime {
                     .counters
                     .related_failures
                     .fetch_add(1, Ordering::Relaxed);
+                if self.shared.semantic_graph {
+                    self.shared
+                        .counters
+                        .content_failures
+                        .fetch_add(1, Ordering::Relaxed);
+                }
                 self.refresh_vector_gauges(&cache);
                 true
             }
@@ -1973,9 +2885,18 @@ impl RepresentationRuntime {
                     .counters
                     .related_failures
                     .fetch_add(1, Ordering::Relaxed);
+                if self.shared.semantic_graph {
+                    self.shared
+                        .counters
+                        .content_failures
+                        .fetch_add(1, Ordering::Relaxed);
+                }
                 true
             }
-            ReprReply::Built { .. } | ReprReply::Failed { .. } => false,
+            ReprReply::Built { .. }
+            | ReprReply::Failed { .. }
+            | ReprReply::SemanticAltDone { .. }
+            | ReprReply::SemanticAltFailed { .. } => false,
         }
     }
 
@@ -1987,6 +2908,9 @@ impl RepresentationRuntime {
         }
         if reply.is_related() {
             return self.complete_related(reply);
+        }
+        if reply.is_semantic_alt() {
+            return self.complete_semantic_alt(reply);
         }
         {
             let mut cache = self
@@ -2040,7 +2964,9 @@ impl RepresentationRuntime {
                 ReprReply::RelatedBuilt { .. }
                 | ReprReply::RelatedQueried { .. }
                 | ReprReply::RelatedBuildFailed { .. }
-                | ReprReply::RelatedQueryFailed { .. } => return false,
+                | ReprReply::RelatedQueryFailed { .. }
+                | ReprReply::SemanticAltDone { .. }
+                | ReprReply::SemanticAltFailed { .. } => return false,
             }
         }
         true
@@ -2113,9 +3039,167 @@ impl RepresentationRuntime {
             .count()
     }
 
+    /// Register the supervisor's currently running job cancel flag for revocation.
+    pub(crate) fn begin_active_job(&self, job: u64, scope: GraphScope, cancel: Arc<AtomicBool>) {
+        *self
+            .shared
+            .active_job
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(ActiveJob { job, scope, cancel });
+    }
+
+    /// Clear the active-job registration after the supervisor finishes/aborts the job.
+    pub(crate) fn finish_active_job(&self, job: u64) {
+        let mut active = self
+            .shared
+            .active_job
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if active.as_ref().is_some_and(|active| active.job == job) {
+            *active = None;
+        }
+    }
+
+    fn cancel_active_scope(&self, scope: GraphScope) {
+        if let Some(active) = self
+            .shared
+            .active_job
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            && active.scope == scope
+        {
+            active.cancel.store(true, Ordering::Relaxed);
+        }
+    }
+
+    fn cancel_active_all(&self) {
+        if let Some(active) = self
+            .shared
+            .active_job
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+        {
+            active.cancel.store(true, Ordering::Relaxed);
+        }
+    }
+
+    /// Whether a queued/active request belongs to a revoked epoch/scope entry.
+    pub(crate) fn request_is_revoked(&self, req: &ReprRequest) -> bool {
+        if req.key.epoch != self.epoch() {
+            return true;
+        }
+        if !self.shared.has_revocation.load(Ordering::Relaxed) {
+            return false;
+        }
+        let scope = req.key.scope;
+        match req.kind {
+            ReprRequestKind::Field => {
+                let cache = self
+                    .shared
+                    .cache
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner);
+                !cache.entries.get(&scope).is_some_and(|entry| {
+                    matches!(entry.state, FieldState::Building { job, .. } if job == req.job)
+                })
+            }
+            ReprRequestKind::RelatedBuild { .. } => {
+                let cache = self
+                    .shared
+                    .related_cache
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner);
+                !cache.entries.get(&scope).is_some_and(|entry| {
+                    matches!(entry.state, RelatedState::Building { job, .. } if job == req.job)
+                })
+            }
+            ReprRequestKind::RelatedQuery { current, .. } => {
+                let cache = self
+                    .shared
+                    .related_cache
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner);
+                !cache.entries.get(&scope).is_some_and(|entry| {
+                    entry.query.as_ref().is_some_and(|query| {
+                        query.node == current
+                            && matches!(query.state, QueryState::Pending { job, .. } if job == req.job)
+                    })
+                })
+            }
+            ReprRequestKind::SemanticAlternative { field_node, .. } => {
+                let cache = self
+                    .shared
+                    .semantic_alt_cache
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner);
+                !cache.entries.iter().any(|(key, entry)| {
+                    key.field == req.key
+                        && key.node == field_node
+                        && matches!(entry.state, SemanticAltState::Pending { job, .. } if job == req.job)
+                })
+            }
+        }
+    }
+
+    /// Whether the currently running job was revoked by epoch bump/scope drop.
+    pub(crate) fn active_job_revoked(&self, job: u64, key: &FieldKey) -> bool {
+        if key.epoch != self.epoch() {
+            return true;
+        }
+        let scope = key.scope;
+        let field_active = {
+            let cache = self
+                .shared
+                .cache
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            cache.entries.get(&scope).is_some_and(
+                |entry| matches!(entry.state, FieldState::Building { job: j, .. } if j == job),
+            )
+        };
+        if field_active {
+            return false;
+        }
+        let related_active = {
+            let cache = self
+                .shared
+                .related_cache
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            cache.entries.get(&scope).is_some_and(|entry| {
+                matches!(entry.state, RelatedState::Building { job: j, .. } if j == job)
+                    || entry.query.as_ref().is_some_and(|query| {
+                        matches!(query.state, QueryState::Pending { job: j, .. } if j == job)
+                    })
+            })
+        };
+        if related_active {
+            return false;
+        }
+        let semantic_active = {
+            let cache = self
+                .shared
+                .semantic_alt_cache
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            cache.entries.values().any(
+                |entry| matches!(entry.state, SemanticAltState::Pending { job: j, .. } if j == job),
+            )
+        };
+        !semantic_active
+    }
+
+    /// Future resolved when a revocation notification arrives.
+    pub(crate) async fn revocation_notified(&self) {
+        self.shared.revocation_notify.notified().await;
+    }
+
     /// Drop a scope's cached/building field and related index (scope close, app Gone, doc
     /// closed, revocation).
     pub fn drop_scope(&self, scope: GraphScope) {
+        self.cancel_active_scope(scope);
         {
             let mut cache = self
                 .shared
@@ -2137,12 +3221,20 @@ impl RepresentationRuntime {
                 .revocations
                 .fetch_add(1, Ordering::Relaxed);
         }
+        self.shared
+            .semantic_alt_cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove_scope(scope);
         self.refresh_vector_gauges(&rel);
+        self.shared.has_revocation.store(true, Ordering::Relaxed);
+        self.shared.revocation_notify.notify_one();
     }
 
     /// Drop every cached field, related index and query (privacy epoch bump, masking, config
     /// reload). Dropped related indexes are counted as revocations.
     pub fn clear(&self) {
+        self.cancel_active_all();
         {
             let mut cache = self
                 .shared
@@ -2164,7 +3256,14 @@ impl RepresentationRuntime {
                 Ordering::Relaxed,
             );
         }
+        self.shared
+            .semantic_alt_cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
         self.refresh_vector_gauges(&rel);
+        self.shared.has_revocation.store(true, Ordering::Relaxed);
+        self.shared.revocation_notify.notify_one();
     }
 
     /// Record a field build duration for diagnostics (milliseconds).
@@ -2236,6 +3335,22 @@ impl RepresentationRuntime {
             }
             failed = failed.saturating_add(n);
         }
+        {
+            let n = self
+                .shared
+                .semantic_alt_cache
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .fail_in_flight(err);
+            if n > 0 {
+                self.shared
+                    .counters
+                    .related_failures
+                    .fetch_add(u64::try_from(n).unwrap_or(u64::MAX), Ordering::Relaxed);
+            }
+            failed = failed.saturating_add(n);
+        }
+        self.cancel_active_all();
         self.shared.in_flight.store(0, Ordering::Relaxed);
         failed
     }

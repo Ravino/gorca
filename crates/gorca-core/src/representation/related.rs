@@ -13,9 +13,14 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use gorca_content::{
+    EnrichParams, FuseParams, RelatedQuery as ContentQuery, RelatedV2Params, SIMILARITY_V2,
+    ViewSet, rank_related_v2,
+};
 use gorca_features::{
-    CandidateOutcome, DefaultPrivacyPolicy, EncodedViews, Exclusion, FeatureStore,
-    HASH_NGRAM_STRUCT, HASH_NGRAM_TEXT, HmacSha256, SessionKey, encode_candidate,
+    CandidateOutcome, DefaultPrivacyPolicy, EncodedVector, EncodedViews, Exclusion, FeatureStore,
+    HASH_CODE, HASH_LAYOUT, HASH_NGRAM_STRUCT, HASH_NGRAM_TEXT, HmacSha256, SessionKey,
+    ViewsOutcome, encode_candidate, encode_views,
 };
 use gorca_graph::{GraphKeys, GraphScope};
 use gorca_model::Epoch;
@@ -32,6 +37,29 @@ use crate::review::cursor::ReviewNode;
 pub const RELATED_QUERY_DEADLINE: Duration = Duration::from_millis(50);
 /// Bulk deadline of one related index build per scope (ADR-0036 §5.3).
 pub const RELATED_BUILD_DEADLINE: Duration = Duration::from_millis(800);
+
+/// Parameter version of the Related v2 content index (ADR-0037 §3.6).
+pub const CONTENT_INDEX_VERSION: &str = "content.v1+fusion.v1+similarity.v2+related.v2+enrich.v1";
+/// Parameter version echoed by Related v1 rankings.
+pub const RELATED_V1_VERSION: &str = "related.v1";
+
+// Test-only per-thread count of prebuilt node views, proving warm queries never rebuild them
+// without cross-test interference.
+#[cfg(test)]
+std::thread_local! {
+    static TEST_VIEW_BUILDS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+fn note_test_view_build() {
+    TEST_VIEW_BUILDS.with(|c| c.set(c.get().saturating_add(1)));
+}
+
+/// Test-only snapshot of the current thread's view-build counter.
+#[cfg(test)]
+pub(crate) fn test_view_builds() -> u64 {
+    TEST_VIEW_BUILDS.with(std::cell::Cell::get)
+}
 
 /// Cache key of one immutable related index: scope, live revision, privacy epoch and the same
 /// availability/context/table fingerprint as the field key (proximity depends on phi/psi, which
@@ -61,6 +89,15 @@ impl RelatedKey {
             params_version: key.params_version,
         }
     }
+
+    /// Derive the content-backend index key from a field key (ADR-0037 §5.3).
+    #[must_use]
+    pub fn for_content(key: &FieldKey) -> Self {
+        Self {
+            params_version: CONTENT_INDEX_VERSION,
+            ..Self::from_field(key)
+        }
+    }
 }
 
 /// Query result of one current block: ranked candidate node indexes (no scores).
@@ -68,8 +105,12 @@ impl RelatedKey {
 pub struct RelatedRanking {
     pub indices: Vec<u32>,
     pub partial: bool,
-    /// The current block had no eligible text vector (or was outside the index).
+    /// The current block had no eligible content view (or was outside the index).
     pub absent: bool,
+    /// Views inferred by Related v2 enrichment (0 for v1); provenance for disclosure only.
+    pub inferred_mask: u8,
+    /// Ranking parameter version.
+    pub params_version: &'static str,
 }
 
 /// Per-node mapping into the unique content-key slots of one related index.
@@ -77,6 +118,8 @@ pub struct RelatedRanking {
 pub struct RelatedNode {
     pub text: Option<u32>,
     pub structure: Option<u32>,
+    pub layout: Option<u32>,
+    pub code: Option<u32>,
 }
 
 /// Immutable per-scope related index (ADR-0036 §5.2). Holds shared unit vectors in a RAM
@@ -87,10 +130,16 @@ pub struct RelatedIndex {
     pub nodes: Arc<[RelatedNode]>,
     pub text_keys: Arc<[ContentKey]>,
     pub struct_keys: Arc<[ContentKey]>,
+    pub layout_keys: Arc<[ContentKey]>,
+    pub code_keys: Arc<[ContentKey]>,
     text_index: ExactF32,
     struct_index: ExactF32,
     store: FeatureStore,
+    /// Prebuilt immutable query/candidate views for the content backend, constructed once from
+    /// the shared unit vectors (no per-query copies or re-normalisation).
+    node_views: Arc<[Option<ViewSet>]>,
     proximity: Arc<[Vec<(u32, u16)>]>,
+    content: bool,
     partial: bool,
     /// Full charged heap cost: feature store + side tables + exact-index map overhead.
     accounted_bytes: usize,
@@ -104,6 +153,9 @@ impl std::fmt::Debug for RelatedIndex {
             .field("nodes", &self.nodes.len())
             .field("text_keys", &self.text_keys.len())
             .field("struct_keys", &self.struct_keys.len())
+            .field("layout_keys", &self.layout_keys.len())
+            .field("code_keys", &self.code_keys.len())
+            .field("content", &self.content)
             .field("bytes", &self.accounted_bytes)
             .field("partial", &self.partial)
             .finish_non_exhaustive()
@@ -160,6 +212,215 @@ impl RelatedIndex {
             .is_some_and(|n| n.text.is_some())
     }
 
+    /// Whether this is a Related v2 content index (`semantic_graph` active).
+    #[must_use]
+    pub const fn is_content(&self) -> bool {
+        self.content
+    }
+
+    /// Read-only prebuilt per-node content views (aligned with graph node indices).
+    #[must_use]
+    pub fn content_views(&self) -> &[Option<ViewSet>] {
+        &self.node_views
+    }
+
+    /// Whether the query block has any available content view (v1: Text).
+    #[must_use]
+    pub fn has_query(&self, index: u32) -> bool {
+        usize::try_from(index)
+            .ok()
+            .and_then(|i| self.nodes.get(i))
+            .is_some_and(|n| {
+                if self.content {
+                    n.text.is_some()
+                        || n.structure.is_some()
+                        || n.layout.is_some()
+                        || n.code.is_some()
+                } else {
+                    n.text.is_some()
+                }
+            })
+    }
+
+    /// Count of eligible nodes with each content view (Text, Struct, Layout, Code).
+    #[must_use]
+    pub fn view_counts(&self) -> super::ContentViewCounts {
+        let mut out = super::ContentViewCounts::default();
+        if !self.content {
+            out.text = u32::try_from(self.text_keys.len()).unwrap_or(u32::MAX);
+            return out;
+        }
+        for node in self.nodes.iter() {
+            out.text = out.text.saturating_add(u32::from(node.text.is_some()));
+            out.structure = out
+                .structure
+                .saturating_add(u32::from(node.structure.is_some()));
+            out.layout = out.layout.saturating_add(u32::from(node.layout.is_some()));
+            out.code = out.code.saturating_add(u32::from(node.code.is_some()));
+        }
+        out
+    }
+
+    /// `(unique entries, payload bytes)` of one active content view for diagnostics.
+    #[must_use]
+    pub fn view_stats(&self, view: usize) -> (u64, u64) {
+        let (keys, dim) = match view {
+            0 => (self.text_keys.len(), HASH_NGRAM_TEXT.dim),
+            1 => (self.struct_keys.len(), HASH_NGRAM_STRUCT.dim),
+            2 => (self.layout_keys.len(), HASH_LAYOUT.dim),
+            3 => (self.code_keys.len(), HASH_CODE.dim),
+            _ => return (0, 0),
+        };
+        let bytes = keys
+            .saturating_mul(usize::from(dim))
+            .saturating_mul(std::mem::size_of::<f32>());
+        (
+            u64::try_from(keys).unwrap_or(u64::MAX),
+            u64::try_from(bytes).unwrap_or(u64::MAX),
+        )
+    }
+
+    fn rank_content(
+        &self,
+        current: u32,
+        cancel: Option<&AtomicBool>,
+    ) -> Result<RelatedRanking, ReprError> {
+        let cancelled = || cancel.is_some_and(|c| c.load(Ordering::Relaxed));
+        if cancelled() {
+            return Err(ReprError::Canceled);
+        }
+        let n = self.nodes.len();
+        let partial = self.partial;
+        let absent = || RelatedRanking {
+            indices: Vec::new(),
+            partial,
+            absent: true,
+            inferred_mask: 0,
+            params_version: gorca_content::RELATED_V2_VERSION,
+        };
+        let Some(current_usize) = usize::try_from(current).ok().filter(|&i| i < n) else {
+            return Ok(absent());
+        };
+        let Some(q_view) = self.node_views.get(current_usize).and_then(|v| v.as_ref()) else {
+            return Ok(absent());
+        };
+        // Borrow the prebuilt node views read-only: no ViewSet::new, vector copies, or
+        // payload-sized per-query allocations.
+        let candidates: &[Option<ViewSet>] = &self.node_views;
+        let q_text_key = self.nodes[current_usize]
+            .text
+            .and_then(|slot| self.text_keys.get(slot as usize).copied());
+        let q_code_key = self.nodes[current_usize]
+            .code
+            .and_then(|slot| self.code_keys.get(slot as usize).copied());
+        let excluded = |i: usize| -> bool {
+            let Some(node) = self.nodes.get(i) else {
+                return true;
+            };
+            if let Some(key) = q_text_key
+                && node
+                    .text
+                    .and_then(|slot| self.text_keys.get(slot as usize).copied())
+                    == Some(key)
+            {
+                return true;
+            }
+            if let Some(key) = q_code_key
+                && node
+                    .code
+                    .and_then(|slot| self.code_keys.get(slot as usize).copied())
+                    == Some(key)
+            {
+                return true;
+            }
+            false
+        };
+        // UI graph proximity <= 2 hops with psi > 0, ordered (hops asc, psi desc, node asc).
+        // Skip the O(n) scratch allocation entirely when the query node has no adjacency.
+        let graph_order: Vec<u32> = if let Some(adj) = self.proximity.get(current_usize) {
+            let mut best: Vec<Option<(u8, u16)>> = vec![None; n];
+            for &(mid, psi1) in adj {
+                if cancelled() {
+                    return Err(ReprError::Canceled);
+                }
+                let mid_usize = mid as usize;
+                if mid_usize >= n || mid_usize == current_usize {
+                    continue;
+                }
+                match &mut best[mid_usize] {
+                    Some((1, old)) if *old >= psi1 => {}
+                    _ => best[mid_usize] = Some((1, psi1)),
+                }
+                if let Some(adj2) = self.proximity.get(mid_usize) {
+                    for &(target, psi2) in adj2 {
+                        let target_usize = target as usize;
+                        if target_usize >= n || target_usize == current_usize {
+                            continue;
+                        }
+                        let path_psi = psi1.min(psi2);
+                        match best[target_usize] {
+                            Some((1, _)) => {}
+                            Some((2, old)) if old >= path_psi => {}
+                            _ => best[target_usize] = Some((2, path_psi)),
+                        }
+                    }
+                }
+            }
+            let mut proximity: Vec<(u8, u16, u32)> = best
+                .iter()
+                .enumerate()
+                .filter_map(|(i, b)| {
+                    b.and_then(|(hops, psi)| u32::try_from(i).ok().map(|idx| (hops, psi, idx)))
+                })
+                .collect();
+            proximity.sort_by(|a, b| {
+                a.0.cmp(&b.0)
+                    .then_with(|| b.1.cmp(&a.1))
+                    .then_with(|| a.2.cmp(&b.2))
+            });
+            proximity.into_iter().map(|(_, _, idx)| idx).collect()
+        } else {
+            Vec::new()
+        };
+        let cancel_fn = || cancelled();
+        let ranked = rank_related_v2(
+            &ContentQuery {
+                query_index: Some(current),
+                query: q_view,
+                candidates,
+                excluded: &excluded,
+                graph_order: &graph_order,
+                partial,
+            },
+            &SIMILARITY_V2,
+            &FuseParams::v1(),
+            &EnrichParams::v1(),
+            &RelatedV2Params::v2(),
+            &cancel_fn,
+        )
+        .map_err(|err| match err {
+            gorca_content::ContentError::Cancelled => ReprError::Canceled,
+            gorca_content::ContentError::InvalidMask
+            | gorca_content::ContentError::InvalidVector(_)
+            | gorca_content::ContentError::NonFiniteVector
+            | gorca_content::ContentError::InvalidPriors
+            | gorca_content::ContentError::InvalidParams
+            | gorca_content::ContentError::Uncalibrated(_)
+            | gorca_content::ContentError::TooManyNodes
+            | gorca_content::ContentError::InvalidEnrich
+            | gorca_content::ContentError::UnsupportedHops
+            | gorca_content::ContentError::InvalidRanking
+            | gorca_content::ContentError::Export => ReprError::Internal,
+        })?;
+        Ok(RelatedRanking {
+            indices: ranked.indices,
+            partial: ranked.partial,
+            absent: false,
+            inferred_mask: ranked.inferred_mask,
+            params_version: ranked.params_version,
+        })
+    }
+
     fn candidate(&self, node_index: u32, query_slot: u32) -> bool {
         usize::try_from(node_index)
             .ok()
@@ -176,10 +437,23 @@ impl RelatedIndex {
                 indices: Vec::new(),
                 partial: self.partial,
                 absent: true,
+                inferred_mask: 0,
+                params_version: RELATED_V1_VERSION,
             })
     }
 
     fn rank_cancelable(
+        &self,
+        current: u32,
+        cancel: Option<&AtomicBool>,
+    ) -> Result<RelatedRanking, ReprError> {
+        if self.content {
+            return self.rank_content(current, cancel);
+        }
+        self.rank_v1_cancelable(current, cancel)
+    }
+
+    fn rank_v1_cancelable(
         &self,
         current: u32,
         cancel: Option<&AtomicBool>,
@@ -195,6 +469,8 @@ impl RelatedIndex {
                 indices: Vec::new(),
                 partial,
                 absent: true,
+                inferred_mask: 0,
+                params_version: RELATED_V1_VERSION,
             });
         };
         let Some(query_slot) = self.nodes[current_usize].text else {
@@ -202,6 +478,8 @@ impl RelatedIndex {
                 indices: Vec::new(),
                 partial,
                 absent: true,
+                inferred_mask: 0,
+                params_version: RELATED_V1_VERSION,
             });
         };
         let Some(q_text) = self.text_index.vector(ItemId(query_slot)) else {
@@ -209,6 +487,8 @@ impl RelatedIndex {
                 indices: Vec::new(),
                 partial,
                 absent: true,
+                inferred_mask: 0,
+                params_version: RELATED_V1_VERSION,
             });
         };
         let mut text_rank = vec![0u32; n];
@@ -397,6 +677,8 @@ impl RelatedIndex {
             indices: scored.into_iter().map(|(node, _)| node).collect(),
             partial,
             absent: false,
+            inferred_mask: 0,
+            params_version: RELATED_V1_VERSION,
         })
     }
 }
@@ -416,6 +698,60 @@ pub(crate) fn build_related_index_with_budget(
     counters: &ReprCounters,
     current: Option<ReviewNode>,
     store_budget: usize,
+) -> Result<(RelatedIndex, Option<(u32, RelatedRanking)>), ReprError> {
+    build_related_index_mode(
+        source,
+        key,
+        params,
+        keys,
+        session,
+        cancel,
+        counters,
+        current,
+        store_budget,
+        false,
+    )
+}
+
+/// Build one Related v2 multi-view content index (ADR-0037 §3.6). Same deadlines/budget as v1.
+#[allow(clippy::too_many_arguments, clippy::needless_range_loop)]
+pub(crate) fn build_content_index_with_budget(
+    source: &ScopeSource,
+    key: &FieldKey,
+    params: &FieldParams,
+    keys: GraphKeys,
+    session: &SessionKey,
+    cancel: &AtomicBool,
+    counters: &ReprCounters,
+    current: Option<ReviewNode>,
+    store_budget: usize,
+) -> Result<(RelatedIndex, Option<(u32, RelatedRanking)>), ReprError> {
+    build_related_index_mode(
+        source,
+        key,
+        params,
+        keys,
+        session,
+        cancel,
+        counters,
+        current,
+        store_budget,
+        true,
+    )
+}
+
+#[allow(clippy::too_many_arguments, clippy::needless_range_loop)]
+fn build_related_index_mode(
+    source: &ScopeSource,
+    key: &FieldKey,
+    params: &FieldParams,
+    keys: GraphKeys,
+    session: &SessionKey,
+    cancel: &AtomicBool,
+    counters: &ReprCounters,
+    current: Option<ReviewNode>,
+    store_budget: usize,
+    content: bool,
 ) -> Result<(RelatedIndex, Option<(u32, RelatedRanking)>), ReprError> {
     let (graph, targets) = build_graph_from_source(source, key, params, keys, cancel)?;
     if cancel.load(Ordering::Relaxed) {
@@ -527,8 +863,18 @@ pub(crate) fn build_related_index_with_budget(
         struct_index: ExactF32::new(HASH_NGRAM_STRUCT.dim),
         text_keys: Vec::new(),
         struct_keys: Vec::new(),
+        layout_keys: Vec::new(),
+        code_keys: Vec::new(),
         text_slots: BTreeMap::new(),
         struct_slots: BTreeMap::new(),
+        layout_slots: BTreeMap::new(),
+        code_slots: BTreeMap::new(),
+        text_vectors: Vec::new(),
+        struct_vectors: Vec::new(),
+        layout_vectors: Vec::new(),
+        code_vectors: Vec::new(),
+        node_views: vec![None; n],
+        content,
         nodes: vec![RelatedNode::default(); n],
         partial: graph.truncated,
     };
@@ -602,7 +948,12 @@ pub(crate) fn build_related_index_with_budget(
             counters.keys_blocked.fetch_add(1, Ordering::Relaxed);
             continue;
         };
-        if !builder.add_node(i, nf, &raw, editable_ancestor[i]) {
+        let added = if builder.content {
+            builder.add_node_content(i, nf, &raw, editable_ancestor[i])
+        } else {
+            builder.add_node(i, nf, &raw, editable_ancestor[i])
+        };
+        if !added {
             break;
         }
     }
@@ -630,9 +981,17 @@ pub(crate) fn build_related_index_with_budget(
         )
         .saturating_add(
             builder
+                .node_views
+                .len()
+                .saturating_mul(std::mem::size_of::<Option<ViewSet>>()),
+        )
+        .saturating_add(
+            builder
                 .text_keys
                 .len()
                 .saturating_add(builder.struct_keys.len())
+                .saturating_add(builder.layout_keys.len())
+                .saturating_add(builder.code_keys.len())
                 .saturating_mul(std::mem::size_of::<ContentKey>()),
         )
         .saturating_add(builder.text_index.overhead_bytes())
@@ -649,15 +1008,23 @@ pub(crate) fn build_related_index_with_budget(
             )
         }));
     let index = RelatedIndex {
-        key: RelatedKey::from_field(key),
+        key: if content {
+            RelatedKey::for_content(key)
+        } else {
+            RelatedKey::from_field(key)
+        },
         targets: targets.into(),
         nodes: builder.nodes.into(),
         text_keys: builder.text_keys.into(),
         struct_keys: builder.struct_keys.into(),
+        layout_keys: builder.layout_keys.into(),
+        code_keys: builder.code_keys.into(),
         text_index: builder.text_index,
         struct_index: builder.struct_index,
         store: builder.store,
+        node_views: builder.node_views.into(),
         proximity,
+        content,
         partial,
         accounted_bytes,
     };
@@ -702,8 +1069,18 @@ struct RelatedBuilder<'a> {
     struct_index: ExactF32,
     text_keys: Vec<ContentKey>,
     struct_keys: Vec<ContentKey>,
+    layout_keys: Vec<ContentKey>,
+    code_keys: Vec<ContentKey>,
     text_slots: BTreeMap<ContentKey, u32>,
     struct_slots: BTreeMap<ContentKey, u32>,
+    layout_slots: BTreeMap<ContentKey, u32>,
+    code_slots: BTreeMap<ContentKey, u32>,
+    text_vectors: Vec<Arc<[f32]>>,
+    struct_vectors: Vec<Arc<[f32]>>,
+    layout_vectors: Vec<Arc<[f32]>>,
+    code_vectors: Vec<Arc<[f32]>>,
+    node_views: Vec<Option<ViewSet>>,
+    content: bool,
     nodes: Vec<RelatedNode>,
     partial: bool,
 }
@@ -754,6 +1131,150 @@ impl RelatedBuilder<'_> {
         true
     }
 
+    fn add_node_content(
+        &mut self,
+        index: usize,
+        features: &gorca_graph::NodeFeatures,
+        raw: &super::vectors::RawFields,
+        editable_ancestor: bool,
+    ) -> bool {
+        let hasher = HmacSha256;
+        let policy = DefaultPrivacyPolicy;
+        let candidate = super::vectors::candidate_view(features, Some(raw), editable_ancestor);
+        let views = match encode_views(&hasher, self.session, &policy, &candidate) {
+            ViewsOutcome::Views(views) => views,
+            ViewsOutcome::Excluded(_) => {
+                self.counters.keys_blocked.fetch_add(1, Ordering::Relaxed);
+                return true;
+            }
+            ViewsOutcome::Failed(_) => {
+                self.counters
+                    .encode_failures
+                    .fetch_add(1, Ordering::Relaxed);
+                self.counters.keys_blocked.fetch_add(1, Ordering::Relaxed);
+                return true;
+            }
+        };
+        if views.is_empty() {
+            return true;
+        }
+        let Ok(node_index) = u32::try_from(index) else {
+            return false;
+        };
+        let mut node = RelatedNode::default();
+        let mut mask = 0u8;
+        let mut vectors: [Option<Arc<[f32]>>; gorca_content::VIEW_COUNT] = Default::default();
+        if let Some(encoded) = &views.text {
+            let Some((slot, vector)) = Self::add_encoded_view(
+                &mut self.store,
+                &mut self.text_keys,
+                &mut self.text_slots,
+                &mut self.text_vectors,
+                encoded,
+                node_index,
+            ) else {
+                self.partial = true;
+                return false;
+            };
+            node.text = Some(slot);
+            mask |= gorca_content::View::Text.bit();
+            vectors[gorca_content::View::Text.index()] = Some(vector);
+        }
+        if let Some(encoded) = &views.structure {
+            let Some((slot, vector)) = Self::add_encoded_view(
+                &mut self.store,
+                &mut self.struct_keys,
+                &mut self.struct_slots,
+                &mut self.struct_vectors,
+                encoded,
+                node_index,
+            ) else {
+                self.partial = true;
+                return false;
+            };
+            node.structure = Some(slot);
+            mask |= gorca_content::View::Struct.bit();
+            vectors[gorca_content::View::Struct.index()] = Some(vector);
+        }
+        if let Some(encoded) = &views.layout {
+            let Some((slot, vector)) = Self::add_encoded_view(
+                &mut self.store,
+                &mut self.layout_keys,
+                &mut self.layout_slots,
+                &mut self.layout_vectors,
+                encoded,
+                node_index,
+            ) else {
+                self.partial = true;
+                return false;
+            };
+            node.layout = Some(slot);
+            mask |= gorca_content::View::Layout.bit();
+            vectors[gorca_content::View::Layout.index()] = Some(vector);
+        }
+        if let Some(encoded) = &views.code {
+            let Some((slot, vector)) = Self::add_encoded_view(
+                &mut self.store,
+                &mut self.code_keys,
+                &mut self.code_slots,
+                &mut self.code_vectors,
+                encoded,
+                node_index,
+            ) else {
+                self.partial = true;
+                return false;
+            };
+            node.code = Some(slot);
+            mask |= gorca_content::View::Code.bit();
+            vectors[gorca_content::View::Code.index()] = Some(vector);
+        }
+        let Some(view_set) = ViewSet::from_unit_shared(mask, vectors).ok() else {
+            self.partial = true;
+            return false;
+        };
+        #[cfg(test)]
+        super::related::note_test_view_build();
+        let Some(dst) = self.node_views.get_mut(index) else {
+            return false;
+        };
+        *dst = Some(view_set);
+        if let Some(dst) = self.nodes.get_mut(index) {
+            *dst = node;
+        }
+        true
+    }
+
+    fn add_encoded_view(
+        store: &mut FeatureStore,
+        keys: &mut Vec<ContentKey>,
+        slots: &mut BTreeMap<ContentKey, u32>,
+        vectors: &mut Vec<Arc<[f32]>>,
+        view: &EncodedVector,
+        node_index: u32,
+    ) -> Option<(u32, Arc<[f32]>)> {
+        if let Some(&slot) = slots.get(&view.key) {
+            if !store.add_posting(view.key, node_index) {
+                return None;
+            }
+            let vector = Arc::clone(vectors.get(slot as usize)?);
+            return Some((slot, vector));
+        }
+        if !store.insert(view.key, view.encoder, Arc::clone(&view.vector)) {
+            return None;
+        }
+        if !store.acquire(view.key, view.encoder) {
+            return None;
+        }
+        if !store.add_posting(view.key, node_index) {
+            return None;
+        }
+        let slot = u32::try_from(keys.len()).ok()?;
+        keys.push(view.key);
+        slots.insert(view.key, slot);
+        vectors.push(Arc::clone(&view.vector));
+        Some((slot, Arc::clone(&view.vector)))
+    }
+
     fn add_view(&mut self, views: &EncodedViews, text: bool, node_index: u32) -> Option<u32> {
         let (view, keys, slots, exact) = if text {
             (
@@ -793,6 +1314,37 @@ impl RelatedBuilder<'_> {
         slots.insert(view.key, slot);
         exact.upsert_shared(ItemId(slot), Arc::clone(&view.vector));
         Some(slot)
+    }
+}
+
+/// Test-only synthetic content index around prebuilt node views (no encoder/worker needed).
+#[cfg(test)]
+pub(crate) fn test_synthetic_content_index(node_views: Vec<Option<ViewSet>>) -> RelatedIndex {
+    let n = node_views.len();
+    RelatedIndex {
+        key: RelatedKey {
+            scope: GraphScope::Desktop,
+            revision: 0,
+            epoch: Epoch(0),
+            avail_mask: 0,
+            availability: [0; 3],
+            context: [0; 3],
+            params_version: CONTENT_INDEX_VERSION,
+        },
+        targets: Vec::new().into(),
+        nodes: vec![RelatedNode::default(); n].into(),
+        text_keys: Vec::new().into(),
+        struct_keys: Vec::new().into(),
+        layout_keys: Vec::new().into(),
+        code_keys: Vec::new().into(),
+        text_index: ExactF32::new(256),
+        struct_index: ExactF32::new(64),
+        store: FeatureStore::new_metadata_only(1),
+        node_views: node_views.into(),
+        proximity: Vec::new().into(),
+        content: true,
+        partial: false,
+        accounted_bytes: 0,
     }
 }
 
@@ -923,6 +1475,7 @@ mod tests {
         }
 
         fn build(self, proximity: Vec<Vec<(u32, u16)>>, partial: bool) -> RelatedIndex {
+            let node_views = vec![None; self.nodes.len()].into();
             RelatedIndex {
                 key: RelatedKey {
                     scope: GraphScope::Document(DocId(1)),
@@ -937,10 +1490,14 @@ mod tests {
                 nodes: self.nodes.into(),
                 text_keys: self.text_keys.into(),
                 struct_keys: self.struct_keys.into(),
+                layout_keys: Vec::new().into(),
+                code_keys: Vec::new().into(),
                 text_index: self.text_index,
                 struct_index: self.struct_index,
                 store: self.store,
+                node_views,
                 proximity: proximity.into(),
+                content: false,
                 partial,
                 accounted_bytes: 0,
             }

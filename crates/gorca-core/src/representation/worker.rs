@@ -13,7 +13,11 @@ use gorca_represent::tables::FieldParams;
 use gorca_rt::CancellationToken;
 use gorca_rt::mpsc;
 
-use super::related::{build_related_index_with_budget, rank_index, rank_index_cancelled};
+use super::related::{
+    build_content_index_with_budget, build_related_index_with_budget, rank_index,
+    rank_index_cancelled,
+};
+use super::semantic_alt::compute_semantic_alt;
 use super::{
     FieldKey, READER_DEADLINE_GRACE, REPR_REQUEST_QUEUE, ReprError, ReprReply, ReprRequest,
     ReprRequestKind, RepresentationRuntime, ScopeField, ScopeNodeRef, ScopeSource,
@@ -158,6 +162,7 @@ enum ReplyKind {
     Field,
     RelatedBuild,
     RelatedQuery { current: u32 },
+    SemanticAlt { node: u32 },
 }
 
 #[derive(Clone)]
@@ -173,6 +178,9 @@ impl ReplyMeta {
             ReprRequestKind::Field => ReplyKind::Field,
             ReprRequestKind::RelatedBuild { .. } => ReplyKind::RelatedBuild,
             ReprRequestKind::RelatedQuery { current, .. } => ReplyKind::RelatedQuery { current },
+            ReprRequestKind::SemanticAlternative { field_node, .. } => {
+                ReplyKind::SemanticAlt { node: field_node }
+            }
         };
         Self {
             job: req.job,
@@ -199,6 +207,12 @@ impl ReplyMeta {
                 node: current,
                 err,
             },
+            ReplyKind::SemanticAlt { node } => ReprReply::SemanticAltFailed {
+                job: self.job,
+                key: self.key,
+                node,
+                err,
+            },
         }
     }
 }
@@ -213,20 +227,46 @@ fn failure_reply(job: u64, key: FieldKey, kind: &ReprRequestKind, err: ReprError
             node: *current,
             err,
         },
+        ReprRequestKind::SemanticAlternative { field_node, .. } => ReprReply::SemanticAltFailed {
+            job,
+            key,
+            node: *field_node,
+            err,
+        },
     }
 }
 
 /// Run one job with its absolute deadline, `catch_unwind` at the boundary and cooperative
 /// cancellation. The blocking task is detached on timeout but stops at the next cancel check.
 pub async fn run_worker_job(request: ReprRequest, runtime: &RepresentationRuntime) -> ReprReply {
-    let reply = run_worker_job_inner(request, runtime).await;
+    run_worker_job_with_cancel(request, runtime, Arc::new(AtomicBool::new(false))).await
+}
+
+/// Run one job with an externally owned cancellation flag shared with the supervisor and
+/// runtime revocations; this flag reaches the detached blocking closure even when the future
+/// is aborted before its timeout arm is polled.
+async fn run_worker_job_with_cancel(
+    request: ReprRequest,
+    runtime: &RepresentationRuntime,
+    cancel: Arc<AtomicBool>,
+) -> ReprReply {
+    let reply = run_worker_job_inner_with_cancel(request, runtime, cancel).await;
     runtime.drop_in_flight();
     reply
 }
 
+#[cfg(test)]
 pub(crate) async fn run_worker_job_inner(
     request: ReprRequest,
     runtime: &RepresentationRuntime,
+) -> ReprReply {
+    run_worker_job_inner_with_cancel(request, runtime, Arc::new(AtomicBool::new(false))).await
+}
+
+async fn run_worker_job_inner_with_cancel(
+    request: ReprRequest,
+    runtime: &RepresentationRuntime,
+    cancel: Arc<AtomicBool>,
 ) -> ReprReply {
     let ReprRequest {
         job,
@@ -243,7 +283,6 @@ pub(crate) async fn run_worker_job_inner(
         ReprRequestKind::Field => {
             let params = *runtime.params();
             let keys = runtime.keys();
-            let cancel = Arc::new(AtomicBool::new(false));
             let cancel_task = Arc::clone(&cancel);
             let started = Instant::now();
             let task = tokio::task::spawn_blocking(move || {
@@ -292,22 +331,36 @@ pub(crate) async fn run_worker_job_inner(
             };
             let params = *runtime.params();
             let keys = runtime.keys();
-            let cancel = Arc::new(AtomicBool::new(false));
             let cancel_task = Arc::clone(&cancel);
             let rt = runtime.clone();
+            let content = rt.content_active();
             let task = tokio::task::spawn_blocking(move || {
                 let res = std::panic::catch_unwind(AssertUnwindSafe(|| {
-                    build_related_index_with_budget(
-                        &source,
-                        &key,
-                        &params,
-                        keys,
-                        &session,
-                        &cancel_task,
-                        rt.counters(),
-                        current,
-                        rt.related_store_budget(),
-                    )
+                    if content {
+                        build_content_index_with_budget(
+                            &source,
+                            &key,
+                            &params,
+                            keys,
+                            &session,
+                            &cancel_task,
+                            rt.counters(),
+                            current,
+                            rt.related_store_budget(),
+                        )
+                    } else {
+                        build_related_index_with_budget(
+                            &source,
+                            &key,
+                            &params,
+                            keys,
+                            &session,
+                            &cancel_task,
+                            rt.counters(),
+                            current,
+                            rt.related_store_budget(),
+                        )
+                    }
                 }));
                 match res {
                     Ok(Ok((index, query))) => Ok((index, query)),
@@ -339,7 +392,6 @@ pub(crate) async fn run_worker_job_inner(
             }
         }
         ReprRequestKind::RelatedQuery { index, current } => {
-            let cancel = Arc::new(AtomicBool::new(false));
             let cancel_task = Arc::clone(&cancel);
             let task = tokio::task::spawn_blocking(move || {
                 std::panic::catch_unwind(AssertUnwindSafe(|| {
@@ -380,6 +432,67 @@ pub(crate) async fn run_worker_job_inner(
                     job,
                     key,
                     node: current,
+                    err: ReprError::Internal,
+                },
+            }
+        }
+        ReprRequestKind::SemanticAlternative {
+            field,
+            index,
+            field_node,
+            related_node,
+        } => {
+            let cancel_task = Arc::clone(&cancel);
+            let task = tokio::task::spawn_blocking(move || {
+                let res = std::panic::catch_unwind(AssertUnwindSafe(|| {
+                    compute_semantic_alt(
+                        &field,
+                        index.as_deref(),
+                        field_node,
+                        related_node,
+                        &cancel_task,
+                    )
+                }));
+                match res {
+                    Ok(Ok(alt)) => Ok(alt),
+                    Ok(Err(err)) => Err(err),
+                    Err(_) => Err(ReprError::Internal),
+                }
+            });
+            let timeout = tokio::time::timeout(remaining, task).await;
+            let expired = Instant::now() >= deadline;
+            if timeout.is_err() || expired {
+                cancel.store(true, Ordering::Relaxed);
+                return ReprReply::SemanticAltFailed {
+                    job,
+                    key,
+                    node: field_node,
+                    err: ReprError::Timeout,
+                };
+            }
+            match timeout {
+                Ok(Ok(Ok(alt))) => ReprReply::SemanticAltDone {
+                    job,
+                    key,
+                    node: field_node,
+                    alt,
+                },
+                Ok(Ok(Err(ReprError::Canceled))) | Err(_) => ReprReply::SemanticAltFailed {
+                    job,
+                    key,
+                    node: field_node,
+                    err: ReprError::Timeout,
+                },
+                Ok(Ok(Err(err))) => ReprReply::SemanticAltFailed {
+                    job,
+                    key,
+                    node: field_node,
+                    err,
+                },
+                Ok(Err(_)) => ReprReply::SemanticAltFailed {
+                    job,
+                    key,
+                    node: field_node,
                     err: ReprError::Internal,
                 },
             }
@@ -426,17 +539,31 @@ pub fn run_single_job(request: ReprRequest, runtime: &RepresentationRuntime) -> 
             };
             let cancel = AtomicBool::new(false);
             let res = std::panic::catch_unwind(AssertUnwindSafe(|| {
-                build_related_index_with_budget(
-                    &source,
-                    &key,
-                    runtime.params(),
-                    runtime.keys(),
-                    &session,
-                    &cancel,
-                    runtime.counters(),
-                    current,
-                    runtime.related_store_budget(),
-                )
+                if runtime.content_active() {
+                    build_content_index_with_budget(
+                        &source,
+                        &key,
+                        runtime.params(),
+                        runtime.keys(),
+                        &session,
+                        &cancel,
+                        runtime.counters(),
+                        current,
+                        runtime.related_store_budget(),
+                    )
+                } else {
+                    build_related_index_with_budget(
+                        &source,
+                        &key,
+                        runtime.params(),
+                        runtime.keys(),
+                        &session,
+                        &cancel,
+                        runtime.counters(),
+                        current,
+                        runtime.related_store_budget(),
+                    )
+                }
             }));
             match res {
                 Ok(Ok((index, query))) => ReprReply::RelatedBuilt {
@@ -470,6 +597,42 @@ pub fn run_single_job(request: ReprRequest, runtime: &RepresentationRuntime) -> 
                 },
             }
         }
+        ReprRequestKind::SemanticAlternative {
+            field,
+            index,
+            field_node,
+            related_node,
+        } => {
+            let res = std::panic::catch_unwind(AssertUnwindSafe(|| {
+                compute_semantic_alt(
+                    &field,
+                    index.as_deref(),
+                    field_node,
+                    related_node,
+                    &AtomicBool::new(false),
+                )
+            }));
+            match res {
+                Ok(Ok(alt)) => ReprReply::SemanticAltDone {
+                    job,
+                    key,
+                    node: field_node,
+                    alt,
+                },
+                Ok(Err(err)) => ReprReply::SemanticAltFailed {
+                    job,
+                    key,
+                    node: field_node,
+                    err,
+                },
+                Err(_) => ReprReply::SemanticAltFailed {
+                    job,
+                    key,
+                    node: field_node,
+                    err: ReprError::Internal,
+                },
+            }
+        }
     }
 }
 
@@ -498,10 +661,12 @@ pub async fn run_worker(
         handle: JoinHandle<ReprReply>,
         deadline: Instant,
         abort_at: Instant,
+        cancel: Arc<AtomicBool>,
     }
 
     enum Event {
         Cancel,
+        Revoked,
         Request(Option<ReprRequest>),
         Joined(Result<ReprReply, tokio::task::JoinError>),
         Timer,
@@ -530,7 +695,7 @@ pub async fn run_worker(
         match req.kind {
             ReprRequestKind::Field => enqueue_slot(fields, req, runtime),
             ReprRequestKind::RelatedBuild { .. } => enqueue_slot(related, req, runtime),
-            ReprRequestKind::RelatedQuery { .. } => {
+            ReprRequestKind::RelatedQuery { .. } | ReprRequestKind::SemanticAlternative { .. } => {
                 queries.push(req);
                 runtime.bump_in_flight();
             }
@@ -573,6 +738,14 @@ pub async fn run_worker(
         if !fields.is_empty() {
             return Some(fields.remove(0));
         }
+        // A semantic-alternative job is independent of the Related index and carries a 250 ms
+        // deadline; run it ahead of an 800 ms Related build so a pending build cannot starve it.
+        if let Some(pos) = queries
+            .iter()
+            .position(|r| matches!(r.kind, ReprRequestKind::SemanticAlternative { .. }))
+        {
+            return Some(queries.remove(pos));
+        }
         if !related.is_empty() {
             return Some(related.remove(0));
         }
@@ -601,6 +774,24 @@ pub async fn run_worker(
         }
     }
 
+    async fn expire_revoked(
+        pending: &mut Vec<ReprRequest>,
+        runtime: &RepresentationRuntime,
+        replies: &mpsc::Sender<BackgroundMsg>,
+    ) {
+        let mut i = 0usize;
+        while i < pending.len() {
+            if runtime.request_is_revoked(&pending[i]) {
+                let req = pending.remove(i);
+                let reply = failure_reply(req.job, req.key, &req.kind, ReprError::Canceled);
+                runtime.drop_in_flight();
+                deliver(reply, replies, runtime).await;
+            } else {
+                i += 1;
+            }
+        }
+    }
+
     let mut pending_fields: Vec<ReprRequest> = Vec::new();
     let mut pending_related: Vec<ReprRequest> = Vec::new();
     let mut pending_queries: Vec<ReprRequest> = Vec::new();
@@ -615,6 +806,8 @@ pub async fn run_worker(
         );
         if token.is_cancelled() {
             if let Some(r) = running.take() {
+                r.cancel.store(true, Ordering::Relaxed);
+                runtime.finish_active_job(r.progress.job);
                 r.handle.abort();
                 let _ = r.handle.await;
                 runtime.drop_in_flight();
@@ -640,6 +833,8 @@ pub async fn run_worker(
 
         if running.as_ref().is_some_and(|r| r.abort_at <= now) {
             if let Some(r) = running.take() {
+                r.cancel.store(true, Ordering::Relaxed);
+                runtime.finish_active_job(r.progress.job);
                 r.handle.abort();
                 let _ = r.handle.await;
                 runtime.drop_in_flight();
@@ -660,6 +855,7 @@ pub async fn run_worker(
                 let event = tokio::select! {
                     biased;
                     () = token.cancelled() => Event::Cancel,
+                    () = runtime.revocation_notified() => Event::Revoked,
                     req = rx.recv() => Event::Request(req),
                 };
                 match event {
@@ -687,7 +883,7 @@ pub async fn run_worker(
                         }
                     }
                     Event::Request(None) => rx_open = false,
-                    Event::Cancel | Event::Joined(_) | Event::Timer => {}
+                    Event::Cancel | Event::Joined(_) | Event::Timer | Event::Revoked => {}
                 }
                 continue;
             };
@@ -697,9 +893,20 @@ pub async fn run_worker(
                 deliver(reply, &replies, &runtime).await;
                 continue;
             }
+            if runtime.request_is_revoked(&req) {
+                let reply = failure_reply(req.job, req.key, &req.kind, ReprError::Canceled);
+                runtime.drop_in_flight();
+                deliver(reply, &replies, &runtime).await;
+                continue;
+            }
             let meta = ReplyMeta::from_request(&req);
             let deadline = req.deadline;
             let abort_at = deadline + READER_DEADLINE_GRACE;
+            let cancel = Arc::new(AtomicBool::new(false));
+            let job = req.job;
+            let scope = req.key.scope;
+            runtime.begin_active_job(job, scope, Arc::clone(&cancel));
+            let job_cancel = Arc::clone(&cancel);
             let rt = runtime.clone();
             #[cfg(test)]
             let fault = rt.take_test_worker_fault();
@@ -708,16 +915,35 @@ pub async fn run_worker(
                 match fault {
                     1 => test_panic_fault(),
                     2 => std::future::pending::<ReprReply>().await,
-                    _ => run_worker_job(req, &rt).await,
+                    4 => {
+                        // Simulate a stalled executor whose detached blocking job is still
+                        // waiting; it must observe the supervisor/revocation cancel flag.
+                        let flag = Arc::clone(&job_cancel);
+                        let probe_rt = rt.clone();
+                        let _detached = tokio::task::spawn_blocking(move || {
+                            let start = Instant::now();
+                            while start.elapsed() < Duration::from_secs(5) {
+                                if flag.load(Ordering::Relaxed) {
+                                    probe_rt.note_test_blocking_cancelled();
+                                    return;
+                                }
+                                std::thread::park_timeout(Duration::from_millis(2));
+                            }
+                        });
+                        std::future::pending::<ReprReply>().await
+                    }
+                    _ => run_worker_job_with_cancel(req, &rt, Arc::clone(&job_cancel)).await,
                 }
             });
             #[cfg(not(test))]
-            let handle = tokio::spawn(async move { run_worker_job(req, &rt).await });
+            let handle =
+                tokio::spawn(async move { run_worker_job_with_cancel(req, &rt, job_cancel).await });
             running = Some(Running {
                 progress: meta,
                 handle,
                 deadline,
                 abort_at,
+                cancel,
             });
             continue;
         }
@@ -741,6 +967,7 @@ pub async fn run_worker(
             tokio::select! {
                 biased;
                 () = token.cancelled() => Event::Cancel,
+                () = runtime.revocation_notified() => Event::Revoked,
                 req = rx.recv(), if can_recv => Event::Request(req),
                 res = handle => Event::Joined(res),
                 () = tokio::time::sleep_until(tokio::time::Instant::from_std(wake)) => Event::Timer,
@@ -758,8 +985,26 @@ pub async fn run_worker(
             }
             Event::Request(None) => rx_open = false,
             Event::Cancel | Event::Timer => {}
+            Event::Revoked => {
+                if running
+                    .as_ref()
+                    .is_some_and(|r| runtime.active_job_revoked(r.progress.job, &r.progress.key))
+                    && let Some(r) = running.take()
+                {
+                    r.cancel.store(true, Ordering::Relaxed);
+                    runtime.finish_active_job(r.progress.job);
+                    r.handle.abort();
+                    let _ = r.handle.await;
+                    runtime.drop_in_flight();
+                    deliver(r.progress.failure(ReprError::Canceled), &replies, &runtime).await;
+                }
+                expire_revoked(&mut pending_fields, &runtime, &replies).await;
+                expire_revoked(&mut pending_related, &runtime, &replies).await;
+                expire_revoked(&mut pending_queries, &runtime, &replies).await;
+            }
             Event::Joined(result) => {
                 if let Some(r) = running.take() {
+                    runtime.finish_active_job(r.progress.job);
                     match result {
                         Ok(reply) if Instant::now() < r.deadline => {
                             deliver(reply, &replies, &runtime).await;

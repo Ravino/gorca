@@ -30,6 +30,8 @@ crates/gorca-daemon/src/dict_cli.rs | *
 crates/gorca-daemon/src/graph_export.rs | *
 # Developer-facing `debug field-export` diagnostics and its fixture literals (not speech).
 crates/gorca-daemon/src/field_export.rs | *
+# Developer-facing `debug content-export` diagnostics and its fixture literals (not speech).
+crates/gorca-daemon/src/content_export.rs | *
 crates/gorca-daemon/src/ctl_cli.rs | *
 crates/gorca-daemon/src/dict_files.rs | *
 crates/gorca-daemon/src/dict_load.rs | *
@@ -326,3 +328,4 @@ crates/gorca-daemon/src/plugins.rs | system scopes package refused: application 
 crates/gorca-core/src/review/build.rs | locate target path unresolved
 # M0.6b experimental representation: diagnostics counters format (counts and bytes only).
 crates/gorca-core/src/representation/mod.rs | repr_field_builds = {}\nrepr_field_hits = {}\nrepr_field_misses = {}\nrepr_field_failures = {}\nrepr_field_stale_drops = {}\nrepr_field_evictions = {}\nrepr_field_nodes = {}\nrepr_field_edges = {}\nrepr_field_bytes = {}\nrepr_field_ms_p99 = {}\nrepr_safe_off = {}\nrepr_related_builds = {}\nrepr_related_queries = {}\nrepr_related_failures = {}\nrepr_vector_entries = {}\nrepr_vector_bytes = {}\nrepr_encode_failures = {}\nrepr_keys_blocked = {}\nrepr_revocations = {}\n
+crates/gorca-core/src/representation/mod.rs | repr_views_text_entries = {}\nrepr_views_text_bytes = {}\nrepr_views_struct_entries = {}\nrepr_views_struct_bytes = {}\nrepr_views_layout_entries = {}\nrepr_views_layout_bytes = {}\nrepr_views_code_entries = {}\nrepr_views_code_bytes = {}\nrepr_content_builds = {}\nrepr_content_queries = {}\nrepr_content_failures = {}\nrepr_enrich_queries = {}\nrepr_enrich_inferred = {}\nrepr_graph_edges = {}\nrepr_semantic_alt_queries = {}\nrepr_semantic_alt_hits = {}\nrepr_content_evictions = {}\nrepr_content_safe_off = {}\n

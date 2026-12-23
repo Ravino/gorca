@@ -654,6 +654,7 @@ fn raw_fields_x11_and_structure_tokens_cover_core_adapter() {
         name: Some("Public name".to_owned()),
         desc: Some("Public description".to_owned()),
         text: Some("Public body".to_owned()),
+        code: None,
         secret: false,
         password_role: false,
         inside_password: false,
@@ -775,5 +776,572 @@ fn related_key_includes_availability_and_context() {
             &DEFAULT_CONTEXT,
             rt.params(),
         ))
+    );
+}
+
+fn content_runtime() -> RepresentationRuntime {
+    RepresentationRuntime::enabled_content_with_session(
+        true,
+        false,
+        true,
+        GraphKeys::process_keys(),
+        FIELD_DEADLINE,
+        SessionKey::from_bytes(SESSION),
+    )
+    .0
+}
+
+fn build_content(
+    rt: &RepresentationRuntime,
+    doc: DocId,
+    fixture: &DocFixture,
+    budget: usize,
+) -> (RelatedIndex, Option<(u32, RelatedRanking)>) {
+    let key = field_key(rt, doc, &fixture.read);
+    let session = rt.session_key().expect("session");
+    let cancel = AtomicBool::new(false);
+    super::related::build_content_index_with_budget(
+        &ScopeSource::Document(doc, fixture.read.clone(), GraphMeta::default()),
+        &key,
+        rt.params(),
+        rt.keys(),
+        &session,
+        &cancel,
+        rt.counters(),
+        None,
+        budget,
+    )
+    .expect("content build")
+}
+
+#[test]
+fn content_index_builds_layout_code_and_ranks_degraded_textless_query() {
+    let rt = content_runtime();
+    let doc = DocId(41);
+    let code = "fn alpha(x) { return x + 1; }";
+    let fixture = doc_fixture(vec![
+        para(vec![leaf("Garden watering schedule for summer plants")]),
+        para(vec![
+            SubtreeSpec::leaf(NodeSpec::new(SemRole::Img)),
+            SubtreeSpec::leaf(NodeSpec::new(SemRole::Img)),
+            leaf_sem(code, SemRole::Code, SemFlags::empty()),
+            leaf_sem(code, SemRole::Code, SemFlags::empty()),
+            leaf_sem(
+                "CANARY_SECRET_CONTENT",
+                SemRole::StaticText,
+                SemFlags::SECRET,
+            ),
+        ]),
+    ]);
+    let (index, _) = build_content(&rt, doc, &fixture, DEFAULT_STORE_BUDGET);
+    assert!(index.is_content());
+    let role_of = |idx: u32| -> Option<SemRole> {
+        let target = index.target(idx)?;
+        let ReviewNode::Doc { node, .. } = target.node else {
+            return None;
+        };
+        fixture.read.with(|d| d.node(node).map(|v| v.role))
+    };
+    let figures: Vec<u32> = (0..index.nodes.len())
+        .filter_map(|i| u32::try_from(i).ok())
+        .filter(|&i| {
+            role_of(i) == Some(SemRole::Img)
+                && index.nodes[i as usize].text.is_none()
+                && index.nodes[i as usize].layout.is_some()
+        })
+        .collect();
+    assert_eq!(
+        figures.len(),
+        2,
+        "both textless figures are indexed via Layout"
+    );
+    let codes: Vec<u32> = (0..index.nodes.len())
+        .filter_map(|i| u32::try_from(i).ok())
+        .filter(|&i| role_of(i) == Some(SemRole::Code))
+        .collect();
+    assert_eq!(codes.len(), 2);
+    assert!(index.nodes[codes[0] as usize].code.is_some());
+    assert_eq!(
+        index.nodes[codes[0] as usize].code, index.nodes[codes[1] as usize].code,
+        "duplicate code blocks share a content key"
+    );
+    let counts = index.view_counts();
+    assert!(counts.text > 0 && counts.structure > 0 && counts.layout >= 2);
+    assert_eq!(counts.code, 2);
+    let view_builds = super::related::test_view_builds();
+    assert!(
+        view_builds >= 4,
+        "index construction builds node views once (got {view_builds})"
+    );
+
+    // Degraded query: a textless figure has no Text view yet ranks the other figure.
+    let ranking = index.rank(figures[0]);
+    assert!(!ranking.absent);
+    assert_eq!(ranking.params_version, gorca_content::RELATED_V2_VERSION);
+    assert!(ranking.indices.contains(&figures[1]));
+    assert!(!ranking.indices.contains(&figures[0]));
+
+    // Duplicate Code ContentKey excludes the other identical code block; Text query ranks.
+    let code_ranking = index.rank(codes[0]);
+    assert!(!code_ranking.absent);
+    assert!(!code_ranking.indices.contains(&codes[1]));
+
+    let text_id = fixture.id("Garden watering schedule for summer plants");
+    let text_idx = index_of(&index, doc, text_id).expect("text index");
+    let text_ranking = index.rank(text_idx);
+    assert!(!text_ranking.absent);
+    assert!(!text_ranking.indices.contains(&text_idx));
+    // Warm queries borrow the prebuilt node views and never rebuild/re-normalise them.
+    for _ in 0..4 {
+        let _ = index.rank(figures[0]);
+        let _ = index.rank(text_idx);
+    }
+    assert_eq!(
+        super::related::test_view_builds(),
+        view_builds,
+        "queries must not rebuild node views"
+    );
+
+    // Secret canary never gets a view or rank; diagnostics stay content-free.
+    let secret_id = fixture.id("CANARY_SECRET_CONTENT");
+    let secret_idx = index_of(&index, doc, secret_id).expect("secret index");
+    let sn = index.nodes[secret_idx as usize];
+    assert!(
+        sn.text.is_none() && sn.structure.is_none() && sn.layout.is_none() && sn.code.is_none()
+    );
+    let debug = format!("{index:?}");
+    let extra = rt.counters_extra();
+    assert!(!debug.contains("CANARY") && !extra.contains("CANARY"));
+    assert!(!debug.contains("Garden") && !extra.contains("Garden"));
+}
+
+#[test]
+fn content_build_is_deterministic_partial_and_respects_cancel_and_deadlines() {
+    let rt = content_runtime();
+    let doc = DocId(42);
+    let fixture = doc_fixture(vec![
+        para(vec![leaf("Garden watering schedule")]),
+        para(vec![SubtreeSpec::leaf(NodeSpec::new(SemRole::Img))]),
+    ]);
+    let (a, _) = build_content(&rt, doc, &fixture, DEFAULT_STORE_BUDGET);
+    let (b, _) = build_content(&rt, doc, &fixture, DEFAULT_STORE_BUDGET);
+    assert_eq!(a.nodes, b.nodes);
+    assert_eq!(a.text_keys, b.text_keys);
+    assert_eq!(a.layout_keys, b.layout_keys);
+    assert_eq!(a.code_keys, b.code_keys);
+    let q = a
+        .nodes
+        .iter()
+        .position(|n| n.layout.is_some())
+        .expect("layout node");
+    assert_eq!(a.rank(q as u32), b.rank(q as u32));
+
+    // RAM cap: a tiny store budget marks the content index partial and keeps the cap.
+    let budget = 1200usize;
+    let (small, _) = build_content(&rt, doc, &fixture, budget);
+    assert!(small.is_partial());
+    assert!(small.store_bytes() <= budget);
+    assert!(small.bytes() >= small.store_bytes());
+
+    // Cancellation and stale revision fail closed.
+    let key = field_key(&rt, doc, &fixture.read);
+    let session = rt.session_key().expect("session");
+    let cancel = AtomicBool::new(true);
+    let err = super::related::build_content_index_with_budget(
+        &ScopeSource::Document(doc, fixture.read.clone(), GraphMeta::default()),
+        &key,
+        rt.params(),
+        rt.keys(),
+        &session,
+        &cancel,
+        rt.counters(),
+        None,
+        DEFAULT_STORE_BUDGET,
+    )
+    .expect_err("cancelled");
+    assert_eq!(err, ReprError::Canceled);
+}
+
+#[tokio::test]
+async fn content_query_deadline_and_runtime_counters_and_gauges() {
+    let (rt, rx) = RepresentationRuntime::enabled_content_with_session(
+        true,
+        false,
+        true,
+        GraphKeys::process_keys(),
+        FIELD_DEADLINE,
+        SessionKey::from_bytes(SESSION),
+    );
+    let mut rx = rx.expect("queue");
+    let doc = DocId(43);
+    let fixture = doc_fixture(vec![
+        para(vec![leaf("Garden watering schedule")]),
+        para(vec![SubtreeSpec::leaf(NodeSpec::new(SemRole::Img))]),
+        para(vec![leaf("Weather forecast rain tonight")]),
+    ]);
+    let src = ScopeSource::Document(doc, fixture.read.clone(), GraphMeta::default());
+    // Flag off runtime keeps the 0.6 counters text unchanged (no content lines).
+    let (plain, _) = RepresentationRuntime::enabled_with_session(
+        true,
+        false,
+        GraphKeys::process_keys(),
+        FIELD_DEADLINE,
+        SessionKey::from_bytes(SESSION),
+    );
+    assert!(!plain.counters_extra().contains("repr_content_builds"));
+    assert!(!rt.counters_extra().contains("repr_content_builds = 1"));
+
+    let image_node = fixture
+        .read
+        .with(|d| {
+            fn walk(d: &WebDoc, id: DocNodeId, out: &mut Option<DocNodeId>) {
+                if out.is_some() {
+                    return;
+                }
+                if d.node(id).is_some_and(|v| v.role == SemRole::Img) {
+                    *out = Some(id);
+                    return;
+                }
+                for c in d.children(id) {
+                    walk(d, c, out);
+                }
+            }
+            let mut out = None;
+            if let Some(root) = d.root() {
+                walk(d, root, &mut out);
+            }
+            out
+        })
+        .expect("image node");
+    let current = Some(ReviewNode::Doc {
+        doc,
+        node: image_node,
+    });
+    assert!(matches!(
+        rt.related_lookup_or_request(src.clone(), rt.epoch(), &avail(), &DEFAULT_CONTEXT, current,),
+        RelatedLookup::Pending
+    ));
+    let req = rx.try_recv().expect("content build request");
+    assert!(matches!(req.kind, ReprRequestKind::RelatedBuild { .. }));
+    let reply = rt.run_job_now(req);
+    assert!(matches!(reply, ReprReply::RelatedBuilt { .. }));
+    assert!(rt.complete(&reply));
+    let snap = rt.counters().snapshot();
+    assert_eq!(snap.content_builds, 1);
+    assert_eq!(snap.related_builds, 1);
+    assert!(snap.views_text_entries > 0);
+    assert!(snap.views_struct_entries > 0);
+    assert!(snap.views_layout_entries > 0);
+    assert!(snap.views_layout_bytes > 0);
+    assert!(snap.enrich_queries >= 1);
+    let extra = rt.counters_extra();
+    assert!(extra.contains("repr_content_builds = 1"));
+    assert!(extra.contains("repr_views_layout_entries = "));
+
+    let RelatedLookup::Ready(index) =
+        rt.related_lookup(&src, rt.epoch(), &avail(), &DEFAULT_CONTEXT)
+    else {
+        panic!("content index ready");
+    };
+    assert!(index.is_content());
+    let idx = index
+        .index_of(ReviewNode::Doc {
+            doc,
+            node: image_node,
+        })
+        .expect("image index");
+    let RelatedQueryLookup::Ready(ranking) =
+        rt.related_query(&src, rt.epoch(), &avail(), &DEFAULT_CONTEXT, idx)
+    else {
+        panic!("precomputed content ranking");
+    };
+    assert_eq!(ranking.params_version, gorca_content::RELATED_V2_VERSION);
+    assert!(!ranking.indices.is_empty());
+
+    // An explicit warm query increments content_queries and enrich counters.
+    let text_idx = index
+        .index_of(ReviewNode::Doc {
+            doc,
+            node: fixture.id("Weather forecast rain tonight"),
+        })
+        .expect("text index");
+    assert!(matches!(
+        rt.related_query_or_request(&src, rt.epoch(), &avail(), &DEFAULT_CONTEXT, text_idx),
+        RelatedQueryLookup::Pending
+    ));
+    let qreq = rx.try_recv().expect("content query request");
+    let qreply = rt.run_job_now(qreq);
+    assert!(matches!(qreply, ReprReply::RelatedQueried { .. }));
+    assert!(rt.complete(&qreply));
+    let snap = rt.counters().snapshot();
+    assert_eq!(snap.content_queries, 1);
+    assert_eq!(snap.related_queries, 1);
+    assert!(snap.enrich_queries >= 2);
+
+    // A past deadline on either content job returns the typed timeout.
+    let field_key = field_key(&rt, doc, &fixture.read);
+    let past = ReprRequest {
+        job: rt.shared.next_job.fetch_add(1, Ordering::Relaxed),
+        key: field_key,
+        source: src.clone(),
+        kind: ReprRequestKind::RelatedBuild { current: None },
+        deadline: Instant::now(),
+    };
+    let reply = run_worker_job_inner(past, &rt).await;
+    assert!(matches!(
+        reply,
+        ReprReply::RelatedBuildFailed {
+            err: ReprError::Timeout,
+            ..
+        }
+    ));
+    let qpast = ReprRequest {
+        job: rt.shared.next_job.fetch_add(1, Ordering::Relaxed),
+        key: field_key,
+        source: src.clone(),
+        kind: ReprRequestKind::RelatedQuery {
+            index: Arc::clone(&index),
+            current: idx,
+        },
+        deadline: Instant::now(),
+    };
+    let reply = run_worker_job_inner(qpast, &rt).await;
+    assert!(matches!(
+        reply,
+        ReprReply::RelatedQueryFailed {
+            err: ReprError::Timeout,
+            ..
+        }
+    ));
+
+    // Revocation clears the content cache and resets the per-view gauges.
+    rt.drop_scope(GraphScope::Document(doc));
+    let snap = rt.counters().snapshot();
+    assert_eq!(snap.views_text_entries, 0);
+    assert_eq!(snap.views_layout_entries, 0);
+    assert_eq!(snap.vector_entries, 0);
+    rt.note_safe_off();
+    rt.note_content_safe_off();
+    let snap = rt.counters().snapshot();
+    assert_eq!(snap.safe_off, 1);
+    assert_eq!(snap.content_safe_off, 1);
+}
+
+fn unit_mask_viewset(mask: u8) -> gorca_content::ViewSet {
+    let mut vectors: [Option<Arc<[f32]>>; gorca_content::VIEW_COUNT] = Default::default();
+    for view in gorca_content::View::ALL {
+        if mask & view.bit() != 0 {
+            let mut v = vec![0.0f32; view.dim()];
+            v[0] = 1.0;
+            vectors[view.index()] = Some(v.into());
+        }
+    }
+    gorca_content::ViewSet::new(mask, vectors).expect("unit viewset")
+}
+
+#[tokio::test]
+async fn content_cross_mask_enrichment_and_lazy_knn_counters_at_runtime() {
+    let (rt, rx) = RepresentationRuntime::enabled_content_with_session(
+        true,
+        false,
+        true,
+        GraphKeys::process_keys(),
+        FIELD_DEADLINE,
+        SessionKey::from_bytes(SESSION),
+    );
+    let mut rx = rx.expect("queue");
+    let doc = DocId(71);
+    let fixture = doc_fixture(vec![para(vec![leaf("Cross mask runtime fixture")])]);
+    let src = ScopeSource::Document(doc, fixture.read.clone(), GraphMeta::default());
+    // Query has Text+Struct only; the full-view candidate shares those units, so the frozen
+    // fused base threshold is scaled to admit it and enrichment infers Layout+Code.
+    let query = unit_mask_viewset(0x03);
+    let candidate = unit_mask_viewset(0x0f);
+    let index = super::related::test_synthetic_content_index(vec![Some(query), Some(candidate)]);
+    let synthetic_builds = super::related::test_view_builds();
+    rt.test_install_related(
+        &src,
+        rt.epoch(),
+        &avail(),
+        &DEFAULT_CONTEXT,
+        Arc::new(index),
+    );
+    assert!(matches!(
+        rt.related_query_or_request(&src, rt.epoch(), &avail(), &DEFAULT_CONTEXT, 0),
+        RelatedQueryLookup::Pending
+    ));
+    let req = rx.try_recv().expect("content query request");
+    assert!(matches!(req.kind, ReprRequestKind::RelatedQuery { .. }));
+    let reply = rt.run_job_now(req);
+    let ReprReply::RelatedQueried { ranking, .. } = &reply else {
+        panic!("expected RelatedQueried");
+    };
+    assert_eq!(ranking.inferred_mask, 0x0c);
+    assert_eq!(ranking.indices, vec![1]);
+    assert!(rt.complete(&reply));
+    let snap = rt.counters().snapshot();
+    assert_eq!(snap.content_queries, 1);
+    assert_eq!(snap.enrich_queries, 1);
+    assert_eq!(snap.enrich_inferred, 1);
+    assert_eq!(
+        snap.graph_edges, 0,
+        "repr_graph_edges is 0 by design (lazy kNN; full graph fixture/offline only)"
+    );
+    assert_eq!(
+        super::related::test_view_builds(),
+        synthetic_builds,
+        "warm runtime query must not build or normalise node views"
+    );
+    let extra = rt.counters_extra();
+    assert!(extra.contains("repr_enrich_queries = 1"));
+    assert!(extra.contains("repr_enrich_inferred = 1"));
+    assert!(extra.contains("repr_graph_edges = 0"));
+    let RelatedQueryLookup::Ready(ready) =
+        rt.related_query(&src, rt.epoch(), &avail(), &DEFAULT_CONTEXT, 0)
+    else {
+        panic!("ranking ready");
+    };
+    assert_eq!(ready.indices, vec![1]);
+    assert_eq!(ready.inferred_mask, 0x0c);
+}
+
+fn test_unit_viewset(mask: u8) -> gorca_content::ViewSet {
+    super::semantic_alt::test_unit_mask_viewset(mask)
+}
+
+#[test]
+fn semantic_alt_core_content_similar_structural_secret_exclusion_and_determinism() {
+    use gorca_graph::types::EdgeKind;
+    use gorca_represent::NodeField;
+    use gorca_represent::units::{Availability, Milli as ReprMilli};
+
+    fn node(
+        role: SemRole,
+        name_len: u16,
+        text_len: u32,
+        redacted: bool,
+    ) -> gorca_graph::NodeFeatures {
+        gorca_graph::NodeFeatures {
+            role: role as u16,
+            flags: gorca_graph::pack_flags(0, true, 0),
+            redacted,
+            name_len,
+            text_len,
+            ..gorca_graph::NodeFeatures::default()
+        }
+    }
+    let availability: Availability = [ReprMilli::ONE, ReprMilli::ZERO, ReprMilli::ZERO];
+    let document = DocId(88);
+    let scope = GraphScope::Document(document);
+    let graph = GraphSnapshot {
+        scope,
+        built_at: Instant::now(),
+        epoch: Epoch(1),
+        revision: 1,
+        nodes: vec![
+            node(SemRole::StaticText, 5, 10, false),
+            node(SemRole::Img, 0, 0, false),
+            node(SemRole::Paragraph, 8, 10, true),
+        ]
+        .into(),
+        edge_offsets: vec![0, 0, 2, 2].into(),
+        edge_targets: vec![2, 0].into(),
+        edge_kinds: vec![EdgeKind::DescribedBy, EdgeKind::LabelledBy].into(),
+        truncated: false,
+    };
+    let params = gorca_represent::tables::FieldParams::v1();
+    let snapshot = Arc::new(gorca_represent::build_field(
+        &graph,
+        availability,
+        DEFAULT_CONTEXT,
+        &params,
+    ));
+    let status = |i: u32| snapshot.node(i).and_then(NodeField::status_enum);
+    assert_eq!(status(0), Some(CoverageStatus::Covered));
+    assert_eq!(status(1), Some(CoverageStatus::Uncovered));
+    assert_eq!(status(2), Some(CoverageStatus::Redacted));
+    let key = FieldKey::new(scope, 1, Epoch(1), &availability, &DEFAULT_CONTEXT, &params);
+    let targets: Vec<ScopeNodeRef> = (0..3)
+        .map(|_| ScopeNodeRef {
+            scope,
+            node: ReviewNode::Desktop,
+        })
+        .collect();
+    let field = Arc::new(ScopeField {
+        key,
+        snapshot,
+        targets: targets.into(),
+        rev: 1,
+        epoch: Epoch(1),
+    });
+    // Synthetic content views aligned with field indices: source 1 has Layout only; covered
+    // target 0 is full-view and shares the layout vector (cross-mask reachable).
+    let mut index = super::test_synthetic_content_index(vec![
+        Some(test_unit_viewset(0x0f)),
+        Some(test_unit_viewset(0x04)),
+        None,
+    ]);
+    index.targets = field.targets.clone();
+    let content = super::semantic_alt::test_compute_semantic_alt(&field, Some(&index), 1, Some(1))
+        .expect("compute")
+        .expect("content similar");
+    assert_eq!(content.kind, gorca_content::SemanticAltKind::ContentSimilar);
+    assert_eq!(content.target, 0);
+    assert_eq!(content.hops, 1);
+    assert_ne!(content.inferred_mask, 0);
+    assert!(content.score_q16 > 0);
+    // Determinism.
+    let again = super::semantic_alt::test_compute_semantic_alt(&field, Some(&index), 1, Some(1))
+        .expect("compute")
+        .expect("content similar");
+    assert_eq!(content, again);
+
+    // No content index -> structural fallback skips the redacted DescribedBy target 2 even
+    // though its kind priority is better, and picks Covered target 0 with score 0.
+    let structural = super::semantic_alt::test_compute_semantic_alt(&field, None, 1, None)
+        .expect("compute")
+        .expect("structural");
+    assert_eq!(
+        structural.kind,
+        gorca_content::SemanticAltKind::StructuralRelated
+    );
+    assert_eq!(structural.target, 0);
+    assert_eq!(structural.hops, 1);
+    assert_eq!(structural.score_q16, 0);
+    assert_eq!(structural.inferred_mask, 0);
+    // Only Uncovered sources get an alternative; Covered returns None.
+    assert_eq!(
+        super::semantic_alt::test_compute_semantic_alt(&field, None, 0, None).expect("compute"),
+        None
+    );
+}
+
+#[test]
+#[ignore = "perf gate: run with cargo test -p gorca-core --release --lib content_warm_query_10k_p99_gate -- --ignored"]
+fn content_warm_query_10k_p99_gate() {
+    let n = 10_000usize;
+    let mut views = Vec::with_capacity(n);
+    views.push(Some(test_unit_viewset(0x03)));
+    for _ in 1..n {
+        views.push(Some(test_unit_viewset(0x0f)));
+    }
+    let index = super::test_synthetic_content_index(views);
+    // Warm up once (allocates result buffers and primes code paths).
+    let warm = index.rank(0);
+    assert!(!warm.absent);
+    let mut samples = Vec::with_capacity(40);
+    for _ in 0..40 {
+        let start = Instant::now();
+        let ranking = index.rank(0);
+        samples.push(start.elapsed());
+        assert!(!ranking.absent);
+    }
+    samples.sort_unstable();
+    let p99_idx = (samples.len() * 99).div_ceil(100).saturating_sub(1);
+    let p99 = samples[p99_idx];
+    let limit = std::time::Duration::from_millis(30);
+    assert!(
+        p99 <= limit,
+        "10k warm content query p99 {p99:?} exceeds target {limit:?}"
     );
 }

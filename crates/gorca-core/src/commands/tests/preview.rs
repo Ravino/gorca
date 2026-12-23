@@ -30,8 +30,8 @@ use crate::chooser::{ChooserPhase, TAG_REPRESENT, key_tag};
 use crate::focus::FocusState;
 use crate::reader::BackgroundMsg;
 use crate::representation::{
-    DEFAULT_CONTEXT, FieldKey, ReprError, ReprReply, ReprRequestKind, RepresentationRuntime,
-    ScopeField, ScopeNodeRef, fixture_key,
+    DEFAULT_CONTEXT, FieldKey, ReprError, ReprReply, ReprRequest, ReprRequestKind,
+    RepresentationRuntime, ScopeField, ScopeNodeRef, fixture_key,
 };
 use crate::review::cursor::ReviewNode;
 
@@ -289,6 +289,48 @@ fn warm_coverage_summary_reports_counts_classes_and_alternative() {
     drop(last);
     let fx = f.run(CoreCmd::DebugExplainLast, 1);
     assert!(!spoken_text(&fx).contains(CANARY));
+}
+
+#[test]
+fn coverage_content_views_are_cold_then_warm_without_late_speech() {
+    let (rt, rx) = RepresentationRuntime::enabled_content_with_session(
+        false,
+        false,
+        true,
+        GraphKeys::process_keys(),
+        crate::representation::FIELD_DEADLINE,
+        gorca_features::SessionKey::from_bytes([0x44; 32]),
+    );
+    let mut rx = rx.expect("enabled runtime has a queue");
+    let mut f = preview_setup(rt.clone());
+    insert_field(&mut f, &rt, false);
+    let fx = f.run(CoreCmd::InfoCoverage, 2);
+    let said = spoken_text(&fx);
+    assert!(said.contains("content views not ready yet"), "{said:?}");
+    assert!(!said.contains(CANARY), "{said:?}");
+    let req = rx
+        .try_recv()
+        .expect("the cold second press queues a content build");
+    assert!(matches!(req.kind, ReprRequestKind::RelatedBuild { .. }));
+    let reply = rt.run_job_now(req);
+    assert!(matches!(reply, ReprReply::RelatedBuilt { .. }));
+    let fx = f.reader.handle(
+        ReaderMsg::Background(BackgroundMsg::Representation(Box::new(reply))),
+        f.now,
+    );
+    assert!(
+        spoken(&fx).is_empty(),
+        "a content build reply is silent without a waiting chooser"
+    );
+    let fx = f.run(CoreCmd::InfoCoverage, 2);
+    let said = spoken_text(&fx);
+    assert!(said.contains("content views:"), "{said:?}");
+    assert!(said.contains("text") && said.contains("layout"), "{said:?}");
+    assert!(!said.contains(CANARY), "{said:?}");
+    assert!(
+        rx.try_recv().is_err(),
+        "the warm content view counts need no rebuild"
+    );
 }
 
 #[test]
@@ -852,6 +894,47 @@ fn related_chooser_discloses_partial_index_on_cold_and_warm_use() {
 }
 
 #[test]
+fn related_chooser_uses_the_content_index_and_discloses_partial_v2() {
+    let (rt, rx) = RepresentationRuntime::enabled_content_with_session(
+        true,
+        false,
+        true,
+        GraphKeys::process_keys(),
+        crate::representation::FIELD_DEADLINE,
+        gorca_features::SessionKey::from_bytes([0x45; 32]),
+    );
+    let mut rx = rx.expect("queue");
+    rt.set_related_store_budget(6_000);
+    let mut f = related_setup(rt.clone());
+    let fx = f.reader.handle(
+        ReaderMsg::Focus(crate::FocusLaneMsg::FocusChanged { node: key(4) }),
+        f.now,
+    );
+    drop(fx);
+    let _ = f.run(CoreCmd::BrowseRelated, 1);
+    let req = rx.try_recv().expect("content related build request");
+    let reply = rt.run_job_now(req);
+    match &reply {
+        ReprReply::RelatedBuilt { index, query, .. } => {
+            assert!(index.is_content(), "Related v2 uses the content index");
+            assert!(index.is_partial(), "the tiny store cap truncates the index");
+            if let Some((_, ranking)) = query {
+                assert_eq!(ranking.params_version, gorca_content::RELATED_V2_VERSION);
+            }
+        }
+        other => panic!("expected RelatedBuilt, got {other:?}"),
+    }
+    let fx = f.reader.handle(
+        ReaderMsg::Background(BackgroundMsg::Representation(Box::new(reply))),
+        f.now,
+    );
+    let said = spoken_text(&fx);
+    assert!(said.contains("related index partial"), "{said:?}");
+    assert!(!said.contains(CANARY), "{said:?}");
+    assert!(matches!(f.reader.mode(), Mode::Chooser { .. }));
+}
+
+#[test]
 fn warm_related_index_says_no_related_content_for_a_secret_or_unindexed_current_block() {
     let (rt, rx) = RepresentationRuntime::enabled(
         true,
@@ -1039,4 +1122,474 @@ fn related_chooser_timer_turns_stuck_building_into_boundary_and_closes() {
     assert_eq!(spoken_text(&fx), "related unavailable");
     assert!(f.reader.chooser.is_none());
     assert!(matches!(f.reader.mode(), Mode::Focus));
+}
+
+fn semantic_alt_runtime(
+    semantic_graph: bool,
+    semantic_alternative: bool,
+) -> (
+    RepresentationRuntime,
+    Option<gorca_rt::mpsc::Receiver<ReprRequest>>,
+) {
+    RepresentationRuntime::enabled_semantic_with_session(
+        false,
+        false,
+        semantic_graph,
+        semantic_alternative,
+        GraphKeys::process_keys(),
+        crate::representation::FIELD_DEADLINE,
+        gorca_features::SessionKey::from_bytes([0x45; 32]),
+    )
+}
+
+fn unit_viewset(mask: u8) -> gorca_content::ViewSet {
+    let mut vectors: [Option<Arc<[f32]>>; gorca_content::VIEW_COUNT] = Default::default();
+    for view in gorca_content::View::ALL {
+        if mask & view.bit() != 0 {
+            let mut v = vec![0.0f32; view.dim()];
+            v[0] = 1.0;
+            vectors[view.index()] = Some(v.into());
+        }
+    }
+    gorca_content::ViewSet::new(mask, vectors).expect("unit viewset")
+}
+
+fn install_preview_content_index(
+    rt: &RepresentationRuntime,
+    f: &Fx,
+    views: Vec<Option<gorca_content::ViewSet>>,
+) {
+    let handle = f.reader.dir.handle(app()).expect("mirror handle");
+    let source = crate::representation::ScopeSource::Surface(key(2), handle);
+    let field = match rt.lookup(&source, rt.epoch(), &avail_warm(), &DEFAULT_CONTEXT) {
+        crate::representation::CacheLookup::Ready(field) => field,
+        other => panic!("field must be warm: {other:?}"),
+    };
+    let mut index = crate::representation::test_synthetic_content_index(views);
+    index.targets = field.targets.clone();
+    rt.test_install_related(
+        &source,
+        rt.epoch(),
+        &avail_warm(),
+        &DEFAULT_CONTEXT,
+        Arc::new(index),
+    );
+}
+
+#[test]
+fn uncovered_semantic_alternative_structural_is_lazy_then_jumps_with_distinct_wording() {
+    let (rt, rx) = semantic_alt_runtime(true, true);
+    let mut rx = rx.expect("queue");
+    let mut f = preview_setup(rt.clone());
+    insert_field(&mut f, &rt, false);
+    install_preview_content_index(&rt, &f, vec![None; 6]);
+    let _ = f.reader.handle(
+        ReaderMsg::Focus(crate::FocusLaneMsg::FocusChanged { node: key(6) }),
+        f.now,
+    );
+    // First Uncovered invocation queues the semantic-alt job and reports not-ready.
+    let fx = f.run(CoreCmd::BrowseCoverageAlternative, 1);
+    assert_eq!(spoken_text(&fx), "semantic alternative not ready yet");
+    assert!(matches!(f.reader.mode(), Mode::Focus));
+    let req = rx.try_recv().expect("semantic alt request queued");
+    assert!(matches!(
+        req.kind,
+        ReprRequestKind::SemanticAlternative { .. }
+    ));
+    let remaining = req.deadline.saturating_duration_since(Instant::now());
+    assert!(
+        remaining <= std::time::Duration::from_millis(250),
+        "semantic alternative job uses the 250 ms deadline"
+    );
+    let reply = rt.run_job_now(req);
+    let ReprReply::SemanticAltDone { alt: Some(alt), .. } = &reply else {
+        panic!("expected semantic alt hit, got {reply:?}");
+    };
+    assert_eq!(
+        alt.kind,
+        crate::representation::SemanticAltKind::StructuralRelated
+    );
+    assert_eq!(alt.hops, 1);
+    assert_eq!(alt.score_q16, 0);
+    let fx = f.reader.handle(
+        ReaderMsg::Background(BackgroundMsg::Representation(Box::new(reply))),
+        f.now,
+    );
+    assert!(spoken(&fx).is_empty(), "pending reply never speaks late");
+    let snap = rt.counters().snapshot();
+    assert_eq!(snap.semantic_alt_queries, 1);
+    assert_eq!(snap.semantic_alt_hits, 1);
+    // Next invocation jumps and speaks the distinct nearby wording.
+    let fx = f.run(CoreCmd::BrowseCoverageAlternative, 1);
+    let said = spoken_text(&fx);
+    assert!(said.contains("nearby covered content:"), "{said:?}");
+    assert!(said.contains("Alpha"), "{said:?}");
+    assert!(!said.contains("described by"), "{said:?}");
+    assert!(!said.contains(CANARY), "{said:?}");
+    assert!(matches!(f.reader.mode(), Mode::Review { .. }));
+    let node = match f.reader.mode() {
+        Mode::Review { cursor, .. } => cursor.nav,
+        _ => panic!("review mode expected"),
+    };
+    assert_eq!(node, ReviewNode::Node(key(4)));
+    assert!(rx.try_recv().is_err(), "warm semantic alt needs no new job");
+}
+
+fn assert_cold_semantic_alt_warms_then_jumps(
+    rt: &RepresentationRuntime,
+    mut rx: gorca_rt::mpsc::Receiver<ReprRequest>,
+    prepare: impl FnOnce(&RepresentationRuntime, &mut Fx, &mut gorca_rt::mpsc::Receiver<ReprRequest>),
+) {
+    let mut f = preview_setup(rt.clone());
+    insert_field(&mut f, rt, false);
+    prepare(rt, &mut f, &mut rx);
+    let _ = f.reader.handle(
+        ReaderMsg::Focus(crate::FocusLaneMsg::FocusChanged { node: key(6) }),
+        f.now,
+    );
+    let fx = f.run(CoreCmd::BrowseCoverageAlternative, 1);
+    assert_eq!(spoken_text(&fx), "semantic alternative not ready yet");
+    let req = rx.try_recv().expect("semantic alt request queued");
+    assert!(
+        matches!(req.kind, ReprRequestKind::SemanticAlternative { .. }),
+        "first press must queue the semantic-alt job directly, got {:?}",
+        req.kind
+    );
+    assert!(
+        rx.try_recv().is_err(),
+        "first press must not queue a Related build"
+    );
+    let reply = rt.run_job_now(req);
+    let ReprReply::SemanticAltDone { alt: Some(alt), .. } = &reply else {
+        panic!("expected structural semantic alt, got {reply:?}");
+    };
+    assert_eq!(
+        alt.kind,
+        crate::representation::SemanticAltKind::StructuralRelated
+    );
+    assert_eq!(alt.hops, 1);
+    assert_eq!(alt.score_q16, 0);
+    let _ = f.reader.handle(
+        ReaderMsg::Background(BackgroundMsg::Representation(Box::new(reply))),
+        f.now,
+    );
+    let fx = f.run(CoreCmd::BrowseCoverageAlternative, 1);
+    let said = spoken_text(&fx);
+    assert!(said.contains("nearby covered content:"), "{said:?}");
+    assert!(said.contains("Alpha"), "{said:?}");
+    assert!(!said.contains(CANARY), "{said:?}");
+    assert!(matches!(f.reader.mode(), Mode::Review { .. }));
+    assert_eq!(
+        match f.reader.mode() {
+            Mode::Review { cursor, .. } => cursor.nav,
+            _ => panic!("review mode expected"),
+        },
+        ReviewNode::Node(key(4))
+    );
+    assert!(rx.try_recv().is_err(), "warm semantic alt needs no new job");
+}
+
+fn related_pending_request(
+    rt: &RepresentationRuntime,
+    f: &Fx,
+    rx: &mut gorca_rt::mpsc::Receiver<ReprRequest>,
+) -> ReprRequest {
+    let handle = f.reader.dir.handle(app()).expect("mirror handle");
+    let source = crate::representation::ScopeSource::Surface(key(2), handle);
+    assert!(matches!(
+        rt.related_lookup_or_request(
+            source,
+            rt.epoch(),
+            &avail_warm(),
+            &DEFAULT_CONTEXT,
+            Some(ReviewNode::Desktop),
+        ),
+        crate::representation::RelatedLookup::Pending
+    ));
+    rx.try_recv().expect("related build request")
+}
+
+#[test]
+fn uncovered_semantic_alternative_cold_related_missing_warms_and_jumps() {
+    // related=true, semantic_graph=true: completely cold Related cache (Missing) must not gate
+    // the semantic-alt job; the structural fallback still runs from the field snapshot.
+    let (rt, rx) = RepresentationRuntime::enabled_semantic_with_session(
+        true,
+        false,
+        true,
+        true,
+        GraphKeys::process_keys(),
+        crate::representation::FIELD_DEADLINE,
+        gorca_features::SessionKey::from_bytes([0x46; 32]),
+    );
+    let rx = rx.expect("queue");
+    assert_cold_semantic_alt_warms_then_jumps(&rt, rx, |_rt, _f, rx| {
+        assert!(rx.try_recv().is_err(), "no Related build queued yet");
+    });
+}
+
+#[test]
+fn uncovered_semantic_alternative_cold_related_pending_warms_and_jumps() {
+    let (rt, rx) = semantic_alt_runtime(true, true);
+    let rx = rx.expect("queue");
+    assert_cold_semantic_alt_warms_then_jumps(&rt, rx, |rt, f, rx| {
+        let _req = related_pending_request(rt, f, rx);
+        // The Related build is still Pending in the related cache.
+        let handle = f.reader.dir.handle(app()).expect("mirror handle");
+        let source = crate::representation::ScopeSource::Surface(key(2), handle);
+        assert!(matches!(
+            rt.related_lookup(&source, rt.epoch(), &avail_warm(), &DEFAULT_CONTEXT),
+            crate::representation::RelatedLookup::Pending
+        ));
+    });
+}
+
+#[test]
+fn uncovered_semantic_alternative_cold_related_failed_warms_and_jumps() {
+    let (rt, rx) = semantic_alt_runtime(true, true);
+    let rx = rx.expect("queue");
+    assert_cold_semantic_alt_warms_then_jumps(&rt, rx, |rt, f, rx| {
+        let req = related_pending_request(rt, f, rx);
+        let failed = ReprReply::RelatedBuildFailed {
+            job: req.job,
+            key: req.key,
+            err: crate::representation::ReprError::Internal,
+        };
+        assert!(rt.complete(&failed));
+        let handle = f.reader.dir.handle(app()).expect("mirror handle");
+        let source = crate::representation::ScopeSource::Surface(key(2), handle);
+        assert!(matches!(
+            rt.related_lookup(&source, rt.epoch(), &avail_warm(), &DEFAULT_CONTEXT),
+            crate::representation::RelatedLookup::Failed(
+                crate::representation::ReprError::Internal
+            )
+        ));
+    });
+}
+
+#[test]
+fn uncovered_semantic_alternative_cold_related_disabled_warms_and_jumps() {
+    // Related feature flag off (semantic graph on): still no Related index/build gate.
+    let (rt, rx) = semantic_alt_runtime(true, true);
+    let rx = rx.expect("queue");
+    assert!(!rt.related_enabled());
+    assert_cold_semantic_alt_warms_then_jumps(&rt, rx, |rt, f, rx| {
+        let handle = f.reader.dir.handle(app()).expect("mirror handle");
+        let source = crate::representation::ScopeSource::Surface(key(2), handle);
+        assert!(matches!(
+            rt.related_lookup(&source, rt.epoch(), &avail_warm(), &DEFAULT_CONTEXT),
+            crate::representation::RelatedLookup::Missing
+        ));
+        assert!(rx.try_recv().is_err());
+    });
+}
+
+#[test]
+fn uncovered_semantic_alternative_content_similar_discloses_inferred_views() {
+    let (rt, rx) = semantic_alt_runtime(true, true);
+    let mut rx = rx.expect("queue");
+    let mut f = preview_setup(rt.clone());
+    insert_field(&mut f, &rt, false);
+    // Field index 2 (Uncovered Diagram) has Layout only; index 0 (Covered Alpha) is full view.
+    install_preview_content_index(
+        &rt,
+        &f,
+        vec![
+            Some(unit_viewset(0x0f)),
+            None,
+            Some(unit_viewset(0x04)),
+            None,
+            None,
+            None,
+        ],
+    );
+    let _ = f.reader.handle(
+        ReaderMsg::Focus(crate::FocusLaneMsg::FocusChanged { node: key(6) }),
+        f.now,
+    );
+    let fx = f.run(CoreCmd::BrowseCoverageAlternative, 1);
+    assert_eq!(spoken_text(&fx), "semantic alternative not ready yet");
+    let req = rx.try_recv().expect("semantic alt request queued");
+    let reply = rt.run_job_now(req);
+    let ReprReply::SemanticAltDone { alt: Some(alt), .. } = &reply else {
+        panic!("expected content-similar hit, got {reply:?}");
+    };
+    assert_eq!(
+        alt.kind,
+        crate::representation::SemanticAltKind::ContentSimilar
+    );
+    assert_eq!(alt.hops, 1);
+    assert_ne!(alt.inferred_mask, 0);
+    drop(f.reader.handle(
+        ReaderMsg::Background(BackgroundMsg::Representation(Box::new(reply))),
+        f.now,
+    ));
+    let fx = f.run(CoreCmd::BrowseCoverageAlternative, 1);
+    let said = spoken_text(&fx);
+    assert!(
+        said.contains("similar covered content, inferred from related blocks:"),
+        "{said:?}"
+    );
+    assert!(said.contains("Alpha"), "{said:?}");
+    assert!(!said.contains("nearby covered content"), "{said:?}");
+    assert!(!said.contains(CANARY), "{said:?}");
+    assert!(matches!(f.reader.mode(), Mode::Review { .. }));
+    assert_eq!(
+        match f.reader.mode() {
+            Mode::Review { cursor, .. } => cursor.nav,
+            _ => panic!("review mode expected"),
+        },
+        ReviewNode::Node(key(4))
+    );
+    let extra = rt.counters_extra();
+    assert!(extra.contains("repr_semantic_alt_queries = 1"));
+    assert!(extra.contains("repr_semantic_alt_hits = 1"));
+    // Privacy epoch bump drops the semantic-alt side cache immediately.
+    let handle = f.reader.dir.handle(app()).expect("mirror handle");
+    let source = crate::representation::ScopeSource::Surface(key(2), handle);
+    let old_epoch = rt.epoch();
+    let _ = rt.bump_epoch();
+    assert_eq!(
+        rt.semantic_alt_lookup(&source, old_epoch, &avail_warm(), &DEFAULT_CONTEXT, 2),
+        crate::representation::SemanticAltLookup::Missing
+    );
+}
+
+#[test]
+fn semantic_alternative_disabled_or_partial_keeps_exact_0_6_behavior() {
+    // semantic_graph on but semantic_alternative off: Uncovered keeps 0.6 boundary and no job.
+    let (rt, rx) = semantic_alt_runtime(true, false);
+    let mut rx = rx.expect("queue");
+    let mut f = preview_setup(rt.clone());
+    insert_field(&mut f, &rt, false);
+    let _ = f.reader.handle(
+        ReaderMsg::Focus(crate::FocusLaneMsg::FocusChanged { node: key(6) }),
+        f.now,
+    );
+    let fx = f.run(CoreCmd::BrowseCoverageAlternative, 1);
+    assert_eq!(spoken_text(&fx), "no covered alternative");
+    assert!(rx.try_recv().is_err());
+    let fx = f.run(CoreCmd::InfoCoverage, 2);
+    let said = spoken_text(&fx);
+    assert!(said.contains("no covered alternative"), "{said:?}");
+    // Only the content-view build request may be queued by info.coverage, never semantic alt.
+    while let Ok(req) = rx.try_recv() {
+        assert!(matches!(req.kind, ReprRequestKind::RelatedBuild { .. }));
+    }
+
+    // Partial with semantic_alternative active keeps the exact 0.6 psi alternative.
+    let (rt, rx) = semantic_alt_runtime(true, true);
+    let mut rx = rx.expect("queue");
+    let mut f = preview_setup(rt.clone());
+    insert_field(&mut f, &rt, false);
+    let fx = f.run(CoreCmd::BrowseCoverageAlternative, 1);
+    let said = spoken_text(&fx);
+    assert!(said.contains("nearest child alternative:"), "{said:?}");
+    assert!(said.contains("Alpha"), "{said:?}");
+    assert!(!said.contains("semantic"), "{said:?}");
+    assert!(!said.contains("nearby covered content"), "{said:?}");
+    assert!(rx.try_recv().is_err());
+    assert!(matches!(f.reader.mode(), Mode::Review { .. }));
+
+    // Uncovered info.coverage second press keeps 0.6 wording (semantic alt only via browse).
+    let (rt, rx) = semantic_alt_runtime(true, true);
+    let mut rx = rx.expect("queue");
+    let mut f = preview_setup(rt.clone());
+    insert_field(&mut f, &rt, false);
+    let _ = f.reader.handle(
+        ReaderMsg::Focus(crate::FocusLaneMsg::FocusChanged { node: key(6) }),
+        f.now,
+    );
+    let fx = f.run(CoreCmd::InfoCoverage, 2);
+    let said = spoken_text(&fx);
+    assert!(said.contains("no covered alternative"), "{said:?}");
+    assert!(!said.contains("semantic"), "{said:?}");
+    while let Ok(req) = rx.try_recv() {
+        assert!(matches!(req.kind, ReprRequestKind::RelatedBuild { .. }));
+    }
+}
+
+#[test]
+fn semantic_alternative_fails_closed_when_target_becomes_secret_before_activation() {
+    let (rt, rx) = semantic_alt_runtime(true, true);
+    let mut rx = rx.expect("queue");
+    let mut f = preview_setup(rt.clone());
+    insert_field(&mut f, &rt, false);
+    // Field index 2 is the Uncovered Diagram; index 3 points at the live secret canary node.
+    install_preview_content_index(
+        &rt,
+        &f,
+        vec![
+            None,
+            None,
+            Some(unit_viewset(0x04)),
+            Some(unit_viewset(0x0f)),
+            None,
+            None,
+        ],
+    );
+    let _ = f.reader.handle(
+        ReaderMsg::Focus(crate::FocusLaneMsg::FocusChanged { node: key(6) }),
+        f.now,
+    );
+    let fx = f.run(CoreCmd::BrowseCoverageAlternative, 1);
+    assert_eq!(spoken_text(&fx), "semantic alternative not ready yet");
+    let req = rx.try_recv().expect("semantic alt request queued");
+    let reply = rt.run_job_now(req);
+    let ReprReply::SemanticAltDone { alt: Some(alt), .. } = &reply else {
+        panic!("expected content hit at secret target, got {reply:?}");
+    };
+    assert_eq!(alt.target, 3);
+    drop(f.reader.handle(
+        ReaderMsg::Background(BackgroundMsg::Representation(Box::new(reply))),
+        f.now,
+    ));
+    let fx = f.run(CoreCmd::BrowseCoverageAlternative, 1);
+    let said = spoken_text(&fx);
+    assert_eq!(said, "no covered alternative");
+    assert!(!said.contains(CANARY));
+    assert!(matches!(f.reader.mode(), Mode::Focus));
+}
+
+#[test]
+fn info_coverage_second_press_keeps_partial_and_uncovered_0_6_wording_with_semantic_flags() {
+    // Partial current node: exact 0.6 psi alternative line, plus the 0.7b content-view line;
+    // no semantic-alternative wording or semantic job is produced.
+    let (rt, rx) = semantic_alt_runtime(true, true);
+    let mut rx = rx.expect("queue");
+    let mut f = preview_setup(rt.clone());
+    insert_field(&mut f, &rt, false);
+    let fx = f.run(CoreCmd::InfoCoverage, 2);
+    let said = spoken_text(&fx);
+    assert!(said.contains("nearest child alternative:"), "{said:?}");
+    assert!(said.contains("Alpha"), "{said:?}");
+    assert!(said.contains("content views not ready yet"), "{said:?}");
+    assert!(!said.contains("semantic alternative"), "{said:?}");
+    assert!(!said.contains("nearby covered content"), "{said:?}");
+    assert!(!said.contains("similar covered content"), "{said:?}");
+    assert!(!said.contains(CANARY), "{said:?}");
+    while let Ok(req) = rx.try_recv() {
+        assert!(matches!(req.kind, ReprRequestKind::RelatedBuild { .. }));
+    }
+
+    // Uncovered current node: info.coverage second press stays 0.6 ("no covered alternative")
+    // even with semantic alternative active; the semantic path is only browse.coverage_alternative.
+    let (rt, rx) = semantic_alt_runtime(true, true);
+    let mut rx = rx.expect("queue");
+    let mut f = preview_setup(rt.clone());
+    insert_field(&mut f, &rt, false);
+    let _ = f.reader.handle(
+        ReaderMsg::Focus(crate::FocusLaneMsg::FocusChanged { node: key(6) }),
+        f.now,
+    );
+    let fx = f.run(CoreCmd::InfoCoverage, 2);
+    let said = spoken_text(&fx);
+    assert!(said.contains("no covered alternative"), "{said:?}");
+    assert!(!said.contains("semantic alternative"), "{said:?}");
+    assert!(!said.contains("nearby covered content"), "{said:?}");
+    assert!(!said.contains("similar covered content"), "{said:?}");
+    assert!(!said.contains(CANARY), "{said:?}");
+    while let Ok(req) = rx.try_recv() {
+        assert!(matches!(req.kind, ReprRequestKind::RelatedBuild { .. }));
+    }
 }

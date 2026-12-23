@@ -196,6 +196,13 @@ fn off_runtime_has_no_worker_channel_or_cache_and_commands_see_disabled() {
     ));
     assert_eq!(rt.cached_entries(), 0);
     assert_eq!(rt.cached_bytes(), 0);
+    // Safe mode with content configured reports only the withheld-content counter; an ordinary
+    // flag-off runtime keeps the exact 0.6 counters text.
+    assert!(!rt.counters_extra().contains("repr_content_safe_off"));
+    rt.note_content_safe_off();
+    let extra = rt.counters_extra();
+    assert!(extra.contains("repr_content_safe_off = 1"), "{extra}");
+    assert!(extra.contains("repr_content_builds = 0"), "{extra}");
 
     let (off, rx) = RepresentationRuntime::from_experimental(
         &ExperimentalSettings::default(),
@@ -213,6 +220,8 @@ fn experimental_flags_respect_dependencies_and_safe_mode() {
         related: true,
         summaries: true,
         map_surface: true,
+        semantic_graph: false,
+        semantic_alternative: false,
     };
     let (rt, rx) = RepresentationRuntime::from_experimental(&all_on, GraphKeys::process_keys());
     assert!(rt.is_enabled());
@@ -226,6 +235,8 @@ fn experimental_flags_respect_dependencies_and_safe_mode() {
         related: false,
         summaries: true,
         map_surface: false,
+        semantic_graph: false,
+        semantic_alternative: false,
     };
     let (rt, rx) =
         RepresentationRuntime::from_experimental(&related_off, GraphKeys::process_keys());
@@ -780,6 +791,377 @@ fn reader_side_deadlines_expire_stuck_related_build_and_query_requests() {
         RelatedQueryLookup::Pending
     ));
     let _qretry = rx.try_recv().expect("related query retry");
+}
+
+async fn wait_active_job(rt: &RepresentationRuntime) {
+    let start = Instant::now();
+    loop {
+        if rt
+            .shared
+            .active_job
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .is_some()
+        {
+            return;
+        }
+        assert!(
+            start.elapsed() < Duration::from_secs(2),
+            "job never became active"
+        );
+        tokio::time::sleep(Duration::from_millis(2)).await;
+    }
+}
+
+async fn wait_blocking_cancelled(rt: &RepresentationRuntime, at_least: u64) {
+    let start = Instant::now();
+    while rt.test_blocking_cancelled() < at_least {
+        assert!(
+            start.elapsed() < Duration::from_secs(2),
+            "detached blocking closure did not observe cancellation"
+        );
+        tokio::time::sleep(Duration::from_millis(2)).await;
+    }
+}
+
+#[tokio::test]
+async fn supervisor_abort_and_token_cancel_signal_detached_blocking_job() {
+    let (rt, rx) = RepresentationRuntime::enabled(
+        false,
+        false,
+        GraphKeys::process_keys(),
+        Duration::from_millis(20),
+    );
+    let rx = rx.expect("queue");
+    let (bg_tx, mut bg_rx) = mpsc::channel(8);
+    let token = CancellationToken::new();
+    let worker = tokio::spawn(run_worker(rx, bg_tx, token.clone(), rt.clone()));
+    let (src, _) = source(1, 1);
+
+    // Stalled future simulating an executor that never polls the timeout arm; the supervisor's
+    // abort_at path must still set the detached blocking job's cancel flag.
+    rt.set_test_worker_fault(4);
+    assert!(matches!(
+        rt.lookup_or_request(src.clone(), rt.epoch(), &avail(), &ctx()),
+        CacheLookup::Pending
+    ));
+    let msg = tokio::time::timeout(Duration::from_secs(2), bg_rx.recv())
+        .await
+        .expect("aborted job reply")
+        .expect("channel open");
+    let BackgroundMsg::Representation(reply) = msg else {
+        panic!("expected representation reply");
+    };
+    match &*reply {
+        ReprReply::Failed {
+            err: ReprError::Timeout,
+            ..
+        } => {}
+        other => panic!("expected timeout on abort, got {other:?}"),
+    }
+    assert!(rt.complete(&reply));
+    wait_blocking_cancelled(&rt, 1).await;
+    assert_eq!(rt.in_flight(), 0);
+
+    // Token cancellation uses the same shared cancel flag for the detached blocking closure.
+    rt.drop_scope(src.scope());
+    rt.set_test_worker_fault(4);
+    assert!(matches!(
+        rt.lookup_or_request(src.clone(), rt.epoch(), &avail(), &ctx()),
+        CacheLookup::Pending
+    ));
+    wait_active_job(&rt).await;
+    token.cancel();
+    tokio::time::timeout(Duration::from_secs(2), worker)
+        .await
+        .expect("worker stops on cancellation")
+        .expect("worker task");
+    wait_blocking_cancelled(&rt, 2).await;
+    assert_eq!(rt.in_flight(), 0);
+}
+
+#[tokio::test]
+async fn revocation_cancels_active_and_pending_jobs_and_observes_detached_blocking_stop() {
+    let (rt, rx) = RepresentationRuntime::enabled(
+        false,
+        false,
+        GraphKeys::process_keys(),
+        Duration::from_secs(5),
+    );
+    let rx = rx.expect("queue");
+    let (bg_tx, mut bg_rx) = mpsc::channel(8);
+    let token = CancellationToken::new();
+    let worker = tokio::spawn(run_worker(rx, bg_tx, token.clone(), rt.clone()));
+    let (src1, _) = source(1, 1);
+    let (src2, _) = source(2, 1);
+
+    rt.set_test_worker_fault(4);
+    assert!(matches!(
+        rt.lookup_or_request(src1.clone(), rt.epoch(), &avail(), &ctx()),
+        CacheLookup::Pending
+    ));
+    wait_active_job(&rt).await;
+    // Dropping an unrelated scope must leave this active job and its blocking closure alone.
+    rt.drop_scope(src2.scope());
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    assert_eq!(rt.test_blocking_cancelled(), 0);
+    assert!(rt.in_flight() > 0);
+
+    // Queue a second (pending) scope, then revoke globally via a privacy-epoch bump.
+    assert!(matches!(
+        rt.lookup_or_request(src2.clone(), rt.epoch(), &avail(), &ctx()),
+        CacheLookup::Pending
+    ));
+    let new_epoch = rt.bump_epoch();
+    assert_eq!(new_epoch, Epoch(2));
+    wait_blocking_cancelled(&rt, 1).await;
+    let mut cancelled_scopes = Vec::new();
+    for _ in 0..2 {
+        let msg = tokio::time::timeout(Duration::from_secs(2), bg_rx.recv())
+            .await
+            .expect("revoked job reply")
+            .expect("channel open");
+        let BackgroundMsg::Representation(reply) = msg else {
+            panic!("expected representation reply");
+        };
+        match &*reply {
+            ReprReply::Failed {
+                err: ReprError::Canceled,
+                key,
+                ..
+            } => cancelled_scopes.push(key.scope),
+            other => panic!("expected canceled reply, got {other:?}"),
+        }
+        assert!(!rt.complete(&reply));
+    }
+    cancelled_scopes.sort_by_key(|s| match s {
+        GraphScope::Document(DocId(id)) => *id,
+        GraphScope::Desktop | GraphScope::Surface(_) => 0,
+    });
+    assert_eq!(cancelled_scopes, vec![doc_scope(1), doc_scope(2)]);
+    assert_eq!(rt.in_flight(), 0);
+
+    token.cancel();
+    tokio::time::timeout(Duration::from_secs(2), worker)
+        .await
+        .expect("worker stops")
+        .expect("worker task");
+}
+
+#[test]
+fn related_cache_building_reservations_are_capped_and_keep_warm_ready() {
+    let (rt, rx) = RepresentationRuntime::enabled_semantic_with_session(
+        true,
+        false,
+        true,
+        false,
+        GraphKeys::process_keys(),
+        FIELD_DEADLINE,
+        gorca_features::SessionKey::from_bytes([0x33; 32]),
+    );
+    let mut rx = rx.expect("queue");
+    let (src1, _) = source(1, 1);
+    let (src2, _) = source(2, 1);
+    let (src3, _) = source(3, 1);
+
+    // Two pending builds for different scopes must never account above the 96 MiB cache cap.
+    assert!(matches!(
+        rt.related_lookup_or_request(src1.clone(), rt.epoch(), &avail(), &ctx(), None),
+        RelatedLookup::Pending
+    ));
+    let _req1 = rx.try_recv().expect("build 1");
+    assert!(matches!(
+        rt.related_lookup_or_request(src2.clone(), rt.epoch(), &avail(), &ctx(), None),
+        RelatedLookup::Pending
+    ));
+    let _req2 = rx.try_recv().expect("build 2");
+    {
+        let cache = rt
+            .shared
+            .related_cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        assert!(
+            cache.bytes <= RELATED_CACHE_BUDGET,
+            "two pending builds accounted {} > {RELATED_CACHE_BUDGET}",
+            cache.bytes
+        );
+        let reserved: usize = cache
+            .entries
+            .values()
+            .map(|entry| match entry.state {
+                RelatedState::Building { reserved_bytes, .. } => reserved_bytes,
+                _ => 0,
+            })
+            .sum();
+        assert_eq!(reserved, cache.bytes);
+        assert!(reserved <= RELATED_CACHE_BUDGET);
+        // The first build reserves within the store budget; the second only takes headroom.
+        let first = cache.entries.get(&doc_scope(1)).expect("scope 1 building");
+        let second = cache.entries.get(&doc_scope(2)).expect("scope 2 building");
+        assert!(matches!(
+            first.state,
+            RelatedState::Building { reserved_bytes, .. } if reserved_bytes <= DEFAULT_STORE_BUDGET
+        ));
+        assert!(matches!(
+            second.state,
+            RelatedState::Building { reserved_bytes, .. } if reserved_bytes == 0
+        ));
+    }
+    // Drop the pending builds before testing a warm ready index beside a new pending build.
+    rt.drop_scope(src1.scope());
+    rt.drop_scope(src2.scope());
+    for _ in 0..2 {
+        let _ = rx.try_recv();
+    }
+    assert!(matches!(
+        rt.related_lookup_or_request(src3.clone(), rt.epoch(), &avail(), &ctx(), None),
+        RelatedLookup::Pending
+    ));
+    let req3 = rx.try_recv().expect("build 3");
+    let reply = run_worker_job_sync(&rt, req3);
+    assert!(
+        matches!(reply, ReprReply::RelatedBuilt { .. }),
+        "expected related build, got {reply:?}"
+    );
+    assert!(rt.complete(&reply));
+    assert!(matches!(
+        rt.related_lookup(&src3, rt.epoch(), &avail(), &ctx()),
+        RelatedLookup::Ready(_)
+    ));
+    let warm_bytes = rt
+        .shared
+        .related_cache
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .bytes;
+    assert!(warm_bytes > 0);
+    assert!(matches!(
+        rt.related_lookup_or_request(src1.clone(), rt.epoch(), &avail(), &ctx(), None),
+        RelatedLookup::Pending
+    ));
+    {
+        let cache = rt
+            .shared
+            .related_cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        assert!(
+            cache.bytes <= RELATED_CACHE_BUDGET,
+            "warm + pending accounted {} > {RELATED_CACHE_BUDGET}",
+            cache.bytes
+        );
+        assert!(
+            matches!(
+                cache.entries.get(&src3.scope()).map(|e| &e.state),
+                Some(RelatedState::Ready { .. })
+            ),
+            "new pending build must not evict a warm ready index"
+        );
+    }
+}
+
+#[test]
+fn semantic_alt_cache_eviction_expiry_and_gauge_cover_all_states() {
+    let field_key = FieldKey::new(
+        doc_scope(1),
+        1,
+        Epoch(1),
+        &avail(),
+        &ctx(),
+        &FieldParams::v1(),
+    );
+    let mk_key = |node: u32| SemanticAltKey {
+        field: field_key,
+        node,
+        params_version: SEMANTIC_ALT_VERSION,
+        content_version: CONTENT_INDEX_VERSION,
+    };
+    let now = Instant::now();
+    let mut cache = SemanticAltCache::default();
+    // A Ready entry is ranked above Failed/Pending victims.
+    cache.entries.insert(
+        mk_key(0),
+        SemanticAltEntry {
+            state: SemanticAltState::Ready(None),
+            tick: 0,
+        },
+    );
+    cache.bytes = cache.recompute_bytes();
+    for node in 1..=8u32 {
+        cache.insert_pending(
+            mk_key(node),
+            100 + u64::from(node),
+            now + Duration::from_secs(1),
+        );
+    }
+    cache.fail_in_flight(ReprError::Internal);
+    let tiny = SemanticAltCache::entry_bytes() * 2;
+    cache.evict_to_budget(tiny, None);
+    assert!(cache.bytes <= tiny, "bytes {} > tiny {tiny}", cache.bytes);
+    assert_eq!(cache.entries.len(), 2);
+    assert!(
+        cache.entries.contains_key(&mk_key(0)),
+        "Ready kept over Failed"
+    );
+    // Even a keep-key that alone exceeds the budget cannot leave the cache over budget.
+    cache.evict_to_budget(1, Some(mk_key(0)));
+    assert_eq!(cache.bytes, 0);
+    assert!(cache.entries.is_empty());
+
+    // Expired Failed entries are dropped on lookup; Pending expiry converts then expires.
+    cache.insert_pending(mk_key(20), 1, now);
+    cache.fail_in_flight(ReprError::Internal);
+    if let Some(entry) = cache.entries.get_mut(&mk_key(20))
+        && let SemanticAltState::Failed { at, .. } = &mut entry.state
+    {
+        *at = now;
+    }
+    let (found, expired) = cache.lookup(&mk_key(20), now + SEMANTIC_ALT_FAILED_RETENTION);
+    assert_eq!(found, SemanticAltLookup::Missing);
+    assert!(expired);
+    assert!(cache.entries.is_empty());
+    assert_eq!(cache.bytes, 0);
+
+    cache.insert_pending(mk_key(21), 2, now);
+    let t2 = now + READER_DEADLINE_GRACE + Duration::from_secs(1);
+    assert_eq!(cache.expire_due(t2), 1);
+    assert!(matches!(
+        cache.entries.get(&mk_key(21)).map(|e| &e.state),
+        Some(SemanticAltState::Failed {
+            err: ReprError::Timeout,
+            ..
+        })
+    ));
+    let t3 = t2 + SEMANTIC_ALT_FAILED_RETENTION + Duration::from_millis(1);
+    assert_eq!(cache.expire_due(t3), 1);
+    assert!(cache.entries.is_empty());
+    assert_eq!(cache.bytes, 0);
+    assert!(cache.next_deadline().is_none());
+
+    // Runtime gauge exposes logical bytes/entries for the public side cache.
+    let (rt, _rx) = RepresentationRuntime::enabled_semantic_with_session(
+        false,
+        false,
+        true,
+        true,
+        GraphKeys::process_keys(),
+        FIELD_DEADLINE,
+        gorca_features::SessionKey::from_bytes([0x55; 32]),
+    );
+    {
+        let mut cache = rt
+            .shared
+            .semantic_alt_cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        cache.insert_pending(mk_key(30), 3, Instant::now() + Duration::from_secs(1));
+    }
+    assert_eq!(rt.semantic_alt_cache_entries(), 1);
+    assert_eq!(
+        rt.semantic_alt_cache_bytes(),
+        SemanticAltCache::entry_bytes()
+    );
 }
 
 #[tokio::test]

@@ -13,7 +13,10 @@ use gorca_represent::tables::ReqClass;
 use gorca_represent::units::{Availability, Milli};
 use gorca_represent::{CoverageStatus, FieldSnapshot};
 
-use super::{CacheLookup, DEFAULT_CONTEXT, ReprReply, ScopeField, ScopeSource};
+use super::{
+    CacheLookup, DEFAULT_CONTEXT, ReprReply, ScopeField, ScopeSource, SemanticAlt, SemanticAltKind,
+    SemanticAltLookup,
+};
 use crate::browse::WebMode;
 use crate::browse::present::element_label;
 use crate::chooser::ChooserSource;
@@ -213,7 +216,16 @@ impl Reader {
     }
 
     fn preview_word(&mut self, id: M, fx: &mut ReaderEffects) {
-        let ir = Self::preview_ir([Content::word(id)]);
+        self.say_preview_words(&[id], fx);
+    }
+
+    /// Speak several preview boundary sentences as one presentation (no cancel storm).
+    fn say_preview_words(&mut self, ids: &[M], fx: &mut ReaderEffects) {
+        if ids.is_empty() {
+            return;
+        }
+        let contents: Vec<Content> = ids.iter().map(|id| Content::word(*id)).collect();
+        let ir = Self::preview_ir(contents);
         self.say_preview_ir(&ir, fx);
     }
 
@@ -376,8 +388,66 @@ impl Reader {
                 Some(content) => out.push(content),
                 None => out.push(Content::word(M::CoverageNoAlternative)),
             }
+            if self.representation.semantic_graph_enabled() {
+                out.push(self.content_views_content(ctx));
+            }
         }
         out
+    }
+
+    /// `info.coverage` ×2 content-view count line (ADR-0037 §4.1): warm index shows one
+    /// localized counts line; cold requests a build (800 ms) and says not ready yet; failed
+    /// builds say unavailable. Never speaks on its own.
+    fn content_views_content(&self, ctx: &CoverageContext) -> Content {
+        let availability = self.representation_availability();
+        let context = DEFAULT_CONTEXT;
+        let epoch = self.representation.epoch();
+        let counts = |index: &super::RelatedIndex| {
+            let c = index.view_counts();
+            Content::msg(
+                M::CoverageContentViews,
+                vec![
+                    Arg::num("text", i64::from(c.text)),
+                    Arg::num("structure", i64::from(c.structure)),
+                    Arg::num("layout", i64::from(c.layout)),
+                    Arg::num("code", i64::from(c.code)),
+                ],
+            )
+        };
+        match self
+            .representation
+            .related_lookup(&ctx.source, epoch, &availability, &context)
+        {
+            super::RelatedLookup::Ready(index) => counts(&index),
+            super::RelatedLookup::Pending => Content::word(M::CoverageContentNotReady),
+            super::RelatedLookup::Failed(_) => {
+                let _ = self.representation.related_lookup_or_request(
+                    ctx.source.clone(),
+                    epoch,
+                    &availability,
+                    &context,
+                    None,
+                );
+                Content::word(M::CoverageContentUnavailable)
+            }
+            super::RelatedLookup::Missing => {
+                match self.representation.related_lookup_or_request(
+                    ctx.source.clone(),
+                    epoch,
+                    &availability,
+                    &context,
+                    None,
+                ) {
+                    super::RelatedLookup::Failed(_) | super::RelatedLookup::Disabled => {
+                        Content::word(M::CoverageContentUnavailable)
+                    }
+                    super::RelatedLookup::Ready(_)
+                    | super::RelatedLookup::Pending
+                    | super::RelatedLookup::Missing => Content::word(M::CoverageContentNotReady),
+                }
+            }
+            super::RelatedLookup::Disabled => Content::word(M::CoverageContentUnavailable),
+        }
     }
 
     fn live_target_label(
@@ -520,6 +590,17 @@ impl Reader {
                 return;
             }
         };
+        let current_status = ctx.current.and_then(|node| {
+            let index = field.index_of(node)?;
+            let status = field.snapshot.node(index)?.status_enum()?;
+            Some((index, status))
+        });
+        if let Some((field_node, CoverageStatus::Uncovered)) = current_status
+            && self.representation.semantic_alternative_enabled()
+        {
+            self.browse_semantic_alternative(&ctx, &field, field_node, availability, epoch, fx);
+            return;
+        }
         let Some((target, kind)) = self.alternative_for_current(&ctx, &field) else {
             self.preview_word(M::CoverageNoAlternative, fx);
             return;
@@ -536,6 +617,127 @@ impl Reader {
             } else {
                 self.speak_jump_destination(target_ref.node, fx);
             }
+        } else {
+            self.preview_word(M::CoverageUnavailable, fx);
+        }
+    }
+
+    /// `browse.coverage_alternative` for an `Uncovered` source with `semantic_alternative`
+    /// active (ADR-0037 §3.7): lazy worker job with 250 ms deadline, side-cache lookup,
+    /// distinct wording, fail-closed target validation, and no late speech.
+    fn browse_semantic_alternative(
+        &mut self,
+        ctx: &CoverageContext,
+        field: &Arc<ScopeField>,
+        field_node: u32,
+        availability: Availability,
+        epoch: gorca_model::Epoch,
+        fx: &mut ReaderEffects,
+    ) {
+        let context = DEFAULT_CONTEXT;
+        let current = ctx.current;
+        // The semantic-alt job is independent of the Related index: use a warm content index
+        // when present, otherwise queue the semantic-alt job directly with `index: None` so
+        // StructuralRelated is still available on a cold/pending/failed/disabled Related cache.
+        let (index, related_node) =
+            match self
+                .representation
+                .related_lookup(&ctx.source, epoch, &availability, &context)
+            {
+                super::RelatedLookup::Ready(index) => {
+                    let related_node = current.and_then(|node| index.index_of(node));
+                    (Some(index), related_node)
+                }
+                super::RelatedLookup::Pending
+                | super::RelatedLookup::Missing
+                | super::RelatedLookup::Failed(_)
+                | super::RelatedLookup::Disabled => (None, None),
+            };
+        match self.representation.semantic_alt_lookup(
+            &ctx.source,
+            epoch,
+            &availability,
+            &context,
+            field_node,
+        ) {
+            SemanticAltLookup::Ready(alt) => {
+                self.activate_semantic_alternative(ctx, field, alt, fx);
+            }
+            SemanticAltLookup::Pending => {
+                self.preview_word(M::CoverageSemanticNotReady, fx);
+            }
+            SemanticAltLookup::Missing | SemanticAltLookup::Failed(_) => {
+                match self.representation.semantic_alt_or_request(
+                    &ctx.source,
+                    epoch,
+                    &availability,
+                    &context,
+                    Arc::clone(field),
+                    index,
+                    field_node,
+                    related_node,
+                ) {
+                    SemanticAltLookup::Ready(alt) => {
+                        self.activate_semantic_alternative(ctx, field, alt, fx);
+                    }
+                    SemanticAltLookup::Pending | SemanticAltLookup::Missing => {
+                        self.preview_word(M::CoverageSemanticNotReady, fx);
+                    }
+                    SemanticAltLookup::Failed(_) | SemanticAltLookup::Disabled => {
+                        self.preview_word(M::CoverageUnavailable, fx);
+                    }
+                }
+            }
+            SemanticAltLookup::Disabled => {
+                self.preview_word(M::CoverageNoAlternative, fx);
+            }
+        }
+    }
+
+    fn activate_semantic_alternative(
+        &mut self,
+        ctx: &CoverageContext,
+        field: &ScopeField,
+        alt: Option<SemanticAlt>,
+        fx: &mut ReaderEffects,
+    ) {
+        let Some(alt) = alt else {
+            self.preview_word(M::CoverageNoAlternative, fx);
+            return;
+        };
+        // Fail closed if the target disappeared, stopped being Covered/non-redacted, or became
+        // secret before activation.
+        let target_ok = field
+            .snapshot
+            .node(alt.target)
+            .and_then(gorca_represent::NodeField::status_enum)
+            == Some(CoverageStatus::Covered)
+            && !field.identity(alt.target).is_some_and(|id| id.redacted);
+        let Some((label, role)) = target_ok
+            .then(|| self.live_target_label(ctx, field, alt.target))
+            .flatten()
+        else {
+            self.preview_word(M::CoverageNoAlternative, fx);
+            return;
+        };
+        let Some(target_ref) = field.target(alt.target) else {
+            self.preview_word(M::CoverageNoAlternative, fx);
+            return;
+        };
+        let message = match alt.kind {
+            SemanticAltKind::ContentSimilar if alt.inferred_mask != 0 => {
+                M::CoverageSemanticSimilarInferred
+            }
+            SemanticAltKind::ContentSimilar => M::CoverageSemanticSimilar,
+            SemanticAltKind::StructuralRelated => M::CoverageSemanticNearby,
+        };
+        let content = Content::msg(
+            message,
+            vec![Arg::text("label", &label), Arg::text("role", &role)],
+        );
+        if self.review_jump_to(target_ref.jump_target(), JumpReason::Graph, fx) {
+            let ir = Self::preview_ir(vec![content]);
+            self.say_preview_ir(&ir, fx);
         } else {
             self.preview_word(M::CoverageUnavailable, fx);
         }
@@ -618,13 +820,29 @@ impl Reader {
                     self.preview_word(M::RelatedNoContent, fx);
                     return;
                 };
-                if !index.has_text(node_index) {
+                if !index.has_query(node_index) {
                     self.preview_word(M::RelatedNoContent, fx);
                     return;
                 }
+                let mut boundaries: Vec<M> = Vec::new();
                 if index.is_partial() {
-                    self.say_preview_boundary(M::RelatedIndexPartial, fx);
+                    boundaries.push(M::RelatedIndexPartial);
                 }
+                if index.is_content()
+                    && matches!(
+                        self.representation.related_query(
+                            &ctx.source,
+                            epoch,
+                            &availability,
+                            &context,
+                            node_index,
+                        ),
+                        super::RelatedQueryLookup::Ready(ranking) if ranking.inferred_mask != 0
+                    )
+                {
+                    boundaries.push(M::RelatedInferred);
+                }
+                self.say_preview_words(&boundaries, fx);
             }
             super::RelatedLookup::Failed(_) => {
                 let _ = self.representation.related_lookup_or_request(
@@ -697,16 +915,34 @@ impl Reader {
             .filter(|id| self.chooser.as_ref().is_some_and(|c| c.id() == *id));
         if let Some(id) = related_id {
             match reply {
-                ReprReply::RelatedBuilt { index, .. } if index.is_partial() => {
-                    self.say_preview_boundary(M::RelatedIndexPartial, fx);
+                ReprReply::RelatedBuilt { index, query, .. } => {
+                    let mut boundaries: Vec<M> = Vec::new();
+                    if index.is_partial() {
+                        boundaries.push(M::RelatedIndexPartial);
+                    }
+                    if index.is_content()
+                        && query
+                            .as_ref()
+                            .is_some_and(|(_, ranking)| ranking.inferred_mask != 0)
+                    {
+                        boundaries.push(M::RelatedInferred);
+                    }
+                    self.say_preview_words(&boundaries, fx);
+                }
+                ReprReply::RelatedQueried { ranking, .. } => {
+                    if ranking.inferred_mask != 0 {
+                        self.say_preview_words(&[M::RelatedInferred], fx);
+                    }
                 }
                 ReprReply::RelatedBuildFailed { .. } | ReprReply::RelatedQueryFailed { .. } => {
                     self.say_preview_boundary(M::RelatedUnavailable, fx);
                     self.close_related_chooser(fx);
                     return;
                 }
-                ReprReply::RelatedBuilt { .. } | ReprReply::RelatedQueried { .. } => {}
-                ReprReply::Built { .. } | ReprReply::Failed { .. } => return,
+                ReprReply::Built { .. }
+                | ReprReply::Failed { .. }
+                | ReprReply::SemanticAltDone { .. }
+                | ReprReply::SemanticAltFailed { .. } => return,
             }
             self.retry_chooser_page(id, fx);
             self.arm_preview_deadline(fx);
