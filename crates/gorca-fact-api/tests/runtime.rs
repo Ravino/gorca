@@ -1181,7 +1181,17 @@ fn order_independence_of_admission_and_register_state() {
         for f in delivery {
             rt.offer(sid, scope, f, 0, &mut out);
         }
-        rt.pump(w, &writer, SliceBudget::default(), 0, &mut out);
+        // Drain every admission slice: the hard 50 us wall-clock cap can split the four
+        // facts across slices on a loaded CI runner, which must not look like an extra
+        // admitted group in the order-independence snapshot.
+        let mut report = rt.pump(w, &writer, SliceBudget::default(), 0, &mut out);
+        for _ in 0..64 {
+            if !report.more {
+                break;
+            }
+            report = rt.pump(w, &writer, SliceBudget::default(), 0, &mut out);
+        }
+        assert!(!report.more, "admission queue did not drain");
         let mut snap: Vec<(String, u64)> = admitted(&out)
             .into_iter()
             .map(|a| {
