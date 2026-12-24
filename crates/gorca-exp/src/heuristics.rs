@@ -347,6 +347,25 @@ impl HeuristicStore {
             .or_else(|| self.contexts.get(&ctx.mode_key()))
     }
 
+    /// Heuristic milli scores aligned with the caller's candidate order (mask-free; diagnostics
+    /// and validation baseline cross-entropy).
+    #[must_use]
+    pub fn candidate_scores_milli(
+        &self,
+        ctx: &ContextFeatures,
+        candidates: &[CmdCode],
+    ) -> SmallVec<[i32; 16]> {
+        let scored = self.score(ctx, candidates);
+        let take = candidates.len().min(MAX_CANDIDATES);
+        let mut out: SmallVec<[i32; 16]> = SmallVec::from_elem(0, take);
+        for item in &scored.items {
+            if let Some(index) = candidates[..take].iter().position(|c| *c == item.command) {
+                out[index] = item.score_milli;
+            }
+        }
+        out
+    }
+
     /// Rank candidates with the deterministic `exp.heur.v1` score and explain contributions.
     fn score(&self, ctx: &ContextFeatures, candidates: &[CmdCode]) -> Scored {
         let stats = self.lookup_context(ctx);
@@ -567,6 +586,7 @@ impl ExperiencePolicy for HeuristicPolicy {
             day: ctx.day,
             items: scored.items,
             reason_codes: scored.reasons,
+            model: None,
         }
     }
 }

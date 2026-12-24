@@ -9,6 +9,7 @@ use std::fs::{File, OpenOptions};
 use std::io::{Read as _, Write as _};
 use std::os::unix::fs::{MetadataExt as _, OpenOptionsExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use gorca_layer::bounds::{
     CHECKPOINT_MAGIC, MAX_CHECKPOINT_BYTES, MAX_HEURISTIC_BYTES, MAX_HEURISTIC_CONTEXTS,
@@ -191,36 +192,39 @@ pub fn hmac_sha256(key: &[u8], parts: &[&[u8]]) -> [u8; 32] {
     outer.finalize().into()
 }
 
-struct Writer(Vec<u8>);
+pub(crate) struct Writer(pub(crate) Vec<u8>);
 
 impl Writer {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self(Vec::new())
     }
-    fn u16(&mut self, v: u16) {
+    pub(crate) fn u16(&mut self, v: u16) {
         self.0.extend_from_slice(&v.to_le_bytes());
     }
-    fn u32(&mut self, v: u32) {
+    pub(crate) fn u32(&mut self, v: u32) {
         self.0.extend_from_slice(&v.to_le_bytes());
     }
-    fn u64(&mut self, v: u64) {
+    pub(crate) fn u64(&mut self, v: u64) {
+        self.0.extend_from_slice(&v.to_le_bytes());
+    }
+    pub(crate) fn f32(&mut self, v: f32) {
         self.0.extend_from_slice(&v.to_le_bytes());
     }
 }
 
-struct Reader<'a> {
+pub(crate) struct Reader<'a> {
     bytes: &'a [u8],
     pos: usize,
 }
 
 impl<'a> Reader<'a> {
-    fn new(bytes: &'a [u8]) -> Self {
+    pub(crate) fn new(bytes: &'a [u8]) -> Self {
         Self { bytes, pos: 0 }
     }
-    fn remaining(&self) -> usize {
+    pub(crate) fn remaining(&self) -> usize {
         self.bytes.len().saturating_sub(self.pos)
     }
-    fn take(&mut self, n: usize) -> Result<&'a [u8], ExpError> {
+    pub(crate) fn take(&mut self, n: usize) -> Result<&'a [u8], ExpError> {
         if self.remaining() < n {
             return Err(ExpError::Truncated);
         }
@@ -228,19 +232,23 @@ impl<'a> Reader<'a> {
         self.pos += n;
         Ok(out)
     }
-    fn u16(&mut self) -> Result<u16, ExpError> {
+    pub(crate) fn u16(&mut self) -> Result<u16, ExpError> {
         let b = self.take(2)?;
         Ok(u16::from_le_bytes([b[0], b[1]]))
     }
-    fn u32(&mut self) -> Result<u32, ExpError> {
+    pub(crate) fn u32(&mut self) -> Result<u32, ExpError> {
         let b = self.take(4)?;
         Ok(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
     }
-    fn u64(&mut self) -> Result<u64, ExpError> {
+    pub(crate) fn u64(&mut self) -> Result<u64, ExpError> {
         let b = self.take(8)?;
         let mut a = [0u8; 8];
         a.copy_from_slice(b);
         Ok(u64::from_le_bytes(a))
+    }
+    pub(crate) fn f32(&mut self) -> Result<f32, ExpError> {
+        let b = self.take(4)?;
+        Ok(f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
     }
 }
 
@@ -248,11 +256,7 @@ impl<'a> Reader<'a> {
 ///
 /// # Errors
 /// Returns [`ExpError::StoreTooLarge`] if the encoded file would exceed the 4 MiB hard cap.
-pub fn encode_exp_v1(store: &HeuristicStore) -> Result<Vec<u8>, ExpError> {
-    let aggregate = store.aggregate_meta();
-    let contexts_len = u32::try_from(store.contexts.len()).map_err(|_| ExpError::StoreTooLarge)?;
-    let transitions_len =
-        u32::try_from(store.transitions.len()).map_err(|_| ExpError::StoreTooLarge)?;
+pub(crate) fn encode_tables_body(store: &HeuristicStore) -> Result<Vec<u8>, ExpError> {
     let mut body = Writer::new();
     for (key, ctx) in &store.contexts {
         body.u64(*key);
@@ -273,8 +277,17 @@ pub fn encode_exp_v1(store: &HeuristicStore) -> Result<Vec<u8>, ExpError> {
         body.u16(*cmd);
         body.u32(*count);
     }
+    Ok(body.0)
+}
+
+pub fn encode_exp_v1(store: &HeuristicStore) -> Result<Vec<u8>, ExpError> {
+    let aggregate = store.aggregate_meta();
+    let contexts_len = u32::try_from(store.contexts.len()).map_err(|_| ExpError::StoreTooLarge)?;
+    let transitions_len =
+        u32::try_from(store.transitions.len()).map_err(|_| ExpError::StoreTooLarge)?;
+    let body = encode_tables_body(store)?;
     let total_len = CHECKPOINT_HEADER_BYTES
-        .saturating_add(body.0.len())
+        .saturating_add(body.len())
         .saturating_add(CHECKSUM_BYTES);
     if total_len > usize::try_from(MAX_CHECKPOINT_BYTES).unwrap_or(usize::MAX) {
         return Err(ExpError::StoreTooLarge);
@@ -292,62 +305,25 @@ pub fn encode_exp_v1(store: &HeuristicStore) -> Result<Vec<u8>, ExpError> {
     out.u32(aggregate.last_day);
     out.u32(contexts_len);
     out.u32(transitions_len);
-    out.0.extend_from_slice(&body.0);
+    out.0.extend_from_slice(&body);
     let digest = Sha256::digest(&out.0);
     out.0.extend_from_slice(&digest);
     debug_assert_eq!(out.0.len(), total_len);
     Ok(out.0)
 }
 
-/// Decode and validate a `gorca.exp.v1` checkpoint fail-closed.
-///
-/// # Errors
-/// Returns a typed error for bad magic, newer format/schema, truncation, checksum mismatch,
-/// malformed section counts or exceeded bounds.
-pub fn decode_exp_v1(bytes: &[u8]) -> Result<(ExpCheckpointMeta, HeuristicStore), ExpError> {
-    if bytes.len() < CHECKPOINT_HEADER_BYTES + CHECKSUM_BYTES {
-        return Err(ExpError::Truncated);
-    }
-    if bytes.len() > usize::try_from(MAX_CHECKPOINT_BYTES).unwrap_or(usize::MAX) {
-        return Err(ExpError::TooLarge(bytes.len()));
-    }
-    let content_len = bytes.len() - CHECKSUM_BYTES;
-    let (content, trailer) = bytes.split_at(content_len);
-    let expected = Sha256::digest(content);
-    if expected.as_slice() != trailer {
-        return Err(ExpError::ChecksumMismatch);
-    }
-    let mut r = Reader::new(content);
-    let magic = r.take(4)?;
-    if magic != CHECKPOINT_MAGIC {
-        return Err(ExpError::BadMagic);
-    }
-    let format = r.u16()?;
-    if format != EXP_FORMAT_V1 {
-        return Err(ExpError::UnsupportedVersion(format));
-    }
-    let feature_schema = r.u16()?;
-    if feature_schema != FEATURE_SCHEMA {
-        return Err(ExpError::UnsupportedVersion(feature_schema));
-    }
-    let flags = r.u32()?;
-    if flags != EXP_FLAG_HEURISTICS {
-        return Err(ExpError::Layer(gorca_layer::LayerError::CheckpointInvalid(
-            "v1 heuristic flags must be exactly the heuristics bit",
-        )));
-    }
-    let created_day = r.u32()?;
-    let updated_day = r.u32()?;
-    if created_day > updated_day {
-        return Err(ExpError::Layer(gorca_layer::LayerError::CheckpointInvalid(
-            "created day after updated day",
-        )));
-    }
-    let scope = HashedScopeKey::from_hmac_tag(r.u64()?);
-    let total_events = r.u64()?;
-    let dropped_events = r.u64()?;
-    let _last_day = r.u32()?;
-    let contexts_len = r.u32()?;
+/// Decode the heuristic tables section shared by `gorca.exp.v1` and `gorca.exp.v2`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn decode_tables_body(
+    r: &mut Reader<'_>,
+    scope: HashedScopeKey,
+    created_day: u32,
+    updated_day: u32,
+    total_events: u64,
+    dropped_events: u64,
+    contexts_len: u32,
+    transitions_len: u32,
+) -> Result<HeuristicStore, ExpError> {
     if u64::from(contexts_len) > u64::from(MAX_HEURISTIC_CONTEXTS) {
         return Err(ExpError::SectionOverflow {
             section: "contexts",
@@ -355,7 +331,6 @@ pub fn decode_exp_v1(bytes: &[u8]) -> Result<(ExpCheckpointMeta, HeuristicStore)
             max: u64::from(MAX_HEURISTIC_CONTEXTS),
         });
     }
-    let transitions_len = r.u32()?;
     if transitions_len as usize > MAX_TRANSITIONS {
         return Err(ExpError::SectionOverflow {
             section: "transitions",
@@ -436,6 +411,74 @@ pub fn decode_exp_v1(bytes: &[u8]) -> Result<(ExpCheckpointMeta, HeuristicStore)
         let total = store.trans_totals.entry(prev).or_insert(0);
         *total = total.saturating_add(count);
     }
+    Ok(store)
+}
+
+/// Decode and validate a `gorca.exp.v1` checkpoint fail-closed.
+///
+/// # Errors
+/// Returns a typed error for bad magic, newer format/schema, truncation, checksum mismatch,
+/// malformed section counts or exceeded bounds.
+pub fn decode_exp_v1(bytes: &[u8]) -> Result<(ExpCheckpointMeta, HeuristicStore), ExpError> {
+    if bytes.len() < CHECKPOINT_HEADER_BYTES + CHECKSUM_BYTES {
+        return Err(ExpError::Truncated);
+    }
+    if bytes.len() > usize::try_from(MAX_CHECKPOINT_BYTES).unwrap_or(usize::MAX) {
+        return Err(ExpError::TooLarge(bytes.len()));
+    }
+    let content_len = bytes.len() - CHECKSUM_BYTES;
+    let (content, trailer) = bytes.split_at(content_len);
+    let expected = Sha256::digest(content);
+    if expected.as_slice() != trailer {
+        return Err(ExpError::ChecksumMismatch);
+    }
+    let mut r = Reader::new(content);
+    let magic = r.take(4)?;
+    if magic != CHECKPOINT_MAGIC {
+        return Err(ExpError::BadMagic);
+    }
+    let format = r.u16()?;
+    if format != EXP_FORMAT_V1 {
+        return Err(ExpError::UnsupportedVersion(format));
+    }
+    let feature_schema = r.u16()?;
+    if feature_schema != FEATURE_SCHEMA {
+        return Err(ExpError::UnsupportedVersion(feature_schema));
+    }
+    let flags = r.u32()?;
+    if flags != EXP_FLAG_HEURISTICS {
+        return Err(ExpError::Layer(gorca_layer::LayerError::CheckpointInvalid(
+            "v1 heuristic flags must be exactly the heuristics bit",
+        )));
+    }
+    let created_day = r.u32()?;
+    let updated_day = r.u32()?;
+    if created_day > updated_day {
+        return Err(ExpError::Layer(gorca_layer::LayerError::CheckpointInvalid(
+            "created day after updated day",
+        )));
+    }
+    let scope = HashedScopeKey::from_hmac_tag(r.u64()?);
+    let total_events = r.u64()?;
+    let dropped_events = r.u64()?;
+    let last_day = r.u32()?;
+    if last_day != updated_day {
+        return Err(ExpError::Layer(gorca_layer::LayerError::CheckpointInvalid(
+            "last day does not match updated day",
+        )));
+    }
+    let contexts_len = r.u32()?;
+    let transitions_len = r.u32()?;
+    let store = decode_tables_body(
+        &mut r,
+        scope,
+        created_day,
+        updated_day,
+        total_events,
+        dropped_events,
+        contexts_len,
+        transitions_len,
+    )?;
     if r.remaining() != 0 {
         return Err(ExpError::TrailingBytes);
     }
@@ -467,6 +510,106 @@ pub fn decode_exp_v1(bytes: &[u8]) -> Result<(ExpCheckpointMeta, HeuristicStore)
     Ok((meta, store))
 }
 
+/// One save attempt's publication token (reset epoch + monotonic save sequence).
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub struct SaveToken {
+    epoch: u64,
+    seq: u64,
+}
+
+#[derive(Default)]
+struct GateState {
+    epoch: u64,
+    next_seq: u64,
+    published_seq: u64,
+    cancelled_up_to: u64,
+}
+
+/// Publication gate shared by the asynchronous worker and its blocking checkpoint writer.
+///
+/// The staging write (temp + fsync) runs without the lock so a slow disk never blocks reset;
+/// the final rotate/rename commit is serialized and checks that the token's reset epoch is
+/// still current, the save was not cancelled by a timeout and no newer save already published.
+/// A timeout or reset therefore prevents a late writer from resurrecting stale bytes.
+#[derive(Default)]
+pub struct CheckpointGate {
+    state: Mutex<GateState>,
+}
+
+impl std::fmt::Debug for CheckpointGate {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CheckpointGate").finish_non_exhaustive()
+    }
+}
+
+impl CheckpointGate {
+    /// Fresh gate with epoch 0 and no saves.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, GateState> {
+        self.state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn ensure_live(state: &GateState, token: SaveToken) -> Result<(), ExpError> {
+        if token.epoch != state.epoch
+            || token.seq <= state.cancelled_up_to
+            || token.seq <= state.published_seq
+        {
+            return Err(ExpError::PublishCancelled);
+        }
+        Ok(())
+    }
+
+    /// Register a new save attempt and return its token.
+    #[must_use]
+    pub fn begin_save(&self) -> SaveToken {
+        let mut state = self.lock();
+        state.next_seq = state.next_seq.saturating_add(1);
+        SaveToken {
+            epoch: state.epoch,
+            seq: state.next_seq,
+        }
+    }
+
+    /// Mark one save token cancelled (deadline elapsed) so it can never publish.
+    pub fn cancel(&self, token: SaveToken) {
+        let mut state = self.lock();
+        state.cancelled_up_to = state.cancelled_up_to.max(token.seq);
+    }
+
+    /// Invalidate every in-flight save (reset). Acquires the gate lock, so a commit already in
+    /// progress completes before the epoch bump; the caller then purges its published files.
+    pub fn invalidate(&self) {
+        let mut state = self.lock();
+        state.epoch = state.epoch.saturating_add(1);
+        state.cancelled_up_to = state.cancelled_up_to.max(state.next_seq);
+    }
+
+    /// Whether a token can still publish (test/diagnostic seam).
+    #[must_use]
+    pub fn is_live(&self, token: SaveToken) -> bool {
+        let state = self.lock();
+        Self::ensure_live(&state, token).is_ok()
+    }
+
+    fn commit<T>(
+        &self,
+        token: SaveToken,
+        f: impl FnOnce(&GateState, SaveToken) -> Result<T, ExpError>,
+    ) -> Result<T, ExpError> {
+        let mut state = self.lock();
+        Self::ensure_live(&state, token)?;
+        let out = f(&state, token)?;
+        state.published_seq = state.published_seq.max(token.seq);
+        Ok(out)
+    }
+}
+
 /// Write `bytes` to a single private file atomically: temp mode 0600 in the same directory,
 /// fsync, then rotate the previous generation to `.exp.1` immediately before the final rename.
 /// If the final rename fails the previous `.exp` is restored. The parent directory is created
@@ -478,6 +621,33 @@ pub fn write_checkpoint_file(
     dir: &Path,
     scope: HashedScopeKey,
     bytes: &[u8],
+) -> Result<PathBuf, ExpError> {
+    write_checkpoint_file_inner(dir, scope, bytes, None)
+}
+
+/// Guarded variant of [`write_checkpoint_file`]: stages the bytes and fsyncs them, then commits
+/// the rotation and final rename under `gate` only if `token` is still live. A cancelled token
+/// never rotates or renames; the staged temp file is removed. Returns
+/// [`ExpError::PublishCancelled`] when the token was cancelled, superseded or reset.
+///
+/// # Errors
+/// Returns [`ExpError::Io`] on filesystem failures, [`ExpError::TooLarge`] for oversized
+/// payloads and [`ExpError::PublishCancelled`] when the token cannot publish.
+pub fn write_checkpoint_file_guarded(
+    dir: &Path,
+    scope: HashedScopeKey,
+    bytes: &[u8],
+    gate: &CheckpointGate,
+    token: SaveToken,
+) -> Result<PathBuf, ExpError> {
+    write_checkpoint_file_inner(dir, scope, bytes, Some((gate, token)))
+}
+
+fn write_checkpoint_file_inner(
+    dir: &Path,
+    scope: HashedScopeKey,
+    bytes: &[u8],
+    guard: Option<(&CheckpointGate, SaveToken)>,
 ) -> Result<PathBuf, ExpError> {
     if bytes.len() > usize::try_from(MAX_CHECKPOINT_BYTES).unwrap_or(usize::MAX) {
         return Err(ExpError::TooLarge(bytes.len()));
@@ -493,23 +663,34 @@ pub fn write_checkpoint_file(
     // Stage the complete, fsynced new generation before touching either published file.
     let temp = write_private_temp(&path, bytes)?;
     let mut rotated = false;
-    let result = (|| -> Result<(), ExpError> {
-        if path.exists() {
-            // Rotation must succeed; never ignore it. The old `.exp` stays readable until here.
-            std::fs::rename(&path, &old)?;
-            rotated = true;
+    let mut commit =
+        |state: Option<&GateState>, token: Option<SaveToken>| -> Result<(), ExpError> {
+            if let (Some(state), Some(token)) = (state, token) {
+                CheckpointGate::ensure_live(state, token)?;
+            }
+            if path.exists() {
+                // Rotation must succeed; never ignore it. The old `.exp` stays readable until here.
+                std::fs::rename(&path, &old)?;
+                rotated = true;
+                sync_dir(dir)?;
+            }
+            #[cfg(test)]
+            if FAIL_FINAL_RENAME.with(|flag| flag.replace(false)) {
+                return Err(ExpError::Io(std::io::Error::other(
+                    "injected final rename failure",
+                )));
+            }
+            if let (Some(state), Some(token)) = (state, token) {
+                CheckpointGate::ensure_live(state, token)?;
+            }
+            std::fs::rename(&temp, &path)?;
             sync_dir(dir)?;
-        }
-        #[cfg(test)]
-        if FAIL_FINAL_RENAME.with(|flag| flag.replace(false)) {
-            return Err(ExpError::Io(std::io::Error::other(
-                "injected final rename failure",
-            )));
-        }
-        std::fs::rename(&temp, &path)?;
-        sync_dir(dir)?;
-        Ok(())
-    })();
+            Ok(())
+        };
+    let result = match guard {
+        Some((gate, token)) => gate.commit(token, |state, token| commit(Some(state), Some(token))),
+        None => commit(None, None),
+    };
     if let Err(e) = result {
         let _ = std::fs::remove_file(&temp);
         if rotated {
@@ -792,7 +973,14 @@ pub fn checkpoint_meta(store: &HeuristicStore) -> ExpCheckpointMeta {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::checkpoint::{
+        ExpCheckpoint, decode_exp_any, decode_exp_v2_with_map, encode_exp_v2,
+        encode_exp_v2_with_map,
+    };
+    use crate::map::{EXP_MAP_MAX_BYTES, ExperienceMapState};
+    use crate::model::ModelState;
     use gorca_layer::bounds::MAX_EXP_COMMANDS;
+    use gorca_layer::experience::EXP_FLAG_EXPERIENCE_MAP;
     use gorca_layer::{
         ChannelCode, DwellBucket, ExpEvent, ModeCode, NodeClass, OutcomeCode, TrainerId,
     };
@@ -935,6 +1123,17 @@ mod tests {
         assert!(matches!(
             decode_exp_v1(&schema),
             Err(ExpError::UnsupportedVersion(2))
+        ));
+        // `last_day` must equal `updated_day` (both at fixed header offsets 16 and 44).
+        let mut last_day = bytes.clone();
+        let updated = u32::from_le_bytes([last_day[16], last_day[17], last_day[18], last_day[19]]);
+        last_day[44..48].copy_from_slice(&updated.wrapping_add(1).to_le_bytes());
+        resign(&mut last_day);
+        assert!(matches!(
+            decode_exp_v1(&last_day),
+            Err(ExpError::Layer(gorca_layer::LayerError::CheckpointInvalid(
+                _
+            )))
         ));
     }
 
@@ -1117,6 +1316,155 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    fn v2_model() -> ModelState {
+        ModelState::fresh(
+            crate::model::GruConfig::default(),
+            crate::model::DEFAULT_SEED,
+        )
+        .expect("model")
+    }
+
+    fn map_state() -> ExperienceMapState {
+        let mut samples = Vec::new();
+        for i in 0..48usize {
+            let feats = [
+                u8::try_from(i % 3).unwrap_or(0),
+                u8::try_from(10 + (i % 5) * 8).unwrap_or(0),
+                u8::try_from(i % 4).unwrap_or(0),
+                u8::try_from(i % 16).unwrap_or(0),
+                u8::try_from(i % 3).unwrap_or(0),
+                0,
+                0,
+                0,
+                0,
+                0,
+            ];
+            let command = crate::features::command_of_slot(u8::try_from(i % 16 + 1).unwrap_or(1));
+            samples.push(crate::map::ExperienceMapSample { feats, command });
+        }
+        match crate::map::build_experience_map(
+            &samples,
+            gorca_map::ArithmeticProfile::Canonical,
+            None,
+        )
+        .expect("map build")
+        {
+            crate::map::ExperienceMapBuild::Ready(state) => *state,
+            crate::map::ExperienceMapBuild::Fallback(reason) => {
+                panic!("fixture map fell back: {reason:?}")
+            }
+        }
+    }
+
+    #[test]
+    fn v2_map_section_round_trips_and_old_v2_bytes_stay_identical() {
+        let (_, store, _) = sample();
+        let model = v2_model();
+        let map = map_state();
+        let plain = encode_exp_v2(&store, &model).expect("plain v2");
+        let none = encode_exp_v2_with_map(&store, &model, None).expect("none map");
+        assert_eq!(plain, none, "no-map v2 bytes are unchanged");
+        assert_eq!(
+            u32::from_le_bytes(plain[8..12].try_into().expect("flags")) & EXP_FLAG_EXPERIENCE_MAP,
+            0
+        );
+        let with = encode_exp_v2_with_map(&store, &model, Some(&map)).expect("with map");
+        assert!(with.len() > plain.len());
+        assert_eq!(
+            u32::from_le_bytes(with[8..12].try_into().expect("flags")) & EXP_FLAG_EXPERIENCE_MAP,
+            EXP_FLAG_EXPERIENCE_MAP
+        );
+        let (meta, decoded, decoded_model, decoded_map) =
+            decode_exp_v2_with_map(&with).expect("decode map v2");
+        assert_eq!(decoded, store);
+        assert_eq!(decoded_model.params, model.params);
+        assert_eq!(decoded_map.as_ref(), Some(&map));
+        assert_eq!(
+            meta.flags & EXP_FLAG_EXPERIENCE_MAP,
+            EXP_FLAG_EXPERIENCE_MAP
+        );
+        assert!(meta.table_versions.contains(&CheckpointTable::ExpMapV1));
+        let (_, _, _, again) =
+            decode_exp_v2_with_map(&encode_exp_v2_with_map(&store, &model, Some(&map)).expect("2"))
+                .expect("decode 2");
+        assert_eq!(again.as_ref(), Some(&map));
+        let (_, _, _, back) = decode_exp_v2_with_map(&plain).expect("plain decode");
+        assert!(back.is_none());
+        let any = decode_exp_any(&with).expect("any");
+        assert!(matches!(any, ExpCheckpoint::V2 { map: Some(_), .. }));
+        meta.validate().expect("meta validates");
+    }
+
+    #[test]
+    fn corrupt_map_sections_fail_closed() {
+        let (_, store, _) = sample();
+        let model = v2_model();
+        let map = map_state();
+        let good = encode_exp_v2_with_map(&store, &model, Some(&map)).expect("encode");
+        let payload = map.encode_section().expect("section");
+        let map_start = good.len() - CHECKSUM_BYTES - payload.len() - 4;
+        let mut bad_magic = good.clone();
+        bad_magic[map_start + 4] ^= 0xff;
+        resign(&mut bad_magic);
+        assert!(matches!(
+            decode_exp_v2_with_map(&bad_magic),
+            Err(ExpError::BadMagic)
+        ));
+        // Huge map length prefix with a recomputed checksum is rejected before allocation.
+        let mut huge = good.clone();
+        huge[map_start..map_start + 4].copy_from_slice(
+            &u32::try_from(EXP_MAP_MAX_BYTES + 1)
+                .unwrap_or(u32::MAX)
+                .to_le_bytes(),
+        );
+        resign(&mut huge);
+        assert!(matches!(
+            decode_exp_v2_with_map(&huge),
+            Err(ExpError::TooLarge(_))
+        ));
+        // Truncating a byte inside the declared section is rejected.
+        let mut short = good[..good.len() - 1].to_vec();
+        resign(&mut short);
+        assert!(matches!(
+            decode_exp_v2_with_map(&short),
+            Err(ExpError::Truncated | ExpError::ChecksumMismatch)
+        ));
+        // Corrupted map counts while the checksum is valid (bad section totals).
+        let mut bad_counts = good.clone();
+        let counts_off = map_start + 4 + 4 + 2 + 2 + 2 + 2 + 4 + map.cell_count() * 24 * 4;
+        if counts_off + 4 <= good.len() - CHECKSUM_BYTES {
+            bad_counts[counts_off..counts_off + 4].copy_from_slice(&u32::MAX.to_le_bytes());
+            resign(&mut bad_counts);
+            assert!(decode_exp_v2_with_map(&bad_counts).is_err());
+        }
+        // Source model/map types are Debug without leaking any text.
+        let debug = format!("{map:?}");
+        assert!(debug.starts_with("ExperienceMapState"));
+    }
+
+    fn resign(bytes: &mut [u8]) {
+        let len = bytes.len();
+        let digest = Sha256::digest(&bytes[..len - 32]);
+        bytes[len - 32..].copy_from_slice(&digest);
+    }
+
+    #[test]
+    fn v2_rejects_noncanonical_last_day() {
+        let (_, store, _) = sample();
+        let model = v2_model();
+        let mut bytes = encode_exp_v2(&store, &model).expect("encode");
+        let updated = u32::from_le_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
+        assert_eq!(updated, store.updated_day);
+        bytes[44..48].copy_from_slice(&updated.wrapping_add(7).to_le_bytes());
+        resign(&mut bytes);
+        assert!(matches!(
+            decode_exp_v2_with_map(&bytes),
+            Err(ExpError::Layer(gorca_layer::LayerError::CheckpointInvalid(
+                _
+            )))
+        ));
+    }
+
     #[test]
     fn checkpoint_metadata_matches_layer_validation_and_keeps_bounds() {
         let (meta, _, bytes) = sample();
@@ -1128,5 +1476,83 @@ mod tests {
         assert_eq!(meta.aggregate.scope, meta.scope);
         assert_eq!(meta.total_bytes as usize, bytes.len());
         assert!(meta.total_bytes <= 4 * 1024 * 1024);
+    }
+
+    #[test]
+    fn guarded_write_never_publishes_cancelled_superseded_or_reset_tokens() {
+        let dir = std::env::temp_dir().join(format!(
+            "gorca-exp-gate-{}-{}",
+            std::process::id(),
+            TEMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let scope = HashedScopeKey::from_hmac_tag(0x99);
+        let (_, _, bytes1) = sample();
+        let mut bytes2 = bytes1.clone();
+        let n = bytes2.len();
+        // Change one byte and fix the checksum so bytes2 is a distinct valid checkpoint.
+        bytes2[n - 40] ^= 0x01;
+        let digest = Sha256::digest(&bytes2[..n - 32]);
+        bytes2[n - 32..].copy_from_slice(&digest);
+        let gate = CheckpointGate::new();
+
+        // Cancelled token (save timeout): staging may run, but never rotate/rename or leave temp.
+        let cancelled = gate.begin_save();
+        gate.cancel(cancelled);
+        assert!(matches!(
+            write_checkpoint_file_guarded(&dir, scope, &bytes1, &gate, cancelled),
+            Err(ExpError::PublishCancelled)
+        ));
+        let path = dir.join(format!("{}.exp", scope.file_component()));
+        assert!(!path.exists(), "cancelled write did not publish");
+        assert!(!path.with_extension("exp.1").exists());
+        assert!(
+            !std::fs::read_dir(&dir).expect("rd").any(|e| e
+                .expect("entry")
+                .file_name()
+                .to_string_lossy()
+                .contains(".tmp-")),
+            "cancelled write cleaned its temp file"
+        );
+
+        // A later save wins; an older still-in-flight token cannot overwrite it.
+        let older = gate.begin_save();
+        let newer = gate.begin_save();
+        let path = write_checkpoint_file_guarded(&dir, scope, &bytes2, &gate, newer)
+            .expect("newer publishes");
+        assert_eq!(read_checkpoint_file(&path).expect("read newer"), bytes2);
+        assert!(matches!(
+            write_checkpoint_file_guarded(&dir, scope, &bytes1, &gate, older),
+            Err(ExpError::PublishCancelled)
+        ));
+        assert_eq!(read_checkpoint_file(&path).expect("older rejected"), bytes2);
+
+        // Reset invalidation blocks every token from before the reset (epoch mismatch).
+        let before_reset = gate.begin_save();
+        gate.invalidate();
+        assert!(!gate.is_live(before_reset));
+        assert!(matches!(
+            write_checkpoint_file_guarded(&dir, scope, &bytes1, &gate, before_reset),
+            Err(ExpError::PublishCancelled)
+        ));
+        assert_eq!(
+            read_checkpoint_file(&path).expect("reset token rejected"),
+            bytes2
+        );
+        // A token from the new epoch publishes normally.
+        let after_reset = gate.begin_save();
+        assert!(gate.is_live(after_reset));
+        write_checkpoint_file_guarded(&dir, scope, &bytes1, &gate, after_reset)
+            .expect("post-reset publishes");
+        assert_eq!(read_checkpoint_file(&path).expect("read reset gen"), bytes1);
+        assert!(
+            !std::fs::read_dir(&dir).expect("rd").any(|e| e
+                .expect("entry")
+                .file_name()
+                .to_string_lossy()
+                .contains(".tmp-")),
+            "no temp files left"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

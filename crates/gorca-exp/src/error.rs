@@ -40,6 +40,18 @@ pub enum ExpError {
     /// The heuristic store cannot be serialized within its bounds.
     #[error("heuristic store exceeds its byte bound")]
     StoreTooLarge,
+    /// The recurrent model configuration/state is invalid (fail closed).
+    #[error("model invalid: {0}")]
+    ModelInvalid(&'static str),
+    /// The experience-map codebook/counts or section are invalid (fail closed).
+    #[error("experience map invalid: {0}")]
+    MapInvalid(&'static str),
+    /// A model weight, moment, gradient or validation value was not finite.
+    #[error("model value is not finite")]
+    NonFinite,
+    /// A staged checkpoint was cancelled or superseded before publication (timeout/reset).
+    #[error("checkpoint publication cancelled")]
+    PublishCancelled,
     /// Filesystem I/O failed (bounded path only; never includes content).
     #[error(transparent)]
     Io(#[from] std::io::Error),

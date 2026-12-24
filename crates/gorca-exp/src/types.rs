@@ -41,6 +41,40 @@ pub const REASON_RECENCY: u8 = 1 << 2;
 pub const REASON_TRANSITION: u8 = 1 << 3;
 /// Contribution bit: outcome distribution norm.
 pub const REASON_OUTCOME: u8 = 1 << 4;
+/// Contribution bit: online recurrent model prediction (ADR-0039 §4.3).
+pub const REASON_MODEL: u8 = 1 << 5;
+
+/// One explainable input feature attribution of the recurrent model (integer codes only, no
+/// raw content and no spoken scores).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FeatureAttribution {
+    /// Closed feature code `(field << 8) | bucket`.
+    pub feature_code: u16,
+    /// Feature field index (see `features::FeatureField`).
+    pub field: u8,
+    /// Coarse bucket within the field.
+    pub bucket: u16,
+    /// Signed contribution of this field to the chosen candidate score, in milli units.
+    pub weight_milli: i32,
+}
+
+/// Model-specific part of an explain record (ADR-0039 §3.6): top contributing input feature
+/// codes and the linear readout weight of the chosen command.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ModelExplain {
+    /// Chosen candidate command (top of the blended order).
+    pub chosen: CmdCode,
+    /// Top input feature attributions, largest absolute contribution first.
+    pub top_features: SmallVec<[FeatureAttribution; 4]>,
+    /// Linear readout bias of the chosen command in milli units.
+    pub head_bias_milli: i32,
+    /// Raw linear readout score of the chosen command in milli units (diagnostics only).
+    pub head_score_milli: i32,
+    /// Observed transitions used by the model so far.
+    pub observations: u64,
+    /// Shrinkage weight `w = n / (n + k)` in milli units.
+    pub shrinkage_milli: i32,
+}
 
 /// Closed reason vocabulary bit set.
 pub type ReasonContribution = u8;
@@ -98,6 +132,8 @@ pub struct ExplainRecord {
     pub items: SmallVec<[ExplainItem; 16]>,
     /// Aggregate contribution bits.
     pub reason_codes: u8,
+    /// Model attribution when the recurrent model produced this record.
+    pub model: Option<ModelExplain>,
 }
 
 /// Experience policy contract (ADR-0039 §4). Implementations produce only an ordering over
@@ -142,6 +178,7 @@ impl ExperiencePolicy for BaselinePolicy {
             day: ctx.day,
             items: SmallVec::new(),
             reason_codes: 0,
+            model: None,
         }
     }
 }

@@ -36,16 +36,28 @@ pub const fn depth_bucket(depth: u8) -> u8 {
 pub struct ContextFeatures {
     /// Mode code (`ModeCode`).
     pub mode: u8,
-    /// Coarse role bucket.
+    /// Coarse role bucket (heuristic context key).
     pub role_bucket: u8,
-    /// Coarse depth bucket.
+    /// Coarse depth bucket (heuristic context key).
     pub depth_bucket: u8,
+    /// Exact semantic role code (model feature; 0..=93, 95 overflow).
+    pub role: u16,
+    /// Exact depth class (model feature; bucketed by the model).
+    pub depth: u8,
     /// Previous command, if any.
     pub prev_command: Option<CmdCode>,
-    /// Coarse node status code.
+    /// Previous event outcome code (0..=6; `None` at segment start).
+    pub prev_outcome: Option<u8>,
+    /// Node status bits.
     pub status: u8,
-    /// Coarse landmark code.
+    /// Landmark code.
     pub landmark: u8,
+    /// Input channel code (model feature).
+    pub channel: u8,
+    /// Dwell bucket code (model feature).
+    pub dwell: u8,
+    /// Chooser item class (model feature).
+    pub item_class: u8,
     /// Injected coarse day bucket (never a wall-clock timestamp).
     pub day: u32,
     /// Hashed scope tag.
@@ -60,9 +72,15 @@ impl ContextFeatures {
             mode: event.mode,
             role_bucket: role_bucket(event.node.role),
             depth_bucket: depth_bucket(event.node.depth),
+            role: event.node.role,
+            depth: event.node.depth,
             prev_command: event.prev_command.map(CmdCode),
+            prev_outcome: None,
             status: event.node.status,
             landmark: event.node.landmark,
+            channel: event.channel,
+            dwell: event.dwell,
+            item_class: event.item_class,
             day: event.day,
             scope: event.scope,
         }
