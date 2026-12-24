@@ -3,14 +3,57 @@
 All notable changes to gorca are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The workspace
-version in `Cargo.toml` is `0.9.2`; release bundles take their version from the release tag
+version in `Cargo.toml` is `0.9.3`; release bundles take their version from the release tag
 (see `docs/release/process.md`). The first public release is `0.1.0` (the first closed alpha:
 Phase 2 close-out, M11 hardening, the packaging slice and the public release preparation); the
-current release is `0.9.2`.
+current release is `0.9.3`.
 The entries below summarise the work since the project started on 2026-10-12. The detailed record
 is `docs/decisions.md`.
 
 ## [Unreleased]
+
+## [0.9.3] - 2026-12-24
+
+### Changes in 0.9.3
+
+Fix-forward patch release. **0.9.3 changes no runtime behavior, configuration schema (12),
+defaults, CLI, package layout or release asset set relative to 0.9.2.** The published `v0.9.0`,
+`v0.9.1` and `v0.9.2` tags, GitHub Releases and assets remain immutable. 0.9.3 fixes the two
+CI-only failures on the `v0.9.2` tag and a slice-time test flake exposed on main.
+
+Fixed
+
+- **AccessKit acceptance-metric CI race:** `metrics_counters_explain_labels_and_local_query_latency`
+  now waits up to 5s for the fused AccessKit entry (`find_node(app, "Submit")` with
+  `snap.sem().entry.is_some()`) before reading it; the v0.9.2 tag `Tests (testkit)` shard failed
+  at `crates/gorca-testkit/tests/accesskit_acceptance.rs:1080` ("the core fused the AccessKit
+  node") after `wait_texts(1)`.
+- **Apt staging container shell:** the `Static apt repository staging` build step now sets
+  `shell: bash`. GitHub container jobs (`debian:trixie`) default to `sh` (dash), which cannot
+  parse the bash array in `tools/release/deb-common.sh` (`Syntax error: "(" unexpected
+  (expecting "}")`); v0.9.2 tag apt staging failed in 30s on that. The exact step passed under
+  bash in a fresh `debian:trixie` container with v0.9.2 assets.
+- **`gorca-fact-api` slice-budget test flake:**
+  `order_independence_of_admission_and_register_state` offered four facts then called `pump`
+  once under the hard 50 us wall-clock cap; under load one delivery admitted only Name facts
+  while another admitted Name + Description. It now drains `pump` while `report.more` (bounded)
+  before comparing snapshots. Main run `51653580307` failed only this test; main run
+  `51656080590` at the fixed head `ac9166a9` passed all 16 active jobs.
+
+Changed
+
+- **CI/CD record:** `docs/release/ci-optimization.md` and `docs/release/0.9.3-rc-notes.md`
+  record measured `v0.9.2` tag timings (29m35s wall, 102.6 runner-min; source 143s, bundle 480s,
+  Debian binary 1552s, lintian 48s; testkit 322s and apt staging 30s failed; release skipped),
+  the follow-up main runs, and the complete red-CI history for `v0.9.0`, `v0.9.1` and `v0.9.2`.
+- **Validation carried from 0.9.2:** fresh `debian:trixie` Cargo 1.99.1 / empty `CARGO_HOME`
+  validation of `GORCA_VENDOR_OFFLINE` and offline source builds remains valid; the v0.9.2 tag
+  source job passed in 143s.
+
+> **Tag CI note (0.9.3):** the published `v0.9.2` tag, release and assets remain immutable. Tag
+> run `51648633895` passed source, bundle, Debian binary and lintian, but failed `Tests (testkit)`
+> and `Static apt repository staging`, skipping `release`. 0.9.3 fixes those CI-only failures
+> without runtime changes; main `ac9166a9` is green.
 
 ## [0.9.2] - 2026-12-24
 
