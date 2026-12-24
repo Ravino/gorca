@@ -3,14 +3,107 @@
 All notable changes to gorca are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The workspace
-version in `Cargo.toml` is `0.8.1`; release bundles take their version from the release tag
+version in `Cargo.toml` is `0.9.0`; release bundles take their version from the release tag
 (see `docs/release/process.md`). The first public release is `0.1.0` (the first closed alpha:
 Phase 2 close-out, M11 hardening, the packaging slice and the public release preparation); the
-current release is `0.8.1`.
+current release is `0.9.0`.
 The entries below summarise the work since the project started on 2026-10-12. The detailed record
 is `docs/decisions.md`.
 
 ## [Unreleased]
+
+## [0.9.0] - 2026-12-24
+
+### Changes in 0.9.0
+
+Block 0.9.0 release candidate: the adaptive previews (0.9a GRU experience model, 0.9b
+experience map and `Mode::Map`, 0.9c learned v2/similarity.v4/Louvain grouped Related/gist/
+plugin hints/2-hop), 0.9d0 quick fixes, 0.9d1 Debian packages and apt repository tooling,
+0.9d2 GNOME switch takeover and read-only Orca import, 0.9d3 onboarding/tutorial/help/doctor,
+and 0.9d5 study protocol. All adaptive preview flags remain off by default and safe mode is
+off; schema stays 12, no global default bindings are added, and map-mode navigation defaults
+exist only in `[keymap.map]` and are grabbed only while `Mode::Map` is active. ADR-0012 and ADR-0020 are Accepted
+(r2) with as-built notes. Final RC evidence run `rc-gates-20261224T152230Z-reUT6s` is **PARTIAL**
+(18 gates: 13 PASS, 5 PARTIAL, 0 FAIL); the PARTIAL gates and unmeasured items are disclosed
+below. By the owner decision of 2026-12-24, **0.9d4 (72 h soak + security/licence audit including
+the legal `LICENSE-EXCEPTION` review) is moved to the backlog** and is not part of 0.9.0; no
+soak, security or licence-audit result is claimed, and `LICENSE-EXCEPTION` remains DRAFT.
+
+Added
+
+- **Debian packages and apt repository build (0.9d1):** five packages (`gorca`,
+  `gorca-braille-helper`, `gorca-settings`, `gorca-doc`, `gorca-archive-keyring`), FHS layout, an
+  unpacked static-musl daemon in the `.deb`, systemd unit templates, offline vendored source
+  package and a deterministic two-clean-build `.deb` gate. CI prepares tag-gated `debian-source`,
+  `debian-binary`, `lint` and `apt-repo` jobs. **Owner step:** sign the apt staging tree offline
+  with the owner-held OpenPGP key (`tools/release/sign-apt-repo.sh`) and publish the `apt-repo`
+  branch; no key is in the repository or CI. Lintian 2.122 was run locally with `--fail-on
+  error` (exit 0, warnings only; `docs/release/debian.md` §4). **piuparts has not been run**
+  (documented limitation; `debian/piuparts.conf` and the tag-gated CI `lint` job are prepared),
+  and the real owner key ceremony and signed apt publication are pending; no signed repository
+  is claimed live. The `.deb` set and unsigned apt staging are attached to the release as
+  unsigned release assets.
+- **Reversible GNOME screen-reader switch takeover (0.9d2):** the `gorca` package diverts
+  `/etc/xdg/autostart/orca-autostart.desktop` to a dispatcher; `gorca takeover enable|disable|
+  status` manages the per-user `~/.config/gorca/takeover-enabled` marker. Without the marker the
+  dispatcher runs Orca unchanged; with it, it runs `gorca.service` and stops only our units.
+  Uninstall restores Orca's original entry byte-identically. Portable installs use a per-user
+  mask and must run `gorca takeover disable` before removal. P-15 was verified on GNOME Shell
+  48.7/systemd 257.13 in a private headless session; GNOME Shell 49 stays unverified.
+- **Read-only Orca settings import (0.9d2):** `gorca import-orca [--dry-run] [--yes]` reads Orca
+  48.1 JSON settings read-only under a 1 MiB cap, maps the supported speech/echo/keyboard subset
+  with clamping and a skipped-keys report, writes an import backup and records
+  `imported_from = "orca"` in `onboarding.toml`; it never modifies Orca files.
+- **First-run onboarding runtime, state and docs (0.9d3):** `onboarding.toml` state machine
+  (`NotStarted → Language → Keyboard → Speech → Practice → Done|Skipped`, atomic 0600 locked
+  writes, resumable, corrupt reset with a spoken diagnostic, Escape skip), startup trigger matrix
+  (fresh tutorial, one-time "what's new" for an existing 0.8 profile, `GORCA_ONBOARDING=0`,
+  private sessions quiet unless `GORCA_ONBOARDING=1`, safe mode silent), localized read-only
+  Orca import summary in the Speech step and five practice actions with feedback. CLI:
+  `gorca tutorial`, `gorca onboarding start|reset|status`, `gorca help [topic]` and
+  `gorca doctor`; commands `onboarding.start|reset|status` (table 356 commands: 317 implemented,
+  39 planned). `docs/user-guide/getting-started.md`, `docs/user-guide/commands.md`, updated
+  install/adaptive/representation/content guides and Debian man page generation from
+  `gorca --help`.
+- **Adaptive previews (0.9a–0.9c), all off by default:** GRU experience model (`gorca.exp.v2`,
+  replay/validation/rollback), experience map and full `Mode::Map` (`map.open`, `map.move_*`,
+  `map.zoom_in/out`, `map.members_*`, `map.activate`, `map.where`, `map.lens`, `map.focus`,
+  `map.exit`, `map.source`), `gorca.weights.v2` format (`learned.v2`/`similarity.v4`),
+  deterministic Louvain/structural grouped Related, `browse.gist` extractive summaries and
+  advisory plugin hints with provenance/retraction. No weights pack is bundled; attention
+  tensors in the v2 candidate are identity `W` and zero `a` (attention training deferred).
+- **Study protocol (0.9d5):** `docs/plan/study-protocol.md` — pre-registered blind-user study
+  v1.0 (en/ru tasks, real apps, baseline vs preview surfaces, D(A)/ILT/IRS/FASR/SCI/MRE and
+  NASA-TLX boundaries, TOST margins, privacy/trust, cohort/consent/data management, owner
+  decision points); no participant data is collected in 0.9.0.
+
+Fixed
+
+- `gorca weights verify` now prints the actual pack format (`gorca.weights.v1` or
+  `gorca.weights.v2`) in text and `--json` instead of always printing `gorca.weights.v1`; v1/v2
+  tests added (0.9d0). Advisory plugin-hints runtime residual and the explicit `map.source`
+  selector also landed (0.9d0).
+
+Changed / known limits in the 0.9.0 release
+
+- By the owner decision of 2026-12-24, **0.9d4 (72 h soak + security/licence audit, including the
+  legal `LICENSE-EXCEPTION` review) is moved to the backlog and is not part of the 0.9.0
+  release**; 0.9e acceptance excludes it and records no soak/audit result. `LICENSE-EXCEPTION`
+  remains DRAFT; external distribution requires the owner's legal review. piuparts has not been
+  run (documented limitation), and the real apt key ceremony and signed `apt-repo` publication
+  are pending; the Debian packages and apt staging are attached as unsigned assets.
+- **RC evidence PARTIALs (`rc-gates-20261224T152230Z-reUT6s`, 13 PASS / 5 PARTIAL / 0 FAIL):**
+  LC-G4 key→speech pass but full suggestion-query p99 and checkpoint reader-stall unmeasured;
+  LC-G7 learned v2 candidate pack is local-only and not bundled, 1-NN absent, attention tensors
+  identity `W`/zero `a` (training deferred); LC-G8 SIGSTOP/SIGKILL not injected; LC-G9 learned-v2
+  has no single per-result explain record; STUDY-PROTOCOL is a draft (no participant data).
+  GNOME Shell 49 is unverified (metadata stays `["48"]`); live takeover remains an owner-only
+  action; `gorca --version` prints the git revision by design, and `gorca weights verify` help
+  text in the CLI still says v1 while the command accepts v1 and v2.
+- Preview flags stay off by default; no default-on decision is made and no default bindings are
+  added. The `experimental.*` settings catalog comments still carry "Reserved" wording for some
+  0.9 keys while the docs describe them as active; the defaults block remains byte-equal to
+  `gorca config print-default`.
 
 ## [0.8.1] - 2026-12-24
 
@@ -1556,6 +1649,7 @@ Phase 2 (daily-driver reader)
   loop on a vanished session bus).
 
 [Unreleased]: https://github.com/Ravino/gorca/commits/main
+[0.9.0]: https://github.com/Ravino/gorca/releases/tag/v0.9.0
 [0.8.1]: https://github.com/Ravino/gorca/releases/tag/v0.8.1
 [0.8.0]: https://github.com/Ravino/gorca/releases/tag/v0.8.0
 [0.7.0]: https://github.com/Ravino/gorca/releases/tag/v0.7.0
