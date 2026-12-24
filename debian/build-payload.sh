@@ -119,7 +119,7 @@ if [ -n "$prebuilt" ]; then
     fi
 else
     # Keep the build offline and path-reproducible (ADR-0012 section 2.5).
-    export CARGO_NET_OFFLINE="${CARGO_NET_OFFLINE:-1}"
+    export CARGO_NET_OFFLINE="${CARGO_NET_OFFLINE:-true}"
     export CARGO_INCREMENTAL=0
     export CARGO_TARGET_DIR="$build/target"
     export GORCA_XKBCOMMON_CACHE_DIR="$build/portable-xkbcommon"

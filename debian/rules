@@ -8,7 +8,7 @@ export TZ := UTC
 export LC_ALL := C
 export PYTHONDONTWRITEBYTECODE := 1
 export CARGO_INCREMENTAL := 0
-export CARGO_NET_OFFLINE ?= 1
+export CARGO_NET_OFFLINE ?= true
 
 # SOURCE_DATE_EPOCH: environment wins; else the annotated tag's committer time at HEAD; else
 # the release commit time; else the debian/changelog date (offline source package fallback).

@@ -111,7 +111,7 @@ the full reproducibility and verification checks. The source-build results are i
 
 ## 3. Reproducibility
 
-- `debian/rules` sets `TZ=UTC`, `LC_ALL=C`, `CARGO_INCREMENTAL=0`, `CARGO_NET_OFFLINE ?= 1`;
+- `debian/rules` sets `TZ=UTC`, `LC_ALL=C`, `CARGO_INCREMENTAL=0`, `CARGO_NET_OFFLINE ?= true`;
   `SOURCE_DATE_EPOCH` comes from the environment, else the exact tag's committer time, else
   `HEAD` commit time, else the changelog date (offline source package fallback).
 - `debian/build-payload.sh` compiles with remapped paths

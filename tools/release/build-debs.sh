@@ -22,7 +22,7 @@
 #   -h, --help
 #
 # Environment: SOURCE_DATE_EPOCH, GORCA_DEB_PREBUILT_DIR, GORCA_DEB_KEYRING_ASC/GPG,
-#              GORCA_DEB_WITHOUT_KEYRING, CARGO_NET_OFFLINE (default 1 inside debian/rules).
+#              GORCA_DEB_WITHOUT_KEYRING, CARGO_NET_OFFLINE (default true inside debian/rules).
 set -euo pipefail
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(cd "$script_dir/../.." && pwd)

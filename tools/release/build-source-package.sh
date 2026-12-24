@@ -20,6 +20,9 @@
 #   --revision N            Debian revision (default: 1)
 #   --xkbcommon-tarball F   pinned libxkbcommon 1.7.0 source tarball to embed
 #   -h, --help
+#
+# Environment: GORCA_VENDOR_OFFLINE=true|false (legacy 1|0 accepted; default false) sets
+# Cargo CARGO_NET_OFFLINE for the vendoring step.
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -66,6 +69,12 @@ debver=${debupstream}-${revision}
 epoch=$(deb_resolve_epoch "$source_dir")
 case "$epoch" in ''|*[!0-9]*) deb_die "invalid SOURCE_DATE_EPOCH '$epoch'" ;; esac
 case "$revision" in ''|*[!0-9]*) deb_die "invalid revision '$revision'" ;; esac
+vendor_offline=$(printf '%s' "${GORCA_VENDOR_OFFLINE:-false}" | tr '[:upper:]' '[:lower:]')
+case "$vendor_offline" in
+    1|true) vendor_offline=true ;;
+    0|false) vendor_offline=false ;;
+    *) deb_die "GORCA_VENDOR_OFFLINE must be true or false (1 or 0 accepted)" ;;
+esac
 commit_short=$(git -c safe.directory="$source_dir" -C "$source_dir" rev-parse --short HEAD 2>/dev/null || echo unknown)
 export SOURCE_DATE_EPOCH="$epoch" TZ=UTC LC_ALL=C PYTHONDONTWRITEBYTECODE=1
 
@@ -96,7 +105,7 @@ cp -f -- "$stage/Cargo.lock" "$work/Cargo.lock.before"
 cp -f -- "$stage/plugins/telegram-web/Cargo.lock" "$work/plugin-Cargo.lock.before"
 (
     cd "$stage"
-    CARGO_NET_OFFLINE=${GORCA_VENDOR_OFFLINE:-0} \
+    CARGO_NET_OFFLINE="$vendor_offline" \
         cargo vendor --locked --sync plugins/telegram-web/Cargo.toml vendor \
         > "$work/vendor.log" 2>&1
 ) || { tail -n 40 "$work/vendor.log" >&2 || true; deb_die "cargo vendor failed (see log above)"; }

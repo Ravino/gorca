@@ -13,7 +13,7 @@ host-glibc braille helper needs glibc >= 2.39).
 - `vendor/` — Cargo dependencies from the locked workspace and `plugins/telegram-web/Cargo.lock`,
   generated with `cargo vendor --locked --sync plugins/telegram-web/Cargo.toml`.
 - `.cargo/config.toml` — the repository configuration plus the `vendored-sources` replacement
-  for crates.io, so `CARGO_NET_OFFLINE=1` builds without network access.
+  for crates.io, so `CARGO_NET_OFFLINE=true` builds without network access.
 - `3rdparty/xkbcommon-1.7.0.tar.gz` — the pinned libxkbcommon 1.7.0 source tarball
   (SHA-256 `20d5e40dabd927f7a7f4342bebb1e8c7a59241283c978b800ae3bf60394eabc4`) used for the
   static musl library linked into the daemon.
@@ -75,7 +75,7 @@ static/glibc checks, paths, checksums), plus `lintian` and `piuparts` described 
 
 - `SOURCE_DATE_EPOCH` = annotated tag committer time (or release commit time; environment
   overrides; changelog date is the fallback when no `.git` is present).
-- `TZ=UTC`, `LC_ALL=C`, `CARGO_INCREMENTAL=0`, `CARGO_NET_OFFLINE=1`, full LTO
+- `TZ=UTC`, `LC_ALL=C`, `CARGO_INCREMENTAL=0`, `CARGO_NET_OFFLINE=true`, full LTO
   (`CARGO_PROFILE_RELEASE_LTO=fat`) for the package daemon/helper, fixed build root
   `/build/gorca` via `--remap-path-prefix` and `-ffile-prefix-map`, fixed libxkbcommon work
   directory (`portable-xkbcommon/build-work`, no random `mktemp` suffix), fresh Cargo target
