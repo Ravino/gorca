@@ -758,12 +758,24 @@ mod tests {
     use std::os::unix::process::CommandExt as _;
     use std::process::{Child, Command, Stdio};
 
-    fn spawn(path: &str) -> Child {
-        Command::new(path)
-            .arg("30")
-            .stdout(Stdio::null())
-            .spawn()
+    /// A parallel test's fork can briefly hold a freshly copied executable open for writing,
+    /// making the first spawn fail with ETXTBSY; retry before failing.
+    #[allow(clippy::disallowed_methods)] // polling a retry in a test
+    fn spawn_retry(mut cmd: Command) -> Child {
+        (0..50)
+            .find_map(|_| {
+                cmd.spawn().ok().or_else(|| {
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                    None
+                })
+            })
             .expect("spawn")
+    }
+
+    fn spawn(path: &str) -> Child {
+        let mut cmd = Command::new(path);
+        cmd.arg("30").stdout(Stdio::null());
+        spawn_retry(cmd)
     }
 
     fn start_of(c: &Child) -> u64 {
@@ -819,12 +831,12 @@ mod tests {
         let copy = dir.path().join("firefox-esr");
         std::fs::copy("/usr/bin/sleep", &copy).expect("copy");
         std::fs::set_permissions(&copy, std::fs::Permissions::from_mode(0o755)).expect("chmod");
-        let mut spoof = std::process::Command::new(&copy)
+        let mut spoof_cmd = std::process::Command::new(&copy);
+        spoof_cmd
             .arg0("gnome-shell")
             .arg("30")
-            .stdout(Stdio::null())
-            .spawn()
-            .expect("spawn");
+            .stdout(Stdio::null());
+        let mut spoof = spawn_retry(spoof_cmd);
         let sid = start_of(&spoof);
         assert_eq!(verified_identity(spoof.id(), sid), None);
         assert_eq!(verified_evidence(spoof.id(), sid), None);
