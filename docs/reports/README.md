@@ -184,6 +184,7 @@ tests. The final S-17 run did not commit its key.
 | [2026-12-23-asm-simd-engineer-block08b2.md](2026-12-23-asm-simd-engineer-block08b2.md) | Block 0.8b2 exact-preserving screening in `gorca-vector`/`gorca-content` and CPU A/B measurements |
 | [2026-12-23-reviewer-block080.md](2026-12-23-reviewer-block080.md) | Reviewer: Block 0.8.0 layers/compute/experience/map/weights (must-fix findings, re-check r2: M1/M3/M4/M5/M6 fixed; M2/M7 release staging; R2-1/R2-2 residual findings) |
 | [2026-12-23-test-engineer-block080-results/](2026-12-23-test-engineer-block080-results/) | Raw data and logs for the Block 0.8.0 gates (final run `gates-20261223T184002Z-TAZPkX`: LC-G1/G2/G3/G10, CD-T1/T2/T8, SCHEMA-12, N2, X5-X6-X10, COUNTERS-HEALTH PASS; LC-G4..G9, CD-B1/bench, nested CB-7 PARTIAL; LC-G7 pack not qualified; earlier failing/loaded runs retained) |
+| [2026-12-24-python-engineer-real-corpus-weights.md](2026-12-24-python-engineer-real-corpus-weights.md) | Real-app multilingual corpus collection and `gorca.weights.v1` training pipeline (`train_weights_v2.py`): held-out candidate pack (14/14 strict checks; opt-in, not bundled), limitations and iteration history |
 | [addon-platform-architecture.md](addon-platform-architecture.md) | Add-on platform architecture: gap analysis and design |
 | [addon-platform-math.md](addon-platform-math.md) | Add-on platform math: composition, latency budgets, versioning, store |
 | [addon-platform-security.md](addon-platform-security.md) | Add-on platform: security and stability review |
