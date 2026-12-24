@@ -1,3 +1,18 @@
+gorca (0.9.1-1) trixie; urgency=medium
+
+  * Fix-forward patch on 0.9.0; the published v0.9.0 tag, release and assets stay
+    immutable. Debian CI checkout now trusts the container workspace and
+    SOURCE_DATE_EPOCH falls back from tag date to commit/changelog date and 0.
+  * CI timing tests: explicit visible SKIP for the debug predict-latency test
+    under GORCA_CI_SKIP_SLOW=1 and CI-relaxed functional worker waits; local
+    deadlines stay strict.
+  * CI/CD optimization: split lint/clippy/build/test shards, parallel CPU matrix,
+    tag-parallel bundle build, cache reuse, docs-only paths-ignore, timeouts and
+    concurrency; all required gates preserved.
+  * No runtime behavior, schema, default or CLI changes from 0.9.0.
+
+ -- Evgeniy Nekrasov <evgeniy@nekrasov.pw>  Thu, 24 Dec 2026 16:45:00 +0000
+
 gorca (0.9.0-1) trixie; urgency=medium
 
   * Release 0.9.0 (release candidate): adaptive previews 0.9a-0.9c (GRU

@@ -3,14 +3,51 @@
 All notable changes to gorca are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The workspace
-version in `Cargo.toml` is `0.9.0`; release bundles take their version from the release tag
+version in `Cargo.toml` is `0.9.1`; release bundles take their version from the release tag
 (see `docs/release/process.md`). The first public release is `0.1.0` (the first closed alpha:
 Phase 2 close-out, M11 hardening, the packaging slice and the public release preparation); the
-current release is `0.9.0`.
+current release is `0.9.1`.
 The entries below summarise the work since the project started on 2026-10-12. The detailed record
 is `docs/decisions.md`.
 
 ## [Unreleased]
+
+## [0.9.1] - 2026-12-24
+
+### Changes in 0.9.1
+
+Fix-forward patch release. **0.9.1 changes no runtime behavior, configuration schema (12),
+defaults, CLI or bundle layout relative to 0.9.0.** The published `v0.9.0` tag, GitHub Release
+and assets remain immutable; 0.9.1 supersedes the red 0.9.0 CI runs.
+
+Fixed
+
+- **Debian source package CI:** container checkouts owned by another uid now work with an
+  explicit `safe.directory` step and `git -c safe.directory=...` in the release helpers;
+  `SOURCE_DATE_EPOCH` resolves from the tag creator date, then commit date, then
+  `debian/changelog` date, and finally `0`, never an empty fatal value. The same helper is used
+  by `debian-source`, `debian-binary` and `apt-repo`.
+- **Timing-sensitive CI tests:** `gorca-exp --test model
+  predict_latency_stays_within_budget_in_debug` prints an explicit visible `SKIP:` line and
+  returns when `GORCA_CI_SKIP_SLOW=1` (local runs keep the strict 100 µs p99 assertion). The six
+  new functional worker tests in `gorca-core` use CI-relaxed wait deadlines (6× under
+  `GORCA_CI_SKIP_SLOW=1`, unchanged locally); cancellation/timeout regression tests keep their
+  strict deadlines. The 0.9.0 `Check` failures (p99 latency on the tag, the 5 s worker flush on
+  `main`) are fixed.
+
+Changed
+
+- **CI/CD optimization:** GitHub Actions replaces the single `Check` job with parallel `lint`
+  (fmt, xtask rules, tree audit), `clippy`, `build` (compile test binaries once) and a
+  `tests` matrix of four package shards × normal/`GORCA_CPU_DISABLE=all`, eliminating the
+  sequential duplicate full-workspace passes; the CPU matrix stays independent. Tag jobs split
+  the portable `bundle` build from `release`, parallel with Debian packaging. Added a composite
+  setup action (apt packages, pinned Rust, Cargo registry and pinned liblouis 3.33.0 caches),
+  `paths-ignore` for docs-only pushes/PRs, per-job timeouts, concurrency cancellation for
+  branches/PRs (never tags) and smaller CI target profiles (`dev/test` debuginfo off). GitLab CI
+  splits tests into `test:core`, `test:daemon`, `test:testkit` and `test:rest`, with
+  auto-cancel, `safe.directory`, cache `cargo-v2` and the robust epoch helper. All required
+  gates are preserved; measurements and trade-offs are in `docs/release/ci-optimization.md`.
 
 ## [0.9.0] - 2026-12-24
 
@@ -1649,6 +1686,7 @@ Phase 2 (daily-driver reader)
   loop on a vanished session bus).
 
 [Unreleased]: https://github.com/Ravino/gorca/commits/main
+[0.9.1]: https://github.com/Ravino/gorca/releases/tag/v0.9.1
 [0.9.0]: https://github.com/Ravino/gorca/releases/tag/v0.9.0
 [0.8.1]: https://github.com/Ravino/gorca/releases/tag/v0.8.1
 [0.8.0]: https://github.com/Ravino/gorca/releases/tag/v0.8.0
