@@ -45,6 +45,8 @@ mod input;
 mod input_file;
 mod liveness;
 mod notify;
+mod onboarding;
+mod orca_import;
 mod platform;
 pub mod plugins;
 mod power;
@@ -53,6 +55,7 @@ mod rtkit;
 mod shell_policy;
 mod state;
 mod state_launch;
+mod takeover;
 mod terminal_policy;
 mod topology;
 pub mod weights;
@@ -105,14 +108,20 @@ use tracing_subscriber::EnvFilter;
 pub use cli::{
     CliError, ConfigCmd, DictAdd, DictCheck, DictCmd, DictExport, DictFormat, DictImport, DictList,
     DictPreview, DictRemove, FillChoice, InputAction, InputCmd, Options, Parsed, ShellPolicyMode,
-    SpeechMode, USAGE, WeightsCmd, cpu_disable_arg, default_ext_dirs, parse,
+    SpeechMode, USAGE, WeightsCmd, cpu_disable_arg, default_ext_dirs, parse, render_doctor_report,
+    run_doctor_cmd,
 };
 pub use config_task::{
     Built, ConfigSource, ConfigTask, ExtStateSource, build as build_settings, run_config_cmd,
 };
 pub use ctl_cli::CtlCmd;
 pub use dict_cli::{DictOutput, run_dict_cmd};
+pub use onboarding::{
+    OnboardingCliAction, OnboardingHost, OnboardingPaths, run_help_cmd, run_onboarding_cli,
+};
+pub use orca_import::{ImportOrcaCmd, ImportPaths, run_import_cmd};
 pub use platform::{PlatformOverrides, probe as probe_platform};
+pub use takeover::{TakeoverCmd, TakeoverEnv, run_takeover_cmd};
 pub use weights::run_weights_cmd;
 
 /// Time given to tasks to finish after shutdown is requested.
@@ -605,6 +614,7 @@ async fn serve_daemon_requests(
     session_address: Option<String>,
     settings_bin: Option<std::path::PathBuf>,
     safe_mode: bool,
+    onboarding_host: Option<OnboardingHost>,
     shutdown: CancellationToken,
     restart: Arc<AtomicBool>,
     notifier: notify::Notifier,
@@ -664,6 +674,52 @@ async fn serve_daemon_requests(
                         Err(e) => tracing::warn!(error = %e, "settings window could not be opened"),
                     }
                 });
+            }
+            DaemonRequest::Onboarding(req) => {
+                let is_import =
+                    matches!(req, gorca_core::onboarding::OnboardingRequest::ImportOrca);
+                let notice = if let Some(host) = onboarding_host.clone() {
+                    let job = tokio::task::spawn_blocking(move || {
+                        onboarding::handle_request(&host.paths, &host.lang, &req)
+                    });
+                    match tokio::time::timeout(Duration::from_secs(10), job).await {
+                        Ok(Ok(n)) => n,
+                        Ok(Err(e)) => {
+                            tracing::warn!(error = %e, "onboarding task failed");
+                            Some(if is_import {
+                                gorca_core::onboarding::OnboardingNotice::ImportDone {
+                                    summary: None,
+                                    error: None,
+                                }
+                            } else {
+                                gorca_core::onboarding::OnboardingNotice::SaveFailed
+                            })
+                        }
+                        Err(_) => {
+                            tracing::warn!("onboarding request timed out");
+                            Some(if is_import {
+                                gorca_core::onboarding::OnboardingNotice::ImportDone {
+                                    summary: None,
+                                    error: None,
+                                }
+                            } else {
+                                gorca_core::onboarding::OnboardingNotice::SaveFailed
+                            })
+                        }
+                    }
+                } else {
+                    Some(if is_import {
+                        gorca_core::onboarding::OnboardingNotice::ImportDone {
+                            summary: None,
+                            error: None,
+                        }
+                    } else {
+                        gorca_core::onboarding::OnboardingNotice::SaveFailed
+                    })
+                };
+                if let Some(notice) = notice {
+                    send_control(&control, ControlMsg::Onboarding(notice)).await;
+                }
             }
             DaemonRequest::LeaveSafeMode => {
                 if !safe_mode {
@@ -920,6 +976,25 @@ async fn run_inner(
         opts.safe_mode = true;
         notifier.status("safe mode");
     }
+    // First-run onboarding and one-time "what's new" (ADR-0012 §2.9). Safe mode, shadow mode
+    // and GORCA_ONBOARDING=0 never start it and write nothing.
+    let onboarding_paths = onboarding::OnboardingPaths::from_options(&opts);
+    let onboarding_lang = opts.env_language.clone();
+    let onboarding_host = onboarding_paths.as_ref().map(|paths| OnboardingHost {
+        paths: paths.clone(),
+        lang: onboarding_lang,
+    });
+    let onboarding_boot = onboarding_paths.as_ref().map_or_else(
+        || gorca_core::onboarding::OnboardingBoot::None,
+        |paths| {
+            onboarding::resolve_boot(
+                paths,
+                opts.onboarding_disabled || opts.shadow,
+                safe_mode,
+                gorca_core::onboarding::CURRENT_VERSION,
+            )
+        },
+    );
     // `[speech] backend` applies when neither `--speech` nor the environment chose one.
     if opts.speech == SpeechMode::Auto
         && let Some(path) = opts.config_path.clone()
@@ -1064,6 +1139,7 @@ async fn run_inner(
         ..CoreConfig::default()
     })
     .with_startup_notices(startup_notices)
+    .with_onboarding_boot(onboarding_boot)
     .with_reader_probe(reader_probe)
     .with_fact_safe_mode(safe_mode)
     .with_representation(representation, repr_rx)
@@ -1373,6 +1449,7 @@ async fn run_inner(
                 opts.session_address.clone(),
                 opts.settings_bin.clone(),
                 safe_mode,
+                onboarding_host,
                 token,
                 restart,
                 notify,

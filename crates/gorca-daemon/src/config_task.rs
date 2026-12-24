@@ -204,6 +204,9 @@ pub fn build(text: Option<&str>, facts: &PlatformFacts, cause: LoadCause) -> Bui
     let web_escape = gorca_core::escape_grabs(&c.keymap, keysyms);
     let letters = gorca_core::letter_grabs(&c.keymap, keysyms);
     let (tab_next, tab_prev) = gorca_core::tab_grabs(&c.keymap, keysyms);
+    // Map mode (0.9b): provisional map.* chords, no default bindings.
+    let (map_commands, map_exact) =
+        gorca_core::chord_grabs(&c.keymap, gorca_input_api::ModeKind::Map, keysyms);
     // Runtime-gated chords (ADR-0025 RG-1, ADR-0034 section 2.6): compiled here for every mode
     // that can hold a gated command, then added to the grab set by the Reader only while the
     // gate is open. `GatedGrabs` has no mode field, so the chords of Focus (pointer emulation)
@@ -261,6 +264,8 @@ pub fn build(text: Option<&str>, facts: &PlatformFacts, cause: LoadCause) -> Bui
             letters,
             tab_next,
             tab_prev,
+            map_commands,
+            map_exact,
             gated,
             hatch,
             pass: Arc::new(gorca_core::PassIndex::build(

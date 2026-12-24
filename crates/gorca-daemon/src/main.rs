@@ -219,6 +219,86 @@ fn main() -> Result<ExitCode> {
                 ExitCode::FAILURE
             });
         }
+        Ok(Parsed::Takeover(cmd)) => {
+            let env = gorca_daemon::TakeoverEnv::from_env(|k| std::env::var(k).ok());
+            let (out, err, ok) = gorca_daemon::run_takeover_cmd(cmd, &env);
+            print!("{out}");
+            eprint!("{err}");
+            return Ok(if ok {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            });
+        }
+        Ok(Parsed::ImportOrca(cmd)) => {
+            let paths = gorca_daemon::ImportPaths::from_env(|k| std::env::var(k).ok());
+            let (out, err, ok) =
+                gorca_daemon::run_import_cmd(cmd, &paths, &|k| std::env::var(k).ok());
+            print!("{out}");
+            eprint!("{err}");
+            return Ok(if ok {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            });
+        }
+        Ok(Parsed::Tutorial) => {
+            let o = gorca_daemon::Options::default().with_env(|k| std::env::var(k).ok());
+            let paths = gorca_daemon::OnboardingPaths::from_options(&o);
+            let lang = gorca_i18n::Lang::from_code(&o.env_language);
+            let (out, err, ok) = gorca_daemon::run_onboarding_cli(
+                gorca_daemon::OnboardingCliAction::Start,
+                paths.as_ref(),
+                lang,
+            );
+            print!("{out}");
+            eprint!("{err}");
+            return Ok(if ok {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            });
+        }
+        Ok(Parsed::Onboarding(action)) => {
+            let o = gorca_daemon::Options::default().with_env(|k| std::env::var(k).ok());
+            let paths = gorca_daemon::OnboardingPaths::from_options(&o);
+            let lang = gorca_i18n::Lang::from_code(&o.env_language);
+            let (out, err, ok) = gorca_daemon::run_onboarding_cli(action, paths.as_ref(), lang);
+            print!("{out}");
+            eprint!("{err}");
+            return Ok(if ok {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            });
+        }
+        Ok(Parsed::Guide(topic)) => {
+            let o = gorca_daemon::Options::default().with_env(|k| std::env::var(k).ok());
+            let lang = gorca_i18n::Lang::from_code(&o.env_language);
+            let doc_dir = std::env::var_os("GORCA_DOC_DIR")
+                .filter(|v| !v.is_empty())
+                .map(std::path::PathBuf::from);
+            let (out, err, ok) =
+                gorca_daemon::run_help_cmd(topic.as_deref(), lang, doc_dir.as_deref());
+            print!("{out}");
+            eprint!("{err}");
+            return Ok(if ok {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            });
+        }
+        Ok(Parsed::Doctor) => {
+            let o = gorca_daemon::Options::default().with_env(|k| std::env::var(k).ok());
+            let (out, err, ok) = gorca_daemon::run_doctor_cmd(&o);
+            print!("{out}");
+            eprint!("{err}");
+            return Ok(if ok {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            });
+        }
         Ok(Parsed::Diag(cli)) => {
             let o = gorca_daemon::Options::default().with_env(|k| std::env::var(k).ok());
             let (text, ok) = gorca_daemon::run_diag_cli(&cli, &o.layout, o.home.as_deref(), &|k| {

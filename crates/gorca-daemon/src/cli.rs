@@ -126,10 +126,16 @@ pub struct Options {
     pub state_dir: Option<PathBuf>,
     /// `--safe-mode` / `GORCA_SAFE_MODE=1`: start in safe mode for this run.
     pub safe_mode: bool,
+    /// `GORCA_ONBOARDING=0` (or a private-session run without an explicit `=1`): the daemon never
+    /// starts automatic onboarding or writes `onboarding.toml`. Safe mode implies the same.
+    pub onboarding_disabled: bool,
     /// Resolved state/configuration/cache directories (`with_env`); empty when isolated.
     pub layout: StateLayout,
     /// `$HOME` as resolved in `with_env` (used by the bundle redactor).
     pub home: Option<PathBuf>,
+    /// `$XDG_DATA_HOME` (or `$HOME/.local/share`) as resolved in `with_env`; used for the
+    /// read-only Orca import candidate and the user weights directory.
+    pub data_home: Option<PathBuf>,
     /// Environment values `gorca-diag` needs for `versions.toml` (captured in `main`).
     pub version_env: BTreeMap<String, String>,
     /// `GORCA_TEST_STALL=<lane>[:ms]` (M11 test knob).
@@ -401,6 +407,18 @@ pub enum Parsed {
     ContentExport(crate::content_export::ContentExportCmd),
     /// `gorca weights verify ...`: weights pack metadata check (ADR-0039 §6.2).
     Weights(WeightsCmd),
+    /// `gorca takeover enable|disable|status` (ADR-0012 §2.7).
+    Takeover(crate::takeover::TakeoverCmd),
+    /// `gorca import-orca [--dry-run] [--yes]` (ADR-0012 §2.8).
+    ImportOrca(crate::orca_import::ImportOrcaCmd),
+    /// `gorca tutorial`: start the first-run onboarding tutorial (`onboarding start`).
+    Tutorial,
+    /// `gorca onboarding start|reset|status` (ADR-0012 §2.9).
+    Onboarding(crate::onboarding::OnboardingCliAction),
+    /// `gorca help [topic]`: print the local user guide page.
+    Guide(Option<String>),
+    /// `gorca doctor`: pending restart, first-party pins and old-install checks (ADR-0012 §2.10).
+    Doctor,
     Help,
 }
 
@@ -456,6 +474,19 @@ USAGE: gorca [OPTIONS]
                                    show or set the safe-mode marker
        gorca weights verify [PATH] [--json]
                                    verify a gorca.weights.v1 pack and print metadata only
+       gorca takeover enable|disable|status
+                                   enable or disable taking over the GNOME screen-reader
+                                   autostart switch for this user; status shows the mode
+       gorca import-orca [--dry-run] [--yes]
+                                   read Orca's settings and report or (with --yes) apply the
+                                   supported subset; never modifies Orca's files
+       gorca tutorial              start or resume the first-run onboarding tutorial
+       gorca onboarding start|reset|status
+                                   start, reset to not started, or print onboarding state
+       gorca help [topic]          show the local user guide (getting-started, commands,
+                                   install, braille, quick-reference, ...)
+       gorca doctor                check pending restart, first-party add-on pins and old
+                                   /usr/local installs
        gorca debug graph-export [--scope surface:<c>:<s>:<l>|doc:<id>|desktop]
                                 [--format jsonl] [--out PATH] [--fixture PATH]
                                 [--max-nodes N] [--state-dir DIR]
@@ -528,6 +559,10 @@ OPTIONS:
                                  $XDG_STATE_HOME/gorca)
     --safe-mode                  start without extensions, add-ons or user settings
     -h, --help                   print this help
+
+ENVIRONMENT:
+    GORCA_ONBOARDING=0           disable automatic first-run onboarding (tests and private
+                                 sessions; private sessions are quiet unless GORCA_ONBOARDING=1)
 ";
 
 impl Options {
@@ -676,6 +711,10 @@ impl Options {
         }
         o.layout = StateLayout::resolve(o.state_dir.as_deref(), &get);
         o.home = get("HOME").filter(|s| !s.is_empty()).map(PathBuf::from);
+        o.data_home = get("XDG_DATA_HOME")
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| o.home.as_ref().map(|h| h.join(".local/share")));
         if o.weights_pack.is_none() {
             o.weights_pack = get("GORCA_WEIGHTS_PACK")
                 .filter(|s| !s.is_empty())
@@ -698,6 +737,14 @@ impl Options {
         if get("GORCA_SAFE_MODE").is_some_and(|v| v == "1") {
             o.safe_mode = true;
         }
+        let onboarding_env = get("GORCA_ONBOARDING").filter(|v| !v.is_empty());
+        o.onboarding_disabled = match onboarding_env.as_deref() {
+            Some("0" | "off" | "false" | "no") => true,
+            Some("1" | "on" | "true" | "yes") => false,
+            // Private sessions and tests historically do not set GORCA_ONBOARDING: stay quiet
+            // unless such a run explicitly opts in with `GORCA_ONBOARDING=1`.
+            _ => get("GORCA_PRIVATE_SESSION").is_some_and(|v| v == "1"),
+        };
         if let Some(stall) = get("GORCA_TEST_STALL").filter(|s| !s.is_empty()) {
             let (lane, ms) = match stall.split_once(':') {
                 Some((l, m)) => (l.to_owned(), m.parse::<u64>().ok()),
@@ -1348,6 +1395,65 @@ pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Parsed, CliError
         it.next();
         return parse_weights(it.collect()).map(Parsed::Weights);
     }
+    if it.peek().is_some_and(|a| a == "takeover") {
+        it.next();
+        let cmd = match (it.next().as_deref(), it.next()) {
+            (Some("enable"), None) => crate::takeover::TakeoverCmd::Enable,
+            (Some("disable"), None) => crate::takeover::TakeoverCmd::Disable,
+            (Some("status"), None) => crate::takeover::TakeoverCmd::Status,
+            (Some(other), _) => return Err(CliError::Unknown(format!("takeover {other}"))),
+            (None, _) => return Err(CliError::MissingValue("takeover")),
+        };
+        return Ok(Parsed::Takeover(cmd));
+    }
+    if it.peek().is_some_and(|a| a == "tutorial") {
+        it.next();
+        if let Some(extra) = it.next() {
+            return Err(CliError::Unknown(format!("tutorial {extra}")));
+        }
+        return Ok(Parsed::Tutorial);
+    }
+    if it.peek().is_some_and(|a| a == "onboarding") {
+        it.next();
+        let action = match (it.next().as_deref(), it.next()) {
+            (Some("start"), None) => crate::onboarding::OnboardingCliAction::Start,
+            (Some("reset"), None) => crate::onboarding::OnboardingCliAction::Reset,
+            (Some("status"), None) => crate::onboarding::OnboardingCliAction::Status,
+            (Some(other), _) => return Err(CliError::Unknown(format!("onboarding {other}"))),
+            (None, _) => return Err(CliError::MissingValue("onboarding")),
+        };
+        return Ok(Parsed::Onboarding(action));
+    }
+    if it.peek().is_some_and(|a| a == "help") {
+        it.next();
+        let rest: Vec<String> = it.collect();
+        if rest.len() > 1 {
+            return Err(CliError::Unknown(format!("help {}", rest.join(" "))));
+        }
+        if rest.first().is_some_and(|a| a.starts_with('-')) {
+            return Err(CliError::Unknown(format!("help {}", rest.join(" "))));
+        }
+        return Ok(Parsed::Guide(rest.into_iter().next()));
+    }
+    if it.peek().is_some_and(|a| a == "doctor") {
+        it.next();
+        if let Some(extra) = it.next() {
+            return Err(CliError::Unknown(format!("doctor {extra}")));
+        }
+        return Ok(Parsed::Doctor);
+    }
+    if it.peek().is_some_and(|a| a == "import-orca") {
+        it.next();
+        let mut cmd = crate::orca_import::ImportOrcaCmd::default();
+        for arg in it {
+            match arg.as_str() {
+                "--dry-run" => cmd.dry_run = true,
+                "--yes" => cmd.yes = true,
+                other => return Err(CliError::Unknown(format!("import-orca {other}"))),
+            }
+        }
+        return Ok(Parsed::ImportOrca(cmd));
+    }
     if it.peek().is_some_and(|a| a == "debug") {
         it.next();
         return match it.next().as_deref() {
@@ -1563,6 +1669,203 @@ pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Parsed, CliError
     Ok(Parsed::Run(opts))
 }
 
+/// Result of `gorca doctor` (ADR-0012 §2.10): pending restart, first-party pin mismatches and
+/// migration warnings for an old `/usr/local` or user-unit/extension install.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct DoctorReport {
+    pub pending_restart: bool,
+    pub pin_mismatches: Vec<String>,
+    pub warnings: Vec<String>,
+}
+
+/// True when another running `gorca` process executes a different (or unlinked) binary, which is
+/// what an upgraded package looks like until the user restarts the daemon. Read-only `/proc`
+/// observation; never signals or stops anything.
+#[must_use]
+pub fn running_gorca_pending_restart() -> bool {
+    use std::os::unix::fs::MetadataExt as _;
+    let Ok(current) = std::env::current_exe() else {
+        return false;
+    };
+    let current = std::fs::canonicalize(&current).unwrap_or(current);
+    let current_meta = std::fs::metadata(&current).ok();
+    let self_pid = std::process::id();
+    let Ok(rd) = std::fs::read_dir("/proc") else {
+        return false;
+    };
+    for entry in rd.flatten() {
+        let Some(pid) = entry
+            .file_name()
+            .to_str()
+            .and_then(|s| s.parse::<u32>().ok())
+        else {
+            continue;
+        };
+        if pid == self_pid {
+            continue;
+        }
+        let Ok(exe) = std::fs::read_link(entry.path().join("exe")) else {
+            continue;
+        };
+        let Some(file_name) = exe.file_name().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        let base = file_name.strip_suffix(" (deleted)").unwrap_or(file_name);
+        if base != "gorca" {
+            continue;
+        }
+        if file_name.ends_with(" (deleted)") {
+            return true;
+        }
+        let canon = std::fs::canonicalize(&exe).unwrap_or(exe);
+        if canon != current {
+            return true;
+        }
+        if let (Some(cur), Ok(proc_meta)) =
+            (&current_meta, std::fs::metadata(entry.path().join("exe")))
+            && (cur.ino() != proc_meta.ino() || cur.dev() != proc_meta.dev())
+        {
+            return true;
+        }
+    }
+    false
+}
+
+/// Compare installed first-party add-on packages against the compiled-in pin list. Returns one
+/// short issue per unpinned or mismatched package under `first_party_dir`.
+#[must_use]
+pub fn pin_mismatches(first_party_dir: Option<&std::path::Path>) -> Vec<String> {
+    let Some(dir) = first_party_dir else {
+        return Vec::new();
+    };
+    let pins = gorca_plugin_host::package::parse_pins(crate::plugins::first_party_pins_text());
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut issues = Vec::new();
+    for entry in rd.flatten() {
+        let path = entry.path();
+        if !path.is_dir() {
+            continue;
+        }
+        let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+            continue;
+        };
+        let Ok(digest) = gorca_plugin_host::package::digest_dir(&path) else {
+            continue;
+        };
+        match pins.iter().find(|p| p.id == name) {
+            None => issues.push(format!("{name}: unpinned")),
+            Some(pin) if pin.digest != digest => issues.push(format!("{name}: mismatch")),
+            Some(_) => {}
+        }
+    }
+    issues.sort();
+    issues
+}
+
+/// Collect the doctor report from the resolved options and `/proc` (read-only).
+#[must_use]
+pub fn doctor_report(opts: &Options) -> DoctorReport {
+    let pending_restart = running_gorca_pending_restart();
+    let pin_mismatches = pin_mismatches(opts.plugins.first_party_dir.as_deref());
+    let mut warnings = Vec::new();
+    if std::path::Path::new("/usr/local/bin/gorca").exists() {
+        warnings.push("/usr/local/bin/gorca".to_owned());
+    }
+    if let Some(home) = &opts.home {
+        let unit_dir = home.join(".config/systemd/user");
+        if let Ok(rd) = std::fs::read_dir(&unit_dir) {
+            for entry in rd.flatten() {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                let ext = std::path::Path::new(&name)
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .map(str::to_ascii_lowercase);
+                let is_unit = ext.as_deref() == Some("service") || ext.as_deref() == Some("timer");
+                if is_unit && name.starts_with("gorca") {
+                    warnings.push(entry.path().display().to_string());
+                }
+            }
+        }
+        let ext_dir = home.join(".local/share/gnome-shell/extensions");
+        if let Ok(rd) = std::fs::read_dir(&ext_dir) {
+            for entry in rd.flatten() {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if name.starts_with("gorca") && entry.path().is_dir() {
+                    warnings.push(entry.path().display().to_string());
+                }
+            }
+        }
+    }
+    warnings.sort();
+    DoctorReport {
+        pending_restart,
+        pin_mismatches,
+        warnings,
+    }
+}
+
+/// Render the doctor report as `key = value` lines with localized warnings.
+#[must_use]
+pub fn render_doctor_report(report: &DoctorReport, lang: gorca_i18n::Lang) -> String {
+    use std::fmt::Write as _;
+    let mut out = String::new();
+    let _ = writeln!(out, "version = {}", gorca_core::onboarding::CURRENT_VERSION);
+    let _ = writeln!(out, "pending_restart = {}", report.pending_restart);
+    if report.pending_restart {
+        let _ = writeln!(
+            out,
+            "warning = {}",
+            gorca_i18n::t_in(lang, gorca_i18n::MsgId::DoctorPendingRestart)
+        );
+    }
+    let _ = writeln!(out, "pin_mismatch = {}", !report.pin_mismatches.is_empty());
+    for issue in &report.pin_mismatches {
+        let _ = writeln!(out, "pin_issue = {issue}");
+    }
+    if !report.pin_mismatches.is_empty() {
+        let ids = report.pin_mismatches.join(", ");
+        let _ = writeln!(
+            out,
+            "warning = {}",
+            gorca_i18n::tf_in(
+                lang,
+                gorca_i18n::MsgId::DoctorPinMismatch,
+                &[("ids", gorca_i18n::Arg::from(ids.as_str()))]
+            )
+        );
+    }
+    let _ = writeln!(out, "diagnostics = gorca diag");
+    for path in &report.warnings {
+        let message = if path == "/usr/local/bin/gorca" {
+            gorca_i18n::t_in(lang, gorca_i18n::MsgId::DoctorLocalBin).to_owned()
+        } else if path.contains("/systemd/user/") {
+            gorca_i18n::tf_in(
+                lang,
+                gorca_i18n::MsgId::DoctorUserUnit,
+                &[("path", gorca_i18n::Arg::from(path.as_str()))],
+            )
+        } else {
+            gorca_i18n::tf_in(
+                lang,
+                gorca_i18n::MsgId::DoctorExtensionCopy,
+                &[("path", gorca_i18n::Arg::from(path.as_str()))],
+            )
+        };
+        let _ = writeln!(out, "warning = {message}");
+    }
+    out
+}
+
+/// `gorca doctor`: print the report and succeed even when warnings are present.
+#[must_use]
+pub fn run_doctor_cmd(opts: &Options) -> (String, String, bool) {
+    let lang = gorca_i18n::Lang::from_code(&opts.env_language);
+    let report = doctor_report(opts);
+    (render_doctor_report(&report, lang), String::new(), true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1587,7 +1890,13 @@ mod tests {
             | Parsed::Debug(_)
             | Parsed::FieldExport(_)
             | Parsed::ContentExport(_)
-            | Parsed::Weights(_) => {
+            | Parsed::Weights(_)
+            | Parsed::Takeover(_)
+            | Parsed::Tutorial
+            | Parsed::Onboarding(_)
+            | Parsed::Guide(_)
+            | Parsed::Doctor
+            | Parsed::ImportOrca(_) => {
                 panic!("unexpected help, config, plugin, input, diag, safe-mode or dict")
             }
         }
@@ -2291,6 +2600,10 @@ mod tests {
         let from_xdg =
             Options::default().with_env(|k| (k == "XDG_DATA_HOME").then(|| "/data".to_owned()));
         assert_eq!(
+            from_xdg.data_home.as_deref(),
+            Some(std::path::Path::new("/data"))
+        );
+        assert_eq!(
             from_xdg.weights_pack.as_deref(),
             Some(std::path::Path::new(
                 "/data/gorca/weights/gorca-weights-v1.gwgt"
@@ -2317,5 +2630,150 @@ mod tests {
         let empty =
             Options::default().with_env(|k| (k == "GORCA_BRAILLE_HELPER").then(String::new));
         assert!(empty.braille_helper.is_none());
+    }
+
+    #[test]
+    fn takeover_and_import_orca_parse() {
+        assert_eq!(
+            p(&["takeover", "enable"]),
+            Ok(Parsed::Takeover(crate::takeover::TakeoverCmd::Enable))
+        );
+        assert_eq!(
+            p(&["takeover", "disable"]),
+            Ok(Parsed::Takeover(crate::takeover::TakeoverCmd::Disable))
+        );
+        assert_eq!(
+            p(&["takeover", "status"]),
+            Ok(Parsed::Takeover(crate::takeover::TakeoverCmd::Status))
+        );
+        assert_eq!(
+            p(&["import-orca", "--dry-run"]),
+            Ok(Parsed::ImportOrca(crate::orca_import::ImportOrcaCmd {
+                dry_run: true,
+                yes: false,
+            }))
+        );
+        assert_eq!(
+            p(&["import-orca", "--yes"]),
+            Ok(Parsed::ImportOrca(crate::orca_import::ImportOrcaCmd {
+                dry_run: false,
+                yes: true,
+            }))
+        );
+        assert_eq!(
+            p(&["import-orca"]),
+            Ok(Parsed::ImportOrca(
+                crate::orca_import::ImportOrcaCmd::default()
+            ))
+        );
+        for bad in [
+            vec!["takeover"],
+            vec!["takeover", "bogus"],
+            vec!["takeover", "enable", "extra"],
+            vec!["import-orca", "--bogus"],
+            vec!["import-orca", "file"],
+        ] {
+            assert!(p(&bad).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn onboarding_tutorial_help_and_doctor_parse() {
+        assert_eq!(p(&["tutorial"]), Ok(Parsed::Tutorial));
+        assert_eq!(
+            p(&["onboarding", "start"]),
+            Ok(Parsed::Onboarding(
+                crate::onboarding::OnboardingCliAction::Start
+            ))
+        );
+        assert_eq!(
+            p(&["onboarding", "reset"]),
+            Ok(Parsed::Onboarding(
+                crate::onboarding::OnboardingCliAction::Reset
+            ))
+        );
+        assert_eq!(
+            p(&["onboarding", "status"]),
+            Ok(Parsed::Onboarding(
+                crate::onboarding::OnboardingCliAction::Status
+            ))
+        );
+        assert_eq!(p(&["help"]), Ok(Parsed::Guide(None)));
+        assert_eq!(
+            p(&["help", "getting-started"]),
+            Ok(Parsed::Guide(Some("getting-started".to_owned())))
+        );
+        assert_eq!(p(&["doctor"]), Ok(Parsed::Doctor));
+        for bad in [
+            vec!["tutorial", "extra"],
+            vec!["onboarding"],
+            vec!["onboarding", "bogus"],
+            vec!["onboarding", "start", "extra"],
+            vec!["help", "a", "b"],
+            vec!["help", "--bad"],
+            vec!["doctor", "extra"],
+        ] {
+            assert!(p(&bad).is_err(), "{bad:?}");
+        }
+        assert!(USAGE.contains("gorca tutorial"));
+        assert!(USAGE.contains("gorca onboarding start|reset|status"));
+        assert!(USAGE.contains("gorca help [topic]"));
+        assert!(USAGE.contains("gorca doctor"));
+        assert!(USAGE.contains("GORCA_ONBOARDING=0"));
+    }
+
+    #[test]
+    fn onboarding_env_matrix_and_doctor_report() {
+        let off =
+            Options::default().with_env(|k| (k == "GORCA_ONBOARDING").then(|| "0".to_owned()));
+        assert!(off.onboarding_disabled);
+        let private =
+            Options::default().with_env(|k| (k == "GORCA_PRIVATE_SESSION").then(|| "1".to_owned()));
+        assert!(private.onboarding_disabled);
+        let forced = Options::default().with_env(|k| match k {
+            "GORCA_PRIVATE_SESSION" | "GORCA_ONBOARDING" => Some("1".to_owned()),
+            _ => None,
+        });
+        assert!(!forced.onboarding_disabled);
+        let on =
+            Options::default().with_env(|k| (k == "GORCA_ONBOARDING").then(|| "on".to_owned()));
+        assert!(!on.onboarding_disabled);
+
+        let dir = std::env::temp_dir().join(format!("gorca-doctor-cli-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let unit = dir.join(".config/systemd/user/gorca.service");
+        let ext = dir.join(".local/share/gnome-shell/extensions/gorca@local");
+        std::fs::create_dir_all(unit.parent().expect("parent")).expect("dirs");
+        std::fs::create_dir_all(&ext).expect("dirs");
+        std::fs::write(&unit, "").expect("unit");
+        let opts = Options {
+            home: Some(dir.clone()),
+            env_language: "en".to_owned(),
+            ..Options::default()
+        };
+        let warnings = doctor_report(&opts).warnings;
+        assert!(
+            warnings.iter().any(|w| w == &unit.display().to_string()),
+            "{warnings:?}"
+        );
+        assert!(
+            warnings.iter().any(|w| w == &ext.display().to_string()),
+            "{warnings:?}"
+        );
+
+        let report = DoctorReport {
+            pending_restart: false,
+            pin_mismatches: vec!["gorca.x: mismatch".to_owned()],
+            warnings: vec!["/usr/local/bin/gorca".to_owned()],
+        };
+        let text = render_doctor_report(&report, gorca_i18n::Lang::En);
+        assert!(text.contains("pending_restart = false"), "{text}");
+        assert!(text.contains("pin_mismatch = true"), "{text}");
+        assert!(text.contains("pin_issue = gorca.x: mismatch"), "{text}");
+        assert!(text.contains("First-party add-on"), "{text}");
+        assert!(text.contains("/usr/local/bin/gorca"), "{text}");
+        let ru = render_doctor_report(&report, gorca_i18n::Lang::Ru);
+        assert!(ru.contains("Несовпадение"), "{ru}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

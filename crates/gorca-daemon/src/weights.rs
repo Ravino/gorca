@@ -10,9 +10,7 @@ use std::fmt::Write as _;
 use std::io::Read as _;
 use std::path::Path;
 
-use gorca_content::{
-    MAX_PACK_BYTES, PackHeader, PackKind, PackSummary, WEIGHTS_VERSION, WeightPack, WeightsError,
-};
+use gorca_content::{MAX_PACK_BYTES, PackHeader, PackKind, PackSummary, WeightPack, WeightsError};
 use serde_json::{Value, json};
 
 use crate::cli::WeightsCmd;
@@ -69,7 +67,7 @@ fn format_text(summary: &PackSummary) -> String {
     let h: &PackHeader = &summary.header;
     let mut out = String::new();
     let _ = writeln!(out, "weights_verified = 1");
-    let _ = writeln!(out, "format = {WEIGHTS_VERSION}");
+    let _ = writeln!(out, "format = {}", h.format_name());
     let _ = writeln!(out, "kind = {}", h.kind.name());
     let _ = writeln!(out, "pack_id = {}", h.pack_id);
     let _ = writeln!(out, "pack_version = {}", h.pack_version);
@@ -139,7 +137,7 @@ fn format_json(summary: &PackSummary) -> String {
         })
         .collect();
     let value = json!({
-        "format": WEIGHTS_VERSION,
+        "format": h.format_name(),
         "kind": h.kind.name(),
         "pack_id": h.pack_id,
         "pack_version": h.pack_version,
@@ -214,6 +212,10 @@ mod tests {
         env!("CARGO_MANIFEST_DIR"),
         "/../gorca-testkit/fixtures/gorca_weights_v1.gwgt"
     );
+    const PACK_V2: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../gorca-testkit/fixtures/gorca_weights_v2.gwgt"
+    );
 
     #[test]
     fn verify_prints_metadata_only() {
@@ -224,6 +226,7 @@ mod tests {
         let (text, ok) = run_weights_cmd(&cmd, None);
         assert!(ok, "{text}");
         assert!(text.contains("weights_verified = 1"));
+        assert!(text.contains("format = gorca.weights.v1"));
         assert!(text.contains("pack_id = gorca-own-weights-v1"));
         assert!(text.contains("pack_version = 1.0.0"));
         assert!(text.contains("operator_version = learned.v1"));
@@ -249,6 +252,7 @@ mod tests {
         let (text, ok) = run_weights_cmd(&cmd, Some(Path::new(PACK)));
         assert!(ok, "{text}");
         let value: Value = serde_json::from_str(&text).expect("json");
+        assert_eq!(value["format"], "gorca.weights.v1");
         assert_eq!(value["pack_id"], "gorca-own-weights-v1");
         assert_eq!(value["similarity_version"], "similarity.v3");
         assert_eq!(value["licence"], "GPL-3.0-or-later");
@@ -263,6 +267,36 @@ mod tests {
             "gorca-own-weights-v1"
         );
         assert_eq!(kind_name(PackKind::Own), "own");
+    }
+
+    #[test]
+    fn verify_v2_prints_the_actual_pack_format_in_text_and_json() {
+        let cmd = WeightsCmd::Verify {
+            path: Some(PACK_V2.into()),
+            json: false,
+        };
+        let (text, ok) = run_weights_cmd(&cmd, None);
+        assert!(ok, "{text}");
+        assert!(text.contains("format = gorca.weights.v2"));
+        assert!(!text.contains("format = gorca.weights.v1"));
+        assert!(text.contains("operator_version = learned.v2"));
+        assert!(text.contains("similarity_version = similarity.v4"));
+        assert!(text.contains("tensors = 27"));
+        assert!(!text.contains("values"));
+
+        let cmd = WeightsCmd::Verify {
+            path: Some(PACK_V2.into()),
+            json: true,
+        };
+        let (text, ok) = run_weights_cmd(&cmd, None);
+        assert!(ok, "{text}");
+        let value: Value = serde_json::from_str(&text).expect("json");
+        assert_eq!(value["format"], "gorca.weights.v2");
+        assert_eq!(value["operator_version"], "learned.v2");
+        assert_eq!(value["similarity_version"], "similarity.v4");
+        let tensors = value["tensors"].as_array().expect("tensors");
+        assert_eq!(tensors.len(), 27);
+        assert!(tensors.iter().all(|t| t.get("values").is_none()));
     }
 
     #[test]
