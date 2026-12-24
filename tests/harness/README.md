@@ -17,6 +17,9 @@ tests/harness/
   fakeapp_ctl.py        Python helpers: FakeApp (spawn + JSON control), A11yWatcher (event collector)
   run-smoke.sh          smoke tests inside a fresh session + real-bus isolation check
   smoke/test_*.py       unittest smoke tests (one process per file)
+  takeover/             ADR-0012 §2.7–2.8 takeover, Orca import and P-15 private-session harness
+                        (`takeover/run.sh`; fake systemctl/Orca, private gnome-session+dconf,
+                        nested private systemd --user, private-root dpkg-divert)
 ```
 
 Quick start:
