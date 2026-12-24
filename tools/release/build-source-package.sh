@@ -66,7 +66,7 @@ debver=${debupstream}-${revision}
 epoch=$(deb_resolve_epoch "$source_dir")
 case "$epoch" in ''|*[!0-9]*) deb_die "invalid SOURCE_DATE_EPOCH '$epoch'" ;; esac
 case "$revision" in ''|*[!0-9]*) deb_die "invalid revision '$revision'" ;; esac
-commit_short=$(git -C "$source_dir" rev-parse --short HEAD 2>/dev/null || echo unknown)
+commit_short=$(git -c safe.directory="$source_dir" -C "$source_dir" rev-parse --short HEAD 2>/dev/null || echo unknown)
 export SOURCE_DATE_EPOCH="$epoch" TZ=UTC LC_ALL=C PYTHONDONTWRITEBYTECODE=1
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/gorca-source.XXXXXX")

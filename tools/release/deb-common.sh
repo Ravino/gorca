@@ -31,11 +31,12 @@ deb_cargo_version() {
 
 deb_resolve_upstream_version() { # ROOT VERSION_OPT
     local root=$1 opt=${2:-} v tag
+    local git_cmd=(git -c safe.directory="$root")
     if [ -n "$opt" ]; then
         v=$opt
     elif [ -n "${GORCA_VERSION:-}" ]; then
         v=$GORCA_VERSION
-    elif [ -d "$root/.git" ] && tag=$(git -C "$root" describe --tags --exact-match 2>/dev/null); then
+    elif [ -d "$root/.git" ] && tag=$("${git_cmd[@]}" -C "$root" describe --tags --exact-match 2>/dev/null); then
         v=$tag
     else
         v=$(deb_cargo_version "$root")
@@ -51,26 +52,42 @@ deb_resolve_upstream_version() { # ROOT VERSION_OPT
 }
 
 deb_resolve_epoch() { # ROOT
-    local root=$1
+    local root=$1 tag epoch
+    local git_cmd=(git -c safe.directory="$root")
     if [ -n "${SOURCE_DATE_EPOCH:-}" ]; then
         printf '%s\n' "$SOURCE_DATE_EPOCH"
         return 0
     fi
     if [ -d "$root/.git" ]; then
-        local tag
-        tag=$(git -C "$root" describe --tags --exact-match 2>/dev/null || true)
+        # Container CI checkouts can be owned by another uid; safe.directory keeps git
+        # readable without weakening the source-tree checks.
+        tag=$("${git_cmd[@]}" -C "$root" describe --tags --exact-match 2>/dev/null || true)
         if [ -n "$tag" ]; then
-            git -C "$root" for-each-ref --format='%(creatordate:unix)' "refs/tags/$tag"
+            epoch=$("${git_cmd[@]}" -C "$root" for-each-ref \
+                --format='%(creatordate:unix)' "refs/tags/$tag" 2>/dev/null | head -n1 || true)
+            if [ -n "$epoch" ]; then
+                printf '%s\n' "$epoch"
+                return 0
+            fi
+        fi
+        epoch=$("${git_cmd[@]}" -C "$root" log -1 --format=%ct 2>/dev/null | head -n1 || true)
+        if [ -n "$epoch" ]; then
+            printf '%s\n' "$epoch"
             return 0
         fi
-        git -C "$root" log -1 --format=%ct
-        return 0
     fi
     if [ -f "$root/debian/changelog" ]; then
-        date -u -d "$(dpkg-parsechangelog -l "$root/debian/changelog" -SDate)" +%s
-        return 0
+        epoch=$(dpkg-parsechangelog -l "$root/debian/changelog" -SDate 2>/dev/null || true)
+        if [ -n "$epoch" ]; then
+            epoch=$(date -u -d "$epoch" +%s 2>/dev/null || true)
+            if [ -n "$epoch" ]; then
+                printf '%s\n' "$epoch"
+                return 0
+            fi
+        fi
     fi
-    date +%s
+    # Never hand an empty epoch to the build (a deterministic 1970-01-01 baseline).
+    printf '0\n'
 }
 
 deb_write_changelog() { # DIR DEBVERSION EPOCH MESSAGE
@@ -104,7 +121,7 @@ deb_export_tree() { # SRC DST [KEEP_VENDORED]
         listfile=$(mktemp "${TMPDIR:-/tmp}/gorca-export.XXXXXX")
         (
             cd "$src"
-            git ls-files -z --cached --others --exclude-standard -- . \
+            git -c safe.directory="$src" ls-files -z --cached --others --exclude-standard -- . \
                 | while IFS= read -r -d '' f; do
                     case "$f" in
                         *.pyc|*.pyo|*.sock|.envrc|gorca.err|CLAUDE.md) continue ;;

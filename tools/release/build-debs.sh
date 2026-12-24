@@ -85,7 +85,7 @@ if [ -z "$commit_short" ] && [ -n "${GITHUB_SHA:-}" ]; then
     commit_short=${GITHUB_SHA:0:7}
 fi
 if [ -z "$commit_short" ]; then
-    commit_short=$(git -C "$source_dir" rev-parse --short HEAD 2>/dev/null || echo unknown)
+    commit_short=$(git -c safe.directory="$source_dir" -C "$source_dir" rev-parse --short HEAD 2>/dev/null || echo unknown)
 fi
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/gorca-debs.XXXXXX")
