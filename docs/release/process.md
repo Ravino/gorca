@@ -139,42 +139,65 @@ stable (`v0.1.0`) release. It does not block a prerelease alpha explicitly label
   `contents: read`; only the release job adds `contents: write` to attach assets, using the
   automatic `GITHUB_TOKEN`. No repository secrets are configured or required by default;
   optional apt signing secrets are described below.
-- `check` job (`ubuntu-latest`): installs `build-essential clang lld musl-tools upx-ucl meson
-  ninja-build bison curl git dbus tar gzip coreutils ca-certificates`, Rust `1.99.1` (pinned to the MSRV toolchain used
-  for the accepted gates) with `rustfmt`, `clippy`, `rust-src`, and the `wasm32-wasip2` +
-  `x86_64-unknown-linux-musl` targets, then sources `tools/release/ci-env.sh`
-  and runs `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D
-  warnings`, the `xtask` rules (`deps`, `strings`, `legacy`), `cargo test --workspace --locked`
-  with a `plugins/pins.txt` drift check, and the tree hygiene audit (`--no-history --no-gates`;
-  the full-history audit is the local pre-push gate because public history is never rewritten).
+- Reusable composite setup (`.github/actions/setup/action.yml`): installs
+  `build-essential clang lld musl-tools upx-ucl meson ninja-build bison curl git dbus tar gzip
+  coreutils ca-certificates` plus the runtime `libbrlapi0.8`/`liblouis20`/`liblouis-data`
+  packages, Rust `1.99.1` (pinned to the MSRV toolchain used for the accepted gates) with
+  `rustfmt`, `clippy`, `rust-src`, and the `wasm32-wasip2` + `x86_64-unknown-linux-musl`
+  targets, Cargo registry/git caching, and an optional cached Debian 13 liblouis 3.33.0 test
+  prefix (SHA-256 checked). Every job still sources `tools/release/ci-env.sh`.
+- Parallel push/PR/main checks (`ubuntu-latest`), all preserved as required gates:
+  - `lint`: `cargo fmt --all --check`, the `xtask` rules (`deps`, `strings`, `legacy`), and the
+    tree hygiene audit (`--no-history --no-gates`; the full-history audit is the local
+    pre-push gate because public history is never rewritten).
+  - `clippy`: `cargo clippy --workspace --all-targets --locked -- -D warnings`.
+  - `build`: `cargo test --workspace --locked --no-run` once, saving the test target cache.
+  - `tests`: matrix of four package shards (`core`, `daemon`, `testkit`, `rest`) ×
+    `GORCA_CPU_DISABLE` normal/`all` (8 jobs) running `cargo test --locked` and the
+    `plugins/pins.txt` drift check. `GORCA_CI_SKIP_SLOW=1` makes only timing-sensitive CI
+    cases print a visible `SKIP:` line or scale functional waits; local runs stay strict.
+  - `cpu-matrix`: the independent five-profile `gorca-cpu` matrix (`native`, `all`, `avx2`,
+    `avx2,fma`, `avx2,fma,sse4.1`). Manual SDE/qemu jobs stay opt-in via `workflow_dispatch`.
+  Branches/PRs cancel superseded runs; `v*` tags never cancel. Docs-only pushes/PRs are ignored
+  via `paths-ignore`, but tag pushes always run the full pipeline. Every job has an explicit
+  timeout; timing and trade-offs are recorded in [`ci-optimization.md`](ci-optimization.md).
 - Tagged packaging jobs (only on `v*` tags, Debian 13 container where the host-glibc helper
   must link glibc 2.39): `debian-source` builds the vendored `.dsc`/orig/debian tarballs with
-  `tools/release/build-source-package.sh`; `debian-binary` unpacks the source package and runs
-  `tools/release/build-debs.sh --twice` plus `tools/release/verify-debs.sh` (two-build SHA-256
-  gate, `.buildinfo`, logs); `lint` runs lintian and uploads the log (`debian/piuparts.conf` is
+  `tools/release/build-source-package.sh` (workspace trusted via `safe.directory`; robust
+  `SOURCE_DATE_EPOCH` falls back tag date → commit date → changelog date → `0`); `debian-binary`
+  unpacks the source package and runs `tools/release/build-debs.sh --twice` plus
+  `tools/release/verify-debs.sh` (two-build SHA-256 gate, `.buildinfo`, logs); `lintian` runs
+  lintian `--fail-on error --show-overrides` and uploads the log (`debian/piuparts.conf` is
   prepared for the owner's clean-chroot piuparts run); `apt-repo` assembles `pool/`, unsigned
   `dists/trixie` metadata and `gorca-apt-<version>.tar.gz` with
   `tools/release/build-apt-repo.sh`. Details, package list and owner signing are in
   [`debian.md`](debian.md) and [`apt-repo.md`](apt-repo.md).
-- `release` job (only on `v*` tags): builds and packages with
+- `bundle` job (only on `v*` tags, in parallel with Debian packaging): builds and packages with
   `tools/release/build-bundle.sh` (portable static-musl + UPX binary by default; see
-  [`portable.md`](portable.md)), uploads `dist/*.tar.gz`, `dist/*.tar.gz.sha256` and
-  `dist/bundle.env` as a workflow artifact (90 days), and creates (or updates assets of) a
-  GitHub Release for the tag. Tags containing `-alpha`, `-beta` or `-rc` are created with
-  `--prerelease`. On the same tag the release attaches the `.deb`s, source package,
-  `.buildinfo`, `SHA256SUMS`, `THIRD-PARTY-LICENSES.html` and the unsigned apt staging tarball
-  as assets. An optional signing step runs only when the owner configures the
-  `GORCA_APT_GPG_KEY` (and optional passphrase/key-id) repository secrets; by default no key
-  material is present in CI and the owner signs locally before pushing the `apt-repo` branch.
+  [`portable.md`](portable.md)) and uploads `dist/*.tar.gz`, `dist/*.tar.gz.sha256` and
+  `dist/bundle.env` as the `gorca-bundle-<tag>` artifact (90 days).
+- `release` job (only on `v*` tags, after all checks, `bundle`, `debian-source`,
+  `debian-binary`, `lintian` and `apt-repo`): downloads the bundle and Debian artifacts,
+  uploads the combined `gorca-<tag>-linux-x86_64` artifact, and creates a GitHub Release for
+  the tag. Tags containing `-alpha`, `-beta` or `-rc` are created with `--prerelease`. The
+  release attaches the `.deb`s, source package, `.buildinfo`, `SHA256SUMS`,
+  `THIRD-PARTY-LICENSES.html` and the unsigned apt staging tarball as assets. If a release
+  already exists (for example a manually verified one), its assets are left untouched. An
+  optional signing step runs only when the owner configures the `GORCA_APT_GPG_KEY` (and
+  optional passphrase/key-id) repository secrets; by default no key material is present in CI
+  and the owner signs locally before pushing the `apt-repo` branch.
 - Pushing a workflow file or a tag may require the owner's GitHub token to carry the `workflow`
   scope; re-authenticate with `gh auth refresh -s workflow` if push is refused.
 
 ### GitLab CI (`.gitlab-ci.yml`)
 
-- Stages: `check` (`fmt`, `clippy`, `gates`, `test`, tag/manual `hygiene:audit`), `build`
+- Stages: `check` (`fmt`, `clippy`, `gates`, parallel test shards `test:core`,
+  `test:daemon`, `test:testkit`, `test:rest`, tag/manual `hygiene:audit`), `build`
   (`build-bundle.sh --build-only`), `package` (`build-bundle.sh --no-build`, tarball and
-  checksums), `release` (manual, tag pipelines only: checksum verification, audit, GitLab
-  Release with asset links). No credentials, registry tokens or remotes are stored.
+  checksums; manual tag-only `debian:packages`), `release` (manual, tag pipelines only:
+  checksum verification, audit, GitLab Release with asset links). Superseded branch pipelines
+  auto-cancel; tag jobs stay non-interruptible. No credentials, registry tokens or remotes are
+  stored.
 - Runner label `linux`, bash shell or Docker executor, x86_64 Debian 13-like: Rust 1.99+ with
   `rustfmt`, `clippy`, `wasm32-wasip2` and `x86_64-unknown-linux-musl`; `clang`, `lld`;
   `musl-tools`, `upx-ucl`, `meson`, `ninja-build`, `bison`, `curl`; `dbus-daemon`; `git`,
@@ -201,10 +224,11 @@ stable (`v0.1.0`) release. It does not block a prerelease alpha explicitly label
    <merged-main-commit>` if the merge created new commits), then push the tag:
    `git push origin refs/tags/v<version>`. If the owner fast-forwards `main` to the candidate
    commit, push `main` without force and push the tag unchanged.
-7. [ ] Watch the tag pipeline: `check` passes; the Debian packaging jobs (`debian-source`,
-   `debian-binary`, `lint`, `apt-repo`) pass; the `release` job builds `dist/`, uploads
-   artifacts and creates the GitHub Release (prerelease for alphas) with the portable tarball
-   and the Debian/source/apt-staging assets. On GitLab, start the manual `release` job.
+7. [ ] Watch the main/tag pipeline: `lint`, `clippy`, `build`, the `tests` matrix and
+   `cpu-matrix` pass; on tags the Debian packaging jobs (`debian-source`, `debian-binary`,
+   `lintian`, `apt-repo`) and `bundle` pass; the `release` job downloads the artifacts and
+   creates the GitHub Release (prerelease for alphas) with the portable tarball and the
+   Debian/source/apt-staging assets. On GitLab, start the manual `release` job.
 8. [ ] Download the published tarball, verify `sha256sum -c gorca-<version>-linux-x86_64.tar.gz.sha256`,
    extract, run `sha256sum -c SHA256SUMS` inside it, inspect `MANIFEST.txt`, and run
    `./install.sh --dry-run --no-keybinding --no-systemctl --no-sudo --prefix <scratch>` (with a

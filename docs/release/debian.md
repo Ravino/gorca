@@ -10,8 +10,9 @@ root, container or chroot.
 ## 1. Packages
 
 `debian/control` builds five binary packages from one source package (`gorca`,
-`0.9.0-1` for the `v0.9.0` release; the Debian version is generated from the release tag:
-`v0.9.0-rc.1` → `0.9.0~rc.1-1`, `v0.9.0` → `0.9.0-1`; the §5 tables record the earlier
+`0.9.1-1` for the current `v0.9.1` patch release (`0.9.0-1` remains attached to the immutable
+`v0.9.0` release); the Debian version is generated from the release tag:
+`v0.9.0-rc.1` → `0.9.0~rc.1-1`, `v0.9.1` → `0.9.1-1`; the §5 tables record the earlier
 `0.9.0~alpha.1-1` slice measurements):
 
 | Package | Architecture | Contents |
@@ -141,7 +142,7 @@ is a small Rust follow-up outside this packaging slice.
 
 Lintian overrides are in `debian/gorca.lintian-overrides` and
 `debian/gorca-braille-helper.lintian-overrides`. Debian's `dh_lintian` installs them into
-`/usr/share/lintian/overrides/<pkg>` inside the `.deb`s, and the CI `lint` job also checks out the
+`/usr/share/lintian/overrides/<pkg>` inside the `.deb`s, and the CI `lintian` job also checks out the
 source tree so source-level overrides are present. Contexts use the required literal brackets:
 
 - `statically-linked-binary [usr/bin/gorca]` — documented static-musl packaging form;
@@ -280,10 +281,14 @@ Overlap with the other 0.9d slices:
   pages are built from the English guide pages plus `README.ru.md` until the full localized guide
   lands. The man page stays generated from `gorca --help` by `debian/gen-manpage.py` into
   `debian/build/man/gorca.1` (installed as `/usr/share/man/man1/gorca.1.gz`).
+- **0.9.1 patch status (2026-12-24):** `v0.9.1` is the fix-forward patch over the immutable
+  `v0.9.0` release, with the same Debian packaging and assets, the fixed container
+  `safe.directory`/epoch handling and the CI split (see [`ci-optimization.md`](ci-optimization.md)
+  and [`0.9.1-rc-notes.md`](0.9.1-rc-notes.md)); no runtime or packaging layout changes.
 - **0.9.0 release status (2026-12-24):** this slice is accepted under ADR-0012 r2 and shipped
   in the `v0.9.0` release with the `.deb` set, source package, `.buildinfo` and unsigned apt
   staging attached as release assets. Lintian 2.122 passed locally with `--fail-on error`
-  (warnings only, §4); piuparts has not been run (the tag-gated CI `lint` job and
+  (warnings only, §4); piuparts has not been run (the tag-gated CI `lintian` job and
   `debian/piuparts.conf` are ready); the real owner OpenPGP key ceremony and signed `apt-repo`
   publication are pending. Per the owner decision of 2026-12-24, the 0.9d4 72 h
   soak/security/licence audit is backlog and not part of 0.9.0.

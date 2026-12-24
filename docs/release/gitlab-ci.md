@@ -1,9 +1,11 @@
 # GitLab CI and release bundles
 
-Status: prepared in the working tree for a future GitLab mirror. Nothing has been pushed,
-no remote or token has been configured, and no commit has been made. The first public push
-and the history cleanup remain manual (see [`pre-publish.md`](pre-publish.md)). Portable-binary
-details (static musl target, UPX and measured sizes) are in [`portable.md`](portable.md).
+Status: prepared for a future GitLab mirror. The canonical public repository is on GitHub
+(`Ravino/gorca`); no GitLab remote or token is configured and the pipeline has not run on a
+GitLab instance yet. The first public push and the history cleanup remain manual (see
+[`pre-publish.md`](pre-publish.md)). Portable-binary details (static musl target, UPX and
+measured sizes) are in [`portable.md`](portable.md); the 0.9.1 CI changes are shared with the
+GitHub workflow (see [`ci-optimization.md`](ci-optimization.md)).
 
 ## Pipeline overview
 
@@ -15,21 +17,29 @@ file; the release job is manual and only exists on tag pipelines.
 | check | `fmt` | `cargo fmt --all --check` | no cache needed |
 | check | `clippy` | `cargo clippy --workspace --all-targets --locked -- -D warnings` | cargo cache |
 | check | `gates` | `cargo run -p xtask -- deps`, `strings`, `legacy` | ADR-0001 dependency, env, entry, strings, legacy, hostfeature and secret rules |
-| check | `test` | `cargo test --workspace --locked`, then `git diff --exit-code -- plugins/pins.txt` | workspace tests only; private-session tests are `#[ignore]`d |
+| check | `test:core` | `cargo test --locked -p gorca-core`, then `git diff --exit-code -- plugins/pins.txt` | parallel shard; workspace tests only; private-session tests are `#[ignore]`d |
+| check | `test:daemon` | `cargo test --locked -p gorca-daemon`, then pins drift check | parallel shard |
+| check | `test:testkit` | `cargo test --locked -p gorca-testkit -p gorca-connector-atspi -p gorca-connector-accesskit -p gorca-connector-api -p gorca-braille -p gorca-braille-brlapi`, then pins drift check | parallel shard |
+| check | `test:rest` | `cargo test --locked --workspace --exclude ...` (the remaining workspace packages), then pins drift check | parallel shard; the four shards cover every workspace package exactly once |
 | check | `hygiene:audit` | `tools/release/pre-publish-audit.sh --quiet --no-gates` | automatic on tags, manual on branches |
-| build | `build` | `tools/release/build-bundle.sh --build-only build-out` | needs all four check jobs; uploads `build-out/` (portable static-musl `gorca`, `gorca.portable.env`, host-glibc `gorca-braille-helper`, extensions, plugins) |
+| build | `build` | `tools/release/build-bundle.sh --build-only build-out` | needs the check jobs including all four test shards; uploads `build-out/` (portable static-musl `gorca`, `gorca.portable.env`, host-glibc `gorca-braille-helper`, extensions, plugins) |
 | package | `package` | `tools/release/build-bundle.sh --no-build ... --out dist` | needs `build`; picks up the sibling `gorca-braille-helper` automatically; uploads `dist/` and a dotenv report (`bundle.env` + `PACKAGE_JOB_ID`) |
 | package | `debian:packages` | `build-source-package.sh`, unpacked source + `build-debs.sh --twice`, `verify-debs.sh`, unsigned `build-apt-repo.sh` + `verify-apt-repo.sh` | manual, only on tags; needs a Debian 13 runner with `dpkg-dev debhelper fakeroot python3`; uploads `dist/source/`, `dist/debian/`, `dist/apt/` and `dist/gorca-apt-<version>.tar.gz`; signing stays owner-local ([`debian.md`](debian.md), [`apt-repo.md`](apt-repo.md)) |
 | release | `release` | verifies the checksum, runs the audit, creates a GitLab Release with asset links | manual, only on tags |
 
-`default.before_script` sources `tools/release/ci-env.sh`. It selects the project-local
-`.toolchain/` when present, otherwise the runner's rustup/cargo, points Cargo at the CI cache
-and fails early with an actionable message when a required capability is missing (Rust < 1.99,
-missing rustfmt/clippy/rust-src/wasm32-wasip2 + x86_64-unknown-linux-musl, clang/lld,
-musl-tools, meson/ninja/bison + curl-or-wget, upx-ucl, `readelf`, an x86_64 host with the
+`default.before_script` marks `$CI_PROJECT_DIR` as a git safe directory and sources
+`tools/release/ci-env.sh`. It selects the project-local `.toolchain/` when present, otherwise
+the runner's rustup/cargo, points Cargo at the CI cache and fails early with an actionable
+message when a required capability is missing (Rust < 1.99, missing
+rustfmt/clippy/rust-src/wasm32-wasip2 + x86_64-unknown-linux-musl, clang/lld, musl-tools,
+meson/ninja/bison + curl-or-wget, upx-ucl, `readelf`, an x86_64 host with the
 `x86_64-unknown-linux-gnu` host toolchain for the braille helper, dbus-daemon, coreutils).
 In CI it also unsets `DBUS_SESSION_BUS_ADDRESS`, `AT_SPI_BUS_ADDRESS`, `WAYLAND_DISPLAY`,
 `DISPLAY`, `XDG_RUNTIME_DIR` and `GSETTINGS_BACKEND` so no job can reach a live session.
+`workflow:auto_cancel` cancels superseded interruptible branch/MR pipelines; tag pipelines
+keep `release` non-interruptible. `GORCA_CI_SKIP_SLOW=1` is set for shared runners, and
+`CARGO_PROFILE_DEV_DEBUG`/`CARGO_PROFILE_TEST_DEBUG` are `0` in CI to keep target caches
+smaller (local builds keep debuginfo).
 
 ## Runner requirements
 
@@ -91,7 +101,7 @@ live machine's session.
 ## Caching
 
 The cargo jobs use one GitLab cache keyed by `Cargo.lock` and `rust-toolchain.toml`
-(`prefix: cargo-v1`). Paths:
+(`prefix: cargo-v2`, bumped for the 0.9.1 cache format/debuginfo change). Paths:
 
 - `.ci-cache/cargo/registry/`, `.ci-cache/cargo/git/` — Cargo registry cache (`CARGO_HOME`),
 - `.ci-cache/target/` — compiled artifacts (`CARGO_TARGET_DIR`),
@@ -161,9 +171,9 @@ The bundle always includes the first-party plugin packages; they are not optiona
    `plugin.wasm`, and every digest matches `bundle/plugins/pins.txt`.
 
 `plugins/pins.txt` is compiled into the daemon (`include_str!` in
-`crates/gorca-daemon/src/plugins.rs`), so plugins are built before the daemon and the
-`test` job checks that running `tools/build-plugins.sh` inside tests does not drift the
-tracked pins.
+`crates/gorca-daemon/src/plugins.rs`), so plugins are built before the daemon and each test
+shard checks that running `tools/build-plugins.sh` inside tests does not drift the tracked
+pins.
 
 ### Bundle layout
 
@@ -263,8 +273,9 @@ automatically.
 2. Ensure the runner tag `linux` exists in the GitLab project and the runner has the
    capabilities above.
 3. Create an annotated release tag on the clean commit, for example `v0.1.0-alpha` (use a
-   protected tag if the project enables protected tags). The tag pipeline runs `check`,
-   `build` and `package` automatically; `hygiene:audit` runs on the tag.
+   protected tag if the project enables protected tags). The tag pipeline runs `fmt`,
+   `clippy`, `gates`, the four test shards, `build` and `package` automatically;
+   `hygiene:audit` runs on the tag; `debian:packages` and `release` stay manual.
 4. Review the `package` job artifacts (`dist/`), then start the manual `release` job. It
    re-verifies `dist/<bundle>.sha256`, runs the read-only pre-publish audit and creates a
    GitLab Release whose asset links point to the `package` job artifacts.
@@ -290,7 +301,8 @@ tarball manually if needed.
 - Runner provisioning/registration and the `linux` tag; no runner packages are installed by
   this repository.
 - GitLab project/remote creation and credentials; `.gitlab-ci.yml` contains no tokens,
-  remotes or registry credentials. Nothing has been pushed or committed.
+  remotes or registry credentials. The canonical repository is on GitHub; the GitLab mirror
+  has not been created or pushed.
 - History/branch/tag cleanup and the first public push (`tools/release/public-export.sh`,
   `docs/release/pre-publish.md`, `tools/release/pre-publish-audit.sh`).
 - The owner's final review of `LICENSE-EXCEPTION` (still marked draft) and of historical

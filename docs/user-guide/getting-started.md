@@ -1,4 +1,4 @@
-# Getting started with gorca (0.9.0 release candidate)
+# Getting started with gorca (0.9.1 patch release)
 
 gorca is an asynchronous screen reader for Linux GNOME. It reads the AT-SPI2 accessibility bus
 (or an AccessKit-tree connector when enabled), speaks through voicego or speech-dispatcher, and
@@ -8,10 +8,12 @@ notes. Installation details (Debian packages and apt repository, or the portable
 [Installing gorca](install.md); every bindable command and CLI subcommand is in
 [gorca command reference](commands.md).
 
-> **Status of the 0.9.0 release candidate.** `v0.9.0` is released (2026-12-24) with the Debian
-> packages and apt repository build (0.9d1), the reversible GNOME switch takeover and read-only
-> Orca import (0.9d2), the first-run onboarding runtime and this guide (0.9d3), the 0.9a–0.9c
-> model/map/weights previews and the 0.9d0 fixes. The interactive tutorial, `gorca tutorial`,
+> **Status of the 0.9.1 patch release.** `v0.9.1` is the current fix-forward patch over the
+> immutable `v0.9.0` release (2026-12-24); it fixes CI packaging/timing tests and CI/CD with no
+> runtime, schema, default or CLI changes. `v0.9.0` shipped the Debian packages and apt
+> repository build (0.9d1), the reversible GNOME switch takeover and read-only Orca import
+> (0.9d2), the first-run onboarding runtime and this guide (0.9d3), the 0.9a–0.9c model/map/
+> weights previews and the 0.9d0 fixes. The interactive tutorial, `gorca tutorial`,
 > `gorca onboarding start|reset|status`, `gorca help [topic]` and `gorca doctor` are part of the
 > 0.9d3 runtime and listed by `gorca --help`. The 0.9d4 72-hour soak and security/licence audit
 > were moved to the backlog by the owner decision of 2026-12-24 and are not part of 0.9.0; the
@@ -23,7 +25,7 @@ notes. Installation details (Debian packages and apt repository, or the portable
 ## Install and open gorca
 
 On Debian 13 (trixie) with GNOME 48, the supported path is the signed apt repository once the
-owner publishes it; the 0.9.0 release currently provides the five `.deb` packages and unsigned
+owner publishes it; the 0.9.1 release currently provides the five `.deb` packages and unsigned
 apt staging as release assets, and the repository signing key ceremony is pending:
 
 ```sh

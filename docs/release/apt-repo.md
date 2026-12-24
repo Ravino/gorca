@@ -32,6 +32,7 @@ detached ASCII-armored signature. Stale signatures are removed whenever `Release
 
 | Tag | Debian version | Component |
 |---|---|---|
+| `v0.9.1` | `0.9.1-1` | `main` (fix-forward patch; 0.9.0 assets unchanged) |
 | `v0.9.0` | `0.9.0-1` | `main` |
 | `v0.9.0-rc.1` | `0.9.0~rc.1-1` | `preview` (or promote manually) |
 | `v0.9.0-beta.2` | `0.9.0~beta.2-1` | `preview` |
@@ -218,7 +219,7 @@ Using a throwaway test key (generated only in `/var/tmp`, never committed) and t
 Not yet verified on this host: `apt-get install`/upgrade/purge inside a throwaway Debian 13
 chroot/container (piuparts), and the full owner key ceremony with the real offline key. In the
 0.9.0 release (ADR-0012 r2) those remain open owner/release items: the signing key ceremony and
-signed `apt-repo` branch publication are pending, piuparts has not been run locally (CI `lint`
+signed `apt-repo` branch publication are pending, piuparts has not been run locally (CI `lintian`
 job and `debian/piuparts.conf` prepared), and the owner decision of 2026-12-24 moved the 0.9d4
 soak/audit to backlog. Lintian 2.122 passed locally on the `.deb`s with `--fail-on error`
 (warnings only; `debian.md` §4). No signed repository is claimed live; the unsigned staging

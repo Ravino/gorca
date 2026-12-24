@@ -133,7 +133,7 @@ up the new kernel automatically; a kernel whose implementation is never selected
   0..=130 and alignments 0..=64; 512-4096 proptest cases per test, each across every runnable implementation. The fuzz target
   `cpu_f32_equiv` (ADR-0038 section 2.6) is not added in this slice; the proptest suites run in
   every CI job.
-- CD-T2/CD-T9: `GORCA_CPU_DISABLE=all` full workspace run in the `check` job; canonical bytes
+- CD-T2/CD-T9: `GORCA_CPU_DISABLE=all` workspace shards in the CI tests matrix; canonical bytes
   digest asserted in every job of `cpu-matrix`.
 - CD-T8 (exact-preserving screening): implemented in 0.8b2 in `gorca-vector` (public
   `knn_screen_exact`, `ExactF32` blocked-SoA screen) and `gorca-content` (`knn_fused` and

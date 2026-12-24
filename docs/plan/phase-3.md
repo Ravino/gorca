@@ -94,8 +94,11 @@ notes; reviewer re-check completed, M1/M3/M4/M5/M6 fixed, M2/M7 resolved in rele
 R2-1 fixed, R2-2 disclosed); Block 0.9.0 RC slices 0.9a–0.9c (GRU model/experience map/full
 Map/learned v2/grouped Related/gist/plugin hints), 0.9d0 fixes, 0.9d1 Debian packaging + apt
 staging, 0.9d2 takeover + Orca import, 0.9d3 onboarding/docs and 0.9d5 study protocol are
-released as `v0.9.0` (2026-12-24) with ADR-0012/0020 Accepted r2 and as-built notes; **RC
-evidence run `rc-gates-20261224T152230Z-reUT6s` is PARTIAL (13 PASS / 5 PARTIAL / 0 FAIL)**;
+released as `v0.9.0` (2026-12-24) with ADR-0012/0020 Accepted r2 and as-built notes; patch
+`v0.9.1` (2026-12-24) fixes the 0.9.0 CI source-package/timing-test failures and splits CI/CD
+without runtime/schema/default/CLI changes (`v0.9.0` assets immutable; see
+`docs/release/0.9.1-rc-notes.md`); **RC evidence run `rc-gates-20261224T152230Z-reUT6s` is
+PARTIAL (13 PASS / 5 PARTIAL / 0 FAIL)**;
 by the owner decision of 2026-12-24 **0.9d4 (72 h soak + security/licence audit incl. legal
 `LICENSE-EXCEPTION` review) is moved to the backlog and excluded from 0.9.0 acceptance** (see
 `docs/plan/checklists/0.9.0.md`);
@@ -656,7 +659,7 @@ tech-writer (guide, tutorial script), rust-engineer (first-run SM, Orca import),
 staging, 0.9d2 P-15 + takeover + read-only Orca import, 0.9d3 onboarding runtime/CLI and docs
 (getting-started/commands/install), 0.9d5 study protocol and 0.9a–0.9c previews are in the
 release; ADR-0012/0020 Accepted r2; RC evidence `rc-gates-20261224T152230Z-reUT6s` PARTIAL
-(13 PASS / 5 PARTIAL / 0 FAIL). Open after release: piuparts run (CI `lint` prepared), owner
+(13 PASS / 5 PARTIAL / 0 FAIL). Open after release: piuparts run (CI `lintian` prepared), owner
 OpenPGP key ceremony/signed apt publication, GNOME Shell 49 decision. Lintian 2.122 passed
 locally (`--fail-on error`, warnings only). 0.9d4 soak/audit is backlog (owner decision
 2026-12-24). The takeover
@@ -762,6 +765,7 @@ grant, is off until the user opts in (ADR-0024 TP-2), and needs no core change.
 
 **Status (2026-12-24):** `v0.9.0` is released (release candidate) with 0.9a–0.9c, 0.9d0, 0.9d1
 Debian packaging/apt staging, 0.9d2 takeover/Orca import, 0.9d3 docs and 0.9d5 study protocol;
+patch `v0.9.1` is the fix-forward CI/packaging patch over immutable 0.9.0 (no runtime changes);
 final RC evidence `rc-gates-20261224T152230Z-reUT6s` is PARTIAL (13 PASS / 5 PARTIAL / 0 FAIL).
 By the owner decision of 2026-12-24, 0.9d4 (72 h H5 soak + security/licence audit incl. legal
 `LICENSE-EXCEPTION` review) is moved to the backlog and excluded from 0.9.0 acceptance;

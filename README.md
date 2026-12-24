@@ -8,14 +8,16 @@ gorca (Gorca Orchestrates Real-time Concurrent Accessibility) is a screen reader
 meant to be a fast, stable replacement for Orca: it runs on an async event loop with explicit state
 machines and is designed to stay responsive when the desktop or an application misbehaves.
 
-**Status: 0.9.0 early alpha release.** Phase 2 closed on 2026-12-19, and the version ladder (0.1
-alpha to 1.0) is the working plan (see [Status](#status)). The latest public release, [`v0.9.0`],
-ships a portable static Linux x86_64 release bundle with the daemon, the host-glibc braille
-helper sidecar, extensions, first-party plugin packages (Telegram Web and the system scopes data
-package), cue sounds, the settings app, the Shell helper and the installer, plus the five
-Debian packages, source package and unsigned apt staging (signed apt repository pending the
-owner key ceremony), on
-[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.9.0). 0.9.0 adds the adaptive
+**Status: 0.9.1 early alpha patch release.** Phase 2 closed on 2026-12-19, and the version ladder
+(0.1 alpha to 1.0) is the working plan (see [Status](#status)). The latest public release,
+[`v0.9.1`], is a fix-forward patch over the immutable [`v0.9.0`] release: it fixes Debian source
+packaging and timing-sensitive CI tests, and splits/parallelizes CI/CD; it changes no runtime
+behaviour, schema, defaults or CLI. It ships the same portable static Linux x86_64 release
+bundle with the daemon, the host-glibc braille helper sidecar, extensions, first-party plugin
+packages (Telegram Web and the system scopes data package), cue sounds, the settings app, the
+Shell helper and the installer, plus the five Debian packages, source package and unsigned apt
+staging (signed apt repository pending the owner key ceremony), on
+[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.9.1). 0.9.0 added the adaptive
 preview surfaces (all off by default, schema 12, no default key bindings): GRU experience model
 (`gorca.exp.v2`), experience map and full `Mode::Map`, `gorca.weights.v2`/`similarity.v4`,
 Louvain/structural grouped Related, `browse.gist` and advisory plugin hints; reversible GNOME
@@ -31,6 +33,7 @@ interfaces is not a goal. Braille output over BrlAPI/liblouis is implemented (AD
 optional and needs the helper sidecar plus optional runtime libraries, and is validated on a
 virtual display so far.
 
+[`v0.9.1`]: https://github.com/Ravino/gorca/releases/tag/v0.9.1
 [`v0.9.0`]: https://github.com/Ravino/gorca/releases/tag/v0.9.0
 
 ## About the name
@@ -480,8 +483,8 @@ target/release/gorca --help
   unit, `contrib/systemd/gorca-fallback.service`, starts Orca without `--replace` only after a
   crash loop (start limit hit). The units are not enabled at login; `gorca-toggle` toggles
   `gorca.service` with Super+Alt+G.
-- **Install (0.9.0):** download `gorca-0.9.0-linux-x86_64.tar.gz` and its `.sha256` from
-  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.9.0), verify the checksum,
+- **Install (0.9.1):** download `gorca-0.9.1-linux-x86_64.tar.gz` and its `.sha256` from
+  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.9.1), verify the checksum,
   extract the tarball and run `./install.sh --system` (preview with `--dry-run`, check with
   `--verify`) from the extracted directory; or build from source with `make release` and run
   `tools/install-dev.sh --system`. The installer puts the binary at `/usr/local/bin/gorca`, the
