@@ -1,0 +1,82 @@
+name: Setup gorca build environment
+description: >-
+  Install the Ubuntu build packages, pinned Rust 1.99.1 toolchain and optional pinned
+  liblouis 3.33.0 test prefix used by the GitHub Actions jobs.
+inputs:
+  liblouis:
+    description: Install the pinned Debian 13 liblouis 3.33.0 prefix for braille golden tests
+    required: false
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - name: Install system packages
+      shell: bash
+      run: |
+        # Some hosted runner images ship third-party apt sources (for example
+        # packages.microsoft.com) whose metadata can be forbidden or unsigned and abort
+        # `apt-get update`. Keep the distro sources and disable Microsoft's entries.
+        shopt -s nullglob
+        for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+          if sudo grep -qiE 'packages\.microsoft\.com|microsoft-prod' "$source"; then
+            echo "Disabling third-party apt source: $source"
+            sudo mv "$source" "$source.disabled"
+          fi
+        done
+        if [ -f /etc/apt/sources.list ] &&
+           grep -qiE 'packages\.microsoft\.com|microsoft-prod' /etc/apt/sources.list; then
+          echo "Removing Microsoft apt entries from /etc/apt/sources.list"
+          sudo sed -i -E '/packages\.microsoft\.com|microsoft-prod/Id' /etc/apt/sources.list
+        fi
+        sudo apt-get -o Acquire::Retries=3 update -qq
+        sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+          build-essential binutils clang lld musl-tools upx-ucl \
+          meson ninja-build bison curl \
+          libbrlapi0.8 liblouis20 liblouis-data \
+          git dbus tar gzip coreutils ca-certificates
+
+    - name: Install Rust toolchain
+      shell: bash
+      run: |
+        rustup toolchain install 1.99.1 --profile minimal
+        rustup component add --toolchain 1.99.1 rustfmt clippy rust-src
+        rustup target add --toolchain 1.99.1 wasm32-wasip2 x86_64-unknown-linux-musl
+        rustup default 1.99.1
+
+    - name: Cache Cargo registry
+      uses: actions/cache@v4
+      with:
+        path: |
+          ${{ github.workspace }}/.ci-cache/cargo/registry
+          ${{ github.workspace }}/.ci-cache/cargo/git
+        key: ${{ runner.os }}-cargo-registry-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+        restore-keys: |
+          ${{ runner.os }}-cargo-registry-
+
+    - name: Cache pinned liblouis 3.33.0
+      if: inputs.liblouis == 'true'
+      id: liblouis-cache
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/liblouis-3.33.0
+        key: liblouis-3.33.0-linux-x86_64
+
+    - name: Fetch pinned liblouis 3.33.0
+      if: inputs.liblouis == 'true' && steps.liblouis-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        prefix="$RUNNER_TEMP/liblouis-3.33.0"
+        mkdir -p "$prefix/debs" "$prefix/root"
+        base=https://deb.debian.org/debian/pool/main/libl/liblouis
+        curl -fsSL -o "$prefix/debs/liblouis20.deb" \
+          "$base/liblouis20_3.33.0-1_amd64.deb"
+        curl -fsSL -o "$prefix/debs/liblouis-data.deb" \
+          "$base/liblouis-data_3.33.0-1_all.deb"
+        echo "8784e6782e82f2cf5ccfd1277c5c2d30352f382acde726aa4348d6896dff8c34  $prefix/debs/liblouis20.deb" | sha256sum -c -
+        echo "244f96c92ea9eddee53494dbd916dfddbe3f9e665bc79b58873bfdc94caf0b30  $prefix/debs/liblouis-data.deb" | sha256sum -c -
+        dpkg-deb -x "$prefix/debs/liblouis20.deb" "$prefix/root"
+        dpkg-deb -x "$prefix/debs/liblouis-data.deb" "$prefix/root"
+        test -e "$prefix/root/usr/lib/x86_64-linux-gnu/liblouis.so.20"
+        test -f "$prefix/root/usr/share/liblouis/tables/en-us-g1.ctb"
+        test -f "$prefix/root/usr/share/liblouis/tables/ru-litbrl.ctb"

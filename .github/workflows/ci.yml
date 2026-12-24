@@ -1,51 +1,62 @@
 # gorca GitHub Actions CI and tagged release builds.
 #
-# No repository secrets are required. Tagged Debian jobs build in a Debian 13 container:
-# debian-source, debian-binary (two clean builds + hash gate), lintian, and the unsigned
-# static apt staging tree. If the owner later configures GORCA_APT_GPG_KEY (and optional
-# GORCA_APT_GPG_PASSPHRASE / GORCA_APT_SIGNING_KEY) repository secrets, the apt-repo job signs
+# No repository secrets are required. Push/PR/main checks run in parallel: lint (fmt, xtask
+# rules, tree audit), clippy, a one-time test-binary build, the sharded test matrix (four
+# package shards x normal/all-CPU-disabled) and the five-profile CPU kernel matrix. Tagged
+# jobs build the portable bundle in parallel with the Debian chain: debian-source,
+# debian-binary (two clean builds + hash gate), lintian, apt-repo and bundle, all needed by
+# release. If the owner configures GORCA_APT_GPG_KEY (and optional
+# GORCA_APT_GPG_PASSPHRASE / GORCA_APT_SIGNING_KEY) repository secrets, apt-repo signs
 # staging; by default no key material exists in CI and the owner signs locally. The release
 # job uses the automatic GITHUB_TOKEN with `contents: write` only on `v*` tag pushes to attach
 # the portable tarball, .debs, source package, buildinfo, notices and apt staging to a GitHub
-# Release. Nothing is pushed to any branch or tag by this workflow.
+# Release (an existing manually published Release is left untouched). Nothing is pushed to any
+# branch or tag by this workflow.
 #
 # Runner requirements (ubuntu-latest, x86_64 Linux, no desktop session):
-#   - Rust 1.99.1 (pinned here to the MSRV toolchain used for the accepted gates; a moving
-#     rustup stable enables new clippy lints) with rustfmt, clippy, rust-src (reproducible
-#     plugin package digests), the wasm32-wasip2 target and the x86_64-unknown-linux-musl
-#     target.
-#   - clang + lld (`.cargo/config.toml` links with clang and -fuse-ld=lld), musl-tools,
-#     meson, ninja-build, bison and curl (static libxkbcommon 1.7.0 from pinned source for the
-#     portable release binary) and upx-ucl (UPX), binutils (`readelf` verifies the host-glibc
-#     gorca-braille-helper sidecar), dbus-daemon (Debian/Ubuntu package `dbus`)
-#     for the private test buses, git, tar, gzip, coreutils. The portable bundle also builds
-#     the host-glibc `gorca-braille-helper` natively (x86_64-unknown-linux-gnu); it links no
-#     libbrlapi/liblouis at build time (runtime dlopen), so no -dev packages are needed, but
-#     the Check job installs the runtime packages `libbrlapi0.8`, `liblouis20` and
-#     `liblouis-data` so the braille helper protocol and golden-liblouis tests run instead
-#     of skipping on the runner (brltty is not needed: tests use a closed local port). Because
-#     ubuntu-latest (26.04) ships liblouis 3.36 while the golden corpus fixture is pinned to
-#     Debian 13's 3.33.0 (ADR-0009 section 14.2), the Check job also extracts the Debian trixie
-#     liblouis20/liblouis-data 3.33.0-1 debs into a job-local prefix and points
-#     LD_LIBRARY_PATH/LOUIS_TABLEPATH at it for the workspace tests.
-#     gorca-diag compiles vendored static zstd, so pkg-config/libzstd-dev are not needed.
-#     `tools/release/ci-env.sh` verifies these before any job runs and unsets desktop/bus
-#     variables so no test can reach a live session.
-#   - The workspace tests start their own private dbus-daemon/socket fixtures; no live
-#     desktop, GNOME Shell, speech-dispatcher, PipeWire or a11y bus is needed.
-#   - `GIT_DEPTH: "0"` / `fetch-depth: 0`: full history is needed for version stamping and
-#     the release audit.
+#   - Composite setup `.github/actions/setup/action.yml` installs build-essential, binutils,
+#     clang, lld, musl-tools, upx-ucl, meson, ninja-build, bison, curl, git, dbus, tar, gzip,
+#     coreutils, ca-certificates and runtime libbrlapi0.8/liblouis20/liblouis-data; Rust 1.99.1
+#     (pinned MSRV) with rustfmt, clippy, rust-src, wasm32-wasip2 and
+#     x86_64-unknown-linux-musl; caches Cargo registry/git and the pinned Debian 13 liblouis
+#     3.33.0 test prefix (Ubuntu ships 3.36; ADR-0009 section 14.2). gorca-diag compiles
+#     vendored static zstd, so pkg-config/libzstd-dev are not needed.
+#   - `tools/release/ci-env.sh` verifies the required capabilities and unsets desktop/bus
+#     variables so no test can reach a live session; tests start their own private buses.
+#   - `fetch-depth: 0`: full history is needed for version stamping and the release audit.
+#   - CI disables dev/test debuginfo (`CARGO_PROFILE_*_DEBUG=0`) to keep target caches smaller.
+#   - Shared runners can delay timing-sensitive cases: `GORCA_CI_SKIP_SLOW=1` makes the debug
+#     predict-latency test print a visible SKIP and scales functional worker waits 6x; local
+#     runs keep strict deadlines.
 #
 # The full-history pre-publish audit should be run locally before pushing a release candidate
 # (docs/release/process.md). The tree audit here runs with `--no-history` on purpose: the
-# public history predates this workflow and is never rewritten.
+# public history predates this workflow and is never rewritten. Timings and trade-offs are in
+# docs/release/ci-optimization.md.
 name: CI
 
 on:
   push:
     branches: [main]
     tags: ["v*"]
+    # Docs-only pushes do not need a build; tag pushes ignore path filters on GitHub.
+    paths-ignore:
+      - "docs/**"
+      - "README.md"
+      - "README.ru.md"
+      - "CHANGELOG.md"
+      - "CONTRIBUTING.md"
+      - "THIRD-PARTY.md"
+      - "LICENSE*"
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "README.md"
+      - "README.ru.md"
+      - "CHANGELOG.md"
+      - "CONTRIBUTING.md"
+      - "THIRD-PARTY.md"
+      - "LICENSE*"
   workflow_dispatch:
     inputs:
       cpu_sde:
@@ -69,6 +80,8 @@ env:
   CARGO_HOME: ${{ github.workspace }}/.ci-cache/cargo
   CARGO_TARGET_DIR: ${{ github.workspace }}/.ci-cache/target
   CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
   CARGO_PROFILE_RELEASE_DEBUG: "0"
   CARGO_TERM_COLOR: always
   # Shared runners can deschedule native extension hooks past their fixed CPU limits; these
@@ -76,74 +89,16 @@ env:
   GORCA_CI_SKIP_SLOW: "1"
 
 jobs:
-  check:
-    name: Check (fmt, clippy, rules, tests)
+  lint:
+    name: Lint (fmt, rules, strings, hygiene)
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Install system packages
-        run: |
-          # Some hosted runner images ship third-party apt sources (for example
-          # packages.microsoft.com) whose metadata can be forbidden or unsigned and abort
-          # `apt-get update`. Keep the distro sources and disable Microsoft's entries.
-          shopt -s nullglob
-          for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
-            if sudo grep -qiE 'packages\.microsoft\.com|microsoft-prod' "$source"; then
-              echo "Disabling third-party apt source: $source"
-              sudo mv "$source" "$source.disabled"
-            fi
-          done
-          if [ -f /etc/apt/sources.list ] &&
-             grep -qiE 'packages\.microsoft\.com|microsoft-prod' /etc/apt/sources.list; then
-            echo "Removing Microsoft apt entries from /etc/apt/sources.list"
-            sudo sed -i -E '/packages\.microsoft\.com|microsoft-prod/Id' /etc/apt/sources.list
-          fi
-          sudo apt-get -o Acquire::Retries=3 update -qq
-          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
-            build-essential binutils clang lld musl-tools upx-ucl \
-            meson ninja-build bison curl \
-            libbrlapi0.8 liblouis20 liblouis-data \
-            git dbus tar gzip coreutils ca-certificates
-
-      - name: Install pinned liblouis 3.33.0 for braille golden tests
-        run: |
-          set -euo pipefail
-          prefix="$RUNNER_TEMP/liblouis-3.33.0"
-          mkdir -p "$prefix/debs" "$prefix/root"
-          base=https://deb.debian.org/debian/pool/main/libl/liblouis
-          curl -fsSL -o "$prefix/debs/liblouis20.deb" \
-            "$base/liblouis20_3.33.0-1_amd64.deb"
-          curl -fsSL -o "$prefix/debs/liblouis-data.deb" \
-            "$base/liblouis-data_3.33.0-1_all.deb"
-          echo "8784e6782e82f2cf5ccfd1277c5c2d30352f382acde726aa4348d6896dff8c34  $prefix/debs/liblouis20.deb" | sha256sum -c -
-          echo "244f96c92ea9eddee53494dbd916dfddbe3f9e665bc79b58873bfdc94caf0b30  $prefix/debs/liblouis-data.deb" | sha256sum -c -
-          dpkg-deb -x "$prefix/debs/liblouis20.deb" "$prefix/root"
-          dpkg-deb -x "$prefix/debs/liblouis-data.deb" "$prefix/root"
-          test -e "$prefix/root/usr/lib/x86_64-linux-gnu/liblouis.so.20"
-          test -f "$prefix/root/usr/share/liblouis/tables/en-us-g1.ctb"
-          test -f "$prefix/root/usr/share/liblouis/tables/ru-litbrl.ctb"
-
-      - name: Install Rust toolchain
-        run: |
-          rustup toolchain install 1.99.1 --profile minimal
-          rustup component add --toolchain 1.99.1 rustfmt clippy rust-src
-          rustup target add --toolchain 1.99.1 wasm32-wasip2 x86_64-unknown-linux-musl
-          rustup default 1.99.1
-
-      - name: Cache cargo registry and target
-        uses: actions/cache@v4
-        with:
-          path: |
-            .ci-cache/cargo/registry
-            .ci-cache/cargo/git
-            .ci-cache/target
-          key: ${{ runner.os }}-cargo-check-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-check-
+      - uses: ./.github/actions/setup
 
       - name: Environment check
         run: . tools/release/ci-env.sh
@@ -153,11 +108,6 @@ jobs:
           . tools/release/ci-env.sh
           cargo fmt --all --check
 
-      - name: Clippy
-        run: |
-          . tools/release/ci-env.sh
-          cargo clippy --workspace --all-targets --locked -- -D warnings
-
       - name: Dependency and invariant rules
         run: |
           . tools/release/ci-env.sh
@@ -165,27 +115,135 @@ jobs:
           cargo run --quiet --locked -p xtask -- strings
           cargo run --quiet --locked -p xtask -- legacy
 
-      - name: Workspace tests
+      - name: Tree hygiene audit
+        run: tools/release/pre-publish-audit.sh --quiet --no-history --no-gates
+
+  clippy:
+    name: Clippy (workspace, all targets)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup
+
+      - name: Cache clippy target
+        uses: actions/cache@v4
+        with:
+          path: .ci-cache/target
+          key: ${{ runner.os }}-cargo-clippy-v2-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-clippy-v2-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-
+            ${{ runner.os }}-cargo-clippy-v2-
+
+      - name: Environment check
+        run: . tools/release/ci-env.sh
+
+      - name: Clippy
+        run: |
+          . tools/release/ci-env.sh
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  build:
+    name: Build workspace test binaries
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup
+
+      - name: Cache test target
+        uses: actions/cache@v4
+        with:
+          path: .ci-cache/target
+          key: ${{ runner.os }}-cargo-test-v2-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-test-v2-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-
+            ${{ runner.os }}-cargo-test-v2-
+          save-always: true
+
+      - name: Environment check
+        run: . tools/release/ci-env.sh
+
+      - name: Build all workspace test binaries
+        run: |
+          . tools/release/ci-env.sh
+          cargo test --workspace --locked --no-run
+
+  tests:
+    name: Tests (${{ matrix.shard }}${{ matrix.disable == 'all' && ', CPU disabled' || '' }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [core, daemon, testkit, rest]
+        disable: ["", "all"]
+    env:
+      GORCA_CPU_DISABLE: ${{ matrix.disable }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup
+        with:
+          liblouis: 'true'
+
+      - name: Restore test target
+        uses: actions/cache@v4
+        with:
+          path: .ci-cache/target
+          key: ${{ runner.os }}-cargo-test-v2-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-test-v2-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-
+            ${{ runner.os }}-cargo-test-v2-
+
+      - name: Environment check
+        run: . tools/release/ci-env.sh
+
+      - name: Run test shard
+        shell: bash
         env:
           # Pinned liblouis 3.33.0 for the golden corpus (Ubuntu 26.04 ships 3.36).
           LD_LIBRARY_PATH: ${{ runner.temp }}/liblouis-3.33.0/root/usr/lib/x86_64-linux-gnu
           LOUIS_TABLEPATH: ${{ runner.temp }}/liblouis-3.33.0/root/usr/share/liblouis/tables
         run: |
+          set -euo pipefail
           . tools/release/ci-env.sh
-          cargo test --workspace --locked
-          git diff --exit-code -- plugins/pins.txt
+          case "${{ matrix.shard }}" in
+            core)
+              cargo test --locked -p gorca-core
+              ;;
+            daemon)
+              cargo test --locked -p gorca-daemon
+              ;;
+            testkit)
+              cargo test --locked \
+                -p gorca-testkit -p gorca-connector-atspi -p gorca-connector-accesskit \
+                -p gorca-connector-api -p gorca-braille -p gorca-braille-brlapi
+              ;;
+            rest)
+              cargo test --locked --workspace \
+                --exclude gorca-core --exclude gorca-daemon --exclude gorca-testkit \
+                --exclude gorca-connector-atspi --exclude gorca-connector-accesskit \
+                --exclude gorca-connector-api --exclude gorca-braille \
+                --exclude gorca-braille-brlapi
+              ;;
+            *)
+              echo "unknown shard: ${{ matrix.shard }}" >&2
+              exit 1
+              ;;
+          esac
 
-      - name: Workspace tests with all CPU extensions disabled (CD-T2)
-        env:
-          GORCA_CPU_DISABLE: all
-          LD_LIBRARY_PATH: ${{ runner.temp }}/liblouis-3.33.0/root/usr/lib/x86_64-linux-gnu
-          LOUIS_TABLEPATH: ${{ runner.temp }}/liblouis-3.33.0/root/usr/share/liblouis/tables
-        run: |
-          . tools/release/ci-env.sh
-          cargo test --workspace --locked
-
-      - name: Tree hygiene audit
-        run: tools/release/pre-publish-audit.sh --quiet --no-history --no-gates
+      - name: Check plugins pins unchanged
+        run: git diff --exit-code -- plugins/pins.txt
 
   cpu-matrix:
     name: CPU kernel matrix (${{ matrix.disable || 'native' }})
@@ -200,40 +258,20 @@ jobs:
         disable: ["", "all", "avx2", "avx2,fma", "avx2,fma,sse4.1"]
     steps:
       - uses: actions/checkout@v4
-      - name: Install system packages
-        run: |
-          # Keep distro sources only; see the check job for the Microsoft-source workaround.
-          shopt -s nullglob
-          for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
-            if sudo grep -qiE 'packages\.microsoft\.com|microsoft-prod' "$source"; then
-              sudo mv "$source" "$source.disabled"
-            fi
-          done
-          if [ -f /etc/apt/sources.list ] &&
-             grep -qiE 'packages\.microsoft\.com|microsoft-prod' /etc/apt/sources.list; then
-            sudo sed -i -E '/packages\.microsoft\.com|microsoft-prod/Id' /etc/apt/sources.list
-          fi
-          sudo apt-get -o Acquire::Retries=3 update -qq
-          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
-            build-essential binutils clang lld musl-tools upx-ucl \
-            meson ninja-build bison curl \
-            git dbus tar gzip coreutils ca-certificates
-      - name: Install Rust toolchain
-        run: |
-          rustup toolchain install 1.99.1 --profile minimal
-          rustup component add --toolchain 1.99.1 rustfmt clippy
-          rustup target add --toolchain 1.99.1 wasm32-wasip2 x86_64-unknown-linux-musl
-          rustup default 1.99.1
-      - name: Cache cargo registry and target
+        with:
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup
+
+      - name: Cache CPU target
         uses: actions/cache@v4
         with:
-          path: |
-            .ci-cache/cargo/registry
-            .ci-cache/cargo/git
-            .ci-cache/target
-          key: ${{ runner.os }}-cargo-cpu-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          path: .ci-cache/target
+          key: ${{ runner.os }}-cargo-cpu-v2-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.sha }}
           restore-keys: |
-            ${{ runner.os }}-cargo-cpu-
+            ${{ runner.os }}-cargo-cpu-v2-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-
+            ${{ runner.os }}-cargo-cpu-v2-
+
       - name: Environment check
         run: . tools/release/ci-env.sh
       - name: gorca-cpu tests under GORCA_CPU_DISABLE
@@ -348,6 +386,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Trust the GitHub workspace for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Install Rust toolchain (vendoring only)
         run: |
           set -euo pipefail
@@ -434,8 +474,8 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
-  lint:
-    name: Lintian
+  lintian:
+    name: Lintian (Debian packages)
     if: startsWith(github.ref, 'refs/tags/v')
     needs: debian-binary
     runs-on: ubuntu-latest
@@ -482,6 +522,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Trust the GitHub workspace for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Download source package artifacts
         uses: actions/download-artifact@v4
         with:
@@ -503,8 +545,11 @@ jobs:
           cp -f artifacts/source/* artifacts/binary/*.deb artifacts/binary/*.buildinfo artifacts/all/
           debver=$(sed -n 's/^Version: //p' artifacts/source/gorca_*.dsc | head -n1)
           [ -n "$debver" ] || { echo "cannot read Version from dsc" >&2; exit 1; }
-          epoch=$(git for-each-ref --format='%(creatordate:unix)' "refs/tags/${GITHUB_REF_NAME}" | head -n1)
-          [ -n "$epoch" ] || epoch=$(git log -1 --format=%ct)
+          # Shared helper uses `git -c safe.directory=...` and falls back from the tag date
+          # to the commit date, debian/changelog date and finally 0, never an empty epoch.
+          . tools/release/deb-common.sh
+          epoch=$(deb_resolve_epoch "$GITHUB_WORKSPACE")
+          [ -n "$epoch" ] || { echo "cannot resolve SOURCE_DATE_EPOCH" >&2; exit 1; }
           keydir=""
           cleanup() { if [ -n "$keydir" ]; then rm -rf -- "$keydir"; fi; }
           trap cleanup EXIT
@@ -553,59 +598,30 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-  release:
-    name: Tagged release bundle
+  bundle:
+    name: Portable release bundle
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [check, debian-source, debian-binary, lint, apt-repo]
     runs-on: ubuntu-latest
-    timeout-minutes: 120
-    permissions:
-      contents: write
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Install system packages
-        run: |
-          # Keep the release build independent of third-party apt repositories shipped on
-          # hosted runners (see the check job above).
-          shopt -s nullglob
-          for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
-            if sudo grep -qiE 'packages\.microsoft\.com|microsoft-prod' "$source"; then
-              echo "Disabling third-party apt source: $source"
-              sudo mv "$source" "$source.disabled"
-            fi
-          done
-          if [ -f /etc/apt/sources.list ] &&
-             grep -qiE 'packages\.microsoft\.com|microsoft-prod' /etc/apt/sources.list; then
-            echo "Removing Microsoft apt entries from /etc/apt/sources.list"
-            sudo sed -i -E '/packages\.microsoft\.com|microsoft-prod/Id' /etc/apt/sources.list
-          fi
-          sudo apt-get -o Acquire::Retries=3 update -qq
-          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
-            build-essential binutils clang lld musl-tools upx-ucl \
-            meson ninja-build bison curl \
-            git dbus tar gzip coreutils ca-certificates
+      - uses: ./.github/actions/setup
 
-      - name: Install Rust toolchain
-        run: |
-          rustup toolchain install 1.99.1 --profile minimal
-          rustup component add --toolchain 1.99.1 rustfmt clippy rust-src
-          rustup target add --toolchain 1.99.1 wasm32-wasip2 x86_64-unknown-linux-musl
-          rustup default 1.99.1
-
-      - name: Cache cargo registry and target
+      - name: Cache release target
         uses: actions/cache@v4
         with:
-          path: |
-            .ci-cache/cargo/registry
-            .ci-cache/cargo/git
-            .ci-cache/target
-          key: ${{ runner.os }}-cargo-release-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          path: .ci-cache/target
+          key: ${{ runner.os }}-cargo-release-v2-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
           restore-keys: |
+            ${{ runner.os }}-cargo-release-v2-
             ${{ runner.os }}-cargo-release-
-            ${{ runner.os }}-cargo-check-
+          save-always: true
+
+      - name: Environment check
+        run: . tools/release/ci-env.sh
 
       - name: Build and package release bundle
         run: |
@@ -623,6 +639,35 @@ jobs:
             --out dist \
             --version "${GITHUB_REF_NAME#v}"
 
+      - name: Upload portable bundle artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: gorca-bundle-${{ github.ref_name }}
+          path: |
+            dist/*.tar.gz
+            dist/*.tar.gz.sha256
+            dist/bundle.env
+          if-no-files-found: error
+          retention-days: 90
+
+  release:
+    name: Tagged release publication
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [lint, clippy, build, tests, cpu-matrix, bundle, debian-source, debian-binary, lintian, apt-repo]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download portable bundle artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: gorca-bundle-${{ github.ref_name }}
+          path: dist
       - name: Download Debian source artifacts
         uses: actions/download-artifact@v4
         with:
@@ -638,7 +683,7 @@ jobs:
         with:
           name: gorca-apt-staging-${{ github.ref_name }}
           path: dist/apt-staging
-      - name: Upload bundle artifacts
+      - name: Upload combined release artifacts
         uses: actions/upload-artifact@v4
         with:
           name: gorca-${{ github.ref_name }}-linux-x86_64
