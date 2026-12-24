@@ -25,6 +25,8 @@ use crate::views::{View, ViewSet};
 pub const SIMILARITY_VERSION: &str = "similarity.v2";
 /// Version of the learned-weight calibrated similarity table (ADR-0039 §6.1).
 pub const SIMILARITY_V3_VERSION: &str = "similarity.v3";
+/// Version of the learned v2 (attention/enrichment) calibrated similarity table.
+pub const SIMILARITY_V4_VERSION: &str = "similarity.v4";
 /// Bounded degree cap accepted by the graph builder and kNN.
 pub const MAX_KMAX: u16 = 1024;
 /// Bounded node cap for the offline/fixture full all-pairs graph (the snapshot limit).
@@ -207,6 +209,48 @@ pub const SIMILARITY_V3: SimilarityTable = SimilarityTable {
     entries: &SIMILARITY_V3_ENTRIES,
 };
 
+/// Frozen `similarity.v4` calibration for the learned v2 attention/enrichment pack. v4 keeps
+/// the mask-ceiling fused predicate and adds the learned v2 calibration rows; entries are
+/// calibrated on the fit+val corpus pool and never on held-out topics.
+pub const SIMILARITY_V4_ENTRIES: [CalibratedSpace; 5] = [
+    CalibratedSpace {
+        space: SpaceId::View(View::Text),
+        tau_q16: 42_598,
+        kmax: 16,
+        mode: SymMode::Directed,
+    },
+    CalibratedSpace {
+        space: SpaceId::View(View::Struct),
+        tau_q16: 58_982,
+        kmax: 16,
+        mode: SymMode::Directed,
+    },
+    CalibratedSpace {
+        space: SpaceId::View(View::Layout),
+        tau_q16: 58_982,
+        kmax: 16,
+        mode: SymMode::Directed,
+    },
+    CalibratedSpace {
+        space: SpaceId::View(View::Code),
+        tau_q16: 62_258,
+        kmax: 16,
+        mode: SymMode::Directed,
+    },
+    CalibratedSpace {
+        space: SpaceId::Fusion,
+        tau_q16: 45_875,
+        kmax: 16,
+        mode: SymMode::Directed,
+    },
+];
+
+/// The frozen `similarity.v4` table for learned v2 packs.
+pub const SIMILARITY_V4: SimilarityTable = SimilarityTable {
+    version: SIMILARITY_V4_VERSION,
+    entries: &SIMILARITY_V4_ENTRIES,
+};
+
 const fn str_eq(a: &str, b: &str) -> bool {
     let ab = a.as_bytes();
     let bb = b.as_bytes();
@@ -230,7 +274,8 @@ impl SimilarityTable {
     pub const fn params(&self, space: SpaceId) -> Option<SimilarityParams> {
         if self.version.is_empty()
             || (!str_eq(self.version, SIMILARITY_VERSION)
-                && !str_eq(self.version, SIMILARITY_V3_VERSION))
+                && !str_eq(self.version, SIMILARITY_V3_VERSION)
+                && !str_eq(self.version, SIMILARITY_V4_VERSION))
         {
             return None;
         }

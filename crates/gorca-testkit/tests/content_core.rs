@@ -455,7 +455,9 @@ async fn cb8_content_private_session_ui_en_ru_flag_off() {
     );
 
     // Related v2 chooser for the Uncovered textless figure: layout/struct similarity reaches the
-    // described figure cross-mask, discloses inferred Text, and lists the related item.
+    // described figure cross-mask, discloses inferred Text, and lists real related items inside
+    // the grouped categories (grouped Related may choose a different first row than the old
+    // ungrouped flat list).
     let before_related = rig.speech.texts().len();
     let related_cmd = keys.command("browse.related");
     let first_related = send_and_measure(&rig, related_cmd, Duration::from_secs(3))
@@ -486,11 +488,24 @@ async fn cb8_content_private_session_ui_en_ru_flag_off() {
     };
     let all_related = rig.speech.texts().join(" | ");
     let related_disclosed = all_related.contains("ranking inferred missing content views");
-    let related_item = related_summary.contains("related here")
-        && related_summary.contains("items")
-        && (related_summary.contains("Formula garden")
-            || related_summary.contains("Garden diagram")
-            || related_summary.contains("Code sample"));
+    // Grouped Related opens inside a named group with its item count (e.g. "related group 1,
+    // 4 items") and a real row label from the fixture; the first grouped row can be a garden
+    // paragraph instead of the old flat-list first item. Keep both requirements: correct
+    // grouped category handling and an actual, non-secret related item presented.
+    let related_grouped = related_summary.contains("related here")
+        && related_summary.contains("related group")
+        && related_summary.contains("items");
+    let related_known_item = [
+        "Formula base",
+        "Formula garden",
+        "Code sample",
+        "Garden diagram",
+        "Garden watering schedule for summer plants and soil moisture",
+        "Garden watering guide for summer flowers and vegetables",
+    ]
+    .iter()
+    .any(|label| related_summary.contains(label));
+    let related_item = related_grouped && related_known_item;
     let cancel = keys.reserved(ReservedKey::Cancel);
     send_intent(&rig, cancel).await;
     tokio::time::sleep(Duration::from_millis(20)).await;
@@ -598,6 +613,8 @@ async fn cb8_content_private_session_ui_en_ru_flag_off() {
         "related_first_speech": first_related,
         "related_summary_speech": related_summary,
         "related_disclosed_inferred": related_disclosed,
+        "related_grouped": related_grouped,
+        "related_known_item": related_known_item,
         "related_item_present": related_item,
         "semantic_alt_speech": semantic_said,
         "settings_unchanged": settings_unchanged,

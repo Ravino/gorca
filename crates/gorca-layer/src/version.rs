@@ -176,11 +176,20 @@ pub const GRAPH_V1: ContractVersion = ContractVersion::new(ContractId::Graph, "g
 /// `gorca.content.v1` (ADR-0037, unchanged).
 pub const CONTENT_V1: ContractVersion =
     ContractVersion::new(ContractId::Content, "gorca.content.v1");
+/// `gist.v1` deterministic extractive gist helper (ADR-0039 §6, 0.9c).
+pub const GIST_V1: ContractVersion = ContractVersion::new(ContractId::Content, "gist.v1");
+/// `hierarchy.v1` deterministic Louvain/structural community helper (ADR-0039 §6, 0.9c).
+pub const HIERARCHY_V1: ContractVersion = ContractVersion::new(ContractId::Content, "hierarchy.v1");
 /// `similarity.v3` calibrated learned-content table (ADR-0039 §6.1).
 pub const SIMILARITY_V3: ContractVersion =
     ContractVersion::new(ContractId::Content, "similarity.v3");
+/// `similarity.v4` calibrated learned-v2 (attention/enrichment) table (0.9c).
+pub const SIMILARITY_V4: ContractVersion =
+    ContractVersion::new(ContractId::Content, "similarity.v4");
 /// `learned.v1` learned projection/fusion/enrichment operators (ADR-0039 §6.1).
 pub const LEARNED_V1: ContractVersion = ContractVersion::new(ContractId::Content, "learned.v1");
+/// `learned.v2` learned attention/enrichment operators (0.9c).
+pub const LEARNED_V2: ContractVersion = ContractVersion::new(ContractId::Content, "learned.v2");
 /// `gorca.field.v1` (ADR-0036, unchanged).
 pub const FIELD_V1: ContractVersion = ContractVersion::new(ContractId::Field, "gorca.field.v1");
 /// `gorca.exp.v1` (heuristics; ADR-0039 §4.2).
@@ -192,6 +201,9 @@ pub const MAP_V1: ContractVersion = ContractVersion::new(ContractId::Map, "gorca
 /// `gorca.weights.v1` (weight pack; ADR-0039 §6.2).
 pub const WEIGHTS_V1: ContractVersion =
     ContractVersion::new(ContractId::Weights, "gorca.weights.v1");
+/// `gorca.weights.v2` (attention/enrichment pack; 0.9c).
+pub const WEIGHTS_V2: ContractVersion =
+    ContractVersion::new(ContractId::Weights, "gorca.weights.v2");
 /// `gorca.pres.v1` (presentation/chooser; ADR-0039 §3.1).
 pub const PRES_V1: ContractVersion = ContractVersion::new(ContractId::Pres, "gorca.pres.v1");
 /// `gorca.output.v1` (output intent; ADR-0039 §3.1).
@@ -204,14 +216,19 @@ pub const CONTRACT_TABLE: &[ContractVersion] = &[
     FACT_V1,
     INTENT_V1,
     GRAPH_V1,
+    GIST_V1,
     CONTENT_V1,
+    HIERARCHY_V1,
     LEARNED_V1,
+    LEARNED_V2,
     SIMILARITY_V3,
+    SIMILARITY_V4,
     FIELD_V1,
     EXP_V1,
     EXP_V2,
     MAP_V1,
     WEIGHTS_V1,
+    WEIGHTS_V2,
     PRES_V1,
     OUTPUT_V1,
     LAYER_V1,
@@ -221,17 +238,25 @@ pub const CONTRACT_TABLE: &[ContractVersion] = &[
 pub const FUSION_TABLE_VERSION: &str = "fusion.v1";
 pub const SIMILARITY_TABLE_VERSION: &str = "similarity.v2";
 pub const SIMILARITY_V3_TABLE_VERSION: &str = "similarity.v3";
+pub const SIMILARITY_V4_TABLE_VERSION: &str = "similarity.v4";
 pub const LEARNED_TABLE_VERSION: &str = "learned.v1";
+pub const LEARNED_V2_TABLE_VERSION: &str = "learned.v2";
 pub const ENRICH_TABLE_VERSION: &str = "enrich.v1";
 pub const RELATED_TABLE_VERSION: &str = "related.v2";
+pub const GIST_TABLE_VERSION: &str = "gist.v1";
+pub const HIERARCHY_TABLE_VERSION: &str = "hierarchy.v1";
 /// All frozen table versions currently in force.
-pub const FROZEN_TABLE_VERSIONS: [&str; 6] = [
+pub const FROZEN_TABLE_VERSIONS: [&str; 10] = [
     FUSION_TABLE_VERSION,
     SIMILARITY_TABLE_VERSION,
     SIMILARITY_V3_TABLE_VERSION,
+    SIMILARITY_V4_TABLE_VERSION,
     LEARNED_TABLE_VERSION,
+    LEARNED_V2_TABLE_VERSION,
     ENRICH_TABLE_VERSION,
     RELATED_TABLE_VERSION,
+    GIST_TABLE_VERSION,
+    HIERARCHY_TABLE_VERSION,
 ];
 
 /// Contract version of the layer contract crate itself.
@@ -290,7 +315,15 @@ mod tests {
         assert_eq!(GRAPH_V1.version, "gorca.gv.v1");
         assert_eq!(CONTENT_V1.version, "gorca.content.v1");
         assert_eq!(LEARNED_V1.version, "learned.v1");
+        assert_eq!(LEARNED_V2.version, "learned.v2");
         assert_eq!(SIMILARITY_V3.version, "similarity.v3");
+        assert_eq!(SIMILARITY_V4.version, "similarity.v4");
+        assert_eq!(GIST_V1.version, "gist.v1");
+        assert_eq!(HIERARCHY_V1.version, "hierarchy.v1");
+        assert_eq!(WEIGHTS_V2.version, "gorca.weights.v2");
+        for row in [GIST_V1, HIERARCHY_V1, LEARNED_V2, SIMILARITY_V4, WEIGHTS_V2] {
+            assert!(row.is_known(), "{row} must be registered");
+        }
         assert!(LEARNED_V1.is_known());
         assert!(SIMILARITY_V3.is_known());
         assert_eq!(FIELD_V1.version, "gorca.field.v1");
@@ -307,11 +340,28 @@ mod tests {
                 "fusion.v1",
                 "similarity.v2",
                 "similarity.v3",
+                "similarity.v4",
                 "learned.v1",
+                "learned.v2",
                 "enrich.v1",
-                "related.v2"
+                "related.v2",
+                "gist.v1",
+                "hierarchy.v1"
             ]
         );
+        // Names of the 0.9 contract rows match the emitted content/weights constants.
+        for name in [
+            "similarity.v4",
+            "learned.v2",
+            "gorca.weights.v2",
+            "gist.v1",
+            "hierarchy.v1",
+        ] {
+            assert!(
+                CONTRACT_TABLE.iter().any(|row| row.version == name),
+                "missing 0.9 contract row {name}"
+            );
+        }
     }
 
     #[test]
@@ -354,6 +404,26 @@ mod tests {
                 .map(|r| r.version.as_ref())
                 .collect::<Vec<_>>(),
             vec!["gorca.exp.v1", "gorca.exp.v2"]
+        );
+        assert_eq!(
+            known_versions(ContractId::Weights)
+                .map(|r| r.version.as_ref())
+                .collect::<Vec<_>>(),
+            vec!["gorca.weights.v1", "gorca.weights.v2"]
+        );
+        assert_eq!(
+            known_versions(ContractId::Content)
+                .map(|r| r.version.as_ref())
+                .collect::<Vec<_>>(),
+            vec![
+                "gist.v1",
+                "gorca.content.v1",
+                "hierarchy.v1",
+                "learned.v1",
+                "learned.v2",
+                "similarity.v3",
+                "similarity.v4"
+            ]
         );
     }
 }

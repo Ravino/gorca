@@ -140,10 +140,10 @@ fn pack_rejects_magic_version_kind_flags_and_header_length() {
     b[0] = b'X';
     assert_eq!(WeightPack::parse(&b), Err(WeightsError::InvalidMagic));
     let mut b = sample_pack();
-    b[4..6].copy_from_slice(&2u16.to_le_bytes());
+    b[4..6].copy_from_slice(&3u16.to_le_bytes());
     assert_eq!(
         WeightPack::parse(&b),
-        Err(WeightsError::UnsupportedVersion(2))
+        Err(WeightsError::UnsupportedVersion(3))
     );
     let mut b = sample_pack();
     b[6] = 9;

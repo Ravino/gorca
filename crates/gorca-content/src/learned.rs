@@ -24,13 +24,18 @@ use crate::rank::{RRF_K, RelatedRanking};
 use crate::semantic::{SemanticAlt, SemanticAltKind};
 use crate::views::{COMMON_DIM, VIEW_COUNT, View, ViewSet};
 use crate::weights::{
-    PackHeader, PackKind, SimilarityRow, WEIGHTS_OPERATOR_VERSION, WeightPack, WeightsError,
+    PackHeader, PackKind, SimilarityRow, WEIGHTS_OPERATOR_VERSION, WEIGHTS_OPERATOR_VERSION_V2,
+    WeightPack, WeightsError,
 };
 
-/// Operator version implemented for learned packs.
+/// Operator version implemented for learned v1 packs.
 pub const LEARNED_OPERATOR_VERSION: &str = WEIGHTS_OPERATOR_VERSION;
-/// Ranking parameter version when learned weights are active.
+/// Operator version implemented for learned v2 packs (attention + enrichment).
+pub const LEARNED_OPERATOR_VERSION_V2: &str = WEIGHTS_OPERATOR_VERSION_V2;
+/// Ranking parameter version when learned v1 weights are active.
 pub const LEARNED_RANK_VERSION: &str = "related.v2+learned.v1";
+/// Ranking parameter version when learned v2 weights are active.
+pub const LEARNED_RANK_VERSION_V2: &str = "related.v2+learned.v2";
 
 /// Projection row count (common D=512).
 const PROJ_OUT: usize = COMMON_DIM;
@@ -204,11 +209,11 @@ impl LearnedOperators {
     /// version.
     pub fn from_pack(pack: Arc<WeightPack>) -> Result<Self, WeightsError> {
         let header = pack.header();
-        if header.operator_version != LEARNED_OPERATOR_VERSION {
-            return Err(WeightsError::UnsupportedOperator(
-                header.operator_version.clone(),
-            ));
-        }
+        let v2 = match header.operator_version.as_str() {
+            LEARNED_OPERATOR_VERSION => false,
+            LEARNED_OPERATOR_VERSION_V2 => true,
+            other => return Err(WeightsError::UnsupportedOperator(other.to_owned())),
+        };
         match header.kind {
             PackKind::Own | PackKind::DegtyarAdapter => {}
         }
@@ -242,6 +247,9 @@ impl LearnedOperators {
             }
             if has_w != has_a {
                 return Err(WeightsError::InvalidTensor(if has_w { a_id } else { w_id }));
+            }
+            if v2 && !(has_w && has_a) {
+                return Err(WeightsError::MissingTensor(if has_w { a_id } else { w_id }));
             }
         }
         require_dims(&pack, "fusion.logits", &[VIEW_COUNT as u32])?;
@@ -302,10 +310,26 @@ impl LearnedOperators {
         self.pack.summary()
     }
 
-    /// Operator version (validated to `learned.v1`).
+    /// Operator version (validated to `learned.v1` or `learned.v2`).
     #[must_use]
     pub fn operator_version(&self) -> &str {
         &self.pack.header().operator_version
+    }
+
+    /// Whether this bundle implements the v2 attention/enrichment operator.
+    #[must_use]
+    pub fn is_v2(&self) -> bool {
+        self.pack.header().operator_version == LEARNED_OPERATOR_VERSION_V2
+    }
+
+    /// Ranking parameter version produced by this operator bundle.
+    #[must_use]
+    pub fn rank_version(&self) -> &'static str {
+        if self.is_v2() {
+            LEARNED_RANK_VERSION_V2
+        } else {
+            LEARNED_RANK_VERSION
+        }
     }
 
     /// Similarity row for a space.
@@ -1084,7 +1108,7 @@ pub fn rank_related_v2_learned(
         indices: ordered.into_iter().map(|(idx, _)| idx).collect(),
         inferred_mask,
         partial,
-        params_version: LEARNED_RANK_VERSION,
+        params_version: op.rank_version(),
     })
 }
 

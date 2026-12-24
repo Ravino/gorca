@@ -34,6 +34,10 @@ pub enum ContentError {
     InvalidRanking,
     /// A floating-point formatting/export error occurred.
     Export,
+    /// Hierarchy inputs were invalid or exceeded deterministic bounds.
+    InvalidHierarchy,
+    /// Gist scope/length inputs were invalid or exceeded deterministic bounds.
+    InvalidGist,
 }
 
 impl fmt::Display for ContentError {
@@ -51,6 +55,8 @@ impl fmt::Display for ContentError {
             Self::UnsupportedHops => f.write_str("unsupported enrichment hop count"),
             Self::InvalidRanking => f.write_str("invalid ranking parameters"),
             Self::Export => f.write_str("export formatting failed"),
+            Self::InvalidHierarchy => f.write_str("invalid hierarchy parameters or input"),
+            Self::InvalidGist => f.write_str("invalid gist parameters or input"),
         }
     }
 }

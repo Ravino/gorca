@@ -396,3 +396,121 @@ fn better(candidate: (u32, u16, u16), current: (u32, u16, u16)) -> bool {
         || (candidate.1 == current.1
             && (candidate.2 > current.2 || (candidate.2 == current.2 && candidate.0 < current.0)))
 }
+
+/// Offline-only two-content-hop semantic alternative evaluation (ADR-0039 §8 0.8.2/0.9c).
+///
+/// This entry point is intentionally not wired to the runtime: `SemanticAltParams::v1` and
+/// [`semantic_alternative`] still reject `max_content_hops > 1` until an ADR amendment and the
+/// gate decide otherwise. It evaluates one- and two-hop fused content paths over a calibrated
+/// similarity graph, returning the best eligible target with its path score (`hops` 1 or 2,
+/// `inferred_mask` always 0). One-hop edges are preferred on equal scores, then lower target
+/// id; two-hop paths use the mean of the two edge cosines as the path score.
+///
+/// # Errors
+/// [`ContentError::InvalidParams`], [`ContentError::Uncalibrated`],
+/// [`ContentError::TooManyNodes`] or [`ContentError::Cancelled`].
+#[allow(clippy::too_many_arguments)]
+pub fn semantic_alternative_two_hop_offline(
+    query_index: u32,
+    views: &[Option<ViewSet>],
+    eligible: &dyn Fn(usize) -> bool,
+    phi_q16: &dyn Fn(usize) -> u16,
+    params: &SemanticAltParams,
+    table: &SimilarityTable,
+    fuse_params: &FuseParams,
+    cancel: &dyn Fn() -> bool,
+) -> Result<Option<SemanticAlt>, ContentError> {
+    if params.version.is_empty()
+        || params.max_content_hops == 0
+        || params.max_content_hops > 2
+        || params.max_ui_hops > 2
+    {
+        return Err(ContentError::InvalidParams);
+    }
+    if views.len() > u32::MAX as usize {
+        return Err(ContentError::TooManyNodes);
+    }
+    let graph = crate::similarity::build_calibrated_graph(
+        views,
+        table,
+        SpaceId::Fusion,
+        fuse_params,
+        &|_, _| false,
+        cancel,
+    )?;
+    let Some(q_view) = usize::try_from(query_index)
+        .ok()
+        .and_then(|i| views.get(i))
+        .and_then(Option::as_ref)
+    else {
+        return Ok(None);
+    };
+    let _ = q_view;
+    if cancel() {
+        return Err(ContentError::Cancelled);
+    }
+    let q_edges = graph.out_edges(query_index);
+    let mut best: Option<(SemanticAlt, u16)> = None;
+    let consider = |candidate: SemanticAlt, phi: u16, best: &mut Option<(SemanticAlt, u16)>| {
+        let better = match best {
+            None => true,
+            Some((cur, cur_phi)) => {
+                candidate.score_q16 > cur.score_q16
+                    || (candidate.score_q16 == cur.score_q16
+                        && (candidate.hops < cur.hops
+                            || (candidate.hops == cur.hops
+                                && (phi > *cur_phi
+                                    || (phi == *cur_phi && candidate.target < cur.target)))))
+            }
+        };
+        if better {
+            *best = Some((candidate, phi));
+        }
+    };
+    for edge in q_edges {
+        if cancel() {
+            return Err(ContentError::Cancelled);
+        }
+        let target = edge.to as usize;
+        if edge.to != query_index {
+            if eligible(target) {
+                let alt = SemanticAlt {
+                    target: edge.to,
+                    kind: SemanticAltKind::ContentSimilar,
+                    hops: 1,
+                    score_q16: edge.cos_q16,
+                    inferred_mask: 0,
+                };
+                consider(alt, phi_q16(target), &mut best);
+            }
+            if params.max_content_hops >= 2 {
+                for second in graph.out_edges(edge.to) {
+                    if cancel() {
+                        return Err(ContentError::Cancelled);
+                    }
+                    if second.to == query_index || second.to == edge.to {
+                        continue;
+                    }
+                    let t = second.to as usize;
+                    if !eligible(t) {
+                        continue;
+                    }
+                    let mean = u16::try_from(u32::midpoint(
+                        u32::from(edge.cos_q16),
+                        u32::from(second.cos_q16),
+                    ))
+                    .unwrap_or(u16::MAX);
+                    let alt = SemanticAlt {
+                        target: second.to,
+                        kind: SemanticAltKind::ContentSimilar,
+                        hops: 2,
+                        score_q16: mean,
+                        inferred_mask: 0,
+                    };
+                    consider(alt, phi_q16(t), &mut best);
+                }
+            }
+        }
+    }
+    Ok(best.map(|(alt, _)| alt))
+}

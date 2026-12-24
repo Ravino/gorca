@@ -23,10 +23,18 @@ pub const WEIGHTS_MAGIC: &[u8; 4] = b"GWGT";
 pub const WEIGHTS_VERSION: &str = "gorca.weights.v1";
 /// Binary format version.
 pub const WEIGHTS_FORMAT_VERSION: u16 = 1;
-/// Operator version implemented by this crate for own packs.
+/// Version of the `gorca.weights.v2` format (ADR-0039 §6.1 learned attention/enrichment pack).
+pub const WEIGHTS_VERSION_V2: &str = "gorca.weights.v2";
+/// Binary format version for the learned v2 pack.
+pub const WEIGHTS_FORMAT_VERSION_V2: u16 = 2;
+/// Operator version implemented by this crate for own v1 packs.
 pub const WEIGHTS_OPERATOR_VERSION: &str = "learned.v1";
-/// Required calibrated similarity table for learned packs.
+/// Operator version for the v2 pack (learned attention + enrichment).
+pub const WEIGHTS_OPERATOR_VERSION_V2: &str = "learned.v2";
+/// Required calibrated similarity table for learned v1 packs.
 pub const WEIGHTS_SIMILARITY_VERSION: &str = "similarity.v3";
+/// Required calibrated similarity table for learned v2 packs.
+pub const WEIGHTS_SIMILARITY_VERSION_V2: &str = "similarity.v4";
 /// Hard cap for a pack file (ADR-0039 §6.2).
 pub const MAX_PACK_BYTES: usize = 64 * 1024 * 1024;
 /// Targeted cap for own packs (metadata/guard; the hard cap still applies).
@@ -219,6 +227,8 @@ impl TensorSpec {
 /// Validated metadata parsed from a pack header (no tensor payload in Debug).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PackHeader {
+    /// Binary format version (1 or 2).
+    pub format_version: u16,
     /// Pack kind.
     pub kind: PackKind,
     /// Stable pack id.
@@ -247,7 +257,7 @@ pub struct PackHeader {
     pub licence: String,
     /// Provenance note (clean-room/fixtures; no wall-clock).
     pub provenance_note: String,
-    /// Calibrated similarity table version (must be `similarity.v3`).
+    /// Calibrated similarity table version (`similarity.v3` or `similarity.v4`).
     pub similarity_version: String,
     /// Calibrated similarity rows.
     pub similarity: Vec<SimilarityRow>,
@@ -256,6 +266,16 @@ pub struct PackHeader {
 }
 
 impl PackHeader {
+    /// Format label of this header (`gorca.weights.v1` or `gorca.weights.v2`).
+    #[must_use]
+    pub const fn format_name(&self) -> &'static str {
+        match self.format_version {
+            WEIGHTS_FORMAT_VERSION => WEIGHTS_VERSION,
+            WEIGHTS_FORMAT_VERSION_V2 => WEIGHTS_VERSION_V2,
+            _ => "gorca.weights.unknown",
+        }
+    }
+
     /// Calibrated rows by space.
     #[must_use]
     pub fn similarity_row(&self, space: SpaceId) -> Option<SimilarityRow> {
@@ -383,7 +403,7 @@ impl WeightPack {
             return Err(WeightsError::InvalidMagic);
         }
         let version = u16::from_le_bytes([bytes[4], bytes[5]]);
-        if version != WEIGHTS_FORMAT_VERSION {
+        if version != WEIGHTS_FORMAT_VERSION && version != WEIGHTS_FORMAT_VERSION_V2 {
             return Err(WeightsError::UnsupportedVersion(version));
         }
         let kind = PackKind::from_wire(bytes[6]).ok_or(WeightsError::InvalidKind)?;
@@ -408,7 +428,7 @@ impl WeightPack {
             .map_err(|_| WeightsError::InvalidHeader("not UTF-8"))?;
         let value: Value = serde_json::from_str(header_str)
             .map_err(|_| WeightsError::InvalidHeader("not JSON"))?;
-        let header = validate_header(&value, kind)?;
+        let header = validate_header(&value, kind, version)?;
 
         // Verify trailing SHA-256 over magic..before trailer.
         let trailer_start = bytes.len() - 32;
@@ -584,6 +604,29 @@ pub fn encode_pack(
     header: &Value,
     tensors: &[(String, Vec<u32>, Vec<f32>)],
 ) -> Result<Vec<u8>, WeightsError> {
+    encode_pack_version(WEIGHTS_FORMAT_VERSION, kind, header, tensors)
+}
+
+/// Encode a `gorca.weights.v2` pack deterministically (learned attention/enrichment, and
+/// `similarity.v4` calibration). The layout is identical to [`encode_pack`] with binary format
+/// version 2; callers supply the v2 header fields and tensors.
+///
+/// # Errors
+/// Invalid header/tensor shapes or values, or an oversized output.
+pub fn encode_pack_v2(
+    kind: PackKind,
+    header: &Value,
+    tensors: &[(String, Vec<u32>, Vec<f32>)],
+) -> Result<Vec<u8>, WeightsError> {
+    encode_pack_version(WEIGHTS_FORMAT_VERSION_V2, kind, header, tensors)
+}
+
+fn encode_pack_version(
+    format_version: u16,
+    kind: PackKind,
+    header: &Value,
+    tensors: &[(String, Vec<u32>, Vec<f32>)],
+) -> Result<Vec<u8>, WeightsError> {
     let mut obj = header
         .as_object()
         .cloned()
@@ -647,7 +690,7 @@ pub fn encode_pack(
     }
     let mut out = Vec::with_capacity(total);
     out.extend_from_slice(WEIGHTS_MAGIC);
-    out.extend_from_slice(&WEIGHTS_FORMAT_VERSION.to_le_bytes());
+    out.extend_from_slice(&format_version.to_le_bytes());
     out.push(kind.wire());
     out.push(0);
     let header_len =
@@ -713,7 +756,11 @@ fn require_string(obj: &Map<String, Value>, key: &str) -> Result<String, Weights
     Ok(v.to_owned())
 }
 
-fn validate_header(value: &Value, wire_kind: PackKind) -> Result<PackHeader, WeightsError> {
+fn validate_header(
+    value: &Value,
+    wire_kind: PackKind,
+    format_version: u16,
+) -> Result<PackHeader, WeightsError> {
     let obj = value
         .as_object()
         .ok_or(WeightsError::InvalidHeader("header is not an object"))?;
@@ -735,7 +782,20 @@ fn validate_header(value: &Value, wire_kind: PackKind) -> Result<PackHeader, Wei
         ));
     }
     let format = require_string(obj, "format")?;
-    if format != WEIGHTS_VERSION {
+    let (expected_format, expected_operator, expected_similarity) = match format_version {
+        WEIGHTS_FORMAT_VERSION => (
+            WEIGHTS_VERSION,
+            WEIGHTS_OPERATOR_VERSION,
+            WEIGHTS_SIMILARITY_VERSION,
+        ),
+        WEIGHTS_FORMAT_VERSION_V2 => (
+            WEIGHTS_VERSION_V2,
+            WEIGHTS_OPERATOR_VERSION_V2,
+            WEIGHTS_SIMILARITY_VERSION_V2,
+        ),
+        _ => return Err(WeightsError::UnsupportedVersion(format_version)),
+    };
+    if format != expected_format {
         return Err(WeightsError::InvalidHeader("unsupported format string"));
     }
     let kind_name = require_string(obj, "kind")?;
@@ -744,7 +804,7 @@ fn validate_header(value: &Value, wire_kind: PackKind) -> Result<PackHeader, Wei
         return Err(WeightsError::InvalidKind);
     }
     let operator_version = require_string(obj, "operator_version")?;
-    if operator_version != WEIGHTS_OPERATOR_VERSION {
+    if operator_version != expected_operator {
         return Err(WeightsError::UnsupportedOperator(operator_version));
     }
     let pack_id = require_string(obj, "pack_id")?;
@@ -778,15 +838,17 @@ fn validate_header(value: &Value, wire_kind: PackKind) -> Result<PackHeader, Wei
         ("fusion", "fusion.v1"),
         ("enrich", "enrich.v1"),
         ("related", "related.v2"),
-        ("similarity", WEIGHTS_SIMILARITY_VERSION),
+        ("similarity", expected_similarity),
     ] {
         if contracts.get(key).map(String::as_str) != Some(expected) {
             return Err(WeightsError::InvalidHeader("incompatible contract version"));
         }
     }
-    let (similarity_version, similarity) = parse_similarity(obj.get("similarity"))?;
+    let (similarity_version, similarity) =
+        parse_similarity(obj.get("similarity"), expected_similarity)?;
     let tensors = parse_tensors(obj.get("tensors"))?;
     Ok(PackHeader {
+        format_version,
         kind,
         pack_id,
         pack_version,
@@ -824,7 +886,10 @@ fn parse_string_map(value: Option<&Value>) -> Result<BTreeMap<String, String>, W
     Ok(out)
 }
 
-fn parse_similarity(value: Option<&Value>) -> Result<(String, Vec<SimilarityRow>), WeightsError> {
+fn parse_similarity(
+    value: Option<&Value>,
+    expected_version: &str,
+) -> Result<(String, Vec<SimilarityRow>), WeightsError> {
     let obj = value
         .and_then(Value::as_object)
         .ok_or(WeightsError::InvalidSimilarity)?;
@@ -835,7 +900,7 @@ fn parse_similarity(value: Option<&Value>) -> Result<(String, Vec<SimilarityRow>
         .get("version")
         .and_then(Value::as_str)
         .ok_or(WeightsError::InvalidSimilarity)?;
-    if version != WEIGHTS_SIMILARITY_VERSION {
+    if version != expected_version {
         return Err(WeightsError::InvalidSimilarity);
     }
     let entries = obj

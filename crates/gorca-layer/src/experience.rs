@@ -516,8 +516,10 @@ pub enum TrainerId {
 pub struct ExpModelMeta {
     pub hidden_size: u16,
     pub input_dim: u16,
+    pub vocab_size: u16,
     pub param_count: u32,
     pub adam_moment_count: u32,
+    pub adam_step: u32,
     pub replay_bytes: u32,
     pub trainer: TrainerId,
     pub validation_guard_checks: u8,
@@ -528,8 +530,10 @@ pub struct ExpModelMeta {
 struct RawExpModelMeta {
     hidden_size: u16,
     input_dim: u16,
+    vocab_size: u16,
     param_count: u32,
     adam_moment_count: u32,
+    adam_step: u32,
     replay_bytes: u32,
     trainer: TrainerId,
     validation_guard_checks: u8,
@@ -552,6 +556,9 @@ impl ExpModelMeta {
                 value: u64::from(self.input_dim),
                 max: u64::from(MAX_MODEL_INPUT_DIM),
             });
+        }
+        if self.vocab_size == 0 {
+            return Err(LayerError::CheckpointInvalid("vocab size must be non-zero"));
         }
         if self.param_count == 0 || self.param_count > MAX_MODEL_PARAMS {
             return Err(LayerError::OutOfBounds {
@@ -589,8 +596,10 @@ impl TryFrom<RawExpModelMeta> for ExpModelMeta {
         let meta = ExpModelMeta {
             hidden_size: raw.hidden_size,
             input_dim: raw.input_dim,
+            vocab_size: raw.vocab_size,
             param_count: raw.param_count,
             adam_moment_count: raw.adam_moment_count,
+            adam_step: raw.adam_step,
             replay_bytes: raw.replay_bytes,
             trainer: raw.trainer,
             validation_guard_checks: raw.validation_guard_checks,
@@ -634,6 +643,10 @@ pub enum CheckpointTable {
     EnrichV1,
     #[serde(rename = "related.v2")]
     RelatedV2,
+    #[serde(rename = "exp.gru.v1")]
+    ExpGruV1,
+    #[serde(rename = "exp.map.v1")]
+    ExpMapV1,
 }
 
 impl CheckpointTable {
@@ -646,6 +659,8 @@ impl CheckpointTable {
             CheckpointTable::SimilarityV2 => SIMILARITY_TABLE_VERSION,
             CheckpointTable::EnrichV1 => ENRICH_TABLE_VERSION,
             CheckpointTable::RelatedV2 => RELATED_TABLE_VERSION,
+            CheckpointTable::ExpGruV1 => "exp.gru.v1",
+            CheckpointTable::ExpMapV1 => "exp.map.v1",
         }
     }
 }
@@ -907,8 +922,10 @@ mod tests {
         ExpModelMeta {
             hidden_size: 32,
             input_dim: 48,
+            vocab_size: 48,
             param_count: 12_000,
             adam_moment_count: 24_000,
+            adam_step: 0,
             replay_bytes: u32::try_from(MAX_REPLAY_BYTES).unwrap(),
             trainer: TrainerId::GruV1,
             validation_guard_checks: 3,

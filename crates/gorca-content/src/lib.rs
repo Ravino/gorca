@@ -32,6 +32,8 @@ pub mod eval;
 pub mod explain;
 pub mod export;
 pub mod fusion;
+pub mod gist;
+pub mod hierarchy;
 pub mod learned;
 pub mod rank;
 pub mod semantic;
@@ -41,9 +43,15 @@ pub mod views;
 pub mod weights;
 
 #[cfg(test)]
+mod gist_tests;
+#[cfg(test)]
+mod hierarchy_tests;
+#[cfg(test)]
 mod learned_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod v2_tests;
 #[cfg(test)]
 mod weights_tests;
 
@@ -71,11 +79,21 @@ pub use fusion::{
     finite_shift_defect_example, fuse, fused_cos_q16, mask_ceiling, materialized_fused_cos_q16,
     q16_from_cosine, weights,
 };
+pub use gist::{
+    GIST_BASIC_CHARS, GIST_BASIC_SENTENCES, GIST_EXPANDED_CHARS, GIST_EXPANDED_SENTENCES,
+    GIST_MAX_CANDIDATES, GIST_MAX_CHARS, GIST_MAX_SENTENCE_CHARS, GIST_MAX_SENTENCES, GIST_VERSION,
+    Gist, GistCandidate, GistDisclosure, GistParams, GistScopeKind, GistSentence, extractive_gist,
+};
+pub use hierarchy::{
+    Communities, Community, DEFAULT_MAX_LEVELS, DEFAULT_MAX_SWEEPS, DEFAULT_RESOLUTION_MILLI,
+    HIERARCHY_VERSION, HierarchyParams, MAX_HIERARCHY_EDGES, MAX_HIERARCHY_NODES, WeightedEdge,
+    louvain_communities, structural_communities,
+};
 pub use learned::{
-    LEARNED_OPERATOR_VERSION, LEARNED_RANK_VERSION, LearnedEnriched, LearnedOperators,
-    ProjectedViewSet, fixed_matrix_attention, fixed_projection, learned_effective_tau_q16,
-    learned_fuse, learned_mask_ceiling, masked_softmax, rank_related_v2_learned,
-    semantic_alternative_learned,
+    LEARNED_OPERATOR_VERSION, LEARNED_OPERATOR_VERSION_V2, LEARNED_RANK_VERSION,
+    LEARNED_RANK_VERSION_V2, LearnedEnriched, LearnedOperators, ProjectedViewSet,
+    fixed_matrix_attention, fixed_projection, learned_effective_tau_q16, learned_fuse,
+    learned_mask_ceiling, masked_softmax, rank_related_v2_learned, semantic_alternative_learned,
 };
 pub use rank::{
     RELATED_V2_VERSION, RELATED_V2_WEIGHTS_MILLI, RRF_K, RelatedQuery, RelatedRanking,
@@ -83,7 +101,7 @@ pub use rank::{
 };
 pub use semantic::{
     SEMANTIC_ALT_TAU_Q16, SEMANTIC_ALT_VERSION, SemanticAlt, SemanticAltKind, SemanticAltParams,
-    semantic_alternative,
+    semantic_alternative, semantic_alternative_two_hop_offline,
 };
 pub use separation::{
     BackendOutput, TRUTH_SEPARATION_VERSION, TruthViolation, check_proposition_a,
@@ -92,9 +110,10 @@ pub use similarity::{
     BASE_TAU_GRID_COS, CalibratedSpace, CalibrationStats, ContentEdge, ContentGraph,
     EXTENDED_TAU_GRID_COS, KMAX_GRID, MAX_GRAPH_NODES, MAX_KMAX, SIMILARITY_V2,
     SIMILARITY_V2_ENTRIES, SIMILARITY_V3, SIMILARITY_V3_ENTRIES, SIMILARITY_V3_VERSION,
-    SIMILARITY_VERSION, SimilarityParams, SimilarityTable, SpaceId, SymMode,
-    build_calibrated_graph, build_content_graph, calibrate_space, calibration_stats,
-    edge_weight_milli, knn_fused, knn_fused_calibrated, tau_grid_q16,
+    SIMILARITY_V4, SIMILARITY_V4_ENTRIES, SIMILARITY_V4_VERSION, SIMILARITY_VERSION,
+    SimilarityParams, SimilarityTable, SpaceId, SymMode, build_calibrated_graph,
+    build_content_graph, calibrate_space, calibration_stats, edge_weight_milli, knn_fused,
+    knn_fused_calibrated, tau_grid_q16,
 };
 pub use views::{
     ACTIVE_VIEWS_MASK, ALL_VIEWS_MASK, BLOCK, BLOCK_DIMS, COMMON_DIM, VIEW_COUNT, View, ViewMask,
@@ -103,6 +122,8 @@ pub use views::{
 pub use weights::{
     ALIGN, AlignedF32, MAX_HEADER_BYTES, MAX_OWN_PACK_BYTES, MAX_PACK_BYTES, MAX_TENSOR_DIM,
     MAX_TENSOR_DIMS, MAX_TENSORS, PackHeader, PackKind, PackSummary, SimilarityRow, TensorSpec,
-    WEIGHTS_FORMAT_VERSION, WEIGHTS_MAGIC, WEIGHTS_OPERATOR_VERSION, WEIGHTS_SIMILARITY_VERSION,
-    WEIGHTS_VERSION, WeightPack, WeightsError, encode_pack, verify_weights_bytes,
+    WEIGHTS_FORMAT_VERSION, WEIGHTS_FORMAT_VERSION_V2, WEIGHTS_MAGIC, WEIGHTS_OPERATOR_VERSION,
+    WEIGHTS_OPERATOR_VERSION_V2, WEIGHTS_SIMILARITY_VERSION, WEIGHTS_SIMILARITY_VERSION_V2,
+    WEIGHTS_VERSION, WEIGHTS_VERSION_V2, WeightPack, WeightsError, encode_pack, encode_pack_v2,
+    verify_weights_bytes,
 };
