@@ -42,7 +42,13 @@ impl Reader {
             return;
         };
         let avail = self.vact_avail();
-        let source = ElementsSource::with_virtual_buttons(doc, h.read.clone(), avail.buttons);
+        let hints = b.docs.hints_for(doc);
+        let source = ElementsSource::with_virtual_buttons_and_hints(
+            doc,
+            h.read.clone(),
+            avail.buttons,
+            Some(hints),
+        );
         if source.is_empty() {
             self.say(t(M::ChooserNoElements), fx);
             return;

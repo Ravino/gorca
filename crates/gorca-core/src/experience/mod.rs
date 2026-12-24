@@ -16,11 +16,13 @@ pub use commands::{
 };
 pub use gorca_exp::{
     BaselinePolicy, CmdCode, ContextFeatures, ExperiencePolicy, ExplainItem, ExplainRecord,
-    HeuristicPolicy, HeuristicStore, PolicyId, PolicyVersion, Prediction,
+    HeuristicPolicy, HeuristicStore, ModelPolicy, PolicyId, PolicyVersion, Prediction,
 };
+pub(crate) use runtime::ExperienceMapSnapshot;
 pub use runtime::{
     CHECKPOINT_IO_DEADLINE, CHECKPOINT_SAVE_INTERVAL, EVENT_RING_CAPACITY, EXP_QUERY_DEADLINE,
     EXPERIENCE_QUEUE, ExperienceCounters, ExperienceCountersSnapshot, ExperienceRequest,
-    ExperienceRuntime, ResetDispatch, ResetOutcome, current_day,
+    ExperienceRuntime, MODEL_REPLAY_MAX_BYTES, MODEL_TRAIN_EVENTS, MODEL_TRAIN_IDLE,
+    MODEL_TRAIN_SLICE, ResetDispatch, ResetOutcome, current_day,
 };
 pub use worker::run_worker_supervised;

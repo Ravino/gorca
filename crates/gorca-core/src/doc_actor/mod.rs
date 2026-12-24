@@ -313,6 +313,7 @@ impl DocHandle {
 #[derive(Debug, Default)]
 pub struct DocDirectory {
     docs: ArcSwap<HashMap<DocId, Arc<DocHandle>>>,
+    hints: std::sync::Mutex<HashMap<DocId, Arc<crate::hints::PluginHints>>>,
 }
 
 impl DocDirectory {
@@ -335,6 +336,23 @@ impl DocDirectory {
             next.remove(&doc);
             next
         });
+        self.hints
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(&doc);
+    }
+
+    /// Advisory plugin hints/annotations of `doc` (explicit chooser surfaces only). A store is
+    /// created on first access and dropped when the document leaves the directory.
+    pub fn hints_for(&self, doc: DocId) -> Arc<crate::hints::PluginHints> {
+        let mut map = self
+            .hints
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        Arc::clone(
+            map.entry(doc)
+                .or_insert_with(|| Arc::new(crate::hints::PluginHints::new())),
+        )
     }
 
     pub fn get(&self, doc: DocId) -> Option<Arc<DocHandle>> {
@@ -1220,6 +1238,7 @@ async fn run(
         ))
     });
     // The source hands over the fusion tables of its engine before it is attached.
+    let doc_hints = directory.hints_for(doc);
     let fuse = source
         .fuse_setup()
         .map(FuseStage::new)
@@ -1227,6 +1246,7 @@ async fn run(
             f.with_fact_runtime(facts_runtime)
                 .with_sensitive_app(sensitive_app)
                 .with_shell_prompt(shell_prompt)
+                .with_hints(doc_hints)
         })
         .map(|f| match plugins {
             Some(p) => f.with_plugins(p.service, p.app, p.engine, p.verified),

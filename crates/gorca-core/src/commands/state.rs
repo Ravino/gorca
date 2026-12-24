@@ -259,6 +259,8 @@ pub enum ControlMsg {
     /// A notice from the plugin runtime (ADR-0031 §2.3.2): add-on found, changed, incompatible,
     /// or the trust file unusable.
     Plugin(PluginNotice),
+    /// An answer to an onboarding persistence or Orca import request (ADR-0012 §2.9).
+    Onboarding(crate::onboarding::OnboardingNotice),
 }
 
 /// A request from the Control1 boundary to the Reader. S-2 defines and sends it; S-3 implements
@@ -381,7 +383,7 @@ pub enum StartupNotice {
 }
 
 /// Requests from the Reader to the daemon that are not configuration queries.
-#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum DaemonRequest {
     /// Write a diagnostics bundle and answer with [`ControlMsg::Diagnostics`].
     SaveDiagnostics,
@@ -389,6 +391,8 @@ pub enum DaemonRequest {
     LeaveSafeMode,
     /// Open (or raise) the settings window (`settings.open`, ADR-0011 §2.7).
     OpenSettings,
+    /// Persist onboarding state or run the read-only Orca import (ADR-0012 §2.9).
+    Onboarding(crate::onboarding::OnboardingRequest),
 }
 
 /// Voice parameters, 0 to 100 (ADR-0005 6.2). Backends map them to their own ranges.

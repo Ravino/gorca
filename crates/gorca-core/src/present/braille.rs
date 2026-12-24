@@ -551,7 +551,7 @@ impl Reader {
                 self.braille_prompt_represent(fx);
                 return;
             }
-            Mode::Focus | Mode::PassThrough { .. } | Mode::InputHelp { .. } => {}
+            Mode::Focus | Mode::PassThrough { .. } | Mode::InputHelp { .. } | Mode::Map { .. } => {}
         }
         let Some(p) = self.presented.clone() else {
             return;
@@ -1688,7 +1688,10 @@ impl Reader {
             Mode::PassThrough { .. } => self.route_focus(route.hit, fx),
             Mode::Review { .. } => self.route_review(route.hit, fx),
             Mode::Browse { .. } => self.route_browse(route.hit, fx),
-            Mode::Chooser { .. } | Mode::Prompt { .. } | Mode::InputHelp { .. } => {
+            Mode::Chooser { .. }
+            | Mode::Prompt { .. }
+            | Mode::InputHelp { .. }
+            | Mode::Map { .. } => {
                 self.braille.route_denied = self.braille.route_denied.saturating_add(1);
             }
         }

@@ -44,9 +44,9 @@ use crate::review::jump::JumpTarget;
 pub use commands::{CoverageReport, coverage_alternative_report};
 pub use gorca_content::{SemanticAltKind, SemanticAltParams};
 pub use related::{
-    CONTENT_INDEX_VERSION, CONTENT_INDEX_VERSION_LEARNED, RELATED_BUILD_DEADLINE,
-    RELATED_QUERY_DEADLINE, RELATED_V1_VERSION, RelatedIndex, RelatedKey, RelatedNode,
-    RelatedRanking,
+    CONTENT_INDEX_VERSION, CONTENT_INDEX_VERSION_LEARNED, CONTENT_INDEX_VERSION_LEARNED_V2,
+    RELATED_BUILD_DEADLINE, RELATED_QUERY_DEADLINE, RELATED_V1_VERSION, RelatedIndex, RelatedKey,
+    RelatedNode, RelatedRanking,
 };
 pub use worker::{run_worker, run_worker_job, run_worker_supervised};
 
@@ -1804,8 +1804,16 @@ impl RepresentationRuntime {
     }
 
     fn content_index_version(&self) -> &'static str {
-        if self.learned_active() {
-            CONTENT_INDEX_VERSION_LEARNED
+        if let Some(ops) = self
+            .learned_active()
+            .then(|| self.learned_operators())
+            .flatten()
+        {
+            if ops.is_v2() {
+                CONTENT_INDEX_VERSION_LEARNED_V2
+            } else {
+                CONTENT_INDEX_VERSION_LEARNED
+            }
         } else {
             CONTENT_INDEX_VERSION
         }
@@ -2222,10 +2230,14 @@ impl RepresentationRuntime {
             &self.shared.params,
         );
         if self.shared.semantic_graph {
-            if self.learned_active() {
-                RelatedKey::for_content_learned(&field_key)
-            } else {
-                RelatedKey::for_content(&field_key)
+            match self
+                .learned_active()
+                .then(|| self.learned_operators())
+                .flatten()
+            {
+                Some(ops) if ops.is_v2() => RelatedKey::for_content_learned_v2(&field_key),
+                Some(_) => RelatedKey::for_content_learned(&field_key),
+                None => RelatedKey::for_content(&field_key),
             }
         } else {
             RelatedKey::from_field(&field_key)
@@ -2245,10 +2257,14 @@ impl RepresentationRuntime {
 
     fn related_key_for_field(&self, field_key: &FieldKey) -> RelatedKey {
         if self.shared.semantic_graph {
-            if self.learned_active() {
-                RelatedKey::for_content_learned(field_key)
-            } else {
-                RelatedKey::for_content(field_key)
+            match self
+                .learned_active()
+                .then(|| self.learned_operators())
+                .flatten()
+            {
+                Some(ops) if ops.is_v2() => RelatedKey::for_content_learned_v2(field_key),
+                Some(_) => RelatedKey::for_content_learned(field_key),
+                None => RelatedKey::for_content(field_key),
             }
         } else {
             RelatedKey::from_field(field_key)
@@ -3025,7 +3041,10 @@ impl RepresentationRuntime {
                 });
                 entry.tick = tick;
                 if let Some((_, ranking)) = query {
-                    let learned = ranking.params_version == LEARNED_RANK_VERSION;
+                    let learned = matches!(
+                        ranking.params_version,
+                        LEARNED_RANK_VERSION | gorca_content::LEARNED_RANK_VERSION_V2
+                    );
                     let v2 = ranking.params_version == gorca_content::RELATED_V2_VERSION;
                     if learned {
                         self.shared
@@ -3082,7 +3101,10 @@ impl RepresentationRuntime {
                 }
                 query.state = QueryState::Ready(Arc::new(ranking.clone()));
                 entry.tick = tick;
-                let learned = ranking.params_version == LEARNED_RANK_VERSION;
+                let learned = matches!(
+                    ranking.params_version,
+                    LEARNED_RANK_VERSION | gorca_content::LEARNED_RANK_VERSION_V2
+                );
                 let v2 = ranking.params_version == gorca_content::RELATED_V2_VERSION;
                 if learned {
                     self.shared

@@ -28,6 +28,7 @@ use super::super::types::{
     FILTER_CHECK_EVERY, FoldedFilter, ItemKey, ItemState, PAGE_ITEMS, Page, PageError, PageResult,
 };
 use crate::browse::present::{element_detail_with_label, element_label};
+use crate::hints::{HintEntry, HintGroup, HintValue, PluginHints};
 
 /// The element categories, in display order (ADR-0034 §2.4).
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
@@ -389,11 +390,79 @@ fn item_state(d: &WebDoc, id: DocNodeId) -> Option<ItemState> {
     Some(state)
 }
 
-fn item_of_node(d: &WebDoc, doc: DocId, cat: ElementCat, id: DocNodeId) -> Option<ChooserItem> {
+fn hint_detail(d: &WebDoc, id: DocNodeId, hints: Option<&PluginHints>) -> Option<String> {
+    let hints = hints?;
+    let v = d.node(id)?;
+    // Fail closed: a secret node (including X-5 sensitive apps and X-10 private windows) never
+    // exposes plugin annotations or hint provenance in the elements list.
+    if crate::speakable::node_is_secret(&v) || crate::speakable::secret(d, id) {
+        return None;
+    }
+    let src = v.data.as_ref()?.src?;
+    let entries = hints.lookup(src);
+    if entries.is_empty() {
+        return None;
+    }
+    let mut parts: Vec<String> = Vec::new();
+    let annotation = hints
+        .annotation(src, HintGroup::DescriptionAnnotation)
+        .or_else(|| hints.annotation(src, HintGroup::ImageAltAnnotation));
+    if let Some(HintEntry {
+        value: HintValue::Text(text),
+        source,
+        hedged,
+        ..
+    }) = annotation
+    {
+        let source = source.split('#').next().unwrap_or(source.as_ref());
+        parts.push(if hedged {
+            gorca_i18n::msg!(
+                AnnotationUnverifiedSource,
+                source = source,
+                text = text.as_ref()
+            )
+        } else {
+            gorca_i18n::msg!(AnnotationFromSource, source = source, text = text.as_ref())
+        });
+    }
+    let nav = hints
+        .best_nav(src, HintGroup::NavQuicknavHint)
+        .or_else(|| hints.best_nav(src, HintGroup::NavLandmarkHint));
+    if let Some(HintEntry { source, hedged, .. }) = nav {
+        let source = source.split('#').next().unwrap_or(source.as_ref());
+        parts.push(if hedged {
+            gorca_i18n::msg!(HintUnverifiedSource, source = source)
+        } else {
+            gorca_i18n::msg!(HintFromSource, source = source)
+        });
+    }
+    (!parts.is_empty()).then(|| parts.join("; "))
+}
+
+fn item_of_node(
+    d: &WebDoc,
+    doc: DocId,
+    cat: ElementCat,
+    id: DocNodeId,
+    hints: Option<&PluginHints>,
+) -> Option<ChooserItem> {
     let v = d.node(id)?;
     let label = element_label(d, id);
     let detail = element_detail_with_label(d, id, &label);
+    let hint = hint_detail(d, id, hints);
     let mut item = ChooserItem::new(label, ItemKey::Doc { doc, node: id });
+    let detail = match (detail, hint) {
+        (Some(detail), Some(hint)) => {
+            let mut combined = String::with_capacity(detail.len() + hint.len() + 2);
+            combined.push_str(&detail);
+            combined.push_str("; ");
+            combined.push_str(&hint);
+            Some(combined)
+        }
+        (Some(detail), None) => Some(detail.to_string()),
+        (None, Some(hint)) => Some(hint),
+        (None, None) => None,
+    };
     if let Some(detail) = detail {
         item = item.with_detail(detail);
     }
@@ -418,6 +487,7 @@ fn unfiltered_page(
     cat: ElementCat,
     range: Range<usize>,
     include_virtual: bool,
+    hints: Option<&PluginHints>,
 ) -> Page {
     let total = cat_total(d, cat, include_virtual);
     let start = range.start.min(total);
@@ -425,7 +495,7 @@ fn unfiltered_page(
     let nodes = collect_range(d, cat, start, end, include_virtual);
     let items: Vec<ChooserItem> = nodes
         .iter()
-        .filter_map(|id| item_of_node(d, doc, cat, *id))
+        .filter_map(|id| item_of_node(d, doc, cat, *id, hints))
         .collect();
     Page::new(items, Some(total), end < total)
 }
@@ -484,6 +554,7 @@ struct Shared {
     doc: DocId,
     read: DocRead,
     include_virtual: bool,
+    hints: Option<Arc<PluginHints>>,
     keys: Mutex<[Option<Arc<CatKeys>>; 6]>,
     filter_cache: Mutex<FilterCache>,
     bg: Arc<FilterBg>,
@@ -610,7 +681,15 @@ impl Shared {
         cancel: Option<&AtomicU32>,
     ) -> Option<Page> {
         if let Some((keys, order)) = self.cached_filter(kind, rev, query.as_str()) {
-            return Some(page_from_order(doc, self.doc, kind, &keys, &order, range));
+            return Some(page_from_order(
+                doc,
+                self.doc,
+                kind,
+                &keys,
+                &order,
+                range,
+                self.hints.as_deref(),
+            ));
         }
         let keys = if let Some(keys) = self.cached_keys(kind, rev) {
             keys
@@ -627,10 +706,19 @@ impl Shared {
             Arc::clone(&keys),
             Arc::clone(&order),
         );
-        Some(page_from_order(doc, self.doc, kind, &keys, &order, range))
+        Some(page_from_order(
+            doc,
+            self.doc,
+            kind,
+            &keys,
+            &order,
+            range,
+            self.hints.as_deref(),
+        ))
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn page_from_order(
     d: &WebDoc,
     doc: DocId,
@@ -638,6 +726,7 @@ fn page_from_order(
     keys: &CatKeys,
     order: &[usize],
     range: Range<usize>,
+    hints: Option<&PluginHints>,
 ) -> Page {
     let total = order.len();
     let start = range.start.min(total);
@@ -646,7 +735,7 @@ fn page_from_order(
         .iter()
         .filter_map(|&i| {
             let node = *keys.nodes.get(i)?;
-            item_of_node(d, doc, kind, node)
+            item_of_node(d, doc, kind, node, hints)
         })
         .collect();
     Page::new(items, Some(total), end < total)
@@ -767,10 +856,22 @@ impl ElementsSource {
     /// Like [`Self::new`], with virtual buttons included only when `include_virtual` is true
     /// (`report.virtual_buttons` and `[vactions] enabled`, ADR-0028 §2.2.1).
     pub fn with_virtual_buttons(doc: DocId, read: DocRead, include_virtual: bool) -> Self {
+        Self::with_virtual_buttons_and_hints(doc, read, include_virtual, None)
+    }
+
+    /// Like [`Self::with_virtual_buttons`], with advisory plugin hints/annotations (explicit
+    /// chooser provenance only; they never change observed labels or categories).
+    pub fn with_virtual_buttons_and_hints(
+        doc: DocId,
+        read: DocRead,
+        include_virtual: bool,
+        hints: Option<Arc<PluginHints>>,
+    ) -> Self {
         let shared = Arc::new(Shared {
             doc,
             read,
             include_virtual,
+            hints,
             keys: Mutex::new(std::array::from_fn(|_| None)),
             filter_cache: Mutex::new(FilterCache::default()),
             bg: Arc::new(FilterBg {
@@ -888,7 +989,14 @@ impl ChooserSource for ElementsSource {
         };
         if filter.is_empty() {
             return PageResult::Ready(self.shared.read.with(|d| {
-                unfiltered_page(d, self.shared.doc, kind, range, self.shared.include_virtual)
+                unfiltered_page(
+                    d,
+                    self.shared.doc,
+                    kind,
+                    range,
+                    self.shared.include_virtual,
+                    self.shared.hints.as_deref(),
+                )
             }));
         }
         // Work from an owned snapshot, never inside the `DocRead` read guard.
@@ -902,6 +1010,7 @@ impl ChooserSource for ElementsSource {
                 &keys,
                 &order,
                 range,
+                self.shared.hints.as_deref(),
             ));
         }
         // Production (listener installed) never scans keys on the Reader, not even a small
@@ -2234,6 +2343,188 @@ mod w4_latency {
         assert!(
             f99 < dispatch_ceiling && f99 < dispatch_target,
             "new-query dispatch {f99:?}"
+        );
+    }
+}
+
+#[cfg(test)]
+mod hint_tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+    use std::sync::Arc;
+
+    use gorca_doc::web::{DocOp, NodeData, NodeSpec, SubtreeSpec, channel};
+    use gorca_model::DocId;
+    use gorca_model::sem::{SemEntry, SemFlags, SemRole, TrustTier};
+
+    use super::super::super::source::ChooserSource;
+    use super::super::super::types::{ChooserOut, FoldedFilter, PAGE_ITEMS, PageResult};
+    use super::*;
+    use crate::hints::{HintEntry, HintGroup, HintValue, NavHint, PluginHints};
+    use crate::mode::ChooserId;
+    use gorca_model::SrcNodeId;
+
+    #[test]
+    fn element_detail_appends_attributed_hints_without_changing_label_or_order() {
+        let mut e = SemEntry::default();
+        e.sem.role = SemRole::Link;
+        e.sem.flags = SemFlags::FOCUSABLE;
+        e.name = Some(Arc::from("Details"));
+        let src = SrcNodeId(7);
+        let data = Arc::new(NodeData {
+            src: Some(src),
+            sem: Some(Arc::new(e)),
+            ..NodeData::default()
+        });
+        let root = SubtreeSpec::with_children(
+            NodeSpec::new(SemRole::DocumentWeb),
+            vec![
+                SubtreeSpec::with_children(
+                    NodeSpec::new(SemRole::Link).name("Details").data(data),
+                    vec![SubtreeSpec::leaf(
+                        NodeSpec::new(SemRole::StaticText).text("Details"),
+                    )],
+                ),
+                SubtreeSpec::with_children(
+                    NodeSpec::new(SemRole::Link).name("Other"),
+                    vec![SubtreeSpec::leaf(
+                        NodeSpec::new(SemRole::StaticText).text("Other"),
+                    )],
+                ),
+            ],
+        );
+        let (mut writer, read) = channel(9);
+        assert!(
+            writer
+                .apply(DocOp::InsertSubtree {
+                    parent: None,
+                    before: None,
+                    subtree: Arc::new(root),
+                })
+                .is_ok()
+        );
+        writer.publish();
+        let hints = Arc::new(PluginHints::new());
+        hints.set(
+            src,
+            HintEntry {
+                group: HintGroup::DescriptionAnnotation,
+                value: HintValue::Text(Arc::from("generated description")),
+                source: Arc::from("p0"),
+                tier: TrustTier::T3Untrusted,
+                p_milli: 500,
+                hedged: true,
+            },
+        );
+        hints.set(
+            src,
+            HintEntry {
+                group: HintGroup::NavLandmarkHint,
+                value: HintValue::Nav(NavHint {
+                    class_code: 8,
+                    priority_milli: 400,
+                    confidence_milli: 950,
+                }),
+                source: Arc::from("p1"),
+                tier: TrustTier::T2FirstParty,
+                p_milli: 850,
+                hedged: false,
+            },
+        );
+        let mut src_chooser =
+            ElementsSource::with_virtual_buttons_and_hints(DocId(1), read, true, Some(hints));
+        let cat = src_chooser
+            .kinds()
+            .iter()
+            .position(|k| *k == ElementCat::Links)
+            .expect("links category");
+        let out = ChooserOut::new(ChooserId(1), 1, None);
+        let PageResult::Ready(page) =
+            src_chooser.page(cat, 0..PAGE_ITEMS, FoldedFilter::default(), 0, &out)
+        else {
+            panic!("synchronous page");
+        };
+        assert_eq!(page.items.len(), 2);
+        assert_eq!(page.items[0].label.as_ref(), "Details");
+        assert_eq!(page.items[1].label.as_ref(), "Other");
+        let detail = page.items[0].detail.as_deref().expect("hint detail");
+        assert!(
+            detail.contains("unverified annotation from p0: generated description"),
+            "{detail:?}"
+        );
+        assert!(detail.contains("plugin hint from p1"), "{detail:?}");
+        assert!(page.items[1].detail.is_none(), "no hint on the other link");
+    }
+
+    #[test]
+    fn secret_nodes_never_expose_hint_or_annotation_details() {
+        let mut e = SemEntry::default();
+        e.sem.role = SemRole::PasswordBox;
+        e.sem.flags = SemFlags::SECRET | SemFlags::FOCUSABLE;
+        e.name = Some(Arc::from("Password"));
+        let src = SrcNodeId(9);
+        let data = Arc::new(NodeData {
+            src: Some(src),
+            sem: Some(Arc::new(e)),
+            ..NodeData::default()
+        });
+        let root = SubtreeSpec::with_children(
+            NodeSpec::new(SemRole::DocumentWeb),
+            vec![SubtreeSpec::with_children(
+                NodeSpec::new(SemRole::PasswordBox)
+                    .name("Password")
+                    .data(data),
+                vec![SubtreeSpec::leaf(
+                    NodeSpec::new(SemRole::StaticText).text("secret-text"),
+                )],
+            )],
+        );
+        let (mut writer, read) = channel(11);
+        assert!(
+            writer
+                .apply(DocOp::InsertSubtree {
+                    parent: None,
+                    before: None,
+                    subtree: Arc::new(root),
+                })
+                .is_ok()
+        );
+        writer.publish();
+        let hints = Arc::new(PluginHints::new());
+        hints.set(
+            src,
+            HintEntry {
+                group: HintGroup::DescriptionAnnotation,
+                value: HintValue::Text(Arc::from("annotation-canary")),
+                source: Arc::from("p0"),
+                tier: TrustTier::T3Untrusted,
+                p_milli: 500,
+                hedged: true,
+            },
+        );
+        let mut src_chooser =
+            ElementsSource::with_virtual_buttons_and_hints(DocId(1), read, true, Some(hints));
+        let cat = src_chooser
+            .kinds()
+            .iter()
+            .position(|k| *k == ElementCat::FormFields)
+            .expect("form fields category");
+        let out = ChooserOut::new(ChooserId(1), 1, None);
+        let PageResult::Ready(page) =
+            src_chooser.page(cat, 0..PAGE_ITEMS, FoldedFilter::default(), 0, &out)
+        else {
+            panic!("synchronous page");
+        };
+        assert_eq!(page.items.len(), 1);
+        let item = &page.items[0];
+        assert_eq!(item.label.as_ref(), "Password");
+        assert_eq!(item.detail.as_deref(), Some("password field"));
+        assert!(item.state.secret_stripped);
+        assert!(
+            !item
+                .detail
+                .as_deref()
+                .is_some_and(|d| d.contains("annotation-canary") || d.contains("p0"))
         );
     }
 }

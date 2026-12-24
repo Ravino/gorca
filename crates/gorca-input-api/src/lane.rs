@@ -923,7 +923,11 @@ impl InputLane {
         let (stall_after, idle_after) = match ctx.mode {
             ModeKind::InputHelp => (HELP_STALL, HELP_IDLE),
             ModeKind::Chooser | ModeKind::Prompt => (MODE_STALL, MODE_IDLE),
-            ModeKind::Focus | ModeKind::Browse | ModeKind::Review | ModeKind::PassThrough => {
+            ModeKind::Focus
+            | ModeKind::Browse
+            | ModeKind::Review
+            | ModeKind::PassThrough
+            | ModeKind::Map => {
                 return None;
             }
         };
@@ -943,7 +947,11 @@ impl InputLane {
         let (stall_after, idle_after) = match ctx.mode {
             ModeKind::InputHelp => (HELP_STALL, HELP_IDLE),
             ModeKind::Chooser | ModeKind::Prompt => (MODE_STALL, MODE_IDLE),
-            ModeKind::Focus | ModeKind::Browse | ModeKind::Review | ModeKind::PassThrough => {
+            ModeKind::Focus
+            | ModeKind::Browse
+            | ModeKind::Review
+            | ModeKind::PassThrough
+            | ModeKind::Map => {
                 self.unacked.clear();
                 return None;
             }

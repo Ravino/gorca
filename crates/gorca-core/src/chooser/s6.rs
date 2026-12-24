@@ -1502,6 +1502,7 @@ fn ch3_lane_stall_and_idle_release_within_fifty_ms_of_cutoff() {
             ModeKind::Focus
             | ModeKind::Browse
             | ModeKind::Review
+            | ModeKind::Map
             | ModeKind::PassThrough
             | ModeKind::InputHelp => unreachable!("the loop only uses modal modes"),
         };
@@ -1807,6 +1808,9 @@ impl ModeLane {
                 resume: BaseMode::Focus,
             },
             ModeKind::InputHelp => Mode::InputHelp {
+                resume: BaseMode::Focus,
+            },
+            ModeKind::Map => Mode::Map {
                 resume: BaseMode::Focus,
             },
             ModeKind::Chooser => Mode::Chooser {

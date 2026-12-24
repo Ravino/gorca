@@ -486,7 +486,8 @@ impl Reader {
             | Mode::PassThrough { .. }
             | Mode::InputHelp { .. }
             | Mode::Chooser { .. }
-            | Mode::Prompt { .. } => None,
+            | Mode::Prompt { .. }
+            | Mode::Map { .. } => None,
         };
         self.review.forget_app(app);
         let in_app = matches!(self.mode, Mode::Review { cursor, .. }
@@ -739,7 +740,8 @@ impl Reader {
             | Mode::PassThrough { .. }
             | Mode::InputHelp { .. }
             | Mode::Chooser { .. }
-            | Mode::Prompt { .. } => None,
+            | Mode::Prompt { .. }
+            | Mode::Map { .. } => None,
         }
     }
 
@@ -761,6 +763,7 @@ impl Reader {
                 | Mode::InputHelp { .. }
                 | Mode::Chooser { .. }
                 | Mode::Prompt { .. }
+                | Mode::Map { .. }
         ) {
             return None;
         }
@@ -797,7 +800,8 @@ impl Reader {
             | Mode::PassThrough { .. }
             | Mode::InputHelp { .. }
             | Mode::Chooser { .. }
-            | Mode::Prompt { .. } => ReviewFrom::Focus,
+            | Mode::Prompt { .. }
+            | Mode::Map { .. } => ReviewFrom::Focus,
         };
         let kind = if !matches!(self.mode, Mode::Browse { .. }) && self.review.force_object {
             self.review.force_object = false;
@@ -861,7 +865,8 @@ impl Reader {
                     | Mode::PassThrough { .. }
                     | Mode::InputHelp { .. }
                     | Mode::Chooser { .. }
-                    | Mode::Prompt { .. } => None,
+                    | Mode::Prompt { .. }
+                    | Mode::Map { .. } => None,
                 };
                 let alive = |k: &NodeKey| !matches!(self.dir.view(*k), Lookup::Gone);
                 // A text window remembers the surface it was anchored on: when its node is
@@ -1148,7 +1153,8 @@ impl Reader {
             | Mode::PassThrough { .. }
             | Mode::InputHelp { .. }
             | Mode::Chooser { .. }
-            | Mode::Prompt { .. } => None,
+            | Mode::Prompt { .. }
+            | Mode::Map { .. } => None,
         };
         let key = match cur.nav {
             ReviewNode::Node(k) => Some(k),
@@ -3242,7 +3248,8 @@ impl Reader {
                 | Mode::PassThrough { .. }
                 | Mode::InputHelp { .. }
                 | Mode::Chooser { .. }
-                | Mode::Prompt { .. } => None,
+                | Mode::Prompt { .. }
+                | Mode::Map { .. } => None,
             };
             origin
                 .filter(|k| live(*k))
@@ -3719,7 +3726,8 @@ impl Reader {
             | Mode::PassThrough { .. }
             | Mode::InputHelp { .. }
             | Mode::Chooser { .. }
-            | Mode::Prompt { .. } => None,
+            | Mode::Prompt { .. }
+            | Mode::Map { .. } => None,
         };
         if self
             .review
@@ -5850,7 +5858,8 @@ impl Reader {
             Mode::PassThrough { .. }
             | Mode::InputHelp { .. }
             | Mode::Chooser { .. }
-            | Mode::Prompt { .. } => {}
+            | Mode::Prompt { .. }
+            | Mode::Map { .. } => {}
         }
     }
 
@@ -5872,7 +5881,8 @@ impl Reader {
             Mode::PassThrough { .. }
             | Mode::InputHelp { .. }
             | Mode::Chooser { .. }
-            | Mode::Prompt { .. } => {
+            | Mode::Prompt { .. }
+            | Mode::Map { .. } => {
                 self.say_error(t(M::MouseNoLocation), fx);
                 return;
             }
@@ -6305,7 +6315,8 @@ impl Reader {
                     | Mode::PassThrough { .. }
                     | Mode::InputHelp { .. }
                     | Mode::Chooser { .. }
-                    | Mode::Prompt { .. } => None,
+                    | Mode::Prompt { .. }
+                    | Mode::Map { .. } => None,
                 };
                 let key = surface.or(origin).or_else(|| self.current_node());
                 if let Some(k) = key.filter(|k| !matches!(self.dir.view(*k), Lookup::Gone)) {
@@ -6376,7 +6387,8 @@ impl Reader {
             | Mode::PassThrough { .. }
             | Mode::InputHelp { .. }
             | Mode::Chooser { .. }
-            | Mode::Prompt { .. } => return FindModelPick::Silent,
+            | Mode::Prompt { .. }
+            | Mode::Map { .. } => return FindModelPick::Silent,
         };
         if let Some(m) = self.review.cur.as_ref().and_then(|m| {
             (m.app == nav.app && (m.surface == nav || m.contains_node(nav))).then(|| Arc::clone(m))

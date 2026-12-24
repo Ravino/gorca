@@ -345,6 +345,8 @@ struct Shared {
     daemon: mpsc::Sender<DaemonRequest>,
     /// Startup notices the Reader speaks after the first settings snapshot.
     startup_notices: Vec<StartupNotice>,
+    /// Startup onboarding decision (ADR-0012 §2.9): tutorial, what's new, or none.
+    onboarding_boot: crate::onboarding::OnboardingBoot,
     /// Shared with the speech viewer: ids that must never be shown (ADR-0011 §2.6).
     viewer_gate: Arc<crate::viewer::ViewerGate>,
     /// In-memory presentation ring sink for the diagnostics bundle.
@@ -457,6 +459,7 @@ impl Core {
                 config,
                 daemon,
                 startup_notices: Vec::new(),
+                onboarding_boot: crate::onboarding::OnboardingBoot::None,
                 viewer_gate: Arc::new(crate::viewer::ViewerGate::new()),
                 presentation: None,
                 reader_probe: None,
@@ -803,6 +806,15 @@ impl Core {
     pub fn with_startup_notices(mut self, notices: Vec<StartupNotice>) -> Self {
         if let Some(sh) = Arc::get_mut(&mut self.shared) {
             sh.startup_notices = notices;
+        }
+        self
+    }
+
+    /// The daemon's onboarding startup decision (ADR-0012 §2.9). Call before [`Core::run`].
+    #[must_use]
+    pub fn with_onboarding_boot(mut self, boot: crate::onboarding::OnboardingBoot) -> Self {
+        if let Some(sh) = Arc::get_mut(&mut self.shared) {
+            sh.onboarding_boot = boot;
         }
         self
     }
@@ -2166,6 +2178,7 @@ async fn reader_loop(
         shared.senders.find.clone(),
     )))
     .with_startup_notices(shared.startup_notices.clone())
+    .with_onboarding_boot(shared.onboarding_boot.clone())
     .with_representation(shared.representation.clone())
     .with_experience(shared.experience.clone())
     .with_map(shared.map.clone());
@@ -2422,8 +2435,9 @@ async fn reader_loop(
 /// Queue a request for the config task. A prewarm is dropped first (the Reader folds on a
 /// miss); a save that cannot be queued is answered as failed, so the Reader never waits for it.
 fn send_daemon(shared: &Shared, req: DaemonRequest) {
+    let label = format!("{req:?}");
     if shared.daemon.try_send(req).is_err() {
-        tracing::warn!(request = ?req, "daemon request dropped: queue full");
+        tracing::warn!(request = %label, "daemon request dropped: queue full");
     }
 }
 

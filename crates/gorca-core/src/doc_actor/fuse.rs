@@ -43,6 +43,7 @@ use gorca_model::{AppId, ConnectorId, DocDelta, DocHint, NodeKey, SrcNode, SrcNo
 use crate::fact_runtime::{
     FactNodeIndex, FactRuntime, WriterLookup, doc_idx_of, doc_node_key, doc_scope,
 };
+use crate::hints::PluginHints;
 use crate::plugin_port::{
     FactOp, PluginBridge, PluginService, PluginSources, Row, ScopeSpec, Tree, now_ns,
 };
@@ -192,6 +193,8 @@ pub struct FuseStage {
     /// Source nodes whose effective hidden flag changed through a parent move; the next run
     /// hands them to the translator.
     hidden_changed: Vec<SrcNodeId>,
+    /// Advisory plugin hints/annotations of this document (explicit chooser surfaces only).
+    hints: Arc<PluginHints>,
 }
 
 /// The document's plugin scope: what opens it, and the open bridge with its engine sources.
@@ -405,7 +408,23 @@ impl FuseStage {
             structure_retired: Vec::new(),
             hidden_nodes: HashSet::new(),
             hidden_changed: Vec::new(),
+            hints: Arc::new(PluginHints::new()),
         }
+    }
+
+    /// Attach the document's shared advisory-hint store (explicit chooser surfaces only).
+    #[must_use]
+    pub fn with_hints(mut self, hints: Arc<PluginHints>) -> FuseStage {
+        self.hints = hints;
+        self
+    }
+
+    /// The advisory-hint store of this document.
+    #[cfg(test)]
+    #[allow(dead_code)]
+    #[must_use]
+    pub fn hints(&self) -> Arc<PluginHints> {
+        Arc::clone(&self.hints)
     }
 
     /// True when `idx` or one of its engine ancestors currently carries the existence `HIDDEN`
@@ -459,6 +478,7 @@ impl FuseStage {
         if let Some(pl) = self.plugins.as_mut() {
             pl.open = None;
         }
+        self.hints.clear();
         self.facts.engine.close_scope(self.facts.scope);
     }
 
@@ -654,6 +674,7 @@ impl FuseStage {
         }
         drop(bridge);
         sources.release();
+        self.hints.clear();
         let _ = self.pump_facts();
     }
 
@@ -703,8 +724,34 @@ impl FuseStage {
             return;
         };
         let ops: Vec<FactOp> = bridge.take_ops();
-        if !ops.is_empty() {
-            sources.apply(&mut self.ivm, &idx, ops);
+        let mut engine_ops = Vec::with_capacity(ops.len());
+        for op in ops {
+            match op {
+                FactOp::Hint { node, entry, .. } => {
+                    if let Some(src) = self.src_of.get(node as usize).copied().flatten() {
+                        self.hints.set(src, entry);
+                    }
+                }
+                FactOp::HintRetract {
+                    node,
+                    source,
+                    group,
+                    ..
+                } => {
+                    if let Some(src) = self.src_of.get(node as usize).copied().flatten() {
+                        self.hints.retract(src, group, &source);
+                    }
+                }
+                FactOp::HintClear { source, .. } => self.hints.clear_source(&source),
+                other @ (FactOp::Patch { .. }
+                | FactOp::Inferred { .. }
+                | FactOp::Retract { .. }
+                | FactOp::Mask { .. }
+                | FactOp::Unmask { .. }) => engine_ops.push(other),
+            }
+        }
+        if !engine_ops.is_empty() {
+            sources.apply(&mut self.ivm, &idx, engine_ops);
         }
     }
 
@@ -787,6 +834,7 @@ impl FuseStage {
     }
 
     fn reset(&mut self) {
+        self.hints.clear();
         // A new document: the scope closes (its actors stop) and opens again on the new URL.
         if let Some(p) = self.plugins.as_mut() {
             p.waiting.clear();
@@ -853,6 +901,7 @@ impl FuseStage {
         self.prompt_dialogs.remove(&n);
         self.prompt_windows.remove(&n);
         self.hidden_nodes.remove(&n);
+        let mut released = None;
         if let Some(slot) = self.src_of.get_mut(n.0 as usize)
             && let Some(src) = slot.take()
         {
@@ -861,6 +910,10 @@ impl FuseStage {
             }
             self.ids.remove(&src);
             self.free.push(n.0);
+            released = Some(src);
+        }
+        if let Some(src) = released {
+            self.hints.clear_node(src);
         }
     }
 
@@ -3126,6 +3179,55 @@ mod tests {
             }
         }
         assert!(is_secret(&s2, 2));
+    }
+
+    #[test]
+    fn plugin_hints_are_fresh_across_node_removal_reset_and_close() {
+        use crate::hints::{HintEntry, HintGroup, HintValue, NavHint};
+        let hints = Arc::new(PluginHints::new());
+        let mut s = FuseStage::new(setup()).with_hints(Arc::clone(&hints));
+        s.apply(&[
+            reset(1),
+            DocDelta::Upsert(vec![
+                node(1, SemRole::DocumentWeb, None),
+                node(2, SemRole::Button, Some("Go")),
+            ]),
+            kids(1, &[2]),
+        ]);
+        let entry = || HintEntry {
+            group: HintGroup::NavQuicknavHint,
+            value: HintValue::Nav(NavHint {
+                class_code: 7,
+                priority_milli: 500,
+                confidence_milli: 950,
+            }),
+            source: Arc::from("p0"),
+            tier: TrustTier::T2FirstParty,
+            p_milli: 850,
+            hedged: false,
+        };
+        hints.set(SrcNodeId(2), entry());
+        assert!(!hints.lookup(SrcNodeId(2)).is_empty());
+        // Removing the node releases its hints: a later node cannot inherit stale provenance.
+        s.apply(&[DocDelta::Children {
+            parent: SrcNodeId(1),
+            children: smallvec::SmallVec::new(),
+        }]);
+        assert!(hints.lookup(SrcNodeId(2)).is_empty());
+        // A reset clears every hint of the replaced document.
+        s.apply(&[
+            DocDelta::Upsert(vec![node(2, SemRole::Button, Some("Go"))]),
+            kids(1, &[2]),
+        ]);
+        hints.set(SrcNodeId(2), entry());
+        s.apply(&[
+            reset(1),
+            DocDelta::Upsert(vec![node(1, SemRole::DocumentWeb, None)]),
+        ]);
+        assert!(hints.is_empty());
+        hints.set(SrcNodeId(1), entry());
+        s.close();
+        assert!(hints.is_empty(), "closing the stage drops its hints");
     }
 
     use crate::fact_runtime::{FactEngine, extension_identity, simple_descriptor};

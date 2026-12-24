@@ -44,6 +44,9 @@ pub const CONTENT_INDEX_VERSION: &str = "content.v1+fusion.v1+similarity.v2+rela
 /// Parameter version of the learned content index (`learned.v1`, ADR-0039 §6.1).
 pub const CONTENT_INDEX_VERSION_LEARNED: &str =
     "content.v1+fusion.v1+similarity.v3+related.v2+learned.v1+enrich.v1";
+/// Parameter version of the learned v2 content index (`similarity.v4`, attention/enrichment).
+pub const CONTENT_INDEX_VERSION_LEARNED_V2: &str =
+    "content.v1+fusion.v1+similarity.v4+related.v2+learned.v2+enrich.v1";
 /// Parameter version echoed by Related v1 rankings.
 pub const RELATED_V1_VERSION: &str = "related.v1";
 /// Deterministic per-build projection work cap (MACs, D=512; ~500M ≈ 2.2k four-view nodes).
@@ -114,6 +117,15 @@ impl RelatedKey {
     pub fn for_content_learned(key: &FieldKey) -> Self {
         Self {
             params_version: CONTENT_INDEX_VERSION_LEARNED,
+            ..Self::from_field(key)
+        }
+    }
+
+    /// Derive the learned v2 content-backend index key from a field key.
+    #[must_use]
+    pub fn for_content_learned_v2(key: &FieldKey) -> Self {
+        Self {
+            params_version: CONTENT_INDEX_VERSION_LEARNED_V2,
             ..Self::from_field(key)
         }
     }
@@ -267,6 +279,28 @@ impl RelatedIndex {
         &self.node_views
     }
 
+    /// Deterministic undirected proximity edges of this index (for community grouping).
+    #[must_use]
+    pub fn proximity_edges(&self) -> Vec<gorca_content::WeightedEdge> {
+        let mut out = Vec::new();
+        for (from, list) in self.proximity.iter().enumerate() {
+            let Ok(a) = u32::try_from(from) else {
+                break;
+            };
+            for &(to, psi) in list {
+                if a < to && psi > 0 {
+                    out.push(gorca_content::WeightedEdge {
+                        a,
+                        b: to,
+                        weight: u32::from(psi),
+                    });
+                }
+            }
+        }
+        out.sort_unstable_by_key(|e| (e.a, e.b));
+        out
+    }
+
     /// Read-only prebuilt learned-space views (empty on the closed-form path).
     #[must_use]
     pub fn projected_views(&self) -> &[Option<ProjectedViewSet>] {
@@ -284,7 +318,9 @@ impl RelatedIndex {
     #[must_use]
     pub fn ranking_version(&self) -> &'static str {
         if self.learned_rank_ready() {
-            LEARNED_RANK_VERSION
+            self.learned
+                .as_deref()
+                .map_or(LEARNED_RANK_VERSION, LearnedOperators::rank_version)
         } else {
             gorca_content::RELATED_V2_VERSION
         }
@@ -774,7 +810,9 @@ pub(super) fn content_error_to_repr(err: &gorca_content::ContentError) -> ReprEr
         | gorca_content::ContentError::InvalidEnrich
         | gorca_content::ContentError::UnsupportedHops
         | gorca_content::ContentError::InvalidRanking
-        | gorca_content::ContentError::Export => ReprError::Internal,
+        | gorca_content::ContentError::Export
+        | gorca_content::ContentError::InvalidHierarchy
+        | gorca_content::ContentError::InvalidGist => ReprError::Internal,
     }
 }
 
@@ -1243,7 +1281,11 @@ fn build_related_index_mode(
         .saturating_add(projected_payload_bytes(&projected_views));
     let index = RelatedIndex {
         key: if content && learned_active {
-            RelatedKey::for_content_learned(key)
+            if learned.as_deref().is_some_and(LearnedOperators::is_v2) {
+                RelatedKey::for_content_learned_v2(key)
+            } else {
+                RelatedKey::for_content_learned(key)
+            }
         } else if content {
             RelatedKey::for_content(key)
         } else {
@@ -1599,9 +1641,14 @@ pub(crate) fn test_synthetic_learned_content_index(
         .map(|view| view.as_ref().and_then(|set| ops.project_viewset(set)))
         .collect();
     let mut index = test_synthetic_content_index(node_views);
+    let is_v2 = ops.is_v2();
     index.learned = Some(ops);
     index.projected_views = projected.into();
-    index.key.params_version = CONTENT_INDEX_VERSION_LEARNED;
+    index.key.params_version = if is_v2 {
+        CONTENT_INDEX_VERSION_LEARNED_V2
+    } else {
+        CONTENT_INDEX_VERSION_LEARNED
+    };
     index
 }
 

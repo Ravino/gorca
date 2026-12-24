@@ -351,3 +351,23 @@ cmd-report-map-partial-toggle = toggle partial map announcement
 cmd-report-experience-reset-toggle = toggle experience reset confirmation
 cmd-report-experience-unavailable-toggle = toggle experience unavailable announcement
 cmd-report-map-cell-toggle = toggle map cell member announcement
+
+
+cmd-map-open = open the map of the current scope
+cmd-map-move-up = move one non-empty map cell up
+cmd-map-move-down = move one non-empty map cell down
+cmd-map-move-left = move one non-empty map cell left
+cmd-map-move-right = move one non-empty map cell right
+cmd-map-zoom-in = zoom into the current map cell or open its members
+cmd-map-zoom-out = zoom out one map level or leave the map
+cmd-map-members-next = move to the next member of the current map cell
+cmd-map-members-prev = move to the previous member of the current map cell
+cmd-map-activate = activate the current map member and leave the map
+cmd-map-where = report the current map cell position, path, label and count
+cmd-map-lens = cycle the map lens
+cmd-map-focus = move the map cursor to the focused item's cell
+cmd-map-exit = leave the map
+cmd-map-source = choose content or experience map as the map source
+cmd-onboarding-start = start or restart the first-run tutorial
+cmd-onboarding-reset = reset onboarding to not started
+cmd-onboarding-status = report the onboarding state

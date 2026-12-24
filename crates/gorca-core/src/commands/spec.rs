@@ -107,7 +107,7 @@ impl RuntimeGate {
 pub struct ContextMask(u16);
 
 impl ContextMask {
-    pub const ANY: ContextMask = ContextMask(0b11_1111);
+    pub const ANY: ContextMask = ContextMask(0b111_1111);
     pub const BROWSE_ONLY: ContextMask = ContextMask(0b00_0100);
     /// Browse and Review (ADR-0039 §7): map commands, never Focus/Chooser/Prompt.
     pub const BROWSE_REVIEW: ContextMask = ContextMask(0b00_1100);
@@ -115,6 +115,10 @@ impl ContextMask {
     pub const FOCUS_BROWSE_REVIEW: ContextMask = ContextMask(0b00_1110);
     pub const CHOOSER_ONLY: ContextMask = ContextMask(0b01_0000);
     pub const PROMPT_ONLY: ContextMask = ContextMask(0b10_0000);
+    /// Map mode only (ADR-0002 §8.2, ADR-0039 §7).
+    pub const MAP_ONLY: ContextMask = ContextMask(0b100_0000);
+    /// Focus, Browse, Review and Map (open map from any navigation base).
+    pub const FOCUS_BROWSE_REVIEW_MAP: ContextMask = ContextMask(0b100_1110);
 
     /// The mask allowing exactly `ctxs` (extension commands declare theirs in the manifest).
     pub fn of(ctxs: &[ContextName]) -> ContextMask {
@@ -138,6 +142,7 @@ const fn bit(ctx: ContextName) -> u16 {
         ContextName::Review => 0b00_1000,
         ContextName::Chooser => 0b01_0000,
         ContextName::Prompt => 0b10_0000,
+        ContextName::Map => 0b100_0000,
     }
 }
 
@@ -501,6 +506,10 @@ mod tests {
         assert!(impl_names.contains(&"browse.map"));
         assert!(impl_names.contains(&"browse.experience_map"));
         assert!(impl_names.contains(&"experience.reset"));
+        assert!(impl_names.contains(&"map.source"));
+        assert!(impl_names.contains(&"onboarding.start"));
+        assert!(impl_names.contains(&"onboarding.reset"));
+        assert!(impl_names.contains(&"onboarding.status"));
         assert!(impl_names.contains(&"info.clipboard"));
         assert!(impl_names.contains(&"speech.copy_last"));
         // ADR-0009 M10: the seven braille commands.
@@ -511,7 +520,7 @@ mod tests {
         assert!(impl_names.contains(&"braille.pan_left_cell"));
         assert!(impl_names.contains(&"braille.pan_right_cell"));
         assert!(impl_names.contains(&"braille.refresh"));
-        assert_eq!(impl_names.len(), 298 + usize::from(cfg!(debug_assertions)));
+        assert_eq!(impl_names.len(), 317 + usize::from(cfg!(debug_assertions)));
     }
 
     #[test]

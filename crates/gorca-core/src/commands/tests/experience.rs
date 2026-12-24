@@ -472,3 +472,343 @@ fn flag_off_and_enabled_cold_start_navigation_outputs_are_identical() {
     assert_eq!(off.reader.mode().clone(), on.reader.mode().clone());
     assert_eq!(rt.counters().events, 1);
 }
+
+fn model_policy_for(command: CoreCmd, bias: f32, observations: u64) -> gorca_exp::ModelPolicy {
+    use gorca_exp::{DEFAULT_SEED, GruConfig, ModelPolicy, ModelState};
+    let config = GruConfig::default();
+    let layout = config.layout().expect("layout");
+    let bias_offset = layout.offset("C_bias").expect("C_bias");
+    let mut state = ModelState::fresh(config, DEFAULT_SEED).expect("model state");
+    let slot = usize::from(gorca_exp::slot_of_command(command as u16));
+    state.params[bias_offset + slot] = bias;
+    state.observations = observations;
+    state.adam_step = 1;
+    state.b1_pow = gorca_exp::ADAM_BETA1;
+    state.b2_pow = gorca_exp::ADAM_BETA2;
+    ModelPolicy::from_state(&state).expect("model policy")
+}
+
+#[test]
+fn model_suggestions_are_learned_when_warm_and_baseline_when_cold_or_off() {
+    // Flag-off baseline first item/title.
+    let mut off = fixture();
+    focus_snap(&mut off, 1, Role::Button, StateSet::empty());
+    let _ = off.run(CoreCmd::InfoSuggestions, 1);
+    let off_first = off
+        .reader
+        .chooser
+        .as_ref()
+        .and_then(|c| c.current_item())
+        .map(|i| i.label.to_string());
+    let off_title = off
+        .reader
+        .chooser
+        .as_ref()
+        .map(|c| c.title().rendered(gorca_i18n::language()).to_string());
+
+    // Cold model (observations = 0): rank returns None and the baseline order is identical.
+    let (rt_cold, _rx) = ExperienceRuntime::enabled_with_model(false, true, None, [31; 32]);
+    assert_eq!(rt_cold.layer_state_name("experience.model"), "starting");
+    rt_cold.test_publish_model(model_policy_for(CoreCmd::ObjectPrev, 5.0, 0));
+    let mut cold = fixture();
+    cold.reader.experience = rt_cold.clone();
+    focus_snap(&mut cold, 1, Role::Button, StateSet::empty());
+    let _ = cold.run(CoreCmd::InfoSuggestions, 1);
+    let cold_first = cold
+        .reader
+        .chooser
+        .as_ref()
+        .and_then(|c| c.current_item())
+        .map(|i| i.label.to_string());
+    assert_eq!(cold_first, off_first, "cold model falls back to baseline");
+    let cold_title = cold
+        .reader
+        .chooser
+        .as_ref()
+        .map(|c| c.title().rendered(gorca_i18n::language()).to_string());
+    assert_eq!(cold_title, off_title);
+
+    // Warm model: learned candidate wins, adaptive title, explain reason and attribution.
+    let (rt, _rx) = ExperienceRuntime::enabled_with_model(false, true, None, [32; 32]);
+    rt.test_publish_model(model_policy_for(CoreCmd::ObjectPrev, 15.0, 1_000_000));
+    let mut warm = fixture();
+    warm.reader.experience = rt.clone();
+    focus_snap(&mut warm, 1, Role::Button, StateSet::empty());
+    let fx = warm.run(CoreCmd::InfoSuggestions, 1);
+    let said = spoken(&fx).join(" ");
+    assert!(said.contains("ordered by experience"), "{said:?}");
+    let item = warm
+        .reader
+        .chooser
+        .as_ref()
+        .and_then(|c| c.current_item())
+        .expect("first suggestion");
+    assert_eq!(
+        item.label.as_ref(),
+        CoreCmd::ObjectPrev.spec().help_text(),
+        "model bias reorders suggestions"
+    );
+    assert!(
+        item.detail
+            .as_deref()
+            .is_some_and(|d| d.contains("navigation habits")),
+        "learned explain reason: {:?}",
+        item.detail
+    );
+    assert_eq!(rt.counters().predict_queries, 1);
+    assert!(!spoken(&fx).iter().any(|s| s.contains("secret text")));
+
+    // Model + heuristics chain: warm model wins over a heuristic store that prefers the baseline.
+    let (rt_chain, _rx) = ExperienceRuntime::enabled_with_model(true, true, None, [33; 32]);
+    let scope = rt_chain.scope();
+    let day = current_day();
+    let mut store = HeuristicStore::new(scope, day);
+    for _ in 0..80 {
+        store
+            .apply_event(&event(scope, day, CoreCmd::ObjectNext as u16))
+            .expect("heuristic event");
+    }
+    rt_chain.test_publish_store(store);
+    rt_chain.test_publish_model(model_policy_for(CoreCmd::ObjectPrev, 15.0, 1_000_000));
+    let mut chain = fixture();
+    chain.reader.experience = rt_chain.clone();
+    focus_snap(&mut chain, 1, Role::Button, StateSet::empty());
+    let _ = chain.run(CoreCmd::InfoSuggestions, 1);
+    let chain_first = chain
+        .reader
+        .chooser
+        .as_ref()
+        .and_then(|c| c.current_item())
+        .map(|i| i.label.to_string());
+    assert_eq!(
+        chain_first.as_deref(),
+        Some(CoreCmd::ObjectPrev.spec().help_text()),
+        "model stage ranks before heuristics when warm"
+    );
+
+    // Report flag off keeps learned ordering but drops the adaptive announcement suffix.
+    let mut quiet = fixture();
+    quiet.reader.experience = rt.clone();
+    Arc::make_mut(&mut quiet.reader.cmd.effective)
+        .report
+        .suggestions_adaptive = false;
+    focus_snap(&mut quiet, 1, Role::Button, StateSet::empty());
+    let _ = quiet.run(CoreCmd::InfoSuggestions, 1);
+    let title = quiet
+        .reader
+        .chooser
+        .as_ref()
+        .map(|c| c.title().rendered(gorca_i18n::language()).to_string());
+    assert_eq!(title.as_deref(), Some("suggestions"));
+    let first = quiet
+        .reader
+        .chooser
+        .as_ref()
+        .and_then(|c| c.current_item())
+        .map(|i| i.label.to_string());
+    assert_eq!(
+        first.as_deref(),
+        Some(CoreCmd::ObjectPrev.spec().help_text())
+    );
+}
+
+fn browse_hints_fixture() -> (Fx, Arc<crate::hints::PluginHints>) {
+    use crate::browse::{Scope, WebMode};
+    use crate::mode::{ModeMsg, WebCursor};
+    use gorca_doc::web::{DocOp, NodeData, NodeSpec, SubtreeSpec, WebDoc, channel_from};
+    use gorca_model::sem::{SemEntry, SemFlags, SemRole, Semantics};
+    use gorca_model::{DocId, SrcNodeId};
+
+    let mut f = fixture();
+    let public = Arc::new(NodeData {
+        src: Some(SrcNodeId(22)),
+        ..NodeData::default()
+    });
+    let secret_sem = Arc::new(SemEntry {
+        sem: Semantics {
+            role: SemRole::Link,
+            flags: SemFlags::SECRET,
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    let secret = Arc::new(NodeData {
+        src: Some(SrcNodeId(21)),
+        sem: Some(secret_sem),
+        ..NodeData::default()
+    });
+    let root = SubtreeSpec::with_children(
+        NodeSpec::new(SemRole::DocumentWeb),
+        vec![
+            SubtreeSpec::leaf(
+                NodeSpec::new(SemRole::Link)
+                    .name("Public link")
+                    .data(public),
+            ),
+            SubtreeSpec::leaf(
+                NodeSpec::new(SemRole::Link)
+                    .name("Secret link")
+                    .data(secret),
+            ),
+        ],
+    );
+    let mut doc = WebDoc::new(11);
+    doc.apply(&DocOp::InsertSubtree {
+        parent: None,
+        before: None,
+        subtree: Arc::new(root),
+    })
+    .expect("doc insert");
+    let (_writer, read) = channel_from(doc);
+    let docs = Arc::new(crate::DocDirectory::new());
+    let (ctl, _ctl_rx) = gorca_rt::mpsc::channel(1);
+    let (events, _events_rx) = gorca_rt::mpsc::channel(1);
+    docs.insert(crate::doc_actor::DocHandle {
+        doc: DocId(1),
+        app: app(),
+        root: key(1),
+        engine: gorca_model::WebEngine::None,
+        read,
+        ctl,
+        events,
+        orphans: Arc::default(),
+        repair_flag: Arc::default(),
+        timeline: Arc::default(),
+    });
+    let hints = docs.hints_for(DocId(1));
+    f.reader = f
+        .reader
+        .with_web(Arc::clone(&docs), Arc::new(crate::WebJoin::new()));
+    let _ = f.reader.handle(
+        ReaderMsg::Mode(ModeMsg::EnterBrowse { doc: DocId(1) }),
+        f.now,
+    );
+    f.reader.web.as_mut().expect("web state").mode = WebMode::Browse {
+        doc: DocId(1),
+        cur: WebCursor {
+            node: gorca_model::DocNodeId::from_parts(0, 0),
+            local: 0,
+        },
+        scope: Scope::Document,
+        sticky: false,
+    };
+    (f, hints)
+}
+
+fn browse_suggestion_detail(f: &mut Fx, cmd: CoreCmd) -> Option<String> {
+    let label = cmd.spec().help_text();
+    for _ in 0..32 {
+        if let Some(item) = f.reader.chooser.as_ref().and_then(|c| c.current_item())
+            && item.label.as_ref() == label
+        {
+            return item.detail.as_deref().map(str::to_owned);
+        }
+        let _ = f.run(CoreCmd::ChooserNext, 1);
+    }
+    None
+}
+
+#[test]
+fn suggestion_hints_carry_provenance_and_never_annotate_secret_nodes() {
+    use gorca_model::SrcNodeId;
+
+    let hint = |source: &str, hedged: bool| crate::hints::HintEntry {
+        group: crate::hints::HintGroup::NavQuicknavHint,
+        value: crate::hints::HintValue::Nav(crate::hints::NavHint {
+            class_code: 7,
+            priority_milli: 500,
+            confidence_milli: 950,
+        }),
+        source: Arc::from(source),
+        tier: gorca_model::sem::TrustTier::T2FirstParty,
+        p_milli: 850,
+        hedged,
+    };
+
+    // A secret node's hint must never annotate the suggestion even when its source sorts first.
+    let (mut f, hints) = browse_hints_fixture();
+    hints.set(SrcNodeId(21), hint("p-secret", false));
+    hints.set(SrcNodeId(22), hint("p0", false));
+    let _ = f.run(CoreCmd::InfoSuggestions, 1);
+    let detail = browse_suggestion_detail(&mut f, CoreCmd::QuicknavNextLink).expect("link item");
+    assert_eq!(detail, "suggested by plugin hint from p0");
+    assert!(!detail.contains("p-secret"), "{detail:?}");
+
+    // Hedged hints are explicitly marked as unverified.
+    let (mut g, hints) = browse_hints_fixture();
+    hints.set(SrcNodeId(22), hint("p1", true));
+    let _ = g.run(CoreCmd::InfoSuggestions, 1);
+    let detail = browse_suggestion_detail(&mut g, CoreCmd::QuicknavNextLink).expect("link item");
+    assert_eq!(detail, "suggested by unverified plugin hint from p1");
+}
+
+#[test]
+fn frozen_model_vocabulary_derives_from_core_command_discriminants() {
+    use crate::commands::CoreCmd;
+    use gorca_exp::{VOCAB_IDS, command_of_slot, slot_of_command};
+    let commands: [(u8, CoreCmd); 47] = [
+        (1, CoreCmd::ObjectNext),
+        (2, CoreCmd::ObjectPrev),
+        (3, CoreCmd::ObjectParent),
+        (4, CoreCmd::ObjectFirstChild),
+        (5, CoreCmd::ObjectNextInFlow),
+        (6, CoreCmd::ObjectPrevInFlow),
+        (7, CoreCmd::ReviewNextLine),
+        (8, CoreCmd::ReviewPrevLine),
+        (9, CoreCmd::ReviewNextWord),
+        (10, CoreCmd::ReviewPrevWord),
+        (11, CoreCmd::ReviewNextChar),
+        (12, CoreCmd::ReviewPrevChar),
+        (13, CoreCmd::ReviewTop),
+        (14, CoreCmd::ReviewBottom),
+        (15, CoreCmd::ReviewNextPage),
+        (16, CoreCmd::ReviewPrevPage),
+        (17, CoreCmd::BrowseCursorNextLine),
+        (18, CoreCmd::BrowseCursorPrevLine),
+        (19, CoreCmd::BrowseCursorNextWord),
+        (20, CoreCmd::BrowseCursorPrevWord),
+        (21, CoreCmd::BrowseCursorPageDown),
+        (22, CoreCmd::BrowseCursorPageUp),
+        (23, CoreCmd::QuicknavNextHeading),
+        (24, CoreCmd::QuicknavPrevHeading),
+        (25, CoreCmd::QuicknavNextLink),
+        (26, CoreCmd::QuicknavPrevLink),
+        (27, CoreCmd::QuicknavNextLandmark),
+        (28, CoreCmd::QuicknavPrevLandmark),
+        (29, CoreCmd::BrowseContainerStart),
+        (30, CoreCmd::BrowseContainerEnd),
+        (31, CoreCmd::BrowseActivate),
+        (32, CoreCmd::BrowseFind),
+        (33, CoreCmd::QuicknavNextList),
+        (34, CoreCmd::QuicknavPrevList),
+        (35, CoreCmd::QuicknavNextListItem),
+        (36, CoreCmd::QuicknavPrevListItem),
+        (37, CoreCmd::QuicknavNextCheckbox),
+        (38, CoreCmd::QuicknavPrevCheckbox),
+        (39, CoreCmd::QuicknavNextGraphic),
+        (40, CoreCmd::QuicknavPrevGraphic),
+        (41, CoreCmd::QuicknavNextButton),
+        (42, CoreCmd::QuicknavPrevButton),
+        (43, CoreCmd::QuicknavNextFormField),
+        (44, CoreCmd::QuicknavPrevFormField),
+        (45, CoreCmd::QuicknavNextEdit),
+        (46, CoreCmd::QuicknavPrevEdit),
+        (47, CoreCmd::QuicknavNextRadio),
+    ];
+    assert_eq!(VOCAB_IDS[0], 0);
+    for (slot, cmd) in commands {
+        let id = cmd as u16;
+        assert_eq!(VOCAB_IDS[usize::from(slot)], id, "slot {slot} id");
+        assert_eq!(command_of_slot(slot), id);
+        assert_eq!(slot_of_command(id), slot);
+    }
+    // The two caller baseline lists are slots 1..=16 and 17..=32 in frozen order.
+    assert_eq!(
+        crate::experience::navigation_candidates_for_context(gorca_config::ContextName::Focus),
+        VOCAB_IDS[1..17]
+    );
+    assert_eq!(
+        crate::experience::navigation_candidates_for_context(gorca_config::ContextName::Browse),
+        VOCAB_IDS[17..33]
+    );
+}

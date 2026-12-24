@@ -22,7 +22,7 @@ pub use types::{
     ChooserEffect, ChooserItem, ChooserListenerHandle, ChooserOut, ChooserPageListener,
     ChooserPageMsg, ChooserTitle, EXT_PAGE_DEADLINE, FILTER_CHECK_EVERY, FoldedFilter, ItemKey,
     ItemState, MAX_CHOOSER_TITLE_CHARS, MAX_EXT_PAGE_BYTES, MAX_EXT_PAGE_ITEMS, PAGE_ITEMS,
-    PREFETCH_MARGIN, Page, PageError, PageRequest, PageResult, TAG_COMMAND, TAG_EXPERIENCE_RESET,
-    TAG_FIND_HISTORY, TAG_MAP, TAG_NOTIFICATION, TAG_REPRESENT, TAG_SPEECH_HISTORY, key_tag,
-    tagged_key,
+    PREFETCH_MARGIN, Page, PageError, PageRequest, PageResult, TAG_COMMAND, TAG_EXPERIENCE_MAP,
+    TAG_EXPERIENCE_RESET, TAG_FIND_HISTORY, TAG_MAP, TAG_MAP_SOURCE, TAG_NOTIFICATION,
+    TAG_REPRESENT, TAG_SPEECH_HISTORY, key_tag, tagged_key,
 };

@@ -917,16 +917,36 @@ impl Reader {
             CoreCmd::BrowseCoverageList => self.cmd_browse_coverage_list(fx),
             CoreCmd::BrowseCoverageAlternative => self.cmd_browse_coverage_alternative(fx),
             CoreCmd::BrowseRelated => self.cmd_browse_related(fx),
+            CoreCmd::BrowseGist => self.cmd_browse_gist(rep, fx),
             CoreCmd::InfoSuggestions => self.cmd_info_suggestions(rep, fx),
             CoreCmd::BrowseMap => self.cmd_browse_map(fx),
             CoreCmd::BrowseExperienceMap => self.cmd_browse_experience_map(fx),
             CoreCmd::ExperienceReset => self.cmd_experience_reset(fx),
+            CoreCmd::MapOpen => self.cmd_map_open(fx),
+            CoreCmd::MapMoveUp => self.cmd_map_move(gorca_map::MapDir::Up, fx),
+            CoreCmd::MapMoveDown => self.cmd_map_move(gorca_map::MapDir::Down, fx),
+            CoreCmd::MapMoveLeft => self.cmd_map_move(gorca_map::MapDir::Left, fx),
+            CoreCmd::MapMoveRight => self.cmd_map_move(gorca_map::MapDir::Right, fx),
+            CoreCmd::MapZoomIn => self.cmd_map_zoom_in(fx),
+            CoreCmd::MapZoomOut => self.cmd_map_zoom_out(fx),
+            CoreCmd::MapMembersNext => self.cmd_map_members(true, fx),
+            CoreCmd::MapMembersPrev => self.cmd_map_members(false, fx),
+            CoreCmd::MapActivate => self.cmd_map_activate(fx),
+            CoreCmd::MapWhere => self.cmd_map_where(fx),
+            CoreCmd::MapLens => self.cmd_map_lens(fx),
+            CoreCmd::MapFocus => self.cmd_map_focus(fx),
+            CoreCmd::MapExit => self.cmd_map_exit(fx),
+            CoreCmd::MapSource => self.cmd_map_source(fx),
+            CoreCmd::OnboardingStart => self.cmd_onboarding_start(fx),
+            CoreCmd::OnboardingReset => self.cmd_onboarding_reset(fx),
+            CoreCmd::OnboardingStatus => self.cmd_onboarding_status(fx),
             planned_cmds!() => {
                 // Declared but not implemented: the keymap never routes these (inert), so this
                 // is only reachable through a stale table. Say so instead of staying silent.
                 self.say_error(t(M::CommandNotAvailable), fx);
             }
         }
+        self.onboarding_on_command(c, fx);
         self.experience_commit(experience_event, now);
     }
 
@@ -1411,6 +1431,7 @@ impl Reader {
             },
             ControlMsg::ReaderRestart => self.announce(t(M::Restart), fx),
             ControlMsg::Plugin(n) => self.on_plugin_notice(n, fx),
+            ControlMsg::Onboarding(n) => self.on_onboarding_notice(n, fx),
             ControlMsg::Control(req) => self.on_control_request(*req, now, fx),
         }
     }
@@ -1539,6 +1560,8 @@ impl Reader {
             || self.keys.commands != l.mode_keys.commands
             || self.keys.exact != l.mode_keys.exact
             || self.keys.quick_nav != l.mode_keys.quick_nav
+            || self.keys.map_commands != l.mode_keys.map_commands
+            || self.keys.map_exact != l.mode_keys.map_exact
             || self.keys.web_escape != l.mode_keys.web_escape
             || self.keys.letters != l.mode_keys.letters
             || self.keys.gated != l.mode_keys.gated
@@ -1594,6 +1617,9 @@ impl Reader {
             t(M::SettingsReloaded).to_owned()
         };
         match l.cause {
+            // Onboarding patches gorca.toml from the daemon; the watcher reports FileChanged and
+            // that self-write must not talk over the next tutorial prompt (ADR-0012 §2.9).
+            LoadCause::FileChanged if self.onboarding_active() => {}
             LoadCause::Explicit if control_reload.is_some() => {}
             LoadCause::FileChanged | LoadCause::Explicit => {
                 self.announce(&reloaded, fx);
@@ -1612,6 +1638,9 @@ impl Reader {
         }
         if l.cause == LoadCause::Startup && !self.startup_notices_done {
             self.flush_startup_notices(fx);
+        }
+        if l.cause == LoadCause::Startup && self.onboarding_boot_ready() {
+            self.onboarding_start_boot(fx);
         }
         if let Some(reply) = control_reload {
             super::control::reply_reload(&reply, l);

@@ -26,6 +26,8 @@ pub enum ModeKind {
     Chooser,
     /// Single-line text prompt (ADR-0034).
     Prompt,
+    /// Map surface navigation (ADR-0002 §8, ADR-0039 §5.3).
+    Map,
 }
 
 /// Lookup context published with every grab set (ADR-0005 5.2).
@@ -94,9 +96,11 @@ impl Bypass {
             ModeKind::InputHelp => Bypass::INPUT_HELP,
             ModeKind::Chooser => Bypass::CHOOSER,
             ModeKind::Prompt => Bypass::PROMPT,
-            ModeKind::Focus | ModeKind::Browse | ModeKind::Review | ModeKind::PassThrough => {
-                Bypass::empty()
-            }
+            ModeKind::Focus
+            | ModeKind::Browse
+            | ModeKind::Review
+            | ModeKind::PassThrough
+            | ModeKind::Map => Bypass::empty(),
         }
     }
 }
@@ -127,6 +131,7 @@ pub enum TableKind {
     Review,
     Chooser,
     Prompt,
+    Map,
 }
 
 impl TableKind {
@@ -138,6 +143,7 @@ impl TableKind {
             TableKind::Review => 3,
             TableKind::Chooser => 4,
             TableKind::Prompt => 5,
+            TableKind::Map => 6,
         }
     }
 }
@@ -147,12 +153,12 @@ type Table = HashMap<(ChordKey, u8), Option<Bound>>;
 /// Immutable chord tables. A `None` entry is a tombstone (KC-3): it blocks fall-through.
 #[derive(Clone, Debug, Default)]
 pub struct CompiledKeymap {
-    tables: [Table; 6],
+    tables: [Table; 7],
     /// Braille general layers split as in ADR-0009 §10.3: user file and shipped presets.
-    braille_user: [Table; 6],
-    braille_preset: [Table; 6],
+    braille_user: [Table; 7],
+    braille_preset: [Table; 7],
     /// Per-display-driver braille tables (`brl:<driver>`), keyed by lower-case driver code.
-    driver_tables: BTreeMap<Box<str>, [Table; 6]>,
+    driver_tables: BTreeMap<Box<str>, [Table; 7]>,
     /// Keysyms of the gorca modifiers in effect (CapsLock may have been dropped).
     pub modifiers: Vec<u32>,
     /// Commands the lane itself triggers.
@@ -217,7 +223,7 @@ impl CompiledKeymap {
     /// own context only). Any entry, tombstone included, decides for the group.
     #[allow(clippy::option_option)] // outer "found", inner tombstone
     fn probe_group(
-        tables: &[Table; 6],
+        tables: &[Table; 7],
         mode: ModeKind,
         key: ChordKey,
         presses: u8,
@@ -428,7 +434,8 @@ pub(crate) const fn modal_table(mode: ModeKind) -> Option<TableKind> {
         | ModeKind::Browse
         | ModeKind::Review
         | ModeKind::PassThrough
-        | ModeKind::InputHelp => None,
+        | ModeKind::InputHelp
+        | ModeKind::Map => None,
     }
 }
 
@@ -438,6 +445,7 @@ const fn specific_table(mode: ModeKind) -> TableKind {
         ModeKind::Review => TableKind::Review,
         ModeKind::Chooser => TableKind::Chooser,
         ModeKind::Prompt => TableKind::Prompt,
+        ModeKind::Map => TableKind::Map,
         ModeKind::Focus | ModeKind::PassThrough | ModeKind::InputHelp => TableKind::Focus,
     }
 }

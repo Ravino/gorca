@@ -572,6 +572,10 @@ pub struct Reader {
     /// Supervisor notices waiting for the startup settings snapshot.
     pub(crate) startup_notices: Vec<crate::commands::StartupNotice>,
     pub(crate) startup_notices_done: bool,
+    /// Reader-side onboarding flow (ADR-0012 §2.9); inactive until the daemon boots it.
+    pub(crate) onboarding: crate::onboarding::flow::OnboardingRuntime,
+    /// The daemon's startup onboarding decision, applied after the first settings load.
+    pub(crate) onboarding_boot: crate::onboarding::OnboardingBoot,
     /// Add-on notices that arrived before the first settings snapshot (ADR-0031 §2.3.2): they
     /// wait like the startup notices so `report.addon_*` is already loaded.
     pub(crate) startup_plugin_notices: Vec<crate::commands::PluginNotice>,
@@ -617,6 +621,8 @@ pub struct Reader {
     pub(crate) map: crate::map::MapRuntime,
     /// Last eligible navigation event's command id and receipt time (coarse dwell only).
     pub(crate) experience_last: Option<(u16, Instant)>,
+    /// Outcome code of the last eligible navigation event (causal model feature).
+    pub(crate) experience_last_outcome: Option<u8>,
     /// Last sequence number assigned to an experience event.
     pub(crate) experience_seq: u64,
     /// Channel override for a command dispatched from the chooser (ADR-0039).
@@ -629,6 +635,8 @@ pub struct Reader {
     pub(crate) related_chooser: Option<crate::mode::ChooserId>,
     /// The open content-map chooser id, when the chooser belongs to the content map.
     pub(crate) map_chooser: Option<crate::mode::ChooserId>,
+    /// Active `Mode::Map` navigation session (ADR-0002 §8); `None` outside the map.
+    pub(crate) map_mode: Option<crate::map::MapSession>,
 }
 
 /// Revalidation and correction counters (B-1 M-6).
@@ -710,6 +718,8 @@ impl Reader {
             term_provider: None,
             startup_notices: Vec::new(),
             startup_notices_done: false,
+            onboarding: crate::onboarding::flow::OnboardingRuntime::default(),
+            onboarding_boot: crate::onboarding::OnboardingBoot::None,
             startup_plugin_notices: Vec::new(),
             presentation: None,
             plugins: None,
@@ -732,12 +742,14 @@ impl Reader {
             experience: crate::experience::ExperienceRuntime::off(),
             map: crate::map::MapRuntime::off(),
             experience_last: None,
+            experience_last_outcome: None,
             experience_seq: 0,
             experience_channel: None,
             experience_chooser_rank: None,
             coverage_chooser: None,
             related_chooser: None,
             map_chooser: None,
+            map_mode: None,
         }
     }
 
@@ -1097,6 +1109,7 @@ impl Reader {
                 self.clipboard_timer(now, &mut fx);
                 self.input_profile_timer(&mut fx);
                 self.braille_timer(now, &mut fx);
+                self.map_timer(&mut fx);
             }
         }
         self.review_text_after(now, &mut fx);

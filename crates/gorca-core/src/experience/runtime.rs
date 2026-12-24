@@ -8,10 +8,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use gorca_config::ExperimentalSettings;
-use gorca_exp::{ExpError, HeuristicStore, InstallKey};
+use gorca_exp::{
+    CheckpointGate, ExpError, ExperienceMapState, HeuristicStore, InstallKey, ModelPolicy,
+};
 use gorca_layer::{
-    Capabilities, DegradeCode, EXP_V1, LayerBudgets, LayerDescriptor, LayerEvent, LayerHealth,
-    LayerId, LayerKind, LayerRegistry, LayerState, MAP_V1, PrivacyClass, capability,
+    Capabilities, DegradeCode, EXP_V1, EXP_V2, LayerBudgets, LayerDescriptor, LayerEvent,
+    LayerHealth, LayerId, LayerKind, LayerRegistry, LayerState, MAP_V1, PrivacyClass, capability,
 };
 use gorca_rt::mpsc;
 
@@ -25,6 +27,14 @@ pub const EXP_QUERY_DEADLINE: Duration = Duration::from_millis(50);
 pub const CHECKPOINT_SAVE_INTERVAL: Duration = Duration::from_secs(300);
 /// Deadline of one checkpoint load or save on the blocking thread.
 pub const CHECKPOINT_IO_DEADLINE: Duration = Duration::from_millis(750);
+/// Recurrent-model training trigger: events since the last batch.
+pub const MODEL_TRAIN_EVENTS: u64 = gorca_exp::TRAIN_EVENT_TRIGGER;
+/// Recurrent-model training trigger: idle window with pending events.
+pub const MODEL_TRAIN_IDLE: Duration = gorca_exp::TRAIN_IDLE;
+/// Recurrent-model training slice budget (chunking/preemption unit).
+pub const MODEL_TRAIN_SLICE: Duration = gorca_exp::TRAIN_SLICE_BUDGET;
+/// Recurrent-model RAM-only replay cap (never persisted).
+pub const MODEL_REPLAY_MAX_BYTES: usize = gorca_exp::REPLAY_MAX_BYTES;
 
 /// Stable layer id of the deterministic heuristic policy.
 pub const LAYER_EXPERIENCE_HEURISTICS: &str = "experience.heuristics";
@@ -32,8 +42,17 @@ pub const LAYER_EXPERIENCE_HEURISTICS: &str = "experience.heuristics";
 pub const LAYER_EXPERIENCE_MODEL: &str = "experience.model";
 /// Stable layer id of the reserved content map.
 pub const LAYER_MAP_CONTENT: &str = "map.content";
-/// Stable layer id of the reserved experience map.
+/// Stable layer id of the experience map.
 pub const LAYER_MAP_EXPERIENCE: &str = "map.experience";
+
+/// Published immutable experience-map generation (codebook + counts only).
+#[derive(Clone, Debug)]
+pub struct ExperienceMapSnapshot {
+    /// Monotonic generation counter inside this process.
+    pub generation: u64,
+    /// Persisted-style codebook and counts (no text, raw events or vectors).
+    pub state: std::sync::Arc<ExperienceMapState>,
+}
 
 /// Coarse day bucket from the wall clock (`UNIX_EPOCH` / 86400); raw timestamps are never
 /// stored in events or checkpoints.
@@ -52,6 +71,8 @@ pub enum ExperienceRequest {
     Reset { all: bool },
     /// Persist the current aggregate checkpoint.
     Save,
+    /// Internal/test seam: schedule a recurrent-model training batch now.
+    Train,
     /// Test/control barrier: ack once all earlier requests were processed.
     Barrier(tokio::sync::oneshot::Sender<()>),
 }
@@ -224,6 +245,10 @@ pub(crate) struct ExperienceShared {
     pub(crate) ring: Option<Mutex<EventRing>>,
     pub(crate) notify: tokio::sync::Notify,
     pub(crate) policy: Mutex<Option<Arc<HeuristicStore>>>,
+    /// Published immutable recurrent-model snapshot (weights only; moments stay on the worker).
+    pub(crate) model_policy: Mutex<Option<Arc<ModelPolicy>>>,
+    /// Published immutable experience-map snapshot (codebook + counts only).
+    pub(crate) map_policy: Mutex<Option<Arc<ExperienceMapSnapshot>>>,
     pub(crate) counters: ExperienceCounters,
     pub(crate) layers: Mutex<LayerRegistry>,
     pub(crate) tx: Mutex<Option<mpsc::Sender<ExperienceRequest>>>,
@@ -231,11 +256,19 @@ pub(crate) struct ExperienceShared {
     pub(crate) persist_ok: Mutex<bool>,
     /// Pending reset request (`Some(all)`); survives a full command queue and restarts.
     pub(crate) pending_reset: Mutex<Option<bool>>,
+    /// Publication gate shared with blocking checkpoint writers (reset epoch/save sequence).
+    pub(crate) checkpoint_gate: Arc<CheckpointGate>,
     /// Delivery sink for asynchronous worker outcomes (reset confirmation).
     pub(crate) background: Mutex<Option<mpsc::Sender<crate::reader::BackgroundMsg>>>,
     /// Test-only fault injection for the supervised worker (0 none, 1 panic next drain).
     #[cfg(test)]
     pub(crate) worker_fault: std::sync::atomic::AtomicU8,
+    /// Test-only fault injection for the model trainer (0 none, 1 poison weights next batch).
+    #[cfg(test)]
+    pub(crate) model_fault: std::sync::atomic::AtomicU8,
+    /// Test-only slow-checkpoint-write delay in milliseconds (before the blocking write).
+    #[cfg(test)]
+    pub(crate) checkpoint_delay_ms: std::sync::atomic::AtomicU64,
 }
 
 impl std::fmt::Debug for ExperienceShared {
@@ -287,14 +320,21 @@ impl ExperienceRuntime {
                 ring: None,
                 notify: tokio::sync::Notify::new(),
                 policy: Mutex::new(None),
+                model_policy: Mutex::new(None),
+                map_policy: Mutex::new(None),
                 counters: ExperienceCounters::default(),
                 layers: Mutex::new(LayerRegistry::new()),
                 tx: Mutex::new(None),
                 persist_ok: Mutex::new(true),
                 pending_reset: Mutex::new(None),
+                checkpoint_gate: Arc::new(CheckpointGate::new()),
                 background: Mutex::new(None),
                 #[cfg(test)]
                 worker_fault: std::sync::atomic::AtomicU8::new(0),
+                #[cfg(test)]
+                model_fault: std::sync::atomic::AtomicU8::new(0),
+                #[cfg(test)]
+                checkpoint_delay_ms: std::sync::atomic::AtomicU64::new(0),
             }),
         }
     }
@@ -364,6 +404,55 @@ impl ExperienceRuntime {
         )
     }
 
+    /// Deterministic test constructor with explicit heuristics/model flags, install key and
+    /// scope directory.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn enabled_with_model(
+        heuristics: bool,
+        model: bool,
+        state_dir: Option<PathBuf>,
+        key: [u8; 32],
+    ) -> (Self, Option<mpsc::Receiver<ExperienceRequest>>) {
+        let key = InstallKey::from_bytes(key);
+        let scope = key.scope_tag(b"global");
+        Self::enabled_inner(
+            heuristics,
+            model,
+            false,
+            false,
+            scope,
+            state_dir,
+            #[cfg(test)]
+            None,
+        )
+    }
+
+    /// Deterministic test constructor with explicit heuristics/model/map flags, install key and
+    /// scope directory.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn enabled_with_map(
+        heuristics: bool,
+        model: bool,
+        map: bool,
+        state_dir: Option<PathBuf>,
+        key: [u8; 32],
+    ) -> (Self, Option<mpsc::Receiver<ExperienceRequest>>) {
+        let key = InstallKey::from_bytes(key);
+        let scope = key.scope_tag(b"global");
+        Self::enabled_inner(
+            heuristics,
+            model,
+            map,
+            false,
+            scope,
+            state_dir,
+            #[cfg(test)]
+            None,
+        )
+    }
+
     #[allow(clippy::fn_params_excessive_bools)]
     fn enabled_inner(
         heuristics: bool,
@@ -394,14 +483,21 @@ impl ExperienceRuntime {
                 ring: Some(Mutex::new(EventRing::new())),
                 notify: tokio::sync::Notify::new(),
                 policy: Mutex::new(policy),
+                model_policy: Mutex::new(None),
+                map_policy: Mutex::new(None),
                 counters: ExperienceCounters::default(),
                 layers: Mutex::new(registry),
                 tx: Mutex::new(Some(tx)),
                 persist_ok: Mutex::new(true),
                 pending_reset: Mutex::new(None),
+                checkpoint_gate: Arc::new(CheckpointGate::new()),
                 background: Mutex::new(None),
                 #[cfg(test)]
                 worker_fault: std::sync::atomic::AtomicU8::new(0),
+                #[cfg(test)]
+                model_fault: std::sync::atomic::AtomicU8::new(0),
+                #[cfg(test)]
+                checkpoint_delay_ms: std::sync::atomic::AtomicU64::new(0),
             }),
         };
         (rt, Some(rx))
@@ -425,14 +521,21 @@ impl ExperienceRuntime {
                 ring: None,
                 notify: tokio::sync::Notify::new(),
                 policy: Mutex::new(None),
+                model_policy: Mutex::new(None),
+                map_policy: Mutex::new(None),
                 counters: ExperienceCounters::default(),
                 layers: Mutex::new(registry),
                 tx: Mutex::new(None),
                 persist_ok: Mutex::new(false),
                 pending_reset: Mutex::new(None),
+                checkpoint_gate: Arc::new(CheckpointGate::new()),
                 background: Mutex::new(None),
                 #[cfg(test)]
                 worker_fault: std::sync::atomic::AtomicU8::new(0),
+                #[cfg(test)]
+                model_fault: std::sync::atomic::AtomicU8::new(0),
+                #[cfg(test)]
+                checkpoint_delay_ms: std::sync::atomic::AtomicU64::new(0),
             }),
         }
     }
@@ -449,16 +552,101 @@ impl ExperienceRuntime {
         self.shared.enabled && self.shared.heuristics
     }
 
-    /// Whether the reserved model flag is effective (never served in 0.8).
+    /// Whether the recurrent model flag is effective (`experience && experience_model`).
     #[must_use]
     pub fn model_enabled(&self) -> bool {
         self.shared.enabled && self.shared.model
     }
 
-    /// Whether the reserved experience map flag is effective (never served in 0.8).
+    /// Whether the experience map flag is effective (`experience && experience_map`).
     #[must_use]
     pub fn experience_map_enabled(&self) -> bool {
         self.shared.enabled && self.shared.map
+    }
+
+    /// Latest published experience-map generation, when one is ready.
+    #[must_use]
+    pub fn map_snapshot(&self) -> Option<Arc<ExperienceMapSnapshot>> {
+        if !self.shared.enabled || !self.shared.map {
+            return None;
+        }
+        self.shared
+            .map_policy
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Publish an immutable experience-map generation and mark `map.experience` ready.
+    pub(crate) fn publish_map_snapshot(
+        &self,
+        state: Arc<ExperienceMapState>,
+        generation: u64,
+    ) -> u64 {
+        let generation = generation.max(1);
+        *self
+            .shared
+            .map_policy
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) =
+            Some(Arc::new(ExperienceMapSnapshot { generation, state }));
+        let event = match self.layer_state(LAYER_MAP_EXPERIENCE) {
+            Some(LayerState::Starting) => LayerEvent::InitReady { generation },
+            Some(LayerState::Ready { .. }) => LayerEvent::RefreshDone,
+            Some(LayerState::Degraded {
+                serving: Some(old), ..
+            }) => LayerEvent::RecoverReady {
+                generation: generation.max(old.saturating_add(1)),
+            },
+            Some(LayerState::Degraded { serving: None, .. } | LayerState::Failed { .. }) => {
+                LayerEvent::RecoverReady { generation }
+            }
+            Some(LayerState::Disabled | LayerState::Stopped) | None => return generation,
+        };
+        self.transition(LAYER_MAP_EXPERIENCE, event);
+        generation
+    }
+
+    /// Clear any published experience-map snapshot (reset/failure without a serving map).
+    pub(crate) fn clear_map_snapshot(&self) {
+        *self
+            .shared
+            .map_policy
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = None;
+    }
+
+    /// Experience-map build/update failed or missed a deadline (previous snapshot kept serving).
+    pub(crate) fn experience_map_layer_failed(&self, reason: DegradeCode) {
+        let event = match self.layer_state(LAYER_MAP_EXPERIENCE) {
+            Some(LayerState::Starting) => LayerEvent::InitFailed { reason },
+            Some(LayerState::Ready { .. }) => LayerEvent::Fault { reason },
+            Some(LayerState::Degraded { .. } | LayerState::Failed { .. }) => {
+                LayerEvent::RetryFailed { reason }
+            }
+            Some(LayerState::Disabled | LayerState::Stopped) | None => return,
+        };
+        self.transition(LAYER_MAP_EXPERIENCE, event);
+    }
+
+    /// Experience-map fallback (too little data/degenerate): no snapshot, layer ready and empty.
+    pub(crate) fn experience_map_layer_fallback(&self, generation: u64) {
+        let generation = generation.max(1);
+        *self
+            .shared
+            .map_policy
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = None;
+        let event = match self.layer_state(LAYER_MAP_EXPERIENCE) {
+            Some(LayerState::Starting) => LayerEvent::InitReady { generation },
+            Some(LayerState::Ready { .. }) => LayerEvent::RefreshDone,
+            Some(LayerState::Degraded { serving: None, .. } | LayerState::Failed { .. }) => {
+                LayerEvent::RecoverReady { generation }
+            }
+            Some(LayerState::Degraded { .. }) => LayerEvent::RecoverReady { generation },
+            Some(LayerState::Disabled | LayerState::Stopped) | None => return,
+        };
+        self.transition(LAYER_MAP_EXPERIENCE, event);
     }
 
     /// The opaque scope tag of this runtime (text-free hash).
@@ -523,6 +711,21 @@ impl ExperienceRuntime {
         }
         self.shared
             .policy
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Latest published recurrent-model snapshot when the model layer is serving; `None` while
+    /// disabled, cold (layer not ready), degraded after divergence or when the checkpoint failed
+    /// closed.
+    #[must_use]
+    pub fn model_snapshot(&self) -> Option<Arc<ModelPolicy>> {
+        if !self.model_enabled() || !self.layer_serving(LAYER_EXPERIENCE_MODEL) {
+            return None;
+        }
+        self.shared
+            .model_policy
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
@@ -677,6 +880,20 @@ impl ExperienceRuntime {
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner) = Some(fresh);
         }
+        if self.shared.model {
+            *self
+                .shared
+                .model_policy
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = None;
+        }
+        if self.shared.map {
+            *self
+                .shared
+                .map_policy
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = None;
+        }
         {
             let mut pending = self
                 .shared
@@ -719,6 +936,23 @@ impl ExperienceRuntime {
             .clone();
         if let Some(tx) = tx {
             let _ = tx.try_send(ExperienceRequest::Save);
+        }
+        self.shared.notify.notify_one();
+    }
+
+    /// Internal/test seam: schedule one recurrent-model training batch now (no user command).
+    pub fn request_train(&self) {
+        if !self.shared.enabled || !(self.shared.model || self.shared.map) {
+            return;
+        }
+        let tx = self
+            .shared
+            .tx
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        if let Some(tx) = tx {
+            let _ = tx.try_send(ExperienceRequest::Train);
         }
         self.shared.notify.notify_one();
     }
@@ -869,8 +1103,18 @@ impl ExperienceRuntime {
         );
         let _ = writeln!(
             out,
+            "exp_layer_experience_model = {}",
+            self.layer_state_name(LAYER_EXPERIENCE_MODEL)
+        );
+        let _ = writeln!(
+            out,
             "exp_layer_content_map = {}",
             self.layer_state_name(LAYER_MAP_CONTENT)
+        );
+        let _ = writeln!(
+            out,
+            "exp_layer_experience_map = {}",
+            self.layer_state_name(LAYER_MAP_EXPERIENCE)
         );
         out
     }
@@ -888,6 +1132,54 @@ impl ExperienceRuntime {
     #[cfg(test)]
     pub(crate) fn inject_worker_fault(&self, code: u8) {
         self.shared.worker_fault.store(code, Ordering::Relaxed);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn inject_model_fault(&self, code: u8) {
+        self.shared.model_fault.store(code, Ordering::Relaxed);
+    }
+
+    /// Test-only delay applied inside the checkpoint blocking writer before staging.
+    #[cfg(test)]
+    pub(crate) fn inject_checkpoint_delay_ms(&self, ms: u64) {
+        self.shared.checkpoint_delay_ms.store(ms, Ordering::Relaxed);
+    }
+
+    /// Test-only: publish a recurrent-model snapshot and mark the model layer ready.
+    #[cfg(test)]
+    pub(crate) fn test_publish_model(&self, policy: ModelPolicy) {
+        if !self.model_enabled() {
+            return;
+        }
+        *self
+            .shared
+            .model_policy
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(policy));
+        match self.layer_state(LAYER_EXPERIENCE_MODEL) {
+            Some(LayerState::Starting) => {
+                self.transition(
+                    LAYER_EXPERIENCE_MODEL,
+                    LayerEvent::InitReady { generation: 1 },
+                );
+            }
+            Some(LayerState::Degraded { serving, .. }) => {
+                let next = serving.map_or(1, |g| g.saturating_add(1));
+                self.transition(
+                    LAYER_EXPERIENCE_MODEL,
+                    LayerEvent::RecoverReady { generation: next },
+                );
+            }
+            Some(LayerState::Disabled) => {
+                self.transition(LAYER_EXPERIENCE_MODEL, LayerEvent::Enable);
+                self.transition(
+                    LAYER_EXPERIENCE_MODEL,
+                    LayerEvent::InitReady { generation: 1 },
+                );
+            }
+            Some(LayerState::Ready { .. } | LayerState::Failed { .. } | LayerState::Stopped)
+            | None => {}
+        }
     }
 
     /// Test-only: publish aggregates directly and mark the heuristics layer ready.
@@ -988,7 +1280,7 @@ fn insert_descriptors(
         id: id.clone(),
         kind: LayerKind::Experience,
         impl_version: (1, 0),
-        contracts: vec![EXP_V1],
+        contracts: vec![EXP_V2],
         capabilities: Capabilities(
             capability::QUERY
                 | capability::UPDATE
@@ -1000,12 +1292,9 @@ fn insert_descriptors(
         replaceable: true,
         budgets: LayerBudgets::experience_model(),
     };
-    // Reserved in 0.8: the model layer stays disabled even when its flag is on.
+    // Starting until the worker initializes or restores the model state (0.9a).
     let state = if model {
-        LayerState::Degraded {
-            reason: DegradeCode::Unsupported,
-            serving: None,
-        }
+        LayerState::Starting
     } else {
         LayerState::Disabled
     };
@@ -1051,7 +1340,7 @@ fn insert_descriptors(
         id: id.clone(),
         kind: LayerKind::Map,
         impl_version: (1, 0),
-        contracts: vec![EXP_V1],
+        contracts: vec![MAP_V1],
         capabilities: Capabilities(
             capability::QUERY
                 | capability::BUILD
@@ -1065,10 +1354,7 @@ fn insert_descriptors(
         budgets: LayerBudgets::content_map(),
     };
     let state = if map {
-        LayerState::Degraded {
-            reason: DegradeCode::Unsupported,
-            serving: None,
-        }
+        LayerState::Starting
     } else {
         LayerState::Disabled
     };

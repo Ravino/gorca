@@ -37,6 +37,10 @@ impl Reader {
         if self.vact_on_key(&intent, now, fx) {
             return;
         }
+        // ADR-0012 §2.9: Escape skips the tutorial or closes "what's new" with one confirmation.
+        if self.onboarding_on_escape(&intent, fx) {
+            return;
+        }
         // Diagnostics for keyboard reports (`RUST_LOG=gorca_keys=debug`). Only the gorca
         // modifiers (Insert, KP_Insert, Caps_Lock) are named; every other key, printable or not,
         // is never logged, so a log cannot leak typed text, a PIN or the timing of capitals.

@@ -26,8 +26,10 @@ use gorca_represent::units::{Availability, Milli};
 
 use super::chooser_prompt::type_text;
 use super::*;
+use crate::browse::{Scope, WebMode};
 use crate::chooser::{ChooserPhase, TAG_REPRESENT, key_tag};
 use crate::focus::FocusState;
+use crate::mode::{ModeMsg, WebCursor};
 use crate::reader::BackgroundMsg;
 use crate::representation::{
     DEFAULT_CONTEXT, FieldKey, ReprError, ReprReply, ReprRequest, ReprRequestKind,
@@ -212,6 +214,146 @@ fn braille_effects(fx: &ReaderEffects) -> usize {
     fx.iter()
         .filter(|e| matches!(e, ReaderEffect::Braille(_)))
         .count()
+}
+
+fn browse_doc_fixture(rt: RepresentationRuntime) -> Fx {
+    use gorca_doc::web::{NodeData, NodeSpec, SubtreeSpec};
+    let mut entry = SemEntry::default();
+    entry.sem.role = SemRole::Paragraph;
+    entry.sem.flags |= SemFlags::SECRET;
+    let secret_data = Arc::new(NodeData {
+        sem: Some(Arc::new(entry)),
+        ..NodeData::default()
+    });
+    browse_doc_fixture_with(
+        rt,
+        vec![
+            SubtreeSpec::leaf(
+                NodeSpec::new(SemRole::Heading)
+                    .level(1)
+                    .name("Garden notes"),
+            ),
+            SubtreeSpec::leaf(
+                NodeSpec::new(SemRole::StaticText).text(
+                    "Tomatoes grow in warm soil. Water the garden every morning.                      Apples ripen in the autumn sun. Herbs need little care.                      Beans climb the wooden fence. Lettuce prefers cool shade.",
+                ),
+            ),
+            SubtreeSpec::leaf(
+                NodeSpec::new(SemRole::Paragraph)
+                    .text(CANARY)
+                    .data(secret_data),
+            ),
+        ],
+    )
+}
+
+fn browse_doc_fixture_with(
+    rt: RepresentationRuntime,
+    children: Vec<gorca_doc::web::SubtreeSpec>,
+) -> Fx {
+    use gorca_doc::web::{DocOp, NodeSpec, SubtreeSpec, WebDoc, channel_from};
+    let mut f = fixture_with_representation(rt);
+    let root = SubtreeSpec::with_children(NodeSpec::new(SemRole::DocumentWeb), children);
+    let mut doc = WebDoc::new(11);
+    doc.apply(&DocOp::InsertSubtree {
+        parent: None,
+        before: None,
+        subtree: Arc::new(root),
+    })
+    .expect("doc insert");
+    let (_writer, read) = channel_from(doc);
+    let docs = Arc::new(crate::DocDirectory::new());
+    let (ctl, _ctl_rx) = gorca_rt::mpsc::channel(1);
+    let (events, _events_rx) = gorca_rt::mpsc::channel(1);
+    docs.insert(crate::doc_actor::DocHandle {
+        doc: DocId(1),
+        app: app(),
+        root: key(1),
+        engine: gorca_model::WebEngine::None,
+        read,
+        ctl,
+        events,
+        orphans: Arc::default(),
+        repair_flag: Arc::default(),
+        timeline: Arc::default(),
+    });
+    f.reader = f
+        .reader
+        .with_web(Arc::clone(&docs), Arc::new(crate::WebJoin::new()));
+    let _ = f.reader.handle(
+        ReaderMsg::Mode(ModeMsg::EnterBrowse { doc: DocId(1) }),
+        f.now,
+    );
+    f.reader.web.as_mut().expect("web state").mode = WebMode::Browse {
+        doc: DocId(1),
+        cur: WebCursor {
+            node: gorca_model::DocNodeId::from_parts(0, 0),
+            local: 0,
+        },
+        scope: Scope::Document,
+        sticky: false,
+    };
+    f
+}
+
+#[test]
+fn gist_command_discloses_scope_and_length_expands_and_never_speaks_secret_content() {
+    let rt = RepresentationRuntime::cache_only(true, true);
+    let mut f = browse_doc_fixture(rt);
+    assert!(f.reader.representation.summaries_enabled());
+    let fx = f.run(CoreCmd::BrowseGist, 1);
+    let said = spoken_text(&fx);
+    assert!(
+        said.contains("summary of the document, 3 of 7 sentences"),
+        "{said:?}"
+    );
+    assert!(said.contains("repeat to expand"), "{said:?}");
+    assert!(said.contains("secret block omitted"), "{said:?}");
+    assert!(!said.contains(CANARY), "{said:?}");
+    let expanded = spoken_text(&f.run(CoreCmd::BrowseGist, 2));
+    assert!(
+        expanded.contains("expanded summary of the document"),
+        "{expanded:?}"
+    );
+    assert!(!expanded.contains("repeat to expand"), "{expanded:?}");
+    assert!(!expanded.contains(CANARY), "{expanded:?}");
+    assert!(expanded.len() > said.len());
+    // Deterministic: repeating the command yields the same utterance.
+    let again = spoken_text(&f.run(CoreCmd::BrowseGist, 2));
+    assert_eq!(expanded, again);
+}
+
+#[test]
+fn gist_command_fails_closed_off_scope_and_without_content() {
+    let mut f = fixture();
+    assert_eq!(
+        spoken_text(&f.run(CoreCmd::BrowseGist, 1)),
+        "preview disabled"
+    );
+    let rt = RepresentationRuntime::cache_only(true, true);
+    let mut f = fixture_with_representation(rt);
+    assert_eq!(
+        spoken_text(&f.run(CoreCmd::BrowseGist, 1)),
+        "gist unavailable"
+    );
+}
+
+#[test]
+fn gist_command_reports_the_candidate_limit_instead_of_no_content() {
+    let rt = RepresentationRuntime::cache_only(true, true);
+    let children: Vec<gorca_doc::web::SubtreeSpec> = (0..513)
+        .map(|i| {
+            let text = format!("Paragraph number {i} with enough words for a sentence.");
+            gorca_doc::web::SubtreeSpec::leaf(
+                gorca_doc::web::NodeSpec::new(SemRole::Paragraph).text(&text),
+            )
+        })
+        .collect();
+    let mut f = browse_doc_fixture_with(rt, children);
+    let said = spoken_text(&f.run(CoreCmd::BrowseGist, 1));
+    assert!(said.contains("gist too large"), "{said:?}");
+    assert!(said.contains("512"), "{said:?}");
+    assert!(!said.contains("no content to summarize"), "{said:?}");
 }
 
 #[test]
@@ -610,7 +752,7 @@ fn learn_mode_shows_preview_disabled_note_and_planned_commands_are_not_available
     assert_eq!(said, "preview disabled");
     let fx = f.run(CoreCmd::BrowseGist, 1);
     let said = spoken_text(&fx);
-    assert!(said.contains("not available yet"), "{said:?}");
+    assert_eq!(said, "preview disabled");
 }
 
 #[test]

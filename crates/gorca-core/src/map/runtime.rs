@@ -92,6 +92,24 @@ impl MapSnapshot {
         &self.map
     }
 
+    /// Shared pure SOM surface.
+    #[must_use]
+    pub fn map_arc(&self) -> Arc<SomMap> {
+        Arc::clone(&self.map)
+    }
+
+    /// Targets in map item order (same order as `map().cell_members()`).
+    #[must_use]
+    pub fn targets(&self) -> &[ScopeNodeRef] {
+        &self.targets
+    }
+
+    /// Generation of this immutable snapshot.
+    #[must_use]
+    pub const fn generation(&self) -> u64 {
+        self.generation
+    }
+
     /// Number of cells.
     #[must_use]
     pub fn cell_count(&self) -> usize {

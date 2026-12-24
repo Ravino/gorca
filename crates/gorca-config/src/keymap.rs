@@ -23,16 +23,18 @@ pub enum ContextName {
     Review,
     Chooser,
     Prompt,
+    Map,
 }
 
 impl ContextName {
-    pub const ALL: [ContextName; 6] = [
+    pub const ALL: [ContextName; 7] = [
         ContextName::Global,
         ContextName::Focus,
         ContextName::Browse,
         ContextName::Review,
         ContextName::Chooser,
         ContextName::Prompt,
+        ContextName::Map,
     ];
 
     pub fn name(self) -> &'static str {
@@ -43,6 +45,7 @@ impl ContextName {
             ContextName::Review => "review",
             ContextName::Chooser => "chooser",
             ContextName::Prompt => "prompt",
+            ContextName::Map => "map",
         }
     }
 
@@ -54,6 +57,7 @@ impl ContextName {
             "review" => Some(ContextName::Review),
             "chooser" => Some(ContextName::Chooser),
             "prompt" => Some(ContextName::Prompt),
+            "map" => Some(ContextName::Map),
             _ => None,
         }
     }
@@ -258,7 +262,8 @@ impl ChordSpec {
             ContextName::Browse
             | ContextName::Review
             | ContextName::Chooser
-            | ContextName::Prompt => true,
+            | ContextName::Prompt
+            | ContextName::Map => true,
         }
     }
 
@@ -706,7 +711,7 @@ mod tests {
     fn chooser_and_prompt_contexts_parse_and_reserved_keys_are_diagnosed() {
         assert_eq!(ContextName::parse("chooser"), Some(ContextName::Chooser));
         assert_eq!(ContextName::parse("prompt"), Some(ContextName::Prompt));
-        assert_eq!(ContextName::ALL.len(), 6);
+        assert_eq!(ContextName::ALL.len(), 7);
         assert!(p("down").allowed_without_gorca(ContextName::Chooser));
         assert!(p("ctrl+u").allowed_without_gorca(ContextName::Prompt));
         assert!(p("shift+tab").allowed_without_gorca(ContextName::Chooser));

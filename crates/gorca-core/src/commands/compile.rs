@@ -117,6 +117,7 @@ fn table_kind(ctx: ContextName) -> TableKind {
         ContextName::Review => TableKind::Review,
         ContextName::Chooser => TableKind::Chooser,
         ContextName::Prompt => TableKind::Prompt,
+        ContextName::Map => TableKind::Map,
     }
 }
 
@@ -1144,6 +1145,19 @@ mod tests {
                     "report.experience_reset_toggle",
                     "report.experience_unavailable_toggle",
                     "report.map_cell_toggle",
+                    // ADR-0002 §8.2 / ADR-0039 §5.3: map navigation has mode-local defaults in
+                    // `[keymap.map]` (arrows/Enter/Space/Escape/Tab/Backspace/l/w/f). The open,
+                    // source and exit entry points stay unbound; `map.zoom_out` exits at the top.
+                    "map.open",
+                    "map.exit",
+                    // 0.9d0 QF-3: the explicit map-source selector is provisional and ships
+                    // unbound; `map.open` stays the content-first default.
+                    "map.source",
+                    // ADR-0012 §2.9: onboarding commands are explicit CLI/chooser entry points
+                    // and ship unbound in every preset.
+                    "onboarding.start",
+                    "onboarding.reset",
+                    "onboarding.status",
                 ];
                 if by_design.contains(&cmd.name()) || mouse_unbound.contains(&cmd.name()) {
                     continue;
@@ -2170,6 +2184,11 @@ mod tests {
                 let (quick_nav, _) = browse_grabs(&c.keymap, &table);
                 keys.quick_nav = quick_nav;
             }
+            if mode == ModeKind::Map {
+                let (map_commands, map_exact) = chord_grabs(&c.keymap, ModeKind::Map, &table);
+                keys.map_commands = map_commands;
+                keys.map_exact = map_exact;
+            }
             let mode = match mode {
                 ModeKind::Focus => Mode::Focus,
                 ModeKind::Browse => Mode::Browse {
@@ -2204,6 +2223,9 @@ mod tests {
                     resume: BaseMode::Focus,
                 },
                 ModeKind::InputHelp => Mode::InputHelp {
+                    resume: BaseMode::Focus,
+                },
+                ModeKind::Map => Mode::Map {
                     resume: BaseMode::Focus,
                 },
                 ModeKind::Chooser => Mode::Chooser {
@@ -2274,6 +2296,110 @@ mod tests {
             self.key(name, 0, mods, false, 30);
             self.key("insert", 0, Modifiers::empty(), false, 30);
             c
+        }
+    }
+
+    /// ADR-0002 §8.2 / ADR-0039 §5.3: the Map context has navigable defaults in every preset and
+    /// layout, they are grabbed only in Map, and a user may override them in `[keymap.map]`.
+    #[test]
+    fn map_mode_context_grabs_default_navigation_without_global_or_other_mode_conflicts() {
+        use gorca_config::ContextName;
+        use gorca_input_api::KeyClass;
+        let none = Modifiers::empty();
+        let nav = [
+            ("up", none, CoreCmd::MapMoveUp),
+            ("down", none, CoreCmd::MapMoveDown),
+            ("left", none, CoreCmd::MapMoveLeft),
+            ("right", none, CoreCmd::MapMoveRight),
+            ("return", none, CoreCmd::MapZoomIn),
+            ("kp_enter", none, CoreCmd::MapZoomIn),
+            ("space", none, CoreCmd::MapActivate),
+            ("escape", none, CoreCmd::MapZoomOut),
+            ("backspace", none, CoreCmd::MapZoomOut),
+            ("tab", none, CoreCmd::MapMembersNext),
+            ("tab", Modifiers::SHIFT, CoreCmd::MapMembersPrev),
+            ("l", none, CoreCmd::MapLens),
+            ("w", none, CoreCmd::MapWhere),
+            ("f", none, CoreCmd::MapFocus),
+        ];
+        let is_map_command =
+            |id: CmdId| CoreCmd::from_id(id).is_some_and(|cmd| cmd.name().starts_with("map."));
+        for preset in ["nvda", "orca"] {
+            for layout in ["desktop", "laptop"] {
+                let text = format!("[keyboard]\npreset=\"{preset}\"\nlayout=\"{layout}\"\n");
+                // Every map.* binding lives in the Map context, never in global or another mode.
+                let loaded = load(Some(&text), &Presets::builtin());
+                for (ctx, _chord, cmd) in loaded.keymap.bound() {
+                    if cmd.starts_with("map.") {
+                        assert_eq!(
+                            ctx,
+                            ContextName::Map,
+                            "{preset}/{layout}: {cmd} bound in {ctx:?}"
+                        );
+                    }
+                }
+                // Map mode taps reach each map command; global chords still work in Map.
+                let mut map = ModeLane::new(&text, ModeKind::Map);
+                for (key, mods, cmd) in nav {
+                    assert_eq!(
+                        map.tap(key, mods),
+                        KeyClass::Command(cmd.id()),
+                        "{preset}/{layout} map {key}"
+                    );
+                }
+                assert_eq!(
+                    map.gorca("b", none),
+                    KeyClass::Command(CoreCmd::InfoReadWindow.id()),
+                    "{preset}/{layout}: global chord still resolves in Map"
+                );
+                // The same keys in Focus and Browse are never map commands.
+                let mut focus = ModeLane::new(&text, ModeKind::Focus);
+                for (key, mods, _) in nav {
+                    if let KeyClass::Command(id) = focus.tap(key, mods) {
+                        assert!(
+                            !is_map_command(id),
+                            "{preset}/{layout} focus {key} resolved a map command"
+                        );
+                    }
+                }
+                let mut browse = ModeLane::new(&text, ModeKind::Browse);
+                for (key, mods, _) in nav {
+                    if let KeyClass::Command(id) = browse.tap(key, mods) {
+                        assert!(
+                            !is_map_command(id),
+                            "{preset}/{layout} browse {key} resolved a map command"
+                        );
+                    }
+                }
+                // Chooser and Prompt own the keys; Escape stays a reserved cancel, not map exit.
+                let mut chooser = ModeLane::new(&text, ModeKind::Chooser);
+                assert_eq!(
+                    chooser.tap("escape", none),
+                    KeyClass::Reserved(gorca_input_api::ReservedKey::Cancel),
+                    "{preset}/{layout}: chooser escape"
+                );
+                // A user override in [keymap.map] wins in Map only.
+                let override_text =
+                    format!("{text}[keymap.map]\n\"w\" = \"map.lens\"\n\"q\" = \"map.where\"\n");
+                let mut custom = ModeLane::new(&override_text, ModeKind::Map);
+                assert_eq!(
+                    custom.tap("w", none),
+                    KeyClass::Command(CoreCmd::MapLens.id())
+                );
+                assert_eq!(
+                    custom.tap("q", none),
+                    KeyClass::Command(CoreCmd::MapWhere.id())
+                );
+                let mut custom_focus = ModeLane::new(&override_text, ModeKind::Focus);
+                for key in ["w", "q"] {
+                    if let KeyClass::Command(id) = custom_focus.tap(key, none) {
+                        assert!(
+                            !is_map_command(id),
+                            "custom focus {key} leaked a map command"
+                        );
+                    }
+                }
+            }
         }
     }
 

@@ -206,7 +206,8 @@ impl Reader {
             Mode::PassThrough { .. }
             | Mode::InputHelp { .. }
             | Mode::Chooser { .. }
-            | Mode::Prompt { .. } => None,
+            | Mode::Prompt { .. }
+            | Mode::Map { .. } => None,
         }
     }
 
@@ -892,6 +893,136 @@ impl Reader {
         self.open_related_chooser(Box::new(source), fx);
     }
 
+    /// `browse.gist` (ADR-0036 §3.9, 0.9c): deterministic extractive MMR over the current
+    /// document. Always discloses scope and length, drops secret/redacted blocks fail-closed,
+    /// never summarizes a non-document scope, and expands on the second press.
+    pub(crate) fn cmd_browse_gist(&mut self, repeat: u8, fx: &mut ReaderEffects) {
+        if !self.representation.summaries_enabled() {
+            self.preview_word(M::PreviewDisabled, fx);
+            return;
+        }
+        let Some(ctx) = self.coverage_context() else {
+            self.preview_word(M::GistUnavailable, fx);
+            return;
+        };
+        let Some((_, read)) = ctx.doc.clone() else {
+            self.preview_word(M::GistUnavailable, fx);
+            return;
+        };
+        let params = gorca_content::GistParams::v1();
+        let expanded = repeat >= 2;
+        // Bounded synchronous extraction: never silently summarize a prefix. Overflow is
+        // reported explicitly with the limit rather than looking like an empty document.
+        let (candidates, too_large): (Vec<gorca_content::GistCandidate>, bool) = read.with(|d| {
+            let mut out: Vec<gorca_content::GistCandidate> = Vec::new();
+            for id in d.preorder() {
+                let Some(v) = d.node(id) else {
+                    continue;
+                };
+                if v.flags.contains(gorca_doc::web::NodeFlags::HIDDEN) {
+                    continue;
+                }
+                let has_text = v
+                    .text
+                    .or_else(|| {
+                        v.cats
+                            .intersects(gorca_doc::web::Cat::HEADING)
+                            .then_some(v.name)
+                            .flatten()
+                    })
+                    .is_some_and(|t| !t.trim().is_empty());
+                if !has_text {
+                    continue;
+                }
+                if out.len() >= params.max_candidates {
+                    out.clear();
+                    return (out, true);
+                }
+                let idx = u32::try_from(out.len()).unwrap_or(u32::MAX);
+                if speakable::secret(d, id) {
+                    out.push(gorca_content::GistCandidate {
+                        source_index: idx,
+                        text: String::new(),
+                        secret: true,
+                        redacted: false,
+                    });
+                    continue;
+                }
+                let text = v
+                    .text
+                    .filter(|t| !t.trim().is_empty())
+                    .or_else(|| {
+                        v.cats
+                            .intersects(gorca_doc::web::Cat::HEADING)
+                            .then_some(v.name)
+                            .flatten()
+                            .filter(|t| !t.trim().is_empty())
+                    })
+                    .unwrap_or("");
+                out.push(gorca_content::GistCandidate {
+                    source_index: idx,
+                    text: text.to_owned(),
+                    secret: false,
+                    redacted: false,
+                });
+            }
+            (out, false)
+        });
+        if too_large {
+            let max = i64::try_from(params.max_candidates).unwrap_or(i64::MAX);
+            let ir = Self::preview_ir(vec![Content::msg(
+                M::GistTooLarge,
+                vec![Arg::num("max", max)],
+            )]);
+            self.say_preview_ir(&ir, fx);
+            return;
+        }
+        let Ok(gist) = gorca_content::extractive_gist(
+            &candidates,
+            gorca_content::GistScopeKind::Document,
+            expanded,
+            &params,
+        ) else {
+            self.preview_word(M::GistUnavailable, fx);
+            return;
+        };
+        if gist.sentences.is_empty() {
+            self.preview_word(M::GistNoContent, fx);
+            return;
+        }
+        let scope = t(M::GistScopeDocument);
+        let disclosure = gist.disclosure;
+        let mut contents = vec![Content::msg(
+            if expanded {
+                M::GistDisclosureExpanded
+            } else {
+                M::GistDisclosure
+            },
+            vec![
+                Arg::text("scope", scope),
+                Arg::num("included", i64::from(disclosure.included_sentences)),
+                Arg::num("available", i64::from(disclosure.available_sentences)),
+            ],
+        )];
+        if !expanded && disclosure.truncated {
+            contents.push(Content::word(M::GistExpandHint));
+        }
+        let filtered = disclosure
+            .filtered_secret
+            .saturating_add(disclosure.filtered_redacted);
+        if filtered > 0 {
+            contents.push(Content::msg(
+                M::GistFiltered,
+                vec![Arg::num("n", i64::from(filtered))],
+            ));
+        }
+        for sentence in &gist.sentences {
+            contents.push(Content::Text(Arc::from(sentence.text.as_str())));
+        }
+        let ir = Self::preview_ir(contents);
+        self.say_preview_ir(&ir, fx);
+    }
+
     fn retry_chooser_page(&mut self, id: crate::mode::ChooserId, fx: &mut ReaderEffects) {
         let events = self
             .chooser
@@ -1014,6 +1145,7 @@ impl Reader {
         self.clear_representation_cache();
         self.experience_on_privacy_revoked();
         self.map.revoked();
+        self.map_on_privacy_revoked(fx);
         let open_preview = self
             .coverage_chooser
             .or(self.related_chooser)
@@ -1028,25 +1160,36 @@ impl Reader {
     }
 
     /// Drop the cached field of one document (document close) or every surface of an app.
-    pub(crate) fn drop_representation_document(&mut self, doc: DocId) {
+    pub(crate) fn drop_representation_document(&mut self, doc: DocId, fx: &mut ReaderEffects) {
         self.representation.drop_scope(GraphScope::Document(doc));
         self.map.drop_scope(GraphScope::Document(doc));
         // A desktop join may include surfaces of the same browser; drop it conservatively.
         self.representation.drop_scope(GraphScope::Desktop);
         self.map.drop_scope(GraphScope::Desktop);
+        self.map_on_scope_dropped(GraphScope::Document(doc), fx);
     }
 
-    pub(crate) fn drop_representation_app(&mut self, app: gorca_model::AppId) {
+    pub(crate) fn drop_representation_app(
+        &mut self,
+        app: gorca_model::AppId,
+        fx: &mut ReaderEffects,
+    ) {
         self.representation.drop_app(app);
         self.representation.drop_scope(GraphScope::Desktop);
         // Surfaces of the gone app cannot be mapped to scopes cheaply; drop conservatively.
         self.map.clear();
+        self.map_on_content_cleared(fx);
     }
 
-    pub(crate) fn drop_representation_surface(&mut self, surface: gorca_model::NodeKey) {
+    pub(crate) fn drop_representation_surface(
+        &mut self,
+        surface: gorca_model::NodeKey,
+        fx: &mut ReaderEffects,
+    ) {
         self.representation.drop_scope(GraphScope::Surface(surface));
         self.map.drop_scope(GraphScope::Surface(surface));
         self.representation.drop_scope(GraphScope::Desktop);
         self.map.drop_scope(GraphScope::Desktop);
+        self.map_on_scope_dropped(GraphScope::Surface(surface), fx);
     }
 }

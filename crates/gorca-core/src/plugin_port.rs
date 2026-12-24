@@ -42,6 +42,8 @@ use gorca_model::sem::{
     Group, GroupClass, GroupCode, Select, SemFlags, SemRole, SourceClass, TrustTier,
 };
 
+use crate::hints::{HintEntry, HintGroup, HintValue, parse_nav_hint};
+
 use crate::fact_runtime::{
     FactEngine, FactNodeIndex, FactSourceSpec, extension_identity, write_to_fact_value,
 };
@@ -728,6 +730,36 @@ pub enum FactOp {
         /// Plugin index.
         plugin: usize,
     },
+    /// One advisory navigation hint or annotation with provenance (never fused into observed
+    /// names/descriptions/flags; explicit chooser surfaces only).
+    Hint {
+        /// Node.
+        node: u32,
+        /// Plugin index.
+        plugin: usize,
+        /// Stable plugin source name.
+        source: Arc<str>,
+        /// Validated hint with provenance/hedging.
+        entry: HintEntry,
+    },
+    /// Retract one hint of a plugin/source.
+    HintRetract {
+        /// Node.
+        node: u32,
+        /// Plugin index.
+        plugin: usize,
+        /// Stable plugin source name.
+        source: Arc<str>,
+        /// Hint group.
+        group: HintGroup,
+    },
+    /// Remove every hint of a masked/closed plugin source.
+    HintClear {
+        /// Plugin index.
+        plugin: usize,
+        /// Stable plugin source name.
+        source: Arc<str>,
+    },
 }
 
 /// Counters of one bridge (diagnostics, tests, `explain`).
@@ -810,6 +842,8 @@ pub struct BridgeStats {
 struct LiveToken {
     reads: Vec<u32>,
     facts: Vec<(u32, Group, bool)>,
+    /// Advisory hint claims `(node, group)` this token owns.
+    hints: Vec<(u32, HintGroup)>,
     /// `(node, open_ended)` extent effects this token owns (retracted when it drops).
     extents: Vec<(u32, bool)>,
     /// Host nodes on which this token made a guest virtual-action claim.
@@ -2291,6 +2325,7 @@ impl PluginBridge {
             self.inflight.remove(&(p, n));
             if let Some(tok) = self.drop_token((p, n)) {
                 self.retract_token_facts(p, tok.facts);
+                self.retract_token_hints(p, tok.hints);
             }
         }
     }
@@ -2371,6 +2406,7 @@ impl PluginBridge {
         for key in own {
             if let Some(tok) = self.drop_token(key) {
                 self.retract_token_facts(key.0, tok.facts);
+                self.retract_token_hints(key.0, tok.hints);
             }
         }
     }
@@ -2430,6 +2466,7 @@ impl PluginBridge {
         for key in keys {
             if let Some(tok) = self.drop_token(key) {
                 self.retract_token_facts(key.0, tok.facts);
+                self.retract_token_hints(key.0, tok.hints);
             }
         }
         self.inflight.retain(|(p, _), _| !is_third(*p));
@@ -2559,6 +2596,31 @@ impl PluginBridge {
         }
     }
 
+    fn other_token_asserts_hint(&self, plugin: usize, hint: (u32, HintGroup)) -> bool {
+        self.live
+            .iter()
+            .any(|((p, _), tok)| *p == plugin && tok.hints.contains(&hint))
+    }
+
+    /// Retract the advisory hints a dropped token owned; another token of the same plugin may
+    /// still assert the same node/group.
+    fn retract_token_hints(&mut self, plugin: usize, hints: Vec<(u32, HintGroup)>) {
+        let Some(name) = self.metas.get(plugin).map(|m| Arc::clone(&m.name)) else {
+            return;
+        };
+        for (node, group) in hints {
+            if self.other_token_asserts_hint(plugin, (node, group)) {
+                continue;
+            }
+            self.ops.push(FactOp::HintRetract {
+                node,
+                plugin,
+                source: Arc::clone(&name),
+                group,
+            });
+        }
+    }
+
     fn drop_token(&mut self, key: (usize, u32)) -> Option<LiveToken> {
         let tok = self.live.remove(&key)?;
         for r in &tok.reads {
@@ -2631,6 +2693,7 @@ impl PluginBridge {
         };
         self.stats.invalidated += 1;
         self.retract_token_facts(key.0, tok.facts);
+        self.retract_token_hints(key.0, tok.hints);
         let (watch, _) = self
             .watched
             .get(&key.1)
@@ -2923,10 +2986,15 @@ impl PluginBridge {
                     .filter(|(p, _)| *p == r.plugin)
                     .copied()
                     .collect();
+                let had_hints = self
+                    .live
+                    .iter()
+                    .any(|((p, _), tok)| *p == r.plugin && !tok.hints.is_empty());
                 for k in keys {
                     // The facts leave the model now: an unmask must not bring back stale ones.
                     if let Some(tok) = self.drop_token(k) {
                         self.retract_token_facts(r.plugin, tok.facts);
+                        self.retract_token_hints(r.plugin, tok.hints);
                     }
                 }
                 if let Some(p) = self.pending.get_mut(r.plugin) {
@@ -2937,6 +3005,12 @@ impl PluginBridge {
                 self.refresh_vacts_of_plugin(r.plugin);
                 self.refresh_structure_of_plugin(r.plugin);
                 self.ops.push(FactOp::Mask { plugin: r.plugin });
+                if had_hints && let Some(meta) = self.metas.get(r.plugin) {
+                    self.ops.push(FactOp::HintClear {
+                        plugin: r.plugin,
+                        source: Arc::clone(&meta.name),
+                    });
+                }
             }
             ReplyBody::Unmasked => {
                 if let Some(m) = self.masked.get_mut(r.plugin) {
@@ -3140,6 +3214,7 @@ impl PluginBridge {
         let mut unhide_nodes: Vec<u32> = Vec::new();
         for tgt in targets {
             let mut new_facts: Vec<(u32, Group, bool)> = Vec::new();
+            let mut new_hints: Vec<(u32, HintGroup)> = Vec::new();
             for (ei, e) in effects.iter().enumerate() {
                 if !owned_by(e.node, *tgt, &reads, targets) || claimed.contains(&ei) {
                     continue;
@@ -3158,6 +3233,68 @@ impl PluginBridge {
                 }
                 if self.opaque.contains(&e.node) && is_third {
                     self.stats.opaque_dropped += 1;
+                    continue;
+                }
+                if let Some(hg) = HintGroup::from_code(e.group) {
+                    if e.value.is_none() {
+                        continue;
+                    }
+                    if e.patch {
+                        self.stats.unsupported += 1;
+                        continue;
+                    }
+                    let Some(v) = &e.value else {
+                        continue;
+                    };
+                    let value = match (hg, v) {
+                        (
+                            HintGroup::NavQuicknavHint | HintGroup::NavLandmarkHint,
+                            FactValue::Text(t),
+                        ) => parse_nav_hint(t).map(HintValue::Nav),
+                        (
+                            HintGroup::DescriptionAnnotation | HintGroup::ImageAltAnnotation,
+                            FactValue::Text(t),
+                        ) if !t.trim().is_empty() => Some(HintValue::Text(Arc::clone(t))),
+                        _ => None,
+                    };
+                    let Some(value) = value else {
+                        self.stats.unsupported += 1;
+                        continue;
+                    };
+                    // T3 hints are hedged; annotations always carry explicit hedging until the
+                    // chooser shows attribution. Confidence is capped at Probable for T3.
+                    let p_milli = match tier {
+                        PluginTier::FirstParty => S4_P_MILLI,
+                        PluginTier::TrustedThirdParty | PluginTier::Untrusted => {
+                            gorca_model::sem::PROBABLE_MILLI
+                        }
+                    };
+                    let confidence_low = match &value {
+                        HintValue::Nav(n) => n.confidence_milli < 900,
+                        HintValue::Text(_) => true,
+                    };
+                    let hedged = tier != PluginTier::FirstParty || confidence_low;
+                    let entry = HintEntry {
+                        group: hg,
+                        value,
+                        source: Arc::clone(&name),
+                        tier: match tier {
+                            PluginTier::FirstParty => TrustTier::T2FirstParty,
+                            PluginTier::TrustedThirdParty | PluginTier::Untrusted => {
+                                TrustTier::T3Untrusted
+                            }
+                        },
+                        p_milli,
+                        hedged,
+                    };
+                    self.stats.facts += 1;
+                    self.ops.push(FactOp::Hint {
+                        node: e.node,
+                        plugin,
+                        source: Arc::clone(&name),
+                        entry,
+                    });
+                    new_hints.push((e.node, hg));
                     continue;
                 }
                 let Some(GroupClass::Semantic(group)) = Some(GroupCode(e.group).classify()) else {
@@ -3227,6 +3364,17 @@ impl PluginBridge {
                 .iter()
                 .filter(|e| e.value.is_none() && owned_by(e.node, *tgt, &reads, targets))
             {
+                if let Some(hg) = HintGroup::from_code(e.group) {
+                    if !new_hints.contains(&(e.node, hg)) {
+                        self.ops.push(FactOp::HintRetract {
+                            node: e.node,
+                            plugin,
+                            source: Arc::clone(&name),
+                            group: hg,
+                        });
+                    }
+                    continue;
+                }
                 if let Some(GroupClass::Semantic(group)) = Some(GroupCode(e.group).classify())
                     && group != Group::SetPos
                 {
@@ -3287,6 +3435,18 @@ impl PluginBridge {
                 new_facts.push((hnode, Group::Flags, true));
             }
             if let Some(old) = old {
+                for (node, hg) in old.hints {
+                    if !new_hints.contains(&(node, hg))
+                        && !self.other_token_asserts_hint(plugin, (node, hg))
+                    {
+                        self.ops.push(FactOp::HintRetract {
+                            node,
+                            plugin,
+                            source: Arc::clone(&name),
+                            group: hg,
+                        });
+                    }
+                }
                 for fact @ (node, group, patch) in old.facts {
                     if !new_facts
                         .iter()
@@ -3313,6 +3473,7 @@ impl PluginBridge {
                 LiveToken {
                     reads: reads.clone(),
                     facts: new_facts,
+                    hints: new_hints,
                     extents: Vec::new(),
                     vact_hosts: Vec::new(),
                     group_parents: Vec::new(),
@@ -3923,6 +4084,7 @@ impl PluginSources {
                         let _ = self.engine.resume(source, self.scope, false);
                     }
                 }
+                FactOp::Hint { .. } | FactOp::HintRetract { .. } | FactOp::HintClear { .. } => {}
             }
         }
     }

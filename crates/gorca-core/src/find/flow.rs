@@ -120,7 +120,8 @@ impl Reader {
             Mode::Chooser { .. }
             | Mode::Prompt { .. }
             | Mode::PassThrough { .. }
-            | Mode::InputHelp { .. } => {}
+            | Mode::InputHelp { .. }
+            | Mode::Map { .. } => {}
         }
     }
 
@@ -340,7 +341,8 @@ impl Reader {
             | Mode::PassThrough { .. }
             | Mode::InputHelp { .. }
             | Mode::Chooser { .. }
-            | Mode::Prompt { .. } => None,
+            | Mode::Prompt { .. }
+            | Mode::Map { .. } => None,
         };
         match self.find_pick_review_model(fx) {
             FindModelPick::Ready(model) => {
@@ -373,7 +375,8 @@ impl Reader {
                     | Mode::PassThrough { .. }
                     | Mode::InputHelp { .. }
                     | Mode::Chooser { .. }
-                    | Mode::Prompt { .. } => (0, None),
+                    | Mode::Prompt { .. }
+                    | Mode::Map { .. } => (0, None),
                 };
                 self.find_run_review(
                     &model,
@@ -566,7 +569,8 @@ impl Reader {
             | Mode::PassThrough { .. }
             | Mode::InputHelp { .. }
             | Mode::Chooser { .. }
-            | Mode::Prompt { .. } => false,
+            | Mode::Prompt { .. }
+            | Mode::Map { .. } => false,
         };
         let Some(model) = self.review.cur.clone() else {
             self.find.counters.cancelled += 1;
@@ -847,7 +851,8 @@ impl Reader {
             | Mode::PassThrough { .. }
             | Mode::InputHelp { .. }
             | Mode::Chooser { .. }
-            | Mode::Prompt { .. } => {
+            | Mode::Prompt { .. }
+            | Mode::Map { .. } => {
                 self.find.counters.cancelled += 1;
                 return;
             }
@@ -905,7 +910,8 @@ impl Reader {
             | Mode::PassThrough { .. }
             | Mode::InputHelp { .. }
             | Mode::Chooser { .. }
-            | Mode::Prompt { .. } => return,
+            | Mode::Prompt { .. }
+            | Mode::Map { .. } => return,
         }
         let line_said = line_text(model, line);
         let said = self.review_voice(FlatMove::CurLine, false, 1, &line_said);

@@ -226,6 +226,7 @@ enum ModeKind {
     InputHelp,
     Chooser,
     Prompt,
+    Map,
 }
 
 fn mode_kind(mode: Mode) -> ModeKind {
@@ -237,6 +238,7 @@ fn mode_kind(mode: Mode) -> ModeKind {
         Mode::InputHelp { .. } => ModeKind::InputHelp,
         Mode::Chooser { .. } => ModeKind::Chooser,
         Mode::Prompt { .. } => ModeKind::Prompt,
+        Mode::Map { .. } => ModeKind::Map,
     }
 }
 

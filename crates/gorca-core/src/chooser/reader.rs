@@ -16,10 +16,12 @@ use super::sources::commands::CommandListSource;
 use super::sources::history::{FindHistorySource, SpeechHistorySource, record_query};
 use super::types::{
     ChooserEffect, ChooserListenerHandle, ChooserPageListener, ChooserPageMsg, ItemKey,
-    TAG_COMMAND, TAG_EXPERIENCE_RESET, TAG_FIND_HISTORY, TAG_SPEECH_HISTORY, key_tag,
+    TAG_COMMAND, TAG_EXPERIENCE_RESET, TAG_FIND_HISTORY, TAG_MAP_SOURCE, TAG_SPEECH_HISTORY,
+    key_tag,
 };
 use super::{Chooser, ChooserEvent, ChooserNav, ChooserPhase, ChooserSource};
 use crate::commands::CoreCmd;
+use crate::map::MapChoice;
 use crate::mode::{ChooserId, Mode, ModeId, ModeMsg, PromptId, PromptKind};
 use crate::present::{key_echo, key_echo_spoken};
 use crate::prompt::{PROMPT_HISTORY_CAP, PromptEdit, PromptState, prompt_title};
@@ -221,7 +223,8 @@ impl Reader {
             | Mode::Browse { .. }
             | Mode::Review { .. }
             | Mode::PassThrough { .. }
-            | Mode::InputHelp { .. } => {}
+            | Mode::InputHelp { .. }
+            | Mode::Map { .. } => {}
         }
     }
 
@@ -287,6 +290,10 @@ impl Reader {
     }
 
     pub(crate) fn chooser_cancel(&mut self, fx: &mut ReaderEffects) {
+        if self.onboarding.kind.is_some() && self.onboarding.chooser.is_some() {
+            let _ = self.onboarding_skip(fx);
+            return;
+        }
         self.coverage_chooser = None;
         self.related_chooser = None;
         self.map_chooser = None;
@@ -497,6 +504,19 @@ impl Reader {
         effects: Vec<ChooserEffect>,
         fx: &mut ReaderEffects,
     ) {
+        if let Some((tag, id)) = key_tag(item.key)
+            && tag == super::types::TAG_ONBOARDING
+            && !secondary
+            && let Some(current) = self
+                .chooser
+                .as_ref()
+                .map(super::Chooser::id)
+                .filter(|id| Some(*id) == self.onboarding.chooser)
+        {
+            let _ = current;
+            self.onboarding_activate(id, fx);
+            return;
+        }
         let chooser_rank = self
             .chooser
             .as_ref()
@@ -571,6 +591,11 @@ impl Reader {
                     TAG_EXPERIENCE_RESET => {
                         self.apply_experience_reset(id == 1, fx);
                     }
+                    TAG_MAP_SOURCE => match id {
+                        0 => self.cmd_map_open_source(MapChoice::Content, fx),
+                        1 => self.cmd_map_open_source(MapChoice::Experience, fx),
+                        _ => {}
+                    },
                     _ => {}
                 }
             }
@@ -816,7 +841,8 @@ impl Reader {
             | Mode::Review { .. }
             | Mode::PassThrough { .. }
             | Mode::InputHelp { .. }
-            | Mode::Prompt { .. } => None,
+            | Mode::Prompt { .. }
+            | Mode::Map { .. } => None,
         };
         if old_chooser.is_some()
             && !matches!(self.mode, Mode::Chooser { id, .. } if Some(id) == old_chooser)
@@ -831,7 +857,8 @@ impl Reader {
             | Mode::Review { .. }
             | Mode::PassThrough { .. }
             | Mode::InputHelp { .. }
-            | Mode::Chooser { .. } => None,
+            | Mode::Chooser { .. }
+            | Mode::Map { .. } => None,
         };
         if old_prompt.is_some()
             && !matches!(self.mode, Mode::Prompt { id, .. } if Some(id) == old_prompt)

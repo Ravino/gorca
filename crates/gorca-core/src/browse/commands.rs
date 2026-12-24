@@ -1542,7 +1542,8 @@ impl Reader {
                 | Mode::PassThrough { .. }
                 | Mode::InputHelp { .. }
                 | Mode::Chooser { .. }
-                | Mode::Prompt { .. },
+                | Mode::Prompt { .. }
+                | Mode::Map { .. },
             ) => {}
         }
         // The grab set also follows Escape: Focus{Auto} is Mode::Focus with a different set.
@@ -2820,10 +2821,10 @@ impl Reader {
             self.find_invalidate_doc(*doc);
         }
         if let DocNotice::Gone { doc } = &n {
-            self.drop_representation_document(*doc);
+            self.drop_representation_document(*doc, fx);
         }
         if let DocNotice::PrivateWindow { doc, .. } = &n {
-            self.drop_representation_document(*doc);
+            self.drop_representation_document(*doc, fx);
             self.clear_representation_cache();
         }
         self.vact_on_doc(&n, fx);

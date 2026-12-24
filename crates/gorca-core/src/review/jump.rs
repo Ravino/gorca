@@ -99,7 +99,8 @@ impl Reader {
             crate::mode::Mode::PassThrough { .. }
             | crate::mode::Mode::InputHelp { .. }
             | crate::mode::Mode::Chooser { .. }
-            | crate::mode::Mode::Prompt { .. } => {}
+            | crate::mode::Mode::Prompt { .. }
+            | crate::mode::Mode::Map { .. } => {}
         }
         true
     }

@@ -10,8 +10,10 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use gorca_config::ContextName;
-use gorca_exp::types::REASON_PRIOR;
-use gorca_exp::{CmdCode, ContextFeatures, ExperiencePolicy, HeuristicPolicy};
+use gorca_exp::types::{REASON_MODEL, REASON_PRIOR};
+use gorca_exp::{
+    CmdCode, ContextFeatures, ExperiencePolicy, ExplainRecord, HeuristicPolicy, Prediction,
+};
 use gorca_i18n::{MsgId as M, t};
 use gorca_input_api::{CmdId, KeyIntent, Modifiers};
 use gorca_layer::bounds::MAX_DEPTH_CLASS;
@@ -90,7 +92,8 @@ pub fn navigation_candidates_for_context(context: ContextName) -> Vec<u16> {
         | ContextName::Focus
         | ContextName::Review
         | ContextName::Chooser
-        | ContextName::Prompt => &GENERAL_CANDIDATES,
+        | ContextName::Prompt
+        | ContextName::Map => &GENERAL_CANDIDATES,
     };
     list.iter()
         .filter(|c| c.is_implemented() && c.spec().contexts.allows(context))
@@ -113,6 +116,22 @@ pub fn is_navigation_candidate(command: u16) -> bool {
     GENERAL_CANDIDATES.contains(&cmd) || BROWSE_CANDIDATES.contains(&cmd)
 }
 
+/// Map a plugin quick-nav class code (document category bit index) to the browse quick-nav
+/// suggestion command it can annotate. Unknown codes produce no suggestion.
+fn hint_quicknav_command(class_code: u16) -> Option<CoreCmd> {
+    match class_code {
+        0..=6 => Some(CoreCmd::QuicknavNextHeading),
+        7..=9 => Some(CoreCmd::QuicknavNextLink),
+        10..=17 => Some(CoreCmd::QuicknavNextFormField),
+        18..=20 => Some(CoreCmd::QuicknavNextLandmark),
+        22..=23 => Some(CoreCmd::QuicknavNextTable),
+        24..=25 => Some(CoreCmd::QuicknavNextList),
+        27 => Some(CoreCmd::QuicknavNextGraphic),
+        30..=31 => Some(CoreCmd::QuicknavNextFrame),
+        _ => None,
+    }
+}
+
 fn candidate_commands(context: ContextName) -> Vec<CoreCmd> {
     let list: &[CoreCmd] = match context {
         ContextName::Browse => &BROWSE_CANDIDATES,
@@ -120,7 +139,8 @@ fn candidate_commands(context: ContextName) -> Vec<CoreCmd> {
         | ContextName::Focus
         | ContextName::Review
         | ContextName::Chooser
-        | ContextName::Prompt => &GENERAL_CANDIDATES,
+        | ContextName::Prompt
+        | ContextName::Map => &GENERAL_CANDIDATES,
     };
     list.iter()
         .copied()
@@ -135,6 +155,7 @@ fn mode_code_of(mode: Mode) -> Option<u8> {
         Mode::Review { .. } => Some(ModeCode::Review.code()),
         Mode::Chooser { .. } => Some(ModeCode::Chooser.code()),
         Mode::Prompt { .. } => Some(ModeCode::Prompt.code()),
+        Mode::Map { .. } => Some(ModeCode::Map.code()),
         Mode::PassThrough { .. } | Mode::InputHelp { .. } => None,
     }
 }
@@ -249,6 +270,14 @@ fn suggestion_reason(item: &gorca_exp::ExplainItem) -> Option<M> {
         Some(M::SuggestReasonOutcome)
     } else {
         None
+    }
+}
+
+fn suggestion_reason_for(record: &ExplainRecord, item: &gorca_exp::ExplainItem) -> Option<M> {
+    if record.reason_codes & REASON_MODEL != 0 {
+        Some(M::SuggestReasonLearned)
+    } else {
+        suggestion_reason(item)
     }
 }
 
@@ -422,6 +451,7 @@ impl Reader {
         };
         self.experience_seq = event.seq;
         self.experience_last = Some((event.command, now));
+        self.experience_last_outcome = Some(event.outcome);
         self.experience.note_event(event);
     }
 
@@ -445,40 +475,116 @@ impl Reader {
             mode: mode_code,
             role_bucket: gorca_exp::role_bucket(node.role),
             depth_bucket: gorca_exp::depth_bucket(node.depth),
+            role: node.role,
+            depth: node.depth,
             prev_command: self.experience_last.map(|(c, _)| CmdCode(c)),
+            prev_outcome: self.experience_last_outcome,
             status: node.status,
             landmark: node.landmark,
+            channel: ChannelCode::Key.code(),
+            dwell: DwellBucket::Under250Ms.code(),
+            item_class: 0,
             day: current_day(),
             scope: self.experience.scope(),
         };
         let baseline_ids: Vec<u16> = candidates.iter().map(|c| *c as u16).collect();
         let mut ordered = candidates.clone();
-        let mut explain = None;
+        let mut explain: Option<ExplainRecord> = None;
         let mut adaptive = false;
-        if let Some(store) = self.experience.policy_snapshot() {
-            self.experience.note_predict_query();
-            let policy = HeuristicPolicy::from_shared(store);
-            let codes: Vec<CmdCode> = baseline_ids.iter().map(|id| CmdCode(*id)).collect();
-            let record = policy.explain(&features, &codes);
-            if let Some(pred) = policy.rank(&features, &codes) {
-                let mut next: Vec<CoreCmd> = Vec::with_capacity(candidates.len());
-                for code in &pred.order {
-                    if let Some(cmd) = candidates.iter().copied().find(|c| *c as u16 == code.0)
-                        && !next.contains(&cmd)
-                    {
-                        next.push(cmd);
-                    }
-                }
-                for cmd in &candidates {
-                    if !next.contains(cmd) {
-                        next.push(*cmd);
-                    }
-                }
-                let ordered_ids: Vec<u16> = next.iter().map(|c| *c as u16).collect();
-                adaptive = ordered_ids != baseline_ids || record.reason_codes & !REASON_PRIOR != 0;
-                ordered = next;
-            }
+        // Policy chain: [model?] -> [heuristics?] -> baseline order (ADR-0039 §4). The model
+        // falls back on cold start/divergence; flag-off leaves the heuristic path byte-identical.
+        let codes: Vec<CmdCode> = baseline_ids.iter().map(|id| CmdCode(*id)).collect();
+        let base_policy = self
+            .experience
+            .policy_snapshot()
+            .map(HeuristicPolicy::from_shared);
+        let base_pred: Option<Prediction> =
+            base_policy.as_ref().and_then(|p| p.rank(&features, &codes));
+        let model_pred = self.experience.model_snapshot().and_then(|model| {
+            let blended = model.rank_with_base(&features, &codes, base_pred.as_ref());
+            blended.map(|pred| {
+                let record = model.explain_with_base(&features, &codes, base_pred.as_ref());
+                (pred, record)
+            })
+        });
+        let prediction = if let Some((pred, record)) = model_pred {
             explain = Some(record);
+            Some(pred)
+        } else {
+            if base_policy.is_some() {
+                explain = base_policy
+                    .as_ref()
+                    .map(|policy| policy.explain(&features, &codes));
+            }
+            base_pred
+        };
+        if explain.is_some() {
+            self.experience.note_predict_query();
+        }
+        if let Some(pred) = prediction {
+            let mut next: Vec<CoreCmd> = Vec::with_capacity(candidates.len());
+            for code in &pred.order {
+                if let Some(cmd) = candidates.iter().copied().find(|c| *c as u16 == code.0)
+                    && !next.contains(&cmd)
+                {
+                    next.push(cmd);
+                }
+            }
+            for cmd in &candidates {
+                if !next.contains(cmd) {
+                    next.push(*cmd);
+                }
+            }
+            let ordered_ids: Vec<u16> = next.iter().map(|c| *c as u16).collect();
+            let reason_bits = explain.as_ref().map_or(0, |record| record.reason_codes);
+            adaptive = ordered_ids != baseline_ids || reason_bits & !REASON_PRIOR != 0;
+            ordered = next;
+        }
+        // Advisory plugin quick-nav hints (ADR-0039 §3.7): only annotate an existing browse
+        // suggestion with attributed provenance/hedging; never add automatic behavior.
+        let mut hint_reasons: std::collections::HashMap<CoreCmd, Arc<str>> =
+            std::collections::HashMap::new();
+        if context == ContextName::Browse
+            && let Some(b) = self.web.as_ref()
+            && let crate::browse::WebMode::Browse { doc, .. } = b.mode
+        {
+            let hints = b.docs.hints_for(doc);
+            // Fail closed: never surface a hint tied to a secret/private document node.
+            let secret_srcs: std::collections::HashSet<gorca_model::SrcNodeId> = b
+                .docs
+                .get(doc)
+                .map_or_else(std::collections::HashSet::new, |h| {
+                    h.read.with(|d| {
+                        d.preorder()
+                            .filter_map(|id| {
+                                let src = d.src_of(id)?;
+                                crate::speakable::secret(d, id).then_some(src)
+                            })
+                            .collect()
+                    })
+                });
+            for (node, _entries) in hints.snapshot() {
+                if secret_srcs.contains(&node) {
+                    continue;
+                }
+                let Some(entry) = hints.best_nav(node, crate::hints::HintGroup::NavQuicknavHint)
+                else {
+                    continue;
+                };
+                let crate::hints::HintValue::Nav(nav) = &entry.value else {
+                    continue;
+                };
+                let Some(cmd) = hint_quicknav_command(nav.class_code) else {
+                    continue;
+                };
+                let source = entry.source.split('#').next().unwrap_or(&entry.source);
+                let reason: Arc<str> = Arc::from(if entry.hedged {
+                    gorca_i18n::msg!(SuggestReasonHintUnverified, source = source)
+                } else {
+                    gorca_i18n::msg!(SuggestReasonHint, source = source)
+                });
+                hint_reasons.entry(cmd).or_insert(reason);
+            }
         }
         let mut entries = Vec::with_capacity(ordered.len());
         for cmd in ordered {
@@ -488,12 +594,13 @@ impl Reader {
                         .items
                         .iter()
                         .find(|item| item.command.0 == cmd as u16)
-                        .and_then(suggestion_reason)
+                        .and_then(|item| suggestion_reason_for(record, item))
                         .map(|id| Arc::<str>::from(t(id)))
                 })
             } else {
                 None
             };
+            let reason = reason.or_else(|| hint_reasons.get(&cmd).cloned());
             entries.push(SuggestionEntry { cmd, reason });
         }
         let announce = adaptive && self.cmd.effective.report.suggestions_adaptive;
@@ -595,12 +702,35 @@ impl Reader {
         self.elements_list(fx);
     }
 
-    /// `browse.experience_map` (ADR-0039 §7): reserved for 0.9; fail closed with a report-gated
-    /// unavailable notice and never announce automatically.
+    /// `browse.experience_map` (ADR-0039 §4.5, §7): explicit chooser of non-empty experience-map
+    /// cells with localized mode/role/command labels and counts; Enter runs the top command
+    /// through the validated `RunCommand` path. Unavailable maps fall back to the elements list
+    /// and never announce automatically.
     pub(crate) fn cmd_browse_experience_map(&mut self, fx: &mut ReaderEffects) {
-        if self.cmd.effective.report.experience_unavailable {
-            self.say(t(M::ExperienceMapUnavailable), fx);
+        if !self.experience.experience_map_enabled() {
+            if self.cmd.effective.report.experience_unavailable {
+                self.say(t(M::ExperienceMapUnavailable), fx);
+            }
+            return;
         }
+        if let Some(snapshot) = self.experience.map_snapshot() {
+            if let Some(source) =
+                crate::chooser::sources::experience_map::ExperienceMapSource::new(&snapshot)
+            {
+                self.open_map_chooser(Box::new(source), fx);
+                return;
+            }
+            self.experience.note_map_failure();
+            if self.cmd.effective.report.map_fallback {
+                self.say(t(M::MapNotUseful), fx);
+            }
+            self.elements_list(fx);
+            return;
+        }
+        if self.cmd.effective.report.map_fallback {
+            self.say(t(M::MapExperienceFallback), fx);
+        }
+        self.elements_list(fx);
     }
 
     /// `experience.reset` (ADR-0039 §7): explicit command; opens a confirmation chooser for
@@ -619,9 +749,11 @@ impl Reader {
     /// clears the published aggregates and asks the worker to delete checkpoint(s). With a
     /// checkpoint directory, success/failure is announced only after the worker confirms it.
     pub(crate) fn apply_experience_reset(&mut self, all: bool, fx: &mut ReaderEffects) {
+        self.map_on_experience_reset(fx);
         match self.experience.request_reset(all) {
             ResetDispatch::Complete => {
                 self.experience_last = None;
+                self.experience_last_outcome = None;
                 self.experience_seq = 0;
                 if self.cmd.effective.report.experience_reset {
                     self.say(
@@ -636,10 +768,12 @@ impl Reader {
             }
             ResetDispatch::Pending => {
                 self.experience_last = None;
+                self.experience_last_outcome = None;
                 self.experience_seq = 0;
             }
             ResetDispatch::Failed => {
                 self.experience_last = None;
+                self.experience_last_outcome = None;
                 self.experience_seq = 0;
                 if self.cmd.effective.report.experience_reset {
                     self.say(t(M::ExperienceResetFailed), fx);

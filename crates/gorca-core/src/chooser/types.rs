@@ -193,6 +193,12 @@ pub const TAG_REPRESENT: u64 = 4;
 pub const TAG_EXPERIENCE_RESET: u64 = 5;
 /// Map cell item key tag (`browse.map`); the low bits are the cell ordinal.
 pub const TAG_MAP: u64 = 6;
+/// Experience-map cell item key tag (`browse.experience_map`); the low bits are the ordinal.
+pub const TAG_EXPERIENCE_MAP: u64 = 7;
+/// Explicit map-source chooser item key tag (`map.source`); low bits: 0 content, 1 experience.
+pub const TAG_MAP_SOURCE: u64 = 8;
+/// Onboarding chooser item key tag (`onboarding.start` and the tutorial); low bits: option id.
+pub const TAG_ONBOARDING: u64 = 9;
 
 /// Data effects an extension or native source returns after a validated action (ADR-0034 section
 /// 2.3, section 2.9). The Reader executes them; no source code runs on the Reader.

@@ -97,6 +97,11 @@ pub enum Mode {
         id: PromptId,
         resume: BaseMode,
     },
+    /// Map surface navigation (ADR-0002 §8, ADR-0039 §5.3). `resume` restores the previous base
+    /// mode and position on exit; map navigation state lives in the Reader's map session.
+    Map {
+        resume: BaseMode,
+    },
 }
 
 /// The modes `PassThrough` and `InputHelp` return to. Never nests.
@@ -178,6 +183,10 @@ pub struct ModeKeys {
     pub tab_next: Vec<Chord>,
     /// The chord(s) of `browse.tab_prev`, same rule for a target before the cursor.
     pub tab_prev: Vec<Chord>,
+    /// Chords bound in the map context (`map.*`; shipped defaults live in `[keymap.map]`).
+    pub map_commands: Vec<Chord>,
+    /// Keypad map-context command chords, exact.
+    pub map_exact: Vec<Chord>,
     /// The chord(s) that leave pass-through.
     pub pass_through_exit: Vec<Chord>,
     /// The chord(s) bound to `browse.escape`: grabbed only in auto focus mode (modes.md 2).
@@ -228,7 +237,8 @@ impl Mode {
             Mode::PassThrough { .. }
             | Mode::InputHelp { .. }
             | Mode::Chooser { .. }
-            | Mode::Prompt { .. } => None,
+            | Mode::Prompt { .. }
+            | Mode::Map { .. } => None,
         }
     }
 
@@ -238,7 +248,8 @@ impl Mode {
             Mode::PassThrough { resume, .. }
             | Mode::InputHelp { resume }
             | Mode::Chooser { resume, .. }
-            | Mode::Prompt { resume, .. } => resume,
+            | Mode::Prompt { resume, .. }
+            | Mode::Map { resume } => resume,
             Mode::Focus => BaseMode::Focus,
             Mode::Browse { doc, sticky } => BaseMode::Browse { doc, sticky },
             Mode::Review { origin, cursor } => BaseMode::Review { origin, cursor },
@@ -273,6 +284,7 @@ impl Mode {
             Mode::Prompt { id, resume } => {
                 InputContext::modal(ModeKind::Prompt, resume.kind(), id.0)
             }
+            Mode::Map { .. } => InputContext::of(ModeKind::Map),
         }
     }
 
@@ -287,6 +299,14 @@ impl Mode {
                 set.modifiers.extend(keys.modifiers.iter().copied());
                 set.chords.extend(keys.commands.iter().copied());
                 set.exact.extend(keys.exact.iter().copied());
+                keys.add_open_gates(&mut set);
+            }
+            Mode::Map { .. } => {
+                set.modifiers.extend(keys.modifiers.iter().copied());
+                set.chords.extend(keys.commands.iter().copied());
+                set.chords.extend(keys.map_commands.iter().copied());
+                set.exact.extend(keys.exact.iter().copied());
+                set.exact.extend(keys.map_exact.iter().copied());
                 keys.add_open_gates(&mut set);
             }
             Mode::Browse { .. } => {
@@ -324,6 +344,11 @@ pub enum ModeMsg {
         cursor: ReviewCursor,
     },
     ExitReview,
+    /// Enter the map surface (ADR-0002 §8): from Focus/Browse/Review the base mode is kept as
+    /// the resume mode; map session state is established by the Reader.
+    EnterMap,
+    /// Leave the map and restore the resume base mode and position.
+    ExitMap,
     StartPassThrough(PassScope),
     /// The single key went through, or the user toggled pass-through off.
     EndPassThrough,
@@ -397,7 +422,8 @@ impl Mode {
                 Mode::PassThrough { .. }
                 | Mode::InputHelp { .. }
                 | Mode::Chooser { .. }
-                | Mode::Prompt { .. } => self,
+                | Mode::Prompt { .. }
+                | Mode::Map { .. } => self,
             },
             ModeMsg::ExitBrowse => match self {
                 Mode::Browse { .. } => Mode::Focus,
@@ -406,7 +432,8 @@ impl Mode {
                 | Mode::PassThrough { .. }
                 | Mode::InputHelp { .. }
                 | Mode::Chooser { .. }
-                | Mode::Prompt { .. } => self,
+                | Mode::Prompt { .. }
+                | Mode::Map { .. } => self,
             },
             ModeMsg::EnterReview { origin, cursor } => match self {
                 Mode::Focus | Mode::Browse { .. } | Mode::Review { .. } => {
@@ -415,7 +442,8 @@ impl Mode {
                 Mode::PassThrough { .. }
                 | Mode::InputHelp { .. }
                 | Mode::Chooser { .. }
-                | Mode::Prompt { .. } => self,
+                | Mode::Prompt { .. }
+                | Mode::Map { .. } => self,
             },
             ModeMsg::ExitReview => match self {
                 Mode::Review { origin, .. } => match origin.from {
@@ -424,6 +452,27 @@ impl Mode {
                 },
                 Mode::Focus
                 | Mode::Browse { .. }
+                | Mode::Map { .. }
+                | Mode::PassThrough { .. }
+                | Mode::InputHelp { .. }
+                | Mode::Chooser { .. }
+                | Mode::Prompt { .. } => self,
+            },
+            ModeMsg::EnterMap => match self {
+                Mode::Focus | Mode::Browse { .. } | Mode::Review { .. } => Mode::Map {
+                    resume: self.resume_base(),
+                },
+                Mode::Map { .. }
+                | Mode::PassThrough { .. }
+                | Mode::InputHelp { .. }
+                | Mode::Chooser { .. }
+                | Mode::Prompt { .. } => self,
+            },
+            ModeMsg::ExitMap => match self {
+                Mode::Map { resume } => resume.into_mode(),
+                Mode::Focus
+                | Mode::Browse { .. }
+                | Mode::Review { .. }
                 | Mode::PassThrough { .. }
                 | Mode::InputHelp { .. }
                 | Mode::Chooser { .. }
@@ -436,7 +485,10 @@ impl Mode {
                 },
                 // Replaces a running pass-through; the base to return to is kept (MD-2).
                 Mode::PassThrough { resume, .. } => Mode::PassThrough { scope, resume },
-                Mode::InputHelp { .. } | Mode::Chooser { .. } | Mode::Prompt { .. } => self,
+                Mode::InputHelp { .. }
+                | Mode::Chooser { .. }
+                | Mode::Prompt { .. }
+                | Mode::Map { .. } => self,
             },
             ModeMsg::EndPassThrough => match self {
                 Mode::PassThrough { resume, .. } => resume.into_mode(),
@@ -445,7 +497,8 @@ impl Mode {
                 | Mode::Review { .. }
                 | Mode::InputHelp { .. }
                 | Mode::Chooser { .. }
-                | Mode::Prompt { .. } => self,
+                | Mode::Prompt { .. }
+                | Mode::Map { .. } => self,
             },
             ModeMsg::ToggleInputHelp => match self {
                 Mode::InputHelp { resume } => resume.into_mode(),
@@ -455,8 +508,8 @@ impl Mode {
                 | Mode::PassThrough { .. } => Mode::InputHelp {
                     resume: self.resume_base(),
                 },
-                // A chooser or prompt owns the keyboard; learn mode does not open over it.
-                Mode::Chooser { .. } | Mode::Prompt { .. } => self,
+                // A chooser, prompt or the map owns the keyboard; learn does not open over it.
+                Mode::Chooser { .. } | Mode::Prompt { .. } | Mode::Map { .. } => self,
             },
             // Escape, the idle timeout and a stalled Reader (LM-3): leave learn mode, never enter.
             ModeMsg::InputHelpExit => match self {
@@ -466,7 +519,8 @@ impl Mode {
                 | Mode::Review { .. }
                 | Mode::PassThrough { .. }
                 | Mode::Chooser { .. }
-                | Mode::Prompt { .. } => self,
+                | Mode::Prompt { .. }
+                | Mode::Map { .. } => self,
             },
             // MD-6: focus changes are tracked while a chooser or prompt is open; the mode does
             // not change and the resume base is applied once the mode closes.
@@ -477,7 +531,8 @@ impl Mode {
                 | Mode::PassThrough { .. }
                 | Mode::InputHelp { .. }
                 | Mode::Chooser { .. }
-                | Mode::Prompt { .. } => self,
+                | Mode::Prompt { .. }
+                | Mode::Map { .. } => self,
             },
             ModeMsg::FocusEnteredEditable => match self {
                 Mode::Browse { sticky: false, .. } => Mode::Focus,
@@ -487,7 +542,8 @@ impl Mode {
                 | Mode::PassThrough { .. }
                 | Mode::InputHelp { .. }
                 | Mode::Chooser { .. }
-                | Mode::Prompt { .. } => self,
+                | Mode::Prompt { .. }
+                | Mode::Map { .. } => self,
             },
             ModeMsg::FocusLeftDocument => match self {
                 Mode::Browse { .. } => Mode::Focus,
@@ -496,7 +552,8 @@ impl Mode {
                 | Mode::PassThrough { .. }
                 | Mode::InputHelp { .. }
                 | Mode::Chooser { .. }
-                | Mode::Prompt { .. } => self,
+                | Mode::Prompt { .. }
+                | Mode::Map { .. } => self,
             },
             ModeMsg::OpenChooser { id } => match self {
                 Mode::Focus | Mode::Browse { .. } | Mode::Review { .. } => Mode::Chooser {
@@ -509,7 +566,7 @@ impl Mode {
                 Mode::Chooser { resume, .. } | Mode::Prompt { resume, .. } => {
                     Mode::Chooser { id, resume }
                 }
-                Mode::PassThrough { .. } => self,
+                Mode::PassThrough { .. } | Mode::Map { .. } => self,
             },
             ModeMsg::OpenPrompt { id, kind: _ } => match self {
                 Mode::Focus | Mode::Browse { .. } | Mode::Review { .. } => Mode::Prompt {
@@ -520,7 +577,7 @@ impl Mode {
                 Mode::Chooser { resume, .. } | Mode::Prompt { resume, .. } => {
                     Mode::Prompt { id, resume }
                 }
-                Mode::PassThrough { .. } => self,
+                Mode::PassThrough { .. } | Mode::Map { .. } => self,
             },
             ModeMsg::ChooserClose => match self {
                 Mode::Chooser { resume, .. } => resume.into_mode(),
@@ -529,7 +586,8 @@ impl Mode {
                 | Mode::Review { .. }
                 | Mode::PassThrough { .. }
                 | Mode::InputHelp { .. }
-                | Mode::Prompt { .. } => self,
+                | Mode::Prompt { .. }
+                | Mode::Map { .. } => self,
             },
             ModeMsg::PromptCancel => match self {
                 Mode::Prompt { resume, .. } => resume.into_mode(),
@@ -538,7 +596,8 @@ impl Mode {
                 | Mode::Review { .. }
                 | Mode::PassThrough { .. }
                 | Mode::InputHelp { .. }
-                | Mode::Chooser { .. } => self,
+                | Mode::Chooser { .. }
+                | Mode::Map { .. } => self,
             },
             ModeMsg::ChooserActivate { secondary: _ } => match self {
                 Mode::Chooser { resume, .. } => resume.into_mode(),
@@ -547,7 +606,8 @@ impl Mode {
                 | Mode::Review { .. }
                 | Mode::PassThrough { .. }
                 | Mode::InputHelp { .. }
-                | Mode::Prompt { .. } => self,
+                | Mode::Prompt { .. }
+                | Mode::Map { .. } => self,
             },
             ModeMsg::PromptSubmit => match self {
                 Mode::Prompt { resume, .. } => resume.into_mode(),
@@ -556,7 +616,8 @@ impl Mode {
                 | Mode::Review { .. }
                 | Mode::PassThrough { .. }
                 | Mode::InputHelp { .. }
-                | Mode::Chooser { .. } => self,
+                | Mode::Chooser { .. }
+                | Mode::Map { .. } => self,
             },
             ModeMsg::Abort { id, reason } => match self {
                 // The surface the mode acted on is gone: Focus is the only safe resume.
@@ -587,7 +648,8 @@ impl Mode {
                 | Mode::PassThrough { .. }
                 | Mode::InputHelp { .. }
                 | Mode::Chooser { .. }
-                | Mode::Prompt { .. } => self,
+                | Mode::Prompt { .. }
+                | Mode::Map { .. } => self,
             },
         }
     }
@@ -871,6 +933,7 @@ mod tests {
             | Mode::Browse { .. }
             | Mode::PassThrough { .. }
             | Mode::InputHelp { .. }
+            | Mode::Map { .. }
             | Mode::Chooser { .. }
             | Mode::Prompt { .. } => unreachable!(),
         }
@@ -1308,5 +1371,78 @@ mod tests {
         // Closing restores the base captured at open, never the deferred focus.
         let (closed, _) = chooser(base).step(ModeMsg::ChooserClose, &k);
         assert_eq!(closed, browse());
+    }
+    #[test]
+    fn map_mode_enters_from_base_modes_keeps_resume_and_blocks_nesting() {
+        let k = keys();
+        for base in [Mode::Focus, browse(), review_mode()] {
+            let (map, fx) = base.step(ModeMsg::EnterMap, &k);
+            assert_eq!(
+                map,
+                Mode::Map {
+                    resume: base.resume_base()
+                }
+            );
+            assert_eq!(fx[0], ModeEffect::AdvanceEpoch);
+            let set = map.grab_set(&k);
+            assert_eq!(set.ctx, InputContext::of(ModeKind::Map));
+            assert!(set.modifiers.contains(&KP_INSERT));
+            // Re-entering is a no-op; exiting restores the captured base mode.
+            assert_eq!(map.step(ModeMsg::EnterMap, &k).0, map);
+            assert_eq!(map.step(ModeMsg::ExitMap, &k).0, base);
+        }
+        // Modal modes keep the keyboard; learn does not open over the map.
+        for modal in [
+            Mode::PassThrough {
+                scope: PassScope::OneKey,
+                resume: BaseMode::Focus,
+            },
+            Mode::InputHelp {
+                resume: BaseMode::Focus,
+            },
+            chooser(BaseMode::Focus),
+            prompt(BaseMode::Focus),
+        ] {
+            assert_eq!(modal.step(ModeMsg::EnterMap, &k).0, modal);
+        }
+        let map = Mode::Map {
+            resume: BaseMode::Focus,
+        };
+        for msg in [
+            ModeMsg::EnterBrowse { doc: DocId(2) },
+            ModeMsg::EnterReview {
+                origin: ReviewOrigin {
+                    node: node().into(),
+                    from: ReviewFrom::Focus,
+                },
+                cursor: review_mode_cursor(),
+            },
+            ModeMsg::ToggleInputHelp,
+            ModeMsg::OpenChooser { id: ChooserId(88) },
+            ModeMsg::StartPassThrough(PassScope::OneKey),
+        ] {
+            assert_eq!(map.step(msg, &k).0, map);
+        }
+        // Focus changes never switch modes while the map owns the keyboard.
+        for msg in [
+            ModeMsg::FocusEnteredDocument { doc: DocId(3) },
+            ModeMsg::FocusEnteredEditable,
+            ModeMsg::FocusLeftDocument,
+        ] {
+            assert_eq!(map.step(msg, &k).0, map);
+        }
+    }
+
+    fn review_mode_cursor() -> ReviewCursor {
+        match review_mode() {
+            Mode::Review { cursor, .. } => cursor,
+            Mode::Focus
+            | Mode::Browse { .. }
+            | Mode::Map { .. }
+            | Mode::PassThrough { .. }
+            | Mode::InputHelp { .. }
+            | Mode::Chooser { .. }
+            | Mode::Prompt { .. } => unreachable!(),
+        }
     }
 }

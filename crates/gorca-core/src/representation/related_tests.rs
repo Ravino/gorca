@@ -1727,3 +1727,460 @@ fn content_warm_query_10k_p99_gate() {
         "10k warm content query p99 {p99:?} exceeds target {limit:?}"
     );
 }
+
+#[test]
+fn grouped_related_categories_use_document_sections_and_filter_members() {
+    use crate::chooser::source::ChooserSource;
+    use crate::chooser::sources::related::RelatedSource;
+    use crate::chooser::types::{ChooserOut, FoldedFilter, PageResult};
+    use crate::directory::MirrorDirectory;
+    use crate::mode::ChooserId;
+    use gorca_i18n::Lang;
+
+    let (rt, rx) = RepresentationRuntime::enabled_with_session(
+        true,
+        false,
+        GraphKeys::process_keys(),
+        FIELD_DEADLINE,
+        SessionKey::from_bytes(SESSION),
+    );
+    let mut rx = rx.expect("queue");
+    let doc = DocId(31);
+    let heading = |name: &str| {
+        SubtreeSpec::with_children(
+            NodeSpec::new(SemRole::Heading).level(1).name(name),
+            vec![leaf(name)],
+        )
+    };
+    let fixture = doc_fixture(vec![
+        heading("Garden"),
+        para(vec![leaf("Garden watering schedule for summer plants")]),
+        para(vec![leaf("Garden soil moisture guide and tools")]),
+        heading("Weather"),
+        para(vec![leaf("Weather forecast rain tonight and tomorrow")]),
+        para(vec![leaf("Weather radar map and storm alerts")]),
+    ]);
+    let query = fixture.id("Garden watering schedule for summer plants");
+    let src = ScopeSource::Document(doc, fixture.read.clone(), GraphMeta::default());
+    let current = ReviewNode::Doc { doc, node: query };
+    assert!(matches!(
+        rt.related_lookup_or_request(
+            src.clone(),
+            rt.epoch(),
+            &avail(),
+            &DEFAULT_CONTEXT,
+            Some(current),
+        ),
+        RelatedLookup::Pending
+    ));
+    let req = rx.try_recv().expect("related build");
+    let reply = rt.run_job_now(req);
+    assert!(matches!(reply, ReprReply::RelatedBuilt { .. }));
+    assert!(rt.complete(&reply));
+    let asrc = RelatedSource::new(
+        rt.clone(),
+        src,
+        rt.epoch(),
+        avail(),
+        DEFAULT_CONTEXT,
+        Arc::new(MirrorDirectory::new()),
+        Some((doc, fixture.read.clone())),
+        Some(current),
+    );
+    let cats = asrc.categories();
+    assert!(cats.len() >= 2, "document sections: {cats:?}");
+    let titles: Vec<String> = cats
+        .iter()
+        .map(|c| c.title.rendered(Lang::En).to_string())
+        .collect();
+    assert!(titles.iter().any(|t| t.contains("Garden")), "{titles:?}");
+    assert!(titles.iter().any(|t| t.contains("Weather")), "{titles:?}");
+    let filter = FoldedFilter::default();
+    let counts: Vec<Option<usize>> = (0..cats.len()).map(|i| asrc.count(i, &filter)).collect();
+    assert!(
+        counts.iter().all(|c| c.unwrap_or(0) > 0),
+        "each section has ranked related members: {counts:?}"
+    );
+    let out = ChooserOut::new(ChooserId(1), 1, None);
+    let mut all_keys: Vec<crate::chooser::types::ItemKey> = Vec::new();
+    for (i, expected_count) in counts.iter().enumerate().take(cats.len()) {
+        let mut source = RelatedSource::new(
+            rt.clone(),
+            ScopeSource::Document(doc, fixture.read.clone(), GraphMeta::default()),
+            rt.epoch(),
+            avail(),
+            DEFAULT_CONTEXT,
+            Arc::new(MirrorDirectory::new()),
+            Some((doc, fixture.read.clone())),
+            Some(current),
+        );
+        let PageResult::Ready(page) = source.page(i, 0..64, filter.clone(), 0, &out) else {
+            panic!("warm grouped page");
+        };
+        assert_eq!(
+            page.total, counts[i],
+            "count and page agree for category {i}"
+        );
+        assert_eq!(page.items.len(), expected_count.unwrap_or(0));
+        all_keys.extend(page.items.iter().map(|it| it.key));
+        // Deterministic repeated page.
+        let mut source2 = RelatedSource::new(
+            rt.clone(),
+            ScopeSource::Document(doc, fixture.read.clone(), GraphMeta::default()),
+            rt.epoch(),
+            avail(),
+            DEFAULT_CONTEXT,
+            Arc::new(MirrorDirectory::new()),
+            Some((doc, fixture.read.clone())),
+            Some(current),
+        );
+        let PageResult::Ready(again) = source2.page(i, 0..64, filter.clone(), 0, &out) else {
+            panic!("warm grouped page again");
+        };
+        assert_eq!(page.items, again.items);
+    }
+    let total_keys = all_keys.len();
+    all_keys.sort_by_key(|k| format!("{k:?}"));
+    all_keys.dedup();
+    assert_eq!(
+        all_keys.len(),
+        total_keys,
+        "categories partition ranked items"
+    );
+    assert!(!all_keys.is_empty());
+}
+
+#[test]
+fn grouped_related_never_uses_secret_section_titles_or_targets() {
+    use crate::chooser::source::ChooserSource;
+    use crate::chooser::sources::related::RelatedSource;
+    use crate::chooser::types::{ChooserOut, FoldedFilter, PageResult};
+    use crate::directory::MirrorDirectory;
+    use crate::mode::ChooserId;
+    use gorca_i18n::Lang;
+
+    const SECRET_HEADING: &str = "classified-heading-canary";
+    const SECRET_BODY: &str = "classified body canary watering secret";
+    let (rt, rx) = RepresentationRuntime::enabled_with_session(
+        true,
+        false,
+        GraphKeys::process_keys(),
+        FIELD_DEADLINE,
+        SessionKey::from_bytes(SESSION),
+    );
+    let mut rx = rx.expect("queue");
+    let doc = DocId(32);
+    let heading = |name: &str| {
+        SubtreeSpec::with_children(
+            NodeSpec::new(SemRole::Heading).level(1).name(name),
+            vec![leaf(name)],
+        )
+    };
+    let secret_heading = SubtreeSpec::with_children(
+        NodeSpec::new(SemRole::Heading)
+            .level(1)
+            .name(SECRET_HEADING)
+            .data(Arc::new(NodeData {
+                sem: Some(sem(SemRole::Heading, SemFlags::SECRET)),
+                ..Default::default()
+            })),
+        vec![
+            para(vec![leaf(SECRET_BODY)]),
+            para(vec![leaf("classified extra note with watering words")]),
+        ],
+    );
+    let fixture = doc_fixture(vec![
+        heading("Garden"),
+        para(vec![leaf("Garden watering schedule for summer plants")]),
+        para(vec![leaf("Garden soil moisture guide and tools")]),
+        heading("Weather"),
+        para(vec![leaf("Weather forecast rain tonight and tomorrow")]),
+        para(vec![leaf("Weather radar map and storm alerts")]),
+        secret_heading,
+    ]);
+    let query = fixture.id("Garden watering schedule for summer plants");
+    let src = ScopeSource::Document(doc, fixture.read.clone(), GraphMeta::default());
+    let current = ReviewNode::Doc { doc, node: query };
+    assert!(matches!(
+        rt.related_lookup_or_request(
+            src.clone(),
+            rt.epoch(),
+            &avail(),
+            &DEFAULT_CONTEXT,
+            Some(current),
+        ),
+        RelatedLookup::Pending
+    ));
+    let req = rx.try_recv().expect("related build");
+    let reply = rt.run_job_now(req);
+    assert!(matches!(reply, ReprReply::RelatedBuilt { .. }));
+    assert!(rt.complete(&reply));
+    let asrc = RelatedSource::new(
+        rt.clone(),
+        src,
+        rt.epoch(),
+        avail(),
+        DEFAULT_CONTEXT,
+        Arc::new(MirrorDirectory::new()),
+        Some((doc, fixture.read.clone())),
+        Some(current),
+    );
+    let cats = asrc.categories();
+    let titles: Vec<String> = cats
+        .iter()
+        .map(|c| c.title.rendered(Lang::En).to_string())
+        .collect();
+    assert!(titles.iter().any(|t| t.contains("Garden")), "{titles:?}");
+    assert!(titles.iter().any(|t| t.contains("Weather")), "{titles:?}");
+    assert!(
+        titles.iter().all(|t| !t.contains(SECRET_HEADING)),
+        "secret heading leaked as category title: {titles:?}"
+    );
+    let filter = FoldedFilter::default();
+    let out = ChooserOut::new(ChooserId(1), 1, None);
+    for i in 0..cats.len() {
+        let mut source = RelatedSource::new(
+            rt.clone(),
+            ScopeSource::Document(doc, fixture.read.clone(), GraphMeta::default()),
+            rt.epoch(),
+            avail(),
+            DEFAULT_CONTEXT,
+            Arc::new(MirrorDirectory::new()),
+            Some((doc, fixture.read.clone())),
+            Some(current),
+        );
+        let PageResult::Ready(page) = source.page(i, 0..64, filter.clone(), 0, &out) else {
+            panic!("warm grouped page");
+        };
+        for item in page.items.iter() {
+            assert!(
+                !item.label.contains(SECRET_HEADING)
+                    && !item.label.contains(SECRET_BODY)
+                    && !item.label.contains("classified"),
+                "secret text leaked into Related item: {:?}",
+                item.label
+            );
+        }
+        let count = asrc.count(i, &filter).unwrap_or(0);
+        assert!(count > 0, "category {i} has visible members");
+    }
+}
+
+fn v2_weights_fixture_bytes() -> Vec<u8> {
+    std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../gorca-testkit/fixtures/gorca_weights_v2.gwgt"
+    ))
+    .expect("v2 weights fixture")
+}
+
+fn warm_learned_ranking(
+    bytes: &[u8],
+    doc: DocId,
+    fixture: &DocFixture,
+    query: DocNodeId,
+) -> (Arc<RelatedIndex>, RelatedRanking) {
+    let (rt, rx) = RepresentationRuntime::enabled_content_with_session(
+        true,
+        false,
+        true,
+        GraphKeys::process_keys(),
+        FIELD_DEADLINE,
+        SessionKey::from_bytes(SESSION),
+    );
+    let mut rx = rx.expect("queue");
+    let summary = rt.install_learned_pack(bytes).expect("valid learned pack");
+    let _ = summary;
+    let src = ScopeSource::Document(doc, fixture.read.clone(), GraphMeta::default());
+    let current = ReviewNode::Doc { doc, node: query };
+    assert!(matches!(
+        rt.related_lookup_or_request(
+            src.clone(),
+            rt.epoch(),
+            &avail(),
+            &DEFAULT_CONTEXT,
+            Some(current),
+        ),
+        RelatedLookup::Pending
+    ));
+    let req = rx.try_recv().expect("learned build");
+    let reply = rt.run_job_now(req);
+    assert!(matches!(reply, ReprReply::RelatedBuilt { .. }));
+    assert!(rt.complete(&reply));
+    let RelatedLookup::Ready(index) =
+        rt.related_lookup(&src, rt.epoch(), &avail(), &DEFAULT_CONTEXT)
+    else {
+        panic!("learned index ready");
+    };
+    let q_idx = index.index_of(current).expect("query node");
+    let ranking = index.rank(q_idx);
+    (index, ranking)
+}
+
+#[test]
+fn learned_v2_pack_activates_related_v4_and_falls_back_closed_form() {
+    use gorca_config::ExperimentalSettings;
+    use gorca_content::{LEARNED_RANK_VERSION_V2, PackKind};
+
+    let doc = DocId(47);
+    let query_text = "Garden watering schedule for summer plants and soil moisture";
+    let fixture = doc_fixture(vec![
+        para(vec![leaf(query_text)]),
+        para(vec![leaf(
+            "Weather forecast rain tonight and tomorrow morning",
+        )]),
+        para(vec![leaf(
+            "Garden watering guide for summer flowers and vegetables",
+        )]),
+        leaf_sem(
+            "CANARY_SECRET_WEIGHT_PACK_V2",
+            SemRole::StaticText,
+            SemFlags::SECRET,
+        ),
+    ]);
+    let query_id = fixture.id(query_text);
+    let v2_bytes = v2_weights_fixture_bytes();
+    let (rt, rx) = RepresentationRuntime::enabled_content_with_session(
+        true,
+        false,
+        true,
+        GraphKeys::process_keys(),
+        FIELD_DEADLINE,
+        SessionKey::from_bytes(SESSION),
+    );
+    let mut rx = rx.expect("queue");
+    let summary = rt.install_learned_pack(&v2_bytes).expect("v2 pack");
+    assert_eq!(summary.header.format_version, 2);
+    assert_eq!(summary.header.kind, PackKind::Own);
+    assert_eq!(summary.header.operator_version, "learned.v2");
+    assert_eq!(summary.header.similarity_version, "similarity.v4");
+    assert_eq!(summary.tensor_count, 27);
+    assert!(rt.learned_active());
+    assert!(rt.learned_weights_effective());
+
+    let src = ScopeSource::Document(doc, fixture.read.clone(), GraphMeta::default());
+    let current = ReviewNode::Doc {
+        doc,
+        node: query_id,
+    };
+    assert!(matches!(
+        rt.related_lookup_or_request(
+            src.clone(),
+            rt.epoch(),
+            &avail(),
+            &DEFAULT_CONTEXT,
+            Some(current),
+        ),
+        RelatedLookup::Pending
+    ));
+    let req = rx.try_recv().expect("v2 build");
+    let reply = rt.run_job_now(req);
+    assert!(matches!(reply, ReprReply::RelatedBuilt { .. }));
+    assert!(rt.complete(&reply));
+    let RelatedLookup::Ready(index) =
+        rt.related_lookup(&src, rt.epoch(), &avail(), &DEFAULT_CONTEXT)
+    else {
+        panic!("v2 index ready");
+    };
+    assert!(index.is_learned());
+    assert_eq!(
+        index
+            .learned_operators()
+            .map(gorca_content::LearnedOperators::is_v2),
+        Some(true)
+    );
+    assert_eq!(index.key.params_version, CONTENT_INDEX_VERSION_LEARNED_V2);
+    let q_idx = index.index_of(current).expect("query node");
+    let ranking = index.rank(q_idx);
+    assert!(!ranking.absent);
+    assert_eq!(ranking.params_version, LEARNED_RANK_VERSION_V2);
+    assert_eq!(ranking, index.rank(q_idx));
+    let RelatedQueryLookup::Ready(precomputed) =
+        rt.related_query(&src, rt.epoch(), &avail(), &DEFAULT_CONTEXT, q_idx)
+    else {
+        panic!("precomputed v2 ranking");
+    };
+    assert_eq!(precomputed.params_version, LEARNED_RANK_VERSION_V2);
+    let extra = rt.counters_extra();
+    assert!(extra.contains("repr_weights_loaded = 1"), "{extra}");
+    assert!(
+        !extra.contains("CANARY") && !extra.contains("Garden"),
+        "{extra}"
+    );
+    let debug = format!("{index:?}");
+    assert!(
+        !debug.contains("CANARY") && !debug.contains("Garden"),
+        "{debug}"
+    );
+
+    // v1 and v2 packs with equivalent tensors rank the same targets (v2 attention is a no-op on
+    // fully observed views); only the version changes.
+    let v1_bytes = weights_fixture_bytes();
+    let (v1_index, v1_ranking) = warm_learned_ranking(&v1_bytes, doc, &fixture, query_id);
+    let (v2_index, v2_ranking) = warm_learned_ranking(&v2_bytes, doc, &fixture, query_id);
+    assert_eq!(v1_ranking.indices, v2_ranking.indices);
+    assert_eq!(
+        v1_ranking.params_version,
+        gorca_content::LEARNED_RANK_VERSION
+    );
+    assert_eq!(v2_ranking.params_version, LEARNED_RANK_VERSION_V2);
+    assert_eq!(v1_index.key.params_version, CONTENT_INDEX_VERSION_LEARNED);
+    assert_eq!(
+        v2_index.key.params_version,
+        CONTENT_INDEX_VERSION_LEARNED_V2
+    );
+
+    // An invalid v2 pack fails closed, clears the active pack and the index; the next explicit
+    // build falls back to hashed Related v2 with the closed-form ranking version.
+    let mut bad = v2_bytes.clone();
+    bad[20] ^= 0xff;
+    assert!(rt.install_learned_pack(&bad).is_err());
+    assert!(!rt.learned_active());
+    assert!(matches!(
+        rt.related_lookup(&src, rt.epoch(), &avail(), &DEFAULT_CONTEXT),
+        RelatedLookup::Missing
+    ));
+    assert!(matches!(
+        rt.related_lookup_or_request(
+            src.clone(),
+            rt.epoch(),
+            &avail(),
+            &DEFAULT_CONTEXT,
+            Some(current),
+        ),
+        RelatedLookup::Pending
+    ));
+    let req = rx.try_recv().expect("fallback build");
+    let reply = rt.run_job_now(req);
+    assert!(matches!(reply, ReprReply::RelatedBuilt { .. }));
+    assert!(rt.complete(&reply));
+    let RelatedLookup::Ready(fallback) =
+        rt.related_lookup(&src, rt.epoch(), &avail(), &DEFAULT_CONTEXT)
+    else {
+        panic!("fallback index ready");
+    };
+    assert!(!fallback.is_learned());
+    assert_eq!(fallback.key.params_version, CONTENT_INDEX_VERSION);
+    assert_eq!(
+        fallback
+            .rank(fallback.index_of(current).expect("query"))
+            .params_version,
+        gorca_content::RELATED_V2_VERSION
+    );
+    assert_eq!(rt.counters().snapshot().learned_pack_failures, 1);
+    assert!(rt.counters().snapshot().learned_fallbacks >= 1);
+
+    // Flag-off runtime never activates v2 and keeps the closed-form key.
+    let off = ExperimentalSettings {
+        representation: true,
+        related: true,
+        semantic_graph: true,
+        learned_weights: false,
+        ..ExperimentalSettings::default()
+    };
+    let (off_rt, _off_rx) =
+        RepresentationRuntime::from_experimental(&off, GraphKeys::process_keys());
+    assert!(off_rt.install_learned_pack(&v2_bytes).is_ok());
+    assert!(!off_rt.learned_active());
+    assert!(!off_rt.counters_extra().contains("repr_learned"));
+}

@@ -26,7 +26,8 @@ impl Reader {
                 | Mode::Browse { .. }
                 | Mode::Review { .. }
                 | Mode::PassThrough { .. }
-                | Mode::InputHelp { .. } => None,
+                | Mode::InputHelp { .. }
+                | Mode::Map { .. } => None,
             }
             && !self.resume_is_live(resume)
         {
@@ -35,6 +36,9 @@ impl Reader {
             next = Mode::Focus;
         }
         self.mode = next;
+        if !matches!(self.mode, Mode::Map { .. }) {
+            self.map_mode = None;
+        }
         // The virtual-copy gate follows the mode: refresh before any `current_grabs` the mode
         // effects build (ADR-0021 SM-7).
         self.refresh_open_gates();
@@ -59,7 +63,7 @@ impl Reader {
     }
 
     /// Revalidate a base mode against the live document registry and mirror (ADR-0034 §2.1).
-    fn resume_is_live(&self, base: BaseMode) -> bool {
+    pub(crate) fn resume_is_live(&self, base: BaseMode) -> bool {
         let doc_live = |doc| {
             self.web
                 .as_ref()

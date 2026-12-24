@@ -12,6 +12,7 @@
 use std::sync::{Arc, Mutex};
 
 use super::*;
+use crate::hints::NavHint;
 use gorca_model::{SrcNodeId, SynthRole};
 
 #[derive(Default)]
@@ -2912,4 +2913,194 @@ fn unhide_retracts_only_the_plugins_own_hide_across_live_tokens() {
             ..
         }
     )));
+}
+
+fn hint_effect(node: u32, group: HintGroup, text: &str) -> FactEffect {
+    FactEffect {
+        node,
+        group: group.code(),
+        value: Some(FactValue::Text(Arc::from(text))),
+        patch: false,
+    }
+}
+
+fn admit_one_effect(
+    b: &mut PluginBridge,
+    sh: &Arc<Mutex<Shared>>,
+    effect: FactEffect,
+    reads: Vec<u32>,
+) {
+    b.background(&tree());
+    let (_, job) = sh.lock().unwrap().jobs.last().unwrap().clone();
+    sh.lock()
+        .unwrap()
+        .replies
+        .push(done(0, job.t, 1, vec![effect], reads));
+    assert!(b.drain());
+}
+
+#[test]
+fn plugin_nav_hint_is_advisory_with_provenance_and_hedging_by_tier() {
+    let (mut b, sh) = bridge(&[PluginTier::FirstParty]);
+    populate(&mut b);
+    admit_one_effect(
+        &mut b,
+        &sh,
+        hint_effect(
+            1,
+            HintGroup::NavQuicknavHint,
+            r#"{"class_code":4,"priority_milli":500,"confidence_milli":950}"#,
+        ),
+        vec![1],
+    );
+    let ops = b.take_ops();
+    let [
+        FactOp::Hint {
+            node,
+            source,
+            entry,
+            ..
+        },
+    ] = ops.as_slice()
+    else {
+        panic!("expected one hint op, got {ops:?}");
+    };
+    assert_eq!(*node, 1);
+    assert_eq!(&**source, "p0");
+    assert_eq!(entry.group, HintGroup::NavQuicknavHint);
+    assert_eq!(
+        entry.value,
+        HintValue::Nav(NavHint {
+            class_code: 4,
+            priority_milli: 500,
+            confidence_milli: 950,
+        })
+    );
+    assert_eq!(entry.tier, TrustTier::T2FirstParty);
+    assert!(!entry.hedged, "first-party high-confidence nav hint");
+    assert_eq!(entry.p_milli, 850);
+
+    let (mut b, sh) = bridge(&[PluginTier::Untrusted]);
+    populate(&mut b);
+    admit_one_effect(
+        &mut b,
+        &sh,
+        hint_effect(
+            1,
+            HintGroup::DescriptionAnnotation,
+            "generated image description",
+        ),
+        vec![1],
+    );
+    let ops = b.take_ops();
+    let [FactOp::Hint { entry, .. }] = ops.as_slice() else {
+        panic!("expected one annotation op, got {ops:?}");
+    };
+    assert_eq!(entry.group, HintGroup::DescriptionAnnotation);
+    assert_eq!(
+        entry.value,
+        HintValue::Text(Arc::from("generated image description"))
+    );
+    assert_eq!(entry.tier, TrustTier::T3Untrusted);
+    assert!(entry.hedged, "untrusted and annotation hints are hedged");
+    assert_eq!(entry.p_milli, gorca_model::sem::PROBABLE_MILLI);
+}
+
+#[test]
+fn invalid_plugin_hints_fail_closed_to_unsupported_without_facts() {
+    let (mut b, sh) = bridge(&[PluginTier::FirstParty]);
+    populate(&mut b);
+    b.background(&tree());
+    let (_, job) = sh.lock().unwrap().jobs.last().unwrap().clone();
+    let effects = vec![
+        hint_effect(1, HintGroup::NavQuicknavHint, "not json"),
+        hint_effect(
+            1,
+            HintGroup::NavLandmarkHint,
+            r#"{"class_code":1,"priority_milli":1001,"confidence_milli":500}"#,
+        ),
+        hint_effect(1, HintGroup::DescriptionAnnotation, "   "),
+        FactEffect {
+            node: 1,
+            group: HintGroup::DescriptionAnnotation.code(),
+            value: Some(FactValue::Text(Arc::from("patch not allowed"))),
+            patch: true,
+        },
+    ];
+    sh.lock()
+        .unwrap()
+        .replies
+        .push(done(0, job.t, 1, effects, vec![1]));
+    assert!(b.drain());
+    let ops = b.take_ops();
+    assert!(ops.is_empty(), "no malformed hint became an op: {ops:?}");
+    assert_eq!(b.stats().facts, 0);
+    assert!(b.stats().unsupported >= 4, "stats: {:?}", b.stats());
+}
+
+#[test]
+fn plugin_hints_retract_when_the_token_drops_and_clear_on_mask() {
+    let (mut b, sh) = bridge(&[PluginTier::FirstParty]);
+    populate(&mut b);
+    admit_one_effect(
+        &mut b,
+        &sh,
+        hint_effect(
+            1,
+            HintGroup::NavLandmarkHint,
+            r#"{"class_code":8,"priority_milli":400,"confidence_milli":950}"#,
+        ),
+        vec![1],
+    );
+    let ops = b.take_ops();
+    assert!(matches!(ops.as_slice(), [FactOp::Hint { .. }]));
+    // A new reply for the same target no longer asserts the hint: the old token drops it.
+    b.background(&tree());
+    let (_, job) = sh.lock().unwrap().jobs.last().unwrap().clone();
+    sh.lock().unwrap().replies.push(done(
+        0,
+        job.t,
+        1,
+        vec![name_effect(1, "chat", false)],
+        vec![1],
+    ));
+    assert!(b.drain());
+    let ops = b.take_ops();
+    assert!(
+        ops.iter().any(|op| matches!(
+            op,
+            FactOp::HintRetract {
+                node: 1,
+                group: HintGroup::NavLandmarkHint,
+                source,
+                ..
+            } if &**source == "p0"
+        )),
+        "dropped token retracts its hint: {ops:?}"
+    );
+    assert!(!ops.iter().any(|op| matches!(op, FactOp::Hint { .. })));
+
+    // Masking emits HintClear for the plugin source.
+    admit_one_effect(
+        &mut b,
+        &sh,
+        hint_effect(1, HintGroup::DescriptionAnnotation, "annotation"),
+        vec![1],
+    );
+    b.take_ops();
+    sh.lock().unwrap().replies.push(Reply {
+        plugin: 0,
+        t: 0,
+        targets: vec![],
+        body: ReplyBody::Masked,
+    });
+    assert!(b.drain());
+    let ops = b.take_ops();
+    assert!(
+        ops.iter().any(|op| matches!(
+            op,
+            FactOp::HintClear { plugin: 0, source } if &**source == "p0"
+        )),
+        "mask clears plugin hints: {ops:?}"
+    );
 }

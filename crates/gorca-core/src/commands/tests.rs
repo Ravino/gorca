@@ -22,6 +22,7 @@ mod experience;
 mod input_profile;
 mod map;
 mod mouse;
+mod onboarding;
 mod preview;
 mod profiles;
 mod quick;

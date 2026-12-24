@@ -27,11 +27,11 @@ use crate::review::cursor::ReviewNode;
 use crate::review::zone::role_word;
 use crate::speakable;
 
-const MAX_TERMS: usize = 4;
+pub(crate) const MAX_TERMS: usize = 4;
 /// Bound Reader-lane work when opening the chooser: inspect at most this many cells and this
 /// many members per cell (targets/labels are resolved live; secrets and stale members skipped).
-const MAX_MAP_CELLS: usize = 256;
-const MAX_CELL_MEMBERS: usize = 128;
+pub(crate) const MAX_MAP_CELLS: usize = 256;
+pub(crate) const MAX_CELL_MEMBERS: usize = 128;
 const STOP_WORDS: &[&str] = &[
     "the", "and", "for", "with", "this", "that", "from", "are", "was", "were", "into", "your",
     "это", "для", "как", "что", "при", "или", "его", "она", "они", "все",
@@ -66,10 +66,10 @@ impl std::fmt::Debug for MapSource {
     }
 }
 
-struct LiveMember {
-    target: ScopeNodeRef,
-    role: String,
-    label: String,
+pub(crate) struct LiveMember {
+    pub(crate) target: ScopeNodeRef,
+    pub(crate) role: String,
+    pub(crate) label: String,
 }
 
 impl MapSource {
@@ -161,7 +161,7 @@ impl MapSource {
     }
 }
 
-fn target_is_valid(
+pub(crate) fn target_is_valid(
     target: ScopeNodeRef,
     dir: &MirrorDirectory,
     doc: Option<&(DocId, DocRead)>,
@@ -189,7 +189,7 @@ fn target_is_valid(
     }
 }
 
-fn live_member(
+pub(crate) fn live_member(
     target: ScopeNodeRef,
     dir: &MirrorDirectory,
     doc: Option<&(DocId, DocRead)>,
@@ -239,7 +239,7 @@ fn live_member(
     }
 }
 
-fn role_of_doc(d: &WebDoc, node: gorca_model::DocNodeId) -> String {
+pub(crate) fn role_of_doc(d: &WebDoc, node: gorca_model::DocNodeId) -> String {
     let Some(view) = d.node(node) else {
         return gorca_i18n::t(M::WordObject).to_owned();
     };
@@ -249,7 +249,7 @@ fn role_of_doc(d: &WebDoc, node: gorca_model::DocNodeId) -> String {
         .to_owned()
 }
 
-fn dominant_role(members: &[LiveMember]) -> String {
+pub(crate) fn dominant_role(members: &[LiveMember]) -> String {
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
     for member in members {
         *counts.entry(member.role.as_str()).or_insert(0) += 1;
@@ -265,7 +265,7 @@ fn dominant_role(members: &[LiveMember]) -> String {
         )
 }
 
-fn top_terms<'a>(labels: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+pub(crate) fn top_terms<'a>(labels: impl IntoIterator<Item = &'a str>) -> Vec<String> {
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     for label in labels {
         for word in label.split(|c: char| !c.is_alphanumeric()) {
