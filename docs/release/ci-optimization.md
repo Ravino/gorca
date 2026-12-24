@@ -60,7 +60,11 @@ re-ran `apt-get update`/toolchain setup at the start of every tag job.
   - `tests` — matrix `shard: [core, daemon, testkit, rest]` × `disable: ["", "all"]` =
     8 parallel jobs, all needing `build`, timeout 45m. The shards partition every workspace
     package exactly once; each runs `cargo test --locked <packages>`, then
-    `git diff --exit-code -- plugins/pins.txt`. `GORCA_CI_SKIP_SLOW=1` is set globally.
+    `git diff --exit-code -- plugins/pins.txt`. The `daemon` and `rest` shards run
+    `tools/build-plugins.sh` once before the tests: their tests invoke it for one package
+    (`telegram-web`), and seeding the complete set first keeps a partial rebuild from
+    rewriting `plugins/pins.txt` without the other plugin. `GORCA_CI_SKIP_SLOW=1` is set
+    globally.
     The old sequential full-workspace normal and all-CPU-disabled passes are replaced by
     this matrix (same coverage, half the critical path).
   - `cpu-matrix` — unchanged 5-profile `gorca-cpu` matrix (`native`, `all`, `avx2`,

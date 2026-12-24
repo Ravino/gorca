@@ -217,6 +217,14 @@ jobs:
         run: |
           set -euo pipefail
           . tools/release/ci-env.sh
+          # The daemon and rest shards run tests that call tools/build-plugins.sh for one
+          # package; seed the complete first-party set first so a partial rebuild cannot
+          # rewrite pins.txt without the other package.
+          case "${{ matrix.shard }}" in
+            daemon|rest)
+              tools/build-plugins.sh
+              ;;
+          esac
           case "${{ matrix.shard }}" in
             core)
               cargo test --locked -p gorca-core

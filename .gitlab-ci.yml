@@ -155,6 +155,8 @@ test:core:
 test:daemon:
   <<: *test-shard
   script:
+    # Tests rebuild single plugins; seed the full package set so pins.txt stays complete.
+    - tools/build-plugins.sh
     - cargo test --locked -p gorca-daemon
     - git diff --exit-code -- plugins/pins.txt
 
@@ -167,6 +169,8 @@ test:testkit:
 test:rest:
   <<: *test-shard
   script:
+    # Tests rebuild single plugins; seed the full package set so pins.txt stays complete.
+    - tools/build-plugins.sh
     - cargo test --locked --workspace --exclude gorca-core --exclude gorca-daemon --exclude gorca-testkit --exclude gorca-connector-atspi --exclude gorca-connector-accesskit --exclude gorca-connector-api --exclude gorca-braille --exclude gorca-braille-brlapi
     - git diff --exit-code -- plugins/pins.txt
 

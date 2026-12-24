@@ -18,9 +18,9 @@ file; the release job is manual and only exists on tag pipelines.
 | check | `clippy` | `cargo clippy --workspace --all-targets --locked -- -D warnings` | cargo cache |
 | check | `gates` | `cargo run -p xtask -- deps`, `strings`, `legacy` | ADR-0001 dependency, env, entry, strings, legacy, hostfeature and secret rules |
 | check | `test:core` | `cargo test --locked -p gorca-core`, then `git diff --exit-code -- plugins/pins.txt` | parallel shard; workspace tests only; private-session tests are `#[ignore]`d |
-| check | `test:daemon` | `cargo test --locked -p gorca-daemon`, then pins drift check | parallel shard |
+| check | `test:daemon` | `tools/build-plugins.sh`, then `cargo test --locked -p gorca-daemon`, then pins drift check | parallel shard |
 | check | `test:testkit` | `cargo test --locked -p gorca-testkit -p gorca-connector-atspi -p gorca-connector-accesskit -p gorca-connector-api -p gorca-braille -p gorca-braille-brlapi`, then pins drift check | parallel shard |
-| check | `test:rest` | `cargo test --locked --workspace --exclude ...` (the remaining workspace packages), then pins drift check | parallel shard; the four shards cover every workspace package exactly once |
+| check | `test:rest` | `tools/build-plugins.sh`, then `cargo test --locked --workspace --exclude ...` (the remaining workspace packages), then pins drift check | parallel shard; the four shards cover every workspace package exactly once |
 | check | `hygiene:audit` | `tools/release/pre-publish-audit.sh --quiet --no-gates` | automatic on tags, manual on branches |
 | build | `build` | `tools/release/build-bundle.sh --build-only build-out` | needs the check jobs including all four test shards; uploads `build-out/` (portable static-musl `gorca`, `gorca.portable.env`, host-glibc `gorca-braille-helper`, extensions, plugins) |
 | package | `package` | `tools/release/build-bundle.sh --no-build ... --out dist` | needs `build`; picks up the sibling `gorca-braille-helper` automatically; uploads `dist/` and a dotenv report (`bundle.env` + `PACKAGE_JOB_ID`) |
@@ -173,7 +173,9 @@ The bundle always includes the first-party plugin packages; they are not optiona
 `plugins/pins.txt` is compiled into the daemon (`include_str!` in
 `crates/gorca-daemon/src/plugins.rs`), so plugins are built before the daemon and each test
 shard checks that running `tools/build-plugins.sh` inside tests does not drift the tracked
-pins.
+pins. The `test:daemon` and `test:rest` shards first run `tools/build-plugins.sh` without
+arguments so tests that rebuild a single plugin cannot make the tracked pin list lose the
+other package.
 
 ### Bundle layout
 
