@@ -1,6 +1,6 @@
-# Installing gorca (0.9.2)
+# Installing gorca (0.9.3)
 
-The 0.9.2 patch release (over immutable 0.9.1 and 0.9.0; CI and packaging fixes only, no runtime
+The 0.9.3 patch release (over immutable 0.9.2, 0.9.1 and 0.9.0; CI-only fixes, no runtime
 changes) provides **Debian packages and an apt repository build** on top of the portable
 static-musl bundle introduced in 0.9.0. On Debian 13 (trixie) with GNOME 48, install from the gorca apt repository
 once the owner has signed and published it, or install the unsigned `.deb` release assets
@@ -36,7 +36,7 @@ before publishing the `apt-repo` branch (no signing key is stored in the reposit
 **Keyring.** Install the owner's public key package from the repository (or download
 `gorca-archive-keyring.asc`/`.gpg` and verify the fingerprint out of band). The key's UID and
 fingerprint are published in the release notes for the tag; the key ceremony is an owner step
-and the 0.9.2 staging is unsigned until the owner signs it. Never use `apt-key` or
+and the 0.9.3 staging is unsigned until the owner signs it. Never use `apt-key` or
 `[trusted=yes]`.
 
 ```sh
@@ -61,8 +61,8 @@ deb [signed-by=/usr/share/keyrings/gorca-archive-keyring.gpg] https://ravino.git
 deb [signed-by=/usr/share/keyrings/gorca-archive-keyring.gpg] https://ravino.github.io/gorca/apt trixie preview
 ```
 
-`main` is for stable tags and carries `0.9.2-1` (`0.9.1-1` and `0.9.0-1` remain on the immutable
-0.9.1 and 0.9.0 releases); `preview` carries `-rc`/`-beta`/`-alpha` versions. `apt install`
+`main` is for stable tags and carries `0.9.3-1` (`0.9.2-1`, `0.9.1-1` and `0.9.0-1` remain on the
+immutable 0.9.2, 0.9.1 and 0.9.0 releases); `preview` carries `-rc`/`-beta`/`-alpha` versions. `apt install`
 installs and enables nothing at login: it copies the files, does not start the reader, does not
 enable the user units and does not change GNOME's screen-reader GSetting. Start or stop gorca
 with **Super+Alt+G** or the user unit, and opt into the GNOME switch takeover per user with
@@ -594,7 +594,7 @@ without the plugin step.
 `--verify` uses the same options as the install. To test the keybinding without touching the
 desktop, run with a temporary `HOME`/`XDG_CONFIG_HOME` and `GSETTINGS_BACKEND=keyfile`.
 
-## Limitations (0.9.2)
+## Limitations (0.9.3)
 
 - Plugins are experimental and off by default (`[plugins] enabled = false`). The plain-binary
   installer **does** install and verify the pinned first-party packages under

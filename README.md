@@ -8,19 +8,19 @@ gorca (Gorca Orchestrates Real-time Concurrent Accessibility) is a screen reader
 meant to be a fast, stable replacement for Orca: it runs on an async event loop with explicit state
 machines and is designed to stay responsive when the desktop or an application misbehaves.
 
-**Status: 0.9.2 early alpha patch release.** Phase 2 closed on 2026-12-19, and the version ladder
+**Status: 0.9.3 early alpha patch release.** Phase 2 closed on 2026-12-19, and the version ladder
 (0.1 alpha to 1.0) is the working plan (see [Status](#status)). The latest public release,
-[`v0.9.2`], is a fix-forward patch over the immutable [`v0.9.1`] and [`v0.9.0`] releases: it
-fixes the Debian source-package job's Cargo 1.99 offline boolean handling that kept the `v0.9.1`
-tag CI red, and records the measured CI timings; it changes no runtime behaviour, schema,
-defaults or CLI. 0.9.1 fixed the red 0.9.0 CI (container ownership/epoch and timing-sensitive
-tests) and split/parallelized CI/CD, but its own tag CI failed only `Debian source package`
-because Cargo 1.99 rejects `CARGO_NET_OFFLINE=0`; 0.9.2 fixes that job. It ships the same portable
-static Linux x86_64 release bundle with the daemon, the host-glibc braille helper sidecar,
-extensions, first-party plugin packages (Telegram Web and the system scopes data package), cue
-sounds, the settings app, the Shell helper and the installer, plus the five Debian packages,
-source package and unsigned apt staging (signed apt repository pending the owner key ceremony), on
-[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.9.2). 0.9.0 added the adaptive
+[`v0.9.3`], is a fix-forward patch over the immutable [`v0.9.2`], [`v0.9.1`] and [`v0.9.0`]
+releases: it fixes the two CI-only failures on the `v0.9.2` tag (the AccessKit acceptance-metric
+wait and the dash-shell apt staging step), plus a `gorca-fact-api` wall-clock slice flake exposed
+on main; it changes no runtime behaviour, schema, defaults or CLI. 0.9.2 fixed the `v0.9.1` tag
+source job's Cargo 1.99 `CARGO_NET_OFFLINE` boolean; 0.9.1 fixed the red 0.9.0 CI (container
+ownership/epoch and timing-sensitive tests) and split/parallelized CI/CD. 0.9.3 ships the same
+portable static Linux x86_64 release bundle with the daemon, the host-glibc braille helper
+sidecar, extensions, first-party plugin packages (Telegram Web and the system scopes data
+package), cue sounds, the settings app, the Shell helper and the installer, plus the five Debian
+packages, source package and unsigned apt staging (signed apt repository pending the owner key
+ceremony), on [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.9.3). 0.9.0 added the adaptive
 preview surfaces (all off by default, schema 12, no default key bindings): GRU experience model
 (`gorca.exp.v2`), experience map and full `Mode::Map`, `gorca.weights.v2`/`similarity.v4`,
 Louvain/structural grouped Related, `browse.gist` and advisory plugin hints; reversible GNOME
@@ -36,6 +36,7 @@ interfaces is not a goal. Braille output over BrlAPI/liblouis is implemented (AD
 optional and needs the helper sidecar plus optional runtime libraries, and is validated on a
 virtual display so far.
 
+[`v0.9.3`]: https://github.com/Ravino/gorca/releases/tag/v0.9.3
 [`v0.9.2`]: https://github.com/Ravino/gorca/releases/tag/v0.9.2
 [`v0.9.1`]: https://github.com/Ravino/gorca/releases/tag/v0.9.1
 [`v0.9.0`]: https://github.com/Ravino/gorca/releases/tag/v0.9.0
@@ -487,8 +488,8 @@ target/release/gorca --help
   unit, `contrib/systemd/gorca-fallback.service`, starts Orca without `--replace` only after a
   crash loop (start limit hit). The units are not enabled at login; `gorca-toggle` toggles
   `gorca.service` with Super+Alt+G.
-- **Install (0.9.2):** download `gorca-0.9.2-linux-x86_64.tar.gz` and its `.sha256` from
-  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.9.2), verify the checksum,
+- **Install (0.9.3):** download `gorca-0.9.3-linux-x86_64.tar.gz` and its `.sha256` from
+  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.9.3), verify the checksum,
   extract the tarball and run `./install.sh --system` (preview with `--dry-run`, check with
   `--verify`) from the extracted directory; or build from source with `make release` and run
   `tools/install-dev.sh --system`. The installer puts the binary at `/usr/local/bin/gorca`, the

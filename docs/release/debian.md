@@ -10,9 +10,9 @@ root, container or chroot.
 ## 1. Packages
 
 `debian/control` builds five binary packages from one source package (`gorca`,
-`0.9.2-1` for the current `v0.9.2` patch release (`0.9.1-1` and `0.9.0-1` remain attached to the
-immutable `v0.9.1` and `v0.9.0` releases); the Debian version is generated from the release tag:
-`v0.9.0-rc.1` → `0.9.0~rc.1-1`, `v0.9.2` → `0.9.2-1`; the §5 tables record the earlier
+`0.9.3-1` for the current `v0.9.3` patch release (`0.9.2-1`, `0.9.1-1` and `0.9.0-1` remain
+attached to the immutable `v0.9.2`, `v0.9.1` and `v0.9.0` releases); the Debian version is
+generated from the release tag: `v0.9.0-rc.1` → `0.9.0~rc.1-1`, `v0.9.3` → `0.9.3-1`; the §5 tables record the earlier
 `0.9.0~alpha.1-1` slice measurements):
 
 | Package | Architecture | Contents |
@@ -281,6 +281,11 @@ Overlap with the other 0.9d slices:
   pages are built from the English guide pages plus `README.ru.md` until the full localized guide
   lands. The man page stays generated from `gorca --help` by `debian/gen-manpage.py` into
   `debian/build/man/gorca.1` (installed as `/usr/share/man/man1/gorca.1.gz`).
+- **0.9.3 patch status (2026-12-24):** `v0.9.3` is the fix-forward patch over the immutable
+  `v0.9.2`, `v0.9.1` and `v0.9.0` releases, with the same Debian packaging and assets. It fixes
+  the `v0.9.2` tag testkit wait and apt-repo container `shell: bash` step plus the
+  `gorca-fact-api` slice-time test flake (see [`0.9.3-rc-notes.md`](0.9.3-rc-notes.md) and
+  [`ci-optimization.md`](ci-optimization.md)); no runtime or packaging layout changes.
 - **0.9.2 patch status (2026-12-24):** `v0.9.2` is the fix-forward patch over the immutable
   `v0.9.1` and `v0.9.0` releases, with the same Debian packaging and assets. It fixes the Cargo
   1.99 offline boolean in source-package vendoring: `GORCA_VENDOR_OFFLINE` defaults to `false`,

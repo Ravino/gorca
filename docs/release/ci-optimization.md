@@ -1,8 +1,8 @@
-# CI/CD optimization and CI fixes (0.9.1, updated for 0.9.2)
+# CI/CD optimization and CI fixes (0.9.1, updated for 0.9.3)
 
-Status: 2026-12-24, implemented for `v0.9.1`; the 0.9.2 source-job fix and measured results are
-recorded below. The published `v0.9.0` and `v0.9.1` tags, GitHub Releases and assets remain
-immutable. This note records the pre-change timings from public Actions runs,
+Status: 2026-12-24, implemented for `v0.9.1`; the 0.9.2 source-job fix and the 0.9.3
+tag-fix/timing results are recorded below. The published `v0.9.0`–`v0.9.2` tags, GitHub Releases
+and assets remain immutable. This note records the pre-change timings from public Actions runs,
 the post-change job graph, the gates preserved, and the runner-minute trade-off. GitHub Actions
 figures are wall-clock durations from the public repository (`Ravino/gorca`, visibility
 `PUBLIC`, verified 2026-12-24 with `gh repo view`); runners are 4-vCPU `ubuntu-latest` x86_64
@@ -41,6 +41,36 @@ container exposed it. **0.9.2 fix:** `tools/release/build-source-package.sh` def
 `debian/build-payload.sh` default `CARGO_NET_OFFLINE` to `true`. Validated in a fresh
 `debian:trixie` container with Cargo 1.99.1 and empty `CARGO_HOME` (see
 [`0.9.2-rc-notes.md`](0.9.2-rc-notes.md)).
+
+## Why the v0.9.2 tag CI was red
+
+The `v0.9.2` tag run `51648633895` (18:59:42–19:29:17Z, 29m35s wall, 102.6 active runner-min,
+24 jobs: 19 passed, 2 failed, 3 skipped) proved the source fix in real CI (`Debian source
+package` 143s), and also passed the portable bundle (480s), the first full `Debian binary
+packages (two clean builds)` run (1552s), `Lintian` (48s), lint/clippy/build, the CPU matrix
+and seven of eight test shards. Two jobs failed:
+
+- `Tests (testkit)` failed after 322s in
+  `metrics_counters_explain_labels_and_local_query_latency` at
+  `crates/gorca-testkit/tests/accesskit_acceptance.rs:1080` ("the core fused the AccessKit
+  node"): the known async race after `wait_texts(1)`. Fixed by `59ecc8d7` on main, which waits
+  up to 5s for `find_node(app, "Submit")` with `snap.sem().entry.is_some()`.
+- `Static apt repository staging` failed after 30s with
+  `tools/release/deb-common.sh: Syntax error: "(" unexpected (expecting "}")`: GitHub
+  container jobs (`debian:trixie`) default `run` to `sh -e {0}` (dash), while the step sources
+  bash `deb-common.sh` (bash arrays for optional owner-key signing). Fixed by `2e60b0bc` on
+  main, adding `shell: bash` to that step only; the exact step passed under bash in a fresh
+  `debian:trixie` container with the v0.9.2 assets.
+
+`Tagged release publication` was skipped; the v0.9.2 release was published manually and
+verified. The follow-up main run `51653580307` at `2e60b0bc` passed the AccessKit `testkit`
+shard but exposed a third timing-sensitive test: `Tests (rest)` failed in
+`gorca-fact-api::runtime::order_independence_of_admission_and_register_state`
+(`crates/gorca-fact-api/tests/runtime.rs:1200`) because the test offered four facts and called
+`pump` once under the hard 50 us wall-clock cap; on a loaded runner one delivery admitted only
+Name facts while another admitted Name + Description. Fixed by `ac9166a9` on main, draining
+`pump` while `report.more` before comparing snapshots. Main run `51656080590` at `ac9166a9` is
+green (19:50:00–20:06:02Z, 16m02s wall, 62.2 active runner-min, 16/16 active jobs).
 
 ## Before: measured baseline
 
@@ -141,11 +171,15 @@ Measured from the public `v0.9.1` runs on 2026-12-24 (active job durations from 
 | Main/PR wall clock | ~35m (`Check`) | **15m39s** (18:10:12–18:25:51Z) | 61.4 active runner-min, 16 active jobs; `lint` 48s, `clippy` 81s, `build` 217s, CPU profiles 65–82s; longest `Tests (rest)` 696s, `Tests (rest, CPU disabled)` 563s |
 | Tag wall clock | ~47m (`Check` + bundle) | **15m17s** (18:31:04–18:46:21Z) | 75.8 active runner-min; 17 jobs passed, `Debian source package` failed at 41s; bundle 700s; `Tests (rest)` 637s, `Tests (rest, CPU disabled)` 664s; Debian chain skipped after source failure |
 | Tag runner-minutes | ~52m | **75.8m** with Debian chain skipped | A full green tag adds `debian-binary`, `lintian`, `apt-repo` and `release`; design estimate was ~80–105m total |
+| Tag wall clock (`v0.9.2`) | — | **29m35s** (18:59:42–19:29:17Z) | 102.6 active runner-min, 24 jobs: 19 passed; source 143s, bundle 480s, Debian binary 1552s, lintian 48s; testkit 322s and apt staging 30s failed; release skipped |
+| Main wall clock (`v0.9.3` fix) | — | **16m02s** (`ac9166a9`, 19:50:00–20:06:02Z) | 62.2 active runner-min, 16/16 active jobs passed; lint 61s, clippy 98s, build 263s, testkit 291s, rest 530s, rest CPU-disabled 686s |
 
 The pre-change design estimates were ~12–18m main wall clock, ~18–22m tag wall clock and
 ~80–105m tag runner-minutes. The 0.9.1 main run confirms the wall-clock estimate; the tag run
-was 15m17s only because the Debian chain stopped at `debian-source` after 41s. The full green
-`v0.9.2` tag run will settle the tag runner-minute total.
+was 15m17s only because the Debian chain stopped at `debian-source` after 41s. The `v0.9.2` tag
+run settled the full tag cost: 29m35s wall and 102.6 runner-min with `debian-binary` 1552s,
+`lintian` 48s and `bundle` 480s; it was not green because of the testkit and apt-shell failures.
+The `v0.9.3` tag run is expected to complete `apt-repo` and `release` with both fixed.
 
 **Public repository vs private quota:** `Ravino/gorca` is public, where standard GitHub-hosted
 runner minutes are free (billing only applies to private repositories; public repositories
@@ -170,5 +204,8 @@ should drop the duplicated test matrix (for example run the all-CPU-disabled mod
   closed before vendoring; default `false` vendors online; legacy `0` maps to online; legacy
   `1` and `true` vendor offline from a warm cache; offline `true` on an empty cache fails
   closed; `dpkg-source -x` plus `cargo metadata --offline --locked` succeeds.
-- Follow-up: record the full green `v0.9.2` tag job timings and runner-minutes when the tag
+- 0.9.3: fixes above are on public main `ac9166a9`; tests verified locally (AccessKit targeted
+  test, full `gorca-fact-api` runtime test file 26/26 and 50 repeats, apt staging step under
+  bash in fresh `debian:trixie` container). Main run `51656080590` at `ac9166a9` is green.
+- Follow-up: record the full green `v0.9.3` tag job timings and runner-minutes when the tag
   pipeline completes.
