@@ -10,9 +10,9 @@ root, container or chroot.
 ## 1. Packages
 
 `debian/control` builds five binary packages from one source package (`gorca`,
-`0.9.1-1` for the current `v0.9.1` patch release (`0.9.0-1` remains attached to the immutable
-`v0.9.0` release); the Debian version is generated from the release tag:
-`v0.9.0-rc.1` → `0.9.0~rc.1-1`, `v0.9.1` → `0.9.1-1`; the §5 tables record the earlier
+`0.9.2-1` for the current `v0.9.2` patch release (`0.9.1-1` and `0.9.0-1` remain attached to the
+immutable `v0.9.1` and `v0.9.0` releases); the Debian version is generated from the release tag:
+`v0.9.0-rc.1` → `0.9.0~rc.1-1`, `v0.9.2` → `0.9.2-1`; the §5 tables record the earlier
 `0.9.0~alpha.1-1` slice measurements):
 
 | Package | Architecture | Contents |
@@ -281,10 +281,19 @@ Overlap with the other 0.9d slices:
   pages are built from the English guide pages plus `README.ru.md` until the full localized guide
   lands. The man page stays generated from `gorca --help` by `debian/gen-manpage.py` into
   `debian/build/man/gorca.1` (installed as `/usr/share/man/man1/gorca.1.gz`).
+- **0.9.2 patch status (2026-12-24):** `v0.9.2` is the fix-forward patch over the immutable
+  `v0.9.1` and `v0.9.0` releases, with the same Debian packaging and assets. It fixes the Cargo
+  1.99 offline boolean in source-package vendoring: `GORCA_VENDOR_OFFLINE` defaults to `false`,
+  is normalized to Cargo `true`/`false` (legacy `1`/`0` accepted, other values fail closed), and
+  `debian/rules` / `debian/build-payload.sh` default `CARGO_NET_OFFLINE` to `true` (see
+  [`0.9.2-rc-notes.md`](0.9.2-rc-notes.md) and [`ci-optimization.md`](ci-optimization.md)); no
+  runtime or packaging layout changes.
 - **0.9.1 patch status (2026-12-24):** `v0.9.1` is the fix-forward patch over the immutable
   `v0.9.0` release, with the same Debian packaging and assets, the fixed container
   `safe.directory`/epoch handling and the CI split (see [`ci-optimization.md`](ci-optimization.md)
-  and [`0.9.1-rc-notes.md`](0.9.1-rc-notes.md)); no runtime or packaging layout changes.
+  and [`0.9.1-rc-notes.md`](0.9.1-rc-notes.md)); no runtime or packaging layout changes. The
+  published `v0.9.1` tag/assets remain immutable; its tag CI failed only `Debian source package`
+  (Cargo 1.99 rejects `CARGO_NET_OFFLINE=0`), fixed in 0.9.2.
 - **0.9.0 release status (2026-12-24):** this slice is accepted under ADR-0012 r2 and shipped
   in the `v0.9.0` release with the `.deb` set, source package, `.buildinfo` and unsigned apt
   staging attached as release assets. Lintian 2.122 passed locally with `--fail-on error`

@@ -1,7 +1,8 @@
-# CI/CD optimization and CI fixes (0.9.1)
+# CI/CD optimization and CI fixes (0.9.1, updated for 0.9.2)
 
-Status: 2026-12-24, implemented for `v0.9.1`. The published `v0.9.0` tag, GitHub Release and
-assets remain immutable. This note records the pre-change timings from public Actions runs,
+Status: 2026-12-24, implemented for `v0.9.1`; the 0.9.2 source-job fix and measured results are
+recorded below. The published `v0.9.0` and `v0.9.1` tags, GitHub Releases and assets remain
+immutable. This note records the pre-change timings from public Actions runs,
 the post-change job graph, the gates preserved, and the runner-minute trade-off. GitHub Actions
 figures are wall-clock durations from the public repository (`Ravino/gorca`, visibility
 `PUBLIC`, verified 2026-12-24 with `gh repo view`); runners are 4-vCPU `ubuntu-latest` x86_64
@@ -24,6 +25,22 @@ Two independent failures were observed on the published `v0.9.0` runs:
   `assertion failed: rt.flush(Duration::from_secs(5)).await` (attempt 1 at 16m02s, attempt 2 at
   15m56s). Locally the test passes in ~1.5 s; the 5 s functional wait was not enough under
   shared-runner contention.
+
+## Why the v0.9.1 tag CI was red
+
+The `v0.9.1` main run `51641068025` was green. Its tag run `51644330556`
+(2026-12-24 18:31:04–18:46:21Z) had 17 passing jobs — lint, clippy, build, all eight test shards,
+all five CPU profiles and the portable bundle (700s) — and one failure: `Debian source package`
+failed after 41 s, so `debian-binary`, `lintian`, `apt-repo` and `release` were skipped. The
+vendoring step exported legacy `CARGO_NET_OFFLINE=0`; Cargo 1.99 accepts only `true`/`false` and
+failed with ``error in environment variable `CARGO_NET_OFFLINE`: provided string was not
+`true` or `false` ``. A warm local Cargo cache hid this locally; the fresh `debian:trixie`
+container exposed it. **0.9.2 fix:** `tools/release/build-source-package.sh` defaults `GORCA_VENDOR_OFFLINE` to
+`false`, accepts legacy `1`/`0` and true/false case-insensitively, normalizes to Cargo
+`true`/`false`, and rejects any other value before vendoring; `debian/rules` and
+`debian/build-payload.sh` default `CARGO_NET_OFFLINE` to `true`. Validated in a fresh
+`debian:trixie` container with Cargo 1.99.1 and empty `CARGO_HOME` (see
+[`0.9.2-rc-notes.md`](0.9.2-rc-notes.md)).
 
 ## Before: measured baseline
 
@@ -115,18 +132,20 @@ re-ran `apt-get update`/toolchain setup at the start of every tag job.
   inline `git for-each-ref` fallback. All existing stages, manual tag jobs, artifacts and
   hygiene gate are retained; no new secrets or automatic pushes.
 
-## Expected effect and runner minutes
+## Measured effect and runner minutes (0.9.1)
 
-The following are design estimates from the measured step baselines, to be replaced with
-measured `v0.9.1` run results in the release record. First-run cold-cache jobs dominate:
-`clippy` and `build` no longer serialize behind one another, and the four test shards run in
-parallel after `build`; on tags `bundle` overlaps the Debian chain and all checks.
+Measured from the public `v0.9.1` runs on 2026-12-24 (active job durations from the Actions API):
 
-| Scenario | Before | Expected after |
-|---|---|---|
-| Main/PR wall clock | ~35m (`Check`) | ~12–18m (cold `build` ~9–12m + tests ~5–7m; parallel `lint`/`clippy`/matrix); warm target cache should be lower |
-| Tag wall clock | ~47m (`Check` 35m + bundle 12m) | ~18–22m (max of check ~16–20m, Debian chain ~18–20m, bundle ~13–15m + release ~1m) |
-| Tag runner-minutes | ~52m (`Check` 35m + matrix 5m + bundle 12m) | ~80–105m (split jobs duplicate setup and restore caches; 8 test shards add overhead) |
+| Scenario | Before (0.8.1) | 0.9.1 measured | Notes |
+|---|---|---|---|
+| Main/PR wall clock | ~35m (`Check`) | **15m39s** (18:10:12–18:25:51Z) | 61.4 active runner-min, 16 active jobs; `lint` 48s, `clippy` 81s, `build` 217s, CPU profiles 65–82s; longest `Tests (rest)` 696s, `Tests (rest, CPU disabled)` 563s |
+| Tag wall clock | ~47m (`Check` + bundle) | **15m17s** (18:31:04–18:46:21Z) | 75.8 active runner-min; 17 jobs passed, `Debian source package` failed at 41s; bundle 700s; `Tests (rest)` 637s, `Tests (rest, CPU disabled)` 664s; Debian chain skipped after source failure |
+| Tag runner-minutes | ~52m | **75.8m** with Debian chain skipped | A full green tag adds `debian-binary`, `lintian`, `apt-repo` and `release`; design estimate was ~80–105m total |
+
+The pre-change design estimates were ~12–18m main wall clock, ~18–22m tag wall clock and
+~80–105m tag runner-minutes. The 0.9.1 main run confirms the wall-clock estimate; the tag run
+was 15m17s only because the Debian chain stopped at `debian-source` after 41s. The full green
+`v0.9.2` tag run will settle the tag runner-minute total.
 
 **Public repository vs private quota:** `Ravino/gorca` is public, where standard GitHub-hosted
 runner minutes are free (billing only applies to private repositories; public repositories
@@ -140,12 +159,16 @@ should drop the duplicated test matrix (for example run the all-CPU-disabled mod
 
 ## Validation and follow-ups
 
-- YAML parsed for both workflows and the composite action; `bash -n` on changed release
-  scripts; GitLab shard package lists cover every workspace member exactly once.
-- Targeted tests run locally with and without `GORCA_CI_SKIP_SLOW=1`: model p99 test passes
-  strict locally and prints the visible `SKIP:` line in CI mode; all six functional worker
-  tests pass under CI-scaled waits; epoch helper returns the changelog date when git is absent
-  and `0` for an empty tree, never empty.
-- The post-change wall-clock and runner-minute numbers are measured from the `v0.9.1` main and
-  tag runs and reported in `docs/reports/2026-12-24-release-engineer-publish-v0.9.1.md`; update
-  the estimate table with those values when the run completes.
+- 0.9.1: YAML parsed for both workflows and the composite action; `bash -n` on changed release
+  scripts; GitLab shard package lists cover every workspace member exactly once. Targeted tests
+  run locally with and without `GORCA_CI_SKIP_SLOW=1`: model p99 test passes strict locally and
+  prints the visible `SKIP:` line in CI mode; all six functional worker tests pass under
+  CI-scaled waits; epoch helper returns the changelog date when git is absent and `0` for an
+  empty tree, never empty.
+- 0.9.2: in a fresh `debian:trixie` container with Cargo 1.99.1 and empty `CARGO_HOME`, direct
+  `CARGO_NET_OFFLINE=0` reproduces the Cargo env error; invalid `GORCA_VENDOR_OFFLINE` fails
+  closed before vendoring; default `false` vendors online; legacy `0` maps to online; legacy
+  `1` and `true` vendor offline from a warm cache; offline `true` on an empty cache fails
+  closed; `dpkg-source -x` plus `cargo metadata --offline --locked` succeeds.
+- Follow-up: record the full green `v0.9.2` tag job timings and runner-minutes when the tag
+  pipeline completes.

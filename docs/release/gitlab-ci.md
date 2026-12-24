@@ -4,8 +4,8 @@ Status: prepared for a future GitLab mirror. The canonical public repository is 
 (`Ravino/gorca`); no GitLab remote or token is configured and the pipeline has not run on a
 GitLab instance yet. The first public push and the history cleanup remain manual (see
 [`pre-publish.md`](pre-publish.md)). Portable-binary details (static musl target, UPX and
-measured sizes) are in [`portable.md`](portable.md); the 0.9.1 CI changes are shared with the
-GitHub workflow (see [`ci-optimization.md`](ci-optimization.md)).
+measured sizes) are in [`portable.md`](portable.md); the 0.9.1/0.9.2 CI changes are shared with
+the GitHub workflow (see [`ci-optimization.md`](ci-optimization.md)).
 
 ## Pipeline overview
 

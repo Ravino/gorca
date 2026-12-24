@@ -97,7 +97,9 @@ staging, 0.9d2 takeover + Orca import, 0.9d3 onboarding/docs and 0.9d5 study pro
 released as `v0.9.0` (2026-12-24) with ADR-0012/0020 Accepted r2 and as-built notes; patch
 `v0.9.1` (2026-12-24) fixes the 0.9.0 CI source-package/timing-test failures and splits CI/CD
 without runtime/schema/default/CLI changes (`v0.9.0` assets immutable; see
-`docs/release/0.9.1-rc-notes.md`); **RC evidence run `rc-gates-20261224T152230Z-reUT6s` is
+`docs/release/0.9.1-rc-notes.md`); patch `v0.9.2` (2026-12-24) fixes the Cargo 1.99 offline
+boolean that was the only failure on the `v0.9.1` tag source-package job (`v0.9.0`/`v0.9.1`
+assets immutable; see `docs/release/0.9.2-rc-notes.md`); **RC evidence run `rc-gates-20261224T152230Z-reUT6s` is
 PARTIAL (13 PASS / 5 PARTIAL / 0 FAIL)**;
 by the owner decision of 2026-12-24 **0.9d4 (72 h soak + security/licence audit incl. legal
 `LICENSE-EXCEPTION` review) is moved to the backlog and excluded from 0.9.0 acceptance** (see
@@ -766,6 +768,8 @@ grant, is off until the user opts in (ADR-0024 TP-2), and needs no core change.
 **Status (2026-12-24):** `v0.9.0` is released (release candidate) with 0.9a–0.9c, 0.9d0, 0.9d1
 Debian packaging/apt staging, 0.9d2 takeover/Orca import, 0.9d3 docs and 0.9d5 study protocol;
 patch `v0.9.1` is the fix-forward CI/packaging patch over immutable 0.9.0 (no runtime changes);
+patch `v0.9.2` fixes the Cargo 1.99 offline boolean in the source-package job, the only red job
+on the `v0.9.1` tag (no runtime changes; `v0.9.0`/`v0.9.1` assets immutable);
 final RC evidence `rc-gates-20261224T152230Z-reUT6s` is PARTIAL (13 PASS / 5 PARTIAL / 0 FAIL).
 By the owner decision of 2026-12-24, 0.9d4 (72 h H5 soak + security/licence audit incl. legal
 `LICENSE-EXCEPTION` review) is moved to the backlog and excluded from 0.9.0 acceptance;
