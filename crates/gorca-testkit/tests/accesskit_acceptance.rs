@@ -1072,7 +1072,15 @@ async fn metrics_counters_explain_labels_and_local_query_latency() {
         .await;
     rig.wait_texts(1, Duration::from_secs(5)).await;
     let utt = rig.speech.utterances().pop().expect("focus utterance");
-    let (_key, snap) = rig.find_node(app, "Submit").expect("Submit node");
+    let mut node = None;
+    wait_until(Duration::from_secs(5), || {
+        node = rig
+            .find_node(app, "Submit")
+            .filter(|(_, snap)| snap.sem().entry.is_some());
+        node.is_some()
+    })
+    .await;
+    let (_key, snap) = node.expect("the core fused the AccessKit node");
     let entry = snap
         .sem()
         .entry
