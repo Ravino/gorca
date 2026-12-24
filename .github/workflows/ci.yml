@@ -543,6 +543,9 @@ jobs:
           name: gorca-debian-binary-${{ github.ref_name }}
           path: artifacts/binary
       - name: Build unsigned apt staging tree (sign only if owner secrets exist)
+        # Container jobs default to dash; this step sources the bash helper deb-common.sh
+        # and uses bash arrays for optional owner-key signing.
+        shell: bash
         env:
           APT_KEY: ${{ secrets.GORCA_APT_GPG_KEY }}
           APT_PASS: ${{ secrets.GORCA_APT_GPG_PASSPHRASE }}
