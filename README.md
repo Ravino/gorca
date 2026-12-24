@@ -8,29 +8,30 @@ gorca (Gorca Orchestrates Real-time Concurrent Accessibility) is a screen reader
 meant to be a fast, stable replacement for Orca: it runs on an async event loop with explicit state
 machines and is designed to stay responsive when the desktop or an application misbehaves.
 
-**Status: 0.8.1 early alpha release.** Phase 2 closed on 2026-12-19, and the version ladder (0.1
-alpha to 1.0) is the working plan (see [Status](#status)). The latest public release, [`v0.8.1`],
+**Status: 0.9.0 early alpha release.** Phase 2 closed on 2026-12-19, and the version ladder (0.1
+alpha to 1.0) is the working plan (see [Status](#status)). The latest public release, [`v0.9.0`],
 ships a portable static Linux x86_64 release bundle with the daemon, the host-glibc braille
 helper sidecar, extensions, first-party plugin packages (Telegram Web and the system scopes data
-package), cue sounds, the settings app, the Shell helper and the installer on
-[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.8.1). 0.8.1 is a fix-forward
-patch for 0.8.0: it makes the tagged CI matrix green (CPU job toolchain components and test
-isolation) and adds the own real-app corpus collection/training pipeline with its report and
-sanitized sample fixture. A locally trained candidate weights pack (14/14 strict held-out
-checks on its own synthetic real-app corpus) is opt-in and not bundled; runtime defaults and
-schema 12 are unchanged. The 0.8.0 preview content is unchanged: layered contracts, the
-completed compute layer, local adaptive experience heuristics, a RAM-only content map and an
-optional own weights pack (ADR-0038 and ADR-0039 Accepted, schema 12 `[experimental]` keys
-off by default): `info.suggestions`, `browse.map`, `experience.reset`, `gorca weights verify`
-and exact-preserving faster kernels; no default key bindings, no automatic output or channel
-toggles. It
-is developed and tested on a single Debian 13 machine. Expect rough edges, no apt package yet,
-and settings and interfaces that can still change; backward compatibility with older formats and
+package), cue sounds, the settings app, the Shell helper and the installer, plus the five
+Debian packages, source package and unsigned apt staging (signed apt repository pending the
+owner key ceremony), on
+[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.9.0). 0.9.0 adds the adaptive
+preview surfaces (all off by default, schema 12, no default key bindings): GRU experience model
+(`gorca.exp.v2`), experience map and full `Mode::Map`, `gorca.weights.v2`/`similarity.v4`,
+Louvain/structural grouped Related, `browse.gist` and advisory plugin hints; reversible GNOME
+screen-reader switch takeover; read-only Orca settings import; first-run onboarding, interactive
+tutorial, `gorca help` and `gorca doctor`; Debian packaging and apt staging; and the study
+protocol. No weights pack is bundled; the v2 candidate has identity attention `W`/zero `a` and
+stays local-only. RC evidence is PARTIAL (13 PASS / 5 PARTIAL / 0 FAIL); 0.9d4 (72 h soak and
+security/licence audit) is backlog, piuparts is unrun, GNOME Shell 49 is unverified, and
+`LICENSE-EXCEPTION` remains a draft. It
+is developed and tested on a single Debian 13 machine. Expect rough edges and settings and
+interfaces that can still change; backward compatibility with older formats and
 interfaces is not a goal. Braille output over BrlAPI/liblouis is implemented (ADR-0009); it is
 optional and needs the helper sidecar plus optional runtime libraries, and is validated on a
 virtual display so far.
 
-[`v0.8.1`]: https://github.com/Ravino/gorca/releases/tag/v0.8.1
+[`v0.9.0`]: https://github.com/Ravino/gorca/releases/tag/v0.9.0
 
 ## About the name
 
@@ -479,8 +480,8 @@ target/release/gorca --help
   unit, `contrib/systemd/gorca-fallback.service`, starts Orca without `--replace` only after a
   crash loop (start limit hit). The units are not enabled at login; `gorca-toggle` toggles
   `gorca.service` with Super+Alt+G.
-- **Install (0.8.1):** download `gorca-0.8.1-linux-x86_64.tar.gz` and its `.sha256` from
-  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.8.1), verify the checksum,
+- **Install (0.9.0):** download `gorca-0.9.0-linux-x86_64.tar.gz` and its `.sha256` from
+  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.9.0), verify the checksum,
   extract the tarball and run `./install.sh --system` (preview with `--dry-run`, check with
   `--verify`) from the extracted directory; or build from source with `make release` and run
   `tools/install-dev.sh --system`. The installer puts the binary at `/usr/local/bin/gorca`, the

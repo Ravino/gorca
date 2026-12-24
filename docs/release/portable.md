@@ -5,10 +5,13 @@ libxkbcommon 1.7.0 and the UPX-compatible identity unit shipped in `v0.1.1` and 
 `v0.8.0` (v0.1.0's
 static-musl binary could not dlopen the distribution's glibc `libxkbcommon.so.0`, so
 Russian/other layouts fell back to US-only quick-navigation grabs, and its identity unit set
-`MemoryDenyWriteExecute=yes`, which crashed the UPX-packed helper). Companion documents: [`gitlab-ci.md`](gitlab-ci.md),
-[`process.md`](process.md), [`pre-publish.md`](pre-publish.md).
+`MemoryDenyWriteExecute=yes`, which crashed the UPX-packed helper). Companion documents: [`debian.md`](debian.md)
+(Debian packages and source package), [`apt-repo.md`](apt-repo.md) (signed apt repository),
+[`gitlab-ci.md`](gitlab-ci.md), [`process.md`](process.md), [`pre-publish.md`](pre-publish.md).
 
-Release bundles ship a **portable static-musl `gorca` binary, UPX-packed by default**. It has no
+Release bundles ship a **portable static-musl `gorca` binary, UPX-packed by default** (the
+`.deb` packages ship the static-musl daemon unpacked, built from the same source with full LTO
+for byte-reproducible packages; see [`debian.md`](debian.md)). It has no
 dynamic loader, no glibc dependency, no `libzstd.so`, no `libxkbcommon.so`, and no other
 shared-library requirement, so the same file runs on Debian, Ubuntu, Arch, Fedora and musl-based
 systems without matching the build machine's glibc. Layout-aware quick navigation still reads the

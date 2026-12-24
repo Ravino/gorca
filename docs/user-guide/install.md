@@ -1,19 +1,120 @@
-# Installing gorca (0.8.1)
+# Installing gorca (0.9.0)
 
-The 0.8.1 release distribution is a **plain binary** with a small set of files under `/usr/local`,
-a host-glibc braille helper sidecar under `/usr/local/libexec/gorca/`, pinned first-party plugin
-packages under `/usr/lib/gorca/addons`, a settings app, a GNOME Shell helper extension and three
-user units. There is no apt repository and no deep system integration.
-Download the release bundle `gorca-0.8.1-linux-x86_64.tar.gz` and its `.sha256` from
-<https://github.com/Ravino/gorca/releases/tag/v0.8.1>, verify the checksum, extract the tarball and
-run `./install.sh --system` from the extracted directory (the wrapper forwards to the bundled
-installer). The installer is `tools/install-dev.sh --system`; it supports `--dry-run` and
-`--verify` and can be run with `--prefix DIR` against a scratch directory first (see
-[Testing the installer safely](#testing-the-installer-safely)).
+The 0.9.0 release adds **Debian packages and an apt repository build** on top of the portable
+static-musl bundle. On Debian 13 (trixie) with GNOME 48, install from the gorca apt repository
+once the owner has signed and published it, or install the unsigned `.deb` release assets
+directly; on other x86_64 distributions, use the portable tarball. Both install the daemon,
+the host-glibc braille helper sidecar, the WASM extensions, the pinned first-party plugin
+packages, the settings app, the GNOME Shell helper extension, the systemd user units, the
+`gorca(1)` manual page and the offline `gorca-doc` guide. The Debian package also carries the
+reversible GNOME screen-reader switch takeover files; the portable installer relies on an
+explicit `gorca takeover enable` per-user mask.
+
+The first-run guide, takeover/Orca-import walkthrough, key-map basics and braille helper notes
+are in [Getting started with gorca](getting-started.md). Every command and CLI subcommand is in
+[gorca command reference](commands.md), and settings are in
+[`docs/config-reference.md`](../config-reference.md).
 
 Supervision details, exit codes and the state layout are in
 [`docs/platform/supervision.md`](../platform/supervision.md). The Shell helper contract is in
 [`docs/platform/org.gorca.ShellHelper.md`](../platform/org.gorca.ShellHelper.md).
+
+Supervision details, exit codes and the state layout are in
+[`docs/platform/supervision.md`](../platform/supervision.md). The Shell helper contract is in
+[`docs/platform/org.gorca.ShellHelper.md`](../platform/org.gorca.ShellHelper.md).
+
+## Debian packages and apt repository
+
+Five packages are built from one source package (`gorca`, `gorca-braille-helper`,
+`gorca-settings`, `gorca-doc`, `gorca-archive-keyring`). The repository layout, build pipeline and
+owner signing procedure are in [`docs/release/apt-repo.md`](../release/apt-repo.md) and
+[`docs/release/debian.md`](../release/debian.md). The recommended public repository is the
+GitHub Pages `apt-repo` branch; the owner signs the staging tree offline with the archive key
+before publishing the `apt-repo` branch (no signing key is stored in the repository or CI).
+
+**Keyring.** Install the owner's public key package from the repository (or download
+`gorca-archive-keyring.asc`/`.gpg` and verify the fingerprint out of band). The key's UID and
+fingerprint are published in the release notes for the tag; the key ceremony is an owner step
+and the 0.9.0 staging is unsigned until the owner signs it. Never use `apt-key` or
+`[trusted=yes]`.
+
+```sh
+# after the signed repository is published at https://ravino.github.io/gorca/apt
+sudo apt install gorca-archive-keyring
+sudo tee /etc/apt/sources.list.d/gorca.sources >/dev/null <<'SRC'
+Types: deb
+URIs: https://ravino.github.io/gorca/apt
+Suites: trixie
+Components: main preview
+Signed-By: /usr/share/keyrings/gorca-archive-keyring.gpg
+SRC
+sudo apt update
+sudo apt install gorca
+```
+
+Prefer the classic one-line form on older apt versions:
+
+```text
+deb [signed-by=/usr/share/keyrings/gorca-archive-keyring.gpg] https://ravino.github.io/gorca/apt trixie main
+# add this line too to opt into release candidates and prereleases:
+deb [signed-by=/usr/share/keyrings/gorca-archive-keyring.gpg] https://ravino.github.io/gorca/apt trixie preview
+```
+
+`main` is for stable tags and carries `0.9.0-1`; `preview` carries `-rc`/`-beta`/`-alpha`
+versions. `apt install`
+installs and enables nothing at login: it copies the files, does not start the reader, does not
+enable the user units and does not change GNOME's screen-reader GSetting. Start or stop gorca
+with **Super+Alt+G** or the user unit, and opt into the GNOME switch takeover per user with
+`gorca takeover enable` (see [Getting started](getting-started.md#gnome-screen-reader-switch-takeover)).
+
+Package contents (see `docs/release/debian.md` for the complete list):
+
+| Package | Architecture | Contents |
+|---|---|---|
+| `gorca` | amd64 | `/usr/bin/gorca` (unpacked static-musl, no UPX), `/usr/bin/gorca-toggle`, `/usr/bin/gorca-fallback`, `/usr/libexec/gorca/screen-reader-autostart`, the diverted `/etc/xdg/autostart/orca-autostart.desktop`, extensions, first-party add-ons, cue sounds, user units, udev rule, system-wide Shell helper extension, `gorca(1)` manual page and licence notices |
+| `gorca-braille-helper` | amd64 | `/usr/libexec/gorca/gorca-braille-helper` (host-glibc dynamic ELF, `libc6 >= 2.39`) |
+| `gorca-settings` | all | `gorca-settings` GTK4/libadwaita window, catalogs, desktop entry and icon |
+| `gorca-doc` | all | offline accessible HTML guide under `/usr/share/doc/gorca-doc/html/{en,ru}/` (user guide, command reference, quick reference) |
+| `gorca-archive-keyring` | all | the public OpenPGP archive key for apt `signed-by=` (absent from unsigned staging) |
+
+Dependencies follow the package policy: the daemon has no `libc6` dependency; the braille helper
+needs only `libc6`/`libgcc-s1`; the braille runtime libraries are Recommends/Suggests.
+`gorca-doc` has no external assets or network requirement; open
+`/usr/share/doc/gorca-doc/html/en/index.html` or `.../ru/index.html` in any local browser.
+`man gorca` shows the CLI generated from `gorca --help` at package build time.
+
+**Migration from a 0.8.1 `/usr/local` install.** The plain-binary installer and the Debian
+package use different paths (`/usr/local/bin/gorca` and `~/.config/systemd/user/*.service`
+versus `/usr/bin/gorca` and `/usr/lib/systemd/user/*.service`). Before `apt install gorca`, stop
+the old install and remove it, including the per-user Shell extension copy and any user units
+that would shadow the system units:
+
+```sh
+tools/install-dev.sh --system --uninstall
+# verify nothing stale remains, then install from apt
+```
+
+User configuration and data (`~/.config/gorca`, `~/.local/state/gorca`, `~/.cache/gorca`,
+`~/.local/share/gorca`) stay in place; the first explicit save migrates an older schema with a
+`.bak-vN` backup. The deb and the portable bundle can coexist in a scratch test, but do not run
+both daemons at once.
+
+**Upgrades and uninstall.** `apt upgrade` replaces binary, extensions, first-party add-ons and
+docs together; user config, plugins, trust files, weights and onboarding state are untouched and
+a running daemon keeps the old binary until you restart it (`systemctl --user restart
+gorca.service`). `sudo apt remove gorca` removes the files and reverses the autostart diversion,
+restoring Orca's original entry byte-identically; `purge` does the same and keeps user data.
+Remove the keyring package only if you remove the repository source. A removed package leaves
+the per-user marker in `~/.config/gorca/takeover-enabled` harmless; delete it for a clean slate.
+
+**Checks and limits of the 0.9d1 packaging slice.** Source-package and two-clean-build `.deb`
+reproducibility were verified locally (see `docs/release/debian.md` §5), as were `verify-debs.sh`,
+apt staging verification with a throwaway test key, wrong-key failure and an isolated signed
+`apt-get update`. Lintian 2.122 ran locally with `--fail-on error` (exit 0, warnings only;
+`docs/release/debian.md` §4). piuparts has **not** been run (documented limitation; a tag-gated
+CI `lint` job is prepared and `debian/piuparts.conf` is ready for a clean-chroot run). The full
+owner key ceremony and signed publication are pending; the `.deb` set and unsigned apt staging
+are attached as release assets, and no claim is made that the signed repository is live.
 
 ## Prerequisites
 
@@ -28,15 +129,17 @@ Supervision details, exit codes and the state layout are in
   compatibility backend) or voicego. The Super+Alt+G toggle speaks feedback directly with
   `espeak-ng` first (`spd-say` is its fallback); the crash-handover script announces through
   `spd-say`.
-- Rust 1.99+ with the `wasm32-wasip2` target on the build machine; the repository toolchain is
-  project-local (`. ./env.sh`, see the README).
+- Release installs from the `.deb` or the portable bundle need none of the build prerequisites
+  below. Building from source needs Rust 1.99+ with the `wasm32-wasip2` target on the build
+  machine; the repository toolchain is project-local (`. ./env.sh`, see the README).
 - Settings window runtime: Python 3 with PyGObject, the GTK 4.18 / libadwaita 1.7 typelibs and
   `python3-dbus`. On Debian 13 the packages are `python3-gi`, `gir1.2-gtk-4.0`,
   `gir1.2-adw-1` and `python3-dbus` (installed on Debian 13 GNOME; the settings app runs with the
   system `/usr/bin/python3`, no pip packages). The installer checks these imports before/after
   copying files and prints a clear warning with the exact apt command if one is missing; it
   **does not install packages**. `--verify` treats missing runtime dependencies as a failure.
-  The future `.deb` declares them as `Depends`. The installer does not run apt.
+  The Debian `gorca-settings` package declares them as `Depends`; the portable installer only
+  checks them and does not run apt.
 - Optional, braille output: a running BrlAPI server with a display (usually `brltty` with your
   display's driver) and the runtime libraries `libbrlapi0.8` (or the `brltty` package),
   `liblouis20` and `liblouis-data` — on Debian 13:
@@ -278,6 +381,16 @@ systemd-analyze --user verify ~/.config/systemd/user/gorca.service \
 systemctl --user start gorca.service      # or press Super+Alt+G
 systemctl --user status gorca.service
 gorca safe-mode status
+gorca takeover status
+```
+
+For a Debian package install, also check the package and keyring:
+
+```sh
+dpkg -l gorca gorca-braille-helper gorca-settings gorca-doc gorca-archive-keyring
+apt-cache policy gorca
+man gorca
+test -f /usr/share/doc/gorca-doc/html/en/index.html && test -f /usr/share/doc/gorca-doc/html/ru/index.html
 ```
 
 `--verify` is read-only and checks installed files and modes (binary, scripts, braille helper
@@ -333,12 +446,89 @@ original is kept as `gorca.toml.bak-vN`).
 - **`disabled_quirks`** is not implemented in 0.1; safe mode is the escape hatch for a crashing
   extension or add-on. The diagnostics bundle lists quirk profiles and rule names.
 
+## GNOME screen-reader switch takeover and Orca import
+
+The Debian `gorca` package ships `/usr/libexec/gorca/screen-reader-autostart` and the diverted
+`/etc/xdg/autostart/orca-autostart.desktop`, so takeover works after one `gorca takeover enable`.
+A portable install needs the dispatcher under `/usr/local/libexec/gorca/` (or
+`GORCA_TAKEOVER_DISPATCHER`); without one, `gorca takeover enable` fails closed. Nothing here
+changes the GNOME screen-reader GSetting: gorca never writes `screen-reader-enabled`. The
+step-by-step walkthrough is in [Getting started](getting-started.md#gnome-screen-reader-switch-takeover).
+
+- **Takeover is per user and reversible.** The package ships
+  `/etc/xdg/autostart/orca-autostart.desktop` pointing at
+  `/usr/libexec/gorca/screen-reader-autostart` and diverts Orca's original file with
+  `dpkg-divert` to `orca-autostart.desktop.gorca-diverted`. Installing the package alone changes
+  nothing: without `~/.config/gorca/takeover-enabled` the dispatcher `exec`s Orca as before.
+- **Enable, check, disable.**
+  ```sh
+  gorca takeover enable    # write ~/.config/gorca/takeover-enabled (no root)
+  gorca takeover status    # marker, mode (system/portable), dispatcher, diversion, autostart files
+  gorca takeover disable   # remove the marker; Orca returns on the next switch start
+  ```
+  On a packaged install (`mode = system`) `enable` also removes only our stale portable files.
+  On a portable install it writes `~/.config/autostart/orca-autostart.desktop` (`Hidden=true`
+  mask) and `gorca-autostart.desktop` pointing at the installed dispatcher. `disable` removes
+  both of those files only if they carry our `X-GORCA-Takeover=true` marker; foreign files are
+  left untouched with a warning.
+- **Handover and crash fallback.** With the marker present the dispatcher runs
+  `systemctl --user daemon-reload`, stops `gorca-fallback.service` if it is active (the fallback
+  unit owns the Orca it started), clears the start limit with
+  `systemctl --user reset-failed gorca.service`, starts `gorca.service`, and stays in the foreground
+  while the unit runs. On `SIGTERM`/`SIGINT`/`SIGHUP` (switch off or logout) it stops only our
+  units. A crash-loop fallback Orca is still owned by `gorca-fallback.service`; returning via the
+  switch or Super+Alt+G stops that unit first. No process is ever signalled by name, and an Orca
+  started manually outside our units is left alone. If the start limit is hit, the dispatcher
+  exits; toggling the GNOME switch off and on restarts gorca cleanly.
+- **Uninstall restores Orca.** `apt remove`/`purge` reverses the `dpkg-divert` after removing the
+  package file, so Orca's original autostart entry returns even if the marker was never removed.
+  For a portable install, run `gorca takeover disable` before deleting the files (otherwise the
+  user mask remains and hides Orca).
+- **Read-only Orca settings import.** Orca 48.1 stores its settings in
+  `~/.local/share/orca/user-settings.conf` as JSON. gorca reads that file read-only (1 MiB cap)
+  and maps the supported subset: speech rate, pitch, volume/gain and voice family name,
+  punctuation level, capitalization style, key/character/word echo, and keyboard desktop/laptop
+  layout to the Orca keymap preset. All other keys, Orca keybindings and pronunciations are
+  reported as skipped; `orcaModifierKeys` is never imported or changed. Out-of-range values are
+  clamped and reported.
+  ```sh
+  gorca import-orca --dry-run   # print the mapping and skipped keys; writes nothing
+  gorca import-orca --yes       # apply after confirmation
+  ```
+  `--yes` writes a backup `~/.config/gorca/gorca.toml.bak-import-<UTC date>` (0600 when new), keeps
+  comments and unknown keys, validates with the normal config loader (schema stays 12), and
+  records `imported_from = "orca"` and the date in `~/.config/gorca/onboarding.toml`. A field you
+  already customised is marked `overwrite` and only changed with `--yes`. Missing, unreadable,
+  oversized or malformed files, invalid/TOML-newer gorca config, and `--dry-run --yes` together
+  fail closed with one diagnostic and no change to gorca config, backups or Orca's file. The
+  summary is printed in English or Russian using `[speech] language` / `LANG`; the onboarding
+  flow (0.9d3) owns speaking it and offering the import in its Speech/Keyboard steps.
+- **Testing.** All takeover/import checks run only in a private headless session:
+  `tests/harness/takeover/run.sh` (private HOME/XDG/buses, private dconf and nested systemd user
+  manager, private-root dpkg-divert). Never enable takeover or toggle the switch on a live
+  session in a test; installing/enabling on the owner's desktop is an explicit owner action.
+
 ## Uninstall
+
+For a Debian package install:
+
+```sh
+sudo apt remove gorca             # restores Orca's original autostart entry (dpkg-divert)
+sudo apt purge gorca             # same, keeps user configuration and data
+```
+
+`apt remove` reverses the autostart diversion only; user data (`~/.config/gorca`,
+`~/.local/state/gorca`, `~/.cache/gorca`, `~/.local/share/gorca`) is kept. Remove the
+`gorca-archive-keyring` package and the source file only if you also remove the repository.
+For a portable install:
 
 ```sh
 tools/install-dev.sh --system --uninstall --dry-run   # preview
 tools/install-dev.sh --system --uninstall
 ```
+
+Run `gorca takeover disable` before uninstalling a portable install; otherwise the per-user
+autostart mask remains and hides Orca.
 
 Uninstall stops only our three units (`gorca.service`, `gorca-identity.service`,
 `gorca-fallback.service`; skipped with `--no-systemctl`), removes the installed binary, scripts,
@@ -403,7 +593,7 @@ without the plugin step.
 `--verify` uses the same options as the install. To test the keybinding without touching the
 desktop, run with a temporary `HOME`/`XDG_CONFIG_HOME` and `GSETTINGS_BACKEND=keyfile`.
 
-## Limitations (0.4 alpha)
+## Limitations (0.9.0)
 
 - Plugins are experimental and off by default (`[plugins] enabled = false`). The plain-binary
   installer **does** install and verify the pinned first-party packages under
@@ -428,4 +618,12 @@ desktop, run with a temporary `HOME`/`XDG_CONFIG_HOME` and `GSETTINGS_BACKEND=ke
 - systemd ≥ 254 is required; Debian 13 ships 257.
 - The fallback and toggle messages are not localized yet (localization comes with the
   install/onboarding slice).
-- `disabled_quirks`, 8 h/72 h soak gates and coredump integration are out of scope for 0.1.
+- `disabled_quirks` and coredump integration are out of scope. The 0.9d4 72-hour soak and the
+  security/licence audit were moved to the backlog by the owner decision of 2026-12-24 and are
+  not part of 0.9.0; `LICENSE-EXCEPTION` remains a draft pending legal review.
+- Lintian 2.122 ran locally for the 0.9d1 packages with `--fail-on error` (exit 0, warnings
+  only); piuparts has not been run (documented limitation; CI `lint` job prepared). The signed
+  apt repository awaits the owner key ceremony; the `.deb` set and unsigned apt staging are
+  release assets. No weights pack is bundled (the v2 candidate stays local-only/unqualified);
+  preview features stay off by default and attention tensor training is deferred. GNOME Shell 49
+  is unverified, and takeover activation on a live desktop is an owner-only action.

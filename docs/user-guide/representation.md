@@ -2,7 +2,9 @@
 
 gorca 0.6.0 introduced an opt-in research preview of richer reading representations based on the
 deferred representation study and the typed weighted-graph accessibility model (ADR-0036); 0.7.0
-extends it with the model-free content backend (ADR-0037, schema 11). It is not a new reading
+extends it with the model-free content backend (ADR-0037, schema 11); 0.8.0 added the
+experience and map preview, and 0.9.0 adds grouped Related, extractive gist (`browse.gist`) and
+the learned v2 pack format while keeping every preview off by default. It is not a new reading
 mode and it does not change normal speech, braille, focus, browse or review output. It adds
 explicit commands that (a) tell you what the current scope contains and what your currently
 enabled output channels can and cannot convey, (b) let you jump to the nearest covered
@@ -30,8 +32,8 @@ representation = true         # coverage summary, coverage chooser, nearest cove
 related = true                # optional; RAM-only related index and Related chooser
 semantic_graph = true         # optional (schema 11); content backend, Related v2, content-view counts
 semantic_alternative = true   # optional (schema 11); semantic alternative for Uncovered nodes
-# summaries = false           # reserved for a later extractive gist (R4b)
-# map_surface = false         # reserved; accepted with no effect in 0.6.0/0.7.0
+# summaries = true            # 0.9.0: extractive gist (browse.gist), needs representation + related
+# map_surface = true          # schema 12+: content map (see adaptive-layers.md)
 ```
 
 Each key is a `Base` privacy setting with restart semantics: edit the global file and restart
@@ -68,7 +70,7 @@ command while its flag is off answers "preview disabled" and does nothing.
 | `browse.coverage_list` | Open the "Scope coverage" chooser over the current scope. | Focus, Browse, Review |
 | `browse.coverage_alternative` | Jump to the current node's nearest covered alternative (a separately scored content or nearby target for `Uncovered` when `semantic_alternative` is effective) and speak the destination through the normal review presentation. | Focus, Browse, Review |
 | `browse.related` | Open the "Related here" chooser for the current node or block (needs `representation` and `related`; uses Related v2 when `semantic_graph` is also effective). | Focus, Browse, Review |
-| `browse.gist` | Planned extractive gist; reports "not available yet". | Focus, Browse, Review |
+| `browse.gist` | Speak a deterministic extractive gist of the current scope (`gist.v1` MMR; needs `representation`, `related` and `summaries`). It always states scope and length, pressing twice expands, secret/redacted candidates are dropped fail-closed and counted, and the order follows source sentences. | Focus, Browse, Review |
 
 ## Coverage summary and orientation
 
@@ -334,15 +336,19 @@ class/alternative) for tests and tooling. There is no separate user-facing `expl
   the full list.
 - **Field and content exports are fixture-only**; live-scope sources are not wired (the same
   open item as `gorca debug graph-export`). `browse.gist` and `experimental.summaries` are
-  reserved and planned; `experimental.map_surface` has no effect in 0.6.0/0.7.0.
+  implemented in 0.9.0 (deterministic extractive MMR with scope/length disclosure); grouped
+  Related (structural sections or deterministic Louvain communities) is also 0.9.0. The content
+  map is active from schema 12 and full `Mode::Map` navigation is described in
+  [adaptive-layers.md](adaptive-layers.md).
 - **No automatic channel changes.** The preview reports what the current channels can convey;
   it never switches channels or changes speech/braille settings, and its optimisation diagnostic
   is never applied.
 - **Deferred work.** ONNX/`gorca-perceive` sidecar and e5 semantic find, learned content
   encoders/weight packs (conditional 0.8.0, ADR-0037 §10), OCR/SigLIP/pixel capture,
-  SOM/MapSurface, HNSW/ANN, label memory/persistence, RDF/OWL/SHACL, FLF/DLF output switching,
-  extractive gist (R4b), personalisation and a blind-user study for default-on are all outside
-  0.6.0/0.7.0. Preview stays opt-in until a proper study is done.
+  HNSW/ANN, label memory/persistence, RDF/OWL/SHACL, FLF/DLF output switching, abstractive
+  summaries, learned attention tensor training and a blind-user study for default-on are all
+  outside 0.6.0–0.9.0 (extractive gist landed in 0.9.0; SOM/map is in adaptive-layers.md).
+  Preview stays opt-in until a proper study is done.
 
 ## Where the code lives
 

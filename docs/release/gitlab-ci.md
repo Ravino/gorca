@@ -19,6 +19,7 @@ file; the release job is manual and only exists on tag pipelines.
 | check | `hygiene:audit` | `tools/release/pre-publish-audit.sh --quiet --no-gates` | automatic on tags, manual on branches |
 | build | `build` | `tools/release/build-bundle.sh --build-only build-out` | needs all four check jobs; uploads `build-out/` (portable static-musl `gorca`, `gorca.portable.env`, host-glibc `gorca-braille-helper`, extensions, plugins) |
 | package | `package` | `tools/release/build-bundle.sh --no-build ... --out dist` | needs `build`; picks up the sibling `gorca-braille-helper` automatically; uploads `dist/` and a dotenv report (`bundle.env` + `PACKAGE_JOB_ID`) |
+| package | `debian:packages` | `build-source-package.sh`, unpacked source + `build-debs.sh --twice`, `verify-debs.sh`, unsigned `build-apt-repo.sh` + `verify-apt-repo.sh` | manual, only on tags; needs a Debian 13 runner with `dpkg-dev debhelper fakeroot python3`; uploads `dist/source/`, `dist/debian/`, `dist/apt/` and `dist/gorca-apt-<version>.tar.gz`; signing stays owner-local ([`debian.md`](debian.md), [`apt-repo.md`](apt-repo.md)) |
 | release | `release` | verifies the checksum, runs the audit, creates a GitLab Release with asset links | manual, only on tags |
 
 `default.before_script` sources `tools/release/ci-env.sh`. It selects the project-local
@@ -71,13 +72,17 @@ capabilities works; a Debian 13 host or image matches the development environmen
   dependencies of the settings app, not build dependencies.
 - **Resources:** the cargo target cache is several GB; give the workspace disk room for
   `.ci-cache/target/`, `build-out/` and `dist/`. Adjust `CARGO_BUILD_JOBS` and
-  `RUST_TEST_THREADS` (default `4`) to the runner's cores and RAM.
+  `RUST_TEST_THREADS` (default `4`) to the runner's cores and RAM. The `debian:packages` job
+  builds the daemon/helper with full LTO for reproducible symbols: the fat-LTO `rustc` link
+  peaks at ~6.3 GB RSS and takes several minutes per clean build, so allow at least 8 GB RAM
+  and enough job timeout for the two-build gate.
 
 Suggested Debian package line (root, on the runner only):
 
 ```sh
 apt-get install --no-install-recommends build-essential binutils clang lld musl-tools upx-ucl \
-  meson ninja-build bison curl git dbus tar gzip coreutils ca-certificates
+  meson ninja-build bison curl git dbus tar gzip xz-utils coreutils ca-certificates \
+  dpkg-dev debhelper fakeroot python3 lintian
 ```
 
 The pipeline never touches the owner's live desktop or a11y buses and has no access to the

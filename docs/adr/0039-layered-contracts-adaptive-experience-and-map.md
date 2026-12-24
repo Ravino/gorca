@@ -793,6 +793,16 @@ required.
 | 0.9d | Release-candidate product work: Debian packages/apt repo, reproducible/signed builds, GNOME switch takeover + reversible Orca handover, Orca settings import, first-run tutorial, command reference/user guide, 72 h soak, security and licence audit, blind-user study protocol/cohort prep (ADR-0012/0020 to be written before start) | linux-platform-engineer, release engineer, rust-engineer, tech-writer, test-engineer, perf-engineer, architect | — (parallel) |
 | 0.9e | RC evidence/acceptance: all gates, study protocol approved, upgrade/uninstall, docs, ADR updates | test-engineer, perf-engineer, reviewer, tech-writer | 0.9a–d |
 
+**0.9.0 as-built note (2026-12-24):** slices 0.9a–0.9c (GRU model, experience map/full
+`Mode::Map`, learned v2/hierarchy/gist/plugin hints), 0.8.x follow-ups, and the 0.9d product
+slices 0.9d0 (quick fixes), 0.9d1 (Debian packages/apt staging), 0.9d2 (takeover/Orca import),
+0.9d3 (onboarding runtime, CLI, docs), 0.9d5 (study protocol) are in the
+0.9.0 RC worktree; RC evidence gates are pending. ADR-0012 and ADR-0020 are Accepted r2. By the
+owner decision of 2026-12-24, **0.9d4 (72 h soak + security/licence audit incl. legal
+`LICENSE-EXCEPTION` review) is moved to the backlog and excluded from 0.9e acceptance**; no
+soak/audit result is claimed for the 0.9.0 RC. Acceptance and backlog are tracked in
+`docs/plan/checklists/0.9.0.md`; the study protocol is `docs/plan/study-protocol.md`.
+
 ### 8.0 1.0.0 — General availability
 
 | Slice | Content | Agents |

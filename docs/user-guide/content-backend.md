@@ -155,10 +155,10 @@ v2** instead of 0.6.0 Related v1:
   RAM store cap prevented encoding everything; "related unavailable" when the worker failed or
   the feature is unusable; a cold build or query waits through the existing pending chooser and
   resolves or fails by the absolute deadline (800 ms build, 50 ms query).
-- **Grouping.** In 0.7.0 Related still shows one flat ranked list. Grouping into structural
-  sections ("Same section", "Related sections", "Other related") was sketched in ADR-0037 as an
-  optional 0.7c item and is not implemented; it remains deferred (no Louvain/SOM runtime in
-  0.7.0).
+- **Grouping.** In 0.7.0 Related showed one flat ranked list. 0.9.0 adds deterministic hierarchy
+  grouping (`hierarchy.v1`): document structural sections when the warm index has at least two
+  non-empty groups and one view, otherwise bounded deterministic Louvain communities, otherwise
+  the historical flat category. Categories partition the ranked items; cold indexes stay flat.
 - **Coverage counts.** With `semantic_graph` effective, a second press of `info.coverage`
   appends one localized line with counts of eligible nodes per content view ("content views: N
   text, N structure, N layout, N code"). If the content index is warm it shows the counts; if
@@ -317,12 +317,14 @@ tests and tooling; there is no user-facing explain command and nothing here is s
 - **Coverage of views.** Layout is a coarse role/geometry profile, not a spatial map (position
   `x,y` is deliberately not encoded); Code covers only `Code`/`Math` roles; Ocr is reserved and
   no OCR/pixel capture exists; Struct is navigation/orientation information, not content.
-- **Grouped Related and 2-hop content.** Related v2 shows one flat ranked list; structural
-  section grouping, Louvain/SOM/MapSurface and 2-hop content similarity are not in 0.7.0.
-- **0.8.0 deferred.** Learned encoders/projections/attention weights, a local model sidecar
-  with explicit user-invoked model fetch, OCR/visual/description views via facts, hierarchy/
-  gist and combined evaluation are conditional 0.8.0 roadmap items requiring owner approval for
-  model licence, download, disk and RAM budgets; no model or network code is added in 0.7.0.
+- **Later slices (0.8–0.9).** Grouped Related (structural sections / Louvain) and extractive
+  gist (`browse.gist`, `gist.v1` MMR) landed in 0.9.0, as did `gorca.weights.v2` packs
+  (`learned.v2`/`similarity.v4`; attention `W`/`a` are identity/zero in the 0.9 candidate and
+  attention training is deferred) and the content/experience `Mode::Map` (see
+  [adaptive-layers.md](adaptive-layers.md)). Still deferred: 2-hop content similarity in the
+  runtime (`max_content_hops > 1` is rejected; the two-hop helper is offline-only), abstractive
+  summaries, a local model sidecar with explicit user-invoked model fetch, OCR/visual/
+  description views via facts, and trained text encoders. No network code is added.
 - **Not default-on.** Preview stays opt-in until a blind-user study with a pre-registered
   protocol; thesis effect sizes are not gorca targets.
 

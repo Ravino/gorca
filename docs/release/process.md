@@ -81,7 +81,8 @@ its history are only read.
      `rev:` fields) to the equivalent public-history commits with the same date and subject.
      Local history was rewritten for the public repository, so local hashes do not exist
      there and `cargo xtask legacy` (rule 12) would reject every cut-over report.
-4. Add or refresh release-facing files: `.github/workflows/ci.yml`, `docs/release/process.md`,
+4. Add or refresh release-facing files: `.github/workflows/ci.yml`, `debian/` (if packaging
+   changed), `docs/release/process.md`, `docs/release/debian.md`, `docs/release/apt-repo.md`,
    CHANGELOG release section, and any licence/provenance updates.
 5. Commit the candidate as a clean series of logical commits on top of public `main`, grouped by
    component (workspace/build, each crate, extensions, plugins, tools/CI/release, tests, docs),
@@ -136,7 +137,8 @@ stable (`v0.1.0`) release. It does not block a prerelease alpha explicitly label
 
 - Triggered on pull requests, pushes to `main`, and `v*` tags. Top-level permission is
   `contents: read`; only the release job adds `contents: write` to attach assets, using the
-  automatic `GITHUB_TOKEN`. No repository secrets are configured or required.
+  automatic `GITHUB_TOKEN`. No repository secrets are configured or required by default;
+  optional apt signing secrets are described below.
 - `check` job (`ubuntu-latest`): installs `build-essential clang lld musl-tools upx-ucl meson
   ninja-build bison curl git dbus tar gzip coreutils ca-certificates`, Rust `1.99.1` (pinned to the MSRV toolchain used
   for the accepted gates) with `rustfmt`, `clippy`, `rust-src`, and the `wasm32-wasip2` +
@@ -145,12 +147,25 @@ stable (`v0.1.0`) release. It does not block a prerelease alpha explicitly label
   warnings`, the `xtask` rules (`deps`, `strings`, `legacy`), `cargo test --workspace --locked`
   with a `plugins/pins.txt` drift check, and the tree hygiene audit (`--no-history --no-gates`;
   the full-history audit is the local pre-push gate because public history is never rewritten).
+- Tagged packaging jobs (only on `v*` tags, Debian 13 container where the host-glibc helper
+  must link glibc 2.39): `debian-source` builds the vendored `.dsc`/orig/debian tarballs with
+  `tools/release/build-source-package.sh`; `debian-binary` unpacks the source package and runs
+  `tools/release/build-debs.sh --twice` plus `tools/release/verify-debs.sh` (two-build SHA-256
+  gate, `.buildinfo`, logs); `lint` runs lintian and uploads the log (`debian/piuparts.conf` is
+  prepared for the owner's clean-chroot piuparts run); `apt-repo` assembles `pool/`, unsigned
+  `dists/trixie` metadata and `gorca-apt-<version>.tar.gz` with
+  `tools/release/build-apt-repo.sh`. Details, package list and owner signing are in
+  [`debian.md`](debian.md) and [`apt-repo.md`](apt-repo.md).
 - `release` job (only on `v*` tags): builds and packages with
   `tools/release/build-bundle.sh` (portable static-musl + UPX binary by default; see
   [`portable.md`](portable.md)), uploads `dist/*.tar.gz`, `dist/*.tar.gz.sha256` and
   `dist/bundle.env` as a workflow artifact (90 days), and creates (or updates assets of) a
   GitHub Release for the tag. Tags containing `-alpha`, `-beta` or `-rc` are created with
-  `--prerelease`.
+  `--prerelease`. On the same tag the release attaches the `.deb`s, source package,
+  `.buildinfo`, `SHA256SUMS`, `THIRD-PARTY-LICENSES.html` and the unsigned apt staging tarball
+  as assets. An optional signing step runs only when the owner configures the
+  `GORCA_APT_GPG_KEY` (and optional passphrase/key-id) repository secrets; by default no key
+  material is present in CI and the owner signs locally before pushing the `apt-repo` branch.
 - Pushing a workflow file or a tag may require the owner's GitHub token to carry the `workflow`
   scope; re-authenticate with `gh auth refresh -s workflow` if push is refused.
 
@@ -186,16 +201,25 @@ stable (`v0.1.0`) release. It does not block a prerelease alpha explicitly label
    <merged-main-commit>` if the merge created new commits), then push the tag:
    `git push origin refs/tags/v<version>`. If the owner fast-forwards `main` to the candidate
    commit, push `main` without force and push the tag unchanged.
-7. [ ] Watch the tag pipeline: `check` passes, the release job builds `dist/`, uploads artifacts
-   and creates the GitHub Release (prerelease for alphas). On GitLab, start the manual
-   `release` job.
+7. [ ] Watch the tag pipeline: `check` passes; the Debian packaging jobs (`debian-source`,
+   `debian-binary`, `lint`, `apt-repo`) pass; the `release` job builds `dist/`, uploads
+   artifacts and creates the GitHub Release (prerelease for alphas) with the portable tarball
+   and the Debian/source/apt-staging assets. On GitLab, start the manual `release` job.
 8. [ ] Download the published tarball, verify `sha256sum -c gorca-<version>-linux-x86_64.tar.gz.sha256`,
    extract, run `sha256sum -c SHA256SUMS` inside it, inspect `MANIFEST.txt`, and run
    `./install.sh --dry-run --no-keybinding --no-systemctl --no-sudo --prefix <scratch>` (with a
    scratch `HOME`). Never touch the live session during acceptance.
-9. [ ] Verify a fresh clone of public `main` at the tag audits and builds; record the release
-   decision in `docs/decisions.md` and keep the release notes, audit output and manifest with
-   the release record.
+9. [ ] For a Debian release: download the `.deb`s, source package, `.buildinfo` and apt staging
+   tarball; verify `SHA256SUMS`/`reproducibility.txt`; run `tools/release/verify-debs.sh --debs
+   <dir>`; sign the staging tree locally with the offline key (`tools/release/sign-apt-repo.sh`
+   — see [`apt-repo.md`](apt-repo.md)), verify `InRelease`/`Release.gpg`, publish the updated
+   `pool/`, signed `dists/`, `buildinfo/` and keyring to the `apt-repo` branch, then check
+   `apt-get update`/install/upgrade/purge in a clean Debian 13 chroot or container with the
+   published keyring. Wrong-key and unsigned updates must fail closed. Never install over the
+   live session.
+10. [ ] Verify a fresh clone of public `main` at the tag audits and builds; record the release
+    decision in `docs/decisions.md` and keep the release notes, audit output, manifest,
+    reproducibility and piuparts/lintian results with the release record.
 
 ## 6. Rollback and incident handling
 

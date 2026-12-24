@@ -1,4 +1,4 @@
-# Layered contracts, adaptive experience, maps and compute (Block 0.8.0 preview)
+# Layered contracts, adaptive experience, maps and compute (0.8.0 preview; 0.9.0 additions)
 
 Block 0.8.0 introduces the layered reader architecture of
 [ADR-0039](../adr/0039-layered-contracts-adaptive-experience-and-map.md) and completes the
@@ -17,8 +17,21 @@ opt-in preview settings:
 - the completed `gorca-cpu` floating-point and matrix kernels with runtime dispatch, fallback and
   exact-preserving content screening.
 
-Everything here is **off by default**, restart-scoped, forced off in safe mode, and has no default
-key bindings. Nothing in this block changes automatic speech, braille, pointer output, reading
+**0.9.0 additions (slices 0.9a–0.9c, off by default):** the GRU experience model
+(`gorca.exp.v2`, replay/validation/rollback), the experience map and full `Mode::Map` navigation
+(`map.open`, `map.move_*`, `map.zoom_in/out`, `map.members_*`, `map.activate`, `map.where`,
+`map.lens`, `map.focus`, `map.exit`, `map.source`), `gorca.weights.v2` packs with
+`learned.v2`/`similarity.v4`, deterministic Louvain/structural grouped Related, `browse.gist`
+extractive summaries and the advisory plugin-hints runtime with provenance and retraction. The
+v2 attention tensors are identity `W` and zero `a` (uniform neighbour attention); attention
+training is deferred. `gorca weights verify` now reports the actual pack format (v1 or v2). The
+0.9.0 release bundles no weights pack (the v2 candidate stays local-only/unqualified), and all
+previews remain off by default.
+
+Everything here is **off by default**, restart-scoped, forced off in safe mode. Preview commands
+ship with no default bindings except the map-mode navigation defaults in `[keymap.map]`, which
+are grabbed only while `Mode::Map` is open through an effective map preview. Nothing in this
+block changes automatic speech, braille, pointer output, reading
 order, facts, the presentation field (`phi`, `psi`, status, `M*`, `gorca.field.v1`) or the graph
 snapshot. Adaptive outputs are advisory and appear only in the explicit chooser surfaces described
 below. The block shipped in 0.8.0 as an opt-in preview, off by default; a blind-user study
@@ -55,8 +68,8 @@ consumes and produces:
 | **L2 Model and snapshot** | Immutable scope snapshots | `gorca-model`, `gorca-graph` | `gorca.gv.v1` | fused model, doc sources | snapshots with revision/epoch |
 | **L3 Content backend** | Content views, similarity, enrichment, maps | `gorca-features`, `gorca-vector`, `gorca-content`, `gorca-map`, `gorca-cpu` | `gorca.content.v1`, `gorca.map.v1`, `gorca.weights.v1` | snapshot, eligible text/candidates | vectors, rankings, content graph (fixture), map cells, learned scores — advisory |
 | **L4 Presentation field** | Exact presentation truth | `gorca-represent` | `gorca.field.v1` | graph snapshot only | exact field, coverage, status, alternatives, `M*` |
-| **L5 Adaptation / experience** | Local heuristics (0.8); recurrent model (0.9) | `gorca-exp`, core experience worker | `gorca.exp.v1` (events and heuristics); `gorca.exp.v2` reserved | L2 context features, L6 command feedback, prior checkpoint | ordered candidate commands, reasons — advisory |
-| **L5b Map surface** | Kohonen map engine | `gorca-map`, core map worker | `gorca.map.v1` | L3 content vectors (content map); L5 context features (experience map, 0.9) | cells, labels, members — advisory |
+| **L5 Adaptation / experience** | Local heuristics (0.8) and GRU model (0.9) | `gorca-exp`, core experience worker | `gorca.exp.v1` (events and heuristics); `gorca.exp.v2` (GRU + optional experience-map section) | L2 context features, L6 command feedback, prior checkpoint | ordered candidate commands, reasons — advisory |
+| **L5b Map surface** | Kohonen map engine | `gorca-map`, core map worker, `gorca-exp` map | `gorca.map.v1` | L3 content vectors (content map); L5 context features (experience map) | cells, labels, members — advisory |
 | **L6 Presentation / chooser** | Explicit surfaces and commands | core commands, chooser, review | `gorca.pres.v1` | L4, L3, L5, L5b, L2 (explicit commands only) | chooser lists, utterances, `JumpTo`, `RunCommand` |
 | **L7 Outputs** | Speech, braille, cues, pointer | speech/braille/cue/pointer backends | `gorca.output.v1` | L6/L4 presentation | speech, braille, cues, pointer, capabilities |
 
@@ -103,12 +116,13 @@ capabilities, privacy class, budgets) and an explicit state machine:
   call has an absolute deadline, and results are tagged with scope/revision/epoch/generation so
   stale replies are dropped.
 
-In 0.8.0 the registered optional layer ids are `experience.heuristics`, `experience.model`
-(reserved, degrades `Unsupported` when its flag is on), `map.content` and `map.experience`
-(reserved, degrades `Unsupported` when its flag is on). `gorca ctl status` and `counters.toml`
-expose the heuristic and content-map layer state names (`exp_layer_experience_heuristics`,
-`exp_layer_content_map`); there is no `gorca doctor` command, and the full layer table is
-available through the Rust `LayerRegistry` API rather than a CLI listing.
+The registered optional layer ids are `experience.heuristics`, `experience.model`, `map.content`
+and `map.experience`. 0.8.0 registered `experience.model` and `map.experience` as
+`Degraded { reason: Unsupported }`; 0.9.0 activates them (GRU model and experience SOM).
+`gorca ctl status` and `counters.toml` expose the heuristic and content-map layer state names
+(`exp_layer_experience_heuristics`, `exp_layer_content_map`); there is no `gorca doctor` command,
+and the full layer table is available through the Rust `LayerRegistry` API rather than a CLI
+listing.
 
 ## Enable the experience heuristics (schema 12)
 
@@ -122,8 +136,8 @@ semantic_graph = true        # required for the content backend and the content 
 map_surface = true           # content map chooser (browse.map); schema 12 makes it active
 experience = true            # master switch for the local experience layer
 experience_heuristics = true # deterministic exp.heur.v1 heuristics and suggestion ordering
-# experience_model = false    # reserved: online recurrent model (0.9)
-# experience_map = false      # reserved: experience map surface (0.9)
+# experience_model = true     # 0.9: GRU model gorca.exp.v2 (needs experience)
+# experience_map = true       # 0.9: experience map + Mode::Map (needs experience)
 # learned_weights = false     # optional verified gorca.weights.v1 pack (see below)
 ```
 
@@ -133,8 +147,8 @@ Effective rules (computed centrally in `gorca-config`):
 |---|---|---|
 | `experience` | `experience` | Master switch. Off means no collector, worker, channel, ring, cache, key or checkpoint file. Enabling it without any effective child (`experience_heuristics`, `experience_model`, `experience_map`) also starts no experience worker. |
 | `experience_heuristics` | `experience && experience_heuristics` | Deterministic `exp.heur.v1` heuristics; default false. |
-| `experience_model` | `experience && experience_model` | Reserved for the 0.9 recurrent model; in 0.8.0 the layer registers as `Degraded { reason: Unsupported }`, and no model is trained or loaded. |
-| `experience_map` | `experience && experience_map` | Reserved for the 0.9 experience map; in 0.8.0 the layer registers as `Degraded { reason: Unsupported }`. |
+| `experience_model` | `experience && experience_model` | 0.9 GRU model (`exp.gru.v1`, hidden 32 or 64, replay buffer, validation rollback, `gorca.exp.v2` checkpoint). Needs `experience`; off by default. |
+| `experience_map` | `experience && experience_map` | 0.9 experience map (context SOM, 24-dimensional text-free features, checkpoint map section, `Mode::Map` source). Needs `experience`; off by default. |
 | `map_surface` | `representation && semantic_graph && map_surface` | Content map chooser (`browse.map`). In 0.6/0.7 the key was accepted with no effect; it is active from schema 12. |
 | `learned_weights` | `semantic_graph && learned_weights` plus a verified pack loaded at startup | Effective only when the content backend is active, a verified `gorca.weights.v1` pack is installed, and the flag is on; otherwise the closed-form 0.7 path is used. |
 
@@ -164,8 +178,10 @@ gorca ctl commands bind focus "gorca+alt+shift+r" experience.reset
 ```
 
 `info.suggestions` is available in focus, browse and review; `browse.map` in browse and review;
-`browse.experience_map` in focus, browse and review (reserved, answers unavailable in 0.8.0);
-`experience.reset` in any context.
+`browse.experience_map` in focus, browse and review (opens the experience map chooser in 0.9);
+`experience.reset` in any context; `map.*` commands in map mode, and `map.open`/`map.source` in
+focus, browse, review and map. Map navigation chords live in the preset `[keymap.map]` table
+(`map.open`, `map.source`, `map.exit` and `browse.gist` have no default bindings).
 
 ### Suggestions chooser (`info.suggestions`)
 
@@ -310,11 +326,42 @@ writes facts, the field, `phi`, `psi`, status or exports, and it is not persiste
   `0700` directory), canary hits 0. LC-G6 remains partial because no comparison against the
   2026-10-12 QE/TE/trust baseline fixture or public Python SOM reference file was recorded.
 
-The `browse.experience_map` command and `experience_map` key are reserved for the 0.9 experience
-map. In 0.8.0 the command exists in focus/browse/review but answers "experience map is not
-available yet" (subject to `report.experience_unavailable`) and no experience map is built. The
-`report.map_partial` and `report.map_cell` keys and their toggle commands exist (true by default);
-no partial-map or cell-member notice is emitted in 0.8.0, so they have no visible effect yet.
+## 0.9.0 additions: model, experience map, full map mode and v2 weights
+
+- **GRU experience model (0.9a).** With `experience = true` and `experience_model = true`,
+  `gorca-exp` adds a closed 48-command vocabulary, frozen 10-field text-free feature vector,
+  GRU (hidden 32 default, 64 alternative; 11,036 or 26,492 parameters), a 4 MiB RAM-only replay
+  ring (131,072 entries), Adam training in sliced steps with cancellation, validation guard and
+  rollback, and the `gorca.exp.v2` checkpoint (80-byte header plus v1 tables, weights/moments and
+  SHA-256; `exp.gru.v1`). Heuristics remain the cold-start and fallback order; models are
+  local-only, text-free and opt-in.
+- **Experience map and `Mode::Map` (0.9b).** `experience_map = true` adds a 24-dimensional
+  text-free context SOM built from the replay entries and a compact map section inside
+  `gorca.exp.v2` (≤ 64 KiB). The full ADR-0002 §8 map mode is active: `map.open` opens the
+  content map when ready (or the experience map when only that is ready), otherwise falls back
+  to the elements list; arrows skip empty cells in O(1); `map.zoom_in` opens a zoom sub-map or
+  member list; `map.zoom_out` steps back or exits; `map.members_next/prev`, `map.activate`,
+  `map.where`, `map.lens` (Topic → Kind → Mixed), `map.focus` and `map.exit` work on both map
+  sources. `map.source` chooses the content or experience map when both are ready, opens the one
+  that is ready, or delegates to `map.open` when neither is ready. A ready experience map also
+  answers `browse.experience_map`. Members are live, observed items, never secret; labels follow
+  the source order and scores are never spoken.
+- **Learned v2, grouped Related, gist and plugin hints (0.9c).** `gorca.weights.v2` adds
+  `learned.v2`/`similarity.v4` and 27-tensor packs (attention `W`/`a` are identity/zero in the
+  0.9 candidate), with fail-closed fallback to the closed-form path on missing/malformed/version
+  mismatch. Related is grouped by structural sections when available, else deterministic
+  Louvain communities, else the flat category. `browse.gist` is implemented (`gist.v1` MMR,
+  scope/length disclosure, repeat expands, secrets dropped fail-closed). Advisory plugin hints
+  are attributed in elements and suggestions with provenance, hedging and retraction, never
+  override observed labels/order and never add behaviour. The 2-hop content alternative exists
+  as an offline evaluation helper; the runtime still rejects `max_content_hops > 1`. The v2
+  candidate pack is local-only, not bundled, and attention training was not run.
+- **Counters and report keys:** the six `report.*` toggles and the `exp_*`/`map_*`/
+  `exp_layer_*` counters remain. In 0.9.0 only `report.map_fallback` has an active map emit
+  path; `report.map_partial` and `report.map_cell` are reserved (keys and toggles exist and
+  persist, but no map path emits a partial-map or cell-member summary yet). See
+  `docs/config-reference.md` for the full key list and `docs/user-guide/commands.md` for every
+  command and its context/gate.
 
 ## Own weights pack (`gorca.weights.v1`)
 
@@ -508,12 +555,17 @@ one line per kernel with its chosen implementation and numeric class.
   re-check is complete (M1/M3/M4/M5/M6 fixed, M2/M7 resolved in release staging; R2-1 fixed,
   R2-2 disclosed). `docs/design/layers.md` was planned in the 0.8a slice and is not written
   yet; this guide and the ADR carry the layer contract description.
-- **Recurrent model and experience map are deferred to 0.9.0.** `experience_model` and
-  `experience_map` are reserved keys; enabling them registers `experience.model` /
-  `map.experience` as `Degraded { reason: Unsupported }`. There is no `gorca.exp.v2` checkpoint,
-  no RAM replay buffer, no validation rollback, no experience SOM and no `Mode::Map`; `map.*`
-  commands, `browse.experience_map` and lens/zoom/earcons are not implemented. Full ADR-0002 §8
-  map navigation is deferred with them.
+- **0.9.0 model and map scope.** The GRU model, `gorca.exp.v2` checkpoint, experience SOM and
+  full `Mode::Map` are implemented in 0.9.0 (see the additions above) but remain off by default.
+  The four keyboard presets ship a `[keymap.map]` table (arrows, Return/KP_Enter, Space,
+  Escape/Backspace, Tab/Shift+Tab, L/W/F); `map.open`, `map.source` and `map.exit` stay unbound.
+  Attention tensors in the v2 weights candidate are identity/zero (uniform attention); attention
+  training is deferred. Earcons for map edges are not implemented: map moves and zoom speak and
+  an edge uses the boundary cue. A zoom sub-map for a large cell (more than 30 members) is built
+  synchronously on the Reader lane from at most 256 live members; only an explicit `map.zoom_in`
+  triggers it. Experience scope is still global only; checkpoints are `0600` and not encrypted;
+  there is no per-site experience scope or cross-device sync, and model cold-start/shrinkage
+  counters and session disable are not persisted (a reload starts cold and revalidates).
 - **Experience heuristics are fixed and simple.** Weights (`4/2/3/2`) and shrinkage constants are
   versioned integers chosen by design, not calibrated on user data; the context table is bounded
   and folds overflow; only the global scope exists (no per-site scopes); the 16 MiB total budget
@@ -528,10 +580,10 @@ one line per kernel with its chosen implementation and numeric class.
   the grid is at most 8×8 (64 cells), small scopes fall back to the elements list, and empty
   cells are skipped. The content map is built only from the content backend's fused vectors (so
   it requires `representation && semantic_graph && map_surface` and inherits their scope and
-  vector limits); there is no experience map, no zoom sub-map, no lens and no `Mode::Map`.
-  `report.map_partial` and `report.map_cell` are reserved with no emitting path. Cell labels are
-  resolved live and may change as the document changes; a member that becomes secret or
-  disappears is dropped before activation.
+  vector limits); 0.9.0 adds the experience map, zoom sub-map, lens and `Mode::Map`. Map quality
+  is empirical and small scopes still fall back to the elements list; cell labels are resolved
+  live and may change as the document changes; a member that becomes secret or disappears is
+  dropped before activation.
 - **Own weights pack is not quality-qualified.** The bundled pack is trained only on the
   50-node synthetic multiview fixture with fixed block embeddings and identity LayerNorm; there
   is no trained text encoder, no external data, no user content and no runtime network. Its
@@ -571,24 +623,27 @@ one line per kernel with its chosen implementation and numeric class.
   subprocess or disk-full checkpoint writes; LC-G9 has no single per-result explain record for
   learned-weights semantic-alt; CB-8 full GTK3/GTK4 daemon transcripts remain partial. See
   [`docs/user-guide/content-backend.md`](content-backend.md#known-limitations).
-- **Deferred block items.** Plugin navigation-hint consumption (`nav.*` groups are defined and
-  validated in `gorca-layer`, but runtime consumption in chooser/elements with provenance is
-  0.8.1), grouped Related by structural sections (0.8.1), 2-hop content semantic alternative
-  evaluation (0.8.2), learned enrichment/hierarchy/gist (0.9), checkpoint encryption,
-  Secret-Service key management, cross-device sharing and any adaptive reading order (rejected or
-  deferred). There is no blind-user study and no default-on decision; every layer remains opt-in.
+- **Deferred block items.** The 2-hop content semantic alternative is offline-evaluation only
+  (runtime still rejects `max_content_hops > 1`); attention training, checkpoint encryption,
+  Secret-Service key management, cross-device sharing and any adaptive reading order are deferred
+  or rejected. Plugin hint runtime, grouped Related, learned v2 format and extractive gist
+  landed in 0.9.0. There is no blind-user study yet and no default-on decision; every layer
+  remains opt-in, and the 0.9.0 RC has no 72 h soak/security/licence audit (moved to backlog).
 
 ## Where the code lives
 
 - Layer contracts, envelopes, DAG validation, augmentation groups, event codes, truth separation,
   schema-12 flag types and bounds: `crates/gorca-layer/src/`.
-- Experience heuristics and `gorca.exp.v1` codec: `crates/gorca-exp/src/`; core experience
-  runtime/worker/commands: `crates/gorca-core/src/experience/`.
+- Experience heuristics, `gorca.exp.v1`/`gorca.exp.v2` codec, GRU model and context SOM:
+  `crates/gorca-exp/src/`; core experience runtime/worker/commands:
+  `crates/gorca-core/src/experience/`; map mode and map commands:
+  `crates/gorca-core/src/map/{mode,commands,source}.rs`; experience-map chooser source:
+  `crates/gorca-core/src/chooser/sources/experience_map.rs`.
 - SOM engine, anchored update and metrics: `crates/gorca-map/src/`; core content-map runtime and
   worker: `crates/gorca-core/src/map/`; map chooser source:
   `crates/gorca-core/src/chooser/sources/map.rs`; suggestions/reset chooser sources:
   `crates/gorca-core/src/chooser/sources/suggestions.rs`.
-- Weights codec, learned operators and `similarity.v3`: `crates/gorca-content/src/{weights,learned,similarity}.rs`;
+- Weights codec, learned operators and `similarity.v3`/`v4`: `crates/gorca-content/src/{weights,learned,similarity,hierarchy}.rs`;
   training pipeline and report: `tools/research/weights/`; fixture pack:
   `crates/gorca-testkit/fixtures/gorca_weights_v1.gwgt`; CLI: `crates/gorca-daemon/src/weights.rs`.
 - CPU kernels and dispatch: `crates/gorca-cpu/src/{vector,matrix,elem,topk,table,class,defs,arch}`;
