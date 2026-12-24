@@ -511,7 +511,7 @@ are [`docs/plan/checklists/representation.md`](plan/checklists/representation.md
 | `experimental.experience_heuristics` | `false` | Deterministic `exp.heur.v1` local heuristics and adaptive ordering in `info.suggestions` | Effective only with `experimental.experience` (`experience && experience_heuristics`); requires restart. |
 | `experimental.experience_model` | `false` | Reserved online recurrent experience model (0.9.0) | Effective only with `experimental.experience`; in 0.8.0 the layer registers as `Degraded { reason: Unsupported }` and trains/loads no model; requires restart. |
 | `experimental.experience_map` | `false` | Reserved experience map surface (0.9.0) | Effective only with `experimental.experience`; in 0.8.0 the layer registers as `Degraded { reason: Unsupported }`; requires restart. |
-| `experimental.learned_weights` | `false` | Optional verified `gorca.weights.v1` pack (learned projection/fusion/enrichment/ranking, `similarity.v3`) | Effective only when `semantic_graph` is on and a verified pack is loaded at startup (`semantic_graph && learned_weights && verified pack loaded`); without one the closed-form 0.7 path is used; requires restart. Off by default. The bundled pack is a synthetic fixture/provenance example, not quality-qualified (its held-out quality gate failed), and must not be shipped or enabled as a production pack; production use needs training and held-out validation on an own corpus with `tools/research/weights/train_weights.py`. |
+| `experimental.learned_weights` | `false` | Optional verified `gorca.weights.v1` pack (learned projection/fusion/enrichment/ranking, `similarity.v3`) | Effective only when `semantic_graph` is on and a verified pack is loaded at startup (`semantic_graph && learned_weights && verified pack loaded`); without one the closed-form 0.7 path is used; requires restart. Off by default. The bundled pack is a synthetic fixture/provenance example, not quality-qualified (its held-out quality gate failed), and must not be shipped or enabled as a production pack; production use needs training and held-out validation on an own corpus with `tools/research/weights/train_weights.py` (synthetic fixture pipeline) or `tools/research/weights/train_weights_v2.py` (real-app corpus pipeline, 0.8.1). The 0.8.1 real-corpus candidate `gorca-own-weights-real-v1` clears the strict 14-check held-out gate on its own synthetic real-app corpus but is opt-in and not bundled; install it manually under `$XDG_DATA_HOME/gorca/weights/gorca-weights-v1.gwgt`. |
 
 All eleven keys are `Base` privacy keys with `Apply::Restart`: they are read once at startup, a
 hot reload does not change the running preview runtime, and changing them needs a gorca restart.
@@ -521,8 +521,9 @@ hot reload does not change the running preview runtime, and changing them needs 
 `experience_heuristics`/`experience_model`/`experience_map` without `experience`, `map_surface`
 without `representation` then `semantic_graph`, and `learned_weights` without `semantic_graph`;
 it also warns when `learned_weights` is set without a verified pack (the check cannot inspect a
-pack, so it always emits that warning for `learned_weights = true`; the bundled fixture pack is
-not quality-qualified and must not be used as a production pack). `gorca config check` exits
+pack, so it always emits that warning for `learned_weights = true`, including when the opt-in
+real-corpus candidate pack is installed; the bundled fixture pack is not quality-qualified and
+must not be used as a production pack). `gorca config check` exits
 non-zero when it reports any problem; startup never fails on these settings, and the dependent
 feature is simply ineffective. Safe mode forces every effective value of all eleven keys off
 while the configuration file stays unchanged and editable, and logs one info line for the
@@ -767,7 +768,20 @@ structural fallback reason and "map not useful for this scope, showing the eleme
 **Own weights pack (`gorca.weights.v1`, ADR-0039 §6).** Offline training is
 `tools/research/weights/train_weights.py` (standard library only, deterministic seed, synthetic
 `related_quality_multiview.json` corpus, no network/user data) writing a byte-deterministic pack
-and report. The shipped fixture pack `crates/gorca-testkit/fixtures/gorca_weights_v1.gwgt` is
+and report. Since 0.8.1 there is also the real-app corpus pipeline:
+`tools/research/weights/collect_corpus.py` (with `atspi_extract.py` and `corpus_gtk_app.py`,
+isolated private sessions over synthetic multilingual scenario documents from Chromium,
+Firefox ESR, GTK 4/3, AccessKit dual_app and fakeapp) and `tools/research/weights/train_weights_v2.py`
+(numpy-only deterministic projections/fusion/enrichment/RRF training, validation-only selection,
+held-out bootstrap CIs and `similarity.v3` calibration). Its local candidate pack
+`gorca-own-weights-real-v1` is 945,440 bytes, SHA-256
+`e20b5959b6c5818a9e08422711eebe219f4898241486b66c65e4ef603dfddaa4`, 19 tensors, and met all 14
+strict held-out checks on its own corpus (held-out all MRR@10 0.8503 / P@5 0.7638 vs 0.2275 /
+0.1769 baseline; degraded MRR@10 0.6797 vs 0.4520 no-enrichment, delta +0.2278 CI
+[0.1792, 0.2834]); see `docs/reports/2026-12-24-python-engineer-real-corpus-weights.md`. The
+candidate is not bundled, the raw corpus is not committed, and it remains an opt-in research
+result on synthetic scenario text. The shipped fixture pack
+`crates/gorca-testkit/fixtures/gorca_weights_v1.gwgt` is
 944,864 bytes, SHA-256 `d3ef28f4729e372a4dcacc5933df27f85e39e0e832c8873202638c6a6fbaf64a`, pack id
 `gorca-own-weights-v1`, version `1.0.0`, operator `learned.v1`, licence `GPL-3.0-or-later` (the
 codec rejects a non-GPL-3.0 licence), 19 tensors, calibration `similarity.v3` (text `42598`,

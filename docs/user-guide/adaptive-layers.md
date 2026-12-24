@@ -31,7 +31,10 @@ Recorded evidence so far is the final 0.8.0 gate run
 COUNTERS-HEALTH pass; LC-G4, LC-G5, LC-G6, LC-G7, LC-G8, LC-G9, CD-B1/bench and nested CB-7 are
 partial. LC-G7 does not meet its held-out quality gate: the bundled weights pack is a
 non-qualified fixture and must not be shipped or enabled as a production pack (see
-[Own weights pack](#own-weights-pack-gorcaweightsv1)).
+[Own weights pack](#own-weights-pack-gorcaweightsv1)). The 0.8.1 patch adds the real-app corpus
+collection and `train_weights_v2.py` pipeline and records a locally trained candidate pack that
+clears the 14-check held-out gate on its own corpus; the candidate is opt-in, not bundled, and
+the bundled fixture pack is unchanged.
 
 - Settings reference: [`docs/config-reference.md`](../config-reference.md#layer-experience-and-map-preview)
 - Compute layer reference: [`docs/config-reference.md`](../config-reference.md#compute-layer-and-cpu-overrides) and [`docs/design/cpu-kernels.md`](../design/cpu-kernels.md)
@@ -349,6 +352,53 @@ python3 tools/research/weights/train_weights.py \
   training and validating on your own corpus with the included pipeline. The v2→v3 gains shown on
   this small synthetic fixture are not held-out wins on real documents and must not be cited as
   such.
+- **Real-corpus pipeline and candidate pack (0.8.1):** `tools/research/weights/train_weights_v2.py`
+  is a deterministic, numpy-only script (project venv) that trains a `gorca.weights.v1` pack on
+  the local real-app corpus collected by `collect_corpus.py` (with `atspi_extract.py` and
+  `corpus_gtk_app.py`). Collection runs one app per private headless session (Chromium, Firefox
+  ESR, GTK 4, GTK 3, AccessKit dual_app and fakeapp) over synthetic multilingual scenario
+  documents: 16 topics × 5 languages (en, ru, de, zh, ar), 3,708 selected nodes, 81 clusters,
+  with fit/validation/held-out topic splits and a privacy canary. Every generated node is
+  exported through gorca's own `debug graph-export` and `debug content-export`; the Python view
+  masks matched the Rust `view_mask` on all 3,708 nodes (0 mismatches). The pipeline is
+  data-free at runtime (no network); the raw corpus stays local outside the repository and is
+  never committed. The commands are:
+
+```sh
+python3 tools/research/weights/collect_corpus.py \
+  --out ~/.local/share/gorca-training/corpus-v1
+python3 tools/research/weights/train_weights_v2.py \
+  --corpus ~/.local/share/gorca-training/corpus-v1/corpus.json \
+  --out-pack ~/.local/share/gorca-training/artifacts/gorca-weights-real-v1c.gwgt \
+  --out-report ~/.local/share/gorca-training/artifacts/eval-report-real-v1c.json
+```
+
+  The local candidate pack `gorca-own-weights-real-v1` is 945,440 bytes, SHA-256
+  `e20b5959b6c5818a9e08422711eebe219f4898241486b66c65e4ef603dfddaa4`, 19 tensors, licence
+  `GPL-3.0-or-later`, written byte-deterministically (an independent rerun reproduced the same
+  SHA-256). On held-out topics t13–t16 (n = 928; bootstrap 95% CI, 2,000 samples) it reached all
+  MRR@10 0.8503 / P@5 0.7638 vs 0.2275 / 0.1769 for the closed-form hash baseline, degraded
+  MRR@10 0.6797 vs 0.1900 baseline and 0.4520 no-enrichment ablation (+0.2278, 95% CI
+  [0.1792, 0.2834]); per-language MRR@10 was en 0.8605, ru 0.8531, de 0.8316, zh 0.8716,
+  ar 0.8055. It clears all 14 checks of the strict held-out gate (`pack_gate_qualified = true`,
+  `failed_checks = []`), and a temporary Rust runtime test re-encoded the corpus with the real
+  `gorca-features` encoders and matched the Python learned metrics to floating-point precision.
+  **The candidate is not bundled in the release, no raw corpus or personal data is committed,
+  and `learned_weights` remains off by default.** It is an opt-in research result trained on
+  synthetic scenario text rendered by real applications, not real user documents; held-out has
+  only four topics and 196 balanced degraded queries, LibreOffice was not collected, GTK4
+  collapses custom roles, AccessKit was collected only through the AT-SPI side of `dual_app`, and
+  textless images share geometry so all models score MRR 0 on that subset. To try it, copy the
+  verified pack to `$XDG_DATA_HOME/gorca/weights/gorca-weights-v1.gwgt` (default
+  `~/.local/share/gorca/weights/gorca-weights-v1.gwgt`), check it with
+  `gorca weights verify --json`, enable `[experimental]` `representation = true`,
+  `semantic_graph = true` and `learned_weights = true`, and restart gorca. `gorca config check`
+  still emits its warning for `learned_weights = true` because it cannot inspect a pack; that
+  warning is expected. Full details and iteration history are in
+  [`docs/reports/2026-12-24-python-engineer-real-corpus-weights.md`](../reports/2026-12-24-python-engineer-real-corpus-weights.md);
+  the sanitized public sample fixture is
+  `tools/research/weights/fixtures/real_corpus_public_sample.json` (105 Chromium held-out nodes,
+  synthetic text only).
 - **Pack format:** one binary file. Layout: magic `GWGT` (4 bytes), binary format version `1`
   (little-endian u16), kind byte (`0` = own, `1` = Degtyar adapter), flags byte `0`, header length
   (u32), a deterministic UTF-8 JSON header with sorted keys, zero padding to a 64-byte boundary,
@@ -490,9 +540,17 @@ one line per kernel with its chosen implementation and numeric class.
   −0.01111, 95% CI [−0.03196, +0.00974], n = 12), so the pack is a fixture/provenance example
   only and must **not** be shipped or enabled as a production pack. `learned_weights` stays off
   by default; production use requires training and held-out validation on your own corpus with
-  `tools/research/weights/train_weights.py`. The Degtyar adapter kind exists in the codec but has
-  no validation path or shipped pack. A pack is installed manually, verified at startup, and
-  never fetched.
+  `tools/research/weights/train_weights.py` (synthetic fixture pipeline) or
+  `tools/research/weights/train_weights_v2.py` (real-app corpus pipeline, 0.8.1). The 0.8.1
+  real-corpus candidate `gorca-own-weights-real-v1` clears the strict 14-check held-out gate on
+  its synthetic real-app corpus (all MRR@10 0.8503 vs 0.2275 baseline; degraded 0.6797 vs 0.4520
+  no-enrichment) but is **not bundled** and remains an opt-in research result with the corpus
+  limitations listed above (synthetic scenario text, four held-out topics, no LibreOffice, GTK4
+  role collapse, MRR 0 on textless); it is installed manually under
+  `$XDG_DATA_HOME/gorca/weights/gorca-weights-v1.gwgt`, and `gorca config check` always warns
+  about `learned_weights = true` because it cannot inspect the pack (expected). The Degtyar
+  adapter kind exists in the codec but has no validation path or shipped pack. A pack is
+  installed manually, verified at startup, and never fetched.
 - **Compute evidence is partial.** ADR-0038 CD-P (the profile-first audit of storm/typing/browse
   and content/SOM/GRU workloads) remains open and the full CD-B1 PX-7 v3-vs-default measurement
   is partial in the final run (`CD-B1/bench: partial`, `CD-P: open`); the 0.8b2 caller-bench v3
