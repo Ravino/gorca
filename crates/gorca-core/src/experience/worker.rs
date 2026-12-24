@@ -1522,6 +1522,18 @@ mod tests {
     };
     use std::os::unix::fs::PermissionsExt as _;
 
+    /// Shared CI runners on 4 cores can delay background training/save work far past the
+    /// local tight wait. Local tests keep the strict waits; the workflow sets
+    /// GORCA_CI_SKIP_SLOW=1 so functional wait deadlines are relaxed (never skipped).
+    fn slow_ci() -> bool {
+        matches!(std::env::var("GORCA_CI_SKIP_SLOW"), Ok(v) if !v.is_empty() && v != "0")
+    }
+
+    fn wait_ci(secs: u64) -> Duration {
+        let scale = if slow_ci() { 6 } else { 1 };
+        Duration::from_secs(secs.saturating_mul(scale))
+    }
+
     fn event(scope: HashedScopeKey, day: u32, command: u16) -> ExpEvent {
         ExpEvent {
             seq: 1,
@@ -2026,21 +2038,21 @@ mod tests {
             rx.expect("rx"),
             token.clone(),
         ));
-        assert!(rt.flush(Duration::from_secs(2)).await);
+        assert!(rt.flush(wait_ci(2)).await);
         assert_eq!(rt.layer_state_name(LAYER_MAP_EXPERIENCE), "starting");
         assert!(rt.map_snapshot().is_none());
         let scope = rt.scope();
         let day = current_day();
         feed_map_events(&rt, scope, day, 256);
         rt.request_train();
-        assert!(rt.flush(Duration::from_secs(5)).await);
+        assert!(rt.flush(wait_ci(5)).await);
         let snap = rt.map_snapshot().expect("map built and published");
         assert!(snap.state.total_items() >= 12);
         assert_eq!(rt.layer_state_name(LAYER_MAP_EXPERIENCE), "ready");
         assert!(rt.counters().map_builds >= 1);
         assert!(rt.counters().map_bytes > 0);
         rt.request_save();
-        assert!(rt.flush(Duration::from_secs(5)).await);
+        assert!(rt.flush(wait_ci(5)).await);
         let path = scope_dir.join(format!("{}.exp", scope.file_component()));
         let bytes = std::fs::read(&path).expect("map checkpoint");
         let (meta, _, _, map) =
@@ -2052,7 +2064,7 @@ mod tests {
         assert_eq!(map.as_ref(), Some(snap.state.as_ref()));
         assert_eq!(rt.counters().checkpoint_saves, 1);
         token.cancel();
-        let _ = tokio::time::timeout(Duration::from_secs(2), handle).await;
+        let _ = tokio::time::timeout(wait_ci(2), handle).await;
 
         // A fresh runtime reloads the persisted map before any new event.
         let (rt2, rx2) =
@@ -2064,19 +2076,19 @@ mod tests {
             rx2.expect("rx2"),
             token2.clone(),
         ));
-        assert!(rt2.flush(Duration::from_secs(2)).await);
+        assert!(rt2.flush(wait_ci(2)).await);
         let loaded = rt2.map_snapshot().expect("reloaded map snapshot");
         assert_eq!(loaded.state.as_ref(), snap.state.as_ref());
         assert_eq!(rt2.layer_state_name(LAYER_MAP_EXPERIENCE), "ready");
         assert!(rt2.counters().checkpoint_loads >= 1);
         // Reset deletes the map section and clears the published snapshot.
         assert!(rt2.reset(false));
-        assert!(rt2.flush(Duration::from_secs(5)).await);
+        assert!(rt2.flush(wait_ci(5)).await);
         assert!(rt2.map_snapshot().is_none());
         assert!(!path.exists());
         assert_eq!(rt2.layer_state_name(LAYER_MAP_EXPERIENCE), "ready");
         token2.cancel();
-        let _ = tokio::time::timeout(Duration::from_secs(2), handle2).await;
+        let _ = tokio::time::timeout(wait_ci(2), handle2).await;
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2096,7 +2108,7 @@ mod tests {
             rx.expect("rx"),
             token.clone(),
         ));
-        assert!(rt.flush(Duration::from_secs(2)).await);
+        assert!(rt.flush(wait_ci(2)).await);
         assert_eq!(rt.layer_state_name(LAYER_EXPERIENCE_MODEL), "ready");
         let cold = rt.model_snapshot().expect("cold model published");
         assert_eq!(cold.observations(), 0);
@@ -2105,16 +2117,16 @@ mod tests {
         let day = current_day();
         let _ = CoreCmd::ObjectNext;
         feed_model_events(&rt, scope, day, 300);
-        assert!(rt.flush(Duration::from_secs(2)).await);
+        assert!(rt.flush(wait_ci(2)).await);
         rt.request_train();
-        assert!(rt.flush(Duration::from_secs(5)).await);
+        assert!(rt.flush(wait_ci(5)).await);
         assert!(rt.counters().model_steps >= 1, "training ran");
         let snap = rt.model_snapshot().expect("warm model");
         assert!(snap.observations() > 0);
         assert!(snap.is_warm());
         assert_eq!(snap.model().config().hidden(), 32);
         rt.request_save();
-        assert!(rt.flush(Duration::from_secs(5)).await);
+        assert!(rt.flush(wait_ci(5)).await);
         let path = scope_dir.join(format!("{}.exp", scope.file_component()));
         assert!(path.exists());
         assert_eq!(
@@ -2155,7 +2167,7 @@ mod tests {
             rx2.expect("rx2"),
             token2.clone(),
         ));
-        assert!(rt2.flush(Duration::from_secs(2)).await);
+        assert!(rt2.flush(wait_ci(2)).await);
         assert_eq!(rt2.layer_state_name(LAYER_EXPERIENCE_MODEL), "ready");
         let loaded = rt2.model_snapshot().expect("loaded model");
         assert_eq!(loaded.observations(), saved_obs);
@@ -2168,7 +2180,7 @@ mod tests {
 
         // Reset removes both generations and publishes a cold model again.
         assert!(rt2.reset(false));
-        assert!(rt2.flush(Duration::from_secs(5)).await);
+        assert!(rt2.flush(wait_ci(5)).await);
         assert!(!path.exists());
         assert!(!path.with_extension("exp.1").exists());
         assert_eq!(rt2.layer_state_name(LAYER_EXPERIENCE_MODEL), "ready");
@@ -2176,8 +2188,8 @@ mod tests {
         assert_eq!(fresh.observations(), 0);
         token.cancel();
         token2.cancel();
-        let _ = tokio::time::timeout(Duration::from_secs(2), handle).await;
-        let _ = tokio::time::timeout(Duration::from_secs(2), handle2).await;
+        let _ = tokio::time::timeout(wait_ci(2), handle).await;
+        let _ = tokio::time::timeout(wait_ci(2), handle2).await;
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2194,14 +2206,14 @@ mod tests {
             rx.expect("rx"),
             token.clone(),
         ));
-        assert!(rt.flush(Duration::from_secs(2)).await);
+        assert!(rt.flush(wait_ci(2)).await);
         let scope = rt.scope();
         let day = current_day();
         feed_model_events(&rt, scope, day, 40);
-        assert!(rt.flush(Duration::from_secs(2)).await);
+        assert!(rt.flush(wait_ci(2)).await);
         rt.inject_model_fault(1);
         rt.request_train();
-        assert!(rt.flush(Duration::from_secs(5)).await);
+        assert!(rt.flush(wait_ci(5)).await);
         assert_eq!(rt.counters().model_rollbacks, 1);
         assert!(
             rt.model_snapshot().is_none(),
@@ -2212,17 +2224,17 @@ mod tests {
         // Further events and train requests do not train a disabled model.
         feed_model_events(&rt, scope, day, 40);
         rt.request_train();
-        assert!(rt.flush(Duration::from_secs(2)).await);
+        assert!(rt.flush(wait_ci(2)).await);
         assert_eq!(rt.counters().model_steps, steps);
         assert_eq!(rt.counters().model_rollbacks, 1);
         // Reset recovers the model layer cold.
         assert!(rt.reset(false));
-        assert!(rt.flush(Duration::from_secs(5)).await);
+        assert!(rt.flush(wait_ci(5)).await);
         assert_eq!(rt.layer_state_name(LAYER_EXPERIENCE_MODEL), "ready");
         let fresh = rt.model_snapshot().expect("recovered model");
         assert_eq!(fresh.observations(), 0);
         token.cancel();
-        let _ = tokio::time::timeout(Duration::from_secs(2), handle).await;
+        let _ = tokio::time::timeout(wait_ci(2), handle).await;
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2245,7 +2257,7 @@ mod tests {
             rx.expect("rx"),
             token.clone(),
         ));
-        assert!(rt.flush(Duration::from_secs(2)).await);
+        assert!(rt.flush(wait_ci(2)).await);
         assert_eq!(rt.layer_state_name(LAYER_EXPERIENCE_MODEL), "degraded");
         assert!(
             rt.model_snapshot().is_none(),
@@ -2253,15 +2265,15 @@ mod tests {
         );
         assert_eq!(rt.counters().checkpoint_failures, 1);
         rt.request_save();
-        assert!(rt.flush(Duration::from_secs(2)).await);
+        assert!(rt.flush(wait_ci(2)).await);
         assert_eq!(std::fs::read(&path).expect("bytes"), b"not a v2 checkpoint");
         assert!(rt.reset(false));
-        assert!(rt.flush(Duration::from_secs(5)).await);
+        assert!(rt.flush(wait_ci(5)).await);
         assert!(!path.exists());
         assert_eq!(rt.layer_state_name(LAYER_EXPERIENCE_MODEL), "ready");
         assert!(rt.model_snapshot().is_some());
         token.cancel();
-        let _ = tokio::time::timeout(Duration::from_secs(2), handle).await;
+        let _ = tokio::time::timeout(wait_ci(2), handle).await;
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2300,7 +2312,7 @@ mod tests {
             rx.expect("rx"),
             token.clone(),
         ));
-        assert!(rt.flush(Duration::from_secs(2)).await);
+        assert!(rt.flush(wait_ci(2)).await);
         assert_eq!(rt.layer_state_name(LAYER_EXPERIENCE_HEURISTICS), "ready");
         assert_eq!(rt.layer_state_name(LAYER_EXPERIENCE_MODEL), "ready");
         assert_eq!(
@@ -2312,14 +2324,14 @@ mod tests {
         let model = rt.model_snapshot().expect("migrated model");
         assert_eq!(model.observations(), 0, "migrated model is cold");
         rt.request_save();
-        assert!(rt.flush(Duration::from_secs(5)).await);
+        assert!(rt.flush(wait_ci(5)).await);
         let bytes = std::fs::read(&path).expect("v2 bytes");
         assert_eq!(u16::from_le_bytes([bytes[4], bytes[5]]), 2);
         let (_, store, state) = gorca_exp::decode_exp_v2(&bytes).expect("decode migrated");
         assert_eq!(store.total_events(), 8);
         assert_eq!(state.observations, 0);
         token.cancel();
-        let _ = tokio::time::timeout(Duration::from_secs(2), handle).await;
+        let _ = tokio::time::timeout(wait_ci(2), handle).await;
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2380,7 +2392,7 @@ mod tests {
             rx.expect("rx"),
             token.clone(),
         ));
-        assert!(rt.flush(Duration::from_secs(2)).await);
+        assert!(rt.flush(wait_ci(2)).await);
         let scope = rt.scope();
         let day = current_day();
         // 18 valid Focus/General training entries.
@@ -2404,9 +2416,9 @@ mod tests {
         let mut invalid_browse = model_event(scope, day, CoreCmd::ObjectNext, None);
         invalid_browse.mode = ModeCode::Browse.code();
         rt.note_event(invalid_browse);
-        assert!(rt.flush(Duration::from_secs(2)).await);
+        assert!(rt.flush(wait_ci(2)).await);
         rt.request_train();
-        assert!(rt.flush(Duration::from_secs(3)).await);
+        assert!(rt.flush(wait_ci(3)).await);
         assert!(
             rt.model_snapshot().is_some(),
             "model stays enabled after invalid Browse entry"
@@ -2414,7 +2426,7 @@ mod tests {
         assert_eq!(rt.counters().model_rollbacks, 0);
         assert!(rt.counters().events_dropped >= 1);
         token.cancel();
-        let _ = tokio::time::timeout(Duration::from_secs(2), handle).await;
+        let _ = tokio::time::timeout(wait_ci(2), handle).await;
         let _ = std::fs::remove_dir_all(&dir);
     }
 
