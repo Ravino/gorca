@@ -493,6 +493,10 @@ async fn preemption_retires_the_old_actor_retries_after_retire_and_shutdown_canc
     })
     .await;
     assert_eq!(rig.mirrors.len(), 1);
+    wait_until(Duration::from_secs(5), || {
+        rig.stats.snapshot().sources_announced_accesskit >= 1
+    })
+    .await;
     assert_eq!(rig.stats.snapshot().sources_announced_accesskit, 1);
 
     // Retiring the preferred owner lets the AccessKit retry succeed with a fresh AppId.
@@ -503,6 +507,10 @@ async fn preemption_retires_the_old_actor_retries_after_retire_and_shutdown_canc
     assert_ne!(reattached, old);
     assert_ne!(reattached, atspi_app);
     assert_eq!(rig.mirrors.len(), 1);
+    wait_until(Duration::from_secs(5), || {
+        rig.stats.snapshot().sources_announced_accesskit >= 2
+    })
+    .await;
     assert_eq!(rig.stats.snapshot().sources_announced_accesskit, 2);
 
     // The reattached session resynced the tree and still speaks a focus move.
