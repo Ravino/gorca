@@ -3,14 +3,71 @@
 All notable changes to gorca are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The workspace
-version in `Cargo.toml` is `0.8.0`; release bundles take their version from the release tag
+version in `Cargo.toml` is `0.8.1`; release bundles take their version from the release tag
 (see `docs/release/process.md`). The first public release is `0.1.0` (the first closed alpha:
 Phase 2 close-out, M11 hardening, the packaging slice and the public release preparation); the
-current release is `0.8.0`.
+current release is `0.8.1`.
 The entries below summarise the work since the project started on 2026-10-12. The detailed record
 is `docs/decisions.md`.
 
 ## [Unreleased]
+
+## [0.8.1] - 2026-12-24
+
+### Changes in 0.8.1
+
+Fix-forward patch release for 0.8.0: makes the tagged CI matrix green and adds the own
+real-corpus training pipeline and held-out results. No runtime setting, default or schema
+changes; the 0.8.0 preview remains off by default and no candidate pack is bundled.
+
+Fixed
+
+- Tagged CI `cpu-matrix` and manual CPU jobs: install Rust with `rustfmt`, `clippy` and the
+  `wasm32-wasip2`/`x86_64-unknown-linux-musl` targets (plus `aarch64-unknown-linux-gnu` for the
+  qemu job) and full build prerequisites so `tools/release/ci-env.sh` passes on tag runs. The
+  v0.8.0 tag CI failed in all five CPU matrix jobs because the tagged workflow installed Rust
+  with `--profile minimal` only; fixed forward on `main` (`f726b7dc`) and shipped in the v0.8.1
+  tag tree.
+- Test isolation exposed by shared CI runners: `gorca-exp` checkpoint failure injection is now
+  thread-local instead of a process-global atomic shared by parallel tests, and the `s4_chooser`
+  native and WASM cases are serialized so the native source-registration test does not race the
+  sibling cargo build. The v0.8.0 tag Check job failed on `s4_chooser`; fixed forward on `main`
+  (`da05c4c9`) and shipped in v0.8.1.
+- Documentation release references updated from 0.8.0 to 0.8.1.
+
+Added
+
+- Own real-corpus weights pipeline under `tools/research/weights/`: `collect_corpus.py`
+  (isolated private-session collection from Chromium, Firefox ESR, GTK 4/3, AccessKit dual_app
+  and fakeapp over synthetic multilingual scenario documents; 16 topics × 5 languages, 3,708
+  selected nodes), `atspi_extract.py`, `corpus_gtk_app.py` and `train_weights_v2.py`
+  (deterministic numpy-only per-view projection/LayerNorm/fusion/enrichment/RRF training,
+  validation-only selection, held-out MRR@10/P@5/Recall@10 with bootstrap CIs, calibrated
+  `similarity.v3`, byte-deterministic `gorca.weights.v1` pack writer). Report:
+  `docs/reports/2026-12-24-python-engineer-real-corpus-weights.md`; sanitized public sample
+  fixture `tools/research/weights/fixtures/real_corpus_public_sample.json` (105 Chromium held-out
+  nodes, synthetic text, 5 languages, no personal data).
+- Locally trained candidate own pack `gorca-own-weights-real-v1` (945,440 bytes, SHA-256
+  `e20b5959b6c5818a9e08422711eebe219f4898241486b66c65e4ef603dfddaa4`, 19 tensors): on held-out
+  topics t13–t16 (n = 928; bootstrap 95% CI) all MRR@10 0.8503 / P@5 0.7638 vs 0.2275 / 0.1769
+  for the closed-form hash baseline; degraded MRR@10 0.6797 vs 0.1900 hash baseline and 0.4520
+  no-enrichment ablation (+0.2278 [0.1792, 0.2834]); it clears all 14 checks of the strict
+  held-out gate (`pack_gate_qualified = true`, `failed_checks = []`), and a temporary Rust
+  runtime test confirmed 0 mask mismatches and metrics matching the Python report. **The
+  candidate is not bundled and `learned_weights` stays off by default**; it is opt-in, trained on
+  synthetic scenario text rendered by real apps (not real user documents) with four held-out
+  topics / 196 balanced degraded queries, and must be installed manually (see
+  `docs/user-guide/adaptive-layers.md`). The bundled fixture pack remains non-qualified; no raw
+  corpus or personal data is committed.
+
+Known limitations in 0.8.1:
+
+- The published `v0.8.0` tag CI remains red on its immutable tagged tree (missing CPU job
+  toolchain components and the `s4_chooser` test race); `v0.8.1` is the fix-forward release.
+- The real-corpus candidate is a synthetic-corpus research result: no LibreOffice source, GTK4
+  role collapse, AccessKit only through the AT-SPI side, and a structurally indistinguishable
+  textless subset (MRR 0 there). `gorca config check` always warns when `learned_weights = true`
+  because it cannot inspect the installed pack; that warning is expected.
 
 ## [0.8.0] - 2026-12-23
 
@@ -1499,6 +1556,7 @@ Phase 2 (daily-driver reader)
   loop on a vanished session bus).
 
 [Unreleased]: https://github.com/Ravino/gorca/commits/main
+[0.8.1]: https://github.com/Ravino/gorca/releases/tag/v0.8.1
 [0.8.0]: https://github.com/Ravino/gorca/releases/tag/v0.8.0
 [0.7.0]: https://github.com/Ravino/gorca/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Ravino/gorca/releases/tag/v0.6.0
