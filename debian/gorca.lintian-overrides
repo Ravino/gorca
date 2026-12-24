@@ -1,0 +1,12 @@
+# ADR-0012: the daemon is shipped as an unpacked static-musl binary (no libc6 Depends).
+gorca binary: statically-linked-binary [usr/bin/gorca]
+# ADR-0013 keeps release symbol/line-table information for crash reports; dh_strip is disabled.
+gorca binary: unstripped-binary-or-object [usr/bin/gorca]
+# Static-pie has a PT_DYNAMIC note but no shared-library prerequisites to list.
+gorca binary: shared-library-lacks-prerequisites [usr/bin/gorca]
+# Small POSIX helper scripts (toggle/fallback) are documented by gorca(1), not separate pages.
+gorca binary: no-manual-page [usr/bin/gorca-toggle]
+gorca binary: no-manual-page [usr/bin/gorca-fallback]
+# The Orca autostart entry is installed through dpkg-divert, not as a dpkg conffile:
+# dpkg-divert restores the displaced Orca conffile on remove/purge (ADR-0012 section 2.7).
+gorca binary: file-in-etc-not-marked-as-conffile [etc/xdg/autostart/orca-autostart.desktop]

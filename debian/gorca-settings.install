@@ -1,0 +1,4 @@
+apps/gorca-settings/gorca-settings usr/bin/
+debian/build/settings usr/lib/gorca/
+apps/gorca-settings/org.gorca.Settings.desktop usr/share/applications/
+apps/gorca-settings/org.gorca.Settings.svg usr/share/icons/hicolor/scalable/apps/

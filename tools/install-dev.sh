@@ -263,9 +263,13 @@ fi
 pins_src="$root/plugins/pins.txt"
 build_plugins_src="$root/tools/build-plugins.sh"
 
-unit_src="$root/contrib/systemd/gorca.service"
-id_src="$root/contrib/systemd/gorca-identity.service"
-fallback_unit_src="$root/contrib/systemd/gorca-fallback.service"
+unit_src="$root/contrib/systemd/gorca.service.in"
+id_src="$root/contrib/systemd/gorca-identity.service.in"
+fallback_unit_src="$root/contrib/systemd/gorca-fallback.service.in"
+# Legacy checkouts without templates keep working with the pre-rendered defaults.
+if [ ! -f "$unit_src" ]; then unit_src="$root/contrib/systemd/gorca.service"; fi
+if [ ! -f "$id_src" ]; then id_src="$root/contrib/systemd/gorca-identity.service"; fi
+if [ ! -f "$fallback_unit_src" ]; then fallback_unit_src="$root/contrib/systemd/gorca-fallback.service"; fi
 toggle_src="$root/tools/gorca-toggle.sh"
 fallback_src="$root/tools/gorca-fallback.sh"
 udev_src="$root/packaging/udev/70-gorca-cpu-dma-latency.rules"
@@ -598,31 +602,52 @@ remove_keybinding() {
 
 # ---- units ------------------------------------------------------------------------------
 
-write_one_unit() { # SRC DST EXEC_GORCA
-    local src=$1 dst=$2 prog=$3 gen
+write_one_unit() { # SRC DST EXEC_GORCA EXEC_FALLBACK
+    local src=$1 dst=$2 prog=$3 fallback=$4 gen bindir libexec
     if [ "$DRY_RUN" = 1 ]; then
         say "would install unit: $dst (ExecStart executable $prog)"
         return 0
     fi
+    if [ "$MODE" = system ]; then
+        bindir="$BIN_DIR"
+        libexec="$PREFIX/libexec/gorca"
+    else
+        bindir="$(dirname "$bin")"
+        libexec="$(dirname "$bin")"
+    fi
     gen=$(mktemp "${TMPDIR:-/tmp}/gorca-unit.XXXXXX")
-    awk -v prog="$prog" '
-        /^ExecStart=/ {
-            line = $0
-            sub(/^ExecStart=[^ ]+/, "ExecStart=" prog, line)
-            print line
-            next
-        }
-        { print }
-    ' "$src" > "$gen"
+    if grep -qE '@(BINDIR|LIBEXECDIR)@' "$src"; then
+        # ADR-0012 section 2.3: templates carry @BINDIR@/@LIBEXECDIR@; render them with the
+        # selected layout instead of rewriting hard-coded ExecStart lines.
+        awk -v gorca="$prog" -v fallback="$fallback" -v bindir="$bindir" -v libexec="$libexec" '
+            {
+                gsub(/@BINDIR@\/gorca-fallback/, fallback)
+                gsub(/@BINDIR@\/gorca/, gorca)
+                gsub(/@BINDIR@/, bindir)
+                gsub(/@LIBEXECDIR@/, libexec)
+                print
+            }
+        ' "$src" > "$gen"
+    else
+        awk -v prog="$prog" '
+            /^ExecStart=/ {
+                line = $0
+                sub(/^ExecStart=[^ ]+/, "ExecStart=" prog, line)
+                print line
+                next
+            }
+            { print }
+        ' "$src" > "$gen"
+    fi
     install_file "$gen" "$dst" 0644
     rm -f -- "$gen"
 }
 
 write_units() { # EXEC_GORCA EXEC_FALLBACK
     local exec_gorca=$1 exec_fallback=$2
-    write_one_unit "$unit_src" "$unit_dst" "$exec_gorca"
-    write_one_unit "$id_src" "$id_dst" "$exec_gorca"
-    write_one_unit "$fallback_unit_src" "$fallback_unit_dst" "$exec_fallback"
+    write_one_unit "$unit_src" "$unit_dst" "$exec_gorca" "$exec_fallback"
+    write_one_unit "$id_src" "$id_dst" "$exec_gorca" "$exec_fallback"
+    write_one_unit "$fallback_unit_src" "$fallback_unit_dst" "$exec_gorca" "$exec_fallback"
     if [ "$DRY_RUN" = 0 ]; then
         if [ "$MODE" = system ]; then
             say "installed units: $unit_dst, $id_dst, $fallback_unit_dst"
@@ -1107,7 +1132,7 @@ validate_install_inputs() {
     [ -f "$toggle_src" ] || die "toggle script missing: $toggle_src"
     [ -f "$fallback_src" ] || die "fallback script missing: $fallback_src"
     [ -f "$unit_src" ] && [ -f "$id_src" ] && [ -f "$fallback_unit_src" ] \
-        || die "systemd unit templates missing under $root/contrib/systemd"
+        || die "systemd unit templates missing under $root/contrib/systemd (expected *.service.in or *.service)"
     if [ "$NO_EXTENSION" = 0 ]; then
         local f
         for f in metadata.json extension.js helper.js; do

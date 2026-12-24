@@ -44,6 +44,8 @@
 #   --jobs N            cargo build jobs (CARGO_BUILD_JOBS)
 #   --xkbcommon-tarball FILE  use this libxkbcommon 1.7.0 source tarball instead of downloading
 #   --no-upx            do not pack with UPX (leave the static musl binary unpacked)
+#   --keep-debug        keep Cargo's release profile line tables (for .deb builds; default
+#                       portable bundles set CARGO_PROFILE_RELEASE_DEBUG=0 for size)
 #   --keep-unpacked     also keep the unpacked static binary as FILE.unpacked
 #   -h, --help
 #
@@ -88,6 +90,7 @@ xkb_tarball_opt=""
 braille_helper_out_opt=""
 no_braille_helper=0
 no_upx=0
+keep_debug=0
 keep_unpacked=0
 
 while [ $# -gt 0 ]; do
@@ -104,6 +107,7 @@ while [ $# -gt 0 ]; do
         --xkbcommon-tarball) shift; [ $# -gt 0 ] || die "--xkbcommon-tarball needs FILE"; xkb_tarball_opt=$(abspath "$1") ;;
         --xkbcommon-tarball=*) xkb_tarball_opt=$(abspath "${1#*=}") ;;
         --no-upx) no_upx=1 ;;
+        --keep-debug) keep_debug=1 ;;
         --keep-unpacked) keep_unpacked=1 ;;
         -h|--help) usage; exit 0 ;;
         *) die "unknown argument: $1 (try --help)" ;;
@@ -267,7 +271,11 @@ actual_xkb_sha=$(sha256sum -- "$xkb_tarball" | awk '{print $1}')
     || die "libxkbcommon source tarball sha256 mismatch ($xkb_tarball): got $actual_xkb_sha, expected $xkb_sha256"
 
 say "building static musl libxkbcommon $xkb_version"
-xkb_work=$(mktemp -d "$xkb_cache_dir/build.XXXXXX")
+# A fixed work directory (not mktemp): the compiler may record the build directory in
+# libxkbcommon's debug/line information, and two clean builds must produce identical bytes.
+xkb_work="$xkb_cache_dir/build-work"
+rm -rf -- "$xkb_work"
+mkdir -p -- "$xkb_work"
 xkb_cleanup_work=$xkb_work
 tar -xzf "$xkb_tarball" -C "$xkb_work"
 xkb_src="$xkb_work/libxkbcommon-xkbcommon-$xkb_version"
@@ -314,7 +322,11 @@ xkb_cleanup_work=""
 export GORCA_XKBCOMMON_LIB_DIR="$xkb_cache_dir"
 
 export CARGO_TARGET_DIR="$target_dir"
-export CARGO_PROFILE_RELEASE_DEBUG=0
+if [ "$keep_debug" -eq 0 ]; then
+    export CARGO_PROFILE_RELEASE_DEBUG=0
+else
+    unset CARGO_PROFILE_RELEASE_DEBUG
+fi
 export CARGO_INCREMENTAL=0
 if [ -n "$jobs_opt" ]; then
     export CARGO_BUILD_JOBS="$jobs_opt"
@@ -381,7 +393,9 @@ if [ "$no_braille_helper" -eq 0 ]; then
     (
         cd "$root"
         unset CARGO_BUILD_TARGET
-        CARGO_TARGET_DIR="$target_dir" CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_INCREMENTAL=0 \
+        helper_debug_env=()
+        if [ "$keep_debug" -eq 0 ]; then helper_debug_env=(CARGO_PROFILE_RELEASE_DEBUG=0); fi
+        env CARGO_TARGET_DIR="$target_dir" CARGO_INCREMENTAL=0 "${helper_debug_env[@]}" \
             cargo build --release --locked -p gorca-braille-brlapi --bin gorca-braille-helper
     ) || die "host-glibc braille helper build failed"
     built_helper="$target_dir/release/gorca-braille-helper"

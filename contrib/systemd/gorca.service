@@ -63,4 +63,6 @@ PrivateTmp=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 SystemCallArchitectures=native
 
-# Not enabled at login: the user toggles it with Super+Alt+G (tools/gorca-toggle.sh).
+# Not enabled at login: the user toggles it with Super+Alt+G (tools/gorca-toggle.sh); the
+# screen-reader switch dispatcher (ADR-0012 section 2.7) starts it explicitly when the per-user
+# marker ~/.config/gorca/takeover-enabled exists.

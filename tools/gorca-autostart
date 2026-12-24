@@ -1,0 +1,73 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# GNOME screen-reader autostart dispatcher (ADR-0012 section 2.7).
+#
+# Installed as /usr/libexec/gorca/screen-reader-autostart and referenced by the
+# diverted /etc/xdg/autostart/orca-autostart.desktop. The per-user marker
+# $XDG_CONFIG_HOME/gorca/takeover-enabled decides who runs:
+#   absent  -> exec Orca unchanged (the package installed alone changes nothing)
+#   present -> start gorca.service and stay in the foreground for gnome-session;
+#              on SIGTERM/SIGINT/SIGHUP stop ONLY our own units (never Orca by name).
+#
+# No D-Bus, no config parsing beyond marker existence, and never any process signal
+# other than systemd stopping our own units.
+set -u
+
+marker="${XDG_CONFIG_HOME:-$HOME/.config}/gorca/takeover-enabled"
+
+if [ ! -f "$marker" ]; then
+    if command -v orca >/dev/null 2>&1; then
+        exec orca
+    fi
+    exit 0
+fi
+
+stop_ours() {
+    systemctl --user stop gorca.service >/dev/null 2>&1 || true
+    if systemctl --user is-active --quiet gorca-fallback.service; then
+        systemctl --user stop gorca-fallback.service >/dev/null 2>&1 || true
+    fi
+}
+
+sleep_pid=
+
+on_signal() {
+    trap - TERM INT HUP
+    # Stop only recorded PIDs we own: our 1 s wait child, then our user units.
+    if [ -n "$sleep_pid" ]; then
+        kill "$sleep_pid" 2>/dev/null || true
+    fi
+    stop_ours
+    exit "$1"
+}
+
+trap 'on_signal 143' TERM
+trap 'on_signal 130' INT
+trap 'on_signal 129' HUP
+
+# Takeover sequence (ADR-0012 section 2.7): clear a previous fallback Orca owned by
+# our fallback unit, clear the start-limit state and start gorca.service.
+systemctl --user daemon-reload >/dev/null 2>&1 || true
+if systemctl --user is-active --quiet gorca-fallback.service; then
+    systemctl --user stop gorca-fallback.service >/dev/null 2>&1 || true
+fi
+systemctl --user reset-failed gorca.service >/dev/null 2>&1 || true
+if ! systemctl --user start gorca.service; then
+    exit 1
+fi
+
+# Stay in the foreground while gorca runs (poll fallback, 1 s). `systemctl start --wait`
+# exists on systemd 257 but this explicit loop keeps the trap and the crash-loop exit
+# deterministic. A failed unit exits the loop; OnFailure= has started gorca-fallback.
+while :; do
+    state=$(systemctl --user is-active gorca.service 2>/dev/null || true)
+    case "$state" in
+        active|activating|reloading) ;;
+        *) break ;;
+    esac
+    sleep 1 &
+    sleep_pid=$!
+    wait "$sleep_pid" 2>/dev/null || true
+    sleep_pid=
+done
+exit 0

@@ -1,0 +1,2 @@
+# Keep symbol/line-table information for crash reports (ADR-0013); dh_strip is disabled.
+gorca-braille-helper binary: unstripped-binary-or-object [usr/libexec/gorca/gorca-braille-helper]

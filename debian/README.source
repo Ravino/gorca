@@ -1,0 +1,127 @@
+# Building gorca Debian packages
+
+This source package is a self-contained, reproducible build of the gorca screen reader for
+Debian 13 (trixie), x86_64, GNOME 48, Wayland. It is a Debian source package of the `3.0 (quilt)`
+format. It is **not uploadable to the Debian archive in 0.9**: Debian 13 does not ship Rust 1.99 /
+edition 2024, the workspace is vendored, and the shipped daemon is a static-musl binary (the
+host-glibc braille helper needs glibc >= 2.39).
+
+## Source layout (orig tarball)
+
+`gorca_<upstream>.orig.tar.xz` is the public release tag tree plus:
+
+- `vendor/` — Cargo dependencies from the locked workspace and `plugins/telegram-web/Cargo.lock`,
+  generated with `cargo vendor --locked --sync plugins/telegram-web/Cargo.toml`.
+- `.cargo/config.toml` — the repository configuration plus the `vendored-sources` replacement
+  for crates.io, so `CARGO_NET_OFFLINE=1` builds without network access.
+- `3rdparty/xkbcommon-1.7.0.tar.gz` — the pinned libxkbcommon 1.7.0 source tarball
+  (SHA-256 `20d5e40dabd927f7a7f4342bebb1e8c7a59241283c978b800ae3bf60394eabc4`) used for the
+  static musl library linked into the daemon.
+
+No `.claude/`, `bench/`, `refs/`, `research/`, private add-ons, build output or key material is
+included. `cargo vendor` output is filtered so upstream crates' agent/tooling dotfiles (for
+example `tar`'s `.claude/CLAUDE.md`) are removed and their `.cargo-checksum.json` file entries
+updated; `CLAUDE.md` is not part of the orig tarball. `debian/` is in
+`gorca_<upstream>-<rev>.debian.tar.xz`.
+
+## Toolchain and build image
+
+The build image is Debian 13 with `build-essential binutils clang lld musl-tools meson
+ninja-build bison curl ca-certificates git dpkg-dev debhelper fakeroot python3 lintian` and
+Rust 1.99.1 installed
+outside Debian packages (rustup or a project toolchain) with:
+
+- components: `rustfmt`, `clippy`, `rust-src` (reproducible plugin package digests)
+- targets: `x86_64-unknown-linux-musl`, `wasm32-wasip2`, `x86_64-unknown-linux-gnu`
+
+The Rust toolchain and `cargo` are intentionally not `Build-Depends`: Debian 13 has no 1.99.
+CI and local builds provision them with `tools/release/ci-env.sh` checks (see
+`docs/release/debian.md`). The package daemon/helper build uses full LTO for byte-reproducible
+symbol tables (`debian/build-payload.sh`); the fat-LTO `rustc` link peaks at ~6.3 GB RSS and
+takes several minutes per clean build, so build containers need at least 8 GB RAM and enough
+job timeout for the two-build reproducibility gate.
+
+## Build steps (`debian/rules`)
+
+1. `debian/build-payload.sh` selects first-party plugin directories by the ids in
+   `plugins/pins.txt` (a private `plugins/local.*` can never enter the package), runs
+   `tools/build-plugins.sh` and verifies `plugins/pins.txt` did not change.
+2. `cargo run --quiet --locked -p xtask -- build-ext --dest debian/build/extensions` builds the
+   WASM extensions.
+3. `tools/release/build-portable.sh --no-upx --keep-debug --xkbcommon-tarball ...` builds the
+   static-musl daemon (**unpacked**, no UPX, Cargo release line tables kept, full LTO) and the
+   host-glibc `gorca-braille-helper` sidecar. The binary is checked to be static-pie with no
+   `NEEDED` and no UPX marker; the helper is checked to be a dynamic glibc ELF.
+   `debian/build-payload.sh` sets `CARGO_PROFILE_RELEASE_LTO=fat` for this step: rustc
+   1.99.1's ThinLTO backend can emit nondeterministic `.llvm.<hash>` local-symbol suffixes and
+   symbol-table order, which breaks byte-identical `.deb`s; full LTO has no such suffixes.
+   `override_dh_clean` passes `-X vendor` to `dh_clean`: the vendored Cargo tree contains
+   upstream `Cargo.toml.orig` files listed in `.cargo-checksum.json`, which dh_clean would
+   otherwise treat as patch backups and delete before the build.
+4. Units are rendered from `contrib/systemd/*.service.in` with `@BINDIR@=/usr/bin`; docs and
+   the `gorca(1)` man page are generated with the deterministic scripts under `debian/`;
+   `THIRD-PARTY-LICENSES.html` is generated (cargo-about at release time, offline fallback here).
+5. `dh_install` places the files into the five binary packages. `override_dh_strip` is empty
+   so line tables remain; a lintian override documents the unstripped static binary.
+6. `override_dh_builddeb` normalizes every staged mtime to `SOURCE_DATE_EPOCH` and builds with
+   `dpkg-deb -Zxz --root-owner-group --threads-max=1`, so two clean builds must be byte-identical.
+
+`debian/tests` are not used; package verification is done by `tools/release/build-debs.sh`
+(two clean builds and hash comparison) and `tools/release/verify-debs.sh` (contents, modes,
+static/glibc checks, paths, checksums), plus `lintian` and `piuparts` described in
+`docs/release/debian.md`.
+
+## Reproducibility
+
+- `SOURCE_DATE_EPOCH` = annotated tag committer time (or release commit time; environment
+  overrides; changelog date is the fallback when no `.git` is present).
+- `TZ=UTC`, `LC_ALL=C`, `CARGO_INCREMENTAL=0`, `CARGO_NET_OFFLINE=1`, full LTO
+  (`CARGO_PROFILE_RELEASE_LTO=fat`) for the package daemon/helper, fixed build root
+  `/build/gorca` via `--remap-path-prefix` and `-ffile-prefix-map`, fixed libxkbcommon work
+  directory (`portable-xkbcommon/build-work`, no random `mktemp` suffix), fresh Cargo target
+  per build, no UPX, deterministic generated docs/man page, no wall-clock in package contents.
+- `tools/release/build-debs.sh --twice` builds in two fresh directories (or unpacked source
+  package copies) and fails if any `.deb` SHA-256 differs.
+
+The binary's `--version` string is a git revision baked by `crates/gorca-daemon/build.rs`
+(`GORCA_GIT_REV`). A git-checkout build prints the commit; an unpacked offline source package
+has no `.git` and prints `gorca unknown` in both reproducible builds. Honoring an explicit
+revision/version environment variable is a small follow-up outside this packaging slice.
+
+## Package notes
+
+- `gorca`: `/usr/bin/gorca` (unpacked static), toggle/fallback scripts, `/usr/libexec/gorca/`
+  dispatcher if the 0.9d2 takeover sources are present, `/usr/lib/gorca/{extensions,addons}`,
+  `/usr/share/gorca/sounds/default`, systemd user units, udev rule, system-wide Shell helper
+  extension, `gorca(1)`, docs. No dependency on Orca, no Conflicts/Replaces with Orca.
+- `gorca-braille-helper`: `/usr/libexec/gorca/gorca-braille-helper`; depends on `libc6 (>= 2.39)`
+  and `libgcc-s1`; braille runtime libraries are **Recommends/Suggests, never Depends**.
+- `gorca-settings`: Python GTK4/libadwaita settings app under `/usr/lib/gorca/settings`.
+- `gorca-doc`: offline accessible HTML under `/usr/share/doc/gorca-doc/html/{en,ru}`.
+- `gorca-archive-keyring`: public OpenPGP archive key under `/usr/share/keyrings`. **No key
+  material is committed.** Provide `GORCA_DEB_KEYRING_ASC` and/or `GORCA_DEB_KEYRING_GPG`, or
+  build unsigned staging without the keyring package via `GORCA_DEB_WITHOUT_KEYRING=1`.
+  Without a signer the keyring package cannot be published meaningfully; the owner provides
+  the public key and keeps the private key offline (see `docs/release/apt-repo.md`).
+  For unsigned staging `tools/release/build-debs.sh` drops the `gorca-archive-keyring` stanza
+  from `debian/control` in its temporary build copies so `dpkg-genbuildinfo` does not expect an
+  omitted `.deb`; the source package itself keeps all five binary package definitions.
+
+## Takeover diversion ownership
+
+The 0.9d2 takeover slice owns `contrib/autostart/{orca-autostart.desktop,preinst,postrm}` and
+`tools/gorca-autostart`. `debian/rules` installs them as
+`/etc/xdg/autostart/orca-autostart.desktop`, `/usr/libexec/gorca/screen-reader-autostart`,
+`debian/gorca/DEBIAN/preinst` and `debian/gorca/DEBIAN/postrm` **only when the takeover sources
+are present**, and fails closed if only one side is present. When they are absent, packaging
+still builds and installs no takeover entry/diversion. The installed
+`/etc/xdg/autostart/orca-autostart.desktop` is deliberately not listed in `DEBIAN/conffiles`:
+it replaces Orca's conffile via `dpkg-divert --rename` and `postrm` restores the original
+byte-for-byte on remove/purge. The lintian override documents the non-conffile choice.
+
+## Development shortcut
+
+For quick packaging smoke tests without a full Cargo rebuild, `debian/rules` accepts
+`GORCA_DEB_PREBUILT_DIR` pointing at a `tools/release/build-bundle.sh --build-only` directory.
+The staged daemon is unpacked if UPX-packed; production builds ignore this variable and build
+from source. Do not use it for release artifacts.

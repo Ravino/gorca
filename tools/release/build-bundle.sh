@@ -809,7 +809,16 @@ for f in install-dev.sh gorca-toggle.sh gorca-fallback.sh; do
     install -m 0755 -- "$root/tools/$f" "$bundle/tools/$f"
 done
 for f in gorca.service gorca-identity.service gorca-fallback.service; do
-    install -m 0644 -- "$root/contrib/systemd/$f" "$bundle/contrib/systemd/$f"
+    template="$root/contrib/systemd/$f.in"
+    if [ -f "$template" ]; then
+        # ADR-0012 section 2.3: set the template and render the portable default prefix.
+        sed -e 's|@BINDIR@|/usr/local/bin|g' \
+            -e 's|@LIBEXECDIR@|/usr/local/libexec/gorca|g' "$template" \
+            > "$bundle/contrib/systemd/$f"
+        install -m 0644 -- "$template" "$bundle/contrib/systemd/$f.in"
+    else
+        install -m 0644 -- "$root/contrib/systemd/$f" "$bundle/contrib/systemd/$f"
+    fi
 done
 # The portable release binary is UPX-packed; UPX unpacks into writable+executable memory at
 # start-up, so a unit starting it must not deny W^X (MemoryDenyWriteExecute=yes kills it with

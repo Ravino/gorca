@@ -1,0 +1,15 @@
+debian/build/gorca usr/bin/
+debian/build/bin/gorca-toggle usr/bin/
+debian/build/bin/gorca-fallback usr/bin/
+debian/build/extensions usr/lib/gorca/
+debian/build/addons usr/lib/gorca/
+debian/build/units/gorca.service usr/lib/systemd/user/
+debian/build/units/gorca-identity.service usr/lib/systemd/user/
+debian/build/units/gorca-fallback.service usr/lib/systemd/user/
+debian/build/sounds/default usr/share/gorca/sounds/
+packaging/udev/70-gorca-cpu-dma-latency.rules usr/lib/udev/rules.d/
+contrib/gnome-shell-extension/gorca-helper@gorca usr/share/gnome-shell/extensions/
+debian/build/man/gorca.1 usr/share/man/man1/
+README.md usr/share/doc/gorca/
+CHANGELOG.md usr/share/doc/gorca/
+debian/build/THIRD-PARTY-LICENSES.html usr/share/doc/gorca/

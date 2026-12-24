@@ -1,0 +1,33 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Rendered as debian/preinst for the gorca binary package (ADR-0012 section 2.7).
+# Replaces Orca's autostart entry with the gorca dispatcher via dpkg-divert so that
+# `apt remove gorca` restores Orca's original file automatically. Never edits homes.
+set -eu
+
+case "${1:-}" in
+    install|upgrade) ;;
+    *) exit 0 ;;
+esac
+
+REAL=/etc/xdg/autostart/orca-autostart.desktop
+DIVERTED=$REAL.gorca-diverted
+
+if ! command -v dpkg-divert >/dev/null 2>&1; then
+    echo "gorca preinst: dpkg-divert not found; screen-reader switch takeover unavailable" >&2
+    exit 0
+fi
+owner=$(dpkg-divert --listpackage "$REAL" 2>/dev/null || true)
+if [ "$owner" = "gorca" ]; then
+    exit 0
+fi
+if [ -n "$owner" ]; then
+    # Another package or a local admin already diverts the entry. Adding a second diversion
+    # is impossible, and skipping ours would let dpkg overwrite the other diversion's target.
+    # Refuse before unpack with an explicit diagnostic instead of clobbering or failing late.
+    target=$(dpkg-divert --truename "$REAL" 2>/dev/null || printf 'unknown')
+    echo "gorca preinst: cannot take over $REAL: already diverted by '$owner' to '$target'." >&2
+    echo "gorca preinst: resolve that diversion (dpkg-divert --list) and retry; no files were changed." >&2
+    exit 1
+fi
+dpkg-divert --package gorca --add --rename --divert "$DIVERTED" "$REAL"

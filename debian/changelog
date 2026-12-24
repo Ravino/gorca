@@ -1,0 +1,16 @@
+gorca (0.9.0-1) trixie; urgency=medium
+
+  * Release 0.9.0 (release candidate): adaptive previews 0.9a-0.9c (GRU
+    experience model, experience map and Mode::Map, learned v2/similarity.v4,
+    Louvain grouped Related, gist, plugin hints, 2-hop), 0.9d0 fixes, 0.9d1
+    Debian packages and apt staging, 0.9d2 GNOME switch takeover and read-only
+    Orca import, 0.9d3 onboarding/tutorial/help/doctor and docs, 0.9d5 study
+    protocol. All preview flags remain off by default; schema stays 12.
+  * Five binary packages (gorca, gorca-braille-helper, gorca-settings,
+    gorca-doc, gorca-archive-keyring; keyring omitted in unsigned staging),
+    FHS layout, unit templates, first-party add-ons and cue sounds, offline
+    vendored source package and unsigned apt repository staging.
+  * The daemon binary in the .deb is the unpacked static-musl build; the
+    portable tarball keeps the UPX-packed binary.
+
+ -- Evgeniy Nekrasov <evgeniy@nekrasov.pw>  Thu, 24 Dec 2026 12:00:00 +0000

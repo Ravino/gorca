@@ -1,0 +1,78 @@
+Source: gorca
+Section: accessibility
+Priority: optional
+Maintainer: Evgeniy Nekrasov <evgeniy@nekrasov.pw>
+Build-Depends: debhelper-compat (= 13), dpkg-dev, python3, tar, gzip, xz-utils
+Standards-Version: 4.7.2
+Homepage: https://github.com/Ravino/gorca
+Vcs-Git: https://github.com/Ravino/gorca.git
+Vcs-Browser: https://github.com/Ravino/gorca
+Rules-Requires-Root: no
+
+Package: gorca
+Architecture: amd64
+Depends: at-spi2-core, systemd, gnome-shell (>= 48), dbus-daemon | dbus-broker, speech-dispatcher | voicego, xkeyboard-config, ${misc:Depends}
+Recommends: gorca-braille-helper, gorca-settings, gorca-doc, espeak-ng, rtkit
+Suggests: brltty, voicego, libnotify-bin, xdg-utils, gnome-shell-extension-prefs
+Description: async screen reader for Linux GNOME (daemon, extensions and add-ons)
+ gorca is a screen reader for Linux built on an async event loop and explicit
+ state machines. This package installs the static-musl daemon binary, the
+ GNOME Shell and VTE WASM extensions, first-party plugin packages, the default
+ cue sound theme, the udev idle-state rule, the system-wide GNOME Shell helper
+ extension, systemd user units and the gorca(1) manual page.
+ .
+ The static daemon has no glibc or shared-library dependency and talks to
+ AT-SPI2 and speech-dispatcher or voicego. The optional host-glibc braille
+ sidecar is in gorca-braille-helper; the settings window is in
+ gorca-settings and the user guide is in gorca-doc. The package does not
+ change GNOME's screen-reader switch by itself.
+
+Package: gorca-braille-helper
+Architecture: amd64
+Depends: libc6 (>= 2.39), libgcc-s1, ${misc:Depends}
+Recommends: libbrlapi0.8, liblouis20, liblouis-data
+Suggests: brltty
+Description: host-glibc braille helper sidecar for the gorca screen reader
+ The gorca daemon is a static-musl binary and cannot dlopen glibc shared
+ libraries. This package provides the small host-glibc helper that dlopens
+ libbrlapi and liblouis at runtime and speaks the helper protocol to the
+ daemon over a pipe.
+ .
+ The braille runtime libraries are optional Recommends, never hard
+ dependencies: without the helper or those libraries braille reports
+ Unavailable and speech and the rest of gorca keep working.
+
+Package: gorca-settings
+Architecture: all
+Depends: python3, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, python3-dbus, ${misc:Depends}
+Recommends: gorca
+Multi-Arch: foreign
+Description: GTK4 settings window for the gorca screen reader
+ The gorca settings application is a Python GTK4/libadwaita client of the
+ org.gorca.Control1 D-Bus interface. It edits global and profile settings
+ through the daemon and never reads or writes the settings file itself.
+ .
+ It provides the gorca-settings launcher, the application files under
+ /usr/lib/gorca/settings, the desktop entry and the scalable icon.
+
+Package: gorca-doc
+Architecture: all
+Depends: ${misc:Depends}
+Suggests: www-browser | xdg-utils
+Multi-Arch: foreign
+Description: user guide and reference for the gorca screen reader
+ Offline, accessible HTML documentation for gorca, including the English
+ user guide, configuration reference and command reference. The files are
+ self-contained (no external assets) and can be opened in any browser.
+
+Package: gorca-archive-keyring
+Architecture: all
+Depends: ${misc:Depends}
+Multi-Arch: foreign
+Description: OpenPGP archive signing key for the gorca apt repository
+ The public OpenPGP key used to verify the gorca apt repository metadata
+ (InRelease and Release.gpg) with apt signed-by=.
+ .
+ The key is published as both a binary keyring and an ASCII-armored public
+ key. Signing keys are held offline by the project owner and never ship in
+ this package.

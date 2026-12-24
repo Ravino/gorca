@@ -4,10 +4,10 @@ target/
 .venv/
 *.prof
 *.trace
-refs/
 # Offload dropped 2026-12-19: bench/, refs/ and research/ are no longer kept in the repo tree
-bench/
-research/
+/bench
+/refs
+/research
 __pycache__/
 *.pyc
 
@@ -15,7 +15,7 @@ __pycache__/
 node_modules/
 tests/web/spa/dist/
 tests/web/spa/node_modules/
-research/**/out/*.npy
+/research/**/out/*.npy
 .claude/worktrees/
 tests/web/b6/virt/node_modules/
 tests/web/b6/virt/dist/

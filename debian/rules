@@ -1,0 +1,112 @@
+#!/usr/bin/make -f
+# debian/rules for gorca (ADR-0012 sections 2.2-2.5).
+# Build logic lives in debian/build-payload.sh so the same deterministic steps run from a
+# git checkout and from the offline vendored source package.
+
+SHELL := /bin/bash
+export TZ := UTC
+export LC_ALL := C
+export PYTHONDONTWRITEBYTECODE := 1
+export CARGO_INCREMENTAL := 0
+export CARGO_NET_OFFLINE ?= 1
+
+# SOURCE_DATE_EPOCH: environment wins; else the annotated tag's committer time at HEAD; else
+# the release commit time; else the debian/changelog date (offline source package fallback).
+export SOURCE_DATE_EPOCH := $(shell \
+	if [ -n "$$SOURCE_DATE_EPOCH" ]; then echo "$$SOURCE_DATE_EPOCH"; \
+	elif [ -d .git ] && tag=$$(git describe --tags --exact-match 2>/dev/null); then \
+		git for-each-ref --format='%(creatordate:unix)' "refs/tags/$$tag"; \
+	elif [ -d .git ]; then \
+		git log -1 --format=%ct; \
+	else \
+		date -u -d "$$(dpkg-parsechangelog -SDate)" +%s; \
+	fi)
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	@true
+
+override_dh_auto_build:
+	./debian/build-payload.sh
+
+override_dh_auto_test:
+	@true
+
+override_dh_auto_install:
+	@true
+
+# Keep the release profile line tables for crash reports (ADR-0013); do not strip or dwz.
+override_dh_strip:
+	@true
+
+override_dh_dwz:
+	@true
+
+override_dh_auto_clean:
+	@true
+
+# dh_clean deletes *.orig backup files, but the vendored Cargo tree contains upstream
+# Cargo.toml.orig files listed in .cargo-checksum.json; keep everything under vendor/.
+override_dh_clean:
+	dh_clean -X vendor
+
+# Dependencies are hardcoded in debian/control per ADR-0012 (daemon static, helper glibc);
+# dpkg-shlibdeps has nothing meaningful to compute for those binaries.
+override_dh_shlibdeps:
+	@true
+
+override_dh_install:
+	dh_install
+	if [ -f contrib/autostart/orca-autostart.desktop ] || [ -f tools/gorca-autostart ]; then \
+		if [ ! -f contrib/autostart/orca-autostart.desktop ] || [ ! -f tools/gorca-autostart ]; then \
+			echo "debian/rules: 0.9d2 takeover sources must provide both contrib/autostart/orca-autostart.desktop and tools/gorca-autostart" >&2; \
+			exit 1; \
+		fi; \
+		install -D -m 0644 contrib/autostart/orca-autostart.desktop \
+			debian/gorca/etc/xdg/autostart/orca-autostart.desktop; \
+		install -D -m 0755 tools/gorca-autostart \
+			debian/gorca/usr/libexec/gorca/screen-reader-autostart; \
+	fi
+	if [ ! -f debian/build/keyring-skipped ]; then \
+		install -D -m 0644 debian/build/keyring/gorca-archive-keyring.gpg \
+			debian/gorca-archive-keyring/usr/share/keyrings/gorca-archive-keyring.gpg; \
+		install -D -m 0644 debian/build/keyring/gorca-archive-keyring.asc \
+			debian/gorca-archive-keyring/usr/share/keyrings/gorca-archive-keyring.asc; \
+	fi
+
+override_dh_missing:
+	dh_missing --fail-missing
+
+override_dh_installdeb:
+	dh_installdeb
+	if [ -f contrib/autostart/orca-autostart.desktop ] && [ -f tools/gorca-autostart ]; then \
+		install -d debian/gorca/DEBIAN; \
+		install -m 0755 contrib/autostart/preinst debian/gorca/DEBIAN/preinst; \
+		install -m 0755 contrib/autostart/postrm debian/gorca/DEBIAN/postrm; \
+	fi
+	# The autostart entry replaces Orca's conffile through dpkg-divert; it must not be a
+	# conffile itself (dpkg-divert preserves non-conffiles; postrm restores Orca's file).
+	if [ -f debian/gorca/DEBIAN/conffiles ]; then \
+		sed -i '\|^/etc/xdg/autostart/orca-autostart.desktop$$|d' debian/gorca/DEBIAN/conffiles; \
+		if [ ! -s debian/gorca/DEBIAN/conffiles ]; then rm -f debian/gorca/DEBIAN/conffiles; fi; \
+	fi
+
+# Reproducible .deb: normalize all staged mtimes to SOURCE_DATE_EPOCH, single-threaded xz,
+# root-owned archive entries (Rules-Requires-Root: no). Skip gorca-archive-keyring when the
+# public key was not provided (unsigned staging only).
+override_dh_builddeb:
+	@set -e; \
+	pkgs=$$(dh_listpackages); \
+	for p in $$pkgs; do \
+		if [ "$$p" = "gorca-archive-keyring" ] && [ -f debian/build/keyring-skipped ]; then \
+			continue; \
+		fi; \
+		if [ ! -d "debian/$$p" ]; then \
+			echo "debian/rules: package build dir missing for $$p" >&2; \
+			exit 1; \
+		fi; \
+		find "debian/$$p" -exec touch -h -d "@$(SOURCE_DATE_EPOCH)" {} +; \
+		dh_builddeb -p"$$p" -- -Zxz --root-owner-group --threads-max=1; \
+	done
