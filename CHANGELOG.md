@@ -3,14 +3,46 @@
 All notable changes to gorca are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The workspace
-version in `Cargo.toml` is `0.9.1`; release bundles take their version from the release tag
+version in `Cargo.toml` is `0.9.2`; release bundles take their version from the release tag
 (see `docs/release/process.md`). The first public release is `0.1.0` (the first closed alpha:
 Phase 2 close-out, M11 hardening, the packaging slice and the public release preparation); the
-current release is `0.9.1`.
+current release is `0.9.2`.
 The entries below summarise the work since the project started on 2026-10-12. The detailed record
 is `docs/decisions.md`.
 
 ## [Unreleased]
+
+## [0.9.2] - 2026-12-24
+
+### Changes in 0.9.2
+
+Fix-forward patch release. **0.9.2 changes no runtime behavior, configuration schema (12),
+defaults, CLI, package layout or release asset set relative to 0.9.1.** The published `v0.9.0`
+and `v0.9.1` tags, GitHub Releases and assets remain immutable; 0.9.2 supersedes the red
+`v0.9.1` tag CI run, whose only failed job was `Debian source package`.
+
+Fixed
+
+- **Debian source package CI:** Cargo 1.99 accepts only `true`/`false` for `CARGO_NET_OFFLINE`;
+  `v0.9.1` exported legacy `0`, so `cargo vendor` failed in the fresh `debian:trixie` container
+  with ``error in environment variable `CARGO_NET_OFFLINE`: provided string was not `true` or `false` ``
+  (the warm local cache had masked it). `tools/release/build-source-package.sh` now defaults
+  `GORCA_VENDOR_OFFLINE` to `false`, normalizes true/false case-insensitively while accepting
+  legacy `1`/`0`, fails closed on any other value, and passes the normalized boolean to Cargo.
+  `debian/rules`, `debian/build-payload.sh`, `debian/README.source` and `docs/release/debian.md`
+  default to `true` instead of `1`.
+- **Validation:** verified in a fresh `debian:trixie` container with Cargo 1.99.1 and an empty
+  `CARGO_HOME`: default `false` vendors online; legacy `0` maps to online; legacy `1` and `true`
+  vendor offline from a warm cache; offline `true` on an empty cache fails closed; invalid
+  values fail before vendoring; `dpkg-source -x` plus `cargo metadata --offline --locked`
+  succeeds.
+
+Changed
+
+- **CI/CD record:** `docs/release/ci-optimization.md` records measured `v0.9.1` timings (main
+  15m39s wall / 61.4 runner-min, tag 15m17s wall / 75.8 runner-min with the source job failing
+  at 41s) and the 0.9.2 source fix. `docs/release/0.9.2-rc-notes.md` explains the red
+  `v0.9.0` and `v0.9.1` tag CI runs and the unchanged asset set.
 
 ## [0.9.1] - 2026-12-24
 
@@ -48,6 +80,11 @@ Changed
   splits tests into `test:core`, `test:daemon`, `test:testkit` and `test:rest`, with
   auto-cancel, `safe.directory`, cache `cargo-v2` and the robust epoch helper. All required
   gates are preserved; measurements and trade-offs are in `docs/release/ci-optimization.md`.
+
+> **Tag CI note (0.9.2):** the published `v0.9.1` tag, release and assets remain immutable. Tag
+> run `51644330556` failed only `Debian source package` because Cargo 1.99 rejects
+> `CARGO_NET_OFFLINE=0`; all other tag jobs passed, while `debian-binary`, `lintian`, `apt-repo`
+> and `release` were skipped. 0.9.2 fixes that infrastructure failure without runtime changes.
 
 ## [0.9.0] - 2026-12-24
 
