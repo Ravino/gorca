@@ -36,8 +36,9 @@
 //! 16. Layer contract crate (ADR-0039 section 3.3): `gorca-layer` is neutral and tokio-free and
 //!     may depend only on `gorca-model`, `serde` and `thiserror`; no runtime/transport crate.
 //!
-//! 17. Pure experience heuristics (ADR-0039 section 4): `gorca-exp` is neutral and tokio-free
-//!     and may depend only on `gorca-layer`, `sha2`, `smallvec` and `thiserror`.
+//! 17. Pure experience heuristics and model (ADR-0039 section 4): `gorca-exp` is neutral and
+//!     tokio-free and may depend only on `gorca-layer`, `gorca-cpu`, `gorca-map`, `gorca-vector`,
+//!     `sha2`, `smallvec` and `thiserror`.
 //! 18. Pure SOM map engine (ADR-0039 section 5): `gorca-map` is neutral and tokio-free and may
 //!     depend only on `gorca-vector`, `gorca-cpu`, `smallvec` and `thiserror`.
 //!
@@ -162,10 +163,18 @@ const REPRESENT_ALLOWED: &[(&str, &[&str])] = &[
 /// Rule 16 (ADR-0039 section 3.3): pure layer contract crate dependency allowlist.
 const LAYER_ALLOWED: &[(&str, &[&str])] =
     &[("gorca-layer", &["gorca-model", "serde", "thiserror"])];
-/// Rule 17 (ADR-0039 section 4): pure experience heuristics dependency allowlist.
+/// Rule 17 (ADR-0039 section 4): pure experience heuristics/model dependency allowlist.
 const EXP_ALLOWED: &[(&str, &[&str])] = &[(
     "gorca-exp",
-    &["gorca-layer", "sha2", "smallvec", "thiserror"],
+    &[
+        "gorca-layer",
+        "gorca-cpu",
+        "gorca-map",
+        "gorca-vector",
+        "sha2",
+        "smallvec",
+        "thiserror",
+    ],
 )];
 /// Rule 18 (ADR-0039 section 5): pure SOM map engine dependency allowlist.
 const MAP_ALLOWED: &[(&str, &[&str])] = &[(
@@ -944,10 +953,26 @@ mod tests {
             (
                 "gorca-exp",
                 true,
-                &["gorca-layer", "sha2", "smallvec", "thiserror"],
+                &[
+                    "gorca-layer",
+                    "gorca-cpu",
+                    "gorca-map",
+                    "gorca-vector",
+                    "sha2",
+                    "smallvec",
+                    "thiserror",
+                ],
             ),
             ("gorca-layer", true, &["gorca-model", "serde", "thiserror"]),
             ("gorca-model", true, &[]),
+            ("gorca-cpu", true, &["tracing"]),
+            (
+                "gorca-map",
+                true,
+                &["gorca-vector", "gorca-cpu", "smallvec", "thiserror"],
+            ),
+            ("gorca-vector", true, &["smallvec", "gorca-cpu"]),
+            ("tracing", false, &[]),
             ("sha2", false, &[]),
             ("smallvec", false, &[]),
             ("serde", false, &[]),

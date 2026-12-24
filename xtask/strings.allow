@@ -351,3 +351,15 @@ crates/gorca-daemon/src/lib.rs | learned weights pack rejected; using closed-for
 crates/gorca-daemon/src/lib.rs | learned weights pack unavailable; using closed-form baseline
 crates/gorca-daemon/src/lib.rs | experimental.learned_weights is on but no weights pack path is configured; using closed-form baseline
 crates/gorca-daemon/src/weights.rs | *
+# ADR-0012 §2.7–2.8 daemon CLI: terminal `key = value` reports and developer-facing diagnostics
+# (like dict_cli/ctl_cli/weights); localized user notices and summaries live in gorca-i18n.
+crates/gorca-daemon/src/takeover.rs | *
+crates/gorca-daemon/src/orca_import.rs | *
+# ADR-0012 §2.9 onboarding.toml pure parser/renderer: file keys, comments and corrupt-file
+# diagnostics (never spoken; the 0.9d3 onboarding UI owns localized prompts in gorca-i18n).
+crates/gorca-core/src/onboarding/mod.rs | *
+# ADR-0012 §2.9–2.10 0.9d3 onboarding flow and daemon CLI: chooser search keys and keyboard
+# modifier identifiers, terminal `key = value` status/doctor rows, developer diagnostics and
+# test fixtures; all localized prompts, labels and notices live in gorca-i18n.
+crates/gorca-core/src/onboarding/flow.rs | *
+crates/gorca-daemon/src/onboarding.rs | *

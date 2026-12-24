@@ -1,8 +1,13 @@
 # gorca GitHub Actions CI and tagged release builds.
 #
-# No repository secrets are used. The release job uses the automatic GITHUB_TOKEN with
-# `contents: write` only on `v*` tag pushes to attach the built tarball and checksum to a
-# GitHub Release. Nothing is pushed to any branch or tag by this workflow.
+# No repository secrets are required. Tagged Debian jobs build in a Debian 13 container:
+# debian-source, debian-binary (two clean builds + hash gate), lintian, and the unsigned
+# static apt staging tree. If the owner later configures GORCA_APT_GPG_KEY (and optional
+# GORCA_APT_GPG_PASSPHRASE / GORCA_APT_SIGNING_KEY) repository secrets, the apt-repo job signs
+# staging; by default no key material exists in CI and the owner signs locally. The release
+# job uses the automatic GITHUB_TOKEN with `contents: write` only on `v*` tag pushes to attach
+# the portable tarball, .debs, source package, buildinfo, notices and apt staging to a GitHub
+# Release. Nothing is pushed to any branch or tag by this workflow.
 #
 # Runner requirements (ubuntu-latest, x86_64 Linux, no desktop session):
 #   - Rust 1.99.1 (pinned here to the MSRV toolchain used for the accepted gates; a moving
@@ -328,10 +333,230 @@ jobs:
           . tools/release/ci-env.sh
           cargo test -p gorca-cpu --target aarch64-unknown-linux-gnu --locked
 
+  debian-source:
+    name: Debian source package
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    timeout-minutes: 60
+    steps:
+      - name: Install git and source packaging prerequisites
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl git dpkg-dev tar gzip xz-utils coreutils python3
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install Rust toolchain (vendoring only)
+        run: |
+          set -euo pipefail
+          export CARGO_HOME=/root/.cargo
+          curl -fsSL https://sh.rustup.rs -o /tmp/rustup-init.sh
+          sh /tmp/rustup-init.sh -y --profile minimal --default-toolchain 1.99.1 --no-modify-path
+      - name: Build self-contained Debian source package
+        run: |
+          set -euo pipefail
+          export PATH="/root/.cargo/bin:$PATH"
+          rm -rf dist/source
+          tools/release/build-source-package.sh --out dist/source \
+            --version "${GITHUB_REF_NAME#v}"
+      - name: Upload source package artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: gorca-debian-source-${{ github.ref_name }}
+          path: |
+            dist/source/*.dsc
+            dist/source/*.orig.tar.xz
+            dist/source/*.debian.tar.xz
+            dist/source/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 90
+
+  debian-binary:
+    name: Debian binary packages (two clean builds)
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: debian-source
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    timeout-minutes: 180
+    steps:
+      - name: Install Debian 13 build prerequisites
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            build-essential binutils clang lld musl-tools upx-ucl \
+            meson ninja-build bison curl git dbus tar gzip xz-utils coreutils \
+            ca-certificates dpkg-dev debhelper fakeroot python3
+      - name: Install Rust 1.99.1 toolchain and targets
+        run: |
+          set -euo pipefail
+          export CARGO_HOME=/root/.cargo
+          curl -fsSL https://sh.rustup.rs -o /tmp/rustup-init.sh
+          sh /tmp/rustup-init.sh -y --profile minimal --default-toolchain 1.99.1 --no-modify-path
+          . /root/.cargo/env
+          rustup component add rustfmt clippy rust-src
+          rustup target add wasm32-wasip2 x86_64-unknown-linux-musl
+      - name: Download source package artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: gorca-debian-source-${{ github.ref_name }}
+          path: artifacts/source
+      - name: Build .deb packages twice and verify
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          export PATH="/root/.cargo/bin:$PATH"
+          rm -rf unpacked dist/debian
+          mkdir -p unpacked
+          dpkg-source -x artifacts/source/gorca_*.dsc unpacked/gorca
+          cd unpacked/gorca
+          . tools/release/ci-env.sh
+          tools/release/build-debs.sh \
+            --out "$GITHUB_WORKSPACE/dist/debian" \
+            --version "${GITHUB_REF_NAME#v}" \
+            --twice --without-keyring --jobs "${CARGO_BUILD_JOBS:-4}"
+          tools/release/verify-debs.sh --debs "$GITHUB_WORKSPACE/dist/debian" --allow-missing-keyring
+      - name: Upload .deb packages, buildinfo and verification logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gorca-debian-binary-${{ github.ref_name }}
+          path: |
+            dist/debian/*.deb
+            dist/debian/*.buildinfo
+            dist/debian/*.changes
+            dist/debian/SHA256SUMS
+            dist/debian/reproducibility.txt
+            dist/debian/THIRD-PARTY-LICENSES.html
+            dist/debian/build*.log
+          if-no-files-found: warn
+          retention-days: 90
+
+  lint:
+    name: Lintian
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: debian-binary
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install lintian
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates lintian
+      - name: Download .deb packages
+        uses: actions/download-artifact@v4
+        with:
+          name: gorca-debian-binary-${{ github.ref_name }}
+          path: debs
+      - name: Run lintian
+        run: |
+          set -o pipefail
+          lintian --fail-on error --show-overrides debs/*.deb 2>&1 | tee lintian.txt
+      - name: Upload lintian log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gorca-lintian-${{ github.ref_name }}
+          path: lintian.txt
+          if-no-files-found: warn
+          retention-days: 90
+
+  apt-repo:
+    name: Static apt repository staging
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [debian-source, debian-binary]
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    timeout-minutes: 30
+    steps:
+      - name: Install apt repository prerequisites
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates git dpkg-dev python3 tar gzip xz-utils coreutils gnupg
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download source package artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: gorca-debian-source-${{ github.ref_name }}
+          path: artifacts/source
+      - name: Download .deb packages and buildinfo
+        uses: actions/download-artifact@v4
+        with:
+          name: gorca-debian-binary-${{ github.ref_name }}
+          path: artifacts/binary
+      - name: Build unsigned apt staging tree (sign only if owner secrets exist)
+        env:
+          APT_KEY: ${{ secrets.GORCA_APT_GPG_KEY }}
+          APT_PASS: ${{ secrets.GORCA_APT_GPG_PASSPHRASE }}
+          APT_KEY_ID: ${{ secrets.GORCA_APT_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/all dist
+          cp -f artifacts/source/* artifacts/binary/*.deb artifacts/binary/*.buildinfo artifacts/all/
+          debver=$(sed -n 's/^Version: //p' artifacts/source/gorca_*.dsc | head -n1)
+          [ -n "$debver" ] || { echo "cannot read Version from dsc" >&2; exit 1; }
+          epoch=$(git for-each-ref --format='%(creatordate:unix)' "refs/tags/${GITHUB_REF_NAME}" | head -n1)
+          [ -n "$epoch" ] || epoch=$(git log -1 --format=%ct)
+          keydir=""
+          cleanup() { if [ -n "$keydir" ]; then rm -rf -- "$keydir"; fi; }
+          trap cleanup EXIT
+          verify_keyring=""
+          keyring_args=()
+          if [ -n "${APT_KEY:-}" ]; then
+            umask 077
+            keydir=$(mktemp -d "${RUNNER_TEMP:-/tmp}/gorca-apt-key.XXXXXX")
+            printf '%s\n' "$APT_KEY" > "$keydir/private.asc"
+            export GORCA_APT_GPG_KEY_FILE="$keydir/private.asc"
+            if [ -n "${APT_PASS:-}" ]; then
+              printf '%s' "$APT_PASS" > "$keydir/passphrase"
+              export GORCA_APT_GPG_PASSPHRASE_FILE="$keydir/passphrase"
+            fi
+            if [ -n "${APT_KEY_ID:-}" ]; then export GORCA_APT_SIGNING_KEY="$APT_KEY_ID"; fi
+            mkdir -p "$keydir/gnupg"
+            chmod 700 "$keydir/gnupg"
+            GNUPGHOME="$keydir/gnupg" gpg --batch --import "$keydir/private.asc" >/dev/null 2>&1
+            GNUPGHOME="$keydir/gnupg" gpg --batch --export > "$keydir/public.gpg"
+            GNUPGHOME="$keydir/gnupg" gpg --batch --armor --export > "$keydir/public.asc"
+            [ -s "$keydir/public.gpg" ] || { echo "cannot export public key for verification" >&2; exit 1; }
+            verify_keyring="$keydir/public.gpg"
+            keyring_args=(--keyring-gpg "$keydir/public.gpg" --keyring-asc "$keydir/public.asc")
+            echo "Owner signing secret is configured; signing the staging tree in CI."
+          else
+            echo "::notice::No GORCA_APT_GPG_KEY secret configured; apt staging remains unsigned and must be signed by the owner locally."
+          fi
+          rm -rf dist/apt
+          tools/release/build-apt-repo.sh \
+            --out dist/apt \
+            --artifacts artifacts/all \
+            --epoch "$epoch" \
+            "${keyring_args[@]}" \
+            --tar "dist/gorca-apt-${debver}.tar.gz"
+          if [ -n "$verify_keyring" ]; then
+            tools/release/verify-apt-repo.sh --repo dist/apt --suite trixie \
+              --keyring "$verify_keyring" --require-signed
+          else
+            tools/release/verify-apt-repo.sh --repo dist/apt --suite trixie
+          fi
+      - name: Upload apt staging tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: gorca-apt-staging-${{ github.ref_name }}
+          path: dist/gorca-apt-*.tar.gz
+          if-no-files-found: error
+          retention-days: 90
+
   release:
     name: Tagged release bundle
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: check
+    needs: [check, debian-source, debian-binary, lint, apt-repo]
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
@@ -398,6 +623,21 @@ jobs:
             --out dist \
             --version "${GITHUB_REF_NAME#v}"
 
+      - name: Download Debian source artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: gorca-debian-source-${{ github.ref_name }}
+          path: dist/debian-source
+      - name: Download Debian binary artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: gorca-debian-binary-${{ github.ref_name }}
+          path: dist/debian-binary
+      - name: Download apt staging tarball
+        uses: actions/download-artifact@v4
+        with:
+          name: gorca-apt-staging-${{ github.ref_name }}
+          path: dist/apt-staging
       - name: Upload bundle artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -406,6 +646,9 @@ jobs:
             dist/*.tar.gz
             dist/*.tar.gz.sha256
             dist/bundle.env
+            dist/debian-source/*
+            dist/debian-binary/*
+            dist/apt-staging/*
           if-no-files-found: error
           retention-days: 90
 
@@ -422,8 +665,12 @@ jobs:
             # and SHA256SUMS; never replace those assets with a fresh CI build.
             echo "Release ${GITHUB_REF_NAME} already exists; keeping published assets."
           else
+            assets=(dist/*.tar.gz dist/*.tar.gz.sha256)
+            for f in dist/debian-source/* dist/debian-binary/* dist/apt-staging/*; do
+              [ -f "$f" ] && assets+=("$f")
+            done
             gh release create "${GITHUB_REF_NAME}" \
-              dist/*.tar.gz dist/*.tar.gz.sha256 \
+              "${assets[@]}" \
               --title "gorca ${GITHUB_REF_NAME}" \
               --generate-notes \
               --verify-tag \

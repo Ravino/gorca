@@ -26,7 +26,8 @@
 #     static-musl daemon cannot dlopen glibc libbrlapi/liblouis, so the helper sidecar is the
 #     host-glibc build.
 #   - Debian packages: build-essential binutils clang lld musl-tools upx-ucl meson
-#     ninja-build bison curl git dbus tar gzip coreutils ca-certificates, plus
+#     ninja-build bison curl git dbus tar gzip xz-utils coreutils ca-certificates dpkg-dev
+#     debhelper fakeroot python3 (lintian optional for the manual debian:packages job), plus
 #     libbrlapi0.8 liblouis20 liblouis-data 3.33.0 for the braille tests (brltty is optional;
 #     the protocol tests use a closed local port and the harness skips if brltty is absent).
 #     Python 3 and the
@@ -37,9 +38,11 @@
 #     the runner's cores/RAM (the defaults are conservative for a 4-core, 8 GB runner).
 #
 # No credentials, registry tokens, remotes or secrets are stored in this file. Nothing is
-# pushed or uploaded automatically; the release job is manual and only exists on tag pipelines.
-# The first public push and history cleanup remain manual (docs/release/pre-publish.md and
-# tools/release/public-export.sh).
+# pushed or uploaded automatically; the release and debian:packages jobs are manual and only
+# exist on tag pipelines (the Debian job builds the source package, two clean .deb builds,
+# verifies them and stages an UNSIGNED apt tree; owner signing stays local, see
+# docs/release/debian.md and docs/release/apt-repo.md). The first public push and history
+# cleanup remain manual (docs/release/pre-publish.md and tools/release/public-export.sh).
 stages:
   - check
   - build
@@ -205,6 +208,48 @@ package:
       - dist/
     reports:
       dotenv: dist/release.env
+    expire_in: 30 days
+
+# ---------------------------------------------------------------------------------------------
+# Stage: package (manual; tag pipelines only) — Debian packages and apt staging
+debian:packages:
+  stage: package
+  rules:
+    - if: '$CI_COMMIT_TAG'
+      when: manual
+    - when: never
+  <<: *cargo-cache
+  script:
+    - |
+      set -euo pipefail
+      version="${CI_COMMIT_TAG#v}"
+      rm -rf dist/source dist/debian dist/apt /tmp/gorca-deb-src
+      tools/release/build-source-package.sh --out dist/source --version "$version"
+      mkdir -p /tmp/gorca-deb-src
+      dpkg-source -x dist/source/gorca_*.dsc /tmp/gorca-deb-src/gorca
+      (cd /tmp/gorca-deb-src/gorca && \
+        GORCA_DEB_COMMIT="${CI_COMMIT_SHORT_SHA:0:7}" \
+        tools/release/build-debs.sh --out "$CI_PROJECT_DIR/dist/debian" \
+          --version "$version" --twice --without-keyring)
+      tools/release/verify-debs.sh --debs dist/debian --allow-missing-keyring
+      debver=$(sed -n 's/^Version: //p' dist/source/gorca_*.dsc | head -n1)
+      epoch=$(git for-each-ref --format='%(creatordate:unix)' "refs/tags/${CI_COMMIT_TAG}" | head -n1)
+      [ -n "$epoch" ] || epoch=$(git log -1 --format=%ct)
+      rm -rf dist/apt-artifacts dist/apt
+      mkdir -p dist/apt-artifacts
+      cp -f dist/source/gorca_*.dsc dist/source/gorca_*.orig.tar.xz \
+        dist/source/gorca_*.debian.tar.xz dist/debian/gorca*.deb \
+        dist/debian/gorca*.buildinfo dist/apt-artifacts/
+      tools/release/build-apt-repo.sh --out dist/apt --artifacts dist/apt-artifacts \
+        --epoch "$epoch" --tar "dist/gorca-apt-${debver}.tar.gz"
+      tools/release/verify-apt-repo.sh --repo dist/apt --suite trixie
+  artifacts:
+    when: always
+    paths:
+      - dist/source/
+      - dist/debian/
+      - dist/apt/
+      - dist/gorca-apt-*.tar.gz
     expire_in: 30 days
 
 # ---------------------------------------------------------------------------------------------
