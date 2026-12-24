@@ -1021,6 +1021,13 @@ mod tests {
         ))
         .unwrap();
         assert!(wait(&rx, 2), "the two honest signals reach the ingress");
+        // The malformed cache signals follow the honest ones on the same connection; stop only
+        // after the drain has parsed them, or stop() may cut the worker before they are counted.
+        let end = Instant::now() + Duration::from_secs(5);
+        while drain.stats().malformed < 2 && Instant::now() < end {
+            #[allow(clippy::disallowed_methods)]
+            std::thread::sleep(Duration::from_millis(2));
+        }
         let stats = drain.stop();
         assert_eq!(stats.malformed, 2, "{stats:?}");
         assert_eq!(stats.pushed, 2);

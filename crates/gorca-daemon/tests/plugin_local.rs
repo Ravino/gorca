@@ -1073,8 +1073,10 @@ fn g22_each_application_peer_gets_its_own_scope() {
 }
 
 /// G-28 / AP-3 / M1 in the real runtime: a terminal scope never opens a third-party app
-/// plugin, and an in-flight job is dropped when the terminal row arrives; a later change
-/// schedules no third-party work.
+/// plugin, and once the terminal row arrives no third-party fact survives (a fact produced
+/// before it is retracted, an in-flight reply is dropped); a later change schedules no
+/// third-party work. The deterministic in-flight ordering is covered by the core bridge test
+/// `ap3_an_in_flight_third_party_reply_is_dropped_after_a_terminal`.
 #[test]
 fn g28_a_terminal_application_scope_keeps_third_party_plugins_off() {
     let x = xdg();
@@ -1113,6 +1115,9 @@ fn g28_a_terminal_application_scope_keeps_third_party_plugins_off() {
     feed(&mut b, vec![(0, root), (1, watched.clone())]);
     b.begin_turn();
     b.background(&tree);
+    // A fast worker may already have replied before the terminal row arrives; take those
+    // pre-terminal operations so the assertions below cover only the post-terminal latch.
+    let _pre_terminal = b.take_ops();
     let terminal = Row {
         role: SemRole::Terminal.code(),
         name: Some(Arc::from("Terminal")),
