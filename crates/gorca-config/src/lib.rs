@@ -46,6 +46,6 @@ pub use settings::{
     ProgressReport, Punct, ReportSettings, RestartReport, ReviewSettings, SCHEMA, SETTINGS,
     SecuritySettings, SelectionModel, SettingDef, SettingType, Settings, SoundMode, SoundSettings,
     SourcePreference, SourcesSettings, SpeechSettings, TextSettings, Verbosity, VerbositySettings,
-    WordLevel, defaults_toml, defaults_toml_commented, resolve_language, sections,
-    socket_path_problem,
+    WebBridgeSettings, WordLevel, defaults_toml, defaults_toml_commented, resolve_language,
+    sections, socket_path_problem,
 };

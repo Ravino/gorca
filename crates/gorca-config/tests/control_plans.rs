@@ -1068,7 +1068,7 @@ fn set_reset_save_removals_and_revert_algebra() {
 
 #[test]
 fn keymap_plans_bind_unbind_validate_and_report_user_commands() {
-    let base = "# user settings\nschema = 13\n[speech]\nrate = 55\n";
+    let base = "# user settings\nschema = 14\n[speech]\nrate = 55\n";
     let p = ctl::plan_keymap_bind(base, "global", "gorca+ctrl+s", "settings.save").unwrap();
     assert_eq!(p.upgraded_from, None);
     assert!(p.text.contains("[keymap.global]"));
@@ -1159,7 +1159,7 @@ fn keymap_plans_bind_unbind_validate_and_report_user_commands() {
     )
     .unwrap();
     assert_eq!(old.upgraded_from, Some(3));
-    assert!(old.text.contains("schema = 13"));
+    assert!(old.text.contains("schema = 14"));
 
     // Commands.List overridden: user [keymap.<ctx>] commands except none, unknown contexts skipped.
     let text = "schema = 5\n[keymap.global]\n\"gorca+ctrl+s\" = \"settings.save\"\n\"gorca+ctrl+x\" = \"none\"\n[keymap.browse]\nt = \"mode.focus\"\n[keymap.\"app:firefox\".global]\n\"gorca+q\" = \"ignored\"\n";

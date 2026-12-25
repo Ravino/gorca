@@ -7,7 +7,7 @@
 use std::fmt::Write as _;
 
 /// Current schema version (ADR-0005 7.3, ADR-0009 section 9).
-pub const SCHEMA: u32 = 13;
+pub const SCHEMA: u32 = 14;
 
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
 pub enum Preset {
@@ -1392,6 +1392,7 @@ pub struct Settings {
     pub security: SecuritySettings,
     pub braille: BrailleSettings,
     pub sources: SourcesSettings,
+    pub webbridge: WebBridgeSettings,
     pub experimental: ExperimentalSettings,
 }
 
@@ -1498,6 +1499,15 @@ impl Default for SourcesSettings {
             prefer: SourcePreference::Atspi,
         }
     }
+}
+
+/// `[webbridge]` (ADR-0040 §2.9, W-2, schema 14): the first-party Web Bridge dispatch switch.
+/// Off by default; the second key of the two-key consent (the browser's optional per-origin
+/// permission is the first). A Base privacy restart key; safe mode forces it off.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct WebBridgeSettings {
+    /// Allow the Web Bridge actor to dispatch fixed in-page recipes.
+    pub enabled: bool,
 }
 
 /// `[experimental]` (ADR-0036 §4.3, ADR-0037 §4.3, ADR-0039 §7, schema 13): preview features,
@@ -2288,6 +2298,10 @@ const fn classify(section: &str, key: &str) -> (KeyScope, bool, bool) {
     } else if same(section, "sources") {
         // ADR-0014 section 10: process-wide connector lifecycle and ownership preference.
         (KeyScope::Base, false, true)
+    } else if same(section, "webbridge") {
+        // ADR-0040 §2.5: process-wide dispatch switch (the browser permission is the other key);
+        // no vendor row may enable dispatch on its own.
+        (KeyScope::Base, false, false)
     } else if same(section, "experimental") {
         // ADR-0036 §4.3: process-wide preview switches, user base file only.
         (KeyScope::Base, false, true)
@@ -2776,6 +2790,7 @@ pub static SETTINGS: &[SettingDef] = &[
         "\"atspi\"",
         9,
     ),
+    row_restart("webbridge", "enabled", SettingType::Bool, "false", 14),
     row_restart(
         "experimental",
         "representation",
@@ -3000,6 +3015,7 @@ mod tests {
         assert_eq!(s.sources.accesskit_socket, "");
         assert_eq!(s.sources.prefer, SourcePreference::Atspi);
         assert!(s.report.synthetic_structure);
+        assert!(!s.webbridge.enabled);
         assert!(s.plugins.enabled && s.plugins.synthetic);
         assert_eq!(s.plugins.scheduler, PluginScheduler::Labels);
         assert!(s.vactions.enabled && s.vactions.pointer);
@@ -3099,6 +3115,7 @@ mod tests {
             "security",
             "braille",
             "sources",
+            "webbridge",
             "experimental",
         ];
         assert_eq!(sections().collect::<Vec<_>>(), known);
@@ -3209,11 +3226,12 @@ mod tests {
                 "security",
                 "braille",
                 "sources",
+                "webbridge",
                 "experimental"
             ]
         );
         let text = defaults_toml();
-        assert!(text.starts_with("schema = 13\n"));
+        assert!(text.starts_with("schema = 14\n"));
         assert!(text.contains("[speech]\nrate = 50\n"));
     }
 

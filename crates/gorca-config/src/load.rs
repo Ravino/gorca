@@ -249,6 +249,7 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
     migrate_10_to_11,
     migrate_11_to_12,
     migrate_12_to_13,
+    migrate_13_to_14,
 ];
 
 /// Schema 1 to 2 (ADR-0013 section 2.8): stamps the new schema; no key was renamed. New keys
@@ -329,6 +330,12 @@ fn migrate_11_to_12(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
 /// no qualified pack is bundled.
 fn migrate_12_to_13(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
     doc["schema"] = toml_edit::value(13i64);
+}
+
+/// Schema 13 to 14 (ADR-0040 §2.9, W-2): stamps the new schema; no key was renamed. The new
+/// `[webbridge] enabled` key keeps its false default (two-key consent; preview off).
+fn migrate_13_to_14(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
+    doc["schema"] = toml_edit::value(14i64);
 }
 
 /// Run the chain on a saved document: returns the schema it was upgraded from, if it declared
@@ -1295,13 +1302,13 @@ mod tests {
         // SV-1: absent is current.
         assert_eq!(load_text("").schema, SCHEMA);
         // SV-3: newer: known keys honoured, unknown ignored with one diagnostic.
-        let l = load_text("schema = 14\n[speech]\nrate = 61\nfuture = 1\n[future]\nx = 1\n");
+        let l = load_text("schema = 15\n[speech]\nrate = 61\nfuture = 1\n[future]\nx = 1\n");
         assert!(l.newer_schema);
         assert_eq!(l.settings.speech.rate, 61);
         assert_eq!(l.diags.len(), 1, "{:?}", l.diags);
         assert!(matches!(
             l.diags[0].msg,
-            DiagMsg::NewerSchema { found: 14, .. }
+            DiagMsg::NewerSchema { found: 15, .. }
         ));
         // Nonsense schema values are reported and treated as current.
         let l = load_text("schema = 0\n");
@@ -1583,7 +1590,7 @@ multi_press_ms=300\ndouble_tap_guard_ms=20\ninterrupt=\"never\"\nstop_speech_on_
 [keymap]\nreplace_preset=true\n[speech]\nrate=10\npitch=11\nvolume=12\nrate_step=7\nvoice=\"x\"\nlanguage=\"ru\"\noutput_module=\"rhvoice\"\nbackend=\"ssip\"\npunctuation=\"all\"\ncaps=[\"word\"]\ncaps_pitch_change=10\nauto_switch=false\nvoices=[\"en=en-us\"]\ndictionaries=false\n\
 [echo]\ntyped_characters=false\ntyped_words=true\ncommand_keys=true\ninserted_text=false\n\
 [editing]\nannounce_clipboard=false\nboundary=[\"cue\",\"say\"]\nword=\"coarse\"\n[text]\nsay_all_moves_caret=false\ncaret_edge_ms=50\ncaret_late_ms=300\ntab_width=4\n[browse]\nsay_all_on_load=false\ndescription_pause=false\nhedge_inferred=true\naddon_input=false\nselection_model=\"native\"\n[report]\nclickable=false\naddon_keys=\"word\"\nposition=\"always\"\nlist_item_count=false\nindentation=\"both\"\nprogress=\"tone\"\nactions_hint=\"cue\"\nvirtual_buttons=false\ndestructive_warning=\"brief\"\nsynthetic_structure=false\nchooser_status=false\nchooser_timeout=false\nfind_wrap=false\nfind_count=false\nreview_follows=false\nreview_marks=false\naddon_found=false\naddon_changed=false\naddon_incompatible=false\nbraille=false\n[review]\nfocus_follows=false\ncaret_follows=false\nsimple=false\nmouse_follows=true\n\
-[terminal]\nsettle_ms=40\nburst_lines=20\nprompt_markers=[\"> \"]\nprompt_regex=\"^x\"\nsecret_regex=\"y$\"\n[mouse]\nenabled=false\nitem_click=\"pointer\"\nif_covered=\"click\"\nannounce_move=false\n[plugins]\nenabled=false\nscheduler=\"sps\"\nplacement=\"off\"\nidle_lease=\"off\"\nsynthetic=false\n[vactions]\nenabled=false\npointer=false\n[sounds]\nenabled=false\nmode=\"cue\"\nerror=\"both\"\nlock_keys=\"off\"\n[verbosity]\nlevel=\"brief\"\nconfirmations=\"brief\"\n[security]\nsensitive_apps=[\"custom*\"]\n[braille]\nenabled=false\ndisplay_size=40\ntable=\"en=en-us-g2.ctb\"\ncomputer_braille=\"always\"\ndots=\"6\"\ncursor=\"blink\"\nstatus_cells=\"both\"\nrouting_keys=false\nfocus=false\nchange=false\nextended_keys=true\nverbosity=\"full\"\nflash=false\n[experimental]\nrepresentation=false\nrelated=false\nsummaries=false\nmap_surface=false\nsemantic_graph=false\nsemantic_alternative=false\nexperience=false\nexperience_heuristics=false\nexperience_model=false\nexperience_map=false\nlearned_weights=true\n";
+[terminal]\nsettle_ms=40\nburst_lines=20\nprompt_markers=[\"> \"]\nprompt_regex=\"^x\"\nsecret_regex=\"y$\"\n[mouse]\nenabled=false\nitem_click=\"pointer\"\nif_covered=\"click\"\nannounce_move=false\n[plugins]\nenabled=false\nscheduler=\"sps\"\nplacement=\"off\"\nidle_lease=\"off\"\nsynthetic=false\n[vactions]\nenabled=false\npointer=false\n[sounds]\nenabled=false\nmode=\"cue\"\nerror=\"both\"\nlock_keys=\"off\"\n[verbosity]\nlevel=\"brief\"\nconfirmations=\"brief\"\n[security]\nsensitive_apps=[\"custom*\"]\n[braille]\nenabled=false\ndisplay_size=40\ntable=\"en=en-us-g2.ctb\"\ncomputer_braille=\"always\"\ndots=\"6\"\ncursor=\"blink\"\nstatus_cells=\"both\"\nrouting_keys=false\nfocus=false\nchange=false\nextended_keys=true\nverbosity=\"full\"\nflash=false\n[webbridge]\nenabled=true\n[experimental]\nrepresentation=false\nrelated=false\nsummaries=false\nmap_surface=false\nsemantic_graph=false\nsemantic_alternative=false\nexperience=false\nexperience_heuristics=false\nexperience_model=false\nexperience_map=false\nlearned_weights=true\n";
         let l = load_text(text);
         assert!(
             !l.diags.is_empty()
@@ -1633,6 +1640,7 @@ multi_press_ms=300\ndouble_tap_guard_ms=20\ninterrupt=\"never\"\nstop_speech_on_
         assert_eq!(l.settings.editing.word, WordLevel::Coarse);
         assert!(!l.settings.editing.announce_clipboard);
         assert!(!l.settings.mouse.enabled);
+        assert!(l.settings.webbridge.enabled);
         assert_eq!(l.settings.mouse.item_click, crate::ItemClick::Pointer);
         assert_eq!(l.settings.mouse.if_covered, crate::IfCoveredPolicy::Click);
         assert!(!l.settings.mouse.announce_move);
@@ -1732,7 +1740,7 @@ multi_press_ms=300\ndouble_tap_guard_ms=20\ninterrupt=\"never\"\nstop_speech_on_
                 && de.experience_map
                 && !de.learned_weights
         );
-        assert_eq!(SETTINGS.len(), 128);
+        assert_eq!(SETTINGS.len(), 129);
         let l = load_text("[extensions]\ndisabled = [\"demo\"]\n");
         assert_eq!(l.settings.extensions.disabled, ["demo"]);
     }

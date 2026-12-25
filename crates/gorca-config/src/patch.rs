@@ -313,6 +313,7 @@ pub fn get_value(s: &Settings, key: KeyId) -> Value {
         ("sources", "accesskit") => Value::Bool(s.sources.accesskit),
         ("sources", "accesskit_socket") => Value::Str(s.sources.accesskit_socket.clone()),
         ("sources", "prefer") => Value::Str(s.sources.prefer.name().to_owned()),
+        ("webbridge", "enabled") => Value::Bool(s.webbridge.enabled),
         ("experimental", "representation") => Value::Bool(s.experimental.representation),
         ("experimental", "related") => Value::Bool(s.experimental.related),
         ("experimental", "summaries") => Value::Bool(s.experimental.summaries),
@@ -567,6 +568,7 @@ pub fn set_value(s: &mut Settings, key: KeyId, v: &Value) -> bool {
                 .map(str::to_owned)
         ),
         ("sources", "prefer") => put!(s.sources.prefer, text(v).and_then(SourcePreference::parse)),
+        ("webbridge", "enabled") => put!(s.webbridge.enabled, boolean(v)),
         ("experimental", "representation") => put!(s.experimental.representation, boolean(v)),
         ("experimental", "related") => put!(s.experimental.related, boolean(v)),
         ("experimental", "summaries") => put!(s.experimental.summaries, boolean(v)),

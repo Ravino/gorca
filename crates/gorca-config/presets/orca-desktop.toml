@@ -93,6 +93,7 @@
 "gorca+alt+l" = "browse.coverage_list"
 "gorca+alt+a" = "browse.coverage_alternative"
 "gorca+alt+r" = "browse.related"
+"gorca+alt+m" = "browse.map"
 "gorca+alt+s" = "info.suggestions"
 "gorca+alt+e" = "browse.experience_map"
 "gorca+alt+g" = "browse.gist"
