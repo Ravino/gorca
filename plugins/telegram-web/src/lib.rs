@@ -28,7 +28,7 @@ mod guest {
     /// Registry codes (`gorca-model`): groups `role` 0, `name` 1, `description` 2, `select` 6,
     /// `level` 12; roles `blockquote` 7, `button` 8, `complementary` 15, `heading` 28,
     /// `link` 31, `list` 32, `listitem` 34, `menu` 40, `region` 53, `toolbar` 73,
-    /// `presentation` 93, `status` 63.
+    /// `status` 63.
     const GROUP_ROLE: u16 = 0;
     const GROUP_NAME: u16 = 1;
     const GROUP_DESCRIPTION: u16 = 2;
@@ -45,7 +45,6 @@ mod guest {
     const ROLE_REGION: u16 = 53;
     const ROLE_STATUS: u16 = 63;
     const ROLE_TOOLBAR: u16 = 73;
-    const ROLE_PRESENTATION: u16 = 93;
 
     /// `ActionClass::Click` (registry code 0) of a connector `invoke` step.
     const ACTION_CLICK: u16 = 0;
@@ -53,8 +52,6 @@ mod guest {
     const VACT_ACTIVATE: u8 = 1;
     /// `VActKind::Select` (registry code 11).
     const VACT_SELECT: u8 = 11;
-    /// Manifest selector 10: the message content wrapper inside `div.Message`.
-    const SELECTOR_MESSAGE_WRAPPER: u16 = 10;
 
     const WATCH_CHAT_A: u16 = 1;
     const WATCH_CHAT_K: u16 = 2;
@@ -79,6 +76,7 @@ mod guest {
     const WATCH_RIGHT_COLUMN_A: u16 = 23;
     const WATCH_BUTTON_A: u16 = 24;
     const WATCH_SELECT_COUNT_A: u16 = 25;
+    const WATCH_SELECT_CONTROL_A: u16 = 26;
 
     struct Plugin;
 
@@ -109,12 +107,29 @@ mod guest {
         assert_node(n, group, types::PropValue::Message(msg_ref(key)));
     }
 
+    /// Give a link an accessible name when the engine left it empty (Gecko's `a` without a
+    /// href often has no name, only a text run): the text of its subtree. A link that already
+    /// has a name is left alone, and the name never replaces visible text into a duplicate.
+    fn link_name(n: u64) {
+        let own = model::name(n);
+        let nodes = model::subtree(n, 3, 16);
+        let texts: Vec<String> = nodes
+            .iter()
+            .filter_map(|vn| vn.name.clone().or_else(|| vn.text.clone()))
+            .collect();
+        let parts: Vec<&str> = texts.iter().map(String::as_str).collect();
+        if let Some(name) = tg_rules::link_text(own.as_deref(), &parts, 160) {
+            assert_node(n, GROUP_NAME, types::PropValue::Text(name));
+        }
+    }
+
     /// An entity link of a message: a URL is a link by its href; an @mention (an anchor without
     /// one, static text for Gecko) becomes one.
     fn entity_link(n: u64) {
         if model::role(n) != Some(ROLE_LINK) {
             assert_node(n, GROUP_ROLE, types::PropValue::Code(ROLE_LINK));
         }
+        link_name(n);
     }
 
     /// True when `n` sits inside a reply/quote block (`EmbeddedMessage`): the quote's title and
@@ -147,14 +162,18 @@ mod guest {
                     "sender-title",
                 )
         });
-        if !kept && model::role(n) != Some(ROLE_LINK) {
-            assert_node(n, GROUP_ROLE, types::PropValue::Code(ROLE_LINK));
+        if !kept {
+            if model::role(n) != Some(ROLE_LINK) {
+                assert_node(n, GROUP_ROLE, types::PropValue::Code(ROLE_LINK));
+            }
+            link_name(n);
         }
     }
 
     fn sender_link(n: u64) {
         if !in_embedded(n) {
             assert_node(n, GROUP_ROLE, types::PropValue::Code(ROLE_LINK));
+            link_name(n);
         }
     }
 
@@ -254,11 +273,14 @@ mod guest {
         );
     }
 
-    /// In selection mode a click on the message bubble toggles the row's real selected state
+    /// In selection mode a click on the message toggles the row's real selected state
     /// (`is-selected`); Telegram Web A has no per-message checkbox/radio object (the
-    /// `message-select-control` div is decorative, pointer-events: none and pruned by Gecko).
-    /// Offer that real click as a select action so Enter/Space and the actions menu can toggle the
-    /// row; the label follows the real state. Outside selection mode no action is offered.
+    /// `message-select-control` div is decorative, pointer-events: none and has no check state).
+    /// Offer that real click both as the row's Enter primary and as an explicit virtual button
+    /// ("Выбрать сообщение"/"Снять выделение") so selection is a reachable control in browse and
+    /// the elements list; the button targets the host row (the element whose click handler toggles
+    /// selection), never a missing/oversized content wrapper. Outside selection mode no action is
+    /// offered.
     fn offer_selection_action(n: u64, selected: bool) {
         let label = if selected {
             "vact-unselect"
@@ -272,15 +294,32 @@ mod guest {
                 label: msg_ref(label),
                 kind: VACT_SELECT,
                 primary: true,
-                show: vtypes::ShowAs::Attached,
+                show: vtypes::ShowAs::Button,
                 steps: vec![vtypes::Step::Pointer(vtypes::PointerStep {
-                    target: vtypes::StepTarget::SubMatch(SELECTOR_MESSAGE_WRAPPER),
+                    target: vtypes::StepTarget::Host,
                     button: vtypes::Button::Left,
                     clicks: 1,
                     aim: vtypes::Aim::Centre,
                 })],
             },
         );
+    }
+
+    /// The selection state of one message row: `Select` On/Off in selection mode and a select
+    /// action backed by the row's real click; outside selection mode the plugin retracts `Select`.
+    fn selection_state(n: u64) {
+        let class = class_of(n);
+        match tg_rules::selection_code(&class, ancestor_in_selection_mode(n)) {
+            Some(code) => {
+                assert_node(n, GROUP_SELECT, types::PropValue::Code(code));
+                offer_selection_action(n, code == tg_rules::SELECT_ON);
+            }
+            None => facts::retract(
+                facts::FactTarget::Node(n),
+                GROUP_SELECT,
+                facts::Layer::Patch,
+            ),
+        }
     }
 
     /// A message of the open chat is an item of the message list; an outgoing one (`own`) says so
@@ -293,18 +332,28 @@ mod guest {
         if has_class(&class, "own") {
             assert_message(n, GROUP_DESCRIPTION, "own-message");
         }
-        match tg_rules::selection_code(&class, ancestor_in_selection_mode(n)) {
-            Some(code) => {
-                assert_node(n, GROUP_SELECT, types::PropValue::Code(code));
-                offer_selection_action(n, code == tg_rules::SELECT_ON);
-            }
-            None => facts::retract(
-                facts::FactTarget::Node(n),
-                GROUP_SELECT,
-                facts::Layer::Patch,
-            ),
-        }
+        selection_state(n);
         offer_audio_action(n);
+    }
+
+    /// A `.message-select-control` node: Web A's decorative div with an icon has no role, no
+    /// check state and no action of its own, so hide it from browse/quick nav/review (the row
+    /// carries `Select` and the select action). A real interactive control (button, link,
+    /// checkbox/radio/switch, menu item, text box) or any node with a click action or focus is
+    /// kept; an empty-named check control or button is named with the selection label.
+    fn selection_control(n: u64) {
+        let role = model::role(n);
+        let states = model::states(n);
+        if tg_rules::decorative_select_control(role, states) {
+            facts::hide(facts::FactTarget::Node(n));
+        } else {
+            facts::unhide(facts::FactTarget::Node(n));
+            let selection_role =
+                role.is_some_and(|r| tg_rules::is_native_check_role(r) || r == ROLE_BUTTON);
+            if selection_role && model::name(n).unwrap_or_default().trim().is_empty() {
+                assert_message(n, GROUP_NAME, "vact-select");
+            }
+        }
     }
 
     /// A landmark: `role` with a name from the catalog.
@@ -357,15 +406,17 @@ mod guest {
         assert_message(n, GROUP_NAME, "reply-quote");
     }
 
-    /// The selection toolbar: a named toolbar while `shown`; a presentation node otherwise so a
-    /// hidden toolbar is not announced as a toolbar.
+    /// The selection toolbar: a named toolbar while `shown`; otherwise hidden through the
+    /// existence patch (its subtree and buttons leave browse, quick nav and review) instead of a
+    /// presentation role that leaves the real controls reachable.
     fn selection_toolbar(n: u64) {
         let class = class_of(n);
         if tg_rules::toolbar_shown(&class) {
+            facts::unhide(facts::FactTarget::Node(n));
             assert_node(n, GROUP_ROLE, types::PropValue::Code(ROLE_TOOLBAR));
             assert_message(n, GROUP_NAME, "selection-toolbar");
         } else {
-            assert_node(n, GROUP_ROLE, types::PropValue::Code(ROLE_PRESENTATION));
+            facts::hide(facts::FactTarget::Node(n));
         }
     }
 
@@ -430,6 +481,7 @@ mod guest {
                     WATCH_RIGHT_COLUMN_A => landmark(d.node, ROLE_COMPLEMENTARY, "chat-profile"),
                     WATCH_BUTTON_A => transcribe_button(d.node),
                     WATCH_SELECT_COUNT_A => selection_count(d.node),
+                    WATCH_SELECT_CONTROL_A => selection_control(d.node),
                     _ => {}
                 }
             }

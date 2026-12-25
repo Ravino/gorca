@@ -151,6 +151,13 @@ class = "MessageSelectToolbar"
 id = 25
 class = "MessageSelectToolbar-count"
 
+# A: the decorative selection control (`div.message-select-control`: an icon, no role, no check
+# state, no pointer events of its own). Hidden when it is not a real check control so it does not
+# leak as an unnamed section or graphic; a real checkbox/radio/switch an engine exposes is kept.
+[[watch]]
+id = 26
+class = "message-select-control"
+
 # A: the chat header "More" menu container (`HeaderMenuContainer`); its `MenuItem` rows are
 # already menuitems.
 [[watch]]
@@ -201,7 +208,9 @@ name = "vgroup.chat_header"
 span = { until = { first = "first-child", stop = 20 } }
 
 # VA-TG1: the message menu is an explicit virtual button after the message (not primary: Enter
-# on non-native message content never starts the menu pointer action).
+# on non-native message content never starts the menu pointer action). The pointer targets the
+# message row itself (`div.Message` owns the contextmenu handler): the row always exists and has
+# extents even when the content wrapper is pruned, unjoined or has no geometry.
 [[vaction]]
 on = { watch = 3 }
 id = 1
@@ -209,7 +218,7 @@ label = "vact-menu"
 kind = "open-menu"
 show = "button"
 steps = [
-  { pointer = { target = { sub-match = 10 }, button = "right", clicks = 1, aim = "centre" } },
+  { pointer = { target = "host", button = "right", clicks = 1, aim = "centre" } },
   { await-node = { selector = 11, within_ms = 800 } },
   { focus = "awaited" },
 ]

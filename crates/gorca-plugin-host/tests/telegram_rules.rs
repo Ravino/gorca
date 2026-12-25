@@ -55,7 +55,8 @@ fn env() -> (wasmtime::Engine, Loaded, tempfile::TempDir) {
 
 #[derive(Clone, Default)]
 struct Node {
-    role: u16,
+    role: Option<u16>,
+    states: u64,
     name: Option<String>,
     tag: Option<String>,
     class: Option<String>,
@@ -101,10 +102,15 @@ impl ModelView for Fixture {
         (usize::try_from(index).ok()? < self.nodes.len()).then_some(1)
     }
     fn role(&self, index: u32) -> Option<u16> {
-        self.nodes.get(usize::try_from(index).ok()?).map(|n| n.role)
+        self.nodes
+            .get(usize::try_from(index).ok()?)
+            .and_then(|n| n.role)
     }
-    fn states(&self, _index: u32) -> u64 {
-        0
+    fn states(&self, index: u32) -> u64 {
+        usize::try_from(index)
+            .ok()
+            .and_then(|i| self.nodes.get(i))
+            .map_or(0, |n| n.states)
     }
     fn name(&self, index: u32) -> Option<String> {
         self.nodes
@@ -141,7 +147,8 @@ impl ModelView for Fixture {
     }
 }
 
-/// The small JSON reader for the fixture's flat `{i,p,role,tag,class,name,text,id}` objects. The
+/// The small JSON reader for the fixture's flat
+/// `{i,p,role,states,tag,class,name,text,id}` objects (a missing `role` is a role-less node). The
 /// host crate has no JSON dependency, and the fixture is a test input: parse only its schema.
 struct Json<'a> {
     bytes: &'a [u8],
@@ -226,7 +233,8 @@ fn nonempty(s: String) -> Option<String> {
 struct RawNode {
     i: u32,
     p: Option<u32>,
-    role: u16,
+    role: Option<u16>,
+    states: u64,
     tag: Option<String>,
     class: Option<String>,
     name: Option<String>,
@@ -261,7 +269,10 @@ fn parse_fixture(text: &str) -> Fixture {
                         }
                         "p" => parent = json.integer(),
                         "role" => {
-                            node.role = u16::try_from(json.integer()).expect("fixture role");
+                            node.role = Some(u16::try_from(json.integer()).expect("fixture role"));
+                        }
+                        "states" => {
+                            node.states = u64::try_from(json.integer()).expect("fixture states");
                         }
                         "tag" => node.tag = nonempty(json.string()),
                         "class" => node.class = nonempty(json.string()),
@@ -305,6 +316,7 @@ fn parse_fixture(text: &str) -> Fixture {
         }
         f.nodes.push(Node {
             role: raw.role,
+            states: raw.states,
             name: raw.name,
             tag: raw.tag,
             class: raw.class,
@@ -337,6 +349,24 @@ fn assert_msg(ops: &[Effect], node: u32, group: u16, key: &str) -> bool {
         assert_on(ops, node, group),
         Some(Value::Msg { id, .. }) if id == key
     )
+}
+
+fn assert_text(ops: &[Effect], node: u32, group: u16, want: &str) -> bool {
+    matches!(
+        assert_on(ops, node, group),
+        Some(Value::Text(t)) if t == want
+    )
+}
+
+/// The last existence effect for `node` (`Some(true)` hidden, `Some(false)` unhidden), if any.
+fn hidden(ops: &[Effect], node: u32) -> Option<bool> {
+    ops.iter().rev().find_map(|e| match e {
+        Effect::Hide {
+            target: gorca_plugin_host::host::Target::Node(n),
+            hide,
+        } if *n == node => Some(*hide),
+        _ => None,
+    })
 }
 
 fn telegram_perms() -> Perms {
@@ -424,6 +454,13 @@ fn the_telegram_guest_derives_the_rnd_rules_from_the_sanitized_tree() {
         (39, 3),  // live voice message row (pruned Audio wrapper)
         (44, 24), // live transcribe button under content-inner
         (45, 25), // selection toolbar count span
+        (46, 26), // Web A's decorative selection control
+        (48, 26), // a real checkbox exposed by an engine instead
+        (49, 13), // href-less mention whose anchor has an empty name and a text child
+        (51, 26), // a real button carrying the selection-control class
+        (52, 26), // a real link carrying the selection-control class
+        (53, 26), // role-less decorative selection-control node
+        (54, 26), // generic node with a click action
     ];
     let effects = derive_effects(&mut x, &f, 1, batches);
 
@@ -454,10 +491,13 @@ fn the_telegram_guest_derives_the_rnd_rules_from_the_sanitized_tree() {
     assert_eq!(assert_on(&effects, 6, 0), None);
     assert_eq!(assert_on(&effects, 13, 0), Some(Value::Code(31)));
 
-    // 4. Toolbar: named toolbar when shown, presentation when hidden.
+    // 4. Toolbar: named toolbar while shown, hidden through the existence patch otherwise.
     assert_eq!(assert_on(&effects, 26, 0), Some(Value::Code(73)));
     assert!(assert_msg(&effects, 26, 1, "selection-toolbar"));
-    assert_eq!(assert_on(&effects, 29, 0), Some(Value::Code(93)));
+    assert_eq!(hidden(&effects, 26), Some(false));
+    assert_eq!(hidden(&effects, 29), Some(true));
+    assert_eq!(assert_on(&effects, 29, 0), None);
+    assert_eq!(assert_on(&effects, 29, 1), None);
 
     // Menus: context, header and portal menus are menus with names.
     for (node, name) in [(30, "menu-header"), (32, "menu-message"), (34, "menu")] {
@@ -481,11 +521,14 @@ fn the_telegram_guest_derives_the_rnd_rules_from_the_sanitized_tree() {
     assert_eq!(selected.kind, 11);
     assert_eq!(selected.label_id, "vact-unselect");
     assert!(selected.primary);
-    assert!(!selected.show_button);
+    assert!(
+        selected.show_button,
+        "selection is an explicit virtual button"
+    );
     assert_eq!(
         selected.steps,
         vec![VStep::Pointer(gorca_plugin_host::host::VPointer {
-            target: VTarget::SubMatch(10),
+            target: VTarget::Host,
             button: gorca_plugin_host::host::VButton::Left,
             clicks: 1,
             aim: gorca_plugin_host::host::VAim::Centre,
@@ -503,9 +546,42 @@ fn the_telegram_guest_derives_the_rnd_rules_from_the_sanitized_tree() {
     assert_eq!(assert_on(&effects, 45, 0), Some(Value::Code(63)));
     assert_eq!(assert_on(&effects, 45, 1), None);
 
-    // 7. Live Gecko shapes: the @mention static anchor becomes a link; the voice message offers
-    // play on content-inner (the pruned Audio wrapper's live host) and names the transcribe button.
+    // 7. Selection controls: Web A's decorative div (and its svg child) as well as a role-less or
+    // click-less generic node are hidden, while real controls (checkbox, button, link, clickable
+    // generic) are kept; an empty engine checkbox is named, a named button/link keeps its name.
+    assert_eq!(hidden(&effects, 46), Some(true));
+    assert_eq!(assert_on(&effects, 46, 0), None);
+    assert_eq!(assert_on(&effects, 46, 1), None);
+    assert!(
+        effects.iter().all(|e| !matches!(
+            e,
+            Effect::Hide {
+                target: gorca_plugin_host::host::Target::Node(47),
+                ..
+            }
+        )),
+        "the svg icon inside the hidden div is never touched on its own"
+    );
+    assert_eq!(hidden(&effects, 48), Some(false));
+    assert_eq!(assert_on(&effects, 48, 0), None);
+    assert!(assert_msg(&effects, 48, 1, "vact-select"));
+    assert_eq!(hidden(&effects, 51), Some(false));
+    assert_eq!(assert_on(&effects, 51, 0), None);
+    assert_eq!(assert_on(&effects, 51, 1), None);
+    assert_eq!(hidden(&effects, 52), Some(false));
+    assert_eq!(assert_on(&effects, 52, 0), None);
+    assert_eq!(assert_on(&effects, 52, 1), None);
+    assert_eq!(hidden(&effects, 53), Some(true));
+    assert_eq!(hidden(&effects, 54), Some(false));
+    assert_eq!(assert_on(&effects, 54, 0), None);
+    assert_eq!(assert_on(&effects, 54, 1), None);
+
+    // 8. Live Gecko shapes: the @mention static anchor becomes a link; an anchor with an empty
+    // observed name gets its text run as the link name; the voice message offers play on
+    // content-inner (the pruned Audio wrapper's live host) and names the transcribe button.
     assert_eq!(assert_on(&effects, 38, 0), Some(Value::Code(31)));
+    assert_eq!(assert_on(&effects, 49, 0), Some(Value::Code(31)));
+    assert!(assert_text(&effects, 49, 1, "@bob"));
     let live_audio = effects
         .iter()
         .find_map(|e| match e {
@@ -526,7 +602,7 @@ fn selection_mode_transitions_toggle_offers_and_retract() {
     let selected = f.by_class_exact("Message message-list-item is-in-selection-mode is-selected");
     let plain = f.by_class_exact("Message message-list-item first-in-group has-reply");
     let click_step = vec![VStep::Pointer(gorca_plugin_host::host::VPointer {
-        target: VTarget::SubMatch(10),
+        target: VTarget::Host,
         button: gorca_plugin_host::host::VButton::Left,
         clicks: 1,
         aim: gorca_plugin_host::host::VAim::Centre,
@@ -539,7 +615,7 @@ fn selection_mode_transitions_toggle_offers_and_retract() {
     assert_eq!(action.kind, 11);
     assert_eq!(action.label_id, "vact-unselect");
     assert!(action.primary);
-    assert!(!action.show_button);
+    assert!(action.show_button);
     assert_eq!(action.steps, click_step);
 
     // Toggle selected -> unselected: the real row class changes and the label follows; the
@@ -603,20 +679,23 @@ fn toolbar_visibility_and_count_transitions_update_derived_state() {
     let mut f = fixture();
     let toolbar = f.by_class_exact("MessageSelectToolbar with-composer shown");
 
-    // Shown: named toolbar.
+    // Shown: named toolbar and not hidden.
     let ops = derive_effects(&mut x, &f, 1, &[(toolbar, 19)]);
     assert_eq!(assert_on(&ops, toolbar, 0), Some(Value::Code(73)));
     assert!(assert_msg(&ops, toolbar, 1, "selection-toolbar"));
+    assert_eq!(hidden(&ops, toolbar), Some(false));
 
-    // Hidden: presentation, no name assertion (the token replacement retracts the old name).
+    // Hidden: the existence patch hides the toolbar and its controls, no role or name is stated.
     f.set_class(toolbar, "MessageSelectToolbar with-composer hidden");
     let ops = derive_effects(&mut x, &f, 2, &[(toolbar, 19)]);
-    assert_eq!(assert_on(&ops, toolbar, 0), Some(Value::Code(93)));
+    assert_eq!(hidden(&ops, toolbar), Some(true));
+    assert_eq!(assert_on(&ops, toolbar, 0), None);
     assert_eq!(assert_on(&ops, toolbar, 1), None);
 
-    // Shown again: the toolbar role and name return.
+    // Shown again: the toolbar is unhidden, its role and name return.
     f.set_class(toolbar, "MessageSelectToolbar with-composer shown");
     let ops = derive_effects(&mut x, &f, 3, &[(toolbar, 19)]);
+    assert_eq!(hidden(&ops, toolbar), Some(false));
     assert_eq!(assert_on(&ops, toolbar, 0), Some(Value::Code(73)));
     assert!(assert_msg(&ops, toolbar, 1, "selection-toolbar"));
 
@@ -658,7 +737,7 @@ fn telegram_manifest_keeps_action_button_quote_jump_and_menu_watches() {
         menu_action.steps,
         vec![
             VStepRow::Pointer(PointerRow {
-                target: VTargetRow::SubMatch(10),
+                target: VTargetRow::Host,
                 button: ButtonRow::Right,
                 clicks: 1,
                 aim: AimRow::Centre,
@@ -732,4 +811,18 @@ fn telegram_manifest_keeps_action_button_quote_jump_and_menu_watches() {
         .find(|w| w.id == 25)
         .expect("count watch");
     assert!(count_watch.matches(Some("span"), Some("MessageSelectToolbar-count"), None));
+    let control_watch = manifest
+        .watches
+        .iter()
+        .find(|w| w.id == 26)
+        .expect("selection control watch");
+    assert!(control_watch.matches(Some("div"), Some("message-select-control"), None));
+    // No fake action/button on a link or on the decorative control: mentions are links named by
+    // the guest, and the select action lives on the real message row with a real host click.
+    assert!(
+        manifest
+            .vaction_rows
+            .iter()
+            .all(|r| r.on != VActionOn::Watch(13) && r.on != VActionOn::Watch(26))
+    );
 }

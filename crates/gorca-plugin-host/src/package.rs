@@ -2744,6 +2744,15 @@ mod tests {
         assert_eq!(menu.kind, 2);
         assert!(!menu.primary, "message menu must not be primary");
         assert_eq!(menu.show, ShowRow::Button);
+        assert!(matches!(
+            menu.steps.first(),
+            Some(VStepRow::Pointer(PointerRow {
+                target: VTargetRow::Host,
+                button: ButtonRow::Right,
+                clicks: 1,
+                aim: AimRow::Centre,
+            }))
+        ));
         // The quoted reply invokes the real wrapper's click action from Enter.
         let quote = m
             .vaction_rows
@@ -2779,6 +2788,8 @@ mod tests {
             (22, Some("chat-info-wrapper"), None),
             (23, None, Some("RightColumn")),
             (24, Some("Button"), None),
+            (25, Some("MessageSelectToolbar-count"), None),
+            (26, Some("message-select-control"), None),
         ] {
             let w = m
                 .watches

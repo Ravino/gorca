@@ -44,5 +44,14 @@
  {"i": 42, "p": 41, "role": 8, "tag": "button", "class": "Button toggle-play smaller primary round has-ripple", "name": "Play", "text": ""},
  {"i": 43, "p": 41, "role": 29, "tag": "canvas", "class": "waveform-canvas", "name": "", "text": ""},
  {"i": 44, "p": 41, "role": 8, "tag": "button", "class": "Button default primary", "name": "", "text": ""},
- {"i": 45, "p": 0, "role": 1, "tag": "span", "class": "MessageSelectToolbar-count", "name": "1 message selected", "text": "1 message selected"}
+ {"i": 45, "p": 0, "role": 1, "tag": "span", "class": "MessageSelectToolbar-count", "name": "1 message selected", "text": "1 message selected"},
+ {"i": 46, "p": 24, "role": 1, "tag": "div", "class": "message-select-control", "name": "", "text": ""},
+ {"i": 47, "p": 46, "role": 29, "tag": "svg", "class": "icon icon-select", "name": "", "text": ""},
+ {"i": 48, "p": 0, "role": 11, "tag": "input", "class": "message-select-control", "name": "", "text": ""},
+ {"i": 49, "p": 11, "role": 81, "tag": "a", "class": "text-entity-link", "name": "", "text": ""},
+ {"i": 50, "p": 49, "role": 81, "tag": "", "class": "", "name": "@bob", "text": "@bob"},
+ {"i": 51, "p": 24, "role": 8, "tag": "button", "class": "message-select-control", "name": "Select message", "text": ""},
+ {"i": 52, "p": 24, "role": 31, "tag": "a", "class": "message-select-control", "name": "Open message", "text": ""},
+ {"i": 53, "p": 24, "tag": "div", "class": "message-select-control", "name": "", "text": ""},
+ {"i": 54, "p": 24, "role": 1, "tag": "div", "class": "message-select-control", "states": 4194304, "name": "", "text": ""}
 ]
