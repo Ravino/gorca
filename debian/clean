@@ -5,6 +5,7 @@ debian/*.debhelper.log
 debian/*.substvars
 debian/gorca/
 debian/gorca-braille-helper/
+debian/gorca-webbridge/
 debian/gorca-settings/
 debian/gorca-doc/
 debian/gorca-archive-keyring/

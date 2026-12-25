@@ -49,9 +49,12 @@ job timeout for the two-build reproducibility gate.
 2. `cargo run --quiet --locked -p xtask -- build-ext --dest debian/build/extensions` builds the
    WASM extensions.
 3. `tools/release/build-portable.sh --no-upx --keep-debug --xkbcommon-tarball ...` builds the
-   static-musl daemon (**unpacked**, no UPX, Cargo release line tables kept, full LTO) and the
-   host-glibc `gorca-braille-helper` sidecar. The binary is checked to be static-pie with no
-   `NEEDED` and no UPX marker; the helper is checked to be a dynamic glibc ELF.
+   static-musl daemon (**unpacked**, no UPX, Cargo release line tables kept, full LTO), the
+   host-glibc `gorca-braille-helper` sidecar and the static-musl `gorca-webbridge` native
+   messaging host. `debian/build-payload.sh` builds the first-party `gorca-web` WebExtension
+   assets (`chromium/` and `firefox/`) with `contrib/webbridge/tools/build_extension.py`. The
+   daemon and Web Bridge host are checked to be static ELF binaries with no `NEEDED` and no
+   UPX marker; the helper is checked to be a dynamic glibc ELF.
    `debian/build-payload.sh` sets `CARGO_PROFILE_RELEASE_LTO=fat` for this step: rustc
    1.99.1's ThinLTO backend can emit nondeterministic `.llvm.<hash>` local-symbol suffixes and
    symbol-table order, which breaks byte-identical `.deb`s; full LTO has no such suffixes.
@@ -61,7 +64,7 @@ job timeout for the two-build reproducibility gate.
 4. Units are rendered from `contrib/systemd/*.service.in` with `@BINDIR@=/usr/bin`; docs and
    the `gorca(1)` man page are generated with the deterministic scripts under `debian/`;
    `THIRD-PARTY-LICENSES.html` is generated (cargo-about at release time, offline fallback here).
-5. `dh_install` places the files into the five binary packages. `override_dh_strip` is empty
+5. `dh_install` places the files into the six binary packages. `override_dh_strip` is empty
    so line tables remain; a lintian override documents the unstripped static binary.
 6. `override_dh_builddeb` normalizes every staged mtime to `SOURCE_DATE_EPOCH` and builds with
    `dpkg-deb -Zxz --root-owner-group --threads-max=1`, so two clean builds must be byte-identical.
@@ -96,6 +99,11 @@ revision/version environment variable is a small follow-up outside this packagin
   extension, `gorca(1)`, docs. No dependency on Orca, no Conflicts/Replaces with Orca.
 - `gorca-braille-helper`: `/usr/libexec/gorca/gorca-braille-helper`; depends on `libc6 (>= 2.39)`
   and `libgcc-s1`; braille runtime libraries are **Recommends/Suggests, never Depends**.
+- `gorca-webbridge`: optional preview Web Bridge native host
+  `/usr/libexec/gorca/gorca-webbridge` (static musl, no libc6 dependency) and first-party
+  `gorca-web` WebExtension assets under `/usr/share/gorca/webbridge/{chromium,firefox}`. No
+  maintainer scripts and no per-user native-messaging manifests: the user loads the extension
+  and runs `gorca webbridge install` explicitly. `gorca` Recommends this package.
 - `gorca-settings`: Python GTK4/libadwaita settings app under `/usr/lib/gorca/settings`.
 - `gorca-doc`: offline accessible HTML under `/usr/share/doc/gorca-doc/html/{en,ru}`.
 - `gorca-archive-keyring`: public OpenPGP archive key under `/usr/share/keyrings`. **No key
@@ -105,7 +113,7 @@ revision/version environment variable is a small follow-up outside this packagin
   the public key and keeps the private key offline (see `docs/release/apt-repo.md`).
   For unsigned staging `tools/release/build-debs.sh` drops the `gorca-archive-keyring` stanza
   from `debian/control` in its temporary build copies so `dpkg-genbuildinfo` does not expect an
-  omitted `.deb`; the source package itself keeps all five binary package definitions.
+  omitted `.deb`; the source package itself keeps all six binary package definitions.
 
 ## Takeover diversion ownership
 

@@ -12,7 +12,7 @@ Rules-Requires-Root: no
 Package: gorca
 Architecture: amd64
 Depends: at-spi2-core, systemd, gnome-shell (>= 48), dbus-daemon | dbus-broker, speech-dispatcher | voicego, xkeyboard-config, ${misc:Depends}
-Recommends: gorca-braille-helper, gorca-settings, gorca-doc, espeak-ng, rtkit
+Recommends: gorca-braille-helper, gorca-webbridge, gorca-settings, gorca-doc, espeak-ng, rtkit
 Suggests: brltty, voicego, libnotify-bin, xdg-utils, gnome-shell-extension-prefs
 Description: async screen reader for Linux GNOME (daemon, extensions and add-ons)
  gorca is a screen reader for Linux built on an async event loop and explicit
@@ -23,8 +23,9 @@ Description: async screen reader for Linux GNOME (daemon, extensions and add-ons
  .
  The static daemon has no glibc or shared-library dependency and talks to
  AT-SPI2 and speech-dispatcher or voicego. The optional host-glibc braille
- sidecar is in gorca-braille-helper; the settings window is in
- gorca-settings and the user guide is in gorca-doc. The package does not
+ sidecar is in gorca-braille-helper; the optional Web Bridge native host and
+ gorca-web WebExtension assets are in gorca-webbridge; the settings window is
+ in gorca-settings and the user guide is in gorca-doc. The package does not
  change GNOME's screen-reader switch by itself.
 
 Package: gorca-braille-helper
@@ -41,6 +42,24 @@ Description: host-glibc braille helper sidecar for the gorca screen reader
  The braille runtime libraries are optional Recommends, never hard
  dependencies: without the helper or those libraries braille reports
  Unavailable and speech and the rest of gorca keep working.
+
+Package: gorca-webbridge
+Architecture: amd64
+Depends: ${misc:Depends}
+Suggests: firefox-esr | firefox, chromium | google-chrome
+Description: optional Web Bridge native host and gorca-web WebExtension for gorca
+ The gorca Web Bridge (ADR-0040, preview) lets gorca dispatch fixed, audited
+ activation event recipes on real DOM nodes in Firefox and Chromium/Chrome for
+ controls that AT-SPI cannot reach. This package provides the static-musl
+ native-messaging host at /usr/libexec/gorca/gorca-webbridge and the
+ first-party gorca-web WebExtension files for Chromium/Chrome and Firefox
+ under /usr/share/gorca/webbridge/.
+ .
+ The bridge is opt-in and disabled by default. Installing this package does
+ not touch browser profiles or install native-messaging manifests; the user
+ loads the extension explicitly in the browser and writes user-level manifests
+ with "gorca webbridge install --browser firefox,chromium" (removed by
+ "gorca webbridge uninstall"). The package has no maintainer scripts.
 
 Package: gorca-settings
 Architecture: all

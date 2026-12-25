@@ -131,8 +131,8 @@ deb_export_tree() { # SRC DST [KEEP_VENDORED]
                         offline-dissertation/*|tests/web/spa/node_modules/*) continue ;;
                         tests/web/b6/virt/node_modules/*|*/node_modules/*|*/__pycache__/*) continue ;;
                         debian/build/*|debian/tmp/*|debian/files|debian/*.debhelper|debian/*.substvars) continue ;;
-                        debian/gorca/*|debian/gorca-braille-helper/*|debian/gorca-settings/*) continue ;;
-                        debian/gorca-doc/*|debian/gorca-archive-keyring/*) continue ;;
+                        debian/gorca/*|debian/gorca-braille-helper/*|debian/gorca-webbridge/*) continue ;;
+                        debian/gorca-settings/*|debian/gorca-doc/*|debian/gorca-archive-keyring/*) continue ;;
                     esac
                     if [ "$keep_vendored" -ne 1 ]; then
                         case "$f" in vendor/*|3rdparty/*) continue ;; esac
@@ -184,6 +184,7 @@ deb_export_tree() { # SRC DST [KEEP_VENDORED]
             --exclude='./debian/files'
             --exclude='./debian/gorca'
             --exclude='./debian/gorca-braille-helper'
+            --exclude='./debian/gorca-webbridge'
             --exclude='./debian/gorca-settings'
             --exclude='./debian/gorca-doc'
             --exclude='./debian/gorca-archive-keyring'

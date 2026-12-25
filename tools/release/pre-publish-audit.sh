@@ -68,7 +68,7 @@ while [ $# -gt 0 ]; do
     shift
 done
 
-for cmd in realpath grep sed sort uniq head wc tr cut find sha256sum; do
+for cmd in realpath grep sed sort uniq head wc tr cut find sha256sum python3; do
     command -v "$cmd" >/dev/null 2>&1 || die "missing required command: $cmd"
 done
 
@@ -195,6 +195,63 @@ audit_bundle() {
         else
             fail "bundle: braille helper is a host-glibc dynamic ELF (not static musl)" 1 "libexec/gorca/gorca-braille-helper"
         fi
+    fi
+
+    # Web Bridge native host and first-party gorca-web WebExtension (ADR-0040 W-2): the static
+    # host and both browser asset trees must ship, with no per-user manifests in the bundle.
+    local wb wb_static=0 wb_upx=0 ext bad_ext="" browser file
+    wb="$dir/libexec/gorca/gorca-webbridge"
+    if [ ! -f "$wb" ] || [ ! -x "$wb" ]; then
+        fail "bundle: Web Bridge native host present and executable" 1 "missing/not executable libexec/gorca/gorca-webbridge"
+    else
+        fail "bundle: Web Bridge native host present and executable" 0
+        if command -v readelf >/dev/null 2>&1; then
+            if ! readelf -l "$wb" 2>/dev/null | grep -q 'INTERP' \
+                && ! readelf -d "$wb" 2>/dev/null | grep -q 'NEEDED'; then
+                wb_static=1
+            fi
+        elif command -v ldd >/dev/null 2>&1; then
+            case "$(ldd "$wb" 2>&1 || true)" in
+                *'not a dynamic executable'*|*'statically linked'*) wb_static=1 ;;
+            esac
+        fi
+        if [ "$wb_static" -eq 1 ]; then
+            fail "bundle: Web Bridge host is a static ELF (no PT_INTERP/NEEDED)" 0
+        else
+            fail "bundle: Web Bridge host is a static ELF (no PT_INTERP/NEEDED)" 1 "libexec/gorca/gorca-webbridge"
+        fi
+        if command -v upx >/dev/null 2>&1 && upx -t "$wb" >/dev/null 2>&1; then wb_upx=1; fi
+        fail "bundle: Web Bridge host is not UPX-packed" "$wb_upx" "libexec/gorca/gorca-webbridge"
+    fi
+    ext="$dir/share/gorca/webbridge"
+    for browser in chromium firefox; do
+        for file in manifest.json background.js content.js; do
+            [ -s "$ext/$browser/$file" ] || bad_ext="${bad_ext}share/gorca/webbridge/$browser/$file"$'\n'
+        done
+    done
+    fail "bundle: gorca-web extension assets for chromium and firefox present" \
+        "$(printf '%s' "$bad_ext" | count_lines)" "$bad_ext"
+    if [ -z "$bad_ext" ] && python3 -I - "$ext" <<'PY'
+import json, os, sys
+root = sys.argv[1]
+assert sorted(os.listdir(root)) == ["chromium", "firefox"], os.listdir(root)
+for browser in ("chromium", "firefox"):
+    bdir = os.path.join(root, browser)
+    assert sorted(os.listdir(bdir)) == ["background.js", "content.js", "manifest.json"], os.listdir(bdir)
+    with open(os.path.join(bdir, "manifest.json"), encoding="utf-8") as fh:
+        m = json.load(fh)
+    assert m.get("manifest_version") == 3, browser
+    assert m.get("name") == "gorca-web" and m.get("version"), browser
+    if browser == "chromium":
+        assert m.get("key") and m.get("background", {}).get("service_worker"), browser
+    else:
+        assert m.get("browser_specific_settings", {}).get("gecko", {}).get("id") == "gorca-web@gorca.local", browser
+        assert m.get("background", {}).get("scripts"), browser
+PY
+    then
+        fail "bundle: gorca-web extension manifests valid (MV3 chromium + firefox)" 0
+    else
+        fail "bundle: gorca-web extension manifests valid (MV3 chromium + firefox)" 1 "share/gorca/webbridge"
     fi
 
     audit_bundle_content "$dir" "bundle"

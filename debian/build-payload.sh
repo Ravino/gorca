@@ -2,11 +2,13 @@
 # Stage all build outputs under debian/build for dh_install (ADR-0012 sections 2.2-2.5).
 #
 # Default: build plugins, WASM extensions, the unpacked static-musl daemon (no UPX, release
-# line tables kept) and the host-glibc braille helper from this source tree, offline when a
-# vendored tree is present (the source package layout).
+# line tables kept), the host-glibc braille helper, the static-musl gorca-webbridge native host
+# and the gorca-web WebExtension assets from this source tree, offline when a vendored tree is
+# present (the source package layout).
 #
 # For packaging smoke tests only, GORCA_DEB_PREBUILT_DIR may point at a build-bundle
-# --build-only directory (gorca, gorca-braille-helper, extensions/, plugins/dist[/pins.txt]).
+# --build-only directory (gorca, gorca-braille-helper, gorca-webbridge, webbridge/,
+# extensions/, plugins/dist[/pins.txt]).
 # A UPX-packed daemon is unpacked into the package staging copy; the installed binary is never
 # UPX-packed.
 #
@@ -14,6 +16,7 @@
 # GORCA_DEB_KEYRING_GPG (ASCII-armored / binary public key), or set
 # GORCA_DEB_WITHOUT_KEYRING=1 to skip building gorca-archive-keyring in unsigned staging.
 set -euo pipefail
+export PYTHONDONTWRITEBYTECODE=1
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 build="$root/debian/build"
@@ -32,7 +35,7 @@ for c in install cp rm mkdir find sed awk grep sort sha256sum stat readelf pytho
 done
 
 rm -rf "$build"
-mkdir -p "$build"/{bin,units,extensions,addons,sounds/default,man,docs,settings,keyring,plugins}
+mkdir -p "$build"/{bin,units,extensions,addons,sounds/default,man,docs,settings,keyring,plugins,webbridge}
 
 # ---- input checks ---------------------------------------------------------
 
@@ -40,6 +43,8 @@ if [ -n "$prebuilt" ]; then
     [ -d "$prebuilt" ] || die "GORCA_DEB_PREBUILT_DIR is not a directory: $prebuilt"
     [ -f "$prebuilt/gorca" ] || die "prebuilt dir lacks gorca: $prebuilt/gorca"
     [ -f "$prebuilt/gorca-braille-helper" ] || die "prebuilt dir lacks gorca-braille-helper"
+    [ -f "$prebuilt/gorca-webbridge" ] || die "prebuilt dir lacks gorca-webbridge: $prebuilt/gorca-webbridge"
+    [ -d "$prebuilt/webbridge" ] || die "prebuilt dir lacks webbridge/ WebExtension assets: $prebuilt/webbridge"
     [ -d "$prebuilt/extensions" ] || die "prebuilt dir lacks extensions/: $prebuilt/extensions"
     [ -d "$prebuilt/plugins/dist" ] || die "prebuilt dir lacks plugins/dist/: $prebuilt/plugins/dist"
     say "using prebuilt artifacts from $prebuilt"
@@ -84,6 +89,73 @@ install_helper() { # SRC DST
     fi
 }
 
+verify_webbridge_host() { # PATH
+    local f=$1
+    [ -f "$f" ] || die "webbridge host missing: $f"
+    [ -x "$f" ] || die "webbridge host is not executable: $f"
+    if readelf -l "$f" 2>/dev/null | grep -q 'INTERP'; then
+        die "webbridge host has PT_INTERP (must be static musl): $f"
+    fi
+    if readelf -d "$f" 2>/dev/null | grep -q 'NEEDED'; then
+        die "webbridge host has shared-library dependencies (must be static musl): $f"
+    fi
+    if command -v upx >/dev/null 2>&1 && upx -t "$f" >/dev/null 2>&1; then
+        die "webbridge host must not be UPX-packed: $f"
+    fi
+}
+
+install_webbridge_host() { # SRC DST
+    local src=$1 dst=$2
+    install -m 0755 -- "$src" "$dst"
+    verify_webbridge_host "$dst"
+}
+
+verify_webbridge_ext() { # DIR
+    local dir=$1
+    [ -d "$dir" ] || die "WebExtension assets directory missing: $dir"
+    if [ -n "$(find "$dir" -type l -print -quit)" ]; then
+        die "WebExtension assets contain a symlink: $dir"
+    fi
+    python3 - "$dir" <<'PY' || die "gorca-web WebExtension assets invalid: $dir"
+import json, os, sys
+root = sys.argv[1]
+for browser in ("chromium", "firefox"):
+    d = os.path.join(root, browser)
+    expected = {"manifest.json", "background.js", "content.js"}
+    if not os.path.isdir(d):
+        raise SystemExit(f"missing browser directory: {browser}")
+    got = set(os.listdir(d))
+    if got != expected:
+        raise SystemExit(f"{browser}: expected {sorted(expected)}, got {sorted(got)}")
+    for f in sorted(expected):
+        if os.path.getsize(os.path.join(d, f)) == 0:
+            raise SystemExit(f"{browser}/{f} is empty")
+    with open(os.path.join(d, "manifest.json"), encoding="utf-8") as fh:
+        m = json.load(fh)
+    if m.get("manifest_version") != 3 or m.get("name") != "gorca-web" or not m.get("version"):
+        raise SystemExit(f"{browser}: manifest.json is not gorca-web MV3")
+    if browser == "chromium":
+        if not m.get("key") or m.get("background", {}).get("service_worker") != "background.js":
+            raise SystemExit("chromium: manifest.json lacks pinned key or service worker")
+    else:
+        if m.get("browser_specific_settings", {}).get("gecko", {}).get("id") != "gorca-web@gorca.local":
+            raise SystemExit("firefox: manifest.json lacks pinned gecko id")
+        if m.get("background", {}).get("scripts") != ["background.js"]:
+            raise SystemExit("firefox: manifest.json lacks background scripts")
+PY
+}
+
+build_webbridge_ext() { # DIR
+    local dir=$1
+    [ -f "$root/contrib/webbridge/tools/build_extension.py" ] \
+        || die "WebExtension build script missing: contrib/webbridge/tools/build_extension.py"
+    rm -rf -- "$dir"
+    mkdir -p -- "$dir"
+    python3 "$root/contrib/webbridge/tools/build_extension.py" --out "$dir" >/dev/null \
+        || die "building gorca-web WebExtension assets failed"
+    verify_webbridge_ext "$dir"
+}
+
 verify_plugins_dir() { # DIR
     local dir=$1 id count=0
     while IFS= read -r -d '' d; do
@@ -106,6 +178,9 @@ verify_plugins_dir() { # DIR
 if [ -n "$prebuilt" ]; then
     install_binary "$prebuilt/gorca" "$build/gorca"
     install_helper "$prebuilt/gorca-braille-helper" "$build/gorca-braille-helper"
+    install_webbridge_host "$prebuilt/gorca-webbridge" "$build/gorca-webbridge"
+    cp -R -- "$prebuilt/webbridge/." "$build/webbridge/"
+    verify_webbridge_ext "$build/webbridge"
     cp -R -- "$prebuilt/extensions/." "$build/extensions/"
     cp -R -- "$prebuilt/plugins/dist/." "$build/addons/"
     verify_plugins_dir "$build/addons"
@@ -165,9 +240,10 @@ else
     say "building WASM extensions"
     (cd "$root" && cargo run --quiet --locked -p xtask -- build-ext --dest "$build/extensions")
 
-    say "building static-musl gorca + host-glibc braille helper (unpacked, line tables kept)"
+    say "building static-musl gorca + host-glibc braille helper + static-musl gorca-webbridge (unpacked, line tables kept)"
     portable_args=(--no-upx --keep-debug --out "$build/gorca"
         --braille-helper-out "$build/gorca-braille-helper"
+        --webbridge-out "$build/gorca-webbridge"
         --target-dir "$build/target")
     xkb_tarball=${GORCA_XKBCOMMON_TARBALL:-}
     if [ -z "$xkb_tarball" ] && [ -f "$root/3rdparty/xkbcommon-1.7.0.tar.gz" ]; then
@@ -183,6 +259,10 @@ else
         tools/release/build-portable.sh "${portable_args[@]}")
     [ -x "$build/gorca" ] || die "build-portable did not produce $build/gorca"
     [ -x "$build/gorca-braille-helper" ] || die "build-portable did not produce the braille helper"
+    [ -x "$build/gorca-webbridge" ] || die "build-portable did not produce the gorca-webbridge host"
+    verify_webbridge_host "$build/gorca-webbridge"
+    say "building gorca-web WebExtension assets"
+    build_webbridge_ext "$build/webbridge"
     # build-portable already checked the binary type; re-run the package invariants on the
     # actual staged file (no UPX, static, glibc helper).
     if command -v upx >/dev/null 2>&1 && upx -t "$build/gorca" >/dev/null 2>&1; then

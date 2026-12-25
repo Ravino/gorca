@@ -3,7 +3,8 @@ Upstream-Name: gorca
 Upstream-Contact: Evgeniy Nekrasov <evgeniy@nekrasov.pw>
 Source: https://github.com/Ravino/gorca
 Comment: gorca is an async screen reader for Linux GNOME. The core, extensions, the
- system-scopes data package, the Shell helper extension and the scripts are GPL-3.0-or-later;
+ system-scopes data package, the Shell helper extension, the Web Bridge host/extension and the
+ scripts are GPL-3.0-or-later;
  the extension SDK crates gorca-ext-api and gorca-i18n, the WIT interface files and the
  first-party telegram-web plugin are MIT OR Apache-2.0. The full third-party notices are
  shipped in /usr/share/doc/gorca/THIRD-PARTY-LICENSES.html and the upstream THIRD-PARTY.md.

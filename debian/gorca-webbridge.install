@@ -1,0 +1,2 @@
+debian/build/gorca-webbridge usr/libexec/gorca/
+debian/build/webbridge usr/share/gorca/

@@ -2,7 +2,8 @@
 # Build the portable Linux x86_64 gorca daemon: a static musl (static-pie) ELF, packed with
 # UPX by default, and write a metadata sidecar beside it. Also builds the host-glibc
 # `gorca-braille-helper` sidecar (it dlopens libbrlapi/liblouis at runtime; the static musl
-# daemon cannot load glibc shared libraries) unless --no-braille-helper is passed.
+# daemon cannot load glibc shared libraries) unless --no-braille-helper is passed, and the
+# static-musl `gorca-webbridge` native-messaging host unless --no-webbridge is passed.
 #
 # Shared by humans, tools/release/build-bundle.sh and CI:
 #   tools/release/build-portable.sh [options]
@@ -34,12 +35,16 @@
 #   FILE.portable.env            key=value metadata: target, libc, static, upx, sizes/sha256
 #   gorca-braille-helper         host-glibc sidecar beside FILE (built for the host glibc
 #                                target, never musl; no libbrlapi/liblouis dev packages needed)
+#   gorca-webbridge              static-musl Web Bridge native-messaging host beside FILE
 #
 # Options:
 #   --out FILE          output binary path (default: <target-dir>/portable/gorca)
 #   --braille-helper-out FILE  host-glibc gorca-braille-helper output path
 #                                (default: gorca-braille-helper beside FILE)
 #   --no-braille-helper  do not build the host-glibc braille helper sidecar
+#   --webbridge-out FILE output path for the static-musl gorca-webbridge host
+#                        (default: gorca-webbridge beside FILE)
+#   --no-webbridge       do not build the gorca-webbridge native host
 #   --target-dir DIR    CARGO_TARGET_DIR for cargo (default: $CARGO_TARGET_DIR or <repo>/target)
 #   --jobs N            cargo build jobs (CARGO_BUILD_JOBS)
 #   --xkbcommon-tarball FILE  use this libxkbcommon 1.7.0 source tarball instead of downloading
@@ -89,6 +94,8 @@ jobs_opt=""
 xkb_tarball_opt=""
 braille_helper_out_opt=""
 no_braille_helper=0
+webbridge_out_opt=""
+no_webbridge=0
 no_upx=0
 keep_debug=0
 keep_unpacked=0
@@ -100,6 +107,9 @@ while [ $# -gt 0 ]; do
         --braille-helper-out) shift; [ $# -gt 0 ] || die "--braille-helper-out needs FILE"; braille_helper_out_opt=$(abspath "$1") ;;
         --braille-helper-out=*) braille_helper_out_opt=$(abspath "${1#*=}") ;;
         --no-braille-helper) no_braille_helper=1 ;;
+        --webbridge-out) shift; [ $# -gt 0 ] || die "--webbridge-out needs FILE"; webbridge_out_opt=$(abspath "$1") ;;
+        --webbridge-out=*) webbridge_out_opt=$(abspath "${1#*=}") ;;
+        --no-webbridge) no_webbridge=1 ;;
         --target-dir) shift; [ $# -gt 0 ] || die "--target-dir needs DIR"; target_opt=$(abspath "$1") ;;
         --target-dir=*) target_opt=$(abspath "${1#*=}") ;;
         --jobs) shift; [ $# -gt 0 ] || die "--jobs needs N"; jobs_opt=$1 ;;
@@ -157,6 +167,15 @@ if [ "$no_braille_helper" -eq 0 ]; then
 else
     braille_helper_out=""
 fi
+if [ "$no_webbridge" -eq 0 ]; then
+    if [ -z "$webbridge_out_opt" ]; then
+        webbridge_out_opt="$(dirname "$out")/gorca-webbridge"
+    fi
+    webbridge_out=$(abspath "$webbridge_out_opt")
+    [ "$webbridge_out" != "$out" ] || die "--webbridge-out must not overwrite the gorca binary $out"
+else
+    webbridge_out=""
+fi
 
 target=x86_64-unknown-linux-musl
 
@@ -203,6 +222,7 @@ mkdir -p "$(dirname "$out")"
 
 tmp_out="$out.gorca-tmp.$$"
 helper_tmp_out=""
+webbridge_tmp_out=""
 xkb_cleanup_work=""
 cleanup() {
     if [ -n "$tmp_out" ]; then
@@ -210,6 +230,9 @@ cleanup() {
     fi
     if [ -n "$helper_tmp_out" ]; then
         rm -f -- "$helper_tmp_out"
+    fi
+    if [ -n "$webbridge_tmp_out" ]; then
+        rm -f -- "$webbridge_tmp_out"
     fi
     if [ -n "$xkb_cleanup_work" ]; then
         rm -rf -- "$xkb_cleanup_work"
@@ -409,6 +432,21 @@ if [ "$no_braille_helper" -eq 0 ]; then
     say "braille helper: $braille_helper_out (host glibc, dlopens libbrlapi/liblouis at runtime)"
 fi
 
+if [ "$no_webbridge" -eq 0 ]; then
+    say "building static musl gorca-webbridge ($target)"
+    (cd "$root" && cargo build --release --locked --target "$target" -p gorca-webbridge --bin gorca-webbridge)
+    built_webbridge="$target_dir/$target/release/gorca-webbridge"
+    [ -x "$built_webbridge" ] || die "cargo did not produce $built_webbridge"
+    is_static_binary "$built_webbridge" \
+        || die "built gorca-webbridge is not statically linked: $built_webbridge"
+    mkdir -p "$(dirname "$webbridge_out")"
+    webbridge_tmp_out="$webbridge_out.gorca-tmp.$$"
+    install -m 0755 -- "$built_webbridge" "$webbridge_tmp_out"
+    mv -f -- "$webbridge_tmp_out" "$webbridge_out"
+    webbridge_tmp_out=""
+    say "webbridge host: $webbridge_out (static musl)"
+fi
+
 upx_version="none"
 upx_args_field="none"
 if [ "$no_upx" -eq 0 ]; then
@@ -470,4 +508,9 @@ if [ "$no_braille_helper" -eq 0 ]; then
     say "braille helper: $braille_helper_out (host-glibc sidecar)"
 else
     say "braille helper: skipped (--no-braille-helper)"
+fi
+if [ "$no_webbridge" -eq 0 ]; then
+    say "webbridge host: $webbridge_out (static-musl sidecar)"
+else
+    say "webbridge host: skipped (--no-webbridge)"
 fi

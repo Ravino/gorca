@@ -11,6 +11,9 @@
 #         PREFIX/bin/gorca-settings              settings window launcher (system /usr/bin/python3)
 #         PREFIX/libexec/gorca/gorca-braille-helper  host-glibc braille sidecar (dlopens
 #                                                libbrlapi/liblouis at runtime; optional)
+#         PREFIX/libexec/gorca/gorca-webbridge   Web Bridge native-messaging host (optional
+#                                                preview; browser launches it explicitly)
+#         PREFIX/share/gorca/webbridge/{chromium,firefox}/  gorca-web WebExtension assets
 #         PREFIX/lib/gorca/extensions/           WASM extensions (ext-gnome-shell, ext-vte)
 #         /usr/lib/gorca/addons/<id>/            first-party plugin packages pinned in plugins/pins.txt
 #         PREFIX/lib/gorca/settings/             gorca-settings app, catalogs, Control1 XML
@@ -34,7 +37,12 @@
 #       ~/.config/systemd/user with ExecStart=GORCA_BIN (default <repo>/target/release/gorca),
 #       the GNOME Shell helper extension and the Super+Alt+G keybinding. The host-glibc
 #       gorca-braille-helper is built for the host glibc target (never static musl) and placed
-#       beside GORCA_BIN unless --braille-helper PATH is given.
+#       beside GORCA_BIN unless --braille-helper PATH is given. The Web Bridge native host
+#       gorca-webbridge (host target) is placed beside GORCA_BIN and the gorca-web WebExtension
+#       assets under ~/.local/share/gorca/webbridge (auto-built from the tree when absent;
+#       override with --webbridge-host / --webbridge-ext-src / --webbridge-ext-dir, skip with
+#       --no-webbridge). The installer never writes native-messaging manifests or touches
+#       browser profiles; `gorca webbridge install` remains an explicit user action.
 #
 # Options:
 #   --system              0.1 alpha plain-binary install layout (see above)
@@ -43,6 +51,14 @@
 #   --braille-helper PATH host-glibc gorca-braille-helper to install (default: build it for the
 #                         host glibc target from the tree, or the sibling of --bin)
 #   --no-braille-helper   do not install the braille helper sidecar
+#   --webbridge-host PATH Web Bridge native host to install (default $GORCA_WEBBRIDGE_BIN, the
+#                         sibling of --bin, or an automatic host-target source build)
+#   --webbridge-ext-src DIR  WebExtension assets source containing chromium/ and firefox/
+#                         (default $GORCA_WEBBRIDGE_EXT_SRC or an automatic build of
+#                         contrib/webbridge/extension into the Cargo target directory)
+#   --webbridge-ext-dir DIR  WebExtension assets install directory (default
+#                         PREFIX/share/gorca/webbridge; dev: XDG_DATA_HOME/gorca/webbridge)
+#   --no-webbridge        do not install/remove the Web Bridge host and WebExtension assets
 #   --ext-src DIR         extensions source (default $GORCA_EXT_SRC or target/release/extensions)
 #   --plugin-src DIR      first-party plugin packages source (default $GORCA_PLUGIN_SRC or plugins/dist)
 #   --addons-dir DIR      first-party addons install directory (default /usr/lib/gorca/addons; dev: none)
@@ -68,8 +84,8 @@
 #                         only: gorca.service, gorca-identity.service, gorca-fallback.service)
 #   -h, --help
 #
-# Environment: GORCA_BIN, GORCA_EXT_SRC, GORCA_PLUGIN_SRC, GORCA_BRAILLE_HELPER_BIN (installer
-# source override; the daemon's runtime override stays GORCA_BRAILLE_HELPER), GORCA_PYTHON
+# Environment: GORCA_BIN, GORCA_EXT_SRC, GORCA_PLUGIN_SRC, GORCA_BRAILLE_HELPER_BIN,
+# GORCA_WEBBRIDGE_BIN, GORCA_WEBBRIDGE_EXT_SRC (installer source overrides), GORCA_PYTHON
 # (default /usr/bin/python3 for the gorca-settings runtime dependency check).
 # The braille helper dlopens libbrlapi and liblouis at runtime; on Debian/Ubuntu the optional
 # runtime packages are libbrlapi0.8 (or brltty), liblouis20 and liblouis-data. Without them
@@ -87,6 +103,7 @@ SETTINGS_LIB=""
 DESKTOP_DIR=""
 ICON_DIR=""
 EXTENSION_DIR=""
+WEBBRIDGE_EXT_DIR=""
 UDEV_DIR=""
 NO_UDEV=0
 NO_KEYBINDING=0
@@ -104,6 +121,9 @@ NO_PLUGINS=0
 BUILD_PLUGINS=0
 BRAILLE_HELPER_OPT=""
 NO_BRAILLE_HELPER=0
+WEBBRIDGE_HOST_OPT=""
+WEBBRIDGE_EXT_SRC_OPT=""
+NO_WEBBRIDGE=0
 
 usage() { sed -n '2,/^set -euo pipefail$/p' "$0" | sed '$d;s/^# \{0,1\}//'; }
 
@@ -131,6 +151,13 @@ while [ $# -gt 0 ]; do
         --braille-helper) shift; [ $# -gt 0 ] || usage_error "--braille-helper needs PATH"; BRAILLE_HELPER_OPT=$1 ;;
         --braille-helper=*) BRAILLE_HELPER_OPT=${1#*=} ;;
         --no-braille-helper) NO_BRAILLE_HELPER=1 ;;
+        --webbridge-host) shift; [ $# -gt 0 ] || usage_error "--webbridge-host needs PATH"; WEBBRIDGE_HOST_OPT=$1 ;;
+        --webbridge-host=*) WEBBRIDGE_HOST_OPT=${1#*=} ;;
+        --webbridge-ext-src) shift; [ $# -gt 0 ] || usage_error "--webbridge-ext-src needs DIR"; WEBBRIDGE_EXT_SRC_OPT=$1 ;;
+        --webbridge-ext-src=*) WEBBRIDGE_EXT_SRC_OPT=${1#*=} ;;
+        --webbridge-ext-dir) shift; [ $# -gt 0 ] || usage_error "--webbridge-ext-dir needs DIR"; WEBBRIDGE_EXT_DIR=$1 ;;
+        --webbridge-ext-dir=*) WEBBRIDGE_EXT_DIR=${1#*=} ;;
+        --no-webbridge) NO_WEBBRIDGE=1 ;;
         --bin-dir) shift; [ $# -gt 0 ] || usage_error "--bin-dir needs DIR"; BIN_DIR=$1 ;;
         --bin-dir=*) BIN_DIR=${1#*=} ;;
         --lib-dir) shift; [ $# -gt 0 ] || usage_error "--lib-dir needs DIR"; LIB_DIR=$1 ;;
@@ -183,6 +210,7 @@ if [ "$MODE" = system ]; then
     DESKTOP_DIR=${DESKTOP_DIR:-$PREFIX/share/applications}
     ICON_DIR=${ICON_DIR:-$PREFIX/share/icons/hicolor/scalable/apps}
     UDEV_DIR=${UDEV_DIR:-/etc/udev/rules.d}
+    WEBBRIDGE_EXT_DIR=${WEBBRIDGE_EXT_DIR:-$PREFIX/share/gorca/webbridge}
     EXTENSION_DIR=${EXTENSION_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/gorca-helper@gorca}
     bin="${BIN_OPT:-${GORCA_BIN:-$root/target/release/gorca}}"
     ext_src="${EXT_SRC_OPT:-${GORCA_EXT_SRC:-$root/target/release/extensions}}"
@@ -196,6 +224,7 @@ else
     DESKTOP_DIR=${DESKTOP_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/applications}
     ICON_DIR=${ICON_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps}
     UDEV_DIR=""
+    WEBBRIDGE_EXT_DIR=${WEBBRIDGE_EXT_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/gorca/webbridge}
     EXTENSION_DIR=${EXTENSION_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/gorca-helper@gorca}
     bin="${BIN_OPT:-${GORCA_BIN:-$root/target/release/gorca}}"
     ext_src=""
@@ -210,6 +239,7 @@ SOUND_DIR=$(abs_path "$SOUND_DIR")
 SETTINGS_LIB=$(abs_path "$SETTINGS_LIB")
 DESKTOP_DIR=$(abs_path "$DESKTOP_DIR")
 ICON_DIR=$(abs_path "$ICON_DIR")
+WEBBRIDGE_EXT_DIR=$(abs_path "$WEBBRIDGE_EXT_DIR")
 EXTENSION_DIR=$(abs_path "$EXTENSION_DIR")
 [ -n "$UDEV_DIR" ] && UDEV_DIR=$(abs_path "$UDEV_DIR")
 bin=$(abs_path "$bin")
@@ -254,6 +284,71 @@ if [ "$MODE" = system ]; then
     braille_helper_dst="$PREFIX/libexec/gorca/gorca-braille-helper"
 else
     braille_helper_dst="$(dirname "$bin")/gorca-braille-helper"
+fi
+
+# Web Bridge native host + gorca-web WebExtension assets (ADR-0040 W-2). The browser launches
+# the host from its user-level native-messaging manifest (written explicitly by
+# `gorca webbridge install`, never by the package/installer); the extension files are plain JS
+# the user loads/unpacks in the browser. A --system install places the host under
+# PREFIX/libexec/gorca and the extension under PREFIX/share/gorca/webbridge; the dev layout
+# keeps both beside GORCA_BIN / under XDG_DATA_HOME/gorca/webbridge.
+webbridge_target_root="${CARGO_TARGET_DIR:-$root/target}"
+case "$webbridge_target_root" in
+    /*) ;;
+    *) webbridge_target_root="$root/$webbridge_target_root" ;;
+esac
+webbridge_build_src="$webbridge_target_root/release/gorca-webbridge"
+webbridge_ext_build_src="$webbridge_target_root/webbridge-ext"
+webbridge_source_crate="$root/crates/gorca-webbridge/src/bin/gorca-webbridge.rs"
+webbridge_ext_script="$root/contrib/webbridge/tools/build_extension.py"
+if [ -n "$WEBBRIDGE_HOST_OPT" ]; then
+    WEBBRIDGE_HOST_OPT=$(abs_path "$WEBBRIDGE_HOST_OPT")
+fi
+if [ -n "$WEBBRIDGE_EXT_SRC_OPT" ]; then
+    WEBBRIDGE_EXT_SRC_OPT=$(abs_path "$WEBBRIDGE_EXT_SRC_OPT")
+fi
+webbridge_env_opt="${GORCA_WEBBRIDGE_BIN:-}"
+[ -n "$webbridge_env_opt" ] && webbridge_env_opt=$(abs_path "$webbridge_env_opt")
+webbridge_ext_env_opt="${GORCA_WEBBRIDGE_EXT_SRC:-}"
+[ -n "$webbridge_ext_env_opt" ] && webbridge_ext_env_opt=$(abs_path "$webbridge_ext_env_opt")
+webbridge_will_build=0
+if [ "$NO_WEBBRIDGE" = 1 ]; then
+    webbridge_host_src=""
+elif [ -n "$WEBBRIDGE_HOST_OPT" ]; then
+    webbridge_host_src="$WEBBRIDGE_HOST_OPT"
+elif [ -n "$webbridge_env_opt" ]; then
+    webbridge_host_src="$webbridge_env_opt"
+elif [ -f "$(dirname "$bin")/gorca-webbridge" ]; then
+    webbridge_host_src="$(dirname "$bin")/gorca-webbridge"
+elif [ -f "$(dirname "$bin")/../libexec/gorca/gorca-webbridge" ]; then
+    webbridge_host_src="$(abs_path "$(dirname "$bin")/../libexec/gorca/gorca-webbridge")"
+elif [ -f "$webbridge_source_crate" ]; then
+    webbridge_host_src="$webbridge_build_src"
+    webbridge_will_build=1
+else
+    webbridge_host_src="$(dirname "$bin")/gorca-webbridge"
+fi
+if [ "$MODE" = system ]; then
+    webbridge_host_dst="$PREFIX/libexec/gorca/gorca-webbridge"
+else
+    webbridge_host_dst="$(dirname "$bin")/gorca-webbridge"
+fi
+webbridge_ext_will_build=0
+if [ "$NO_WEBBRIDGE" = 1 ]; then
+    webbridge_ext_src=""
+elif [ -n "$WEBBRIDGE_EXT_SRC_OPT" ]; then
+    webbridge_ext_src="$WEBBRIDGE_EXT_SRC_OPT"
+elif [ -n "$webbridge_ext_env_opt" ]; then
+    webbridge_ext_src="$webbridge_ext_env_opt"
+elif [ -d "$(dirname "$bin")/webbridge" ]; then
+    webbridge_ext_src="$(dirname "$bin")/webbridge"
+elif [ -f "$webbridge_ext_script" ]; then
+    webbridge_ext_src="$webbridge_ext_build_src"
+    webbridge_ext_will_build=1
+elif [ -d "$root/contrib/webbridge/dist" ]; then
+    webbridge_ext_src="$root/contrib/webbridge/dist"
+else
+    webbridge_ext_src="$root/contrib/webbridge/dist"
 fi
 
 PLUGINS_ACTIVE=1
@@ -454,6 +549,149 @@ install_braille_helper() {
         install_file "$braille_helper_src" "$braille_helper_dst" 0755
         say "installed braille helper: $braille_helper_dst"
     fi
+}
+
+# ---- Web Bridge native host + WebExtension assets ---------------------------------------
+
+is_elf_file() { # PATH
+    local f=$1 magic
+    [ -f "$f" ] || return 1
+    magic=$(head -c 4 -- "$f" 2>/dev/null | od -An -tx1 | tr -d ' \n')
+    [ "$magic" = "7f454c46" ]
+}
+
+# Validate the built gorca-web assets (chromium/ and firefox/ only, three regular files each).
+webbridge_ext_error() { # DIR -> prints a reason and returns 1 when invalid
+    local dir=$1
+    python3 -I - "$dir" <<'PY'
+import json, os, sys
+root = sys.argv[1]
+def bad(msg):
+    print(msg)
+    sys.exit(1)
+if not os.path.isdir(root):
+    bad(f"directory missing: {root}")
+entries = sorted(os.listdir(root))
+if entries != ["chromium", "firefox"]:
+    bad(f"expected only chromium/ and firefox/, found: {', '.join(entries) or 'nothing'}")
+files = ["manifest.json", "background.js", "content.js"]
+for browser in entries:
+    bdir = os.path.join(root, browser)
+    if os.path.islink(bdir) or not os.path.isdir(bdir):
+        bad(f"{browser}: not a regular directory")
+    if sorted(os.listdir(bdir)) != sorted(files):
+        bad(f"{browser}: expected {', '.join(files)}, found: {', '.join(sorted(os.listdir(bdir)))}")
+    for f in files:
+        p = os.path.join(bdir, f)
+        if os.path.islink(p) or not os.path.isfile(p) or os.path.getsize(p) == 0:
+            bad(f"{browser}/{f}: missing, empty, or not a regular file")
+    try:
+        with open(os.path.join(bdir, "manifest.json"), encoding="utf-8") as fh:
+            m = json.load(fh)
+    except Exception as e:
+        bad(f"{browser}/manifest.json: invalid JSON: {e}")
+    if m.get("manifest_version") != 3:
+        bad(f"{browser}/manifest.json: manifest_version is not 3")
+    if m.get("name") != "gorca-web":
+        bad(f"{browser}/manifest.json: name is not gorca-web")
+    if not m.get("version"):
+        bad(f"{browser}/manifest.json: missing version")
+    if browser == "chromium":
+        if not m.get("key"):
+            bad("chromium/manifest.json: missing pinned key")
+        if not m.get("background", {}).get("service_worker"):
+            bad("chromium/manifest.json: missing background.service_worker")
+    else:
+        if m.get("browser_specific_settings", {}).get("gecko", {}).get("id") != "gorca-web@gorca.local":
+            bad("firefox/manifest.json: gecko id is not gorca-web@gorca.local")
+        bg = m.get("background", {})
+        if not bg.get("scripts"):
+            bad("firefox/manifest.json: missing background.scripts")
+PY
+}
+
+validate_webbridge_ext() { # DIR
+    local dir=$1 err
+    command -v python3 >/dev/null 2>&1 || die "python3 is required to validate the gorca-web WebExtension assets"
+    [ -d "$dir" ] || die "gorca-web WebExtension assets missing: $dir (build them with contrib/webbridge/tools/build_extension.py, pass --webbridge-ext-src DIR, or --no-webbridge)"
+    err=$(webbridge_ext_error "$dir" || true)
+    [ -z "$err" ] || die "invalid gorca-web WebExtension assets in $dir: $err"
+}
+
+build_webbridge() {
+    [ "$NO_WEBBRIDGE" = 1 ] && return 0
+    if [ "$webbridge_will_build" = 1 ]; then
+        if [ "$DRY_RUN" = 1 ]; then
+            say "would build Web Bridge native host (host target): cargo build --release --locked -p gorca-webbridge --bin gorca-webbridge"
+        else
+            (
+                cd "$root"
+                if [ -f "$root/env.sh" ] && [ -x "$root/.toolchain/cargo/bin/cargo" ] \
+                    && [ "${CARGO_HOME:-}" != "$root/.toolchain/cargo" ]; then
+                    # shellcheck disable=SC1091
+                    . "$root/env.sh"
+                fi
+                command -v cargo >/dev/null 2>&1 \
+                    || { echo "install-dev: cargo is required to build gorca-webbridge (or pass --webbridge-host PATH / --no-webbridge)" >&2; exit 1; }
+                echo "== building host-target Web Bridge native host"
+                unset CARGO_BUILD_TARGET
+                CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_INCREMENTAL=0 \
+                    cargo build --release --locked -p gorca-webbridge --bin gorca-webbridge
+            ) || die "failed to build gorca-webbridge"
+            [ -x "$webbridge_host_src" ] || die "Web Bridge host build did not produce $webbridge_host_src"
+            is_elf_file "$webbridge_host_src" || die "built Web Bridge host is not an ELF executable: $webbridge_host_src"
+        fi
+    fi
+    if [ "$webbridge_ext_will_build" = 1 ]; then
+        if [ "$DRY_RUN" = 1 ]; then
+            say "would build gorca-web WebExtension assets: python3 $webbridge_ext_script --out $webbridge_ext_src"
+        else
+            [ -f "$webbridge_ext_script" ] || die "WebExtension build script missing: $webbridge_ext_script"
+            command -v python3 >/dev/null 2>&1 || die "python3 is required to build the gorca-web WebExtension assets"
+            echo "== building gorca-web WebExtension assets"
+            python3 "$webbridge_ext_script" --out "$webbridge_ext_src" \
+                || die "failed to build gorca-web WebExtension assets"
+        fi
+    fi
+}
+
+install_webbridge() {
+    local parent stage old
+    if [ "$NO_WEBBRIDGE" = 1 ]; then
+        say "skipping Web Bridge host and WebExtension assets (--no-webbridge)"
+        return 0
+    fi
+    if [ "$DRY_RUN" = 1 ]; then
+        say "would install Web Bridge native host: $webbridge_host_dst (mode 0755)"
+        say "would install gorca-web WebExtension assets: $WEBBRIDGE_EXT_DIR"
+        return 0
+    fi
+    if [ "$webbridge_host_src" != "$webbridge_host_dst" ]; then
+        install_file "$webbridge_host_src" "$webbridge_host_dst" 0755
+    fi
+    say "installed Web Bridge native host: $webbridge_host_dst"
+    if [ "$(abs_path "$webbridge_ext_src")" = "$WEBBRIDGE_EXT_DIR" ]; then
+        say "gorca-web WebExtension assets: $WEBBRIDGE_EXT_DIR"
+        return 0
+    fi
+    parent=$(dirname "$WEBBRIDGE_EXT_DIR")
+    stage="$WEBBRIDGE_EXT_DIR.gorca-new.$$"
+    old="$WEBBRIDGE_EXT_DIR.gorca-old.$$"
+    do_root "$parent" mkdir -p -- "$parent"
+    do_root "$parent" rm -rf -- "$stage" "$old"
+    do_root "$parent" mkdir -p -- "$stage"
+    do_root "$stage" cp -R -- "$webbridge_ext_src/." "$stage/"
+    do_root "$stage" find "$stage" -type d -exec chmod 0755 -- {} +
+    do_root "$stage" find "$stage" -type f -exec chmod 0644 -- {} +
+    do_root "$stage" chmod 0755 -- "$stage"
+    swap_stage "$WEBBRIDGE_EXT_DIR" "$stage" "$old"
+    say "installed gorca-web WebExtension assets: $WEBBRIDGE_EXT_DIR"
+}
+
+uninstall_webbridge() {
+    if [ "$NO_WEBBRIDGE" = 1 ]; then return 0; fi
+    remove_file "$webbridge_host_dst"
+    remove_tree "$WEBBRIDGE_EXT_DIR"
 }
 
 # Remove empty directories for a path that may live under BOUNDARY; otherwise remove just the
@@ -1150,6 +1388,21 @@ validate_install_inputs() {
                 || die "braille helper is not a host-glibc dynamic ELF (must be built for the host glibc target, not static musl): $braille_helper_src"
         fi
     fi
+    if [ "$NO_WEBBRIDGE" = 0 ]; then
+        if [ "$DRY_RUN" = 1 ] && [ "$webbridge_will_build" = 1 ]; then
+            :
+        else
+            [ -f "$webbridge_host_src" ] \
+                || die "Web Bridge native host missing: $webbridge_host_src (build gorca-webbridge, pass --webbridge-host PATH, or --no-webbridge)"
+            [ -x "$webbridge_host_src" ] || die "Web Bridge native host is not executable: $webbridge_host_src"
+            is_elf_file "$webbridge_host_src" || die "Web Bridge native host is not an ELF executable: $webbridge_host_src"
+        fi
+        if [ "$DRY_RUN" = 1 ] && [ "$webbridge_ext_will_build" = 1 ]; then
+            :
+        else
+            validate_webbridge_ext "$webbridge_ext_src"
+        fi
+    fi
     if [ "$MODE" = system ]; then
         [ -x "$bin" ] || die "--system: binary $bin is not executable (build with 'make release' or use --bin / GORCA_BIN)"
         [ -d "$ext_src" ] || die "--system: extensions dir $ext_src not found (build with 'make ext' or use --ext-src / GORCA_EXT_SRC)"
@@ -1208,6 +1461,46 @@ verify_braille_helper() { # PATH DESC
         check_ok "$desc: host-glibc dynamic ELF (dlopens libbrlapi/liblouis at runtime)"
     else
         check_fail "$desc: not a host-glibc dynamic ELF: $p"
+    fi
+}
+
+verify_webbridge() {
+    local host=$webbridge_host_dst dir=$WEBBRIDGE_EXT_DIR err m sub
+    verify_exec "$host" "Web Bridge native host"
+    if [ -f "$host" ]; then
+        if is_elf_file "$host"; then
+            if command -v readelf >/dev/null 2>&1 \
+                && ! readelf -l "$host" 2>/dev/null | grep -q 'INTERP'; then
+                check_ok "Web Bridge native host: ELF executable (static; no PT_INTERP)"
+            else
+                check_ok "Web Bridge native host: ELF executable"
+            fi
+        else
+            check_fail "Web Bridge native host is not an ELF executable: $host"
+        fi
+    fi
+    verify_group "$dir/chromium" 0644 "gorca-web Chromium extension" \
+        manifest.json background.js content.js
+    verify_group "$dir/firefox" 0644 "gorca-web Firefox extension" \
+        manifest.json background.js content.js
+    for sub in "$dir" "$dir/chromium" "$dir/firefox"; do
+        if [ ! -d "$sub" ]; then
+            check_fail "gorca-web extension directory missing: $sub"
+            continue
+        fi
+        m=$(stat -c '%04a' -- "$sub" 2>/dev/null || echo '????')
+        if [ "$m" = "0755" ]; then
+            check_ok "gorca-web extension directory mode: $sub (0755)"
+        else
+            check_fail "gorca-web extension directory mode is $m, expected 0755: $sub"
+        fi
+    done
+    if [ -d "$dir" ]; then
+        if err=$(webbridge_ext_error "$dir" 2>&1); then
+            check_ok "gorca-web extension manifests: chromium + firefox (MV3 gorca-web)"
+        else
+            check_fail "gorca-web extension assets in $dir: $err"
+        fi
     fi
 }
 
@@ -1292,6 +1585,9 @@ run_verify() {
     fi
     if [ "$NO_BRAILLE_HELPER" = 0 ]; then
         verify_braille_helper "$braille_helper_dst" "braille helper (host glibc sidecar)"
+    fi
+    if [ "$NO_WEBBRIDGE" = 0 ]; then
+        verify_webbridge
     fi
     verify_exec "$toggle_dst" "gorca-toggle"
     verify_exec "$fallback_dst" "gorca-fallback"
@@ -1457,6 +1753,20 @@ note: braille helper installed at $braille_helper_dst (host glibc sidecar that d
       gorca or in PREFIX/libexec/gorca/; GORCA_BRAILLE_HELPER overrides the path.
 NOTE
     fi
+    if [ "$NO_WEBBRIDGE" = 0 ]; then
+        local wb_host_flag=""
+        if [ "$webbridge_host_dst" != "/usr/libexec/gorca/gorca-webbridge" ]; then
+            wb_host_flag=" --host $webbridge_host_dst"
+        fi
+        cat >&2 <<NOTE
+note: Web Bridge native host installed at $webbridge_host_dst and gorca-web WebExtension assets
+      at $WEBBRIDGE_EXT_DIR/{chromium,firefox} (preview, config default [webbridge] enabled=false).
+      Nothing is registered automatically and browser profiles are untouched: load/unpack the
+      extension in the browser and write the user-level native-messaging manifests explicitly:
+        gorca webbridge install --browser firefox,chromium$wb_host_flag
+      Uninstall them with \`gorca webbridge uninstall\` (never run by package scripts).
+NOTE
+    fi
     if [ "$NO_EXTENSION" = 0 ]; then
         cat >&2 <<NOTE
 note: GNOME Shell helper extension installed at $EXTENSION_DIR (ShellHelper v4: capture, pointer,
@@ -1500,6 +1810,7 @@ if [ "$UNINSTALL" = 1 ]; then
     uninstall_sounds
     uninstall_plugins
     uninstall_extension
+    uninstall_webbridge
     if [ "$MODE" = system ]; then
         remove_file "$BIN_DIR/gorca"
         if [ "$NO_BRAILLE_HELPER" = 0 ]; then
@@ -1518,6 +1829,10 @@ if [ "$UNINSTALL" = 1 ]; then
         if [ "$NO_BRAILLE_HELPER" = 0 ]; then
             cleanup_dirs "$(dirname "$braille_helper_dst")" "$PREFIX"
         fi
+        if [ "$NO_WEBBRIDGE" = 0 ]; then
+            cleanup_dirs "$(dirname "$webbridge_host_dst")" "$PREFIX"
+            cleanup_path "$WEBBRIDGE_EXT_DIR" "$PREFIX"
+        fi
         cleanup_dirs "$LIB_DIR" "$PREFIX"
         cleanup_path "$SETTINGS_LIB" "$PREFIX"
         cleanup_path "$DESKTOP_DIR" "$PREFIX"
@@ -1534,6 +1849,7 @@ if [ "$UNINSTALL" = 1 ]; then
         cleanup_path "$DESKTOP_DIR" "$HOME"
         cleanup_path "$ICON_DIR" "$HOME"
         cleanup_path "$SOUND_DIR" "$HOME"
+        if [ "$NO_WEBBRIDGE" = 0 ]; then cleanup_path "$WEBBRIDGE_EXT_DIR" "$HOME"; fi
         if [ "$PLUGINS_ACTIVE" = 1 ]; then cleanup_path "$ADDONS_DIR" "$HOME"; fi
     fi
     cleanup_path "$EXTENSION_DIR" "$HOME"
@@ -1547,6 +1863,7 @@ fi
 
 build_plugins
 build_braille_helper
+build_webbridge
 validate_install_inputs
 
 if [ "$MODE" = system ]; then
@@ -1564,6 +1881,7 @@ else
     install_file "$fallback_src" "$fallback_dst" 0755
 fi
 install_braille_helper
+install_webbridge
 
 install_plugins
 if [ "$DRY_RUN" = 0 ]; then

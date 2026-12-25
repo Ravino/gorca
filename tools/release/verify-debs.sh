@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Verify built gorca .deb packages without installing anything (ADR-0012 slice 0.9d1 tests):
 # control metadata/dependency policy, FHS paths, static unpacked daemon, host-glibc helper,
-# units, extensions, pinned add-ons, sounds, docs, man page, settings app, keyring, and modes.
+# Web Bridge host + gorca-web extension assets, units, extensions, pinned add-ons, sounds, docs,
+# man page, settings app, keyring, and modes.
 #
 # Usage: tools/release/verify-debs.sh --debs DIR [--expect-keyring|--allow-missing-keyring]
 # Never calls apt/dpkg installation or systemctl; extracts into a scratch directory only.
@@ -51,7 +52,7 @@ has_dep() { # CONTROL_VALUE PKG_REGEX -> 0 if in Depends
     printf '%s\n' "$deps" | tr ',' '\n' | sed 's/^ *//;s/ *$//' | grep -Eq "$pat"
 }
 
-for pkg in gorca gorca-braille-helper gorca-settings gorca-doc gorca-archive-keyring; do
+for pkg in gorca gorca-braille-helper gorca-webbridge gorca-settings gorca-doc gorca-archive-keyring; do
     deb=$(find "$debs" -maxdepth 1 -name "${pkg}_*.deb" -type f | LC_ALL=C sort | head -n1)
     if [ -z "$deb" ]; then
         if [ "$pkg" = gorca-archive-keyring ] && [ "$expect_keyring" != 1 ]; then
@@ -72,6 +73,7 @@ for pkg in gorca gorca-braille-helper gorca-settings gorca-doc gorca-archive-key
     case "$name" in
         gorca_*.deb) mkdir -p "$tmp/unpacked/gorca"; dpkg-deb -x "$deb" "$tmp/unpacked/gorca"; root="$tmp/unpacked/gorca" ;;
         gorca-braille-helper_*.deb) mkdir -p "$tmp/unpacked/helper"; dpkg-deb -x "$deb" "$tmp/unpacked/helper"; root="$tmp/unpacked/helper" ;;
+        gorca-webbridge_*.deb) mkdir -p "$tmp/unpacked/webbridge"; dpkg-deb -x "$deb" "$tmp/unpacked/webbridge"; root="$tmp/unpacked/webbridge" ;;
         gorca-settings_*.deb) mkdir -p "$tmp/unpacked/settings"; dpkg-deb -x "$deb" "$tmp/unpacked/settings"; root="$tmp/unpacked/settings" ;;
         gorca-doc_*.deb) mkdir -p "$tmp/unpacked/doc"; dpkg-deb -x "$deb" "$tmp/unpacked/doc"; root="$tmp/unpacked/doc" ;;
         gorca-archive-keyring_*.deb) mkdir -p "$tmp/unpacked/keyring"; dpkg-deb -x "$deb" "$tmp/unpacked/keyring"; root="$tmp/unpacked/keyring" ;;
@@ -94,6 +96,7 @@ for pkg in gorca gorca-braille-helper gorca-settings gorca-doc gorca-archive-key
             printf '%s' "$recs" | grep -q 'gorca-braille-helper' || bad "$name: Recommends lacks gorca-braille-helper"
             printf '%s' "$recs" | grep -q 'gorca-settings' || bad "$name: Recommends lacks gorca-settings"
             printf '%s' "$recs" | grep -q 'gorca-doc' || bad "$name: Recommends lacks gorca-doc"
+            printf '%s' "$recs" | grep -q 'gorca-webbridge' || bad "$name: Recommends lacks gorca-webbridge"
             need_exec usr/bin/gorca "daemon"
             if [ -f "$root/usr/bin/gorca" ]; then
                 [ -x "$root/usr/bin/gorca" ] || bad "daemon not executable"
@@ -173,6 +176,72 @@ for pkg in gorca gorca-braille-helper gorca-settings gorca-doc gorca-archive-key
                     && ok "helper has PT_INTERP (dynamic)" || bad "helper is static"
                 readelf -d "$root/usr/libexec/gorca/gorca-braille-helper" 2>/dev/null | grep -Eq 'NEEDED.*libc\.so\.6' \
                     && ok "helper links libc.so.6" || bad "helper does not link libc.so.6"
+            fi
+            ;;
+        gorca-webbridge)
+            [ "$(field "$deb" Architecture)" = amd64 ] || bad "$name: Architecture must be amd64"
+            deps=$(field "$deb" Depends); sug=$(field "$deb" Suggests)
+            if printf '%s\n' "$deps" | tr ',' '\n' | grep -Eq '^ *libc6( |$)'; then
+                bad "$name: Depends must not require libc6 (static host)"
+            else
+                ok "webbridge package has no libc6 dependency (static host)"
+            fi
+            printf '%s' "$sug" | grep -q 'firefox' || bad "$name: Suggests lacks firefox"
+            printf '%s' "$sug" | grep -q 'chromium\|google-chrome' || bad "$name: Suggests lacks chromium"
+            if [ -e "$ctrl/postinst" ] || [ -e "$ctrl/preinst" ] || [ -e "$ctrl/postrm" ] || [ -e "$ctrl/prerm" ]; then
+                bad "$name: must not ship maintainer scripts (no post-install per-user manifests)"
+            else
+                ok "webbridge package ships no maintainer scripts"
+            fi
+            if dpkg-deb -c "$deb" | grep -Eq 'NativeMessagingHosts|native-messaging-hosts|\.mozilla|/home/'; then
+                bad "$name: contains per-user native-messaging manifest paths"
+            else
+                ok "webbridge package contains no per-user browser manifest paths"
+            fi
+            need_exec usr/libexec/gorca/gorca-webbridge "Web Bridge native host"
+            if [ -f "$root/usr/libexec/gorca/gorca-webbridge" ]; then
+                if readelf -l "$root/usr/libexec/gorca/gorca-webbridge" 2>/dev/null | grep -q INTERP; then
+                    bad "Web Bridge host has PT_INTERP (not static)"
+                else
+                    ok "Web Bridge host is static (no PT_INTERP)"
+                fi
+                if readelf -d "$root/usr/libexec/gorca/gorca-webbridge" 2>/dev/null | grep -q NEEDED; then
+                    bad "Web Bridge host has shared library NEEDED"
+                else
+                    ok "Web Bridge host has no NEEDED"
+                fi
+                if command -v upx >/dev/null 2>&1 && upx -t "$root/usr/libexec/gorca/gorca-webbridge" >/dev/null 2>&1; then
+                    bad "Web Bridge host is UPX-packed"
+                else
+                    ok "Web Bridge host is not UPX-packed"
+                fi
+            fi
+            for browser in chromium firefox; do
+                for f in manifest.json background.js content.js; do
+                    need_file "usr/share/gorca/webbridge/$browser/$f" "gorca-web $browser $f"
+                done
+            done
+            if [ -d "$root/usr/share/gorca/webbridge" ]; then
+                if python3 -I - "$root/usr/share/gorca/webbridge" <<'PY'
+import json, os, sys
+root = sys.argv[1]
+assert sorted(os.listdir(root)) == ["chromium", "firefox"], os.listdir(root)
+for browser in ("chromium", "firefox"):
+    bdir = os.path.join(root, browser)
+    assert sorted(os.listdir(bdir)) == ["background.js", "content.js", "manifest.json"], os.listdir(bdir)
+    for f in os.listdir(bdir):
+        p = os.path.join(bdir, f)
+        assert os.path.isfile(p) and os.path.getsize(p) > 0, p
+    m = json.load(open(os.path.join(bdir, "manifest.json"), encoding="utf-8"))
+    assert m.get("manifest_version") == 3, browser
+    assert m.get("name") == "gorca-web" and m.get("version"), browser
+    if browser == "chromium":
+        assert m.get("key") and m.get("background", {}).get("service_worker"), browser
+    else:
+        assert m.get("browser_specific_settings", {}).get("gecko", {}).get("id") == "gorca-web@gorca.local", browser
+        assert m.get("background", {}).get("scripts"), browser
+PY
+                then ok "gorca-web manifests valid for chromium and firefox (MV3)"; else bad "gorca-web extension assets invalid"; fi
             fi
             ;;
         gorca-settings)
