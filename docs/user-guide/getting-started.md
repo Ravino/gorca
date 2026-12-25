@@ -1,4 +1,4 @@
-# Getting started with gorca (0.9.3 patch release)
+# Getting started with gorca (0.10.0)
 
 gorca is an asynchronous screen reader for Linux GNOME. It reads the AT-SPI2 accessibility bus
 (or an AccessKit-tree connector when enabled), speaks through voicego or speech-dispatcher, and
@@ -8,28 +8,33 @@ notes. Installation details (Debian packages and apt repository, or the portable
 [Installing gorca](install.md); every bindable command and CLI subcommand is in
 [gorca command reference](commands.md).
 
-> **Status of the 0.9.3 patch release.** `v0.9.3` is the current fix-forward patch over the
-> immutable `v0.9.2`, `v0.9.1` and `v0.9.0` releases (2026-12-24); it fixes the two CI-only
-> failures on the `v0.9.2` tag (the AccessKit acceptance-metric wait and the dash-shell apt
-> staging step) plus a `gorca-fact-api` slice-time test flake exposed on main; no runtime,
-> schema, default or CLI changes. `v0.9.2` fixed the Cargo 1.99 offline boolean in the Debian
-> source-package job that kept the `v0.9.1` tag CI red; `v0.9.1` fixed the red `v0.9.0` tag CI
-> (container ownership/epoch and timing-sensitive tests) and split/parallelized CI/CD. `v0.9.0` shipped the Debian packages and apt
-> repository build (0.9d1), the reversible GNOME switch takeover and read-only Orca import
-> (0.9d2), the first-run onboarding runtime and this guide (0.9d3), the 0.9a–0.9c model/map/
-> weights previews and the 0.9d0 fixes. The interactive tutorial, `gorca tutorial`,
-> `gorca onboarding start|reset|status`, `gorca help [topic]` and `gorca doctor` are part of the
-> 0.9d3 runtime and listed by `gorca --help`. The 0.9d4 72-hour soak and security/licence audit
-> were moved to the backlog by the owner decision of 2026-12-24 and are not part of 0.9.0; the
-> release does not claim those gates. The `.deb`s and unsigned apt staging are release assets;
-> the signed apt repository awaits the owner key ceremony, piuparts has not been run, GNOME
-> Shell 49 is unverified, and live takeover remains an owner-only action. Preview features
-> remain off by default and no default-on decision has been made.
+> **Status of the 0.10.0 release.** `v0.10.0` is the current early-alpha quick-win release
+> (2026-12-25): schema 13 turns the implemented preview layers, plugins, virtual actions and
+> synthetic structures on by default with per-key `false` kill-switches and safe mode forcing
+> experimental flags off (`experimental.learned_weights` stays off because no qualified weights
+> pack is bundled); all four presets bind quick-access chords; representation coverage and its
+> field cache cover native apps, terminal and desktop as well as web documents; all 38 remaining
+> NVDA M7 quick-navigation/info commands plus `gorca.quit` are implemented (356 commands, 355
+> implemented / 1 planned `debug.explain_last` in release builds); Telegram Web fixes ship with
+> pin `7f5de7e5…`; W-1 adds plugin `Check` state, browse list-item selection speech and
+> `ActionClass` priority; ADR-0040 is Proposed. The previous `v0.9.3` was a fix-forward patch over
+> the immutable `v0.9.2`, `v0.9.1` and `v0.9.0` releases; 0.9.0 shipped Debian packages and apt
+> repository build (0.9d1), reversible GNOME switch takeover and read-only Orca import (0.9d2),
+> first-run onboarding and this guide (0.9d3), the 0.9a–0.9c model/map/weights previews and 0.9d0
+> fixes. The interactive tutorial, `gorca tutorial`, `gorca onboarding start|reset|status`,
+> `gorca help [topic]` and `gorca doctor` are part of the 0.9d3 runtime and listed by
+> `gorca --help`. The 0.9d4 72-hour soak and security/licence audit were moved to the backlog by
+> the owner decision of 2026-12-24 and are not part of this release; no soak/audit gate is
+> claimed. The `.deb`s and unsigned apt staging are release assets; the signed apt repository
+> awaits the owner key ceremony, piuparts has not been run, GNOME Shell 49 is unverified, and live
+> takeover remains an owner-only action. Residual limits: source-side `aria-details` target
+> mapping is not wired yet, and "page refreshed" wording can apply to a non-web app with browse
+> enabled.
 
 ## Install and open gorca
 
 On Debian 13 (trixie) with GNOME 48, the supported path is the signed apt repository once the
-owner publishes it; the 0.9.2 release currently provides the five `.deb` packages and unsigned
+owner publishes it; the 0.10.0 release currently provides the five `.deb` packages and unsigned
 apt staging as release assets, and the repository signing key ceremony is pending:
 
 ```sh
@@ -245,12 +250,13 @@ over a shipped preset and your `[keymap.*]` tables:
   current binding; learn mode speaks the description of the command under your chord. The full
   list is in [commands.md](commands.md) and `gorca ctl commands list`.
 - **Binding your own:** edit `[keymap.<context>]` in `gorca.toml` or run, for example,
-  `gorca ctl commands bind focus "gorca+alt+s" info.suggestions`. Preview commands have no
-  default bindings; Map navigation has defaults in `[keymap.map]`, while `map.open`,
-  `map.source` and `map.exit` are unbound. Bind them explicitly in a context they allow. A
-  user-bound chord is
-  grabbed only while the feature's preview gate is open, and reaches the application while it
-  is closed.
+  `gorca ctl commands bind focus "gorca+alt+shift+n" notifications.list`. The presets bind the
+  quick-access preview commands in focus/browse/review (`gorca+alt+c/l/a/r/s/e/g`, plus
+  `gorca+alt+m` for `browse.map` in browse/review) and `map.open`/`map.source` on
+  `gorca+alt+shift+m`/`s`; Map navigation has defaults in `[keymap.map]` including
+  `map.exit` on `q`. Override or unbind them in a context they allow. A user-bound chord is
+  grabbed only while the feature's kill-switch is on, and reaches the application while it
+  is off.
 
 ## Braille helper notes
 
@@ -276,9 +282,10 @@ translation and BrlAPI run in a small host-glibc helper, `gorca-braille-helper`:
 
 ## Optional 0.9 preview surfaces
 
-The 0.9.0 RC includes the 0.9a–0.9c adaptive previews, all **off by default**, restart-scoped and
-forced off in safe mode. Preview commands have no default bindings except the map-mode
-navigation keys in `[keymap.map]`, active only while the map is open:
+The 0.9a–0.9c adaptive layers, representation/related/summaries, content/experience maps and
+plugin hints are **on by default** from schema 13, restart-scoped and forced off in safe mode;
+each `[experimental]` key is a `false` kill-switch. Preview commands are bound in focus, browse
+and review, and map mode has defaults in `[keymap.map]` active only while the map is open:
 
 - **Experience model and experience map:** `experimental.experience_model` and
   `experimental.experience_map` are active from 0.9.0 (GRU `gorca.exp.v2` checkpoint, local
@@ -294,11 +301,12 @@ navigation keys in `[keymap.map]`, active only while the map is open:
   suggestions. `gorca weights verify` now prints the actual pack format (`gorca.weights.v1` or
   `gorca.weights.v2`). Attention tensors in the v2 pack are identity `W` and zero `a` (uniform
   neighbour attention); attention training is deferred.
-- **Weights packs:** no weights pack is bundled in the 0.9.0 RC. The 0.8.1 real-corpus candidate
-  remains opt-in and manual; `learned_weights` stays off. Verify a pack with
+- **Weights packs:** no qualified weights pack is bundled. The 0.8.1 real-corpus candidate
+  remains opt-in and manual; `learned_weights` stays off by default. Verify a pack with
   `gorca weights verify PATH --json`.
-- **No default-on:** every preview remains opt-in until the blind-user study; the study
-  protocol is in [`docs/plan/study-protocol.md`](../plan/study-protocol.md).
+- **Kill-switches:** set any `[experimental]` key to `false` to turn that layer off; safe mode
+  forces every preview layer off without changing the file. The blind-user study protocol is in
+  [`docs/plan/study-protocol.md`](../plan/study-protocol.md).
 
 ## Next steps and troubleshooting
 

@@ -2,9 +2,9 @@
 
 This reference lists the **gorca commands** you can bind in the key map and invoke in learn mode, and the **`gorca` command-line interface**. It is generated from the command table in `crates/gorca-core/src/commands/table.rs` and the English and Russian message catalogs (`crates/gorca-i18n/catalog/{en,ru}/commands.msg`) so the command names, contexts, runtime requirements and descriptions match the build. The `gorca --help` output is also rendered as the `gorca(1)` manual page in the Debian package.
 
-Every gorca command has a stable dotted identifier such as `speech.stop` or `browse.gist`. No command added after 0.5 ships with a default binding: bind it in `gorca.toml` under `[keymap.<context>]` or with `gorca ctl commands bind <context> <chord> <command>`. The allowed contexts are `global`, `focus`, `browse`, `review`, `chooser`, `prompt` and `map`. Pressing a command's chord in a context that does not allow it is refused; a command whose runtime requirement is not met answers with its boundary message instead of acting. The Russian description is the catalog string spoken in learn mode when the UI language is Russian.
+Every gorca command has a stable dotted identifier such as `speech.stop` or `browse.gist`. Commands added after 0.5 start unbound unless they are part of the shipped quick-access set; bind any command in `gorca.toml` under `[keymap.<context>]` or with `gorca ctl commands bind <context> <chord> <command>`. The allowed contexts are `global`, `focus`, `browse`, `review`, `chooser`, `prompt` and `map`. Pressing a command's chord in a context that does not allow it is refused; a command whose runtime requirement is not met answers with its boundary message instead of acting. The Russian description is the catalog string spoken in learn mode when the UI language is Russian.
 
-> **Status note (0.9.0 RC docs sync).** The command table contains 356 commands; 317 are implemented and 39 are declared as planned (inert, learn mode says "not available yet"). The planned commands are listed with **planned** in the State column. Preview commands (`experimental.*`) and experience/map features remain off by default and are restart-scoped; their commands have no global default bindings, while the map-mode navigation keys ship as mode-local defaults in `[keymap.map]` (see the Map mode section). The onboarding commands (`onboarding.start`, `onboarding.reset`, `onboarding.status`) are implemented in 0.9d3.
+> **Status note (schema 13 defaults).** The command table contains 356 commands; 355 are implemented and 1 is declared as planned in release builds (`debug.explain_last`, implemented in dev builds only; inert and learn mode says "not available yet" in release). The planned commands are listed with **planned** in the State column. The implemented preview layers (`experimental.*`), plugins, virtual actions and synthetic structures are on by default from schema 13 and restart-scoped, each with a `false` kill-switch; `experimental.learned_weights` stays off because no qualified pack is bundled. In all four presets the quick-access commands are bound in `[keymap.focus]`, `[keymap.browse]` and `[keymap.review]`: `gorca+alt+c` `info.coverage`, `gorca+alt+l` `browse.coverage_list`, `gorca+alt+a` `browse.coverage_alternative`, `gorca+alt+r` `browse.related`, `gorca+alt+s` `info.suggestions`, `gorca+alt+e` `browse.experience_map`, `gorca+alt+g` `browse.gist`, `gorca+alt+n` `notifications.list`, `gorca+alt+h` `input.command_list`, `gorca+alt+o` `onboarding.start`, `gorca+alt+x` `experience.reset`, `gorca+alt+shift+m` `map.open` and `gorca+alt+shift+s` `map.source`; `gorca+alt+m` opens `browse.map` in browse and review only. Map navigation has defaults in `[keymap.map]`. The onboarding commands (`onboarding.start`, `onboarding.reset`, `onboarding.status`) are implemented in 0.9d3.
 
 ## Command-line interface (`gorca`)
 
@@ -101,10 +101,10 @@ Columns: **Command** is the stable id used in `[keymap.*]`, `gorca ctl commands 
 | `info.status_bar` | report the status bar | сообщить строку состояния | all contexts | — | implemented |
 | `info.read_window` | read the whole window | прочитать всё окно | all contexts | — | implemented |
 | `info.battery` | report the battery state | сообщить состояние батареи | all contexts | — | implemented |
-| `info.focus_shortcut` | report the shortcut of the focused object | сообщить сочетание клавиш текущего объекта | all contexts | — | planned |
+| `info.focus_shortcut` | report the shortcut of the focused object | сообщить сочетание клавиш текущего объекта | all contexts | — | implemented |
 | `info.clipboard` | report the clipboard text | сообщить текст в буфере обмена | all contexts | — | implemented |
-| `info.link_destination` | report the link destination | сообщить адрес ссылки | all contexts | — | planned |
-| `info.details` | report details of the object | сообщить подробности об объекте | all contexts | — | planned |
+| `info.link_destination` | report the link destination | сообщить адрес ссылки | all contexts | — | implemented |
+| `info.details` | report details of the object | сообщить подробности об объекте | all contexts | — | implemented |
 | `info.caret_where` | report the caret or focus location; twice: add the surface | сообщить положение курсора ввода или фокуса; дважды: добавить поверхность | all contexts | — | implemented |
 | `info.coverage` | report coverage of the current scope; twice for role classes and the nearest covered alternative (requires experimental.representation) | сообщить покрытие текущей области; дважды: классы требований и ближайшую покрытую альтернативу (нужно experimental.representation) | focus, browse, review | experimental.representation | implemented |
 | `info.suggestions` | show context navigation suggestions | показать подсказки навигации для текущего контекста | focus, browse, review | — | implemented |
@@ -224,8 +224,8 @@ Columns: **Command** is the stable id used in `[keymap.*]`, `gorca ctl commands 
 | `browse.find` | find text in the document | найти текст в документе | all contexts | — | implemented |
 | `browse.find_next` | find the next match | найти следующее совпадение | all contexts | — | implemented |
 | `browse.find_prev` | find the previous match | найти предыдущее совпадение | all contexts | — | implemented |
-| `browse.refresh` | refresh the document | обновить документ | all contexts | — | planned |
-| `browse.live_regions_toggle` | toggle live region announcements | включить или выключить объявления динамических областей | all contexts | — | planned |
+| `browse.refresh` | refresh the document | обновить документ | all contexts | — | implemented |
+| `browse.live_regions_toggle` | toggle live region announcements | включить или выключить объявления динамических областей | all contexts | — | implemented |
 | `browse.activate` | activate the object | активировать объект | browse | — | implemented |
 | `browse.container_start` | move to the start of the container | перейти в начало контейнера | browse | — | implemented |
 | `browse.container_end` | move to the end of the container | перейти в конец контейнера | browse | — | implemented |
@@ -290,12 +290,12 @@ Columns: **Command** is the stable id used in `[keymap.*]`, `gorca ctl commands 
 | `quicknav.prev.heading5` | move to the previous heading5 | перейти к предыдущему заголовку уровня 5 | browse | — | implemented |
 | `quicknav.next.heading6` | move to the next heading6 | перейти к следующему заголовку уровня 6 | browse | — | implemented |
 | `quicknav.prev.heading6` | move to the previous heading6 | перейти к предыдущему заголовку уровня 6 | browse | — | implemented |
-| `quicknav.next.heading7` | move to the next heading7 | перейти к следующему заголовку уровня 7 | browse | — | planned |
-| `quicknav.prev.heading7` | move to the previous heading7 | перейти к предыдущему заголовку уровня 7 | browse | — | planned |
-| `quicknav.next.heading8` | move to the next heading8 | перейти к следующему заголовку уровня 8 | browse | — | planned |
-| `quicknav.prev.heading8` | move to the previous heading8 | перейти к предыдущему заголовку уровня 8 | browse | — | planned |
-| `quicknav.next.heading9` | move to the next heading9 | перейти к следующему заголовку уровня 9 | browse | — | planned |
-| `quicknav.prev.heading9` | move to the previous heading9 | перейти к предыдущему заголовку уровня 9 | browse | — | planned |
+| `quicknav.next.heading7` | move to the next heading7 | перейти к следующему заголовку уровня 7 | browse | — | implemented |
+| `quicknav.prev.heading7` | move to the previous heading7 | перейти к предыдущему заголовку уровня 7 | browse | — | implemented |
+| `quicknav.next.heading8` | move to the next heading8 | перейти к следующему заголовку уровня 8 | browse | — | implemented |
+| `quicknav.prev.heading8` | move to the previous heading8 | перейти к предыдущему заголовку уровня 8 | browse | — | implemented |
+| `quicknav.next.heading9` | move to the next heading9 | перейти к следующему заголовку уровня 9 | browse | — | implemented |
+| `quicknav.prev.heading9` | move to the previous heading9 | перейти к предыдущему заголовку уровня 9 | browse | — | implemented |
 | `quicknav.next.link` | move to the next link | перейти к следующей ссылке | browse | — | implemented |
 | `quicknav.prev.link` | move to the previous link | перейти к предыдущей ссылке | browse | — | implemented |
 | `quicknav.next.visited` | move to the next visited | перейти к следующей посещённой ссылке | browse | — | implemented |
@@ -342,34 +342,34 @@ Columns: **Command** is the stable id used in `[keymap.*]`, `gorca ctl commands 
 | `quicknav.prev.table` | move to the previous table | перейти к предыдущей таблице | browse | — | implemented |
 | `quicknav.next.clickable` | move to the next clickable | перейти к следующему элементу с действием по щелчку | browse | — | implemented |
 | `quicknav.prev.clickable` | move to the previous clickable | перейти к предыдущему элементу с действием по щелчку | browse | — | implemented |
-| `quicknav.next.slider` | move to the next slider | перейти к следующему ползунку | browse | — | planned |
-| `quicknav.prev.slider` | move to the previous slider | перейти к предыдущему ползунку | browse | — | planned |
+| `quicknav.next.slider` | move to the next slider | перейти к следующему ползунку | browse | — | implemented |
+| `quicknav.prev.slider` | move to the previous slider | перейти к предыдущему ползунку | browse | — | implemented |
 | `quicknav.next.article` | move to the next article | перейти к следующей статье | browse | — | implemented |
 | `quicknav.prev.article` | move to the previous article | перейти к предыдущей статье | browse | — | implemented |
-| `quicknav.next.grouping` | move to the next grouping | перейти к следующей группе | browse | — | planned |
-| `quicknav.prev.grouping` | move to the previous grouping | перейти к предыдущей группе | browse | — | planned |
-| `quicknav.next.tab` | move to the next tab | перейти к следующей вкладке | browse | — | planned |
-| `quicknav.prev.tab` | move to the previous tab | перейти к предыдущей вкладке | browse | — | planned |
-| `quicknav.next.figure` | move to the next figure | перейти к следующей иллюстрации | browse | — | planned |
-| `quicknav.prev.figure` | move to the previous figure | перейти к предыдущей иллюстрации | browse | — | planned |
-| `quicknav.next.menu_item` | move to the next menu item | перейти к следующему пункту меню | browse | — | planned |
-| `quicknav.prev.menu_item` | move to the previous menu item | перейти к предыдущему пункту меню | browse | — | planned |
-| `quicknav.next.toggle_button` | move to the next toggle button | перейти к следующей кнопке-переключателю | browse | — | planned |
-| `quicknav.prev.toggle_button` | move to the previous toggle button | перейти к предыдущей кнопке-переключателю | browse | — | planned |
-| `quicknav.next.progress_bar` | move to the next progress bar | перейти к следующему индикатору выполнения | browse | — | planned |
-| `quicknav.prev.progress_bar` | move to the previous progress bar | перейти к предыдущему индикатору выполнения | browse | — | planned |
-| `quicknav.next.math` | move to the next math | перейти к следующей формуле | browse | — | planned |
-| `quicknav.prev.math` | move to the previous math | перейти к предыдущей формуле | browse | — | planned |
-| `quicknav.next.live_region` | move to the next live region | перейти к следующей динамической области | browse | — | planned |
-| `quicknav.prev.live_region` | move to the previous live region | перейти к предыдущей динамической области | browse | — | planned |
-| `quicknav.next.last_live_region` | move to the next last live region | перейти к следующей последней динамической области | browse | — | planned |
-| `quicknav.prev.last_live_region` | move to the previous last live region | перейти к предыдущей последней динамической области | browse | — | planned |
-| `quicknav.next.same_style` | move to the next same style | перейти к следующему тексту того же стиля | browse | — | planned |
-| `quicknav.prev.same_style` | move to the previous same style | перейти к предыдущему тексту того же стиля | browse | — | planned |
-| `quicknav.next.different_style` | move to the next different style | перейти к следующему тексту другого стиля | browse | — | planned |
-| `quicknav.prev.different_style` | move to the previous different style | перейти к предыдущему тексту другого стиля | browse | — | planned |
-| `quicknav.next.reference` | move to the next reference | перейти к следующей сноске | browse | — | planned |
-| `quicknav.prev.reference` | move to the previous reference | перейти к предыдущей сноске | browse | — | planned |
+| `quicknav.next.grouping` | move to the next grouping | перейти к следующей группе | browse | — | implemented |
+| `quicknav.prev.grouping` | move to the previous grouping | перейти к предыдущей группе | browse | — | implemented |
+| `quicknav.next.tab` | move to the next tab | перейти к следующей вкладке | browse | — | implemented |
+| `quicknav.prev.tab` | move to the previous tab | перейти к предыдущей вкладке | browse | — | implemented |
+| `quicknav.next.figure` | move to the next figure | перейти к следующей иллюстрации | browse | — | implemented |
+| `quicknav.prev.figure` | move to the previous figure | перейти к предыдущей иллюстрации | browse | — | implemented |
+| `quicknav.next.menu_item` | move to the next menu item | перейти к следующему пункту меню | browse | — | implemented |
+| `quicknav.prev.menu_item` | move to the previous menu item | перейти к предыдущему пункту меню | browse | — | implemented |
+| `quicknav.next.toggle_button` | move to the next toggle button | перейти к следующей кнопке-переключателю | browse | — | implemented |
+| `quicknav.prev.toggle_button` | move to the previous toggle button | перейти к предыдущей кнопке-переключателю | browse | — | implemented |
+| `quicknav.next.progress_bar` | move to the next progress bar | перейти к следующему индикатору выполнения | browse | — | implemented |
+| `quicknav.prev.progress_bar` | move to the previous progress bar | перейти к предыдущему индикатору выполнения | browse | — | implemented |
+| `quicknav.next.math` | move to the next math | перейти к следующей формуле | browse | — | implemented |
+| `quicknav.prev.math` | move to the previous math | перейти к предыдущей формуле | browse | — | implemented |
+| `quicknav.next.live_region` | move to the next live region | перейти к следующей динамической области | browse | — | implemented |
+| `quicknav.prev.live_region` | move to the previous live region | перейти к предыдущей динамической области | browse | — | implemented |
+| `quicknav.next.last_live_region` | move to the next last live region | перейти к следующей последней динамической области | browse | — | implemented |
+| `quicknav.prev.last_live_region` | move to the previous last live region | перейти к предыдущей последней динамической области | browse | — | implemented |
+| `quicknav.next.same_style` | move to the next same style | перейти к следующему тексту того же стиля | browse | — | implemented |
+| `quicknav.prev.same_style` | move to the previous same style | перейти к предыдущему тексту того же стиля | browse | — | implemented |
+| `quicknav.next.different_style` | move to the next different style | перейти к следующему тексту другого стиля | browse | — | implemented |
+| `quicknav.prev.different_style` | move to the previous different style | перейти к предыдущему тексту другого стиля | browse | — | implemented |
+| `quicknav.next.reference` | move to the next reference | перейти к следующей сноске | browse | — | implemented |
+| `quicknav.prev.reference` | move to the previous reference | перейти к предыдущей сноске | browse | — | implemented |
 
 ### Table navigation
 
@@ -510,7 +510,7 @@ Columns: **Command** is the stable id used in `[keymap.*]`, `gorca ctl commands 
 
 | Command | English | Русский | Contexts | Requires | State |
 |---|---|---|---|---|---|
-| `gorca.quit` | quit the screen reader | выйти из программы экранного доступа | all contexts | — | planned |
+| `gorca.quit` | quit the screen reader | выйти из программы экранного доступа | all contexts | — | implemented |
 
 ### Notifications
 
@@ -547,9 +547,10 @@ Columns: **Command** is the stable id used in `[keymap.*]`, `gorca ctl commands 
 The presets bind the map-mode defaults in `[keymap.map]`: arrows to `map.move_*`, Return/KP_Enter
 to `map.zoom_in` (which activates the current member once in Members), Space to `map.activate`,
 Escape/Backspace to `map.zoom_out` (which exits at the top level), Tab/Shift+Tab to
-`map.members_next/prev`, and L/W/F to `map.lens/where/focus`. `map.open`, `map.source` and
-`map.exit` ship unbound; bind them in a context the command allows (for example
-`gorca ctl commands bind global "gorca+alt+shift+m" map.source`).
+`map.members_next/prev`, L/W/F to `map.lens/where/focus`, and `q` or `gorca+alt+shift+m` to
+`map.exit`. `map.open` and `map.source` are bound in focus, browse and review on
+`gorca+alt+shift+m` and `gorca+alt+shift+s`. Override or unbind any chord in `[keymap.<context>]`
+or with `gorca ctl commands bind`; pick a context the command allows.
 
 ## Key map presets and binding commands
 
@@ -559,11 +560,10 @@ Binding examples:
 
 ```sh
 gorca ctl commands list                    # effective chords and overrides
-gorca ctl commands bind focus "gorca+alt+s" info.suggestions
-gorca ctl commands bind browse "gorca+alt+g" browse.gist
-gorca ctl commands bind browse "gorca+alt+m" map.open
-gorca ctl commands bind global "gorca+alt+shift+m" map.source
-gorca ctl commands bind focus "gorca+alt+shift+r" experience.reset
+gorca ctl commands bind focus "gorca+alt+shift+n" notifications.list
+gorca ctl commands bind browse "gorca+alt+shift+b" browse.gist
+gorca ctl commands bind browse "gorca+alt+shift+m" map.open
+gorca ctl commands bind focus "gorca+alt+shift+s" map.source
 gorca ctl commands bind map "j" map.move_down     # Map-context defaults are in [keymap.map]
 ```
 

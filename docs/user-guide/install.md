@@ -1,8 +1,9 @@
-# Installing gorca (0.9.3)
+# Installing gorca (0.10.0)
 
-The 0.9.3 patch release (over immutable 0.9.2, 0.9.1 and 0.9.0; CI-only fixes, no runtime
-changes) provides **Debian packages and an apt repository build** on top of the portable
-static-musl bundle introduced in 0.9.0. On Debian 13 (trixie) with GNOME 48, install from the gorca apt repository
+The 0.10.0 release (quick-win batch: schema 13 defaults-on with kill-switches, universal
+representation coverage/cache, NVDA M7 quick-navigation/info commands, Telegram Web fixes,
+W-1/W-0, ADR-0040 Proposed) provides **Debian packages and an apt repository build** on top of
+the portable static-musl bundle introduced in 0.9.0. On Debian 13 (trixie) with GNOME 48, install from the gorca apt repository
 once the owner has signed and published it, or install the unsigned `.deb` release assets
 directly; on other x86_64 distributions, use the portable tarball. Both install the daemon,
 the host-glibc braille helper sidecar, the WASM extensions, the pinned first-party plugin
@@ -36,7 +37,7 @@ before publishing the `apt-repo` branch (no signing key is stored in the reposit
 **Keyring.** Install the owner's public key package from the repository (or download
 `gorca-archive-keyring.asc`/`.gpg` and verify the fingerprint out of band). The key's UID and
 fingerprint are published in the release notes for the tag; the key ceremony is an owner step
-and the 0.9.3 staging is unsigned until the owner signs it. Never use `apt-key` or
+and the 0.10.0 staging is unsigned until the owner signs it. Never use `apt-key` or
 `[trusted=yes]`.
 
 ```sh
@@ -61,8 +62,8 @@ deb [signed-by=/usr/share/keyrings/gorca-archive-keyring.gpg] https://ravino.git
 deb [signed-by=/usr/share/keyrings/gorca-archive-keyring.gpg] https://ravino.github.io/gorca/apt trixie preview
 ```
 
-`main` is for stable tags and carries `0.9.3-1` (`0.9.2-1`, `0.9.1-1` and `0.9.0-1` remain on the
-immutable 0.9.2, 0.9.1 and 0.9.0 releases); `preview` carries `-rc`/`-beta`/`-alpha` versions. `apt install`
+`main` is for stable tags and carries `0.10.0-1` (`0.9.3-1`, `0.9.2-1`, `0.9.1-1` and `0.9.0-1` remain on the
+immutable 0.9.3, 0.9.2, 0.9.1 and 0.9.0 releases); `preview` carries `-rc`/`-beta`/`-alpha` versions. `apt install`
 installs and enables nothing at login: it copies the files, does not start the reader, does not
 enable the user units and does not change GNOME's screen-reader GSetting. Start or stop gorca
 with **Super+Alt+G** or the user unit, and opt into the GNOME switch takeover per user with
@@ -343,10 +344,10 @@ a `.bak` directory left inside the addons directory would itself be parsed and r
 third-party packages in `~/.local/share/gorca/plugins/` are not touched by the installer.
 
 First-party packages are read only at daemon startup; after installing or upgrading them, restart
-gorca (Super+Alt+G twice or `systemctl --user restart gorca.service`). Loading still requires
-`[plugins] enabled = true` in `gorca.toml` (off by default). A **fresh profile has no `[plugins]`
-section**, so even the installed Telegram Web package stays off until you add
-`[plugins] enabled = true` and restart gorca. `gorca plugin list --json` shows the
+gorca (Super+Alt+G twice or `systemctl --user restart gorca.service`). Plugins are enabled by
+default (`[plugins] enabled = true` from schema 13), so installed pinned first-party packages load
+out of the box; set `enabled = false` in `gorca.toml` to turn the plugin runtime off. A fresh
+profile has no `[plugins]` section and uses the default. `gorca plugin list --json` shows the
 installed first-party packages; a private-session daemon log shows
 `plugin loaded id=gorca.telegram-web tier=FirstParty` when it is accepted. `gorca plugin pins`
 prints both compiled-in first-party pins; the installer uses it to verify UPX-packed binaries,
@@ -594,14 +595,15 @@ without the plugin step.
 `--verify` uses the same options as the install. To test the keybinding without touching the
 desktop, run with a temporary `HOME`/`XDG_CONFIG_HOME` and `GSETTINGS_BACKEND=keyfile`.
 
-## Limitations (0.9.3)
+## Limitations (0.10.0)
 
-- Plugins are experimental and off by default (`[plugins] enabled = false`). The plain-binary
+- Plugins are on by default from schema 13 (`[plugins] enabled = true`); set
+  `[plugins] enabled = false` to turn them off. The plain-binary
   installer **does** install and verify the pinned first-party packages under
-  `/usr/lib/gorca/addons`; loading still needs `[plugins] enabled = true` and a gorca restart,
-  and a fresh profile has no `[plugins]` section at all. Third-party packages via
-  `gorca plugin install` and packages in `~/.local/share/gorca/plugins` remain a manual step and
-  are never touched by the installer. Application-scoped third-party plugins also stay off any
+  `/usr/lib/gorca/addons`, and a fresh profile loads them without a `[plugins]` section.
+  Third-party packages via `gorca plugin install` and packages in
+  `~/.local/share/gorca/plugins` remain a manual step, require an explicit trust record and are
+  never touched by the installer. Application-scoped third-party plugins also stay off any
   scope containing a terminal node (slice 12h is deferred). Extension and settings catalogs
   (`en`, `ru`) are installed with their components; plugin catalogs ship inside the plugin
   package.
@@ -625,6 +627,8 @@ desktop, run with a temporary `HOME`/`XDG_CONFIG_HOME` and `GSETTINGS_BACKEND=ke
 - Lintian 2.122 ran locally for the 0.9d1 packages with `--fail-on error` (exit 0, warnings
   only); piuparts has not been run (documented limitation; CI `lintian` job prepared). The signed
   apt repository awaits the owner key ceremony; the `.deb` set and unsigned apt staging are
-  release assets. No weights pack is bundled (the v2 candidate stays local-only/unqualified);
-  preview features stay off by default and attention tensor training is deferred. GNOME Shell 49
+  release assets. No qualified weights pack is bundled (the v2 candidate stays
+  local-only/unqualified); implemented preview features are on by default from schema 13 with
+  `false` kill-switches (`learned_weights` stays off), and attention tensor training is deferred.
+  GNOME Shell 49
   is unverified, and takeover activation on a live desktop is an owner-only action.

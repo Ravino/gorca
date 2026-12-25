@@ -1,12 +1,11 @@
 # Content backend and Related v2 (Block 0.7.0 preview)
 
-gorca 0.7.0 adds an opt-in, model-free **content backend** on top of the 0.6.0 presentation field:
+gorca 0.7.0 adds a model-free **content backend** on top of the 0.6.0 presentation field:
 multi-view content vectors, calibrated content similarity, one-step neighbour enrichment, an
 upgraded **Related v2** chooser and a separately scored semantic alternative for `Uncovered`
 nodes (ADR-0037, Block 0.7.0, schema 11). It is the same research preview as the
-[representation guide](representation.md): off by default, opt-in per key, restart-scoped,
-forced off in safe mode, with no new commands, no new default bindings, no new mode and no
-automatic announcements.
+[representation guide](representation.md): on by default from schema 13 with a `false`
+kill-switch per key, restart-scoped, forced off in safe mode, with no automatic announcements.
 
 The backend is deliberately separate from the presentation field. The presentation field
 answers *what a scope contains and what the enabled output channels can convey* (`phi`, `psi`,
@@ -46,13 +45,14 @@ Effective rules:
   gorca. `gorca config check` warns (never fails startup) when a dependent key is set without
   its parent. Safe mode forces all six `[experimental]` effective values off while the file
   stays editable, and logs one info line; no content worker, store or session key is created.
-- A schema 10 file migrates to schema 11 as a stamp-only edit that keeps comments, unknown keys
-  and values; both new keys default to `false`. Following the 0.7.0 folded fix, `gorca ctl
-  commands bind` now validates the command name and its context against the command table and
+- Schema bumps are stamp-only edits that keep comments, unknown keys and explicit values; in
+  schema 13 the implemented preview keys default to `true` and setting any of them to `false`
+  turns that layer off. Following the 0.7.0 folded fix, `gorca ctl
+  commands bind` validates the command name and its context against the command table and
   installed extension commands: an unknown command or a context the command does not allow is
   refused with a localized diagnostic and no config mutation.
 
-With the flags off, every 0.6.0 transcript, counter and golden is byte-identical.
+With the kill-switches off, every 0.6.0 transcript, counter and golden is byte-identical.
 
 ## Views, vectors and fusion
 
@@ -325,8 +325,9 @@ tests and tooling; there is no user-facing explain command and nothing here is s
   runtime (`max_content_hops > 1` is rejected; the two-hop helper is offline-only), abstractive
   summaries, a local model sidecar with explicit user-invoked model fetch, OCR/visual/
   description views via facts, and trained text encoders. No network code is added.
-- **Not default-on.** Preview stays opt-in until a blind-user study with a pre-registered
-  protocol; thesis effect sizes are not gorca targets.
+- **Kill-switch.** Set the `[experimental]` keys to `false` to turn the layers off; safe mode
+  forces them off. A blind-user study with a pre-registered protocol remains planned; thesis
+  effect sizes are not gorca targets.
 
 ## Where the code lives
 

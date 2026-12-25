@@ -1,6 +1,8 @@
 # ADR-0036: Block 0.6.0 — Math and immersive representation research preview
 
-- **Status:** Accepted (r1.2, 2026-12-22). Block 5 design for release 0.6.0, accepted by the
+- **Status:** Accepted (r1.2, 2026-12-22; r1.3 as-built note 2026-12-25: stale-while-rebuild
+  field refresh and schema 13 default-on flags, see §5.3 and `docs/decisions.md`). Block 5 design
+  for release 0.6.0, accepted by the
   orchestrator on 2026-12-22 with the as-built notes and accepted conditions in §12. r1.1
   ruling (review blocker R2): nearest covered alternative is defined for `Partial` nodes only;
   `ψ` is unchanged and remains `0` for any edge incident to an `Uncovered` (`φ = 0`) node, so
@@ -34,6 +36,7 @@
 | r1 | 2026-12-22 | Proposed. Block 0.6.0 design: corrected fixed-denominator presentation field, requirement/weight tables, exact small-set channel diagnostic, D(A) eval helper, R1/R2 coverage-orientation chooser and nearest covered alternative, optional R3/R4a content-keyed mini vectors and Related chooser, R4b gist/outline stretch, schema 10 `[experimental]`, slices 0.6a–0.6d. |
 | r1.1 | 2026-12-22 | Review blocker R2 ruling: §3.6 nearest covered alternative is **Partial-only**; `ψ` unchanged (`ψ = 0` for any edge incident to an `Uncovered` node with `φ = 0`), so `Uncovered` has no alternative in 0.6.0 (`alt_target = u32::MAX`, boundary "no covered alternative"); `info.coverage` ×2 and tests updated; Uncovered structural fallback deferred to 0.6.x. |
 | r1.2 | 2026-12-22 | Accepted for release 0.6.0 after review re-check (no code must-fix blockers) with as-built notes and accepted conditions in §12: R-8 logical cap vs measured RSS, related scope/deadline, R-9 load sensitivity, ru P@5 floor 0.55, Q-3 HMAC-SHA-256 fallback, evidence scope. |
+| r1.3 | 2026-12-25 | As-built post-0.6/0.9 changes recorded (not a design change): §5.3 cache serves a compatible Ready field across a revision-only live mirror bump while one coalesced background rebuild runs (stale-while-rebuild); epoch/revocation/X-5/X-6/X-10 secret marks and config reloads still drop entries immediately. Schema 13 defaults the preview/plugin/vactions flags on (ADR-0039 r2); see `docs/decisions.md` 2026-12-25. |
 
 ## 1. Context
 
@@ -842,7 +845,12 @@ secret/X-11 marks; `PrivacyPolicy::eligibility` is pure and runs before `Content
   LRU cache of scope fields capped at **32 MiB** (budget, not a navigation cap; eviction only
   loses a cache and the next command rebuilds). Entries are dropped immediately on scope close,
   app Gone, document close, secret/revocation/masking epoch bump, or config restart. `FieldKey`
-  includes the availability mask so toggling braille invalidates; no stale field is served.
+  includes the availability mask so toggling braille invalidates. **r1.3 as-built
+  (2026-12-25):** a compatible Ready field is served across a revision-only live mirror bump
+  while one coalesced background rebuild is queued (stale-while-rebuild, `FieldKey::compatible`
+  excludes revision); any key incompatibility, privacy/masking epoch bump, X-5/X-6/X-10 secret
+  mark or config load drops entries immediately, and the chooser issues at most one bounded
+  refresh per open, so no incompatible or pre-secret field is served.
 - **RAM bounds:** field snapshot ≈ 16 B/node (`NodeField`) + 8 B/node CSR offsets (forward+reverse)
   + ~4 B/content node status lists + 17 B/edge (4+1+2+2 forward + 4+4 reverse) ≈ **~28 B/node +
   17 B/edge** (≈ 0.48 MB for a 10k balanced tree, ≈ 4.8 MB for 100k); core `ScopeNodeRef` side
@@ -890,7 +898,7 @@ secret/X-11 marks; `PrivacyPolicy::eligibility` is pure and runs before `Content
 |---|---|---|
 | Flag off / safe mode | No worker, no cache, no allocations; commands answer "preview disabled" and do nothing; no new key grabs | `repr_safe_off`; restart with flag on |
 | Worker slow/hung/killed | Request fails at deadline +5 ms; `Failed` boundary sentence; core/Reader unaffected; worker task restarted | `repr_field_failures`; next explicit command retries |
-| Stale revision/epoch/revocation | Pending build cancelled; reply dropped; locked/secret entries dropped immediately; next command rebuilds | `repr_stale_drops`; no stale field served |
+| Stale revision/epoch/revocation | r1.3: a revision-only live bump keeps serving the last compatible Ready field while one coalesced background rebuild runs; an epoch/revocation/X-5/X-6/X-10 secret mark cancels pending work and drops entries immediately; replies outside the current key/job are dropped | `repr_stale_drops`; no incompatible or pre-secret field served |
 | Scope closed/app Gone/doc closed | Cached entry dropped; commands boundary "coverage unavailable"/scope gone | cache eviction; no leaked handles |
 | Snapshot truncated at `max_nodes` | `truncated = true`; summary says partial scope; export discloses; counts are of the built prefix | deterministic pre-order cut |
 | All nodes redacted/structural/unknown | Summary says counts (e.g. `0 covered, 0 …`); chooser empty → "no coverage items" (no mode) | no error |

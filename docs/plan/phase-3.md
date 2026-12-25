@@ -5,7 +5,7 @@ from this plan are recorded by the orchestrator in `docs/decisions.md`; the user
 milestones named there. The working version ladder (0.1 alpha to 1.0 GA) and the progress ledger are in
 §1.1; it supersedes the wave order in §5 where they differ.
 
-Inputs: `local-project-instructions.md`; `docs/plan/phase-2.md`; `docs/decisions.md` (through 2026-10-16); ADR-0001 (§5.5
+Inputs: `CLAUDE.md`; `docs/plan/phase-2.md`; `docs/decisions.md` (through 2026-10-16); ADR-0001 (§5.5
 identity, §6.5 failure isolation, §8 speech, §10 extensions, §16.3 open questions, §17.2 sign-offs);
 ADR-0002 (§13 phased rollout); ADR-0003 (web mirror, §11 browse mode, §21); ADR-0005 (commands, keymap,
 settings); ADR-0006 (review); ADR-0007 (text); ADR-0008 (web engine placement + Amendment 1);
@@ -68,9 +68,9 @@ Explicitly deferred out of Phase 2 and therefore candidates here:
 | NVDA-derived features (user request 2026-10-17): lock key announcements (Caps/Num/Scroll Lock), input help (gorca+1), speech history and copy last utterance, formatting info (gorca+F), indentation reporting by speech/tone, sleep mode per app, per-app configuration profiles, spell phonetically (double press), date/time and battery/status commands, review-cursor follow toggles | commands + settings; e2e per command | F0 / M12a / M13 / M14a / M15a (ranked and placed in `docs/plan/phase-3-features.md` §8, §12) |
 | Flat review, object navigation and mouse routing everywhere at NVDA parity (user request 2026-10-17), with seams for later graph/vector navigation | review line sources, ShellHelper virtual pointer, parity matrix R4 | **M21** (`docs/plan/phase-3-features.md` §9, §10) |
 | Text editors: gedit and GNOME Text Editor (baseline app scope, user request 2026-10-16) | e2e scenarios for editing, word/line/paragraph navigation, selection, find/replace, tabs; user checklist | M11 (wave 1); **baseline done 2026-10-17** (gaps: Text Editor find bar, tab names; see the report) |
-| LibreOffice and other apps | local-project-instructions.md "later" | Phase 4 (§10) |
+| LibreOffice and other apps | CLAUDE.md "later" | Phase 4 (§10) |
 
-### 1.1 Progress ledger and version ladder (2026-12-24)
+### 1.1 Progress ledger and version ladder (2026-12-25)
 
 The roadmap report `docs/reports/2026-12-18-architect-anamnesis-roadmap.md` was accepted as the working
 version ladder: 0.1 alpha (Phase 2 close-out + M11 + packaging slice), 0.2, 0.3, 0.4, 0.5, 0.6 (may slip),
@@ -101,7 +101,16 @@ without runtime/schema/default/CLI changes (`v0.9.0` assets immutable; see
 boolean that was the only failure on the `v0.9.1` tag source-package job (`v0.9.0`/`v0.9.1`
 assets immutable; see `docs/release/0.9.2-rc-notes.md`); patch `v0.9.3` (2026-12-24) fixes the
 `v0.9.2` tag testkit wait and apt-repo container shell issues plus the `gorca-fact-api` slice
-flake (`v0.9.0`–`v0.9.2` assets immutable; see `docs/release/0.9.3-rc-notes.md`); **RC evidence run `rc-gates-20261224T152230Z-reUT6s` is
+flake (`v0.9.0`–`v0.9.2` assets immutable; see `docs/release/0.9.3-rc-notes.md`); release `v0.10.0`
+(2026-12-25) is the quick-win batch "works out of the box everywhere": universal representation
+coverage/cache for native apps/terminal/desktop with stale-while-rebuild, schema 13 defaults-on
+for the implemented preview layers/plugins/vactions/synthetic structures with kill-switches and
+safe mode, all 38 planned NVDA M7 quick-nav/info commands plus `gorca.quit` (356 commands, 355
+implemented / 1 planned `debug.explain_last` release-only), Telegram Web selection/checkbox/menu/
+link fixes and pin `7f5de7e5…`, W-1 plugin Check/selection/ActionClass items with W-0
+measurements, and ADR-0040 Proposed (generic web activation; W-2/W-3 roadmap). Reviewer re-check
+accepted the batch (all 6 must-fix fixed, no blocker); schema 13; see
+`docs/release/0.10.0-rc-notes.md`; **RC evidence run `rc-gates-20261224T152230Z-reUT6s` is
 PARTIAL (13 PASS / 5 PARTIAL / 0 FAIL)**;
 by the owner decision of 2026-12-24 **0.9d4 (72 h soak + security/licence audit incl. legal
 `LICENSE-EXCEPTION` review) is moved to the backlog and excluded from 0.9.0 acceptance** (see
@@ -317,7 +326,7 @@ every merge, no core special cases). Added for Phase 3:
 - **PR-10 Release gates run authoritatively.** Every gate in §2.1 that is cited by the release checklist
   (M20) is measured on the quiet-host procedure (B-5 SPEC §7: interleaved arms, load and governor
   recorded). A gate that passes only on a quiet host is reported as such, not waived; failing results are
-  kept and labelled (local-project-instructions.md).
+  kept and labelled (CLAUDE.md).
 - **PR-11 Two languages from day one.** Every user-testable increment is checked in English and Russian
   (UI language and content language). Checklists carry both columns.
 - **PR-12 The user's safety net is part of every feature.** A feature that can leave the user without
@@ -387,7 +396,7 @@ upgrades it on the next explicit save, with a backup. Extension settings survive
 - **Supervisor state machine** (ADR-0013, new): `Starting → Running → Degraded{reason} → Restarting →
   CrashLoop → HandedOver`, driven by systemd (`Restart=on-failure`, `RestartSec` lowered to 200 ms,
   `StartLimitBurst=3`/`StartLimitIntervalSec=60`, `OnFailure=gorca-fallback.service`), never by gorca
-  killing anything it did not start (local-project-instructions.md hard rules). State restore on start: no persisted
+  killing anything it did not start (CLAUDE.md hard rules). State restore on start: no persisted
   "session"; the first focus re-read is the restore (cheap after B-1).
 - **Watchdog**: `Type=notify` + `WatchdogSec=2`; the notify ping is sent from a task that requires a
   round-trip through the Reader, input and speech lanes (a livelocked Reader stops the ping; ADR-0001
@@ -473,7 +482,7 @@ emoji and URLs are read sensibly in both languages.
   literal rules compiled to an Aho-Corasick automaton, regex rules to a `RegexSet`; applied per language
   segment after the verbalizer; versioned files (PR-9); "add pronunciation for the current word" command.
 - Sound icons (earcons) through the speech service (SSIP `SOUND_ICON`; voicego equivalent from track V),
-  never played in-process (local-project-instructions.md speech rule); fallback to words when the server lacks them.
+  never played in-process (CLAUDE.md speech rule); fallback to words when the server lacks them.
 - Voice inventory and selection API in `SpeechClient` (list voices per language, select, preview).
 - Emoji names from CLDR per language; URL and path reading modes.
 
@@ -767,13 +776,16 @@ grant, is off until the user opts in (ADR-0024 TP-2), and needs no core change.
 
 ### M20 — Release candidate and closed alpha
 
-**Status (2026-12-24):** `v0.9.0` is released (release candidate) with 0.9a–0.9c, 0.9d0, 0.9d1
+**Status (2026-12-25):** `v0.9.0` is released (release candidate) with 0.9a–0.9c, 0.9d0, 0.9d1
 Debian packaging/apt staging, 0.9d2 takeover/Orca import, 0.9d3 docs and 0.9d5 study protocol;
 patch `v0.9.1` is the fix-forward CI/packaging patch over immutable 0.9.0 (no runtime changes);
 patch `v0.9.2` fixes the Cargo 1.99 offline boolean in the source-package job, the only red job
 on the `v0.9.1` tag (no runtime changes; `v0.9.0`/`v0.9.1` assets immutable); patch `v0.9.3`
 fixes the `v0.9.2` tag testkit/apt-shell failures and a `gorca-fact-api` slice-time test flake
-(no runtime changes; `v0.9.0`–`v0.9.2` assets immutable);
+(no runtime changes; `v0.9.0`–`v0.9.2` assets immutable); release `v0.10.0` (2026-12-25) is the
+quick-win batch (schema 13 defaults-on with kill-switches and safe mode, universal representation
+coverage/cache, NVDA M7 quick-nav/info commands, Telegram Web fixes pin `7f5de7e5…`, W-1/W-0,
+ADR-0040 Proposed; see `docs/release/0.10.0-rc-notes.md`);
 final RC evidence `rc-gates-20261224T152230Z-reUT6s` is PARTIAL (13 PASS / 5 PARTIAL / 0 FAIL).
 By the owner decision of 2026-12-24, 0.9d4 (72 h H5 soak + security/licence audit incl. legal
 `LICENSE-EXCEPTION` review) is moved to the backlog and excluded from 0.9.0 acceptance;

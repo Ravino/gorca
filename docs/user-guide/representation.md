@@ -1,19 +1,21 @@
 # Math and immersive representation (research preview)
 
-gorca 0.6.0 introduced an opt-in research preview of richer reading representations based on the
+gorca 0.6.0 introduced a research preview of richer reading representations based on the
 deferred representation study and the typed weighted-graph accessibility model (ADR-0036); 0.7.0
 extends it with the model-free content backend (ADR-0037, schema 11); 0.8.0 added the
 experience and map preview, and 0.9.0 adds grouped Related, extractive gist (`browse.gist`) and
-the learned v2 pack format while keeping every preview off by default. It is not a new reading
+the learned v2 pack format. From schema 13 the implemented preview keys are on by default with
+per-key `false` kill-switches. It is not a new reading
 mode and it does not change normal speech, braille, focus, browse or review output. It adds
 explicit commands that (a) tell you what the current scope contains and what your currently
 enabled output channels can and cannot convey, (b) let you jump to the nearest covered
 alternative through the existing review and chooser interface, and (c) optionally open a RAM-only
 list of related content blocks.
 
-The preview is **off by default**, needs a gorca restart to enable, is forced off in safe mode,
-and is not default-on: no user study has been run yet, and the model behind it is heuristic in
-its tables and lexical in its related vectors. The preview never turns speech or braille on, off
+The preview is **on by default** from schema 13; setting `experimental.representation = false`
+(or any child key) turns it off, changes need a gorca restart, and safe mode forces it off. Its
+tables are heuristic and its related vectors lexical; a blind-user study has not been run. The
+preview never turns speech or braille on, off
 or into a different format, and it adds no automatic announcements.
 
 - Settings reference: [`docs/config-reference.md`](../config-reference.md#experimental-representation-preview)
@@ -23,17 +25,18 @@ or into a different format, and it adds no automatic announcements.
 
 ## Enable the preview
 
-The preview lives in schema 10/11 under `[experimental]` (schema 11 adds the two content-backend
-keys; defaults are off in both):
+The preview lives in `[experimental]` (schema 13); every implemented key defaults to `true`
+and is a kill-switch when set to `false`:
 
 ```toml
 [experimental]
 representation = true         # coverage summary, coverage chooser, nearest covered alternative
-related = true                # optional; RAM-only related index and Related chooser
-semantic_graph = true         # optional (schema 11); content backend, Related v2, content-view counts
-semantic_alternative = true   # optional (schema 11); semantic alternative for Uncovered nodes
-# summaries = true            # 0.9.0: extractive gist (browse.gist), needs representation + related
-# map_surface = true          # schema 12+: content map (see adaptive-layers.md)
+related = true                # RAM-only related index and Related chooser
+semantic_graph = true         # content backend, Related v2, content-view counts
+semantic_alternative = true   # semantic alternative for Uncovered nodes
+summaries = true              # extractive gist (browse.gist), needs representation + related
+map_surface = true            # content map (see adaptive-layers.md)
+# Set any key to false to turn that layer off; learned_weights stays false without a pack.
 ```
 
 Each key is a `Base` privacy setting with restart semantics: edit the global file and restart
@@ -43,26 +46,23 @@ restart). `related` only works when `representation` is also true; `semantic_gra
 `representation` and `semantic_graph`. `gorca config check` warns when a dependent key is set
 without its parent, but never fails startup. In safe mode (`--safe-mode` or the automatic
 safe-mode marker) all six effective values are forced off while the configuration file stays
-editable; gorca logs one info line and starts no preview worker. A schema 9 configuration
-migrates to schema 10 and a schema 10 configuration migrates to schema 11 as a stamp-only edit
-that keeps comments, unknown keys and values. The schema 11 content backend (views, calibrated
-similarity, Related v2 and the `Uncovered` semantic alternative) is described in
+editable; gorca logs one info line and starts no preview worker. Schema bumps are stamp-only edits
+that keep comments, unknown keys and explicit values; schema 12 migrates to schema 13 where the
+implemented `[experimental]` keys are on by default and explicit `false` values survive. The
+schema 11 content backend (views, calibrated similarity, Related v2 and the `Uncovered` semantic
+alternative) is described in
 [`docs/user-guide/content-backend.md`](content-backend.md); with `semantic_graph` and
 `semantic_alternative` off everything below behaves exactly as in 0.6.0.
 
-The preview commands have **no default key bindings**. Find them in the command list
-(`input.command_list`, or learn mode) and bind them yourself in `[keymap.<context>]` or with
-`gorca ctl`, for example:
-
-```sh
-gorca ctl commands bind focus "gorca+alt+c" info.coverage
-```
-
-Pick the command's allowed context (the preview commands are bound in `focus`, `browse` or
-`review`; bindings outside a command's contexts are refused), and pick an unused chord: a
-user-bound non-gorca chord is grabbed only while the corresponding preview flag is open, and
-while it is closed the key reaches the application. Invoking a preview
-command while its flag is off answers "preview disabled" and does nothing.
+The preview commands are **bound in the shipped presets** in `focus`, `browse` and `review`
+(`gorca+alt+c` `info.coverage`, `gorca+alt+l` `browse.coverage_list`, `gorca+alt+a`
+`browse.coverage_alternative`, `gorca+alt+r` `browse.related`, `gorca+alt+s` `info.suggestions`,
+`gorca+alt+e` `browse.experience_map`, `gorca+alt+g` `browse.gist`; `gorca+alt+m`
+`browse.map` in browse and review). Override or unbind them in `[keymap.<context>]` or with
+`gorca ctl commands bind`; a binding outside a command's allowed contexts is refused. A
+user-bound non-gorca chord is grabbed only while the corresponding kill-switch is on, and while
+it is off the key reaches the application. Invoking a preview command while its flag is off
+answers "preview disabled" and does nothing.
 
 | Command | What it does | Contexts |
 |---|---|---|
@@ -289,7 +289,7 @@ class/alternative) for tests and tooling. There is no separate user-facing `expl
   thresholds `theta = 0.5`, `lambda = 0.15` are heuristic priors, not calibrated against
   user data. Misclassification is possible on virtualised lists, name-only figures, CSS
   backgrounds, JSON/ARIA roles and unfetched states. A table change is a versioned data change
-  with new golden tests, and calibration on a fixture corpus is required before any default-on.
+  with new golden tests, and calibration on a fixture corpus is required before such a change.
 - **Lexical related vectors.** `HashNgramV1` is a deterministic hashed word unigram/character
   trigram encoder: it captures surface spelling, not meaning, synonyms or cross-language
   semantics. On the 60-query ru+en quality corpus the aggregate gate passes (hashed MRR@10
@@ -328,7 +328,8 @@ class/alternative) for tests and tooling. There is no separate user-facing `expl
 - **Content backend limits (0.7.0).** The content backend uses the same lexical hashed vectors
   (surface spelling/structure, not meaning), calibrates non-text thresholds on synthetic
   fixtures, keeps Related as one flat list (structural section grouping, Louvain/SOM, 2-hop
-  content similarity and HNSW/ANN are deferred), and stays off by default. Latest complete
+  content similarity and HNSW/ANN are deferred). The layers are on by default from schema 13
+  with `false` kill-switches. Latest complete
   gate evidence is PARTIAL: CB-7 (allocation profiler for flag-off zero and repeated-rebuild
   soak unmeasured; direct semantic-alt overlay 168 B/1 entry and RSS/VmHWM 48,504 KiB measured),
   CB-6 key→speech A/B under v1 Related background builds and full GTK daemon CB-8 remain
@@ -346,9 +347,10 @@ class/alternative) for tests and tooling. There is no separate user-facing `expl
 - **Deferred work.** ONNX/`gorca-perceive` sidecar and e5 semantic find, learned content
   encoders/weight packs (conditional 0.8.0, ADR-0037 §10), OCR/SigLIP/pixel capture,
   HNSW/ANN, label memory/persistence, RDF/OWL/SHACL, FLF/DLF output switching, abstractive
-  summaries, learned attention tensor training and a blind-user study for default-on are all
-  outside 0.6.0–0.9.0 (extractive gist landed in 0.9.0; SOM/map is in adaptive-layers.md).
-  Preview stays opt-in until a proper study is done.
+  summaries, learned attention tensor training and a blind-user study are all outside
+  0.6.0–0.9.0 (extractive gist landed in 0.9.0; SOM/map is in adaptive-layers.md; the preview is
+  on by default from schema 13).
+  Every `[experimental]` key has a `false` kill-switch; safe mode forces the preview off.
 
 ## Where the code lives
 

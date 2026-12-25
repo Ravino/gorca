@@ -1,6 +1,7 @@
 # ADR-0039: Layered channel contracts, adaptive experience and map layers (0.8.0–1.0)
 
-- **Status:** Accepted (r1, 2026-12-23; as-built notes in §15). Block 0.8.0 slices 0.8a–0.8f are
+- **Status:** Accepted (r1, 2026-12-23; r2 default-on as-built note 2026-12-25, see §2/§7 and
+  `docs/decisions.md`; as-built notes in §15). Block 0.8.0 slices 0.8a–0.8f are
   implemented and released in 0.8.0; the must-fix round is done; final gate evidence is
   recorded (`gates-20261223T184002Z-TAZPkX`, overall PARTIAL: LC-G1/G2/G3/G10 pass, LC-G4..G9
   partial, and LC-G7's held-out quality gate fails — the bundled weights pack is
@@ -24,7 +25,8 @@
   implemented here behind flags and the blind-user study gate), ADR-0013 (supervision/diagnostics
   counters; optional layers degrade), ADR-0016 (`[experimental]` classification), ADR-0038
   (numeric kernels used by content/map/exp), ADR-0005/appendix (schema 12 keys, new explicit
-  commands, no default bindings in preview).
+  commands, no default bindings in preview; superseded by schema 13 r2 default-on flags and
+  preset quick-access chords).
 - **Related:** `docs/reports/2026-12-23-architect-block080-plan.md` (slice plan, quick wins);
   `docs/reports/2026-12-23-math-researcher-degtyar-070.md`; `docs/reports/2026-12-22-math-researcher-dissertation-060.md`;
   `docs/reports/2026-10-12-multimodal-vectors-som.md`; `docs/reports/2026-10-12-architect-prior-art.md`;
@@ -39,6 +41,7 @@
 | Rev | Date | Change |
 |---|---|---|
 | r1 | 2026-12-23 | Proposed. Post-0.7.0 architecture: stable layered contracts and envelopes for all channels; optional experience (heuristics → GRU → checkpoints) and SOM/map layers; own weight packs and offline training gates; privacy/determinism/isolation rules; schema 12; block breakdown 0.8.0/0.9.0/1.0.0. |
+| r2 | 2026-12-25 | As-built amendment (not a design change): schema 13 defaults the preview/experience/plugin/vaction flags on (kill switches retained, safe mode still forces experimental off; `learned_weights` stays false, scheduler stays `labels`); presets bind quick-access chords; stale-while-rebuild representation cache per ADR-0036 r1.3. See §7 r2 note and `docs/decisions.md`. |
 
 ## 1. Context
 
@@ -75,7 +78,7 @@ The owner's new vision is a layered, contract-driven screen reader:
 | Source/fact pipeline | `gorca-fact-api` (SourceDescriptor/Grant/admit/FactPort/source state machine/EpochBook/TTL), `gorca-fuse` (pure FUSE, S0–S4 strata, taint), core `fact_runtime.rs` wired into app/doc writers; AT-SPI + AccessKit-file connectors; browser bus not live; ADR-0024 invariants FS-1..FS-12 | Everything that contributes node data must pass this contract; no new side pipeline and no core special case |
 | Plugins/extensions | WIT `gorca:ext@0.11` + plugin WIT 0.11; facts import (`assert`/`retract`, five fact-target variants, snapshot-token basis), patches S1, virtual actions (ADR-0028), synthetic nodes (ADR-0029), input policy (ADR-0032), trust tiers/grants/strikes | Augmentation enters as facts/actions/synthetic nodes; no vector or checkpoint access |
 | Snapshot | `gorca-graph` GV-1..GV-5: `GraphSnapshot` CSR, `NodeFeatures` ≤ 64 B, 8 `EdgeKind`s, deterministic 2601 B export | Snapshot schema stays; content/map/experience outputs are separate overlays |
-| Content backend | `gorca-content` (5 views/masks, `fusion.v1` D=512, `similarity.v2`, `enrich.v1`, `related.v2`, `semantic_alt.v1`, eval/explain/export), `gorca-features` (privacy eligibility, keyed encoders, 96 MiB store), `gorca-vector` (scalar exact), core representation worker | Off by default; lazy kNN; RAM-only; no persistence/model in 0.7; truth-separation Proposition A |
+| Content backend | `gorca-content` (5 views/masks, `fusion.v1` D=512, `similarity.v2`, `enrich.v1`, `related.v2`, `semantic_alt.v1`, eval/explain/export), `gorca-features` (privacy eligibility, keyed encoders, 96 MiB store), `gorca-vector` (scalar exact), core representation worker | Off by default in r1, default-on with kill switch in schema 13 r2 (see §7 r2 note); lazy kNN; RAM-only; no persistence/model in 0.7; truth-separation Proposition A |
 | Presentation field | `gorca-represent` exact integer `phi`/`psi`/statuses/`req.v1`/`wt.v1`/`field.v1`, `M*`, `D(A)`; 0.6 goldens | Frozen; backend/map/experience never write it |
 | Presentation/UI | Chooser (`ChooserSource`, `ChooserEffect::{MoveTo,CopyText,Speak,JumpTo}`), commands/keymap/profiles, PresIr, speech/braille/cues, pointer; `report.*` fields are per-announcement | No auto announcements; new explicit commands; `RunCommand` effect is missing |
 | Experience/adaptation | Does not exist | New layer |
@@ -131,8 +134,11 @@ The owner's new vision is a layered, contract-driven screen reader:
 - **No new automatic speech/braille/pointer changes:** every new behavior is an explicit command,
   chooser or flag; any new announcement has a per-field `report.*` key with quick toggle
   (owner rule); output is never filtered (PR-0).
-- **Preview discipline:** off by default, safe mode forces off, restart-scoped in 0.8; no default
-  key bindings before the blind-user study (1.0).
+- **Preview discipline:** off by default in r1; safe mode forces experimental off, restart-scoped
+  in 0.8; no default key bindings before the blind-user study (1.0). **r2 as-built (2026-12-25):**
+  schema 13 flips the preview/experience/plugin/vaction flags on by default with explicit kill
+  switches (safe mode still forces them off; `learned_weights` remains false), and the presets add
+  quick-access chords while keeping the 1.0 default-on study gate for learned weights.
 
 ## 2. Decision (summary)
 
@@ -199,6 +205,10 @@ The owner's new vision is a layered, contract-driven screen reader:
     for the content map. Effective rules, safe-mode-off, restart, stamp-only 11→12 migration, no
     default bindings. New commands: `info.suggestions`, `browse.map`, `browse.experience_map`,
     `experience.reset`; 0.9 adds `Mode::Map` commands from ADR-0002 (§8.2) behind its flag.
+    **r2 as-built (2026-12-25):** schema 13 supersedes "off by default": the preview, experience,
+    plugin and vaction flags default on (learned weights stays off, safe mode forces experimental
+    off, kill switches and effective dependency rules unchanged); the presets bind the quick-access
+    chords. See §7 r2 note and `docs/decisions.md`.
 11. **Compute layer:** ADR-0038. No numeric kernel lives outside `gorca-cpu`; exact-preserving
     screening keeps content outputs bit-identical; bounded kernels serve advisory layers only.
 12. **Release blocks:** 0.7.1 quick-win patch; 0.8.0 = contracts + compute + heuristics + content
@@ -724,6 +734,17 @@ requires the 1.0 study/default-on decision.
 | `experimental.map_surface` | false | existing reserved key; now effective iff `representation && semantic_graph && map_surface` (content map); experience map uses `experience_map` |
 | `experimental.learned_weights` | false | `semantic_graph && learned_weights && verified pack loaded` |
 | existing keys | unchanged | `representation`, `related`, `summaries`, `semantic_graph`, `semantic_alternative` effective rules unchanged |
+
+**r2 as-built note (2026-12-25, schema 13):** the default column above is the r1 design; as-built
+schema 13 defaults `representation`, `related`, `summaries`, `map_surface`, `semantic_graph`,
+`semantic_alternative`, `experience`, `experience_heuristics`, `experience_model`,
+`experience_map`, `plugins.enabled`, `plugins.synthetic`, `vactions.enabled` and
+`report.synthetic_structure` to true. `learned_weights` stays false (no qualified pack bundled),
+`plugins.scheduler` stays `labels`, placement auto; every flag keeps its kill switch and the
+effective dependency rules, and safe mode (`safe_off()`) still forces all experimental flags
+false. The four presets additionally bind quick-access chords (including `browse.map` in
+browse/review and `map.exit` in map) and resolve the nvda-laptop conflict. Schema 12→13 is a
+stamp-only migration preserving explicit values, comments and unknown keys.
 
 - **Migration:** stamp-only 11→12 with comment/unknown preservation and a schema-11 fixture;
   `gorca config check` warns on child-without-parent and on `learned_weights` without a verified
