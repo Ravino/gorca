@@ -663,6 +663,9 @@ fn describe_from_fields(
     // The list item this description enters first: its position closes the description.
     let mut pos_item: Option<DocNodeId> = None;
     let mut pre_item = false;
+    // The selection state of the innermost selectable list item this description enters; a
+    // row that is only its name gets it from `marker_fields` instead.
+    let mut sel_field: Option<Field> = None;
     let mut chain: Vec<DocNodeId> = Vec::new();
     let mut cur = doc.parent(n0);
     while let Some(p) = cur {
@@ -682,6 +685,11 @@ fn describe_from_fields(
         // a nested list reads the nested list's position).
         if v.cats.intersects(Cat::LIST_ITEM) {
             pos_item = Some(id);
+        }
+        if let Some(e) = sem_of(&v)
+            && let Some(f) = pb::list_item_selection_field(e)
+        {
+            sel_field = Some(f);
         }
         if v.flags.contains(NodeFlags::CLICKABLE) {
             if !in_click && bare_click_owner(doc, id, &v, pos) {
@@ -724,6 +732,15 @@ fn describe_from_fields(
             && !hidden
             && !is_marker
             && !skip_vbutton
+            && let Some(e) = sem_of(&v)
+            && let Some(f) = pb::list_item_selection_field(e)
+        {
+            sel_field = Some(f);
+        }
+        if entered
+            && !hidden
+            && !is_marker
+            && !skip_vbutton
             && v.flags.contains(NodeFlags::CLICKABLE)
         {
             if !in_click && bare_click_owner(doc, id, &v, pos) {
@@ -761,6 +778,10 @@ fn describe_from_fields(
                             let named_by = v.name.map(str::trim).filter(|n| !n.is_empty());
                             let seen = named_by.is_some_and(|n| label_visible(doc, id, n));
                             out.extend(pb::marker_fields(e, seen));
+                            if e.sem.role == SemRole::ListItem {
+                                // `marker_fields` already said this row's selection state.
+                                sel_field = None;
+                            }
                         }
                     }
                 }
@@ -775,6 +796,9 @@ fn describe_from_fields(
             }
         }
         off += own;
+    }
+    if let Some(f) = sel_field {
+        out.push(f);
     }
     dedupe_names(&mut out);
     // Last field (ADR-0030 section 2.5); `report_items` strips it unless `report.position` is
@@ -1373,6 +1397,76 @@ mod tests {
         let (s2, e2) = d.line_range(e1 + 1);
         assert_eq!(say(&without_position(&describe(&d, s2, e2))), "Two");
         assert_eq!(say(&describe(&d, s2, e2)), "Two 2 of 2");
+    }
+
+    #[test]
+    fn selectable_list_item_text_says_selected_and_not_selected() {
+        let mut d = WebDoc::new(7);
+        let blk = NodeFlags::BLOCK | NodeFlags::BREAK_BEFORE;
+        let txt = |t: &str| SubtreeSpec::leaf(leaf(Role::StaticText).text(t));
+        let li =
+            |t: &str| SubtreeSpec::with_children(leaf(Role::ListItem).flags(blk), vec![txt(t)]);
+        let ul = SubtreeSpec::with_children(
+            leaf(Role::List).flags(blk),
+            vec![li("First"), li("Second"), li("Plain")],
+        );
+        let root = SubtreeSpec::with_children(leaf(Role::DocumentWeb), vec![ul]);
+        assert!(
+            d.apply(&DocOp::InsertSubtree {
+                parent: None,
+                before: None,
+                subtree: Arc::new(fuse_spec(root)),
+            })
+            .is_ok()
+        );
+        // A plugin patches the row role to ListItem and its selection state (the Telegram
+        // message row shape: Select::On/Off on ListItem with text content of its own).
+        let items: Vec<DocNodeId> = d
+            .preorder()
+            .filter(|id| {
+                d.node(*id)
+                    .is_some_and(|v| v.cats.intersects(Cat::LIST_ITEM))
+            })
+            .collect();
+        assert_eq!(items.len(), 3);
+        for (id, select) in items.iter().zip([
+            gorca_model::sem::Select::On,
+            gorca_model::sem::Select::Off,
+            gorca_model::sem::Select::NotSelectable,
+        ]) {
+            let mut data = d
+                .node(*id)
+                .and_then(|v| v.data.cloned())
+                .unwrap_or_default();
+            let mut sem = gorca_model::sem::SemEntry::default();
+            sem.sem.role = SemRole::ListItem;
+            sem.sem.select = select;
+            data.sem = Some(Arc::new(sem));
+            assert!(
+                d.apply(&DocOp::SetProps {
+                    id: *id,
+                    patch: gorca_doc::web::PropsPatch {
+                        data: Some(Some(Arc::new(data))),
+                        ..gorca_doc::web::PropsPatch::default()
+                    },
+                })
+                .is_ok()
+            );
+        }
+        let said = (0..8)
+            .filter_map(|k| d.line_start(k))
+            .map(|s| say(&without_position(&describe(&d, s, d.line_range(s).1))))
+            .collect::<Vec<_>>();
+        assert!(
+            said.iter().any(|t| t.ends_with("First selected")),
+            "{said:?}"
+        );
+        assert!(said.iter().any(|t| t == "Second not selected"), "{said:?}");
+        assert!(said.iter().any(|t| t == "Plain"), "{said:?}");
+        assert_eq!(
+            say(&without_position(&describe_node(&d, items[1]))),
+            "Second not selected"
+        );
     }
 
     #[test]

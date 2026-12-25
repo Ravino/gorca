@@ -329,6 +329,8 @@ pub(super) struct FuseWriter {
     shell_prompt: bool,
     /// `shell_prompt` changed: re-run X-6 detection over the existing tree on the next step.
     prompt_recheck: bool,
+    /// X-6 marked at least one entry SECRET since the app actor last revoked derived previews.
+    x6_marked: bool,
     last_seq: u64,
     /// The M23-0 fact runtime this writer pumps (the shared core engine, or a standalone one for
     /// direct writer tests).
@@ -451,6 +453,7 @@ impl FuseWriter {
             private_dirty_roots: Vec::new(),
             shell_prompt: false,
             prompt_recheck: false,
+            x6_marked: false,
             last_seq: 0,
             facts,
             fact_writer,
@@ -492,6 +495,20 @@ impl FuseWriter {
                 self.reset();
             }
         }
+    }
+
+    /// Take the X-6 marker: true when X-6 changed at least one entry to SECRET since the last
+    /// call, so the app actor revokes derived previews built before the mark. The marker stays
+    /// set while fused entries are still pending publication, so a partial publish is revoked
+    /// again when the rest of the marked subtree lands.
+    pub(super) fn take_x6_marked(&mut self) -> bool {
+        if !self.x6_marked {
+            return false;
+        }
+        if self.ivm.pending() == 0 {
+            self.x6_marked = false;
+        }
+        true
     }
 
     /// The application announced itself as the verified Shell: broaden X-6 prompt recognition
@@ -1529,6 +1546,7 @@ impl FuseWriter {
             }
         }
         if !inputs.is_empty() {
+            self.x6_marked = true;
             let rep = self.ivm.apply(inputs);
             for e in rep.errors {
                 tracing::debug!(error = %e, "fuse X-6 input refused");

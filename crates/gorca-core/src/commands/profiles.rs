@@ -807,6 +807,46 @@ impl Reader {
         m
     }
 
+    /// `browse.enabled` for an application from the published profile snapshot, the same rule
+    /// the doc registry applies at `Appeared` and on `HubMsg::Relatch`. Used by
+    /// `browse.refresh` to report the resulting state even when no document is open.
+    pub(crate) fn app_browse_enabled(&self, app: gorca_model::AppId) -> bool {
+        let Some(name) = self.dir.app_name(app) else {
+            return self.cmd.effective.browse.enabled;
+        };
+        let facts = AppFacts {
+            name: name.as_ref(),
+            exe: None,
+            desktop_id: None,
+        };
+        self.profile_snapshot()
+            .map_or(self.cmd.effective.browse.enabled, |snap| {
+                snap.resolve_app(&facts).browse_enabled()
+            })
+    }
+
+    /// DL-1 exception: `browse.refresh` re-latches the focused document's `browse.mode_default`
+    /// from the current profile snapshot. While the URL is unknown and a site profile could
+    /// match, the previous latch (if any) is kept until the site facts arrive.
+    pub(crate) fn relatch_doc_mode_default(
+        &mut self,
+        doc: gorca_model::DocId,
+        app: gorca_model::AppId,
+    ) {
+        let prev = self.web.as_mut().and_then(|b| b.doc_defaults.remove(&doc));
+        let _ = self.doc_mode_default(doc, app);
+        let latched = self
+            .web
+            .as_ref()
+            .is_some_and(|b| b.doc_defaults.contains_key(&doc));
+        if !latched
+            && let Some(prev) = prev
+            && let Some(b) = self.web.as_mut()
+        {
+            b.doc_defaults.insert(doc, prev);
+        }
+    }
+
     /// `browse.mode_default` for a document's first focus: the latched value when it already
     /// has one (a later focus return keeps the existing session behaviour).
     pub(crate) fn first_focus_default(

@@ -1406,10 +1406,10 @@ chromium/errors	22	brief	whereami	Password текст
 chromium/errors	22	r1	whereami	Password текст
 chromium/errors	22	r2	whereami	SEM errors документ | ориентир | Password текст
 chromium/errors	22	r3	whereami	P a s s w o r d
-chromium/errors	23	brief	whereami	Password поле ввода пароля | неверный ввод
-chromium/errors	23	r1	whereami	Password поле ввода пароля | неверный ввод
-chromium/errors	23	r2	whereami	SEM errors документ | ориентир | Password поле ввода пароля | неверный ввод | At least eight characters
-chromium/errors	23	r3	whereami	P a s s w o r d
+chromium/errors	23	brief	whereami	поле ввода пароля
+chromium/errors	23	r1	whereami	поле ввода пароля
+chromium/errors	23	r2	whereami	SEM errors документ | ориентир | поле ввода пароля
+chromium/errors	23	r3	whereami	поле ввода пароля, без названия
 chromium/errors	24	brief	whereami	панель
 chromium/errors	24	r1	whereami	панель
 chromium/errors	24	r2	whereami	SEM errors документ | ориентир | панель
@@ -2006,10 +2006,10 @@ chromium/forms	33	brief	whereami	Contact ориентир | aria-description п�
 chromium/forms	33	r1	whereami	Contact ориентир | aria-description поле ввода
 chromium/forms	33	r2	whereami	SEM forms документ | ориентир | Contact ориентир | aria-description поле ввода | Static description
 chromium/forms	33	r3	whereami	a r i a - d e s c r i p t i o n
-chromium/forms	34	brief	whereami	Contact ориентир | Password поле ввода пароля
-chromium/forms	34	r1	whereami	Contact ориентир | Password поле ввода пароля
-chromium/forms	34	r2	whereami	SEM forms документ | ориентир | Contact ориентир | Password поле ввода пароля
-chromium/forms	34	r3	whereami	P a s s w o r d
+chromium/forms	34	brief	whereami	Contact ориентир | поле ввода пароля
+chromium/forms	34	r1	whereami	Contact ориентир | поле ввода пароля
+chromium/forms	34	r2	whereami	SEM forms документ | ориентир | Contact ориентир | поле ввода пароля
+chromium/forms	34	r3	whereami	поле ввода пароля, без названия
 chromium/forms	35	brief	whereami	Contact ориентир | Search native поле ввода
 chromium/forms	35	r1	whereami	Contact ориентир | Search native поле ввода
 chromium/forms	35	r2	whereami	SEM forms документ | ориентир | Contact ориентир | Search native поле ввода
@@ -2614,10 +2614,10 @@ chromium/m8-forms	16	brief	whereami	Secret текст
 chromium/m8-forms	16	r1	whereami	Secret текст
 chromium/m8-forms	16	r2	whereami	M8 Forms документ | Profile form ориентир | Account группа | Secret текст
 chromium/m8-forms	16	r3	whereami	S e c r e t
-chromium/m8-forms	17	brief	whereami	Secret поле ввода пароля
-chromium/m8-forms	17	r1	whereami	Secret поле ввода пароля
-chromium/m8-forms	17	r2	whereami	M8 Forms документ | Profile form ориентир | Account группа | Secret поле ввода пароля
-chromium/m8-forms	17	r3	whereami	S e c r e t
+chromium/m8-forms	17	brief	whereami	поле ввода пароля
+chromium/m8-forms	17	r1	whereami	поле ввода пароля
+chromium/m8-forms	17	r2	whereami	M8 Forms документ | Profile form ориентир | Account группа | поле ввода пароля
+chromium/m8-forms	17	r3	whereami	поле ввода пароля, без названия
 chromium/m8-forms	18	brief	whereami	Account группа | абзац
 chromium/m8-forms	18	r1	whereami	Account группа | абзац
 chromium/m8-forms	18	r2	whereami	M8 Forms документ | Profile form ориентир | Account группа | абзац
@@ -12410,10 +12410,10 @@ firefox/errors	15	brief	whereami	Password текст
 firefox/errors	15	r1	whereami	Password текст
 firefox/errors	15	r2	whereami	SEM errors документ | ориентир | Password текст
 firefox/errors	15	r3	whereami	P a s s w o r d
-firefox/errors	16	brief	whereami	Password поле ввода пароля | неверный ввод
-firefox/errors	16	r1	whereami	Password поле ввода пароля | неверный ввод
-firefox/errors	16	r2	whereami	SEM errors документ | ориентир | Password поле ввода пароля | неверный ввод | At least eight characters
-firefox/errors	16	r3	whereami	P a s s w o r d
+firefox/errors	16	brief	whereami	поле ввода пароля
+firefox/errors	16	r1	whereami	поле ввода пароля
+firefox/errors	16	r2	whereami	SEM errors документ | ориентир | поле ввода пароля
+firefox/errors	16	r3	whereami	поле ввода пароля, без названия
 firefox/errors	17	brief	whereami	текст
 firefox/errors	17	r1	whereami	текст
 firefox/errors	17	r2	whereami	SEM errors документ | ориентир | текст
@@ -12670,10 +12670,10 @@ firefox/forms	27	brief	whereami	Contact ориентир | aria-description по
 firefox/forms	27	r1	whereami	Contact ориентир | aria-description поле ввода
 firefox/forms	27	r2	whereami	SEM forms документ | ориентир | Contact ориентир | aria-description поле ввода | Static description
 firefox/forms	27	r3	whereami	a r i a - d e s c r i p t i o n
-firefox/forms	28	brief	whereami	Contact ориентир | Password поле ввода пароля
-firefox/forms	28	r1	whereami	Contact ориентир | Password поле ввода пароля
-firefox/forms	28	r2	whereami	SEM forms документ | ориентир | Contact ориентир | Password поле ввода пароля
-firefox/forms	28	r3	whereami	P a s s w o r d
+firefox/forms	28	brief	whereami	Contact ориентир | поле ввода пароля
+firefox/forms	28	r1	whereami	Contact ориентир | поле ввода пароля
+firefox/forms	28	r2	whereami	SEM forms документ | ориентир | Contact ориентир | поле ввода пароля
+firefox/forms	28	r3	whereami	поле ввода пароля, без названия
 firefox/forms	29	brief	whereami	Contact ориентир | Search native поле ввода
 firefox/forms	29	r1	whereami	Contact ориентир | Search native поле ввода
 firefox/forms	29	r2	whereami	SEM forms документ | ориентир | Contact ориентир | Search native поле ввода
@@ -13130,10 +13130,10 @@ firefox/m8-forms	11	brief	whereami	Secret текст
 firefox/m8-forms	11	r1	whereami	Secret текст
 firefox/m8-forms	11	r2	whereami	M8 Forms документ | Profile form ориентир | Account группа | Secret текст
 firefox/m8-forms	11	r3	whereami	S e c r e t
-firefox/m8-forms	12	brief	whereami	Secret поле ввода пароля
-firefox/m8-forms	12	r1	whereami	Secret поле ввода пароля
-firefox/m8-forms	12	r2	whereami	M8 Forms документ | Profile form ориентир | Account группа | Secret поле ввода пароля
-firefox/m8-forms	12	r3	whereami	S e c r e t
+firefox/m8-forms	12	brief	whereami	поле ввода пароля
+firefox/m8-forms	12	r1	whereami	поле ввода пароля
+firefox/m8-forms	12	r2	whereami	M8 Forms документ | Profile form ориентир | Account группа | поле ввода пароля
+firefox/m8-forms	12	r3	whereami	поле ввода пароля, без названия
 firefox/m8-forms	13	brief	whereami	Account группа | абзац
 firefox/m8-forms	13	r1	whereami	Account группа | абзац
 firefox/m8-forms	13	r2	whereami	M8 Forms документ | Profile form ориентир | Account группа | абзац
@@ -24858,10 +24858,10 @@ gtk4/controls	35	brief	whereami	окно SEM gtk4 controls | панель | по
 gtk4/controls	35	r1	whereami	sem-gallery | окно SEM gtk4 controls | панель | поле ввода | недоступно
 gtk4/controls	35	r2	whereami	sem-gallery | окно SEM gtk4 controls | панель | поле ввода | недоступно | fx:entry-disabled
 gtk4/controls	35	r3	whereami	поле ввода, без названия
-gtk4/controls	36	brief	whereami	окно SEM gtk4 controls | панель | Password entry поле ввода пароля
-gtk4/controls	36	r1	whereami	sem-gallery | окно SEM gtk4 controls | панель | Password entry поле ввода пароля
-gtk4/controls	36	r2	whereami	sem-gallery | окно SEM gtk4 controls | панель | Password entry поле ввода пароля | fx:entry-pw
-gtk4/controls	36	r3	whereami	P a s s w o r d пробел e n t r y
+gtk4/controls	36	brief	whereami	окно SEM gtk4 controls | панель | поле ввода пароля
+gtk4/controls	36	r1	whereami	sem-gallery | окно SEM gtk4 controls | панель | поле ввода пароля
+gtk4/controls	36	r2	whereami	sem-gallery | окно SEM gtk4 controls | панель | поле ввода пароля
+gtk4/controls	36	r3	whereami	поле ввода пароля, без названия
 gtk4/controls	37	brief	whereami	окно SEM gtk4 controls | панель | поле ввода
 gtk4/controls	37	r1	whereami	sem-gallery | окно SEM gtk4 controls | панель | поле ввода
 gtk4/controls	37	r2	whereami	sem-gallery | окно SEM gtk4 controls | панель | поле ввода | fx:entry-search

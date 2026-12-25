@@ -38,9 +38,9 @@ pub const MODEL_REPLAY_MAX_BYTES: usize = gorca_exp::REPLAY_MAX_BYTES;
 
 /// Stable layer id of the deterministic heuristic policy.
 pub const LAYER_EXPERIENCE_HEURISTICS: &str = "experience.heuristics";
-/// Stable layer id of the reserved recurrent model.
+/// Stable layer id of the recurrent experience model.
 pub const LAYER_EXPERIENCE_MODEL: &str = "experience.model";
-/// Stable layer id of the reserved content map.
+/// Stable layer id of the content map.
 pub const LAYER_MAP_CONTENT: &str = "map.content";
 /// Stable layer id of the experience map.
 pub const LAYER_MAP_EXPERIENCE: &str = "map.experience";

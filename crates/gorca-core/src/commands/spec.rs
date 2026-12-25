@@ -463,9 +463,14 @@ mod tests {
         assert!(impl_names.contains(&"browse.escape"));
         assert!(impl_names.contains(&"quicknav.next.heading3"));
         assert!(
-            !impl_names.contains(&"quicknav.next.heading7"),
-            "H7 to H9 are not HTML"
+            impl_names.contains(&"quicknav.next.heading7")
+                && impl_names.contains(&"quicknav.prev.heading9"),
+            "M7: heading levels 7 to 9 are quick-nav categories too"
         );
+        assert!(impl_names.contains(&"quicknav.next.slider"));
+        assert!(impl_names.contains(&"quicknav.next.reference"));
+        assert!(impl_names.contains(&"browse.refresh"));
+        assert!(impl_names.contains(&"gorca.quit"));
         assert!(impl_names.contains(&"quicknav.next.frame"), "M7b");
         assert!(impl_names.contains(&"quicknav.prev.article"), "M7b");
         // M15 S-7: find in the document and its next/previous repeats.
@@ -520,7 +525,9 @@ mod tests {
         assert!(impl_names.contains(&"braille.pan_left_cell"));
         assert!(impl_names.contains(&"braille.pan_right_cell"));
         assert!(impl_names.contains(&"braille.refresh"));
-        assert_eq!(impl_names.len(), 317 + usize::from(cfg!(debug_assertions)));
+        // Block C: the M7 quick-nav, info, refresh, live-toggle and quit commands are
+        // implemented too; only the release-only `debug.explain_last` is ever planned.
+        assert_eq!(impl_names.len(), 355 + usize::from(cfg!(debug_assertions)));
     }
 
     #[test]

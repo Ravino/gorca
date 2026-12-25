@@ -880,6 +880,91 @@ mod fused {
     }
 
     #[tokio::test]
+    async fn x6_modal_password_mark_reports_secret_marked_after_publish() {
+        use gorca_model::sem::SemFlags;
+        let mut r = rig_full(super::super::repair::RepairPolicy::ALL, Some(setup()));
+        let mut dialog = (*rec(SemRole::Dialog, Some("Unlock"))).clone();
+        dialog.sem.flags = SemFlags::MODAL;
+        dialog.known.set(Group::Flags, true);
+        let mut dialog_node = block(src(2, Role::Dialog, Some(12)));
+        dialog_node.rec = Some(Arc::new(dialog));
+        let batch = vec![
+            DocDelta::Reset {
+                root: SrcNodeId(1),
+                nav_id: 1,
+            },
+            DocDelta::Upsert(vec![
+                with_rec(
+                    block(src(1, Role::DocumentWeb, Some(11))),
+                    SemRole::DocumentWeb,
+                    None,
+                ),
+                dialog_node,
+                with_rec(
+                    src(3, Role::PasswordEntry, Some(13)),
+                    SemRole::PasswordBox,
+                    Some("Password"),
+                ),
+                with_rec(
+                    block(src(4, Role::StaticText, Some(14))),
+                    SemRole::StaticText,
+                    Some("modal-canary"),
+                ),
+            ]),
+            kids(1, &[2]),
+            kids(2, &[3, 4]),
+            DocDelta::Settled { batch: 1 },
+        ];
+        r.script.batches.send(batch).await.unwrap();
+        let mut marked = false;
+        let mut content = false;
+        while !(marked && content) {
+            match next_notice(&mut r).await {
+                DocNotice::SecretMarked { doc } => {
+                    assert_eq!(doc, DocId(7));
+                    marked = true;
+                }
+                DocNotice::FirstUseful { .. } | DocNotice::Changed { .. } => content = true,
+                DocNotice::Site { .. }
+                | DocNotice::PrivateWindow { .. }
+                | DocNotice::Gone { .. }
+                | DocNotice::Policy { .. }
+                | DocNotice::NoDocument { .. }
+                | DocNotice::InDocument { .. }
+                | DocNotice::WebApp { .. }
+                | DocNotice::WebAppOff { .. }
+                | DocNotice::Loaded { .. }
+                | DocNotice::FocusFailed { .. }
+                | DocNotice::ActionFailed { .. }
+                | DocNotice::ActionNoAction { .. }
+                | DocNotice::ActionDisplaced { .. }
+                | DocNotice::Live { .. }
+                | DocNotice::Label { .. }
+                | DocNotice::Probed { .. }
+                | DocNotice::SelectionDone { .. } => {}
+            }
+        }
+        // The marked subtree is secret in the published mirror when the notice arrives.
+        for local in [12, 13, 14] {
+            let (_, id) = r.join.get(nk(local)).expect("joined node");
+            r.handle.read.with(|d| {
+                let v = d.node(id).expect("node");
+                let e = v.data.and_then(|m| m.sem.clone()).expect("fused entry");
+                assert!(
+                    e.sem.flags.contains(SemFlags::SECRET),
+                    "local {local} entry must carry SECRET"
+                );
+                assert!(
+                    crate::speakable::secret(d, id),
+                    "local {local} must be secret"
+                );
+            });
+        }
+        r.shutdown.cancel();
+        let _ = r.task.await;
+    }
+
+    #[tokio::test]
     async fn a_change_in_a_childs_content_patches_the_parents_entry_without_an_upsert() {
         let mut r = rig_full(super::super::repair::RepairPolicy::ALL, Some(setup()));
         r.script.batches.send(batch()).await.unwrap();

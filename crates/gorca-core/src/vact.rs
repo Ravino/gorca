@@ -387,9 +387,9 @@ impl Reader {
                 .map(t);
             let role = view_role(&v);
             let native_activatable = natively_activatable_view(&v);
-            // SF-8: only the click class is carried by `DocAction::Click` today. Press / open /
-            // expand entries would all click the node, so they are excluded from the menu until
-            // the connector action class is wired through (fail closed, no misleading entries).
+            // The native menu lists the click entry only; named action classes are carried by
+            // `invoke` steps (`DocAction::Invoke(ActionClass)`, G-4) and selected by the source
+            // through `Action.GetName(i)`, never guessed here.
             let mut native: Vec<&'static str> = Vec::new();
             if v.flags.contains(gorca_doc::web::NodeFlags::CLICKABLE)
                 || role == gorca_model::sem::SemRole::Link
@@ -1385,17 +1385,19 @@ impl Reader {
             };
             let result: Result<(), VactError> = match &step {
                 VActStep::Invoke(_, class) => match (doc, target) {
+                    (Some(_), Some(_)) if *class == gorca_model::ActionClass::Unknown => {
+                        Err(VactError::NotAvailable)
+                    }
                     (Some((d, _)), Some(node)) => {
-                        if *class != gorca_model::ActionClass::Click {
-                            Err(VactError::NotAvailable)
-                        } else {
-                            fx.push(ReaderEffect::Web(WebEffect::Act {
-                                doc: d,
-                                node,
-                                act: DocAction::Click,
-                            }));
-                            Ok(())
-                        }
+                        // G-4 (ADR-0028, ADR-0040 W-1): the action class travels to the source,
+                        // which picks the object's action by `Action.GetName(i)` and runs its
+                        // real index instead of always action 0.
+                        fx.push(ReaderEffect::Web(WebEffect::Act {
+                            doc: d,
+                            node,
+                            act: DocAction::Invoke(*class),
+                        }));
+                        Ok(())
                     }
                     (None, _) => Err(VactError::NotAvailable),
                     (_, None) => Err(VactError::Changed),
@@ -2153,10 +2155,12 @@ impl Reader {
             crate::doc_actor::DocNotice::FirstUseful { .. }
             | crate::doc_actor::DocNotice::Site { .. }
             | crate::doc_actor::DocNotice::PrivateWindow { .. }
+            | crate::doc_actor::DocNotice::SecretMarked { .. }
             | crate::doc_actor::DocNotice::Policy { .. }
             | crate::doc_actor::DocNotice::NoDocument { .. }
             | crate::doc_actor::DocNotice::InDocument { .. }
             | crate::doc_actor::DocNotice::WebApp { .. }
+            | crate::doc_actor::DocNotice::WebAppOff { .. }
             | crate::doc_actor::DocNotice::Loaded { .. }
             | crate::doc_actor::DocNotice::FocusFailed { .. }
             | crate::doc_actor::DocNotice::ActionFailed { .. }

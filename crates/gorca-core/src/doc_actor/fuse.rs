@@ -172,6 +172,10 @@ pub struct FuseStage {
     prompt_windows: HashSet<NodeIdx>,
     /// The document belongs to the verified Shell.
     shell_prompt: bool,
+    /// X-6 marking changed at least one entry to SECRET since the last notice: the published
+    /// mirror now differs from any representation field built before the mark, so the Reader
+    /// must revoke its cached previews.
+    x6_marked: bool,
     /// Sequence of the inferred-label facts (newest wins per node).
     label_seq: u64,
     /// The M23-0 fact runtime this document writer pumps (shared core engine or standalone).
@@ -398,6 +402,7 @@ impl FuseStage {
             prompt_dialogs: HashSet::new(),
             prompt_windows: HashSet::new(),
             shell_prompt: false,
+            x6_marked: false,
             label_seq: 0,
             facts,
             fact_writer,
@@ -495,6 +500,25 @@ impl FuseStage {
     pub fn with_shell_prompt(mut self, on: bool) -> FuseStage {
         self.shell_prompt = on;
         self
+    }
+
+    /// Whether X-6 marked at least one entry SECRET since the last [`Self::take_x6_marked`].
+    pub fn x6_marked(&self) -> bool {
+        self.x6_marked
+    }
+
+    /// Take the X-6 marker of the last writes: true when X-6 changed at least one entry to
+    /// SECRET since the previous call (the Reader must invalidate derived previews). The marker
+    /// stays set while the engine still has fused entries pending publication, so a partial
+    /// publish never leaves a pre-secret field cached after the rest of the marks land.
+    pub fn take_x6_marked(&mut self) -> bool {
+        if !self.x6_marked {
+            return false;
+        }
+        if self.ivm.pending() == 0 {
+            self.x6_marked = false;
+        }
+        true
     }
 
     /// Live X-5 reload: the application has been added to the sensitive-app denylist while this
@@ -1083,6 +1107,7 @@ impl FuseStage {
             }
         }
         if !inputs.is_empty() {
+            self.x6_marked = true;
             let rep = self.ivm.apply(inputs);
             self.stats.errors += rep.errors.len() as u64;
         }
@@ -3047,6 +3072,11 @@ mod tests {
             !is_secret(&s, 11),
             "a non-modal dialog subtree is not excluded"
         );
+        assert!(
+            s.take_x6_marked(),
+            "X-6 marking must be reported for representation invalidation"
+        );
+        assert!(!s.take_x6_marked(), "the marker is taken once");
     }
     #[test]
     fn x6_verified_shell_polkit_and_nested_lock_window_prompts_are_secret() {

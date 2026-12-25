@@ -740,6 +740,8 @@ pub struct BrowseCounters {
     pub live_spoken: u64,
     pub live_dropped: u64,
     pub live_muted: u64,
+    /// Live-region messages withheld because the user turned them off.
+    pub live_disabled: u64,
     /// Focus resolutions restarted by a key press in a web application that was not browsing.
     pub key_resyncs: u64,
 }
@@ -868,6 +870,10 @@ pub struct BrowseState {
     /// re-render re-resolves the cursor at the saved offset.
     /// Bare quick-navigation keys are grabbed (gorca+Shift+Space turns them off).
     pub single_letter: bool,
+    /// Live-region announcements are spoken (`browse.live_regions_toggle`).
+    pub live_enabled: bool,
+    /// The last live region that was spoken in this session, for the last-live-region quick nav.
+    pub last_live: Option<(DocId, DocNodeId)>,
     pub restore_until: Option<(Instant, u32)>,
     /// The cursor node's ancestors (nearest first) as of the last mirror change that found the
     /// node attached: where to re-anchor when the page removes the node's whole subtree.
@@ -1095,6 +1101,8 @@ impl BrowseState {
             click_pending: None,
             cursor_sig: None,
             single_letter: true,
+            live_enabled: true,
+            last_live: None,
             scroll_due: None,
             loaded: HashMap::new(),
             auto_read: None,

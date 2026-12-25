@@ -63,6 +63,27 @@ impl Cat {
     /// A node whose click handler is not known yet (read on demand by the clickable quick
     /// navigation): the paragraphs and headings of a page.
     pub const ACTION_UNKNOWN: Cat = Cat::bit(42);
+    pub const HEADING_7: Cat = Cat::bit(43);
+    pub const HEADING_8: Cat = Cat::bit(44);
+    pub const HEADING_9: Cat = Cat::bit(45);
+    /// A slider or spin button (`quicknav.*.slider`).
+    pub const SLIDER: Cat = Cat::bit(46);
+    /// A group or radio group (`quicknav.*.grouping`).
+    pub const GROUPING: Cat = Cat::bit(47);
+    /// A tab (`quicknav.*.tab`).
+    pub const TAB: Cat = Cat::bit(48);
+    /// A figure or caption container (`quicknav.*.figure`).
+    pub const FIGURE: Cat = Cat::bit(49);
+    /// A menu item (`quicknav.*.menu_item`).
+    pub const MENU_ITEM: Cat = Cat::bit(50);
+    /// A toggle button (`quicknav.*.toggle_button`).
+    pub const TOGGLE_BUTTON: Cat = Cat::bit(51);
+    /// A progress bar (`quicknav.*.progress_bar`).
+    pub const PROGRESS_BAR: Cat = Cat::bit(52);
+    /// A reference: a citation, definition or DPUB reference role (`quicknav.*.reference`).
+    pub const REFERENCE: Cat = Cat::bit(53);
+    /// Text-bearing categories compared by same/different style quick navigation.
+    pub const STYLE_CANDIDATE: Cat = Cat(Cat::TEXT_BLOCK.0 | Cat::HEADING.0 | Cat::LINK.0);
 
     /// "Landmark" navigation unit: landmarks and regions (ADR-0003 section 12).
     pub const EMBEDDED_OR_DIALOG: Cat = Cat(Cat::EMBEDDED.0 | Cat::DIALOG.0);
@@ -88,7 +109,7 @@ impl Cat {
         self.0 & other.0 != 0
     }
 
-    /// Heading of exactly `level` (1 to 6; other levels give the plain `HEADING` bit only).
+    /// Heading of exactly `level` (1 to 9; other levels give the plain `HEADING` bit only).
     pub const fn heading_level(level: u8) -> Cat {
         match level {
             1 => Cat::HEADING_1,
@@ -97,6 +118,9 @@ impl Cat {
             4 => Cat::HEADING_4,
             5 => Cat::HEADING_5,
             6 => Cat::HEADING_6,
+            7 => Cat::HEADING_7,
+            8 => Cat::HEADING_8,
+            9 => Cat::HEADING_9,
             _ => Cat::NONE,
         }
     }
@@ -105,7 +129,7 @@ impl Cat {
     pub const fn headings_up_to(max: u8) -> Cat {
         let mut bits = 0u64;
         let mut k = 1u8;
-        while k <= max && k <= 6 {
+        while k <= max && k <= 9 {
             bits |= Cat::heading_level(k).0;
             k += 1;
         }
@@ -189,6 +213,10 @@ impl NodeFlags {
     pub const ERROR: NodeFlags = NodeFlags(1 << 17);
     /// Whether the node owns a click handler is read on demand: not known yet.
     pub const ACTION_UNKNOWN: NodeFlags = NodeFlags(1 << 18);
+    /// A reference (a cite/dfn element or a DPUB reference role, quick nav R).
+    pub const REFERENCE: NodeFlags = NodeFlags(1 << 19);
+    /// A toggle control (`aria-pressed`, a switch, quick nav toggle button).
+    pub const TOGGLE: NodeFlags = NodeFlags(1 << 20);
 
     pub const fn contains(self, other: NodeFlags) -> bool {
         self.0 & other.0 == other.0
@@ -229,17 +257,24 @@ pub fn cats_of(role: SemRole, level: u8, flags: NodeFlags) -> Cat {
             Cat::LINK | v | Cat::FOCUSABLE
         }
         SemRole::Button | SemRole::Switch => Cat::FORM_FIELD | Cat::BUTTON | Cat::FOCUSABLE,
-        SemRole::Checkbox | SemRole::MenuItemCheckbox => {
-            Cat::FORM_FIELD | Cat::CHECKBOX | Cat::FOCUSABLE
+        SemRole::MenuItem => Cat::MENU_ITEM,
+        SemRole::Checkbox => Cat::FORM_FIELD | Cat::CHECKBOX | Cat::FOCUSABLE,
+        SemRole::MenuItemCheckbox => {
+            Cat::FORM_FIELD | Cat::CHECKBOX | Cat::MENU_ITEM | Cat::FOCUSABLE
         }
-        SemRole::Radio | SemRole::MenuItemRadio => Cat::FORM_FIELD | Cat::RADIO | Cat::FOCUSABLE,
+        SemRole::Radio => Cat::FORM_FIELD | Cat::RADIO | Cat::FOCUSABLE,
+        SemRole::MenuItemRadio => Cat::FORM_FIELD | Cat::RADIO | Cat::MENU_ITEM | Cat::FOCUSABLE,
         SemRole::Combobox => Cat::FORM_FIELD | Cat::COMBOBOX | Cat::FOCUSABLE,
         SemRole::TextBox | SemRole::SearchBox | SemRole::PasswordBox => {
             Cat::FORM_FIELD | Cat::EDIT | Cat::FOCUSABLE
         }
-        SemRole::SpinButton | SemRole::Slider => {
-            Cat::FORM_FIELD | Cat::SLIDER_SPIN | Cat::FOCUSABLE
-        }
+        SemRole::SpinButton => Cat::FORM_FIELD | Cat::SLIDER_SPIN | Cat::FOCUSABLE,
+        SemRole::Slider => Cat::FORM_FIELD | Cat::SLIDER | Cat::FOCUSABLE,
+        SemRole::Group | SemRole::RadioGroup => Cat::GROUPING,
+        SemRole::Tab => Cat::TAB | Cat::FOCUSABLE,
+        SemRole::Figure => Cat::FIGURE,
+        SemRole::ProgressBar => Cat::PROGRESS_BAR,
+        SemRole::Math => Cat::MATH,
         SemRole::Region
         | SemRole::Banner
         | SemRole::Complementary
@@ -292,19 +327,13 @@ pub fn cats_of(role: SemRole, level: u8, flags: NodeFlags) -> Cat {
         | SemRole::Document
         | SemRole::DocumentWeb
         | SemRole::Feed
-        | SemRole::Figure
-        | SemRole::Group
         | SemRole::Log
         | SemRole::Marquee
-        | SemRole::Math
         | SemRole::Menu
         | SemRole::Menubar
-        | SemRole::MenuItem
         | SemRole::Meter
         | SemRole::Note
         | SemRole::Presentation
-        | SemRole::ProgressBar
-        | SemRole::RadioGroup
         | SemRole::Row
         | SemRole::RowGroup
         | SemRole::RowHeader
@@ -312,7 +341,6 @@ pub fn cats_of(role: SemRole, level: u8, flags: NodeFlags) -> Cat {
         | SemRole::Status
         | SemRole::Suggestion
         | SemRole::Summary
-        | SemRole::Tab
         | SemRole::TabList
         | SemRole::TabPanel
         | SemRole::Term
@@ -356,6 +384,12 @@ pub fn cats_of(role: SemRole, level: u8, flags: NodeFlags) -> Cat {
     }
     if flags.contains(NodeFlags::ERROR) {
         c = c | Cat::ERROR;
+    }
+    if flags.contains(NodeFlags::REFERENCE) {
+        c = c | Cat::REFERENCE;
+    }
+    if flags.contains(NodeFlags::TOGGLE) {
+        c = c | Cat::TOGGLE_BUTTON;
     }
     c
 }
@@ -424,13 +458,17 @@ pub struct SrcBasis {
     /// fact refined the fused role. Browse-mode decisions (focus mode, activation) read this one:
     /// what a node can do comes from the node, not from an add-on's description of it.
     pub native: SemRole,
+    /// The source element or authored role marks a reference (cite/dfn or a DPUB ref token).
+    pub reference: bool,
+    /// The source reported a link destination (`href`/`url`/`uri`).
+    pub link_destination: Option<Arc<str>>,
 }
 
 /// Everything a source supplies for one node.
 #[derive(Clone, Debug)]
 pub struct NodeSpec {
     pub role: SemRole,
-    /// Heading level 1 to 6 (ignored for other roles).
+    /// Heading level 1 to 9 (ignored for other roles).
     pub level: u8,
     pub flags: NodeFlags,
     /// Opaque identity signature, e.g. `xxh3(role, name, tag)` (ADR-0003 IL-3).

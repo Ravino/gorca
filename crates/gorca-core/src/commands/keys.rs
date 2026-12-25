@@ -16,6 +16,19 @@ impl Reader {
         // E-4: adopt the epoch carried by the key press so the utterance answering it is never
         // cancelled by that same key press.
         self.epoch.observe(intent.epoch);
+        // A pending `gorca.quit` confirmation belongs to its next chord: any other key press
+        // except the gorca modifier needed for that chord disarms it (accidental quit).
+        if intent.kind == gorca_input_api::PressKind::Press
+            && intent.event.pressed
+            && self.cmd.quit_deadline.is_some()
+            && !matches!(
+                intent.class,
+                KeyClass::Command(id) if id == crate::commands::CoreCmd::GorcaQuit.id()
+            )
+            && !self.keys.modifiers.contains(&intent.event.keysym)
+        {
+            self.cmd.quit_deadline = None;
+        }
         // Any key press cancels a pending find (ADR-0034 §2.5); a find command starts a new one
         // below. A release never cancels: the release of the key that submitted the query (Enter)
         // arrives right after the press started the job, and would drop every cold result.

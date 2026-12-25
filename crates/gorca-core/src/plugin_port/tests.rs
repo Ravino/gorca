@@ -677,6 +677,101 @@ fn computed_ops_reach_the_engine_and_leave_with_the_mask() {
 }
 
 #[test]
+fn plugin_check_fact_reaches_the_fused_state_and_speaks_checked() {
+    use gorca_fact_api::WriterKey;
+    use gorca_fuse::{Budget, Input, Ivm, NoPatches, NoQuirks, PrimarySlot, Profile, Rules};
+    use gorca_model::sem::{Check, SemRole};
+
+    use crate::fact_runtime::app_scope;
+    use gorca_model::{AppId, ConnectorId, LocalId, NodeKey};
+
+    struct OneNode {
+        key: NodeKey,
+    }
+    impl FactNodeIndex for OneNode {
+        fn key_of(&self, idx: NodeIdx) -> Option<NodeKey> {
+            (idx == NodeIdx(1)).then_some(self.key)
+        }
+        fn idx_of(&self, key: NodeKey) -> Option<NodeIdx> {
+            (key == self.key).then_some(NodeIdx(1))
+        }
+    }
+
+    let app = AppId {
+        connector: ConnectorId(1),
+        serial: 1,
+    };
+    let key = NodeKey {
+        app,
+        local: LocalId(1),
+    };
+    let idx = OneNode { key };
+    let scope = app_scope(app);
+    let engine = FactEngine::with_virtual_clock(0);
+    let mut ivm = Ivm::new(
+        Profile::new(&[PrimarySlot::P0], Rules::aria()),
+        NoQuirks,
+        NoPatches,
+    );
+    ivm.add_node(NodeIdx(1), None).unwrap();
+    ivm.apply([
+        Input::Life {
+            node: NodeIdx(1),
+            src: PrimarySlot::P0,
+            seq: 1,
+            alive: true,
+        },
+        Input::Obs {
+            node: NodeIdx(1),
+            src: PrimarySlot::P0,
+            seq: 1,
+            write: Write::Val(Val::Role(SemRole::Checkbox)),
+        },
+        Input::Obs {
+            node: NodeIdx(1),
+            src: PrimarySlot::P0,
+            seq: 2,
+            write: Write::Val(Val::Check(Check::Off)),
+        },
+    ]);
+    ivm.run(Budget::UNLIMITED);
+    let metas = vec![PluginMeta {
+        name: Arc::from("fp"),
+        tier: PluginTier::FirstParty,
+    }];
+    let specs = default_fact_sources(&metas, engine.grant_policy());
+    let mut src = PluginSources::register(&engine, scope, &metas, specs);
+    let writer = WriterKey::of(scope);
+    let now = engine.now_ms();
+    let events = engine.take_events(writer);
+    let _ = engine.apply_events(&mut ivm, &events, &idx, now);
+    // A plugin's `GROUP_CHECK` fact (code 2: On) goes through the same `to_write` mapping and
+    // fuses into the checkbox: the presentation says "checked", not "not checked".
+    src.apply(
+        &mut ivm,
+        &idx,
+        vec![FactOp::Patch {
+            node: 1,
+            plugin: Arc::from("fp"),
+            write: to_write(Group::Check, &FactValue::Code(2)).unwrap(),
+            taint: TrustTier::T0Core,
+        }],
+    );
+    ivm.run(Budget::UNLIMITED);
+    let entry = ivm.entry_view(NodeIdx(1)).expect("fused entry");
+    assert_eq!(entry.sem.role, SemRole::Checkbox);
+    assert_eq!(entry.sem.check, Check::On);
+    let fields = gorca_present::browse::marker_fields(&entry, false);
+    assert!(
+        fields.iter().any(|f| {
+            f.content == gorca_present::Content::word(gorca_i18n::MsgId::StateChecked)
+        }),
+        "checked speech: {fields:?}"
+    );
+    src.release();
+}
+
+#[test]
 fn identity_is_the_executable_and_only_that_is_verified() {
     let name: Arc<str> = Arc::from("web.telegram.org");
     // A self-reported name is never evidence.
@@ -1662,7 +1757,7 @@ fn decl(
 }
 
 #[test]
-fn vaction_admission_refuses_unsupported_aim_class_and_unowned_selectors() {
+fn vaction_admission_refuses_unknown_invoke_class_and_unowned_selectors() {
     use gorca_model::{
         ActionClass, VActAim, VActAwait, VActButton, VActHover, VActKind, VActPointer, VActStep,
         VActTarget,
@@ -1678,7 +1773,8 @@ fn vaction_admission_refuses_unsupported_aim_class_and_unowned_selectors() {
         target: host,
         aim: VActAim::Outside(host),
     });
-    let non_click = VActStep::Invoke(host, ActionClass::Press);
+    let press = VActStep::Invoke(host, ActionClass::Press);
+    let unknown = VActStep::Invoke(host, ActionClass::Unknown);
     let focus = VActStep::Focus(host);
     let sub_match = VActStep::Cursor(VActTarget::SubMatch(1));
     let await_step = VActStep::Await(VActAwait {
@@ -1686,20 +1782,21 @@ fn vaction_admission_refuses_unsupported_aim_class_and_unowned_selectors() {
         within_ms: 100,
     });
 
-    // `at` and `outside` aims are admitted (ADR-0028 G-2); non-click invoke classes are
-    // unsupported (SF-8) and fail closed.
+    // `at` and `outside` aims are admitted (ADR-0028 G-2); named invoke classes travel to the
+    // source (G-4) and are admitted, while an unknown class fails closed (SF-8).
     let mut b = decl_bridge(
         &[PluginTier::FirstParty],
         vec![vec![
             decl("p0", 1, VActKind::Activate, vec![ptr_at.clone()]),
             decl("p0", 2, VActKind::OpenMenu, vec![hover_out.clone()]),
-            decl("p0", 3, VActKind::Activate, vec![non_click]),
+            decl("p0", 3, VActKind::Activate, vec![unknown]),
+            decl("p0", 4, VActKind::Activate, vec![press]),
         ]],
         vec![Vec::new()],
     );
     populate(&mut b);
-    let got = b.vacts_of(1).expect("aims admitted");
-    assert_eq!(got.actions.len(), 2);
+    let got = b.vacts_of(1).expect("aims and named classes admitted");
+    assert_eq!(got.actions.len(), 3);
     assert_eq!(b.stats().vact_refused, 1);
 
     // An aim toward another owner's selector is refused like any other sub-match target.
@@ -2573,6 +2670,42 @@ fn select_codes_map_to_the_select_value() {
     assert_eq!(sel(2), Some(Select::On));
     assert_eq!(sel(0), Some(Select::NotSelectable));
     assert_eq!(sel(9), None, "unknown Select code is dropped, not guessed");
+}
+
+#[test]
+fn check_codes_map_to_the_check_value() {
+    use gorca_fuse::{Val, Write};
+    use gorca_model::sem::{Check, Select};
+    let chk = |code| {
+        let Some(Write::Val(Val::Check(c))) = to_write(Group::Check, &FactValue::Code(code)) else {
+            return None;
+        };
+        Some(c)
+    };
+    assert_eq!(chk(0), Some(Check::NotCheckable));
+    assert_eq!(chk(1), Some(Check::Off));
+    assert_eq!(chk(2), Some(Check::On));
+    assert_eq!(chk(3), Some(Check::Mixed));
+    assert_eq!(chk(9), None, "unknown Check code is dropped, not guessed");
+    assert_eq!(chk(256), None, "out-of-range Check code is dropped");
+    // Select, Name and Role keep their existing mapping.
+    assert!(matches!(
+        to_write(Group::Select, &FactValue::Code(2)),
+        Some(Write::Val(Val::Select(Select::On)))
+    ));
+    assert!(matches!(
+        to_write(Group::Name, &FactValue::Text(Arc::from("Go"))),
+        Some(Write::Val(Val::Name(_)))
+    ));
+    assert!(matches!(
+        to_write(Group::Role, &FactValue::Code(SemRole::Checkbox.code())),
+        Some(Write::Val(Val::Role(SemRole::Checkbox)))
+    ));
+    assert!(matches!(
+        to_write(Group::Check, &FactValue::Absent),
+        Some(Write::Absent(Group::Check))
+    ));
+    assert!(to_write(Group::Check, &FactValue::Text(Arc::from("on"))).is_none());
 }
 
 #[test]

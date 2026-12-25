@@ -1021,7 +1021,7 @@ mod tests {
             Err(OnboardingError::ConfigNewer | OnboardingError::ConfigInvalid)
         ));
         assert_eq!(std::fs::read(&p.config).expect("read"), before);
-        // Missing config is created with valid schema 12 defaults plus the chosen key.
+        // Missing config is created with valid schema 13 defaults plus the chosen key.
         let d = tmpdir("newcfg");
         let p = paths_in(&d);
         patch_config_for_choices(&p.config, &choices).expect("create");

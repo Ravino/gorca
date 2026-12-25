@@ -15,6 +15,7 @@ use crate::ids::LocalId;
 use crate::node::{AttrMap, StateSet};
 use crate::role::Role;
 use crate::sem::SrcRecord;
+use crate::vact::ActionClass;
 
 /// Identifies one web document (one per document actor).
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
@@ -196,6 +197,9 @@ pub enum DocAction {
     ClickAnnounced {
         name: Option<std::sync::Arc<str>>,
     },
+    /// An engine action of the given class (`ActionClass`): the source finds it by its action
+    /// name (`Action.GetName(i)`) and runs it by its real index (ADR-0028 G-4, ADR-0040 W-1).
+    Invoke(ActionClass),
     ScrollIntoView,
     /// Scroll the character at this hypertext offset of the node into view (the cursor's line
     /// inside an owner taller than the viewport, whose text runs are not objects of their own).

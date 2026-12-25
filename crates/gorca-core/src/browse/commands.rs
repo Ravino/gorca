@@ -69,6 +69,8 @@ pub enum WebEffect {
     /// ADR-0002 X-10: this document belongs to a private/incognito browser window whose
     /// top-level window frame is `window`; the app actor marks that window's subtree secret.
     SecretWindow { window: NodeKey },
+    /// `browse.refresh` (ADR-0016 DL-1): re-latch App-level `browse.enabled` for `app`.
+    Relatch { app: AppId },
     /// A page-selection action; its result returns as `DocNotice::SelectionDone { req }`.
     Select {
         doc: DocId,
@@ -575,7 +577,190 @@ const QUICKNAV: &[(CoreCmd, Dir, Cat, M)] = &[
         Cat::ARTICLE,
         M::WebNoPrevArticle,
     ),
+    (
+        CoreCmd::QuicknavNextHeading7,
+        Dir::Next,
+        Cat::HEADING_7,
+        M::WebNoNextHeading7,
+    ),
+    (
+        CoreCmd::QuicknavPrevHeading7,
+        Dir::Prev,
+        Cat::HEADING_7,
+        M::WebNoPrevHeading7,
+    ),
+    (
+        CoreCmd::QuicknavNextHeading8,
+        Dir::Next,
+        Cat::HEADING_8,
+        M::WebNoNextHeading8,
+    ),
+    (
+        CoreCmd::QuicknavPrevHeading8,
+        Dir::Prev,
+        Cat::HEADING_8,
+        M::WebNoPrevHeading8,
+    ),
+    (
+        CoreCmd::QuicknavNextHeading9,
+        Dir::Next,
+        Cat::HEADING_9,
+        M::WebNoNextHeading9,
+    ),
+    (
+        CoreCmd::QuicknavPrevHeading9,
+        Dir::Prev,
+        Cat::HEADING_9,
+        M::WebNoPrevHeading9,
+    ),
+    (
+        CoreCmd::QuicknavNextSlider,
+        Dir::Next,
+        Cat::SLIDER,
+        M::WebNoNextSlider,
+    ),
+    (
+        CoreCmd::QuicknavPrevSlider,
+        Dir::Prev,
+        Cat::SLIDER,
+        M::WebNoPrevSlider,
+    ),
+    (
+        CoreCmd::QuicknavNextGrouping,
+        Dir::Next,
+        Cat::GROUPING,
+        M::WebNoNextGrouping,
+    ),
+    (
+        CoreCmd::QuicknavPrevGrouping,
+        Dir::Prev,
+        Cat::GROUPING,
+        M::WebNoPrevGrouping,
+    ),
+    (
+        CoreCmd::QuicknavNextTab,
+        Dir::Next,
+        Cat::TAB,
+        M::WebNoNextTab,
+    ),
+    (
+        CoreCmd::QuicknavPrevTab,
+        Dir::Prev,
+        Cat::TAB,
+        M::WebNoPrevTab,
+    ),
+    (
+        CoreCmd::QuicknavNextFigure,
+        Dir::Next,
+        Cat::FIGURE,
+        M::WebNoNextFigure,
+    ),
+    (
+        CoreCmd::QuicknavPrevFigure,
+        Dir::Prev,
+        Cat::FIGURE,
+        M::WebNoPrevFigure,
+    ),
+    (
+        CoreCmd::QuicknavNextMenuItem,
+        Dir::Next,
+        Cat::MENU_ITEM,
+        M::WebNoNextMenuItem,
+    ),
+    (
+        CoreCmd::QuicknavPrevMenuItem,
+        Dir::Prev,
+        Cat::MENU_ITEM,
+        M::WebNoPrevMenuItem,
+    ),
+    (
+        CoreCmd::QuicknavNextToggleButton,
+        Dir::Next,
+        Cat::TOGGLE_BUTTON,
+        M::WebNoNextToggleButton,
+    ),
+    (
+        CoreCmd::QuicknavPrevToggleButton,
+        Dir::Prev,
+        Cat::TOGGLE_BUTTON,
+        M::WebNoPrevToggleButton,
+    ),
+    (
+        CoreCmd::QuicknavNextProgressBar,
+        Dir::Next,
+        Cat::PROGRESS_BAR,
+        M::WebNoNextProgressBar,
+    ),
+    (
+        CoreCmd::QuicknavPrevProgressBar,
+        Dir::Prev,
+        Cat::PROGRESS_BAR,
+        M::WebNoPrevProgressBar,
+    ),
+    (
+        CoreCmd::QuicknavNextMath,
+        Dir::Next,
+        Cat::MATH,
+        M::WebNoNextMath,
+    ),
+    (
+        CoreCmd::QuicknavPrevMath,
+        Dir::Prev,
+        Cat::MATH,
+        M::WebNoPrevMath,
+    ),
+    (
+        CoreCmd::QuicknavNextLiveRegion,
+        Dir::Next,
+        Cat::LIVE_REGION,
+        M::WebNoNextLiveRegion,
+    ),
+    (
+        CoreCmd::QuicknavPrevLiveRegion,
+        Dir::Prev,
+        Cat::LIVE_REGION,
+        M::WebNoPrevLiveRegion,
+    ),
+    (
+        CoreCmd::QuicknavNextReference,
+        Dir::Next,
+        Cat::REFERENCE,
+        M::WebNoNextReference,
+    ),
+    (
+        CoreCmd::QuicknavPrevReference,
+        Dir::Prev,
+        Cat::REFERENCE,
+        M::WebNoPrevReference,
+    ),
 ];
+
+/// Same-style and different-style quick navigation: compare the formatting signature of the
+/// candidate with the cursor's node. The signature is the source's role, tag and class hash.
+fn style_quicknav(c: CoreCmd) -> Option<(Dir, bool, M)> {
+    if c == CoreCmd::QuicknavNextSameStyle {
+        Some((Dir::Next, true, M::WebNoNextSameStyle))
+    } else if c == CoreCmd::QuicknavPrevSameStyle {
+        Some((Dir::Prev, true, M::WebNoPrevSameStyle))
+    } else if c == CoreCmd::QuicknavNextDifferentStyle {
+        Some((Dir::Next, false, M::WebNoNextDifferentStyle))
+    } else if c == CoreCmd::QuicknavPrevDifferentStyle {
+        Some((Dir::Prev, false, M::WebNoPrevDifferentStyle))
+    } else {
+        None
+    }
+}
+
+/// Last-live-region navigation: both directions jump to the last live region spoken.
+fn last_live_quicknav(c: CoreCmd) -> Option<(Dir, M)> {
+    if c == CoreCmd::QuicknavNextLastLiveRegion {
+        Some((Dir::Next, M::WebNoNextLastLiveRegion))
+    } else if c == CoreCmd::QuicknavPrevLastLiveRegion {
+        Some((Dir::Prev, M::WebNoPrevLastLiveRegion))
+    } else {
+        None
+    }
+}
 
 fn quicknav(c: CoreCmd) -> Option<(Dir, Cat, M)> {
     QUICKNAV
@@ -2827,6 +3012,13 @@ impl Reader {
             self.drop_representation_document(*doc, fx);
             self.clear_representation_cache();
         }
+        if let DocNotice::SecretMarked { doc } = &n {
+            // X-6 marked nodes SECRET in this document: every derived representation field is
+            // keyed by a privacy epoch, so bump it and drop caches/choosers built before the
+            // mark rather than letting a stale Ready field keep serving pre-secret features.
+            self.drop_representation_document(*doc, fx);
+            self.on_privacy_revoked(fx);
+        }
         self.vact_on_doc(&n, fx);
         self.review_on_doc(&n, fx);
         match n {
@@ -2835,10 +3027,16 @@ impl Reader {
                     b.web_apps.insert(app);
                 }
             }
+            DocNotice::WebAppOff { app } => {
+                if let Some(b) = self.web.as_mut() {
+                    b.web_apps.remove(&app);
+                }
+            }
             DocNotice::FirstUseful { doc, app } => self.web_first_useful(doc, app, fx),
             DocNotice::PrivateWindow { window, .. } => {
                 fx.push(ReaderEffect::Web(WebEffect::SecretWindow { window }));
             }
+            DocNotice::SecretMarked { .. } => {}
             DocNotice::Site { doc, site } => {
                 let latched = self
                     .web
@@ -3913,9 +4111,67 @@ impl Reader {
     /// notification that waits for the current speech (polite) or as a message that goes ahead
     /// of other queued speech (assertive); never as an interrupt, so it cannot cut off the focus
     /// or key speech, and it survives the epoch moves of ordinary navigation.
+    /// `browse.live_regions_toggle`: live-region announcements on or off for this session.
+    fn web_live_toggle(&mut self, fx: &mut ReaderEffects) {
+        let Some(b) = self.web.as_mut() else { return };
+        b.live_enabled = !b.live_enabled;
+        let text = if b.live_enabled {
+            t(M::WebLiveRegionsOn)
+        } else {
+            t(M::WebLiveRegionsOff)
+        };
+        self.say(text, fx);
+        self.braille_notice_text(text, fx);
+    }
+
+    /// `browse.refresh`: ask the active document to rebuild its mirror from the page.
+    fn web_refresh(&mut self, fx: &mut ReaderEffects) {
+        let focused_app = self.current_node().map(|n| n.app);
+        let target = match self.web.as_ref() {
+            Some(b) => match b.mode.doc().or(b.active) {
+                Some(doc) => b.docs.get(doc).map(|h| (Some(doc), h.app)),
+                None => focused_app.map(|app| (None, app)),
+            },
+            None => None,
+        };
+        let Some((doc, app)) = target else {
+            let text = t(M::WebRefreshUnavailable);
+            self.say_error(text, fx);
+            return;
+        };
+        // ADR-0016 DL-1 exception: refresh re-latches the focused document and App-level
+        // `browse.enabled`, as well as rebuilding the document mirror. With no open document
+        // (the app was latched off at `Appeared`, or nothing is mirrored yet) the focused node
+        // still names the application, so a profile change that enables browsing can be
+        // applied here instead of failing before the re-latch.
+        if let Some(doc) = doc {
+            self.relatch_doc_mode_default(doc, app);
+        }
+        let enabled = self.app_browse_enabled(app);
+        fx.push(ReaderEffect::Web(WebEffect::Relatch { app }));
+        let rebuilt = doc.is_some_and(|doc| {
+            self.web
+                .as_ref()
+                .and_then(|b| b.docs.get(doc))
+                .is_some_and(|h| h.ctl.try_send(crate::doc_actor::DocCtl::Rebuild).is_ok())
+        });
+        if enabled && (doc.is_none() || rebuilt) {
+            let text = t(M::WebRefreshed);
+            self.say(text, fx);
+            self.braille_notice_text(text, fx);
+        } else {
+            let text = t(M::WebRefreshUnavailable);
+            self.say_error(text, fx);
+        }
+    }
+
     fn web_live(&mut self, doc: DocId, msg: &LiveMsg, fx: &mut ReaderEffects) {
         let now = self.now;
         let Some(b) = self.web.as_mut() else { return };
+        if !b.live_enabled {
+            b.counters.live_disabled += 1;
+            return;
+        }
         let app = b.docs.get(doc).map(|h| h.app);
         let in_front = b.active == Some(doc)
             && matches!(b.mode, WebMode::Browse { .. } | WebMode::Focus { .. });
@@ -3934,6 +4190,9 @@ impl Reader {
         }
         b.live_tokens = (tokens - 1.0, Some(now));
         b.counters.live_spoken += 1;
+        if let Some(region) = msg.region {
+            b.last_live = Some((doc, region));
+        }
         let id = self.utt_id();
         let mut u = message("", id, self.epoch.current());
         u.prio = if msg.assertive {
@@ -4191,6 +4450,14 @@ impl Reader {
                 Dir::Prev
             };
             self.web_not_link_block(dir, now, fx);
+        } else if c == CoreCmd::BrowseLiveRegionsToggle {
+            self.web_live_toggle(fx);
+        } else if c == CoreCmd::BrowseRefresh {
+            self.web_refresh(fx);
+        } else if let Some((dir, same, none)) = style_quicknav(c) {
+            self.web_quicknav_style(dir, same, none, now, fx);
+        } else if let Some((_, none)) = last_live_quicknav(c) {
+            self.web_quicknav_last_live(none, now, fx);
         } else if let Some((dir, cat, none)) = quicknav(c) {
             self.web_quicknav(dir, cat, none, now, fx);
         } else if let Some((_, mv)) = CURSOR.iter().find(|(cmd, _)| *cmd == c) {
@@ -5348,6 +5615,102 @@ impl Reader {
         self.web_quicknav_round(dir, cat, none, now, Some(now), fx);
     }
 
+    /// Same-style and different-style quick navigation: scan text-bearing nodes in `dir` for
+    /// the first whose formatting signature equals (or differs from) the cursor node's.
+    fn web_quicknav_style(
+        &mut self,
+        dir: Dir,
+        same: bool,
+        none: M,
+        now: Instant,
+        fx: &mut ReaderEffects,
+    ) {
+        let Some((doc, cur, _)) = self.browse_ctx(fx) else {
+            return;
+        };
+        let Some(b) = self.web.as_ref() else { return };
+        let Some(h) = b.docs.get(doc) else { return };
+        let last = b.last_off;
+        let avail = self.vact_avail();
+        let pos = pos_lookup(&self.pos_memo, b, doc);
+        let found = h.read.with(|d| {
+            let from = Some(cursor::offset_of(d, cur).unwrap_or_else(|| last.min(d.text_len())));
+            let scope = modal_scope(d, cur.node);
+            let cur_style = style_key(d, cur.node);
+            let mut at = cur.node;
+            let mut target = None;
+            for _ in 0..4096 {
+                let next = match (dir, scope) {
+                    (Dir::Next, None) => d.next(at, Cat::STYLE_CANDIDATE),
+                    (Dir::Next, Some(s)) => d.next_in(at, Cat::STYLE_CANDIDATE, s),
+                    (Dir::Prev, None) => prev_match(d, at, Cat::STYLE_CANDIDATE, None),
+                    (Dir::Prev, Some(s)) => prev_match(d, at, Cat::STYLE_CANDIDATE, Some(s)),
+                };
+                let Some(n) = next else { break };
+                at = n;
+                if crate::vact::hidden_vbutton(d, n, avail) {
+                    continue;
+                }
+                let style = style_key(d, n);
+                if (same && style == cur_style) || (!same && style != cur_style) {
+                    target = Some(n);
+                    break;
+                }
+            }
+            let target = target?;
+            let off = cursor::content_start(d, target)?;
+            let cur = cursor::cursor_at(d, off)?;
+            Some((
+                cur,
+                off,
+                present::describe_node_from_with(d, target, from, Some(&pos), avail),
+            ))
+        });
+        if let Some((cur, off, items)) = found {
+            self.web_set_cursor(doc, cur, off, now);
+            self.web_speak(&items, fx);
+            fx.push(ReaderEffect::ArmTimer(now + SCROLL_DEBOUNCE));
+        } else {
+            self.say_error(t(none), fx);
+        }
+    }
+
+    /// Last-live-region quick navigation: jump to the live region that was last spoken.
+    fn web_quicknav_last_live(&mut self, none: M, now: Instant, fx: &mut ReaderEffects) {
+        let Some((doc, cur, _)) = self.browse_ctx(fx) else {
+            return;
+        };
+        let Some(b) = self.web.as_ref() else { return };
+        let Some(h) = b.docs.get(doc) else { return };
+        let target = b.last_live.and_then(|(d, id)| (d == doc).then_some(id));
+        let last = b.last_off;
+        let avail = self.vact_avail();
+        let pos = pos_lookup(&self.pos_memo, b, doc);
+        let found = target.and_then(|target| {
+            h.read.with(|d| {
+                if !d.is_attached(target) || d.node(target).is_none() {
+                    return None;
+                }
+                let from =
+                    Some(cursor::offset_of(d, cur).unwrap_or_else(|| last.min(d.text_len())));
+                let off = cursor::content_start(d, target)?;
+                let cur = cursor::cursor_at(d, off)?;
+                Some((
+                    cur,
+                    off,
+                    present::describe_node_from_with(d, target, from, Some(&pos), avail),
+                ))
+            })
+        });
+        if let Some((cur, off, items)) = found {
+            self.web_set_cursor(doc, cur, off, now);
+            self.web_speak(&items, fx);
+            fx.push(ReaderEffect::ArmTimer(now + SCROLL_DEBOUNCE));
+        } else {
+            self.say_error(t(none), fx);
+        }
+    }
+
     /// The nodes ahead of `from` whose click handler is not known yet (paragraphs and headings:
     /// the build leaves their action unread), nearest first, up to the next known owner.
     fn lazy_candidates(
@@ -5497,6 +5860,35 @@ impl Reader {
             self.say_error(t(none), fx);
         }
     }
+}
+
+/// The formatting signature compared by same/different-style quick navigation: the source's
+/// native role, DOM tag and class hash. The cursor may sit on a text run inside the styled
+/// block: walk up to the nearest ancestor with its own tag, class or block role.
+fn style_key(d: &WebDoc, id: DocNodeId) -> (SemRole, gorca_model::sem::TagName, u64) {
+    let mut cur = Some(id);
+    let mut fallback = None;
+    for _ in 0..16 {
+        let Some(x) = cur else { break };
+        let Some(v) = d.node(x) else { break };
+        if let Some(m) = v.data
+            && m.basis.known
+        {
+            let key = (m.basis.native, m.basis.tag, m.basis.class_hash);
+            let meaningful = !m.basis.tag.is_empty()
+                || m.basis.class.is_some()
+                || !matches!(v.role, SemRole::StaticText | SemRole::Generic);
+            if meaningful {
+                return key;
+            }
+            fallback.get_or_insert(key);
+        }
+        cur = d.parent(x);
+    }
+    fallback.unwrap_or_else(|| {
+        let role = d.node(id).map_or(SemRole::Unknown, |v| v.role);
+        (role, gorca_model::sem::TagName::default(), 0)
+    })
 }
 
 /// What the node holds, as a number: its structural signature plus its name and text, so a node

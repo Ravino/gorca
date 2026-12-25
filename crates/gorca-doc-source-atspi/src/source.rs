@@ -26,8 +26,8 @@ use gorca_doc_source_api::{
     JoinKeyCaps, RepairReport, SourceCaps, SourceError, SourceKind, web_attrs,
 };
 use gorca_model::{
-    AppId, DocDelta, DocHint, LocalId, NodeEvent, NodeKey, PropMask, Role, SrcNode, SrcNodeId,
-    TextEdit, TextUnit, WebEngine,
+    ActionClass, AppId, DocDelta, DocHint, LocalId, NodeEvent, NodeKey, PropMask, Role, SrcNode,
+    SrcNodeId, TextEdit, TextUnit, WebEngine,
 };
 use gorca_rt::{BoxFuture, Deadline, mpsc};
 use smallvec::SmallVec;
@@ -53,6 +53,31 @@ const COMPONENT: &str = "org.a11y.atspi.Component";
 /// Frames woken per document, polls of one frame and the gap between them.
 const WAKE_FRAMES_MAX: usize = 12;
 const ACTION: &str = "org.a11y.atspi.Action";
+
+/// Action names that fulfil an `ActionClass`, in priority order (AT-SPI `Action.GetName(i)`).
+/// Gecko names links `jump`, buttons `press`, click owners `click` and their descendants
+/// `clickAncestor`; Blink names blocks `activate`. The context-menu names are MO-5b's.
+fn class_action_names(class: ActionClass) -> &'static [&'static str] {
+    match class {
+        ActionClass::Click => &[
+            "click",
+            "press",
+            "jump",
+            "open",
+            "activate",
+            "clickAncestor",
+        ],
+        ActionClass::Press => &["press", "click", "activate"],
+        ActionClass::Activate => &["activate", "click", "press", "jump", "open"],
+        ActionClass::Open => &["open", "jump", "activate", "click", "press"],
+        ActionClass::ShowContextMenu => &["show-context-menu", "menu", "context-menu"],
+        ActionClass::Expand => &["expand", "show-menu", "open", "activate", "click"],
+        ActionClass::Toggle => &["toggle", "check", "uncheck", "click", "press", "activate"],
+        ActionClass::Select => &["select", "click", "press", "activate"],
+        ActionClass::Focus => &["focus"],
+        ActionClass::Unknown => &[],
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct SourceConfig {
@@ -2192,8 +2217,10 @@ impl AtspiDocSource {
                 deadline,
                 reply,
             } => {
-                if matches!(act, DocAction::Click | DocAction::ClickAnnounced { .. })
-                    && let Some(now) = self.displaced(live, node, &act).await
+                if matches!(
+                    act,
+                    DocAction::Click | DocAction::ClickAnnounced { .. } | DocAction::Invoke(_)
+                ) && let Some(now) = self.displaced(live, node, &act).await
                 {
                     let _ = reply.send(Err(SourceError::Displaced(now)));
                     return;
@@ -2202,7 +2229,10 @@ impl AtspiDocSource {
                 if matches!(r, Err(SourceError::Gone))
                     && matches!(
                         act,
-                        DocAction::Click | DocAction::ClickAnnounced { .. } | DocAction::Focus
+                        DocAction::Click
+                            | DocAction::ClickAnnounced { .. }
+                            | DocAction::Invoke(_)
+                            | DocAction::Focus
                     )
                 {
                     r = self
@@ -2542,25 +2572,89 @@ impl AtspiDocSource {
         Ok(none)
     }
 
-    /// Whether the engine names a default action for the object. A read that did not finish
-    /// says yes: a slow answer must never turn a working Enter into a silent one. An object
-    /// that no longer exists is `Gone`, so the caller may re-resolve it.
-    async fn has_usable_action(
+    /// The index of the object's action that fulfils `class`, from `Action.GetName(i)` (G-4,
+    /// MO-5b): the class's names are tried in priority order against the object's action list,
+    /// case-insensitively, and the matching index is run. At most 8 names are read; an empty
+    /// name or an error after index 0 ends the list, as for `atspi_action_get_action_name`. An
+    /// error at index 0 is the interface's answer (a missing `Action` interface is "no action");
+    /// a read that did not finish (timeout, no answer) is unknown: a click then tries index 0,
+    /// the old behavior, because a slow answer must never turn a working Enter into a silent
+    /// one. For `Click` (Enter) the old fallback also holds when no listed name matched but
+    /// action 0 is a real, non-default action (e.g. Qt's `toggle`/`check`/`select` names):
+    /// otherwise Enter would refuse objects it used to activate. An object the engine says is
+    /// gone is `Gone`, so the caller may re-resolve it.
+    async fn action_index_for(
         &self,
         lane: usize,
         path: &str,
+        class: ActionClass,
         deadline: Deadline,
-    ) -> Result<bool, SourceError> {
-        match self
-            .app
-            .call(lane, deadline, path, ACTION, "GetName", &(0i32,))
-            .await
-        {
-            Ok(m) => Ok(wire::parse_string(m.body().data().bytes())
-                .map_or(true, |n| !matches!(n, "" | "doDefault" | "none"))),
-            Err(e) if matches!(map_target_err(&e), SourceError::Gone) => Err(SourceError::Gone),
-            Err(e) => Ok(crate::fetch::is_unknown(&e)),
+    ) -> Result<Option<i32>, SourceError> {
+        let wanted = class_action_names(class);
+        if wanted.is_empty() {
+            return Ok(None);
         }
+        let mut names: SmallVec<[(i32, String); 8]> = SmallVec::new();
+        let mut click_fallback = false;
+        for i in 0..8_i32 {
+            let m = match self
+                .app
+                .call(lane, deadline, path, ACTION, "GetName", &(i,))
+                .await
+            {
+                Ok(m) => m,
+                Err(e) if i == 0 => {
+                    if matches!(map_target_err(&e), SourceError::Gone) {
+                        return Err(SourceError::Gone);
+                    }
+                    return Ok(
+                        (class == ActionClass::Click && crate::fetch::is_unknown(&e)).then_some(0),
+                    );
+                }
+                Err(_) => break,
+            };
+            let body = m.body();
+            let Ok(name) = wire::parse_string(body.data().bytes()) else {
+                if i == 0 {
+                    // The old `has_usable_action` treated an unparsable name as usable.
+                    click_fallback = true;
+                }
+                break;
+            };
+            if name.is_empty() {
+                break;
+            }
+            if i == 0 {
+                click_fallback = !matches!(name, "doDefault" | "none");
+            }
+            names.push((i, name.to_owned()));
+        }
+        for w in wanted {
+            if let Some((i, _)) = names.iter().find(|(_, n)| n.eq_ignore_ascii_case(w)) {
+                return Ok(Some(*i));
+            }
+        }
+        if class == ActionClass::Click && click_fallback {
+            return Ok(Some(0));
+        }
+        Ok(None)
+    }
+
+    async fn invoke_action(
+        &self,
+        lane: usize,
+        path: &str,
+        class: ActionClass,
+        deadline: Deadline,
+    ) -> Result<(), SourceError> {
+        let Some(index) = self.action_index_for(lane, path, class, deadline).await? else {
+            return Err(SourceError::Refused);
+        };
+        self.app
+            .call(lane, deadline, path, ACTION, "DoAction", &(index,))
+            .await
+            .map(|_| ())
+            .map_err(|e| map_target_err(&e))
     }
 
     async fn action(
@@ -2590,17 +2684,18 @@ impl AtspiDocSource {
                 };
             }
             DocAction::ReleaseField => return self.release_field(live, &path, deadline).await,
+            // Enter acts on the innermost object at the cursor, which is often plain text under
+            // a click owner (a descendant says `clickAncestor`, and the engine dispatches the
+            // click on THAT element). An object the engine gives no action is not clicked:
+            // Gecko would refuse anyway, Blink would click it for nothing. The action class
+            // picks the action by name (`Action.GetName(i)`) and runs its real index (G-4).
             DocAction::Click | DocAction::ClickAnnounced { .. } => {
-                // Enter acts on the innermost object at the cursor, which is often plain text
-                // under a click owner (a descendant says `clickAncestor`, and the engine
-                // dispatches the click on THAT element). An object the engine gives no action
-                // is not clicked: Gecko would refuse anyway, Blink would click it for nothing.
-                if !self.has_usable_action(lane, &path, deadline).await? {
-                    return Err(SourceError::Refused);
-                }
-                self.app
-                    .call(lane, deadline, &path, ACTION, "DoAction", &(0i32,))
-                    .await
+                return self
+                    .invoke_action(lane, &path, ActionClass::Click, deadline)
+                    .await;
+            }
+            DocAction::Invoke(class) => {
+                return self.invoke_action(lane, &path, *class, deadline).await;
             }
             DocAction::ScrollIntoView => {
                 self.app

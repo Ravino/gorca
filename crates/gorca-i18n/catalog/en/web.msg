@@ -52,3 +52,8 @@ web-table-edge = Edge of table
 web-item-gone = that item is gone
 web-cant-activate = can't activate that
 web-item-changed = that item changed
+
+web-refreshed = page refreshed
+web-refresh-unavailable = page refresh unavailable
+web-live-regions-on = live region announcements on
+web-live-regions-off = live region announcements off

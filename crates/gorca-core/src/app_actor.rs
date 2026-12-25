@@ -472,6 +472,24 @@ impl AppActor {
         tracing::debug!(app = ?self.app, marked, "application is X-5 sensitive");
     }
 
+    /// Revoke derived preview caches when fusion marks nodes SECRET outside the X-5 latch
+    /// (X-6 prompt subtrees): bump the privacy epoch and tell the Reader to drop its preview
+    /// surfaces, so a stale Ready field built before the mark is never served.
+    fn on_x6_marked(&mut self) {
+        if !self.fuse.take_x6_marked() {
+            return;
+        }
+        if let Some(rt) = &self.representation
+            && rt.is_enabled()
+        {
+            let _ = rt.bump_epoch();
+            let _ = self
+                .links
+                .background
+                .try_send(BackgroundMsg::PrivacyRevoked);
+        }
+    }
+
     /// Re-evaluate the X-5 denylist against the current identity and settings. Called at the
     /// start of every pump (cheap: the settings cell is only re-read when its Arc changed) and
     /// when `Appeared` updates the identity. Also honours a latch set by the fetch dispatcher.
@@ -996,6 +1014,7 @@ impl AppActor {
         // mirror. The bounded step below is the usual work; the end-of-pump step handles the
         // events' invalidations and focus chain.
         self.fuse.step(&mut self.writer, fuse::STEP_BUDGET);
+        self.on_x6_marked();
         self.publish_terminal_evidence();
 
         if let Some(node) = self.pending_focus.take() {
@@ -1102,6 +1121,7 @@ impl AppActor {
         route.issued = self.driver.take_issued();
         // Last, after the events are routed: the fusion of what this pump applied (bounded).
         self.fuse.step(&mut self.writer, fuse::STEP_BUDGET);
+        self.on_x6_marked();
         self.publish_terminal_evidence();
         route
     }

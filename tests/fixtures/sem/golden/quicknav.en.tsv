@@ -96,6 +96,8 @@ chromium/aria-props	113	node	Role:button | State:unavailable | Said:child of ari
 chromium/aria-props	113	node-from	Role:button | State:unavailable | Said:child of aria-disabled group
 chromium/aria-props	115	node	Said:ro grid | Role:table with 1 column and 1 row | Said:cell
 chromium/aria-props	115	node-from	Said:cell
+chromium/aria-props	119	node	Said:req group | Role:grouping
+chromium/aria-props	119	node-from	Role:out of table | Said:req group | Role:grouping
 chromium/aria-props	120	node	Said:offscreen live
 chromium/aria-props	120	node-from	Said:offscreen live
 chromium/aria-props	124	node	Said:Labelled text | Role:edit | State:blank
@@ -116,8 +118,12 @@ chromium/aria-props	147	node	Said:error text
 chromium/aria-props	147	node-from	Said:error text
 chromium/aria-props	151	node	Said:Label for | Role:edit | State:blank
 chromium/aria-props	151	node-from	Said:Label for | Role:edit | State:blank
+chromium/aria-props	152	node	Said:Legend | Said:in fs | Role:edit | State:blank
+chromium/aria-props	152	node-from	Said:Legend | Said:in fs | Role:edit | State:blank
 chromium/aria-props	155	node	Said:in fs | Role:edit | State:blank
 chromium/aria-props	155	node-from	Said:in fs | Role:edit | State:blank
+chromium/aria-props	156	node	Said:Fig caption
+chromium/aria-props	156	node-from	Said:Fig caption
 chromium/aria-props	159	node	Role:list with 2 items | Said:1
 chromium/aria-props	159	node-from	Said:1
 chromium/aria-props	160	node	Role:list with 2 items | Said:1
@@ -130,8 +136,20 @@ chromium/composite	1	node	Role:main landmark | Role:heading level 1 | Said:Compo
 chromium/composite	1	node-from	Said:Composite widgets
 chromium/composite	2	node	Role:main landmark | Role:heading level 1 | Said:Composite widgets
 chromium/composite	2	node-from	Role:heading level 1 | Said:Composite widgets
+chromium/composite	6	node	Said:Entertainment | Role:tab control | Role:tab | State:selected | Said:Nils
+chromium/composite	6	node-from	Role:tab | State:selected | Said:Nils
+chromium/composite	8	node	Role:tab | Said:Agnes
+chromium/composite	8	node-from	Role:tab | Said:Agnes
+chromium/composite	10	node	Role:tab | State:unavailable | Said:Complex
+chromium/composite	10	node-from	Role:tab | State:unavailable | Said:Complex
 chromium/composite	15	node	Role:button | State:expanded | State:submenu | Said:Actions
 chromium/composite	15	node-from	Role:button | State:expanded | State:submenu | Said:Actions
+chromium/composite	18	node	Said:Actions menu | Role:menu | Role:menu item | Said:New
+chromium/composite	18	node-from	Role:menu item | Said:New
+chromium/composite	20	node	Role:menu item | State:unavailable | Said:Open
+chromium/composite	20	node-from	Role:menu item | State:unavailable | Said:Open
+chromium/composite	22	node	Role:menu item | State:submenu | Said:Recent
+chromium/composite	22	node-from	Role:menu item | State:submenu | Said:Recent
 chromium/composite	24	node	Role:separator
 chromium/composite	24	node-from	Role:separator
 chromium/composite	25	node	Role:check menu item | State:checked | Said:Word wrap
@@ -144,6 +162,12 @@ chromium/composite	31	node	Role:radio menu item | State:checked | Said:Small
 chromium/composite	31	node-from	Role:radio menu item | State:checked | Said:Small
 chromium/composite	33	node	Role:radio menu item | State:not checked | Said:Large
 chromium/composite	33	node-from	Role:radio menu item | State:not checked | Said:Large
+chromium/composite	35	node	Role:menu item | Said:Save
+chromium/composite	35	node-from	Role:menu item | Said:Save
+chromium/composite	38	node	Said:Main menu | Role:menu bar | Role:menu item | State:submenu | Said:File
+chromium/composite	38	node-from	Role:menu item | State:submenu | Said:File
+chromium/composite	40	node	Role:menu item | State:submenu | Said:Edit
+chromium/composite	40	node-from	Role:menu item | State:submenu | Said:Edit
 chromium/composite	43	node	Said:Formatting | Role:tool bar | Role:toggle button | State:not pressed | Said:Bold
 chromium/composite	43	node-from	Said:Formatting | Role:tool bar | Role:toggle button | State:not pressed | Said:Bold
 chromium/composite	45	node	Role:toggle button | State:pressed | Said:Italic
@@ -152,6 +176,14 @@ chromium/composite	47	node	Role:separator
 chromium/composite	47	node-from	Role:separator
 chromium/composite	48	node	Role:button | Said:Link
 chromium/composite	48	node-from	Role:button | Said:Link
+chromium/composite	53	node	Role:tree view item | Said:level 2 | Said:◦ a dot txt | Role:tree view item | Said:level 2 | Said:◦ b dot txt
+chromium/composite	53	node-from	Said:◦ a dot txt | Role:tree view item | Said:level 2 | Said:◦ b dot txt
+chromium/composite	60	node	Role:tree view item | Said:level 2 | Said:◦ p dot png
+chromium/composite	60	node-from	Said:◦ p dot png
+chromium/composite	66	node	Role:tree view item | State:collapsed | Said:level 2 | Said:◦ Child | Role:tree view item | Said:level 3 | Said:■ Grandchild
+chromium/composite	66	node-from	Said:◦ Child | Role:tree view item | Said:level 3 | Said:■ Grandchild
+chromium/composite	69	node	Role:tree view item | Said:level 3 | Said:■ Grandchild
+chromium/composite	69	node-from	Said:■ Grandchild
 chromium/composite	73	node	Role:heading level 3 | Role:button | State:expanded | Said:Personal
 chromium/composite	73	node-from	Role:button | State:expanded | Said:Personal
 chromium/composite	74	node	Role:heading level 3 | Role:button | State:expanded | Said:Personal
@@ -164,6 +196,10 @@ chromium/composite	80	node	Role:heading level 3 | Role:button | State:unavailabl
 chromium/composite	80	node-from	Role:heading level 3 | Role:button | State:unavailable | State:collapsed | Said:Billing
 chromium/composite	82	node	Said:Highlights | Role:region | Said:1 of 3 | Role:grouping | Said:Slide one
 chromium/composite	82	node-from	Said:Slide one
+chromium/composite	84	node	Said:Highlights | Role:region | Said:1 of 3 | Role:grouping | Said:Slide one
+chromium/composite	84	node-from	Said:Slide one
+chromium/composite	87	node	Said:Slides | Role:tab control | Role:tab | State:selected | Said:1
+chromium/composite	87	node-from	Said:Slides | Role:tab control | Role:tab | State:selected | Said:1
 chromium/composite	89	node	Role:dialog | Role:heading level 2 | Said:Add Delivery Address | Description:Fill the form
 chromium/composite	89	node-from	Said:Add Delivery Address | Description:Fill the form
 chromium/composite	90	node	Role:dialog | Role:heading level 2 | Said:Add Delivery Address
@@ -200,6 +236,8 @@ chromium/disabled	2	node	Role:main landmark | Role:heading level 1 | Said:Disabl
 chromium/disabled	2	node-from	Role:heading level 1 | Said:Disabled parts of composite widgets
 chromium/disabled	7	node	Said:Country | Role:combo box | State:collapsed | Said:Germany | Said:France (unavailable) | Said:Sweden | Said:Norway | Said:Italy | Said:Italy
 chromium/disabled	7	node-from	Said:Country | Role:combo box | State:collapsed | Said:Germany | Said:France (unavailable) | Said:Sweden | Said:Norway | Said:Italy | Said:Italy
+chromium/disabled	18	node	Said:Italy
+chromium/disabled	18	node-from	Said:Italy
 chromium/disabled	23	node	Role:list with 4 items | Said:Free
 chromium/disabled	23	node-from	Role:list with 4 items | Said:Free
 chromium/disabled	24	node	Role:list with 4 items | Said:Free
@@ -210,6 +248,20 @@ chromium/disabled	28	node	Said:Pro
 chromium/disabled	28	node-from	Said:Pro
 chromium/disabled	30	node	Said:Enterprise
 chromium/disabled	30	node-from	Said:Enterprise
+chromium/disabled	33	node	Said:Settings tabs | Role:tab control | Role:tab | State:selected | Said:General
+chromium/disabled	33	node-from	Role:tab | State:selected | Said:General
+chromium/disabled	35	node	Role:tab | State:unavailable | Said:Billing
+chromium/disabled	35	node-from	Role:tab | State:unavailable | Said:Billing
+chromium/disabled	37	node	Role:tab | Said:Privacy
+chromium/disabled	37	node-from	Role:tab | Said:Privacy
+chromium/disabled	44	node	Role:tree view item | Said:level 2 | Said:◦ main dot rs | Role:tree view item | State:unavailable | Said:level 2 | Said:◦ locked dot rs
+chromium/disabled	44	node-from	Said:◦ main dot rs | Role:tree view item | State:unavailable | Said:level 2 | Said:◦ locked dot rs
+chromium/disabled	51	node	Role:tree view item | State:unavailable | Said:level 2 | Said:◦ dep dot rs
+chromium/disabled	51	node-from	Said:◦ dep dot rs
+chromium/disabled	55	node	Said:Edit | Role:menu | Role:menu item | Said:Copy
+chromium/disabled	55	node-from	Role:menu item | Said:Copy
+chromium/disabled	57	node	Role:menu item | State:unavailable | Said:Paste
+chromium/disabled	57	node-from	Role:menu item | State:unavailable | Said:Paste
 chromium/disabled	59	node	Role:check menu item | State:unavailable | State:checked | Said:Word wrap
 chromium/disabled	59	node-from	Role:check menu item | State:unavailable | State:checked | Said:Word wrap
 chromium/disabled	61	node	Role:radio menu item | State:unavailable | State:not checked | Said:Tabs
@@ -220,10 +272,14 @@ chromium/disabled	64	node	Role:list with 2 items | Said:Red
 chromium/disabled	64	node-from	Said:Red
 chromium/disabled	66	node	Said:Green
 chromium/disabled	66	node-from	Said:Green
+chromium/disabled	68	node	Said:Size | Role:grouping | Said:Small | Role:radio button | State:unavailable | State:not checked | Said:Medium | Role:radio button | State:checked
+chromium/disabled	68	node-from	Role:out of list | Said:Size | Role:grouping | Said:Small | Role:radio button | State:unavailable | State:not checked | Said:Medium | Role:radio button | State:checked
 chromium/disabled	69	node	Said:Size | Role:grouping | Said:Small | Role:radio button | State:unavailable | State:not checked
 chromium/disabled	69	node-from	Role:out of list | Said:Size | Role:grouping | Said:Small | Role:radio button | State:unavailable | State:not checked
 chromium/disabled	70	node	Said:Medium | Role:radio button | State:checked
 chromium/disabled	70	node-from	Said:Medium | Role:radio button | State:checked
+chromium/disabled	71	node	Said:Shipping | Said:Street | Role:edit | State:unavailable | Said:Main street 1 | Said:Gift wrap | Role:check box | State:unavailable | State:checked
+chromium/disabled	71	node-from	Said:Shipping | Said:Street | Role:edit | State:unavailable | Said:Main street 1 | Said:Gift wrap | Role:check box | State:unavailable | State:checked
 chromium/disabled	76	node	Role:edit | State:unavailable | Said:Main street 1
 chromium/disabled	76	node-from	Role:edit | State:unavailable | Said:Main street 1
 chromium/disabled	78	node	Said:Gift wrap | Role:check box | State:unavailable | State:checked
@@ -414,6 +470,8 @@ chromium/forms	49	node	Said:Expanded combo | Role:combo box | State:expanded
 chromium/forms	49	node-from	Said:Expanded combo | Role:combo box | State:expanded
 chromium/forms	52	node	Said:Fruit | Role:combo box | State:collapsed | Said:Apple | Said:Banana | Said:Cherry | Said:Banana
 chromium/forms	52	node-from	Said:Fruit | Role:combo box | State:collapsed | Said:Apple | Said:Banana | Said:Cherry | Said:Banana
+chromium/forms	56	node	Said:Banana
+chromium/forms	56	node-from	Said:Banana
 chromium/forms	60	node	Role:list with 2 items | Said:Red
 chromium/forms	60	node-from	Role:list with 2 items | Said:Red
 chromium/forms	61	node	Role:list with 2 items | Said:Red
@@ -446,14 +504,22 @@ chromium/forms	83	node	Said:Unchecked option
 chromium/forms	83	node-from	Said:Unchecked option
 chromium/forms	85	node	Role:list with 2 items | Said:Fruits | Role:grouping | Said:Pear
 chromium/forms	85	node-from	Said:Pear
+chromium/forms	86	node	Role:list with 2 items | Said:Fruits | Role:grouping | Said:Pear
+chromium/forms	86	node-from	Said:Pear
 chromium/forms	87	node	Role:list with 2 items | Said:Fruits | Role:grouping | Said:Pear
 chromium/forms	87	node-from	Said:Pear
 chromium/forms	89	node	Said:Plum
 chromium/forms	89	node-from	Said:Plum
+chromium/forms	91	node	Said:Delivery | Said:Street | Role:edit | State:blank
+chromium/forms	91	node-from	Said:Delivery | Said:Street | Role:edit | State:blank
 chromium/forms	94	node	Said:Street | Role:edit | State:blank
 chromium/forms	94	node-from	Said:Street | Role:edit | State:blank
+chromium/forms	95	node	Said:Disabled set | Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
+chromium/forms	95	node-from	Said:Disabled set | Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
 chromium/forms	98	node	Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
 chromium/forms	98	node-from	Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
+chromium/forms	99	node	Said:Aria group | Role:grouping | Role:button | Said:Inside
+chromium/forms	99	node-from	Said:Aria group | Role:grouping | Role:button | Said:Inside
 chromium/forms	100	node	Said:Aria group | Role:grouping | Role:button | Said:Inside
 chromium/forms	100	node-from	Said:Aria group | Role:grouping | Role:button | Said:Inside
 chromium/forms	102	node	Said:42
@@ -510,6 +576,8 @@ chromium/m8-chatlist	35	node	Said:bullet | Role:link | Said:Dave, lunch?
 chromium/m8-chatlist	35	node-from	Said:bullet | Role:link | Said:Dave, lunch?
 chromium/m8-chatlist	37	node	Role:link | Said:Dave, lunch?
 chromium/m8-chatlist	37	node-from	Role:link | Said:Dave, lunch?
+chromium/m8-chatlist	39	node	Said:Pinned chats | Role:grouping | Role:button | Said:Pinned Saved notes
+chromium/m8-chatlist	39	node-from	Said:Pinned Saved notes
 chromium/m8-chatlist	40	node	Said:Pinned chats | Role:grouping | Role:button | Said:Pinned Saved notes
 chromium/m8-chatlist	40	node-from	Role:button | Said:Pinned Saved notes
 chromium/m8-chatlist	42	node	Role:button | Said:Pinned Team
@@ -567,6 +635,8 @@ chromium/m8-forms	4	node	Role:link | Said:First link
 chromium/m8-forms	4	node-from	Role:link | Said:First link
 chromium/m8-forms	6	node	Said:Profile form | Role:form | Said:Account
 chromium/m8-forms	6	node-from	Said:Account
+chromium/m8-forms	7	node	Said:Profile form | Role:form | Said:Account | Said:Full name | Role:edit | Said:Ada | Said:Secret | Role:password edit | Said:Notes | Role:edit | Said:Line one\nLine two | Said:Read only | Role:edit | State:unavailable | State:read only | Said:fixed | Said:Disabled | Role:edit | State:unavailable | Said:off | Said:Required | Role:edit | State:required | State:blank | Said:Help text for required | Said:Invalid | Role:edit | State:invalid entry | Said:bad | Said:Error text here
+chromium/m8-forms	7	node-from	Said:Account | Said:Full name | Role:edit | Said:Ada | Said:Secret | Role:password edit | Said:Notes | Role:edit | Said:Line one\nLine two | Said:Read only | Role:edit | State:unavailable | State:read only | Said:fixed | Said:Disabled | Role:edit | State:unavailable | Said:off | Said:Required | Role:edit | State:required | State:blank | Said:Help text for required | Said:Invalid | Role:edit | State:invalid entry | Said:bad | Said:Error text here
 chromium/m8-forms	13	node	Said:Full name | Role:edit | Said:Ada
 chromium/m8-forms	13	node-from	Said:Full name | Role:edit | Said:Ada
 chromium/m8-forms	18	node	Said:Secret | Role:password edit
@@ -581,6 +651,8 @@ chromium/m8-forms	38	node	Said:Required | Role:edit | State:required | State:bla
 chromium/m8-forms	38	node-from	Said:Required | Role:edit | State:required | State:blank | Description:Help text for required
 chromium/m8-forms	44	node	Said:Invalid | Role:edit | State:invalid entry | Said:Error text here | Said:bad
 chromium/m8-forms	44	node-from	Said:Invalid | Role:edit | State:invalid entry | Said:Error text here | Said:bad
+chromium/m8-forms	48	node	Said:Delivery | Said:Post | Role:radio button | State:not checked | Said:Courier | Role:radio button | State:checked | Said:Gift wrap | Role:check box | State:not checked | Said:Mixed box | Role:check box | State:not checked
+chromium/m8-forms	48	node-from	Said:Delivery | Said:Post | Role:radio button | State:not checked | Said:Courier | Role:radio button | State:checked | Said:Gift wrap | Role:check box | State:not checked | Said:Mixed box | Role:check box | State:not checked
 chromium/m8-forms	51	node	Said:Post | Role:radio button | State:not checked
 chromium/m8-forms	51	node-from	Said:Post | Role:radio button | State:not checked
 chromium/m8-forms	52	node	Said:Courier | Role:radio button | State:checked
@@ -591,6 +663,8 @@ chromium/m8-forms	54	node	Said:Mixed box | Role:check box | State:not checked
 chromium/m8-forms	54	node-from	Said:Mixed box | Role:check box | State:not checked
 chromium/m8-forms	58	node	Said:Size | Role:combo box | State:collapsed | Said:Small | Said:Medium | Said:Large | Said:Medium
 chromium/m8-forms	58	node-from	Said:Size | Role:combo box | State:collapsed | Said:Small | Said:Medium | Said:Large | Said:Medium
+chromium/m8-forms	62	node	Said:Medium
+chromium/m8-forms	62	node-from	Said:Medium
 chromium/m8-forms	69	node	Role:list with 3 items | Said:Ham
 chromium/m8-forms	69	node-from	Role:list with 3 items | Said:Ham
 chromium/m8-forms	70	node	Role:list with 3 items | Said:Ham
@@ -613,6 +687,8 @@ chromium/m8-forms	92	node	Said:Aria slider | Role:slider
 chromium/m8-forms	92	node-from	Said:Aria slider | Role:slider
 chromium/m8-forms	93	node	Said:Aria spin | Role:spin button
 chromium/m8-forms	93	node-from	Said:Aria spin | Role:spin button
+chromium/m8-forms	97	node	Role:tree view item | Said:level 2 | Said:Letter
+chromium/m8-forms	97	node-from	Said:Letter
 chromium/m8-forms	100	node	Role:application | Said:Whiteboard application surface
 chromium/m8-forms	100	node-from	Role:application | Said:Whiteboard application surface
 chromium/m8-forms	102	node	Said:Rich editor | Role:edit | Said:Editable rich text
@@ -623,6 +699,8 @@ chromium/m8-forms	105	node	Said:Aria switch | Role:switch | State:on
 chromium/m8-forms	105	node-from	Said:Aria switch | Role:switch | State:on
 chromium/m8-forms	106	node	Role:toggle button | State:pressed | Said:Aria toggle button
 chromium/m8-forms	106	node-from	Role:toggle button | State:pressed | Said:Aria toggle button
+chromium/m8-forms	109	node	Said:App menu | Role:menu bar | Role:menu item | State:submenu | Said:File menu
+chromium/m8-forms	109	node-from	Role:menu item | State:submenu | Said:File menu
 chromium/m8-forms	113	node	Role:link | Said:Last link
 chromium/m8-forms	113	node-from	Role:link | Said:Last link
 chromium/m8-hidden	1	node	Role:heading level 1 | Said:Hidden content rules
@@ -842,8 +920,12 @@ chromium/m8-quicknav	64	node	Said:Large radio | Role:radio button | State:checke
 chromium/m8-quicknav	64	node-from	Said:Large radio | Role:radio button | State:checked
 chromium/m8-quicknav	68	node	Said:Country | Role:combo box | State:collapsed | Said:Albania | Said:Belgium | Said:Albania
 chromium/m8-quicknav	68	node-from	Said:Country | Role:combo box | State:collapsed | Said:Albania | Said:Belgium | Said:Albania
+chromium/m8-quicknav	70	node	Role:combo box | State:collapsed | Said:Albania
+chromium/m8-quicknav	70	node-from	Role:combo box | State:collapsed | Said:Albania
 chromium/m8-quicknav	77	node	Said:Colour | Role:combo box | State:collapsed | Said:Red | Said:Green | Said:Red
 chromium/m8-quicknav	77	node-from	Said:Colour | Role:combo box | State:collapsed | Said:Red | Said:Green | Said:Red
+chromium/m8-quicknav	79	node	Role:combo box | State:collapsed | Said:Red
+chromium/m8-quicknav	79	node-from	Role:combo box | State:collapsed | Said:Red
 chromium/m8-quicknav	84	node	Role:button | Said:Go button
 chromium/m8-quicknav	84	node-from	Role:button | Said:Go button
 chromium/m8-quicknav	86	node	Role:button | Said:Cancel button
@@ -884,12 +966,28 @@ chromium/m8-quicknav	177	node	Said:Volume slider | Role:slider
 chromium/m8-quicknav	177	node-from	Said:Volume slider | Role:slider
 chromium/m8-quicknav	178	node	Role:article | Said:Article body.
 chromium/m8-quicknav	178	node-from	Role:article | Said:Article body.
+chromium/m8-quicknav	181	node	Said:Figure picture | Role:graphic | Said:Figure caption text
+chromium/m8-quicknav	181	node-from	Said:Figure picture | Role:graphic | Said:Figure caption text
 chromium/m8-quicknav	182	node	Said:Figure picture | Role:graphic
 chromium/m8-quicknav	182	node-from	Said:Figure picture | Role:graphic
+chromium/m8-quicknav	185	node	Said:Group legend | Said:inside group | Role:check box | State:not checked
+chromium/m8-quicknav	185	node-from	Said:Group legend | Said:inside group | Role:check box | State:not checked
 chromium/m8-quicknav	188	node	Said:inside group | Role:check box | State:not checked
 chromium/m8-quicknav	188	node-from	Said:inside group | Role:check box | State:not checked
+chromium/m8-quicknav	190	node	Said:Tabs | Role:tab control | Role:tab | State:selected | Said:Tab one
+chromium/m8-quicknav	190	node-from	Role:tab | State:selected | Said:Tab one
+chromium/m8-quicknav	192	node	Role:tab | Said:Tab two
+chromium/m8-quicknav	192	node-from	Role:tab | Said:Tab two
+chromium/m8-quicknav	195	node	Role:menu | Role:menu item | Said:Menu item one
+chromium/m8-quicknav	195	node-from	Role:menu item | Said:Menu item one
+chromium/m8-quicknav	197	node	Role:menu item | Said:Menu item two
+chromium/m8-quicknav	197	node-from	Role:menu item | Said:Menu item two
 chromium/m8-quicknav	199	node	Role:toggle button | State:not pressed | Said:Toggle button one
 chromium/m8-quicknav	199	node-from	Role:toggle button | State:not pressed | Said:Toggle button one
+chromium/m8-quicknav	201	node	Said:Progress bar one | Role:progress bar
+chromium/m8-quicknav	201	node-from	Said:Progress bar one | Role:progress bar
+chromium/m8-quicknav	202	node	
+chromium/m8-quicknav	202	node-from	
 chromium/m8-quicknav	205	node	Said:Live region one
 chromium/m8-quicknav	205	node-from	Said:Live region one
 chromium/m8-shadow	1	node	Role:heading level 1 | Said:Shadow DOM
@@ -962,12 +1060,16 @@ chromium/m8b-forms	47	node	Role:button | State:unavailable | Said:Native disable
 chromium/m8b-forms	47	node-from	Role:button | State:unavailable | Said:Native disabled button
 chromium/m8b-forms	50	node	Said:Accept terms | Role:check box | State:not checked | State:invalid entry | Description:You must accept to continue
 chromium/m8b-forms	50	node-from	Said:Accept terms | Role:check box | State:not checked | State:invalid entry | Description:You must accept to continue
+chromium/m8b-forms	54	node	Said:Size | Role:grouping | Said:Small size | Role:radio button | State:checked | Said:Large size | Role:radio button | State:not checked
+chromium/m8b-forms	54	node-from	Said:Size | Role:grouping | Said:Small size | Role:radio button | State:checked | Said:Large size | Role:radio button | State:not checked
 chromium/m8b-forms	55	node	Said:Size | Role:grouping | Said:Small size | Role:radio button | State:checked
 chromium/m8b-forms	55	node-from	Said:Size | Role:grouping | Said:Small size | Role:radio button | State:checked
 chromium/m8b-forms	56	node	Said:Large size | Role:radio button | State:not checked
 chromium/m8b-forms	56	node-from	Said:Large size | Role:radio button | State:not checked
 chromium/m8b-forms	60	node	Said:Colour pick | Role:combo box | State:collapsed | Said:Red | Said:Green | Said:Green | Description:Pick one
 chromium/m8b-forms	60	node-from	Said:Colour pick | Role:combo box | State:collapsed | Said:Red | Said:Green | Said:Green | Description:Pick one
+chromium/m8b-forms	64	node	Said:Green
+chromium/m8b-forms	64	node-from	Said:Green
 chromium/m8b-forms	71	node	Said:Notes area | Role:edit | State:blank | Description:Optional notes
 chromium/m8b-forms	71	node-from	Said:Notes area | Role:edit | State:blank | Description:Optional notes
 chromium/m8b-forms	75	node	Role:button | Said:Submit form | Description:Sends the signup
@@ -1012,6 +1114,12 @@ chromium/m8b-widgets	42	node	Said:Tabs demo | Role:region | Role:heading level 2
 chromium/m8b-widgets	42	node-from	Said:Tabs
 chromium/m8b-widgets	43	node	Said:Tabs demo | Role:region | Role:heading level 2 | Said:Tabs
 chromium/m8b-widgets	43	node-from	Role:heading level 2 | Said:Tabs
+chromium/m8b-widgets	46	node	Said:Entertainment | Role:tab control | Role:tab | State:selected | Said:Nils Frahm
+chromium/m8b-widgets	46	node-from	Said:Entertainment | Role:tab control | Role:tab | State:selected | Said:Nils Frahm
+chromium/m8b-widgets	48	node	Role:tab | Said:Agnes Obel
+chromium/m8b-widgets	48	node-from	Role:tab | Said:Agnes Obel
+chromium/m8b-widgets	50	node	Role:tab | Said:Joke
+chromium/m8b-widgets	50	node-from	Role:tab | Said:Joke
 chromium/m8b-widgets	55	node	Said:Switch demo | Role:region | Role:heading level 2 | Said:Switch
 chromium/m8b-widgets	55	node-from	Said:Switch
 chromium/m8b-widgets	56	node	Said:Switch demo | Role:region | Role:heading level 2 | Said:Switch
@@ -1024,6 +1132,10 @@ chromium/m8b-widgets	62	node	Said:Tree demo | Role:region | Role:heading level 2
 chromium/m8b-widgets	62	node-from	Said:Tree
 chromium/m8b-widgets	63	node	Said:Tree demo | Role:region | Role:heading level 2 | Said:Tree
 chromium/m8b-widgets	63	node-from	Role:heading level 2 | Said:Tree
+chromium/m8b-widgets	68	node	Role:tree view item | Said:level 2 | Said:◦ Report | Role:tree view item | Said:level 2 | Said:◦ Budget
+chromium/m8b-widgets	68	node-from	Said:◦ Report | Role:tree view item | Said:level 2 | Said:◦ Budget
+chromium/m8b-widgets	75	node	Role:tree view item | Said:level 2 | Said:◦ Holiday
+chromium/m8b-widgets	75	node-from	Said:◦ Holiday
 chromium/m8b-widgets	78	node	Said:Combobox demo | Role:region | Role:heading level 2 | Said:Combobox
 chromium/m8b-widgets	78	node-from	Said:Combobox
 chromium/m8b-widgets	79	node	Said:Combobox demo | Role:region | Role:heading level 2 | Said:Combobox
@@ -1042,6 +1154,8 @@ chromium/m8b-widgets	90	node	Said:Menu button demo | Role:region | Role:heading 
 chromium/m8b-widgets	90	node-from	Role:heading level 2 | Said:Menu button
 chromium/m8b-widgets	92	node	Role:button | State:collapsed | State:submenu | Said:Actions
 chromium/m8b-widgets	92	node-from	Role:button | State:collapsed | State:submenu | Said:Actions
+chromium/m8b-widgets	95	node	Said:Actions menu | Role:menu | Role:menu item | Said:Copy
+chromium/m8b-widgets	95	node-from	Role:menu item | Said:Copy
 chromium/m8b-widgets	97	node	Role:check menu item | State:checked | Said:Word wrap
 chromium/m8b-widgets	97	node-from	Role:check menu item | State:checked | Said:Word wrap
 chromium/m8b-widgets	99	node	Role:radio menu item | State:checked | Said:Small
@@ -1188,6 +1302,8 @@ chromium/names	49	node	Role:region | Role:heading level 2 | Said:Region heading
 chromium/names	49	node-from	Said:Region heading
 chromium/names	50	node	Role:region | Role:heading level 2 | Said:Region heading
 chromium/names	50	node-from	Role:heading level 2 | Said:Region heading
+chromium/names	54	node	Said:Group title | Role:grouping
+chromium/names	54	node-from	Said:Group title | Role:grouping
 chromium/names	55	node	Role:heading level 2 | Said:Heading content
 chromium/names	55	node-from	Role:heading level 2 | Said:Heading content
 chromium/names	57	node	Role:heading level 2 | Said:Heading label
@@ -1208,6 +1324,12 @@ chromium/names	75	node	Said:Has both | Role:edit | State:blank | Description:Tit
 chromium/names	75	node-from	Said:Has both | Role:edit | State:blank | Description:Title as description
 chromium/names	76	node	Said:Select | Role:combo box | State:collapsed | Said:One | Said:One
 chromium/names	76	node-from	Said:Select | Role:combo box | State:collapsed | Said:One | Said:One
+chromium/names	78	node	Said:Select | Role:combo box | State:collapsed | Said:One
+chromium/names	78	node-from	Said:Select | Role:combo box | State:collapsed | Said:One
+chromium/names	82	node	Said:Alpha | Role:grouping | Said:group
+chromium/names	82	node-from	Said:Alpha | Role:grouping | Said:group
+chromium/names	86	node	Role:grouping | Said:chain | Description:Alpha Beta
+chromium/names	86	node-from	Role:grouping | Said:chain | Description:Alpha Beta
 chromium/names	88	node	Role:button | Said:Has aria label | Description:Title becomes description
 chromium/names	88	node-from	Role:button | Said:Has aria label | Description:Title becomes description
 chromium/names	90	node	Role:button | Said:Desc | Description:Aria description
@@ -1218,8 +1340,12 @@ chromium/names	94	node	Role:button | Said:A
 chromium/names	94	node-from	Role:button | Said:A
 chromium/names	96	node	Said:SVG title name | Role:graphic
 chromium/names	96	node-from	Said:SVG title name | Role:graphic
+chromium/names	97	node	Said:Legend name
+chromium/names	97	node-from	Said:Legend name
 chromium/names	101	node	Role:toggle button | State:not pressed | State:collapsed | Said:Summary name
 chromium/names	101	node-from	Role:toggle button | State:not pressed | State:collapsed | Said:Summary name
+chromium/names	103	node	Said:Progress title | Role:progress bar
+chromium/names	103	node-from	Said:Progress title | Role:progress bar
 chromium/names	104	node	Role:button | Said:Name | Said:tip inside
 chromium/names	104	node-from	Role:button | Said:Name | Said:tip inside
 chromium/names	108	node	Role:button | Said:spaced out
@@ -1322,6 +1448,10 @@ chromium/structure	120	node	Said:Aria item 3 of unknown
 chromium/structure	120	node-from	Said:Aria item 3 of unknown
 chromium/structure	122	node	Role:list with 0 items | Role:menu item | Said:Overridden li
 chromium/structure	122	node-from	Said:Overridden li
+chromium/structure	123	node	Role:list with 0 items | Role:menu item | Said:Overridden li
+chromium/structure	123	node-from	Role:menu item | Said:Overridden li
+chromium/structure	125	node	Said:A red square | Role:graphic | Said:Figure caption
+chromium/structure	125	node-from	Role:out of list | Said:A red square | Role:graphic | Said:Figure caption
 chromium/structure	126	node	Said:A red square | Role:graphic
 chromium/structure	126	node-from	Role:out of list | Said:A red square | Role:graphic
 chromium/structure	129	node	Said:Alt text | Role:graphic
@@ -1336,10 +1466,16 @@ chromium/structure	137	node	State:unlabeled | Role:graphic
 chromium/structure	137	node-from	State:unlabeled | Role:graphic
 chromium/structure	138	node	Role:graphic | Said:Canvas fallback
 chromium/structure	138	node-from	Role:graphic | Said:Canvas fallback
+chromium/structure	141	node	
+chromium/structure	141	node-from	
+chromium/structure	142	node	Said:x | Said:2
+chromium/structure	142	node-from	Said:x | Said:2
 chromium/structure	146	node	Said:Chapter 1 | Role:region | Said:Chapter text
 chromium/structure	146	node-from	Said:Chapter 1 | Role:region | Said:Chapter text
 chromium/structure	148	node	Role:link | Said:1
 chromium/structure	148	node-from	Role:link | Said:1
+chromium/structure	150	node	Said:Footnote text
+chromium/structure	150	node-from	Said:Footnote text
 chromium/structure	152	node	Said:Contents | Role:region
 chromium/structure	152	node-from	Said:Contents | Role:region
 chromium/structure	153	node	Said:Page 12 | Role:separator
@@ -1422,12 +1558,16 @@ chromium/widgets	56	node	Said:Accept terms | Role:check box | State:not checked 
 chromium/widgets	56	node-from	Said:Accept terms | Role:check box | State:not checked | State:required | State:invalid entry
 chromium/widgets	57	node	Said:Readonly check | Role:check box | State:unavailable | State:not checked | State:read only
 chromium/widgets	57	node-from	Said:Readonly check | Role:check box | State:unavailable | State:not checked | State:read only
+chromium/widgets	58	node	Role:grouping | Said:Crust
+chromium/widgets	58	node-from	Role:grouping | Said:Crust
 chromium/widgets	61	node	Role:radio button | State:checked | Said:Regular
 chromium/widgets	61	node-from	Role:radio button | State:checked | Said:Regular
 chromium/widgets	63	node	Role:radio button | State:not checked | Said:Deep
 chromium/widgets	63	node-from	Role:radio button | State:not checked | Said:Deep
 chromium/widgets	65	node	Role:radio button | State:not checked | Said:Thin
 chromium/widgets	65	node-from	Role:radio button | State:not checked | Said:Thin
+chromium/widgets	67	node	Said:Size | Role:radio button | State:checked | Said:M | Role:radio button | State:not checked
+chromium/widgets	67	node-from	Said:Size | Role:radio button | State:checked | Said:M | Role:radio button | State:not checked
 chromium/widgets	70	node	Said:S | Role:radio button | State:checked
 chromium/widgets	70	node-from	Said:S | Role:radio button | State:checked
 chromium/widgets	71	node	Said:M | Role:radio button | State:not checked
@@ -1466,6 +1606,12 @@ chromium/widgets	105	node	Said:3. | Role:link | State:current page | Said:Guide
 chromium/widgets	105	node-from	Said:3. | Role:link | State:current page | Said:Guide
 chromium/widgets	107	node	Role:link | State:current page | Said:Guide
 chromium/widgets	107	node-from	Role:link | State:current page | Said:Guide
+chromium/widgets	111	node	Said:Upload | Role:progress bar
+chromium/widgets	111	node-from	Said:Upload | Role:progress bar
+chromium/widgets	112	node	Said:Loading | Role:progress bar | State:indeterminate
+chromium/widgets	112	node-from	Said:Loading | Role:progress bar | State:indeterminate
+chromium/widgets	113	node	Said:Aria progress | Role:progress bar
+chromium/widgets	113	node-from	Said:Aria progress | Role:progress bar
 chromium/widgets	114	node	Said:Volume | Role:slider
 chromium/widgets	114	node-from	Said:Volume | Role:slider
 chromium/widgets	115	node	Said:Vertical | Role:slider
@@ -1488,6 +1634,14 @@ electron/signal-chat	4	node	Role:navigation landmark | Role:button | Said:Menu
 electron/signal-chat	4	node-from	Role:button | Said:Menu
 electron/signal-chat	5	node	Role:navigation landmark | Role:button | Said:Menu
 electron/signal-chat	5	node-from	Role:button | Said:Menu
+electron/signal-chat	8	node	Role:tab control | Role:tab | State:selected | Said:Chats
+electron/signal-chat	8	node-from	Role:tab | State:selected | Said:Chats
+electron/signal-chat	10	node	Role:tab | Said:Calls
+electron/signal-chat	10	node-from	Role:tab | Said:Calls
+electron/signal-chat	12	node	Role:tab | Said:Stories
+electron/signal-chat	12	node-from	Role:tab | Said:Stories
+electron/signal-chat	14	node	Role:tab | Said:Settings
+electron/signal-chat	14	node-from	Role:tab | Said:Settings
 electron/signal-chat	17	node	Role:property page | Said:Left pane header | Role:navigation landmark | Role:heading level 1 | Said:Chats
 electron/signal-chat	17	node-from	Said:Chats
 electron/signal-chat	18	node	Role:property page | Said:Left pane header | Role:navigation landmark | Role:heading level 1 | Said:Chats
@@ -1636,6 +1790,14 @@ electron/signal-compose	4	node	Role:navigation landmark | Role:button | Said:Men
 electron/signal-compose	4	node-from	Role:button | Said:Menu
 electron/signal-compose	5	node	Role:navigation landmark | Role:button | Said:Menu
 electron/signal-compose	5	node-from	Role:button | Said:Menu
+electron/signal-compose	8	node	Role:tab control | Role:tab | State:selected | Said:Chats
+electron/signal-compose	8	node-from	Role:tab | State:selected | Said:Chats
+electron/signal-compose	10	node	Role:tab | Said:Calls
+electron/signal-compose	10	node-from	Role:tab | Said:Calls
+electron/signal-compose	12	node	Role:tab | Said:Stories
+electron/signal-compose	12	node-from	Role:tab | Said:Stories
+electron/signal-compose	14	node	Role:tab | Said:Settings
+electron/signal-compose	14	node-from	Role:tab | Said:Settings
 electron/signal-compose	17	node	Role:property page | Said:Left pane header | Role:navigation landmark | Role:heading level 1 | Said:Chats
 electron/signal-compose	17	node-from	Said:Chats
 electron/signal-compose	18	node	Role:property page | Said:Left pane header | Role:navigation landmark | Role:heading level 1 | Said:Chats
@@ -1784,6 +1946,14 @@ electron/signal-conversations	4	node	Role:navigation landmark | Role:button | Sa
 electron/signal-conversations	4	node-from	Role:button | Said:Menu
 electron/signal-conversations	5	node	Role:navigation landmark | Role:button | Said:Menu
 electron/signal-conversations	5	node-from	Role:button | Said:Menu
+electron/signal-conversations	8	node	Role:tab control | Role:tab | State:selected | Said:Chats
+electron/signal-conversations	8	node-from	Role:tab | State:selected | Said:Chats
+electron/signal-conversations	10	node	Role:tab | Said:Calls
+electron/signal-conversations	10	node-from	Role:tab | Said:Calls
+electron/signal-conversations	12	node	Role:tab | Said:Stories
+electron/signal-conversations	12	node-from	Role:tab | Said:Stories
+electron/signal-conversations	14	node	Role:tab | Said:Settings
+electron/signal-conversations	14	node-from	Role:tab | Said:Settings
 electron/signal-conversations	17	node	Role:property page | Said:Left pane header | Role:navigation landmark | Role:heading level 1 | Said:Chats
 electron/signal-conversations	17	node-from	Said:Chats
 electron/signal-conversations	18	node	Role:property page | Said:Left pane header | Role:navigation landmark | Role:heading level 1 | Said:Chats
@@ -1822,6 +1992,14 @@ electron/signal-search	4	node	Role:navigation landmark | Role:button | Said:Menu
 electron/signal-search	4	node-from	Role:button | Said:Menu
 electron/signal-search	5	node	Role:navigation landmark | Role:button | Said:Menu
 electron/signal-search	5	node-from	Role:button | Said:Menu
+electron/signal-search	8	node	Role:tab control | Role:tab | State:selected | Said:Chats
+electron/signal-search	8	node-from	Role:tab | State:selected | Said:Chats
+electron/signal-search	10	node	Role:tab | Said:Calls
+electron/signal-search	10	node-from	Role:tab | Said:Calls
+electron/signal-search	12	node	Role:tab | Said:Stories
+electron/signal-search	12	node-from	Role:tab | Said:Stories
+electron/signal-search	14	node	Role:tab | Said:Settings
+electron/signal-search	14	node-from	Role:tab | Said:Settings
 electron/signal-search	17	node	Role:property page | Said:Left pane header | Role:navigation landmark | Role:heading level 1 | Said:Chats
 electron/signal-search	17	node-from	Said:Chats
 electron/signal-search	18	node	Role:property page | Said:Left pane header | Role:navigation landmark | Role:heading level 1 | Said:Chats
@@ -1960,6 +2138,8 @@ firefox/aria-props	122	node	Role:button | Said:child of aria-disabled group
 firefox/aria-props	122	node-from	Role:button | Said:child of aria-disabled group
 firefox/aria-props	124	node	Said:ro grid | Role:table with 1 column and 1 row | Said:cell
 firefox/aria-props	124	node-from	Said:cell
+firefox/aria-props	128	node	Said:req group | Role:grouping
+firefox/aria-props	128	node-from	Role:out of table | Said:req group | Role:grouping
 firefox/aria-props	129	node	Said:offscreen live
 firefox/aria-props	129	node-from	Said:offscreen live
 firefox/aria-props	134	node	Said:Labelled text | Role:edit | State:blank
@@ -1980,8 +2160,12 @@ firefox/aria-props	158	node	Said:error text
 firefox/aria-props	158	node-from	Said:error text
 firefox/aria-props	162	node	Said:Label for | Role:edit | State:blank
 firefox/aria-props	162	node-from	Said:Label for | Role:edit | State:blank
+firefox/aria-props	163	node	Said:Legend | Said:in fs | Role:edit | State:blank
+firefox/aria-props	163	node-from	Said:Legend | Said:in fs | Role:edit | State:blank
 firefox/aria-props	166	node	Said:in fs | Role:edit | State:blank
 firefox/aria-props	166	node-from	Said:in fs | Role:edit | State:blank
+firefox/aria-props	167	node	Said:Fig caption
+firefox/aria-props	167	node-from	Said:Fig caption
 firefox/aria-props	170	node	Role:list with 2 items | Said:1
 firefox/aria-props	170	node-from	Said:1
 firefox/aria-props	171	node	Role:list with 2 items | Said:1
@@ -1994,8 +2178,20 @@ firefox/composite	1	node	Role:main landmark | Role:heading level 1 | Said:Compos
 firefox/composite	1	node-from	Said:Composite widgets
 firefox/composite	2	node	Role:main landmark | Role:heading level 1 | Said:Composite widgets
 firefox/composite	2	node-from	Role:heading level 1 | Said:Composite widgets
+firefox/composite	6	node	Said:Entertainment | Role:tab control | Role:tab | State:selected | Said:Nils
+firefox/composite	6	node-from	Role:tab | State:selected | Said:Nils
+firefox/composite	9	node	Role:tab | Said:Agnes
+firefox/composite	9	node-from	Role:tab | Said:Agnes
+firefox/composite	12	node	Role:tab | State:unavailable | Said:Complex
+firefox/composite	12	node-from	Role:tab | State:unavailable | Said:Complex
 firefox/composite	17	node	Role:button | State:expanded | State:submenu | Said:Actions
 firefox/composite	17	node-from	Role:button | State:expanded | State:submenu | Said:Actions
+firefox/composite	20	node	Said:Actions menu | Role:menu | Role:menu item | Said:bullet New
+firefox/composite	20	node-from	Role:menu item | Said:bullet New
+firefox/composite	22	node	Role:menu item | State:unavailable | Said:bullet Open
+firefox/composite	22	node-from	Role:menu item | State:unavailable | Said:bullet Open
+firefox/composite	24	node	Role:menu item | State:submenu | Said:bullet Recent
+firefox/composite	24	node-from	Role:menu item | State:submenu | Said:bullet Recent
 firefox/composite	26	node	Role:separator
 firefox/composite	26	node-from	Role:separator
 firefox/composite	27	node	Role:check menu item | State:checked | Said:bullet Word wrap
@@ -2008,6 +2204,12 @@ firefox/composite	33	node	Role:radio menu item | State:checked | Said:bullet Sma
 firefox/composite	33	node-from	Role:radio menu item | State:checked | Said:bullet Small
 firefox/composite	35	node	Role:radio menu item | State:not checked | Said:bullet Large
 firefox/composite	35	node-from	Role:radio menu item | State:not checked | Said:bullet Large
+firefox/composite	37	node	Role:menu item | Said:bullet Save
+firefox/composite	37	node-from	Role:menu item | Said:bullet Save
+firefox/composite	40	node	Said:Main menu | Role:menu bar | Role:menu item | State:submenu | Said:bullet File
+firefox/composite	40	node-from	Role:menu item | State:submenu | Said:bullet File
+firefox/composite	42	node	Role:menu item | State:submenu | Said:bullet Edit
+firefox/composite	42	node-from	Role:menu item | State:submenu | Said:bullet Edit
 firefox/composite	45	node	Said:Formatting | Role:tool bar | Role:toggle button | State:not pressed | Said:Bold
 firefox/composite	45	node-from	Said:Formatting | Role:tool bar | Role:toggle button | State:not pressed | Said:Bold
 firefox/composite	48	node	Role:toggle button | State:pressed | Said:Italic
@@ -2016,6 +2218,14 @@ firefox/composite	51	node	Role:separator
 firefox/composite	51	node-from	Role:separator
 firefox/composite	52	node	Role:button | Said:Link
 firefox/composite	52	node-from	Role:button | Said:Link
+firefox/composite	57	node	Role:tree view item | Said:level 2 | Said:◦ a dot txt | Role:tree view item | Said:level 2 | Said:◦ b dot txt
+firefox/composite	57	node-from	Said:◦ a dot txt | Role:tree view item | Said:level 2 | Said:◦ b dot txt
+firefox/composite	64	node	Role:tree view item | Said:level 2 | Said:◦ p dot png
+firefox/composite	64	node-from	Said:◦ p dot png
+firefox/composite	70	node	Role:tree view item | State:collapsed | Said:level 2 | Said:◦ Child | Role:tree view item | Said:level 3 | Said:▪ Grandchild
+firefox/composite	70	node-from	Said:◦ Child | Role:tree view item | Said:level 3 | Said:▪ Grandchild
+firefox/composite	73	node	Role:tree view item | Said:level 3 | Said:▪ Grandchild
+firefox/composite	73	node-from	Said:▪ Grandchild
 firefox/composite	77	node	Role:heading level 3 | Role:button | State:expanded | Said:Personal
 firefox/composite	77	node-from	Role:button | State:expanded | Said:Personal
 firefox/composite	78	node	Role:heading level 3 | Role:button | State:expanded | Said:Personal
@@ -2028,6 +2238,10 @@ firefox/composite	84	node	Role:heading level 3 | Role:button | State:unavailable
 firefox/composite	84	node-from	Role:heading level 3 | Role:button | State:unavailable | State:collapsed | Said:Billing
 firefox/composite	86	node	Said:Highlights | Role:region | Said:1 of 3 | Role:grouping | Said:Slide one
 firefox/composite	86	node-from	Said:Slide one
+firefox/composite	88	node	Said:Highlights | Role:region | Said:1 of 3 | Role:grouping | Said:Slide one
+firefox/composite	88	node-from	Said:Slide one
+firefox/composite	91	node	Said:Slides | Role:tab control | Role:tab | State:selected | Said:1
+firefox/composite	91	node-from	Said:Slides | Role:tab control | Role:tab | State:selected | Said:1
 firefox/composite	93	node	Role:dialog | Role:heading level 2 | Said:Add Delivery Address | Description:Fill the form
 firefox/composite	93	node-from	Said:Add Delivery Address | Description:Fill the form
 firefox/composite	94	node	Role:dialog | Role:heading level 2 | Said:Add Delivery Address
@@ -2064,6 +2278,16 @@ firefox/disabled	2	node	Role:main landmark | Role:heading level 1 | Said:Disable
 firefox/disabled	2	node-from	Role:heading level 1 | Said:Disabled parts of composite widgets
 firefox/disabled	8	node	Said:Country | Role:combo box | State:collapsed | Said:Italy
 firefox/disabled	8	node-from	Said:Country | Role:combo box | State:collapsed | Said:Italy
+firefox/disabled	10	node	
+firefox/disabled	10	node-from	
+firefox/disabled	11	node	
+firefox/disabled	11	node-from	
+firefox/disabled	13	node	
+firefox/disabled	13	node-from	
+firefox/disabled	14	node	
+firefox/disabled	14	node-from	
+firefox/disabled	15	node	
+firefox/disabled	15	node-from	
 firefox/disabled	20	node	Role:list with 4 items | Said:Free
 firefox/disabled	20	node-from	Role:list with 4 items | Said:Free
 firefox/disabled	21	node	Role:list with 4 items | Said:Free
@@ -2074,6 +2298,20 @@ firefox/disabled	25	node	Said:Pro
 firefox/disabled	25	node-from	Said:Pro
 firefox/disabled	27	node	Said:Enterprise
 firefox/disabled	27	node-from	Said:Enterprise
+firefox/disabled	30	node	Said:Settings tabs | Role:tab control | Role:tab | State:selected | Said:General
+firefox/disabled	30	node-from	Role:tab | State:selected | Said:General
+firefox/disabled	32	node	Role:tab | State:unavailable | Said:Billing
+firefox/disabled	32	node-from	Role:tab | State:unavailable | Said:Billing
+firefox/disabled	34	node	Role:tab | Said:Privacy
+firefox/disabled	34	node-from	Role:tab | Said:Privacy
+firefox/disabled	41	node	Role:tree view item | Said:level 2 | Said:◦ main dot rs | Role:tree view item | State:unavailable | Said:level 2 | Said:◦ locked dot rs
+firefox/disabled	41	node-from	Said:◦ main dot rs | Role:tree view item | State:unavailable | Said:level 2 | Said:◦ locked dot rs
+firefox/disabled	48	node	Role:tree view item | Said:level 2 | Said:◦ dep dot rs
+firefox/disabled	48	node-from	Said:◦ dep dot rs
+firefox/disabled	52	node	Said:Edit | Role:menu | Role:menu item | Said:Copy
+firefox/disabled	52	node-from	Role:menu item | Said:Copy
+firefox/disabled	54	node	Role:menu item | State:unavailable | Said:Paste
+firefox/disabled	54	node-from	Role:menu item | State:unavailable | Said:Paste
 firefox/disabled	56	node	Role:check menu item | State:unavailable | State:checked | Said:Word wrap
 firefox/disabled	56	node-from	Role:check menu item | State:unavailable | State:checked | Said:Word wrap
 firefox/disabled	58	node	Role:radio menu item | State:unavailable | State:not checked | Said:Tabs
@@ -2084,10 +2322,14 @@ firefox/disabled	61	node	Role:list with 2 items | Said:bullet Red
 firefox/disabled	61	node-from	Said:bullet Red
 firefox/disabled	63	node	Said:bullet Green
 firefox/disabled	63	node-from	Said:bullet Green
+firefox/disabled	65	node	Said:Size | Role:grouping | Role:radio button | State:unavailable | State:not checked | Said:Small | Role:radio button | State:checked | Said:Medium
+firefox/disabled	65	node-from	Role:out of list | Said:Size | Role:grouping | Role:radio button | State:unavailable | State:not checked | Said:Small | Role:radio button | State:checked | Said:Medium
 firefox/disabled	67	node	Said:Size | Role:grouping | Said:Small | Role:radio button | State:unavailable | State:not checked
 firefox/disabled	67	node-from	Role:out of list | Said:Size | Role:grouping | Said:Small | Role:radio button | State:unavailable | State:not checked
 firefox/disabled	71	node	Said:Medium | Role:radio button | State:checked
 firefox/disabled	71	node-from	Said:Medium | Role:radio button | State:checked
+firefox/disabled	73	node	Said:Shipping | Said:Street | Role:edit | State:unavailable | Said:Main street 1 | Role:check box | State:unavailable | State:checked | Said:Gift wrap
+firefox/disabled	73	node-from	Said:Shipping | Said:Street | Role:edit | State:unavailable | Said:Main street 1 | Role:check box | State:unavailable | State:checked | Said:Gift wrap
 firefox/disabled	78	node	Role:edit | State:unavailable | Said:Main street 1
 firefox/disabled	78	node-from	Role:edit | State:unavailable | Said:Main street 1
 firefox/disabled	82	node	Said:Gift wrap | Role:check box | State:unavailable | State:checked
@@ -2218,6 +2460,12 @@ firefox/forms	76	node	Said:Expanded combo | Role:combo box | State:expanded
 firefox/forms	76	node-from	Said:Expanded combo | Role:combo box | State:expanded
 firefox/forms	81	node	Said:Fruit | Role:combo box | State:collapsed | Said:Banana
 firefox/forms	81	node-from	Said:Fruit | Role:combo box | State:collapsed | Said:Banana
+firefox/forms	83	node	
+firefox/forms	83	node-from	
+firefox/forms	84	node	
+firefox/forms	84	node-from	
+firefox/forms	85	node	
+firefox/forms	85	node-from	
 firefox/forms	87	node	Role:list with 2 items | Said:Red
 firefox/forms	87	node-from	Role:list with 2 items | Said:Red
 firefox/forms	88	node	Role:list with 2 items | Said:Red
@@ -2250,14 +2498,22 @@ firefox/forms	111	node	Said:bullet Unchecked option
 firefox/forms	111	node-from	Said:bullet Unchecked option
 firefox/forms	113	node	Role:list with 2 items | Said:Fruits | Role:grouping | Said:Pear
 firefox/forms	113	node-from	Said:Pear
+firefox/forms	114	node	Role:list with 2 items | Said:Fruits | Role:grouping | Said:Pear
+firefox/forms	114	node-from	Said:Pear
 firefox/forms	115	node	Role:list with 2 items | Said:Fruits | Role:grouping | Said:Pear
 firefox/forms	115	node-from	Said:Pear
 firefox/forms	117	node	Said:Plum
 firefox/forms	117	node-from	Said:Plum
+firefox/forms	119	node	Said:Delivery | Said:Street | Role:edit | State:blank
+firefox/forms	119	node-from	Said:Delivery | Said:Street | Role:edit | State:blank
 firefox/forms	122	node	Said:Street | Role:edit | State:blank
 firefox/forms	122	node-from	Said:Street | Role:edit | State:blank
+firefox/forms	123	node	Said:Disabled set | Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
+firefox/forms	123	node-from	Said:Disabled set | Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
 firefox/forms	126	node	Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
 firefox/forms	126	node-from	Said:Inside disabled fieldset | Role:edit | State:unavailable | State:blank
+firefox/forms	127	node	Said:Aria group | Role:grouping | Role:button | Said:Inside
+firefox/forms	127	node-from	Said:Aria group | Role:grouping | Role:button | Said:Inside
 firefox/forms	128	node	Said:Aria group | Role:grouping | Role:button | Said:Inside
 firefox/forms	128	node-from	Said:Aria group | Role:grouping | Role:button | Said:Inside
 firefox/forms	130	node	Said:42
@@ -2314,6 +2570,8 @@ firefox/m8-chatlist	43	node	Said:bullet | Role:link | Said:Dave, lunch?
 firefox/m8-chatlist	43	node-from	Said:bullet | Role:link | Said:Dave, lunch?
 firefox/m8-chatlist	45	node	Role:link | Said:Dave, lunch?
 firefox/m8-chatlist	45	node-from	Role:link | Said:Dave, lunch?
+firefox/m8-chatlist	47	node	Said:Pinned chats | Role:grouping | Role:button | Said:Pinned Saved notes
+firefox/m8-chatlist	47	node-from	Said:Pinned Saved notes
 firefox/m8-chatlist	48	node	Said:Pinned chats | Role:grouping | Role:button | Said:Pinned Saved notes
 firefox/m8-chatlist	48	node-from	Role:button | Said:Pinned Saved notes
 firefox/m8-chatlist	50	node	Role:button | Said:Pinned Team
@@ -2371,6 +2629,8 @@ firefox/m8-forms	4	node	Role:link | Said:First link
 firefox/m8-forms	4	node-from	Role:link | Said:First link
 firefox/m8-forms	6	node	Said:Profile form | Role:form | Said:Account
 firefox/m8-forms	6	node-from	Said:Account
+firefox/m8-forms	7	node	Said:Profile form | Role:form | Said:Account | Said:Full name | Role:edit | Said:Ada | Said:Secret | Role:password edit | Said:Notes | Role:edit | Said:Line one\nLine two | Said:Read only | Role:edit | State:read only | Said:fixed | Said:Disabled | Role:edit | State:unavailable | Said:off | Said:Required | Role:edit | State:required | State:invalid entry | State:blank | Said:Help text for required | Said:Invalid | Role:edit | State:invalid entry | Said:bad | Said:Error text here
+firefox/m8-forms	7	node-from	Said:Account | Said:Full name | Role:edit | Said:Ada | Said:Secret | Role:password edit | Said:Notes | Role:edit | Said:Line one\nLine two | Said:Read only | Role:edit | State:read only | Said:fixed | Said:Disabled | Role:edit | State:unavailable | Said:off | Said:Required | Role:edit | State:required | State:invalid entry | State:blank | Said:Help text for required | Said:Invalid | Role:edit | State:invalid entry | Said:bad | Said:Error text here
 firefox/m8-forms	14	node	Said:Full name | Role:edit | Said:Ada
 firefox/m8-forms	14	node-from	Said:Full name | Role:edit | Said:Ada
 firefox/m8-forms	20	node	Said:Secret | Role:password edit
@@ -2385,6 +2645,8 @@ firefox/m8-forms	44	node	Said:Required | Role:edit | State:required | State:inva
 firefox/m8-forms	44	node-from	Said:Required | Role:edit | State:required | State:invalid entry | State:blank | Description:Help text for required
 firefox/m8-forms	52	node	Said:Invalid | Role:edit | State:invalid entry | Said:Error text here | Said:bad
 firefox/m8-forms	52	node-from	Said:Invalid | Role:edit | State:invalid entry | Said:Error text here | Said:bad
+firefox/m8-forms	57	node	Said:Delivery | Role:radio button | State:not checked | Said:Post | Role:radio button | State:checked | Said:Courier | Role:check box | State:not checked | Said:Gift wrap | Role:check box | State:not checked | Said:Mixed box
+firefox/m8-forms	57	node-from	Said:Delivery | Role:radio button | State:not checked | Said:Post | Role:radio button | State:checked | Said:Courier | Role:check box | State:not checked | Said:Gift wrap | Role:check box | State:not checked | Said:Mixed box
 firefox/m8-forms	61	node	Said:Post | Role:radio button | State:not checked
 firefox/m8-forms	61	node-from	Said:Post | Role:radio button | State:not checked
 firefox/m8-forms	65	node	Said:Courier | Role:radio button | State:checked
@@ -2395,6 +2657,12 @@ firefox/m8-forms	73	node	Said:Mixed box | Role:check box | State:not checked
 firefox/m8-forms	73	node-from	Said:Mixed box | Role:check box | State:not checked
 firefox/m8-forms	79	node	Said:Size | Role:combo box | State:collapsed | Said:Medium
 firefox/m8-forms	79	node-from	Said:Size | Role:combo box | State:collapsed | Said:Medium
+firefox/m8-forms	81	node	
+firefox/m8-forms	81	node-from	
+firefox/m8-forms	82	node	
+firefox/m8-forms	82	node-from	
+firefox/m8-forms	83	node	
+firefox/m8-forms	83	node-from	
 firefox/m8-forms	88	node	Role:list with 3 items | Said:Ham
 firefox/m8-forms	88	node-from	Role:list with 3 items | Said:Ham
 firefox/m8-forms	89	node	Role:list with 3 items | Said:Ham
@@ -2417,6 +2685,8 @@ firefox/m8-forms	114	node	Said:Aria slider | Role:slider
 firefox/m8-forms	114	node-from	Said:Aria slider | Role:slider
 firefox/m8-forms	115	node	Said:Aria spin | Role:spin button | Said:1
 firefox/m8-forms	115	node-from	Said:Aria spin | Role:spin button | Said:1
+firefox/m8-forms	120	node	Role:tree view item | Said:level 2 | Said:Letter
+firefox/m8-forms	120	node-from	Said:Letter
 firefox/m8-forms	123	node	Role:application | Said:Whiteboard application surface
 firefox/m8-forms	123	node-from	Role:application | Said:Whiteboard application surface
 firefox/m8-forms	125	node	Said:Rich editor | Role:edit | Said:Editable rich text
@@ -2427,6 +2697,8 @@ firefox/m8-forms	129	node	Role:switch | State:on | Said:Aria switch
 firefox/m8-forms	129	node-from	Role:switch | State:on | Said:Aria switch
 firefox/m8-forms	131	node	Role:toggle button | State:pressed | Said:Aria toggle button
 firefox/m8-forms	131	node-from	Role:toggle button | State:pressed | Said:Aria toggle button
+firefox/m8-forms	134	node	Said:App menu | Role:menu bar | Role:menu item | State:submenu | Said:File menu
+firefox/m8-forms	134	node-from	Role:menu item | State:submenu | Said:File menu
 firefox/m8-forms	138	node	Role:link | Said:Last link
 firefox/m8-forms	138	node-from	Role:link | Said:Last link
 firefox/m8-hidden	1	node	Role:heading level 1 | Said:Hidden content rules
@@ -2664,8 +2936,16 @@ firefox/m8-quicknav	75	node	Said:Large radio | Role:radio button | State:checked
 firefox/m8-quicknav	75	node-from	Said:Large radio | Role:radio button | State:checked
 firefox/m8-quicknav	81	node	Said:Country | Role:combo box | State:collapsed | Said:Albania
 firefox/m8-quicknav	81	node-from	Said:Country | Role:combo box | State:collapsed | Said:Albania
+firefox/m8-quicknav	83	node	
+firefox/m8-quicknav	83	node-from	
+firefox/m8-quicknav	84	node	
+firefox/m8-quicknav	84	node-from	
 firefox/m8-quicknav	89	node	Said:Colour | Role:combo box | State:collapsed | Said:Red
 firefox/m8-quicknav	89	node-from	Said:Colour | Role:combo box | State:collapsed | Said:Red
+firefox/m8-quicknav	91	node	
+firefox/m8-quicknav	91	node-from	
+firefox/m8-quicknav	92	node	
+firefox/m8-quicknav	92	node-from	
 firefox/m8-quicknav	94	node	Role:button | Said:Go button
 firefox/m8-quicknav	94	node-from	Role:button | Said:Go button
 firefox/m8-quicknav	97	node	Role:button | Said:Cancel button
@@ -2704,12 +2984,28 @@ firefox/m8-quicknav	189	node	Said:Volume slider | Role:slider
 firefox/m8-quicknav	189	node-from	Said:Volume slider | Role:slider
 firefox/m8-quicknav	190	node	Role:article | Said:Article body.
 firefox/m8-quicknav	190	node-from	Role:article | Said:Article body.
+firefox/m8-quicknav	193	node	Said:Figure picture | Role:graphic | Said:Figure caption text
+firefox/m8-quicknav	193	node-from	Said:Figure picture | Role:graphic | Said:Figure caption text
 firefox/m8-quicknav	194	node	Said:Figure picture | Role:graphic
 firefox/m8-quicknav	194	node-from	Said:Figure picture | Role:graphic
+firefox/m8-quicknav	197	node	Said:Group legend | Role:check box | State:not checked | Said:inside group
+firefox/m8-quicknav	197	node-from	Said:Group legend | Role:check box | State:not checked | Said:inside group
 firefox/m8-quicknav	201	node	Said:inside group | Role:check box | State:not checked
 firefox/m8-quicknav	201	node-from	Said:inside group | Role:check box | State:not checked
+firefox/m8-quicknav	204	node	Said:Tabs | Role:tab control | Role:tab | State:selected | Said:Tab one
+firefox/m8-quicknav	204	node-from	Role:tab | State:selected | Said:Tab one
+firefox/m8-quicknav	206	node	Role:tab | Said:Tab two
+firefox/m8-quicknav	206	node-from	Role:tab | Said:Tab two
+firefox/m8-quicknav	209	node	Role:menu | Role:menu item | Said:Menu item one
+firefox/m8-quicknav	209	node-from	Role:menu item | Said:Menu item one
+firefox/m8-quicknav	211	node	Role:menu item | Said:Menu item two
+firefox/m8-quicknav	211	node-from	Role:menu item | Said:Menu item two
 firefox/m8-quicknav	213	node	Role:toggle button | State:not pressed | Said:Toggle button one
 firefox/m8-quicknav	213	node-from	Role:toggle button | State:not pressed | Said:Toggle button one
+firefox/m8-quicknav	216	node	Said:Progress bar one | Role:progress bar
+firefox/m8-quicknav	216	node-from	Said:Progress bar one | Role:progress bar
+firefox/m8-quicknav	218	node	Said:x | Said:equals | Said:1
+firefox/m8-quicknav	218	node-from	Said:x | Said:equals | Said:1
 firefox/m8-quicknav	227	node	Said:Live region one
 firefox/m8-quicknav	227	node-from	Said:Live region one
 firefox/m8-shadow	1	node	Role:heading level 1 | Said:Shadow DOM
@@ -2782,12 +3078,18 @@ firefox/m8b-forms	62	node	Role:button | State:unavailable | Said:Native disabled
 firefox/m8b-forms	62	node-from	Role:button | State:unavailable | Said:Native disabled button
 firefox/m8b-forms	65	node	Said:Accept terms | Role:check box | State:not checked | State:invalid entry | Description:You must accept to continue
 firefox/m8b-forms	65	node-from	Said:Accept terms | Role:check box | State:not checked | State:invalid entry | Description:You must accept to continue
+firefox/m8b-forms	71	node	Role:grouping | Role:radio button | State:checked | Said:Small size | Role:radio button | State:not checked | Said:Large size
+firefox/m8b-forms	71	node-from	Role:grouping | Role:radio button | State:checked | Said:Small size | Role:radio button | State:not checked | Said:Large size
 firefox/m8b-forms	72	node	Said:Size | Role:grouping | Said:Small size | Role:radio button | State:checked
 firefox/m8b-forms	72	node-from	Said:Size | Role:grouping | Said:Small size | Role:radio button | State:checked
 firefox/m8b-forms	76	node	Said:Large size | Role:radio button | State:not checked
 firefox/m8b-forms	76	node-from	Said:Large size | Role:radio button | State:not checked
 firefox/m8b-forms	83	node	Said:Colour pick | Role:combo box | State:collapsed | Said:Green | Description:Pick one
 firefox/m8b-forms	83	node-from	Said:Colour pick | Role:combo box | State:collapsed | Said:Green | Description:Pick one
+firefox/m8b-forms	85	node	
+firefox/m8b-forms	85	node-from	
+firefox/m8b-forms	86	node	
+firefox/m8b-forms	86	node-from	
 firefox/m8b-forms	94	node	Said:Notes area | Role:edit | State:blank | Description:Optional notes
 firefox/m8b-forms	94	node-from	Said:Notes area | Role:edit | State:blank | Description:Optional notes
 firefox/m8b-forms	99	node	Role:button | Said:Submit form | Description:Sends the signup
@@ -2830,6 +3132,12 @@ firefox/m8b-widgets	51	node	Said:Tabs demo | Role:region | Role:heading level 2 
 firefox/m8b-widgets	51	node-from	Said:Tabs
 firefox/m8b-widgets	52	node	Said:Tabs demo | Role:region | Role:heading level 2 | Said:Tabs
 firefox/m8b-widgets	52	node-from	Role:heading level 2 | Said:Tabs
+firefox/m8b-widgets	55	node	Said:Entertainment | Role:tab control | Role:tab | State:selected | Said:Nils Frahm
+firefox/m8b-widgets	55	node-from	Said:Entertainment | Role:tab control | Role:tab | State:selected | Said:Nils Frahm
+firefox/m8b-widgets	58	node	Role:tab | Said:Agnes Obel
+firefox/m8b-widgets	58	node-from	Role:tab | Said:Agnes Obel
+firefox/m8b-widgets	61	node	Role:tab | Said:Joke
+firefox/m8b-widgets	61	node-from	Role:tab | Said:Joke
 firefox/m8b-widgets	66	node	Said:Switch demo | Role:region | Role:heading level 2 | Said:Switch
 firefox/m8b-widgets	66	node-from	Said:Switch
 firefox/m8b-widgets	67	node	Said:Switch demo | Role:region | Role:heading level 2 | Said:Switch
@@ -2842,6 +3150,10 @@ firefox/m8b-widgets	74	node	Said:Tree demo | Role:region | Role:heading level 2 
 firefox/m8b-widgets	74	node-from	Said:Tree
 firefox/m8b-widgets	75	node	Said:Tree demo | Role:region | Role:heading level 2 | Said:Tree
 firefox/m8b-widgets	75	node-from	Role:heading level 2 | Said:Tree
+firefox/m8b-widgets	80	node	Role:tree view item | Said:level 2 | Said:◦ Report | Role:tree view item | Said:level 2 | Said:◦ Budget
+firefox/m8b-widgets	80	node-from	Said:◦ Report | Role:tree view item | Said:level 2 | Said:◦ Budget
+firefox/m8b-widgets	87	node	Role:tree view item | Said:level 2 | Said:◦ Holiday
+firefox/m8b-widgets	87	node-from	Said:◦ Holiday
 firefox/m8b-widgets	90	node	Said:Combobox demo | Role:region | Role:heading level 2 | Said:Combobox
 firefox/m8b-widgets	90	node-from	Said:Combobox
 firefox/m8b-widgets	91	node	Said:Combobox demo | Role:region | Role:heading level 2 | Said:Combobox
@@ -2860,6 +3172,8 @@ firefox/m8b-widgets	103	node	Said:Menu button demo | Role:region | Role:heading 
 firefox/m8b-widgets	103	node-from	Role:heading level 2 | Said:Menu button
 firefox/m8b-widgets	105	node	Role:button | State:collapsed | State:submenu | Said:Actions
 firefox/m8b-widgets	105	node-from	Role:button | State:collapsed | State:submenu | Said:Actions
+firefox/m8b-widgets	108	node	Said:Actions menu | Role:menu | Role:menu item | Said:bullet Copy
+firefox/m8b-widgets	108	node-from	Role:menu item | Said:bullet Copy
 firefox/m8b-widgets	110	node	Role:check menu item | State:checked | Said:bullet Word wrap
 firefox/m8b-widgets	110	node-from	Role:check menu item | State:checked | Said:bullet Word wrap
 firefox/m8b-widgets	112	node	Role:radio menu item | State:checked | Said:bullet Small
@@ -3008,6 +3322,8 @@ firefox/names	65	node	Role:region | Role:heading level 2 | Said:Region heading
 firefox/names	65	node-from	Said:Region heading
 firefox/names	66	node	Role:region | Role:heading level 2 | Said:Region heading
 firefox/names	66	node-from	Role:heading level 2 | Said:Region heading
+firefox/names	70	node	Said:Group title | Role:grouping
+firefox/names	70	node-from	Said:Group title | Role:grouping
 firefox/names	71	node	Role:heading level 2 | Said:Heading content
 firefox/names	71	node-from	Role:heading level 2 | Said:Heading content
 firefox/names	73	node	Role:heading level 2 | Said:Heading label
@@ -3028,6 +3344,12 @@ firefox/names	97	node	Said:Has both | Role:edit | State:blank | Description:Titl
 firefox/names	97	node-from	Said:Has both | Role:edit | State:blank | Description:Title as description
 firefox/names	99	node	Said:Select | Role:combo box | State:collapsed | Said:One
 firefox/names	99	node-from	Said:Select | Role:combo box | State:collapsed | Said:One
+firefox/names	101	node	
+firefox/names	101	node-from	
+firefox/names	105	node	Said:Alpha | Role:grouping | Said:group
+firefox/names	105	node-from	Said:Alpha | Role:grouping | Said:group
+firefox/names	109	node	Role:grouping | Said:chain | Description:Alpha Beta
+firefox/names	109	node-from	Role:grouping | Said:chain | Description:Alpha Beta
 firefox/names	111	node	Role:button | Said:Has aria label | Description:Title becomes description
 firefox/names	111	node-from	Role:button | Said:Has aria label | Description:Title becomes description
 firefox/names	114	node	Role:button | Said:Desc | Description:Aria description
@@ -3038,8 +3360,12 @@ firefox/names	119	node	Role:button | Said:A
 firefox/names	119	node-from	Role:button | Said:A
 firefox/names	122	node	Said:SVG title name | Role:graphic
 firefox/names	122	node-from	Said:SVG title name | Role:graphic
+firefox/names	123	node	Said:Legend name
+firefox/names	123	node-from	Said:Legend name
 firefox/names	127	node	Role:button | State:collapsed | Said:Summary name
 firefox/names	127	node-from	Role:button | State:collapsed | Said:Summary name
+firefox/names	130	node	Said:Progress title | Role:progress bar
+firefox/names	130	node-from	Said:Progress title | Role:progress bar
 firefox/names	131	node	Role:button | Said:Name | Said:tip inside
 firefox/names	131	node-from	Role:button | Said:Name | Said:tip inside
 firefox/names	135	node	Role:button | Said:spaced out
@@ -3142,6 +3468,10 @@ firefox/structure	128	node	Said:Aria item 3 of unknown
 firefox/structure	128	node-from	Said:Aria item 3 of unknown
 firefox/structure	130	node	Role:list with 0 items | Role:menu item | Said:bullet Overridden li
 firefox/structure	130	node-from	Said:bullet Overridden li
+firefox/structure	131	node	Role:list with 0 items | Role:menu item | Said:bullet Overridden li
+firefox/structure	131	node-from	Role:menu item | Said:bullet Overridden li
+firefox/structure	133	node	Said:A red square | Role:graphic | Said:Figure caption
+firefox/structure	133	node-from	Role:out of list | Said:A red square | Role:graphic | Said:Figure caption
 firefox/structure	134	node	Said:A red square | Role:graphic
 firefox/structure	134	node-from	Role:out of list | Said:A red square | Role:graphic
 firefox/structure	137	node	Said:Alt text | Role:graphic
@@ -3156,10 +3486,16 @@ firefox/structure	145	node	State:unlabeled | Role:graphic
 firefox/structure	145	node-from	State:unlabeled | Role:graphic
 firefox/structure	147	node	Role:graphic | Said:Canvas fallback
 firefox/structure	147	node-from	Role:graphic | Said:Canvas fallback
+firefox/structure	150	node	Said:x | Said:equals | Said:1
+firefox/structure	150	node-from	Said:x | Said:equals | Said:1
+firefox/structure	157	node	Said:x | Said:2
+firefox/structure	157	node-from	Said:x | Said:2
 firefox/structure	161	node	Said:Chapter 1 | Role:region | Said:Chapter text
 firefox/structure	161	node-from	Said:Chapter 1 | Role:region | Said:Chapter text
 firefox/structure	163	node	Role:link | Said:1
 firefox/structure	163	node-from	Role:link | Said:1
+firefox/structure	165	node	Said:Footnote text
+firefox/structure	165	node-from	Said:Footnote text
 firefox/structure	167	node	Said:Contents | Role:region
 firefox/structure	167	node-from	Said:Contents | Role:region
 firefox/structure	168	node	Said:Page 12 | Role:separator
@@ -3244,12 +3580,16 @@ firefox/widgets	80	node	Said:Accept terms | Role:check box | State:not checked |
 firefox/widgets	80	node-from	Said:Accept terms | Role:check box | State:not checked | State:required | State:invalid entry
 firefox/widgets	82	node	Said:Readonly check | Role:check box | State:not checked
 firefox/widgets	82	node-from	Said:Readonly check | Role:check box | State:not checked
+firefox/widgets	83	node	Role:grouping | Said:Crust
+firefox/widgets	83	node-from	Role:grouping | Said:Crust
 firefox/widgets	86	node	Role:radio button | State:checked | Said:Regular
 firefox/widgets	86	node-from	Role:radio button | State:checked | Said:Regular
 firefox/widgets	88	node	Role:radio button | State:not checked | Said:Deep
 firefox/widgets	88	node-from	Role:radio button | State:not checked | Said:Deep
 firefox/widgets	90	node	Role:radio button | State:not checked | Said:Thin
 firefox/widgets	90	node-from	Role:radio button | State:not checked | Said:Thin
+firefox/widgets	92	node	Said:Size | Role:radio button | State:checked | Said:S | Role:radio button | State:not checked | Said:M
+firefox/widgets	92	node-from	Said:Size | Role:radio button | State:checked | Said:S | Role:radio button | State:not checked | Said:M
 firefox/widgets	95	node	Said:S | Role:radio button | State:checked
 firefox/widgets	95	node-from	Said:S | Role:radio button | State:checked
 firefox/widgets	99	node	Said:M | Role:radio button | State:not checked
@@ -3288,6 +3628,12 @@ firefox/widgets	138	node	Said:3. | Role:link | State:current page | Said:Guide
 firefox/widgets	138	node-from	Said:3. | Role:link | State:current page | Said:Guide
 firefox/widgets	140	node	Role:link | State:current page | Said:Guide
 firefox/widgets	140	node-from	Role:link | State:current page | Said:Guide
+firefox/widgets	145	node	Said:Upload | Role:progress bar
+firefox/widgets	145	node-from	Said:Upload | Role:progress bar
+firefox/widgets	147	node	Said:Loading | Role:progress bar | State:indeterminate
+firefox/widgets	147	node-from	Said:Loading | Role:progress bar | State:indeterminate
+firefox/widgets	148	node	Said:Aria progress | Role:progress bar
+firefox/widgets	148	node-from	Said:Aria progress | Role:progress bar
 firefox/widgets	149	node	Said:Volume | Role:slider
 firefox/widgets	149	node-from	Said:Volume | Role:slider
 firefox/widgets	150	node	Said:Vertical | Role:slider

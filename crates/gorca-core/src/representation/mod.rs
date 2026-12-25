@@ -206,6 +206,19 @@ impl FieldKey {
             params_version: gorca_represent::FIELD_VERSION,
         }
     }
+
+    /// Whether two keys denote the same build inputs. The source revision is deliberately
+    /// excluded: live mirrors bump it on every write, while a ready field can be served
+    /// stale-while-rebuilding (ADR-0036 §5.2 stale-while-rebuild).
+    #[must_use]
+    pub fn compatible(&self, other: &FieldKey) -> bool {
+        self.scope == other.scope
+            && self.epoch == other.epoch
+            && self.avail_mask == other.avail_mask
+            && self.availability == other.availability
+            && self.context == other.context
+            && self.params_version == other.params_version
+    }
 }
 
 /// What one worker job does (ADR-0036 §5.2).
@@ -466,11 +479,42 @@ pub enum CacheLookup {
     Disabled,
 }
 
+/// What [`RepresentationRuntime::expire_deadlines`] transitioned. A fatal transition (a cold
+/// build, related build/query or semantic alternative ran out of time) leaves an open preview
+/// chooser unavailable; a pending stale-while-rebuild refresh expiring keeps the Ready field
+/// served and is not a reason to retry or re-arm the chooser timer.
+#[derive(Copy, Clone, Debug, Default, Eq, PartialEq)]
+pub struct ExpiredDeadlines {
+    pub fatal: usize,
+    pub pending: usize,
+}
+
+/// One in-flight stale-while-rebuild job attached to an entry that still has a `Ready` field.
+#[derive(Copy, Clone, Debug)]
+struct PendingField {
+    job: u64,
+    deadline: Instant,
+}
+
 struct CacheEntry {
     key: FieldKey,
     state: FieldState,
+    pending: Option<PendingField>,
     bytes: usize,
     tick: u64,
+}
+
+/// Result of applying one worker reply to the field cache.
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+enum FieldFinish {
+    /// A built field (cold or stale-while-rebuild) became Ready.
+    Built,
+    /// A cold build failed and is now visible as Failed.
+    Failed,
+    /// A stale-while-rebuild failed; the previous Ready field remains visible.
+    KeptReady,
+    /// The reply does not match the current entry/job and was dropped.
+    Stale,
 }
 
 #[derive(Default)]
@@ -491,16 +535,30 @@ impl FieldCache {
         self.tick
     }
 
-    fn expire_building(entry: &mut CacheEntry, key: &FieldKey, now: Instant) -> bool {
+    fn expire_building(entry: &mut CacheEntry, now: Instant) -> bool {
         let FieldState::Building { deadline, .. } = entry.state else {
             return false;
         };
         if now >= deadline + READER_DEADLINE_GRACE {
+            let key = entry.key;
             entry.bytes = 0;
             entry.state = FieldState::Failed {
-                key: *key,
+                key,
                 err: ReprError::Timeout,
             };
+            entry.pending = None;
+            true
+        } else {
+            false
+        }
+    }
+
+    fn expire_pending(entry: &mut CacheEntry, now: Instant) -> bool {
+        let Some(pending) = entry.pending else {
+            return false;
+        };
+        if now >= pending.deadline + READER_DEADLINE_GRACE {
+            entry.pending = None;
             true
         } else {
             false
@@ -511,18 +569,21 @@ impl FieldCache {
         let Some(entry) = self.entries.get_mut(&key.scope) else {
             return (CacheLookup::Missing, false);
         };
-        if entry.key != *key {
+        if !entry.key.compatible(key) {
             return (CacheLookup::Missing, false);
         }
-        if Self::expire_building(entry, key, now) {
+        let expired_building = Self::expire_building(entry, now);
+        let expired_pending = Self::expire_pending(entry, now);
+        if expired_building {
             return (CacheLookup::Failed(ReprError::Timeout), true);
         }
-        match &entry.state {
-            FieldState::Off | FieldState::Empty => (CacheLookup::Missing, false),
-            FieldState::Building { .. } => (CacheLookup::Pending, false),
-            FieldState::Ready { field, .. } => (CacheLookup::Ready(Arc::clone(field)), false),
-            FieldState::Failed { err, .. } => (CacheLookup::Failed(*err), false),
-        }
+        let lookup = match &entry.state {
+            FieldState::Off | FieldState::Empty => CacheLookup::Missing,
+            FieldState::Building { .. } => CacheLookup::Pending,
+            FieldState::Ready { field, .. } => CacheLookup::Ready(Arc::clone(field)),
+            FieldState::Failed { err, .. } => CacheLookup::Failed(*err),
+        };
+        (lookup, expired_pending)
     }
 
     fn lookup(&mut self, key: &FieldKey, now: Instant) -> (CacheLookup, bool) {
@@ -530,35 +591,65 @@ impl FieldCache {
         let Some(entry) = self.entries.get_mut(&key.scope) else {
             return (CacheLookup::Missing, false);
         };
+        if !entry.key.compatible(key) {
+            return (CacheLookup::Missing, false);
+        }
+        let expired_building = Self::expire_building(entry, now);
+        let expired_pending = Self::expire_pending(entry, now);
+        if expired_building {
+            return (CacheLookup::Failed(ReprError::Timeout), true);
+        }
+        let lookup = match &entry.state {
+            FieldState::Off | FieldState::Empty => CacheLookup::Missing,
+            FieldState::Building { .. } => CacheLookup::Pending,
+            FieldState::Ready { field, .. } => {
+                entry.tick = tick;
+                CacheLookup::Ready(Arc::clone(field))
+            }
+            FieldState::Failed { err, .. } => CacheLookup::Failed(*err),
+        };
+        (lookup, expired_pending)
+    }
+
+    fn lookup_exact(&mut self, key: &FieldKey, now: Instant) -> (CacheLookup, bool) {
+        let Some(entry) = self.entries.get_mut(&key.scope) else {
+            return (CacheLookup::Missing, false);
+        };
         if entry.key != *key {
             return (CacheLookup::Missing, false);
         }
-        if Self::expire_building(entry, key, now) {
+        let expired_building = Self::expire_building(entry, now);
+        let expired_pending = Self::expire_pending(entry, now);
+        if expired_building {
             return (CacheLookup::Failed(ReprError::Timeout), true);
         }
-        match &entry.state {
-            FieldState::Off | FieldState::Empty => (CacheLookup::Missing, false),
-            FieldState::Building { .. } => (CacheLookup::Pending, false),
-            FieldState::Ready { field, .. } => {
-                entry.tick = tick;
-                (CacheLookup::Ready(Arc::clone(field)), false)
-            }
-            FieldState::Failed { err, .. } => (CacheLookup::Failed(*err), false),
-        }
+        let lookup = match &entry.state {
+            FieldState::Off | FieldState::Empty => CacheLookup::Missing,
+            FieldState::Building { .. } => CacheLookup::Pending,
+            FieldState::Ready { field, .. } => CacheLookup::Ready(Arc::clone(field)),
+            FieldState::Failed { err, .. } => CacheLookup::Failed(*err),
+        };
+        (lookup, expired_pending)
     }
 
-    fn expire_due(&mut self, now: Instant) -> usize {
-        let mut expired = 0usize;
+    fn expire_due(&mut self, now: Instant) -> (usize, usize) {
+        let mut fatal = 0usize;
+        let mut pending = 0usize;
         for entry in self.entries.values_mut() {
-            let key = entry.key;
-            if Self::expire_building(entry, &key, now) {
-                expired = expired.saturating_add(1);
+            if Self::expire_building(entry, now) {
+                fatal = fatal.saturating_add(1);
+            }
+            // Clearing an expired stale-while-rebuild job keeps the Ready field visible, so it
+            // is not a fatal Reader-side deadline for an open chooser; the caller still learns
+            // that the pending refresh expired so it can stop retrying.
+            if Self::expire_pending(entry, now) {
+                pending = pending.saturating_add(1);
             }
         }
-        if expired > 0 {
+        if fatal > 0 {
             self.bytes = Self::recompute_bytes(&self.entries);
         }
-        expired
+        (fatal, pending)
     }
 
     fn fail_building(&mut self, err: ReprError) -> usize {
@@ -568,6 +659,11 @@ impl FieldCache {
             if let FieldState::Building { .. } = entry.state {
                 entry.state = FieldState::Failed { key, err };
                 entry.bytes = 0;
+                entry.pending = None;
+                failed = failed.saturating_add(1);
+            } else if entry.pending.take().is_some() {
+                // A stale-while-rebuild failure leaves the last Ready field in place; only the
+                // in-flight job is failed so the next lookup can retry.
                 failed = failed.saturating_add(1);
             }
         }
@@ -577,67 +673,80 @@ impl FieldCache {
     fn next_deadline(&self) -> Option<Instant> {
         self.entries
             .values()
-            .filter_map(|e| match e.state {
-                FieldState::Building { deadline, .. } => Some(deadline),
-                FieldState::Off
-                | FieldState::Empty
-                | FieldState::Ready { .. }
-                | FieldState::Failed { .. } => None,
+            .filter_map(|e| {
+                let building = match e.state {
+                    FieldState::Building { deadline, .. } => Some(deadline),
+                    FieldState::Off
+                    | FieldState::Empty
+                    | FieldState::Ready { .. }
+                    | FieldState::Failed { .. } => None,
+                };
+                let pending = e.pending.map(|p| p.deadline);
+                match (building, pending) {
+                    (Some(a), Some(b)) => Some(a.min(b)),
+                    (Some(a), None) => Some(a),
+                    (None, Some(b)) => Some(b),
+                    (None, None) => None,
+                }
             })
             .min()
     }
 
-    fn finish(&mut self, reply: &ReprReply) -> (bool, bool) {
+    fn finish(&mut self, reply: &ReprReply) -> FieldFinish {
         let key = reply.key();
         let Some(entry) = self.entries.get_mut(&key.scope) else {
-            return (false, true);
+            return FieldFinish::Stale;
         };
-        if entry.key != key {
-            return (false, true);
+        if !entry.key.compatible(&key) {
+            return FieldFinish::Stale;
         }
-        let FieldState::Building { job, .. } = entry.state else {
-            return (false, true);
-        };
-        if job != reply.job() {
-            return (false, true);
+        let job = reply.job();
+        let cold = matches!(entry.state, FieldState::Building { job: j, .. } if j == job);
+        let pending = entry.pending.is_some_and(|p| p.job == job);
+        if !cold && !pending {
+            return FieldFinish::Stale;
         }
         let old_tick = entry.tick;
-        let built = match reply {
-            ReprReply::Built { field, .. } => Some(field.estimated_bytes()),
-            ReprReply::Failed { .. } => None,
-            ReprReply::RelatedBuilt { .. }
-            | ReprReply::RelatedQueried { .. }
-            | ReprReply::RelatedBuildFailed { .. }
-            | ReprReply::RelatedQueryFailed { .. }
-            | ReprReply::SemanticAltDone { .. }
-            | ReprReply::SemanticAltFailed { .. } => return (false, true),
-        };
-        let bytes = built.unwrap_or(0);
-        match reply {
+        let outcome = match reply {
             ReprReply::Built { field, .. } => {
-                entry.bytes = bytes;
+                if !entry.key.compatible(&field.key) {
+                    return FieldFinish::Stale;
+                }
+                entry.key = field.key;
+                entry.bytes = field.estimated_bytes();
                 entry.state = FieldState::Ready {
-                    key,
+                    key: field.key,
                     field: Arc::clone(field),
                 };
+                entry.pending = None;
+                FieldFinish::Built
             }
             ReprReply::Failed { err, .. } => {
-                entry.bytes = 0;
-                entry.state = FieldState::Failed { key, err: *err };
+                entry.pending = None;
+                if cold {
+                    let key = entry.key;
+                    entry.bytes = 0;
+                    entry.state = FieldState::Failed { key, err: *err };
+                    FieldFinish::Failed
+                } else {
+                    // A failed stale-while-rebuild job keeps the last Ready field and its key.
+                    // The next lookup retries; an open chooser is not forced to spin.
+                    FieldFinish::KeptReady
+                }
             }
             ReprReply::RelatedBuilt { .. }
             | ReprReply::RelatedQueried { .. }
             | ReprReply::RelatedBuildFailed { .. }
             | ReprReply::RelatedQueryFailed { .. }
             | ReprReply::SemanticAltDone { .. }
-            | ReprReply::SemanticAltFailed { .. } => {}
-        }
+            | ReprReply::SemanticAltFailed { .. } => return FieldFinish::Stale,
+        };
         entry.tick = old_tick;
         let tick = self.tick_after(old_tick);
         if let Some(e) = self.entries.get_mut(&key.scope) {
             e.tick = tick;
         }
-        (true, false)
+        outcome
     }
 
     fn recompute_bytes(entries: &HashMap<GraphScope, CacheEntry>) -> usize {
@@ -1868,6 +1977,9 @@ impl RepresentationRuntime {
                 if let FieldState::Building { deadline, .. } = &mut entry.state {
                     *deadline = past;
                 }
+                if let Some(pending) = &mut entry.pending {
+                    pending.deadline = past;
+                }
             }
         }
         let mut cache = self
@@ -2020,7 +2132,69 @@ impl RepresentationRuntime {
         out
     }
 
-    /// Look up a cached field without changing counters or LRU order (chooser counts/pages).
+    /// Queue one stale-while-rebuild job for a Ready entry whose source revision moved on.
+    /// The pending slot is reserved under the cache lock so concurrent lookups coalesce onto
+    /// one job; the Ready field stays visible until the worker replies.
+    fn schedule_field_refresh(&self, source: &ScopeSource, key: &FieldKey, now: Instant) -> bool {
+        let Some((job, deadline)) = (|| {
+            let mut cache = self
+                .shared
+                .cache
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            let entry = cache.entries.get_mut(&key.scope)?;
+            if !entry.key.compatible(key)
+                || !matches!(entry.state, FieldState::Ready { .. })
+                || entry.key.revision == key.revision
+                || entry.pending.is_some()
+            {
+                return None;
+            }
+            let job = self.shared.next_job.fetch_add(1, Ordering::Relaxed);
+            let deadline = now + self.shared.deadline;
+            entry.pending = Some(PendingField { job, deadline });
+            Some((job, deadline))
+        })() else {
+            return false;
+        };
+        let Some(tx) = self.sender() else {
+            self.clear_pending_job(key.scope, job);
+            return false;
+        };
+        let request = ReprRequest {
+            job,
+            key: *key,
+            source: source.clone(),
+            kind: ReprRequestKind::Field,
+            deadline,
+        };
+        if tx.try_send(request).is_err() {
+            self.clear_pending_job(key.scope, job);
+            return false;
+        }
+        self.shared
+            .counters
+            .field_builds
+            .fetch_add(1, Ordering::Relaxed);
+        true
+    }
+
+    fn clear_pending_job(&self, scope: GraphScope, job: u64) {
+        let mut cache = self
+            .shared
+            .cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some(entry) = cache.entries.get_mut(&scope)
+            && entry.pending.is_some_and(|pending| pending.job == job)
+        {
+            entry.pending = None;
+        }
+    }
+
+    /// Look up a cached field without changing hit/miss counters or LRU order (chooser
+    /// counts/pages). Never requests work: a stale Ready field schedules nothing here, so a
+    /// chooser timer retry cannot restart a rebuild loop.
     pub fn peek(
         &self,
         source: &ScopeSource,
@@ -2055,7 +2229,49 @@ impl RepresentationRuntime {
         found
     }
 
-    /// Look up a warm field for the given source and current vectors without requesting work.
+    /// Peek a warm field like [`Self::peek`] and, when it is a stale Ready field (the live
+    /// source revision moved on), queue one coalesced background rebuild. A chooser source calls
+    /// this once when it opens: the stale field is served meanwhile, and once the pending
+    /// refresh expires or fails nothing schedules another one until the next explicit open.
+    pub fn peek_refresh(
+        &self,
+        source: &ScopeSource,
+        epoch: Epoch,
+        availability: &Availability,
+        context: &Context,
+    ) -> CacheLookup {
+        if !self.shared.enabled {
+            return CacheLookup::Disabled;
+        }
+        let key = FieldKey::new(
+            source.scope(),
+            source.revision(),
+            epoch,
+            availability,
+            context,
+            &self.shared.params,
+        );
+        let now = Instant::now();
+        let (found, expired) = self
+            .shared
+            .cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .peek(&key, now);
+        if expired {
+            self.shared
+                .counters
+                .field_failures
+                .fetch_add(1, Ordering::Relaxed);
+        }
+        if matches!(found, CacheLookup::Ready(_)) {
+            let _ = self.schedule_field_refresh(source, &key, now);
+        }
+        found
+    }
+
+    /// Look up a warm field for the given source and current vectors. A stale Ready field is
+    /// returned immediately while a coalesced background rebuild is queued.
     pub fn lookup(
         &self,
         source: &ScopeSource,
@@ -2075,12 +2291,12 @@ impl RepresentationRuntime {
             &self.shared.params,
         );
         let now = Instant::now();
-        let mut cache = self
+        let (found, expired) = self
             .shared
             .cache
             .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        let (found, expired) = cache.lookup(&key, now);
+            .unwrap_or_else(PoisonError::into_inner)
+            .lookup(&key, now);
         if expired {
             self.shared
                 .counters
@@ -2093,6 +2309,7 @@ impl RepresentationRuntime {
                     .counters
                     .field_hits
                     .fetch_add(1, Ordering::Relaxed);
+                let _ = self.schedule_field_refresh(source, &key, now);
                 CacheLookup::Ready(field)
             }
             CacheLookup::Pending | CacheLookup::Disabled | CacheLookup::Failed(_) => found,
@@ -2106,8 +2323,9 @@ impl RepresentationRuntime {
         }
     }
 
-    /// Look up a warm field or request a cold build. Returns `Ready` when warm, `Pending` after
-    /// queueing, `Failed` when the worker cannot accept the request.
+    /// Look up a warm field or request a cold build. Returns `Ready` when warm (including a
+    /// stale Ready field while a background rebuild is queued), `Pending` after queueing a
+    /// cold build, `Failed` when the worker cannot accept the request.
     pub fn lookup_or_request(
         &self,
         source: ScopeSource,
@@ -2128,7 +2346,7 @@ impl RepresentationRuntime {
             &self.shared.params,
         );
         let now = Instant::now();
-        {
+        let found = {
             let mut cache = self
                 .shared
                 .cache
@@ -2141,26 +2359,28 @@ impl RepresentationRuntime {
                     .field_failures
                     .fetch_add(1, Ordering::Relaxed);
             }
-            match found {
-                CacheLookup::Ready(f) => {
-                    self.shared
-                        .counters
-                        .field_hits
-                        .fetch_add(1, Ordering::Relaxed);
-                    return CacheLookup::Ready(f);
-                }
-                CacheLookup::Pending => return CacheLookup::Pending,
-                CacheLookup::Failed(err) => {
-                    // FieldState::Failed is retried by the next explicit request.
-                    let _ = err;
-                }
-                CacheLookup::Missing | CacheLookup::Disabled => {}
+            found
+        };
+        match found {
+            CacheLookup::Ready(f) => {
+                self.shared
+                    .counters
+                    .field_hits
+                    .fetch_add(1, Ordering::Relaxed);
+                let _ = self.schedule_field_refresh(&source, &key, now);
+                return CacheLookup::Ready(f);
             }
-            self.shared
-                .counters
-                .field_misses
-                .fetch_add(1, Ordering::Relaxed);
+            CacheLookup::Pending => return CacheLookup::Pending,
+            CacheLookup::Failed(err) => {
+                // FieldState::Failed is retried by the next explicit request.
+                let _ = err;
+            }
+            CacheLookup::Missing | CacheLookup::Disabled => {}
         }
+        self.shared
+            .counters
+            .field_misses
+            .fetch_add(1, Ordering::Relaxed);
         let job = self.shared.next_job.fetch_add(1, Ordering::Relaxed);
         let deadline = now + self.shared.deadline;
         let Some(tx) = self.sender() else {
@@ -2189,6 +2409,7 @@ impl RepresentationRuntime {
                     CacheEntry {
                         key,
                         state: FieldState::Building { job, deadline },
+                        pending: None,
                         bytes: 0,
                         tick: 0,
                     },
@@ -2927,24 +3148,26 @@ impl RepresentationRuntime {
         accepted
     }
 
-    /// Transition every expired Building/query entry to a typed timeout failure; returns how
-    /// many transitions happened. Called by the Reader timer (R-7) and lazily by lookups.
-    pub fn expire_deadlines(&self, now: Instant) -> usize {
-        let mut expired = 0usize;
+    /// Transition every expired Building/query entry to a typed timeout failure; a stale
+    /// pending field refresh is cleared and reported separately (a Ready field stays served).
+    /// Called by the Reader timer (R-7) and lazily by lookups.
+    pub fn expire_deadlines(&self, now: Instant) -> ExpiredDeadlines {
+        let mut expired = ExpiredDeadlines::default();
         {
             let mut cache = self
                 .shared
                 .cache
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
-            let n = cache.expire_due(now);
-            if n > 0 {
+            let (fatal, pending) = cache.expire_due(now);
+            if fatal > 0 {
                 self.shared
                     .counters
                     .field_failures
-                    .fetch_add(u64::try_from(n).unwrap_or(u64::MAX), Ordering::Relaxed);
-                expired = expired.saturating_add(n);
+                    .fetch_add(u64::try_from(fatal).unwrap_or(u64::MAX), Ordering::Relaxed);
+                expired.fatal = expired.fatal.saturating_add(fatal);
             }
+            expired.pending = expired.pending.saturating_add(pending);
         }
         {
             let mut cache = self
@@ -2959,7 +3182,7 @@ impl RepresentationRuntime {
                     .related_failures
                     .fetch_add(u64::try_from(n).unwrap_or(u64::MAX), Ordering::Relaxed);
                 self.refresh_vector_gauges(&cache);
-                expired = expired.saturating_add(n);
+                expired.fatal = expired.fatal.saturating_add(n);
             }
         }
         {
@@ -2975,7 +3198,7 @@ impl RepresentationRuntime {
                     .counters
                     .related_failures
                     .fetch_add(u64::try_from(n).unwrap_or(u64::MAX), Ordering::Relaxed);
-                expired = expired.saturating_add(n);
+                expired.fatal = expired.fatal.saturating_add(n);
             }
         }
         expired
@@ -3214,21 +3437,26 @@ impl RepresentationRuntime {
                 .cache
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
-            let (accepted, stale) = cache.finish(reply);
-            if accepted {
-                cache.bytes = FieldCache::recompute_bytes(&cache.entries);
+            let outcome = cache.finish(reply);
+            match outcome {
+                FieldFinish::Stale => {
+                    self.shared
+                        .counters
+                        .field_stale_drops
+                        .fetch_add(1, Ordering::Relaxed);
+                    return false;
+                }
+                FieldFinish::KeptReady => {
+                    self.shared
+                        .counters
+                        .field_failures
+                        .fetch_add(1, Ordering::Relaxed);
+                    return false;
+                }
+                FieldFinish::Built | FieldFinish::Failed => {
+                    cache.bytes = FieldCache::recompute_bytes(&cache.entries);
+                }
             }
-            if stale {
-                self.shared
-                    .counters
-                    .field_stale_drops
-                    .fetch_add(1, Ordering::Relaxed);
-            }
-            if !accepted {
-                return false;
-            }
-            // Use the entry's build start if available? The reply carries no duration; the
-            // worker sets the last_ms counter directly (see `note_build_ms`).
             let evicted = cache.evict_to_budget(FIELD_CACHE_BUDGET);
             if evicted > 0 {
                 self.shared.counters.field_evictions.fetch_add(
@@ -3287,6 +3515,7 @@ impl RepresentationRuntime {
                     key: field.key,
                     field,
                 },
+                pending: None,
                 tick,
             },
         );
@@ -3310,7 +3539,7 @@ impl RepresentationRuntime {
             .cache
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .lookup(key, Instant::now())
+            .lookup_exact(key, Instant::now())
             .0
     }
 
@@ -3399,6 +3628,7 @@ impl RepresentationRuntime {
                     .unwrap_or_else(PoisonError::into_inner);
                 !cache.entries.get(&scope).is_some_and(|entry| {
                     matches!(entry.state, FieldState::Building { job, .. } if job == req.job)
+                        || entry.pending.is_some_and(|pending| pending.job == req.job)
                 })
             }
             ReprRequestKind::RelatedBuild { .. } => {
@@ -3451,9 +3681,10 @@ impl RepresentationRuntime {
                 .cache
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
-            cache.entries.get(&scope).is_some_and(
-                |entry| matches!(entry.state, FieldState::Building { job: j, .. } if j == job),
-            )
+            cache.entries.get(&scope).is_some_and(|entry| {
+                matches!(entry.state, FieldState::Building { job: j, .. } if j == job)
+                    || entry.pending.is_some_and(|pending| pending.job == job)
+            })
         };
         if field_active {
             return false;

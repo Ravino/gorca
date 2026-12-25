@@ -808,7 +808,7 @@ pub async fn startup_sources(path: &Path) -> gorca_config::SourcesSettings {
 }
 
 /// `[plugins]` and `report.synthetic_structure` from the settings file, read once at startup
-/// (the plugin runtime is built then). A missing or unreadable file is the default: off.
+/// (the plugin runtime is built then). A missing or unreadable file is the default: on.
 pub async fn startup_plugins(path: &Path) -> (gorca_config::PluginsSettings, bool) {
     let Ok(Some(text)) = read_file(path).await else {
         return (
@@ -3403,7 +3403,7 @@ mod tests {
             "the original schema-1 text is kept as .bak-v1"
         );
         let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.contains("schema = 12"), "{text}");
+        assert!(text.contains("schema = 13"), "{text}");
         assert!(
             text.contains("rate = 40") && text.contains("pitch = 33"),
             "{text}"
@@ -3689,7 +3689,7 @@ ext.ext-test.level = 7
         );
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(
-            text.starts_with("# mine\nschema = 12\n[speech]\nrate = 40\n"),
+            text.starts_with("# mine\nschema = 13\n[speech]\nrate = 40\n"),
             "only the input array is added: {text}"
         );
         assert!(
@@ -3791,7 +3791,7 @@ ext.ext-test.level = 7
             original.as_bytes()
         );
         let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.starts_with("# keep\nschema = 12\n"), "{text}");
+        assert!(text.starts_with("# keep\nschema = 13\n"), "{text}");
         assert!(
             text.contains("site = \"https://term.example.org\""),
             "{text}"
@@ -4408,17 +4408,18 @@ ext.ext-test.level = 7
         let missing = startup_experimental(&path).await;
         assert_eq!(missing, gorca_config::ExperimentalSettings::default());
         assert!(
-            !missing.representation
-                && !missing.related
-                && !missing.summaries
-                && !missing.map_surface
-                && !missing.semantic_graph
-                && !missing.semantic_alternative
-                && !missing.experience
-                && !missing.experience_heuristics
-                && !missing.experience_model
-                && !missing.experience_map
-                && !missing.learned_weights
+            missing.representation
+                && missing.related
+                && missing.summaries
+                && missing.map_surface
+                && missing.semantic_graph
+                && missing.semantic_alternative
+                && missing.experience
+                && missing.experience_heuristics
+                && missing.experience_model
+                && missing.experience_map
+                && !missing.learned_weights,
+            "previews are on by default; learned weights stay off without a qualified pack"
         );
         std::fs::write(
             &path,

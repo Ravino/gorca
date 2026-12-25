@@ -73,6 +73,10 @@ pub enum HubMsg {
     Loaded {
         node: NodeKey,
     },
+    /// Re-read App-level `browse.enabled` (`browse.refresh`, ADR-0016 DL-1).
+    Relatch {
+        app: AppId,
+    },
 }
 
 /// Producer handle held by the app actors and the Reader's effect executor.
@@ -422,6 +426,12 @@ impl Hub {
             a.locating.remove(&focus);
         }
         tracing::debug!(?focus, ?res, "document located");
+        if !self.apps.get(&app).is_some_and(|a| a.web) {
+            if matches!(&res, Ok(Some(_))) {
+                self.notify(DocNotice::NoDocument { focus });
+            }
+            return;
+        }
         match res {
             Ok(Some(root)) => {
                 if let Some(h) = self.cfg.docs.by_root(root) {
@@ -485,7 +495,10 @@ impl Hub {
                 return;
             }
         };
-        if !self.apps.contains_key(&app) {
+        if !self.apps.get(&app).is_some_and(|a| a.web) {
+            if let Some(f) = focus {
+                self.notify(DocNotice::NoDocument { focus: f });
+            }
             return;
         }
         let doc = DocId(self.next_doc);
@@ -660,6 +673,7 @@ impl Hub {
                 }
             }
             HubMsg::Ensure { focus } => self.ensure(focus, now, false),
+            HubMsg::Relatch { app } => self.relatch_app(app, now),
             HubMsg::Loaded { node } => {
                 if self.apps.get(&node.app).is_some_and(|a| a.web) {
                     self.notify(DocNotice::Loaded { node });
@@ -671,6 +685,57 @@ impl Hub {
                 });
                 if adopt {
                     self.ensure(node, now, true);
+                }
+            }
+        }
+    }
+
+    /// ADR-0016 DL-1 exception: App-level `browse.enabled` is latched at `Appeared`; a
+    /// `browse.refresh` re-reads the current profile snapshot. Disabling stops mirroring and
+    /// cancels open documents (focus-following); enabling starts the warm-up.
+    fn relatch_app(&mut self, app: AppId, now: Instant) {
+        let Some((web, needs_warm, ready)) = self.apps.get(&app).map(|a| {
+            let web = self.cfg.factory.is_web(&a.info) && self.browse_enabled(&a.info.app_name);
+            let needs_warm = self.cfg.factory.needs_warm(&a.info);
+            (web, needs_warm, a.ready)
+        }) else {
+            return;
+        };
+        let Some(a) = self.apps.get_mut(&app) else {
+            return;
+        };
+        if a.web == web {
+            return;
+        }
+        a.web = web;
+        a.waiting.clear();
+        a.creating.clear();
+        a.suspect.clear();
+        a.no_doc.clear();
+        a.warm = if web && needs_warm {
+            WarmState::NoDocument {
+                retry_at: now,
+                attempt: 0,
+            }
+        } else {
+            WarmState::NotNeeded
+        };
+        if web {
+            self.notify(DocNotice::WebApp { app });
+            if ready && needs_warm {
+                self.start_warm(app, None, now);
+            }
+        } else {
+            self.notify(DocNotice::WebAppOff { app });
+            let dead: Vec<DocId> = self
+                .tokens
+                .iter()
+                .filter(|(_, (a, _))| *a == app)
+                .map(|(d, _)| *d)
+                .collect();
+            for d in dead {
+                if let Some((_, t)) = self.tokens.get(&d) {
+                    t.cancel();
                 }
             }
         }

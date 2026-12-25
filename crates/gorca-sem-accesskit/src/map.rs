@@ -461,6 +461,7 @@ pub fn normalise(view: &NodeView<'_>) -> SrcRecord {
         col_index_text: None,
         row_index_text: None,
         details_target: None,
+        link_destination: None,
         dom_id: None,
     };
     let has_value_text = st.value_text.is_some();
@@ -535,6 +536,7 @@ pub fn normalise(view: &NodeView<'_>) -> SrcRecord {
         dom_id: view.accessible_id.map(Arc::from),
         class: None,
         aria_role: None,
+        link_destination: None,
         notes,
     }
 }

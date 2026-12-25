@@ -68,6 +68,8 @@ pub struct ParsedAttrs<'a> {
     pub default_action: Option<&'a str>,
     /// `true`: an ancestor is an editing host (set by the document source). Synthetic.
     pub editable_inside: Option<&'a str>,
+    /// The destination of a link (`href`, or the toolkit's `url`/`uri`).
+    pub link_destination: Option<&'a str>,
     /// AT-SPI `AccessibleId` / toolkit `accessible-id` attribute (AP-8): the neutral `id`
     /// attribute of application rows.
     pub accessible_id: Option<&'a str>,
@@ -76,7 +78,7 @@ pub struct ParsedAttrs<'a> {
 /// Every attribute name [`ParsedAttrs::parse`] reads. A connector keeps only these from a
 /// `GetAttributes` reply (the app's attribute map is untrusted and can be large); a test checks
 /// that the list and the parser agree.
-pub const WANTED_ATTRS: [&str; 43] = [
+pub const WANTED_ATTRS: [&str; 46] = [
     "xml-roles",
     "tag",
     "toolkit",
@@ -120,6 +122,9 @@ pub const WANTED_ATTRS: [&str; 43] = [
     "default-action",
     "editable-inside",
     "accessible-id",
+    "href",
+    "url",
+    "uri",
 ];
 
 /// True when the normaliser reads the attribute `name` ([`WANTED_ATTRS`]).
@@ -176,6 +181,7 @@ impl<'a> ParsedAttrs<'a> {
                 "default-action" => &mut a.default_action,
                 "editable-inside" => &mut a.editable_inside,
                 "accessible-id" => &mut a.accessible_id,
+                "href" | "url" | "uri" => &mut a.link_destination,
                 _ => continue,
             };
             if slot.is_none() {
@@ -540,6 +546,7 @@ pub fn text_of(description: Option<&str>, a: &ParsedAttrs<'_>) -> (Option<Arc<Se
         col_index_text: arc_capped(a.colindextext, &mut cut),
         row_index_text: arc_capped(a.rowindextext, &mut cut),
         details_target: None,
+        link_destination: arc_capped(a.link_destination, &mut cut),
         dom_id: None,
     };
     if t.is_empty() {

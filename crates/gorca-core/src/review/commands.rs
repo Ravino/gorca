@@ -6352,11 +6352,13 @@ impl Reader {
             crate::doc_actor::DocNotice::FirstUseful { .. }
             | crate::doc_actor::DocNotice::Site { .. }
             | crate::doc_actor::DocNotice::PrivateWindow { .. }
+            | crate::doc_actor::DocNotice::SecretMarked { .. }
             | crate::doc_actor::DocNotice::Changed { .. }
             | crate::doc_actor::DocNotice::Policy { .. }
             | crate::doc_actor::DocNotice::NoDocument { .. }
             | crate::doc_actor::DocNotice::InDocument { .. }
             | crate::doc_actor::DocNotice::WebApp { .. }
+            | crate::doc_actor::DocNotice::WebAppOff { .. }
             | crate::doc_actor::DocNotice::Loaded { .. }
             | crate::doc_actor::DocNotice::ActionNoAction { .. }
             | crate::doc_actor::DocNotice::ActionDisplaced { .. }

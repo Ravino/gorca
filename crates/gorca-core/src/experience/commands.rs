@@ -4,7 +4,7 @@
 //! Collection happens only on explicit navigation commands after the fail-closed privacy gate;
 //! a flag-off runtime returns before allocating an event. `info.suggestions` is the one adaptive
 //! surface (baseline order when off/cold), `experience.reset` asks for scope/all confirmation,
-//! and the reserved map commands fail closed to the elements list with a report-gated notice.
+//! and map commands fail closed to the elements list with a report-gated notice.
 
 use std::sync::Arc;
 use std::time::Instant;

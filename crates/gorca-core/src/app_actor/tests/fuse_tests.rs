@@ -572,6 +572,65 @@ fn x6_modal_dialog_with_a_password_is_secret_across_its_subtree_in_app_fusion() 
         password.is_sensitive(),
         "the non-modal dialog password stays secret"
     );
+    assert!(
+        w.take_x6_marked(),
+        "X-6 marking must be reported for representation invalidation"
+    );
+    assert!(!w.take_x6_marked(), "the marker is taken once");
+}
+
+#[test]
+fn x6_mark_revokes_representation_cache_and_notifies_reader() {
+    use crate::app_actor::{AppActor, ReaderLinks};
+    use crate::reader::{BackgroundMsg, ReaderMsg, reader_channels};
+    use gorca_connector_api::app_channel;
+
+    let rt = crate::representation::RepresentationRuntime::cache_only(false, false);
+    let epoch_before = rt.epoch();
+    let ch = app_channel(key(1).app, IngressConfig::default());
+    let (writer, _read) = gorca_mirror::mirror();
+    let (tx, mut inbox) = reader_channels();
+    let links = ReaderLinks {
+        focus: tx.focus,
+        background: tx.background,
+    };
+    let mut actor = AppActor::new(key(1).app, writer, ch.ingress, ch.control, links)
+        .with_representation(rt.clone());
+    let snaps = vec![
+        snap_custom(1, None, SemRole::Dialog, SemFlags::MODAL, "Unlock"),
+        snap_custom(
+            2,
+            Some(1),
+            SemRole::PasswordBox,
+            SemFlags::empty(),
+            "Password",
+        ),
+        snap_custom(3, Some(1), SemRole::StaticText, SemFlags::empty(), "canary"),
+    ];
+    ch.port
+        .push_snapshot(SnapshotBatch {
+            nodes: snaps,
+            ..Default::default()
+        })
+        .unwrap();
+    for _ in 0..10_000 {
+        actor.pump(Instant::now());
+        if actor.fuse_work_left() == 0 {
+            break;
+        }
+    }
+    let mut revoked = false;
+    while let Some(msg) = inbox.poll() {
+        if matches!(msg, ReaderMsg::Background(BackgroundMsg::PrivacyRevoked)) {
+            revoked = true;
+        }
+    }
+    assert!(revoked, "the X-6 mark must notify the Reader");
+    assert_eq!(
+        rt.epoch().0,
+        epoch_before.0 + 1,
+        "the X-6 mark bumps the privacy epoch"
+    );
 }
 
 #[test]
@@ -769,6 +828,10 @@ fn x6_shell_flag_arriving_after_the_tree_rechecks_existing_nodes() {
     assert!(
         !read.get(key(1)).hit().expect("outer window").is_sensitive(),
         "the outer Shell window remains visible"
+    );
+    assert!(
+        w.take_x6_marked(),
+        "the shell-prompt recheck reports its X-6 mark"
     );
 }
 

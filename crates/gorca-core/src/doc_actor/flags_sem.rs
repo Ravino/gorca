@@ -11,7 +11,7 @@
 
 use gorca_doc::web::NodeFlags;
 use gorca_model::SrcNode;
-use gorca_model::sem::{Invalid, SemFlags, SemRole, Semantics};
+use gorca_model::sem::{Invalid, Press, SemFlags, SemRole, Semantics};
 
 /// Roles whose source node is a table cell: one line, cells separated by a space.
 const fn is_cell(r: SemRole) -> bool {
@@ -96,6 +96,23 @@ pub fn basis_of(n: &SrcNode) -> gorca_doc::web::SrcBasis {
         focusable: n.is_focusable(),
         invalid: source_invalid(n),
         native: n.model_role(None),
+        link_destination: n.rec.as_ref().and_then(|r| r.link_destination.clone()),
+        reference: n.rec.as_ref().is_some_and(|r| {
+            matches!(r.tag.as_str(), "cite" | "dfn")
+                || r.aria_role.as_deref().is_some_and(|tokens| {
+                    tokens.split_ascii_whitespace().any(|t| {
+                        matches!(
+                            t,
+                            "doc-backlink"
+                                | "doc-biblioref"
+                                | "doc-noteref"
+                                | "doc-glossref"
+                                | "doc-footnote"
+                                | "doc-endnote"
+                        )
+                    })
+                })
+        }),
     }
 }
 
@@ -124,6 +141,12 @@ pub fn flags_from_parts(
     // owner (`clickAncestor`) is not marked: the owner is the one to announce and to activate.
     if sem.flags.contains(SemFlags::CLICKABLE) {
         f = f | NodeFlags::CLICKABLE;
+    }
+    if sem.press != Press::NotToggle || sem.role == SemRole::Switch {
+        f = f | NodeFlags::TOGGLE;
+    }
+    if basis.reference {
+        f = f | NodeFlags::REFERENCE;
     }
     if sem.flags.contains(SemFlags::ACTION_UNKNOWN) {
         f = f | NodeFlags::ACTION_UNKNOWN;
@@ -201,7 +224,7 @@ pub fn flags_from_parts(
     if block {
         f = f | NodeFlags::BLOCK;
     }
-    let level = if role == SemRole::Heading && (1..=6).contains(&sem.level) {
+    let level = if role == SemRole::Heading && (1..=9).contains(&sem.level) {
         sem.level
     } else {
         0
@@ -434,6 +457,8 @@ mod tests {
         s.level = 3;
         assert_eq!(flags_from_sem(&h, &s, "h3", false).1, 3);
         s.level = 9;
+        assert_eq!(flags_from_sem(&h, &s, "h3", false).1, 9);
+        s.level = 10;
         assert_eq!(flags_from_sem(&h, &s, "h3", false).1, 0);
     }
 

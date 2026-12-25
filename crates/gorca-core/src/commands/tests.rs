@@ -20,6 +20,7 @@ mod clipboard;
 mod cues;
 mod experience;
 mod input_profile;
+mod m7_info;
 mod map;
 mod mouse;
 mod onboarding;
@@ -1118,35 +1119,38 @@ fn the_synthetic_structure_toggle_reaches_the_plugin_service_live() {
         "",
         LoadCause::Startup,
     ))));
-    assert!(!f.reader.settings().report.synthetic_structure);
-    // On: the setting changes and the live service is told at once (SF-8).
+    assert!(
+        f.reader.settings().report.synthetic_structure,
+        "synthetic structure is on by default"
+    );
+    // Off: the setting changes and the live service is told at once (SF-8).
     let fx = f.run(CoreCmd::ReportSyntheticStructureToggle, 1);
-    assert!(f.reader.settings().report.synthetic_structure);
-    assert!(plugins.structure_enabled());
-    assert_eq!(plugins.calls(), [true]);
+    assert!(!f.reader.settings().report.synthetic_structure);
+    assert!(!plugins.structure_enabled());
+    assert_eq!(plugins.calls(), [false]);
     assert!(
         !spoken(&fx).is_empty(),
         "the toggle announces the new state"
     );
-    // Off: same live path.
+    // On: same live path.
     let _ = f.run(CoreCmd::ReportSyntheticStructureToggle, 1);
-    assert!(!f.reader.settings().report.synthetic_structure);
-    assert!(!plugins.structure_enabled());
-    assert_eq!(plugins.calls(), [true, false]);
-    // A settings reload that changes the stored value also follows the live switch.
-    let _ = f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
-        "[report]\nsynthetic_structure = true\n",
-        LoadCause::FileChanged,
-    ))));
     assert!(f.reader.settings().report.synthetic_structure);
     assert!(plugins.structure_enabled());
-    assert_eq!(plugins.calls(), [true, false, true]);
-    // A reload with the same value does not re-apply.
+    assert_eq!(plugins.calls(), [false, true]);
+    // A settings reload that changes the stored value also follows the live switch.
     let _ = f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
-        "[report]\nsynthetic_structure = true\n",
+        "[report]\nsynthetic_structure = false\n",
         LoadCause::FileChanged,
     ))));
-    assert_eq!(plugins.calls(), [true, false, true]);
+    assert!(!f.reader.settings().report.synthetic_structure);
+    assert!(!plugins.structure_enabled());
+    assert_eq!(plugins.calls(), [false, true, false]);
+    // A reload with the same value does not re-apply.
+    let _ = f.control(ControlMsg::Settings(SettingsMsg::Loaded(loaded(
+        "[report]\nsynthetic_structure = false\n",
+        LoadCause::FileChanged,
+    ))));
+    assert_eq!(plugins.calls(), [false, true, false]);
 }
 
 #[test]

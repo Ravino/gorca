@@ -1125,7 +1125,7 @@ impl Reader {
             return;
         }
         let expired = self.representation.expire_deadlines(now);
-        if expired > 0 {
+        if expired.fatal > 0 {
             if self.related_chooser == Some(id) {
                 self.say_preview_boundary(M::RelatedUnavailable, fx);
                 self.close_related_chooser(fx);
@@ -1135,8 +1135,13 @@ impl Reader {
             }
             return;
         }
-        self.retry_chooser_page(id, fx);
-        self.arm_preview_deadline(fx);
+        // A pending stale-while-rebuild refresh that merely expired (`expired.pending > 0`)
+        // leaves the Ready field served: do not retry the page or re-arm for it. Only a real
+        // Building/query deadline still pending justifies another page retry and timer.
+        if self.representation.next_deadline().is_some() {
+            self.retry_chooser_page(id, fx);
+            self.arm_preview_deadline(fx);
+        }
     }
 
     /// Privacy revocation (X-5 latch/X-10 window): drop every derived field/index and close an

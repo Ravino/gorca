@@ -721,6 +721,21 @@ async fn serve_daemon_requests(
                     send_control(&control, ControlMsg::Onboarding(notice)).await;
                 }
             }
+            DaemonRequest::Quit => {
+                tracing::info!("gorca.quit requested: stopping cleanly");
+                if let Some(cell) = &session {
+                    let mut s = cell.lock().unwrap_or_else(PoisonError::into_inner);
+                    s.set_phase(state::Phase::Stopping);
+                }
+                notifier.stopping();
+                // Let the "quitting" announcement reach the speech server before exit.
+                tokio::select! {
+                    () = shutdown.cancelled() => {}
+                    () = tokio::time::sleep(Duration::from_millis(500)) => {}
+                }
+                shutdown.cancel();
+                return;
+            }
             DaemonRequest::LeaveSafeMode => {
                 if !safe_mode {
                     tracing::info!("session.safe_mode_off ignored: not running in safe mode");
@@ -881,8 +896,8 @@ async fn wire_plugins(core: Core, opts: &Options, prewake: Arc<plugins::Prewake>
         Ok(rt) => {
             tracing::info!(plugins = ?rt.ids(), "plugin runtime ready");
             // ADR-0029 section 2.7: containers need both `[plugins] synthetic` (the build
-            // opt-in) and `report.synthetic_structure` (the user's view, QS-2 default off).
-            // The report switch is live (`report.synthetic_structure_toggle`, SF-8).
+            // opt-in) and `report.synthetic_structure` (the user's view). Both default on;
+            // the report switch is live (`report.synthetic_structure_toggle`, SF-8).
             rt.set_structure_optin(settings.synthetic);
             rt.set_synthetic(synthetic_structure);
             rt.start_watch();
@@ -1733,6 +1748,46 @@ mod tests {
             let r = tokio::time::timeout(Duration::from_secs(5), h).await;
             assert!(matches!(r, Ok(Ok(Ok(())))), "{r:?}");
         });
+    }
+
+    /// `gorca.quit` writes `stopping`, asks systemd to stop the unit and cancels shutdown without
+    /// asking for a restart (unlike `LeaveSafeMode`).
+    #[tokio::test]
+    async fn quit_request_stops_cleanly_without_restart() {
+        let (tx, rx) = mpsc::channel(1);
+        let (control, _control_rx) = mpsc::channel(1);
+        let snapshot: counters::SnapshotFn = Arc::new(String::new);
+        let session: SessionCell = Arc::new(Mutex::new(state::Session {
+            path: None,
+            record: state::SessionRecord::default(),
+        }));
+        let shutdown = CancellationToken::new();
+        let restart = Arc::new(AtomicBool::new(false));
+        let serve = tokio::spawn(serve_daemon_requests(
+            rx,
+            control,
+            snapshot,
+            None,
+            Some(Arc::clone(&session)),
+            None,
+            None,
+            false,
+            None,
+            shutdown.clone(),
+            Arc::clone(&restart),
+            notify::Notifier::noop(),
+        ));
+        tx.send(DaemonRequest::Quit).await.unwrap();
+        let done = tokio::time::timeout(Duration::from_secs(2), serve).await;
+        assert!(matches!(done, Ok(Ok(()))), "{done:?}");
+        assert!(shutdown.is_cancelled());
+        assert!(!restart.load(Ordering::Acquire), "quit must not restart");
+        let phase = session
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .record
+            .phase;
+        assert_eq!(phase, state::Phase::Stopping);
     }
 }
 

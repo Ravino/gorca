@@ -39,7 +39,7 @@ use gorca_model::fact::{
     Basis, Confidence, Fact, FactValue as ModelFactValue, SourceId, SrcSeq, Subject,
 };
 use gorca_model::sem::{
-    Group, GroupClass, GroupCode, Select, SemFlags, SemRole, SourceClass, TrustTier,
+    Check, Group, GroupClass, GroupCode, Select, SemFlags, SemRole, SourceClass, TrustTier,
 };
 
 use crate::hints::{HintEntry, HintGroup, HintValue, parse_nav_hint};
@@ -1365,10 +1365,10 @@ impl PluginBridge {
             action.show = gorca_model::ShowAs::Attached;
         }
         // Pointer clicks are first-party only; keys need the key injector (checked at run).
-        // Non-click `invoke` classes are unsupported: fail closed (SF-8). Aims (`centre`, `at`,
-        // `outside`) are carried to the connector resolver (ADR-0028 G-2/G-3). Third-party
-        // await-node only follows invoke, focus or hover (ADR-0032 §4.5). Selectors are
-        // owner-scoped (SF-4).
+        // `invoke` classes are carried to the source by `Action.GetName(i)` (G-4); an unknown
+        // class fails closed here (SF-8). Aims (`centre`, `at`, `outside`) are carried to the
+        // connector resolver (ADR-0028 G-2/G-3). Third-party await-node only follows invoke,
+        // focus or hover (ADR-0032 §4.5). Selectors are owner-scoped (SF-4).
         let mut after_action = false;
         for step in &action.steps {
             if let gorca_model::VActStep::Pointer(_) = step
@@ -1378,9 +1378,7 @@ impl PluginBridge {
                 return None;
             }
             match step {
-                gorca_model::VActStep::Invoke(_, class)
-                    if *class != gorca_model::ActionClass::Click =>
-                {
+                gorca_model::VActStep::Invoke(_, gorca_model::ActionClass::Unknown) => {
                     self.stats.vact_refused += 1;
                     return None;
                 }
@@ -3878,6 +3876,9 @@ pub fn to_write(group: Group, v: &FactValue) -> Option<Write> {
         (Group::Role, FactValue::Code(c)) => Write::Val(Val::Role(SemRole::from_code(*c)?)),
         (Group::Select, FactValue::Code(c)) => {
             Write::Val(Val::Select(Select::from_code(u8::try_from(*c).ok()?)?))
+        }
+        (Group::Check, FactValue::Code(c)) => {
+            Write::Val(Val::Check(Check::from_code(u8::try_from(*c).ok()?)?))
         }
         (Group::Level, FactValue::Number(n)) => Write::Val(Val::Level(u8::try_from(*n).ok()?)),
         _ => return None,

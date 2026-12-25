@@ -613,11 +613,11 @@ pub struct Reader {
     pub(crate) clipboard: crate::clipboard::ClipboardState,
     /// Reader-side braille state and presentations (ADR-0009 §6.1).
     pub(crate) braille: crate::present::BrailleState,
-    /// Experimental presentation-field runtime and immutable cache (ADR-0036, off by default).
+    /// Experimental presentation-field runtime and immutable cache (ADR-0036; on by default).
     pub(crate) representation: crate::representation::RepresentationRuntime,
-    /// Local experience runtime (ADR-0039, off by default): no ring/worker/file when off.
+    /// Local experience runtime (ADR-0039; on by default): no ring/worker/file when off.
     pub(crate) experience: crate::experience::ExperienceRuntime,
-    /// Content map runtime (ADR-0039 §5.3, off by default): RAM-only SOM snapshot cache.
+    /// Content map runtime (ADR-0039 §5.3; on by default): RAM-only SOM snapshot cache.
     pub(crate) map: crate::map::MapRuntime,
     /// Last eligible navigation event's command id and receipt time (coarse dwell only).
     pub(crate) experience_last: Option<(u16, Instant)>,
@@ -1096,6 +1096,7 @@ impl Reader {
                 self.preview_timer(now, &mut fx);
                 self.apply_focus(FocusMsg::TimerElapsed { now }, &mut fx);
                 self.pass_timer(now, &mut fx);
+                self.quit_timer(now, &mut fx);
                 self.pointer_timer(now, &mut fx);
                 self.review_timer(now, &mut fx);
                 self.web_timer(now, &mut fx);

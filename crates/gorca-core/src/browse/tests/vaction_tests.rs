@@ -10,8 +10,8 @@ use gorca_config::{ActionsHint, DestructiveWarning};
 use gorca_doc::web::{DocOp, NodeData, NodeFlags, NodeSpec, PropsPatch, SubtreeSpec};
 use gorca_model::sem::{SemEntry, SemFlags, SemRole};
 use gorca_model::{
-    DocAction, ShowAs, SynthInfo, SynthKey, SynthKind, VActAim, VActButton, VActHover, VActKind,
-    VActOwner, VActPointer, VActStep, VActTarget, VAction, VActs, VSelector,
+    ActionClass, DocAction, ShowAs, SynthInfo, SynthKey, SynthKind, VActAim, VActButton, VActHover,
+    VActKind, VActOwner, VActPointer, VActStep, VActTarget, VAction, VActs, VSelector,
 };
 use gorca_output_api::{CueId, PointerAvail};
 use smallvec::SmallVec;
@@ -1050,7 +1050,8 @@ fn virtual_button_enter_confirms_a_destructive_action_once() {
 #[test]
 fn feature_gate_off_hides_virtual_buttons_from_browse_stops() {
     let mut r = rig();
-    // `[vactions] enabled` stays at its default false.
+    // The feature gate is off (the default is on, so turn it off explicitly).
+    Arc::make_mut(&mut r.reader.cmd.effective).vactions.enabled = false;
     let mut act = action(
         1,
         "Reply",
@@ -1693,6 +1694,79 @@ fn pointer_step_on_a_telegram_message_targets_the_joined_wrapper() {
         "no error spoken: {:?}",
         spoken(&fx)
     );
+}
+
+/// E2's Telegram menu action targets the message row host itself (`div.Message` owns the
+/// contextmenu handler), never a wrapper that can be pruned or have no geometry.
+#[test]
+fn menu_pointer_step_on_the_message_host_targets_the_joined_row() {
+    let mut r = rig_with(telegram_message_page());
+    enable(&mut r);
+    pointer_at_custom_target(&mut r, VActTarget::Host, VActButton::Right);
+    let fx = r.key(CoreCmd::BrowseActivate);
+    let reqs = pointer_effects(&fx);
+    assert_eq!(reqs.len(), 1, "{fx:?}");
+    assert_eq!(reqs[0].node, nk(1002));
+    assert_eq!(
+        reqs[0].act,
+        crate::commands::AtAct::Click(gorca_output_api::Button::Right)
+    );
+    assert_eq!(reqs[0].aim, crate::commands::PointerAim::Centre);
+    assert!(
+        all_said(&fx).is_empty(),
+        "no error spoken: {:?}",
+        spoken(&fx)
+    );
+}
+
+/// G-4 / ADR-0040 W-1: an `invoke` step carries its `ActionClass` to the source instead of
+/// being refused or flattened to a click.
+#[test]
+fn an_invoke_step_carries_its_action_class_to_the_source() {
+    use gorca_model::ShowAs;
+    for class in [
+        ActionClass::Click,
+        ActionClass::Press,
+        ActionClass::Activate,
+        ActionClass::Toggle,
+        ActionClass::Select,
+    ] {
+        let mut r = rig_with(telegram_message_page());
+        enable(&mut r);
+        let host = doc_node_of_src(&r, 4);
+        let mut act = action(
+            1,
+            "Press",
+            VActKind::OpenMenu,
+            vec![VActStep::Invoke(VActTarget::Host, class)],
+        );
+        act.show = ShowAs::Button;
+        let _ = set_vacts(&mut r, 1002, vacts(vec![act], Vec::new()), 2);
+        let (btn, _) = add_virtual_button(&mut r, 1002, 1, "Press", 3);
+        if let Some(b) = r.reader.web.as_mut() {
+            b.mode = WebMode::Browse {
+                doc: DocId(1),
+                cur: WebCursor {
+                    node: btn,
+                    local: 0,
+                },
+                scope: Scope::Document,
+                sticky: false,
+            };
+        }
+        let fx = r.key(CoreCmd::BrowseActivate);
+        assert_eq!(
+            web_acts(&fx),
+            vec![(host, DocAction::Invoke(class))],
+            "{fx:?}"
+        );
+        // Only the action's own label confirmation is spoken, never an error.
+        assert!(
+            all_said(&fx).is_empty() || all_said(&fx) == "press",
+            "unexpected speech: {:?}",
+            spoken(&fx)
+        );
+    }
 }
 
 #[test]

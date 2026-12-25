@@ -137,6 +137,19 @@ fn rig_with_all(
     }
 }
 
+fn snapshot_with_firefox_browse_off() -> ProfileSnapshot {
+    let l = gorca_config::load(None, &gorca_config::Presets::builtin());
+    let files = vec![(
+        "nobrowse".to_owned(),
+        "schema = 1\n[profile]\nname = \"NoBrowse\"\ntrigger = [{ app = { name = [\"Firefox\"] } }]\n[browse]\nenabled = false\n"
+            .to_owned(),
+    )];
+    let mut loader = ProfileLoader::new();
+    let b = build_layers(&l.patch, l.hash, &files, &ExtSchema::new(), &mut loader);
+    assert!(b.diags.is_empty(), "{:?}", b.diags);
+    ProfileSnapshot::new(b.set, b.base)
+}
+
 fn snapshot_with_site_profile() -> ProfileSnapshot {
     let l = gorca_config::load(None, &gorca_config::Presets::builtin());
     let files = vec![(
@@ -589,6 +602,69 @@ async fn a_later_sensitive_appeared_notifies_an_open_document() {
             })
     })
     .await;
+    r.shutdown.cancel();
+    let _ = r.task.await;
+}
+
+#[tokio::test]
+async fn refresh_relatches_browse_enabled_per_app() {
+    let off = snapshot_with_firefox_browse_off();
+    let app_facts = gorca_config::profiles::AppFacts {
+        name: "Firefox",
+        exe: None,
+        desktop_id: None,
+    };
+    assert!(!off.resolve_app(&app_facts).browse_enabled());
+    assert!(
+        gorca_config::profiles::initial_snapshot()
+            .resolve_app(&app_facts)
+            .browse_enabled()
+    );
+    let f = FakeDocFactory::new(true, false);
+    f.map_document(nk(100), nk(11));
+    let mut r = rig(f.clone());
+    start_app(&mut r).await;
+    assert_eq!(notice(&mut r).await, DocNotice::WebApp { app: app() });
+
+    // A refresh after the profile turned browse off stops mirroring the app.
+    r.profiles.store(off);
+    r.tx.send(HubMsg::Relatch { app: app() }).await.unwrap();
+    assert_eq!(notice(&mut r).await, DocNotice::WebAppOff { app: app() });
+    r.tx.send(HubMsg::Ensure { focus: nk(100) }).await.unwrap();
+    assert_eq!(
+        notice(&mut r).await,
+        DocNotice::NoDocument { focus: nk(100) }
+    );
+    assert!(
+        f.take_created().is_none(),
+        "no document was created while off"
+    );
+
+    // Turning it back on re-announces the app and lets documents be mirrored again.
+    r.profiles.store(gorca_config::profiles::initial_snapshot());
+    r.tx.send(HubMsg::Relatch { app: app() }).await.unwrap();
+    assert_eq!(notice(&mut r).await, DocNotice::WebApp { app: app() });
+    r.tx.send(HubMsg::Ensure { focus: nk(100) }).await.unwrap();
+    let _ = created(&r).await;
+    r.shutdown.cancel();
+    let _ = r.task.await;
+}
+
+#[tokio::test]
+async fn refresh_browse_enabled_off_cancels_open_documents() {
+    let f = FakeDocFactory::new(true, false);
+    f.map_document(nk(100), nk(11));
+    let mut r = rig(f.clone());
+    start_app(&mut r).await;
+    assert_eq!(notice(&mut r).await, DocNotice::WebApp { app: app() });
+    r.tx.send(HubMsg::Ensure { focus: nk(100) }).await.unwrap();
+    let _ = created(&r).await;
+    until("one document", || r.docs.len() == 1).await;
+
+    r.profiles.store(snapshot_with_firefox_browse_off());
+    r.tx.send(HubMsg::Relatch { app: app() }).await.unwrap();
+    assert_eq!(notice(&mut r).await, DocNotice::WebAppOff { app: app() });
+    until("the document left the directory", || r.docs.is_empty()).await;
     r.shutdown.cancel();
     let _ = r.task.await;
 }

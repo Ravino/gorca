@@ -153,6 +153,9 @@ pub struct SrcRecord {
     /// plugin `attr("class")` read (ADR-0026 section 2.3.1). Not a group, never presented. Set
     /// by the document source only; the app connector does not read it.
     pub class: Option<Arc<str>>,
+    /// The destination of a link (`href`/`url`/`uri`), capped. Kept apart from the semantic
+    /// groups because it is reported only on demand (`info.link_destination`).
+    pub link_destination: Option<Arc<str>>,
     /// The authored ARIA role tokens (`xml-roles`), capped: the neutral `aria-role` attribute of
     /// the same readers.
     pub aria_role: Option<Arc<str>>,

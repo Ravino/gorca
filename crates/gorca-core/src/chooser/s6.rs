@@ -2228,15 +2228,25 @@ fn command_list_context_availability_and_actions_en_ru() {
     assert!(focus.contains("speech.history_list"));
     assert!(focus.contains("notifications.list"));
     assert!(focus.contains("find.history_list"));
+    for active in [
+        "gorca.quit",
+        "info.details",
+        "info.link_destination",
+        "info.focus_shortcut",
+        "browse.refresh",
+        "browse.live_regions_toggle",
+    ] {
+        assert!(
+            focus.contains(active),
+            "{active} is in the focus command list"
+        );
+    }
     assert!(!focus.contains("browse.activate"));
     assert!(!focus.contains("chooser.next"));
     assert!(!focus.contains("prompt.backspace"));
-    for unbound in [
-        "input.command_list",
-        "speech.history_list",
-        "notifications.list",
-        "find.history_list",
-    ] {
+    assert_eq!(focus.chord_of("input.command_list"), Some("gorca alt H"));
+    assert_eq!(focus.chord_of("notifications.list"), Some("gorca alt N"));
+    for unbound in ["speech.history_list", "find.history_list"] {
         assert_eq!(
             focus.chord_of(unbound),
             None,
@@ -2262,6 +2272,8 @@ fn command_list_context_availability_and_actions_en_ru() {
     );
     assert!(browse.contains("browse.activate"));
     assert!(browse.contains("speech.rate_up"));
+    assert!(browse.contains("quicknav.next.slider"));
+    assert!(browse.contains("quicknav.next.last_live_region"));
     assert!(!browse.contains("chooser.next"));
 
     let node = gorca_model::NodeKey {

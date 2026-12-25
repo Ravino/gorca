@@ -55,6 +55,14 @@ pub(crate) struct Words {
     /// The node's position among the items of its list, by the ADR-0030 resolver. Where-am-I says
     /// it whatever `report.position` is (LP-6).
     pub pos: Option<gorca_present::PosAnswer>,
+    /// The destination of a link, when the source reported one (`info.link_destination`).
+    pub link_destination: Option<String>,
+    /// The keyboard shortcut attached to the object (`info.focus_shortcut`).
+    pub focus_shortcut: Option<String>,
+    /// The first `aria-details` target (`info.details`).
+    pub details_target: Option<gorca_model::NodeKey>,
+    /// Whether the node says it has details (`aria-details` or a details target).
+    pub has_details: bool,
 }
 
 /// Give every item of `chain` whose parent is the next element of the chain the position its

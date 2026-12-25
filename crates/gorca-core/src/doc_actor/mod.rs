@@ -211,6 +211,10 @@ pub enum DocNotice {
     /// top-level window frame is `window`. Sent once when the source identifies it; the
     /// document's nodes have already been marked secret by this actor.
     PrivateWindow { doc: DocId, window: NodeKey },
+    /// ADR-0002 X-6: the document's fusion marked nodes SECRET (a modal or verified-Shell
+    /// prompt subtree containing a password). Sent after the marked entries are published, so
+    /// the Reader can invalidate every representation field built before the mark.
+    SecretMarked { doc: DocId },
     /// A later batch was published.
     Changed { doc: DocId, rev: u64 },
     /// The document ended (tab closed, navigation, source gone).
@@ -226,6 +230,9 @@ pub enum DocNotice {
     InDocument { focus: NodeKey, doc: DocId },
     /// The application can host web documents (told once at announce).
     WebApp { app: AppId },
+    /// `browse.refresh` re-latched App-level `browse.enabled` to false: no web documents are
+    /// mirrored for the application until it is enabled again.
+    WebAppOff { app: AppId },
     /// The browser reported `load-complete` (or a reload) for the document rooted at `node`.
     Loaded { node: NodeKey },
     /// A focus request on a node of this document failed (refused, timed out, gone): the key
@@ -683,6 +690,7 @@ impl Actor {
 
     fn flush(&mut self) -> bool {
         self.check_sensitive();
+        let mut x6_marked = self.fuse.as_mut().is_some_and(FuseStage::take_x6_marked);
         let batch = std::mem::take(&mut self.batch);
         let structure_changed = std::mem::replace(&mut self.structure_pass, StructurePass::Idle)
             == StructurePass::Requested;
@@ -690,6 +698,7 @@ impl Actor {
             && self.pending_changed.is_empty()
             && !structure_changed
             && self.sensitivity != Sensitivity::MarkedDirty
+            && !x6_marked
         {
             return true;
         }
@@ -715,6 +724,7 @@ impl Actor {
             if !batch.is_empty() {
                 let t_fuse = Instant::now();
                 changed.extend(f.apply(&batch));
+                x6_marked |= f.take_x6_marked();
                 let took = t_fuse.elapsed();
                 if took >= Duration::from_millis(1) {
                     tracing::info!(
@@ -755,6 +765,11 @@ impl Actor {
         {
             Ok(out) => {
                 let published = self.writer.publish();
+                // X-6 marks are in the published mirror now: derived previews built before the
+                // mark must be revoked (a stale Ready field would keep serving pre-secret data).
+                if x6_marked {
+                    self.notify(DocNotice::SecretMarked { doc: self.spec_doc });
+                }
                 if let Some(window) = self.private_notice.take() {
                     self.notify(DocNotice::PrivateWindow {
                         doc: self.spec_doc,
@@ -837,6 +852,9 @@ impl Actor {
                 // Whatever was applied before the rejection is consistent (ops are atomic);
                 // publish it so the Reader never sees a mirror that disagrees with the join.
                 self.writer.publish();
+                if x6_marked {
+                    self.notify(DocNotice::SecretMarked { doc: self.spec_doc });
+                }
                 false
             }
         }
@@ -848,7 +866,8 @@ impl Actor {
         let Some(f) = self.fuse.as_mut() else { return };
         let changed = f.step();
         self.pending_changed.extend(changed);
-        if !self.pending_changed.is_empty() {
+        let marked = self.fuse.as_ref().is_some_and(FuseStage::x6_marked);
+        if marked || !self.pending_changed.is_empty() {
             self.flush();
         }
     }
@@ -883,9 +902,10 @@ impl Actor {
         let fused = self.fuse.as_mut().and_then(|f| f.fact(src, rec, issued_at));
         if let Some(changed) = fused {
             self.pending_changed.extend(changed);
-            if !self.pending_changed.is_empty() {
-                self.flush();
-            }
+        }
+        let marked = self.fuse.as_ref().is_some_and(FuseStage::x6_marked);
+        if marked || !self.pending_changed.is_empty() {
+            self.flush();
         }
     }
 
@@ -1396,6 +1416,7 @@ async fn run(
                             }
                             DocAction::Click
                             | DocAction::ClickAnnounced { .. }
+                            | DocAction::Invoke(_)
                             | DocAction::ReleaseField
                             | DocAction::SetCaret(_)
                             | DocAction::SetSelection(_)
@@ -1756,7 +1777,10 @@ fn spawn_action(
             tracing::debug!(target: "gorca_phase", phase = "web_scroll", ok = false, why = "no_src");
         }
         fail(a);
-        if matches!(act, DocAction::Click | DocAction::ClickAnnounced { .. }) {
+        if matches!(
+            act,
+            DocAction::Click | DocAction::ClickAnnounced { .. } | DocAction::Invoke(_)
+        ) {
             // A node the source never issued an id for (a synthetic container) cannot be
             // clicked; it never existed, so it is not "gone".
             let _ = a.notices.try_send(DocNotice::ActionFailed {
@@ -1806,6 +1830,7 @@ fn spawn_action(
         other @ (DocAction::Focus
         | DocAction::Click
         | DocAction::ClickAnnounced { .. }
+        | DocAction::Invoke(_)
         | DocAction::ReleaseField
         | DocAction::ScrollIntoView
         | DocAction::ScrollToOffset(_)
@@ -1821,7 +1846,10 @@ fn spawn_action(
         act,
         DocAction::ScrollIntoView | DocAction::ScrollToOffset(_)
     );
-    let is_click = matches!(act, DocAction::Click | DocAction::ClickAnnounced { .. });
+    let is_click = matches!(
+        act,
+        DocAction::Click | DocAction::ClickAnnounced { .. } | DocAction::Invoke(_)
+    );
     set.spawn(async move {
         // Wait for the selection request before this one; `done` is dropped at the end, which
         // releases the next one in line (also when this task is aborted).

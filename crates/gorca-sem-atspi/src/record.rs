@@ -275,6 +275,7 @@ pub fn normalise(raw: &RawNode<'_>) -> SrcRecord {
         let mut cut = false;
         rec.class = arc_capped(class, &mut cut);
         rec.aria_role = arc_capped(a.xml_roles, &mut cut);
+        rec.link_destination = arc_capped(a.link_destination, &mut cut);
         if cut {
             notes.add(Notes::TRUNCATED);
         }

@@ -305,7 +305,9 @@ mod tests {
     #[test]
     fn unbound_commands_have_no_chord_detail() {
         let src = source(BaseMode::Focus);
-        assert_eq!(src.chord_of("input.command_list"), None);
+        assert!(src.contains("speech.history_list"));
+        assert_eq!(src.chord_of("speech.history_list"), None);
+        assert!(src.chord_of("input.command_list").is_some());
         assert!(src.chord_of("info.where_am_i").is_some());
     }
 

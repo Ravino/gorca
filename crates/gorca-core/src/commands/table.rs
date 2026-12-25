@@ -2,8 +2,7 @@
 //! The closed command set (ADR-0005 3.2): one enum variant and one static spec per command.
 //!
 //! Generated once from the ADR table and maintained by hand afterwards: implementing a command
-//! means flipping its `available` here, moving its variant out of `planned_cmds!`, and adding
-//! its handler arm in `handlers.rs`.
+//! means flipping its `available` here and adding its handler arm in `handlers.rs`.
 
 use gorca_i18n::MsgId as M;
 use gorca_input_api::Bypass;
@@ -371,51 +370,6 @@ pub enum CoreCmd {
     OnboardingReset,
     OnboardingStatus,
 }
-
-/// Pattern matching every command that is declared but not implemented yet.
-macro_rules! planned_cmds {
-    () => {
-        CoreCmd::InfoFocusShortcut
-            | CoreCmd::InfoLinkDestination
-            | CoreCmd::InfoDetails
-            | CoreCmd::GorcaQuit
-            | CoreCmd::BrowseRefresh
-            | CoreCmd::BrowseLiveRegionsToggle
-            | CoreCmd::QuicknavNextHeading7
-            | CoreCmd::QuicknavPrevHeading7
-            | CoreCmd::QuicknavNextHeading8
-            | CoreCmd::QuicknavPrevHeading8
-            | CoreCmd::QuicknavNextHeading9
-            | CoreCmd::QuicknavPrevHeading9
-            | CoreCmd::QuicknavNextSlider
-            | CoreCmd::QuicknavPrevSlider
-            | CoreCmd::QuicknavNextGrouping
-            | CoreCmd::QuicknavPrevGrouping
-            | CoreCmd::QuicknavNextTab
-            | CoreCmd::QuicknavPrevTab
-            | CoreCmd::QuicknavNextFigure
-            | CoreCmd::QuicknavPrevFigure
-            | CoreCmd::QuicknavNextMenuItem
-            | CoreCmd::QuicknavPrevMenuItem
-            | CoreCmd::QuicknavNextToggleButton
-            | CoreCmd::QuicknavPrevToggleButton
-            | CoreCmd::QuicknavNextProgressBar
-            | CoreCmd::QuicknavPrevProgressBar
-            | CoreCmd::QuicknavNextMath
-            | CoreCmd::QuicknavPrevMath
-            | CoreCmd::QuicknavNextLiveRegion
-            | CoreCmd::QuicknavPrevLiveRegion
-            | CoreCmd::QuicknavNextLastLiveRegion
-            | CoreCmd::QuicknavPrevLastLiveRegion
-            | CoreCmd::QuicknavNextSameStyle
-            | CoreCmd::QuicknavPrevSameStyle
-            | CoreCmd::QuicknavNextDifferentStyle
-            | CoreCmd::QuicknavPrevDifferentStyle
-            | CoreCmd::QuicknavNextReference
-            | CoreCmd::QuicknavPrevReference
-    };
-}
-pub(crate) use planned_cmds;
 
 /// Number of commands.
 pub const COUNT: usize = 356;
@@ -1110,7 +1064,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::InfoFocusShortcut,
         name: "info.focus_shortcut",
-        available: Availability::Planned(Milestone::M4),
+        available: Availability::Implemented,
         contexts: ContextMask::ANY,
         max_press: 1,
         interrupts: true,
@@ -1134,7 +1088,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::InfoLinkDestination,
         name: "info.link_destination",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::ANY,
         max_press: 1,
         interrupts: true,
@@ -1146,7 +1100,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::InfoDetails,
         name: "info.details",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::ANY,
         max_press: 1,
         interrupts: true,
@@ -1356,7 +1310,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::GorcaQuit,
         name: "gorca.quit",
-        available: Availability::Planned(Milestone::Later),
+        available: Availability::Implemented,
         contexts: ContextMask::ANY,
         max_press: 2,
         interrupts: true,
@@ -1980,7 +1934,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::BrowseRefresh,
         name: "browse.refresh",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::ANY,
         max_press: 1,
         interrupts: true,
@@ -1992,7 +1946,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::BrowseLiveRegionsToggle,
         name: "browse.live_regions_toggle",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::ANY,
         max_press: 1,
         interrupts: true,
@@ -2364,7 +2318,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavNextHeading7,
         name: "quicknav.next.heading7",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -2376,7 +2330,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavPrevHeading7,
         name: "quicknav.prev.heading7",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -2388,7 +2342,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavNextHeading8,
         name: "quicknav.next.heading8",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -2400,7 +2354,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavPrevHeading8,
         name: "quicknav.prev.heading8",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -2412,7 +2366,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavNextHeading9,
         name: "quicknav.next.heading9",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -2424,7 +2378,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavPrevHeading9,
         name: "quicknav.prev.heading9",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -2988,7 +2942,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavNextSlider,
         name: "quicknav.next.slider",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -3000,7 +2954,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavPrevSlider,
         name: "quicknav.prev.slider",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -3036,7 +2990,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavNextGrouping,
         name: "quicknav.next.grouping",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -3048,7 +3002,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavPrevGrouping,
         name: "quicknav.prev.grouping",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -3060,7 +3014,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavNextTab,
         name: "quicknav.next.tab",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -3072,7 +3026,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavPrevTab,
         name: "quicknav.prev.tab",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -3084,7 +3038,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavNextFigure,
         name: "quicknav.next.figure",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -3096,7 +3050,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavPrevFigure,
         name: "quicknav.prev.figure",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -3108,7 +3062,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavNextMenuItem,
         name: "quicknav.next.menu_item",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -3120,7 +3074,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavPrevMenuItem,
         name: "quicknav.prev.menu_item",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -3132,7 +3086,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavNextToggleButton,
         name: "quicknav.next.toggle_button",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -3144,7 +3098,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavPrevToggleButton,
         name: "quicknav.prev.toggle_button",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -3156,7 +3110,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavNextProgressBar,
         name: "quicknav.next.progress_bar",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -3168,7 +3122,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavPrevProgressBar,
         name: "quicknav.prev.progress_bar",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -3180,7 +3134,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavNextMath,
         name: "quicknav.next.math",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -3192,7 +3146,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavPrevMath,
         name: "quicknav.prev.math",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -3204,7 +3158,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavNextLiveRegion,
         name: "quicknav.next.live_region",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -3216,7 +3170,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavPrevLiveRegion,
         name: "quicknav.prev.live_region",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -3228,7 +3182,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavNextLastLiveRegion,
         name: "quicknav.next.last_live_region",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -3240,7 +3194,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavPrevLastLiveRegion,
         name: "quicknav.prev.last_live_region",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -3252,7 +3206,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavNextSameStyle,
         name: "quicknav.next.same_style",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -3264,7 +3218,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavPrevSameStyle,
         name: "quicknav.prev.same_style",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -3276,7 +3230,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavNextDifferentStyle,
         name: "quicknav.next.different_style",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -3288,7 +3242,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavPrevDifferentStyle,
         name: "quicknav.prev.different_style",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -3300,7 +3254,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavNextReference,
         name: "quicknav.next.reference",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,
@@ -3312,7 +3266,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
     CmdSpec {
         cmd: CoreCmd::QuicknavPrevReference,
         name: "quicknav.prev.reference",
-        available: Availability::Planned(Milestone::M7),
+        available: Availability::Implemented,
         contexts: ContextMask::BROWSE_ONLY,
         max_press: 1,
         interrupts: true,

@@ -51,6 +51,8 @@ struct FNode {
     embeds: Option<u64>,
     /// The default action name (`Action.GetName(0)`); empty: the call is refused.
     action: String,
+    /// Further action names (`Action.GetName(1..)`); absent indices are refused.
+    extra_actions: Vec<String>,
     /// Answer `Action.GetName` only after this long (a hung page).
     action_delay: Duration,
     /// Answer `Text.GetText` only after this long (review r3 probe).
@@ -63,6 +65,8 @@ struct Tree {
     next: u64,
     /// Objects `Action.DoAction` ran on, in order.
     acted: Vec<u64>,
+    /// Objects and action indices `Action.DoAction` ran on, in order.
+    acted_index: Vec<(u64, i32)>,
     /// Objects `Action.GetName` was asked of, in order.
     named: Vec<u64>,
     /// Objects `Accessible.GetState` was asked of, in order.
@@ -191,17 +195,27 @@ struct Act {
 
 #[zbus::interface(name = "org.a11y.atspi.Action")]
 impl Act {
-    fn do_action(&self, _index: i32) -> bool {
-        self.tree.lock().unwrap().acted.push(self.id);
+    fn do_action(&self, index: i32) -> bool {
+        let mut t = self.tree.lock().unwrap();
+        t.acted.push(self.id);
+        t.acted_index.push((self.id, index));
         true
     }
 
-    async fn get_name(&self, _index: i32) -> zbus::fdo::Result<String> {
+    async fn get_name(&self, index: i32) -> zbus::fdo::Result<String> {
         let (action, delay) = {
             let mut t = self.tree.lock().unwrap();
             t.named.push(self.id);
             let n = &t.nodes[&self.id];
-            (n.action.clone(), n.action_delay)
+            let name = if index == 0 {
+                n.action.clone()
+            } else {
+                usize::try_from(index - 1)
+                    .ok()
+                    .and_then(|i| n.extra_actions.get(i).cloned())
+                    .unwrap_or_default()
+            };
+            (name, n.action_delay)
         };
         if !delay.is_zero() {
             tokio::time::sleep(delay).await;
@@ -297,6 +311,7 @@ impl Fake {
             nodes: HashMap::new(),
             next: 1,
             acted: Vec::new(),
+            acted_index: Vec::new(),
             named: Vec::new(),
             stated: Vec::new(),
             doc_url: None,
@@ -412,6 +427,7 @@ impl Fake {
                     // Every object has some action unless a test says otherwise: a click is
                     // only made on an object the engine gives one.
                     action: "press".to_owned(),
+                    extra_actions: Vec::new(),
                     action_delay: Duration::ZERO,
                     text_delay: Duration::ZERO,
                 },
@@ -444,7 +460,21 @@ impl Fake {
     }
 
     fn set_action(&self, id: u64, action: &str) {
-        action.clone_into(&mut self.tree.lock().unwrap().nodes.get_mut(&id).unwrap().action);
+        let mut t = self.tree.lock().unwrap();
+        let n = t.nodes.get_mut(&id).unwrap();
+        action.clone_into(&mut n.action);
+        n.extra_actions.clear();
+    }
+
+    fn set_actions(&self, id: u64, actions: &[&str]) {
+        let mut t = self.tree.lock().unwrap();
+        let n = t.nodes.get_mut(&id).unwrap();
+        actions
+            .first()
+            .copied()
+            .unwrap_or_default()
+            .clone_into(&mut n.action);
+        n.extra_actions = actions.iter().skip(1).map(|s| (*s).to_owned()).collect();
     }
 
     fn set_state(&self, id: u64, bits: &[u8]) {
@@ -2118,6 +2148,27 @@ async fn click(b: &Browse, node: SrcNodeId) -> Result<(), gorca_doc_source_api::
         .expect("reply sent")
 }
 
+async fn invoke(
+    b: &Browse,
+    node: SrcNodeId,
+    class: gorca_model::ActionClass,
+) -> Result<(), gorca_doc_source_api::SourceError> {
+    let (reply, rx) = gorca_rt::oneshot::channel();
+    b.requests
+        .send(DocRequest::Action {
+            node,
+            act: gorca_model::DocAction::Invoke(class),
+            deadline: gorca_rt::Deadline(Instant::now() + Duration::from_secs(2)),
+            reply,
+        })
+        .await
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(5), rx)
+        .await
+        .expect("the source answers")
+        .expect("reply sent")
+}
+
 async fn browse_list() -> (Browse, u64, Vec<u64>, Vec<SrcNodeId>) {
     let (fake, conn) = Fake::start(2).await;
     let (doc, ul, lis) = fake.list(3).await;
@@ -2158,6 +2209,112 @@ async fn a_click_is_made_only_on_an_object_with_a_usable_action() {
         assert_eq!(r.is_ok(), want_ok, "item {i}: {r:?}");
     }
     assert_eq!(b.fake.tree.lock().unwrap().acted, vec![lis[2]]);
+    b.shutdown.cancel();
+    let _ = b.task.await;
+}
+
+/// G-4: an `Invoke` class picks the object's action by `Action.GetName(i)` and runs its real
+/// index (not always action 0), and an object without a matching action is refused.
+#[tokio::test]
+async fn invoke_action_class_runs_the_index_named_for_that_class() {
+    use gorca_model::ActionClass;
+    let (b, _ul, lis, ids) = browse_list().await;
+    // Action 0 is the context menu, action 1 is click: each class must reach its own index.
+    b.fake.set_actions(lis[2], &["show-context-menu", "click"]);
+    invoke(&b, ids[2], ActionClass::ShowContextMenu)
+        .await
+        .unwrap();
+    invoke(&b, ids[2], ActionClass::Click).await.unwrap();
+    invoke(&b, ids[2], ActionClass::Press).await.unwrap();
+    assert_eq!(
+        b.fake.tree.lock().unwrap().acted_index,
+        vec![(lis[2], 0), (lis[2], 1), (lis[2], 1)],
+        "each class ran the matching action index"
+    );
+    // No action of this class: refused, nothing run.
+    b.fake.set_actions(lis[0], &["press"]);
+    let r = invoke(&b, ids[0], ActionClass::ShowContextMenu).await;
+    assert!(
+        matches!(r, Err(gorca_doc_source_api::SourceError::Refused)),
+        "{r:?}"
+    );
+    assert_eq!(b.fake.tree.lock().unwrap().acted_index.len(), 3);
+    b.shutdown.cancel();
+    let _ = b.task.await;
+}
+
+/// Action names have priority order within a class: two names of the same class run the
+/// higher-priority name's index, whatever its position in the object's action list.
+#[tokio::test]
+async fn invoke_action_class_honours_name_priority_over_action_index() {
+    use gorca_model::ActionClass;
+    let (b, _ul, lis, ids) = browse_list().await;
+    // `open` is action 0, `click` is action 1: Click prefers `click`, Open prefers `open`.
+    b.fake.set_actions(lis[0], &["open", "click"]);
+    invoke(&b, ids[0], ActionClass::Click).await.unwrap();
+    invoke(&b, ids[0], ActionClass::Open).await.unwrap();
+    // `show-menu` is action 0, `expand` is action 1: Expand prefers `expand`.
+    b.fake.set_actions(lis[1], &["show-menu", "expand"]);
+    invoke(&b, ids[1], ActionClass::Expand).await.unwrap();
+    assert_eq!(
+        b.fake.tree.lock().unwrap().acted_index,
+        vec![(lis[0], 1), (lis[0], 0), (lis[1], 1)],
+        "each class ran its highest-priority matching action"
+    );
+    b.shutdown.cancel();
+    let _ = b.task.await;
+}
+
+/// Enter (Click) keeps the old fallback for objects whose sole action is a real name outside
+/// the Click list (Qt checkables expose `toggle`/`check`/`select`/`expand`): action 0 runs
+/// when no listed name matched, and an explicit default/empty name is still refused.
+#[tokio::test]
+async fn click_falls_back_to_action_zero_for_unlisted_real_names() {
+    use gorca_model::ActionClass;
+    let (b, _ul, lis, ids) = browse_list().await;
+    for (i, name, class) in [
+        (0, "toggle", ActionClass::Toggle),
+        (1, "check", ActionClass::Toggle),
+        (2, "select", ActionClass::Select),
+    ] {
+        b.fake.set_action(lis[i], name);
+        click(&b, ids[i]).await.unwrap();
+        invoke(&b, ids[i], ActionClass::Click).await.unwrap();
+        invoke(&b, ids[i], class).await.unwrap();
+    }
+    b.fake.set_action(lis[2], "expand");
+    click(&b, ids[2]).await.unwrap();
+    invoke(&b, ids[2], ActionClass::Click).await.unwrap();
+    invoke(&b, ids[2], ActionClass::Expand).await.unwrap();
+    // No name from the Click list, but action 1 is `press`: the listed name beats the fallback.
+    b.fake.set_actions(lis[0], &["toggle", "press"]);
+    invoke(&b, ids[0], ActionClass::Click).await.unwrap();
+    // A default action at index 0 is not a usable Click fallback.
+    b.fake.set_action(lis[1], "none");
+    let r = click(&b, ids[1]).await;
+    assert!(
+        matches!(r, Err(gorca_doc_source_api::SourceError::Refused)),
+        "{r:?}"
+    );
+    assert_eq!(
+        b.fake.tree.lock().unwrap().acted_index,
+        vec![
+            (lis[0], 0),
+            (lis[0], 0),
+            (lis[0], 0),
+            (lis[1], 0),
+            (lis[1], 0),
+            (lis[1], 0),
+            (lis[2], 0),
+            (lis[2], 0),
+            (lis[2], 0),
+            (lis[2], 0),
+            (lis[2], 0),
+            (lis[2], 0),
+            (lis[0], 1),
+        ],
+        "unlisted names ran action 0; `press` won at index 1; `none` was refused"
+    );
     b.shutdown.cancel();
     let _ = b.task.await;
 }

@@ -52,3 +52,8 @@ web-table-edge = край таблицы
 web-item-gone = этого элемента больше нет
 web-cant-activate = не удаётся активировать
 web-item-changed = этот элемент изменился
+
+web-refreshed = страница обновлена
+web-refresh-unavailable = обновление страницы недоступно
+web-live-regions-on = объявления живых областей включены
+web-live-regions-off = объявления живых областей выключены

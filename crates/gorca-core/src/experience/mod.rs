@@ -2,8 +2,8 @@
 //! Local experience layer runtime (ADR-0039 §4): text-free event collection, the deterministic
 //! heuristics worker, checkpoint I/O and the layer health/status view.
 //!
-//! The master flag is off by default: an off runtime allocates no ring, worker, channel, cache
-//! or file. Events are collected on explicit eligible navigation commands only, after the
+//! The master flag is on by default with a `false` kill-switch: an off runtime allocates no
+//! ring, worker, channel, cache or file. Events are collected on explicit eligible navigation commands only, after the
 //! fail-closed privacy gate; no raw text, node id, URL or timestamp enters the event.
 
 mod commands;

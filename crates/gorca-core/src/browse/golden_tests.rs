@@ -69,10 +69,11 @@ const FAMILIES: &[Family] = &[
 
 /// The records the goldens hold per language. The cut-over gate compared 15910 (browse) and 3026
 /// (quicknav) when it passed (`cargo xtask cutover browse` / `quicknav`, 4 of 4 families); the
-/// rest are the pages recorded after it: the M8b widgets and forms of both engines and the
-/// error-message page.
+/// rest are the pages recorded after it: the M8b widgets and forms of both engines, the
+/// error-message page and the M7 quick-navigation categories (tabs, menu items, groupings,
+/// figures, sliders, toggle buttons, progress bars, references) recorded after the gate.
 const GATE_BROWSE_RECORDS: usize = 17853;
-const GATE_QUICKNAV_RECORDS: usize = 3496;
+const GATE_QUICKNAV_RECORDS: usize = 3842;
 
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/sem")

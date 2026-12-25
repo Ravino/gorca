@@ -112,6 +112,10 @@ pub(crate) struct CoverageSource {
     doc: Option<(DocId, DocRead)>,
     mapped: RefCell<Vec<CoverageCategory>>,
     attempted: Cell<bool>,
+    /// One bounded stale-while-rebuild refresh request per open chooser source: the first
+    /// lookup schedules a coalesced rebuild if the Ready field is stale; later page/category
+    /// reads use `peek` and never reschedule, so a chooser timer cannot restart a rebuild loop.
+    stale_refresh_requested: Cell<bool>,
 }
 
 impl std::fmt::Debug for CoverageSource {
@@ -145,14 +149,19 @@ impl CoverageSource {
             doc,
             mapped: RefCell::new(Vec::new()),
             attempted: Cell::new(false),
+            stale_refresh_requested: Cell::new(false),
         }
     }
 
     pub(crate) fn field_now(&self) -> Option<Arc<ScopeField>> {
-        match self
-            .runtime
-            .peek(&self.source, self.epoch, &self.availability, &self.context)
-        {
+        let lookup = if self.stale_refresh_requested.replace(true) {
+            self.runtime
+                .peek(&self.source, self.epoch, &self.availability, &self.context)
+        } else {
+            self.runtime
+                .peek_refresh(&self.source, self.epoch, &self.availability, &self.context)
+        };
+        match lookup {
             CacheLookup::Ready(field) => Some(field),
             CacheLookup::Pending
             | CacheLookup::Failed(_)

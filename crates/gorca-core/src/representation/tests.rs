@@ -205,7 +205,10 @@ fn off_runtime_has_no_worker_channel_or_cache_and_commands_see_disabled() {
     assert!(extra.contains("repr_content_builds = 0"), "{extra}");
 
     let (off, rx) = RepresentationRuntime::from_experimental(
-        &ExperimentalSettings::default(),
+        &ExperimentalSettings {
+            representation: false,
+            ..ExperimentalSettings::default()
+        },
         GraphKeys::process_keys(),
     );
     assert!(!off.is_enabled());
@@ -347,13 +350,25 @@ fn cache_hit_miss_key_invalidation_and_privacy_epoch() {
         rt.lookup(&src, rt_epoch, &speech_off, &ctx()),
         CacheLookup::Missing
     ));
-    // Source revision changes the key.
+    // A source revision bump keeps serving the last Ready field (stale-while-rebuild) and
+    // queues one coalesced refresh for the same scope instead of a cache miss.
     let (src2, _) = source(1, 4);
+    let CacheLookup::Ready(stale) = rt.lookup(&src2, rt_epoch, &avail(), &ctx()) else {
+        panic!("a live revision bump keeps the ready field");
+    };
+    assert_eq!(stale.key.revision, 3);
+    let refresh = rx.try_recv().expect("stale Ready queues one refresh");
+    assert_eq!(refresh.key.scope, doc_scope(1));
+    assert_eq!(refresh.key.revision, 4);
     assert!(matches!(
-        rt.lookup(&src2, rt_epoch, &avail(), &ctx()),
-        CacheLookup::Missing
+        rt.lookup_or_request(src2.clone(), rt_epoch, &avail(), &ctx()),
+        CacheLookup::Ready(_)
     ));
-    // Privacy epoch bump clears the cache and invalidates every old key.
+    assert!(
+        rx.try_recv().is_err(),
+        "pending refresh coalesces revisions"
+    );
+    // Privacy epoch bump clears the cache (including pending refreshes) and old keys.
     let new_epoch = rt.bump_epoch();
     assert_eq!(new_epoch, Epoch(2));
     assert_eq!(rt.cached_entries(), 0);
@@ -367,7 +382,7 @@ fn cache_hit_miss_key_invalidation_and_privacy_epoch() {
 }
 
 #[test]
-fn lookup_or_request_requires_completion_and_stale_replies_are_dropped() {
+fn lookup_or_request_serves_ready_stale_while_rebuilding_and_drops_incompatible_replies() {
     let (rt, rx) =
         RepresentationRuntime::enabled(false, false, GraphKeys::process_keys(), FIELD_DEADLINE);
     let mut rx = rx.expect("queue");
@@ -390,32 +405,63 @@ fn lookup_or_request_requires_completion_and_stale_replies_are_dropped() {
         "a pending scope does not enqueue twice"
     );
 
-    // A newer revision on the same scope supersedes the building entry and queues a new job.
+    // A newer revision while the cold build is in flight coalesces onto it: the worker snapshot
+    // captures the live revision and the reply is accepted rather than stale-dropped.
     let (src2, _) = source(1, 2);
     assert!(matches!(
         rt.lookup_or_request(src2.clone(), rt.epoch(), &avail(), &ctx()),
         CacheLookup::Pending
     ));
-    let req2 = rx.try_recv().expect("request 2 queued");
-    assert_eq!(req2.key.revision, 2);
-
+    assert!(
+        rx.try_recv().is_err(),
+        "revision-only updates coalesce onto the cold build"
+    );
     let reply1 = run_worker_job_sync(&rt, req1);
-    assert!(!rt.complete(&reply1), "old job is stale");
-    assert_eq!(rt.counters().snapshot().field_stale_drops, 1);
+    assert!(rt.complete(&reply1));
+    assert_eq!(rt.counters().snapshot().field_stale_drops, 0);
+    let CacheLookup::Ready(field1) = rt.lookup(&src2, rt.epoch(), &avail(), &ctx()) else {
+        panic!("ready field serves a newer source revision");
+    };
+    assert_eq!(field1.key.revision, 1);
+    let refresh = rx.try_recv().expect("stale Ready queues a refresh");
+    let refresh_job = refresh.job;
+    assert_eq!(refresh.key.revision, 2);
     assert!(matches!(
         rt.lookup(&src2, rt.epoch(), &avail(), &ctx()),
+        CacheLookup::Ready(_)
+    ));
+    assert!(rx.try_recv().is_err(), "only one refresh in flight");
+
+    let reply2 = run_worker_job_sync(&rt, refresh);
+    assert!(rt.complete(&reply2));
+    let CacheLookup::Ready(field2) = rt.lookup(&src2, rt.epoch(), &avail(), &ctx()) else {
+        panic!("refreshed field ready");
+    };
+    assert_eq!(field2.key.revision, 2);
+    assert_eq!(rt.counters().snapshot().field_stale_drops, 0);
+
+    // A genuinely incompatible input (availability changes the vector) supersedes the entry;
+    // the superseded job now is stale and is dropped.
+    let speech_off: Availability = [Milli::ZERO, Milli::ONE, Milli::ZERO];
+    assert!(matches!(
+        rt.lookup_or_request(src2.clone(), rt.epoch(), &speech_off, &ctx()),
         CacheLookup::Pending
     ));
-
-    let reply2 = run_worker_job_sync(&rt, req2);
-    assert!(rt.complete(&reply2));
-    let CacheLookup::Ready(field) = rt.lookup(&src2, rt.epoch(), &avail(), &ctx()) else {
-        panic!("expected ready field");
-    };
-    assert_eq!(field.key.revision, 2);
+    let req3 = rx
+        .try_recv()
+        .expect("incompatible availability queues a new job");
+    assert_ne!(req3.job, refresh_job);
+    assert!(!rt.complete(&reply2), "superseded job is stale");
+    assert_eq!(rt.counters().snapshot().field_stale_drops, 1);
     assert!(matches!(
-        rt.lookup(&src1, rt.epoch(), &avail(), &ctx()),
-        CacheLookup::Missing
+        rt.lookup(&src2, rt.epoch(), &speech_off, &ctx()),
+        CacheLookup::Pending
+    ));
+    let reply3 = run_worker_job_sync(&rt, req3);
+    assert!(rt.complete(&reply3));
+    assert!(matches!(
+        rt.lookup(&src2, rt.epoch(), &speech_off, &ctx()),
+        CacheLookup::Ready(_)
     ));
 }
 
@@ -449,6 +495,159 @@ fn failed_build_is_cached_and_retried_on_next_request() {
         CacheLookup::Pending
     ));
     assert!(rx.try_recv().is_ok());
+}
+
+#[test]
+fn built_field_stamps_snapshot_revision_when_live_source_advanced() {
+    let rt = RepresentationRuntime::cache_only(false, false);
+    let (src, snap) = source(1, 7);
+    let mut key = key_for(&snap, &rt);
+    key.revision = 6;
+    let req = ReprRequest {
+        job: 1,
+        key,
+        source: src,
+        kind: ReprRequestKind::Field,
+        deadline: Instant::now() + FIELD_DEADLINE,
+    };
+    match run_worker_job_sync(&rt, req) {
+        ReprReply::Built { key, field, .. } => {
+            assert_eq!(key.revision, 6, "reply carries the request key");
+            assert_eq!(
+                field.key.revision, 7,
+                "field key uses the snapshot revision"
+            );
+            assert_eq!(field.rev, 7);
+            assert_eq!(field.snapshot.meta().revision, 7);
+        }
+        other => panic!("expected built field, got {other:?}"),
+    }
+}
+
+#[test]
+fn failed_stale_refresh_keeps_ready_and_privacy_revoke_clears_everything() {
+    let (rt, rx) =
+        RepresentationRuntime::enabled(false, false, GraphKeys::process_keys(), FIELD_DEADLINE);
+    let mut rx = rx.expect("queue");
+    let (src1, _) = source(1, 1);
+    assert!(matches!(
+        rt.lookup_or_request(src1, rt.epoch(), &avail(), &ctx()),
+        CacheLookup::Pending
+    ));
+    let req1 = rx.try_recv().expect("cold request");
+    let reply1 = run_worker_job_sync(&rt, req1);
+    assert!(rt.complete(&reply1));
+
+    let (src2, _) = source(1, 2);
+    let CacheLookup::Ready(field) = rt.lookup(&src2, rt.epoch(), &avail(), &ctx()) else {
+        panic!("ready field keeps serving");
+    };
+    assert_eq!(field.key.revision, 1);
+    let refresh = rx.try_recv().expect("refresh request");
+    let fail = ReprReply::Failed {
+        job: refresh.job,
+        key: refresh.key,
+        err: ReprError::Internal,
+    };
+    assert!(
+        !rt.complete(&fail),
+        "refresh failure does not replace Ready"
+    );
+    assert_eq!(rt.counters().snapshot().field_failures, 1);
+    assert_eq!(rt.counters().snapshot().field_stale_drops, 0);
+    let CacheLookup::Ready(kept) = rt.lookup(&src2, rt.epoch(), &avail(), &ctx()) else {
+        panic!("last Ready field remains after a failed refresh");
+    };
+    assert_eq!(kept.key.revision, 1);
+    let retry = rx.try_recv().expect("next lookup retries refresh");
+    assert_ne!(retry.job, refresh.job);
+
+    // Privacy revocation clears the Ready field and the pending refresh immediately.
+    let old_key = kept.key;
+    let _ = rt.bump_epoch();
+    assert_eq!(rt.cached_entries(), 0);
+    assert_eq!(rt.cached_bytes(), 0);
+    assert!(matches!(rt.cached(&old_key), CacheLookup::Missing));
+    assert!(matches!(
+        rt.lookup(&src2, rt.epoch(), &avail(), &ctx()),
+        CacheLookup::Missing
+    ));
+    let stale = run_worker_job_sync(&rt, retry);
+    assert!(!rt.complete(&stale), "revoked reply is dropped");
+    assert_eq!(rt.counters().snapshot().field_stale_drops, 1);
+}
+
+#[test]
+fn pending_refresh_expiry_does_not_make_ready_field_unavailable() {
+    let (rt, rx) =
+        RepresentationRuntime::enabled(false, false, GraphKeys::process_keys(), FIELD_DEADLINE);
+    let mut rx = rx.expect("queue");
+    let (src1, _) = source(1, 1);
+    assert!(matches!(
+        rt.lookup_or_request(src1, rt.epoch(), &avail(), &ctx()),
+        CacheLookup::Pending
+    ));
+    let req1 = rx.try_recv().expect("cold request");
+    let reply1 = run_worker_job_sync(&rt, req1);
+    assert!(rt.complete(&reply1));
+    let (src2, _) = source(1, 2);
+    assert!(matches!(
+        rt.lookup(&src2, rt.epoch(), &avail(), &ctx()),
+        CacheLookup::Ready(_)
+    ));
+    assert!(rx.try_recv().is_ok(), "refresh queued");
+    rt.force_deadlines_past();
+    let expired = rt.expire_deadlines(Instant::now());
+    assert_eq!(
+        expired.fatal, 0,
+        "expired background refresh is not a fatal deadline"
+    );
+    assert_eq!(
+        expired.pending, 1,
+        "the expired background refresh is reported separately"
+    );
+    assert!(matches!(
+        rt.lookup(&src2, rt.epoch(), &avail(), &ctx()),
+        CacheLookup::Ready(_)
+    ));
+}
+
+#[test]
+fn terminal_redacted_structure_still_builds_a_coverage_field() {
+    let rt = RepresentationRuntime::cache_only(false, false);
+    let snap = snapshot_with(
+        doc_scope(1),
+        1,
+        vec![
+            node(SemRole::Window, 4, 0, 0, false),
+            node(SemRole::Terminal, 8, 0, 20, true),
+            node(SemRole::Paragraph, 0, 0, 12, true),
+        ],
+        &[(0, 1, EdgeKind::Child), (1, 2, EdgeKind::Child)],
+    );
+    let refs = refs(1, &snap);
+    let src = ScopeSource::Fixture(snap, refs);
+    let key = FieldKey::new(
+        src.scope(),
+        src.revision(),
+        rt.epoch(),
+        &avail(),
+        &ctx(),
+        rt.params(),
+    );
+    let field = build_from_source(&src, &key, rt.params(), rt.keys(), &AtomicBool::new(false))
+        .expect("terminal scope builds");
+    assert_eq!(field.snapshot.node_count(), 3);
+    assert_eq!(field.snapshot.meta().scope, doc_scope(1));
+    assert_eq!(field.key.revision, 1);
+    assert!(
+        field
+            .snapshot
+            .identities
+            .iter()
+            .any(|id| id.role == SemRole::Terminal as u16 && id.redacted),
+        "terminal structure remains present with content redacted"
+    );
 }
 
 #[test]
@@ -517,8 +716,9 @@ async fn worker_coalesces_latest_request_per_scope() {
         rt.lookup_or_request(src1, rt.epoch(), &avail(), &ctx()),
         CacheLookup::Pending
     ));
+    let other: Availability = [Milli::ZERO, Milli::ONE, Milli::ZERO];
     assert!(matches!(
-        rt.lookup_or_request(src2, rt.epoch(), &avail(), &ctx()),
+        rt.lookup_or_request(src2, rt.epoch(), &other, &ctx()),
         CacheLookup::Pending
     ));
     let (bg_tx, mut bg_rx) = mpsc::channel(8);
@@ -555,14 +755,14 @@ fn request_queue_is_bounded_under_a_storm() {
     let (rt, rx) =
         RepresentationRuntime::enabled(false, false, GraphKeys::process_keys(), FIELD_DEADLINE);
     let mut rx = rx.expect("enabled runtime has a queue");
-    for rev in 1..=u64::try_from(REPR_REQUEST_QUEUE).expect("queue fits u64") {
-        let (src, _) = source(1, rev);
+    for doc in 1..=u32::try_from(REPR_REQUEST_QUEUE).expect("queue fits u32") {
+        let (src, _) = source(doc, 1);
         assert!(matches!(
             rt.lookup_or_request(src, rt.epoch(), &avail(), &ctx()),
             CacheLookup::Pending
         ));
     }
-    let (src, _) = source(1, 100);
+    let (src, _) = source(100, 1);
     assert!(matches!(
         rt.lookup_or_request(src, rt.epoch(), &avail(), &ctx()),
         CacheLookup::Failed(ReprError::Unavailable)

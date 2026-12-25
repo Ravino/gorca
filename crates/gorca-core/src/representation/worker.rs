@@ -107,9 +107,9 @@ pub(crate) fn build_graph_from_source(
     if graph.scope != key.scope {
         return Err(ReprError::Internal);
     }
-    if graph.revision != key.revision {
-        return Err(ReprError::Stale);
-    }
+    // The live source revision may advance between enqueue and snapshot capture (mirror writes
+    // bump it on every apply). Scope and privacy epoch are the compatibility checks; the built
+    // field is stamped with the snapshot revision actually used.
     if graph.epoch != key.epoch {
         return Err(ReprError::Stale);
     }
@@ -146,8 +146,10 @@ pub(crate) fn build_from_source(
     }
     let rev = field.revision();
     let epoch = field.epoch();
+    let mut built_key = *key;
+    built_key.revision = rev;
     Ok(ScopeField {
-        key: *key,
+        key: built_key,
         snapshot: Arc::new(field),
         targets: targets.into(),
         rev,

@@ -62,6 +62,8 @@ const DOC_RATE: (f32, f32) = (4.0, 4.0);
 pub struct LiveMsg {
     pub text: Arc<str>,
     pub assertive: bool,
+    /// The live-region root that produced this message, when it is about one region.
+    pub region: Option<DocNodeId>,
 }
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
@@ -490,6 +492,7 @@ impl LiveTracker {
                 out.push(LiveMsg {
                     text: Arc::from(text.as_str()),
                     assertive,
+                    region: Some(id),
                 });
             } else {
                 region.dropped = region.dropped.saturating_add(1);
@@ -523,6 +526,7 @@ impl LiveTracker {
                 out.push(LiveMsg {
                     text: Arc::from(text.as_str()),
                     assertive: false,
+                    region: None,
                 });
             }
         }

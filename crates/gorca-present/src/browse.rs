@@ -13,8 +13,8 @@ use std::sync::Arc;
 
 use gorca_i18n::MsgId as M;
 use gorca_model::sem::{
-    Current, Expand, Group, Invalid, NameFrom, Press, ProvCode, SemEntry, SemFlags, SemRole,
-    TrustTier,
+    Current, Expand, Group, Invalid, NameFrom, Press, ProvCode, Select, SemEntry, SemFlags,
+    SemRole, TrustTier,
 };
 use smallvec::SmallVec;
 
@@ -235,6 +235,20 @@ fn push_states(entry: &SemEntry, out: &mut Fields) {
     // `web_state_fields` ends with the late words; NVDA's order puts the current word after them.
     out.extend(current_field(entry));
     out.extend(level_field(entry));
+}
+
+/// The selection state of a selectable list item whose content is text (not a marker): a browse
+/// line or quick-nav node for such a row says "selected" / "not selected" like `marker_fields`
+/// does for a row that is only its name. Ordinary (`NotSelectable`) list items return `None`.
+pub fn list_item_selection_field(entry: &SemEntry) -> Option<Field> {
+    if entry.sem.role != SemRole::ListItem {
+        return None;
+    }
+    match entry.sem.select {
+        Select::On => Some(word(FieldKind::STATE, M::StateSelected, Group::Select)),
+        Select::Off => Some(word(FieldKind::STATE, M::StateNotSelected, Group::Select)),
+        Select::NotSelectable => None,
+    }
 }
 
 /// A control with no text of its own: its name where the name is all there is, its role, states,
@@ -533,6 +547,25 @@ mod tests {
         e.prov.set(Group::Name, ProvCode::User);
         e.taint.set(Group::Name, 0);
         assert!(takes_authored_name(&e), "user rule");
+    }
+
+    #[test]
+    fn list_item_selection_field_says_selected_and_not_selected_only_for_selectable_rows() {
+        use gorca_model::sem::Select;
+        let mut e = entry(SemRole::ListItem);
+        assert!(list_item_selection_field(&e).is_none());
+        e.sem.select = Select::On;
+        let on = list_item_selection_field(&e).expect("selected");
+        assert_eq!(on.content, Content::word(M::StateSelected));
+        e.sem.select = Select::Off;
+        let off = list_item_selection_field(&e).expect("not selected");
+        assert_eq!(off.content, Content::word(M::StateNotSelected));
+        e.sem.select = Select::NotSelectable;
+        assert!(list_item_selection_field(&e).is_none());
+        // Only list items: a selected option keeps its own focus-only rule.
+        let mut opt = entry(SemRole::Option);
+        opt.sem.select = Select::On;
+        assert!(list_item_selection_field(&opt).is_none());
     }
 
     /// A named empty node says its name; a field whose label is visible does not repeat it.

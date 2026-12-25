@@ -13,6 +13,7 @@ use gorca_model::DocId;
 
 use super::*;
 use crate::DocNotice;
+use crate::WebEffect;
 use crate::browse::{Scope, WebMode};
 use crate::mode::{ModeMsg, WebCursor};
 
@@ -245,6 +246,12 @@ fn mode_default_resolves_from_the_profiles_and_is_latched_per_document() {
     );
     assert_eq!(
         f.reader.doc_mode_default(DocId(2), app()),
+        gorca_config::ModeDefault::Browse
+    );
+    // DL-1 exception: `browse.refresh` re-latches the focused document from the new snapshot.
+    f.reader.relatch_doc_mode_default(doc1, app());
+    assert_eq!(
+        f.reader.doc_mode_default(doc1, app()),
         gorca_config::ModeDefault::Browse
     );
 }
@@ -860,6 +867,48 @@ fn the_product_row_turns_off_browse_for_vs_code_and_applies_in_every_mode() {
     );
     let g = pf("Firefox", None, &[]);
     assert!(g.reader.settings().browse.enabled);
+}
+
+const CODE_BROWSE_ON: &str = "[profile]\nname = \"Code\"\ntrigger = [{ app = { name = [\"code\"] } }]\n[browse]\nenabled = true\n";
+
+/// ADR-0016 DL-1 exception: with no document open (the app was latched off at `Appeared`),
+/// `browse.refresh` still resolves the focused application and pushes the App-level re-latch,
+/// so a profile that now enables browsing takes effect instead of failing before the re-latch.
+#[test]
+fn browse_refresh_relatches_browse_enabled_without_an_open_document() {
+    let mut f = pf("Code", None, &[]);
+    assert!(!f.reader.app_browse_enabled(app()));
+    f.reader = f.reader.with_web(
+        Arc::new(crate::DocDirectory::new()),
+        Arc::new(crate::WebJoin::new()),
+    );
+    let fx = f.run(CoreCmd::BrowseRefresh, 1);
+    assert_eq!(said(&fx), "page refresh unavailable");
+    assert!(
+        fx.iter()
+            .any(|e| matches!(e, ReaderEffect::Web(WebEffect::Relatch { app: a }) if *a == app())),
+        "the focused app is re-latched even with no document: {fx:?}"
+    );
+    // The profile now enables browsing for the application.
+    deliver(
+        &mut f,
+        None,
+        &[("code", CODE_BROWSE_ON)],
+        LoadCause::FileChanged,
+    );
+    assert!(f.reader.app_browse_enabled(app()));
+    let fx = f.run(CoreCmd::BrowseRefresh, 1);
+    assert_eq!(said(&fx), "page refreshed");
+    assert!(
+        fx.iter()
+            .any(|e| matches!(e, ReaderEffect::Web(WebEffect::Relatch { app: a }) if *a == app())),
+        "re-latch reaches the registry: {fx:?}"
+    );
+    assert!(
+        !fx.iter()
+            .any(|e| matches!(e, ReaderEffect::Web(WebEffect::Act { .. }))),
+        "no document exists to rebuild yet"
+    );
 }
 
 #[test]

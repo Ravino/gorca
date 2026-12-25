@@ -25,7 +25,7 @@ use super::state::{
     PendingInfo, PendingKind, PluginNotice, Ring, SaveResult, SettingsMsg, SpeechCtl,
     StartupNotice,
 };
-use super::table::{CoreCmd, planned_cmds};
+use super::table::CoreCmd;
 use crate::SpeechIntent;
 use crate::focus::FocusState;
 use crate::mode::{Mode, ModeMsg, PassScope};
@@ -37,6 +37,10 @@ use gorca_text::caret::Say;
 
 /// How long pass-next-key waits for the key (ADR-0005 5.3).
 pub const PASS_TIMEOUT: Duration = Duration::from_secs(10);
+/// How long the first `gorca.quit` press waits for its confirmation. Independent of
+/// `keyboard.multi_press_ms`: the spoken prompt alone takes ~1.3-2 s, so a 500 ms window made
+/// the spoken confirmation unusable and the second press had to be a blind double-tap.
+pub const QUIT_CONFIRM_TIMEOUT: Duration = Duration::from_secs(5);
 /// Large ring steps are this many small ones.
 const LARGE_STEP: u8 = 4;
 
@@ -138,6 +142,11 @@ impl Reader {
             self.run_ext_command(cmd);
             return;
         };
+        // Any other command cancels a pending quit confirmation: a later single press must ask
+        // again rather than quit on the strength of an old prompt.
+        if c != CoreCmd::GorcaQuit {
+            self.cmd.quit_deadline = None;
+        }
         let rep = intent.repeat.max(1);
         // PK-7: a key of the active pass set that still reached a command (Mutter had not applied
         // the new grab set yet) is counted; it runs as it would without the plugin.
@@ -233,6 +242,10 @@ impl Reader {
                 }
             }
             CoreCmd::InfoWindowTitle => self.ask_node(PendingKind::WindowTitle, rep, fx),
+            CoreCmd::InfoFocusShortcut => self.ask_node(PendingKind::FocusShortcut, rep, fx),
+            CoreCmd::InfoLinkDestination => self.ask_node(PendingKind::LinkDestination, rep, fx),
+            CoreCmd::InfoDetails => self.ask_node(PendingKind::Details, rep, fx),
+            CoreCmd::GorcaQuit => self.quit_cmd(rep, now, fx),
             CoreCmd::DebugNodeInfo | CoreCmd::DebugAppInfo => {
                 self.ask_node(PendingKind::NodeInfo, rep, fx);
             }
@@ -685,6 +698,40 @@ impl Reader {
             | CoreCmd::BrowseCopy
             | CoreCmd::BrowseCopyAsText
             | CoreCmd::BrowseElementsList
+            | CoreCmd::BrowseRefresh
+            | CoreCmd::BrowseLiveRegionsToggle
+            | CoreCmd::QuicknavNextHeading7
+            | CoreCmd::QuicknavPrevHeading7
+            | CoreCmd::QuicknavNextHeading8
+            | CoreCmd::QuicknavPrevHeading8
+            | CoreCmd::QuicknavNextHeading9
+            | CoreCmd::QuicknavPrevHeading9
+            | CoreCmd::QuicknavNextSlider
+            | CoreCmd::QuicknavPrevSlider
+            | CoreCmd::QuicknavNextGrouping
+            | CoreCmd::QuicknavPrevGrouping
+            | CoreCmd::QuicknavNextTab
+            | CoreCmd::QuicknavPrevTab
+            | CoreCmd::QuicknavNextFigure
+            | CoreCmd::QuicknavPrevFigure
+            | CoreCmd::QuicknavNextMenuItem
+            | CoreCmd::QuicknavPrevMenuItem
+            | CoreCmd::QuicknavNextToggleButton
+            | CoreCmd::QuicknavPrevToggleButton
+            | CoreCmd::QuicknavNextProgressBar
+            | CoreCmd::QuicknavPrevProgressBar
+            | CoreCmd::QuicknavNextMath
+            | CoreCmd::QuicknavPrevMath
+            | CoreCmd::QuicknavNextLiveRegion
+            | CoreCmd::QuicknavPrevLiveRegion
+            | CoreCmd::QuicknavNextLastLiveRegion
+            | CoreCmd::QuicknavPrevLastLiveRegion
+            | CoreCmd::QuicknavNextSameStyle
+            | CoreCmd::QuicknavPrevSameStyle
+            | CoreCmd::QuicknavNextDifferentStyle
+            | CoreCmd::QuicknavPrevDifferentStyle
+            | CoreCmd::QuicknavNextReference
+            | CoreCmd::QuicknavPrevReference
             | CoreCmd::QuicknavPrevArticle => self.browse_command(c, rep, now, fx),
             CoreCmd::MouseLeftClick => {
                 self.mouse_command(super::mouse::MouseCmd::LeftClick, rep, fx);
@@ -940,11 +987,6 @@ impl Reader {
             CoreCmd::OnboardingStart => self.cmd_onboarding_start(fx),
             CoreCmd::OnboardingReset => self.cmd_onboarding_reset(fx),
             CoreCmd::OnboardingStatus => self.cmd_onboarding_status(fx),
-            planned_cmds!() => {
-                // Declared but not implemented: the keymap never routes these (inert), so this
-                // is only reachable through a stale table. Say so instead of staying silent.
-                self.say_error(t(M::CommandNotAvailable), fx);
-            }
         }
         self.onboarding_on_command(c, fx);
         self.experience_commit(experience_event, now);
@@ -1012,6 +1054,37 @@ impl Reader {
         if self.cmd.sent_capitals != Some(c) {
             self.cmd.sent_capitals = Some(c);
             fx.push(ReaderEffect::SpeechCtl(SpeechCtl::SetCapitals(c)));
+        }
+    }
+
+    /// `gorca.quit`: the first press asks for confirmation and arms [`QUIT_CONFIRM_TIMEOUT`];
+    /// a second press inside that deadline (or an explicit double-tap) quits cleanly through the
+    /// daemon. The deadline is the Reader's own, independent of the input lane's multi-press
+    /// window, so the user can hear the prompt before answering; any other command disarms it.
+    fn quit_cmd(&mut self, rep: u8, now: Instant, fx: &mut ReaderEffects) {
+        let armed = self.cmd.quit_deadline.is_some_and(|d| now <= d);
+        if rep >= 2 || armed {
+            self.cmd.quit_deadline = None;
+            let text = t(M::GorcaQuitting);
+            self.say(text, fx);
+            self.braille_notice_text(text, fx);
+            fx.push(ReaderEffect::Daemon(DaemonRequest::Quit));
+        } else {
+            let deadline = now + QUIT_CONFIRM_TIMEOUT;
+            self.cmd.quit_deadline = Some(deadline);
+            fx.push(ReaderEffect::ArmTimer(deadline));
+            let text = t(M::GorcaQuitConfirm);
+            self.say(text, fx);
+            self.braille_notice_text(text, fx);
+        }
+    }
+
+    /// Drop an expired quit confirmation when its timer fires; a later deadline is re-armed.
+    pub(crate) fn quit_timer(&mut self, now: Instant, fx: &mut ReaderEffects) {
+        match self.cmd.quit_deadline {
+            Some(d) if now >= d => self.cmd.quit_deadline = None,
+            Some(d) => fx.push(ReaderEffect::ArmTimer(d)),
+            None => {}
         }
     }
 
@@ -1236,6 +1309,7 @@ impl Reader {
         }
         let chain = info::ancestry(&self.dir, snap);
         let words = self.chain_words(&chain);
+        let secret = chain.first().is_some_and(|n| self.info_is_secret(n));
         let level = self.cmd.effective.verbosity.level;
         let mut error = false;
         let text = match kind {
@@ -1262,6 +1336,55 @@ impl Reader {
                 }
             }
             PendingKind::NodeInfo => info::node_info(&chain, &words),
+            PendingKind::FocusShortcut => {
+                if !secret && let Some(keys) = words.first().and_then(|w| w.focus_shortcut.clone())
+                {
+                    keys
+                } else {
+                    error = true;
+                    t(M::InfoNoFocusShortcut).to_owned()
+                }
+            }
+            PendingKind::LinkDestination => {
+                if !secret && let Some(url) = words.first().and_then(|w| w.link_destination.clone())
+                {
+                    url
+                } else {
+                    error = true;
+                    t(M::InfoNoLinkDestination).to_owned()
+                }
+            }
+            PendingKind::Details => {
+                let has_details = words.first().is_some_and(|w| w.has_details);
+                let mut detail = None;
+                if !secret
+                    && let Some(k) = words.first().and_then(|w| w.details_target)
+                    && let Lookup::Hit(t) = self.dir.lookup(k)
+                    && !self.info_is_secret(&t)
+                {
+                    let tw = self.info_words(&t);
+                    detail = tw
+                        .description
+                        .clone()
+                        .or_else(|| tw.name.clone())
+                        .or_else(|| tw.values.first().cloned());
+                }
+                // A node that declares `aria-details` has a relation target, not its own
+                // description: an unrelated tooltip/description is never spoken as its details.
+                if detail.is_none() && !secret && !has_details {
+                    detail = words.first().and_then(|w| w.description.clone());
+                }
+                if let Some(text) = detail {
+                    text
+                } else {
+                    error = true;
+                    if has_details && !secret {
+                        t(M::InfoDetailsUnavailable).to_owned()
+                    } else {
+                        t(M::InfoNoDetails).to_owned()
+                    }
+                }
+            }
             PendingKind::CaretWhere => {
                 self.answer_caret_where(repeat, Some(snap), fx);
                 return;

@@ -44,6 +44,8 @@ fn cfg() -> ExperimentalSettings {
         representation: true,
         semantic_graph: true,
         map_surface: true,
+        // Map-only state: the experience layer stays off even though it is on by default.
+        experience: false,
         ..ExperimentalSettings::default()
     }
 }

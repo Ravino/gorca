@@ -2723,6 +2723,9 @@ fn exec_web(shared: &Shared, w: WebEffect) {
             }
         }
         WebEffect::SecretWindow { window } => send_secret_window(shared, window),
+        WebEffect::Relatch { app } => {
+            let _ = shared.web.hub.try_send(HubMsg::Relatch { app });
+        }
         WebEffect::Select {
             doc,
             node,

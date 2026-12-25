@@ -389,6 +389,8 @@ pub enum DaemonRequest {
     SaveDiagnostics,
     /// Clear the safe-mode marker and ask the daemon to exit 75 (clean restart).
     LeaveSafeMode,
+    /// Quit gorca cleanly (`gorca.quit`): stop the reader and let the daemon exit 0.
+    Quit,
     /// Open (or raise) the settings window (`settings.open`, ADR-0011 §2.7).
     OpenSettings,
     /// Persist onboarding state or run the read-only Orca import (ADR-0012 §2.9).
@@ -496,6 +498,9 @@ pub(crate) enum PendingKind {
     NodeInfo,
     /// `info.caret_where` needed the focused node's bounds it lacked in the mirror.
     CaretWhere,
+    FocusShortcut,
+    LinkDestination,
+    Details,
 }
 
 /// Wall-clock access for `info.time_date`; a trait so tests are deterministic.
@@ -564,6 +569,9 @@ pub(crate) struct CmdState {
     /// when a later read finds no window at all (a chain with a gap, a fetch that failed).
     pub last_title: Option<(gorca_model::AppId, String)>,
     pub pass_deadline: Option<Instant>,
+    /// When the first `gorca.quit` press stops waiting for its confirmation, independent of
+    /// the input lane's multi-press window (which is shorter than the spoken prompt).
+    pub quit_deadline: Option<Instant>,
     pub links: Option<Arc<LaneLinks>>,
     pub clock: Arc<dyn WallClock>,
     /// Voice levels last sent to the speech lane.
@@ -645,6 +653,7 @@ impl CmdState {
             pending: None,
             last_title: None,
             pass_deadline: None,
+            quit_deadline: None,
             links: None,
             clock: Arc::new(SystemWallClock),
             // The speech service starts at its own defaults, which are the schema defaults: only

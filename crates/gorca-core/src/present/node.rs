@@ -345,6 +345,19 @@ impl Reader {
             .into_vec()
     }
 
+    /// The fused entry the `info.*` commands read for `snap`: the document's entry first for a
+    /// web node, as a focus does (`with_fused_entry`), then the attached/provisional entry.
+    pub(crate) fn info_entry(&self, snap: &NodeSnapshot) -> Arc<SemEntry> {
+        self.web_entry(snap.key())
+            .unwrap_or_else(|| self.fused_entry(snap))
+    }
+
+    /// Whether `snap` is secret under the `info.*` entry (the same fail-closed question as speech
+    /// and braille: the document entry, the fused entry, the native role and the snapshot).
+    pub(crate) fn info_is_secret(&self, snap: &NodeSnapshot) -> bool {
+        is_secret(&self.info_entry(snap), snap)
+    }
+
     /// The words of one node of the ancestry answer (`Reason::WhereAmI`, M22b4), composed from its
     /// fused entry: name, role, states and value as a focus on it would say them, plus the
     /// description. An ancestor the mirror holds only as a source record has its provisional
@@ -352,12 +365,36 @@ impl Reader {
     pub(crate) fn info_words(&self, snap: &NodeSnapshot) -> crate::commands::info::Words {
         // The document's entry first for a web node, as a focus does (`with_fused_entry`): the app
         // actor attaches an entry to web nodes too, and the two must not disagree between surfaces.
-        let entry = self
-            .web_entry(snap.key())
-            .unwrap_or_else(|| self.fused_entry(snap));
+        let entry = self.info_entry(snap);
         let cctx = self.compose_ctx(snap.key(), false, false);
         let mut w = words_of(&entry, snap, cctx, self.render_opts());
-        w.pos = self.position_of(snap);
+        // A secret node's metadata is withheld fail-closed, including the record and web
+        // fallbacks: the entry, the record and the document mirror must all agree on silence.
+        if !is_secret(&entry, snap) {
+            w.pos = self.position_of(snap);
+            if w.link_destination.is_none() {
+                w.link_destination = snap
+                    .sem()
+                    .rec
+                    .as_ref()
+                    .and_then(|r| r.link_destination.as_ref())
+                    .map(ToString::to_string);
+            }
+            if w.link_destination.is_none()
+                && let Some(b) = self.web.as_ref()
+                && let Some((doc, id)) = b.join.get(snap.key())
+                && let Some(h) = b.docs.get(doc)
+            {
+                w.link_destination = h
+                    .read
+                    .with(|d| {
+                        d.node(id)
+                            .and_then(|v| v.data)
+                            .and_then(|m| m.basis.link_destination.clone())
+                    })
+                    .map(|s| s.to_string());
+            }
+        }
         w
     }
 
@@ -599,7 +636,7 @@ pub(crate) fn words_of(
         for (kind, tok) in gorca_present::render_kinds(ir.ir(), opts) {
             let text = tok.text.as_str().to_owned();
             match kind {
-                FieldKind::NAME | FieldKind::INFERRED_LABEL if w.name.is_none() => {
+                FieldKind::NAME | FieldKind::INFERRED_LABEL if !secret && w.name.is_none() => {
                     w.name = Some(text);
                 }
                 FieldKind::ROLE => {
@@ -608,7 +645,9 @@ pub(crate) fn words_of(
                     }
                     w.role_text.push_str(&text);
                 }
-                FieldKind::STATE => w.state_text.push(text),
+                // A secret node's state, description, value and relations are withheld
+                // fail-closed: only the role word is safe to repeat for it.
+                FieldKind::STATE if !secret => w.state_text.push(text),
                 FieldKind::VALUE if !secret => w.values.push(text),
                 _ => {}
             }
@@ -622,13 +661,26 @@ pub(crate) fn words_of(
     {
         w.values.push(t.to_string());
     }
-    // A password field's description is its own help text, never its contents; it is kept.
-    w.description = entry
-        .sem
-        .text
-        .as_deref()
-        .and_then(|t| t.description.as_ref())
-        .map(ToString::to_string);
+    // A secret node's description, link destination, shortcut and details are metadata that
+    // must not be spoken or read: fail closed before any `info.*` answer.
+    if !secret {
+        let text = entry.sem.text.as_deref();
+        w.description = text
+            .and_then(|t| t.description.as_ref())
+            .map(ToString::to_string);
+        w.link_destination = text
+            .and_then(|t| t.link_destination.as_ref())
+            .map(ToString::to_string);
+        w.focus_shortcut = text
+            .and_then(|t| t.key_shortcuts.as_ref())
+            .map(ToString::to_string);
+        w.details_target = text.and_then(|t| t.details_target);
+        w.has_details = entry
+            .sem
+            .flags
+            .contains(gorca_model::sem::SemFlags::HAS_DETAILS)
+            || w.details_target.is_some();
+    }
     w
 }
 

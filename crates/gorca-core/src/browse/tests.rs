@@ -2521,6 +2521,7 @@ fn acts(fx: &ReaderEffects) -> Vec<(DocAction, DocNodeId)> {
             | WebEffect::Activity { .. }
             | WebEffect::ProbeActions { .. }
             | WebEffect::SecretWindow { .. }
+            | WebEffect::Relatch { .. }
             | WebEffect::Label { .. } => None,
         })
         .collect()
@@ -2623,6 +2624,7 @@ fn selections(fx: &ReaderEffects) -> Vec<gorca_model::SelectionSpec<DocNodeId>> 
             DocAction::Focus
             | DocAction::Click
             | DocAction::ClickAnnounced { .. }
+            | DocAction::Invoke(_)
             | DocAction::ReleaseField
             | DocAction::ScrollIntoView
             | DocAction::ScrollToOffset(_)
@@ -2745,6 +2747,7 @@ fn last_select_req(fx: &ReaderEffects) -> Option<u32> {
         | WebEffect::Activity { .. }
         | WebEffect::ProbeActions { .. }
         | WebEffect::SecretWindow { .. }
+        | WebEffect::Relatch { .. }
         | WebEffect::Label { .. }
         | WebEffect::Act { .. } => None,
     })
@@ -3192,6 +3195,7 @@ fn live_msg(text: &str, assertive: bool) -> ReaderMsg {
         msg: crate::doc_actor::live::LiveMsg {
             text: Arc::from(text),
             assertive,
+            region: None,
         },
     })
 }
@@ -5214,6 +5218,7 @@ fn an_early_wake_keeps_the_hold_deadline_armed_and_the_hold_ends_on_time() {
 }
 
 mod input_profile_tests;
+mod m7_quicknav;
 mod policy_tests;
 mod vaction_tests;
 mod web_gap_tests;

@@ -1076,6 +1076,44 @@ mod tests {
                         "table.last_column",
                         "table.say_all_row",
                         "table.say_all_column",
+                        // Block C quick nav categories ship unbound in the Orca presets.
+                        "quicknav.next.slider",
+                        "quicknav.prev.slider",
+                        "quicknav.next.grouping",
+                        "quicknav.prev.grouping",
+                        "quicknav.next.tab",
+                        "quicknav.prev.tab",
+                        "quicknav.next.figure",
+                        "quicknav.prev.figure",
+                        "quicknav.next.menu_item",
+                        "quicknav.prev.menu_item",
+                        "quicknav.next.toggle_button",
+                        "quicknav.prev.toggle_button",
+                        "quicknav.next.progress_bar",
+                        "quicknav.prev.progress_bar",
+                        "quicknav.next.math",
+                        "quicknav.prev.math",
+                        "quicknav.next.live_region",
+                        "quicknav.prev.live_region",
+                        "quicknav.next.last_live_region",
+                        "quicknav.prev.last_live_region",
+                        "quicknav.next.same_style",
+                        "quicknav.prev.same_style",
+                        "quicknav.next.different_style",
+                        "quicknav.prev.different_style",
+                        "quicknav.next.reference",
+                        "quicknav.prev.reference",
+                        "quicknav.next.heading7",
+                        "quicknav.prev.heading7",
+                        "quicknav.next.heading8",
+                        "quicknav.prev.heading8",
+                        "quicknav.next.heading9",
+                        "quicknav.prev.heading9",
+                        "info.focus_shortcut",
+                        "info.link_destination",
+                        "info.details",
+                        "gorca.quit",
+                        "browse.refresh",
                     ]
                 } else {
                     &[
@@ -1083,6 +1121,33 @@ mod tests {
                         "review.toggle",
                         "quicknav.next.article",
                         "quicknav.prev.article",
+                        // Block C quick nav categories fit the NVDA base keys; they ship unbound.
+                        "quicknav.next.slider",
+                        "quicknav.prev.slider",
+                        "quicknav.next.grouping",
+                        "quicknav.prev.grouping",
+                        "quicknav.next.tab",
+                        "quicknav.prev.tab",
+                        "quicknav.next.figure",
+                        "quicknav.prev.figure",
+                        "quicknav.next.menu_item",
+                        "quicknav.prev.menu_item",
+                        "quicknav.next.toggle_button",
+                        "quicknav.prev.toggle_button",
+                        "quicknav.next.progress_bar",
+                        "quicknav.prev.progress_bar",
+                        "quicknav.next.math",
+                        "quicknav.prev.math",
+                        "quicknav.next.live_region",
+                        "quicknav.prev.live_region",
+                        "quicknav.next.last_live_region",
+                        "quicknav.prev.last_live_region",
+                        "quicknav.next.same_style",
+                        "quicknav.prev.same_style",
+                        "quicknav.next.different_style",
+                        "quicknav.prev.different_style",
+                        "quicknav.next.reference",
+                        "quicknav.prev.reference",
                     ]
                 };
                 // ADR-0025 QM-1: the middle click and the Orca-style item clicks ship unbound.
@@ -1106,12 +1171,9 @@ mod tests {
                     "vactions.primary",
                     "report.virtual_buttons_toggle",
                     "report.synthetic_structure_toggle",
-                    "report.actions_hint_cycle",
-                    // ADR-0034 §2.2: the list commands ship unbound in all four presets and are
-                    // listed in the command list.
-                    "input.command_list",
+                    // ADR-0034 §2.2: these list commands ship unbound in all four presets and
+                    // are listed in the command list.
                     "speech.history_list",
-                    "notifications.list",
                     "find.history_list",
                     // ADR-0034 §2.8 / ADR-0035 §2.7: the new report quick toggles ship unbound
                     // like the existing ones.
@@ -1126,18 +1188,6 @@ mod tests {
                     // M21: surface stepping ships unbound in every preset (command list).
                     "review.next_surface",
                     "review.prev_surface",
-                    // ADR-0036 §4.1: experimental preview commands ship unbound in every preset
-                    // so a user who never enables preview sees no new grabs or swallowed keys.
-                    "info.coverage",
-                    "browse.coverage_list",
-                    "browse.coverage_alternative",
-                    "browse.related",
-                    "browse.gist",
-                    // ADR-0039 §7: experience/map commands ship unbound by default.
-                    "info.suggestions",
-                    "browse.map",
-                    "browse.experience_map",
-                    "experience.reset",
                     // ADR-0039 §7 report quick toggles ship unbound by default.
                     "report.suggestions_adaptive_toggle",
                     "report.map_fallback_toggle",
@@ -1145,17 +1195,8 @@ mod tests {
                     "report.experience_reset_toggle",
                     "report.experience_unavailable_toggle",
                     "report.map_cell_toggle",
-                    // ADR-0002 §8.2 / ADR-0039 §5.3: map navigation has mode-local defaults in
-                    // `[keymap.map]` (arrows/Enter/Space/Escape/Tab/Backspace/l/w/f). The open,
-                    // source and exit entry points stay unbound; `map.zoom_out` exits at the top.
-                    "map.open",
-                    "map.exit",
-                    // 0.9d0 QF-3: the explicit map-source selector is provisional and ships
-                    // unbound; `map.open` stays the content-first default.
-                    "map.source",
-                    // ADR-0012 §2.9: onboarding commands are explicit CLI/chooser entry points
-                    // and ship unbound in every preset.
-                    "onboarding.start",
+                    // ADR-0012 §2.9: reset and status are explicit CLI/chooser entry points;
+                    // `onboarding.start` is bound in focus/browse/review.
                     "onboarding.reset",
                     "onboarding.status",
                 ];
@@ -1171,8 +1212,103 @@ mod tests {
         }
     }
 
+    /// Owner-approved quick-access defaults (2026-12-25): every preset binds the feature
+    /// commands in their allowed contexts, with no duplicate or invalid bindings.
     #[test]
-    fn nvda_desktop_where_am_i_is_gorca_tab_and_planned_commands_are_inert() {
+    fn presets_bind_quick_access_commands_in_allowed_contexts() {
+        use gorca_config::ContextName;
+        let focus = [
+            ("gorca+alt+c", "info.coverage"),
+            ("gorca+alt+l", "browse.coverage_list"),
+            ("gorca+alt+a", "browse.coverage_alternative"),
+            ("gorca+alt+r", "browse.related"),
+            ("gorca+alt+s", "info.suggestions"),
+            ("gorca+alt+e", "browse.experience_map"),
+            ("gorca+alt+g", "browse.gist"),
+            ("gorca+alt+n", "notifications.list"),
+            ("gorca+alt+h", "input.command_list"),
+            ("gorca+alt+o", "onboarding.start"),
+            ("gorca+alt+x", "experience.reset"),
+            ("gorca+alt+shift+m", "map.open"),
+            ("gorca+alt+shift+s", "map.source"),
+        ];
+        let browse = [
+            ("gorca+alt+c", "info.coverage"),
+            ("gorca+alt+l", "browse.coverage_list"),
+            ("gorca+alt+a", "browse.coverage_alternative"),
+            ("gorca+alt+r", "browse.related"),
+            ("gorca+alt+m", "browse.map"),
+            ("gorca+alt+s", "info.suggestions"),
+            ("gorca+alt+e", "browse.experience_map"),
+            ("gorca+alt+g", "browse.gist"),
+            ("gorca+alt+n", "notifications.list"),
+            ("gorca+alt+h", "input.command_list"),
+            ("gorca+alt+o", "onboarding.start"),
+            ("gorca+alt+x", "experience.reset"),
+            ("gorca+alt+shift+m", "map.open"),
+            ("gorca+alt+shift+s", "map.source"),
+        ];
+        let review = browse;
+        let map = [("q", "map.exit"), ("gorca+alt+shift+m", "map.exit")];
+        for preset in ["nvda", "orca"] {
+            for layout in ["desktop", "laptop"] {
+                let text = format!("[keyboard]\npreset=\"{preset}\"\nlayout=\"{layout}\"\n");
+                let l = load(Some(&text), &Presets::builtin());
+                assert!(
+                    l.diags.is_empty(),
+                    "{preset}/{layout}: duplicate or invalid binding: {:?}",
+                    l.diags
+                );
+                let c = compiled(&text);
+                assert!(
+                    c.diags.is_empty(),
+                    "{preset}/{layout}: invalid command or context: {:?}",
+                    c.diags
+                );
+                let check = |ctx: ContextName, want: &[(&str, &str)]| {
+                    let table = l.keymap.table(ctx).unwrap_or_else(|| panic!("{ctx:?}"));
+                    for (chord, cmd) in want {
+                        let spec = gorca_config::ChordSpec::parse(chord).expect(chord);
+                        assert_eq!(
+                            table.get(&spec).and_then(|b| b.as_deref()),
+                            Some(*cmd),
+                            "{preset}/{layout} {ctx:?} {chord}"
+                        );
+                    }
+                };
+                check(ContextName::Focus, &focus);
+                check(ContextName::Browse, &browse);
+                check(ContextName::Review, &review);
+                check(ContextName::Map, &map);
+                // browse.map is not allowed in focus; it must not appear there.
+                let focus_table = l.keymap.table(ContextName::Focus).unwrap();
+                let m = gorca_config::ChordSpec::parse("gorca+alt+m").unwrap();
+                assert!(!focus_table.contains_key(&m) || focus_table[&m].is_none());
+                // The actions menu and hint cycle are bound in every preset without duplicates.
+                let g = l.keymap.table(ContextName::Global).unwrap();
+                let hint = gorca_config::ChordSpec::parse("gorca+ctrl+shift+a").unwrap();
+                assert_eq!(
+                    g.get(&hint).and_then(|b| b.as_deref()),
+                    Some("report.actions_hint_cycle"),
+                    "{preset}/{layout}"
+                );
+                let menu_chord = if preset == "nvda" && layout == "laptop" {
+                    "gorca+ctrl+alt+a"
+                } else {
+                    "gorca+shift+a"
+                };
+                let menu = gorca_config::ChordSpec::parse(menu_chord).unwrap();
+                assert_eq!(
+                    g.get(&menu).and_then(|b| b.as_deref()),
+                    Some("vactions.menu"),
+                    "{preset}/{layout}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn nvda_desktop_where_am_i_is_gorca_tab_and_m7_info_commands_are_active() {
         let c = compiled("");
         let b = c
             .keymap
@@ -1186,12 +1322,15 @@ mod tests {
             .unwrap();
         assert_eq!(implemented.cmd, CoreCmd::InfoReadWindow.id());
         assert!(implemented.active, "M21: read window is implemented");
-        let planned = c
+        let shortcut = c
             .keymap
             .lookup(ModeKind::Focus, key(false, Modifiers::SHIFT, "kp_down"), 1)
             .unwrap();
-        assert_eq!(planned.cmd, CoreCmd::InfoFocusShortcut.id());
-        assert!(!planned.active, "M4 command: bound but inert (KC-10)");
+        assert_eq!(shortcut.cmd, CoreCmd::InfoFocusShortcut.id());
+        assert!(
+            shortcut.active,
+            "M7: the focus-shortcut command is implemented"
+        );
         // Only implemented chords are grabbed (K-1).
         assert!(
             c.keymap
@@ -2327,15 +2466,26 @@ mod tests {
         for preset in ["nvda", "orca"] {
             for layout in ["desktop", "laptop"] {
                 let text = format!("[keyboard]\npreset=\"{preset}\"\nlayout=\"{layout}\"\n");
-                // Every map.* binding lives in the Map context, never in global or another mode.
+                // Map navigation bindings live in the Map context; `map.open` and `map.source`
+                // are entry points bound in focus/browse/review (never global or modal contexts).
                 let loaded = load(Some(&text), &Presets::builtin());
                 for (ctx, _chord, cmd) in loaded.keymap.bound() {
                     if cmd.starts_with("map.") {
-                        assert_eq!(
-                            ctx,
-                            ContextName::Map,
-                            "{preset}/{layout}: {cmd} bound in {ctx:?}"
-                        );
+                        if matches!(cmd, "map.open" | "map.source") {
+                            assert!(
+                                matches!(
+                                    ctx,
+                                    ContextName::Focus | ContextName::Browse | ContextName::Review
+                                ),
+                                "{preset}/{layout}: {cmd} bound in {ctx:?}"
+                            );
+                        } else {
+                            assert_eq!(
+                                ctx,
+                                ContextName::Map,
+                                "{preset}/{layout}: {cmd} bound in {ctx:?}"
+                            );
+                        }
                     }
                 }
                 // Map mode taps reach each map command; global chords still work in Map.

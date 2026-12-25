@@ -36,6 +36,7 @@ use crate::representation::{
     RepresentationRuntime, ScopeField, ScopeNodeRef, fixture_key,
 };
 use crate::review::cursor::ReviewNode;
+use crate::review::{ReviewCursor, ReviewFrom, ReviewKind, ReviewOrigin};
 
 const CANARY: &str = "hunter2-canary";
 const REDACTED_CANARY: &str = "redacted-canary";
@@ -695,6 +696,423 @@ fn cold_coverage_chooser_retries_pending_page_on_worker_reply() {
 }
 
 #[test]
+fn live_mirror_revision_bumps_keep_coverage_ready_and_accept_newer_snapshots() {
+    let (rt, rx) = RepresentationRuntime::enabled(
+        false,
+        false,
+        GraphKeys::process_keys(),
+        crate::representation::FIELD_DEADLINE,
+    );
+    let mut rx = rx.expect("queue");
+    let mut f = preview_setup(rt.clone());
+    let fx = f.run(CoreCmd::InfoCoverage, 1);
+    assert_eq!(spoken_text(&fx), "coverage not ready yet");
+    let req = rx.try_recv().expect("cold coverage request");
+    assert_eq!(req.key.scope, GraphScope::Surface(key(2)));
+    let reply = rt.run_job_now(req);
+    assert!(matches!(reply, ReprReply::Built { .. }));
+    let _ = f.reader.handle(
+        ReaderMsg::Background(BackgroundMsg::Representation(Box::new(reply))),
+        f.now,
+    );
+    let fx = f.run(CoreCmd::InfoCoverage, 1);
+    assert!(spoken_text(&fx).contains("window:"), "{}", spoken_text(&fx));
+
+    let handle = f.reader.dir.handle(app()).expect("mirror handle");
+    let rev0 = MirrorRead::revision(&handle);
+    f.writer.apply(
+        SnapshotBatch {
+            nodes: vec![sem_snap(
+                5,
+                SemRole::Math,
+                "Formula revised",
+                Some(2),
+                &[],
+                false,
+            )],
+            ..Default::default()
+        },
+        ApplyOrigin::Push,
+    );
+    let rev1 = MirrorRead::revision(&handle);
+    assert!(rev1 > rev0, "a mirror apply bumps the revision");
+
+    // A fast revision bump serves the last Ready field and queues one coalesced refresh.
+    let fx = f.run(CoreCmd::InfoCoverage, 1);
+    let said = spoken_text(&fx);
+    assert!(
+        said.contains("window:"),
+        "stale Ready stays usable: {said:?}"
+    );
+    assert!(!said.contains("not ready"), "{said:?}");
+    let refresh = rx.try_recv().expect("stale Ready queues a refresh");
+    assert_eq!(refresh.key.revision, rev1);
+    let fx = f.run(CoreCmd::InfoCoverage, 1);
+    assert!(spoken_text(&fx).contains("window:"));
+    assert!(rx.try_recv().is_err(), "one refresh is already in flight");
+
+    // Another mirror write arrives before the worker starts: the worker snapshot captures the
+    // newer revision and its key is accepted instead of being stale-dropped.
+    f.writer.apply(
+        SnapshotBatch {
+            nodes: vec![sem_snap(
+                6,
+                SemRole::Img,
+                "Diagram revised",
+                Some(2),
+                &[],
+                false,
+            )],
+            ..Default::default()
+        },
+        ApplyOrigin::Push,
+    );
+    let rev2 = MirrorRead::revision(&handle);
+    assert!(rev2 > rev1);
+    let reply2 = rt.run_job_now(refresh);
+    let ReprReply::Built { field, .. } = &reply2 else {
+        panic!("newer live snapshot must be accepted, got {reply2:?}");
+    };
+    assert_eq!(field.key.revision, rev2);
+    assert!(rt.complete(&reply2));
+    assert_eq!(rt.counters().snapshot().field_stale_drops, 0);
+    let source = crate::representation::ScopeSource::Surface(key(2), handle);
+    let field = match rt.lookup(&source, rt.epoch(), &avail_warm(), &DEFAULT_CONTEXT) {
+        crate::representation::CacheLookup::Ready(field) => field,
+        other => panic!("expected ready field after refresh, got {other:?}"),
+    };
+    assert_eq!(field.key.revision, rev2);
+    assert!(
+        rx.try_recv().is_err(),
+        "fresh revision needs no further build"
+    );
+    let fx = f.run(CoreCmd::InfoCoverage, 1);
+    let said = spoken_text(&fx);
+    assert!(said.contains("window:"), "{said:?}");
+    assert!(!said.contains(CANARY), "{said:?}");
+}
+
+#[test]
+fn coverage_chooser_and_alternative_respond_on_stale_ready_after_mirror_bump() {
+    let (rt, rx) = RepresentationRuntime::enabled(
+        false,
+        false,
+        GraphKeys::process_keys(),
+        crate::representation::FIELD_DEADLINE,
+    );
+    let mut rx = rx.expect("queue");
+    let mut f = preview_setup(rt.clone());
+    let _ = f.run(CoreCmd::InfoCoverage, 1);
+    let req = rx.try_recv().expect("cold request");
+    let reply = rt.run_job_now(req);
+    assert!(matches!(reply, ReprReply::Built { .. }));
+    let _ = f.reader.handle(
+        ReaderMsg::Background(BackgroundMsg::Representation(Box::new(reply))),
+        f.now,
+    );
+    f.writer.apply(
+        SnapshotBatch {
+            nodes: vec![sem_snap(
+                5,
+                SemRole::Math,
+                "Formula revised",
+                Some(2),
+                &[],
+                false,
+            )],
+            ..Default::default()
+        },
+        ApplyOrigin::Push,
+    );
+    let fx = f.run(CoreCmd::BrowseCoverageList, 1);
+    assert!(matches!(f.reader.mode(), Mode::Chooser { .. }));
+    let said = spoken_text(&fx);
+    assert!(said.contains("scope coverage"), "{said:?}");
+    assert!(!said.contains("not ready"), "{said:?}");
+    assert!(matches!(
+        rx.try_recv(),
+        Ok(req) if matches!(req.kind, ReprRequestKind::Field)
+    ));
+    let mut close = ReaderEffects::new();
+    f.reader.chooser_cancel(&mut close);
+    let fx = f.run(CoreCmd::BrowseCoverageAlternative, 1);
+    let said = spoken_text(&fx);
+    assert!(
+        !said.contains("not Ready") && !said.contains("not ready"),
+        "{said:?}"
+    );
+    assert!(!said.contains("unavailable"), "{said:?}");
+}
+
+/// M6: a stale Ready field in an open coverage chooser queues exactly one bounded refresh;
+/// when that pending refresh expires (worker stalled or never replied) the chooser keeps the
+/// Ready field, issues no second request and arms no further timer (no 255 ms retry loop).
+#[test]
+fn stale_ready_coverage_chooser_refreshes_once_and_stops_after_deadline() {
+    let (rt, rx) = RepresentationRuntime::enabled(
+        false,
+        false,
+        GraphKeys::process_keys(),
+        crate::representation::FIELD_DEADLINE,
+    );
+    let mut rx = rx.expect("queue");
+    let mut f = preview_setup(rt.clone());
+    insert_field(&mut f, &rt, false);
+    // A live mirror write moves the revision: the Ready field is now stale.
+    f.writer.apply(
+        SnapshotBatch {
+            nodes: vec![sem_snap(
+                4,
+                SemRole::StaticText,
+                "Alpha revised",
+                Some(2),
+                &[],
+                false,
+            )],
+            ..Default::default()
+        },
+        ApplyOrigin::Push,
+    );
+    let fx = f.run(CoreCmd::BrowseCoverageList, 1);
+    assert!(matches!(f.reader.mode(), Mode::Chooser { .. }));
+    assert!(spoken_text(&fx).contains("scope coverage"));
+    let req = rx
+        .try_recv()
+        .expect("stale Ready chooser queues one refresh");
+    assert!(matches!(req.kind, ReprRequestKind::Field));
+    assert!(rx.try_recv().is_err(), "one refresh in flight at most");
+    assert!(
+        fx.iter().any(|e| matches!(e, ReaderEffect::ArmTimer(_))),
+        "the pending refresh arms its deadline"
+    );
+    rt.force_deadlines_past();
+    let fx = f
+        .reader
+        .handle(ReaderMsg::Timer, f.now + std::time::Duration::from_secs(1));
+    assert!(
+        rx.try_recv().is_err(),
+        "expiry of the pending refresh must not queue another one"
+    );
+    assert!(
+        !fx.iter().any(|e| matches!(e, ReaderEffect::ArmTimer(_))),
+        "expiry of the pending refresh must not re-arm the chooser timer: {fx:?}"
+    );
+    assert!(
+        matches!(f.reader.mode(), Mode::Chooser { .. }),
+        "the stale Ready field still serves the open chooser"
+    );
+    // A later timer tick is silent and queues nothing either.
+    let fx = f
+        .reader
+        .handle(ReaderMsg::Timer, f.now + std::time::Duration::from_secs(2));
+    assert!(rx.try_recv().is_err());
+    assert!(!fx.iter().any(|e| matches!(e, ReaderEffect::ArmTimer(_))));
+    let mut close = ReaderEffects::new();
+    f.reader.chooser_cancel(&mut close);
+}
+
+#[test]
+fn semantic_alternative_responds_after_live_mirror_revision_bump() {
+    let (rt, rx) = semantic_alt_runtime(true, true);
+    let mut rx = rx.expect("queue");
+    let mut f = preview_setup(rt.clone());
+    insert_field(&mut f, &rt, false);
+    let handle = f.reader.dir.handle(app()).expect("mirror handle");
+    let rev0 = MirrorRead::revision(&handle);
+    f.writer.apply(
+        SnapshotBatch {
+            nodes: vec![sem_snap(
+                4,
+                SemRole::StaticText,
+                "Alpha revised",
+                Some(2),
+                &[],
+                false,
+            )],
+            ..Default::default()
+        },
+        ApplyOrigin::Push,
+    );
+    assert!(MirrorRead::revision(&handle) > rev0);
+    let _ = f.reader.handle(
+        ReaderMsg::Focus(crate::FocusLaneMsg::FocusChanged { node: key(6) }),
+        f.now,
+    );
+    let fx = f.run(CoreCmd::BrowseCoverageAlternative, 1);
+    assert_eq!(spoken_text(&fx), "semantic alternative not ready yet");
+    let mut semantic = None;
+    while let Ok(req) = rx.try_recv() {
+        if matches!(req.kind, ReprRequestKind::SemanticAlternative { .. }) {
+            semantic = Some(req);
+            break;
+        }
+    }
+    let req = semantic.expect("semantic alternative request queued");
+    let reply = rt.run_job_now(req);
+    assert!(matches!(
+        reply,
+        ReprReply::SemanticAltDone { alt: Some(_), .. }
+    ));
+    let _ = f.reader.handle(
+        ReaderMsg::Background(BackgroundMsg::Representation(Box::new(reply))),
+        f.now,
+    );
+    let fx = f.run(CoreCmd::BrowseCoverageAlternative, 1);
+    let said = spoken_text(&fx);
+    assert!(said.contains("nearby covered content:"), "{said:?}");
+    assert!(said.contains("Alpha"), "{said:?}");
+    assert!(!said.contains(CANARY), "{said:?}");
+    assert!(matches!(f.reader.mode(), Mode::Review { .. }));
+}
+
+#[test]
+fn coverage_scope_selection_matches_focus_and_review_desktop_surface() {
+    let rt = RepresentationRuntime::cache_only(false, false);
+    let mut f = preview_setup(rt);
+    let focus = f.reader.coverage_context().expect("focus scope");
+    assert_eq!(focus.source.scope(), GraphScope::Surface(key(2)));
+    assert_eq!(focus.current, Some(ReviewNode::Node(key(5))));
+
+    let origin = ReviewOrigin {
+        node: ReviewNode::Desktop,
+        from: ReviewFrom::Focus,
+    };
+    let cursor = ReviewCursor::at(ReviewNode::Desktop, ReviewKind::Object);
+    let _ = f.reader.handle(
+        ReaderMsg::Mode(ModeMsg::EnterReview { origin, cursor }),
+        f.now,
+    );
+    let desktop = f.reader.coverage_context().expect("review desktop scope");
+    assert_eq!(desktop.source.scope(), GraphScope::Desktop);
+    assert_eq!(desktop.current, Some(ReviewNode::Desktop));
+
+    let cursor = ReviewCursor::at(ReviewNode::Node(key(5)), ReviewKind::Object);
+    let _ = f.reader.handle(
+        ReaderMsg::Mode(ModeMsg::EnterReview { origin, cursor }),
+        f.now,
+    );
+    let node = f.reader.coverage_context().expect("review node scope");
+    assert_eq!(node.source.scope(), GraphScope::Surface(key(2)));
+    assert_eq!(node.current, Some(ReviewNode::Node(key(5))));
+}
+
+#[test]
+fn desktop_scope_cold_builds_and_warms_coverage_and_chooser() {
+    let (rt, rx) = RepresentationRuntime::enabled(
+        false,
+        false,
+        GraphKeys::process_keys(),
+        crate::representation::FIELD_DEADLINE,
+    );
+    let mut rx = rx.expect("queue");
+    let mut f = preview_setup(rt.clone());
+    f.reader.focus = FocusState::NoFocus;
+    let fx = f.run(CoreCmd::InfoCoverage, 1);
+    assert_eq!(spoken_text(&fx), "coverage not ready yet");
+    let req = rx.try_recv().expect("desktop request");
+    assert_eq!(req.key.scope, GraphScope::Desktop);
+    let reply = rt.run_job_now(req);
+    assert!(matches!(reply, ReprReply::Built { .. }));
+    let _ = f.reader.handle(
+        ReaderMsg::Background(BackgroundMsg::Representation(Box::new(reply))),
+        f.now,
+    );
+    let fx = f.run(CoreCmd::InfoCoverage, 1);
+    let said = spoken_text(&fx);
+    assert!(said.contains("desktop:"), "{said:?}");
+    assert!(said.contains("covered"), "{said:?}");
+    assert!(!said.contains(CANARY), "{said:?}");
+    let fx = f.run(CoreCmd::BrowseCoverageList, 1);
+    assert!(matches!(f.reader.mode(), Mode::Chooser { .. }));
+    let said = spoken_text(&fx);
+    assert!(said.contains("scope coverage"), "{said:?}");
+    assert!(!said.contains(CANARY), "{said:?}");
+}
+
+#[test]
+fn terminal_surface_scope_builds_redacted_structure_for_coverage() {
+    const TERMINAL_CANARY: &str = "terminal-canary-text";
+    let (rt, rx) = RepresentationRuntime::enabled(
+        false,
+        false,
+        GraphKeys::process_keys(),
+        crate::representation::FIELD_DEADLINE,
+    );
+    let mut rx = rx.expect("queue");
+    let mut f = preview_setup(rt.clone());
+    f.writer.apply(
+        SnapshotBatch {
+            nodes: vec![
+                sem_snap(
+                    2,
+                    SemRole::Window,
+                    "Preview window",
+                    Some(1),
+                    &[4, 5, 6, 7, 8, 20],
+                    false,
+                ),
+                sem_snap(
+                    20,
+                    SemRole::Terminal,
+                    "Terminal window",
+                    Some(2),
+                    &[21],
+                    false,
+                ),
+                sem_snap(
+                    21,
+                    SemRole::StaticText,
+                    TERMINAL_CANARY,
+                    Some(20),
+                    &[],
+                    false,
+                ),
+            ],
+            ..Default::default()
+        },
+        ApplyOrigin::Push,
+    );
+    let _ = f.reader.handle(
+        ReaderMsg::Focus(crate::FocusLaneMsg::FocusChanged { node: key(21) }),
+        f.now,
+    );
+    let fx = f.run(CoreCmd::InfoCoverage, 1);
+    assert_eq!(spoken_text(&fx), "coverage not ready yet");
+    let req = rx.try_recv().expect("terminal surface request");
+    assert_eq!(req.key.scope, GraphScope::Surface(key(2)));
+    let reply = rt.run_job_now(req);
+    assert!(matches!(reply, ReprReply::Built { .. }));
+    let _ = f.reader.handle(
+        ReaderMsg::Background(BackgroundMsg::Representation(Box::new(reply))),
+        f.now,
+    );
+    let handle = f.reader.dir.handle(app()).expect("mirror handle");
+    let source = crate::representation::ScopeSource::Surface(key(2), handle);
+    let field = match rt.lookup(&source, rt.epoch(), &avail_warm(), &DEFAULT_CONTEXT) {
+        crate::representation::CacheLookup::Ready(field) => field,
+        other => panic!("terminal field should be ready, got {other:?}"),
+    };
+    assert!(
+        field
+            .snapshot
+            .identities
+            .iter()
+            .any(|id| id.role == SemRole::Terminal as u16 && id.redacted),
+        "terminal role remains as redacted structure"
+    );
+    assert!(!format!("{field:?}").contains(TERMINAL_CANARY));
+    let fx = f.run(CoreCmd::InfoCoverage, 1);
+    let said = spoken_text(&fx);
+    assert!(said.contains("window:"), "{said:?}");
+    assert!(!said.contains("not ready"), "{said:?}");
+    assert!(!said.contains(TERMINAL_CANARY), "{said:?}");
+    assert!(!said.contains(CANARY), "{said:?}");
+    let fx = f.run(CoreCmd::BrowseCoverageList, 1);
+    assert!(matches!(f.reader.mode(), Mode::Chooser { .. }));
+    assert!(!spoken_text(&fx).contains(TERMINAL_CANARY));
+}
+
+#[test]
 fn preview_commands_handle_no_scope_and_no_items() {
     let rt = RepresentationRuntime::cache_only(false, false);
     let mut f = preview_setup(rt.clone());
@@ -821,6 +1239,27 @@ fn private_window_drops_all_cached_fields() {
     );
     drop(fx);
     assert_eq!(rt.cached_entries(), 0);
+}
+
+/// S1/X-6: a secret mark in the document bumps the privacy epoch, drops cached fields and
+/// closes an open preview chooser, so a pre-secret Ready field is never served again.
+#[test]
+fn secret_marked_bumps_the_epoch_and_closes_the_coverage_chooser() {
+    let rt = RepresentationRuntime::cache_only(false, false);
+    let mut f = preview_setup(rt.clone());
+    insert_field(&mut f, &rt, false);
+    let epoch = rt.epoch();
+    let _ = f.run(CoreCmd::BrowseCoverageList, 1);
+    assert!(matches!(f.reader.mode(), Mode::Chooser { .. }));
+    let fx = f.reader.handle(
+        ReaderMsg::Doc(crate::doc_actor::DocNotice::SecretMarked { doc: DocId(1) }),
+        f.now,
+    );
+    drop(fx);
+    assert_eq!(rt.epoch().0, epoch.0 + 1, "privacy epoch bumped");
+    assert_eq!(rt.cached_entries(), 0, "pre-secret fields dropped");
+    assert!(f.reader.chooser.is_none(), "preview chooser closed");
+    assert!(!matches!(f.reader.mode(), Mode::Chooser { .. }));
 }
 
 fn snap_named(
