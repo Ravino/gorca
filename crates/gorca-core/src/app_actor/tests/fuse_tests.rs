@@ -626,10 +626,15 @@ fn x6_mark_revokes_representation_cache_and_notifies_reader() {
         }
     }
     assert!(revoked, "the X-6 mark must notify the Reader");
-    assert_eq!(
-        rt.epoch().0,
-        epoch_before.0 + 1,
-        "the X-6 mark bumps the privacy epoch"
+    // The fuse step budget is a wall-clock slice (200 µs): on a slow/loaded runner the marked
+    // subtree can be published over two steps, and `take_x6_marked` intentionally reports the
+    // mark again while entries remain pending, so one mark may bump the privacy epoch more than
+    // once. Assert that the epoch advanced, not that it advanced by exactly one.
+    assert!(
+        rt.epoch().0 > epoch_before.0,
+        "the X-6 mark must advance the privacy epoch (before {}, after {})",
+        epoch_before.0,
+        rt.epoch().0
     );
 }
 
