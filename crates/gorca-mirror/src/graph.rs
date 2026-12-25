@@ -27,6 +27,7 @@ pub fn snapshot(
         handle,
         surface,
         meta,
+        children_by_parent: Some(handle.live_children_map()),
     };
     build_snapshot(&provider, GraphScope::Surface(surface), limits, keys, epoch)
 }
@@ -44,6 +45,7 @@ pub fn snapshot_with_ids(
         handle,
         surface,
         meta,
+        children_by_parent: Some(handle.live_children_map()),
     };
     build_snapshot_with_ids(&provider, GraphScope::Surface(surface), limits, keys, epoch)
 }
@@ -91,6 +93,7 @@ impl MirrorHandle {
             handle: self,
             surface,
             meta,
+            children_by_parent: None,
         };
         StablePath::of(&provider, node, keys)
     }
@@ -105,6 +108,9 @@ struct MirrorProvider<'a> {
     handle: &'a MirrorHandle,
     surface: NodeKey,
     meta: GraphMeta,
+    /// Live parent -> children links for graph snapshots built over a lazily-filled mirror whose
+    /// parent snapshots carry only a child count; `None` for `StablePath` (Known lists only).
+    children_by_parent: Option<HashMap<NodeKey, Vec<NodeKey>>>,
 }
 
 fn role_of(snap: &NodeSnapshot) -> u16 {
@@ -132,8 +138,22 @@ impl NodeProvider for MirrorProvider<'_> {
 
     fn children(&self, id: NodeKey, f: &mut dyn FnMut(NodeKey)) {
         let Some(snap) = self.snap(id) else { return };
-        if let ChildList::Known(list) = snap.children() {
+        if let ChildList::Known(list) = snap.children()
+            && !list.is_empty()
+        {
             for &c in list {
+                if self.snap(c).is_some() {
+                    f(c);
+                }
+            }
+            return;
+        }
+        if let Some(children) = self
+            .children_by_parent
+            .as_ref()
+            .and_then(|map| map.get(&id))
+        {
+            for &c in children {
                 if self.snap(c).is_some() {
                     f(c);
                 }
@@ -144,12 +164,19 @@ impl NodeProvider for MirrorProvider<'_> {
     fn child_count(&self, id: NodeKey) -> u16 {
         let Some(snap) = self.snap(id) else { return 0 };
         match snap.children() {
-            ChildList::Known(list) => {
+            ChildList::Known(list) if !list.is_empty() => {
                 u16::try_from(list.iter().filter(|k| self.snap(**k).is_some()).count())
                     .unwrap_or(u16::MAX)
             }
             ChildList::Count(n) => u16::try_from(*n).unwrap_or(u16::MAX),
-            ChildList::Unknown => 0,
+            ChildList::Known(_) | ChildList::Unknown => self
+                .children_by_parent
+                .as_ref()
+                .and_then(|map| map.get(&id))
+                .map_or(0, |children| {
+                    u16::try_from(children.iter().filter(|k| self.snap(**k).is_some()).count())
+                        .unwrap_or(u16::MAX)
+                }),
         }
     }
 
@@ -179,12 +206,18 @@ impl NodeProvider for MirrorProvider<'_> {
                 let Some(parent) = self.snap(parent_key) else {
                     return HashMap::new();
                 };
-                let ChildList::Known(list) = parent.children() else {
-                    return HashMap::new();
+                let siblings: Vec<NodeKey> = match parent.children() {
+                    ChildList::Known(list) if !list.is_empty() => list.iter().copied().collect(),
+                    ChildList::Known(_) | ChildList::Count(_) | ChildList::Unknown => self
+                        .children_by_parent
+                        .as_ref()
+                        .and_then(|map| map.get(&parent_key))
+                        .cloned()
+                        .unwrap_or_default(),
                 };
                 let mut next: HashMap<u16, u16> = HashMap::new();
                 let mut out: HashMap<NodeKey, u16> = HashMap::new();
-                for &sib in list {
+                for sib in siblings {
                     if let Some(s) = self.snap(sib) {
                         let role = role_of(&s);
                         let idx = next.entry(role).or_insert(0);
@@ -447,6 +480,40 @@ mod tests {
 
     fn k() -> GraphKeys {
         GraphKeys::from_parts([1; 16], [2; 16])
+    }
+
+    #[test]
+    fn graph_snapshot_uses_parent_links_when_parent_child_lists_are_count_only() {
+        let (mut w, h) = mirror();
+        let window =
+            snap(1, SemRole::Window, "Win", None, &[], None).with_children(ChildList::Count(1));
+        let container =
+            snap(2, SemRole::Generic, "Box", Some(1), &[], None).with_children(ChildList::Count(2));
+        install(
+            &mut w,
+            vec![
+                window,
+                container,
+                snap(3, SemRole::StaticText, "Garden guide", Some(2), &[], None),
+                snap(4, SemRole::StaticText, "Garden tips", Some(2), &[], None),
+            ],
+        );
+        let s = h.graph_snapshot_with(
+            key(1),
+            GraphLimits::default(),
+            k(),
+            GraphMeta::default(),
+            Epoch::ZERO,
+        );
+        assert_eq!(
+            s.node_count(),
+            4,
+            "count-only parents still traverse stored children"
+        );
+        assert!(s.nodes.iter().any(|n| n.role == SemRole::StaticText as u16));
+        assert!(s.edges_of(0).any(|(to, k)| to == 1 && k == EdgeKind::Child));
+        assert!(s.edges_of(1).any(|(to, k)| to == 2 && k == EdgeKind::Child));
+        assert!(s.edges_of(1).any(|(to, k)| to == 3 && k == EdgeKind::Child));
     }
 
     #[test]

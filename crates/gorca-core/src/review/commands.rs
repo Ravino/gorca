@@ -14,8 +14,8 @@ use gorca_connector_api::{ActionReq, BackendError};
 use gorca_model::TextDelta;
 use gorca_model::sem::SemRole;
 use gorca_model::{
-    AppId, DocAction, DocId, DocNodeId, Epoch, Lookup, NodeKey, NodeSnapshot, Prio, PropMask,
-    Segment, SegmentKind, StructFlags,
+    ActivateIntent, Activation, AppId, DocAction, DocId, DocNodeId, Epoch, Lookup, NodeKey,
+    NodeSnapshot, Prio, PropMask, Segment, SegmentKind, StructFlags,
 };
 use gorca_output_api::Button;
 use gorca_rt::BudgetClass;
@@ -5759,10 +5759,17 @@ impl Reader {
                 }
                 if let Some(n) = h.read.with(|d| activate_target(d, node0)) {
                     self.web_record_action_origin(doc, n);
+                    self.cmd.doc_click_pending = Some(crate::commands::DocClickPending {
+                        doc,
+                        node: n,
+                        button: Button::Left,
+                        row: self.review_pointer_row(),
+                        at: self.now,
+                    });
                     fx.push(ReaderEffect::Web(WebEffect::Act {
                         doc,
                         node: n,
-                        act: DocAction::Click,
+                        act: DocAction::Activate(Activation::new(ActivateIntent::Primary)),
                     }));
                 } else {
                     self.say(t(M::ReviewCannotActivate), fx);
@@ -6335,7 +6342,7 @@ impl Reader {
                     self.say(t(M::ReviewCannotMoveFocus), fx);
                 }
             }
-            crate::doc_actor::DocNotice::ActionFailed { doc, gone } => {
+            crate::doc_actor::DocNotice::ActionFailed { doc, gone, .. } => {
                 if matches!(self.mode, Mode::Review { cursor, .. }
                     if matches!(cursor.nav, ReviewNode::Doc { doc: d, .. } if d == *doc))
                 {
@@ -6349,7 +6356,39 @@ impl Reader {
                     );
                 }
             }
-            crate::doc_actor::DocNotice::FirstUseful { .. }
+            crate::doc_actor::DocNotice::ActionNoAction { doc, node } => {
+                if self.doc_click_fallback(*doc, *node, fx) {
+                    return;
+                }
+                if matches!(self.mode, Mode::Review { cursor, .. }
+                    if matches!(cursor.nav, ReviewNode::Doc { doc: d, node: n } if d == *doc && n == *node))
+                {
+                    self.say(t(M::ReviewCannotActivate), fx);
+                }
+            }
+            crate::doc_actor::DocNotice::ActivateFailed { doc, node, reason } => {
+                if matches!(self.mode, Mode::Review { cursor, .. }
+                    if matches!(cursor.nav, ReviewNode::Doc { doc: d, node: n } if d == *doc && n == *node))
+                {
+                    self.say(
+                        t(match reason {
+                            gorca_doc_source_api::ActivationFailure::Changed
+                            | gorca_doc_source_api::ActivationFailure::Secret => M::WebItemGone,
+                            gorca_doc_source_api::ActivationFailure::NoMechanism
+                            | gorca_doc_source_api::ActivationFailure::Covered
+                            | gorca_doc_source_api::ActivationFailure::Unverified
+                            | gorca_doc_source_api::ActivationFailure::Busy
+                            | gorca_doc_source_api::ActivationFailure::Timeout
+                            | gorca_doc_source_api::ActivationFailure::Unavailable => {
+                                M::ReviewCannotActivate
+                            }
+                        }),
+                        fx,
+                    );
+                }
+            }
+            crate::doc_actor::DocNotice::Activated { .. }
+            | crate::doc_actor::DocNotice::FirstUseful { .. }
             | crate::doc_actor::DocNotice::Site { .. }
             | crate::doc_actor::DocNotice::PrivateWindow { .. }
             | crate::doc_actor::DocNotice::SecretMarked { .. }
@@ -6360,7 +6399,7 @@ impl Reader {
             | crate::doc_actor::DocNotice::WebApp { .. }
             | crate::doc_actor::DocNotice::WebAppOff { .. }
             | crate::doc_actor::DocNotice::Loaded { .. }
-            | crate::doc_actor::DocNotice::ActionNoAction { .. }
+            | crate::doc_actor::DocNotice::ActionDone { .. }
             | crate::doc_actor::DocNotice::ActionDisplaced { .. }
             | crate::doc_actor::DocNotice::Live { .. }
             | crate::doc_actor::DocNotice::Label { .. }
@@ -6833,7 +6872,13 @@ mod tests {
             },
         );
         let fx = f.cmd(CoreCmd::ReviewActivate);
-        assert_eq!(web_acts(&fx), vec![(link, DocAction::Click)]);
+        assert_eq!(
+            web_acts(&fx),
+            vec![(
+                link,
+                DocAction::Activate(Activation::new(ActivateIntent::Primary))
+            )]
+        );
         assert!(
             !fx.iter()
                 .any(|e| matches!(e, ReaderEffect::ReviewAct { .. })),
@@ -7251,7 +7296,6 @@ mod tests {
 
     #[test]
     fn s15_doc_pointer_rows_and_clicks_use_doc_action_first_and_the_join() {
-        use crate::commands::ItemAction;
         use crate::review::pointer::PointerRow;
         let mut f = fixture();
         let link = f.link;
@@ -7276,21 +7320,36 @@ mod tests {
         );
         assert_eq!(f.reader.review_pointer_row().locate(), None);
 
-        // Left item click: DocAction::Click on the activation target, no pointer.
+        // Left item click: the source-neutral activation request on the activation target,
+        // no pointer.
         let mut fx = ReaderEffects::new();
         f.reader.mouse_item_click(Button::Left, &mut fx);
-        assert_eq!(web_acts(&fx), vec![(link, DocAction::Click)]);
+        assert_eq!(
+            web_acts(&fx),
+            vec![(
+                link,
+                DocAction::Activate(Activation::new(ActivateIntent::Primary))
+            )]
+        );
         assert!(pointer_reqs(&fx).is_empty());
         assert_eq!(said(&fx), ["Left click"]);
 
-        // Right item click on a synthetic doc node (no native join): no location.
+        // Right item click on a synthetic doc node (no native join): ContextMenu request,
+        // no pointer fallback location.
         let mut fx = ReaderEffects::new();
         f.reader.mouse_item_click(Button::Right, &mut fx);
+        assert_eq!(
+            web_acts(&fx),
+            vec![(
+                link,
+                DocAction::Activate(Activation::new(ActivateIntent::ContextMenu))
+            )]
+        );
         assert!(pointer_reqs(&fx).is_empty());
-        assert_eq!(said(&fx), ["No location"]);
+        assert_eq!(said(&fx), ["Right click"]);
 
-        // A joined doc node: left click is DocAction first; right click is the joined node's
-        // ContextMenu action first (the runtime tries the action, then the pointer).
+        // A joined doc node: both buttons route through the source-neutral activation request
+        // (Primary left, ContextMenu right); the pointer fallback remains the next rung.
         f.set_review(
             ReviewNode::Doc {
                 doc: DocId(1),
@@ -7311,16 +7370,23 @@ mod tests {
         );
         let mut fx = ReaderEffects::new();
         f.reader.mouse_item_click(Button::Left, &mut fx);
-        assert_eq!(web_acts(&fx), vec![(link, DocAction::Click)]);
+        assert_eq!(
+            web_acts(&fx),
+            vec![(
+                link,
+                DocAction::Activate(Activation::new(ActivateIntent::Primary))
+            )]
+        );
         let mut fx = ReaderEffects::new();
         f.reader.mouse_item_click(Button::Right, &mut fx);
-        let reqs = pointer_reqs(&fx);
-        assert_eq!(reqs.len(), 1);
         assert_eq!(
-            (reqs[0].node, reqs[0].item),
-            (nk(1006), Some(ItemAction::ContextMenu))
+            web_acts(&fx),
+            vec![(
+                link,
+                DocAction::Activate(Activation::new(ActivateIntent::ContextMenu))
+            )]
         );
-        assert!(web_acts(&fx).is_empty());
+        assert!(pointer_reqs(&fx).is_empty());
 
         // item_click = pointer: the DocAction is skipped. With no pointer helper in the
         // fixture the command says why instead of sending the DocAction or a pointer request.
@@ -7331,6 +7397,72 @@ mod tests {
         f.reader.mouse_item_click(Button::Left, &mut fx);
         assert!(web_acts(&fx).is_empty());
         assert!(pointer_reqs(&fx).is_empty());
+    }
+
+    #[test]
+    fn doc_item_click_falls_back_to_the_pointer_on_no_action() {
+        let mut f = fixture();
+        let link = f.link;
+        f.set_review(
+            ReviewNode::Doc {
+                doc: DocId(1),
+                node: link,
+            },
+            ReviewPos::Object {
+                offset: 0,
+                text_line: None,
+            },
+        );
+        f.reader.handle(
+            crate::ReaderMsg::Control(crate::ControlMsg::Pointer(crate::PointerMsg::Avail(
+                gorca_output_api::PointerAvail::Ready { version: 2 },
+            ))),
+            f.now,
+        );
+        // Right item click: ContextMenu request first, then pointer fallback at the join.
+        let mut fx = ReaderEffects::new();
+        f.reader.mouse_item_click(Button::Right, &mut fx);
+        assert_eq!(
+            web_acts(&fx),
+            vec![(
+                link,
+                DocAction::Activate(Activation::new(ActivateIntent::ContextMenu))
+            )]
+        );
+        let fx = f.reader.handle(
+            crate::ReaderMsg::Doc(DocNotice::ActionNoAction {
+                doc: DocId(1),
+                node: link,
+            }),
+            f.now,
+        );
+        let reqs = pointer_reqs(&fx);
+        assert_eq!(reqs.len(), 1, "{fx:?}");
+        assert_eq!(reqs[0].node, nk(1006));
+        assert!(matches!(reqs[0].act, crate::AtAct::Click(Button::Right)));
+        assert!(reqs[0].item.is_none());
+        assert!(reqs[0].not_after.is_some());
+
+        // review.activate: Primary request first, then a left pointer fallback.
+        let fx = f.cmd(CoreCmd::ReviewActivate);
+        assert_eq!(
+            web_acts(&fx),
+            vec![(
+                link,
+                DocAction::Activate(Activation::new(ActivateIntent::Primary))
+            )]
+        );
+        let fx = f.reader.handle(
+            crate::ReaderMsg::Doc(DocNotice::ActionNoAction {
+                doc: DocId(1),
+                node: link,
+            }),
+            f.now,
+        );
+        let reqs = pointer_reqs(&fx);
+        assert_eq!(reqs.len(), 1, "{fx:?}");
+        assert_eq!(reqs[0].node, nk(1006));
+        assert!(matches!(reqs[0].act, crate::AtAct::Click(Button::Left)));
     }
 
     #[test]
@@ -7381,7 +7513,13 @@ mod tests {
 
         // review.activate on a Screen/Document position targets the zone's doc node.
         let fx = f.cmd(CoreCmd::ReviewActivate);
-        assert_eq!(web_acts(&fx), vec![(link, DocAction::Click)]);
+        assert_eq!(
+            web_acts(&fx),
+            vec![(
+                link,
+                DocAction::Activate(Activation::new(ActivateIntent::Primary))
+            )]
+        );
         // Desktop has no location.
         f.set_review(
             ReviewNode::Desktop,

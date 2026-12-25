@@ -398,7 +398,7 @@ mod tests {
         .unwrap();
         let after = std::fs::read_to_string(&path).unwrap();
         assert_eq!(after, out.text);
-        assert!(after.contains("# mine\nschema = 13\n[speech]\nrate = 65"));
+        assert!(after.contains("# mine\nschema = 14\n[speech]\nrate = 65"));
         assert!(after.contains(
             "[[input.profile]]\nsite = \"https://term.example.org\"\nmode = \"pin-focus\""
         ));
@@ -430,7 +430,7 @@ mod tests {
             0o600
         );
         let after = std::fs::read_to_string(&path).unwrap();
-        assert!(after.starts_with("# mine\nschema = 13\n"), "{after}");
+        assert!(after.starts_with("# mine\nschema = 14\n"), "{after}");
         assert!(!after.contains("[[input.profile]]"), "{after}");
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -455,7 +455,7 @@ mod tests {
         assert!(
             std::fs::read_to_string(&path)
                 .unwrap()
-                .starts_with("schema = 13\n"),
+                .starts_with("schema = 14\n"),
             "migrated to the current schema"
         );
         std::fs::remove_dir_all(&dir).unwrap();
@@ -476,7 +476,7 @@ mod tests {
         .unwrap();
         let after = std::fs::read_to_string(&path).unwrap();
         assert!(
-            after.starts_with("# заметка о настройках\nschema = 13\n"),
+            after.starts_with("# заметка о настройках\nschema = 14\n"),
             "{after}"
         );
         assert_eq!(

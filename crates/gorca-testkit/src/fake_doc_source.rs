@@ -12,10 +12,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use gorca_doc_source_api::{
-    ActionCaps, Activity, DocRequest, DocSource, DocSourceCtx, DocSourceFactory, JoinKeyCaps,
-    SourceCaps, SourceError, SourceKind, WarmOutcome, WarmReport,
+    ActionCaps, ActivationCaps, Activity, BridgeState, DocRequest, DocSource, DocSourceCtx,
+    DocSourceFactory, JoinKeyCaps, SourceCaps, SourceError, SourceKind, WarmOutcome, WarmReport,
 };
-use gorca_model::{AppId, AppInfo, DocAction, DocDelta, NodeKey, SrcNodeId, TextUnit};
+use gorca_model::{
+    ActivationOutcome, AppId, AppInfo, DocAction, DocDelta, NodeKey, SrcNodeId, TextUnit,
+};
 use gorca_rt::{BoxFuture, mpsc};
 
 /// A request the source received from the doc actor.
@@ -95,6 +97,15 @@ impl ScriptedDocSource {
     }
 }
 
+/// The outcome a scripted source reports for an action: engine Click for activation, engine
+/// action for non-activation actions (none of the actor paths read it).
+fn fake_outcome(act: &DocAction) -> ActivationOutcome {
+    match act {
+        DocAction::Activate(a) => ActivationOutcome::engine(0, a.intent.action_class()),
+        _ => ActivationOutcome::engine(0, gorca_model::ActionClass::Click),
+    }
+}
+
 impl DocSource for ScriptedDocSource {
     fn kind(&self) -> SourceKind {
         SourceKind::Atspi
@@ -111,6 +122,8 @@ impl DocSource for ScriptedDocSource {
             settled_markers: true,
             text_unit: TextUnit::Scalar,
             actions: ActionCaps::all(),
+            activation: ActivationCaps::default(),
+            bridge: BridgeState::default(),
             join_keys: JoinKeyCaps::EXACT,
             silent_reorders: false,
         }
@@ -147,7 +160,7 @@ impl DocSource for ScriptedDocSource {
                             DocRequest::Action { node, act, reply, .. } => {
                                 let r = match action_error.lock().ok().and_then(|g| g.clone()) {
                                     Some(e) => Err(e),
-                                    None => Ok(()),
+                                    None => Ok(fake_outcome(&act)),
                                 };
                                 let _ = reply.send(r);
                                 Seen::Action(node, act)

@@ -619,6 +619,12 @@ impl Reader {
         if self.map.is_enabled()
             && let Some(ctx) = self.coverage_context()
         {
+            if self.terminal_scope_excluded(&ctx) {
+                if self.cmd.effective.report.map_fallback {
+                    self.say(t(M::MapTerminalExcluded), fx);
+                }
+                return;
+            }
             let availability = self.representation_availability();
             let context = DEFAULT_CONTEXT;
             let epoch = self.representation.epoch();
@@ -633,33 +639,19 @@ impl Reader {
                         self.open_map_chooser(Box::new(source), fx);
                         return;
                     }
-                    self.experience.note_map_failure();
-                    if self.cmd.effective.report.map_fallback {
-                        self.say(t(M::MapNotUseful), fx);
-                    }
-                    self.elements_list(fx);
+                    self.map_fallback(M::MapNotUseful, fx, true);
                     return;
                 }
                 MapLookup::Fallback(_) => {
-                    if self.cmd.effective.report.map_fallback {
-                        self.say(t(M::MapNotUseful), fx);
-                    }
-                    self.elements_list(fx);
+                    self.map_fallback(M::MapNotUseful, fx, false);
                     return;
                 }
                 MapLookup::Pending => {
-                    if self.cmd.effective.report.map_fallback {
-                        self.say(t(M::MapFallback), fx);
-                    }
-                    self.elements_list(fx);
+                    self.map_fallback(M::MapFallback, fx, false);
                     return;
                 }
                 MapLookup::Failed => {
-                    self.experience.note_map_failure();
-                    if self.cmd.effective.report.map_fallback {
-                        self.say(t(M::MapFallback), fx);
-                    }
-                    self.elements_list(fx);
+                    self.map_fallback(M::MapFallback, fx, true);
                     return;
                 }
                 MapLookup::Missing => {
@@ -686,20 +678,13 @@ impl Reader {
                             );
                         }
                     }
-                    if self.cmd.effective.report.map_fallback {
-                        self.say(t(M::MapFallback), fx);
-                    }
-                    self.elements_list(fx);
+                    self.map_fallback(M::MapFallback, fx, false);
                     return;
                 }
                 MapLookup::Disabled => {}
             }
         }
-        self.experience.note_map_failure();
-        if self.cmd.effective.report.map_fallback {
-            self.say(t(M::MapFallback), fx);
-        }
-        self.elements_list(fx);
+        self.map_fallback(M::MapFallback, fx, true);
     }
 
     /// `browse.experience_map` (ADR-0039 §4.5, §7): explicit chooser of non-empty experience-map

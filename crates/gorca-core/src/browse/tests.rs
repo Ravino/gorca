@@ -1078,9 +1078,9 @@ fn enter_on_a_link_clicks_it_and_on_a_field_enters_focus_mode() {
         acts.iter().any(|a| matches!(
             a,
             WebEffect::Act {
-                act: DocAction::Click,
+                act: DocAction::Activate(act),
                 ..
-            }
+            } if act.intent == gorca_model::ActivateIntent::Primary
         )),
         "{acts:?}"
     );
@@ -2625,6 +2625,7 @@ fn selections(fx: &ReaderEffects) -> Vec<gorca_model::SelectionSpec<DocNodeId>> 
             | DocAction::Click
             | DocAction::ClickAnnounced { .. }
             | DocAction::Invoke(_)
+            | DocAction::Activate(_)
             | DocAction::ReleaseField
             | DocAction::ScrollIntoView
             | DocAction::ScrollToOffset(_)
@@ -3644,9 +3645,9 @@ fn focus_falling_to_the_document_keeps_the_cursor_and_enter_still_clicks_the_ite
         acts.iter().any(|a| matches!(
             a,
             WebEffect::Act {
-                act: DocAction::Click,
+                act: DocAction::Activate(act),
                 ..
-            }
+            } if act.intent == gorca_model::ActivateIntent::Primary
         )),
         "{acts:?}"
     );
@@ -3659,6 +3660,7 @@ fn a_failed_click_is_said_never_silent() {
     let fx = r.reader.handle(
         ReaderMsg::Doc(DocNotice::ActionFailed {
             doc: DocId(1),
+            node: nid(5),
             gone: true,
         }),
         r.now,
@@ -3667,6 +3669,7 @@ fn a_failed_click_is_said_never_silent() {
     let fx = r.reader.handle(
         ReaderMsg::Doc(DocNotice::ActionFailed {
             doc: DocId(1),
+            node: nid(5),
             gone: false,
         }),
         r.now,
@@ -3676,6 +3679,7 @@ fn a_failed_click_is_said_never_silent() {
     let fx = r.reader.handle(
         ReaderMsg::Doc(DocNotice::ActionFailed {
             doc: DocId(9),
+            node: nid(5),
             gone: true,
         }),
         r.now,
@@ -3742,9 +3746,9 @@ fn click_of(fx: &ReaderEffects) -> bool {
         matches!(
             a,
             WebEffect::Act {
-                act: DocAction::Click,
+                act: DocAction::Activate(act),
                 ..
-            }
+            } if act.intent == gorca_model::ActivateIntent::Primary
         )
     })
 }
@@ -3868,15 +3872,15 @@ fn a_swap_after_a_focus_placement_is_announced_not_clicked() {
     assert!(click_of(&r.key(CoreCmd::BrowseActivate)));
 }
 
-/// The name a `ClickAnnounced` of these effects carries (empty when it carries none).
+/// The announced name an activation of these effects carries (`None` when absent).
 fn click_announced_name(fx: &ReaderEffects) -> Option<Arc<str>> {
     effects_web(fx).iter().find_map(|a| {
         if let WebEffect::Act {
-            act: DocAction::ClickAnnounced { name },
+            act: DocAction::Activate(act),
             ..
         } = a
         {
-            Some(name.clone().unwrap_or_else(|| Arc::from("")))
+            act.announced_name.clone()
         } else {
             None
         }
@@ -4089,6 +4093,7 @@ fn a_displaced_click_says_the_item_changed_and_clicks_nothing() {
     let fx = r.reader.handle(
         ReaderMsg::Doc(DocNotice::ActionDisplaced {
             doc: DocId(1),
+            node: nid(5),
             now: None,
         }),
         r.now,
@@ -4103,6 +4108,7 @@ fn a_displaced_click_says_the_item_changed_and_clicks_nothing() {
     let fx = r.reader.handle(
         ReaderMsg::Doc(DocNotice::ActionDisplaced {
             doc: DocId(9),
+            node: nid(5),
             now: None,
         }),
         r.now,
@@ -4136,6 +4142,7 @@ fn refuse_click(r: &mut Rig, now: &str) -> ReaderEffects {
     r.reader.handle(
         ReaderMsg::Doc(DocNotice::ActionDisplaced {
             doc: DocId(1),
+            node: nid(5),
             now: Some(Arc::from(now)),
         }),
         r.now,
@@ -4207,6 +4214,7 @@ fn a_refusal_without_a_name_gives_no_bypass() {
     let fx = r.reader.handle(
         ReaderMsg::Doc(DocNotice::ActionDisplaced {
             doc: DocId(1),
+            node: nid(5),
             now: None,
         }),
         r.now,
@@ -4919,9 +4927,9 @@ fn assert_enter_clicks_the_link(r: &mut Rig, what: &str) {
         acts.iter().any(|a| matches!(
             a,
             WebEffect::Act {
-                act: DocAction::Click,
+                act: DocAction::Activate(act),
                 ..
-            }
+            } if act.intent == gorca_model::ActivateIntent::Primary
         )),
         "{what}: Enter clicks the focused link: {acts:?} (focus said {:?})",
         spoken(&fx)
@@ -5990,7 +5998,8 @@ fn elements_list_activate_secondary_on_a_link_clicks_the_doc_node() {
     assert!(
         effects_web(&fx).iter().any(|e| matches!(
             e,
-            WebEffect::Act { doc: DocId(1), node, act: DocAction::Click } if *node == link
+            WebEffect::Act { doc: DocId(1), node, act: DocAction::Activate(act) }
+                if *node == link && act.intent == gorca_model::ActivateIntent::Primary
         )),
         "{:?}",
         effects_web(&fx)

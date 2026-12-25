@@ -84,10 +84,50 @@ fn is_button(d: &WebDoc, id: DocNodeId) -> bool {
     d.node(id).is_some_and(|v| v.cats.intersects(Cat::BUTTON))
 }
 
-/// A virtual button silenced by `report.virtual_buttons = false` (or the feature gate off): it
-/// stays out of the elements list when `include_virtual` is false.
-fn is_hidden_button(d: &WebDoc, id: DocNodeId, include_virtual: bool) -> bool {
+/// A virtual control (button or checkable) silenced by `report.virtual_buttons = false` (or the
+/// feature gate off): it stays out of the elements list when `include_virtual` is false.
+fn is_hidden_control(d: &WebDoc, id: DocNodeId, include_virtual: bool) -> bool {
     !include_virtual && crate::vact::vbutton_of(d, id).is_some()
+}
+
+/// Count hidden virtual checkables (form fields) in document order; buttons have their own
+/// category.
+fn hidden_controls_total(d: &WebDoc, include_virtual: bool) -> usize {
+    if include_virtual {
+        return 0;
+    }
+    let mut n = 0usize;
+    let mut cur = d.first_of(Cat::CHECKBOX);
+    while let Some(id) = cur {
+        if is_hidden_control(d, id, include_virtual) {
+            n = n.saturating_add(1);
+        }
+        cur = d.next(id, Cat::CHECKBOX);
+    }
+    n
+}
+
+/// Hidden virtual checkables at or before `node` in document order.
+fn hidden_controls_prefix(d: &WebDoc, node: DocNodeId, include_virtual: bool) -> usize {
+    if include_virtual {
+        return 0;
+    }
+    let mut n = 0usize;
+    let mut cur = d.first_of(Cat::CHECKBOX);
+    while let Some(id) = cur {
+        if is_hidden_control(d, id, include_virtual) {
+            match d.cmp_order(id, node) {
+                Some(Ordering::Less) => n = n.saturating_add(1),
+                Some(Ordering::Equal) => {
+                    n = n.saturating_add(1);
+                    break;
+                }
+                _ => break,
+            }
+        }
+        cur = d.next(id, Cat::CHECKBOX);
+    }
+    n
 }
 
 /// Number of nodes in a category, from the treap's ranked counters. Form fields exclude buttons
@@ -98,13 +138,15 @@ fn cat_total(d: &WebDoc, cat: ElementCat, include_virtual: bool) -> usize {
         ElementCat::Headings => n(Cat::HEADING),
         ElementCat::Links => n(Cat::LINK),
         ElementCat::Landmarks => n(Cat::LANDMARK).saturating_add(n(Cat::REGION)),
-        ElementCat::FormFields => n(Cat::FORM_FIELD).saturating_sub(n(Cat::BUTTON)),
+        ElementCat::FormFields => n(Cat::FORM_FIELD)
+            .saturating_sub(n(Cat::BUTTON))
+            .saturating_sub(hidden_controls_total(d, include_virtual)),
         ElementCat::Buttons if include_virtual => n(Cat::BUTTON),
         ElementCat::Buttons => {
             let mut total = 0usize;
             let mut cur = d.first_of(Cat::BUTTON);
             while let Some(id) = cur {
-                if !is_hidden_button(d, id, include_virtual) {
+                if !is_hidden_control(d, id, include_virtual) {
                     total = total.saturating_add(1);
                 }
                 cur = d.next(id, Cat::BUTTON);
@@ -174,27 +216,30 @@ fn buttons_before(d: &WebDoc, node: DocNodeId, nb: usize) -> Option<usize> {
     Some(lo)
 }
 
-/// Number of non-button form fields among the first `i + 1` nodes of `Cat::FORM_FIELD`.
-fn non_button_prefix(d: &WebDoc, nb: usize, i: usize) -> Option<usize> {
+/// Number of shown form fields among the first `i + 1` nodes of `Cat::FORM_FIELD`.
+fn form_prefix(d: &WebDoc, nb: usize, i: usize, include_virtual: bool) -> Option<usize> {
     let node = d.kth(Cat::FORM_FIELD, rank(i))?;
     let before = buttons_before(d, node, nb)?;
     let at_button = usize::from(is_button(d, node));
-    Some((i + 1).saturating_sub(before + at_button))
+    let hidden = hidden_controls_prefix(d, node, include_virtual);
+    Some((i + 1).saturating_sub(before + at_button + hidden))
 }
 
-/// The k-th non-button form field (document order), by binary search over the ranked
-/// `FORM_FIELD` sequence.
-fn kth_form_field(d: &WebDoc, k: usize) -> Option<DocNodeId> {
+/// The k-th shown form field (document order), by binary search over the ranked `FORM_FIELD`
+/// sequence. Virtual checkables are filtered when `include_virtual` is false.
+fn kth_form_field(d: &WebDoc, k: usize, include_virtual: bool) -> Option<DocNodeId> {
     let na = d.count(Cat::FORM_FIELD)? as usize;
     let nb = d.count(Cat::BUTTON)? as usize;
-    let total = na.saturating_sub(nb);
+    let total = na
+        .saturating_sub(nb)
+        .saturating_sub(hidden_controls_total(d, include_virtual));
     if k >= total {
         return None;
     }
     let (mut lo, mut hi) = (0usize, na);
     while lo < hi {
         let mid = lo + (hi - lo) / 2;
-        let count = non_button_prefix(d, nb, mid)?;
+        let count = form_prefix(d, nb, mid, include_virtual)?;
         if count > k {
             hi = mid;
         } else {
@@ -202,7 +247,7 @@ fn kth_form_field(d: &WebDoc, k: usize) -> Option<DocNodeId> {
         }
     }
     let node = d.kth(Cat::FORM_FIELD, rank(lo))?;
-    (!is_button(d, node)).then_some(node)
+    (!is_button(d, node) && !is_hidden_control(d, node, include_virtual)).then_some(node)
 }
 
 /// Nodes of `cat` in document order for `[start, end)`: one O(log n) seek, then `next` walking.
@@ -221,7 +266,7 @@ fn collect_range(
         let mut index = 0usize;
         let mut cur = d.first_of(Cat::BUTTON);
         while let Some(id) = cur {
-            if !is_hidden_button(d, id, include_virtual) {
+            if !is_hidden_control(d, id, include_virtual) {
                 if index >= start && out.len() < end - start {
                     out.push(id);
                 }
@@ -258,7 +303,7 @@ fn collect_range(
     }
     let first = match cat {
         ElementCat::Landmarks => kth_union(d, Cat::LANDMARK, Cat::REGION, start),
-        ElementCat::FormFields => kth_form_field(d, start),
+        ElementCat::FormFields => kth_form_field(d, start, include_virtual),
         ElementCat::Headings | ElementCat::Links | ElementCat::Buttons | ElementCat::Tables => None,
     };
     let Some(first) = first else {
@@ -277,7 +322,7 @@ fn collect_range(
         let mut next = d.next(cur, mask);
         if cat == ElementCat::FormFields {
             while let Some(n) = next {
-                if !is_button(d, n) {
+                if !is_button(d, n) && !is_hidden_control(d, n, include_virtual) {
                     break;
                 }
                 next = d.next(n, Cat::FORM_FIELD);
@@ -324,7 +369,7 @@ fn all_nodes(
                 if !check(out.len()) {
                     return None;
                 }
-                if !is_hidden_button(d, id, include_virtual) {
+                if !is_hidden_control(d, id, include_virtual) {
                     out.push(id);
                 }
                 cur = d.next(id, c);
@@ -346,7 +391,7 @@ fn all_nodes(
                 if !check(out.len()) {
                     return None;
                 }
-                if !is_button(d, id) {
+                if !is_button(d, id) && !is_hidden_control(d, id, include_virtual) {
                     out.push(id);
                 }
                 cur = d.next(id, Cat::FORM_FIELD);

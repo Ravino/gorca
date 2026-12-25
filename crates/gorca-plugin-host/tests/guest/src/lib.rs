@@ -8,7 +8,7 @@
 //! handles. 9 log 1 MiB (over the hostcall cap). 10 log 1 KiB (over the log cap, under hostcall).
 //! 11 speak (needs `speak`). 20 loop `text(64K)`. 21 loop `children(256)`. 22 forge 15 handles.
 //! 23 forge 200 anchors. 24 assert the number of children.
-wit_bindgen::generate!({ path: "../../../../wit/gorca-ext-0.11", world: "app-module" });
+wit_bindgen::generate!({ path: "../../../../wit/gorca-ext-0.12", world: "app-module" });
 
 use exports::gorca::ext::{commands, reactor, rules, warmup};
 use gorca::ext::{diag, facts, input, model, output, structure, types, vactions, vtypes};
@@ -214,6 +214,58 @@ impl rules::Guest for G {
                     primary: false,
                     show: vtypes::ShowAs::Attached,
                     steps: vec![vtypes::Step::Focus(vtypes::StepTarget::Host)],
+                },
+            ),
+            // WIT 0.12: a virtual checkable with an `activate` step and state verification.
+            41 => vactions::offer(
+                facts::FactTarget::Node(n),
+                &vtypes::Vaction {
+                    id: 13,
+                    label: types::MsgRef {
+                        id: "act".to_string(),
+                        args: Vec::new(),
+                    },
+                    kind: 6,
+                    primary: true,
+                    show: vtypes::ShowAs::Checkbox,
+                    steps: vec![vtypes::Step::Activate(vtypes::ActivationStep {
+                        target: vtypes::StepTarget::Host,
+                        intent: vtypes::ActivateIntent::Toggle,
+                        verify: Some(vtypes::VerifySpec {
+                            kind: vtypes::VerifyKind::State,
+                            within_ms: 300,
+                        }),
+                    })],
+                },
+            ),
+            // show = checkbox with a non-Toggle/Select kind is malformed for first party.
+            42 => vactions::offer(
+                facts::FactTarget::Node(n),
+                &vtypes::Vaction {
+                    id: 14,
+                    label: types::MsgRef {
+                        id: "act".to_string(),
+                        args: Vec::new(),
+                    },
+                    kind: 2,
+                    primary: false,
+                    show: vtypes::ShowAs::Checkbox,
+                    steps: vec![vtypes::Step::Cursor(vtypes::StepTarget::Host)],
+                },
+            ),
+            // T3 show = checkbox degrades to attached.
+            43 => vactions::offer(
+                facts::FactTarget::Node(n),
+                &vtypes::Vaction {
+                    id: 15,
+                    label: types::MsgRef {
+                        id: "act".to_string(),
+                        args: Vec::new(),
+                    },
+                    kind: 6,
+                    primary: false,
+                    show: vtypes::ShowAs::Checkbox,
+                    steps: vec![vtypes::Step::Cursor(vtypes::StepTarget::Host)],
                 },
             ),
             _ => {}

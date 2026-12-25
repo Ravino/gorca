@@ -402,7 +402,7 @@ fn g13_an_unknown_gorca_import_is_incompatible() {
     let dir = install_fixture(&x, ID, "http://127.0.0.1/*");
     let (ok, t) = go(&e, Cmd::Check(ID.into()), "");
     assert!(
-        ok && t.contains("abi: ok") && t.contains("gorca:ext@0.11.0"),
+        ok && t.contains("abi: ok") && t.contains("gorca:ext@0.12.0"),
         "{t}"
     );
     // A component that imports an instance of a `gorca:ext` version this gorca does not have.

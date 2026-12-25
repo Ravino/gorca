@@ -42,23 +42,23 @@ pub fn build_engine(opts: EngineOptions) -> wasmtime::Result<Engine> {
     Engine::new(&c)
 }
 
-/// The interfaces of `wit/gorca-ext-0.11` a component may import (the `app-module` world's
+/// The interfaces of `wit/gorca-ext-0.12` a component may import (the `app-module` world's
 /// imports and the types-only interfaces). A `gorca:` import outside this list is refused as
 /// incompatible. Keep in step with `wit/` (a test links the real first-party component).
 const PROVIDED_INTERFACES: &[&str] = &[
-    "gorca:ext/types@0.11.0",
-    "gorca:ext/vtypes@0.11.0",
-    "gorca:ext/model@0.11.0",
-    "gorca:ext/facts@0.11.0",
-    "gorca:ext/output@0.11.0",
-    "gorca:ext/actions@0.11.0",
-    "gorca:ext/settings@0.11.0",
-    "gorca:ext/timers@0.11.0",
-    "gorca:ext/requests@0.11.0",
-    "gorca:ext/diag@0.11.0",
-    "gorca:ext/vactions@0.11.0",
-    "gorca:ext/structure@0.11.0",
-    "gorca:ext/input@0.11.0",
+    "gorca:ext/types@0.12.0",
+    "gorca:ext/vtypes@0.12.0",
+    "gorca:ext/model@0.12.0",
+    "gorca:ext/facts@0.12.0",
+    "gorca:ext/output@0.12.0",
+    "gorca:ext/actions@0.12.0",
+    "gorca:ext/settings@0.12.0",
+    "gorca:ext/timers@0.12.0",
+    "gorca:ext/requests@0.12.0",
+    "gorca:ext/diag@0.12.0",
+    "gorca:ext/vactions@0.12.0",
+    "gorca:ext/structure@0.12.0",
+    "gorca:ext/input@0.12.0",
 ];
 
 /// The engine and the compiled-component cache: turns verified component bytes into a

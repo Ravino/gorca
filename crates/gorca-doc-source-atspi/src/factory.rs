@@ -16,7 +16,9 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use gorca_doc_source_api::{DocSource, DocSourceFactory, SourceError, WarmOutcome, WarmReport};
+use gorca_doc_source_api::{
+    ActivationBridge, DocSource, DocSourceFactory, SourceError, WarmOutcome, WarmReport,
+};
 use gorca_model::{AppId, AppInfo, NodeKey, TextUnit, WebEngine};
 use gorca_rt::{BoxFuture, Deadline, mpsc};
 
@@ -72,6 +74,8 @@ struct Inner {
     roots: Mutex<HashMap<NodeKey, String>>,
     /// Sources read and report the document URL (see `SourceConfig::report_url`).
     report_url: std::sync::atomic::AtomicBool,
+    /// Optional Web Bridge port shared by every document source (ADR-0040 W-2).
+    bridge: std::sync::OnceLock<Arc<dyn ActivationBridge>>,
 }
 
 impl std::fmt::Debug for AtspiDocSourceFactory {
@@ -387,8 +391,16 @@ impl AtspiDocSourceFactory {
                 apps: tokio::sync::Mutex::new(HashMap::new()),
                 roots: Mutex::new(HashMap::new()),
                 report_url: std::sync::atomic::AtomicBool::new(false),
+                bridge: std::sync::OnceLock::new(),
             }),
         }
+    }
+
+    /// Share one Web Bridge port with every source this factory creates (ADR-0040 W-2).
+    #[must_use]
+    pub fn with_activation_bridge(self, bridge: Arc<dyn ActivationBridge>) -> Self {
+        let _ = self.inner.bridge.set(bridge);
+        self
     }
 
     /// Forget an application (it went away): its connections close.
@@ -579,10 +591,13 @@ impl DocSourceFactory for AtspiDocSourceFactory {
             };
             let (source, _metrics) =
                 AtspiDocSource::new(Arc::clone(&entry.conn), path, config, events);
-            let source = source
+            let mut source = source
                 .with_interner(Arc::clone(&entry.interner))
                 .with_fuse_setup(fuse)
                 .with_path_bridge(app, Arc::clone(&me.resolver));
+            if let Some(bridge) = me.bridge.get() {
+                source = source.with_activation_bridge(Arc::clone(bridge));
+            }
             Ok(Box::new(source) as Box<dyn DocSource>)
         })
     }
@@ -675,6 +690,7 @@ mod tests {
             apps: tokio::sync::Mutex::new(HashMap::new()),
             roots: Mutex::new(HashMap::new()),
             report_url: std::sync::atomic::AtomicBool::new(false),
+            bridge: std::sync::OnceLock::new(),
         };
         let app = AppId {
             connector: gorca_model::ConnectorId(1),

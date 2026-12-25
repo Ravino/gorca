@@ -22,12 +22,14 @@ use std::time::{Duration, Instant};
 
 use gorca_dbus::DbusError;
 use gorca_doc_source_api::{
-    ActionCaps, Activity, DeltaSink, DocAction, DocEvent, DocRequest, DocSource, DocSourceCtx,
-    JoinKeyCaps, RepairReport, SourceCaps, SourceError, SourceKind, web_attrs,
+    ActionCaps, ActivationBridge, ActivationFailure, Activity, BridgeActivate, BridgeAncestor,
+    BridgeDescriptor, BridgeError, BridgeErrorCode, BridgePhase, BridgeState, DeltaSink, DocAction,
+    DocEvent, DocRequest, DocSource, DocSourceCtx, JoinKeyCaps, RepairReport, SourceCaps,
+    SourceError, SourceKind, web_attrs,
 };
 use gorca_model::{
-    ActionClass, AppId, DocDelta, DocHint, LocalId, NodeEvent, NodeKey, PropMask, Role, SrcNode,
-    SrcNodeId, TextEdit, TextUnit, WebEngine,
+    ActionClass, ActivateIntent, Activation, ActivationOutcome, AppId, DocDelta, DocHint, LocalId,
+    NodeEvent, NodeKey, PropMask, Role, SrcNode, SrcNodeId, TextEdit, TextUnit, WebEngine,
 };
 use gorca_rt::{BoxFuture, Deadline, mpsc};
 use smallvec::SmallVec;
@@ -38,7 +40,7 @@ use crate::fetch::{
     FetchError, FetchOpts, FetchTimings, FetchedDoc, PathTable, TextPolicy, fetch_document,
     fetch_first_block, fetch_forest,
 };
-use crate::identity::{IdentityMap, MatchStats, SibInfo, Sig};
+use crate::identity::{IdentityMap, MatchStats, SibInfo, Sig, WebFacts};
 use crate::p2p::AppConn;
 use crate::privacy::{self, Detection};
 use crate::roles;
@@ -284,6 +286,8 @@ pub struct AtspiDocSource {
     fuse: Option<gorca_doc_source_api::FuseSetup>,
     /// Connector path-table bridge for `Locate` (M-1).
     path_bridge: Option<PathBridge>,
+    /// Optional first-party Web Bridge port (ADR-0040 W-2); `None` means L0 + geometry pointer.
+    bridge: Option<Arc<dyn ActivationBridge>>,
 }
 
 struct PathBridge {
@@ -327,6 +331,7 @@ impl AtspiDocSource {
                 metrics: metrics.clone(),
                 fuse: None,
                 path_bridge: None,
+                bridge: None,
             },
             metrics,
         )
@@ -336,6 +341,14 @@ impl AtspiDocSource {
     #[must_use]
     pub fn with_fuse_setup(mut self, setup: Option<gorca_doc_source_api::FuseSetup>) -> Self {
         self.fuse = setup;
+        self
+    }
+
+    /// Hand the source an optional Web Bridge port (ADR-0040 W-2). Without one `activate` runs
+    /// the engine rung and falls back to the existing geometry pointer.
+    #[must_use]
+    pub fn with_activation_bridge(mut self, bridge: Arc<dyn ActivationBridge>) -> Self {
+        self.bridge = Some(bridge);
         self
     }
 
@@ -374,7 +387,18 @@ impl DocSource for AtspiDocSource {
                 | ActionCaps::CLICK
                 | ActionCaps::SCROLL_INTO_VIEW
                 | ActionCaps::SET_CARET
-                | ActionCaps::SET_SELECTION,
+                | ActionCaps::SET_SELECTION
+                | ActionCaps::ACTIVATE,
+            activation: gorca_doc_source_api::ActivationCaps::ENGINE_ACTIONS
+                | if self.bridge.is_some() {
+                    gorca_doc_source_api::ActivationCaps::EVENT_DISPATCH
+                } else {
+                    gorca_doc_source_api::ActivationCaps::empty()
+                },
+            bridge: self
+                .bridge
+                .as_ref()
+                .map_or(gorca_doc_source_api::BridgeState::Absent, |b| b.state()),
             // The object path validated by a DOM id and a signature is the heuristic key.
             join_keys: JoinKeyCaps::EXACT | JoinKeyCaps::HEURISTIC,
             silent_reorders: self.config.quirks.silent_reorders,
@@ -387,6 +411,186 @@ impl DocSource for AtspiDocSource {
 
     fn fuse_setup(&self) -> Option<gorca_doc_source_api::FuseSetup> {
         self.fuse.clone()
+    }
+}
+
+/// Strict `scheme://host[:port]` origin from the document URL; non-http(s) or credentials fail
+/// closed (no bridge rung).
+fn origin_of_url(url: &str) -> Option<String> {
+    let (scheme, rest) = url.split_once("://")?;
+    if scheme != "http" && scheme != "https" {
+        return None;
+    }
+    let authority = rest.split(['/', '?', '#']).next()?;
+    if authority.is_empty() || authority.contains('@') || authority.contains('\0') {
+        return None;
+    }
+    let origin = format!("{scheme}://{authority}");
+    (origin.len() <= 256).then_some(origin)
+}
+
+fn valid_tag(s: &str) -> bool {
+    let bytes = s.as_bytes();
+    !bytes.is_empty()
+        && bytes.len() <= 32
+        && bytes[0].is_ascii_lowercase()
+        && bytes[1..]
+            .iter()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-')
+}
+
+fn valid_class(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 64
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b':' || b == b'-')
+}
+
+/// Build a bridge structural descriptor from allowed web facts; any fact the protocol cannot
+/// carry faithfully fails closed (`None`), never guessed.
+fn bridge_descriptor(
+    live: &Live,
+    node: SrcNodeId,
+    bridge: &dyn ActivationBridge,
+) -> Option<BridgeDescriptor> {
+    let facts = live.ident.web_facts(node)?;
+    let tag = facts.tag.as_deref().filter(|t| valid_tag(t))?;
+    let mut classes: SmallVec<[Arc<str>; 4]> = SmallVec::new();
+    for c in &facts.classes {
+        if !valid_class(c) {
+            return None;
+        }
+        if !classes.iter().any(|x| x == c) {
+            classes.push(Arc::clone(c));
+        }
+    }
+    classes.sort_unstable();
+    let id = match facts.id.as_deref() {
+        None => Arc::<str>::from(""),
+        Some(i) if i.len() <= 256 && !i.contains('\0') => Arc::<str>::from(i),
+        Some(_) => return None,
+    };
+    let role = match facts.role.as_deref() {
+        None => Arc::<str>::from(""),
+        Some(r) if r.len() <= 32 && r.bytes().all(|b| b.is_ascii_lowercase() || b == b'-') => {
+            Arc::<str>::from(r)
+        }
+        Some(_) => return None,
+    };
+    let mut ancestors: SmallVec<[BridgeAncestor; 4]> = SmallVec::new();
+    let mut cur = live.ident.parent_of(node);
+    while let Some(p) = cur {
+        if ancestors.len() == 4 {
+            break;
+        }
+        let Some(pf) = live.ident.web_facts(p) else {
+            break;
+        };
+        let Some(ptag) = pf.tag.as_deref().filter(|t| valid_tag(t)) else {
+            break;
+        };
+        let mut pclasses: SmallVec<[Arc<str>; 4]> = SmallVec::new();
+        for c in &pf.classes {
+            if !valid_class(c) {
+                return None;
+            }
+            if !pclasses.iter().any(|x| x == c) {
+                pclasses.push(Arc::clone(c));
+            }
+        }
+        pclasses.sort_unstable();
+        let pid = match pf.id.as_deref() {
+            None => Arc::<str>::from(""),
+            Some(i) if i.len() <= 256 && !i.contains('\0') => Arc::<str>::from(i),
+            Some(_) => return None,
+        };
+        ancestors.push(BridgeAncestor {
+            tag: Arc::<str>::from(ptag),
+            id: pid,
+            classes: pclasses,
+        });
+        cur = live.ident.parent_of(p);
+    }
+    let sibling_index = match live.ident.parent_of(node) {
+        None => 0u32,
+        Some(parent) => {
+            let mut idx = 0u32;
+            let mut found = false;
+            for c in live.ident.children_of(parent).unwrap_or_default() {
+                if *c == node {
+                    found = true;
+                    break;
+                }
+                if live
+                    .ident
+                    .web_facts(*c)
+                    .and_then(|f| f.tag.as_deref())
+                    .is_some_and(valid_tag)
+                {
+                    idx = idx.saturating_add(1);
+                }
+            }
+            if !found {
+                return None;
+            }
+            idx
+        }
+    };
+    let name_hash = if facts.explicit_name {
+        facts
+            .name
+            .as_deref()
+            .filter(|n| !n.trim().is_empty())
+            .and_then(|n| bridge.name_hash(n))
+            .unwrap_or_else(|| Arc::<str>::from(""))
+    } else {
+        Arc::<str>::from("")
+    };
+    Some(BridgeDescriptor {
+        tag: Arc::<str>::from(tag),
+        id,
+        classes,
+        role,
+        ancestors,
+        sibling_index,
+        name_hash,
+    })
+}
+
+fn map_bridge_error(e: BridgeError) -> ActivationFailure {
+    if e.allows_pointer_fallback() {
+        return ActivationFailure::NoMechanism;
+    }
+    match (e.phase, e.code) {
+        (_, BridgeErrorCode::Secret | BridgeErrorCode::Private) => ActivationFailure::Secret,
+        (
+            _,
+            BridgeErrorCode::Changed
+            | BridgeErrorCode::Stale
+            | BridgeErrorCode::BadHandle
+            | BridgeErrorCode::BadDescriptor
+            | BridgeErrorCode::BadRecipe
+            | BridgeErrorCode::BadIntent
+            | BridgeErrorCode::OriginMismatch
+            | BridgeErrorCode::Disabled
+            | BridgeErrorCode::Inert
+            | BridgeErrorCode::AriaHidden
+            | BridgeErrorCode::NotVisible
+            | BridgeErrorCode::NotFound
+            | BridgeErrorCode::Ambiguous,
+        ) => ActivationFailure::Changed,
+        (_, BridgeErrorCode::Covered) => ActivationFailure::Covered,
+        (_, BridgeErrorCode::Timeout) => ActivationFailure::Timeout,
+        (_, BridgeErrorCode::Busy | BridgeErrorCode::RateLimited) => ActivationFailure::Busy,
+        (BridgePhase::PreDispatch, _) => ActivationFailure::NoMechanism,
+        (
+            _,
+            BridgeErrorCode::VersionMismatch
+            | BridgeErrorCode::Malformed
+            | BridgeErrorCode::FrameTooLarge
+            | BridgeErrorCode::Internal,
+        )
+        | (BridgePhase::Dispatched, _) => ActivationFailure::Unavailable,
     }
 }
 
@@ -631,6 +835,19 @@ async fn fetch_doc_url(app: &AppConn, root: &str) -> Option<Arc<str>> {
 
 /// Mutable per-document state of the running source.
 #[allow(clippy::struct_excessive_bools)]
+/// X-10 privacy classification of the current document (ADR-0040 §2.5: an unknown/private
+/// context never reaches the bridge, not merely after a call).
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+enum PrivacyStatus {
+    /// The document has no web facts and no recognised browser engine: privacy gating does not
+    /// apply (native applications; L0/L3 activation works normally).
+    NotApplicable,
+    Unknown,
+    Normal,
+    Private,
+}
+
+#[allow(clippy::struct_excessive_bools)]
 struct Live {
     /// The rectangle request in flight (label inference); a newer one aborts it.
     extents_task: Option<tokio::task::JoinHandle<()>>,
@@ -671,6 +888,8 @@ struct Live {
     retry_task: Option<tokio::task::JoinHandle<Vec<RetryRead>>>,
     /// ADR-0002 X-10: the private window already reported (its top-level frame key), if any.
     private: Option<NodeKey>,
+    /// Latest privacy probe answer; activation requires `Normal` (fail closed while unknown).
+    privacy_status: PrivacyStatus,
     /// A navigation/resync asks for the window frame to be classified again.
     privacy_refetch: bool,
     /// When the next retry of an Unknown privacy probe is due, and how many ran.
@@ -1019,6 +1238,13 @@ impl AtspiDocSource {
             live.privacy_refetch = false;
             live.privacy_attempts = 0;
             live.privacy_retry_at = None;
+            if live.private.is_none() {
+                live.privacy_status = if self.config.privacy == WebEngine::None {
+                    PrivacyStatus::NotApplicable
+                } else {
+                    PrivacyStatus::Unknown
+                };
+            }
             *privacy_job = self.start_privacy_job();
         }
     }
@@ -1031,6 +1257,7 @@ impl AtspiDocSource {
             Detection::Private(w) => {
                 live.privacy_retry_at = None;
                 live.privacy_attempts = 0;
+                live.privacy_status = PrivacyStatus::Private;
                 let key = NodeKey {
                     app: ctx.app,
                     local: gorca_dbus::drain::local_id(&w.path),
@@ -1054,8 +1281,14 @@ impl AtspiDocSource {
             Detection::Normal => {
                 live.privacy_retry_at = None;
                 live.privacy_attempts = 0;
+                if live.private.is_none() {
+                    live.privacy_status = PrivacyStatus::Normal;
+                }
             }
             Detection::Unknown => {
+                if live.private.is_none() {
+                    live.privacy_status = PrivacyStatus::Unknown;
+                }
                 live.privacy_attempts = live.privacy_attempts.saturating_add(1);
                 tracing::debug!(
                     doc = ctx.doc.0,
@@ -1105,6 +1338,11 @@ impl AtspiDocSource {
             unread: HashMap::new(),
             retry_task: None,
             private: None,
+            privacy_status: if self.config.privacy == WebEngine::None {
+                PrivacyStatus::NotApplicable
+            } else {
+                PrivacyStatus::Unknown
+            },
             privacy_refetch: false,
             privacy_retry_at: None,
             privacy_attempts: 0,
@@ -1776,6 +2014,7 @@ impl AtspiDocSource {
                 } else {
                     for (id, node, info) in items {
                         live.ident.set_info(id, info);
+                        live.ident.set_web(id, WebFacts::from_node(&node));
                         plain_upserts.push(node);
                     }
                 }
@@ -1934,6 +2173,7 @@ impl AtspiDocSource {
                 live.unread.remove(&key);
             }
             live.ident.set_info(id, info);
+            live.ident.set_web(id, WebFacts::from_node(&node));
             // An Upsert must not clear the text: with the text tier on, a node whose text did not
             // come is left as it is.
             if want_text {
@@ -2219,7 +2459,10 @@ impl AtspiDocSource {
             } => {
                 if matches!(
                     act,
-                    DocAction::Click | DocAction::ClickAnnounced { .. } | DocAction::Invoke(_)
+                    DocAction::Click
+                        | DocAction::ClickAnnounced { .. }
+                        | DocAction::Invoke(_)
+                        | DocAction::Activate(_)
                 ) && let Some(now) = self.displaced(live, node, &act).await
                 {
                     let _ = reply.send(Err(SourceError::Displaced(now)));
@@ -2232,6 +2475,7 @@ impl AtspiDocSource {
                         DocAction::Click
                             | DocAction::ClickAnnounced { .. }
                             | DocAction::Invoke(_)
+                            | DocAction::Activate(_)
                             | DocAction::Focus
                     )
                 {
@@ -2535,6 +2779,7 @@ impl AtspiDocSource {
                 let local = path.as_ref().map(|p| gorca_dbus::drain::local_id(p));
                 let (node, info) = self.node_from_read(id, read, None, false, local);
                 live.ident.set_info(id, info);
+                live.ident.set_web(id, WebFacts::from_node(&node));
                 staged.push((node, path));
             }
             // With the text tier on an Upsert must not clear the text: read it again, pipelined,
@@ -2640,6 +2885,23 @@ impl AtspiDocSource {
         Ok(None)
     }
 
+    async fn invoke_action_index(
+        &self,
+        lane: usize,
+        path: &str,
+        class: ActionClass,
+        deadline: Deadline,
+    ) -> Result<u16, SourceError> {
+        let Some(index) = self.action_index_for(lane, path, class, deadline).await? else {
+            return Err(SourceError::Refused);
+        };
+        self.app
+            .call(lane, deadline, path, ACTION, "DoAction", &(index,))
+            .await
+            .map_err(|e| map_target_err(&e))?;
+        Ok(u16::try_from(index).unwrap_or(0))
+    }
+
     async fn invoke_action(
         &self,
         lane: usize,
@@ -2647,17 +2909,140 @@ impl AtspiDocSource {
         class: ActionClass,
         deadline: Deadline,
     ) -> Result<(), SourceError> {
-        let Some(index) = self.action_index_for(lane, path, class, deadline).await? else {
-            return Err(SourceError::Refused);
-        };
-        self.app
-            .call(lane, deadline, path, ACTION, "DoAction", &(index,))
+        self.invoke_action_index(lane, path, class, deadline)
             .await
             .map(|_| ())
-            .map_err(|e| map_target_err(&e))
+    }
+
+    /// Run a source-owned activation through its fixed ladder (ADR-0040 §2.1): secret/private
+    /// fail closed before any rung; L0 engine action; L1 Web Bridge fixed recipe; a pre-dispatch
+    /// refusal returns `NoMechanism` so the core's exact-point/geometry pointer rung may run.
+    /// Post-dispatch failures never retry or fall back.
+    async fn activate(
+        &self,
+        live: &Live,
+        node: SrcNodeId,
+        act: &Activation,
+        deadline: Deadline,
+    ) -> Result<ActivationOutcome, SourceError> {
+        // X-10 fail closed: private windows, secret targets and a recognised browser whose probe
+        // is still Unknown are refused. A native application (no web facts, no browser engine)
+        // is not privacy-gated; a web document in an unrecognised engine (web facts present)
+        // stays Unknown and is refused.
+        let privacy_ok = match live.privacy_status {
+            PrivacyStatus::Normal => true,
+            PrivacyStatus::Private => false,
+            PrivacyStatus::Unknown | PrivacyStatus::NotApplicable => {
+                self.config.privacy == WebEngine::None && !live.ident.has_web_facts()
+            }
+        };
+        if live.private.is_some() || !privacy_ok || live.ident.web_secret_or_ancestor(node) {
+            return Err(SourceError::Activation(ActivationFailure::Secret));
+        }
+        let path = live
+            .ident
+            .path_of(node)
+            .and_then(|p| live.paths.path_of(p))
+            .ok_or(SourceError::Gone)?;
+        let lane = self.app.next_lane();
+        let engine_class = match act.intent {
+            ActivateIntent::Primary => Some(ActionClass::Click),
+            ActivateIntent::ContextMenu => Some(ActionClass::ShowContextMenu),
+            ActivateIntent::Toggle => Some(ActionClass::Toggle),
+            ActivateIntent::Select => Some(ActionClass::Select),
+            ActivateIntent::Expand => Some(ActionClass::Expand),
+            // No engine-native double-click action exists; the bridge recipe is L1.
+            ActivateIntent::DoubleClick => None,
+        };
+        if let Some(class) = engine_class {
+            match self.invoke_action_index(lane, &path, class, deadline).await {
+                Ok(index) => {
+                    return Ok(ActivationOutcome::engine(index, class));
+                }
+                Err(SourceError::Refused) => {}
+                Err(SourceError::Gone) => return Err(SourceError::Gone),
+                Err(SourceError::Timeout) => {
+                    return Err(SourceError::Activation(ActivationFailure::Timeout));
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        // L1: Web Bridge in-page dispatch requires the `web-events` grant (ADR-0040 §2.5).
+        if !act.web_events {
+            return Err(SourceError::Activation(ActivationFailure::NoMechanism));
+        }
+        let Some(bridge) = self.bridge.as_ref() else {
+            return Err(SourceError::Activation(ActivationFailure::NoMechanism));
+        };
+        if !matches!(bridge.state(), BridgeState::Ready { proto } if proto == 1) {
+            return Err(SourceError::Activation(ActivationFailure::NoMechanism));
+        }
+        let Some(origin) = live.out.url.as_deref().and_then(origin_of_url) else {
+            return Err(SourceError::Activation(ActivationFailure::NoMechanism));
+        };
+        let Some(descriptor) = bridge_descriptor(live, node, bridge.as_ref()) else {
+            return Err(SourceError::Activation(ActivationFailure::NoMechanism));
+        };
+        let now = Instant::now();
+        if deadline.expired(now) {
+            return Err(SourceError::Activation(ActivationFailure::Timeout));
+        }
+        let remaining = deadline.remaining(now).as_millis();
+        let deadline_ms = u16::try_from(remaining.clamp(1, 150)).unwrap_or(150);
+        let browser = match self.config.privacy {
+            WebEngine::Gecko => Some(Arc::from("firefox")),
+            WebEngine::Blink => Some(Arc::from("chromium")),
+            WebEngine::None => None,
+        };
+        let req = BridgeActivate {
+            origin: Arc::from(origin.as_str()),
+            descriptor,
+            intent: act.intent,
+            browser,
+            deadline_ms,
+        };
+        let result = gorca_rt::with_deadline(deadline, bridge.activate(req)).await;
+        match result {
+            Err(_) => Err(SourceError::Activation(ActivationFailure::Timeout)),
+            Ok(Err(e)) => Err(SourceError::Activation(map_bridge_error(e))),
+            Ok(Ok(reply)) => {
+                if reply.delivered {
+                    Ok(ActivationOutcome::dispatched(act.intent.recipe(), true))
+                } else {
+                    Err(SourceError::Activation(ActivationFailure::Unverified))
+                }
+            }
+        }
     }
 
     async fn action(
+        &self,
+        live: &Live,
+        node: SrcNodeId,
+        act: &DocAction,
+        deadline: Deadline,
+    ) -> Result<ActivationOutcome, SourceError> {
+        if let DocAction::Activate(a) = act {
+            return self.activate(live, node, a, deadline).await;
+        }
+        self.action_legacy(live, node, act, deadline).await?;
+        let class = match act {
+            DocAction::Click | DocAction::ClickAnnounced { .. } => ActionClass::Click,
+            DocAction::Invoke(c) => *c,
+            DocAction::Focus => ActionClass::Focus,
+            DocAction::Activate(_)
+            | DocAction::ReleaseField
+            | DocAction::ScrollIntoView
+            | DocAction::ScrollToOffset(_)
+            | DocAction::SetCaret(_)
+            | DocAction::SetSelection(_)
+            | DocAction::SetSourceSelection(_)
+            | DocAction::ClearSelection => ActionClass::Unknown,
+        };
+        Ok(ActivationOutcome::engine(0, class))
+    }
+
+    async fn action_legacy(
         &self,
         live: &Live,
         node: SrcNodeId,
@@ -2756,7 +3141,9 @@ impl AtspiDocSource {
             DocAction::ClearSelection => {
                 return self.clear_selection(&path, deadline).await;
             }
-            DocAction::SetSelection(_) => return Err(SourceError::NotSupported),
+            DocAction::SetSelection(_) | DocAction::Activate(_) => {
+                return Err(SourceError::NotSupported);
+            }
         };
         r.map(|_| ()).map_err(|e| map_target_err(&e))
     }
@@ -2773,7 +3160,7 @@ impl AtspiDocSource {
         node: SrcNodeId,
         act: &DocAction,
         deadline: Deadline,
-    ) -> Result<(), SourceError> {
+    ) -> Result<ActivationOutcome, SourceError> {
         let Some(before) = live.ident.info_of(node).cloned() else {
             return Err(SourceError::Gone);
         };
@@ -2835,8 +3222,14 @@ impl AtspiDocSource {
         let path = live.paths.path_of(path_key)?;
         let mut old = live.ident.info_of(node).map(|i| i.sig.clone())?;
         // What the user heard replaces what the mirror last knew.
-        if let DocAction::ClickAnnounced { name } = act {
-            old.name.clone_from(name);
+        match act {
+            DocAction::ClickAnnounced { name } => old.name.clone_from(name),
+            DocAction::Activate(a) => {
+                if let Some(name) = &a.announced_name {
+                    old.name = Some(name.clone());
+                }
+            }
+            _ => {}
         }
         let read = tokio::time::timeout(VERIFY_TIMEOUT, self.read_nodes(vec![(node, path)])).await;
         let (_, Some(read)) = read.ok().and_then(|mut v| v.pop())? else {
@@ -3392,6 +3785,7 @@ mod privacy_settle_tests {
             unread: HashMap::new(),
             retry_task: None,
             private: None,
+            privacy_status: PrivacyStatus::Unknown,
             privacy_refetch: false,
             privacy_retry_at: None,
             privacy_attempts: 0,

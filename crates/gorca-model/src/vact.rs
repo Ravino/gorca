@@ -262,7 +262,109 @@ pub struct VActAwait {
     pub within_ms: u16,
 }
 
-/// One step of the closed effect set (ADR-0028 §2.3, ADR-0032 §4).
+/// What an `activate` step asks the source to do (ADR-0040 §2.2): semantic intent only.
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
+pub enum ActivateIntent {
+    Primary,
+    DoubleClick,
+    ContextMenu,
+    Toggle,
+    Select,
+    Expand,
+}
+
+impl ActivateIntent {
+    /// The transport code (manifest order, append-only).
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            ActivateIntent::Primary => 0,
+            ActivateIntent::DoubleClick => 1,
+            ActivateIntent::ContextMenu => 2,
+            ActivateIntent::Toggle => 3,
+            ActivateIntent::Select => 4,
+            ActivateIntent::Expand => 5,
+        }
+    }
+
+    /// From the transport code.
+    #[must_use]
+    pub const fn from_code(code: u8) -> Option<ActivateIntent> {
+        Some(match code {
+            0 => ActivateIntent::Primary,
+            1 => ActivateIntent::DoubleClick,
+            2 => ActivateIntent::ContextMenu,
+            3 => ActivateIntent::Toggle,
+            4 => ActivateIntent::Select,
+            5 => ActivateIntent::Expand,
+            _ => return None,
+        })
+    }
+
+    /// The engine-native action class this intent prefers at the L0 rung.
+    #[must_use]
+    pub const fn action_class(self) -> ActionClass {
+        match self {
+            ActivateIntent::Primary | ActivateIntent::DoubleClick => ActionClass::Click,
+            ActivateIntent::ContextMenu => ActionClass::ShowContextMenu,
+            ActivateIntent::Toggle => ActionClass::Toggle,
+            ActivateIntent::Select => ActionClass::Select,
+            ActivateIntent::Expand => ActionClass::Expand,
+        }
+    }
+}
+
+/// The observable condition verified after an activation step.
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
+pub enum VerifyKind {
+    State,
+    Children,
+    FocusOrWindow,
+    Any,
+}
+
+impl VerifyKind {
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            VerifyKind::State => 0,
+            VerifyKind::Children => 1,
+            VerifyKind::FocusOrWindow => 2,
+            VerifyKind::Any => 3,
+        }
+    }
+
+    #[must_use]
+    pub const fn from_code(code: u8) -> Option<VerifyKind> {
+        Some(match code {
+            0 => VerifyKind::State,
+            1 => VerifyKind::Children,
+            2 => VerifyKind::FocusOrWindow,
+            3 => VerifyKind::Any,
+            _ => return None,
+        })
+    }
+}
+
+/// An explicit verification window of an `activate` step.
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
+pub struct VerifySpec {
+    pub kind: VerifyKind,
+    /// 50..=1500 ms.
+    pub within_ms: u16,
+}
+
+/// An `activate` step (ADR-0040 §2.2): semantic activation through the source ladder.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct VActActivate {
+    pub target: VActTarget,
+    pub intent: ActivateIntent,
+    pub verify: Option<VerifySpec>,
+    /// The plugin holds the `web-events` grant for L1 bridge dispatch (ADR-0040 §2.5).
+    pub web_events: bool,
+}
+
+/// One step of the closed effect set (ADR-0028 §2.3, ADR-0032 §4, ADR-0040 §2.2).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum VActStep {
     Invoke(VActTarget, ActionClass),
@@ -273,6 +375,7 @@ pub enum VActStep {
     Keys(Vec<VActChord>),
     Await(VActAwait),
     Cursor(VActTarget),
+    Activate(VActActivate),
 }
 
 impl VActStep {
@@ -288,6 +391,7 @@ impl VActStep {
             VActStep::Keys(_) => 5,
             VActStep::Await(_) => 6,
             VActStep::Cursor(_) => 7,
+            VActStep::Activate(_) => 8,
         }
     }
 
@@ -310,6 +414,17 @@ pub enum ShowAs {
     Attached,
     /// Additionally a virtual button (first-party only; degrades to `Attached` otherwise).
     Button,
+    /// Additionally a virtual checkable leaf (first-party only; Toggle/Select
+    /// non-destructive only; degrades to `Attached` otherwise).
+    Checkbox,
+}
+
+impl ShowAs {
+    /// True for a virtual button or checkable leaf.
+    #[must_use]
+    pub const fn is_synthetic(self) -> bool {
+        matches!(self, ShowAs::Button | ShowAs::Checkbox)
+    }
 }
 
 /// One declared virtual action.
@@ -468,6 +583,49 @@ mod tests {
         assert!(!VActKind::from_code(12).is_destructive());
         assert_eq!(VActKind::from_code(69).code(), 69);
         assert!(VActKind::from_code(69).is_destructive());
+    }
+
+    #[test]
+    fn activate_and_show_codes_round_trip() {
+        for (code, intent, class) in [
+            (0, ActivateIntent::Primary, ActionClass::Click),
+            (1, ActivateIntent::DoubleClick, ActionClass::Click),
+            (2, ActivateIntent::ContextMenu, ActionClass::ShowContextMenu),
+            (3, ActivateIntent::Toggle, ActionClass::Toggle),
+            (4, ActivateIntent::Select, ActionClass::Select),
+            (5, ActivateIntent::Expand, ActionClass::Expand),
+        ] {
+            assert_eq!(intent.code(), code);
+            assert_eq!(ActivateIntent::from_code(code), Some(intent));
+            assert_eq!(intent.action_class(), class);
+        }
+        assert_eq!(ActivateIntent::from_code(6), None);
+        assert_eq!(ActivateIntent::from_code(255), None);
+        for (code, kind) in [
+            (0, VerifyKind::State),
+            (1, VerifyKind::Children),
+            (2, VerifyKind::FocusOrWindow),
+            (3, VerifyKind::Any),
+        ] {
+            assert_eq!(kind.code(), code);
+            assert_eq!(VerifyKind::from_code(code), Some(kind));
+        }
+        assert_eq!(VerifyKind::from_code(4), None);
+        let step = VActStep::Activate(VActActivate {
+            target: VActTarget::Host,
+            intent: ActivateIntent::Toggle,
+            verify: Some(VerifySpec {
+                kind: VerifyKind::State,
+                within_ms: 300,
+            }),
+            web_events: true,
+        });
+        assert_eq!(step.code(), 8);
+        assert!(!step.needs_pointer());
+        assert!(!step.needs_keys());
+        assert!(ShowAs::Checkbox.is_synthetic());
+        assert!(ShowAs::Button.is_synthetic());
+        assert!(!ShowAs::Attached.is_synthetic());
     }
 
     #[test]

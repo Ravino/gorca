@@ -7,7 +7,8 @@ use std::time::Instant;
 use gorca_doc::web::DocRead;
 use gorca_graph::{GraphMeta, GraphScope};
 use gorca_i18n::{MsgId as M, t};
-use gorca_model::{DocId, Lookup};
+use gorca_model::sem::SemRole;
+use gorca_model::{DocId, Lookup, NodeKey, PropMask};
 use gorca_present::{Arg, Content};
 use gorca_represent::tables::ReqClass;
 use gorca_represent::units::{Availability, Milli};
@@ -123,6 +124,19 @@ impl Reader {
         meta
     }
 
+    /// Desktop-scope coverage context over the current surfaces (no focus surface fallback).
+    fn desktop_coverage_context(&self, current: Option<ReviewNode>) -> Option<CoverageContext> {
+        let parts = crate::review::graph::desktop_parts(&self.dir);
+        if parts.is_empty() {
+            return None;
+        }
+        Some(CoverageContext {
+            source: ScopeSource::Desktop(parts),
+            doc: None,
+            current,
+        })
+    }
+
     /// Resolve the scope selected by the current mode (ADR-0036 §4.1). `None` means no scope is
     /// available and the command says "no coverage available".
     pub(crate) fn coverage_context(&self) -> Option<CoverageContext> {
@@ -139,25 +153,18 @@ impl Reader {
                     })
                 }
                 ReviewNode::Node(k) => {
-                    let surface = desktop::surface_containing(&self.dir, k)?;
-                    let handle = self.dir.handle(surface.app)?;
-                    Some(CoverageContext {
-                        source: ScopeSource::Surface(surface, handle),
-                        doc: None,
-                        current: Some(ReviewNode::Node(k)),
-                    })
-                }
-                ReviewNode::Desktop => {
-                    let parts = crate::review::graph::desktop_parts(&self.dir);
-                    if parts.is_empty() {
-                        return None;
+                    if let Some(surface) = desktop::surface_containing(&self.dir, k)
+                        && let Some(handle) = self.dir.handle(surface.app)
+                    {
+                        return Some(CoverageContext {
+                            source: ScopeSource::Surface(surface, handle),
+                            doc: None,
+                            current: Some(ReviewNode::Node(k)),
+                        });
                     }
-                    Some(CoverageContext {
-                        source: ScopeSource::Desktop(parts),
-                        doc: None,
-                        current: Some(ReviewNode::Desktop),
-                    })
+                    self.desktop_coverage_context(Some(ReviewNode::Node(k)))
                 }
+                ReviewNode::Desktop => self.desktop_coverage_context(Some(ReviewNode::Desktop)),
             },
             Mode::Browse { .. } => {
                 let (doc, current) = match self.web_mode() {
@@ -193,15 +200,7 @@ impl Reader {
                         current: Some(ReviewNode::Node(k)),
                     });
                 }
-                let parts = crate::review::graph::desktop_parts(&self.dir);
-                if parts.is_empty() {
-                    return None;
-                }
-                Some(CoverageContext {
-                    source: ScopeSource::Desktop(parts),
-                    doc: None,
-                    current: current.map(ReviewNode::Node),
-                })
+                self.desktop_coverage_context(current.map(ReviewNode::Node))
             }
             Mode::PassThrough { .. }
             | Mode::InputHelp { .. }
@@ -209,6 +208,105 @@ impl Reader {
             | Mode::Prompt { .. }
             | Mode::Map { .. } => None,
         }
+    }
+
+    /// Counted content nodes of a field: Covered + Partial + Uncovered + Unknown (redacted and
+    /// structural nodes are excluded, ADR-0036 §3.4).
+    fn field_content_nodes(field: &ScopeField) -> u32 {
+        CoverageReport::from_snapshot(&field.snapshot).total
+    }
+
+    /// Whether the field contains redacted terminal content (X-7 default off, ADR-0036 §3.4/R-3).
+    fn field_has_redacted_terminal(field: &ScopeField) -> bool {
+        field
+            .snapshot
+            .identities
+            .iter()
+            .any(|id| id.redacted && id.role == SemRole::Terminal.code())
+    }
+
+    /// Privacy boundary when a field has no counted content because every content node was
+    /// redacted. Terminal content (X-7 off) gets its own explanation instead of misleading
+    /// zero counts.
+    fn field_privacy_boundary(field: &ScopeField) -> Option<M> {
+        if Self::field_content_nodes(field) != 0 {
+            return None;
+        }
+        let redacted = field
+            .snapshot
+            .summary
+            .counts_by_status
+            .get(CoverageStatus::Redacted.code() as usize)
+            .copied()
+            .unwrap_or(0);
+        if redacted == 0 {
+            return None;
+        }
+        Some(if Self::field_has_redacted_terminal(field) {
+            M::CoverageTerminalExcluded
+        } else {
+            M::CoveragePrivacyExcluded
+        })
+    }
+
+    /// Whether `k` is a terminal widget or belongs to its subtree.
+    pub(crate) fn node_in_terminal(&self, mut k: NodeKey) -> bool {
+        let app = k.app;
+        for _ in 0..64 {
+            let Lookup::Hit(v) = self.dir.view(k) else {
+                return false;
+            };
+            if crate::nodekind::role_of(&v.snap) == SemRole::Terminal {
+                return true;
+            }
+            if !v.snap.have().contains(PropMask::PARENT) {
+                return false;
+            }
+            let Some(parent) = v.snap.parent() else {
+                return false;
+            };
+            if parent.app != app {
+                return false;
+            }
+            k = parent;
+        }
+        false
+    }
+
+    fn context_current_in_terminal(&self, ctx: &CoverageContext) -> bool {
+        matches!(ctx.current, Some(ReviewNode::Node(k)) if self.node_in_terminal(k))
+    }
+
+    /// Privacy boundary for coverage commands: a redacted-only field, or an empty-content field
+    /// whose live current node is terminal content.
+    fn coverage_privacy_boundary(&self, ctx: &CoverageContext, field: &ScopeField) -> Option<M> {
+        if let Some(boundary) = Self::field_privacy_boundary(field) {
+            return Some(boundary);
+        }
+        let report = CoverageReport::from_snapshot(&field.snapshot);
+        let current_terminal = self.context_current_in_terminal(ctx);
+        if current_terminal && report.covered.saturating_add(report.partial) == 0 {
+            return Some(M::CoverageTerminalExcluded);
+        }
+        None
+    }
+
+    /// Whether the current scope has no content map/related query because its content is
+    /// redacted terminal scope (X-7 off).
+    pub(crate) fn terminal_scope_excluded(&self, ctx: &CoverageContext) -> bool {
+        if self.context_current_in_terminal(ctx) {
+            return true;
+        }
+        let availability = self.representation_availability();
+        let epoch = self.representation.epoch();
+        if let CacheLookup::Ready(field) =
+            self.representation
+                .peek(&ctx.source, epoch, &availability, &DEFAULT_CONTEXT)
+        {
+            return Self::field_content_nodes(&field) == 0
+                && Self::field_has_redacted_terminal(&field);
+        }
+        false
     }
 
     /// Speak one preview boundary sentence (primary command outcome, exempt from report.*).
@@ -305,6 +403,10 @@ impl Reader {
         };
         if field.snapshot.node_count() == 0 {
             self.preview_word(M::CoverageNoScope, fx);
+            return;
+        }
+        if let Some(boundary) = self.coverage_privacy_boundary(&ctx, &field) {
+            self.preview_word(boundary, fx);
             return;
         }
         let contents = self.coverage_summary_contents(&field, &ctx, repeat >= 2);
@@ -593,6 +695,16 @@ impl Reader {
                 return;
             }
         };
+        if let Some(boundary) = self.coverage_privacy_boundary(&ctx, &field) {
+            self.preview_word(boundary, fx);
+            return;
+        }
+        if let Some(ReviewNode::Node(k)) = ctx.current
+            && self.node_in_terminal(k)
+        {
+            self.preview_word(M::CoverageTerminalExcluded, fx);
+            return;
+        }
         let current_status = ctx.current.and_then(|node| {
             let index = field.index_of(node)?;
             let status = field.snapshot.node(index)?.status_enum()?;
@@ -763,10 +875,15 @@ impl Reader {
         if let CacheLookup::Ready(field) =
             self.representation
                 .peek(&ctx.source, epoch, &availability, &context)
-            && field.snapshot.node_count() == 0
         {
-            self.preview_word(M::CoverageNoItems, fx);
-            return;
+            if field.snapshot.node_count() == 0 {
+                self.preview_word(M::CoverageNoItems, fx);
+                return;
+            }
+            if let Some(boundary) = self.coverage_privacy_boundary(&ctx, &field) {
+                self.preview_word(boundary, fx);
+                return;
+            }
         }
         let source = CoverageSource::new(
             self.representation.clone(),
@@ -803,6 +920,16 @@ impl Reader {
             return;
         };
         let current = ctx.current;
+        if let Some(ReviewNode::Node(k)) = current
+            && self.node_in_terminal(k)
+        {
+            self.preview_word(M::RelatedTerminalExcluded, fx);
+            return;
+        }
+        if self.terminal_scope_excluded(&ctx) {
+            self.preview_word(M::RelatedTerminalExcluded, fx);
+            return;
+        }
         if matches!(current, None | Some(ReviewNode::Desktop)) {
             self.preview_word(M::RelatedNoContent, fx);
             return;

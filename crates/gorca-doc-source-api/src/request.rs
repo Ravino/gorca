@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use std::ops::Range;
 
-use gorca_model::{DocAction, DocDelta, SrcNodeId};
+use gorca_model::{ActivationOutcome, DocAction, DocDelta, SrcNodeId};
 use gorca_rt::{Deadline, oneshot};
 use smallvec::SmallVec;
+
+use crate::activation::ActivationFailure;
 
 pub type Reply<T> = oneshot::Sender<Result<T, SourceError>>;
 
@@ -35,7 +37,7 @@ pub enum DocRequest {
         node: SrcNodeId,
         act: DocAction,
         deadline: Deadline,
-        reply: Reply<()>,
+        reply: Reply<ActivationOutcome>,
     },
     /// Read the default action of these nodes now (the paragraphs and headings whose action the
     /// build leaves unread, asked for by the clickable quick navigation). The nodes that own a
@@ -141,4 +143,7 @@ pub enum SourceError {
     /// A page selection was applied, but not exactly as asked (the engine rounded it).
     #[error("applied approximately")]
     Approximate,
+    /// A semantic activation failed at the source (ADR-0040 W-2).
+    #[error("activation failed: {0:?}")]
+    Activation(ActivationFailure),
 }

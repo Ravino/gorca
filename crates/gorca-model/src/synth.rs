@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Synthetic nodes (ADR-0029): virtual containers and virtual buttons in the published model.
+//! Synthetic nodes (ADR-0029): virtual containers, buttons and checkable controls in the
+//! published model.
 //!
 //! A synthetic node is a node of the document mirror that no source has. Containers are declared
 //! by a plugin over a contiguous run of siblings (`structure.group` / manifest `[[vgroup]]`);
-//! buttons are the leaf case built from a first-party `vactions.offer` with `show = button`.
-//! The observed view, selectors and connector requests never see one (SN-I1).
+//! buttons and checkables are the leaf cases built from a first-party `vactions.offer` with
+//! `show = button` / `show = checkbox`. The observed view, selectors and connector requests
+//! never see one (SN-I1).
 
 use std::sync::Arc;
 
-use crate::sem::SemRole;
+use crate::sem::{Check, Select, SemEntry, SemRole};
 use crate::vact::VActOwner;
 use crate::{DocNodeId, SrcNodeId};
 
 /// Most containers one owner may declare in one scope (SN-6).
 pub const MAX_VGROUPS_PER_OWNER: usize = 64;
-/// Most synthetic nodes (containers and buttons together) in one document (SN-6).
+/// Most synthetic nodes (containers, buttons and checkables together) in one document (SN-6).
 pub const MAX_SYNTH_NODES: usize = 256;
 /// Most members one container may span (SN-6).
 pub const MAX_VGROUP_MEMBERS: usize = 256;
@@ -22,6 +24,10 @@ pub const MAX_VGROUP_MEMBERS: usize = 256;
 pub const MAX_SYNTH_DEPTH: u8 = 2;
 /// Longest catalog key of a container name.
 pub const MAX_VGROUP_NAME: usize = 64;
+/// Longest host-name snippet in a virtual checkable's accessible name (ADR-0029 r2 SN-I7).
+pub const MAX_CHECKABLE_HOST_NAME: usize = 80;
+/// How long activation waits for the host's published Check/Select state (ADR-0029 r2 SN-I9).
+pub const CHECKABLE_VERIFY_MS: u16 = 300;
 
 /// Registry code of a container's role (append-only, WIT `synth-role`, SN-7).
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, PartialOrd, Ord)]
@@ -274,6 +280,14 @@ pub enum SynthKind {
         /// Owner-local action id offered on the host.
         action: u16,
     },
+    /// A leaf checkable control right after its host (ADR-0029 r2): role Checkbox, state
+    /// read-only from the host's published Check/Select facts.
+    Checkable {
+        /// The observed host node in the mirror.
+        host: DocNodeId,
+        /// Owner-local action id offered on the host.
+        action: u16,
+    },
 }
 
 /// What is published with a synthetic node (its `NodeData` side table, like `policy`/`vacts`):
@@ -313,6 +327,10 @@ pub enum Dissolve {
     Limit,
     /// A `list` whose members are not all list items in the published view (SN-7).
     ListNotItems,
+    /// The host has no resolved, conflict-free Check/Select state (SN-I7).
+    StateUnavailable,
+    /// The host or a visible descendant is already a native checkable role (SN-I8).
+    NativeControlPresent,
 }
 
 /// State of a container declaration in the writer (ADR-0029 §2.1).
@@ -331,6 +349,87 @@ pub enum SynthState {
     },
     /// Not built; the members stay in the parent.
     Dissolved(Dissolve),
+}
+
+/// Whether a role is a native checkable control that suppresses a virtual Checkable (SN-I8).
+#[must_use]
+pub const fn is_native_checkable_role(role: SemRole) -> bool {
+    matches!(
+        role,
+        SemRole::Checkbox
+            | SemRole::MenuItemCheckbox
+            | SemRole::MenuItemRadio
+            | SemRole::Radio
+            | SemRole::Switch
+    )
+}
+
+/// The read-only Check value a virtual Checkable mirrors from its host's fused state (SN-I7,
+/// ADR-0029 r2 §8 truth table):
+///
+/// * host `check` On/Off/Mixed and `select` not selectable -> that check value;
+/// * host `check` NotCheckable and `select` On/Off -> On/Off;
+/// * both active and equal -> that state; both active and unequal -> conflict (`None`);
+/// * neither -> unavailable (`None`).
+#[must_use]
+pub const fn checkable_state(host_sem: &SemEntry) -> Option<Check> {
+    let check = match host_sem.sem.check {
+        Check::On => Some(Check::On),
+        Check::Off => Some(Check::Off),
+        Check::Mixed => Some(Check::Mixed),
+        Check::NotCheckable => None,
+    };
+    let select = match host_sem.sem.select {
+        Select::On => Some(Check::On),
+        Select::Off => Some(Check::Off),
+        Select::NotSelectable => None,
+    };
+    match (check, select) {
+        (Some(c), Some(s)) => {
+            if matches!(
+                (c, s),
+                (Check::On, Check::On) | (Check::Off, Check::Off) | (Check::Mixed, Check::Mixed)
+            ) {
+                Some(c)
+            } else {
+                None
+            }
+        }
+        (Some(c), None) => Some(c),
+        (None, Some(s)) => Some(s),
+        (None, None) => None,
+    }
+}
+
+/// The state a checkable activation expects after toggling `current` (Off -> On, On -> Off,
+/// Mixed -> On; unavailable -> `None`).
+#[must_use]
+pub const fn checkable_expected(current: Check) -> Option<Check> {
+    match current {
+        Check::Off | Check::Mixed => Some(Check::On),
+        Check::On => Some(Check::Off),
+        Check::NotCheckable => None,
+    }
+}
+
+/// Compose a virtual checkable's accessible name: the stable action label plus the host's
+/// published name as bounded context (whitespace-normalized, at most
+/// [`MAX_CHECKABLE_HOST_NAME`] chars on a char boundary; omitted when empty).
+#[must_use]
+pub fn checkable_name(label: &str, host_name: Option<&str>) -> String {
+    let Some(host_name) = host_name else {
+        return label.to_owned();
+    };
+    let normalized: String = host_name.split_whitespace().collect::<Vec<_>>().join(" ");
+    if normalized.is_empty() {
+        return label.to_owned();
+    }
+    let snippet: String = normalized.chars().take(MAX_CHECKABLE_HOST_NAME).collect();
+    if label.is_empty() {
+        snippet
+    } else {
+        format!("{label}, {snippet}")
+    }
 }
 
 /// One synthetic node and its state (per declaration, owned by the node writer).
@@ -384,6 +483,96 @@ mod tests {
         assert!(!SynthRole::Group.requires_name());
         assert!(SynthRole::Banner.is_landmark());
         assert!(!SynthRole::Toolbar.is_landmark());
+    }
+
+    fn sem(check: Check, select: Select) -> SemEntry {
+        let mut e = SemEntry::default();
+        e.sem.check = check;
+        e.sem.select = select;
+        e
+    }
+
+    #[test]
+    fn checkable_state_truth_table() {
+        use Check::{Mixed, NotCheckable, Off, On};
+        use Select::NotSelectable;
+        // Check alone: On/Off/Mixed are mirrored; NotCheckable with no Select is unavailable.
+        assert_eq!(checkable_state(&sem(On, NotSelectable)), Some(On));
+        assert_eq!(checkable_state(&sem(Off, NotSelectable)), Some(Off));
+        assert_eq!(checkable_state(&sem(Mixed, NotSelectable)), Some(Mixed));
+        assert_eq!(checkable_state(&sem(NotCheckable, NotSelectable)), None);
+        // Select alone supplies On/Off.
+        assert_eq!(checkable_state(&sem(NotCheckable, Select::On)), Some(On));
+        assert_eq!(checkable_state(&sem(NotCheckable, Select::Off)), Some(Off));
+        // Agreement keeps the state; disagreement is a conflict (unavailable).
+        assert_eq!(checkable_state(&sem(On, Select::On)), Some(On));
+        assert_eq!(checkable_state(&sem(Off, Select::Off)), Some(Off));
+        assert_eq!(checkable_state(&sem(On, Select::Off)), None);
+        assert_eq!(checkable_state(&sem(Off, Select::On)), None);
+        assert_eq!(checkable_state(&sem(Mixed, Select::On)), None);
+        assert_eq!(checkable_state(&sem(Mixed, Select::Off)), None);
+    }
+
+    #[test]
+    fn checkable_expected_toggles_and_mixed_goes_on() {
+        assert_eq!(checkable_expected(Check::Off), Some(Check::On));
+        assert_eq!(checkable_expected(Check::On), Some(Check::Off));
+        assert_eq!(checkable_expected(Check::Mixed), Some(Check::On));
+        assert_eq!(checkable_expected(Check::NotCheckable), None);
+    }
+
+    #[test]
+    fn checkable_name_adds_bounded_host_context() {
+        assert_eq!(
+            checkable_name("Select message", Some("Hello")),
+            "Select message, Hello"
+        );
+        assert_eq!(
+            checkable_name("Select message", Some("  Hello\n  world\t ")),
+            "Select message, Hello world"
+        );
+        assert_eq!(
+            checkable_name("Select message", Some("   ")),
+            "Select message"
+        );
+        assert_eq!(checkable_name("Select message", None), "Select message");
+        assert_eq!(checkable_name("", Some("Host")), "Host");
+        let long = "x".repeat(MAX_CHECKABLE_HOST_NAME + 20);
+        let name = checkable_name("Select", Some(&long));
+        assert_eq!(
+            name,
+            format!("Select, {}", "x".repeat(MAX_CHECKABLE_HOST_NAME))
+        );
+        // Truncation stays on a char boundary and counts chars, not bytes.
+        let unicode = "я".repeat(MAX_CHECKABLE_HOST_NAME + 5);
+        let name = checkable_name("Выделить", Some(&unicode));
+        assert_eq!(
+            name,
+            format!("Выделить, {}", "я".repeat(MAX_CHECKABLE_HOST_NAME))
+        );
+        assert!(name.is_char_boundary(name.len()));
+    }
+
+    #[test]
+    fn native_checkable_roles_are_exact() {
+        for role in [
+            SemRole::Checkbox,
+            SemRole::MenuItemCheckbox,
+            SemRole::MenuItemRadio,
+            SemRole::Radio,
+            SemRole::Switch,
+        ] {
+            assert!(is_native_checkable_role(role), "{role:?}");
+        }
+        for role in [
+            SemRole::Button,
+            SemRole::Link,
+            SemRole::ListItem,
+            SemRole::MenuItem,
+            SemRole::Unknown,
+        ] {
+            assert!(!is_native_checkable_role(role), "{role:?}");
+        }
     }
 
     #[test]

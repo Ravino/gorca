@@ -277,6 +277,46 @@ fn ready_map_chooser_uses_live_labels_skips_secrets_filters_and_jumps() {
 }
 
 #[test]
+fn desktop_content_map_chooser_opens_with_live_cells() {
+    let mut mf = map_setup();
+    mf.f.reader.focus = crate::focus::FocusState::NoFocus;
+    let ctx = mf.f.reader.coverage_context().expect("desktop scope");
+    assert_eq!(ctx.source.scope(), gorca_graph::GraphScope::Desktop);
+    let map_key = mf.f.reader.representation.content_key(
+        &ctx.source,
+        mf.f.reader.representation.epoch(),
+        mf.f.reader.representation_availability(),
+        DEFAULT_CONTEXT,
+    );
+    let vectors = map_vectors();
+    let BuildOutcome::Ready(map) =
+        build_default(&vectors, ArithmeticProfile::Canonical, None).expect("map build")
+    else {
+        panic!("small fixture must build a ready map");
+    };
+    let targets: Vec<ScopeNodeRef> = (4..=15)
+        .map(|n| ScopeNodeRef {
+            scope: gorca_graph::GraphScope::Surface(key(2)),
+            node: ReviewNode::Node(key(n)),
+        })
+        .collect();
+    let snapshot = crate::map::test_snapshot(map_key, 1, *map, targets);
+    mf.map.test_install(Arc::clone(&snapshot));
+    mf.f.reader.experience = mf.experience.clone();
+    let fx = mf.f.run(CoreCmd::BrowseMap, 1);
+    assert!(matches!(mf.f.reader.mode(), Mode::Chooser { .. }));
+    let said = spoken(&fx).join(" ");
+    assert!(said.contains("content map"), "{said:?}");
+    assert!(said.contains("item"), "{said:?}");
+    assert!(
+        said.contains("save") || said.contains("open") || said.contains("enable"),
+        "desktop cell label must use a live mirror label: {said:?}"
+    );
+    assert!(!said.contains(SECRET_CANARY));
+    assert!(!said.contains(SENSITIVE_CANARY));
+}
+
+#[test]
 fn map_chooser_closes_and_cache_clears_on_privacy_revocation() {
     let mut mf = map_setup();
     let (map_key, _snapshot) = install_ready_map(&mut mf);

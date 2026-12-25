@@ -31,9 +31,10 @@ pub use crate::layout::{
 /// The base manifest version. v1 (no `manifest-version`) is refused.
 pub const MANIFEST_VERSION: i64 = 2;
 /// The newest manifest version this host reads. Version 3 adds `[[input]]` and `[[pass-keys]]`
-/// and the `input-policy` grant (ADR-0032 section 5, slices IP-1 and IP-2); versions 2 and 3 are
-/// both read until the WIT 0.11 slice refuses 2.
-pub const MANIFEST_VERSION_MAX: i64 = 3;
+/// and the `input-policy` grant (ADR-0032 section 5, slices IP-1 and IP-2); version 4 adds
+/// `show = "checkbox"` and the `activate` effect/step (ADR-0028 r5, ADR-0040 §2.2) with WIT
+/// 0.12. Versions 2, 3 and 4 are read.
+pub const MANIFEST_VERSION_MAX: i64 = 4;
 /// `[[pass-keys]]` tables per plugin (ADR-0032 PK-11).
 pub const MAX_PASS_SETS: usize = 8;
 /// Chords per pass set (PK-1).
@@ -290,6 +291,7 @@ pub enum StepKind {
     Keys,
     AwaitNode,
     Cursor,
+    Activate,
 }
 
 impl StepKind {
@@ -305,6 +307,7 @@ impl StepKind {
             StepKind::Keys => "keys",
             StepKind::AwaitNode => "await-node",
             StepKind::Cursor => "cursor",
+            StepKind::Activate => "activate",
         }
     }
 
@@ -318,6 +321,7 @@ impl StepKind {
             "keys" => StepKind::Keys,
             "await-node" => StepKind::AwaitNode,
             "cursor" => StepKind::Cursor,
+            "activate" => StepKind::Activate,
             _ => return None,
         })
     }
@@ -386,6 +390,41 @@ pub struct ChordRow {
     pub mods: u8,
 }
 
+/// What a manifest `activate` step asks for (ADR-0040 §2.2).
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum ActivateIntentRow {
+    Primary,
+    DoubleClick,
+    ContextMenu,
+    Toggle,
+    Select,
+    Expand,
+}
+
+/// What a manifest `activate` step verifies (ADR-0040 §2.6).
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum VerifyKindRow {
+    State,
+    Children,
+    FocusOrWindow,
+    Any,
+}
+
+/// A manifest `verify` spec.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct VerifySpecRow {
+    pub kind: VerifyKindRow,
+    pub within_ms: u16,
+}
+
+/// A manifest `activate` step.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ActivationRow {
+    pub target: VTargetRow,
+    pub intent: ActivateIntentRow,
+    pub verify: Option<VerifySpecRow>,
+}
+
 /// One step of a manifest virtual action.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum VStepRow {
@@ -397,6 +436,7 @@ pub enum VStepRow {
     Keys(Vec<ChordRow>),
     Await(AwaitRow),
     Cursor(VTargetRow),
+    Activate(ActivationRow),
 }
 
 impl VStepRow {
@@ -412,6 +452,7 @@ impl VStepRow {
             VStepRow::Keys(_) => StepKind::Keys,
             VStepRow::Await(_) => StepKind::AwaitNode,
             VStepRow::Cursor(_) => StepKind::Cursor,
+            VStepRow::Activate(_) => StepKind::Activate,
         }
     }
 }
@@ -421,6 +462,7 @@ impl VStepRow {
 pub enum ShowRow {
     Attached,
     Button,
+    Checkbox,
 }
 
 /// Where a manifest `[[vgroup]]` row's declared parent is matched.
@@ -603,7 +645,7 @@ pub enum PackageError {
     Manifest(String),
     /// `manifest-version` is absent (v1) or not a supported one.
     #[error(
-        "manifest version {0} is not supported: this gorca reads manifest-version = 2 or 3 only"
+        "manifest version {0} is not supported: this gorca reads manifest-version = 2, 3 or 4 only"
     )]
     ManifestVersion(String),
     /// A third-party manifest rule (ADR-0031 MV-1..MV-6) failed.
@@ -725,7 +767,7 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, PackageError> {
             ));
         }
         Some(v) => match v.as_integer() {
-            Some(MANIFEST_VERSION | MANIFEST_VERSION_MAX) => {}
+            Some(MANIFEST_VERSION..=MANIFEST_VERSION_MAX) => {}
             Some(n) => return Err(PackageError::ManifestVersion(n.to_string())),
             None => return Err(PackageError::ManifestVersion("(not an integer)".into())),
         },
@@ -752,7 +794,7 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, PackageError> {
         "the manifest",
     )?;
     // MV-7: a closed schema grows only with a version.
-    if manifest_version < MANIFEST_VERSION_MAX {
+    if manifest_version < 3 {
         for t in ["input", "pass-keys", "selector", "vaction", "vgroup"] {
             if doc.get(t).is_some() {
                 return Err(mf(format!("[[{t}]] needs manifest-version = 3")));
@@ -874,17 +916,26 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, PackageError> {
     let pass_keys = parse_pass_keys(&doc)?;
     let inputs = parse_inputs(&doc, &watches, &pass_keys)?;
     let action_selectors = parse_selector_rows(&doc)?;
-    let vaction_rows = parse_vaction_rows(&doc, &watches, &action_selectors, &perms)?;
+    let vaction_rows =
+        parse_vaction_rows(&doc, &watches, &action_selectors, &perms, manifest_version)?;
     let vgroup_rows = parse_vgroup_rows(&doc, &watches, &action_selectors, &perms)?;
-    if manifest_version < MANIFEST_VERSION_MAX && declared.contains(Perms::INPUT_POLICY) {
+    if manifest_version < 3 && declared.contains(Perms::INPUT_POLICY) {
         return Err(mf("the `input-policy` grant needs manifest-version = 3"));
     }
-    if manifest_version < MANIFEST_VERSION_MAX
+    if manifest_version < 3
         && (declared.contains(Perms::OFFER_ACTIONS)
             || declared.contains(Perms::KEYS)
             || declared.contains(Perms::HOVER))
     {
         return Err(mf("the virtual-action grants need manifest-version = 3"));
+    }
+    if manifest_version < 4
+        && (perms.offer_effects.contains(&StepKind::Activate)
+            || declared.contains(Perms::WEB_EVENTS))
+    {
+        return Err(mf(
+            "the `activate` effect and `web-events` grant need manifest-version = 4",
+        ));
     }
     if (!inputs.is_empty() || !pass_keys.is_empty()) && !declared.contains(Perms::INPUT_POLICY) {
         return Err(mf(
@@ -1251,7 +1302,7 @@ fn parse_permissions(doc: &DocumentMut) -> Result<ParsedPermissions, PackageErro
             let arr = arr
                 .as_array()
                 .ok_or_else(|| mf("permissions.offer-actions.effects is not an array"))?;
-            if arr.len() > 8 {
+            if arr.len() > 16 {
                 return Err(mf("too many offer-actions effects"));
             }
             for v in arr {
@@ -1490,6 +1541,50 @@ fn parse_aim(item: &Item, selectors: &[SelectorRow]) -> Result<AimRow, PackageEr
     Ok(AimRow::Outside(parse_target(target, selectors)?))
 }
 
+fn parse_verify_kind(kind: &str) -> Option<VerifyKindRow> {
+    Some(match kind {
+        "state" => VerifyKindRow::State,
+        "children" => VerifyKindRow::Children,
+        "focus-or-window" => VerifyKindRow::FocusOrWindow,
+        "any" => VerifyKindRow::Any,
+        _ => return None,
+    })
+}
+
+fn parse_verify(value: &Item) -> Result<VerifySpecRow, PackageError> {
+    if let Some(kind) = value.as_str() {
+        let kind = parse_verify_kind(kind)
+            .ok_or_else(|| mf("verify must be state, children, focus-or-window or any"))?;
+        return Ok(VerifySpecRow {
+            kind,
+            within_ms: 300,
+        });
+    }
+    let t: &dyn TableLike = value
+        .as_inline_table()
+        .ok_or_else(|| mf("verify must be a kind name or a table"))?;
+    closed(t, &["kind", "within_ms", "within-ms"], "vaction verify")?;
+    let kind = t
+        .get("kind")
+        .and_then(Item::as_str)
+        .and_then(parse_verify_kind)
+        .ok_or_else(|| mf("verify.kind must be state, children, focus-or-window or any"))?;
+    let raw = match (t.get("within_ms"), t.get("within-ms")) {
+        (Some(_), Some(_)) => return Err(mf("verify has both within_ms and within-ms")),
+        (Some(v), None) | (None, Some(v)) => Some(v),
+        (None, None) => None,
+    };
+    let within_ms = match raw {
+        None => 300,
+        Some(v) => v
+            .as_integer()
+            .and_then(|n| u16::try_from(n).ok())
+            .filter(|n| (50..=1500).contains(n))
+            .ok_or_else(|| mf("verify.within_ms must be 50..=1500"))?,
+    };
+    Ok(VerifySpecRow { kind, within_ms })
+}
+
 fn parse_step(
     key: &str,
     value: &Item,
@@ -1505,6 +1600,7 @@ fn parse_step(
             | "keys"
             | "await-node"
             | "cursor"
+            | "activate"
     ) {
         return Err(mf(format!("unknown step `{key}`")));
     }
@@ -1625,6 +1721,38 @@ fn parse_step(
                 within_ms,
             }))
         }
+        "activate" => {
+            let t: &dyn TableLike = value
+                .as_inline_table()
+                .ok_or_else(|| mf("activate must be a table"))?;
+            closed(t, &["target", "intent", "verify"], "vaction activate step")?;
+            let target = parse_target(
+                t.get("target").ok_or_else(|| mf("activate needs target"))?,
+                selectors,
+            )?;
+            let intent = match t.get("intent").and_then(Item::as_str) {
+                Some("primary") => ActivateIntentRow::Primary,
+                Some("double-click") => ActivateIntentRow::DoubleClick,
+                Some("context-menu") => ActivateIntentRow::ContextMenu,
+                Some("toggle") => ActivateIntentRow::Toggle,
+                Some("select") => ActivateIntentRow::Select,
+                Some("expand") => ActivateIntentRow::Expand,
+                _ => {
+                    return Err(mf(
+                        "activate.intent must be primary, double-click, context-menu, toggle, select or expand",
+                    ));
+                }
+            };
+            let verify = match t.get("verify") {
+                None | Some(Item::None) => None,
+                Some(v) => Some(parse_verify(v)?),
+            };
+            Ok(VStepRow::Activate(ActivationRow {
+                target,
+                intent,
+                verify,
+            }))
+        }
         "keys" => {
             let arr = value
                 .as_array()
@@ -1669,6 +1797,7 @@ fn parse_step(
 pub const fn step_grant(kind: StepKind) -> Option<Perms> {
     match kind {
         StepKind::Invoke | StepKind::Focus => Some(Perms::ACT),
+        StepKind::Activate => Some(Perms::WEB_EVENTS),
         StepKind::ScrollIntoView | StepKind::Cursor => Some(Perms::NAVIGATE),
         StepKind::Pointer => Some(Perms::POINTER),
         StepKind::Hover => Some(Perms::HOVER),
@@ -1738,7 +1867,7 @@ pub fn validate_vaction_plan(
         }
         if matches!(
             step,
-            VStepRow::Invoke(..) | VStepRow::Focus(_) | VStepRow::Hover(_)
+            VStepRow::Invoke(..) | VStepRow::Focus(_) | VStepRow::Hover(_) | VStepRow::Activate(_)
         ) {
             after_action = true;
         }
@@ -1761,6 +1890,7 @@ fn parse_vaction_rows(
     watches: &[Watch],
     selectors: &[SelectorRow],
     perms: &ParsedPermissions,
+    manifest_version: i64,
 ) -> Result<Vec<VActionRow>, PackageError> {
     let Some(tables) = array_of_tables(doc, "vaction", MAX_VACTION_ROWS)? else {
         return Ok(Vec::new());
@@ -1844,7 +1974,11 @@ fn parse_vaction_rows(
             Some(v) => match v.as_str() {
                 Some("attached") => ShowRow::Attached,
                 Some("button") => ShowRow::Button,
-                _ => return Err(mf("vaction.show must be attached or button")),
+                Some("checkbox") if manifest_version >= 4 => ShowRow::Checkbox,
+                Some("checkbox") => {
+                    return Err(mf("vaction.show = checkbox needs manifest-version = 4"));
+                }
+                _ => return Err(mf("vaction.show must be attached, button or checkbox")),
             },
         };
         let steps_arr = t
@@ -1863,6 +1997,7 @@ fn parse_vaction_rows(
             "keys",
             "await-node",
             "cursor",
+            "activate",
         ];
         let mut steps = Vec::with_capacity(steps_arr.len());
         for s in steps_arr {
@@ -1879,6 +2014,9 @@ fn parse_vaction_rows(
             }
             let (key, value) = found.ok_or_else(|| mf("an empty vaction step"))?;
             let step = parse_step(key, value, selectors)?;
+            if matches!(step, VStepRow::Activate(_)) && manifest_version < 4 {
+                return Err(mf("the activate step needs manifest-version = 4"));
+            }
             if !perms.offer_effects.contains(&step.kind()) {
                 return Err(mf(format!(
                     "step `{}` is not listed in [permissions.offer-actions] effects",
@@ -2728,12 +2866,17 @@ mod tests {
     fn telegram_manifest_parses_with_its_virtual_actions() {
         let text = include_str!("../../../plugins/telegram-web/manifest.toml");
         let m = parse_manifest(text).expect("telegram manifest");
-        assert_eq!(m.manifest_version, 3);
+        assert_eq!(m.manifest_version, 4);
         assert_eq!(m.action_selectors.len(), 3);
         assert_eq!(m.vaction_rows.len(), 4);
         assert_eq!(m.vgroup_rows.len(), 1);
         assert_eq!(m.structure_roles, vec![1]);
         assert_eq!(m.offer_kinds, vec![2, 3, 4, 1, 11]);
+        assert!(
+            m.offer_effects
+                .contains(&crate::package::StepKind::Activate),
+            "the manifest allows the selection checkbox activate step"
+        );
         // The message menu is an explicit button after the message, never the message's Enter
         // primary: non-native message content (text, voice controls, quotes) must not right-click.
         let menu = m
@@ -2932,14 +3075,110 @@ mod tests {
             parse_manifest(v1),
             Err(PackageError::ManifestVersion(_))
         ));
-        let v4 = base().replace("manifest-version = 2", "manifest-version = 4");
+        let v5 = base().replace("manifest-version = 2", "manifest-version = 5");
         assert!(matches!(
-            parse_manifest(&v4),
+            parse_manifest(&v5),
             Err(PackageError::ManifestVersion(_))
         ));
-        // Version 3 is read (ADR-0032 slices IP-1/IP-2).
+        // Version 3 (ADR-0032 slices IP-1/IP-2) and version 4 (WIT 0.12) are read.
         let v3 = base().replace("manifest-version = 2", "manifest-version = 3");
         assert_eq!(parse_manifest(&v3).expect("v3").manifest_version, 3);
+        let v4 = base().replace("manifest-version = 2", "manifest-version = 4");
+        assert_eq!(parse_manifest(&v4).expect("v4").manifest_version, 4);
+    }
+
+    /// Manifest v4 accepts `show = "checkbox"` and the `activate` step (ADR-0028 r5, ADR-0040).
+    #[test]
+    fn v4_parses_checkbox_and_activate_steps() {
+        let v4 = |extra: &str| {
+            man(
+                "[permissions]\ngrants = [\"offer-actions\", \"act\", \"pointer\", \"web-events\"]\n\
+                 [permissions.reasons]\noffer-actions = \"r\"\nact = \"r\"\npointer = \"r\"\nweb-events = \"r\"\n\
+                 [[watch]]\nid = 1\nclass = \"row\"\n\
+                 [permissions.offer-actions]\nkinds = [\"toggle\", \"select\", \"open-menu\"]\n\
+                 effects = [\"activate\"]\n",
+                extra,
+            )
+            .replace("manifest-version = 2", "manifest-version = 4")
+        };
+        // The `activate` effect and step require the `web-events` grant (ADR-0040 §2.5).
+        let effect_only = v4("");
+        assert!(parse_manifest(&effect_only).is_ok());
+        let no_grant = effect_only
+            .replace(", \"web-events\"", "")
+            .replace("web-events = \"r\"\n", "");
+        assert!(parse_manifest(&no_grant).is_err());
+        let v3_web_events = effect_only.replace("manifest-version = 4", "manifest-version = 3");
+        assert!(parse_manifest(&v3_web_events).is_err());
+        let text = v4(
+            "[[vaction]]\non = { watch = 1 }\nid = 3\nlabel = \"act\"\nkind = \"toggle\"\n\
+             show = \"checkbox\"\nprimary = true\n\
+             steps = [{ activate = { target = \"host\", intent = \"toggle\", verify = { kind = \"state\", within_ms = 300 } } }]\n",
+        );
+        let m = parse_manifest(&text).expect("v4 manifest");
+        let row = &m.vaction_rows[0];
+        assert_eq!(row.show, ShowRow::Checkbox);
+        assert_eq!(row.kind, 6);
+        assert_eq!(
+            row.steps,
+            vec![VStepRow::Activate(ActivationRow {
+                target: VTargetRow::Host,
+                intent: ActivateIntentRow::Toggle,
+                verify: Some(VerifySpecRow {
+                    kind: VerifyKindRow::State,
+                    within_ms: 300,
+                }),
+            })]
+        );
+        // The verify shorthand and default window are accepted; bad values are refused.
+        let short = v4(
+            "[[vaction]]\non = { watch = 1 }\nid = 4\nlabel = \"act\"\nkind = \"select\"\n\
+             show = \"checkbox\"\nsteps = [{ activate = { target = \"host\", intent = \"select\", verify = \"state\" } }]\n",
+        );
+        let m = parse_manifest(&short).expect("short verify");
+        assert!(matches!(
+            &m.vaction_rows[0].steps[0],
+            VStepRow::Activate(ActivationRow {
+                verify: Some(VerifySpecRow {
+                    kind: VerifyKindRow::State,
+                    within_ms: 300
+                }),
+                ..
+            })
+        ));
+        for bad in [
+            "verify = { kind = \"state\", within_ms = 10 }",
+            "verify = { kind = \"bogus\", within_ms = 100 }",
+            "verify = { kind = \"state\", within_ms = 2000 }",
+        ] {
+            let text = v4(&format!(
+                "[[vaction]]\non = {{ watch = 1 }}\nid = 5\nlabel = \"act\"\nkind = \"toggle\"\nsteps = [{{ activate = {{ target = \"host\", intent = \"toggle\", {bad} }} }}]\n"
+            ));
+            assert!(parse_manifest(&text).is_err(), "bad verify accepted: {bad}");
+        }
+        // `show = checkbox` and `activate` are v4-only (MV-7).
+        let show_only = v4(
+            "[[vaction]]\non = { watch = 1 }\nid = 7\nlabel = \"act\"\nkind = \"toggle\"\n\
+             show = \"checkbox\"\nsteps = [{ focus = \"host\" }]\n",
+        )
+        .replace(
+            "effects = [\"activate\"]",
+            "effects = [\"activate\", \"focus\"]",
+        );
+        assert_eq!(
+            parse_manifest(&show_only).expect("v4 show").vaction_rows[0].show,
+            ShowRow::Checkbox
+        );
+        let v3_show = show_only.replace("manifest-version = 4", "manifest-version = 3");
+        assert!(parse_manifest(&v3_show).is_err());
+        let activate_only = v4(
+            "[[vaction]]\non = { watch = 1 }\nid = 6\nlabel = \"act\"\nkind = \"toggle\"\n\
+             steps = [{ activate = { target = \"host\", intent = \"toggle\" } }]\n",
+        );
+        let v3_activate = activate_only.replace("manifest-version = 4", "manifest-version = 3");
+        assert!(parse_manifest(&v3_activate).is_err());
+        let bad_show = activate_only.replace("steps =", "show = \"radio\"\nsteps =");
+        assert!(parse_manifest(&bad_show).is_err());
     }
 
     /// A v3 manifest with the `input-policy` grant and `rest` appended.

@@ -9,10 +9,11 @@ use std::time::{Duration, Instant};
 use gorca_config::{Confirmations, DestructiveWarning};
 use gorca_i18n::{MsgId as M, msg, t};
 use gorca_input_api::{KeyClass, KeyIntent, PressKind};
-use gorca_model::sem::SemRole;
+use gorca_model::sem::{Check, Expand, Press, Select, SemRole};
+use gorca_model::synth::{CHECKABLE_VERIFY_MS, checkable_expected, checkable_state};
 use gorca_model::{
-    DocAction, DocId, DocNodeId, NodeKey, SynthKind, VActAim, VActButton, VActKind, VActStep,
-    VActTarget, VAction, VActs, VSelector,
+    ActivateIntent, Activation, DocAction, DocId, DocNodeId, NodeKey, ShowAs, SynthKind, VActAim,
+    VActButton, VActKind, VActStep, VActTarget, VAction, VActs, VSelector, VerifyKind,
 };
 use gorca_output_api::{Button, CueId, IfCovered, OutcomeKind, PointerError};
 
@@ -71,23 +72,40 @@ impl VactAvail {
 /// Host signature captured at run start: a rename or role change cancels the plan (PA-3).
 type HostSig = (SemRole, Option<Arc<str>>);
 
-/// The synthetic virtual button of a document node: `(host mirror node, owner-local action
-/// id)`. `None` for every observed node and synthetic container.
-pub(crate) fn vbutton_of(doc: &gorca_doc::web::WebDoc, id: DocNodeId) -> Option<(DocNodeId, u16)> {
+/// Which synthetic control kind a node is (ADR-0029).
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub(crate) enum ControlKind {
+    Button,
+    Checkable,
+}
+
+/// The synthetic control of a document node: `(host mirror node, owner-local action id,
+/// kind)`. `None` for every observed node and synthetic container.
+pub(crate) fn vcontrol_of(
+    doc: &gorca_doc::web::WebDoc,
+    id: DocNodeId,
+) -> Option<(DocNodeId, u16, ControlKind)> {
     match &doc.node(id)?.synth()?.kind {
-        SynthKind::Button { host, action } => Some((*host, *action)),
+        SynthKind::Button { host, action } => Some((*host, *action, ControlKind::Button)),
+        SynthKind::Checkable { host, action } => Some((*host, *action, ControlKind::Checkable)),
         SynthKind::Container { .. } => None,
     }
 }
 
-/// A synthetic node (container or button) exists only in the published view: it is never sent
-/// to a connector and never matched by a selector (ADR-0028 VA-6, ADR-0029 SN-I1).
+/// The synthetic virtual control of a document node (legacy name; both buttons and checkables
+/// are presentation leaves over a host action and hidden by `report.virtual_buttons`).
+pub(crate) fn vbutton_of(doc: &gorca_doc::web::WebDoc, id: DocNodeId) -> Option<(DocNodeId, u16)> {
+    vcontrol_of(doc, id).map(|(host, action, _)| (host, action))
+}
+
+/// A synthetic node (container, button or checkable) exists only in the published view: it is
+/// never sent to a connector and never matched by a selector (ADR-0028 VA-6, ADR-0029 SN-I1).
 pub(crate) fn is_synthetic(doc: &gorca_doc::web::WebDoc, id: DocNodeId) -> bool {
     doc.node(id).is_some_and(|v| v.synth().is_some())
 }
 
-/// True when `id` is a virtual button that is not a stop under `avail` (the feature gate off or
-/// `report.virtual_buttons = false`, ADR-0028 §2.2.1).
+/// True when `id` is a virtual control (button or checkable) that is not a stop under `avail`
+/// (the feature gate off or `report.virtual_buttons = false`, ADR-0028 §2.2.1, ADR-0029 r2).
 pub(crate) fn hidden_vbutton(
     doc: &gorca_doc::web::WebDoc,
     id: DocNodeId,
@@ -155,7 +173,7 @@ pub(crate) enum VactRun {
         run: u64,
         host: NodeKey,
         doc: Option<(DocId, DocNodeId)>,
-        action: VAction,
+        action: Box<VAction>,
         selectors: Vec<VSelector>,
         until: Instant,
         /// The gesture that started the confirmation: only the same gesture completes the
@@ -166,7 +184,7 @@ pub(crate) enum VactRun {
         run: u64,
         host: NodeKey,
         doc: Option<(DocId, DocNodeId)>,
-        action: VAction,
+        action: Box<VAction>,
         selectors: Vec<VSelector>,
         index: usize,
         started: Instant,
@@ -179,7 +197,71 @@ pub(crate) enum VactRun {
         await_rev: u64,
         /// Host role and name when the run started (PA-3 revalidation).
         host_sig: Option<HostSig>,
+        /// Verified state expectation of a checkable action (ADR-0029 r2 SN-I9).
+        verify: Option<VactVerify>,
+        /// Mechanism of the last activation rung (ADR-0040 audit; no text/name).
+        mechanism: Option<&'static str>,
     },
+}
+
+/// Semantic state snapshot of an activation target used to verify a `State` effect.
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub(crate) struct HostState {
+    pub check: Check,
+    pub press: Press,
+    pub expand: Expand,
+    pub select: Select,
+}
+
+/// Observable scope captured before an activation for `children`/`focus-or-window`/`any`
+/// verification (ADR-0040 §2.6): document size, the host's child count and the focused node.
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub(crate) struct ScopeSnapshot {
+    nodes: u32,
+    host_children: u32,
+    focus: Option<NodeKey>,
+}
+
+/// Post-activation verification (ADR-0029 r2 SN-I9, ADR-0040 §2.6): exact expected checkable
+/// state, a target state change, or a declared scope/focus/any change from the run-start
+/// snapshot.
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub(crate) enum VactVerify {
+    Exact {
+        host: (DocId, DocNodeId),
+        expect: Check,
+    },
+    Changed {
+        host: (DocId, DocNodeId),
+        before: HostState,
+        within_ms: u16,
+    },
+    Scope {
+        host: (DocId, DocNodeId),
+        before: ScopeSnapshot,
+        state: Option<HostState>,
+        kind: VerifyKind,
+        within_ms: u16,
+    },
+}
+
+impl VactVerify {
+    fn within_ms(self) -> u16 {
+        match self {
+            VactVerify::Exact { .. } => CHECKABLE_VERIFY_MS,
+            VactVerify::Changed { within_ms, .. } | VactVerify::Scope { within_ms, .. } => {
+                within_ms
+            }
+        }
+    }
+
+    fn host(self) -> (DocId, DocNodeId) {
+        match self {
+            VactVerify::Exact { host, .. }
+            | VactVerify::Changed { host, .. }
+            | VactVerify::Scope { host, .. } => host,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -187,6 +269,12 @@ pub(crate) enum VactWait {
     None,
     Pointer,
     Await,
+    Verify,
+    /// An `activate` step's engine rung is in flight; a pre-dispatch refusal falls to pointer.
+    ActivateEngine {
+        node: DocNodeId,
+        intent: ActivateIntent,
+    },
 }
 
 impl Default for VactState {
@@ -204,6 +292,13 @@ impl Default for VactState {
 impl VactRun {
     pub(crate) fn is_active(&self) -> bool {
         !matches!(self, VactRun::Idle)
+    }
+
+    fn verify_of(&self) -> Option<VactVerify> {
+        match self {
+            VactRun::Stepping { verify, .. } => *verify,
+            VactRun::Idle | VactRun::Confirming { .. } => None,
+        }
     }
 }
 
@@ -225,6 +320,7 @@ pub(crate) enum VactError {
     NoLocation,
     Busy,
     Cancelled,
+    Unverified,
 }
 
 #[derive(Clone, Debug)]
@@ -487,6 +583,222 @@ impl Reader {
         })
     }
 
+    /// The host's current read-only checkable state (SN-I7), or `None` when unavailable,
+    /// conflicting or secret.
+    fn vact_host_state(&self, doc: DocId, id: DocNodeId) -> Option<Check> {
+        let b = self.web.as_ref()?;
+        let h = b.docs.get(doc)?;
+        h.read.with(|d| {
+            if crate::speakable::secret(d, id) {
+                return None;
+            }
+            let v = d.node(id)?;
+            if crate::speakable::node_is_secret(&v) {
+                return None;
+            }
+            v.data
+                .and_then(|m| m.sem.as_deref())
+                .and_then(checkable_state)
+        })
+    }
+
+    /// Current semantic state of an activation target; secret or absent is `None`.
+    fn vact_host_snapshot(&self, doc: DocId, id: DocNodeId) -> Option<HostState> {
+        let b = self.web.as_ref()?;
+        let h = b.docs.get(doc)?;
+        h.read.with(|d| {
+            if crate::speakable::secret(d, id) {
+                return None;
+            }
+            let v = d.node(id)?;
+            if crate::speakable::node_is_secret(&v) {
+                return None;
+            }
+            let sem = v.data.and_then(|m| m.sem.as_deref())?;
+            Some(HostState {
+                check: sem.sem.check,
+                press: sem.sem.press,
+                expand: sem.sem.expand,
+                select: sem.sem.select,
+            })
+        })
+    }
+
+    fn vact_focus_node(&self) -> Option<NodeKey> {
+        match self.focus {
+            crate::focus::FocusState::Focused { node, .. }
+            | crate::focus::FocusState::Settling {
+                candidate: node, ..
+            }
+            | crate::focus::FocusState::Orphaned { last: node, .. } => Some(node),
+            crate::focus::FocusState::NoFocus => None,
+        }
+    }
+
+    fn vact_scope_snapshot(&self, doc: DocId, host: DocNodeId) -> Option<ScopeSnapshot> {
+        let b = self.web.as_ref()?;
+        let h = b.docs.get(doc)?;
+        let (nodes, host_children) = h.read.with(|d| {
+            if crate::speakable::secret(d, host) || d.node(host).is_none() {
+                return None;
+            }
+            Some((
+                u32::try_from(d.len()).unwrap_or(u32::MAX),
+                u32::try_from(d.children(host).count()).unwrap_or(u32::MAX),
+            ))
+        })?;
+        Some(ScopeSnapshot {
+            nodes,
+            host_children,
+            focus: self.vact_focus_node(),
+        })
+    }
+
+    fn vact_verify_satisfied(&self, verify: VactVerify) -> bool {
+        match verify {
+            VactVerify::Exact { host, expect } => {
+                self.vact_host_state(host.0, host.1) == Some(expect)
+            }
+            VactVerify::Changed { host, before, .. } => self
+                .vact_host_snapshot(host.0, host.1)
+                .is_some_and(|after| after != before),
+            VactVerify::Scope {
+                host,
+                before,
+                state,
+                kind,
+                ..
+            } => {
+                let Some(after) = self.vact_scope_snapshot(host.0, host.1) else {
+                    return false;
+                };
+                match kind {
+                    VerifyKind::Children => {
+                        after.nodes > before.nodes || after.host_children > before.host_children
+                    }
+                    VerifyKind::FocusOrWindow => {
+                        after.focus != before.focus || after.nodes > before.nodes
+                    }
+                    VerifyKind::Any => {
+                        let state_changed = match (state, self.vact_host_snapshot(host.0, host.1)) {
+                            (Some(a), Some(b)) => a != b,
+                            _ => false,
+                        };
+                        state_changed
+                            || after.nodes != before.nodes
+                            || after.host_children != before.host_children
+                            || after.focus != before.focus
+                    }
+                    // `state` is handled by `VactVerify::Changed`; a Scope never carries it.
+                    VerifyKind::State => false,
+                }
+            }
+        }
+    }
+
+    /// Poll a pending post-activation state verification (ADR-0029 r2 SN-I9). Success finishes
+    /// the run; the deadline fails `Unverified` ("No effect") without retry or local flip.
+    fn vact_verify_poll(&mut self, now: Instant, fx: &mut ReaderEffects) {
+        let VactRun::Stepping {
+            run,
+            host,
+            doc,
+            action,
+            moved,
+            pending: VactWait::Verify,
+            deadline,
+            verify: Some(verify),
+            ..
+        } = self.vact.run.clone()
+        else {
+            return;
+        };
+        self.vact_check_scope(&host, doc, &action, fx);
+        if !self.vact.run.is_active() {
+            return;
+        }
+        if self.vact_verify_satisfied(verify) {
+            self.vact_finish(run, &action, host, moved, now, fx);
+        } else if now >= deadline {
+            self.vact_fail(run, &action, host, VactError::Unverified, now, fx);
+        } else {
+            fx.push(ReaderEffect::ArmTimer(deadline));
+        }
+    }
+
+    /// The `activate` step's pointer rung after a pre-dispatch engine refusal (ADR-0040 ladder
+    /// L3, W-1b): a left/right click or double click at the target's centre.
+    fn vact_activate_pointer(&mut self, now: Instant, fx: &mut ReaderEffects) {
+        let VactRun::Stepping {
+            run,
+            doc,
+            pending: VactWait::ActivateEngine { node, intent },
+            ..
+        } = self.vact.run.clone()
+        else {
+            return;
+        };
+        if !self.pointer_ready() {
+            self.vact_fail_current(VactError::MouseUnavailable, fx);
+            return;
+        }
+        let ok = self
+            .web
+            .as_ref()
+            .and_then(|b| b.docs.get(doc?.0))
+            .is_some_and(|h| {
+                h.read.with(|d| {
+                    d.is_attached(node)
+                        && !crate::speakable::secret(d, node)
+                        && d.node(node)
+                            .is_some_and(|v| !crate::speakable::node_is_secret(&v))
+                })
+            });
+        if !ok {
+            self.vact_fail_current(VactError::Changed, fx);
+            return;
+        }
+        let target = self.vact_node_key(doc, Ok(Some(node)));
+        let Ok(node_key) = target else {
+            let e = target.err().unwrap_or(VactError::Changed);
+            self.vact_fail_current(e, fx);
+            return;
+        };
+        let act = match intent {
+            ActivateIntent::ContextMenu => AtAct::Click(Button::Right),
+            ActivateIntent::DoubleClick => AtAct::DoubleClick(Button::Left),
+            ActivateIntent::Primary
+            | ActivateIntent::Toggle
+            | ActivateIntent::Select
+            | ActivateIntent::Expand => AtAct::Click(Button::Left),
+        };
+        let id = self.next_ptr_id();
+        self.cmd.ptr_pending.insert(id, Pending::Vact(run));
+        fx.push(ReaderEffect::PointerAt(PointerAtReq {
+            id,
+            node: node_key,
+            offset: None,
+            act,
+            aim: PointerAim::Centre,
+            if_covered: IfCovered::Refuse,
+            item: None,
+            fallback: false,
+            not_after: Some(now + STEP_DEADLINE),
+        }));
+        if let VactRun::Stepping {
+            pending,
+            deadline,
+            mechanism,
+            ..
+        } = &mut self.vact.run
+        {
+            *pending = VactWait::Pointer;
+            *deadline = now + STEP_DEADLINE;
+            *mechanism = Some("pointer");
+        }
+        fx.push(ReaderEffect::ArmTimer(now + STEP_DEADLINE));
+    }
+
     // ---- actions menu (L4) ----------------------------------------------------------
 
     fn vact_build_items(&self, info: &NodeInfo, text_key: NodeKey) -> Vec<VactItem> {
@@ -726,7 +1038,7 @@ impl Reader {
                 fx.push(ReaderEffect::Web(WebEffect::Act {
                     doc,
                     node,
-                    act: DocAction::Click,
+                    act: DocAction::Activate(Activation::new(ActivateIntent::Primary)),
                 }));
             }
             VactChoice::Virtual {
@@ -921,7 +1233,7 @@ impl Reader {
             && cd == doc
             && now <= until
         {
-            self.vact_run_destructive(host, doc, ca, selectors, now, fx);
+            self.vact_run_destructive(host, doc, *ca, selectors, now, fx);
             return;
         }
         let Some(a) = v
@@ -950,7 +1262,7 @@ impl Reader {
                 run,
                 host,
                 doc,
-                action: a,
+                action: Box::new(a),
                 selectors: v.selectors,
                 until: now + CONFIRM_WINDOW,
                 gesture: ConfirmGesture::Primary,
@@ -1033,20 +1345,24 @@ impl Reader {
         gesture: ConfirmGesture,
         fx: &mut ReaderEffects,
     ) -> bool {
-        let Some((host, action_id)) =
-            self.web
-                .as_ref()
-                .and_then(|b| b.docs.get(doc))
-                .and_then(|h| {
-                    h.read.with(|d| {
-                        if !d.is_attached(node) || crate::speakable::secret(d, node) {
-                            return None;
-                        }
-                        vbutton_of(d, node)
-                    })
+        let Some((host, action_id, control_kind)) = self
+            .web
+            .as_ref()
+            .and_then(|b| b.docs.get(doc))
+            .and_then(|h| {
+                h.read.with(|d| {
+                    if !d.is_attached(node) || crate::speakable::secret(d, node) {
+                        return None;
+                    }
+                    vcontrol_of(d, node)
                 })
+            })
         else {
             return false;
+        };
+        let wanted_show = match control_kind {
+            ControlKind::Button => ShowAs::Button,
+            ControlKind::Checkable => ShowAs::Checkbox,
         };
         if !self.cmd.effective.vactions.enabled {
             self.say_error(t(M::VactionsNotAvailable), fx);
@@ -1056,24 +1372,22 @@ impl Reader {
             self.say_error(t(M::VactionsChanged), fx);
             return true;
         };
-        let found = self
-            .web
-            .as_ref()
-            .and_then(|b| b.docs.get(doc))
-            .and_then(|h| {
-                h.read.with(|d| {
-                    if crate::speakable::secret(d, host) {
-                        return None;
-                    }
-                    let acts = d.node(host)?.vacts()?;
-                    let a = acts.actions.iter().find(|a| {
-                        a.id == action_id
-                            && a.show == gorca_model::ShowAs::Button
-                            && a.first_party()
-                    })?;
-                    Some((a.clone(), acts.selectors.clone()))
-                })
-            });
+        let found =
+            self.web
+                .as_ref()
+                .and_then(|b| b.docs.get(doc))
+                .and_then(|h| {
+                    h.read.with(|d| {
+                        if crate::speakable::secret(d, host) {
+                            return None;
+                        }
+                        let acts = d.node(host)?.vacts()?;
+                        let a = acts.actions.iter().find(|a| {
+                            a.id == action_id && a.show == wanted_show && a.first_party()
+                        })?;
+                        Some((a.clone(), acts.selectors.clone()))
+                    })
+                });
         let Some((action, selectors)) = found else {
             self.say_error(t(M::VactionsChanged), fx);
             return true;
@@ -1096,7 +1410,7 @@ impl Reader {
             && ca.id == action.id
             && self.now <= until
         {
-            self.vact_run_destructive(host_key, Some((doc, host)), ca, selectors, self.now, fx);
+            self.vact_run_destructive(host_key, Some((doc, host)), *ca, selectors, self.now, fx);
             return true;
         }
         if !self.action_available(&action) {
@@ -1112,7 +1426,7 @@ impl Reader {
                 run,
                 host: host_key,
                 doc: Some((doc, host)),
-                action,
+                action: Box::new(action),
                 selectors,
                 until: self.now + CONFIRM_WINDOW,
                 gesture,
@@ -1139,42 +1453,44 @@ impl Reader {
         if !self.cmd.effective.vactions.enabled {
             return false;
         }
-        let Some((host, action_id)) =
-            self.web
-                .as_ref()
-                .and_then(|b| b.docs.get(doc))
-                .and_then(|h| {
-                    h.read.with(|d| {
-                        if !d.is_attached(node) || crate::speakable::secret(d, node) {
-                            return None;
-                        }
-                        vbutton_of(d, node)
-                    })
-                })
-        else {
-            return false;
-        };
-        let Some(host_key) = self.web_key_of(doc, host).ok() else {
-            return false;
-        };
-        let found = self
+        let Some((host, action_id, control_kind)) = self
             .web
             .as_ref()
             .and_then(|b| b.docs.get(doc))
             .and_then(|h| {
                 h.read.with(|d| {
-                    if crate::speakable::secret(d, host) {
+                    if !d.is_attached(node) || crate::speakable::secret(d, node) {
                         return None;
                     }
-                    let acts = d.node(host)?.vacts()?;
-                    let a = acts.actions.iter().find(|a| {
-                        a.id == action_id
-                            && a.show == gorca_model::ShowAs::Button
-                            && a.first_party()
-                    })?;
-                    Some(a.clone())
+                    vcontrol_of(d, node)
                 })
-            });
+            })
+        else {
+            return false;
+        };
+        let wanted_show = match control_kind {
+            ControlKind::Button => ShowAs::Button,
+            ControlKind::Checkable => ShowAs::Checkbox,
+        };
+        let Some(host_key) = self.web_key_of(doc, host).ok() else {
+            return false;
+        };
+        let found =
+            self.web
+                .as_ref()
+                .and_then(|b| b.docs.get(doc))
+                .and_then(|h| {
+                    h.read.with(|d| {
+                        if crate::speakable::secret(d, host) {
+                            return None;
+                        }
+                        let acts = d.node(host)?.vacts()?;
+                        let a = acts.actions.iter().find(|a| {
+                            a.id == action_id && a.show == wanted_show && a.first_party()
+                        })?;
+                        Some(a.clone())
+                    })
+                });
         let Some(action) = found else {
             return false;
         };
@@ -1274,13 +1590,33 @@ impl Reader {
             self.say_error(reason, fx);
             return;
         }
+        let verify = if action.show == ShowAs::Checkbox {
+            let Some((d, id)) = doc else {
+                self.say_error(t(M::VactionsChanged), fx);
+                return;
+            };
+            let Some(current) = self.vact_host_state(d, id) else {
+                self.say_error(t(M::VactionsChanged), fx);
+                return;
+            };
+            let Some(expect) = checkable_expected(current) else {
+                self.say_error(t(M::VactionsChanged), fx);
+                return;
+            };
+            Some(VactVerify::Exact {
+                host: (d, id),
+                expect,
+            })
+        } else {
+            None
+        };
         let host_sig = doc.and_then(|(d, id)| self.vact_host_sig(d, id));
         let run = self.vact_new_run();
         self.vact.run = VactRun::Stepping {
             run,
             host,
             doc,
-            action,
+            action: Box::new(action),
             selectors,
             index: 0,
             started: now,
@@ -1291,6 +1627,8 @@ impl Reader {
             await_before: HashSet::new(),
             await_rev: 0,
             host_sig,
+            verify,
+            mechanism: None,
         };
         self.vact_continue(now, fx);
     }
@@ -1330,10 +1668,30 @@ impl Reader {
             else {
                 return;
             };
-            if matches!(pending, VactWait::Pointer | VactWait::Await) {
+            if !matches!(pending, VactWait::None) {
                 return;
             }
             let Some(step) = action.steps.get(index).cloned() else {
+                if let Some(verify) = self.vact.run.verify_of() {
+                    if self.vact_verify_satisfied(verify) {
+                        self.vact_finish(run, &action, host, moved, now, fx);
+                    } else {
+                        let deadline = now + Duration::from_millis(u64::from(verify.within_ms()));
+                        if let VactRun::Stepping {
+                            pending,
+                            deadline: dl,
+                            moved: m,
+                            ..
+                        } = &mut self.vact.run
+                        {
+                            *pending = VactWait::Verify;
+                            *dl = deadline;
+                            *m = moved;
+                        }
+                        fx.push(ReaderEffect::ArmTimer(deadline));
+                    }
+                    return;
+                }
                 self.vact_finish(run, &action, host, moved, now, fx);
                 return;
             };
@@ -1381,7 +1739,8 @@ impl Reader {
                 | VActStep::ScrollIntoView(_)
                 | VActStep::Cursor(_)
                 | VActStep::Keys(_)
-                | VActStep::Await(_) => None,
+                | VActStep::Await(_)
+                | VActStep::Activate(_) => None,
             };
             let result: Result<(), VactError> = match &step {
                 VActStep::Invoke(_, class) => match (doc, target) {
@@ -1520,6 +1879,101 @@ impl Reader {
                         }
                     }
                 }
+                VActStep::Activate(a) => match (doc, target) {
+                    (Some((d, _)), Some(node)) => {
+                        // ADR-0040 W-2: source-owned ladder (engine action -> Web Bridge event
+                        // dispatch -> exact point -> existing geometry pointer fallback). The
+                        // step deadline covers the 150 ms request plus the declared verify window
+                        // (300 ms for toggle/select/expand by default).
+                        let verify_ms = a.verify.map_or_else(
+                            || match a.intent {
+                                ActivateIntent::Toggle
+                                | ActivateIntent::Select
+                                | ActivateIntent::Expand => u64::from(CHECKABLE_VERIFY_MS),
+                                ActivateIntent::Primary
+                                | ActivateIntent::DoubleClick
+                                | ActivateIntent::ContextMenu => 0,
+                            },
+                            |v| u64::from(v.within_ms),
+                        );
+                        let budget = STEP_DEADLINE + Duration::from_millis(verify_ms);
+                        // ADR-0040 §2.6: default State verification for Toggle/Select/Expand and
+                        // an explicit `verify = state` compare the target's semantic state
+                        // before and after the activation; a checkable keeps its exact expected
+                        // state captured at run start. The other declared kinds wait on their
+                        // observable scope (children/focus/any) until the deadline instead of
+                        // silently finishing.
+                        let changed = match a.verify {
+                            Some(spec) if spec.kind == VerifyKind::State => self
+                                .vact_host_snapshot(d, node)
+                                .map(|before| VactVerify::Changed {
+                                    host: (d, node),
+                                    before,
+                                    within_ms: spec.within_ms,
+                                }),
+                            Some(spec) => {
+                                self.vact_scope_snapshot(d, node)
+                                    .map(|before| VactVerify::Scope {
+                                        host: (d, node),
+                                        before,
+                                        state: self.vact_host_snapshot(d, node),
+                                        kind: spec.kind,
+                                        within_ms: spec.within_ms,
+                                    })
+                            }
+                            None if matches!(
+                                a.intent,
+                                ActivateIntent::Toggle
+                                    | ActivateIntent::Select
+                                    | ActivateIntent::Expand
+                            ) =>
+                            {
+                                self.vact_host_snapshot(d, node)
+                                    .map(|before| VactVerify::Changed {
+                                        host: (d, node),
+                                        before,
+                                        within_ms: CHECKABLE_VERIFY_MS,
+                                    })
+                            }
+                            None => None,
+                        };
+                        fx.push(ReaderEffect::Web(WebEffect::Act {
+                            doc: d,
+                            node,
+                            act: DocAction::Activate(Activation {
+                                intent: a.intent,
+                                verify: a.verify,
+                                trusted_only: false,
+                                web_events: a.web_events,
+                                announced_name: None,
+                            }),
+                        }));
+                        if let VactRun::Stepping {
+                            pending,
+                            deadline,
+                            moved: m,
+                            mechanism,
+                            verify,
+                            ..
+                        } = &mut self.vact.run
+                        {
+                            *pending = VactWait::ActivateEngine {
+                                node,
+                                intent: a.intent,
+                            };
+                            *deadline = now + budget;
+                            *m = moved;
+                            *mechanism = None;
+                            if verify.is_none() {
+                                *verify = changed;
+                            }
+                        }
+                        fx.push(ReaderEffect::ArmTimer(now + budget));
+                        return;
+                    }
+                    (None, _) => Err(VactError::NotAvailable),
+                    (_, None) => Err(VactError::Changed),
+                },
                 VActStep::Keys(_) => Err(VactError::NotAvailable),
                 VActStep::Await(a) => match doc {
                     Some((d, _)) => {
@@ -1915,7 +2369,8 @@ impl Reader {
             | VActStep::Pointer(_)
             | VActStep::Hover(_)
             | VActStep::Keys(_)
-            | VActStep::Cursor(_) => None,
+            | VActStep::Cursor(_)
+            | VActStep::Activate(_) => None,
         }) else {
             self.vact_fail(run, &action, host, VactError::Changed, now, fx);
             return;
@@ -2039,15 +2494,25 @@ impl Reader {
                 self.vact_await_poll(now, fx);
             }
             VactRun::Stepping {
+                pending: VactWait::Verify,
+                ..
+            } => {
+                self.vact_verify_poll(now, fx);
+            }
+            VactRun::Stepping {
                 deadline,
-                pending: VactWait::Pointer,
+                pending: VactWait::Pointer | VactWait::ActivateEngine { .. },
                 ..
             } => {
                 if now >= deadline {
                     self.vact_fail_current(VactError::Busy, fx);
                 }
             }
-            VactRun::Idle | VactRun::Stepping { .. } => {}
+            VactRun::Idle
+            | VactRun::Stepping {
+                pending: VactWait::None,
+                ..
+            } => {}
         }
     }
 
@@ -2128,17 +2593,19 @@ impl Reader {
         fx: &mut ReaderEffects,
     ) {
         match notice {
-            crate::doc_actor::DocNotice::Changed { doc, .. } => {
-                if let VactRun::Stepping {
+            crate::doc_actor::DocNotice::Changed { doc, .. } => match &self.vact.run {
+                VactRun::Stepping {
                     doc: Some((d, _)),
                     pending: VactWait::Await,
                     ..
-                } = &self.vact.run
-                    && d == doc
-                {
-                    self.vact_await_poll(self.now, fx);
-                }
-            }
+                } if d == doc => self.vact_await_poll(self.now, fx),
+                VactRun::Stepping {
+                    pending: VactWait::Verify,
+                    verify: Some(v),
+                    ..
+                } if v.host().0 == *doc => self.vact_verify_poll(self.now, fx),
+                VactRun::Stepping { .. } | VactRun::Confirming { .. } | VactRun::Idle => {}
+            },
             crate::doc_actor::DocNotice::Gone { doc } => match &self.vact.run {
                 VactRun::Stepping {
                     doc: Some((d, _)), ..
@@ -2152,6 +2619,104 @@ impl Reader {
                 }
                 VactRun::Stepping { .. } | VactRun::Confirming { .. } | VactRun::Idle => {}
             },
+            crate::doc_actor::DocNotice::Activated { doc, node, outcome } => {
+                let VactRun::Stepping {
+                    pending:
+                        VactWait::ActivateEngine {
+                            node: pending_node, ..
+                        },
+                    doc: Some((d, _)),
+                    ..
+                } = self.vact.run.clone()
+                else {
+                    return;
+                };
+                if d != *doc || pending_node != *node {
+                    return;
+                }
+                if !outcome.delivered || outcome.verified == Some(false) {
+                    self.vact_fail_current(VactError::Unverified, fx);
+                    return;
+                }
+                if let VactRun::Stepping {
+                    pending,
+                    index,
+                    deadline,
+                    moved,
+                    mechanism,
+                    verify,
+                    ..
+                } = &mut self.vact.run
+                {
+                    *pending = VactWait::None;
+                    *index += 1;
+                    *deadline = self.now + STEP_DEADLINE;
+                    *mechanism = Some(outcome.mechanism.audit_name());
+                    if outcome.verified == Some(true) {
+                        *verify = None;
+                    }
+                    let _ = moved;
+                }
+                self.vact_continue(self.now, fx);
+            }
+            crate::doc_actor::DocNotice::ActivateFailed { doc, node, reason } => {
+                let matches_pending = matches!(
+                    &self.vact.run,
+                    VactRun::Stepping {
+                        doc: Some((d, _)),
+                        pending: VactWait::ActivateEngine { node: pending_node, .. },
+                        ..
+                    } if d == doc && pending_node == node
+                );
+                if matches_pending {
+                    let e = match reason {
+                        gorca_doc_source_api::ActivationFailure::NoMechanism => {
+                            self.vact_activate_pointer(self.now, fx);
+                            return;
+                        }
+                        gorca_doc_source_api::ActivationFailure::Changed
+                        | gorca_doc_source_api::ActivationFailure::Secret => VactError::Changed,
+                        gorca_doc_source_api::ActivationFailure::Covered => VactError::Covered,
+                        gorca_doc_source_api::ActivationFailure::Unverified => {
+                            VactError::Unverified
+                        }
+                        gorca_doc_source_api::ActivationFailure::Busy => VactError::Busy,
+                        gorca_doc_source_api::ActivationFailure::Timeout
+                        | gorca_doc_source_api::ActivationFailure::Unavailable => {
+                            VactError::NotAvailable
+                        }
+                    };
+                    self.vact_fail_current(e, fx);
+                }
+            }
+            crate::doc_actor::DocNotice::ActionNoAction { doc, node } => {
+                let matches_pending = matches!(
+                    &self.vact.run,
+                    VactRun::Stepping {
+                        doc: Some((d, _)),
+                        pending: VactWait::ActivateEngine { node: pending_node, .. },
+                        ..
+                    } if d == doc && pending_node == node
+                );
+                if matches_pending {
+                    self.vact_activate_pointer(self.now, fx);
+                }
+            }
+            crate::doc_actor::DocNotice::ActionDisplaced { doc, node, .. } => {
+                if matches!(
+                    self.vact.run,
+                    VactRun::Stepping {
+                        doc: Some((d, _)),
+                        pending: VactWait::ActivateEngine {
+                            node: pending_node,
+                            ..
+                        },
+                        ..
+                    } if d == *doc && pending_node == *node
+                ) {
+                    self.vact_fail_current(VactError::Changed, fx);
+                }
+            }
             crate::doc_actor::DocNotice::FirstUseful { .. }
             | crate::doc_actor::DocNotice::Site { .. }
             | crate::doc_actor::DocNotice::PrivateWindow { .. }
@@ -2163,14 +2728,41 @@ impl Reader {
             | crate::doc_actor::DocNotice::WebAppOff { .. }
             | crate::doc_actor::DocNotice::Loaded { .. }
             | crate::doc_actor::DocNotice::FocusFailed { .. }
+            | crate::doc_actor::DocNotice::ActionDone { .. }
             | crate::doc_actor::DocNotice::ActionFailed { .. }
-            | crate::doc_actor::DocNotice::ActionNoAction { .. }
-            | crate::doc_actor::DocNotice::ActionDisplaced { .. }
             | crate::doc_actor::DocNotice::Live { .. }
             | crate::doc_actor::DocNotice::Label { .. }
             | crate::doc_actor::DocNotice::Probed { .. }
             | crate::doc_actor::DocNotice::SelectionDone { .. } => {}
         }
+    }
+
+    /// The wire word of the last `activate` intent in a plan for the audit line (ADR-0040 W-1b).
+    /// `"none"` for plans without an activation step.
+    fn vact_audit_intent(action: &VAction) -> &'static str {
+        action
+            .steps
+            .iter()
+            .rev()
+            .find_map(|s| match s {
+                VActStep::Activate(a) => Some(match a.intent {
+                    ActivateIntent::Primary => "primary",
+                    ActivateIntent::DoubleClick => "double-click",
+                    ActivateIntent::ContextMenu => "context-menu",
+                    ActivateIntent::Toggle => "toggle",
+                    ActivateIntent::Select => "select",
+                    ActivateIntent::Expand => "expand",
+                }),
+                VActStep::Invoke(..)
+                | VActStep::Focus(_)
+                | VActStep::ScrollIntoView(_)
+                | VActStep::Pointer(_)
+                | VActStep::Hover(_)
+                | VActStep::Keys(_)
+                | VActStep::Await(_)
+                | VActStep::Cursor(_) => None,
+            })
+            .unwrap_or("none")
     }
 
     fn vact_finish(
@@ -2192,12 +2784,19 @@ impl Reader {
             now
         };
         let steps: Vec<String> = action.steps.iter().map(|s| s.code().to_string()).collect();
+        let mech = match &self.vact.run {
+            VactRun::Stepping { mechanism, .. } => mechanism.unwrap_or("none"),
+            VactRun::Idle | VactRun::Confirming { .. } => "none",
+        };
+        let intent = Self::vact_audit_intent(action);
         tracing::info!(
             target: "gorca_vact",
             owner = %action.owner.id,
             action = action.id,
             kind = action.kind.code(),
             steps = %steps.join(","),
+            mech,
+            intent,
             outcome = "done",
             ms = now.saturating_duration_since(started).as_millis(),
             "vaction run"
@@ -2231,12 +2830,19 @@ impl Reader {
             now
         };
         let steps: Vec<String> = action.steps.iter().map(|s| s.code().to_string()).collect();
+        let mech = match &self.vact.run {
+            VactRun::Stepping { mechanism, .. } => mechanism.unwrap_or("none"),
+            VactRun::Idle | VactRun::Confirming { .. } => "none",
+        };
+        let intent = Self::vact_audit_intent(action);
         tracing::info!(
             target: "gorca_vact",
             owner = %action.owner.id,
             action = action.id,
             kind = action.kind.code(),
             steps = %steps.join(","),
+            mech,
+            intent,
             outcome = "failed",
             error = ?e,
             ms = now.saturating_duration_since(started).as_millis(),
@@ -2265,6 +2871,7 @@ impl Reader {
             VactError::NoLocation => t(M::VactionsNoLocation).to_owned(),
             VactError::Busy => t(M::VactionsBusy).to_owned(),
             VactError::Cancelled => t(M::VactionsCancelled).to_owned(),
+            VactError::Unverified => t(M::VactionsNoEffect).to_owned(),
         }
     }
 
@@ -2309,6 +2916,7 @@ fn step_target(step: &VActStep) -> VActTarget {
         | VActStep::Cursor(t) => *t,
         VActStep::Pointer(p) => p.target,
         VActStep::Hover(h) => h.target,
+        VActStep::Activate(a) => a.target,
         VActStep::Keys(_) | VActStep::Await(_) => VActTarget::Host,
     }
 }

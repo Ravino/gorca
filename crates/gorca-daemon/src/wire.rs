@@ -402,6 +402,7 @@ pub(crate) fn wire_web(
     core: gorca_core::Core,
     opts: &Options,
     state: &AtspiState,
+    bridge: Option<Arc<dyn gorca_doc_source_api::ActivationBridge>>,
 ) -> gorca_core::Core {
     if opts.shadow {
         return core;
@@ -414,7 +415,10 @@ pub(crate) fn wire_web(
         labels: state.labels(),
         state: state.clone(),
     });
-    let factory = gorca_doc_source_atspi::AtspiDocSourceFactory::new(resolver, dir);
+    let mut factory = gorca_doc_source_atspi::AtspiDocSourceFactory::new(resolver, dir);
+    if let Some(bridge) = bridge {
+        factory = factory.with_activation_bridge(bridge);
+    }
     core.with_web(Arc::new(factory))
 }
 

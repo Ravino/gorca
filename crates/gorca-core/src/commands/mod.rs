@@ -16,7 +16,7 @@ mod input_profile;
 mod keys;
 mod mode;
 mod mouse;
-pub(crate) use mouse::Pending;
+pub(crate) use mouse::{DocClickPending, Pending};
 mod passkeys;
 mod pointer_gate;
 mod pointer_req;

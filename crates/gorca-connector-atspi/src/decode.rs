@@ -141,6 +141,8 @@ pub fn attr_key(name: &str) -> Option<AttrKey> {
         "current" => w::CURRENT,
         "haspopup" => w::HASPOPUP,
         "explicit-name" => w::EXPLICIT_NAME,
+        "autocomplete" => w::AUTOCOMPLETE,
+        "type" => w::INPUT_TYPE,
         _ => return None,
     })
 }
@@ -484,10 +486,20 @@ mod tests {
             ("xml-roles", "switch"),
             ("tag", "div"),
             ("explicit-name", big.as_str()),
+            ("autocomplete", "current-password"),
+            ("type", "password"),
         ]);
-        assert_eq!(kept.len(), 3);
-        assert_eq!(kept[0], (w::TAG, "button".to_owned()));
-        assert_eq!(kept[2].1.len(), MAX_ATTR_VALUE_BYTES);
+        assert_eq!(kept.len(), 5);
+        assert!(kept.contains(&(w::TAG, "button".to_owned())));
+        assert!(kept.contains(&(w::XML_ROLES, "switch".to_owned())));
+        assert!(kept.contains(&(w::AUTOCOMPLETE, "current-password".to_owned())));
+        assert!(kept.contains(&(w::INPUT_TYPE, "password".to_owned())));
+        assert_eq!(
+            kept.iter()
+                .find(|(k, _)| *k == w::EXPLICIT_NAME)
+                .map(|(_, v)| v.len()),
+            Some(MAX_ATTR_VALUE_BYTES)
+        );
         let many: Vec<(String, String)> = (0..500)
             .map(|i| (format!("k{i}"), "v".to_owned()))
             .collect();

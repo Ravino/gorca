@@ -219,6 +219,16 @@ fn main() -> Result<ExitCode> {
                 ExitCode::FAILURE
             });
         }
+        Ok(Parsed::WebBridge(cmd)) => {
+            let (out, err, ok) = gorca_daemon::run_webbridge_cmd(&cmd, &|k| std::env::var(k).ok());
+            print!("{out}");
+            eprint!("{err}");
+            return Ok(if ok {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            });
+        }
         Ok(Parsed::Takeover(cmd)) => {
             let env = gorca_daemon::TakeoverEnv::from_env(|k| std::env::var(k).ok());
             let (out, err, ok) = gorca_daemon::run_takeover_cmd(cmd, &env);

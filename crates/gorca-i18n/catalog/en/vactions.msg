@@ -35,3 +35,4 @@ vactions-menu-entry = Actions menu, {item} {i} of {n}
 vactions-menu-item = {item}, {i} of {n}
 vactions-native-click = Click
 vactions-run-done = {label}
+vactions-no-effect = No effect

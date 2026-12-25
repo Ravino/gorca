@@ -4695,7 +4695,7 @@ pub(super) static SPECS: [CmdSpec; COUNT] = [
         cmd: CoreCmd::BrowseMap,
         name: "browse.map",
         available: Availability::Implemented,
-        contexts: ContextMask::BROWSE_REVIEW,
+        contexts: ContextMask::FOCUS_BROWSE_REVIEW,
         max_press: 1,
         interrupts: true,
         bypass: Bypass::empty(),

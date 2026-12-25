@@ -15,7 +15,8 @@ use gorca_doc::web::{Cat, WebDoc, WebSpace};
 use gorca_input_api::{GrabSet, InputContext, ModeKind};
 use gorca_model::sem::{Expand, SemFlags, SemRole};
 use gorca_model::{
-    AppId, DocAction, DocId, DocNodeId, Lookup, NodeKey, Prio, Segment, SegmentKind,
+    ActivateIntent, Activation, AppId, DocAction, DocId, DocNodeId, Lookup, NodeKey, Prio, Segment,
+    SegmentKind,
 };
 use gorca_text::{Dir, TextSpace, Unit};
 
@@ -3019,6 +3020,7 @@ impl Reader {
             self.drop_representation_document(*doc, fx);
             self.on_privacy_revoked(fx);
         }
+        self.on_doc_click_notice(&n);
         self.vact_on_doc(&n, fx);
         self.review_on_doc(&n, fx);
         match n {
@@ -3036,7 +3038,46 @@ impl Reader {
             DocNotice::PrivateWindow { window, .. } => {
                 fx.push(ReaderEffect::Web(WebEffect::SecretWindow { window }));
             }
-            DocNotice::SecretMarked { .. } => {}
+            DocNotice::SecretMarked { .. } | DocNotice::ActionDone { .. } => {}
+            DocNotice::Activated { doc: _, node, .. } => {
+                // L0/L1 fulfilled the activation: a late refusal of this request must not fall
+                // back to a pointer click. Focus suppression (`click_target`) stays for focus.
+                if let Some(b) = self.web.as_mut()
+                    && b.click_pending.is_some_and(|(n, _)| n == node)
+                {
+                    b.click_pending = None;
+                }
+            }
+            DocNotice::ActivateFailed { doc, node, reason } => {
+                // A rung failed after/without the pointer fallback: say why, never leave Enter
+                // silent. `NoMechanism` arrives as ActionNoAction (the pointer-fallback path).
+                let pending = self
+                    .web
+                    .as_mut()
+                    .filter(|b| b.mode.doc() == Some(doc))
+                    .is_some_and(|b| b.click_pending.is_some_and(|(n, _)| n == node));
+                if pending {
+                    if let Some(b) = self.web.as_mut() {
+                        b.click_pending = None;
+                        b.activated = None;
+                        b.click_target = None;
+                    }
+                    match reason {
+                        gorca_doc_source_api::ActivationFailure::Changed
+                        | gorca_doc_source_api::ActivationFailure::Secret => {
+                            self.say(t(M::WebItemGone), fx);
+                        }
+                        gorca_doc_source_api::ActivationFailure::Timeout => {}
+                        gorca_doc_source_api::ActivationFailure::NoMechanism
+                        | gorca_doc_source_api::ActivationFailure::Covered
+                        | gorca_doc_source_api::ActivationFailure::Unverified
+                        | gorca_doc_source_api::ActivationFailure::Busy
+                        | gorca_doc_source_api::ActivationFailure::Unavailable => {
+                            self.say(t(M::WebCantActivate), fx);
+                        }
+                    }
+                }
+            }
             DocNotice::Site { doc, site } => {
                 let latched = self
                     .web
@@ -3139,7 +3180,7 @@ impl Reader {
                     self.say(t(M::WebCantMoveFocus), fx);
                 }
             }
-            DocNotice::ActionFailed { doc, gone } => {
+            DocNotice::ActionFailed { doc, gone, .. } => {
                 // The click did nothing. Say why, never leave Enter silent. (The source already
                 // refreshed the parents of a node that was gone, so the mirror catches up.)
                 if let Some(b) = self.web.as_mut()
@@ -3174,6 +3215,9 @@ impl Reader {
                     *n == node && now.saturating_duration_since(*at) <= super::FALLBACK_WINDOW
                 });
                 let Some((_, enter_at)) = current else {
+                    if self.doc_click_fallback(doc, node, fx) {
+                        return;
+                    }
                     tracing::debug!(
                         target: "gorca_core::browse",
                         what = "enter",
@@ -3212,7 +3256,7 @@ impl Reader {
                     None => self.say(t(M::WebCantActivate), fx),
                 }
             }
-            DocNotice::ActionDisplaced { doc, now } => {
+            DocNotice::ActionDisplaced { doc, now, .. } => {
                 // The source did not click: the object is not what was spoken. Say what it is
                 // now; the mirror is being refreshed and the next Enter acts on that name.
                 if let Some(b) = self.web.as_mut()
@@ -4642,7 +4686,7 @@ impl Reader {
                     && a == s
                 {
                     b.announced_change = None;
-                    armed_name = Some(s.observed.clone());
+                    armed_name.clone_from(&s.observed);
                 } else {
                     b.armed_click = sig.filter(|s| armed.as_ref().is_none_or(|a| a.role == s.role));
                     tracing::debug!(
@@ -4748,10 +4792,9 @@ impl Reader {
             fx.push(ReaderEffect::Web(WebEffect::Act {
                 doc,
                 node,
-                act: match armed_name {
-                    Some(name) => DocAction::ClickAnnounced { name },
-                    None => DocAction::Click,
-                },
+                act: DocAction::Activate(
+                    Activation::new(ActivateIntent::Primary).with_announced_name(armed_name),
+                ),
             }));
         }
     }

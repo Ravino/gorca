@@ -11,6 +11,7 @@
 //! never depend, even transitively, on `tokio`, `atspi*`, `zbus*`, `accesskit*`, `wayland-*`,
 //! `wasmtime*` or libei bindings (section 11, rules 1 and 4). `cargo xtask deps` enforces this.
 
+pub mod activation;
 pub mod doc;
 pub mod event;
 pub mod fact;
@@ -29,6 +30,7 @@ pub mod testing;
 pub mod text;
 pub mod vact;
 
+pub use activation::{Activation, ActivationMechanism, ActivationOutcome, RecipeId};
 pub use doc::{
     DocAction, DocDelta, DocHint, DocId, DocNodeId, DocRange, SelSpan, SelectionSpec, SrcNode,
     SrcNodeId, TextAnchor, TextEdit,
@@ -54,9 +56,10 @@ pub use sem::{SemEntry, SemRole, Semantics};
 pub use speech::{MsgId, OriginId};
 pub use speech::{Prio, Segment, SegmentKind, Utterance};
 pub use synth::{
-    Dissolve, MAX_SYNTH_DEPTH, MAX_SYNTH_NODES, MAX_VGROUP_MEMBERS, MAX_VGROUPS_PER_OWNER,
-    MemberSpec, SpanSpec, SynthInfo, SynthKey, SynthKind, SynthNode, SynthPlan, SynthRole,
-    SynthState, VGroup, VGroupSpec,
+    CHECKABLE_VERIFY_MS, Dissolve, MAX_CHECKABLE_HOST_NAME, MAX_SYNTH_DEPTH, MAX_SYNTH_NODES,
+    MAX_VGROUP_MEMBERS, MAX_VGROUPS_PER_OWNER, MemberSpec, SpanSpec, SynthInfo, SynthKey,
+    SynthKind, SynthNode, SynthPlan, SynthRole, SynthState, VGroup, VGroupSpec, checkable_expected,
+    checkable_name, checkable_state, is_native_checkable_role,
 };
 pub use text::{
     EditQuirks, MAX_SELECTION_TEXT, ScriptPosition, TextFormat, TextGranularity, TextLine,
@@ -64,6 +67,7 @@ pub use text::{
     WordLevel,
 };
 pub use vact::{
-    ActionClass, ShowAs, VActAim, VActAwait, VActButton, VActChord, VActHover, VActKind, VActOwner,
-    VActPointer, VActStep, VActTarget, VAction, VActs, VSelector,
+    ActionClass, ActivateIntent, ShowAs, VActActivate, VActAim, VActAwait, VActButton, VActChord,
+    VActHover, VActKind, VActOwner, VActPointer, VActStep, VActTarget, VAction, VActs, VSelector,
+    VerifyKind, VerifySpec,
 };

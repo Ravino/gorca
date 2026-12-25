@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use gorca_doc_source_api::{
-    ActionCaps, DocDelta, DocRequest, DocSource, DocSourceCtx, JoinKeyCaps, SourceCaps,
-    SourceError, SourceKind, TextUnit,
+    ActionCaps, ActivationCaps, BridgeState, DocDelta, DocRequest, DocSource, DocSourceCtx,
+    JoinKeyCaps, SourceCaps, SourceError, SourceKind, TextUnit,
 };
+use gorca_model::{ActionClass, ActivationOutcome};
 use gorca_rt::BoxFuture;
 
 /// Pushes a script of deltas on attach, then answers requests: `Subtree` with an empty delta
@@ -24,6 +25,8 @@ impl DocSource for FakeDocSource {
             settled_markers: true,
             text_unit: TextUnit::Scalar,
             actions: ActionCaps::all(),
+            activation: ActivationCaps::default(),
+            bridge: BridgeState::default(),
             join_keys: JoinKeyCaps::EXACT,
             silent_reorders: false,
         }
@@ -49,7 +52,9 @@ impl DocSource for FakeDocSource {
                         match req {
                             DocRequest::Subtree { reply, .. } => { let _ = reply.send(Ok(Vec::new())); }
                             DocRequest::Text { reply, .. } => { let _ = reply.send(Ok(String::new())); }
-                            DocRequest::Action { reply, .. } => { let _ = reply.send(Ok(())); }
+                            DocRequest::Action { reply, .. } => {
+                                let _ = reply.send(Ok(ActivationOutcome::engine(0, ActionClass::Click)));
+                            }
                             DocRequest::ProbeActions { reply, .. } => { let _ = reply.send(Ok(Vec::new())); }
                             DocRequest::Validate { nodes, reply, .. } => {
                                 let _ = reply.send(Ok(vec![true; nodes.len()]));

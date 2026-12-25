@@ -5,12 +5,12 @@
 //! [`ElementsSource`]; an empty document says "no elements" without opening a mode. After the
 //! chooser closes, the validated item action runs here: `Move` puts the browse cursor on the
 //! node's line and speaks it; `Activate` sends the document's `DocAction` (`Focus` for a field
-//! that takes keys, `Click` for a link, button or toggle control) with the same pass-through
+//! that takes keys, `Activate` (`Primary`) for a link, button or toggle control) with the same pass-through
 //! rules as browse Enter.
 
 use gorca_i18n::{MsgId as M, t};
 use gorca_model::sem::{Press, SemRole};
-use gorca_model::{DocAction, DocId, DocNodeId};
+use gorca_model::{ActivateIntent, Activation, DocAction, DocId, DocNodeId};
 
 use super::commands::{SCROLL_DEBOUNCE, WebEffect, line_items, node_facts, pos_lookup};
 use super::cursor;
@@ -177,7 +177,7 @@ impl Reader {
         fx.push(ReaderEffect::Web(WebEffect::Act {
             doc,
             node,
-            act: DocAction::Click,
+            act: DocAction::Activate(Activation::new(ActivateIntent::Primary)),
         }));
     }
 }

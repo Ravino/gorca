@@ -406,6 +406,7 @@ settings-key-sources-prefer-label = Preferred accessibility source
 settings-opt-sources-prefer-atspi = AT-SPI
 settings-opt-sources-prefer-accesskit = AccessKit
 
+settings-section-webbridge = Web Bridge
 settings-section-experimental = Experimental
 settings-diag-experimental-dependency = experimental.{key} is inactive without experimental.{needs}
 settings-diag-experimental-no-verified-pack = experimental.{key} cannot be verified by config check; runtime warns and falls back if no verified weight pack is installed
@@ -447,3 +448,7 @@ settings-key-report-experience-unavailable-label = Announce experience unavailab
 settings-key-report-experience-unavailable-help = Announce when experience data is not available.
 settings-key-report-map-cell-label = Announce map cell summary
 settings-key-report-map-cell-help = Announce an extra map cell member summary.
+
+# Web Bridge (ADR-0040 W-2, schema 14).
+settings-key-webbridge-enabled-label = Web Bridge dispatch
+settings-key-webbridge-enabled-help = Allow the first-party Web Bridge to dispatch fixed in-page recipes for activation requests (the browser's per-origin permission is the second consent key). Off by default; requires restart and is forced off in safe mode.

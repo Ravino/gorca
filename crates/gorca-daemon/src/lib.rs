@@ -58,6 +58,7 @@ mod state_launch;
 mod takeover;
 mod terminal_policy;
 mod topology;
+mod webbridge_cli;
 pub mod weights;
 mod wire;
 mod wire_sources;
@@ -122,6 +123,7 @@ pub use onboarding::{
 pub use orca_import::{ImportOrcaCmd, ImportPaths, run_import_cmd};
 pub use platform::{PlatformOverrides, probe as probe_platform};
 pub use takeover::{TakeoverCmd, TakeoverEnv, run_takeover_cmd};
+pub use webbridge_cli::{WebBridgeAction, WebBridgeCmd, run_webbridge_cmd};
 pub use weights::run_weights_cmd;
 
 /// Time given to tasks to finish after shutdown is requested.
@@ -1021,6 +1023,17 @@ async fn run_inner(
             gorca_config::Backend::Ssip => SpeechMode::Ssip,
         };
     }
+    // `[webbridge]` is read once at startup (ADR-0040 §2.9, schema 14): off by default, restart
+    // scoped and forced off in safe mode/shadow mode. With it off no socket or actor exists and
+    // every activation degrades identically to the no-bridge path.
+    let webbridge_enabled = if safe_mode || opts.shadow {
+        false
+    } else {
+        match opts.config_path.clone() {
+            Some(path) => config_task::startup_webbridge(&path).await.enabled,
+            None => gorca_config::WebBridgeSettings::default().enabled,
+        }
+    };
     // `[sources]` is read once at startup (ADR-0014 section 10): connector lifecycle and
     // ownership preference are fixed for the process lifetime, and hot reload never starts or
     // stops the connector.
@@ -1317,7 +1330,31 @@ async fn run_inner(
     } else {
         wire_plugins(core, &opts, Arc::clone(&prewake)).await
     };
-    let mut core = wire::wire_web(core, &opts, &atspi_state);
+    let mut web_bridge: Option<Arc<dyn gorca_doc_source_api::ActivationBridge>> = None;
+    if webbridge_enabled {
+        if let Some(dir) = opts.runtime_dir.as_deref() {
+            let socket = gorca_webbridge::default_socket_path(dir);
+            match gorca_webbridge::Bridge::bind(
+                gorca_webbridge::BridgeConfig::new(socket).with_enabled(true),
+            ) {
+                Ok((handle, actor)) => {
+                    let wb_shutdown = shutdown.child_token();
+                    tasks.spawn("webbridge", async move {
+                        if let Err(e) = actor.run(wb_shutdown).await {
+                            tracing::warn!(error = ?e, "web bridge actor stopped");
+                        }
+                    });
+                    web_bridge = Some(Arc::new(handle));
+                }
+                Err(e) => {
+                    tracing::warn!(error = %e, "web bridge socket unavailable; dispatch is off");
+                }
+            }
+        } else {
+            tracing::warn!("webbridge.enabled is on but there is no runtime directory");
+        }
+    }
+    let mut core = wire::wire_web(core, &opts, &atspi_state, web_bridge);
     if let Some(f) = on_ready {
         f(DaemonProbe::new(core.mirrors(), atspi_state.clone()));
     }

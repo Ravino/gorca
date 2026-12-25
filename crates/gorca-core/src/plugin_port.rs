@@ -1306,6 +1306,20 @@ impl PluginBridge {
             }
             true
         });
+        // At most one virtual Checkable per host (ADR-0028 r5); keep the first declaration.
+        let mut checkbox_seen = false;
+        let before_checkbox = actions.len();
+        actions.retain(|a| {
+            if a.show != gorca_model::ShowAs::Checkbox {
+                return true;
+            }
+            if checkbox_seen {
+                return false;
+            }
+            checkbox_seen = true;
+            true
+        });
+        self.stats.vact_refused += (before_checkbox - actions.len()) as u64;
         if actions.len() > 8 {
             self.stats.vact_limit += (actions.len() - 8) as u64;
             actions.truncate(8);
@@ -1359,10 +1373,20 @@ impl PluginBridge {
             self.stats.vact_refused += 1;
             return None;
         }
-        // T3 never primary, never a virtual button (ADR-0028 VA-5).
+        // T3 never primary, never a virtual control (ADR-0028 VA-5, r5).
         if third {
             action.primary = false;
             action.show = gorca_model::ShowAs::Attached;
+        }
+        // A first-party virtual checkable is Toggle/Select non-destructive only (ADR-0028 r5).
+        if action.show == gorca_model::ShowAs::Checkbox
+            && (!matches!(
+                action.kind,
+                gorca_model::VActKind::Toggle | gorca_model::VActKind::Select
+            ) || action.kind.is_destructive())
+        {
+            self.stats.vact_refused += 1;
+            return None;
         }
         // Pointer clicks are first-party only; keys need the key injector (checked at run).
         // `invoke` classes are carried to the source by `Action.GetName(i)` (G-4); an unknown
@@ -1371,9 +1395,11 @@ impl PluginBridge {
         // focus or hover (ADR-0032 §4.5). Selectors are owner-scoped (SF-4).
         let mut after_action = false;
         for step in &action.steps {
-            if let gorca_model::VActStep::Pointer(_) = step
-                && third
-            {
+            if matches!(step, gorca_model::VActStep::Pointer(_)) && third {
+                self.stats.vact_refused += 1;
+                return None;
+            }
+            if matches!(step, gorca_model::VActStep::Activate(_)) && third {
                 self.stats.vact_refused += 1;
                 return None;
             }
@@ -1388,7 +1414,8 @@ impl PluginBridge {
                 }
                 gorca_model::VActStep::Invoke(..)
                 | gorca_model::VActStep::Focus(_)
-                | gorca_model::VActStep::Hover(_) => after_action = true,
+                | gorca_model::VActStep::Hover(_)
+                | gorca_model::VActStep::Activate(_) => after_action = true,
                 gorca_model::VActStep::ScrollIntoView(_)
                 | gorca_model::VActStep::Pointer(_)
                 | gorca_model::VActStep::Keys(_)
@@ -1410,6 +1437,7 @@ impl PluginBridge {
                 | gorca_model::VActStep::Focus(t)
                 | gorca_model::VActStep::ScrollIntoView(t)
                 | gorca_model::VActStep::Cursor(t) => [Some(*t), None],
+                gorca_model::VActStep::Activate(a) => [Some(a.target), None],
                 gorca_model::VActStep::Pointer(p) => [
                     Some(p.target),
                     match p.aim {
@@ -1553,6 +1581,9 @@ impl PluginBridge {
                     | gorca_model::VActStep::ScrollIntoView(t)
                     | gorca_model::VActStep::Cursor(t) => {
                         resolve_target(*t, a, &acts.selectors).map(|x| *t = x)
+                    }
+                    gorca_model::VActStep::Activate(act) => {
+                        resolve_target(act.target, a, &acts.selectors).map(|x| act.target = x)
                     }
                     gorca_model::VActStep::Pointer(p) => {
                         resolve_target(p.target, a, &acts.selectors)

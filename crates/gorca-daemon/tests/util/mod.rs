@@ -139,12 +139,16 @@ pub fn telegram_third_party(m: &str, id: &str) -> String {
                 &line
                     .replace("\"pointer\"", "")
                     .replace("\"offer-actions\"", "")
+                    .replace("\"web-events\"", "")
                     .replace(", ,", ",")
                     .replace(", ]", "]")
                     .replace("[ ,", "["),
             );
             out.push('\n');
-        } else if line.starts_with("pointer = ") || line.starts_with("offer-actions = ") {
+        } else if line.starts_with("pointer = ")
+            || line.starts_with("offer-actions = ")
+            || line.starts_with("web-events = ")
+        {
             // A reason for a grant the third-party copy does not declare.
         } else {
             out.push_str(line);

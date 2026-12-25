@@ -23,10 +23,11 @@ use super::pointer_req::{
     AtAct, ItemAction, PointerAim, PointerAtReq, PointerDone, PointerOp, PointerReply, PointerReq,
     PtrReqId,
 };
+use crate::doc_actor::DocNotice;
 use crate::reader::{Reader, ReaderEffect, ReaderEffects};
 use crate::review::docwalk::activate_target;
 use crate::review::pointer::{ItemPlan, PointerRow, item_plan};
-use gorca_model::{DocAction, NodeKey};
+use gorca_model::{ActivateIntent, Activation, DocAction, DocId, DocNodeId, NodeKey};
 use gorca_output_api::IfCovered;
 
 /// Replies still awaited; bounded so a lost reply cannot grow the table.
@@ -37,6 +38,18 @@ const MAX_PENDING: usize = 32;
 pub(crate) struct Holds {
     pub left: Hold,
     pub right: Hold,
+}
+
+/// A doc-node item click (`review.activate` or `mouse.*_click_item`) whose source-neutral
+/// activation is in flight: on a pre-dispatch `NoMechanism` refusal the pointer rung runs
+/// through the stored row (ADR-0040 §2.1/§2.8 fallback order).
+#[derive(Clone, Debug)]
+pub(crate) struct DocClickPending {
+    pub doc: DocId,
+    pub node: DocNodeId,
+    pub button: Button,
+    pub row: PointerRow,
+    pub at: Instant,
 }
 
 impl Holds {
@@ -266,8 +279,92 @@ impl Reader {
 
     /// Orca: click the review item. `mouse.item_click = action_first` (default) asks the application's own click
     /// (left) or context-menu (right) action first and uses the pointer only when it has none; `pointer` always
-    /// uses the pointer. Spoken after the outcome (ADR-0025 EX-4). Doc nodes use `DocAction::Click` for a
-    /// left click (and the joined native node's `ContextMenu` action for a right click; ADR-0035 2.9).
+    /// uses the pointer. Spoken after the outcome (ADR-0025 EX-4). Doc nodes use the source
+    /// activation request (`Primary` left, `ContextMenu` right; ADR-0040 §2.8).
+    /// Clear a pending doc item click when its activation's final answer arrives (success or a
+    /// post-dispatch failure). `ActionNoAction` keeps it for the pointer fallback.
+    pub(crate) fn on_doc_click_notice(&mut self, notice: &DocNotice) {
+        let Some(p) = self.cmd.doc_click_pending.as_ref() else {
+            return;
+        };
+        let clear = match notice {
+            DocNotice::Activated { doc, node, .. }
+            | DocNotice::ActivateFailed { doc, node, .. }
+            | DocNotice::ActionDisplaced { doc, node, .. }
+            | DocNotice::ActionFailed { doc, node, .. } => p.doc == *doc && p.node == *node,
+            DocNotice::Gone { doc } => p.doc == *doc,
+            DocNotice::FirstUseful { .. }
+            | DocNotice::Site { .. }
+            | DocNotice::PrivateWindow { .. }
+            | DocNotice::SecretMarked { .. }
+            | DocNotice::Changed { .. }
+            | DocNotice::Policy { .. }
+            | DocNotice::NoDocument { .. }
+            | DocNotice::InDocument { .. }
+            | DocNotice::WebApp { .. }
+            | DocNotice::WebAppOff { .. }
+            | DocNotice::Loaded { .. }
+            | DocNotice::FocusFailed { .. }
+            | DocNotice::ActionDone { .. }
+            | DocNotice::ActionNoAction { .. }
+            | DocNotice::Live { .. }
+            | DocNotice::Label { .. }
+            | DocNotice::Probed { .. }
+            | DocNotice::SelectionDone { .. } => false,
+        };
+        if clear {
+            self.cmd.doc_click_pending = None;
+        }
+    }
+
+    /// The pointer rung after a doc activation returned `NoMechanism` (ADR-0040 §2.1): run the
+    /// stored row's pointer fallback once, within the fallback window. Returns whether the
+    /// notice was consumed.
+    pub(crate) fn doc_click_fallback(
+        &mut self,
+        doc: DocId,
+        node: DocNodeId,
+        fx: &mut ReaderEffects,
+    ) -> bool {
+        let Some(p) = self.cmd.doc_click_pending.as_ref() else {
+            return false;
+        };
+        if p.doc != doc
+            || p.node != node
+            || self.now.saturating_duration_since(p.at) > crate::browse::FALLBACK_WINDOW
+        {
+            return false;
+        }
+        let Some(p) = self.cmd.doc_click_pending.take() else {
+            return false;
+        };
+        let Some((node_key, offset)) = p.row.locate() else {
+            return false;
+        };
+        if let Some(text) = self.mouse_unavailable_text() {
+            self.say_error(&text, fx);
+            return true;
+        }
+        let if_covered = match self.cmd.effective.mouse.if_covered {
+            gorca_config::IfCoveredPolicy::Refuse => IfCovered::Refuse,
+            gorca_config::IfCoveredPolicy::Click => IfCovered::Proceed,
+        };
+        let id = self.next_ptr_id();
+        self.cmd.ptr_pending.insert(id, Pending::Item(p.button));
+        fx.push(ReaderEffect::PointerAt(PointerAtReq {
+            id,
+            node: node_key,
+            offset,
+            act: AtAct::Click(p.button),
+            aim: PointerAim::Centre,
+            if_covered,
+            item: None,
+            fallback: false,
+            not_after: Some(p.at + crate::browse::FALLBACK_WINDOW),
+        }));
+        true
+    }
+
     pub(crate) fn mouse_item_click(&mut self, b: Button, fx: &mut ReaderEffects) {
         use gorca_config::{IfCoveredPolicy, ItemClick};
         let row = self.review_pointer_row();
@@ -298,10 +395,22 @@ impl Reader {
                         .and_then(|h| h.read.with(|d| activate_target(d, *node)));
                     if let Some(target) = target {
                         self.web_record_action_origin(*doc, target);
+                        let intent = if right {
+                            ActivateIntent::ContextMenu
+                        } else {
+                            ActivateIntent::Primary
+                        };
+                        self.cmd.doc_click_pending = Some(DocClickPending {
+                            doc: *doc,
+                            node: target,
+                            button: b,
+                            row: row.clone(),
+                            at: self.now,
+                        });
                         fx.push(ReaderEffect::Web(crate::browse::commands::WebEffect::Act {
                             doc: *doc,
                             node: target,
-                            act: DocAction::Click,
+                            act: DocAction::Activate(Activation::new(intent)),
                         }));
                         self.say(item_text(b), fx);
                         return;

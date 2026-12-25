@@ -582,7 +582,7 @@ fn a_manifest_v1_package_is_refused() {
     let m = std::fs::read_to_string(pkg.join("manifest.toml")).unwrap();
     std::fs::write(
         pkg.join("manifest.toml"),
-        m.replace("manifest-version = 3\n", ""),
+        m.replace("manifest-version = 4\n", ""),
     )
     .unwrap();
     let rt = PluginRuntime::load_with_pins(

@@ -6,7 +6,7 @@
 //! memory). On a host that gives a third party a fresh instance per call (LT-2) `n` is always 1.
 //! A row named `TRAP` makes the call trap, and every call logs a line with a marker so the gates
 //! can prove no guest text reaches a host log (LG-2).
-wit_bindgen::generate!({ path: "../../../../wit/gorca-ext-0.11", world: "app-module" });
+wit_bindgen::generate!({ path: "../../../../wit/gorca-ext-0.12", world: "app-module" });
 
 use exports::gorca::ext::{commands, reactor, rules, warmup};
 use gorca::ext::{diag, facts, model, types};

@@ -52,7 +52,7 @@ fn sdk_writes_wit_codes_and_schema() {
     let out = tmp.path().join("sdk");
     let (ok, text) = run_cmd(&Cmd::Sdk { out: out.clone() }, &env(tmp.path()), "");
     assert!(ok, "{text}");
-    assert!(out.join("wit/gorca-ext-0.11/plugin.wit").is_file());
+    assert!(out.join("wit/gorca-ext-0.12/plugin.wit").is_file());
     assert!(out.join("manifest.schema.json").is_file());
     assert!(out.join("LICENSE-MIT").is_file());
     let codes = std::fs::read_to_string(out.join("src/codes.rs")).unwrap();
@@ -84,7 +84,7 @@ fn new_scaffolds_a_site_project_and_refuses_bad_options() {
     assert!(dir.join("manifest.toml").is_file());
     assert!(dir.join("src/lib.rs").is_file());
     assert!(dir.join("src/codes.rs").is_file());
-    assert!(dir.join("wit/gorca-ext-0.11/plugin.wit").is_file());
+    assert!(dir.join("wit/gorca-ext-0.12/plugin.wit").is_file());
     assert!(dir.join("Cargo.toml").is_file());
     // A second `new` into the same non-empty directory is refused.
     let (ok, _) = run_cmd(

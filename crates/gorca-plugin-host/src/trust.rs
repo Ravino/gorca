@@ -64,6 +64,9 @@ bitflags! {
         const KEYS = 1 << 12;
         /// `hover` steps: pointer motion without a button (ADR-0032 §4.2; third parties with consent).
         const HOVER = 1 << 13;
+        /// `activate` steps and the `activate` effect: fixed in-page Web Bridge dispatch
+        /// (ADR-0040 §2.1/§2.5; T2 first-party only in 0.12).
+        const WEB_EVENTS = 1 << 14;
     }
 }
 
@@ -98,6 +101,7 @@ pub fn parse_perm(name: &str) -> Result<Perms, PermError> {
         "offer-actions" => Ok(Perms::OFFER_ACTIONS),
         "keys" => Ok(Perms::KEYS),
         "hover" => Ok(Perms::HOVER),
+        "web-events" => Ok(Perms::WEB_EVENTS),
         n if n.starts_with("net:")
             || n.starts_with("clipboard-")
             || n == "observe-typing"
@@ -115,13 +119,13 @@ pub fn tier_ceiling(tier: TrustTier) -> Perms {
     match tier {
         TrustTier::FirstParty => Perms::all(),
         TrustTier::TrustedThirdParty | TrustTier::Untrusted | TrustTier::Dev => {
-            Perms::all().difference(Perms::POINTER)
+            Perms::all().difference(Perms::POINTER | Perms::WEB_EVENTS)
         }
     }
 }
 
 /// Permissions that need per-plugin user consent for third parties (AC-3 `act`; ADR-0032
-/// §4.5: `keys` and `hover` too).
+/// §4.5: `keys` and `hover` too; `web-events` is T2-first-party only, never consented for T3).
 const CONSENT_FOR_THIRD_PARTY: Perms = Perms::ACT.union(Perms::KEYS).union(Perms::HOVER);
 
 /// The effective grant: `declared ∩ ceiling(tier)`, minus consent-gated bits the user has not
@@ -225,6 +229,16 @@ mod tests {
             Perms::empty(),
         );
         assert_eq!(g, Perms::POINTER | Perms::ACT);
+        // `web-events` is T2 first-party only: T3 can never hold it, even with full consent.
+        for t in THIRD {
+            let g = effective_grants(Perms::WEB_EVENTS | Perms::ACT, t, Perms::all());
+            assert_eq!(g, Perms::ACT, "{t:?}");
+            assert!(!tier_ceiling(t).contains(Perms::WEB_EVENTS), "{t:?}");
+        }
+        assert!(
+            effective_grants(Perms::WEB_EVENTS, TrustTier::FirstParty, Perms::empty())
+                .contains(Perms::WEB_EVENTS)
+        );
     }
 
     #[test]
@@ -242,6 +256,7 @@ mod tests {
     #[test]
     fn permission_names() {
         assert_eq!(parse_perm("speak"), Ok(Perms::SPEAK));
+        assert_eq!(parse_perm("web-events"), Ok(Perms::WEB_EVENTS));
         assert!(matches!(
             parse_perm("net:any"),
             Err(PermError::NotInThisVersion(_))

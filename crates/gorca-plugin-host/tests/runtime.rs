@@ -512,6 +512,81 @@ fn vaction_offer_is_decoded_and_needs_the_grant() {
 }
 
 #[test]
+fn vaction_offer_decodes_checkbox_and_activate_wit_0_12() {
+    let env = env();
+    // First-party: show = checkbox + activate step decoded with verify spec.
+    let mut x = PluginExec::new(
+        env.loaded.clone(),
+        Perms::OFFER_ACTIONS | Perms::ACT | Perms::WEB_EVENTS,
+        TrustTier::FirstParty,
+        16,
+    );
+    let r = run(&mut x, 41);
+    assert!(
+        matches!(
+            &r,
+            PluginReply::Done { effects, .. }
+                if effects.iter().any(|e| matches!(
+                    e,
+                    Effect::VActionOffer { node: 3, action }
+                        if action.id == 13
+                            && action.kind == 6
+                            && action.primary
+                            && action.show_checkbox
+                            && !action.show_button
+                            && matches!(
+                                &action.steps[..],
+                                [gorca_plugin_host::host::VStep::Activate(a)]
+                                    if a.target == gorca_plugin_host::host::VTarget::Host
+                                        && a.intent
+                                            == gorca_plugin_host::host::ActivateIntent::Toggle
+                                        && a.verify.is_some_and(|v| v.within_ms == 300)
+                            )
+                ))
+        ),
+        "{r:?}"
+    );
+    // Without the `web-events` grant the activate step is refused as malformed.
+    let mut no_act = PluginExec::new(
+        env.loaded.clone(),
+        Perms::OFFER_ACTIONS | Perms::ACT,
+        TrustTier::FirstParty,
+        16,
+    );
+    let r = run(&mut no_act, 41);
+    assert_eq!(fault_kind(&r), Some(FaultKind::Malformed), "{r:?}");
+    // A first-party checkbox with a non-Toggle/Select kind is malformed.
+    let mut bad = PluginExec::new(
+        env.loaded.clone(),
+        Perms::OFFER_ACTIONS | Perms::NAVIGATE,
+        TrustTier::FirstParty,
+        16,
+    );
+    let r = run(&mut bad, 42);
+    assert_eq!(fault_kind(&r), Some(FaultKind::Malformed), "{r:?}");
+    // T3 show = checkbox degrades to attached (no synthetic control).
+    let mut third = PluginExec::new(
+        env.loaded.clone(),
+        Perms::OFFER_ACTIONS | Perms::NAVIGATE,
+        TrustTier::TrustedThirdParty,
+        16,
+    );
+    let r = run(&mut third, 43);
+    assert!(
+        matches!(
+            &r,
+            PluginReply::Done { effects, .. }
+                if effects.iter().any(|e| matches!(
+                    e,
+                    Effect::VActionOffer { action, .. }
+                        if !action.show_checkbox && !action.show_button
+                ))
+        ),
+        "{r:?}"
+    );
+}
+
+#[test]
 fn vaction_offer_enforces_unknown_kind_grants_and_chords() {
     let env = env();
     // MF-4: an unknown kind >= 64 cannot be primary (malformed).

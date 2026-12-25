@@ -22,6 +22,7 @@
 //! `gorca-rt`. The pure-data delta types are defined in `gorca-model` (see
 //! `gorca_model::doc` for why) and re-exported here.
 
+pub mod activation;
 mod caps;
 mod ctx;
 mod factory;
@@ -31,12 +32,17 @@ pub mod limits;
 mod request;
 mod web;
 
+pub use activation::{
+    ActivationBridge, ActivationCaps, ActivationFailure, BridgeActivate, BridgeAncestor,
+    BridgeDescriptor, BridgeError, BridgeErrorCode, BridgePhase, BridgeReply, BridgeState,
+};
 pub use caps::{ActionCaps, JoinKeyCaps, SourceCaps, SourceKind};
 pub use ctx::{DeltaReceiver, DeltaSink, DocEvent, DocSource, DocSourceCtx, delta_channel};
 pub use factory::{DocSourceFactory, WarmOutcome, WarmReport};
 pub use fuse::FuseSetup;
 pub use gorca_model::{
-    DocAction, DocDelta, DocHint, DocId, DocNodeId, SrcNode, SrcNodeId, TextEdit, TextUnit,
+    ActivateIntent, Activation, ActivationMechanism, ActivationOutcome, DocAction, DocDelta,
+    DocHint, DocId, DocNodeId, RecipeId, SrcNode, SrcNodeId, TextEdit, TextUnit, VerifySpec,
 };
 pub use join::{JoinEntry, JoinPort, JoinQuality, JoinReceiver, join_channel};
 pub use request::{Activity, DocRequest, ExtentProbe, RepairReport, Reply, SourceError};

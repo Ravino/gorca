@@ -61,7 +61,8 @@ impl PointerRow {
 /// One step of an item click in its exact order (ADR-0025 action-first, ADR-0035 2.9).
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub(crate) enum ItemPlan {
-    /// `DocAction::Click` (left) on the node's activation target (caller resolves ancestors).
+    /// The source activation request (`Primary` left, `ContextMenu` right) on the node's
+    /// activation target (caller resolves ancestors and the intent).
     DocClick,
     /// The application's AT-SPI action (`Click`/`ContextMenu`) on `node`.
     NativeAction { node: NodeKey },
@@ -74,10 +75,9 @@ pub(crate) enum ItemPlan {
 /// The item-click order for a row. `right` selects the context-menu action; `action_first`
 /// false is `mouse.item_click = pointer` (the application's own action is skipped).
 ///
-/// For a doc node, right click has no `DocAction`, so the joined native node's `ContextMenu`
-/// action is the first step; a synthetic doc node with no join has no location. Left click
-/// starts with `DocClick` when `action_first` is set (the caller resolves the activation target
-/// and falls through to the pointer when the document has no clickable target).
+/// For a doc node both buttons start with `DocClick` when `action_first` is set (the caller
+/// resolves the activation target and the intent, then falls through to the pointer when the
+/// document has no clickable target); a synthetic doc node with no join has no location.
 pub(crate) fn item_plan(
     row: &PointerRow,
     right: bool,
@@ -100,20 +100,9 @@ pub(crate) fn item_plan(
             node: _,
             native,
         } => match (action_first, right) {
-            (true, false) => {
+            (true, _) => {
                 out.push(ItemPlan::DocClick);
                 if let Some(k) = native {
-                    out.push(ItemPlan::Pointer {
-                        node: *k,
-                        offset: None,
-                    });
-                } else {
-                    out.push(ItemPlan::Refuse(Refusal::NoLocation));
-                }
-            }
-            (true, true) => {
-                if let Some(k) = native {
-                    out.push(ItemPlan::NativeAction { node: *k });
                     out.push(ItemPlan::Pointer {
                         node: *k,
                         offset: None,
@@ -672,11 +661,11 @@ mod tests {
                 }
             ]
         );
-        // Right: the joined native node's ContextMenu action first, then pointer.
+        // Right: the same request with the ContextMenu intent, then pointer.
         assert_eq!(
             item_plan(&d, true, true).as_slice(),
             [
-                ItemPlan::NativeAction { node: nk(5) },
+                ItemPlan::DocClick,
                 ItemPlan::Pointer {
                     node: nk(5),
                     offset: None
@@ -699,7 +688,7 @@ mod tests {
         };
         assert_eq!(
             item_plan(&synth, true, true).as_slice(),
-            [ItemPlan::Refuse(Refusal::NoLocation)]
+            [ItemPlan::DocClick, ItemPlan::Refuse(Refusal::NoLocation)]
         );
         assert_eq!(
             item_plan(&synth, false, false).as_slice(),

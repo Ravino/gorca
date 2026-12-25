@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Host side of the WIT 0.11 `app-module` imports.
+//! Host side of the WIT 0.12 `app-module` imports.
 //!
 //! Every import: checks the permission first (denied = `none`/dropped and counted, not a
 //! fault), verifies guest handles with the per-instance MAC, checks lengths before using a
@@ -35,25 +35,25 @@ pub(crate) mod bindings {
         inline: "
             package gorca:plugin-host;
             world rules-host {
-                import gorca:ext/model@0.11.0;
-                import gorca:ext/facts@0.11.0;
-                import gorca:ext/output@0.11.0;
-                import gorca:ext/actions@0.11.0;
-                import gorca:ext/settings@0.11.0;
-                import gorca:ext/timers@0.11.0;
-                import gorca:ext/requests@0.11.0;
-                import gorca:ext/diag@0.11.0;
-                import gorca:ext/vactions@0.11.0;
-                import gorca:ext/structure@0.11.0;
-                import gorca:ext/input@0.11.0;
-                export gorca:ext/rules@0.11.0;
-                export gorca:ext/commands@0.11.0;
-                export gorca:ext/reactor@0.11.0;
-                export gorca:ext/warmup@0.11.0;
+                import gorca:ext/model@0.12.0;
+                import gorca:ext/facts@0.12.0;
+                import gorca:ext/output@0.12.0;
+                import gorca:ext/actions@0.12.0;
+                import gorca:ext/settings@0.12.0;
+                import gorca:ext/timers@0.12.0;
+                import gorca:ext/requests@0.12.0;
+                import gorca:ext/diag@0.12.0;
+                import gorca:ext/vactions@0.12.0;
+                import gorca:ext/structure@0.12.0;
+                import gorca:ext/input@0.12.0;
+                export gorca:ext/rules@0.12.0;
+                export gorca:ext/commands@0.12.0;
+                export gorca:ext/reactor@0.12.0;
+                export gorca:ext/warmup@0.12.0;
             }
         ",
         world: "rules-host",
-        path: "../../wit/gorca-ext-0.11",
+        path: "../../wit/gorca-ext-0.12",
         // A host function that runs out of budget traps the guest.
         imports: { default: trappable },
     });
@@ -299,6 +299,42 @@ pub enum VStep {
     Keys(Vec<VChord>),
     Await(VAwait),
     Cursor(VTarget),
+    Activate(VActivate),
+}
+
+/// What a decoded `activate` step asks for (WIT `activate-intent`, ADR-0040 §2.2).
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum ActivateIntent {
+    Primary,
+    DoubleClick,
+    ContextMenu,
+    Toggle,
+    Select,
+    Expand,
+}
+
+/// What a decoded `verify` spec checks (WIT `verify-kind`).
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum VerifyKind {
+    State,
+    Children,
+    FocusOrWindow,
+    Any,
+}
+
+/// A decoded `verify-spec`.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct VerifySpec {
+    pub kind: VerifyKind,
+    pub within_ms: u16,
+}
+
+/// A decoded `activation-step`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VActivate {
+    pub target: VTarget,
+    pub intent: ActivateIntent,
+    pub verify: Option<VerifySpec>,
 }
 
 /// One offered virtual action (the host's decoded copy of WIT `vaction`).
@@ -310,6 +346,7 @@ pub struct VActionData {
     pub kind: u8,
     pub primary: bool,
     pub show_button: bool,
+    pub show_checkbox: bool,
     pub steps: Vec<VStep>,
 }
 
@@ -1248,6 +1285,41 @@ impl HostState {
                     within_ms: a.within_ms,
                 }))
             }
+            vtypes::Step::Activate(a) => {
+                let target = self.vtarget(a.target)?;
+                let intent = match a.intent {
+                    vtypes::ActivateIntent::Primary => ActivateIntent::Primary,
+                    vtypes::ActivateIntent::DoubleClick => ActivateIntent::DoubleClick,
+                    vtypes::ActivateIntent::ContextMenu => ActivateIntent::ContextMenu,
+                    vtypes::ActivateIntent::Toggle => ActivateIntent::Toggle,
+                    vtypes::ActivateIntent::Select => ActivateIntent::Select,
+                    vtypes::ActivateIntent::Expand => ActivateIntent::Expand,
+                };
+                let verify = match a.verify {
+                    None => None,
+                    Some(v) => {
+                        if !(50..=1500).contains(&v.within_ms) {
+                            self.malformed = true;
+                            return None;
+                        }
+                        let kind = match v.kind {
+                            vtypes::VerifyKind::State => VerifyKind::State,
+                            vtypes::VerifyKind::Children => VerifyKind::Children,
+                            vtypes::VerifyKind::FocusOrWindow => VerifyKind::FocusOrWindow,
+                            vtypes::VerifyKind::Any => VerifyKind::Any,
+                        };
+                        Some(VerifySpec {
+                            kind,
+                            within_ms: v.within_ms,
+                        })
+                    }
+                };
+                Some(VStep::Activate(VActivate {
+                    target,
+                    intent,
+                    verify,
+                }))
+            }
         }
     }
 }
@@ -1308,6 +1380,7 @@ impl vactions::Host for HostState {
             // invoke/focus/hover (ADR-0032 §4.5).
             let need = match &step {
                 VStep::Invoke(..) | VStep::Focus(_) => Some(Perms::ACT),
+                VStep::Activate(_) => Some(Perms::WEB_EVENTS),
                 VStep::ScrollIntoView(_) | VStep::Cursor(_) => Some(Perms::NAVIGATE),
                 VStep::Pointer(_) => Some(Perms::POINTER),
                 VStep::Hover(_) => Some(Perms::HOVER),
@@ -1332,11 +1405,19 @@ impl vactions::Host for HostState {
                     }
                 }
             }
+            // ADR-0040 §2.5: activate is first-party only in 0.12.
+            if matches!(step, VStep::Activate(_)) && third_owner {
+                self.malformed = true;
+                return Ok(());
+            }
             if matches!(step, VStep::Await(_)) && third_owner && !after_action {
                 self.malformed = true;
                 return Ok(());
             }
-            if matches!(step, VStep::Invoke(..) | VStep::Focus(_) | VStep::Hover(_)) {
+            if matches!(
+                step,
+                VStep::Invoke(..) | VStep::Focus(_) | VStep::Hover(_) | VStep::Activate(_)
+            ) {
                 after_action = true;
             }
             steps.push(step);
@@ -1353,9 +1434,16 @@ impl vactions::Host for HostState {
             self.malformed = true;
             return Ok(());
         }
-        // T3: never primary, never a virtual button (degrade to attached).
+        // ADR-0028 r5: show = checkbox is first-party Toggle/Select non-destructive only.
+        let wants_checkbox = matches!(a.show, vtypes::ShowAs::Checkbox);
+        if wants_checkbox && !third && (destructive || !matches!(a.kind, 6 | 11)) {
+            self.malformed = true;
+            return Ok(());
+        }
+        // T3: never primary, never a virtual control (degrade to attached).
         let primary = a.primary && !third;
         let show_button = matches!(a.show, vtypes::ShowAs::Button) && !third;
+        let show_checkbox = wants_checkbox && !third;
         self.effects.push(Effect::VActionOffer {
             node,
             action: VActionData {
@@ -1365,6 +1453,7 @@ impl vactions::Host for HostState {
                 kind: a.kind,
                 primary,
                 show_button,
+                show_checkbox,
                 steps,
             },
         });

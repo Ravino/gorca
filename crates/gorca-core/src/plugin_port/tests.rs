@@ -1757,6 +1757,119 @@ fn decl(
 }
 
 #[test]
+fn virtual_checkable_admission_keeps_one_per_host_and_enforces_tier_and_kind() {
+    use gorca_model::{
+        ActivateIntent, ShowAs, VActActivate, VActKind, VActStep, VActTarget, VerifyKind,
+        VerifySpec,
+    };
+    let activate = || {
+        VActStep::Activate(VActActivate {
+            target: VActTarget::Host,
+            intent: ActivateIntent::Toggle,
+            verify: Some(VerifySpec {
+                kind: VerifyKind::State,
+                within_ms: 300,
+            }),
+            web_events: true,
+        })
+    };
+    // First-party: a valid Toggle is admitted, a second checkbox on the same host is refused,
+    // and a non-Toggle/Select checkbox kind is refused.
+    let (mut b, sh) = bridge(&[PluginTier::FirstParty]);
+    populate(&mut b);
+    b.background(&tree());
+    let t = sh.lock().unwrap().jobs[0].1.t;
+    sh.lock().unwrap().replies.push(done_vacts(
+        0,
+        t,
+        1,
+        vec![
+            vact_offer(
+                1,
+                va(
+                    1,
+                    VActKind::Toggle,
+                    false,
+                    ShowAs::Checkbox,
+                    vec![activate()],
+                ),
+            ),
+            vact_offer(
+                1,
+                va(
+                    2,
+                    VActKind::Select,
+                    false,
+                    ShowAs::Checkbox,
+                    vec![activate()],
+                ),
+            ),
+            vact_offer(
+                1,
+                va(
+                    3,
+                    VActKind::OpenMenu,
+                    false,
+                    ShowAs::Checkbox,
+                    vec![activate()],
+                ),
+            ),
+        ],
+    ));
+    assert!(b.drain());
+    let got = b.vacts_of(1).expect("one checkable admitted");
+    assert_eq!(got.actions.len(), 1);
+    assert_eq!(got.actions[0].id, 1);
+    assert_eq!(got.actions[0].show, ShowAs::Checkbox);
+    assert!(matches!(
+        &got.actions[0].steps[..],
+        [VActStep::Activate(a)]
+            if a.target == VActTarget::Host
+                && a.intent == ActivateIntent::Toggle
+                && a.verify.is_some_and(|v| v.within_ms == 300)
+    ));
+    assert_eq!(b.stats().vact_refused, 2, "second checkbox + invalid kind");
+
+    // Third-party: checkbox degrades to attached and an activate step is refused outright.
+    let (mut b, sh) = bridge(&[PluginTier::TrustedThirdParty]);
+    populate(&mut b);
+    b.background(&tree());
+    let t = sh.lock().unwrap().jobs[0].1.t;
+    sh.lock().unwrap().replies.push(done_vacts(
+        0,
+        t,
+        1,
+        vec![
+            vact_offer(
+                1,
+                va(
+                    1,
+                    VActKind::Toggle,
+                    false,
+                    ShowAs::Checkbox,
+                    vec![VActStep::Focus(VActTarget::Host)],
+                ),
+            ),
+            vact_offer(
+                1,
+                va(
+                    2,
+                    VActKind::Toggle,
+                    false,
+                    ShowAs::Checkbox,
+                    vec![activate()],
+                ),
+            ),
+        ],
+    ));
+    assert!(b.drain());
+    let got = b.vacts_of(1).expect("degraded attached action");
+    assert_eq!(got.actions.len(), 1);
+    assert_eq!(got.actions[0].show, ShowAs::Attached);
+    assert_eq!(b.stats().vact_refused, 1, "T3 activate refused");
+}
+
+#[test]
 fn vaction_admission_refuses_unknown_invoke_class_and_unowned_selectors() {
     use gorca_model::{
         ActionClass, VActAim, VActAwait, VActButton, VActHover, VActKind, VActPointer, VActStep,

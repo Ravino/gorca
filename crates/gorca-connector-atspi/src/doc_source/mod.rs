@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use gorca_doc_source_api::{
-    ActionCaps, DocSource, DocSourceCtx, JoinKeyCaps, SourceCaps, SourceError, SourceKind,
+    ActionCaps, ActivationCaps, BridgeState, DocSource, DocSourceCtx, JoinKeyCaps, SourceCaps,
+    SourceError, SourceKind,
 };
 use gorca_model::TextUnit;
 use gorca_rt::BoxFuture;
@@ -35,6 +36,8 @@ impl DocSource for AtspiDocSource {
                 | ActionCaps::SCROLL_INTO_VIEW
                 | ActionCaps::SET_CARET
                 | ActionCaps::SET_SELECTION,
+            activation: ActivationCaps::default(),
+            bridge: BridgeState::default(),
             // The AT-SPI object reference is the join key itself.
             join_keys: JoinKeyCaps::EXACT,
             silent_reorders: false,

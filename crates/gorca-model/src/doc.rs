@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use smallvec::SmallVec;
 
+use crate::activation::Activation;
 use crate::ids::LocalId;
 use crate::node::{AttrMap, StateSet};
 use crate::role::Role;
@@ -200,6 +201,10 @@ pub enum DocAction {
     /// An engine action of the given class (`ActionClass`): the source finds it by its action
     /// name (`Action.GetName(i)`) and runs it by its real index (ADR-0028 G-4, ADR-0040 W-1).
     Invoke(ActionClass),
+    /// A source-owned activation request (ADR-0040 W-2): the source runs its fixed ladder
+    /// (engine action, Web Bridge event dispatch, exact point, geometry pointer) and reports
+    /// which mechanism ran.
+    Activate(Activation),
     ScrollIntoView,
     /// Scroll the character at this hypertext offset of the node into view (the cursor's line
     /// inside an owner taller than the viewport, whose text runs are not objects of their own).

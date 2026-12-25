@@ -37,6 +37,9 @@ impl Reader {
             return None;
         }
         let ctx = self.coverage_context()?;
+        if self.terminal_scope_excluded(&ctx) {
+            return None;
+        }
         let availability = self.representation_availability();
         let epoch = self.representation.epoch();
         let context = DEFAULT_CONTEXT;
@@ -102,6 +105,41 @@ impl Reader {
         }
     }
 
+    /// Explicit map fallback: a web browse document falls back to its elements list; native,
+    /// desktop and terminal scopes have no elements list, so they say the map status without
+    /// opening a web-only chooser (previously the generic "not in a web page").
+    pub(crate) fn map_fallback(
+        &mut self,
+        message: MsgId,
+        fx: &mut ReaderEffects,
+        note_failure: bool,
+    ) {
+        if note_failure {
+            self.experience.note_map_failure();
+        }
+        let web_browse = self
+            .web
+            .as_ref()
+            .is_some_and(|b| matches!(b.mode, crate::browse::WebMode::Browse { .. }));
+        if !web_browse {
+            if self.cmd.effective.report.map_fallback {
+                let native = if message == M::MapNotUseful {
+                    M::MapNotUsefulNative
+                } else if message == M::MapExperienceFallback {
+                    M::MapExperienceFallbackNative
+                } else {
+                    M::MapFallbackNative
+                };
+                self.say(t(native), fx);
+            }
+            return;
+        }
+        if self.cmd.effective.report.map_fallback {
+            self.say(t(message), fx);
+        }
+        self.elements_list(fx);
+    }
+
     /// Open `Mode::Map` for the source explicitly chosen in `map.source`. When it disappeared
     /// between the chooser and activation, fall back explicitly to the elements list.
     pub(crate) fn cmd_map_open_source(&mut self, choice: MapChoice, fx: &mut ReaderEffects) {
@@ -123,10 +161,7 @@ impl Reader {
             MapChoice::Content => M::MapFallback,
             MapChoice::Experience => M::MapExperienceFallback,
         };
-        if self.cmd.effective.report.map_fallback {
-            self.say(t(message), fx);
-        }
-        self.elements_list(fx);
+        self.map_fallback(message, fx, false);
     }
 
     /// `map.open`: open `Mode::Map` over the content map when ready, else the experience map;
@@ -138,22 +173,30 @@ impl Reader {
         ) {
             return;
         }
+        let mut terminal_excluded = false;
         let content = if self.representation.map_surface_enabled() && self.map.is_enabled() {
-            self.coverage_context().map(|ctx| {
-                let availability = self.representation_availability();
-                let epoch = self.representation.epoch();
-                let key = self.representation.content_key(
-                    &ctx.source,
-                    epoch,
-                    availability,
-                    DEFAULT_CONTEXT,
-                );
-                (ctx, key, availability, epoch)
-            })
+            match self.coverage_context() {
+                Some(ctx) if self.terminal_scope_excluded(&ctx) => {
+                    terminal_excluded = true;
+                    None
+                }
+                Some(ctx) => {
+                    let availability = self.representation_availability();
+                    let epoch = self.representation.epoch();
+                    let key = self.representation.content_key(
+                        &ctx.source,
+                        epoch,
+                        availability,
+                        DEFAULT_CONTEXT,
+                    );
+                    Some((ctx, key, availability, epoch))
+                }
+                None => None,
+            }
         } else {
             None
         };
-        let mut fallback: Option<MsgId> = None;
+        let mut fallback: Option<MsgId> = terminal_excluded.then_some(M::MapTerminalExcluded);
         let mut note_failure = false;
         if let Some((ctx, key, availability, epoch)) = content {
             let context = DEFAULT_CONTEXT;
@@ -236,20 +279,17 @@ impl Reader {
             }
         }
         if let Some(message) = fallback {
-            if note_failure {
-                self.experience.note_map_failure();
+            if terminal_excluded {
+                if self.cmd.effective.report.map_fallback {
+                    self.say(t(message), fx);
+                }
+            } else {
+                self.map_fallback(message, fx, note_failure);
             }
-            if self.cmd.effective.report.map_fallback {
-                self.say(t(message), fx);
-            }
-            self.elements_list(fx);
             return;
         }
         if self.representation.map_surface_enabled() {
-            if self.cmd.effective.report.map_fallback {
-                self.say(t(M::MapFallback), fx);
-            }
-            self.elements_list(fx);
+            self.map_fallback(M::MapFallback, fx, false);
         } else if self.experience.experience_map_enabled() {
             if self.cmd.effective.report.experience_unavailable {
                 self.say(t(M::ExperienceMapUnavailable), fx);

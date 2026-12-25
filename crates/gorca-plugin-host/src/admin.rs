@@ -1556,8 +1556,8 @@ mod tests {
     #[test]
     fn the_imported_abi_is_found_in_the_bytes() {
         assert_eq!(
-            imported_abi(b"\0asm...gorca:ext/model@0.11.0\0\x01more").as_deref(),
-            Some("gorca:ext@0.11.0")
+            imported_abi(b"\0asm...gorca:ext/model@0.12.0\0\x01more").as_deref(),
+            Some("gorca:ext@0.12.0")
         );
         assert_eq!(imported_abi(b"nothing"), None);
     }

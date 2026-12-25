@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Ravino/gorca/plugin/manifest.schema.json",
-  "title": "gorca plugin manifest (manifest-version 2 and 3)",
-  "description": "The closed manifest schema of a gorca plugin package (ADR-0026, ADR-0031, ADR-0032). Unknown keys are refused (MV-7). The authoritative validator is `gorca plugin check`.",
+  "title": "gorca plugin manifest (manifest-version 2, 3 and 4)",
+  "description": "The closed manifest schema of a gorca plugin package (ADR-0026, ADR-0031, ADR-0032, ADR-0040). Unknown keys are refused (MV-7). The authoritative validator is `gorca plugin check`.",
   "type": "object",
   "additionalProperties": false,
   "required": ["manifest-version", "plugin"],
   "properties": {
-    "manifest-version": { "type": "integer", "enum": [2, 3] },
+    "manifest-version": { "type": "integer", "enum": [2, 3, 4] },
     "plugin": {
       "type": "object",
       "additionalProperties": false,
@@ -126,7 +126,7 @@
     "input": { "type": "array", "description": "Manifest v3 (`input-policy` grant)." },
     "pass-keys": { "type": "array", "description": "Manifest v3 (`input-policy` grant)." },
     "selector": { "type": "array", "description": "Manifest v3 (virtual actions)." },
-    "vaction": { "type": "array", "description": "Manifest v3 (virtual actions)." },
+    "vaction": { "type": "array", "description": "Manifest v3 (virtual actions); v4 adds show = checkbox and activate." },
     "vgroup": { "type": "array", "description": "Manifest v3 (synthetic containers)." }
   }
 }

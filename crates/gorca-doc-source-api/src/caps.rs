@@ -2,6 +2,8 @@
 use bitflags::bitflags;
 use gorca_model::TextUnit;
 
+use crate::activation::{ActivationCaps, BridgeState};
+
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
 pub enum SourceKind {
     Atspi,
@@ -22,6 +24,8 @@ bitflags! {
         const SCROLL_INTO_VIEW = 1 << 2;
         const SET_CARET        = 1 << 3;
         const SET_SELECTION    = 1 << 4;
+        /// The source accepts semantic `Activate` requests (ADR-0040 §2.2).
+        const ACTIVATE         = 1 << 5;
     }
 }
 
@@ -49,6 +53,10 @@ pub struct SourceCaps {
     /// The mirror converts to scalar offsets (TU-2, IR-6).
     pub text_unit: TextUnit,
     pub actions: ActionCaps,
+    /// Which activation rungs the source offers (ADR-0040 §2.2).
+    pub activation: ActivationCaps,
+    /// Web Bridge state at the time the caps were read.
+    pub bridge: BridgeState,
     pub join_keys: JoinKeyCaps,
     /// The browser reorders a keyed list without any event (Chromium, TBD-WEB-1, WF-7), so
     /// `Revalidate` runs after browse presentations (ADR-0003 AM-7). Firefox re-creates moved

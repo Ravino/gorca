@@ -2146,6 +2146,7 @@ async fn click(b: &Browse, node: SrcNodeId) -> Result<(), gorca_doc_source_api::
         .await
         .expect("the source answers")
         .expect("reply sent")
+        .map(|_| ())
 }
 
 async fn invoke(
@@ -2167,6 +2168,7 @@ async fn invoke(
         .await
         .expect("the source answers")
         .expect("reply sent")
+        .map(|_| ())
 }
 
 async fn browse_list() -> (Browse, u64, Vec<u64>, Vec<SrcNodeId>) {
@@ -3473,4 +3475,777 @@ async fn a_hung_window_frame_does_not_hold_the_first_content() {
     );
     b.shutdown.cancel();
     let _ = b.task.await;
+}
+
+// ---------------------------------------------------------------------------------------------
+// W-2: source-owned activation ladder and Web Bridge handoff
+
+use gorca_doc_source_api::{
+    ActivateIntent, Activation, ActivationBridge, ActivationFailure, ActivationOutcome,
+    BridgeActivate, BridgeError, BridgeErrorCode, BridgePhase, BridgeReply, BridgeState,
+};
+use gorca_model::ActivationMechanism;
+
+type BridgeCase = (
+    Option<Arc<dyn ActivationBridge>>,
+    Option<Arc<Mutex<Vec<BridgeActivate>>>>,
+);
+
+#[derive(Clone)]
+struct TestBridge {
+    state: BridgeState,
+    calls: Arc<Mutex<Vec<BridgeActivate>>>,
+    result: Arc<Mutex<Result<BridgeReply, BridgeError>>>,
+    delay_ms: u64,
+}
+
+impl TestBridge {
+    fn ready() -> Self {
+        Self {
+            state: BridgeState::Ready { proto: 1 },
+            calls: Arc::new(Mutex::new(Vec::new())),
+            result: Arc::new(Mutex::new(Ok(BridgeReply {
+                delivered: true,
+                cancelled: false,
+                focused: false,
+            }))),
+            delay_ms: 0,
+        }
+    }
+
+    fn with_state(state: BridgeState) -> Self {
+        Self {
+            state,
+            ..Self::ready()
+        }
+    }
+
+    fn returns(&self, r: Result<BridgeReply, BridgeError>) -> Self {
+        *self.result.lock().unwrap() = r;
+        self.clone()
+    }
+
+    fn with_delay(ms: u64) -> Self {
+        Self {
+            delay_ms: ms,
+            ..Self::ready()
+        }
+    }
+
+    fn calls(&self) -> Vec<BridgeActivate> {
+        self.calls.lock().unwrap().clone()
+    }
+}
+
+impl ActivationBridge for TestBridge {
+    fn state(&self) -> BridgeState {
+        self.state
+    }
+
+    fn name_hash(&self, name: &str) -> Option<Arc<str>> {
+        matches!(self.state, BridgeState::Ready { .. }).then(|| Arc::from(format!("hash-{name}")))
+    }
+
+    fn activate(
+        &self,
+        req: BridgeActivate,
+    ) -> gorca_rt::BoxFuture<'static, Result<BridgeReply, BridgeError>> {
+        let calls = Arc::clone(&self.calls);
+        let result = Arc::clone(&self.result);
+        let delay = self.delay_ms;
+        Box::pin(async move {
+            calls.lock().unwrap().push(req);
+            if delay > 0 {
+                tokio::time::sleep(Duration::from_millis(delay)).await;
+            }
+            result.lock().unwrap().clone()
+        })
+    }
+}
+
+async fn start_activation_browse(
+    fake: Fake,
+    conn: AppConn,
+    doc: u64,
+    bridge: Option<Arc<dyn ActivationBridge>>,
+) -> Browse {
+    start_activation_browse_privacy(fake, conn, doc, bridge, gorca_model::WebEngine::Gecko).await
+}
+
+async fn start_activation_browse_privacy(
+    fake: Fake,
+    conn: AppConn,
+    doc: u64,
+    bridge: Option<Arc<dyn ActivationBridge>>,
+    privacy: gorca_model::WebEngine,
+) -> Browse {
+    let (_unused_tx, ev_rx) = mpsc::channel(8);
+    let mut cfg = SourceConfig::browse(gorca_model::TextUnit::Utf16Bom, false);
+    cfg.privacy = privacy;
+    cfg.report_url = true;
+    cfg.first_nodes = 0;
+    cfg.fetch = FetchOpts {
+        text: TextPolicy::All,
+        ..fast_opts(Split::Whole)
+    };
+    cfg.settle = gorca_doc_source_atspi::SettlePolicy {
+        quiet: Duration::from_millis(15),
+        max_wait: Duration::from_millis(60),
+        ..gorca_doc_source_atspi::SettlePolicy::default()
+    };
+    let (mut source, _metrics) = AtspiDocSource::new(Arc::new(conn), path_of(doc), cfg, ev_rx);
+    if let Some(b) = bridge {
+        source = source.with_activation_bridge(b);
+    }
+    let (sink, rx) = delta_channel(1 << 14);
+    let (req_tx, req_rx) = mpsc::channel(8);
+    let (join, _j) = join_channel(8);
+    let (events, core_events) = mpsc::channel(64);
+    let shutdown = CancellationToken::new();
+    let ctx = DocSourceCtx {
+        doc: DocId(1),
+        app: app_id(),
+        sink,
+        requests: req_rx,
+        events: core_events,
+        join,
+        shutdown: shutdown.clone(),
+        clock: Clock::System,
+    };
+    let task = tokio::spawn(Box::new(source).attach(ctx));
+    Browse {
+        fake,
+        rx,
+        events,
+        requests: req_tx,
+        shutdown,
+        task,
+    }
+}
+
+/// A browser document with a normal Firefox window frame, a compose container and an
+/// href-less `a#mention.mention.user[role=link]` named Alice. Returns `(browse, target)`.
+async fn activation_rig(
+    bridge: Option<Arc<dyn ActivationBridge>>,
+    frame_name: &str,
+) -> (Browse, SrcNodeId) {
+    activation_rig_opts(bridge, frame_name, None).await
+}
+
+/// As [`activation_rig`], optionally marking the target or its ancestor with a password
+/// autocomplete token before the source reads the tree.
+async fn activation_rig_opts(
+    bridge: Option<Arc<dyn ActivationBridge>>,
+    frame_name: &str,
+    secret: Option<bool>,
+) -> (Browse, SrcNodeId) {
+    let (fake, conn) = Fake::start(2).await;
+    fake.tree.lock().unwrap().doc_url = Some("https://web.telegram.org/a/chat".into());
+    let app = fake.node(raw::APPLICATION, "Browser", "", None).await;
+    let frame = fake.node(raw::FRAME, frame_name, "body", None).await;
+    fake.link(app, frame);
+    let internal = fake.node(28, "", "browser", None).await;
+    fake.link(frame, internal);
+    let doc = fake.node(raw::DOCUMENT_WEB, "Page", "body", None).await;
+    fake.link(internal, doc);
+    let compose = fake.node(raw::SECTION, "", "div", Some("compose")).await;
+    fake.set_attr(compose, "class", "input-area");
+    fake.link(doc, compose);
+    let target = fake.node(raw::LINK, "Alice", "a", Some("mention")).await;
+    fake.set_attr(target, "class", "mention user");
+    fake.set_attr(target, "xml-roles", "link");
+    fake.set_attr(target, "explicit-name", "true");
+    if secret == Some(true) {
+        fake.set_attr(target, "autocomplete", "current-password");
+    } else if secret == Some(false) {
+        fake.set_attr(compose, "autocomplete", "new-password");
+    }
+    fake.link(compose, target);
+    let mut b = start_activation_browse(fake, conn, doc, bridge).await;
+    let end = Instant::now() + Duration::from_secs(5);
+    let mut target_src = None;
+    let mut routed = false;
+    while !(routed && target_src.is_some()) {
+        let left = end.saturating_duration_since(Instant::now());
+        let d = tokio::time::timeout(left, b.rx.deltas.recv())
+            .await
+            .unwrap_or_else(|_| panic!("no route/target; routed={routed} target={target_src:?}"))
+            .expect("sink closed");
+        match d {
+            DocDelta::Upsert(v) => {
+                if let Some(n) = v.iter().find(|n| n.name.as_deref() == Some("Alice")) {
+                    target_src = Some(n.id);
+                }
+            }
+            DocDelta::Hint(gorca_model::DocHint::RouteChanged { .. }) => routed = true,
+            _ => {}
+        }
+    }
+    (b, target_src.unwrap())
+}
+
+async fn activate(
+    b: &Browse,
+    node: SrcNodeId,
+    intent: ActivateIntent,
+    deadline_ms: u64,
+) -> Result<ActivationOutcome, gorca_doc_source_api::SourceError> {
+    activate_action(
+        b,
+        node,
+        gorca_model::DocAction::Activate(Activation::new(intent)),
+        deadline_ms,
+    )
+    .await
+}
+
+async fn activate_action(
+    b: &Browse,
+    node: SrcNodeId,
+    act: gorca_model::DocAction,
+    deadline_ms: u64,
+) -> Result<ActivationOutcome, gorca_doc_source_api::SourceError> {
+    let (reply, rx) = gorca_rt::oneshot::channel();
+    b.requests
+        .send(DocRequest::Action {
+            node,
+            act,
+            deadline: gorca_rt::Deadline(Instant::now() + Duration::from_millis(deadline_ms)),
+            reply,
+        })
+        .await
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(5), rx)
+        .await
+        .expect("the source answers")
+        .expect("reply sent")
+}
+
+async fn stop(b: Browse) {
+    b.shutdown.cancel();
+    let _ = b.task.await;
+}
+
+#[tokio::test]
+async fn activation_prefers_the_engine_action_and_never_calls_the_bridge() {
+    let bridge = TestBridge::ready();
+    let (b, target) =
+        activation_rig(Some(Arc::new(bridge.clone())), "Page — Mozilla Firefox").await;
+    let target_obj = {
+        let t = b.fake.tree.lock().unwrap();
+        t.nodes
+            .iter()
+            .find(|(_, n)| n.name == "Alice")
+            .map(|(id, _)| *id)
+            .unwrap()
+    };
+    b.fake.set_action(target_obj, "click");
+    let out = activate(&b, target, ActivateIntent::Primary, 2_000)
+        .await
+        .unwrap();
+    assert_eq!(
+        out,
+        ActivationOutcome::engine(0, gorca_model::ActionClass::Click)
+    );
+    assert_eq!(b.fake.tree.lock().unwrap().acted, vec![target_obj]);
+    assert!(
+        bridge.calls().is_empty(),
+        "the engine rung won; bridge not called"
+    );
+    stop(b).await;
+}
+
+#[tokio::test]
+async fn activation_falls_to_the_bridge_only_after_an_engine_refusal() {
+    let bridge = TestBridge::ready();
+    let (b, target) =
+        activation_rig(Some(Arc::new(bridge.clone())), "Page — Mozilla Firefox").await;
+    let target_obj = b
+        .fake
+        .tree
+        .lock()
+        .unwrap()
+        .nodes
+        .iter()
+        .find(|(_, n)| n.name == "Alice")
+        .map(|(id, _)| *id)
+        .unwrap();
+    b.fake.set_action(target_obj, "");
+    let out = activate(&b, target, ActivateIntent::Primary, 2_000)
+        .await
+        .unwrap();
+    assert_eq!(
+        out,
+        ActivationOutcome::dispatched(gorca_model::RecipeId::Click, true)
+    );
+    assert!(matches!(
+        out.mechanism,
+        ActivationMechanism::EventDispatch {
+            recipe: gorca_model::RecipeId::Click,
+            learned: false
+        }
+    ));
+    let calls = bridge.calls();
+    assert_eq!(calls.len(), 1);
+    let req = &calls[0];
+    assert_eq!(&*req.origin, "https://web.telegram.org");
+    assert_eq!(req.browser.as_deref(), Some("firefox"));
+    assert_eq!(req.intent, ActivateIntent::Primary);
+    assert!(
+        (1..=150).contains(&req.deadline_ms),
+        "deadline {}",
+        req.deadline_ms
+    );
+    assert_eq!(&*req.descriptor.tag, "a");
+    assert_eq!(&*req.descriptor.id, "mention");
+    assert_eq!(
+        req.descriptor
+            .classes
+            .iter()
+            .map(AsRef::<str>::as_ref)
+            .collect::<Vec<_>>(),
+        vec!["mention", "user"]
+    );
+    assert_eq!(&*req.descriptor.role, "link");
+    assert_eq!(req.descriptor.sibling_index, 0);
+    assert_eq!(&*req.descriptor.name_hash, "hash-Alice");
+    let anc = &req.descriptor.ancestors;
+    assert_eq!(anc.len(), 2, "compose then body");
+    assert_eq!(&*anc[0].tag, "div");
+    assert_eq!(&*anc[0].id, "compose");
+    assert_eq!(&*anc[1].tag, "body");
+    assert_eq!(b.fake.tree.lock().unwrap().acted, Vec::<u64>::new());
+    stop(b).await;
+}
+
+#[tokio::test]
+async fn activation_without_a_usable_bridge_returns_no_mechanism_for_pointer_fallback() {
+    for case in ["absent", "no-bridge", "stale", "denied"] {
+        let (bridge, calls): BridgeCase = match case {
+            "absent" => {
+                let b = TestBridge::with_state(BridgeState::Absent);
+                (Some(Arc::new(b.clone())), Some(Arc::clone(&b.calls)))
+            }
+            "no-bridge" => (None, None),
+            "stale" => {
+                let b = TestBridge::with_state(BridgeState::Stale);
+                (Some(Arc::new(b.clone())), Some(Arc::clone(&b.calls)))
+            }
+            _ => {
+                let b = TestBridge::with_state(BridgeState::Denied);
+                (Some(Arc::new(b.clone())), Some(Arc::clone(&b.calls)))
+            }
+        };
+        let (b, target) = activation_rig(bridge, "Page — Mozilla Firefox").await;
+        let target_obj = b
+            .fake
+            .tree
+            .lock()
+            .unwrap()
+            .nodes
+            .iter()
+            .find(|(_, n)| n.name == "Alice")
+            .map(|(id, _)| *id)
+            .unwrap();
+        b.fake.set_action(target_obj, "");
+        let r = activate(&b, target, ActivateIntent::Primary, 2_000).await;
+        assert!(
+            matches!(
+                r,
+                Err(gorca_doc_source_api::SourceError::Activation(
+                    ActivationFailure::NoMechanism
+                ))
+            ),
+            "{case}: {r:?}"
+        );
+        if let Some(c) = calls {
+            assert!(c.lock().unwrap().is_empty(), "{case}: bridge called");
+        }
+        stop(b).await;
+    }
+}
+
+#[tokio::test]
+async fn activation_refuses_secret_targets_and_secret_ancestors_before_the_bridge() {
+    for (case, on_target) in [("password-input", true), ("secret-ancestor", false)] {
+        let bridge = TestBridge::ready();
+        let (b, target) = activation_rig_opts(
+            Some(Arc::new(bridge.clone())),
+            "Page — Mozilla Firefox",
+            Some(on_target),
+        )
+        .await;
+        let r = activate(&b, target, ActivateIntent::Primary, 2_000).await;
+        assert!(
+            matches!(
+                r,
+                Err(gorca_doc_source_api::SourceError::Activation(
+                    ActivationFailure::Secret
+                ))
+            ),
+            "{case}: {r:?}"
+        );
+        assert!(
+            bridge.calls().is_empty(),
+            "{case}: bridge must not be called"
+        );
+        assert!(
+            b.fake.tree.lock().unwrap().acted.is_empty(),
+            "{case}: no engine action may run"
+        );
+        stop(b).await;
+    }
+}
+
+#[tokio::test]
+async fn activation_refuses_private_windows_and_unknown_privacy_before_the_bridge() {
+    // Private Firefox window: X-10 probe marks the document private.
+    let bridge = TestBridge::ready();
+    let (b, target) = activation_rig(
+        Some(Arc::new(bridge.clone())),
+        "Page — Mozilla Firefox Private Browsing",
+    )
+    .await;
+    let r = activate(&b, target, ActivateIntent::Primary, 2_000).await;
+    assert!(
+        matches!(
+            r,
+            Err(gorca_doc_source_api::SourceError::Activation(
+                ActivationFailure::Secret
+            ))
+        ),
+        "{r:?}"
+    );
+    assert!(bridge.calls().is_empty());
+    stop(b).await;
+
+    // A source whose privacy probe never ran is unknown, so activation fails closed too.
+    let bridge = TestBridge::ready();
+    let (fake, conn) = Fake::start(2).await;
+    fake.tree.lock().unwrap().doc_url = Some("https://web.telegram.org/a/".into());
+    let doc = fake.node(raw::DOCUMENT_WEB, "Page", "body", None).await;
+    let target_obj = fake.node(raw::LINK, "Alice", "a", Some("mention")).await;
+    fake.set_attr(target_obj, "xml-roles", "link");
+    fake.set_attr(target_obj, "class", "mention");
+    fake.set_attr(target_obj, "explicit-name", "true");
+    fake.link(doc, target_obj);
+    fake.set_action(target_obj, "");
+    let (mut b, _metrics) = {
+        let (_tx, ev_rx) = mpsc::channel(8);
+        let mut cfg = SourceConfig::browse(gorca_model::TextUnit::Utf16Bom, false);
+        cfg.first_nodes = 0;
+        cfg.fetch = FetchOpts {
+            text: TextPolicy::All,
+            ..fast_opts(Split::Whole)
+        };
+        let (source, metrics) = AtspiDocSource::new(Arc::new(conn), path_of(doc), cfg, ev_rx);
+        let source = source.with_activation_bridge(Arc::new(bridge.clone()));
+        let (sink, rx) = delta_channel(1 << 14);
+        let (req_tx, req_rx) = mpsc::channel(8);
+        let (join, _j) = join_channel(8);
+        let (events, core_events) = mpsc::channel(64);
+        let shutdown = CancellationToken::new();
+        let ctx = DocSourceCtx {
+            doc: DocId(1),
+            app: app_id(),
+            sink,
+            requests: req_rx,
+            events: core_events,
+            join,
+            shutdown: shutdown.clone(),
+            clock: Clock::System,
+        };
+        let task = tokio::spawn(Box::new(source).attach(ctx));
+        (
+            Browse {
+                fake,
+                rx,
+                events,
+                requests: req_tx,
+                shutdown,
+                task,
+            },
+            metrics,
+        )
+    };
+    let first = until_settled(&mut b).await;
+    let target = upserts_of(&first)
+        .iter()
+        .find(|n| n.name.as_deref() == Some("Alice"))
+        .map(|n| n.id)
+        .unwrap();
+    let r = activate(&b, target, ActivateIntent::Primary, 2_000).await;
+    assert!(
+        matches!(
+            r,
+            Err(gorca_doc_source_api::SourceError::Activation(
+                ActivationFailure::Secret
+            ))
+        ),
+        "{r:?}"
+    );
+    assert!(bridge.calls().is_empty());
+    stop(b).await;
+}
+
+#[tokio::test]
+async fn activation_without_the_web_events_grant_never_calls_the_bridge() {
+    let bridge = TestBridge::ready();
+    let (b, target) =
+        activation_rig(Some(Arc::new(bridge.clone())), "Page — Mozilla Firefox").await;
+    let target_obj = b
+        .fake
+        .tree
+        .lock()
+        .unwrap()
+        .nodes
+        .iter()
+        .find(|(_, n)| n.name == "Alice")
+        .map(|(id, _)| *id)
+        .unwrap();
+    b.fake.set_action(target_obj, "");
+    let act = gorca_model::DocAction::Activate(
+        Activation::new(ActivateIntent::Primary).with_web_events(false),
+    );
+    let r = activate_action(&b, target, act, 2_000).await;
+    assert!(
+        matches!(
+            r,
+            Err(gorca_doc_source_api::SourceError::Activation(
+                ActivationFailure::NoMechanism
+            ))
+        ),
+        "{r:?}"
+    );
+    assert!(bridge.calls().is_empty());
+    stop(b).await;
+}
+
+#[tokio::test]
+async fn activation_on_a_native_app_runs_engine_and_pointer_fallback_without_privacy_probe() {
+    let bridge = TestBridge::ready();
+    let (fake, conn) = Fake::start(2).await;
+    let app = fake.node(raw::APPLICATION, "Native", "", None).await;
+    let frame = fake.node(raw::FRAME, "Native", "", None).await;
+    fake.link(app, frame);
+    let button = fake.node(raw::PUSH_BUTTON, "Save", "", Some("save")).await;
+    fake.set_action(button, "click");
+    fake.link(frame, button);
+    let secret = fake
+        .node(raw::PASSWORD_TEXT, "Password", "", Some("pw"))
+        .await;
+    fake.link(frame, secret);
+    // Real native toolkit trees expose no web `tag` attribute.
+    {
+        let mut t = fake.tree.lock().unwrap();
+        for n in t.nodes.values_mut() {
+            n.attrs.retain(|(k, _)| k != "tag");
+        }
+    }
+    let mut b = start_activation_browse_privacy(
+        fake,
+        conn,
+        frame,
+        Some(Arc::new(bridge.clone())),
+        gorca_model::WebEngine::None,
+    )
+    .await;
+    let first = until_settled(&mut b).await;
+    let target = upserts_of(&first)
+        .iter()
+        .find(|n| n.name.as_deref() == Some("Save"))
+        .map(|n| n.id)
+        .unwrap();
+    let out = activate(&b, target, ActivateIntent::Primary, 2_000)
+        .await
+        .unwrap();
+    assert_eq!(
+        out,
+        ActivationOutcome::engine(0, gorca_model::ActionClass::Click)
+    );
+    assert_eq!(b.fake.tree.lock().unwrap().acted, vec![button]);
+    assert!(bridge.calls().is_empty());
+    // Engine refusal with no web origin: NoMechanism lets the core pointer rung run, not Secret.
+    b.fake.set_action(button, "");
+    let r = activate(&b, target, ActivateIntent::Primary, 2_000).await;
+    assert!(
+        matches!(
+            r,
+            Err(gorca_doc_source_api::SourceError::Activation(
+                ActivationFailure::NoMechanism
+            ))
+        ),
+        "{r:?}"
+    );
+    assert!(bridge.calls().is_empty());
+    // Secret native fields still fail closed before any bridge call.
+    let secret_node = upserts_of(&first)
+        .iter()
+        .find(|n| n.name.as_deref() == Some("Password"))
+        .map(|n| n.id)
+        .unwrap();
+    let r = activate(&b, secret_node, ActivateIntent::Primary, 2_000).await;
+    assert!(
+        matches!(
+            r,
+            Err(gorca_doc_source_api::SourceError::Activation(
+                ActivationFailure::Secret
+            ))
+        ),
+        "{r:?}"
+    );
+    assert!(bridge.calls().is_empty());
+    stop(b).await;
+}
+
+#[tokio::test]
+async fn activation_bridge_errors_map_to_pre_and_post_dispatch_outcomes() {
+    let cases = [
+        (
+            Err(BridgeError::new(
+                BridgeErrorCode::NotFound,
+                BridgePhase::PreDispatch,
+            )),
+            ActivationFailure::NoMechanism,
+        ),
+        (
+            Err(BridgeError::new(
+                BridgeErrorCode::Covered,
+                BridgePhase::Dispatched,
+            )),
+            ActivationFailure::Covered,
+        ),
+        (
+            Err(BridgeError::new(
+                BridgeErrorCode::Secret,
+                BridgePhase::PreDispatch,
+            )),
+            ActivationFailure::Secret,
+        ),
+        (
+            Err(BridgeError::new(
+                BridgeErrorCode::Timeout,
+                BridgePhase::Dispatched,
+            )),
+            ActivationFailure::Timeout,
+        ),
+        (
+            Ok(BridgeReply {
+                delivered: false,
+                cancelled: false,
+                focused: false,
+            }),
+            ActivationFailure::Unverified,
+        ),
+    ];
+    for (reply, want) in cases {
+        let bridge = TestBridge::ready().returns(reply);
+        let (b, target) =
+            activation_rig(Some(Arc::new(bridge.clone())), "Page — Mozilla Firefox").await;
+        let target_obj = b
+            .fake
+            .tree
+            .lock()
+            .unwrap()
+            .nodes
+            .iter()
+            .find(|(_, n)| n.name == "Alice")
+            .map(|(id, _)| *id)
+            .unwrap();
+        b.fake.set_action(target_obj, "");
+        let r = activate(&b, target, ActivateIntent::Primary, 2_000).await;
+        assert!(
+            matches!(r, Err(gorca_doc_source_api::SourceError::Activation(f)) if f == want),
+            "want {want:?}, got {r:?}"
+        );
+        assert_eq!(bridge.calls().len(), 1);
+        stop(b).await;
+    }
+}
+
+#[tokio::test]
+async fn activation_bridge_call_is_bounded_by_the_step_deadline() {
+    let bridge = TestBridge::with_delay(300);
+    let (b, target) =
+        activation_rig(Some(Arc::new(bridge.clone())), "Page — Mozilla Firefox").await;
+    let target_obj = b
+        .fake
+        .tree
+        .lock()
+        .unwrap()
+        .nodes
+        .iter()
+        .find(|(_, n)| n.name == "Alice")
+        .map(|(id, _)| *id)
+        .unwrap();
+    b.fake.set_action(target_obj, "");
+    let started = Instant::now();
+    let r = activate(&b, target, ActivateIntent::Primary, 60).await;
+    let elapsed = started.elapsed();
+    assert!(
+        matches!(
+            r,
+            Err(gorca_doc_source_api::SourceError::Activation(
+                ActivationFailure::Timeout
+            ))
+        ),
+        "{r:?}"
+    );
+    assert!(elapsed < Duration::from_millis(250), "elapsed {elapsed:?}");
+    assert_eq!(bridge.calls().len(), 1);
+    stop(b).await;
+}
+
+#[tokio::test]
+async fn activation_without_an_http_origin_never_calls_the_bridge() {
+    let bridge = TestBridge::ready();
+    let (fake, conn) = Fake::start(2).await;
+    fake.tree.lock().unwrap().doc_url = Some("about:blank".into());
+    let app = fake.node(raw::APPLICATION, "Browser", "", None).await;
+    let frame = fake
+        .node(raw::FRAME, "Page — Mozilla Firefox", "body", None)
+        .await;
+    fake.link(app, frame);
+    let internal = fake.node(28, "", "browser", None).await;
+    fake.link(frame, internal);
+    let doc = fake.node(raw::DOCUMENT_WEB, "Page", "body", None).await;
+    fake.link(internal, doc);
+    let obj = fake.node(raw::LINK, "Alice", "a", Some("mention")).await;
+    fake.set_attr(obj, "xml-roles", "link");
+    fake.set_attr(obj, "class", "mention");
+    fake.set_attr(obj, "explicit-name", "true");
+    fake.link(doc, obj);
+    fake.set_action(obj, "");
+    let mut b = start_activation_browse(fake, conn, doc, Some(Arc::new(bridge.clone()))).await;
+    let mut target = None;
+    let mut routed = false;
+    let end = Instant::now() + Duration::from_secs(5);
+    while target.is_none() || !routed {
+        let left = end.saturating_duration_since(Instant::now());
+        let d = tokio::time::timeout(left, b.rx.deltas.recv())
+            .await
+            .expect("delta")
+            .expect("sink");
+        match d {
+            DocDelta::Upsert(v) => {
+                if let Some(n) = v.iter().find(|n| n.name.as_deref() == Some("Alice")) {
+                    target = Some(n.id);
+                }
+            }
+            DocDelta::Hint(gorca_model::DocHint::RouteChanged { .. }) => routed = true,
+            _ => {}
+        }
+    }
+    let r = activate(&b, target.unwrap(), ActivateIntent::Primary, 2_000).await;
+    assert!(
+        matches!(
+            r,
+            Err(gorca_doc_source_api::SourceError::Activation(
+                ActivationFailure::NoMechanism
+            ))
+        ),
+        "{r:?}"
+    );
+    assert!(bridge.calls().is_empty());
+    stop(b).await;
 }

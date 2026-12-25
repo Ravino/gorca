@@ -283,6 +283,8 @@ coverage-not-ready = coverage not ready yet
 coverage-no-alternative = no covered alternative
 coverage-no-items = no coverage items
 coverage-no-scope = no coverage available
+coverage-privacy-excluded = content is excluded for privacy
+coverage-terminal-excluded = terminal content is excluded from coverage for privacy
 coverage-scope-document = document
 coverage-scope-window = window
 coverage-scope-desktop = desktop
@@ -325,6 +327,7 @@ coverage-category-covered = Covered
 chooser-title-related = related here
 chooser-category-related = related
 related-no-content = no related content
+related-terminal-excluded = terminal content is excluded from related content for privacy
 related-index-partial = related index partial
 related-unavailable = related unavailable
 input-help-preview-disabled = {help}, preview disabled
@@ -356,6 +359,10 @@ experience-unavailable = experience data is not enabled
 experience-map-unavailable = experience map is not available
 map-disabled = content map is not enabled
 map-fallback = content map is not available; showing the elements list
+map-fallback-native = content map is not available
+map-not-useful-native = map not useful for this scope
+map-experience-fallback-native = experience map is not available
+map-terminal-excluded = terminal content is excluded from the content map for privacy
 suggestions-empty = no suggestions available
 
 # ADR-0039 report toggles (0.8e).

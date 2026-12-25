@@ -280,6 +280,8 @@ coverage-not-ready = покрытие ещё не готово
 coverage-no-alternative = покрытой альтернативы нет
 coverage-no-items = элементов покрытия нет
 coverage-no-scope = покрытие недоступно
+coverage-privacy-excluded = содержимое исключено по соображениям приватности
+coverage-terminal-excluded = содержимое терминала исключено из покрытия по соображениям приватности
 coverage-scope-document = документ
 coverage-scope-window = окно
 coverage-scope-desktop = рабочий стол
@@ -322,6 +324,7 @@ coverage-category-covered = Покрыто
 chooser-title-related = связанное здесь
 chooser-category-related = связанное
 related-no-content = связанного содержимого нет
+related-terminal-excluded = содержимое терминала исключено из связанного содержимого по соображениям приватности
 related-index-partial = индекс связанного неполон
 related-unavailable = связанное недоступно
 input-help-preview-disabled = {help}, предпросмотр выключен
@@ -350,6 +353,10 @@ experience-unavailable = данные опыта не включены
 experience-map-unavailable = карта опыта недоступна
 map-disabled = карта содержимого не включена
 map-fallback = карта содержимого недоступна; показан список элементов
+map-fallback-native = карта содержимого недоступна
+map-not-useful-native = карта не полезна для этой области
+map-experience-fallback-native = карта опыта недоступна
+map-terminal-excluded = содержимое терминала исключено из карты содержимого по соображениям приватности
 suggestions-empty = подсказки недоступны
 
 # ADR-0039 report toggles (0.8e).

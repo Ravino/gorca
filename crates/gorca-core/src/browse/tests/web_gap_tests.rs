@@ -94,10 +94,11 @@ fn with_click_owners(r: &mut Rig) {
 fn act_node(fx: &ReaderEffects) -> Option<DocNodeId> {
     effects_web(fx).iter().find_map(|a| {
         if let WebEffect::Act {
-            act: DocAction::Click,
+            act: DocAction::Activate(act),
             node,
             ..
         } = a
+            && act.intent == gorca_model::ActivateIntent::Primary
         {
             Some(*node)
         } else {

@@ -1,0 +1,38 @@
+package gorca:ext@0.12.0;
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+// NEW in 0.11 (ADR-0032 §2, §3). Reader input policy that a plugin declares on containers of its
+// scope. The same declarations exist as manifest data rows (`[[input]]`, ADR-0032 §5.1), evaluated
+// natively by the host without guest code; slice IP-1 ships the data rows before this interface.
+
+/// Writer lane, buffered like `facts`: admitted under the call's revision token and dropped with the
+/// plugin's source (mask, backoff, disable, unload, hot reload, scope close), like every fact. A
+/// policy never changes what a node is (no group, no value): it is invisible to selectors, to
+/// `model` reads and to other plugins. Needs the `input-policy` grant. Every tier may declare it,
+/// never in a system scope for a third party (ADR-0031 SY-1).
+interface input {
+  use facts.{fact-target};
+
+  /// What a focus event on a collection item inside the container does in browse mode
+  /// (ADR-0032 IF-1..IF-7). Fields, combo boxes, sliders, tabs, radios, menus, applications and
+  /// the Enter path are never affected.
+  enum item-focus {
+    /// Withdraw this plugin's declaration on the container.
+    inherit,
+    /// Stay in browse mode when focus lands on a list, listbox, tree or grid item inside (or on
+    /// the container itself when it is such a collection).
+    browse,
+    /// The core rule (focus mode on such items), e.g. to opt a nested container back in.
+    core,
+  }
+
+  /// The container and its observed subtree, up to the next nested document. At most 64
+  /// declarations per scope and plugin.
+  items: func(container: fact-target, rule: item-focus);
+
+  /// While browse mode is on and both the focus and the browse cursor are inside `container`,
+  /// gorca does not grab the chords of the manifest `[[pass-keys]]` set `set` (1..=8); they reach
+  /// the application natively (ADR-0032 PK-1..PK-10). 0 withdraws. The plugin never learns about
+  /// key events. At most 64 declarations per scope and plugin.
+  pass-keys: func(container: fact-target, set: u8);
+}

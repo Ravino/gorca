@@ -16,7 +16,9 @@ use std::time::Instant;
 
 use gorca_plugin_host::cache::CwasmCache;
 use gorca_plugin_host::call::{DeriveJob, Exec, PluginExec, PluginReply};
-use gorca_plugin_host::host::{Effect, VActionData, VStep, VTarget, Value};
+use gorca_plugin_host::host::{
+    ActivateIntent, Effect, VActionData, VActivate, VStep, VTarget, Value, VerifyKind, VerifySpec,
+};
 use gorca_plugin_host::instance::{DirtyNode, EngineOptions, Loaded, build_engine};
 use gorca_plugin_host::limits::{B1_BACKGROUND, KAPPA_PROVISIONAL};
 use gorca_plugin_host::package::{
@@ -376,6 +378,7 @@ fn telegram_perms() -> Perms {
         | Perms::STRUCTURE
         | Perms::OFFER_ACTIONS
         | Perms::ACT
+        | Perms::WEB_EVENTS
         | Perms::POINTER
 }
 
@@ -408,6 +411,17 @@ fn derive_effects(
         PluginReply::Done { effects, .. } => effects,
         reply => panic!("derive did not finish: {reply:?}"),
     }
+}
+
+fn toggle_step() -> VStep {
+    VStep::Activate(VActivate {
+        target: VTarget::Host,
+        intent: ActivateIntent::Toggle,
+        verify: Some(VerifySpec {
+            kind: VerifyKind::State,
+            within_ms: 300,
+        }),
+    })
 }
 
 fn select_offer(ops: &[Effect], node: u32) -> Option<&VActionData> {
@@ -515,30 +529,29 @@ fn the_telegram_guest_derives_the_rnd_rules_from_the_sanitized_tree() {
     assert_eq!(assert_on(&effects, 37, 0), Some(Value::Code(15)));
     assert!(assert_msg(&effects, 37, 1, "chat-profile"));
 
-    // 6. Selection mode: each row keeps Select On/Off and offers a select toggle backed by a real
-    // left click on the message wrapper; the label follows the real state.
+    // 6. Selection mode: each row keeps Select On/Off and offers one stable non-destructive
+    // selection action, shown as a virtual checkbox on the real host row, activated through the
+    // source ladder and verified by the published state; the label never flips.
     let selected = select_offer(&effects, 24).expect("selected row toggle");
     assert_eq!(selected.kind, 11);
-    assert_eq!(selected.label_id, "vact-unselect");
+    assert_eq!(selected.label_id, "vact-select-message");
     assert!(selected.primary);
-    assert!(
-        selected.show_button,
-        "selection is an explicit virtual button"
-    );
-    assert_eq!(
-        selected.steps,
-        vec![VStep::Pointer(gorca_plugin_host::host::VPointer {
-            target: VTarget::Host,
-            button: gorca_plugin_host::host::VButton::Left,
-            clicks: 1,
-            aim: gorca_plugin_host::host::VAim::Centre,
-        })]
-    );
+    assert!(selected.show_checkbox, "selection is a virtual checkbox");
+    assert!(!selected.show_button);
+    assert_eq!(selected.steps, vec![toggle_step()]);
     let unselected = select_offer(&effects, 25).expect("unselected row toggle");
-    assert_eq!(unselected.label_id, "vact-select");
+    assert_eq!(unselected.label_id, "vact-select-message");
+    assert_eq!(unselected.steps, vec![toggle_step()]);
     assert!(
         select_offer(&effects, 2).is_none(),
         "no selection action outside selection mode"
+    );
+    assert!(
+        effects.iter().all(|e| !matches!(
+            e,
+            Effect::VActionOffer { node, .. } if *node == 46 || *node == 48
+        )),
+        "the decorative selection control and a native checkbox get no offered action"
     );
 
     // The count span Gecko exposes in place of the pruned toolbar container is a live status and
@@ -564,7 +577,7 @@ fn the_telegram_guest_derives_the_rnd_rules_from_the_sanitized_tree() {
     );
     assert_eq!(hidden(&effects, 48), Some(false));
     assert_eq!(assert_on(&effects, 48, 0), None);
-    assert!(assert_msg(&effects, 48, 1, "vact-select"));
+    assert!(assert_msg(&effects, 48, 1, "vact-select-message"));
     assert_eq!(hidden(&effects, 51), Some(false));
     assert_eq!(assert_on(&effects, 51, 0), None);
     assert_eq!(assert_on(&effects, 51, 1), None);
@@ -601,33 +614,30 @@ fn selection_mode_transitions_toggle_offers_and_retract() {
     let mut f = fixture();
     let selected = f.by_class_exact("Message message-list-item is-in-selection-mode is-selected");
     let plain = f.by_class_exact("Message message-list-item first-in-group has-reply");
-    let click_step = vec![VStep::Pointer(gorca_plugin_host::host::VPointer {
-        target: VTarget::Host,
-        button: gorca_plugin_host::host::VButton::Left,
-        clicks: 1,
-        aim: gorca_plugin_host::host::VAim::Centre,
-    })];
+    let checkbox_step = vec![toggle_step()];
 
-    // Selected row in selection mode: Select On and the "deselect" click action.
+    // Selected row in selection mode: Select On, one stable checkbox action on the host row.
     let ops = derive_effects(&mut x, &f, 1, &[(selected, 3)]);
     assert_eq!(assert_on(&ops, selected, 6), Some(Value::Code(2)));
     let action = select_offer(&ops, selected).expect("selected row toggle");
     assert_eq!(action.kind, 11);
-    assert_eq!(action.label_id, "vact-unselect");
+    assert_eq!(action.label_id, "vact-select-message");
     assert!(action.primary);
-    assert!(action.show_button);
-    assert_eq!(action.steps, click_step);
+    assert!(action.show_checkbox);
+    assert!(!action.show_button);
+    assert_eq!(action.steps, checkbox_step);
 
-    // Toggle selected -> unselected: the real row class changes and the label follows; the
-    // action still clicks the same real message wrapper.
+    // Toggle selected -> unselected: the real row state changes, the label and the action stay
+    // the same (checked/not checked is carried by Select, not by renaming the control).
     f.set_class(selected, "Message message-list-item is-in-selection-mode");
     let ops = derive_effects(&mut x, &f, 2, &[(selected, 3)]);
     assert_eq!(assert_on(&ops, selected, 6), Some(Value::Code(1)));
     assert!(!selection_retracted(&ops, selected));
     let action = select_offer(&ops, selected).expect("unselected row toggle");
-    assert_eq!(action.label_id, "vact-select");
+    assert_eq!(action.label_id, "vact-select-message");
     assert!(action.primary);
-    assert_eq!(action.steps, click_step);
+    assert!(action.show_checkbox);
+    assert_eq!(action.steps, checkbox_step);
 
     // Toggle unselected -> selected again.
     f.set_class(
@@ -640,7 +650,7 @@ fn selection_mode_transitions_toggle_offers_and_retract() {
         select_offer(&ops, selected)
             .expect("selected row toggle")
             .label_id,
-        "vact-unselect"
+        "vact-select-message"
     );
 
     // Exit selection mode: retract Select and do not offer a stale select action. The core drops
@@ -664,7 +674,7 @@ fn selection_mode_transitions_toggle_offers_and_retract() {
         select_offer(&ops, plain)
             .expect("ancestor mode select")
             .label_id,
-        "vact-select"
+        "vact-select-message"
     );
     f.set_class(0, "");
     let ops = derive_effects(&mut x, &f, 6, &[(plain, 3)]);
@@ -715,7 +725,14 @@ fn toolbar_visibility_and_count_transitions_update_derived_state() {
 fn telegram_manifest_keeps_action_button_quote_jump_and_menu_watches() {
     let manifest = parse_manifest(include_str!("../../../plugins/telegram-web/manifest.toml"))
         .expect("telegram manifest");
+    assert_eq!(manifest.manifest_version, 4, "manifest v4 for WIT 0.12");
     assert!(manifest.offer_kinds.contains(&11), "select action kind");
+    assert!(
+        manifest
+            .offer_effects
+            .contains(&gorca_plugin_host::package::StepKind::Activate),
+        "the selection checkbox step needs the activate effect"
+    );
 
     // The message menu is an explicit virtual button after the message content, never the
     // message's Enter primary; it targets the real wrapper and awaits the real menu item.
@@ -823,6 +840,25 @@ fn telegram_manifest_keeps_action_button_quote_jump_and_menu_watches() {
         manifest
             .vaction_rows
             .iter()
-            .all(|r| r.on != VActionOn::Watch(13) && r.on != VActionOn::Watch(26))
+            .all(|r| r.on != VActionOn::Watch(13)
+                && r.on != VActionOn::Watch(26)
+                && r.on != VActionOn::Watch(19)
+                && r.on != VActionOn::Watch(25))
+    );
+    // Toolbar, its count and the real buttons/menus stay native: no synthetic toolbar, menu or
+    // checkbox is declared in the manifest; the selection checkbox is a runtime guest offer on
+    // the message row (watch 3 action id 3) only while selection mode is on.
+    assert!(
+        manifest
+            .vaction_rows
+            .iter()
+            .all(|r| r.show != ShowRow::Checkbox)
+    );
+    assert!(
+        manifest
+            .vaction_rows
+            .iter()
+            .all(|r| r.on != VActionOn::Watch(3) || r.id != 3),
+        "the selection checkbox is not a static manifest row"
     );
 }

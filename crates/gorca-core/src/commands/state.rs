@@ -594,6 +594,8 @@ pub(crate) struct CmdState {
     pub pointer_hint: Option<Arc<str>>,
     pub ptr_next: u64,
     pub ptr_pending: std::collections::HashMap<super::pointer_req::PtrReqId, super::mouse::Pending>,
+    /// Pending doc item click awaiting a pre-dispatch pointer fallback (ADR-0040 §2.8).
+    pub doc_click_pending: Option<super::mouse::DocClickPending>,
     /// User input profiles of the published settings snapshot (ADR-0032 UP-6): one hash lookup
     /// per focus change.
     pub input_profiles: gorca_config::InputProfiles,
@@ -634,6 +636,7 @@ impl CmdState {
             pointer_hint: None,
             ptr_next: 0,
             ptr_pending: std::collections::HashMap::new(),
+            doc_click_pending: None,
             effective: Arc::new(file.clone()),
             file,
             file_hash: 0,

@@ -407,6 +407,8 @@ pub enum Parsed {
     ContentExport(crate::content_export::ContentExportCmd),
     /// `gorca weights verify ...`: weights pack metadata check (ADR-0039 §6.2).
     Weights(WeightsCmd),
+    /// `gorca webbridge install|uninstall|status` (ADR-0040 §2.9).
+    WebBridge(crate::webbridge_cli::WebBridgeCmd),
     /// `gorca takeover enable|disable|status` (ADR-0012 §2.7).
     Takeover(crate::takeover::TakeoverCmd),
     /// `gorca import-orca [--dry-run] [--yes]` (ADR-0012 §2.8).
@@ -474,6 +476,9 @@ USAGE: gorca [OPTIONS]
                                    show or set the safe-mode marker
        gorca weights verify [PATH] [--json]
                                    verify a gorca.weights.v1 pack and print metadata only
+       gorca webbridge install|uninstall|status [--browser firefox,chromium]
+                                   explicitly write or remove user-level native-messaging
+                                   manifests for the Web Bridge (never automatic)
        gorca takeover enable|disable|status
                                    enable or disable taking over the GNOME screen-reader
                                    autostart switch for this user; status shows the mode
@@ -1388,12 +1393,87 @@ fn parse_weights(args: Vec<String>) -> Result<WeightsCmd, CliError> {
     Ok(WeightsCmd::Verify { path, json })
 }
 
+fn parse_webbridge(args: Vec<String>) -> Result<crate::webbridge_cli::WebBridgeCmd, CliError> {
+    use crate::webbridge_cli::{WebBridgeAction, WebBridgeCmd};
+    fn value(
+        it: &mut impl Iterator<Item = String>,
+        inline: Option<&str>,
+        flag: &'static str,
+    ) -> Result<String, CliError> {
+        if let Some(v) = inline {
+            if v.is_empty() {
+                return Err(CliError::MissingValue(flag));
+            }
+            return Ok(v.to_owned());
+        }
+        it.next().ok_or(CliError::MissingValue(flag))
+    }
+    let mut it = args.into_iter();
+    let sub = it.next().ok_or(CliError::MissingValue("webbridge"))?;
+    let action = match sub.as_str() {
+        "install" => WebBridgeAction::Install,
+        "uninstall" => WebBridgeAction::Uninstall,
+        "status" => WebBridgeAction::Status,
+        other => return Err(CliError::Unknown(format!("webbridge {other}"))),
+    };
+    let mut browsers = gorca_webbridge::admin::parse_browsers("firefox,chromium")
+        .map_err(|e| CliError::Unknown(format!("webbridge {e}")))?;
+    let mut cmd = WebBridgeCmd::new(action, browsers.clone());
+    let mut explicit_browsers = false;
+    while let Some(arg) = it.next() {
+        let (flag, inline) = match arg.split_once('=') {
+            Some((f, v)) => (f, Some(v)),
+            None => (arg.as_str(), None),
+        };
+        match flag {
+            "--browser" => {
+                let v = value(&mut it, inline, "--browser")?;
+                if !explicit_browsers {
+                    browsers.clear();
+                    explicit_browsers = true;
+                }
+                let mut parsed = gorca_webbridge::admin::parse_browsers(&v)
+                    .map_err(|e| CliError::Unknown(format!("webbridge {e}")))?;
+                browsers.append(&mut parsed);
+            }
+            "--host" => cmd.host = Some(PathBuf::from(value(&mut it, inline, "--host")?)),
+            "--home" => cmd.home = Some(PathBuf::from(value(&mut it, inline, "--home")?)),
+            "--chromium-user-data-dir" => {
+                cmd.chromium_user_data_dir = Some(PathBuf::from(value(
+                    &mut it,
+                    inline,
+                    "--chromium-user-data-dir",
+                )?));
+            }
+            "--google-chrome-user-data-dir" => {
+                cmd.google_chrome_user_data_dir = Some(PathBuf::from(value(
+                    &mut it,
+                    inline,
+                    "--google-chrome-user-data-dir",
+                )?));
+            }
+            "--extension-id" => {
+                cmd.extension_id = Some(value(&mut it, inline, "--extension-id")?);
+            }
+            _ => return Err(CliError::Unknown(format!("webbridge {arg}"))),
+        }
+    }
+    if explicit_browsers {
+        cmd.browsers = browsers;
+    }
+    Ok(cmd)
+}
+
 pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Parsed, CliError> {
     let mut opts = Options::default();
     let mut it = args.into_iter().peekable();
     if it.peek().is_some_and(|a| a == "weights") {
         it.next();
         return parse_weights(it.collect()).map(Parsed::Weights);
+    }
+    if it.peek().is_some_and(|a| a == "webbridge") {
+        it.next();
+        return parse_webbridge(it.collect()).map(Parsed::WebBridge);
     }
     if it.peek().is_some_and(|a| a == "takeover") {
         it.next();
@@ -1891,6 +1971,7 @@ mod tests {
             | Parsed::FieldExport(_)
             | Parsed::ContentExport(_)
             | Parsed::Weights(_)
+            | Parsed::WebBridge(_)
             | Parsed::Takeover(_)
             | Parsed::Tutorial
             | Parsed::Onboarding(_)
@@ -2704,6 +2785,24 @@ mod tests {
             Ok(Parsed::Guide(Some("getting-started".to_owned())))
         );
         assert_eq!(p(&["doctor"]), Ok(Parsed::Doctor));
+        assert_eq!(
+            p(&["webbridge", "status", "--browser", "firefox"]),
+            Ok(Parsed::WebBridge(crate::webbridge_cli::WebBridgeCmd {
+                action: crate::webbridge_cli::WebBridgeAction::Status,
+                browsers: vec![gorca_webbridge::admin::Browser::Firefox],
+                host: None,
+                home: None,
+                chromium_user_data_dir: None,
+                google_chrome_user_data_dir: None,
+                extension_id: None,
+            }))
+        );
+        assert!(matches!(
+            p(&["webbridge", "install", "--host=/usr/libexec/gorca/gorca-webbridge"]),
+            Ok(Parsed::WebBridge(cmd)) if cmd.host.is_some()
+        ));
+        assert!(p(&["webbridge", "bogus"]).is_err());
+        assert!(p(&["webbridge", "install", "--browser", "mosaic"]).is_err());
         for bad in [
             vec!["tutorial", "extra"],
             vec!["onboarding"],

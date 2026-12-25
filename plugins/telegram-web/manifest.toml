@@ -1,7 +1,7 @@
 # First-party plugin P-3 (ADR-0026 section 2.8): Telegram Web A and K.
 # Everything Telegram-specific lives here; the core has no special case for it.
 
-manifest-version = 3
+manifest-version = 4
 
 [plugin]
 id = "gorca.telegram-web"
@@ -14,7 +14,7 @@ min-gorca = "0.12.0"
 
 [permissions]
 # Names of the chat rows' parts, their CSS classes, and the facts the plugin derives.
-grants = ["read-names", "read-attributes", "contribute-facts", "structure", "offer-actions", "act", "pointer"]
+grants = ["read-names", "read-attributes", "contribute-facts", "structure", "offer-actions", "act", "pointer", "web-events"]
 
 # Each grant's reason is a key of this package's own i18n/en.msg (ADR-0031 MV-3).
 [permissions.reasons]
@@ -25,20 +25,24 @@ structure = "reason-structure"
 offer-actions = "reason-offer-actions"
 act = "reason-act"
 pointer = "reason-pointer"
+web-events = "reason-web-events"
 
 # Virtual containers (ADR-0029 SN-TG1): the chat header is a flat run of siblings in
 # `div.messages-layout` (avatar, title, status, buttons) before the message pane.
 [permissions.structure]
 roles = ["region"]
 
-# Virtual actions (ADR-0028, VA-TG1): the message menu and reply are mouse-only gestures on
-# `div.Message`; declared as data, performed by the core from the actions menu. The message
-# menu is an explicit virtual button after the message content (show = "button") and is not
-# `primary`: Enter on non-native message content (text, voice controls, quotes) must not run
-# the menu pointer action. The quoted reply and the chat header info carry their own actions.
+# Virtual actions (ADR-0028, VA-TG1; manifest v4 / WIT 0.12): the message menu and reply are
+# mouse-only gestures on `div.Message`; declared as data, performed by the core from the actions
+# menu. The message menu is an explicit virtual button after the message content
+# (show = "button") and is not `primary`: Enter on non-native message content (text, voice
+# controls, quotes) must not run the menu pointer action. The quoted reply and the chat header
+# info carry their own actions. The selection toggle is offered by the guest in selection mode
+# only (show = "checkbox", activate intent toggle, verified by state); a real toolbar, its
+# buttons and the context/header/portal menus stay native (no synthetic toolbar or menu).
 [permissions.offer-actions]
 kinds = ["open-menu", "reply", "open", "activate", "select"]
-effects = ["pointer", "await-node", "focus", "invoke"]
+effects = ["pointer", "await-node", "focus", "invoke", "activate"]
 
 [match]
 # The verified identity of the browser (executable name of a system install).

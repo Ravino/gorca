@@ -8,10 +8,11 @@ use std::time::Duration;
 
 use gorca_config::{ActionsHint, DestructiveWarning};
 use gorca_doc::web::{DocOp, NodeData, NodeFlags, NodeSpec, PropsPatch, SubtreeSpec};
-use gorca_model::sem::{SemEntry, SemFlags, SemRole};
+use gorca_model::sem::{Check, Group, Select, SemEntry, SemFlags, SemRole};
 use gorca_model::{
-    ActionClass, DocAction, ShowAs, SynthInfo, SynthKey, SynthKind, VActAim, VActButton, VActHover,
-    VActKind, VActOwner, VActPointer, VActStep, VActTarget, VAction, VActs, VSelector,
+    ActionClass, ActivateIntent, DocAction, ShowAs, SynthInfo, SynthKey, SynthKind, VActActivate,
+    VActAim, VActButton, VActHover, VActKind, VActOwner, VActPointer, VActStep, VActTarget,
+    VAction, VActs, VSelector, VerifyKind, VerifySpec,
 };
 use gorca_output_api::{CueId, PointerAvail};
 use smallvec::SmallVec;
@@ -198,6 +199,167 @@ fn add_virtual_button(
         r.now,
     );
     (id, fx)
+}
+
+/// Insert the synthetic leaf a first-party `show = checkbox` offer builds in the node writer:
+/// a U+FFFC marker line right after `host_local` with role Checkbox and the mirrored state.
+fn add_virtual_checkable(
+    r: &mut Rig,
+    host_local: u64,
+    action_id: u16,
+    name: &str,
+    state: Check,
+    rev: u64,
+) -> (DocNodeId, ReaderEffects) {
+    let host = doc_node(r, host_local);
+    let (parent, before) = {
+        let h = r.docs.get(DocId(1)).unwrap();
+        h.read
+            .with(|d| (d.parent(host).expect("host parent"), d.next_sibling(host)))
+    };
+    let mut sem = SemEntry::default();
+    sem.sem.role = SemRole::Checkbox;
+    sem.sem.flags |= SemFlags::SYNTHETIC | SemFlags::ROLE_AUTHORED;
+    sem.sem.check = state;
+    sem.sem.name_from = gorca_model::sem::NameFrom::Author;
+    sem.name = Some(Arc::from(name));
+    sem.known.set(Group::Role, true);
+    sem.known.set(Group::Name, true);
+    sem.known.set(Group::Check, true);
+    sem.sem_rev = 1;
+    let info = SynthInfo {
+        key: SynthKey::new(OWNER, host.to_u64(), action_id),
+        kind: SynthKind::Checkable {
+            host,
+            action: action_id,
+        },
+        plugin: Arc::from(OWNER),
+        owner: Arc::from("Example"),
+        tainted: false,
+    };
+    let data = NodeData {
+        sem: Some(Arc::new(sem)),
+        synth: Some(Arc::new(info)),
+        ..NodeData::default()
+    };
+    let spec = NodeSpec::new(SemRole::Checkbox)
+        .name(name)
+        .text("\u{FFFC}")
+        .flags(NodeFlags::BREAK_BEFORE)
+        .data(Arc::new(data));
+    let out = r
+        .writer
+        .apply(DocOp::InsertSubtree {
+            parent: Some(parent),
+            before,
+            subtree: Arc::new(SubtreeSpec::leaf(spec)),
+        })
+        .expect("insert virtual checkable");
+    let id = out.created[0];
+    r.writer.publish();
+    let fx = r.reader.handle(
+        ReaderMsg::Doc(DocNotice::Changed { doc: DocId(1), rev }),
+        r.now,
+    );
+    (id, fx)
+}
+
+/// Host fused state for a checkable host, replacing its `sem` without touching its `vacts`.
+fn set_host_check(
+    r: &mut Rig,
+    local: u64,
+    role: SemRole,
+    name: &str,
+    check: Check,
+    select: Select,
+    rev: u64,
+) -> ReaderEffects {
+    let host = doc_node(r, local);
+    let mut sem = SemEntry::default();
+    sem.sem.role = role;
+    sem.name = Some(Arc::from(name));
+    sem.sem.check = check;
+    sem.sem.select = select;
+    sem.known.set(Group::Role, true);
+    sem.known.set(Group::Name, true);
+    sem.known.set(Group::Check, true);
+    update_data(r, host, rev, |d| d.sem = Some(Arc::new(sem)))
+}
+
+fn checkable_action(label: &str, steps: Vec<VActStep>) -> VAction {
+    let mut act = action(1, label, VActKind::Toggle, steps);
+    act.primary = true;
+    act.show = ShowAs::Checkbox;
+    act
+}
+
+fn toggle_activate() -> Vec<VActStep> {
+    vec![VActStep::Activate(VActActivate {
+        target: VActTarget::Host,
+        intent: ActivateIntent::Toggle,
+        verify: Some(VerifySpec {
+            kind: VerifyKind::State,
+            within_ms: 300,
+        }),
+        web_events: true,
+    })]
+}
+
+fn toggle_doc_action() -> DocAction {
+    DocAction::Activate(gorca_model::Activation {
+        intent: ActivateIntent::Toggle,
+        verify: Some(VerifySpec {
+            kind: VerifyKind::State,
+            within_ms: 300,
+        }),
+        trusted_only: false,
+        web_events: true,
+        announced_name: None,
+    })
+}
+
+fn activated(
+    r: &mut Rig,
+    node: DocNodeId,
+    mechanism: gorca_model::ActivationMechanism,
+) -> ReaderEffects {
+    let outcome = match mechanism {
+        gorca_model::ActivationMechanism::EngineAction { index, name_class } => {
+            gorca_model::ActivationOutcome::engine(index, name_class)
+        }
+        gorca_model::ActivationMechanism::EventDispatch { recipe, learned } => {
+            gorca_model::ActivationOutcome {
+                mechanism: gorca_model::ActivationMechanism::EventDispatch { recipe, learned },
+                delivered: true,
+                verified: None,
+            }
+        }
+        other @ (gorca_model::ActivationMechanism::ExactPoint
+        | gorca_model::ActivationMechanism::PointerFallback) => gorca_model::ActivationOutcome {
+            mechanism: other,
+            delivered: true,
+            verified: None,
+        },
+    };
+    r.reader.handle(
+        ReaderMsg::Doc(DocNotice::Activated {
+            doc: DocId(1),
+            node,
+            outcome,
+        }),
+        r.now,
+    )
+}
+
+fn cursor_on(r: &mut Rig, node: DocNodeId) {
+    if let Some(b) = r.reader.web.as_mut() {
+        b.mode = WebMode::Browse {
+            doc: DocId(1),
+            cur: WebCursor { node, local: 0 },
+            scope: Scope::Document,
+            sticky: false,
+        };
+    }
 }
 
 fn add_child(
@@ -1489,7 +1651,15 @@ fn enter_inside_a_native_button_does_not_run_the_host_primary_action() {
     let fx = r.key(CoreCmd::BrowseActivate);
     let acts = web_acts(&fx);
     assert_eq!(acts.len(), 1, "{fx:?}");
-    assert_eq!(acts[0], (doc_node_of_src(&r, 4), DocAction::Click));
+    assert_eq!(
+        acts[0],
+        (
+            doc_node_of_src(&r, 4),
+            DocAction::Activate(gorca_model::Activation::new(
+                gorca_model::ActivateIntent::Primary
+            ))
+        )
+    );
     assert!(!r.reader.vact.run.is_active());
 
     // Cursor on the message text (no native target): the primary action still runs on Enter.
@@ -1800,4 +1970,726 @@ fn a_pointer_target_on_an_unjoined_run_leaf_fails_changed_not_no_location() {
         spoken(&fx)
     );
     assert!(!r.reader.vact.run.is_active());
+}
+
+// ---- ADR-0029 r2: virtual checkable controls ------------------------------------------------
+
+#[test]
+fn virtual_checkable_is_a_browse_stop_and_report_gate_hides_it() {
+    let mut r = rig();
+    enable(&mut r);
+    let host = doc_node_of_src(&r, 2);
+    let _ = set_host_check(
+        &mut r,
+        1002,
+        SemRole::Heading,
+        "Welcome",
+        Check::Off,
+        Select::NotSelectable,
+        2,
+    );
+    let act = checkable_action("Select message", toggle_activate());
+    let _ = set_vacts(&mut r, 1002, vacts(vec![act], Vec::new()), 3);
+    let (checkable, _) =
+        add_virtual_checkable(&mut r, 1002, 1, "Select message, Welcome", Check::Off, 4);
+    assert!(
+        crate::vact::vcontrol_of(&r.docs.get(DocId(1)).unwrap().read.snapshot(), checkable)
+            .is_some_and(|(h, a, k)| h == host
+                && a == 1
+                && k == crate::vact::ControlKind::Checkable)
+    );
+    r.focus(1002);
+    let fx = r.key(CoreCmd::BrowseCursorNextLine);
+    let said = all_said(&fx);
+    assert!(said.contains("select message"), "said {said:?}");
+    assert!(said.contains("check box"), "said {said:?}");
+    assert!(said.contains("not checked"), "said {said:?}");
+    assert!(!said.contains("virtual"), "said {said:?}");
+    assert!(r.join.key_of(DocId(1), checkable).is_none());
+    // Quick navigation to a checkbox reaches it.
+    r.focus(1002);
+    let fx = r.key(CoreCmd::QuicknavNextCheckbox);
+    assert!(
+        all_said(&fx).contains("select message"),
+        "{:?}",
+        spoken(&fx)
+    );
+
+    // Enter on the synthetic leaf runs its host's offer and is verified against host state.
+    cursor_on(&mut r, checkable);
+    let fx = r.key(CoreCmd::BrowseActivate);
+    assert_eq!(web_acts(&fx), vec![(host, toggle_doc_action())], "{fx:?}");
+    assert!(r.reader.vact.run.is_active());
+    // Leave no run behind for the rest of the test.
+    let _ = no_action_for(&mut r, 2);
+
+    // Turning report.virtual_buttons off hides the stop, quicknav and elements-form source,
+    // while the host action stays and the setting restores on the same node.
+    Arc::make_mut(&mut r.reader.cmd.effective)
+        .report
+        .virtual_buttons = false;
+    r.focus(1002);
+    let fx = r.key(CoreCmd::BrowseCursorNextLine);
+    assert!(
+        !all_said(&fx).contains("select message"),
+        "{:?}",
+        spoken(&fx)
+    );
+    assert!(
+        !spoken(&fx).is_empty(),
+        "landed on a silent line: {:?}",
+        spoken(&fx)
+    );
+    r.focus(1002);
+    let fx = r.key(CoreCmd::QuicknavNextCheckbox);
+    assert!(
+        !all_said(&fx).contains("select message"),
+        "{:?}",
+        spoken(&fx)
+    );
+    let read = r.docs.get(DocId(1)).unwrap().read.clone();
+    read.with(|d| {
+        assert_eq!(
+            d.node(host)
+                .and_then(|v| v.vacts())
+                .map(|v| v.actions.len()),
+            Some(1),
+            "the host action stays while its stop is hidden"
+        );
+        assert_eq!(
+            d.node(checkable)
+                .and_then(|v| v.sem_ref())
+                .map(|e| e.sem.check),
+            Some(Check::Off),
+            "host state is not changed by hiding the stop"
+        );
+    });
+    let shown = crate::chooser::sources::elements::ElementsSource::new(DocId(1), read.clone());
+    let hidden = crate::chooser::sources::elements::ElementsSource::with_virtual_buttons(
+        DocId(1),
+        read,
+        false,
+    );
+    assert_eq!(
+        shown.total(crate::chooser::sources::elements::ElementCat::FormFields),
+        hidden.total(crate::chooser::sources::elements::ElementCat::FormFields) + 1,
+        "virtual checkable counted as a form field only with report.virtual_buttons on"
+    );
+    Arc::make_mut(&mut r.reader.cmd.effective)
+        .report
+        .virtual_buttons = true;
+    let _ = host;
+}
+
+#[test]
+fn virtual_checkable_enter_verifies_host_state_within_300ms() {
+    let mut r = rig_with(telegram_message_page());
+    enable(&mut r);
+    let host = doc_node(&r, 1002);
+    let _ = set_host_check(
+        &mut r,
+        1002,
+        SemRole::ListItem,
+        "Message",
+        Check::NotCheckable,
+        Select::Off,
+        2,
+    );
+    let act = checkable_action("Select message", toggle_activate());
+    let _ = set_vacts(&mut r, 1002, vacts(vec![act], Vec::new()), 3);
+    let (checkable, _) =
+        add_virtual_checkable(&mut r, 1002, 1, "Select message, Message", Check::Off, 4);
+    let _ = r.focus(1002);
+    cursor_on(&mut r, checkable);
+    let fx = r.key(CoreCmd::BrowseActivate);
+    assert_eq!(web_acts(&fx), vec![(host, toggle_doc_action())], "{fx:?}");
+    // No optimistic flip: the synthetic leaf and host still mirror Off.
+    let leaf_state = |r: &Rig| {
+        r.docs.get(DocId(1)).unwrap().read.with(|d| {
+            d.node(checkable)
+                .and_then(|v| v.sem_ref())
+                .map(|e| e.sem.check)
+        })
+    };
+    assert_eq!(leaf_state(&r), Some(Check::Off));
+    assert!(r.reader.vact.run.is_active());
+
+    // The engine reports the action delivered; the core waits for the real host state.
+    let fx = activated(
+        &mut r,
+        host,
+        gorca_model::ActivationMechanism::EngineAction {
+            index: 0,
+            name_class: ActionClass::Toggle,
+        },
+    );
+    assert!(web_acts(&fx).is_empty());
+    assert!(r.reader.vact.run.is_active(), "waiting for state: {fx:?}");
+    assert!(
+        fx.iter().any(|e| matches!(e, ReaderEffect::ArmTimer(_))),
+        "verify timer armed: {fx:?}"
+    );
+    // A host state change inside the window finishes the run and the mirror updates.
+    let _ = set_host_check(
+        &mut r,
+        1002,
+        SemRole::ListItem,
+        "Message",
+        Check::NotCheckable,
+        Select::On,
+        5,
+    );
+    assert!(
+        !r.reader.vact.run.is_active(),
+        "verified state ends the run"
+    );
+    let _ = update_data(&mut r, checkable, 6, |d| {
+        if let Some(e) = d.sem.as_mut() {
+            Arc::make_mut(e).sem.check = Check::On;
+        }
+    });
+    assert_eq!(leaf_state(&r), Some(Check::On));
+}
+
+#[test]
+fn virtual_checkable_host_primary_also_verifies_the_real_state() {
+    let mut r = rig();
+    enable(&mut r);
+    let host = doc_node_of_src(&r, 2);
+    let _ = set_host_check(
+        &mut r,
+        1002,
+        SemRole::Heading,
+        "Welcome",
+        Check::Off,
+        Select::NotSelectable,
+        2,
+    );
+    let act = checkable_action("Select message", toggle_activate());
+    let _ = set_vacts(&mut r, 1002, vacts(vec![act], Vec::new()), 3);
+    let _ = r.focus(1002);
+    // The host's primary action runs the same offered plan and is verified against the host.
+    let fx = r.key(CoreCmd::VactionsPrimary);
+    assert_eq!(web_acts(&fx), vec![(host, toggle_doc_action())], "{fx:?}");
+    let _ = activated(
+        &mut r,
+        host,
+        gorca_model::ActivationMechanism::EngineAction {
+            index: 0,
+            name_class: ActionClass::Toggle,
+        },
+    );
+    assert!(r.reader.vact.run.is_active());
+    // Change the real state (the select fact mirrors On); the run finishes and no synthetic
+    // state was flipped before it.
+    let _ = set_host_check(
+        &mut r,
+        1002,
+        SemRole::Heading,
+        "Welcome",
+        Check::NotCheckable,
+        Select::On,
+        5,
+    );
+    assert!(!r.reader.vact.run.is_active());
+}
+
+#[test]
+fn virtual_checkable_timeout_speaks_no_effect_without_retry_or_flip() {
+    let mut r = rig_with(telegram_message_page());
+    enable(&mut r);
+    let host = doc_node(&r, 1002);
+    let _ = set_host_check(
+        &mut r,
+        1002,
+        SemRole::ListItem,
+        "Message",
+        Check::Off,
+        Select::NotSelectable,
+        2,
+    );
+    let act = checkable_action("Select message", toggle_activate());
+    let _ = set_vacts(&mut r, 1002, vacts(vec![act], Vec::new()), 3);
+    let (checkable, _) =
+        add_virtual_checkable(&mut r, 1002, 1, "Select message, Message", Check::Off, 4);
+    let _ = r.focus(1002);
+    cursor_on(&mut r, checkable);
+    let fx = r.key(CoreCmd::BrowseActivate);
+    assert_eq!(web_acts(&fx), vec![(host, toggle_doc_action())], "{fx:?}");
+    let _ = activated(
+        &mut r,
+        host,
+        gorca_model::ActivationMechanism::EngineAction {
+            index: 0,
+            name_class: ActionClass::Toggle,
+        },
+    );
+    // Before the 300 ms window a timer keeps waiting, without another action or a flip.
+    let early = r.now + Duration::from_millis(299);
+    let fx = r.reader.handle(ReaderMsg::Timer, early);
+    assert!(web_acts(&fx).is_empty(), "{fx:?}");
+    assert!(
+        spoken(&fx).is_empty(),
+        "no speech before timeout: {:?}",
+        spoken(&fx)
+    );
+    assert!(r.reader.vact.run.is_active());
+    let state = |r: &Rig| {
+        r.docs
+            .get(DocId(1))
+            .unwrap()
+            .read
+            .with(|d| d.node(host).and_then(|v| v.sem_ref()).map(|e| e.sem.check))
+    };
+    assert_eq!(state(&r), Some(Check::Off));
+    // At the deadline the failure is spoken once; the real state stays Off and no retry runs.
+    r.now = early + Duration::from_millis(1);
+    let fx = r.reader.handle(ReaderMsg::Timer, r.now);
+    assert!(web_acts(&fx).is_empty(), "{fx:?}");
+    assert_eq!(spoken(&fx), vec!["No effect"], "{fx:?}");
+    assert!(!r.reader.vact.run.is_active());
+    assert_eq!(state(&r), Some(Check::Off));
+    // The synthetic leaf still mirrors Off (never optimistically flipped).
+    r.docs.get(DocId(1)).unwrap().read.with(|d| {
+        assert_eq!(
+            d.node(checkable)
+                .and_then(|v| v.sem_ref())
+                .map(|e| e.sem.check),
+            Some(Check::Off)
+        );
+    });
+}
+
+#[test]
+fn virtual_checkable_activate_falls_back_to_pointer_after_engine_refusal() {
+    let mut r = rig_with(telegram_message_page());
+    enable(&mut r);
+    pointer_ready(&mut r);
+    let host = doc_node(&r, 1002);
+    let _ = set_host_check(
+        &mut r,
+        1002,
+        SemRole::ListItem,
+        "Message",
+        Check::Off,
+        Select::NotSelectable,
+        2,
+    );
+    let act = checkable_action("Select message", toggle_activate());
+    let _ = set_vacts(&mut r, 1002, vacts(vec![act], Vec::new()), 3);
+    let (checkable, _) =
+        add_virtual_checkable(&mut r, 1002, 1, "Select message, Message", Check::Off, 4);
+    let _ = r.focus(1002);
+    cursor_on(&mut r, checkable);
+    let fx = r.key(CoreCmd::BrowseActivate);
+    assert_eq!(web_acts(&fx), vec![(host, toggle_doc_action())], "{fx:?}");
+    // The engine has no Toggle action: the pre-dispatch refusal advances to the pointer rung.
+    let fx = no_action_for(&mut r, 4);
+    let reqs = pointer_effects(&fx);
+    assert_eq!(reqs.len(), 1, "{fx:?}");
+    assert_eq!(reqs[0].node, nk(1002));
+    assert_eq!(
+        reqs[0].act,
+        crate::commands::AtAct::Click(gorca_output_api::Button::Left)
+    );
+    assert!(r.reader.vact.run.is_active());
+    // The pointer delivered; the real state changing finishes the run.
+    let fx = r.reader.handle(
+        ReaderMsg::Control(crate::ControlMsg::PointerReply(
+            crate::commands::PointerReply {
+                id: reqs[0].id,
+                result: Ok(crate::commands::PointerDone::Acted),
+            },
+        )),
+        r.now,
+    );
+    assert!(web_acts(&fx).is_empty(), "{fx:?}");
+    let _ = set_host_check(
+        &mut r,
+        1002,
+        SemRole::ListItem,
+        "Message",
+        Check::NotCheckable,
+        Select::On,
+        5,
+    );
+    assert!(!r.reader.vact.run.is_active());
+}
+
+#[test]
+fn virtual_checkable_refuses_conflicting_or_secret_host_before_any_step() {
+    for (case, secret) in [("conflict", false), ("secret", true)] {
+        let mut r = rig_with(telegram_message_page());
+        enable(&mut r);
+        let _ = set_host_check(
+            &mut r,
+            1002,
+            SemRole::ListItem,
+            "Message",
+            Check::On,
+            Select::Off,
+            2,
+        );
+        if secret {
+            let host = doc_node(&r, 1002);
+            let _ = update_data(&mut r, host, 3, |d| {
+                if let Some(e) = d.sem.as_mut() {
+                    Arc::make_mut(e).sem.flags |= SemFlags::SECRET;
+                }
+            });
+        }
+        let act = checkable_action("Select message", toggle_activate());
+        let _ = set_vacts(
+            &mut r,
+            1002,
+            vacts(vec![act], Vec::new()),
+            if secret { 4 } else { 3 },
+        );
+        let (checkable, _) = add_virtual_checkable(
+            &mut r,
+            1002,
+            1,
+            "Select message, Message",
+            Check::Off,
+            if secret { 5 } else { 4 },
+        );
+        let _ = r.focus(1002);
+        cursor_on(&mut r, checkable);
+        let fx = r.key(CoreCmd::BrowseActivate);
+        assert!(web_acts(&fx).is_empty(), "{case}: {fx:?}");
+        assert!(pointer_effects(&fx).is_empty(), "{case}: {fx:?}");
+        assert!(
+            all_said(&fx).contains("changed"),
+            "{case}: said {:?}",
+            spoken(&fx)
+        );
+        assert!(!r.reader.vact.run.is_active(), "{case}");
+    }
+}
+
+// ---- ADR-0040 W-2: bridge rung through the virtual checkable --------------------------------
+
+#[test]
+fn virtual_checkable_activate_through_the_bridge_uses_event_dispatch_and_verifies_state() {
+    let mut r = rig_with(telegram_message_page());
+    enable(&mut r);
+    pointer_ready(&mut r);
+    let host = doc_node(&r, 1002);
+    let _ = set_host_check(
+        &mut r,
+        1002,
+        SemRole::ListItem,
+        "Message",
+        Check::NotCheckable,
+        Select::Off,
+        2,
+    );
+    let act = checkable_action("Select message", toggle_activate());
+    let _ = set_vacts(&mut r, 1002, vacts(vec![act], Vec::new()), 3);
+    let (checkable, _) =
+        add_virtual_checkable(&mut r, 1002, 1, "Select message, Message", Check::Off, 4);
+    let _ = r.focus(1002);
+    cursor_on(&mut r, checkable);
+    let fx = r.key(CoreCmd::BrowseActivate);
+    assert_eq!(web_acts(&fx), vec![(host, toggle_doc_action())], "{fx:?}");
+    assert!(
+        pointer_effects(&fx).is_empty(),
+        "the bridge rung is tried before the pointer: {fx:?}"
+    );
+    // The bridge dispatched the fixed Toggle recipe; the effect is still verified against the
+    // real host state, not assumed from delivery.
+    let fx = activated(
+        &mut r,
+        host,
+        gorca_model::ActivationMechanism::EventDispatch {
+            recipe: gorca_model::RecipeId::Toggle,
+            learned: false,
+        },
+    );
+    assert!(pointer_effects(&fx).is_empty(), "{fx:?}");
+    assert!(web_acts(&fx).is_empty(), "no retry after delivery: {fx:?}");
+    assert!(
+        r.reader.vact.run.is_active(),
+        "waiting for verifying state: {fx:?}"
+    );
+    let mech = match &r.reader.vact.run {
+        crate::vact::VactRun::Stepping { mechanism, .. } => *mechanism,
+        crate::vact::VactRun::Idle | crate::vact::VactRun::Confirming { .. } => None,
+    };
+    assert_eq!(mech, Some("dispatch"), "audit mechanism");
+    // The real select fact changes: the run succeeds; the synthetic leaf mirrors On.
+    let _ = set_host_check(
+        &mut r,
+        1002,
+        SemRole::ListItem,
+        "Message",
+        Check::NotCheckable,
+        Select::On,
+        5,
+    );
+    assert!(!r.reader.vact.run.is_active());
+    let leaf = |r: &Rig| {
+        r.docs.get(DocId(1)).unwrap().read.with(|d| {
+            d.node(checkable)
+                .and_then(|v| v.sem_ref())
+                .map(|e| e.sem.check)
+        })
+    };
+    let _ = update_data(&mut r, checkable, 6, |d| {
+        if let Some(e) = d.sem.as_mut() {
+            Arc::make_mut(e).sem.check = Check::On;
+        }
+    });
+    assert_eq!(leaf(&r), Some(Check::On));
+}
+
+#[test]
+fn post_dispatch_activation_failure_never_falls_back_to_the_pointer_or_flips_state() {
+    let mut r = rig_with(telegram_message_page());
+    enable(&mut r);
+    pointer_ready(&mut r);
+    let host = doc_node(&r, 1002);
+    let _ = set_host_check(
+        &mut r,
+        1002,
+        SemRole::ListItem,
+        "Message",
+        Check::Off,
+        Select::NotSelectable,
+        2,
+    );
+    let act = checkable_action("Select message", toggle_activate());
+    let _ = set_vacts(&mut r, 1002, vacts(vec![act], Vec::new()), 3);
+    let (checkable, _) =
+        add_virtual_checkable(&mut r, 1002, 1, "Select message, Message", Check::Off, 4);
+    let _ = r.focus(1002);
+    cursor_on(&mut r, checkable);
+    let fx = r.key(CoreCmd::BrowseActivate);
+    assert_eq!(web_acts(&fx), vec![(host, toggle_doc_action())], "{fx:?}");
+    for (reason, case) in [
+        (gorca_doc_source_api::ActivationFailure::Timeout, "timeout"),
+        (gorca_doc_source_api::ActivationFailure::Covered, "covered"),
+        (
+            gorca_doc_source_api::ActivationFailure::Unverified,
+            "unverified",
+        ),
+    ] {
+        let mut r2 = rig_with(telegram_message_page());
+        enable(&mut r2);
+        pointer_ready(&mut r2);
+        let host2 = doc_node(&r2, 1002);
+        let _ = set_host_check(
+            &mut r2,
+            1002,
+            SemRole::ListItem,
+            "Message",
+            Check::Off,
+            Select::NotSelectable,
+            2,
+        );
+        let act2 = checkable_action("Select message", toggle_activate());
+        let _ = set_vacts(&mut r2, 1002, vacts(vec![act2], Vec::new()), 3);
+        let (checkable2, _) =
+            add_virtual_checkable(&mut r2, 1002, 1, "Select message, Message", Check::Off, 4);
+        let _ = r2.focus(1002);
+        cursor_on(&mut r2, checkable2);
+        let _ = r2.key(CoreCmd::BrowseActivate);
+        let fx = r2.reader.handle(
+            ReaderMsg::Doc(DocNotice::ActivateFailed {
+                doc: DocId(1),
+                node: host2,
+                reason,
+            }),
+            r2.now,
+        );
+        assert!(
+            pointer_effects(&fx).is_empty(),
+            "{case}: a post-dispatch failure must not retry on the pointer: {fx:?}"
+        );
+        assert!(web_acts(&fx).is_empty(), "{case}: no retry: {fx:?}");
+        assert!(!r2.reader.vact.run.is_active(), "{case}");
+        assert!(!spoken(&fx).is_empty(), "{case}: failure must be spoken");
+        let state = r2
+            .docs
+            .get(DocId(1))
+            .unwrap()
+            .read
+            .with(|d| d.node(host2).and_then(|v| v.sem_ref()).map(|e| e.sem.check));
+        assert_eq!(state, Some(Check::Off), "{case}: no optimistic flip");
+    }
+}
+
+#[test]
+fn explicit_non_state_verify_kinds_wait_for_their_window_and_time_out_unverified() {
+    for kind in [
+        VerifyKind::Children,
+        VerifyKind::FocusOrWindow,
+        VerifyKind::Any,
+    ] {
+        let mut r = rig();
+        enable(&mut r);
+        pointer_ready(&mut r);
+        let host = doc_node(&r, 1002);
+        let act = action(
+            1,
+            "Activate",
+            VActKind::OpenMenu,
+            vec![VActStep::Activate(VActActivate {
+                target: VActTarget::Host,
+                intent: ActivateIntent::Primary,
+                verify: Some(VerifySpec {
+                    kind,
+                    within_ms: 300,
+                }),
+                web_events: true,
+            })],
+        );
+        let mut act = act;
+        act.primary = true;
+        let _ = set_vacts(&mut r, 1002, vacts(vec![act], Vec::new()), 3);
+        let _ = r.focus(1002);
+        let fx = r.key(CoreCmd::VactionsPrimary);
+        let want = DocAction::Activate(gorca_model::Activation::with_verify(
+            ActivateIntent::Primary,
+            VerifySpec {
+                kind,
+                within_ms: 300,
+            },
+        ));
+        assert_eq!(web_acts(&fx), vec![(host, want)], "{kind:?}: {fx:?}");
+        let fx = activated(
+            &mut r,
+            host,
+            gorca_model::ActivationMechanism::EventDispatch {
+                recipe: gorca_model::RecipeId::Click,
+                learned: false,
+            },
+        );
+        assert!(
+            r.reader.vact.run.is_active(),
+            "{kind:?}: explicit verify must wait, not finish immediately: {fx:?}"
+        );
+        assert!(
+            fx.iter().any(|e| matches!(e, ReaderEffect::ArmTimer(_))),
+            "{kind:?}: verify timer armed: {fx:?}"
+        );
+        r.now += Duration::from_millis(301);
+        let fx = r.reader.handle(ReaderMsg::Timer, r.now);
+        assert_eq!(spoken(&fx), vec!["No effect"], "{kind:?}: {fx:?}");
+        assert!(!r.reader.vact.run.is_active(), "{kind:?}");
+    }
+}
+
+#[test]
+fn activation_reports_no_effect_when_the_bridge_delivers_but_the_host_state_never_changes() {
+    let mut r = rig_with(telegram_message_page());
+    enable(&mut r);
+    pointer_ready(&mut r);
+    let host = doc_node(&r, 1002);
+    let _ = set_host_check(
+        &mut r,
+        1002,
+        SemRole::ListItem,
+        "Message",
+        Check::NotCheckable,
+        Select::Off,
+        2,
+    );
+    let act = checkable_action("Select message", toggle_activate());
+    let _ = set_vacts(&mut r, 1002, vacts(vec![act], Vec::new()), 3);
+    let (checkable, _) =
+        add_virtual_checkable(&mut r, 1002, 1, "Select message, Message", Check::Off, 4);
+    let _ = r.focus(1002);
+    cursor_on(&mut r, checkable);
+    let _ = r.key(CoreCmd::BrowseActivate);
+    let fx = activated(
+        &mut r,
+        host,
+        gorca_model::ActivationMechanism::EventDispatch {
+            recipe: gorca_model::RecipeId::Toggle,
+            learned: false,
+        },
+    );
+    assert!(r.reader.vact.run.is_active(), "{fx:?}");
+    let early = r.now + Duration::from_millis(299);
+    let fx = r.reader.handle(ReaderMsg::Timer, early);
+    assert!(spoken(&fx).is_empty(), "{fx:?}");
+    assert!(r.reader.vact.run.is_active());
+    r.now = early + Duration::from_millis(1);
+    let fx = r.reader.handle(ReaderMsg::Timer, r.now);
+    assert_eq!(spoken(&fx), vec!["No effect"], "{fx:?}");
+    assert!(!r.reader.vact.run.is_active());
+    assert!(
+        pointer_effects(&fx).is_empty(),
+        "no retry on pointer: {fx:?}"
+    );
+    assert!(web_acts(&fx).is_empty(), "no retry on the bridge: {fx:?}");
+}
+
+#[test]
+fn non_checkable_toggle_activate_verifies_a_host_state_change_by_default() {
+    let mut r = rig();
+    enable(&mut r);
+    pointer_ready(&mut r);
+    let host = doc_node(&r, 1002);
+    let _ = set_host_check(
+        &mut r,
+        1002,
+        SemRole::ListItem,
+        "Message",
+        Check::NotCheckable,
+        Select::Off,
+        2,
+    );
+    let act = action(
+        1,
+        "Toggle selection",
+        VActKind::Toggle,
+        vec![VActStep::Activate(VActActivate {
+            target: VActTarget::Host,
+            intent: ActivateIntent::Toggle,
+            verify: None,
+            web_events: true,
+        })],
+    );
+    let mut act = act;
+    act.primary = true;
+    let _ = set_vacts(&mut r, 1002, vacts(vec![act], Vec::new()), 3);
+    let _ = r.focus(1002);
+    let fx = r.key(CoreCmd::VactionsPrimary);
+    let want = DocAction::Activate(gorca_model::Activation::new(ActivateIntent::Toggle));
+    assert_eq!(web_acts(&fx), vec![(host, want)], "{fx:?}");
+    let fx = activated(
+        &mut r,
+        host,
+        gorca_model::ActivationMechanism::EventDispatch {
+            recipe: gorca_model::RecipeId::Toggle,
+            learned: false,
+        },
+    );
+    assert!(web_acts(&fx).is_empty(), "{fx:?}");
+    assert!(
+        r.reader.vact.run.is_active(),
+        "waiting for state change: {fx:?}"
+    );
+    assert!(
+        fx.iter().any(|e| matches!(e, ReaderEffect::ArmTimer(_))),
+        "300 ms verify timer armed: {fx:?}"
+    );
+    let mech = match &r.reader.vact.run {
+        crate::vact::VactRun::Stepping { mechanism, .. } => *mechanism,
+        crate::vact::VactRun::Idle | crate::vact::VactRun::Confirming { .. } => None,
+    };
+    assert_eq!(mech, Some("dispatch"));
+    // A matching state change on the real host finishes the run inside the window.
+    let _ = set_host_check(
+        &mut r,
+        1002,
+        SemRole::ListItem,
+        "Message",
+        Check::NotCheckable,
+        Select::On,
+        5,
+    );
+    assert!(!r.reader.vact.run.is_active(), "state change verified");
 }

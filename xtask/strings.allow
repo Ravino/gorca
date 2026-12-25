@@ -26,6 +26,8 @@ crates/gorca-daemon/src/control/auth.rs | *
 crates/gorca-daemon/src/control/mod.rs | *
 crates/gorca-daemon/src/control/wire.rs | *
 crates/gorca-daemon/src/dict_cli.rs | *
+# Developer-facing `webbridge` CLI diagnostics and status input (not speech).
+crates/gorca-daemon/src/webbridge_cli.rs | *
 # Developer-facing `debug graph-export` diagnostics and its fixture literals (not speech).
 crates/gorca-daemon/src/graph_export.rs | *
 # Developer-facing `debug field-export` diagnostics and its fixture literals (not speech).

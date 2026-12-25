@@ -795,6 +795,17 @@ pub async fn startup_experimental(path: &Path) -> gorca_config::ExperimentalSett
         .experimental
 }
 
+/// `[webbridge]` from the settings file, read once at startup (ADR-0040 W-2; `Apply::Restart`).
+/// A missing or unreadable file is the default: disabled.
+pub async fn startup_webbridge(path: &Path) -> gorca_config::WebBridgeSettings {
+    let Ok(Some(text)) = read_file(path).await else {
+        return gorca_config::WebBridgeSettings::default();
+    };
+    gorca_config::load(Some(&text), &Presets::builtin())
+        .settings
+        .webbridge
+}
+
 /// `[sources]` from the settings file, read once at startup (connector lifecycle and ownership
 /// preference are fixed for the process lifetime, ADR-0014 section 10). A missing or unreadable
 /// file is the default: AccessKit off, default socket, AT-SPI preferred.
@@ -2510,6 +2521,17 @@ mod tests {
         assert_eq!(startup_backend(&p).await, Some(gorca_config::Backend::Ssip));
     }
 
+    #[tokio::test]
+    async fn webbridge_is_off_by_default_and_on_from_the_file() {
+        let d = tmpdir("webbridge");
+        let p = d.join("gorca.toml");
+        assert!(!startup_webbridge(&p).await.enabled);
+        std::fs::write(&p, "schema = 14\n[webbridge]\nenabled = true\n").unwrap();
+        assert!(startup_webbridge(&p).await.enabled);
+        std::fs::write(&p, "schema = 13\n[webbridge]\nenabled = false\n").unwrap();
+        assert!(!startup_webbridge(&p).await.enabled);
+    }
+
     #[test]
     fn caps_lock_is_dropped_from_the_published_keys() {
         let f = PlatformFacts {
@@ -3403,7 +3425,7 @@ mod tests {
             "the original schema-1 text is kept as .bak-v1"
         );
         let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.contains("schema = 13"), "{text}");
+        assert!(text.contains("schema = 14"), "{text}");
         assert!(
             text.contains("rate = 40") && text.contains("pitch = 33"),
             "{text}"
@@ -3689,7 +3711,7 @@ ext.ext-test.level = 7
         );
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(
-            text.starts_with("# mine\nschema = 13\n[speech]\nrate = 40\n"),
+            text.starts_with("# mine\nschema = 14\n[speech]\nrate = 40\n"),
             "only the input array is added: {text}"
         );
         assert!(
@@ -3791,7 +3813,7 @@ ext.ext-test.level = 7
             original.as_bytes()
         );
         let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.starts_with("# keep\nschema = 13\n"), "{text}");
+        assert!(text.starts_with("# keep\nschema = 14\n"), "{text}");
         assert!(
             text.contains("site = \"https://term.example.org\""),
             "{text}"

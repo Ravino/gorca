@@ -29,10 +29,12 @@ use gorca_doc::web::{
     Cat, ChildSpec, DocError, DocOp, DocWriter, NodeData, NodeFlags, NodeSpec, PropsPatch,
     SrcBasis, SubtreeSpec, WebDoc,
 };
-use gorca_model::sem::{Group, ProvCode, SemEntry, SemFlags, SemRole, Semantics, TrustTier};
+use gorca_model::sem::{
+    Check, Group, NameFrom, ProvCode, SemEntry, SemFlags, SemRole, Semantics, TrustTier,
+};
 use gorca_model::synth::{
     MAX_SYNTH_DEPTH, MAX_SYNTH_NODES, MAX_VGROUPS_PER_OWNER, SynthInfo, SynthKey, SynthKind,
-    SynthPlan, SynthRole,
+    SynthPlan, SynthRole, checkable_name, checkable_state, is_native_checkable_role,
 };
 use gorca_model::{DocDelta, DocNodeId, LocalId, SrcNode, SrcNodeId, TextEdit};
 
@@ -140,6 +142,10 @@ pub struct Translator {
     buttons: HashMap<SynthKey, ButtonEntry>,
     /// Synthetic buttons per observed host, in the action order.
     buttons_by_host: HashMap<DocNodeId, Vec<SynthKey>>,
+    /// Live synthetic checkable controls, keyed like buttons.
+    checkables: HashMap<SynthKey, CheckableEntry>,
+    /// Synthetic checkables per observed host (at most one).
+    checkables_by_host: HashMap<DocNodeId, Vec<SynthKey>>,
     /// X-5 sensitive application: synthetic entries carry `SemFlags::SECRET` too.
     sensitive_app: bool,
 }
@@ -163,7 +169,22 @@ struct ButtonEntry {
     id: DocNodeId,
     parent: DocNodeId,
     host: DocNodeId,
+    action: u16,
     name: Arc<str>,
+    plugin: Arc<str>,
+    owner: Arc<str>,
+    tainted: bool,
+}
+
+/// One live synthetic checkable control tracked by the writer (ADR-0029 r2).
+#[derive(Clone, Debug)]
+struct CheckableEntry {
+    id: DocNodeId,
+    parent: DocNodeId,
+    host: DocNodeId,
+    action: u16,
+    name: Arc<str>,
+    state: Check,
     plugin: Arc<str>,
     owner: Arc<str>,
     tainted: bool,
@@ -190,7 +211,7 @@ fn compose_synth_children(
     plan_parent: &[Option<usize>],
     children_docs: &[Option<DocNodeId>],
     container_ids: &HashMap<SynthKey, DocNodeId>,
-    buttons_after: &HashMap<DocNodeId, Vec<DocNodeId>>,
+    controls_after: &HashMap<DocNodeId, Vec<DocNodeId>>,
     out: &mut Vec<ChildSpec>,
     container_syncs: &mut Vec<(usize, Vec<ChildSpec>)>,
 ) {
@@ -216,7 +237,7 @@ fn compose_synth_children(
                     plan_parent,
                     children_docs,
                     container_ids,
-                    buttons_after,
+                    controls_after,
                     &mut kids,
                     &mut nested,
                 );
@@ -227,9 +248,9 @@ fn compose_synth_children(
         } else {
             if let Some(Some(id)) = children_docs.get(pos).copied() {
                 out.push(ChildSpec::Existing(id));
-                if let Some(btns) = buttons_after.get(&id) {
-                    for b in btns {
-                        out.push(ChildSpec::Existing(*b));
+                if let Some(controls) = controls_after.get(&id) {
+                    for c in controls {
+                        out.push(ChildSpec::Existing(*c));
                     }
                 }
             }
@@ -240,7 +261,14 @@ fn compose_synth_children(
 
 /// Fused entry of a synthetic node: an ordinary node of its role with the `SYNTHETIC` flag;
 /// a T3-trusted container's name is tainted (ADR-0029 §2.3).
-fn synth_sem_entry(role: SemRole, name: &Arc<str>, tainted: bool, secret: bool) -> Arc<SemEntry> {
+fn synth_sem_entry(
+    role: SemRole,
+    name: &Arc<str>,
+    tainted: bool,
+    secret: bool,
+    check: Option<Check>,
+    sem_rev: u32,
+) -> Arc<SemEntry> {
     let has_name = !name.is_empty();
     let mut entry = SemEntry {
         sem: Semantics {
@@ -259,21 +287,36 @@ fn synth_sem_entry(role: SemRole, name: &Arc<str>, tainted: bool, secret: bool) 
     };
     entry.known.set(Group::Role, true);
     entry.known.set(Group::Name, has_name);
+    if let Some(c) = check {
+        entry.sem.check = c;
+        // The composed host-context name is the control's own label (no following visible
+        // label text), so browse lines and focus speech always include it.
+        entry.sem.name_from = NameFrom::Author;
+        entry.known.set(Group::Check, true);
+    }
     if tainted {
         entry.prov.set(Group::Role, ProvCode::DerivedTainted);
         entry.prov.set(Group::Name, ProvCode::DerivedTainted);
+        if check.is_some() {
+            entry.prov.set(Group::Check, ProvCode::DerivedTainted);
+            entry.taint.set(Group::Check, TrustTier::T3Untrusted.code());
+        }
         entry.taint.set(Group::Role, TrustTier::T3Untrusted.code());
         entry.taint.set(Group::Name, TrustTier::T3Untrusted.code());
     } else {
         entry.prov.set(Group::Role, ProvCode::Derived);
         entry.prov.set(Group::Name, ProvCode::Derived);
+        if check.is_some() {
+            entry.prov.set(Group::Check, ProvCode::Derived);
+        }
     }
-    entry.sem_rev = 1;
+    entry.sem_rev = sem_rev.max(1);
     Arc::new(entry)
 }
 
 /// Node spec of a synthetic node. `container_role` is `Some` for a container (block roles get
 /// `BLOCK`, a region is a `REGION` landmark); `None` for a button.
+#[allow(clippy::too_many_arguments)] // one flat builder for containers, buttons and checkables
 fn synth_spec(
     info: SynthInfo,
     sem_role: SemRole,
@@ -281,6 +324,8 @@ fn synth_spec(
     container_role: Option<SynthRole>,
     tainted: bool,
     secret: bool,
+    check: Option<Check>,
+    sem_rev: u32,
 ) -> NodeSpec {
     let mut flags = NodeFlags::NONE;
     if let Some(r) = container_role {
@@ -303,7 +348,9 @@ fn synth_spec(
         }
     }
     let data = Arc::new(NodeData {
-        sem: Some(synth_sem_entry(sem_role, name, tainted, secret)),
+        sem: Some(synth_sem_entry(
+            sem_role, name, tainted, secret, check, sem_rev,
+        )),
         basis: SrcBasis {
             known: false,
             native: sem_role,
@@ -718,6 +765,8 @@ impl Translator {
         self.synth_by_parent.clear();
         self.buttons.clear();
         self.buttons_by_host.clear();
+        self.checkables.clear();
+        self.checkables_by_host.clear();
         for id in doc.preorder() {
             let Some(v) = doc.node(id) else { continue };
             if let Some(src) = v.data.and_then(|m| m.src) {
@@ -750,13 +799,14 @@ impl Translator {
                         list.push(info.key);
                     }
                 }
-                SynthKind::Button { host, .. } => {
+                SynthKind::Button { host, action } => {
                     self.buttons.insert(
                         info.key,
                         ButtonEntry {
                             id,
                             parent,
                             host: *host,
+                            action: *action,
                             name: Arc::from(v.name.unwrap_or("")),
                             plugin: Arc::clone(&info.plugin),
                             owner: Arc::clone(&info.owner),
@@ -764,6 +814,30 @@ impl Translator {
                         },
                     );
                     let list = self.buttons_by_host.entry(*host).or_default();
+                    if !list.contains(&info.key) {
+                        list.push(info.key);
+                    }
+                }
+                SynthKind::Checkable { host, action } => {
+                    let state = v
+                        .sem_ref()
+                        .and_then(checkable_state)
+                        .unwrap_or(Check::NotCheckable);
+                    self.checkables.insert(
+                        info.key,
+                        CheckableEntry {
+                            id,
+                            parent,
+                            host: *host,
+                            action: *action,
+                            name: Arc::from(v.name.unwrap_or("")),
+                            state,
+                            plugin: Arc::clone(&info.plugin),
+                            owner: Arc::clone(&info.owner),
+                            tainted: info.tainted,
+                        },
+                    );
+                    let list = self.checkables_by_host.entry(*host).or_default();
                     if !list.contains(&info.key) {
                         list.push(info.key);
                     }
@@ -847,7 +921,7 @@ impl Translator {
                         Arc::new(gorca_model::with_secret_entry(e.as_ref()))
                     } else {
                         let name: Arc<str> = Arc::from(v.name.unwrap_or(""));
-                        synth_sem_entry(v.role, &name, false, true)
+                        synth_sem_entry(v.role, &name, false, true, None, 1)
                     };
                     let mut data = v.data.cloned().unwrap_or_default();
                     data.sem = Some(sem);
@@ -926,7 +1000,8 @@ impl Translator {
             || vact_pass
             || w.doc().synth_nodes() > 0
             || !self.synth.is_empty()
-            || !self.buttons.is_empty();
+            || !self.buttons.is_empty()
+            || !self.checkables.is_empty();
         let mut policy_cands: Vec<SrcNodeId> = Vec::new();
         if policy_pass {
             policy_cands.extend(c.upserts.iter().map(|n| n.id));
@@ -1311,6 +1386,8 @@ impl Translator {
         self.synth_by_parent.clear();
         self.buttons.clear();
         self.buttons_by_host.clear();
+        self.checkables.clear();
+        self.checkables_by_host.clear();
         let root_node = c
             .take_node(root_src)
             .or_else(|| self.orphans.remove(&root_src))
@@ -1690,6 +1767,8 @@ impl Translator {
             Some(plan.role),
             plan.tainted,
             secret,
+            None,
+            1,
         );
         let o = w.apply(DocOp::InsertSubtree {
             parent: Some(parent),
@@ -1742,6 +1821,8 @@ impl Translator {
             Some(plan.role),
             plan.tainted,
             secret,
+            None,
+            1,
         );
         let (changed, want_flags) = {
             let Some(cur) = w.doc().node(entry.id) else {
@@ -1810,7 +1891,16 @@ impl Translator {
         let secret = self.sensitive_app
             || crate::speakable::secret(w.doc(), entry.parent)
             || crate::speakable::secret(w.doc(), entry.id);
-        let spec = synth_spec(info.clone(), SemRole::Button, &name, None, tainted, secret);
+        let spec = synth_spec(
+            info.clone(),
+            SemRole::Button,
+            &name,
+            None,
+            tainted,
+            secret,
+            None,
+            1,
+        );
         let (changed, patched_name, want_flags) = {
             let Some(cur) = w.doc().node(entry.id) else {
                 return Ok(());
@@ -1962,7 +2052,7 @@ impl Translator {
                     tainted,
                 };
                 let secret = self.sensitive_app || crate::speakable::secret(w.doc(), parent);
-                let spec = synth_spec(info, SemRole::Button, &name, None, tainted, secret);
+                let spec = synth_spec(info, SemRole::Button, &name, None, tainted, secret, None, 1);
                 let o = w.apply(DocOp::InsertSubtree {
                     parent: Some(parent),
                     before: None,
@@ -1979,6 +2069,7 @@ impl Translator {
                         id,
                         parent,
                         host,
+                        action: a.id,
                         name,
                         plugin,
                         owner,
@@ -2007,6 +2098,284 @@ impl Translator {
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]
+    fn update_checkable(
+        &mut self,
+        w: &mut DocWriter,
+        key: SynthKey,
+        host: DocNodeId,
+        action: u16,
+        name: Arc<str>,
+        state: Check,
+        plugin: Arc<str>,
+        owner: Arc<str>,
+        tainted: bool,
+    ) -> Result<(), DocError> {
+        let Some(entry) = self.checkables.get(&key).cloned() else {
+            return Ok(());
+        };
+        let info = SynthInfo {
+            key,
+            kind: SynthKind::Checkable { host, action },
+            plugin: Arc::clone(&plugin),
+            owner: Arc::clone(&owner),
+            tainted,
+        };
+        let secret = self.sensitive_app
+            || crate::speakable::secret(w.doc(), entry.parent)
+            || crate::speakable::secret(w.doc(), entry.id);
+        let (changed, want_flags, spec) = {
+            let Some(cur) = w.doc().node(entry.id) else {
+                return Ok(());
+            };
+            let keep = cur.flags.0 & (NodeFlags::BREAK_BEFORE.0 | NodeFlags::CELL_SEP.0);
+            let sem_same = cur.data.is_some_and(|d| {
+                d.sem.as_deref().is_some_and(|s| {
+                    s.sem.role == SemRole::Checkbox
+                        && s.sem.check == state
+                        && s.name.as_deref() == Some(name.as_ref())
+                        && s.known.has(Group::Check)
+                })
+            });
+            let base = cur
+                .data
+                .and_then(|d| d.sem.as_ref().map(|e| e.sem_rev))
+                .unwrap_or(0);
+            let next_rev = if sem_same {
+                base.max(1)
+            } else {
+                base.wrapping_add(1).max(1)
+            };
+            let spec = synth_spec(
+                info.clone(),
+                SemRole::Checkbox,
+                &name,
+                None,
+                tainted,
+                secret,
+                Some(state),
+                next_rev,
+            );
+            let want_flags = NodeFlags(spec.flags.0 | keep);
+            let changed = cur.role != SemRole::Checkbox
+                || cur.flags != want_flags
+                || cur.name != Some(name.as_ref())
+                || cur.synth() != Some(&info)
+                || !sem_same;
+            (changed, want_flags, spec)
+        };
+        if changed {
+            let patch = PropsPatch {
+                role: Some(SemRole::Checkbox),
+                level: Some(0),
+                flags: Some(want_flags),
+                name: Some(spec.name.clone()),
+                data: Some(spec.data.clone()),
+                ..PropsPatch::default()
+            };
+            w.apply(DocOp::SetProps {
+                id: entry.id,
+                patch,
+            })?;
+        }
+        if let Some(c) = self.checkables.get_mut(&key) {
+            c.name = name;
+            c.state = state;
+            c.plugin = plugin;
+            c.owner = owner;
+            c.tainted = tainted;
+        }
+        Ok(())
+    }
+
+    /// Reconcile synthetic checkable controls (ADR-0029 r2): one leaf after the host, role
+    /// Checkbox, state read-only from the host's fused Check/Select, withheld/dissolved on
+    /// unavailable/conflicting state, secret or native checkable duplication.
+    #[allow(clippy::too_many_arguments)]
+    fn checkables_pass(
+        &mut self,
+        w: &mut DocWriter,
+        button_hosts: &HashSet<DocNodeId>,
+        out: &mut BatchOutcome,
+        touched: &mut HashSet<DocNodeId>,
+        affected: &mut HashSet<DocNodeId>,
+    ) -> Result<(), DocError> {
+        let mut host_set: HashSet<DocNodeId> = button_hosts.clone();
+        host_set.extend(self.checkables_by_host.keys().copied());
+        let mut hosts: Vec<DocNodeId> = host_set.into_iter().collect();
+        hosts.sort_unstable_by_key(|id| (id.slot(), id.generation()));
+        for host in hosts {
+            let (host_alive, desired, host_state, host_name) = {
+                let doc = w.doc();
+                match doc.node(host) {
+                    Some(v)
+                        if doc.is_attached(host)
+                            && !crate::speakable::node_is_secret(&v)
+                            && !crate::speakable::secret(doc, host) =>
+                    {
+                        let action = v.vacts().and_then(|va| {
+                            va.actions
+                                .iter()
+                                .find(|a| {
+                                    a.show == gorca_model::ShowAs::Checkbox && a.first_party()
+                                })
+                                .cloned()
+                        });
+                        let state = v
+                            .data
+                            .and_then(|m| m.sem.as_deref())
+                            .and_then(checkable_state);
+                        let native = doc.subtree(host).any(|n| {
+                            doc.node(n).is_some_and(|x| {
+                                !x.flags.contains(NodeFlags::HIDDEN)
+                                    && is_native_checkable_role(x.role)
+                            })
+                        });
+                        let state = if native { None } else { state };
+                        let host_name: Option<Arc<str>> = v
+                            .name
+                            .map(Arc::from)
+                            .or_else(|| v.sem().and_then(|e| e.name.clone()));
+                        (
+                            action.is_some() && state.is_some(),
+                            action,
+                            state,
+                            host_name,
+                        )
+                    }
+                    _ => (false, None, None, None),
+                }
+            };
+            let desired = match (host_alive, desired, host_state) {
+                (true, Some(a), Some(state)) => Some((a, state, host_name)),
+                _ => None,
+            };
+            let anchor = {
+                let doc = w.doc();
+                doc.src_of(host).map_or_else(|| host.to_u64(), |s| s.0)
+            };
+            let obs_parent = if host_alive {
+                observed_parent(w.doc(), host)
+            } else {
+                None
+            };
+            if host_alive
+                && desired.is_some()
+                && let Some(p) = obs_parent
+            {
+                affected.insert(p);
+            }
+            let existing = self
+                .checkables_by_host
+                .get(&host)
+                .cloned()
+                .unwrap_or_default();
+            let mut desired_keys: Vec<SynthKey> = Vec::new();
+            if let Some((a, state, host_name)) = desired {
+                let key = SynthKey::new(&a.owner.id, anchor, a.id);
+                let plugin = Arc::clone(&a.owner.id);
+                let owner = Arc::clone(&a.owner.name);
+                let tainted = a.owner.tainted || !a.owner.first_party;
+                let name = Arc::<str>::from(checkable_name(a.label.as_ref(), host_name.as_deref()));
+                if let Some(entry) = self.checkables.get(&key).cloned() {
+                    if entry.host == host {
+                        if let Some(p) = obs_parent
+                            && entry.parent != p
+                            && let Some(c) = self.checkables.get_mut(&key)
+                        {
+                            c.parent = p;
+                            affected.insert(p);
+                        }
+                        if entry.name != name
+                            || entry.state != state
+                            || entry.tainted != tainted
+                            || entry.owner != owner
+                            || entry.plugin != plugin
+                        {
+                            self.update_checkable(
+                                w,
+                                key,
+                                host,
+                                a.id,
+                                Arc::clone(&name),
+                                state,
+                                Arc::clone(&plugin),
+                                Arc::clone(&owner),
+                                tainted,
+                            )?;
+                            touched.insert(entry.id);
+                        }
+                        desired_keys.push(key);
+                    }
+                } else if host_alive
+                    && (w.doc().synth_nodes() as usize) < MAX_SYNTH_NODES
+                    && let Some(parent) = obs_parent
+                {
+                    let info = SynthInfo {
+                        key,
+                        kind: SynthKind::Checkable { host, action: a.id },
+                        plugin: Arc::clone(&plugin),
+                        owner: Arc::clone(&owner),
+                        tainted,
+                    };
+                    let secret = self.sensitive_app || crate::speakable::secret(w.doc(), parent);
+                    let spec = synth_spec(
+                        info,
+                        SemRole::Checkbox,
+                        &name,
+                        None,
+                        tainted,
+                        secret,
+                        Some(state),
+                        1,
+                    );
+                    let o = w.apply(DocOp::InsertSubtree {
+                        parent: Some(parent),
+                        before: None,
+                        subtree: Arc::new(SubtreeSpec::leaf(spec)),
+                    })?;
+                    let Some(&id) = o.created.first() else {
+                        continue;
+                    };
+                    out.created += 1;
+                    touched.insert(id);
+                    self.checkables.insert(
+                        key,
+                        CheckableEntry {
+                            id,
+                            parent,
+                            host,
+                            action: a.id,
+                            name,
+                            state,
+                            plugin,
+                            owner,
+                            tainted,
+                        },
+                    );
+                    self.checkables_by_host.entry(host).or_default().push(key);
+                    affected.insert(parent);
+                    desired_keys.push(key);
+                }
+            }
+            for key in existing.iter().filter(|k| !desired_keys.contains(k)) {
+                if let Some(c) = self.checkables.remove(key) {
+                    let p = observed_parent(w.doc(), c.id).unwrap_or(c.parent);
+                    affected.insert(p);
+                    if w.doc().is_attached(c.parent) {
+                        affected.insert(c.parent);
+                    }
+                }
+            }
+            if desired_keys.is_empty() {
+                self.checkables_by_host.remove(&host);
+            } else {
+                self.checkables_by_host.insert(host, desired_keys);
+            }
+        }
+        Ok(())
+    }
+
     /// Synthetic nodes pass (ADR-0029): build, re-anchor and dissolve containers and buttons in
     /// the mirror through the same `DocOp`s as every other node.
     fn structure_pass(
@@ -2020,17 +2389,39 @@ impl Translator {
     ) -> Result<(), DocError> {
         let mut affected: HashSet<DocNodeId> = HashSet::new();
         self.buttons_pass(w, button_hosts, out, touched, &mut affected)?;
+        self.checkables_pass(w, button_hosts, out, touched, &mut affected)?;
 
-        let mut buttons_after: HashMap<DocNodeId, Vec<DocNodeId>> = HashMap::new();
-        for (host, keys) in &self.buttons_by_host {
-            let ids: Vec<DocNodeId> = keys
-                .iter()
-                .filter_map(|k| self.buttons.get(k))
-                .filter(|b| w.doc().contains(b.id))
-                .map(|b| b.id)
-                .collect();
-            if !ids.is_empty() {
-                buttons_after.insert(*host, ids);
+        // Virtual controls after a host (buttons and at most one checkable), ordered by action id.
+        let mut controls_after: HashMap<DocNodeId, Vec<DocNodeId>> = HashMap::new();
+        let hosts: HashSet<DocNodeId> = self
+            .buttons_by_host
+            .keys()
+            .chain(self.checkables_by_host.keys())
+            .copied()
+            .collect();
+        for host in hosts {
+            let mut controls: Vec<(u16, DocNodeId)> = Vec::new();
+            if let Some(keys) = self.buttons_by_host.get(&host) {
+                for k in keys {
+                    if let Some(b) = self.buttons.get(k)
+                        && w.doc().contains(b.id)
+                    {
+                        controls.push((b.action, b.id));
+                    }
+                }
+            }
+            if let Some(keys) = self.checkables_by_host.get(&host) {
+                for k in keys {
+                    if let Some(c) = self.checkables.get(k)
+                        && w.doc().contains(c.id)
+                    {
+                        controls.push((c.action, c.id));
+                    }
+                }
+            }
+            controls.sort_unstable_by_key(|(action, id)| (*action, id.slot(), id.generation()));
+            if !controls.is_empty() {
+                controls_after.insert(host, controls.into_iter().map(|(_, id)| id).collect());
             }
         }
 
@@ -2347,7 +2738,7 @@ impl Translator {
                     &plan_parent,
                     &children_docs,
                     &container_ids,
-                    &buttons_after,
+                    &controls_after,
                     &mut desired,
                     &mut container_syncs,
                 );
@@ -2582,6 +2973,9 @@ impl Translator {
                         }),
                     gorca_model::VActStep::Keys(_) => Some(()),
                     gorca_model::VActStep::Await(a) => v.selector(&owner, a.selector).map(|_| ()),
+                    gorca_model::VActStep::Activate(act) => {
+                        map_target(act.target).map(|x| act.target = x)
+                    }
                 };
                 if r.is_none() {
                     ok = false;
@@ -2994,6 +3388,13 @@ impl Translator {
                             v.retain(|k| *k != key);
                             if v.is_empty() {
                                 self.buttons_by_host.remove(&b.host);
+                            }
+                        } else if let Some(c) = self.checkables.remove(&key)
+                            && let Some(v) = self.checkables_by_host.get_mut(&c.host)
+                        {
+                            v.retain(|k| *k != key);
+                            if v.is_empty() {
+                                self.checkables_by_host.remove(&c.host);
                             }
                         }
                     }
@@ -5145,6 +5546,494 @@ mod tests {
             let info = d.node(btn).and_then(|v| v.synth()).expect("button kept");
             assert_eq!(info.kind, SynthKind::Button { host: m, action: 1 });
             assert_eq!(d.synth_nodes(), 1);
+        });
+    }
+
+    fn checkable_offer(label: &str) -> Arc<gorca_model::VActs> {
+        use gorca_model::{
+            ActivateIntent, ShowAs, VActActivate, VActKind, VActOwner, VActStep, VActTarget,
+            VAction, VActs, VerifyKind, VerifySpec,
+        };
+        Arc::new(VActs {
+            actions: vec![VAction {
+                owner: VActOwner {
+                    id: Arc::from("p"),
+                    name: Arc::from("P"),
+                    first_party: true,
+                    tainted: false,
+                },
+                id: 1,
+                label: Arc::from(label),
+                kind: VActKind::Toggle,
+                primary: true,
+                show: ShowAs::Checkbox,
+                steps: smallvec::smallvec![VActStep::Activate(VActActivate {
+                    target: VActTarget::Host,
+                    intent: ActivateIntent::Toggle,
+                    verify: Some(VerifySpec {
+                        kind: VerifyKind::State,
+                        within_ms: 300,
+                    }),
+                    web_events: true,
+                })],
+                basis: 1,
+            }],
+            selectors: Vec::new(),
+        })
+    }
+
+    fn checkable_host_sem(
+        role: SemRole,
+        name: &str,
+        check: Check,
+        select: gorca_model::sem::Select,
+    ) -> Arc<SemEntry> {
+        let mut e = SemEntry {
+            name: Some(Arc::from(name)),
+            ..SemEntry::default()
+        };
+        e.sem.role = role;
+        e.sem.check = check;
+        e.sem.select = select;
+        e.known.set(Group::Role, true);
+        e.known.set(Group::Name, true);
+        e.known.set(Group::Check, true);
+        Arc::new(e)
+    }
+
+    /// A first-party `show = checkbox` offer builds a read-only leaf after its host: role
+    /// Checkbox, state mirrored from the host's Check/Select facts, name composed from the
+    /// stable label plus the host's published name; conflict and withdrawal dissolve it.
+    #[test]
+    fn a_virtual_checkable_mirrors_host_state_and_dissolves_on_conflict_or_withdraw() {
+        use gorca_model::sem::{Select, SemRole};
+        let (mut w, r) = channel(1);
+        let mut t = Translator::new();
+        let mut sem = SynthSem::default();
+        let host = SrcNodeId(2);
+        sem.vacts.insert(host, checkable_offer("Select message"));
+        sem.entries.insert(
+            host,
+            checkable_host_sem(
+                SemRole::ListItem,
+                "Hello",
+                Check::Off,
+                Select::NotSelectable,
+            ),
+        );
+        let build = |host_name: &str| {
+            vec![
+                DocDelta::Reset {
+                    root: SrcNodeId(1),
+                    nav_id: 1,
+                },
+                DocDelta::Upsert(vec![
+                    with_display(n(1, Role::DocumentWeb), "block"),
+                    with_display(named(n(2, Role::ListItem), host_name), "block"),
+                    with_display(n(3, Role::Paragraph), "block"),
+                ]),
+                list(1, &[2, 3]),
+                DocDelta::Settled { batch: 1 },
+            ]
+        };
+        let batch = build("Hello");
+        t.apply_fused(&mut w, batch, &sem, &[]).unwrap();
+        w.publish();
+        let host_id = t.id_of(host).unwrap();
+        let other = t.id_of(SrcNodeId(3)).unwrap();
+        let cid = r.with(|d| {
+            let root = t.id_of(SrcNodeId(1)).unwrap();
+            let kids: Vec<DocNodeId> = d.children(root).collect();
+            assert_eq!(kids.len(), 3, "host, checkable, paragraph: {kids:?}");
+            assert_eq!(kids[0], host_id);
+            assert_eq!(kids[2], other);
+            let c = kids[1];
+            let v = d.node(c).unwrap();
+            assert_eq!(v.role, SemRole::Checkbox);
+            assert_eq!(v.name, Some("Select message, Hello"));
+            let e = v.sem_ref().expect("published sem entry");
+            assert_eq!(e.sem.check, Check::Off);
+            assert_eq!(e.sem.name_from, NameFrom::Author);
+            assert!(e.known.has(Group::Check));
+            assert!(e.sem.flags.contains(SemFlags::SYNTHETIC));
+            assert_eq!(e.sem_rev, 1);
+            let info = v.synth().expect("synthetic");
+            assert_eq!(
+                info.kind,
+                SynthKind::Checkable {
+                    host: host_id,
+                    action: 1
+                }
+            );
+            assert_eq!(d.synth_nodes(), 1);
+            c
+        });
+        // Host state changes via Select only and the name changes: same node, new mirror state,
+        // composed name updated and sem_rev bumped.
+        let mut sem2 = SynthSem::default();
+        sem2.vacts.insert(host, checkable_offer("Select message"));
+        sem2.entries.insert(
+            host,
+            checkable_host_sem(SemRole::ListItem, "Hola", Check::NotCheckable, Select::On),
+        );
+        t.apply_fused(
+            &mut w,
+            vec![
+                DocDelta::Upsert(vec![with_display(
+                    named(n(2, Role::ListItem), "Hola"),
+                    "block",
+                )]),
+                DocDelta::Settled { batch: 2 },
+            ],
+            &sem2,
+            &[host],
+        )
+        .unwrap();
+        w.publish();
+        r.with(|d| {
+            let v = d.node(cid).unwrap();
+            assert_eq!(v.name, Some("Select message, Hola"));
+            let e = v.sem_ref().expect("sem");
+            assert_eq!(e.sem.check, Check::On);
+            assert_eq!(e.sem_rev, 2);
+            assert_eq!(d.synth_nodes(), 1);
+        });
+        // Conflicting Check/Select facts dissolve the control.
+        let mut sem3 = SynthSem::default();
+        sem3.vacts.insert(host, checkable_offer("Select message"));
+        sem3.entries.insert(
+            host,
+            checkable_host_sem(SemRole::ListItem, "Hola", Check::On, Select::Off),
+        );
+        t.apply_fused(&mut w, vec![], &sem3, &[host]).unwrap();
+        w.publish();
+        r.with(|d| {
+            assert_eq!(d.synth_nodes(), 0);
+            assert!(!d.contains(cid) && !d.is_attached(cid));
+            let root = t.id_of(SrcNodeId(1)).unwrap();
+            assert_eq!(d.children(root).collect::<Vec<_>>(), vec![host_id, other]);
+        });
+        // Restoring a conflict-free state rebuilds it.
+        let mut sem4 = SynthSem::default();
+        sem4.vacts.insert(host, checkable_offer("Select message"));
+        sem4.entries.insert(
+            host,
+            checkable_host_sem(SemRole::ListItem, "Hola", Check::Off, Select::NotSelectable),
+        );
+        t.apply_fused(&mut w, vec![], &sem4, &[host]).unwrap();
+        w.publish();
+        let rebuilt = r.with(|d| {
+            let root = t.id_of(SrcNodeId(1)).unwrap();
+            let kids: Vec<DocNodeId> = d.children(root).collect();
+            assert_eq!(kids.len(), 3);
+            kids[1]
+        });
+        assert_ne!(rebuilt, cid);
+        // Withdrawing the offer removes it.
+        t.apply_fused(&mut w, vec![], &SynthSem::default(), &[host])
+            .unwrap();
+        w.publish();
+        r.with(|d| {
+            assert_eq!(d.synth_nodes(), 0);
+            assert!(!d.contains(rebuilt));
+            let root = t.id_of(SrcNodeId(1)).unwrap();
+            assert_eq!(d.children(root).collect::<Vec<_>>(), vec![host_id, other]);
+        });
+    }
+
+    /// A visible native checkable role in the host's subtree suppresses the virtual one;
+    /// removing the native control lets it appear. Secret hosts are never wrapped.
+    #[test]
+    fn a_virtual_checkable_is_suppressed_by_native_controls_and_secret_hosts() {
+        use gorca_model::sem::Select;
+        let (mut w, r) = channel(1);
+        let mut t = Translator::new();
+        let mut sem = SynthSem::default();
+        let host = SrcNodeId(2);
+        sem.vacts.insert(host, checkable_offer("Select message"));
+        sem.entries.insert(
+            host,
+            checkable_host_sem(
+                SemRole::ListItem,
+                "Message",
+                Check::Off,
+                Select::NotSelectable,
+            ),
+        );
+        let batch = vec![
+            DocDelta::Reset {
+                root: SrcNodeId(1),
+                nav_id: 1,
+            },
+            DocDelta::Upsert(vec![
+                with_display(n(1, Role::DocumentWeb), "block"),
+                with_display(n(2, Role::ListItem), "block"),
+                with_display(n(3, Role::CheckBox), "inline-block"),
+            ]),
+            list(1, &[2]),
+            list(2, &[3]),
+            DocDelta::Settled { batch: 1 },
+        ];
+        t.apply_fused(&mut w, batch, &sem, &[]).unwrap();
+        w.publish();
+        let host_id = t.id_of(host).unwrap();
+        r.with(|d| assert_eq!(d.synth_nodes(), 0, "native checkbox suppresses"));
+        // Removing the native checkbox exposes the virtual one.
+        t.apply_fused(
+            &mut w,
+            vec![
+                DocDelta::Removed(vec![SrcNodeId(3)]),
+                DocDelta::Settled { batch: 2 },
+            ],
+            &sem,
+            &[SrcNodeId(3)],
+        )
+        .unwrap();
+        w.publish();
+        r.with(|d| {
+            let root = t.id_of(SrcNodeId(1)).unwrap();
+            assert_eq!(d.children(root).count(), 2);
+            assert_eq!(d.synth_nodes(), 1);
+        });
+        // A native checkable appearing later dissolves the active virtual control; removing it
+        // again restores the virtual one.
+        t.apply_fused(
+            &mut w,
+            vec![
+                DocDelta::Upsert(vec![with_display(n(4, Role::CheckBox), "inline-block")]),
+                list(2, &[4]),
+                DocDelta::Settled { batch: 3 },
+            ],
+            &sem,
+            &[SrcNodeId(4)],
+        )
+        .unwrap();
+        w.publish();
+        r.with(|d| assert_eq!(d.synth_nodes(), 0, "new native checkbox dissolves it"));
+        t.apply_fused(
+            &mut w,
+            vec![
+                DocDelta::Removed(vec![SrcNodeId(4)]),
+                DocDelta::Settled { batch: 4 },
+            ],
+            &sem,
+            &[SrcNodeId(4)],
+        )
+        .unwrap();
+        w.publish();
+        r.with(|d| assert_eq!(d.synth_nodes(), 1, "removing native restores it"));
+        // A secret host suppresses and dissolves it.
+        let mut secret_sem = SynthSem::default();
+        secret_sem
+            .vacts
+            .insert(host, checkable_offer("Select message"));
+        let mut entry = checkable_host_sem(
+            SemRole::ListItem,
+            "Message",
+            Check::Off,
+            Select::NotSelectable,
+        );
+        Arc::make_mut(&mut entry).sem.flags |= SemFlags::SECRET;
+        secret_sem.entries.insert(host, entry);
+        t.apply_fused(&mut w, vec![], &secret_sem, &[host]).unwrap();
+        w.publish();
+        r.with(|d| {
+            assert_eq!(d.synth_nodes(), 0, "secret host hides the control");
+            assert_eq!(d.children(host_id).count(), 0);
+        });
+    }
+
+    /// A virtual button and a virtual checkable on one host are both leaves right after the
+    /// host, ordered by their action id; the shared 256-node limit is filled by
+    /// [`virtual_controls_fill_the_shared_256_node_budget`].
+    #[test]
+    fn virtual_button_and_checkable_are_ordered_after_their_host() {
+        use gorca_model::sem::Select;
+        use gorca_model::{ShowAs, VActKind, VActOwner, VActStep, VActTarget, VAction};
+        let (mut w, r) = channel(1);
+        let mut t = Translator::new();
+        let mut sem = SynthSem::default();
+        let host = SrcNodeId(2);
+        sem.vacts.insert(host, checkable_offer("Select message"));
+        // The checkable action id is 1; a button action id 1 sorts before? Give button id 2 so
+        // ordering by action id is unambiguous: checkable (1), button (2).
+        let mut acts = sem.vacts.get(&host).unwrap().as_ref().clone();
+        acts.actions.push(VAction {
+            owner: VActOwner {
+                id: Arc::from("p"),
+                name: Arc::from("P"),
+                first_party: true,
+                tainted: false,
+            },
+            id: 2,
+            label: Arc::from("Menu"),
+            kind: VActKind::OpenMenu,
+            primary: false,
+            show: ShowAs::Button,
+            steps: smallvec::smallvec![VActStep::Focus(VActTarget::Host)],
+            basis: 1,
+        });
+        sem.vacts.insert(host, Arc::new(acts));
+        sem.entries.insert(
+            host,
+            checkable_host_sem(
+                SemRole::ListItem,
+                "Message",
+                Check::Off,
+                Select::NotSelectable,
+            ),
+        );
+        let batch = vec![
+            DocDelta::Reset {
+                root: SrcNodeId(1),
+                nav_id: 1,
+            },
+            DocDelta::Upsert(vec![
+                with_display(n(1, Role::DocumentWeb), "block"),
+                with_display(n(2, Role::ListItem), "block"),
+            ]),
+            list(1, &[2]),
+            DocDelta::Settled { batch: 1 },
+        ];
+        t.apply_fused(&mut w, batch, &sem, &[]).unwrap();
+        w.publish();
+        let host_id = t.id_of(host).unwrap();
+        r.with(|d| {
+            let root = t.id_of(SrcNodeId(1)).unwrap();
+            let kids: Vec<DocNodeId> = d.children(root).collect();
+            assert_eq!(kids.len(), 3);
+            assert_eq!(kids[0], host_id);
+            assert_eq!(d.node(kids[1]).unwrap().role, SemRole::Checkbox);
+            assert_eq!(d.node(kids[2]).unwrap().role, SemRole::Button);
+            assert_eq!(d.synth_nodes(), 2);
+        });
+    }
+
+    /// The shared synthetic-node budget is really bounded: 300 hosts each offering a virtual
+    /// button produce exactly 256 leaves and the remaining hosts get none.
+    #[test]
+    fn virtual_controls_fill_the_shared_256_node_budget() {
+        let (mut w, r) = channel(1);
+        let mut t = Translator::new();
+        let mut sem = SynthSem::default();
+        let hosts: Vec<u64> = (3..=302).collect();
+        let mut ups = vec![
+            with_display(n(1, Role::DocumentWeb), "block"),
+            with_display(n(2, Role::Panel), "block"),
+        ];
+        for id in &hosts {
+            ups.push(with_display(n(*id, Role::Panel), "block"));
+            sem.vacts.insert(SrcNodeId(*id), show_button_offer("Menu"));
+        }
+        let batch = vec![
+            DocDelta::Reset {
+                root: SrcNodeId(1),
+                nav_id: 1,
+            },
+            DocDelta::Upsert(ups),
+            list(1, &[2]),
+            list(2, &hosts),
+            DocDelta::Settled { batch: 1 },
+        ];
+        t.apply_fused(&mut w, batch, &sem, &[]).unwrap();
+        w.publish();
+        r.with(|d| {
+            assert_eq!(d.synth_nodes() as usize, MAX_SYNTH_NODES);
+            let buttons = d
+                .preorder()
+                .filter(|id| d.node(*id).and_then(|v| v.synth()).is_some())
+                .count();
+            assert_eq!(buttons, MAX_SYNTH_NODES);
+            let first = d
+                .preorder()
+                .find(|id| d.node(*id).and_then(|v| v.synth()).is_some())
+                .expect("button");
+            assert!(matches!(
+                d.node(first).and_then(|v| v.synth()).map(|s| &s.kind),
+                Some(SynthKind::Button { .. })
+            ));
+        });
+    }
+
+    /// A checkable follows its host across a parent move and leaves with the host.
+    #[test]
+    fn a_virtual_checkable_follows_its_host_and_leaves_with_it() {
+        use gorca_model::sem::{Select, SemRole};
+        let (mut w, r) = channel(1);
+        let mut t = Translator::new();
+        let mut sem = SynthSem::default();
+        let host = SrcNodeId(2);
+        sem.vacts.insert(host, checkable_offer("Select message"));
+        sem.entries.insert(
+            host,
+            checkable_host_sem(
+                SemRole::ListItem,
+                "Hello",
+                Check::Off,
+                Select::NotSelectable,
+            ),
+        );
+        let batch = vec![
+            DocDelta::Reset {
+                root: SrcNodeId(1),
+                nav_id: 1,
+            },
+            DocDelta::Upsert(vec![
+                with_display(n(1, Role::DocumentWeb), "block"),
+                with_display(n(2, Role::ListItem), "block"),
+                with_display(n(3, Role::Paragraph), "block"),
+                with_display(n(4, Role::Paragraph), "block"),
+            ]),
+            list(1, &[2, 3, 4]),
+            DocDelta::Settled { batch: 1 },
+        ];
+        t.apply_fused(&mut w, batch, &sem, &[]).unwrap();
+        w.publish();
+        let root = t.id_of(SrcNodeId(1)).unwrap();
+        let host_id = t.id_of(host).unwrap();
+        let fourth = t.id_of(SrcNodeId(4)).unwrap();
+        let cid = r.with(|d| {
+            let kids: Vec<DocNodeId> = d.children(root).collect();
+            assert_eq!(kids.len(), 4);
+            assert_eq!(kids[0], host_id);
+            kids[1]
+        });
+        // Move the host under node 4: the same checkable leaf follows right after it.
+        t.apply_fused(
+            &mut w,
+            vec![
+                list(1, &[3, 4]),
+                list(4, &[2]),
+                DocDelta::Settled { batch: 2 },
+            ],
+            &sem,
+            &[host],
+        )
+        .unwrap();
+        w.publish();
+        r.with(|d| {
+            assert_eq!(d.children(root).collect::<Vec<_>>()[1], fourth);
+            let kids: Vec<DocNodeId> = d.children(fourth).collect();
+            assert_eq!(kids, vec![host_id, cid], "control follows its host");
+            assert_eq!(d.synth_nodes(), 1);
+        });
+        // Removing the host dissolves the control.
+        t.apply_fused(
+            &mut w,
+            vec![
+                list(4, &[]),
+                DocDelta::Removed(vec![host]),
+                DocDelta::Settled { batch: 3 },
+            ],
+            &sem,
+            &[host],
+        )
+        .unwrap();
+        w.publish();
+        r.with(|d| {
+            assert_eq!(d.synth_nodes(), 0);
+            assert!(!d.contains(cid) && !d.is_attached(cid));
+            assert_eq!(d.children(fourth).count(), 0);
         });
     }
 }

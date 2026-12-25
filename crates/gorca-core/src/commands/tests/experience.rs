@@ -326,9 +326,10 @@ fn experience_reset_and_maps_say_unavailable_when_folder_flags_allow() {
 }
 
 #[test]
-fn map_fallback_uses_elements_list_and_respects_report_flag() {
-    // A runtime with representation + semantic graph + map_surface on opens the map gate; the
-    // content map worker seam is unavailable in 0.8e, so browse.map falls back explicitly.
+fn native_map_fallback_is_explicit_without_web_page_and_respects_report_flag() {
+    // A runtime with representation + semantic graph + map_surface on opens the map gate. In a
+    // native Focus scope there is no web browse document, so the cold map fallback says the map
+    // status instead of the web-only "not in a web page" answer from elements_list.
     let cfg = gorca_config::ExperimentalSettings {
         representation: true,
         semantic_graph: true,
@@ -344,10 +345,9 @@ fn map_fallback_uses_elements_list_and_respects_report_flag() {
     focus_snap(&mut f, 1, Role::Button, StateSet::empty());
     let fx = f.run(CoreCmd::BrowseMap, 1);
     let said = spoken(&fx).join(" ");
-    assert!(
-        said.contains("elements") || said.contains("browse"),
-        "{said:?}"
-    );
+    assert!(said.contains("content map is not available"), "{said:?}");
+    assert!(!said.contains("not in a web page"), "{said:?}");
+    assert!(!said.contains("elements"), "{said:?}");
     assert_eq!(f.reader.mode().clone(), Mode::Focus);
 
     let cfg_quiet = gorca_config::ExperimentalSettings {
@@ -366,7 +366,7 @@ fn map_fallback_uses_elements_list_and_respects_report_flag() {
         .map_fallback = false;
     focus_snap(&mut quiet, 1, Role::Button, StateSet::empty());
     let fx = quiet.run(CoreCmd::BrowseMap, 1);
-    assert!(!spoken(&fx).join(" ").contains("content map"));
+    assert!(spoken(&fx).is_empty(), "{:?}", spoken(&fx));
 }
 
 #[test]

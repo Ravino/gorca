@@ -31,7 +31,9 @@ gorca-i18n = { workspace = true }
 gorca-connector-api = { workspace = true }
 gorca-connector-accesskit = { workspace = true }
 gorca-connector-atspi = { workspace = true }
+gorca-doc-source-api = { workspace = true }
 gorca-doc-source-atspi = { workspace = true }
+gorca-webbridge = { workspace = true }
 gorca-output-api = { workspace = true }
 gorca-braille = { workspace = true }
 gorca-braille-brlapi = { workspace = true }

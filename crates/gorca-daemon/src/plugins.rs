@@ -2402,7 +2402,7 @@ fn vgroup_match_rows(
 }
 
 /// Convert a host-side step to the core model.
-fn core_step(s: gorca_plugin_host::host::VStep) -> gorca_model::VActStep {
+fn core_step(s: gorca_plugin_host::host::VStep, web_events: bool) -> gorca_model::VActStep {
     use gorca_model::{
         VActAim, VActAwait, VActButton, VActChord, VActHover, VActPointer, VActStep, VActTarget,
     };
@@ -2454,6 +2454,47 @@ fn core_step(s: gorca_plugin_host::host::VStep) -> gorca_model::VActStep {
             selector: a.selector,
             within_ms: a.within_ms,
         }),
+        gorca_plugin_host::host::VStep::Activate(a) => {
+            VActStep::Activate(gorca_model::VActActivate {
+                target: target(a.target),
+                intent: match a.intent {
+                    gorca_plugin_host::host::ActivateIntent::Primary => {
+                        gorca_model::ActivateIntent::Primary
+                    }
+                    gorca_plugin_host::host::ActivateIntent::DoubleClick => {
+                        gorca_model::ActivateIntent::DoubleClick
+                    }
+                    gorca_plugin_host::host::ActivateIntent::ContextMenu => {
+                        gorca_model::ActivateIntent::ContextMenu
+                    }
+                    gorca_plugin_host::host::ActivateIntent::Toggle => {
+                        gorca_model::ActivateIntent::Toggle
+                    }
+                    gorca_plugin_host::host::ActivateIntent::Select => {
+                        gorca_model::ActivateIntent::Select
+                    }
+                    gorca_plugin_host::host::ActivateIntent::Expand => {
+                        gorca_model::ActivateIntent::Expand
+                    }
+                },
+                verify: a.verify.map(|v| gorca_model::VerifySpec {
+                    kind: match v.kind {
+                        gorca_plugin_host::host::VerifyKind::State => {
+                            gorca_model::VerifyKind::State
+                        }
+                        gorca_plugin_host::host::VerifyKind::Children => {
+                            gorca_model::VerifyKind::Children
+                        }
+                        gorca_plugin_host::host::VerifyKind::FocusOrWindow => {
+                            gorca_model::VerifyKind::FocusOrWindow
+                        }
+                        gorca_plugin_host::host::VerifyKind::Any => gorca_model::VerifyKind::Any,
+                    },
+                    within_ms: v.within_ms,
+                }),
+                web_events,
+            })
+        }
     }
 }
 
@@ -2466,6 +2507,10 @@ fn vacts_of(effects: &[Effect], p: &ScopePlugin) -> Vec<VActionEffect> {
         |e| Arc::from(e.manifest.name.as_str()),
     );
     let first_party = p.meta.tier == PluginTier::FirstParty;
+    let web_events = p
+        .entry
+        .as_ref()
+        .is_some_and(|e| e.grants.contains(Perms::WEB_EVENTS));
     let owner = gorca_model::VActOwner {
         id: Arc::clone(&p.meta.name),
         name: display,
@@ -2484,7 +2529,12 @@ fn vacts_of(effects: &[Effect], p: &ScopePlugin) -> Vec<VActionEffect> {
                 {
                     continue;
                 }
-                let steps = action.steps.iter().cloned().map(core_step).collect();
+                let steps = action
+                    .steps
+                    .iter()
+                    .cloned()
+                    .map(|s| core_step(s, web_events))
+                    .collect();
                 out.push(VActionEffect::Offer {
                     node: *node,
                     action: gorca_model::VAction {
@@ -2493,7 +2543,9 @@ fn vacts_of(effects: &[Effect], p: &ScopePlugin) -> Vec<VActionEffect> {
                         label: Arc::from(label),
                         kind: gorca_model::VActKind::from_code(action.kind),
                         primary: action.primary,
-                        show: if action.show_button {
+                        show: if action.show_checkbox {
+                            gorca_model::ShowAs::Checkbox
+                        } else if action.show_button {
                             gorca_model::ShowAs::Button
                         } else {
                             gorca_model::ShowAs::Attached
@@ -2604,6 +2656,47 @@ fn vaction_decls_with(
                 selector: a.selector,
                 within_ms: a.within_ms,
             }),
+            VStepRow::Activate(a) => VActStep::Activate(gorca_model::VActActivate {
+                target: target(a.target),
+                intent: match a.intent {
+                    gorca_plugin_host::package::ActivateIntentRow::Primary => {
+                        gorca_model::ActivateIntent::Primary
+                    }
+                    gorca_plugin_host::package::ActivateIntentRow::DoubleClick => {
+                        gorca_model::ActivateIntent::DoubleClick
+                    }
+                    gorca_plugin_host::package::ActivateIntentRow::ContextMenu => {
+                        gorca_model::ActivateIntent::ContextMenu
+                    }
+                    gorca_plugin_host::package::ActivateIntentRow::Toggle => {
+                        gorca_model::ActivateIntent::Toggle
+                    }
+                    gorca_plugin_host::package::ActivateIntentRow::Select => {
+                        gorca_model::ActivateIntent::Select
+                    }
+                    gorca_plugin_host::package::ActivateIntentRow::Expand => {
+                        gorca_model::ActivateIntent::Expand
+                    }
+                },
+                verify: a.verify.map(|v| gorca_model::VerifySpec {
+                    kind: match v.kind {
+                        gorca_plugin_host::package::VerifyKindRow::State => {
+                            gorca_model::VerifyKind::State
+                        }
+                        gorca_plugin_host::package::VerifyKindRow::Children => {
+                            gorca_model::VerifyKind::Children
+                        }
+                        gorca_plugin_host::package::VerifyKindRow::FocusOrWindow => {
+                            gorca_model::VerifyKind::FocusOrWindow
+                        }
+                        gorca_plugin_host::package::VerifyKindRow::Any => {
+                            gorca_model::VerifyKind::Any
+                        }
+                    },
+                    within_ms: v.within_ms,
+                }),
+                web_events: grants.contains(Perms::WEB_EVENTS),
+            }),
         })
     };
     // The effective plan check: every step's own grant (consent included), the T3 await
@@ -2619,12 +2712,18 @@ fn vaction_decls_with(
             if matches!(s, VStepRow::Pointer(_) | VStepRow::Hover(_)) && !first_party {
                 return false;
             }
+            if matches!(s, VStepRow::Activate(_)) && !first_party {
+                return false;
+            }
             if matches!(s, VStepRow::Await(_)) && !first_party && !after_action {
                 return false;
             }
             if matches!(
                 s,
-                VStepRow::Invoke(..) | VStepRow::Focus(_) | VStepRow::Hover(_)
+                VStepRow::Invoke(..)
+                    | VStepRow::Focus(_)
+                    | VStepRow::Hover(_)
+                    | VStepRow::Activate(_)
             ) {
                 after_action = true;
             }
@@ -2656,10 +2755,19 @@ fn vaction_decls_with(
         };
         let kind = gorca_model::VActKind::from_code(row.kind);
         let primary = row.primary && first_party && !kind.is_destructive();
-        let show = if row.show == ShowRow::Button && first_party {
-            gorca_model::ShowAs::Button
-        } else {
-            gorca_model::ShowAs::Attached
+        let show = match row.show {
+            ShowRow::Button if first_party => gorca_model::ShowAs::Button,
+            ShowRow::Checkbox if !first_party => gorca_model::ShowAs::Attached,
+            ShowRow::Checkbox
+                if matches!(
+                    kind,
+                    gorca_model::VActKind::Toggle | gorca_model::VActKind::Select
+                ) && !kind.is_destructive() =>
+            {
+                gorca_model::ShowAs::Checkbox
+            }
+            ShowRow::Checkbox => continue,
+            ShowRow::Attached | ShowRow::Button => gorca_model::ShowAs::Attached,
         };
         let on = match row.on {
             VActionOn::Watch(id) => CoreVActionOn::Watch(id),
@@ -4570,6 +4678,59 @@ mod tests {
         // Without `offer-actions` nothing is offered and no selectors leak.
         let (decls, kept, sels) = vaction_decls_with(&m, Perms::empty(), TrustTier::FirstParty);
         assert!(decls.is_empty() && kept.is_empty() && sels.is_empty());
+    }
+
+    /// Manifest v4 rows: checkbox/activate carried for first-party T2; T3 degrades checkbox to
+    /// attached; invalid checkbox kinds and third-party activate rows are dropped.
+    #[test]
+    fn vaction_rows_carry_checkbox_and_activate_with_tier_rules() {
+        let ns = "example.vact4";
+        for lang in [gorca_i18n::Lang::En, gorca_i18n::Lang::Ru] {
+            let _ = gorca_i18n::ext::register(
+                ns,
+                lang,
+                "on = On\noff = Off\nmenu = Menu\nstep = Step\n",
+            );
+        }
+        let text = "manifest-version = 4\n\
+            [plugin]\nid = \"example.vact4\"\nname = \"V4\"\nversion = \"1.0.0\"\n\
+            author = \"Jane\"\nworld = \"site\"\nmin-gorca = \"0.12.0\"\n\
+            [permissions]\ngrants = [\"offer-actions\", \"act\", \"pointer\", \"web-events\"]\n\
+            [permissions.offer-actions]\nkinds = [\"toggle\", \"select\", \"open-menu\"]\n\
+            effects = [\"activate\", \"focus\", \"pointer\"]\n\
+            [match]\nurls = [\"https://hello.example.org/*\"]\n\
+            [[watch]]\nid = 1\nclass = \"row\"\n\
+            [[vaction]]\non = { watch = 1 }\nid = 1\nlabel = \"on\"\nkind = \"toggle\"\n\
+            show = \"checkbox\"\nprimary = true\n\
+            steps = [{ activate = { target = \"host\", intent = \"toggle\", verify = { kind = \"state\", within_ms = 300 } } }]\n\
+            [[vaction]]\non = { watch = 1 }\nid = 2\nlabel = \"off\"\nkind = \"select\"\n\
+            show = \"checkbox\"\nsteps = [{ focus = \"host\" }]\n\
+            [[vaction]]\non = { watch = 1 }\nid = 3\nlabel = \"menu\"\nkind = \"open-menu\"\n\
+            show = \"checkbox\"\nsteps = [{ focus = \"host\" }]\n";
+        let m = gorca_plugin_host::package::parse_manifest(text).expect("manifest");
+        let all = Perms::OFFER_ACTIONS | Perms::ACT | Perms::POINTER | Perms::WEB_EVENTS;
+        let (decls, kept, _) = vaction_decls_with(&m, all, TrustTier::FirstParty);
+        assert_eq!(kept, vec![0, 1], "invalid checkbox kind row dropped");
+        assert_eq!(decls.len(), 2);
+        assert_eq!(decls[0].action.show, gorca_model::ShowAs::Checkbox);
+        assert_eq!(decls[0].action.kind, gorca_model::VActKind::Toggle);
+        assert!(matches!(
+            &decls[0].action.steps[..],
+            [gorca_model::VActStep::Activate(a)]
+                if a.target == gorca_model::VActTarget::Host
+                    && a.intent == gorca_model::ActivateIntent::Toggle
+                    && a.web_events
+                    && a.verify.is_some_and(|v| {
+                        v.kind == gorca_model::VerifyKind::State && v.within_ms == 300
+                    })
+        ));
+        assert_eq!(decls[1].action.show, gorca_model::ShowAs::Checkbox);
+        // T3: checkbox presentation degrades to attached; the activate row is refused.
+        let (decls, kept, _) = vaction_decls_with(&m, all, TrustTier::TrustedThirdParty);
+        assert_eq!(kept, vec![1, 2], "activate is first-party only in 0.12");
+        assert_eq!(decls.len(), 2);
+        assert_eq!(decls[0].action.show, gorca_model::ShowAs::Attached);
+        assert_eq!(decls[1].action.show, gorca_model::ShowAs::Attached);
     }
 
     #[test]

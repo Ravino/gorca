@@ -406,6 +406,7 @@ settings-key-sources-prefer-label = Предпочитаемый источни�
 settings-opt-sources-prefer-atspi = AT-SPI
 settings-opt-sources-prefer-accesskit = AccessKit
 
+settings-section-webbridge = Web Bridge
 settings-section-experimental = Экспериментальное
 settings-diag-experimental-dependency = experimental.{key} неактивно без experimental.{needs}
 settings-diag-experimental-no-verified-pack = experimental.{key} нельзя проверить при проверке конфигурации; среда выполнения предупредит и вернётся к закрытой формуле, если проверенный пакет весов не установлен
@@ -447,3 +448,7 @@ settings-key-report-experience-unavailable-label = Сообщать о недо�
 settings-key-report-experience-unavailable-help = Сообщать, когда данные опыта недоступны.
 settings-key-report-map-cell-label = Сообщать сводку ячейки карты
 settings-key-report-map-cell-help = Сообщать дополнительную сводку элементов ячейки карты.
+
+# Web Bridge (ADR-0040 W-2, schema 14).
+settings-key-webbridge-enabled-label = Диспетчеризация Web Bridge
+settings-key-webbridge-enabled-help = Разрешить первопартийному Web Bridge отправлять фиксированные внутристраничные рецепты для запросов активации (разрешение браузера для источника — второй ключ согласия). По умолчанию выключено; нужен перезапуск, в безопасном режиме принудительно выключено.

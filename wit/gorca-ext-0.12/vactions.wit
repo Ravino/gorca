@@ -1,0 +1,172 @@
+package gorca:ext@0.12.0;
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+// NEW in 0.11 (ADR-0028 §2.6, amended by ADR-0032 §4; 0.12 adds activate and checkbox). The guest DECLARES what an action does; the
+// host PERFORMS it. No plugin code runs between the user's gesture and the effect (ADR-0028 VA-2).
+// Every step is re-validated at run time. Supersedes wit/drafts/gorca-ext-0.11-vactions/.
+
+/// Shapes of a virtual action (ADR-0028 §2.1, §2.3).
+interface vtypes {
+  use types.{node-ref, action-code, selector-id, msg-ref};
+
+  /// Registry code (append-only, `gorca-model` `VActKind`; ADR-0028 §2.1). The host speaks the
+  /// kind with its own words in the actions menu for third-party plugins and decides from it
+  /// whether the action needs confirmation.
+  ///   0 other, 1 activate, 2 open-menu, 3 reply, 4 open, 5 expand, 6 toggle, 7 copy, 8 react,
+  ///   9 forward, 10 edit, 11 select; 64 delete, 65 leave, 66 block, 67 send, 68 report.
+  /// Codes 64 and above are destructive (always confirmed, never the Enter primary action) even
+  /// when unlisted (fail-closed); unlisted codes below 64 are `other`.
+  type vaction-kind = u8;
+
+  /// The node a step acts on. Never an arbitrary node: the host checks at admission and again at
+  /// run time that it is the host node, a node of the host's observed subtree (depth <= 8), or the
+  /// node the plan's last `await-node` step found (new since the previous step, same scope).
+  variant step-target {
+    /// The node the action is attached to.
+    host,
+    /// A node of the host's observed subtree (a handle from this call's reads).
+    sub(node-ref),
+    /// The first node of the host's observed subtree that matches this manifest selector,
+    /// resolved at run time (the form manifest `[[vaction]]` rows use). Secret nodes and nodes
+    /// under a secret ancestor never match.
+    sub-match(selector-id),
+    /// The node the last `await-node` step of this plan found.
+    awaited,
+  }
+
+  /// Where a pointer step aims inside its target. The host's resolver computes the point
+  /// (ADR-0025 §2.4); the guest never sees or supplies coordinates. In 0.11 only `centre` is
+  /// implemented: steps asking for `at` or `outside` are refused (fail-closed).
+  variant aim {
+    /// Centre of the target's visible part.
+    centre,
+    /// A point of the target's visible rectangle, both coordinates in 1/1000 (0..=1000).
+    at(tuple<u16, u16>),
+    /// A point inside the target and outside the rectangle of this node of the target's subtree.
+    outside(step-target),
+  }
+
+  /// Logical button; the backend swaps for a left-handed user (ADR-0025 §16 item 6).
+  enum button { left, middle, right }
+
+  /// A click. First-party plugins only (ADR-0028 §2.4, unchanged).
+  record pointer-step {
+    target: step-target,
+    button: button,
+    /// 1 or 2; anything else is malformed.
+    clicks: u8,
+    aim: aim,
+  }
+
+  /// NEW (ADR-0032 §4.2). Pointer motion onto the target, no button: two motion events one pixel
+  /// apart, so that a pointer already at the point still moves. The pointer stays there.
+  record hover-step {
+    target: step-target,
+    aim: aim,
+  }
+
+  /// One chord: an X keysym and a modifier mask (bit 0 shift, 1 control, 2 alt; other bits are
+  /// malformed, so Super is not expressible, ADR-0032 KS-4). Every chord must be listed in the
+  /// manifest's `[permissions.keys] chords` (KS-1); a printable keysym without control or alt is
+  /// refused (no text entry, ADR-0028 VS-7). The host injects the physical key of the keysym, as a
+  /// user pressing it would (KS-6).
+  record key-chord { keysym: u32, mods: u8 }
+
+  record await-step {
+    /// A manifest selector of the action's own plugin; only non-secret nodes that appear after
+    /// the previous step count (secret nodes never match).
+    selector: selector-id,
+    /// 50..=1500.
+    within-ms: u16,
+  }
+
+  /// What the activation step asks the source to do (ADR-0040 §2.2). Semantic intent only:
+  /// the source owns the mechanism (engine action, bridge dispatch, pointer rung).
+  enum activate-intent { primary, double-click, context-menu, toggle, select, expand }
+
+  /// The observable condition the source/core verifies after an activation (ADR-0040 §2.6).
+  enum verify-kind { state, children, focus-or-window, any }
+
+  record verify-spec {
+    kind: verify-kind,
+    /// 50..=1500.
+    within-ms: u16,
+  }
+
+  /// NEW in 0.12 (ADR-0040 §2.2): semantic activation on a real observed target. The source
+  /// applies its activation ladder; a synthetic node is never a target.
+  record activation-step {
+    target: step-target,
+    intent: activate-intent,
+    verify: option<verify-spec>,
+  }
+
+  /// The closed set of host-performed effects (ADR-0028 §2.3, ADR-0032 §4). A new effect is a new
+  /// type: a breaking bump, never a silent addition.
+  variant step {
+    /// The connector action of this class on the target (AT-SPI Action, AccessKit action). Only
+    /// the click class is implemented in 0.11; other classes are refused (fail-closed).
+    invoke(tuple<step-target, action-code>),
+    /// Give the target keyboard focus.
+    focus(step-target),
+    scroll-into-view(step-target),
+    /// Synthetic click through the ADR-0025 path (first-party plugins only).
+    pointer(pointer-step),
+    /// NEW: synthetic pointer motion through the ADR-0025 path, no button (ADR-0032 §4.2).
+    hover(hover-step),
+    /// Keys to the application while its focus is inside the plan's scope (ADR-0032 §4.3,
+    /// KS-1..KS-9). Every chord is declared in the manifest; at most 64 chords per step (the
+    /// PA-5 64-effects cap; a longer list is malformed, never truncated).
+    keys(list<key-chord>),
+    /// Wait for a new node; the plan fails with "not available" on timeout.
+    await-node(await-step),
+    /// Move the browse or review cursor to the target (the core speaks it).
+    cursor(step-target),
+    /// NEW in 0.12: semantic activation through the source ladder (ADR-0040 §2.2).
+    activate(activation-step),
+  }
+
+  /// How the action is presented (ADR-0028 §2.2).
+  enum show-as {
+    /// Listed in the actions menu and announced by the node's actions hint.
+    attached,
+    /// Additionally a virtual button after the host in browse mode and object navigation
+    /// (first-party plugins only; a third-party request degrades to `attached`).
+    button,
+    /// NEW in 0.12: additionally a virtual checkable control after the host (first-party
+    /// plugins only; Toggle/Select non-destructive only; a third-party request degrades to
+    /// `attached`). Checked state is read-only from the host's Check/Select facts.
+    checkbox,
+  }
+
+  record vaction {
+    /// Plugin-local id, unique per host node.
+    id: u16,
+    /// A message of the plugin's own catalog (ru, en, ...), resolved at render.
+    label: msg-ref,
+    kind: vaction-kind,
+    /// The action Enter/Space runs in browse mode when the host has no native activation
+    /// (first-party only; at most one per host node; never for destructive kinds).
+    primary: bool,
+    show: show-as,
+    /// At least one step; no plan-time cap (ADR-0032 §4.1, owner QW-13), but the WIT/binding
+    /// boundary caps one offer at 64 steps (PA-5, 64 effects per call). Each step
+    /// has its own deadline, and a missed deadline, any user key, focus or cursor leaving the scope,
+    /// navigation, or a failed scope or tier check aborts the plan (PA-1..PA-4). Memory is bounded
+    /// only by the call-size check before copy (PA-5): each step counts as one effect against the
+    /// existing 64-effects-per-call limit; a longer list is a malformed effect, never truncated.
+    steps: list<step>,
+  }
+}
+
+/// Writer lane, buffered like `facts` (ADR-0026 §2.3): actions are facts of the plugin's source,
+/// admitted under the call's revision token and dropped with the source (mask, backoff, disable,
+/// unload, hot reload, scope close). Needs `offer-actions`.
+interface vactions {
+  use facts.{fact-target};
+  use vtypes.{vaction};
+
+  /// At most 8 actions per host node, at most 64 offers per call.
+  offer: func(host: fact-target, a: vaction);
+  withdraw: func(host: fact-target, id: u16);
+}

@@ -31,6 +31,11 @@ const FORBIDDEN: &[&str] = &[
 /// Repo-relative path prefixes that may read the environment.
 const EXEMPT: &[&str] = &[
     "crates/gorca-daemon/src/main.rs",
+    // The browser launches the native-messaging host relay; native-messaging manifests take no
+    // per-user arguments, so it resolves the daemon socket from the session environment it
+    // inherits (`GORCA_WEBBRIDGE_SOCKET` / `XDG_RUNTIME_DIR`). It is a standalone relay, never
+    // linked into the daemon, and reads nothing else.
+    "crates/gorca-webbridge/src/bin/gorca-webbridge.rs",
     "crates/gorca-bench/",
     "crates/gorca-bench-b1/",
     "crates/gorca-bench-b2/",
@@ -146,12 +151,14 @@ pub fn run() -> Result<bool> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let hits = scan_workspace(&root)?;
     if hits.is_empty() {
-        println!("environment rule: ok (only gorca-daemon/src/main.rs reads the environment)");
+        println!(
+            "environment rule: ok (only gorca-daemon/src/main.rs and the native host relay read the environment)"
+        );
         return Ok(true);
     }
     for h in &hits {
         eprintln!(
-            "rule 8: {}:{} calls `{}`; only the daemon's main.rs may read the environment",
+            "rule 8: {}:{} calls `{}`; only the daemon's main.rs and the native host relay may read the environment",
             h.file, h.line, h.call
         );
     }
@@ -182,8 +189,9 @@ mod tests {
     }
 
     #[test]
-    fn only_the_daemon_main_is_exempt_among_product_code() {
+    fn only_the_daemon_main_and_host_relay_are_exempt_among_product_code() {
         assert!(exempt("crates/gorca-daemon/src/main.rs"));
+        assert!(exempt("crates/gorca-webbridge/src/bin/gorca-webbridge.rs"));
         assert!(!exempt("crates/gorca-daemon/src/lib.rs"));
         assert!(!exempt("crates/gorca-connector-atspi/src/session.rs"));
         assert!(!exempt("crates/gorca-speech-ssip/src/lib.rs"));

@@ -258,10 +258,83 @@ struct RebindFrame {
     depth: u32,
 }
 
+/// Allowed web facts kept per node for a bridge structural descriptor (ADR-0040 §2.3): tags,
+/// ids, CSS classes, explicit ARIA role, accessible name (hashed before leaving the process)
+/// and the source's fail-closed secret flag. No text or selector ever leaves the mirror.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct WebFacts {
+    pub tag: Option<Arc<str>>,
+    pub id: Option<Arc<str>>,
+    pub classes: SmallVec<[Arc<str>; 16]>,
+    pub role: Option<Arc<str>>,
+    pub name: Option<Arc<str>>,
+    pub explicit_name: bool,
+    pub secret: bool,
+}
+
+impl WebFacts {
+    pub fn from_node(node: &SrcNode) -> Self {
+        let mut tag = None;
+        let mut id = None;
+        let mut class = None;
+        let mut roles = None;
+        let mut explicit = false;
+        let mut secret = gorca_model::redact::is_sensitive(node.role);
+        for (k, v) in &node.attrs {
+            if *k == web_attrs::TAG {
+                tag = Some(Arc::clone(v));
+            } else if *k == web_attrs::DOM_ID {
+                id = Some(Arc::clone(v));
+            } else if *k == web_attrs::CLASS {
+                class = Some(Arc::clone(v));
+            } else if *k == web_attrs::XML_ROLES {
+                roles = Some(Arc::clone(v));
+            } else if *k == web_attrs::EXPLICIT_NAME && &**v == "true" {
+                explicit = true;
+            }
+        }
+        for (k, v) in &node.attrs {
+            if *k == web_attrs::AUTOCOMPLETE {
+                let lower = v.to_ascii_lowercase();
+                if lower == "current-password" || lower == "new-password" {
+                    secret = true;
+                }
+            } else if *k == web_attrs::INPUT_TYPE && v.eq_ignore_ascii_case("password") {
+                secret = true;
+            }
+        }
+        let classes = class
+            .map(|c| {
+                c.split_ascii_whitespace()
+                    .take(16)
+                    .map(Arc::<str>::from)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let role = roles.and_then(|r| {
+            let first = r.split_ascii_whitespace().next().unwrap_or("");
+            let ok = !first.is_empty()
+                && first.len() <= 32
+                && first.bytes().all(|b| b.is_ascii_lowercase() || b == b'-');
+            ok.then(|| Arc::<str>::from(first))
+        });
+        Self {
+            tag,
+            id,
+            classes,
+            role,
+            name: node.name.clone(),
+            explicit_name: explicit,
+            secret,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 struct NodeRec {
     path: PathKey,
     info: SibInfo,
+    web: WebFacts,
     parent: Option<SrcNodeId>,
     children: Vec<SrcNodeId>,
 }
@@ -384,6 +457,7 @@ impl IdentityMap {
                     NodeRec {
                         path,
                         info: sig_of(n, doc.raw_roles[i], self.use_dom_id()),
+                        web: WebFacts::from_node(n),
                         parent: None,
                         children: Vec::new(),
                     },
@@ -449,6 +523,45 @@ impl IdentityMap {
         if let Some(r) = self.nodes.get_mut(&id) {
             r.info = info;
         }
+    }
+
+    /// Store the refreshed web facts of a node whose id stays.
+    pub fn set_web(&mut self, id: SrcNodeId, web: WebFacts) {
+        if let Some(r) = self.nodes.get_mut(&id) {
+            r.web = web;
+        }
+    }
+
+    /// Allowed web facts of a node (for a bridge structural descriptor).
+    pub fn web_facts(&self, id: SrcNodeId) -> Option<&WebFacts> {
+        self.nodes.get(&id).map(|r| &r.web)
+    }
+
+    /// Whether any loaded node carries web facts (`tag`); distinguishes a web document in an
+    /// unrecognised engine from a native application for X-10 privacy gating.
+    #[must_use]
+    pub fn has_web_facts(&self) -> bool {
+        self.nodes.values().any(|r| r.web.tag.is_some())
+    }
+
+    /// Whether the node or an ancestor looks secret to the source (password field/subtree).
+    pub fn web_secret_or_ancestor(&self, id: SrcNodeId) -> bool {
+        let mut cur = Some(id);
+        let mut remaining = self.nodes.len().saturating_add(1);
+        while let Some(n) = cur {
+            if remaining == 0 {
+                break;
+            }
+            remaining -= 1;
+            let Some(rec) = self.nodes.get(&n) else {
+                return true;
+            };
+            if rec.web.secret {
+                return true;
+            }
+            cur = rec.parent;
+        }
+        false
     }
 
     /// [`Self::depth_of`] clamped to `u32`, for the depth cap.
@@ -697,6 +810,7 @@ impl IdentityMap {
             let rec = self.nodes.entry(id).or_insert_with(|| NodeRec {
                 path,
                 info: info.clone(),
+                web: WebFacts::default(),
                 parent: Some(parent),
                 children: Vec::new(),
             });
@@ -956,6 +1070,7 @@ impl IdentityMap {
         if let Some(rec) = self.nodes.get_mut(&old_id) {
             rec.path = path;
             rec.info = info;
+            rec.web = WebFacts::from_node(n);
             rec.children = list.to_vec();
         }
         for c in &list {
@@ -1037,6 +1152,7 @@ impl IdentityMap {
                 NodeRec {
                     path,
                     info: sig_of(&added.block.nodes[k], added.raw_roles[k], this.use_dom_id()),
+                    web: WebFacts::from_node(&added.block.nodes[k]),
                     parent: Some(parent),
                     children: Vec::new(),
                 },

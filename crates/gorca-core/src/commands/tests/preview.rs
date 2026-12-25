@@ -997,6 +997,25 @@ fn coverage_scope_selection_matches_focus_and_review_desktop_surface() {
 }
 
 #[test]
+fn review_node_without_a_surface_falls_back_to_the_desktop_scope() {
+    let rt = RepresentationRuntime::cache_only(false, false);
+    let mut f = preview_setup(rt);
+    let node = ReviewNode::Node(key(30));
+    let origin = ReviewOrigin {
+        node,
+        from: ReviewFrom::Focus,
+    };
+    let cursor = ReviewCursor::at(node, ReviewKind::Object);
+    let _ = f.reader.handle(
+        ReaderMsg::Mode(ModeMsg::EnterReview { origin, cursor }),
+        f.now,
+    );
+    let ctx = f.reader.coverage_context().expect("desktop fallback");
+    assert_eq!(ctx.source.scope(), GraphScope::Desktop);
+    assert_eq!(ctx.current, Some(node));
+}
+
+#[test]
 fn desktop_scope_cold_builds_and_warms_coverage_and_chooser() {
     let (rt, rx) = RepresentationRuntime::enabled(
         false,
@@ -1110,6 +1129,151 @@ fn terminal_surface_scope_builds_redacted_structure_for_coverage() {
     let fx = f.run(CoreCmd::BrowseCoverageList, 1);
     assert!(matches!(f.reader.mode(), Mode::Chooser { .. }));
     assert!(!spoken_text(&fx).contains(TERMINAL_CANARY));
+}
+
+/// Terminal-only surface fixture: Window -> Terminal -> StaticText child, focused on the child.
+/// The terminal subtree is redacted by X-7 (default off) with no non-terminal content nodes.
+fn terminal_only_setup(rt: RepresentationRuntime) -> Fx {
+    const TERMINAL_CANARY: &str = "terminal-only-canary";
+    let mut f = fixture_with_representation(rt);
+    f.reader.dir.set_root(app(), Some(key(1)));
+    f.writer.set_graph_meta(gorca_graph::GraphMeta::new(
+        gorca_graph::AppStableId::from_name("org.gnome.Terminal"),
+        TOOLKIT_GTK,
+        false,
+    ));
+    f.writer.apply(
+        SnapshotBatch {
+            nodes: vec![
+                sem_snap(1, SemRole::Application, "Terminal", None, &[2], false),
+                // A real VTE window keeps an empty page tab beside the terminal; it is counted
+                // as uncovered, yet must not hide the terminal privacy boundary.
+                sem_snap(
+                    2,
+                    SemRole::Window,
+                    "Terminal window",
+                    Some(1),
+                    &[20, 22],
+                    false,
+                ),
+                sem_snap(20, SemRole::Terminal, "Terminal", Some(2), &[21], false),
+                sem_snap(
+                    21,
+                    SemRole::StaticText,
+                    TERMINAL_CANARY,
+                    Some(20),
+                    &[],
+                    false,
+                ),
+                sem_snap(22, SemRole::Tab, "", Some(2), &[], false),
+            ],
+            ..Default::default()
+        },
+        ApplyOrigin::Push,
+    );
+    let fx = f.reader.handle(
+        ReaderMsg::Focus(crate::FocusLaneMsg::FocusChanged { node: key(21) }),
+        f.now,
+    );
+    drop(fx);
+    f
+}
+
+#[test]
+fn terminal_only_coverage_reports_privacy_boundary_instead_of_zero_counts() {
+    let (rt, rx) = RepresentationRuntime::enabled(
+        false,
+        false,
+        GraphKeys::process_keys(),
+        crate::representation::FIELD_DEADLINE,
+    );
+    let mut rx = rx.expect("queue");
+    let mut f = terminal_only_setup(rt.clone());
+    let fx = f.run(CoreCmd::InfoCoverage, 1);
+    assert_eq!(spoken_text(&fx), "coverage not ready yet");
+    let req = rx.try_recv().expect("terminal surface request");
+    assert_eq!(req.key.scope, GraphScope::Surface(key(2)));
+    let reply = rt.run_job_now(req);
+    let _ = f.reader.handle(
+        ReaderMsg::Background(BackgroundMsg::Representation(Box::new(reply))),
+        f.now,
+    );
+    let fx = f.run(CoreCmd::InfoCoverage, 1);
+    let said = spoken_text(&fx);
+    assert_eq!(
+        said,
+        "terminal content is excluded from coverage for privacy"
+    );
+    assert!(!said.contains("0 nodes"), "{said:?}");
+    assert!(!said.contains("terminal-only-canary"), "{said:?}");
+
+    let fx = f.run(CoreCmd::BrowseCoverageList, 1);
+    assert_eq!(
+        spoken_text(&fx),
+        "terminal content is excluded from coverage for privacy"
+    );
+    assert!(matches!(f.reader.mode(), Mode::Focus));
+
+    let fx = f.run(CoreCmd::BrowseCoverageAlternative, 1);
+    assert_eq!(
+        spoken_text(&fx),
+        "terminal content is excluded from coverage for privacy"
+    );
+    assert!(matches!(f.reader.mode(), Mode::Focus));
+}
+
+#[test]
+fn terminal_related_reports_privacy_boundary_without_building_an_index() {
+    let (rt, rx) = RepresentationRuntime::enabled(
+        true,
+        false,
+        GraphKeys::process_keys(),
+        crate::representation::FIELD_DEADLINE,
+    );
+    let mut rx = rx.expect("queue");
+    let mut f = terminal_only_setup(rt);
+    let fx = f.run(CoreCmd::BrowseRelated, 1);
+    let said = spoken_text(&fx);
+    assert_eq!(
+        said,
+        "terminal content is excluded from related content for privacy"
+    );
+    assert!(!said.contains("no related content"), "{said:?}");
+    assert!(!said.contains("terminal-only-canary"), "{said:?}");
+    assert!(
+        rx.try_recv().is_err(),
+        "terminal-only scope must not queue an empty related build"
+    );
+    assert!(matches!(f.reader.mode(), Mode::Focus));
+}
+
+#[test]
+fn terminal_map_reports_privacy_boundary_without_opening_or_queueing() {
+    let cfg = gorca_config::ExperimentalSettings {
+        representation: true,
+        related: true,
+        semantic_graph: true,
+        map_surface: true,
+        ..gorca_config::ExperimentalSettings::default()
+    };
+    let (rt, mut repr_rx) =
+        RepresentationRuntime::from_experimental(&cfg, GraphKeys::process_keys());
+    let (experience, _) = crate::experience::ExperienceRuntime::from_experimental(&cfg, None);
+    let (map, mut map_rx) = crate::map::MapRuntime::from_experimental(&cfg, experience.clone());
+    let mut f = terminal_only_setup(rt);
+    f.reader.map = map;
+    f.reader.experience = experience;
+    let fx = f.run(CoreCmd::BrowseMap, 1);
+    let said = spoken_text(&fx);
+    assert_eq!(
+        said,
+        "terminal content is excluded from the content map for privacy"
+    );
+    assert!(!said.contains("terminal-only-canary"), "{said:?}");
+    assert!(f.reader.chooser.is_none());
+    assert!(matches!(f.reader.mode(), Mode::Focus));
+    assert!(repr_rx.as_mut().is_some_and(|rx| rx.try_recv().is_err()));
+    assert!(map_rx.as_mut().is_some_and(|rx| rx.try_recv().is_err()));
 }
 
 #[test]

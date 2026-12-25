@@ -241,16 +241,37 @@ pub enum DocNotice {
     /// A click on a node of this document did nothing: the node is gone (`gone`, the page
     /// replaced it and no live object continues it) or the page did not take the action. The
     /// key that asked must not stay silent.
-    ActionFailed { doc: DocId, gone: bool },
+    ActionFailed {
+        doc: DocId,
+        node: DocNodeId,
+        gone: bool,
+    },
+    /// An engine action of a class (`DocAction::Invoke`) ran without refusal (ADR-0040 W-1b):
+    /// the virtual-action executor may advance its pending `activate` step.
+    ActionDone { doc: DocId, node: DocNodeId },
     /// A click was refused because the object has no usable action (a click handler the engine
     /// cannot see, e.g. one delegated to the document). The Reader may fall back to a pointer
     /// click at the node (NVDA `_activateNVDAObject`: `doAction()`, else a mouse click at its
     /// location).
     ActionNoAction { doc: DocId, node: DocNodeId },
+    /// A source-owned activation (`DocAction::Activate`) ran: reports which ladder rung ran and
+    /// whether the transport delivered (ADR-0040 W-2). Verification is still the mirror's job.
+    Activated {
+        doc: DocId,
+        node: DocNodeId,
+        outcome: gorca_model::ActivationOutcome,
+    },
+    /// A source-owned activation failed at a rung; `reason` is closed and content-free.
+    ActivateFailed {
+        doc: DocId,
+        node: DocNodeId,
+        reason: gorca_doc_source_api::ActivationFailure,
+    },
     /// A click was refused because the object at the node is no longer what was spoken (the
     /// source re-read its role and name before clicking). Nothing was clicked.
     ActionDisplaced {
         doc: DocId,
+        node: DocNodeId,
         /// What the object says now (its name), for the Reader to speak.
         now: Option<Arc<str>>,
     },
@@ -1417,6 +1438,7 @@ async fn run(
                             DocAction::Click
                             | DocAction::ClickAnnounced { .. }
                             | DocAction::Invoke(_)
+                            | DocAction::Activate(_)
                             | DocAction::ReleaseField
                             | DocAction::SetCaret(_)
                             | DocAction::SetSelection(_)
@@ -1785,7 +1807,14 @@ fn spawn_action(
             // clicked; it never existed, so it is not "gone".
             let _ = a.notices.try_send(DocNotice::ActionFailed {
                 doc: a.spec_doc,
+                node,
                 gone: false,
+            });
+        } else if matches!(act, DocAction::Activate(_)) {
+            let _ = a.notices.try_send(DocNotice::ActivateFailed {
+                doc: a.spec_doc,
+                node,
+                reason: gorca_doc_source_api::ActivationFailure::Unavailable,
             });
         }
         return;
@@ -1831,6 +1860,7 @@ fn spawn_action(
         | DocAction::Click
         | DocAction::ClickAnnounced { .. }
         | DocAction::Invoke(_)
+        | DocAction::Activate(_)
         | DocAction::ReleaseField
         | DocAction::ScrollIntoView
         | DocAction::ScrollToOffset(_)
@@ -1850,6 +1880,8 @@ fn spawn_action(
         act,
         DocAction::Click | DocAction::ClickAnnounced { .. } | DocAction::Invoke(_)
     );
+    let is_invoke = matches!(act, DocAction::Invoke(_));
+    let is_activate = matches!(act, DocAction::Activate(_));
     set.spawn(async move {
         // Wait for the selection request before this one; `done` is dropped at the end, which
         // releases the next one in line (also when this task is aborted).
@@ -1878,7 +1910,7 @@ fn spawn_action(
         } else {
             None
         };
-        let ok = matches!(result, Some(Ok(())));
+        let ok = matches!(result, Some(Ok(_)));
         if is_click || is_focus {
             tracing::debug!(
                 target: "gorca_core::browse",
@@ -1895,6 +1927,63 @@ fn spawn_action(
         if is_focus && !ok {
             let _ = notices.try_send(DocNotice::FocusFailed { doc });
         }
+        if is_invoke && ok {
+            let _ = notices.try_send(DocNotice::ActionDone { doc, node });
+        }
+        if is_activate {
+            match &result {
+                Some(Ok(outcome)) => {
+                    let outcome = *outcome;
+                    let _ = notices.try_send(DocNotice::Activated { doc, node, outcome });
+                }
+                Some(Err(SourceError::Activation(
+                    gorca_doc_source_api::ActivationFailure::NoMechanism,
+                ))) => {
+                    let _ = notices.try_send(DocNotice::ActionNoAction { doc, node });
+                }
+                Some(Err(SourceError::Activation(reason))) => {
+                    let _ = notices.try_send(DocNotice::ActivateFailed {
+                        doc,
+                        node,
+                        reason: *reason,
+                    });
+                }
+                Some(Err(SourceError::Displaced(now))) => {
+                    let _ = notices.try_send(DocNotice::ActionDisplaced {
+                        doc,
+                        node,
+                        now: now.clone(),
+                    });
+                }
+                Some(Err(SourceError::Gone)) => {
+                    let _ = notices.try_send(DocNotice::ActivateFailed {
+                        doc,
+                        node,
+                        reason: gorca_doc_source_api::ActivationFailure::Changed,
+                    });
+                }
+                Some(Err(SourceError::Timeout | SourceError::Detached)) => {
+                    let _ = notices.try_send(DocNotice::ActivateFailed {
+                        doc,
+                        node,
+                        reason: gorca_doc_source_api::ActivationFailure::Timeout,
+                    });
+                }
+                Some(Err(
+                    SourceError::NotSupported
+                    | SourceError::Protocol(_)
+                    | SourceError::Refused
+                    | SourceError::Approximate,
+                )) => {
+                    let _ = notices.try_send(DocNotice::ActivateFailed {
+                        doc,
+                        node,
+                        reason: gorca_doc_source_api::ActivationFailure::Unavailable,
+                    });
+                }
+                None => {}
+            }
+        }
         // A click that timed out may still run (a busy page works through its queue): say
         // nothing rather than claim it failed. Definite answers are spoken.
         if is_click
@@ -1904,18 +1993,19 @@ fn spawn_action(
             if let SourceError::Displaced(now) = e {
                 let _ = notices.try_send(DocNotice::ActionDisplaced {
                     doc,
+                    node,
                     now: now.clone(),
                 });
             } else if matches!(e, SourceError::Refused) {
                 let _ = notices.try_send(DocNotice::ActionNoAction { doc, node });
             } else {
                 let gone = matches!(e, SourceError::Gone);
-                let _ = notices.try_send(DocNotice::ActionFailed { doc, gone });
+                let _ = notices.try_send(DocNotice::ActionFailed { doc, node, gone });
             }
         }
         if let Some(req) = select_req {
             let outcome = match result {
-                Some(Ok(())) => SelOutcome::Done,
+                Some(Ok(_)) => SelOutcome::Done,
                 Some(Err(SourceError::Approximate)) => SelOutcome::Approximate,
                 Some(Err(SourceError::NotSupported)) => SelOutcome::NotSupported,
                 Some(Err(_)) | None => SelOutcome::Failed,
@@ -1927,10 +2017,10 @@ fn spawn_action(
 
 /// A static name for the answer of a page action, for the trace: never the error's payload (a
 /// displaced node's name and a protocol error's text are page content).
-fn result_kind(r: Option<&Result<(), SourceError>>) -> &'static str {
+fn result_kind(r: Option<&Result<gorca_model::ActivationOutcome, SourceError>>) -> &'static str {
     match r {
         None => "none",
-        Some(Ok(())) => "ok",
+        Some(Ok(_)) => "ok",
         Some(Err(SourceError::Timeout)) => "timeout",
         Some(Err(SourceError::Detached)) => "detached",
         Some(Err(SourceError::NotSupported)) => "not_supported",
@@ -1939,6 +2029,7 @@ fn result_kind(r: Option<&Result<(), SourceError>>) -> &'static str {
         Some(Err(SourceError::Gone)) => "gone",
         Some(Err(SourceError::Displaced(_))) => "displaced",
         Some(Err(SourceError::Approximate)) => "approximate",
+        Some(Err(SourceError::Activation(_))) => "activation",
     }
 }
 

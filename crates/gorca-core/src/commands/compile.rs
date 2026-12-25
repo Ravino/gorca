@@ -1222,6 +1222,7 @@ mod tests {
             ("gorca+alt+l", "browse.coverage_list"),
             ("gorca+alt+a", "browse.coverage_alternative"),
             ("gorca+alt+r", "browse.related"),
+            ("gorca+alt+m", "browse.map"),
             ("gorca+alt+s", "info.suggestions"),
             ("gorca+alt+e", "browse.experience_map"),
             ("gorca+alt+g", "browse.gist"),
@@ -1280,10 +1281,6 @@ mod tests {
                 check(ContextName::Browse, &browse);
                 check(ContextName::Review, &review);
                 check(ContextName::Map, &map);
-                // browse.map is not allowed in focus; it must not appear there.
-                let focus_table = l.keymap.table(ContextName::Focus).unwrap();
-                let m = gorca_config::ChordSpec::parse("gorca+alt+m").unwrap();
-                assert!(!focus_table.contains_key(&m) || focus_table[&m].is_none());
                 // The actions menu and hint cycle are bound in every preset without duplicates.
                 let g = l.keymap.table(ContextName::Global).unwrap();
                 let hint = gorca_config::ChordSpec::parse("gorca+ctrl+shift+a").unwrap();

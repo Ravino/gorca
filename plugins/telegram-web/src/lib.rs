@@ -18,7 +18,7 @@ mod rules;
 
 #[cfg(target_arch = "wasm32")]
 mod guest {
-    wit_bindgen::generate!({ path: "../../wit/gorca-ext-0.11", world: "app-module" });
+    wit_bindgen::generate!({ path: "../../wit/gorca-ext-0.12", world: "app-module" });
 
     use super::chat::{Cell, chat_name, has_class};
     use super::rules as tg_rules;
@@ -276,43 +276,42 @@ mod guest {
     /// In selection mode a click on the message toggles the row's real selected state
     /// (`is-selected`); Telegram Web A has no per-message checkbox/radio object (the
     /// `message-select-control` div is decorative, pointer-events: none and has no check state).
-    /// Offer that real click both as the row's Enter primary and as an explicit virtual button
-    /// ("Выбрать сообщение"/"Снять выделение") so selection is a reachable control in browse and
-    /// the elements list; the button targets the host row (the element whose click handler toggles
-    /// selection), never a missing/oversized content wrapper. Outside selection mode no action is
-    /// offered.
-    fn offer_selection_action(n: u64, selected: bool) {
-        let label = if selected {
-            "vact-unselect"
-        } else {
-            "vact-select"
-        };
+    /// Offer one stable, non-destructive selection action on the real host row (never the
+    /// decorative control): kind Select, primary for Enter, `show = checkbox` so the core builds a
+    /// virtual checkable mirroring the row's published `Select` state, and an `activate` step
+    /// with intent Toggle verified by that state within 300 ms. The label never flips: checked
+    /// state is carried by the state fact, not by renaming the control. Outside selection mode
+    /// the action is not offered and the retracted `Select` dissolves the virtual checkable.
+    fn offer_selection_action(n: u64) {
         vactions::offer(
             facts::FactTarget::Node(n),
             &vtypes::Vaction {
                 id: 3,
-                label: msg_ref(label),
+                label: msg_ref("vact-select-message"),
                 kind: VACT_SELECT,
                 primary: true,
-                show: vtypes::ShowAs::Button,
-                steps: vec![vtypes::Step::Pointer(vtypes::PointerStep {
+                show: vtypes::ShowAs::Checkbox,
+                steps: vec![vtypes::Step::Activate(vtypes::ActivationStep {
                     target: vtypes::StepTarget::Host,
-                    button: vtypes::Button::Left,
-                    clicks: 1,
-                    aim: vtypes::Aim::Centre,
+                    intent: vtypes::ActivateIntent::Toggle,
+                    verify: Some(vtypes::VerifySpec {
+                        kind: vtypes::VerifyKind::State,
+                        within_ms: 300,
+                    }),
                 })],
             },
         );
     }
 
-    /// The selection state of one message row: `Select` On/Off in selection mode and a select
-    /// action backed by the row's real click; outside selection mode the plugin retracts `Select`.
+    /// The selection state of one message row: `Select` On/Off in selection mode and the
+    /// checkbox selection action backed by the row's real activation; outside selection mode the
+    /// plugin retracts `Select` and offers no action, so the virtual checkable dissolves.
     fn selection_state(n: u64) {
         let class = class_of(n);
         match tg_rules::selection_code(&class, ancestor_in_selection_mode(n)) {
             Some(code) => {
                 assert_node(n, GROUP_SELECT, types::PropValue::Code(code));
-                offer_selection_action(n, code == tg_rules::SELECT_ON);
+                offer_selection_action(n);
             }
             None => facts::retract(
                 facts::FactTarget::Node(n),
@@ -351,7 +350,7 @@ mod guest {
             let selection_role =
                 role.is_some_and(|r| tg_rules::is_native_check_role(r) || r == ROLE_BUTTON);
             if selection_role && model::name(n).unwrap_or_default().trim().is_empty() {
-                assert_message(n, GROUP_NAME, "vact-select");
+                assert_message(n, GROUP_NAME, "vact-select-message");
             }
         }
     }

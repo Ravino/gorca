@@ -35,3 +35,4 @@ vactions-menu-entry = Меню действий, {item} {i} из {n}
 vactions-menu-item = {item}, {i} из {n}
 vactions-native-click = Нажать
 vactions-run-done = {label}
+vactions-no-effect = Нет эффекта

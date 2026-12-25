@@ -665,6 +665,30 @@ impl MirrorHandle {
         }
     }
 
+    /// Parent-to-children adjacency over the live snapshots of this mirror, for graph snapshots.
+    /// The lazy fill policy keeps parent `ChildList::Count`/`Unknown` while it stores the focus
+    /// ancestry and sibling window as snapshots with `parent` links; graph traversal needs those
+    /// links to see a native/terminal surface's content. Children are sorted by key so traversal
+    /// is deterministic; the scan is bounded by the mirror's own node cap.
+    pub(crate) fn live_children_map(&self) -> HashMap<NodeKey, Vec<NodeKey>> {
+        let mut map: HashMap<NodeKey, Vec<NodeKey>> = HashMap::new();
+        self.shared
+            .index
+            .iter_sync(&mut |k: &NodeKey, c: &CellRef| {
+                if let Entry::Live { snap, .. } = &**c.entry.load()
+                    && let Some(parent) = snap.parent()
+                    && parent.app == k.app
+                {
+                    map.entry(parent).or_default().push(*k);
+                }
+                true
+            });
+        for children in map.values_mut() {
+            children.sort_unstable();
+        }
+        map
+    }
+
     /// Visit up to `limit` live snapshots of this mirror, stopping early when `f` returns true.
     /// Returns `(hit, truncated)`: `hit` when `f` stopped the scan, `truncated` when at least
     /// one live snapshot was left unvisited (the limit or remaining budget was reached), so

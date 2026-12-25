@@ -935,6 +935,9 @@ mod fused {
                 | DocNotice::WebAppOff { .. }
                 | DocNotice::Loaded { .. }
                 | DocNotice::FocusFailed { .. }
+                | DocNotice::ActionDone { .. }
+                | DocNotice::Activated { .. }
+                | DocNotice::ActivateFailed { .. }
                 | DocNotice::ActionFailed { .. }
                 | DocNotice::ActionNoAction { .. }
                 | DocNotice::ActionDisplaced { .. }

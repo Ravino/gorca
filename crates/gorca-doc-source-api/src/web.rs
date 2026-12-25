@@ -101,6 +101,10 @@ pub mod web_attrs {
     /// editable; the engines give the focusable descendants of a host `editable` as well.
     /// Synthetic.
     pub const EDITABLE_INSIDE: AttrKey = AttrKey(26);
+    /// `autocomplete` (`current-password`/`new-password` marks a secret field for the bridge).
+    pub const AUTOCOMPLETE: AttrKey = AttrKey(27);
+    /// HTML `type` (`password` marks a secret field for the bridge).
+    pub const INPUT_TYPE: AttrKey = AttrKey(28);
     /// First key a source may allocate dynamically.
     pub const FIRST_DYNAMIC: u16 = 256;
 
@@ -123,6 +127,8 @@ pub mod web_attrs {
             EXPLICIT_NAME => "explicit-name",
             DEFAULT_ACTION => "default-action",
             EDITABLE_INSIDE => "editable-inside",
+            AUTOCOMPLETE => "autocomplete",
+            INPUT_TYPE => "type",
             ATOMIC => "container-atomic",
             RELEVANT => "container-relevant",
             BUSY => "container-busy",
@@ -156,6 +162,8 @@ pub mod web_attrs {
             "explicit-name" => EXPLICIT_NAME,
             "default-action" => DEFAULT_ACTION,
             "editable-inside" => EDITABLE_INSIDE,
+            "autocomplete" => AUTOCOMPLETE,
+            "type" => INPUT_TYPE,
             "container-atomic" | "atomic" => ATOMIC,
             "container-relevant" | "relevant" => RELEVANT,
             "container-busy" | "busy" => BUSY,
