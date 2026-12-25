@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""gorca-webbridge-install - explicit native-messaging manifest installer.
+
+Usage:
+  gorca-webbridge-install install --browser firefox,chromium --host <path> \
+      [--home <dir>] [--chromium-user-data-dir <dir>] [--google-chrome-user-data-dir <dir>]
+  gorca-webbridge-install uninstall --browser firefox,chromium [same dirs]
+  gorca-webbridge-install status --browser firefox,chromium [same dirs]
+
+Never runs automatically from package post-install.  Firefox manifest lives at
+<home>/.mozilla/native-messaging-hosts/com.gorca.webbridge.json.  Chromium/Chrome
+reads user-level native messaging manifests from <user-data-dir>/NativeMessagingHosts/
+(default <home>/.config/chromium and <home>/.config/google-chrome on Linux).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from gorca_webbridge_protocol import (  # noqa: E402
+    CHROMIUM_EXT_ID,
+    FIREFOX_EXT_ID,
+    HOST_NAME,
+)
+
+
+def firefox_manifest_path(home: str) -> str:
+    return os.path.join(home, ".mozilla", "native-messaging-hosts", f"{HOST_NAME}.json")
+
+
+def chromium_manifest_dir(user_data_dir: str) -> str:
+    return os.path.join(user_data_dir, "NativeMessagingHosts")
+
+
+def chromium_manifest_path(user_data_dir: str) -> str:
+    return os.path.join(chromium_manifest_dir(user_data_dir), f"{HOST_NAME}.json")
+
+
+def manifest_firefox(host_path: str) -> dict:
+    return {
+        "name": HOST_NAME,
+        "description": "gorca Web Bridge native host (activation intents only)",
+        "path": host_path,
+        "type": "stdio",
+        "allowed_extensions": [FIREFOX_EXT_ID],
+    }
+
+
+def manifest_chromium(host_path: str, extension_id: str = CHROMIUM_EXT_ID) -> dict:
+    return {
+        "name": HOST_NAME,
+        "description": "gorca Web Bridge native host (activation intents only)",
+        "path": host_path,
+        "type": "stdio",
+        "allowed_origins": [f"chrome-extension://{extension_id}/"],
+    }
+
+
+def write_json(path: str, obj: dict) -> None:
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(obj, f, indent=2)
+        f.write("\n")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+
+
+def targets(args) -> dict[str, list[str]]:
+    browsers = [b.strip() for b in args.browser.split(",") if b.strip()]
+    out: dict[str, list[str]] = {}
+    for b in browsers:
+        if b == "firefox":
+            out[b] = [firefox_manifest_path(args.home)]
+        elif b == "chromium":
+            out[b] = [chromium_manifest_path(args.chromium_user_data_dir or os.path.join(args.home, ".config", "chromium"))]
+        elif b == "chrome":
+            out[b] = [chromium_manifest_path(args.google_chrome_user_data_dir or os.path.join(args.home, ".config", "google-chrome"))]
+        else:
+            raise SystemExit(f"unknown browser: {b}")
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Install gorca Web Bridge native-messaging manifests")
+    ap.add_argument("action", choices=("install", "uninstall", "status"))
+    ap.add_argument("--browser", default="firefox,chromium")
+    ap.add_argument("--host", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "gorca-webbridge"))
+    ap.add_argument("--home", default=os.path.expanduser("~"))
+    ap.add_argument("--chromium-user-data-dir", default=None)
+    ap.add_argument("--google-chrome-user-data-dir", default=None)
+    ap.add_argument("--extension-id", default=CHROMIUM_EXT_ID, help="override pinned Chromium extension id (test builds)")
+    args = ap.parse_args()
+    host = os.path.abspath(args.host)
+    tg = targets(args)
+    if args.action == "install":
+        if not os.path.isfile(host) or not os.access(host, os.X_OK):
+            print(f"gorca-webbridge-install: host is not an executable file: {host}", file=sys.stderr)
+            return 2
+        for browser, paths in tg.items():
+            for p in paths:
+                obj = manifest_firefox(host) if browser == "firefox" else manifest_chromium(host, args.extension_id)
+                write_json(p, obj)
+                print(f"installed {browser}: {p}")
+    elif args.action == "uninstall":
+        for browser, paths in tg.items():
+            for p in paths:
+                try:
+                    os.unlink(p)
+                    print(f"removed {browser}: {p}")
+                except FileNotFoundError:
+                    print(f"absent {browser}: {p}")
+    else:
+        report = {"host": host, "manifests": []}
+        for browser, paths in tg.items():
+            for p in paths:
+                present = os.path.isfile(p)
+                entry = {"browser": browser, "path": p, "present": present}
+                if present:
+                    try:
+                        with open(p, encoding="utf-8") as f:
+                            data = json.load(f)
+                        entry["host_path"] = data.get("path")
+                        entry["allowed"] = data.get("allowed_extensions") or data.get("allowed_origins")
+                    except Exception as exc:  # noqa: BLE001
+                        entry["error"] = str(exc)
+                report["manifests"].append(entry)
+        print(json.dumps(report, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

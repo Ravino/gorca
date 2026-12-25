@@ -1,0 +1,33 @@
+[package]
+name = "gorca-webbridge"
+description = "First-party Web Bridge protocol, daemon actor and native-messaging host (ADR-0040 W-2)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "gorca_webbridge"
+path = "src/lib.rs"
+
+[[bin]]
+name = "gorca-webbridge"
+path = "src/bin/gorca-webbridge.rs"
+
+[dependencies]
+gorca-model = { workspace = true }
+gorca-identity = { workspace = true }
+gorca-rt = { workspace = true }
+gorca-doc-source-api = { workspace = true }
+tokio = { workspace = true, features = ["net", "io-util", "sync", "time", "rt"] }
+serde_json = "1"
+sha2 = { workspace = true }
+getrandom = "0.4"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "io-util"] }
+tempfile = "3"
+
+[lints]
+workspace = true

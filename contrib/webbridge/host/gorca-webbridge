@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""gorca-webbridge - native-messaging host relay (ADR-0040 W-2a prototype).
+
+The browser launches this executable when the gorca-web extension calls
+runtime.connectNative("com.gorca.webbridge").  It relays length-prefixed JSON
+frames between the browser's stdin/stdout (native messaging) and the gorca
+daemon's private same-user Unix socket ($XDG_RUNTIME_DIR/gorca/webbridge.sock
+or GORCA_WEBBRIDGE_SOCKET).  No network, no D-Bus, no content logging; exits
+when the browser closes the port.  The daemon verifies SO_PEERCRED uid and the
+host executable/script allow-list.
+
+Production path: /usr/libexec/gorca/gorca-webbridge (Rust).  This Python file
+is a dependency-free prototype for W-2a/b tests and local use.
+"""
+
+from __future__ import annotations
+
+import os
+import socket
+import sys
+import threading
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from gorca_webbridge_protocol import (  # noqa: E402
+    MAX_FRAME,
+    MAX_NATIVE_OUT_FRAME,
+    ProtocolError,
+    encode_frame,
+    read_frame,
+    write_frame,
+)
+
+
+def socket_path() -> str:
+    override = os.environ.get("GORCA_WEBBRIDGE_SOCKET")
+    if override:
+        return override
+    xdg = os.environ.get("XDG_RUNTIME_DIR")
+    if not xdg:
+        raise SystemExit(1)
+    return os.path.join(xdg, "gorca", "webbridge.sock")
+
+
+def main() -> int:
+    path = socket_path()
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.settimeout(0.5)
+    try:
+        sock.connect(path)
+    except OSError:
+        sock.close()
+        return 1
+    sock.settimeout(None)
+    s_r = sock.makefile("rb")
+    s_w = sock.makefile("wb")
+    stop = threading.Event()
+    done = threading.Event()
+    out_lock = threading.Lock()
+
+    def shutdown() -> None:
+        stop.set()
+
+    def native_to_socket() -> None:
+        try:
+            while not stop.is_set():
+                msg = read_frame(sys.stdin.buffer, MAX_FRAME)
+                if msg is None:
+                    break
+                write_frame(s_w, msg, MAX_FRAME)
+        except (ProtocolError, OSError, ValueError):
+            pass
+        finally:
+            shutdown()
+            done.set()
+
+    def socket_to_native() -> None:
+        try:
+            while not stop.is_set():
+                msg = read_frame(s_r, MAX_FRAME)
+                if msg is None:
+                    break
+                data = encode_frame(msg)
+                if len(data) - 4 > MAX_NATIVE_OUT_FRAME:
+                    break
+                with out_lock:
+                    sys.stdout.buffer.write(data)
+                    sys.stdout.buffer.flush()
+        except (ProtocolError, OSError, ValueError, BrokenPipeError):
+            pass
+        finally:
+            shutdown()
+            done.set()
+
+    t1 = threading.Thread(target=native_to_socket, name="native-in", daemon=True)
+    t2 = threading.Thread(target=socket_to_native, name="native-out", daemon=True)
+    t1.start()
+    t2.start()
+    # Wait for either side to close; then tear the other down and exit.
+    while not done.wait(0.2):
+        pass
+    try:
+        sock.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        pass
+    for f in (s_r, s_w):
+        try:
+            f.close()
+        except OSError:
+            pass
+    try:
+        sock.close()
+    except OSError:
+        pass
+    time.sleep(0.02)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

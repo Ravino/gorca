@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "gorca-web",
+  "short_name": "gorca web bridge",
+  "version": "0.2.0",
+  "description": "gorca Web Bridge: dispatches fixed, audited activation recipes on user-granted sites for the gorca screen reader. No page content is sent.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "gorca-web@gorca.local",
+      "strict_min_version": "128.0"
+    }
+  },
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "permissions": [
+    "nativeMessaging",
+    "scripting",
+    "activeTab"
+  ],
+  "optional_host_permissions": [
+    "https://web.telegram.org/*"
+  ],
+  "action": {
+    "default_title": "gorca Web Bridge: grant this site"
+  }
+}

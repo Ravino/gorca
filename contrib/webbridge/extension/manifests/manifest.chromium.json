@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "gorca-web",
+  "short_name": "gorca web bridge",
+  "version": "0.2.0",
+  "description": "gorca Web Bridge: dispatches fixed, audited activation recipes on user-granted sites for the gorca screen reader. No page content is sent.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA9ObGPPs8goEXncbHKjYmbqFrwXzlGB2XR+ochl4oeypugKsjlINbRwTc//Duw+TR1Z33c1eWDx5gN5B3y1mimMZijwpqi9t/m16+09s4f86Do8Kah3N9QCK64x5J+l5AClvXI1Bst3DzMyQzS+Vwz6mgroyeDlmW9RUnp3Vm/KQkoADmONVQtme3Elfr87sHPsvEGxzhdsJzD8WQrFTj3ExlzBFqM5qDdYbEXdJx3etp4KLLqf4Wo+dyt5PElqttWTdVUJcvaGDcEY75XTDup4famJbxKDm1tMIugMUSXDEuJ1G0Y2PPTdSwlH9/emd+kpdqYw4u7Cd6jZSvDVEknQIDAQAB",
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "nativeMessaging",
+    "scripting",
+    "activeTab"
+  ],
+  "optional_host_permissions": [
+    "https://web.telegram.org/*"
+  ],
+  "action": {
+    "default_title": "gorca Web Bridge: grant this site"
+  },
+  "minimum_chrome_version": "116"
+}
